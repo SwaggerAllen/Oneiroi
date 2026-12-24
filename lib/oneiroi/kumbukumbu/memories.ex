@@ -20,6 +20,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Apsu.Nearest
   alias Oneiroi.Config
   alias Oneiroi.Derived
   alias Oneiroi.Kumbukumbu.Audience
@@ -28,6 +29,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   alias Oneiroi.Kumbukumbu.Coders
   alias Oneiroi.Kumbukumbu.CoderSlots
   alias Oneiroi.Kumbukumbu.CommonRecall
+  alias Oneiroi.Kumbukumbu.ContextTexts
   alias Oneiroi.Kumbukumbu.Conversation
   alias Oneiroi.Kumbukumbu.Conversations
   alias Oneiroi.Kumbukumbu.Domains
@@ -749,16 +751,11 @@ defmodule Oneiroi.Kumbukumbu.Memories do
     {near, approached} =
       Scope.resident(resident_id, fn ->
         nearest =
-          if numbers do
-            Store.admitted_vectors(
-              vector,
-              Map.keys(by_number),
-              Config.fetch!(:kumbukumbu, :embedding_model),
-              considered
-            )
-          else
-            Store.nearest_vectors(vector, "bookmark", considered * 3)
-          end
+          Nearest.bounded(
+            fn -> bookmark_read(numbers, vector, by_number, considered) end,
+            [],
+            "the ranked index's bookmark read"
+          )
 
         near =
           nearest
@@ -880,13 +877,33 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   defp available_vector?(hit, admitted),
     do: is_number(hit.distance) and Map.has_key?(admitted, hit.number)
 
-  defp door_pool(numbers, held, admitted, vector, lines, nearest) do
-    if numbers && map_size(held) > 0 do
+  # The ranked index's nearest bookmarks: of the admitted numbers, or of
+  # every one, three times over (apsu#83).
+  defp bookmark_read(numbers, vector, _by_number, considered) when numbers in [nil, false],
+    do: Store.nearest_vectors(vector, "bookmark", considered * 3)
+
+  defp bookmark_read(_numbers, vector, by_number, considered),
+    do:
       Store.admitted_vectors(
         vector,
-        Map.keys(admitted) ++ Map.keys(held),
+        Map.keys(by_number),
         Config.fetch!(:kumbukumbu, :embedding_model),
-        lines
+        considered
+      )
+
+  defp door_pool(numbers, held, admitted, vector, lines, nearest) do
+    if numbers && map_size(held) > 0 do
+      Nearest.bounded(
+        fn ->
+          Store.admitted_vectors(
+            vector,
+            Map.keys(admitted) ++ Map.keys(held),
+            Config.fetch!(:kumbukumbu, :embedding_model),
+            lines
+          )
+        end,
+        [],
+        "the ranked index's door read"
       )
     else
       nearest
@@ -2251,8 +2268,14 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   def turn_learning(scope, resident_id, turn_ref) do
     result = learning_facts(scope, resident_id, turn_ref)
 
-    with {key, run} when is_map(run) <-
+    with {key, recorded} when is_map(recorded) <-
            Scope.run(scope, fn -> Store.retrieval_run(resident_id, turn_ref) end),
+         # The record keeps its run by reference (kumbukumbu#250): read
+         # back whole, under her own scope, before anything is shown.
+         run =
+           Scope.resident(resident_id, fn ->
+             ContextTexts.retrieval_run(Repo, resident_id, recorded)
+           end),
          :ok <- feedback_visible(scope, resident_id, key, turn_ref),
          true <- visible_run?(scope, resident_id, run) do
       case result do

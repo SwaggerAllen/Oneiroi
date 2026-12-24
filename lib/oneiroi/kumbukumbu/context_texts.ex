@@ -63,6 +63,45 @@ defmodule Oneiroi.Kumbukumbu.ContextTexts do
   def export(resident_id, digests),
     do: Scope.resident(resident_id, fn -> fetch(Repo, resident_id, digests) end)
 
+  @doc """
+  A turn's retrieval run read back whole (kumbukumbu#250): a reference's
+  body from the store, each paragraph's words beside its digest, in one
+  read; a paragraph whose words are not stored reads `text: nil` with
+  why. A run recorded inline before it reads as it was.
+  """
+  def retrieval_run(repo, resident_id, run) do
+    case ContextRecord.run_digests(run) do
+      [] ->
+        run
+
+      [digest | _] = digests ->
+        texts = fetch(repo, resident_id, Enum.uniq(digests))
+
+        body(verify(texts, digest), digest, texts)
+    end
+  end
+
+  defp body({:stored, body}, _digest, texts) do
+    body
+    |> Jason.decode!()
+    |> Map.update("paragraphs", [], fn paragraphs -> Enum.map(paragraphs, &words(&1, texts)) end)
+  end
+
+  defp body({reading, nil}, digest, _texts),
+    do: %{"digest" => digest, "status" => Atom.to_string(reading)}
+
+  defp words(%{"digest" => digest} = paragraph, texts) do
+    case verify(texts, digest) do
+      {:stored, words} ->
+        Map.put(paragraph, "text", words)
+
+      {reading, nil} ->
+        Map.merge(paragraph, %{"text" => nil, "status" => Atom.to_string(reading)})
+    end
+  end
+
+  defp words(paragraph, _texts), do: paragraph
+
   def verify(texts, digest) do
     case Map.fetch(texts, digest) do
       {:ok, words} ->

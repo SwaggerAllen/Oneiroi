@@ -1,19 +1,12 @@
-# CI's test partitions (apsu#58): `mix oneiroi.test` reads this when the
-# suite is split. A line `<partition> <path>` pins a heavy file; `rest`
-# names the partitions every other file is dealt to, round-robin over
-# their sorted names. Partition 1 also runs every other gate (about two
-# and a half minutes on CI), so it takes only what is pinned here.
-# Rebalance from the four jobs' `--slowest-modules` lines.
-rest 2 3 4
+# CI's test partitions (apsu#58, apsu#88): `mix oneiroi.test` reads this when
+# the suite is split. A line `<partition> <path>` pins a file; `rest` names
+# the partitions every other file is dealt to, by the weights in
+# `test/partition_weights.txt` (heaviest first, onto the lightest, a pin's
+# weight counted in its partition). Partition 1 also runs every other gate
+# (about four and a half minutes on CI), so it takes only what is pinned
+# here. Rebalance by regenerating the weights, not by pinning.
+rest 2 3 4 5 6 7 8
 
-# Partition 1: four sync files, about 95 s on CI (PR #187, 2026-12-05).
-1 test/oneiroi/janus/framework/acceptance_test.exs
-1 test/oneiroi/janus/rites_test.exs
+# Partition 1: two sync files that have to stay out of the others' tails.
 1 test/oneiroi/janus/screening_test.exs
 1 test/oneiroi_web/contract_test.exs
-
-# The next heaviest, kept apart so no two stack in one partition.
-2 test/oneiroi/janus/readiness_test.exs
-3 test/oneiroi/janus/give_turn_test.exs
-3 test/oneiroi/janus/farewell_asks_test.exs
-4 test/oneiroi/sunna/schedules_test.exs

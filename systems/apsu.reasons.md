@@ -296,6 +296,9 @@ The system docs run to a hundred thousand characters, and a session planning a c
 A screen that needs to say which step or document a refusal named had only the words, and words change. Details already ride on every component error; the envelope dropped them because most hold context no reader should see, so only a site that chose them for its reader sends them.
 
 ## #58
+
+Text until PR #408.
+
 Mix deals the suite's files round-robin over their sorted names, so the few heavy files land wherever their names fall and move whenever a file is added before them, and the first job also runs every other gate, about two and a half minutes more than the others: on PR #187's last three runs it took 336 to 444 seconds, the other three 206 to 347. Splitting a heavy file would not help, since its halves are dealt by name too. Pinning the few that decide a partition's time, and keeping the first partition to what is pinned to it, balances the jobs without changing the gate line, which three files hold identical.
 
 ## #59
@@ -608,6 +611,50 @@ runs out of first, and the maintenance memory is a quarter of the 1 GB
 database `render.yaml` declares. The four other embedding tables can be
 declared in the same registry as their reads come to need an index.
 
+## #83
+
+Before this, only the passages had a vector index, so every other
+nearest read computed the distance of every row of the resident's it
+named, and the reads that joined first (the library's search, a turn's
+document chunks, the transcript search) computed it over the join, where
+no index could serve the ordering at all. A table grows with her
+history, so each of those reads grew with it. Making the index a
+property of the column, checked by the audit, keeps the next embedding
+table from landing without one.
+
+Recall and search differ in what they owe: recall only gathers
+candidates, among which the turn's ranking chooses and the next nearest
+stands in for one the index missed at the edge, while a search she asks
+for should find the best match there is. So recall may take the index's
+approximate neighbours and a search is exact; past its own bound an
+approximate answer, said as such, serves her better than a refusal, and
+the words tell her how to get the exact one back. The check reads the
+exact ordering as the exception, so each exact read in the code says
+why it is one. The candidates come from
+the embedding table alone in both, because an ordering over a join is
+one no index serves and an exact one over the join computes far more
+distances than the table alone; the doors after read only a bounded
+set. Half precision halves the index's size, so more of the graph stays
+in memory on a small database, and costs nothing in order: the exact
+distances order what it found. Iterative scans are the condition because
+every table is shared across residents: without them a scan filtered by
+the resident stops at the graph's first candidates and answers fewer
+than asked, which is why kumbukumbu#239 measured 8 of 10 and kept its
+read exact. A short answer read again exactly keeps that guarantee where
+the scan still falls short, and a small admitted set is exact because
+the tenant's key index finds its rows and their distances cost less than
+walking the graph past everyone else's. The timeouts carry the
+transcript read's (kumbukumbu#247) to every nearest read: recall past
+its bound costs the turn that evidence, never the turn; a search past
+its own, longer bound falls back to the approximate read, said as such,
+and is refused by name only when that cannot be had, so she can narrow it.
+
+The plan setting and the path are the helper's, not the transcript
+read's alone, because what kumbukumbu#248 and apsu#84 found of that read
+holds for every nearest read: a generic plan knows no tenant, limit or
+vector on any embedding table, and a span row cannot tell an index scan
+from an exact one at the same call site on any of them.
+
 ## #84
 
 A turn's statements said where its time went but not which way a read went. On 2026-12-23 the transcript read's candidates took about 1.8 s a statement in production where they took 45 ms locally with the index, and nothing on the span row could say whether production had read through the index or computed every distance: the same call site and table serve both. The path is the caller's own word for its plan, so it is held to a short lowercase word, never a value it read.
@@ -618,6 +665,30 @@ The same slow read could not be explained from outside the database: no one hold
 
 The storage read follows from the same week: the database stood at 90% of 15 GB with two residents, and the first tables read by hand had never been vacuumed or analyzed, with four dead tuples to every live one on the message table. Locally, with the statistics gone and dead tuples at that ratio, the candidates' statement left the index for a scan of every passage of hers (1.2 s against 33 ms) and the doors took 18 s against 24 ms; an analyze put both back. Sizes, counts, timestamps and settings say which tables grow, which go unvacuumed and whether an open transaction holds their dead rows, without reading a row.
 
+## #86
+
+On the 0.5 CPU database plan autovacuum did not keep up: tables that
+every turn writes and rewrites held several dead tuples for each live
+one, some had never been vacuumed or analyzed, and the database reached
+90% of its disk with two residents. A table never analyzed leaves the
+planner without statistics, so its plans are guesses. A deliberate pass
+each day bounds the dead space whatever autovacuum's thresholds and
+cost limits allow, and a weekly analyze leaves no table without
+statistics; it is belt and braces beside autovacuum, which still does
+the work in between. One table at a time, under a timeout each and a
+short lock timeout, because a vacuum competes for the same IO as the
+turns on a small database and must never queue a migration's lock
+behind it. The migrator's credential runs it because it owns the
+tables, and a pool of its own keeps the pass off the Repo's connections,
+as the background indexes' build does (#82). Never `VACUUM FULL`: it
+returns disk only by rewriting the table under an exclusive lock that
+stops every read and write while it runs.
+
+
 ## #87
 
 The watch is there for the minutes the node is short of memory, and on 2026-12-24 it was itself the second largest heap on the node, 75 to 81 MB in `Process.info/2`, held between reports: each report read every process's whole list of binaries and its dictionary and kept them all until it had sorted them, and the watch's heap never shrank after. Summing as it reads and reading the rest only for the ten it names keeps the report's work small, and doing it in a process that ends takes even that away with the line.
+
+## #88
+
+Four jobs ran 150 to 780 seconds of tests (2026-12-24, the run of PR #402): the first, carrying every other gate, a quarter of the others', the three beside it within 140 s of one another, each with about 90 s of setup and compile that more jobs repeat. Pinning heavy files by hand and dealing the rest by name had held the balance only until the suite moved, and the suite's wall time is its slowest job, so the run was ten minutes with the heaviest files of the three stacked wherever their names fell. Eight jobs cut each one's tests to about 320 s, and dealing by measured weight keeps them level without anyone placing files: a greedy deal, heaviest first onto the lightest, is within one file's weight of level. The weights come from the `--slowest-modules` lines CI already prints, which name only the fifteen slowest of each job, so the rest are weighed together at what the wall time leaves them; a file that grows heavy shows in a slowest list and the next regeneration moves it. Regenerating by one command keeps it from being a chore that waits for a ten-minute run to remind someone. Two files stay pinned to the first partition because they are sync files, which run after the async phase and cost their whole time wherever they land; the first partition's other gates leave it room for little more.

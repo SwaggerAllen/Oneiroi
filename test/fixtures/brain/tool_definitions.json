@@ -3601,7 +3601,7 @@
     },
     {
       "function": {
-        "description": "library actions:\n- cited_by: Everything of yours that cites a target, in any spelling of it (lily:bookmark/42, lily:writing/the-bake-off, pinned or anchored or not): each citing document, record and house file you may read, with the string it wrote, its pin and anchor, and for a citation attached afterwards when and by whom. A session's own citers come first, and its cited turns apart. library (action: \"read\") reads any document named in the answer.\n- read: Read a document of any kind in your library (writing, oracle, research, design, journal, consents, receipts, scenes, wiki, system, scratch, human, posts, thread, shared, task, mail, feeds, plugins, external, correspondence, memory, goals, books, archive, root, keepsake) whole, from the file: path exactly as a search hit, a footnote or a citation names it. A citation opens the document as it is now, where it is now, saying when it moved or changed since its pin; pinned: true with a pinned citation reads the version at the pin instead, the only way an old version is read. A long document comes in pages: each opens with a header line (path, from, next_from or end, total), and a page that stops short ends with the exact call that reads the next; a from past the end is refused with the total.\n- search: Search your library: the nearest passages to a query across everything written, each with the path of its document. A hit is a passage, not the document: library (action: \"read\") with that path reads the whole of it.\n- unadopted: Files in your repository the library does not yet hold.",
+        "description": "library actions:\n- cited_by: Everything of yours that cites a target, in any spelling of it (lily:bookmark/42, lily:writing/the-bake-off, pinned or anchored or not): each citing document, record and house file you may read, with the string it wrote, its pin and anchor, and for a citation attached afterwards when and by whom. A session's own citers come first, and its cited turns apart. library (action: \"read\") reads any document named in the answer.\n- read: Read a document of any kind in your library (writing, oracle, research, design, journal, consents, receipts, scenes, wiki, system, scratch, human, posts, thread, shared, task, mail, feeds, plugins, external, correspondence, memory, goals, books, archive, root, keepsake) whole, from the file: path exactly as a search hit, a footnote or a citation names it. A citation opens the document as it is now, where it is now, saying when it moved or changed since its pin; pinned: true with a pinned citation reads the version at the pin instead, the only way an old version is read. A long document comes in pages: each opens with a header line (path, from, next_from or end, total), and a page that stops short ends with the exact call that reads the next; a from past the end is refused with the total.\n- search: Search your library: the nearest passages to a query across everything written, each with the path of its document. A hit is a passage, not the document: library (action: \"read\") with that path reads the whole of it. The search is exact, the nearest there are; past its time limit it answers from the approximate chunk index instead and says so, and approximate: true asks for that faster read outright (seshat#198).\n- unadopted: Files in your repository the library does not yet hold.",
         "name": "library",
         "parameters": {
           "oneOf": [
@@ -3671,6 +3671,9 @@
                   "const": "search",
                   "type": "string"
                 },
+                "approximate": {
+                  "type": "boolean"
+                },
                 "from": {
                   "minimum": 0,
                   "type": "integer"
@@ -3705,6 +3708,9 @@
           "properties": {
             "action": {
               "type": "string"
+            },
+            "approximate": {
+              "type": "boolean"
             },
             "for_action": {
               "description": "The action to explain, if any.",
@@ -10678,7 +10684,7 @@
     },
     {
       "function": {
-        "description": "transcript actions:\n- read: Read one of your conversations by its key (a free-time run's, a search hit's [session/turn], a citation's transcript/<session>), oldest first, a page at a time; `from` is where the next page starts, as the page says. With `message` (the turn part of a search hit's [session/turn], or of a citation's transcript/<session>/<turn>), that turn's messages whole, with the message before and after them for context; past the bound on one answer they come in pages, `from` then a character offset into them, as the page says. Any of yours, in any domain: a deliberate read is never scoped.\n- search: Search your transcripts, past the index: for the exact phrase (20 a page, newest first, each hit its date and the words around it) and by meaning (the passages nearest what you describe, when you cannot recall the wording). `by` narrows to phrase or meaning; both by default. Both legs page and narrow alike (kumbukumbu#67, #96): `page` from 1; `sort` newest or oldest (the meaning leg is nearest first unless you ask, and there it orders each page's ten nearest by time, not which ten); `from` and `to` as YYYY-MM-DD days in your zone, both included; `whose`: mine or theirs. The meaning leg answers ten a page, never fewer while any are embedded, each with its score (how near, 1.00 the same words): a low score is a near miss, not an absence. Every hit names where its turn opens, so transcript (action: \"read\") with that from reads on from it. Every part of a long message is embedded, however long. It searches this conversation's domain and the common room; across_domains: true searches every domain, when you mean to cross (nothing walls your own search). Tool calls are not searched. Cite a hit as <slug>:transcript/<session>/<turn>.",
+        "description": "transcript actions:\n- read: Read one of your conversations by its key (a free-time run's, a search hit's [session/turn], a citation's transcript/<session>), oldest first, a page at a time; `from` is where the next page starts, as the page says. With `message` (the turn part of a search hit's [session/turn], or of a citation's transcript/<session>/<turn>), that turn's messages whole, with the message before and after them for context; past the bound on one answer they come in pages, `from` then a character offset into them, as the page says. Any of yours, in any domain: a deliberate read is never scoped.\n- search: Search your transcripts, past the index: for the exact phrase (20 a page, newest first, each hit its date and the words around it) and by meaning (the passages nearest what you describe, when you cannot recall the wording). `by` narrows to phrase or meaning; both by default. Both legs page and narrow alike (kumbukumbu#67, #96): `page` from 1; `sort` newest or oldest (the meaning leg is nearest first unless you ask, and there it orders each page's ten nearest by time, not which ten); `from` and `to` as YYYY-MM-DD days in your zone, both included; `whose`: mine or theirs. The meaning leg answers ten a page, never fewer while any are embedded, each with its score (how near, 1.00 the same words): a low score is a near miss, not an absence. Every hit names where its turn opens, so transcript (action: \"read\") with that from reads on from it. Every part of a long message is embedded, however long. It searches this conversation's domain and the common room; across_domains: true searches every domain, when you mean to cross (nothing walls your own search). Tool calls are not searched. The meaning leg is exact, the nearest there are; past its time limit it answers from the approximate passage index instead and says so, and approximate: true asks for that faster read outright (kumbukumbu#245). Cite a hit as <slug>:transcript/<session>/<turn>.",
         "name": "transcript",
         "parameters": {
           "oneOf": [
@@ -10730,6 +10736,9 @@
                   "const": "search",
                   "type": "string"
                 },
+                "approximate": {
+                  "type": "boolean"
+                },
                 "by": {
                   "enum": [
                     "both",
@@ -10778,6 +10787,9 @@
             },
             "action": {
               "type": "string"
+            },
+            "approximate": {
+              "type": "boolean"
             },
             "by": {
               "enum": [
