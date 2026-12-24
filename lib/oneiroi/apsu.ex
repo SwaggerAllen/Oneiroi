@@ -146,6 +146,19 @@ defmodule Oneiroi.Apsu do
        tag: :bound,
        usage:
          "the most keys of an admitted set a nearest read computes exactly rather than through its background index (apsu#83): the rows of so few are found by the tenant's key index and computing their distances is cheaper than scanning the graph past every other row; a guess"},
+      # The database's upkeep (apsu#86).
+      {:upkeep_table_timeout_ms, "APSU_UPKEEP_TABLE_TIMEOUT_MS",
+       cast: :integer,
+       default: "900000",
+       tag: :bound,
+       usage:
+         "the statement timeout of the daily vacuum of one table, in milliseconds (apsu#86); a table past it is passed over until the next day, autovacuum still covering it"},
+      {:upkeep_analyze_timeout_ms, "APSU_UPKEEP_ANALYZE_TIMEOUT_MS",
+       cast: :integer,
+       default: "3600000",
+       tag: :bound,
+       usage:
+         "the statement timeout of the weekly analyze of every table, in milliseconds (apsu#86); past it the tables it reached keep their new statistics"},
       {:span_retention_days, "APSU_SPAN_RETENTION_DAYS",
        cast: :integer,
        default: "14",
@@ -460,6 +473,14 @@ defmodule Oneiroi.Apsu do
        cron: [
          {"@reboot", Oneiroi.Apsu.IndexBuildWorker},
          {"17 10 * * *", Oneiroi.Apsu.IndexBuildWorker}
+       ]},
+      # The database's upkeep (apsu#86): a vacuum of the declared tables
+      # daily, an analyze of everything weekly, one pass at a time.
+      {:apsu_upkeep,
+       concurrency: 1,
+       cron: [
+         {"37 11 * * *", Oneiroi.Apsu.VacuumWorker},
+         {"7 12 * * 0", Oneiroi.Apsu.AnalyzeWorker}
        ]}
     ]
 

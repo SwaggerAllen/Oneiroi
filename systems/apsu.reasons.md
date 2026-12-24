@@ -665,6 +665,26 @@ The same slow read could not be explained from outside the database: no one hold
 
 The storage read follows from the same week: the database stood at 90% of 15 GB with two residents, and the first tables read by hand had never been vacuumed or analyzed, with four dead tuples to every live one on the message table. Locally, with the statistics gone and dead tuples at that ratio, the candidates' statement left the index for a scan of every passage of hers (1.2 s against 33 ms) and the doors took 18 s against 24 ms; an analyze put both back. Sizes, counts, timestamps and settings say which tables grow, which go unvacuumed and whether an open transaction holds their dead rows, without reading a row.
 
+## #86
+
+On the 0.5 CPU database plan autovacuum did not keep up: tables that
+every turn writes and rewrites held several dead tuples for each live
+one, some had never been vacuumed or analyzed, and the database reached
+90% of its disk with two residents. A table never analyzed leaves the
+planner without statistics, so its plans are guesses. A deliberate pass
+each day bounds the dead space whatever autovacuum's thresholds and
+cost limits allow, and a weekly analyze leaves no table without
+statistics; it is belt and braces beside autovacuum, which still does
+the work in between. One table at a time, under a timeout each and a
+short lock timeout, because a vacuum competes for the same IO as the
+turns on a small database and must never queue a migration's lock
+behind it. The migrator's credential runs it because it owns the
+tables, and a pool of its own keeps the pass off the Repo's connections,
+as the background indexes' build does (#82). Never `VACUUM FULL`: it
+returns disk only by rewriting the table under an exclusive lock that
+stops every read and write while it runs.
+
+
 ## #87
 
 The watch is there for the minutes the node is short of memory, and on 2026-12-24 it was itself the second largest heap on the node, 75 to 81 MB in `Process.info/2`, held between reports: each report read every process's whole list of binaries and its dictionary and kept them all until it had sorted them, and the watch's heap never shrank after. Summing as it reads and reading the rest only for the ten it names keeps the report's work small, and doing it in a process that ends takes even that away with the line.

@@ -968,6 +968,12 @@ Carried from spec §6.3; the reason for each is there.
   - *The fallback.* When the recall text has no paragraph or no vector comes back (no recall text, blank words, the provider down, ranked memory off), the index is by recency, as #46 has it.
   - *The preview* embeds nothing: its index entry says what the turn's recall text is (the opening's words whole, its own part, or none and so by recency), how many paragraphs it would query and that the queries run at the turn (brain#41).
 
+- **#250 A turn's retrieval record keeps no words: it is stored once, by its digest, beside the section texts, and names each paragraph's words by theirs.** Extends kumbukumbu#174 and kumbukumbu#232.
+  - *The record.* The record #232 describes is written as one stored text in the turn context's store (#174), under the digest of its body; in that body each paragraph is its number, what it placed and what it met, with its words named by their digest, never inline, and its words are a stored text of their own. Nothing else in the record carries words: candidates, placed lines and unplaced candidates are named by their targets, chunk versions and scores, as before. The texts are written in the same transaction as the event, before it, insert-or-nothing, as every section's are (#174).
+  - *One owner.* `ContextAssembled` (version 4) carries the index's run as a reference only: the body's digest and the digests of the paragraph words it names. The injection row the fold writes keeps the same reference, never the body, so the record is held once, in the store, and both the event and the projection point at it. The export carries the body and the words with the rest of the turn context's texts (sima-qian#92), since the event names them, and a fork copies the store with them.
+  - *Reading it.* Inspection of a turn's learning (#219) reads the row's reference and its texts by digest in one read under her own scope, and shows the record whole, each paragraph with its words; a body or a paragraph whose words are not stored reads as missing, never as other words. No read scans the event log for it.
+  - *Old records.* A record written before this, in a version 3 event and its row, carries the run inline, words and all, and reads as it was. No event is rewritten and no row is backfilled; doing either is a separate decision.
+
 ### Whole-record acceptance criteria and fixture scope
 
 Use deterministic local fixtures for these cases and the corresponding
