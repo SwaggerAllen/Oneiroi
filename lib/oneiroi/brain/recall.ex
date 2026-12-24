@@ -762,7 +762,7 @@ defmodule Oneiroi.Brain.Recall do
   defp house(turn, slug, audience), do: Seshat.house_turn(turn.resident_id, slug, audience)
 
   # A paragraph's nearest admitted house passages, read in its budgeted
-  # reads with her own (kumbukumbu#249): the vectors already there.
+  # reads with her own (kumbukumbu#251): the vectors already there.
   defp house_hits(%{house: %{house: nil}}, _vector, _limit), do: []
 
   defp house_hits(ctx, vector, limit) do

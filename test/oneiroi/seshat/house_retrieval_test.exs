@@ -87,7 +87,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
           description: "House #{slug}",
           default: default,
           allow: Enum.map(grants, &%{kind: &1, id: "*"}),
-          deny: Enum.map(denied, &%{kind: &1, id: "*"})
+          deny: Enum.map(denied, &deny_entry/1)
         }
       end
 
@@ -117,6 +117,10 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
 
     assert {:ok, %{passed: true}} = Gaia.close_household_ballot(c.w.id, n, c.a)
   end
+
+  # A kind denies every audience of it; a map names one by id.
+  defp deny_entry(%{} = entry), do: entry
+  defp deny_entry(kind), do: %{kind: kind, id: "*"}
 
   defp write(c, files) do
     Files.locked(c.w, fn view ->
@@ -1597,5 +1601,48 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     assert {_, :ready} = PassageIndex.rebuild(c.id)
     assert :ready == PassageIndex.status(c.w, [blank])
     assert {:ok, %{meaning: :ready}} = Seshat.household_search(c.actor, "egret", "records")
+  end
+
+  test "9.25 a domain that keeps the payer out is still indexed for her housemate", c do
+    r = classify(c)
+    other = Fixtures.resident!(%{id: c.a.id})
+    Fixtures.agreed!(other.id, c.a.id)
+    on_exit(fn -> File.rm_rf!(SimaQian.Backup.dir(other.id)) end)
+    mate = Actor.new(:resident, other.id)
+    assert {:ok, house} = Core.participate(mate)
+
+    # The pool denies the first resident's own dyad, by id, and still
+    # allows the processor: she pays for the house and cannot read it.
+    votes = [{c.a, "yes"}, {mate, "yes"}, {c.actor, "yes"}]
+    ballot(Map.put(c, :votes, votes), [], %{}, [%{kind: "dyad", id: c.id}])
+    assert c.id == HouseIndexWorker.payer(house.members)
+    assert [] == Units.allowed(c.id, [row(c)], c.dyad)
+    assert [_] = Units.allowed(c.id, [row(c)], PassageIndex.processor())
+    spy()
+
+    assert {:ok, %{more: false}} = PassageIndex.pass(c.id)
+    assert_received {:embed, _, ["iridescent egret"]}
+    assert [_] = written = stamps(c)
+
+    # A further pass, with nothing waiting, keeps the unit's vectors.
+    assert {:ok, %{more: false}} = PassageIndex.pass(c.id)
+    refute_received {:embed, _, ["iridescent egret"]}
+    assert written == stamps(c)
+
+    assert {:ok, %{meaning: :ready, results: [hit]}} =
+             Seshat.household_search(mate, "egret", "records")
+
+    assert hit.citation == r.citation
+
+    # The payer's own search and recall show nothing of it.
+    assert {:ok, found} = Seshat.household_search(c.actor, "egret", "records")
+    assert found.results == []
+    index = recall(c, "egret")
+    assert index.near_misses == [] and index.considered == 0 and index.common == []
+
+    for secret <- [r.title, r.author, "egret", r.citation, "degraded"],
+        do: refute(inspect({found.results, index.text}) =~ secret)
+
+    assert written == stamps(c)
   end
 end

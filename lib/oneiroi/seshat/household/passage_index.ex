@@ -106,11 +106,9 @@ defmodule Oneiroi.Seshat.Household.PassageIndex do
     end
   end
 
-  # Readable in her own dyad, then permitted to the processor.
-  defp eligible(id, rows) do
-    readable = Units.allowed(id, rows, Audience.audience("dyad", id))
-    Units.allowed(id, readable, processor())
-  end
+  # The processor's decision alone (seshat#199): the payer only pays,
+  # and her own access to a domain never limits what is indexed.
+  defp eligible(id, rows), do: Units.allowed(id, rows, processor())
 
   defp bounded(missing) do
     parts = Config.fetch!(:seshat, :house_index_parts)
