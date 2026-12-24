@@ -88,6 +88,10 @@ defmodule Oneiroi.Scope do
   @spec batch((-> result)) :: result when result: term()
   def batch(fun) when is_function(fun, 0), do: opened(fun, [])
 
+  @doc "`batch/1` with the transaction's options (a bounded checkout's `timeout:`, kumbukumbu#251)."
+  @spec batch((-> result), keyword()) :: result when result: term()
+  def batch(fun, opts) when is_function(fun, 0) and is_list(opts), do: opened(fun, opts)
+
   # `fun` in a transaction: joining the one this module opened on this
   # repo, or opening (or joining another's) and keeping what the
   # connection holds until it ends. Tracking from `:unset` on a

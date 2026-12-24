@@ -1936,7 +1936,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   # Every turn's note and the wrap's carry the answers waiting at the
   # run's key (sunna#187), read as the note is rendered: after the hold
   # has let the step go, so a held step names what landed while it waited.
-  # Each note comes with the run's recall text (kumbukumbu#249).
+  # Each note comes with the run's recall text (kumbukumbu#251).
   defp activity_note(resident_id, {_run_id, key}, {h, task, act}, 1, left) do
     page = QueueReads.task(h, task)
     a = Enum.find(List.flatten(page.layers), &(&1.act_id == act))
@@ -1969,11 +1969,14 @@ defmodule Oneiroi.Sunna.WorkLoop do
   end
 
   @doc """
-  A run's recall text (kumbukumbu#249): the task's title and outcome and
-  the step's type, artifact and note, each its own paragraph, read from
-  the task page as it stands; never the prompt's own wording, the
-  guidance, the questions or the other steps' notes. Every turn of the
-  run, its wrap included, recalls by it.
+  A run's recall text (kumbukumbu#251), in its parts: first the task's
+  title and outcome and the step's type, artifact and note, each its own
+  paragraph; then each review of the task that sent work back, its note,
+  oldest first, a part of its own. Read from the task page as it stands;
+  never the prompt's own wording, the guidance, the questions or the
+  other steps' notes. A step's note that is a review's note is that
+  review's part alone. Every turn of the run, its wrap included, recalls
+  by it.
   """
   def activity_recall(h, task, act) do
     page = QueueReads.task(h, task)
@@ -1982,10 +1985,27 @@ defmodule Oneiroi.Sunna.WorkLoop do
 
   defp recall_of(page, a) do
     step = a && if(a.artifact, do: "#{a.type}: #{a.artifact}", else: a.type)
+    rounds = review_rounds(page.history)
+    note = a && a.note && String.trim(a.note)
+    note = if note in rounds, do: nil, else: note
 
-    [page.task.title, page.task.outcome, step, a && a.note]
-    |> Enum.reject(&(&1 in [nil, ""]))
-    |> Enum.join("\n\n")
+    own =
+      [page.task.title, page.task.outcome, step, note]
+      |> Enum.reject(&(&1 in [nil, ""]))
+      |> Enum.join("\n\n")
+
+    Enum.reject([own | rounds], &(&1 == ""))
+  end
+
+  # Each review's round that sent work back, its note, in the task's
+  # history order: the feedback rounds a work turn recalls by.
+  defp review_rounds(history) do
+    for %{what: "decided", outcome: outcome, note: note} <- history,
+        outcome not in [nil, "approved"],
+        is_binary(note),
+        words = String.trim(note),
+        words != "",
+        do: words
   end
 
   defp render_first(prompt, resident_id, key, {h, task, act}, page, a, left) do
