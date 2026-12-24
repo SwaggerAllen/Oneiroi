@@ -221,6 +221,21 @@ defmodule OneiroiWeb.RunnerJSON do
           nullable: true,
           description: "the daemon ended the run at her safe word"
         },
+        calls: %Schema{
+          type: :array,
+          description:
+            "every platform tool call the backend's stream emitted, in order, with its tool-use id and its raw input as assembled (brain#227); a kit that sends none is an older one, and its turns say the emitted side was not recorded",
+          items: %Schema{
+            type: :object,
+            required: [:name, :input],
+            additionalProperties: false,
+            properties: %{
+              id: %Schema{type: :string, nullable: true, description: "the stream's tool-use id"},
+              name: string("the tool as the backend named it"),
+              input: string("its raw input as the stream assembled it")
+            }
+          }
+        },
         usage: %Schema{
           type: :object,
           additionalProperties: false,

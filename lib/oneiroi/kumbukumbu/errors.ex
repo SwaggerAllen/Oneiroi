@@ -183,6 +183,10 @@ defmodule Oneiroi.Kumbukumbu.Errors do
        "one batch of a turn's recall ran past KUMBUKUMBU_RECALL_BATCH_MS or lost its connection, so its paragraphs recalled nothing this turn, said so in the turn's record; every other batch and the turn went on (kumbukumbu#251)",
        remedy:
          "the platform's; the next turn reads the batch afresh. Raise KUMBUKUMBU_RECALL_BATCH_MS if batches are slow for want of an index"},
+      {:kumbukumbu_finding_untested,
+       "a disclosure finding's test could not be run or read, so the finding is closed to that reader (kumbukumbu#254)",
+       remedy:
+         "the platform's; the reader gets the closed answer meanwhile, and the log line carries the cause"},
       {:kumbukumbu_recall_batch_unheld,
        "a recall batch read whole could not be held, so the next turn reading it reads it afresh (kumbukumbu#252)",
        remedy: "the platform's; nothing is lost but the saving"},

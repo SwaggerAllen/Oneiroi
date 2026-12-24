@@ -10,6 +10,7 @@ defmodule Oneiroi.Brain.Tools.Conversations do
   alias Oneiroi.Brain.Delivery
   alias Oneiroi.Brain.Page
   alias Oneiroi.Brain.ReachCapture
+  alias Oneiroi.Brain.ToolCallView
   alias Oneiroi.Brain.Tools.ReadAccess
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Brain.Uses
@@ -78,11 +79,12 @@ defmodule Oneiroi.Brain.Tools.Conversations do
       ),
       spec(
         "transcript_read",
-        "Read one of your conversations by its key (a free-time run's, a search hit's [session/turn], a citation's transcript/<session>), oldest first, a page at a time; `from` is where the next page starts, as the page says. With `message` (the turn part of a search hit's [session/turn], or of a citation's transcript/<session>/<turn>), that turn's messages whole, with the message before and after them for context; past the bound on one answer they come in pages, `from` then a character offset into them, as the page says. Any of yours, in any domain: a deliberate read is never scoped.",
+        "Read one of your conversations by its key (a free-time run's, a search hit's [session/turn], a citation's transcript/<session>), oldest first, a page at a time; `from` is where the next page starts, as the page says. With `message` (the turn part of a search hit's [session/turn], or of a citation's transcript/<session>/<turn>), that turn's messages whole, with the message before and after them for context; past the bound on one answer they come in pages, `from` then a character offset into them, as the page says. With `message` and `call`, that turn's call by its number in the turn from 1, its record whole: the arguments as emitted and as received, their comparison, the keys the schema does not have, what you were shown back, the schema and the result as returned to you, paged the same way. Any of yours, in any domain: a deliberate read is never scoped.",
         %{
           session: %{type: "string"},
           from: %{type: "integer", minimum: 0},
-          message: %{type: "string"}
+          message: %{type: "string"},
+          call: %{type: "integer", minimum: 1}
         },
         [:session],
         kind: :read
@@ -142,6 +144,11 @@ defmodule Oneiroi.Brain.Tools.Conversations do
       "Now: #{local_stamp(Clock.now())}. The last #{length(lines)} of this conversation's #{total} messages:\n",
       Delivery.join(lines, "\n")
     ])
+  end
+
+  def call("transcript_read", %{"call" => number} = args, turn) when not is_nil(number) do
+    with {:ok, from} <- offset(args["from"]),
+         do: call_read(turn, to_string(args["session"] || ""), args["message"], number, from)
   end
 
   def call("transcript_read", args, turn) do
@@ -567,6 +574,39 @@ defmodule Oneiroi.Brain.Tools.Conversations do
         "(#{side}) [#{m.turn_ref}] #{m.role}, #{when_said(m)}: ",
         clipped_message(session, m)
       ])
+
+  # One call of hers whole (brain#228): any turn of hers, unscoped, the
+  # result as kumbukumbu#254 gives it to her; paged by brain#135.
+  defp call_read(_turn, _key, ref, _number, _from) when not is_binary(ref) or ref == "",
+    do: not_done() <> "`call` names a call within a turn: give `message`, the turn, with it."
+
+  defp call_read(_turn, _key, _ref, number, _from) when not is_integer(number) or number < 1,
+    do: not_done() <> "`call` is the call's number in the turn, from 1."
+
+  defp call_read(turn, key, ref, number, from) do
+    reader = {:resident, turn.resident_id}
+
+    case ToolCallView.call(reader, turn.resident_id, ref, number) do
+      {:ok, %{session_key: ^key} = call} ->
+        Page.answer(
+          "transcript_read",
+          [{"session", key}, {"message", ref}, {"call", number}],
+          ToolCallView.text(call),
+          if(from > 0, do: from),
+          Config.fetch!(:brain, :tool_result_chars)
+        )
+
+      {:past, 0} ->
+        not_done() <> "turn #{ref} has no tool calls."
+
+      {:past, count} ->
+        not_done() <>
+          "turn #{ref} has #{count} tool #{if count == 1, do: "call", else: "calls"}; there is no call #{number}."
+
+      _absent ->
+        "Not done: conversation #{key} has no message #{ref}; a search hit's [session/turn] names one."
+    end
+  end
 
   # Paged by the read contract (brain#135): from counts messages, and a
   # from past the last is refused with the count.

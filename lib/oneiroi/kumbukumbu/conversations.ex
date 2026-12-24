@@ -24,6 +24,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   alias Oneiroi.Kumbukumbu.Conversation
   alias Oneiroi.Kumbukumbu.Domains
   alias Oneiroi.Kumbukumbu.Error
+  alias Oneiroi.Kumbukumbu.Findings
   alias Oneiroi.Kumbukumbu.Index
   alias Oneiroi.Kumbukumbu.Reacts
   alias Oneiroi.Kumbukumbu.RecallHistory
@@ -475,7 +476,47 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
     end)
   end
 
-  @doc "Records the disclosure judge's verdict on a held-back delivery (kumbukumbu#82): a decision on the turn's stream, never the restricted words."
+  @doc """
+  Records a turn's calls (kumbukumbu#257): each its own record, its texts
+  by digest in the turn context's store, written with the event.
+  """
+  def record_tool_calls(resident_id, key, turn_ref, attrs, %Actor{} = actor) do
+    calls =
+      case attrs.calls do
+        [first | rest] -> [Map.put(first, :texts, Map.get(attrs, :texts, %{})) | rest]
+        [] -> []
+      end
+
+    command = %Commands.RecordToolCalls{
+      actor: actor,
+      at: Clock.now(),
+      id: stream(resident_id, key),
+      resident_id: resident_id,
+      session_key: key,
+      turn_ref: turn_ref,
+      runtime: attrs.runtime,
+      model: attrs[:model],
+      outcome: attrs.outcome,
+      calls: calls
+    }
+
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
+  end
+
+  @doc "Marks a turn whose call records could not be kept (kumbukumbu#257): the view says they are missing, never that it ran none."
+  def tool_calls_missing(resident_id, key, turn_ref) do
+    Scope.resident(resident_id, fn ->
+      Repo.insert_all(
+        Store.ToolCallMissing,
+        [%{resident_id: resident_id, session_key: key, turn_ref: turn_ref, at: Clock.now()}],
+        on_conflict: :nothing
+      )
+    end)
+
+    :ok
+  end
+
+  @doc "Records the disclosure judge's verdict on a held-back delivery (kumbukumbu#253): a decision on the turn's stream, never the restricted words."
   def record_disclosure(resident_id, key, turn_ref, attrs, %Actor{} = actor) do
     command =
       struct(
@@ -822,7 +863,11 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   account reads a sealed turn's messages as having been said, never
   what; the resident reads her own whole.
   """
-  def seen({:account, _id}, messages), do: Enum.map(messages, &witnessed/1)
+  # And each refusal's finding as that reader may read it (kumbukumbu#254).
+  def seen({:account, id}, messages),
+    do: Findings.seen_messages({:witness, id}, nil, nil, Enum.map(messages, &witnessed/1))
+
+  def seen({:resident, id}, messages), do: Findings.seen_messages(:resident, id, nil, messages)
   def seen(_scope, messages), do: messages
 
   # Her forward out of a sealed wake is her deliberate word to him
@@ -1040,11 +1085,17 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
 
   @doc "Every message sent in [from, to) across the resident's sessions: the nightly pass's read."
   def messages_between(resident_id, from, to),
-    do: Scope.resident(resident_id, fn -> Store.messages_between(from, to) end)
+    do: mine(resident_id, Scope.resident(resident_id, fn -> Store.messages_between(from, to) end))
+
+  # Her own reads of her history give each refusal's finding as the
+  # finding rule gives it to her (kumbukumbu#254).
+  defp mine(resident_id, messages),
+    do: Findings.seen_messages(:resident, resident_id, nil, messages)
 
   @doc "The live transcript: the last `count` messages since the session's compaction."
   def recent(resident_id, key, count),
-    do: Scope.resident(resident_id, fn -> Store.recent_messages(key, count) end)
+    do:
+      mine(resident_id, Scope.resident(resident_id, fn -> Store.recent_messages(key, count) end))
 
   @doc "How many turns the resident's conversations of `kind` captured since `at`."
   def turns_since(resident_id, kind, at),
@@ -1091,12 +1142,13 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   def latest(resident_id, key, count),
     do:
       Scope.resident(resident_id, fn ->
-        {Store.latest_messages(key, count), Store.message_count(key)}
+        {mine(resident_id, Store.latest_messages(key, count)), Store.message_count(key)}
       end)
 
   @doc "The last `count` messages of a session whatever any compaction covered, without counting the session (kumbukumbu#139)."
   def latest_messages(resident_id, key, count),
-    do: Scope.resident(resident_id, fn -> Store.latest_messages(key, count) end)
+    do:
+      mine(resident_id, Scope.resident(resident_id, fn -> Store.latest_messages(key, count) end))
 
   @doc "The session and what compaction has not covered: the count of messages after it, and those messages."
   def uncompacted(resident_id, key) do
@@ -1223,8 +1275,14 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   def since_compaction(resident_id, key) do
     Scope.resident(resident_id, fn ->
       case Store.session(key) do
-        nil -> []
-        s -> key |> Store.messages() |> Enum.filter(&(&1.sequence > s.compacted_through))
+        nil ->
+          []
+
+        s ->
+          mine(
+            resident_id,
+            key |> Store.messages() |> Enum.filter(&(&1.sequence > s.compacted_through))
+          )
       end
     end)
   end
@@ -1327,7 +1385,12 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
     else
       {visible, held} = Enum.split_with(rows, &context_account_visible?(&1, key))
       shown = Scope.platform(fn -> context_sections(visible) end)
-      shown = Enum.flat_map(shown, &account_citation_section(&1, turn_ref))
+
+      shown =
+        shown
+        |> Enum.flat_map(&account_citation_section(&1, turn_ref))
+        |> Enum.map(&witness_finding(scope, &1))
+
       held = Enum.map(held, &withheld_context/1)
 
       projected =
@@ -1389,6 +1452,14 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   end
 
   defp context_account_visible?(_row, _key), do: true
+
+  # A section holding a refusal whose finding is closed to him gives it
+  # as the finding rule does (kumbukumbu#254).
+  defp witness_finding({:account, id}, %{text: text, resident_id: rid} = row)
+       when is_binary(text),
+       do: %{row | text: Findings.seen({:witness, id}, rid, Map.get(row, :session_key), text)}
+
+  defp witness_finding(_scope, row), do: row
 
   defp withheld_context(row),
     do:

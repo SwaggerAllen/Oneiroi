@@ -406,9 +406,17 @@ defmodule Oneiroi.SimaQian.Readable do
       "#{who(line["actor"])} at #{time(line["at"], day)}.*" <> note(data) <> "\n\n"
   end
 
-  # The disclosure judge's verdict (kumbukumbu#82): dyad-local, its
-  # reasons hers to read; the candidate by its hash, never its words.
+  # The disclosure judge's verdict (kumbukumbu#253): the candidate by its
+  # hash, never its words; its reasons and the sources' names only when
+  # both readers pass the finding's test at the rendering, the closed
+  # answer otherwise (sima-qian#99).
   defp shown("DisclosureJudged", line, data, day) do
+    if finding(:verdict, data),
+      do: open_verdict(line, data, day),
+      else: closed_verdict(line, data, day)
+  end
+
+  defp open_verdict(line, data, day) do
     "*Disclosure review of turn `#{data["turn_ref"]}` at #{time(line["at"], day)}, " <>
       "for `#{data["audience"]}` (decision `#{data["decision"]}`, policy version " <>
       "#{data["policy_version"]}), by #{data["model"] || "no model"}: " <>
@@ -416,10 +424,47 @@ defmodule Oneiroi.SimaQian.Readable do
       "what was held back: #{Enum.map_join(data["fragment_refs"] || [], ", ", &"`#{&1}`")}.*\n\n"
   end
 
+  defp closed_verdict(line, data, day) do
+    "*Disclosure review of turn `#{data["turn_ref"]}` at #{time(line["at"], day)}: " <>
+      "the words were withheld from `#{data["audience"]}`, and nothing was delivered " <>
+      "(decision `#{data["decision"]}`, policy version #{data["policy_version"]}). " <>
+      "The disclosure judge's verdict: **#{data["verdict"]}**. " <>
+      Oneiroi.Kumbukumbu.finding_closed_sentence() <> "*\n\n"
+  end
+
   defp message(m, day) do
     refusal = if m["refusal"] == true, do: ", a refusal", else: ""
+    content = finding(:text, m["content"])
 
-    "#{speaker(m)}, #{time(m["sent_at"], day)}#{refusal}\n\n" <> quoted(m["content"]) <> "\n\n"
+    "#{speaker(m)}, #{time(m["sent_at"], day)}#{refusal}\n\n" <> quoted(content) <> "\n\n"
+  end
+
+  @findings :oneiroi_sima_qian_readable_findings
+
+  @doc """
+  Renders `fun`'s copies under her finding test (sima-qian#99): a verdict
+  shows its reasons only when both readers pass, and a refusal in a
+  message reads as both may read it. Without it (a rebuild's check), the
+  copies print what the lines hold.
+  """
+  @spec with_findings(String.t(), (-> result)) :: result when result: term()
+  def with_findings(resident_id, fun) do
+    previous = Process.put(@findings, resident_id)
+
+    try do
+      fun.()
+    after
+      if previous, do: Process.put(@findings, previous), else: Process.delete(@findings)
+    end
+  end
+
+  defp finding(kind, value) do
+    case {Process.get(@findings), kind} do
+      {nil, :verdict} -> true
+      {nil, :text} -> value
+      {rid, :verdict} -> Oneiroi.Kumbukumbu.finding_line_open?(rid, value)
+      {rid, :text} -> Oneiroi.Kumbukumbu.finding_seen(:both, rid, nil, value)
+    end
   end
 
   defp speaker(%{"role" => role}) when role in ["tool", "system"], do: "**#{role}**"

@@ -15,6 +15,8 @@ import { FirstDay } from './FirstDay';
 import { Navigator } from './Navigator';
 import { creditRefusal, failureRef, failureWords } from './outbox';
 import { TurnTools } from './TurnTools';
+import { ToolCallList, ToolLine } from './ToolCall';
+import { callNumbers } from './toolCalls';
 import { Reacts } from './Reacts';
 import { useReacts } from './useReacts';
 import { useChat } from './useChat';
@@ -74,6 +76,10 @@ export function Chat({
   const heightBefore = useRef<number | null>(null);
   const [placeAt, setPlaceAt] = useState<string | null>(null);
   const jumpTarget = useRef<string | null>(null);
+  // A failed turn whose calls are open under its row (kumbukumbu#258).
+  const [failedCalls, setFailedCalls] = useState<string | null>(null);
+  // Each tool line's number among its turn's tool lines: the call it opens.
+  const numbers = useMemo(() => callNumbers(chat.messages), [chat.messages]);
 
   // Where the reader left off, read once the session is known: the
   // divider stays there for this visit. What has been seen moves on as
@@ -305,6 +311,8 @@ export function Chat({
               unreadRule={i === firstUnread}
               domainRule={breaks.has(i) ? (breaks.get(i) ?? 'common room') : null}
               onCite={openCite}
+              residentId={residentId}
+              callNumber={numbers.get(i)}
               reacts={
                 chat.key && (m.role === 'user' || m.role === 'assistant') ? (
                   <Reacts
@@ -358,7 +366,11 @@ export function Chat({
                 <button type="button" className={css.linkButton} onClick={() => void chat.dismissFailure(f.turn_ref)}>
                   Dismiss
                 </button>
+                <button type="button" className={css.linkButton} aria-expanded={failedCalls === f.turn_ref} onClick={() => setFailedCalls(failedCalls === f.turn_ref ? null : f.turn_ref)}>
+                  Tool calls
+                </button>
               </span>
+              {failedCalls === f.turn_ref && <ToolCallList residentId={residentId} turnRef={f.turn_ref} />}
               {chat.failureSaid[f.turn_ref] && <span className={css.failedReason}>{chat.failureSaid[f.turn_ref]}</span>}
             </div>
           ))}
@@ -474,12 +486,18 @@ export function MessageView({
   domainRule,
   onCite,
   reacts,
+  residentId,
+  callNumber,
 }: {
   m: Message;
   unreadRule: boolean;
   domainRule: string | null;
   onCite: (c: Citation) => void;
   reacts: ReactNode;
+  /** With callNumber, a tool line opens its call (kumbukumbu#258). */
+  residentId?: string;
+  /** A tool message's number among its turn's tool messages, from 1. */
+  callNumber?: number;
 }) {
   const unread = unreadRule ? (
     <div className={css.unread} data-unread-rule>
@@ -548,6 +566,9 @@ export function MessageView({
   }
   if (m.role === 'tool') {
     const { line } = toolSummary(m.content);
+    if (residentId && callNumber !== undefined) {
+      return <ToolLine residentId={residentId} turnRef={m.turn_ref} number={callNumber} line={line} title={m.content.slice(0, 400)} className={css.tool} />;
+    }
     return <div className={css.tool} title={m.content.slice(0, 400)}>↳ {line}</div>;
   }
   const woke = wokeFor(m.content);

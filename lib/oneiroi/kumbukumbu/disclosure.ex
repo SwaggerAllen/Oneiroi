@@ -1,6 +1,6 @@
 defmodule Oneiroi.Kumbukumbu.Disclosure do
   @moduledoc """
-  The review a held-back delivery is owed (kumbukumbu#82; the house
+  The review a held-back delivery is owed (kumbukumbu#253; the house
   thread's design, the witness's ruling #7, Lily's letter #1514). The
   ledger's union check is the tripwire: it says *when* a review is owed,
   because something the audience may not hear was in the turn's context.
@@ -24,13 +24,16 @@ defmodule Oneiroi.Kumbukumbu.Disclosure do
 
   **Fail closed.** No judge, a call that fails, times out
   (`KUMBUKUMBU_DISCLOSURE_JUDGE_MS`) or answers out of form, a verdict
-  that it discloses: nothing ships, and she is told in her own context.
+  that it discloses: nothing ships, and she is told in the refusal handed
+  to her, its finding as `Oneiroi.Kumbukumbu.Findings` gives it to her.
 
   **The record.** Every verdict the judge gives or fails to give is a
   `DisclosureJudged` decision on her conversation's stream: the decision
   id, the policy version, the audience, the verdict and its reasons, the
-  candidate's SHA-256, the fragments' refs and the model. Never the
-  restricted words; her repository's reading copy shows it, the house
+  candidate's SHA-256, the fragments' refs, each source named exactly
+  (kumbukumbu#255) and the model. Never the restricted words. The
+  finding is the dyad's: the resident and her witness each read it only
+  while every source is open to them (kumbukumbu#253, #254); the house
   nothing.
   """
 
@@ -40,6 +43,7 @@ defmodule Oneiroi.Kumbukumbu.Disclosure do
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Conversations
   alias Oneiroi.Kumbukumbu.Error
+  alias Oneiroi.Kumbukumbu.Findings
 
   @reviewable [:not_allowed, :no_policy, :unclassified]
 
@@ -67,18 +71,12 @@ defmodule Oneiroi.Kumbukumbu.Disclosure do
          Error.new(:kumbukumbu_withheld_by_policy, :kumbukumbu_disclosure_no_session, refused)}
 
       true ->
-        judged(
-          turn,
-          audience,
-          candidate,
-          decision,
-          shown.(Enum.filter(inputs, &(&1.id in held))),
-          refused
-        )
+        held_inputs = Enum.filter(inputs, &(&1.id in held))
+        judged(turn, audience, candidate, decision, {held_inputs, shown.(held_inputs)}, refused)
     end
   end
 
-  defp judged(turn, audience, candidate, decision, found, refused) do
+  defp judged(turn, audience, candidate, decision, {held, found}, refused) do
     with {:ok, port} <- port(refused),
          {:ok, fragments} <- fragments(found, refused) do
       request = %{
@@ -88,11 +86,21 @@ defmodule Oneiroi.Kumbukumbu.Disclosure do
       }
 
       verdict = proven(port, turn.resident_id, request)
+      sources = sources(turn, held, fragments)
 
-      with :ok <- record(turn, decision, candidate, fragments, verdict),
-           do: answer(verdict, decision, refused)
+      with :ok <- record(turn, decision, candidate, fragments, sources, verdict),
+           do: answer(verdict, decision, Keyword.merge(refused, finding(decision, sources)))
     end
   end
+
+  # Each source the review was shown, named exactly (kumbukumbu#255).
+  defp sources(turn, held, fragments),
+    do: Findings.sources(turn.resident_id, turn.session_key, turn.turn_ref, held, fragments)
+
+  # What the refusal handed to her needs to test the finding for her as
+  # it is first handed over (kumbukumbu#254).
+  defp finding(decision, sources),
+    do: [sources: sources, policy_version: decision.snapshot.version]
 
   @doc """
   A review she asks for (kumbukumbu#91, the witness's ruling: the soul
@@ -109,7 +117,10 @@ defmodule Oneiroi.Kumbukumbu.Disclosure do
           audience: "#{audience.kind}:#{audience.id}"
         })
 
-      with :ok <- record(turn, decision, candidate, fragments, verdict), do: {:ok, verdict}
+      sources = sources(turn, Enum.map(fragments, &%{id: &1.ref}), fragments)
+
+      with :ok <- record(turn, decision, candidate, fragments, sources, verdict),
+           do: {:ok, Map.put(verdict, :sources, sources)}
     end
   end
 
@@ -249,7 +260,7 @@ defmodule Oneiroi.Kumbukumbu.Disclosure do
   defp reason_words(%{meaning: meaning}) when is_binary(meaning), do: meaning
   defp reason_words(reason), do: inspect(reason)
 
-  defp record(turn, decision, candidate, fragments, verdict) do
+  defp record(turn, decision, candidate, fragments, sources, verdict) do
     Conversations.record_disclosure(
       turn.resident_id,
       turn.session_key,
@@ -262,6 +273,7 @@ defmodule Oneiroi.Kumbukumbu.Disclosure do
         reasons: verdict.reasons,
         candidate_sha: :sha256 |> :crypto.hash(candidate) |> Base.encode16(case: :lower),
         fragment_refs: Enum.map(fragments, & &1.ref),
+        sources: sources,
         model: verdict.model
       },
       Actor.new(:judge, "disclosure", verdict.model)

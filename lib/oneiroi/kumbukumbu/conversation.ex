@@ -412,7 +412,24 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
       reasons: c.reasons,
       candidate_sha: c.candidate_sha,
       fragment_refs: c.fragment_refs,
+      sources: c.sources,
       model: c.model
+    }
+
+  def execute(%__MODULE__{}, %Commands.RecordToolCalls{calls: []}), do: []
+
+  def execute(%__MODULE__{}, %Commands.RecordToolCalls{} = c),
+    do: %Events.ToolCallsRecorded{
+      actor: c.actor,
+      at: c.at,
+      id: c.id,
+      resident_id: c.resident_id,
+      session_key: c.session_key,
+      turn_ref: c.turn_ref,
+      runtime: c.runtime,
+      model: c.model,
+      outcome: c.outcome,
+      calls: c.calls
     }
 
   def execute(%__MODULE__{}, %Commands.RecordContext{} = c) do
@@ -786,6 +803,7 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
 
   def apply(%__MODULE__{} = s, %Events.ContextAssembled{}), do: s
   def apply(%__MODULE__{} = s, %Events.DisclosureJudged{}), do: s
+  def apply(%__MODULE__{} = s, %Events.ToolCallsRecorded{}), do: s
 
   def apply(%__MODULE__{} = s, %Events.RetrievalRecorded{feedback_record: record} = e)
       when is_map(record),

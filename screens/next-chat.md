@@ -50,8 +50,8 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
     (kumbukumbu#144). A system line (a wake's note) breaks a long link rather
     than widening the conversation.
   - Tool calls collapse to one line.
-  - **Opening a call** (Proposed by task #250's decision transfer, not
-    built: kumbukumbu#253 to #258, brain#227, brain#228). Each tool line
+  - **Opening a call** (kumbukumbu#253 to #258, brain#227, brain#228;
+    built, tested by `client/src/next/chat/ToolCall.test.tsx`). Each tool line
     becomes a button that opens that call, and her reply's row of links
     gains **Tool calls**, listing the turn's calls in order: number,
     tool, action, and whether it was refused. House-thread turns run in
@@ -77,7 +77,7 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
     a private session she hasn't shared says it is private, not sealed;
     any other turn closed to him says "Not available to you" and no
     more. An older turn opens with what exists, its emitted side saying
-    "not recorded before this was built", and a runner turn before the
+    "not recorded: this turn is from before the emitted side was kept", and a runner turn before the
     new kit "emitted: not recorded by this runner version". The client
     is sent nothing to hide.
   - A reply that is also in a thread (kumbukumbu#146), in the house or

@@ -1000,7 +1000,7 @@ defmodule Oneiroi.Brain.Tools do
       nil
     else
       {:error, %{kind: :kumbukumbu_withheld_by_policy} = e} ->
-        withheld_words(e)
+        handed(e, turn)
 
       {:refused, words} ->
         words
@@ -1180,6 +1180,24 @@ defmodule Oneiroi.Brain.Tools do
   defp audience(:researcher, _name, _args, _turn),
     do: Kumbukumbu.audience("researcher", "reader")
 
+  # A finding handed to her meets its test for her as it is first handed
+  # over (kumbukumbu#254): a source she cannot open now closes it to her,
+  # and she is given the closed answer, her arguments still whole.
+  defp handed(%{site: :kumbukumbu_disclosure_discloses, details: d} = e, turn) do
+    sources = Keyword.get(d, :sources) || []
+
+    if Kumbukumbu.finding_open?(turn.resident_id, sources, :resident),
+      do: withheld_words(e),
+      else:
+        Kumbukumbu.closed_finding(%{
+          decision: d[:decision],
+          audience: d[:audience],
+          policy_version: d[:policy_version]
+        })
+  end
+
+  defp handed(e, _turn), do: withheld_words(e)
+
   defp withheld_words(%{site: :kumbukumbu_disclosure_unresolved, details: d}),
     do:
       Args.not_done() <>
@@ -1216,7 +1234,9 @@ defmodule Oneiroi.Brain.Tools do
   defp held_words(d),
     do: if(d[:source], do: "#{d[:source]} is in", else: "this turn's context holds")
 
-  # What the disclosure review said (kumbukumbu#82), to her alone.
+  # What the disclosure review said (kumbukumbu#253): the finding is the
+  # dyad's, each reader reading it only while every source is open to
+  # them (kumbukumbu#254), so this is the text she is handed when she may.
   defp review_words(%{site: :kumbukumbu_disclosure_discloses, details: d}),
     do: "The disclosure judge read these words against it and found they carry it: #{d[:review]} "
 

@@ -184,8 +184,15 @@ defmodule Oneiroi.Kumbukumbu.Commands do
         :reasons,
         :candidate_sha,
         :fragment_refs,
+        :sources,
         :model
       ]
+  end
+
+  # A turn's tool calls, each its own record (kumbukumbu#257).
+  defmodule RecordToolCalls do
+    use Oneiroi.Command,
+      fields: [:id, :resident_id, :session_key, :turn_ref, :runtime, :model, :outcome, :calls]
   end
 
   defmodule RecordContext do

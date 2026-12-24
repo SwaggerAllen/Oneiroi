@@ -2484,6 +2484,48 @@ export interface ThreadRound {
   turn: { name: string; resident_id: string; since: string; } | null;
 }
 
+/** One tool call of a turn whole (kumbukumbu#258, brain#227): its arguments as emitted and as received with their comparison, the keys the schema does not have, what she was shown back, the schema offered on that turn and the result or refusal as returned. A turn closed to the reader says only why. */
+export interface ToolCall {
+  action?: string | null;
+  comparison?: { added: string[]; changed: string[]; missing: string[]; removed_turn: boolean; verdict: 'identical' | 'same_content' | 'different' | 'cannot_compare'; words: string; };
+  /** The arguments as emitted: the earliest copy the platform gets. */
+  emitted?: { label: string; pieces?: string[] | null; recorded: boolean; text: string | null; undecodable?: number | null; why: string | null; };
+  head?: { at: string | null; model: string | null; round: number | null; runtime: 'platform' | 'runner' | null; };
+  line?: string | null;
+  matched?: boolean | null;
+  message: string | null;
+  number?: number;
+  of?: number;
+  reached?: boolean;
+  /** The arguments as they reached the tool code, before parsing. */
+  received?: { label: string; pieces?: string[] | null; recorded: boolean; text: string | null; undecodable?: number | null; why: string | null; };
+  result?: { text: string | null; words: string | null; };
+  schema?: { digest: string | null; heading: string; lists: ({ digest: string; first_round: number | null; role: string | null; tools: unknown[]; })[]; status: 'offered' | 'not_offered' | 'unknown'; tool: unknown | null; words: string | null; };
+  shown_back?: string | null;
+  state: 'open' | 'sealed' | 'private' | 'unavailable';
+  tool?: string;
+  turn_ref?: string;
+  unknown_keys?: ({ actions: string[]; key: string; verdict: 'other_action' | 'nowhere'; words: string; })[];
+}
+
+/** One line of a turn's call list. */
+export interface ToolCallEntry {
+  action: string | null;
+  number: number;
+  refused: boolean;
+  round: number | null;
+  tool: string;
+}
+
+/** A turn's tool calls in order (kumbukumbu#258): number, tool, action and whether each was refused. A turn closed to the reader says only why, with no count. */
+export interface ToolCallList {
+  calls?: ToolCallEntry[];
+  message: string | null;
+  record?: 'kept' | 'missing' | 'not_kept' | 'before';
+  state: 'open' | 'sealed' | 'private' | 'unavailable';
+  turn_ref?: string;
+}
+
 /** One tool call of a trial's turn, in order (eunomia#31): a read ran against the resident's records, a mocked call was answered as on success and never run. `result` is what the model was given back, cut at the server's bound when `truncated`. Blind with its card: while `model` is null, the run's model names in it are replaced. */
 export interface TraceStep {
   arguments: string;

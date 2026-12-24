@@ -101,6 +101,8 @@ import type {
   MemoryFilingAnswer,
   MemoryReadback,
   MemoryReports,
+  ToolCall,
+  ToolCallList,
 } from './types';
 
 // The one door to the server (spec §6.15): every screen's data comes
@@ -1355,6 +1357,13 @@ export const api = {
 
   turnReaches: (residentId: string, turnRef: string) =>
     call<{ record: ReachRecord | null }>('GET', `/v1/residents/${residentId}/turns/${encodeURIComponent(turnRef)}/reaches`),
+  // A turn's tool calls in order, and one call whole by its number in the
+  // turn, from 1 (kumbukumbu#258, brain#227): read when a tool line or
+  // "Tool calls" opens; a call record does not change once written.
+  toolCalls: (residentId: string, turnRef: string) =>
+    call<ToolCallList>('GET', `/v1/residents/${residentId}/turns/${encodeURIComponent(turnRef)}/calls`),
+  toolCall: (residentId: string, turnRef: string, n: number) =>
+    call<ToolCall>('GET', `/v1/residents/${residentId}/turns/${encodeURIComponent(turnRef)}/calls/${n}`),
   retrievalPatterns: (residentId: string) =>
     call<RetrievalPatterns>('GET', `/v1/residents/${residentId}/retrieval-patterns`),
   opsRetrievalPatterns: (residentId: string) =>

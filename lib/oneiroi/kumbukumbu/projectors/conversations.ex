@@ -13,6 +13,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
   alias Oneiroi.Kumbukumbu.ContextTexts
   alias Oneiroi.Kumbukumbu.Domains
   alias Oneiroi.Kumbukumbu.Events
+  alias Oneiroi.Kumbukumbu.Findings
   alias Oneiroi.Kumbukumbu.Store
 
   alias Oneiroi.Kumbukumbu.Store.{
@@ -21,6 +22,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
     CaptureFailure,
     ContextInjection,
     Delegation,
+    Finding,
     Message,
     ReachEvidence,
     RetrievalCount,
@@ -28,6 +30,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
     Session,
     Settlement,
     ThreadReply,
+    ToolCall,
     Turn,
     TurnSurface
   }
@@ -831,6 +834,36 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
         ]
       ],
       conflict_target: [:resident_id, :turn_ref]
+    )
+  end)
+
+  # The judge's verdict by its decision (kumbukumbu#253 to #255), for the
+  # reads that test a finding: never the restricted words.
+  fold(%Events.DisclosureJudged{} = e, _metadata, fn multi ->
+    Multi.insert_all(multi, :finding, Finding, [Findings.row(e)], on_conflict: :nothing)
+  end)
+
+  # A turn's call records (kumbukumbu#257): one row a call, its texts by
+  # digest in the turn context's store.
+  fold(%Events.ToolCallsRecorded{} = e, _metadata, fn multi ->
+    rows =
+      for call <- e.calls || [] do
+        %{
+          resident_id: e.resident_id,
+          turn_ref: e.turn_ref,
+          number: Map.get(call, :number) || Map.get(call, "number"),
+          session_key: e.session_key,
+          runtime: e.runtime,
+          model: e.model,
+          outcome: e.outcome,
+          record: call,
+          at: e.at
+        }
+      end
+
+    Multi.insert_all(multi, :tool_calls, ToolCall, rows,
+      on_conflict: {:replace, [:record, :runtime, :model, :outcome, :at]},
+      conflict_target: [:resident_id, :turn_ref, :number]
     )
   end)
 

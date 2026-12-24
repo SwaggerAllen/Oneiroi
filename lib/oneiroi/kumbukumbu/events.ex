@@ -569,8 +569,11 @@ defmodule Oneiroi.Kumbukumbu.Events do
     # verdict and its reasons, the candidate's SHA-256, the fragments'
     # refs and the judge's model. `verdict` is clean, discloses or
     # failed (a call that did not answer in the form asked, fail-closed).
+    # Version 2 adds `sources` (kumbukumbu#255): each source the review
+    # was shown, named by whose record it is, its kind and its id; nil on
+    # a version 1 verdict, whose fragment refs name its sources.
     use Oneiroi.Event,
-      version: 1,
+      version: 2,
       decision: true,
       fields: [
         :id,
@@ -584,8 +587,55 @@ defmodule Oneiroi.Kumbukumbu.Events do
         :reasons,
         :candidate_sha,
         :fragment_refs,
+        :sources,
         :model
+      ],
+      added: [:sources]
+  end
+
+  defmodule ToolCallsRecorded do
+    # A turn's tool calls, each its own record (kumbukumbu#257, brain#227):
+    # in order, each with its round, tool, action, call id, the digest of
+    # the tool list its request carried, and its texts by digest: the
+    # arguments as emitted (the pieces as streamed, or a runner's raw
+    # input), as received, the result as returned to her and what she was
+    # shown back when it differs. The texts are stored in the turn
+    # context's store (#174), written in the append's own transaction, and
+    # travel with the export beside the context texts. `runtime` is
+    # platform or runner; `outcome` how the turn ended (captured, stopped
+    # or failed). The transcript line beside each call does not change.
+    use Oneiroi.Event,
+      version: 1,
+      fields: [
+        :id,
+        :resident_id,
+        :session_key,
+        :turn_ref,
+        :runtime,
+        :model,
+        :outcome,
+        :calls
       ]
+
+    alias Oneiroi.Kumbukumbu.ContextTexts
+
+    @doc false
+    def prepare_append(event) do
+      texts =
+        Enum.reduce(event.calls, %{}, fn call, acc ->
+          Map.merge(acc, Map.get(call, :texts) || Map.get(call, "texts") || %{})
+        end)
+
+      calls = Enum.map(event.calls, &Map.drop(&1, [:texts, "texts"]))
+
+      if map_size(texts) == 0,
+        do: {%{event | calls: calls}, nil},
+        else:
+          {%{event | calls: calls},
+           fn conn ->
+             ContextTexts.write_before_append(conn, event.resident_id, texts, event.at)
+           end}
+    end
   end
 
   defmodule ReactsTold do

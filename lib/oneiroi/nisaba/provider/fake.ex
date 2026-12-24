@@ -454,14 +454,26 @@ defmodule Oneiroi.Nisaba.Provider.Fake do
       |> Enum.map(fn {call, i} ->
         arguments = Map.get(call, :arguments) || %{}
 
+        joined = if(is_binary(arguments), do: arguments, else: Jason.encode!(arguments))
+
+        # As a stream gives them (brain#227): its pieces, one piece unless
+        # the script names them, so a test can stage a join that differs.
         %{
           id: Map.get(call, :id) || "call_#{i}",
           name: Map.fetch!(call, :name),
-          arguments: if(is_binary(arguments), do: arguments, else: Jason.encode!(arguments))
+          arguments: joined,
+          pieces: Map.get(call, :pieces) || [joined]
         }
       end)
 
-    %{result(request, "", false) | finish_reason: "tool_calls", tool_calls: tool_calls}
+    undecodable = calls |> Enum.map(&(Map.get(&1, :undecodable) || 0)) |> Enum.sum()
+
+    %{
+      result(request, "", false)
+      | finish_reason: "tool_calls",
+        tool_calls: tool_calls,
+        undecodable: undecodable
+    }
   end
 
   defp tokens(nil), do: 0

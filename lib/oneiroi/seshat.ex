@@ -335,6 +335,9 @@ defmodule Oneiroi.Seshat do
     do: [
       # Who in the house is working now (seshat#90).
       Oneiroi.Seshat.HouseWorking,
+      # A finding's source that is a housemate's published draft
+      # (kumbukumbu#255): the check Kumbukumbu runs, named at the start.
+      Oneiroi.Seshat.FindingSources,
       # The house queue's task index documents (sunna#80).
       Oneiroi.Seshat.Handlers.QueueIndex,
       Oneiroi.Seshat.Projectors.Library,

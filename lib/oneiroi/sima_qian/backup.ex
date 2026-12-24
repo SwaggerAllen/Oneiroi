@@ -32,6 +32,7 @@ defmodule Oneiroi.SimaQian.Backup do
   alias Oneiroi.Scope
   alias Oneiroi.SimaQian.Error
   alias Oneiroi.SimaQian.Export
+  alias Oneiroi.SimaQian.FindingRenders
   alias Oneiroi.SimaQian.Git
   alias Oneiroi.SimaQian.Household
   alias Oneiroi.SimaQian.Leaves
@@ -194,12 +195,16 @@ defmodule Oneiroi.SimaQian.Backup do
     try do
       with :ok <- fresh_if_foreign(resident_id, dir(resident_id), row),
            {:ok, head} <- Repos.snapshot(repo),
+           # The findings that opened or closed to either reader since her
+           # files last showed them (sima-qian#99).
+           moved = FindingRenders.moved(resident_id),
            # Only the days with something new (sima-qian#82): the
            # repository's paths tell the export which days it already has.
            {:ok, export} <-
              Export.write(resident_id, staging,
                present: MapSet.new(Map.keys(head)),
-               context_blobs: head
+               context_blobs: head,
+               finding_days: FindingRenders.days(moved)
              ),
            {:ok, _} <- record_export(resident_id, export, actor),
            # The letters the export carried for the first time get their
@@ -210,7 +215,8 @@ defmodule Oneiroi.SimaQian.Backup do
            {:ok, root} <- root(resident_id, head, changes),
            {:ok, commits} <- commit_changes(repo, changes, export.through, root),
            :ok <- push(repo, row),
-           {:ok, _} <- record_backup(resident_id, export, root, commits, actor) do
+           {:ok, _} <- record_backup(resident_id, export, root, commits, actor),
+           :ok <- FindingRenders.rendered(resident_id, moved) do
         :telemetry.execute([:oneiroi, :sima_qian, :backup], %{through: export.through}, %{
           resident_id: resident_id
         })

@@ -212,7 +212,11 @@ defmodule Oneiroi.SimaQian.Export do
   end
 
   # sobelow_skip ["Traversal.FileModule"]
-  defp written(resident_id, dir, opts) do
+  defp written(resident_id, dir, opts),
+    do: Readable.with_findings(resident_id, fn -> written_now(resident_id, dir, opts) end)
+
+  # sobelow_skip ["Traversal.FileModule"]
+  defp written_now(resident_id, dir, opts) do
     cut = if opts[:cutoff] == :now, do: Clock.now(), else: cutoff()
     index = index(resident_id, cut)
     exported = index |> Enum.filter(& &1.exported?) |> Enum.with_index(1)
@@ -220,7 +224,11 @@ defmodule Oneiroi.SimaQian.Export do
 
     with {:ok, {context_files, context_kept}} <-
            ContextFiles.write(resident_id, dir, context, opts[:context_blobs] || %{}) do
-      plan = plan(index, exported, opts[:present], context_files)
+      plan =
+        index
+        |> plan(exported, opts[:present], context_files)
+        |> findings_moved(opts[:finding_days])
+
       write_records(resident_id, dir, index, exported, plan, context_files, context_kept)
     end
   end
@@ -323,6 +331,17 @@ defmodule Oneiroi.SimaQian.Export do
     render = MapSet.union(events, shown)
     %{render?: &MapSet.member?(render, &1), events?: &MapSet.member?(events, &1)}
   end
+
+  # A day whose copy shows a finding that opened or closed to either
+  # reader since it was last rendered is rendered again, though nothing
+  # else on it is new (sima-qian#99); its lines are not.
+  defp findings_moved(plan, %MapSet{} = days) do
+    if MapSet.size(days) == 0,
+      do: plan,
+      else: %{plan | render?: &(plan.render?.(&1) or MapSet.member?(days, &1))}
+  end
+
+  defp findings_moved(plan, _days), do: plan
 
   defp day_path(day), do: Path.join(["records", "events", day <> ".jsonl"])
 

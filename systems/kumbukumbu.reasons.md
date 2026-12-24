@@ -674,6 +674,8 @@ never grants, so an explicit deny stays a deny. The verdict is recorded
 dyad-local by hash and refs, so it can be reviewed without becoming the
 leak it guards against.
 
+Text until PR #414.
+
 ## #83
 Checking a copy against the promoting turn was wrong both ways (Lily,
 #1516). It refused words written days before for a taint they never had,
