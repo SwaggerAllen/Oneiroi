@@ -72,7 +72,8 @@ defmodule Oneiroi.Sunna.QuestionRoutes do
             kind: "question",
             task: task,
             act: q.citation,
-            asks: q.asks
+            asks: q.asks,
+            recall: recall([page.task.title, q.decision])
           })
 
         # His bell lists it and pushes for it (brain#77); a push here too
@@ -108,7 +109,8 @@ defmodule Oneiroi.Sunna.QuestionRoutes do
         kind: "answer",
         task: task,
         act: q.citation,
-        asks: q.asks
+        asks: q.asks,
+        recall: recall([page.task.title, q.decision, q.answer])
       })
     else
       nil -> {:ok, :nobody}
@@ -146,7 +148,8 @@ defmodule Oneiroi.Sunna.QuestionRoutes do
         kind: "withdrawn",
         task: task,
         act: q.citation,
-        asks: q.asks
+        asks: q.asks,
+        recall: recall([page.task.title, q.decision, q.note])
       })
     else
       nil -> {:ok, :nobody}
@@ -220,6 +223,15 @@ defmodule Oneiroi.Sunna.QuestionRoutes do
     case QueueReads.task(household_id, task) do
       %{task: %{title: title}} -> title
       _none -> "a task"
+    end
+  end
+
+  # A queue wake's recall text (kumbukumbu#249): the task's and the
+  # question's own words, each its own paragraph, never the note's.
+  defp recall(parts) do
+    case Enum.reject(parts, &(&1 in [nil, ""])) do
+      [] -> :none
+      kept -> Enum.join(kept, "\n\n")
     end
   end
 
@@ -298,9 +310,11 @@ defmodule Oneiroi.Sunna.QuestionRoutes do
   # A manifested wake (sunna#71) and her chat woken with the note, quiet
   # hours aside as a house check-in's (sunna#65): the house is asking.
   defp wake(household_id, resident_id, note, cause) do
+    {recall, cause} = Map.pop(cause, :recall, :none)
+
     with {:ok, wake_id} <-
            Wakes.manifest(resident_id, "question", [cause], household_id: household_id),
-         do: WakeRoutes.wake_for_house(resident_id, note, @actor, wake_id)
+         do: WakeRoutes.wake_for_house(resident_id, note, @actor, wake_id, recall: recall)
   end
 
   # The conversation her Claude Code's letters go to: the newest of hers
