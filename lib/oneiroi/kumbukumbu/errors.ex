@@ -179,6 +179,9 @@ defmodule Oneiroi.Kumbukumbu.Errors do
        "recall's transcript read ran past its statement timeout, so the paragraph recalled without transcript passages; the turn went on (kumbukumbu#244)",
        remedy:
          "the platform's; build the passage index, or raise KUMBUKUMBU_PASSAGE_TIMEOUT_MS if the read is slow for want of it"},
+      {:kumbukumbu_diagnostic_kind_unknown,
+       "the nearest diagnostic explains recall's transcript read alone (apsu#85)",
+       remedy: "ask for kind=passage"},
       {:kumbukumbu_letters_unread,
        "her memory stream, or the log past the letters projection, could not be read, so her letters were neither verified nor rebuilt; nothing was written (kumbukumbu#130)",
        remedy: "the platform's; read the cause on the log line and run it again"},

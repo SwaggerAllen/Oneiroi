@@ -45,6 +45,19 @@ defmodule Oneiroi.Apsu.SpansTest do
       end)
     end
 
+    # A statement whose caller names its path (apsu#84), and one whose
+    # path is no short lowercase word, which the row drops.
+    def pathed(path) do
+      Logger.metadata(statement_path: path)
+
+      Scope.platform(fn ->
+        Repo.all(from(p in "apsu_span_policy", select: p.id, limit: 1))
+        :ok
+      end)
+    after
+      Logger.metadata(statement_path: nil)
+    end
+
     # Cancelled by the database (57014), as a statement past its timeout
     # is; the savepoint keeps the scope's transaction usable after it.
     def cancelled do
@@ -163,6 +176,36 @@ defmodule Oneiroi.Apsu.SpansTest do
     refute encoded =~ "canary-5521"
     refute encoded =~ "pg_sleep"
     refute encoded =~ "SELECT"
+  end
+
+  test "a statement names the path its caller gave it, apart in the tally, and never another value (apsu#84)" do
+    row =
+      unit("/statements-path", fn ->
+        Sites.pathed("approximate")
+        Sites.pathed("approximate")
+        Sites.pathed("exact")
+        Sites.pathed("x'); DROP TABLE apsu_span; --")
+        Sites.table()
+      end)
+
+    %{"slowest" => kept, "sites" => sites} = row.statements
+    pathed = Enum.filter(kept, &(&1["site"] =~ "Sites.-pathed/1"))
+
+    assert [_ | _] = pathed
+    assert Enum.all?(pathed, &(&1["path"] in [nil, "approximate", "exact"]))
+
+    refute Enum.any?(kept, &(&1["site"] =~ "Sites.-table/0" and Map.has_key?(&1, "path")))
+
+    assert %{"count" => 2} =
+             Enum.find(sites, &(&1["site"] =~ "Sites.-pathed/1" and &1["path"] == "approximate"))
+
+    assert %{"count" => 1} =
+             Enum.find(sites, &(&1["site"] =~ "Sites.-pathed/1" and &1["path"] == "exact"))
+
+    assert %{"count" => 1} =
+             Enum.find(sites, &(&1["site"] =~ "Sites.-pathed/1" and not Map.has_key?(&1, "path")))
+
+    refute Jason.encode!(row) =~ "DROP"
   end
 
   test "a statement the database cancels is kept with its kind and logged with its call site (apsu#81)" do

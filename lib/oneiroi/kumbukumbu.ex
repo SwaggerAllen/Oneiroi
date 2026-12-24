@@ -118,6 +118,7 @@ defmodule Oneiroi.Kumbukumbu do
   alias Oneiroi.Kumbukumbu.LetterRepair
   alias Oneiroi.Kumbukumbu.Madeleine
   alias Oneiroi.Kumbukumbu.Memories
+  alias Oneiroi.Kumbukumbu.NearestDiagnostic
   alias Oneiroi.Kumbukumbu.Passages
   alias Oneiroi.Kumbukumbu.ReachRecords
   alias Oneiroi.Kumbukumbu.Search
@@ -233,6 +234,12 @@ defmodule Oneiroi.Kumbukumbu do
        tag: :bound,
        usage:
          "the statement timeout of one paragraph's transcript read in milliseconds; past it the turn recalls without transcript passages (kumbukumbu#244)"},
+      {:recall_budget_ms, "KUMBUKUMBU_RECALL_BUDGET_MS",
+       cast: :integer,
+       default: "10000",
+       tag: :bound,
+       usage:
+         "how long one turn's recall reads may take in milliseconds before its remaining paragraphs query nothing further, marked budget exhausted (kumbukumbu#249); a guess"},
       {:index_seeds, "KUMBUKUMBU_INDEX_SEEDS",
        cast: :integer,
        default: "5",
@@ -542,6 +549,12 @@ defmodule Oneiroi.Kumbukumbu do
         do: [Oneiroi.Kumbukumbu.Projectors.EdgesRefold],
         else: []
       )
+
+  @doc "Why a resident's nearest read of a kind is slow (apsu#85): its statements' plans, explained under her scope with her own latest vector, and the index and table facts; never a vector, parameter or row's content. `kumbukumbu_diagnostic_kind_unknown` for a kind it does not read."
+  @spec nearest_diagnostic(String.t(), String.t()) :: {:ok, map()} | {:error, Oneiroi.Error.t()}
+  defexport(nearest_diagnostic(resident_id, kind),
+    do: NearestDiagnostic.explain(resident_id, kind)
+  )
 
   @doc "A resolved audience (kumbukumbu#79): kind, id, and optionally participants, visibility and route."
   @spec audience(String.t(), String.t(), keyword()) :: map()

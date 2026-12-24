@@ -17,6 +17,10 @@ defmodule Oneiroi.SimaQian.BackupIncrementalTest do
   alias Oneiroi.Config.Secret
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Kumbukumbu.ContextRecord
+  alias Oneiroi.Kumbukumbu.ContextTexts
+  alias Oneiroi.Repo
+  alias Oneiroi.Scope
   alias Oneiroi.SimaQian.Backup
   alias Oneiroi.SimaQian.Leaves
   alias Oneiroi.SimaQian.Merkle
@@ -64,6 +68,42 @@ defmodule Oneiroi.SimaQian.BackupIncrementalTest do
     older
   end
 
+  # A turn's context record appended as the turn wrote it: inline, as
+  # before references (legacy), or by citation; its words in the store.
+  defp context!(r, a, actor, n, legacy?) do
+    {:ok, key} = Kumbukumbu.main_session(r.id, a.id, actor)
+    text = "section #{n}"
+    digest = ContextRecord.hash(text)
+
+    injection =
+      if legacy?,
+        do: %{label: "memory", text: text},
+        else: %{label: "memory", digest: digest, cites: [ContextRecord.cite(digest)]}
+
+    data = %Oneiroi.Kumbukumbu.Events.ContextAssembled{
+      actor: actor,
+      at: Clock.now(),
+      id: "#{r.id}-#{key}-#{n}",
+      resident_id: r.id,
+      session_key: key,
+      turn_ref: "t#{n}",
+      injections: [injection]
+    }
+
+    Scope.resident(r.id, fn -> ContextTexts.insert(Repo, r.id, %{digest => text}, Clock.now()) end)
+
+    :ok =
+      Oneiroi.EventStore.append_to_stream("conversation-#{r.id}-#{key}", :any_version, [
+        %EventStore.EventData{
+          event_type: "Elixir.Oneiroi.Kumbukumbu.Events.ContextAssembled",
+          data: data,
+          metadata: %{}
+        }
+      ])
+
+    "records/context/#{digest}.txt"
+  end
+
   defp attested_root(working),
     do: Merkle.root(Path.join(working, "records"), &RecordFiles.per_item?/1)
 
@@ -100,6 +140,30 @@ defmodule Oneiroi.SimaQian.BackupIncrementalTest do
     [last] = Repos.text(repo, @day1) |> String.split("\n", trim: true) |> Enum.take(-1)
     [next] = Repos.text(repo, @day2) |> String.split("\n", trim: true) |> Enum.take(1)
     assert Jason.decode!(next)["sequence"] == Jason.decode!(last)["sequence"] + 1
+  end
+
+  # sima-qian#98: every night writes its own turns' context files, and
+  # each one re-read every day of history holding a legacy context line.
+  test "legacy context days are normalized by the first backup with context files alone", %{
+    r: r,
+    a: a,
+    actor: actor,
+    repo: repo,
+    working: working
+  } do
+    legacy = context!(r, a, actor, 1, true)
+    Clock.Fake.advance(120)
+    assert {:ok, %{commits: first}} = Oneiroi.SimaQian.backup(r.id, actor)
+    assert @day1 in changed(working, first)
+    assert legacy in changed(working, first)
+    older = older!(repo, @day1)
+
+    Clock.Fake.advance(86_400)
+    fresh = context!(r, a, actor, 2, false)
+    Clock.Fake.advance(120)
+    assert {:ok, %{commits: commits}} = Oneiroi.SimaQian.backup(r.id, actor)
+    assert changed(working, commits) == Enum.sort([@day2, fresh])
+    assert Repos.text(repo, @day1) == older
   end
 
   test "a day the repository lacks is written again", %{r: r, actor: actor, repo: repo} do

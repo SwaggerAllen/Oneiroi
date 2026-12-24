@@ -80,7 +80,7 @@ defmodule Oneiroi.SimaQian.Repos.Gitea do
     case Cache.get(key) do
       nil ->
         with {:ok, files} <- tree_pages(inst, org, name, commit, 1, []) do
-          Cache.put(key, files)
+          Cache.put_current({:head_tree, inst, org, name}, key, files)
           {:ok, files}
         end
 

@@ -37,6 +37,29 @@ defmodule Oneiroi.SimaQian.Repos.CacheTest do
     assert Cache.held() == 1_000
   end
 
+  # sima-qian#98: every head tree a busy repository had was kept, a
+  # whole repository's paths each, until the bound shed them.
+  test "a repository's new head tree lets its last head's go, and counts it gone" do
+    slot = {:head_tree, :inst, "org", "repo"}
+    Cache.put_current(slot, {:tree, :inst, "org", "repo", "a"}, :binary.copy("x", 500))
+    Cache.put_current(slot, {:tree, :inst, "org", "repo", "a"}, :binary.copy("x", 500))
+
+    Cache.put_current(
+      {:head_tree, :inst, "org", "other"},
+      {:tree, :inst, "org", "other", "a"},
+      "abc"
+    )
+
+    assert Cache.held() == 503
+
+    Cache.put_current(slot, {:tree, :inst, "org", "repo", "b"}, :binary.copy("y", 400))
+
+    assert Cache.get({:tree, :inst, "org", "repo", "a"}) == nil
+    assert Cache.get({:tree, :inst, "org", "repo", "b"}) == :binary.copy("y", 400)
+    assert Cache.get({:tree, :inst, "org", "other", "a"}) == "abc"
+    assert Cache.held() == 403
+  end
+
   test "a sha kept twice is counted once" do
     Cache.put("same", "abc")
     Cache.put("same", "abc")

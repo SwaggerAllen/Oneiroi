@@ -107,7 +107,8 @@ config :logger, :default_formatter,
     :statement_error,
     :statement_site,
     :statement_source,
-    :statement_ms
+    :statement_ms,
+    :statement_path
   ]
 
 # Every line the handler writes passes `Oneiroi.Apsu.LogRedacting`, the
@@ -131,7 +132,8 @@ config :logger, :default_handler,
          :statement_error,
          :statement_site,
          :statement_source,
-         :statement_ms
+         :statement_ms,
+         :statement_path
        ]
      )}
 

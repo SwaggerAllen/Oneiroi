@@ -1487,14 +1487,16 @@ defmodule Oneiroi.Sunna.WorkLoop do
          true <- n <= Config.fetch!(:sunna, :work_turns),
          _ <- turned(resident_id, run_id, n),
          _ <- Wakes.run(resident_id, "work", [%{kind: "activity", act: act, task: task, turn: n}]),
+         {note, recall} = activity_note(resident_id, {run_id, key}, {h, task, act}, n, left),
          {:ok, result} <-
            wake(
              resident_id,
              key,
-             activity_note(resident_id, {run_id, key}, {h, task, act}, n, left),
+             note,
              :work,
              QueueReads.activity_surface_additions(h, act),
-             %{task: task, act: act, space: space(resident_id, h)}
+             %{task: task, act: act, space: space(resident_id, h)},
+             recall
            ) do
       activity_carry_on(resident_id, run_id, {h, task, act}, n, result)
     else
@@ -1719,7 +1721,8 @@ defmodule Oneiroi.Sunna.WorkLoop do
                  }),
                  :planning,
                  QueueReads.activity_surface_additions(h, act),
-                 %{task: task, act: act, space: space(resident_id, h)}
+                 %{task: task, act: act, space: space(resident_id, h)},
+                 activity_recall(h, task, act)
                ) do
             {:error, %{kind: :brain_wake_outlasted}} -> {:ok, :outlasted}
             other -> other
@@ -1861,6 +1864,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   # Every turn's note and the wrap's carry the answers waiting at the
   # run's key (sunna#187), read as the note is rendered: after the hold
   # has let the step go, so a held step names what landed while it waited.
+  # Each note comes with the run's recall text (kumbukumbu#249).
   defp activity_note(resident_id, {_run_id, key}, {h, task, act}, 1, left) do
     page = QueueReads.task(h, task)
     a = Enum.find(List.flatten(page.layers), &(&1.act_id == act))
@@ -1868,6 +1872,51 @@ defmodule Oneiroi.Sunna.WorkLoop do
     # Her Claude Code's activity opens on her handoff (sunna#117).
     prompt = if handoff?(resident_id, a), do: "queue_handoff", else: "queue_work"
 
+    {render_first(prompt, resident_id, key, {h, task, act}, page, a, left), recall_of(page, a)}
+  end
+
+  # A later turn's note says why it runs and the time it waited (sunna#210),
+  # folded from the run's events after the hold has let the step go; its
+  # recall text is the first turn's, read again from the task page.
+  defp activity_note(resident_id, {run_id, key}, {h, task, act}, n, left) do
+    facts = WorkGap.continuing(resident_id, run_id, act, n)
+
+    note =
+      Prompt.render!("queue_work_continue", %{
+        act: act,
+        task: task,
+        turn: n,
+        turns: Config.fetch!(:sunna, :work_turns),
+        left: left,
+        cause: WorkGap.cause_words(facts.cause),
+        gap: WorkGap.gap_words(facts.gaps),
+        waiting: WaitingAnswers.paragraph(resident_id, key)
+      })
+
+    {note, activity_recall(h, task, act)}
+  end
+
+  @doc """
+  A run's recall text (kumbukumbu#249): the task's title and outcome and
+  the step's type, artifact and note, each its own paragraph, read from
+  the task page as it stands; never the prompt's own wording, the
+  guidance, the questions or the other steps' notes. Every turn of the
+  run, its wrap included, recalls by it.
+  """
+  def activity_recall(h, task, act) do
+    page = QueueReads.task(h, task)
+    recall_of(page, Enum.find(List.flatten(page.layers), &(&1.act_id == act)))
+  end
+
+  defp recall_of(page, a) do
+    step = a && if(a.artifact, do: "#{a.type}: #{a.artifact}", else: a.type)
+
+    [page.task.title, page.task.outcome, step, a && a.note]
+    |> Enum.reject(&(&1 in [nil, ""]))
+    |> Enum.join("\n\n")
+  end
+
+  defp render_first(prompt, resident_id, key, {h, task, act}, page, a, left) do
     Prompt.render!(prompt, %{
       name: name(resident_id),
       # Her primary coder's runtime by name (sunna#217): the handoff binds
@@ -1890,23 +1939,6 @@ defmodule Oneiroi.Sunna.WorkLoop do
       conversations: conversations(prompt, resident_id),
       turns: Config.fetch!(:sunna, :work_turns),
       left: left
-    })
-  end
-
-  # A later turn's note says why it runs and the time it waited (sunna#210),
-  # folded from the run's events after the hold has let the step go.
-  defp activity_note(resident_id, {run_id, key}, {_h, task, act}, n, left) do
-    facts = WorkGap.continuing(resident_id, run_id, act, n)
-
-    Prompt.render!("queue_work_continue", %{
-      act: act,
-      task: task,
-      turn: n,
-      turns: Config.fetch!(:sunna, :work_turns),
-      left: left,
-      cause: WorkGap.cause_words(facts.cause),
-      gap: WorkGap.gap_words(facts.gaps),
-      waiting: WaitingAnswers.paragraph(resident_id, key)
     })
   end
 
@@ -2224,11 +2256,12 @@ defmodule Oneiroi.Sunna.WorkLoop do
     end
   end
 
-  defp wake(resident_id, key, note, purpose, additions, refs) do
+  defp wake(resident_id, key, note, purpose, additions, refs, recall) do
     case WakeCall.wake(resident_id, key, note, purpose,
            surface_kind: :work_run,
            wake_refs: refs,
-           surface_additions: additions
+           surface_additions: additions,
+           recall: recall
          ) do
       {:error, %{site: _}} = failed ->
         failed
