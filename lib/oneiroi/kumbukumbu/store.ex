@@ -2466,7 +2466,8 @@ defmodule Oneiroi.Kumbukumbu.Store do
   runs in a savepoint of its own, so the transaction is usable again
   after one is cancelled. With
   `approximate`, the index's scans are iterative (pgvector 0.8) and
-  search as wide as `fetch`.
+  search as wide as `fetch`. Every statement under it is planned for its
+  own values, never a cached generic plan (kumbukumbu#248).
   """
   def passage_bounded(ms, approximate, fetch, fun) do
     %{rows: [[was, plans | _]]} =

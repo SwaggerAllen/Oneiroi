@@ -131,7 +131,7 @@ defmodule Oneiroi.Kumbukumbu.NearestDiagnosticTest do
     end
   end
 
-  test "the read plans its statements for their own values, and puts the setting back (kumbukumbu#246)",
+  test "the read plans its statements for their own values, and puts the setting back (kumbukumbu#248)",
        c do
     Scope.resident(c.id, fn ->
       %{rows: [[before]]} = Repo.query!("SELECT current_setting('plan_cache_mode')")
