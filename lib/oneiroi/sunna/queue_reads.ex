@@ -390,7 +390,7 @@ defmodule Oneiroi.Sunna.QueueReads do
       end)
 
   @doc """
-  The backlog (sunna#103): the open tasks' entries in priority order,
+  The backlog (sunna#264): the open tasks' entries in priority order,
   each a batch (its number, name and tasks in order) or a task in no
   batch, and whether it is open, the top always open; and what finished,
   newest first, tasks only. A task or batch never arranged
@@ -944,7 +944,7 @@ defmodule Oneiroi.Sunna.QueueReads do
   Each with its task's title, project and number, grouped by task, layer
   and position (a list grouped by task makes no claim of order), except
   a list of questions alone, oldest ready first (client#34); each
-  carrying its place in the one order and the words for it (sunna#143),
+  carrying its place in the one order and the words for it (sunna#265),
   what its task waits on (sunna#144), when it was taken (sunna#148), when
   a question was answered, its holder's line and, for her Claude Code's
   step past its class's cap, its slot wait (sunna#215).
@@ -1053,7 +1053,7 @@ defmodule Oneiroi.Sunna.QueueReads do
   every queue it works in: per class (`:code`, `:docs`) its cap, its
   count and the steps counted (handed off and still in progress, read
   from their statuses), and the steps competing for its slots split into
-  those ready and those waiting, in the one order (sunna#143), her
+  those ready and those waiting, in the one order (sunna#265), her
   household's queue first, then any other by its key, each queue's
   scheduled steps before any queue's unscheduled ones. Each step carries
   `queue`, its queue's key.
@@ -1241,10 +1241,10 @@ defmodule Oneiroi.Sunna.QueueReads do
   defp by_task(query, n) when is_integer(n), do: from([a, _t] in query, where: a.task == ^n)
   defp by_task(query, _any), do: query
 
-  # ---- the one order (sunna#143) ----
+  # ---- the one order (sunna#265) ----
 
   @doc """
-  The one order of these cards (sunna#143), as `activities/2` gives them:
+  The one order of these cards (sunna#265), as `activities/2` gives them:
   the ready and active ones a line may be offered, by backlog position,
   place in the batch, layer, position, oldest ready (none last) and
   activity id, an active one whose entry is closed after every open entry
@@ -1277,11 +1277,16 @@ defmodule Oneiroi.Sunna.QueueReads do
   @doc "`queue_order/1` of the activities a filter gives (`activities/2`)."
   def queue_order(household_id, filter), do: queue_order(activities(household_id, filter))
 
-  # Open entries first; then, draining, the closed ones' active work; by
-  # the backlog's own position over the whole backlog, a task in no entry
+  # A ready delegated session's step first, by when it became ready (its
+  # fire or its reopen) across the household (sunna#265). Then open
+  # entries; then, draining, the closed ones' active work; by the
+  # backlog's own position over the whole backlog, a task in no entry
   # (never seen) last.
+  defp order_key(%{view: "ready", session: true} = c),
+    do: {0, 0, 0, 0, 0, 0, ready_key(c.ready_at), act_key(c.act)}
+
   defp order_key(%{order: o} = c) do
-    {if(o.open, do: 0, else: 1), o.entry || 1_000_000, o.batch_place || 0, c.layer, c.position,
+    {1, if(o.open, do: 0, else: 1), o.entry || 1_000_000, o.batch_place || 0, c.layer, c.position,
      ready_key(c.ready_at), act_key(c.act)}
   end
 
@@ -1295,7 +1300,7 @@ defmodule Oneiroi.Sunna.QueueReads do
     end
   end
 
-  # Every task's place in the backlog (sunna#103): its entry's index over
+  # Every task's place in the backlog (sunna#264): its entry's index over
   # the whole backlog, open or closed, its place in its batch (nil when
   # loose), and whether the entry is open.
   defp places(household_id) do
@@ -1376,7 +1381,7 @@ defmodule Oneiroi.Sunna.QueueReads do
   open questions they answer (sunna#197), and `later`, what will come
   to them later (`waiting_later/2`), each `until` what opens it; and,
   kept for the screens still reading them, the member's own ready and
-  active activities in the one order (sunna#143), the ready ones whose
+  active activities in the one order (sunna#265), the ready ones whose
   backlog entry is closed, not scheduled, and the tasks the member owns
   with their next action.
   """
@@ -1407,7 +1412,7 @@ defmodule Oneiroi.Sunna.QueueReads do
   The steps in what needs a member's decision or action now (sunna#191's
   first group, the one group counted as waiting on them): the activities
   they hold, ready or active in an open layer, in the one order
-  (sunna#143). The group's other half, the open questions they answer, is
+  (sunna#265). The group's other half, the open questions they answer, is
   `open_questions/2` (sunna#197). A resident's Claude Code's count as hers.
   Left to `waiting_later/2`: a ready step of a task waiting on another
   (sunna#144), and an approved review waiting on its pull request's merge
@@ -1586,6 +1591,8 @@ defmodule Oneiroi.Sunna.QueueReads do
   defp card(a, t, waits, taken_at) do
     %{
       scheduled_checkin: not is_nil(t.checkin),
+      # A delegated session's step (sunna#264, #265).
+      session: not is_nil(t.session) and a.type == "session",
       act: a.act_id,
       task: a.task,
       layer: a.layer,

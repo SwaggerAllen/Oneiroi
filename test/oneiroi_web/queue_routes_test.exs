@@ -1162,7 +1162,7 @@ defmodule OneiroiWeb.QueueRoutesTest do
     :ok = Oneiroi.Sunna.queue_hand_off(h, held, "#{held}.1", "letter", ctx.lily_actor)
 
     # Both entries open: only a scheduled step competes for a slot
-    # (sunna#226).
+    # (sunna#265).
     :ok =
       Oneiroi.Sunna.queue_arrange(
         h,

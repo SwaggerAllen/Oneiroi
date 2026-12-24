@@ -60,7 +60,7 @@ defmodule Oneiroi.Sunna.CodeSlots do
   @doc """
   Each class's holdings (sunna#215): `held`, every ready or active step
   of hers; `candidates`, those competing for a slot, already in the one
-  order (sunna#143). Per class: its cap, its count and the steps counted,
+  order (sunna#265). Per class: its cap, its count and the steps counted,
   and of its candidates the first `cap - count` ready, the rest waiting.
   A count past the cap (a race, the deploy, a lowering) readies none.
   """

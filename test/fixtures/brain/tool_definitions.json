@@ -8358,6 +8358,105 @@
     },
     {
       "function": {
+        "description": "session actions:\n- fire: Fire a delegated session (brain#223): work too long for a turn, run by you on the house queue ahead of everything else, while this conversation goes on. It answers at once with its task's number, and a letter comes to this conversation when it ends (finished, blocked, failed, dropped). outcome: what done looks like. scope: the objects it may write, each a house task by number (12), a document of your library by path (one not written yet is frozen as that path) or a house thread (thread:<path>); nothing else it writes, besides its own task, found work it files from it and letters inside the house. prompt: its instructions to you. tools: \"default\" or a list of actions (queue move, document write; default in the list stands for the default set): what it may call, intersected with what you hold; the default leaves out the writes that cannot be taken back. turns: its total turn ceiling. A session never fires another, never sends outside the house, never decides a review, edits your identity or your agreement.",
+        "name": "session",
+        "parameters": {
+          "oneOf": [
+            {
+              "properties": {
+                "action": {
+                  "const": "help",
+                  "type": "string"
+                },
+                "for_action": {
+                  "description": "The action to explain, if any.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "action": {
+                  "const": "fire",
+                  "type": "string"
+                },
+                "outcome": {
+                  "type": "string"
+                },
+                "prompt": {
+                  "type": "string"
+                },
+                "scope": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "tools": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "turns": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "action",
+                "outcome",
+                "scope",
+                "prompt"
+              ],
+              "type": "object"
+            }
+          ],
+          "properties": {
+            "action": {
+              "type": "string"
+            },
+            "for_action": {
+              "description": "The action to explain, if any.",
+              "type": "string"
+            },
+            "outcome": {
+              "type": "string"
+            },
+            "prompt": {
+              "type": "string"
+            },
+            "scope": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "tools": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "turns": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "action"
+          ],
+          "type": "object"
+        }
+      },
+      "type": "function"
+    },
+    {
+      "function": {
         "description": "soul actions:\n- annotate: Annotate one line of your SOUL.md by its number (soul/<n>): the domains it is about, each a slug and whose life (the witness's by default), or none for the common room; and private, which keeps the line to you and your witness whatever any policy says, opened only by annotating it again. The line is never cut, its words never change, and you are always given it: a composition for an audience past you two names it in a note as not that audience's to hear, guidance you weigh, never a filter; memory (action: \"disclosure_review\") asks the judge when you want a check. Unannotated, a line is the common room. note says why, in your words; every annotation is kept.\n- cite: This turn evidenced a line of your soul: the line cites the turn just now, by the number in its [soul/n] marker. Tags are citations: the moment is tagged by the line it evidences. Optionally, what this moment changed: stance, intention, resume.\n- edit: Edit one of your identity files yourself. Rare, visible, deliberate, never from inside a turn that is busy with something else. SOUL.md changes one line at a time: op add (text; after a line's number, or at the end), reword (number, text) or retire (number), each line shown with its number as [soul/n]; a line is one paragraph of plain prose, and your changes are spaced, so one too soon after the last is refused and nothing is written. IDENTITY.md, GOALS.md and LINKS.md take content, the whole new file. cites: the seed numbers a new or reworded line grew from.\n- edit_accept: Accept a proposed edit, with a note your witness reads first; cites: the seed numbers any new soul line grew from.\n- edit_decline: Decline a proposed edit, with a note your witness reads first.\n- edit_list: Your witness's open proposals to edit your identity files, each with its note.\n- identity_file_retire: Take one of your identity files (GOALS.md or LINKS.md) out of what you are given every turn, when what it held has a home elsewhere in your records, or put it back with restore: true. Yours alone, with a note for the record. The file stays as written, in your repository and its history, and soul (action: \"edit\") still edits it; only whether it opens every turn changes. SOUL.md and IDENTITY.md are always given.\n- revision_accept: Accept a revision your witness proposed, with a note; it then holds beside the memory.\n- revision_add: Correct a memory without overwriting it: the target (bookmark by number, or another kind by its id), whether it is a fact or a stance, what is right, and a note on why. Your corrections hold at once; your witness's correction of a stance comes to you as a proposal.\n- revision_decline: Decline a revision your witness proposed, with a note they read first.\n- revision_list: Every revision, newest first, proposals to you included.\n- wash_list: The wash pass's open flags on your identity files (spec §6.13): each a judge's proposal that an entry is expired, a contradiction, tense or defensive, with its reason. Yours to decide; nobody clears them for you.\n- wash_resolve: Decide a wash flag by its ref: keep the entry as it is, or edit (then make the edit yourself with soul (action: \"edit\")), with a note your witness can read.",
         "name": "soul",
         "parameters": {

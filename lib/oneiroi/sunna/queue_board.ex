@@ -63,8 +63,16 @@ defmodule Oneiroi.Sunna.QueueBoard do
     }
   end
 
+  # Arranged entries in their order; then, never arranged, an entry
+  # opened open (a delegated session's, sunna#264) before the closed
+  # ones, each in the order made.
   def ordered(rows),
-    do: Enum.sort_by(rows, &{is_nil(&1.rank), &1.rank, &1.kind == "batch", &1.number})
+    do:
+      Enum.sort_by(
+        rows,
+        &{is_nil(&1.rank), not (is_nil(&1.rank) and Map.get(&1, :open) == true), &1.rank,
+         &1.kind == "batch", &1.number}
+      )
 
   defp loose(t), do: %{kind: "task", number: t.number, open: t.open, rank: t.rank}
 

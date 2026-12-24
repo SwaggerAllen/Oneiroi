@@ -1,6 +1,6 @@
 defmodule Oneiroi.Sunna.QueueOrderTest do
   @moduledoc """
-  The one order (sunna#143): backlog position, place in the batch, layer,
+  The one order (sunna#265): backlog position, place in the batch, layer,
   position, oldest ready (none last), activity id, and nothing else; read
   by Waiting on me, the activity lists, her line, the platform's promote
   steps and the bell's backlog (brain#161); a task waiting on another

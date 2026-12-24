@@ -25,7 +25,7 @@ An invocation of the resident asked one named question, for the reads too long f
 
 Same soul, every memory to read, and nothing of its own: no continuing record, no session, no bookmarks, no notebook between invocations, and no writes but its answer (a write is refused in words, never pretended). The day an oracle keeps a continuing thread of its own questions, that is a birth, not a config change.
 
-Its writing sibling is the delegated session (sunna#264 to sunna#268, proposed and not built): the same fire, carry on and letter-when-it-lands shape for work that writes, as a task of her house queue within a frozen scope and toolset, while this line stays as it is.
+Its writing sibling is the delegated session (sunna#264 to sunna#268): the same fire, carry on and letter-when-it-lands shape for work that writes, as a task of her house queue within a frozen scope and toolset, while this line stays as it is.
 
 ## The rules it keeps
 

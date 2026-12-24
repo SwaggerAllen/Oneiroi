@@ -196,6 +196,7 @@ defmodule Oneiroi.Brain.Tools.Action do
     {"noun", "record", "noun_record", :deny},
     {"noun", "search", "noun_search", :deny},
     {"seed", "cite", "seed_cite", :deny},
+    {"session", "fire", "session_fire", :deny},
     {"seed", "graduate", "seed_graduate", :deny},
     {"seed", "list", "seed_list", :deny},
     {"seed", "open", "seed_open", :deny},

@@ -107,6 +107,7 @@ defmodule Oneiroi.Sunna.QueueTask do
   alias Oneiroi.Sunna.QueueTask.Reset
   alias Oneiroi.Sunna.QueueTask.Rests
   alias Oneiroi.Sunna.QueueTask.Review
+  alias Oneiroi.Sunna.QueueTask.Session
   alias Oneiroi.Sunna.QueueTask.Waits
   alias Oneiroi.Sunna.QueueTask.Work
 
@@ -128,7 +129,8 @@ defmodule Oneiroi.Sunna.QueueTask do
     Reset,
     Listening,
     Binding,
-    Rests
+    Rests,
+    Session
   ]
 
   @doc "The parts the aggregate's clauses are split into (sunna#136)."
@@ -161,7 +163,8 @@ defmodule Oneiroi.Sunna.QueueTask do
         links: List.wrap(c.links),
         source: c.source,
         checkin: c.checkin,
-        template_version: c.template_version
+        template_version: c.template_version,
+        session: c.session
       }
     end
   end
@@ -178,7 +181,11 @@ defmodule Oneiroi.Sunna.QueueTask do
   # its own events (sunna#225).
   def execute(%__MODULE__{} = s, %command{} = c) do
     with :ok <- scheduled_move(s, c), :ok <- Questions.refuse_move(s, c) do
-      Marks.around(s, c, fn -> dispatch_part(part!(command, :handles), s, c) end, &apply/2)
+      s
+      |> Marks.around(c, fn -> dispatch_part(part!(command, :handles), s, c) end, &apply/2)
+      # A delegated session's terminal transition, in the same command
+      # (sunna#268).
+      |> Session.ended(s, c, &apply/2)
     end
   end
 
@@ -248,6 +255,7 @@ defmodule Oneiroi.Sunna.QueueTask do
       removed: %{}
     }
 
+    task = if e.session, do: Session.opened(task, e.session), else: task
     %{s | tasks: Map.put(s.tasks, e.number, task), acts: acts}
   end
 
@@ -256,8 +264,11 @@ defmodule Oneiroi.Sunna.QueueTask do
   # own part.
   def apply(%__MODULE__{} = s, %event{} = e) do
     case Questions.before_fold(s, e) do
-      {:folded, s} -> s
-      {:fold, s, e} -> part!(event, :folds).apply(s, e)
+      {:folded, s} ->
+        s
+
+      {:fold, s, e} ->
+        event |> part!(:folds) |> Kernel.apply(:apply, [s, e]) |> Session.after_fold(e)
     end
   end
 

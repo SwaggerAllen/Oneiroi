@@ -184,14 +184,14 @@ export type SendTo = 'all' | string;
 // The server's schemas (agathos-daimon#70, #71, apsu#53), generated.
 export type SnapshotFound = SnapshotState;
 
-// ---- Her work line's parallel runs (house task #27: sunna#162, #165, #166, #169) ----
+// ---- Her work line's parallel runs (house task #27: sunna#265, #165, #166, #169) ----
 // The server's schema carries them (`generated.ts`); these names stay
 // for the screens that read them.
 
 /** One live run on her line (sunna#169): oldest first; its run id is its conversation's key. */
 export type WorkLineRun = Omit<WorkRun, 'progress'> & { progress?: WorkRun['progress'] };
 
-/** How many runs her line may hold at once (sunna#162). */
+/** How many runs her line may hold at once (sunna#265). */
 export type WorkLineParallel = WorkParallel;
 
 /** Her work line as `GET /v1/residents/:id/work` answers it; task 27's

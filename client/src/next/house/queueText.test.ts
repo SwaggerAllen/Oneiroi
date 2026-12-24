@@ -354,7 +354,7 @@ describe('a run now (brain#119)', () => {
   });
 });
 
-// Two live runs (sunna#162, #169): one running, one paused long enough to be stale.
+// Two live runs (sunna#265, #169): one running, one paused long enough to be stale.
 const now = Date.parse('2026-12-06T12:00:00Z');
 const twoRuns = {
   running_act: '23.4',

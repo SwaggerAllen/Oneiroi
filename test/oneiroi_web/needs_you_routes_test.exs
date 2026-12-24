@@ -221,7 +221,7 @@ defmodule OneiroiWeb.NeedsYouRoutesTest do
     assert_schema(line, "WorkQueue", spec)
   end
 
-  # sunna#162: the witness sets her N; above the platform's ceiling (1
+  # sunna#265: the witness sets her N; above the platform's ceiling (1
   # by default, sunna#179) it is refused by name.
   test "the witness sets her N on the work line, refused above the ceiling", ctx do
     spec = OneiroiWeb.ApiSpec.spec()

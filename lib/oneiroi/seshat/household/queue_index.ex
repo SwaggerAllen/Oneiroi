@@ -67,11 +67,87 @@ defmodule Oneiroi.Seshat.QueueIndex do
     #{links(t.links)}## Layers
 
     #{Enum.with_index(layers, 1) |> Enum.map_join("\n", &layer(&1, t, names, questions(page)))}
-    #{removed_text(layers, questions(page), names)}#{waiting_text(Map.get(page, :waiting_tasks, []))}
+    #{removed_text(layers, questions(page), names)}#{waiting_text(Map.get(page, :waiting_tasks, []))}#{session_record(page, names)}
     ## History
 
     #{Enum.map_join(history, "\n", &history_line(&1, names))}
     """
+  end
+
+  # A delegated session's record (seshat#194): as fired; each accepted
+  # write that changed its target, with its identity before and after;
+  # those that changed nothing; its letters by citation and recipient,
+  # held where held; its refused calls with the refusal's words; the tasks
+  # and questions it linked; and how it stands. A receipt, naming targets
+  # and never copying a write's words; each entry rendered once, by the
+  # event it came from.
+  defp session_record(%{task: %{session: %{} = s}} = page, names) do
+    entries = s["entries"] || []
+    by = &Enum.filter(entries, fn e -> e["outcome"] == &1 end)
+
+    scope = Enum.map_join(s["scope"] || [], ", ", &"#{&1["kind"]} #{&1["given"] || &1["ref"]}")
+
+    """
+
+    ## Session record
+
+    **As fired:** outcome as above; scope #{scope}; toolset #{Enum.join(s["tools"] || [], ", ")}; turn ceiling #{s["turns"]}; fired from #{from_kind(s["from"])}.
+
+    **Prompt:** #{Files.one_line(to_string(s["prompt"] || ""))}
+
+    #{record_list("Changed", by.("changed"), &changed_line/1)}#{record_list("No-op", by.("noop"), &"- #{&1["tool"]} on #{&1["target"]}")}#{record_list("Letters", by.("letter"), &letter_line/1)}#{record_list("Refused", by.("refused"), &"- #{&1["tool"]} on #{&1["target"]}: #{Files.one_line(to_string(&1["words"]))}")}#{linked(page, entries, names)}**How it stands:** #{standing(page, s)}
+    """
+  end
+
+  defp session_record(_page, _names), do: ""
+
+  defp from_kind(%{"kind" => "work", "task" => n}), do: "a work run on task ##{n}"
+  defp from_kind(%{"kind" => "free_time"}), do: "free time"
+  defp from_kind(_chat), do: "her chat"
+
+  defp record_list(title, [], _line), do: "**#{title}:** none.\n\n"
+
+  defp record_list(title, entries, line),
+    do: "**#{title}:**\n\n" <> Enum.map_join(entries, "\n", line) <> "\n\n"
+
+  defp changed_line(e) do
+    identities =
+      case {e["before"], e["after"]} do
+        {nil, nil} -> ""
+        {before, now} -> " (#{before || "none"} → #{now || "none"})"
+      end
+
+    "- #{e["tool"]} on #{e["target"]}#{identities}"
+  end
+
+  defp letter_line(e) do
+    how = if e["held"], do: "held for her chat's next batch", else: "sent"
+    "- letter ##{e["letter"]} to #{e["to"]}, #{how}"
+  end
+
+  defp linked(page, entries, _names) do
+    tasks = for %{"linked" => true, "target" => t} <- entries, do: t
+    asked = for q <- questions(page), do: q.citation
+
+    case tasks ++ asked do
+      [] -> "**Linked tasks and questions:** none.\n\n"
+      all -> "**Linked tasks and questions:** " <> Enum.join(all, ", ") <> ".\n\n"
+    end
+  end
+
+  defp standing(page, s) do
+    step =
+      page.layers
+      |> List.flatten()
+      |> Enum.map_join(", ", &"#{&1.act_id} #{&1.status}")
+
+    ends =
+      case s["ended"] || [] do
+        [] -> ""
+        ended -> "; ended " <> Enum.map_join(ended, ", then ", & &1["how"])
+      end
+
+    "#{step}#{ends}."
   end
 
   # The last change the task's history records: what the Records list

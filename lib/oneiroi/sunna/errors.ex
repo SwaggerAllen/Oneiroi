@@ -10,6 +10,18 @@ defmodule Oneiroi.Sunna.Errors do
   @spec all() :: [tuple()]
   def all do
     [
+      # Delegated sessions (sunna#264 to #268, agathos-daimon#75).
+      {:sunna_session_switched_off,
+       "delegated sessions are switched off in her agreement with her witness (agathos-daimon#75)",
+       remedy: "a version both agree that turns delegated sessions on brings them back"},
+      {:sunna_session_reserved,
+       "a task opens in the sessions project, or from the delegated-session template, only by a delegated session's fire (sunna#264)",
+       remedy: "fire a session with session_fire, or open the task in another project"},
+      {:sunna_session_refused,
+       "a delegated session's fire, or a move on one, was refused by the check it names (sunna#264, #267)",
+       remedy: "change what the refusal names and try again"},
+      {:sunna_session_out_of_turns, "the session reached its total turn ceiling (sunna#267)",
+       remedy: "nothing to do: the platform blocks the step, out of turns; a reopen runs it again"},
       # Her coder (sunna#217 to #219).
       {:sunna_handoff_coder_detached,
        "her primary coder is not attached, so no conversation of it can take the step (sunna#217)",

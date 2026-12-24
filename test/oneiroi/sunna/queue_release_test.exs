@@ -112,7 +112,7 @@ defmodule Oneiroi.Sunna.QueueReleaseTest do
     defp cleared(ctx, n),
       do: for(r <- read("task-#{ctx.h}-#{n}"), match?(%E.TaskWaitCleared{}, r.data), do: r.data)
 
-    # Offered: scheduled, or ready in a closed entry (sunna#143), never
+    # Offered: scheduled, or ready in a closed entry (sunna#265), never
     # held back by a wait (sunna#144).
     defp offered?(ctx, n) do
       w = QueueReads.waiting_on(ctx.h, ctx.a_lily)

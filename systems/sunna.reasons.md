@@ -698,6 +698,8 @@ Blockers say what cannot start; nothing said what should start first, so every l
 
 Under sunna#232 and sunna#234, a batch that left the order when its last task finished could not be kept for later work, and a rule batch must stay to catch the next task that matches; so no batch finishes, and only a witness's deletion removes one. The top's hold moves to the first entry with a live task so an empty batch at the top never stalls the line.
 
+Text until PR #380.
+
 ## #104
 A promotion is one call with nothing to decide: the document, the revision its review approved, the house's default terms. Spending an agent run on it cost a conversation, turns and a disclosure review of the run's whole context, and the runs failed on exactly the gate the call itself passes cleanly. Doing it as the platform, in her name and through the same library checks, keeps every guard and drops the agent; taking it for her when the library refuses keeps a refusal from being retried every minute and leaves the judgment to her.
 
@@ -830,6 +832,8 @@ The backlog is the house's priority, set by the witness by eye, and each residen
 
 Under sunna#230, sunna#232 and sunna#234, a rule batch is one more entry, so the one order needs no second key; a questionable task's steps are held as a waiting task's are, from the same decision; an empty batch has nothing to offer and is passed over.
 
+Text until PR #380.
+
 ## #144
 A dependency means the whole task cannot start: one step blocked on another task while its siblings ran was never what waiting meant (#81's reason already called it one bit). The wait is information for the order and the selection, not a lock: the people and agents working the queue know things the wait does not, and a move refused because of a wait would turn a priority into a gate nobody chose.
 
@@ -887,6 +891,8 @@ One open pull request for everything in flight meant a reviewer of one task read
 ## #162
 One run at a time made every resident's line as slow as its longest step, while steps of different tasks wait on nothing of each other. A limit per resident lets her witness decide how much of her attention runs at once, starting at today's one; a limit per household keeps the whole house's concurrency, and so its spend, in one place, and leaving it unset until someone sets it means the deploy changes nothing. Who holds M is #179's. The first claim takes a freed household place because a cap is not a scheduler: an order across residents would need a household arbiter that per-resident checks do not have, and is the repair to file if one line is ever seen to starve. Counting the household with the claim, atomically, is what makes the cap a cap when two residents' checks race.
 
+Text until PR #380.
+
 ## #163
 Two runs on one task would each see the other's work as someone else's, and only a task's open layer has steps to run, so one live run per task is the whole collision rule. A claim that names its run id and is decided on her one stream makes racing checks harmless: one wins, the other moves on. A run id rather than an activity is what tells an earlier run's leftovers from a later run of the same step, as #67 did with the conversation when only one run could live. Counting the day's runs at each claim keeps the backstop exact under N places, and a resume is the same run, so it costs nothing again.
 
@@ -905,6 +911,8 @@ No estimate of a turn's cost has been measured, so a reserve would be an invente
 
 ## #167
 The queue move and its note are already the record of a finish, read where the task is read; a letter saying the same thing only wakes her chat to read it twice. The platform cannot tell a finished note from a question without judging what a letter says, which nothing in the house does, so the guard is the prompt, and a note sent against it is treated honestly as the ordinary letter it is.
+
+Text until PR #380.
 
 ## #168
 Several runs each writing to her chat would wake her for every letter, under guards made for one conversation's pace. Holding a run's letters and releasing them together when the line goes quiet, or after a bound, turns a burst into one wake, and the bound keeps a real question from waiting on a long chain of turns. Recording the hold at send makes it durable through a restart, and keeping every guard on the one per-tick evaluation, applied to the combined set by origin, means no carrier, retry or restart can deliver a work letter around quiet hours, spacing or the hourly backstop. #74 is kept exactly because one run can write two unrelated letters, and an answer to two threads cannot be split honestly.
@@ -1131,6 +1139,8 @@ A question never blocks the asking step's work (#197), so the line kept offering
 
 ## #226
 Her line has N places, and each of her own runs ends after a turn and is claimed again by the next check while it has runs left, so her own ready steps ahead of a handoff in the one order kept every place: on 2026-12-15 three handoffs waited behind four drafts after their entries opened, and moved only when taken by hand. A handoff is one short turn that starts work on another worker, so putting it first costs her own work a turn and gives her coder its whole build. Before this, a step in a closed entry competed for a slot: with fewer scheduled steps than the cap, closed ones took the slots and the next one read `waiting for a code slot (0 of 4)` with every slot free, a wait that named the wrong hold.
+
+Text until PR #380.
 
 ## #227
 A queue prompt, a refusal and a successful hand-off must agree about which conversation can take the work. Ending an old conversation normally ends its bindings, which would strand any step that must move to the new holder. Bindings and letters therefore move before the sweep ends the conversation. The records live in separate streams, so a retry starts at the first operation, and its completion record lets a later turn finish the sweep even if all traffic has already moved. The witness can see which conversation took over and which steps followed it. The slot and completion records may live beside the wakes or on the conversation streams. The slot holder and unfinished sweeps can be projected or rebuilt from those records as long as every addressing edge sees the same result.

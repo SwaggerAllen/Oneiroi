@@ -246,7 +246,7 @@ defmodule Oneiroi.Sunna.Store do
       field(:stopped_household, :binary_id)
       field(:stopped_key, :string)
       field(:stopped_by, :string)
-      # Her N (sunna#162): how many of her activities run at once.
+      # Her N (sunna#265): how many of her activities run at once.
       field(:parallel, :integer, default: 1)
       # Her Claude Code's caps (sunna#215): nil until her witness sets
       # them, each then the rule's default, 4.
@@ -496,14 +496,14 @@ defmodule Oneiroi.Sunna.Store do
         )
       )
 
-  @doc "The live runs of these residents, under the caller's scope (sunna#162): a household's count."
+  @doc "The live runs of these residents, under the caller's scope (sunna#265): a household's count."
   @spec work_runs_of([String.t()]) :: [WorkRun.t()]
   def work_runs_of(resident_ids),
     do: Repo.all(from(r in WorkRun, where: r.resident_id in ^resident_ids))
 
   @doc """
   Takes the household's claim lock for the rest of the caller's
-  transaction (sunna#162): a Postgres advisory lock, so two residents'
+  transaction (sunna#265): a Postgres advisory lock, so two residents'
   claims count the household's live runs one after the other.
   """
   @spec lock_household(String.t()) :: :ok

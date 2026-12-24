@@ -773,7 +773,7 @@ defmodule OneiroiWeb.QueueJSON do
     }
   end
 
-  # The household's M and its bounds (sunna#162, #179); null on a
+  # The household's M and its bounds (sunna#265, #179); null on a
   # succession workspace's queue, which has none.
   defp household_parallel do
     %Schema{

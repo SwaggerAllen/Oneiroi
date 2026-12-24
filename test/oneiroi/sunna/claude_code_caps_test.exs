@@ -89,7 +89,7 @@ defmodule Oneiroi.Sunna.ClaudeCodeCapsTest do
   defp words(ctx), do: WorkLoop.caps(ctx.id).words
 
   # Every task open in the backlog, in number order, so her line may
-  # start any of them (sunna#143).
+  # start any of them (sunna#265).
   defp open_all(ctx, steps) do
     entries = for {n, _act} <- steps, do: %{"task" => n, "open" => true}
     :ok = Sunna.queue_arrange(ctx.h, entries, ctx.andrew)

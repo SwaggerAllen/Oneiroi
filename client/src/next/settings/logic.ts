@@ -149,7 +149,7 @@ export function overrunLine(q: Pick<WorkLine, 'money'>): string | null {
 }
 
 /**
- * How many runs her line may hold at once (sunna#162), in words: her N,
+ * How many runs her line may hold at once (sunna#265), in words: her N,
  * the ceiling in force (her household's M when its witness set it, else
  * the platform's default, sunna#179; an older server's is the
  * platform's), and her household's M beside it, or that none is set, with
@@ -160,7 +160,7 @@ export function parallelLine(p: WorkLineParallel): string {
   return `Up to ${plural(p.n, 'run')} at once (${limits}); ${p.household_live} live across the household now.`;
 }
 
-/** The household's M and its bounds (sunna#162, #179), as the house queue's overview gives them. */
+/** The household's M and its bounds (sunna#265, #179), as the house queue's overview gives them. */
 export type HouseholdParallel = NonNullable<QueueOverview['parallel']>;
 
 /** The least the household's M may be (sunna#179): the platform's default, and one place for each resident. */

@@ -63,7 +63,7 @@ defmodule Oneiroi.Sunna.CoderReadyWakeTest do
   end
 
   # A task of these layers, its backlog entry open unless told: a new
-  # task lands at the bottom, closed (sunna#103).
+  # task lands at the bottom, closed (sunna#264).
   defp task(ctx, layers, open \\ true) do
     {:ok, n} =
       Sunna.queue_open_task(
@@ -471,7 +471,7 @@ defmodule Oneiroi.Sunna.CoderReadyWakeTest do
           ]
         ])
 
-      # Her coder's handoff first (sunna#143, amended 2026-12-15); her
+      # Her coder's handoff first (sunna#265); her
       # draft on the same task is then held by that run.
       build = "#{n}.2"
       assert {:started, ^build} = WorkLoop.check(ctx.id)
