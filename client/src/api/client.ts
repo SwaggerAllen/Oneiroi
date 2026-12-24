@@ -374,6 +374,15 @@ export interface HouseDocument {
 
 /** A hit in the house's search (seshat#80): Records opens its path. */
 export interface HouseHit {
+  citation?: string;
+  kind?: string;
+  unit?: string;
+  author?: string;
+  source?: string;
+  current?: boolean;
+  draft?: string;
+  document?: string;
+  discussion?: string[];
   type: 'thread' | 'document' | 'charter';
   path: string;
   title: string | null;
@@ -505,7 +514,11 @@ export interface HouseBallot {
   votes?: { name: string; vote: string; voted_at: string }[];
 }
 
+type HouseGrant = { kind: string; id: string };
+export type HousePolicy = { slug: string; description: string; default: string; allow: HouseGrant[]; deny: HouseGrant[] };
 export interface HouseContract {
+  catalogue?: { domains: HousePolicy[]; authority: Record<string, string[]> };
+  units?: { citation: string | null; state: string; domains: string[]; history: { actor: string; action: string; reason: string; revision: string; domains: string[]; at: string }[] }[];
   household_id: string;
   in_force: HouseVersion | null;
   versions: HouseVersion[];
@@ -1221,6 +1234,8 @@ export const api = {
   setHousePrompt: (residentId: string, key: string, prompt: string, parts?: string[]) =>
     call<void>('PUT', `/v1/residents/${residentId}/schedule/house/${encodeURIComponent(key)}`, { prompt, ...(parts ? { parts } : {}) }),
   householdRead: (path: string) => call<HouseDoc>('GET', `/v1/household/read?path=${encodeURIComponent(path)}`),
+  classifyUnit: (path: string, classification: string, domains: string[], reason: string) =>
+    call<{ state: string }>('PUT', '/v1/household/documents', { path, classification, domains, reason }),
   householdEdit: (path: string, edit: { content?: string; mode?: 'owner' | 'open' }) =>
     call<{ path: string; mode: string; commit: string }>('PUT', '/v1/household/documents', { path, ...edit }),
   householdMentions: () => call<HouseMentions>('GET', '/v1/household/mentions'),
@@ -1239,7 +1254,7 @@ export const api = {
   // charter (the household contract), its turns, and posting in it.
   householdShelf: (from = 0) => read<ShelfPage>(`/v1/household?from=${from}`),
   householdSearch: (q: string, scope: string) =>
-    call<{ q: string; scope: string; results: HouseHit[] }>('GET', `/v1/household/search?${new URLSearchParams({ q, scope }).toString()}`),
+    call<{ q: string; scope: string; meaning?: "ready" | "degraded"; results: HouseHit[] }>('GET', `/v1/household/search?${new URLSearchParams({ q, scope }).toString()}`),
   householdFiles: () => read<LibraryIndex>('/v1/household/files'),
   householdContract: () => call<HouseContract>('GET', '/v1/household/contract'),
   householdSign: () => call<HouseContract>('POST', '/v1/household/contract/signature'),

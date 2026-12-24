@@ -14,6 +14,7 @@ paths:
   - priv/repo/migrations/20261127000100_eventstore_original_stream_index.exs
   - priv/repo/migrations/20261202150000_sima_qian_fork_progress.exs
   - priv/repo/migrations/20261204010000_sima_qian_leaf.exs
+  - priv/repo/migrations/20261224220100_sima_qian_finding_render.exs
   - test/oneiroi_web/backup_route_test.exs
   - test/oneiroi_web/chatgpt_import_test.exs
   - test/oneiroi_web/edge_secrets_test.exs

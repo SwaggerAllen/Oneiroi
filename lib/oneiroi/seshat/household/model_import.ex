@@ -9,8 +9,8 @@ defmodule Oneiroi.Seshat.Household.ModelImport do
     sima-qian#90 bounds them) and records each file as a
     `HouseFileWritten` event and the import's close as `HouseImported`,
     which the projection folds like any other. An empty repository is
-    imported as empty. Each shelf document also carries the commit that
-    last changed it, one history read a document at the import, so a
+    imported as empty. Each shelf document and post also carries the commit that
+    last changed it, one history read per unit at the import, so a
     document thread's draft (seshat#83) is never the import's head.
   - `enqueue_unimported/0` queues an import for every house and every
     succession workspace not removed that has none. An import runs once
@@ -61,8 +61,8 @@ defmodule Oneiroi.Seshat.Household.ModelImport do
 
   @typedoc """
   A file found at the head: its path, its blob, its whole text, and the
-  commit that last changed it (a shelf document's, read once at the
-  import for its draft, seshat#83; nil for any other file).
+  commit that last changed it (a shelf document or post, read once at
+  import for its draft or citation; nil for any other file).
   """
   @type found :: %{
           path: String.t(),
@@ -126,7 +126,7 @@ defmodule Oneiroi.Seshat.Household.ModelImport do
     end
   end
 
-  # Each shelf document's last commit, one history read a document, once
+  # Each document and post's last commit, one history read a unit, once
   # at the import and never per request: a document thread's
   # `doc_commit` names its draft (seshat#83), which the import's own head
   # is not for a document unedited since. A history unread and nothing is
@@ -148,7 +148,7 @@ defmodule Oneiroi.Seshat.Household.ModelImport do
   end
 
   defp draft(view, documents, f) do
-    if MapSet.member?(documents, f.path) do
+    if MapSet.member?(documents, f.path) or Files.post_path?(f.path) do
       case Repos.history(view.repo, f.path, 1) do
         {:ok, [%{commit: sha} | _]} -> {:ok, %{f | last_commit: sha}}
         {:ok, []} -> {:ok, f}
@@ -214,7 +214,7 @@ defmodule Oneiroi.Seshat.Household.ModelImport do
     end
   end
 
-  # A document's own last commit, else the aggregate's default: the
+  # A document or post's own last commit, else the aggregate's default: the
   # import's sha.
   defp file(%{last_commit: nil} = f),
     do: %{"path" => f.path, "blob_sha" => f.blob_sha, "text" => f.text}
