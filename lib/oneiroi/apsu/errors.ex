@@ -45,6 +45,10 @@ defmodule Oneiroi.Apsu.Errors do
        "a background index (apsu#82) was not built: its concurrent build failed or lost its connection, and what it left was dropped; its readers stay on their exact scans",
        remedy:
          "the log line carrying this error's site names the index and the cause's class; the build is tried again by its job's retries and the daily run"},
+      {:apsu_nearest_timed_out,
+       "a nearest read on a turn's path (apsu#83) ran past APSU_NEAREST_TIMEOUT_MS and was cancelled; the turn went on without what it would have found",
+       remedy:
+         "the log line carrying this error's site names the read; check whether its background index is built (the read is exact until then) and the database's load"},
       {:apsu_upkeep_failed,
        "a statement of the database's upkeep (apsu#86) failed for a reason other than its timeout; the pass went on to the next table",
        remedy:

@@ -46,6 +46,8 @@ defmodule Oneiroi.SimaQian.Export do
   alias Oneiroi.Gaia
   alias Oneiroi.Nisaba.Purpose
   alias Oneiroi.SimaQian.ContextFiles
+  alias Oneiroi.SimaQian.Error
+  alias Oneiroi.SimaQian.Headroom
   alias Oneiroi.SimaQian.Readable
 
   @self "$self"
@@ -199,6 +201,18 @@ defmodule Oneiroi.SimaQian.Export do
   # value reaches a path in this system.
   # sobelow_skip ["Traversal.FileModule"]
   def write(resident_id, dir, opts \\ []) do
+    written(resident_id, dir, opts)
+  rescue
+    e in Headroom.Exhausted ->
+      {:error,
+       Error.new(:sima_qian_export_memory_high, :sima_qian_export_headroom,
+         total: e.total,
+         bound: e.bound
+       )}
+  end
+
+  # sobelow_skip ["Traversal.FileModule"]
+  defp written(resident_id, dir, opts) do
     cut = if opts[:cutoff] == :now, do: Clock.now(), else: cutoff()
     index = index(resident_id, cut)
     exported = index |> Enum.filter(& &1.exported?) |> Enum.with_index(1)
@@ -285,8 +299,11 @@ defmodule Oneiroi.SimaQian.Export do
 
     # The first backup with context files also normalizes historical
     # context lines. Their original v1 lines remain alive in the log.
+    # Only the first (sima-qian#98): every later run writes context files
+    # too, for its own new turns, and re-read every day of history with a
+    # legacy line in it each night, the backup's heaviest part.
     upgraded =
-      if new_context == [] do
+      if new_context == [] or Enum.any?(present, &String.starts_with?(&1, "records/context/")) do
         MapSet.new()
       else
         for {e, _ordinal} <- exported, e.legacy_context?, into: MapSet.new(), do: e.day
@@ -345,34 +362,47 @@ defmodule Oneiroi.SimaQian.Export do
   # The run's index: one small entry an event, merged across the streams
   # in append order and cut at the watermark, holding the event itself
   # only where a whole-history copy reads it. Read a chunk at a time, so
-  # the history is never in memory at once (sima-qian#54).
-  defp index(resident_id, cutoff) do
+  # the history is never in memory at once (sima-qian#54). An entry holds
+  # nothing of its own but numbers (sima-qian#98): its stream's id and
+  # name, its type and its day are one shared copy each across the run,
+  # and its instant is an integer, so the index costs a fixed few words an
+  # event; it was a kilobyte and a half, and Lily's history made the
+  # nightly backup's heap two hundred megabytes before it wrote a file
+  # (2026-12-24).
+  @doc false
+  # Public for its test: the index's cost an event (sima-qian#98).
+  def index(resident_id, cutoff) do
+    cut = DateTime.to_unix(cutoff, :microsecond)
+
     resident_id
     |> carried_uuids()
-    |> Enum.flat_map(fn uuid ->
-      uuid |> stream() |> Enum.map(&entry(&1, resident_id))
+    |> Enum.flat_map_reduce(%{}, fn uuid, shared ->
+      name = name(uuid, resident_id)
+      {entries, shared} = uuid |> stream() |> Enum.map_reduce(shared, &entry(&1, uuid, name, &2))
+      Headroom.room!()
+      {entries, shared}
     end)
+    |> elem(0)
     |> Enum.sort_by(& &1.order)
-    |> Enum.take_while(&(DateTime.compare(&1.at, cutoff) != :gt))
+    |> Enum.take_while(&(&1.at <= cut))
   end
 
-  defp entry(%EventStore.RecordedEvent{} = recorded, resident_id) do
+  defp entry(%EventStore.RecordedEvent{} = recorded, uuid, name, shared) do
     exported? = exported?(recorded)
     %module{} = recorded.data
+    {type, shared} = shared(shared, module, fn -> type(module) end)
+    whole? = exported? and Readable.whole?(type, name)
+    date = DateTime.to_date(recorded.data.at)
+    {day, shared} = shared(shared, date, fn -> Date.to_iso8601(date) end)
 
-    whole? =
-      exported? and Readable.whole?(type(module), name(recorded.stream_uuid, resident_id))
-
-    name = name(recorded.stream_uuid, resident_id)
-
-    %{
-      order: order(recorded, resident_id),
-      stream_uuid: recorded.stream_uuid,
+    entry = %{
+      order: {DateTime.to_unix(recorded.created_at, :microsecond), name, recorded.stream_version},
+      stream_uuid: uuid,
       stream_version: recorded.stream_version,
       name: name,
-      type: type(module),
-      at: recorded.data.at,
-      day: Date.to_iso8601(DateTime.to_date(recorded.data.at)),
+      type: type,
+      at: DateTime.to_unix(recorded.data.at, :microsecond),
+      day: day,
       exported?: exported?,
       privacy?: exported? and privacy?(type(module), name),
       mark: mark(recorded.data),
@@ -380,6 +410,20 @@ defmodule Oneiroi.SimaQian.Export do
       legacy_context?: ContextFiles.legacy?(recorded.data),
       keep: if(whole?, do: recorded)
     }
+
+    {entry, shared}
+  end
+
+  # One copy of a value the index repeats on every entry, made once.
+  defp shared(shared, key, make) do
+    case shared do
+      %{^key => value} ->
+        {value, shared}
+
+      _new ->
+        value = make.()
+        {value, Map.put(shared, key, value)}
+    end
   end
 
   defp privacy?(type, "conversation-" <> _key),
@@ -414,6 +458,7 @@ defmodule Oneiroi.SimaQian.Export do
         entries
         |> Stream.chunk_every(batch())
         |> Enum.reduce(spool, fn part, spool ->
+          Headroom.room!()
           recorded = read_part(part)
 
           :telemetry.execute([:oneiroi, :sima_qian, :export, :day_batch], %{

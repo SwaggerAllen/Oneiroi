@@ -1,9 +1,10 @@
 defmodule Oneiroi.Ethos.Store do
   @moduledoc "The character layer's projections and queries, under the resident's scope."
-  import Ecto.Query, only: [from: 2]
+  import Ecto.Query, only: [from: 2, subquery: 1]
   import Oneiroi.Scope, only: [tenant: 0]
   import Pgvector.Ecto.Query, only: [cosine_distance: 2]
 
+  alias Oneiroi.Apsu.Nearest
   alias Oneiroi.Repo
 
   defmodule Seed do
@@ -250,16 +251,24 @@ defmodule Oneiroi.Ethos.Store do
     :ok
   end
 
-  @doc "The nearest lane rows of a kind to a vector, nearest first, each with its cosine distance."
-  def nearest_vectors(vector, kind, limit) do
-    Repo.all(
+  @doc "The nearest lane rows of a kind to a vector, nearest first and then by number, each with its cosine distance."
+  def nearest_vectors(vector, kind, limit),
+    do: Nearest.nearest("ethos_vector_hnsw", limit, &vectors(vector, kind, limit, &1))
+
+  # From the lane's table alone, through its index or exactly (apsu#83).
+  @doc false
+  def vectors(vector, kind, limit, approximate) do
+    candidates =
       from(v in Vector,
         where: ^tenant(),
         where: v.kind == ^kind,
-        order_by: cosine_distance(v.embedding, ^vector),
-        limit: ^limit,
         select: %{number: v.number, text: v.text, distance: cosine_distance(v.embedding, ^vector)}
       )
+      |> Nearest.candidates(vector, limit, approximate)
+
+    Repo.all(
+      from(c in subquery(candidates), order_by: [c.distance, c.number], limit: ^limit),
+      Nearest.savepoint()
     )
   end
 

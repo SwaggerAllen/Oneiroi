@@ -93,4 +93,47 @@ defmodule OneiroiWeb.OpsRoutesTest do
     assert ctx.witness |> as() |> get("/v1/ops/subscriptions") |> json_response(403)
     refute Map.has_key?(get(build_conn(), "/health") |> json_response(200), "subscriptions")
   end
+
+  # apsu#85: the diagnostics are the operator's, sizes, counts and plans
+  # alone.
+  test "the operator reads a resident's nearest diagnostic and the storage picture; a witness is refused",
+       ctx do
+    assert %{"kind" => "passage", "plans" => %{}, "table" => %{"name" => "kumbukumbu_passage"}} =
+             ctx.op
+             |> as()
+             |> get("/v1/ops/diagnostics/nearest?resident=#{ctx.id}&kind=passage")
+             |> json_response(200)
+
+    assert %{"error" => %{"kind" => "kumbukumbu_diagnostic_kind_unknown"}} =
+             ctx.op
+             |> as()
+             |> get("/v1/ops/diagnostics/nearest?resident=#{ctx.id}&kind=record")
+             |> json_response(422)
+
+    for id <- [Ecto.UUID.generate(), "not-an-id"] do
+      assert %{"error" => %{"kind" => "ops_no_such_resident"}} =
+               ctx.op
+               |> as()
+               |> get("/v1/ops/diagnostics/nearest?resident=#{id}&kind=passage")
+               |> json_response(404)
+    end
+
+    assert %{"tables" => tables, "database" => %{"bytes" => bytes}, "settings" => settings} =
+             ctx.op |> as() |> get("/v1/ops/diagnostics/storage") |> json_response(200)
+
+    assert is_integer(bytes)
+    assert settings["autovacuum"] in ["on", "off"]
+
+    assert Enum.all?(
+             tables,
+             &(is_binary(&1["name"]) and is_integer(&1["total_bytes"]) and is_integer(&1["dead"]))
+           )
+
+    assert ctx.witness
+           |> as()
+           |> get("/v1/ops/diagnostics/nearest?resident=#{ctx.id}&kind=passage")
+           |> json_response(403)
+
+    assert ctx.witness |> as() |> get("/v1/ops/diagnostics/storage") |> json_response(403)
+  end
 end

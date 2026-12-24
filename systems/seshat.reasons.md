@@ -48,6 +48,7 @@ F26: "one vector index over all folders". No model call for an empty
 library because the first witness's first search is the moment the
 index is most likely empty and a charged call that can return nothing
 is the wrong first impression of the ledger.
+Text until PR #402.
 
 ## #19
 F25: "pieces with frontmatter status; review page; copy for publishing
@@ -1199,3 +1200,12 @@ Each read of the book is a repository round trip and a decode of her whole noun 
 ## #197
 
 Each mirror of a house's shared folder was placed alone: the whole repository log, the path's history and her kinds for every one, one after another, each a round trip to Gitea. A house with over a hundred mirrors spent about 140 seconds of a 166-second turn on them, and the turn failed; a house with fewer passed, so the cost grew with what the house had shared. The log is the same for every pin in the batch, and a path's history the same for every pin of that path. A lineage at a commit is fixed once found, so it is content-addressed in the sense apsu#79 means and is held without a fold. Whether a short pin is ambiguous is not fixed, so the log is still read once; a cached answer that skipped it would keep resolving a pin that seshat#145 says is now ambiguous.
+
+## #198
+
+F26: "one vector index over all folders". No model call for an empty
+library because the first witness's first search is the moment the
+index is most likely empty and a charged call that can return nothing
+is the wrong first impression of the ledger.
+
+A search she asks for should find the best match there is, so it is exact by default, as the transcript search is (apsu#83, kumbukumbu#245). Exact distances grow with her library, and a search past its bound used to wait on with no answer at all; past it an approximate answer, said as such, serves her better than none, from the index recall's document chunks already use, its candidates put in order by their exact distances. The bound is the transcript search's, since she waits on both on purpose, but a setting of the library's own, so one system's searches can be tuned without the other's. A refusal names the check that fired, so the remedy is the right one: wait for the build, ask without approximate, or the platform's upgrade. The approximate read can be asked for because a search she knows to be wide need not wait out the exact one first.

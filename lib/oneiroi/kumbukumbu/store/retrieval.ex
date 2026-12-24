@@ -150,7 +150,7 @@ defmodule Oneiroi.Kumbukumbu.Store.Vector do
 end
 
 defmodule Oneiroi.Kumbukumbu.Store.RecordChunk do
-  @moduledoc "One paragraph chunk of a journal row, scene, position, open letter or noun part, embedded (kumbukumbu#239); derived, rebuilt from the records."
+  @moduledoc "One paragraph chunk of a journal row, scene, position, open letter or noun part, embedded (kumbukumbu#246); derived, rebuilt from the records."
   use Ecto.Schema
   @primary_key false
   schema "kumbukumbu_record_chunk" do

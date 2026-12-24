@@ -22,7 +22,7 @@ defmodule Oneiroi.Brain.Recall do
 
   @common [%{"kind" => "common_room"}]
   @epoch ~U[1970-01-01 00:00:00Z]
-  # The kinds with record chunks of their own (kumbukumbu#239); noun
+  # The kinds with record chunks of their own (kumbukumbu#246); noun
   # parts are the rest, read from the noun book.
   @chunked ~w(journal scenes position letter)
   # Past every day: the embedding pass takes today's rows too.
@@ -135,12 +135,36 @@ defmodule Oneiroi.Brain.Recall do
     # transaction of their own: the passage and transcript scans cost in
     # proportion to her whole history, so every paragraph's sharing one
     # checkout outlived it on a long one (2026-12-21).
-    reads = for {words, vector} <- queries, do: reads(ctx, words, if(mode != :a, do: vector))
+    reads = budgeted_reads(ctx, queries, mode)
 
     Oneiroi.Scope.batch(fn ->
       rank_queries(ctx, queries, numbers, Enum.zip(matches, reads), mode)
     end)
   end
+
+  # The per-turn recall budget (kumbukumbu#249): once the paragraphs'
+  # reads have taken `KUMBUKUMBU_RECALL_BUDGET_MS`, each paragraph left
+  # reads no passages, record chunks or library chunks, and is marked so.
+  defp budgeted_reads(ctx, queries, mode) do
+    budget = Config.fetch!(:kumbukumbu, :recall_budget_ms)
+    started = System.monotonic_time(:millisecond)
+
+    for {words, vector} <- queries do
+      budgeted_read(
+        ctx,
+        words,
+        vector,
+        mode,
+        System.monotonic_time(:millisecond) - started < budget
+      )
+    end
+  end
+
+  defp budgeted_read(ctx, words, _vector, _mode, false),
+    do: Map.put(reads(ctx, words, nil), :budget_exhausted, true)
+
+  defp budgeted_read(ctx, words, vector, mode, true),
+    do: reads(ctx, words, if(mode != :a, do: vector))
 
   defp rank_queries(ctx, queries, numbers, matches, mode) do
     slug = ctx.slug
@@ -178,14 +202,16 @@ defmodule Oneiroi.Brain.Recall do
     result = select.(lists)
 
     # A paragraph whose passage read timed out says so in the record
-    # (kumbukumbu#244).
-    reads = for {_, read} <- matches, do: read.passages
+    # (kumbukumbu#247), and one the recall budget left unqueried says
+    # that (kumbukumbu#249).
+    reads = for {_, read} <- matches, do: read
 
     paragraphs =
       [result.run.paragraphs, queries, reads]
       |> Enum.zip_with(fn [p, {words, _}, read] ->
         p = %{p | text: words}
-        if read == :timed_out, do: Map.put(p, :passages, "timed_out"), else: p
+        p = if read.passages == :timed_out, do: Map.put(p, :passages, "timed_out"), else: p
+        if read[:budget_exhausted], do: Map.put(p, :budget_exhausted, true), else: p
       end)
 
     result = put_in(result.run.paragraphs, paragraphs)
@@ -319,7 +345,7 @@ defmodule Oneiroi.Brain.Recall do
   end
 
   @doc """
-  The records whose words recall by meaning may embed (kumbukumbu#239),
+  The records whose words recall by meaning may embed (kumbukumbu#246),
   for the record-chunk worker, off the turn: every journal row, scene,
   position and open letter the selection could admit to some audience,
   today's journal included, and every noun part the noun book projects
@@ -424,7 +450,7 @@ defmodule Oneiroi.Brain.Recall do
     {nearest ++ RecordChunks.nearest(ctx.id, vector, ctx.extra_records, limit), read}
   end
 
-  # A paragraph's transcript passages, bounded (kumbukumbu#244): at most
+  # A paragraph's transcript passages, bounded (kumbukumbu#247): at most
   # `KUMBUKUMBU_PASSAGE_PAGES` pages, each statement under the passage
   # timeout. A read past it gives the paragraph no passages, logged and
   # recorded, and the turn goes on with every other kind of evidence.

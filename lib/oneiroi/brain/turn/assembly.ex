@@ -491,6 +491,10 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   # where this conversation is, the index and every section after the
   # prefix, with the index itself for its near-misses.
   def turn_sections(row, turn, text) do
+    # Every lane that reads the turn's words for memory (the paragraphs,
+    # the madeleine, the character lane) reads its recall text alone
+    # (kumbukumbu#249); the opening itself is sent whole.
+    text = recall_text(turn, text)
     ranked = Oneiroi.AgathosDaimon.switch_on?(turn.resident_id, "ranked_memory")
     active = Plugins.active(Plugins.layout(), turn)
     enabled = common_enabled?(ranked, active)
@@ -905,6 +909,19 @@ defmodule Oneiroi.Brain.Turn.Assembly do
       ]
     else
       []
+    end
+  end
+
+  @doc """
+  The words a turn's recall reads (kumbukumbu#249): the text its opening
+  named, nothing for an opening that named none, or the opening's words
+  whole.
+  """
+  def recall_text(turn, text) do
+    case Map.get(turn, :recall) do
+      nil -> text
+      :none -> ""
+      words when is_binary(words) -> words
     end
   end
 

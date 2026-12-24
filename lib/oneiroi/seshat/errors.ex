@@ -365,6 +365,22 @@ defmodule Oneiroi.Seshat.Errors do
          "write a correction with corrects: <the scene's number>, the turns and the corrected lines"},
       {:seshat_no_such_day, "the schedule never opened that day",
        remedy: "a day opens at its first check-in or its first entry"},
+      {:seshat_search_timed_out,
+       "the library's search by meaning ran past SESHAT_SEARCH_TIMEOUT_MS through the chunk index too: exactly and then approximately, or approximately as asked (seshat#198)",
+       remedy:
+         "search again with fewer or more particular words; the platform's, raise SESHAT_SEARCH_TIMEOUT_MS if searches are slow"},
+      {:seshat_search_index_unbuilt,
+       "the library's search needed the chunk index (its exact read ran past SESHAT_SEARCH_TIMEOUT_MS, or the approximate read was asked for) and the index is not built yet (seshat#198, apsu#82)",
+       remedy:
+         "search again without approximate, or later; the platform's, the background build makes the index after a deploy and daily"},
+      {:seshat_search_index_invalid,
+       "the library's search needed the chunk index and the index is invalid, left by a concurrent build that did not finish (seshat#198, apsu#82)",
+       remedy:
+         "search again without approximate, or later; the platform's, the background build drops and builds it again at its next run"},
+      {:seshat_search_index_unsupported,
+       "the library's search needed the chunk index and the database's pgvector has no iterative scans (before 0.8), so a scan filtered to her would answer short (seshat#198)",
+       remedy:
+         "search again without approximate; the platform's, upgrade pgvector to 0.8 or later"},
       {:seshat_embedding_mismatched,
        "the provider answered vectors that do not fit the index: another count than the chunks sent, or another width than SESHAT_EMBEDDING_WIDTH",
        remedy:

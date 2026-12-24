@@ -212,6 +212,12 @@ defmodule Oneiroi.Seshat do
        default: "8",
        tag: :bound,
        usage: "how many chunks a search returns at most; a bound"},
+      {:search_timeout_ms, "SESHAT_SEARCH_TIMEOUT_MS",
+       cast: :integer,
+       default: "10000",
+       tag: :bound,
+       usage:
+         "the statement timeout of the library's search by meaning and the one search's library half in milliseconds, as the transcript search's KUMBUKUMBU_SEARCH_TIMEOUT_MS; past it the search answers from the chunk index's approximate read, said as such, under the same bound (seshat#198)"},
       {:versions_limit, "SESHAT_VERSIONS_LIMIT",
        cast: :integer,
        default: "100",
@@ -1675,23 +1681,31 @@ defmodule Oneiroi.Seshat do
   @spec rewrite_map(tuple()) :: [map()]
   defexport(rewrite_map(scope), do: RewriteMaps.all(scope))
 
-  @doc "Searches the index: the nearest chunks to the query, with their documents; an empty library calls no model."
-  @spec search(String.t(), String.t(), Oneiroi.Actor.t()) :: {:ok, [map()]} | {:error, term()}
+  @doc "Searches the index: the nearest chunks to the query, with their documents, and whether they were read exactly or, past the search's bound, approximately (seshat#198); an empty library calls no model."
+  @spec search(String.t(), String.t(), Oneiroi.Actor.t()) ::
+          {:ok, [map()], :exact | :approximate} | {:error, term()}
   defexport(search(resident_id, query, actor), do: Index.search(resident_id, query, actor))
 
-  @doc "The same search with the query's embedding billed under `purpose`: a regression trial's turn bills it as `regression` (eunomia#10)."
-  @spec search(String.t(), String.t(), Oneiroi.Actor.t(), atom()) ::
-          {:ok, [map()]} | {:error, term()}
-  defexport(search(resident_id, query, actor, purpose, turn \\ nil),
+  @doc "The same search with the query's embedding billed under `purpose`: a regression trial's turn bills it as `regression` (eunomia#10); `approximate: true` asks for the approximate read outright (seshat#198)."
+  @spec search(String.t(), String.t(), Oneiroi.Actor.t(), atom(), map() | nil, keyword()) ::
+          {:ok, [map()], :exact | :approximate} | {:error, term()}
+  defexport(search(resident_id, query, actor, purpose, turn \\ nil, opts \\ []),
     do:
-      Index.search(resident_id, query, actor, purpose, fn vector, model, hits, limit ->
-        ReportMatches.library(resident_id, turn, vector, model, actor, purpose, hits, limit)
-      end)
+      Index.search(
+        resident_id,
+        query,
+        actor,
+        purpose,
+        fn vector, model, hits, limit ->
+          ReportMatches.library(resident_id, turn, vector, model, actor, purpose, hits, limit)
+        end,
+        opts
+      )
   )
 
   @doc "The nearest documents to a query in each named path filter (`{:prefix, p}` or `{:except, [p]}`), the query embedded once: the one search's records and scenes (seshat#53)."
   @spec search_within(String.t(), String.t(), Oneiroi.Actor.t(), keyword(), pos_integer()) ::
-          {:ok, %{atom() => [map()]}} | {:error, term()}
+          {:ok, %{atom() => [map()]}, :exact | :approximate} | {:error, term()}
   defexport(search_within(resident_id, query, actor, filters, limit),
     do: Index.search_within(resident_id, query, actor, filters, limit)
   )
