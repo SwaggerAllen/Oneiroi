@@ -28,6 +28,9 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
                   source: nil,
                   words: nil,
                   path: nil,
+                  pair: nil,
+                  detail: nil,
+                  passages: %{},
                   hits: [],
                   corrections: []
                 ]
@@ -185,12 +188,25 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
   defp label({_, _, _, _, nil, nil}), do: %{"kind" => "common_room"}
   defp label({_, _, _, _, person, domain}), do: %{"domain" => domain, "person" => person}
 
-  @doc "Reject missing labels and out-of-room words before ranking. Recheck all sources against the receiving audience."
-  def admit(id, rows, room, audience) do
+  @doc """
+  Reject missing labels and out-of-room words before ranking. Recheck all
+  sources against the receiving audience. A house target is checked
+  against its current revision and labels: `house`, the turn's one load
+  of them by target (seshat#199), or read here when none is given.
+  """
+  def admit(id, rows, room, audience, house \\ nil) do
     rows = Enum.filter(rows, &classified?(&1.labels))
+    cached = for %{citation: "house/" <> _ = ref, revision: _} <- rows, do: ref
+    current = if is_map(house), do: house, else: metadata_many(id, cached)
+    rows = Enum.filter(rows, &current?(&1, current))
     inputs = for row <- rows, do: %{id: row.citation, labels: audience_labels(row.labels)}
     authorized(rows, room, Audience.decide_for(id, inputs, audience, :hard))
   end
+
+  defp current?(%{citation: "house/" <> _ = ref, revision: rev, labels: labels}, current),
+    do: match?(%{revision: ^rev, labels: ^labels}, current[ref])
+
+  defp current?(_, _), do: true
 
   defp classified?([_ | _] = labels) do
     Enum.all?(labels, fn
@@ -216,7 +232,8 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
     Enum.filter(rows, fn row ->
       MapSet.member?(allowed, row.citation) and classified?(row.labels) and
         Enum.all?(row.labels, fn label ->
-          in_room?([label], room) or granted?(label, decision)
+          match?(%{"person" => "house/" <> _}, label) or in_room?([label], room) or
+            granted?(label, decision)
         end)
     end)
   end
@@ -329,7 +346,7 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
     allowed = permitted_keys(id, lookup, Domains.current(id, key), Audience.audience("dyad", id))
 
     for u <- uses,
-        own_account?(u) or admitted?(reference(u), allowed),
+        keep?(u, allowed, lookup),
         own_account?(u) or Enum.all?(route_endpoints(u[:evidence]), &MapSet.member?(allowed, &1)),
         meta = Map.get(lookup, reference(u)) || %{} do
       evidence = Map.merge(Map.delete(meta, :target), Map.get(u, :evidence) || %{})
@@ -344,6 +361,15 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
       u |> Map.put(:target, target) |> Map.put(:evidence, evidence)
     end
   end
+
+  defp keep?(%{target: "house/" <> _, stage: "used"} = u, allowed, _),
+    do: admitted?(reference(u), allowed)
+
+  defp keep?(%{target: "house/" <> _ = ref, stage: stage}, allowed, lookup)
+       when stage in ["read", "returned"],
+       do: admitted?(ref, allowed) or lookup[ref][:state] in ["unclassified", "conflicting"]
+
+  defp keep?(u, allowed, _), do: own_account?(u) or admitted?(reference(u), allowed)
 
   defp own_account?(%{stage: stage}), do: stage in ["feedback", "used"]
   defp own_account?(_use), do: false
@@ -599,6 +625,8 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
 
   # Retrieval evidence uses the resident-local target grammar, so the
   # same policy lookup as a receipt can recheck every name on inspection.
+  defp local_target(%{candidate: %{citation: "house/" <> _ = target}}), do: target
+
   defp local_target(entry) do
     entry.candidate.citation |> String.split(":", parts: 2) |> List.last()
   end
@@ -645,7 +673,11 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
   def line(%Candidate{} = candidate) do
     notes = Enum.map_join(candidate.corrections, "", &(" " <> &1.line))
     excerpt = String.replace(candidate.excerpt <> notes, ~r/\s+/u, " ")
-    "#{candidate.kind} #{candidate.citation} — #{excerpt}"
+
+    detail =
+      if candidate.detail, do: " " <> String.replace(candidate.detail, ~r/\s+/u, " "), else: ""
+
+    "#{candidate.kind} #{candidate.citation}#{detail} — #{excerpt}"
   end
 
   defp eligible(candidates, excluded) do
@@ -688,12 +720,26 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
         do: Enum.uniq([%{origin: "similarity", path: []} | candidate.evidence]),
         else: candidate.evidence
 
+    relevance = max(candidate.semantic || 0, explicit)
+
     %{
       candidate: %{candidate | source: nil},
       semantic_won: (candidate.semantic || 0) > explicit,
-      score: max(candidate.semantic || 0, explicit) + pull(candidate.evidence),
+      score: relevance + pull(candidate.evidence) + participation(candidate, relevance),
       origins: origins
     }
+  end
+
+  # A structured link to another admitted record amplifies an existing
+  # match once. Neither names in prose nor a self-link supply relevance.
+  defp participation(candidate, relevance) do
+    linked =
+      Enum.any?(candidate.evidence, fn
+        %{origin: "authored", target: target} -> target != candidate.citation
+        _ -> false
+      end)
+
+    if linked, do: pull([%{weight: relevance}]), else: 0.0
   end
 
   defp pull(evidence) do

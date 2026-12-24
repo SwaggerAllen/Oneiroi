@@ -54,6 +54,9 @@ defmodule Oneiroi.Brain.Pieces do
   defp declared(resident_id),
     do: MapSet.new(AgathosDaimon.declared_domains(resident_id), &{&1.person, &1.domain})
 
+  defp declared?("house/" <> _, _, _), do: true
+  defp declared?(person, domain, declared), do: {person, domain} in declared
+
   defp normalize(labels, _declared) when labels in [nil, []], do: [@unclassified]
 
   defp normalize(labels, declared) do
@@ -64,7 +67,7 @@ defmodule Oneiroi.Brain.Pieces do
       kind = l["kind"] || l[:kind]
 
       cond do
-        is_binary(domain) and {person, domain} in declared ->
+        is_binary(domain) and declared?(person, domain, declared) ->
           %{"person" => person, "domain" => domain}
 
         is_binary(domain) ->

@@ -215,6 +215,7 @@ defmodule Oneiroi.Seshat.Projectors.HouseModel do
       vote: meta["vote"],
       in_reply_to: meta["in_reply_to"],
       doc_commit: meta["doc_commit"],
+      last_commit: e.last_commit || e.sha,
       seq: e.seq
     }
   end

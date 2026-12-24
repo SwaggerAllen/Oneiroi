@@ -68,8 +68,27 @@ defmodule OneiroiWeb.HouseholdController do
   def contract(conn, _params) do
     case Seshat.household_contract(actor(conn)) do
       # With every setting a ballot can change (gaia#49).
-      {:ok, c} -> json(conn, Map.put(c, :catalog, Oneiroi.Gaia.household_settings_catalog()))
-      {:error, e} -> error(conn, 404, e)
+      {:ok, c} ->
+        units =
+          case Seshat.house_units(actor(conn)) do
+            {:ok, _, rows} ->
+              Enum.map(rows, &Map.take(&1, [:citation, :state, :domains, :history]))
+
+            _ ->
+              []
+          end
+
+        json(
+          conn,
+          Map.merge(c, %{
+            catalog: Oneiroi.Gaia.household_settings_catalog(),
+            units: units,
+            catalogue: Oneiroi.Gaia.house_domains(c.household_id)
+          })
+        )
+
+      {:error, e} ->
+        error(conn, 404, e)
     end
   end
 
@@ -372,7 +391,8 @@ defmodule OneiroiWeb.HouseholdController do
   )
 
   def post(conn, params) do
-    attrs = Map.take(params, ~w(title content kind path ballot mode owner doc task))
+    attrs =
+      Map.take(params, ~w(title content kind path ballot mode owner doc task domains reason))
 
     case Seshat.household_post(actor(conn), attrs) do
       {:ok, posted} -> conn |> put_status(201) |> json(posted)
@@ -391,14 +411,40 @@ defmodule OneiroiWeb.HouseholdController do
          properties: %{
            path: %Schema{type: :string},
            content: %Schema{type: :string},
+           classification: %Schema{type: :string},
+           domains: %Schema{type: :array, items: %Schema{type: :string}},
+           reason: %Schema{type: :string},
            mode: %Schema{type: :string, enum: ["owner", "open"]}
          }
        }},
     responses: [ok: {"the edit", "application/json", %Schema{type: :object}}]
   )
 
+  def edit(conn, %{"path" => path, "classification" => action} = p) do
+    case Seshat.house_classify(actor(conn), path, p["domains"], action, p["reason"]) do
+      {:ok, act} ->
+        json(conn, act)
+
+      {:error, check} when is_atom(check) ->
+        problem(
+          conn,
+          422,
+          :classification_refused,
+          :web_household_classification,
+          Atom.to_string(check)
+        )
+
+      {:error, e} ->
+        error(conn, 422, e)
+    end
+  end
+
   def edit(conn, %{"path" => path} = params) do
-    case Seshat.household_edit(actor(conn), path, Map.take(params, ~w(content mode))) do
+    case Seshat.household_edit(
+           actor(conn),
+           path,
+           Map.take(params, ~w(content mode domains reason))
+         ) do
       {:ok, edited} -> json(conn, edited)
       {:error, e} -> error(conn, 422, e)
     end
@@ -458,7 +504,7 @@ defmodule OneiroiWeb.HouseholdController do
   )
 
   def reply(conn, params) do
-    attrs = %{"content" => params["content"], "in_reply_to" => params["in_reply_to"]}
+    attrs = Map.take(params, ~w(content in_reply_to domains reason))
 
     case Seshat.household_reply(actor(conn), to_string(params["thread"] || ""), attrs) do
       {:ok, reply} -> conn |> put_status(201) |> json(reply)

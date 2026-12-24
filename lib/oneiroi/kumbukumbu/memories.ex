@@ -545,15 +545,21 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   def memory_query(resident_id, text, %Actor{} = actor, opts \\ []) do
     if Keyword.get(opts, :refresh, true), do: _ = Madeleine.refresh(resident_id, actor)
 
-    query = if opts[:paragraphs], do: &Madeleine.opening/5, else: &Madeleine.query/5
+    purpose = Keyword.get(opts, :purpose, :embeddings)
+    ledger = Keyword.get(opts, :ledger) || resident_id
 
-    query.(
-      resident_id,
-      text,
-      actor,
-      Keyword.get(opts, :purpose, :embeddings),
-      Keyword.get(opts, :ledger) || resident_id
-    )
+    if opts[:paragraphs] do
+      Madeleine.opening(resident_id, text, actor, purpose, ledger)
+    else
+      Madeleine.query(
+        resident_id,
+        text,
+        actor,
+        purpose,
+        ledger,
+        Keyword.get(opts, :additional, false)
+      )
+    end
   end
 
   @doc "The madeleine for a vector already embedded, within the current domain of `session_key`, past what the index returned."

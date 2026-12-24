@@ -61,6 +61,8 @@ defmodule Oneiroi.Kumbukumbu do
       RecallReceipts,
       Paragraphs,
       CommonRecall,
+      HousePolicy,
+      Audience,
       CommonRecall.Candidate,
       # A scene's derived labels and check (kumbukumbu#240), and the range
       # the library hands it (seshat#195).

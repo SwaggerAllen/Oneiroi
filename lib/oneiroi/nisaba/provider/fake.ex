@@ -240,10 +240,7 @@ defmodule Oneiroi.Nisaba.Provider.Fake do
   # to be asserted rather than trusted.
   @impl Oneiroi.Nisaba.Provider
   def embed(model, texts, key) when is_binary(model) and is_list(texts) and is_binary(key) do
-    if pid = Process.get(@probe_key),
-      do: send(pid, {:nisaba_fake_embed, Oneiroi.Repo.in_transaction?()})
-
-    if pid = Process.get(@texts_probe_key), do: send(pid, {:nisaba_fake_embed_texts, texts})
+    observe(model, texts)
 
     case Process.get(@embed_key) do
       {:error, failure} ->
@@ -259,6 +256,16 @@ defmodule Oneiroi.Nisaba.Provider.Fake do
       scripted ->
         answer(model, scripted, texts)
     end
+  end
+
+  # The test's spies and probes on an embedding call.
+  defp observe(model, texts) do
+    if spy = Process.get({__MODULE__, :observe_embedding}), do: spy.(model, texts)
+
+    if pid = Process.get(@probe_key),
+      do: send(pid, {:nisaba_fake_embed, Oneiroi.Repo.in_transaction?()})
+
+    if pid = Process.get(@texts_probe_key), do: send(pid, {:nisaba_fake_embed_texts, texts})
   end
 
   defp answer(model, scripted, texts) do

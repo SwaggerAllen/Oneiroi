@@ -344,6 +344,8 @@ defmodule Oneiroi.Seshat.Index do
     Paragraphs.chunks(text, bound)
   end
 
+  defdelegate batches(texts, inputs, chars), to: Oneiroi.Seshat.PassageSplitter
+
   # ---- the plan ----
 
   # A batch's files read together, then each planned as `Repos.at/3`
@@ -455,29 +457,6 @@ defmodule Oneiroi.Seshat.Index do
       {:ok, done} -> {:ok, done |> Enum.reverse() |> Enum.concat()}
       error -> error
     end
-  end
-
-  @doc false
-  # Public for its test: `texts` in order, cut into runs of at most
-  # `inputs` texts and `chars` characters; a text longer than `chars` on
-  # its own is a batch of its own.
-  @spec batches([String.t()], pos_integer(), pos_integer()) :: [[String.t()]]
-  def batches(texts, inputs, chars) do
-    texts
-    |> Enum.chunk_while(
-      {[], 0, 0},
-      fn text, {batch, n, size} ->
-        len = String.length(text)
-
-        if batch != [] and (n + 1 > inputs or size + len > chars),
-          do: {:cont, Enum.reverse(batch), {[text], 1, len}},
-          else: {:cont, {[text | batch], n + 1, size + len}}
-      end,
-      fn
-        {[], _, _} -> {:cont, {[], 0, 0}}
-        {batch, _, _} -> {:cont, Enum.reverse(batch), {[], 0, 0}}
-      end
-    )
   end
 
   defp embed_batch(resident_id, model, texts, actor) do
