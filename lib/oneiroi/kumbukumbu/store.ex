@@ -2359,6 +2359,12 @@ defmodule Oneiroi.Kumbukumbu.Store do
   # here, never raised: raised through a scope's transaction it would
   # fail the whole turn's.
   def passage_page(id, vector, model, fetch, cursor, approximate) do
+    passage_path(approximate, fn ->
+      passage_read(id, vector, model, fetch, cursor, approximate)
+    end)
+  end
+
+  defp passage_read(id, vector, model, fetch, cursor, approximate) do
     with {:ok, candidates} <-
            canceled(fn -> passage_candidates(id, vector, model, fetch, cursor, approximate) end),
          {taken, next} = passage_edge(candidates, fetch),
@@ -2367,9 +2373,25 @@ defmodule Oneiroi.Kumbukumbu.Store do
     end
   end
 
-  defp passage_edge(rows, fetch) when length(rows) < fetch, do: {rows, nil}
+  @doc false
+  # The path the read's statements took, approximate or exact, on the
+  # process's log metadata while they run, so the span row's statements
+  # say which (apsu#84); put back after.
+  def passage_path(approximate, fun) do
+    was = Logger.metadata()[:statement_path]
+    Logger.metadata(statement_path: if(approximate, do: "approximate", else: "exact"))
 
-  defp passage_edge([%{distance: d} | _] = rows, _) do
+    try do
+      fun.()
+    after
+      Logger.metadata(statement_path: was)
+    end
+  end
+
+  @doc false
+  def passage_edge(rows, fetch) when length(rows) < fetch, do: {rows, nil}
+
+  def passage_edge([%{distance: d} | _] = rows, _) do
     case List.last(rows) do
       %{distance: ^d} = last -> {rows, {:after, d, passage_key(last)}}
       %{distance: edge} -> {Enum.filter(rows, &(&1.distance < edge)), {:from, edge}}
@@ -2415,7 +2437,8 @@ defmodule Oneiroi.Kumbukumbu.Store do
     end
   end
 
-  defp passage_index_found? do
+  @doc false
+  def passage_index_found? do
     %{rows: rows} =
       Repo.query!(
         "SELECT e.extversion, EXISTS (SELECT 1 FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid " <>
@@ -2443,30 +2466,38 @@ defmodule Oneiroi.Kumbukumbu.Store do
   runs in a savepoint of its own, so the transaction is usable again
   after one is cancelled. With
   `approximate`, the index's scans are iterative (pgvector 0.8) and
-  search as wide as `fetch`.
+  search as wide as `fetch`. Every statement under it is planned for its
+  own values, never a cached generic plan (kumbukumbu#248).
   """
   def passage_bounded(ms, approximate, fetch, fun) do
-    %{rows: [[was | _]]} =
+    %{rows: [[was, plans | _]]} =
       if approximate,
         do:
           Repo.query!(
-            "SELECT w.was, set_config('statement_timeout', $1, true), " <>
+            "SELECT w.was, w.plans, set_config('statement_timeout', $1, true), " <>
+              "set_config('plan_cache_mode', 'force_custom_plan', true), " <>
               "set_config('hnsw.iterative_scan', 'relaxed_order', true), " <>
               "set_config('hnsw.ef_search', $2, true) " <>
-              "FROM (SELECT current_setting('statement_timeout') AS was OFFSET 0) w",
+              "FROM (SELECT current_setting('statement_timeout') AS was, " <>
+              "current_setting('plan_cache_mode') AS plans OFFSET 0) w",
             ["#{ms}ms", "#{min(max(fetch, 40), 1000)}"]
           ),
         else:
           Repo.query!(
-            "SELECT w.was, set_config('statement_timeout', $1, true) " <>
-              "FROM (SELECT current_setting('statement_timeout') AS was OFFSET 0) w",
+            "SELECT w.was, w.plans, set_config('statement_timeout', $1, true), " <>
+              "set_config('plan_cache_mode', 'force_custom_plan', true) " <>
+              "FROM (SELECT current_setting('statement_timeout') AS was, " <>
+              "current_setting('plan_cache_mode') AS plans OFFSET 0) w",
             ["#{ms}ms"]
           )
 
     try do
       fun.()
     after
-      Repo.query!("SELECT set_config('statement_timeout', $1, true)", [was])
+      Repo.query!(
+        "SELECT set_config('statement_timeout', $1, true), set_config('plan_cache_mode', $2, true)",
+        [was, plans]
+      )
     end
   end
 
@@ -2480,7 +2511,17 @@ defmodule Oneiroi.Kumbukumbu.Store do
   # are put in order again by their exact distances; exact, the ordering
   # is one the index cannot serve, so the planner computes every one.
   @doc false
-  def passage_candidates(id, vector, model, fetch, cursor, approximate) do
+  def passage_candidates(id, vector, model, fetch, cursor, approximate),
+    do:
+      Repo.all(
+        passage_candidates_query(id, vector, model, fetch, cursor, approximate),
+        @savepoint
+      )
+
+  @doc false
+  # The candidates' statement itself, which the read runs and the
+  # nearest-read diagnostic explains (apsu#85).
+  def passage_candidates_query(id, vector, model, fetch, cursor, approximate) do
     base =
       from(p in Passage,
         where: p.resident_id == ^id and p.model == ^model and p.paragraph,
@@ -2517,11 +2558,8 @@ defmodule Oneiroi.Kumbukumbu.Store do
             ]
           )
 
-    Repo.all(
-      from(c in subquery(nearest),
-        order_by: [c.distance, c.session_key, c.sent_at, c.hash, c.part]
-      ),
-      @savepoint
+    from(c in subquery(nearest),
+      order_by: [c.distance, c.session_key, c.sent_at, c.hash, c.part]
     )
   end
 
@@ -2593,18 +2631,11 @@ defmodule Oneiroi.Kumbukumbu.Store do
   # candidates' turns alone, never over her history.
   defp passage_doors(_id, _model, []), do: []
 
+  # The statement is this module's own literal, `@passage_doors`.
+  # sobelow_skip ["SQL.Query"]
   defp passage_doors(id, model, candidates) do
-    params = [
-      Ecto.UUID.dump!(id),
-      Enum.map(candidates, & &1.session_key),
-      Enum.map(candidates, & &1.sent_at),
-      Enum.map(candidates, & &1.hash),
-      Enum.map(candidates, & &1.part),
-      Enum.map(candidates, & &1.distance),
-      model
-    ]
-
-    %{rows: rows} = Repo.query!(@passage_doors, params, @savepoint)
+    {sql, params} = passage_doors_statement(id, model, candidates)
+    %{rows: rows} = Repo.query!(sql, params, @savepoint)
 
     for [session, ref, ordinal, hash, text, distance] <- rows,
         do: %{
@@ -2615,6 +2646,23 @@ defmodule Oneiroi.Kumbukumbu.Store do
           text: text,
           distance: distance
         }
+  end
+
+  @doc false
+  # The doors' statement and its parameters, which the read runs and the
+  # nearest-read diagnostic explains (apsu#85).
+  def passage_doors_statement(id, model, candidates) do
+    params = [
+      Ecto.UUID.dump!(id),
+      Enum.map(candidates, & &1.session_key),
+      Enum.map(candidates, & &1.sent_at),
+      Enum.map(candidates, & &1.hash),
+      Enum.map(candidates, & &1.part),
+      Enum.map(candidates, & &1.distance),
+      model
+    ]
+
+    {@passage_doors, params}
   end
 
   # The whole turns named by `transcript/<session>/<ref>` targets, in

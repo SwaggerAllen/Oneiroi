@@ -33,7 +33,8 @@ config :logger, :default_handler,
         :statement_error,
         :statement_site,
         :statement_source,
-        :statement_ms
+        :statement_ms,
+        :statement_path
       ]}}
 
 config :logger, level: :info
