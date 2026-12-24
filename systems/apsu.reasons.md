@@ -641,7 +641,8 @@ read exact. A short answer read again exactly keeps that guarantee where
 the scan still falls short, and a small admitted set is exact because
 the tenant's key index finds its rows and their distances cost less than
 walking the graph past everyone else's. The timeouts carry the
-transcript read's (kumbukumbu#244) to every nearest read: recall past
+transcript read's (kumbukumbu#247) to every nearest read: recall past
 its bound costs the turn that evidence, never the turn; a search past
-its own, longer bound is refused by name, so she can narrow it.
+its own, longer bound falls back to the approximate read, said as such,
+and is refused by name only when that cannot be had, so she can narrow it.
 

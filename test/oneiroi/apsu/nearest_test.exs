@@ -53,7 +53,7 @@ defmodule Oneiroi.Apsu.NearestTest do
   defp query, do: at(0.0)
   defp uuid(id), do: Ecto.UUID.dump!(id)
 
-  ## The record chunks (kumbukumbu#239)
+  ## The record chunks (kumbukumbu#246)
 
   defp seed_record_chunks(c) do
     chunk = fn id, ref, ordinal, digest, angle, model ->
@@ -266,7 +266,7 @@ defmodule Oneiroi.Apsu.NearestTest do
              admitted
   end
 
-  ## The library's chunks (seshat#18, #53)
+  ## The library's chunks (seshat#198, seshat#53)
 
   defp seed_library(c) do
     doc = fn id, path, kind, opts ->
@@ -797,7 +797,7 @@ defmodule Oneiroi.Apsu.NearestTest do
     for within <- [:any, {:domain, nil}],
         opts <- [[], [witness: true], [witness: true, role: "user"]],
         limit <- [1, 2, 5, 20] do
-      # The index holds paragraph passages alone (kumbukumbu#244).
+      # The index holds paragraph passages alone (kumbukumbu#247).
       exact =
         Scope.resident(c.id, fn ->
           Store.nearest_passages(query(), c.model, within, 100, opts)
@@ -818,6 +818,123 @@ defmodule Oneiroi.Apsu.NearestTest do
 
   defp passage_index,
     do: Enum.filter(BackgroundIndexes.registry(), &(&1.table == "kumbukumbu_passage"))
+
+  # The library search's four paths (seshat#198), through its read
+  # handed reads of its own: the exact one past the bound sleeps.
+  describe "the library search's paths" do
+    setup c do
+      drop_ours()
+      configure(%{{:seshat, :search_timeout_ms} => 200})
+      {:ok, iterative: Nearest.iterative_scans?(pgvector())}
+    end
+
+    defp chunk_index, do: Enum.filter(BackgroundIndexes.registry(), &(&1.table == "seshat_chunk"))
+
+    # The exact read sleeps past the bound when `slow` holds it; each
+    # read says which it was.
+    defp reads(slow) do
+      parent = self()
+
+      fn
+        [] ->
+          send(parent, :exact)
+          if :exact in slow, do: Repo.query!("SELECT pg_sleep(1)", [], Nearest.savepoint())
+          [:exact_row]
+
+        [approximate: true] ->
+          send(parent, :approximate)
+          if :approximate in slow, do: Repo.query!("SELECT pg_sleep(1)", [], Nearest.savepoint())
+          [:approximate_row]
+      end
+    end
+
+    defp searched(c, opts, slow),
+      do: Scope.resident(c.id, fn -> Library.searched(5, opts, reads(slow)) end)
+
+    defp unbuilt_kind(c),
+      do:
+        if(c.iterative, do: :seshat_search_index_unbuilt, else: :seshat_search_index_unsupported)
+
+    test "1. exact within its bound, said as exact", c do
+      assert {:ok, [:exact_row], :exact} = searched(c, [], [])
+      refute_received :approximate
+    end
+
+    test "2. past its bound, the chunk index's approximate read, said as such", c do
+      if c.iterative do
+        assert [{_, :built}] = elem(BackgroundIndexes.build(chunk_index()), 1)
+        assert {:ok, [:approximate_row], :approximate} = searched(c, [], [:exact])
+      end
+    end
+
+    test "3. refused by name when the index cannot be read, or past the bound again", c do
+      kind = unbuilt_kind(c)
+      assert {:error, %{kind: ^kind}} = searched(c, [], [:exact])
+
+      if c.iterative do
+        assert [{_, :built}] = elem(BackgroundIndexes.build(chunk_index()), 1)
+
+        assert {:error, %{kind: :seshat_search_timed_out}} =
+                 searched(c, [], [:exact, :approximate])
+      end
+    end
+
+    test "4. approximate when asked, never the exact read first; refused with no index", c do
+      kind = unbuilt_kind(c)
+      assert {:error, %{kind: ^kind}} = searched(c, [approximate: true], [])
+
+      if c.iterative do
+        assert [{_, :built}] = elem(BackgroundIndexes.build(chunk_index()), 1)
+        assert {:ok, [:approximate_row], :approximate} = searched(c, [approximate: true], [])
+        refute_received :exact
+      end
+    end
+
+    test "the tool says how it was read, and names the check that refused it", c do
+      actor = Actor.new(:resident, c.id, "fake/model")
+      :ok = Gaia.store_key(c.witness, "sk-or-test", Actor.new(:witness, c.witness))
+      turn = %{resident_id: c.id, session_key: nil, turn_ref: "t-live", resident: actor}
+      asked = ~s({"q":"beta","approximate":true})
+
+      # Built, if it can be, before the test's transaction writes a chunk,
+      # which a concurrent build would wait on.
+      if c.iterative, do: assert([{_, :built}] = elem(BackgroundIndexes.build(chunk_index()), 1))
+      seed_library(c)
+
+      if c.iterative do
+        assert Tools.run("library_search", asked, turn) =~ "Approximate, as asked"
+      else
+        assert Tools.run("library_search", asked, turn) =~ "seshat_search_index_unsupported"
+      end
+
+      refute Tools.run("library_search", ~s({"q":"beta"}), turn) =~ "Approximate"
+    end
+
+    test "the tool names an unbuilt index when approximate is asked", c do
+      actor = Actor.new(:resident, c.id, "fake/model")
+      :ok = Gaia.store_key(c.witness, "sk-or-test", Actor.new(:witness, c.witness))
+      turn = %{resident_id: c.id, session_key: nil, turn_ref: "t-live", resident: actor}
+      seed_library(c)
+
+      assert Tools.run("library_search", ~s({"q":"beta","approximate":true}), turn) =~
+               Atom.to_string(unbuilt_kind(c))
+    end
+  end
+
+  test "the library search's approximate read answers the exact list on a small table", c do
+    seed_library(c)
+
+    for limit <- [1, 3, 7, 10] do
+      exact = Scope.resident(c.id, fn -> Seshat.nearest(query(), limit) end)
+
+      approximate =
+        Scope.resident(c.id, fn ->
+          Nearest.scanning(20, fn -> Seshat.nearest(query(), limit, approximate: true) end)
+        end)
+
+      assert approximate == exact, "limit #{limit}"
+    end
+  end
 
   ## A turn's reads past their timeout (apsu#83)
 

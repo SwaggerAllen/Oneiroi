@@ -3601,7 +3601,7 @@
     },
     {
       "function": {
-        "description": "library actions:\n- cited_by: Everything of yours that cites a target, in any spelling of it (lily:bookmark/42, lily:writing/the-bake-off, pinned or anchored or not): each citing document, record and house file you may read, with the string it wrote, its pin and anchor, and for a citation attached afterwards when and by whom. A session's own citers come first, and its cited turns apart. library (action: \"read\") reads any document named in the answer.\n- read: Read a document of any kind in your library (writing, oracle, research, design, journal, consents, receipts, scenes, wiki, system, scratch, human, posts, thread, shared, task, mail, feeds, plugins, external, correspondence, memory, goals, books, archive, root, keepsake) whole, from the file: path exactly as a search hit, a footnote or a citation names it. A citation opens the document as it is now, where it is now, saying when it moved or changed since its pin; pinned: true with a pinned citation reads the version at the pin instead, the only way an old version is read. A long document comes in pages: each opens with a header line (path, from, next_from or end, total), and a page that stops short ends with the exact call that reads the next; a from past the end is refused with the total.\n- search: Search your library: the nearest passages to a query across everything written, each with the path of its document. A hit is a passage, not the document: library (action: \"read\") with that path reads the whole of it.\n- unadopted: Files in your repository the library does not yet hold.",
+        "description": "library actions:\n- cited_by: Everything of yours that cites a target, in any spelling of it (lily:bookmark/42, lily:writing/the-bake-off, pinned or anchored or not): each citing document, record and house file you may read, with the string it wrote, its pin and anchor, and for a citation attached afterwards when and by whom. A session's own citers come first, and its cited turns apart. library (action: \"read\") reads any document named in the answer.\n- read: Read a document of any kind in your library (writing, oracle, research, design, journal, consents, receipts, scenes, wiki, system, scratch, human, posts, thread, shared, task, mail, feeds, plugins, external, correspondence, memory, goals, books, archive, root, keepsake) whole, from the file: path exactly as a search hit, a footnote or a citation names it. A citation opens the document as it is now, where it is now, saying when it moved or changed since its pin; pinned: true with a pinned citation reads the version at the pin instead, the only way an old version is read. A long document comes in pages: each opens with a header line (path, from, next_from or end, total), and a page that stops short ends with the exact call that reads the next; a from past the end is refused with the total.\n- search: Search your library: the nearest passages to a query across everything written, each with the path of its document. A hit is a passage, not the document: library (action: \"read\") with that path reads the whole of it. The search is exact, the nearest there are; past its time limit it answers from the approximate chunk index instead and says so, and approximate: true asks for that faster read outright (seshat#198).\n- unadopted: Files in your repository the library does not yet hold.",
         "name": "library",
         "parameters": {
           "oneOf": [
@@ -3671,6 +3671,9 @@
                   "const": "search",
                   "type": "string"
                 },
+                "approximate": {
+                  "type": "boolean"
+                },
                 "from": {
                   "minimum": 0,
                   "type": "integer"
@@ -3705,6 +3708,9 @@
           "properties": {
             "action": {
               "type": "string"
+            },
+            "approximate": {
+              "type": "boolean"
             },
             "for_action": {
               "description": "The action to explain, if any.",

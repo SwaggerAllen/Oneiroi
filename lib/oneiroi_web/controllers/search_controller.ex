@@ -86,7 +86,13 @@ defmodule OneiroiWeb.SearchController do
              scope: %Schema{type: :string, enum: @scopes},
              results: %Schema{type: :array, items: @result},
              page: %Schema{type: :integer, description: "words only"},
-             more: %Schema{type: :boolean, description: "words only: another page follows"}
+             more: %Schema{type: :boolean, description: "words only: another page follows"},
+             read: %Schema{
+               type: :string,
+               enum: ["exact", "approximate"],
+               description:
+                 "the library's half: exact, or approximate when its exact read ran past its bound (seshat#198); not the words or letters"
+             }
            }
          }},
       unprocessable_entity:

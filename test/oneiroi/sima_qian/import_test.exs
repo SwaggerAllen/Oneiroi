@@ -186,7 +186,9 @@ defmodule Oneiroi.SimaQian.ImportTest do
     # rather than swept in; one is decided in, and searches.
     assert Seshat.unadopted(id) == ["pocket-andrew.md", "wiki/bread.md", "wiki/sources/" <> @long]
     assert {:ok, %{kind: "wiki", adopted: true}} = Seshat.adopt(id, "wiki/bread.md", ctx.actor)
-    assert {:ok, [%{path: "wiki/bread.md"} | _]} = Seshat.search(id, "flour and water", ctx.actor)
+
+    assert {:ok, [%{path: "wiki/bread.md"} | _], :exact} =
+             Seshat.search(id, "flour and water", ctx.actor)
 
     # The records hold what the platform holds, under a history of their
     # own: the source's history and everything left behind are gone, and

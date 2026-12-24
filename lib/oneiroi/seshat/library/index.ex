@@ -179,74 +179,164 @@ defmodule Oneiroi.Seshat.Index do
   @doc "The latest runs."
   def runs(resident_id, limit), do: Scope.resident(resident_id, fn -> Store.runs(limit) end)
 
-  @doc "The nearest chunks to a query, its embedding billed under `purpose`; an empty library answers empty with no model call."
-  def search(resident_id, query, %Actor{} = actor, purpose \\ :embeddings, supplement \\ nil)
+  @doc """
+  The nearest chunks to a query, its embedding billed under `purpose`,
+  and how they were read (seshat#198): `:exact` within
+  `SESHAT_SEARCH_TIMEOUT_MS` a statement; `:approximate` through the
+  chunk index when the exact read ran past it or `approximate: true`
+  asked; refused by name when the index cannot be read or the
+  approximate read runs past the bound too. An empty library answers
+  empty and exact with no model call.
+  """
+  def search(
+        resident_id,
+        query,
+        %Actor{} = actor,
+        purpose \\ :embeddings,
+        supplement \\ nil,
+        opts \\ []
+      )
       when is_binary(query) do
     model = Config.fetch!(:seshat, :embedding_model)
     limit = Config.fetch!(:seshat, :search_limit)
 
     cond do
       String.trim(query) == "" ->
-        {:ok, []}
+        {:ok, [], :exact}
 
       not Scope.resident(resident_id, fn -> Store.any_chunks?() end) ->
-        {:ok, []}
+        {:ok, [], :exact}
 
       true ->
         with {:ok, %{vectors: [vector]}} <-
-               Nisaba.embed(resident_id, model, [query], actor, purpose) do
-          hits =
-            nearest(resident_id, vector, limit)
-            |> Enum.map(&without_annotations(resident_id, &1))
-
-          {:ok, if(supplement, do: supplement.(vector, model, hits, limit), else: hits)}
+               Nisaba.embed(resident_id, model, [query], actor, purpose),
+             {:ok, hits, how} <- nearest(resident_id, vector, limit, opts) do
+          {:ok, supplemented(resident_id, supplement, vector, model, hits, limit), how}
         end
     end
+  end
+
+  defp supplemented(id, supplement, vector, model, hits, limit) do
+    hits = Enum.map(hits, &without_annotations(id, &1))
+    if supplement, do: supplement.(vector, model, hits, limit), else: hits
   end
 
   defp without_annotations(id, hit),
     do: %{hit | text: MemoryAnnotations.strip(id, hit.path, hit.text)}
 
-  defp nearest(id, vector, limit), do: Scope.resident(id, fn -> Store.nearest(vector, limit) end)
+  defp nearest(id, vector, limit, opts),
+    do:
+      Scope.resident(id, fn ->
+        searched(limit, opts, &Store.nearest(vector, limit, &1))
+      end)
+
+  # A search she asks for should find the best match, so it reads
+  # exactly within its bound (seshat#198, apsu#83). Past it, or asked for,
+  # it reads the chunk index's approximate nearest, said as such; with no
+  # index to read, or past the bound again, it is refused by name.
+  # `read` takes the store's options: `[]` exact, `[approximate: true]`.
+  # Public for its tests, which hand it reads that run past the bound.
+  @doc false
+  def searched(limit, opts, read) do
+    if Keyword.get(opts, :approximate) == true,
+      do: approximate(limit, read),
+      else: exact_first(limit, read)
+  end
+
+  defp exact_first(limit, read) do
+    case bounded(fn -> read.([]) end) do
+      {:ok, rows} -> {:ok, rows, :exact}
+      {:error, _timed_out} -> approximate(limit, read)
+    end
+  end
+
+  defp approximate(limit, read) do
+    case Nearest.status("seshat_chunk_hnsw") do
+      :usable -> limit |> scanned(read) |> tagged()
+      status -> {:error, unusable(status)}
+    end
+  end
+
+  defp scanned(limit, read),
+    do:
+      bounded(fn ->
+        Nearest.scanning(Nearest.fetch(limit), fn -> read.(approximate: true) end)
+      end)
+
+  defp tagged({:ok, rows}), do: {:ok, rows, :approximate}
+  defp tagged({:error, _} = timed_out), do: timed_out
+
+  defp unusable(:unbuilt),
+    do: Error.new(:seshat_search_index_unbuilt, :seshat_search_index_unbuilt)
+
+  defp unusable(:invalid),
+    do: Error.new(:seshat_search_index_invalid, :seshat_search_index_invalid)
+
+  defp unusable(:old_pgvector),
+    do: Error.new(:seshat_search_index_unsupported, :seshat_search_index_unsupported)
+
+  defp bounded(fun) do
+    Nearest.timed(Config.fetch!(:seshat, :search_timeout_ms), fn ->
+      Nearest.canceled(
+        fun,
+        &Error.caught(:seshat_search_timed_out, :seshat_search_read_timeout, &1)
+      )
+    end)
+  end
 
   @doc """
   The nearest documents to a query in each of several path filters, the
   query embedded once (seshat#53): `filters` names each filter, `{:prefix,
   p}` or `{:except, [p]}`, and the answer is the same names to at most
-  `limit` documents each, nearest first. A blank query or an empty
-  library answers empty with no model call.
+  `limit` documents each, nearest first, with how they were read:
+  `:approximate` when any filter's read fell back to the chunk index
+  (seshat#198), refused by name as `search/6` is. A blank query or an
+  empty library answers empty with no model call.
   """
-  @spec search_within(String.t(), String.t(), Actor.t(), keyword(), pos_integer()) ::
-          {:ok, %{atom() => [map()]}} | {:error, term()}
-  def search_within(resident_id, query, %Actor{} = actor, filters, limit)
+  @spec search_within(String.t(), String.t(), Actor.t(), keyword(), pos_integer(), keyword()) ::
+          {:ok, %{atom() => [map()]}, :exact | :approximate} | {:error, term()}
+  def search_within(resident_id, query, %Actor{} = actor, filters, limit, opts \\ [])
       when is_binary(query) and is_list(filters) do
     empty = Map.new(filters, fn {name, _filter} -> {name, []} end)
 
     cond do
       String.trim(query) == "" or filters == [] ->
-        {:ok, empty}
+        {:ok, empty, :exact}
 
       not Scope.resident(resident_id, fn -> Store.any_chunks?() end) ->
-        {:ok, empty}
+        {:ok, empty, :exact}
 
       true ->
-        model = Config.fetch!(:seshat, :embedding_model)
-
-        with {:ok, %{vectors: [vector]}} <-
-               Nisaba.embed(resident_id, model, [query], actor, :embeddings) do
-          {:ok,
-           Scope.resident(resident_id, fn ->
-             Map.new(filters, fn {name, filter} ->
-               {name,
-                Enum.map(
-                  Store.nearest_documents(vector, limit, filter),
-                  &without_annotations(resident_id, &1)
-                )}
-             end)
-           end)}
-        end
+        embedded_within(resident_id, query, actor, filters, limit, opts)
     end
   end
+
+  defp embedded_within(resident_id, query, actor, filters, limit, opts) do
+    model = Config.fetch!(:seshat, :embedding_model)
+
+    with {:ok, %{vectors: [vector]}} <-
+           Nisaba.embed(resident_id, model, [query], actor, :embeddings) do
+      Scope.resident(resident_id, fn -> within(resident_id, vector, filters, limit, opts) end)
+    end
+  end
+
+  # Each filter read as `search/6` reads, in turn; the first refusal
+  # answers for all, and one approximate read makes the whole answer so.
+  defp within(resident_id, vector, filters, limit, opts) do
+    Enum.reduce_while(filters, {:ok, %{}, :exact}, fn {name, filter}, {:ok, acc, how} ->
+      case searched(limit, opts, &Store.nearest_documents(vector, limit, filter, &1)) do
+        {:ok, rows, read} ->
+          rows = Enum.map(rows, &without_annotations(resident_id, &1))
+          {:cont, {:ok, Map.put(acc, name, rows), worse(how, read)}}
+
+        {:error, _} = refused ->
+          {:halt, refused}
+      end
+    end)
+  end
+
+  defp worse(:exact, read), do: read
+  defp worse(:approximate, _read), do: :approximate
 
   @doc "A text in chunks of at most the bound, split on paragraphs; public so the split is testable."
   @spec chunk(String.t(), pos_integer()) :: [String.t()]

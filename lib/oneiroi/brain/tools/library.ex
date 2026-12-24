@@ -86,10 +86,11 @@ defmodule Oneiroi.Brain.Tools.Library do
       ),
       spec(
         "library_search",
-        "Search your library: the nearest passages to a query across everything written, each with the path of its document. A hit is a passage, not the document: library_read with that path reads the whole of it.",
-        %{q: %{type: "string"}},
+        "Search your library: the nearest passages to a query across everything written, each with the path of its document. A hit is a passage, not the document: library_read with that path reads the whole of it. The search is exact, the nearest there are; past its time limit it answers from the approximate chunk index instead and says so, and approximate: true asks for that faster read outright (seshat#198).",
+        %{q: %{type: "string"}, approximate: %{type: "boolean"}},
         [:q],
-        kind: :read
+        kind: :read,
+        coerce: %{"approximate" => :bool_text}
       ),
       spec(
         "library_read",
@@ -207,6 +208,43 @@ defmodule Oneiroi.Brain.Tools.Library do
     ]
   end
 
+  # How the search was read (seshat#198): exact says nothing; approximate
+  # says so, and why.
+  defp read_as(:exact, _asked, lines), do: lines
+
+  defp read_as(:approximate, true, lines),
+    do:
+      Delivery.join(
+        [
+          "Approximate, as asked: the nearest the chunk index found, which may miss a nearer one. Leave approximate out for the exact search.\n",
+          lines
+        ],
+        ""
+      )
+
+  defp read_as(:approximate, false, lines),
+    do:
+      Delivery.join(
+        [
+          "Approximate: the exact search ran past its time limit, so these are the nearest the chunk index found, which may miss a nearer one.\n",
+          lines
+        ],
+        ""
+      )
+
+  # One message a check (seshat#198): why the search answered nothing,
+  # the check named.
+  @search_refusals %{
+    seshat_search_timed_out:
+      "the search ran past its time limit, exactly and through the chunk index (seshat_search_timed_out). Search again with fewer or more particular words.",
+    seshat_search_index_unbuilt:
+      "the exact search ran past its time limit, or the approximate one was asked for, and the chunk index it falls back on is not built yet (seshat_search_index_unbuilt). Search again without approximate, or later.",
+    seshat_search_index_invalid:
+      "the exact search ran past its time limit, or the approximate one was asked for, and the chunk index it falls back on is invalid, left by a build that did not finish, until it is built again (seshat_search_index_invalid). Search again without approximate, or later.",
+    seshat_search_index_unsupported:
+      "the exact search ran past its time limit, or the approximate one was asked for, and this database's pgvector cannot scan the chunk index for you alone (seshat_search_index_unsupported). Search again without approximate."
+  }
+
   @doc "Runs one of its tools for the turn's resident."
   def call("kind_list", _args, turn) do
     %{kinds: kinds, proposals: proposals} = Seshat.user_kinds(turn.resident_id)
@@ -289,14 +327,15 @@ defmodule Oneiroi.Brain.Tools.Library do
     {actor, purpose} = embedding(turn)
 
     query = to_string(args["q"] || "")
+    asked? = args["approximate"] in [true, "true"]
 
     nouns =
       if String.trim(query) == "",
         do: "",
         else: Nouns.search(turn, query, "No matching nouns.")
 
-    case Seshat.search(turn.resident_id, query, actor, purpose, turn) do
-      {:ok, []} ->
+    case Seshat.search(turn.resident_id, query, actor, purpose, turn, approximate: asked?) do
+      {:ok, [], _read} ->
         if is_binary(nouns),
           do: ReachCapture.answer("Nothing in the library is near that.", []),
           else: nouns
@@ -305,9 +344,13 @@ defmodule Oneiroi.Brain.Tools.Library do
       # it read `[<path>#<n>]` until a resident copied a hit's path to
       # the one whole-document read there was and was told no such
       # document.
-      {:ok, hits} ->
+      {:ok, hits, read} ->
         lines = hit_lines(turn, Enum.reject(hits, &String.starts_with?(&1.path, "portraits/")))
+        lines = read_as(read, asked?, lines)
         if is_binary(nouns), do: lines, else: Delivery.join([lines, nouns], "\n")
+
+      {:error, %{kind: kind}} when is_map_key(@search_refusals, kind) ->
+        "Not searched: " <> Map.fetch!(@search_refusals, kind)
 
       other ->
         other

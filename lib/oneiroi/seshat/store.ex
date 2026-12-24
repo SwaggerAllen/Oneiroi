@@ -486,7 +486,7 @@ defmodule Oneiroi.Seshat.Store do
   # (`false`), narrowed by `where` on the chunk alone (apsu#83).
   defp chunk_candidates(vector, limit, :exact, where) do
     from(c in chunk_candidates(vector, limit, false, where),
-      # oneiroi:allow vector_index the library's searches are asked for, so exact (seshat#18, apsu#83)
+      # oneiroi:allow vector_index a search she asks for reads exactly within its bound (seshat#198, apsu#83)
       order_by: [cosine_distance(c.embedding, ^vector), c.path, c.ordinal],
       limit: ^limit
     )
@@ -510,10 +510,14 @@ defmodule Oneiroi.Seshat.Store do
   @doc """
   The nearest chunks to a vector, with their documents, nearest first,
   then by path and chunk: the library's search, which she asks for, so
-  exact (apsu#83), ranked on the chunk table alone and joined after.
+  exact (seshat#198, apsu#83), ranked on the chunk table alone and joined
+  after. With `approximate: true` (its fallback, run inside
+  `Oneiroi.Apsu.Nearest.scanning/2`) the candidates are read in the chunk
+  index's order, then put in order by their exact distances.
   """
-  def nearest(vector, limit) do
-    candidates = chunk_candidates(vector, limit, :exact, & &1)
+  def nearest(vector, limit, opts \\ []) do
+    mode = if Keyword.get(opts, :approximate) == true, do: true, else: :exact
+    candidates = chunk_candidates(vector, limit, mode, & &1)
 
     Repo.all(
       from(d in Document,
@@ -552,19 +556,29 @@ defmodule Oneiroi.Seshat.Store do
   `:date` field (`:created`, registration, or `:updated`, the last
   write) at or after `:from` and before `:to`.
   """
-  def nearest_documents(vector, limit, {:narrow, filter, narrow}) when is_list(narrow) do
-    nearest(vector, limit, filter, narrow)
+  def nearest_documents(vector, limit, filter, opts \\ [])
+
+  def nearest_documents(vector, limit, {:narrow, filter, narrow}, opts) when is_list(narrow) do
+    nearest(vector, limit, filter, narrow, opts)
   end
 
-  def nearest_documents(vector, limit, filter), do: nearest(vector, limit, filter, [])
+  def nearest_documents(vector, limit, filter, opts), do: nearest(vector, limit, filter, [], opts)
 
   # The nearest `limit` times four chunks within the path filter, then one
-  # a document: the one search, which she asks for, so exact (apsu#83),
-  # ranked on the chunk table alone. Narrowed by the documents' fields,
-  # every chunk within the filter is a candidate, so the narrowing never
-  # leaves it short; otherwise the ranking takes only what it answers.
-  defp nearest(vector, limit, filter, narrow) do
-    mode = if narrow == [], do: :exact, else: false
+  # a document: the one search, which she asks for, so exact (seshat#198,
+  # apsu#83), ranked on the chunk table alone. Narrowed by the documents'
+  # fields, every chunk within the filter is a candidate, so the narrowing
+  # never leaves it short; otherwise the ranking takes only what it
+  # answers. With `approximate: true` the candidates are read in the
+  # chunk index's order, a narrowing filtering them after, so it may
+  # answer fewer, as an approximate read may.
+  defp nearest(vector, limit, filter, narrow, opts) do
+    mode =
+      cond do
+        Keyword.get(opts, :approximate) == true -> true
+        narrow == [] -> :exact
+        true -> false
+      end
 
     vector
     |> documents(limit * 4, filter, narrow, mode)
