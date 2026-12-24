@@ -21,6 +21,7 @@ defmodule Oneiroi.Kvasir.Receipts do
   """
 
   import Ecto.Query, only: [from: 2]
+  import Oneiroi.Scope, only: [tenant: 0]
 
   require Logger
 
@@ -97,6 +98,7 @@ defmodule Oneiroi.Kvasir.Receipts do
         rows =
           Repo.all(
             from(r in "kvasir_receipt",
+              where: ^tenant(),
               # A tie at one instant breaks by the kind's place in the
               # lifecycle (@kinds), so the feed reads the same every time.
               order_by: [
@@ -239,8 +241,10 @@ defmodule Oneiroi.Kvasir.Receipts do
       Scope.resident(resident, fn ->
         Repo.all(
           from(x in "kvasir_receipt",
+            where: ^tenant(),
             where:
-              x.submission_id == type(^submission_id, :binary_id) and x.receipt_kind == "prefetch",
+              x.submission_id == type(^submission_id, :binary_id) and
+                x.receipt_kind == "prefetch",
             select: x.phase
           )
         )

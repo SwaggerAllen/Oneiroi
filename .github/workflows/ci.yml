@@ -24,7 +24,7 @@ env:
   RENDER_SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
 
 jobs:
-  # The gates, four jobs side by side: `mix test` is split four ways
+  # The gates, eight jobs side by side: `mix test` is split eight ways
   # (`--partitions`, a partition a job, each with its own Postgres), and
   # every other gate runs once, on the first. The suite ran ten minutes
   # in one job, nearly all of it serial (2026-11-26).
@@ -33,14 +33,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        partition: [1, 2, 3, 4]
+        partition: [1, 2, 3, 4, 5, 6, 7, 8]
     env:
       MIX_ENV: test
       PGHOST: localhost
       PGUSER: oneiroi
       PGPASSWORD: oneiroi
       MIX_TEST_PARTITION: ${{ matrix.partition }}
-      MIX_TEST_PARTITIONS: 4
+      MIX_TEST_PARTITIONS: 8
     services:
       postgres:
         # Pinned to the major production runs (P0.2 reads Render's

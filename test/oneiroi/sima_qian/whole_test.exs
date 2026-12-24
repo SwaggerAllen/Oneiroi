@@ -340,7 +340,9 @@ defmodule Oneiroi.SimaQian.WholeTest do
     {:ok, _} = Seshat.write(id, "wiki/old.md", "garden old", ctx.brain)
     {:ok, _} = Seshat.archive(id, "wiki/old.md", "finished", ctx.brain)
     turn = %{resident_id: id, session_key: "receiving", slug: ctx.r.slug}
-    index = Recall.assemble(turn, ctx.r.slug, "garden", nil, [])
+    [%{number: letter}] = Kumbukumbu.letters(id)
+    words = cited(ctx.r.slug, key, day, letter)
+    index = Recall.assemble(turn, ctx.r.slug, words, nil, [])
     assert length(index.common) == 7
     [section] = Index.sections(turn, %{index: index})
     uses = Uses.from_injections([Map.put(section.injection, :label, "index")])
@@ -365,7 +367,7 @@ defmodule Oneiroi.SimaQian.WholeTest do
 
       manifest =
         {key, day, ctx.r.slug, Map.new(before, fn {k, v} -> {k, signature(v)} end),
-         signature(index.common)}
+         signature(index.common), words}
 
       File.write!(Path.join(dir, "manifest"), Jason.encode!(manifest |> Tuple.to_list()))
     end
@@ -382,7 +384,7 @@ defmodule Oneiroi.SimaQian.WholeTest do
     for {name, bytes} <- before, do: assert(Map.fetch!(after_copy, name) == bytes)
 
     restored =
-      Recall.assemble(%{turn | resident_id: copy}, ctx.r.slug, "garden", nil, [])
+      Recall.assemble(%{turn | resident_id: copy}, ctx.r.slug, words, nil, [])
 
     assert restored.common == index.common
     assert inventory(id, key, day) == before
@@ -395,7 +397,7 @@ defmodule Oneiroi.SimaQian.WholeTest do
     test "positive 40 independent installation imports without the source store", ctx do
       dir = System.fetch_env!("ONEIROI_TEST_HANDOFF")
 
-      [key, day, slug, expected, selection] =
+      [key, day, slug, expected, selection, words] =
         Path.join(dir, "manifest") |> File.read!() |> Jason.decode!()
 
       url = "file://" <> Path.join(dir, "source")
@@ -409,9 +411,16 @@ defmodule Oneiroi.SimaQian.WholeTest do
             do: assert(signature(value) == expected[to_string(name)], "changed #{name}")
 
         turn = %{resident_id: id, session_key: "receiving", slug: slug}
-        assert signature(Recall.assemble(turn, slug, "garden", nil, []).common) == selection
+        assert signature(Recall.assemble(turn, slug, words, nil, []).common) == selection
       end
     end
+  end
+
+  # Default context matches no words (kumbukumbu#236): the turn cites
+  # one record of each of the seven common families.
+  defp cited(slug, key, day, letter) do
+    ~w(bookmark/1 position/2 journal/#{day}/1 scenes/#{day}/1 letter/#{letter} wiki/rose transcript/#{key}/origin)
+    |> Enum.map_join(" ", &"#{slug}:#{&1}")
   end
 
   defp signature(value),

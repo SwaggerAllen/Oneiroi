@@ -4,7 +4,8 @@ defmodule Oneiroi.Repo.Migrator do
   credential's own role rather than the application role, because DDL and
   the role grants are the migrator's and the application role has no
   such rights (conventions §12). Used by `mix ecto.*` and
-  `Oneiroi.Release.migrate/0` and by nothing in application code; it is
+  `Oneiroi.Release.migrate/0` and, in application code, only by the
+  background index build (`Oneiroi.Apsu.BackgroundIndexes`, apsu#82); it is
   not a second Repo in conventions §6's sense but the one door through
   which the schema changes.
   """

@@ -186,7 +186,14 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
   defp ambient(c), do: elem(Seshat.house_candidates(c.id, c.slug, c.dyad, nil), 0)
   defp public, do: Audience.audience("publication", "world")
   defp house(c), do: Audience.audience("household", c.w.id)
-  defp recall(c, q), do: Recall.assemble(turn(c), c.slug, q, nil, [])
+  # Default context matches no words (kumbukumbu#236): recall finds a
+  # unit by the query's vector, the fake's bag of words.
+  defp recall(c, q, t \\ nil), do: Recall.assemble(t || turn(c), c.slug, q, vector(c, q), [])
+
+  defp vector(c, q) do
+    {:ok, %{vectors: [v]}} = Oneiroi.Nisaba.embed(c.id, PassageIndex.model(), [q], c.actor)
+    v
+  end
 
   defp search(c, q) do
     assert {:ok, found} = Seshat.household_search(c.actor, q, "records")
@@ -365,7 +372,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
   test "6 household representative", c do
     r = promote(c, "garden flowers")
     draft(c, "garden private draft")
-    index = Recall.assemble(%{turn(c) | audience: house(c)}, c.slug, "garden", nil, [])
+    index = recall(c, "garden", %{turn(c) | audience: house(c)})
     assert [%{target: target, revision: rev}] = index.common
     assert target == r.citation and rev == r.revision and index.text =~ "garden flowers"
     refute index.text =~ "private draft"
@@ -375,7 +382,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
   test "7 common cap and tie", c do
     classify(c)
     [copy] = ambient(c)
-    copy = %{copy | evidence: []}
+    copy = %{copy | evidence: [], semantic: 0.9}
     local = %{copy | citation: "bookmark/1", kind: "bookmark"}
     limits = %{CommonRecall.limits() | ranked: %{lines: 1, tokens: 500}}
     select = fn rows -> CommonRecall.select("egret", rows, [], MapSet.new(), limits) end
@@ -391,7 +398,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
 
   test "8 participation without portrait inference", c do
     discussion(c)
-    thread = Enum.find(ambient(c), &(&1.kind == "thread"))
+    thread = %{Enum.find(ambient(c), &(&1.kind == "thread")) | semantic: 0.8}
 
     score = fn item ->
       hd(
@@ -1249,6 +1256,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
   test "38 common selection and learning", c do
     r = classify(c)
     bookmark(c)
+    assert {:ok, _} = Kumbukumbu.Madeleine.refresh(c.id, c.actor)
     index = recall(c, "egret")
     assert Enum.sort(Enum.map(index.common, & &1.target)) == ["bookmark/1", r.citation]
     assert [budget] = Enum.uniq(Enum.map(index.common, & &1.budget))

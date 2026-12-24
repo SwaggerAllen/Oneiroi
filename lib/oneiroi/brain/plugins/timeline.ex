@@ -43,7 +43,7 @@ defmodule Oneiroi.Brain.Plugins.Timeline do
 
     {recent, older} =
       turn.resident_id
-      |> Kumbukumbu.timeline_bookmarks()
+      |> Kumbukumbu.timeline_bookmarks(month_ago, max)
       |> Enum.split_with(&(DateTime.compare(&1.at, month_ago) != :lt))
 
     lifetime = Enum.filter(older, &(&1.pinned or &1.importance >= 3))

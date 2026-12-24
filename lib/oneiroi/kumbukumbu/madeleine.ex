@@ -23,6 +23,7 @@ defmodule Oneiroi.Kumbukumbu.Madeleine do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Apsu.Nearest
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Error
   alias Oneiroi.Kumbukumbu.Paragraphs
@@ -175,8 +176,8 @@ defmodule Oneiroi.Kumbukumbu.Madeleine do
         |> Enum.reject(&(&1.number in exclude))
         |> Map.new(&{&1.number, &1})
 
-      vector
-      |> Store.nearest_vectors("bookmark", 10)
+      fn -> Store.nearest_vectors(vector, "bookmark", 10) end
+      |> Nearest.bounded([], "the madeleine's bookmark read")
       |> Enum.filter(&(&1.distance <= bound))
       |> Enum.find_value(fn near ->
         gate(near, rows[near.number], limits, bound, unheard, repeat, now)

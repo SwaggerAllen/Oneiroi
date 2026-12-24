@@ -578,10 +578,9 @@ defmodule Oneiroi.Seshat.Resolution do
         do: Kumbukumbu.turn_of_sequence(scope, key, String.to_integer(segment)),
         else: segment
 
-    case turn_ref && Kumbukumbu.turn_place(scope, key, turn_ref) do
-      {_offset, _count} -> {:turn, turn_ref}
-      _absent -> :not_found
-    end
+    if turn_ref && Kumbukumbu.turn_exists?(scope, key, turn_ref),
+      do: {:turn, turn_ref},
+      else: :not_found
   end
 
   # ---- outside sources (seshat#151) ----

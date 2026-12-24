@@ -1,6 +1,10 @@
 defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
   @moduledoc "Folds the conversation streams into sessions, messages, capture failures and context injections."
-  use Oneiroi.Projection, name: "kumbukumbu_conversations"
+  # A scene's derived labels fold here, after the label they inherit
+  # moves, in the same transaction (kumbukumbu#240).
+  use Oneiroi.Projection,
+    name: "kumbukumbu_conversations",
+    derives: [Oneiroi.Kumbukumbu.SceneFacts]
 
   import Ecto.Query, only: [from: 2]
 

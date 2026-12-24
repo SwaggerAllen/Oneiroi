@@ -13,6 +13,10 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
   alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Scope
 
+  # The scene ranges one statement reads: labels and the restating check
+  # are read a bounded batch at a time over a long history.
+  @ranges_per_statement 250
+
   defmodule Candidate do
     @moduledoc false
     @enforce_keys [:citation, :kind, :excerpt, :revision, :labels]
@@ -22,6 +26,7 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
                   semantic: nil,
                   lineage: nil,
                   source: nil,
+                  words: nil,
                   path: nil,
                   pair: nil,
                   detail: nil,
@@ -57,7 +62,7 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
     end)
   end
 
-  @doc "Bounded guesses within the existing ranked allocation (kumbukumbu#218)."
+  @doc "Bounded guesses within the existing ranked allocation (kumbukumbu#236)."
   def limits do
     %{
       ranked: %{
@@ -81,11 +86,17 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
     }
   end
 
-  @doc "Source turns, with no texts, read in one resident-scoped batch."
+  # The source turns one label statement names: a turn's records may
+  # name thousands, and one IN list of them all grew with her history.
+  @refs_per_statement 1_000
+
+  @doc "Source turns, with no texts, read in resident-scoped batches of a bounded size, one row a turn."
   def labels(id, refs) do
-    Scope.resident(id, fn ->
-      Store.recall_labels(Enum.uniq(refs -- [nil]) |> Enum.reject(&is_nil/1))
-    end)
+    refs
+    |> Enum.reject(&is_nil/1)
+    |> Enum.uniq()
+    |> Enum.chunk_every(@refs_per_statement)
+    |> Enum.flat_map(fn batch -> Scope.resident(id, fn -> Store.recall_labels(batch) end) end)
     |> Enum.group_by(&elem(&1, 0), &label/1)
     |> Map.new(fn {ref, labels} -> {ref, Enum.uniq(labels)} end)
   end
@@ -94,38 +105,88 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
   def scene_labels(id, scenes) do
     pairs = Enum.uniq(for s <- scenes, do: {s.from_turn, s.to_turn})
 
-    Scope.resident(id, fn -> Store.scene_labels(pairs) end)
+    # A bounded batch of ranges a statement, each its own transaction, so
+    # no statement or checkout grows with the resident's whole history.
+    pairs
+    |> Enum.chunk_every(@ranges_per_statement)
+    |> Enum.flat_map(fn batch -> Scope.resident(id, fn -> Store.scene_labels(id, batch) end) end)
     |> Enum.group_by(fn [a, b | _] -> {a, b} end, fn [_, _, key, account, sealed, person, domain] ->
-      label({nil, key, account, sealed, person, domain, nil})
+      label({nil, key, account, sealed, person, domain})
     end)
     |> Map.new(fn {range, labels} -> {range, Enum.uniq(labels)} end)
   end
 
   @doc """
+  Each range's bounds, `{from_turn, to_turn} => [session_key, first,
+  last]`, read as `scene_labels/2` reads its ranges: a bounded batch a
+  statement, each its own transaction. An unresolved range is absent.
+  """
+  def scene_bounds(id, scenes) do
+    for(s <- scenes, do: {s.from_turn, s.to_turn})
+    |> Enum.uniq()
+    |> Enum.chunk_every(@ranges_per_statement)
+    |> Enum.flat_map(fn batch -> Scope.resident(id, fn -> Store.scene_bounds(id, batch) end) end)
+    |> Map.new(fn [a, b, key, first, last] -> {{a, b}, [key, first, last]} end)
+  end
+
+  @doc """
   The keys of the `{key, from_turn, to_turn, terms}` checks whose every
-  term is a word in the range's messages, read in one resident-scoped
-  query that returns no words.
+  term is a word in the range's messages, read in resident-scoped
+  queries of a bounded batch of ranges each, returning no words.
   """
   def covered_terms(_id, []), do: MapSet.new()
 
-  def covered_terms(id, checks),
-    do: MapSet.new(Scope.resident(id, fn -> Store.covered_terms(checks) end))
+  def covered_terms(id, checks) do
+    checks
+    |> Enum.chunk_every(@ranges_per_statement)
+    |> Enum.flat_map(fn batch -> Scope.resident(id, fn -> Store.covered_terms(id, batch) end) end)
+    |> MapSet.new()
+  end
 
-  def passage_page(id, vector, limit, offset) do
+  @doc """
+  One page of her nearest transcript passages past their doors
+  (kumbukumbu#247), in today's order, with the cursor of the next page,
+  or nil when none is left: the nearest `limit` times
+  `KUMBUKUMBU_PASSAGE_OVERFETCH` of her passages, then the doors and
+  ordinals of those alone; `{:error, _}` when the read's statement
+  timeout cancelled one. `approximate` defaults to whether the index is
+  there to use.
+  """
+  def passage_page(id, vector, limit, cursor, approximate \\ nil) do
     model = Config.fetch!(:kumbukumbu, :embedding_model)
-    Scope.resident(id, fn -> Store.passage_page(vector, model, limit, offset) end)
+    fetch = limit * Config.fetch!(:kumbukumbu, :passage_overfetch)
+
+    Scope.resident(id, fn ->
+      approximate = if is_nil(approximate), do: Store.passage_index?(), else: approximate
+      Store.passage_page(id, vector, model, fetch, cursor, approximate)
+    end)
   end
 
-  def transcript_hits(id, text, targets) do
-    patterns = Enum.map(terms(text), &"%#{&1}%")
-    Scope.resident(id, fn -> Store.recall_turns(patterns, targets) end)
+  @doc """
+  Runs `fun`, a paragraph's whole passage read answering `{:ok, result}`
+  or `{:error, _}` (`kumbukumbu_passages_timed_out`), under `KUMBUKUMBU_PASSAGE_TIMEOUT_MS` a
+  statement (kumbukumbu#247). A timeout leaves the transaction it joined
+  usable, so the turn goes on without transcript passages.
+  """
+  def bounded_passages(id, limit, fun) do
+    ms = Config.fetch!(:kumbukumbu, :passage_timeout_ms)
+    fetch = limit * Config.fetch!(:kumbukumbu, :passage_overfetch)
+    Scope.resident(id, fn -> Store.passage_bounded(ms, Store.passage_index?(), fetch, fun) end)
   end
 
-  defp label({_, _, account, sealed, _, _, _}) when is_nil(account) or sealed,
+  @doc """
+  The messages of the turns named outright (a citation, a supplied origin
+  or a chunk hit), read in one resident-scoped batch. No turn is found by
+  its words (kumbukumbu#236).
+  """
+  def target_turns(_id, []), do: []
+  def target_turns(id, targets), do: Scope.resident(id, fn -> Store.target_turns(id, targets) end)
+
+  defp label({_, _, account, sealed, _, _}) when is_nil(account) or sealed,
     do: %{"kind" => "private"}
 
-  defp label({_, _, _, _, nil, nil, _}), do: %{"kind" => "common_room"}
-  defp label({_, _, _, _, person, domain, _}), do: %{"domain" => domain, "person" => person}
+  defp label({_, _, _, _, nil, nil}), do: %{"kind" => "common_room"}
+  defp label({_, _, _, _, person, domain}), do: %{"domain" => domain, "person" => person}
 
   @doc "Reject missing labels and out-of-room words before ranking. Recheck all sources against the receiving audience."
   def admit(id, rows, room, audience) do
@@ -151,6 +212,13 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
   end
 
   defp classified?(_), do: false
+
+  @doc """
+  Whether a record with these labels may be embedded for recall by
+  meaning (kumbukumbu#246): classified, and nothing private, sealed or
+  unlabelled among them. The query still admits each record per turn.
+  """
+  def embeddable?(labels), do: classified?(labels)
 
   @doc "Keep only allowed rows whose every off-room domain has an explicit grant."
   def authorized(rows, room, decision) do
@@ -207,12 +275,12 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
     targets = Enum.uniq(targets)
 
     # Only reads: they share one transaction and set the scope once
-    # (apsu#69, kumbukumbu#198).
-    Scope.batch(fn ->
-      if Code.ensure_loaded?(owner) and function_exported?(owner, :recall_metadata_many, 2),
-        do: owner.recall_metadata_many(id, targets),
-        else: Map.new(targets, &{&1, metadata(id, &1)})
-    end)
+    # (apsu#69, kumbukumbu#198). The owner opens that transaction itself,
+    # since only it knows which of its reads go to the repository over
+    # HTTP and must not be made with a connection held.
+    if Code.ensure_loaded?(owner) and function_exported?(owner, :recall_metadata_many, 2),
+      do: owner.recall_metadata_many(id, targets),
+      else: Scope.batch(fn -> Map.new(targets, &{&1, metadata(id, &1)}) end)
   end
 
   @doc """
@@ -417,8 +485,12 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
 
   @doc "Merge the nearest admitted chunks across owners before grouping by record."
   def with_chunks(rows, hits, limit) do
+    present = MapSet.new(rows, & &1.citation)
+
+    # A hit counts toward the bound only for a record this selection has.
     grouped =
       hits
+      |> Enum.filter(&MapSet.member?(present, &1.target))
       |> Enum.sort_by(&{&1.distance, &1.chunk, &1.target})
       |> Enum.take(limit)
       |> Enum.group_by(& &1.target)
@@ -459,7 +531,15 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
       |> take(limits.explored)
 
     returned = MapSet.union(seen, MapSet.new(explored, & &1.candidate.citation))
-    strongest = all |> Enum.sort_by(&order/1) |> Enum.uniq_by(& &1.candidate.citation)
+
+    # Considered is what some evidence scored (kumbukumbu#242): a record
+    # in the admitted set that nothing reached is no near-miss and no
+    # considered fact, or every turn would write one for each record.
+    strongest =
+      all
+      |> Enum.filter(&scored?/1)
+      |> Enum.sort_by(&order/1)
+      |> Enum.uniq_by(& &1.candidate.citation)
 
     misses =
       for entry <- strongest, entry.candidate.citation not in returned do
@@ -479,17 +559,17 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
     }
   end
 
-  defp rank_query({{query, candidates}, n}, carried) do
-    words = {terms(query), String.downcase(String.trim(query))}
-
+  defp rank_query({{_query, candidates}, n}, carried) do
     candidates
     |> eligible(carried)
     |> Enum.map(fn c ->
       pairs = Enum.map(c.hits, &Map.put(&1, :paragraph, n))
-      score(c, words) |> Map.merge(%{paragraph: n, pairs: pairs})
+      score(c) |> Map.merge(%{paragraph: n, pairs: pairs})
     end)
     |> Enum.sort_by(&order/1)
   end
+
+  defp scored?(e), do: e.score > 0 or e.pairs != []
 
   defp order(e) do
     chunk =
@@ -614,16 +694,10 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
     %{canonical | evidence: evidence, semantic: semantic}
   end
 
-  defp score(candidate, {query, phrase}) do
-    text = candidate.source || candidate.excerpt
-    matches = MapSet.intersection(terms(text), query)
-    coverage = MapSet.size(matches) / max(MapSet.size(query), 1)
-
-    lexical =
-      if coverage == 1 and not String.contains?(String.downcase(text), phrase),
-        do: 0.95,
-        else: coverage
-
+  # Relevance is semantic evidence, a direct citation or a supplied
+  # topic score, plus the learned pull; no word of the record is matched
+  # against the turn's words (kumbukumbu#236).
+  defp score(candidate) do
     explicit =
       Enum.reduce(candidate.evidence, 0.0, fn
         %{origin: "cited"}, _ ->
@@ -637,38 +711,18 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
       end)
 
     origins =
-      if lexical > 0 or is_number(candidate.semantic),
+      if is_number(candidate.semantic),
         do: Enum.uniq([%{origin: "similarity", path: []} | candidate.evidence]),
         else: candidate.evidence
 
-    relevance = max(lexical, max(candidate.semantic || 0, explicit))
+    relevance = max(candidate.semantic || 0, explicit)
 
     %{
-      candidate: passage(candidate, matches),
-      semantic_won: (candidate.semantic || 0) > max(lexical, explicit),
+      candidate: %{candidate | source: nil},
+      semantic_won: (candidate.semantic || 0) > explicit,
       score: relevance + pull(candidate.evidence) + participation(candidate, relevance),
       origins: origins
     }
-  end
-
-  # Search complete authorized words. Bound only the displayed passage,
-  # preserving the citation outside it and keeping offsets in original bytes.
-  defp passage(%{source: nil} = row, _matches), do: row
-
-  defp passage(row, matches) do
-    hit =
-      Regex.scan(~r/[\p{L}\p{N}]{2,}/u, row.source, return: :index)
-      |> Enum.find_value(fn [{start, length}] ->
-        word = binary_part(row.source, start, length)
-        if MapSet.member?(matches, String.downcase(word)), do: start
-      end)
-
-    if hit && hit >= byte_size(row.excerpt) do
-      tail = binary_part(row.source, hit, byte_size(row.source) - hit)
-      %{row | excerpt: String.slice(tail, 0, 480), source: nil}
-    else
-      %{row | source: nil}
-    end
   end
 
   # A structured link to another admitted record amplifies an existing
@@ -688,12 +742,6 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
       [] -> 0.0
       weights -> Enum.sum(weights) * Config.fetch!(:kumbukumbu, :edge_lambda_percent) / 100
     end
-  end
-
-  defp terms(text) do
-    ~r/[\p{L}\p{N}]{2,}/u
-    |> Regex.scan(String.downcase(text))
-    |> MapSet.new(&hd/1)
   end
 
   # Give a bounded share of the first opportunities to distinct kinds

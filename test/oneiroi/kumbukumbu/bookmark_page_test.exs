@@ -128,6 +128,19 @@ defmodule Oneiroi.Kumbukumbu.BookmarkPageTest do
     assert Enum.all?(left, &(&1 in (numbers(first) ++ numbers(rest))))
   end
 
+  test "the pins read alone are the pins of every bookmark read with its domain (kumbukumbu#243)",
+       ctx do
+    for n <- 1..6, do: add(ctx, n, pinned: rem(n, 2) == 0, intimate: n == 4)
+
+    for key <- [ctx.key, ctx.ikey, nil] do
+      alone = Kumbukumbu.pins(ctx.id, key)
+      assert alone == Kumbukumbu.pins(ctx.id, key, Kumbukumbu.turn_bookmarks(ctx.id))
+      assert Enum.all?(alone, & &1.pinned_at)
+    end
+
+    assert Enum.map(Kumbukumbu.pins(ctx.id, ctx.ikey), & &1.number) == [2, 4, 6]
+  end
+
   test "the domain's line holds: a bookmark of another domain is listed only across domains",
        ctx do
     add(ctx, 1)

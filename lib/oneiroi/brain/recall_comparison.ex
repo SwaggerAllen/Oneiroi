@@ -30,10 +30,12 @@ defmodule Oneiroi.Brain.RecallComparison do
     # Pin the database (including both learned edge tables) before
     # reading the corpus. The SQL sandbox already owns its transaction.
     nested = Repo.in_transaction?() or Repo.config()[:pool] == Ecto.Adapters.SQL.Sandbox
+    # The repository's reads (over HTTP) before the transaction opens.
+    held = Recall.repository_reads(turn, turn.slug)
 
     Scope.batch(fn ->
       unless nested, do: Repo.query!("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
-      Recall.compare(turn, prepared, carried)
+      Recall.compare(turn, prepared, carried, held)
     end)
   end
 

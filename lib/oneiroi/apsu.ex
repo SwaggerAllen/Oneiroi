@@ -6,7 +6,8 @@ defmodule Oneiroi.Apsu do
   Commanded application, Oban with the queues every system declares, the
   vault, the injected clock, and the audit checks that are Oneiroi's own
   (`gates`, `skips`, `tables`, `free_text`,
-  `error_site`, `projector_scope`, `subscriptions`, `docs`, `spec_features`).
+  `error_site`, `projector_scope`, `tenant_predicate`, `vector_index`, `subscriptions`, `docs`,
+  `spec_features`).
   """
   use Oneiroi.System, slug: :apsu
 
@@ -24,6 +25,7 @@ defmodule Oneiroi.Apsu do
   alias Oneiroi.Apsu.ServerKey
   alias Oneiroi.Apsu.SpanReads
   alias Oneiroi.Apsu.Spans
+  alias Oneiroi.Apsu.Storage
   alias Oneiroi.Apsu.SubscriptionLag
   alias Oneiroi.Apsu.Vault
   alias Oneiroi.Ref.Grammar
@@ -53,6 +55,50 @@ defmodule Oneiroi.Apsu do
        tag: :bound,
        usage:
          "the least time between two memory watch reports, in milliseconds (apsu#67), so a spike is named and never floods the log"},
+      # Derived state (apsu#79): the memory layer's bounds and the seed's
+      # and the verifier's sizes; guesses, not measured.
+      {:derived_cache_bytes, "APSU_DERIVED_CACHE_BYTES",
+       cast: :integer,
+       default: "67108864",
+       tag: :bound,
+       usage:
+         "the bytes the derived state's memory layer may hold across every model (apsu#79); past it the least recently read entries go; 0 turns the layer off and every read goes to the derived rows"},
+      {:derived_entry_bytes_max, "APSU_DERIVED_ENTRY_BYTES_MAX",
+       cast: :integer,
+       default: "4194304",
+       tag: :bound,
+       usage:
+         "the largest single entry the derived state's memory layer holds (apsu#79); a larger one is read from the derived rows every time"},
+      {:derived_cache_ttl_ms, "APSU_DERIVED_CACHE_TTL_MS",
+       cast: :integer,
+       default: "3600000",
+       tag: :bound,
+       usage:
+         "how long an entry of the derived state's memory layer is held, in milliseconds (apsu#79): a safety net, never the means of correctness"},
+      {:derived_sweep_ms, "APSU_DERIVED_SWEEP_MS",
+       cast: :integer,
+       default: "5000",
+       tag: :bound,
+       usage:
+         "how often the derived state's memory layer drops what is past its TTL and, past its byte bound, the least recently read, in milliseconds (apsu#79)"},
+      {:derived_seed_batch, "APSU_DERIVED_SEED_BATCH",
+       cast: :integer,
+       default: "50",
+       tag: :bound,
+       usage:
+         "how many keys one seed or verifier batch of a derived model reads, each batch its own transaction (apsu#79)"},
+      {:derived_verify_sample, "APSU_DERIVED_VERIFY_SAMPLE",
+       cast: :integer,
+       default: "20",
+       tag: :bound,
+       usage:
+         "how many seeded residents' derived values the nightly verifier recomputes and compares with their rows (apsu#79)"},
+      {:content_cache_bytes, "APSU_CONTENT_CACHE_BYTES",
+       cast: :integer,
+       default: "67108864",
+       tag: :bound,
+       usage:
+         "the bytes the content-addressed cache (repository blobs by sha, a parse by its blob's sha) may hold (apsu#79); a value past a sixteenth of it is never held; 0 turns it off"},
       # Metrics (apsu#25): the scrape's credential, and Grafana for the
       # dashboards PromEx uploads; all three unset in a build that ships
       # no metrics, and /metrics then answers 404.
@@ -80,11 +126,37 @@ defmodule Oneiroi.Apsu do
          "a Grafana service-account token with dashboard write, for the upload (apsu#25); unset, no upload"},
       # The span collector (apsu#26); what it keeps is the operator's
       # setting, a row with history (`Spans.policy/0`), not an env var.
+      # The background indexes' build (apsu#82).
+      {:index_build_memory_mb, "APSU_INDEX_BUILD_MEMORY_MB",
+       cast: :integer,
+       default: "256",
+       tag: :bound,
+       usage:
+         "the maintenance memory a background index build takes, in megabytes (apsu#82); a quarter of the 1 GB database render.yaml declares, so the build leaves the rest to the queries beside it; past it an HNSW build goes on, slower"},
+      # The nearest reads over the embedding tables (apsu#83).
+      {:nearest_timeout_ms, "APSU_NEAREST_TIMEOUT_MS",
+       cast: :integer,
+       default: "4000",
+       tag: :bound,
+       usage:
+         "the statement timeout of a nearest read on a turn's path (the record and document chunks, the ranked index's and the madeleine's bookmarks, the trigger lane) in milliseconds; past it the turn goes on without what it would have found (apsu#83), as the transcript read's KUMBUKUMBU_PASSAGE_TIMEOUT_MS"},
+      {:nearest_exact_set, "APSU_NEAREST_EXACT_SET",
+       cast: :integer,
+       default: "500",
+       tag: :bound,
+       usage:
+         "the most keys of an admitted set a nearest read computes exactly rather than through its background index (apsu#83): the rows of so few are found by the tenant's key index and computing their distances is cheaper than scanning the graph past every other row; a guess"},
       {:span_retention_days, "APSU_SPAN_RETENTION_DAYS",
        cast: :integer,
        default: "14",
        tag: :bound,
        usage: "how long span rows are kept before the nightly prune (apsu#26)"},
+      {:span_statements_kept, "APSU_SPAN_STATEMENTS_KEPT",
+       cast: :integer,
+       default: "8",
+       tag: :bound,
+       usage:
+         "how many statements a span row keeps of each list: its slowest, its failed, and its costliest call sites by total time (apsu#81)"},
       {:failure_ring, "APSU_FAILURE_RING",
        cast: :integer,
        default: "200",
@@ -358,7 +430,9 @@ defmodule Oneiroi.Apsu do
       {:apsu_ops, :local},
       {:apsu_spans, :local},
       {:apsu_health, :local},
-      {:apsu_memory_watch, :local}
+      {:apsu_memory_watch, :local},
+      {:apsu_derived_cache, :local},
+      {:apsu_content_cache, :local}
     ]
   end
 
@@ -376,7 +450,17 @@ defmodule Oneiroi.Apsu do
   def oban_queues,
     do: [
       {:apsu_spans, cron: [{"23 4 * * *", Oneiroi.Apsu.SpanPruneWorker}]},
-      {:apsu_jobs, concurrency: 1, cron: [{"*/10 * * * *", Oneiroi.Apsu.JobArchiveWorker}]}
+      {:apsu_jobs, concurrency: 1, cron: [{"*/10 * * * *", Oneiroi.Apsu.JobArchiveWorker}]},
+      # Derived state's seeds and its nightly verifier (apsu#79).
+      {:apsu_derived, cron: [{"41 3 * * *", Oneiroi.Apsu.DerivedVerifyWorker}]},
+      # The background indexes (apsu#82): one build at a time, queued
+      # once a node boots and daily after, never by a migration.
+      {:apsu_indexes,
+       concurrency: 1,
+       cron: [
+         {"@reboot", Oneiroi.Apsu.IndexBuildWorker},
+         {"17 10 * * *", Oneiroi.Apsu.IndexBuildWorker}
+       ]}
     ]
 
   @impl Oneiroi.Component
@@ -410,6 +494,12 @@ defmodule Oneiroi.Apsu do
       {Oneiroi.Apsu.Policies.ProjectorScope, "lib/oneiroi/*/projectors/*.ex",
        policy:
          "conventions §12: a projector's query names its tenant, because it runs under the platform scope"},
+      {Oneiroi.Apsu.Policies.TenantPredicate, "lib/**/*.ex",
+       policy:
+         "conventions §12: a query on a tenant's table names its tenant, since the row policy is never an index condition (apsu#80)"},
+      {Oneiroi.Apsu.Policies.VectorIndex, "lib/**/*.ex",
+       policy:
+         "apsu#83: every embedding column has a background vector index, and a nearest search orders by it on the embedding table alone before any join"},
       {Oneiroi.Apsu.Policies.Subscriptions, "lib/**/*.ex",
        policy:
          "conventions §16: a subscription new to the log is not strong from its origin; priv/subscriptions.lock names the ones caught up (apsu#39)"},
@@ -435,6 +525,9 @@ defmodule Oneiroi.Apsu do
       Oneiroi.Apsu.Health,
       # What holds the memory, logged past its bound (apsu#67).
       Oneiroi.Apsu.MemoryWatch,
+      # Derived state's memory layer and the content-addressed cache (apsu#79).
+      Oneiroi.Derived.Cache,
+      Oneiroi.ContentCache,
       Oneiroi.Repo,
       Oneiroi.Commanded,
       {Oban, oban_config()}
@@ -539,6 +632,10 @@ defmodule Oneiroi.Apsu do
   @doc "How far each subscription is behind the log (apsu#40): the head, and each one's position and lag, the furthest behind first."
   @spec subscription_lag() :: {:ok, map()} | {:error, Error.t()}
   defexport(subscription_lag(), do: SubscriptionLag.report())
+
+  @doc "Where the database's disk goes (apsu#85): every table's sizes and tuple counts, the database, WAL, slots, vacuums, open transactions and autovacuum settings; never a row's content."
+  @spec storage() :: map()
+  defexport(storage(), do: Storage.report())
 
   @doc "The span rows summarised by unit of work in a window (apsu#28): count, p50, p95, longest, mean query time, pool wait and queries."
   @spec span_summary(map()) :: [map()]

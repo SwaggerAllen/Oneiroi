@@ -104,6 +104,18 @@ defmodule Oneiroi.SimaQian do
        tag: :bound,
        usage:
          "how many events one read of the export decodes, and one batch of a day's lines holds at once (sima-qian#94): a day held whole, read, encoded and decoded again, was hundreds of megabytes on a long session's day, and the backup was killed for memory every night from 2026-12-15"},
+      {:export_memory_bytes, "SIMA_QIAN_EXPORT_MEMORY_BYTES",
+       cast: :integer,
+       default: "1400000000",
+       tag: :bound,
+       usage:
+         "the node's total memory past which the export waits before its next read (sima-qian#98): under the 2 GiB the instance is killed at, so a backup never takes the node over it on top of a turn; the nightly backup took it from 1.1 GB to the kill in nine seconds on 2026-12-24"},
+      {:export_memory_wait_ms, "SIMA_QIAN_EXPORT_MEMORY_WAIT_MS",
+       cast: :integer,
+       default: "60000",
+       tag: :bound,
+       usage:
+         "how long the export waits for the node's memory to come back under SIMA_QIAN_EXPORT_MEMORY_BYTES before it stops, named, for its job to retry later (sima-qian#98)"},
       {:record_files_batch, "SIMA_QIAN_RECORD_FILES_BATCH",
        cast: :integer,
        default: "50",

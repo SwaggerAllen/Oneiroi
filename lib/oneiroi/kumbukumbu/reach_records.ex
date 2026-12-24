@@ -2,6 +2,7 @@ defmodule Oneiroi.Kumbukumbu.ReachRecords do
   @moduledoc "The reach projection, replayed from structured build and tool evidence under each reader's rights."
 
   import Ecto.Query
+  import Oneiroi.Scope, only: [tenant: 0]
 
   alias Oneiroi.Kumbukumbu.Conversations
   alias Oneiroi.Kumbukumbu.ReachClassifier
@@ -57,6 +58,7 @@ defmodule Oneiroi.Kumbukumbu.ReachRecords do
       from(e in ReachEvidence,
         join: s in Session,
         on: s.resident_id == e.resident_id and s.key == e.session_key,
+        where: ^tenant(),
         where: not is_nil(e.evidence),
         where:
           fragment(
@@ -86,7 +88,7 @@ defmodule Oneiroi.Kumbukumbu.ReachRecords do
 
   defp visible_turn?(scope, row) do
     not Conversations.turn_withheld?(scope, row.session_key, row.turn_ref) and
-      match?({_, _}, Conversations.turn_place(scope, row.session_key, row.turn_ref))
+      Conversations.turn_exists?(scope, row.session_key, row.turn_ref)
   end
 
   defp project(row, scope, visible_target) do

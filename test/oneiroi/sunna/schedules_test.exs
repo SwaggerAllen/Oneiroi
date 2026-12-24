@@ -118,16 +118,16 @@ defmodule Oneiroi.Sunna.SchedulesTest do
     assert note.content =~ "Your next check-in is morning at 08:05"
     assert reply.role == "assistant" and reply.content == "Good morning."
 
-    assert [%{key: "chat", calls: 1}, %{key: "embeddings", calls: 1}] =
-             Nisaba.spend(ctx.id, :witness, :purpose, @since)
+    # A check-in with no words of the witness's has no recall text, so
+    # nothing of the note is embedded (kumbukumbu#249).
+    assert [%{key: "chat", calls: 1}] = Nisaba.spend(ctx.id, :witness, :purpose, @since)
 
     # Once a day whatever restarts: the next tick inside the window is no second wake.
     Clock.Fake.advance(60)
     assert :ok = Sunna.tick(ctx.id)
     assert [_, _] = transcript(ctx, main)
 
-    assert [%{key: "chat", calls: 1}, %{key: "embeddings", calls: 1}] =
-             Nisaba.spend(ctx.id, :witness, :purpose, @since)
+    assert [%{key: "chat", calls: 1}] = Nisaba.spend(ctx.id, :witness, :purpose, @since)
   end
 
   test "one set or changed after its time today waits for tomorrow; one past the window is missed, said rather than silent",
@@ -731,8 +731,9 @@ defmodule Oneiroi.Sunna.SchedulesTest do
     assert note.role == "system" and note.content =~ "This is your free time, Lily"
     assert reply.content == "Good morning."
 
-    assert [%{key: "embeddings", calls: 1}, %{key: "free_time", calls: 1}] =
-             Nisaba.spend(ctx.id, :witness, :purpose, @since)
+    # Free time's prompt is stock wording: no recall text, nothing
+    # embedded (kumbukumbu#249).
+    assert [%{key: "free_time", calls: 1}] = Nisaba.spend(ctx.id, :witness, :purpose, @since)
 
     assert %{
              free_times: [%{time: "08:00", today: "ran"}],

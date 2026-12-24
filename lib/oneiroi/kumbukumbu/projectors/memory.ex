@@ -1,11 +1,14 @@
 defmodule Oneiroi.Kumbukumbu.Projectors.Memory do
   @moduledoc "Folds the memory streams into bookmarks, proposals, tags and taggings."
-  use Oneiroi.Projection, name: "kumbukumbu_memory"
+  use Oneiroi.Projection,
+    name: "kumbukumbu_memory",
+    derives: [Oneiroi.Kumbukumbu.LetterEnvelopes]
 
   import Ecto.Query, only: [from: 2]
 
   alias Ecto.Multi
   alias Oneiroi.Kumbukumbu.Events.Memory, as: Events
+  alias Oneiroi.Kumbukumbu.LetterEnvelopes
 
   alias Oneiroi.Kumbukumbu.Store.{
     Bookmark,
@@ -361,7 +364,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Memory do
       multi,
       key,
       from(l in HouseLetter, where: l.resident_id == ^e.id and l.number == ^e.number),
-      set: [to_session: e.to_session, step: e.step, routed_at: e.at]
+      set: LetterEnvelopes.routed(e)
     )
   end
 
@@ -369,37 +372,25 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Memory do
   The row a `HouseLetterSent` folds to, added to `multi` under `key`: the
   fold above, and the operator's re-fold of one resident's letters from
   her memory stream (`LetterRepair`, kumbukumbu#130), so the two write
-  exactly the same row.
+  exactly the same row. Its envelope's columns are the derived model's
+  own transform (kumbukumbu#241); the words and what rides them are
+  added beside.
   """
   @spec letter_sent(Multi.t(), struct(), term()) :: Multi.t()
   def letter_sent(multi, %Events.HouseLetterSent{} = e, key \\ :house_letter) do
     Multi.insert(
       multi,
       key,
-      %HouseLetter{
-        resident_id: e.id,
-        number: e.number,
-        from_name: e.from,
-        from_session: e.from_session,
-        to_name: e.to,
-        to_session: Map.get(e, :to_session),
-        in_reply_to: e.in_reply_to,
-        text: e.text,
-        keepsake: e.keepsake,
-        link: Map.get(e, :link),
-        turn_ref: Map.get(e, :turn_ref),
-        labels: Map.get(e, :labels),
-        sealed: Map.get(e, :sealed) == true,
-        parties: Map.get(e, :parties),
-        quiet: Map.get(e, :quiet) == true,
-        run: Map.get(e, :run),
-        meant_for: Map.get(e, :meant_for),
-        answer: Map.get(e, :answer),
-        notice_of: Map.get(e, :notice_of),
-        step: Map.get(e, :step),
-        by_kind: actor_field(e.actor, :kind),
-        sent_at: e.at
-      },
+      struct(
+        HouseLetter,
+        Map.merge(LetterEnvelopes.columns(e), %{
+          text: e.text,
+          keepsake: e.keepsake,
+          link: Map.get(e, :link),
+          turn_ref: Map.get(e, :turn_ref),
+          labels: Map.get(e, :labels)
+        })
+      ),
       on_conflict: :nothing,
       conflict_target: [:resident_id, :number]
     )
@@ -410,17 +401,15 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Memory do
   appended to each letter's list, and the first instant any conversation
   read it kept. Not idempotent (folded twice, the name is there twice),
   which is why the re-fold leaves to this projector every event it has
-  not folded yet (kumbukumbu#130).
+  not folded yet (kumbukumbu#130). One statement rather than a read and
+  a write per letter; held to the derived model's transform
+  (`LetterEnvelopes.fold/2`, kumbukumbu#241) by a property test.
   """
   @spec letters_read(Multi.t(), struct(), term()) :: Multi.t()
   def letters_read(multi, %Events.HouseLettersRead{} = e, key \\ :house_letters_read) do
     # A work run's read by key (kumbukumbu#137) is kept by its key too:
     # what marks the letter read for that key alone.
-    sessions =
-      case Map.get(e, :session) do
-        session when is_binary(session) -> [session]
-        _by_name -> []
-      end
+    sessions = LetterEnvelopes.read_sessions(e)
 
     Multi.update_all(
       multi,

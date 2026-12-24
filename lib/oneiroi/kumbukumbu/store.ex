@@ -14,10 +14,16 @@ defmodule Oneiroi.Kumbukumbu.Store do
   # it drew on (kumbukumbu#120).
   @fingerprints ["withheld", "context"]
   import Ecto.Query, only: [from: 2, dynamic: 1, dynamic: 2, subquery: 1]
+  import Oneiroi.Scope, only: [tenant: 0, tenant: 1]
   import Pgvector.Ecto.Query, only: [cosine_distance: 2]
+
+  alias Oneiroi.Apsu.Nearest
+  alias Oneiroi.Apsu.Nearest.Order
+  require Order
 
   alias Oneiroi.Kumbukumbu.Conversation
   alias Oneiroi.Kumbukumbu.EdgeTables
+  alias Oneiroi.Kumbukumbu.Error
 
   # The schemas, one file an aggregate under `store/` (the no-impact
   # brief's E5); the queries over them stay here.
@@ -33,6 +39,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
     Message,
     Passage,
     React,
+    RecordChunk,
     RecordProposal,
     RetrievalCount,
     RetrievalUse,
@@ -49,7 +56,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
 
   @doc "One session by key, under whatever scope the caller holds."
   @spec session(String.t()) :: Session.t() | nil
-  def session(key), do: Repo.one(from(s in Session, where: s.key == ^key))
+  def session(key), do: Repo.one(from(s in Session, where: ^tenant(:both), where: s.key == ^key))
 
   @doc "The session of `adapter` with a turn started and not yet captured, newest first."
   @spec open_turn(String.t()) :: Session.t() | nil
@@ -57,6 +64,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
     do:
       Repo.one(
         from(s in Session,
+          where: ^tenant(:both),
           where: s.adapter == ^adapter and not is_nil(s.open_turn_ref),
           order_by: [desc: s.last_turn_at, desc: s.opened_at],
           limit: 1
@@ -69,6 +77,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
     do:
       Repo.all(
         from(s in Session,
+          where: ^tenant(:both),
           where: s.adapter == ^adapter and not is_nil(s.open_turn_ref),
           order_by: [desc: s.open_turn_at, desc: s.opened_at, asc: s.key]
         )
@@ -84,6 +93,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
   def open_since(kinds, since, flight_since) do
     Repo.all(
       from(s in Session,
+        where: ^tenant(:both),
         where:
           s.kind in ^kinds and
             ((not is_nil(s.open_turn_ref) and s.open_turn_at >= ^flight_since) or
@@ -107,6 +117,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
   def drew_on(key, turn_refs) do
     # The input's fingerprints (kumbukumbu#120) are not things it drew on.
     from(i in ContextInjection,
+      where: ^tenant(:both),
       where: i.session_key == ^key and i.label not in ^@fingerprints,
       group_by: i.turn_ref,
       select: {i.turn_ref, count(i.position)}
@@ -121,7 +132,8 @@ defmodule Oneiroi.Kumbukumbu.Store do
 
   @doc "The sessions the scope sees, newest first."
   @spec sessions() :: [Session.t()]
-  def sessions, do: Repo.all(from(s in Session, order_by: [desc: s.opened_at]))
+  def sessions,
+    do: Repo.all(from(s in Session, where: ^tenant(:both), order_by: [desc: s.opened_at]))
 
   @doc """
   A resident's first main conversation the scope sees, the earliest
@@ -145,6 +157,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
   def messages(key) do
     Repo.all(
       from(m in Message,
+        where: ^tenant(:both),
         where: m.session_key == ^key,
         order_by: [asc: m.sequence, asc: m.position]
       )
@@ -161,6 +174,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
     do:
       Repo.all(
         from(m in Message,
+          where: ^tenant(:both),
           where: m.session_key == ^key,
           order_by: [asc: m.sequence, asc: m.position],
           offset: ^offset,
@@ -174,7 +188,10 @@ defmodule Oneiroi.Kumbukumbu.Store do
     do:
       Repo.one(
         from(m in Message,
-          where: m.session_key == ^key and m.sequence == ^sequence and not is_nil(m.turn_ref),
+          where: ^tenant(:both),
+          where:
+            m.session_key == ^key and m.sequence == ^sequence and
+              not is_nil(m.turn_ref),
           order_by: [asc: m.position],
           limit: 1,
           select: m.turn_ref
@@ -186,16 +203,38 @@ defmodule Oneiroi.Kumbukumbu.Store do
   def turn_sealed?(key, turn_ref) do
     Repo.exists?(
       from(m in Message,
-        where: m.session_key == ^key and m.turn_ref == ^turn_ref and m.sealed == true
+        where: ^tenant(:both),
+        where:
+          m.session_key == ^key and m.turn_ref == ^turn_ref and
+            m.sealed == true
       )
     )
   end
+
+  @doc "The highest bookmark number she has, 0 before her first: one indexed read."
+  @spec max_bookmark_number(String.t()) :: non_neg_integer()
+  def max_bookmark_number(resident_id),
+    do:
+      Repo.one(from(b in Bookmark, where: b.resident_id == ^resident_id, select: max(b.number))) ||
+        0
+
+  @doc "Whether a conversation holds a turn: one indexed probe, never a count of what comes before it."
+  @spec turn_exists?(String.t(), String.t()) :: boolean()
+  def turn_exists?(key, turn_ref),
+    do:
+      Repo.exists?(
+        from(m in Message,
+          where: ^tenant(:both),
+          where: m.session_key == ^key and m.turn_ref == ^turn_ref
+        )
+      )
 
   @doc "The 0-based place of a turn's first message in its conversation, and how many it has; nil when absent."
   @spec turn_place(String.t(), String.t()) :: {non_neg_integer(), pos_integer()} | nil
   def turn_place(key, turn_ref) do
     case Repo.one(
            from(m in Message,
+             where: ^tenant(:both),
              where: m.session_key == ^key and m.turn_ref == ^turn_ref,
              order_by: [asc: m.sequence, asc: m.position],
              limit: 1
@@ -208,6 +247,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
         before =
           Repo.one(
             from(m in Message,
+              where: ^tenant(:both),
               where:
                 m.session_key == ^key and
                   (m.sequence < ^first.sequence or
@@ -219,6 +259,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
         n =
           Repo.one(
             from(m in Message,
+              where: ^tenant(:both),
               where: m.session_key == ^key and m.turn_ref == ^turn_ref,
               select: count()
             )
@@ -267,6 +308,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
   def retrieval_counts(opts \\ []) do
     query =
       from(c in RetrievalCount,
+        where: ^tenant(:both),
         group_by: c.target,
         select: %{
           target: c.target,
@@ -308,6 +350,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
 
     query =
       from(u in RetrievalUse,
+        where: ^tenant(:both),
         where: u.target in ^names and u.stage != "feedback",
         distinct: u.target,
         order_by: [asc: u.target, desc: u.at, desc: u.turn_ref],
@@ -368,8 +411,10 @@ defmodule Oneiroi.Kumbukumbu.Store do
           on:
             t.resident_id == m.resident_id and t.session_key == m.session_key and
               t.turn_ref == m.turn_ref,
+          where: ^tenant(:both),
           where:
-            m.session_key == ^session_key and m.role == "assistant" and m.sent_at > ^since and
+            m.session_key == ^session_key and m.role == "assistant" and
+              m.sent_at > ^since and
               is_nil(t.turn_ref),
           select: count()
         )
@@ -383,6 +428,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
     do:
       Repo.all(
         from(t in ThreadReply,
+          where: ^tenant(:both),
           where: t.session_key == ^key and t.turn_ref in ^turn_refs,
           select: {t.turn_ref, %{thread: t.thread, reply: t.reply}}
         )
@@ -396,8 +442,10 @@ defmodule Oneiroi.Kumbukumbu.Store do
 
     Repo.all(
       from(m in Message,
+        where: ^tenant(:both),
         where:
-          m.session_key == ^session_key and m.role == "tool" and m.sent_at >= ^since and
+          m.session_key == ^session_key and m.role == "tool" and
+            m.sent_at >= ^since and
             like(m.content, ^(prefix <> "%")),
         order_by: [m.sequence, m.position],
         select: m.content
@@ -417,6 +465,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
     patterns = Enum.map(failures, &("%) -> " <> &1 <> "%"))
 
     from(m in Message,
+      where: ^tenant(:both),
       where:
         m.role == "tool" and m.sent_at >= ^from_at and m.sent_at < ^to_at and
           not is_nil(m.model),
@@ -435,6 +484,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
     do:
       Repo.all(
         from(m in Message,
+          where: ^tenant(:both),
           where: m.role == "tool" and m.sent_at >= ^from_at and m.sent_at < ^to_at,
           order_by: [asc: m.sent_at, asc: m.sequence, asc: m.position],
           select: %{
@@ -454,6 +504,19 @@ defmodule Oneiroi.Kumbukumbu.Store do
   def house_letters(resident_id),
     do: Repo.all(from(l in HouseLetter, where: l.resident_id == ^resident_id, order_by: l.number))
 
+  @doc "`resident_id`'s house letters among `numbers`, whole, oldest first (kumbukumbu#241)."
+  @spec house_letters_numbered(String.t(), [integer()]) :: [HouseLetter.t()]
+  def house_letters_numbered(_resident_id, []), do: []
+
+  def house_letters_numbered(resident_id, numbers),
+    do:
+      Repo.all(
+        from(l in HouseLetter,
+          where: l.resident_id == ^resident_id and l.number in ^numbers,
+          order_by: l.number
+        )
+      )
+
   @doc "The writing turn of each of `resident_id`'s letters among `numbers`: `{number, turn_ref, from_session}`."
   @spec house_letter_turns(String.t(), [integer()]) :: [
           {integer(), String.t() | nil, String.t() | nil}
@@ -470,13 +533,25 @@ defmodule Oneiroi.Kumbukumbu.Store do
   @doc "The house letters addressed to exactly the session `key`, oldest first (kumbukumbu#137, #143)."
   @spec house_letters_to(String.t()) :: [HouseLetter.t()]
   def house_letters_to(key),
-    do: Repo.all(from(l in HouseLetter, where: l.to_session == ^key, order_by: l.number))
+    do:
+      Repo.all(
+        from(l in HouseLetter, where: ^tenant(), where: l.to_session == ^key, order_by: l.number)
+      )
+
+  @doc "One of `resident_id`'s house letters by its key (kumbukumbu#241), or nil."
+  @spec house_letter(String.t(), integer()) :: HouseLetter.t() | nil
+  def house_letter(resident_id, number),
+    do:
+      Repo.one(
+        from(l in HouseLetter, where: l.resident_id == ^resident_id and l.number == ^number)
+      )
 
   @doc "The derived labels of records of `kind` among `ids` (kumbukumbu#101), as `{record_id, labels}`."
   def derived_labels(kind, ids),
     do:
       Repo.all(
         from(d in DerivedLabel,
+          where: ^tenant(),
           where: d.kind == ^kind and d.record_id in ^ids,
           select: {d.record_id, d.labels}
         )
@@ -487,6 +562,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
     do:
       Repo.all(
         from(d in DerivedLabel,
+          where: ^tenant(),
           where: d.kind == ^kind and not is_nil(d.classified_at),
           select: {d.record_id, d.labels}
         )
@@ -496,6 +572,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
     do:
       Repo.all(
         from(d in DerivedLabel,
+          where: ^tenant(),
           where: d.kind == ^kind and d.record_id in ^ids and not is_nil(d.classified_at),
           select: {d.record_id, d.labels}
         )
@@ -504,7 +581,13 @@ defmodule Oneiroi.Kumbukumbu.Store do
   @doc "The witness's classification proposals on her records waiting on her (kumbukumbu#135), oldest first."
   @spec record_proposals() :: [RecordProposal.t()]
   def record_proposals,
-    do: Repo.all(from(p in RecordProposal, order_by: [asc: p.proposed_at, asc: p.record_id]))
+    do:
+      Repo.all(
+        from(p in RecordProposal,
+          where: ^tenant(),
+          order_by: [asc: p.proposed_at, asc: p.record_id]
+        )
+      )
 
   @doc "The newest `limit` letters' envelopes (kumbukumbu#74): who to whom, when, read by whom; never the words."
   @spec letter_envelopes(pos_integer()) :: [map()]
@@ -512,6 +595,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
     do:
       Repo.all(
         from(l in HouseLetter,
+          where: ^tenant(),
           order_by: [desc: l.number],
           limit: ^limit,
           select: %{
@@ -540,6 +624,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
   def messages_page(key, before, limit) do
     rows =
       from(m in Message,
+        where: ^tenant(:both),
         where: m.session_key == ^key,
         order_by: [desc: m.sequence, desc: m.position],
         limit: ^(limit + 1)
@@ -562,6 +647,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
   def messages_after(key, after_cursor, limit, opts \\ []) do
     rows =
       from(m in Message,
+        where: ^tenant(:both),
         where: m.session_key == ^key,
         order_by: [asc: m.sequence, asc: m.position],
         limit: ^(limit + 1)
@@ -610,7 +696,10 @@ defmodule Oneiroi.Kumbukumbu.Store do
     do:
       Repo.one(
         from(m in Message,
-          where: m.session_key == ^key and m.sequence == ^sequence and m.position == ^position,
+          where: ^tenant(:both),
+          where:
+            m.session_key == ^key and m.sequence == ^sequence and
+              m.position == ^position,
           limit: 1
         )
       )
@@ -621,6 +710,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
   def anchor_message(key, {:at, %DateTime{} = at}) do
     Repo.one(
       from(m in Message,
+        where: ^tenant(:both),
         where: m.session_key == ^key and m.sent_at >= ^at,
         order_by: [asc: m.sent_at, asc: m.sequence, asc: m.position],
         limit: 1
@@ -628,6 +718,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
     ) ||
       Repo.one(
         from(m in Message,
+          where: ^tenant(:both),
           where: m.session_key == ^key and m.sent_at < ^at,
           order_by: [desc: m.sent_at, desc: m.sequence, desc: m.position],
           limit: 1
@@ -639,6 +730,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
     do:
       Repo.one(
         from(m in Message,
+          where: ^tenant(:both),
           where: m.session_key == ^key and m.turn_ref == ^ref,
           order_by: [asc: m.sequence, asc: m.position],
           limit: 1
@@ -702,6 +794,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
   def bookmark_days(zone, from, to) do
     Repo.all(
       from(b in Bookmark,
+        where: ^tenant(),
         where:
           coalesce(b.anchor_at, b.created_at) >= type(^from, :utc_datetime_usec) and
             coalesce(b.anchor_at, b.created_at) < type(^to, :utc_datetime_usec),
@@ -738,6 +831,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
     from(m in Message,
       join: s in Session,
       on: s.resident_id == m.resident_id and s.key == m.session_key,
+      where: ^tenant(:both),
       where: m.session_key == ^key and m.sequence > s.compacted_through,
       order_by: [desc: m.sequence, desc: m.position],
       limit: ^count
@@ -750,6 +844,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
   @spec latest_messages(String.t(), pos_integer()) :: [Message.t()]
   def latest_messages(key, count) do
     from(m in Message,
+      where: ^tenant(:both),
       where: m.session_key == ^key,
       order_by: [desc: m.sequence, desc: m.position],
       limit: ^count
@@ -762,6 +857,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
   def domain_pairs do
     Repo.all(
       from(m in Message,
+        where: ^tenant(:both),
         where: not is_nil(m.domain) and m.role != "tool",
         group_by: [m.domain_person, m.domain],
         order_by: [asc: min(m.sent_at)],
@@ -781,8 +877,10 @@ defmodule Oneiroi.Kumbukumbu.Store do
   def tag_points_of(person, domain, limit) do
     Repo.all(
       from(m in Message,
+        where: ^tenant(:both),
         where:
-          m.domain_tagged and m.domain_person == ^person and m.domain == ^domain and
+          m.domain_tagged and m.domain_person == ^person and
+            m.domain == ^domain and
             m.role != "tool",
         group_by: [m.session_key, m.turn_ref],
         order_by: [asc: min(m.sent_at)],
@@ -800,6 +898,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
   def day_tag_points(from_at, to_at) do
     Repo.all(
       from(m in Message,
+        where: ^tenant(:both),
         where:
           m.domain_tagged and m.sent_at >= ^from_at and m.sent_at < ^to_at and
             m.role != "tool",
@@ -827,6 +926,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
         from(m in Message,
           join: s in Session,
           on: s.resident_id == m.resident_id and s.key == m.session_key,
+          where: ^tenant(:both),
           where: m.sent_at >= ^from_at and m.sent_at < ^to_at and m.role != "tool",
           group_by: [m.session_key, s.kind, s.label],
           order_by: [asc: min(m.sent_at)],
@@ -844,7 +944,10 @@ defmodule Oneiroi.Kumbukumbu.Store do
       refs =
         Repo.all(
           from(m in Message,
-            where: m.session_key == ^r.key and m.sent_at >= ^from_at and m.sent_at < ^to_at,
+            where: ^tenant(:both),
+            where:
+              m.session_key == ^r.key and m.sent_at >= ^from_at and
+                m.sent_at < ^to_at,
             order_by: [asc: m.sequence, asc: m.position],
             select: m.turn_ref
           )
@@ -864,6 +967,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
     do:
       Repo.one(
         from(m in Message,
+          where: ^tenant(:both),
           where: m.session_key == ^key and m.sent_at < ^at,
           select: count(m.sequence)
         )
@@ -877,6 +981,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
         from(m in Message,
           join: s in Session,
           on: s.resident_id == m.resident_id and s.key == m.session_key,
+          where: ^tenant(:both),
           where: s.kind == ^kind and m.sent_at >= ^at,
           select: count(m.turn_ref, :distinct)
         )
@@ -885,7 +990,10 @@ defmodule Oneiroi.Kumbukumbu.Store do
   @doc "How many messages a session holds, read off the session count index alone (kumbukumbu#139)."
   @spec message_count(String.t()) :: non_neg_integer()
   def message_count(key),
-    do: Repo.one(from(m in Message, where: m.session_key == ^key, select: count()))
+    do:
+      Repo.one(
+        from(m in Message, where: ^tenant(:both), where: m.session_key == ^key, select: count())
+      )
 
   @doc "Every message sent in [from, to) across the resident's sessions but the imported ones, in order: the nightly pass's read."
   @spec messages_between(DateTime.t(), DateTime.t()) :: [Message.t()]
@@ -899,6 +1007,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
       from(m in Message,
         join: s in Session,
         on: s.resident_id == m.resident_id and s.key == m.session_key,
+        where: ^tenant(:both),
         where: m.sent_at >= ^from and m.sent_at < ^to and s.kind != ^imported,
         order_by: [asc: m.sent_at, asc: m.sequence, asc: m.position]
       )
@@ -910,6 +1019,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
   def messages_after(key, after_sequence) do
     Repo.one(
       from(m in Message,
+        where: ^tenant(:both),
         where: m.session_key == ^key and m.sequence > ^after_sequence,
         select: count()
       )
@@ -922,6 +1032,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
     do:
       Repo.all(
         from(m in Message,
+          where: ^tenant(:both),
           where: m.turn_ref == ^turn_ref,
           order_by: [asc: m.sequence, asc: m.position]
         )
@@ -932,6 +1043,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
   def search(text, limit) do
     Repo.all(
       from(m in Message,
+        where: ^tenant(:both),
         where: ilike(m.content, ^search_pattern(text)) and m.role != "tool",
         order_by: [desc: m.sequence, desc: m.position],
         limit: ^limit
@@ -944,7 +1056,10 @@ defmodule Oneiroi.Kumbukumbu.Store do
   def search_unsealed(text, limit) do
     Repo.all(
       from(m in Message,
-        where: ilike(m.content, ^search_pattern(text)) and m.role != "tool" and m.sealed == false,
+        where: ^tenant(:both),
+        where:
+          ilike(m.content, ^search_pattern(text)) and m.role != "tool" and
+            m.sealed == false,
         order_by: [desc: m.sequence, desc: m.position],
         limit: ^limit
       )
@@ -955,6 +1070,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
   @spec search(String.t(), pos_integer(), :any | {:domain, map() | nil}) :: [Message.t()]
   def search(text, limit, within) do
     from(m in Message,
+      where: ^tenant(:both),
       where: ilike(m.content, ^search_pattern(text)) and m.role != "tool",
       order_by: [desc: m.sequence, desc: m.position],
       limit: ^limit
@@ -1203,7 +1319,14 @@ defmodule Oneiroi.Kumbukumbu.Store do
   @doc "The open capture failures the scope sees, oldest first."
   @spec open_failures() :: [CaptureFailure.t()]
   def open_failures,
-    do: Repo.all(from(f in CaptureFailure, where: is_nil(f.resolved_at), order_by: f.failed_at))
+    do:
+      Repo.all(
+        from(f in CaptureFailure,
+          where: ^tenant(:both),
+          where: is_nil(f.resolved_at),
+          order_by: f.failed_at
+        )
+      )
 
   @doc "A resident's capture failure by its turn's ref, open or settled; nil when there is none."
   def failure(resident_id, turn_ref),
@@ -1213,6 +1336,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
   def shown(label) do
     Repo.one(
       from(i in ContextInjection,
+        where: ^tenant(:both),
         where: i.label == ^label,
         select: {count(i.turn_ref, :distinct), max(i.at)}
       )
@@ -1225,6 +1349,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
     do:
       Repo.all(
         from(i in ContextInjection,
+          where: ^tenant(:both),
           where: i.turn_ref == ^turn_ref and i.label not in ^@fingerprints,
           order_by: i.position
         )
@@ -1243,8 +1368,10 @@ defmodule Oneiroi.Kumbukumbu.Store do
   def surface_injections(key, ref) do
     Repo.all(
       from(i in ContextInjection,
+        where: ^tenant(:both),
         where:
-          i.session_key == ^key and i.turn_ref == ^ref and i.label in ["context", "tool_surface"]
+          i.session_key == ^key and i.turn_ref == ^ref and
+            i.label in ["context", "tool_surface"]
       )
     )
   end
@@ -1252,6 +1379,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
   @doc "Turn identities for the bounded list of source refs carried by a resume section."
   def reach_turn_identities(refs) do
     from(m in Message,
+      where: ^tenant(:both),
       where: m.turn_ref in ^refs,
       distinct: true,
       select: {m.session_key, m.turn_ref}
@@ -1262,9 +1390,21 @@ defmodule Oneiroi.Kumbukumbu.Store do
 
   @doc "The session of a visible turn with no context injections."
   def context_session(turn_ref) do
-    Repo.one(from(t in Turn, where: t.turn_ref == ^turn_ref, select: t.session_key, limit: 1)) ||
+    Repo.one(
+      from(t in Turn,
+        where: ^tenant(),
+        where: t.turn_ref == ^turn_ref,
+        select: t.session_key,
+        limit: 1
+      )
+    ) ||
       Repo.one(
-        from(m in Message, where: m.turn_ref == ^turn_ref, select: m.session_key, limit: 1)
+        from(m in Message,
+          where: ^tenant(:both),
+          where: m.turn_ref == ^turn_ref,
+          select: m.session_key,
+          limit: 1
+        )
       )
   end
 
@@ -1278,6 +1418,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
     do:
       Repo.all(
         from(i in ContextInjection,
+          where: ^tenant(:both),
           where: i.turn_ref == ^turn_ref and not is_nil(i.digest),
           order_by: i.position,
           select: %{label: i.label, chars: i.chars, digest: i.digest}
@@ -1288,6 +1429,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
   def sealed_context_refs(key, refs) do
     Repo.all(
       from(m in Message,
+        where: ^tenant(:both),
         where: m.session_key == ^key and m.turn_ref in ^refs and m.sealed,
         distinct: true,
         select: m.turn_ref
@@ -1306,7 +1448,9 @@ defmodule Oneiroi.Kumbukumbu.Store do
   end
 
   def retrieval_residents do
-    Repo.all(from(c in RetrievalCount, distinct: true, select: c.resident_id))
+    Repo.all(
+      from(c in RetrievalCount, where: ^tenant(:both), distinct: true, select: c.resident_id)
+    )
   end
 
   @doc "Retrieval facts visible to the current scope for one turn."
@@ -1323,7 +1467,13 @@ defmodule Oneiroi.Kumbukumbu.Store do
   @doc "Whether a turn was captured sealed (kumbukumbu#95)."
   @spec turn_sealed?(String.t()) :: boolean()
   def turn_sealed?(turn_ref),
-    do: Repo.exists?(from(m in Message, where: m.turn_ref == ^turn_ref and m.sealed == true))
+    do:
+      Repo.exists?(
+        from(m in Message,
+          where: ^tenant(:both),
+          where: m.turn_ref == ^turn_ref and m.sealed == true
+        )
+      )
 
   # ---- memory ----
 
@@ -1336,6 +1486,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
 
     Repo.all(
       from(e in {tables.edge, Edge},
+        where: ^tenant(),
         where: e.from_number in ^froms,
         select: %{from_number: e.from_number, to_number: e.to_number, w: e.w}
       )
@@ -1349,6 +1500,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
 
     Repo.one(
       from(t in {tables.turn, Oneiroi.Kumbukumbu.Store.TurnLearning},
+        where: ^tenant(),
         where: t.turn_ref == ^turn_ref
       )
     )
@@ -1361,6 +1513,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
 
     Repo.all(
       from(c in {tables.use_citation, Oneiroi.Kumbukumbu.Store.UseCitation},
+        where: ^tenant(),
         where: c.session_key == ^session_key and c.turn_ref == ^turn_ref,
         order_by: c.target,
         select: %{target: c.target, source: c.source}
@@ -1371,7 +1524,11 @@ defmodule Oneiroi.Kumbukumbu.Store do
   @doc "The completed feedback record of a turn, under the current resident scope."
   @spec settled_feedback(String.t(), String.t() | nil) :: struct() | nil
   def settled_feedback(turn_ref, session_key \\ nil) do
-    query = from(f in Oneiroi.Kumbukumbu.Store.TurnFeedback, where: f.turn_ref == ^turn_ref)
+    query =
+      from(f in Oneiroi.Kumbukumbu.Store.TurnFeedback,
+        where: ^tenant(),
+        where: f.turn_ref == ^turn_ref
+      )
 
     query =
       if session_key, do: from(f in query, where: f.session_key == ^session_key), else: query
@@ -1402,6 +1559,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
     numbers =
       Repo.all(
         from(l in HouseLetter,
+          where: ^tenant(),
           where: l.turn_ref == ^turn_ref and l.from_session == ^key,
           select: l.number
         )
@@ -1431,6 +1589,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
 
     Repo.all(
       from(t in {tables.turn, Oneiroi.Kumbukumbu.Store.TurnLearning},
+        where: ^tenant(),
         order_by: [t.at, t.turn_ref]
       )
     )
@@ -1442,6 +1601,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
 
     Repo.all(
       from(e in {tables.edge, Edge},
+        where: ^tenant(),
         order_by: [e.from_number, e.to_number],
         select: {e.from_number, e.to_number, e.w}
       )
@@ -1456,6 +1616,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
 
     Repo.all(
       from(c in {tables.citation, CitationEdge},
+        where: ^tenant(),
         where: c.from_number in ^froms,
         group_by: [c.from_number, c.to_number],
         select: %{from_number: c.from_number, to_number: c.to_number, w: sum(c.w)}
@@ -1574,87 +1735,287 @@ defmodule Oneiroi.Kumbukumbu.Store do
     end)
   end
 
-  @doc "The passages nearest a vector within a domain and the common room, or across every one (`within/2`), nearest first; `opts` narrows by `from`/`to`/`role`, and `witness: true` leaves a private, unshared session and a sealed turn out (janus#70)."
-  def nearest_passages(vector, within, limit, opts \\ []) do
+  @doc """
+  The passages of the model nearest a vector within a domain and the
+  common room, or across every one (`within/2`), nearest first and then
+  by their key; `opts` narrows by `from`/`to`/`role`, and `witness: true`
+  leaves a private, unshared session and a sealed turn out (janus#70).
+
+  A deliberate search, so exact (kumbukumbu#245, apsu#83): each round
+  ranks her passages by their exact distances on the passage table alone,
+  `limit` times `KUMBUKUMBU_PASSAGE_OVERFETCH` of them past the last
+  round's, and reads the doors (the domain, the witness's) for those
+  candidates' messages alone; a round the doors leave short takes the
+  next, twice as many, until `limit` pass or none is left. The rounds
+  together are the one ordered list, as the recall's pages are
+  (kumbukumbu#247). With `approximate: true` (the search's fallback, run
+  inside `Oneiroi.Apsu.Nearest.scanning/2`), each round's candidates are
+  her paragraph passages in the passage index's order, put in order again
+  by their exact distances.
+  """
+  def nearest_passages(vector, model, within, limit, opts \\ []) do
+    fetch = limit * Oneiroi.Config.fetch!(:kumbukumbu, :passage_overfetch)
+    {approximate, opts} = Keyword.pop(opts, :approximate, false)
+
+    search_rounds(
+      %{
+        vector: vector,
+        model: model,
+        within: within,
+        opts: opts,
+        approximate: approximate == true
+      },
+      limit,
+      fetch,
+      nil,
+      []
+    )
+  end
+
+  defp search_rounds(q, limit, fetch, cursor, acc) do
+    candidates = search_candidates(q, fetch, cursor)
+    {taken, next} = passage_edge(candidates, fetch)
+    acc = acc ++ search_doors(q, taken)
+
+    cond do
+      length(acc) >= limit -> Enum.take(acc, limit)
+      is_nil(next) -> acc
+      true -> search_rounds(q, limit, fetch * 2, next, acc)
+    end
+  end
+
+  @doc false
+  # Her nearest passages of the model past the cursor, narrowed by what
+  # the passage itself carries, from the passage table alone: exactly, or
+  # asked for approximate (kumbukumbu#245), her paragraph passages in the
+  # passage index's order, put in order again by their exact distances.
+  def search_candidates(%{approximate: true} = q, fetch, cursor) do
+    nearest =
+      from(p in search_base(q, cursor),
+        where: p.paragraph,
+        order_by: Order.distance(p.embedding, ^q.vector),
+        limit: ^fetch
+      )
+
+    Repo.all(
+      from(c in subquery(nearest),
+        order_by: [c.distance, c.session_key, c.sent_at, c.hash, c.part]
+      ),
+      Nearest.savepoint()
+    )
+  end
+
+  def search_candidates(q, fetch, cursor) do
+    from(p in search_base(q, cursor),
+      order_by: [
+        # oneiroi:allow vector_index a search she asks for reads exactly within its bound (kumbukumbu#245, apsu#83)
+        cosine_distance(p.embedding, ^q.vector),
+        p.session_key,
+        p.sent_at,
+        p.hash,
+        p.part
+      ],
+      limit: ^fetch
+    )
+    |> Repo.all(Nearest.savepoint())
+  end
+
+  defp search_base(q, cursor) do
     from(p in Passage,
-      join: m in Message,
-      on:
-        m.resident_id == p.resident_id and m.session_key == p.session_key and
-          m.sent_at == p.sent_at and m.hash == p.hash,
-      where: ^passage_within(within),
-      order_by: cosine_distance(p.embedding, ^vector),
-      limit: ^limit,
+      where: ^tenant(),
+      where: p.model == ^q.model,
+      where: ^passage_after(cursor, q.vector),
       select: %{
         session_key: p.session_key,
         turn_ref: p.turn_ref,
         sent_at: p.sent_at,
+        hash: p.hash,
+        part: p.part,
         role: p.role,
         text: p.text,
-        hash: p.hash,
-        distance: cosine_distance(p.embedding, ^vector)
+        distance: cosine_distance(p.embedding, ^q.vector)
       }
     )
-    |> passage_narrowed(opts)
-    |> Repo.all()
+    |> passage_narrowed(q.opts)
   end
 
   # The meaning leg narrows as the phrase leg does (kumbukumbu#96): a day
-  # range in her zone, whose words (`role`).
+  # range in her zone, whose words (`role`), each on the passage itself.
   defp passage_narrowed(query, opts) do
     Enum.reduce(opts, query, fn
-      {:from, %DateTime{} = at}, q ->
-        from([p, _m] in q, where: p.sent_at >= ^at)
-
-      {:to, %DateTime{} = at}, q ->
-        from([p, _m] in q, where: p.sent_at < ^at)
-
-      {:role, role}, q when role in ["user", "assistant"] ->
-        from([p, _m] in q, where: p.role == ^role)
-
-      # Read for a witness (janus#70): no private, unshared session and
-      # no sealed turn, as his every search of her (kumbukumbu#28, #95).
-      {:witness, true}, q ->
-        from([_p, m] in q,
-          join: s in Session,
-          on: s.resident_id == m.resident_id and s.key == m.session_key,
-          where: (s.private == false or s.shared == true) and m.sealed == false
-        )
-
-      _other, q ->
-        q
+      {:from, %DateTime{} = at}, q -> from(p in q, where: p.sent_at >= ^at)
+      {:to, %DateTime{} = at}, q -> from(p in q, where: p.sent_at < ^at)
+      {:role, role}, q when role in ["user", "assistant"] -> from(p in q, where: p.role == ^role)
+      _other, q -> q
     end)
   end
 
+  # The candidates whose message passes the doors, in their order: the
+  # domain, and for a witness (janus#70) no private, unshared session and
+  # no sealed turn, as his every search of her (kumbukumbu#28, #95). Read
+  # for the candidates' messages alone.
+  defp search_doors(_q, []), do: []
+
+  defp search_doors(q, candidates) do
+    passed =
+      from(m in Message,
+        join:
+          c in fragment(
+            "SELECT * FROM unnest(?::text[], ?::timestamp[], ?::text[]) AS c(session_key, sent_at, hash)",
+            ^Enum.map(candidates, & &1.session_key),
+            type(^Enum.map(candidates, & &1.sent_at), {:array, :utc_datetime_usec}),
+            ^Enum.map(candidates, & &1.hash)
+          ),
+        on: m.session_key == c.session_key and m.sent_at == c.sent_at and m.hash == c.hash,
+        where: ^tenant(),
+        where: ^passage_within(q.within),
+        select: {m.session_key, m.sent_at, m.hash}
+      )
+      |> witnessed(Keyword.get(q.opts, :witness) == true)
+      |> Repo.all(Nearest.savepoint())
+      |> MapSet.new()
+
+    for c <- candidates,
+        MapSet.member?(passed, {c.session_key, c.sent_at, c.hash}),
+        do: Map.drop(c, [:part])
+  end
+
+  defp witnessed(query, false), do: query
+
+  defp witnessed(query, true),
+    do:
+      from(m in query,
+        join: s in Session,
+        on: s.resident_id == m.resident_id and s.key == m.session_key,
+        where: (s.private == false or s.shared == true) and m.sealed == false
+      )
+
   defp passage_within(:any), do: dynamic(true)
-  defp passage_within({:domain, nil}), do: dynamic([_p, m], is_nil(m.domain))
+  defp passage_within({:domain, nil}), do: dynamic([m], is_nil(m.domain))
 
   defp passage_within({:domain, %{person: person, domain: domain}}),
     do:
       dynamic(
-        [_p, m],
+        [m],
         is_nil(m.domain) or (m.domain_person == ^person and m.domain == ^domain)
       )
 
   @doc "The madeleine's rows, by kind and number."
   @spec vectors() :: [Vector.t()]
-  def vectors, do: Repo.all(from(v in Vector, order_by: [v.kind, v.number]))
+  def vectors, do: Repo.all(from(v in Vector, where: ^tenant(), order_by: [v.kind, v.number]))
 
   @doc "Each row of the madeleine's index without its embedding: what a refresh compares (kind, number, hash, model)."
   def vector_keys,
     do:
       Repo.all(
         from(v in Vector,
+          where: ^tenant(),
           order_by: [v.kind, v.number],
           select: %{kind: v.kind, number: v.number, hash: v.hash, model: v.model}
         )
       )
 
+  # ---- record chunks (kumbukumbu#246) ----
+
+  @doc "Each chunked record's digest and model, read off its first chunk: no words, no vectors."
+  def record_chunk_versions(id) do
+    Repo.all(
+      from(c in RecordChunk,
+        where: c.resident_id == ^id and c.ordinal == 0,
+        select: %{ref: c.ref, digest: c.digest, model: c.model}
+      )
+    )
+  end
+
+  @doc "Replaces the chunks of the records `refs` with `rows`: one delete, then the inserts."
+  def replace_record_chunks(id, refs, rows) do
+    delete_record_chunks(id, refs)
+
+    # A second writer that got here first already put the same words.
+    rows
+    |> Enum.chunk_every(500)
+    |> Enum.each(&Repo.insert_all(RecordChunk, &1, on_conflict: :nothing))
+
+    :ok
+  end
+
+  @doc "Drops every chunk of the records `refs`."
+  def delete_record_chunks(_id, []), do: :ok
+
+  def delete_record_chunks(id, refs) do
+    refs
+    |> Enum.chunk_every(1000)
+    |> Enum.each(
+      &Repo.delete_all(from(c in RecordChunk, where: c.resident_id == ^id and c.ref in ^&1))
+    )
+
+    :ok
+  end
+
+  @doc """
+  The chunks nearest `vector` among the records named, each at the
+  digest of its current words, so a record's old words never answer for
+  its new ones; nearest first, then by chunk and citation.
+  """
+  def nearest_record_chunks(id, vector, model, refs, digests, limit) do
+    Nearest.nearest(
+      "kumbukumbu_record_chunk_hnsw",
+      limit,
+      &record_chunks(id, vector, model, {refs, digests}, limit, &1),
+      set: length(refs)
+    )
+  end
+
+  # Her chunks of the model among the records named, from the chunk table
+  # alone (apsu#83); the digests are matched after, on the candidates.
+  @doc false
+  def record_chunks(id, vector, model, {refs, digests}, limit, approximate) do
+    candidates =
+      from(c in RecordChunk,
+        where: c.resident_id == ^id and c.model == ^model and c.ref in ^refs,
+        select: %{
+          ref: c.ref,
+          digest: c.digest,
+          ordinal: c.ordinal,
+          text: c.text,
+          distance: cosine_distance(c.embedding, ^vector)
+        }
+      )
+      |> Nearest.candidates(vector, limit, approximate)
+
+    Repo.all(
+      from(c in subquery(candidates),
+        join:
+          a in fragment(
+            "SELECT * FROM unnest(?::text[], ?::text[]) AS a(ref, digest)",
+            ^refs,
+            ^digests
+          ),
+        on: c.ref == a.ref and c.digest == a.digest,
+        order_by: [c.distance, c.ordinal, c.ref],
+        limit: ^limit,
+        select: %{
+          target: c.ref,
+          chunk: c.ordinal,
+          text: c.text,
+          digest: c.digest,
+          distance: c.distance
+        }
+      ),
+      Nearest.savepoint()
+    )
+  end
+
   @doc "Whether the madeleine's index holds any row of `kind`, read without loading one."
-  def any_vector?(kind), do: Repo.exists?(from(v in Vector, where: v.kind == ^kind))
+  def any_vector?(kind),
+    do: Repo.exists?(from(v in Vector, where: ^tenant(), where: v.kind == ^kind))
 
   @doc "One row of the madeleine's index."
   def vector(kind, number),
-    do: Repo.one(from(v in Vector, where: v.kind == ^kind and v.number == ^number))
+    do:
+      Repo.one(
+        from(v in Vector, where: ^tenant(), where: v.kind == ^kind and v.number == ^number)
+      )
 
   @doc "Writes rows, replacing any with the same kind and number."
   def put_vectors([]), do: :ok
@@ -1673,19 +2034,25 @@ defmodule Oneiroi.Kumbukumbu.Store do
 
   def delete_vectors(keys) do
     Enum.each(keys, fn {kind, number} ->
-      Repo.delete_all(from(v in Vector, where: v.kind == ^kind and v.number == ^number))
+      Repo.delete_all(
+        from(v in Vector, where: ^tenant(), where: v.kind == ^kind and v.number == ^number)
+      )
     end)
 
     :ok
   end
 
-  @doc "The nearest rows of a kind to a vector, nearest first, each with its cosine distance and its own embedding."
-  def nearest_vectors(vector, kind, limit) do
-    Repo.all(
+  @doc "The nearest rows of a kind to a vector, nearest first (then by number), each with its cosine distance and its own embedding."
+  def nearest_vectors(vector, kind, limit),
+    do: Nearest.nearest("kumbukumbu_vector_hnsw", limit, &vectors(vector, kind, limit, &1))
+
+  # From the vector table alone, through its index or exactly (apsu#83).
+  @doc false
+  def vectors(vector, kind, limit, approximate) do
+    candidates =
       from(v in Vector,
+        where: ^tenant(),
         where: v.kind == ^kind,
-        order_by: cosine_distance(v.embedding, ^vector),
-        limit: ^limit,
         select: %{
           number: v.number,
           text: v.text,
@@ -1693,28 +2060,73 @@ defmodule Oneiroi.Kumbukumbu.Store do
           distance: cosine_distance(v.embedding, ^vector)
         }
       )
+      |> Nearest.candidates(vector, limit, approximate)
+
+    Repo.all(
+      from(c in subquery(candidates), order_by: [c.distance, c.number], limit: ^limit),
+      Nearest.savepoint()
     )
   end
 
+  @doc "The admitted bookmarks' vectors of the model nearest a vector, at their current words, nearest first and then by number."
   def admitted_vectors(vector, numbers, model, limit) do
-    Repo.all(
-      from(v in Vector,
-        join: b in Bookmark,
-        on: b.resident_id == v.resident_id and b.number == v.number,
-        where: v.kind == "bookmark" and v.number in ^numbers and v.model == ^model,
-        where:
-          v.text == fragment("concat_ws(' ', nullif(?, ''), nullif(?, ''))", b.line, b.summary),
-        order_by: [asc: cosine_distance(v.embedding, ^vector), asc: v.number],
-        limit: ^limit,
-        select: %{number: v.number, distance: cosine_distance(v.embedding, ^vector)}
-      )
+    Nearest.nearest(
+      "kumbukumbu_vector_hnsw",
+      limit,
+      &admitted(vector, numbers, model, limit, &1),
+      set: length(numbers)
     )
+  end
+
+  # The admitted numbers' vectors from the vector table alone (apsu#83);
+  # whether each holds its bookmark's current words is read after, on
+  # the candidates alone.
+  @doc false
+  def admitted(vector, numbers, model, limit, approximate) do
+    candidates =
+      from(v in Vector,
+        where: ^tenant(),
+        where: v.kind == "bookmark" and v.number in ^numbers and v.model == ^model,
+        select: %{
+          resident_id: v.resident_id,
+          number: v.number,
+          text: v.text,
+          distance: cosine_distance(v.embedding, ^vector)
+        }
+      )
+      |> Nearest.candidates(vector, limit, approximate)
+
+    Repo.all(
+      from(b in Bookmark,
+        join: c in subquery(candidates),
+        on: c.resident_id == b.resident_id and c.number == b.number,
+        where: ^tenant(),
+        where:
+          c.text == fragment("concat_ws(' ', nullif(?, ''), nullif(?, ''))", b.line, b.summary),
+        order_by: [asc: c.distance, asc: c.number],
+        limit: ^limit,
+        select: %{number: c.number, distance: c.distance}
+      ),
+      Nearest.savepoint()
+    )
+  end
+
+  @doc "The resident's pinned bookmarks, newest first, each with its tags."
+  @spec pinned_bookmarks() :: [Bookmark.t()]
+  def pinned_bookmarks do
+    from(b in Bookmark,
+      where: ^tenant(),
+      where: not is_nil(b.pinned_at),
+      order_by: [desc: b.number]
+    )
+    |> Repo.all()
+    |> with_tags()
   end
 
   @doc "The resident's bookmarks, newest first, each with its tags."
   @spec bookmarks() :: [Bookmark.t()]
   def bookmarks do
-    Bookmark |> from(order_by: [desc: :number]) |> Repo.all() |> with_tags()
+    from(b in Bookmark, where: ^tenant(), order_by: [desc: b.number]) |> Repo.all() |> with_tags()
   end
 
   @doc """
@@ -1730,7 +2142,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
           DateTime.t() | nil
         ) :: {[Bookmark.t()], boolean()}
   def bookmarks_page(before, limit, from, to) do
-    query = from(b in Bookmark, order_by: [desc: b.number], limit: ^(limit + 1))
+    query = from(b in Bookmark, where: ^tenant(), order_by: [desc: b.number], limit: ^(limit + 1))
     query = if before, do: from(b in query, where: b.number < ^before), else: query
 
     query =
@@ -1759,6 +2171,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
     do:
       Repo.all(
         from(m in Message,
+          where: ^tenant(:both),
           where: m.session_key == ^session_key,
           order_by: [desc: m.sequence, desc: m.position],
           limit: ^limit,
@@ -1778,17 +2191,52 @@ defmodule Oneiroi.Kumbukumbu.Store do
     do:
       Repo.all(
         from(b in Bookmark,
+          where: ^tenant(),
           where: not is_nil(b.pinned_at) or b.importance >= 2,
           select: %{number: b.number, session_key: b.session_key, anchor_ref: b.anchor_ref}
         )
       )
 
-  @doc "The timeline's bookmarks (kumbukumbu#51): pinned, or weighed 2 and up; oldest first by when the moment was."
-  def timeline_bookmarks do
-    Repo.all(
-      from(b in Bookmark,
-        where: not is_nil(b.pinned_at) or b.importance >= 2,
-        order_by: [asc: coalesce(b.anchor_at, b.created_at), asc: b.number],
+  @doc """
+  The timeline's bookmarks (kumbukumbu#51), oldest first by when the
+  moment was: of those since `since` pinned or weighed 2 and up, the
+  latest `max`; before it, every pin and the latest `max` weighed 3 and
+  up. What the timeline can show, never every bookmark it might.
+  """
+  def timeline_bookmarks(resident_id, since, max) do
+    mine = from(b in Bookmark, where: b.resident_id == ^resident_id)
+
+    recent =
+      from(b in mine,
+        where:
+          (not is_nil(b.pinned_at) or b.importance >= 2) and
+            coalesce(b.anchor_at, b.created_at) >= ^since,
+        order_by: [desc: coalesce(b.anchor_at, b.created_at), desc: b.number],
+        limit: ^max
+      )
+
+    pins =
+      from(b in mine,
+        where: not is_nil(b.pinned_at) and coalesce(b.anchor_at, b.created_at) < ^since
+      )
+
+    weighed =
+      from(b in mine,
+        where:
+          is_nil(b.pinned_at) and b.importance >= 3 and
+            coalesce(b.anchor_at, b.created_at) < ^since,
+        order_by: [desc: coalesce(b.anchor_at, b.created_at), desc: b.number],
+        limit: ^max
+      )
+
+    [recent, pins, weighed]
+    |> Enum.flat_map(&Repo.all(timeline_fields(&1)))
+    |> Enum.sort_by(&{DateTime.to_unix(&1.at, :microsecond), &1.number})
+  end
+
+  defp timeline_fields(query),
+    do:
+      from(b in query,
         select: %{
           number: b.number,
           line: b.line,
@@ -1799,14 +2247,13 @@ defmodule Oneiroi.Kumbukumbu.Store do
           weighed_at: b.weighed_at
         }
       )
-    )
-  end
 
   @doc "Whether a turn has a stored feedback answer."
   @spec feedback_given?(String.t()) :: boolean()
   def feedback_given?(turn_ref) do
     Repo.exists?(
       from(u in RetrievalUse,
+        where: ^tenant(:both),
         where:
           u.turn_ref == ^turn_ref and u.via == "feedback" and
             u.stage in ["used", "answered", "feedback"]
@@ -1819,6 +2266,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
     do:
       Repo.all(
         from(u in RetrievalUse,
+          where: ^tenant(:both),
           where:
             u.turn_ref == ^turn_ref and
               (u.via == "feedback" or
@@ -1834,6 +2282,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
     do:
       Repo.all(
         from(b in Bookmark,
+          where: ^tenant(),
           where: b.number in ^numbers,
           select: %{number: b.number, session_key: b.session_key, anchor_ref: b.anchor_ref}
         )
@@ -1848,6 +2297,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
     do:
       Repo.all(
         from(b in Bookmark,
+          where: ^tenant(),
           where: b.number in ^numbers,
           select: %{
             number: b.number,
@@ -1864,7 +2314,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
   @doc "One bookmark by number, with its tags."
   @spec bookmark(pos_integer()) :: Bookmark.t() | nil
   def bookmark(number) do
-    case Repo.one(from(b in Bookmark, where: b.number == ^number)) do
+    case Repo.one(from(b in Bookmark, where: ^tenant(), where: b.number == ^number)) do
       nil -> nil
       row -> row |> List.wrap() |> with_tags() |> hd()
     end
@@ -1875,7 +2325,11 @@ defmodule Oneiroi.Kumbukumbu.Store do
   def open_proposals,
     do:
       Repo.all(
-        from(p in BookmarkProposal, where: p.state == "open", order_by: [asc: p.proposed_at])
+        from(p in BookmarkProposal,
+          where: ^tenant(),
+          where: p.state == "open",
+          order_by: [asc: p.proposed_at]
+        )
       )
 
   @doc "The bookmark proposals in `states` (open, accepted, declined), oldest first (kumbukumbu#63)."
@@ -1883,7 +2337,11 @@ defmodule Oneiroi.Kumbukumbu.Store do
   def proposals_in(states) when is_list(states),
     do:
       Repo.all(
-        from(p in BookmarkProposal, where: p.state in ^states, order_by: [asc: p.proposed_at])
+        from(p in BookmarkProposal,
+          where: ^tenant(),
+          where: p.state in ^states,
+          order_by: [asc: p.proposed_at]
+        )
       )
 
   @doc "Bookmarks readable for citation following or witness read-back (kumbukumbu#180, #181)."
@@ -1905,6 +2363,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
       on:
         m.resident_id == b.resident_id and m.session_key == b.session_key and
           m.turn_ref == b.anchor_ref and m.sealed,
+      where: ^tenant(),
       where: b.number in ^numbers and is_nil(m.sequence),
       select: b.number,
       distinct: true
@@ -1924,11 +2383,18 @@ defmodule Oneiroi.Kumbukumbu.Store do
   @doc "The keys of the private sessions she has not shared (kumbukumbu#28)."
   @spec locked_keys() :: [String.t()]
   def locked_keys,
-    do: Repo.all(from(s in Session, where: s.private and not s.shared, select: s.key))
+    do:
+      Repo.all(
+        from(s in Session,
+          where: ^tenant(:both),
+          where: s.private and not s.shared,
+          select: s.key
+        )
+      )
 
   @doc "The tag set, every state, by slug."
   @spec tags() :: [Tag.t()]
-  def tags, do: Repo.all(from(t in Tag, order_by: [asc: t.slug]))
+  def tags, do: Repo.all(from(t in Tag, where: ^tenant(), order_by: [asc: t.slug]))
 
   @doc "The taggings on one target."
   @spec taggings(String.t(), String.t()) :: [Tagging.t()]
@@ -1936,6 +2402,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
     do:
       Repo.all(
         from(t in Tagging,
+          where: ^tenant(),
           where: t.target_kind == ^kind and t.target_id == ^id,
           order_by: [asc: t.tag]
         )
@@ -1947,6 +2414,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
     do:
       Repo.all(
         from(t in Tagging,
+          where: ^tenant(),
           where: t.tag == ^slug,
           order_by: [asc: t.target_kind, asc: t.target_id]
         )
@@ -1960,6 +2428,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
 
     tags =
       from(t in Tagging,
+        where: ^tenant(),
         where: t.target_kind == "bookmark" and t.target_id in ^ids,
         select: {t.target_id, t.tag}
       )
@@ -1974,13 +2443,16 @@ defmodule Oneiroi.Kumbukumbu.Store do
   # ---- revisions ----
 
   @doc "Every revision, newest first."
-  def revisions, do: Repo.all(from(r in Revision, order_by: [desc: r.number]))
+  def revisions, do: Repo.all(from(r in Revision, where: ^tenant(), order_by: [desc: r.number]))
 
   @doc "The revisions on one target, applied and proposed, in order."
   def revisions_of(kind, target_id) do
     Repo.all(
       from(r in Revision,
-        where: r.target_kind == ^kind and r.target_id == ^target_id and r.state != "declined",
+        where: ^tenant(),
+        where:
+          r.target_kind == ^kind and r.target_id == ^target_id and
+            r.state != "declined",
         order_by: r.number
       )
     )
@@ -1989,7 +2461,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
   @doc "The reacts, oldest first; `untold: true` for those not yet told her (kumbukumbu#56), `path:` for one document's (#61)."
   @spec reacts(keyword()) :: [React.t()]
   def reacts(opts \\ []) do
-    q = from(r in React, order_by: r.number)
+    q = from(r in React, where: ^tenant(), order_by: r.number)
     q = if opts[:untold], do: from(r in q, where: is_nil(r.told_at)), else: q
 
     q =
@@ -2008,13 +2480,17 @@ defmodule Oneiroi.Kumbukumbu.Store do
     do:
       Repo.exists?(
         from(m in Message,
-          where: m.session_key == ^session_key and m.turn_ref == ^turn_ref and m.role == ^role
+          where: ^tenant(:both),
+          where:
+            m.session_key == ^session_key and m.turn_ref == ^turn_ref and
+              m.role == ^role
         )
       )
 
   @doc "Whether a house letter of that number exists (kumbukumbu#56)."
   @spec letter?(integer()) :: boolean()
-  def letter?(number), do: Repo.exists?(from(l in HouseLetter, where: l.number == ^number))
+  def letter?(number),
+    do: Repo.exists?(from(l in HouseLetter, where: ^tenant(), where: l.number == ^number))
 
   @doc """
   Whether a resident has a session another runtime opened as `runtime`
@@ -2033,116 +2509,362 @@ defmodule Oneiroi.Kumbukumbu.Store do
         )
       )
 
-  # Number within the canonical turn, including both sides. The ordinal
-  # breaks distance ties independently of how old the turn is.
-  defp indexed_turns(model) do
-    from(p in Passage,
-      join: m in Message,
-      on:
-        m.resident_id == p.resident_id and m.session_key == p.session_key and
-          m.sent_at == p.sent_at and m.hash == p.hash,
-      join: s in Session,
-      on: s.resident_id == m.resident_id and s.key == m.session_key,
-      where: p.paragraph and p.model == ^model and not is_nil(m.turn_ref),
-      where: not s.private and not m.sealed and not is_nil(m.account_id),
-      where: m.role in ["user", "assistant"]
-    )
+  # The nearest transcript passages, read in two bounded statements
+  # (kumbukumbu#247). The candidates are her nearest paragraph passages
+  # from the passage table alone, `fetch` of them past the cursor; the
+  # doors and each one's ordinal within its turn are read after, for the
+  # candidates' turns alone. The rows come back in today's order
+  # (distance, ordinal, citation) with the cursor the next page starts
+  # from, or nil when no passage of hers is left past this page.
+  #
+  # A page ends at its last distance: the passages tied there may run on
+  # past the fetch, so they wait for the next page, which starts at that
+  # distance, and the order across pages stays the order of one list. A
+  # fetch tied at one distance throughout is taken whole, the next page
+  # starting past its last passage.
+  #
+  # A statement cancelled by the read's timeout answers `{:error, _}`
+  # here, never raised: raised through a scope's transaction it would
+  # fail the whole turn's.
+  def passage_page(id, vector, model, fetch, cursor, approximate) do
+    Nearest.path(approximate, fn ->
+      passage_read(id, vector, model, fetch, cursor, approximate)
+    end)
   end
 
-  # Page past closed doors before counting the nearest admitted chunks.
-  def passage_page(vector, model, limit, offset) do
-    ranked =
-      from([p, m, _s] in indexed_turns(model),
-        windows: [
-          source: [
-            partition_by: [m.session_key, m.turn_ref],
-            order_by: [m.sequence, m.position, p.part]
-          ]
-        ],
+  defp passage_read(id, vector, model, fetch, cursor, approximate) do
+    with {:ok, candidates} <-
+           canceled(fn -> passage_candidates(id, vector, model, fetch, cursor, approximate) end),
+         {taken, next} = passage_edge(candidates, fetch),
+         {:ok, rows} <- canceled(fn -> passage_doors(id, model, taken) end) do
+      {rows, next}
+    end
+  end
+
+  @doc false
+  def passage_edge(rows, fetch) when length(rows) < fetch, do: {rows, nil}
+
+  def passage_edge([%{distance: d} | _] = rows, _) do
+    case List.last(rows) do
+      %{distance: ^d} = last -> {rows, {:after, d, passage_key(last)}}
+      %{distance: edge} -> {Enum.filter(rows, &(&1.distance < edge)), {:from, edge}}
+    end
+  end
+
+  @doc false
+  # `fun`'s statement, `{:error, _}` when the statement timeout
+  # cancelled it. Run in a savepoint of its own (`@savepoint`), the
+  # transaction is usable after.
+  def canceled(fun) do
+    Nearest.canceled(fun, fn e ->
+      Error.caught(
+        :kumbukumbu_passages_timed_out,
+        :kumbukumbu_passage_read_timeout,
+        e
+      )
+    end)
+  end
+
+  @hnsw "kumbukumbu_passage_paragraph_hnsw"
+
+  @doc """
+  Whether the passage read may use the approximate index (kumbukumbu#247):
+  pgvector 0.8 or later, for its iterative scans, with the index built and
+  valid (`Oneiroi.Apsu.Nearest.usable?/1`, apsu#83); any other answer
+  reads exactly.
+  """
+  def passage_index?, do: Nearest.usable?(@hnsw)
+
+  @doc "Why the passage index may or may not be read, asked now (`Oneiroi.Apsu.Nearest.status/1`): the transcript search's fallback names the check (kumbukumbu#245)."
+  def passage_index_status, do: Nearest.status(@hnsw)
+
+  @doc """
+  Runs `fun`, a passage read answering `{:ok, result}` or `{:error, _}`, under a statement timeout of `ms` (kumbukumbu#247), set on
+  the transaction it joins and put back after. Each passage statement
+  runs in a savepoint of its own, so the transaction is usable again
+  after one is cancelled. With
+  `approximate`, the index's scans are iterative (pgvector 0.8) and
+  search as wide as `fetch`. Every statement under it is planned for its
+  own values, never a cached generic plan (kumbukumbu#248).
+  """
+  def passage_bounded(ms, approximate, fetch, fun) do
+    Nearest.timed(ms, fn ->
+      if approximate, do: Nearest.scanning(fetch, fun), else: fun.()
+    end)
+  end
+
+  # A cancelled statement rolls back to its own savepoint, not the
+  # transaction (kumbukumbu#247).
+  @savepoint [mode: :savepoint]
+
+  # Her nearest paragraph passages of the model, from the passage table
+  # alone: no join, no window. Approximate, the index orders them by the
+  # vectors at half precision and the scan's order is relaxed, so they
+  # are put in order again by their exact distances; exact, the ordering
+  # is one the index cannot serve, so the planner computes every one.
+  @doc false
+  def passage_candidates(id, vector, model, fetch, cursor, approximate),
+    do:
+      Repo.all(
+        passage_candidates_query(id, vector, model, fetch, cursor, approximate),
+        @savepoint
+      )
+
+  @doc false
+  # The candidates' statement itself, which the read runs and the
+  # nearest-read diagnostic explains (apsu#85).
+  def passage_candidates_query(id, vector, model, fetch, cursor, approximate) do
+    base =
+      from(p in Passage,
+        where: p.resident_id == ^id and p.model == ^model and p.paragraph,
+        where: ^passage_after(cursor, vector),
+        limit: ^fetch,
         select: %{
-          session: m.session_key,
-          ref: m.turn_ref,
-          ordinal: over(row_number(), :source),
-          hash: m.hash,
-          text: p.text,
+          session_key: p.session_key,
+          sent_at: p.sent_at,
+          hash: p.hash,
+          part: p.part,
           distance: cosine_distance(p.embedding, ^vector)
         }
       )
 
-    Repo.all(
-      from(r in subquery(ranked),
-        order_by: [
-          r.distance,
-          r.ordinal,
-          fragment("concat('transcript/', ?, '/', ?)", r.session, r.ref)
-        ],
-        limit: ^limit,
-        offset: ^offset
-      )
+    nearest =
+      if approximate,
+        do: from(p in base, order_by: Order.distance(p.embedding, ^vector)),
+        else:
+          from(p in base,
+            order_by: [
+              # oneiroi:allow vector_index recall reads exactly where its index cannot be used (kumbukumbu#247)
+              cosine_distance(p.embedding, ^vector),
+              p.session_key,
+              p.sent_at,
+              p.hash,
+              p.part
+            ]
+          )
+
+    from(c in subquery(nearest),
+      order_by: [c.distance, c.session_key, c.sent_at, c.hash, c.part]
     )
   end
 
-  # Direct and supplied references are independent of lexical hits. Match
-  # all query terms in one pass and fetch whole matching turns in order.
-  def recall_turns(patterns, targets) do
-    hits =
-      from(m in Message,
-        where: not is_nil(m.turn_ref) and m.role in ["user", "assistant"],
-        where:
-          fragment("? ILIKE ANY(?)", m.content, ^patterns) or
-            fragment("concat('transcript/', ?, '/', ?)", m.session_key, m.turn_ref) in ^targets,
-        distinct: true,
-        select: %{session: m.session_key, ref: m.turn_ref}
+  defp passage_after(nil, _), do: dynamic(true)
+
+  defp passage_after({:from, d}, vector),
+    do: dynamic([p], cosine_distance(p.embedding, ^vector) >= ^d)
+
+  defp passage_after({:after, d, {key, at, hash, part}}, vector),
+    do:
+      dynamic(
+        [p],
+        cosine_distance(p.embedding, ^vector) > ^d or
+          (cosine_distance(p.embedding, ^vector) == ^d and
+             fragment(
+               "(?, ?, ?, ?) > (?, ?, ?, ?)",
+               p.session_key,
+               p.sent_at,
+               p.hash,
+               p.part,
+               ^key,
+               type(^at, :utc_datetime_usec),
+               ^hash,
+               ^part
+             ))
       )
 
-    Repo.all(
-      from(m in Message,
-        join: h in subquery(hits),
-        on: m.session_key == h.session and m.turn_ref == h.ref,
-        join: s in Session,
-        on: s.key == m.session_key and s.resident_id == m.resident_id,
-        where:
-          not s.private and not m.sealed and not is_nil(m.account_id) and
-            m.role in ["user", "assistant"],
-        order_by: [m.session_key, m.sequence, m.position],
-        select: map(m, [:turn_ref, :session_key, :sequence, :content, :role, :hash])
-      )
+  defp passage_key(c), do: {c.session_key, c.sent_at, c.hash, c.part}
+
+  # Each lateral probe names her and the turn (or the message) whole, so
+  # it is an index lookup whatever the planner guesses of the candidates:
+  # joined as plain relations, the candidates' turns were matched against
+  # every message of hers, once per turn (2026-12-23, locally).
+  @passage_doors """
+  WITH c AS MATERIALIZED (
+    SELECT * FROM unnest($2::text[], $3::timestamp[], $4::text[], $5::integer[], $6::float8[])
+      AS c(session_key, sent_at, hash, part, distance)
+  ),
+  turns AS MATERIALIZED (
+    SELECT DISTINCT m.session_key, m.turn_ref
+      FROM c CROSS JOIN LATERAL (
+        SELECT m.session_key, m.turn_ref FROM kumbukumbu_message m
+         WHERE m.resident_id = $1 AND m.session_key = c.session_key
+           AND m.sent_at = c.sent_at AND m.hash = c.hash AND m.turn_ref IS NOT NULL) m
+  ),
+  ranked AS MATERIALIZED (
+    SELECT p.session_key, p.sent_at, p.hash, p.part, m.turn_ref AS ref, p.text,
+           row_number() OVER (PARTITION BY m.session_key, m.turn_ref
+                              ORDER BY m.sequence, m.position, p.part) AS ordinal
+      FROM turns t
+      JOIN kumbukumbu_session s ON s.resident_id = $1 AND s.key = t.session_key AND NOT s.private
+      CROSS JOIN LATERAL (
+        SELECT m.session_key, m.sent_at, m.hash, m.turn_ref, m.sequence, m.position
+          FROM kumbukumbu_message m
+         WHERE m.resident_id = $1 AND m.turn_ref = t.turn_ref AND m.session_key = t.session_key
+           AND NOT m.sealed AND m.account_id IS NOT NULL AND m.role IN ('user', 'assistant')) m
+      JOIN kumbukumbu_passage p
+        ON p.resident_id = $1 AND p.session_key = m.session_key AND p.sent_at = m.sent_at
+       AND p.hash = m.hash AND p.paragraph AND p.model = $7
+  )
+  SELECT r.session_key, r.ref, r.ordinal, r.hash, r.text, c.distance
+    FROM ranked r JOIN c USING (session_key, sent_at, hash, part)
+   ORDER BY c.distance, r.ordinal, concat('transcript/', r.session_key, '/', r.ref)
+  """
+
+  # The candidates past their doors, each numbered within its canonical
+  # turn, both sides counted: the ordinal breaks distance ties
+  # independently of how old the turn is. The window runs over the
+  # candidates' turns alone, never over her history.
+  defp passage_doors(_id, _model, []), do: []
+
+  # The statement is this module's own literal, `@passage_doors`.
+  # sobelow_skip ["SQL.Query"]
+  defp passage_doors(id, model, candidates) do
+    {sql, params} = passage_doors_statement(id, model, candidates)
+    %{rows: rows} = Repo.query!(sql, params, @savepoint)
+
+    for [session, ref, ordinal, hash, text, distance] <- rows,
+        do: %{
+          session: session,
+          ref: ref,
+          ordinal: ordinal,
+          hash: hash,
+          text: text,
+          distance: distance
+        }
+  end
+
+  @doc false
+  # The doors' statement and its parameters, which the read runs and the
+  # nearest-read diagnostic explains (apsu#85).
+  def passage_doors_statement(id, model, candidates) do
+    params = [
+      Ecto.UUID.dump!(id),
+      Enum.map(candidates, & &1.session_key),
+      Enum.map(candidates, & &1.sent_at),
+      Enum.map(candidates, & &1.hash),
+      Enum.map(candidates, & &1.part),
+      Enum.map(candidates, & &1.distance),
+      model
+    ]
+
+    {@passage_doors, params}
+  end
+
+  # The whole turns named by `transcript/<session>/<ref>` targets, in
+  # order, read by their turn refs; nothing is matched on content
+  # (kumbukumbu#236).
+  def target_turns(_id, []), do: []
+
+  def target_turns(id, targets) do
+    pairs = target_pairs(targets)
+
+    # Ordered here, not in the statement: ordered by session there, the
+    # planner walked every message of every session of hers for the few
+    # turns named (2026-12-22, about 2.3 seconds on a long history).
+    # Its private sessions are read apart, for the same reason.
+    rows =
+      Repo.all(target_query(id, pairs))
+      |> Enum.filter(&MapSet.member?(pairs, {&1.session_key, &1.turn_ref}))
+
+    keys = rows |> Enum.map(& &1.session_key) |> Enum.uniq()
+
+    open =
+      if keys == [],
+        do: MapSet.new(),
+        else:
+          MapSet.new(
+            Repo.all(
+              from(s in Session,
+                where: s.resident_id == ^id and s.key in ^keys and not s.private,
+                select: s.key
+              )
+            )
+          )
+
+    rows
+    |> Enum.filter(&MapSet.member?(open, &1.session_key))
+    |> Enum.sort_by(&{&1.session_key, &1.sequence, &1.position})
+  end
+
+  # The turn is the last segment; a session key may hold a slash.
+  defp target_pairs(targets) do
+    for "transcript/" <> rest <- targets,
+        [ref | session] = rest |> String.split("/") |> Enum.reverse(),
+        session != [],
+        into: MapSet.new(),
+        do: {session |> Enum.reverse() |> Enum.join("/"), ref}
+  end
+
+  @doc false
+  def target_turns_query(id, targets), do: target_query(id, target_pairs(targets))
+
+  defp target_query(id, pairs) do
+    refs = pairs |> Enum.map(&elem(&1, 1)) |> Enum.uniq()
+
+    from(m in Message,
+      where: m.resident_id == ^id and m.turn_ref in ^refs,
+      where: not m.sealed and not is_nil(m.account_id) and m.role in ["user", "assistant"],
+      select: map(m, [:turn_ref, :session_key, :sequence, :position, :content, :role, :hash])
     )
   end
 
   # A range is one row per session: from the first capture of its first
   # turn to the last of its last. Joining every message of both end turns
   # repeated each message in the range once per pair of them.
-  @scene_ranges """
-  ranges AS (
-    SELECT bounds.a, bounds.b, lo.resident_id, lo.session_key, lo.first, hi.last
-    FROM bounds
-    CROSS JOIN LATERAL (
-      SELECT resident_id, session_key, min(sequence) AS first
-      FROM kumbukumbu_message WHERE turn_ref = bounds.a
-      GROUP BY resident_id, session_key) AS lo
-    CROSS JOIN LATERAL (
-      SELECT max(sequence) AS last FROM kumbukumbu_message
-      WHERE turn_ref = bounds.b AND resident_id = lo.resident_id
-        AND session_key = lo.session_key) AS hi
-    WHERE hi.last IS NOT NULL)
-  """
+  # The resident is named in both ends' reads (`$resident`), so each
+  # end is a probe of her (resident_id, turn_ref) index rather than of
+  # every tenant's messages (apsu#80).
+  defp scene_ranges(resident) do
+    """
+    ranges AS MATERIALIZED (
+      SELECT bounds.a, bounds.b, lo.resident_id, lo.session_key, lo.first, hi.last
+      FROM bounds
+      CROSS JOIN LATERAL (
+        SELECT resident_id, session_key, min(sequence) AS first
+        FROM kumbukumbu_message WHERE resident_id = #{resident} AND turn_ref = bounds.a
+        GROUP BY resident_id, session_key) AS lo
+      JOIN LATERAL (
+        SELECT resident_id, session_key, max(sequence) AS last
+        FROM kumbukumbu_message WHERE resident_id = #{resident} AND turn_ref = bounds.b
+        GROUP BY resident_id, session_key) AS hi
+        ON hi.resident_id = lo.resident_id AND hi.session_key = lo.session_key)
+    """
+  end
 
-  def scene_labels([]), do: []
+  def scene_labels(_id, []), do: []
 
-  def scene_labels(pairs) do
+  # sobelow_skip ["SQL.Query"]
+  def scene_labels(id, pairs) do
     {first, last} = Enum.unzip(pairs)
 
     Repo.query!(
       """
       WITH bounds AS (SELECT DISTINCT a, b FROM unnest($1::text[], $2::text[]) AS t(a, b)),
-      #{@scene_ranges}
+      #{scene_ranges("$3")}
       SELECT DISTINCT r.a, r.b, m.session_key, m.account_id, m.sealed, m.domain_person, m.domain
       FROM ranges r
       JOIN kumbukumbu_message m ON m.resident_id = r.resident_id
         AND m.session_key = r.session_key AND m.sequence BETWEEN r.first AND r.last
       """,
-      [first, last]
+      [first, last, Ecto.UUID.dump!(id)]
+    ).rows
+  end
+
+  @doc "Each of `id`'s ranges' session and its first and last sequence, by the ranges `scene_labels/2` reads."
+  def scene_bounds(_id, []), do: []
+
+  # sobelow_skip ["SQL.Query"]
+  def scene_bounds(id, pairs) do
+    {first, last} = Enum.unzip(pairs)
+
+    Repo.query!(
+      """
+      WITH bounds AS (SELECT DISTINCT a, b FROM unnest($1::text[], $2::text[]) AS t(a, b)),
+      #{scene_ranges("$3")}
+      SELECT DISTINCT ON (r.a, r.b) r.a, r.b, r.session_key, r.first, r.last
+      FROM ranges r ORDER BY r.a, r.b, r.first
+      """,
+      [first, last, Ecto.UUID.dump!(id)]
     ).rows
   end
 
@@ -2152,9 +2874,10 @@ defmodule Oneiroi.Kumbukumbu.Store do
   so no message's content is read out, and a check stops at its first
   missing term.
   """
-  def covered_terms([]), do: []
+  def covered_terms(_id, []), do: []
 
-  def covered_terms(checks) do
+  # sobelow_skip ["SQL.Query"]
+  def covered_terms(id, checks) do
     rows = for {i, a, b, terms} <- checks, t <- terms, do: {i, a, b, t}
     {is, as, bs, ts} = unzip4(rows)
 
@@ -2166,7 +2889,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
           WITH ORDINALITY AS w(i, a, b, t, o)
         GROUP BY i, a, b),
       bounds AS (SELECT DISTINCT a, b FROM wanted),
-      #{@scene_ranges}
+      #{scene_ranges("$5")}
       SELECT w.i FROM wanted w
       WHERE NOT EXISTS (
         SELECT 1 FROM unnest(w.terms) AS term(t)
@@ -2177,7 +2900,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
           WHERE r.a = w.a AND r.b = w.b
             AND m.content ~* ('(^|[^[:alnum:]])' || term.t || '([^[:alnum:]]|$)')))
       """,
-      [is, as, bs, ts]
+      [is, as, bs, ts, Ecto.UUID.dump!(id)]
     ).rows
     |> Enum.map(&hd/1)
   end
@@ -2193,13 +2916,14 @@ defmodule Oneiroi.Kumbukumbu.Store do
 
   def recall_labels([]), do: []
 
+  # One row for each distinct label of a turn, never one per message.
   def recall_labels(refs) do
     Repo.all(
       from(m in Message,
+        where: ^tenant(:both),
         where: m.turn_ref in ^refs,
-        select:
-          {m.turn_ref, m.session_key, m.account_id, m.sealed, m.domain_person, m.domain,
-           m.sent_at}
+        distinct: true,
+        select: {m.turn_ref, m.session_key, m.account_id, m.sealed, m.domain_person, m.domain}
       )
     )
   end
@@ -2211,6 +2935,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
         from(m in Message,
           join: s in Session,
           on: s.key == m.session_key and s.resident_id == m.resident_id,
+          where: ^tenant(:both),
           where: not is_nil(m.turn_ref),
           group_by: [m.session_key, m.turn_ref],
           select:
@@ -2223,12 +2948,29 @@ defmodule Oneiroi.Kumbukumbu.Store do
       turns: Enum.frequencies_by(turns, &turn_class/1),
       vectors:
         Repo.all(
-          from(v in Vector, group_by: [v.kind, v.model], select: {v.kind, v.model, count()})
+          from(v in Vector,
+            where: ^tenant(),
+            group_by: [v.kind, v.model],
+            select: {v.kind, v.model, count()}
+          )
         ),
-      passages: Repo.all(from(p in Passage, group_by: p.model, select: {p.model, count()})),
+      passages:
+        Repo.all(
+          from(p in Passage, where: ^tenant(), group_by: p.model, select: {p.model, count()})
+        ),
+      # The record chunks by kind and model (kumbukumbu#246), never their words.
+      record_chunks:
+        Repo.all(
+          from(c in RecordChunk,
+            where: ^tenant(),
+            group_by: [c.kind, c.model],
+            select: {c.kind, c.model, count()}
+          )
+        ),
       evidence:
         Repo.all(
           from(u in RetrievalUse,
+            where: ^tenant(:both),
             group_by: [u.target, u.stage],
             select: {u.target, u.stage, count()}
           )
@@ -2243,6 +2985,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
   def record_edges(seeds) do
     Repo.all(
       from(e in Oneiroi.Kumbukumbu.Store.RecordEdge,
+        where: ^tenant(),
         where: e.source in ^seeds,
         order_by: [e.source, e.destination]
       )

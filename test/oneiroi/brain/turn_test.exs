@@ -74,7 +74,9 @@ defmodule Oneiroi.Brain.TurnTest do
     [index] = Enum.filter(rows, &(&1.label == "index"))
     misses = Enum.filter(rows, &(&1.label == "near-miss" and &1.text != ""))
     assert misses != []
-    assert index.reason =~ "60 considered"
+    # The bookmarks the ranked index scored, the nearest it considers,
+    # never every bookmark she has (kumbukumbu#242).
+    assert index.reason =~ "40 considered"
     assert Enum.all?(misses, &(&1.tokens == 0 and &1.reason =~ "Common recall:"))
     assert Enum.all?(misses, &(&1.text =~ "bookmark/"))
 
@@ -236,7 +238,7 @@ defmodule Oneiroi.Brain.TurnTest do
   test "a turn is answered, captured as user and assistant, recorded, and lands whole", ctx do
     # The index keeps its footer, and the honest empty result beside it
     # says no candidate passed and whether semantic evidence ran
-    # (kumbukumbu#218): one section more than before common recall.
+    # (kumbukumbu#236): one section more than before common recall.
     assert {:ok, %{turn_ref: ref, messages: [user, reply], drew_on: 9}} =
              Oneiroi.Brain.turn(ctx.resident.id, ctx.key, "hello there", ctx.actor)
 
@@ -362,7 +364,7 @@ defmodule Oneiroi.Brain.TurnTest do
     assert {:ok, %{turn_ref: ref}} =
              Oneiroi.Brain.turn(ctx.resident.id, ctx.key, "second", ctx.actor)
 
-    # The index and common recall's honest empty result (kumbukumbu#218).
+    # The index and common recall's honest empty result (kumbukumbu#236).
     assert [
              _,
              _,

@@ -70,7 +70,10 @@ defmodule Oneiroi.Brain.PrivateRecallTest do
       citation: @target,
       excerpt: "garden " <> @secret,
       labels: ["sealed"],
-      revision: 5
+      revision: 5,
+      # Relevance is semantic or cited evidence, never the words
+      # (kumbukumbu#236): the fixture's letter is near the query.
+      semantic: 0.9
     }
 
     other = Ecto.UUID.generate()
@@ -78,6 +81,7 @@ defmodule Oneiroi.Brain.PrivateRecallTest do
     source = %{
       owner: resident.id,
       candidate: candidate,
+      vector: %{owner: resident.id, current: true, authorized: true},
       body: "8812-secret " <> @secret,
       sources: [%{kind: :sealed, parties: [resident.id, other], current: true}]
     }

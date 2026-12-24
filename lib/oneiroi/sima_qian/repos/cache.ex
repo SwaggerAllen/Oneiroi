@@ -11,6 +11,11 @@ defmodule Oneiroi.SimaQian.Repos.Cache do
   again until it is under, so its memory stays capped without a whole
   cold start. A single entry larger than a sixteenth of the byte bound is
   never kept: one resident's transcript must not push the house out.
+
+  A repository's head tree is kept for its head alone (sima-qian#98): a
+  new head's tree lets the last head's go, which no listing asks for
+  again, so a repository written all night holds one head tree here,
+  never one for every commit.
   """
   use GenServer
 
@@ -49,6 +54,32 @@ defmodule Oneiroi.SimaQian.Repos.Cache do
     :ok
   end
 
+  @doc """
+  Keeps `value` under `key` as what `slot` holds now, letting go of
+  what the slot held before it (sima-qian#98): a repository's head tree,
+  the last head's dropped once its repository moved on.
+  """
+  def put_current(slot, key, value) do
+    if :ets.whereis(@table) != :undefined do
+      case :ets.lookup(@bytes, {:current, slot}) do
+        [{_, ^key}] -> :ok
+        [{_, previous}] -> drop(previous)
+        [] -> :ok
+      end
+
+      :ets.insert(@bytes, {{:current, slot}, key})
+    end
+
+    put(key, value)
+  end
+
+  defp drop(key) do
+    case :ets.take(@table, key) do
+      [{^key, _value, size}] -> add(-size)
+      [] -> :ok
+    end
+  end
+
   defp keep(sha, value, size, max) do
     if :ets.insert_new(@table, {sha, value, size}) do
       add(size)
@@ -63,6 +94,7 @@ defmodule Oneiroi.SimaQian.Repos.Cache do
   def clear do
     if :ets.whereis(@table) != :undefined do
       :ets.delete_all_objects(@table)
+      :ets.delete_all_objects(@bytes)
       :ets.insert(@bytes, {:held, 0})
     end
 

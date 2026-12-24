@@ -468,12 +468,12 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
 
   @doc "A trial's answer to one of its writes: as on success, with nothing run (`Oneiroi.Brain.Tools.trial/3`)."
   def answered("bookmark_add", _args, turn) do
-    {n, turn} = mint(turn, "bookmark", highest(Kumbukumbu.bookmarks(turn.resident_id)))
+    {n, turn} = mint(turn, "bookmark", Kumbukumbu.max_bookmark_number(turn.resident_id))
     {"Bookmarked as ##{n}.", turn}
   end
 
   def answered("bookmark_accept", _args, turn) do
-    {n, turn} = mint(turn, "bookmark", highest(Kumbukumbu.bookmarks(turn.resident_id)))
+    {n, turn} = mint(turn, "bookmark", Kumbukumbu.max_bookmark_number(turn.resident_id))
     {"Accepted as ##{n}.", turn}
   end
 

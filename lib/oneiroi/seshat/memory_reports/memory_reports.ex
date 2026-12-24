@@ -1033,6 +1033,7 @@ defmodule Oneiroi.Seshat.MemoryReports do
 
     filings =
       Scope.platform(fn ->
+        # oneiroi:allow tenant_predicate: the platform recovery sweep over every resident's filings
         Repo.all(from(f in MemoryFiling, where: f.filed_at <= ^before))
       end)
 

@@ -52,6 +52,7 @@ defmodule Oneiroi.Kumbukumbu do
       Error,
       Passages,
       PassageWorker,
+      RecordChunks,
       Conversation,
       Conversations,
       ProtectedRecall,
@@ -61,6 +62,12 @@ defmodule Oneiroi.Kumbukumbu do
       HousePolicy,
       Audience,
       CommonRecall.Candidate,
+      # A scene's derived labels and check (kumbukumbu#240), and the range
+      # the library hands it (seshat#195).
+      SceneFacts,
+      SceneFacts.Range,
+      # Every letter's envelope, derived (kumbukumbu#241).
+      LetterEnvelopes,
       ContextRecord,
       ContextTexts,
       Router,
@@ -113,6 +120,7 @@ defmodule Oneiroi.Kumbukumbu do
   alias Oneiroi.Kumbukumbu.LetterRepair
   alias Oneiroi.Kumbukumbu.Madeleine
   alias Oneiroi.Kumbukumbu.Memories
+  alias Oneiroi.Kumbukumbu.NearestDiagnostic
   alias Oneiroi.Kumbukumbu.Passages
   alias Oneiroi.Kumbukumbu.ReachRecords
   alias Oneiroi.Kumbukumbu.Search
@@ -210,6 +218,36 @@ defmodule Oneiroi.Kumbukumbu do
        default: "40",
        tag: :bound,
        usage: "how many bookmarks nearest the turn's words the memory agent weighs (C); a guess"},
+      {:passage_overfetch, "KUMBUKUMBU_PASSAGE_OVERFETCH",
+       cast: :integer,
+       default: "4",
+       tag: :bound,
+       usage:
+         "how many of her nearest passages a page of recall's transcript read takes for each one it may answer, before the doors (kumbukumbu#247); a guess"},
+      {:passage_pages, "KUMBUKUMBU_PASSAGE_PAGES",
+       cast: :integer,
+       default: "5",
+       tag: :bound,
+       usage:
+         "the most pages one paragraph's transcript read takes while the doors and the room turn its passages away (kumbukumbu#247); a guess"},
+      {:passage_timeout_ms, "KUMBUKUMBU_PASSAGE_TIMEOUT_MS",
+       cast: :integer,
+       default: "4000",
+       tag: :bound,
+       usage:
+         "the statement timeout of one paragraph's transcript read in milliseconds; past it the turn recalls without transcript passages (kumbukumbu#247)"},
+      {:search_timeout_ms, "KUMBUKUMBU_SEARCH_TIMEOUT_MS",
+       cast: :integer,
+       default: "10000",
+       tag: :bound,
+       usage:
+         "the statement timeout of the transcript search by meaning in milliseconds, more than recall's since she asked for it and it reads exactly; past it the search answers from the passage index's approximate read, said as such, under the same bound (kumbukumbu#245)"},
+      {:recall_budget_ms, "KUMBUKUMBU_RECALL_BUDGET_MS",
+       cast: :integer,
+       default: "10000",
+       tag: :bound,
+       usage:
+         "how long one turn's recall reads may take in milliseconds before its remaining paragraphs query nothing further, marked budget exhausted (kumbukumbu#249); a guess"},
       {:index_seeds, "KUMBUKUMBU_INDEX_SEEDS",
        cast: :integer,
        default: "5",
@@ -364,6 +402,17 @@ defmodule Oneiroi.Kumbukumbu do
        tag: :bound,
        usage:
          "how many passages one run embeds for a resident (kumbukumbu#96): messages are taken while their parts fit, the first always, so a long message is embedded whole in a run of its own; bounds one run's work and memory where the old twenty-part cap dropped a long message's end; a guess"},
+      {:record_chunk_parts, "KUMBUKUMBU_RECORD_CHUNK_PARTS",
+       cast: :integer,
+       default: "400",
+       tag: :bound,
+       usage:
+         "how many chunks one record-chunk refresh embeds for a resident (kumbukumbu#246): journal rows, scenes, positions, open letters and noun parts are taken while their chunks fit, the first always, so a backlog is worked through over several runs rather than one long one; a guess, matching the passage runs' bound"},
+      {:record_chunks_enabled, "KUMBUKUMBU_RECORD_CHUNKS_ENABLED",
+       cast: :boolean,
+       default: "true",
+       usage:
+         "whether the record-chunk worker runs at all (kumbukumbu#246): true or false. False stops its ten-minute tick from queuing a pass and makes a pass already queued end without reading, for an operator to stop its load without a deploy; the chunks already written still answer"},
       {:embedding_width, "KUMBUKUMBU_EMBEDDING_WIDTH",
        cast: :integer,
        default: "1536",
@@ -508,6 +557,12 @@ defmodule Oneiroi.Kumbukumbu do
         do: [Oneiroi.Kumbukumbu.Projectors.EdgesRefold],
         else: []
       )
+
+  @doc "Why a resident's nearest read of a kind is slow (apsu#85): its statements' plans, explained under her scope with her own latest vector, and the index and table facts; never a vector, parameter or row's content. `kumbukumbu_diagnostic_kind_unknown` for a kind it does not read."
+  @spec nearest_diagnostic(String.t(), String.t()) :: {:ok, map()} | {:error, Oneiroi.Error.t()}
+  defexport(nearest_diagnostic(resident_id, kind),
+    do: NearestDiagnostic.explain(resident_id, kind)
+  )
 
   @doc "A resolved audience (kumbukumbu#79): kind, id, and optionally participants, visibility and route."
   @spec audience(String.t(), String.t(), keyword()) :: map()
@@ -1195,6 +1250,12 @@ defmodule Oneiroi.Kumbukumbu do
     do: Conversations.transcript_range(scope, key, offset, limit)
   )
 
+  @doc "Whether a turn is in a session the scope may read, with no count of its place."
+  @spec turn_exists?(term(), String.t(), String.t()) :: boolean()
+  defexport(turn_exists?(scope, key, turn_ref),
+    do: Conversations.turn_exists?(scope, key, turn_ref)
+  )
+
   @doc "Where a turn sits in its session (kumbukumbu#94): `{offset, count}`, or nil."
   defexport(turn_place(scope, key, turn_ref),
     do: Conversations.turn_place(scope, key, turn_ref)
@@ -1500,9 +1561,19 @@ defmodule Oneiroi.Kumbukumbu do
     do: Memories.shown(resident_id, label)
   )
 
-  @doc "The bookmarks on the timeline (kumbukumbu#51): pinned or weighed 2 and up, oldest first."
-  @spec timeline_bookmarks(String.t()) :: [map()]
-  defexport(timeline_bookmarks(resident_id), do: Memories.timeline_bookmarks(resident_id))
+  @doc "Her highest bookmark number, 0 before her first."
+  @spec max_bookmark_number(String.t()) :: non_neg_integer()
+  defexport(max_bookmark_number(resident_id), do: Memories.max_bookmark_number(resident_id))
+
+  @doc """
+  What the timeline can show of her bookmarks (kumbukumbu#51), oldest
+  first: since `since`, the latest `max` pinned or weighed 2 and up;
+  before it, every pin and the latest `max` weighed 3 and up.
+  """
+  @spec timeline_bookmarks(String.t(), DateTime.t(), non_neg_integer()) :: [map()]
+  defexport(timeline_bookmarks(resident_id, since, max),
+    do: Memories.timeline_bookmarks(resident_id, since, max)
+  )
 
   @doc "Pins a bookmark: a decision, by either party."
   @spec pin_bookmark(String.t(), pos_integer(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
@@ -1734,7 +1805,7 @@ defmodule Oneiroi.Kumbukumbu do
     do: Passages.refresh(resident_id, actor)
   )
 
-  @doc "The transcript passages nearest `text` in meaning, within the current domain of `session_key` and the common room, or every domain with `across_domains: true` (kumbukumbu#49, #72); `witness: true` leaves a private, unshared session and a sealed turn out, for a witness reading the results (janus#70). Embeds `text` once, metered; writes nothing else."
+  @doc "The transcript passages nearest `text` in meaning, within the current domain of `session_key` and the common room, or every domain with `across_domains: true` (kumbukumbu#49, #72); `witness: true` leaves a private, unshared session and a sealed turn out, for a witness reading the results (janus#70). Exact unless it ran past its bound or `approximate: true` asked otherwise, and says which (kumbukumbu#245). Embeds `text` once, metered; writes nothing else."
   @spec search_meaning(
           String.t(),
           String.t() | nil,
@@ -1743,7 +1814,7 @@ defmodule Oneiroi.Kumbukumbu do
           Oneiroi.Actor.t(),
           keyword()
         ) ::
-          {:ok, [map()]} | {:error, term()}
+          {:ok, [map()], :exact | :approximate} | {:error, term()}
   defexport(search_meaning(resident_id, session_key, text, limit, actor, opts \\ []),
     do: Passages.search(resident_id, session_key, text, limit, actor, opts)
   )
@@ -1831,6 +1902,12 @@ defmodule Oneiroi.Kumbukumbu do
   @doc "The labels a letter counts by in her dyad (kumbukumbu#133): a housemate's letter by her own dyad's labels alone, else the common room; any other as it stands."
   @spec letter_labels(String.t(), map()) :: [map()] | nil
   defexport(letter_labels(resident_id, letter), do: Memories.letter_labels(resident_id, letter))
+
+  @doc "`letter_labels/2` for many letters, keyed by number, her dyad read once (kumbukumbu#243)."
+  @spec letters_labels(String.t(), [map()]) :: %{integer() => [map()] | nil}
+  defexport(letters_labels(resident_id, letters),
+    do: Memories.letters_labels(resident_id, letters)
+  )
 
   @doc "The named-reader sender test (kumbukumbu#44): whether the conversation named `name` sent the letter; its inbox never returns such a letter, and the letter wake's pre-check reads the same test (sunna#211)."
   @spec sent_by?(map(), String.t()) :: boolean()
@@ -1927,6 +2004,10 @@ defmodule Oneiroi.Kumbukumbu do
   @spec letters(String.t()) :: [Oneiroi.Kumbukumbu.Store.HouseLetter.t()]
   defexport(letters(resident_id), do: Memories.letters(resident_id))
 
+  @doc "Every house letter's envelope, oldest first (kumbukumbu#241): all of it but its words, labels and keepsake, with its notice; what every read that shows no words takes."
+  @spec envelopes(String.t()) :: [Oneiroi.Kumbukumbu.LetterEnvelopes.t()]
+  defexport(envelopes(resident_id), do: Memories.envelopes(resident_id))
+
   @doc "The writing turn of each of her letters among `numbers`, in one read: `%{number => {turn_ref, from_session}}`."
   @spec letter_turns(String.t(), [integer()]) :: %{
           integer() => {String.t() | nil, String.t() | nil}
@@ -1937,16 +2018,22 @@ defmodule Oneiroi.Kumbukumbu do
   @spec late_answers(String.t(), String.t()) :: [Oneiroi.Kumbukumbu.Store.HouseLetter.t()]
   defexport(late_answers(resident_id, key), do: Memories.late_answers(resident_id, key))
 
-  @doc "One house letter by number, with the notice that reported it (kumbukumbu#142); nil when none."
+  @doc "One house letter by number, whole, read by its key, with the notice that reported it (kumbukumbu#142, #241); nil when none."
   @spec letter(String.t(), integer()) :: Oneiroi.Kumbukumbu.Store.HouseLetter.t() | nil
   defexport(letter(resident_id, number), do: Memories.letter(resident_id, number))
+
+  @doc "Her house letters among `numbers`, in one read, without their notices."
+  @spec letters_numbered(String.t(), [integer()]) :: [Oneiroi.Kumbukumbu.Store.HouseLetter.t()]
+  defexport(letters_numbered(resident_id, numbers),
+    do: Memories.letters_numbered(resident_id, numbers)
+  )
 
   @doc "Whether a letter is a late answer at `key` not yet noticed (kumbukumbu#140, #141)."
   @spec late_answer?(map(), String.t()) :: boolean()
   defexport(late_answer?(letter, key), do: Memories.late?(letter, key))
 
   @doc "The answers waiting at a live work run's key (kumbukumbu#143): the four kinds' answers to exactly that key, unread for it; a read that writes nothing."
-  @spec waiting_answers(String.t(), String.t()) :: [Oneiroi.Kumbukumbu.Store.HouseLetter.t()]
+  @spec waiting_answers(String.t(), String.t()) :: [Oneiroi.Kumbukumbu.LetterEnvelopes.t()]
   defexport(waiting_answers(resident_id, key), do: Memories.waiting_answers(resident_id, key))
 
   @doc "What folding her letters again from her memory stream would change, writing nothing (kumbukumbu#130): rows with no event, events with no row, rows that differ, by number."

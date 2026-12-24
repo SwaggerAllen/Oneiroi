@@ -215,7 +215,7 @@ defmodule Oneiroi.Brain.WaitingOnHer do
   # until any does, one to her coder until the conversation at its key
   # does (kumbukumbu#169): memory's one reading of it.
   defp letters(resident_id) do
-    for l <- Kumbukumbu.letters(resident_id),
+    for l <- Kumbukumbu.envelopes(resident_id),
         l.by_kind == "witness",
         Kumbukumbu.unread_by_addressee?(l) do
       %Entry{

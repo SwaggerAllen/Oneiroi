@@ -39,7 +39,7 @@ defmodule Oneiroi.Brain.ToolsTest do
     )
 
     # Nine: the index and common recall's honest empty result beside it
-    # (kumbukumbu#218).
+    # (kumbukumbu#236).
     assert {:ok, %{turn_ref: ref, messages: messages, drew_on: 9}} =
              Oneiroi.Brain.turn(ctx.resident.id, ctx.key, "remember this", ctx.actor)
 

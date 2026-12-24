@@ -20,7 +20,9 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Apsu.Nearest
   alias Oneiroi.Config
+  alias Oneiroi.Derived
   alias Oneiroi.Kumbukumbu.Audience
   alias Oneiroi.Kumbukumbu.BookmarkCitations
   alias Oneiroi.Kumbukumbu.CitationArrivals
@@ -34,6 +36,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   alias Oneiroi.Kumbukumbu.Error
   alias Oneiroi.Kumbukumbu.Events.Memory, as: Events
   alias Oneiroi.Kumbukumbu.Index
+  alias Oneiroi.Kumbukumbu.LetterEnvelopes
   alias Oneiroi.Kumbukumbu.Madeleine
   alias Oneiroi.Kumbukumbu.MemoryCommands, as: Commands
   alias Oneiroi.Kumbukumbu.MemoryRouter, as: Router
@@ -44,6 +47,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   alias Oneiroi.Kumbukumbu.Traversal.Graph
   alias Oneiroi.Ref
   alias Oneiroi.Ref.Kinds
+  alias Oneiroi.Repo
   alias Oneiroi.Scope
 
   # The one name the work runs read the house's letters under
@@ -217,8 +221,11 @@ defmodule Oneiroi.Kumbukumbu.Memories do
 
   def shown(resident_id, label), do: Scope.resident(resident_id, fn -> Store.shown(label) end)
 
-  def timeline_bookmarks(resident_id),
-    do: Scope.resident(resident_id, fn -> Store.timeline_bookmarks() end)
+  def max_bookmark_number(resident_id),
+    do: Scope.resident(resident_id, fn -> Store.max_bookmark_number(resident_id) end)
+
+  def timeline_bookmarks(resident_id, since, max),
+    do: Scope.resident(resident_id, fn -> Store.timeline_bookmarks(resident_id, since, max) end)
 
   def unpin_bookmark(resident_id, number, %Actor{} = actor) do
     command = %Commands.UnpinBookmark{
@@ -583,6 +590,14 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   @spec with_domains(String.t()) :: [map()]
   def with_domains(resident_id), do: Domains.attach(resident_id, bookmarks(resident_id))
 
+  # The pinned bookmarks alone, as `with_domains/1` gives each: with no
+  # turn's rows to hand (the context's prefix), every bookmark's tags and
+  # anchor domain were read to keep the few pinned (kumbukumbu#243).
+  defp pinned_with_domains(resident_id) do
+    rows = tree_tags(resident_id, Scope.resident(resident_id, fn -> Store.pinned_bookmarks() end))
+    Domains.attach(resident_id, rows)
+  end
+
   # The current domain of `session_key` and the bookmarks split by it:
   # those that may be put in front of a turn there, and the others.
   defp split(resident_id, session_key, bookmarks) do
@@ -699,6 +714,26 @@ defmodule Oneiroi.Kumbukumbu.Memories do
       else: []
   end
 
+  @doc """
+  `face_matches/6` for each of a turn's paragraph vectors, the filings
+  read once for all of them where the owner reads them so.
+  """
+  def face_matches_many(id, room, vectors, audience, mode, numbers) do
+    floor = Config.fetch!(:kumbukumbu, :report_face_similarity)
+    owner = records()
+
+    cond do
+      not (own_context?(audience) and is_number(floor)) ->
+        Enum.map(vectors, fn _ -> [] end)
+
+      Code.ensure_loaded?(owner) and function_exported?(owner, :bookmark_faces_many, 6) ->
+        owner.bookmark_faces_many(id, room, vectors, floor, mode, numbers)
+
+      true ->
+        Enum.map(vectors, &face_matches(id, room, &1, audience, mode, numbers))
+    end
+  end
+
   def common_index(id, key, vector, numbers, rows \\ nil, matches \\ nil)
 
   def common_index(id, key, nil, _numbers, rows, _matches),
@@ -721,16 +756,11 @@ defmodule Oneiroi.Kumbukumbu.Memories do
     {near, approached} =
       Scope.resident(resident_id, fn ->
         nearest =
-          if numbers do
-            Store.admitted_vectors(
-              vector,
-              Map.keys(by_number),
-              Config.fetch!(:kumbukumbu, :embedding_model),
-              considered
-            )
-          else
-            Store.nearest_vectors(vector, "bookmark", considered * 3)
-          end
+          Nearest.bounded(
+            fn -> bookmark_read(numbers, vector, by_number, considered) end,
+            [],
+            "the ranked index's bookmark read"
+          )
 
         near =
           nearest
@@ -802,7 +832,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   end
 
   # The common selector still needs the routes for an independent
-  # lexical or cited win. Its final report returns drop them in Uses.
+  # cited win. Its final report returns drop them in Uses.
   defp index_paths(paths, nil, reports), do: Map.drop(paths, Map.keys(reports))
   defp index_paths(paths, _, _), do: paths
 
@@ -852,13 +882,33 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   defp available_vector?(hit, admitted),
     do: is_number(hit.distance) and Map.has_key?(admitted, hit.number)
 
-  defp door_pool(numbers, held, admitted, vector, lines, nearest) do
-    if numbers && map_size(held) > 0 do
+  # The ranked index's nearest bookmarks: of the admitted numbers, or of
+  # every one, three times over (apsu#83).
+  defp bookmark_read(numbers, vector, _by_number, considered) when numbers in [nil, false],
+    do: Store.nearest_vectors(vector, "bookmark", considered * 3)
+
+  defp bookmark_read(_numbers, vector, by_number, considered),
+    do:
       Store.admitted_vectors(
         vector,
-        Map.keys(admitted) ++ Map.keys(held),
+        Map.keys(by_number),
         Config.fetch!(:kumbukumbu, :embedding_model),
-        lines
+        considered
+      )
+
+  defp door_pool(numbers, held, admitted, vector, lines, nearest) do
+    if numbers && map_size(held) > 0 do
+      Nearest.bounded(
+        fn ->
+          Store.admitted_vectors(
+            vector,
+            Map.keys(admitted) ++ Map.keys(held),
+            Config.fetch!(:kumbukumbu, :embedding_model),
+            lines
+          )
+        end,
+        [],
+        "the ranked index's door read"
       )
     else
       nearest
@@ -1045,7 +1095,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   """
   @spec pins(String.t(), String.t() | nil, [map()] | nil) :: [map()]
   def pins(resident_id, session_key, rows \\ nil) do
-    pinned = Enum.filter(rows || with_domains(resident_id), & &1.pinned_at)
+    pinned = Enum.filter(rows || pinned_with_domains(resident_id), & &1.pinned_at)
     {_current, in_domain, _other} = split(resident_id, session_key, pinned)
 
     Enum.sort_by(in_domain, & &1.number)
@@ -1673,9 +1723,30 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   witness. With none of hers it is the common room, never unclassified.
   Any other letter is inside her dyad and counts as it stands.
   """
-  def letter_labels(resident_id, %{link: %{"direction" => "from"}} = letter) do
-    persons = dyad_persons(resident_id)
+  def letter_labels(resident_id, %{link: %{"direction" => "from"}} = letter),
+    do: honoured_labels(resident_id, dyad_persons(resident_id), letter)
 
+  def letter_labels(_resident_id, letter), do: Map.get(letter, :labels)
+
+  @doc """
+  `letter_labels/2` for many letters, `number => labels`: her dyad's
+  persons read once for all of them, where one read a letter grew a
+  turn's start with her letters (kumbukumbu#243).
+  """
+  def letters_labels(resident_id, letters) do
+    persons =
+      if Enum.any?(letters, &from_sibling?/1), do: dyad_persons(resident_id), else: []
+
+    Map.new(letters, fn
+      %{link: %{"direction" => "from"}} = l ->
+        {l.number, honoured_labels(resident_id, persons, l)}
+
+      l ->
+        {l.number, Map.get(l, :labels)}
+    end)
+  end
+
+  defp honoured_labels(resident_id, persons, letter) do
     honoured =
       for l <- List.wrap(Map.get(letter, :labels)),
           is_map(l),
@@ -1688,8 +1759,6 @@ defmodule Oneiroi.Kumbukumbu.Memories do
 
     if honoured == [], do: [%{"kind" => "common_room"}], else: honoured
   end
-
-  def letter_labels(_resident_id, letter), do: Map.get(letter, :labels)
 
   defp dyad_persons(resident_id) do
     witness =
@@ -1833,6 +1902,33 @@ defmodule Oneiroi.Kumbukumbu.Memories do
     do: noticed(Scope.resident(resident_id, fn -> Store.house_letters(resident_id) end))
 
   @doc """
+  Every house letter's envelope, oldest first (kumbukumbu#241): all of
+  it but its words, labels and keepsake, each late answer with its
+  notice. Read from memory, else from her rows without their text.
+  """
+  def envelopes(resident_id) do
+    LetterEnvelopes
+    |> Derived.fetch(resident_id, [LetterEnvelopes.key()], fn keys ->
+      Scope.resident(resident_id, fn -> LetterEnvelopes.compute(resident_id, keys, Repo) end)
+    end)
+    |> Map.get(LetterEnvelopes.key(), [])
+  end
+
+  # The whole letters of `envelopes`, in their order, each with its
+  # notice: one read by number, and none when there are none.
+  defp whole(_resident_id, []), do: []
+
+  defp whole(resident_id, envelopes) do
+    numbers = Enum.map(envelopes, & &1.number)
+
+    rows =
+      Scope.resident(resident_id, fn -> Store.house_letters_numbered(resident_id, numbers) end)
+      |> Map.new(&{&1.number, &1})
+
+    for e <- envelopes, %{} = row <- [rows[e.number]], do: %{row | noticed_as: e.noticed_as}
+  end
+
+  @doc """
   The writing turn of each of her letters among `numbers`, in one read:
   `%{number => {turn_ref, from_session}}`, a number she has no letter
   under left out.
@@ -1863,14 +1959,36 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   that run's conversation keeps one off this list.
   """
   def late_answers(resident_id, key) when is_binary(key) do
-    resident_id
-    |> letters()
-    |> Enum.filter(&late?(&1, key))
+    whole(resident_id, Enum.filter(envelopes(resident_id), &late?(&1, key)))
   end
 
-  @doc "One of her letters by number, with its notice (kumbukumbu#142); nil when none."
-  def letter(resident_id, number),
-    do: Enum.find(letters(resident_id), &(&1.number == number))
+  @doc """
+  Her letters among `numbers`, in one read, without their notices: for
+  a caller that reads their labels, seal and revision alone.
+  """
+  def letters_numbered(_resident_id, []), do: []
+
+  def letters_numbered(resident_id, numbers),
+    do: Scope.resident(resident_id, fn -> Store.house_letters_numbered(resident_id, numbers) end)
+
+  @doc """
+  One of her letters by number, whole, with its notice (kumbukumbu#142),
+  read by its key; nil when none.
+  """
+  def letter(resident_id, number) when is_integer(number) do
+    case Scope.resident(resident_id, fn -> Store.house_letter(resident_id, number) end) do
+      nil ->
+        nil
+
+      row ->
+        noticed_as =
+          Enum.find_value(envelopes(resident_id), &(&1.number == number and &1.noticed_as))
+
+        %{row | noticed_as: noticed_as}
+    end
+  end
+
+  def letter(_resident_id, _number), do: nil
 
   @doc "Whether `letter` is a late answer at `key`, not yet noticed (kumbukumbu#140, #141)."
   def late?(letter, key), do: waiting?(letter, key) and is_nil(letter.noticed_as)
@@ -1881,10 +1999,12 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   one of the four kinds as recorded at write (#140), unread for that
   key. The late answer's membership without its two conditions on the
   run's end. A read alone: it writes nothing, marks nothing read and
-  reads no title or name.
+  reads no title or name. Their envelopes (kumbukumbu#241), never their
+  words.
   """
   def waiting_answers(resident_id, key) when is_binary(key) do
-    Scope.resident(resident_id, fn -> Store.house_letters_to(key) end)
+    resident_id
+    |> envelopes()
     |> Enum.filter(&waiting?(&1, key))
   end
 
@@ -2495,7 +2615,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   def inbox(resident_id, session_key) do
     case reader(resident_id, session_key) do
       nil -> []
-      reader -> resident_id |> letters() |> Enum.filter(&unread_by?(&1, reader))
+      reader -> whole(resident_id, Enum.filter(envelopes(resident_id), &unread_by?(&1, reader)))
     end
   end
 

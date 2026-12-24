@@ -137,10 +137,18 @@ defmodule Oneiroi.Brain.WholeRecordTest do
      }}
   end
 
-  defp build(c, text \\ "garden") do
+  # Default context matches no words (kumbukumbu#236): with no vector a
+  # record reaches it by a citation in the turn's words, a supplied
+  # origin or a learned connection. The fixture's turn cites one record
+  # of each common family.
+  defp build(c), do: build(c, cite(c, expected(c)))
+
+  defp build(c, text) do
     base = Kumbukumbu.ranked_index(c.id, c.turn.session_key, nil)
     Recall.build(c.turn, c.slug, text, base, [])
   end
+
+  defp cite(c, targets), do: Enum.map_join(targets, " ", &"#{c.slug}:#{&1}")
 
   defp run(c, name, args) do
     {text, turn} =
@@ -213,7 +221,7 @@ defmodule Oneiroi.Brain.WholeRecordTest do
              Uses.from_injections([Map.put(s.injection, :label, "journal")])
 
     refute today == @row
-    refute Enum.any?(facts(c, build(c)), &(&1.target == today))
+    refute Enum.any?(facts(c, build(c, cite(c, [today | expected(c)]))), &(&1.target == today))
   end
 
   test "negative 33 a direct row open also checks current audience", c do
@@ -254,11 +262,11 @@ defmodule Oneiroi.Brain.WholeRecordTest do
     }
 
     assert {:ok, %{number: 1}} = Seshat.scene_write(c.id, args, c.actor)
-    refute "scenes/#{day}/1" in targets(build(c))
+    refute "scenes/#{day}/1" in targets(build(c, cite(c, ["scenes/#{day}/1"])))
 
     reordered = Map.merge(args, %{"day" => "2020-02-03", "summary" => "The fence in the garden"})
     assert {:ok, _} = Seshat.scene_write(c.id, reordered, c.actor)
-    refute "scenes/2020-02-03/1" in targets(build(c))
+    refute "scenes/2020-02-03/1" in targets(build(c, cite(c, ["scenes/2020-02-03/1"])))
 
     corrected =
       Map.merge(args, %{"corrects" => 1, "summary" => "garden windows", "note" => "detail"})
@@ -268,7 +276,7 @@ defmodule Oneiroi.Brain.WholeRecordTest do
     assert [%{scenes: [%{summary: "Garden fence!"}, %{corrects: 1}]}] =
              Seshat.scenes(c.id, day, day)
 
-    assert "scenes/#{day}/2" in targets(build(c, "windows"))
+    assert "scenes/#{day}/2" in targets(build(c, cite(c, ["scenes/#{day}/2"])))
   end
 
   test "positive 39 a long scene is checked against its range's words without reading them out",
@@ -309,15 +317,16 @@ defmodule Oneiroi.Brain.WholeRecordTest do
     write.("2020-03-02", "stone1 lant")
     write.("2020-03-03", "stone1 comet")
 
-    refute "scenes/2020-03-01/1" in targets(build(c, "stone1 lantern40 meadow"))
-    assert "scenes/2020-03-02/1" in targets(build(c, "lant"))
-    assert "scenes/2020-03-03/1" in targets(build(c, "comet"))
+    scenes = ~w(scenes/2020-03-01/1 scenes/2020-03-02/1 scenes/2020-03-03/1)
+    assert targets(build(c, cite(c, scenes))) == ~w(scenes/2020-03-02/1 scenes/2020-03-03/1)
 
     # One label row for the range, however many messages it spans, and
     # the check answers with keys alone: no message content leaves the
     # database on a turn.
     assert [["long-1", "long-40", _, _, false, nil, nil]] =
-             Scope.resident(c.id, fn -> Kumbukumbu.Store.scene_labels([{"long-1", "long-40"}]) end)
+             Scope.resident(c.id, fn ->
+               Kumbukumbu.Store.scene_labels(c.id, [{"long-1", "long-40"}])
+             end)
 
     checks = [
       {7, "long-1", "long-40", ["lantern40", "stone1"]},
@@ -337,7 +346,7 @@ defmodule Oneiroi.Brain.WholeRecordTest do
                c.actor
              )
 
-    rows = targets(build(c))
+    rows = targets(build(c, cite(c, ~w(position/1 position/2))))
     assert "position/2" in rows
     refute "position/1" in rows
     assert Seshat.exists(c.id, "position", "1") == :ok
@@ -361,7 +370,7 @@ defmodule Oneiroi.Brain.WholeRecordTest do
     :ok = Kumbukumbu.record_retrieval(c.id, c.key, "alias", uses, c.actor)
     assert [%{target: "wiki/gate", used: 1}] = Kumbukumbu.retrieval({:resident, c.id}, [])
     {:ok, _} = Seshat.archive(c.id, "wiki/gate.md", "retired", c.actor)
-    refute "wiki/gate" in targets(build(c))
+    refute "wiki/gate" in targets(build(c, cite(c, ["wiki/gate"])))
     assert {:ok, %{content: archived}} = Seshat.document(c.id, "archive/wiki/gate.md")
     assert archived =~ "garden flowers"
   end
@@ -410,7 +419,7 @@ defmodule Oneiroi.Brain.WholeRecordTest do
 
   test "positive 8 and 19 next self stays deliberate and retains receipts", c do
     assert {:ok, 1} = AgathosDaimon.write_self_letter(c.id, "garden future", c.actor)
-    refute "self_letter/1" in targets(build(c))
+    refute "self_letter/1" in targets(build(c, cite(c, ["self_letter/1"])))
     assert {words, [%{target: "self_letter/1", stage: "read"}]} = run(c, "self_letter_list", %{})
     assert words =~ "garden future"
     assert [] = AgathosDaimon.self_letter_receipts(c.id)
@@ -432,21 +441,55 @@ defmodule Oneiroi.Brain.WholeRecordTest do
     refute target in targets(build(%{c | turn: %{c.turn | session_key: c.key}}))
   end
 
-  test "positive 1 a hit beyond the first passage returns the relevant transcript words", c do
+  test "positive 1 a long turn is reached by its citation, never its words, and its line is bounded",
+       c do
     at = Clock.now()
     words = String.duplicate("fève ", 110) <> "nasturtiums in bloom"
     message = %{role: :assistant, content: words, sent_at: at, actor: c.actor}
     :ok = Kumbukumbu.capture(c.id, c.key, "long", at, [message], c.actor)
-    index = build(c, "nasturtiums")
-    assert targets(index) == ["transcript/#{c.key}/long"]
-    assert index.text =~ "nasturtiums in bloom"
+    target = "transcript/#{c.key}/long"
+    assert targets(build(c, "nasturtiums in bloom")) == []
+    index = build(c, cite(c, [target]))
+    assert targets(index) == [target]
+    assert index.text =~ "fève"
     assert index.tokens <= CommonRecall.limits().ranked.tokens
   end
 
-  test "negative 12 cited and lexical evidence have a single canonical return", c do
-    index = build(c, "garden #{c.slug}:bookmark/1")
+  test "default context issues no content scan over her transcript", c do
+    at = Clock.now()
+
+    for n <- 1..30 do
+      message = %{role: :user, content: "garden fence #{n}", sent_at: at, actor: c.actor}
+      :ok = Kumbukumbu.capture(c.id, c.key, "scan-#{n}", at, [message], c.actor)
+    end
+
+    {index, queries} = Oneiroi.StatementBudget.statements(fn -> build(c, "garden fence") end)
+    assert queries != []
+    refute Enum.any?(queries, &(&1 =~ ~r/ILIKE/i))
+    # Only the turns named outright are read, by their refs.
+    refute Enum.any?(
+             index.retrieval_run.candidates,
+             &String.starts_with?(&1.target, "transcript/")
+           )
+
+    assert index.common == []
+    refute function_exported?(Kumbukumbu.Store, :recall_turns, 2)
+
+    cited = build(c, cite(c, ["transcript/#{c.key}/scan-7"]))
+    assert targets(cited) == ["transcript/#{c.key}/scan-7"]
+
+    assert Enum.map(cited.retrieval_run.candidates, & &1.target)
+           |> Enum.filter(&String.starts_with?(&1, "transcript/")) == [
+             "transcript/#{c.key}/scan-7"
+           ]
+  end
+
+  test "negative 12 cited and topic evidence have a single canonical return", c do
+    topic = %{origin: "topic", target: "bookmark/1", score: 0.9, path: []}
+    turn = Map.put(c.turn, :recall_origins, [topic])
+    index = build(%{c | turn: turn}, cite(c, ["bookmark/1", "bookmark/1"]))
     assert [%{origins: origins}] = Enum.filter(index.common, &(&1.target == "bookmark/1"))
-    assert Enum.sort(Enum.map(origins, & &1.origin)) == ["cited", "similarity"]
+    assert Enum.sort(Enum.map(origins, & &1.origin)) == ["cited", "topic"]
     {_, listed} = run(c, "bookmark_list", %{})
     assert Enum.any?(listed, &(&1.target == "bookmark/1" and &1.stage == "returned"))
     :ok = Kumbukumbu.record_retrieval(c.id, c.key, "many", facts(c, index), c.actor)
@@ -458,24 +501,55 @@ defmodule Oneiroi.Brain.WholeRecordTest do
 
   test "positive 17 before and after garden rank window and budget", c do
     before = Kumbukumbu.ranked_index(c.id, c.key, nil)
+    words = build(c, "garden")
     after_ = build(c)
     assert before.included == [1]
+    # The turn's words alone, with no vector, reach nothing (kumbukumbu#236).
+    assert words.common == []
     assert Enum.sort(Enum.take(targets(after_), 8)) == Enum.sort(expected(c))
     assert after_.tokens <= CommonRecall.limits().ranked.tokens
 
     IO.puts(
-      "garden baseline #{length(before.included)} hits #{before.tokens} tokens, common #{length(after_.common)} hits #{after_.tokens} tokens"
+      "garden baseline #{length(before.included)} hits #{before.tokens} tokens, words alone #{length(words.common)} hits #{words.tokens} tokens, cited #{length(after_.common)} hits #{after_.tokens} tokens"
+    )
+  end
+
+  test "positive 17 garden by meaning: every family reached by its vectors, none by a citation",
+       c do
+    :ok = Oneiroi.Gaia.store_key(c.witness, "sk-or-test", Actor.new(:witness, c.witness))
+    {:ok, _} = Kumbukumbu.refresh_madeleine(c.id, c.actor)
+    {:ok, _} = Kumbukumbu.refresh_passages(c.id, c.actor)
+    {:ok, _} = Seshat.index(c.id, c.actor)
+    vectorless = build(c, "garden")
+    opening = Kumbukumbu.memory_query(c.id, "garden", c.actor, paragraphs: true)
+    without = Recall.assemble(c.turn, c.slug, "garden", opening, [])
+
+    {:ok, %{more: false}} =
+      Kumbukumbu.RecordChunks.refresh(c.id, Recall.embeddable(c.id), c.actor)
+
+    index = Recall.assemble(c.turn, c.slug, "garden", opening, [])
+    assert Enum.sort(targets(index)) == Enum.sort(expected(c))
+    assert index.semantic
+    assert index.tokens <= CommonRecall.limits().ranked.tokens
+    refute index.text =~ "hidden"
+    # Without the record chunks only the bookmark, the turn and the
+    # document have vectors.
+    assert Enum.sort(targets(without)) ==
+             Enum.sort(["bookmark/1", "wiki/garden", "transcript/#{c.key}/origin"])
+
+    IO.puts(
+      "garden by meaning: vectorless #{length(vectorless.common)} hits #{vectorless.tokens} tokens, without record chunks #{length(without.common)} hits #{without.tokens} tokens, with record chunks #{length(index.common)} hits #{index.tokens} tokens"
     )
   end
 
   test "negative 30 sealed sources leave no near miss, count or route", c do
-    index = build(c)
+    index = build(c, cite(c, ["letter/2" | expected(c)]))
     refute Jason.encode!(index.common ++ index.near_misses) =~ "letter/2"
     refute index.text =~ "hidden-letter"
   end
 
   test "negative 33 mixed journal rows retain independent labels", c do
-    index = build(c)
+    index = build(c, cite(c, ["journal/#{@day}/2" | expected(c)]))
     assert index.text =~ "garden water"
     refute index.text =~ "hidden-row"
     refute Jason.encode!(facts(c, index)) =~ "journal/#{@day}/2"
@@ -534,11 +608,11 @@ defmodule Oneiroi.Brain.WholeRecordTest do
     end)
 
     assert [%{returned: 1}] = Kumbukumbu.retrieval(scope, opts)
-    refute "journal/#{@day}/2" in targets(build(c))
+    refute "journal/#{@day}/2" in targets(build(c, cite(c, ["journal/#{@day}/2"])))
   end
 
   test "negative 37 denied metadata stays out of serialized evidence and counts", c do
-    uses = facts(c, build(c))
+    uses = facts(c, build(c, cite(c, ["letter/2" | expected(c)])))
     :ok = Kumbukumbu.record_retrieval(c.id, c.key, "check", uses, c.actor)
     rows = Kumbukumbu.retrieval({:account, c.witness}, [])
     refute Jason.encode!(rows) =~ "letter/2"
@@ -669,8 +743,8 @@ defmodule Oneiroi.Brain.WholeRecordTest do
     uses = Uses.from_injections([Map.put(section.injection, :label, "character")])
 
     assert for(%{stage: "returned", target: t} <- uses, do: t) == ["habit/1", "seed/1"]
-    refute "habit/1" in targets(build(c))
-    refute "seed/1" in targets(build(c))
+    refute "habit/1" in targets(build(c, cite(c, ["habit/1"])))
+    refute "seed/1" in targets(build(c, cite(c, ["seed/1"])))
     before = Ethos.habits(c.id)
     uses = Uses.from_reply("#{c.slug}:habit/1 #{c.slug}:seed/1", c.slug)
     :ok = Kumbukumbu.record_retrieval(c.id, c.key, "character", uses, c.actor)
@@ -698,11 +772,11 @@ defmodule Oneiroi.Brain.WholeRecordTest do
       })
 
     assert [%{state: "graduated", graduated_to_id: ^path}] = Ethos.seeds(c.id)
-    doc = Enum.find(build(c).common, &(&1.target == path))
+    doc = Enum.find(build(c, cite(c, [path])).common, &(&1.target == path))
     assert %{origin: "authored", target: @scene, path: []} in doc.origins
     assert %{origin: "people", person: "Jo", source: @scene, path: []} in doc.origins
     {:ok, _} = Seshat.Nouns.write(c.id, %{"op" => "retire", "noun" => path}, c.actor)
-    refute path in targets(build(c))
+    refute path in targets(build(c, cite(c, [path])))
   end
 
   test "positive 11 structured people survive as provenance without a prose inference", c do
@@ -772,7 +846,7 @@ defmodule Oneiroi.Brain.WholeRecordTest do
     assert Enum.all?(live, &match?(%{carried: 1, considered: 0, returned: 0, used: 0}, &1))
   end
 
-  test "positive 34 lexical selection and deliberate reads need no semantic leg", c do
+  test "positive 34 cited selection and deliberate reads need no semantic leg", c do
     refute build(c).semantic
     assert Tools.run("library_read", Jason.encode!(%{path: @path}), c.turn) =~ "garden flowers"
 
@@ -794,9 +868,9 @@ defmodule Oneiroi.Brain.WholeRecordTest do
     assert content =~ "garden roses"
     {:ok, _} = Seshat.write(c.id, "scratch/note.md", "garden draft", c.actor)
     {:ok, _} = Seshat.classify(c.id, "scratch/note.md", nil, nil, "common", c.actor)
-    assert "scratch/note" in targets(build(c))
+    assert "scratch/note" in targets(build(c, cite(c, ["scratch/note"])))
     assert :ok = Seshat.remove(c.id, "scratch/note.md", c.actor)
-    refute build(c).text =~ "garden draft"
+    refute build(c, cite(c, ["scratch/note"])).text =~ "garden draft"
   end
 
   test "positive 44 workspace alias keeps one source, score and shared measurement", c do
@@ -1018,7 +1092,7 @@ defmodule Oneiroi.Brain.WholeRecordTest do
     reads =
       for name <- names do
         path = "#{c.slug}:#{name}"
-        refute name in targets(build(c))
+        refute name in targets(build(c, cite(c, [name])))
 
         assert {_, [%{stage: "read", target: ^name} = read]} =
                  run(c, "library_read", %{path: path})

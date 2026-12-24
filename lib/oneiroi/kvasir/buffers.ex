@@ -14,6 +14,7 @@ defmodule Oneiroi.Kvasir.Buffers do
   """
 
   import Ecto.Query, only: [from: 2]
+  import Oneiroi.Scope, only: [tenant: 0]
 
   alias Oneiroi.Kvasir.Canonical
   alias Oneiroi.Kvasir.Error
@@ -74,6 +75,7 @@ defmodule Oneiroi.Kvasir.Buffers do
     case Scope.resident(resident_id, fn ->
            Repo.one(
              from(b in "kvasir_buffer",
+               where: ^tenant(),
                where: b.buffer_id == ^buffer_id,
                select: b.content_digest
              )
@@ -109,6 +111,7 @@ defmodule Oneiroi.Kvasir.Buffers do
     Scope.resident(resident_id, fn ->
       Repo.one(
         from(b in "kvasir_buffer",
+          where: ^tenant(),
           where: b.buffer_id == ^buffer_id,
           select: %{ciphertext: b.ciphertext, iv: b.iv, tag: b.tag, digest: b.content_digest}
         )
@@ -125,7 +128,9 @@ defmodule Oneiroi.Kvasir.Buffers do
     :ok = KeyStore.destroy(buffer_id)
 
     Scope.resident(resident_id, fn ->
-      Repo.delete_all(from(b in "kvasir_buffer", where: b.buffer_id == ^buffer_id))
+      Repo.delete_all(
+        from(b in "kvasir_buffer", where: ^tenant(), where: b.buffer_id == ^buffer_id)
+      )
     end)
 
     :ok
@@ -138,6 +143,7 @@ defmodule Oneiroi.Kvasir.Buffers do
   defp do_expired(now) do
     Scope.platform(fn ->
       Repo.all(
+        # oneiroi:allow tenant_predicate: the reaper's sweep over every resident's buffers
         from(b in "kvasir_buffer",
           where: b.expires_at <= ^now,
           select: {type(b.resident_id, :binary_id), b.buffer_id},
@@ -156,6 +162,7 @@ defmodule Oneiroi.Kvasir.Buffers do
   def keyless do
     Scope.platform(fn ->
       Repo.all(
+        # oneiroi:allow tenant_predicate: the reaper's sweep over every resident's buffers
         from(b in "kvasir_buffer",
           select: {type(b.resident_id, :binary_id), b.buffer_id},
           limit: 5_000

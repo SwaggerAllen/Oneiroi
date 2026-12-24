@@ -35,6 +35,10 @@ config :oneiroi,
           "APSU_POOL_SIZE" => "40",
           "APSU_EVENT_STORE_POOL_SIZE" => "10",
           "APSU_CLOCK" => "fake",
+          # Derived state's memory layer off for the suite (apsu#79), so a
+          # held copy can never hide a missing fold; its own tests turn
+          # it on through configure/1.
+          "APSU_DERIVED_CACHE_BYTES" => "0",
           # Rounds are drawn from the resident's id, which every test mints
           # anew, so a tick in any test could land on one: off for the
           # suite, and the rounds' own tests pass their window (sunna#29).

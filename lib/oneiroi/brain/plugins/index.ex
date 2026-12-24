@@ -22,20 +22,17 @@ defmodule Oneiroi.Brain.Plugins.Index do
 
   @impl Oneiroi.Brain.Plugin
   def sections(%{mode: :preview} = turn, %{index: index, text: text}) do
-    count = length(Paragraphs.split(text))
-    unit = if count == 1, do: "paragraph", else: "paragraphs"
+    reason = preview_reason(Map.get(turn, :recall), length(Paragraphs.split(text)))
 
     sections(Map.delete(turn, :mode), %{index: index})
-    |> Enum.map(fn section ->
-      put_in(section.injection.reason, "#{count} #{unit}, queried at the turn")
-    end)
+    |> Enum.map(fn section -> put_in(section.injection.reason, reason) end)
   end
 
   def sections(_turn, %{index: %{common: common} = index}) do
     semantic =
       if index.semantic,
         do: "with existing vectors",
-        else: "lexical/direct only, semantic unavailable"
+        else: "direct only, semantic unavailable"
 
     reason =
       "Common recall (#{semantic}): #{index.considered} considered, #{length(common)} returned, #{index.tokens} tokens"
@@ -141,5 +138,16 @@ defmodule Oneiroi.Brain.Plugins.Index do
         text: m.line
       }
     end)
+  end
+
+  # What the preview says of the turn's recall text (kumbukumbu#249,
+  # brain#41): whose words it is and how many paragraphs it queries.
+  defp preview_reason(:none, _count),
+    do: "Recall text: none, the opening is the platform's own wording; recalled by recency"
+
+  defp preview_reason(recall, count) do
+    words = if is_binary(recall), do: "the opening's own part", else: "the opening's words, whole"
+    unit = if count == 1, do: "paragraph", else: "paragraphs"
+    "Recall text: #{words}; #{count} #{unit}, queried at the turn"
   end
 end
