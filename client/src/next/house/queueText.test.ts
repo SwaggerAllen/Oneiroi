@@ -28,6 +28,7 @@ const card = (over: Partial<QueueCard> = {}): QueueCard => ({
   optional: false,
   throwback: '3.1',
   scheduled_checkin: false,
+  session: false,
   task_waits: [],
   order: { entry: 0, batch_place: null, open: true, layer: 1, position: 0 },
   explanation: 'backlog #1 · layer 2',

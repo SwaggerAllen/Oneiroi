@@ -47,7 +47,6 @@ defmodule Oneiroi.Sunna.Sessions do
   alias Oneiroi.Sunna.QueueTemplates
   alias Oneiroi.Sunna.Store
   alias Oneiroi.Sunna.TaskMoves
-  alias Oneiroi.Sunna.TaskRouter
   alias Oneiroi.Sunna.WorkDecision
 
   @project "sessions"
@@ -310,7 +309,7 @@ defmodule Oneiroi.Sunna.Sessions do
   def count_turn(h, task, act, run_id, turn) do
     case QueueReads.task(h, task) do
       %{task: %{session: %{"turns" => ceiling}}} ->
-        case TaskRouter.dispatch_sited(%C.CountSessionTurn{
+        case TaskMoves.dispatch_move(%C.CountSessionTurn{
                actor: @line,
                at: Clock.now(),
                id: h,
@@ -335,7 +334,7 @@ defmodule Oneiroi.Sunna.Sessions do
 
   @doc "A call recorded on its session's task, once by its key (brain#225, seshat#194)."
   def record_call(h, task, act, key, entry) do
-    TaskRouter.dispatch_sited(%C.RecordSessionCall{
+    TaskMoves.dispatch_move(%C.RecordSessionCall{
       actor: @actor,
       at: Clock.now(),
       id: h,
@@ -434,7 +433,7 @@ defmodule Oneiroi.Sunna.Sessions do
          %{} = e <- Enum.find(s["ended"] || [], &(&1["event"] == ended)),
          "resident:" <> resident_id <- t.owner,
          {:ok, to, number} <- deliver(resident_id, s, letter_text(h, t, s, e)) do
-      TaskRouter.dispatch_sited(%C.RecordSessionLetter{
+      TaskMoves.dispatch_move(%C.RecordSessionLetter{
         actor: @actor,
         at: Clock.now(),
         id: h,

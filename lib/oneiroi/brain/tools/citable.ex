@@ -241,6 +241,7 @@ defmodule Oneiroi.Brain.Tools.Citable do
       decision: ~w(title)
     ],
     {"research", "ask"} => [question: ~w(question)],
+    {"session", "fire"} => [decision: ~w(outcome prompt)],
     {"rounds", "extend"} => [note: ~w(note)],
     {"scene", "write"} => [
       name: ~w(day from_time from_turn to_time to_turn),

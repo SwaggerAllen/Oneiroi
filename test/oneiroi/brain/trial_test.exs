@@ -532,7 +532,9 @@ defmodule Oneiroi.Brain.TrialTest do
     # Her prefix (agathos-daimon#50): answered as it would be, nothing retired.
     {"identity_file_retire", %{file: "GOALS.md", note: "migrated"}},
     # Her react on a house post (brain#190): answered, numbered, nothing kept.
-    {"household_react", %{thread: "2026-10-26-herons", post: "trunk", glyph: "🌿"}}
+    {"household_react", %{thread: "2026-10-26-herons", post: "trunk", glyph: "🌿"}},
+    # A delegated session's fire (brain#223): answered as it would be, nothing opened.
+    {"session_fire", %{outcome: "A note.", scope: ["scratch/a.md"], prompt: "Write it."}}
   ]
 
   defp calls(tools) do

@@ -284,6 +284,11 @@ defmodule OneiroiWeb.QueueJSON do
           type: :boolean,
           description: "Whether the check-in schedule starts this activity."
         },
+        session: %Schema{
+          type: :boolean,
+          description:
+            "Whether it is a delegated session's step (sunna#264), first in the one order when ready (sunna#265)."
+        },
         retired_labels: %Schema{type: :array, items: %Schema{type: :string}},
         labels: %Schema{type: :array, items: %Schema{type: :string}},
         mark: mark(),

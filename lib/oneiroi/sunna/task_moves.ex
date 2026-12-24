@@ -23,7 +23,11 @@ defmodule Oneiroi.Sunna.TaskMoves do
     C.EndListen,
     C.AddQuestion,
     C.NoticeWitness,
-    C.ClearTaskWait
+    C.ClearTaskWait,
+    # A delegated session's own counts and records (sunna#267, brain#225).
+    C.CountSessionTurn,
+    C.RecordSessionCall,
+    C.RecordSessionLetter
   ]
 
   # SetTaskWait locks before reading waits and OpenTask before numbering,
