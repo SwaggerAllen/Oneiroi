@@ -25,11 +25,14 @@ defmodule Oneiroi.Apsu.Nearest do
   is read again exactly, so the index never answers fewer rows than the
   exact read would.
 
-  Every read through it plans its statements for their own values, never
-  a connection's cached generic plan (kumbukumbu#248), and names the path
-  it took, `approximate` or `exact`, on the process's log metadata
-  while its statements run (apsu#84), so a span row's statements say
-  which; both are put back after.
+  Every read through it names the path it took, `approximate` or
+  `exact`, on the process's log metadata while its statements run
+  (apsu#84), so a span row's statements say which. Every read under its
+  bound (`timed/2`, `bounded/1`) or through the index (`scanning/2`)
+  plans its statements for their own values, never a connection's cached
+  generic plan (kumbukumbu#248), set in the same statement as the read's
+  other settings, so it costs no statement of its own. Both are put back
+  after.
 
   `bounded/2` runs a read on a turn's path under
   `APSU_NEAREST_TIMEOUT_MS` a statement: past it the read answers
@@ -76,7 +79,7 @@ defmodule Oneiroi.Apsu.Nearest do
     end
   end
 
-  defp exact(read), do: with_settings([@custom], fn -> path(false, fn -> read.(false) end) end)
+  defp exact(read), do: path(false, fn -> read.(false) end)
 
   @doc """
   Runs `fun` with the path its statements take, `approximate` when

@@ -997,6 +997,10 @@ defmodule Oneiroi.Apsu.NearestTest do
       :persistent_term.put({Nearest, name}, true)
 
       Scope.platform(fn ->
+        # pgvector's own default (off before 1.0, strict_order from it).
+        %{rows: [[before]]} =
+          Repo.query!("SELECT coalesce(current_setting('hnsw.iterative_scan', true), 'off')")
+
         assert Nearest.nearest(name, 1, read) == [:near]
         # Short of its limit: read again exactly.
         assert Nearest.nearest(name, 2, read) == [:exact, :exact]
@@ -1004,7 +1008,7 @@ defmodule Oneiroi.Apsu.NearestTest do
         assert Nearest.nearest(name, 1, read, set: 3) == [:exact, :exact]
         assert Nearest.nearest(name, 1, read, set: 10_000) == [:near]
         # The scan's settings are put back after.
-        assert %{rows: [["off"]]} =
+        assert %{rows: [[^before]]} =
                  Repo.query!(
                    "SELECT coalesce(current_setting('hnsw.iterative_scan', true), 'off')"
                  )
