@@ -128,20 +128,25 @@ defmodule Oneiroi.Kumbukumbu.Passages do
     within =
       Conversations.within(resident_id, session_key, Keyword.get(opts, :across_domains) == true)
 
-    if String.trim(text) == "" do
-      {:ok, [], :exact}
-    else
-      with {:ok, [vector]} <- embed(resident_id, model, [text], actor) do
-        Scope.resident(resident_id, fn ->
-          read(
-            {Pgvector.new(vector), model, within, limit},
-            Keyword.drop(opts, [:across_domains, :approximate]),
-            Keyword.get(opts, :approximate) == true
-          )
-        end)
-      end
-    end
+    if String.trim(text) == "",
+      do: {:ok, [], :exact},
+      else:
+        searched(
+          resident_id,
+          embed(resident_id, model, [text], actor),
+          {model, within, limit},
+          opts
+        )
   end
+
+  defp searched(resident_id, {:ok, [vector]}, {model, within, limit}, opts) do
+    query = {Pgvector.new(vector), model, within, limit}
+    asked? = Keyword.get(opts, :approximate) == true
+    opts = Keyword.drop(opts, [:across_domains, :approximate])
+    Scope.resident(resident_id, fn -> read(query, opts, asked?) end)
+  end
+
+  defp searched(_resident_id, failed, _query, _opts), do: failed
 
   # A search she asks for should find the best match, so it reads
   # exactly, under its own bound (kumbukumbu#245, apsu#83). Past it, or
@@ -160,26 +165,22 @@ defmodule Oneiroi.Kumbukumbu.Passages do
   defp exact({vector, model, within, limit}, opts),
     do: bounded(fn -> Store.nearest_passages(vector, model, within, limit, opts) end)
 
-  defp approximate({vector, model, within, limit}, opts) do
+  defp approximate(query, opts) do
     case Store.passage_index_status() do
-      :usable ->
-        fetch = limit * Config.fetch!(:kumbukumbu, :passage_overfetch)
-
-        fn ->
-          Nearest.scanning(fetch, fn ->
-            Store.nearest_passages(vector, model, within, limit, [approximate: true] ++ opts)
-          end)
-        end
-        |> bounded()
-        |> case do
-          {:ok, rows} -> {:ok, rows, :approximate}
-          {:error, _} = timed_out -> timed_out
-        end
-
-      status ->
-        {:error, unusable(status)}
+      :usable -> query |> scanned(opts) |> tagged()
+      status -> {:error, unusable(status)}
     end
   end
+
+  defp scanned({vector, model, within, limit}, opts) do
+    fetch = limit * Config.fetch!(:kumbukumbu, :passage_overfetch)
+    opts = [approximate: true] ++ opts
+    scan = fn -> Store.nearest_passages(vector, model, within, limit, opts) end
+    bounded(fn -> Nearest.scanning(fetch, scan) end)
+  end
+
+  defp tagged({:ok, rows}), do: {:ok, rows, :approximate}
+  defp tagged({:error, _} = timed_out), do: timed_out
 
   defp unusable(:unbuilt),
     do: Error.new(:kumbukumbu_search_index_unbuilt, :kumbukumbu_search_index_unbuilt)

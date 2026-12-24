@@ -6,7 +6,8 @@ defmodule Oneiroi.Apsu.Nearest do
   joins and doors after, on the candidates alone.
 
   A read written to it gives `nearest/4` a function of one flag: with
-  `true` it takes its candidates in the index's order (`distance/2`,
+  `true` it takes its candidates in the index's order
+  (`Oneiroi.Apsu.Nearest.Order.distance/2`,
   the vectors at half precision) and a bounded count of them; with
   `false` it computes every distance exactly. Either way the rows it
   answers are put in order by their exact distances and the read's own
@@ -48,21 +49,6 @@ defmodule Oneiroi.Apsu.Nearest do
   @margin 2
 
   @doc """
-  The order of a background vector index (apsu#83): the cosine distance
-  of the vectors at half precision, the expression every one is built
-  on, so a query ordering by it reads the index.
-  """
-  defmacro distance(field, vector) do
-    quote do
-      fragment(
-        "(?::halfvec(1536)) <=> ((?::vector)::halfvec(1536))",
-        unquote(field),
-        unquote(vector)
-      )
-    end
-  end
-
-  @doc """
   The rows `read` answers, through the index `index` where it may be
   used (apsu#83): `read.(true)` takes the index's candidates, `read.(false)`
   the exact ones; a read through it answering fewer than `limit` rows is
@@ -83,7 +69,8 @@ defmodule Oneiroi.Apsu.Nearest do
   @doc """
   `query`, a read's candidates from its embedding table (its first
   binding, with an `embedding` column), as `nearest/4` hands it the
-  flag: through the index, ordered by its expression (`distance/2`) and
+  flag: through the index, ordered by its expression
+  (`Oneiroi.Apsu.Nearest.Order.distance/2`) and
   bounded by `fetch/1`; exactly, as it is, every distance computed.
   """
   @spec candidates(Ecto.Query.t(), Pgvector.t() | [float()], pos_integer(), boolean()) ::

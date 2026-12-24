@@ -10,7 +10,7 @@ defmodule Oneiroi.Apsu.BackgroundIndexes do
   least pgvector it needs, if any, and the decision it serves. Every
   embedding column has one (apsu#83, the `vector_index` audit check),
   each on the vectors at half precision under cosine distance, the
-  expression `Oneiroi.Apsu.Nearest.distance/2` orders by. A reader of
+  expression `Oneiroi.Apsu.Nearest.Order.distance/2` orders by. A reader of
   one uses it only once it is present and valid (`Nearest.usable?/1`,
   forgotten when the index is built so it reads again), and reads
   without it until then.

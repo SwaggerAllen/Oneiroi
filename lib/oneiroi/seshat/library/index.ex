@@ -157,16 +157,19 @@ defmodule Oneiroi.Seshat.Index do
     model = Config.fetch!(:seshat, :embedding_model)
 
     if docs != [] and model == Config.fetch!(:kumbukumbu, :embedding_model),
-      do:
-        Scope.resident(id, fn ->
-          Nearest.bounded(
-            fn -> Store.admitted_chunks(vector, model, docs, limit) end,
-            [],
-            "recall's document chunk read"
-          )
-        end),
+      do: Scope.resident(id, fn -> admitted_read(vector, model, docs, limit) end),
       else: []
   end
+
+  # Bounded (apsu#83): past APSU_NEAREST_TIMEOUT_MS the turn goes on
+  # without its document chunks.
+  defp admitted_read(vector, model, docs, limit),
+    do:
+      Nearest.bounded(
+        fn -> Store.admitted_chunks(vector, model, docs, limit) end,
+        [],
+        "recall's document chunk read"
+      )
 
   # Force a fresh embedding of the selected files even when their bytes
   # already match. The annotation policy changed what goes into a chunk.

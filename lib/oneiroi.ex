@@ -88,6 +88,7 @@ defmodule Oneiroi do
       Apsu.HealthPlug,
       Apsu.Jobs,
       Apsu.Nearest,
+      Apsu.Nearest.Order,
       Apsu.Notices,
       Apsu.Ops,
       Apsu.PubSub,

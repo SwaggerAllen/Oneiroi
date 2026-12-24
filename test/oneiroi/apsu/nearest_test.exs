@@ -14,12 +14,15 @@ defmodule Oneiroi.Apsu.NearestTest do
   import Pgvector.Ecto.Query, only: [cosine_distance: 2]
 
   alias Ecto.Adapters.SQL.Sandbox
-  alias Oneiroi.{Actor, Config, Fixtures, Kumbukumbu, Repo, Scope}
+  alias Oneiroi.{Actor, Config, Fixtures, Gaia, Kumbukumbu, Repo, Scope}
   alias Oneiroi.Apsu.{BackgroundIndexes, Nearest}
+  alias Oneiroi.Brain.Tools
   alias Oneiroi.Ethos.Store, as: Ethos
+  alias Oneiroi.Kumbukumbu.RecordChunks
   alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Kumbukumbu.Store.{Bookmark, Message, Passage, RecordChunk, Session, Vector}
   alias Oneiroi.Repo.Migrator
+  alias Oneiroi.Seshat.Index, as: Library
   alias Oneiroi.Seshat.Store, as: Seshat
   alias Oneiroi.Seshat.Store.{Chunk, Document}
 
@@ -542,22 +545,7 @@ defmodule Oneiroi.Apsu.NearestTest do
             domain_person: if(domain, do: "someone")
           }
 
-          parts =
-            for {angle, part} <- Enum.with_index(angles),
-                do: %{
-                  resident_id: c.id,
-                  session_key: key,
-                  sent_at: sent,
-                  hash: "h#{n}",
-                  part: part,
-                  turn_ref: "t#{n}",
-                  role: role,
-                  text: "h#{n}/#{part}",
-                  model: c.model,
-                  paragraph: part == 0,
-                  embedding: at(angle),
-                  at: sent
-                }
+          parts = passage_parts(c, {key, sent, n, role}, angles)
 
           {message, parts}
         end)
@@ -585,6 +573,41 @@ defmodule Oneiroi.Apsu.NearestTest do
         }
       ])
     end)
+  end
+
+  # A message's passages, one an angle; its first a paragraph passage.
+  defp old_within(query, :any), do: query
+  defp old_within(query, {:domain, nil}), do: from([_p, m] in query, where: is_nil(m.domain))
+
+  defp old_witness(query, true),
+    do:
+      from([_p, m] in query,
+        join: s in Session,
+        on: s.resident_id == m.resident_id and s.key == m.session_key,
+        where: (s.private == false or s.shared == true) and m.sealed == false
+      )
+
+  defp old_witness(query, _), do: query
+
+  defp old_role(query, nil), do: query
+  defp old_role(query, role), do: from([p, _m] in query, where: p.role == ^role)
+
+  defp passage_parts(c, {key, sent, n, role}, angles) do
+    for {angle, part} <- Enum.with_index(angles),
+        do: %{
+          resident_id: c.id,
+          session_key: key,
+          sent_at: sent,
+          hash: "h#{n}",
+          part: part,
+          turn_ref: "t#{n}",
+          role: role,
+          text: "h#{n}/#{part}",
+          model: c.model,
+          paragraph: part == 0,
+          embedding: at(angle),
+          at: sent
+        }
   end
 
   # The search before kumbukumbu#245 (the model named, which it was not),
@@ -617,26 +640,11 @@ defmodule Oneiroi.Apsu.NearestTest do
           }
         )
 
-      query =
-        case within do
-          :any -> query
-          {:domain, nil} -> from([_p, m] in query, where: is_nil(m.domain))
-        end
-
-      query =
-        if opts[:witness],
-          do:
-            from([_p, m] in query,
-              join: s in Session,
-              on: s.resident_id == m.resident_id and s.key == m.session_key,
-              where: (s.private == false or s.shared == true) and m.sealed == false
-            ),
-          else: query
-
-      query =
-        if opts[:role], do: from([p, _m] in query, where: p.role == ^opts[:role]), else: query
-
-      Repo.all(query)
+      query
+      |> old_within(within)
+      |> old_witness(opts[:witness])
+      |> old_role(opts[:role])
+      |> Repo.all()
     end)
   end
 
@@ -678,7 +686,7 @@ defmodule Oneiroi.Apsu.NearestTest do
       drop_ours()
       actor = Actor.new(:resident, c.id, "fake/model")
       user = Actor.new(:witness, c.witness)
-      :ok = Oneiroi.Gaia.store_key(c.witness, "sk-or-test", user)
+      :ok = Gaia.store_key(c.witness, "sk-or-test", user)
       configure(%{{:kumbukumbu, :search_timeout_ms} => 400})
       {:ok, actor: actor, iterative: Nearest.iterative_scans?(pgvector())}
     end
@@ -758,13 +766,13 @@ defmodule Oneiroi.Apsu.NearestTest do
 
   test "the tool says how its meaning leg was read, and names the check that refused it", c do
     actor = Actor.new(:resident, c.id, "fake/model")
-    :ok = Oneiroi.Gaia.store_key(c.witness, "sk-or-test", Actor.new(:witness, c.witness))
+    :ok = Gaia.store_key(c.witness, "sk-or-test", Actor.new(:witness, c.witness))
     turn = %{resident_id: c.id, session_key: nil, turn_ref: "t-live", resident: actor}
     asked = ~s({"q":"beta","by":"meaning","approximate":true})
     iterative = Nearest.iterative_scans?(pgvector())
     drop_ours()
 
-    refused = Oneiroi.Brain.Tools.run("transcript_search", asked, turn)
+    refused = Tools.run("transcript_search", asked, turn)
     assert refused =~ "Not searched by meaning"
 
     assert refused =~
@@ -773,12 +781,12 @@ defmodule Oneiroi.Apsu.NearestTest do
                else: "kumbukumbu_search_index_unsupported"
              )
 
-    exact = Oneiroi.Brain.Tools.run("transcript_search", ~s({"q":"beta","by":"meaning"}), turn)
+    exact = Tools.run("transcript_search", ~s({"q":"beta","by":"meaning"}), turn)
     refute exact =~ "Approximate"
 
     if iterative do
       assert [{_, :built}] = elem(BackgroundIndexes.build(passage_index()), 1)
-      assert Oneiroi.Brain.Tools.run("transcript_search", asked, turn) =~ "Approximate, as asked"
+      assert Tools.run("transcript_search", asked, turn) =~ "Approximate, as asked"
     end
   end
 
@@ -824,9 +832,9 @@ defmodule Oneiroi.Apsu.NearestTest do
 
     for {table, what, read} <- [
           {"kumbukumbu_record_chunk", "recall's record chunk read",
-           fn -> Kumbukumbu.RecordChunks.nearest(c.id, query(), records, 5) end},
+           fn -> RecordChunks.nearest(c.id, query(), records, 5) end},
           {"seshat_chunk", "recall's document chunk read",
-           fn -> Oneiroi.Seshat.Index.admitted_chunks(c.id, query(), docs, 5) end}
+           fn -> Library.admitted_chunks(c.id, query(), docs, 5) end}
         ] do
       release = lock(table)
 

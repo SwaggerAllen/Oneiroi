@@ -17,7 +17,7 @@ defmodule Oneiroi.Apsu.Policies.VectorIndex do
     which no index serves, where a read the turn makes by itself orders
     its candidates by the index's expression (`Oneiroi.Apsu.Nearest`);
     and a `from/2` that joins and orders by any vector distance (the
-    exact one, `Nearest.distance` or a fragment with pgvector's `<=>`):
+    exact one, `Nearest.Order.distance` or a fragment with pgvector's `<=>`):
     the nearest are taken from the embedding table alone first, the joins
     after.
 
@@ -159,7 +159,7 @@ defmodule Oneiroi.Apsu.Policies.VectorIndex do
         [Keyword.get(meta, :line, 0)]
 
       {{:., _, [{:__aliases__, _, parts}, :distance]}, meta, _args} when is_list(parts) ->
-        if List.last(parts) == :Nearest, do: [Keyword.get(meta, :line, 0)], else: []
+        if List.last(parts) in [:Nearest, :Order], do: [Keyword.get(meta, :line, 0)], else: []
 
       {:fragment, meta, [sql | _]} when is_binary(sql) ->
         if String.contains?(sql, "<=>"), do: [Keyword.get(meta, :line, 0)], else: []

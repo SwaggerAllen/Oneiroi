@@ -751,18 +751,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
       Scope.resident(resident_id, fn ->
         nearest =
           Nearest.bounded(
-            fn ->
-              if numbers do
-                Store.admitted_vectors(
-                  vector,
-                  Map.keys(by_number),
-                  Config.fetch!(:kumbukumbu, :embedding_model),
-                  considered
-                )
-              else
-                Store.nearest_vectors(vector, "bookmark", considered * 3)
-              end
-            end,
+            fn -> bookmark_read(numbers, vector, by_number, considered) end,
             [],
             "the ranked index's bookmark read"
           )
@@ -886,6 +875,20 @@ defmodule Oneiroi.Kumbukumbu.Memories do
 
   defp available_vector?(hit, admitted),
     do: is_number(hit.distance) and Map.has_key?(admitted, hit.number)
+
+  # The ranked index's nearest bookmarks: of the admitted numbers, or of
+  # every one, three times over (apsu#83).
+  defp bookmark_read(numbers, vector, _by_number, considered) when numbers in [nil, false],
+    do: Store.nearest_vectors(vector, "bookmark", considered * 3)
+
+  defp bookmark_read(_numbers, vector, by_number, considered),
+    do:
+      Store.admitted_vectors(
+        vector,
+        Map.keys(by_number),
+        Config.fetch!(:kumbukumbu, :embedding_model),
+        considered
+      )
 
   defp door_pool(numbers, held, admitted, vector, lines, nearest) do
     if numbers && map_size(held) > 0 do

@@ -62,10 +62,10 @@ defmodule Oneiroi.Apsu.Policies.VectorIndexTest do
   test "a read ordered by the index's expression on its table alone is no problem", ctx do
     code(ctx.dir, """
     defmodule Q do
-      require Oneiroi.Apsu.Nearest
+      require Oneiroi.Apsu.Nearest.Order
       alias Oneiroi.Apsu.Nearest
 
-      def a(v), do: from(c in Chunk, where: c.resident_id == ^1, order_by: Nearest.distance(c.embedding, ^v), limit: 10)
+      def a(v), do: from(c in Chunk, where: c.resident_id == ^1, order_by: Nearest.Order.distance(c.embedding, ^v), limit: 10)
       def b(q), do: from(c in subquery(q), join: d in Doc, on: d.path == c.path, order_by: [c.distance, c.ordinal])
     end
     """)
@@ -85,7 +85,7 @@ defmodule Oneiroi.Apsu.Policies.VectorIndexTest do
           from(c in Chunk,
             join: d in Doc,
             on: d.path == c.path,
-            order_by: Nearest.distance(c.embedding, ^v)
+            order_by: Nearest.Order.distance(c.embedding, ^v)
           )
 
       def c(v),

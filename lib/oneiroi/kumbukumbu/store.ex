@@ -18,10 +18,12 @@ defmodule Oneiroi.Kumbukumbu.Store do
   import Pgvector.Ecto.Query, only: [cosine_distance: 2]
 
   alias Oneiroi.Apsu.Nearest
-  require Nearest
+  alias Oneiroi.Apsu.Nearest.Order
+  require Order
 
   alias Oneiroi.Kumbukumbu.Conversation
   alias Oneiroi.Kumbukumbu.EdgeTables
+  alias Oneiroi.Kumbukumbu.Error
 
   # The schemas, one file an aggregate under `store/` (the no-impact
   # brief's E5); the queries over them stay here.
@@ -1791,7 +1793,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
     nearest =
       from(p in search_base(q, cursor),
         where: p.paragraph,
-        order_by: Nearest.distance(p.embedding, ^q.vector),
+        order_by: Order.distance(p.embedding, ^q.vector),
         limit: ^fetch
       )
 
@@ -2548,7 +2550,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
   # transaction is usable after.
   def canceled(fun) do
     Nearest.canceled(fun, fn e ->
-      Oneiroi.Kumbukumbu.Error.caught(
+      Error.caught(
         :kumbukumbu_passages_timed_out,
         :kumbukumbu_passage_read_timeout,
         e
@@ -2610,11 +2612,11 @@ defmodule Oneiroi.Kumbukumbu.Store do
 
     nearest =
       if approximate,
-        do: from(p in base, order_by: Nearest.distance(p.embedding, ^vector)),
+        do: from(p in base, order_by: Order.distance(p.embedding, ^vector)),
         else:
           from(p in base,
             order_by: [
-              # oneiroi:allow vector_index recall's read where its index cannot be used (unbuilt, invalid, old pgvector) is exact (kumbukumbu#244)
+              # oneiroi:allow vector_index recall reads exactly where its index cannot be used (kumbukumbu#244)
               cosine_distance(p.embedding, ^vector),
               p.session_key,
               p.sent_at,
