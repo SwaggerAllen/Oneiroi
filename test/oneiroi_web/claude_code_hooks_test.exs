@@ -561,7 +561,7 @@ defmodule OneiroiWeb.ClaudeCodeHooksTest do
     # A letter waiting wakes it: exit 2, the number and sender, no words.
     {out, 2} = watch(ctx, stop, [])
     assert out =~ "A house letter waits for this conversation: ##{first} from witness."
-    assert out =~ "letter_send with in_reply_to"
+    assert out =~ ~s|letter (action: "send") with in_reply_to|
     refute out =~ "secret words"
     refute out =~ ctx.token
 

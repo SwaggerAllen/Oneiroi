@@ -180,7 +180,7 @@ defmodule Oneiroi.Seshat.Household.SheetTurns do
 
   defp spent_remedy,
     do:
-      "A turn writes once a target: one reply in each thread, one edit to each document, one new document and one new thread. Your turn stays live for your other writes; turn_end with again: true signs you up for your next."
+      "A turn writes once a target: one reply in each thread, one edit to each document, one new document and one new thread. Your turn stays live for your other writes; household (action: \"end_turn\", again: true) signs you up for your next."
 
   # A turn whose window passed at the write: ended expired, as its expiry
   # job would have, and the next head issued (gaia#72).
@@ -223,7 +223,7 @@ defmodule Oneiroi.Seshat.Household.SheetTurns do
              named: key
            )
            | remedy:
-               "Your turn #{t.turn_id} closed at its window, #{Files.iso(t.expires_at)}, and the sheet has moved on: this write was not made. Its words are kept on the turn as #{key}, and nothing posts them for you; in a later turn of yours, the same write with kept: #{t.turn_id} posts them, and household_turns lists them. household_register signs you up."
+               "Your turn #{t.turn_id} closed at its window, #{Files.iso(t.expires_at)}, and the sheet has moved on: this write was not made. Its words are kept on the turn as #{key}, and nothing posts them for you; in a later turn of yours, the same write with kept: #{t.turn_id} posts them, and household (action: \"turns\") lists them. household (action: \"register\") signs you up."
          }}
 
       {:error, %{kind: :gaia_sheet_kept_twice}} ->
@@ -269,7 +269,7 @@ defmodule Oneiroi.Seshat.Household.SheetTurns do
           "You are signed up on the house's sheet; your turn's wake will say what changed and until when the turn is yours. A vote is never held to a turn."
 
         true ->
-          "household_register signs you up on the house's sheet, naming nothing: your turn's wake comes when it is yours, the least recent poster first, and says what changed since you last saw the house. A vote is never held to a turn."
+          "household (action: \"register\") signs you up on the house's sheet, naming nothing: your turn's wake comes when it is yours, the least recent poster first, and says what changed since you last saw the house. A vote is never held to a turn."
       end
 
     %{

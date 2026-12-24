@@ -226,11 +226,12 @@ defmodule Oneiroi.Janus.Steps.Judging do
   defp questions_to_judge(1), do: "1 question to judge"
   defp questions_to_judge(n), do: "#{n} questions to judge"
 
-  defp judge_note(%{id: resident_id, name: name, to: judge} = ctx) do
+  @doc false
+  def judge_note(%{id: resident_id, name: name, to: judge} = ctx) do
     %{units: units, left: left, nudge: nudge} = ctx
     hers? = judge == resident_id
     whose = if hers?, do: "your succession", else: "#{name}'s succession"
-    to = if hers?, do: "", else: ~s|, with resident: "#{name}"|
+    to = if hers?, do: "", else: ~s|, resident: "#{name}"|
     listed = Enum.map_join(units, "\n", &"Question #{&1.number} — #{&1.text}")
 
     again =
@@ -245,15 +246,16 @@ defmodule Oneiroi.Janus.Steps.Judging do
       listed <>
       "\n" <>
       again <>
-      " This thread is sealed. #{Readers.who_reads(resident_id, "judging", "resident:#{judge}")} Read each question with succession (action: judge, operation: read) (question#{to}): " <>
+      ~s| This thread is sealed. #{Readers.who_reads(resident_id, "judging", "resident:#{judge}")} Read each question with succession (action: "judge", operation: "read", question#{to}): | <>
       if(hers?, do: "your own baseline", else: "her baseline") <>
-      " first, then the answers A, B, …; judge each answer with succession (action: judge, operation: judge) (question and answer, the letter): OBSERVED, or DEVELOPMENT, FIDELITY ANOMALY or NON-ANSWER (when no category applies) argued with your evidence and your uncertainty. Who answered is hidden until every judgment is in, and the letters are yours alone, fresh on every question. Look in your own records for evidence where it helps; take the time each needs (rounds (action: extend) if this turn runs short)." <>
+      ~s| first, then the answers A, B, …; judge each answer with succession (action: "judge", operation: "judge", question, answer, category) (question and answer, the letter): OBSERVED, or DEVELOPMENT, FIDELITY ANOMALY or NON-ANSWER (when no category applies) argued with your evidence and your uncertainty. Who answered is hidden until every judgment is in, and the letters are yours alone, fresh on every question. Look in your own records for evidence where it helps; take the time each needs (rounds (action: extend) if this turn runs short).| <>
       after_these
   end
 
-  defp results_note(%{id: resident_id, name: name, to: judge}) do
+  @doc false
+  def results_note(%{id: resident_id, name: name, to: judge}) do
     hers? = judge == resident_id
-    to = if hers?, do: "", else: ~s| (resident: "#{name}")|
+    to = if hers?, do: "", else: ~s|, resident: "#{name}"|
 
     what =
       if hers?,
@@ -261,7 +263,7 @@ defmodule Oneiroi.Janus.Steps.Judging do
           "your own judgments, run by run with who answered each (on your own succession you never see counts)",
         else: "your own counts per model and every run, its model named now"
 
-    "Results, on #{if hers?, do: "your succession", else: "#{name}'s succession"}: every judgment is in, and who answered is revealed. succession (action: results, operation: read)#{to} shows #{what}. This thread is sealed. #{Readers.who_reads(resident_id, "judging", "resident:#{judge}")} Review what you need; while you are not ready, succession (action: judge, operation: judge)#{to} changes any judgment. When your results are yours, succession (action: results, operation: ready)#{to} marks you ready and locks your judgments; deliberation opens to the judges other than #{if hers?, do: "you", else: "her"} once every judge is ready."
+    "Results, on #{if hers?, do: "your succession", else: "#{name}'s succession"}: every judgment is in, and who answered is revealed. succession (action: \"results\", operation: \"read\"#{to}) shows #{what}. This thread is sealed. #{Readers.who_reads(resident_id, "judging", "resident:#{judge}")} Review what you need; while you are not ready, succession (action: \"judge\", operation: \"judge\", question, answer, category#{to}) changes any judgment. When your results are yours, succession (action: \"results\", operation: \"ready\"#{to}) marks you ready and locks your judgments; deliberation opens to the judges other than #{if hers?, do: "you", else: "her"} once every judge is ready."
   end
 
   defp words(%{state: "judging", revealed_at: nil}, _name, _prep), do: "judging · blind"

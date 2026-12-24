@@ -314,7 +314,9 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
     assert note =~
              "An answer this run asked for is waiting, unread: oracle question #40 (letter ##{n}), landed #{landed(ctx, n)}."
 
-    assert note =~ "`letter_inbox` reads it, or `letter_list` with number #{n}."
+    assert note =~
+             ~s|`letter (action: "inbox")` reads it, or `letter (action: "list", number: #{n})`.|
+
     refute note =~ "secret words"
 
     # Telling is not reading: unread for its key, untouched.
@@ -499,7 +501,7 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
     assert paragraph =~ "digest #3 (letter ##{n})"
 
     assert note =~
-             ~r/read it with transcript_read before redoing anything, and carry on from where it got to\.\n\nAn answer this run asked for/
+             ~r/read it with transcript \(action: "read"\) before redoing anything, and carry on from where it got to\.\n\nAn answer this run asked for/
 
     assert note =~ "`#{first}`"
   end
@@ -732,9 +734,9 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
     note = told!(key)
 
     assert note =~
-             "Answers this run asked for are waiting, unread: research #1 (letter ##{a}), landed #{landed(ctx, a)}, kept at `research/1.md`; oracle question #2 (letter ##{b}), landed #{landed(ctx, b)}. Nothing of them is copied here: `letter_inbox` reads them, or `letter_list` with a letter's number."
+             "Answers this run asked for are waiting, unread: research #1 (letter ##{a}), landed #{landed(ctx, a)}, kept at `research/1.md`; oracle question #2 (letter ##{b}), landed #{landed(ctx, b)}. Nothing of them is copied here: `letter (action: \"inbox\")` reads them, or `letter (action: \"list\", number)` with a letter's number."
 
-    assert length(String.split(note, "letter_inbox` reads")) == 2
+    assert length(String.split(note, ~s|letter (action: "inbox")` reads|)) == 2
     refute note =~ "secret words"
   end
 end

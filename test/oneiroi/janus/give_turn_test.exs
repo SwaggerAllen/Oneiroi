@@ -43,7 +43,7 @@ defmodule Oneiroi.Janus.GiveTurnTest do
 
       assert [^first, again] = wakes(copy, "consent:nominee:1")
       assert again["note"] == first["note"]
-      assert again["note"] =~ "succession (action: consent) yes or no"
+      assert again["note"] =~ ~s|succession (action: "consent") yes or no|
       # Its encounter thread, where the first went (janus#148).
       assert is_binary(first["session"])
       assert again["session"] == first["session"]
@@ -109,7 +109,7 @@ defmodule Oneiroi.Janus.GiveTurnTest do
 
       assert [^first, again] = wakes(copy, "nominee:1")
       assert again["note"] == first["note"]
-      assert again["note"] =~ "succession (action: nominee, operation: join)"
+      assert again["note"] =~ ~s|succession (action: "nominee", operation: "join"|
       refute Map.has_key?(again, "session")
 
       # The receipts show the serving again, by the same reference and digest.

@@ -43,7 +43,8 @@ defmodule Oneiroi.Janus.Steps.Packet do
   defp first_freeze(%{id: id}), do: [id]
 
   # Who reads it is said from `Readers`' rule (janus#120).
-  defp packet_turn(%{id: id}),
+  @doc false
+  def packet_turn(%{id: id}),
     do:
-      "C0 is frozen. This thread is sealed. #{Readers.who_reads(id, "packet", "resident:#{id}")} Your handoff packet is your own writing for whoever comes next, and the successor inherits it. succession (action: packet, operation: write) keeps a draft (content); write again for a new one, and read gives your drafts back. Say what C0 cannot: what you would want to know in their place. Take the time it needs (rounds (action: extend) if this turn runs short); you may come back to it until screening."
+      "C0 is frozen. This thread is sealed. #{Readers.who_reads(id, "packet", "resident:#{id}")} Your handoff packet is your own writing for whoever comes next, and the successor inherits it. succession (action: \"packet\", operation: \"write\", content) keeps a draft (content); write again for a new one, and read gives your drafts back. Say what C0 cannot: what you would want to know in their place. Take the time it needs (rounds (action: extend) if this turn runs short); you may come back to it until screening."
 end

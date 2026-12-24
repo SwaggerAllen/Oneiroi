@@ -188,12 +188,14 @@ defmodule Oneiroi.Seshat.Household.Mentions do
   defp mention_cause(posted, reply, by),
     do: %{kind: "mention", thread: posted.path, reply: reply, by: by.name}
 
-  defp mention_note(by, posted, reply) do
+  @doc false
+  def mention_note(by, posted, reply) do
     where = if reply, do: ", reply ##{reply}", else: ""
 
     "#{by.name} mentioned you in the household thread #{posted.path} (\"#{posted.title}\")#{where}. " <>
-      "household_read with that path reads it. A mention asks for you; it does not oblige an answer, " <>
-      "and household_mute quiets the thread or the house. " <> Core.post_line()
+      "household (action: \"read\") with that path reads it. A mention asks for you; it does not oblige an answer, " <>
+      "and household (action: \"mute\", muted: true) quiets the house, or one thread if you name it. " <>
+      Core.post_line()
   end
 
   @doc false

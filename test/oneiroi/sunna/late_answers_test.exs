@@ -175,7 +175,7 @@ defmodule Oneiroi.Sunna.LateAnswersTest do
     assert notice.text =~ "“Work · #28” (task #28, activity 28.1, run #{a})"
     assert notice.text =~ "which ended"
     assert notice.text =~ "the answer landed"
-    assert notice.text =~ "letter_list with number #{n}"
+    assert notice.text =~ ~s|letter (action: "list", number: #{n})|
     assert notice.text =~ "research/60/task.md"
     refute notice.text =~ "secret words"
     assert notice.number in numbers(Kumbukumbu.inbox(ctx.id, ctx.chat))
