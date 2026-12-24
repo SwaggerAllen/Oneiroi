@@ -1206,6 +1206,10 @@ The same words reached through her source and through the house copy are one mem
 
 ## #193
 A derived index that could not be rebuilt from the canonical records would become a second source of truth. Determinism makes rebuilds checkable, revalidation keeps caches from outliving the access they were built under, and reporting counts by label state makes the real reach of ambient recall at ship visible rather than promised.
+Text until PR #379.
+
+## #199
+A derived index that could not be rebuilt from the canonical records would become a second source of truth. Determinism makes rebuilds checkable, revalidation keeps caches from outliving the access they were built under, and reporting counts by label state makes the real reach of ambient recall at ship visible rather than promised. Embedding inside the turn made the first turn after a bulk classification embed the whole house while every housemate's turn waited on one lock, and in an outage every turn tried every missing unit again; her own records are embedded off the turn for the same reasons (kumbukumbu#246), so the house's are too, and a turn that cannot yet search a unit by meaning says so instead of answering as if it had. Reading every post and file to rebuild every unit cost in proportion to the house's whole history, and a turn did it several times over, once inside a transaction; one load reused, with a head read to catch a change before the turn returns, costs one load and keeps revalidation.
 ## #195
 Memory owns the labels but cannot see scenes, and the library sees both, so it hands the range over where it already holds it and the derived facts commit with the row.
 

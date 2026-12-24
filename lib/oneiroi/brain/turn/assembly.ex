@@ -24,6 +24,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.CommonRecall
   alias Oneiroi.Nisaba.Prompt
+  alias Oneiroi.Seshat
 
   @refreshed ~w(timeline journal pins madeleine)
 
@@ -565,6 +566,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   # record the receiving turn no longer gets.
   def recheck(turn, sections, index) do
     id = turn.resident_id
+    {house, index} = Map.pop(index, :house_turn)
 
     rows =
       if Map.has_key?(index, :common),
@@ -581,7 +583,10 @@ defmodule Oneiroi.Brain.Turn.Assembly do
     # The metadata reads batch their own database reads and make their
     # repository reads with no connection held; the decision's reads
     # share one transaction (apsu#69).
-    metas = CommonRecall.metadata_many(id, keys ++ pieces)
+    # House targets come from the turn's one load of the house, read again
+    # only if the house's head has moved since (seshat#199).
+    {houses, others} = Enum.split_with(keys ++ pieces, &String.starts_with?(&1, "house/"))
+    metas = Map.merge(CommonRecall.metadata_many(id, others), house_metas(id, house, houses))
 
     allowed =
       Oneiroi.Scope.batch(fn ->
@@ -606,6 +611,12 @@ defmodule Oneiroi.Brain.Turn.Assembly do
        })}
     end
   end
+
+  defp house_metas(_id, _house, []), do: %{}
+  defp house_metas(id, nil, houses), do: CommonRecall.metadata_many(id, houses)
+
+  defp house_metas(_id, house, houses),
+    do: Seshat.house_metadata(Seshat.house_recheck(house), houses)
 
   defp row_key(row), do: if(row.lineage, do: "lineage:" <> row.lineage, else: row.target)
 

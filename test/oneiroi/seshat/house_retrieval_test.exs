@@ -193,7 +193,12 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
   defp house(c), do: Audience.audience("household", c.w.id)
   # Default context matches no words (kumbukumbu#236): recall finds a
   # unit by the query's vector, the fake's bag of words.
-  defp recall(c, q, t \\ nil), do: Recall.assemble(t || turn(c), c.slug, q, vector(c, q), [])
+  # The house's vectors are the worker's (seshat#199): a fixture that
+  # recalls runs its pass first, as the worker would have.
+  defp recall(c, q, t \\ nil) do
+    assert {_, :ready} = PassageIndex.rebuild(c.id)
+    Recall.assemble(t || turn(c), c.slug, q, vector(c, q), [])
+  end
 
   defp vector(c, q) do
     {:ok, %{vectors: [v]}} = Oneiroi.Nisaba.embed(c.id, PassageIndex.model(), [q], c.actor)
@@ -595,7 +600,6 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
   end
 
   test "13d current policy on old words", c do
-    ballot(c, [])
     r = classify(c)
     spy()
 
@@ -603,12 +607,13 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
              Seshat.household_search(c.actor, "egret", "records", audience: public())
 
     refute_received {:embed, _, ["iridescent egret"]}
-    ballot(c, ["publication", "processor"])
+    ballot(c, ["publication"])
 
     assert {:ok, %{results: [hit]}} =
              Seshat.household_search(c.actor, "egret", "records", audience: public())
 
-    assert_received {:embed, _, ["iridescent egret"]}
+    assert_received {:embed, _, ["egret"]}
+    refute_received {:embed, _, ["iridescent egret"]}
     assert {:ok, doc} = Seshat.household_read(c.actor, r.path, audience: public())
     assert doc.content =~ r.text and hit.revision == r.revision and row(c).history == r.history
   end
@@ -722,6 +727,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
 
   test "18 hold and restoration", c do
     r = classify(c)
+    assert {_, :ready} = PassageIndex.rebuild(c.id)
     held = Fixtures.resident!(%{id: c.a.id})
     on_exit(fn -> File.rm_rf!(SimaQian.Backup.dir(held.id)) end)
     actor = Actor.new(:resident, held.id)
@@ -766,13 +772,31 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
       :telemetry.attach(key, [:oneiroi, :apsu, :repo, :query], &__MODULE__.vector_query/4, self())
 
     on_exit(fn -> :telemetry.detach(key) end)
+
+    # Before the worker's pass: no source call in the turn, and it says so.
+    {_, cold} = Turn.Assembly.turn_sections(%{slug: c.slug}, turn(c), "egret")
+    assert_received {:embed, model, ["egret"]}
+    refute_received {:embed, _, _}
+    assert cold.text =~ "House meaning search degraded."
+    refute Enum.any?(cold.common, &(&1.target == r.citation))
+    assert_enqueued(worker: Oneiroi.Seshat.HouseIndexWorker, args: %{"house" => c.w.id})
+
+    # The worker embeds the source off the turn; the turn only searches it.
+    assert :ok =
+             perform_job(Oneiroi.Seshat.HouseIndexWorker, %{
+               "house" => c.w.id,
+               "resident_id" => c.id,
+               "pass" => 0
+             })
+
+    assert_received {:embed, ^model, ["iridescent egret"]}
     {_, index} = Turn.Assembly.turn_sections(%{slug: c.slug}, turn(c), "egret")
-    assert_received {:embed, model, ["iridescent egret"]}
     assert_received {:embed, ^model, ["egret"]}
     refute_received {:embed, _, _}
     assert_received {:nearest, "kumbukumbu_vector", vector}
     refute is_nil(vector)
     assert_received {:nearest, "seshat_house_passage", ^vector}
+    refute index.text =~ "degraded"
     assert Enum.any?(index.common, &(&1.target == r.citation))
     assert Enum.any?(index.common, &(&1.target == "bookmark/1"))
     assert Seshat.house_memory?(c.id, c.dyad)
@@ -1070,13 +1094,22 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
       send(self(), {:embed, model, texts})
     end)
 
-    assert {:ok, %{meaning: :ready, results: [phrase]}} =
+    # Before the worker's pass the phrase half answers and the meaning half
+    # says degraded; the search embeds its query alone.
+    assert {:ok, %{meaning: :degraded, results: [phrase]}} =
              Seshat.household_search(c.actor, "iridescent", "records")
 
     assert phrase.citation == r.citation
-    assert_received {:embed, model, ["iridescent egret"]}
-    assert_received {:embed, ^model, ["iridescent"]}
+    assert_received {:embed, model, ["iridescent"]}
     refute_received {:embed, _, _}
+    assert {_, :ready} = PassageIndex.rebuild(c.id)
+    assert_received {:embed, ^model, ["iridescent egret"]}
+    refute_received {:embed, _, _}
+
+    assert {:ok, %{meaning: :ready, results: [_]}} =
+             Seshat.household_search(c.actor, "iridescent", "records")
+
+    assert_received {:embed, ^model, ["iridescent"]}
 
     assert {:ok, %{meaning: :ready, results: [hit]}} =
              Seshat.household_search(c.actor, "egret wings", "records")
@@ -1089,24 +1122,34 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     assert candidate.citation == r.citation
     refute_received {:embed, _, _}
     assert [[_, ^model, _, 0, _]] = good = stamps(c)
-    write(c, [{r.path, "cormorant", %{}}])
+    write(c, [{r.path, "cormorant", %{}}, {"design/heron.md", "heron", %{}}])
     current = classify(c)
+    classify(c, "doc/design/heron.md")
     Fake.embed_fail(:transport)
+
+    # In an outage the pass stops at its first failed call and keeps the
+    # last good index; the search answers by phrase and says degraded.
+    assert {_, :degraded} = PassageIndex.rebuild(c.id)
+    assert_received {:embed, ^model, [first]}
+    assert first in ["cormorant", "heron"]
+    refute_received {:embed, _, _}
+    assert stamps(c) == good
 
     assert {:ok, %{meaning: :degraded, results: [changed]}} =
              Seshat.household_search(c.actor, "cormorant", "records")
 
     assert changed.revision == current.revision and stamps(c) == good
     assert_received {:embed, ^model, ["cormorant"]}
-    assert_received {:embed, ^model, ["cormorant"]}
     refute_received {:embed, _, _}
     Fake.clear()
+    assert {_, :ready} = PassageIndex.rebuild(c.id)
 
     assert {:ok, %{meaning: :ready, results: []}} =
              Seshat.household_search(c.actor, "egret", "records")
 
-    assert [[revision, ^model, _, 0, _]] = stamps(c)
-    assert revision == current.revision
+    rev = current.revision
+    assert [_, _] = stamps(c)
+    assert Enum.any?(stamps(c), &match?([^rev, ^model, _, 0, _], &1))
   end
 
   test "33 rebuild and revocation", c do
@@ -1319,8 +1362,56 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     assert [_] = stamps(c)
   end
 
+  defp full_loads(fun) do
+    owner = self()
+    tracer = spawn_link(fn -> count_loads(owner, 0) end)
+    session = :trace.session_create(:house_loads, tracer, [])
+    assert :trace.function(session, {Units, :enumerate, 2}, true, [:local]) > 0
+    :trace.process(session, owner, true, [:call])
+    result = fun.()
+    ref = :trace.delivered(session, owner)
+    assert_receive {:trace_delivered, ^owner, ^ref}, 1000
+    :trace.session_destroy(session)
+    send(tracer, {:count, owner})
+    assert_receive {:loads, n}, 1000
+    {result, n}
+  end
+
+  defp count_loads(owner, n) do
+    receive do
+      {:trace, _, :call, {Units, :enumerate, _}} -> count_loads(owner, n + 1)
+      {:count, ^owner} -> send(owner, {:loads, n})
+    end
+  end
+
+  test "41 a turn loads the house once and rechecks it before it returns", c do
+    r = classify(c)
+    {trunk, reply} = discussion(c)
+    assert {_, :ready} = PassageIndex.rebuild(c.id)
+    text = "egret\n\norchid at noon\n\n#{r.citation}"
+
+    {{_, index}, loads} =
+      full_loads(fn -> Turn.Assembly.turn_sections(%{slug: c.slug}, turn(c), text) end)
+
+    assert loads == 1
+    targets = Enum.map(index.common, & &1.target)
+    assert r.citation in targets and reply.citation in targets
+    refute Map.has_key?(index, :house_turn)
+
+    # A unit changed between the selection and the return is caught by
+    # the cheap head recheck, which loads the house again only then.
+    house = Seshat.house_turn(c.id, c.slug, c.dyad)
+    assert {_, 0} = full_loads(fn -> Seshat.house_recheck(house) end)
+    assert {:ok, _} = Units.classify(c.a, trunk.citation, ["closed"], "restrict", "moved")
+    assert {moved, 1} = full_loads(fn -> Seshat.house_recheck(house) end)
+    labels = fn h -> Seshat.house_metadata(h, [reply.citation])[reply.citation].labels end
+    assert Enum.any?(labels.(moved), &(&1["domain"] == "closed"))
+    refute Enum.any?(labels.(house), &(&1["domain"] == "closed"))
+  end
+
   test "9.25/q1 witness search billing", c do
     classify(c)
+    assert {_, :ready} = PassageIndex.rebuild(c.id)
     Clock.Fake.advance(60)
     second = Fixtures.resident!(%{id: c.a.id})
     on_exit(fn -> File.rm_rf!(SimaQian.Backup.dir(second.id)) end)

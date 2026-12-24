@@ -18,6 +18,7 @@ defmodule Oneiroi.Seshat.Household.Search do
   alias Oneiroi.Seshat.Household.PassageIndex
   alias Oneiroi.Seshat.Household.Retrieval
   alias Oneiroi.Seshat.Household.Units
+  alias Oneiroi.Seshat.HouseIndexWorker
 
   alias Oneiroi.SimaQian.Repos
 
@@ -97,6 +98,7 @@ defmodule Oneiroi.Seshat.Household.Search do
 
     if q do
       {scores, status} = PassageIndex.search(id, actor, w, visible, {:text, q})
+      if status == :degraded, do: HouseIndexWorker.queue_house(w)
       {Retrieval.current(actor, id, visible, audience), scores, status}
     else
       {visible, %{}, :degraded}

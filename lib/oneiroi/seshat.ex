@@ -120,6 +120,7 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Seshat.Household.Units
   alias Oneiroi.Seshat.HouseholdRounds
   alias Oneiroi.Seshat.HouseholdSheet
+  alias Oneiroi.Seshat.HouseIndexWorker
   alias Oneiroi.Seshat.IdentityRebuild
   alias Oneiroi.Seshat.Index
   alias Oneiroi.Seshat.IndexWorker
@@ -198,6 +199,12 @@ defmodule Oneiroi.Seshat do
        tag: :bound,
        usage:
          "the most characters one embedding request carries, about 100,000 tokens at four bytes a token, under OpenAI's documented 300,000 tokens a request; a bound, not measured"},
+      {:house_index_parts, "SESHAT_HOUSE_INDEX_PARTS",
+       cast: :integer,
+       default: "400",
+       tag: :bound,
+       usage:
+         "how many passages one house index pass embeds (seshat#199): a house's eligible units without vectors are taken while their passages fit, the first always, so a bulk classification is worked through over several passes off the turn rather than one long one; a guess, matching the record-chunk passes' bound"},
       {:path_history_reads, "SESHAT_PATH_HISTORY_READS",
        cast: :integer,
        default: "4",
@@ -323,7 +330,11 @@ defmodule Oneiroi.Seshat do
       # at a time; the sweep queues each space with none, off the boot
       # path, a new one included.
       {:seshat_house_model,
-       concurrency: 1, cron: [{"*/5 * * * *", Oneiroi.Seshat.Household.ModelImportWorker}]}
+       concurrency: 1, cron: [{"*/5 * * * *", Oneiroi.Seshat.Household.ModelImportWorker}]},
+      # The house's passage vectors (seshat#199), one house's bounded pass
+      # at a time, off the turn.
+      {:seshat_house_index,
+       concurrency: 1, cron: [{"*/10 * * * *", Oneiroi.Seshat.HouseIndexWorker}]}
     ]
   end
 
@@ -2072,10 +2083,26 @@ defmodule Oneiroi.Seshat do
 
   @doc "Eligible house units also require the common turn vector."
   defexport(house_memory?(id, audience), do: Retrieval.available?(id, audience))
-  @doc "House targets with the existing turn vector."
+  @doc "House targets for a receiving audience, and whether their vectors are all there."
   defexport(house_candidates(id, slug, audience, vector),
     do: Retrieval.ambient(id, slug, audience, vector)
   )
+
+  @doc """
+  The house's part of one turn, its units loaded once (seshat#199): the
+  admitted candidates, the meaning status, and what the turn's passage
+  reads, citations and recheck reuse.
+  """
+  defexport(house_turn(id, slug, audience), do: Retrieval.turn(id, slug, audience))
+  @doc "A paragraph vector's nearest admitted house passages, as recall hits."
+  defexport(house_nearest(house, vector, admitted, limit),
+    do: Retrieval.nearest(house, vector, admitted, limit)
+  )
+
+  @doc "House targets' metadata from the turn's one load."
+  defexport(house_metadata(house, targets), do: Retrieval.metadata(house, targets))
+  @doc "The turn's house load, read again only if the house has moved since."
+  defexport(house_recheck(house), do: Retrieval.recheck(house))
 
   @doc "The live house decision id for a withheld rendering."
   defexport(house_decision(id, audience), do: Retrieval.decision(id, audience))
@@ -2085,6 +2112,9 @@ defmodule Oneiroi.Seshat do
   defexport(house_readable(id, rows, audience), do: Retrieval.readable(id, rows, audience))
   @doc "An attributed act against the exact current unit."
   defexport(house_classify(actor, citation, domains, action, reason),
-    do: Units.classify(actor, citation, domains, action, reason)
+    do:
+      actor
+      |> Units.classify(citation, domains, action, reason)
+      |> HouseIndexWorker.after_classify(actor)
   )
 end

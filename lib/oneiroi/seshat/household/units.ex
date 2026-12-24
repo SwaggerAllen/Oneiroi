@@ -20,6 +20,26 @@ defmodule Oneiroi.Seshat.Household.Units do
     end)
   end
 
+  @doc "`load/1` with the house's head commit it was read at (seshat#199)."
+  def load_head(actor) do
+    Core.reading(actor, fn w ->
+      with {:ok, view} <- Core.read_view(w),
+           {:ok, head} <- Files.head(view),
+           do: {:ok, w, enumerate(w, view), head}
+    end)
+  end
+
+  @doc """
+  The house's head commit alone, the cheap recheck of a load (seshat#199):
+  every edit, post and classification act moves it. An error once the
+  member can no longer read the house.
+  """
+  def head(actor) do
+    Core.reading(actor, fn w ->
+      with {:ok, view} <- Core.read_view(w), do: Files.head(view)
+    end)
+  end
+
   def enumerate(w, view) do
     revisions = Files.revisions(view)
     history = acts(view)
@@ -221,11 +241,15 @@ defmodule Oneiroi.Seshat.Household.Units do
         _ -> []
       end
 
-    lookup =
-      for row <- rows, row.current, key <- keys(row), into: %{}, do: {key, row}
-
-    Map.new(targets, fn target -> {target, metadata_for(lookup[target], target)} end)
+    metadata_from(lookup(rows), targets)
   end
+
+  @doc "The current units by every name a target may give them."
+  def lookup(rows), do: for(row <- rows, row.current, key <- keys(row), into: %{}, do: {key, row})
+
+  @doc "`metadata/2` from a lookup already built, with no read."
+  def metadata_from(lookup, targets),
+    do: Map.new(targets, fn target -> {target, metadata_for(lookup[target], target)} end)
 
   defp keys(%{citation: nil} = row), do: [row.ledger_ref]
   defp keys(row), do: [row.citation, hd(String.split(row.citation, "@"))]
@@ -290,8 +314,9 @@ defmodule Oneiroi.Seshat.Household.Units do
          change =
            {:put, @acts, Jason.encode!(acts(view) ++ List.wrap(act)), Files.files(view)[@acts]},
          {:ok, _} <-
-           Files.commit(view, [change], "Classify house unit", Core.author(w, actor)),
-         do: {:ok, act}
+           Files.commit(view, [change], "Classify house unit", Core.author(w, actor)) do
+      {:ok, act}
+    end
   end
 
   def act(nil, _, _, _, _, _),

@@ -188,11 +188,16 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
   defp label({_, _, _, _, nil, nil}), do: %{"kind" => "common_room"}
   defp label({_, _, _, _, person, domain}), do: %{"domain" => domain, "person" => person}
 
-  @doc "Reject missing labels and out-of-room words before ranking. Recheck all sources against the receiving audience."
-  def admit(id, rows, room, audience) do
+  @doc """
+  Reject missing labels and out-of-room words before ranking. Recheck all
+  sources against the receiving audience. A house target is checked
+  against its current revision and labels: `house`, the turn's one load
+  of them by target (seshat#199), or read here when none is given.
+  """
+  def admit(id, rows, room, audience, house \\ nil) do
     rows = Enum.filter(rows, &classified?(&1.labels))
     cached = for %{citation: "house/" <> _ = ref, revision: _} <- rows, do: ref
-    current = metadata_many(id, cached)
+    current = if is_map(house), do: house, else: metadata_many(id, cached)
     rows = Enum.filter(rows, &current?(&1, current))
     inputs = for row <- rows, do: %{id: row.citation, labels: audience_labels(row.labels)}
     authorized(rows, room, Audience.decide_for(id, inputs, audience, :hard))

@@ -17,7 +17,6 @@ defmodule Oneiroi.Seshat.IndexWorker do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Seshat.Externals
-  alias Oneiroi.Seshat.Household.PassageIndex
   alias Oneiroi.Seshat.Index
 
   @actor Actor.new(:job, "seshat_nightly")
@@ -32,7 +31,6 @@ defmodule Oneiroi.Seshat.IndexWorker do
       # (seshat#74) before the index reads the folder.
       _named = Externals.name_copies(row.id, @actor)
       Index.run(row.id, @actor)
-      PassageIndex.rebuild(row.id)
     end
 
     :ok

@@ -21,6 +21,7 @@ defmodule Oneiroi.Brain.Recall do
   alias Oneiroi.Seshat
 
   @common [%{"kind" => "common_room"}]
+  @no_house %{house: nil, candidates: [], status: :ready, lookup: %{}}
   @epoch ~U[1970-01-01 00:00:00Z]
   # The kinds with record chunks of their own (kumbukumbu#246); noun
   # parts are the rest, read from the noun book.
@@ -79,7 +80,7 @@ defmodule Oneiroi.Brain.Recall do
     # batch: a transaction held open across them held a pooled
     # connection for every round trip, and a long one outlived the
     # pool's checkout and failed the turn's start (2026-12-21).
-    held = repository_reads(turn, slug, Enum.map(queries, &elem(&1, 1)))
+    held = repository_reads(turn, slug)
     ctx = Oneiroi.Scope.batch(fn -> snapshot(turn, slug, carried, held) end)
     retrieve(ctx, queries, :live)
   end
@@ -149,10 +150,10 @@ defmodule Oneiroi.Brain.Recall do
     budget = Config.fetch!(:kumbukumbu, :recall_budget_ms)
     started = System.monotonic_time(:millisecond)
 
-    for {{words, vector}, n} <- Enum.with_index(queries, 1) do
+    for {words, vector} <- queries do
       budgeted_read(
         ctx,
-        {words, n},
+        words,
         vector,
         mode,
         System.monotonic_time(:millisecond) - started < budget
@@ -188,7 +189,13 @@ defmodule Oneiroi.Brain.Recall do
     lists = for query <- prepared, do: query.(ctx.docs)
     seeds = bases |> Enum.flat_map(& &1.seeds) |> Enum.uniq()
     runs = for %{traversal: run} <- bases, run, do: run
-    base = Map.merge(hd(bases), %{traversal: runs, house_status: ctx.house_status})
+
+    base =
+      Map.merge(hd(bases), %{
+        traversal: runs,
+        house_status: ctx.house_status,
+        house_turn: ctx.house
+      })
 
     draw =
       if mode == :live,
@@ -227,8 +234,8 @@ defmodule Oneiroi.Brain.Recall do
 
   def build(turn, slug, text, base, carried) do
     ctx = snapshot(turn, slug, carried, repository_reads(turn, slug))
-    base = Map.put(base, :house_status, ctx.house_status)
-    prepared = query(ctx, reads(ctx, {text, 1}, nil), base)
+    base = Map.merge(base, %{house_status: ctx.house_status, house_turn: ctx.house})
+    prepared = query(ctx, reads(ctx, text, nil), base)
 
     select = fn docs ->
       {words, rows} = prepared.(docs)
@@ -255,7 +262,7 @@ defmodule Oneiroi.Brain.Recall do
   # history and her household's units. Each database read among them is
   # its own short transaction; none is open across a round trip.
   @doc false
-  def repository_reads(turn, slug, vectors \\ [nil]) do
+  def repository_reads(turn, slug) do
     id = turn.resident_id
     audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
 
@@ -264,7 +271,7 @@ defmodule Oneiroi.Brain.Recall do
     files = Seshat.repository_files(id)
 
     %{
-      house: house(turn, slug, audience, vectors),
+      house: house(turn, slug, audience),
       documents: documents(id, files),
       book: Seshat.NounBook.load_at(id, files)
     }
@@ -278,7 +285,8 @@ defmodule Oneiroi.Brain.Recall do
     locked = Memories.locked_sessions(id)
     marks = bookmark_rows(id, Map.get(turn, :bookmark_rows) || Kumbukumbu.turn_bookmarks(id))
     origins = Map.get(turn, :recall_origins, [])
-    {units, status} = Map.get(held, :house, {[], :ready})
+    house = Map.get(held, :house, @no_house)
+    units = house.candidates
 
     sources =
       bookmarks(marks) ++
@@ -286,7 +294,13 @@ defmodule Oneiroi.Brain.Recall do
         scenes(id, today) ++ positions(id) ++ letters(id, locked) ++ held.documents
 
     rows =
-      CommonRecall.admit(id, sources ++ units, room, audience)
+      CommonRecall.admit(
+        id,
+        sources ++ units,
+        room,
+        audience,
+        Seshat.house_metadata(house, Enum.map(units, & &1.citation))
+      )
       |> representatives()
       |> Enum.reject(&(&1.citation in carried))
 
@@ -309,7 +323,8 @@ defmodule Oneiroi.Brain.Recall do
       mode: Map.get(turn, :mode),
       slug: slug,
       rows: rows,
-      house_status: status,
+      house: house,
+      house_status: house.status,
       docs: docs,
       alternatives: alternatives,
       records: records,
@@ -378,11 +393,11 @@ defmodule Oneiroi.Brain.Recall do
   # citation resolves through the library, which may read the
   # repository over HTTP; then its passage and chunk hits and the
   # transcript turns those name, sharing one (apsu#69).
-  defp reads(ctx, {words, paragraph}, vector) do
-    routes = citations(words, ctx.slug, ctx.id)
+  defp reads(ctx, words, vector) do
+    routes = citations(words, ctx)
 
     Oneiroi.Scope.batch(fn ->
-      {hits, read} = chunks(ctx, vector, paragraph)
+      {hits, read} = chunks(ctx, vector)
       requested = Enum.map(ctx.origins ++ hits, & &1.target) ++ Enum.map(routes, &elem(&1, 0))
 
       %{
@@ -435,15 +450,15 @@ defmodule Oneiroi.Brain.Recall do
 
   defp bookmark_score(row, _), do: row
 
-  defp chunks(_, nil, _), do: {[], :read}
+  defp chunks(_, nil), do: {[], :read}
 
-  defp chunks(ctx, vector, paragraph) do
+  defp chunks(ctx, vector) do
     limit = Config.fetch!(:kumbukumbu, :index_considered)
     docs = Enum.filter(ctx.rows, & &1.path)
     {passages, read} = passages(ctx, vector, limit)
 
     records = RecordChunks.nearest(ctx.id, vector, ctx.records, limit)
-    house = Enum.flat_map(ctx.rows, &Map.get(&1.passages, paragraph, []))
+    house = house_hits(ctx, vector, limit)
 
     nearest =
       (house ++ passages ++ Seshat.Index.admitted_chunks(ctx.id, vector, docs, limit) ++ records)
@@ -537,12 +552,23 @@ defmodule Oneiroi.Brain.Recall do
     end
   end
 
-  # A cold house index may call the provider. Refresh once outside the read
-  # transaction, then admit the same units for every paragraph in the snapshot.
-  defp house(%{mode: :preview}, _, _, _), do: {[], :ready}
+  # Her house's units, loaded once for the turn (seshat#199), outside any
+  # transaction; nothing is embedded for house words on the turn's path.
+  # The preview reads no house.
+  defp house(%{mode: :preview}, _, _), do: @no_house
+  defp house(turn, slug, audience), do: Seshat.house_turn(turn.resident_id, slug, audience)
 
-  defp house(turn, slug, audience, vectors),
-    do: Seshat.house_candidates(turn.resident_id, slug, audience, {:paragraphs, vectors})
+  # A paragraph's nearest admitted house passages, read in its budgeted
+  # reads with her own (kumbukumbu#249): the vectors already there.
+  defp house_hits(%{house: %{house: nil}}, _vector, _limit), do: []
+
+  defp house_hits(ctx, vector, limit) do
+    admitted = for %{citation: "house/" <> _ = c} <- ctx.rows, into: MapSet.new(), do: c
+
+    if MapSet.size(admitted) == 0,
+      do: [],
+      else: Seshat.house_nearest(ctx.house, vector, admitted, limit)
+  end
 
   # Her private source and its house snapshot are one candidate: the
   # receiving context keeps the copy it may see (seshat#192).
@@ -786,20 +812,20 @@ defmodule Oneiroi.Brain.Recall do
     CommonRecall.admit(ctx.id, rows, ctx.room, ctx.audience)
   end
 
-  defp citations(text, slug, id) do
+  defp citations(text, %{slug: slug, id: id} = ctx) do
     for c <- Seshat.Citations.extract(text),
         c.slug == slug or c.form == :house,
         is_nil(c[:malformed]),
-        target = resolved(id, slug, c),
+        target = resolved(ctx, id, slug, c),
         is_binary(target) do
       {target, Map.merge(%{origin: "cited", path: []}, Map.take(c, [:anchor, :pin, :target]))}
     end
   end
 
-  defp resolved(id, _, %{form: :house, target: target}),
-    do: CommonRecall.metadata(id, target)[:target]
+  defp resolved(ctx, _, _, %{form: :house, target: target}),
+    do: Seshat.house_metadata(ctx.house, [target])[target][:target]
 
-  defp resolved(id, slug, c) do
+  defp resolved(_ctx, id, slug, c) do
     cond do
       c.kind == "transcript" ->
         case Seshat.follow(%{id: id, slug: slug}, c.target, []) do
@@ -847,6 +873,7 @@ defmodule Oneiroi.Brain.Recall do
     rows =
       Enum.map(rows, fn row ->
         evidence = Map.get(routes, row.citation, []) ++ row.evidence
+
         %{
           row
           | citation:

@@ -17,19 +17,27 @@ end
 
 defmodule Oneiroi.Seshat.Household.PassageIndex do
   @moduledoc """
-  A shared, disposable vector projection. The canonical view supplies
-  both the text and the allow-list of stamps for every nearest query.
+  A shared, disposable vector projection of a house's eligible units
+  (seshat#199). Only the house index worker writes it, off the turn
+  (`Oneiroi.Seshat.HouseIndexWorker`), a bounded pass at a time that
+  stops at its first failed call; a turn or a search reads only the
+  vectors already there, by the stamps of the units it has just loaded
+  and admitted, and says degraded while any of them is missing. No
+  house-wide lock is held and no provider call is made for house words
+  on a turn's path.
   """
   import Ecto.Query
   import Pgvector.Ecto.Query, only: [cosine_distance: 2]
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Apsu.Nearest
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Audience
   alias Oneiroi.Kumbukumbu.Index
   alias Oneiroi.Nisaba
   alias Oneiroi.Repo
   alias Oneiroi.Scope
+  alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Units
   alias Oneiroi.Seshat.PassageSplitter
   alias Oneiroi.Seshat.Store.HousePassage
@@ -37,7 +45,11 @@ defmodule Oneiroi.Seshat.Household.PassageIndex do
   def model, do: Config.fetch!(:kumbukumbu, :embedding_model)
   def chunks(r), do: PassageSplitter.chunk(r.text, Config.fetch!(:seshat, :chunk_chars))
 
-  defp stamp(r) do
+  @doc "The platform's one embedding processor, as an audience."
+  def processor, do: Audience.audience("processor", model())
+
+  @doc "A unit's passages' key: its unit, revision, projection, domains, model and chunks."
+  def stamp(r) do
     :crypto.hash(
       :sha256,
       :erlang.term_to_binary({r.unit, r.revision, r.projection, r.domains, model(), chunks(r)})
@@ -45,44 +57,99 @@ defmodule Oneiroi.Seshat.Household.PassageIndex do
     |> Base.encode16(case: :lower)
   end
 
-  def rebuild(id) do
+  @doc """
+  One bounded pass for the house of the resident `id`, who pays it
+  (seshat#199): the eligible units with no vectors at their stamp, taken
+  while their passages fit `SESHAT_HOUSE_INDEX_PARTS` (the first always),
+  each rechecked and recorded before its call. `{:ok, %{house:, more:}}`
+  where `more` says units still wait; `{:error, :degraded}` at the
+  first failed call, every vector already written kept. A pass that
+  leaves nothing waiting drops the rows no eligible unit's stamp names.
+  """
+  def pass(id) do
     actor = Actor.new(:resident, id)
 
     with {:ok, w, rows} <- Units.load(actor) do
-      eligible = Units.allowed(id, rows, Audience.audience("dyad", id))
-      search(id, actor, w, eligible, :index)
+      eligible = eligible(id, rows)
+      {batch, rest} = bounded(missing(w.id, eligible))
+      finish(index_all(id, actor, batch), w.id, eligible, rest)
     end
   end
 
-  def search(id, actor, w, rows, query) do
-    processor = Audience.audience("processor", model())
-    eligible = Units.allowed(id, rows, processor)
+  defp finish(:degraded, _house, _eligible, _rest),
+    do: {:error, Error.new(:seshat_index_failed, :seshat_house_index_pass)}
 
-    status =
-      :global.trans({{__MODULE__, w.id}, self()}, fn ->
-        refresh(id, actor, w.id, eligible, {processor, query == :index})
-      end)
-
-    {vector, state} = query_vector(id, actor, query, status)
-    eligible = Units.allowed(id, eligible, processor)
-    lookup(w.id, eligible, vector, state)
+  defp finish(:ready, house, eligible, rest) do
+    if rest == [], do: prune(house, eligible)
+    {:ok, %{house: house, more: rest != []}}
   end
 
-  defp lookup(house, rows, {:paragraphs, vectors}, status) do
-    results =
-      for {vector, n} <- Enum.with_index(vectors, 1),
-          valid?(vector),
-          {unit, i, distance} <- nearest(house, rows, vector),
-          do: {unit, n, i, distance}
+  @doc "Passes until none waits: the worker's work done at once, for a rebuild."
+  def rebuild(id) do
+    case pass(id) do
+      {:ok, %{more: true}} -> rebuild(id)
+      {:ok, _} -> {%{}, :ready}
+      {:error, %{site: :seshat_house_index_pass}} -> {%{}, :degraded}
+      _ -> {%{}, :ready}
+    end
+  end
 
-    matches = Enum.group_by(results, &elem(&1, 0), fn {_, n, i, d} -> {n, i, d} end)
-    {matches, if(Enum.all?(vectors, &valid?/1), do: status, else: :degraded)}
+  # Readable in her own dyad, then permitted to the processor.
+  defp eligible(id, rows) do
+    readable = Units.allowed(id, rows, Audience.audience("dyad", id))
+    Units.allowed(id, readable, processor())
+  end
+
+  defp bounded(missing) do
+    parts = Config.fetch!(:seshat, :house_index_parts)
+
+    {taken, _, rest} =
+      Enum.reduce(missing, {[], 0, []}, fn row, {taken, used, rest} ->
+        n = length(chunks(row))
+
+        if rest == [] and (taken == [] or used + n <= parts),
+          do: {[row | taken], used + n, rest},
+          else: {taken, used, [row | rest]}
+      end)
+
+    {Enum.reverse(taken), Enum.reverse(rest)}
+  end
+
+  defp index_all(id, actor, rows) do
+    Enum.reduce_while(rows, :ready, fn row, :ready ->
+      case index(id, actor, row) do
+        :ready -> {:cont, :ready}
+        :degraded -> {:halt, :degraded}
+      end
+    end)
+  end
+
+  @doc """
+  Whether every one of `rows` (units already admitted to the processor)
+  has its vectors: `:ready`, or `:degraded`, a pass then queued for the
+  house by the caller. One read of the stamps present; nothing is embedded.
+  """
+  def status(_house, []), do: :ready
+
+  def status(%{id: house}, rows), do: if(missing(house, rows) == [], do: :ready, else: :degraded)
+
+  @doc "A deliberate search's meaning half: its query embedded once, searched against the vectors there."
+  def search(id, actor, w, rows, query) do
+    eligible = Units.allowed(id, rows, processor())
+    status = status(w, eligible)
+    {vector, state} = query_vector(id, actor, query, status)
+    lookup(w.id, eligible, vector, state)
   end
 
   defp lookup(house, rows, vector, state) do
     if is_nil(vector) or valid?(vector) do
+      # A search she asks for reads exactly (apsu#83): a house is read by
+      # its admitted stamps alone, a set the size of its eligible units.
+      limit = Config.fetch!(:kumbukumbu, :index_considered)
+
       scores =
-        nearest(house, rows, vector)
+        house
+        |> exact(rows, vector, limit)
         |> Enum.reduce(%{}, fn {key, i, d}, acc -> Map.put_new(acc, key, {i, 1 - d}) end)
 
       {scores, state}
@@ -91,7 +158,16 @@ defmodule Oneiroi.Seshat.Household.PassageIndex do
     end
   end
 
-  defp valid?(v), do: is_list(v) and length(v) == Config.fetch!(:kumbukumbu, :embedding_width)
+  defp exact(_house, [], _vector, _limit), do: []
+  defp exact(_house, _rows, nil, _limit), do: []
+
+  defp exact(house, rows, vector, limit) do
+    keys = {Enum.map(rows, &stamp/1), Enum.uniq(Enum.map(rows, & &1.projection))}
+    Scope.platform(fn -> passages(house, vector, keys, limit, false) end)
+  end
+
+  @doc "Whether `v` is a vector of the platform's width."
+  def valid?(v), do: is_list(v) and length(v) == Config.fetch!(:kumbukumbu, :embedding_width)
 
   defp query_vector(id, actor, {:text, text}, status) do
     case Nisaba.embed(id, model(), [text], actor) do
@@ -100,13 +176,13 @@ defmodule Oneiroi.Seshat.Household.PassageIndex do
     end
   end
 
-  defp query_vector(_, _, :index, status), do: {nil, status}
   defp query_vector(_, _, nil, _), do: {nil, :degraded}
   defp query_vector(_, _, vector, state), do: {vector, state}
 
-  defp refresh(id, actor, house, rows, {processor, full?}) do
-    stamps = Enum.map(rows, &stamp/1)
+  defp missing(_house, []), do: []
 
+  defp missing(house, rows) do
+    stamps = Enum.map(rows, &stamp/1)
     projections = Enum.uniq(Enum.map(rows, & &1.projection))
 
     have =
@@ -121,28 +197,24 @@ defmodule Oneiroi.Seshat.Household.PassageIndex do
           )
         )
       end)
+      |> MapSet.new()
 
-    missing = Enum.reject(rows, &(stamp(&1) in have))
-    results = Enum.map(missing, &index(id, actor, &1, processor))
-
-    if :degraded in results do
-      :degraded
-    else
-      units = Enum.map(rows, & &1.unit)
-
-      Scope.platform(fn ->
-        Repo.delete_all(
-          from(p in HousePassage,
-            where: p.house == ^house and (^full? or p.unit in ^units) and p.stamp not in ^stamps
-          )
-        )
-      end)
-
-      :ready
-    end
+    Enum.reject(rows, &MapSet.member?(have, stamp(&1)))
   end
 
-  defp index(id, actor, row, processor) do
+  defp prune(house, rows) do
+    stamps = Enum.map(rows, &stamp/1)
+
+    Scope.platform(fn ->
+      Repo.delete_all(
+        from(p in HousePassage, where: p.house == ^house and p.stamp not in ^stamps)
+      )
+    end)
+  end
+
+  # Each batch rechecks the unit against the house as it stands and the
+  # processor's policy, and writes its processing record, before its call.
+  defp index(id, actor, row) do
     batches =
       PassageSplitter.batches(
         chunks(row),
@@ -154,7 +226,7 @@ defmodule Oneiroi.Seshat.Household.PassageIndex do
       Enum.reduce_while(batches, [], fn texts, acc ->
         with {:ok, _, current} <- Units.load(actor),
              [fresh] <- Enum.filter(current, &(&1.unit == row.unit and stamp(&1) == stamp(row))),
-             [_] <- Units.allowed(id, [fresh], processor),
+             [_] <- Units.allowed(id, [fresh], processor()),
              {:ok, vectors} <- embed(id, actor, row, texts) do
           {:cont, acc ++ vectors}
         else
@@ -230,24 +302,57 @@ defmodule Oneiroi.Seshat.Household.PassageIndex do
     :ready
   end
 
-  defp nearest(_, _, nil), do: []
+  @doc """
+  The nearest passages of `rows` to `vector`, `{unit, position, distance}`,
+  read from the passage table alone by the stamps the caller admitted,
+  through its background index where it may be (apsu#83), bounded on a
+  turn's path (`Oneiroi.Apsu.Nearest.bounded/3`).
+  """
+  def nearest(_house, _rows, nil, _limit), do: []
+  def nearest(_house, [], _vector, _limit), do: []
 
-  defp nearest(house, rows, vector) do
+  def nearest(house, rows, vector, limit) do
     stamps = Enum.map(rows, &stamp/1)
     projections = Enum.uniq(Enum.map(rows, & &1.projection))
-    limit = Config.fetch!(:kumbukumbu, :index_considered)
 
     Scope.platform(fn ->
-      Repo.all(
-        from(p in HousePassage,
-          where:
-            p.house == ^house and p.stamp in ^stamps and p.model == ^model() and
-              p.projection in ^projections,
-          order_by: [asc: cosine_distance(p.embedding, ^vector), asc: p.position, asc: p.unit],
-          limit: ^limit,
-          select: {p.unit, p.position, cosine_distance(p.embedding, ^vector)}
-        )
+      Nearest.bounded(
+        fn ->
+          Nearest.nearest(
+            "seshat_house_passage_hnsw",
+            limit,
+            &passages(house, vector, {stamps, projections}, limit, &1),
+            set: length(stamps)
+          )
+        end,
+        [],
+        "house passage read"
       )
     end)
+  end
+
+  @doc false
+  def passages(house, vector, {stamps, projections}, limit, approximate) do
+    candidates =
+      from(p in HousePassage,
+        where:
+          p.house == ^house and p.model == ^model() and p.stamp in ^stamps and
+            p.projection in ^projections,
+        select: %{
+          unit: p.unit,
+          position: p.position,
+          distance: cosine_distance(p.embedding, ^vector)
+        }
+      )
+      |> Nearest.candidates(vector, limit, approximate)
+
+    Repo.all(
+      from(c in subquery(candidates),
+        order_by: [c.distance, c.position, c.unit],
+        limit: ^limit,
+        select: {c.unit, c.position, c.distance}
+      ),
+      Nearest.savepoint()
+    )
   end
 end

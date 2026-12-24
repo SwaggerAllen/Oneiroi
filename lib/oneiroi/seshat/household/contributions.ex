@@ -11,6 +11,7 @@ defmodule Oneiroi.Seshat.Household.Contributions do
   alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.Household.Units
+  alias Oneiroi.Seshat.HouseIndexWorker
 
   def write(actor, %{"domains" => domains} = attrs, opts, fun) when is_list(domains) do
     if Keyword.get(opts, :space, :house) == :house do
@@ -50,7 +51,9 @@ defmodule Oneiroi.Seshat.Household.Contributions do
          domains = Enum.uniq(attrs["domains"] ++ inherited(w.id, opts)),
          reason = attrs["reason"] || "Author classified the contribution",
          {:ok, act} <-
-           Units.classify(actor, row.citation, domains, "classify", reason, opts[:turn_ref]) do
+           actor
+           |> Units.classify(row.citation, domains, "classify", reason, opts[:turn_ref])
+           |> HouseIndexWorker.after_classify(actor) do
       {:ok, Map.put(answer, :classification, act)}
     else
       _ -> {:ok, Map.put(answer, :classification, :unclassified)}
