@@ -8,6 +8,11 @@ defmodule Oneiroi.Apsu.MemoryWatch do
   and the largest ETS tables. At most one line every
   `APSU_MEMORY_WATCH_QUIET_MS`, so a spike is named, never flooded.
 
+  The watch is cheap itself (apsu#87): the report is gathered in a
+  process of its own that ends with it, so its garbage goes with it; each
+  process's binaries are summed as they are read and never kept, and
+  only the processes reported are asked for their names and metadata.
+
   Names and sizes only, never a process's state or a message: what it
   writes is what a stack trace would.
   """
@@ -43,32 +48,60 @@ defmodule Oneiroi.Apsu.MemoryWatch do
       state.last_at != nil and now - state.last_at < Config.fetch!(:apsu, :memory_watch_quiet_ms)
 
     if over? and not quiet? do
-      Logger.warning(report(total))
+      Logger.warning(apart(fn -> report(total) end))
       %{state | last_at: now}
     else
       state
     end
   end
 
+  # The report's work in a process that ends with it (apsu#87): reading
+  # every process left the watch holding 75 MB of heap between reports
+  # (2026-12-24), on the node it was watching.
+  defp apart(fun) do
+    task = Task.async(fun)
+
+    case Task.yield(task, 30_000) || Task.shutdown(task, :brutal_kill) do
+      {:ok, report} -> report
+      _none -> "memory watch: the report did not finish"
+    end
+  end
+
   @doc "The report line for a node at `total` bytes."
   def report(total) do
     memory = :erlang.memory()
-    processes = Enum.flat_map(Process.list(), &facts/1)
+    sizes = Enum.flat_map(Process.list(), &sizes/1)
+    by_heap = sizes |> top(:memory) |> Enum.flat_map(&facts/1)
+    by_binary = sizes |> top(:binary) |> Enum.flat_map(&facts/1)
 
     """
     memory watch: #{mb(total)} total \
     (processes #{mb(memory[:processes])}, binary #{mb(memory[:binary])}, \
     ets #{mb(memory[:ets])}, code #{mb(memory[:code])}, atom #{mb(memory[:atom])})
-    by heap: #{processes |> top(:memory) |> Enum.map_join("; ", &line/1)}
-    by binary: #{processes |> top(:binary) |> Enum.map_join("; ", &line/1)}
+    by heap: #{Enum.map_join(by_heap, "; ", &line/1)}
+    by binary: #{Enum.map_join(by_binary, "; ", &line/1)}
     ets: #{ets() |> Enum.map_join("; ", fn {name, bytes} -> "#{name} #{mb(bytes)}" end)}\
     """
   end
 
-  defp facts(pid) do
+  # A process's sizes alone, its binaries summed as they are read: the
+  # list of every binary of every process was the watch's heap.
+  defp sizes(pid) do
+    case Process.info(pid, [:memory, :binary]) do
+      nil ->
+        []
+
+      [memory: memory, binary: binaries] ->
+        [%{pid: pid, memory: memory, binary: binary(binaries)}]
+    end
+  end
+
+  defp binary(binaries),
+    do: Enum.reduce(binaries, 0, fn {_id, size, _refs}, sum -> sum + size end)
+
+  # The rest of what the line says, asked only of the processes reported.
+  defp facts(%{pid: pid} = sizes) do
     case Process.info(pid, [
-           :memory,
-           :binary,
            :registered_name,
            :current_function,
            :initial_call,
@@ -82,8 +115,8 @@ defmodule Oneiroi.Apsu.MemoryWatch do
         [
           %{
             pid: pid,
-            memory: info[:memory],
-            binary: info[:binary] |> Enum.map(&elem(&1, 1)) |> Enum.sum(),
+            memory: sizes.memory,
+            binary: sizes.binary,
             name: name(info),
             current: mfa(info[:current_function]),
             queue: info[:message_queue_len],

@@ -69,4 +69,38 @@ defmodule Oneiroi.Apsu.MemoryWatchTest do
     assert by_binary =~ "turn_ref=7"
     assert report =~ ~r/ets: .*:memory_watch_test_table/
   end
+
+  # apsu#87: the watch held 75 MB of its own heap between reports
+  # (2026-12-24), every process's binary list read and kept.
+  test "a report leaves the watching process's heap as it found it" do
+    me = self()
+
+    holder =
+      spawn_link(fn ->
+        many = for i <- 1..200_000, do: :binary.copy(<<i::64>>, 12)
+        send(me, :ready)
+
+        receive do
+          :done -> length(many)
+        end
+      end)
+
+    assert_receive :ready, 10_000
+    {:binary, held} = Process.info(holder, :binary)
+    assert length(held) == 200_000
+
+    watcher =
+      spawn(fn ->
+        :erlang.garbage_collect()
+        {:memory, before} = Process.info(self(), :memory)
+        capture_log(fn -> MemoryWatch.check(%{last_at: nil}, @bound + 1, 1_000) end)
+        {:memory, later} = Process.info(self(), :memory)
+        send(me, {:grew, later - before})
+      end)
+
+    assert_receive {:grew, grew}, 30_000
+    send(holder, :done)
+    refute Process.alive?(watcher)
+    assert grew < 2_000_000, "the watch kept #{grew} bytes of its report"
+  end
 end
