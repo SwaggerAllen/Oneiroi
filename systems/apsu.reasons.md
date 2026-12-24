@@ -607,3 +607,13 @@ workers are off because their shared memory is what a small database
 runs out of first, and the maintenance memory is a quarter of the 1 GB
 database `render.yaml` declares. The four other embedding tables can be
 declared in the same registry as their reads come to need an index.
+
+## #84
+
+A turn's statements said where its time went but not which way a read went. On 2026-12-23 the transcript read's candidates took about 1.8 s a statement in production where they took 45 ms locally with the index, and nothing on the span row could say whether production had read through the index or computed every distance: the same call site and table serve both. The path is the caller's own word for its plan, so it is held to a short lowercase word, never a value it read.
+
+## #85
+
+The same slow read could not be explained from outside the database: no one holds production's database, and every hypothesis (the index not used, a generic plan, missing statistics, an index larger than memory read from disk on every query) predicts the same span row. A plan with its buffers tells them apart, so the read's own statements are explained with her own vector, the one query that reproduces what her turns ran. Read on the server, the vector never crosses the wire, and the plan is cut to an allowlist because a custom plan writes its parameters into its conditions and orderings; an allowlist cannot leak a key Postgres adds later. Explained under her scope, the plans carry the row policy her turns run under.
+
+The storage read follows from the same week: the database stood at 90% of 15 GB with two residents, and the first tables read by hand had never been vacuumed or analyzed, with four dead tuples to every live one on the message table. Locally, with the statistics gone and dead tuples at that ratio, the candidates' statement left the index for a scan of every passage of hers (1.2 s against 33 ms) and the doors took 18 s against 24 ms; an analyze put both back. Sizes, counts, timestamps and settings say which tables grow, which go unvacuumed and whether an open transaction holds their dead rows, without reading a row.

@@ -32,8 +32,10 @@ defmodule Oneiroi.Apsu.Spans do
     the innermost export open, and every call site's count and time, of
     which the row keeps the costliest. A statement that errors is kept
     with its error's kind, and a fatal one (a cancel, a lost or timed-out
-    connection) is logged with its call site. Never a parameter, never
-    the SQL.
+    connection) is logged with its call site. A statement whose read
+    names its path on the log metadata (an approximate index or an exact
+    scan) carries it, and a site's tally is kept apart by path (apsu#84).
+    Never a parameter, never the SQL.
   """
   use GenServer
 
@@ -326,6 +328,7 @@ defmodule Oneiroi.Apsu.Spans do
       total = ms(measurements[:total_time])
       queue = ms(measurements[:queue_time])
       site = site(meta[:stacktrace] || own_stack())
+      path = path(Logger.metadata()[:statement_path])
       if error != nil, do: failed_statement(error, site, meta[:source], total)
 
       if span != nil do
@@ -334,9 +337,9 @@ defmodule Oneiroi.Apsu.Spans do
           | db_count: span.db_count + 1,
             db_ms: span.db_ms + total,
             queue_ms: span.queue_ms + queue,
-            sites: tally(span.sites, site, total),
-            slowest: keep(span, total, queue, site, meta[:source], error),
-            failed: failed(span, total, queue, site, meta[:source], error)
+            sites: tally(span.sites, sited(site, path), total),
+            slowest: keep(span, total, queue, {site, path}, meta[:source], error),
+            failed: failed(span, total, queue, {site, path}, meta[:source], error)
         })
       end
     end
@@ -373,6 +376,19 @@ defmodule Oneiroi.Apsu.Spans do
       _ -> false
     end
   end
+
+  # The path a statement's read took, as its caller named it on the
+  # process's log metadata (apsu#84): a short lowercase word or nothing,
+  # so no value of the caller's can ride on it.
+  defp path(path) when is_binary(path) and byte_size(path) <= 32 do
+    if Regex.match?(~r/\A[a-z][a-z_]*\z/, path), do: path, else: nil
+  end
+
+  defp path(_other), do: nil
+
+  # A call site's tally is kept apart for each path its statements took.
+  defp sited(site, nil), do: site
+  defp sited(site, path), do: {:path, site, path}
 
   # An error's kind, never its message: a Postgres code, or how the
   # connection was lost (apsu#81).
@@ -651,9 +667,7 @@ defmodule Oneiroi.Apsu.Spans do
       span.sites
       |> Enum.sort_by(fn {_site, {_count, total}} -> -total end)
       |> Enum.take(kept)
-      |> Enum.map(fn {site, {count, total}} ->
-        %{"site" => site_text(site), "count" => count, "ms" => round(total)}
-      end)
+      |> Enum.map(fn {site, {count, total}} -> tallied(site, count, total) end)
 
     %{
       "slowest" => span.slowest |> Enum.reverse() |> Enum.map(&statement/1),
@@ -662,8 +676,14 @@ defmodule Oneiroi.Apsu.Spans do
     }
   end
 
-  defp statement({total, queue, site, source, export, error}) do
-    %{
+  defp tallied({:path, site, path}, count, total),
+    do: Map.put(tallied(site, count, total), "path", path)
+
+  defp tallied(site, count, total),
+    do: %{"site" => site_text(site), "count" => count, "ms" => round(total)}
+
+  defp statement({total, queue, {site, path}, source, export, error}) do
+    entry = %{
       "ms" => round(total),
       "queue_ms" => round(queue),
       "source" => source,
@@ -671,6 +691,8 @@ defmodule Oneiroi.Apsu.Spans do
       "export" => export_text(export),
       "error" => error
     }
+
+    if path, do: Map.put(entry, "path", path), else: entry
   end
 
   defp site_text(nil), do: nil

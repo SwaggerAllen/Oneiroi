@@ -25,6 +25,7 @@ defmodule Oneiroi.Apsu do
   alias Oneiroi.Apsu.ServerKey
   alias Oneiroi.Apsu.SpanReads
   alias Oneiroi.Apsu.Spans
+  alias Oneiroi.Apsu.Storage
   alias Oneiroi.Apsu.SubscriptionLag
   alias Oneiroi.Apsu.Vault
   alias Oneiroi.Ref.Grammar
@@ -615,6 +616,10 @@ defmodule Oneiroi.Apsu do
   @doc "How far each subscription is behind the log (apsu#40): the head, and each one's position and lag, the furthest behind first."
   @spec subscription_lag() :: {:ok, map()} | {:error, Error.t()}
   defexport(subscription_lag(), do: SubscriptionLag.report())
+
+  @doc "Where the database's disk goes (apsu#85): every table's sizes and tuple counts, the database, WAL, slots, vacuums, open transactions and autovacuum settings; never a row's content."
+  @spec storage() :: map()
+  defexport(storage(), do: Storage.report())
 
   @doc "The span rows summarised by unit of work in a window (apsu#28): count, p50, p95, longest, mean query time, pool wait and queries."
   @spec span_summary(map()) :: [map()]
