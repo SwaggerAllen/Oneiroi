@@ -90,7 +90,7 @@ defmodule Oneiroi.Seshat.PublishingTest do
     own = run("library_read", %{path: path}, ctx.scarlett)
     assert own =~ "Scarlett's own."
     assert own =~ "A housemate has published a draft at the same path: #{cite}"
-    assert run("library_read", %{path: cite}, ctx.scarlett) =~ "household_read"
+    assert run("library_read", %{path: cite}, ctx.scarlett) =~ ~s|household (action: "read")|
 
     # The next draft stays hers until published too.
     {:ok, _} = Seshat.write(ctx.lily.id, path, "Second draft.\n", ctx.lily.actor)

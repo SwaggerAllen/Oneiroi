@@ -1,7 +1,7 @@
-Code.require_file("../support/wake_notes/check.exs", __DIR__)
-Code.require_file("../support/wake_notes/scan.exs", __DIR__)
-Code.require_file("../support/wake_notes/inventory.exs", __DIR__)
-Code.require_file("../support/wake_notes/fixtures.exs", __DIR__)
+Code.require_file("../../support/wake_notes/check.exs", __DIR__)
+Code.require_file("../../support/wake_notes/scan.exs", __DIR__)
+Code.require_file("../../support/wake_notes/inventory.exs", __DIR__)
+Code.require_file("../../support/wake_notes/fixtures.exs", __DIR__)
 
 defmodule Oneiroi.WakeNotesTest do
   @moduledoc """

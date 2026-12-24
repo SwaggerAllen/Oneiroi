@@ -667,7 +667,7 @@ defmodule Oneiroi.Sunna.ListeningTest do
          ctx do
       refused = listen(ctx, [%{kind: "external", number: 5, request: %{status: "fetched"}}])
       assert {:error, %{kind: :sunna_queue_listen_no_fetch, remedy: remedy}} = refused
-      assert remedy =~ "external_fetch first"
+      assert remedy =~ ~s|source (action: "external_fetch") first|
 
       # An earlier fetch's letter, sent before the listen.
       key = ctx.chat
