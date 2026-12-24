@@ -495,11 +495,12 @@ defmodule Oneiroi.Sunna.WakeRoutes do
            )
   end
 
-  defp advice(%{kind: :kumbukumbu_letter_run_ended, remedy: remedy}, _number)
-       when is_binary(remedy),
-       do: sentence(remedy)
+  @doc false
+  def advice(%{kind: :kumbukumbu_letter_run_ended, remedy: remedy}, _number)
+      when is_binary(remedy),
+      do: sentence(remedy)
 
-  defp advice(_error, number),
+  def advice(_error, number),
     do: "letter (action: send) with in_reply_to: #{number} sends it yourself."
 
   # The registry's words as a sentence: first letter up, one full stop.
@@ -524,9 +525,10 @@ defmodule Oneiroi.Sunna.WakeRoutes do
 
   defp ended_line(_answerable, _target), do: ""
 
-  defp reply_line(nil), do: ""
+  @doc false
+  def reply_line(nil), do: ""
 
-  defp reply_line(%{letter: l}) do
+  def reply_line(%{letter: l}) do
     {_kind, from} = Kumbukumbu.letter_origin(l)
 
     "\n\nYour answer here is your reply to letter ##{l.number} (from #{from}), sent in its thread under your name: your last message of this wake, and only it. Not sent by this: anything before it, what you write while calling tools, tools' output. A letter (action: send) of your own goes as you send it; send one in this thread yourself and nothing here is sent. To leave the thread without a reply, letter (action: rest) with in_reply_to: #{l.number}: nothing is sent, and what you say stays here."

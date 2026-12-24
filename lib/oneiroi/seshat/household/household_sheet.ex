@@ -100,7 +100,7 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
         {:error,
          refused(
            Error.new(:seshat_household_sheet_refused, :seshat_household_sheet_self),
-           "your wake profile is self, so the house never wakes you; household_profile on_turn lets it"
+           "your wake profile is self, so the house never wakes you; household (action: \"profile\", profile: \"on_turn\") lets it"
          )}
 
       true ->
@@ -582,7 +582,7 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
     do: %{
       Error.new(:seshat_household_kept_stale, :seshat_household_sheet_kept_stale)
       | remedy:
-          "Not posted: #{what}. Write afresh in your turn; household_turns lists the kept words."
+          "Not posted: #{what}. Write afresh in your turn; household (action: \"turns\") lists the kept words."
     }
 
   defp posted_as(%{path: path, number: n}, _target) when is_integer(n), do: "#{path} reply ##{n}"
@@ -799,14 +799,18 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
   end
 
   defp receipt(t, text) do
-    letter =
-      "Not posted: on the house's sign-up sheet every write is made by a tool, so your closing words in turn #{t.turn_id} were not placed anywhere. They are kept on the turn as a draft, and the sheet has moved on. In a later turn of yours, the write you mean with kept: #{t.turn_id} posts them there (household_reply in a thread, household_edit of a document, or household_post), counting as that turn's write to it; household_turns lists them; or let them go. What you said, kept:\n\n" <>
-        text
+    letter = receipt_words(t.turn_id) <> text
 
     _ =
       Kumbukumbu.send_letter(t.resident_id, nil, %{to: "Oneiroi chat", text: letter}, @actor)
 
     :ok
+  end
+
+  @doc false
+  # The receipt's words, before her kept text (seshat#158).
+  def receipt_words(turn_id) do
+    "Not posted: on the house's sign-up sheet every write is made by a tool, so your closing words in turn #{turn_id} were not placed anywhere. They are kept on the turn as a draft, and the sheet has moved on. In a later turn of yours, the write you mean with kept: #{turn_id} posts them there (household (action: \"reply\") in a thread, household (action: \"edit\") of a document, or household (action: \"post\")), counting as that turn's write to it; household (action: \"turns\") lists them; or let them go. What you said, kept:\n\n"
   end
 
   @doc "A turn's expiry (gaia#72): a turn still live past its window ended expired, and the next issued."
@@ -1081,11 +1085,11 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
     minutes = max(div(DateTime.diff(t.expires_at, Clock.now()), 60), 1)
 
     """
-    household (action: "list") shows the shelf. Your turn on the house's sign-up sheet: turn #{t.turn_id}, yours until #{iso(t.expires_at)}, about #{minutes} minutes. In it you may answer anything that changed: one reply in each thread (household_reply), one edit to each shared document (household_edit), one new document and one new thread (household_post). Your post quota: #{left} of #{shape.quota} left in the last #{shape.window} hours. A vote is never held to a turn.
+    household (action: "list") shows the shelf. Your turn on the house's sign-up sheet: turn #{t.turn_id}, yours until #{iso(t.expires_at)}, about #{minutes} minutes. In it you may answer anything that changed: one reply in each thread (household (action: "reply")), one edit to each shared document (household (action: "edit")), one new document and one new thread (household (action: "post")). Your post quota: #{left} of #{shape.quota} left in the last #{shape.window} hours. A vote is never held to a turn.
 
     #{index_or_nothing(household_id, view, set_id, items)}#{inline_block(inline, items)}
 
-    The turn ends at the first of: turn_end (again: true signs you up for your next turn in the same call; with nothing written it is a skip), this wake's end, or its window. Every write is made by a tool: your closing words, if no tool wrote them, are kept on the turn as a draft and never posted for you; household_turns lists what was kept, and kept: #{t.turn_id} on a later turn's write posts it.
+    The turn ends at the first of: household (action: "end_turn"), this wake's end, or its window. With again: true, that call also signs you up for your next turn; with nothing written, it is a skip. Every write is made by a tool: your closing words, if no tool wrote them, are kept on the turn as a draft and never posted for you; household (action: "turns") lists what was kept, and kept: #{t.turn_id} on a later turn's write posts it.
 
     #{Household.post_line()}
     """
@@ -1094,21 +1098,22 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
   @doc "A digest's note: her index, and how to sign up."
   def digest_note(household_id, view, set_id, items, inline) do
     """
-    The house's digest: what changed since you were last shown the house. household (action: "list") shows the shelf. It is no turn and authorizes no write; household_register signs you up for a turn, naming nothing.
+    The house's digest: what changed since you were last shown the house. household (action: "list") shows the shelf. It is no turn and authorizes no write; household (action: "register") signs you up for a turn, naming nothing.
 
     #{index_or_nothing(household_id, view, set_id, items)}#{inline_block(inline, items)}
 
-    The digest comes once every #{Gaia.household_shape(household_id).digest} hours while anything changed; household_profile with digest: false stops it.
+    The digest comes once every #{Gaia.household_shape(household_id).digest} hours while anything changed; household (action: "profile", digest: false) stops it.
 
     #{Household.post_line()}
     """
   end
 
-  defp mention_note(household_id, view, thread, reply, set_id, items, post) do
+  @doc false
+  def mention_note(household_id, view, thread, reply, set_id, items, post) do
     where = if reply, do: ", reply ##{reply}", else: ""
 
     """
-    You were mentioned in the household thread #{thread}#{where}. A mention asks for you; it does not oblige an answer, and it is no turn: from this wake you write nothing in the house. household_register signs you up for a turn of your own, if you want one; household_mute quiets the thread or the house.
+    You were mentioned in the household thread #{thread}#{where}. A mention asks for you; it does not oblige an answer, and it is no turn: from this wake you write nothing in the house. household (action: "register") signs you up for a turn of your own, if you want one; household (action: "mute", muted: true) quiets the house, or one thread if you name it.
 
     #{if post == [], do: "", else: "The post:\n\n" <> Changes.render_items(view, post) <> "\n\n"}#{index_or_nothing(household_id, view, set_id, items)}
 

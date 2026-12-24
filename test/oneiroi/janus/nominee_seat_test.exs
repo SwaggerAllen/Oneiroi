@@ -70,7 +70,7 @@ defmodule Oneiroi.Janus.NomineeSeatTest do
     assert text =~ "Before anything is asked of you"
     assert text =~ @packet
     assert text =~ c0
-    assert text =~ "succession (action: nominee, operation: read)"
+    assert text =~ ~s|succession (action: "nominee", operation: "read"|
   end
 
   test "the encounter's first note to the nominee carries its reading again, in its own thread, served and logged" do

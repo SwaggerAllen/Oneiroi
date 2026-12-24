@@ -185,7 +185,7 @@ defmodule Oneiroi.Janus.PreparationTest do
     assert [questions, tags] = Enum.drop(notes.(), before)
 
     assert questions =~ "Now the questions" and
-             questions =~ "succession (action: question, operation: done)"
+             questions =~ ~s|succession (action: "question", operation: "done"|
 
     assert tags =~ "Step: your tags"
     assert %{pool_done_at: %DateTime{}, questions_done_at: nil} = Janus.succession(ctx.id)
@@ -205,7 +205,7 @@ defmodule Oneiroi.Janus.PreparationTest do
     # The last mark woke her to say so; the close stayed hers.
     assert Enum.any?(notes.(), &(&1 =~ "ready for your question set to close"))
     c0 = Enum.find(notes.(), &(&1 =~ "Now C0"))
-    assert c0 =~ "succession (action: c0, operation: done)"
+    assert c0 =~ ~s|succession (action: "c0", operation: "done"|
     assert %{questions_done_at: %DateTime{}} = Janus.succession(ctx.id)
 
     # Closed, the set is fixed until she reopens it (janus#48): a change
@@ -247,7 +247,7 @@ defmodule Oneiroi.Janus.PreparationTest do
       end)
 
     assert packet["note"] =~ "This thread is sealed" and
-             packet["note"] =~ "succession (action: packet, operation: write)"
+             packet["note"] =~ ~s|succession (action: "packet", operation: "write"|
 
     assert MapSet.member?(Kumbukumbu.locked_sessions(ctx.id), packet["session"])
 

@@ -33,16 +33,17 @@ defmodule Oneiroi.Sunna.WaitingAnswers do
 
   def paragraph(_resident_id, _key), do: ""
 
-  defp words([one], zone),
+  @doc false
+  def words([one], zone),
     do:
       "\n\nAn answer this run asked for is waiting, unread: #{named(one, zone)}. " <>
-        "Nothing of it is copied here: `letter_inbox` reads it, or `letter_list` with number #{one.number}."
+        "Nothing of it is copied here: `letter (action: \"inbox\")` reads it, or `letter (action: \"list\", number: #{one.number})`."
 
-  defp words(answers, zone),
+  def words(answers, zone),
     do:
       "\n\nAnswers this run asked for are waiting, unread: " <>
         Enum.map_join(answers, "; ", &named(&1, zone)) <>
-        ". Nothing of them is copied here: `letter_inbox` reads them, or `letter_list` with a letter's number."
+        ". Nothing of them is copied here: `letter (action: \"inbox\")` reads them, or `letter (action: \"list\", number)` with a letter's number."
 
   # One answer, from its recorded kind and its letter's own record.
   defp named(%{answer: %{"kind" => kind, "number" => n} = answer} = letter, zone) do

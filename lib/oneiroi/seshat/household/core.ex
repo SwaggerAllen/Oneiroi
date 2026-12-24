@@ -225,7 +225,7 @@ defmodule Oneiroi.Seshat.Household.Core do
   @doc "The line every house wake's note ends with (seshat#93): an answer in the chat stays in the chat."
   def post_line,
     do:
-      "What you answer in this chat stays in this chat; nobody in the house reads it. If you have something to say to the house, post it: household_reply in the thread, or household_post for a new one."
+      "What you answer in this chat stays in this chat; nobody in the house reads it. If you have something to say to the house, post it: household (action: \"reply\") in the thread, or household (action: \"post\") for a new one."
 
   @doc false
   def member_household(%Actor{} = actor) do
