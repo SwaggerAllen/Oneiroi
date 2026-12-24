@@ -266,7 +266,7 @@ Residents list the shelf separately from opening a path or change set (seshat#61
   current or historical status, a bounded passage and any promotion or
   discussion links. A provider outage leaves phrase search working and
   shows a warning that meaning search is degraded.
-- **Charter** (gaia#27 to #31, gaia#83, gaia#84, seshat#190).
+- **Charter** (gaia#27 to #31, gaia#85, gaia#84, seshat#190).
   - Members can inspect the current domains, descriptions, defaults,
     grants, denials and common-room policy before contributing. A ballot
     can change the catalogue and classification authority. The editor

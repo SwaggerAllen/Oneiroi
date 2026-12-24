@@ -1,6 +1,7 @@
 defmodule Oneiroi.Kumbukumbu.HousePolicy do
   @moduledoc "House labels retain the policy owner across the turn ledger and queued delivery."
   alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Config
   alias Oneiroi.Gaia
 
   def resolve(id, inputs, audience) do
@@ -43,11 +44,15 @@ defmodule Oneiroi.Kumbukumbu.HousePolicy do
     Enum.uniq_by(ds ++ [common], & &1["slug"])
   end
 
+  # The house's own audiences and the platform's one embedding processor
+  # take each domain's declared default; every outside audience needs an
+  # explicit grant (gaia#85).
   defp policy(house, d, audience, id) do
     internal =
       (audience.kind == "dyad" and audience.id == id) or
         (audience.kind == "conversation" and audience.visibility == "private") or
-        (audience.kind == "household" and audience.id == house)
+        (audience.kind == "household" and audience.id == house) or
+        embedding_processor?(audience)
 
     %{
       domain: %{person: "house/" <> house, domain: d["slug"]},
@@ -56,6 +61,11 @@ defmodule Oneiroi.Kumbukumbu.HousePolicy do
       deny: grants(d["deny"])
     }
   end
+
+  defp embedding_processor?(%{kind: "processor", id: model}),
+    do: model == Config.fetch!(:kumbukumbu, :embedding_model)
+
+  defp embedding_processor?(_), do: false
 
   defp grants(gs), do: Enum.map(gs, &%{kind: &1["kind"], id: &1["id"]})
 end

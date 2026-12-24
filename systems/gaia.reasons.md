@@ -540,6 +540,10 @@ A report about a noun must tell triage what kind of thing went wrong without car
 
 ## #83
 Shared words need one owner for their policy, or every reader applies a different rule to them. Using the dyad's domain model at house scope keeps one decision grammar, and changing it only by ballot keeps house law in the house's own process. Keeping only the current rules avoids a registry that would have to be consulted for every unit and would let old rules outlive the house's decisions.
+Text until PR #379.
 
 ## #84
 A house that could not govern what its members contributed could not remember together; a member able to veto any statement about her would restrict everyone else's speech. Contribution is the moment the member chooses, with the house's policy visible, so it is where jurisdiction passes, while her private records and agreement stay hers.
+
+## #85
+Shared words need one owner for their policy, or every reader applies a different rule to them. Using the dyad's domain model at house scope keeps one decision grammar, and changing it only by ballot keeps house law in the house's own process. Keeping only the current rules avoids a registry that would have to be consulted for every unit and would let old rules outlive the house's decisions. The platform's one embedding processor takes a domain's default because meaning search and ambient house recall are always on wherever there is current house access and an eligible classified unit: had it needed a ballot's grant, a house with no catalogue, or one whose ballot named no processor, would have had no vectors at all and answered by phrase alone while saying nothing, which the always-on rule forbids. A domain that denies by default or by name still blocks it, so a house keeps the power to keep words out of the provider. Outside audiences still need a grant because reaching them is disclosure, which the house decides by ballot.

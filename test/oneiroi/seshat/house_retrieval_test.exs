@@ -33,7 +33,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
   alias Oneiroi.SimaQian.Export
   alias Oneiroi.SimaQian.Repos
 
-  setup do
+  setup tags do
     witness = Fixtures.account!()
     a = Actor.new(:witness, witness.id)
     :ok = Gaia.store_key(witness.id, "sk-or-test", a)
@@ -67,19 +67,24 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
       {"design/other.md", "legacy withheld", %{}}
     ])
 
-    ballot(ctx, ["processor"])
+    # No processor grant: the embedding processor takes each domain's
+    # default (gaia#85), the common room's included.
+    unless tags[:catalogue] == false, do: ballot(ctx, [])
     {:ok, ctx}
   end
 
-  defp ballot(c, allow, authority \\ %{}) do
+  defp ballot(c, allow, authority \\ %{}, deny \\ []) do
     ds =
-      for {slug, default, grants} <- [{"pool", "allow", allow}, {"closed", "deny", []}] do
+      for {slug, default, grants, denied} <- [
+            {"pool", "allow", allow, deny},
+            {"closed", "deny", [], []}
+          ] do
         %{
           slug: slug,
           description: "House #{slug}",
           default: default,
           allow: Enum.map(grants, &%{kind: &1, id: "*"}),
-          deny: []
+          deny: Enum.map(denied, &%{kind: &1, id: "*"})
         }
       end
 
@@ -560,7 +565,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
                "slug" => "pool",
                "description" => "House pool",
                "default" => "allow",
-               "allow" => [%{"kind" => "processor"}]
+               "allow" => []
              }
              | _
            ] = Gaia.house_domains(c.w.id)["domains"]
@@ -1127,7 +1132,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     assert [[revision, _, 1, 0, _]] = stamps(c)
     assert revision == next.revision
     assert [] == CommonRecall.admit(c.id, [r], nil, c.dyad)
-    ballot(c, [])
+    ballot(c, [], %{}, ["processor"])
     assert {_, :ready} = PassageIndex.rebuild(c.id)
     assert stamps(c) == []
     refute_received {:embed, _, _}
@@ -1290,6 +1295,28 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     assert hit.citation == r.citation
     assert {:ok, doc} = Seshat.household_read(c.actor, "design/legacy1.md")
     assert doc.content =~ "old record"
+  end
+
+  @tag catalogue: false
+  test "40 the embedding processor takes the domain's default, with no catalogue", c do
+    assert Gaia.house_domains(c.w.id)["domains"] == []
+    r = classify(c, "doc/design/plan.md", ["common-room"])
+    spy()
+    assert {_, :ready} = PassageIndex.rebuild(c.id)
+    assert_received {:embed, _, ["iridescent egret"]}
+    assert [[_, _, _, 0, _]] = stamps(c)
+    index = recall(c, "egret")
+    assert Enum.any?(index.common, &(&1.target == r.citation))
+    assert [] == Units.allowed(c.id, [row(c)], public())
+
+    # A domain whose default denies still blocks it, with no deny named.
+    ballot(c, [])
+    closed = classify(c, "doc/design/other.md", ["closed"])
+    assert {_, :ready} = PassageIndex.rebuild(c.id)
+    refute_received {:embed, _, ["legacy withheld"]}
+    assert [] == Units.allowed(c.id, [closed], PassageIndex.processor())
+    assert [_] = Units.allowed(c.id, [row(c)], PassageIndex.processor())
+    assert [_] = stamps(c)
   end
 
   test "9.25/q1 witness search billing", c do
