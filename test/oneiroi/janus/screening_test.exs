@@ -641,7 +641,7 @@ defmodule Oneiroi.Janus.ScreeningTest do
     assert [%{"session" => key, "note" => note}] = results
     assert is_binary(key)
     assert note =~ "Results, on your succession"
-    assert note =~ "succession (action: results, operation: ready)"
+    assert note =~ ~s|succession (action: "results", operation: "ready"|
     assert Successions.still?(id, "results:resident:#{id}")
 
     # A turn given after it is her results turn again, the same one while

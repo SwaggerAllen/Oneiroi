@@ -208,7 +208,7 @@ defmodule Oneiroi.Seshat.Household.Changes do
       |> Enum.split_with(fn {_t, [first | _]} -> first["k"] == "trunk" end)
 
     [
-      "Change set #{set_id}: #{length(items)} #{plural(length(items), "item")} outside what you have been shown. household_read with changes: \"#{set_id}\" reads them in this order, a page at a time (cursor to go on; thread or doc to narrow); each page you are shown counts as seen, and nothing else does.",
+      "Change set #{set_id}: #{length(items)} #{plural(length(items), "item")} outside what you have been shown. household (action: \"read\", changes: \"#{set_id}\") reads them in this order, a page at a time (cursor to go on; thread or doc to narrow); each page you are shown counts as seen, and nothing else does.",
       section("New threads", Enum.map(new_threads, &new_thread_line/1)),
       section("Threads with unread replies", Enum.map(unread, &unread_line/1)),
       muted_line(muted),
@@ -396,7 +396,7 @@ defmodule Oneiroi.Seshat.Household.Changes do
          %{
            Error.new(:seshat_change_set_ended, :seshat_household_changes_ended, named: set_id)
            | remedy:
-               "Change set #{set_id} ended with its #{set.kind} (#{set.closed}); nothing is read against it, and what it named that you were not shown stays unread, in your next index. household_register signs you up for a turn."
+               "Change set #{set_id} ended with its #{set.kind} (#{set.closed}); nothing is read against it, and what it named that you were not shown stays unread, in your next index. household (action: \"register\") signs you up for a turn."
          }}
 
       set ->
@@ -433,7 +433,7 @@ defmodule Oneiroi.Seshat.Household.Changes do
     more =
       if next,
         do:
-          "\n\nMore: household_read with changes: \"#{set_id}\" and cursor: #{next}#{if narrowed == "", do: "", else: " and the same narrowing"}.",
+          "\n\nMore: household (action: \"read\", changes: \"#{set_id}\", cursor: #{next})#{if narrowed == "", do: "", else: ", with the same narrowing"}.",
         else: "\n\nThat is the end of the set."
 
     "Change set #{set_id}#{narrowed}: items #{from + 1} to #{from + length(page)} of #{total}.\n\n" <>

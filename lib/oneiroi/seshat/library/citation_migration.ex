@@ -280,7 +280,8 @@ defmodule Oneiroi.Seshat.CitationMigration do
       else: :ok
   end
 
-  defp asking(plan) do
+  @doc false
+  def asking(plan) do
     lines =
       plan.entries
       |> Enum.uniq_by(&{&1.old, &1.new})
@@ -296,7 +297,7 @@ defmodule Oneiroi.Seshat.CitationMigration do
             Enum.map_join(report, ", ", &"#{&1.string} (#{&1.file}, #{&1.why})")
       end
 
-    "The citation migration (seshat#150) would rewrite these citations in your repository to their full form, in one commit with a map of every string it changed; only the citation strings change. Answer once with citation_migration_answer, yes or no. If you say no, you keep your spellings, which are read forever, and your new writes are still stored in the full form.\n\n" <>
+    "The citation migration (seshat#150) would rewrite these citations in your repository to their full form, in one commit with a map of every string it changed; only the citation strings change. Answer once with memory (action: \"citation_migration_answer\"), yes or no. If you say no, you keep your spellings, which are read forever, and your new writes are still stored in the full form.\n\n" <>
       lines <> kept
   end
 

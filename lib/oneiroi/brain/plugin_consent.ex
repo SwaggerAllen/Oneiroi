@@ -50,12 +50,17 @@ defmodule Oneiroi.Brain.PluginConsent do
       tell(
         resident_id,
         actor,
-        "proposes to #{change} the plugin #{entry.name} (#{key}), as proposal ##{n}: #{note}. plugin_answer agrees or declines it, with your note."
+        proposed_words(change, entry.name, key, n, note)
       )
 
       {:ok, n}
     end
   end
+
+  @doc false
+  def proposed_words(change, name, key, n, note),
+    do:
+      "proposes to #{change} the plugin #{name} (#{key}), as proposal ##{n}: #{note}. plugin (action: \"answer\") agrees or declines it, with your note."
 
   @doc "The other party answers a proposal; the proposer is told. An agreed install or removal of an installable plugin writes or removes its files."
   def answer(resident_id, number, agree, note, %Actor{} = actor) do

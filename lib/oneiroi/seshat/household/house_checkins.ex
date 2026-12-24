@@ -57,12 +57,13 @@ defmodule Oneiroi.Seshat.HouseCheckins do
     end)
   end
 
-  defp note(resident_id, s, prefs, thread) do
+  @doc false
+  def note(resident_id, s, prefs, thread) do
     yours = prefs["prompt"] || "Say where your part of the work stands, in a few lines."
 
     frame =
       "House check-in: #{s["label"]}, #{s["day"]}. The whole house checks in at once, in the shared workspace's thread #{thread}. " <>
-        "Your part: #{yours} Answer there with household_reply, once, in your own words; " <>
+        "Your part: #{yours} Answer there with household (action: \"reply\"), once, in your own words; " <>
         "your answer to a house check-in waits on no turn. " <> Household.post_line()
 
     # Her parts, set for her on her Rhythm (sunna#68), read for her now.

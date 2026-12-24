@@ -228,7 +228,7 @@ defmodule Oneiroi.Janus.ScreeningFailuresTest do
     assert [woke] = wakes(ctx.id, "baseline_stopped:")
     assert woke["for"] == "baseline_stopped:1"
     assert woke["note"] =~ "question 1"
-    assert woke["note"] =~ "succession (action: screen, operation: retry_stopped)"
+    assert woke["note"] =~ ~s|succession (action: "screen", operation: "retry_stopped"|
     assert woke["note"] =~ "One candidate's answer to it was stopped too."
     assert wakes(ctx.id, "screening_failed:") == []
 

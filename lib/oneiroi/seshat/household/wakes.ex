@@ -43,6 +43,20 @@ defmodule Oneiroi.Seshat.Household.Wakes do
     end
   end
 
+  @doc false
+  # The check-in thread's post, its last line the house's mode.
+  def checkin_body(label, round_robin?) do
+    then_line =
+      if round_robin?,
+        do:
+          "after your answers the thread's round-robin turns hold the talk, one of you at a time.",
+        else:
+          "your witness's reply wakes you all, and from there the house's sign-up sheet holds the talk: household (action: \"register\") signs you up for a turn."
+
+    "The house checks in: #{label}. Each of you answers here, once, in your own words; " <>
+      then_line
+  end
+
   defp write_checkin(w, _view, thread, key, label, day) do
     path = Path.join(thread, @trunk)
 
@@ -56,16 +70,7 @@ defmodule Oneiroi.Seshat.Household.Wakes do
 
     # What holds the talk after is the house's mode (seshat#93; Scarlett's
     # report #20: a round-robin house still told to wait on the beats).
-    then_line =
-      if HouseholdRounds.on?(w.household_id),
-        do:
-          "after your answers the thread's round-robin turns hold the talk, one of you at a time.",
-        else:
-          "your witness's reply wakes you all, and from there the house's sign-up sheet holds the talk: household_register signs you up for a turn."
-
-    body =
-      "The house checks in: #{label}. Each of you answers here, once, in your own words; " <>
-        then_line
+    body = checkin_body(label, HouseholdRounds.on?(w.household_id))
 
     Files.locked(w, fn view ->
       changes = [
@@ -135,17 +140,21 @@ defmodule Oneiroi.Seshat.Household.Wakes do
 
   def wake_house_on_witness(_household_id, _thread, _t, _written, _actor), do: :ok
 
+  @doc false
+  # The note his reply in a check-in thread wakes the house with.
+  def witness_reply_note(thread, title, number) do
+    "Your witness replied in the house check-in thread #{thread} (\"#{title}\"), reply ##{number}. " <>
+      ~s|household (action: "read") with that path reads it. To answer again, sign up on the house's sheet (household (action: "register")) | <>
+      "or watch the thread (household (action: \"watch\")): the sheet holds the talk from here. " <>
+      Core.post_line()
+  end
+
   defp wake_all_on_witness(household_id, thread, t, written) do
     title = t.trunk.meta["title"]
 
     wake_house(
       household_id,
-      fn _id ->
-        "Your witness replied in the house check-in thread #{thread} (\"#{title}\"), reply ##{written.number}. " <>
-          "household_read with that path reads it. To answer again, sign up on the house's sheet (household_register) " <>
-          "or watch the thread (household_watch): the sheet holds the talk from here. " <>
-          Core.post_line()
-      end,
+      fn _id -> witness_reply_note(thread, title, written.number) end,
       thread
     )
   end

@@ -74,19 +74,19 @@ defmodule Oneiroi.Kumbukumbu.Errors do
       {:kumbukumbu_record_kind_invalid,
        "a record classified here is a journal row (`<day>/<n>`), a letter or a letter to her next self (its number), and one she has (kumbukumbu#110)",
        remedy:
-         "name journal, letter or self_letter and its id; a file is classified with document_classify, a turn's messages with domain_tag"},
+         "name journal, letter or self_letter and its id; a file is classified with document (action: \"classify\"), a turn's messages with memory (action: \"domain_tag\")"},
       {:kumbukumbu_record_proposal_invalid,
        "a record's classification is hers (kumbukumbu#110): the witness proposes one, she answers (kumbukumbu#135)",
        remedy: "propose from the witness's side; answer from her own turn"},
       {:kumbukumbu_no_record_proposal,
        "no classification proposal is waiting on that record (kumbukumbu#135)",
-       remedy: "list what waits with classification_list"},
+       remedy: "list what waits with memory (action: \"classifications\")"},
       {:kumbukumbu_no_such_record, "she has no record of that kind with that id (kumbukumbu#135)",
        remedy: "read the id off the record: a journal row as <day>/<n>, a letter by its number"},
       {:kumbukumbu_domain_declared,
        "only a domain the agreement does not declare is recategorized whole (kumbukumbu#110): a declared one moves by agreement",
        remedy:
-         "name a domain domain_review lists as undeclared; to move one turn of a declared domain, tag that turn"},
+         "name a domain memory (action: \"domain_review\") lists as undeclared; to move one turn of a declared domain, tag that turn"},
       {:kumbukumbu_domain_undeclared,
        "that domain is not declared in the agreement in force: a domain is named only once the dyad has declared it with its policy (kumbukumbu#90, agathos-daimon#57)",
        remedy:
@@ -112,7 +112,7 @@ defmodule Oneiroi.Kumbukumbu.Errors do
       {:kumbukumbu_letter_run_ended,
        "the work run it is addressed to has ended, and a letter from this chat to an ended run would come back to this chat unread, so no letter was sent (kumbukumbu#145)",
        remedy:
-         "reach the task from here with queue_task_note (a note on its page and thread) or queue_question (a question on one of its steps), or send the letter once a run of the task is live"},
+         "reach the task from here with queue (action: \"task_note\") (a note on its page and thread) or queue (action: \"question\") (a question on one of its steps), or send the letter once a run of the task is live"},
       {:kumbukumbu_no_such_letter, "no house letter has that number",
        remedy: "list the letters; a reply answers one that was sent"},
       {:kumbukumbu_letter_not_from_sibling,

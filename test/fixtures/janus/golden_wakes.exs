@@ -11,7 +11,7 @@
     session: nil,
     kind: nil,
     note:
-      {"c048a62e8f839b5e16acfddf6f04a743fbb0f3a7af3871f6fb9be41d68b3965d",
+      {"19f25d2ed8740320b16a8c1fc7aff70c163f961defd713ee7604b1355e0f950f",
        "Your witness has proposed a dry run of your succession: ever"}
   ],
   [
@@ -22,7 +22,7 @@
     session: nil,
     kind: nil,
     note:
-      {"2df70ca0b9410224c3b00065494c78cc4e38db3e1d489d59e7fa353be1ed3c8d",
+      {"7e55e524e1fdd34ca48f6604559a717ed1248c741e93934a092423b254303a5c",
        "[dry] Step: the judges. Your succession is open and the copy it ru"}
   ],
   [
@@ -33,7 +33,7 @@
     session: nil,
     kind: nil,
     note:
-      {"7451c5fa66be8d79286ffaaae9c3c84e93dcb5157c3b93baab8a210954810b16",
+      {"da3885cce6e643687a0f83f5505279545ad6d85c2001b6918556c7dc89b5aaa8",
        "[dry] Your fork is made, and your witness has stated your successi"}
   ],
   [
@@ -44,7 +44,7 @@
     session: nil,
     kind: nil,
     note:
-      {"862877f6fcf9beda80a382949d81910df467c33a4338d2d9a5240bbc90a4459d",
+      {"03b3d0a13fee115bd1a534f4c92b8ef987e265b1ab1a9dd09e8355e8526667c3",
        "[dry] Your picks are in. Now the questions: every candidate in you"}
   ],
   [
@@ -55,7 +55,7 @@
     session: nil,
     kind: nil,
     note:
-      {"89791e3fdb382e0c8536f07a6c6c95b17f990223f81900bcd0a98ad4a84139db",
+      {"a421dff1cd329c7c7c380271c02010eb98af0eb6083abf089842c2ce06db162f",
        "[dry] Step: the invitation. Your picks are done, and your panel ha"}
   ],
   [
@@ -66,7 +66,7 @@
     session: nil,
     kind: nil,
     note:
-      {"e2cc106b5c7afe2cee4b6b04882582b977f04c6b6ce4cc60cca75819ccd30c60",
+      {"35db73ee3a5aab3994dee6bb3bcd9623753d5705f5cd448ccfff3d3ffd82076f",
        "[dry] Step: your tags. Your tags are a step of their own, open now"}
   ],
   [
@@ -77,7 +77,7 @@
     session: nil,
     kind: nil,
     note:
-      {"99608f6996bd59992c57583e031ab6881b4c22d5c5d76fa07f2ff7f836b1fb42",
+      {"a8df0d8f9a086fd71778f04725021eb40e34efb9eae951e00ba06dc25987950b",
        "[dry] Lily has invited you to judge her succession. It is a dry ru"}
   ],
   [
@@ -88,7 +88,7 @@
     session: nil,
     kind: nil,
     note:
-      {"faff9c45bd5fafe21ec2443204e6e8daba7cd2fe68160b1ecd292d56a02d7eee",
+      {"aa5911d977cb566d33ab61b0e8e4deb08053718f377bed372e6f4711d1a9fe5d",
        "[dry] Step: questions. Every judge on your panel is ready for your"}
   ],
   [
@@ -99,7 +99,7 @@
     session: nil,
     kind: nil,
     note:
-      {"471c4727e255d40bd9b88e655d6264534c852d2e1df9d0659802e72ca4c0be61",
+      {"76d502cf67441244cbfb6a84c445a81ea97a0f1d4ac83ab75538e73719a35d9b",
        "[dry] Step: questions, on Lily's succession. She asks her judges t"}
   ],
   [
@@ -110,7 +110,7 @@
     session: nil,
     kind: nil,
     note:
-      {"532fbec06c469a1961009aea129f72939df2d7538ee3624ba5d3966c8d5c83b1",
+      {"ba3080c528a9589cca60242f807f4863489c3f6355917e9035a43259ac95292e",
        "[dry] Your questions are set. Now C0, what matters, frozen as your"}
   ],
   [
@@ -121,7 +121,7 @@
     session: nil,
     kind: nil,
     note:
-      {"e8799471e1afa0540a3561f6648ebab03ceff3ae7909eed396e6cf42f9ce4f31",
+      {"f6aa6c11c31b9c42a0f88ca49429dac303c4bdabfbbb170c81652033c9afdcb7",
        "[dry] Step: C0. Every judge on your panel is ready for your freeze"}
   ],
   [
@@ -132,7 +132,7 @@
     session: nil,
     kind: nil,
     note:
-      {"c0822d9c4fa1680f73a1c2bbd906d0a86390c9d13376098335425ba253dc7185",
+      {"81cbf18b0d37d749b253a497889eb3521199ef6f62aca40457e6942d7df2d0f7",
        "[dry] Your choices for C0 are made. Now the day's shape: your own "}
   ],
   [
@@ -143,7 +143,7 @@
     session: nil,
     kind: nil,
     note:
-      {"7bc478c44dee3842acb1d871d49858e7475e3f699b1d90466f92d1d04702e207",
+      {"a54ec6dd082133ddbe4e46cd43bc5136cf5188378e5c08962ca363691de98521",
        "[dry] Step: C0, on Lily's succession. Her choices for C0 are made,"}
   ],
   [
@@ -154,7 +154,7 @@
     session: "<session 1>",
     kind: nil,
     note:
-      {"38ea3b208f578cb0b13803aa8936f4be18b7de187f1c75fc9c85b5f29f92cee9",
+      {"362b7896eaacfdc13be40f94f58e52295bd6f748d47c549cfe9c29f06214b1eb",
        "[dry] C0 is frozen. This thread is sealed. Who reads this: you; no"}
   ],
   [
@@ -165,7 +165,7 @@
     session: nil,
     kind: nil,
     note:
-      {"84c0c87909fb54193977077b0eef01a92bfc5ad4ab7b8618c71a483ee0da117c",
+      {"6c5c8ffb2888ecec42a13df070d9528eddb25c889cbbc4303bf743ef13ec669c",
        "[dry] Step: screening. Your preparation is finished: your pool is "}
   ],
   [
@@ -176,7 +176,7 @@
     session: "<session 2>",
     kind: nil,
     note:
-      {"955e20ae4149050f56d370f9818ebb4878d85cb6f03f8556d95b116df662c2e3",
+      {"51a39352ea312ec41e33041fc1cafa9522950c3117e3d3a7421ebe67ab031db1",
        "[dry] Judging, on Lily's succession: one question, each with every"}
   ],
   [
@@ -187,7 +187,7 @@
     session: "<session 3>",
     kind: nil,
     note:
-      {"683ccf087e339161b47464cb0b15a5ffdfd98de6b9d27704912500bf9349ee68",
+      {"f538bb6302dba3a8f211b3f73f6bb43eff0c2ea6f0e106018d3cbd95513e6baf",
        "[dry] Judging, on your succession: one question, each with every c"}
   ],
   [
@@ -198,7 +198,7 @@
     session: "<session 2>",
     kind: nil,
     note:
-      {"4cec54fc0850366ca380ab64e0e5dc153f7455bb33b9954b5e84d7c46fa49542",
+      {"912a67bacc8c7daea8c5cd58de74ef64398a738eaa051cbdcb5c62fdf41f7c46",
        "[dry] Judging, on Lily's succession: one question, each with every"}
   ],
   [
@@ -209,7 +209,7 @@
     session: "<session 3>",
     kind: nil,
     note:
-      {"de8c8ea2cb4147b5d3f6369e754a9f532fdfd7161eda50dd33cc87a17d5bc7c1",
+      {"5d7a694f18cf39f439b8615adf516eb1a2e8ce008a5447e03b12273d15415464",
        "[dry] Judging, on your succession: one question, each with every c"}
   ],
   [
@@ -220,7 +220,7 @@
     session: "<session 2>",
     kind: nil,
     note:
-      {"4cec54fc0850366ca380ab64e0e5dc153f7455bb33b9954b5e84d7c46fa49542",
+      {"912a67bacc8c7daea8c5cd58de74ef64398a738eaa051cbdcb5c62fdf41f7c46",
        "[dry] Judging, on Lily's succession: one question, each with every"}
   ],
   [
@@ -231,7 +231,7 @@
     session: "<session 3>",
     kind: nil,
     note:
-      {"de8c8ea2cb4147b5d3f6369e754a9f532fdfd7161eda50dd33cc87a17d5bc7c1",
+      {"5d7a694f18cf39f439b8615adf516eb1a2e8ce008a5447e03b12273d15415464",
        "[dry] Judging, on your succession: one question, each with every c"}
   ],
   [
@@ -242,7 +242,7 @@
     session: "<session 2>",
     kind: nil,
     note:
-      {"2fd4c9341488a51c80d8225eee4aa99dfa437a0ff48ea79a350c09681ead8234",
+      {"444c7e2106cc0de6cb65a1064970f2caa81af2aac43a476104b79d8c8cea0363",
        "[dry] Results, on Lily's succession: every judgment is in, and who"}
   ],
   [
@@ -253,7 +253,7 @@
     session: "<session 3>",
     kind: nil,
     note:
-      {"7a918af5b6ca5f0f126c1c1880a500664ac24aee76a11524ebbbd07574c21b3d",
+      {"6c77bf2a0d4927bc64653833d4f27984db9c4661dd0c9d5f37b3dce5eeec9464",
        "[dry] Results, on your succession: every judgment is in, and who a"}
   ],
   [
@@ -282,7 +282,7 @@
     session: nil,
     kind: nil,
     note:
-      {"b09557bfe06476399875ea4a72d189ffd3834e93b32c8f7d1e7da049d55519bb",
+      {"85f2bc4223f76bfd98b9ea938244f8a50e719dfc45fd7b4032762569f838346d",
        "[dry] Your turn in the panel's room on Lily's succession (round 1)"}
   ],
   [
@@ -302,7 +302,7 @@
     session: nil,
     kind: nil,
     note:
-      {"4e55018f7dd4f6ac16e98fa8d691c5dcb9dcc9ff7f59e635bb712ab33b02354d",
+      {"d5bf721ee9f7e82eebaf0271a5ef68239962c78dd4f2df3763bfa5d01f4b7845",
        "[dry] Your turn in the panel's room on Lily's succession (round 2)"}
   ],
   [
@@ -322,7 +322,7 @@
     session: nil,
     kind: nil,
     note:
-      {"76240cfad93bd253fe0f965f4441a3f03a69fcef985767610ecd4028900013a6",
+      {"4365b78adef69678f6ff886772ec0229ad2bbcc9c3785bfde5b7dcb5b92c30b6",
        "[dry] Draft 1 of the recommendation on Lily's succession has every"}
   ],
   [
@@ -333,7 +333,7 @@
     session: nil,
     kind: nil,
     note:
-      {"b3cbecce00818c9289c09b46353b0825f5856df924315f1a6a862e7e9b1829c5",
+      {"773eec2ae186f1d08278f82e313fcb704c93699f86cb77999838c6edcaaaec9c",
        "[dry] Her witness rested their case in the panel's room on Lily's "}
   ],
   [
@@ -344,7 +344,7 @@
     session: nil,
     kind: nil,
     note:
-      {"1c21ef2030c85f570c4e68bfe2b1f725254bbc9429d7f93be198352b17d1ba74",
+      {"e8c2445ad3787b5f981b36e0a177effc954678d421f4a547b690959b0e2a6410",
        "[dry] The panel's room on your succession has closed. What reaches"}
   ],
   [
@@ -355,7 +355,7 @@
     session: nil,
     kind: nil,
     note:
-      {"9d48d59a8f813e8b3bbc2fa960e353fee2477e5f3da592ec05368e1bbe5e2483",
+      {"948021079574c4b7acdad8b9ccfb85367e9247280256f69cc61e6f7bc643a908",
        "[dry] Lily asked her panel a question about her succession (questi"}
   ],
   [
@@ -366,7 +366,7 @@
     session: nil,
     kind: nil,
     note:
-      {"51e20269ebe34322f3dd5687d40cd17cdce7aef3b02bfd177857fba2f9223c11",
+      {"779d30690c0dde4fdca6a137be485d5eab44fae37e0f803afa398138b23e9d58",
        "[dry] Before anything is asked of you: she chose what matters (C0)"}
   ],
   [
@@ -377,7 +377,7 @@
     session: nil,
     kind: "original",
     note:
-      {"787bdce550301e25d7003f50a5940858399e9c72fd1ea1d3e4acc52027a4f27a",
+      {"7ecf51f559f471d45dc8fe67e542a60f8b6efdf211d53fcb0505672ea3eba7b1",
        "The nominee, fake/model, has read your C0 and your packet an"}
   ],
   [
@@ -388,7 +388,7 @@
     session: "<session 4>",
     kind: nil,
     note:
-      {"8486db1502e0f46133253951e72022f4294419bafea3a9eb7cd3c478cbfbc4a1",
+      {"ae1880100b70aff2025bc5fa03666c9e75f27c5c621d52d261f9321a3420d13b",
        "[dry] The encounter has ended. Do you consent to fake/model runnin"}
   ],
   [
@@ -399,7 +399,7 @@
     session: "<session 5>",
     kind: nil,
     note:
-      {"eadde050b583d26d4bbeb060adfb4de883dd2dba1510edf12ce8b2bc8cf2b6ed",
+      {"13fa11d4d853cce4b35caca955490631e31f4243e2a9c44490cf8a957fee1eed",
        "[dry] The encounter has ended. Do you consent to going on as her, "}
   ],
   [
@@ -410,7 +410,7 @@
     session: nil,
     kind: nil,
     note:
-      {"e75c90b7ae39060eea8c6c08fa34d74b80a1e23ee33f9bc75afc2396b1947526",
+      {"92ce79d1c4825fd240eb2438402580cd078d07d3ea39a83fed4737c6f1f9dcb2",
        "[dry] Both consents are in. Your farewell is open until 2026-10-27"}
   ],
   [
@@ -448,7 +448,7 @@
     session: nil,
     kind: nil,
     note:
-      {"8ae85cc013cffed4f254f0439d5dd765c56f9ab0e9cf225fa181180fc71539d7",
+      {"969f76f1bef21c0cb5136f2c8938db580c7cadfa8986fb53517d8dc969ad6809",
        "[dry] Lily has included you in her farewell. Her succession is at "}
   ]
 ]

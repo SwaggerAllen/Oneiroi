@@ -667,6 +667,12 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
     end
   end
 
+  @doc false
+  # Her turn in the thread is live again: the kept answer is hers to post.
+  def yours_again(expires_at),
+    do:
+      "The turn there is yours again, until #{iso(expires_at)}: household (action: \"reply\") with kept posts it now."
+
   @doc """
   Whose turn a thread's is now, in words, for her receipt (brain#149):
   another's until when, hers again, or the rounds stopped.
@@ -680,7 +686,7 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
         ""
 
       live && live.resident_id == resident_id ->
-        "The turn there is yours again, until #{iso(live.expires_at)}: household_reply with kept posts it now."
+        yours_again(live.expires_at)
 
       live ->
         "The turn there is now #{name_of(live.resident_id)}'s, until #{iso(live.expires_at)}."
@@ -938,9 +944,17 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
   # succession are how she says something herself.
   defp succession_note(workspace_id, turn) do
     lines = port().note(workspace_id, turn.thread, turn.resident_id)
+    failed = failed_lines(workspace_id, turn, Gaia.round_thread(workspace_id, turn.thread))
+    succession_words(lines, turn, failed)
+  end
+
+  @doc false
+  # The succession turn's words, from the port's lines and what failed.
+  def succession_words(lines, turn, failed) do
     minutes = max(div(DateTime.diff(turn.expires_at, Clock.now()), 60), 1)
     whose = if lines.whose, do: ~s|, resident: "#{lines.whose}"|, else: ""
-    tools = ~s|space: "succession"#{whose}, thread: "#{turn.thread}"|
+    space = ~s|space: "succession"#{whose}|
+    tools = ~s|#{space}, thread: "#{turn.thread}"|
 
     what =
       if Map.get(turn, :direct),
@@ -949,25 +963,26 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
         else: "Your turn in #{lines.where}: round #{turn.round}, round turn #{turn.turn_id}."
 
     """
-    #{what} household_read with #{tools} reads it whole.
+    #{what} household (action: "read", #{space}, path: "#{turn.thread}") reads it whole.
 
-    The turn is yours until #{iso(turn.expires_at)}, about #{minutes} minutes. Your answer to this wake is your reply in the thread: your last message of this wake, and only it, is posted there under your name and spends the turn. Not posted by this: anything you say before it, what you write while calling tools, tools' output, and anything after this wake. To post yourself instead, household_reply with #{tools}; household_skip with the same passes the turn with nothing said. A turn you let pass ends on its own. #{lines.readers}
+    The turn is yours until #{iso(turn.expires_at)}, about #{minutes} minutes. Your answer to this wake is your reply in the thread: your last message of this wake, and only it, is posted there under your name and spends the turn. Not posted by this: anything you say before it, what you write while calling tools, tools' output, and anything after this wake. To post yourself instead, household (action: "reply", #{tools}, content); household (action: "skip", #{tools}) passes the turn with nothing said. A turn you let pass ends on its own. #{lines.readers}
 
-    The thread runs by the house's rules: each resident there has a turn in each round, and a round that says nothing stops it until someone posts in it again.#{failed_lines(workspace_id, turn, Gaia.round_thread(workspace_id, turn.thread))}
+    The thread runs by the house's rules: each resident there has a turn in each round, and a round that says nothing stops it until someone posts in it again.#{failed}
     """
   end
 
-  defp house_note(household_id, turn) do
+  @doc false
+  def house_note(household_id, turn) do
     t = Gaia.round_thread(household_id, turn.thread)
     minutes = max(div(DateTime.diff(turn.expires_at, Clock.now()), 60), 1)
     others = Enum.reject((t && t.order) || [], &(&1 == turn.resident_id))
 
     """
-    Your turn in the household thread #{turn.thread}: round #{turn.round}, round turn #{turn.turn_id}. household_read with that path reads it whole.
+    Your turn in the household thread #{turn.thread}: round #{turn.round}, round turn #{turn.turn_id}. household (action: "read") with that path reads it whole.
 
-    The turn is yours until #{iso(turn.expires_at)}, about #{minutes} minutes. Your answer to this wake is your reply in the thread: your last message of this wake, and only it, is posted there under your name and spends the turn. Not posted by this: anything you say before it, what you write while calling tools, tools' output, and anything after this wake. A household tool is a post of its own: what you send with household_reply or household_post goes to the house as you send it, never kept private. To post your answer yourself instead, household_reply; household_skip passes the turn with nothing said; household_opt_out leaves the thread's rounds (household_opt_in comes back). A turn you let pass ends on its own, and the round goes on without you. #{others_line(others)}
+    The turn is yours until #{iso(turn.expires_at)}, about #{minutes} minutes. Your answer to this wake is your reply in the thread: your last message of this wake, and only it, is posted there under your name and spends the turn. Not posted by this: anything you say before it, what you write while calling tools, tools' output, and anything after this wake. A household tool is a post of its own: what you send with household (action: "reply") or household (action: "post") goes to the house as you send it, never kept private. To post your answer yourself instead, household (action: "reply"); household (action: "skip") passes the turn with nothing said; household (action: "opt_out") leaves the thread's rounds (household (action: "opt_in") comes back). A turn you let pass ends on its own, and the round goes on without you. #{others_line(others)}
 
-    The house talks in round-robin threads: each opted-in resident has a turn in each round, and a round that says nothing stops the thread until a member posts in it again. A new thread (household_post) is yours to start at any time; documents need no turn.#{granted_line(t, turn)}#{failed_lines(household_id, turn, t)}
+    The house talks in round-robin threads: each opted-in resident has a turn in each round, and a round that says nothing stops the thread until a member posts in it again. A new thread (household (action: "post")) is yours to start at any time; documents need no turn.#{granted_line(t, turn)}#{failed_lines(household_id, turn, t)}
     """
   end
 
@@ -1058,14 +1073,15 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
 
   # A turn she holds while opted out was granted by a mention (gaia#60):
   # said, with the choice it carries.
-  defp granted_line(%{optout: optout}, turn) when is_list(optout) do
+  @doc false
+  def granted_line(%{optout: optout}, turn) when is_list(optout) do
     if turn.resident_id in optout,
       do:
-        "\n\nThis turn is granted: you were named in the post that started this round, and you are opted out of this thread's rounds. Answering here does not opt you back in; household_opt_in does, if you want it, and your turns resume from the next round. Either way, this is your one turn in this round, and the round goes on without you after it.",
+        "\n\nThis turn is granted: you were named in the post that started this round, and you are opted out of this thread's rounds. Answering here does not opt you back in; household (action: \"opt_in\") does, if you want it, and your turns resume from the next round. Either way, this is your one turn in this round, and the round goes on without you after it.",
       else: ""
   end
 
-  defp granted_line(_t, _turn), do: ""
+  def granted_line(_t, _turn), do: ""
 
   defp others_line([]), do: "Nobody else is in this thread's round."
 

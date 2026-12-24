@@ -239,7 +239,7 @@ defmodule Oneiroi.Kvasir.Door do
         "Why, in the investigator's words: #{view.justification}",
         "Incident: #{view.incident}. Window: #{from} to #{to}.",
         "",
-        "The eight fields (answer with custody_answer, consent yes or no, and these exactly):"
+        "The eight fields (answer with contract (action: \"custody_answer\"), consent yes or no, and these exactly):"
       ] ++
         for(f <- Attestation.fields(), do: "- #{f}: #{fields[f]}") ++
         [
