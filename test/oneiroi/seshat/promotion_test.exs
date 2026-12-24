@@ -18,6 +18,7 @@ defmodule Oneiroi.Seshat.PromotionTest do
   alias Oneiroi.Gaia.Commands.LeaveHouseholdResident
   alias Oneiroi.Gaia.HouseholdRouter
   alias Oneiroi.Seshat
+  alias Oneiroi.Seshat.Household.PassageIndex
   alias Oneiroi.SimaQian
 
   setup do
@@ -69,7 +70,7 @@ defmodule Oneiroi.Seshat.PromotionTest do
     {:ok, %{vectors: [v]}} = Oneiroi.Nisaba.embed(ctx.id, model, ["garden"], ctx.wren)
     words = "#{ctx.slug}:design/note"
     # The house copy's vectors are the index worker's, off the turn (seshat#199).
-    assert {_, :ready} = Oneiroi.Seshat.Household.PassageIndex.rebuild(ctx.id)
+    assert {_, :ready} = PassageIndex.rebuild(ctx.id)
     recall = fn -> Recall.assemble(turn, ctx.slug, words, v, []).common end
     assert [%{target: "house/" <> _ = snapshot}] = recall.()
     assert snapshot =~ path
