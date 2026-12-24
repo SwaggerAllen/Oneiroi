@@ -53,6 +53,8 @@ defmodule Oneiroi.Kumbukumbu do
       Passages,
       PassageWorker,
       RecordChunks,
+      # A recall batch's reads, held by key (kumbukumbu#252).
+      RecallBatches,
       Conversation,
       Conversations,
       ProtectedRecall,
@@ -248,6 +250,12 @@ defmodule Oneiroi.Kumbukumbu do
        tag: :bound,
        usage:
          "how long one turn's recall reads may take in milliseconds before its remaining paragraphs query nothing further, marked budget exhausted (kumbukumbu#249); a guess"},
+      {:recall_batch_ms, "KUMBUKUMBU_RECALL_BATCH_MS",
+       cast: :integer,
+       default: "15000",
+       tag: :bound,
+       usage:
+         "how long each transaction of one recall batch (a recall text's part: the task's own words, or one review's round) may hold its connection in milliseconds; past it that batch alone recalls nothing, said so, and the turn goes on (kumbukumbu#251); the pool's own checkout, made the batch's"},
       {:index_seeds, "KUMBUKUMBU_INDEX_SEEDS",
        cast: :integer,
        default: "5",

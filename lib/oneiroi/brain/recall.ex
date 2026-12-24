@@ -14,7 +14,10 @@ defmodule Oneiroi.Brain.Recall do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.CommonRecall
   alias Oneiroi.Kumbukumbu.CommonRecall.Candidate
+  alias Oneiroi.Kumbukumbu.Error, as: KumbukumbuError
   alias Oneiroi.Kumbukumbu.Memories
+  alias Oneiroi.Kumbukumbu.Paragraphs
+  alias Oneiroi.Kumbukumbu.RecallBatches
   alias Oneiroi.Kumbukumbu.RecordChunks
   alias Oneiroi.Kumbukumbu.SceneFacts
   alias Oneiroi.Ref
@@ -82,7 +85,46 @@ defmodule Oneiroi.Brain.Recall do
     # pool's checkout and failed the turn's start (2026-12-21).
     held = repository_reads(turn, slug)
     ctx = Oneiroi.Scope.batch(fn -> snapshot(turn, slug, carried, held) end)
-    retrieve(ctx, queries, :live)
+    retrieve(ctx, batches(turn, queries, ctx), :live, fn -> recency(turn, carried) end)
+  end
+
+  # The batches a turn's paragraphs are read in (kumbukumbu#251): one for
+  # each part of a recall text given in parts, held by key
+  # (kumbukumbu#252); one, never held, for a recall text given whole, or
+  # where the parts' paragraphs do not count out to the opening's, or for
+  # a turn that is not a real one (a preview, a trial).
+  defp batches(%{recall: [_ | _] = parts} = turn, queries, ctx) do
+    sizes = Enum.map(parts, &length(Paragraphs.split(&1)))
+
+    if Enum.sum(sizes) == length(queries) and
+         Map.get(turn, :mode) not in [:preview, :trial, :oracle] do
+      {groups, []} = Enum.map_reduce(sizes, queries, fn size, rest -> Enum.split(rest, size) end)
+
+      for {{part, group}, n} <- parts |> Enum.zip(groups) |> Enum.with_index(1), group != [] do
+        %{queries: group, key: batch_key(ctx, part), number: n}
+      end
+    else
+      [%{queries: queries, key: nil}]
+    end
+  end
+
+  defp batches(_turn, queries, _ctx), do: [%{queries: queries, key: nil}]
+
+  # A held batch's key (kumbukumbu#252): its words and everything its
+  # reads depend on but her records: who she is, the room and audience
+  # it was read for, the embedding model, the reads' own bounds and this
+  # policy's version. A change in any of them reads the batch afresh.
+  @recall_policy 1
+
+  @doc false
+  def batch_key(ctx, part, policy \\ @recall_policy) do
+    term =
+      {policy, ctx.id, ctx.room, ctx.audience, Config.fetch!(:kumbukumbu, :embedding_model),
+       Config.fetch!(:kumbukumbu, :index_considered), Config.fetch!(:kumbukumbu, :passage_pages),
+       Config.fetch!(:kumbukumbu, :passage_overfetch), part}
+
+    :crypto.hash(:sha256, :erlang.term_to_binary(term, [:deterministic]))
+    |> Base.encode16(case: :lower)
   end
 
   @doc false
@@ -106,7 +148,8 @@ defmodule Oneiroi.Brain.Recall do
   defp comparison_arm(ctx, turn, queries, arm) do
     index =
       if Enum.any?(queries, &elem(&1, 1)),
-        do: retrieve(ctx, queries, arm),
+        do:
+          retrieve(ctx, [%{queries: queries, key: nil}], arm, fn -> recency(turn, ctx.carried) end),
         else: recency(turn, ctx.carried)
 
     lines =
@@ -117,81 +160,229 @@ defmodule Oneiroi.Brain.Recall do
     %{lines: lines, doors: index.doors, run: index.retrieval_run}
   end
 
-  defp retrieve(ctx, queries, mode) do
+  # The paragraphs read and ranked a batch at a time (kumbukumbu#251):
+  # one batch for a recall text given whole, one for each part of a
+  # recall text given in parts. Every transaction a batch opens holds its
+  # connection for `KUMBUKUMBU_RECALL_BATCH_MS` at most, and a batch that
+  # runs past it, or loses its connection, degrades alone. A batch whose
+  # reads are held (kumbukumbu#252) reads none of them again. The
+  # selection across every paragraph is then made once, as before.
+  defp retrieve(ctx, batches, mode, fallback) do
     numbers = for %{citation: "bookmark/" <> n} <- ctx.rows, do: String.to_integer(n)
-
-    # A cold report face may embed and wait for its projection outside
-    # the read transaction. The filings are read once for every paragraph.
-    matches =
-      Memories.face_matches_many(
-        ctx.id,
-        ctx.room,
-        Enum.map(queries, &elem(&1, 1)),
-        ctx.audience,
-        ctx.mode,
-        numbers
-      )
-
-    # Each paragraph's own reads come before the ranking's batch, in a
-    # transaction of their own: the passage and transcript scans cost in
-    # proportion to her whole history, so every paragraph's sharing one
-    # checkout outlived it on a long one (2026-12-21).
-    reads = budgeted_reads(ctx, queries, mode)
-
-    Oneiroi.Scope.batch(fn ->
-      rank_queries(ctx, queries, numbers, Enum.zip(matches, reads), mode)
-    end)
-  end
-
-  # The per-turn recall budget (kumbukumbu#249): once the paragraphs'
-  # reads have taken `KUMBUKUMBU_RECALL_BUDGET_MS`, each paragraph left
-  # reads no passages, record chunks or library chunks, and is marked so.
-  defp budgeted_reads(ctx, queries, mode) do
-    budget = Config.fetch!(:kumbukumbu, :recall_budget_ms)
+    held = held_batches(ctx, batches)
     started = System.monotonic_time(:millisecond)
 
-    for {words, vector} <- queries do
-      budgeted_read(
-        ctx,
-        words,
-        vector,
-        mode,
-        System.monotonic_time(:millisecond) - started < budget
-      )
+    # The task's own part first, then its newest round, so the turn's
+    # budget goes where the turn is before it reaches the older rounds.
+    ranked =
+      batches
+      |> Enum.with_index()
+      |> reading_order()
+      |> Enum.map(fn {batch, i} -> {i, rank_batch(ctx, batch, numbers, mode, held, started)} end)
+      |> Enum.sort_by(&elem(&1, 0))
+      |> Enum.map(&elem(&1, 1))
+
+    :ok = hold_batches(ctx, ranked)
+    merge(ctx, Enum.flat_map(ranked, & &1.entries), mode, fallback)
+  end
+
+  defp reading_order([first | rest]), do: [first | Enum.reverse(rest)]
+  defp reading_order([]), do: []
+
+  # The held reads of the turn's batches, in one statement; none for a
+  # recall text given whole, which is never held.
+  defp held_batches(ctx, batches) do
+    case for(%{key: key} <- batches, is_binary(key), do: key) do
+      [] -> %{}
+      keys -> RecallBatches.fetch(ctx.id, keys)
     end
   end
 
-  defp budgeted_read(ctx, words, _vector, _mode, false),
-    do: Map.put(reads(ctx, words, nil), :budget_exhausted, true)
+  defp rank_batch(ctx, %{queries: queries, key: key} = batch, numbers, mode, held, started) do
+    bound = Config.fetch!(:kumbukumbu, :recall_batch_ms)
+    stored = key && held[key]
 
-  defp budgeted_read(ctx, words, vector, mode, true),
-    do: reads(ctx, words, if(mode != :a, do: vector))
+    try do
+      # A cold report face may embed and wait for its projection outside
+      # the read transaction. The filings are read once for the batch.
+      matches =
+        Memories.face_matches_many(
+          ctx.id,
+          ctx.room,
+          Enum.map(queries, &elem(&1, 1)),
+          ctx.audience,
+          ctx.mode,
+          numbers
+        )
 
-  defp rank_queries(ctx, queries, numbers, matches, mode) do
-    slug = ctx.slug
+      # Each paragraph's own reads come before the ranking's transaction,
+      # each in one of its own: the passage and transcript scans cost in
+      # proportion to her whole history (2026-12-21).
+      reads = batch_reads(ctx, queries, mode, stored, started, bound)
 
-    results =
-      for {{_words, vector}, {faces, reads}} <- Enum.zip(queries, matches) do
-        base =
-          Memories.common_index(
-            ctx.id,
-            ctx.key,
-            vector,
-            numbers,
-            ctx.marks.rows,
-            {ctx.room, faces}
+      entries =
+        Oneiroi.Scope.batch(
+          fn ->
+            for {{words, vector}, faces, read} <- Enum.zip([queries, matches, reads]) do
+              base =
+                Memories.common_index(
+                  ctx.id,
+                  ctx.key,
+                  vector,
+                  numbers,
+                  ctx.marks.rows,
+                  {ctx.room, faces}
+                )
+
+              prepared = query(ctx, read, base)
+
+              %{
+                words: words,
+                vector: vector,
+                base: base,
+                prepared: prepared,
+                list: prepared.(ctx.docs),
+                read: read,
+                batch: batch[:number]
+              }
+            end
+          end,
+          timeout: bound
+        )
+
+      %{key: key, fresh: is_nil(stored), entries: entries}
+    rescue
+      error in [DBConnection.ConnectionError, Postgrex.Error] ->
+        failure =
+          KumbukumbuError.caught(
+            :kumbukumbu_recall_batch_failed,
+            :kumbukumbu_recall_batch_connection,
+            error,
+            paragraphs: length(batch.queries)
           )
 
-        {base, query(ctx, reads, base)}
+        degraded(ctx, batch, failure)
+
+      error in RuntimeError ->
+        # The scope's own words for a transaction that would not commit,
+        # as one whose connection was dropped under it ends.
+        if String.starts_with?(error.message, "scoped transaction failed"),
+          do:
+            degraded(
+              ctx,
+              batch,
+              KumbukumbuError.caught(
+                :kumbukumbu_recall_batch_failed,
+                :kumbukumbu_recall_batch_rolled_back,
+                error,
+                paragraphs: length(batch.queries)
+              )
+            ),
+          else: reraise(error, __STACKTRACE__)
+    end
+  end
+
+  # A batch whose transaction ran past its bound or lost its connection
+  # (kumbukumbu#251): its paragraphs place nothing and say so in the
+  # turn's retrieval record; every other batch and the turn go on.
+  defp degraded(ctx, %{queries: queries} = batch, failure) do
+    Logger.warning(
+      "brain: a recall batch (Oneiroi.Brain.Recall.rank_batch/6) failed on its connection; its paragraphs recall nothing this turn",
+      [resident_id: ctx.id] ++ Oneiroi.Error.metadata(failure)
+    )
+
+    entries =
+      for {words, vector} <- queries do
+        %{
+          words: words,
+          vector: vector,
+          base: nil,
+          prepared: fn _docs -> {Seshat.Citations.strip(words), []} end,
+          list: {Seshat.Citations.strip(words), []},
+          read: %{passages: :read, degraded: true},
+          batch: batch[:number]
+        }
       end
 
-    {bases, prepared} = Enum.unzip(results)
-    lists = for query <- prepared, do: query.(ctx.docs)
-    seeds = bases |> Enum.flat_map(& &1.seeds) |> Enum.uniq()
-    runs = for %{traversal: run} <- bases, run, do: run
+    %{key: nil, fresh: false, entries: entries}
+  end
+
+  # A held batch's paragraphs take their hits from the store, read as of
+  # when they were held (kumbukumbu#252); the turns those hits name are
+  # read now, under her room and audience now. A batch read fresh spends
+  # the turn's budget (kumbukumbu#251, after kumbukumbu#249).
+  defp batch_reads(ctx, queries, _mode, %{paragraphs: paragraphs, at: at}, _started, bound)
+       when length(paragraphs) == length(queries) do
+    for {{words, _vector}, %{hits: hits}} <- Enum.zip(queries, paragraphs) do
+      ctx |> reads_with(words, fn -> {hits, :read} end, bound) |> Map.put(:held_at, at)
+    end
+  end
+
+  defp batch_reads(ctx, queries, mode, _stored, started, bound) do
+    budget = Config.fetch!(:kumbukumbu, :recall_budget_ms)
+
+    for {words, vector} <- queries do
+      if System.monotonic_time(:millisecond) - started < budget,
+        do: fresh_read(ctx, words, vector, mode, bound),
+        else: Map.put(reads(ctx, words, nil), :budget_exhausted, true)
+    end
+  end
+
+  # Arm A of the comparison reads no chunks (kumbukumbu#232's arms).
+  defp fresh_read(ctx, words, _vector, :a, bound),
+    do: reads_with(ctx, words, fn -> chunks(ctx, nil) end, bound)
+
+  defp fresh_read(ctx, words, vector, _mode, bound),
+    do: reads_with(ctx, words, fn -> chunks(ctx, vector) end, bound)
+
+  # A batch read whole and fresh is held for the turns after it: every
+  # paragraph with its vector, its transcript passages read, nothing cut
+  # by the budget (kumbukumbu#252). A held write that fails is logged and
+  # the turn goes on, since the next turn reads the batch afresh.
+  defp hold_batches(ctx, ranked) do
+    for %{key: key, fresh: true, entries: entries} <- ranked,
+        is_binary(key),
+        Enum.all?(entries, &whole?/1) do
+      RecallBatches.put(ctx.id, key, Enum.map(entries, &%{hits: &1.read.hits}))
+    end
+
+    :ok
+  end
+
+  defp whole?(%{vector: vector, read: read}),
+    do:
+      is_list(vector) and read.passages == :read and not Map.has_key?(read, :budget_exhausted) and
+        not Map.has_key?(read, :degraded)
+
+  # The selection across every batch's paragraphs, in one transaction of
+  # its own: the paragraphs share the room in rounds (kumbukumbu#46).
+  # With every batch degraded the index is by recency, as with no vector.
+  defp merge(ctx, entries, mode, fallback) do
+    live = Enum.reject(entries, &Map.has_key?(&1.read, :degraded))
+
+    if live == [] do
+      index = fallback.()
+      put_in(index.retrieval_run[:paragraphs], record_paragraphs(index, entries))
+    else
+      Oneiroi.Scope.batch(fn -> rank_queries(ctx, entries, live, mode) end)
+    end
+  end
+
+  defp record_paragraphs(_index, entries) do
+    for {e, n} <- Enum.with_index(entries, 1),
+        do: %{paragraph: n, text: e.words, placed: 0, degraded: true}
+  end
+
+  defp rank_queries(ctx, entries, live, mode) do
+    slug = ctx.slug
+    bases = Enum.map(entries, & &1.base)
+    prepared = Enum.map(entries, & &1.prepared)
+    lists = Enum.map(entries, & &1.list)
+    seeds = live |> Enum.flat_map(& &1.base.seeds) |> Enum.uniq()
+    runs = for %{base: %{traversal: run}} <- live, run, do: run
 
     base =
-      Map.merge(hd(bases), %{
+      Map.merge(hd(live).base, %{
         traversal: runs,
         house_status: ctx.house_status,
         house_turn: ctx.house
@@ -199,7 +390,7 @@ defmodule Oneiroi.Brain.Recall do
 
     draw =
       if mode == :live,
-        do: Enum.shuffle(Enum.filter(elem(hd(lists), 1), &(&1.kind == "bookmark"))),
+        do: Enum.shuffle(Enum.filter(elem(hd(live).list, 1), &(&1.kind == "bookmark"))),
         else: []
 
     select = fn lists ->
@@ -209,27 +400,30 @@ defmodule Oneiroi.Brain.Recall do
     result = select.(lists)
 
     # A paragraph whose passage read timed out says so in the record
-    # (kumbukumbu#247), and one the recall budget left unqueried says
-    # that (kumbukumbu#249).
-    reads = for {_, read} <- matches, do: read
-
+    # (kumbukumbu#247), one the recall budget left unqueried says that
+    # (kumbukumbu#249), one of a degraded batch that, and one read from
+    # the store when it was read (kumbukumbu#251, kumbukumbu#252).
     paragraphs =
-      [result.run.paragraphs, queries, reads]
-      |> Enum.zip_with(fn [p, {words, _}, read] ->
-        p = %{p | text: words}
-        p = if read.passages == :timed_out, do: Map.put(p, :passages, "timed_out"), else: p
-        if read[:budget_exhausted], do: Map.put(p, :budget_exhausted, true), else: p
-      end)
+      Enum.zip_with(result.run.paragraphs, entries, fn p, e -> record_paragraph(p, e) end)
 
     result = put_in(result.run.paragraphs, paragraphs)
     index = build_index(base, result, slug, seeds, bases)
-    doors = bases |> Enum.flat_map(& &1.doors) |> Enum.uniq()
+    doors = live |> Enum.flat_map(& &1.base.doors) |> Enum.uniq()
     index = Memories.append_doors(index, ctx.marks.rows, doors)
 
     with_holds(index, ctx.alternatives, fn docs ->
       result = select.(for query <- prepared, do: query.(docs))
       build_index(base, result, slug, seeds, bases)
     end)
+  end
+
+  defp record_paragraph(p, %{words: words, read: read} = e) do
+    p = %{p | text: words}
+    p = if read.passages == :timed_out, do: Map.put(p, :passages, "timed_out"), else: p
+    p = if read[:budget_exhausted], do: Map.put(p, :budget_exhausted, true), else: p
+    p = if read[:degraded], do: Map.put(p, :degraded, true), else: p
+    p = if read[:held_at], do: Map.put(p, :held_at, DateTime.to_iso8601(read.held_at)), else: p
+    if e.batch, do: Map.put(p, :batch, e.batch), else: p
   end
 
   def build(turn, slug, text, base, carried) do
@@ -393,21 +587,30 @@ defmodule Oneiroi.Brain.Recall do
   # citation resolves through the library, which may read the
   # repository over HTTP; then its passage and chunk hits and the
   # transcript turns those name, sharing one (apsu#69).
-  defp reads(ctx, words, vector) do
+  defp reads(ctx, words, vector), do: reads_with(ctx, words, fn -> chunks(ctx, vector) end, nil)
+
+  # A paragraph's reads with its hits found by `hits`: read now, or
+  # taken from the store (kumbukumbu#252); in a transaction bounded by
+  # its batch's (kumbukumbu#251), or by the pool's own.
+  defp reads_with(ctx, words, find, bound) do
     routes = citations(words, ctx)
+    opts = if bound, do: [timeout: bound], else: []
 
-    Oneiroi.Scope.batch(fn ->
-      {hits, read} = chunks(ctx, vector)
-      requested = Enum.map(ctx.origins ++ hits, & &1.target) ++ Enum.map(routes, &elem(&1, 0))
+    Oneiroi.Scope.batch(
+      fn ->
+        {hits, read} = find.()
+        requested = Enum.map(ctx.origins ++ hits, & &1.target) ++ Enum.map(routes, &elem(&1, 0))
 
-      %{
-        words: words,
-        routes: routes,
-        hits: hits,
-        passages: read,
-        turns: transcripts(ctx, requested)
-      }
-    end)
+        %{
+          words: words,
+          routes: routes,
+          hits: hits,
+          passages: read,
+          turns: transcripts(ctx, requested)
+        }
+      end,
+      opts
+    )
   end
 
   defp query(ctx, %{words: words, routes: routes, hits: hits, turns: turns}, base) do

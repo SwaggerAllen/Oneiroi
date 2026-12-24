@@ -168,6 +168,20 @@ defmodule Oneiroi.Kumbukumbu.Store.RecordChunk do
   @type t :: %__MODULE__{}
 end
 
+defmodule Oneiroi.Kumbukumbu.Store.RecallBatch do
+  @moduledoc "A recall batch's reads, held by key (kumbukumbu#252); derived, read afresh when absent."
+  use Ecto.Schema
+  @primary_key false
+  schema "kumbukumbu_recall_batch" do
+    field(:resident_id, :binary_id, primary_key: true)
+    field(:key, :string, primary_key: true)
+    field(:body, :binary)
+    field(:at, :utc_datetime_usec)
+  end
+
+  @type t :: %__MODULE__{}
+end
+
 defmodule Oneiroi.Kumbukumbu.Store.Passage do
   @moduledoc "One passage of a captured message, embedded (kumbukumbu#49): the transcripts by meaning; derived, rebuilt from the messages."
   use Ecto.Schema
