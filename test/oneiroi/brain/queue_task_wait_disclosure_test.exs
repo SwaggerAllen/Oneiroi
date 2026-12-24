@@ -172,6 +172,6 @@ defmodule Oneiroi.Brain.QueueTaskWaitDisclosureTest do
       )
 
     assert said =~ "task waits on whole tasks"
-    assert said =~ "queue_task_wait"
+    assert said =~ ~s|queue (action: "task_wait")|
   end
 end

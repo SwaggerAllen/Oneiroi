@@ -3,17 +3,21 @@ defmodule Oneiroi.Ethos.HabitReviseTest do
   Revising a habit (ethos#29, brain#188): the acceptance examples of the
   task #71 proposal, each a test named for its number as the proposal
   numbers them (22 sits before 21 there and here). Example 16, the
-  masking test, is in `Oneiroi.Ethos.SeedCaptureTest`.
+  masking test, is in `Oneiroi.Ethos.SeedCaptureTest`. The "after a reload"
+  tests at the end are task #248's (ethos#31, ethos#32), named "reload N."
+  so their numbers are not read as the proposal's.
   """
   # Sync: reads and writes the event store across streams and moves the clock.
   use Oneiroi.DataCase, async: false
 
+  alias Commanded.Aggregates.Aggregate
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Ethos
   alias Oneiroi.Ethos.Character
   alias Oneiroi.Ethos.Commands
+  alias Oneiroi.Ethos.Edge
   alias Oneiroi.Ethos.Events
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
@@ -462,5 +466,150 @@ defmodule Oneiroi.Ethos.HabitReviseTest do
                at: noon,
                actor: ctx.brain
              })
+  end
+
+  # Task #248: the stored trigger read after the aggregate is rebuilt from
+  # the event log, and an over-long name refused with its reason. Named
+  # "reload N." after the task's design (lily:design/habit-revise-after-reload.md
+  # §4) so they are not confused with the #71 examples above.
+  describe "after a reload (task #248)" do
+    defp reload(ctx),
+      do: :ok = Aggregate.shutdown(Oneiroi.Commanded, Character, "ethos-" <> ctx.id)
+
+    defp full!(ctx),
+      do:
+        habit!(ctx, "reads late", "change", %{
+          "words" => ["question"],
+          "tags" => ["free-time"],
+          "times" => ["night"]
+        })
+
+    @full %{"words" => ["question"], "tags" => ["free-time"], "times" => ["night"]}
+
+    test "reload 1. a name alone keeps all three lists", ctx do
+      h = full!(ctx)
+      reload(ctx)
+
+      assert run(turn(ctx), "habit_revise", %{number: h, name: "reads early"}) ==
+               ~s{Revised habit ##{h}: name "reads late" → "reads early".}
+
+      assert %{name: "reads early", revisions: 1, trigger: @full} = only(ctx)
+    end
+
+    test "reload 2. a stance alone keeps all three lists", ctx do
+      h = full!(ctx)
+      reload(ctx)
+
+      assert run(turn(ctx), "habit_revise", %{number: h, stance: "keep"}) ==
+               "Revised habit ##{h}: stance change → keep."
+
+      assert %{stance: "keep", revisions: 1, trigger: @full} = only(ctx)
+    end
+
+    test "reload 3. words alone replace the words and keep tags and times", ctx do
+      h = full!(ctx)
+      reload(ctx)
+
+      assert run(turn(ctx), "habit_revise", %{number: h, words: ["page"]}) ==
+               "Revised habit ##{h}: words [question] → [page]."
+
+      assert %{trigger: %{"words" => ["page"], "tags" => ["free-time"], "times" => ["night"]}} =
+               only(ctx)
+    end
+
+    test "reload 4. words: [] clears the words and keeps tags and times", ctx do
+      h = full!(ctx)
+      reload(ctx)
+
+      assert run(turn(ctx), "habit_revise", %{number: h, words: []}) ==
+               "Revised habit ##{h}: words [question] → []."
+
+      assert %{trigger: %{"words" => [], "tags" => ["free-time"], "times" => ["night"]}} =
+               only(ctx)
+    end
+
+    test "reload 5. words: [] on a habit with only words is still refused as #71 example 4 is",
+         ctx do
+      h = habit!(ctx, "reads late", "change", %{"words" => ["question"]})
+      reload(ctx)
+
+      assert run(turn(ctx), "habit_revise", %{number: h, words: []}) ==
+               "Not done: That would leave habit ##{h}'s trigger with no words, tags or times. " <>
+                 "A trigger names words, tags or times (morning, afternoon, evening, night), at least one. " <>
+                 "Give the situation that calls for it in one of those three."
+
+      assert %{revisions: 0, trigger: %{"words" => ["question"]}} = only(ctx)
+    end
+
+    test "reload 6. the same habit sent back already reads so; nothing moves", ctx do
+      h = full!(ctx)
+      reload(ctx)
+
+      assert run(turn(ctx), "habit_revise", %{
+               number: h,
+               name: "reads late",
+               stance: "change",
+               words: ["question"],
+               tags: ["free-time"],
+               times: ["night"]
+             }) == "Not done: habit ##{h} already reads so; nothing was revised."
+
+      assert %{revisions: 0, revised_at: nil} = only(ctx)
+    end
+
+    test "reload 7. after a revision and a reload, a name alone keeps the revised lists", ctx do
+      h = full!(ctx)
+      "Revised" <> _ = run(turn(ctx), "habit_revise", %{number: h, tags: ["reading"]})
+      reload(ctx)
+
+      assert run(turn(ctx), "habit_revise", %{number: h, name: "reads early"}) ==
+               ~s{Revised habit ##{h}: name "reads late" → "reads early".}
+
+      assert %{
+               revisions: 2,
+               trigger: %{"words" => ["question"], "tags" => ["reading"], "times" => ["night"]}
+             } = only(ctx)
+    end
+
+    test "reload 8. a revised name past 120 characters is refused with its length; 120 is accepted",
+         ctx do
+      h = full!(ctx)
+
+      assert run(turn(ctx), "habit_revise", %{number: h, name: String.duplicate("a", 121)}) ==
+               "Not done: The name given is 121 characters. " <>
+                 "A habit's name is one line of at most 120 characters. Say it shorter."
+
+      assert %{name: "reads late", revisions: 0} = only(ctx)
+
+      assert "Revised habit" <> _ =
+               run(turn(ctx), "habit_revise", %{number: h, name: String.duplicate("a", 120)})
+
+      assert %{revisions: 1} = only(ctx)
+    end
+
+    test "reload 9. a defined name past 120 characters is refused with its length; no habit",
+         ctx do
+      assert run(turn(ctx), "habit_define", %{
+               name: String.duplicate("a", 121),
+               words: ["question"],
+               stance: "change"
+             }) ==
+               "Not done: The name given is 121 characters. " <>
+                 "A habit's name is one line of at most 120 characters. Say it shorter."
+
+      assert Ethos.habits(ctx.id) == []
+    end
+
+    test "reload 10. an over-long name beside another problem is still a dispatch failure", ctx do
+      command = %Commands.ChangeHabit{
+        actor: nil,
+        at: Clock.now(),
+        id: ctx.id,
+        number: 1,
+        name: String.duplicate("a", 121)
+      }
+
+      assert {:error, %{kind: :ethos_dispatch_failed}} = Edge.dispatch(command)
+    end
   end
 end

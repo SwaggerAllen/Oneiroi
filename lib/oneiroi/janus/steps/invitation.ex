@@ -72,10 +72,11 @@ defmodule Oneiroi.Janus.Steps.Invitation do
     }
   end
 
-  defp note(%{row: row}) do
+  @doc false
+  def note(%{row: row}) do
     names = uninvited(row)
 
-    "Step: the invitation. Your picks are done, and your panel has room: #{listed(names)} #{if length(names) == 1, do: "is", else: "are"} in your house and not invited to judge. A judge reads what each candidate and your own baseline answer, blind, and marks ready for your question set's close and your freeze. If you want any of them, succession (action: panel, operation: invite), by the name the house uses, asks each; joining is theirs. Nothing asks you to: a panel of your witness alone is a panel. This is the one wake for it. succession (action: workspace, operation: overview) shows who is still not invited."
+    "Step: the invitation. Your picks are done, and your panel has room: #{listed(names)} #{if length(names) == 1, do: "is", else: "are"} in your house and not invited to judge. A judge reads what each candidate and your own baseline answer, blind, and marks ready for your question set's close and your freeze. If you want any of them, succession (action: \"panel\", operation: \"invite\", name), by the name the house uses, asks each; joining is theirs. Nothing asks you to: a panel of your witness alone is a panel. This is the one wake for it. succession (action: \"workspace\", operation: \"overview\") shows who is still not invited."
   end
 
   defp listed([one]), do: one

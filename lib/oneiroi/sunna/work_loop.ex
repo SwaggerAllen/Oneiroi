@@ -2006,9 +2006,10 @@ defmodule Oneiroi.Sunna.WorkLoop do
     end
   end
 
-  defp cut_words(key, since, at),
+  @doc false
+  def cut_words(key, since, at),
     do:
-      "\n\n**Your last run of this activity was cut off.** It ran from #{stamp(since)} until the platform ended it at #{stamp(at)} (a restart or a crash took its turn; nothing you did). What it did is in its conversation, `#{key}`: read it with transcript_read before redoing anything, and carry on from where it got to."
+      "\n\n**Your last run of this activity was cut off.** It ran from #{stamp(since)} until the platform ended it at #{stamp(at)} (a restart or a crash took its turn; nothing you did). What it did is in its conversation, `#{key}`: read it with transcript (action: \"read\") before redoing anything, and carry on from where it got to."
 
   defp instant(text) when is_binary(text) do
     case DateTime.from_iso8601(text) do

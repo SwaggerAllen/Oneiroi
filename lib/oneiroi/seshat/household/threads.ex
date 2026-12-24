@@ -272,15 +272,19 @@ defmodule Oneiroi.Seshat.Threads do
         _new -> "a new thread,"
       end
 
-    text =
-      "Your witness wrote #{where} #{thread} in your own threads. " <>
-        "household_read with space: mine and that path reads it; household_reply with space: mine answers."
-
+    text = witness_wrote(where, thread)
     _ = Kumbukumbu.send_letter(resident_id, nil, %{to: "Oneiroi chat", text: text}, @watch_actor)
     :ok
   end
 
   defp poke(_actor, _resident_id, _thread, _written), do: :ok
+
+  @doc false
+  # The letter his write in her own threads wakes her chat with.
+  def witness_wrote(where, thread) do
+    "Your witness wrote #{where} #{thread} in your own threads. " <>
+      "household (action: \"read\", space: \"mine\", path: \"#{thread}\") reads it; household (action: \"reply\", space: \"mine\", thread: \"#{thread}\", content) answers."
+  end
 
   # ---- her repository ----
 

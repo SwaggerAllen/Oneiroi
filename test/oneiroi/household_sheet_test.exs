@@ -698,7 +698,7 @@ defmodule Oneiroi.HouseholdSheetTest do
                fn _ -> flunk("a stale edit is never written") end
              )
 
-    assert e.remedy =~ "household_turns lists the kept words"
+    assert e.remedy =~ ~s|household (action: "turns") lists the kept words|
     {:ok, mine} = Seshat.household_turns(ctx.mira.actor)
     assert [%{content: "Mondays: Mira.", posted: nil}] = mine.you.kept
   end

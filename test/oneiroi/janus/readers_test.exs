@@ -123,7 +123,9 @@ defmodule Oneiroi.Janus.ReadersTest do
     note = HouseholdRounds.note(ws, turn)
     assert note =~ "Who reads this: you, "
     assert note =~ "(your witness) and Scarlett (a judge on your panel)"
-    assert note =~ ~s|household_reply with space: "succession", thread: "threads/step-questions"|
+
+    assert note =~
+             ~s|household (action: "reply", space: "succession", thread: "threads/step-questions", content)|
 
     # A reply to one resident, from her tool: a single turn.
     given =

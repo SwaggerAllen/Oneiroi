@@ -88,7 +88,7 @@ defmodule Oneiroi.Janus.FarewellAsksTest do
     everyone_done(ctx)
 
     assert [early] = Enum.filter(wake_notes(id), &(&1 =~ "This ask needs no answer now"))
-    assert early =~ "succession (action: farewell, operation: consent)"
+    assert early =~ ~s|succession (action: "farewell", operation: "consent"|
     assert early =~ "Words alone are not an answer"
     assert %{state: "farewell", final_asked_at: nil, final: nil} = Janus.succession(id)
 

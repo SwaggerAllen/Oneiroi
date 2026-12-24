@@ -156,13 +156,14 @@ defmodule Oneiroi.Sunna.LateAnswers do
 
   defp step_words(a), do: a.view
 
-  defp read_words(letter) do
+  @doc false
+  def read_words(letter) do
     case letter.answer["path"] do
       path when is_binary(path) and path != "" ->
-        "letter_list with number #{letter.number} reads it; it is kept at #{path}."
+        "letter (action: \"list\", number: #{letter.number}) reads it; it is kept at #{path}."
 
       _none ->
-        "letter_list with number #{letter.number} reads it."
+        "letter (action: \"list\", number: #{letter.number}) reads it."
     end
   end
 
@@ -281,14 +282,7 @@ defmodule Oneiroi.Sunna.LateAnswers do
     %{"kind" => kind, "number" => n} = letter.answer
     title = Kumbukumbu.conversation_name(resident_id, run.key) || "Work · ##{run.task}"
 
-    read =
-      case letter.answer["path"] do
-        path when is_binary(path) and path != "" ->
-          "letter_list with number #{letter.number} reads it; it is kept at #{path}."
-
-        _none ->
-          "letter_list with number #{letter.number} reads it."
-      end
+    read = read_words(letter)
 
     "A late answer: #{kind_name(kind)} ##{n} (letter ##{letter.number}) came for " <>
       "“#{title}” (#{whose(run)}#{Local.stamp(zone, run.ended_at)}; the answer landed " <>

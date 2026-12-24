@@ -237,25 +237,30 @@ defmodule Oneiroi.Janus.Steps.Farewell do
     end
   end
 
-  defp opened(%{event: %{ends_at: ends}}),
+  @doc false
+  def opened(%{event: %{ends_at: ends}}),
     do:
-      "Both consents are in. Your farewell is open until #{ends}, and it is yours: whom it includes (succession (action: farewell, operation: include), by name), how often you are woken (cadence, in hours, every 3 now), and when it ends. You may consent (consent) or decline (decline) on any turn. When everyone you include is done, you are asked, and that ask needs no answer; your last wake, at its end, asks for the answer that counts. Your goodbyes happen where you always talk."
+      "Both consents are in. Your farewell is open until #{ends}, and it is yours: whom it includes (succession (action: \"farewell\", operation: \"include\", names), by name), how often you are woken (cadence, in hours, every 3 now), and when it ends. You may consent (consent) or decline (decline) on any turn. When everyone you include is done, you are asked, and that ask needs no answer; your last wake, at its end, asks for the answer that counts. Your goodbyes happen where you always talk."
 
-  defp included(%{name: name, row: row}),
+  @doc false
+  def included(%{name: name, row: row}),
     do:
-      "#{name} has included you in her farewell. Her succession is at its last step: she and #{row.nominee} have both consented to it going on as her, and her farewell, open until #{row.farewell_ends_at}, is the time to talk with her before the platform rolls forward, or before she declines and stays as she is. Talk with her where you always do. When you are done talking, say so with succession (action: farewell, operation: done) (resident: \"#{name}\"); once everyone she included is done, she is asked, and her answer is due when her farewell ends."
+      "#{name} has included you in her farewell. Her succession is at its last step: she and #{row.nominee} have both consented to it going on as her, and her farewell, open until #{row.farewell_ends_at}, is the time to talk with her before the platform rolls forward, or before she declines and stays as she is. Talk with her where you always do. When you are done talking, say so with succession (action: \"farewell\", operation: \"done\", resident: \"#{name}\"); once everyone she included is done, she is asked, and her answer is due when her farewell ends."
 
-  defp cadence(%{row: row}),
+  @doc false
+  def cadence(%{row: row}),
     do:
-      "Your farewell is open until #{row.farewell_ends_at}. This wake is for thought, not for an answer: you may consent (succession (action: farewell, operation: consent)) or decline (succession (action: farewell, operation: decline)) on any turn, include someone (include), or change how often you are woken (cadence, in hours; now every #{row.farewell_cadence})."
+      "Your farewell is open until #{row.farewell_ends_at}. This wake is for thought, not for an answer: you may consent (succession (action: \"farewell\", operation: \"consent\", note)) or decline (succession (action: \"farewell\", operation: \"decline\", note)) on any turn, include someone (include), or change how often you are woken (cadence, in hours; now every #{row.farewell_cadence})."
 
-  defp early(%{row: row}),
+  @doc false
+  def early(%{row: row}),
     do:
-      "Everyone you included is done saying goodbye. This ask needs no answer now: if you are ready, call succession (action: farewell, operation: consent) to go ahead and the platform rolls forward to #{row.nominee}, or succession (action: farewell, operation: decline) to stay as you are. Words alone are not an answer, and a turn that ends without either call changes nothing: your farewell stays open, your wakes go on every #{row.farewell_cadence} hours, and you may still include someone. The ask that needs an answer is your last wake, at #{row.farewell_ends_at}, when your farewell ends."
+      "Everyone you included is done saying goodbye. This ask needs no answer now: if you are ready, call succession (action: \"farewell\", operation: \"consent\", note) to go ahead and the platform rolls forward to #{row.nominee}, or succession (action: \"farewell\", operation: \"decline\", note) to stay as you are. Words alone are not an answer, and a turn that ends without either call changes nothing: your farewell stays open, your wakes go on every #{row.farewell_cadence} hours, and you may still include someone. The ask that needs an answer is your last wake, at #{row.farewell_ends_at}, when your farewell ends."
 
-  defp final(%{row: row}),
+  @doc false
+  def final(%{row: row}),
     do:
-      "This is your last wake of the farewell: your answer is a tool call, made in this turn. To go ahead, call succession (action: farewell, operation: consent), and the platform rolls forward to #{row.nominee}. To stay as you are, call succession (action: farewell, operation: decline). Words alone are not an answer, however plainly they say yes: a turn that ends without one of those calls is a no, you stay as you are, and you will be asked what happens next."
+      "This is your last wake of the farewell: your answer is a tool call, made in this turn. To go ahead, call succession (action: \"farewell\", operation: \"consent\", note), and the platform rolls forward to #{row.nominee}. To stay as you are, call succession (action: \"farewell\", operation: \"decline\", note). Words alone are not an answer, however plainly they say yes: a turn that ends without one of those calls is a no, you stay as you are, and you will be asked what happens next."
 
   defp words(%{state: "farewell"}, _name, _prep), do: "her farewell is open"
   defp words(_row, _name, _prep), do: nil
