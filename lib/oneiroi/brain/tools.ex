@@ -1006,7 +1006,13 @@ defmodule Oneiroi.Brain.Tools do
         answer = run_unbounded(name, arguments, turn)
 
         _ =
-          Sessions.record(session, turn, name, args, {:ran, before, answer_words(answer), write?})
+          Sessions.record(
+            session,
+            turn,
+            name,
+            args,
+            {:ran, before, answer_words(answer), write?, new_outputs(answer, turn)}
+          )
 
         answer
 
@@ -1016,6 +1022,17 @@ defmodule Oneiroi.Brain.Tools do
         Args.not_done() <> words
     end
   end
+
+  # What the call itself recorded as its outputs (`Uses.output/5`), the
+  # sent letter's own number among them: the record reads a number from
+  # what the call returned, never from its words (brain#225).
+  defp new_outputs({:turn_update, _words, %{feedback: %{outputs: now}}}, %{
+         feedback: %{outputs: earlier}
+       }),
+       do: Enum.drop(now, length(earlier))
+
+  defp new_outputs({:turn_update, _words, %{feedback: %{outputs: now}}}, _turn), do: now
+  defp new_outputs(_answer, _turn), do: []
 
   defp answer_words(%Delivery{} = answer), do: Delivery.text(answer)
   defp answer_words({:turn_update, words, _turn}), do: words

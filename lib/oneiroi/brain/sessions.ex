@@ -28,9 +28,11 @@ defmodule Oneiroi.Brain.Sessions do
     process, so a retry records nothing twice and two calls are two.
   """
 
+  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Brain.Tools.Action
   alias Oneiroi.Brain.Tools.Args
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Ref
   alias Oneiroi.Seshat
   alias Oneiroi.Sunna
 
@@ -380,7 +382,7 @@ defmodule Oneiroi.Brain.Sessions do
 
   # A document write's path, and a move's destination, each on the list.
   defp scope_check(session, "document_" <> _, args) do
-    paths = for p <- [args["path"], args["to"]], is_binary(p), do: doc_path(p)
+    paths = for p <- [args["path"], args["from"], args["to"]], is_binary(p), do: doc_path(p)
 
     case Enum.reject(paths, &in_scope?(session, "document", &1)) do
       [] when paths != [] ->
@@ -455,6 +457,10 @@ defmodule Oneiroi.Brain.Sessions do
   @doc "What a call names as its target, as the record says it."
   def target("letter_send", args), do: "letter to #{args["to"]}"
 
+  def target("document_move", %{"from" => from, "to" => to})
+      when is_binary(from) and is_binary(to),
+      do: "#{doc_path(from)} → #{doc_path(to)}"
+
   def target(key, args) do
     cond do
       is_integer(numbered(args["task"])) -> "task ##{numbered(args["task"])}"
@@ -471,6 +477,8 @@ defmodule Oneiroi.Brain.Sessions do
     case target_kind(key, args) do
       {:task, n} -> task_identity(session.household, n)
       {:document, path} -> document_identity(resident(session), path)
+      {:documents, paths} -> documents_identity(resident(session), paths)
+      {:thread, thread} -> thread_identity(session.household, thread)
       _ -> nil
     end
   end
@@ -478,16 +486,26 @@ defmodule Oneiroi.Brain.Sessions do
   defp target_kind("letter_send", _args), do: :letter
   defp target_kind("queue_task_open", _args), do: :new_task
 
-  defp target_kind(key, args) do
-    cond do
-      is_integer(numbered(args["task"])) ->
-        {:task, numbered(args["task"])}
+  defp target_kind("household_reply", args),
+    do: {:thread, "threads/" <> thread_path(args["thread"])}
 
-      String.starts_with?(key, "document_") and is_binary(args["path"]) ->
-        {:document, doc_path(args["path"])}
+  defp target_kind("document_" <> _, args), do: document_kind(args)
 
-      true ->
-        nil
+  defp target_kind(_key, args) do
+    case numbered(args["task"]) do
+      n when is_integer(n) -> {:task, n}
+      _none -> nil
+    end
+  end
+
+  # A document write's one path, or a move's two ends, the one it leaves
+  # and the one it lands on.
+  defp document_kind(%{"path" => path}) when is_binary(path), do: {:document, doc_path(path)}
+
+  defp document_kind(args) do
+    case for(p <- [args["from"], args["to"]], is_binary(p), do: doc_path(p)) do
+      [] -> nil
+      paths -> {:documents, paths}
     end
   end
 
@@ -495,7 +513,10 @@ defmodule Oneiroi.Brain.Sessions do
     case Sunna.queue_task(h, n) do
       %{task: t, layers: layers} = page ->
         steps = layers |> List.flatten() |> Enum.map_join(", ", &"#{&1.act_id} #{&1.status}")
-        hash = :erlang.phash2({t, layers, Map.get(page, :history)})
+        # Compared by the whole page, so a write that leaves the status and
+        # the steps as they were (a note, a label, a mark) still reads as
+        # changed; the words name the status and the steps.
+        hash = :erlang.phash2(page)
         %{"words" => "#{t.status}; #{steps}", "hash" => hash}
 
       nil ->
@@ -503,13 +524,62 @@ defmodule Oneiroi.Brain.Sessions do
     end
   end
 
+  # A document's identity is its words and its standing in the library:
+  # its classification, kind, status and title beside the words' digest,
+  # so a classify, an adopt or an archive that leaves the words as they
+  # were still reads as changed.
   defp document_identity(resident_id, path) do
     case Seshat.document(resident_id, path) do
-      {:ok, %{content: content}} ->
-        hash = :erlang.phash2(content)
-        %{"words" => "words #{Integer.to_string(hash, 16)}", "hash" => hash}
+      {:ok, %{content: content, document: row}} ->
+        words = :erlang.phash2(content)
+
+        standing =
+          :erlang.phash2(
+            Map.take(row, [
+              :kind,
+              :status,
+              :title,
+              :class_person,
+              :class_domain,
+              :proposed_person,
+              :proposed_domain
+            ])
+            |> Map.put(:classified, not is_nil(row.classified_at))
+          )
+
+        %{
+          "words" =>
+            "words #{Integer.to_string(words, 16)}, standing #{Integer.to_string(standing, 16)}",
+          "hash" => {words, standing}
+        }
+
+      {:error, %{kind: :seshat_not_adopted}} ->
+        %{"words" => "not adopted", "hash" => :not_adopted}
+
+      {:error, %{kind: :seshat_document_archived}} ->
+        %{"words" => "archived", "hash" => :archived}
 
       _ ->
+        %{"words" => "absent", "hash" => nil}
+    end
+  end
+
+  defp documents_identity(resident_id, paths) do
+    each = Enum.map(paths, &{&1, document_identity(resident_id, &1)})
+
+    %{
+      "words" => Enum.map_join(each, "; ", fn {p, i} -> "#{p}: #{i["words"]}" end),
+      "hash" => Enum.map(each, fn {_p, i} -> i["hash"] end)
+    }
+  end
+
+  # A thread's identity is its replies: how many, and its last one's number.
+  defp thread_identity(h, thread) do
+    case Seshat.household_thread_tally(h, thread) do
+      %{replies: n, last: last} ->
+        %{"words" => "#{n} replies, last ##{last}", "hash" => {n, last}}
+
+      nil ->
         %{"words" => "absent", "hash" => nil}
     end
   end
@@ -528,11 +598,14 @@ defmodule Oneiroi.Brain.Sessions do
     })
   end
 
-  def record(_session, _turn, key, _args, {:ran, _before, _answer, _write?})
+  def record(session, turn, key, args, {:ran, before, answer, write?}),
+    do: record(session, turn, key, args, {:ran, before, answer, write?, []})
+
+  def record(_session, _turn, key, _args, {:ran, _before, _answer, _write?, _outputs})
       when key in @own_record,
       do: :ok
 
-  def record(session, turn, key, args, {:ran, before, answer, write?}) do
+  def record(session, turn, key, args, {:ran, before, answer, write?, outputs}) do
     cond do
       refused_answer?(answer) ->
         put(session, turn, key, args, %{
@@ -548,14 +621,14 @@ defmodule Oneiroi.Brain.Sessions do
         :ok
 
       true ->
-        written(session, turn, key, args, before, answer)
+        written(session, turn, key, args, before, {answer, outputs})
     end
   end
 
-  defp written(session, turn, "letter_send", args, _before, answer),
-    do: letter(session, turn, args, answer)
+  defp written(session, turn, "letter_send", args, _before, {_answer, outputs}),
+    do: letter(session, turn, args, outputs)
 
-  defp written(session, turn, "queue_task_open", args, _before, answer),
+  defp written(session, turn, "queue_task_open", args, _before, {answer, _outputs}),
     do:
       put(session, turn, "queue_task_open", args, %{
         "tool" => label("queue_task_open"),
@@ -566,9 +639,13 @@ defmodule Oneiroi.Brain.Sessions do
         "linked" => true
       })
 
+  # A write whose target has no identity to compare was accepted, so it
+  # is never read as a no-op: it is listed as changed, with no identity.
   defp written(session, turn, key, args, before, _answer) do
     now = identity(session, key, args)
-    changed? = (before && before["hash"]) != (now && now["hash"])
+
+    changed? =
+      is_nil(before) or is_nil(now) or before["hash"] != now["hash"]
 
     put(session, turn, key, args, %{
       "tool" => label(key),
@@ -589,24 +666,39 @@ defmodule Oneiroi.Brain.Sessions do
 
   defp refused_answer?(_answer), do: false
 
-  defp letter(session, turn, args, answer) do
-    case Regex.run(~r/letter #(\d+)/, answer) do
-      [_, n] ->
-        number = String.to_integer(n)
-        held? = Sunna.work_letter_held?(resident(session), number)
+  # A sent letter by its own number in her letters, the one the send
+  # returned as its output (her copy, for a housemate's), cited as her
+  # letter, and by whom it went to as the letter itself records it (her
+  # chat, for one redirected from an ended run). One accepted whose
+  # number cannot be read is recorded all the same, without it.
+  defp letter(session, turn, args, outputs) do
+    number = Enum.find_value(outputs, &sent_number/1)
+    sent = number && Kumbukumbu.letter(resident(session), number)
+    to = (sent && sent.to_name) || to_string(args["to"])
 
-        put(session, turn, "letter_send", args, %{
-          "tool" => label("letter_send"),
-          "target" => "letter to #{args["to"]}",
-          "outcome" => "letter",
-          "letter" => number,
-          "to" => to_string(args["to"]),
-          "held" => held?
-        })
+    put(session, turn, "letter_send", args, %{
+      "tool" => label("letter_send"),
+      "target" => "letter to #{to}",
+      "outcome" => "letter",
+      "letter" => number,
+      "citation" => number && letter_citation(session, turn, number),
+      "to" => to,
+      "held" => number != nil and Sunna.work_letter_held?(resident(session), number)
+    })
+  end
 
-      nil ->
-        :ok
-    end
+  defp sent_number(%{kind: "letter", ref: ref}), do: numbered(to_string(ref))
+  defp sent_number(_output), do: nil
+
+  defp letter_citation(session, turn, number) do
+    slug =
+      Map.get(turn, :slug) ||
+        case AgathosDaimon.fetch(resident(session)) do
+          {:ok, %{slug: slug}} -> slug
+          _none -> nil
+        end
+
+    if slug, do: Ref.format(slug, "letter", number), else: "letter/#{number}"
   end
 
   defp opened_task(answer) do

@@ -18,12 +18,16 @@ defmodule Oneiroi.Sunna.DelegatedSessionsTest do
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Provider.Fake
+  alias Oneiroi.Seshat
   alias Oneiroi.Seshat.QueueIndex
   alias Oneiroi.Sunna
+  alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Events.Queue.SessionEnded
   alias Oneiroi.Sunna.SessionEnds
   alias Oneiroi.Sunna.SessionWorker
   alias Oneiroi.Sunna.WorkLoop
+  alias Oneiroi.Sunna.WorkRouter
+  alias Oneiroi.Sunna.WorkTitle
 
   setup do
     witness = Fixtures.account!()
@@ -39,7 +43,7 @@ defmodule Oneiroi.Sunna.DelegatedSessionsTest do
     :ok = Sunna.set_work_in_quiet_hours(resident.id, "on", andrew)
     :ok = Sunna.queue_open_project(h, %{slug: "p", name: "P"}, me)
     Oneiroi.ToolCallFixture.script(fn _ -> {:ok, "on it"} end, for: resident.id)
-    ctx = %{id: resident.id, h: h, me: me, andrew: andrew, witness: witness}
+    ctx = %{id: resident.id, h: h, me: me, andrew: andrew, witness: witness, slug: resident.slug}
     on!(ctx)
     {:ok, chat} = Kumbukumbu.main_session(resident.id, witness.id, Actor.platform())
     Map.put(ctx, :chat, chat)
@@ -131,7 +135,10 @@ defmodule Oneiroi.Sunna.DelegatedSessionsTest do
       turn_ref: "run-" <> Integer.to_string(System.unique_integer([:positive])),
       resident: ctx.me,
       started_at: Clock.now(),
-      wake_refs: %{task: n, act: "#{n}.1", space: ctx.h}
+      wake_refs: %{task: n, act: "#{n}.1", space: ctx.h},
+      feedback: %{answer: nil, outputs: []},
+      uses: [],
+      slug: ctx.slug
     }
   end
 
@@ -759,11 +766,107 @@ defmodule Oneiroi.Sunna.DelegatedSessionsTest do
     name =
       Enum.find_value(Gaia.household_members(ctx.h), &(&1.id == scarlett.id && &1.name))
 
+    # Her letters run ahead of Scarlett's, so her copy's number and
+    # Scarlett's differ.
+    for i <- 1..3,
+        do: {:ok, _} = Kumbukumbu.letter_to_session(ctx.id, ctx.chat, "x#{i}", Actor.platform())
+
     answer = call(run_turn(ctx, n), "letter_send", %{to: name, text: "a word about #{a}"})
     refute answer =~ "Not done", answer
-    assert [%{"letter" => l, "held" => false} = e] = entries(ctx, n, "letter")
-    assert is_integer(l)
+    assert [_, theirs] = Regex.run(~r/Sent letter #(\d+)/, answer)
+    assert [_, mine] = Regex.run(~r/your copy is #(\d+)/, answer)
+    refute theirs == mine
+    mine = String.to_integer(mine)
+
+    assert [%{"letter" => ^mine, "held" => false, "to" => ^name, "citation" => cite} = e] =
+             entries(ctx, n, "letter")
+
+    assert cite =~ ~r/:letter\/#{mine}\z/
+    refute Sunna.work_letter_held?(ctx.id, mine)
     refute Map.has_key?(e, "words")
+    assert QueueIndex.text(Sunna.queue_task(ctx.h, n), %{}) =~ "- #{cite} to #{name}, sent"
+  end
+
+  test "brain#225 a letter redirected from an ended run is recorded as gone where it went",
+       ctx do
+    _ended = ended_run!(ctx, 27, "27.1")
+    a = task!(ctx, "a")
+    n = fired!(ctx, ["#{a}"])
+    assert {:started, _} = claimed!(ctx)
+
+    answer = call(run_turn(ctx, n), "letter_send", %{to: "Work · #27", text: "a word for #27"})
+    assert answer =~ "had ended, so the letter went to your Oneiroi chat instead", answer
+
+    assert [%{"letter" => l, "to" => "Oneiroi chat", "target" => "letter to Oneiroi chat"}] =
+             entries(ctx, n, "letter")
+
+    assert %{to_name: "Oneiroi chat", meant_for: %{"title" => "Work · #27"}} =
+             Kumbukumbu.letter(ctx.id, l)
+  end
+
+  test "brain#225 a reply in a scoped thread is recorded as changed, its replies before and after, and counted",
+       ctx do
+    a = task!(ctx, "a")
+    thread = a |> Seshat.task_thread_path() |> String.replace_prefix("threads/", "")
+    n = fired!(ctx, ["thread:#{thread}"], %{tools: ["default", "household reply"]})
+    assert {:started, _} = claimed!(ctx)
+    turn = run_turn(ctx, n)
+
+    refute call(turn, "household_reply", %{thread: thread, content: "Weeded."}) =~ "Not done"
+
+    assert [%{"tool" => "household reply", "before" => before, "after" => now}] =
+             entries(ctx, n, "changed")
+
+    refute before == now
+    assert now =~ ~r/\A\d+ replies, last #\d+\z/
+    assert entries(ctx, n, "noop") == []
+
+    refute call(turn, "queue_move", %{task: n, act: "#{n}.1", move: "finish", note: "replied"}) =~
+             "Not done"
+
+    assert [%{"letter" => number}] = letters!(ctx, n)
+    assert letter_text(ctx, number) =~ "changed 1, no-op 0"
+  end
+
+  test "brain#225 a document write that leaves the words changes its standing: a classify is changed, never a no-op",
+       ctx do
+    path = "scratch/classify-me.md"
+
+    refute Tools.run(
+             "document_write",
+             Jason.encode!(%{path: path, content: "old"}),
+             chat_turn(ctx)
+           ) =~ "Not done"
+
+    n = fired!(ctx, [path], %{tools: ["default", "document classify"]})
+    assert {:started, _} = claimed!(ctx)
+
+    answer =
+      call(run_turn(ctx, n), "document_classify", %{path: path, whose: "mine"})
+
+    refute answer =~ "Not done", answer
+    assert [%{"before" => before, "after" => now}] = entries(ctx, n, "changed")
+    refute before == now
+    assert entries(ctx, n, "noop") == []
+  end
+
+  test "brain#225 a move is in scope only when both its ends are",
+       ctx do
+    from = "scratch/move-me.md"
+
+    refute Tools.run(
+             "document_write",
+             Jason.encode!(%{path: from, content: "old"}),
+             chat_turn(ctx)
+           ) =~ "Not done"
+
+    n = fired!(ctx, ["scratch/moved.md"], %{tools: ["default", "document move"]})
+    assert {:started, _} = claimed!(ctx)
+
+    assert call(run_turn(ctx, n), "document_move", %{from: from, to: "scratch/moved.md"}) =~
+             "out of scope: #{from} is not on this session's scope list"
+
+    assert {:ok, _} = Seshat.document(ctx.id, from)
   end
 
   test "brain#225 (d): a letter the letter checks refuse is refused by them and recorded under refused; to coder, refused",
@@ -1017,6 +1120,39 @@ defmodule Oneiroi.Sunna.DelegatedSessionsTest do
 
   defp ok!(:ok), do: :ok
   defp ok!({:ok, _}), do: :ok
+
+  # A run on another task, started and ended, so a letter to its title
+  # is redirected to her chat (kumbukumbu#138).
+  defp ended_run!(ctx, task, act) do
+    {:ok, key} =
+      Kumbukumbu.open_session(ctx.id, "work", "brain", [ctx.witness.id], Actor.platform(),
+        label: "##{task} a task · #{act}",
+        work: WorkTitle.session_work(%{task: task, act: act, household: ctx.h})
+      )
+
+    {:ok, [_]} =
+      WorkRouter.dispatch(%Commands.StartActivityRun{
+        actor: Actor.platform(),
+        at: Clock.now(),
+        id: ctx.id,
+        run_id: key,
+        household: ctx.h,
+        task: task,
+        act: act,
+        session_key: key,
+        day: "2026-10-26"
+      })
+
+    {:ok, _} =
+      WorkRouter.dispatch(%Commands.EndActivityRun{
+        actor: Actor.platform(),
+        at: Clock.now(),
+        id: ctx.id,
+        run_id: key
+      })
+
+    key
+  end
 
   defp scarlett!(ctx) do
     scarlett = Fixtures.resident!(%{id: ctx.h})

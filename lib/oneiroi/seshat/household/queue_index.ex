@@ -120,9 +120,20 @@ defmodule Oneiroi.Seshat.QueueIndex do
     "- #{e["tool"]} on #{e["target"]}#{identities}"
   end
 
+  # By its citation, her own letter's (brain#225); an entry from before
+  # citations were kept by its number, and one whose number could not be
+  # read as sent all the same.
   defp letter_line(e) do
     how = if e["held"], do: "held for her chat's next batch", else: "sent"
-    "- letter ##{e["letter"]} to #{e["to"]}, #{how}"
+
+    cited =
+      cond do
+        is_binary(e["citation"]) -> e["citation"]
+        is_integer(e["letter"]) -> "letter ##{e["letter"]}"
+        true -> "a letter, its number unread,"
+      end
+
+    "- #{cited} to #{e["to"]}, #{how}"
   end
 
   defp linked(page, entries, _names) do
