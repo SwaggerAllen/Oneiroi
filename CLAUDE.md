@@ -249,7 +249,7 @@ mix compile --warnings-as-errors     # the Boundary compiler is in the set
 mix xref graph --format cycles --fail-above 0
 mix xref graph --label compile-connected --fail-above 0   # the ratchet, armed at 0 while it is free
 mix oneiroi.audit                    # the check registry (conventions §13); this project only, see below
-mix test --partitions ${MIX_TEST_PARTITIONS:-1} --slowest-modules 15   # no network; CI splits it four ways, a job and a Postgres each; the slowest files named, to balance them by
+mix test --partitions ${MIX_TEST_PARTITIONS:-1} --slowest-modules 15   # no network; CI splits it eight ways, a job and a Postgres each; the slowest files named, to balance them by
 cd client && npm ci && npm run lint && npm run typecheck && npm test && npm run build-storybook
 cd components/daedalus && mix deps.get --check-locked && mix hex.audit && mix format --check-formatted && mix credo --strict && mix compile --warnings-as-errors && mix xref graph --format cycles --fail-above 0 && mix xref graph --label compile-connected --fail-above 0 && mix oneiroi.audit && mix test
 cd sdk && mix deps.get --check-locked && mix hex.audit && mix format --check-formatted && mix credo --strict && mix compile --warnings-as-errors && mix xref graph --format cycles --fail-above 0 && mix xref graph --label compile-connected --fail-above 0 && mix oneiroi.audit && mix test
@@ -516,16 +516,18 @@ pull request like anything else.
   asks for it builds (sunna#220). A task
   may take more than one: a feature with both a server and a client side
   splits, contract first, then a subagent per side.
-- **CI runs the suite in four partitions,** a job and a Postgres each
-  (`MIX_TEST_PARTITION`, `MIX_TEST_PARTITIONS=4`), the other gates once,
+- **CI runs the suite in eight partitions,** a job and a Postgres each
+  (`MIX_TEST_PARTITION`, `MIX_TEST_PARTITIONS=8`), the other gates once,
   on the first; one job named `ci` is green only when all are. Locally
   the gate line runs one partition, the whole suite. A partition never
   gets its own database name: each job has a Postgres of its own, so one
-  name serves all four, and per-partition names are no part of apsu#59.
-  Which files each runs is `test/partitions.txt`'s (apsu#58): the first
-  partition, which carries every other gate, runs only the heavy files
-  pinned to it, and the rest are dealt over the other three; rebalance
-  it from the jobs' `--slowest-modules` lines.
+  name serves all eight, and per-partition names are no part of apsu#59.
+  Which files each runs is `test/partitions.txt`'s and
+  `test/partition_weights.txt`'s (apsu#88): the first partition, which
+  carries every other gate, runs only the files pinned to it, and the
+  rest are dealt over the other seven by measured weight; rebalance with
+  `mix oneiroi.test.weights <run id>...` from CI runs' `--slowest-modules`
+  lines.
 - **Most of the suite runs async** (conventions §17, apsu#47): an async
   test's events fold on its own connection, its dispatch folds its
   strong subscriptions and the handlers it awaits itself, and a setting
