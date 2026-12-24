@@ -2048,6 +2048,8 @@ export interface RunnerAlive {
 
 /** The turn's end (brain#159): her closing words, captured into the turn's conversation and settled by the closing-text rule (sunna#137) as the platform's turn is. Her tool calls were recorded by the MCP server as they ran. */
 export interface RunnerComplete {
+  /** every platform tool call the backend's stream emitted, in order, with its tool-use id and its raw input as assembled (brain#227); a kit that sends none is an older one, and its turns say the emitted side was not recorded */
+  calls?: ({ id?: string | null; input: string; name: string; })[];
   dropped?: { input: string; name: string; };
   /** her last message's text, cut at her safe word when she said it */
   reply: string;

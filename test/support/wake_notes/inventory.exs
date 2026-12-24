@@ -220,6 +220,13 @@ defmodule Oneiroi.WakeNotes.Inventory do
       forwards("lib/oneiroi/brain/succession_wake.ex", "wake/4", @plumbing),
       forwards("lib/oneiroi/brain/succession_wake.ex", "admitted/4", @plumbing),
 
+      # oneiroi/brain/tool_call_view.ex
+      other(
+        "lib/oneiroi/brain/tool_call_view.ex",
+        "key_verdict/3",
+        "the raw call view's words, read by her witness and by her own transcript read of a call, never a wake note"
+      ),
+
       # oneiroi/brain/tool_family_gate.ex
       other(
         "lib/oneiroi/brain/tool_family_gate.ex",
