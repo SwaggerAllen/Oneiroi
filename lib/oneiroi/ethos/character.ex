@@ -147,9 +147,14 @@ defmodule Oneiroi.Ethos.Character do
   defp keep(nil, stored), do: stored
   defp keep(given, _stored), do: given
 
+  # A stored trigger is read by key name, string or atom: in memory the
+  # aggregate holds the string keys it was given, but rebuilt from the
+  # event log its nested maps come back with atom keys (ethos#29).
   defp canonical_trigger(%{} = trigger) do
+    by_name = Map.new(trigger, fn {k, v} -> {to_string(k), v} end)
+
     Map.new(@trigger_keys, fn k ->
-      {k, trigger |> Map.get(k, []) |> List.wrap() |> Enum.map(&to_string/1)}
+      {k, by_name |> Map.get(k, []) |> List.wrap() |> Enum.map(&to_string/1)}
     end)
   end
 
