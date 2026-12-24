@@ -176,9 +176,25 @@ defmodule Oneiroi.Kumbukumbu.Errors do
        "a react is an emoji: every cluster an emoji sequence under UTS #51 (an emoji character, a modifier, keycap, flag, tag or ZWJ sequence); letters, digits, punctuation and other symbols are refused (kumbukumbu#167 clause 7; a keycap is a symbol, clause 6)",
        remedy: "send an emoji; a digit or # is an emoji only as its keycap, as 1️⃣ or #️⃣"},
       {:kumbukumbu_passages_timed_out,
-       "recall's transcript read ran past its statement timeout, so the paragraph recalled without transcript passages; the turn went on (kumbukumbu#244)",
+       "recall's transcript read ran past its statement timeout, so the paragraph recalled without transcript passages; the turn went on (kumbukumbu#247)",
        remedy:
          "the platform's; build the passage index, or raise KUMBUKUMBU_PASSAGE_TIMEOUT_MS if the read is slow for want of it"},
+      {:kumbukumbu_search_timed_out,
+       "the transcript search by meaning ran past KUMBUKUMBU_SEARCH_TIMEOUT_MS through the passage index too: exactly and then approximately, or approximately as asked (kumbukumbu#245)",
+       remedy:
+         "search again with a narrower range (from and to) or whose words, or by phrase; the platform's, raise KUMBUKUMBU_SEARCH_TIMEOUT_MS if searches are slow"},
+      {:kumbukumbu_search_index_unbuilt,
+       "the transcript search by meaning needed the passage index (its exact read ran past KUMBUKUMBU_SEARCH_TIMEOUT_MS, or the approximate read was asked for) and the index is not built yet (kumbukumbu#245, apsu#82)",
+       remedy:
+         "search again with a narrower range (from and to) or whose words, or by phrase; the platform's, the background build makes the index after a deploy and daily"},
+      {:kumbukumbu_search_index_invalid,
+       "the transcript search by meaning needed the passage index and the index is invalid, left by a concurrent build that did not finish (kumbukumbu#245, apsu#82)",
+       remedy:
+         "search again with a narrower range or by phrase; the platform's, the background build drops and builds it again at its next run"},
+      {:kumbukumbu_search_index_unsupported,
+       "the transcript search by meaning needed the passage index and the database's pgvector has no iterative scans (before 0.8), so a scan filtered to her would answer short (kumbukumbu#245)",
+       remedy:
+         "search again with a narrower range or by phrase; the platform's, upgrade pgvector to 0.8 or later"},
       {:kumbukumbu_diagnostic_kind_unknown,
        "the nearest diagnostic explains recall's transcript read alone (apsu#85)",
        remedy: "ask for kind=passage"},

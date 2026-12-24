@@ -6,11 +6,14 @@ defmodule Oneiroi.Apsu.BackgroundIndexes do
   to make, and which a deploy must never wait on.
 
   The registry below declares each one: its name, its table, its
-  definition (what follows `ON <table>`), the least pgvector it needs, if
-  any, the decision it serves, and the cached answers its readers keep
-  of it, forgotten when it is built so they read it again. A reader of
-  one uses it only once it is present and valid, and reads without it
-  until then.
+  definition (what follows `ON <table>`), the column it indexes, the
+  least pgvector it needs, if any, and the decision it serves. Every
+  embedding column has one (apsu#83, the `vector_index` audit check),
+  each on the vectors at half precision under cosine distance, the
+  expression `Oneiroi.Apsu.Nearest.Order.distance/2` orders by. A reader of
+  one uses it only once it is present and valid (`Nearest.usable?/1`,
+  forgotten when the index is built so it reads again), and reads
+  without it until then.
 
   `build/1` takes each in turn on one connection of the migrator's
   credential, since the application role runs no DDL (`Oneiroi.Repo`),
@@ -26,6 +29,7 @@ defmodule Oneiroi.Apsu.BackgroundIndexes do
   require Logger
 
   alias Oneiroi.Apsu.Error
+  alias Oneiroi.Apsu.Nearest
   alias Oneiroi.Config
   alias Oneiroi.Repo.Migrator
 
@@ -33,26 +37,68 @@ defmodule Oneiroi.Apsu.BackgroundIndexes do
           name: String.t(),
           table: String.t(),
           definition: String.t(),
+          column: String.t(),
           pgvector: String.t() | nil,
-          decision: String.t(),
-          forget: [term()]
+          decision: String.t()
         }
 
   @type outcome :: :present | :built | {:skipped, String.t()} | {:error, Oneiroi.Error.t()}
 
+  # Each on the vectors at half precision: half the size of the full
+  # vectors, so more of the graph stays in memory, and their order is
+  # only which rows are near: the readers order those by their exact
+  # distances (apsu#83). Each needs pgvector's iterative scans (0.8), so
+  # a scan filtered by the resident goes on until enough rows pass.
+  @half "USING hnsw ((embedding::halfvec(1536)) halfvec_cosine_ops)"
+
   @registry [
     # Recall's transcript read orders her nearest paragraph passages by
-    # it (kumbukumbu#244), on the vectors at half precision: half the
-    # size of the full vectors, and an expression no other reader of the
-    # table orders by, so each keeps its exact scan. It needs pgvector's
-    # iterative scans (0.8), the one place the read uses it.
+    # it (kumbukumbu#247); the transcript search reads it past its bound or when asked (kumbukumbu#245).
     %{
       name: "kumbukumbu_passage_paragraph_hnsw",
       table: "kumbukumbu_passage",
-      definition: "USING hnsw ((embedding::halfvec(1536)) halfvec_cosine_ops) WHERE paragraph",
+      definition: @half <> " WHERE paragraph",
+      column: "embedding",
       pgvector: "0.8.0",
-      decision: "kumbukumbu#244",
-      forget: [{Oneiroi.Kumbukumbu.Store, :passage_index}]
+      decision: "kumbukumbu#247"
+    },
+    # A turn's record chunks, of the records admitted (kumbukumbu#246).
+    %{
+      name: "kumbukumbu_record_chunk_hnsw",
+      table: "kumbukumbu_record_chunk",
+      definition: @half,
+      column: "embedding",
+      pgvector: "0.8.0",
+      decision: "apsu#83"
+    },
+    # The ranked index's and the madeleine's bookmarks (kumbukumbu#46,
+    # #34). Not partial: the only other kind is the one limits row.
+    %{
+      name: "kumbukumbu_vector_hnsw",
+      table: "kumbukumbu_vector",
+      definition: @half,
+      column: "embedding",
+      pgvector: "0.8.0",
+      decision: "apsu#83"
+    },
+    # The library's search and a turn's document chunks (seshat#198).
+    %{
+      name: "seshat_chunk_hnsw",
+      table: "seshat_chunk",
+      definition: @half,
+      column: "embedding",
+      pgvector: "0.8.0",
+      decision: "apsu#83"
+    },
+    # The trigger lane's habits and seeds (ethos#16, #28): both kinds
+    # are searched, so one index, filtered by kind as it is scanned.
+    %{
+      name: "ethos_vector_hnsw",
+      table: "ethos_vector",
+      definition: @half,
+      column: "embedding",
+      pgvector: "0.8.0",
+      decision: "apsu#83"
     }
   ]
 
@@ -127,7 +173,7 @@ defmodule Oneiroi.Apsu.BackgroundIndexes do
         "apsu: built the background index #{index.name} in #{System.monotonic_time(:millisecond) - started} ms (#{index.decision}, apsu#82)"
       )
 
-      Enum.each(index.forget, &:persistent_term.erase/1)
+      Nearest.forget(index.name)
       :built
     rescue
       exception in [Postgrex.Error, DBConnection.ConnectionError] ->

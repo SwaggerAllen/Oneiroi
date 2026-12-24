@@ -683,7 +683,7 @@ defmodule Oneiroi.Brain.TrialTest do
     assert {:ok, %{references: [%{resolved: true}]}} =
              Oneiroi.Seshat.review(ctx.id, "writing/weir.md", mark: false)
 
-    assert {:ok, [_ | _]} = Oneiroi.Seshat.search(ctx.id, "heron", ctx.actor, :regression)
+    assert {:ok, [_ | _], :exact} = Oneiroi.Seshat.search(ctx.id, "heron", ctx.actor, :regression)
 
     assert %{bookmark: %{number: 1}} =
              Kumbukumbu.madeleine(ctx.id, @prompt, ctx.actor, ctx.key,

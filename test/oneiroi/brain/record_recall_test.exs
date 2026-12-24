@@ -1,6 +1,6 @@
 defmodule Oneiroi.Brain.RecordRecallTest do
   # Journal rows, scenes, positions, open letters and noun parts reached
-  # by meaning (kumbukumbu#236, kumbukumbu#239).
+  # by meaning (kumbukumbu#236, kumbukumbu#246).
   use Oneiroi.DataCase, async: true
   use Oban.Testing, repo: Oneiroi.Repo
 
