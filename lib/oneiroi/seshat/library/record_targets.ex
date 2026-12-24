@@ -14,6 +14,7 @@ defmodule Oneiroi.Seshat.RecordTargets do
   alias Oneiroi.Ref
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Citations
+  alias Oneiroi.Seshat.Household.Units
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.NounBook
   alias Oneiroi.Seshat.PathHistory
@@ -45,6 +46,9 @@ defmodule Oneiroi.Seshat.RecordTargets do
   def metadata_many(id, targets) do
     targets = Enum.uniq(targets)
 
+    houses = Enum.filter(targets, &String.starts_with?(&1, "house/"))
+    house_meta = if houses == [], do: %{}, else: Units.metadata(id, houses)
+
     numbers =
       for "bookmark/" <> n = t <- targets,
           {number, ""} <- [Integer.parse(n)],
@@ -53,7 +57,9 @@ defmodule Oneiroi.Seshat.RecordTargets do
           do: {t, number}
 
     {repository, database} =
-      targets |> Enum.reject(&Map.has_key?(numbers, &1)) |> Enum.split_with(&repository?/1)
+      targets
+      |> Enum.reject(&(Map.has_key?(numbers, &1) or String.starts_with?(&1, "house/")))
+      |> Enum.split_with(&repository?/1)
 
     # Pinned documents are placed together (seshat#197): her kinds read
     # once, the log once and each path's history once, outside the
@@ -80,7 +86,13 @@ defmodule Oneiroi.Seshat.RecordTargets do
         Enum.into(single, rows, &{&1, metadata(id, &1)})
       end)
 
-    Map.new(targets, &{&1, Map.get(outside, &1, Map.get(inside, &1))})
+    Map.new(targets, fn t ->
+      cond do
+        is_map_key(house_meta, t) -> {t, house_meta[t]}
+        is_map_key(outside, t) -> {t, outside[t]}
+        true -> {t, Map.get(inside, t)}
+      end
+    end)
   end
 
   @nouns ~w(noun observation alias summary)
@@ -296,6 +308,8 @@ defmodule Oneiroi.Seshat.RecordTargets do
       _ -> %{labels: []}
     end
   end
+
+  def metadata(id, "house/" <> _ = target), do: Units.metadata(id, [target])[target]
 
   def metadata(id, target) do
     case String.split(target, "/", parts: 2) do

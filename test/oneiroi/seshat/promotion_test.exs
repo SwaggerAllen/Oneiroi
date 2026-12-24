@@ -18,6 +18,7 @@ defmodule Oneiroi.Seshat.PromotionTest do
   alias Oneiroi.Gaia.Commands.LeaveHouseholdResident
   alias Oneiroi.Gaia.HouseholdRouter
   alias Oneiroi.Seshat
+  alias Oneiroi.Seshat.Household.PassageIndex
   alias Oneiroi.SimaQian
 
   setup do
@@ -49,9 +50,12 @@ defmodule Oneiroi.Seshat.PromotionTest do
 
   test "positive 44 actual promotion and unpromotion change the route without a second slot",
        ctx do
+    {:ok, _} = Seshat.household_name(ctx.andrew, "nest#{System.unique_integer([:positive])}")
     {:ok, _} = write(ctx, "garden flowers")
     {:ok, _} = Seshat.classify(ctx.id, "design/note.md", nil, nil, "common", ctx.wren)
-    {:ok, %{path: path}} = Seshat.household_promote(ctx.wren, "design/note.md", %{})
+
+    {:ok, %{path: path}} =
+      Seshat.household_promote(ctx.wren, "design/note.md", %{"domains" => ["common-room"]})
 
     turn = %{
       resident_id: ctx.id,
@@ -59,15 +63,29 @@ defmodule Oneiroi.Seshat.PromotionTest do
       audience: Oneiroi.Kumbukumbu.audience("household", ctx.household)
     }
 
-    # Default context matches no words (kumbukumbu#236): the turn cites it.
+    # Default context matches no words (kumbukumbu#236): the turn cites
+    # her source and carries a vector the house copy is found by.
+    :ok = Gaia.store_key(ctx.andrew.id, "sk-or-test", ctx.andrew)
+    model = Oneiroi.Config.fetch!(:kumbukumbu, :embedding_model)
+    {:ok, %{vectors: [v]}} = Oneiroi.Nisaba.embed(ctx.id, model, ["garden"], ctx.wren)
     words = "#{ctx.slug}:design/note"
-    recall = fn -> Recall.assemble(turn, ctx.slug, words, nil, []).common end
-    assert [%{target: "design/note", score: score, origins: origins}] = recall.()
-    assert Enum.any?(origins, &(&1.origin == "workspace" and &1.alias == path))
+    # The house copy's vectors are the index worker's, off the turn (seshat#199).
+    assert {_, :ready} = PassageIndex.rebuild(ctx.id)
+    recall = fn -> Recall.assemble(turn, ctx.slug, words, v, []).common end
+    assert [%{target: "house/" <> _ = snapshot}] = recall.()
+    assert snapshot =~ path
+    assert {:ok, _} = write(ctx, "garden private draft")
+    assert {:ok, _} = Seshat.classify(ctx.id, "design/note.md", nil, nil, "common", ctx.wren)
+    wider = Recall.assemble(turn, ctx.slug, words, v, [])
+    assert [%{target: ^snapshot}] = wider.common
+    refute wider.text =~ "private draft"
+    private = %{turn | audience: Oneiroi.Kumbukumbu.audience("dyad", ctx.id)}
+    index = Recall.assemble(private, ctx.slug, words, v, [])
+    assert [%{target: "design/note"}] = index.common
+    assert index.text =~ snapshot
     assert [] == Seshat.recall_mirrors(ctx.wren, Ecto.UUID.generate())
     assert {:ok, _} = Seshat.household_unpromote(ctx.wren, path)
-    assert [%{score: ^score, origins: later}] = recall.()
-    refute Enum.any?(later, &(&1.origin == "workspace"))
+    assert [%{target: "design/note"}] = recall.()
   end
 
   test "promoted: a published snapshot, mirrored read-only with its source, audience and terms",

@@ -91,6 +91,7 @@ defmodule Oneiroi.Seshat.Store.HousePost do
     field(:vote, :string)
     field(:in_reply_to, :string)
     field(:doc_commit, :string)
+    field(:last_commit, :string)
     # The commit that wrote it.
     field(:seq, :integer)
   end

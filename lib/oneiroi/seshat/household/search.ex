@@ -8,9 +8,19 @@ defmodule Oneiroi.Seshat.Household.Search do
   """
 
   alias Oneiroi.Actor
+  alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Gaia
+  alias Oneiroi.Kumbukumbu.Audience
+  alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.Household.Model
+  alias Oneiroi.Seshat.Household.PassageIndex
+  alias Oneiroi.Seshat.Household.Retrieval
+  alias Oneiroi.Seshat.Household.Units
+  alias Oneiroi.Seshat.HouseIndexWorker
+
+  alias Oneiroi.SimaQian.Repos
 
   @contract "CONTRACT.md"
   @sheet "SHEET.md"
@@ -18,13 +28,216 @@ defmodule Oneiroi.Seshat.Household.Search do
   @doc false
   # `space:` names the workspace (seshat#114): the house, the default, or
   # `{:succession, id}`, whose charter is WORKSPACE.md.
-  # An imported space (seshat#162) is searched over its rows
-  # (`Model.search_rows/2`), a few queries however many threads; an
-  # unimported one over its files, until every space is imported (seshat#163).
+  # The succession workspace retains its own deliberate phrase search.
+  # In the house the same canonical units supply both kinds of hit.
   def search(%Actor{} = actor, q, scope \\ "everything", opts \\ []) do
     terms = q |> to_string() |> String.downcase() |> String.split(~r/\s+/, trim: true)
 
-    Core.reading(actor, Keyword.get(opts, :space, :house), &search_in(&1, q, scope, terms))
+    case Keyword.get(opts, :space, :house) do
+      :house -> house(actor, q, scope, terms, opts)
+      space -> Core.reading(actor, space, &search_in(&1, q, scope, terms))
+    end
+  end
+
+  defp house(actor, q, scope, terms, opts) do
+    with {:ok, w, id, rows, charter, meaning?} <- prepare(actor, scope, terms) do
+      audience = opts[:audience] || Audience.audience("dyad", id)
+      {visible, scores, status} = matches(actor, w, id, rows, audience, if(meaning?, do: q))
+      status = if Enum.any?(rows, &(&1.state == "unresolved")), do: :degraded, else: status
+
+      hits =
+        visible |> visible_links() |> Enum.filter(&in_scope?(&1, scope)) |> hits(terms, scores)
+
+      hits = Enum.map(hits, &drift(&1, actor, audience))
+      charter = if audience.kind == "dyad", do: charter, else: []
+
+      results =
+        (hits ++ charter)
+        |> Enum.sort_by(&{-&1.score, &1.path, &1[:unit]})
+        |> Enum.take(50)
+        |> Enum.map(&Map.delete(&1, :score))
+
+      {:ok, %{q: q, scope: scope, results: results, meaning: status}}
+    end
+  end
+
+  # The snapshot, the payer and the charter share a read transaction.
+  # Provider calls and their subsequent authorization check run outside it.
+  defp prepare(actor, scope, terms) do
+    Core.reading(actor, &snapshot(&1, actor, scope, terms))
+  end
+
+  defp snapshot(w, actor, scope, terms) do
+    with {:ok, id} <- search_payer(actor, w),
+         {:ok, view} <- Core.read_view(w) do
+      rows = Units.enumerate(w, view)
+
+      charter =
+        if scope in ["everything", "charter"], do: charter_hits(w, view, terms), else: []
+
+      meaning? =
+        terms != [] and (Enum.any?(rows, &(&1.state == "classified")) or configured?(actor))
+
+      {:ok, w, id, rows, charter, meaning?}
+    end
+  end
+
+  # With no classified sources and no provider key there is no processor
+  # work. Check once in the snapshot instead of starting the indexer.
+  defp configured?(%Actor{kind: :witness, id: account}), do: Gaia.key_status(account).present
+
+  defp configured?(%Actor{kind: :resident, id: id}) do
+    case AgathosDaimon.fetch(id) do
+      {:ok, %{account_id: account}} when is_binary(account) -> Gaia.key_status(account).present
+      _ -> false
+    end
+  end
+
+  defp matches(actor, w, id, rows, audience, q) do
+    visible = Retrieval.readable(id, rows, audience)
+
+    if q do
+      {scores, status} = PassageIndex.search(id, actor, w, visible, {:text, q})
+      if status == :degraded, do: HouseIndexWorker.queue_house(w)
+      {Retrieval.current(actor, id, visible, audience), scores, status}
+    else
+      {visible, %{}, :degraded}
+    end
+  end
+
+  # Preserve #80's one phrase hit per legacy thread, including terms split
+  # across replies. Quote only the matching unit, with its own pin (#191).
+  defp hits(rows, terms, scores) do
+    rows
+    |> Enum.group_by(& &1.path)
+    |> Enum.flat_map(fn
+      {_, [%{kind: "thread"} | _] = posts} ->
+        if Enum.all?(posts, &(&1.state == "unclassified")),
+          do: legacy_thread(posts, terms),
+          else: unit_hits(posts, terms, scores)
+
+      {_, units} ->
+        unit_hits(units, terms, scores)
+    end)
+  end
+
+  defp unit_hits(rows, terms, scores),
+    do: for(r <- rows, h = result(r, terms, scores[r.unit]), do: h)
+
+  defp legacy_thread(posts, terms) do
+    thread = %{hd(posts) | text: Enum.map_join(posts, "\n\n", & &1.text)}
+
+    case hit(thread, terms) do
+      nil ->
+        []
+
+      match ->
+        row = Enum.find(posts, &hit(&1, terms)) || Enum.find(posts, &hit(&1, [hd(terms)]))
+        [%{result(row, [hd(terms)], nil) | score: match.score}]
+    end
+  end
+
+  defp search_payer(actor, w) do
+    case Retrieval.payer(actor, w) do
+      nil ->
+        {:error,
+         %{
+           Error.new(:seshat_household_invalid, :seshat_house_search_no_resident)
+           | meaning: "House search requires a resident you witness in this house.",
+             remedy: "Search in a house with a resident you witness."
+         }}
+
+      id ->
+        {:ok, id}
+    end
+  end
+
+  # Only the source owner in her private context may inspect its present state.
+  defp drift(%{kind: "shared", source: source} = hit, %Actor{kind: :resident, id: id}, %{
+         kind: "dyad",
+         id: id
+       }) do
+    with {:ok, %{slug: slug}} <- AgathosDaimon.fetch(id),
+         [^slug, rest] <- String.split(source, ":", parts: 2),
+         [file, pin] <- String.split(rest, "@", parts: 2) do
+      repo = {:resident, id}
+      old = Repos.text_at(repo, pin, file)
+
+      state =
+        cond do
+          is_nil(old) -> :unresolved
+          old == Repos.text(repo, file) -> :unchanged
+          true -> :changed
+        end
+
+      Map.put(hit, :drift, state)
+    else
+      _ -> hit
+    end
+  end
+
+  defp drift(hit, _, _), do: hit
+
+  defp visible_links(rows) do
+    paths = MapSet.new(rows, & &1.path)
+
+    Enum.map(rows, fn
+      %{discussion: links} = r ->
+        %{r | discussion: Enum.filter(links, &MapSet.member?(paths, &1))}
+
+      %{document: path} = r ->
+        if MapSet.member?(paths, path), do: r, else: %{r | document: nil, draft: nil}
+    end)
+  end
+
+  defp charter_hits(w, view, terms),
+    do: for(r <- file_rows(w, view, "charter"), h = hit(r, terms), do: h)
+
+  defp in_scope?(r, scope),
+    do:
+      scope == "everything" or
+        scope == if(r.kind in ["thread", "reply"], do: "threads", else: "records")
+
+  defp result(r, terms, score) do
+    item = Map.put(r, :type, if(r.kind in ["thread", "reply"], do: "thread", else: "document"))
+    phrase = hit(item, terms)
+    {i, similarity} = score || {0, 0}
+
+    if phrase || similarity > 0 do
+      chunks = PassageIndex.chunks(r)
+
+      position =
+        if phrase,
+          do: Enum.find_index(chunks, &String.contains?(String.downcase(&1), hd(terms))) || 0,
+          else: i
+
+      snippet = if phrase, do: phrase.snippet, else: String.slice(Enum.at(chunks, i, ""), 0, 320)
+
+      item
+      |> Map.take([
+        :type,
+        :path,
+        :kind,
+        :title,
+        :at,
+        :author,
+        :unit,
+        :revision,
+        :citation,
+        :source,
+        :document,
+        :draft,
+        :discussion,
+        :current,
+        :decision,
+        :state
+      ])
+      |> Map.merge(%{
+        snippet: snippet,
+        passage: position,
+        score: (phrase[:score] || 0) + similarity
+      })
+    end
   end
 
   defp search_in(w, q, scope, terms) do

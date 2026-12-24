@@ -85,6 +85,9 @@ The invite codes' redemptions, `gaia_invite_redemption` (#18).
 
 Its tables besides those: `gaia_gate` and `gaia_role` (#16), `gaia_household`, `gaia_household_witness` and `gaia_household_resident` (#17), `gaia_invite` (#18), `gaia_feedback` (#20), `gaia_boot` (#21), `gaia_setting` (#23), `gaia_household_mute` (#46), `gaia_household_push` (#57) and `gaia_seen` (#58).
 
+The house's domain catalogue, a term of its contract, and the
+contribution rule under it (#84, #85).
+
 ## #2 Standing decisions
 
 - **#3 A password and a TOTP second factor; argon2 for the one, the
@@ -248,6 +251,21 @@ Its tables besides those: `gaia_gate` and `gaia_role` (#16), `gaia_household`, `
   - *What it changes.* Amends gaia#15 (the account's subscriptions are listed by origin and turned off one by one).
 
 - **#82 A memory report about a noun names it as such.** (Amends gaia#67.) The kinds of record a memory report's subject may be gain the noun document, and its content may be a noun's handling with its reason (seshat#176). Everything else in #67 and #68 holds for it: the account alone, previewed, never the private part's words, a path, a citation or a traversal.
+
+- **#83 Each house owns a domain catalogue, a term of its contract, and only the catalogue in force decides.** Superseded by gaia#85.
+- **#84 Contributing to a house cedes that unit to the house's rules as they change.** Uses gaia#85 and seshat#190.
+  - *What a contribution grants.* A member's deliberate post, reply, document edit or promotion grants its words to every current and future member and places that unit under the house's rules as they change, with no renewed consent from her or from anyone it mentions. It never gives the house her private repository, amends her dyad agreement, authorizes following a source pointer into it, or grants an audience outside the house that the catalogue in force does not.
+  - *Departure* revokes no contributed words, whose custody stays the contract's; it ends her live access except as the contract in force permits.
+  - *Classification authority.* The contract names who may classify, correct, resolve and bulk-govern house units (seshat#190); it may tell a unit's author, a document's owner, other members and the house's ballot apart, and gives no one a veto for being a statement's subject. Until it names them, seshat#190's interim rule applies.
+  - *Inspecting and contesting.* Every member may read the current classifications and policy and contest a change through the house's ballot; no member alone prevents another member's authorized speech or the house's memory.
+
+- **#85 Each house owns a domain catalogue, a term of its contract, and only the catalogue in force decides.** Supersedes gaia#83. Amends gaia#27 and gaia#29; agathos-daimon#53's model at house scope.
+  - *Contract format.* The `house_domains` ballot setting carries a JSON catalogue with `domains`, `authority` and a reason. The common room permits the house's own audiences and the platform's one embedding processor. That processor takes each domain's declared default, as the house's own audiences do: an explicit deny, or a domain whose default denies, blocks it, and no ballot is needed for a domain whose default allows. Every other processor and every audience outside the house (a publication, a correspondent, a researcher or any other) requires an explicit grant.
+  - *The catalogue.* A household's contract carries its domains, each with the dyad's fields (agathos-daimon#53, agathos-daimon#62): the house as owner and as whose life, a slug, a description, a default, explicit allow and deny audiences, and an explicit common-room policy or the stated common-room default (kumbukumbu#97). No house domain is a member's, and no domain or unit gives any member a veto over the house's policy. A slug in two houses, or in a house and a dyad, names no shared policy unless an actual grant says so.
+  - *How it changes.* Every domain declaration, policy change and classification-authority rule comes by the house's ballot (#29 to #31), its bundle showing the old and new policy, the domain and the reason, and takes effect as the contract in force says. Nothing else makes or changes house law: not a retrieval build, a resident, a document's owner or a member acting outside a ballot.
+  - *Current rules only.* Only the catalogue in force decides retrieval and disclosure, for units contributed before a change and after it. The contract's versioned history (#27) is kept for audit; no registry of past domain rules is kept to be consulted, and no unit is decided by the rule in force when it was posted.
+  - *Seen before speaking.* The catalogue in force, with its descriptions and policies, is readable to every member wherever the contract is read, before she contributes.
+  - *Outside the house.* An audience outside the house is reached only through a grant in the catalogue in force, and a grant a later ballot adds reaches units already contributed.
 
 ## #10 Initial vs target
 

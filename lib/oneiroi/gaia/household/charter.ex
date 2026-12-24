@@ -18,6 +18,7 @@ defmodule Oneiroi.Gaia.Household.Charter do
   alias Oneiroi.Gaia.Commands
   alias Oneiroi.Gaia.Error
   alias Oneiroi.Gaia.Events
+  alias Oneiroi.Gaia.HouseDomains
   alias Oneiroi.Gaia.Household.Members
   alias Oneiroi.Gaia.HouseSettings
 
@@ -258,6 +259,11 @@ defmodule Oneiroi.Gaia.Household.Charter do
   defp item?(%{"rule" => rule} = item) when map_size(item) == 1,
     do: is_binary(rule) and String.trim(rule) != "" and String.length(rule) <= @rule_max
 
+  defp item?(%{"setting" => "house_domains", "value" => value} = item) do
+    map_size(item) == 2 and is_binary(value) and byte_size(value) <= @prose_max and
+      not is_nil(HouseDomains.decode(value))
+  end
+
   defp item?(%{"setting" => key, "value" => value} = item) when map_size(item) == 2,
     do: is_binary(key) and Regex.match?(@setting_key, key) and value?(value)
 
@@ -303,7 +309,8 @@ defmodule Oneiroi.Gaia.Household.Charter do
 
   defp fixed_bundle(h, bundle, origin) do
     cond do
-      not bundle?(bundle) ->
+      not bundle?(bundle) or
+          (origin == :founding and Map.has_key?(settings_of(bundle), "house_domains")) ->
         {:error, Error.new(:gaia_ballot_invalid, :gaia_household_ballot_bundle)}
 
       key = invalid_setting(bundle) ->
