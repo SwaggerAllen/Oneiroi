@@ -20,6 +20,10 @@ defmodule Oneiroi.Sunna.Errors do
       {:sunna_session_refused,
        "a delegated session's fire, or a move on one, was refused by the check it names (sunna#264, #267)",
        remedy: "change what the refusal names and try again"},
+      {:sunna_session_end_not_yet,
+       "a session's end is not on its task's row yet, so its terminal letter waits (sunna#268)",
+       remedy:
+         "nothing to do: the letter is tried again once the queue's projection writes the end"},
       {:sunna_session_out_of_turns, "the session reached its total turn ceiling (sunna#267)",
        remedy: "nothing to do: the platform blocks the step, out of turns; a reopen runs it again"},
       # Her coder (sunna#217 to #219).

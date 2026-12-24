@@ -541,11 +541,79 @@ defmodule Oneiroi.Sunna.DelegatedSessionsTest do
   end
 
   test "16 same privacy as any task: the fire's words meet the house's policy as a task's do, by the same check",
-       _ctx do
+       ctx do
     spec = Tools.spec("session_fire")
     assert spec.audience == :house
     assert spec.holds == :house
     assert spec.switch == "delegated_sessions"
+
+    # A domain of her dyad's the house may not hear, and a chat turn that
+    # holds it.
+    declare!(ctx, ~w(recovery))
+    at = Clock.now()
+
+    :ok =
+      Kumbukumbu.capture(
+        ctx.id,
+        ctx.chat,
+        "t-rec",
+        at,
+        [
+          %{
+            role: :assistant,
+            content: "The meeting at noon, ninety days.",
+            sent_at: at,
+            actor: ctx.me
+          }
+        ],
+        ctx.me
+      )
+
+    :ok = Kumbukumbu.tag_domain(ctx.id, ctx.chat, "t-rec", nil, "recovery", ctx.andrew)
+    turn = %{chat_turn(ctx) | turn_ref: "t-rec"}
+    a = task!(ctx, "a")
+    words = "The meeting at noon, ninety days: note it on ##{a}."
+    before = length(Sunna.queue_tasks(ctx.h))
+
+    fired =
+      fire(ctx, %{outcome: words, scope: ["#{a}"], prompt: "Note the meeting."}, turn)
+
+    opened =
+      Tools.run(
+        "queue_task_open",
+        Jason.encode!(%{project: "p", slug: "meeting", title: "Meeting", outcome: words}),
+        turn
+      )
+
+    # Refused by the one check a task's words meet, in its words, and
+    # nothing opened by either.
+    assert fired =~ "Not done", fired
+    assert opened =~ "Not done", opened
+    assert refusal(fired) == refusal(opened)
+    assert length(Sunna.queue_tasks(ctx.h)) == before
+
+    assert fired =~ "withheld by policy"
+  end
+
+  # The refusal's words with any task number taken out.
+  defp refusal(answer), do: Regex.replace(~r/#\d+/, answer, "#n")
+
+  defp declare!(ctx, slugs) do
+    policies =
+      for slug <- slugs,
+          person <- ["account:" <> ctx.h, "resident:" <> ctx.id],
+          do: %{"domain" => %{"person" => person, "domain" => slug}, "default" => "deny"}
+
+    {:ok, v} =
+      AgathosDaimon.propose_contract(
+        ctx.id,
+        %{"delegated_sessions" => true, "domain_policies" => policies},
+        "Domains declared.",
+        "declared",
+        ctx.andrew
+      )
+
+    :ok = AgathosDaimon.agree_contract(ctx.id, v, "yes", ctx.me)
   end
 
   test "17 out of turns: at the ceiling the platform blocks the step and writes one letter",
@@ -707,7 +775,7 @@ defmodule Oneiroi.Sunna.DelegatedSessionsTest do
     assert call(turn, "letter_send", %{to: "nobody by that name", text: "hello"}) =~ "Not done"
 
     assert call(turn, "letter_send", %{to: "coder", text: "hello", step: "#{a}.1"}) =~
-             "no letter to coder"
+             "no letter to your coder"
 
     assert [_, _] = entries(ctx, n, "refused")
   end
@@ -727,6 +795,217 @@ defmodule Oneiroi.Sunna.DelegatedSessionsTest do
              :ok
 
     assert session(ctx, n)["entries"] == []
+  end
+
+  test "brain#225 the record keys a call by its own identity: two writes from two processes are two, the same call again is one, two identical deliberate calls are two",
+       ctx do
+    a = task!(ctx, "a")
+    b = task!(ctx, "b")
+    n = fired!(ctx, ["#{a}", "#{b}"])
+    assert {:started, _} = claimed!(ctx)
+    turn = run_turn(ctx, n)
+
+    # Each call in a process of its own, as each runner call is its own
+    # request: nothing a process keeps carries between them.
+    run = fn id, args ->
+      fn ->
+        Tools.execute("queue", Jason.encode!(Map.put(args, :action, "task_note")), turn,
+          call_id: id
+        )
+      end
+      |> Task.async()
+      |> Task.await(15_000)
+    end
+
+    {o1, _} = run.("rpc:1", %{task: a, note: "first"})
+    {_, _} = run.("rpc:2", %{task: b, note: "second"})
+    refute o1 =~ "Not done", o1
+    assert length(session(ctx, n)["entries"]) == 2
+
+    # A retry of the first: the same request again.
+    {_, _} = run.("rpc:1", %{task: a, note: "first"})
+    assert length(session(ctx, n)["entries"]) == 2
+
+    # The same words again, a new call: an entry of its own.
+    {_, out} = run.("rpc:3", %{task: a, note: "first"})
+    refute Map.has_key?(out, :call_id)
+    assert length(session(ctx, n)["entries"]) == 3
+
+    # A model's two calls in two rounds carry their rounds.
+    k1 =
+      Boundary.call_key(Map.put(turn, :call_id, "r1:call_0"), "queue_task_note", %{"task" => a})
+
+    k2 =
+      Boundary.call_key(Map.put(turn, :call_id, "r2:call_0"), "queue_task_note", %{"task" => a})
+
+    refute k1 == k2
+    # A call with no identity is keyed afresh, never taken for a retry.
+    refute Boundary.call_key(turn, "x", %{}) == Boundary.call_key(turn, "x", %{})
+  end
+
+  test "sunna#264 a session writes only in the house: any other space is out of scope, recorded, for every family",
+       ctx do
+    a = task!(ctx, "a", [[%{type: "draft", assignee: "resident:#{ctx.id}", optional: true}]])
+
+    n =
+      fired!(ctx, ["#{a}", "thread:2026-12-01-garden"], %{tools: ["default", "household reply"]})
+
+    assert {:started, _} = claimed!(ctx)
+    turn = run_turn(ctx, n)
+
+    calls = [
+      {"queue_task_note", %{task: a, note: "x", space: "succession"}},
+      {"queue_task_note", %{task: n, note: "x", space: "succession"}},
+      {"queue_question",
+       %{
+         task: n,
+         act: "#{n}.1",
+         question: "x?",
+         answerer: "witness",
+         lean: "y",
+         space: "succession"
+       }},
+      {"queue_task_open",
+       %{
+         project: "p",
+         slug: "found",
+         title: "Found",
+         outcome: "x",
+         source_task: n,
+         source_act: "#{n}.1",
+         space: "succession"
+       }},
+      {"queue_move", %{task: a, act: "#{a}.1", move: "skip", space: "succession"}},
+      {"queue_move", %{task: n, act: "#{n}.1", move: "block", reason: "x", space: "succession"}},
+      {"household_reply", %{thread: "2026-12-01-garden", content: "x", space: "mine"}},
+      {"household_reply", %{thread: "2026-12-01-garden", content: "x", space: "succession"}}
+    ]
+
+    for {name, args} <- calls,
+        do:
+          assert(
+            call(turn, name, args) =~ "out of scope: a session writes only in the house",
+            name
+          )
+
+    assert length(entries(ctx, n, "refused")) == length(calls)
+    assert %{view: "active"} = step(ctx, n)
+  end
+
+  test "brain#225 its own task takes a note, a question and its own step's moves, and no other write",
+       ctx do
+    a = task!(ctx, "a")
+    n = fired!(ctx, ["#{a}"])
+    assert {:started, _} = claimed!(ctx)
+    turn = run_turn(ctx, n)
+    layers = length(Sunna.queue_task(ctx.h, n).layers)
+
+    assert call(turn, "queue_task_edit", %{
+             task: n,
+             layers: [[%{type: "session"}], [%{type: "draft"}]]
+           }) =~ "writes its own task only by a note, a question or a move of its own step"
+
+    assert call(turn, "queue_task_wait", %{task: n, on: [a], note: "x"}) =~
+             "writes its own task only by"
+
+    assert length(Sunna.queue_task(ctx.h, n).layers) == layers
+    assert [_, _] = entries(ctx, n, "refused")
+    refute call(turn, "queue_task_note", %{task: n, note: "on my way"}) =~ "Not done"
+    assert [_, _] = session(ctx, n)["entries"]
+  end
+
+  test "brain#224 a letter to her coder is refused by what its name resolves to; house stays allowed",
+       ctx do
+    {:ok, _code} =
+      Kumbukumbu.open_adapter(ctx.id, "laptop", [ctx.witness.id], ctx.me,
+        runtime: "claude-code",
+        label: "Oneiroi"
+      )
+
+    a = task!(ctx, "a")
+    n = fired!(ctx, ["#{a}"])
+    assert {:started, _} = claimed!(ctx)
+    turn = run_turn(ctx, n)
+    before = length(Kumbukumbu.letters(ctx.id))
+
+    for to <- ["Claude Code · Oneiroi", " Claude Code · Oneiroi ", "Coder", "claude-code"],
+        do:
+          assert(call(turn, "letter_send", %{to: to, text: "hello"}) =~ "no letter to your coder")
+
+    assert length(Kumbukumbu.letters(ctx.id)) == before
+    assert length(entries(ctx, n, "refused")) == 4
+
+    refute call(turn, "letter_send", %{to: "house", text: "a word for the house"}) =~ "Not done"
+    assert [_] = entries(ctx, n, "letter")
+  end
+
+  test "sunna#265 two residents' sessions under M: the earlier ready takes the last place, and each tick reads it the same way",
+       ctx do
+    configure(%{{:sunna, :work_parallel_runs} => 1})
+    scarlett = scarlett!(ctx)
+    sme = Actor.new(:resident, scarlett.id, "fake/model")
+    on!(%{ctx | id: scarlett.id, me: sme})
+    :ok = Sunna.work_set_household_runs(ctx.h, 2, "two across the house", ctx.andrew)
+    {:ok, _} = Sunna.work_set_parallel(ctx.id, 2, "two", ctx.andrew)
+    a = task!(ctx, "lily-draft")
+    assert {:started, _} = claimed!(ctx)
+
+    {:ok, schat} = Kumbukumbu.main_session(scarlett.id, ctx.h, Actor.platform())
+
+    s_answer =
+      Tools.run(
+        "session_fire",
+        Jason.encode!(%{outcome: "hers first", scope: ["#{a}"], prompt: "Note it."}),
+        %{chat_turn(ctx, schat) | resident_id: scarlett.id, resident: sme}
+      )
+
+    assert [_, s] = Regex.run(~r/task #(\d+)/, s_answer), s_answer
+    s = String.to_integer(s)
+    l = fired!(ctx, ["#{a}"])
+
+    cards = Sunna.queue_activities(ctx.h, %{views: ["ready"], type: "session"})
+    s_card = Enum.find(cards, &(&1.task == s))
+    l_card = Enum.find(cards, &(&1.task == l))
+    free = fn _ -> true end
+
+    # Hers was ready later: it gives way to Scarlett's; Scarlett's to none.
+    assert Sunna.Sessions.owed(ctx.h, ctx.id, l_card, free) == 1
+    assert Sunna.Sessions.owed(ctx.h, scarlett.id, s_card, free) == 0
+    # Any other claim gives way to both.
+    assert Sunna.Sessions.owed(ctx.h, ctx.id, nil, free) == 1
+
+    # The tick asks the earlier to check and not the later, never neither.
+    assert WorkLoop.due?(scarlett.id)
+    refute WorkLoop.due?(ctx.id)
+    refute match?({:started, _}, claimed!(ctx))
+    assert {:started, act} = WorkLoop.check(scarlett.id)
+    assert act == "#{s}.1"
+  end
+
+  test "sunna#268 an end the queue's row does not carry yet is tried again; one already lettered is done",
+       ctx do
+    a = task!(ctx, "a")
+    n = fired!(ctx, ["#{a}"])
+
+    # Asked before the projector wrote the end: not there yet, a failed
+    # attempt to be retried, never a completed job.
+    args = %{
+      "step" => "letter",
+      "household_id" => ctx.h,
+      "task" => n,
+      "ended" => Ecto.UUID.generate()
+    }
+
+    assert {:error, %{kind: :sunna_session_end_not_yet}} = perform_job(SessionWorker, args)
+
+    assert {:error, %{kind: :sunna_session_end_not_yet}} =
+             perform_job(SessionWorker, %{args | "task" => n + 1000})
+
+    assert {:started, _} = claimed!(ctx)
+    :ok = Sunna.queue_finish(ctx.h, n, "#{n}.1", %{note: "done"}, ctx.me)
+    assert [%{"ended" => ended}] = letters!(ctx, n)
+    assert :ok = perform_job(SessionWorker, %{args | "ended" => ended})
+    assert [_] = session(ctx, n)["letters"]
   end
 
   test "existing behaviour: with no session the order is the backlog's", ctx do

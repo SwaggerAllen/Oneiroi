@@ -775,12 +775,18 @@ defmodule Oneiroi.Sunna.WorkLoop do
     end)
   end
 
+  # Read as her claim would read it (sunna#265): a ready session of hers is
+  # what her line claims first, so it gives way only to sessions ready
+  # before it; with none, every owed place counts.
   defp household_full?(resident_id) do
     h = home(resident_id)
 
     case QueueState.work_runs(h) do
-      m when is_integer(m) -> household_live(h) + owed(h, resident_id, nil) >= m
-      nil -> false
+      m when is_integer(m) ->
+        household_live(h) + owed(h, resident_id, Sessions.first_ready(h, resident_id)) >= m
+
+      nil ->
+        false
     end
   end
 

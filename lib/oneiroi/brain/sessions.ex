@@ -13,25 +13,28 @@ defmodule Oneiroi.Brain.Sessions do
     class fails the classification's test.
   - **A session's run** is a turn whose conversation is the work session
     of a task carrying a session (`session_of/1`).
-  - **The checks, in order** (`check/3`): the switch; the toolset; for a
-    write, its scope (the frozen list, the session's own task and step,
-    found work filed from it, and a letter inside the house, never to
-    `coder`), with `queue_move`'s per-move rule. Her authority's own
-    checks run after, unchanged, inside the call.
+  - **The checks, in order** (`check/4`): the switch; the toolset; for a
+    write, the house alone (any `space` but the house is out of reach,
+    sunna#264), then its scope (the frozen list; the session's own task
+    by a note, a question or a move of its own step; found work filed
+    from it; and a letter inside the house, never to her coder by any
+    name it answers to), with `queue_move`'s per-move rule. Her
+    authority's own checks run after, unchanged, inside the call.
   - **The record** (`record/5`): a write that changed its target, with
     the target's identity before and after; one that changed nothing; a
     letter, by citation and recipient, sent or held; and a refused call
     with the refusal's words. Reads are no entry. Each is keyed by its
-    call, so a retry records nothing twice.
+    call's own identity (`call_key/3`), never a count kept in a
+    process, so a retry records nothing twice and two calls are two.
   """
 
   alias Oneiroi.Brain.Tools.Action
   alias Oneiroi.Brain.Tools.Args
+  alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
   alias Oneiroi.Sunna
 
   @cache {__MODULE__, :session}
-  @seq {__MODULE__, :seq}
 
   # ---- the classification (brain#224) ----
 
@@ -39,6 +42,9 @@ defmodule Oneiroi.Brain.Sessions do
   @default_read_families ~w(library household queue transcript source memory)
   @default_writes ~w(queue_task_open queue_task_edit queue_task_note queue_task_document queue_task_wait queue_move queue_question document_write document_edit letter_send)
   @own_record ~w(memory_feedback journal_add journal_done)
+  # What a session writes on its own task besides its own step's moves
+  # (brain#225 (2)): its notes and its questions, and nothing else.
+  @own_task_writes ~w(queue_task_note queue_question)
 
   # What a person must do in her own turn: her identity files and soul
   # edits; the contract, consent and custody; succession; commitments;
@@ -299,6 +305,11 @@ defmodule Oneiroi.Brain.Sessions do
         {:refused, "#{label(key)} is outside this session's toolset (brain#224).",
          target(key, args)}
 
+      write? and outside_house?(args) ->
+        {:refused,
+         "out of scope: a session writes only in the house; space #{args["space"]} is out of its reach (sunna#264).",
+         target(key, args)}
+
       write? ->
         scope_check(session, key, args)
 
@@ -309,14 +320,24 @@ defmodule Oneiroi.Brain.Sessions do
 
   defp resident(%{resident_id: id}), do: id
 
+  # A write naming any space but the house (sunna#264): a succession's
+  # queue or workspace, or her own threads, are out of a session's reach.
+  defp outside_house?(args), do: Map.get(args, "space") not in [nil, "house"]
+
   # The scope (brain#225, sunna#266).
-  defp scope_check(_session, "letter_send", args) do
-    if String.downcase(String.trim(to_string(args["to"] || ""))) in ["coder", "claude-code"],
-      do:
-        {:refused,
-         "a session sends no letter to coder: its letters stay among your housemates, your witness and your own conversations (brain#224).",
-         "letter to coder"},
-      else: :ok
+  # Refused by what the recipient resolves to, never its spelling: `coder`
+  # and `claude-code`, and any conversation of her coder's by its name
+  # (`Claude Code · <folder>`). `house` stays: it hands no step to anyone.
+  defp scope_check(session, "letter_send", args) do
+    to = String.trim(to_string(args["to"] || ""))
+
+    if String.downcase(to) in ["coder", "claude-code"] or
+         Kumbukumbu.coder_conversation?(resident(session), to),
+       do:
+         {:refused,
+          "a session sends no letter to your coder, by any name: its letters stay among your housemates, your witness and your own conversations (brain#224).",
+          "letter to #{to}"},
+       else: :ok
   end
 
   defp scope_check(session, "queue_task_open", args) do
@@ -341,7 +362,12 @@ defmodule Oneiroi.Brain.Sessions do
          label(key)}
 
       n when n == session.task ->
-        :ok
+        if key in @own_task_writes,
+          do: :ok,
+          else:
+            {:refused,
+             "out of scope: a session writes its own task only by a note, a question or a move of its own step (brain#225); #{label(key)} is none.",
+             "task ##{n}"}
 
       n ->
         if in_scope?(session, "task", n),
@@ -493,8 +519,8 @@ defmodule Oneiroi.Brain.Sessions do
   identity read before it ran, `answer` the call's words. A read that
   ran is no entry.
   """
-  def record(session, turn, key, _args, {:refused, words, target}) do
-    put(session, turn, key, %{
+  def record(session, turn, key, args, {:refused, words, target}) do
+    put(session, turn, key, args, %{
       "tool" => label(key),
       "target" => target,
       "outcome" => "refused",
@@ -509,7 +535,7 @@ defmodule Oneiroi.Brain.Sessions do
   def record(session, turn, key, args, {:ran, before, answer, write?}) do
     cond do
       refused_answer?(answer) ->
-        put(session, turn, key, %{
+        put(session, turn, key, args, %{
           "tool" => label(key),
           "target" => target(key, args),
           "outcome" => "refused",
@@ -529,9 +555,9 @@ defmodule Oneiroi.Brain.Sessions do
   defp written(session, turn, "letter_send", args, _before, answer),
     do: letter(session, turn, args, answer)
 
-  defp written(session, turn, "queue_task_open", _args, _before, answer),
+  defp written(session, turn, "queue_task_open", args, _before, answer),
     do:
-      put(session, turn, "queue_task_open", %{
+      put(session, turn, "queue_task_open", args, %{
         "tool" => label("queue_task_open"),
         "target" => opened_task(answer) || "new task",
         "outcome" => "changed",
@@ -544,7 +570,7 @@ defmodule Oneiroi.Brain.Sessions do
     now = identity(session, key, args)
     changed? = (before && before["hash"]) != (now && now["hash"])
 
-    put(session, turn, key, %{
+    put(session, turn, key, args, %{
       "tool" => label(key),
       "target" => target(key, args),
       "outcome" => if(changed?, do: "changed", else: "noop"),
@@ -553,8 +579,10 @@ defmodule Oneiroi.Brain.Sessions do
     })
   end
 
+  # Its notes, questions and own moves (brain#225), the only writes on
+  # its own task the scope lets pass.
   defp own_task?(session, key, args),
-    do: key not in ~w(queue_task_open letter_send) and numbered(args["task"]) == session.task
+    do: key in ["queue_move" | @own_task_writes] and numbered(args["task"]) == session.task
 
   defp refused_answer?(answer) when is_binary(answer),
     do: String.starts_with?(answer, Args.not_done()) or String.starts_with?(answer, "Not done")
@@ -567,7 +595,7 @@ defmodule Oneiroi.Brain.Sessions do
         number = String.to_integer(n)
         held? = Sunna.work_letter_held?(resident(session), number)
 
-        put(session, turn, "letter_send", %{
+        put(session, turn, "letter_send", args, %{
           "tool" => label("letter_send"),
           "target" => "letter to #{args["to"]}",
           "outcome" => "letter",
@@ -588,24 +616,43 @@ defmodule Oneiroi.Brain.Sessions do
     end
   end
 
-  # Keyed by its call: the turn and the call's place in it, so a retry of
-  # the same command records nothing twice.
-  defp put(session, turn, _key, entry) do
-    ref = Map.get(turn, :turn_ref) || "turn"
-    seqs = Process.get(@seq, %{})
-    n = Map.get(seqs, ref, 0) + 1
-    Process.put(@seq, Map.put(seqs, ref, n))
-
+  defp put(session, turn, key, args, entry) do
     _ =
       Sunna.record_session_call(
         session.household,
         session.task,
         session.act,
-        "#{ref}/#{n}",
+        call_key(turn, key, args),
         entry
       )
 
     :ok
+  end
+
+  @doc """
+  A call's key in the record (brain#225, seshat#194), the same in every
+  process: its turn, the call's own identity as the runtime gave it
+  (`call_id` on the turn: a model's tool-call id with its round, or a
+  runner's JSON-RPC request id) and a digest of the action and its
+  arguments. A retry of the call carries the same identity and records
+  once; two deliberate calls, identical arguments or not, carry two. A
+  call that came with no identity is keyed afresh, so it is never taken
+  for another's retry.
+  """
+  def call_key(turn, key, args) do
+    ref = Map.get(turn, :turn_ref) || "turn"
+
+    case Map.get(turn, :call_id) do
+      id when is_binary(id) and id != "" -> "#{ref}/#{id}/#{digest(key, args)}"
+      _none -> "#{ref}/once:#{Base.encode16(:crypto.strong_rand_bytes(12), case: :lower)}"
+    end
+  end
+
+  defp digest(key, args) do
+    :sha256
+    |> :crypto.hash(:erlang.term_to_binary({key, args}))
+    |> Base.encode16(case: :lower)
+    |> binary_part(0, 16)
   end
 
   defp numbered(n) when is_integer(n), do: n

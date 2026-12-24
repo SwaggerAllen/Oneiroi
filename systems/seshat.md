@@ -737,7 +737,7 @@ Decided in the build:
   - *A receipt, not a copy.* It names targets and their identities before and after, and never copies the text a write carried, whose words are at the target's own citation. That is the record's shape, not a privacy rule.
   - *Privacy is any task's.* The fire's fields, the notes, the block and fail reasons and the record are house writes, meeting the house's policy as any task's, note's or move's do (brain#126). No check runs on them that does not run on every task.
   - *Never edited to match.* A `finish`'s result may cite a summary the session wrote, prose beside the record and never in its place. Where the summary claims what the record cannot back, both stand, and the record is not edited.
-  - *Replay.* Each entry is keyed by the event it renders, so replaying the task's and the work stream's events adds no entry twice.
+  - *Replay.* Each entry is keyed by the event it renders, and each event by its call's own identity (brain#225), so replaying the task's and the work stream's events, or a retried call, adds no entry twice, and two deliberate calls are two entries.
 
 ## #7 Initial vs target
 

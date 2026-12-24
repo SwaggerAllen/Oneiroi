@@ -8,6 +8,8 @@ defmodule Oneiroi.Sunna.SessionWorker do
 
   alias Oneiroi.Sunna.Sessions
 
+  # An end the queue's row does not carry yet fails the attempt, to be
+  # tried again (sunna#268): only an end already lettered is done.
   def run(%{"step" => "letter", "household_id" => h, "task" => task, "ended" => ended}) do
     case Sessions.letter(h, task, ended) do
       {:error, _} = failed -> failed

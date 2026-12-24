@@ -51,7 +51,7 @@ defmodule OneiroiWeb.MCPController do
     case {method, id} do
       {"notifications/" <> _, _} -> send_resp(conn, 202, "")
       {_, nil} -> send_resp(conn, 202, "")
-      _ -> json(conn, response(id, handle(method, params, adapter(conn), pinned(conn))))
+      _ -> json(conn, response(id, dispatch(method, params, id, adapter(conn), pinned(conn))))
     end
   end
 
@@ -64,6 +64,18 @@ defmodule OneiroiWeb.MCPController do
       error: %{code: -32_600, message: "not a JSON-RPC 2.0 request"}
     })
   end
+
+  # A tool call carries its request's id as the call's own identity
+  # (brain#225): a retry of the request sends the same id, each new call
+  # its own.
+  defp dispatch("tools/call", %{"name" => name} = params, id, adapter, pinned)
+       when is_binary(name),
+       do: call_tool(name, params, rpc_id(id), adapter, pinned)
+
+  defp dispatch(method, params, _id, adapter, pinned), do: handle(method, params, adapter, pinned)
+
+  defp rpc_id(id) when is_binary(id) or is_number(id), do: "rpc:#{id}"
+  defp rpc_id(_id), do: nil
 
   defp handle("initialize", _params, _adapter, _pinned) do
     {:ok,
@@ -83,9 +95,6 @@ defmodule OneiroiWeb.MCPController do
       {:ok, %{tools: tools}}
     end
   end
-
-  defp handle("tools/call", %{"name" => name} = params, adapter, pinned) when is_binary(name),
-    do: call_tool(name, params, adapter, pinned)
 
   defp handle("tools/call", _params, _adapter, _pinned),
     do: {:error, -32_602, "tools/call needs a name"}
@@ -125,6 +134,7 @@ defmodule OneiroiWeb.MCPController do
   defp call_tool(
          name,
          params,
+         call_id,
          %AdapterPrincipal{role: "runner"} = adapter,
          pinned
        ) do
@@ -151,7 +161,7 @@ defmodule OneiroiWeb.MCPController do
           resident: Actor.new(:resident, adapter.resident_id)
         }
 
-        {output, updated} = Tools.execute(name, encoded, turn, uses: :record)
+        {output, updated} = Tools.execute(name, encoded, turn, uses: :record, call_id: call_id)
 
         :ok =
           Brain.runner_tool_called(adapter.resident_id, turn_ref, %{
@@ -188,6 +198,7 @@ defmodule OneiroiWeb.MCPController do
   defp call_tool(
          name,
          params,
+         call_id,
          %AdapterPrincipal{} = adapter,
          _pinned
        ) do
@@ -213,7 +224,7 @@ defmodule OneiroiWeb.MCPController do
     if first do
       stopped(first)
     else
-      execute(name, encoded, turn, attribution, named, arguments)
+      execute(name, encoded, Map.put(turn, :call_id, call_id), attribution, named, arguments)
     end
   end
 
@@ -248,7 +259,7 @@ defmodule OneiroiWeb.MCPController do
         # What the call did with retrieval's targets is recorded against
         # the turn it landed on (`Oneiroi.Brain.Uses`), read off the tool's
         # own answer before the note on where it landed is added.
-        {output, _turn} = Tools.execute(name, encoded, turn, uses: :record)
+        {output, _turn} = Tools.execute(name, encoded, turn, uses: :record, call_id: turn.call_id)
 
         output <>
           fallback_note(

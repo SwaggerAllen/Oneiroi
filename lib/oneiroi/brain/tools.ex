@@ -414,6 +414,11 @@ defmodule Oneiroi.Brain.Tools do
     `uses: :record` records it now, for a call that is its own
     recording (a runtime's, over MCP); `uses: :none` (the default)
     keeps nothing, as compaction's flush does.
+  - `call_id:` the call's own identity as its runtime gave it (a model's
+    tool-call id with its round, a runner's JSON-RPC request id): a
+    delegated session's record keys the call by it (brain#225), so a
+    retry records once and two calls twice. It rides the turn for this
+    call alone and is gone from the turn returned.
   """
   @spec execute(String.t(), String.t(), map(), keyword()) :: {String.t(), map()}
   def execute(name, arguments, turn, opts \\ []) when is_binary(name) and is_binary(arguments) do
@@ -428,16 +433,23 @@ defmodule Oneiroi.Brain.Tools do
     mode = Keyword.get(opts, :mode, :run)
 
     previous = Process.put(@measurement, {fallback(name), :malformed})
+    turn = with_call_id(turn, opts[:call_id])
 
     try do
       answer = execute_call(name, arguments, turn, mode, opts)
       {identity, outcome} = Process.get(@measurement)
       ToolUse.count(turn, mode, identity, outcome)
-      answer
+      without_call_id(answer)
     after
       if previous, do: Process.put(@measurement, previous), else: Process.delete(@measurement)
     end
   end
+
+  defp with_call_id(turn, id) when is_binary(id) and id != "", do: Map.put(turn, :call_id, id)
+  defp with_call_id(turn, _none), do: Map.delete(turn, :call_id)
+
+  defp without_call_id({output, %{} = turn}), do: {output, Map.delete(turn, :call_id)}
+  defp without_call_id(answer), do: answer
 
   # The dispatch stack includes the public text-only run and trial APIs.
   # Preserve their return shapes and scope the branch tag to one execute.

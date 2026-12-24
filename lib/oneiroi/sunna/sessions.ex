@@ -23,7 +23,9 @@ defmodule Oneiroi.Sunna.Sessions do
     written from recorded events to the firing conversation, or to her
     chat when that conversation has ended (sunna#268).
   - **Under M** a ready session's resident with a place free under her N
-    is owed the household's next free place (`owed/2`, sunna#265).
+    is owed the household's next free place (`owed/4`, sunna#265): by
+    any other claim, and by a session's claim only to sessions ready
+    before it, across the household.
   """
 
   require Logger
@@ -397,23 +399,61 @@ defmodule Oneiroi.Sunna.Sessions do
 
   @doc """
   How many of the household's free places under M are owed to ready
-  sessions, as a claim by `claimer` for `card` reads it (sunna#265): none
-  to a session's own claim; else one for each other resident with a
-  ready session step whose line can claim it now (the switch on, a place
-  free under her own N).
+  sessions, as a claim by `claimer` for `card` reads it (sunna#265): one
+  for each other resident with a ready session step whose line can claim
+  it now (the switch on, a place free under her own N). A session's own
+  claim gives way only to those ready before it, by when each became
+  ready across the household (its fire or its reopen); any other claim
+  gives way to them all.
   """
   def owed(h, claimer, card, places_free?) do
-    if Map.get(card || %{}, :session) == true do
-      0
-    else
-      h
-      |> QueueReads.activities(%{views: ["ready"], type: "session"})
-      |> Enum.filter(&(Map.get(&1, :session) == true and is_nil(WorkDecision.step_hold(&1))))
-      |> Enum.map(&resident_of(&1.assignee))
-      |> Enum.reject(&(is_nil(&1) or &1 == claimer))
-      |> Enum.uniq()
-      |> Enum.count(&(on?(&1) and places_free?.(&1)))
-    end
+    mine = if Map.get(card || %{}, :session) == true, do: ready_rank(card)
+
+    h
+    |> ready_sessions()
+    |> Enum.map(&{resident_of(&1.assignee), ready_rank(&1)})
+    |> Enum.reject(fn {who, _rank} -> is_nil(who) or who == claimer end)
+    |> Enum.filter(fn {_who, rank} -> is_nil(mine) or rank < mine end)
+    |> Enum.map(&elem(&1, 0))
+    |> Enum.uniq()
+    |> Enum.count(&(on?(&1) and places_free?.(&1)))
+  end
+
+  @doc """
+  The ready session step her line would claim first, or nil (sunna#265):
+  the earliest ready of hers, as `owed/4` reads a claim for it.
+  """
+  def first_ready(h, resident_id) do
+    her = "resident:" <> resident_id
+
+    h
+    |> ready_sessions()
+    |> Enum.filter(&(&1.assignee == her))
+    |> Enum.min_by(&ready_rank/1, fn -> nil end)
+  end
+
+  defp ready_sessions(h) do
+    h
+    |> QueueReads.activities(%{views: ["ready"], type: "session"})
+    |> Enum.filter(&(Map.get(&1, :session) == true and is_nil(WorkDecision.step_hold(&1))))
+  end
+
+  # When a step became ready, the earliest first, a step never ready last;
+  # the task and step break a tie.
+  defp ready_rank(card) do
+    at =
+      case Map.get(card, :ready_at) do
+        %DateTime{} = t ->
+          DateTime.to_unix(t, :microsecond)
+
+        %NaiveDateTime{} = t ->
+          t |> DateTime.from_naive!("Etc/UTC") |> DateTime.to_unix(:microsecond)
+
+        _never ->
+          :never
+      end
+
+    {at, Map.get(card, :task), to_string(Map.get(card, :act))}
   end
 
   defp resident_of("resident:" <> id), do: id
@@ -428,9 +468,9 @@ defmodule Oneiroi.Sunna.Sessions do
   that conversation has ended, saying so.
   """
   def letter(h, task, ended) do
-    with %{task: %{session: %{} = s} = t} <- QueueReads.task(h, task),
+    with {:ok, t, s} <- ended_task(h, task),
          false <- Enum.any?(s["letters"] || [], &(&1["ended"] == ended)),
-         %{} = e <- Enum.find(s["ended"] || [], &(&1["event"] == ended)),
+         {:ok, e} <- ended_entry(s, task, ended),
          "resident:" <> resident_id <- t.owner,
          {:ok, to, number} <- deliver(resident_id, s, letter_text(h, t, s, e)) do
       TaskMoves.dispatch_move(%C.RecordSessionLetter{
@@ -448,6 +488,30 @@ defmodule Oneiroi.Sunna.Sessions do
       other -> other
     end
   end
+
+  # The end is written by the queue's projector, a subscription apart
+  # from the handler that asks for its letter: one asked before the row
+  # carries it is not there yet, and waits to be tried again; only one
+  # already lettered is done.
+  defp ended_task(h, task) do
+    case QueueReads.task(h, task) do
+      %{task: %{session: %{} = s} = t} -> {:ok, t, s}
+      _not_yet -> {:error, not_yet(task)}
+    end
+  end
+
+  defp ended_entry(s, task, ended) do
+    case Enum.find(s["ended"] || [], &(&1["event"] == ended)) do
+      %{} = e -> {:ok, e}
+      nil -> {:error, not_yet(task)}
+    end
+  end
+
+  defp not_yet(task),
+    do:
+      Error.new(:sunna_session_end_not_yet, :sunna_sessions_letter_end_not_yet,
+        named: "the end of task ##{task} is not on its row yet"
+      )
 
   @doc "A session's record counts (seshat#194): changed, no-op, letters and refused."
   def counts(s) do

@@ -387,8 +387,20 @@ defmodule Oneiroi.Brain.Turn.Loop do
 
   defp use_tool(turn, call) do
     Live.status(turn, "tool", %{name: call.name})
-    Tools.execute(call.name, call.arguments, turn, uses: :collect, run_action: &extend_rounds/2)
+
+    Tools.execute(call.name, call.arguments, turn,
+      uses: :collect,
+      run_action: &extend_rounds/2,
+      call_id: call_id(turn, call)
+    )
   end
+
+  # The call's own identity (brain#225): its round and the model's id for
+  # it, the same when the round's calls run again, apart for every call.
+  defp call_id(turn, %{id: id}) when is_binary(id) and id != "",
+    do: "r#{Map.get(turn, :tool_round, 0)}:#{id}"
+
+  defp call_id(_turn, _call), do: nil
 
   # Her own turn's rounds (brain#99; Lily's design/adaptive-rounds.md,
   # the witness's word 2026-11-14): once a turn, any time in it, `to` the
