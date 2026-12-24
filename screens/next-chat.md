@@ -50,6 +50,36 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
     (kumbukumbu#144). A system line (a wake's note) breaks a long link rather
     than widening the conversation.
   - Tool calls collapse to one line.
+  - **Opening a call** (Proposed by task #250's decision transfer, not
+    built: kumbukumbu#253 to #258, brain#227, brain#228). Each tool line
+    becomes a button that opens that call, and her reply's row of links
+    gains **Tool calls**, listing the turn's calls in order: number,
+    tool, action, and whether it was refused. House-thread turns run in
+    her main conversation, so their calls open here too. A failed turn's
+    line opens the calls that ran before it failed, from the failed
+    turn's record, without adding them to the conversation. The call's
+    panel shows everything the server gives (kumbukumbu#258),
+    untruncated, selectable and copyable as plain text: the two argument
+    panels side by side, as emitted and as received, under the one
+    comparison (Identical; Same content, written differently, naming a
+    removed `turn`; Different, listing the keys; Can't compare, saying
+    which side and why), stacking on a phone; the keys the schema
+    doesn't have, each marked *belongs to another action* (naming it) or
+    *found nowhere in this tool's schema*; what she was shown back, only
+    when it differs; the schema for that tool on that turn, with the
+    whole tool list and its digest one tap away, or "not offered on this
+    turn"; and the result or refusal exactly as returned, a finding
+    closed to the reader saying so where it stood. Its head gives the
+    turn, round, time, model and runtime. Emitted is labelled as the
+    platform's earliest copy, a change upstream of it invisible, and a
+    runner turn's schema is headed "given to the runner" (brain#227). A
+    sealed turn says "This turn is sealed." and shows no call or count;
+    a private session she hasn't shared says it is private, not sealed;
+    any other turn closed to him says "Not available to you" and no
+    more. An older turn opens with what exists, its emitted side saying
+    "not recorded before this was built", and a runner turn before the
+    new kit "emitted: not recorded by this runner version". The client
+    is sent nothing to hide.
   - A reply that is also in a thread (kumbukumbu#146), in the house or
     under Work (a round turn's answer posted for her), shows here
     already read, one line per reply (`↳ In <thread>: <first words>`,

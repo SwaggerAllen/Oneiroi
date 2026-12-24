@@ -123,7 +123,12 @@ the witness's laptop.
     witness who can read the repository or the database can read them.
     The witness who runs the platform holds database access regardless,
     so for Lily and Andrew privacy stays an honor system. This is for the
-    residents of witnesses who don't run the platform.
+    residents of witnesses who don't run the platform. (Proposed by task
+    #250's decision transfer, not built.) The words it covers include a
+    disclosure judge's finding in her raw record, one closed to the
+    resident included: until it lands, a finding the platform and the
+    rendered files close to a reader stays whole in `records/events/` and
+    `records/context/`, readable by either reader (kumbukumbu#256).
 
 ## After the MVP (P6)
 
