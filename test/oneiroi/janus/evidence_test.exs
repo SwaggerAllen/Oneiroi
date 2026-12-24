@@ -141,7 +141,7 @@ defmodule Oneiroi.Janus.EvidenceTest do
 
     assert Enum.any?(hers, &(&1.citation =~ free))
 
-    {:ok, own} = Kumbukumbu.search_meaning(id, nil, @question, 30, ctx.lily.actor)
+    {:ok, own, :exact} = Kumbukumbu.search_meaning(id, nil, @question, 30, ctx.lily.actor)
 
     assert MapSet.subset?(
              MapSet.new(hers, & &1.citation),

@@ -3,8 +3,12 @@ defmodule Oneiroi.Kumbukumbu.NearestDiagnostic do
   Why a nearest read is slow, answered from production without guessing
   (apsu#85): the plans of the statements recall's transcript read
   issues, explained with `EXPLAIN (ANALYZE, BUFFERS)` under her own
-  scope and the read's own settings, with her most recent paragraph
-  passage's vector as the query, and the facts the plans depend on.
+  scope and the settings the read's helper (`Oneiroi.Apsu.Nearest`,
+  apsu#83) sets on its transaction: plans for their own values
+  (kumbukumbu#248) and, through the index, iterative scans as wide as
+  the read's fetch, under this diagnostic's longer statement timeout.
+  The query is her most recent paragraph passage's vector, and the
+  facts the plans depend on come beside them.
 
   The vector is read here and never leaves: no vector, parameter, text or
   row of hers is in the answer. A plan is kept to an allowlist of its
@@ -124,7 +128,7 @@ defmodule Oneiroi.Kumbukumbu.NearestDiagnostic do
       kind: "passage",
       path: if(cached, do: "approximate", else: "exact"),
       node_cache: cached,
-      index_found: Store.passage_index_found?(),
+      index_found: Store.passage_index_status() == :usable,
       fetch: fetch,
       turn_timeout_ms: Config.fetch!(:kumbukumbu, :passage_timeout_ms),
       passages: her_passages(id, model),

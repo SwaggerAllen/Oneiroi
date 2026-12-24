@@ -62,7 +62,7 @@ defmodule Oneiroi.Seshat.BooksTest do
   defp history(ctx), do: File.read!(Path.join(ctx.dir, "books/the-long-field/history.md"))
 
   defp found?(ctx, query, path) do
-    {:ok, hits} = Seshat.search(ctx.id, query, ctx.her)
+    {:ok, hits, :exact} = Seshat.search(ctx.id, query, ctx.her)
     Enum.any?(hits, &(&1.path == path))
   end
 

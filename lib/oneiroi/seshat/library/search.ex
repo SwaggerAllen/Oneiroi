@@ -69,30 +69,33 @@ defmodule Oneiroi.Seshat.Search do
      }}
   end
 
+  # `read` says how the library's half was read (seshat#198): exact, or
+  # approximate when its exact read ran past its bound.
   def run(id, q, scope, req) when scope in ["records", "bookmarks", "scenes"] do
-    with {:ok, results} <- narrowed(req, id, q, scope, req.narrow),
-         do: {:ok, %{results: sorted(results, req.sort)}}
+    with {:ok, results, read} <- narrowed(req, id, q, scope, req.narrow),
+         do: {:ok, %{results: sorted(results, req.sort), read: read}}
   end
 
   def run(id, q, scope, req) do
-    with {:ok, results} <- unnarrowed(req, id, q, scope), do: {:ok, %{results: results}}
+    with {:ok, results, read} <- unnarrowed(req, id, q, scope),
+         do: {:ok, %{results: results, read: read}}
   end
 
   defp narrowed(req, id, q, "records", narrow) do
     with {:ok, library} <- library(req, id, q, [:records], reads?(id), narrow),
-         do: {:ok, library.records}
+         do: {:ok, library.records, library.read}
   end
 
   defp narrowed(req, id, q, "scenes", narrow) do
     with {:ok, library} <- library(req, id, q, [:scenes], true, []),
-         do: {:ok, scenes_kept(id, library.scenes, narrow)}
+         do: {:ok, scenes_kept(id, library.scenes, narrow), library.read}
   end
 
   defp narrowed(_req, id, q, "bookmarks", narrow) do
     {:ok,
      id
      |> Kumbukumbu.search_bookmarks(q, @page, narrow)
-     |> Enum.map(&bookmark(&1.bookmark, &1.score, q))}
+     |> Enum.map(&bookmark(&1.bookmark, &1.score, q)), :exact}
   end
 
   # A scene hit is a day's file: the day stays when it falls in the range
@@ -155,7 +158,7 @@ defmodule Oneiroi.Seshat.Search do
           :words -> words(req, id, q)
         end)
 
-      {:ok, lists |> interleave() |> Enum.take(@page)}
+      {:ok, lists |> interleave() |> Enum.take(@page), library.read}
     end
   end
 
@@ -165,7 +168,7 @@ defmodule Oneiroi.Seshat.Search do
     {:ok,
      id
      |> Kumbukumbu.surfaced(q, req.actor, ranked?, @page)
-     |> Enum.map(&bookmark(&1.bookmark, &1.score, q))}
+     |> Enum.map(&bookmark(&1.bookmark, &1.score, q)), :exact}
   end
 
   # Records and scenes in one embedding of the query. Records are every
@@ -182,11 +185,12 @@ defmodule Oneiroi.Seshat.Search do
         _other -> []
       end)
 
-    with {:ok, hits} <- Index.search_within(id, q, req.actor, filters, @page) do
+    with {:ok, hits, read} <- Index.search_within(id, q, req.actor, filters, @page) do
       {:ok,
        %{
          records: records(hits, date) ++ nouns(id, req, q, wanted, narrow),
-         scenes: Enum.map(Map.get(hits, :scenes, []), &scene/1)
+         scenes: Enum.map(Map.get(hits, :scenes, []), &scene/1),
+         read: read
        }}
     end
   end

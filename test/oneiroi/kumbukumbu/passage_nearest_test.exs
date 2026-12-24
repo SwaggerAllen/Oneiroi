@@ -1,6 +1,6 @@
 defmodule Oneiroi.Kumbukumbu.PassageNearestTest do
   @moduledoc """
-  Recall's transcript read is bounded (kumbukumbu#244): the nearest
+  Recall's transcript read is bounded (kumbukumbu#247): the nearest
   passages first from the passage table alone, the doors and ordinals
   after for those alone, a page of them at a time, under a statement
   timeout. On 2026-12-23 the one statement that joined every passage of
@@ -18,6 +18,7 @@ defmodule Oneiroi.Kumbukumbu.PassageNearestTest do
   alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.{Actor, Config, Fixtures, Kumbukumbu, Repo, Scope, SimaQian}
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Apsu.Nearest
   alias Oneiroi.Brain.Recall
   alias Oneiroi.Kumbukumbu.CommonRecall
   alias Oneiroi.Kumbukumbu.Store
@@ -301,10 +302,10 @@ defmodule Oneiroi.Kumbukumbu.PassageNearestTest do
     refute valid
     refute Scope.platform(fn -> Store.passage_index?() end)
 
-    refute Store.iterative_scans?("0.7.4")
-    assert Store.iterative_scans?("0.8.0")
-    assert Store.iterative_scans?("0.10.1")
-    refute Store.iterative_scans?("not a version")
+    refute Nearest.iterative_scans?("0.7.4")
+    assert Nearest.iterative_scans?("0.8.0")
+    assert Nearest.iterative_scans?("0.10.1")
+    refute Nearest.iterative_scans?("not a version")
   end
 
   describe "a turn's recall" do
