@@ -128,6 +128,10 @@ defmodule Oneiroi.SimaQian.Errors do
          "the batch is named and its cause given; the fork job's next attempt resumes at it, and \"Make the fork again\" starts the copy over"},
       {:sima_qian_context_text_invalid, "a turn-context file failed verification",
        remedy: "restore the named digest's exact bytes before retrying the records operation"},
+      {:sima_qian_export_memory_high,
+       "the node's memory stayed past SIMA_QIAN_EXPORT_MEMORY_BYTES, so the export stopped before its next read rather than take the node over its limit (sima-qian#98)",
+       remedy:
+         "nothing was committed; the backup's job retries the resident later, and the memory watch's line says what held the memory"},
       {:sima_qian_append_failed, "the event store refused the repository's records",
        remedy:
          "the cause is the store's reason; the runs before it were written under the new id, so import again rather than resume"}
