@@ -392,7 +392,10 @@ defmodule Oneiroi.Sunna.CheckinSteps do
 
     WakeCall.wake_main(r.id, retry_note(r, s, note), @job,
       surface_kind: :checkin,
-      wake_refs: %{checkin_run: r.run_id}
+      wake_refs: %{checkin_run: r.run_id},
+      # The witness's own words, when he wrote any, are her recall's; the
+      # frame and the parts never are (kumbukumbu#249).
+      recall: if(s["prompt"] in [nil, ""], do: :none, else: s["prompt"])
     )
   end
 

@@ -139,7 +139,12 @@ defmodule Oneiroi.Brain.ParagraphRecallTest do
     assert index.included == [1]
 
     assert Enum.find(sections, &(&1.label == "index")).injection.reason ==
-             "2 paragraphs, queried at the turn"
+             "Recall text: the opening's words, whole; 2 paragraphs, queried at the turn"
+
+    {sections, _} = Assembly.turn_sections(c.row, Map.put(turn, :recall, "beta"), "a\n\nb")
+
+    assert Enum.find(sections, &(&1.label == "index")).injection.reason ==
+             "Recall text: the opening's own part; 1 paragraph, queried at the turn"
 
     {_, live} = Assembly.turn_sections(c.row, %{turn | mode: :normal}, "line\n\ngamma")
     assert live.retrieval_run.query_count == 2
@@ -152,6 +157,53 @@ defmodule Oneiroi.Brain.ParagraphRecallTest do
     assert fallback.retrieval_run.fallback
     assert fallback.retrieval_run.query_count == 0
     assert fallback.included == [1]
+  end
+
+  # kumbukumbu#249: a platform-written opening names its recall text, and
+  # its stock wording is never queried or embedded.
+  test "a turn's recall reads only its recall text, and stock wording is never embedded", c do
+    Fake.embed_texts_probe(self())
+    turn = Map.merge(c.turn, %{session_key: c.key, recall: "beta\n\ngamma"})
+    stock = "This is a run of your work line.\n\nRecord it with your queue tools."
+    {_, index} = Assembly.turn_sections(c.row, turn, stock <> "\n\nbeta\n\ngamma")
+    assert index.retrieval_run.query_count == 2
+    assert Enum.map(index.retrieval_run.paragraphs, & &1.text) == ["beta", "gamma"]
+    embedded = embedded_texts()
+    assert "beta" in embedded
+    refute Enum.any?(embedded, &(&1 =~ "work line" or &1 =~ "queue tools"))
+  end
+
+  test "an opening naming no recall text recalls by recency and embeds none of it", c do
+    Fake.embed_texts_probe(self())
+    turn = Map.merge(c.turn, %{session_key: c.key, recall: :none})
+    {_, index} = Assembly.turn_sections(c.row, turn, "This is a run of your work line.\n\nbeta")
+    assert index.retrieval_run.fallback
+    assert index.retrieval_run.query_count == 0
+    refute Enum.any?(embedded_texts(), &(&1 =~ "work line"))
+  end
+
+  test "the witness's message is queried whole, a paragraph at a time", c do
+    turn = Map.put(c.turn, :session_key, c.key)
+    {_, index} = Assembly.turn_sections(c.row, turn, "first\n\nsecond\n\nthird")
+    assert Enum.map(index.retrieval_run.paragraphs, & &1.text) == ["first", "second", "third"]
+    refute Enum.any?(index.retrieval_run.paragraphs, &Map.has_key?(&1, :budget_exhausted))
+  end
+
+  test "past the recall budget the paragraphs left query nothing further and say so", c do
+    configure(%{{:kumbukumbu, :recall_budget_ms} => 0})
+    opening = Kumbukumbu.memory_query(c.id, "beta\n\ngamma", c.actor, paragraphs: true)
+    index = Recall.assemble(c.turn, c.row.slug, "", opening, [])
+    assert [%{budget_exhausted: true}, %{budget_exhausted: true}] = index.retrieval_run.paragraphs
+    refute Enum.any?(index.common, &(&1.target == "transcript/#{c.key}/older"))
+    refute Enum.any?(index.common, &(&1.target == "wiki/test"))
+  end
+
+  defp embedded_texts do
+    receive do
+      {:nisaba_fake_embed_texts, texts} -> texts ++ embedded_texts()
+    after
+      0 -> []
+    end
   end
 
   test "all arms use the same snapshot, A has no chunk evidence, only C splits, no facts are recorded",

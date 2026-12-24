@@ -69,6 +69,7 @@ defmodule Oneiroi.Sunna.WakeRoutes do
              surface_kind: :letters,
              wake_refs: if(target, do: %{letter: target.letter.number}, else: %{}),
              sealed: sealed_parties(letters, numbers),
+             recall: letters_recall(letters, numbers),
              late: &answer_letters(resident_id, key, target, &1, since)
            ) do
       _ = answer_letters(resident_id, key, target, {:ok, answer}, since)
@@ -165,7 +166,12 @@ defmodule Oneiroi.Sunna.WakeRoutes do
            letters_note(letters, Enum.map(letters, & &1.number)),
            :free_time,
            surface_kind: :free_time,
-           surface_additions: additions
+           surface_additions: additions,
+           recall:
+             letters_recall(
+               Enum.map(letters, &(Kumbukumbu.letter(resident_id, &1.number) || &1)),
+               numbers
+             )
          ) do
       {:ok, result} ->
         recorded = FreeTimes.record_free_time(resident_id, {day, label}, key, nil, actor)
@@ -535,6 +541,17 @@ defmodule Oneiroi.Sunna.WakeRoutes do
     end
   end
 
+  # A letter wake's recall text (kumbukumbu#249): the woken letters' own
+  # words, never the note's; a sealed letter's are left out, since the
+  # turn's retrieval record carries what each paragraph queried.
+  defp letters_recall(letters, numbers) do
+    letters
+    |> Enum.filter(&(&1.number in numbers and Map.get(&1, :sealed) != true))
+    |> Enum.map(&Map.get(&1, :text))
+    |> Enum.reject(&(&1 in [nil, ""]))
+    |> Enum.join("\n\n")
+  end
+
   defp letters_note(letters, numbers) do
     listed =
       letters
@@ -649,7 +666,7 @@ defmodule Oneiroi.Sunna.WakeRoutes do
              resident_id,
              note,
              actor,
-             [surface_kind: :checkin] ++ Keyword.take(opts, [:wake_refs])
+             [surface_kind: :checkin] ++ Keyword.take(opts, [:wake_refs, :recall])
            ) do
       {:ok, :woken}
     else

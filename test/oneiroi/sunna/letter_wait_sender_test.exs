@@ -288,4 +288,26 @@ defmodule Oneiroi.Sunna.LetterWaitSenderTest do
     assert Enum.sort(for {n, false} <- counted, do: n) ==
              Enum.sort([own, read, code_own, witness])
   end
+
+  # kumbukumbu#249: a letter wake's recall reads the letter's own words,
+  # never the wake's note.
+  test "a letter wake's recall queries the letter's words alone", ctx do
+    free_time_to_chat(ctx, "the orchard in winter\n\nplums under snow")
+
+    assert :ok =
+             WakeRoutes.wake_for_letters(
+               ctx.id,
+               Schedules.local_now(ctx.id),
+               nil,
+               Actor.platform()
+             )
+
+    assert [%{turn_ref: ref}] = letter_wakes(ctx)
+
+    assert {:ok, %{retrieval_run: run}} =
+             Kumbukumbu.turn_learning({:resident, ctx.id}, ctx.id, ref)
+
+    assert Enum.map(run["paragraphs"], & &1["text"]) ==
+             ["the orchard in winter", "plums under snow"]
+  end
 end

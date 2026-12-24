@@ -233,6 +233,12 @@ defmodule Oneiroi.Kumbukumbu do
        tag: :bound,
        usage:
          "the statement timeout of one paragraph's transcript read in milliseconds; past it the turn recalls without transcript passages (kumbukumbu#244)"},
+      {:recall_budget_ms, "KUMBUKUMBU_RECALL_BUDGET_MS",
+       cast: :integer,
+       default: "10000",
+       tag: :bound,
+       usage:
+         "how long one turn's recall reads may take in milliseconds before its remaining paragraphs query nothing further, marked budget exhausted (kumbukumbu#249); a guess"},
       {:index_seeds, "KUMBUKUMBU_INDEX_SEEDS",
        cast: :integer,
        default: "5",
