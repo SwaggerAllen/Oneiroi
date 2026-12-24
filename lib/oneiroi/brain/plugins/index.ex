@@ -141,7 +141,11 @@ defmodule Oneiroi.Brain.Plugins.Index do
     do: "Recall text: none, the opening is the platform's own wording; recalled by recency"
 
   defp preview_reason(recall, count) do
-    words = if is_binary(recall), do: "the opening's own part", else: "the opening's words, whole"
+    words =
+      if is_binary(recall) or is_list(recall),
+        do: "the opening's own part",
+        else: "the opening's words, whole"
+
     unit = if count == 1, do: "paragraph", else: "paragraphs"
     "Recall text: #{words}; #{count} #{unit}, queried at the turn"
   end

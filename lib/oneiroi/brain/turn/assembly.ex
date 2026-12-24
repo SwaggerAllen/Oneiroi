@@ -493,7 +493,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   def turn_sections(row, turn, text) do
     # Every lane that reads the turn's words for memory (the paragraphs,
     # the madeleine, the character lane) reads its recall text alone
-    # (kumbukumbu#249); the opening itself is sent whole.
+    # (kumbukumbu#251); the opening itself is sent whole.
     text = recall_text(turn, text)
     ranked = Oneiroi.AgathosDaimon.switch_on?(turn.resident_id, "ranked_memory")
     active = Plugins.active(Plugins.layout(), turn)
@@ -913,15 +913,17 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   end
 
   @doc """
-  The words a turn's recall reads (kumbukumbu#249): the text its opening
-  named, nothing for an opening that named none, or the opening's words
-  whole.
+  The words a turn's recall reads (kumbukumbu#251): the text its opening
+  named, its parts joined when it named them in parts (each read as a
+  batch of its own), nothing for an opening that named none, or the
+  opening's words whole.
   """
   def recall_text(turn, text) do
     case Map.get(turn, :recall) do
       nil -> text
       :none -> ""
       words when is_binary(words) -> words
+      parts when is_list(parts) -> Enum.join(parts, "\n\n")
     end
   end
 
