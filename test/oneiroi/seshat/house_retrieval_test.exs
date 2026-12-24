@@ -2,6 +2,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
   use Oneiroi.DataCase, async: false
   alias Ecto.Migration.Runner
   alias Oneiroi.Actor
+  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Delivery
   alias Oneiroi.Brain.HouseDelivery
@@ -20,6 +21,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
   alias Oneiroi.Kumbukumbu.CommonRecall
   alias Oneiroi.Kumbukumbu.Learning
   alias Oneiroi.Kumbukumbu.Ledger
+  alias Oneiroi.Nisaba
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Repo
   alias Oneiroi.Scope
@@ -29,6 +31,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
   alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.Household.Units
   alias Oneiroi.Seshat.HouseholdRounds
+  alias Oneiroi.Seshat.HouseIndexWorker
   alias Oneiroi.SimaQian
   alias Oneiroi.SimaQian.Export
   alias Oneiroi.SimaQian.Repos
@@ -201,7 +204,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
   end
 
   defp vector(c, q) do
-    {:ok, %{vectors: [v]}} = Oneiroi.Nisaba.embed(c.id, PassageIndex.model(), [q], c.actor)
+    {:ok, %{vectors: [v]}} = Nisaba.embed(c.id, PassageIndex.model(), [q], c.actor)
     v
   end
 
@@ -734,7 +737,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     dyad = Audience.audience("dyad", held.id)
     [cached] = ambient(c)
     spy()
-    assert Oneiroi.AgathosDaimon.held?(held.id)
+    assert AgathosDaimon.held?(held.id)
     assert {:error, _} = Seshat.household_read(actor, r.path)
     assert {:error, _} = Seshat.household_search(actor, "egret", "records")
     assert {[], _} = Seshat.house_candidates(held.id, held.slug, dyad, nil)
@@ -779,11 +782,11 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     refute_received {:embed, _, _}
     assert cold.text =~ "House meaning search degraded."
     refute Enum.any?(cold.common, &(&1.target == r.citation))
-    assert_enqueued(worker: Oneiroi.Seshat.HouseIndexWorker, args: %{"house" => c.w.id})
+    assert_enqueued(worker: HouseIndexWorker, args: %{"house" => c.w.id})
 
     # The worker embeds the source off the turn; the turn only searches it.
     assert :ok =
-             perform_job(Oneiroi.Seshat.HouseIndexWorker, %{
+             perform_job(HouseIndexWorker, %{
                "house" => c.w.id,
                "resident_id" => c.id,
                "pass" => 0
@@ -1419,9 +1422,9 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     since = DateTime.add(Clock.now(), -3600)
 
     assert [%{key: "embeddings", calls: 2}] =
-             Oneiroi.Nisaba.spend(c.id, :witness, :purpose, since)
+             Nisaba.spend(c.id, :witness, :purpose, since)
 
-    assert [] == Oneiroi.Nisaba.spend(second.id, :witness, :purpose, since)
+    assert [] == Nisaba.spend(second.id, :witness, :purpose, since)
     other = Actor.new(:witness, Fixtures.account!().id)
 
     assert {:ok, _} =
@@ -1443,6 +1446,156 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     refute_received {:embed, _, _}
 
     assert [%{key: "embeddings", calls: 2}] =
-             Oneiroi.Nisaba.spend(c.id, :witness, :purpose, since)
+             Nisaba.spend(c.id, :witness, :purpose, since)
+  end
+
+  # A house whose first resident member is held, its second not.
+  defp held_first(c) do
+    witness = Fixtures.account!()
+    a = Actor.new(:witness, witness.id)
+    :ok = Gaia.store_key(witness.id, "sk-or-test", a)
+    {:ok, _} = Seshat.household_propose_contract(a, "Our house", "founding")
+    held = Fixtures.resident!(witness)
+    payer = Fixtures.resident!(witness)
+    Fixtures.agreed!(payer.id, witness.id)
+    actor = Actor.new(:resident, payer.id)
+    {:ok, _} = Seshat.household_name(a, "nest#{System.unique_integer([:positive])}")
+    {:ok, w} = Core.participate(actor)
+
+    on_exit(fn ->
+      File.rm_rf!(SimaQian.Household.dir(witness.id))
+      for r <- [held, payer], do: File.rm_rf!(SimaQian.Backup.dir(r.id))
+    end)
+
+    house = %{
+      c
+      | id: payer.id,
+        actor: actor,
+        a: a,
+        w: w,
+        slug: payer.slug,
+        dyad: Audience.audience("dyad", payer.id)
+    }
+
+    write(house, [{"design/plan.md", "iridescent egret", %{}}])
+    # The held resident cannot vote, so the ballot closes at its term.
+    ballot(Map.put(house, :votes, [{a, "yes"}, {actor, "yes"}]), [])
+    {house, held}
+  end
+
+  test "9.25/q3 a held first resident: the next resident pays and the house is indexed", c do
+    {h, held} = held_first(c)
+    r = classify(h)
+    assert [held.id, h.id] == for(m <- h.w.members, m.kind == "resident", do: m.id)
+    assert AgathosDaimon.held?(held.id)
+    assert h.id == HouseIndexWorker.payer(h.w.members)
+
+    :ok = HouseIndexWorker.queue_house(h.w)
+    job = %{"house" => h.w.id, "resident_id" => h.id}
+    assert_enqueued(worker: HouseIndexWorker, args: job)
+    since = DateTime.add(Clock.now(), -3600)
+    spy()
+
+    assert :ok = perform_job(HouseIndexWorker, Map.put(job, "pass", 0))
+    assert_received {:embed, _, ["iridescent egret"]}
+
+    assert [%{key: "embeddings", calls: 1}] =
+             Nisaba.spend(h.id, :witness, :purpose, since)
+
+    assert [] == Nisaba.spend(held.id, :witness, :purpose, since)
+
+    assert {:ok, %{meaning: :ready, results: [hit]}} =
+             Seshat.household_search(h.actor, "egret wings", "records")
+
+    assert hit.citation == r.citation
+    refute hit.snippet =~ "wings"
+    assert_received {:embed, _, ["egret wings"]}
+
+    # The tick chooses the same payer for the house.
+    assert :ok = perform_job(HouseIndexWorker, %{})
+    assert_enqueued(worker: HouseIndexWorker, args: job)
+
+    refute_enqueued(
+      worker: HouseIndexWorker,
+      args: %{"house" => h.w.id, "resident_id" => held.id}
+    )
+
+    # A payer held by the time her pass runs, and a house none can pay,
+    # are logged; nothing is embedded.
+    log =
+      ExUnit.CaptureLog.capture_log(fn ->
+        assert :ok =
+                 perform_job(HouseIndexWorker, %{
+                   "house" => h.w.id,
+                   "resident_id" => held.id,
+                   "pass" => 0
+                 })
+
+        assert :ok =
+                 HouseIndexWorker.queue_house(%{
+                   id: h.w.id,
+                   members: [%{kind: "resident", id: held.id}]
+                 })
+      end)
+
+    assert log =~ "payer can no longer read the house"
+    assert log =~ "no resident of a house can pay"
+    refute_received {:embed, _, _}
+  end
+
+  test "9.25 a pass loads the house once, its head read before each call", c do
+    write(c, [{"design/long.md", "first egret\n\nsecond heron\n\nthird crane", %{}}])
+    long = classify(c, "doc/design/long.md")
+    assert length(PassageIndex.chunks(long)) == 3
+    configure(%{{:seshat, :embed_batch_inputs} => 1})
+    spy()
+
+    assert {{:ok, %{more: false}}, 1} = full_loads(fn -> PassageIndex.pass(c.id) end)
+    assert_received {:embed, _, [_]}
+    assert_received {:embed, _, [_]}
+    assert_received {:embed, _, [_]}
+    refute_received {:embed, _, _}
+
+    # Every call has its processing record, written before it.
+    assert [[3]] =
+             Scope.platform(fn ->
+               Repo.query!(
+                 "SELECT count(*)::int FROM seshat_house_processing WHERE house=$1",
+                 [c.w.id]
+               ).rows
+             end)
+  end
+
+  test "9.25 a unit restricted mid-pass is skipped with no call; the pass goes on", c do
+    r = classify(c)
+    write(c, [{"design/heron.md", "heron", %{}}])
+    classify(c, "doc/design/heron.md")
+
+    Process.put({Fake, :observe_embedding}, fn model, texts ->
+      unless Process.get(:restricted) do
+        Process.put(:restricted, true)
+        assert {:ok, _} = Units.classify(c.a, r.citation, ["closed"], "restrict", "moved")
+      end
+
+      send(self(), {:embed, model, texts})
+    end)
+
+    # The head moved once, so the pass loads the house twice, not per
+    # batch; the restriction's own act reads it once more.
+    assert {{:ok, %{more: true}}, 3} = full_loads(fn -> PassageIndex.pass(c.id) end)
+    assert_received {:embed, _, ["heron"]}
+    refute_received {:embed, _, _}
+    assert {:ok, %{more: false}} = PassageIndex.pass(c.id)
+    refute_received {:embed, _, _}
+  end
+
+  test "9.25 a classified unit with no words waits for no vectors", c do
+    write(c, [{"design/blank.md", "", %{}}])
+    blank = classify(c, "doc/design/blank.md")
+    assert [] == PassageIndex.chunks(blank)
+    assert [_] = Units.allowed(c.id, [blank], PassageIndex.processor())
+    assert {_, :ready} = PassageIndex.rebuild(c.id)
+    assert :ready == PassageIndex.status(c.w, [blank])
+    assert {:ok, %{meaning: :ready}} = Seshat.household_search(c.actor, "egret", "records")
   end
 end

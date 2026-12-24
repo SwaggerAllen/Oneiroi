@@ -42,7 +42,8 @@ defmodule Oneiroi.Seshat.Household.Units do
 
   def enumerate(w, view) do
     revisions = Files.revisions(view)
-    history = acts(view)
+    # The house's acts grouped by unit once per load, in their order.
+    history = view |> acts() |> Enum.filter(&(&1["house"] == w.id)) |> Enum.group_by(& &1["unit"])
 
     threads =
       Enum.map(Files.house_thread_ids(view), fn id ->
@@ -126,7 +127,7 @@ defmodule Oneiroi.Seshat.Household.Units do
   end
 
   defp build({w, history}, path, unit, kind, title, m, text, rev) do
-    own = Enum.filter(history, &(&1["unit"] == unit and &1["house"] == w.id))
+    own = Map.get(history, unit, [])
     last = List.last(own)
 
     state = classification(last, rev, kind, path, m)

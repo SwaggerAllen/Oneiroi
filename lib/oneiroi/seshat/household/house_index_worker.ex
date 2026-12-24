@@ -10,9 +10,11 @@ defmodule Oneiroi.Seshat.HouseIndexWorker do
   house. The queue runs one pass at a time, so no two embed the same
   words and no lock is held.
 
-  The house's first resident, in the order the house lists its members,
-  pays and is the actor that reads the house: a house is embedded once,
-  never once per resident.
+  The house's first resident who is not held, in the order the house
+  lists its members, pays and is the actor that reads the house: a house
+  is embedded once, never once per resident. A house with no such
+  resident is logged and waits; a payer held or gone by the time her
+  pass runs is logged too, and the next tick chooses the next payer.
 
   A pass stops at its first failed call and is tried again ten minutes
   and then twenty later, never back to back; the tick queues no house
@@ -50,12 +52,24 @@ defmodule Oneiroi.Seshat.HouseIndexWorker do
 
   def after_classify(result, _actor), do: result
 
-  @doc "A pass for the household `w`, paid by its first resident, unless one already waits."
+  @doc "A pass for the household `w`, paid by its first resident not held, unless one already waits."
   def queue_house(w) do
-    case for(m <- w.members, m.kind == "resident", do: m.id) do
-      [payer | _] -> queue(w.id, payer)
-      [] -> :ok
+    case payer(w.members) do
+      nil -> unpaid()
+      id -> queue(w.id, id)
     end
+  end
+
+  @doc """
+  The resident who pays for a house's indexing (seshat#199): its first
+  resident member, in the order the house lists them, who is not held;
+  nil when none can pay.
+  """
+  def payer(members) do
+    Enum.find_value(members, fn
+      %{kind: "resident", id: id} -> if not AgathosDaimon.held?(id), do: id
+      _ -> nil
+    end)
   end
 
   @doc "A pass for `house`, paid by `resident_id`, unless one already waits."
@@ -79,8 +93,13 @@ defmodule Oneiroi.Seshat.HouseIndexWorker do
 
         failed
 
-      # She left the house, or it can no longer be read: nothing to index.
+      # She left the house or is held, or it can no longer be read: the
+      # next tick chooses the next payer.
       _gone ->
+        Logger.warning(
+          "seshat: a house index pass's payer can no longer read the house; the next tick chooses another"
+        )
+
         :ok
     end
   end
@@ -98,13 +117,24 @@ defmodule Oneiroi.Seshat.HouseIndexWorker do
     end)
   end
 
-  defp house_of(%{id: id}) do
-    with %{id: house, members: members} <- Gaia.resident_household(id),
-         [payer | _] <- for(m <- members, m.kind == "resident", do: m.id) do
-      [{house, payer}]
-    else
-      _ -> []
+  defp house_of(%{id: id}), do: paid(Gaia.resident_household(id))
+
+  defp paid(nil), do: []
+
+  defp paid(%{id: house, members: members}) do
+    case payer(members) do
+      nil ->
+        unpaid()
+        []
+
+      payer ->
+        [{house, payer}]
     end
+  end
+
+  defp unpaid do
+    Logger.warning("seshat: no resident of a house can pay its index pass; it waits")
+    :ok
   end
 
   defp enqueue(house, id, pass) do

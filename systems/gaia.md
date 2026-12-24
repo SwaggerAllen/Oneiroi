@@ -86,7 +86,7 @@ The invite codes' redemptions, `gaia_invite_redemption` (#18).
 Its tables besides those: `gaia_gate` and `gaia_role` (#16), `gaia_household`, `gaia_household_witness` and `gaia_household_resident` (#17), `gaia_invite` (#18), `gaia_feedback` (#20), `gaia_boot` (#21), `gaia_setting` (#23), `gaia_household_mute` (#46), `gaia_household_push` (#57) and `gaia_seen` (#58).
 
 The house's domain catalogue, a term of its contract, and the
-contribution rule under it (#83, #84).
+contribution rule under it (#84, #85).
 
 ## #2 Standing decisions
 

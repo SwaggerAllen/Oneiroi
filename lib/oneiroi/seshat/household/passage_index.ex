@@ -61,23 +61,35 @@ defmodule Oneiroi.Seshat.Household.PassageIndex do
   One bounded pass for the house of the resident `id`, who pays it
   (seshat#199): the eligible units with no vectors at their stamp, taken
   while their passages fit `SESHAT_HOUSE_INDEX_PARTS` (the first always),
-  each rechecked and recorded before its call. `{:ok, %{house:, more:}}`
-  where `more` says units still wait; `{:error, :degraded}` at the
-  first failed call, every vector already written kept. A pass that
-  leaves nothing waiting drops the rows no eligible unit's stamp names.
+  each rechecked and recorded before its call. The house is loaded once
+  for the pass, and before each call its head alone is read, the units
+  loaded again only when it has moved. A unit edited, restricted or
+  withheld since the pass began is skipped with no call, and the pass
+  goes on and says more waits. `{:ok, %{house:, more:}}` where `more`
+  says units still wait; `{:error, :degraded}` at the first failed call,
+  every vector already written kept; her refusal when she can no longer
+  read the house. A pass that leaves nothing waiting drops the rows no
+  eligible unit's stamp names.
   """
   def pass(id) do
     actor = Actor.new(:resident, id)
 
-    with {:ok, w, rows} <- Units.load(actor) do
+    with {:ok, w, rows, head} <- Units.load_head(actor) do
       eligible = eligible(id, rows)
       {batch, rest} = bounded(missing(w.id, eligible))
-      finish(index_all(id, actor, batch), w.id, eligible, rest)
+
+      case index_all(id, actor, batch, {head, rows}) do
+        {:gone, refused} -> refused
+        outcome -> finish(outcome, w.id, eligible, rest)
+      end
     end
   end
 
   defp finish(:degraded, _house, _eligible, _rest),
     do: {:error, Error.new(:seshat_index_failed, :seshat_house_index_pass)}
+
+  # A unit skipped as it changed: the next pass reads the house afresh.
+  defp finish(:skipped, house, _eligible, _rest), do: {:ok, %{house: house, more: true}}
 
   defp finish(:ready, house, eligible, rest) do
     if rest == [], do: prune(house, eligible)
@@ -115,13 +127,19 @@ defmodule Oneiroi.Seshat.Household.PassageIndex do
     {Enum.reverse(taken), Enum.reverse(rest)}
   end
 
-  defp index_all(id, actor, rows) do
-    Enum.reduce_while(rows, :ready, fn row, :ready ->
-      case index(id, actor, row) do
-        :ready -> {:cont, :ready}
-        :degraded -> {:halt, :degraded}
+  defp index_all(id, actor, rows, seen) do
+    rows
+    |> Enum.reduce_while(%{state: :ready, seen: seen}, fn row, acc ->
+      case index(id, actor, row, acc.seen) do
+        {:ready, seen} -> {:cont, %{acc | seen: seen}}
+        {:skipped, seen} -> {:cont, %{state: :skipped, seen: seen}}
+        stop -> {:halt, stop}
       end
     end)
+    |> case do
+      %{state: state} -> state
+      stop -> stop
+    end
   end
 
   @doc """
@@ -181,7 +199,12 @@ defmodule Oneiroi.Seshat.Household.PassageIndex do
 
   defp missing(_house, []), do: []
 
-  defp missing(house, rows) do
+  # A unit with no words has no passages, so nothing waits for it.
+  defp missing(house, rows), do: waiting(house, Enum.reject(rows, &(chunks(&1) == [])))
+
+  defp waiting(_house, []), do: []
+
+  defp waiting(house, rows) do
     stamps = Enum.map(rows, &stamp/1)
     projections = Enum.uniq(Enum.map(rows, & &1.projection))
 
@@ -214,27 +237,53 @@ defmodule Oneiroi.Seshat.Household.PassageIndex do
 
   # Each batch rechecks the unit against the house as it stands and the
   # processor's policy, and writes its processing record, before its call.
-  defp index(id, actor, row) do
-    batches =
-      PassageSplitter.batches(
-        chunks(row),
-        Config.fetch!(:seshat, :embed_batch_inputs),
-        Config.fetch!(:seshat, :embed_batch_chars)
-      )
+  # `seen` is the pass's one load and the head it was read at.
+  defp index(id, actor, row, seen) do
+    PassageSplitter.batches(
+      chunks(row),
+      Config.fetch!(:seshat, :embed_batch_inputs),
+      Config.fetch!(:seshat, :embed_batch_chars)
+    )
+    |> Enum.reduce_while({:ok, [], seen}, fn texts, {:ok, acc, seen} ->
+      case batch(id, actor, row, texts, seen) do
+        {:ok, vectors, seen} -> {:cont, {:ok, acc ++ vectors, seen}}
+        stop -> {:halt, stop}
+      end
+    end)
+    |> case do
+      {:ok, vectors, seen} -> {write(row, vectors), seen}
+      stop -> stop
+    end
+  end
 
-    result =
-      Enum.reduce_while(batches, [], fn texts, acc ->
-        with {:ok, _, current} <- Units.load(actor),
-             [fresh] <- Enum.filter(current, &(&1.unit == row.unit and stamp(&1) == stamp(row))),
-             [_] <- Units.allowed(id, [fresh], processor()),
-             {:ok, vectors} <- embed(id, actor, row, texts) do
-          {:cont, acc ++ vectors}
-        else
-          _ -> {:halt, :degraded}
-        end
-      end)
+  defp batch(id, actor, row, texts, seen) do
+    with {:ok, {_head, current} = seen} <- recheck(actor, seen) do
+      fresh = Enum.filter(current, &(&1.unit == row.unit and stamp(&1) == stamp(row)))
 
-    write(row, result)
+      case Units.allowed(id, fresh, processor()) do
+        [admitted] -> embedded(embed(id, actor, admitted, texts), seen)
+        _changed -> {:skipped, seen}
+      end
+    end
+  end
+
+  defp embedded({:ok, vectors}, seen), do: {:ok, vectors, seen}
+  defp embedded(_failed, _seen), do: :degraded
+
+  # The house's head alone, the units loaded again only when it moved.
+  defp recheck(actor, {head, rows}) do
+    case Units.head(actor) do
+      {:ok, ^head} -> {:ok, {head, rows}}
+      {:ok, _moved} -> reload(actor)
+      refused -> {:gone, refused}
+    end
+  end
+
+  defp reload(actor) do
+    case Units.load_head(actor) do
+      {:ok, _w, rows, head} -> {:ok, {head, rows}}
+      refused -> {:gone, refused}
+    end
   end
 
   defp embed(id, actor, row, texts) do
@@ -277,8 +326,6 @@ defmodule Oneiroi.Seshat.Household.PassageIndex do
         else: :degraded
     end
   end
-
-  defp write(_, :degraded), do: :degraded
 
   defp write(row, vectors) do
     base =
