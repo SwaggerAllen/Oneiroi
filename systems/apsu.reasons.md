@@ -607,3 +607,23 @@ workers are off because their shared memory is what a small database
 runs out of first, and the maintenance memory is a quarter of the 1 GB
 database `render.yaml` declares. The four other embedding tables can be
 declared in the same registry as their reads come to need an index.
+
+## #86
+
+On the 0.5 CPU database plan autovacuum did not keep up: tables that
+every turn writes and rewrites held several dead tuples for each live
+one, some had never been vacuumed or analyzed, and the database reached
+90% of its disk with two residents. A table never analyzed leaves the
+planner without statistics, so its plans are guesses. A deliberate pass
+each day bounds the dead space whatever autovacuum's thresholds and
+cost limits allow, and a weekly analyze leaves no table without
+statistics; it is belt and braces beside autovacuum, which still does
+the work in between. One table at a time, under a timeout each and a
+short lock timeout, because a vacuum competes for the same IO as the
+turns on a small database and must never queue a migration's lock
+behind it. The migrator's credential runs it because it owns the
+tables, and a pool of its own keeps the pass off the Repo's connections,
+as the background indexes' build does (#82). Never `VACUUM FULL`: it
+returns disk only by rewriting the table under an exclusive lock that
+stops every read and write while it runs.
+

@@ -28,6 +28,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   alias Oneiroi.Kumbukumbu.Coders
   alias Oneiroi.Kumbukumbu.CoderSlots
   alias Oneiroi.Kumbukumbu.CommonRecall
+  alias Oneiroi.Kumbukumbu.ContextTexts
   alias Oneiroi.Kumbukumbu.Conversation
   alias Oneiroi.Kumbukumbu.Conversations
   alias Oneiroi.Kumbukumbu.Domains
@@ -2251,8 +2252,14 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   def turn_learning(scope, resident_id, turn_ref) do
     result = learning_facts(scope, resident_id, turn_ref)
 
-    with {key, run} when is_map(run) <-
+    with {key, recorded} when is_map(recorded) <-
            Scope.run(scope, fn -> Store.retrieval_run(resident_id, turn_ref) end),
+         # The record keeps its run by reference (kumbukumbu#250): read
+         # back whole, under her own scope, before anything is shown.
+         run =
+           Scope.resident(resident_id, fn ->
+             ContextTexts.retrieval_run(Repo, resident_id, recorded)
+           end),
          :ok <- feedback_visible(scope, resident_id, key, turn_ref),
          true <- visible_run?(scope, resident_id, run) do
       case result do

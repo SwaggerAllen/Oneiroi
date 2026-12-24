@@ -223,7 +223,7 @@ defmodule Oneiroi.SimaQian.BackupTest do
              |> Enum.map(&Jason.decode!/1)
              |> Enum.filter(&(&1["type"] == "Oneiroi.Kumbukumbu.Events.ContextAssembled"))
 
-    assert line["version"] == 3
+    assert line["version"] == 4
     assert line["data"]["reach_evidence"] == nil
     assert Enum.all?(line["data"]["injections"], &(not Map.has_key?(&1, "text")))
     assert {:ok, events} = Oneiroi.EventStore.read_stream_forward(uuid, 0, 4)

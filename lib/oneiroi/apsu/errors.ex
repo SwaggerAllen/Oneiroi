@@ -45,6 +45,10 @@ defmodule Oneiroi.Apsu.Errors do
        "a background index (apsu#82) was not built: its concurrent build failed or lost its connection, and what it left was dropped; its readers stay on their exact scans",
        remedy:
          "the log line carrying this error's site names the index and the cause's class; the build is tried again by its job's retries and the daily run"},
+      {:apsu_upkeep_failed,
+       "a statement of the database's upkeep (apsu#86) failed for a reason other than its timeout; the pass went on to the next table",
+       remedy:
+         "the log line carrying this error's site names the table and the cause's class; autovacuum still covers the table, and the next day's pass takes it again"},
       {:apsu_job_orphaned,
        "a job Lifeline rescued APSU_LIFELINE_RESCUES_MAX times, each time left executing by a node that stopped mid-run, was discarded before it ran again (apsu#75)",
        remedy:

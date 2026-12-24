@@ -132,6 +132,19 @@ defmodule Oneiroi.Apsu do
        tag: :bound,
        usage:
          "the maintenance memory a background index build takes, in megabytes (apsu#82); a quarter of the 1 GB database render.yaml declares, so the build leaves the rest to the queries beside it; past it an HNSW build goes on, slower"},
+      # The database's upkeep (apsu#86).
+      {:upkeep_table_timeout_ms, "APSU_UPKEEP_TABLE_TIMEOUT_MS",
+       cast: :integer,
+       default: "900000",
+       tag: :bound,
+       usage:
+         "the statement timeout of the daily vacuum of one table, in milliseconds (apsu#86); a table past it is passed over until the next day, autovacuum still covering it"},
+      {:upkeep_analyze_timeout_ms, "APSU_UPKEEP_ANALYZE_TIMEOUT_MS",
+       cast: :integer,
+       default: "3600000",
+       tag: :bound,
+       usage:
+         "the statement timeout of the weekly analyze of every table, in milliseconds (apsu#86); past it the tables it reached keep their new statistics"},
       {:span_retention_days, "APSU_SPAN_RETENTION_DAYS",
        cast: :integer,
        default: "14",
@@ -446,6 +459,14 @@ defmodule Oneiroi.Apsu do
        cron: [
          {"@reboot", Oneiroi.Apsu.IndexBuildWorker},
          {"17 10 * * *", Oneiroi.Apsu.IndexBuildWorker}
+       ]},
+      # The database's upkeep (apsu#86): a vacuum of the declared tables
+      # daily, an analyze of everything weekly, one pass at a time.
+      {:apsu_upkeep,
+       concurrency: 1,
+       cron: [
+         {"37 11 * * *", Oneiroi.Apsu.VacuumWorker},
+         {"7 12 * * 0", Oneiroi.Apsu.AnalyzeWorker}
        ]}
     ]
 

@@ -1345,3 +1345,25 @@ The context a Claude Code reads is fetched in eight parts, and each part built t
 
 Every turn of the longest history failed on one statement: the transcript read joined every passage she had to its message and session for the doors, numbered every one within its turn and computed every distance before it sorted and took a page, so its cost grew with her whole history, once per paragraph and once per page, and it passed the fifteen-second limit while the rest of the turn took about four. The nearest passages need only the passage table, and the doors and ordinals only the turns those passages are in, so reading them in that order bounds the join and the window by the page instead of the history. The candidates are over-fetched because the doors and the room turn some away, and the pages are capped because a history whose nearest passages are all behind closed doors would otherwise be read to its end. Exact distances still grow with her passages, so the approximate index carries the cost where pgvector can scan it past the row policy; kumbukumbu#239 keeps its chunks exact because without iterative scans an index filtered after it stops returns fewer than the nearest, which is why the index is used here only where those scans exist. Half precision halves the index, and an expression no other query uses keeps transcript search, which is narrowed in ways a filtered index scan would cut short, on its exact scan. The timeout makes the worst case one missing kind of evidence instead of a turn lost with everything in it.
 
+## #250
+
+The retrieval record was the largest thing each turn kept, and it was
+kept twice: whole in the `ContextAssembled` event and again in the
+index's injection row, with every paragraph's words inline in both,
+though #174 had already taken every section's words out of the same
+event. On two residents the injection rows came to about 3.5 GB, most
+of it that column, and the events beside them to 1.5 GB. Stored once
+under its digest, as the sections' words are, the record costs one
+row, the event and the row stay small, and every load of the
+conversation stream decodes a reference rather than the record. The
+store is where the words already live, written in the event's own
+transaction, so the event is still the source and its export and fork
+already carry what it names. Paragraph words by their own digest, not
+by a citation of the message they came from, because a turn's recall
+text is not always one stored message's paragraphs, and a digest
+resolves through the store the inspector already reads, while the same
+wording repeated across turns is stored once. Old records read as
+they were because the log is never rewritten (#177), and a backfill of
+the rows is a choice of its own: it frees space only after a table
+rewrite, which locks the table.
+

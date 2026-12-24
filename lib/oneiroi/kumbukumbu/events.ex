@@ -386,9 +386,12 @@ defmodule Oneiroi.Kumbukumbu.Events do
   defmodule ContextAssembled do
     # What was put in front of the model, by citation and digest
     # (kumbukumbu#174). Inline legacy words survive only while folding
-    # an old event or preparing its export.
+    # an old event or preparing its export. Version 4 keeps the index's
+    # retrieval run by reference, its body and paragraph words stored
+    # beside the sections' (kumbukumbu#250); a version 3 run inline reads
+    # as it was.
     use Oneiroi.Event,
-      version: 3,
+      version: 4,
       fields: [:id, :resident_id, :session_key, :turn_ref, :injections, :reach_evidence],
       added: [:reach_evidence]
 
