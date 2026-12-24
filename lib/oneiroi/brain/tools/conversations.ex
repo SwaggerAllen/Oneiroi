@@ -744,8 +744,8 @@ defmodule Oneiroi.Brain.Tools.Conversations do
           |> Enum.slice((m.page - 1) * @meaning_page, @meaning_page)
           |> meaning_sorted(m.sort)
 
-        {read_as(how, m.approximate) <> near_text(shown, turn, m.page), length(near) > want,
-         shown}
+        {Delivery.join([read_as(how, m.approximate), near_text(shown, turn, m.page)]),
+         length(near) > want, shown}
 
       {:error, %{kind: kind}} when is_map_key(@meaning_refusals, kind) ->
         {"Not searched by meaning: " <> Map.fetch!(@meaning_refusals, kind), false, []}
