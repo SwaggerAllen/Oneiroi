@@ -22,7 +22,7 @@ defmodule Oneiroi.Brain.Recall do
 
   @common [%{"kind" => "common_room"}]
   @epoch ~U[1970-01-01 00:00:00Z]
-  # The kinds with record chunks of their own (kumbukumbu#239); noun
+  # The kinds with record chunks of their own (kumbukumbu#246); noun
   # parts are the rest, read from the noun book.
   @chunked ~w(journal scenes position letter)
   # Past every day: the embedding pass takes today's rows too.
@@ -178,7 +178,7 @@ defmodule Oneiroi.Brain.Recall do
     result = select.(lists)
 
     # A paragraph whose passage read timed out says so in the record
-    # (kumbukumbu#244).
+    # (kumbukumbu#247).
     reads = for {_, read} <- matches, do: read.passages
 
     paragraphs =
@@ -319,7 +319,7 @@ defmodule Oneiroi.Brain.Recall do
   end
 
   @doc """
-  The records whose words recall by meaning may embed (kumbukumbu#239),
+  The records whose words recall by meaning may embed (kumbukumbu#246),
   for the record-chunk worker, off the turn: every journal row, scene,
   position and open letter the selection could admit to some audience,
   today's journal included, and every noun part the noun book projects
@@ -424,7 +424,7 @@ defmodule Oneiroi.Brain.Recall do
     {nearest ++ RecordChunks.nearest(ctx.id, vector, ctx.extra_records, limit), read}
   end
 
-  # A paragraph's transcript passages, bounded (kumbukumbu#244): at most
+  # A paragraph's transcript passages, bounded (kumbukumbu#247): at most
   # `KUMBUKUMBU_PASSAGE_PAGES` pages, each statement under the passage
   # timeout. A read past it gives the paragraph no passages, logged and
   # recorded, and the turn goes on with every other kind of evidence.

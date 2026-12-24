@@ -220,19 +220,19 @@ defmodule Oneiroi.Kumbukumbu do
        default: "4",
        tag: :bound,
        usage:
-         "how many of her nearest passages a page of recall's transcript read takes for each one it may answer, before the doors (kumbukumbu#244); a guess"},
+         "how many of her nearest passages a page of recall's transcript read takes for each one it may answer, before the doors (kumbukumbu#247); a guess"},
       {:passage_pages, "KUMBUKUMBU_PASSAGE_PAGES",
        cast: :integer,
        default: "5",
        tag: :bound,
        usage:
-         "the most pages one paragraph's transcript read takes while the doors and the room turn its passages away (kumbukumbu#244); a guess"},
+         "the most pages one paragraph's transcript read takes while the doors and the room turn its passages away (kumbukumbu#247); a guess"},
       {:passage_timeout_ms, "KUMBUKUMBU_PASSAGE_TIMEOUT_MS",
        cast: :integer,
        default: "4000",
        tag: :bound,
        usage:
-         "the statement timeout of one paragraph's transcript read in milliseconds; past it the turn recalls without transcript passages (kumbukumbu#244)"},
+         "the statement timeout of one paragraph's transcript read in milliseconds; past it the turn recalls without transcript passages (kumbukumbu#247)"},
       {:search_timeout_ms, "KUMBUKUMBU_SEARCH_TIMEOUT_MS",
        cast: :integer,
        default: "10000",
@@ -398,12 +398,12 @@ defmodule Oneiroi.Kumbukumbu do
        default: "400",
        tag: :bound,
        usage:
-         "how many chunks one record-chunk refresh embeds for a resident (kumbukumbu#239): journal rows, scenes, positions, open letters and noun parts are taken while their chunks fit, the first always, so a backlog is worked through over several runs rather than one long one; a guess, matching the passage runs' bound"},
+         "how many chunks one record-chunk refresh embeds for a resident (kumbukumbu#246): journal rows, scenes, positions, open letters and noun parts are taken while their chunks fit, the first always, so a backlog is worked through over several runs rather than one long one; a guess, matching the passage runs' bound"},
       {:record_chunks_enabled, "KUMBUKUMBU_RECORD_CHUNKS_ENABLED",
        cast: :boolean,
        default: "true",
        usage:
-         "whether the record-chunk worker runs at all (kumbukumbu#239): true or false. False stops its ten-minute tick from queuing a pass and makes a pass already queued end without reading, for an operator to stop its load without a deploy; the chunks already written still answer"},
+         "whether the record-chunk worker runs at all (kumbukumbu#246): true or false. False stops its ten-minute tick from queuing a pass and makes a pass already queued end without reading, for an operator to stop its load without a deploy; the chunks already written still answer"},
       {:embedding_width, "KUMBUKUMBU_EMBEDDING_WIDTH",
        cast: :integer,
        default: "1536",

@@ -53,16 +53,16 @@ defmodule Oneiroi.Apsu.BackgroundIndexes do
 
   @registry [
     # Recall's transcript read orders her nearest paragraph passages by
-    # it (kumbukumbu#244); the transcript search keeps its exact scan.
+    # it (kumbukumbu#247); the transcript search reads it past its bound or when asked (kumbukumbu#245).
     %{
       name: "kumbukumbu_passage_paragraph_hnsw",
       table: "kumbukumbu_passage",
       definition: @half <> " WHERE paragraph",
       column: "embedding",
       pgvector: "0.8.0",
-      decision: "kumbukumbu#244"
+      decision: "kumbukumbu#247"
     },
-    # A turn's record chunks, of the records admitted (kumbukumbu#239).
+    # A turn's record chunks, of the records admitted (kumbukumbu#246).
     %{
       name: "kumbukumbu_record_chunk_hnsw",
       table: "kumbukumbu_record_chunk",
@@ -81,7 +81,7 @@ defmodule Oneiroi.Apsu.BackgroundIndexes do
       pgvector: "0.8.0",
       decision: "apsu#83"
     },
-    # The library's search and a turn's document chunks (seshat#18).
+    # The library's search and a turn's document chunks (seshat#198).
     %{
       name: "seshat_chunk_hnsw",
       table: "seshat_chunk",

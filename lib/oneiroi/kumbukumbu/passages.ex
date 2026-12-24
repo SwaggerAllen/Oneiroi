@@ -113,7 +113,7 @@ defmodule Oneiroi.Kumbukumbu.Passages do
   (P23-R1 §2), nearest first, and how they were read (kumbukumbu#245):
   `:exact`, every distance computed, under `KUMBUKUMBU_SEARCH_TIMEOUT_MS`
   a statement; `:approximate`, through the passage index (the recall
-  read's, kumbukumbu#244), when the exact search ran past that bound or
+  read's, kumbukumbu#247), when the exact search ran past that bound or
   `approximate: true` asked for it. Refused by name when the index the
   fallback needs cannot be read (the check named) or the approximate read
   also ran past the bound. Empty and exact, with no model call, for blank

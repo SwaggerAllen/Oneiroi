@@ -176,7 +176,7 @@ defmodule Oneiroi.Kumbukumbu.Errors do
        "a react is an emoji: every cluster an emoji sequence under UTS #51 (an emoji character, a modifier, keycap, flag, tag or ZWJ sequence); letters, digits, punctuation and other symbols are refused (kumbukumbu#167 clause 7; a keycap is a symbol, clause 6)",
        remedy: "send an emoji; a digit or # is an emoji only as its keycap, as 1️⃣ or #️⃣"},
       {:kumbukumbu_passages_timed_out,
-       "recall's transcript read ran past its statement timeout, so the paragraph recalled without transcript passages; the turn went on (kumbukumbu#244)",
+       "recall's transcript read ran past its statement timeout, so the paragraph recalled without transcript passages; the turn went on (kumbukumbu#247)",
        remedy:
          "the platform's; build the passage index, or raise KUMBUKUMBU_PASSAGE_TIMEOUT_MS if the read is slow for want of it"},
       {:kumbukumbu_search_timed_out,

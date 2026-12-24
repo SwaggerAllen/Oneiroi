@@ -1748,7 +1748,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
   candidates' messages alone; a round the doors leave short takes the
   next, twice as many, until `limit` pass or none is left. The rounds
   together are the one ordered list, as the recall's pages are
-  (kumbukumbu#244). With `approximate: true` (the search's fallback, run
+  (kumbukumbu#247). With `approximate: true` (the search's fallback, run
   inside `Oneiroi.Apsu.Nearest.scanning/2`), each round's candidates are
   her paragraph passages in the passage index's order, put in order again
   by their exact distances.
@@ -1915,7 +1915,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
         )
       )
 
-  # ---- record chunks (kumbukumbu#239) ----
+  # ---- record chunks (kumbukumbu#246) ----
 
   @doc "Each chunked record's digest and model, read off its first chunk: no words, no vectors."
   def record_chunk_versions(id) do
@@ -2510,7 +2510,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
       )
 
   # The nearest transcript passages, read in two bounded statements
-  # (kumbukumbu#244). The candidates are her nearest paragraph passages
+  # (kumbukumbu#247). The candidates are her nearest paragraph passages
   # from the passage table alone, `fetch` of them past the cursor; the
   # doors and each one's ordinal within its turn are read after, for the
   # candidates' turns alone. The rows come back in today's order
@@ -2561,7 +2561,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
   @hnsw "kumbukumbu_passage_paragraph_hnsw"
 
   @doc """
-  Whether the passage read may use the approximate index (kumbukumbu#244):
+  Whether the passage read may use the approximate index (kumbukumbu#247):
   pgvector 0.8 or later, for its iterative scans, with the index built and
   valid (`Oneiroi.Apsu.Nearest.usable?/1`, apsu#83); any other answer
   reads exactly.
@@ -2572,7 +2572,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
   def passage_index_status, do: Nearest.status(@hnsw)
 
   @doc """
-  Runs `fun`, a passage read answering `{:ok, result}` or `{:error, _}`, under a statement timeout of `ms` (kumbukumbu#244), set on
+  Runs `fun`, a passage read answering `{:ok, result}` or `{:error, _}`, under a statement timeout of `ms` (kumbukumbu#247), set on
   the transaction it joins and put back after. Each passage statement
   runs in a savepoint of its own, so the transaction is usable again
   after one is cancelled. With
@@ -2586,7 +2586,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
   end
 
   # A cancelled statement rolls back to its own savepoint, not the
-  # transaction (kumbukumbu#244).
+  # transaction (kumbukumbu#247).
   @savepoint [mode: :savepoint]
 
   # Her nearest paragraph passages of the model, from the passage table
@@ -2616,7 +2616,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
         else:
           from(p in base,
             order_by: [
-              # oneiroi:allow vector_index recall reads exactly where its index cannot be used (kumbukumbu#244)
+              # oneiroi:allow vector_index recall reads exactly where its index cannot be used (kumbukumbu#247)
               cosine_distance(p.embedding, ^vector),
               p.session_key,
               p.sent_at,
@@ -2933,7 +2933,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
         Repo.all(
           from(p in Passage, where: ^tenant(), group_by: p.model, select: {p.model, count()})
         ),
-      # The record chunks by kind and model (kumbukumbu#239), never their words.
+      # The record chunks by kind and model (kumbukumbu#246), never their words.
       record_chunks:
         Repo.all(
           from(c in RecordChunk,

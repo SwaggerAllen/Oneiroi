@@ -1,6 +1,6 @@
 defmodule Oneiroi.Kumbukumbu.PassageNearestTest do
   @moduledoc """
-  Recall's transcript read is bounded (kumbukumbu#244): the nearest
+  Recall's transcript read is bounded (kumbukumbu#247): the nearest
   passages first from the passage table alone, the doors and ordinals
   after for those alone, a page of them at a time, under a statement
   timeout. On 2026-12-23 the one statement that joined every passage of

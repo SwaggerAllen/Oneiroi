@@ -201,7 +201,7 @@ defmodule Oneiroi.Seshat.NounBook do
   end
 
   @doc """
-  Every noun part recall by meaning may embed (kumbukumbu#239), projected
+  Every noun part recall by meaning may embed (kumbukumbu#246), projected
   with no hold: those whose labels are classified, none drawn from a
   private turn. The selection still admits each part per turn under its
   audience and room, and a hold still keeps it out (`ambient/5`).

@@ -142,7 +142,7 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
 
   @doc """
   One page of her nearest transcript passages past their doors
-  (kumbukumbu#244), in today's order, with the cursor of the next page,
+  (kumbukumbu#247), in today's order, with the cursor of the next page,
   or nil when none is left: the nearest `limit` times
   `KUMBUKUMBU_PASSAGE_OVERFETCH` of her passages, then the doors and
   ordinals of those alone; `{:error, _}` when the read's statement
@@ -162,7 +162,7 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
   @doc """
   Runs `fun`, a paragraph's whole passage read answering `{:ok, result}`
   or `{:error, _}` (`kumbukumbu_passages_timed_out`), under `KUMBUKUMBU_PASSAGE_TIMEOUT_MS` a
-  statement (kumbukumbu#244). A timeout leaves the transaction it joined
+  statement (kumbukumbu#247). A timeout leaves the transaction it joined
   usable, so the turn goes on without transcript passages.
   """
   def bounded_passages(id, limit, fun) do
@@ -204,7 +204,7 @@ defmodule Oneiroi.Kumbukumbu.CommonRecall do
 
   @doc """
   Whether a record with these labels may be embedded for recall by
-  meaning (kumbukumbu#239): classified, and nothing private, sealed or
+  meaning (kumbukumbu#246): classified, and nothing private, sealed or
   unlabelled among them. The query still admits each record per turn.
   """
   def embeddable?(labels), do: classified?(labels)
