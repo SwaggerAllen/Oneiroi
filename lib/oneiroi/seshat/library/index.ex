@@ -244,7 +244,7 @@ defmodule Oneiroi.Seshat.Index do
   end
 
   defp exact_first(limit, read) do
-    case bounded(fn -> read.([]) end) do
+    case bounded(fn -> Nearest.path(false, fn -> read.([]) end) end) do
       {:ok, rows} -> {:ok, rows, :exact}
       {:error, _timed_out} -> approximate(limit, read)
     end

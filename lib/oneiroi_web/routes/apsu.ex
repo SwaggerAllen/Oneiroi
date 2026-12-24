@@ -22,6 +22,9 @@ defmodule OneiroiWeb.Routes.Apsu do
       {:witness, :post, "/ops/queue/:number/close", :OpsController, :close_item},
       {:witness, :get, "/ops/spans/summary", :OpsController, :span_summary},
       {:witness, :get, "/ops/subscriptions", :OpsController, :subscriptions},
+      # Why a nearest read is slow and where the disk goes (apsu#85).
+      {:witness, :get, "/ops/diagnostics/nearest", :OpsController, :nearest},
+      {:witness, :get, "/ops/diagnostics/storage", :OpsController, :storage},
       # Every resident, platform-wide (apsu#53); a resident's snapshot,
       # verified or rebuilt by the operator (apsu#52).
       {:witness, :get, "/ops/residents", :OpsController, :residents},

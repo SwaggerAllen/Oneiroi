@@ -25,6 +25,12 @@ defmodule Oneiroi.Apsu.Nearest do
   is read again exactly, so the index never answers fewer rows than the
   exact read would.
 
+  Every read through it plans its statements for their own values, never
+  a connection's cached generic plan (kumbukumbu#248), and names the path
+  it took, `approximate` or `exact`, on the process's log metadata
+  while its statements run (apsu#84), so a span row's statements say
+  which; both are put back after.
+
   `bounded/2` runs a read on a turn's path under
   `APSU_NEAREST_TIMEOUT_MS` a statement: past it the read answers
   `{:error, _}` and its caller goes on without it, never failing the
@@ -48,6 +54,10 @@ defmodule Oneiroi.Apsu.Nearest do
   # still leave it full.
   @margin 2
 
+  # A connection's cached generic plan is planned for no tenant, limit or
+  # vector, so it scans every row of the table (kumbukumbu#248).
+  @custom {"plan_cache_mode", "force_custom_plan", "auto"}
+
   @doc """
   The rows `read` answers, through the index `index` where it may be
   used (apsu#83): `read.(true)` takes the index's candidates, `read.(false)`
@@ -60,9 +70,28 @@ defmodule Oneiroi.Apsu.Nearest do
   def nearest(index, limit, read, opts \\ []) do
     if approximate?(index, Keyword.get(opts, :set)) do
       rows = scanning(limit * @margin, fn -> read.(true) end)
-      if length(rows) < limit, do: read.(false), else: rows
+      if length(rows) < limit, do: exact(read), else: rows
     else
-      read.(false)
+      exact(read)
+    end
+  end
+
+  defp exact(read), do: with_settings([@custom], fn -> path(false, fn -> read.(false) end) end)
+
+  @doc """
+  Runs `fun` with the path its statements take, `approximate` when
+  `approximate` is true and `exact` otherwise, on the process's log
+  metadata, and puts back what was there after (apsu#84).
+  """
+  @spec path(boolean(), (-> result)) :: result when result: term()
+  def path(approximate, fun) do
+    was = Logger.metadata()[:statement_path]
+    Logger.metadata(statement_path: if(approximate, do: "approximate", else: "exact"))
+
+    try do
+      fun.()
+    after
+      Logger.metadata(statement_path: was)
     end
   end
 
@@ -161,27 +190,30 @@ defmodule Oneiroi.Apsu.Nearest do
 
   @doc """
   Runs `fun` with the index's scans iterative and as wide as `fetch`
-  (pgvector 0.8), set on the transaction it joins and put back after.
+  (pgvector 0.8), its statements planned for their own values and named
+  `approximate`, set on the transaction it joins and put back after.
   """
   @spec scanning(pos_integer(), (-> result)) :: result when result: term()
   def scanning(fetch, fun) do
     with_settings(
       [
         {"hnsw.iterative_scan", "relaxed_order", "off"},
-        {"hnsw.ef_search", "#{min(max(fetch, 40), 1000)}", "40"}
+        {"hnsw.ef_search", "#{min(max(fetch, 40), 1000)}", "40"},
+        @custom
       ],
-      fun
+      fn -> path(true, fun) end
     )
   end
 
   @doc """
-  Runs `fun` under a statement timeout of `ms`, set on the transaction
-  it joins and put back after. Each statement of a bounded read runs in a
+  Runs `fun` under a statement timeout of `ms`, its statements planned
+  for their own values, set on the transaction it joins and put back
+  after. Each statement of a bounded read runs in a
   savepoint of its own (`savepoint/0`), so the transaction is usable
   after one is cancelled.
   """
   @spec timed(non_neg_integer(), (-> result)) :: result when result: term()
-  def timed(ms, fun), do: with_settings([{"statement_timeout", "#{ms}ms", "0"}], fun)
+  def timed(ms, fun), do: with_settings([{"statement_timeout", "#{ms}ms", "0"}, @custom], fun)
 
   # Each setting's value, read before it is set in the same statement
   # (the subquery is fenced so it is read first), and put back after.

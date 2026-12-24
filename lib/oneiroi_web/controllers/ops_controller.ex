@@ -32,6 +32,8 @@ defmodule OneiroiWeb.OpsController do
            :spans,
            :span_summary,
            :subscriptions,
+           :nearest,
+           :storage,
            :queue,
            :raise_item,
            :close_item
@@ -135,6 +137,52 @@ defmodule OneiroiWeb.OpsController do
       {:error, e} -> error(conn, 503, e)
     end
   end
+
+  operation(:nearest,
+    summary:
+      "Why a resident's nearest read is slow (apsu#85): the plans of the statements the read issues, explained with ANALYZE and BUFFERS under her scope and the read's settings, her own latest vector the query, read on the server and never returned; node types, index names, rows, timings and buffers alone; the path the node takes, the index's size, validity and reads, the table's sizes and statistics and the settings in force. Never a vector, a parameter or a row's content. Refusals: not_an_operator, ops_no_such_resident, kumbukumbu_diagnostic_kind_unknown",
+    parameters: [
+      resident: [in: :query, type: :string, description: "a resident id"],
+      kind: [in: :query, type: :string, description: "passage, the one read explained today"]
+    ],
+    responses: [ok: {"the diagnostic", "application/json", %Schema{type: :object}}]
+  )
+
+  def nearest(conn, params) do
+    with :ok <- diagnosed_resident(params["resident"]),
+         {:ok, report} <-
+           Oneiroi.Kumbukumbu.nearest_diagnostic(params["resident"], params["kind"]) do
+      json(conn, report)
+    else
+      :no_such_resident ->
+        problem(
+          conn,
+          404,
+          :ops_no_such_resident,
+          :web_ops_nearest_no_resident,
+          "no resident stands on that id"
+        )
+
+      {:error, e} ->
+        error(conn, 422, e)
+    end
+  end
+
+  defp diagnosed_resident(id) when is_binary(id) do
+    if Regex.match?(~r/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/i, id),
+      do: letters_resident(id),
+      else: :no_such_resident
+  end
+
+  defp diagnosed_resident(_id), do: :no_such_resident
+
+  operation(:storage,
+    summary:
+      "Where the database's disk goes (apsu#85): every table's total, heap, index and TOAST sizes, live and dead tuples, last vacuum and analyze, planner estimate and autovacuum options; the database's size and counter reset; WAL and replication-slot retention where readable; vacuums running; sessions by state with the oldest open transaction; the autovacuum settings. Sizes and counts only, never a row's content",
+    responses: [ok: {"the storage picture", "application/json", %Schema{type: :object}}]
+  )
+
+  def storage(conn, _params), do: json(conn, Oneiroi.Apsu.storage())
 
   operation(:queue,
     summary:

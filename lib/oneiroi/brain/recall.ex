@@ -135,12 +135,36 @@ defmodule Oneiroi.Brain.Recall do
     # transaction of their own: the passage and transcript scans cost in
     # proportion to her whole history, so every paragraph's sharing one
     # checkout outlived it on a long one (2026-12-21).
-    reads = for {words, vector} <- queries, do: reads(ctx, words, if(mode != :a, do: vector))
+    reads = budgeted_reads(ctx, queries, mode)
 
     Oneiroi.Scope.batch(fn ->
       rank_queries(ctx, queries, numbers, Enum.zip(matches, reads), mode)
     end)
   end
+
+  # The per-turn recall budget (kumbukumbu#249): once the paragraphs'
+  # reads have taken `KUMBUKUMBU_RECALL_BUDGET_MS`, each paragraph left
+  # reads no passages, record chunks or library chunks, and is marked so.
+  defp budgeted_reads(ctx, queries, mode) do
+    budget = Config.fetch!(:kumbukumbu, :recall_budget_ms)
+    started = System.monotonic_time(:millisecond)
+
+    for {words, vector} <- queries do
+      budgeted_read(
+        ctx,
+        words,
+        vector,
+        mode,
+        System.monotonic_time(:millisecond) - started < budget
+      )
+    end
+  end
+
+  defp budgeted_read(ctx, words, _vector, _mode, false),
+    do: Map.put(reads(ctx, words, nil), :budget_exhausted, true)
+
+  defp budgeted_read(ctx, words, vector, mode, true),
+    do: reads(ctx, words, if(mode != :a, do: vector))
 
   defp rank_queries(ctx, queries, numbers, matches, mode) do
     slug = ctx.slug
@@ -178,14 +202,16 @@ defmodule Oneiroi.Brain.Recall do
     result = select.(lists)
 
     # A paragraph whose passage read timed out says so in the record
-    # (kumbukumbu#247).
-    reads = for {_, read} <- matches, do: read.passages
+    # (kumbukumbu#247), and one the recall budget left unqueried says
+    # that (kumbukumbu#249).
+    reads = for {_, read} <- matches, do: read
 
     paragraphs =
       [result.run.paragraphs, queries, reads]
       |> Enum.zip_with(fn [p, {words, _}, read] ->
         p = %{p | text: words}
-        if read == :timed_out, do: Map.put(p, :passages, "timed_out"), else: p
+        p = if read.passages == :timed_out, do: Map.put(p, :passages, "timed_out"), else: p
+        if read[:budget_exhausted], do: Map.put(p, :budget_exhausted, true), else: p
       end)
 
     result = put_in(result.run.paragraphs, paragraphs)

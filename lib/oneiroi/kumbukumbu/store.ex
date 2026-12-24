@@ -2527,6 +2527,12 @@ defmodule Oneiroi.Kumbukumbu.Store do
   # here, never raised: raised through a scope's transaction it would
   # fail the whole turn's.
   def passage_page(id, vector, model, fetch, cursor, approximate) do
+    Nearest.path(approximate, fn ->
+      passage_read(id, vector, model, fetch, cursor, approximate)
+    end)
+  end
+
+  defp passage_read(id, vector, model, fetch, cursor, approximate) do
     with {:ok, candidates} <-
            canceled(fn -> passage_candidates(id, vector, model, fetch, cursor, approximate) end),
          {taken, next} = passage_edge(candidates, fetch),
@@ -2535,9 +2541,10 @@ defmodule Oneiroi.Kumbukumbu.Store do
     end
   end
 
-  defp passage_edge(rows, fetch) when length(rows) < fetch, do: {rows, nil}
+  @doc false
+  def passage_edge(rows, fetch) when length(rows) < fetch, do: {rows, nil}
 
-  defp passage_edge([%{distance: d} | _] = rows, _) do
+  def passage_edge([%{distance: d} | _] = rows, _) do
     case List.last(rows) do
       %{distance: ^d} = last -> {rows, {:after, d, passage_key(last)}}
       %{distance: edge} -> {Enum.filter(rows, &(&1.distance < edge)), {:from, edge}}
@@ -2577,7 +2584,8 @@ defmodule Oneiroi.Kumbukumbu.Store do
   runs in a savepoint of its own, so the transaction is usable again
   after one is cancelled. With
   `approximate`, the index's scans are iterative (pgvector 0.8) and
-  search as wide as `fetch`.
+  search as wide as `fetch`. Every statement under it is planned for its
+  own values, never a cached generic plan (kumbukumbu#248).
   """
   def passage_bounded(ms, approximate, fetch, fun) do
     Nearest.timed(ms, fn ->
@@ -2595,7 +2603,17 @@ defmodule Oneiroi.Kumbukumbu.Store do
   # are put in order again by their exact distances; exact, the ordering
   # is one the index cannot serve, so the planner computes every one.
   @doc false
-  def passage_candidates(id, vector, model, fetch, cursor, approximate) do
+  def passage_candidates(id, vector, model, fetch, cursor, approximate),
+    do:
+      Repo.all(
+        passage_candidates_query(id, vector, model, fetch, cursor, approximate),
+        @savepoint
+      )
+
+  @doc false
+  # The candidates' statement itself, which the read runs and the
+  # nearest-read diagnostic explains (apsu#85).
+  def passage_candidates_query(id, vector, model, fetch, cursor, approximate) do
     base =
       from(p in Passage,
         where: p.resident_id == ^id and p.model == ^model and p.paragraph,
@@ -2625,11 +2643,8 @@ defmodule Oneiroi.Kumbukumbu.Store do
             ]
           )
 
-    Repo.all(
-      from(c in subquery(nearest),
-        order_by: [c.distance, c.session_key, c.sent_at, c.hash, c.part]
-      ),
-      @savepoint
+    from(c in subquery(nearest),
+      order_by: [c.distance, c.session_key, c.sent_at, c.hash, c.part]
     )
   end
 
@@ -2701,18 +2716,11 @@ defmodule Oneiroi.Kumbukumbu.Store do
   # candidates' turns alone, never over her history.
   defp passage_doors(_id, _model, []), do: []
 
+  # The statement is this module's own literal, `@passage_doors`.
+  # sobelow_skip ["SQL.Query"]
   defp passage_doors(id, model, candidates) do
-    params = [
-      Ecto.UUID.dump!(id),
-      Enum.map(candidates, & &1.session_key),
-      Enum.map(candidates, & &1.sent_at),
-      Enum.map(candidates, & &1.hash),
-      Enum.map(candidates, & &1.part),
-      Enum.map(candidates, & &1.distance),
-      model
-    ]
-
-    %{rows: rows} = Repo.query!(@passage_doors, params, @savepoint)
+    {sql, params} = passage_doors_statement(id, model, candidates)
+    %{rows: rows} = Repo.query!(sql, params, @savepoint)
 
     for [session, ref, ordinal, hash, text, distance] <- rows,
         do: %{
@@ -2723,6 +2731,23 @@ defmodule Oneiroi.Kumbukumbu.Store do
           text: text,
           distance: distance
         }
+  end
+
+  @doc false
+  # The doors' statement and its parameters, which the read runs and the
+  # nearest-read diagnostic explains (apsu#85).
+  def passage_doors_statement(id, model, candidates) do
+    params = [
+      Ecto.UUID.dump!(id),
+      Enum.map(candidates, & &1.session_key),
+      Enum.map(candidates, & &1.sent_at),
+      Enum.map(candidates, & &1.hash),
+      Enum.map(candidates, & &1.part),
+      Enum.map(candidates, & &1.distance),
+      model
+    ]
+
+    {@passage_doors, params}
   end
 
   # The whole turns named by `transcript/<session>/<ref>` targets, in

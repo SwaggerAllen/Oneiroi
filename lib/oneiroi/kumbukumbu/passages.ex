@@ -163,7 +163,10 @@ defmodule Oneiroi.Kumbukumbu.Passages do
   end
 
   defp exact({vector, model, within, limit}, opts),
-    do: bounded(fn -> Store.nearest_passages(vector, model, within, limit, opts) end)
+    do:
+      bounded(fn ->
+        Nearest.path(false, fn -> Store.nearest_passages(vector, model, within, limit, opts) end)
+      end)
 
   defp approximate(query, opts) do
     case Store.passage_index_status() do

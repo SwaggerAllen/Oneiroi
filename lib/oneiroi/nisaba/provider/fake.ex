@@ -19,6 +19,7 @@ defmodule Oneiroi.Nisaba.Provider.Fake do
   @key :nisaba_fake_script
   @embed_key :nisaba_fake_embed
   @probe_key :nisaba_fake_embed_probe
+  @texts_probe_key :nisaba_fake_embed_texts_probe
   # The width spec §6.5 names for the pinned model (1,536); the library's
   # column is declared at the same width and the suite proves they agree.
   @width 1536
@@ -123,12 +124,24 @@ defmodule Oneiroi.Nisaba.Provider.Fake do
     :ok
   end
 
+  @doc """
+  Reports the texts of each embeddings call from this process to `pid`
+  as `{:nisaba_fake_embed_texts, texts}`, so a test can hold what was
+  embedded (kumbukumbu#249: stock wording never is).
+  """
+  @spec embed_texts_probe(pid()) :: :ok
+  def embed_texts_probe(pid) when is_pid(pid) do
+    Process.put(@texts_probe_key, pid)
+    :ok
+  end
+
   @doc "Forgets this process's script and, with `for:`, a resident's."
   @spec clear(keyword()) :: :ok
   def clear(opts \\ []) do
     Process.delete(@key)
     Process.delete(@embed_key)
     Process.delete(@probe_key)
+    Process.delete(@texts_probe_key)
     if resident_id = Keyword.get(opts, :for), do: :ets.delete(table(), resident_id)
     :ok
   end
@@ -229,6 +242,8 @@ defmodule Oneiroi.Nisaba.Provider.Fake do
   def embed(model, texts, key) when is_binary(model) and is_list(texts) and is_binary(key) do
     if pid = Process.get(@probe_key),
       do: send(pid, {:nisaba_fake_embed, Oneiroi.Repo.in_transaction?()})
+
+    if pid = Process.get(@texts_probe_key), do: send(pid, {:nisaba_fake_embed_texts, texts})
 
     case Process.get(@embed_key) do
       {:error, failure} ->

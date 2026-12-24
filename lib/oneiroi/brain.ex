@@ -677,7 +677,8 @@ defmodule Oneiroi.Brain do
           :answer_by,
           :surface_kind,
           :surface_additions,
-          :wake_refs
+          :wake_refs,
+          :recall
         ])
       )
   )

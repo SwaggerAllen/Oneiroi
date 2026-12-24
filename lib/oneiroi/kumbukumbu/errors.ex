@@ -195,6 +195,9 @@ defmodule Oneiroi.Kumbukumbu.Errors do
        "the transcript search by meaning needed the passage index and the database's pgvector has no iterative scans (before 0.8), so a scan filtered to her would answer short (kumbukumbu#245)",
        remedy:
          "search again with a narrower range or by phrase; the platform's, upgrade pgvector to 0.8 or later"},
+      {:kumbukumbu_diagnostic_kind_unknown,
+       "the nearest diagnostic explains recall's transcript read alone (apsu#85)",
+       remedy: "ask for kind=passage"},
       {:kumbukumbu_letters_unread,
        "her memory stream, or the log past the letters projection, could not be read, so her letters were neither verified nor rebuilt; nothing was written (kumbukumbu#130)",
        remedy: "the platform's; read the cause on the log line and run it again"},

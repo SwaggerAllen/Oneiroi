@@ -69,7 +69,9 @@ defmodule Oneiroi.Sunna.Wake do
   `wake/4`, with the audience the answer reaches (`audience:`), so her
   context for it is assembled for that audience; `late:`, the caller's
   settle for an answer that outlasts the wait, and `answer_by:`, the
-  window it holds (brain#166). An implementation without it is woken by
+  window it holds (brain#166); `recall:`, the text the turn's recall reads
+  in place of the note (kumbukumbu#249), a note naming none recalling
+  nothing by its words. An implementation without it is woken by
   `wake/4`.
   """
   @callback wake_for(
