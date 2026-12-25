@@ -45,7 +45,7 @@ Her reads of the library, by the name she was given for a document, whole; her d
   - **Recategorizing.** `domain_review` lists the undeclared domains in her messages and her records still unclassified or in one; `domain_recategorize` moves an undeclared domain whole, `record_classify` sets a journal row's or a letter's domain (kumbukumbu#110).
   - **Research.** `research_ask` keeps the asking turn's ledger on the question. It is checked as a delivery to the researcher (kumbukumbu#86), with the question as the candidate.
   - **The oracle's audience.** `oracle_ask` may name an audience (the household, or none): the house is resolved at the ask and carried in each question's job, and the answer is composed for it (kumbukumbu#87).
-- **#2 What her tools write and read carries its context.** (Proposed by the decision transfer in PR #PRNUM; not built.) Supersedes brain#109. (kumbukumbu#84.)
+- **#2 What her tools write and read carries its context.** (Proposed by the decision transfer in PR #454; not built.) Supersedes brain#109. (kumbukumbu#84.)
   - **Writing.** `document_write`, `journal_add`, `letter_send` and `self_letter_write` pass the turn's provenance: its ref, its session and the turn's labels, or a file's whole ledger.
   - **Reading.** `library_read`, `journal_read` and `letter_inbox` note what they read with its kept labels; the turn that delivers letters to her next self notes theirs.
   - **The oracle.** `oracle_ask` carries the asking turn's ledger into each question's job. The oracle's turn has a ref of its own, so its reads are noted, and the answer is written with the union: the asking ledger, its own run, and each source's labels.
