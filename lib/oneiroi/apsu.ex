@@ -527,6 +527,9 @@ defmodule Oneiroi.Apsu do
       {Oneiroi.Apsu.Policies.Exports, "lib/**/*.ex",
        policy:
          "apsu#94: a boundary exports its facade; an unwrapped module export says why, and priv/unwrapped_exports.lock only shrinks"},
+      {Oneiroi.Apsu.Policies.Subsystems, "lib/oneiroi/*/**/*.ex",
+       policy:
+         "apsu#95: every nested boundary under a system's directory adopts Oneiroi.Subsystem, or says why it is none"},
       {Oneiroi.Apsu.Policies.Docs, "systems/*.md",
        policy:
          "CLAUDE.md, docs move with the code: file maps, decision ids, citations, settings, tables and Boundary deps agree with the tree (apsu#37)"},
