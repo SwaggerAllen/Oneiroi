@@ -1,7 +1,7 @@
 defmodule Oneiroi.Janus.TimerWorker do
   @moduledoc false
   # The old name of `Oneiroi.Janus.Rites.TimerWorker`, kept for one release so a job
-  # queued under it still runs (PR_NUMBER, janus's nested boundaries);
+  # queued under it still runs (PR #437);
   # remove it in the release after.
   use Oban.Worker, queue: :janus_screening, max_attempts: 3
 
