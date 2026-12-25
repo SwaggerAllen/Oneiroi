@@ -21,7 +21,6 @@ defmodule Oneiroi.WakeNotes.Fixtures do
   alias Oneiroi.Seshat.Household.Replies
   alias Oneiroi.Seshat.Household.Threads
   alias Oneiroi.Seshat.HouseholdSheet
-  alias Oneiroi.Seshat.Household.Threads
   alias Oneiroi.Seshat.Sources.Digests
   alias Oneiroi.Seshat.Turns.HouseholdRounds
   alias Oneiroi.Seshat.Turns.Mentions
