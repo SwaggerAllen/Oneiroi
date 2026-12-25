@@ -9,9 +9,9 @@ defmodule Oneiroi.Brain.Runner.Service do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Error
-  alias Oneiroi.Brain.Runner
   alias Oneiroi.Brain.Runner.Board
   alias Oneiroi.Brain.Runner.Models
+  alias Oneiroi.Brain.Runner.Routing
   alias Oneiroi.Config
   alias Oneiroi.Sunna
 
@@ -23,7 +23,7 @@ defmodule Oneiroi.Brain.Runner.Service do
   @spec runtime(String.t()) :: {:ok, map()} | {:error, term()}
   def runtime(resident_id) do
     with {:ok, row} <- fetch(resident_id) do
-      setting = Runner.setting(row)
+      setting = Routing.setting(row)
       now = Clock.now()
 
       eligible =
@@ -44,7 +44,7 @@ defmodule Oneiroi.Brain.Runner.Service do
   @spec set_runtime(String.t(), map(), Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
   def set_runtime(resident_id, attrs, actor) do
     with {:ok, row} <- fetch(resident_id),
-         current = Runner.setting(row),
+         current = Routing.setting(row),
          setting = %{
            runtime: attrs["runtime"] || current.runtime,
            backend: attrs["backend"] || current.backend,
@@ -58,7 +58,7 @@ defmodule Oneiroi.Brain.Runner.Service do
   end
 
   defp valid(%{runtime: r, backend: b, offline: o}) do
-    choices = Runner.choices()
+    choices = Routing.choices()
 
     cond do
       r not in choices.runtimes or b not in choices.backends or o not in choices.offline ->
@@ -95,7 +95,7 @@ defmodule Oneiroi.Brain.Runner.Service do
   @spec accepting(String.t()) :: :ok | {:error, term()}
   def accepting(resident_id) do
     with {:ok, row} <- fetch(resident_id),
-         %{runtime: "runner", offline: "dont_accept"} <- Runner.setting(row),
+         %{runtime: "runner", offline: "dont_accept"} <- Routing.setting(row),
          {:ok, _resolved} <- Models.resolve(model(row), "claude-code"),
          %{} = state <- Board.state(resident_id, Clock.now()),
          true <- not state.online or state.limited_until != nil do
@@ -136,7 +136,7 @@ defmodule Oneiroi.Brain.Runner.Service do
         {:error,
          Error.new(:brain_runner_turn_stopped, :brain_runner_restart_stopped, turn_ref: ref)}
       else
-        Runner.ask(pid, :start, @ask_ms)
+        Routing.ask(pid, :start, @ask_ms)
       end
     end
   end
@@ -146,14 +146,14 @@ defmodule Oneiroi.Brain.Runner.Service do
           :ok | {:error, term()}
   def status(resident_id, ref, adapter, state, tool) do
     with {:ok, _pid, turn} <- Board.touch(resident_id, ref, adapter, Clock.now()),
-         do: Runner.status(turn, state, tool)
+         do: Routing.status(turn, state, tool)
   end
 
   @doc "Ends a leased turn with her words: captured into its conversation."
   @spec complete(String.t(), String.t(), String.t(), map()) :: :ok | {:error, term()}
   def complete(resident_id, ref, adapter, done) do
     with {:ok, pid, turn} <- Board.take(resident_id, ref, adapter, Clock.now()) do
-      Runner.ask(
+      Routing.ask(
         pid,
         {:complete, Map.merge(done, %{tools: turn.tools, cause: turn.stopped})},
         @ask_ms
@@ -167,7 +167,7 @@ defmodule Oneiroi.Brain.Runner.Service do
   def failed(resident_id, ref, adapter, reason, reset_at) do
     with {:ok, outcome, pid, tell} <-
            Board.failed(resident_id, ref, adapter, reason, reset_at, Clock.now()) do
-      if tell, do: Runner.ask(pid, tell, @ask_ms)
+      if tell, do: Routing.ask(pid, tell, @ask_ms)
       {:ok, outcome}
     end
   end
@@ -181,7 +181,7 @@ defmodule Oneiroi.Brain.Runner.Service do
       {:ok,
        %{
          every_seconds: Config.fetch!(:brain, :runner_heartbeat_seconds),
-         runtime: Runner.setting(row).runtime,
+         runtime: Routing.setting(row).runtime,
          slots: slots(resident_id)
        }}
     end
@@ -201,7 +201,7 @@ defmodule Oneiroi.Brain.Runner.Service do
   @doc "Ask the turn task for this lease's listing without opening its context."
   def listing(resident_id, adapter, named, pinned) do
     with {:ok, pid, lease} <- Board.listing_target(resident_id, adapter, named, pinned) do
-      Runner.ask(pid, {:listing, lease}, @ask_ms)
+      Routing.ask(pid, {:listing, lease}, @ask_ms)
     end
   end
 

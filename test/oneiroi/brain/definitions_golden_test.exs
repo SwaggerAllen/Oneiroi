@@ -38,7 +38,7 @@ defmodule Oneiroi.Brain.DefinitionsGoldenTest do
     names = fn defs -> Enum.map(defs, & &1["function"]["name"]) end
 
     %{
-      "definitions" => wire(Tools.definitions()),
+      "definitions" => wire(Tools.Runtime.definitions()),
       "held" => names.(wire(Tools.definitions_for(ctx.held.id))),
       "admitted" => names.(wire(Tools.definitions_for(ctx.admitted.id))),
       "triage" => names.(wire(Tools.definitions_for(ctx.triage.id)))

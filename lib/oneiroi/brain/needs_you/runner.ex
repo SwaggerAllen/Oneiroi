@@ -11,7 +11,7 @@ defmodule Oneiroi.Brain.NeedsYou.Runner do
 
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.NeedsYou.Entry
-  alias Oneiroi.Brain.Runner.Service
+  alias Oneiroi.Brain.Runner
 
   @doc "The entry kind."
   @spec kind() :: String.t()
@@ -22,7 +22,7 @@ defmodule Oneiroi.Brain.NeedsYou.Runner do
 
   @impl true
   def entries(resident_id) do
-    case Service.runtime(resident_id) do
+    case Runner.runtime(resident_id) do
       {:ok, %{runtime: "runner"} = r} -> entry(r, Clock.now())
       _platform -> []
     end

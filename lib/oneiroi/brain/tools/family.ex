@@ -1,10 +1,7 @@
 defmodule Oneiroi.Brain.Tools.Family do
   @moduledoc "Family presentation and the shared action help contract (brain#192)."
 
-  alias Oneiroi.Brain.Tools.Action
-  alias Oneiroi.Brain.Tools.Spec
-  alias Oneiroi.Brain.Tools.Structure
-
+  alias Oneiroi.Brain.Toolkit
   @doc "Render the available families and the turn notices from an action snapshot."
   def render(rows, expanded, kind, transport \\ :native) do
     {held, available} = Enum.split_with(rows, &held_family?/1)
@@ -98,7 +95,7 @@ defmodule Oneiroi.Brain.Tools.Family do
   end
 
   defp variant(action, spec) do
-    params = Spec.definition(spec).function.parameters
+    params = Toolkit.spec_definition(spec).function.parameters
 
     %{
       params
@@ -112,7 +109,7 @@ defmodule Oneiroi.Brain.Tools.Family do
   defp summary({action, spec, status}) do
     "- " <>
       action.action <>
-      ": " <> Action.operational_names(spec.description) <> status_words(status)
+      ": " <> Toolkit.action_operational_names(spec.description) <> status_words(status)
   end
 
   defp status_words(:offered), do: ""
@@ -126,7 +123,7 @@ defmodule Oneiroi.Brain.Tools.Family do
   def help(entries, operation) do
     case Enum.find(entries, fn {action, _, _} -> action.action == operation end) do
       nil ->
-        Structure.opening() <>
+        Toolkit.structure_opening() <>
           "\nThere is no action named " <> inspect(operation) <> ".\n" <> list(entries)
 
       {action, spec, _status} = entry ->
@@ -135,7 +132,7 @@ defmodule Oneiroi.Brain.Tools.Family do
   end
 
   def details(action, spec) do
-    action_spec(action, spec) |> Structure.details()
+    action_spec(action, spec) |> Toolkit.structure_details()
   end
 
   def action_spec(action, spec) do

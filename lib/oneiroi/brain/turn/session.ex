@@ -24,8 +24,8 @@ defmodule Oneiroi.Brain.Turn.Session do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Error
-  alias Oneiroi.Brain.Tools.SurfaceKind
-  alias Oneiroi.Brain.Turn
+  alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.Turn.Run
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
 
@@ -386,7 +386,7 @@ defmodule Oneiroi.Brain.Turn.Session do
         # line about a call it could not record says which turn made it.
         Logger.metadata(turn_ref: item.ref, session_key: key)
         tag_domain(id, key, item.ref, domain)
-        {Turn.run(id, key, last.text, last.actor, opts), %{resident_id: id}}
+        {Run.run(id, key, last.text, last.actor, opts), %{resident_id: id}}
       end
     )
   end
@@ -463,7 +463,7 @@ defmodule Oneiroi.Brain.Turn.Session do
       sealed: Keyword.get(item.opts, :sealed)
     )
 
-    Turn.broadcast(id, key, {:failed, item.ref, reason})
+    Run.broadcast(id, key, {:failed, item.ref, reason})
 
     Logger.error(
       "brain: a turn crashed (#{item.ref})",
@@ -541,7 +541,7 @@ defmodule Oneiroi.Brain.Turn.Session do
   end
 
   defp status(state, ref, what, detail),
-    do: Turn.broadcast(state.resident_id, state.session_key, {:status, ref, what, detail})
+    do: Run.broadcast(state.resident_id, state.session_key, {:status, ref, what, detail})
 
   defp ensure(resident_id, session_key) do
     with {:ok, pid} <- ensure_started(resident_id, session_key) do
@@ -599,6 +599,6 @@ defmodule Oneiroi.Brain.Turn.Session do
     do:
       item.opts
       |> Keyword.get(:surface_kind)
-      |> SurfaceKind.normalize()
+      |> Tools.normalize_surface_kind()
       |> Atom.to_string()
 end

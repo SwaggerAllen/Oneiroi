@@ -19,7 +19,8 @@ defmodule Oneiroi.Brain.Library.Introspection do
   """
 
   alias Oneiroi.Brain.Error
-  alias Oneiroi.Brain.Tools.Page
+  alias Oneiroi.Brain.Toolkit
+
   alias Oneiroi.Config
   alias Oneiroi.SimaQian
 
@@ -112,7 +113,7 @@ defmodule Oneiroi.Brain.Library.Introspection do
           {:ok, String.t(), non_neg_integer() | nil, non_neg_integer()}
           | {:error, Error.t()}
   def read(scope, path, from \\ 0) do
-    page = Page.size(Config.fetch!(:brain, :library_read_chars))
+    page = Toolkit.page_size(Config.fetch!(:brain, :library_read_chars))
 
     with {:ok, rel} <- relative(path),
          true <-

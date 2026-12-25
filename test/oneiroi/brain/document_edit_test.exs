@@ -8,7 +8,7 @@ defmodule Oneiroi.Brain.DocumentEditTest do
   use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
-  alias Oneiroi.Brain.Progress
+  alias Oneiroi.Brain.Live.Progress
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu

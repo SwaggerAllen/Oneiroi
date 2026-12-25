@@ -9,15 +9,13 @@ defmodule Oneiroi.Brain.Bookmarks.Traversal do
   `from`.
 
   What it returned is counted as returned, through this tool, by the
-  turn's uses (`Oneiroi.Brain.Tools.Uses`), never used and never learned from;
+  turn's uses (`Oneiroi.Brain.Toolkit.Uses`), never used and never learned from;
   with no turn open it answers and counts nothing. A search finds
   starting points; this follows connections from them.
   """
 
-  alias Oneiroi.Brain.Tools.Delivery
-  alias Oneiroi.Brain.Tools.Page
-  alias Oneiroi.Brain.Tools.ReachCapture
-  alias Oneiroi.Brain.Tools.Spec
+  alias Oneiroi.Brain.Toolkit
+  alias Oneiroi.Brain.Toolkit.Spec
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Readback
@@ -49,7 +47,7 @@ defmodule Oneiroi.Brain.Bookmarks.Traversal do
   end
 
   @doc "Runs a call."
-  def call(@tool, args, turn), do: Delivery.text(deliver(args, turn))
+  def call(@tool, args, turn), do: Toolkit.delivery_text(deliver(args, turn))
 
   def deliver(args, turn) do
     case which(args) do
@@ -118,7 +116,9 @@ defmodule Oneiroi.Brain.Bookmarks.Traversal do
 
   defp offset(nil), do: {:ok, 0}
   defp offset(n) when is_integer(n) and n >= 0, do: {:ok, n}
-  defp offset(n), do: {:refused, Page.bad_from(n) |> String.replace_prefix("Not done: ", "")}
+
+  defp offset(n),
+    do: {:refused, Toolkit.page_bad_from(n) |> String.replace_prefix("Not done: ", "")}
 
   defp ctx(turn),
     do: %{
@@ -153,10 +153,10 @@ defmodule Oneiroi.Brain.Bookmarks.Traversal do
 
   defp bounded(turn, n, view, from) do
     lines = render_lines(turn, n, view)
-    text = Delivery.join(Enum.map(lines, &line_body/1), "\n")
+    text = Toolkit.delivery_join(Enum.map(lines, &line_body/1), "\n")
     bound = Config.fetch!(:brain, :tool_result_chars)
     from = if from == 0, do: nil, else: from
-    page = Page.answer_window(@tool, [{"run", n}], text, from, bound)
+    page = Toolkit.page_answer_window(@tool, [{"run", n}], text, from, bound)
     slug = Traversal.slug(turn.resident_id)
 
     records =
@@ -166,19 +166,20 @@ defmodule Oneiroi.Brain.Bookmarks.Traversal do
       |> Enum.flat_map(&line_records(&1, page, slug))
       |> Enum.uniq_by(& &1.target)
 
-    ReachCapture.answer(page.text, records)
+    Toolkit.reach_capture_answer(page.text, records)
   end
 
   defp line_body({line, _citation}), do: line
   defp line_body(line), do: line
 
-  defp line_text(line), do: Delivery.text(line_body(line))
+  defp line_text(line), do: Toolkit.delivery_text(line_body(line))
 
   defp line_interval(line, at), do: {{line, at}, at + String.length(line_text(line)) + 1}
 
   defp line_records({{line, citation}, at}, page, slug) do
-    if page.start <= at and at + String.length(Delivery.text(line)) <= page.start + page.length do
-      Enum.reject([ReachCapture.citation(citation, slug)], &is_nil/1)
+    if page.start <= at and
+         at + String.length(Toolkit.delivery_text(line)) <= page.start + page.length do
+      Enum.reject([Toolkit.reach_capture_citation(citation, slug)], &is_nil/1)
     else
       []
     end
@@ -221,10 +222,10 @@ defmodule Oneiroi.Brain.Bookmarks.Traversal do
   the tallies, and the documents (`=== <citation> ===`).
   """
   @spec render(map(), pos_integer() | nil, map()) :: String.t()
-  def render(turn, n, view), do: Delivery.text(delivery(turn, n, view))
+  def render(turn, n, view), do: Toolkit.delivery_text(delivery(turn, n, view))
 
   defp delivery(turn, n, view),
-    do: Delivery.join(Enum.map(render_lines(turn, n, view), &line_body/1), "\n")
+    do: Toolkit.delivery_join(Enum.map(render_lines(turn, n, view), &line_body/1), "\n")
 
   defp render_lines(turn, n, view) do
     slug = Traversal.slug(turn.resident_id)
@@ -298,7 +299,7 @@ defmodule Oneiroi.Brain.Bookmarks.Traversal do
 
   defp returned_unit(slug, citation, words, evidence) do
     case String.split(citation, ":", parts: 2) do
-      [^slug, target] -> Delivery.unit(words, target, :returned, evidence)
+      [^slug, target] -> Toolkit.delivery_unit(words, target, :returned, evidence)
       _ -> words
     end
   end
@@ -329,5 +330,5 @@ defmodule Oneiroi.Brain.Bookmarks.Traversal do
   defp fmt(x), do: to_string(x)
 
   defp spec(name, description, params, required, rules),
-    do: Spec.new(name, description, params, required, rules)
+    do: Toolkit.spec_new(name, description, params, required, rules)
 end

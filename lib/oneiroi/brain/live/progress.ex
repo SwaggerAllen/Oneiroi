@@ -1,4 +1,4 @@
-defmodule Oneiroi.Brain.Progress do
+defmodule Oneiroi.Brain.Live.Progress do
   @moduledoc """
   Where a running turn is, for a view that has to tell working from hung
   (brain#119; the witness, 2026-11-25: "We also *need* some kind of

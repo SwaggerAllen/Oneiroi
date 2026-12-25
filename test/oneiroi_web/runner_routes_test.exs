@@ -685,7 +685,7 @@ defmodule OneiroiWeb.RunnerRoutesTest do
 
       assert_receive {:sent, messages}, 5_000
       {before, opening} = Enum.split(messages, -length(context["opening"]))
-      assert Runner.render(before) == context["system"]
+      assert Runner.Routing.render(before) == context["system"]
 
       assert Enum.map(opening, &to_string(&1.content)) ==
                Enum.map(context["opening"], & &1["text"])

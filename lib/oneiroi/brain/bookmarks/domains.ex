@@ -7,14 +7,14 @@ defmodule Oneiroi.Brain.Bookmarks.Domains do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Brain.Bookmarks.DomainReview
-  alias Oneiroi.Brain.Tools.Page
-  alias Oneiroi.Brain.Tools.Spec
+  alias Oneiroi.Brain.Toolkit
+  alias Oneiroi.Brain.Toolkit.Spec
+
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Prompt
   alias Oneiroi.Seshat
 
-  import Oneiroi.Brain.Tools.Args
-  import Oneiroi.Brain.Tools.Common
+  import Oneiroi.Brain.Toolkit
 
   # The forward's worker (kumbukumbu#98), named as an atom: see forward_wake/4.
   @forward_worker :"Elixir.Oneiroi.Brain.Turn.ForwardWorker"
@@ -425,15 +425,15 @@ defmodule Oneiroi.Brain.Bookmarks.Domains do
     rows = DomainReview.records(resident_id)
     total = length(rows)
 
-    if Page.past_end?(from, total) do
-      Page.past_end(from, "the records to review", total, "records")
+    if Toolkit.page_past_end?(from, total) do
+      Toolkit.page_past_end(from, "the records to review", total, "records")
     else
       shown = rows |> Enum.drop(from) |> Enum.take(limit)
 
       page = %{
         tool: "domain_review",
         from: from,
-        next: Page.next_from(from, length(shown), total),
+        next: Toolkit.page_next_from(from, length(shown), total),
         total: total,
         unit: "records",
         call: for(key <- ~w(which limit), args[key] != nil, do: {key, args[key]})
@@ -446,7 +446,8 @@ defmodule Oneiroi.Brain.Bookmarks.Domains do
             "Records unclassified or in an undeclared domain, oldest first (record_classify; a file with document_classify):\n" <>
               Enum.map_join(shown, "\n", &record_line/1)
 
-      Page.header(page) <> "\n" <> Enum.join(domains ++ [records], "\n\n") <> Page.cut(page)
+      Toolkit.page_header(page) <>
+        "\n" <> Enum.join(domains ++ [records], "\n\n") <> Toolkit.page_cut(page)
     end
   end
 
@@ -520,5 +521,5 @@ defmodule Oneiroi.Brain.Bookmarks.Domains do
   defp tagged_person(_unsaid, _resident_id), do: nil
 
   defp spec(name, description, params, required, rules),
-    do: Spec.new(name, description, params, required, rules)
+    do: Toolkit.spec_new(name, description, params, required, rules)
 end

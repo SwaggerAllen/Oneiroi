@@ -15,7 +15,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
   trial records nothing. It reads only: no bookmark, edge, citation,
   weight, seed count or `used` row comes of it (#153); what it returned
   is counted as returned through the turn's uses, by the tool's answer
-  (`Oneiroi.Brain.Tools.Uses`), and never learned from.
+  (`Oneiroi.Brain.Toolkit.Uses`), and never learned from.
 
   Default context's run (#154) is the index's hop out of the seeds to
   the candidates, uncapped, recorded with the turn's context; the index

@@ -11,7 +11,7 @@ defmodule Oneiroi.Janus.C0AudienceTest do
 
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.Tools.Common
+  alias Oneiroi.Brain.Toolkit.Common
   alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Gaia
   alias Oneiroi.Janus

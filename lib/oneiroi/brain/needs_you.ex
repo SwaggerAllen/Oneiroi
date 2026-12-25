@@ -1,28 +1,14 @@
 defmodule Oneiroi.Brain.NeedsYou do
   @moduledoc """
-  `needs_you` (spec §5, brain#65, brain#72): everything waiting on the
-  witness's decision across the systems, one list, oldest first, each
-  entry naming the screen its decision is made on; then the house queue's
-  backlog section in the queue's own order (brain#161).
-
-  One projection over registered sources (brain#72, the queue
-  abstraction, design/queue-abstraction.md): each source declares the
-  stages of its flow the witness holds and returns its entries in the
-  common contract (`NeedsYou.Entry`); this module keeps only what is the
-  queue's own: the registration, the check that every entry is of a
-  stage its source declared, the order and the long mark. Which document
-  kinds wait on him is the kind registry's declaration, read by the one
-  documents adapter, so a new kind needs no change here; a new source is
-  a module and one line below.
-
-  It only shows. Nothing here decides, sends or approves, on a timeout
-  or otherwise: an entry past `long_hours/0` is marked `long`, and the
-  mark is all that happens (Lily's rule for it: the queue shows, the
-  click is his, always).
+  `needs_you` (spec §5, brain#65, brain#72; `systems/brain/needs_you.md`):
+  everything waiting on the witness's decision, the bell that pushes it,
+  what waits on her, and the failed turns run again. This module is the
+  subsystem's facade; the list is `Oneiroi.Brain.NeedsYou.Listing`.
   """
   use Boundary,
     deps: [
-      Oneiroi.Brain,
+      Oneiroi.Brain.Error,
+      Oneiroi.Brain.Live,
       Oneiroi.Brain.Bookmarks,
       Oneiroi.Brain.Runner,
       Oneiroi.Brain.Tools,
@@ -36,127 +22,82 @@ defmodule Oneiroi.Brain.NeedsYou do
       Oneiroi.Xenia
     ],
     exports: [
-      Entry,
-      Live,
-      NeedsYouPushWorker,
-      Notifications,
-      Queue,
-      Retry,
-      WaitingOnHer,
-      WaitingOnHer.Entry
+      # oneiroi:allow unwrapped_export a legacy Oban shim (lib/oneiroi/brain/legacy_workers.ex) runs it under its old name until the release after PR #436
+      NeedsYouPushWorker
     ]
 
-  require Logger
+  use Oneiroi.Subsystem, system: :brain, slug: :needs_you
 
-  alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.NeedsYou.Entry
+  # What this subsystem declares to the system's registries (apsu#93),
+  # gathered by Oneiroi.Brain's own callbacks.
 
-  # The sources, registered once: replies (Xenia), asks and plugin
-  # proposals (AgathosDaimon), documents and kind gate proposals
-  # (Seshat), work (Sunna), theme proposals (Seshat, brain#80), and the
-  # notifications question (Gaia's answer, brain#76), and the turns that
-  # failed (Kumbukumbu's capture failures, brain#88).
-  @sources [
-    Oneiroi.Brain.NeedsYou.Replies,
-    Oneiroi.Brain.NeedsYou.Asks,
-    Oneiroi.Brain.NeedsYou.Documents,
-    Oneiroi.Brain.NeedsYou.Plugins,
-    Oneiroi.Brain.NeedsYou.Kinds,
-    Oneiroi.Brain.NeedsYou.Theme,
-    Oneiroi.Brain.NeedsYou.Notifications,
-    Oneiroi.Brain.NeedsYou.Failures,
-    # A version of the agreement she proposed (2026-11-16).
-    Oneiroi.Brain.NeedsYou.Contracts,
-    Oneiroi.Brain.NeedsYou.Remote,
-    # The house queue's activities waiting on him (sunna#80).
-    Oneiroi.Brain.NeedsYou.Queue,
-    # A post or platform line on a task he can act on now (sunna#189,
-    # #190): pushed, never counted (brain#174).
-    Oneiroi.Brain.NeedsYou.TaskPosts,
-    # Her work line rested by a stopped run (sunna#109).
-    Oneiroi.Brain.NeedsYou.WorkStopped,
-    # Her runner away, at its limit, or unable to run her model (brain#158).
-    Oneiroi.Brain.NeedsYou.Runner,
-    # A correction's notice to him (seshat#139), until he opens it.
-    Oneiroi.Brain.NeedsYou.MemoryNotices,
-    # A succession's parts waiting on him (janus#29), first in the list.
-    Oneiroi.Brain.NeedsYou.Succession,
-    # Her coder's limits, bindings and late delegations (sunna#218,
-    # #219): the queue's source.
-    Oneiroi.Brain.NeedsYou.Coder,
-    # Truss daemon status and failed starts.
-    Oneiroi.Brain.NeedsYou.Truss
-  ]
+  @doc false
+  def errors,
+    do: [
+      {:brain_no_such_failure, "no unsettled failed turn has that ref (brain#89)",
+       remedy: "read the capture failures; one already run again or dismissed is settled"},
+      {:brain_failure_retried,
+       "that failed turn was already run again, from the chat or the bell, and runs once (brain#143)",
+       remedy: "nothing to do: its turn is on its way, or already in the chat"},
+      {:brain_failure_dismissed,
+       "that failed turn was dismissed, from the chat or the bell, so nothing runs (brain#143)",
+       remedy: "to have her answer now, send her a message"}
+    ]
 
-  # Past this an entry is marked as having waited long. A mark only.
-  @long_hours 48
+  @doc false
+  def processes, do: [{:brain_needs_you_watchers, :local}, {:brain_needs_you_live, :local}]
 
-  @doc "The hours past which an entry is marked long."
-  @spec long_hours() :: pos_integer()
-  def long_hours, do: @long_hours
+  @doc false
+  def children,
+    do: [
+      # The bell pushed (brain#94): who watches it, and the process that
+      # computes it once a burst of notices for them.
+      {Registry, keys: :duplicate, name: :brain_needs_you_watchers},
+      Oneiroi.Brain.NeedsYou.Live
+    ]
 
-  @doc "The registered sources."
-  @spec sources() :: [module()]
-  def sources, do: @sources
+  @doc false
+  def oban_queues,
+    do: [
+      # The needs-you push (brain#77): each minute, as the schedule's tick is.
+      {:brain_needs_you, cron: [{"* * * * *", Oneiroi.Brain.NeedsYou.NeedsYouPushWorker}]}
+    ]
 
-  # A read past this is logged with each source's share (brain#94), so a
-  # slow bell names its slow source from production.
-  @slow_ms 250
+  @doc false
+  def pubsub_topics, do: [:needs_you]
+
+  alias Oneiroi.Brain.NeedsYou.Listing
+  alias Oneiroi.Brain.NeedsYou.Live
+  alias Oneiroi.Brain.NeedsYou.Notifications
+  alias Oneiroi.Brain.NeedsYou.Queue
+  alias Oneiroi.Brain.NeedsYou.Retry
+  alias Oneiroi.Brain.NeedsYou.WaitingOnHer
 
   @doc "Every entry waiting on the witness, oldest first."
-  @spec list(String.t()) :: [map()]
-  def list(resident_id) do
-    now = Clock.now()
-    started = System.monotonic_time(:millisecond)
+  defexport(list(resident_id), do: Listing.list(resident_id))
 
-    timed =
-      Enum.map(@sources, fn source ->
-        t = System.monotonic_time(:millisecond)
-        entries = from(source, resident_id)
-        {source, System.monotonic_time(:millisecond) - t, entries}
-      end)
+  @doc "Runs one failed turn again: settled as retried, then started; `{:ok, label}`."
+  defexport(retry_failure(resident_id, turn_ref, actor),
+    do: Retry.one(resident_id, turn_ref, actor)
+  )
 
-    slow(System.monotonic_time(:millisecond) - started, timed)
+  @doc "Runs every turn the provider refused for credit again, each purpose once; `{:ok, labels}`."
+  defexport(retry_credit_failures(resident_id, actor), do: Retry.credits(resident_id, actor))
 
-    # The house queue's backlog keeps its own order, after the rest
-    # (brain#161); the rest are oldest first.
-    {backlog, timely} = timed |> Enum.flat_map(&elem(&1, 2)) |> Enum.split_with(& &1.section)
+  @doc "Registers the calling process as watching `resident_id`'s bell, until it exits."
+  defexport(watch(resident_id), do: Live.watch(resident_id))
 
-    timely
-    |> Enum.sort_by(& &1.since, DateTime)
-    # A succession's alerts go to the top (the witness, 2026-11-26), in
-    # their own order; the rest stay oldest first.
-    |> Enum.sort_by(&if(String.starts_with?(&1.kind, "succession_"), do: 0, else: 1))
-    |> Kernel.++(backlog)
-    |> Enum.map(
-      &(&1
-        |> Map.from_struct()
-        |> Map.put(:long, DateTime.diff(now, &1.since, :hour) >= @long_hours))
-    )
-  end
+  @doc "Everything waiting on the resident, oldest first."
+  defexport(waiting_on_her(resident_id), do: WaitingOnHer.list(resident_id))
 
-  defp slow(total, timed) when total >= @slow_ms do
-    shares =
-      timed
-      |> Enum.sort_by(&elem(&1, 1), :desc)
-      |> Enum.map_join(", ", fn {source, ms, _} ->
-        "#{source |> Module.split() |> List.last()} #{ms}ms"
-      end)
+  @doc "See `Oneiroi.Brain.NeedsYou.WaitingOnHer.untold/2`."
+  defexport(untold_waiting(resident_id, told_through),
+    do: WaitingOnHer.untold(resident_id, told_through)
+  )
 
-    Logger.info("brain: needs_you took #{total}ms: #{shares}", component: "brain")
-  end
+  @doc "See `Oneiroi.Brain.NeedsYou.Notifications.kind/0`."
+  defexport(notifications_kind(), do: Notifications.kind())
 
-  defp slow(_total, _timed), do: :ok
-
-  # A source's entries, each of a stage it declared: one that is not is
-  # a broken adapter, said at once rather than shown wrong.
-  defp from(source, resident_id) do
-    declared = MapSet.new(source.stages(), &{&1.kind, &1.screen})
-
-    for %Entry{} = e <- source.entries(resident_id) do
-      if MapSet.member?(declared, {e.kind, e.screen}),
-        do: e,
-        else: raise(ArgumentError, "#{inspect(source)} returned an undeclared stage #{e.kind}")
-    end
-  end
+  @doc "Whether an entry rings this resident's bell (brain#112): every entry but a house entry, a backlog step or a task's notice (brain#174), another resident's bell rings for."
+  defexport(queue_rings?(arg1), do: Queue.rings?(arg1))
 end

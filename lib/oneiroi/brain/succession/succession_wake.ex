@@ -10,7 +10,7 @@ defmodule Oneiroi.Brain.Succession.SuccessionWake do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Brain.Error
-  alias Oneiroi.Brain.Turn.Session
+  alias Oneiroi.Brain.Turn
   alias Oneiroi.Kumbukumbu
 
   @actor Actor.new(:job, "janus")
@@ -47,7 +47,12 @@ defmodule Oneiroi.Brain.Succession.SuccessionWake do
     case AgathosDaimon.admission(resident_id) do
       :open ->
         resident_id
-        |> Session.wake(key, note, :succession, Keyword.put(late, :surface_kind, :succession))
+        |> Turn.session_wake(
+          key,
+          note,
+          :succession,
+          Keyword.put(late, :surface_kind, :succession)
+        )
         |> answer()
 
       admission ->

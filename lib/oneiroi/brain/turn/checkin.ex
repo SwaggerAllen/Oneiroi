@@ -9,7 +9,7 @@ defmodule Oneiroi.Brain.Turn.Checkin do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.Bookmarks.FreeTime
+  alias Oneiroi.Brain.Bookmarks
   alias Oneiroi.Brain.NeedsYou
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
@@ -38,7 +38,7 @@ defmodule Oneiroi.Brain.Turn.Checkin do
   defp rounds(resident_id, writes) do
     since = DateTime.add(Clock.now(), -1, :day)
 
-    case FreeTime.rounds_since(resident_id, since, writes) do
+    case Bookmarks.rounds_since(resident_id, since, writes) do
       [] ->
         "# Rounds\n\nNo round in the last day."
 
@@ -156,7 +156,7 @@ defmodule Oneiroi.Brain.Turn.Checkin do
     # notice is never counted (brain#174).
     case Enum.filter(
            NeedsYou.list(resident_id),
-           &(&1.kind != NeedsYou.Notifications.kind() and NeedsYou.Queue.rings?(&1) and
+           &(&1.kind != NeedsYou.notifications_kind() and NeedsYou.queue_rings?(&1) and
                &1.counted != false)
          ) do
       [] ->

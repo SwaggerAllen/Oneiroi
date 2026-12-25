@@ -25,8 +25,9 @@ defmodule Oneiroi.Brain.Turn.History do
   """
 
   alias Oneiroi.AgathosDaimon.Local
+  alias Oneiroi.Brain.Toolkit
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.Tools.Cut
+
   alias Oneiroi.Config
 
   @roles %{"user" => :user, "assistant" => :assistant, "system" => :system}
@@ -127,5 +128,5 @@ defmodule Oneiroi.Brain.Turn.History do
 
   # A past tool answer replays as its head: what was looked at, not all
   # of what came back.
-  defp past(text), do: Cut.cut(text, Config.fetch!(:brain, :history_tool_chars))
+  defp past(text), do: Toolkit.cut_cut(text, Config.fetch!(:brain, :history_tool_chars))
 end

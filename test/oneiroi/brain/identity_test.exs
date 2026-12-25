@@ -109,10 +109,10 @@ defmodule Oneiroi.Brain.IdentityTest do
     # process, with the row's date moved behind the clock.
     {:ok, row} = AgathosDaimon.fetch(id)
     turn = %{resident_id: id, session_key: ctx.key}
-    {[%{content: during} | _], _} = Turn.assemble(row, turn, "x")
+    {[%{content: during} | _], _} = Turn.Run.assemble(row, turn, "x")
     assert during =~ "still settling"
     past = %{row | formation_until: DateTime.add(Clock.now(), -1, :second)}
-    {[%{content: after_month} | _], _} = Turn.assemble(past, turn, "x")
+    {[%{content: after_month} | _], _} = Turn.Run.assemble(past, turn, "x")
     refute after_month =~ "still settling"
   end
 

@@ -1,7 +1,7 @@
 defmodule Oneiroi.Kumbukumbu.CitationArrivalsTest do
   use ExUnit.Case, async: true
 
-  alias Oneiroi.Brain.Tools.Uses
+  alias Oneiroi.Brain.Toolkit.Uses
   alias Oneiroi.Kumbukumbu.Edges.Learning
   alias Oneiroi.Kumbukumbu.Retrieval.Index
   alias Oneiroi.Kumbukumbu.Traversal.CitationArrivals
