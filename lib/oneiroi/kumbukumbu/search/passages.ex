@@ -17,7 +17,7 @@ defmodule Oneiroi.Kumbukumbu.Search.Passages do
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Conversations
   alias Oneiroi.Kumbukumbu.Error
-  alias Oneiroi.Kumbukumbu.Retrieval.Paragraphs
+  alias Oneiroi.Kumbukumbu.Retrieval
   alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Nisaba
   alias Oneiroi.Scope
@@ -206,7 +206,7 @@ defmodule Oneiroi.Kumbukumbu.Search.Passages do
   @doc "A message's words cut into passages of at most the bound, on paragraph lines where it can and at the bound where a paragraph is longer."
   @spec cut(String.t()) :: [String.t()]
   def cut(content) when is_binary(content) do
-    Paragraphs.chunks(content, Config.fetch!(:kumbukumbu, :passage_chars))
+    Retrieval.paragraphs_chunks(content, Config.fetch!(:kumbukumbu, :passage_chars))
   end
 
   defp checked({:ok, %{vectors: vectors}}, chunk, width) when length(vectors) == length(chunk) do

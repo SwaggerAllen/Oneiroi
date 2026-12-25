@@ -12,8 +12,6 @@ defmodule Oneiroi.Brain.Library.Reactions do
 
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Conversation
-  alias Oneiroi.Kumbukumbu.Letters.ReactRules
   alias Oneiroi.Seshat
 
   @file_name "REACTIONS.md"
@@ -43,7 +41,7 @@ defmodule Oneiroi.Brain.Library.Reactions do
   def parse(content) do
     for line <- String.split(content, "\n"),
         [_, emoji, meaning] <- [Regex.run(~r/^\s*[-*]\s+(\S+)\s+(?:[-:—]\s*)?(.+?)\s*$/u, line)],
-        {:ok, glyph} <- [ReactRules.validate(emoji)],
+        {:ok, glyph} <- [Kumbukumbu.react_rules_validate(emoji)],
         do: {glyph, meaning}
   end
 
@@ -78,7 +76,7 @@ defmodule Oneiroi.Brain.Library.Reactions do
           here: session_key
         }
 
-        {"Reacted since you last spoke (#{ReactRules.seen()}): " <>
+        {"Reacted since you last spoke (#{Kumbukumbu.react_rules_seen()}): " <>
            Enum.map_join(reacts, "; ", &part(&1, said)) <> ".", List.last(reacts).number}
     end
   end
@@ -95,7 +93,7 @@ defmodule Oneiroi.Brain.Library.Reactions do
   def house_untold(resident_id) do
     case Seshat.house_reacts_untold(resident_id) do
       %{threads: threads, household_id: household_id, through: through} ->
-        {ReactRules.house_line(threads), {household_id, through}}
+        {Kumbukumbu.react_rules_house_line(threads), {household_id, through}}
 
       nil ->
         nil
@@ -103,7 +101,7 @@ defmodule Oneiroi.Brain.Library.Reactions do
   end
 
   defp part(r, said) do
-    "#{ReactRules.dyad_glyph(r.emoji, said.gloss)} on #{where(r, said.here, said.titles)}, #{Local.stamp(said.zone, r.reacted_at)}"
+    "#{Kumbukumbu.react_rules_dyad_glyph(r.emoji, said.gloss)} on #{where(r, said.here, said.titles)}, #{Local.stamp(said.zone, r.reacted_at)}"
   end
 
   defp where(%{target_kind: "letter", letter: n}, _here, _titles), do: "letter ##{n}"
@@ -114,5 +112,9 @@ defmodule Oneiroi.Brain.Library.Reactions do
     do: "your reply in #{Map.get(titles, key, "another conversation")}"
 
   defp titles(resident_id),
-    do: Map.new(Kumbukumbu.sessions({:resident, resident_id}), &{&1.key, Conversation.title(&1)})
+    do:
+      Map.new(
+        Kumbukumbu.sessions({:resident, resident_id}),
+        &{&1.key, Kumbukumbu.session_title(&1)}
+      )
 end

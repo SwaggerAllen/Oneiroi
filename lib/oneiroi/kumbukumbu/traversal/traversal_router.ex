@@ -3,7 +3,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.TraversalRouter do
   use Oneiroi.Router,
     aggregate: "Oneiroi.Kumbukumbu.TraversalLog",
     prefix: "traversal-",
-    commands: "Oneiroi.Kumbukumbu.Commands",
+    commands: "Oneiroi.Kumbukumbu.Conversation.Commands",
     dispatching: ~w(RecordTraversal),
     # A continuation reads the run it picks up, and readback the turn's
     # runs, as soon as the call has answered: the dispatch waits on the

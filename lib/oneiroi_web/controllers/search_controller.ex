@@ -220,7 +220,7 @@ defmodule OneiroiWeb.SearchController do
          {:ok, kinds} <-
            some_of(
              params["conversations"],
-             Kumbukumbu.Conversation.kinds() ++ ["imported"],
+             Kumbukumbu.session_kinds() ++ ["imported"],
              "conversations"
            ),
          do: {:ok, who: who, sent_to: sent_to, conversations: kinds, domain: domain_of(params)}

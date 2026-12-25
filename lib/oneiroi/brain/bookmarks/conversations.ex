@@ -12,7 +12,6 @@ defmodule Oneiroi.Brain.Bookmarks.Conversations do
 
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
   alias Oneiroi.Seshat
 
   import Oneiroi.Brain.Toolkit
@@ -363,7 +362,7 @@ defmodule Oneiroi.Brain.Bookmarks.Conversations do
   defp visible_hits([], _), do: []
 
   defp visible_hits(rows, turn) do
-    labels = CommonRecall.labels(turn.resident_id, Enum.map(rows, & &1.turn_ref))
+    labels = Kumbukumbu.common_recall_labels(turn.resident_id, Enum.map(rows, & &1.turn_ref))
     Enum.filter(rows, &Toolkit.read_access_labels?(turn, labels[&1.turn_ref]))
   end
 

@@ -1,4 +1,4 @@
-defmodule Oneiroi.Kumbukumbu.Commands do
+defmodule Oneiroi.Kumbukumbu.Conversation.Commands do
   @moduledoc "The conversation aggregate's commands."
 
   defmodule OpenSession do

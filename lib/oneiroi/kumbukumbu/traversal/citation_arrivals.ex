@@ -7,7 +7,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.CitationArrivals do
   """
 
   alias Oneiroi.Config
-  alias Oneiroi.Kumbukumbu.Retrieval.Index
+  alias Oneiroi.Kumbukumbu.Retrieval
   alias Oneiroi.Kumbukumbu.Traversal.Graph
 
   @label "cited_memories"
@@ -125,7 +125,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.CitationArrivals do
   defp fit_tokens(%{arrivals: []} = result, _budget), do: result
 
   defp fit_tokens(result, budget) do
-    if Index.tokens(text(result)) <= budget do
+    if Retrieval.index_tokens(text(result)) <= budget do
       result
     else
       {last, kept} = List.pop_at(result.arrivals, -1)

@@ -1,7 +1,7 @@
 ---
 paths:
+  - lib/oneiroi/kumbukumbu/edges/weights.ex
   - lib/oneiroi/kumbukumbu/edges.ex
-  - lib/oneiroi/kumbukumbu/edges/edge_tables.ex
   - lib/oneiroi/kumbukumbu/edges/learning.ex
   - lib/oneiroi/kumbukumbu/edges/projectors/edge_fold.ex
   - lib/oneiroi/kumbukumbu/edges/projectors/edge_learn.ex
@@ -124,4 +124,4 @@ Its tables: `kumbukumbu_edge`, `kumbukumbu_edge_turn`, `kumbukumbu_edge_source` 
 
 What its code calls, as its nested boundary declares it.
 
-Boundary deps, as `lib/oneiroi/kumbukumbu/edges.ex` declares them: agathos-daimon, kumbukumbu, kumbukumbu/audience.
+Boundary deps, as `lib/oneiroi/kumbukumbu/edges.ex` declares them: agathos-daimon, kumbukumbu/audience, kumbukumbu/events, kumbukumbu/store.

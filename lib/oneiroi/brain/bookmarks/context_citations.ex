@@ -3,13 +3,13 @@ defmodule Oneiroi.Brain.Bookmarks.ContextCitations do
 
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Config
-  alias Oneiroi.Kumbukumbu.Conversations
+  alias Oneiroi.Kumbukumbu
   alias Oneiroi.Ref
   alias Oneiroi.SimaQian
 
   def for_section(%{label: label, message: %{content: text}} = section, slug) do
     cites = section.injection[:cites] || record_cites(section, slug)
-    hash = "sha256:" <> Conversations.hash(text)
+    hash = "sha256:" <> Kumbukumbu.content_hash(text)
 
     if label in ["timeline", "index"] or cites == [] or unpinned_identity?(label, cites),
       do: [hash | cites],

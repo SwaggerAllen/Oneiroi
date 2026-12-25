@@ -3,7 +3,7 @@ defmodule Oneiroi.Kumbukumbu.Letters.ReactsRouter do
   use Oneiroi.Router,
     aggregate: "Oneiroi.Kumbukumbu.Letters.ReactsLedger",
     prefix: "reacts-",
-    commands: "Oneiroi.Kumbukumbu.Commands",
+    commands: "Oneiroi.Kumbukumbu.Conversation.Commands",
     dispatching: ~w(React TellReacts)
 
   alias Oneiroi.Kumbukumbu.Error

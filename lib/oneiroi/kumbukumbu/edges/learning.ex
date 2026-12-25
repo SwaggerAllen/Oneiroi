@@ -31,8 +31,7 @@ defmodule Oneiroi.Kumbukumbu.Edges.Learning do
   Citation hops are on a path and never ticked; a path missing (a
   reached return with no recorded path) ticks nothing.
   """
-
-  alias Oneiroi.Kumbukumbu.Edges
+  alias Oneiroi.Kumbukumbu.Edges.Weights
 
   @type step :: String.t()
   @type turn :: %{
@@ -154,11 +153,11 @@ defmodule Oneiroi.Kumbukumbu.Edges.Learning do
     end)
   end
 
-  defp apply_step("co-use", w, n), do: Edges.bump(w || 0.0, n.d)
+  defp apply_step("co-use", w, n), do: Weights.bump(w || 0.0, n.d)
   defp apply_step("turn", nil, n), do: n.a
   defp apply_step("turn", w, _n), do: w
   defp apply_step(_step, nil, _n), do: nil
   defp apply_step("tick", w, n), do: w * n.r
-  defp apply_step("bonus", w, n), do: Edges.bump(w, n.b)
-  defp apply_step("charge", w, n), do: Edges.bump(w, -n.e)
+  defp apply_step("bonus", w, n), do: Weights.bump(w, n.b)
+  defp apply_step("charge", w, n), do: Weights.bump(w, -n.e)
 end

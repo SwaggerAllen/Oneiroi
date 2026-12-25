@@ -1,9 +1,9 @@
 ---
 paths:
+  - lib/oneiroi/kumbukumbu/search/service.ex
   - lib/oneiroi/kumbukumbu/search.ex
   - lib/oneiroi/kumbukumbu/search/passages.ex
   - lib/oneiroi/kumbukumbu/search/passage_worker.ex
-  - lib/oneiroi/kumbukumbu/passage_worker.ex
   - lib/oneiroi/kumbukumbu/search/nearest_diagnostic.ex
   - priv/repo/migrations/20261104000010_kumbukumbu_passage.exs
   - priv/repo/migrations/20261204040000_kumbukumbu_message_embedded_at.exs
@@ -58,4 +58,4 @@ Its tables: `kumbukumbu_passage` and `kumbukumbu_vector`.
 
 What its code calls, as its nested boundary declares it.
 
-Boundary deps, as `lib/oneiroi/kumbukumbu/search.ex` declares them: agathos-daimon, kumbukumbu, kumbukumbu/conversations, kumbukumbu/memory, kumbukumbu/retrieval, nisaba.
+Boundary deps, as `lib/oneiroi/kumbukumbu/search.ex` declares them: agathos-daimon, kumbukumbu/conversations, kumbukumbu/error, kumbukumbu/memory, kumbukumbu/retrieval, kumbukumbu/store, nisaba.

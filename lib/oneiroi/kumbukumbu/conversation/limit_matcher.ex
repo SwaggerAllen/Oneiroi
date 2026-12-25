@@ -1,4 +1,4 @@
-defmodule Oneiroi.Kumbukumbu.Coders.LimitMatcher do
+defmodule Oneiroi.Kumbukumbu.Conversation.LimitMatcher do
   @moduledoc """
   Whether a failed model request's error is a runtime's usage limit
   (kumbukumbu#171), read against the fixture recorded from a real limit

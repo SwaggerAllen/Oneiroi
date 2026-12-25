@@ -10,7 +10,6 @@ defmodule Oneiroi.Seshat.Citations.RecordTargets do
 
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
   alias Oneiroi.Ref
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Citations.HouseholdPort
@@ -121,13 +120,13 @@ defmodule Oneiroi.Seshat.Citations.RecordTargets do
     positions = if wanted.("position") == [], do: [], else: Oneiroi.Eunomia.positions(id)
 
     origins =
-      CommonRecall.labels(
+      Kumbukumbu.common_recall_labels(
         id,
         Enum.map(journal, & &1.turn_ref) ++
           Enum.map(letters, & &1.turn_ref) ++ Enum.map(positions, & &1.turn_ref)
       )
 
-    ranges = CommonRecall.scene_labels(id, scenes)
+    ranges = Kumbukumbu.common_recall_scene_labels(id, scenes)
 
     found =
       Map.merge(
@@ -276,7 +275,7 @@ defmodule Oneiroi.Seshat.Citations.RecordTargets do
 
   defp bookmarks_metadata(id, numbers) do
     rows = Kumbukumbu.bookmark_identities(id, numbers)
-    anchors = CommonRecall.labels(id, for(b <- rows, not b.private, do: b.anchor_ref))
+    anchors = Kumbukumbu.common_recall_labels(id, for(b <- rows, not b.private, do: b.anchor_ref))
 
     # A bookmark's own kept labels only where its anchor turn says nothing.
     kept =
@@ -351,7 +350,7 @@ defmodule Oneiroi.Seshat.Citations.RecordTargets do
          [_ | _] <- Enum.filter(messages, &(&1.session_key == session)) do
       %{
         target: "transcript/#{session}/#{turn}",
-        labels: CommonRecall.labels(id, [turn])[turn],
+        labels: Kumbukumbu.common_recall_labels(id, [turn])[turn],
         revision: turn
       }
     else
@@ -364,7 +363,7 @@ defmodule Oneiroi.Seshat.Citations.RecordTargets do
 
     if position do
       %{
-        labels: CommonRecall.labels(id, [position.turn_ref])[position.turn_ref],
+        labels: Kumbukumbu.common_recall_labels(id, [position.turn_ref])[position.turn_ref],
         revision: to_string(position.taken_at)
       }
     end
@@ -448,7 +447,7 @@ defmodule Oneiroi.Seshat.Citations.RecordTargets do
   defp day_rows("scenes", day), do: Tables.scenes(day)
 
   defp row_labels(id, "scenes", s),
-    do: CommonRecall.scene_labels(id, [s])[{s.from_turn, s.to_turn}]
+    do: Kumbukumbu.common_recall_scene_labels(id, [s])[{s.from_turn, s.to_turn}]
 
   defp row_labels(id, "journal", r), do: inherited(id, r.labels, r.turn_ref)
 
@@ -456,7 +455,7 @@ defmodule Oneiroi.Seshat.Citations.RecordTargets do
   defp inherited(_id, nil, _), do: []
 
   defp inherited(id, labels, turn),
-    do: Enum.uniq(labels ++ List.wrap(CommonRecall.labels(id, [turn])[turn]))
+    do: Enum.uniq(labels ++ List.wrap(Kumbukumbu.common_recall_labels(id, [turn])[turn]))
 
   defp numbered(id, "letter", n) do
     case Kumbukumbu.letter(id, n) do
@@ -493,7 +492,7 @@ defmodule Oneiroi.Seshat.Citations.RecordTargets do
       {:ok, b, _} ->
         bookmark_metadata(
           b,
-          CommonRecall.labels(id, [b.anchor_ref]),
+          Kumbukumbu.common_recall_labels(id, [b.anchor_ref]),
           Kumbukumbu.bookmark_labels(id, [n])
         )
 

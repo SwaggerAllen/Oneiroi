@@ -14,7 +14,6 @@ defmodule Oneiroi.Kumbukumbu.Conversations.ToolCalls do
 
   import Ecto.Query, only: [from: 2]
 
-  alias Oneiroi.Kumbukumbu.Conversations.ContextTexts
   alias Oneiroi.Kumbukumbu.Store
 
   alias Oneiroi.Kumbukumbu.Store.{
@@ -136,7 +135,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.ToolCalls do
         )
 
       digests = records |> Enum.flat_map(&digests(&1.record)) |> Enum.uniq()
-      texts = if digests == [], do: %{}, else: ContextTexts.fetch(Repo, rid, digests)
+      texts = if digests == [], do: %{}, else: Store.context_texts_fetch(Repo, rid, digests)
 
       lines =
         Repo.all(

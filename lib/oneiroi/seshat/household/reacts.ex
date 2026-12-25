@@ -23,7 +23,7 @@ defmodule Oneiroi.Seshat.Household.Reacts do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
   alias Oneiroi.Gaia
-  alias Oneiroi.Kumbukumbu.Letters.ReactRules
+  alias Oneiroi.Kumbukumbu
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Commands
@@ -47,7 +47,7 @@ defmodule Oneiroi.Seshat.Household.Reacts do
            Workspace.files_thread_path(to_string(thread_name || "")) ||
              Workspace.files_no_thread(thread_name),
          {:ok, post} <- post_of(post),
-         {:ok, glyph} <- ReactRules.validate(glyph),
+         {:ok, glyph} <- Kumbukumbu.react_rules_validate(glyph),
          {:ok, _view} <- Workspace.core_provision_for_write(w) do
       by = Workspace.core_author(w, actor)
 
@@ -221,7 +221,9 @@ defmodule Oneiroi.Seshat.Household.Reacts do
   # the thread renders it whole again.
   defp render(view, w, thread, t, by) do
     path = Path.join(thread, @sidecar)
-    body = ReactRules.sidecar(t.trunk.meta["title"] || thread, thread_reacts(w.id, thread))
+
+    body =
+      Kumbukumbu.react_rules_sidecar(t.trunk.meta["title"] || thread, thread_reacts(w.id, thread))
 
     if Workspace.files_file(view, path) == body do
       :ok

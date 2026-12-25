@@ -207,4 +207,4 @@ Its tables: `kumbukumbu_house_letter`, `kumbukumbu_thread_reply` and `kumbukumbu
 
 What its code calls, as its nested boundary declares it.
 
-Boundary deps, as `lib/oneiroi/kumbukumbu/letters.ex` declares them: kumbukumbu.
+Boundary deps, as `lib/oneiroi/kumbukumbu/letters.ex` declares them: kumbukumbu/conversation, kumbukumbu/error, kumbukumbu/events, kumbukumbu/store.

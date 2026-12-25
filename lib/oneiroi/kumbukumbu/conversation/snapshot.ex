@@ -1,4 +1,4 @@
-defmodule Oneiroi.Kumbukumbu.ConversationSnapshot do
+defmodule Oneiroi.Kumbukumbu.Conversation.Snapshot do
   @moduledoc """
   The conversation aggregate's state as a snapshot (kumbukumbu#172),
   written through Commanded's JSON serializer every `snapshot_every`
@@ -62,9 +62,9 @@ end
 
 defimpl Jason.Encoder, for: Oneiroi.Kumbukumbu.Conversation do
   def encode(s, opts),
-    do: s |> Oneiroi.Kumbukumbu.ConversationSnapshot.dump() |> Jason.Encode.map(opts)
+    do: s |> Oneiroi.Kumbukumbu.Conversation.Snapshot.dump() |> Jason.Encode.map(opts)
 end
 
 defimpl Commanded.Serialization.JsonDecoder, for: Oneiroi.Kumbukumbu.Conversation do
-  def decode(s), do: Oneiroi.Kumbukumbu.ConversationSnapshot.load(s)
+  def decode(s), do: Oneiroi.Kumbukumbu.Conversation.Snapshot.load(s)
 end

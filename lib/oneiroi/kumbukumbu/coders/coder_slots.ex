@@ -11,10 +11,10 @@ defmodule Oneiroi.Kumbukumbu.Coders.CoderSlots do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Kumbukumbu.Conversation
   alias Oneiroi.Kumbukumbu.Error
-  alias Oneiroi.Kumbukumbu.MemoryCommands
-  alias Oneiroi.Kumbukumbu.MemoryRouter
+  alias Oneiroi.Kumbukumbu.MemoryStream
+  alias Oneiroi.Kumbukumbu.MemoryStream.Commands, as: MemoryCommands
+  alias Oneiroi.Kumbukumbu.Sessions
   alias Oneiroi.Kumbukumbu.Store.{CoderSlot, Session, Wake}
   alias Oneiroi.Repo
   alias Oneiroi.Scope
@@ -106,7 +106,7 @@ defmodule Oneiroi.Kumbukumbu.Coders.CoderSlots do
       resident_id
       |> session(key)
       |> case do
-        %Session{} = session -> Conversation.title(session)
+        %Session{} = session -> Sessions.title(session)
         nil -> key
       end
       |> String.replace(
@@ -308,6 +308,6 @@ defmodule Oneiroi.Kumbukumbu.Coders.CoderSlots do
   end
 
   defp dispatch(command) do
-    with {:ok, _} <- MemoryRouter.dispatch_sited(command), do: :ok
+    with {:ok, _} <- MemoryStream.dispatch_sited(command), do: :ok
   end
 end

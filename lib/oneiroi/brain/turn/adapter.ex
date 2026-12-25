@@ -44,7 +44,6 @@ defmodule Oneiroi.Brain.Turn.Adapter do
 
   alias Oneiroi.Brain.Turn.Assembly
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Conversations
   alias Oneiroi.Nisaba.Prompt
   alias Oneiroi.Seshat
 
@@ -310,7 +309,7 @@ defmodule Oneiroi.Brain.Turn.Adapter do
          label: "delegation_lease",
          tokens: Plugins.tokens(text),
          chars: String.length(text),
-         digest: Conversations.hash(text),
+         digest: Kumbukumbu.content_hash(text),
          reason:
            "this turn's delegation lease, which her primary coder's delegations register under (kumbukumbu#170); its words are not kept"
        }

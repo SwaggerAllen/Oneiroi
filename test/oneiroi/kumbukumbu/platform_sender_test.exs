@@ -12,8 +12,8 @@ defmodule Oneiroi.Kumbukumbu.PlatformSenderTest do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.MemoryCommands, as: Commands
-  alias Oneiroi.Kumbukumbu.MemoryRouter
+  alias Oneiroi.Kumbukumbu.MemoryStream.Commands, as: Commands
+  alias Oneiroi.Kumbukumbu.MemoryStream.Router, as: MemoryRouter
   alias Oneiroi.Kvasir.Letters, as: Custody
   alias Oneiroi.Sunna.Work.Title
 

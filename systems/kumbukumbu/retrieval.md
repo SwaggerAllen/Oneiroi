@@ -407,4 +407,4 @@ processor, and no prose claim replaces a case.
 
 What its code calls, as its nested boundary declares it.
 
-Boundary deps, as `lib/oneiroi/kumbukumbu/retrieval.ex` declares them: agathos-daimon, kumbukumbu, kumbukumbu/audience, kumbukumbu/edges, nisaba.
+Boundary deps, as `lib/oneiroi/kumbukumbu/retrieval.ex` declares them: agathos-daimon, kumbukumbu/audience, kumbukumbu/edges, kumbukumbu/error, kumbukumbu/store, nisaba.

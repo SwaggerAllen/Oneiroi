@@ -17,6 +17,8 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Events.TurnClosed
+  alias Oneiroi.Kumbukumbu.MemoryStream.Commands, as: MemoryCommands
+  alias Oneiroi.Kumbukumbu.MemoryStream.Router, as: MemoryRouter
   alias Oneiroi.Nisaba.Prompt
   alias Oneiroi.Repo
   alias Oneiroi.Scope
@@ -343,15 +345,17 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
 
     # Stepless coder mail predates the current send edge's step requirement.
     assert {:ok, [%{number: stepless}]} =
-             Kumbukumbu.MemoryRouter.dispatch_sited(%Kumbukumbu.MemoryCommands.SendHouseLetter{
-               id: ctx.id,
-               actor: Actor.platform(),
-               at: Clock.now(),
-               from: "Oneiroi",
-               to: "coder",
-               to_session: b,
-               text: "Legacy letter"
-             })
+             Kumbukumbu.MemoryStream.Router.dispatch_sited(
+               %Kumbukumbu.MemoryStream.Commands.SendHouseLetter{
+                 id: ctx.id,
+                 actor: Actor.platform(),
+                 at: Clock.now(),
+                 from: "Oneiroi",
+                 to: "coder",
+                 to_session: b,
+                 text: "Legacy letter"
+               }
+             )
 
     configure(%{{:kumbukumbu, :coder_sweep_port} => StalledSweep})
     first = open_conversation(ctx)

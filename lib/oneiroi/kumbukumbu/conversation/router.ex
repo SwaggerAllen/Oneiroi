@@ -1,9 +1,9 @@
-defmodule Oneiroi.Kumbukumbu.Router do
+defmodule Oneiroi.Kumbukumbu.Conversation.Router do
   @moduledoc "The conversation aggregate's router; strong consistency and the actor middleware come with `Oneiroi.Router`."
   use Oneiroi.Router,
     aggregate: "Oneiroi.Kumbukumbu.Conversation",
     prefix: "conversation-",
-    commands: "Oneiroi.Kumbukumbu.Commands",
+    commands: "Oneiroi.Kumbukumbu.Conversation.Commands",
     dispatching:
       ~w(OpenSession StartTurn OpenTurnSurface CaptureTurn RecordContext RecordDisclosureVerdict RecordToolCalls RecordRetrieval ClaimTurn CompactSession FailCapture ResolveCaptureFailure ShareSession TagDomain ThreadMessage CloseTurn EndSession ResumeSession StartDelegation EndDelegation RecordAttempts RecordPermission)
 

@@ -7,6 +7,7 @@ defmodule Oneiroi.Seshat.Journal.Scenes.Ranges do
   """
   import Ecto.Query, only: [from: 2]
 
+  alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Audience.SceneFacts
   alias Oneiroi.Repo
   alias Oneiroi.Scope
@@ -41,7 +42,7 @@ defmodule Oneiroi.Seshat.Journal.Scenes.Ranges do
         )
       )
     end)
-    |> Enum.map(&SceneFacts.range(resident, &1))
+    |> Enum.map(&Kumbukumbu.scene_facts_range(resident, &1))
   end
 
   @doc "The next page of ranges after `cursor` (`[day, number]`, or nil for the first)."
@@ -61,7 +62,7 @@ defmodule Oneiroi.Seshat.Journal.Scenes.Ranges do
       end
 
     rows = Scope.resident(resident, fn -> Repo.all(from(s in query, limit: ^limit)) end)
-    ranges = Enum.map(rows, &SceneFacts.range(resident, &1))
+    ranges = Enum.map(rows, &Kumbukumbu.scene_facts_range(resident, &1))
 
     case List.last(rows) do
       %Scene{day: day, number: number} when length(rows) == limit -> {ranges, [day, number]}

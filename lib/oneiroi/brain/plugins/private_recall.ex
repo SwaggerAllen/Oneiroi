@@ -4,19 +4,18 @@ defmodule Oneiroi.Brain.Plugins.PrivateRecall do
   protected delivery contract. Live turns and previews have no entry here.
   """
   alias Oneiroi.Config
-  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
-  alias Oneiroi.Kumbukumbu.Retrieval.ProtectedRecall
+  alias Oneiroi.Kumbukumbu
 
   def deliver(actor, %{mode: :local_fixture, envelope: :protected} = ctx, agreement, load) do
     if actor.kind == :resident and actor.id == ctx.resident_id do
-      limits = CommonRecall.limits()
+      limits = Kumbukumbu.common_recall_limits()
 
       budget = %{
         lines: Config.fetch!(:brain, :resident_private_memory_lines),
         tokens: min(ctx.remaining, Config.fetch!(:brain, :resident_private_memory_tokens))
       }
 
-      ProtectedRecall.local(actor, ctx, agreement, load, %{limits | ranked: budget})
+      Kumbukumbu.protected_recall_local(actor, ctx, agreement, load, %{limits | ranked: budget})
     else
       :unavailable
     end

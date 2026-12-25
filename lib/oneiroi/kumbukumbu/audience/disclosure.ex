@@ -39,10 +39,10 @@ defmodule Oneiroi.Kumbukumbu.Audience.Disclosure do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
-  alias Oneiroi.Kumbukumbu.Commands
   alias Oneiroi.Kumbukumbu.Conversation
+  alias Oneiroi.Kumbukumbu.Conversation.Commands
   alias Oneiroi.Kumbukumbu.Error
-  alias Oneiroi.Kumbukumbu.Router
+  alias Oneiroi.Kumbukumbu.Sessions
 
   @reviewable [:not_allowed, :no_policy, :unclassified]
 
@@ -280,7 +280,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.Disclosure do
         Map.merge(attrs, %{
           actor: actor,
           at: Clock.now(),
-          id: Conversation.stream(resident_id, key),
+          id: Sessions.stream(resident_id, key),
           note: "the disclosure judge's verdict: #{attrs.verdict}",
           resident_id: resident_id,
           session_key: key,
@@ -288,7 +288,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.Disclosure do
         })
       )
 
-    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
+    with {:ok, _} <- Conversation.dispatch_sited(command), do: :ok
   end
 
   defp answer(%{verdict: :clean}, decision, _refused), do: {:ok, decision}

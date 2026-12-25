@@ -18,9 +18,6 @@ defmodule Oneiroi.Brain.Bookmarks.Traversal do
   alias Oneiroi.Brain.Toolkit.Spec
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Readback
-  alias Oneiroi.Kumbukumbu.Traversal
-
   @tool "memory_traverse"
 
   @doc "The specs of its tools (brain#136)."
@@ -52,10 +49,10 @@ defmodule Oneiroi.Brain.Bookmarks.Traversal do
   def deliver(args, turn) do
     case which(args) do
       {:ok, :expression, text} ->
-        answer(Traversal.run(turn.resident_id, text, ctx(turn)), turn, 0)
+        answer(Kumbukumbu.traversal_run(turn.resident_id, text, ctx(turn)), turn, 0)
 
       {:ok, :continue, n} ->
-        answer(Traversal.continue(turn.resident_id, n, ctx(turn)), turn, 0)
+        answer(Kumbukumbu.traversal_continue(turn.resident_id, n, ctx(turn)), turn, 0)
 
       {:ok, :run, n, from} ->
         page(turn, n, from)
@@ -138,7 +135,7 @@ defmodule Oneiroi.Brain.Bookmarks.Traversal do
   end
 
   defp page(turn, n, from) do
-    case Traversal.get(turn.resident_id, n) do
+    case Kumbukumbu.traversal_get(turn.resident_id, n) do
       nil ->
         "Not done: no run #{n} of yours: a traversal's answer names its run."
 
@@ -146,7 +143,7 @@ defmodule Oneiroi.Brain.Bookmarks.Traversal do
         "Not done: run #{n} was refused before it ran (#{reason}); it has no answer to read."
 
       row ->
-        view = Traversal.her_view(row)
+        view = Kumbukumbu.traversal_her_view(row)
         bounded(turn, n, view, from)
     end
   end
@@ -157,7 +154,7 @@ defmodule Oneiroi.Brain.Bookmarks.Traversal do
     bound = Config.fetch!(:brain, :tool_result_chars)
     from = if from == 0, do: nil, else: from
     page = Toolkit.page_answer_window(@tool, [{"run", n}], text, from, bound)
-    slug = Traversal.slug(turn.resident_id)
+    slug = Kumbukumbu.traversal_slug(turn.resident_id)
 
     records =
       lines
@@ -190,17 +187,17 @@ defmodule Oneiroi.Brain.Bookmarks.Traversal do
   # What it returned joins her turn's reads, as a direct read's does
   # (kumbukumbu#80, #84, #152).
   defp note_reads(turn, view) do
-    slug = Traversal.slug(turn.resident_id)
+    slug = Kumbukumbu.traversal_slug(turn.resident_id)
     cits = returned(view)
     docs = MapSet.new(view.documents)
 
     inputs =
       turn.resident_id
-      |> Readback.inputs(slug, cits)
+      |> Kumbukumbu.readback_inputs(slug, cits)
       |> Enum.map(fn i ->
         text =
           if MapSet.member?(docs, i.id),
-            do: Readback.document(turn.resident_id, slug, i.id),
+            do: Kumbukumbu.readback_document(turn.resident_id, slug, i.id),
             else: i.id
 
         Map.put(i, :text, text || i.id)
@@ -228,7 +225,7 @@ defmodule Oneiroi.Brain.Bookmarks.Traversal do
     do: Toolkit.delivery_join(Enum.map(render_lines(turn, n, view), &line_body/1), "\n")
 
   defp render_lines(turn, n, view) do
-    slug = Traversal.slug(turn.resident_id)
+    slug = Kumbukumbu.traversal_slug(turn.resident_id)
     total = length(returned(view))
     run = if n, do: " · run: #{n}", else: ""
 
@@ -251,7 +248,7 @@ defmodule Oneiroi.Brain.Bookmarks.Traversal do
 
     documents =
       Enum.flat_map(view.documents, fn c ->
-        words = Readback.document(turn.resident_id, slug, c) || "(no longer opens)"
+        words = Kumbukumbu.readback_document(turn.resident_id, slug, c) || "(no longer opens)"
         ["", {"=== #{c} ===", c}, returned_unit(slug, c, words, %{run: n})]
       end)
 

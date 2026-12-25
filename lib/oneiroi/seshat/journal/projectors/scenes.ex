@@ -10,6 +10,7 @@ defmodule Oneiroi.Seshat.Journal.Projectors.Scenes do
 
   alias Ecto.Multi
   alias Oneiroi.Derived
+  alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Audience.SceneFacts
   alias Oneiroi.Seshat.Events
   alias Oneiroi.Seshat.Store.Scene
@@ -41,7 +42,7 @@ defmodule Oneiroi.Seshat.Journal.Projectors.Scenes do
       conflict_target: [:resident_id, :day, :number]
     )
     |> open_day(e)
-    |> Derived.step(SceneFacts, SceneFacts.range(e.id, e), metadata)
+    |> Derived.step(SceneFacts, Kumbukumbu.scene_facts_range(e.id, e), metadata)
   end)
 
   fold(%Events.SceneSummaryCorrected{} = e, metadata, fn multi ->
@@ -64,7 +65,7 @@ defmodule Oneiroi.Seshat.Journal.Projectors.Scenes do
       conflict_target: [:resident_id, :day, :number]
     )
     |> open_day(e)
-    |> Derived.step(SceneFacts, SceneFacts.range(e.id, e), metadata)
+    |> Derived.step(SceneFacts, Kumbukumbu.scene_facts_range(e.id, e), metadata)
   end)
 
   fold(%Events.SceneCorrected{} = e, metadata, fn multi ->
@@ -86,7 +87,7 @@ defmodule Oneiroi.Seshat.Journal.Projectors.Scenes do
     |> Derived.step(
       SceneFacts,
       fn
-        %{corrected: %Scene{} = row} -> SceneFacts.range(e.id, row)
+        %{corrected: %Scene{} = row} -> Kumbukumbu.scene_facts_range(e.id, row)
         _none -> nil
       end,
       metadata

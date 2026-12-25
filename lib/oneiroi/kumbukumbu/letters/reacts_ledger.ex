@@ -6,7 +6,7 @@ defmodule Oneiroi.Kumbukumbu.Letters.ReactsLedger do
   recorded with the turn that told them; hers he sees in the chat.
   """
 
-  alias Oneiroi.Kumbukumbu.Commands
+  alias Oneiroi.Kumbukumbu.Conversation.Commands
   alias Oneiroi.Kumbukumbu.Error
   alias Oneiroi.Kumbukumbu.Events
 
