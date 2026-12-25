@@ -926,10 +926,7 @@ defmodule Oneiroi.Apsu.Policies.Docs do
   # those decisions and removes this floor.
   # Raised past the numbers the open transfers #379 and #380 take, so they
   # land under the rule they were written to.
-  @floors %{
-    "janus" => 154,
-    "seshat" => 194
-  }
+  @floors %{}
 
   @doc "The pointer rule's per-system floors (apsu#77)."
   @spec floors() :: %{String.t() => non_neg_integer()}
