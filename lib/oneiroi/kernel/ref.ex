@@ -278,6 +278,14 @@ defmodule Oneiroi.Ref do
   @spec document_path(String.t(), String.t() | Date.t()) :: String.t()
   defdelegate document_path(kind, ref), to: Grammar
 
+  @doc """
+  Where one citation is expected, a bare `#<n>` refused as ambiguous
+  with the forms to write instead (apsu#92), or `:ok`
+  (`Grammar.ambiguous_number/1`).
+  """
+  @spec ambiguous_number(term()) :: :ok | {:ambiguous, String.t()}
+  defdelegate ambiguous_number(text), to: Grammar
+
   @doc "The decision documents a short form may name, `{dir, name}`, at the grammar's version (apsu#70)."
   @spec decision_documents() :: [{String.t(), String.t()}]
   defdelegate decision_documents, to: Grammar

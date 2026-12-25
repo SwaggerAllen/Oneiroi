@@ -297,6 +297,12 @@ defmodule Oneiroi.Seshat.Household.Reading do
     with {:ok, {:succession, id}} <- cited_succession(actor, name), do: {:ok, id}
   end
 
+  # A house task's short form, `T<n>` (apsu#92): the reader's own house,
+  # with its name for the label.
+  def cited_space(%Actor{} = actor, :own_house) do
+    with {:ok, %Workspace{id: id} = w} <- Core.workspace(actor), do: {:ok, id, w.slug}
+  end
+
   def cited_space(%Actor{} = actor, {:house, house}) do
     with {:ok, %Workspace{id: mine}} <- Core.workspace(actor) do
       case Gaia.household_by_slug(house) do

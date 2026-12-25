@@ -19,6 +19,7 @@ defmodule Oneiroi.Seshat.RecordCiters do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Ref
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Binding
   alias Oneiroi.Seshat.BindingScopes
@@ -63,7 +64,8 @@ defmodule Oneiroi.Seshat.RecordCiters do
   def attach(resident_id, record_kind, record_id, citation, %Actor{} = actor, note) do
     record_id = to_string(record_id)
 
-    with :ok <- attachable(record_kind),
+    with :ok <- not_ambiguous(citation),
+         :ok <- attachable(record_kind),
          :ok <- hers(resident_id, actor),
          :ok <- why(note),
          :ok <- there(resident_id, record_kind, record_id, actor),
@@ -273,6 +275,22 @@ defmodule Oneiroi.Seshat.RecordCiters do
     else
       _absent ->
         {:error, Error.new(:seshat_attach_refused, :seshat_attach_no_record, kind: kind, id: id)}
+    end
+  end
+
+  # A bare `#<n>` is refused as ambiguous, never guessed (apsu#92), before
+  # anything else is asked of it.
+  defp not_ambiguous(citation) do
+    case Ref.ambiguous_number(citation) do
+      :ok ->
+        :ok
+
+      {:ambiguous, words} ->
+        {:error,
+         Error.new(:seshat_attach_refused, :seshat_attach_ambiguous_number,
+           citation: String.trim(citation),
+           words: words
+         )}
     end
   end
 

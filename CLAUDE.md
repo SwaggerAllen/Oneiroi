@@ -12,11 +12,20 @@ Design source of truth: `design/oneiroi-spec.md` (cited as *spec §n*).
 Build sequencing: `design/p0-plan.md`. Coding rules with their reasons:
 `design/conventions.md` (*conventions §n*): read it before writing
 code; every rule carries the failure it prevents. Architecture:
-`systems/*.md`, one doc per system, filed under the system's name
-rather than its function (`design/names.md` maps the two: Gaia is
-identity, Sima Qian is records), each opening with the name's story and
-carrying a file map; the reason behind each numbered rule is in the
-`.reasons.md` sibling.
+`systems/`, one doc per system, `systems/<name>.md`, filed under the
+system's name rather than its function (`design/names.md` maps the
+two: Gaia is identity, Sima Qian is records), each opening with the
+name's story and carrying a file map; the reason behind each numbered
+rule is in the `.reasons.md` sibling. A large system is split
+(apsu#91): its top file, `systems/<name>.md`, holds the name's story,
+what the system is for, its system-wide rules, the file map of what no
+subsystem owns and a rendered list of its subsystems; each subsystem
+file, `systems/<name>/<subsystem>.md` with its own `.reasons.md`,
+holds that part's file map, one-line `scope:`, Owns, decisions and
+Depends on. A change inside a subsystem edits only its file; the top
+file changes only when a subsystem is added, removed or renamed, a
+scope changes, or a system-wide rule changes. Systems below about
+100 KB stay single files.
 
 ## Docs move with the code
 
@@ -27,8 +36,9 @@ changes the work makes: each one added, amended, superseded or retired,
 with why. A contradiction between the spec, a decision, a reason and the
 code is raised before building, never settled silently in the code. The
 PR description leads with that list of decision changes. Read a decision
-and its neighbours with `mix oneiroi.decision <system>` (the index) and
-`mix oneiroi.decision <system>#<n> [--chain]` (its text, reason, what it
+and its neighbours with `mix oneiroi.decision <system>` (the index, with
+a split system's subsystems; `<system>/<subsystem>` for one of them) and
+`mix oneiroi.decision <system>#<n> [--chain]` (or `<system>/<subsystem>#<n>`) (its text, reason, what it
 changes, what changes it, what cites it and the code citing it; apsu#56)
 instead of loading whole docs, and find one whose number you don't know
 with `mix oneiroi.decision search <words...> [--system <name>]` (apsu#76).
@@ -98,9 +108,10 @@ does, in the same PR:
   something the code contradicts. Built work goes straight into the
   spec. Proposals are the resident's, written in her design folder and
   applied from there; an agent never files a proposal for work it built.
-- **The system docs** (`systems/<name>.md` and `.reasons.md`): a
-  numbered decision for each rule the change adds or changes, with its
-  reason in the sibling file; the Owns list, the `paths:` front matter
+- **The system docs** (`systems/<name>.md` and `.reasons.md`, or for
+  a split system the subsystem file that holds the rule and its
+  sibling, apsu#91): a numbered decision for each rule the change adds
+  or changes, with its reason in the sibling file; the Owns list, the `paths:` front matter
   and the settings named where they changed. Numbers are never reused;
   a superseded or retired decision is a pointer to what replaced it, or
   to what retired it (apsu#77).
@@ -149,7 +160,15 @@ A decision is cited as `name#17`, no space (`kumbukumbu#48`, and
 `system:` or `screen:` in front when a name is both); a spec section as
 `spec §6.3`. Those are the two forms the pipeline's citation audit
 resolves (orchestration DESIGN §4); `kumbukumbu #48`, with the space, is
-read as prose and checked by nothing.
+read as prose and checked by nothing. A split system's subsystem
+decision is cited `<system>/<subsystem>#<n>`, unprefixed (apsu#91):
+inside a subsystem file a bare `#n` is that file's own, so a rule
+there cites its system's legacy and top-file decisions qualified
+(`sunna#80`), and a legacy id keeps its `<system>#n` form wherever it
+lives. New decisions go in the file of the part they govern: a
+subsystem's next number is its own file's, a system-wide rule's the
+top file's `<system>#` counter. A house task is cited `T<n>`; a bare
+`#n` is no citation (apsu#92).
 
 Before calling work done, read the diff against these three and fix
 what drifted, including drift the change only exposed. `mix

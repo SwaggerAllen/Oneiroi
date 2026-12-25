@@ -497,7 +497,12 @@ reported when it covers nothing, and the first set is:
   inventory, no state sections; amended in the same change that moves a
   boundary. Every heading and standing decision opens with an id, the
   reason lives in the `.reasons.md` sibling, and a rule is cited by id
-  (`system:kumbukumbu#4`), never by its wording.
+  (`system:kumbukumbu#4`), never by its wording. A large system is a
+  top file and subsystem files, `systems/<name>/<subsystem>.md`
+  (apsu#91), each its own namespace: a bare `#n` in a subsystem file is
+  that file's (`<name>/<subsystem>#<n>` elsewhere), a legacy decision
+  moved into one keeps its `<name>#n` id and is headed with it, and a
+  change inside a subsystem never edits the top file.
 - **A number in prose is a claim no later pass re-derives.** Enumerate
   wherever the members are nameable.
 - **Naming some of the sites a rule reaches makes the next pass treat the

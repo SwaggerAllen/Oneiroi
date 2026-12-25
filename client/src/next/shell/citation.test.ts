@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CODE_KINDS, DECISION_DOCUMENTS, GRAMMAR_VERSION, HOUSE_KINDS, QUEUE_KINDS, RECORD_KINDS, ROOT_KINDS, canonical, codeAddress, documentPath, exactRef, isServer, occurrences, parse, STORED, table } from './citation';
+import { CODE_KINDS, DECISION_DOCUMENTS, GRAMMAR_VERSION, HOUSE_KINDS, QUEUE_KINDS, RECORD_KINDS, ROOT_KINDS, ambiguousNumber, canonical, codeAddress, documentPath, exactRef, isServer, occurrences, parse, STORED, table } from './citation';
 
 interface Expected {
   string: string;
@@ -123,6 +123,24 @@ describe('the citation grammar (apsu#63, client#38)', () => {
     expect(isServer('home.example')).toBe(true);
     expect(isServer('home')).toBe(false);
     expect(isServer('Home.example')).toBe(false);
+  });
+
+  it("reads a subsystem's decision and a house task's short form (apsu#91, apsu#92)", () => {
+    // Spelled in two parts: the docs check resolves every decision citation in the tree, and sunna has no queue file yet.
+    const sub = ['sunna', 'queue'].join('/');
+    expect(parse(`${sub}#3`, kinds, opts)).toMatchObject({ form: 'code', kind: 'decision', ref: 'systems/sunna/queue/3', spelling: 'short_decision' });
+    expect(parse(`screen:${sub}#3`, kinds, opts)).toBeNull();
+    expect(parse('T9', kinds)).toMatchObject({ form: 'house', kind: 'task', ref: '9', scope: null, spelling: 'short_task' });
+    expect(parse('T9', kinds, { house: 'strut' })?.scope).toBe('house/strut');
+    expect(canonical(parse('T9', kinds)!, null)).toEqual({ ok: 'T9' });
+    for (const prose of ['T09', 'AT9', 'T9x', 'T9/2', '#9']) expect(parse(prose, kinds), prose).toBeNull();
+  });
+
+  it('refuses a bare number as ambiguous, naming the forms to write (apsu#92)', () => {
+    const words = ambiguousNumber(' #9 ');
+    expect(words).toContain('#9 is ambiguous');
+    for (const form of ['T9', 'PR #9', 'letter #9', 'sunna#9']) expect(words).toContain(form);
+    for (const other of ['T9', 'sunna#9', '#9a', '9', 'PR #9']) expect(ambiguousNumber(other), other).toBeNull();
   });
 
   it("gives a code citation its host's address", () => {

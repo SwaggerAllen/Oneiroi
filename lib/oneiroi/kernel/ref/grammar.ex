@@ -39,8 +39,20 @@ defmodule Oneiroi.Ref.Grammar do
     of decision documents (`decision_documents/0`): the names of the
     `systems/` and `screens/` documents. It has no scope form, is read
     with the repository the caller names (`pulls_repo`), and is stored
-    exactly as written. Prose shorthand (`2.18`, `54.8/q1`, `#2552`,
-    `task #66`) has no scope and kind, and is never a citation.
+    exactly as written. A subsystem's decision (apsu#91),
+    `<system>/<subsystem>#<n>`, unprefixed (`system:` in front is a
+    resident citation's shape), is the same form for a system that has a
+    `systems/` document: `systems/<system>/<subsystem>/<n>`. Prose
+    shorthand (`2.18`, `54.8/q1`, `#2552`, `task #66`) has no scope and
+    kind, and is never a citation.
+  - **A house task's short form** (apsu#92). `T<n>`, a capital `T` and a
+    positive number with no leading zero standing alone, is task `<n>` of
+    the reader's own house queue: kind `task`, ref `<n>`, its house the
+    one the caller names (`house`) or, unnamed, the reader's own at
+    resolution. Stored exactly as written, never pinned.
+  - **A bare number is no citation** (apsu#92). Where one citation is
+    expected, a bare `#<n>` is refused as ambiguous, never guessed:
+    `ambiguous_number/1` names it and the forms to write instead.
   - **Pins and anchors.** A pin is 7 to 40 hex characters; anything
     else after the ref's `@` is a malformed pin, never unpinned. A pin
     on a record (a transcript among them) is malformed too.
@@ -60,7 +72,7 @@ defmodule Oneiroi.Ref.Grammar do
   A leaf, like `Oneiroi.Ref`: it names no module outside itself.
   """
 
-  @version 4
+  @version 5
 
   # A house's and a succession's shelf (thread, doc) and its queue's
   # targets (sunna#223).
@@ -102,8 +114,15 @@ defmodule Oneiroi.Ref.Grammar do
                       |> Enum.sort()
   @short Regex.compile!(
            "(?<![A-Za-z0-9_\\/.:#&@-])(?:(?<prefix>system|screen):)?" <>
-             "(?<name>[a-z][a-z0-9-]*[a-z0-9])#(?<n>[1-9][0-9]*)(?![A-Za-z0-9_])"
+             "(?<name>[a-z][a-z0-9-]*[a-z0-9])(?:\\/(?<sub>[a-z](?:[a-z0-9_-]*[a-z0-9])?))?" <>
+             "#(?<n>[1-9][0-9]*)(?![A-Za-z0-9_])"
          )
+  # A house task's short form (apsu#92): `T<n>` standing alone.
+  # A sentence's full stop or a colon may follow it; `T12.3`, `T12/3` and
+  # `T12-x` are no task.
+  @short_task ~r/(?<![A-Za-z0-9_\/.:#&@-])T(?<n>[1-9][0-9]*)(?![A-Za-z0-9_\/@-]|[.:][A-Za-z0-9])/
+  # A bare number given where one citation is expected (apsu#92).
+  @bare_number ~r/\A#[0-9]+\z/
   # Outside sources take a pin (seshat#151); every other record kind is a
   # record, and a pin on it is malformed (apsu#63).
   @pinnable_records ~w(web doc)
@@ -189,6 +208,28 @@ defmodule Oneiroi.Ref.Grammar do
   @spec decision_documents() :: [{String.t(), String.t()}]
   def decision_documents, do: @decision_documents
 
+  @doc """
+  Where one citation is expected and the whole text is a bare `#<n>`
+  (apsu#92): `{:ambiguous, words}`, the refusal naming the forms to
+  write instead, never a guess at which it meant; `:ok` for anything
+  else, which the caller reads as it always has.
+  """
+  @spec ambiguous_number(term()) :: :ok | {:ambiguous, String.t()}
+  def ambiguous_number(text) when is_binary(text) do
+    trimmed = String.trim(text)
+
+    if Regex.match?(@bare_number, trimmed) do
+      "#" <> n = trimmed
+
+      {:ambiguous,
+       "#{trimmed} is ambiguous: a bare number names nothing on its own. Write T#{n} for a house task, PR ##{n} for a pull request, letter ##{n} for a letter, or <system>##{n} for a decision (sunna##{n})"}
+    else
+      :ok
+    end
+  end
+
+  def ambiguous_number(_text), do: :ok
+
   @doc "Whether `ref` is an exact ref of `kind` (apsu#70); a kind with no rule of its own takes any."
   @spec exact_ref?(String.t(), String.t()) :: boolean()
   def exact_ref?(kind, ref)
@@ -255,7 +296,9 @@ defmodule Oneiroi.Ref.Grammar do
     taken = excluded ++ for([{at, len} | _] <- matched, do: {at, at + len})
 
     Enum.sort_by(
-      cited ++ addresses(text, code) ++ shorts(text, taken, opts) ++ sections(text, taken, opts),
+      cited ++
+        addresses(text, code) ++
+        shorts(text, taken, opts) ++ sections(text, taken, opts) ++ tasks(text, taken, opts),
       & &1.at
     )
   end
@@ -505,11 +548,11 @@ defmodule Oneiroi.Ref.Grammar do
   defp shorts(text, taken, opts) do
     repo = opts[:pulls_repo]
 
-    for [{at, len}, prefix, name, n] <- Regex.scan(@short, text, return: :index),
+    for [{at, len}, prefix, name, sub, n] <- Regex.scan(@short, text, return: :index),
         not inside?(at, taken),
-        dir = short_dir(group(text, prefix), group(text, name)),
+        dir = short_dir(group(text, prefix), group(text, name), group(text, sub)),
         is_binary(dir) do
-      ref = "#{dir}/#{group(text, name)}/#{group(text, n)}"
+      ref = "#{dir}/#{group(text, name)}/#{sub_part(group(text, sub))}#{group(text, n)}"
 
       %{
         string: binary_part(text, at, len),
@@ -523,6 +566,36 @@ defmodule Oneiroi.Ref.Grammar do
         anchor: nil,
         identity: repo && "#{repo}/#{ref}",
         spelling: :short_decision,
+        malformed: nil
+      }
+    end
+  end
+
+  defp sub_part(""), do: ""
+  defp sub_part(sub), do: sub <> "/"
+
+  # ---- a house task's short form (apsu#92) ----
+
+  # `T<n>` outside code, addresses and the citations already read: task
+  # `<n>` of the house the caller names, or of the reader's own house at
+  # resolution (scope nil), stored as written.
+  defp tasks(text, taken, opts) do
+    house = opts[:house]
+
+    for [{at, len}, n] <- Regex.scan(@short_task, text, return: :index),
+        not inside?(at, taken) do
+      %{
+        string: binary_part(text, at, len),
+        at: at,
+        form: :house,
+        scope: house && "house/" <> house,
+        server: nil,
+        kind: "task",
+        ref: group(text, n),
+        pin: nil,
+        anchor: nil,
+        identity: group(text, n),
+        spelling: :short_task,
         malformed: nil
       }
     end
@@ -559,10 +632,21 @@ defmodule Oneiroi.Ref.Grammar do
 
   # Which document a short form names: its prefix's, or the one directory
   # holding the name; a name both hold, unprefixed, is plain text.
-  defp short_dir("system", name), do: if({"systems", name} in @decision_documents, do: "systems")
-  defp short_dir("screen", name), do: if({"screens", name} in @decision_documents, do: "screens")
+  # A subsystem's decision (apsu#91) is a system's: its system has a
+  # `systems/` document, whatever the subsystem.
+  # Unprefixed: `system:<name>/<sub>#<n>` is a resident's citation's shape.
+  defp short_dir("", name, sub) when sub != "",
+    do: if({"systems", name} in @decision_documents, do: "systems")
 
-  defp short_dir("", name) do
+  defp short_dir(_prefix, _name, sub) when sub != "", do: nil
+
+  defp short_dir("system", name, ""),
+    do: if({"systems", name} in @decision_documents, do: "systems")
+
+  defp short_dir("screen", name, ""),
+    do: if({"screens", name} in @decision_documents, do: "screens")
+
+  defp short_dir("", name, "") do
     case for({dir, ^name} <- @decision_documents, do: dir) do
       [dir] -> dir
       _none_or_both -> nil
@@ -677,6 +761,8 @@ defmodule Oneiroi.Ref.Grammar do
   def canonical(%{spelling: :short_decision, string: string}, _server), do: {:ok, string}
   # A spec section's short form too (seshat#171).
   def canonical(%{spelling: :short_section, string: string}, _server), do: {:ok, string}
+  # A house task's short form too (apsu#92).
+  def canonical(%{spelling: :short_task, string: string}, _server), do: {:ok, string}
   def canonical(%{form: :code, scope: nil}, _server), do: {:refused, :no_repository}
 
   def canonical(%{form: :code} = o, _server),
