@@ -446,6 +446,120 @@ defmodule Oneiroi.Seshat.CitableTargetsTest do
     end)
   end
 
+  # ---- a split system (apsu#91) ----
+
+  # The subsystem's name, spelled in two parts: the `docs` check resolves
+  # every decision citation in the tree, and sunna has no queue file yet.
+  @sub "sunna/" <> "queue"
+
+  @split_top """
+  ---
+  paths:
+    - lib/oneiroi/sunna.ex
+  legacy: 4
+  ---
+  # Sunna
+
+  <!-- oneiroi:subsystems -->
+  - **queue**: The house queue. (`systems/sunna/queue.md`)
+  <!-- /oneiroi:subsystems -->
+
+  - **#1 The first rule.** Its words.
+  """
+
+  @split_queue """
+  ---
+  paths:
+    - lib/oneiroi/sunna/queue/**
+  scope: The house queue.
+  ---
+  # sunna/queue
+
+  ## #1 Owns
+
+  The queue.
+
+  - **sunna#4 A moved rule.** Moved words, citing sunna#1.
+  - **#2 A new rule of the queue.** Extends sunna#4.
+  """
+
+  @split_queue_reasons """
+  # sunna/queue: reasons
+
+  ## sunna#4
+  Because it moved with its reason.
+  """
+
+  test "a split system's legacy id resolves in its subsystem file, and a subsystem's own id in its file",
+       ctx do
+    Fake.content(nil, "systems/sunna.md", @split_top)
+    Fake.content(nil, "systems/sunna/queue.md", @split_queue)
+    Fake.content(nil, "systems/sunna/queue.reasons.md", @split_queue_reasons)
+
+    assert {:ok, %{label: label, content: content, opens: opens}} =
+             Seshat.follow(her(ctx.lily), "sunna#4", [])
+
+    assert label =~ "sunna#4 A moved rule."
+    assert content =~ "Moved words" and content =~ "Because it moved with its reason."
+    assert inspect(opens) =~ "systems/sunna/queue.md"
+
+    assert {:ok, %{label: own}} = Seshat.follow(her(ctx.lily), "#{@sub}#2", [])
+    assert own =~ "#{@sub}#2 A new rule of the queue."
+
+    assert {:ok, %{label: top}} = Seshat.follow(her(ctx.lily), "sunna#1", [])
+    assert top =~ "sunna#1 The first rule."
+
+    for missing <- ["#{@sub}#9", "sunna#" <> "99999", "sunna/" <> "nosuch#1"] do
+      assert {:unresolved, %{reason: :no_such_decision}} =
+               Seshat.follow(her(ctx.lily), missing, []),
+             missing
+    end
+  end
+
+  # ---- a house task's short form and a bare number (apsu#92) ----
+
+  test "T<n> follows as her house's task n; a bare #n is refused as ambiguous, naming the forms",
+       ctx do
+    n = open(ctx, [[step(ctx, "Draft")]])
+
+    assert {:ok, %{label: full}} = Seshat.follow(her(ctx.wren), "#{q(ctx)}:task/#{n}", [])
+    assert {:ok, %{label: ^full}} = Seshat.follow(her(ctx.wren), "T#{n}", [])
+
+    assert {:unresolved, %{reason: :no_such_task}} = Seshat.follow(her(ctx.wren), "T99999", [])
+
+    # Outside any house, the short form names no house.
+    stranger = Fixtures.resident!(Fixtures.account!())
+
+    assert {:unresolved, %{reason: :no_house}} =
+             Seshat.follow(%{id: stranger.id, slug: stranger.slug}, "T#{n}", [])
+
+    assert {:unresolved, %{reason: nil, words: words}} =
+             Seshat.follow(her(ctx.wren), " ##{n} ", [])
+
+    assert words =~ "##{n} is ambiguous"
+    for form <- ["T#{n}", "PR ##{n}", "letter ##{n}"], do: assert(words =~ form)
+
+    # Attached as a citation, a bare number is refused the same way.
+    assert {:error, %{site: :seshat_attach_ambiguous_number}} =
+             Seshat.attach_citation(
+               ctx.wren.id,
+               "bookmark",
+               "1",
+               "##{n}",
+               Actor.new(:resident, ctx.wren.id),
+               "why"
+             )
+  end
+
+  test "T<n> is stored as written and never refuses a write", ctx do
+    n = open(ctx, [[step(ctx, "Draft")]])
+
+    on_enforced(fn ->
+      text = "See T#{n} and T99999."
+      assert {:ok, %{text: ^text, rewrites: []}} = AtWrite.check(her(ctx.lily), text)
+    end)
+  end
+
   # ---- cited-by (seshat#168) ----
 
   test "a task's cited-by lists its own citers, then its steps and questions apart", ctx do

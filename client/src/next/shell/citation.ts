@@ -8,7 +8,7 @@
 // citation links) reads it here and keeps no pattern of its own.
 
 /** The grammar's version: a kind added in code changes it. */
-export const GRAMMAR_VERSION = 4;
+export const GRAMMAR_VERSION = 5;
 
 /** The record kinds (rows, not documents) a resident's citation names: the server's `Oneiroi.Ref.Kinds.citable/0`. */
 export const RECORD_KINDS: readonly string[] = ['bookmark', 'position', 'prediction', 'date', 'figure', 'transcript', 'habit', 'seed', 'noun', 'alias', 'observation', 'soul', 'commitment', 'web', 'doc', 'letter', 'self_letter', 'message', 'reply_draft'];
@@ -86,7 +86,7 @@ const isThreadReply = (kind: string, ref: string): boolean => kind === 'thread' 
 export const STORED: Table = table(RECORD_KINDS, 'any');
 
 export type Form = 'resident' | 'house' | 'succession' | 'code';
-export type Spelling = 'short' | 'canonical' | 'turn_anchor' | 'sequence' | 'legacy' | 'full' | 'address' | 'short_decision' | 'short_section';
+export type Spelling = 'short' | 'canonical' | 'turn_anchor' | 'sequence' | 'legacy' | 'full' | 'address' | 'short_decision' | 'short_section' | 'short_task';
 
 /** One occurrence: a distinct as-written string, with its parts and its count. */
 export interface Occurrence {
@@ -111,6 +111,8 @@ export interface Occurrence {
 export interface Options {
   /** The repository the legacy `github:pr/<n>` names, `owner/name` (BRAIN_PULLS_REPO, sunna#212). */
   pullsRepo?: string | null;
+  /** The house a task's short form `T<n>` names (apsu#92); without it the reader's own, at resolution. */
+  house?: string | null;
 }
 
 const BOUNDARY = '(?<![A-Za-z0-9\\/.:@_-])';
@@ -130,8 +132,13 @@ const ADDRESS = /(?<![A-Za-z0-9])(?:[a-zA-Z][a-zA-Z0-9+.-]*:\/\/|mailto:)\S+/g;
 const PULL_ADDRESS = /^https:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/pull\/(\d+)\/?/;
 const BLOB_ADDRESS = /^https:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/blob\/([0-9a-f]{7,40})\/([A-Za-z0-9_./-]*[A-Za-z0-9_-])(?:#(L\d+(?:-L\d+)?))?/;
 const COMMIT = /^[0-9a-f]{7,40}$/;
-// A decision's short form, `<name>#<n>` (apsu#70), with `system:` or `screen:` before a name that is both.
-const SHORT = /(?<![A-Za-z0-9_/.:#&@-])(?:(system|screen):)?([a-z][a-z0-9-]*[a-z0-9])#([1-9][0-9]*)(?![A-Za-z0-9_])/g;
+// A decision's short form, `<name>#<n>` (apsu#70), with `system:` or `screen:` before a name that is both,
+// and a subsystem's, `<system>/<subsystem>#<n>` (apsu#91).
+const SHORT = /(?<![A-Za-z0-9_/.:#&@-])(?:(system|screen):)?([a-z][a-z0-9-]*[a-z0-9])(?:\/([a-z](?:[a-z0-9_-]*[a-z0-9])?))?#([1-9][0-9]*)(?![A-Za-z0-9_])/g;
+// A house task's short form, `T<n>` standing alone (apsu#92).
+const SHORT_TASK = /(?<![A-Za-z0-9_/.:#&@-])T([1-9][0-9]*)(?![A-Za-z0-9_/@-]|[.:][A-Za-z0-9])/g;
+// A bare number where one citation is expected (apsu#92).
+const BARE_NUMBER = /^#[0-9]+$/;
 // The spec's section short form, `spec §<n>` (apsu#71): the docs check's own pattern.
 const SPEC_SECTION = /\bspec\s+§\s?(\d+(?:\.\d+)*)/g;
 const SPEC_DOCUMENT = 'design/oneiroi-spec';
@@ -168,7 +175,50 @@ function scan(text: string, t: Table, opts: Options): Omit<Occurrence, 'count'>[
     }
     out.push({ ...found, string: m[0], at, bare });
   }
-  return [...out, ...addresses(text, codeRanges(text)), ...shorts(text, taken, opts), ...sections(text, taken, opts)].sort((a, b) => a.at - b.at);
+  return [...out, ...addresses(text, codeRanges(text)), ...shorts(text, taken, opts), ...sections(text, taken, opts), ...tasks(text, taken, opts)].sort((a, b) => a.at - b.at);
+}
+
+// ---- a house task's short form (apsu#92) ----
+
+// `T<n>` outside code, addresses and the citations already read: task
+// `<n>` of the house `opts.house` names, or of the reader's own (scope
+// null), stored as written.
+function tasks(text: string, taken: [number, number][], opts: Options): Omit<Occurrence, 'count'>[] {
+  const house = opts.house || null;
+  const out: Omit<Occurrence, 'count'>[] = [];
+  for (const m of text.matchAll(SHORT_TASK)) {
+    const at = m.index ?? 0;
+    if (inside(at, taken)) continue;
+    out.push({
+      string: m[0],
+      bare: m[0],
+      at,
+      form: 'house',
+      scope: house && `house/${house}`,
+      server: null,
+      kind: 'task',
+      ref: m[1],
+      pin: null,
+      anchor: null,
+      identity: m[1],
+      spelling: 'short_task',
+      malformed: null,
+    });
+  }
+  return out;
+}
+
+/**
+ * Where one citation is expected, a bare `#<n>` is refused as ambiguous,
+ * never guessed (apsu#92): the refusal's words, naming the forms to write
+ * instead; null for anything else. The server's `Grammar.ambiguous_number/1`.
+ */
+export function ambiguousNumber(text: unknown): string | null {
+  if (typeof text !== 'string') return null;
+  const trimmed = text.trim();
+  if (!BARE_NUMBER.test(trimmed)) return null;
+  const n = trimmed.slice(1);
+  return `${trimmed} is ambiguous: a bare number names nothing on its own. Write T${n} for a house task, PR #${n} for a pull request, letter #${n} for a letter, or <system>#${n} for a decision (sunna#${n})`;
 }
 
 // ---- the spec's section short form (apsu#71) ----
@@ -212,9 +262,9 @@ function shorts(text: string, taken: [number, number][], opts: Options): Omit<Oc
   for (const m of text.matchAll(SHORT)) {
     const at = m.index ?? 0;
     if (inside(at, taken)) continue;
-    const dir = shortDir(m[1] ?? '', m[2]);
+    const dir = shortDir(m[1] ?? '', m[2], m[3] ?? '');
     if (!dir) continue;
-    const ref = `${dir}/${m[2]}/${m[3]}`;
+    const ref = `${dir}/${m[2]}/${m[3] ? `${m[3]}/` : ''}${m[4]}`;
     out.push({
       string: m[0],
       bare: m[0],
@@ -236,7 +286,10 @@ function shorts(text: string, taken: [number, number][], opts: Options): Omit<Oc
 
 // Which document a short form names: its prefix's, or the one directory
 // holding the name; a name both hold, unprefixed, is plain text.
-function shortDir(prefix: string, name: string): string | null {
+function shortDir(prefix: string, name: string, sub: string): string | null {
+  // A subsystem's decision (apsu#91) is its system's, whatever the subsystem.
+  // Unprefixed: `system:<name>/<sub>#<n>` is a resident's citation's shape.
+  if (sub !== '') return prefix === '' && DECISION_DOCUMENTS.includes(`systems/${name}`) ? 'systems' : null;
   if (prefix === 'system') return DECISION_DOCUMENTS.includes(`systems/${name}`) ? 'systems' : null;
   if (prefix === 'screen') return DECISION_DOCUMENTS.includes(`screens/${name}`) ? 'screens' : null;
   const dirs = DECISION_DOCUMENTS.filter((d) => d.endsWith(`/${name}`) && d.split('/').length === 2).map((d) => d.split('/')[0]);
@@ -456,7 +509,7 @@ export type CanonicalError = 'malformed' | 'no_repository' | 'sequence' | 'serve
 export function canonical(o: Occurrence, server: string | null): { ok: string } | { error: CanonicalError } {
   if (o.malformed) return { error: 'malformed' };
   // A decision's short form is stored exactly as written (seshat#169).
-  if (o.spelling === 'short_decision' || o.spelling === 'short_section') return { ok: o.string };
+  if (o.spelling === 'short_decision' || o.spelling === 'short_section' || o.spelling === 'short_task') return { ok: o.string };
   if (o.form === 'code') return o.scope === null ? { error: 'no_repository' } : { ok: `${o.scope}:${o.kind}/${o.ref}${pinPart(o.pin)}${anchorPart(o.anchor)}` };
   if (o.spelling === 'sequence') return { error: 'sequence' };
   const at = o.server ?? server;

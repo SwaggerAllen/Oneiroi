@@ -198,6 +198,14 @@ defmodule Oneiroi.Seshat.Resolution do
     end
   end
 
+  # A house task's short form (apsu#92): the house the caller named, or
+  # the reader's own.
+  defp here(reader, %{spelling: :short_task, scope: "house/" <> house} = c, opts),
+    do: QueueTargets.follow(reader, c, opts, {:house, house})
+
+  defp here(reader, %{spelling: :short_task} = c, opts),
+    do: QueueTargets.follow(reader, c, opts, :own_house)
+
   defp here(reader, %{form: :code, kind: "decision"} = c, opts),
     do: DecisionTargets.follow(c, account_of(reader), opts)
 

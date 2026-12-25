@@ -28,6 +28,8 @@ file git tracks, reading the list from the block at the end.
   no system has standing to own the record of decisions that shaped all
   of them.
 - **`systems/*.md`** (this file and each doc's `.reasons.md` sibling),
+  with **`systems/*/*.md`**, a split system's subsystem files and their
+  siblings (apsu#91),
   **`screens/**`**, **`CHANGE.md`**, **`non-asks.md`** and
   **`tests/manual/**`**: design-owned via `designOwnedPaths`; the owner
   is the design process, not a system.
@@ -65,6 +67,7 @@ pipeline.config.json
 .github/workflows/**
 design/**
 systems/*.md
+systems/*/*.md
 screens/**
 CHANGE.md
 non-asks.md

@@ -391,8 +391,12 @@ defmodule Oneiroi.Seshat.Citations do
     trimmed = String.trim(text)
     reader = Resolution.reader(reader)
 
-    case extract(trimmed) do
-      [%{target: ^trimmed} = occ] ->
+    case {Ref.ambiguous_number(trimmed), extract(trimmed)} do
+      # A bare `#<n>` is refused as ambiguous, never guessed (apsu#92).
+      {{:ambiguous, words}, _occurrences} ->
+        {:unresolved, %{reason: nil, words: words}}
+
+      {:ok, [%{target: ^trimmed} = occ]} ->
         Resolution.follow(reader, with_occurrence(occ, opts[:from]), opts)
 
       _not_one ->
