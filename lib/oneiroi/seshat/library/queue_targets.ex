@@ -33,7 +33,18 @@ defmodule Oneiroi.Seshat.QueueTargets do
   alias Oneiroi.Seshat.Household
   alias Oneiroi.Sunna
 
-  @doc "Follows a `task`, `step` or `question` citation of a house's (`{:house, name}`) or a succession's queue."
+  @doc """
+  Follows a `task`, `step` or `question` citation of a house's
+  (`{:house, name}`) or a succession's queue, or a house task's short
+  form `T<n>` of the reader's own house (`:own_house`, apsu#92).
+  """
+  def follow(reader, c, _opts, :own_house) do
+    case Household.cited_space(reader.actor, :own_house) do
+      {:ok, key, name} -> target(key, c, scope(:house, name))
+      {:error, _not_member} -> Followed.reason(:no_house)
+    end
+  end
+
   def follow(reader, c, _opts, {form, name}) do
     case Household.cited_space(reader.actor, {form, name}) do
       {:ok, key} -> target(key, c, scope(form, name))

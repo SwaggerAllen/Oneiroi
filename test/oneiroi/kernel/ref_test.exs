@@ -102,6 +102,52 @@ defmodule Oneiroi.RefTest do
              |> Enum.filter(&(&1.kind == "decision"))
   end
 
+  # A subsystem's name spelled in two parts: the `docs` check resolves
+  # every decision citation in the tree, and sunna has no queue file yet.
+  @sub "sunna/" <> "queue"
+
+  test "a subsystem's decision is its system's document's, unprefixed (apsu#91)" do
+    assert [o] = Ref.extract("see #{@sub}#3.", pattern(), pulls_repo: "o/r")
+
+    assert %{
+             kind: "decision",
+             ref: "systems/sunna/queue/3",
+             identity: "o/r/systems/sunna/queue/3"
+           } = o
+
+    assert Grammar.canonical(o, "home.example") == {:ok, "#{@sub}#3"}
+
+    for prose <- ["nosuch/queue#3", "system:#{@sub}#3", "screen:#{@sub}#3", "x/#{@sub}#3"],
+        do:
+          assert(
+            Ref.extract(prose, pattern()) |> Enum.filter(&(&1.kind == "decision")) == [],
+            prose
+          )
+  end
+
+  test "T<n> is a house task's short form, stored as written; its house the caller's or the reader's (apsu#92)" do
+    assert [o] = Ref.extract("Waiting on T12.", pattern())
+    assert %{form: :house, kind: "task", ref: "12", scope: nil, spelling: :short_task} = o
+    assert Grammar.canonical(o, nil) == {:ok, "T12"}
+
+    assert [%{scope: "house/strut"}] = Ref.extract("T12", pattern(), house: "strut")
+
+    for prose <- ["T012", "AT12", "T12x", "T-1", "T12/3", "`T12`", "lily:writing/T12"],
+        do:
+          assert(Ref.extract(prose, pattern()) |> Enum.filter(&(&1.kind == "task")) == [], prose)
+  end
+
+  test "a bare #n where one citation is expected is refused as ambiguous, naming the forms (apsu#92)" do
+    assert {:ambiguous, words} = Ref.ambiguous_number(" #9 ")
+    assert words =~ "#9 is ambiguous"
+    for form <- ["T9", "PR #9", "letter #9", "<system>#9"], do: assert(words =~ form)
+
+    for other <- ["T9", "sunna#9", "#9a", "9", "PR #9", nil],
+        do: assert(Ref.ambiguous_number(other) == :ok, inspect(other))
+
+    assert Ref.extract("#9", pattern()) == []
+  end
+
   test "the corpus: shapes from a resident's own documents, with no known difference left" do
     slug = @corpus["slug"]
 

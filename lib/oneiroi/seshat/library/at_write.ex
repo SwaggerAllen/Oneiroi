@@ -261,6 +261,9 @@ defmodule Oneiroi.Seshat.AtWrite do
   # A spec section's short form too (seshat#171): stored as written and
   # never the write's refusal, pinned never.
   defp resolve(_writer, %{spelling: :short_section} = occ), do: {:ok, occ.string}
+  # A house task's short form too (apsu#92): `T<n>` in prose long
+  # predates it as a citation, so it is never the write's refusal.
+  defp resolve(_writer, %{spelling: :short_task} = occ), do: {:ok, occ.string}
 
   defp resolve(writer, occ) do
     case Resolution.follow(writer, occ, write: true) do

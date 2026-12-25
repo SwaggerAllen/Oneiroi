@@ -2,9 +2,14 @@ defmodule Mix.Tasks.Oneiroi.Decision do
   @shortdoc "Reads a decision of the system docs with its neighbours"
   @moduledoc """
   `mix oneiroi.decision <system>`: the doc's index, every decision id
-  with its title, one a line, a retired or superseded one marked.
+  with its title, one a line, a retired or superseded one marked; for a
+  split system (apsu#91) its top file's, then its subsystems, each with
+  its scope and its file. `mix oneiroi.decision <system>/<subsystem>`:
+  that subsystem file's index, its legacy ids qualified
+  (`sunna#80`) and its own (`<system>/<subsystem>#1`).
 
-  `mix oneiroi.decision <system>#<n> ... [--chain [--text]]`: for each ref, the
+  `mix oneiroi.decision <system>#<n> ... [--chain [--text]]`, or
+  `<system>/<subsystem>#<n>`: for each ref, the
   decision's full text, its reason from the `.reasons.md` sibling, what
   it changes, what changes it, the decisions that cite it and every
   `file:line` under `lib/`, `test/`, `client/src/`, `sdk/` and `config/`
@@ -19,7 +24,8 @@ defmodule Mix.Tasks.Oneiroi.Decision do
 
   `mix oneiroi.decision search <words...> [--system <name>]`: the
   decisions whose title or text holds a word starting with one of the
-  words, case apart, one `<system>#<n> <title>` a line, the most words
+  words, case apart, in every file, top and subsystem alike, one
+  qualified `<system>#<n> <title>` or `<system>/<subsystem>#<n> <title>` a line, the most words
   matched first and title matches above text-only ones, then by system
   and number; at most 30 lines, and a plain line when nothing matches.
   For when the number is not known (apsu#76).
@@ -36,7 +42,7 @@ defmodule Mix.Tasks.Oneiroi.Decision do
 
   alias Oneiroi.Apsu.Docs.Graph
 
-  @usage "usage: mix oneiroi.decision <system> | <system>#<n> ... [--chain] [--text] | search <words...> [--system <name>]"
+  @usage "usage: mix oneiroi.decision <system>[/<subsystem>] | <system>[/<subsystem>]#<n> ... [--chain] [--text] | search <words...> [--system <name>]"
 
   @impl Mix.Task
   def run(args) do

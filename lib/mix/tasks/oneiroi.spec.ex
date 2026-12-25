@@ -10,13 +10,22 @@ defmodule Mix.Tasks.Oneiroi.Spec do
   the two then agree, and `mix oneiroi.audit`'s `spec_features` check
   fails while they do not.
 
-  Reads and writes the two files under the working directory; touches
-  no database and starts nothing.
+  Either way it also renders every split system's subsystem list
+  (apsu#91): the lines between the top file's `<!-- oneiroi:subsystems
+  -->` markers, from each subsystem file's `scope:`
+  (`Oneiroi.Apsu.Docs.Subsystems`), which the `docs` check fails on
+  while they differ. A system with subsystem files and no markers is
+  refused by name.
+
+  Reads and writes those files under the working directory; touches no
+  database and starts nothing.
   """
   use Mix.Task
   use Boundary, classify_to: Oneiroi.Application
 
   alias Oneiroi.Apsu.Docs.Features
+  alias Oneiroi.Apsu.Docs.Subsystems
+  alias Oneiroi.Apsu.Docs.Tree
 
   @yaml "design/features.yaml"
   @spec_path "design/oneiroi-spec.md"
@@ -27,6 +36,45 @@ defmodule Mix.Tasks.Oneiroi.Spec do
       {[from_spec: true], [], []} -> from_spec()
       {[], [], []} -> to_spec()
       _other -> Mix.raise("usage: mix oneiroi.spec [--from-spec]")
+    end
+
+    subsystem_lists()
+  end
+
+  # Each split system's list, rendered into its top file (apsu#91).
+  # sobelow_skip ["Traversal.FileModule"]
+  defp subsystem_lists do
+    subs =
+      for path <- Path.wildcard("systems/*/*.md"),
+          {:sub, ns} <- [Tree.doc_path(path)],
+          do: %{ns: ns, scope: scope(File.read!(path))}
+
+    for {system, entries} <- Enum.group_by(subs, &Tree.system_of(&1.ns)) |> Enum.sort() do
+      top = Tree.doc_file(system)
+
+      unless File.regular?(top),
+        do: Mix.raise("#{top}: no such file, and systems/#{system}/ has subsystem files")
+
+      text = File.read!(top)
+
+      case Subsystems.render_into(text, entries) do
+        {:ok, ^text} ->
+          :ok
+
+        {:ok, rendered} ->
+          File.write!(top, rendered)
+          Mix.shell().info("#{top}: its subsystem list rendered (#{length(entries)} subsystems)")
+
+        {:missing, why} ->
+          Mix.raise("#{top}: #{why}")
+      end
+    end
+  end
+
+  defp scope(text) do
+    case Tree.front(text, "scope") do
+      {:ok, scope, _line} when scope != "" -> scope
+      _none -> "(no scope)"
     end
   end
 
