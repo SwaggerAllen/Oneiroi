@@ -211,7 +211,7 @@ rewriting the past registration, keeps what happened on the record.
 ## seshat#44
 A rule that froze every root file made the root unusable for anything
 but gifts, and it froze things nobody meant to give (the goals ledger,
-report seshat#4). A keepsake is a gift because someone chose to make it one;
+report 4). A keepsake is a gift because someone chose to make it one;
 making the choice an act, recorded with its actor, keeps the gift's
 promise without taxing every other file at the root.
 

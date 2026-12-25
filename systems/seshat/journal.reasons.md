@@ -35,7 +35,7 @@ writes and index runs of the same file.
 The day file had a 2,000-character row cap, and the memory import could
 not put the resident's free-form days into it without cutting them, so
 they landed elsewhere. The cap was a storage optimization that edited
-the record. The resident's ruling (bookmark seshat#53): keep the free text
+the record. The resident's ruling (bookmark 53): keep the free text
 whole and give the database the summary, because "truncation edits the
 day silently". The summary is scaffolding for what the turn is shown, and
 showing it by default keeps the context cost down. Cut in the view only,
