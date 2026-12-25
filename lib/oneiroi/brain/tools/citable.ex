@@ -4,7 +4,7 @@ defmodule Oneiroi.Brain.Tools.Citable do
   (brain#215): citable, its words given as `content` or copied by
   reference with `from` (seshat#177), or not citable, with its reason.
   Keyed by canonical family and action (brain#192). The reasoned rows
-  are in `systems/brain/tool-families.md`'s citable table; this is that
+  are in `systems/brain/tools.families.md`'s citable table; this is that
   table completed to every registered write action, and
   `test/oneiroi/brain/citable_table_test.exs` walks `Action.all/0` and
   fails on a write action's string parameter this table does not hold,

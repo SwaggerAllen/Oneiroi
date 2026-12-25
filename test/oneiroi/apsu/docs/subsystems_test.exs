@@ -83,8 +83,6 @@ defmodule Oneiroi.Apsu.Docs.SubsystemsTest do
       assert Tree.doc_path("systems/sunna.reasons.md") == :reasons
       assert Tree.doc_path("systems/sunna/queue.reasons.md") == :reasons
       assert Tree.doc_path("systems/brain/tools.families.md") == :appendix
-      # Tolerated until brain's split renames it.
-      assert Tree.doc_path("systems/brain/tool-families.md") == :appendix
       assert Tree.doc_path("systems/README.md") == nil
       assert Tree.doc_path("systems/a/b/c.md") == nil
       assert Tree.doc_path("screens/chat.md") == nil
