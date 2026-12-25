@@ -669,7 +669,6 @@ defmodule Oneiroi.Apsu.Policies.Docs do
   # Raised past the numbers the open transfers #379 and #380 take, so they
   # land under the rule they were written to.
   @floors %{
-    "brain" => 225,
     "daedalus" => 13,
     "enki" => 7,
     "ethos" => 30,
