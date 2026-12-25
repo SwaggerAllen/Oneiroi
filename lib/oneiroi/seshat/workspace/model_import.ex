@@ -36,6 +36,7 @@ defmodule Oneiroi.Seshat.Workspace.ModelImport do
   alias Oneiroi.Seshat.Commands
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Store.HouseSpace
+  alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace.Files
   alias Oneiroi.Seshat.Workspace.Model
   alias Oneiroi.Seshat.Workspace.Space
@@ -150,7 +151,7 @@ defmodule Oneiroi.Seshat.Workspace.ModelImport do
   end
 
   defp draft(view, documents, f) do
-    if MapSet.member?(documents, f.path) or Files.post_path?(f.path) do
+    if MapSet.member?(documents, f.path) or Words.post_path?(f.path) do
       case SimaQian.repo_history(view.repo, f.path, 1) do
         {:ok, [%{commit: sha} | _]} -> {:ok, %{f | last_commit: sha}}
         {:ok, []} -> {:ok, f}

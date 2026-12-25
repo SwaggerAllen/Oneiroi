@@ -26,6 +26,7 @@ defmodule Oneiroi.Seshat.Citations do
       Oneiroi.Seshat.Annotations,
       Oneiroi.Seshat.Kinds,
       Oneiroi.Seshat.Tables,
+      Oneiroi.Seshat.Words,
       Oneiroi.SimaQian,
       Oneiroi.Sunna
     ],

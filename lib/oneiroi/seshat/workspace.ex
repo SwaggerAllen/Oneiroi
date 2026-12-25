@@ -16,6 +16,7 @@ defmodule Oneiroi.Seshat.Workspace do
       Oneiroi.Seshat,
       Oneiroi.Seshat.Citations,
       Oneiroi.Seshat.Kinds,
+      Oneiroi.Seshat.Words,
       Oneiroi.SimaQian
     ],
     exports: [
@@ -25,6 +26,7 @@ defmodule Oneiroi.Seshat.Workspace do
 
   use Oneiroi.Subsystem, system: :seshat, slug: :workspace
 
+  alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace.Core
   alias Oneiroi.Seshat.Workspace.Files
   alias Oneiroi.Seshat.Workspace.HouseCommitWorker
@@ -155,9 +157,6 @@ defmodule Oneiroi.Seshat.Workspace do
   defexport(files_at_commit(view, commit), do: Files.at_commit(view, commit))
 
   @doc false
-  defexport(files_blank(v), do: Files.blank(v))
-
-  @doc false
   defexport(files_commit(view, changes, message, by),
     do: Files.commit(view, changes, message, by)
   )
@@ -178,9 +177,6 @@ defmodule Oneiroi.Seshat.Workspace do
   defexport(files_documents(view), do: Files.documents(view))
 
   @doc false
-  defexport(files_draft_at(sha), do: Files.draft_at(sha))
-
-  @doc false
   defexport(files_file(view, path), do: Files.file(view, path))
 
   @doc false
@@ -190,37 +186,16 @@ defmodule Oneiroi.Seshat.Workspace do
   defexport(files_fresh_id(view, title), do: Files.fresh_id(view, title))
 
   @doc false
-  defexport(files_frontmatter(text), do: Files.frontmatter(text))
-
-  @doc false
   defexport(files_has?(view, path), do: Files.has?(view, path))
 
   @doc false
   defexport(files_head(view), do: Files.head(view))
 
   @doc false
-  defexport(files_house?(t), do: Files.house?(t))
-
-  @doc false
   defexport(files_house_thread_ids(view), do: Files.house_thread_ids(view))
 
   @doc false
-  defexport(files_household_path(name), do: Files.household_path(name))
-
-  @doc false
-  defexport(files_ids(t), do: Files.ids(t))
-
-  @doc false
   defexport(files_imported?(w), do: Files.imported?(w))
-
-  @doc false
-  defexport(files_integer(n), do: Files.integer(n))
-
-  @doc false
-  defexport(files_iso(at), do: Files.iso(at))
-
-  @doc false
-  defexport(files_last_reply(t), do: Files.last_reply(t))
 
   @doc false
   defexport(files_load_thread(view, thread), do: Files.load_thread(view, thread))
@@ -232,21 +207,7 @@ defmodule Oneiroi.Seshat.Workspace do
   defexport(files_next_reply(view, thread), do: Files.next_reply(view, thread))
 
   @doc false
-  defexport(files_no_thread(name), do: Files.no_thread(name))
-
-  @doc false
-  defexport(files_one_line(v), do: Files.one_line(v))
-
-  @doc false
-  defexport(files_optional(key, value), do: Files.optional(key, value))
-
-  @doc false
   defexport(files_posted_doc(view, arg2), do: Files.posted_doc(view, arg2))
-
-  @doc false
-  defexport(files_posted_document(path, commit, text),
-    do: Files.posted_document(path, commit, text)
-  )
 
   @doc false
   defexport(files_present(view, paths), do: Files.present(view, paths))
@@ -255,47 +216,13 @@ defmodule Oneiroi.Seshat.Workspace do
   defexport(files_read_view(w), do: Files.read_view(w))
 
   @doc false
-  defexport(files_render(meta, body), do: Files.render(meta, body))
-
-  @doc false
-  defexport(files_replies_after(t, doc, n), do: Files.replies_after(t, doc, n))
-
-  @doc false
-  defexport(files_reply_path(thread, number, name), do: Files.reply_path(thread, number, name))
-
-  @doc false
   defexport(files_revisions(view), do: Files.revisions(view))
-
-  @doc false
-  defexport(files_short(sha), do: Files.short(sha))
 
   @doc false
   defexport(files_summaries(view, ids, ballots), do: Files.summaries(view, ids, ballots))
 
   @doc false
   defexport(files_thread_ids(view), do: Files.thread_ids(view))
-
-  @doc false
-  defexport(files_thread_kind(meta), do: Files.thread_kind(meta))
-
-  @doc false
-  defexport(files_thread_path(name), do: Files.thread_path(name))
-
-  @doc false
-  defexport(files_thread_task(meta), do: Files.thread_task(meta))
-
-  @doc false
-  defexport(files_thread_text(thread, t, ballot, doc),
-    do: Files.thread_text(thread, t, ballot, doc)
-  )
-
-  @doc false
-  defexport(files_thread_text(thread, t, ballot, doc, reacts),
-    do: Files.thread_text(thread, t, ballot, doc, reacts)
-  )
-
-  @doc false
-  defexport(files_titled(title), do: Files.titled(title))
 
   @doc false
   defexport(files_trunk_meta(view, thread), do: Files.trunk_meta(view, thread))
@@ -310,13 +237,7 @@ defmodule Oneiroi.Seshat.Workspace do
   defexport(files_warm_threads(view, ids), do: Files.warm_threads(view, ids))
 
   @doc false
-  defexport(files_worded(text, arg2), do: Files.worded(text, arg2))
-
-  @doc false
   defexport(files_work_thread_ids(view), do: Files.work_thread_ids(view))
-
-  @doc false
-  defexport(files_writing_turn(meta), do: Files.writing_turn(meta))
 
   @doc "The house's workspace by its household's id, read from Gaia as the house always was: its members, its name and its audience. A leaf, so any household module may build one without an edge up to the front."
   defexport(house(w), do: Space.house(w))
@@ -418,4 +339,61 @@ defmodule Oneiroi.Seshat.Workspace do
   defexport(succession(row, members, her_slug, audience),
     do: Space.succession(row, members, her_slug, audience)
   )
+
+  # ---- old names for household reading and search ----
+  #
+  # The pure helpers are `Oneiroi.Seshat.Words`'s; household reading and
+  # search still call them by these names until their rewrite lands, and
+  # nothing else does.
+
+  @doc false
+  defexport(files_frontmatter(text), span: false, do: Words.front_matter(text))
+
+  @doc false
+  defexport(files_household_path(name), span: false, do: Words.household_path(name))
+
+  @doc false
+  defexport(files_ids(t), span: false, do: Words.poster_ids(t))
+
+  @doc false
+  defexport(files_integer(n), span: false, do: Words.positive_integer(n))
+
+  @doc false
+  defexport(files_last_reply(t), span: false, do: Words.last_reply(t))
+
+  @doc false
+  defexport(files_no_thread(name), span: false, do: Words.no_thread(name))
+
+  @doc false
+  defexport(files_posted_document(path, commit, text),
+    span: false,
+    do: Words.posted_document(path, commit, text)
+  )
+
+  @doc false
+  defexport(files_replies_after(t, doc, n), span: false, do: Words.replies_after(t, doc, n))
+
+  @doc false
+  defexport(files_thread_kind(meta), span: false, do: Words.thread_kind(meta))
+
+  @doc false
+  defexport(files_thread_path(name), span: false, do: Words.thread_path(name))
+
+  @doc false
+  defexport(files_thread_task(meta), span: false, do: Words.thread_task(meta))
+
+  @doc false
+  defexport(files_thread_text(thread, t, ballot, doc),
+    span: false,
+    do: Words.thread_text(thread, t, ballot, doc)
+  )
+
+  @doc false
+  defexport(files_thread_text(thread, t, ballot, doc, reacts),
+    span: false,
+    do: Words.thread_text(thread, t, ballot, doc, reacts)
+  )
+
+  @doc false
+  defexport(files_writing_turn(meta), span: false, do: Words.writing_turn(meta))
 end

@@ -9,6 +9,7 @@ defmodule Oneiroi.Seshat.Household.Units do
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat.Error
+  alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace
 
   @acts "CLASSIFICATIONS.json"
@@ -52,7 +53,7 @@ defmodule Oneiroi.Seshat.Household.Units do
 
     docs =
       for d <- Workspace.files_documents(view) do
-        {meta, words} = Workspace.files_frontmatter(Workspace.files_file(view, d.path))
+        {meta, words} = Words.front_matter(Workspace.files_file(view, d.path))
         links = for {path, t} <- threads, t.trunk.meta["doc"] == d.path, do: path
 
         build(
@@ -176,7 +177,7 @@ defmodule Oneiroi.Seshat.Household.Units do
   end
 
   defp citation(slug, unit, rev) when is_binary(slug) and is_binary(rev),
-    do: "house/#{slug}:#{unit}@#{Workspace.files_short(rev)}"
+    do: "house/#{slug}:#{unit}@#{Words.short_sha(rev)}"
 
   defp citation(_, _, _), do: nil
 
@@ -417,7 +418,7 @@ defmodule Oneiroi.Seshat.Household.Units do
          "domains" => effective,
          "requested" => domains,
          "state" => state,
-         "at" => Workspace.files_iso(Clock.now())
+         "at" => Words.iso(Clock.now())
        }}
     end
   end

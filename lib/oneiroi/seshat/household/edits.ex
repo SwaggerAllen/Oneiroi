@@ -14,6 +14,7 @@ defmodule Oneiroi.Seshat.Household.Edits do
   alias Oneiroi.Seshat.Household.Documents
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Turns
+  alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace
 
   # The front matter in the order a person reads it: who and when first.
@@ -79,7 +80,7 @@ defmodule Oneiroi.Seshat.Household.Edits do
 
     with {:ok, w} <- Workspace.core_participate(actor),
          :ok <- Workspace.core_may_post(actor, w),
-         {:ok, path} <- Workspace.files_household_path(name),
+         {:ok, path} <- Words.household_path(name),
          false <- Kinds.container?(Kinds.kind_of(path)),
          :ok <- not_rendered(path),
          {:ok, _view} <- Workspace.core_provision_for_write(w) do
@@ -112,7 +113,7 @@ defmodule Oneiroi.Seshat.Household.Edits do
 
   defp write_edit(actor, w, view, path, {attrs, cite}, ref) do
     with text when is_binary(text) <- Workspace.files_file(view, path) || Documents.absent(path),
-         {meta, body} = Workspace.files_frontmatter(text),
+         {meta, body} = Words.front_matter(text),
          before = Workspace.files_doc_commit(view, path),
          share = sharing_of(meta),
          :ok <- may_edit(actor, share, path),
@@ -124,7 +125,7 @@ defmodule Oneiroi.Seshat.Household.Edits do
          # by reference is its source's words untransformed (seshat#177).
          cite = if(source == [], do: cite, else: &uncited/3),
          {:ok, %{text: words, rewrites: rewrites}} <- cite.(actor, words, previous: body),
-         :ok <- Workspace.files_worded(words, false),
+         :ok <- Words.check_text(words, false),
          :ok <-
            Turns.gate_document_gate(actor, w, view, path, %{
              kind: "edit",
@@ -139,17 +140,17 @@ defmodule Oneiroi.Seshat.Household.Edits do
              "mode" => mode,
              "edited_by" => by.name,
              "edited_by_id" => actor.id,
-             "edited_at" => Workspace.files_iso(Clock.now())
+             "edited_at" => Words.iso(Clock.now())
            })
            |> copied_from(source)
            |> Map.delete("written_in")
-           |> Map.merge(Map.new(Workspace.files_optional("written_in", ref)))
+           |> Map.merge(Map.new(Words.optional_field("written_in", ref)))
            |> Map.put_new("owner_id", share.owner_id),
          {:ok, commit} <-
            Workspace.files_commit(
              view,
              [
-               {:put, path, Workspace.files_render(ordered(meta), words),
+               {:put, path, Words.render(ordered(meta), words),
                 Map.get(Workspace.files_files(view), path)}
              ],
              "Edit: #{path}",

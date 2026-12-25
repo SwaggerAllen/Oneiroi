@@ -31,6 +31,7 @@ defmodule Oneiroi.Seshat.Household.Reacts do
   alias Oneiroi.Seshat.Household.HouseReactRouter
   alias Oneiroi.Seshat.Store.HouseReact
   alias Oneiroi.Seshat.Store.HouseReactTold
+  alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace
 
   @sidecar "reacts.md"
@@ -44,8 +45,8 @@ defmodule Oneiroi.Seshat.Household.Reacts do
          {:ok, w} <- Workspace.core_participate(actor, :house),
          :ok <- Workspace.core_may_post(actor, w),
          thread when is_binary(thread) <-
-           Workspace.files_thread_path(to_string(thread_name || "")) ||
-             Workspace.files_no_thread(thread_name),
+           Words.thread_path(to_string(thread_name || "")) ||
+             Words.no_thread(thread_name),
          {:ok, post} <- post_of(post),
          {:ok, glyph} <- Kumbukumbu.react_rules_validate(glyph),
          {:ok, _view} <- Workspace.core_provision_for_write(w) do
@@ -116,12 +117,12 @@ defmodule Oneiroi.Seshat.Household.Reacts do
   # A task's thread and a work document thread are no house threads
   # (seshat#128); a house document thread is.
   defp house_thread(t) do
-    if Workspace.files_house?(t),
+    if Words.house_thread?(t),
       do: :ok,
       else:
         {:error,
          Error.new(:seshat_house_react_not_house_thread, :seshat_house_react_work_thread,
-           named: "#{Workspace.files_thread_kind(t)} thread"
+           named: "#{Words.thread_kind(t)} thread"
          )}
   end
 
@@ -185,7 +186,7 @@ defmodule Oneiroi.Seshat.Household.Reacts do
       {:error,
        Error.new(:seshat_house_react_cap, :seshat_house_react_over_cap,
          named:
-           "#{cap} reacts in #{div(window, 3600)} hours; the cap lifts at #{Workspace.files_iso(lifts)}"
+           "#{cap} reacts in #{div(window, 3600)} hours; the cap lifts at #{Words.iso(lifts)}"
        )}
     end
   end
