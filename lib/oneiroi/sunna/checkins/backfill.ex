@@ -36,12 +36,12 @@ defmodule Oneiroi.Sunna.Checkins.Backfill do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Sunna.Error
-  alias Oneiroi.Sunna.WakeCall
+  alias Oneiroi.Sunna.Wake
 
   # The labels pass is the platform's, no model (kumbukumbu#101): last,
   # so it reads the day's domains as named and its portraits as written.
   @passes ["scenes", "domains", "people", "labels"]
-  @worker "Oneiroi.Sunna.BackfillWorker"
+  @worker "Oneiroi.Sunna.Checkins.BackfillWorker"
   @actor Actor.new(:job, "sunna_backfill")
   @between_days_s 60
   @waiting ["available", "scheduled", "retryable"]
@@ -175,7 +175,7 @@ defmodule Oneiroi.Sunna.Checkins.Backfill do
          {:ok, note} <- port.backfill_note(id, pass, day, n, Map.take(args, ["his", "hers"])),
          {:ok, key} <- session(id, args["session_key"]),
          {:ok, result} <-
-           WakeCall.wake(id, key, note, :chat, surface_kind: :housekeeping) do
+           Wake.wake(id, key, note, :chat, surface_kind: :housekeeping) do
       if (Map.get(result, :rounds_spent) || left?(port, id, pass, day)) && n < turns(pass),
         do: enqueue(%{args | "n" => n + 1, "session_key" => key}),
         else: next(args)
@@ -255,7 +255,7 @@ defmodule Oneiroi.Sunna.Checkins.Backfill do
   end
 
   defp enqueue(args, opts \\ []),
-    do: Jobs.enqueue(Module.concat([Oneiroi, Sunna, BackfillWorker]), args, opts)
+    do: Jobs.enqueue(:"Elixir.Oneiroi.Sunna.Checkins.BackfillWorker", args, opts)
 
   defp today(resident_id) do
     zone = Local.zone(resident_id)

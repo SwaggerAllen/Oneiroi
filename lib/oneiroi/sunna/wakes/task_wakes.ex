@@ -44,18 +44,16 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
   alias Oneiroi.Nisaba.Prompt
   alias Oneiroi.Repo
   alias Oneiroi.Scope
-  alias Oneiroi.Sunna.AnswerKinds
-  alias Oneiroi.Sunna.Assignee
   alias Oneiroi.Sunna.Commands
+  alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Error
-  alias Oneiroi.Sunna.QueueCommands, as: C
-  alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.Queues
-  alias Oneiroi.Sunna.QueueStore, as: S
+  alias Oneiroi.Sunna.Queue
+  alias Oneiroi.Sunna.Rules
+  alias Oneiroi.Sunna.Rules.Assignee
   alias Oneiroi.Sunna.Store
-  alias Oneiroi.Sunna.TaskMoves
-  alias Oneiroi.Sunna.Work.Loop
-  alias Oneiroi.Sunna.WorkRouter
+  alias Oneiroi.Sunna.Store.Queue, as: S
+  alias Oneiroi.Sunna.Wake
+  alias Oneiroi.Sunna.Work
 
   import Ecto.Query, only: [from: 2]
 
@@ -63,7 +61,7 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
 
   # Named at the call: the worker runs this module, so an alias here
   # would be a cycle `mix xref graph --format cycles` counts.
-  defp worker, do: Module.concat([Oneiroi, Sunna, TaskPostWorker])
+  defp worker, do: :"Elixir.Oneiroi.Sunna.Wakes.TaskPostWorker"
 
   # ---- who ----
 
@@ -85,7 +83,7 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
   # The task's open questions (sunna#197): their answerers are in its
   # first group.
   defp answering(household_id, task),
-    do: QueueReads.questions(household_id, %{task: task, status: ["open"]})
+    do: Queue.questions(household_id, %{task: task, status: ["open"]})
 
   @doc """
   The task's steps in sunna#191's first group: ready or active in its
@@ -96,22 +94,22 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
   @spec first_group(String.t(), pos_integer()) :: [map()]
   def first_group(household_id, task) do
     household_id
-    |> QueueReads.activities(%{views: ["ready", "active"]})
+    |> Queue.activities(%{views: ["ready", "active"]})
     |> Enum.filter(&(&1.task == task))
     |> first_group()
   end
 
-  @doc "sunna#191's first group of these cards (`QueueReads.activities/2`'s)."
+  @doc "sunna#191's first group of these cards (`Reads.activities/2`'s)."
   @spec first_group([map()]) :: [map()]
-  def first_group(cards), do: Enum.filter(cards, &QueueReads.now?/1)
+  def first_group(cards), do: Enum.filter(cards, &Queue.now?/1)
 
   # The steps a post or a line reaches (sunna#189, #190): the first group,
   # and the steps resting on their own open questions (sunna#225), whose
   # holders a post or a line wakes as before, lifting the rest.
   defp reached(household_id, task) do
     household_id
-    |> QueueReads.activities(%{views: ["ready", "active"], task: task})
-    |> Enum.filter(&(QueueReads.now?(&1) or QueueReads.resting?(&1)))
+    |> Queue.activities(%{views: ["ready", "active"], task: task})
+    |> Enum.filter(&(Queue.now?(&1) or Queue.resting?(&1)))
   end
 
   @doc "A step's holder as a member (sunna#188): her Claude Code's is hers; nil for nobody yet."
@@ -119,7 +117,7 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
   def member_of(assignee), do: member(assignee)
 
   defp member(assignee) do
-    case Assignee.parse(assignee) do
+    case Rules.assignee_parse(assignee) do
       {:ok, %Assignee{kind: :resident, id: id}} -> "resident:" <> id
       {:ok, %Assignee{kind: :coder, id: id}} -> "resident:" <> id
       {:ok, %Assignee{kind: :witness, id: id}} -> "witness:" <> id
@@ -166,13 +164,13 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
   # The holders of the task's listening steps (sunna#216), as members.
   defp listening(household_id, task) do
     household_id
-    |> QueueReads.activities(%{views: ["listening"], task: task})
+    |> Queue.activities(%{views: ["listening"], task: task})
     |> Enum.map(&member(&1.assignee))
     |> Enum.reject(&is_nil/1)
     |> Enum.uniq()
   end
 
-  defp poster_member(%Actor{} = actor), do: Assignee.of_actor(actor)
+  defp poster_member(%Actor{} = actor), do: Rules.assignee_of_actor(actor)
   defp poster_member("coder:" <> id), do: "resident:" <> id
   defp poster_member("claude-code:" <> id), do: "resident:" <> id
   defp poster_member(member) when is_binary(member), do: member
@@ -248,7 +246,7 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
   def answer(household_id, task, resident_id, %{number: n, answer: answer}) do
     about = %{
       "letter" => n,
-      "what" => "#{AnswerKinds.kind_name(answer["kind"])} ##{answer["number"]}"
+      "what" => "#{Wake.kind_name(answer["kind"])} ##{answer["number"]}"
     }
 
     enqueue(household_id, task, "answer:#{n}", "resident:" <> resident_id, "answer", about)
@@ -302,7 +300,7 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
     # His wake is his bell's notice, pushed by the bell's push and never
     # counted (brain#174); a context letter has no witness to reach.
     if w["kind"] in ["post", "platform"] do
-      with {:ok, _} <- TaskMoves.dispatch_move(command), do: {:ok, :bell}
+      with {:ok, _} <- Queue.dispatch_move(command), do: {:ok, :bell}
     else
       {:ok, :nobody}
     end
@@ -311,7 +309,7 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
   # A post to a listening step's holder (sunna#216): into her open task
   # session, waking nothing.
   def deliver(%{"recipient" => "resident:" <> id, "kind" => "listening"} = w) do
-    case Loop.open_session(id, w["household_id"], w["task"]) do
+    case Work.open_session(id, w["household_id"], w["task"]) do
       %{session_key: key} ->
         letter(id, key, text(%{w | "kind" => "post"})) |> where(:session_listening)
 
@@ -321,7 +319,7 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
   end
 
   def deliver(%{"recipient" => "resident:" <> id, "kind" => "context"} = w) do
-    case Loop.open_session(id, w["household_id"], w["task"]) do
+    case Work.open_session(id, w["household_id"], w["task"]) do
       %{session_key: key} -> letter(id, key, text(w)) |> where(:session_context)
       nil -> {:ok, :no_session}
     end
@@ -332,7 +330,7 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
     task = w["task"]
     _ = lift_rests(id, h, task, w["kind"])
 
-    case Loop.task_run(id, h, task) do
+    case Work.task_run(id, h, task) do
       %{key: key} -> id |> letter(key, text(w)) |> where(:session)
       nil -> wake_session(id, h, task, w)
     end
@@ -344,15 +342,15 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
   # resting on their own open questions, her coder's included (sunna#225),
   # before the one destination is read, so the run it starts takes them.
   defp lift_rests(id, h, task, kind) do
-    holders = QueueReads.holders("resident:" <> id)
+    holders = Queue.holders("resident:" <> id)
 
     case for(
-           c <- QueueReads.activities(h, %{who: holders, views: ["ready", "active"], task: task}),
-           QueueReads.resting?(c),
+           c <- Queue.activities(h, %{who: holders, views: ["ready", "active"], task: task}),
+           Queue.resting?(c),
            do: c.act
          ) do
       [] -> {:ok, []}
-      acts -> Queues.lift_rest(h, task, acts, cause_of(kind))
+      acts -> Queue.lift_rest(h, task, acts, cause_of(kind))
     end
   end
 
@@ -365,12 +363,12 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
   # her line does not run (her Claude Code's, handed off), her session
   # holds it for her next run.
   defp wake_session(id, h, task, w) do
-    case Loop.task_card(id, task) do
+    case Work.task_card(id, task) do
       %{household: ^h} = card ->
         with {:ok, row} <- resident(id),
-             {:ok, key} <- Loop.task_session(id, row, card),
+             {:ok, key} <- Work.task_session(id, row, card),
              {:ok, _} <- letter(id, key, text(w)) do
-          id |> Loop.start_for_task(h, task) |> started()
+          id |> Work.start_for_task(h, task) |> started()
         end
 
       _none ->
@@ -390,7 +388,7 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
   # task session, opened at that step if need be, for her next run.
   defp waiting(id, card, w) do
     with {:ok, row} <- resident(id),
-         {:ok, key} <- Loop.task_session(id, row, card) do
+         {:ok, key} <- Work.task_session(id, row, card) do
       id |> letter(key, text(w)) |> where(:session_waiting)
     end
   end
@@ -474,14 +472,14 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
     do: "an answer came to your task session with no run live: #{about["what"]}"
 
   defp title(w) do
-    case QueueReads.task(w["household_id"], w["task"]) do
+    case Queue.task(w["household_id"], w["task"]) do
       %{task: %{title: title}} -> title
       _none -> ""
     end
   end
 
   defp name(household_id, member) do
-    case Enum.find(QueueReads.members(household_id), &(&1.assignee == member)) do
+    case Enum.find(Queue.reads_members(household_id), &(&1.assignee == member)) do
       %{name: name} -> name
       nil -> "A member"
     end
@@ -497,7 +495,7 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
   @spec witness_notices(String.t(), String.t()) :: [S.Notice.t()]
   def witness_notices(household_id, account_id) do
     mine =
-      for c <- first_group(QueueReads.activities(household_id, %{views: ["ready", "active"]})),
+      for c <- first_group(Queue.activities(household_id, %{views: ["ready", "active"]})),
           member(c.assignee) == "witness:" <> account_id,
           into: MapSet.new(),
           do: c.task
@@ -531,7 +529,7 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
   @spec release(String.t(), pos_integer(), String.t()) :: :ok
   def release(household_id, task, reason) do
     for s <- Scope.platform(fn -> Store.open_work_sessions(household_id, task) end) do
-      case WorkRouter.dispatch_sited(%Commands.ReleaseWorkSession{
+      case Commands.work_dispatch(%Commands.ReleaseWorkSession{
              actor: @actor,
              at: Clock.now(),
              id: s.resident_id,

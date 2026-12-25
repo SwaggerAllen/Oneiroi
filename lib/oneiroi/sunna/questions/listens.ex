@@ -40,18 +40,15 @@ defmodule Oneiroi.Sunna.Questions.Listens do
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Scope
-  alias Oneiroi.Sunna.Assignee
+  alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Questions.LateAnswers
-  alias Oneiroi.Sunna.Queue.Task.Listening
-  alias Oneiroi.Sunna.QueueCommands, as: C
-  alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.QueueRules, as: R
-  alias Oneiroi.Sunna.QueueStore, as: S
+  alias Oneiroi.Sunna.Queue
+  alias Oneiroi.Sunna.Rules
   alias Oneiroi.Sunna.Store
-  alias Oneiroi.Sunna.TaskMoves
-  alias Oneiroi.Sunna.WakeCall
-  alias Oneiroi.Sunna.Wakes.TaskWakes
+  alias Oneiroi.Sunna.Store.Queue, as: S
+  alias Oneiroi.Sunna.Wake
+  alias Oneiroi.Sunna.Wakes
 
   @actor Actor.platform()
   @kinds %{
@@ -110,7 +107,7 @@ defmodule Oneiroi.Sunna.Questions.Listens do
   defp seconds(nil), do: {:ok, Config.fetch!(:sunna, :listen_hours) * 3_600}
 
   defp seconds(hours) when is_number(hours) do
-    {shortest, longest} = Listening.bounds()
+    {shortest, longest} = Queue.listening_bounds()
     s = round(hours * 3_600)
 
     if s >= shortest and s <= longest,
@@ -138,8 +135,8 @@ defmodule Oneiroi.Sunna.Questions.Listens do
   end
 
   defp event(_resident_id, e, letters) do
-    kind = R.get(e, :kind)
-    n = R.get(e, :number)
+    kind = Rules.get(e, :kind)
+    n = Rules.get(e, :number)
 
     cond do
       kind == "digest" ->
@@ -156,7 +153,7 @@ defmodule Oneiroi.Sunna.Questions.Listens do
         reply(n, letters)
 
       true ->
-        request(kind, n, R.get(e, :request), letters)
+        request(kind, n, Rules.get(e, :request), letters)
     end
   end
 
@@ -168,8 +165,10 @@ defmodule Oneiroi.Sunna.Questions.Listens do
        )}
 
   defp request("external", n, req, _letters) do
-    if R.get(req, :status) == "asked",
-      do: {:ok, %{"kind" => "external", "number" => n, "asked_at" => iso(R.get(req, :asked_at))}},
+    if Rules.get(req, :status) == "asked",
+      do:
+        {:ok,
+         %{"kind" => "external", "number" => n, "asked_at" => iso(Rules.get(req, :asked_at))}},
       else:
         {:error,
          Error.new(:sunna_queue_listen_no_fetch, :sunna_queue_listen_no_fetch,
@@ -181,7 +180,7 @@ defmodule Oneiroi.Sunna.Questions.Listens do
   # letter has landed at any key, read or unread, is never an arrival:
   # refused naming the settlement and the letter.
   defp request(kind, n, req, letters) do
-    status = R.get(req, :status)
+    status = Rules.get(req, :status)
     landed = answer_letter(letters, kind, n)
 
     cond do
@@ -189,7 +188,7 @@ defmodule Oneiroi.Sunna.Questions.Listens do
         {:error,
          Error.new(:sunna_queue_listen_settled, :sunna_queue_listen_settled,
            named:
-             "#{what(kind, n)} is already #{status}#{reason_words(R.get(req, :reason))}#{letter_words(landed)}"
+             "#{what(kind, n)} is already #{status}#{reason_words(Rules.get(req, :reason))}#{letter_words(landed)}"
          )}
 
       landed ->
@@ -258,10 +257,10 @@ defmodule Oneiroi.Sunna.Questions.Listens do
         cond do
           # Already a listen's arrival (its deadline's job found it first):
           # delivered by that listen, never by the fallback beside it.
-          QueueReads.arrived?(resident_id, letter.number) ->
+          Queue.arrived?(resident_id, letter.number) ->
             :ok
 
-          l = Enum.find(QueueReads.listens(resident: resident_id), &arrival?(&1, letter, parents)) ->
+          l = Enum.find(Queue.listens(resident: resident_id), &arrival?(&1, letter, parents)) ->
             arrive(l, letter.number)
 
           true ->
@@ -308,7 +307,7 @@ defmodule Oneiroi.Sunna.Questions.Listens do
          true <- house?(resident_id, h),
          false <- live?(resident_id, key) do
       if actionable?(resident_id, h, task),
-        do: TaskWakes.answer(h, task, resident_id, letter),
+        do: Wakes.task_answer(h, task, resident_id, letter),
         else: LateAnswers.landing(resident_id, letter, key)
     end
 
@@ -329,11 +328,11 @@ defmodule Oneiroi.Sunna.Questions.Listens do
   # first group; her Claude Code's counts while it is not yet handed off
   # (her line runs its handoff), never once it is.
   defp actionable?(resident_id, h, task) do
-    her = Assignee.print(Assignee.resident(resident_id))
-    code = Assignee.print(Assignee.coder(resident_id))
+    her = Rules.assignee_print(Rules.assignee_resident(resident_id))
+    code = Rules.assignee_print(Rules.assignee_coder(resident_id))
 
     h
-    |> TaskWakes.first_group(task)
+    |> Wakes.task_first_group(task)
     |> Enum.any?(&(&1.assignee == her or (&1.assignee == code and &1.handed_off != true)))
   end
 
@@ -345,7 +344,7 @@ defmodule Oneiroi.Sunna.Questions.Listens do
   deadline has passed, the step is blocked.
   """
   def deadline(household_id, listen_id) do
-    case QueueReads.listen(household_id, listen_id) do
+    case Queue.reads_listen(household_id, listen_id) do
       %S.Listen{ended_at: nil} = l -> decide(l)
       _ended_or_none -> :ok
     end
@@ -353,7 +352,7 @@ defmodule Oneiroi.Sunna.Questions.Listens do
 
   @doc "Every open listen past its deadline decided (sunna#216): at boot and on each tick."
   def sweep do
-    for l <- QueueReads.listens(due: Clock.now()), do: decide(l)
+    for l <- Queue.listens(due: Clock.now()), do: decide(l)
     :ok
   end
 
@@ -385,7 +384,7 @@ defmodule Oneiroi.Sunna.Questions.Listens do
       reason: Map.get(how, :reason)
     }
 
-    case TaskMoves.dispatch_move(command) do
+    case Queue.dispatch_move(command) do
       {:ok, _events} ->
         :ok
 
@@ -402,7 +401,7 @@ defmodule Oneiroi.Sunna.Questions.Listens do
     zone = Local.zone(l.resident_id)
     hours = DateTime.diff(l.deadline_at, l.started_at, :second) / 3_600
 
-    "listened for #{R.listen_words(l.events)} from #{short(zone, l.started_at)} for " <>
+    "listened for #{Rules.listen_words(l.events)} from #{short(zone, l.started_at)} for " <>
       "#{span(hours)}; it never came"
   end
 
@@ -428,8 +427,8 @@ defmodule Oneiroi.Sunna.Questions.Listens do
   chat's letter wake takes it as any platform letter (sunna#62, #168).
   """
   def timeout_notice(household_id, listen_id) do
-    with %S.Listen{cause: "deadline"} = l <- QueueReads.listen(household_id, listen_id),
-         {:ok, row} <- WakeCall.resident(l.resident_id),
+    with %S.Listen{cause: "deadline"} = l <- Queue.reads_listen(household_id, listen_id),
+         {:ok, row} <- Wake.wake_resident(l.resident_id),
          {:ok, chat} <- Kumbukumbu.main_session(l.resident_id, row.account_id, @actor),
          {:ok, _} <- Kumbukumbu.letter_to_session(l.resident_id, chat, timeout_text(l), @actor) do
       :ok
@@ -445,13 +444,13 @@ defmodule Oneiroi.Sunna.Questions.Listens do
     zone = Local.zone(l.resident_id)
 
     title =
-      case QueueReads.task(l.household_id, l.task) do
+      case Queue.task(l.household_id, l.task) do
         %{task: %{title: t}} -> " “#{t}”"
         _none -> ""
       end
 
     "A listen's timeout: your step #{l.act_id} on task ##{l.task}#{title} listened for " <>
-      "#{R.listen_words(l.events)} from #{Local.stamp(zone, l.started_at)} until its deadline, " <>
+      "#{Rules.listen_words(l.events)} from #{Local.stamp(zone, l.started_at)} until its deadline, " <>
       "#{Local.stamp(zone, l.deadline_at)}, and nothing came. #{l.act_id} is blocked now; a reopen " <>
       "clears it. What you need from your witness, ask by a queue question."
   end

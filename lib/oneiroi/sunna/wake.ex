@@ -12,6 +12,23 @@ defmodule Oneiroi.Sunna.Wake do
   `SUNNA_WAKE`, the same shape as the ledger's provider port, and is read
   at the call, so neither compiler sees an edge.
   """
+  use Boundary,
+    deps: [
+      Oneiroi.Sunna.Error,
+      Oneiroi.Sunna.Clock,
+      Oneiroi.Sunna.Store,
+      Oneiroi.Sunna.Commands,
+      Oneiroi.Sunna.Schedules
+    ],
+    exports: []
+
+  use Oneiroi.Subsystem, system: :sunna, slug: :wake
+
+  alias Oneiroi.Sunna.Wake.AnswerKinds
+  alias Oneiroi.Sunna.Wake.Call
+  alias Oneiroi.Sunna.Wake.ClosingText
+  alias Oneiroi.Sunna.Wake.Errors
+  alias Oneiroi.Sunna.Wake.Log
 
   @doc "Wakes the resident in the session with the note; the answer is a captured turn."
   @callback wake(
@@ -177,4 +194,105 @@ defmodule Oneiroi.Sunna.Wake do
                       digest_pending?: 1,
                       night_pass_note: 4,
                       backfill_note: 5
+
+  @doc false
+  # The kinds this subsystem builds, gathered by `Oneiroi.Sunna.errors/0` (apsu#93).
+  def errors, do: Errors.all()
+
+  @doc false
+  # The settings this subsystem reads, gathered by `Oneiroi.Sunna.config/0` (apsu#93).
+  def config do
+    [
+      {:wake, "SUNNA_WAKE",
+       cast: &__MODULE__.cast_wake/1,
+       default: "brain",
+       usage:
+         "which wake port implementation answers a check-in or free time (`Oneiroi.Sunna.Wake`): brain, the in-core agent loop, in every build so far"}
+    ]
+  end
+
+  # The module as an atom rather than an alias, as `Oneiroi.Router` names
+  # its application: the brain depends on this system for the dates it
+  # shows, so an alias here is the cycle the port exists to avoid.
+  @doc false
+  def cast_wake("brain"), do: {:ok, :"Elixir.Oneiroi.Brain"}
+
+  # oneiroi:allow error_site: a config cast's contract is Oneiroi.Config's {:error, message}
+  def cast_wake(other), do: {:error, "is #{inspect(other)}, expected \"brain\""}
+  # ---- the facade (apsu#93): what the other subsystems and the system call ----
+
+  @doc "See `AnswerKinds.kind_name/1`."
+  defexport(kind_name(kind), span: false, do: AnswerKinds.kind_name(kind))
+
+  @doc "See `Call.checkin_note/2`."
+  defexport(checkin_note(resident_id, checkin), do: Call.checkin_note(resident_id, checkin))
+
+  @doc "See `Call.part_text/2`."
+  defexport(part_text(resident_id, key), do: Call.part_text(resident_id, key))
+
+  @doc "See `Call.part_texts/2`."
+  defexport(part_texts(resident_id, parts), do: Call.part_texts(resident_id, parts))
+
+  @doc "See `Call.resident/1`."
+  defexport(wake_resident(resident_id), do: Call.resident(resident_id))
+
+  @doc "See `Call.wake/4`."
+  defexport(wake(resident_id, key, note, purpose),
+    span: false,
+    do: Call.wake(resident_id, key, note, purpose)
+  )
+
+  @doc "See `Call.wake/5`."
+  defexport(wake(resident_id, key, note, purpose, opts),
+    span: false,
+    do: Call.wake(resident_id, key, note, purpose, opts)
+  )
+
+  @doc "See `Call.wake_main/3`."
+  defexport(wake_main(resident_id, note, actor),
+    span: false,
+    do: Call.wake_main(resident_id, note, actor)
+  )
+
+  @doc "See `Call.wake_main/4`."
+  defexport(wake_main(resident_id, note, actor, opts),
+    span: false,
+    do: Call.wake_main(resident_id, note, actor, opts)
+  )
+
+  @doc "See `ClosingText.settle/2`."
+  defexport(closing_settle(answer, handlers),
+    span: false,
+    do: ClosingText.settle(answer, handlers)
+  )
+
+  @doc "See `Log.list/1`."
+  defexport(log_list(resident_ids), do: Log.list(resident_ids))
+
+  @doc "See `Log.list/2`."
+  defexport(log_list(resident_ids, limit), do: Log.list(resident_ids, limit))
+
+  @doc "See `Log.manifest/3`."
+  defexport(log_manifest(resident_id, channel, causes),
+    do: Log.manifest(resident_id, channel, causes)
+  )
+
+  @doc "See `Log.manifest/4`."
+  defexport(log_manifest(resident_id, channel, causes, opts),
+    do: Log.manifest(resident_id, channel, causes, opts)
+  )
+
+  @doc "See `Log.read/2`."
+  defexport(log_read(resident_id, wake_id), do: Log.read(resident_id, wake_id))
+
+  @doc "See `Log.read?/2`."
+  defexport(log_read?(resident_id, wake_id), do: Log.read?(resident_id, wake_id))
+
+  @doc "See `Log.run/3`."
+  defexport(log_run(resident_id, channel, causes), do: Log.run(resident_id, channel, causes))
+
+  @doc "See `Log.run/4`."
+  defexport(log_run(resident_id, channel, causes, opts),
+    do: Log.run(resident_id, channel, causes, opts)
+  )
 end

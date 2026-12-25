@@ -25,8 +25,8 @@ defmodule Oneiroi.Brain.MergePassTest do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.MergePass.Pass
-  alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.Queues
+  alias Oneiroi.Sunna.Queue.Reads
+  alias Oneiroi.Sunna.Queue.Service
 
   @green [%{"name" => "ci", "status" => "completed", "conclusion" => "success"}]
   @failed [%{"name" => "ci", "status" => "completed", "conclusion" => "failure"}]
@@ -52,7 +52,7 @@ defmodule Oneiroi.Brain.MergePassTest do
 
     andrew = Actor.new(:witness, witness.id)
     :ok = Gaia.store_github_token(witness.id, "ghp_write", andrew)
-    :ok = Queues.open_project(witness.id, %{slug: "q", name: "Q"}, andrew)
+    :ok = Service.open_project(witness.id, %{slug: "q", name: "Q"}, andrew)
 
     ctx = %{
       h: witness.id,
@@ -64,8 +64,8 @@ defmodule Oneiroi.Brain.MergePassTest do
       cc_lily: "coder:#{lily.id}"
     }
 
-    :ok = Queues.define_template(ctx.h, "build", %{title: "Build", layers: layers(true)}, andrew)
-    :ok = Queues.define_template(ctx.h, "old", %{title: "Old", layers: layers(false)}, andrew)
+    :ok = Service.define_template(ctx.h, "build", %{title: "Build", layers: layers(true)}, andrew)
+    :ok = Service.define_template(ctx.h, "old", %{title: "Old", layers: layers(false)}, andrew)
     ctx
   end
 
@@ -126,7 +126,7 @@ defmodule Oneiroi.Brain.MergePassTest do
 
   defp open(ctx, n, template \\ "build") do
     {:ok, t} =
-      Queues.open_task(
+      Service.open_task(
         ctx.h,
         %{
           project: "q",
@@ -147,7 +147,7 @@ defmodule Oneiroi.Brain.MergePassTest do
   defp act(ctx, t, name),
     do:
       ctx.h
-      |> QueueReads.task(t)
+      |> Reads.task(t)
       |> Map.fetch!(:layers)
       |> List.flatten()
       |> Enum.find(&(&1.name == name))
@@ -184,7 +184,7 @@ defmodule Oneiroi.Brain.MergePassTest do
     t
   end
 
-  defp page(ctx, t), do: QueueReads.task(ctx.h, t)
+  defp page(ctx, t), do: Reads.task(ctx.h, t)
   defp facts(ctx, t), do: page(ctx, t).merge.facts
   defp pass(ctx), do: MergePass.run(ctx.h, retry: fn _ -> :ok end)
 
@@ -226,7 +226,7 @@ defmodule Oneiroi.Brain.MergePassTest do
     ]
 
     :ok =
-      Queues.define_template(
+      Service.define_template(
         ctx.h,
         "transfer",
         %{title: "Transfer then build", layers: [transfer, build, resolve, merge]},
@@ -236,7 +236,7 @@ defmodule Oneiroi.Brain.MergePassTest do
     pull(347, "65d1f4a")
 
     {:ok, t} =
-      Queues.open_task(
+      Service.open_task(
         ctx.h,
         %{
           project: "q",

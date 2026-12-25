@@ -1,6 +1,6 @@
 defmodule Oneiroi.Sunna.Queue.Task.Questions do
   @moduledoc """
-  A question, a part of a task's aggregate (`Oneiroi.Sunna.QueueTask`,
+  A question, a part of a task's aggregate (`Oneiroi.Sunna.Queue.Task`,
   sunna#136, sunna#197): its own object attached to one step of the task,
   the asking step, never an activity. It takes no step number and sits
   in no layer; it is cited `<asking step>/q<n>`, numbered per asking step
@@ -51,13 +51,12 @@ defmodule Oneiroi.Sunna.Queue.Task.Questions do
       question: 2
     ]
 
-  alias Oneiroi.Sunna.Assignee
+  alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.Queue.Graph, as: G
   alias Oneiroi.Sunna.Queue.Task.Returns
-  alias Oneiroi.Sunna.QueueCommands, as: C
-  alias Oneiroi.Sunna.QueueRules, as: R
+  alias Oneiroi.Sunna.Rules
+  alias Oneiroi.Sunna.Rules.Assignee
 
   @doc "The commands this part decides."
   @spec handles() :: [module()]
@@ -130,11 +129,11 @@ defmodule Oneiroi.Sunna.Queue.Task.Questions do
   # ---- execute ----
 
   def execute(%{} = s, %C.AddQuestion{} = c) do
-    asks = R.blank_nil(c.asks)
-    answerer = R.blank_nil(c.answerer)
-    decision = R.blank_nil(c.decision)
-    lean = R.blank_nil(c.lean)
-    supersedes = R.blank_nil(c.supersedes)
+    asks = Rules.blank_nil(c.asks)
+    answerer = Rules.blank_nil(c.answerer)
+    decision = Rules.blank_nil(c.decision)
+    lean = Rules.blank_nil(c.lean)
+    supersedes = Rules.blank_nil(c.supersedes)
 
     with {:ok, task} <- open_task(s, c.task),
          :ok <- named(asks, :step),
@@ -164,8 +163,8 @@ defmodule Oneiroi.Sunna.Queue.Task.Questions do
         owner: if(answerer != task.owner, do: task.owner),
         decision: decision,
         lean: lean,
-        subject: R.blank_nil(c.subject),
-        discussion: R.blank_nil(c.discussion),
+        subject: Rules.blank_nil(c.subject),
+        discussion: Rules.blank_nil(c.discussion),
         supersedes: replaced
       }
     end
@@ -220,7 +219,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Questions do
   # A question passed to a witness by its resident answerer (sunna#178):
   # open, hers alone to pass, to a witness of the house, with her note.
   def execute(%{} = s, %C.RouteQuestion{} = c) do
-    to = R.blank_nil(c.assignee)
+    to = Rules.blank_nil(c.assignee)
 
     with {:ok, _task} <- open_task(s, c.task),
          {:ok, q} <- routed_question(s, c.act),
@@ -509,7 +508,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Questions do
   # The asking step: an activity of this task in the task's open layer.
   # A question is asked by a step, never by another question.
   defp asking_step(s, task, asks) do
-    open = G.open_layer(task, s.acts)
+    open = Rules.graph_open_layer(task, s.acts)
 
     cond do
       question(s, asks) ->
@@ -520,11 +519,11 @@ defmodule Oneiroi.Sunna.Queue.Task.Questions do
          )}
 
       match?(%{task: n} when n == task.number, s.acts[asks]) and
-          G.layer_of(task, asks) != open ->
+          Rules.graph_layer_of(task, asks) != open ->
         {:error,
          Error.new(:sunna_queue_question_refused, :sunna_queue_question_step_not_open,
            named:
-             "#{asks} is in layer #{G.layer_of(task, asks) + 1} and the open layer is #{if open, do: open + 1, else: "none"}: a question is asked on a step of the open layer"
+             "#{asks} is in layer #{Rules.graph_layer_of(task, asks) + 1} and the open layer is #{if open, do: open + 1, else: "none"}: a question is asked on a step of the open layer"
          )}
 
       match?(%{task: n} when n == task.number, s.acts[asks]) ->
@@ -559,7 +558,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Questions do
   # read them; never a Claude Code or nobody.
   defp answerer_ok(answerer, members) do
     member? =
-      Assignee.member?(answerer) and
+      Rules.assignee_member?(answerer) and
         (not is_list(members) or answerer in members)
 
     if member?,
@@ -572,15 +571,15 @@ defmodule Oneiroi.Sunna.Queue.Task.Questions do
   end
 
   defp words_ok(text, part) do
-    if R.words?(text, R.words()),
+    if Rules.words?(text, Rules.words()),
       do: :ok,
-      else: too_long(part, "the #{part} is at most #{R.words()} characters")
+      else: too_long(part, "the #{part} is at most #{Rules.words()} characters")
   end
 
   defp optional_ok(nil, _part), do: :ok
 
   defp optional_ok(text, part) do
-    if R.short?(text, 300),
+    if Rules.short?(text, 300),
       do: :ok,
       else: too_long(part, "the #{part} is a citation, at most 300 characters")
   end
@@ -631,7 +630,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Questions do
        )}
 
   defp found(s, ref) do
-    case question(s, R.blank_nil(ref)) do
+    case question(s, Rules.blank_nil(ref)) do
       nil ->
         {:error,
          Error.new(:sunna_queue_no_such_activity, :sunna_queue_question_absent,
@@ -673,7 +672,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Questions do
        )}
 
   defp answer_ok(q, answer) do
-    if R.words?(answer, R.words()),
+    if Rules.words?(answer, Rules.words()),
       do: :ok,
       else:
         {:error,
@@ -712,13 +711,13 @@ defmodule Oneiroi.Sunna.Queue.Task.Questions do
        )}
 
   defp withdraw_note(q, note) do
-    if R.words?(note, R.words()),
+    if Rules.words?(note, Rules.words()),
       do: :ok,
       else:
         {:error,
          Error.new(:sunna_queue_question_refused, :sunna_queue_question_withdraw_no_note,
            named:
-             "#{q.citation} is withdrawn with a note of at most #{R.words()} characters: why, the lean then standing as the decision"
+             "#{q.citation} is withdrawn with a note of at most #{Rules.words()} characters: why, the lean then standing as the decision"
          )}
   end
 
@@ -747,7 +746,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Questions do
        )}
 
   defp resident_answerer(q) do
-    case Assignee.parse(q.answerer) do
+    case Rules.assignee_parse(q.answerer) do
       {:ok, %Assignee{kind: :resident}} ->
         :ok
 
@@ -762,7 +761,8 @@ defmodule Oneiroi.Sunna.Queue.Task.Questions do
 
   defp witness_ok(to, members) do
     witness? =
-      match?({:ok, %Assignee{kind: :witness}}, Assignee.parse(to)) and Assignee.member?(to) and
+      match?({:ok, %Assignee{kind: :witness}}, Rules.assignee_parse(to)) and
+        Rules.assignee_member?(to) and
         (not is_list(members) or to in members)
 
     if witness?,
@@ -775,13 +775,13 @@ defmodule Oneiroi.Sunna.Queue.Task.Questions do
   end
 
   defp route_note(q, note) do
-    if R.words?(note, R.words()),
+    if Rules.words?(note, Rules.words()),
       do: :ok,
       else:
         {:error,
          Error.new(:sunna_queue_question_refused, :sunna_queue_question_route_no_note,
            named:
-             "#{q.citation} is routed with a note of at most #{R.words()} characters: why it is the witness's decision, and what you recommend"
+             "#{q.citation} is routed with a note of at most #{Rules.words()} characters: why it is the witness's decision, and what you recommend"
          )}
   end
 end

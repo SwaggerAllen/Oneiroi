@@ -16,8 +16,8 @@ defmodule Oneiroi.Sunna.TaskWakesTest do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Sunna
-  alias Oneiroi.Sunna.TaskPostWorker
-  alias Oneiroi.Sunna.TaskSessionWorker
+  alias Oneiroi.Sunna.Wakes.TaskPostWorker
+  alias Oneiroi.Sunna.Wakes.TaskSessionWorker
   alias Oneiroi.Sunna.Wakes.TaskWakes
   alias Oneiroi.Sunna.Work.Loop
 
@@ -111,7 +111,7 @@ defmodule Oneiroi.Sunna.TaskWakesTest do
       Oneiroi.Repo.all(
         from(j in Oban.Job,
           where:
-            j.worker == "Oneiroi.Sunna.TaskPostWorker" and
+            j.worker == "Oneiroi.Sunna.Wakes.TaskPostWorker" and
               fragment("(?->>'task')::int", j.args) == ^n
         )
       )

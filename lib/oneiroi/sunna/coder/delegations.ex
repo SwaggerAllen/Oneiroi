@@ -29,13 +29,14 @@ defmodule Oneiroi.Sunna.Coder.Delegations do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Repo
   alias Oneiroi.Scope
-  alias Oneiroi.Sunna.Assignee
   alias Oneiroi.Sunna.Coder.Bindings
   alias Oneiroi.Sunna.Coder.Coders
   alias Oneiroi.Sunna.Coder.Refusals
   alias Oneiroi.Sunna.Error
-  alias Oneiroi.Sunna.QueueStore, as: S
+  alias Oneiroi.Sunna.Rules
+  alias Oneiroi.Sunna.Rules.Assignee
   alias Oneiroi.Sunna.Store
+  alias Oneiroi.Sunna.Store.Queue, as: S
 
   @step ~r/\A([1-9][0-9]*)\.[0-9A-Za-z.]+\z/
 
@@ -122,7 +123,7 @@ defmodule Oneiroi.Sunna.Coder.Delegations do
   @doc "A coder's step's runs, oldest first, as the task page shows them; nil for a step no coder holds."
   @spec for_step(String.t(), map()) :: [map()] | nil
   def for_step(household_id, %{assignee: assignee, task: task, act_id: act}) do
-    case Assignee.parse(assignee) do
+    case Rules.assignee_parse(assignee) do
       {:ok, %Assignee{kind: :coder, id: id}} ->
         Kumbukumbu.delegations_for_step(id, household_id, task, act)
 

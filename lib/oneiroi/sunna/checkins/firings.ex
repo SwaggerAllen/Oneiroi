@@ -11,14 +11,12 @@ defmodule Oneiroi.Sunna.Checkins.Firings do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
   alias Oneiroi.Nisaba.Prompt
-  alias Oneiroi.Sunna.Checkins
+  alias Oneiroi.Sunna.Checkins.Claims
   alias Oneiroi.Sunna.Checkins.History
   alias Oneiroi.Sunna.Commands
-  alias Oneiroi.Sunna.FreeTime.FreeTimes
-  alias Oneiroi.Sunna.Router
+  alias Oneiroi.Sunna.FreeTime
   alias Oneiroi.Sunna.Schedules
-  alias Oneiroi.Sunna.Ticks
-  alias Oneiroi.Sunna.WakeCall
+  alias Oneiroi.Sunna.Wake
 
   @doc """
   A check-in's step at this tick (sunna#61; the witness, 2026-11-14:
@@ -31,9 +29,9 @@ defmodule Oneiroi.Sunna.Checkins.Firings do
   def checkin_step(resident_id, checkin, day, local, quiet, outcome, %Actor{} = actor) do
     late = Config.fetch!(:sunna, :late_minutes) * 60
 
-    case Ticks.due(checkin, local, quiet, outcome, late) do
+    case Oneiroi.Sunna.Clock.due(checkin, local, quiet, outcome, late) do
       :fire -> fire_after_digest(resident_id, checkin, day, local, outcome, actor)
-      :miss -> Checkins.resident(resident_id, checkin, day, actor, :miss)
+      :miss -> Claims.resident(resident_id, checkin, day, actor, :miss)
       {:defer, until} -> defer_wake(resident_id, checkin.key, day, until, actor, "quiet")
       :wait -> digest_settled_early(resident_id, checkin, day, local, quiet, outcome, actor)
     end
@@ -55,9 +53,10 @@ defmodule Oneiroi.Sunna.Checkins.Firings do
   # Waiting on its digest, it fires the moment the digest settles; a wait
   # for quiet hours stays one.
   defp digest_settled_early(resident_id, checkin, day, local, quiet, {:deferred, _}, actor) do
-    if digest?(checkin) and not Ticks.quiet?(local, quiet) and not pending?(resident_id),
-      do: fire_checkin(resident_id, checkin, day, actor),
-      else: :wait
+    if digest?(checkin) and not Oneiroi.Sunna.Clock.quiet?(local, quiet) and
+         not pending?(resident_id),
+       do: fire_checkin(resident_id, checkin, day, actor),
+       else: :wait
   end
 
   defp digest_settled_early(_resident_id, _checkin, _day, _local, _quiet, _outcome, _actor),
@@ -68,7 +67,7 @@ defmodule Oneiroi.Sunna.Checkins.Firings do
   # Asks through the part itself (its words are read again at the fire),
   # then reads whether the reader has it yet.
   defp asked_and_pending?(resident_id) do
-    _asked = WakeCall.part_text(resident_id, "digest")
+    _asked = Wake.part_text(resident_id, "digest")
     pending?(resident_id)
   end
 
@@ -79,7 +78,7 @@ defmodule Oneiroi.Sunna.Checkins.Firings do
 
   @doc "Fires a check-in: the firing row first, then the wake in the main session with the core's note."
   def fire_checkin(resident_id, checkin, day, %Actor{} = actor) do
-    Checkins.resident(resident_id, checkin, day, actor, :fire)
+    Claims.resident(resident_id, checkin, day, actor, :fire)
   end
 
   # ---- running again (brain#89) ----
@@ -113,18 +112,24 @@ defmodule Oneiroi.Sunna.Checkins.Firings do
   @doc "Free time now, under a one-off slot of its own that no standing slot counts (brain#89)."
   def retry_free_time(resident_id, %Actor{} = actor) do
     local = Schedules.local_now(resident_id)
-    FreeTimes.run_free_time(resident_id, Ticks.local_day(local), "retry-" <> stamp(local), actor)
+
+    FreeTime.run_free_time(
+      resident_id,
+      Oneiroi.Sunna.Clock.local_day(local),
+      "retry-" <> stamp(local),
+      actor
+    )
   end
 
   @doc "A thinking round now, claimed under a one-off slot of its own (brain#89)."
   def retry_round(resident_id, %Actor{} = actor) do
     local = Schedules.local_now(resident_id)
-    run_round(resident_id, Ticks.local_day(local), "retry-" <> stamp(local), actor)
+    run_round(resident_id, Oneiroi.Sunna.Clock.local_day(local), "retry-" <> stamp(local), actor)
   end
 
   @doc "The main chat woken now with the core's note (brain#89): a failed wake that was no check-in."
   def wake_main_now(resident_id, note, %Actor{} = actor, opts \\ []),
-    do: WakeCall.wake_main(resident_id, note, actor, opts)
+    do: Wake.wake_main(resident_id, note, actor, opts)
 
   defp stamp(local),
     do: local |> DateTime.to_time() |> Time.truncate(:second) |> Time.to_iso8601()
@@ -138,7 +143,7 @@ defmodule Oneiroi.Sunna.Checkins.Firings do
       day: day
     }
 
-    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
+    with {:ok, _} <- Commands.schedule_dispatch_sited(command), do: :ok
   end
 
   def defer_wake(resident_id, key, day, until, %Actor{} = actor, reason \\ nil) do
@@ -152,7 +157,7 @@ defmodule Oneiroi.Sunna.Checkins.Firings do
       until: until
     }
 
-    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
+    with {:ok, _} <- Commands.schedule_dispatch_sited(command), do: :ok
   end
 
   @doc """
@@ -171,8 +176,8 @@ defmodule Oneiroi.Sunna.Checkins.Firings do
       slot: slot
     }
 
-    with {:ok, [_started]} <- Router.dispatch_sited(claim),
-         {:ok, row} <- WakeCall.resident(resident_id),
+    with {:ok, [_started]} <- Commands.schedule_dispatch_sited(claim),
+         {:ok, row} <- Wake.wake_resident(resident_id),
          {:ok, key} <-
            Kumbukumbu.open_session(
              resident_id,
@@ -183,7 +188,7 @@ defmodule Oneiroi.Sunna.Checkins.Firings do
              private: true
            ) do
       result =
-        WakeCall.wake(
+        Wake.wake(
           resident_id,
           key,
           Prompt.render!("round", %{name: row.name, budget: rounds_words(resident_id)}),
@@ -219,7 +224,7 @@ defmodule Oneiroi.Sunna.Checkins.Firings do
       reason: reason
     }
 
-    with {:ok, _} <- Router.dispatch_sited(command),
+    with {:ok, _} <- Commands.schedule_dispatch_sited(command),
          do: if(reason, do: result, else: :ok)
   end
 
@@ -227,7 +232,7 @@ defmodule Oneiroi.Sunna.Checkins.Firings do
   defp rounds_words(resident_id) do
     case Enum.find(Nisaba.budgets(resident_id, :witness), &(&1.purpose == :rounds)) do
       %{cap_nanos: cap, spent_nanos: spent, period: period} when is_integer(cap) ->
-        "Rounds have their own budget line, #{FreeTimes.dollars(cap)} a #{period}, #{FreeTimes.dollars(max(cap - spent, 0))} left; this round is one turn."
+        "Rounds have their own budget line, #{FreeTime.dollars(cap)} a #{period}, #{FreeTime.dollars(max(cap - spent, 0))} left; this round is one turn."
 
       _none ->
         "This round is one turn."

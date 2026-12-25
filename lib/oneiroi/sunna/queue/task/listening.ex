@@ -1,7 +1,7 @@
 defmodule Oneiroi.Sunna.Queue.Task.Listening do
   @moduledoc """
   A step listening for named arrivals, a part of a task's aggregate
-  (`Oneiroi.Sunna.QueueTask`, sunna#136, sunna#216): her own active
+  (`Oneiroi.Sunna.Queue.Task`, sunna#136, sunna#216): her own active
   step set listening, and the listen's one end.
 
   The step's `status` is `listening` while it listens, and its `listen`
@@ -22,11 +22,10 @@ defmodule Oneiroi.Sunna.Queue.Task.Listening do
 
   import Oneiroi.Sunna.Queue.Task.Acts, only: [activity: 3, me: 1, put_act: 3]
 
+  alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.Queue.Graph, as: G
-  alias Oneiroi.Sunna.QueueCommands, as: C
-  alias Oneiroi.Sunna.QueueRules, as: R
+  alias Oneiroi.Sunna.Rules
 
   # A listen names an hour to a week (sunna#216).
   @shortest 3_600
@@ -145,7 +144,9 @@ defmodule Oneiroi.Sunna.Queue.Task.Listening do
     do: {:error, Error.new(:sunna_queue_listen_event, :sunna_queue_listen_no_events)}
 
   defp event?(e) when is_map(e),
-    do: R.get(e, :kind) in ~w(research oracle external reply) and is_integer(R.get(e, :number))
+    do:
+      Rules.get(e, :kind) in ~w(research oracle external reply) and
+        is_integer(Rules.get(e, :number))
 
   defp event?(_e), do: false
 
@@ -245,7 +246,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Listening do
 
   defp layer(s, act) do
     case s.tasks[act.task] do
-      %{} = task -> G.layer_of(task, act.id)
+      %{} = task -> Rules.graph_layer_of(task, act.id)
       nil -> nil
     end
   end

@@ -6,7 +6,7 @@ defmodule OneiroiWeb.ResidentChannelTest do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Notices
   alias Oneiroi.Fixtures
-  alias Oneiroi.Sunna.Schedules
+  alias Oneiroi.Sunna.Schedules.Service
   alias OneiroiWeb.UserSocket
 
   setup do
@@ -26,7 +26,7 @@ defmodule OneiroiWeb.ResidentChannelTest do
     assert {:ok, %{position: head}, _socket} = join_as(ctx.witness.id, ctx.resident.id)
     assert is_integer(head)
 
-    :ok = Schedules.set_quiet_hours(ctx.resident.id, "23:00", "06:00", ctx.actor)
+    :ok = Service.set_quiet_hours(ctx.resident.id, "23:00", "06:00", ctx.actor)
 
     assert_push "notice", %{stream: "schedule", kind: kind, position: position}, 5_000
     assert is_binary(kind)
@@ -69,8 +69,8 @@ defmodule OneiroiWeb.ResidentChannelTest do
     {:ok, %{position: head}, _socket} = join_as(ctx.witness.id, ctx.resident.id)
 
     other = Fixtures.resident!(ctx.witness)
-    :ok = Schedules.set_quiet_hours(other.id, "22:00", "07:00", ctx.actor)
-    :ok = Schedules.set_quiet_hours(ctx.resident.id, "23:00", "06:00", ctx.actor)
+    :ok = Service.set_quiet_hours(other.id, "22:00", "07:00", ctx.actor)
+    :ok = Service.set_quiet_hours(ctx.resident.id, "23:00", "06:00", ctx.actor)
 
     assert {:ok, %{position: _}, _socket} =
              join_as(ctx.witness.id, ctx.resident.id, %{"since" => head})

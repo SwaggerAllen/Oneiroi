@@ -12,7 +12,7 @@ defmodule Oneiroi.Sunna.TaskSessionTest do
   use Oban.Testing, repo: Oneiroi.Repo
 
   import Ecto.Query, only: [from: 2]
-  alias Oneiroi.Sunna.Work
+  alias Oneiroi.Sunna.Work.Line
   alias Oneiroi.Sunna.Work.Projector
 
   alias Commanded.Event.Upcaster
@@ -24,13 +24,13 @@ defmodule Oneiroi.Sunna.TaskSessionTest do
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Commands
-  alias Oneiroi.Sunna.LateAnswerWorker
+  alias Oneiroi.Sunna.Commands.WorkRouter
+  alias Oneiroi.Sunna.Questions.LateAnswerWorker
   alias Oneiroi.Sunna.Store
-  alias Oneiroi.Sunna.TaskPostWorker
-  alias Oneiroi.Sunna.TaskSessionWorker
+  alias Oneiroi.Sunna.Wakes.TaskPostWorker
+  alias Oneiroi.Sunna.Wakes.TaskSessionWorker
   alias Oneiroi.Sunna.Wakes.TaskWakes
   alias Oneiroi.Sunna.Work.Loop
-  alias Oneiroi.Sunna.WorkRouter
 
   setup do
     witness = Fixtures.account!()
@@ -288,7 +288,9 @@ defmodule Oneiroi.Sunna.TaskSessionTest do
 
     jobs =
       Oneiroi.Scope.platform(fn ->
-        Oneiroi.Repo.all(from(j in Oban.Job, where: j.worker == "Oneiroi.Sunna.TaskPostWorker"))
+        Oneiroi.Repo.all(
+          from(j in Oban.Job, where: j.worker == "Oneiroi.Sunna.Wakes.TaskPostWorker")
+        )
       end)
 
     assert length(jobs) == 1
@@ -336,7 +338,7 @@ defmodule Oneiroi.Sunna.TaskSessionTest do
              end)
 
     # The aggregate holds it open, then not.
-    state = Enum.reduce(events, %Work{}, &Work.apply(&2, &1))
+    state = Enum.reduce(events, %Line{}, &Line.apply(&2, &1))
     assert state.sessions == %{}
   end
 end

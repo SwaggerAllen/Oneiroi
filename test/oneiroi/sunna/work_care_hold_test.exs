@@ -16,6 +16,8 @@ defmodule Oneiroi.Sunna.WorkCareHoldTest do
   use Oneiroi.DataCase, async: true
 
   import Ecto.Query, only: [from: 2]
+  alias Oneiroi.Sunna.Commands.ScheduleRouter
+  alias Oneiroi.Sunna.Work
   alias Oneiroi.Sunna.Work.Projector
 
   alias Oneiroi.Actor
@@ -26,16 +28,17 @@ defmodule Oneiroi.Sunna.WorkCareHoldTest do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Sunna
+  alias Oneiroi.Sunna.Clock.Ticks
   alias Oneiroi.Sunna.Commands
+  alias Oneiroi.Sunna.Commands.WorkRouter
   alias Oneiroi.Sunna.Events
   alias Oneiroi.Sunna.Projectors
   alias Oneiroi.Sunna.Store.FreeTimeRun
   alias Oneiroi.Sunna.Store.WorkLine
   alias Oneiroi.Sunna.Store.WorkRun
-  alias Oneiroi.Sunna.Ticks
+  alias Oneiroi.Sunna.Work.Line
   alias Oneiroi.Sunna.Work.Loop
-  alias Oneiroi.Sunna.WorkRouter
-  alias Oneiroi.Sunna.WorkWorker
+  alias Oneiroi.Sunna.Work.Worker
 
   defmodule Port do
     @moduledoc false
@@ -126,7 +129,7 @@ defmodule Oneiroi.Sunna.WorkCareHoldTest do
       Repo.all(
         from(j in Oban.Job,
           where:
-            j.worker == "Oneiroi.Sunna.WorkWorker" and
+            j.worker == "Oneiroi.Sunna.Work.Worker" and
               fragment("? @> ?", j.args, ^%{"session_key" => key}),
           order_by: j.id,
           select: %{id: j.id, state: j.state, at: j.scheduled_at, args: j.args}
@@ -142,7 +145,7 @@ defmodule Oneiroi.Sunna.WorkCareHoldTest do
 
   defp run!(%{id: id, args: args}) do
     set_job(id, state: "executing", attempted_at: Clock.now())
-    result = WorkWorker.run(Map.delete(args, "trace_id"))
+    result = Worker.run(Map.delete(args, "trace_id"))
 
     case result do
       {:snooze, seconds} ->
@@ -170,7 +173,7 @@ defmodule Oneiroi.Sunna.WorkCareHoldTest do
       Repo.all(
         from(j in Oban.Job,
           where:
-            j.worker == "Oneiroi.Sunna.WorkWorker" and j.state in ["available", "scheduled"] and
+            j.worker == "Oneiroi.Sunna.Work.Worker" and j.state in ["available", "scheduled"] and
               fragment("? @> ?", j.args, ^%{"resident_id" => ctx.id, "turn" => "check"}),
           select: j.id
         )
@@ -225,7 +228,7 @@ defmodule Oneiroi.Sunna.WorkCareHoldTest do
     now = Clock.now()
 
     {:ok, _} =
-      Sunna.Router.dispatch_sited(%Commands.RecordFreeTime{
+      ScheduleRouter.dispatch_sited(%Commands.RecordFreeTime{
         actor: Actor.new(:job, "sunna_free_time"),
         at: now,
         id: ctx.id,
@@ -809,7 +812,7 @@ defmodule Oneiroi.Sunna.WorkCareHoldTest do
     assert same?(rebuilt.held_since, "15:00")
     assert same?(rebuilt.clock_at, "15:00")
 
-    state = Enum.reduce(recorded, %Sunna.Work{}, &Sunna.Work.apply(&2, &1.data))
+    state = Enum.reduce(recorded, %Line{}, &Line.apply(&2, &1.data))
     # Runs are kept by run id (sunna#163); this one is in the session `key`.
     assert [%{state: :running, holds: ["care"], held_since: since}] =
              for({_id, %{key: ^key} = run} <- state.runs, do: run)

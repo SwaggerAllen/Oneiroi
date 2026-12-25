@@ -1,304 +1,171 @@
 defmodule Oneiroi.Sunna.Checkins do
   @moduledoc """
-  Daily schedule claims and the platform's two task templates (sunna#259–263).
-  The schedule owns the snapshot. The queue's unique project/slug reserves
-  the task number even if the process stops before opening its stream.
+  Check-ins (systems/sunna/checkins.md): claims, the house and resident schedules' firings, steps, history and the memory backfill.
   """
   use Boundary,
     deps: [
-      Oneiroi.Sunna,
       Oneiroi.AgathosDaimon,
       Oneiroi.Gaia,
       Oneiroi.Kumbukumbu,
       Oneiroi.Nisaba,
-      Oneiroi.Sunna.FreeTime,
+      Oneiroi.Sunna.Error,
+      Oneiroi.Sunna.Clock,
+      Oneiroi.Sunna.Store,
+      Oneiroi.Sunna.Events,
+      Oneiroi.Sunna.Commands,
+      Oneiroi.Sunna.Rules,
+      Oneiroi.Sunna.Schedules,
+      Oneiroi.Sunna.Wake,
       Oneiroi.Sunna.Queue,
+      Oneiroi.Sunna.FreeTime,
       Oneiroi.Sunna.Work
     ],
-    exports: [Backfill, Calendar, Firings, History, Parts, Steps]
+    exports: []
 
-  alias Oneiroi.Actor
-  alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Gaia
+  use Oneiroi.Subsystem, system: :sunna, slug: :checkins
+
+  alias Oneiroi.Sunna.Checkins.Backfill
+  alias Oneiroi.Sunna.Checkins.BackfillWorker
+  alias Oneiroi.Sunna.Checkins.Calendar
+  alias Oneiroi.Sunna.Checkins.Claims
+  alias Oneiroi.Sunna.Checkins.Errors
+  alias Oneiroi.Sunna.Checkins.Firings
+  alias Oneiroi.Sunna.Checkins.History
+
   alias Oneiroi.Sunna.Checkins.Steps
-  alias Oneiroi.Sunna.Commands
-  alias Oneiroi.Sunna.Error
-  alias Oneiroi.Sunna.Events.Queue.TaskNumbered
-  alias Oneiroi.Sunna.Queue
-  alias Oneiroi.Sunna.Queue.Restream
-  alias Oneiroi.Sunna.QueueCommands, as: C
-  alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.QueueRouter
-  alias Oneiroi.Sunna.QueueRules
-  alias Oneiroi.Sunna.Router
-  alias Oneiroi.Sunna.Schedule
-  alias Oneiroi.Sunna.Schedules
-  alias Oneiroi.Sunna.TaskMoves
-  alias Oneiroi.Sunna.Ticks
 
-  @actor Actor.new(:job, "checkins")
-  @project "check-ins"
-  @reply %{name: "Check in", type: "checkin-reply"}
-  @thread %{name: "Open the check-in thread", type: "checkin-thread"}
+  @doc false
+  # The port this subsystem provides (systems/sunna/ports.md): a check-in
+  # task's steps, retried or run by hand from the queue and run on the
+  # work line's worker.
+  def provides, do: [checkin_step: __MODULE__]
 
-  def household(id), do: Gaia.household_of(Actor.new(:resident, id))
-  defp schedule(id), do: Commanded.aggregate_state(Oneiroi.Commanded, Schedule, "schedule-#{id}")
-  defp queue(h), do: Commanded.aggregate_state(Oneiroi.Commanded, Queue, "queue-#{h}")
+  @doc "Retries a check-in task's step."
+  defexport(retry_step(h, n, act, note, actor), do: Steps.retry(h, n, act, note, actor))
 
-  def resident_tick(id) do
-    h = household(id)
+  @doc "A check-in task's step run by hand."
+  defexport(manual_step(h, command), do: Steps.manual(h, command))
 
-    if h, do: TaskMoves.locked(h, fn -> recover_resident(h, id) end)
+  @doc "Runs a scheduled check-in step's job."
+  defexport(perform_step(args), do: Steps.perform(args))
+
+  @doc false
+  # The kinds this subsystem builds, gathered by `Oneiroi.Sunna.errors/0` (apsu#93).
+  def errors, do: Errors.all()
+
+  @doc false
+  # The settings this subsystem reads, gathered by `Oneiroi.Sunna.config/0` (apsu#93).
+  def config do
+    [
+      {:digest_wait_minutes, "SUNNA_DIGEST_WAIT_MINUTES",
+       cast: :integer,
+       default: "30",
+       tag: :bound,
+       usage:
+         "how long a check-in carrying the digest part waits on the digest it asked before firing without it (sunna#61); the reader answers within minutes when it runs, so this is the bound for a reader that does not; a guess"},
+      {:late_minutes, "SUNNA_LATE_MINUTES",
+       cast: :integer,
+       default: "15",
+       tag: :bound,
+       usage:
+         "how late a check-in or free time may fire before it is missed (spec §6.7's 15-minute window); a bound carried from David"},
+      {:backfill_scene_turns, "SUNNA_BACKFILL_SCENE_TURNS",
+       cast: :integer,
+       default: "8",
+       tag: :bound,
+       usage:
+         "how many turns the backfill's scenes pass may take for one day (sunna#59): an imported day runs to near a million characters, so more than a night's; a guess"},
+      {:backfill_domain_turns, "SUNNA_BACKFILL_DOMAIN_TURNS",
+       cast: :integer,
+       default: "3",
+       tag: :bound,
+       usage:
+         "how many turns the backfill's domains pass may take for one day (sunna#59), a turn carried on when it runs out of tool rounds; a guess"},
+      {:days_span, "SUNNA_DAYS_SPAN",
+       cast: :integer,
+       default: "62",
+       tag: :bound,
+       usage:
+         "the most days one calendar range (`GET /v1/residents/:id/days`, sunna#48) may span, both ends included: two months, so a month view with its spill-over weeks is one read; each future day's schedule is computed on the read, so the bound is the read's cost; a bound, not measured"}
+    ]
   end
 
-  defp recover_resident(h, id) do
-    with :ok <- provision(h),
-         {:ok, _} <-
-           Router.dispatch_sited(%Commands.CutOverCheckins{
-             id: id,
-             actor: @actor,
-             at: Clock.now()
-           }) do
-      recover(schedule(id).claimed)
-    end
-  end
+  @doc "Runs a job queued under `Oneiroi.Sunna.BackfillWorker`, the old name of `BackfillWorker` (one release)."
+  defexport(run_backfill_worker(args), do: BackfillWorker.run(args))
+  # ---- the facade (apsu#93): what the other subsystems and the system call ----
 
-  def house_tick(h, local, checkins), do: TaskMoves.locked(h, fn -> house(h, local, checkins) end)
+  @doc "See `Backfill.start/5`."
+  defexport(backfill_start(resident_id, from, to, lists, actor),
+    do: Backfill.start(resident_id, from, to, lists, actor)
+  )
 
-  defp house(h, local, checkins) do
-    with :ok <- provision(h),
-         {:ok, _} <- Gaia.schedule_house_checkin(h, nil, nil, nil, "cutover"),
-         :ok <- recover(Gaia.house_claims(h)) do
-      Enum.each(checkins, &house_due(h, &1, local))
-      :ok
-    end
-  end
+  @doc "See `Backfill.status/1`."
+  defexport(backfill_status(resident_id), do: Backfill.status(resident_id))
 
-  defp recover(claims) do
-    Enum.reduce_while(claims, :ok, fn {_, e}, _ ->
-      case open(e.snapshot) do
-        :ok -> {:cont, :ok}
-        error -> {:halt, error}
-      end
-    end)
-  end
+  @doc "See `Backfill.stop/1`."
+  defexport(backfill_stop(resident_id), do: Backfill.stop(resident_id))
 
-  defp house_due(h, c, local) do
-    day = Ticks.local_day(local)
-    changed = if c.set_at, do: Ticks.local_day(DateTime.shift_zone!(c.set_at, local.time_zone))
+  @doc "See `Calendar.range/3`."
+  defexport(calendar_range(resident_id, from, to), do: Calendar.range(resident_id, from, to))
 
-    due =
-      Ticks.due(
-        Map.put(c, :changed_day, changed),
-        local,
-        nil,
-        if(c.last_day == day, do: :fired),
-        900
-      )
+  @doc "See `Calendar.schedules/2`."
+  defexport(calendar_schedules(resident_id, days), do: Calendar.schedules(resident_id, days))
 
-    if due in [:fire, :miss] do
-      s = snapshot("house", h, h, c, local)
+  @doc "See `Claims.house_tick/3`."
+  defexport(house_tick(h, local, checkins), do: Claims.house_tick(h, local, checkins))
 
-      prompts =
-        for id <- residents(h),
-            do: %{
-              id: id,
-              parts: Schedules.house_parts(id, c.key),
-              prompt: Schedules.house_prompt(id, c.key)
-            }
+  @doc "See `Claims.resident_tick/1`."
+  defexport(resident_tick(id), do: Claims.resident_tick(id))
 
-      data = Jason.encode!(Map.put(s, :recipients, prompts))
-      outcome = if due == :fire, do: "claimed", else: "missed"
+  @doc "See `Firings.checkin_fired_before/2`."
+  defexport(checkin_fired_before(resident_id, at),
+    do: Firings.checkin_fired_before(resident_id, at)
+  )
 
-      with {:ok, [_]} <- Gaia.schedule_house_checkin(h, c.key, day, data, outcome),
-           :fire <- due,
-           do: open(data)
-    end
-  end
+  @doc "See `Firings.checkin_step/7`."
+  defexport(checkin_step(resident_id, checkin, day, local, quiet, outcome, actor),
+    do: Firings.checkin_step(resident_id, checkin, day, local, quiet, outcome, actor)
+  )
 
-  def resident(id, c, day, actor, action) do
-    h = household(id)
-    local = Schedules.local_now(id)
-    s = snapshot("resident", id, h, c, local)
-    data = Jason.encode!(Map.merge(s, %{prompt: c.prompt, parts: c.parts}))
-    type = if action == :fire, do: Commands.FireCheckin, else: Commands.MissCheckin
+  @doc "See `Firings.retry_checkin/3`."
+  defexport(retry_checkin(id, key, actor), do: Firings.retry_checkin(id, key, actor))
 
-    cmd =
-      struct!(type, id: id, key: c.key, day: day, snapshot: data, actor: actor, at: Clock.now())
+  @doc "See `Firings.retry_free_time/2`."
+  defexport(retry_free_time(resident_id, actor), do: Firings.retry_free_time(resident_id, actor))
 
-    TaskMoves.locked(h, fn ->
-      case Router.dispatch_sited(cmd) do
-        {:ok, []} -> :already
-        {:ok, _} when action == :fire -> open(data)
-        {:ok, _} -> :ok
-        error -> error
-      end
-    end)
-  end
+  @doc "See `Firings.retry_round/2`."
+  defexport(retry_round(resident_id, actor), do: Firings.retry_round(resident_id, actor))
 
-  def snapshot(kind, id, h, c, local) do
-    instant =
-      local |> Ticks.at_time(c.time) |> DateTime.shift_zone!("Etc/UTC") |> DateTime.to_iso8601()
+  @doc "See `Firings.run_round/4`."
+  defexport(run_round(resident_id, day, slot, actor),
+    do: Firings.run_round(resident_id, day, slot, actor)
+  )
 
-    %{
-      kind: kind,
-      scope: id,
-      household: h,
-      key: c.key,
-      day: Ticks.local_day(local),
-      time: c.time,
-      zone: local.time_zone,
-      instant: instant,
-      label: c.label
-    }
-  end
+  @doc "See `Firings.wake_main_now/3`."
+  defexport(wake_main_now(resident_id, note, actor),
+    do: Firings.wake_main_now(resident_id, note, actor)
+  )
 
-  defp residents(h), do: for(%{kind: "resident", id: id} <- Gaia.household_members(h), do: id)
+  @doc "See `Firings.wake_main_now/4`."
+  defexport(wake_main_now(resident_id, note, actor, opts),
+    do: Firings.wake_main_now(resident_id, note, actor, opts)
+  )
 
-  defp owner(h),
-    do: Enum.find_value(Gaia.household_members(h), &(&1.kind == "witness" && "witness:" <> &1.id))
+  @doc "See `History.action/2`."
+  defexport(history_action(id, turn), do: History.action(id, turn))
 
-  # Project and templates are established before either scope cuts over.
-  defp provision(h) do
-    with :ok <- Restream.ensure(h) do
-      q = queue(h)
+  @doc "See `History.list/2`."
+  defexport(history_list(kind, id), do: History.list(kind, id))
 
-      with :ok <- available(q, q.projects, "project", @project),
-           :ok <- available(q, q.templates, "template", "resident-checkin"),
-           :ok <- available(q, q.templates, "template", "house-checkin"),
-           :ok <- project(q, h),
-           :ok <- template(q, h, "resident-checkin", [[@reply]]),
-           do: template(q, h, "house-checkin", [[@thread], [@reply]])
-    end
-  end
+  @doc "See `Steps.ended/4`."
+  defexport(step_ended(id, run_id, turn, result), do: Steps.ended(id, run_id, turn, result))
 
-  defp available(q, entries, kind, name) do
-    if Map.has_key?(entries, name) and name not in q.checkin_names do
-      refusal("Reserved #{kind} name #{name} is already taken outside the check-in schedule")
-    else
-      :ok
-    end
-  end
+  @doc "See `Steps.perform/1`."
+  defexport(step_perform(args), do: Steps.perform(args))
 
-  defp refusal(reason),
-    do: {:error, Error.new(:sunna_queue_not_ready, :sunna_checkin_provision, named: reason)}
+  @doc "See `Steps.perform/2`."
+  defexport(step_perform(args, house), do: Steps.perform(args, house))
 
-  defp project(q, h) do
-    if q.projects[@project] do
-      :ok
-    else
-      dispatch(%C.OpenProject{
-        id: h,
-        actor: @actor,
-        at: Clock.now(),
-        slug: @project,
-        name: "Check-ins",
-        owner: owner(h)
-      })
-    end
-  end
-
-  defp template(q, h, name, layers) do
-    if existing = q.templates[name] do
-      case QueueRules.template_layers(layers) do
-        {:ok, ^existing} -> :ok
-        _ -> refusal("Reserved template #{name} does not match its check-in steps")
-      end
-    else
-      dispatch(%C.DefineTemplate{
-        id: h,
-        actor: @actor,
-        at: Clock.now(),
-        name: name,
-        title: name,
-        layers: layers,
-        builders: []
-      })
-    end
-  end
-
-  defp dispatch(c), do: with({:ok, _} <- QueueRouter.dispatch_sited(c), do: :ok)
-
-  def slug(s) do
-    identity = Jason.encode!([s["kind"], s["scope"], s["key"], s["day"]])
-    Base.encode16(:crypto.hash(:sha256, identity), case: :lower)
-  end
-
-  defp open(data) do
-    s = Jason.decode!(data)
-    h = s["household"]
-    slug = slug(s)
-
-    case QueueReads.checkin(h, slug) do
-      nil -> create(h, s, slug)
-      %{status: "open", number: n} -> Steps.advance(QueueReads.task(h, n))
-      _ -> :ok
-    end
-  end
-
-  defp create(h, s, slug) do
-    q = queue(h)
-    template = s["kind"] <> "-checkin"
-
-    with {:ok, layers} <- layers(s, q.templates[template]) do
-      open_task(q, h, s, slug, template, layers)
-    end
-  end
-
-  defp open_task(q, h, s, slug, template, layers) do
-    cmd = %C.OpenTask{
-      id: h,
-      at: Clock.now(),
-      actor: @actor,
-      project: @project,
-      slug: slug,
-      template: template,
-      title: "#{s["label"]} · #{s["day"]}",
-      outcome: "Check in at #{s["time"]} #{s["zone"]} on #{s["day"]} (#{s["key"]})",
-      owner: owner(h),
-      layers: layers,
-      checkin: s,
-      start_layer: 0,
-      builders: []
-    }
-
-    with :ok <- expire_previous(h, s),
-         {:ok, n} <- number(q, cmd),
-         {:ok, _} <- TaskMoves.dispatch_move(%{cmd | task: n}) do
-      Steps.advance(QueueReads.task(h, n))
-    end
-  end
-
-  defp number(q, c) do
-    case Enum.find_value(q.tasks, fn {n, t} -> t.project == @project && t.slug == c.slug && n end) do
-      nil -> with {:ok, [%TaskNumbered{number: n}]} <- QueueRouter.dispatch_sited(c), do: {:ok, n}
-      n -> {:ok, n}
-    end
-  end
-
-  defp expire_previous(h, s) do
-    why = "Expired at claim of #{s["scope"]} #{s["key"]} #{s["day"]}"
-
-    Enum.reduce_while(QueueReads.open_checkins(h, s), :ok, fn t, _ ->
-      case Steps.expire(t, why) do
-        :ok -> {:cont, :ok}
-        error -> {:halt, error}
-      end
-    end)
-  end
-
-  def layers(%{"kind" => "resident", "scope" => id}, [[%{type: "checkin-reply"} = a]]),
-    do: {:ok, [[assigned(a, id)]]}
-
-  def layers(%{"kind" => "house", "recipients" => recipients}, [
-        [%{type: "checkin-thread"} = thread],
-        [%{type: "checkin-reply"} = a]
-      ]) do
-    replies = Enum.map(recipients, &assigned(a, &1["id"]))
-    {:ok, Enum.reject([[thread], replies], &(&1 == []))}
-  end
-
-  def layers(s, _), do: refusal("Invalid layers for #{s["kind"]}-checkin")
-
-  defp assigned(a, id), do: Map.put(a, :assignee, "resident:" <> id)
+  @doc "See `Steps.start/3`."
+  defexport(step_start(id, run_id, turn), do: Steps.start(id, run_id, turn))
 end

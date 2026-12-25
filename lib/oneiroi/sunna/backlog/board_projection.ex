@@ -4,7 +4,7 @@ defmodule Oneiroi.Sunna.Backlog.BoardProjection do
   alias Ecto.Multi
   alias Oneiroi.Sunna.Backlog.Board
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.QueueStore, as: S
+  alias Oneiroi.Sunna.Store.Queue, as: S
 
   def change(multi, e) do
     Multi.run(multi, :board, fn repo, _ ->

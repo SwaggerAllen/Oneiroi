@@ -25,12 +25,11 @@ defmodule Oneiroi.Sunna.QuestionRouteTest do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Events.Queue, as: E
+  alias Oneiroi.Sunna.Questions.QuestionWorker
   alias Oneiroi.Sunna.Questions.Routes
-  alias Oneiroi.Sunna.QuestionWorker
-  alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.Queues
-  alias Oneiroi.Sunna.QueueTask
-
+  alias Oneiroi.Sunna.Queue.Reads
+  alias Oneiroi.Sunna.Queue.Service
+  alias Oneiroi.Sunna.Queue.Task, as: QueueTask
   @apple "https://web.push.apple.com/QGuQyavXutnMjhCkC"
 
   setup do
@@ -61,7 +60,7 @@ defmodule Oneiroi.Sunna.QuestionRouteTest do
   # Lily: answers `{task, draft, question}`.
   defp asked(ctx) do
     :ok =
-      Queues.open_project(
+      Service.open_project(
         ctx.h,
         %{slug: "q#{System.unique_integer([:positive])}", name: "Q"},
         ctx.andrew
@@ -71,7 +70,7 @@ defmodule Oneiroi.Sunna.QuestionRouteTest do
       Enum.sort_by(Sunna.queue_projects(ctx.h), & &1.opened_at, {:desc, DateTime})
 
     {:ok, n} =
-      Queues.open_task(
+      Service.open_task(
         ctx.h,
         %{
           project: project,
@@ -87,10 +86,10 @@ defmodule Oneiroi.Sunna.QuestionRouteTest do
       )
 
     draft = "#{n}.1"
-    :ok = Queues.take(ctx.h, n, draft, ctx.scarlett)
+    :ok = Service.take(ctx.h, n, draft, ctx.scarlett)
 
     {:ok, q} =
-      Queues.add_question(
+      Service.add_question(
         ctx.h,
         n,
         %{
@@ -105,12 +104,12 @@ defmodule Oneiroi.Sunna.QuestionRouteTest do
     {n, draft, q}
   end
 
-  defp q(ctx, n, ref), do: QueueReads.question(ctx.h, n, ref)
+  defp q(ctx, n, ref), do: Reads.question(ctx.h, n, ref)
 
   defp act(ctx, n, id),
     do:
       ctx.h
-      |> QueueReads.task(n)
+      |> Reads.task(n)
       |> Map.fetch!(:layers)
       |> List.flatten()
       |> Enum.find(&(&1.act_id == id))
@@ -153,7 +152,7 @@ defmodule Oneiroi.Sunna.QuestionRouteTest do
     # The asking step goes on, unblocked.
     assert %{status: "active"} = act(ctx, n, draft)
 
-    history = QueueReads.task(ctx.h, n).history
+    history = Reads.task(ctx.h, n).history
 
     assert Enum.any?(
              history,
@@ -215,7 +214,7 @@ defmodule Oneiroi.Sunna.QuestionRouteTest do
     # A witness answerer: asked of him directly (unchanged), he holds it
     # and it is not a resident's to route.
     {:ok, q2} =
-      Queues.add_question(
+      Service.add_question(
         ctx.h,
         n,
         %{asks: draft, answerer: ctx.a_andrew, decision: "Now?", lean: "Now."},
@@ -228,7 +227,7 @@ defmodule Oneiroi.Sunna.QuestionRouteTest do
 
     # Not open: answered, it is not routed.
     :ok =
-      Queues.answer_question(ctx.h, n, q, "The short one; changes no documents.", ctx.lily)
+      Service.answer_question(ctx.h, n, q, "The short one; changes no documents.", ctx.lily)
 
     assert {:error, %{kind: :sunna_queue_not_ready, site: :sunna_queue_question_route_not_open}} =
              route(ctx, n, q, ctx.lily)
@@ -244,15 +243,15 @@ defmodule Oneiroi.Sunna.QuestionRouteTest do
 
     # She holds it no more.
     assert {:error, %{site: :sunna_queue_question_not_answerer}} =
-             Queues.answer_question(ctx.h, n, q, "mine after all", ctx.lily)
+             Service.answer_question(ctx.h, n, q, "mine after all", ctx.lily)
 
     :ok =
-      Queues.answer_question(ctx.h, n, q, "The short one. Changes no documents.", ctx.andrew)
+      Service.answer_question(ctx.h, n, q, "The short one. Changes no documents.", ctx.andrew)
 
     back = %{"direction" => "answered", "household_id" => ctx.h, "task" => n, "act" => q}
     assert_enqueued([worker: QuestionWorker, args: back], 2_000)
 
-    page = QueueReads.task(ctx.h, n)
+    page = Reads.task(ctx.h, n)
 
     assert Enum.any?(
              page.history,

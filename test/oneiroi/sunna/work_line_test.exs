@@ -12,7 +12,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
   use Oban.Testing, repo: Oneiroi.Repo
 
   import Ecto.Query, only: [from: 2]
-  alias Oneiroi.Sunna.Work
+  alias Oneiroi.Sunna.Work.Line
   alias Oneiroi.Sunna.Work.Projector
 
   alias Commanded.Event.Upcaster
@@ -29,9 +29,9 @@ defmodule Oneiroi.Sunna.WorkLineTest do
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Commands
+  alias Oneiroi.Sunna.Commands.WorkRouter
   alias Oneiroi.Sunna.Work.Loop
-  alias Oneiroi.Sunna.WorkRouter
-  alias Oneiroi.Sunna.WorkWorker
+  alias Oneiroi.Sunna.Work.Worker
 
   defmodule Outlasted do
     @moduledoc false
@@ -107,7 +107,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     %{id: resident.id, h: h, n: n, act: "#{n}.1", me: me, andrew: andrew}
   end
 
-  # Work in quiet hours (sunna#173): a resident made now starts held; a
+  # Line in quiet hours (sunna#173): a resident made now starts held; a
   # test tagged on runs with her witness's setting on, as every resident
   # existing at the deploy reads.
   setup ctx do
@@ -121,7 +121,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     Oneiroi.Scope.platform(fn ->
       Oneiroi.Repo.all(
         from(j in Oban.Job,
-          where: j.worker == "Oneiroi.Sunna.WorkWorker",
+          where: j.worker == "Oneiroi.Sunna.Work.Worker",
           select: %{args: j.args, at: j.scheduled_at}
         )
       )
@@ -131,7 +131,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
 
   defp clear_jobs do
     Oneiroi.Scope.platform(fn ->
-      Oneiroi.Repo.delete_all(from(j in Oban.Job, where: j.worker == "Oneiroi.Sunna.WorkWorker"))
+      Oneiroi.Repo.delete_all(from(j in Oban.Job, where: j.worker == "Oneiroi.Sunna.Work.Worker"))
     end)
   end
 
@@ -141,7 +141,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     Oneiroi.Scope.platform(fn ->
       Oneiroi.Repo.all(
         from(j in Oban.Job,
-          where: j.worker == "Oneiroi.Sunna.WorkWorker",
+          where: j.worker == "Oneiroi.Sunna.Work.Worker",
           order_by: j.id,
           select: %{id: j.id, state: j.state, args: j.args}
         )
@@ -288,7 +288,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     refute Enum.any?(jobs(ctx.id), &(&1.args["turn"] == "check"))
 
     # Its turn's job still waits, so only the stale bound ends it.
-    WorkWorker.enqueue_check(ctx.id, 3600)
+    Worker.enqueue_check(ctx.id, 3600)
     Clock.Fake.advance(181 * 60)
     :ok = Sunna.tick(ctx.id)
     assert Loop.due?(ctx.id)
@@ -955,7 +955,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
       Oneiroi.Repo.delete_all(
         from(j in Oban.Job,
           where:
-            j.worker == "Oneiroi.Sunna.WorkWorker" and
+            j.worker == "Oneiroi.Sunna.Work.Worker" and
               fragment("?->>'session_key' = ?", j.args, ^ka)
         )
       )
@@ -1074,7 +1074,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     assert [%{state: "completed"}, %{state: "available"} = resumed] = step_jobs(rb, 1)
 
     # A second resume, or any later enqueue of the step, is the same job.
-    assert {:ok, %{conflict?: true}} = WorkWorker.enqueue_held(ctx.id, rb, run_of(ctx.id, b), 1)
+    assert {:ok, %{conflict?: true}} = Worker.enqueue_held(ctx.id, rb, run_of(ctx.id, b), 1)
 
     test = self()
 
@@ -1086,7 +1086,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
       for: ctx.id
     )
 
-    assert :ok = perform_job(WorkWorker, resumed.args)
+    assert :ok = perform_job(Worker, resumed.args)
     Process.delete(:oneiroi_scope)
     assert_received {:asked, _}
     assert %{key: ^kb, turn: 1} = run_of(ctx.id, b)
@@ -1150,7 +1150,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
 
   # A step's job as Oban runs it: executed, then completed on `:ok`.
   defp perform!(job) do
-    result = perform_job(WorkWorker, job.args)
+    result = perform_job(Worker, job.args)
     Process.delete(:oneiroi_scope)
     if result == :ok, do: complete_jobs([job])
     result
@@ -1397,7 +1397,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     assert [%{state: "completed"}] = step_jobs(rb, 1)
 
     assert {:ok, %{conflict?: true}} =
-             WorkWorker.enqueue_activity(ctx.id, rb, run_of(ctx.id, b), 1)
+             Worker.enqueue_activity(ctx.id, rb, run_of(ctx.id, b), 1)
 
     assert [%{state: "completed"}] = step_jobs(rb, 1)
   end
@@ -1412,7 +1412,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     assert [held] = waiting(rb, 1)
     set_state!(held, "executing", attempted_at: DateTime.utc_now())
     flush()
-    assert :ok = perform_job(WorkWorker, held.args)
+    assert :ok = perform_job(Worker, held.args)
     Process.delete(:oneiroi_scope)
     refute_received {:asked, _}
 
@@ -1731,7 +1731,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
 
     # The aggregate folds it the same way.
     state =
-      Enum.reduce(events, %Work{}, &Work.apply(&2, &1))
+      Enum.reduce(events, %Line{}, &Line.apply(&2, &1))
 
     # A hold its version 1 resume took up is spent with it (sunna#165).
     assert %{

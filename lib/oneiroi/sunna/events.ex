@@ -6,6 +6,17 @@ defmodule Oneiroi.Sunna.Events do
   and a firing is an event before the wake, so a check-in fires once a
   day whatever restarts.
   """
+  # oneiroi:allow unwrapped_export event structs the subsystems match and build; CoderAlias and Errors stay inside
+  use Boundary,
+    deps: [
+      Oneiroi.Sunna.Error
+    ],
+    exports: {:all, except: [CoderAlias, Errors]}
+
+  use Oneiroi.Subsystem, system: :sunna, slug: :events
+
+  alias Oneiroi.Sunna.Events.CoderAlias
+  alias Oneiroi.Sunna.Events.Errors
 
   defmodule CheckinSet do
     # Carries the day it was set on, as a change does: one set after its
@@ -525,4 +536,43 @@ defmodule Oneiroi.Sunna.Events do
     # carries, as her own check-in's does; nil on version 1, read as none.
     use Oneiroi.Event, version: 2, fields: [:id, :key, :prompt, :parts], added: [:parts]
   end
+
+  @doc false
+  # The kinds this subsystem builds, gathered by `Oneiroi.Sunna.errors/0` (apsu#93).
+  def errors, do: Errors.all()
+
+  @doc false
+  # The settings this subsystem reads, gathered by `Oneiroi.Sunna.config/0` (apsu#93).
+  def config do
+    [
+      {:claude_code_alias_until, "SUNNA_CLAUDE_CODE_ALIAS_UNTIL",
+       cast: &__MODULE__.cast_date/1,
+       default: "2027-01-13",
+       usage:
+         "the last day a write naming her coder as claude-code:<id> is accepted, read as coder:<id> with a deprecation line (sunna#217's window); after it such a write is refused naming the new spelling. One month from the build"}
+    ]
+  end
+
+  @doc false
+  def cast_date(value) when is_binary(value) do
+    case Date.from_iso8601(String.trim(value)) do
+      {:ok, date} ->
+        {:ok, date}
+
+      _bad ->
+        # oneiroi:allow error_site: a config cast's contract is Oneiroi.Config's {:error, message}
+        {:error, "is #{inspect(value)}, expected a date, YYYY-MM-DD"}
+    end
+  end
+
+  # ---- the facade (apsu#93): what the other subsystems and the system call ----
+
+  @doc "See `CoderAlias.at_edge/1`."
+  defexport(coder_alias_at_edge(fields), span: false, do: CoderAlias.at_edge(fields))
+
+  @doc "See `CoderAlias.deprecation_line/0`."
+  defexport(coder_alias_deprecation_line(), span: false, do: CoderAlias.deprecation_line())
+
+  @doc "See `CoderAlias.upcast/1`."
+  defexport(coder_alias_upcast(struct), span: false, do: CoderAlias.upcast(struct))
 end

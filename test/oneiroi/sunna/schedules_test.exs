@@ -2,8 +2,9 @@ defmodule Oneiroi.Sunna.SchedulesTest do
   @moduledoc "The schedule through its exports and the tick, in the resident's zone: firing, missing, deferring, free time, dates, the wake into the brain."
   use Oneiroi.DataCase, async: false
   use Oban.Testing, repo: Oneiroi.Repo
-  alias Oneiroi.Sunna.Checkins.Parts
+  alias Oneiroi.Sunna.Commands.WorkRouter
   alias Oneiroi.Sunna.Questions.LateAnswers
+  alias Oneiroi.Sunna.Schedules.Parts
   alias Oneiroi.Sunna.Wakes.Routes
 
   alias Oneiroi.Actor
@@ -18,9 +19,9 @@ defmodule Oneiroi.Sunna.SchedulesTest do
   alias Oneiroi.Scope
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Checkins.Firings
-  alias Oneiroi.Sunna.Schedules
-  alias Oneiroi.Sunna.Ticks
-  alias Oneiroi.Sunna.TickWorker
+  alias Oneiroi.Sunna.Clock.Ticks
+  alias Oneiroi.Sunna.Schedules.Service
+  alias Oneiroi.Sunna.Tick.Worker
 
   import Ecto.Query
 
@@ -40,8 +41,8 @@ defmodule Oneiroi.Sunna.SchedulesTest do
   end
 
   defp checkin_job(id) do
-    [job] = all_enqueued(worker: Sunna.WorkWorker, args: %{checkin_step: id})
-    assert :ok = perform_job(Sunna.WorkWorker, job.args)
+    [job] = all_enqueued(worker: Sunna.Work.Worker, args: %{checkin_step: id})
+    assert :ok = perform_job(Sunna.Work.Worker, job.args)
   end
 
   defp transcript(ctx, key) do
@@ -83,7 +84,7 @@ defmodule Oneiroi.Sunna.SchedulesTest do
     Oneiroi.Scope.resident(paused.id, fn -> :ok end)
     :ok = Oneiroi.Scope.put(:platform)
     Clock.Fake.advance(3600)
-    assert :ok = TickWorker.run(%{})
+    assert :ok = Worker.run(%{})
     assert [%{hour: "2026-10-26T10"} | _] = Sunna.hours(id, 5)
     assert [%{hour: "2026-10-26T14"}] = Sunna.hours(other.id, 5)
     assert [] = Sunna.hours(paused.id, 5)
@@ -610,7 +611,7 @@ defmodule Oneiroi.Sunna.SchedulesTest do
   # I could set it to one every three hours").
   test "rounds: one at a random minute in each window of her waking hours, the same draw all day" do
     quiet = %{from: "22:00", to: "07:00"}
-    times = Schedules.round_times("res-a", "2026-11-05", quiet, 3)
+    times = Service.round_times("res-a", "2026-11-05", quiet, 3)
 
     # Waking hours 07:00-22:00, cut into three-hour windows: five rounds,
     # one inside each window.
@@ -622,9 +623,9 @@ defmodule Oneiroi.Sunna.SchedulesTest do
       assert h * 60 + m >= start and h * 60 + m < start + 180
     end
 
-    assert Schedules.round_times("res-a", "2026-11-05", quiet, 3) == times
-    refute Schedules.round_times("res-a", "2026-11-06", quiet, 3) == times
-    refute Schedules.round_times("res-b", "2026-11-05", quiet, 3) == times
+    assert Service.round_times("res-a", "2026-11-05", quiet, 3) == times
+    refute Service.round_times("res-a", "2026-11-06", quiet, 3) == times
+    refute Service.round_times("res-b", "2026-11-05", quiet, 3) == times
   end
 
   # sunna#30: the witness sees that rounds are on and sets them per
@@ -645,7 +646,7 @@ defmodule Oneiroi.Sunna.SchedulesTest do
     assert %{every_hours: 4, every_default: false, waking: "08:00-20:00", today: 3} =
              Sunna.today(ctx.id).rounds
 
-    assert length(Schedules.round_times(ctx.id, "2026-11-05", nil, 4, "08:00-20:00")) == 3
+    assert length(Service.round_times(ctx.id, "2026-11-05", nil, 4, "08:00-20:00")) == 3
 
     actor = Actor.new(:job, "sunna_tick")
     assert :ok = Firings.run_round(ctx.id, "2026-10-26", "08:00", actor)
@@ -659,7 +660,7 @@ defmodule Oneiroi.Sunna.SchedulesTest do
   test "a round runs once, in a private conversation of its own, on its own rounds line, and is remembered; off at 0",
        ctx do
     # The suite runs with rounds off (config/test.exs): the tick draws none.
-    assert Schedules.round_times(ctx.id, "2026-10-26", nil) == []
+    assert Service.round_times(ctx.id, "2026-10-26", nil) == []
     assert :ok = Sunna.tick(ctx.id)
     assert [] = Enum.filter(Kumbukumbu.sessions({:resident, ctx.id}), &(&1.kind == "round"))
 
@@ -829,12 +830,12 @@ defmodule Oneiroi.Sunna.SchedulesTest do
 
   test "a day whose free time ran before slots runs no slot again" do
     settings = %{free_time: "22:30", free_time_day: "2026-11-02", free_time_outcome: "ran"}
-    assert Schedules.free_times_of(settings) == ["22:30"]
+    assert Service.free_times_of(settings) == ["22:30"]
 
     assert %{nil => "ran"} =
-             Scope.platform(fn -> Schedules.free_time_ran(settings, "2026-11-02") end)
+             Scope.platform(fn -> Service.free_time_ran(settings, "2026-11-02") end)
 
-    assert %{} == Scope.platform(fn -> Schedules.free_time_ran(settings, "2026-11-03") end)
+    assert %{} == Scope.platform(fn -> Service.free_time_ran(settings, "2026-11-03") end)
   end
 
   defp free_sessions(id),
@@ -936,7 +937,7 @@ defmodule Oneiroi.Sunna.SchedulesTest do
     # skipped its own platform transaction sees one row, the wrong one.
     Oneiroi.Scope.resident(ctx.id, fn -> :ok end)
     :ok = Oneiroi.Scope.put(:platform)
-    assert :ok = TickWorker.run(%{})
+    assert :ok = Worker.run(%{})
     assert %{firings: []} = Sunna.today(ctx.id)
     assert %{firings: [%{outcome: "fired"}]} = Sunna.today(other.id)
   end
@@ -1021,7 +1022,7 @@ defmodule Oneiroi.Sunna.SchedulesTest do
     a = work_session(ctx, 23, "23.1")
 
     {:ok, [_]} =
-      Sunna.WorkRouter.dispatch(%Sunna.Commands.StartActivityRun{
+      WorkRouter.dispatch(%Sunna.Commands.StartActivityRun{
         actor: Actor.platform(),
         at: Clock.now(),
         id: ctx.id,
@@ -1069,7 +1070,7 @@ defmodule Oneiroi.Sunna.SchedulesTest do
 
       if on? do
         %{"resident_id" => ctx.id, "session_key" => key, "turn" => 1}
-        |> Oban.Job.new(worker: "Oneiroi.Sunna.WorkWorker", queue: "sunna_work")
+        |> Oban.Job.new(worker: "Oneiroi.Sunna.Work.Worker", queue: "sunna_work")
         |> Oneiroi.Repo.insert!()
         |> Ecto.Changeset.change(state: "executing", attempted_at: Clock.now())
         |> Oneiroi.Repo.update!()
@@ -1166,7 +1167,7 @@ defmodule Oneiroi.Sunna.SchedulesTest do
     assert :ok =
              Routes.wake_for_letters(
                ctx.id,
-               Schedules.local_now(ctx.id),
+               Service.local_now(ctx.id),
                nil,
                Actor.platform()
              )
@@ -1331,7 +1332,7 @@ defmodule Oneiroi.Sunna.SchedulesTest do
     assert :ok =
              Routes.wake_for_letters(
                ctx.id,
-               Schedules.local_now(ctx.id),
+               Service.local_now(ctx.id),
                nil,
                Actor.platform()
              )
@@ -1476,7 +1477,7 @@ defmodule Oneiroi.Sunna.SchedulesTest do
     key = work_session(ctx, 28, "28.1")
 
     {:ok, [_]} =
-      Sunna.WorkRouter.dispatch(%Sunna.Commands.StartActivityRun{
+      WorkRouter.dispatch(%Sunna.Commands.StartActivityRun{
         actor: Actor.platform(),
         at: Clock.now(),
         id: ctx.id,
@@ -1489,7 +1490,7 @@ defmodule Oneiroi.Sunna.SchedulesTest do
       })
 
     {:ok, _} =
-      Sunna.WorkRouter.dispatch(%Sunna.Commands.EndActivityRun{
+      WorkRouter.dispatch(%Sunna.Commands.EndActivityRun{
         actor: Actor.platform(),
         at: Clock.now(),
         id: ctx.id,
@@ -1601,7 +1602,7 @@ defmodule Oneiroi.Sunna.SchedulesTest do
   test "A4: a resident made after the deploy starts held; every one existing at it reads on, settings row or not",
        ctx do
     # Made now, after the deploy: held, with no settings row yet.
-    assert Schedules.settings(ctx.id) == nil
+    assert Service.settings(ctx.id) == nil
     assert work_in_quiet_hours(ctx.id) == "held"
 
     # Another with a settings row from before (her quiet hours set).
@@ -1613,7 +1614,7 @@ defmodule Oneiroi.Sunna.SchedulesTest do
     Scope.platform(fn -> Repo.query!(quiet_migration().backfill(), []) end)
     assert work_in_quiet_hours(ctx.id) == "on"
     assert work_in_quiet_hours(other.id) == "on"
-    assert %{quiet_from: "23:00", quiet_to: "07:00"} = Schedules.settings(other.id)
+    assert %{quiet_from: "23:00", quiet_to: "07:00"} = Service.settings(other.id)
 
     # One made after it starts held.
     later = Fixtures.resident!(ctx.witness)
@@ -1658,16 +1659,16 @@ defmodule Oneiroi.Sunna.SchedulesTest do
        ctx do
     # 08:00 in her zone.
     assert work_in_quiet_hours(ctx.id) == "held"
-    assert Schedules.quiet_hold_until(ctx.id) == nil
+    assert Service.quiet_hold_until(ctx.id) == nil
 
     :ok = Sunna.set_quiet_hours(ctx.id, "08:00", "08:00", ctx.actor)
-    assert Schedules.quiet_hold_until(ctx.id) == nil
+    assert Service.quiet_hold_until(ctx.id) == nil
 
     :ok = Sunna.set_quiet_hours(ctx.id, "07:00", "09:30", ctx.actor)
-    assert %DateTime{} = until = Schedules.quiet_hold_until(ctx.id)
+    assert %DateTime{} = until = Service.quiet_hold_until(ctx.id)
     assert Ticks.now_hhmm(until) == "09:30"
 
     :ok = Sunna.set_work_in_quiet_hours(ctx.id, "on", ctx.actor)
-    assert Schedules.quiet_hold_until(ctx.id) == nil
+    assert Service.quiet_hold_until(ctx.id) == nil
   end
 end

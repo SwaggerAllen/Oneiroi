@@ -156,4 +156,4 @@ Decided in the build:
 
 ## #2 Depends on
 
-Boundary deps, as `Oneiroi.Sunna.Checkins` declares them: agathos-daimon, gaia, kumbukumbu, nisaba, sunna, sunna/free_time, sunna/queue, sunna/work.
+Boundary deps, as `Oneiroi.Sunna.Checkins` declares them: agathos-daimon, gaia, kumbukumbu, nisaba, sunna/clock, sunna/commands, sunna/error, sunna/events, sunna/free_time, sunna/queue, sunna/rules, sunna/schedules, sunna/store, sunna/wake, sunna/work.

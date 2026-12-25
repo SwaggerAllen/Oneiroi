@@ -1,6 +1,6 @@
 defmodule Oneiroi.Sunna.Backlog.BatchRule do
   @moduledoc "The grammar and predicate of a computed batch (sunna#229, #233)."
-  alias Oneiroi.Sunna.QueueRules
+  alias Oneiroi.Sunna.Rules
 
   def name("questionable"), do: {:invalid, "questionable is a state, mark the task instead"}
 
@@ -8,10 +8,10 @@ defmodule Oneiroi.Sunna.Backlog.BatchRule do
     suggestion = value |> String.trim() |> String.downcase() |> String.replace(~r/[ _]+/, "-")
 
     cond do
-      QueueRules.slug?(value) ->
+      Rules.slug?(value) ->
         :ok
 
-      QueueRules.slug?(suggestion) ->
+      Rules.slug?(suggestion) ->
         {:invalid, "Invalid label #{inspect(value)}, use #{suggestion}"}
 
       true ->
@@ -72,7 +72,7 @@ defmodule Oneiroi.Sunna.Backlog.BatchRule do
   defp check_name("label", value), do: name(value)
 
   defp check_name("project", value),
-    do: if(QueueRules.slug?(value), do: :ok, else: {:invalid, "Invalid project #{value}"})
+    do: if(Rules.slug?(value), do: :ok, else: {:invalid, "Invalid project #{value}"})
 
   def terms({_, children}), do: Enum.flat_map(children, &terms/1)
   def terms(term), do: [term]

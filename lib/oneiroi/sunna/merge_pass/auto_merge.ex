@@ -14,10 +14,9 @@ defmodule Oneiroi.Sunna.MergePass.AutoMerge do
 
   alias Oneiroi.Repo
   alias Oneiroi.Scope
-  alias Oneiroi.Sunna.Queue.Space
-  alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.QueueRules, as: R
-  alias Oneiroi.Sunna.QueueStore, as: S
+  alias Oneiroi.Sunna.Queue
+  alias Oneiroi.Sunna.Rules
+  alias Oneiroi.Sunna.Store.Queue, as: S
 
   @doc """
   Every ready or active merge's review into staging naming a pull
@@ -41,7 +40,7 @@ defmodule Oneiroi.Sunna.MergePass.AutoMerge do
           select: %{household: a.household_id, task: a.task, act: a.act_id, artifact: a.artifact}
         )
       )
-      |> Enum.filter(&R.pr_citation?(&1.artifact))
+      |> Enum.filter(&Rules.pr_citation?(&1.artifact))
     end)
   end
 
@@ -54,7 +53,7 @@ defmodule Oneiroi.Sunna.MergePass.AutoMerge do
   @spec gate(String.t(), pos_integer(), String.t()) ::
           {:ok, map()} | {:held, String.t(), String.t()} | :none
   def gate(household_id, number, act_id) do
-    with %{layers: layers, task: %{mark: nil}} <- QueueReads.task(household_id, number),
+    with %{layers: layers, task: %{mark: nil}} <- Queue.task(household_id, number),
          {:ok, review, layer} <- review_of(layers, act_id) do
       before = layers |> Enum.take(layer + 1) |> List.flatten()
 
@@ -85,7 +84,7 @@ defmodule Oneiroi.Sunna.MergePass.AutoMerge do
          i
        )
        when view in ["ready", "active"] do
-    if R.pr_citation?(a.artifact), do: {:ok, a, i}
+    if Rules.pr_citation?(a.artifact), do: {:ok, a, i}
   end
 
   defp live_staging_merge(_other, _i), do: nil
@@ -111,7 +110,7 @@ defmodule Oneiroi.Sunna.MergePass.AutoMerge do
 
   defp sign_off(review, household_id) do
     reviewer =
-      Enum.find_value(Space.members(household_id), review.assignee, fn m ->
+      Enum.find_value(Queue.space_members(household_id), review.assignee, fn m ->
         if "#{m.kind}:#{m.id}" == review.assignee, do: m.name
       end)
 

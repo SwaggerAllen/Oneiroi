@@ -22,7 +22,7 @@ defmodule Oneiroi.Sunna.Questions.QuestionWakes do
 
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.QuestionWorker
+  alias Oneiroi.Sunna.Questions.QuestionWorker
 
   @impl Commanded.Event.Handler
   def init(config) do

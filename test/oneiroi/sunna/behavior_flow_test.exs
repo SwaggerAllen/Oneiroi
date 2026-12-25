@@ -27,10 +27,10 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
   alias Oneiroi.Nisaba.Prompt
   alias Oneiroi.Seshat.Household.QueueIndex
   alias Oneiroi.Sunna
+  alias Oneiroi.Sunna.Questions.QuestionWorker
   alias Oneiroi.Sunna.Questions.Routes
-  alias Oneiroi.Sunna.QuestionWorker
-  alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.Queues
+  alias Oneiroi.Sunna.Queue.Reads
+  alias Oneiroi.Sunna.Queue.Service
   alias Oneiroi.Sunna.Work.QueueGuidance
 
   @pr "https://github.com/SwaggerAllen/Oneiroi/pull/501"
@@ -81,14 +81,14 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
   # ---- helpers ----
 
   defp open(ctx, attrs, by) do
-    :ok = Queues.define_template(ctx.h, "doc-to-pr", %{from: "doc-to-pr"}, ctx.andrew)
+    :ok = Service.define_template(ctx.h, "doc-to-pr", %{from: "doc-to-pr"}, ctx.andrew)
 
-    case Queues.open_project(ctx.h, %{slug: "q", name: "Q"}, ctx.andrew) do
+    case Service.open_project(ctx.h, %{slug: "q", name: "Q"}, ctx.andrew) do
       :ok -> :ok
       {:error, %{kind: :sunna_queue_project_exists}} -> :ok
     end
 
-    Queues.open_task(
+    Service.open_task(
       ctx.h,
       Map.merge(
         %{
@@ -105,7 +105,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
     )
   end
 
-  defp acts(ctx, n), do: ctx.h |> QueueReads.task(n) |> Map.fetch!(:layers) |> List.flatten()
+  defp acts(ctx, n), do: ctx.h |> Reads.task(n) |> Map.fetch!(:layers) |> List.flatten()
   defp named(ctx, n, name), do: Enum.find(acts(ctx, n), &(&1.name == name))
   defp act(ctx, n, id), do: Enum.find(acts(ctx, n), &(&1.act_id == id))
 
@@ -113,10 +113,10 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
   # skipped (the owner's), both behavior reviews approved at a pin.
   defp to_transfer(ctx, n) do
     :ok =
-      Queues.finish(ctx.h, n, named(ctx, n, "Draft the behavior proposal").act_id, %{}, ctx.lily)
+      Service.finish(ctx.h, n, named(ctx, n, "Draft the behavior proposal").act_id, %{}, ctx.lily)
 
     :ok =
-      Queues.skip(ctx.h, n, named(ctx, n, "Promote it to the house").act_id, "not now", ctx.lily)
+      Service.skip(ctx.h, n, named(ctx, n, "Promote it to the house").act_id, "not now", ctx.lily)
 
     :ok = decide(ctx, n, "Resident behavior review", ctx.scarlett, "approved", "aaa1111")
     :ok = decide(ctx, n, "Final behavior review", ctx.andrew, "approved", "bbb2222")
@@ -124,7 +124,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
 
   defp decide(ctx, n, name, by, outcome, pin \\ "ccc3333"),
     do:
-      Queues.decide(
+      Service.decide(
         ctx.h,
         n,
         named(ctx, n, name).act_id,
@@ -138,17 +138,17 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
     to_transfer(ctx, n)
     pr_into("staging")
     transfer = named(ctx, n, "Prepare the decision transfer").act_id
-    :ok = Queues.hand_off(ctx.h, n, transfer, "letter", ctx.lily)
+    :ok = Service.hand_off(ctx.h, n, transfer, "letter", ctx.lily)
     :ok = Brain.queue_finish(ctx.h, n, transfer, %{result: @pr, note: "successors"}, ctx.lily)
     :ok = decide(ctx, n, "Resident transfer review", ctx.scarlett, "approved")
     :ok = decide(ctx, n, "Witness transfer review", ctx.andrew, "approved")
     build = named(ctx, n, "Implement with maintained docs").act_id
-    :ok = Queues.hand_off(ctx.h, n, build, "letter", ctx.lily)
+    :ok = Service.hand_off(ctx.h, n, build, "letter", ctx.lily)
     :ok = Brain.queue_finish(ctx.h, n, build, %{result: @pr, note: "built"}, ctx.lily)
     # Resolve-conflicts opens every time the implement finishes
     # (sunna#198); nothing to fix, it finishes on the head unchanged.
     resolve = named(ctx, n, "Resolve conflicts").act_id
-    :ok = Queues.hand_off(ctx.h, n, resolve, "letter", ctx.lily)
+    :ok = Service.hand_off(ctx.h, n, resolve, "letter", ctx.lily)
     :ok = Brain.queue_finish(ctx.h, n, resolve, %{note: "nothing to fix"}, ctx.lily)
   end
 
@@ -170,7 +170,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
 
   test "doc-to-pr is ten layers in order, its holders from the task's roles", ctx do
     {:ok, n} = open(ctx, %{}, ctx.lily)
-    %{layers: layers} = QueueReads.task(ctx.h, n)
+    %{layers: layers} = Reads.task(ctx.h, n)
 
     assert Enum.map(layers, fn l -> Enum.map(l, &{&1.type, &1.assignee}) end) == [
              [{"draft", ctx.a_lily}],
@@ -237,13 +237,13 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
     transfer = named(ctx, n, "Prepare the decision transfer").act_id
 
     assert {:error, %{kind: :sunna_queue_builder_required}} =
-             Queues.assign(ctx.h, n, transfer, "coder:#{ctx.scarlett_id}", nil, ctx.lily)
+             Service.assign(ctx.h, n, transfer, "coder:#{ctx.scarlett_id}", nil, ctx.lily)
 
     assert {:error, %{kind: :sunna_queue_builder_required}} =
              open(ctx, %{roles: %{"builder" => "coder:#{ctx.scarlett_id}"}}, ctx.andrew)
 
     # A person may hold one (sunna#153: the builder is a person or a coding agent).
-    assert :ok = Queues.assign(ctx.h, n, transfer, ctx.a_lily, nil, ctx.lily)
+    assert :ok = Service.assign(ctx.h, n, transfer, ctx.a_lily, nil, ctx.lily)
   end
 
   test "the transfer's finish fills the PR slot; the transfer reviews settle on approval; the page and index name the frozen pin and the successors",
@@ -252,7 +252,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
     to_transfer(ctx, n)
     transfer = named(ctx, n, "Prepare the decision transfer").act_id
 
-    assert :ok = Queues.hand_off(ctx.h, n, transfer, "letter #1", ctx.lily)
+    assert :ok = Service.hand_off(ctx.h, n, transfer, "letter #1", ctx.lily)
     pr_into("staging")
 
     assert :ok =
@@ -274,7 +274,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
         ],
         do: assert(named(ctx, n, name).artifact == @stored, name)
 
-    page = QueueReads.task(ctx.h, n)
+    page = Reads.task(ctx.h, n)
 
     assert page.frozen == %{
              act: named(ctx, n, "Final behavior review").act_id,
@@ -322,11 +322,11 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
     assert :ok = MergeWatchWorker.settle(waiting)
     assert %{status: "done"} = named(ctx, n, "PR review")
     assert %{status: "active", awaiting_release: true} = release = named(ctx, n, "Release")
-    assert QueueReads.task(ctx.h, n).task.status == "open"
+    assert Reads.task(ctx.h, n).task.status == "open"
 
     # Never finished by hand.
     assert {:error, %{kind: :sunna_queue_release_by_platform}} =
-             Queues.finish(ctx.h, n, release.act_id, %{note: "done"}, ctx.andrew)
+             Service.finish(ctx.h, n, release.act_id, %{note: "done"}, ctx.andrew)
 
     step = Enum.find(Sunna.queue_awaiting_release(), &(&1.act == release.act_id))
     assert step.destination == "main"
@@ -340,7 +340,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
     Pulls.contain("main", "5ta9e01")
     assert :ok = MergeWatchWorker.release(step)
     assert %{status: "done", pin: "5ta9e01"} = named(ctx, n, "Release")
-    assert QueueReads.task(ctx.h, n).task.status == "complete"
+    assert Reads.task(ctx.h, n).task.status == "complete"
   end
 
   test "a review whose pull request merged into another branch than its destination is blocked, saying both",
@@ -362,10 +362,10 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
     # Blocked, it no longer waits: the next minute reads nothing again.
     refute Enum.any?(Sunna.queue_awaiting_merge(), &(&1.act == review))
     assert %{status: "pending"} = named(ctx, n, "Release")
-    assert QueueReads.task(ctx.h, n).task.status == "open"
+    assert Reads.task(ctx.h, n).task.status == "open"
 
     # A person settles it: reopened, the review waits on a new approval.
-    :ok = Queues.reopen(ctx.h, n, review, "merged into main by mistake", ctx.andrew)
+    :ok = Service.reopen(ctx.h, n, review, "merged into main by mistake", ctx.andrew)
     assert %{status: "pending", awaiting_merge: false} = named(ctx, n, "PR review")
   end
 
@@ -397,10 +397,10 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
        ctx do
     {:ok, n} = open(ctx, %{}, ctx.scarlett)
     draft = named(ctx, n, "Draft the behavior proposal").act_id
-    :ok = Queues.take(ctx.h, n, draft, ctx.scarlett)
+    :ok = Service.take(ctx.h, n, draft, ctx.scarlett)
 
     ask = fn by, attrs ->
-      Queues.add_question(
+      Service.add_question(
         ctx.h,
         n,
         Map.merge(
@@ -442,16 +442,16 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
 
     # Beside the asking step, in no layer; the step unchanged, its close
     # waiting on it.
-    q = QueueReads.question(ctx.h, n, q1)
+    q = Reads.question(ctx.h, n, q1)
     assert %{asks: ^draft, decision: "Which rule wins?", lean: "The first.", status: "open"} = q
     refute act(ctx, n, q1)
     assert %{status: "active"} = act(ctx, n, draft)
 
     assert {:error, %{site: :sunna_queue_step_question_open}} =
-             Queues.finish(ctx.h, n, draft, %{note: "drafted"}, ctx.scarlett)
+             Service.finish(ctx.h, n, draft, %{note: "drafted"}, ctx.scarlett)
 
     # An edit cannot name it, nor add one.
-    layers = QueueReads.task(ctx.h, n).layers
+    layers = Reads.task(ctx.h, n).layers
 
     moved =
       layers
@@ -460,25 +460,25 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
 
     assert {:error,
             %{kind: :sunna_queue_question_refused, site: :sunna_queue_edit_names_question}} =
-             Queues.edit_layers(ctx.h, n, moved, "move it", ctx.andrew)
+             Service.edit_layers(ctx.h, n, moved, "move it", ctx.andrew)
 
     # Answered by its answerer alone, with its answer.
     assert {:error, %{site: :sunna_queue_question_not_answerer}} =
-             Queues.answer_question(ctx.h, n, q1, "this one", ctx.scarlett)
+             Service.answer_question(ctx.h, n, q1, "this one", ctx.scarlett)
 
     assert {:error, %{site: :sunna_queue_question_answer_required}} =
-             Queues.answer_question(ctx.h, n, q1, " ", ctx.andrew)
+             Service.answer_question(ctx.h, n, q1, " ", ctx.andrew)
 
     :ok =
-      Queues.answer_question(ctx.h, n, q1, "The first. Changes systems/sunna.md.", ctx.andrew)
+      Service.answer_question(ctx.h, n, q1, "The first. Changes systems/sunna.md.", ctx.andrew)
 
     # The other, asked of Lily, withdrawn by its asker: the step may close.
-    :ok = Queues.withdraw_question(ctx.h, n, "#{draft}/q2", "Settled by the first.", ctx.andrew)
-    :ok = Queues.finish(ctx.h, n, draft, %{note: "drafted"}, ctx.scarlett)
+    :ok = Service.withdraw_question(ctx.h, n, "#{draft}/q2", "Settled by the first.", ctx.andrew)
+    :ok = Service.finish(ctx.h, n, draft, %{note: "drafted"}, ctx.scarlett)
     assert %{view: "ready"} = named(ctx, n, "Promote it to the house")
 
     # Onto the asking step's record, and read by its next run.
-    page = QueueReads.task(ctx.h, n)
+    page = Reads.task(ctx.h, n)
 
     assert Enum.any?(
              page.history,
@@ -494,11 +494,11 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
     {:ok, n} = open(ctx, %{}, ctx.lily)
     to_transfer(ctx, n)
     transfer = named(ctx, n, "Prepare the decision transfer").act_id
-    :ok = Queues.hand_off(ctx.h, n, transfer, "letter", ctx.lily)
+    :ok = Service.hand_off(ctx.h, n, transfer, "letter", ctx.lily)
 
     # Her Claude Code asks, through her (sunna#117): Scarlett answers.
     {:ok, q} =
-      Queues.add_question(
+      Service.add_question(
         ctx.h,
         n,
         %{
@@ -528,7 +528,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
     assert %{status: "pending", view: "ready"} = act(ctx, n, transfer)
 
     # Answered: a letter to her coder's bound conversation, from the house queue.
-    :ok = Queues.answer_question(ctx.h, n, q, "Yes; changes no documents.", ctx.scarlett)
+    :ok = Service.answer_question(ctx.h, n, q, "Yes; changes no documents.", ctx.scarlett)
     back = %{"direction" => "answered", "household_id" => ctx.h, "task" => n, "act" => q}
     assert_enqueued([worker: QuestionWorker, args: back], 2_000)
     assert :ok = perform_job(QuestionWorker, back)
@@ -555,7 +555,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
     Push.clear()
 
     {:ok, q2} =
-      Queues.add_question(
+      Service.add_question(
         ctx.h,
         n,
         %{asks: transfer, answerer: ctx.a_andrew, decision: "Staging now?", lean: "Yes."},
@@ -584,11 +584,11 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
        ctx do
     {:ok, origin} = open(ctx, %{}, ctx.lily)
     draft = named(ctx, origin, "Draft the behavior proposal").act_id
-    :ok = Queues.take(ctx.h, origin, draft, ctx.lily)
+    :ok = Service.take(ctx.h, origin, draft, ctx.lily)
     before = acts(ctx, origin)
 
     {:ok, n} =
-      Queues.open_task(
+      Service.open_task(
         ctx.h,
         %{
           project: "q",
@@ -601,7 +601,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
         ctx.lily
       )
 
-    page = QueueReads.task(ctx.h, n)
+    page = Reads.task(ctx.h, n)
     assert %{source_task: ^origin, source_act: ^draft, open: false} = page.task
     assert Enum.any?(page.history, &(&1.what == "opened" and &1.note =~ "Found while working"))
 
@@ -612,7 +612,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
     assert acts(ctx, origin) == before
 
     assert {:error, %{kind: :sunna_queue_source_absent}} =
-             Queues.open_task(
+             Service.open_task(
                ctx.h,
                %{
                  project: "q",
@@ -631,15 +631,15 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
   test "a note-only move is in the history and on the page, forks nothing, and is the owner's or a witness's",
        ctx do
     {:ok, n} = open(ctx, %{}, ctx.lily)
-    layers = QueueReads.task(ctx.h, n).layers
+    layers = Reads.task(ctx.h, n).layers
 
-    assert :ok = Queues.note_task(ctx.h, n, "Migration: drafting or in review.", ctx.lily)
-    assert :ok = Queues.note_task(ctx.h, n, "Noted by the witness too.", ctx.andrew)
+    assert :ok = Service.note_task(ctx.h, n, "Migration: drafting or in review.", ctx.lily)
+    assert :ok = Service.note_task(ctx.h, n, "Noted by the witness too.", ctx.andrew)
 
     assert {:error, %{kind: :sunna_queue_not_yours, site: :sunna_queue_note_not_yours}} =
-             Queues.note_task(ctx.h, n, "Not mine to note.", ctx.scarlett)
+             Service.note_task(ctx.h, n, "Not mine to note.", ctx.scarlett)
 
-    page = QueueReads.task(ctx.h, n)
+    page = Reads.task(ctx.h, n)
     assert page.task.forked == false
     assert page.layers == layers
 
@@ -654,7 +654,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
   test "each run's prompt carries its type's guidance, the three actions and the copy-back's mark, and no block waits on a task",
        ctx do
     {:ok, n} = open(ctx, %{}, ctx.lily)
-    page = QueueReads.task(ctx.h, n)
+    page = Reads.task(ctx.h, n)
     a = fn name -> named(ctx, n, name) end
 
     assert QueueGuidance.guidance(page, a.("Draft the behavior proposal")) =~
@@ -730,7 +730,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
 
     # A task with no transfer: no behavior-proposal text on its draft.
     {:ok, plain} =
-      Queues.open_task(
+      Service.open_task(
         ctx.h,
         %{
           project: "q",
@@ -742,7 +742,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
         ctx.lily
       )
 
-    plain_page = QueueReads.task(ctx.h, plain)
+    plain_page = Reads.task(ctx.h, plain)
     assert QueueGuidance.guidance(plain_page, hd(List.flatten(plain_page.layers))) == ""
   end
 

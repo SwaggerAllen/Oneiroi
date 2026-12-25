@@ -35,17 +35,16 @@ defmodule Oneiroi.Sunna.Questions.LateAnswers do
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Scope
-  alias Oneiroi.Sunna.AnswerKinds
-  alias Oneiroi.Sunna.Assignee
   alias Oneiroi.Sunna.Events
-  alias Oneiroi.Sunna.QueueReads
+  alias Oneiroi.Sunna.Queue
+  alias Oneiroi.Sunna.Rules
   alias Oneiroi.Sunna.Store
-  alias Oneiroi.Sunna.WakeCall
+  alias Oneiroi.Sunna.Wake
 
   @app Oneiroi.Commanded
 
   @doc "An answer's kind as her letters name it (kumbukumbu#141, #143): research, oracle question, external source or digest."
-  defdelegate kind_name(kind), to: AnswerKinds
+  defdelegate kind_name(kind), to: Oneiroi.Sunna.Wake
 
   @doc """
   A run's end (sunna#183): every late answer at its key gets its notice.
@@ -88,7 +87,7 @@ defmodule Oneiroi.Sunna.Questions.LateAnswers do
   """
   def landing(resident_id, letter, key) when is_binary(key) do
     with %{space: h, task: task, act: act} <- session(resident_id, key),
-         {:ok, row} <- WakeCall.resident(resident_id),
+         {:ok, row} <- Wake.wake_resident(resident_id),
          {:ok, chat} <- Kumbukumbu.main_session(resident_id, row.account_id, Actor.platform()),
          {:ok, _} <-
            Kumbukumbu.letter_to_session(
@@ -125,11 +124,11 @@ defmodule Oneiroi.Sunna.Questions.LateAnswers do
   # Her steps on the task as the notice is written, each with its status.
   defp steps_now(resident_id, %{household: h, task: task}) do
     mine = [
-      Assignee.print(Assignee.resident(resident_id)),
-      Assignee.print(Assignee.coder(resident_id))
+      Rules.assignee_print(Rules.assignee_resident(resident_id)),
+      Rules.assignee_print(Rules.assignee_coder(resident_id))
     ]
 
-    case QueueReads.task(h, task) do
+    case Queue.task(h, task) do
       %{layers: layers} ->
         layers
         |> List.flatten()
@@ -245,7 +244,7 @@ defmodule Oneiroi.Sunna.Questions.LateAnswers do
 
   defp notice(resident_id, letter, run) do
     with true <- ended?(run),
-         {:ok, row} <- WakeCall.resident(resident_id),
+         {:ok, row} <- Wake.wake_resident(resident_id),
          {:ok, chat} <- Kumbukumbu.main_session(resident_id, row.account_id, Actor.platform()),
          {:ok, _} <-
            Kumbukumbu.letter_to_session(
@@ -295,14 +294,14 @@ defmodule Oneiroi.Sunna.Questions.LateAnswers do
   # Where the task stands as the notice is written: the activity's status,
   # and the task's open layer when it has moved on from the activity's.
   defp standing(%{household: h, task: task, act: nil}) when is_binary(h) and is_integer(task) do
-    case QueueReads.task(h, task) do
+    case Queue.task(h, task) do
       %{task: t} -> "Task ##{task} is #{t.status} now."
       nil -> ""
     end
   end
 
   defp standing(%{household: h, task: task, act: act}) when is_binary(h) and is_integer(task) do
-    with %{task: t, layers: layers} <- QueueReads.task(h, task),
+    with %{task: t, layers: layers} <- Queue.task(h, task),
          %{} = a <- Enum.find(List.flatten(layers), &(&1.act_id == act)) do
       layer =
         if is_integer(t.open_layer) and t.open_layer != a.layer,

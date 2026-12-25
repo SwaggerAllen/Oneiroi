@@ -50,7 +50,7 @@ defmodule Oneiroi.Sunna.Queue.Snapshot do
   def load_task(task), do: task
 end
 
-defimpl Jason.Encoder, for: Oneiroi.Sunna.Queue do
+defimpl Jason.Encoder, for: Oneiroi.Sunna.Queue.Household do
   alias Oneiroi.Sunna.Queue.Snapshot, as: S
 
   def encode(s, opts) do
@@ -78,7 +78,7 @@ defimpl Jason.Encoder, for: Oneiroi.Sunna.Queue do
   end
 end
 
-defimpl Commanded.Serialization.JsonDecoder, for: Oneiroi.Sunna.Queue do
+defimpl Commanded.Serialization.JsonDecoder, for: Oneiroi.Sunna.Queue.Household do
   alias Oneiroi.Sunna.Queue.Snapshot, as: S
 
   # Arrives as `struct(Queue, decoded)`: each keyed map still the list
@@ -100,7 +100,7 @@ defimpl Commanded.Serialization.JsonDecoder, for: Oneiroi.Sunna.Queue do
   end
 end
 
-defimpl Jason.Encoder, for: Oneiroi.Sunna.QueueTask do
+defimpl Jason.Encoder, for: Oneiroi.Sunna.Queue.Task do
   alias Oneiroi.Sunna.Queue.Snapshot, as: S
 
   def encode(s, opts) do
@@ -118,7 +118,7 @@ defimpl Jason.Encoder, for: Oneiroi.Sunna.QueueTask do
   end
 end
 
-defimpl Commanded.Serialization.JsonDecoder, for: Oneiroi.Sunna.QueueTask do
+defimpl Commanded.Serialization.JsonDecoder, for: Oneiroi.Sunna.Queue.Task do
   alias Oneiroi.Sunna.Queue.Snapshot, as: S
 
   def decode(s) do

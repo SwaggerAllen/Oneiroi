@@ -23,7 +23,7 @@ defmodule Oneiroi.Sunna.Work.SessionEnds do
   alias Oneiroi.AgathosDaimon.Events.SwitchMovedToSafety
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Sunna.Events.Queue.SessionEnded
-  alias Oneiroi.Sunna.SessionWorker
+  alias Oneiroi.Sunna.Work.SessionWorker
 
   @once [
     period: :infinity,

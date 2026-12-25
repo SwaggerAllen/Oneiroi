@@ -18,7 +18,7 @@ defmodule Oneiroi.Sunna.LetterWaitSenderTest do
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.StatementBudget
   alias Oneiroi.Sunna
-  alias Oneiroi.Sunna.Schedules
+  alias Oneiroi.Sunna.Schedules.Service
   alias Oneiroi.Sunna.Wakes.Routes
 
   @zone "America/New_York"
@@ -105,7 +105,7 @@ defmodule Oneiroi.Sunna.LetterWaitSenderTest do
   # pre-check is one read of her letters, so a wake that stops there ran
   # that one statement and nothing that opens or reads her chat.
   defp wake_statements(ctx) do
-    local = Schedules.local_now(ctx.id)
+    local = Service.local_now(ctx.id)
 
     {result, statements} =
       StatementBudget.statements(fn ->
@@ -297,7 +297,7 @@ defmodule Oneiroi.Sunna.LetterWaitSenderTest do
     assert :ok =
              Routes.wake_for_letters(
                ctx.id,
-               Schedules.local_now(ctx.id),
+               Service.local_now(ctx.id),
                nil,
                Actor.platform()
              )

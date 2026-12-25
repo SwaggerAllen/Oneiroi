@@ -15,11 +15,8 @@ defmodule Oneiroi.Sunna.FreeTime.FreeTimes do
   alias Oneiroi.Nisaba.Prompt
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Error
-  alias Oneiroi.Sunna.Router
   alias Oneiroi.Sunna.Schedules
-  alias Oneiroi.Sunna.Ticks
-  alias Oneiroi.Sunna.WakeCall
-  alias Oneiroi.Sunna.WakeLog
+  alias Oneiroi.Sunna.Wake
 
   @doc """
   The planning turn (sunna#31): once a slot has ended, one more turn in
@@ -33,10 +30,10 @@ defmodule Oneiroi.Sunna.FreeTime.FreeTimes do
     # (sunna#97): it is running in the session, and the run is over; it
     # was read as a failure, and the run, never closed, read as free time
     # underway (three of Lily's runs on 2026-11-23).
-    with {:ok, row} <- WakeCall.resident(resident_id),
+    with {:ok, row} <- Wake.wake_resident(resident_id),
          {:ok, _result} <-
            ran_on(
-             WakeCall.wake(
+             Wake.wake(
                resident_id,
                key,
                Prompt.render!("free_time_plan", %{goals: String.upcase(row.slug) <> "-GOALS.md"}),
@@ -60,7 +57,7 @@ defmodule Oneiroi.Sunna.FreeTime.FreeTimes do
         cost_nanos: cost
       }
 
-      with {:ok, _} <- Router.dispatch_sited(command), do: :ok
+      with {:ok, _} <- Commands.schedule_dispatch_sited(command), do: :ok
     end
   end
 
@@ -116,7 +113,7 @@ defmodule Oneiroi.Sunna.FreeTime.FreeTimes do
       reason: reason
     }
 
-    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
+    with {:ok, _} <- Commands.schedule_dispatch_sited(command), do: :ok
   end
 
   @doc """
@@ -131,14 +128,14 @@ defmodule Oneiroi.Sunna.FreeTime.FreeTimes do
   under the floor.
   """
   def scene_pass(resident_id, day, slot, key, n) do
-    with {:ok, row} <- WakeCall.resident(resident_id),
+    with {:ok, row} <- Wake.wake_resident(resident_id),
          {:ok, key} <- scene_session(resident_id, row, key),
          _ <-
-           WakeLog.run(resident_id, "night_pass", [
+           Wake.log_run(resident_id, "night_pass", [
              %{kind: "pass", pass: "scene", day: day, turn: n}
            ]),
          {:ok, result} <-
-           WakeCall.wake(resident_id, key, scene_note(resident_id, row, day, n), :chat,
+           Wake.wake(resident_id, key, scene_note(resident_id, row, day, n), :chat,
              surface_kind: :housekeeping
            ) do
       if Map.get(result, :rounds_spent) && n < Config.fetch!(:sunna, :scene_turns),
@@ -179,12 +176,14 @@ defmodule Oneiroi.Sunna.FreeTime.FreeTimes do
 
     with true <- Code.ensure_loaded?(port) and function_exported?(port, :night_pass_note, 4),
          {:ok, note} <- port.night_pass_note(resident_id, pass, day, n),
-         {:ok, row} <- WakeCall.resident(resident_id),
+         {:ok, row} <- Wake.wake_resident(resident_id),
          {:ok, key} <- scene_session(resident_id, row, key),
          _ <-
-           WakeLog.run(resident_id, "night_pass", [%{kind: "pass", pass: pass, day: day, turn: n}]),
+           Wake.log_run(resident_id, "night_pass", [
+             %{kind: "pass", pass: pass, day: day, turn: n}
+           ]),
          {:ok, result} <-
-           WakeCall.wake(resident_id, key, note, :chat, surface_kind: :housekeeping) do
+           Wake.wake(resident_id, key, note, :chat, surface_kind: :housekeeping) do
       if Map.get(result, :rounds_spent) && n < night_turns(pass),
         do: free_time_worker().enqueue_night(resident_id, pass, day, slot, key, n + 1),
         else: after_pass(resident_id, day, slot, pass)
@@ -215,7 +214,7 @@ defmodule Oneiroi.Sunna.FreeTime.FreeTimes do
     do: Prompt.render!("scene_pass_continue", %{day: day, turn: n})
 
   defp scene_note(resident_id, row, day, _n) do
-    start = Schedules.local_now(resident_id) |> Ticks.at_time("00:00")
+    start = Schedules.local_now(resident_id) |> Oneiroi.Sunna.Clock.at_time("00:00")
 
     {key, from, total} =
       case Kumbukumbu.main_session(resident_id, row.account_id, Actor.new(:job, "sunna_scene")) do
@@ -256,7 +255,7 @@ defmodule Oneiroi.Sunna.FreeTime.FreeTimes do
   defp open_free_time(resident_id, day, slot, %Actor{} = actor) do
     additions = Schedules.free_time_surface_additions(resident_id, day, slot)
 
-    with {:ok, row} <- WakeCall.resident(resident_id),
+    with {:ok, row} <- Wake.wake_resident(resident_id),
          {:ok, key} <-
            Kumbukumbu.open_session(
              resident_id,
@@ -270,10 +269,10 @@ defmodule Oneiroi.Sunna.FreeTime.FreeTimes do
              # which is nothing to hide until hands exist (P26).
              private: true
            ),
-         _ <- WakeLog.run(resident_id, "free_time", [%{kind: "run", day: day, label: slot}]),
+         _ <- Wake.log_run(resident_id, "free_time", [%{kind: "run", day: day, label: slot}]),
          {:ok, result} <-
            ran_on(
-             WakeCall.wake(
+             Wake.wake(
                resident_id,
                key,
                Prompt.render!("free_time", %{name: row.name, budget: budget_words(resident_id)}),
@@ -304,7 +303,7 @@ defmodule Oneiroi.Sunna.FreeTime.FreeTimes do
     with %{left: left} <- free_time_budget(resident_id),
          true <- n <= Config.fetch!(:sunna, :free_time_turns),
          {:ok, result} <-
-           WakeCall.wake(
+           Wake.wake(
              resident_id,
              key,
              Prompt.render!("free_time_continue", %{
@@ -361,7 +360,7 @@ defmodule Oneiroi.Sunna.FreeTime.FreeTimes do
 
   # Named at the call: the worker runs `continue_free_time/3`, so an
   # alias here would be a cycle `mix xref graph --format cycles` counts.
-  defp free_time_worker, do: Module.concat([Oneiroi, Sunna, FreeTimeWorker])
+  defp free_time_worker, do: :"Elixir.Oneiroi.Sunna.FreeTime.Worker"
 
   # The free-time budget line this period, when the witness set one and
   # it has money left; nil otherwise, and free time is then one turn.
@@ -402,7 +401,8 @@ defmodule Oneiroi.Sunna.FreeTime.FreeTimes do
       reason: failure && Atom.to_string(failure.kind)
     }
 
-    with {:ok, _} <- Router.dispatch_sited(command), do: if(key, do: :ok, else: {:error, failure})
+    with {:ok, _} <- Commands.schedule_dispatch_sited(command),
+         do: if(key, do: :ok, else: {:error, failure})
   end
 
   @doc "Whether the free-time line is set and spent: nothing left this period."

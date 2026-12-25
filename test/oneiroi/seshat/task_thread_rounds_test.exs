@@ -21,7 +21,7 @@ defmodule Oneiroi.Seshat.TaskThreadRoundsTest do
   alias Oneiroi.Seshat.Household.TaskThreadWorker
   alias Oneiroi.Seshat.Sheet.TurnWorker
   alias Oneiroi.SimaQian
-  alias Oneiroi.Sunna.Queues
+  alias Oneiroi.Sunna.Queue.Service
 
   setup do
     witness = Fixtures.account!()
@@ -119,10 +119,10 @@ defmodule Oneiroi.Seshat.TaskThreadRoundsTest do
   end
 
   test "a post in a task's thread issues no token and lists no round", ctx do
-    :ok = Queues.open_project(ctx.h, %{slug: "p", name: "P"}, ctx.andrew)
+    :ok = Service.open_project(ctx.h, %{slug: "p", name: "P"}, ctx.andrew)
 
     {:ok, n} =
-      Queues.open_task(
+      Service.open_task(
         ctx.h,
         %{
           project: "p",

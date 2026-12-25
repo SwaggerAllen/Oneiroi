@@ -28,15 +28,16 @@ defmodule Oneiroi.Sunna.ListeningTest do
   alias Oneiroi.Scope
   alias Oneiroi.Seshat
   alias Oneiroi.Sunna
+  alias Oneiroi.Sunna.Clock.Ticks
+  alias Oneiroi.Sunna.Commands.ScheduleRouter
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.ListenWorker
   alias Oneiroi.Sunna.Questions.ListenWakes
-  alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.QueueStore, as: S
+  alias Oneiroi.Sunna.Questions.ListenWorker
+  alias Oneiroi.Sunna.Queue.Reads
   alias Oneiroi.Sunna.Store
-  alias Oneiroi.Sunna.TaskPostWorker
-  alias Oneiroi.Sunna.TaskSessionWorker
-  alias Oneiroi.Sunna.Ticks
+  alias Oneiroi.Sunna.Store.Queue, as: S
+  alias Oneiroi.Sunna.Wakes.TaskPostWorker
+  alias Oneiroi.Sunna.Wakes.TaskSessionWorker
   alias Oneiroi.Sunna.Wakes.TaskWakes
   alias Oneiroi.Sunna.Work.Loop
   alias Oneiroi.Sunna.Work.WaitingAnswers
@@ -111,7 +112,7 @@ defmodule Oneiroi.Sunna.ListeningTest do
   defp task!(ctx), do: open(ctx, [[step(ctx.her)], [step(ctx.his, "review")]])
 
   defp card(ctx, act) do
-    Enum.find(QueueReads.activities(ctx.h, %{}), &(&1.act == act))
+    Enum.find(Reads.activities(ctx.h, %{}), &(&1.act == act))
   end
 
   defp listen_row(ctx, act) do
@@ -263,8 +264,8 @@ defmodule Oneiroi.Sunna.ListeningTest do
     assert runs_of(ctx, act) == 1
 
     # Later and uncounted, with what it waits for and until when.
-    assert QueueReads.waiting_now(ctx.h, ctx.her) == []
-    assert [later] = QueueReads.waiting_later(ctx.h, ctx.her)
+    assert Reads.waiting_now(ctx.h, ctx.her) == []
+    assert [later] = Reads.waiting_later(ctx.h, ctx.her)
     assert later.act == act and later.until =~ "research ##{l.r} arrives"
     assert later.until =~ "2026-10-27 12:00 UTC"
     assert %{events: [%{"kind" => "research"}], deadline_at: deadline} = later.listen
@@ -491,7 +492,7 @@ defmodule Oneiroi.Sunna.ListeningTest do
     run_jobs(TaskSessionWorker)
 
     :ok =
-      perform_job(Oneiroi.Sunna.LateAnswerWorker, %{
+      perform_job(Oneiroi.Sunna.Questions.LateAnswerWorker, %{
         "trigger" => "released",
         "resident_id" => ctx.id,
         "key" => key
@@ -981,7 +982,7 @@ defmodule Oneiroi.Sunna.ListeningTest do
     now = Clock.now()
 
     {:ok, _} =
-      Sunna.Router.dispatch_sited(%Sunna.Commands.RecordFreeTime{
+      ScheduleRouter.dispatch_sited(%Sunna.Commands.RecordFreeTime{
         actor: Actor.new(:job, "sunna_free_time"),
         at: now,
         id: ctx.id,
