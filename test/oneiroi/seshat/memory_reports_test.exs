@@ -765,7 +765,7 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
   end
 
   test "case 9: no audience is asked, and the readback shows the report exactly as sent", ctx do
-    spec = Tools.spec("memory_report")
+    spec = Tools.Runtime.spec("memory_report")
     refute Map.has_key?(spec.params, :audience)
     refute Enum.any?(Map.keys(spec.params), &(to_string(&1) =~ "audience"))
 
@@ -1530,7 +1530,7 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
     end
 
     test "the door is not report_file, and reaches no triage letter", ctx do
-      spec = Tools.spec("memory_report")
+      spec = Tools.Runtime.spec("memory_report")
       assert spec.description =~ "report_file"
       assert spec.description =~ "Not this door"
 

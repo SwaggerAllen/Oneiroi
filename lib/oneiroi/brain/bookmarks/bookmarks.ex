@@ -5,20 +5,16 @@ defmodule Oneiroi.Brain.Bookmarks.Bookmarks do
   """
 
   alias Oneiroi.Brain.Bookmarks.LabelPropagation
-  alias Oneiroi.Brain.Tools.Delivery
-  alias Oneiroi.Brain.Tools.Page
-  alias Oneiroi.Brain.Tools.ReachCapture
-  alias Oneiroi.Brain.Tools.ReadAccess
-  alias Oneiroi.Brain.Tools.Spec
-  alias Oneiroi.Brain.Tools.Uses
+  alias Oneiroi.Brain.Toolkit
+  alias Oneiroi.Brain.Toolkit.Spec
+
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
   alias Oneiroi.Kumbukumbu.Retrieval.Index
   alias Oneiroi.Ref
   alias Oneiroi.Ref.Kinds
 
-  import Oneiroi.Brain.Tools.Args
-  import Oneiroi.Brain.Tools.Common
+  import Oneiroi.Brain.Toolkit
 
   @zone_key {:brain_tools, :zone}
 
@@ -263,9 +259,9 @@ defmodule Oneiroi.Brain.Bookmarks.Bookmarks do
           Enum.join([b.line, b.summary || ""] ++ occurrences ++ revisions ++ ["" | lines], "\n")
 
         answer =
-          Delivery.join([
+          Toolkit.delivery_join([
             "##{b.number} ",
-            Delivery.unit(words, "bookmark/#{b.number}", :read, %{
+            Toolkit.delivery_unit(words, "bookmark/#{b.number}", :read, %{
               anchor: b.anchor_ref,
               session: b.session_key,
               span: Enum.uniq(Enum.map(messages, &Map.get(&1, :turn_ref))),
@@ -273,7 +269,7 @@ defmodule Oneiroi.Brain.Bookmarks.Bookmarks do
             })
           ])
 
-        ReachCapture.answer(answer, [ReachCapture.record("bookmark", b.number)])
+        Toolkit.reach_capture_answer(answer, [Toolkit.reach_capture_record("bookmark", b.number)])
 
       other ->
         other
@@ -385,11 +381,11 @@ defmodule Oneiroi.Brain.Bookmarks.Bookmarks do
       lines =
         if rows == [],
           do: "No bookmark matches.",
-          else: Delivery.listed(rows, "bookmark", &Index.line(&1, zone))
+          else: Toolkit.delivery_listed(rows, "bookmark", &Index.line(&1, zone))
 
-      ReachCapture.answer(
-        Delivery.join([Page.header(page), "\n", lines, Page.cut(page)]),
-        Enum.map(rows, &ReachCapture.record("bookmark", &1.number))
+      Toolkit.reach_capture_answer(
+        Toolkit.delivery_join([Toolkit.page_header(page), "\n", lines, Toolkit.page_cut(page)]),
+        Enum.map(rows, &Toolkit.reach_capture_record("bookmark", &1.number))
       )
     end
   end
@@ -486,8 +482,8 @@ defmodule Oneiroi.Brain.Bookmarks.Bookmarks do
   # The filters she gave, for the next page's call: the same list.
   defp open_bookmark(turn, n) do
     with {:ok, b, messages} = result <- Kumbukumbu.bookmark(turn.resident_id, n),
-         true <- ReadAccess.allowed?(turn, "bookmark/#{b.number}"),
-         true <- messages == [] or ReadAccess.messages?(turn, messages) do
+         true <- Toolkit.read_access_allowed?(turn, "bookmark/#{b.number}"),
+         true <- messages == [] or Toolkit.read_access_messages?(turn, messages) do
       result
     else
       false -> not_done() <> "no bookmark has that number."
@@ -506,7 +502,7 @@ defmodule Oneiroi.Brain.Bookmarks.Bookmarks do
         not row.private,
         held = origins[row.anchor_ref] || labels[row.number],
         %{"kind" => "private"} not in List.wrap(held),
-        ReadAccess.labels?(turn, held),
+        Toolkit.read_access_labels?(turn, held),
         into: MapSet.new(),
         do: row.number
   end
@@ -830,7 +826,7 @@ defmodule Oneiroi.Brain.Bookmarks.Bookmarks do
 
   defp exists(name, kind, ref, turn) do
     id = turn.resident_id
-    target = Uses.target(kind, ref)
+    target = Toolkit.uses_target(kind, ref)
     meta = CommonRecall.metadata(id, target) || %{}
     canonical = Map.get(meta, :target, target)
     [kind, ref] = String.split(canonical, "/", parts: 2)
@@ -840,7 +836,7 @@ defmodule Oneiroi.Brain.Bookmarks.Bookmarks do
     # Her own dyad's feedback names any record of hers (kumbukumbu#220);
     # past the dyad only what that audience may hear.
     if (not String.contains?(ref, "@") or Map.has_key?(meta, :pin)) and
-         (ReadAccess.dyad?(turn) or CommonRecall.permitted?(id, meta, room, audience)) and
+         (Toolkit.read_access_dyad?(turn) or CommonRecall.permitted?(id, meta, room, audience)) and
          Oneiroi.Seshat.exists(id, kind, ref) == :ok,
        do:
          {:ok, canonical, Map.put(Map.take(meta, [:pin, :lineage, :revision]), :requested, name)},
@@ -849,7 +845,7 @@ defmodule Oneiroi.Brain.Bookmarks.Bookmarks do
 
   defp refusals(refused), do: Enum.map_join(refused, "; ", &"#{&1.name} (#{&1.reason})")
 
-  defp feedback(%{__struct__: Oneiroi.Brain.Turn} = turn, reading, used, refused) do
+  defp feedback(%{__struct__: Oneiroi.Brain.Turn.Run} = turn, reading, used, refused) do
     targets = Enum.uniq(Enum.map(used, &elem(&1, 0)))
     answer = %{reading: reading, used: targets, refused: refused, evidence: Map.new(used)}
 
@@ -985,5 +981,5 @@ defmodule Oneiroi.Brain.Bookmarks.Bookmarks do
   end
 
   defp spec(name, description, params, required, rules),
-    do: Spec.new(name, description, params, required, rules)
+    do: Toolkit.spec_new(name, description, params, required, rules)
 end

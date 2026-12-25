@@ -28,7 +28,7 @@ defmodule Oneiroi.Brain.NeedsYou.Live do
   require Logger
 
   alias Oneiroi.Apsu.PubSub
-  alias Oneiroi.Brain.NeedsYou
+  alias Oneiroi.Brain.NeedsYou.Listing
 
   # How long a burst of notices is gathered before the list is computed:
   # a turn folds many events in a second, and one list answers them all.
@@ -125,7 +125,7 @@ defmodule Oneiroi.Brain.NeedsYou.Live do
     live = self()
 
     Task.Supervisor.start_child(:brain_turns, fn ->
-      send(live, {:computed, resident_id, number, NeedsYou.list(resident_id)})
+      send(live, {:computed, resident_id, number, Listing.list(resident_id)})
     end)
   end
 end

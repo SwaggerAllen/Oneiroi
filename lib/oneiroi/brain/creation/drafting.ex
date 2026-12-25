@@ -1,4 +1,4 @@
-defmodule Oneiroi.Brain.Turn.Drafting do
+defmodule Oneiroi.Brain.Creation.Drafting do
   @moduledoc """
   "Write it with me" (spec §6.2): a draft of an identity file from the
   witness's prompt, billed under the `drafting` purpose, which the
@@ -13,7 +13,7 @@ defmodule Oneiroi.Brain.Turn.Drafting do
   """
 
   alias Oneiroi.Actor
-  alias Oneiroi.Brain.Creation
+  alias Oneiroi.Brain.Creation.Gifts
   alias Oneiroi.Brain.Error
   alias Oneiroi.Config
   alias Oneiroi.Nisaba
@@ -49,7 +49,7 @@ defmodule Oneiroi.Brain.Turn.Drafting do
         {:ok, %Result{content: content} = result} ->
           {:ok,
            %{
-             content: Creation.unfenced(content || ""),
+             content: Gifts.unfenced(content || ""),
              model: result.model || model,
              prompt: prompt
            }}

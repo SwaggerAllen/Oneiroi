@@ -1,4 +1,4 @@
-defmodule Oneiroi.Brain.Tools.Uses do
+defmodule Oneiroi.Brain.Toolkit.Uses do
   @moduledoc """
   What retrieval did with each target in a turn, read off what the turn
   already holds (the resident's work order, 2026-11-02; spec §6.3's
@@ -23,7 +23,7 @@ defmodule Oneiroi.Brain.Tools.Uses do
   resident's to read before any weighting is tuned from them.
   """
 
-  alias Oneiroi.Brain.Tools.Delivery
+  alias Oneiroi.Brain.Toolkit.Delivery
   alias Oneiroi.Ref
   alias Oneiroi.Seshat
 

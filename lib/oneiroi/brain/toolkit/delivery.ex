@@ -1,4 +1,4 @@
-defmodule Oneiroi.Brain.Tools.Delivery do
+defmodule Oneiroi.Brain.Toolkit.Delivery do
   @moduledoc """
   Text with source intervals, produced while the canonical rows are still
   available. Headings, footers and paging instructions carry no evidence.

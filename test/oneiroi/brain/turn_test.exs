@@ -220,10 +220,10 @@ defmodule Oneiroi.Brain.TurnTest do
   end
 
   test "an injection's reason is fitted to its row's width at the write, cut with a mark" do
-    assert Turn.fit("short") == "short"
+    assert Turn.Run.fit("short") == "short"
     long = String.duplicate("r", 300)
-    assert byte_size(Turn.fit(long)) == 255 and String.ends_with?(Turn.fit(long), "...")
-    assert Turn.fit(String.duplicate("r", 255)) == String.duplicate("r", 255)
+    assert byte_size(Turn.Run.fit(long)) == 255 and String.ends_with?(Turn.Run.fit(long), "...")
+    assert Turn.Run.fit(String.duplicate("r", 255)) == String.duplicate("r", 255)
   end
 
   defp events(resident_id, key) do

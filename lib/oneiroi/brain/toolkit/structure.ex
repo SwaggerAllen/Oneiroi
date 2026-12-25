@@ -1,4 +1,4 @@
-defmodule Oneiroi.Brain.Tools.Structure do
+defmodule Oneiroi.Brain.Toolkit.Structure do
   @moduledoc """
   The structural check (brain#182 to #186): one step at the head of the
   one path every call takes (`Oneiroi.Brain.Tools.execute/4`), reading
@@ -37,9 +37,9 @@ defmodule Oneiroi.Brain.Tools.Structure do
 
   require Logger
 
-  alias Oneiroi.Brain.Tools.Action
-  alias Oneiroi.Brain.Tools.Args
-  alias Oneiroi.Brain.Tools.Spec
+  alias Oneiroi.Brain.Toolkit.Action
+  alias Oneiroi.Brain.Toolkit.Args
+  alias Oneiroi.Brain.Toolkit.Spec
 
   @opening "the tool was not run, because the call does not fit its definition."
 

@@ -1,4 +1,4 @@
-defmodule Oneiroi.Brain.Tools.ReachCapture do
+defmodule Oneiroi.Brain.Toolkit.ReachCapture do
   @moduledoc "Captures what a memory tool delivered from its structured answer in the running turn."
 
   alias Oneiroi.Ref

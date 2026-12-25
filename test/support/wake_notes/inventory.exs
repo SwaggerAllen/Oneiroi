@@ -52,10 +52,60 @@ defmodule Oneiroi.WakeNotes.Inventory do
       # oneiroi/brain.ex
       other("lib/oneiroi/brain.ex", "config/0", "settings' usage lines, read by the operator"),
       forwards("lib/oneiroi/brain.ex", "wake/4", @plumbing),
-      forwards("lib/oneiroi/brain.ex", "wake_admitted/5", @plumbing),
+      forwards("lib/oneiroi/brain.ex", "wake_for/5", @plumbing),
       forwards("lib/oneiroi/brain.ex", "succession_wake/2", @plumbing),
       forwards("lib/oneiroi/brain.ex", "succession_wake/3", @plumbing),
       forwards("lib/oneiroi/brain.ex", "succession_wake/4", @plumbing),
+
+      # oneiroi/brain/bookmarks.ex
+      other(
+        "lib/oneiroi/brain/bookmarks.ex",
+        "errors/0",
+        "its rows answer brain tool calls as refusals, never in a wake letter (#251)"
+      ),
+
+      # oneiroi/brain/library.ex
+      other(
+        "lib/oneiroi/brain/library.ex",
+        "config/0",
+        "settings' usage lines, read by the operator"
+      ),
+
+      # oneiroi/brain/plugins.ex
+      other(
+        "lib/oneiroi/brain/plugins.ex",
+        "errors/0",
+        "its rows answer brain tool calls as refusals, never in a wake letter (#251)"
+      ),
+
+      # oneiroi/brain/queue.ex
+      other(
+        "lib/oneiroi/brain/queue.ex",
+        "config/0",
+        "settings' usage lines, read by the operator"
+      ),
+      other(
+        "lib/oneiroi/brain/queue.ex",
+        "errors/0",
+        "its rows answer brain tool calls as refusals, never in a wake letter (#251)"
+      ),
+
+      # oneiroi/brain/succession.ex
+      forwards("lib/oneiroi/brain/succession.ex", "wake/2", @plumbing),
+      forwards("lib/oneiroi/brain/succession.ex", "wake/3", @plumbing),
+      forwards("lib/oneiroi/brain/succession.ex", "wake/4", @plumbing),
+
+      # oneiroi/brain/turn.ex
+      other(
+        "lib/oneiroi/brain/turn.ex",
+        "config/0",
+        "settings' usage lines, read by the operator"
+      ),
+      forwards("lib/oneiroi/brain/turn.ex", "wake/5", @plumbing),
+      forwards("lib/oneiroi/brain/turn.ex", "session_wake/5", @plumbing),
+
+      # oneiroi/brain/turn/admission.ex
+      forwards("lib/oneiroi/brain/turn/admission.ex", "wake/1", @plumbing),
 
       # oneiroi/brain/checkin.ex
       note("lib/oneiroi/brain/turn/checkin.ex", "letters_words/1"),
@@ -68,13 +118,6 @@ defmodule Oneiroi.WakeNotes.Inventory do
         "lib/oneiroi/brain/turn/dev_seed.ex",
         "household/3",
         "the dev seed's scripted tool calls, never shown to a resident"
-      ),
-
-      # oneiroi/brain/errors.ex
-      other(
-        "lib/oneiroi/brain/errors.ex",
-        "all/0",
-        "its rows answer brain tool calls as refusals, never in a wake letter (#251)"
       ),
 
       # oneiroi/brain/fixture_run.ex
@@ -138,8 +181,8 @@ defmodule Oneiroi.WakeNotes.Inventory do
       note("lib/oneiroi/brain/plugins/plugin_consent.ex", "proposed_words/5"),
       forwards("lib/oneiroi/brain/plugins/plugin_consent.ex", "tell/3", @carries),
 
-      # oneiroi/brain/plugins.ex
-      other("lib/oneiroi/brain/plugins.ex", "@carried", "plugin keys, not words"),
+      # oneiroi/brain/plugins/layout.ex
+      other("lib/oneiroi/brain/plugins/layout.ex", "@carried", "plugin keys, not words"),
 
       # oneiroi/brain/plugins/files.ex
       other(
@@ -208,17 +251,17 @@ defmodule Oneiroi.WakeNotes.Inventory do
 
       # oneiroi/brain/reach_capture.ex
       other(
-        "lib/oneiroi/brain/tools/reach_capture.ex",
+        "lib/oneiroi/brain/toolkit/reach_capture.ex",
         "@tools",
         "recorded tool names matched as keys"
       ),
       other(
-        "lib/oneiroi/brain/tools/reach_capture.ex",
+        "lib/oneiroi/brain/toolkit/reach_capture.ex",
         "capture/2",
         "a recorded tool name matched as a key"
       ),
       other(
-        "lib/oneiroi/brain/tools/reach_capture.ex",
+        "lib/oneiroi/brain/toolkit/reach_capture.ex",
         "delivered/2",
         "recorded tool names matched as keys"
       ),
@@ -290,7 +333,7 @@ defmodule Oneiroi.WakeNotes.Inventory do
 
       # oneiroi/brain/uses.ex
       other(
-        "lib/oneiroi/brain/tools/uses.ex",
+        "lib/oneiroi/brain/toolkit/uses.ex",
         "from_call/4",
         "recorded tool names matched as keys"
       ),
@@ -968,10 +1011,10 @@ defmodule Oneiroi.WakeNotes.Inventory do
       # the tool files, whole
       whole_file("lib/oneiroi/brain/queue/queue_tools.ex"),
       whole_file("lib/oneiroi/brain/succession/succession_tools.ex"),
-      whole_file("lib/oneiroi/brain/tools.ex"),
-      whole_file("lib/oneiroi/brain/tools/action.ex"),
+      whole_file("lib/oneiroi/brain/tools/runtime.ex"),
+      whole_file("lib/oneiroi/brain/toolkit/action.ex"),
       whole_file("lib/oneiroi/brain/bookmarks/bookmarks.ex"),
-      whole_file("lib/oneiroi/brain/tools/citable.ex"),
+      whole_file("lib/oneiroi/brain/toolkit/citable.ex"),
       whole_file("lib/oneiroi/brain/plugins/contract.ex"),
       whole_file("lib/oneiroi/brain/bookmarks/conversations.ex"),
       whole_file("lib/oneiroi/brain/tools/copies.ex"),
@@ -996,7 +1039,7 @@ defmodule Oneiroi.WakeNotes.Inventory do
       whole_file("lib/oneiroi/brain/bookmarks/seeds.ex"),
       whole_file("lib/oneiroi/brain/tools/soul.ex"),
       whole_file("lib/oneiroi/brain/library/source.ex"),
-      whole_file("lib/oneiroi/brain/tools/structure.ex"),
+      whole_file("lib/oneiroi/brain/toolkit/structure.ex"),
       whole_file("lib/oneiroi/brain/bookmarks/traversal.ex")
     ]
   end
@@ -1012,7 +1055,8 @@ defmodule Oneiroi.WakeNotes.Inventory do
   def whole_file_roots,
     do: [
       "lib/oneiroi/brain/tools/",
-      "lib/oneiroi/brain/tools.ex",
+      "lib/oneiroi/brain/toolkit/",
+      "lib/oneiroi/brain/tools/runtime.ex",
       "lib/oneiroi/brain/succession/succession_tools.ex",
       "lib/oneiroi/brain/queue/queue_tools.ex",
       # The families that live in their own subsystems (brain#136).

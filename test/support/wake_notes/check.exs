@@ -9,11 +9,11 @@ defmodule Oneiroi.WakeNotes.Check do
   that resolved. Retired names come from the registry, never typed out.
   """
 
+  alias Oneiroi.Brain.Toolkit.Action
+  alias Oneiroi.Brain.Toolkit.Spec
+  alias Oneiroi.Brain.Toolkit.Structure
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.Tools.Action
   alias Oneiroi.Brain.Tools.Family
-  alias Oneiroi.Brain.Tools.Spec
-  alias Oneiroi.Brain.Tools.Structure
 
   @call ~r/([a-z][a-z0-9_]*) \(\s*action:/
   @name ~r/\A([a-z_][a-z0-9_]*)\z/

@@ -6,13 +6,11 @@ defmodule Oneiroi.Brain.Library.Source do
 
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Brain.Library.Introspection
-  alias Oneiroi.Brain.Queue.Pulls
-  alias Oneiroi.Brain.Tools.Delivery
-  alias Oneiroi.Brain.Tools.Page
-  alias Oneiroi.Brain.Tools.Spec
+  alias Oneiroi.Brain.Queue
+  alias Oneiroi.Brain.Toolkit
+  alias Oneiroi.Brain.Toolkit.Spec
 
-  import Oneiroi.Brain.Tools.Args
-  import Oneiroi.Brain.Tools.Common
+  import Oneiroi.Brain.Toolkit
 
   @doc "The specs of its tools (brain#136)."
   @spec specs() :: [Spec.t()]
@@ -96,14 +94,14 @@ defmodule Oneiroi.Brain.Library.Source do
   # then only the diffs she names.
   def call("pr_meta", args, turn) do
     with {:ok, from} <- offset(args["from"]),
-         {:ok, text} <- Pulls.meta(args["number"], from, witness_github(turn.resident_id)),
+         {:ok, text} <- Queue.pr_meta(args["number"], from, witness_github(turn.resident_id)),
          do: text
   end
 
   def call("pr_diffs", args, turn) do
     with {:ok, from} <- offset(args["from"]),
          {:ok, text} <-
-           Pulls.diffs(args["number"], args["files"], from, witness_github(turn.resident_id)),
+           Queue.pr_diffs(args["number"], args["files"], from, witness_github(turn.resident_id)),
          do: text
   end
 
@@ -113,12 +111,17 @@ defmodule Oneiroi.Brain.Library.Source do
         "Nothing in the source matches."
 
       {:ok, hits} ->
-        Delivery.join(
+        Toolkit.delivery_join(
           Enum.map(
             hits,
-            &Delivery.unit("#{&1.path}:#{&1.line}: #{&1.text}", "source/#{&1.path}", :hit, %{
-              line: &1.line
-            })
+            &Toolkit.delivery_unit(
+              "#{&1.path}:#{&1.line}: #{&1.text}",
+              "source/#{&1.path}",
+              :hit,
+              %{
+                line: &1.line
+              }
+            )
           ),
           "\n"
         )
@@ -194,7 +197,7 @@ defmodule Oneiroi.Brain.Library.Source do
     with {:ok, from} <- offset(args["from"]) do
       case Introspection.read(scope, path, from) do
         {:ok, _text, _next, total} when from > 0 and from >= total ->
-          Page.past_end(from, path, total)
+          Toolkit.page_past_end(from, path, total)
 
         {:ok, text, next, total} ->
           page = %{
@@ -208,11 +211,11 @@ defmodule Oneiroi.Brain.Library.Source do
 
           target = kind <> "/" <> (path |> String.trim() |> String.trim_leading("/"))
 
-          Delivery.join([
-            Page.header(page),
+          Toolkit.delivery_join([
+            Toolkit.page_header(page),
             "\n",
-            Delivery.unit(text, target, :read, %{from: from}),
-            Page.cut(page)
+            Toolkit.delivery_unit(text, target, :read, %{from: from}),
+            Toolkit.page_cut(page)
           ])
 
         other ->
@@ -240,5 +243,5 @@ defmodule Oneiroi.Brain.Library.Source do
   end
 
   defp spec(name, description, params, required, rules),
-    do: Spec.new(name, description, params, required, rules)
+    do: Toolkit.spec_new(name, description, params, required, rules)
 end

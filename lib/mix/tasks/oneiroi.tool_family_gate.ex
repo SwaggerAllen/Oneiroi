@@ -12,21 +12,21 @@ defmodule Mix.Tasks.Oneiroi.ToolFamilyGate do
   pre-cutover fixture build before collecting the family artifact.
   """
   use Mix.Task
-  use Boundary, classify_to: Oneiroi.Application
+  use Boundary, classify_to: Oneiroi.Brain
 
-  alias Oneiroi.Brain.Tools.ToolFamilyGate
+  alias Oneiroi.Brain.Tools
 
   @impl Mix.Task
   def run(["plan"]) do
     Mix.Task.run("compile")
-    print(ToolFamilyGate.plan())
+    print(Tools.tool_family_gate_plan())
   end
 
   def run(["compare", flat_path, family_path]) do
     Mix.Task.run("compile")
     Oneiroi.Boot.load!()
 
-    case ToolFamilyGate.compare(read_report(flat_path), read_report(family_path)) do
+    case Tools.tool_family_gate_compare(read_report(flat_path), read_report(family_path)) do
       {:ok, result} ->
         print(result)
         if not result.passed, do: exit({:shutdown, 1})

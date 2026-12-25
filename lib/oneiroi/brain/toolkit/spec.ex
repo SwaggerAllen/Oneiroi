@@ -1,4 +1,4 @@
-defmodule Oneiroi.Brain.Tools.Spec do
+defmodule Oneiroi.Brain.Toolkit.Spec do
   @moduledoc """
   One tool, said once (brain#136): the definition the model receives
   (name, description, parameters, required) and every rule the platform
@@ -27,7 +27,7 @@ defmodule Oneiroi.Brain.Tools.Spec do
     requirement (`all`, `at_least_one`, `exactly_one`, `at_most_one` or
     `together`, of parameter names; `at_most_one`, brain#215), with a `when` (a parameter given, with any value or
     one of named values) for one that holds only then. Enforced by the
-    structural check (`Oneiroi.Brain.Tools.Structure`) and never rendered
+    structural check (`Oneiroi.Brain.Toolkit.Structure`) and never rendered
     into the definition, so the definitions stay as they were.
   - `coerce`: where the tool read a value so before the check, and the
     check keeps accepting it (brain#186), by parameter path (`used[]`

@@ -9,7 +9,7 @@ defmodule Oneiroi.Brain.Turn.Notices do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.Plugins.Plugin
+  alias Oneiroi.Brain.Plugins
   alias Oneiroi.Gaia.Boots
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Money
@@ -42,7 +42,7 @@ defmodule Oneiroi.Brain.Turn.Notices do
 
       %{
         label: "notice",
-        tokens: Plugin.tokens(notice.content),
+        tokens: Plugins.tokens(notice.content),
         reason: notice_reason(kind),
         text: notice.content,
         cites: cites

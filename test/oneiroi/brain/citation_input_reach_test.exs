@@ -241,7 +241,7 @@ defmodule Oneiroi.Brain.CitationInputReachTest do
       posted = Repos.text({:workspace, ws}, "design/x.md")
       assert posted =~ "\nsource: #{lily.slug}:design/y.md@#{commit}\n"
       assert posted =~ "Her notes."
-      refute Map.has_key?(Tools.spec("household_edit").params, :space)
+      refute Map.has_key?(Tools.Runtime.spec("household_edit").params, :space)
 
       # Example 8: the house holds Scarlett, who is not on the roster.
       cited = "succession/#{lily.slug}-2:doc/design/x.md"

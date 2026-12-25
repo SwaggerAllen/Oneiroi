@@ -5,20 +5,21 @@ defmodule Oneiroi.Brain.Queue.Sessions do
   its task's number.
   """
 
-  alias Oneiroi.Brain.Tools.Sessions
-  alias Oneiroi.Brain.Tools.Spec
+  alias Oneiroi.Brain.Toolkit
+  alias Oneiroi.Brain.Toolkit.Spec
+  alias Oneiroi.Brain.Tools
+
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Sunna
 
-  import Oneiroi.Brain.Tools.Args
-  import Oneiroi.Brain.Tools.Common
+  import Oneiroi.Brain.Toolkit
 
   @doc "The specs of its tools (brain#136)."
   @spec specs() :: [Spec.t()]
   def specs do
     [
-      Spec.new(
+      Toolkit.spec_new(
         "session_fire",
         "Fire a delegated session (brain#223): work too long for a turn, run by you on the house queue ahead of everything else, while this conversation goes on. It answers at once with its task's number, and a letter comes to this conversation when it ends (finished, blocked, failed, dropped). outcome: what done looks like. scope: the objects it may write, each a house task by number (12), a document of your library by path (one not written yet is frozen as that path) or a house thread (thread:<path>); nothing else it writes, besides its own task, found work it files from it and letters inside the house. prompt: its instructions to you. tools: \"default\" or a list of actions (queue move, document write; default in the list stands for the default set): what it may call, intersected with what you hold; the default leaves out the writes that cannot be taken back. turns: its total turn ceiling. A session never fires another, never sends outside the house, never decides a review, edits your identity or your agreement.",
         %{
@@ -43,8 +44,8 @@ defmodule Oneiroi.Brain.Queue.Sessions do
     id = turn.resident_id
 
     with {:ok, h} <- household(id),
-         {:ok, tools} <- Sessions.toolset(args["tools"], tools_module().offered_keys(turn)),
-         {:ok, scope} <- Sessions.scope(List.wrap(args["scope"]), h),
+         {:ok, tools} <- Tools.sessions_toolset(args["tools"], Tools.offered_keys(turn)),
+         {:ok, scope} <- Tools.sessions_scope(List.wrap(args["scope"]), h),
          {:ok, n} <-
            Sunna.fire_session(id, Map.get(turn, :session_key), %{
              outcome: to_string(args["outcome"]),
@@ -89,8 +90,4 @@ defmodule Oneiroi.Brain.Queue.Sessions do
         end
     end
   end
-
-  # The tools' module, named at the call: it lists this family, and an
-  # alias would close a cycle.
-  defp tools_module, do: Module.concat([Oneiroi, Brain, Tools])
 end

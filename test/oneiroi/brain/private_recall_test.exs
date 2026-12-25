@@ -5,6 +5,7 @@ defmodule Oneiroi.Brain.PrivateRecallTest do
   alias Oneiroi.Apsu.PubSub
   alias Oneiroi.Apsu.Vault
   alias Oneiroi.Brain
+  alias Oneiroi.Brain.Live.Progress
   alias Oneiroi.Brain.Plugins.PrivateRecall
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
@@ -145,7 +146,7 @@ defmodule Oneiroi.Brain.PrivateRecallTest do
 
     Jason.encode!(%{
       preview: preview,
-      receipt: Brain.Progress.of(id, c.key),
+      receipt: Progress.of(id, c.key),
       adapter: prefix,
       api: api,
       replay: replay,
@@ -235,7 +236,7 @@ defmodule Oneiroi.Brain.PrivateRecallTest do
         ] do
       Fake.script(
         fn request ->
-          %{turn_ref: ref} = Brain.Progress.of(id, c.key)
+          %{turn_ref: ref} = Progress.of(id, c.key)
           ctx = %{c.ctx | envelope: envelope, ref: ref, identity: "transcript/#{c.key}/#{ref}"}
           result = deliver(%{c | ctx: ctx})
           send(owner, {:local, result, Jason.encode!(request.messages)})
@@ -257,7 +258,7 @@ defmodule Oneiroi.Brain.PrivateRecallTest do
 
       assert_received {:oneiroi, _, {^id, _, {:status, ^ref, "thinking", nil}}, _}
       refute_received {:oneiroi, _, {^id, _, {:status, ^ref, "tool", _}}, _}
-      assert %{calls: 0, rounds: 1, tool: nil} = Brain.Progress.of(id, c.key)
+      assert %{calls: 0, rounds: 1, tool: nil} = Progress.of(id, c.key)
       visible = public(%{c | ctx: %{c.ctx | ref: ref}})
       refute visible =~ @target
       refute visible =~ @secret
