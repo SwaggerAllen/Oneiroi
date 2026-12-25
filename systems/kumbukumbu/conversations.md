@@ -1,20 +1,12 @@
 ---
 paths:
-  - lib/oneiroi/kumbukumbu/commands.ex
-  - lib/oneiroi/kumbukumbu/conversation.ex
-  - lib/oneiroi/kumbukumbu/conversation_snapshot.ex
+  - lib/oneiroi/kumbukumbu/conversations/service.ex
   - lib/oneiroi/kumbukumbu/conversations.ex
   - lib/oneiroi/kumbukumbu/conversations/days.ex
-  - lib/oneiroi/kumbukumbu/events.ex
-  - lib/oneiroi/kumbukumbu/router.ex
-  - lib/oneiroi/kumbukumbu/store.ex
   - lib/oneiroi/kumbukumbu/store/conversation.ex
   - lib/oneiroi/kumbukumbu/store/tool_call.ex
   - lib/oneiroi/kumbukumbu/conversations/tool_calls.ex
-  - lib/oneiroi/kumbukumbu/conversations/context_record.ex
-  - lib/oneiroi/kumbukumbu/conversations/context_texts.ex
   - lib/oneiroi/kumbukumbu/conversations/projectors/conversations.ex
-  - lib/oneiroi/kumbukumbu/conversations/kinds.ex
   - priv/repo/migrations/20261029000040_kumbukumbu.exs
   - priv/repo/migrations/20261029000091_kumbukumbu_open_turn.exs
   - priv/repo/migrations/20261102000010_kumbukumbu_session_label.exs
@@ -112,7 +104,7 @@ Its tables: `kumbukumbu_session`, `kumbukumbu_message`, `kumbukumbu_capture_fail
   - *Offline.* A transcript citation resolves offline only if the export carries that session (sima-qian#88). Otherwise it is "unreachable record", not "no session".
   - *As built.* The library's resolution (`Seshat.Citations`) reads a transcript citation through the grammar (apsu#63): the session is the segment before the turn, a turn opens the session at it (`Kumbukumbu.turn_place/3`), a sequence at the turn holding it (`Kumbukumbu.turn_of_sequence/3`), and the `#<turn>` spelling is the same turn. A write citing a turn the session doesn't hold is refused with "turn not found" once the refusal at write is on (seshat#148, `Oneiroi.Seshat.Citations.AtWrite`); a record from before it resolves to the session with "turn not found". A pin on a transcript is "malformed pin". Read by her witness (seshat#147, #152), her private, unshared session, a turn sealed to a letter's parties (`Kumbukumbu.turn_sealed?/3`) and a session in a domain not declared for him are "private to her" and no words (`Kumbukumbu.visible_session/2` under his account's scope, `Oneiroi.Seshat.Citations.Resolution`); read by a housemate, any of her transcript citations is "not published to you". Tested in `test/oneiroi/seshat/documents_test.exs` (a turn in its three spellings, a turn that never was, the whole session, a pin), `test/oneiroi/seshat/following_test.exs` (her witness, a housemate) and `test/oneiroi/seshat/at_write_test.exs` (a write citing a turn that never was, refused).
 - **kumbukumbu#172 A conversation and the traversal log load from a snapshot, and a conversation's state holds no words.** The conversation aggregate and the traversal log are snapshotted every 50 events, so a cold load reads the last snapshot and the events after it. A stream with no snapshot yet is read whole once, at its first load, bounded in memory by apsu#68, and is snapshotted by the first command after. The conversation's state is what its commands decide on and nothing more: the refs of the turns started, claimed and captured, each capture's content key (kumbukumbu#14), the open capture failures and the compaction mark; never a message, a context's text or any other payload, so neither the state nor its snapshot grows with what was said. The traversal log's is the next run's number. The turn's messages, and its context as citations and digests with its words in the context store (kumbukumbu#174, kumbukumbu#177; old events are not rewritten), stay on the conversation's stream: the aggregate reads them only past its last snapshot.
-  - (Built: `snapshotting` in `config/config.exs`, the state's JSON in `lib/oneiroi/kumbukumbu/conversation_snapshot.ex`. Tested by `test/oneiroi/kumbukumbu/conversation_load_test.exs`: a long conversation loads cold within a heap bound into a state holding none of its text, snapshots, and a restarted aggregate starts from its snapshot; every field of the state, and the traversal log's, round-trips the serializer.)
+  - (Built: `snapshotting` in `config/config.exs`, the state's JSON in `lib/oneiroi/kumbukumbu/conversation/snapshot.ex`. Tested by `test/oneiroi/kumbukumbu/conversation_load_test.exs`: a long conversation loads cold within a heap bound into a state holding none of its text, snapshots, and a restarted aggregate starts from its snapshot; every field of the state, and the traversal log's, round-trips the serializer.)
 - **kumbukumbu#174 A turn's recorded context cites what was in it, and every section's words are stored once, per resident, by their digest.** Read with kumbukumbu#120: the words it kept nowhere are now kept, once, so the exact context a turn saw can be shown again.
   - *The record.* `ContextAssembled` becomes version 2 and carries no text inline: no section's words and no reason's words. Each section is its label, tokens, length, digest (kumbukumbu#120's SHA-256 of exactly what the model was sent for it), the digest of its reason, and its citations (kumbukumbu#175); the index keeps its refs and seeds as today, since retrieval and the indexed marks read them. Its citations are never empty.
   - *The store.* Every section's words and every reason's words are kept in a store of their own, one row per resident and digest, holding the text and when it was first kept. The section's digest is the row's key; no second key is minted. The coder's live delegation lease remains a textless entry (kumbukumbu#170). The key is per resident, never global, so one resident's text is never found through another's digest, and the same text kept by two residents is two rows.
@@ -180,4 +172,4 @@ Each is a named test, and its reviews check against it: call records and their r
 
 What its code calls, as its nested boundary declares it.
 
-Boundary deps, as `lib/oneiroi/kumbukumbu/conversations.ex` declares them: agathos-daimon, kumbukumbu, kumbukumbu/audience, kumbukumbu/coders, kumbukumbu/letters, kumbukumbu/retrieval, kumbukumbu/traversal.
+Boundary deps, as `lib/oneiroi/kumbukumbu/conversations.ex` declares them: agathos-daimon, kumbukumbu/audience, kumbukumbu/coders, kumbukumbu/conversation, kumbukumbu/error, kumbukumbu/events, kumbukumbu/letters, kumbukumbu/retrieval, kumbukumbu/sessions, kumbukumbu/store, kumbukumbu/traversal.

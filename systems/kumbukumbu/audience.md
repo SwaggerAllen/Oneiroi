@@ -1,5 +1,6 @@
 ---
 paths:
+  - lib/oneiroi/kumbukumbu/audience/decision.ex
   - lib/oneiroi/kumbukumbu/audience.ex
   - lib/oneiroi/kumbukumbu/audience/disclosure.ex
   - lib/oneiroi/kumbukumbu/audience/disclosure_judge.ex
@@ -149,4 +150,4 @@ Its tables: `kumbukumbu_derived_label`, `kumbukumbu_record_proposal` and `kumbuk
 
 What its code calls, as its nested boundary declares it.
 
-Boundary deps, as `lib/oneiroi/kumbukumbu/audience.ex` declares them: agathos-daimon, gaia, kumbukumbu.
+Boundary deps, as `lib/oneiroi/kumbukumbu/audience.ex` declares them: agathos-daimon, gaia, kumbukumbu/conversation, kumbukumbu/error, kumbukumbu/events, kumbukumbu/sessions, kumbukumbu/store.
