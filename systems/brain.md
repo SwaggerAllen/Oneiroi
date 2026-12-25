@@ -6,6 +6,7 @@ paths:
   - lib/oneiroi/brain/live.ex
   - lib/oneiroi/brain/progress.ex
   - lib/oneiroi/brain/legacy_workers.ex
+  - test/oneiroi/brain/legacy_workers_test.exs
   - lib/oneiroi_web/routes/brain.ex
 legacy: 228
 ---

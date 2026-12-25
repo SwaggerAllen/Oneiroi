@@ -1007,7 +1007,29 @@ defmodule Oneiroi.WakeNotes.Inventory do
       "lib/oneiroi/brain/tools/",
       "lib/oneiroi/brain/tools.ex",
       "lib/oneiroi/brain/succession/succession_tools.ex",
-      "lib/oneiroi/brain/queue/queue_tools.ex"
+      "lib/oneiroi/brain/queue/queue_tools.ex",
+      # The families that live in their own subsystems (brain#136).
+      "lib/oneiroi/brain/bookmarks/bookmarks.ex",
+      "lib/oneiroi/brain/bookmarks/conversations.ex",
+      "lib/oneiroi/brain/bookmarks/domains.ex",
+      "lib/oneiroi/brain/bookmarks/judgement.ex",
+      "lib/oneiroi/brain/bookmarks/memory_reports.ex",
+      "lib/oneiroi/brain/bookmarks/nouns.ex",
+      "lib/oneiroi/brain/bookmarks/practice.ex",
+      "lib/oneiroi/brain/bookmarks/schedule.ex",
+      "lib/oneiroi/brain/bookmarks/seeds.ex",
+      "lib/oneiroi/brain/bookmarks/traversal.ex",
+      "lib/oneiroi/brain/library/correspondence.ex",
+      "lib/oneiroi/brain/library/documents.ex",
+      "lib/oneiroi/brain/library/household.ex",
+      "lib/oneiroi/brain/library/letters.ex",
+      "lib/oneiroi/brain/library/library.ex",
+      "lib/oneiroi/brain/library/reader.ex",
+      "lib/oneiroi/brain/library/source.ex",
+      "lib/oneiroi/brain/plugins/contract.ex",
+      "lib/oneiroi/brain/plugins/plugins.ex",
+      "lib/oneiroi/brain/queue/sessions.ex",
+      "lib/oneiroi/brain/turn/oracle_tools.ex"
     ]
 
   defp note(file, unit), do: %{file: file, unit: unit, kind: :note, reason: nil}

@@ -313,7 +313,7 @@ defmodule Oneiroi.Brain.Bookmarks.Domains do
   defp redo_wake(%{mode: :trial}, _note, _audience), do: :ok
 
   defp redo_wake(turn, note, audience) do
-    session = Module.concat([Oneiroi, Brain, Session])
+    session = Module.concat([Oneiroi, Brain, Turn, Session])
 
     {:ok, _pid} =
       Task.start(fn ->

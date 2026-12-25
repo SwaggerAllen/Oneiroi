@@ -116,7 +116,7 @@ defmodule Oneiroi.Brain.Turn.OracleTools do
   # The oracle's worker, named at the call rather than aliased: the
   # worker reaches the turn, which reaches these tools, and a reference
   # here would close that cycle (the compile-connected rule's reason).
-  defp oracle_worker, do: Module.concat([Oneiroi, Brain, OracleWorker])
+  defp oracle_worker, do: Module.concat([Oneiroi, Brain, Turn, OracleWorker])
 
   defp within_batch(questions, bound) when length(questions) <= bound, do: :ok
 
