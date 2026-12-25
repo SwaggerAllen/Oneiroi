@@ -1,12 +1,7 @@
 ---
 paths:
   - lib/oneiroi/janus/workspace.ex
-  - lib/oneiroi/janus/workspace/threads.ex
-  - lib/oneiroi/janus/workspace/step_threads.ex
-  - lib/oneiroi/janus/workspace/thread_port.ex
-  - lib/oneiroi/janus/workspace/roster.ex
-  - lib/oneiroi/janus/workspace/readers.ex
-  - lib/oneiroi/janus/workspace/projectors/threads.ex
+  - lib/oneiroi/janus/workspace/**
   - test/oneiroi/janus/readers_test.exs
   - test/oneiroi/janus/roster_test.exs
   - test/oneiroi/janus/step_threads_test.exs
@@ -45,6 +40,6 @@ The workspace's roster, pushed to Gaia and never the reverse. The step threads w
 
 ## #3 Depends on
 
-What its code reaches, as its nested boundary declares it; `janus` is the parent's own code, janus/steps's (the aggregate, the dispatch and the step registry), which every subsystem reaches and none through another.
+What its code reaches, as its nested boundary declares it; each sibling is reached through its facade, never past it.
 
-Boundary deps, as `Oneiroi.Janus.Workspace` declares them: agathos-daimon, gaia, janus, seshat.
+Boundary deps, as `Oneiroi.Janus.Workspace` declares them: agathos-daimon, gaia, janus/commands, janus/error, janus/events, janus/steps, janus/store, seshat.
