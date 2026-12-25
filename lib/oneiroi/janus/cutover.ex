@@ -5,56 +5,37 @@ defmodule Oneiroi.Janus.Cutover do
   stop when no nominee ever met her (janus#28), with its job. The
   rehearsal's mix task is the application's.
 
-  Its boundary is nested in Janus's: it reaches the parent's aggregate
-  and step registry, and the rites for their transport.
+  The subsystem's facade (apsu#93): its siblings and the system call it
+  here. Its workers are enqueued by name.
   """
+  use Oneiroi.Subsystem, system: :janus, slug: :cutover
 
   use Boundary,
     deps: [
-      Oneiroi.Janus,
+      Oneiroi.Janus.Commands,
+      Oneiroi.Janus.Error,
+      Oneiroi.Janus.Events,
       Oneiroi.Janus.Rites,
+      Oneiroi.Janus.Steps,
+      Oneiroi.Janus.Store,
       Oneiroi.AgathosDaimon,
       Oneiroi.Kumbukumbu,
       Oneiroi.Seshat,
       Oneiroi.SimaQian
     ],
-    exports: [RollForward, Worker, DiscardWorker]
+    exports: []
 
-  alias Oneiroi.Actor
-  alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Janus.Commands
-  alias Oneiroi.Janus.Rites
-  alias Oneiroi.Janus.Store
-  alias Oneiroi.Scope
-  alias Oneiroi.SimaQian
+  alias Oneiroi.Janus.Cutover.Discard
 
-  @actor Actor.new(:job, "janus")
-
-  # ---- the fork, discarded (janus#28) ----
+  @doc "The step this subsystem declares (janus#75), for the steps registry (apsu#93)."
+  @spec own_steps() :: [{atom(), module()}]
+  def own_steps, do: [cutover: Oneiroi.Janus.Cutover.Steps.Cutover]
 
   @doc "The discard's unit (`DiscardWorker`): the fork copy gone, and recorded."
   @spec discard(String.t(), pos_integer()) :: :ok | {:error, term()}
-  def discard(id, episode) do
-    case Scope.resident(id, &Store.latest/0) do
-      %{episode: ^episode, met_at: nil, copy_id: copy, fork_discarded_at: nil}
-      when is_binary(copy) ->
-        discard_copy(id, copy)
-
-      _keep ->
-        :ok
-    end
-  end
+  defexport(discard(id, episode), do: Discard.discard(id, episode))
 
   @doc "Discards one fork copy and records it (a rehearsal's scratch copy, or her fork), through the rites' transport."
   @spec discard_copy(String.t(), String.t()) :: :ok | {:error, term()}
-  def discard_copy(id, copy) do
-    with :ok <- SimaQian.discard_fork(copy) do
-      Rites.step_act(id, %Commands.RecordDiscard{
-        actor: @actor,
-        at: Clock.now(),
-        id: id,
-        copy_id: copy
-      })
-    end
-  end
+  defexport(discard_copy(id, copy), do: Discard.discard_copy(id, copy))
 end

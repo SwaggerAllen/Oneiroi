@@ -949,7 +949,7 @@ defmodule Oneiroi.Seshat do
   )
 
   @doc false
-  def cast_succession_port("janus"), do: {:ok, :"Elixir.Oneiroi.Janus.Workspace.ThreadPort"}
+  def cast_succession_port("janus"), do: {:ok, :"Elixir.Oneiroi.Janus"}
 
   def cast_succession_port(other) do
     # oneiroi:allow error_site: Oneiroi.Config's cast contract, a report line at boot

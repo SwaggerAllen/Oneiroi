@@ -17,8 +17,8 @@ defmodule Oneiroi.Janus.FarewellAsksTest do
   alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus
   alias Oneiroi.Janus.Commands
-  alias Oneiroi.Janus.Rites
-  alias Oneiroi.Janus.Router
+  alias Oneiroi.Janus.Commands.Router
+  alias Oneiroi.Janus.Steps
   alias Oneiroi.Janus.Store
   alias Oneiroi.Repo
   alias Oneiroi.Scope
@@ -63,7 +63,7 @@ defmodule Oneiroi.Janus.FarewellAsksTest do
     Scope.platform(fn ->
       Repo.all(
         from(j in Oban.Job,
-          where: j.worker == "Oneiroi.Janus.WakeWorker" and j.args["resident_id"] == ^id,
+          where: j.worker == "Oneiroi.Janus.Steps.WakeWorker" and j.args["resident_id"] == ^id,
           order_by: j.id,
           select: j.args["note"]
         )
@@ -74,7 +74,7 @@ defmodule Oneiroi.Janus.FarewellAsksTest do
   defp final_timer(id) do
     %{episode: episode, attempt: attempt, farewell_ends_at: ends} = Janus.succession(id)
     Clock.Fake.put(ends)
-    _ = Rites.timer(id, episode, "final", attempt)
+    _ = Steps.timer(id, episode, "final", attempt)
   end
 
   defp pool(id) do
@@ -97,7 +97,7 @@ defmodule Oneiroi.Janus.FarewellAsksTest do
     Clock.Fake.advance(3 * 3600)
     cadence = fn -> Enum.count(wake_notes(id), &(&1 =~ "This wake is for thought")) end
     before = cadence.()
-    assert :ok = Rites.timer(id, episode, "farewell_wake", attempt, DateTime.to_iso8601(set))
+    assert :ok = Steps.timer(id, episode, "farewell_wake", attempt, DateTime.to_iso8601(set))
     assert cadence.() == before + 1
     assert %{state: "farewell", final_asked_at: nil} = Janus.succession(id)
 

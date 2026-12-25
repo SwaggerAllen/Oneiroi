@@ -10,14 +10,14 @@ defmodule Oneiroi.Janus.InvitationTest do
 
   alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus
-  alias Oneiroi.Janus.Successions
+  alias Oneiroi.Janus.Steps
 
   defp invitation_wakes(id) do
     Oneiroi.Scope.platform(fn ->
       Oneiroi.Repo.all(
         from(j in Oban.Job,
           where:
-            j.worker == "Oneiroi.Janus.WakeWorker" and
+            j.worker == "Oneiroi.Janus.Steps.WakeWorker" and
               fragment("? @> ?", j.args, ^%{"for" => "invitation", "of" => id}),
           select: j.args
         )
@@ -37,7 +37,7 @@ defmodule Oneiroi.Janus.InvitationTest do
     assert id == ctx.id
     assert note =~ "Step: the invitation"
     assert note =~ "Scarlett is in your house and not invited to judge"
-    assert Successions.still?(ctx.id, "invitation")
+    assert Steps.still?(ctx.id, "invitation")
 
     # Once an episode: her picks said done again wakes nobody.
     assert {:error, %{kind: :janus_already_answered}} =
@@ -47,7 +47,7 @@ defmodule Oneiroi.Janus.InvitationTest do
 
     # Invited before the wake runs, it no longer stands.
     :ok = Janus.invite_judge(ctx.id, "Scarlett", ctx.lily.actor)
-    refute Successions.still?(ctx.id, "invitation")
+    refute Steps.still?(ctx.id, "invitation")
     {:ok, o} = Janus.workspace(ctx.id, ctx.lily.actor)
     assert %{step: "invitation", uninvited: []} = Enum.at(o.steps, 1)
   end

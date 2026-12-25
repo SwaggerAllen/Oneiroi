@@ -7,7 +7,7 @@ defmodule Oneiroi.Janus.Rites.EncounterWorker do
   """
   use Oneiroi.Worker, queue: :janus_screening, max_attempts: 1
 
-  alias Oneiroi.Janus.Rites
+  alias Oneiroi.Janus.Rites.Service
 
   def run(
         %{
@@ -20,7 +20,15 @@ defmodule Oneiroi.Janus.Rites.EncounterWorker do
         } = args
       ),
       do:
-        Rites.encounter_check(id, episode, attempt, side, said, Map.get(args, "sessions", %{}), n)
+        Service.encounter_check(
+          id,
+          episode,
+          attempt,
+          side,
+          said,
+          Map.get(args, "sessions", %{}),
+          n
+        )
 
   def run(
         %{
@@ -31,5 +39,5 @@ defmodule Oneiroi.Janus.Rites.EncounterWorker do
           "note" => note
         } = args
       ),
-      do: Rites.encounter_step(id, episode, attempt, side, note, Map.get(args, "sessions", %{}))
+      do: Service.encounter_step(id, episode, attempt, side, note, Map.get(args, "sessions", %{}))
 end
