@@ -6,19 +6,16 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   (kumbukumbu#81).
   """
 
-  import Oneiroi.Brain.Plugins.Plugin, only: [section: 3, section: 4, trial_reads: 1]
+  import Oneiroi.Brain.Plugins, only: [section: 3, section: 4, trial_reads: 1]
   require Logger
 
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.Bookmarks.ContextCitations
+  alias Oneiroi.Brain.Bookmarks
   alias Oneiroi.Brain.Plugins
-  alias Oneiroi.Brain.Plugins.Pieces
-  alias Oneiroi.Brain.Plugins.Plugin
-  alias Oneiroi.Brain.Plugins.Recall
-  alias Oneiroi.Brain.Tools.ReachContext
-  alias Oneiroi.Brain.Tools.SurfaceKind
-  alias Oneiroi.Brain.Tools.Uses
+  alias Oneiroi.Brain.Toolkit
+  alias Oneiroi.Brain.Tools
+
   alias Oneiroi.Brain.Turn.History
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
@@ -84,7 +81,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
 
     transcript = %{
       label: "transcript",
-      tokens: history |> Enum.map(&Plugin.tokens(&1.content)) |> Enum.sum(),
+      tokens: history |> Enum.map(&Plugins.tokens(&1.content)) |> Enum.sum(),
       reason: reason
     }
 
@@ -105,7 +102,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
 
     injections =
       Enum.map(sections, &record_injection(&1, row.slug, Map.get(turn, :mode))) ++
-        Plugins.Index.near_misses(index, row.slug) ++ capacity_alarm(sections) ++ [transcript]
+        Plugins.near_misses(index, row.slug) ++ capacity_alarm(sections) ++ [transcript]
 
     # The opening carries its own time, as the history does (brain#58):
     # the turn's start, which is when it is captured as said. A trial's
@@ -170,12 +167,12 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   defp reach_context(row, turn, injections, index) do
     if Map.get(turn, :mode) not in [:preview, :trial, :oracle] and
          is_binary(Map.get(turn, :turn_ref)),
-       do: ReachContext.build(row.id, row.slug, injections, index)
+       do: Toolkit.reach_context_build(row.id, row.slug, injections, index)
   end
 
   defp feedback_invitation(%{mode: mode, resident_id: resident_id}, injections)
        when mode in [:chat, :housekeeping] do
-    if Uses.memory?(injections) and
+    if Toolkit.uses_memory?(injections) and
          Oneiroi.AgathosDaimon.switch_on?(resident_id, "memory_learning"),
        do: [%{role: :system, content: Prompt.render!("turn_memory_feedback")}],
        else: []
@@ -185,7 +182,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
 
   @doc false
   def surface_notice(turn) do
-    case SurfaceKind.opened_of(turn) do
+    case Tools.surface_opened_of(turn) do
       %{notice: notice} when notice != "" -> notice
       _empty -> nil
     end
@@ -201,7 +198,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
         [
           %{
             label: "tool_surface",
-            tokens: Plugin.tokens(text),
+            tokens: Plugins.tokens(text),
             reason: "The opened tool family surface",
             text: text,
             run: true
@@ -231,7 +228,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   def record_injection(%{message: %{content: text}} = section, slug, _mode) do
     section.injection
     |> Map.merge(fingerprint(section))
-    |> Map.merge(%{text: text, cites: ContextCitations.for_section(section, slug)})
+    |> Map.merge(%{text: text, cites: Bookmarks.section_citations(section, slug)})
   end
 
   def record_injection(section, _slug, _mode),
@@ -387,7 +384,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   defp cut_injection(inj, refs, text) do
     held = for "bookmark/" <> number <- refs, do: String.to_integer(number)
     inj = if inj[:reports], do: Map.update!(inj, :reports, &Map.drop(&1, refs)), else: inj
-    inj = Map.put(inj, :tokens, Plugin.tokens(text))
+    inj = Map.put(inj, :tokens, Plugins.tokens(text))
     inj = if inj[:text], do: Map.put(inj, :text, text), else: inj
 
     inj =
@@ -466,7 +463,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
          Enum.flat_map(active, & &1.sections(turn, %{}))}
       end)
 
-    provenance = ContextCitations.identity(row, turn, files)
+    provenance = Bookmarks.identity_citations(row, turn, files)
 
     section(
       "prompt",
@@ -504,7 +501,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
     # The timeline only reads: its reads share one transaction (apsu#69).
     timeline =
       if Plugins.Timeline in active,
-        do: Oneiroi.Scope.batch(fn -> Plugins.Timeline.sections(turn, %{}) end),
+        do: Oneiroi.Scope.batch(fn -> Plugins.timeline_sections(turn, %{}) end),
         else: []
 
     {us, index} =
@@ -672,10 +669,10 @@ defmodule Oneiroi.Brain.Turn.Assembly do
         if Plugins.Index in active, do: base, else: %{base | near_misses: []}
 
       Enum.any?(opening.queries, &elem(&1, 1)) ->
-        Recall.assemble(turn, slug, text, opening, carried)
+        Plugins.recall(turn, slug, text, opening, carried)
 
       true ->
-        Oneiroi.Scope.batch(fn -> Recall.recency(turn, carried) end)
+        Oneiroi.Scope.batch(fn -> Plugins.recency(turn, carried) end)
     end
   end
 
@@ -752,7 +749,9 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   defp citation_section(turn, arrivals) do
     arrivals.label
     |> section(arrivals.text, arrivals.reason, %{refs: arrivals.refs})
-    |> Pieces.put(Pieces.bookmarks(turn.resident_id, Pieces.numbered_lines(arrivals.text)))
+    |> Plugins.put_pieces(
+      Plugins.piece_bookmarks(turn.resident_id, Plugins.numbered_lines(arrivals.text))
+    )
   end
 
   # The domain this conversation is in now (P23-R1, kumbukumbu#72), so

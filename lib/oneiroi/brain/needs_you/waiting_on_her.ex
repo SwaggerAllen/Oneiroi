@@ -19,7 +19,7 @@ defmodule Oneiroi.Brain.NeedsYou.WaitingOnHer do
 
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.NeedsYou
+  alias Oneiroi.Brain.NeedsYou.Listing
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
 
@@ -105,7 +105,7 @@ defmodule Oneiroi.Brain.NeedsYou.WaitingOnHer do
     |> Enum.map(
       &(&1
         |> Map.from_struct()
-        |> Map.put(:long, DateTime.diff(now, &1.since, :hour) >= NeedsYou.long_hours()))
+        |> Map.put(:long, DateTime.diff(now, &1.since, :hour) >= Listing.long_hours()))
     )
   end
 

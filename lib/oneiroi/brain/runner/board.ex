@@ -1,7 +1,7 @@
 defmodule Oneiroi.Brain.Runner.Board do
   @moduledoc """
   The runner's board (brain#157, #158): the turns waiting for a resident's
-  runner, each held by the turn's own task (`Oneiroi.Brain.Runner.run/3`)
+  runner, each held by the turn's own task (`Oneiroi.Brain.Runner.Routing.run/3`)
   in her session, and what the platform last heard from the runner.
 
   It keeps nothing the event store needs and touches no table: a turn on

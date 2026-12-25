@@ -28,10 +28,10 @@ defmodule Oneiroi.Brain.NeedsYou.Retry do
   """
 
   alias Oneiroi.Actor
-  alias Oneiroi.Brain.Bookmarks.Bookmarks
+  alias Oneiroi.Brain.Bookmarks
   alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.Live
-  alias Oneiroi.Brain.Tools.SurfaceKind
+  alias Oneiroi.Brain.Tools
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Sunna
 
@@ -164,7 +164,7 @@ defmodule Oneiroi.Brain.NeedsYou.Retry do
         resident_id,
         "A turn here failed earlier and your witness asked for it again (the failure: #{String.slice(failure.reason || "unknown", 0, 200)}). Pick up where it left off.",
         actor,
-        surface_kind: SurfaceKind.normalize(Map.get(failure, :surface_kind))
+        surface_kind: Tools.normalize_surface_kind(Map.get(failure, :surface_kind))
       )
 
   defp settle(failures, actor) do

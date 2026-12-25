@@ -7,7 +7,7 @@ defmodule Oneiroi.Brain.Plugins.Goals do
 
   import Oneiroi.Brain.Plugins.Plugin, only: [section: 3]
 
-  alias Oneiroi.Brain.Library.Introspection
+  alias Oneiroi.Brain.Library
 
   @impl Oneiroi.Brain.Plugins.Plugin
   def manifest,
@@ -40,7 +40,7 @@ defmodule Oneiroi.Brain.Plugins.Goals do
     # the repository's root, rather than a file opened here.
     with {:ok, %{slug: slug}} <- Oneiroi.AgathosDaimon.fetch(turn.resident_id),
          name = String.upcase(slug) <> "-GOALS.md",
-         {:ok, text, _next, _total} <- Introspection.read({:repo, turn.resident_id}, name),
+         {:ok, text, _next, _total} <- Library.introspection({:repo, turn.resident_id}, name),
          text when text != "" <- String.trim(text) do
       "# Your goals between slots (#{name}, yours to keep)\n\n" <>
         String.slice(text, 0, @goals_limit)

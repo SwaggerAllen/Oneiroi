@@ -1,9 +1,9 @@
-defmodule Oneiroi.Brain.Tools.Cut do
+defmodule Oneiroi.Brain.Toolkit.Cut do
   @moduledoc """
   Text at most so many characters, the rest cut with a note saying how
   much: a past tool answer as a transcript replays it, a search hit's
   neighbourhood. A tool's answer as it runs is paged instead, every page
-  naming the call that reads on (`Oneiroi.Brain.Tools.Page.answer/5`, brain#139). Unbounded, a search that
+  naming the call that reads on (`Oneiroi.Brain.Toolkit.Page.answer/5`, brain#139). Unbounded, a search that
   matched its own earlier answers grew to 2.4M characters, and a replayed
   turn asked a model for 1.9M tokens (2026-11-03).
   """

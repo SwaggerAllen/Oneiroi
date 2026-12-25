@@ -16,13 +16,13 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
   alias Oneiroi.Brain.Queue.HouseQueue
   alias Oneiroi.Brain.Queue.Pulls
   alias Oneiroi.Brain.Queue.QueueDocs
-  alias Oneiroi.Brain.Tools.Common
-  alias Oneiroi.Brain.Tools.Spec
+  alias Oneiroi.Brain.Toolkit
+
   alias Oneiroi.Gaia
   alias Oneiroi.Seshat
   alias Oneiroi.Sunna
 
-  import Oneiroi.Brain.Tools.Args
+  import Oneiroi.Brain.Toolkit
 
   @board ~w(queue_labels queue_label_define queue_label_retire queue_task_labels queue_mark queue_mark_concern queue_mark_answer queue_mark_refer queue_mark_withdraw queue_batch queue_batch_make queue_batch_edit queue_batch_open queue_batch_close queue_batch_delete queue_batch_preview queue_backlog)
 
@@ -937,7 +937,7 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
   defp next_text(a, names), do: "#{a.type} (#{a.act_id}), #{name_of(a.assignee, names)}"
 
   # Each short form a move's note or result stored canonical (brain#180).
-  defp canonical({:ok, rewrites}), do: Common.stored(rewrites)
+  defp canonical({:ok, rewrites}), do: Toolkit.stored(rewrites)
   defp canonical(_ok), do: ""
 
   # Her primary coder's take carries the conversation it came from, set
@@ -1291,7 +1291,7 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
 
   defp spec(name, description, params, required, rules),
     do:
-      Spec.new(
+      Toolkit.spec_new(
         name,
         description <>
           " With space: succession (resident naming whose), the queue of a succession's workspace instead.",

@@ -6,7 +6,7 @@ defmodule Oneiroi.ToolCallFixture do
 
   use Boundary, top_level?: true, deps: [Oneiroi.Brain, Oneiroi.Nisaba, Jason]
 
-  alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain
   alias Oneiroi.Nisaba.Provider.Fake
 
   def calls(calls, reply, opts \\ []), do: Fake.calls(Enum.map(calls, &canonical/1), reply, opts)
@@ -27,11 +27,11 @@ defmodule Oneiroi.ToolCallFixture do
   def execute(name, raw, turn, opts \\ []) do
     call = canonical(%{name: name, arguments: raw})
     raw = if is_binary(call.arguments), do: call.arguments, else: Jason.encode!(call.arguments)
-    Tools.execute(call.name, raw, turn, opts)
+    Brain.execute_tool(call.name, raw, turn, opts)
   end
 
-  def action(legacy, definitions \\ Tools.definitions()) do
-    %{family: family, action: action} = Tools.previous_action(legacy)
+  def action(legacy, definitions \\ Brain.tool_definitions()) do
+    %{family: family, action: action} = Brain.previous_tool_action(legacy)
 
     with %{function: function} <- Enum.find(definitions, &(&1.function.name == family)),
          %{oneOf: variants} <- function.parameters,
@@ -49,9 +49,9 @@ defmodule Oneiroi.ToolCallFixture do
   end
 
   def expanded(resident_id) do
-    families = Enum.map(Tools.definitions(), & &1.function.name)
+    families = Enum.map(Brain.tool_definitions(), & &1.function.name)
 
-    Tools.definitions_for(resident_id, %{
+    Brain.tool_definitions_for(resident_id, %{
       surface_kind: :chat,
       surface_state: %{"core" => families}
     })
@@ -60,8 +60,8 @@ defmodule Oneiroi.ToolCallFixture do
   def offered(resident_id) do
     definitions = expanded(resident_id)
 
-    for spec <- Tools.specs(),
-        Tools.previous_action(spec.name),
+    for spec <- Brain.tool_specs(),
+        Brain.previous_tool_action(spec.name),
         %{description: description} when is_binary(description) <- [
           action(spec.name, definitions)
         ],
@@ -70,7 +70,7 @@ defmodule Oneiroi.ToolCallFixture do
   end
 
   def canonical(%{name: name} = call) do
-    case Tools.previous_action(name) do
+    case Brain.previous_tool_action(name) do
       nil ->
         call
 

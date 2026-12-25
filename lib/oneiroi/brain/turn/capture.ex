@@ -5,18 +5,18 @@ defmodule Oneiroi.Brain.Turn.Capture do
   words; and what the turn marks told once it lands.
   """
 
+  alias Oneiroi.Brain.Bookmarks
+  alias Oneiroi.Brain.Toolkit
+  alias Oneiroi.Brain.Tools
   alias Oneiroi.Nisaba.Provider.Result
   require Logger
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.Bookmarks.Bookmarks
   alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.Live
   alias Oneiroi.Brain.SafeWord
-  alias Oneiroi.Brain.Tools.Surface
-  alias Oneiroi.Brain.Tools.SurfaceKind
-  alias Oneiroi.Brain.Tools.Uses
+
   alias Oneiroi.Brain.Turn.CallRecords
   alias Oneiroi.Brain.Turn.History
   alias Oneiroi.Brain.Turn.Presentations
@@ -173,12 +173,12 @@ defmodule Oneiroi.Brain.Turn.Capture do
   end
 
   defp count_co_use(turn) do
-    Surface.turn_end(turn.resident_id, %{
-      consent: SurfaceKind.consent_of(turn),
-      kind: SurfaceKind.kind_of(turn),
-      families: SurfaceKind.families_of(turn),
+    Tools.surface_turn_end(turn.resident_id, %{
+      consent: Tools.surface_consent(turn),
+      kind: Tools.surface_kind_of(turn),
+      families: Tools.surface_families(turn),
       marker: turn.turn_ref,
-      opened_at: SurfaceKind.opened_at(turn),
+      opened_at: Tools.surface_opened_at(turn),
       ended_at: Clock.now(),
       count?: Map.get(turn, :mode) in [:chat, :housekeeping]
     })
@@ -259,7 +259,7 @@ defmodule Oneiroi.Brain.Turn.Capture do
 
     case Kumbukumbu.record_retrieval(resident_id, key, ref, uses(turn, messages), resident,
            feedback: feedback,
-           feedback_record: %{present: Uses.present(turn.injections), outputs: outputs}
+           feedback_record: %{present: Toolkit.uses_present(turn.injections), outputs: outputs}
          ) do
       :ok ->
         relabel(turn, feedback)
@@ -298,7 +298,7 @@ defmodule Oneiroi.Brain.Turn.Capture do
   end
 
   defp surface_name(turn),
-    do: turn |> SurfaceKind.kind_of() |> Atom.to_string()
+    do: turn |> Tools.surface_kind_of() |> Atom.to_string()
 
   # What the witness's channel is pushed (kumbukumbu#95): a sealed turn
   # lands without its words.
@@ -324,12 +324,12 @@ defmodule Oneiroi.Brain.Turn.Capture do
     replies =
       messages
       |> Enum.filter(&(&1.role in [:assistant, "assistant"]))
-      |> Enum.flat_map(&Uses.from_reply(&1.content, turn.slug))
+      |> Enum.flat_map(&Toolkit.uses_from_reply(&1.content, turn.slug))
 
-    Uses.from_injections(turn.injections, present: true) ++
+    Toolkit.uses_from_injections(turn.injections, present: true) ++
       turn.uses ++
       replies ++
-      Uses.feedback(turn.feedback.answer, turn.turn_ref)
+      Toolkit.uses_feedback(turn.feedback.answer, turn.turn_ref)
   end
 
   # The speech surface (seshat#148, brain#180): one line after her turn

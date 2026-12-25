@@ -1,9 +1,8 @@
 defmodule Oneiroi.Brain.Bookmarks.Nouns do
   @moduledoc "Her noun documents, with the same per-part reach for a search and a read."
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.Tools.{Args, Spec}
-  alias Oneiroi.Brain.Tools.Delivery
-  alias Oneiroi.Brain.Tools.Uses
+  alias Oneiroi.Brain.Toolkit
+
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat.Library.NounBook
   alias Oneiroi.Seshat.Library.Nouns
@@ -22,7 +21,7 @@ defmodule Oneiroi.Brain.Bookmarks.Nouns do
     refs = %{type: "array", items: str}
 
     [
-      Spec.new(
+      Toolkit.spec_new(
         "noun_record",
         "Create a placeholder with text (name), kind (person, place, group, project, idea or other), source. For observe or alias give noun, text and source (transcript/session/turn, journal/day/number, seed/number or a citation). Optional observed date, narrower domain and person, inference, supersedes or disagrees observation id, links to noun ids. Grow at will. Summary takes text and cites observation ids. Merge into noun from other, propose_merge with text explaining why, or decline_merge. After merge write using the side's noun id for a later split. Narrow a part by id. Propose_kind takes kind. Ephemeral takes text.",
         %{
@@ -49,14 +48,14 @@ defmodule Oneiroi.Brain.Bookmarks.Nouns do
         [:op],
         kind: :write
       ),
-      Spec.new(
+      Toolkit.spec_new(
         "noun_read",
         "Read a noun by its noun or observation id, including its current reading and history.",
         %{noun: str},
         [:noun],
         kind: :read
       ),
-      Spec.new(
+      Toolkit.spec_new(
         "noun_search",
         "Find names, aliases, observations and cited nouns by phrase. An empty phrase lists active nouns and growth offers.",
         %{q: str},
@@ -71,7 +70,7 @@ defmodule Oneiroi.Brain.Bookmarks.Nouns do
 
     case Nouns.write(turn.resident_id, args, turn.resident, pass) do
       {:ok, rows} -> Jason.encode!(rows)
-      {:error, why} when is_binary(why) -> Args.not_done() <> why
+      {:error, why} when is_binary(why) -> Toolkit.not_done() <> why
       other -> other
     end
   end
@@ -84,7 +83,7 @@ defmodule Oneiroi.Brain.Bookmarks.Nouns do
       if doc do
         Enum.each(doc.history, &note(turn, &1))
 
-        Delivery.unit(
+        Toolkit.delivery_unit(
           Jason.encode!(doc, pretty: true) <> hints(turn, args["noun"], doc),
           doc.noun,
           :returned
@@ -116,10 +115,10 @@ defmodule Oneiroi.Brain.Bookmarks.Nouns do
         note(turn, h.match)
         note(turn, hd(doc.names))
         evidence = %{origins: [%{origin: h.match["op"], target: h.match["id"], path: []}]}
-        Delivery.unit(text, h.match["id"], :hit, evidence)
+        Toolkit.delivery_unit(text, h.match["id"], :hit, evidence)
       end
 
-    answer = if parts == [], do: empty, else: Delivery.join(parts, "\n")
+    answer = if parts == [], do: empty, else: Toolkit.delivery_join(parts, "\n")
 
     acted(answer, filings, turn, fn before ->
       Enum.map(matches(before, q), & &1.match["id"])
@@ -187,9 +186,9 @@ defmodule Oneiroi.Brain.Bookmarks.Nouns do
       for f <- filings,
           f.effect["state"] == "active",
           f.subject in ids,
-          do: Uses.report(f.number, f.subject, "held")
+          do: Toolkit.uses_report(f.number, f.subject, "held")
 
-    Delivery.held(answer, reports)
+    Toolkit.delivery_held(answer, reports)
   end
 
   # A trial mints disposable ids. Loading the book could migrate portraits,

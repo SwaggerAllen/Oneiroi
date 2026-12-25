@@ -8,7 +8,8 @@ defmodule Oneiroi.Brain.Plugins.Recall do
 
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.Tools.Uses
+  alias Oneiroi.Brain.Toolkit
+
   alias Oneiroi.Config
   alias Oneiroi.Eunomia
   alias Oneiroi.Kumbukumbu
@@ -464,7 +465,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     holds =
       for {f, other} <- alternatives,
           changed?(index, select.(other), f),
-          do: Uses.report(f.number, f.subject, "held")
+          do: Toolkit.uses_report(f.number, f.subject, "held")
 
     Map.put(index, :noun_holds, holds)
   end
@@ -829,7 +830,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
       for c <- Seshat.Citations.extract(row.source || row.excerpt),
           c.slug == slug,
           is_nil(c[:malformed]),
-          name = Uses.target(c.kind, Ref.anchored(c)),
+          name = Toolkit.uses_target(c.kind, Ref.anchored(c)),
           source = admitted[name],
           do: source
 
@@ -1080,7 +1081,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
         end
 
       c.kind in Ref.record_kinds() or c.kind in ~w(journal scenes) ->
-        Uses.target(c.kind, Ref.anchored(c))
+        Toolkit.uses_target(c.kind, Ref.anchored(c))
 
       true ->
         case Seshat.follow(%{id: id, slug: slug}, c.target, []) do
@@ -1213,7 +1214,10 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     beside =
       for e <- result.ranked, e.candidate.corrections != [], into: %{} do
         {local(e, slug),
-         Enum.map(e.candidate.corrections, &Uses.report(&1.number, &1.target, "shown beside"))}
+         Enum.map(
+           e.candidate.corrections,
+           &Toolkit.uses_report(&1.number, &1.target, "shown beside")
+         )}
       end
 
     Map.merge(faces, beside)

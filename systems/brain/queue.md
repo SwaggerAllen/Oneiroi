@@ -86,4 +86,4 @@ Her queue tools and every move reading the artifact's head; the house queue's si
 
 ## Depends on
 
-Boundary deps, as `lib/oneiroi/brain/queue.ex` declares them: brain, brain/tools, agathos-daimon, gaia, kumbukumbu, seshat, sima-qian, sunna.
+Boundary deps, as `lib/oneiroi/brain/queue.ex` declares them: brain/error, brain/toolkit, brain/tools, agathos-daimon, gaia, kumbukumbu, seshat, sima-qian, sunna.

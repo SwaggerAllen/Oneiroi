@@ -14,8 +14,8 @@ defmodule Oneiroi.Janus.ReadAuthorityTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.Toolkit.Action
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.Tools.Action
   alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus
   alias Oneiroi.Janus.Screening.Worker, as: ScreeningWorker
@@ -139,7 +139,7 @@ defmodule Oneiroi.Janus.ReadAuthorityTest do
       offered = Enum.map(tools, & &1.function.name)
 
       for action <- Action.all(), action.family in offered do
-        properties = Tools.spec(action.key).params
+        properties = Tools.Runtime.spec(action.key).params
         arguments = args(ctx) |> Map.take(Map.keys(properties)) |> Map.put(:action, action.action)
         %{name: action.family, arguments: arguments}
       end

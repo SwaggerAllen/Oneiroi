@@ -262,8 +262,8 @@ defmodule Oneiroi.Seshat.ScenesTest do
 
   test "the tool is a write, offered on every path, dispatched to the rows, and mocked in a trial",
        ctx do
-    assert "scene_write" in Tools.writes()
-    refute "scene_write" in Tools.reads()
+    assert "scene_write" in Tools.Runtime.writes()
+    refute "scene_write" in Tools.Runtime.reads()
     assert "scene_write" in Oneiroi.ToolCallFixture.offered(ctx.id)
 
     answer = Tools.run("scene_write", Jason.encode!(scene()), ctx.turn)

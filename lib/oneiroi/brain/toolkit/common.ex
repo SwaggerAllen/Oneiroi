@@ -1,4 +1,4 @@
-defmodule Oneiroi.Brain.Tools.Common do
+defmodule Oneiroi.Brain.Toolkit.Common do
   @moduledoc """
   What more than one family of the brain's tools uses (brain#136): the
   answer as text, the arguments read, her zone's times, and the lines
@@ -10,7 +10,7 @@ defmodule Oneiroi.Brain.Tools.Common do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
 
-  import Oneiroi.Brain.Tools.Args
+  import Oneiroi.Brain.Toolkit.Args
 
   @zone_key {:brain_tools, :zone}
 

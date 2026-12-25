@@ -6,7 +6,7 @@ defmodule Oneiroi.Brain.ParagraphRecallTest do
   alias Oneiroi.Brain.Plugins.Index
   alias Oneiroi.Brain.Plugins.Recall
   alias Oneiroi.Brain.Plugins.RecallComparison
-  alias Oneiroi.Brain.Tools.Uses
+  alias Oneiroi.Brain.Toolkit.Uses
   alias Oneiroi.Brain.Turn.Assembly
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu

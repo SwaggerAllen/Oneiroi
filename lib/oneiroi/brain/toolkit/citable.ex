@@ -1,4 +1,4 @@
-defmodule Oneiroi.Brain.Tools.Citable do
+defmodule Oneiroi.Brain.Toolkit.Citable do
   @moduledoc """
   Every string parameter of every write action, classified once
   (brain#215): citable, its words given as `content` or copied by

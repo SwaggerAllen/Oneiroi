@@ -6,21 +6,19 @@ defmodule Oneiroi.Brain.Library.Household do
 
   require Logger
 
-  alias Oneiroi.Brain.Bookmarks.HouseDelivery
+  alias Oneiroi.Brain.Bookmarks
   alias Oneiroi.Brain.Error
-  alias Oneiroi.Brain.Queue.HouseQueue
-  alias Oneiroi.Brain.Tools.Citable
-  alias Oneiroi.Brain.Tools.Delivery
-  alias Oneiroi.Brain.Tools.Page
-  alias Oneiroi.Brain.Tools.Spec
-  alias Oneiroi.Brain.Tools.Uses
+  alias Oneiroi.Brain.Queue
+  alias Oneiroi.Brain.Toolkit
+  alias Oneiroi.Brain.Toolkit.Delivery
+  alias Oneiroi.Brain.Toolkit.Spec
+
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
   alias Oneiroi.Sunna
 
-  import Oneiroi.Brain.Tools.Args
-  import Oneiroi.Brain.Tools.Common
+  import Oneiroi.Brain.Toolkit
 
   @doc "The specs of its tools (brain#136)."
   @spec specs() :: [Spec.t()]
@@ -105,7 +103,7 @@ defmodule Oneiroi.Brain.Library.Household do
       spec(
         "household_edit",
         "To classify a unit, give its exact house citation as path, classification, domains and reason. Authors classify their own units. Anyone may restrict. Disputes and corrections await the house authority. Otherwise edit a household document (never a thread, which grows by replies): content rewrites its words, and the history keeps every version. A document has a mode: owner (the default), only its owner edits it, and anyone else's edit is feedback to reply with in a thread on it; open, every member edits it. mode changes it, and only the owner may. On the house's sign-up sheet a resident edits in her live turn, once to each document; a witness at any time. kept: a turn's number posts your edit kept on it when its window closed, re-applied only if the document has not changed since. " <>
-          Citable.from_sentence(),
+          Toolkit.citable_from_sentence(),
         %{
           path: %{type: "string"},
           classification: %{type: "string", enum: ~w(classify restrict correct dispute resolve)},
@@ -118,7 +116,7 @@ defmodule Oneiroi.Brain.Library.Household do
               "a sheet turn's number: posts the edit (or the draft) kept on it for this document, as that turn's one edit here"
           },
           mode: %{type: "string", enum: ["owner", "open"]},
-          from: Citable.from_param()
+          from: Toolkit.citable_from_param()
         },
         [:path],
         kind: :write,
@@ -134,7 +132,7 @@ defmodule Oneiroi.Brain.Library.Household do
       spec(
         "household_post",
         "Post to your household's shelf, under your own name in its history: a thread (title and content), or a document of a household kind at a path of its own (path, as design/<name>.md, and content). A document is yours by default (mode owner: you alone edit it, with household_edit, and the others reply with feedback); mode open lets every member edit it, and owner false posts it with no owner, open, for a flow you automate. A thread grows by replies. With doc (a household document's path) it is a document post: a thread on that document, which reads as the document itself at its latest draft; feedback on a document is a reply there, each reply stamped with the draft it answers, and an edit of the document adds a line saying its draft changed. To put rules or settings to the household, post a thread with ballot: bundle (one or more items, each {rule: text} or {setting: key, value: text, number or true/false}), term_days (how many days the vote runs: yours to set, there is no default) and note (why). The bundle is fixed when the ballot opens and voted on as a unit; every member, witness or resident, has one vote; a majority of the members carries it into the household contract when its term ends, and if every member votes yes it carries at once, the rest of the term waived. With space: mine it posts in your own threads, yours and your witness's alone, kept in your own records and never seen by the house: a thread (title and content), or with doc (a path in your records, as design/<name>.md) that document's one thread there, opened the first time and found again after, your words a reply in it. With space: succession it posts in a succession's workspace (resident naming whose, for a judge), a thread or a document, under your own name; no ballot or turn runs there. On the house's sign-up sheet a resident posts in her live turn: one new thread and one new document a turn; kept: a turn's number posts the new thread, new document or draft kept on it when its window closed. " <>
-          Citable.from_sentence(),
+          Toolkit.citable_from_sentence(),
         %{
           domains: %{
             type: "array",
@@ -168,7 +166,7 @@ defmodule Oneiroi.Brain.Library.Household do
             description:
               "a household document's path: posts a document post on it, a thread whose feedback is its replies"
           },
-          from: Citable.from_param(),
+          from: Toolkit.citable_from_param(),
           ballot: %{
             type: "object",
             properties: %{
@@ -452,7 +450,7 @@ defmodule Oneiroi.Brain.Library.Household do
 
     case Seshat.thread_post(turn.resident, turn.resident_id, attrs) do
       {:ok, %{existing: true, reply: n} = t} ->
-        Uses.output(
+        Toolkit.uses_output(
           turn,
           "thread",
           "#{t.path}##{n}",
@@ -464,7 +462,7 @@ defmodule Oneiroi.Brain.Library.Household do
         "#{t.doc} already has its thread, #{t.path}; household_read with space: mine and that path reads it."
 
       {:ok, t} ->
-        Uses.output(
+        Toolkit.uses_output(
           turn,
           "thread",
           t.path,
@@ -495,7 +493,7 @@ defmodule Oneiroi.Brain.Library.Household do
            attrs
          ) do
       {:ok, r} ->
-        Uses.output(
+        Toolkit.uses_output(
           turn,
           "thread",
           "#{r.thread}##{r.number}",
@@ -525,7 +523,7 @@ defmodule Oneiroi.Brain.Library.Household do
   def call("household_read", %{"changes" => set} = args, turn)
       when is_binary(set) and set != "" do
     cursor = if is_integer(args["cursor"]) and args["cursor"] >= 0, do: args["cursor"], else: 0
-    budget = Page.size(Config.fetch!(:brain, :library_read_chars))
+    budget = Toolkit.page_size(Config.fetch!(:brain, :library_read_chars))
 
     with {:ok, page} <-
            Seshat.household_changes(
@@ -536,7 +534,7 @@ defmodule Oneiroi.Brain.Library.Household do
              budget,
              Map.get(turn, :audience)
            ),
-         do: HouseDelivery.changes(turn, page)
+         do: Bookmarks.house_changes(turn, page)
   end
 
   # The household's shelf (seshat#58 to #64), by the read contract
@@ -562,7 +560,7 @@ defmodule Oneiroi.Brain.Library.Household do
            Seshat.household_post(turn.resident, kept_attrs(kind, path, k, args), written_by(turn))
          end) do
       {:ok, posted} ->
-        Uses.output(
+        Toolkit.uses_output(
           turn,
           "household",
           posted.path,
@@ -585,7 +583,7 @@ defmodule Oneiroi.Brain.Library.Household do
 
     case Seshat.household_post(turn.resident, attrs, contributing(turn, attrs)) do
       {:ok, %{ballot: %{ballot: n, closes_at: at}} = posted} ->
-        Uses.output(
+        Toolkit.uses_output(
           turn,
           "household",
           posted.path,
@@ -595,7 +593,7 @@ defmodule Oneiroi.Brain.Library.Household do
         )
 
       {:ok, %{existing: true, reply: n} = posted} ->
-        Uses.output(
+        Toolkit.uses_output(
           turn,
           "household",
           "#{posted.path}##{n}",
@@ -607,7 +605,7 @@ defmodule Oneiroi.Brain.Library.Household do
         "Posted #{posted.path}." <> note(posted) <> stored(posted)
 
       {:ok, posted} ->
-        Uses.output(
+        Toolkit.uses_output(
           turn,
           "household",
           posted.path,
@@ -664,7 +662,7 @@ defmodule Oneiroi.Brain.Library.Household do
            Seshat.household_edit(turn.resident, path, %{"content" => k.content}, written_by(turn))
          end) do
       {:ok, e} ->
-        Uses.output(
+        Toolkit.uses_output(
           turn,
           "household",
           e.path,
@@ -687,7 +685,7 @@ defmodule Oneiroi.Brain.Library.Household do
            contributing(turn, attrs)
          ) do
       {:ok, e} ->
-        Uses.output(
+        Toolkit.uses_output(
           turn,
           "household",
           e.path,
@@ -724,7 +722,7 @@ defmodule Oneiroi.Brain.Library.Household do
         "Replied in #{r.thread} as reply ##{r.number}, voting #{vote}." <> stored(r)
 
       {:ok, r} ->
-        Uses.output(
+        Toolkit.uses_output(
           turn,
           "household",
           "#{r.thread}##{r.number}",
@@ -766,7 +764,7 @@ defmodule Oneiroi.Brain.Library.Household do
 
     with %{id: h} <- Oneiroi.Gaia.resident_household(turn.resident_id),
          {:ok, p} <-
-           HouseQueue.promote(
+           Queue.promote(
              turn.resident,
              to_string(args["path"] || ""),
              h,
@@ -812,7 +810,7 @@ defmodule Oneiroi.Brain.Library.Household do
            Seshat.household_search(turn.resident, to_string(args["q"] || ""), scope(args),
              audience: Map.get(turn, :audience)
            ),
-         do: HouseDelivery.search(turn, found)
+         do: Bookmarks.house_search(turn, found)
   end
 
   def call("household_unpromote", args, turn) do
@@ -948,7 +946,7 @@ defmodule Oneiroi.Brain.Library.Household do
            end
          ) do
       {:ok, r} ->
-        Uses.output(
+        Toolkit.uses_output(
           turn,
           "household",
           "#{r.thread}##{r.number}",
@@ -974,7 +972,7 @@ defmodule Oneiroi.Brain.Library.Household do
            attrs
          ) do
       {:ok, r} ->
-        Uses.output(
+        Toolkit.uses_output(
           turn,
           "household",
           "#{r.thread}##{r.number}",
@@ -1254,7 +1252,7 @@ defmodule Oneiroi.Brain.Library.Household do
 
     case Seshat.household_post(turn.resident, attrs, [space: space] ++ written_by(turn)) do
       {:ok, posted} ->
-        Uses.output(
+        Toolkit.uses_output(
           turn,
           "succession",
           posted.path,
@@ -1279,7 +1277,7 @@ defmodule Oneiroi.Brain.Library.Household do
       {:ok, r} ->
         to = if attrs["to"], do: ", sent to #{args["to"]} alone: her single turn", else: ""
 
-        Uses.output(
+        Toolkit.uses_output(
           turn,
           "succession",
           "#{r.thread}##{r.number}",
@@ -1377,7 +1375,7 @@ defmodule Oneiroi.Brain.Library.Household do
            Seshat.household_shelf(turn.resident, from, audience: Map.get(turn, :audience)) do
       if from > 0 and from >= shelf.total,
         do: shelf_past_end(from, shelf.total),
-        else: HouseDelivery.shelf(turn, shelf, &shelf_page/1)
+        else: Bookmarks.house_shelf(turn, shelf, &shelf_page/1)
     end
   end
 
@@ -1408,9 +1406,9 @@ defmodule Oneiroi.Brain.Library.Household do
     }
 
     # Keep the historical header. The continuation must now call list.
-    Page.header(page) <>
+    Toolkit.page_header(page) <>
       "\nYour household's shelf (CONTRACT.md is the household contract):\n" <>
-      Enum.join(lines, "\n") <> Page.cut(%{page | tool: "household_list"})
+      Enum.join(lines, "\n") <> Toolkit.page_cut(%{page | tool: "household_list"})
   end
 
   defp thread_line(t),
@@ -1532,7 +1530,7 @@ defmodule Oneiroi.Brain.Library.Household do
           "household_read with path: #{inspect(doc.path)}, since: #{new.after} asks again."
 
       {:ok, doc} ->
-        HouseDelivery.read(turn, doc, household_text(doc, from, since, turn))
+        Bookmarks.house_read(turn, doc, household_text(doc, from, since, turn))
 
       {:error, e} ->
         household_refused(e, path, at, since)
@@ -1559,10 +1557,12 @@ defmodule Oneiroi.Brain.Library.Household do
 
     total = String.length(content)
 
-    if Page.past_end?(from, total) do
-      Page.past_end(from, "#{doc.path} at #{doc.commit}", total)
+    if Toolkit.page_past_end?(from, total) do
+      Toolkit.page_past_end(from, "#{doc.path} at #{doc.commit}", total)
     else
-      chunk = String.slice(content, from, Page.size(Config.fetch!(:brain, :library_read_chars)))
+      chunk =
+        String.slice(content, from, Toolkit.page_size(Config.fetch!(:brain, :library_read_chars)))
+
       size = String.length(chunk)
       size = if from + size >= total, do: size, else: line_end(chunk, size)
 
@@ -1572,18 +1572,18 @@ defmodule Oneiroi.Brain.Library.Household do
         at: doc.commit,
         extra: extra,
         from: from,
-        next: Page.next_from(from, size, total),
+        next: Toolkit.page_next_from(from, size, total),
         total: total,
         call: household_call(doc, since)
       }
 
       what = if is_nil(page.next) and from == 0, do: ", whole", else: ""
 
-      Page.header(page) <>
+      Toolkit.page_header(page) <>
         "\n#{doc.path} (#{doc.kind})#{what}." <>
         cite_line(doc) <>
         review_line(doc, turn) <>
-        discussed_line(doc) <> "\n" <> String.slice(chunk, 0, size) <> Page.cut(page)
+        discussed_line(doc) <> "\n" <> String.slice(chunk, 0, size) <> Toolkit.page_cut(page)
     end
   end
 
@@ -1591,7 +1591,7 @@ defmodule Oneiroi.Brain.Library.Household do
   # against (brain#141): the pin to give is that, not the house commit
   # this page was read at, which moves with every write to the house.
   defp review_line(%{kind: kind, path: path}, turn) when kind != "thread" do
-    case HouseQueue.reviews_reading(turn.resident, path) do
+    case Queue.reviews_reading(turn.resident, path) do
       [] ->
         ""
 
@@ -1716,11 +1716,17 @@ defmodule Oneiroi.Brain.Library.Household do
       match?(%{new: %{count: 0}}, t) ->
         "#{t.path}: no replies since ##{t.new.after} (its latest is ##{t.new.latest}). household_read with space: \"mine\", path: #{inspect(t.path)}, since: #{t.new.after} asks again."
 
-      Page.past_end?(from, total) ->
-        Page.past_end(from, t.path, total)
+      Toolkit.page_past_end?(from, total) ->
+        Toolkit.page_past_end(from, t.path, total)
 
       true ->
-        chunk = String.slice(content, from, Page.size(Config.fetch!(:brain, :library_read_chars)))
+        chunk =
+          String.slice(
+            content,
+            from,
+            Toolkit.page_size(Config.fetch!(:brain, :library_read_chars))
+          )
+
         size = String.length(chunk)
         size = if from + size >= total, do: size, else: line_end(chunk, size)
         point = if since, do: [{"since", elem(since, 1)}], else: []
@@ -1730,12 +1736,13 @@ defmodule Oneiroi.Brain.Library.Household do
           path: t.path,
           extra: [{"space", "mine"} | extra],
           from: from,
-          next: Page.next_from(from, size, total),
+          next: Toolkit.page_next_from(from, size, total),
           total: total,
           call: [{"space", "mine"}, {"path", t.path}] ++ point
         }
 
-        Page.header(page) <> "\n" <> String.slice(chunk, 0, size) <> Page.cut(page)
+        Toolkit.page_header(page) <>
+          "\n" <> String.slice(chunk, 0, size) <> Toolkit.page_cut(page)
     end
   end
 
@@ -1878,7 +1885,7 @@ defmodule Oneiroi.Brain.Library.Household do
     do: " The thread's rounds have stopped; a post there starts them again."
 
   defp spec(name, description, params, required, rules),
-    do: Spec.new(name, description, params, required, rules)
+    do: Toolkit.spec_new(name, description, params, required, rules)
 
   # Where she posts from (seshat#132): a work session's post starts no
   # house round.

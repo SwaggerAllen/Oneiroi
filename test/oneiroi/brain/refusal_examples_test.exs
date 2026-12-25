@@ -2,8 +2,9 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
   use Oneiroi.DataCase, async: true
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.Toolkit.{Action, Structure}
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.Tools.{Action, Family, Structure}
+  alias Oneiroi.Brain.Tools.Family
   alias Oneiroi.Brain.Tools.SurfaceKind
   alias Oneiroi.Brain.Turn
   alias Oneiroi.Fixtures
@@ -17,7 +18,7 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
     r = Fixtures.resident!(account)
     Fixtures.agreed!(r.id, account.id)
 
-    turn = %Turn{
+    turn = %Oneiroi.Brain.Turn.Run{
       resident_id: r.id,
       resident: Actor.new(:resident, r.id),
       started_at: Clock.now(),
@@ -108,13 +109,15 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
              "the letter this wake answers is 87."
 
     refute refused(turn, "letter", ~s|{"action":"send"}|) =~ "this wake"
-    spec = put_in(Tools.spec("household_reply").params.thread.type, "integer")
+    spec = put_in(Tools.Runtime.spec("household_reply").params.thread.type, "integer")
     assert {:refused, words} = Structure.check(spec, %{}, %{wake_refs: @refs})
     refute words =~ @thread
   end
 
   test "F3, 3a and F4 feedback takes the slot only on acceptance", %{turn: turn} do
-    assert Tools.spec("memory_feedback").constraints == [%{at_least_one: ~w(used no_memory)}]
+    assert Tools.Runtime.spec("memory_feedback").constraints == [
+             %{at_least_one: ~w(used no_memory)}
+           ]
 
     for args <- [%{}, %{no_memory: false}] do
       {words, next} =
@@ -150,25 +153,27 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
     targeted =
       ~w(household_read book_read bookmark_open seed_open queue_task source_read repo_read external_read correspondence_read library_read journal_read presence_read transcript_read writing_get)
 
-    for key <- targeted, do: assert({:refused, _} = Structure.check(Tools.spec(key), %{}))
+    for key <- targeted, do: assert({:refused, _} = Structure.check(Tools.Runtime.spec(key), %{}))
 
     empty =
       for a <- Action.all(),
           a.action in ~w(read open),
-          match?({:ok, _}, Structure.check(Tools.spec(a.key), %{})),
+          match?({:ok, _}, Structure.check(Tools.Runtime.spec(a.key), %{})),
           do: a.key
 
     assert empty == ["surface_read"]
 
     for args <- [%{"changes" => "C1"}, %{"changes" => "C1", "path" => @thread, "cursor" => 0}] do
-      assert {:ok, ^args} = Structure.check(Tools.spec("household_read"), args)
+      assert {:ok, ^args} = Structure.check(Tools.Runtime.spec("household_read"), args)
     end
 
     assert refused(turn, "household", ~s|{"action":"read","path":"x","cursor":0}|) =~
              "cursor needs changes"
 
     assert refused(turn, "book", ~s|{"action":"read"}|) =~ "slug is required"
-    assert {:ok, _} = Structure.check(Tools.spec("book_read"), %{"slug" => "the-long-field"})
+
+    assert {:ok, _} =
+             Structure.check(Tools.Runtime.spec("book_read"), %{"slug" => "the-long-field"})
   end
 
   # Recorded against d115d8cd before the list split, with the same
@@ -240,14 +245,14 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
                for a <- Action.all(), do: [a.family, a.action, a.key, to_string(a.runner)]
              )
 
-    assert Tools.spec("household_list").holds == :house
+    assert Tools.Runtime.spec("household_list").holds == :house
 
     for family <- ~w(book household) do
       a = Action.resolve(family, "list")
       assert Action.previous(a.key) == a
       assert a.runner == :deny
-      assert Tools.spec(a.key).kind == :read
-      defn = Enum.find(Tools.mcp_definitions_for(turn), &(&1.function.name == family))
+      assert Tools.Runtime.spec(a.key).kind == :read
+      defn = Enum.find(Tools.Runtime.mcp_definitions_for(turn), &(&1.function.name == family))
       assert Enum.any?(defn.function.parameters.oneOf, &(&1.properties.action.const == "list"))
     end
 
@@ -287,7 +292,7 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
   defp registry(excluded \\ []) do
     Action.all()
     |> Enum.reject(&(&1.key in excluded))
-    |> Enum.map(&{&1, Tools.spec(&1.key), :offered})
+    |> Enum.map(&{&1, Tools.Runtime.spec(&1.key), :offered})
     |> Enum.group_by(fn {a, _, _} -> a.family end)
     |> Enum.sort()
   end

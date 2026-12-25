@@ -13,8 +13,8 @@ defmodule Oneiroi.Brain.CitationInputTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Brain.Toolkit.Structure
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.Tools.Structure
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
@@ -121,7 +121,7 @@ defmodule Oneiroi.Brain.CitationInputTest do
 
     # Example 2 and 29.
     test "content and from together are refused by the structural check" do
-      spec = Tools.spec("document_write")
+      spec = Tools.Runtime.spec("document_write")
 
       assert {:refused, words} =
                refusal(
@@ -134,7 +134,7 @@ defmodule Oneiroi.Brain.CitationInputTest do
       for name <- ~w(household_post household_edit) do
         assert {:refused, words} =
                  refusal(
-                   Structure.check(Tools.spec(name), %{
+                   Structure.check(Tools.Runtime.spec(name), %{
                      "path" => "design/a.md",
                      "content" => "x",
                      "from" => "y"
@@ -149,7 +149,7 @@ defmodule Oneiroi.Brain.CitationInputTest do
     test "letter send takes no from" do
       assert {:refused, words} =
                refusal(
-                 Structure.check(Tools.spec("letter_send"), %{
+                 Structure.check(Tools.Runtime.spec("letter_send"), %{
                    "to" => "house",
                    "text" => "x",
                    "from" => "y"
