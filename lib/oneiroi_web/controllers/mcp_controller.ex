@@ -159,7 +159,17 @@ defmodule OneiroiWeb.MCPController do
             content: "#{name}(#{encoded}) -> #{output}",
             sent_at: Clock.now(),
             actor: turn.resident,
-            surface_families: SurfaceKind.families_of(updated)
+            surface_families: SurfaceKind.families_of(updated),
+            # The call as it reached this endpoint (brain#227), `turn`
+            # still in it, written out again from the parsed request,
+            # with the id Claude Code names it by to pair it with what
+            # the kit says was emitted.
+            call: %{
+              tool: name,
+              tool_use_id: tool_use_id(params),
+              received: received(params),
+              result: output
+            }
           })
 
         {:ok,
@@ -271,6 +281,18 @@ defmodule OneiroiWeb.MCPController do
 
   # Scan malformed MCP strings as received, without promoting them to
   # executable argument objects. Ordinary non-objects still supply no args.
+  # Claude Code names each MCP call by its tool-use id in the request's
+  # `_meta` (verified with Claude Code 2.1.354): the id its stream gives
+  # the same call.
+  defp tool_use_id(%{"_meta" => %{"claudecode/toolUseId" => id}}) when is_binary(id), do: id
+  defp tool_use_id(_params), do: nil
+
+  defp received(%{"arguments" => args}) when is_map(args),
+    do: Phoenix.json_library().encode!(args)
+
+  defp received(%{"arguments" => args}) when is_binary(args), do: args
+  defp received(_params), do: "{}"
+
   defp encode(raw) when is_binary(raw), do: if(SafeWord.in?(raw), do: raw, else: "{}")
   defp encode(args) when is_list(args), do: encode(Phoenix.json_library().encode!(args))
   defp encode(args), do: Phoenix.json_library().encode!(args)

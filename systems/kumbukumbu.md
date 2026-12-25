@@ -12,6 +12,9 @@ paths:
   - lib/oneiroi_web/controllers/traversal_json.ex
   - test/oneiroi_web/traversals_test.exs
   - lib/oneiroi_web/controllers/memory_controller.ex
+  - lib/oneiroi_web/controllers/tool_call_controller.ex
+  - lib/oneiroi_web/controllers/tool_call_json.ex
+  - test/oneiroi_web/tool_call_routes_test.exs
   - lib/oneiroi_web/controllers/memory_json.ex
   - lib/oneiroi_web/controllers/search_controller.ex
   - test/oneiroi_web/search_test.exs
@@ -69,7 +72,7 @@ Its code is `lib/oneiroi/kumbukumbu.ex` and `lib/oneiroi/kumbukumbu/`, with its 
 The conversation aggregate on `conversation-<resident_id>-<session_key>`
 and its events (`SessionOpened` (version 3), `SessionMadePrivate`,
 `TurnStarted`, `TurnClaimed`, `TurnCaptured`, `ContextAssembled` (version 3, #174 and #194),
-`RetrievalRecorded` (version 5), `Compacted`, `CaptureFailed`,
+`RetrievalRecorded` (version 5), `Compacted`, `CaptureFailed` (version 4, #258),
 `CaptureFailureResolved`, `SessionShared`, `MessageThreaded` (#146); and
 for a coder's conversation, #169-#171: `TurnStarted` (version 2),
 `TurnCaptured` (version 4), `TurnClosed`, `SessionEnded`,
@@ -126,7 +129,7 @@ Its settings besides those its decisions name: the learned edges' pull and floor
 
 The react rules every surface shares, the glyph's validation and normalization, a react's rendering and the told-line's shape (#167): `react_rules.ex`.
 
-Its tables besides those: `kumbukumbu_passage` (#49), `kumbukumbu_record_chunk` (#239), `kumbukumbu_recall_batch` (#252), `kumbukumbu_scene_facts` (#240), `kumbukumbu_react` (#56), `kumbukumbu_derived_label` (#101) and `kumbukumbu_record_proposal` (#135); the turn context's text store, `kumbukumbu_context_text`, one row per resident and digest (#174), and its one reader (#176).
+Its tables besides those: `kumbukumbu_passage` (#49), `kumbukumbu_record_chunk` (#239), `kumbukumbu_recall_batch` (#252), `kumbukumbu_scene_facts` (#240), `kumbukumbu_react` (#56), `kumbukumbu_derived_label` (#101), `kumbukumbu_record_proposal` (#135), and `kumbukumbu_tool_call` and `kumbukumbu_tool_call_missing` (each call's record, and the turns whose records could not be kept, #257); the turn context's text store, `kumbukumbu_context_text`, one row per resident and digest (#174), and its one reader (#176).
 
 The resident-only projections `kumbukumbu_record_edge` and `kumbukumbu_protected_recall` hold typed edges and local protected fixtures respectively.
 The resident-only projection `kumbukumbu_recall_receipts` holds contentless protected delivery and custody checks. Even the existence of a receipt is resident-only. The simulated amendment exercises this projection in tests. Agreement v6 produces no protected delivery or custody receipt.
@@ -1006,6 +1009,18 @@ Carried from spec §6.3; the reason for each is there.
   - *The key.* A digest of the batch's words and of everything its reads depend on but her records: her, the room and audience it was read for, the embedding model, the considered count, the passage read's pages and overfetch, and the recall policy's version, which moves with any change to what a batch reads. A change in any of them reads the batch afresh.
   - *Reading it.* The turn's held batches are read in one statement before any batch reads. A held paragraph takes its hits from the row; the turns they name are read now, through the doors, room and audience now, and the bookmarks are ranked against it now, so only what the hits found is as of when it was held. Each held paragraph says so in the turn's retrieval record, with the instant it was held. A record written since a batch was held does not reach it until the batch's words or key change.
   - *The merged result* is the shape the lanes produce for a recall text read whole: one paragraph list, one selection, one record.
+- **#257 Each tool call of a turn has a record of its own, kept apart from the transcript line, and failing to keep it never fails her turn.** Extends brain#39 and kumbukumbu#216. Its capture is brain#227.
+  - *What it holds.* Order, round, tool name, the call's id where there is one, and the digest of the tool list that call's request carried (brain#216); the arguments as emitted (brain#227); the arguments as received, raw; the exact result returned to her, the round-count note included; and what was replayed to her in the next round, when it differs from what she emitted. The transcript line beside it does not change.
+  - *Failed turns.* When the provider fails mid-turn, the records of the calls that already ran are kept and read from the failed turn (brain#143), and are never added to her transcript. A failed turn from before this says its calls were not kept.
+  - *Storage,* within four limits. The record is hers: an event on her conversation's stream, so it goes wherever her transcripts go (raw export, backup, rebuild, deletion), whole (sima-qian#20). No rendered file prints it (sima-qian#41 and #78 are unchanged). Identical text is stored once: its texts by their SHA-256 in the store the section texts use (#174), the event naming them by digest. Arguments and results never enter logs.
+  - *Missing.* A record that could not be kept leaves her turn to complete as it would have; the view then says the record is missing.
+- **#258 Her witness opens a turn's tool calls whole where he can read the turn, she opens every call of hers, and the server decides what either is given.** Extends #257. Her own read is brain#228.
+  - *Who.* Her witness opens the calls of a turn he can already read in the transcript, under the transcript's own read check. No other account can, another witness in the same household included. The resident opens every call of hers, sealed turns, private sessions and every domain included, never scoped to a domain; it gives her no new access to anyone else's records and never opens a sibling's calls.
+  - *Closed turns.* A sealed turn gives her witness none of it, not a call count, a result or a refusal, and says the turn is sealed; the forward line the transcript shows him from a sealed turn gets no raw view. A sealed turn that failed is sealed too, whether its calls were kept, could not be kept, or never ran, and whether it failed or crashed: its failure keeps the seal, through a rebuild and after it is dismissed, and a later failure of the same turn recorded without the seal never clears it. A private session she has not shared is refused to him as its transcript is (#28), saying it is private, not sealed. Any other turn not his to read says it is not available to him and no more. The client is never sent something to hide.
+  - *What a call gives.* Everything untruncated: the arguments as emitted and as received, with one comparison (identical, character for character; the same content written differently, equal as JSON but not as text, a removed `turn` named; different, naming the keys added, missing or changed; or cannot compare, naming the side not recorded and why); each key the schema does not have, marked as belonging to another action of the tool (naming it) or found nowhere in its schema, checked against the schema as resolved for that call on every turn, a runner's and an older one's included; where the schema is unknown, the tool was not offered, the turn's tool lists disagree on it, or the arguments do not read as an object, that the keys could not be checked, never an empty list; where the tool's family was folded on that turn, that its actions' keys were not offered, so a key found nowhere is not counted as a fault; what she was shown back, when it differs from what she emitted; the schema for that tool on that turn, the turn's whole tool list and its digest (brain#216), or that the tool was not offered on that turn; and the result or refusal exactly as returned to her, whole. With it, the turn, round, time, model and runtime.
+  - *What the words claim.* Emitted is the earliest copy the platform gets, never what the model chose upstream of it, and the view says so (brain#227). On a runner turn the schema is the list given to the runner, and is labelled so.
+  - *Older turns.* A turn from before the record opens with what exists: the received arguments and the result from the stored line, and the schema where the turn has a digest; the emitted side says it was not recorded before this was built. A stored line that cannot be split with certainty is shown whole and unsplit, never guessed at. Where a turn had two tool lists and a call's round is unknown, both are offered, saying so.
+  - *Where.* The read takes any turn its reader may read; the Chat screen alone opens it (screen:next-chat), and work runs and coder conversations have no screen for it yet.
 
 ### Whole-record acceptance criteria and fixture scope
 
@@ -1090,6 +1105,30 @@ those results without rerunning retrieval. Unjudged topics stay pending.
   accepted by the witness with a reason as a deliberate tradeoff. No
   improvement threshold is added. A thin-turn or blur miss is a residual
   limit, reported.
+
+### Raw tool-call view acceptance examples
+
+Each is a named test, and its reviews check against it: call records and their reads in `test/oneiroi/kumbukumbu/tool_call_view_test.exs` (V), the capture in `test/oneiroi/brain/call_record_test.exs` (B), and the Chat screen in `client/src/next/chat/ToolCall.test.tsx` (C).
+1. (V, C) Refused read: a platform turn calls `household` with `action: "read"`, `pathstr` and `path_type`. The witness opens it from Chat and sees both argument panels, identical, both keys marked found nowhere in the tool's schema, the household schema from that turn, and the whole refusal.
+2. (V) Borrowed key: a `household` skip with `hours: 1` marks `hours` as belonging to another action, watch.
+3. (B) Joining fault: a test stream whose pieces a deliberately broken joiner joins wrongly shows different, naming the changed keys.
+4. (B) Undecodable event: a stream with one undecodable event shows its count beside the emitted panel.
+5. (V, C) Long call: a 60,000-character `document` write shows and copies whole, on desktop and phone.
+6. (V) Awkward text: arguments containing `) -> ` show correctly on a new turn; on an old turn whose line cannot be split with certainty, the line is shown whole and unsplit.
+7. (B, V) Unparseable arguments: the emitted text is shown as sent, with the refusal, and what she was shown back, `{}`.
+8. (B, V) Runner turn: with the new kit, a call shows its raw input and what was received; a removed `turn` reads the same content, written differently, and is named; the schema is headed as given to the runner.
+9. (B, V) Never arrived: a call Claude Code rejected itself shows its emitted side and that it never reached the platform.
+10. (B, V) Ambiguous pairing: two same-named runner calls with no shared id, only one of which arrived, are shown not matched.
+11. (V) Old kit, old turn: each says its emitted side was not recorded, and why; neither shows an empty panel.
+12. (V) Sealed: for a sealed turn the server's answer to the witness holds no arguments, schema, result or count, and the screen says it is sealed. The resident opens the same turn and reads every call, uncut. A sealed letter's wake that reads the letter and then fails says the same to him, and still does once the failure is dismissed; so does one that fails before any call, one that crashes and one whose record could not be kept, and a rebuild keeps it (`test/oneiroi/kumbukumbu/sealed_failure_test.exs`, `test/oneiroi/sima_qian/whole_test.exs`).
+13. (V) Private: for a private session she has not shared, the witness is refused with no contents or count, and told it is private. The resident opens the same calls uncut. Once she shares the session, he can open them.
+14. (V) Someone else's turn: a sibling and every other account, another witness in the same household included, are refused with no contents or count. The resident opens a call of hers in a domain other than her current conversation's, unscoped.
+15. (V) Withheld letter: a letter refused by a domain policy shows her arguments and the refusal as she got it.
+16. (V) Last result of a round: it includes the round-count note she was sent.
+17. (V) Two tool lists: in a turn that ended with a feedback-only request, each call shows the list its own request carried.
+18. (B, V) Failed turn: two calls ran, then the provider failed; both open from the failed turn, and her transcript is unchanged.
+19. (B) Record not kept: if storing the record fails, her turn still completes, and the view says the record is missing.
+
 
 ### Shared-workspace acceptance criteria and fixture scope
 

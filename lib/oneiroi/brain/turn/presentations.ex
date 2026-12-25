@@ -5,20 +5,26 @@ defmodule Oneiroi.Brain.Turn.Presentations do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
 
-  def record(turn, _role, [], _round), do: turn
+  def record(turn, _role, [], _round), do: Map.put(turn, :offered, nil)
 
+  # The list a request carries is named on the turn as `offered`, its
+  # digest, for the calls that request answers with (kumbukumbu#257).
   def record(turn, role, tools, round) do
     seen = Map.get(turn.surface, :presentations, [])
 
     # The working rounds usually share the very same immutable list.
-    if Enum.any?(seen, &(&1.definitions == tools)) do
-      turn
-    else
-      json = tools |> ordered() |> Jason.encode_to_iodata!()
-      digest = :crypto.hash(:sha256, json) |> Base.encode16(case: :lower)
-      entry = %{"role" => role, "digest" => digest, "first_round" => round}
-      snapshot = %{digest: digest, definitions: tools, first_seen_at: Clock.now(), entry: entry}
-      %{turn | surface: Map.put(turn.surface, :presentations, seen ++ [snapshot])}
+    case Enum.find(seen, &(&1.definitions == tools)) do
+      %{digest: digest} ->
+        Map.put(turn, :offered, digest)
+
+      nil ->
+        json = tools |> ordered() |> Jason.encode_to_iodata!()
+        digest = :crypto.hash(:sha256, json) |> Base.encode16(case: :lower)
+        entry = %{"role" => role, "digest" => digest, "first_round" => round}
+        snapshot = %{digest: digest, definitions: tools, first_seen_at: Clock.now(), entry: entry}
+
+        %{turn | surface: Map.put(turn.surface, :presentations, seen ++ [snapshot])}
+        |> Map.put(:offered, digest)
     end
   end
 
@@ -33,6 +39,10 @@ defmodule Oneiroi.Brain.Turn.Presentations do
   end
 
   def store(_turn), do: []
+
+  @doc "A snapshot's tool list as the text its digest is of: the ordered JSON (kumbukumbu#257 keeps it beside the calls it was given with)."
+  @spec json(map()) :: String.t()
+  def json(%{definitions: tools}), do: tools |> ordered() |> Jason.encode!()
 
   defp ordered(map) when is_map(map) do
     map

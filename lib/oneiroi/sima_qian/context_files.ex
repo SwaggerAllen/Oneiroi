@@ -5,15 +5,23 @@ defmodule Oneiroi.SimaQian.ContextFiles do
   alias Oneiroi.Kumbukumbu.ContextRecord
   alias Oneiroi.Kumbukumbu.ContextTexts
   alias Oneiroi.Kumbukumbu.Events.ContextAssembled
+  alias Oneiroi.Kumbukumbu.Events.ToolCallsRecorded
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.SimaQian.Error
   alias Oneiroi.SimaQian.Repos.Local
 
   @event "Oneiroi.Kumbukumbu.Events.ContextAssembled"
+  @calls "Oneiroi.Kumbukumbu.Events.ToolCallsRecorded"
   @fingerprints ~w(context withheld delegation_lease)
 
   def references(%ContextAssembled{injections: injections}), do: references(injections)
+
+  # A turn's call records name their texts by digest (kumbukumbu#257):
+  # they travel with the export as the context's texts do.
+  def references(%ToolCallsRecorded{calls: calls}), do: call_digests(calls)
+
+  def references(%{"type" => @calls, "data" => %{"calls" => calls}}), do: call_digests(calls)
 
   def references(%{
         "type" => @event,
@@ -45,6 +53,22 @@ defmodule Oneiroi.SimaQian.ContextFiles do
   end
 
   def references(_event), do: []
+
+  defp call_digests(calls) when is_list(calls) do
+    calls
+    |> Enum.flat_map(fn call ->
+      get = &(Map.get(call, &1) || Map.get(call, Atom.to_string(&1)))
+      emitted = get.(:emitted) || %{}
+      e = &(Map.get(emitted, &1) || Map.get(emitted, Atom.to_string(&1)))
+
+      [get.(:received), get.(:result), get.(:shown_back), get.(:schema), e.(:joined), e.(:raw)] ++
+        List.wrap(e.(:pieces))
+    end)
+    |> Enum.filter(&is_binary/1)
+    |> Enum.uniq()
+  end
+
+  defp call_digests(_calls), do: []
 
   def legacy?(%ContextAssembled{injections: injections}) do
     Enum.any?(injections, &is_nil(ContextRecord.field(&1, :cites)))

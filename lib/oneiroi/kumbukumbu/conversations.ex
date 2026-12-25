@@ -475,6 +475,46 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
     end)
   end
 
+  @doc """
+  Records a turn's calls (kumbukumbu#257): each its own record, its texts
+  by digest in the turn context's store, written with the event.
+  """
+  def record_tool_calls(resident_id, key, turn_ref, attrs, %Actor{} = actor) do
+    calls =
+      case attrs.calls do
+        [first | rest] -> [Map.put(first, :texts, Map.get(attrs, :texts, %{})) | rest]
+        [] -> []
+      end
+
+    command = %Commands.RecordToolCalls{
+      actor: actor,
+      at: Clock.now(),
+      id: stream(resident_id, key),
+      resident_id: resident_id,
+      session_key: key,
+      turn_ref: turn_ref,
+      runtime: attrs.runtime,
+      model: attrs[:model],
+      outcome: attrs.outcome,
+      calls: calls
+    }
+
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
+  end
+
+  @doc "Marks a turn whose call records could not be kept (kumbukumbu#257): the view says they are missing, never that it ran none."
+  def tool_calls_missing(resident_id, key, turn_ref) do
+    Scope.resident(resident_id, fn ->
+      Repo.insert_all(
+        Store.ToolCallMissing,
+        [%{resident_id: resident_id, session_key: key, turn_ref: turn_ref, at: Clock.now()}],
+        on_conflict: :nothing
+      )
+    end)
+
+    :ok
+  end
+
   @doc "Records the disclosure judge's verdict on a held-back delivery (kumbukumbu#82): a decision on the turn's stream, never the restricted words."
   def record_disclosure(resident_id, key, turn_ref, attrs, %Actor{} = actor) do
     command =
@@ -735,7 +775,10 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       turn_ref: turn_ref,
       reason: reason,
       surface_kind: Keyword.get(opts, :surface_kind),
-      retrieval: Keyword.get(opts, :retrieval)
+      retrieval: Keyword.get(opts, :retrieval),
+      # The sealed letter's parties, when the failed turn answered one
+      # (kumbukumbu#258): the failure keeps the seal its messages would.
+      sealed: Keyword.get(opts, :sealed)
     }
 
     with {:ok, _} <- Router.dispatch_sited(command), do: :ok

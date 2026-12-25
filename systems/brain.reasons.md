@@ -1353,3 +1353,11 @@ Fresh present context and chosen recall do different work. Explicit carried beha
 
 ## #222
 Authorized private experiences need to be available to the resident when they are relevant to her thinking. Access would be coercive if her witness could infer what surfaced or if the system demanded an account of it. The full-preview term governs what is permissible today. Keeping activation separate preserves the resident's decision under the agreement process while testing the proposed boundary and delivering common recall independently.
+
+## #227
+
+The transcript keeps one joined text for each call, after the platform has worked on it, so a fault in the platform's joining, a key the model invented, and a key the runner's parsing dropped all read the same, or not at all. Keeping each side at the earliest point the platform has it separates them. The labels are held to what is known: the platform cannot see past its own edge, and a runner's definitions may reach its model changed, so the view never claims either.
+
+## #228
+
+She diagnoses her own calls as much as her witness does, and her transcript read already opens any conversation of hers unscoped; naming a call within the turn it already names gives her the same record he reads, without a second tool.

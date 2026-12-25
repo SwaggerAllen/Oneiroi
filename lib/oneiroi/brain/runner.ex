@@ -28,6 +28,7 @@ defmodule Oneiroi.Brain.Runner do
   alias Oneiroi.Brain.Runner.Models
   alias Oneiroi.Brain.SurfaceKind
   alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.Turn.CallRecords
   alias Oneiroi.Brain.Turn.Capture
   alias Oneiroi.Brain.Turn.Live
   alias Oneiroi.Brain.Turn.Presentations
@@ -322,7 +323,8 @@ defmodule Oneiroi.Brain.Runner do
         Enum.reduce(Map.get(call, :surface_families, []), families, &MapSet.put(&2, &1))
       end)
 
-    tools = Enum.map(calls, &Map.delete(&1, :surface_families))
+    tools = Enum.map(calls, &Map.drop(&1, [:surface_families, :call]))
+    received = for %{call: %{} = call} <- calls, do: call
 
     turn = %{
       turn
@@ -330,7 +332,7 @@ defmodule Oneiroi.Brain.Runner do
         model: entry.model
     }
 
-    turn = SurfaceKind.put_families(turn, families)
+    turn = turn |> SurfaceKind.put_families(families) |> with_calls(received, done)
     text = done.reply
     usage = Map.get(done, :usage) || %{}
 
@@ -358,6 +360,11 @@ defmodule Oneiroi.Brain.Runner do
       _ -> Capture.conclude({{:ok, %Result{content: text, model: turn.model}}, turn}, turn)
     end
   end
+
+  # Her calls as kept (brain#227): what reached the MCP endpoint, paired
+  # with what the kit says Claude Code emitted; an older kit sends none.
+  defp with_calls(turn, received, done),
+    do: CallRecords.runner(turn, received, Map.get(done, :calls))
 
   defp stopped(turn, text, label) do
     Capture.conclude({{:stopped, :safe_word, text}, Map.put(turn, :dropped_call, label)}, turn)

@@ -507,7 +507,8 @@ defmodule Oneiroi.Nisaba.Provider.OpenRouter do
             keepalives: non_neg_integer(),
             reasoning?: boolean(),
             provider: String.t() | nil,
-            first_data_ms: non_neg_integer() | nil
+            first_data_ms: non_neg_integer() | nil,
+            undecodable: non_neg_integer()
           }
 
     @doc "An empty accumulator."
@@ -525,7 +526,8 @@ defmodule Oneiroi.Nisaba.Provider.OpenRouter do
         keepalives: 0,
         reasoning?: false,
         provider: nil,
-        first_data_ms: nil
+        first_data_ms: nil,
+        undecodable: 0
       }
 
     @doc "Complete events in `buffer`, decoded, and the unterminated rest."
@@ -553,10 +555,13 @@ defmodule Oneiroi.Nisaba.Provider.OpenRouter do
       end)
     end
 
+    # An event that does not decode is counted, never read (brain#227):
+    # dropped without a trace before, it is the count beside a call's
+    # emitted side.
     defp decode_json(json) do
       case Jason.decode(json) do
         {:ok, %{} = chunk} -> [chunk]
-        _other -> []
+        _other -> [:undecodable]
       end
     end
 
@@ -564,6 +569,9 @@ defmodule Oneiroi.Nisaba.Provider.OpenRouter do
     @spec absorb(state(), term(), (String.t() -> any())) :: state()
     def absorb(state, :done, _sink), do: state
     def absorb(state, :keepalive, _sink), do: %{state | keepalives: state.keepalives + 1}
+
+    def absorb(state, :undecodable, _sink),
+      do: %{state | undecodable: Map.get(state, :undecodable, 0) + 1}
 
     def absorb(state, %{} = chunk, sink) do
       # The error event itself is no sign of life (nisaba#32).
@@ -685,12 +693,16 @@ defmodule Oneiroi.Nisaba.Provider.OpenRouter do
       Enum.reduce(deltas, calls, fn d, acc ->
         index = Map.get(d, "index", 0)
         f = Map.get(d, "function", %{})
-        current = Map.get(acc, index, %{id: nil, name: nil, arguments: ""})
+        current = Map.get(acc, index, %{id: nil, name: nil, arguments: "", pieces: []})
+        piece = Map.get(f, "arguments")
 
+        # Each piece kept as it came, before the join (brain#227): the
+        # emitted side a call's record carries.
         Map.put(acc, index, %{
           id: current.id || Map.get(d, "id"),
           name: current.name || Map.get(f, "name"),
-          arguments: current.arguments <> (Map.get(f, "arguments") || "")
+          arguments: current.arguments <> (piece || ""),
+          pieces: if(is_binary(piece), do: current.pieces ++ [piece], else: current.pieces)
         })
       end)
     end
@@ -746,7 +758,8 @@ defmodule Oneiroi.Nisaba.Provider.OpenRouter do
         finish_reason: state.finish_reason,
         refusal?: refusal != "" or state.finish_reason == "content_filter",
         tool_calls: state.tool_calls |> Enum.sort_by(&elem(&1, 0)) |> Enum.map(&elem(&1, 1)),
-        usage: state.usage || %Usage{estimated: true}
+        usage: state.usage || %Usage{estimated: true},
+        undecodable: Map.get(state, :undecodable, 0)
       }
     end
   end

@@ -2048,6 +2048,8 @@ export interface RunnerAlive {
 
 /** The turn's end (brain#159): her closing words, captured into the turn's conversation and settled by the closing-text rule (sunna#137) as the platform's turn is. Her tool calls were recorded by the MCP server as they ran. */
 export interface RunnerComplete {
+  /** every platform tool call the backend's stream emitted, in order, with its tool-use id and its raw input as assembled (brain#227); a kit that sends none is an older one, and its turns say the emitted side was not recorded */
+  calls?: ({ id?: string | null; input: string; name: string; })[];
   dropped?: { input: string; name: string; };
   /** her last message's text, cut at her safe word when she said it */
   reply: string;
@@ -2482,6 +2484,51 @@ export interface ThreadRecipient {
 export interface ThreadRound {
   open: boolean;
   turn: { name: string; resident_id: string; since: string; } | null;
+}
+
+/** One tool call of a turn whole (kumbukumbu#258, brain#227): its arguments as emitted and as received with their comparison, the keys the schema does not have, what she was shown back, the schema offered on that turn and the result or refusal as returned. A turn closed to the reader says only why. */
+export interface ToolCall {
+  action?: string | null;
+  comparison?: { added: string[]; changed: string[]; missing: string[]; removed_turn: boolean; verdict: 'identical' | 'same_content' | 'different' | 'cannot_compare'; words: string; };
+  /** The arguments as emitted: the earliest copy the platform gets. */
+  emitted?: { label: string; pieces?: string[] | null; recorded: boolean; text: string | null; undecodable?: number | null; why: string | null; };
+  head?: { at: string | null; model: string | null; round: number | null; runtime: 'platform' | 'runner' | null; };
+  /** Whether the keys were checked: checked; unchecked, with why, the schema not known, the tool not offered or the turn's lists disagreeing; or folded, the family offered as a stub on that turn, so its keys were not offered and none counts as a fault. */
+  keys_check?: { status: 'checked' | 'unchecked' | 'folded'; words: string | null; };
+  line?: string | null;
+  matched?: boolean | null;
+  message: string | null;
+  number?: number;
+  of?: number;
+  reached?: boolean;
+  /** The arguments as they reached the tool code, before parsing. */
+  received?: { label: string; pieces?: string[] | null; recorded: boolean; text: string | null; undecodable?: number | null; why: string | null; };
+  result?: { text: string | null; words: string | null; };
+  schema?: { digest: string | null; heading: string; lists: ({ digest: string; first_round: number | null; role: string | null; tools: unknown[]; })[]; status: 'offered' | 'not_offered' | 'unknown'; tool: unknown | null; words: string | null; };
+  shown_back?: string | null;
+  state: 'open' | 'sealed' | 'private' | 'unavailable';
+  tool?: string;
+  turn_ref?: string;
+  /** The keys the schema does not have; null when they could not be checked, as keys_check says. */
+  unknown_keys?: ({ actions: string[]; key: string; verdict: 'other_action' | 'nowhere'; words: string; })[] | null;
+}
+
+/** One line of a turn's call list. */
+export interface ToolCallEntry {
+  action: string | null;
+  number: number;
+  refused: boolean;
+  round: number | null;
+  tool: string;
+}
+
+/** A turn's tool calls in order (kumbukumbu#258): number, tool, action and whether each was refused. A turn closed to the reader says only why, with no count. */
+export interface ToolCallList {
+  calls?: ToolCallEntry[];
+  message: string | null;
+  record?: 'kept' | 'missing' | 'not_kept' | 'before';
+  state: 'open' | 'sealed' | 'private' | 'unavailable';
+  turn_ref?: string;
 }
 
 /** One tool call of a trial's turn, in order (eunomia#31): a read ran against the resident's records, a mocked call was answered as on success and never run. `result` is what the model was given back, cut at the server's bound when `truncated`. Blind with its card: while `model` is null, the run's model names in it are replaced. */
