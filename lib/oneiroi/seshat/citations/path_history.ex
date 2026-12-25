@@ -34,7 +34,7 @@ defmodule Oneiroi.Seshat.Citations.PathHistory do
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Citations.Lineages
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.Store
+  alias Oneiroi.Seshat.Tables
   alias Oneiroi.SimaQian.Repos
 
   # The commits read to place a commit against a path's acts: the whole
@@ -55,12 +55,12 @@ defmodule Oneiroi.Seshat.Citations.PathHistory do
   @doc "A path's history in her scope, in order."
   @spec rows(String.t(), String.t()) :: [map()]
   def rows(resident_id, path),
-    do: Scope.resident(resident_id, fn -> Store.path_history(path) end)
+    do: Scope.resident(resident_id, fn -> Tables.path_history(path) end)
 
   @doc "A lineage's rows in her scope, in order: every path it held, and how it left each."
   @spec lineage(String.t(), String.t()) :: [map()]
   def lineage(resident_id, lineage),
-    do: Scope.resident(resident_id, fn -> Store.lineage_history(lineage) end)
+    do: Scope.resident(resident_id, fn -> Tables.lineage_history(lineage) end)
 
   @doc "A path's intervals in her scope, oldest first."
   @spec intervals(String.t(), String.t()) :: [interval()]
@@ -95,7 +95,7 @@ defmodule Oneiroi.Seshat.Citations.PathHistory do
 
   @doc "The paths an archive left a tombstone file at and nothing was written over since."
   @spec tombstones(String.t()) :: [String.t()]
-  def tombstones(resident_id), do: Scope.resident(resident_id, fn -> Store.tombstone_paths() end)
+  def tombstones(resident_id), do: Scope.resident(resident_id, fn -> Tables.tombstone_paths() end)
 
   @doc """
   The path's intervals in her scope, each act placed at its commit (see
@@ -181,7 +181,7 @@ defmodule Oneiroi.Seshat.Citations.PathHistory do
     rows =
       if paths == [],
         do: %{},
-        else: Scope.resident(resident_id, fn -> Store.path_histories(paths) end)
+        else: Scope.resident(resident_id, fn -> Tables.path_histories(paths) end)
 
     intervals =
       Map.new(histories, fn
@@ -249,7 +249,7 @@ defmodule Oneiroi.Seshat.Citations.PathHistory do
         }
       end)
 
-    Scope.resident(resident_id, fn -> Store.insert_path_history(rows) end)
+    Scope.resident(resident_id, fn -> Tables.insert_path_history(rows) end)
   end
 
   # ---- a house's ----
@@ -257,7 +257,7 @@ defmodule Oneiroi.Seshat.Citations.PathHistory do
   @doc "A house's or a workspace's path history at a path (`scope` its repository's key), in commit order."
   @spec house_rows(tuple(), String.t()) :: [map()]
   def house_rows(repo, path),
-    do: Scope.platform(fn -> Store.house_path_history(key(repo), path) end)
+    do: Scope.platform(fn -> Tables.house_path_history(key(repo), path) end)
 
   @doc "A house's intervals at a path, oldest first."
   @spec house_intervals(tuple(), String.t()) :: [interval()]
@@ -298,7 +298,7 @@ defmodule Oneiroi.Seshat.Citations.PathHistory do
   """
   @spec house_now(tuple(), String.t()) :: {:held, String.t()} | {:removed, map()} | nil
   def house_now(repo, lineage) do
-    case Scope.platform(fn -> Store.house_lineage_history(key(repo), lineage) end) do
+    case Scope.platform(fn -> Tables.house_lineage_history(key(repo), lineage) end) do
       [] -> nil
       rows -> house_ended(List.last(rows))
     end
@@ -309,11 +309,11 @@ defmodule Oneiroi.Seshat.Citations.PathHistory do
 
   @doc "The copy edges a lineage in a scope has, oldest first."
   @spec copies(tuple(), String.t()) :: [map()]
-  def copies(repo, lineage), do: Scope.platform(fn -> Store.copies(key(repo), lineage) end)
+  def copies(repo, lineage), do: Scope.platform(fn -> Tables.copies(key(repo), lineage) end)
 
   @doc "The copies made of a source lineage, in any scope."
   @spec copies_of(tuple(), String.t()) :: [map()]
-  def copies_of(repo, lineage), do: Scope.platform(fn -> Store.copies_of(key(repo), lineage) end)
+  def copies_of(repo, lineage), do: Scope.platform(fn -> Tables.copies_of(key(repo), lineage) end)
 
   @doc "A repository's key as the identity tables hold it: `{\"household\", id}`."
   @spec key(tuple()) :: {String.t(), String.t()}

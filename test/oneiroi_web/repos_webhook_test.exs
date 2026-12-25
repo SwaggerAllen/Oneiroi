@@ -13,7 +13,7 @@ defmodule OneiroiWeb.ReposWebhookTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.IndexWorker
+  alias Oneiroi.Seshat.Sources.IndexWorker
   alias Oneiroi.SimaQian.Gitea
 
   @secret "gitea_test_suite"

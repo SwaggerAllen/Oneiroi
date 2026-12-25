@@ -4,9 +4,7 @@ defmodule Oneiroi.Brain.Bookmarks.Nouns do
   alias Oneiroi.Brain.Toolkit
 
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Seshat.Library.NounBook
-  alias Oneiroi.Seshat.Library.Nouns
-  alias Oneiroi.Seshat.Library.NounView
+  alias Oneiroi.Seshat
 
   def reference(asked, turn) do
     slug = Map.get(turn, :slug)
@@ -68,7 +66,7 @@ defmodule Oneiroi.Brain.Bookmarks.Nouns do
   def call("noun_record", args, turn) do
     pass = if Map.get(turn, :mode) == :housekeeping, do: "people/#{turn.session_key}"
 
-    case Nouns.write(turn.resident_id, args, turn.resident, pass) do
+    case Seshat.noun_write(turn.resident_id, args, turn.resident, pass) do
       {:ok, rows} -> Jason.encode!(rows)
       {:error, why} when is_binary(why) -> Toolkit.not_done() <> why
       other -> other
@@ -77,7 +75,7 @@ defmodule Oneiroi.Brain.Bookmarks.Nouns do
 
   def call("noun_read", args, turn) do
     {docs, filings} = book(turn)
-    doc = NounView.find(docs, args["noun"])
+    doc = Seshat.noun_find(docs, args["noun"])
 
     answer =
       if doc do
@@ -93,7 +91,7 @@ defmodule Oneiroi.Brain.Bookmarks.Nouns do
       end
 
     acted(answer, filings, turn, fn before ->
-      original = NounView.find(before, args["noun"])
+      original = Seshat.noun_find(before, args["noun"])
       if original, do: Enum.map(original.history, & &1["id"]), else: []
     end)
   end
@@ -106,7 +104,7 @@ defmodule Oneiroi.Brain.Bookmarks.Nouns do
 
     parts =
       for h <- hits do
-        doc = NounView.find(docs, h.noun)
+        doc = Seshat.noun_find(docs, h.noun)
         offer = if doc.growth_offered, do: " Growth offered.", else: ""
 
         text =
@@ -129,13 +127,13 @@ defmodule Oneiroi.Brain.Bookmarks.Nouns do
     for doc <- docs, not doc.retired, do: %{noun: doc.noun, name: doc.name, match: hd(doc.names)}
   end
 
-  defp matches(docs, q), do: NounView.matches(docs, q)
+  defp matches(docs, q), do: Seshat.noun_matches(docs, q)
 
   # Only in the resident's composing context. No placeholder is added to a reader's view.
   defp hints(%{audience: %{kind: kind} = audience} = turn, asked, doc)
        when kind not in ["conversation", "dyad"] do
-    {all, _} = NounBook.read(turn.resident_id, :resident, :outside)
-    original = NounView.find(all, asked)
+    {all, _} = Seshat.noun_book(turn.resident_id, :resident, :outside)
+    original = Seshat.noun_find(all, asked)
     visible = MapSet.new(doc.history, & &1["id"])
 
     for part <- original.history,
@@ -168,18 +166,18 @@ defmodule Oneiroi.Brain.Bookmarks.Nouns do
 
   defp book(%{audience: %{kind: kind} = audience} = turn)
        when kind not in ["conversation", "dyad"],
-       do: NounBook.read(turn.resident_id, audience, :outside)
+       do: Seshat.noun_book(turn.resident_id, audience, :outside)
 
   defp book(turn) do
     room = Kumbukumbu.domain_now(turn.resident_id, Map.get(turn, :session_key))
     labels = if room, do: [%{"domain" => room.domain, "person" => room.person}], else: []
-    NounBook.read(turn.resident_id, :resident, labels)
+    Seshat.noun_book(turn.resident_id, :resident, labels)
   end
 
   defp acted(answer, [], _, _), do: answer
 
   defp acted(answer, filings, turn, targets) do
-    {before, _} = NounBook.read(turn.resident_id, :resident, :outside)
+    {before, _} = Seshat.noun_book(turn.resident_id, :resident, :outside)
     ids = targets.(before)
 
     reports =
@@ -199,10 +197,10 @@ defmodule Oneiroi.Brain.Bookmarks.Nouns do
   end
 
   defp trial_rows("create", args, by),
-    do: Nouns.creation_rows(by, args["text"], args["kind"], trial_source(args))
+    do: Seshat.noun_creation_rows(by, args["text"], args["kind"], trial_source(args))
 
   defp trial_rows(op, args, by) when op in ~w(ephemeral propose_kind),
-    do: [NounBook.row(op, nil, by, Map.take(args, ~w(text kind)))]
+    do: [Seshat.noun_book_row(op, nil, by, Map.take(args, ~w(text kind)))]
 
   defp trial_rows(op, args, by) do
     fields = Map.take(args, ~w(text kind other part cites inference supersedes disagrees))
@@ -213,7 +211,7 @@ defmodule Oneiroi.Brain.Bookmarks.Nouns do
         do: Map.merge(fields, Map.put(trial_source(args), "links", args["links"] || [])),
         else: fields
 
-    [NounBook.row(op, args["noun"], by, fields)]
+    [Seshat.noun_book_row(op, args["noun"], by, fields)]
   end
 
   defp trial_source(args) do

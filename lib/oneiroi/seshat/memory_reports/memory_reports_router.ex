@@ -4,7 +4,7 @@ defmodule Oneiroi.Seshat.MemoryReports.MemoryReportsRouter do
   use Oneiroi.Router,
     aggregate: "Oneiroi.Seshat.MemoryReports.MemoryReportLedger",
     prefix: "memory-reports-",
-    commands: "Oneiroi.Seshat.MemoryReportCommands",
+    commands: "Oneiroi.Seshat.MemoryReports.Commands",
     dispatching:
       ~w(MoveMemoryEffect FileMemory ProposeMemoryCorrection AcceptMemoryProposal DeclineMemoryProposal OpenMemoryNotice NoticeWitnessWrite),
     # Each waits on the eventual `seshat_memory_reports` projection by

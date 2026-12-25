@@ -138,7 +138,7 @@ defmodule Oneiroi.Brain.Turn.Run do
   alias Oneiroi.Brain.Turn.Presentations
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Seshat.Library.NounBook
+  alias Oneiroi.Seshat
 
   require Logger
 
@@ -164,7 +164,7 @@ defmodule Oneiroi.Brain.Turn.Run do
       {:ok, row} ->
         # The noun book read once for the turn's assembly, rechecks and
         # capture, not once by each.
-        NounBook.once(fn ->
+        Seshat.noun_book_once(fn ->
           run_for(row, resident_id, session_key, text, actor, opts)
         end)
 

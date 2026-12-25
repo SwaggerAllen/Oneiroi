@@ -3,15 +3,7 @@ paths:
   - lib/oneiroi/seshat/library.ex
   - lib/oneiroi/seshat/commands.ex
   - lib/oneiroi/seshat/events.ex
-  - lib/oneiroi/seshat/router.ex
-  - lib/oneiroi/seshat/store.ex
   - lib/oneiroi/seshat/library/**
-  - lib/oneiroi/seshat/kinds/**
-  - lib/oneiroi/seshat/projectors/library.ex
-  - lib/oneiroi/seshat/projectors/kinds.ex
-  - lib/oneiroi/seshat/projectors/theme.ex
-  - lib/oneiroi/seshat/projectors/pieces.ex
-  - lib/oneiroi/seshat/projectors/versions.ex
   - lib/oneiroi/seshat/store/library.ex
   - lib/oneiroi/seshat/store/kinds.ex
   - lib/oneiroi/seshat/store/theme.ex
@@ -109,6 +101,6 @@ The library stream, `library-<resident_id>`, one per resident: who wrote, adopte
 
 ## Depends on
 
-Boundary deps, as `lib/oneiroi/seshat/library.ex` declares them: agathos-daimon, ethos, gaia, kumbukumbu, nisaba, sima-qian, seshat, seshat/citations.
+Boundary deps, as `lib/oneiroi/seshat/library.ex` declares them: agathos-daimon, ethos, gaia, kumbukumbu, nisaba, sima-qian, seshat, seshat/annotations, seshat/citations, seshat/kinds, seshat/tables.
 
-A nested boundary inside `lib/oneiroi/seshat.ex`'s (plan 3.7); `seshat` is that parent, for its kernel: the store, events, commands and router, the kinds registry, the memory annotations and the sheet. `seshat/citations` is called here at its writes and reads, and this part implements citations' `LibraryPort` for what citations reads of it.
+A nested boundary inside `lib/oneiroi/seshat.ex`'s (plan 3.7); `seshat` is that parent, for what every subsystem shares and no one owns: the events, the commands and the store's schemas. Each `seshat/<name>` named here is called through its facade. `seshat/citations` is called here at its writes and reads, and this part implements citations' `LibraryPort` for what citations reads of it.

@@ -25,9 +25,12 @@ paths:
   - lib/oneiroi/seshat/citations/migration_mark.ex
   - lib/oneiroi/seshat/citations/occurrences.ex
   - lib/oneiroi/seshat/citations/path_history.ex
+  - lib/oneiroi/seshat/citations/ports.ex
+  - lib/oneiroi/seshat/citations/provenance_port.ex
   - lib/oneiroi/seshat/citations/queue_targets.ex
   - lib/oneiroi/seshat/citations/reasons.ex
   - lib/oneiroi/seshat/citations/rebuild_mark.ex
+  - lib/oneiroi/seshat/citations/service.ex
   - lib/oneiroi/seshat/citations/record_citers.ex
   - lib/oneiroi/seshat/citations/record_render.ex
   - lib/oneiroi/seshat/citations/record_targets.ex
@@ -281,6 +284,6 @@ The citation web — the threads linking every claim back to the source it came 
 
 ## Depends on
 
-Boundary deps, as `lib/oneiroi/seshat/citations.ex` declares them: agathos-daimon, ethos, eunomia, gaia, kumbukumbu, seshat, sima-qian, sunna.
+Boundary deps, as `lib/oneiroi/seshat/citations.ex` declares them: agathos-daimon, ethos, eunomia, gaia, kumbukumbu, sima-qian, sunna, seshat, seshat/annotations, seshat/kinds, seshat/tables.
 
-The library, the sources, the household and the workspace depend on citations, and what citations reads of them it reads through a port each implements (`LibraryPort`, `SourcesPort`, `HouseholdPort`, `WorkspacePort`), resolved at the call, so citations depends on none of them.
+The library, the sources, the household, the workspace and provenance depend on citations, and what citations reads of them it reads through a port each implements (`LibraryPort`, `SourcesPort`, `HouseholdPort`, `WorkspacePort`, `ProvenancePort`). Each implementing subsystem's facade declares its port in the system's `ports` registry (apsu#93), read at the call, so citations depends on none of them and no setting names them.

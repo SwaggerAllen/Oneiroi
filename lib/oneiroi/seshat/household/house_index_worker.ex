@@ -33,7 +33,7 @@ defmodule Oneiroi.Seshat.Household.HouseIndexWorker do
   alias Oneiroi.Gaia
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Household.PassageIndex
-  alias Oneiroi.Seshat.Workspace.Core
+  alias Oneiroi.Seshat.Workspace
 
   @live ~w(available scheduled executing retryable)
 
@@ -46,7 +46,7 @@ defmodule Oneiroi.Seshat.Household.HouseIndexWorker do
   `result` unchanged.
   """
   def after_classify({:ok, _} = result, actor) do
-    with {:ok, w} <- Core.participate(actor), do: queue_house(w)
+    with {:ok, w} <- Workspace.core_participate(actor), do: queue_house(w)
     result
   end
 

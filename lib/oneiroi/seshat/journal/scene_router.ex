@@ -3,7 +3,7 @@ defmodule Oneiroi.Seshat.Journal.SceneRouter do
   use Oneiroi.Router,
     aggregate: "Oneiroi.Seshat.Journal.Scene",
     prefix: "scenes-",
-    commands: "Oneiroi.Seshat.SceneCommands",
+    commands: "Oneiroi.Seshat.Journal.SceneCommands",
     dispatching: ~w(WriteScene CorrectScene CorrectSceneSummary CloseScenes)
 
   alias Oneiroi.Seshat.Error

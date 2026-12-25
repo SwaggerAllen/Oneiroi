@@ -13,9 +13,9 @@ defmodule Oneiroi.Seshat.Workspace.HouseCommitWorker do
   """
   use Oneiroi.Worker, queue: :seshat_household
 
-  alias Oneiroi.Seshat.Workspace
   alias Oneiroi.Seshat.Workspace.Files
   alias Oneiroi.Seshat.Workspace.HouseCommits
+  alias Oneiroi.Seshat.Workspace.Space
 
   def run(%{"space_kind" => kind, "space_id" => id} = args) do
     case workspace(kind, id) do
@@ -24,6 +24,6 @@ defmodule Oneiroi.Seshat.Workspace.HouseCommitWorker do
     end
   end
 
-  defp workspace("household", id), do: Workspace.house(id)
-  defp workspace("workspace", id), do: Workspace.succession(id)
+  defp workspace("household", id), do: Space.house(id)
+  defp workspace("workspace", id), do: Space.succession(id)
 end

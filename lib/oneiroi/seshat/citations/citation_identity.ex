@@ -33,6 +33,7 @@ defmodule Oneiroi.Seshat.Citations.CitationIdentity do
   alias Oneiroi.Seshat.Citations.RewriteMaps
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Store
+  alias Oneiroi.Seshat.Tables
 
   @doc "Her identity as her export carries it: a map with string keys, each list in a fixed order."
   @spec export(String.t()) :: map()
@@ -42,7 +43,7 @@ defmodule Oneiroi.Seshat.Citations.CitationIdentity do
     {history, references, records} =
       Scope.resident(resident_id, fn ->
         {Repo.all(from(h in Store.PathHistory, where: ^tenant(), order_by: [h.position, h.path])),
-         Store.all_references(), Store.all_record_references()}
+         Tables.all_references(), Tables.all_record_references()}
       end)
 
     %{

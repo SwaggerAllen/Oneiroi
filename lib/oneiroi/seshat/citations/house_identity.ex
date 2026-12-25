@@ -39,8 +39,7 @@ defmodule Oneiroi.Seshat.Citations.HouseIdentity do
   alias Oneiroi.Seshat.Citations.WorkspacePort
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Kinds
-  alias Oneiroi.Seshat.Store
-
+  alias Oneiroi.Seshat.Tables
   defp workspace, do: WorkspacePort.impl()
 
   @doc """
@@ -113,7 +112,7 @@ defmodule Oneiroi.Seshat.Citations.HouseIdentity do
   end
 
   defp cite_file(_repo, scope, {:delete, path, _base}, _commit, _now, _bind?) do
-    if citing?(path), do: Store.replace_house_references(scope, path, [])
+    if citing?(path), do: Tables.replace_house_references(scope, path, [])
   end
 
   defp cite_file(repo, scope, change, commit, now, bind?) do
@@ -122,12 +121,12 @@ defmodule Oneiroi.Seshat.Citations.HouseIdentity do
     if citing?(path) and is_binary(words) do
       rows = occurrences(scope, path, words, commit, now)
       rows = if bind?, do: bind_new(repo, scope, path, rows, commit, now), else: rows
-      Store.replace_house_references(scope, path, rows)
+      Tables.replace_house_references(scope, path, rows)
     end
   end
 
   defp bind_new(repo, scope, path, rows, commit, now) do
-    carried = scope |> Store.house_references(path) |> MapSet.new(& &1.target)
+    carried = scope |> Tables.house_references(path) |> MapSet.new(& &1.target)
     {fresh, kept} = Enum.split_with(rows, &(not MapSet.member?(carried, &1.target)))
     ctx = Binding.context(repo, scopes(repo, fresh))
     no_segments = fn ctx -> {ctx, []} end
@@ -177,7 +176,7 @@ defmodule Oneiroi.Seshat.Citations.HouseIdentity do
   defp put({:put, path, words, _base}), do: {path, words}
 
   defp history({kind, id}, path, lineage, event, commit, author, now) do
-    Store.insert_house_path_history([
+    Tables.insert_house_path_history([
       %{
         scope_kind: kind,
         scope_id: id,
@@ -205,7 +204,7 @@ defmodule Oneiroi.Seshat.Citations.HouseIdentity do
          false <- copied_already?({kind, id}, lineage, from, at) do
       resident = member(repo, slug)
 
-      Store.insert_copy(%{
+      Tables.insert_copy(%{
         scope_kind: kind,
         scope_id: id,
         lineage: lineage,
@@ -228,7 +227,7 @@ defmodule Oneiroi.Seshat.Citations.HouseIdentity do
   defp copied_already?(scope, lineage, from, at),
     do:
       scope
-      |> Store.copies(lineage)
+      |> Tables.copies(lineage)
       |> Enum.any?(&(&1.source_path == from and &1.source_commit == at))
 
   defp act("shared/" <> _), do: "promotion"

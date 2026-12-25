@@ -15,9 +15,9 @@ defmodule Oneiroi.Seshat.Workspace.Core do
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Kinds
-  alias Oneiroi.Seshat.Workspace
   alias Oneiroi.Seshat.Workspace.Files
   alias Oneiroi.Seshat.Workspace.Model
+  alias Oneiroi.Seshat.Workspace.Space
 
   @platform %{name: "Oneiroi", email: "oneiroi@records.invalid"}
   # The writes a read in `reading/3` makes, queued until its transaction
@@ -39,7 +39,7 @@ defmodule Oneiroi.Seshat.Workspace.Core do
          # A held resident cannot read the roster either (agathos-daimon#51).
          false <- actor.kind == :resident and AgathosDaimon.held?(actor.id),
          w = house(id),
-         true <- Workspace.member?(w, actor) do
+         true <- Space.member?(w, actor) do
       {:ok, w}
     else
       _none -> {:error, Error.new(:seshat_household_not_member, :seshat_household_no_membership)}
@@ -50,12 +50,12 @@ defmodule Oneiroi.Seshat.Workspace.Core do
   # it was removed at a dry run's end; an archived one is read as it was
   # and written no more (sima-qian#75).
   def workspace(%Actor{} = actor, {:succession, id}) when is_binary(id) do
-    case Workspace.succession(id) do
-      %Workspace{state: "removed"} ->
+    case Space.succession(id) do
+      %Space{state: "removed"} ->
         {:error, Error.new(:seshat_workspace_removed, :seshat_workspace_removed)}
 
-      %Workspace{} = w ->
-        if Workspace.member?(w, actor),
+      %Space{} = w ->
+        if Space.member?(w, actor),
           do: {:ok, w},
           else: {:error, not_on_roster()}
 
@@ -215,7 +215,7 @@ defmodule Oneiroi.Seshat.Workspace.Core do
   @doc false
   # The house's workspace by its household's id, for the platform's own
   # calls (a wake, a turn, a sweep) that act for no member.
-  defdelegate house(workspace), to: Workspace
+  defdelegate house(workspace), to: Space
 
   @doc false
   # The house's id for the member (a thin wrapper over `workspace/2`).
@@ -236,23 +236,23 @@ defmodule Oneiroi.Seshat.Workspace.Core do
   @doc false
   # Posts, replies and reacts require effective write (seshat#172).
   # Voting has its own switch (seshat#69).
-  def may_post(%Actor{kind: :resident}, %Workspace{}), do: :ok
+  def may_post(%Actor{kind: :resident}, %Space{}), do: :ok
 
-  def may_post(%Actor{kind: :witness}, %Workspace{} = w) do
-    if not Workspace.runs?(w, :ballots) or
+  def may_post(%Actor{kind: :witness}, %Space{} = w) do
+    if not Space.runs?(w, :ballots) or
          Gaia.household_shape(w.household_id).witnesses_post,
        do: :ok,
        else:
          {:error, Error.new(:seshat_household_residents_write, :seshat_household_witness_writes)}
   end
 
-  def may_post(%Actor{}, %Workspace{}),
+  def may_post(%Actor{}, %Space{}),
     do: {:error, Error.new(:seshat_household_residents_write, :seshat_household_actor_writes)}
 
   @doc false
   # The commit's author: a resident by its name, a witness by whose
   # witness it is (gaia#27), never an email.
-  def author(%Workspace{} = w, %Actor{kind: :resident, id: id} = actor) do
+  def author(%Space{} = w, %Actor{kind: :resident, id: id} = actor) do
     slug =
       case AgathosDaimon.fetch(id) do
         {:ok, r} -> r.slug
@@ -260,18 +260,18 @@ defmodule Oneiroi.Seshat.Workspace.Core do
       end
 
     %{
-      name: Workspace.member_name(w, actor) || slug,
+      name: Space.member_name(w, actor) || slug,
       email: "#{slug}@residents.oneiroi.invalid"
     }
   end
 
-  def author(%Workspace{} = w, %Actor{kind: :witness, id: id} = actor),
+  def author(%Space{} = w, %Actor{kind: :witness, id: id} = actor),
     do: %{
-      name: Workspace.member_name(w, actor) || "a witness",
+      name: Space.member_name(w, actor) || "a witness",
       email: "#{id}@witnesses.oneiroi.invalid"
     }
 
-  def author(%Workspace{}, %Actor{}), do: @platform
+  def author(%Space{}, %Actor{}), do: @platform
 
   # ---- provisioning (sima-qian#51, seshat#59, seshat#165) ----
 
@@ -319,10 +319,10 @@ defmodule Oneiroi.Seshat.Workspace.Core do
     end)
   end
 
-  defp provisions(_view, %Workspace{kind: :succession, state: state}) when state != "open",
+  defp provisions(_view, %Space{kind: :succession, state: state}) when state != "open",
     do: []
 
-  defp provisions(view, %Workspace{kind: :succession} = w),
+  defp provisions(view, %Space{kind: :succession} = w),
     do: descriptor(view, Kinds.named("thread")) ++ render_workspace(view, w)
 
   defp provisions(view, w),
@@ -364,7 +364,7 @@ defmodule Oneiroi.Seshat.Workspace.Core do
   # A succession's WORKSPACE.md (seshat#114), in CONTRACT.md's place: whose
   # succession it is, which, a dry run or real, and its roster, rendered
   # again whenever the roster has changed.
-  def render_workspace(view, %Workspace{} = w) do
+  def render_workspace(view, %Space{} = w) do
     body = workspace_text(w)
 
     if Files.file(view, @workspace) == body,
@@ -373,7 +373,7 @@ defmodule Oneiroi.Seshat.Workspace.Core do
   end
 
   defp workspace_text(w) do
-    her = Workspace.name_of(w, w.resident_id) || "her"
+    her = Space.name_of(w, w.resident_id) || "her"
 
     run =
       if w.dry_run,
@@ -403,7 +403,7 @@ defmodule Oneiroi.Seshat.Workspace.Core do
   end
 
   @doc false
-  def render_contract(view, %Workspace{} = w) do
+  def render_contract(view, %Space{} = w) do
     body = contract_text(Gaia.household_contract(w.household_id))
 
     if Files.file(view, @contract) == body,
@@ -474,7 +474,7 @@ defmodule Oneiroi.Seshat.Workspace.Core do
     "## Members\n\n" <> lines
   end
 
-  defp commit_message(%Workspace{kind: :succession}),
+  defp commit_message(%Space{kind: :succession}),
     do: "Workspace: the shelf's kinds and its roster"
 
   defp commit_message(_w), do: "Household: the shelf's kinds and its contract"

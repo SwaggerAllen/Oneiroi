@@ -9,12 +9,12 @@ defmodule Oneiroi.Seshat.MemoryReports.MemoryReportSweepWorker do
   """
   use Oneiroi.Worker, queue: :seshat_memory_reports, unique: [period: 60]
 
-  alias Oneiroi.Seshat.MemoryReports
+  alias Oneiroi.Seshat.MemoryReports.Service
 
   # `grace_seconds`, when given, is how old a filing must be before the
   # sweep sends for it; a filing under way sends its own.
   def run(args) do
-    _sent = MemoryReports.recover(Map.get(args, "grace_seconds", 60))
+    _sent = Service.recover(Map.get(args, "grace_seconds", 60))
     :ok
   end
 end

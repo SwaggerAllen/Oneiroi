@@ -9,7 +9,6 @@ defmodule Oneiroi.Brain.Plugins.Plugins do
   alias Oneiroi.Brain.Toolkit.Spec
 
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.Library.Palette
 
   import Oneiroi.Brain.Toolkit
 
@@ -158,11 +157,11 @@ defmodule Oneiroi.Brain.Plugins.Plugins do
            turn.resident
          ) do
       {:ok, n, %{checks: checks}} ->
-        "Proposed as theme proposal ##{n}; your witness accepts or declines it, and nothing changes until then. The checks: #{Palette.report(checks)}."
+        "Proposed as theme proposal ##{n}; your witness accepts or declines it, and nothing changes until then. The checks: #{Seshat.palette_report(checks)}."
 
       {:error, %{kind: :seshat_theme_unreadable, details: details}} ->
         not_done() <>
-          "those seeds would be hard to read, so nothing was filed. The checks: #{Palette.report(Keyword.get(details, :checks, []))}."
+          "those seeds would be hard to read, so nothing was filed. The checks: #{Seshat.palette_report(Keyword.get(details, :checks, []))}."
 
       other ->
         other

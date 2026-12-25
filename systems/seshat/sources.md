@@ -37,6 +37,6 @@ The oracle's records (`seshat_oracle`), research (`seshat_research`), digests (`
 
 ## Depends on
 
-Boundary deps, as `lib/oneiroi/seshat/sources.ex` declares them: agathos-daimon, kumbukumbu, sima-qian, seshat, seshat/citations, seshat/library.
+Boundary deps, as `lib/oneiroi/seshat/sources.ex` declares them: agathos-daimon, kumbukumbu, sima-qian, seshat, seshat/citations, seshat/library, seshat/tables.
 
-A nested boundary inside `lib/oneiroi/seshat.ex`'s (plan 3.7); `seshat` is that parent, for its kernel: the store, events, commands and router, the kinds registry, the memory annotations and the sheet. `seshat/citations` is called here at its writes and reads, and this part implements citations' `SourcesPort` for what citations reads of it.
+A nested boundary inside `lib/oneiroi/seshat.ex`'s (plan 3.7); `seshat` is that parent, for what every subsystem shares and no one owns: the events, the commands and the store's schemas. Each `seshat/<name>` named here is called through its facade. `seshat/citations` is called here at its writes and reads, and this part implements citations' `SourcesPort` for what citations reads of it.

@@ -13,11 +13,10 @@ defmodule Oneiroi.Brain.NeedsYou.Documents do
 
   alias Oneiroi.Brain.NeedsYou.Entry
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.Kinds
 
   @impl true
   def stages do
-    flows = for k <- Kinds.all(), flow = Kinds.approval(k), do: flow
+    flows = for k <- Seshat.kinds_all(), flow = Seshat.kind_approval(k), do: flow
 
     [%{kind: "piece_to_review", screen: "inbox"} | publish_stage(flows)]
     |> then(&if(flows == [], do: [], else: &1))
