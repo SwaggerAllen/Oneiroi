@@ -33,7 +33,7 @@ defmodule Oneiroi.Sunna.QueueRestream do
   touched after the deploy (`ensure/1`), so no move waits for an
   operator; `all/1` runs it over every household that has a queue, for
   an operator who would rather move them all at once and see the report
-  (systems/sunna.md, #126).
+  (systems/sunna/queue.md, sunna#126).
   """
 
   alias Commanded.Event.Upcaster

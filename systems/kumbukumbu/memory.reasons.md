@@ -1,0 +1,177 @@
+# kumbukumbu/memory: reasons
+
+## kumbukumbu#10
+Identity files carry what the resident says it is and memory what happened; the habit between them is what evaporates when the chat model changes. Two scores because pins are decisions and weights are measurements, and blending them hides a tic behind a value.
+
+## kumbukumbu#12
+A second edge table would be a second copy of the project view; taggings already join every record kind.
+
+## kumbukumbu#19
+Spec §3.1 draws memory within the resident's stream and spec §3.3 wants
+`lily:bookmark/42` to survive a rebuild. One aggregate per stream means
+the resident aggregate would have to execute bookmark commands for
+another system; minting the number there and writing the stream here
+keeps both facts, and is what `mint_id` was written for.
+
+## kumbukumbu#21
+Spec §6.3: "the witness never edits them", "only the witness decides the
+set", "the witness pins, and may propose a bookmark, but does not author
+one". A role check in a client is a check the MCP tool table would not
+have; the actor's kind is on every command already.
+
+## kumbukumbu#22
+A span in instants would split a turn whose reply came a minute later,
+and under the suite's fixed clock every message shares one instant. The
+brain cannot wait for its own capture to bookmark: the anchor is the
+turn it is in, which is captured when the turn ends.
+
+## kumbukumbu#24
+Spec §6.17 (P38): "habits and becomings are not memories... the
+behavior system was largely a port of the memory system" (the author).
+The move pays that debt; the reasons for the rules themselves are in
+`systems/ethos.reasons.md`.
+
+## kumbukumbu#25
+Spec §6.17's load question: the character layer is retrieved in a lane
+of its own, never pooled with memory's scoring.
+
+## kumbukumbu#32
+Spec §6.17 (P39): "a moment or bookmark is tagged by the tree node it
+evidences (a soul line, a habit, a seed) rather than by a label, so
+there is no person-vocabulary to explode into duplicates and none the
+witness controls; the resident's own tree is the vocabulary. A pin is
+leaf-evidence of a soul line, and which line it evidences is the pin's
+tag. The closed tag set stays for work and project labels." The tag is
+the citation and not a second row because two records of one relation
+drift (ethos#3's "a kind that cites cannot vote" is the same worry
+from the other side); the port because ethos#13 fixes the direction
+and the cycles gate holds it. Shape alone on `evidences` because this
+system cannot see the lines (kumbukumbu#27's rule for the other systems' rows).
+
+## kumbukumbu#33
+Spec §6.13 (P8): "the resident-authored kinds counted by register,
+tagged at write time with no model call". The proposal: "behavior, not
+judged after"; Max: "the difference between a memory system and a
+slow character assassination carried out entirely with true
+sentences". At write time by the resident so that the tag is part of
+the record and not a later reading of it, which would be a judgement
+the resident never made.
+
+## kumbukumbu#30
+Spec §6.3: "a correction is an event naming who made it and why,
+visible to both parties; a stance is revised only with the resident's
+agreement; a fact is corrected by either. The witness never rewrites
+the resident's words in a bookmark; revision adds, it does not
+overwrite." F13: "every edit logged for both".
+
+## kumbukumbu#51
+The weight is a judgement of what mattered, which only the one who
+lived it can make, so it is hers as the bookmark's line is. The status
+is separate from the line because the line is what the moment was and
+never changes, while where it stands does: an application is sent,
+then submitted, then answered. Keeping the status on the bookmark and
+dated means the timeline shows the newest word she gave it, with its
+date, rather than a state copied by hand that goes stale silently.
+
+## kumbukumbu#62
+A bookmark is the resident's words about a moment, and a moment in a
+session kumbukumbu#28 keeps to her is still that session: its line paraphrases
+what was said, its summary more so, and its span is the transcript
+itself. kumbukumbu#59 drew this line for search alone, so the list, the page,
+the detail and the index kept returning the words the transcript route
+refused, and `GET …/bookmarks/:n` returned the span's messages outright.
+Marking rather than hiding keeps what is not words: he can see that
+something mattered to her on a day, and pin it, without reading what;
+a bookmark that silently vanished would make the numbers skip and the
+pins disappear for no stated reason. The lock is read from the session
+at each read, not stamped on the bookmark, so sharing lifts it with no
+second event to keep in step. Her reads are untouched because the rule
+is about the witness, not about the record. The link fields stay
+because every route behind them already refuses or shows only what
+the locked row shows; withholding them would buy nothing and would
+stop the client marking where the moment is. The scene pass, the
+preview and the citation label are recorded as gaps rather than
+changed here: the scene pass writes her own document, the preview's
+full text is the author's standing default, and each wants its own
+decision.
+
+## kumbukumbu#63
+Once she answered, the proposal and her note became unreadable to the
+person they were addressed to: the route listed open ones only, so a
+decline's reason was written for him and shown to no one. Every fact
+the answer needs was already projected, so this is a read, not a new
+event. The default stays the open array because two clients count its
+length as what is waiting on her.
+
+## kumbukumbu#27
+Spec §6.3: "a tagging names a tag and a target (bookmark, position,
+prediction, conversation, journal entry, research task, document,
+date, figure, behaviour)". Checking another system's rows from here is
+a dependency on every system that has rows, which is the cycle the
+cycles gate refuses.
+
+## kumbukumbu#99
+The records views are where a past moment is found; sending him to the
+chat to scroll for it, or to the chat's tools to name its domain, split
+one act across two screens. One picker keeps the declared-only rule in
+one place.
+
+## kumbukumbu#127
+Eleven kinds were written into the aggregate and three into the route
+and the service edge, and nothing said which was meant; the witness
+ruled the eleven, and that the table, not a hand list, is the source,
+so the next kind (and the graph language after it) reads one place.
+The owners of most of those rows read memory, so asking them directly
+would be a dependency cycle; a port answered by the library, which
+already resolves every one of them for a citation, keeps one answer to
+"does this row exist" for a citation and a tag alike.
+
+## kumbukumbu#128
+Janus kept its own lists of record kinds (which are raw, which are rows C0 refuses, which are rendered by number), so a kind added to the table reached tags, citations and classification but not C0, which would read it as curated and try it as a file without anyone deciding so. Putting C0's two questions on the table as columns keeps one place where a kind is described. The three rows that are not rows of any system (a scene day, a house thread, the memory originals) are on it because C0's lists named them; marking them for C0 alone, with every other column false, keeps the lists the other systems read exactly as they were.
+
+## kumbukumbu#147
+A bookmark already corrects by revision beside its words, which is the annotation a record of a moment needs, so the door uses it rather than a second mechanism. A fact the witness revised at once on her bookmark would be his correction landing on her record without her, which seshat#137 rules out for every record of hers.
+
+## kumbukumbu#203
+
+A noun that matters had nowhere to live but scattered mentions, so it could not be gathered, corrected or cited as one thing. Keeping the document her model, never the thing's own account, keeps it a way of finding and revising what she has noticed rather than a verdict on what a person or thing is. Kinds by her proposal and his decision reuse the gate the house already trusts for tags, and aliases are where identity leaks first, so each carries its own domain.
+
+## kumbukumbu#204
+
+The choice between a full portrait and nothing left a passing mention without a cheap home. A placeholder that grows in place keeps every citation already made. Offering growth by distinct days carries the portraits' earned-by-recurrence rule, while her own decision to grow is never blocked. Retirement keeps history and citations because the record is hers and the repository's history guarantees what was written; erasure crosses those guarantees and the agreement, so it is not decided here.
+
+## kumbukumbu#205
+
+A fact with no source cannot be checked or corrected, so the refusal is at the write. Two dates keep when something was true apart from when it was noted. Inferences are often the most useful thing she knows; marking them keeps them from passing as what was said, as portraits already keep behaviour apart from evaluation.
+
+## kumbukumbu#206
+
+A model of a person or thing is a history, not a definition: correcting by supersession keeps what was believed and when, and letting contradictions stand shows uncertainty honestly instead of forcing a verdict.
+
+## kumbukumbu#207
+
+A document's privacy decided as a whole either hides everything for one private fact or exposes everything for one public one. The structure around the observations reveals as much as their contents: a first-seen line, a history event or a backlink can name a private source or person. A gap, a count or a withheld marker is itself a disclosure that something exists, so the only safe shape is absence with one label for every reader. A fact cannot reach an audience its source could not, so a domain narrows and never widens.
+
+## kumbukumbu#208
+
+Two documents turn out to be one thing often, and a merge that drops history or that one side's audience could read through would make merging unsafe to use. Giving identity the narrowest domain of the two sides' names means a merge teaches no reader that two names are one person. Only she merges, because a wrong merge is exactly the loss this rule forbids, and a split is its undo.
+
+## kumbukumbu#209
+
+A summary is interpretation; citing its observations and labelling it as her current reading keeps it from rewriting the evidence it rests on.
+
+## kumbukumbu#210
+
+Citation already connects records across the memory, and a typed relation would be a second vocabulary before any retrieval needs it. A link shown with its endpoint blanked tells the reader that something was cited and invites guessing, so the observation is absent whole, and she can still reach a wider audience by recording the fact without the link.
+
+## kumbukumbu#211
+
+Nouns come up in every kind of turn, and making her wait for housekeeping loses them. A pass names itself so its work is never mistaken for hers. Noun documents are her model, as portraits are, and his word already reaches them as a cited source.
+
+## kumbukumbu#212
+
+Noun documents are memory and are held to the same check as every memory surface: why something came back, correcting it, seeing how a report was handled and whether it mattered. One shared door keeps nouns from becoming the special case with a second door that would later need migrating. The shared readback shows whether feedback affected noun retrieval.
+
+## kumbukumbu#213
+
+Two systems for people would split the graph exactly where duplicates are most costly. Migrating every portrait, with sources kept and citations still resolving, keeps every earlier record of a person reachable under the new kind.
