@@ -588,6 +588,10 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
 
   defp merge_routes(_, _), do: 0
 
+  # A failure answering a sealed letter keeps its seal (kumbukumbu#258).
+  defp failure_sealed?(%{sealed: [_ | _]}), do: true
+  defp failure_sealed?(_e), do: false
+
   # Tool receipts can precede capture. Rebuild just the affected totals
   # from their original grains inside the same projection transaction.
   defp seal_retrieval(repo, %{sealed: [_ | _]} = e) do
@@ -818,19 +822,27 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
           reason: e.reason,
           surface_kind: e.surface_kind,
           feedback_settlement: is_map(e.retrieval),
+          sealed: failure_sealed?(e),
           failed_at: e.at
         }
       end,
-      on_conflict: [
-        set: [
-          reason: e.reason,
-          surface_kind: e.surface_kind,
-          feedback_settlement: is_map(e.retrieval),
-          failed_at: e.at,
-          resolved_at: nil,
-          how: nil
-        ]
-      ],
+      # A later failure of the same turn recorded without the seal (the
+      # feedback settlement's, say) never clears it (kumbukumbu#258).
+      on_conflict:
+        from(f in CaptureFailure,
+          where: f.resident_id == ^e.resident_id and f.turn_ref == ^e.turn_ref,
+          update: [
+            set: [
+              reason: ^e.reason,
+              surface_kind: ^e.surface_kind,
+              feedback_settlement: ^is_map(e.retrieval),
+              failed_at: ^e.at,
+              resolved_at: nil,
+              how: nil,
+              sealed: fragment("? OR EXCLUDED.sealed", f.sealed)
+            ]
+          ]
+        ),
       conflict_target: [:resident_id, :turn_ref]
     )
   end)

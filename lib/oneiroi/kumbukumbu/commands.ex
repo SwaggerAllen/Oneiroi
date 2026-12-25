@@ -233,7 +233,16 @@ defmodule Oneiroi.Kumbukumbu.Commands do
 
   defmodule FailCapture do
     use Oneiroi.Command,
-      fields: [:id, :resident_id, :session_key, :turn_ref, :reason, :surface_kind, :retrieval]
+      fields: [
+        :id,
+        :resident_id,
+        :session_key,
+        :turn_ref,
+        :reason,
+        :surface_kind,
+        :retrieval,
+        :sealed
+      ]
   end
 
   defmodule ResolveCaptureFailure do

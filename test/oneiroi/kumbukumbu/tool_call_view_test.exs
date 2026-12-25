@@ -293,6 +293,12 @@ defmodule Oneiroi.Kumbukumbu.ToolCallViewTest do
     for c <- [old, kit], side <- [c.emitted, c.received] do
       assert side.recorded or is_binary(side.why)
     end
+
+    # One full stop, whether or not the reason ends in one.
+    for words <- [old.comparison.words, ToolCallView.compare(%{text: "{}"}, nil, :platform).words] do
+      assert String.ends_with?(words, ".")
+      refute words =~ ".."
+    end
   end
 
   test "example 12 a sealed turn: no arguments, schema, result or count for him; she reads every call uncut",

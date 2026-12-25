@@ -95,12 +95,15 @@ defmodule Oneiroi.Kumbukumbu.ToolCalls do
         end)
       )
 
-  defp session({:account, _id} = scope, rid, key) do
-    case Scope.run(scope, fn -> Store.session(key) end) do
-      %Session{resident_id: ^rid} = session -> {:ok, session}
-      _other -> :not_found
-    end
-  end
+  # By her id and the key, since a rebuilt copy beside its source holds
+  # the same keys.
+  defp session({:account, _id} = scope, rid, key),
+    do:
+      found(
+        Scope.run(scope, fn ->
+          Repo.one(from(s in Session, where: s.resident_id == ^rid and s.key == ^key))
+        end)
+      )
 
   defp session(_reader, _rid, _key), do: :not_found
 
@@ -112,10 +115,14 @@ defmodule Oneiroi.Kumbukumbu.ToolCalls do
   defp open_to(_witness, %{private: true, shared: false}, _rid, _ref),
     do: {:closed, :private, @private}
 
+  # Sealed by a message of the turn, or by its failure when it failed
+  # with none, its calls kept, missing or never run.
   defp open_to(_witness, _session, rid, turn_ref) do
-    if Scope.resident(rid, fn -> Store.turn_sealed?(turn_ref) end),
-      do: {:closed, :sealed, @sealed},
-      else: :ok
+    if Scope.resident(rid, fn ->
+         Store.turn_sealed?(turn_ref) or Store.failure_sealed?(turn_ref)
+       end),
+       do: {:closed, :sealed, @sealed},
+       else: :ok
   end
 
   defp gather(_reader, rid, session, turn_ref) do

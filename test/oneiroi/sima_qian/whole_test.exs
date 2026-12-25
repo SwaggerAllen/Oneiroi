@@ -14,9 +14,11 @@ defmodule Oneiroi.SimaQian.WholeTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain
   alias Oneiroi.Brain.Plugins.Index
   alias Oneiroi.Brain.Recall
   alias Oneiroi.Brain.RecallInventory
+  alias Oneiroi.Brain.Turn
   alias Oneiroi.Brain.Uses
   alias Oneiroi.Ethos
   alias Oneiroi.Eunomia
@@ -252,6 +254,42 @@ defmodule Oneiroi.SimaQian.WholeTest do
     # stream carries every card and its trace (eunomia#9, #31), and its
     # events' own `export: false` must not be the only thing keeping them.
     assert "regression" in excluded
+  end
+
+  # kumbukumbu#258: a sealed turn that failed has no message to carry
+  # its seal; its failure does, and a rebuild keeps it.
+  test "a failed sealed turn stays sealed to the witness after a rebuild", ctx do
+    id = ctx.r.id
+    {:ok, key} = Kumbukumbu.main_session(id, ctx.a.id, ctx.actor)
+    Model.script(fn _request -> {:error, {:transport, :closed}} end)
+
+    {:error, _} =
+      Turn.run(id, key, "a sealed letter's wake", Actor.platform(),
+        as: :note,
+        sealed: ["resident:#{id}"],
+        turn_ref: "t-sealed-failed"
+      )
+
+    sealed = %{state: :sealed, message: "This turn is sealed."}
+    assert {:ok, ^sealed} = Brain.tool_calls({:account, ctx.a.id}, id, "t-sealed-failed")
+
+    :ok = SimaQian.set_remote(id, ctx.bare, nil, ctx.actor)
+    Clock.Fake.advance(120)
+    {:ok, _} = SimaQian.backup(id, ctx.actor)
+
+    assert {:ok, %{id: copy}} =
+             SimaQian.rebuild(ctx.bare, ctx.b.id, Actor.new(:witness, ctx.b.id))
+
+    on_exit(fn -> File.rm_rf!(Backup.dir(copy)) end)
+
+    # Read by the copy's own witness, whoever the rebuild keyed it to.
+    [%{account_id: witness}] = Kumbukumbu.failures({:resident, copy})
+
+    assert {:ok, ^sealed} =
+             Brain.tool_calls({:account, witness}, copy, "t-sealed-failed")
+
+    assert {:ok, %{state: :open}} =
+             Brain.tool_calls({:resident, copy}, copy, "t-sealed-failed")
   end
 
   @tag :export_recall

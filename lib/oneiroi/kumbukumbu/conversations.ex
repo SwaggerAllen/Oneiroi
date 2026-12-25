@@ -775,7 +775,10 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       turn_ref: turn_ref,
       reason: reason,
       surface_kind: Keyword.get(opts, :surface_kind),
-      retrieval: Keyword.get(opts, :retrieval)
+      retrieval: Keyword.get(opts, :retrieval),
+      # The sealed letter's parties, when the failed turn answered one
+      # (kumbukumbu#258): the failure keeps the seal its messages would.
+      sealed: Keyword.get(opts, :sealed)
     }
 
     with {:ok, _} <- Router.dispatch_sited(command), do: :ok

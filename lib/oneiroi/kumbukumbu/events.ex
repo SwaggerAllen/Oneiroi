@@ -534,10 +534,23 @@ defmodule Oneiroi.Kumbukumbu.Events do
     # whole, with the reason and nothing of the transcript. A turn
     # already delivered can also owe settlement; its pending retrieval
     # inputs stay in this stream so retry never needs to rerun the turn.
+    # Version 4 adds `sealed` (kumbukumbu#258): the parties of the sealed
+    # letter the failed turn answered, as `TurnCaptured` carries them, so
+    # a failed sealed turn stays sealed with no message of its own; nil
+    # on every other failure and on every earlier version.
     use Oneiroi.Event,
-      version: 3,
-      fields: [:id, :resident_id, :session_key, :turn_ref, :reason, :surface_kind, :retrieval],
-      added: [:surface_kind, :retrieval]
+      version: 4,
+      fields: [
+        :id,
+        :resident_id,
+        :session_key,
+        :turn_ref,
+        :reason,
+        :surface_kind,
+        :retrieval,
+        :sealed
+      ],
+      added: [:surface_kind, :retrieval, :sealed]
   end
 
   defmodule CaptureFailureResolved do

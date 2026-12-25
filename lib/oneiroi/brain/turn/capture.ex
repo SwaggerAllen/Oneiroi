@@ -138,7 +138,10 @@ defmodule Oneiroi.Brain.Turn.Capture do
       turn.turn_ref,
       reason,
       turn.resident,
-      surface_kind: surface_name(turn)
+      surface_kind: surface_name(turn),
+      # A failed sealed turn has no message to carry its seal; the failure
+      # carries it (kumbukumbu#258).
+      sealed: turn.sealed
     )
 
     Live.broadcast(turn.resident_id, turn.session_key, {:failed, turn.turn_ref, reason})

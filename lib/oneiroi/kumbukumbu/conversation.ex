@@ -523,7 +523,8 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
       turn_ref: c.turn_ref,
       reason: c.reason,
       surface_kind: c.surface_kind,
-      retrieval: c.retrieval
+      retrieval: c.retrieval,
+      sealed: c.sealed
     }
   end
 

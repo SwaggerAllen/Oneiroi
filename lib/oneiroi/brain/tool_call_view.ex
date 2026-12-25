@@ -268,7 +268,7 @@ defmodule Oneiroi.Brain.ToolCallView do
   defp cannot(why),
     do: %{
       verdict: :cannot_compare,
-      words: "Cannot compare: #{why}.",
+      words: "Cannot compare: #{String.trim_trailing(why, ".")}.",
       removed_turn: false,
       added: [],
       missing: [],
