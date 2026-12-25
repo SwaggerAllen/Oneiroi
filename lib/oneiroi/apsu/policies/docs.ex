@@ -672,7 +672,6 @@ defmodule Oneiroi.Apsu.Policies.Docs do
   # land under the rule they were written to.
   @floors %{
     "janus" => 154,
-    "kumbukumbu" => 235,
     "seshat" => 194,
     "sunna" => 268
   }
