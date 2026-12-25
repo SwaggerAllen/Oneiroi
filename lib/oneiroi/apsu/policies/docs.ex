@@ -669,16 +669,11 @@ defmodule Oneiroi.Apsu.Policies.Docs do
   # Raised past the numbers the open transfers #379 and #380 take, so they
   # land under the rule they were written to.
   @floors %{
-    "agathos-daimon" => 75,
-    "apsu" => 76,
     "brain" => 225,
-    "client" => 39,
     "daedalus" => 13,
-    "dioscuri" => 22,
     "enki" => 7,
     "ethos" => 30,
     "eunomia" => 36,
-    "gaia" => 84,
     "glitnir" => 12,
     "huginn-muninn" => 21,
     "janus" => 154,
@@ -687,10 +682,8 @@ defmodule Oneiroi.Apsu.Policies.Docs do
     "nisaba" => 32,
     "proteus" => 21,
     "seshat" => 194,
-    "sima-qian" => 97,
     "sunna" => 268,
-    "truss" => 13,
-    "xenia" => 25
+    "truss" => 13
   }
 
   @doc "The pointer rule's per-system floors (apsu#77)."
