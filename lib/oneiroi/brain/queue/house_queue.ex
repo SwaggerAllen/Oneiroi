@@ -704,8 +704,8 @@ defmodule Oneiroi.Brain.Queue.HouseQueue do
   defp copy_commit(household_id, copy) do
     log =
       case space(household_id) do
-        :house -> SimaQian.household_log(household_id, copy, 1)
-        {:succession, id} -> SimaQian.workspace_log(id, copy, 1)
+        :house -> SimaQian.repo_log({:household, household_id}, copy, 1)
+        {:succession, id} -> SimaQian.repo_log({:workspace, id}, copy, 1)
       end
 
     case log do
@@ -735,8 +735,10 @@ defmodule Oneiroi.Brain.Queue.HouseQueue do
   defp same_file?(_resident_id, _path, nil, _head), do: false
 
   defp same_file?(resident_id, path, claimed, head) do
-    at_claim = SimaQian.repository_text_at(resident_id, path, claimed)
-    is_binary(at_claim) and at_claim == SimaQian.repository_text_at(resident_id, path, head)
+    at_claim = SimaQian.repo_text_at({:resident, resident_id}, claimed, path)
+
+    is_binary(at_claim) and
+      at_claim == SimaQian.repo_text_at({:resident, resident_id}, head, path)
   end
 
   defp short(sha), do: String.slice(to_string(sha), 0, 12)

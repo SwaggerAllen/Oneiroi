@@ -254,7 +254,13 @@ defmodule Oneiroi.Seshat.NounsTest do
 
   test "15 migration keeps portrait claims, census status and citation", c do
     for {p, s} <- [{"INDEX", "Marta 2025-02-01 active"}, {"Marta", "# Marta\nMet by the bridge"}] do
-      {:ok, _} = SimaQian.repository_put(c.id, "portraits/#{p}.md", s, "portrait", c.actor)
+      {:ok, _} =
+        SimaQian.repo_write(
+          {:resident, c.id},
+          [{:put, "portraits/#{p}.md", s, :any}],
+          "portrait",
+          SimaQian.repo_author(c.actor)
+        )
     end
 
     assert {:ok, %{content: body}} = follow(c, "portraits/Marta")
@@ -287,7 +293,7 @@ defmodule Oneiroi.Seshat.NounsTest do
     m = make(c, "M.")
     merge(c, n, m)
     write(c, "retire", %{"noun" => n})
-    body = SimaQian.repository_text(c.id, String.replace(n, "noun/", "nouns/") <> ".json")
+    body = SimaQian.repo_text({:resident, c.id}, String.replace(n, "noun/", "nouns/") <> ".json")
     for word <- ~w(Marta M. merge retire actor), do: assert(body =~ word)
   end
 
