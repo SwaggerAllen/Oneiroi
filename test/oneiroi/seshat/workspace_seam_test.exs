@@ -10,15 +10,16 @@ defmodule Oneiroi.Seshat.WorkspaceSeamTest do
   alias Oneiroi.Actor
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
-  alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Workspace
+  alias Oneiroi.Seshat.Workspace.Core
+  alias Oneiroi.Seshat.Workspace.Space
 
   test "the house: its household's repository, members, name, citation prefix and audience" do
     account = Fixtures.account!()
     witness = Actor.new(:witness, account.id)
     household = Gaia.household_id(account.id)
 
-    assert {:ok, %Workspace{} = w} = Core.workspace(witness)
+    assert {:ok, %Space{} = w} = Core.workspace(witness)
 
     assert %{
              kind: :household,

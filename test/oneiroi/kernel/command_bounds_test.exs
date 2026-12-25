@@ -8,8 +8,8 @@ defmodule Oneiroi.CommandBoundsTest do
   alias Oneiroi.Actor
   alias Oneiroi.Commanded.Middleware.Actor, as: Middleware
   alias Oneiroi.Gaia.Commands.IssueToken
-  alias Oneiroi.Kumbukumbu.MemoryCommands.AddBookmark
-  alias Oneiroi.Kumbukumbu.MemoryCommands.CreateTag
+  alias Oneiroi.Kumbukumbu.MemoryStream.Commands.AddBookmark
+  alias Oneiroi.Kumbukumbu.MemoryStream.Commands.CreateTag
 
   defmodule Labelled do
     use Oneiroi.Command, fields: [:key, :label, :words], bounds: [key: 8, label: 12]

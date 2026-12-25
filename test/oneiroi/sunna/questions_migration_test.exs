@@ -16,10 +16,10 @@ defmodule Oneiroi.Sunna.QuestionsMigrationTest do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.QueueGuidance
-  alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.Queues
-  alias Oneiroi.Sunna.QueueStore, as: S
+  alias Oneiroi.Sunna.Queue.Reads
+  alias Oneiroi.Sunna.Queue.Service
+  alias Oneiroi.Sunna.Store.Queue, as: S
+  alias Oneiroi.Sunna.Work.QueueGuidance
 
   @migration "priv/repo/migrations/20261210000100_sunna_queue_question.exs"
 
@@ -37,13 +37,13 @@ defmodule Oneiroi.Sunna.QuestionsMigrationTest do
   end
 
   defp open(ctx, layers) do
-    case Queues.open_project(ctx.h, %{slug: "m", name: "M"}, ctx.andrew) do
+    case Service.open_project(ctx.h, %{slug: "m", name: "M"}, ctx.andrew) do
       :ok -> :ok
       {:error, %{kind: :sunna_queue_project_exists}} -> :ok
     end
 
     {:ok, n} =
-      Queues.open_task(
+      Service.open_task(
         ctx.h,
         %{
           project: "m",
@@ -60,8 +60,8 @@ defmodule Oneiroi.Sunna.QuestionsMigrationTest do
 
   defp step(name, type, assignee), do: %{name: name, type: type, assignee: assignee}
 
-  defp q(ctx, n, ref), do: QueueReads.question(ctx.h, n, ref)
-  defp acts(ctx, n), do: ctx.h |> QueueReads.task(n) |> Map.fetch!(:layers) |> List.flatten()
+  defp q(ctx, n, ref), do: Reads.question(ctx.h, n, ref)
+  defp acts(ctx, n), do: ctx.h |> Reads.task(n) |> Map.fetch!(:layers) |> List.flatten()
 
   # Events appended to the task's stream as the question activity wrote
   # them, before sunna#197.
@@ -138,11 +138,11 @@ defmodule Oneiroi.Sunna.QuestionsMigrationTest do
     await(ctx, n, "#{six}/q1", "answered")
 
     for id <- [five, six] do
-      :ok = Queues.take(ctx.h, n, id, ctx.lily)
-      :ok = Queues.finish(ctx.h, n, id, %{note: "done"}, ctx.lily)
+      :ok = Service.take(ctx.h, n, id, ctx.lily)
+      :ok = Service.finish(ctx.h, n, id, %{note: "done"}, ctx.lily)
     end
 
-    :ok = Queues.take(ctx.h, n, eight, ctx.lily)
+    :ok = Service.take(ctx.h, n, eight, ctx.lily)
 
     append(
       ctx,
@@ -154,7 +154,7 @@ defmodule Oneiroi.Sunna.QuestionsMigrationTest do
     )
 
     await(ctx, n, "#{eight}/q5", "answered")
-    :ok = Queues.finish(ctx.h, n, eight, %{note: "built, as #{n}.9 settled"}, ctx.lily)
+    :ok = Service.finish(ctx.h, n, eight, %{note: "built, as #{n}.9 settled"}, ctx.lily)
 
     # The refusal recorded before sunna#195 returned the answered question
     # with its step; then it was skipped, "already answered".
@@ -216,7 +216,7 @@ defmodule Oneiroi.Sunna.QuestionsMigrationTest do
 
     # A finish naming the old id is refused by name, saying queue_answer.
     assert {:error, %{site: :sunna_queue_move_on_question} = e} =
-             Queues.finish(ctx.h, t.n, "#{t.n}.9", %{note: "(a)"}, ctx.andrew)
+             Service.finish(ctx.h, t.n, "#{t.n}.9", %{note: "(a)"}, ctx.andrew)
 
     assert e.details[:named] =~ "queue_answer"
     assert e.details[:named] =~ "#{t.eight}/q3"
@@ -239,8 +239,8 @@ defmodule Oneiroi.Sunna.QuestionsMigrationTest do
     )
 
     await(ctx, n, "#{five}/q1", "answered")
-    :ok = Queues.take(ctx.h, n, five, ctx.lily)
-    :ok = Queues.finish(ctx.h, n, five, %{note: "as #{n}.2 settled"}, ctx.lily)
+    :ok = Service.take(ctx.h, n, five, ctx.lily)
+    :ok = Service.finish(ctx.h, n, five, %{note: "as #{n}.2 settled"}, ctx.lily)
 
     a_andrew = ctx.a_andrew
 
@@ -248,7 +248,7 @@ defmodule Oneiroi.Sunna.QuestionsMigrationTest do
              q(ctx, n, "#{five}/q1")
 
     [%{note: note}] =
-      Enum.filter(QueueReads.task(ctx.h, n).history, &(&1.act_id == five and &1.what == "done"))
+      Enum.filter(Reads.task(ctx.h, n).history, &(&1.act_id == five and &1.what == "done"))
 
     [_, cited] = Regex.run(~r/as (\S+) settled/, note)
     assert %{citation: cit} = q(ctx, n, cited)
@@ -265,7 +265,7 @@ defmodule Oneiroi.Sunna.QuestionsMigrationTest do
       [%{id: t.review}, step("Another", "notes", ctx.a_lily)]
     ]
 
-    :ok = Queues.edit_layers(ctx.h, t.n, layers, "One more step.", ctx.andrew)
+    :ok = Service.edit_layers(ctx.h, t.n, layers, "One more step.", ctx.andrew)
 
     assert %{act_id: id} = Enum.find(acts(ctx, t.n), &(&1.name == "Another"))
     assert id == "#{t.n}.12"
@@ -274,7 +274,7 @@ defmodule Oneiroi.Sunna.QuestionsMigrationTest do
 
   test "example 16: Work → Questions lists the migrated questions, and none as skipped", ctx do
     t = fifty(ctx)
-    listed = QueueReads.questions(ctx.h, %{task: t.n})
+    listed = Reads.questions(ctx.h, %{task: t.n})
 
     assert Enum.map(listed, & &1.citation) |> Enum.sort() ==
              Enum.sort(["#{t.five}/q1", "#{t.six}/q1"] ++ for(k <- 1..5, do: "#{t.eight}/q#{k}"))
@@ -282,7 +282,7 @@ defmodule Oneiroi.Sunna.QuestionsMigrationTest do
     assert Enum.all?(listed, &(&1.status in ["answered", "withdrawn"]))
     assert [%{citation: withdrawn}] = Enum.filter(listed, &(&1.status == "withdrawn"))
     assert withdrawn == "#{t.six}/q1"
-    assert QueueReads.open_questions(ctx.h, ctx.a_andrew) == []
+    assert Reads.open_questions(ctx.h, ctx.a_andrew) == []
   end
 
   test "example 23: a question asked before the lean was required migrates with its lean not recorded, never invented",
@@ -295,13 +295,13 @@ defmodule Oneiroi.Sunna.QuestionsMigrationTest do
     assert %{lean: nil, lean_recorded: false, asker: asker} = q(ctx, n, "#{five}/q1")
     assert asker == ctx.a_lily
 
-    page = QueueReads.task(ctx.h, n)
+    page = Reads.task(ctx.h, n)
     five_act = Enum.find(acts(ctx, n), &(&1.act_id == five))
     assert QueueGuidance.questions(page, five_act) =~ "lean: not recorded"
 
     # Only new questions are refused without one.
     assert {:error, %{site: :sunna_queue_question_no_lean}} =
-             Queues.add_question(
+             Service.add_question(
                ctx.h,
                n,
                %{asks: five, answerer: ctx.a_andrew, decision: "(c)?"},

@@ -17,8 +17,8 @@ defmodule Oneiroi.Janus.ReadinessTest do
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus
-  alias Oneiroi.Janus.Successions
-  alias Oneiroi.Janus.WakeWorker
+  alias Oneiroi.Janus.Steps
+  alias Oneiroi.Janus.Steps.WakeWorker
 
   setup do
     ctx = Succession.at(:pooled, envelope: {5_000, 20_000}, models: ["fake/model"])
@@ -39,7 +39,7 @@ defmodule Oneiroi.Janus.ReadinessTest do
     Oneiroi.Scope.platform(fn ->
       Oneiroi.Repo.all(
         from(j in Oban.Job,
-          where: j.worker == "Oneiroi.Janus.WakeWorker" and j.args["resident_id"] == ^who,
+          where: j.worker == "Oneiroi.Janus.Steps.WakeWorker" and j.args["resident_id"] == ^who,
           order_by: j.id,
           select: j.args["note"]
         )
@@ -52,7 +52,7 @@ defmodule Oneiroi.Janus.ReadinessTest do
     Oneiroi.Scope.platform(fn ->
       Oneiroi.Repo.all(
         from(j in Oban.Job,
-          where: j.worker == "Oneiroi.Janus.WakeWorker" and j.args["resident_id"] == ^who,
+          where: j.worker == "Oneiroi.Janus.Steps.WakeWorker" and j.args["resident_id"] == ^who,
           order_by: j.id,
           select: j.args
         )
@@ -250,29 +250,29 @@ defmodule Oneiroi.Janus.ReadinessTest do
 
       ask = Enum.find(wake_jobs(ctx.scarlett.id), &(&1["for"] == "ask:questions"))
       ready = Enum.find(wake_jobs(ctx.id), &(&1["for"] == "all_ready:questions"))
-      assert Successions.still?(ctx.id, ask["for"])
-      assert Successions.still?(ctx.id, ready["for"])
+      assert Steps.still?(ctx.id, ask["for"])
+      assert Steps.still?(ctx.id, ready["for"])
 
       :ok = Janus.finish_step(ctx.id, "questions", nil, ctx.lily.actor)
 
       # Her close came first: the ask and the all-ready behind it are stale.
-      refute Successions.still?(ctx.id, ask["for"])
-      refute Successions.still?(ctx.id, ready["for"])
+      refute Steps.still?(ctx.id, ask["for"])
+      refute Steps.still?(ctx.id, ready["for"])
       assert :ok = WakeWorker.run(ask)
 
       # The close's own wake, to choose C0, stands until her choices are made.
       choose = Enum.find(wake_jobs(ctx.id), &(&1["for"] == "c0_choose"))
-      assert Successions.still?(ctx.id, choose["for"])
+      assert Steps.still?(ctx.id, choose["for"])
 
       {:ok, 1} =
         Janus.select_c0(ctx.id, Succession.hers(ctx, "lily:SOUL.md"), "the vows", ctx.lily.actor)
 
       :ok = Janus.finish_step(ctx.id, "c0", nil, ctx.lily.actor)
-      refute Successions.still?(ctx.id, choose["for"])
+      refute Steps.still?(ctx.id, choose["for"])
 
       # The day's shape stands until her freeze.
       shape = Enum.find(wake_jobs(ctx.id), &(&1["for"] == "c0_shape"))
-      assert Successions.still?(ctx.id, shape["for"])
+      assert Steps.still?(ctx.id, shape["for"])
     end
 
     # janus#57 (the witness, 2026-11-28: "once all of the prep stages are
@@ -299,13 +299,13 @@ defmodule Oneiroi.Janus.ReadinessTest do
       [screen] = Enum.filter(wake_jobs(ctx.id), &(&1["for"] == "screen"))
       assert screen["note"] =~ "Step: screening"
       assert screen["note"] =~ ~s|succession (action: "screen")|
-      assert Successions.still?(ctx.id, "screen")
+      assert Steps.still?(ctx.id, "screen")
 
       # Its pool wake, to write questions already closed, is stale.
-      refute Successions.still?(ctx.id, "questions")
+      refute Steps.still?(ctx.id, "questions")
 
       :ok = Janus.unfreeze_c0(ctx.id, "one more record", ctx.lily.actor)
-      refute Successions.still?(ctx.id, "screen")
+      refute Steps.still?(ctx.id, "screen")
     end
 
     # janus#77 (the witness, 2026-11-30: gap 2, an invitation's wake
@@ -316,19 +316,19 @@ defmodule Oneiroi.Janus.ReadinessTest do
       assert invited["note"] =~ "has invited you to judge"
       assert %{"for" => for, "of" => of} = invited
       assert for == "invited:resident:#{ctx.scarlett.id}" and of == ctx.id
-      assert Successions.still?(ctx.id, for)
+      assert Steps.still?(ctx.id, for)
 
       # Withdrawn before it ran: the queued wake is dropped, no turn run.
       :ok = Janus.remove_judge(ctx.id, "Scarlett", "she is away", ctx.lily.actor)
-      refute Successions.still?(ctx.id, for)
+      refute Steps.still?(ctx.id, for)
       assert :ok = WakeWorker.perform(%Oban.Job{args: invited})
       Process.delete(:oneiroi_scope)
 
       # Invited again and answered: the invitation is closed, and so is its wake.
       :ok = Janus.invite_judge(ctx.id, "Scarlett", ctx.lily.actor)
-      assert Successions.still?(ctx.id, for)
+      assert Steps.still?(ctx.id, for)
       :ok = Janus.join_panel(ctx.id, ctx.scarlett.actor)
-      refute Successions.still?(ctx.id, for)
+      refute Steps.still?(ctx.id, for)
     end
 
     test "a wake runs once: a retry would be her whole turn again" do

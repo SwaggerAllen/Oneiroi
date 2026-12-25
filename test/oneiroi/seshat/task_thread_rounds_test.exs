@@ -18,10 +18,10 @@ defmodule Oneiroi.Seshat.TaskThreadRoundsTest do
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.HouseholdTurnWorker
-  alias Oneiroi.Seshat.TaskThreadWorker
+  alias Oneiroi.Seshat.Household.TaskThreadWorker
+  alias Oneiroi.Seshat.Sheet.TurnWorker
   alias Oneiroi.SimaQian
-  alias Oneiroi.Sunna.Queues
+  alias Oneiroi.Sunna.Queue.Service
 
   setup do
     witness = Fixtures.account!()
@@ -72,7 +72,7 @@ defmodule Oneiroi.Seshat.TaskThreadRoundsTest do
     Clock.Fake.advance(DateTime.diff(turn.expires_at, Clock.now()) + 1)
 
     :ok =
-      perform_job(HouseholdTurnWorker, %{"household_id" => ctx.h, "round_expire" => turn.turn_id})
+      perform_job(TurnWorker, %{"household_id" => ctx.h, "round_expire" => turn.turn_id})
 
     skip_all(ctx, thread, 6)
     assert %{stopped: true} = Gaia.round_thread(ctx.h, thread)
@@ -119,10 +119,10 @@ defmodule Oneiroi.Seshat.TaskThreadRoundsTest do
   end
 
   test "a post in a task's thread issues no token and lists no round", ctx do
-    :ok = Queues.open_project(ctx.h, %{slug: "p", name: "P"}, ctx.andrew)
+    :ok = Service.open_project(ctx.h, %{slug: "p", name: "P"}, ctx.andrew)
 
     {:ok, n} =
-      Queues.open_task(
+      Service.open_task(
         ctx.h,
         %{
           project: "p",
@@ -142,6 +142,6 @@ defmodule Oneiroi.Seshat.TaskThreadRoundsTest do
 
     assert Gaia.round_thread(ctx.h, thread) == nil
     refute Enum.any?(Gaia.round_turns(ctx.h), &(&1.thread == thread))
-    assert all_enqueued(worker: HouseholdTurnWorker) == []
+    assert all_enqueued(worker: TurnWorker) == []
   end
 end

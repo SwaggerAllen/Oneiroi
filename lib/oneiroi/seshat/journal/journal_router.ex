@@ -1,9 +1,9 @@
-defmodule Oneiroi.Seshat.JournalRouter do
+defmodule Oneiroi.Seshat.Journal.JournalRouter do
   @moduledoc "The journal router: `journal-<resident_id>`."
   use Oneiroi.Router,
-    aggregate: "Oneiroi.Seshat.Journal",
+    aggregate: "Oneiroi.Seshat.Journal.Aggregate",
     prefix: "journal-",
-    commands: "Oneiroi.Seshat.JournalCommands",
+    commands: "Oneiroi.Seshat.Journal.Commands",
     dispatching: ~w(AddJournalEntry MarkTodoDone)
 
   alias Oneiroi.Seshat.Error

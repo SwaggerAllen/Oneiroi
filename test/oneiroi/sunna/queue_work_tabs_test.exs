@@ -15,7 +15,7 @@ defmodule Oneiroi.Sunna.QueueWorkTabsTest do
   alias Oneiroi.Apsu.Clock.Fake, as: FakeClock
   alias Oneiroi.Fixtures
   alias Oneiroi.Sunna
-  alias Oneiroi.Sunna.QueueStore, as: S
+  alias Oneiroi.Sunna.Store.Queue, as: S
 
   @design "lily:design/plan.md"
   @pr "github:pr/5"

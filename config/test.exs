@@ -139,8 +139,8 @@ config :phoenix, :plug_init_mode, :runtime
 # so every queue, resident and conversation test writes them and an aggregate restarted mid-test loads through one.
 config :oneiroi, Oneiroi.Commanded,
   snapshotting: %{
-    Oneiroi.Sunna.Queue => [snapshot_every: 3, snapshot_version: 8],
-    Oneiroi.Sunna.QueueTask => [snapshot_every: 3, snapshot_version: 2],
+    Oneiroi.Sunna.Queue.Household => [snapshot_every: 3, snapshot_version: 9],
+    Oneiroi.Sunna.Queue.Task => [snapshot_every: 3, snapshot_version: 3],
     Oneiroi.Nisaba.Ledger => [snapshot_every: 3, snapshot_version: 1],
     Oneiroi.AgathosDaimon.Resident => [snapshot_every: 3, snapshot_version: 1],
     Oneiroi.Seshat.HouseFiles => [snapshot_every: 3, snapshot_version: 2],

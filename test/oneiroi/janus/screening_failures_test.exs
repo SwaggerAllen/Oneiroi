@@ -19,6 +19,8 @@ defmodule Oneiroi.Janus.ScreeningFailuresTest do
   alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus
   alias Oneiroi.Janus.Events
+  alias Oneiroi.Janus.Screening
+  alias Oneiroi.Janus.Steps
   alias Oneiroi.Janus.Successions
 
   defmodule Port do
@@ -81,7 +83,8 @@ defmodule Oneiroi.Janus.ScreeningFailuresTest do
     Oneiroi.Scope.platform(fn ->
       Oneiroi.Repo.all(
         from(j in Oban.Job,
-          where: j.worker == "Oneiroi.Janus.WakeWorker" and fragment("?->>'of' = ?", j.args, ^id),
+          where:
+            j.worker == "Oneiroi.Janus.Steps.WakeWorker" and fragment("?->>'of' = ?", j.args, ^id),
           order_by: j.id,
           select: j.args
         )
@@ -159,7 +162,7 @@ defmodule Oneiroi.Janus.ScreeningFailuresTest do
     assert baseline["note"] =~ "after every attempt its budget allows"
     assert run["note"] =~ "A candidate's answer to question 2"
     refute run["note"] =~ "fake/dear"
-    assert Successions.still?(ctx.id, "screening_failed:baseline:1")
+    assert Steps.still?(ctx.id, "screening_failed:baseline:1")
 
     # His bell names both, in words.
     assert [words] = bell(ctx.id)
@@ -194,7 +197,7 @@ defmodule Oneiroi.Janus.ScreeningFailuresTest do
     assert %{failure: nil, prior: %{"failure" => old}} = Enum.find(baseline, &(&1.question == 1))
     assert old =~ "timeout"
     assert bell(ctx.id) == []
-    refute Successions.still?(ctx.id, "screening_failed:baseline:1")
+    refute Steps.still?(ctx.id, "screening_failed:baseline:1")
     assert %{state: "judging", revealed_at: nil} = Janus.succession(ctx.id)
 
     # Retried, every answer judges, and the reveal comes as ever.
@@ -281,7 +284,7 @@ defmodule Oneiroi.Janus.ScreeningFailuresTest do
     # Her baseline stops on question 1 before any candidate answers it.
     :ok = Janus.start_screening(ctx.id, "go", ctx.lily.actor)
     %{episode: episode} = Successions.status(ctx.id)
-    :ok = Successions.answer(ctx.id, episode, "baseline", 1)
+    :ok = Screening.answer(ctx.id, episode, "baseline", 1)
 
     # Her choice asks the one stop in: her baseline.
     :ok = Janus.retry_stops(ctx.id, 1, "ask it once more", ctx.lily.actor)

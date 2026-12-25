@@ -16,8 +16,8 @@ defmodule Oneiroi.Kumbukumbu.SealedTurnTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.ForwardWorker
   alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.Turn.ForwardWorker
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
@@ -26,7 +26,7 @@ defmodule Oneiroi.Kumbukumbu.SealedTurnTest do
   alias Oneiroi.Seshat
   alias Oneiroi.SimaQian
   alias Oneiroi.SimaQian.Export
-  alias Oneiroi.Sunna.WakeRoutes
+  alias Oneiroi.Sunna.Wakes.Routes
 
   setup do
     Process.put(Oneiroi.Gaia.Door, "platform-test-#{System.unique_integer([:positive])}")
@@ -67,7 +67,7 @@ defmodule Oneiroi.Kumbukumbu.SealedTurnTest do
     )
 
     Fake.reply("My sealed answer, about the question.", for: ctx.iris.id)
-    :ok = WakeRoutes.wake_for_letters(ctx.iris.id, Clock.now(), nil, Actor.new(:job, "t"))
+    :ok = Routes.wake_for_letters(ctx.iris.id, Clock.now(), nil, Actor.new(:job, "t"))
     [sealed_ref] = sealed_refs(ctx)
     sealed_ref
   end
@@ -166,7 +166,7 @@ defmodule Oneiroi.Kumbukumbu.SealedTurnTest do
     )
 
     Fake.reply("An open answer.", for: ctx.iris.id)
-    :ok = WakeRoutes.wake_for_letters(ctx.iris.id, Clock.now(), nil, Actor.new(:job, "t"))
+    :ok = Routes.wake_for_letters(ctx.iris.id, Clock.now(), nil, Actor.new(:job, "t"))
     assert sealed_refs(ctx) == []
 
     {:ok, _s, his} = Kumbukumbu.transcript({:account, ctx.witness.id}, ctx.iris.chat)
@@ -226,7 +226,7 @@ defmodule Oneiroi.Kumbukumbu.SealedTurnTest do
       for: ctx.iris.id
     )
 
-    :ok = WakeRoutes.wake_for_letters(ctx.iris.id, Clock.now(), nil, Actor.new(:job, "t"))
+    :ok = Routes.wake_for_letters(ctx.iris.id, Clock.now(), nil, Actor.new(:job, "t"))
 
     # He reads the forward line inside the sealed turn, nothing else of it.
     {:ok, _s, his} = Kumbukumbu.transcript({:account, ctx.witness.id}, ctx.iris.chat)
@@ -265,7 +265,7 @@ defmodule Oneiroi.Kumbukumbu.SealedTurnTest do
       for: ctx.iris.id
     )
 
-    :ok = WakeRoutes.wake_for_letters(ctx.iris.id, Clock.now(), nil, Actor.new(:job, "t"))
+    :ok = Routes.wake_for_letters(ctx.iris.id, Clock.now(), nil, Actor.new(:job, "t"))
 
     assert all_enqueued(worker: ForwardWorker) == []
 

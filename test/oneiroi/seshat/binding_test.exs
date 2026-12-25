@@ -20,10 +20,11 @@ defmodule Oneiroi.Seshat.BindingTest do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.IdentityRebuild
-  alias Oneiroi.Seshat.PathHistory
-  alias Oneiroi.Seshat.RebuildMark
+  alias Oneiroi.Seshat.Citations.IdentityRebuild
+  alias Oneiroi.Seshat.Citations.PathHistory
+  alias Oneiroi.Seshat.Citations.RebuildMark
   alias Oneiroi.Seshat.Store
+  alias Oneiroi.Seshat.Tables
   alias Oneiroi.SimaQian
 
   setup do
@@ -278,7 +279,7 @@ defmodule Oneiroi.Seshat.BindingTest do
     assert PathHistory.house_lineage(repo, copy) == lineage
 
     assert [%{binding: ^lineage, identity: ^lineage}] =
-             Scope.platform(fn -> Store.house_scope_references(key) end)
+             Scope.platform(fn -> Tables.house_scope_references(key) end)
              |> Enum.filter(&(&1.target == "house/#{house}:doc/#{copy}"))
 
     # Again: the same lineage, no row twice.
@@ -294,7 +295,7 @@ defmodule Oneiroi.Seshat.BindingTest do
       })
 
     assert [%{binding: ^lineage}] =
-             Scope.platform(fn -> Store.house_scope_references(key) end)
+             Scope.platform(fn -> Tables.house_scope_references(key) end)
              |> Enum.filter(&(&1.target == "house/#{house}:doc/#{copy}#Words"))
   end
 end

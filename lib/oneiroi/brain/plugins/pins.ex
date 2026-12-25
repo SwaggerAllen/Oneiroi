@@ -3,15 +3,14 @@ defmodule Oneiroi.Brain.Plugins.Pins do
   The pins (kumbukumbu#45, brain#48), in the stable prefix. A first-party plugin (brain#68): code that entered by review,
   under the same manifest as every plugin.
   """
-  @behaviour Oneiroi.Brain.Plugin
+  @behaviour Oneiroi.Brain.Plugins.Plugin
 
-  import Oneiroi.Brain.Plugin, only: [section: 4]
+  import Oneiroi.Brain.Plugins.Plugin, only: [section: 4]
 
-  alias Oneiroi.AgathosDaimon.Local
-  alias Oneiroi.Brain.Pieces
+  alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Brain.Plugins.Pieces
   alias Oneiroi.Kumbukumbu
-
-  @impl Oneiroi.Brain.Plugin
+  @impl Oneiroi.Brain.Plugins.Plugin
   def manifest,
     do: %{
       key: "pins",
@@ -21,7 +20,7 @@ defmodule Oneiroi.Brain.Plugins.Pins do
       reads: ~w(bookmarks)
     }
 
-  @impl Oneiroi.Brain.Plugin
+  @impl Oneiroi.Brain.Plugins.Plugin
   def sections(turn, _ctx), do: pins_section(turn)
 
   # The pins (kumbukumbu#45, brain#48): decisions, so in the stable
@@ -38,8 +37,8 @@ defmodule Oneiroi.Brain.Plugins.Pins do
         []
 
       pins ->
-        zone = Local.zone(turn.resident_id)
-        lines = for p <- pins, do: {p.number, Kumbukumbu.Index.line(p, zone)}
+        zone = AgathosDaimon.local_zone(turn.resident_id)
+        lines = for p <- pins, do: {p.number, Kumbukumbu.index_line(p, zone)}
 
         text =
           "# Pinned\n\nThe moments you pinned: decisions, kept in front of you always and never ranked. bookmark (action: open, number) reads any.\n\n" <>

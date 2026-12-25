@@ -25,14 +25,14 @@ defmodule Oneiroi.Seshat.HouseTurnsGateModelTest do
   alias Oneiroi.Scope
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.Household.Changes
-  alias Oneiroi.Seshat.Household.Files
-  alias Oneiroi.Seshat.Household.Gate
-  alias Oneiroi.Seshat.Household.Model
-  alias Oneiroi.Seshat.Household.ModelImport
-  alias Oneiroi.Seshat.Household.SheetTurns
-  alias Oneiroi.Seshat.Household.Writes
   alias Oneiroi.Seshat.Store.HouseSpace
+  alias Oneiroi.Seshat.Turns.Gate
+  alias Oneiroi.Seshat.Turns.SheetTurns
+  alias Oneiroi.Seshat.Turns.Writes
   alias Oneiroi.Seshat.Workspace
+  alias Oneiroi.Seshat.Workspace.Files
+  alias Oneiroi.Seshat.Workspace.Model
+  alias Oneiroi.Seshat.Workspace.ModelImport
   alias Oneiroi.SimaQian
   alias Oneiroi.SimaQian.Repos.Cache
 

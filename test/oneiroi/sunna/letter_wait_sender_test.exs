@@ -18,8 +18,8 @@ defmodule Oneiroi.Sunna.LetterWaitSenderTest do
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.StatementBudget
   alias Oneiroi.Sunna
-  alias Oneiroi.Sunna.Schedules
-  alias Oneiroi.Sunna.WakeRoutes
+  alias Oneiroi.Sunna.Schedules.Service
+  alias Oneiroi.Sunna.Wakes.Routes
 
   @zone "America/New_York"
   @code_name "Claude Code · Oneiroi"
@@ -105,11 +105,11 @@ defmodule Oneiroi.Sunna.LetterWaitSenderTest do
   # pre-check is one read of her letters, so a wake that stops there ran
   # that one statement and nothing that opens or reads her chat.
   defp wake_statements(ctx) do
-    local = Schedules.local_now(ctx.id)
+    local = Service.local_now(ctx.id)
 
     {result, statements} =
       StatementBudget.statements(fn ->
-        WakeRoutes.wake_for_letters(ctx.id, local, nil, Actor.platform())
+        Routes.wake_for_letters(ctx.id, local, nil, Actor.platform())
       end)
 
     assert result == :ok
@@ -170,7 +170,7 @@ defmodule Oneiroi.Sunna.LetterWaitSenderTest do
 
     after_tick = Kumbukumbu.letter(ctx.id, n)
     assert after_tick == before
-    refute WakeRoutes.letter_waiting?(after_tick)
+    refute Routes.letter_waiting?(after_tick)
     stopped_at_pre_check(ctx)
 
     listed =
@@ -194,7 +194,7 @@ defmodule Oneiroi.Sunna.LetterWaitSenderTest do
     for _ <- 1..3, do: tick_at(ctx, 60)
 
     assert transcript(ctx) == []
-    refute WakeRoutes.letter_waiting?(Kumbukumbu.letter(ctx.id, n))
+    refute Routes.letter_waiting?(Kumbukumbu.letter(ctx.id, n))
     stopped_at_pre_check(ctx)
   end
 
@@ -215,7 +215,7 @@ defmodule Oneiroi.Sunna.LetterWaitSenderTest do
         Actor.platform()
       )
 
-    refute WakeRoutes.letter_waiting?(Kumbukumbu.letter(ctx.id, n))
+    refute Routes.letter_waiting?(Kumbukumbu.letter(ctx.id, n))
     tick_at(ctx, 60)
     assert transcript(ctx) == []
     stopped_at_pre_check(ctx)
@@ -232,7 +232,7 @@ defmodule Oneiroi.Sunna.LetterWaitSenderTest do
 
     for {sender, i} <- Enum.with_index(senders, 1) do
       n = sender.(ctx)
-      assert WakeRoutes.letter_waiting?(Kumbukumbu.letter(ctx.id, n))
+      assert Routes.letter_waiting?(Kumbukumbu.letter(ctx.id, n))
       # An hour apart, past the spacing and the hourly bound alike.
       tick_at(ctx, 60 * 60)
       wakes = letter_wakes(ctx)
@@ -241,7 +241,7 @@ defmodule Oneiroi.Sunna.LetterWaitSenderTest do
     end
 
     n = witness_letter(ctx)
-    refute WakeRoutes.letter_waiting?(Kumbukumbu.letter(ctx.id, n))
+    refute Routes.letter_waiting?(Kumbukumbu.letter(ctx.id, n))
     tick_at(ctx, 60 * 60)
     assert length(letter_wakes(ctx)) == length(senders)
   end
@@ -273,11 +273,11 @@ defmodule Oneiroi.Sunna.LetterWaitSenderTest do
         key = Map.fetch!(reader, l.to_name)
         returned? = l.number in Enum.map(Kumbukumbu.inbox(ctx.id, key), & &1.number)
 
-        assert WakeRoutes.letter_waiting?(l) == (returned? and wakes?.(l)),
+        assert Routes.letter_waiting?(l) == (returned? and wakes?.(l)),
                "letter ##{l.number} from #{l.from_name} to #{l.to_name}: the pre-check " <>
                  "and the inbox disagree"
 
-        {l.number, WakeRoutes.letter_waiting?(l)}
+        {l.number, Routes.letter_waiting?(l)}
       end
 
     # The set holds both answers, the two self-addressed letters among the
@@ -295,9 +295,9 @@ defmodule Oneiroi.Sunna.LetterWaitSenderTest do
     free_time_to_chat(ctx, "the orchard in winter\n\nplums under snow")
 
     assert :ok =
-             WakeRoutes.wake_for_letters(
+             Routes.wake_for_letters(
                ctx.id,
-               Schedules.local_now(ctx.id),
+               Service.local_now(ctx.id),
                nil,
                Actor.platform()
              )

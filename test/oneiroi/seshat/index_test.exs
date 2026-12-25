@@ -8,7 +8,7 @@ defmodule Oneiroi.Seshat.IndexTest do
   alias Oneiroi.Nisaba.Provider.Fake, as: Model
   alias Oneiroi.Repo
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.IndexWorker
+  alias Oneiroi.Seshat.Sources.IndexWorker
   alias Oneiroi.Seshat.Store.Document
   alias Oneiroi.SimaQian.Repos
 
@@ -195,7 +195,7 @@ defmodule Oneiroi.Seshat.IndexTest do
   end
 
   test "groups hold at most so many chunks, a larger file alone, an empty one with its neighbours" do
-    alias Oneiroi.Seshat.Index
+    alias Oneiroi.Seshat.Library.Index
 
     assert Index.groups([], 4) == []
     entries = [{:a, [1, 2]}, {:b, [3]}, {:c, []}, {:d, [4, 5, 6, 7, 8]}, {:e, [9]}]
@@ -208,7 +208,7 @@ defmodule Oneiroi.Seshat.IndexTest do
   end
 
   test "batches hold at most so many texts and so many characters, a long text alone" do
-    alias Oneiroi.Seshat.Index
+    alias Oneiroi.Seshat.Library.Index
     assert Index.batches([], 2, 10) == []
     assert Index.batches(~w(a b c d e), 2, 100) == [~w(a b), ~w(c d), ~w(e)]
     assert Index.batches(["aaaa", "bbbb", "cc"], 10, 8) == [["aaaa", "bbbb"], ["cc"]]

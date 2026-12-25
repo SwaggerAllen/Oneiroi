@@ -11,7 +11,7 @@ defmodule Oneiroi.Brain.StopTest do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.SafeWord
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.ToolUse
+  alias Oneiroi.Brain.Tools.ToolUse
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Provider.Fake

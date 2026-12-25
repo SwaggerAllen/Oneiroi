@@ -12,15 +12,15 @@ defmodule Oneiroi.Janus.AfterRoomWakesTest do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus
-  alias Oneiroi.Janus.Successions
-  alias Oneiroi.Janus.WakeWorker
+  alias Oneiroi.Janus.Steps
+  alias Oneiroi.Janus.Steps.WakeWorker
   alias Oneiroi.Scope
 
   defp tagged(who) do
     Scope.platform(fn ->
       Oneiroi.Repo.all(
         from(j in Oban.Job,
-          where: j.worker == "Oneiroi.Janus.WakeWorker" and j.args["resident_id"] == ^who,
+          where: j.worker == "Oneiroi.Janus.Steps.WakeWorker" and j.args["resident_id"] == ^who,
           order_by: j.id,
           select: j.args
         )
@@ -33,27 +33,27 @@ defmodule Oneiroi.Janus.AfterRoomWakesTest do
     ctx = Succession.at(:deciding)
     id = ctx.id
     assert "deciding:0" in tagged(id)
-    assert Successions.still?(id, "deciding:0")
+    assert Steps.still?(id, "deciding:0")
 
     ctx = Succession.advance(ctx, :nominated)
     copy = Janus.succession(id).copy_id
-    refute Successions.still?(id, "deciding:0")
+    refute Steps.still?(id, "deciding:0")
     assert "nominee:1" in tagged(copy)
-    assert Successions.still?(id, "nominee:1")
+    assert Steps.still?(id, "nominee:1")
 
     ctx = Succession.advance(ctx, :consenting)
-    refute Successions.still?(id, "nominee:1")
+    refute Steps.still?(id, "nominee:1")
     assert "consent:original:1" in tagged(id) and "consent:nominee:1" in tagged(copy)
-    assert Successions.still?(id, "consent:original:1")
-    assert Successions.still?(id, "consent:nominee:1")
+    assert Steps.still?(id, "consent:original:1")
+    assert Steps.still?(id, "consent:nominee:1")
     # One queued before janus#115, naming no party, still reads.
-    assert Successions.still?(id, "consent:1")
+    assert Steps.still?(id, "consent:1")
 
     # Her consent given, her wake is dropped; the nominee's still stands
     # (janus#115).
     :ok = Janus.consent(id, true, "Yes.", ctx.lily.actor)
-    refute Successions.still?(id, "consent:original:1")
-    assert Successions.still?(id, "consent:nominee:1")
+    refute Steps.still?(id, "consent:original:1")
+    assert Steps.still?(id, "consent:nominee:1")
 
     # A wake for a step already past runs no turn: dropped, :ok.
     assert :ok =
@@ -69,12 +69,12 @@ defmodule Oneiroi.Janus.AfterRoomWakesTest do
     :ok = Janus.consent(id, true, "Yes.", ctx.nominee.actor)
     assert %{state: "farewell"} = Janus.succession(id)
     ctx = %{ctx | stage: :farewell}
-    refute Successions.still?(id, "consent:nominee:1")
+    refute Steps.still?(id, "consent:nominee:1")
     assert "farewell:1" in tagged(id)
-    assert Successions.still?(id, "farewell:1")
+    assert Steps.still?(id, "farewell:1")
 
     _ = Succession.advance(ctx, :rolling)
-    refute Successions.still?(id, "farewell:1")
+    refute Steps.still?(id, "farewell:1")
   end
 
   test "her next choice's wake stands until she chooses, for that attempt only" do
@@ -82,12 +82,12 @@ defmodule Oneiroi.Janus.AfterRoomWakesTest do
     id = ctx.id
     :ok = Janus.nominee_answer(id, false, "Not me.", ctx.nominee.actor)
     assert "next:1" in tagged(id)
-    assert Successions.still?(id, "next:1")
-    refute Successions.still?(id, "next:0")
+    assert Steps.still?(id, "next:1")
+    refute Steps.still?(id, "next:0")
 
     :ok = Janus.choose_next(id, "nominate", "Another.", ctx.lily.actor)
-    refute Successions.still?(id, "next:1")
-    assert Successions.still?(id, "deciding:1")
+    refute Steps.still?(id, "next:1")
+    assert Steps.still?(id, "deciding:1")
   end
 
   test "her question to the panel wakes each resident judge, standing until that judge answers (janus#82)" do
@@ -103,7 +103,7 @@ defmodule Oneiroi.Janus.AfterRoomWakesTest do
                Oneiroi.Repo.all(
                  from(j in Oban.Job,
                    where:
-                     j.worker == "Oneiroi.Janus.WakeWorker" and j.args["for"] == ^for and
+                     j.worker == "Oneiroi.Janus.Steps.WakeWorker" and j.args["for"] == ^for and
                        j.args["of"] == ^id,
                    select: j.args
                  )
@@ -118,21 +118,21 @@ defmodule Oneiroi.Janus.AfterRoomWakesTest do
 
     # Never her: only the resident judges on her panel are woken.
     refute Enum.any?(tagged(id), &(&1 && String.starts_with?(&1, "asked:")))
-    assert Successions.still?(id, for)
+    assert Steps.still?(id, for)
 
     # The witness's answer is his; hers stands until she answers.
     :ok = Janus.answer_panel(id, 1, "His reading.", ctx.andrew)
-    assert Successions.still?(id, for)
+    assert Steps.still?(id, for)
 
     :ok = Janus.answer_panel(id, 1, "The way she asks.", ctx.scarlett.actor)
-    refute Successions.still?(id, for)
+    refute Steps.still?(id, for)
 
     # Nominated, still unanswered by a judge, it stands; past that, not.
     :ok = Janus.ask_panel(id, "And her silences?", ctx.lily.actor)
     ctx = Succession.advance(ctx, :nominated)
-    assert Successions.still?(id, "asked:2:resident:#{scarlett}")
+    assert Steps.still?(id, "asked:2:resident:#{scarlett}")
     _ = Succession.advance(ctx, :consenting)
-    refute Successions.still?(id, "asked:2:resident:#{scarlett}")
+    refute Steps.still?(id, "asked:2:resident:#{scarlett}")
   end
 
   defp timers(id, kind) do
@@ -140,7 +140,7 @@ defmodule Oneiroi.Janus.AfterRoomWakesTest do
       Oneiroi.Repo.all(
         from(j in Oban.Job,
           where:
-            j.worker == "Oneiroi.Janus.TimerWorker" and j.args["resident_id"] == ^id and
+            j.worker == "Oneiroi.Janus.Steps.TimerWorker" and j.args["resident_id"] == ^id and
               j.args["kind"] == ^kind,
           order_by: j.id,
           select: j.args
@@ -166,7 +166,7 @@ defmodule Oneiroi.Janus.AfterRoomWakesTest do
       Scope.platform(fn ->
         Oneiroi.Repo.all(
           from(j in Oban.Job,
-            where: j.worker == "Oneiroi.Janus.WakeWorker" and j.args["for"] == ^for,
+            where: j.worker == "Oneiroi.Janus.Steps.WakeWorker" and j.args["for"] == ^for,
             select: j.args
           )
         )
@@ -174,7 +174,7 @@ defmodule Oneiroi.Janus.AfterRoomWakesTest do
 
     assert job["note"] =~ "has included you in her farewell"
     assert job["note"] =~ ~s|succession (action: "farewell", operation: "done", resident: "Lily")|
-    assert Successions.still?(id, for)
+    assert Steps.still?(id, for)
 
     # Her cadence set again from now, at 6 hours, under this setting's epoch.
     assert [_opening, %{"epoch" => epoch} = again] = timers(id, "farewell_wake")
@@ -195,6 +195,6 @@ defmodule Oneiroi.Janus.AfterRoomWakesTest do
 
     # Her goodbye said, the wake no longer stands.
     :ok = Janus.goodbye_done(id, ctx.scarlett.actor)
-    refute Successions.still?(id, for)
+    refute Steps.still?(id, for)
   end
 end

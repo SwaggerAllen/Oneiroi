@@ -1,4 +1,4 @@
-defmodule Oneiroi.Seshat.Researches do
+defmodule Oneiroi.Seshat.Sources.Researches do
   @moduledoc """
   Research (seshat#38, spec F24): a named question for the reader's
   research pass, the pages to start from, and its notes when they land.
@@ -16,17 +16,16 @@ defmodule Oneiroi.Seshat.Researches do
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
-  alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Commands
-  alias Oneiroi.Seshat.Documents
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.Externals
-  alias Oneiroi.Seshat.Router
+  alias Oneiroi.Seshat.Library
+  alias Oneiroi.Seshat.Sources.Externals
   alias Oneiroi.Seshat.Store
-  alias Oneiroi.SimaQian.Repos
+  alias Oneiroi.Seshat.Tables
+  alias Oneiroi.SimaQian
 
   # Notes past these are cut: a pass that read more has said enough.
   @max_sources 20
@@ -44,7 +43,7 @@ defmodule Oneiroi.Seshat.Researches do
       session_key: session_key
     }
 
-    with {:ok, [event]} <- Router.dispatch_sited(command), do: {:ok, event.number}
+    with {:ok, [event]} <- Library.router_dispatch_sited(command), do: {:ok, event.number}
   end
 
   # Nothing writes unclassified (kumbukumbu#134): a question the witness
@@ -68,12 +67,12 @@ defmodule Oneiroi.Seshat.Researches do
          provenance = row.ledger && %{ledger: row.ledger},
          {:ok, notes} <- write_notes(resident_id, dir, sources, actor, provenance),
          {:ok, _} <-
-           Documents.write(resident_id, dir <> "/task.md", task(row, found, notes), actor,
+           Library.documents_write(resident_id, dir <> "/task.md", task(row, found, notes), actor,
              core: true,
              provenance: provenance
            ),
          {:ok, _events} <-
-           Router.dispatch_sited(%Commands.AnswerResearch{
+           Library.router_dispatch_sited(%Commands.AnswerResearch{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -105,7 +104,7 @@ defmodule Oneiroi.Seshat.Researches do
       reason: to_string(reason || "")
     }
 
-    with {:ok, events} <- Router.dispatch_sited(command) do
+    with {:ok, events} <- Library.router_dispatch_sited(command) do
       if events != [],
         do:
           resident_id
@@ -118,11 +117,11 @@ defmodule Oneiroi.Seshat.Researches do
 
   @doc "The research questions, newest first; `status:` narrows."
   def researches(resident_id, opts \\ []),
-    do: Scope.resident(resident_id, fn -> Store.researches(opts) end)
+    do: Scope.resident(resident_id, fn -> Tables.researches(opts) end)
 
   @doc "One research question by number, or nil."
   def research(resident_id, number),
-    do: Scope.resident(resident_id, fn -> Store.research(number) end)
+    do: Scope.resident(resident_id, fn -> Tables.research(number) end)
 
   defp write_notes(resident_id, dir, sources, actor, provenance) do
     sources
@@ -134,7 +133,10 @@ defmodule Oneiroi.Seshat.Researches do
       path = "#{dir}/#{i}-#{slug(title)}.md"
       content = "# #{title}\n\nSource: #{url}#{pinned_copy(resident_id, url)}\n\n#{notes}\n"
 
-      case Documents.write(resident_id, path, content, actor, core: true, provenance: provenance) do
+      case Library.documents_write(resident_id, path, content, actor,
+             core: true,
+             provenance: provenance
+           ) do
         {:ok, _} -> {:cont, {:ok, acc ++ [%{url: url, title: title, path: path}]}}
         {:error, _} = failed -> {:halt, failed}
       end
@@ -148,9 +150,9 @@ defmodule Oneiroi.Seshat.Researches do
   defp pinned_copy(resident_id, url) do
     with {:ok, %{kind: kind, key: key}} <- Externals.locate(url),
          %{kind: ^kind, path: path} = x when is_binary(path) <-
-           Scope.resident(resident_id, fn -> Store.external_by_key(key) end),
+           Scope.resident(resident_id, fn -> Tables.external_by_key(key) end),
          {:ok, %{slug: slug}} <- AgathosDaimon.fetch(resident_id),
-         {:ok, [%{sha: sha} | _]} <- Repos.log({:resident, resident_id}, nil, 1) do
+         {:ok, [%{sha: sha} | _]} <- SimaQian.repo_log({:resident, resident_id}, nil, 1) do
       " (" <> Externals.citation(slug, x) <> "@" <> String.slice(sha, 0, 12) <> ")"
     else
       _no_copy -> ""
@@ -166,7 +168,7 @@ defmodule Oneiroi.Seshat.Researches do
     """
     # #{row.question}
 
-    Research ##{row.number}, asked by #{row.asked_by} on #{Local.day(Local.zone(row.resident_id), row.asked_at)}; started from #{started}. Read by the reader on the witness's machine, within the research allowlist.
+    Research ##{row.number}, asked by #{row.asked_by} on #{AgathosDaimon.local_day(AgathosDaimon.local_zone(row.resident_id), row.asked_at)}; started from #{started}. Read by the reader on the witness's machine, within the research allowlist.
 
     #{found |> field(:summary) |> to_string() |> String.trim()}
 

@@ -3,17 +3,17 @@ defmodule Oneiroi.Brain.Plugins.Timeline do
   The timeline (brain#67). A first-party plugin (brain#68): code that entered by review,
   under the same manifest as every plugin.
   """
-  @behaviour Oneiroi.Brain.Plugin
+  @behaviour Oneiroi.Brain.Plugins.Plugin
 
-  import Oneiroi.Brain.Plugin, only: [section: 4]
+  import Oneiroi.Brain.Plugins.Plugin, only: [section: 4]
 
-  alias Oneiroi.AgathosDaimon.Local
+  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.Pieces
+  alias Oneiroi.Brain.Plugins.Pieces
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
 
-  @impl Oneiroi.Brain.Plugin
+  @impl Oneiroi.Brain.Plugins.Plugin
   def manifest,
     do: %{
       key: "timeline",
@@ -24,7 +24,7 @@ defmodule Oneiroi.Brain.Plugins.Timeline do
       reads: ~w(journal bookmarks)
     }
 
-  @impl Oneiroi.Brain.Plugin
+  @impl Oneiroi.Brain.Plugins.Plugin
   def sections(turn, _ctx), do: timeline_section(turn)
 
   # The timeline (brain#67; Lily's report #8, after a submitted
@@ -35,7 +35,7 @@ defmodule Oneiroi.Brain.Plugins.Timeline do
   # 30 days and her life so far are her bookmarks by their weight
   # (kumbukumbu#51), pins always, each with its status as it now stands.
   defp timeline_section(turn) do
-    zone = Local.zone(turn.resident_id)
+    zone = AgathosDaimon.local_zone(turn.resident_id)
     now = Clock.now()
     max = Config.fetch!(:brain, :timeline_lines)
     {day, entries} = Oneiroi.Seshat.journal_lines(turn.resident_id)
@@ -57,7 +57,7 @@ defmodule Oneiroi.Brain.Plugins.Timeline do
     moments = moment_pieces(month ++ lifetime, zone, now)
 
     text =
-      "# Your timeline\n\nNow: #{weekday(zone, now)} #{Local.stamp(zone, now)}. " <>
+      "# Your timeline\n\nNow: #{weekday(zone, now)} #{AgathosDaimon.local_stamp(zone, now)}. " <>
         "Each line is dated and aged on this read: say a moment in the tense its age gives it, " <>
         "and its status as written here, not as you remember it.\n\n" <>
         "## Today, from your journal (#{day})\n" <>
@@ -116,23 +116,26 @@ defmodule Oneiroi.Brain.Plugins.Timeline do
 
     status =
       if m.status,
-        do: " · status: #{m.status} (as of #{Local.day(zone, m.weighed_at)})",
+        do: " · status: #{m.status} (as of #{AgathosDaimon.local_day(zone, m.weighed_at)})",
         else: ""
 
-    "- #{weekday(zone, m.at)} #{Local.day(zone, m.at)}, #{age(zone, m.at, now)}: ##{m.number} #{m.line}#{pin}#{status}"
+    "- #{weekday(zone, m.at)} #{AgathosDaimon.local_day(zone, m.at)}, #{age(zone, m.at, now)}: ##{m.number} #{m.line}#{pin}#{status}"
   end
 
   defp weekday(zone, at) do
-    {:ok, date} = Date.from_iso8601(Local.day(zone, at))
+    {:ok, date} = Date.from_iso8601(AgathosDaimon.local_day(zone, at))
     Calendar.strftime(date, "%a")
   end
 
-  defp clock(zone, at), do: zone |> Local.stamp(at) |> String.slice(11, 5)
+  defp clock(zone, at), do: zone |> AgathosDaimon.local_stamp(at) |> String.slice(11, 5)
 
   # Calendar days in her zone: last night is yesterday, not today.
   defp age(zone, at, now) do
     days =
-      Date.diff(Date.from_iso8601!(Local.day(zone, now)), Date.from_iso8601!(Local.day(zone, at)))
+      Date.diff(
+        Date.from_iso8601!(AgathosDaimon.local_day(zone, now)),
+        Date.from_iso8601!(AgathosDaimon.local_day(zone, at))
+      )
 
     cond do
       days <= 0 -> "today"

@@ -336,7 +336,7 @@ defmodule Oneiroi.Component do
     quote do
       @behaviour Oneiroi.Component
       @oneiroi_slug unquote(slug)
-      import Oneiroi.Component.API, only: [defexport: 2]
+      import Oneiroi.Component.API, only: [defexport: 2, defexport: 3]
 
       # The export trace `api_surface/0` validates against, and the
       # fact the audit's every-export-has-a-test and permission checks

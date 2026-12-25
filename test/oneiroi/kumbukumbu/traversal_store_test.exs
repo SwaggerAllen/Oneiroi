@@ -17,9 +17,11 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.{Audience, Conversations, Edges, Memories, Ranking, Store, Traversal}
-  alias Oneiroi.Kumbukumbu.CitationArrivals
+  alias Oneiroi.Kumbukumbu.{Audience, Conversations, Edges, Readback, Store, Traversal}
+  alias Oneiroi.Kumbukumbu.Memory.Memories
+  alias Oneiroi.Kumbukumbu.Retrieval.Ranking
   alias Oneiroi.Kumbukumbu.Store.TraversalRun
+  alias Oneiroi.Kumbukumbu.Traversal.CitationArrivals
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Repo
   alias Oneiroi.Scope
@@ -100,7 +102,8 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
       mode: nil
     }
 
-  defp call(_ctx, args, turn), do: Tools.Traversal.call("memory_traverse", args, turn)
+  defp call(_ctx, args, turn),
+    do: Oneiroi.Brain.Bookmarks.Traversal.call("memory_traverse", args, turn)
 
   defp runs(ctx),
     do: Scope.resident(ctx.id, fn -> Repo.all(from(r in TraversalRun, order_by: r.number)) end)
@@ -136,7 +139,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
 
       before = runs(ctx)
       counts_before = Kumbukumbu.retrieval({:resident, ctx.id}, [])
-      views = Traversal.Readback.witness_runs(ctx.account, ctx.id, ref)
+      views = Readback.witness_runs(ctx.account, ctx.id, ref)
 
       assert %{hops: [%{items: [%{route: %{steps: [hop]}}]}]} =
                Enum.find(views, &(&1.row.origin == "citation_arrivals"))
@@ -254,7 +257,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
                  notices: []
                }
              ] =
-               Traversal.Readback.witness_runs(ctx.account, ctx.id, "t4")
+               Readback.witness_runs(ctx.account, ctx.id, "t4")
 
       assert start == b(ctx, public)
       assert runs(ctx) == before
@@ -295,7 +298,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
     assert out =~ "Not done: the expression is refused before it ran: an unknown key: memroy"
     assert [%{refused: "an unknown key: memroy" <> _, record: nil, expression: e}] = runs(ctx)
     assert e =~ "memroy"
-    assert Tools.uses("memory_traverse", Jason.encode!(%{}), out, ctx.slug) == []
+    assert Tools.Runtime.uses("memory_traverse", Jason.encode!(%{}), out, ctx.slug) == []
   end
 
   test "malformed arguments are refused and named, never guessed", ctx do
@@ -317,7 +320,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
     assert out =~ "[1] #{b(ctx, n)}"
     assert [%{turn_ref: nil, session_key: nil, refused: nil}] = runs(ctx)
 
-    :ok = Tools.record_uses("memory_traverse", Jason.encode!(%{}), out, none)
+    :ok = Tools.Runtime.record_uses("memory_traverse", Jason.encode!(%{}), out, none)
     assert Kumbukumbu.retrieval({:resident, ctx.id}, target: "bookmark/#{n}") == []
   end
 
@@ -446,7 +449,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
     assert length(hd(hers.hops).items) == 4
     assert hers.reached == 4
 
-    his = Traversal.Readback.witness_view(ctx.id, row)
+    his = Readback.witness_view(ctx.id, row)
     items = hd(his.hops).items
     assert Enum.map(items, & &1.citation) == [t(ctx, "t1"), t(ctx, "t2")]
     assert his.reached == 2
@@ -492,7 +495,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
     assert Enum.any?(hers.notices, &(&1 =~ "The connections out of #{p}"))
     assert Enum.any?(hers.notices, &(&1 =~ "For a fresh run"))
 
-    his = Traversal.Readback.witness_view(ctx.id, row)
+    his = Readback.witness_view(ctx.id, row)
     assert his.notices == []
     refute inspect(Map.take(his, [:notices, :start, :hops, :cuts])) =~ pkey
 
@@ -525,12 +528,12 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
     _ = call(ctx, %{"expression" => "#{b(ctx, a)} | #{ctx.slug}:bookmark/*"}, turn(ctx))
     [named, plain] = runs(ctx)
 
-    v = Traversal.Readback.audience_view(ctx.id, Traversal.load(named.record), audience)
+    v = Readback.audience_view(ctx.id, Traversal.load(named.record), audience)
     assert v.expression == "expression withheld"
     assert Enum.all?(v.hops, &(&1.term == "term withheld"))
     refute inspect(v) =~ "bookmark/#{d}"
 
-    v = Traversal.Readback.audience_view(ctx.id, Traversal.load(plain.record), audience)
+    v = Readback.audience_view(ctx.id, Traversal.load(plain.record), audience)
     assert v.expression == "#{b(ctx, a)} | #{ctx.slug}:bookmark/*"
   end
 
@@ -568,13 +571,13 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
     assert Enum.any?(hers.notices, &(&1 =~ "For a fresh run: memory_traverse with expression:"))
     assert inspect(hers.notices) =~ pkey
 
-    his = Traversal.Readback.witness_view(ctx.id, row)
+    his = Readback.witness_view(ctx.id, row)
     assert Enum.any?(his.notices, &(&1 =~ "The connections out of #{b(ctx, s)} have changed"))
     refute inspect(OneiroiWeb.TraversalJSON.runs([his])) =~ pkey
     assert Enum.any?(his.notices, &(&1 =~ "A fresh run is hers to call."))
 
     audience = Audience.audience("household", "h1", participants: ["x"])
-    v = Traversal.Readback.audience_view(ctx.id, Traversal.load(row.record), audience)
+    v = Readback.audience_view(ctx.id, Traversal.load(row.record), audience)
     refute inspect(v) =~ "bookmark/#{d}"
     assert Enum.any?(v.notices, &(&1 =~ "A fresh run is hers to call."))
   end
@@ -587,14 +590,14 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
     record = Traversal.load(row.record)
     audience = Audience.audience("household", "h1", participants: ["x"])
 
-    v = Traversal.Readback.audience_view(ctx.id, record, audience)
+    v = Readback.audience_view(ctx.id, record, audience)
     assert Enum.map(hd(v.hops).items, & &1.citation) == [b(ctx, a)]
 
     Scope.resident(ctx.id, fn ->
       Repo.delete_all(from(x in Store.Bookmark, where: x.number == ^a))
     end)
 
-    v = Traversal.Readback.audience_view(ctx.id, record, audience)
+    v = Readback.audience_view(ctx.id, record, audience)
     assert Enum.map(hd(v.hops).items, & &1.citation) == []
     assert [told] = v.notices
     assert told =~ "withheld_by_policy (decision "
@@ -630,7 +633,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
     assert Enum.any?(hers.notices, &(&1 =~ "(1 new, 1 gone)"))
 
     audience = Audience.audience("household", "h1", participants: ["x"])
-    v = Traversal.Readback.audience_view(ctx.id, record, audience)
+    v = Readback.audience_view(ctx.id, record, audience)
 
     assert [changed, fresh, told] = v.notices
 

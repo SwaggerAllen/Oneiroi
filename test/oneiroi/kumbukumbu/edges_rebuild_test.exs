@@ -18,9 +18,9 @@ defmodule Oneiroi.Kumbukumbu.EdgesRebuildTest do
   alias Oneiroi.Apsu.SubscriptionLag
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.EdgeTables
-  alias Oneiroi.Kumbukumbu.Projectors.EdgesRebuild
+  alias Oneiroi.Kumbukumbu.Edges.Projectors.EdgesRebuild
   alias Oneiroi.Kumbukumbu.Store
+  alias Oneiroi.Kumbukumbu.Store.EdgeTables
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Repo
   alias Oneiroi.Scope
@@ -50,9 +50,9 @@ defmodule Oneiroi.Kumbukumbu.EdgesRebuildTest do
     end
 
     test "the setting takes off, on and swapped, and refuses anything else" do
-      assert Kumbukumbu.cast_edges_rebuild("off") == {:ok, :off}
-      assert Kumbukumbu.cast_edges_rebuild("swapped") == {:ok, :swapped}
-      assert {:error, _} = Kumbukumbu.cast_edges_rebuild("yes")
+      assert Kumbukumbu.Store.cast_edges_rebuild("off") == {:ok, :off}
+      assert Kumbukumbu.Store.cast_edges_rebuild("swapped") == {:ok, :swapped}
+      assert {:error, _} = Kumbukumbu.Store.cast_edges_rebuild("yes")
     end
   end
 

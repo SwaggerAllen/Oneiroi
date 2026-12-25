@@ -11,14 +11,15 @@ defmodule Oneiroi.Kumbukumbu.RetrievalRunReferenceTest do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Plugins.Index
-  alias Oneiroi.Brain.Recall
+  alias Oneiroi.Brain.Plugins.Recall
+  alias Oneiroi.Brain.Toolkit.Uses
   alias Oneiroi.Brain.Turn.Assembly
-  alias Oneiroi.Brain.Uses
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.ContextRecord
   alias Oneiroi.Kumbukumbu.Events.ContextAssembled
   alias Oneiroi.Kumbukumbu.Store.ContextInjection
+  alias Oneiroi.Kumbukumbu.Store.ContextRecord
+  alias Oneiroi.Kumbukumbu.Store.ContextTexts
   alias Oneiroi.Scope
   alias Oneiroi.Seshat
   alias Oneiroi.SimaQian
@@ -115,7 +116,9 @@ defmodule Oneiroi.Kumbukumbu.RetrievalRunReferenceTest do
 
     # The stored body names each paragraph's words by digest alone.
     body =
-      Scope.resident(c.id, fn -> Kumbukumbu.ContextTexts.fetch(Repo, c.id, [digest]) end)[digest]
+      Scope.resident(c.id, fn ->
+        ContextTexts.fetch(Repo, c.id, [digest])
+      end)[digest]
 
     refute body =~ @first or body =~ @second
     assert body =~ ContextRecord.hash(@first)
@@ -179,7 +182,7 @@ defmodule Oneiroi.Kumbukumbu.RetrievalRunReferenceTest do
 
     assert %{"status" => "missing", "digest" => _} =
              Scope.resident(c.id, fn ->
-               Kumbukumbu.ContextTexts.retrieval_run(Repo, c.id, reference)
+               ContextTexts.retrieval_run(Repo, c.id, reference)
              end)
 
     # A reference is kept as it is; an inline run becomes one.

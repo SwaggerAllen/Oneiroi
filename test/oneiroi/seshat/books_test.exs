@@ -13,13 +13,13 @@ defmodule Oneiroi.Seshat.BooksTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
-  alias Oneiroi.Brain.History
   alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.Turn.History
   alias Oneiroi.EpubFixture
   alias Oneiroi.Fixtures
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.BookHistoryWorker
+  alias Oneiroi.Seshat.Sources.BookHistoryWorker
   alias Oneiroi.SimaQian.Repos
 
   setup do

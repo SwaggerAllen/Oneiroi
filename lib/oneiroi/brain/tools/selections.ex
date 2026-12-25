@@ -1,7 +1,7 @@
 defmodule Oneiroi.Brain.Tools.Selections do
   @moduledoc "Opening kinds, fallback sets and named selections (brain#193)."
 
-  alias Oneiroi.Brain.SurfaceKind
+  alias Oneiroi.Brain.Tools.SurfaceKind
 
   @core ~w(journal bookmark state memory library transcript)
   @kinds %{

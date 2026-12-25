@@ -12,10 +12,10 @@ defmodule Oneiroi.Kumbukumbu.PlatformSenderTest do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.MemoryCommands, as: Commands
-  alias Oneiroi.Kumbukumbu.MemoryRouter
+  alias Oneiroi.Kumbukumbu.MemoryStream.Commands, as: Commands
+  alias Oneiroi.Kumbukumbu.MemoryStream.Router, as: MemoryRouter
   alias Oneiroi.Kvasir.Letters, as: Custody
-  alias Oneiroi.Sunna.WorkTitle
+  alias Oneiroi.Sunna.Work.Title
 
   setup do
     witness = Fixtures.account!()
@@ -29,7 +29,7 @@ defmodule Oneiroi.Kumbukumbu.PlatformSenderTest do
     {:ok, key} =
       Kumbukumbu.open_session(ctx.id, "work", "brain", [ctx.witness.id], Actor.platform(),
         label: "##{task} a task · #{act}",
-        work: WorkTitle.session_work(%{task: task, act: act, household: ctx.h})
+        work: Title.session_work(%{task: task, act: act, household: ctx.h})
       )
 
     key

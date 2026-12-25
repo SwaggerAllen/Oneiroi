@@ -1,4 +1,4 @@
-defmodule Oneiroi.Seshat.Versions do
+defmodule Oneiroi.Seshat.Library.Versions do
   @moduledoc """
   A document's versions, the diff between two, and a restore (seshat
   #54, design/ui-server-work.md S4).
@@ -29,11 +29,11 @@ defmodule Oneiroi.Seshat.Versions do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Config
   alias Oneiroi.Scope
-  alias Oneiroi.Seshat.Documents
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Kinds
-  alias Oneiroi.Seshat.Leases
-  alias Oneiroi.Seshat.Store
+  alias Oneiroi.Seshat.Library.Documents
+  alias Oneiroi.Seshat.Library.Leases
+  alias Oneiroi.Seshat.Tables
   alias Oneiroi.SimaQian
 
   @doc "The versions of a path, newest first, and the hash of the file on disk now (nil when there is none)."
@@ -41,7 +41,7 @@ defmodule Oneiroi.Seshat.Versions do
     with {:ok, path} <- path(resident_id, path),
          {:ok, commits} <- commits(resident_id, path) do
       current = current(resident_id, path)
-      rows = Scope.resident(resident_id, fn -> Store.versions(path) end)
+      rows = Scope.resident(resident_id, fn -> Tables.versions(path) end)
 
       held =
         MapSet.new(commits, & &1.hash)

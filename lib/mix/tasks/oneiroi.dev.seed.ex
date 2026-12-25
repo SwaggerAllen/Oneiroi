@@ -4,16 +4,16 @@ defmodule Mix.Tasks.Oneiroi.Dev.Seed do
   `mix oneiroi.dev.seed`
 
   The local app server's household (SETUP.md §7, brain#81): writes
-  `Oneiroi.Brain.DevSeed` into a fresh dev database. Refused outside the
+  `Oneiroi.Brain.Turn.DevSeed` into a fresh dev database. Refused outside the
   dev environment and on any database whose name does not end in
   `_dev`; a second run finds the account and changes nothing. The turns
   go through the configured provider: under `bin/dev`'s default, the
   in-memory one, which answers each message by repeating it, at no cost.
   """
   use Mix.Task
-  use Boundary, classify_to: Oneiroi.Application
+  use Boundary, classify_to: Oneiroi.Brain
 
-  alias Oneiroi.Brain.DevSeed
+  alias Oneiroi.Brain.Turn
 
   @email "dev@oneiroi.local"
   @password "oneiroi-dev-password"
@@ -31,7 +31,7 @@ defmodule Mix.Tasks.Oneiroi.Dev.Seed do
     unless String.ends_with?(database, "_dev"),
       do: Mix.raise("dev.seed refuses the database #{inspect(database)}: only a *_dev one")
 
-    case DevSeed.run(@email, @password) do
+    case Turn.dev_seed(@email, @password) do
       {:ok, id} -> Mix.shell().info("seeded: #{@email} / #{@password}, resident Wren (#{id})")
       :exists -> Mix.shell().info("already seeded: #{@email} / #{@password}")
     end

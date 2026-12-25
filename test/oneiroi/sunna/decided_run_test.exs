@@ -21,8 +21,8 @@ defmodule Oneiroi.Sunna.DecidedRunTest do
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Commands
-  alias Oneiroi.Sunna.WorkLoop
-  alias Oneiroi.Sunna.WorkRouter
+  alias Oneiroi.Sunna.Commands.WorkRouter
+  alias Oneiroi.Sunna.Work.Loop
 
   setup do
     witness = Fixtures.account!()
@@ -97,10 +97,10 @@ defmodule Oneiroi.Sunna.DecidedRunTest do
   defp run_once(ctx, n) do
     rev = "#{n}.2"
     clear_jobs()
-    assert {:started, ^rev} = WorkLoop.check(ctx.id)
+    assert {:started, ^rev} = Loop.check(ctx.id)
     [%{"session_key" => key}] = jobs(ctx.id)
     clear_jobs()
-    {key, WorkLoop.activity_turn(ctx.id, key, ctx.h, n, rev, 1)}
+    {key, Loop.activity_turn(ctx.id, key, ctx.h, n, rev, 1)}
   end
 
   describe "a decision on the run's own review ends the run at once" do
@@ -176,9 +176,9 @@ defmodule Oneiroi.Sunna.DecidedRunTest do
       assert %{running_act: nil, activity_runs: []} = Sunna.work_line(ctx.id)
 
       assert {:rested, "running, holding: nothing of yours is ready" <> _} =
-               WorkLoop.check(ctx.id)
+               Loop.check(ctx.id)
 
-      refute WorkLoop.due?(ctx.id)
+      refute Loop.due?(ctx.id)
     end
   end
 
@@ -187,7 +187,7 @@ defmodule Oneiroi.Sunna.DecidedRunTest do
     rev = "#{n}.2"
 
     for _ <- 1..19 do
-      assert {:started, ^rev} = WorkLoop.check(ctx.id)
+      assert {:started, ^rev} = Loop.check(ctx.id)
       end_run(ctx.id, rev)
     end
 
@@ -206,7 +206,7 @@ defmodule Oneiroi.Sunna.DecidedRunTest do
 
     # The second round: the draft redone, her review runs with its count fresh.
     :ok = Sunna.queue_finish(ctx.h, n, "#{n}.1", %{note: "redone"}, ctx.andrew)
-    assert {:started, ^rev} = WorkLoop.check(ctx.id)
+    assert {:started, ^rev} = Loop.check(ctx.id)
     assert %{activity_runs: [%{act: ^rev, runs: 1}]} = Sunna.work_line(ctx.id)
   end
 
@@ -233,11 +233,11 @@ defmodule Oneiroi.Sunna.DecidedRunTest do
     :ok = Sunna.queue_finish(ctx.h, n, "#{n}.1", %{note: "redone"}, ctx.andrew)
 
     assert %{status: "blocked", view: "blocked"} = act(ctx, n, rev)
-    assert {:rested, _nothing_ready} = WorkLoop.check(ctx.id)
+    assert {:rested, _nothing_ready} = Loop.check(ctx.id)
 
     :ok = Sunna.queue_reopen(ctx.h, n, rev, "the revision is in; review it again", ctx.andrew)
     assert %{status: "pending", view: "ready"} = act(ctx, n, rev)
-    assert {:started, ^rev} = WorkLoop.check(ctx.id)
+    assert {:started, ^rev} = Loop.check(ctx.id)
     assert %{activity_runs: [%{act: ^rev, runs: 1}]} = Sunna.work_line(ctx.id)
   end
 
@@ -258,7 +258,7 @@ defmodule Oneiroi.Sunna.DecidedRunTest do
   defp jobs(id) do
     Oneiroi.Scope.platform(fn ->
       Oneiroi.Repo.all(
-        from(j in Oban.Job, where: j.worker == "Oneiroi.Sunna.WorkWorker", select: j.args)
+        from(j in Oban.Job, where: j.worker == "Oneiroi.Sunna.Work.Worker", select: j.args)
       )
     end)
     |> Enum.filter(&(&1["resident_id"] == id and &1["turn"] != "check"))
@@ -266,7 +266,7 @@ defmodule Oneiroi.Sunna.DecidedRunTest do
 
   defp clear_jobs do
     Oneiroi.Scope.platform(fn ->
-      Oneiroi.Repo.delete_all(from(j in Oban.Job, where: j.worker == "Oneiroi.Sunna.WorkWorker"))
+      Oneiroi.Repo.delete_all(from(j in Oban.Job, where: j.worker == "Oneiroi.Sunna.Work.Worker"))
     end)
   end
 end

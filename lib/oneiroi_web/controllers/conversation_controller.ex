@@ -3,11 +3,8 @@ defmodule OneiroiWeb.ConversationController do
 
   alias Oneiroi.AgathosDaimon.Error, as: ResidentError
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.SurfaceKind
-  alias Oneiroi.Brain.Tools
   alias Oneiroi.Gaia.Principal
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Traversal.Readback
   alias OneiroiWeb.{ConversationJSON, Params, TraversalJSON}
   alias OpenApiSpex.{Reference, Schema}
 
@@ -41,7 +38,7 @@ defmodule OneiroiWeb.ConversationController do
       |> Kumbukumbu.sessions()
       |> Enum.filter(&(&1.resident_id == id))
       |> Enum.sort_by(
-        &DateTime.to_unix(Kumbukumbu.Conversations.last_at(&1), :microsecond),
+        &DateTime.to_unix(Kumbukumbu.session_last_at(&1), :microsecond),
         :desc
       )
 
@@ -308,7 +305,7 @@ defmodule OneiroiWeb.ConversationController do
     # The session alone (kumbukumbu#132): her main conversation's whole
     # history read here held a connection past the pool's timeout.
     case Kumbukumbu.visible_session({:account, account_id}, key) do
-      {:ok, s} -> if Kumbukumbu.Conversation.writable?(s.kind), do: nil, else: s
+      {:ok, s} -> if Kumbukumbu.writable_kind?(s.kind), do: nil, else: s
       {:error, _e} -> nil
     end
   end
@@ -366,7 +363,7 @@ defmodule OneiroiWeb.ConversationController do
   end
 
   defp opening_kind(id, key),
-    do: SurfaceKind.interactive(id, key)
+    do: Oneiroi.Brain.interactive_surface(id, key)
 
   defp run_turn(conn, id, key, text) do
     case Oneiroi.Brain.turn(id, key, text, actor(conn), surface_kind: opening_kind(id, key)) do
@@ -422,7 +419,7 @@ defmodule OneiroiWeb.ConversationController do
 
     selectors =
       for name <- names,
-          %{family: family, action: action} <- [Tools.previous_action(name)],
+          %{family: family, action: action} <- [Oneiroi.Brain.previous_tool_action(name)],
           do: %{name: name, family: family, action: action}
 
     json(
@@ -616,7 +613,7 @@ defmodule OneiroiWeb.ConversationController do
 
   def injections(%{assigns: %{principal: p}} = conn, %{"id" => id, "turn_ref" => turn_ref}) do
     with {:ok, sections} <-
-           Kumbukumbu.Conversations.context_of({:account, p.account_id}, turn_ref),
+           Kumbukumbu.context_of({:account, p.account_id}, turn_ref),
          true <- Enum.all?(sections, &(&1.resident_id == id)) do
       json(conn, Enum.map(sections, &ConversationJSON.injection/1))
     else
@@ -638,7 +635,7 @@ defmodule OneiroiWeb.ConversationController do
   # A turn he cannot open (a private session's not shared, or a sealed
   # one) answers no runs, as a turn with none does (kumbukumbu#28, #95).
   def traversals(%{assigns: %{principal: p}} = conn, %{"id" => id, "turn_ref" => turn_ref}) do
-    json(conn, TraversalJSON.runs(Readback.witness_runs(p.account_id, id, turn_ref)))
+    json(conn, TraversalJSON.runs(Kumbukumbu.witness_runs(p.account_id, id, turn_ref)))
   end
 
   operation(:preview,
@@ -849,7 +846,7 @@ defmodule OneiroiWeb.ConversationController do
       do: [
         coder: true,
         dropped_call:
-          Kumbukumbu.Conversations.coder_dropped(
+          Kumbukumbu.coder_dropped(
             params["id"],
             params["session_key"],
             turn_ref,
@@ -1266,7 +1263,7 @@ defmodule OneiroiWeb.ConversationController do
 
   defp cursor(_none), do: nil
 
-  defp title(s), do: Kumbukumbu.Conversation.title(s)
+  defp title(s), do: Kumbukumbu.session_title(s)
 
   # Each message with the thread its turn is a reply in, or nil
   # (kumbukumbu#146): her chat shows such a reply read, minimized.

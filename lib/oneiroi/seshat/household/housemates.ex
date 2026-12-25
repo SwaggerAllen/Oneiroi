@@ -11,30 +11,29 @@ defmodule Oneiroi.Seshat.Household.Housemates do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Ref
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.Household.Core
-  alias Oneiroi.Seshat.Household.Files
-  alias Oneiroi.Seshat.Published
-  alias Oneiroi.SimaQian.Repos
+  alias Oneiroi.Seshat.Library
+  alias Oneiroi.Seshat.Workspace
+  alias Oneiroi.SimaQian
 
   @doc false
   def read_published(%Actor{} = actor, cite) do
-    with {:ok, w} <- Core.participate(actor),
+    with {:ok, w} <- Workspace.core_participate(actor),
          {:ok, slug, path, commit} <- housemate_cite(cite),
          {:ok, owner} <- housemate(w.members, slug, cite),
          {:ok, sha} <- public_at(owner.id, path, commit, cite),
-         {:ok, files} <- Repos.snapshot_at({:resident, owner.id}, sha),
+         {:ok, files} <- SimaQian.repo_snapshot_at({:resident, owner.id}, sha),
          text when is_binary(text) <-
-           Repos.at({:resident, owner.id}, files, path) || unpublished(cite) do
+           SimaQian.repo_at({:resident, owner.id}, files, path) || unpublished(cite) do
       {:ok,
        %{
          path: path,
          kind: "published",
          owner: owner.name,
          commit: sha,
-         latest: Published.latest(owner.id, path),
+         latest: Library.published_latest(owner.id, path),
          title: Path.basename(path, ".md"),
          content: text,
-         cited_as: Ref.housemate(slug, path, Files.short(sha)),
+         cited_as: Ref.housemate(slug, path, Workspace.files_short(sha)),
          since: nil
        }}
     end
@@ -42,11 +41,11 @@ defmodule Oneiroi.Seshat.Household.Housemates do
 
   @doc false
   def published_by_housemates(%Actor{kind: :resident, id: me} = actor, path) do
-    case Core.participate(actor) do
+    case Workspace.core_participate(actor) do
       {:ok, w} ->
         for %{kind: "resident", id: id} <- w.members,
             id != me,
-            Published.latest(id, path) != nil,
+            Library.published_latest(id, path) != nil,
             {:ok, r} <- [AgathosDaimon.fetch(id)],
             do: "#{r.slug}:#{path}"
 
@@ -59,7 +58,7 @@ defmodule Oneiroi.Seshat.Household.Housemates do
 
   @doc false
   def housemate(%Actor{} = actor, slug) when is_binary(slug) do
-    with {:ok, w} <- Core.participate(actor),
+    with {:ok, w} <- Workspace.core_participate(actor),
          {:ok, found} <- housemate(w.members, slug, slug),
          true <- actor.kind != :resident or found.id != actor.id do
       {:ok, Map.put(found, :slug, slug)}
@@ -90,7 +89,7 @@ defmodule Oneiroi.Seshat.Household.Housemates do
   end
 
   defp public_at(owner_id, path, nil, cite) do
-    case Published.latest(owner_id, path) do
+    case Library.published_latest(owner_id, path) do
       nil -> unpublished(cite)
       sha -> {:ok, sha}
     end
@@ -98,7 +97,7 @@ defmodule Oneiroi.Seshat.Household.Housemates do
 
   defp public_at(owner_id, path, commit, cite) do
     case Enum.find(
-           Published.all(owner_id),
+           Library.published_all(owner_id),
            &(&1.path == path and String.starts_with?(&1.commit, commit))
          ) do
       nil -> unpublished(cite)

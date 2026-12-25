@@ -12,8 +12,8 @@ defmodule Oneiroi.Seshat.CitableTargetsTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
-  alias Oneiroi.Brain.Pulls
-  alias Oneiroi.Brain.Pulls.Fake
+  alias Oneiroi.Brain.Queue.Pulls
+  alias Oneiroi.Brain.Queue.Pulls.Fake
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
@@ -21,14 +21,14 @@ defmodule Oneiroi.Seshat.CitableTargetsTest do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.AtWrite
-  alias Oneiroi.Seshat.MigrationMark
-  alias Oneiroi.Seshat.RebuildMark
+  alias Oneiroi.Seshat.Citations.AtWrite
+  alias Oneiroi.Seshat.Citations.MigrationMark
+  alias Oneiroi.Seshat.Citations.RebuildMark
   alias Oneiroi.SimaQian
   alias Oneiroi.Sunna
-  alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.Queues
-  alias Oneiroi.Sunna.QueueStore, as: S
+  alias Oneiroi.Sunna.Queue.Reads
+  alias Oneiroi.Sunna.Queue.Service
+  alias Oneiroi.Sunna.Store.Queue, as: S
 
   import Ecto.Query, only: [from: 2]
 
@@ -177,13 +177,13 @@ defmodule Oneiroi.Seshat.CitableTargetsTest do
   # ---- the queue (sunna#223) ----
 
   defp open(ctx, layers) do
-    case Queues.open_project(ctx.h, %{slug: "q", name: "Q"}, ctx.andrew) do
+    case Service.open_project(ctx.h, %{slug: "q", name: "Q"}, ctx.andrew) do
       :ok -> :ok
       {:error, %{kind: :sunna_queue_project_exists}} -> :ok
     end
 
     {:ok, n} =
-      Queues.open_task(
+      Service.open_task(
         ctx.h,
         %{
           project: "q",
@@ -208,7 +208,7 @@ defmodule Oneiroi.Seshat.CitableTargetsTest do
     [draft, side, next] = ["#{n}.1", "#{n}.2", "#{n}.3"]
 
     {:ok, question} =
-      Queues.add_question(
+      Service.add_question(
         ctx.h,
         n,
         %{
@@ -252,8 +252,8 @@ defmodule Oneiroi.Seshat.CitableTargetsTest do
 
     # The layer edit: its removed step is said removed, with who and when;
     # its question resolves as itself, saying its asking step went.
-    :ok = Queues.withdraw_question(ctx.h, n, question, "Not needed.", ctx.lily.actor)
-    :ok = Queues.edit_layers(ctx.h, n, [[%{id: draft}], [%{id: next}]], "Drop it.", ctx.andrew)
+    :ok = Service.withdraw_question(ctx.h, n, question, "Not needed.", ctx.lily.actor)
+    :ok = Service.edit_layers(ctx.h, n, [[%{id: draft}], [%{id: next}]], "Drop it.", ctx.andrew)
 
     assert {:ok, %{notices: [%{reason: :step_removed_by_edit, words: words}]}} =
              Seshat.follow(her(ctx.wren), "#{q(ctx)}:step/#{side}", [])
@@ -276,12 +276,12 @@ defmodule Oneiroi.Seshat.CitableTargetsTest do
   end
 
   test "a reset's removal reads from its inventory; an archived task is said archived", ctx do
-    :ok = Queues.open_project(ctx.h, %{slug: "q", name: "Q"}, ctx.andrew)
+    :ok = Service.open_project(ctx.h, %{slug: "q", name: "Q"}, ctx.andrew)
     layers = [[%{name: "Draft", type: "draft", role: "author", artifact: "design"}]]
-    :ok = Queues.define_template(ctx.h, "flow", %{title: "Flow", layers: layers}, ctx.andrew)
+    :ok = Service.define_template(ctx.h, "flow", %{title: "Flow", layers: layers}, ctx.andrew)
 
     {:ok, t} =
-      Queues.open_task(
+      Service.open_task(
         ctx.h,
         %{
           project: "q",
@@ -294,7 +294,7 @@ defmodule Oneiroi.Seshat.CitableTargetsTest do
         ctx.lily.actor
       )
 
-    [%{act_id: old}] = QueueReads.task(ctx.h, t).layers |> List.flatten()
+    [%{act_id: old}] = Reads.task(ctx.h, t).layers |> List.flatten()
     :ok = Sunna.queue_reset_template(ctx.h, t, "Fresh start.", nil, ctx.andrew)
 
     assert {:ok, %{notices: [%{reason: :step_removed_by_reset, words: words}], content: content}} =
@@ -304,7 +304,7 @@ defmodule Oneiroi.Seshat.CitableTargetsTest do
     assert words =~ "Fresh start."
     assert content =~ "As it stood at the click:" and content =~ "Name: Draft"
 
-    :ok = Queues.archive(ctx.h, t, "Done with it.", ctx.andrew)
+    :ok = Service.archive(ctx.h, t, "Done with it.", ctx.andrew)
 
     assert {:ok, %{notices: [%{reason: :task_archived}]}} =
              Seshat.follow(her(ctx.wren), "#{q(ctx)}:task/#{t}", [])
@@ -316,7 +316,7 @@ defmodule Oneiroi.Seshat.CitableTargetsTest do
     side = "#{n}.2"
 
     {:ok, question} =
-      Queues.add_question(
+      Service.add_question(
         ctx.h,
         n,
         %{asks: side, answerer: "witness:#{ctx.witness.id}", decision: "Which?", lean: "(a)"},
@@ -365,7 +365,7 @@ defmodule Oneiroi.Seshat.CitableTargetsTest do
         })
 
       assert out =~ "no such task"
-      assert QueueReads.task(ctx.h, n).questions == []
+      assert Reads.task(ctx.h, n).questions == []
     end)
   end
 
@@ -443,6 +443,120 @@ defmodule Oneiroi.Seshat.CitableTargetsTest do
 
       assert {:error, %{details: details}} = AtWrite.check(her(ctx.lily), "See #{full}.")
       assert [%{reason: :no_such_decision}] = details[:failures]
+    end)
+  end
+
+  # ---- a split system (apsu#91) ----
+
+  # The subsystem's name, spelled in two parts: the `docs` check resolves
+  # every decision citation in the tree, and sunna has no queue file yet.
+  @sub "sunna/" <> "queue"
+
+  @split_top """
+  ---
+  paths:
+    - lib/oneiroi/sunna.ex
+  legacy: 4
+  ---
+  # Sunna
+
+  <!-- oneiroi:subsystems -->
+  - **queue**: The house queue. (`systems/sunna/queue.md`)
+  <!-- /oneiroi:subsystems -->
+
+  - **#1 The first rule.** Its words.
+  """
+
+  @split_queue """
+  ---
+  paths:
+    - lib/oneiroi/sunna/queue/**
+  scope: The house queue.
+  ---
+  # sunna/queue
+
+  ## #1 Owns
+
+  The queue.
+
+  - **sunna#4 A moved rule.** Moved words, citing sunna#1.
+  - **#2 A new rule of the queue.** Extends sunna#4.
+  """
+
+  @split_queue_reasons """
+  # sunna/queue: reasons
+
+  ## sunna#4
+  Because it moved with its reason.
+  """
+
+  test "a split system's legacy id resolves in its subsystem file, and a subsystem's own id in its file",
+       ctx do
+    Fake.content(nil, "systems/sunna.md", @split_top)
+    Fake.content(nil, "systems/sunna/queue.md", @split_queue)
+    Fake.content(nil, "systems/sunna/queue.reasons.md", @split_queue_reasons)
+
+    assert {:ok, %{label: label, content: content, opens: opens}} =
+             Seshat.follow(her(ctx.lily), "sunna#4", [])
+
+    assert label =~ "sunna#4 A moved rule."
+    assert content =~ "Moved words" and content =~ "Because it moved with its reason."
+    assert inspect(opens) =~ "systems/sunna/queue.md"
+
+    assert {:ok, %{label: own}} = Seshat.follow(her(ctx.lily), "#{@sub}#2", [])
+    assert own =~ "#{@sub}#2 A new rule of the queue."
+
+    assert {:ok, %{label: top}} = Seshat.follow(her(ctx.lily), "sunna#1", [])
+    assert top =~ "sunna#1 The first rule."
+
+    for missing <- ["#{@sub}#9", "sunna#" <> "99999", "sunna/" <> "nosuch#1"] do
+      assert {:unresolved, %{reason: :no_such_decision}} =
+               Seshat.follow(her(ctx.lily), missing, []),
+             missing
+    end
+  end
+
+  # ---- a house task's short form and a bare number (apsu#92) ----
+
+  test "T<n> follows as her house's task n; a bare #n is refused as ambiguous, naming the forms",
+       ctx do
+    n = open(ctx, [[step(ctx, "Draft")]])
+
+    assert {:ok, %{label: full}} = Seshat.follow(her(ctx.wren), "#{q(ctx)}:task/#{n}", [])
+    assert {:ok, %{label: ^full}} = Seshat.follow(her(ctx.wren), "T#{n}", [])
+
+    assert {:unresolved, %{reason: :no_such_task}} = Seshat.follow(her(ctx.wren), "T99999", [])
+
+    # Outside any house, the short form names no house.
+    stranger = Fixtures.resident!(Fixtures.account!())
+
+    assert {:unresolved, %{reason: :no_house}} =
+             Seshat.follow(%{id: stranger.id, slug: stranger.slug}, "T#{n}", [])
+
+    assert {:unresolved, %{reason: nil, words: words}} =
+             Seshat.follow(her(ctx.wren), " ##{n} ", [])
+
+    assert words =~ "##{n} is ambiguous"
+    for form <- ["T#{n}", "PR ##{n}", "letter ##{n}"], do: assert(words =~ form)
+
+    # Attached as a citation, a bare number is refused the same way.
+    assert {:error, %{site: :seshat_attach_ambiguous_number}} =
+             Seshat.attach_citation(
+               ctx.wren.id,
+               "bookmark",
+               "1",
+               "##{n}",
+               Actor.new(:resident, ctx.wren.id),
+               "why"
+             )
+  end
+
+  test "T<n> is stored as written and never refuses a write", ctx do
+    n = open(ctx, [[step(ctx, "Draft")]])
+
+    on_enforced(fn ->
+      text = "See T#{n} and T99999."
+      assert {:ok, %{text: ^text, rewrites: []}} = AtWrite.check(her(ctx.lily), text)
     end)
   end
 

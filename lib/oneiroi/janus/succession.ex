@@ -23,18 +23,38 @@ defmodule Oneiroi.Janus.Succession do
   former self is kept and the household pays for it.
   """
 
+  use Oneiroi.Subsystem, system: :janus, slug: :succession
+
+  # The aggregate sits above the phases it folds: each phase's rules are
+  # its subsystem's, asked through that facade (`execute/2`, `apply/2`,
+  # `fresh/0`, unspanned, daedalus#14), and nothing below calls it but
+  # Commanded, by name.
+  use Boundary,
+    deps: [
+      Oneiroi.Janus.Commands,
+      Oneiroi.Janus.Error,
+      Oneiroi.Janus.Events,
+      Oneiroi.Janus.Preparation,
+      Oneiroi.Janus.Rites,
+      Oneiroi.Janus.Screening,
+      Oneiroi.Janus.Workspace
+    ],
+    exports: []
+
   alias Oneiroi.Janus.Commands
-  alias Oneiroi.Janus.Decision
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Events
   alias Oneiroi.Janus.Preparation
+  alias Oneiroi.Janus.Rites
   alias Oneiroi.Janus.Screening
-  alias Oneiroi.Janus.Threads
+  alias Oneiroi.Janus.Workspace
 
-  import Oneiroi.Janus.Stamp, only: [stamped: 3]
+  import Oneiroi.Janus.Events.Stamp, only: [stamped: 3]
 
   defstruct [:id, episode: 0, current: nil]
 
+  # The same list as `Oneiroi.Janus.Store.underway/0`, which the subsystems
+  # below read; a test holds the two equal.
   @underway [
     :proposed,
     :open,
@@ -52,9 +72,9 @@ defmodule Oneiroi.Janus.Succession do
     :rolling
   ]
   # Every command and event the aggregate takes, one list a phase
-  # (janus#93), each phase's rules in its own module and its lists here
-  # alone: read from `Preparation` or `Threads` at compile time they
-  # would be a compile-time edge, and the ratchet is at 0. `phases/0`
+  # (janus#93), each phase's rules in its own subsystem and its lists here
+  # alone: read from a facade at compile time they would be a
+  # compile-time edge, and the ratchet is at 0. `phases/0`
   # answers them, and a test holds the router's dispatch to them.
   @lifecycle [
     Commands.ProposeSuccession,
@@ -431,7 +451,7 @@ defmodule Oneiroi.Janus.Succession do
 
   # From the room to the final gate (janus#16 to #21).
   def execute(%__MODULE__{current: current}, %command{} = c) when command in @deciding,
-    do: Decision.execute(current, c)
+    do: Rites.execute(current, c)
 
   # The fork lands once, on the episode it was made for: a job made for
   # a stopped episode, or replayed after its copy landed, records nothing.
@@ -535,7 +555,7 @@ defmodule Oneiroi.Janus.Succession do
         current:
           Preparation.fresh()
           |> Map.merge(Screening.fresh())
-          |> Map.merge(Decision.fresh())
+          |> Map.merge(Rites.fresh())
           |> Map.merge(%{
             episode: e.episode,
             state: :proposed,
@@ -551,13 +571,13 @@ defmodule Oneiroi.Janus.Succession do
     do: %{s | current: Preparation.apply(s.current, e)}
 
   def apply(%__MODULE__{} = s, %event{} = e) when event in @spoken,
-    do: %{s | current: Threads.apply(s.current, e)}
+    do: %{s | current: Workspace.apply(s.current, e)}
 
   def apply(%__MODULE__{} = s, %event{} = e) when event in @screened,
     do: %{s | current: Screening.apply(s.current, e)}
 
   def apply(%__MODULE__{} = s, %event{} = e) when event in @decided,
-    do: %{s | current: Decision.apply(s.current, e)}
+    do: %{s | current: Rites.apply(s.current, e)}
 
   def apply(%__MODULE__{} = s, %Events.Opened{}), do: put_state(s, :open)
   def apply(%__MODULE__{} = s, %Events.Declined{}), do: put_state(s, :declined)

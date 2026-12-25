@@ -2,7 +2,7 @@ defmodule Oneiroi.Janus.ReadersTest do
   @moduledoc """
   The channel boundary named in the product (janus#120): each place a
   succession is written in says who reads it, from the one rule its reads
-  are checked by (`Oneiroi.Janus.Readers`), in the tools' descriptions, in
+  are checked by (`Oneiroi.Janus.Workspace.Readers`), in the tools' descriptions, in
   a tool's answer after a post, and in the wake that opens a thread.
   """
   # Sync: a whole succession, as the workspace's tests are.
@@ -12,14 +12,14 @@ defmodule Oneiroi.Janus.ReadersTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.SuccessionTools
+  alias Oneiroi.Brain.Succession.SuccessionTools
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Gaia
   alias Oneiroi.Janus
-  alias Oneiroi.Janus.Readers
-  alias Oneiroi.Seshat.HouseholdRounds
+  alias Oneiroi.Janus.Workspace.Readers
+  alias Oneiroi.Seshat.Turns.HouseholdRounds
 
   # Scarlett on the panel before the questions; C0 and her packet frozen.
   @prepared [
@@ -51,7 +51,7 @@ defmodule Oneiroi.Janus.ReadersTest do
     Oneiroi.Scope.platform(fn ->
       Oneiroi.Repo.all(
         from(j in Oban.Job,
-          where: j.worker == "Oneiroi.Janus.WakeWorker" and j.args["resident_id"] == ^who,
+          where: j.worker == "Oneiroi.Janus.Steps.WakeWorker" and j.args["resident_id"] == ^who,
           order_by: j.id,
           select: j.args["note"]
         )

@@ -1,10 +1,10 @@
-defmodule Oneiroi.Seshat.MemoryReportsRouter do
+defmodule Oneiroi.Seshat.MemoryReports.MemoryReportsRouter do
   @moduledoc "The memory door's router (seshat#134): `memory-reports-<resident_id>`."
   # Names rather than aliases: see `Oneiroi.Router`.
   use Oneiroi.Router,
-    aggregate: "Oneiroi.Seshat.MemoryReportLedger",
+    aggregate: "Oneiroi.Seshat.MemoryReports.MemoryReportLedger",
     prefix: "memory-reports-",
-    commands: "Oneiroi.Seshat.MemoryReportCommands",
+    commands: "Oneiroi.Seshat.MemoryReports.Commands",
     dispatching:
       ~w(MoveMemoryEffect FileMemory ProposeMemoryCorrection AcceptMemoryProposal DeclineMemoryProposal OpenMemoryNotice NoticeWitnessWrite),
     # Each waits on the eventual `seshat_memory_reports` projection by

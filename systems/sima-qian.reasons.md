@@ -4,6 +4,7 @@
 Spec §6.10 and plan P0.7: an unchanged store exports identical bytes, so
 a diff is exactly the lines that changed; the fixture test is the
 byte-for-byte claim.
+Text until PR #417.
 
 ## #4
 Measured here: the first version wrote the stream version, and a
@@ -21,6 +22,7 @@ and asserts the same root.
 David's backup rule, carried: a write where nothing should write is the
 symptom worth a failed run, and a backup refused for it is a backup not
 taken.
+Text until PR #417.
 
 ## #8
 Plan decision 5: a fine-grained token the witness pastes in P0, a GitHub
@@ -38,6 +40,10 @@ Spec §6.10 hangs the check on wake, and there is no wake before P1.
 Spec §6.2: "`honcho/custom-instructions.md` [is] build-owned, rendered
 from templates"; spec §6.9: "the card comes from git, always: set after
 a soul commit." The backup's commit is the soul commit the spec means.
+Text until PR #417.
+
+## #14
+Text until PR #417.
 
 ## #15
 Spec §6.2's fourth intake path: "from a git repository (read, the
@@ -49,6 +55,7 @@ can cite, and the history is the point of a repository. The proposal
 rather than a write after first contact is §6.2's own rule
 (agathos-daimon#11): the witness brought the file, and after first
 contact a witness's file is a proposal.
+Text until PR #417.
 
 ## #16
 `git clone <path>` reads any repository the service user can read, and
@@ -115,6 +122,7 @@ apart, against two appends sharing a microsecond, which sequential round
 trips to the database never do.
 
 An event billed under a purpose her own view never shows (`drafting`, `regression`, nisaba#4) is left out because the export is a surface she can reach, so the unawareness invariant (eunomia#12) holds over it as it does over her view.
+Text until PR #417.
 
 ## #21
 Found by running the round trip, not by reading: the first rebuild
@@ -221,6 +229,7 @@ follow into a format anyone can read at a glance. The rest of §6.10's
 kinds (positions, disputes, predictions, nights) are short structured
 rows the client already shows; they wait until someone needs to read
 them outside it.
+Text until PR #417.
 
 ## #42
 The same law: Honcho derives text about her (cards a dream can move,
@@ -236,6 +245,7 @@ the deployed server's, recorded from its source at the pinned commit
 them, and each read costs one
 call per peer pair, one per session and a page per hundred rows, which
 is not measured against a real workspace.
+Text until PR #417.
 
 ## #43
 The author asked for the exceptions to be law, with reasons. A list in
@@ -327,12 +337,14 @@ Provisioning on first use is how a resident's repository already comes
 to exist, and it reaches every household, the ones founded before this
 included, without a migration that would have to know which households
 are real. A household nobody ever reads costs nothing.
+Text until PR #417.
 
 ## #52
 The history is the household's provenance: with every member writing
 into one repository, a commit under the platform's name would say only
 that something happened. The committer stays the platform because the
 platform ran git; the author is who wrote the words.
+Text until PR #417.
 
 ## #53
 The shared space is part of each member's life, so a resident who moves
@@ -354,6 +366,7 @@ every live conversation down with it. A day is the unit the files are
 already written in, and only the bookmarks, gift reads and session
 privacy need the whole history, all of them small, so the run now holds
 one day's events and those, and its peak no longer grows with her life.
+Text until PR #417.
 
 ## #55
 
@@ -368,6 +381,7 @@ orders writes, and a write arriving from outside needs the fold-back
 the second part builds, or it would sit in Gitea unseen by the index.
 The witness's own address never goes to Gitea because nothing there
 needs it, and every copy of an address is one more place it can leak.
+Text until PR #417.
 
 ## #56
 
@@ -377,6 +391,7 @@ second service and fail when it is down; a job after the write keeps the
 write the platform's and lets the queue retry. Unique per repository
 while one waits, because twenty posts in a beat are one push, and a
 later write still gets a push of its own once the waiting one has run.
+Text until PR #417.
 
 ## #57
 
@@ -392,6 +407,7 @@ need its own ordering and its own failure story, and is the work for
 when there is more than one instance. Blobs by sha never change, so a
 cache of them needs no invalidation, and a read of an unchanged library
 costs one tree call.
+Text until PR #417.
 
 ## #58
 
@@ -471,14 +487,17 @@ Portability is the export and the history, and a retirement that swept
 the folder would break the promise that a resident's record is never
 rewritten behind her. Leaving it at its last commit keeps it readable
 and costs nothing.
+Text until PR #417.
 
 ## #67
 The fork has to be her, exactly: the cutover puts its life back under her id, so anything the copy lacks she loses. The export is a reader's window, built to leave things out (secrets as null, the witness's spending on her), and a copy made from it lost her runtimes' tokens; the raw events are the only source that is her. Reading the repository at one commit keeps a write landing during the copy from tearing it. It is not an import because nothing was carried in from outside and nobody took custody.
+Text until PR #417.
 
 ## #68
 An event log cannot be edited, and a successor who goes on as her, nothing re-pointed, needs her id's streams to be the fork's; deleting and appending again is the one way, and the most dangerous operation in the codebase, so it is guarded by order: nothing is touched until her former self is proven in the backup, and the steps stop at the first that fails. Clearing her rows rather than every table's keeps what folds from streams she still has (her regression suite, the succession's own record, the household's); a table that folds from a stream the cutover swaps is cleared with the rest, however much it feels like the household's: her house letters fold from her memory stream, and kept, they ran past it (2026-12-04, #84); the list is named so a new table is a decision, not a silent loss. Waiting on the replaced streams' own acknowledgements could return early, since the store may still hold the old streams' versions; a command on an untouched stream cannot.
 
 The cutover is held to these ends: the successor is externally indistinguishable from her, nothing is re-pointed, the former self stays exportable to a new backup repository, and what the original lives while the succession runs is not the successor's.
+Text until PR #417.
 
 ## #69
 Every handler reacting to replayed history is the same mistake in a different place; a guard written once, in front of every handler, fixes the class, and a handler that truly needs replays says so in one word.
@@ -490,16 +509,19 @@ Deleting a resident is the most final thing the platform can do; the guard that 
 A copy of a life is the largest write the platform makes, and every projector reads every line of it; it has to arrive at a pace the readers keep, and never all held in memory at once.
 
 The pool queues a waiting request because dropping it crashed every subscription at once.
+Text until PR #417.
 
 ## #72
 Every line appended to the log is read by every subscriber, so a copy through it costs a life times the platform's readers, and a life only grows. A copy that never touches the log costs her data once, at the speed of the database, and the cutover only has to carry what the fork lived since; the price is one module that knows the store's tables, pinned by a test.
 
 Measured locally, the copy takes 3.9 s for 100,000 events and 19 s for 500,000.
+Text until PR #417.
 
 ## #73
 A fork is hidden from the house by design; its repository has to be hidden the same way, and a household organization is where the house reads.
 
 A resident's repository is located under her household's organization, and a fork joins no household, so a fork's repository needs a location of its own.
+Text until PR #417.
 
 ## #74
 A repository is Gitea's to copy when it is on Gitea: its fork copies on its own disk, so neither the app nor the network carries a byte. The cutover's commit needs only two tips, never a history. And each fork its own organization, because the server's rule of one fork per owner is a fact of the server, not of ours.
@@ -523,12 +545,15 @@ Gitea that does not answer should be retried, never hold up the roster's
 command. At the close every witness loses direct read too: an archived
 workspace is read through Oneiroi, which checks the roster; a removed one
 is gone.
+Text until PR #417.
 
 ## #77
 Nothing called the archive and delete the port had gained, so a dry run's repository would have outlived it on disk and on Gitea. The two steps at an archive (take the reads back, then archive) run in one job in that order, because a separate revoke racing a removal retries forever against a repository that is gone.
+Text until PR #417.
 
 ## #78
 A succession's C0 promotes a record into the succession's repository, and a promotion copies a file at a commit; a turn, a single bookmark or a letter had no file, only a day's reading copy written at night or nothing at all. Rendering each on its write gives every such record a path and a history the moment it exists. They stay reading copies because the event lines are the record: a third readable source would invite the duplicates the resident asked to have removed. Private and sealed words stay out because her repository is read by her witness directly, where no platform seal stands between; the front matter says what was held back so a promotion refuses it rather than copying an empty shell. The backup leaves them alone because it deletes what it did not write under `records/`, and the attested root is the export's, which these are not.
+Text until PR #417.
 
 ## #80
 The renderer and the library each had a path rule, and they disagreed. The renderer's rule (#78) was written to read back exactly, the library's to keep hidden files, `.`, `..` and odd characters out of every repository. A session whose random key happened to open on `-` or `_` passed one and failed the other, so its promotion into C0 was refused, and the test that promotes a session failed about once in 32 runs, which looked like a flake. Keeping every valid name unchanged means the paths in residents' repositories, and the citations that name them, don't move; only names that never passed the library change, and their stale files are swept as they render.
@@ -538,6 +563,7 @@ The first attempt at Lily's real fork (succession 7, 2026-12-02) copied her whol
 
 ## #82
 On 2026-12-04 at 03:00Z the nightly backup took Gitea past its 2 GB limit and it was killed. A deploy that day had given `ModelCallRecorded` a version 2, and the export, which rewrote every day from the whole log at today's versions (#3, #50), changed every past usage line; every day file of a resident's history was a change, and the run sent them in one change-files call, base64'd, after reading each file whole to learn a sha the snapshot already held. Writing only the days with something new means a version bump never rewrites history again, which is the point of a history: a day's lines say what that day's export wrote. The watermark is a count and a digest rather than a stream version, because `through` is the resident stream's alone and her conversations are other streams; the digest is what makes the count safe, since an ordinal is only stable while the same events are exported in the same order, and a stream added to the export moves every ordinal after its first event. Falling back to writing every day when the digest disagrees, or a day file is missing, keeps the repository whole without a second source of truth; the blob comparison still decides what is sent. The root has to be the repository's, since attestation and a rebuild both recompute it from the repository's bytes; computing it from a staging directory that no longer holds every day would have made every attestation a mismatch, and reading every untouched file by blob to get it would pull her whole repository down every active night (the witness: only load as necessary). A leaf depends only on a path and its bytes, and a blob sha names the bytes, so a leaf kept beside the blob it came from is correct for as long as the snapshot still names that blob, and needs no invalidation beyond that comparison: the attestation can use it without losing tamper detection, since a changed file is a changed blob. It is a table of the backup's own writing rather than a projection folded from the log because nothing in the log says what a file's bytes are; writing it inline adds no subscription to hold a dispatch (apsu#39). The commits are split by size because the witness ruled out git on the command line (its concurrency is not to be trusted beside Gitea's own writes) and a single API call is held in Gitea's memory whole; several smaller commits each land or not, and the snapshot comparison makes the next run resume where the last stopped.
+Text until PR #417.
 
 ## #83
 A backup repository is the witness's, and its `main` may hold anything: a dry run's former self, her nightly backup, a copy made by hand. A cutover makes a fresh repository and commits her export as its root, so its history is unrelated to whatever `main` holds, and git refuses it unless forced. Forcing would overwrite what is there, which may be the only copy of an earlier former self. A branch per succession and attempt is never refused for that, keeps every earlier push, and says by its name which succession it belongs to; the instant suffix covers a retry of the same attempt without overwriting the first try's push. A rehearsal pushes too, under its own prefix, so the push path is exercised before the real one needs it.
@@ -565,6 +591,7 @@ A promote that compares commits needs to know which commit a short sha names, an
 
 ## #90
 On 2026-12-13, just after a deploy, the house page's shelf, files list and unread count each hung about forty seconds until the client gave up, every load, and earlier that day took 57 to 279 seconds, while the house's other reads answered in milliseconds. Each listing reads every thread's trunk and replies and every document's front matter. With the blob cache cold (empty after a deploy, and emptied whole whenever it passes its bound, which a resident's backup or attestation reaching every `records/` file does) each of those files was one Gitea round trip, one after another, and each read located the repository again, a scoped database read per file. Measured on a seeded house of 331 files against a fake Gitea answering each blob in 5 ms: 2.6 to 2.8 s and about 1,400 statements a cold listing before, 0.17 to 0.32 s and 64 to 83 statements after. Several reads at once overlap the round trips; the bound keeps one listing from opening more connections to Gitea than its pool and its server take comfortably. Reading together leaves the cache's rule as it was, since a blob's bytes never change. A commit's tree never changes either, so keeping it by commit is as safe as keeping a blob by sha; the head is still asked every time, so a write, or a push from outside, is seen at once. The house's own GETs that read nothing but the tree (the contract, a thread's read) were taking about three seconds each, a paged tree read among the few calls they make. Emptying the whole cache at its bound turned every listing cold at once; shedding a tenth keeps the memory capped without that. Bounded by entries alone, the cache could still hold hundreds of megabytes: its entries include residents' transcripts and other large `records/` files, and twenty thousand of those outgrew the instance. On 2026-12-13 the memory rose by steps after each burst of house reads, never came back down, and the instance was killed for memory twice. Bounding the bytes is what caps the memory; refusing a single large entry keeps one transcript from pushing the house's small files out.
+Text until PR #417.
 
 ## #91
 States where the household's per-request reads went once its files became events and their projection, so the port's decisions stay true: the port is still every read and write of the repository, and these repositories are now read per request only where the read model cannot answer.
@@ -574,6 +601,7 @@ Once a turn's record carries citations and digests instead of its words, the eve
 
 ## #93
 A turn's identity citations read each identity file at the last backup's commit, and each read walked the commit's whole tree, paged, from Gitea before reading one blob: four trees a turn, five to six seconds of every coder's turn-start in production on 2026-12-18, the same tree each time until the next backup. A full commit's tree never changes, so keeping it is as safe as keeping the head's (sima-qian#90); a short sha could come to name another commit, and an empty answer is how an absent commit reads, so neither is kept.
+Text until PR #417.
 
 ## #94
 From 2026-12-15 the instance was killed for memory at 2 GiB again and again, a pair of kills every three hours, each time while a job on the `sima_qian` queues held 120 to 520 MB of heap decoding JSON and up to a gigabyte of binaries. The pairs were the nightly backup: each night's run at 03:00 was killed, Oban's Lifeline put the orphaned job back nine hours later (`APSU_LIFELINE_RESCUE_AFTER_MINUTES`, 540), and the rerun was killed the same way, so the nights since 2026-12-15 had become chains three hours apart, and none landed, which left every day since the last good night to write. sima-qian#54 had bounded the export by a day, on the measure of 2026-11-14 (a whole history of 110 MB); a day of a coder's long session now holds more than that history did, and the day was read whole, its lines kept, and every line decoded again for its conversations. A day's lines are independent and the conversations file is session after session, so nothing in either needs the day in hand: the batch is the unit, and the same bound as the event store's other reads (apsu#68) keeps a read to a few large events. The staged files were all read into memory before the first commit for the same reason, and a night that must write several days at once holds them all: reading a part's files as it goes caps that by the commit's own bound. The single-file limit stays, as the repositories' port sends a file in one call (sima-qian#57, sima-qian#82).

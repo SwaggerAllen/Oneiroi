@@ -1,11 +1,11 @@
-defmodule Oneiroi.Seshat.PassageSplitter do
+defmodule Oneiroi.Seshat.Library.PassageSplitter do
   @moduledoc "Paragraph boundaries and provider batches shared by both libraries."
-  alias Oneiroi.Kumbukumbu.Paragraphs
+  alias Oneiroi.Kumbukumbu
 
   @doc "A text in chunks of at most the bound, split on paragraphs; public so the split is testable."
   @spec chunk(String.t(), pos_integer()) :: [String.t()]
   def chunk(text, bound) when is_binary(text) and bound > 0 do
-    Paragraphs.chunks(text, bound)
+    Kumbukumbu.paragraphs_chunks(text, bound)
   end
 
   @doc false

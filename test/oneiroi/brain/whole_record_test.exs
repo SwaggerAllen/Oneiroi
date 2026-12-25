@@ -5,24 +5,30 @@ defmodule Oneiroi.Brain.WholeRecordTest do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Plugins
   alias Oneiroi.Brain.Plugins.Index
-  alias Oneiroi.Brain.Recall
-  alias Oneiroi.Brain.RecallInventory
+  alias Oneiroi.Brain.Plugins.Recall
+  alias Oneiroi.Brain.Plugins.RecallInventory
+  alias Oneiroi.Brain.Toolkit.Uses
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Brain.Turn.Assembly
-  alias Oneiroi.Brain.Uses
   alias Oneiroi.Ethos
   alias Oneiroi.Eunomia
   alias Oneiroi.Fixtures
   alias Oneiroi.HuginnMuninn
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.CommonRecall
+  alias Oneiroi.Kumbukumbu.Audience.Ledger
   alias Oneiroi.Kumbukumbu.Conversations
-  alias Oneiroi.Kumbukumbu.RecallHistory
+  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
+  alias Oneiroi.Kumbukumbu.Retrieval.RecallHistory
+  alias Oneiroi.Kumbukumbu.Retrieval.RecordChunks
   alias Oneiroi.Kumbukumbu.Store.HouseLetter
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.Store.{Document, JournalEntry, Scene, SceneDay}
+  alias Oneiroi.Seshat.Library.Nouns
+  alias Oneiroi.Seshat.Store.Document
+  alias Oneiroi.Seshat.Store.JournalEntry
+  alias Oneiroi.Seshat.Store.Scene
+  alias Oneiroi.Seshat.Store.SceneDay
   alias Oneiroi.SimaQian.Repos
   alias Oneiroi.Sunna
 
@@ -525,7 +531,7 @@ defmodule Oneiroi.Brain.WholeRecordTest do
     without = Recall.assemble(c.turn, c.slug, "garden", opening, [])
 
     {:ok, %{more: false}} =
-      Kumbukumbu.RecordChunks.refresh(c.id, Recall.embeddable(c.id), c.actor)
+      RecordChunks.refresh(c.id, Recall.embeddable(c.id), c.actor)
 
     index = Recall.assemble(c.turn, c.slug, "garden", opening, [])
     assert Enum.sort(targets(index)) == Enum.sort(expected(c))
@@ -757,7 +763,7 @@ defmodule Oneiroi.Brain.WholeRecordTest do
 
   test "positive 10 and 11 graduated portraits retain their structured scene citation", c do
     {:ok, [%{"id" => path} | _]} =
-      Seshat.Nouns.write(
+      Nouns.write(
         c.id,
         %{"op" => "create", "text" => "garden Jo", "source" => @scene, "kind" => "person"},
         c.actor
@@ -775,7 +781,7 @@ defmodule Oneiroi.Brain.WholeRecordTest do
     doc = Enum.find(build(c, cite(c, [path])).common, &(&1.target == path))
     assert %{origin: "authored", target: @scene, path: []} in doc.origins
     assert %{origin: "people", person: "Jo", source: @scene, path: []} in doc.origins
-    {:ok, _} = Seshat.Nouns.write(c.id, %{"op" => "retire", "noun" => path}, c.actor)
+    {:ok, _} = Nouns.write(c.id, %{"op" => "retire", "noun" => path}, c.actor)
     refute path in targets(build(c, cite(c, [path])))
   end
 
@@ -973,8 +979,8 @@ defmodule Oneiroi.Brain.WholeRecordTest do
              Conversations.context_of({:account, c.witness}, "nested")
 
     pieces = Enum.filter(index.pieces, &(&1.ref == @row))
-    inputs = Kumbukumbu.Ledger.piece_inputs("index", pieces)
-    ledger = Kumbukumbu.Ledger.encode(inputs)
+    inputs = Ledger.piece_inputs("index", pieces)
+    ledger = Ledger.encode(inputs)
     audience = Kumbukumbu.audience("household", "shared")
     assert [] == Kumbukumbu.ledger_withheld(c.id, ledger, audience)
 

@@ -12,16 +12,19 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.NeedsYou
+  alias Oneiroi.Brain.NeedsYou.WaitingOnHer
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.WaitingOnHer
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Traversal
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.MemoryReportCheck
+  alias Oneiroi.Seshat.Annotations.Effect
   alias Oneiroi.Seshat.MemoryReports
-  alias Oneiroi.Seshat.MemoryReportSweepWorker
+  alias Oneiroi.Seshat.MemoryReports.MemoryReportCheck
+  alias Oneiroi.Seshat.MemoryReports.MemoryReportLedger
+  alias Oneiroi.Seshat.MemoryReports.MemoryReportsRouter
+  alias Oneiroi.Seshat.MemoryReports.MemoryReportSweepWorker
   alias Oneiroi.SimaQian
 
   setup do
@@ -162,7 +165,7 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
       "day" => "2026-10-26"
     }
 
-    command = %Seshat.MemoryReportCommands.FileMemory{
+    command = %Seshat.MemoryReports.Commands.FileMemory{
       id: ctx.id,
       actor: ctx.lily,
       at: Clock.now(),
@@ -178,7 +181,7 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
       account: report["body"]
     }
 
-    {:ok, [e]} = Seshat.MemoryReportsRouter.dispatch_sited(command)
+    {:ok, [e]} = MemoryReportsRouter.dispatch_sited(command)
     e.number
   end
 
@@ -257,13 +260,13 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
         _,
         %{
           execution_context: %{
-            command: %Seshat.MemoryReportCommands.MoveMemoryEffect{id: id} = command
+            command: %Seshat.MemoryReports.Commands.MoveMemoryEffect{id: id} = command
           }
         },
         {id, owner}
       ) do
     stream = "memory-reports-" <> id
-    ledger = Seshat.MemoryReportLedger
+    ledger = MemoryReportLedger
     :ok = Aggregate.shutdown(Oneiroi.Commanded, ledger, stream)
 
     {:ok, ^stream} =
@@ -408,7 +411,7 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
       assert Enum.sort(Enum.map(effect.domains, & &1["domain"])) == ~w(duet recovery)
 
       for room <- [[], [hd(effect.domains)], [List.last(effect.domains)]] do
-        refute Seshat.Effect.visible?(%{"domains" => effect.domains}, room)
+        refute Effect.visible?(%{"domains" => effect.domains}, room)
       end
     end
   end
@@ -762,7 +765,7 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
   end
 
   test "case 9: no audience is asked, and the readback shows the report exactly as sent", ctx do
-    spec = Tools.spec("memory_report")
+    spec = Tools.Runtime.spec("memory_report")
     refute Map.has_key?(spec.params, :audience)
     refute Enum.any?(Map.keys(spec.params), &(to_string(&1) =~ "audience"))
 
@@ -1527,7 +1530,7 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
     end
 
     test "the door is not report_file, and reaches no triage letter", ctx do
-      spec = Tools.spec("memory_report")
+      spec = Tools.Runtime.spec("memory_report")
       assert spec.description =~ "report_file"
       assert spec.description =~ "Not this door"
 

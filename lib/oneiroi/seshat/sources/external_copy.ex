@@ -1,4 +1,4 @@
-defmodule Oneiroi.Seshat.ExternalCopy do
+defmodule Oneiroi.Seshat.Sources.ExternalCopy do
   @moduledoc """
   Reading an external source's copy (seshat#46): the source a citation
   names, its latest copy from the repository, and the section an anchor
@@ -10,14 +10,14 @@ defmodule Oneiroi.Seshat.ExternalCopy do
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Store
+  alias Oneiroi.Seshat.Tables
   alias Oneiroi.SimaQian
-  alias Oneiroi.SimaQian.Repos
 
   @doc "One external source by its citation's kind and ref (the anchor after `#` ignored), or nil."
   def by_citation(resident_id, kind, ref) when kind in ["web", "doc"] do
     key = ref |> String.split("#") |> hd()
 
-    case Scope.resident(resident_id, fn -> Store.external_by_key(key) end) do
+    case Scope.resident(resident_id, fn -> Tables.external_by_key(key) end) do
       %{kind: ^kind} = row -> row
       _other -> nil
     end
@@ -63,7 +63,7 @@ defmodule Oneiroi.Seshat.ExternalCopy do
   def copy_at(resident_id, x, commit) do
     repo = {:resident, resident_id}
 
-    with {:ok, files} <- Repos.snapshot_at(repo, commit),
+    with {:ok, files} <- SimaQian.repo_snapshot_at(repo, commit),
          {path, text} <- Enum.find_value(copy_paths(x), &copy_file(repo, files, &1)) do
       front = frontmatter(text)
 
@@ -84,7 +84,7 @@ defmodule Oneiroi.Seshat.ExternalCopy do
   defp copy_paths(%{path: path}), do: Enum.reject([path], &is_nil/1)
 
   defp copy_file(repo, files, path) do
-    case Repos.at(repo, files, path) do
+    case SimaQian.repo_at(repo, files, path) do
       text when is_binary(text) -> {path, text}
       _none -> nil
     end

@@ -55,11 +55,31 @@ defmodule Oneiroi.Apsu.Policies.Docs do
     * **Pointers** (apsu#77), read by `Oneiroi.Apsu.Docs.Graph`: a
       pointer says nothing beyond its pointer line; a decision whose
       `Supersedes` names another whole is answered by a pointer back
-      (`Superseded by` it, and nothing more); no decision carries a
+      (`Superseded by` it, and nothing more) once that decision is
+      built, a proposed one's waiting for its build (apsu#90); no
+      decision carries a
       parenthesized `Amended by` note; and a pointer's reasons entry
-      says `Text until PR #N.`. Only decisions numbered above their
-      system's floor (`floors/0`) are read, until the sweep PR removes
-      it.
+      says `Text until PR #N.`.
+
+    * **Subsystem files** (apsu#91). A system's docs are its top file,
+      `systems/<system>.md`, and its subsystem files,
+      `systems/<system>/<name>.md` (a `.reasons.md` sibling and a
+      `.families.md` appendix are neither). Every rule above reads them
+      together: a file of the system is owned by exactly one of them; ids
+      are unique per namespace across all of them (a legacy `sunna#80`
+      in whichever file holds it, `sunna/queue#<n>` in its own); a setting
+      or a table is named in any of them. A subsystem file carries
+      `paths:` and a one-line `scope:`, opens no decision qualified with
+      another namespace, numbers no legacy id past its top file's
+      `legacy:` (a new decision there takes its own namespace's next
+      number), and keeps no split stub (`<!-- oneiroi:stub -->`). The top
+      file of a split system says `legacy: <n>` and carries the rendered
+      subsystem list (`Oneiroi.Apsu.Docs.Subsystems`), which must be the
+      render. Each subsystem carries its Depends on line, checked against
+      its own nested `use Boundary` once that module exists (the system's
+      own name there is its parent, the code no subsystem boundary holds);
+      the union of the other systems they name, with the top file's own
+      line if it has one, is checked against the system's export module.
 
   What it leaves alone, because no rule reads it with certainty: prose
   claims, Owns lists beyond their tables, screens' words against the
@@ -77,6 +97,7 @@ defmodule Oneiroi.Apsu.Policies.Docs do
 
   alias Oneiroi.Apsu.Docs.Glob
   alias Oneiroi.Apsu.Docs.Graph
+  alias Oneiroi.Apsu.Docs.Subsystems
   alias Oneiroi.Apsu.Docs.Tree
   alias Oneiroi.Ref.Grammar
 
@@ -84,7 +105,8 @@ defmodule Oneiroi.Apsu.Policies.Docs do
   @spec_path "design/oneiroi-spec.md"
   @text ~w(.md .ex .exs .ts .tsx .js .cjs .sh .py .yml .yaml .heex .eex)
   @setting_docs ["CLAUDE.md", "SETUP.md", @spec_path]
-  @citation ~r/(?<![\w\/.:-])(?:(system|screen):)?([a-z][a-z0-9-]*[a-z0-9])#(\d+)\b/
+  @citation ~r/(?<![\w\/.:-])(?:(system|screen):)?([a-z][a-z0-9-]*[a-z0-9](?:\/[a-z](?:[a-z0-9_-]*[a-z0-9])?)?)#(\d+)\b/
+  @stub "<!-- oneiroi:stub"
   @setting ~r/(?<![A-Za-z0-9_])[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+(?![A-Za-z0-9_])/
   @deps_line ~r/^Boundary deps, as `[^`]+` declares them: (.*)\.$/m
 
@@ -162,12 +184,11 @@ defmodule Oneiroi.Apsu.Policies.Docs do
   @doc "Every problem in the tree at `root`, given the files git tracks and the roster."
   @spec check(String.t(), %{
           required(:tracked) => [String.t()],
-          required(:systems) => [system()],
-          optional(:floors) => %{String.t() => non_neg_integer()}
+          required(:systems) => [system()]
         }) :: [String.t()]
-  def check(root, %{tracked: tracked, systems: systems} = given) do
+  def check(root, %{tracked: tracked, systems: systems}) do
     docs = %{
-      systems: docs_in(root, tracked, "systems"),
+      systems: system_docs(root, tracked),
       screens: docs_in(root, tracked, "screens"),
       readme: read(root, @readme),
       spec: read(root, @spec_path)
@@ -180,10 +201,44 @@ defmodule Oneiroi.Apsu.Policies.Docs do
       tables(root, docs, systems) ++
       dependencies(root, docs, systems) ++
       internal_citations(docs, tracked) ++
-      pointers(root, docs, Map.get(given, :floors, floors()))
+      pointers(root, docs) ++
+      subsystem_files(docs)
   end
 
   ## Reading
+
+  # Every system doc by its namespace (apsu#91): each top file by its
+  # system, each subsystem file by `<system>/<name>`.
+  defp system_docs(root, tracked) do
+    for path <- tracked,
+        {kind, ns} <- [Tree.doc_path(path)],
+        kind in [:top, :sub],
+        into: %{} do
+      {ns, %{path: path, text: read(root, path) || "", kind: kind}}
+    end
+  end
+
+  # A system's docs read as one (apsu#91): its top file's path, and the
+  # text of its top file and every subsystem file, for the rules that ask
+  # whether the system's docs name something. `nil` without a top file.
+  defp system_doc(docs, system) do
+    case docs.systems[system] do
+      nil ->
+        nil
+
+      top ->
+        texts = for {ns, doc} <- Enum.sort(docs.systems), owner?(ns, system), do: doc.text
+        %{top | text: Enum.join(texts, "\n")}
+    end
+  end
+
+  defp owner?(ns, system), do: ns == system or Tree.system_of(ns) == system
+
+  defp subs_of(docs, system) do
+    for {ns, %{kind: :sub} = doc} <- Enum.sort(docs.systems),
+        Tree.system_of(ns) == system,
+        do: {ns, doc}
+  end
 
   defp docs_in(root, tracked, dir) do
     for path <- tracked,
@@ -208,6 +263,139 @@ defmodule Oneiroi.Apsu.Policies.Docs do
 
   defp problem(path, line, message), do: "#{path}:#{line}: docs: #{message}"
   defp problem(path, message), do: "#{path}: docs: #{message}"
+
+  ## Subsystem files
+
+  # A split system's files (apsu#91): each subsystem file's scope, its
+  # openings and its stub; the top file's legacy ceiling and its rendered
+  # list.
+  defp subsystem_files(docs) do
+    for {ns, %{kind: :top} = top} <- Enum.sort(docs.systems),
+        subs = subs_of(docs, ns),
+        problem <- top_file(top, subs) ++ Enum.flat_map(subs, &sub_file(&1, ceiling(top))) do
+      problem
+    end ++ orphans(docs)
+  end
+
+  defp orphans(docs) do
+    for {ns, %{kind: :sub, path: path}} <- Enum.sort(docs.systems),
+        system = Tree.system_of(ns),
+        not Map.has_key?(docs.systems, system) do
+      problem(path, 1, "a subsystem file of #{system}, which has no #{Tree.doc_file(system)}")
+    end
+  end
+
+  defp ceiling(top) do
+    case Tree.front(top.text, "legacy") do
+      {:ok, value, line} ->
+        case Integer.parse(value) do
+          {n, ""} when n >= 0 -> {:ok, n}
+          _other -> {:error, line}
+        end
+
+      :none ->
+        :none
+    end
+  end
+
+  defp top_file(_top, []), do: []
+
+  defp top_file(top, subs) do
+    legacy =
+      case ceiling(top) do
+        {:ok, _n} ->
+          []
+
+        {:error, line} ->
+          [problem(top.path, line, "legacy: is its highest legacy decision number, an integer")]
+
+        :none ->
+          [
+            problem(
+              top.path,
+              1,
+              "a split system's top file says legacy: <its highest legacy decision number> in its front matter"
+            )
+          ]
+      end
+
+    legacy ++ rendered_list(top, subs)
+  end
+
+  defp rendered_list(top, subs) do
+    entries = for {ns, sub} <- subs, do: %{ns: ns, scope: scope_of(sub) || "(no scope)"}
+
+    case Subsystems.block(top.text) do
+      {:ok, inner, line} ->
+        if inner == Subsystems.render(entries),
+          do: [],
+          else: [
+            problem(
+              top.path,
+              line,
+              "its subsystem list is not the render of its subsystem files' scope: lines; run mix oneiroi.spec"
+            )
+          ]
+
+      :none ->
+        [
+          problem(
+            top.path,
+            1,
+            "has subsystem files and no #{Subsystems.open()} list; run mix oneiroi.spec once the markers are in"
+          )
+        ]
+
+      {:error, line, why} ->
+        [problem(top.path, line, why)]
+    end
+  end
+
+  defp scope_of(doc) do
+    case Tree.front(doc.text, "scope") do
+      {:ok, "", _line} -> nil
+      {:ok, scope, _line} -> scope
+      :none -> nil
+    end
+  end
+
+  defp sub_file({ns, sub}, ceiling) do
+    system = Tree.system_of(ns)
+
+    scope =
+      if scope_of(sub),
+        do: [],
+        else: [
+          problem(sub.path, 1, "a subsystem file carries its one-line scope: in its front matter")
+        ]
+
+    foreign =
+      for {id, line} <- Tree.foreign_ids(sub.text, ns) do
+        problem(
+          sub.path,
+          line,
+          "#{id} is opened in #{ns}'s file; a decision here is #{system}'s legacy id or #{ns}'s own"
+        )
+      end
+
+    past =
+      for {:ok, max} <- [ceiling],
+          {{^system, n}, [line | _]} <- Enum.sort(Tree.decision_refs(sub.text, ns)),
+          n > max do
+        problem(
+          sub.path,
+          line,
+          "#{system}##{n} is past #{system}'s legacy numbers (legacy: #{max}); a new decision here is numbered in #{ns}'s own namespace, a system-wide one in #{Tree.doc_file(system)}"
+        )
+      end
+
+    stub =
+      for {line, n} <- Tree.lines(sub.text), String.contains?(line, @stub) do
+        problem(sub.path, n, "the split's stub is still here; write the subsystem's head by hand")
+      end
+
+    scope ++ foreign ++ past ++ stub
+  end
 
   ## File maps
 
@@ -294,25 +482,74 @@ defmodule Oneiroi.Apsu.Policies.Docs do
   ## Decision ids
 
   defp duplicate_ids(docs) do
-    for {_name, %{path: path, text: text}} <-
-          Enum.sort(Map.merge(docs.systems, prefixed(docs.screens))),
-        {id, [first, second | _rest]} <- Enum.sort(Tree.decision_ids(text)) do
+    screens =
+      for {_name, %{path: path, text: text}} <- Enum.sort(docs.screens),
+          {id, [first, second | _rest]} <- Enum.sort(Tree.decision_ids(text)) do
+        twice(path, "##{id}", {path, first}, {path, second})
+      end
+
+    systems =
+      for {ref, [first, second | _rest]} <- Enum.sort(system_ids(docs)),
+          {path, _line} = second do
+        twice(path, dup_id(ref, first, second), first, second)
+      end
+
+    screens ++ systems
+  end
+
+  # Every decision id of the system docs, by its ref, with each place it
+  # is defined: one namespace's ids are unique across every file of its
+  # system (apsu#91).
+  defp system_ids(docs) do
+    for(
+      {ns, %{path: path, text: text}} <- Enum.sort(docs.systems),
+      {ref, lines} <- Tree.decision_refs(text, ns),
+      line <- lines,
+      do: {ref, {path, line}}
+    )
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+  end
+
+  # The message reads as it always has inside one top file: `#3`.
+  defp dup_id({ns, n}, {path, _first}, {path, _second}) do
+    if Tree.doc_path(path) == {:top, ns}, do: "##{n}", else: "#{ns}##{n}"
+  end
+
+  defp dup_id({ns, n}, _first, _second), do: "#{ns}##{n}"
+
+  defp twice(path, id, {path, first}, {path, second}),
+    do:
       problem(
         path,
         second,
-        "##{id} is numbered twice (lines #{first} and #{second}); numbers are never reused"
+        "#{id} is numbered twice (lines #{first} and #{second}); numbers are never reused"
       )
-    end
-  end
 
-  defp prefixed(screens), do: Map.new(screens, fn {name, doc} -> {"screen:" <> name, doc} end)
+  defp twice(path, id, {first_path, first}, {_path, second}),
+    do:
+      problem(
+        path,
+        second,
+        "#{id} is numbered twice (#{first_path}:#{first} and here); numbers are never reused"
+      )
 
   ## Citations
 
   defp citations(root, docs, tracked) do
+    # A namespace's ids, wherever its system's files define them (apsu#91);
+    # every system's own namespace is known, a split one's files or not.
+    system_ids =
+      docs
+      |> system_ids()
+      |> Enum.group_by(fn {{ns, _n}, _at} -> ns end, fn {{_ns, n}, at} -> {n, at} end)
+      |> Map.new(fn {ns, ids} -> {ns, Map.new(ids)} end)
+
     ids = %{
       "system" =>
-        Map.new(docs.systems, fn {name, doc} -> {name, Tree.decision_ids(doc.text)} end),
+        Map.merge(
+          Map.new(docs.systems, fn {name, _doc} -> {name, %{}} end),
+          system_ids
+        ),
       "screen" => Map.new(docs.screens, fn {name, doc} -> {name, Tree.decision_ids(doc.text)} end)
     }
 
@@ -332,13 +569,21 @@ defmodule Oneiroi.Apsu.Policies.Docs do
     for [cited, kind, name, number] <- Regex.scan(@citation, line),
         kinds = cited_kinds(kind, name, ids),
         kinds != [],
-        not Enum.any?(kinds, &Map.has_key?(ids[&1][name], String.to_integer(number))) do
+        not Enum.any?(kinds, &Map.has_key?(ids[&1][name] || %{}, String.to_integer(number))) do
       "#{cited} names no decision of #{Enum.map_join(kinds, " or ", &"#{&1}s/#{name}.md")}"
     end
   end
 
-  defp cited_kinds("", name, ids),
-    do: Enum.filter(["system", "screen"], &Map.has_key?(ids[&1], name))
+  # A subsystem's citation (`sunna/queue#<n>`) is a system's, its system
+  # known: one naming a subsystem file that does not exist names nothing.
+  defp cited_kinds(kind, name, ids) when kind in ["", "system"] do
+    if String.contains?(name, "/") do
+      if Map.has_key?(ids["system"], Tree.system_of(name)), do: ["system"], else: []
+    else
+      kinds = if kind == "", do: ["system", "screen"], else: [kind]
+      Enum.filter(kinds, &Map.has_key?(ids[&1], name))
+    end
+  end
 
   defp cited_kinds(kind, name, ids), do: if(Map.has_key?(ids[kind], name), do: [kind], else: [])
 
@@ -381,7 +626,7 @@ defmodule Oneiroi.Apsu.Policies.Docs do
 
     unnamed =
       for {name, doc} <- Enum.sort(declared),
-          own = docs.systems[doc],
+          own = system_doc(docs, doc),
           own != nil,
           not Regex.match?(~r/(?<![A-Za-z0-9_])#{name}(?![A-Za-z0-9_])/, own.text) do
         problem(own.path, "names no #{name}, which #{doc}'s config/0 declares")
@@ -396,8 +641,19 @@ defmodule Oneiroi.Apsu.Policies.Docs do
   defp setting_docs(tracked) do
     Enum.filter(tracked, fn path ->
       path in @setting_docs or
-        (Path.dirname(path) in ["systems", "screens"] and Path.extname(path) == ".md")
+        (Path.dirname(path) in ["systems", "screens"] and Path.extname(path) == ".md") or
+        sub_doc?(path)
     end)
+  end
+
+  # A subsystem file and its reasons sibling name settings as a top
+  # file does (apsu#91); an appendix is no doc.
+  defp sub_doc?(path) do
+    case Tree.doc_path(path) do
+      {:sub, _ns} -> true
+      :reasons -> length(Path.split(path)) == 3
+      _other -> false
+    end
   end
 
   defp retired(nil, _declared), do: {%{}, []}
@@ -531,7 +787,7 @@ defmodule Oneiroi.Apsu.Policies.Docs do
     for table <- made |> MapSet.difference(dropped) |> Enum.sort(),
         slug = Enum.find(slugs, &String.starts_with?(table, &1 <> "_")),
         slug != nil,
-        doc = docs.systems[String.replace(slug, "_", "-")],
+        doc = system_doc(docs, String.replace(slug, "_", "-")),
         doc != nil,
         not Regex.match?(~r/(?<![a-z0-9_])#{table}(?![a-z0-9_])/, doc.text) do
       problem(doc.path, "names no #{table}, a table its migrations make")
@@ -660,58 +916,20 @@ defmodule Oneiroi.Apsu.Policies.Docs do
 
   ## Pointers
 
-  # The pointer rule's floors (apsu#77): each system's highest decision
-  # number when the rule landed. The pointer findings read only decisions
-  # numbered above their system's floor, since the docs written before
-  # it still carry "(Amended by" notes and pointers that say more than
-  # their line; a system not listed has no floor. The sweep PR rewrites
-  # those decisions and removes this floor.
-  # Raised past the numbers the open transfers #379 and #380 take, so they
-  # land under the rule they were written to.
-  @floors %{
-    "agathos-daimon" => 75,
-    "apsu" => 76,
-    "brain" => 225,
-    "client" => 39,
-    "daedalus" => 13,
-    "dioscuri" => 22,
-    "enki" => 7,
-    "ethos" => 30,
-    "eunomia" => 36,
-    "gaia" => 84,
-    "glitnir" => 12,
-    "huginn-muninn" => 21,
-    "janus" => 154,
-    "kumbukumbu" => 235,
-    "kvasir" => 37,
-    "nisaba" => 32,
-    "proteus" => 21,
-    "seshat" => 194,
-    "sima-qian" => 97,
-    "sunna" => 268,
-    "truss" => 13,
-    "xenia" => 25
-  }
-
-  @doc "The pointer rule's per-system floors (apsu#77)."
-  @spec floors() :: %{String.t() => non_neg_integer()}
-  def floors, do: @floors
-
   # A decision is live or a pointer, never both; a whole supersession is
   # answered by a pointer back; no "(Amended by" note is written; a
   # pointer's reason says the PR its text stood until (apsu#77).
-  defp pointers(root, docs, floors) do
+  defp pointers(root, docs) do
     graph =
       Graph.build(
         Map.new(docs.systems, fn {name, doc} -> {name, doc.text} end),
         Map.new(docs.systems, fn {name, _doc} ->
-          {name, read(root, "systems/#{name}.reasons.md") || ""}
+          {name, read(root, Tree.reasons_file(name)) || ""}
         end)
       )
 
-    for {{name, n} = ref, d} <-
+    for {ref, d} <-
           Enum.sort_by(graph.decisions, &{elem(&1, 1).path, elem(&1, 1).line}),
-        n > Map.get(floors, name, 0),
         {line, message} <- pointer_findings(graph, ref, d) do
       problem(d.path, line, message <> " (apsu#77)")
     end
@@ -730,8 +948,11 @@ defmodule Oneiroi.Apsu.Policies.Docs do
 
   defp pointer_extra(_ref, _d), do: []
 
+  # A proposed successor's supersession waits for its build (apsu#90):
+  # until then the old decision is still what is built, and stays live.
   defp supersedes_back(graph, ref, d) do
     for to <- Graph.supersedes(graph, ref),
+        not Graph.proposed?(graph, ref),
         Map.has_key?(graph.decisions, to),
         not points_back?(Graph.pointer(graph, to), ref) do
       {d.line,
@@ -770,9 +991,113 @@ defmodule Oneiroi.Apsu.Policies.Docs do
     for system <- Enum.sort_by(systems, & &1.doc),
         doc = docs.systems[system.doc],
         doc != nil,
-        message <- deps_line(doc, boundary_deps(root, system, by_module)) do
-      problem(doc.path, message)
+        {path, message} <- system_deps(root, docs, system, doc, by_module) do
+      problem(path, message)
     end
+  end
+
+  defp system_deps(root, docs, system, doc, by_module) do
+    exported = boundary_deps(root, system, by_module)
+
+    case subs_of(docs, system.doc) do
+      [] -> for message <- deps_line(doc, exported), do: {doc.path, message}
+      subs -> split_deps(root, {doc, subs}, system, exported, by_module)
+    end
+  end
+
+  # A split system (apsu#91): each subsystem's line against its own nested
+  # boundary once that module exists, and the union of the other systems
+  # they name, with the top file's own line if it has one, against the
+  # system's export module.
+  defp split_deps(root, {top, subs}, system, exported, by_module) do
+    siblings = Map.new(subs, fn {ns, _doc} -> {sibling_module(system, ns), ns} end)
+    known = MapSet.new(Map.values(by_module) ++ Map.values(siblings))
+    read = for {ns, sub} <- subs, do: {ns, sub, listed(sub.text)}
+
+    own =
+      for {ns, sub, listed} <- read,
+          message <- sub_deps(root, {ns, listed}, system, {by_module, siblings, known}),
+          do: {sub.path, message}
+
+    top_listed =
+      case listed(top.text) do
+        {:ok, entries} -> entries
+        :none -> []
+      end
+
+    union =
+      Enum.uniq(
+        top_listed ++
+          for(
+            {_ns, _sub, {:ok, entries}} <- read,
+            entry <- entries,
+            entry in Map.values(by_module),
+            # A subsystem's dep on its own parent is no other system.
+            entry != system.doc,
+            do: entry
+          )
+      )
+
+    case exported do
+      {:problem, why} ->
+        own ++ [{top.path, why}]
+
+      {:ok, deps} ->
+        own ++
+          for message <- differ(union, deps),
+              do: {top.path, "the union of its subsystems' Depends on: " <> message}
+    end
+  end
+
+  defp listed(text) do
+    case Regex.run(@deps_line, text) do
+      nil -> :none
+      [_all, "none"] -> {:ok, []}
+      [_all, listed] -> {:ok, listed |> String.split(",", trim: true) |> Enum.map(&String.trim/1)}
+    end
+  end
+
+  defp sub_deps(_root, {_ns, :none}, _system, _maps),
+    do: ["its Depends on carries no `Boundary deps, as ... declares them: ...` line"]
+
+  defp sub_deps(root, {ns, {:ok, entries}}, system, {by_module, siblings, known}) do
+    unknown =
+      for entry <- entries, not MapSet.member?(known, entry) do
+        "its Boundary deps line lists #{entry}, which is no system and no subsystem of #{system.doc}"
+      end
+
+    unknown ++ nested(root, ns, entries, by_module, siblings)
+  end
+
+  # The subsystem's own nested boundary, `lib/oneiroi/<slug>/<name>.ex`:
+  # read only once it exists (the code PRs add them, apsu#91).
+  # sobelow_skip ["Traversal.FileModule"]
+  defp nested(root, ns, entries, by_module, siblings) do
+    [system, name] = String.split(ns, "/", parts: 2)
+
+    path =
+      Path.join(
+        root,
+        "lib/oneiroi/#{String.replace(system, "-", "_")}/#{String.replace(name, "-", "_")}.ex"
+      )
+
+    modules = Map.merge(by_module, siblings)
+
+    with {:ok, text} <- File.read(path),
+         {:ok, ast} <- Code.string_to_quoted(text),
+         [_ | _] = opts <- boundary_opts(ast) do
+      deps = opts |> Keyword.get(:deps, []) |> Enum.flat_map(&dep_doc(&1, modules)) |> Enum.uniq()
+
+      for message <- differ(entries, deps),
+          do: String.replace(message, "the export module's", "its nested boundary's")
+    else
+      _none -> []
+    end
+  end
+
+  defp sibling_module(system, ns) do
+    [_system, name] = String.split(ns, "/", parts: 2)
+    Module.concat(system.module, Macro.camelize(String.replace(name, "-", "_")))
   end
 
   defp deps_line(doc, {:problem, why}), do: [why <> " (#{doc.path})"]

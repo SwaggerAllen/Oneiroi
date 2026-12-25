@@ -16,8 +16,8 @@ defmodule Oneiroi.Brain.CitationInputCodeTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.Pulls
-  alias Oneiroi.Brain.Pulls.Fake
+  alias Oneiroi.Brain.Queue.Pulls
+  alias Oneiroi.Brain.Queue.Pulls.Fake
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia

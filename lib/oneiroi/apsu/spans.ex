@@ -264,14 +264,22 @@ defmodule Oneiroi.Apsu.Spans do
         do: :telemetry.detach(id)
   end
 
-  # Every export's stop and exception, from the systems' own registries.
+  # Every export's stop and exception, from the systems' own registries
+  # and their subsystems' facades (apsu#93).
   defp export_events do
-    for component <- Oneiroi.Boot.components(),
+    for system <- Oneiroi.Boot.components(),
+        component <- [system | subsystems(system)],
         function_exported?(component, :__oneiroi_exports__, 0),
         {name, _arity} <- component.__oneiroi_exports__(),
         suffix <- [:stop, :exception],
         uniq: true,
         do: [:oneiroi, component.slug(), name, suffix]
+  end
+
+  defp subsystems(system) do
+    if function_exported?(system, :__oneiroi_subsystems__, 0),
+      do: system.__oneiroi_subsystems__(),
+      else: []
   end
 
   defp export_starts do
@@ -290,8 +298,13 @@ defmodule Oneiroi.Apsu.Spans do
 
   @doc false
   def export([:oneiroi, component, function, _stop], %{duration: duration}, _meta, _config) do
+    # A subsystem's slug (`:"sunna/queue"`) is its system and subsystem,
+    # so the metric's `component` stays the system (apsu#93).
+    {system, subsystem} = Oneiroi.Subsystem.split(component)
+
     :telemetry.execute([:oneiroi, :apsu, :export], %{duration: duration}, %{
-      component: component,
+      component: system,
+      subsystem: subsystem || :none,
       function: function
     })
 

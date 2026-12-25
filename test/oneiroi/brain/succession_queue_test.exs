@@ -14,8 +14,8 @@ defmodule Oneiroi.Brain.SuccessionQueueTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.HouseQueue
-  alias Oneiroi.Brain.QueueHeads
+  alias Oneiroi.Brain.Queue.HouseQueue
+  alias Oneiroi.Brain.Queue.QueueHeads
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Seshat

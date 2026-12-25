@@ -14,10 +14,11 @@ defmodule Oneiroi.Janus.ReadAuthorityTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.Toolkit.Action
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.Tools.Action
   alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus
+  alias Oneiroi.Janus.Screening.Worker, as: ScreeningWorker
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
   alias Oneiroi.Nisaba.Provider.Fake, as: Model
@@ -138,7 +139,7 @@ defmodule Oneiroi.Janus.ReadAuthorityTest do
       offered = Enum.map(tools, & &1.function.name)
 
       for action <- Action.all(), action.family in offered do
-        properties = Tools.spec(action.key).params
+        properties = Tools.Runtime.spec(action.key).params
         arguments = args(ctx) |> Map.take(Map.keys(properties)) |> Map.put(:action, action.action)
         %{name: action.family, arguments: arguments}
       end
@@ -227,13 +228,13 @@ defmodule Oneiroi.Janus.ReadAuthorityTest do
       Scope.platform(fn ->
         Repo.all(
           from(j in Oban.Job,
-            where: j.worker == "Oneiroi.Janus.ScreeningWorker" and j.state == "available"
+            where: j.worker == "Oneiroi.Janus.Screening.Worker" and j.state == "available"
           )
         )
       end)
 
     assert length(runs) == 2
-    for job <- runs, do: assert(:ok = Janus.ScreeningWorker.perform(job))
+    for job <- runs, do: assert(:ok = ScreeningWorker.perform(job))
     Process.delete(:oneiroi_scope)
 
     # The run read her record: its tools' answers held the marker.

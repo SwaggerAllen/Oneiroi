@@ -14,12 +14,12 @@ defmodule Mix.Tasks.Oneiroi.Quietcheck do
   use Mix.Task
   use Boundary, classify_to: Oneiroi.Application
 
-  alias Oneiroi.HuginnMuninn.Quietcheck
+  alias Oneiroi.HuginnMuninn
 
   @impl Mix.Task
   def run(_args) do
     Mix.Task.run("app.start")
-    {status, lines} = Quietcheck.report()
+    {status, lines} = HuginnMuninn.quietcheck_report()
     shell = Mix.shell()
     Enum.each(lines, &shell.info/1)
     if status != 0, do: exit({:shutdown, status})

@@ -29,11 +29,11 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.EdgeTables
+  alias Oneiroi.Kumbukumbu.Edges.Projectors.EdgeLearn
+  alias Oneiroi.Kumbukumbu.Edges.Projectors.EdgesRefold
   alias Oneiroi.Kumbukumbu.Events
-  alias Oneiroi.Kumbukumbu.Projectors.EdgeLearn
-  alias Oneiroi.Kumbukumbu.Projectors.EdgesRefold
   alias Oneiroi.Kumbukumbu.Store
+  alias Oneiroi.Kumbukumbu.Store.EdgeTables
   alias Oneiroi.Kumbukumbu.Traversal
   alias Oneiroi.Repo
   alias Oneiroi.Scope

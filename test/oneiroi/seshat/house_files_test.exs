@@ -21,13 +21,13 @@ defmodule Oneiroi.Seshat.HouseFilesTest do
   alias Oneiroi.Seshat.Commands
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Events
-  alias Oneiroi.Seshat.Handlers.HouseSpaceRemoval
-  alias Oneiroi.Seshat.HouseCommitWorker
   alias Oneiroi.Seshat.HouseFiles
-  alias Oneiroi.Seshat.Household.Core
-  alias Oneiroi.Seshat.Household.Files
-  alias Oneiroi.Seshat.Household.HouseCommits
   alias Oneiroi.Seshat.Workspace
+  alias Oneiroi.Seshat.Workspace.Core
+  alias Oneiroi.Seshat.Workspace.Files
+  alias Oneiroi.Seshat.Workspace.Handlers.HouseSpaceRemoval
+  alias Oneiroi.Seshat.Workspace.HouseCommits
+  alias Oneiroi.Seshat.Workspace.HouseCommitWorker
   alias Oneiroi.SimaQian
   alias Oneiroi.SimaQian.Repos
 

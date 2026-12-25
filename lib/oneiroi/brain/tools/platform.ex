@@ -4,12 +4,12 @@ defmodule Oneiroi.Brain.Tools.Platform do
   desk's own list, moves and conversions (apsu#29, gaia#20, gaia#66).
   """
 
-  alias Oneiroi.Brain.SurfaceKind
-  alias Oneiroi.Brain.Tools.Spec
-  alias Oneiroi.Brain.ToolUse
+  alias Oneiroi.Brain.Toolkit
+  alias Oneiroi.Brain.Toolkit.Spec
+  alias Oneiroi.Brain.Tools.SurfaceKind
+  alias Oneiroi.Brain.Tools.ToolUse
 
-  import Oneiroi.Brain.Tools.Args
-  import Oneiroi.Brain.Tools.Common
+  import Oneiroi.Brain.Toolkit
 
   # The triage station's tools (gaia#20), shown only to the triage
   # resident (`triage: :only`). Not the triage resident's (brain#70, the
@@ -186,7 +186,7 @@ defmodule Oneiroi.Brain.Tools.Platform do
     Oneiroi.Apsu.hour() |> Map.put(:commit, commit) |> health_text()
   end
 
-  @doc "A trial's answer to one of its writes: as on success, with nothing run (`Oneiroi.Brain.Tools.trial/3`)."
+  @doc "A trial's answer to one of its writes: as on success, with nothing run (`Oneiroi.Brain.Tools.Runtime.trial/3`)."
   def answered(_name, _args, turn), do: {text(:ok), turn}
 
   defp feedback_line(%{kind: "memory_report"} = f),
@@ -315,5 +315,5 @@ defmodule Oneiroi.Brain.Tools.Platform do
   end
 
   defp spec(name, description, params, required, rules),
-    do: Spec.new(name, description, params, required, rules)
+    do: Toolkit.spec_new(name, description, params, required, rules)
 end

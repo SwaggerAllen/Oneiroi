@@ -25,8 +25,10 @@ defmodule Oneiroi.RuntimeImageTest do
     # apart: the docs check reads `git ls-files` (apsu#37), and the
     # docs reader's `--text` reads a pointer's old text from git
     # (apsu#77), a development tool the service never runs, as is the
-    # weights task, which reads CI's logs through `gh` (apsu#88).
+    # weights task, which reads CI's logs through `gh` (apsu#88), and the
+    # split task's `--verify`, which reads the old docs from git (apsu#91).
     build_time = [
+      "lib/mix/tasks/oneiroi.docs.split.ex",
       "lib/mix/tasks/oneiroi.test.weights.ex",
       "lib/oneiroi/apsu/docs/graph.ex",
       "lib/oneiroi/apsu/policies/docs.ex"

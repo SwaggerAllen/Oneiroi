@@ -13,15 +13,15 @@ defmodule Oneiroi.Sunna.MechanicalTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
-  alias Oneiroi.Brain.HouseQueue
-  alias Oneiroi.Brain.Introspection
+  alias Oneiroi.Brain.Library.Introspection
+  alias Oneiroi.Brain.Queue.HouseQueue
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
   alias Oneiroi.SimaQian
   alias Oneiroi.Sunna
-  alias Oneiroi.Sunna.WorkLoop
+  alias Oneiroi.Sunna.Work.Loop
 
   setup do
     witness = Fixtures.account!()
@@ -99,8 +99,8 @@ defmodule Oneiroi.Sunna.MechanicalTest do
     :ok = HouseQueue.decide(ctx.h, n, "#{n}.1", %{outcome: "approved", note: "good"}, ctx.andrew)
     %{approved_pin: approved} = act(ctx, n, "#{n}.1")
 
-    assert WorkLoop.due?(ctx.id)
-    _ = WorkLoop.check(ctx.id)
+    assert Loop.due?(ctx.id)
+    _ = Loop.check(ctx.id)
 
     assert %{status: "done"} = act(ctx, n, "#{n}.2")
     assert Enum.filter(Kumbukumbu.sessions({:resident, ctx.id}), &(&1.kind == "work")) == []
@@ -134,8 +134,8 @@ defmodule Oneiroi.Sunna.MechanicalTest do
     n = ctx.open.("design/night.md")
     :ok = HouseQueue.decide(ctx.h, n, "#{n}.1", %{outcome: "approved", note: "good"}, ctx.andrew)
 
-    assert WorkLoop.due?(ctx.id)
-    _ = WorkLoop.check(ctx.id)
+    assert Loop.due?(ctx.id)
+    _ = Loop.check(ctx.id)
 
     assert %{status: "done"} = act(ctx, n, "#{n}.2")
     assert Enum.filter(Kumbukumbu.sessions({:resident, ctx.id}), &(&1.kind == "work")) == []
@@ -153,12 +153,12 @@ defmodule Oneiroi.Sunna.MechanicalTest do
         ctx.andrew
       )
 
-    _ = WorkLoop.check(ctx.id)
+    _ = Loop.check(ctx.id)
 
     assert %{status: "blocked", reason: "the platform could not promote it: " <> _} =
              act(ctx, n, "#{n}.2")
 
-    refute WorkLoop.due?(ctx.id)
+    refute Loop.due?(ctx.id)
   end
 
   # sunna#107 (the witness, 2026-11-25: "for mechanical steps like promote
@@ -189,7 +189,7 @@ defmodule Oneiroi.Sunna.MechanicalTest do
     :ok = Sunna.queue_take(ctx.h, n, "#{n}.2", ctx.wren)
     assert %{view: "active"} = act(ctx, n, "#{n}.2")
 
-    _ = WorkLoop.check(ctx.id)
+    _ = Loop.check(ctx.id)
     assert %{status: "done"} = act(ctx, n, "#{n}.2")
 
     {:ok, %{content: copy}} =
@@ -203,7 +203,7 @@ defmodule Oneiroi.Sunna.MechanicalTest do
 
     m = ctx.open.("design/below.md")
     :ok = HouseQueue.decide(ctx.h, m, "#{m}.1", %{outcome: "approved", note: "good"}, ctx.andrew)
-    _ = WorkLoop.check(ctx.id)
+    _ = Loop.check(ctx.id)
     assert %{view: "ready"} = act(ctx, m, "#{m}.2")
   end
 
@@ -241,7 +241,7 @@ defmodule Oneiroi.Sunna.MechanicalTest do
         ctx.wren
       )
 
-    _ = WorkLoop.check(ctx.id)
+    _ = Loop.check(ctx.id)
     assert %{status: "done"} = act(ctx, n, "#{n}.1")
 
     {:ok, %{content: copy}} =
@@ -293,14 +293,14 @@ defmodule Oneiroi.Sunna.MechanicalTest do
 
     test "is promoted from the document attached with that word as its role", ctx do
       :ok = Sunna.queue_attach_document(ctx.h, ctx.n, ctx.doc, "design", ctx.wren)
-      _ = WorkLoop.check(ctx.id)
+      _ = Loop.check(ctx.id)
       assert %{status: "done", result: result} = act(ctx, ctx.n, "#{ctx.n}.1")
       assert result == "shared/#{ctx.slug}/design/note.md"
     end
 
     test "or from the one document of hers attached, whatever its role", ctx do
       :ok = Sunna.queue_attach_document(ctx.h, ctx.n, ctx.doc, "source", ctx.wren)
-      _ = WorkLoop.check(ctx.id)
+      _ = Loop.check(ctx.id)
       assert %{status: "done"} = act(ctx, ctx.n, "#{ctx.n}.1")
     end
 
@@ -308,7 +308,7 @@ defmodule Oneiroi.Sunna.MechanicalTest do
       :ok = Sunna.queue_fill_slot(ctx.h, ctx.n, "design", ctx.doc, ctx.wren)
       assert %{artifact: artifact} = act(ctx, ctx.n, "#{ctx.n}.1")
       assert artifact == ctx.doc
-      _ = WorkLoop.check(ctx.id)
+      _ = Loop.check(ctx.id)
       assert %{status: "done"} = act(ctx, ctx.n, "#{ctx.n}.1")
     end
 
@@ -325,7 +325,7 @@ defmodule Oneiroi.Sunna.MechanicalTest do
           ctx.wren
         )
 
-      _ = WorkLoop.check(ctx.id)
+      _ = Loop.check(ctx.id)
 
       assert %{status: "blocked", reason: reason} = act(ctx, ctx.n, "#{ctx.n}.1")
       assert reason =~ ~s(#{ctx.n}.1 names its document "design")
@@ -337,7 +337,7 @@ defmodule Oneiroi.Sunna.MechanicalTest do
     # The race of 2026-11-30: her reopen, the minute's check blocking it
     # again, then her promote, whose copy was made and finish refused.
     test "promoted by hand after the platform blocked it, it finishes", ctx do
-      _ = WorkLoop.check(ctx.id)
+      _ = Loop.check(ctx.id)
       assert %{status: "blocked"} = act(ctx, ctx.n, "#{ctx.n}.1")
 
       assert {:ok, %{finished: true}} =
@@ -409,7 +409,7 @@ defmodule Oneiroi.Sunna.MechanicalTest do
     assert %{status: "pending", view: "waiting"} = act(ctx, n, "#{n}.4")
 
     # The platform's promote takes it, as any promote (sunna#104, #130).
-    _ = WorkLoop.check(ctx.id)
+    _ = Loop.check(ctx.id)
 
     assert %{status: "done", result: result} = act(ctx, n, "#{n}.2")
     assert result == "shared/#{ctx.slug}/design/note.md"
@@ -472,7 +472,7 @@ defmodule Oneiroi.Sunna.MechanicalTest do
     # The draft keeps what it worked on.
     assert %{artifact: ^pinned} = act(ctx, n, "#{n}.1")
 
-    _ = WorkLoop.check(ctx.id)
+    _ = Loop.check(ctx.id)
     assert %{status: "done"} = act(ctx, n, "#{n}.2")
 
     {:ok, %{content: copy}} =

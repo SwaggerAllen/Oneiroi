@@ -13,16 +13,17 @@ defmodule Oneiroi.Brain.NightPassesTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.NightPasses
+  alias Oneiroi.Brain.Bookmarks.NightPasses
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Ethos
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Seshat
-  alias Oneiroi.Sunna.FreeTimes
-  alias Oneiroi.Sunna.Schedules
-  alias Oneiroi.Sunna.Ticks
+  alias Oneiroi.Seshat.Library.Nouns
+  alias Oneiroi.Sunna.Clock.Ticks
+  alias Oneiroi.Sunna.FreeTime.FreeTimes
+  alias Oneiroi.Sunna.Schedules.Service
 
   setup do
     witness = Fixtures.account!()
@@ -70,7 +71,7 @@ defmodule Oneiroi.Brain.NightPassesTest do
 
   test "after the scenes come the people and the behaviour, each its own housekeeping turn, then free time",
        ctx do
-    day = Ticks.local_day(Schedules.local_now(ctx.id))
+    day = Ticks.local_day(Service.local_now(ctx.id))
 
     {:ok, _} =
       Seshat.scene_write(
@@ -103,7 +104,7 @@ defmodule Oneiroi.Brain.NightPassesTest do
   end
 
   test "a day with no scenes skips both passes and goes on to free time", ctx do
-    day = Ticks.local_day(Schedules.local_now(ctx.id))
+    day = Ticks.local_day(Service.local_now(ctx.id))
     assert :ok = FreeTimes.scene_pass(ctx.id, day, "22:30", nil, 1)
     notes = asked()
 
@@ -148,7 +149,7 @@ defmodule Oneiroi.Brain.NightPassesTest do
     "Planted seed #1." = Tools.run("seed_plant", ~s({"text":"Andrew"}), night)
 
     assert {:ok, [row | _]} =
-             Seshat.Nouns.write(
+             Nouns.write(
                ctx.id,
                %{"op" => "create", "source" => "seed/1", "kind" => "person", "text" => "Andrew"},
                ctx.brain
@@ -162,7 +163,7 @@ defmodule Oneiroi.Brain.NightPassesTest do
 
   test "the people pass reads the day's journal rows whole, and a day with only them is not skipped",
        ctx do
-    day = Ticks.local_day(Schedules.local_now(ctx.id))
+    day = Ticks.local_day(Service.local_now(ctx.id))
     _ = Oneiroi.Sunna.open_day(ctx.id, day, ctx.brain)
 
     {:ok, _} =

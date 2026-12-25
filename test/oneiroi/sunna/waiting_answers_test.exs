@@ -13,6 +13,8 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
   use Oneiroi.DataCase, async: true
 
   import Ecto.Query, only: [from: 2]
+  alias Oneiroi.Sunna.Commands.WorkRouter
+  alias Oneiroi.Sunna.Wakes.TaskWakes
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon.Local
@@ -27,11 +29,11 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
   alias Oneiroi.Scope
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Events
-  alias Oneiroi.Sunna.LateAnswers
-  alias Oneiroi.Sunna.QueueGuidance
-  alias Oneiroi.Sunna.WaitingAnswers
-  alias Oneiroi.Sunna.WorkLoop
-  alias Oneiroi.Sunna.WorkWorker
+  alias Oneiroi.Sunna.Questions.LateAnswers
+  alias Oneiroi.Sunna.Work.Loop
+  alias Oneiroi.Sunna.Work.QueueGuidance
+  alias Oneiroi.Sunna.Work.WaitingAnswers
+  alias Oneiroi.Sunna.Work.Worker
 
   defmodule Port do
     @moduledoc false
@@ -166,7 +168,7 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
     m = task!(ctx, "second")
     b = "#{m}.1"
     a = ctx.act
-    assert {:started, [^a, ^b]} = WorkLoop.check(ctx.id)
+    assert {:started, [^a, ^b]} = Loop.check(ctx.id)
     %{key: ka} = run_of(ctx, a)
     %{key: kb} = run_of(ctx, b)
     {ka, kb, m}
@@ -198,7 +200,7 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
       Repo.all(
         from(j in Oban.Job,
           where:
-            j.worker == "Oneiroi.Sunna.WorkWorker" and
+            j.worker == "Oneiroi.Sunna.Work.Worker" and
               fragment("? @> ?", j.args, ^%{"session_key" => key}),
           order_by: j.id,
           select: %{id: j.id, state: j.state, at: j.scheduled_at, args: j.args}
@@ -216,7 +218,7 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
   # Runs a job as Oban runs it; a snooze puts the same job off.
   defp run!(%{id: id, args: args}) do
     set_job(id, state: "executing", attempted_at: Clock.now())
-    result = WorkWorker.run(Map.delete(args, "trace_id"))
+    result = Worker.run(Map.delete(args, "trace_id"))
 
     case result do
       {:snooze, seconds} ->
@@ -369,7 +371,7 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
     # Its run was in her task session: the session's release, not the
     # run's end, gives the notice (sunna#188, the witness's answer to 50.16).
     assert notices(ctx, n) == []
-    :ok = Sunna.TaskWakes.release(ctx.h, m, "done")
+    :ok = TaskWakes.release(ctx.h, m, "done")
     :ok = LateAnswers.released(ctx.id, kb)
     assert [notice] = notices(ctx, n)
     assert notice.to_session == ctx.chat
@@ -392,12 +394,12 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
     on_exit(fn -> Fake.clear(for: ctx.id) end)
 
     act = ctx.act
-    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    assert {:started, ^act} = Loop.check(ctx.id)
     %{key: key} = run_of(ctx, act)
     n = answer!(ctx, key, "oracle", 40)
 
     # With the plugin on, its count rides beside the paragraph.
-    assert :ok = WorkLoop.activity_turn(ctx.id, key, ctx.h, ctx.n, act, 1)
+    assert :ok = Loop.activity_turn(ctx.id, key, ctx.h, ctx.n, act, 1)
     assert_received {:asked, messages}
     assert inspect(messages) =~ "1 house letter waits for this conversation"
     assert inspect(messages) =~ "oracle question #40 (letter ##{n})"
@@ -415,7 +417,7 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
     :ok = Oneiroi.Brain.answer_plugin(ctx.id, p, true, "agreed", ctx.andrew)
     assert %{on: false} = Enum.find(Oneiroi.Brain.plugins(ctx.id).plugins, &(&1.key == "letters"))
 
-    assert :ok = WorkLoop.activity_turn(ctx.id, key, ctx.h, ctx.n, act, 1)
+    assert :ok = Loop.activity_turn(ctx.id, key, ctx.h, ctx.n, act, 1)
     assert_received {:asked, messages}
     sent = inspect(messages)
     assert sent =~ "oracle question #40 (letter ##{n})"
@@ -468,13 +470,13 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
 
   test "example 6: beside the cut-off line, the paragraph follows it", ctx do
     act = ctx.act
-    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    assert {:started, ^act} = Loop.check(ctx.id)
     %{key: first, run_id: run_id} = run_of(ctx, act)
 
     # The run cut off (sunna#100), its activity still hers: the next run
     # of it is told where the cut-off one was.
     {:ok, _} =
-      Sunna.WorkRouter.dispatch_sited(%Sunna.Commands.EndActivityRun{
+      WorkRouter.dispatch_sited(%Sunna.Commands.EndActivityRun{
         actor: Actor.platform(),
         at: Clock.now(),
         id: ctx.id,
@@ -490,7 +492,7 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
     assert :ok = run!(step(first))
     refute_received {:woke, ^first, _, _}
 
-    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    assert {:started, ^act} = Loop.check(ctx.id)
     %{key: second, run_id: next_run} = run_of(ctx, act)
     # A new run in her one session for the task (sunna#188).
     assert second == first and next_run != run_id
@@ -513,7 +515,7 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
     at!("21:50")
     :ok = Sunna.set_quiet_hours(ctx.id, "22:00", "07:00", ctx.andrew)
     act = ctx.act
-    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    assert {:started, ^act} = Loop.check(ctx.id)
     %{key: key} = run_of(ctx, act)
     _ = told!(key)
 
@@ -596,7 +598,7 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
     end
 
     act = ctx.act
-    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    assert {:started, ^act} = Loop.check(ctx.id)
     %{key: key} = run_of(ctx, act)
     assert WaitingAnswers.paragraph(ctx.id, key) == ""
 
@@ -614,7 +616,7 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
 
     # The same turns rendered again, as their jobs run them.
     for {turn, bare} <- [{1, first}, {2, second}] do
-      assert :ok = WorkLoop.activity_turn(ctx.id, key, ctx.h, ctx.n, act, turn)
+      assert :ok = Loop.activity_turn(ctx.id, key, ctx.h, ctx.n, act, turn)
       assert_received {:woke, ^key, :work, told}
       assert String.replace(told, paragraph, "") == bare
       assert told != bare
@@ -660,7 +662,7 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
 
     :ok = Sunna.queue_skip(ctx.h, ctx.n, ctx.act, "not this one", ctx.andrew)
     build = "#{ctx.n}.3"
-    assert {:started, ^build} = WorkLoop.check(ctx.id)
+    assert {:started, ^build} = Loop.check(ctx.id)
     %{key: key} = run_of(ctx, build)
 
     bare = told!(key)
@@ -668,7 +670,7 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
     refute bare =~ @told
 
     n = answer!(ctx, key, "oracle", 8)
-    assert :ok = WorkLoop.activity_turn(ctx.id, key, ctx.h, ctx.n, build, 1)
+    assert :ok = Loop.activity_turn(ctx.id, key, ctx.h, ctx.n, build, 1)
     assert_received {:woke, ^key, :work, told}
     assert told =~ "oracle question #8 (letter ##{n})"
     assert String.replace(told, WaitingAnswers.paragraph(ctx.id, key), "") == bare
@@ -677,7 +679,7 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
   test "in her task session, an answer unread at a run's end is named on the next run's first turn, and noticed only at the session's release (sunna#188)",
        ctx do
     act = ctx.act
-    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    assert {:started, ^act} = Loop.check(ctx.id)
     %{key: key, run_id: first_run} = run_of(ctx, act)
     _ = told!(key)
     n = answer!(ctx, key, "oracle", 40)
@@ -685,7 +687,7 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
     # The run ends with it unread (cut off, sunna#100, so the activity is
     # still hers and her next run is of the same task).
     {:ok, _} =
-      Sunna.WorkRouter.dispatch_sited(%Sunna.Commands.EndActivityRun{
+      WorkRouter.dispatch_sited(%Sunna.Commands.EndActivityRun{
         actor: Actor.platform(),
         at: Clock.now(),
         id: ctx.id,
@@ -708,7 +710,7 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
 
     # Her next run of the task, a new run id in the same session: its
     # first turn names the answer, still without a notice.
-    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    assert {:started, ^act} = Loop.check(ctx.id)
     assert %{key: ^key, run_id: next_run} = run_of(ctx, act)
     assert next_run != first_run
 
@@ -718,7 +720,7 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
     assert notices(ctx, n) == []
 
     # The session's release at the task's close is the one notice.
-    :ok = Sunna.TaskWakes.release(ctx.h, ctx.n, "done")
+    :ok = TaskWakes.release(ctx.h, ctx.n, "done")
     :ok = LateAnswers.released(ctx.id, key)
     assert [notice] = notices(ctx, n)
     assert notice.to_session == ctx.chat
@@ -726,7 +728,7 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
 
   test "the paragraph names several answers once each, in letter order, and ends once", ctx do
     act = ctx.act
-    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    assert {:started, ^act} = Loop.check(ctx.id)
     %{key: key} = run_of(ctx, act)
     a = answer!(ctx, key, "research", 1, "research/1.md")
     b = answer!(ctx, key, "oracle", 2)

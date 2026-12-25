@@ -1,4 +1,4 @@
-defmodule Oneiroi.Seshat.RowsFiles do
+defmodule Oneiroi.Seshat.Library.RowsFiles do
   @moduledoc """
   The shared write for the library's files rendered from rows
   (`Oneiroi.SimaQian.RowsFile`): each file the renderer gives for the
@@ -10,14 +10,14 @@ defmodule Oneiroi.Seshat.RowsFiles do
   """
 
   alias Oneiroi.Actor
-  alias Oneiroi.Seshat.Documents
-  alias Oneiroi.SimaQian.RowsFile
+  alias Oneiroi.Seshat.Library.Documents
+  alias Oneiroi.SimaQian
 
   @doc "Renders `key`'s rows with `renderer` and writes every file: `:ok`, or the first refusal."
   @spec write(module(), String.t(), term(), term(), Actor.t()) :: :ok | {:error, term()}
   def write(renderer, resident_id, key, rows, %Actor{} = actor) do
     renderer
-    |> RowsFile.files(key, rows)
+    |> SimaQian.rows_files(key, rows)
     |> Enum.reduce_while(:ok, fn {path, content}, :ok ->
       case Documents.write(resident_id, path, content, actor, core: true, rows: true) do
         {:ok, _} -> {:cont, :ok}

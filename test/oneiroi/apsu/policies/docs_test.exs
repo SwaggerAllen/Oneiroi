@@ -112,7 +112,7 @@ defmodule Oneiroi.Apsu.Policies.DocsTest do
     end
   end
 
-  defp check(dir, overrides \\ %{}, systems \\ @systems, floors \\ %{}) do
+  defp check(dir, overrides \\ %{}, systems \\ @systems) do
     write_tree!(dir, overrides)
 
     tracked =
@@ -122,7 +122,7 @@ defmodule Oneiroi.Apsu.Policies.DocsTest do
       |> Enum.filter(&File.regular?/1)
       |> Enum.map(&Path.relative_to(&1, dir))
 
-    Docs.check(dir, %{tracked: tracked, systems: systems, floors: floors})
+    Docs.check(dir, %{tracked: tracked, systems: systems})
   end
 
   defp edit!(dir, path, from, to) do
@@ -679,11 +679,10 @@ defmodule Oneiroi.Apsu.Policies.DocsTest do
   end
 
   describe "the lightening, before and after" do
-    # These trees are docs written before the pointer rule (apsu#77), so
-    # they run under a floor above every number in them, as the
-    # repository's own old decisions do until the sweep.
+    # These trees are docs written before the pointer rule (apsu#77):
+    # they test the other checks, so the pointer findings are set aside.
     defp lightened(dir, overrides \\ %{}),
-      do: check(dir, overrides, @systems, %{"alpha" => 99, "beta" => 99})
+      do: dir |> check(overrides) |> Enum.reject(&(&1 =~ "(apsu#77)"))
 
     test "decision shape: the rule stays byte for byte, the attribution and story go", %{
       dir: dir
@@ -1070,41 +1069,56 @@ defmodule Oneiroi.Apsu.Policies.DocsTest do
              ]
     end
 
+    test "a proposed successor leaves what it supersedes live, and the check waits for its build (apsu#90)",
+         %{dir: dir} do
+      assert pointers!(
+               dir,
+               [
+                 "- **#6 Old.** Still the built rule.",
+                 "- **#7 New.** (Proposed by task #9's decision transfer, not built.) Supersedes alpha#6. The whole rule."
+               ],
+               ""
+             )
+             |> pointer_problems() == []
+    end
+
+    test "once the proposed mark is gone, what it supersedes must be a pointer back (apsu#90)",
+         %{dir: dir} do
+      problems =
+        pointers!(
+          dir,
+          [
+            "- **#6 Old.** Still the built rule.",
+            "- **#7 New.** (Proposed by task #9's decision transfer; built by task #9.) Supersedes alpha#6. The whole rule."
+          ],
+          ""
+        )
+
+      assert pointer_problems(problems) == [
+               "systems/alpha.md:18: docs: alpha#7 supersedes alpha#6, which is not a pointer back to it (`Superseded by alpha#7.`) (apsu#77)"
+             ]
+    end
+
+    test "a pointer answering a built successor that once was proposed is clean (apsu#90)", %{
+      dir: dir
+    } do
+      assert pointers!(
+               dir,
+               [
+                 "- **#6 Old.** Superseded by alpha#7.",
+                 "- **#7 New.** (Proposed by task #9's decision transfer; built by task #9.) Supersedes alpha#6. The whole rule."
+               ],
+               "## #6\nWhy.\nText until PR #12.\n"
+             )
+             |> pointer_problems() == []
+    end
+
     test "a pointer whose reason names no PR its text stood until is reported", %{dir: dir} do
       problems = pointers!(dir, ["- **#6 Old.** Retired by beta#3."], "## #6\nWhy.\n")
 
       assert pointer_problems(problems) == [
                "systems/alpha.md:17: docs: alpha#6 is a pointer and its reasons entry has no `Text until PR #N.` line (apsu#77)"
              ]
-    end
-
-    test "a decision at or under its system's floor is not read; one above it is", %{dir: dir} do
-      edit!(
-        dir,
-        "systems/alpha.md",
-        @rule,
-        Enum.join(
-          [
-            @rule,
-            "- **#6 Old.** (Superseded by beta#3.) Kept text (Amended by beta#3).",
-            "- **#7 Newer.** (Amended by beta#3.)"
-          ],
-          "\n"
-        )
-      )
-
-      floored = fn floor ->
-        dir |> check(%{}, @systems, %{"alpha" => floor}) |> pointer_problems()
-      end
-
-      assert floored.(7) == []
-      assert [_seven] = floored.(6)
-      assert length(floored.(0)) == 4
-    end
-
-    test "the floor is each system's highest number on the branch that added it" do
-      assert Docs.floors()["apsu"] == 76
-      assert Enum.all?(Docs.floors(), fn {_name, n} -> is_integer(n) and n > 0 end)
     end
   end
 

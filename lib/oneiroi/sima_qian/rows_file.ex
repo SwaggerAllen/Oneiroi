@@ -12,7 +12,7 @@ defmodule Oneiroi.SimaQian.RowsFile do
   the rows; a renderer whose key is more than one file (a journal day
   past the library's bound, the export's copies) gives `files/2`
   instead of the one pair. The write is the caller's: the library's
-  core write for its kinds (`Oneiroi.Seshat.RowsFiles`), the export's
+  core write for its kinds (`Oneiroi.Seshat.Library.RowsFiles`), the export's
   own for its copies.
   """
 

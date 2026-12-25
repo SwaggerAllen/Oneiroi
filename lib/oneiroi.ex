@@ -71,10 +71,13 @@ defmodule Oneiroi do
       Register,
       Commanded.Middleware.Actor,
       System,
+      Subsystem,
+      Subsystem.Registry,
       Command,
       Commanded,
       Event,
       Event.Codec,
+      Event.Types,
       EventStore,
       Apsu,
       Apsu.Clock,
@@ -83,6 +86,10 @@ defmodule Oneiroi do
       Apsu.Docs.Features,
       # The decision graph's reader, for `mix oneiroi.decision` (apsu#56).
       Apsu.Docs.Graph,
+      # A split system's docs (apsu#91): the subsystem list, for `mix
+      # oneiroi.spec` and a decision citation's follow, and the split.
+      Apsu.Docs.Split,
+      Apsu.Docs.Subsystems,
       # The one section reader, for a section citation (apsu#71, seshat#171).
       Apsu.Docs.Tree,
       Apsu.HealthPlug,

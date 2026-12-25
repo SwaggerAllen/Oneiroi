@@ -22,9 +22,9 @@ defmodule Oneiroi.Seshat.FollowingTest do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Scope
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.Externals
-  alias Oneiroi.Seshat.IdentityRebuild
-  alias Oneiroi.Seshat.Store
+  alias Oneiroi.Seshat.Citations.IdentityRebuild
+  alias Oneiroi.Seshat.Sources.Externals
+  alias Oneiroi.Seshat.Tables
   alias Oneiroi.SimaQian
   alias Oneiroi.SimaQian.Repos
 
@@ -359,7 +359,7 @@ defmodule Oneiroi.Seshat.FollowingTest do
     household = {:household, Gaia.household_of(andrew)}
 
     Scope.platform(fn ->
-      Store.insert_house_path_history([
+      Tables.insert_house_path_history([
         %{
           scope_kind: "household",
           scope_id: elem(household, 1),

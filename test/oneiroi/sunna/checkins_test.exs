@@ -2,6 +2,14 @@ defmodule Oneiroi.Sunna.CheckinsTest do
   @moduledoc "The 36 examples of sunna#259."
   use Oneiroi.DataCase, async: false
   use Oban.Testing, repo: Oneiroi.Repo
+  alias Oneiroi.AgathosDaimon.Router
+  alias Oneiroi.Sunna.Checkins.Claims
+  alias Oneiroi.Sunna.Checkins.Firings
+  alias Oneiroi.Sunna.Commands.ScheduleRouter
+  alias Oneiroi.Sunna.Commands.WorkRouter
+  alias Oneiroi.Sunna.Rules.QueueRules
+  alias Oneiroi.Sunna.Work.Line
+  alias Oneiroi.Sunna.Work.Worker
 
   alias Commanded.Aggregates.Aggregate
   alias Oneiroi.Actor
@@ -9,9 +17,9 @@ defmodule Oneiroi.Sunna.CheckinsTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Nisaba.Provider.Fake
-  alias Oneiroi.Seshat.HouseholdTurnWorker
+  alias Oneiroi.Seshat.Sheet.TurnWorker
   alias Oneiroi.Sunna
-  alias Oneiroi.Sunna.CheckinSteps
+  alias Oneiroi.Sunna.Checkins.Steps
 
   setup do
     Clock.Fake.put(~U[2026-12-10 06:00:00.000000Z])
@@ -33,9 +41,9 @@ defmodule Oneiroi.Sunna.CheckinsTest do
   defp tasks(c), do: Sunna.queue_tasks(c.h, project: "check-ins")
 
   defp run(c),
-    do: CheckinSteps.work(c.id).checkin_runs |> Map.values() |> Enum.max_by(& &1.number)
+    do: Steps.work(c.id).checkin_runs |> Map.values() |> Enum.max_by(& &1.number)
 
-  defp perform(c), do: CheckinSteps.perform(%{"checkin_step" => c.id, "run_id" => run(c).run_id})
+  defp perform(c), do: Steps.perform(%{"checkin_step" => c.id, "run_id" => run(c).run_id})
 
   test "01 morning opens and completes once, off the backlog", c do
     tick(c)
@@ -78,7 +86,7 @@ defmodule Oneiroi.Sunna.CheckinsTest do
         do: Task.await(t, 15_000)
 
     assert [_] = tasks(c)
-    assert [_] = all_enqueued(worker: Sunna.WorkWorker, args: %{checkin_step: c.id})
+    assert [_] = all_enqueued(worker: Sunna.Work.Worker, args: %{checkin_step: c.id})
     assert [_] = occurrences(c)
   end
 
@@ -204,7 +212,7 @@ defmodule Oneiroi.Sunna.CheckinsTest do
         ] do
       local = DateTime.shift_zone!(now, "America/New_York")
 
-      assert Sunna.Checkins.snapshot(
+      assert Claims.snapshot(
                "resident",
                c.id,
                c.h,
@@ -215,7 +223,7 @@ defmodule Oneiroi.Sunna.CheckinsTest do
   end
 
   defp cut(r) do
-    Sunna.WorkRouter.dispatch_sited(%Sunna.Commands.ChangeCheckinRun{
+    WorkRouter.dispatch_sited(%Sunna.Commands.ChangeCheckinRun{
       id: r.id,
       actor: Actor.new(:job, "checkins"),
       at: Clock.now(),
@@ -233,12 +241,12 @@ defmodule Oneiroi.Sunna.CheckinsTest do
 
     for n <- 1..4 do
       assert run(c).number == n
-      :ok = CheckinSteps.cut(run(c), "no main session")
+      :ok = Steps.cut(run(c), "no main session")
     end
 
     assert run(c).state == "blocked"
 
-    for r <- Map.values(CheckinSteps.work(c.id).checkin_runs) do
+    for r <- Map.values(Steps.work(c.id).checkin_runs) do
       assert is_nil(r.turn)
     end
 
@@ -252,7 +260,7 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     tick(c)
     r = run(c)
 
-    for job <- all_enqueued(worker: Sunna.WorkWorker, args: %{checkin_step: c.id}),
+    for job <- all_enqueued(worker: Sunna.Work.Worker, args: %{checkin_step: c.id}),
         do: Oban.cancel_job(job)
 
     tick(c, 960)
@@ -306,11 +314,11 @@ defmodule Oneiroi.Sunna.CheckinsTest do
   test "20 next tick repairs a crash after claim even after deletion", c do
     tick(c, 0)
     Clock.Fake.advance(3600)
-    [checkin] = Sunna.Schedules.checkins(c.id)
-    s = Sunna.Checkins.snapshot("resident", c.id, c.h, checkin, Clock.now())
+    [checkin] = Sunna.Schedules.Service.checkins(c.id)
+    s = Claims.snapshot("resident", c.id, c.h, checkin, Clock.now())
 
     {:ok, _} =
-      Sunna.Router.dispatch_sited(%Sunna.Commands.FireCheckin{
+      ScheduleRouter.dispatch_sited(%Sunna.Commands.FireCheckin{
         id: c.id,
         key: checkin.key,
         at: Clock.now(),
@@ -346,7 +354,7 @@ defmodule Oneiroi.Sunna.CheckinsTest do
 
   defp house_step(id) do
     r = run(%{id: id})
-    HouseholdTurnWorker.run(%{"checkin_step" => id, "run_id" => r.run_id})
+    TurnWorker.run(%{"checkin_step" => id, "run_id" => r.run_id})
   end
 
   defp page(c), do: Sunna.queue_task(c.h, hd(tasks(c)).number)
@@ -377,7 +385,7 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     ids = house(c)
 
     {:ok, _} =
-      Oneiroi.AgathosDaimon.Router.dispatch(%Oneiroi.AgathosDaimon.Commands.PauseResident{
+      Router.dispatch(%Oneiroi.AgathosDaimon.Commands.PauseResident{
         actor: c.a,
         id: c.id,
         at: Clock.now(),
@@ -420,12 +428,12 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     Oneiroi.Seshat.tick_house_checkins(c.h)
     assert [%{status: "missed"}] = Sunna.checkin_occurrences(:house, c.h)
     assert tasks(c) == []
-    assert [] == all_enqueued(worker: Oneiroi.Seshat.HouseholdTurnWorker)
+    assert [] == all_enqueued(worker: Oneiroi.Seshat.Sheet.TurnWorker)
   end
 
   defp legacy(c) do
     {:ok, _} =
-      Sunna.Router.dispatch_sited(%Sunna.Commands.FireCheckin{
+      ScheduleRouter.dispatch_sited(%Sunna.Commands.FireCheckin{
         id: c.id,
         key: "morning",
         day: "2026-12-10",
@@ -437,8 +445,8 @@ defmodule Oneiroi.Sunna.CheckinsTest do
   test "27 legacy fired, missed, deferred and house evidence is cited and never retried", c do
     legacy(c)
     job = Actor.new(:job, "old")
-    :ok = Sunna.Firings.miss_checkin(c.id, "morning", "2026-12-09", job)
-    :ok = Sunna.Firings.defer_wake(c.id, "morning", "2026-12-08", Clock.now(), job)
+    :ok = Firings.miss_checkin(c.id, "morning", "2026-12-09", job)
+    :ok = Firings.defer_wake(c.id, "morning", "2026-12-08", Clock.now(), job)
     :ok = Gaia.house_checkin_fired(c.h, "eve", "2026-12-08", "threads/old", job)
     :ok = Gaia.house_checkin_fired(c.h, "eve", "2026-12-09", "threads/new", job)
     rows = occurrences(c)
@@ -466,8 +474,8 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     assert %{free_time_last: {"2026-12-10", "ran"}} = Sunna.today(c.id)
     Fake.reply("Round complete.", for: c.id)
     job = Actor.new(:job, "sunna_tick")
-    assert :ok = Sunna.Firings.run_round(c.id, "2026-12-10", "10:00", job)
-    assert :already = Sunna.Firings.run_round(c.id, "2026-12-10", "10:00", job)
+    assert :ok = Firings.run_round(c.id, "2026-12-10", "10:00", job)
+    assert :already = Firings.run_round(c.id, "2026-12-10", "10:00", job)
     assert [%{slot: "10:00", outcome: "ran"}] = Sunna.rounds(c.id, 10)
     assert tasks(c) == []
     tick(c, 21 * 3600)
@@ -543,7 +551,7 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     :ok = start(r)
     assert {:error, e} = retry(c, r)
     assert inspect(e) =~ r.run_id
-    state = CheckinSteps.work(c.id)
+    state = Steps.work(c.id)
 
     command = %Sunna.Commands.ChangeCheckinRun{
       id: c.id,
@@ -556,7 +564,7 @@ defmodule Oneiroi.Sunna.CheckinsTest do
       at: Clock.now()
     }
 
-    assert {:error, e} = Sunna.Work.execute(%{state | checkin_runs: %{}}, command)
+    assert {:error, e} = Line.execute(%{state | checkin_runs: %{}}, command)
     assert inspect(e) =~ "unreadable"
     assert {:error, e} = Sunna.checkin_start(c.id, "missing", "another")
     assert inspect(e) =~ "missing"
@@ -579,7 +587,7 @@ defmodule Oneiroi.Sunna.CheckinsTest do
 
     tick(c, 86_400)
     assert [%{status: "open"}, %{status: "dropped"}] = tasks(c)
-    assert CheckinSteps.work(c.id).checkin_runs[r.run_id].state == "running"
+    assert Steps.work(c.id).checkin_runs[r.run_id].state == "running"
   end
 
   test "36 two starts in either order, running, failed or completed, one recorded turn", c do
@@ -594,7 +602,7 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     for {first, second} <- [{"a", "b"}, {"b", "a"}],
         state <- ["running", "failed", "completed"] do
       t = Enum.find(tasks(c), &(&1.checkin["key"] == first <> state))
-      r = Enum.find(Map.values(CheckinSteps.work(c.id).checkin_runs), &(&1.task == t.number))
+      r = Enum.find(Map.values(Steps.work(c.id).checkin_runs), &(&1.task == t.number))
       :ok = start(r, first)
 
       if state != "running",
@@ -606,13 +614,13 @@ defmodule Oneiroi.Sunna.CheckinsTest do
             if(state == "failed", do: {:error, :failed}, else: {:ok, %{}})
           )
 
-      before = CheckinSteps.work(c.id)
+      before = Steps.work(c.id)
       wakes = Sunna.wakes([c.id])
       assert {:error, e} = start(r, second)
       assert wakes == Sunna.wakes([c.id])
       assert inspect(e) =~ "turn #{first}"
       assert inspect(e) =~ state
-      assert before == CheckinSteps.work(c.id)
+      assert before == Steps.work(c.id)
     end
   end
 
@@ -620,9 +628,9 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     tick(c)
     r = run(c)
     :ok = start(r)
-    assert {:error, e} = Sunna.Queues.block(c.h, r.task, r.act, "Wait", nil, c.a)
+    assert {:error, e} = Sunna.Queue.Service.block(c.h, r.task, r.act, "Wait", nil, c.a)
     assert inspect(e) =~ "end unrecorded"
-    assert {:error, _} = Sunna.Queues.skip(c.h, r.task, r.act, "Skip", c.a)
+    assert {:error, _} = Sunna.Queue.Service.skip(c.h, r.task, r.act, "Skip", c.a)
     :ok = finish(r)
     assert page(c).task.status == "complete"
   end
@@ -673,10 +681,10 @@ defmodule Oneiroi.Sunna.CheckinsTest do
 
     assert_receive {:busy, provider}, 5000
     assert {:error, %{kind: :brain_wake_outlasted}} = Task.await(chat)
-    [job] = all_enqueued(worker: Sunna.WorkWorker, args: %{checkin_step: c.id})
+    [job] = all_enqueued(worker: Sunna.Work.Worker, args: %{checkin_step: c.id})
 
     for _ <- 1..5 do
-      assert {:snooze, 60} = Sunna.WorkWorker.run(job.args)
+      assert {:snooze, 60} = Worker.run(job.args)
       assert %{number: 1, state: "claimed", retries: 0} = run(c)
     end
 
@@ -690,25 +698,25 @@ defmodule Oneiroi.Sunna.CheckinsTest do
 
     send(provider, :release)
     refute eventually(fn -> Oneiroi.Brain.session_working?(c.id, key) end, &(!&1))
-    assert :ok = Sunna.WorkWorker.run(job.args)
+    assert :ok = Worker.run(job.args)
     assert_receive :checkin_turn, 5000
 
     assert [[%{status: "done"}]] =
              eventually(fn -> page(c).layers end, &match?([[%{status: "done"}]], &1))
 
-    assert [%{state: "completed", number: 1}] = Map.values(CheckinSteps.work(c.id).checkin_runs)
-    assert :ok = Sunna.WorkWorker.run(job.args)
+    assert [%{state: "completed", number: 1}] = Map.values(Steps.work(c.id).checkin_runs)
+    assert :ok = Worker.run(job.args)
     refute_received :checkin_turn
   end
 
   test "expiry cuts a claimed run even at the retry bound", c do
     tick(c)
-    for _ <- 1..3, do: :ok = CheckinSteps.cut(run(c), "no session")
+    for _ <- 1..3, do: :ok = Steps.cut(run(c), "no session")
     r = run(c)
     tick(c, 86_400)
 
     assert %{state: "cut", reason: "Expired" <> _} =
-             CheckinSteps.work(c.id).checkin_runs[r.run_id]
+             Steps.work(c.id).checkin_runs[r.run_id]
 
     assert {:error, _} = start(r)
     assert [%{status: "open"}, %{status: "dropped"}] = tasks(c)
@@ -718,8 +726,8 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     tick(c)
     stream = "queue-" <> c.h
     assert {:ok, _} = Commanded.EventStore.read_snapshot(Oneiroi.Commanded, stream)
-    :ok = Aggregate.shutdown(Oneiroi.Commanded, Sunna.Queue, stream)
-    assert :ok = Sunna.Checkins.resident_tick(c.id)
+    :ok = Aggregate.shutdown(Oneiroi.Commanded, Sunna.Queue.Household, stream)
+    assert :ok = Claims.resident_tick(c.id)
     assert [] = Sunna.queue_templates(c.h)
     assert [_] = tasks(c)
   end
@@ -754,7 +762,7 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     })
 
     assert {:error, %{site: :sunna_checkin_provision} = error} =
-             Sunna.Checkins.resident_tick(c.id)
+             Claims.resident_tick(c.id)
 
     assert inspect(error) =~ "project name check-ins"
     assert [] = tasks(c)
@@ -765,7 +773,7 @@ defmodule Oneiroi.Sunna.CheckinsTest do
       name = unquote(name)
 
       {:ok, layers} =
-        Sunna.QueueRules.template_layers([[%{type: "checkin-reply", name: "Check in"}]])
+        QueueRules.template_layers([[%{type: "checkin-reply", name: "Check in"}]])
 
       existing(c, %Sunna.Events.Queue.TemplateDefined{
         id: c.h,
@@ -795,7 +803,7 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     })
 
     assert {:error, %{site: :sunna_checkin_provision} = error} =
-             Sunna.Checkins.resident_tick(c.id)
+             Claims.resident_tick(c.id)
 
     assert inspect(error) =~ "house-checkin"
     assert [] = Sunna.queue_templates(c.h)

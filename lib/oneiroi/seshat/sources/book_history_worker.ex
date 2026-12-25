@@ -1,4 +1,4 @@
-defmodule Oneiroi.Seshat.BookHistoryWorker do
+defmodule Oneiroi.Seshat.Sources.BookHistoryWorker do
   @moduledoc """
   A book's history file, written after the reading that changed it
   (seshat#142): a reading, a peek or an unread records its row and
@@ -20,7 +20,7 @@ defmodule Oneiroi.Seshat.BookHistoryWorker do
     unique: [period: 60, keys: [:resident_id, :slug], states: [:available, :scheduled]]
 
   alias Oneiroi.Actor
-  alias Oneiroi.Seshat.Books
+  alias Oneiroi.Seshat.Sources.Books
 
   def run(%{"resident_id" => resident_id, "slug" => slug, "actor" => actor}),
     do: Books.write_history(resident_id, slug, Actor.from_map(actor))

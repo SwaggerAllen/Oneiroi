@@ -1,4 +1,4 @@
-defmodule Oneiroi.Seshat.MemoryReportCheck do
+defmodule Oneiroi.Seshat.MemoryReports.MemoryReportCheck do
   @moduledoc """
   What a memory report's account (and an other's text) may not hold
   (gaia#67): a traversal (as the language writes one, kumbukumbu#148,

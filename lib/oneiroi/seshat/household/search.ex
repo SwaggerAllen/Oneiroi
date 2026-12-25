@@ -10,17 +10,15 @@ defmodule Oneiroi.Seshat.Household.Search do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Gaia
-  alias Oneiroi.Kumbukumbu.Audience
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.Household.Core
-  alias Oneiroi.Seshat.Household.Files
-  alias Oneiroi.Seshat.Household.Model
+  alias Oneiroi.Seshat.Household.HouseIndexWorker
   alias Oneiroi.Seshat.Household.PassageIndex
   alias Oneiroi.Seshat.Household.Retrieval
   alias Oneiroi.Seshat.Household.Units
-  alias Oneiroi.Seshat.HouseIndexWorker
+  alias Oneiroi.Seshat.Workspace
 
-  alias Oneiroi.SimaQian.Repos
+  alias Oneiroi.Kumbukumbu
+  alias Oneiroi.SimaQian
 
   @contract "CONTRACT.md"
   @sheet "SHEET.md"
@@ -35,13 +33,13 @@ defmodule Oneiroi.Seshat.Household.Search do
 
     case Keyword.get(opts, :space, :house) do
       :house -> house(actor, q, scope, terms, opts)
-      space -> Core.reading(actor, space, &search_in(&1, q, scope, terms))
+      space -> Workspace.core_reading(actor, space, &search_in(&1, q, scope, terms))
     end
   end
 
   defp house(actor, q, scope, terms, opts) do
     with {:ok, w, id, rows, charter, meaning?} <- prepare(actor, scope, terms) do
-      audience = opts[:audience] || Audience.audience("dyad", id)
+      audience = opts[:audience] || Kumbukumbu.audience("dyad", id)
       {visible, scores, status} = matches(actor, w, id, rows, audience, if(meaning?, do: q))
       status = if Enum.any?(rows, &(&1.state == "unresolved")), do: :degraded, else: status
 
@@ -64,12 +62,12 @@ defmodule Oneiroi.Seshat.Household.Search do
   # The snapshot, the payer and the charter share a read transaction.
   # Provider calls and their subsequent authorization check run outside it.
   defp prepare(actor, scope, terms) do
-    Core.reading(actor, &snapshot(&1, actor, scope, terms))
+    Workspace.core_reading(actor, &snapshot(&1, actor, scope, terms))
   end
 
   defp snapshot(w, actor, scope, terms) do
     with {:ok, id} <- search_payer(actor, w),
-         {:ok, view} <- Core.read_view(w) do
+         {:ok, view} <- Workspace.core_read_view(w) do
       rows = Units.enumerate(w, view)
 
       charter =
@@ -161,12 +159,12 @@ defmodule Oneiroi.Seshat.Household.Search do
          [^slug, rest] <- String.split(source, ":", parts: 2),
          [file, pin] <- String.split(rest, "@", parts: 2) do
       repo = {:resident, id}
-      old = Repos.text_at(repo, pin, file)
+      old = SimaQian.repo_text_at(repo, pin, file)
 
       state =
         cond do
           is_nil(old) -> :unresolved
-          old == Repos.text(repo, file) -> :unchanged
+          old == SimaQian.repo_text(repo, file) -> :unchanged
           true -> :changed
         end
 
@@ -241,7 +239,7 @@ defmodule Oneiroi.Seshat.Household.Search do
   end
 
   defp search_in(w, q, scope, terms) do
-    with {:ok, view} <- Core.read_view(w) do
+    with {:ok, view} <- Workspace.core_read_view(w) do
       hits =
         w
         |> searchable(view, scope)
@@ -258,22 +256,24 @@ defmodule Oneiroi.Seshat.Household.Search do
   end
 
   defp searchable(w, view, scope) do
-    if Files.imported?(w), do: Model.search_rows(w, scope), else: file_rows(w, view, scope)
+    if Workspace.files_imported?(w),
+      do: Workspace.model_search_rows(w, scope),
+      else: file_rows(w, view, scope)
   end
 
   # `Model.search_rows/2`'s rows read from the files.
   defp file_rows(w, view, scope) do
     threads =
       if scope in ["everything", "threads"] do
-        for id <- Files.house_thread_ids(view),
-            {:ok, t} = Files.load_thread(view, "threads/" <> id) do
+        for id <- Workspace.files_house_thread_ids(view),
+            {:ok, t} = Workspace.files_load_thread(view, "threads/" <> id) do
           %{
             type: "thread",
             path: "threads/" <> id,
             title: t.trunk.meta["title"],
             at: (List.last(t.replies) || t.trunk).meta["at"] || t.trunk.meta["posted_at"],
             text: Enum.map_join([t.trunk | t.replies], "\n\n", & &1.body),
-            by_ids: Files.ids(t)
+            by_ids: Workspace.files_ids(t)
           }
         end
       else
@@ -282,8 +282,9 @@ defmodule Oneiroi.Seshat.Household.Search do
 
     documents =
       if scope in ["everything", "records"] do
-        for d <- Files.documents(view) do
-          {_meta, body} = view |> Files.file(d.path) |> to_string() |> Files.frontmatter()
+        for d <- Workspace.files_documents(view) do
+          {_meta, body} =
+            view |> Workspace.files_file(d.path) |> to_string() |> Workspace.files_frontmatter()
 
           %{
             type: "document",
@@ -301,7 +302,7 @@ defmodule Oneiroi.Seshat.Household.Search do
     charter =
       if scope in ["everything", "charter"] do
         for {path, title} <- charter(w),
-            text = Files.file(view, path),
+            text = Workspace.files_file(view, path),
             is_binary(text),
             do: %{type: "charter", path: path, title: title, at: nil, text: text, by_ids: []}
       else

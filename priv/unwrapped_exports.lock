@@ -1,0 +1,4 @@
+# Module exports that predate apsu#94: a boundary exports its facade, and
+# an unwrapped module export says why (# oneiroi:allow unwrapped_export
+# <reason>). One "<boundary> <entry>" a line. This file only shrinks: an
+# entry the tree no longer exports is reported until its line goes.

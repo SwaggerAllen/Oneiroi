@@ -3,13 +3,13 @@ defmodule Oneiroi.Brain.Plugins.Goals do
   Her wanting between slots (brain#55). A first-party plugin (brain#68): code that entered by review,
   under the same manifest as every plugin.
   """
-  @behaviour Oneiroi.Brain.Plugin
+  @behaviour Oneiroi.Brain.Plugins.Plugin
 
-  import Oneiroi.Brain.Plugin, only: [section: 3]
+  import Oneiroi.Brain.Plugins.Plugin, only: [section: 3]
 
-  alias Oneiroi.Brain.Introspection
+  alias Oneiroi.Brain.Library
 
-  @impl Oneiroi.Brain.Plugin
+  @impl Oneiroi.Brain.Plugins.Plugin
   def manifest,
     do: %{
       key: "goals_between",
@@ -19,7 +19,7 @@ defmodule Oneiroi.Brain.Plugins.Goals do
       reads: ~w(repository)
     }
 
-  @impl Oneiroi.Brain.Plugin
+  @impl Oneiroi.Brain.Plugins.Plugin
   def sections(turn, ctx) do
     section(
       "goals_between",
@@ -40,7 +40,7 @@ defmodule Oneiroi.Brain.Plugins.Goals do
     # the repository's root, rather than a file opened here.
     with {:ok, %{slug: slug}} <- Oneiroi.AgathosDaimon.fetch(turn.resident_id),
          name = String.upcase(slug) <> "-GOALS.md",
-         {:ok, text, _next, _total} <- Introspection.read({:repo, turn.resident_id}, name),
+         {:ok, text, _next, _total} <- Library.introspection({:repo, turn.resident_id}, name),
          text when text != "" <- String.trim(text) do
       "# Your goals between slots (#{name}, yours to keep)\n\n" <>
         String.slice(text, 0, @goals_limit)

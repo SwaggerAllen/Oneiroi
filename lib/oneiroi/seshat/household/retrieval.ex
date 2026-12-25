@@ -2,13 +2,12 @@ defmodule Oneiroi.Seshat.Household.Retrieval do
   @moduledoc "The household's source adapter for deliberate search and common recall."
   alias Oneiroi.Actor
   alias Oneiroi.Gaia
-  alias Oneiroi.Kumbukumbu.Audience
-  alias Oneiroi.Kumbukumbu.CommonRecall
-  alias Oneiroi.Kumbukumbu.CommonRecall.Candidate
+  alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall.Candidate
+  alias Oneiroi.Seshat.Household.HouseIndexWorker
   alias Oneiroi.Seshat.Household.PassageIndex
   alias Oneiroi.Seshat.Household.Units
-  alias Oneiroi.Seshat.HouseIndexWorker
-  alias Oneiroi.SimaQian.Repos
+  alias Oneiroi.SimaQian
 
   def payer(%Actor{kind: :resident, id: id}, _), do: id
 
@@ -24,7 +23,7 @@ defmodule Oneiroi.Seshat.Household.Retrieval do
 
   def readable(id, rows, audience) do
     {classified, others} = Enum.split_with(rows, &(&1.state == "classified"))
-    dyad = Audience.audience("dyad", id)
+    dyad = Kumbukumbu.audience("dyad", id)
     read = Units.decide(id, classified, dyad)
     readable = MapSet.new(read.allowed)
     classified = Enum.filter(classified, &MapSet.member?(readable, &1.unit))
@@ -50,13 +49,13 @@ defmodule Oneiroi.Seshat.Household.Retrieval do
 
   def available?(id, audience) do
     case Units.load(Actor.new(:resident, id)) do
-      {:ok, _, rows} -> admitted(id, rows, audience || Audience.audience("dyad", id)) != []
+      {:ok, _, rows} -> admitted(id, rows, audience || Kumbukumbu.audience("dyad", id)) != []
       _ -> false
     end
   end
 
   defp admitted(id, rows, audience) do
-    dyad = Audience.audience("dyad", id)
+    dyad = Kumbukumbu.audience("dyad", id)
     readable = Units.allowed(id, rows, dyad)
     if audience == dyad, do: readable, else: Units.allowed(id, readable, audience)
   end
@@ -96,7 +95,7 @@ defmodule Oneiroi.Seshat.Household.Retrieval do
   """
   def turn(id, slug, audience) do
     actor = Actor.new(:resident, id)
-    audience = audience || Audience.audience("dyad", id)
+    audience = audience || Kumbukumbu.audience("dyad", id)
 
     case Units.load_head(actor) do
       {:ok, w, rows, head} ->
@@ -212,12 +211,14 @@ defmodule Oneiroi.Seshat.Household.Retrieval do
           do: {r, file, pin, String.replace_suffix(file, ".md", "") <> "@" <> pin}
 
     metas =
-      if own == [], do: %{}, else: CommonRecall.metadata_many(id, for({_, _, _, k} <- own, do: k))
+      if own == [],
+        do: %{},
+        else: Kumbukumbu.common_recall_metadata_many(id, for({_, _, _, k} <- own, do: k))
 
     for {r, file, pin, key} <- own,
         %{target: target} <- [metas[key]],
-        {:ok, tree} <- [Repos.snapshot_at({:resident, id}, pin)],
-        text when is_binary(text) <- [Repos.at({:resident, id}, tree, file)],
+        {:ok, tree} <- [SimaQian.repo_snapshot_at({:resident, id}, pin)],
+        text when is_binary(text) <- [SimaQian.repo_at({:resident, id}, tree, file)],
         into: %{},
         do: {r.unit, {target, audience.kind == "dyad", r.source}}
   end

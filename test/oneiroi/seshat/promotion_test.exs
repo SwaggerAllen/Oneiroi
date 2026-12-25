@@ -12,7 +12,7 @@ defmodule Oneiroi.Seshat.PromotionTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.Recall
+  alias Oneiroi.Brain.Plugins.Recall
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Gaia.Commands.LeaveHouseholdResident

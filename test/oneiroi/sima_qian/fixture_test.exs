@@ -39,7 +39,7 @@ defmodule Oneiroi.SimaQian.FixtureTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.SimaQian.Backup
   alias Oneiroi.SimaQian.Export
-  alias Oneiroi.Sunna.Work
+  alias Oneiroi.Sunna.Work.Line
 
   @fixture Path.expand("../../fixtures/sima_qian", __DIR__)
 
@@ -179,8 +179,8 @@ defmodule Oneiroi.SimaQian.FixtureTest do
 
     # Her work stream folds too: the retired items pass through (sunna#122),
     # and the rest after them is what the line holds.
-    assert %Work{rested: "holding: item 2 waits on the witness", runs: runs} =
-             Aggregate.aggregate_state(Oneiroi.Commanded, Work, "work-" <> id)
+    assert %Line{rested: "holding: item 2 waits on the witness", runs: runs} =
+             Aggregate.aggregate_state(Oneiroi.Commanded, Line, "work-" <> id)
 
     assert runs == %{}
 

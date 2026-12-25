@@ -1,7 +1,7 @@
 defmodule Oneiroi.Kumbukumbu.ReachClassifierTest do
   use ExUnit.Case, async: true
 
-  alias Oneiroi.Kumbukumbu.ReachClassifier, as: Fold
+  alias Oneiroi.Kumbukumbu.Retrieval.ReachClassifier, as: Fold
 
   @a "bookmark/42"
   @b "bookmark/57"

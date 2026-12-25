@@ -207,8 +207,8 @@ defmodule Oneiroi.Fixtures.Succession do
       end
 
     ExUnit.Callbacks.on_exit(fn ->
-      File.rm_rf!(SimaQian.Household.dir(witness.id))
-      for {_, r} <- residents, do: File.rm_rf!(SimaQian.Backup.dir(r.id))
+      File.rm_rf!(SimaQian.household_dir(witness.id))
+      for {_, r} <- residents, do: File.rm_rf!(SimaQian.backup_dir(r.id))
     end)
 
     residents

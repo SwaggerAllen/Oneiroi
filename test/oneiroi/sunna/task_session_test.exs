@@ -12,6 +12,8 @@ defmodule Oneiroi.Sunna.TaskSessionTest do
   use Oban.Testing, repo: Oneiroi.Repo
 
   import Ecto.Query, only: [from: 2]
+  alias Oneiroi.Sunna.Work.Line
+  alias Oneiroi.Sunna.Work.Projector
 
   alias Commanded.Event.Upcaster
   alias Commanded.Serialization.JsonDecoder
@@ -22,13 +24,13 @@ defmodule Oneiroi.Sunna.TaskSessionTest do
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Commands
-  alias Oneiroi.Sunna.LateAnswerWorker
+  alias Oneiroi.Sunna.Commands.WorkRouter
+  alias Oneiroi.Sunna.Questions.LateAnswerWorker
   alias Oneiroi.Sunna.Store
-  alias Oneiroi.Sunna.TaskPostWorker
-  alias Oneiroi.Sunna.TaskSessionWorker
-  alias Oneiroi.Sunna.TaskWakes
-  alias Oneiroi.Sunna.WorkLoop
-  alias Oneiroi.Sunna.WorkRouter
+  alias Oneiroi.Sunna.Wakes.TaskPostWorker
+  alias Oneiroi.Sunna.Wakes.TaskSessionWorker
+  alias Oneiroi.Sunna.Wakes.TaskWakes
+  alias Oneiroi.Sunna.Work.Loop
 
   setup do
     witness = Fixtures.account!()
@@ -112,9 +114,9 @@ defmodule Oneiroi.Sunna.TaskSessionTest do
   # A run of her draft, finished in its first turn: its run id and key.
   defp drafted!(ctx, n) do
     act = "#{n}.1"
-    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    assert {:started, ^act} = Loop.check(ctx.id)
     [%{run_id: run_id, key: key}] = Sunna.work_runs(ctx.id)
-    assert :ok = WorkLoop.activity_turn(ctx.id, run_id, ctx.h, n, act, 1)
+    assert :ok = Loop.activity_turn(ctx.id, run_id, ctx.h, n, act, 1)
     assert [] = Sunna.work_runs(ctx.id)
     {run_id, key}
   end
@@ -149,13 +151,13 @@ defmodule Oneiroi.Sunna.TaskSessionTest do
         ctx.andrew
       )
 
-    assert {:started, _} = WorkLoop.check(ctx.id)
+    assert {:started, _} = Loop.check(ctx.id)
     [%{run_id: second_run, key: ^key}] = Sunna.work_runs(ctx.id)
     assert second_run != first_run
     assert [_one] = history(ctx, n, "session claimed")
 
     # Each run's own start and end stay off the task's history.
-    assert :ok = WorkLoop.activity_turn(ctx.id, second_run, ctx.h, n, "#{n}.1", 1)
+    assert :ok = Loop.activity_turn(ctx.id, second_run, ctx.h, n, "#{n}.1", 1)
     assert history(ctx, n, "session released") == []
 
     # The task completes: the session is released, its receipt written once.
@@ -186,7 +188,7 @@ defmodule Oneiroi.Sunna.TaskSessionTest do
 
     :ok = Sunna.queue_arrange(ctx.h, entries, ctx.andrew)
 
-    assert {:started, [_, _]} = WorkLoop.check(ctx.id)
+    assert {:started, [_, _]} = Loop.check(ctx.id)
     [%{task: t1, key: k1, run_id: r1}, %{task: t2, key: k2, run_id: r2}] = Sunna.work_runs(ctx.id)
     assert Enum.sort([t1, t2]) == Enum.sort([ctx.n, m])
     assert k1 != k2 and r1 != k1 and r2 != k2
@@ -197,7 +199,7 @@ defmodule Oneiroi.Sunna.TaskSessionTest do
   test "the session's late answers are noticed once, only at its release (50.16)", ctx do
     n = ctx.n
     act = "#{n}.1"
-    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    assert {:started, ^act} = Loop.check(ctx.id)
     [%{run_id: run_id, key: key}] = Sunna.work_runs(ctx.id)
 
     # An answer lands at her session while the run is live, unread.
@@ -272,8 +274,8 @@ defmodule Oneiroi.Sunna.TaskSessionTest do
         do: :ok = perform_job(TaskPostWorker, job.args)
 
     [%{run_id: run_id, key: ^key}] = Sunna.work_runs(ctx.id)
-    assert :ok = WorkLoop.activity_turn(ctx.id, run_id, ctx.h, n, "#{n}.1", 1)
-    assert :ok = WorkLoop.activity_wrap(ctx.id, run_id, ctx.h, n, "#{n}.1")
+    assert :ok = Loop.activity_turn(ctx.id, run_id, ctx.h, n, "#{n}.1", 1)
+    assert :ok = Loop.activity_wrap(ctx.id, run_id, ctx.h, n, "#{n}.1")
     assert [] = Sunna.work_runs(ctx.id)
 
     # Its step taken at the run's start is the run's own receipt; nothing
@@ -286,7 +288,9 @@ defmodule Oneiroi.Sunna.TaskSessionTest do
 
     jobs =
       Oneiroi.Scope.platform(fn ->
-        Oneiroi.Repo.all(from(j in Oban.Job, where: j.worker == "Oneiroi.Sunna.TaskPostWorker"))
+        Oneiroi.Repo.all(
+          from(j in Oban.Job, where: j.worker == "Oneiroi.Sunna.Wakes.TaskPostWorker")
+        )
       end)
 
     assert length(jobs) == 1
@@ -318,7 +322,7 @@ defmodule Oneiroi.Sunna.TaskSessionTest do
 
     for {e, i} <- Enum.with_index(events, 1) do
       assert :ok =
-               Oneiroi.Sunna.Projectors.Work.handle(e, %{
+               Projector.handle(e, %{
                  handler_name: name,
                  event_number: i,
                  stream_id: "work-" <> other.id
@@ -334,7 +338,7 @@ defmodule Oneiroi.Sunna.TaskSessionTest do
              end)
 
     # The aggregate holds it open, then not.
-    state = Enum.reduce(events, %Oneiroi.Sunna.Work{}, &Oneiroi.Sunna.Work.apply(&2, &1))
+    state = Enum.reduce(events, %Line{}, &Line.apply(&2, &1))
     assert state.sessions == %{}
   end
 end

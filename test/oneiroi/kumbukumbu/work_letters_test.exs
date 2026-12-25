@@ -13,9 +13,9 @@ defmodule Oneiroi.Kumbukumbu.WorkLettersTest do
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Sunna.Commands
-  alias Oneiroi.Sunna.WorkLetters
-  alias Oneiroi.Sunna.WorkRouter
-  alias Oneiroi.Sunna.WorkTitle
+  alias Oneiroi.Sunna.Commands.WorkRouter
+  alias Oneiroi.Sunna.Work.Letters
+  alias Oneiroi.Sunna.Work.Title
 
   setup do
     witness = Fixtures.account!()
@@ -43,7 +43,7 @@ defmodule Oneiroi.Kumbukumbu.WorkLettersTest do
     {:ok, key} =
       Kumbukumbu.open_session(ctx.id, "work", "brain", [ctx.witness.id], Actor.platform(),
         label: "##{task} a task · #{act}",
-        work: WorkTitle.session_work(%{task: task, act: act, household: space || ctx.h})
+        work: Title.session_work(%{task: task, act: act, household: space || ctx.h})
       )
 
     {:ok, [_]} =
@@ -146,7 +146,7 @@ defmodule Oneiroi.Kumbukumbu.WorkLettersTest do
     assert %{to_session: ^a, to_name: "Work · #27", meant_for: nil} = letter(ctx, answer)
     assert answer in numbers(Kumbukumbu.inbox(ctx.id, a))
     refute answer in numbers(Kumbukumbu.inbox(ctx.id, ctx.chat))
-    refute WorkLetters.held?(letter(ctx, answer))
+    refute Letters.held?(letter(ctx, answer))
     # It wakes no chat.
     assert chat_wakes(ctx) == []
 
@@ -169,7 +169,7 @@ defmodule Oneiroi.Kumbukumbu.WorkLettersTest do
     assert mine.meant_for["key"] == a
     assert Kumbukumbu.letter_meant_for(mine) =~ "task #27, activity 27.1"
     assert arrived in numbers(Kumbukumbu.inbox(ctx.id, ctx.chat))
-    refute WorkLetters.held?(mine)
+    refute Letters.held?(mine)
 
     # It wakes her chat as a housemate's letter does (no letter wake in
     # the last minute, so spacing lets it go), and the wake's note cites

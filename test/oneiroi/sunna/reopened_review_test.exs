@@ -21,7 +21,7 @@ defmodule Oneiroi.Sunna.ReopenedReviewTest do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain
-  alias Oneiroi.Brain.HouseQueue
+  alias Oneiroi.Brain.Queue.HouseQueue
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Nisaba.Provider.Fake
@@ -29,9 +29,9 @@ defmodule Oneiroi.Sunna.ReopenedReviewTest do
   alias Oneiroi.SimaQian
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Commands
-  alias Oneiroi.Sunna.Queues
-  alias Oneiroi.Sunna.WorkLoop
-  alias Oneiroi.Sunna.WorkRouter
+  alias Oneiroi.Sunna.Commands.WorkRouter
+  alias Oneiroi.Sunna.Queue.Service
+  alias Oneiroi.Sunna.Work.Loop
 
   setup do
     witness = Fixtures.account!()
@@ -96,7 +96,7 @@ defmodule Oneiroi.Sunna.ReopenedReviewTest do
 
     :ok = HouseQueue.decide(h, n, "#{n}.1", %{outcome: "approved", note: "good"}, andrew)
     # The platform promotes it (sunna#104), and her review reads the copy.
-    _ = WorkLoop.check(id)
+    _ = Loop.check(id)
     assert %{status: "done"} = act(h, n, "#{n}.2")
     copy = act(h, n, "#{n}.3").artifact
     assert "house/" <> _ = copy
@@ -131,7 +131,7 @@ defmodule Oneiroi.Sunna.ReopenedReviewTest do
     clear_jobs()
 
     # The check promotes it again, then her line takes the review.
-    assert {:started, ^rev} = WorkLoop.check(ctx.id)
+    assert {:started, ^rev} = Loop.check(ctx.id)
     assert %{status: "done"} = act(ctx.h, n, "#{n}.2")
     assert %{view: "active", approved_pin: nil} = act(ctx.h, n, rev)
     assert %{activity_runs: [%{act: ^rev, runs: 1}]} = Sunna.work_line(ctx.id)
@@ -199,7 +199,7 @@ defmodule Oneiroi.Sunna.ReopenedReviewTest do
     {:ok, _} = Seshat.write(ctx.id, "design/q.md", "---\ntitle: Q\n---\n\nDraft 1.\n", ctx.wren)
 
     :ok =
-      Queues.define_template(ctx.h, "doc-to-pr", %{from: "doc-to-pr"}, ctx.andrew)
+      Service.define_template(ctx.h, "doc-to-pr", %{from: "doc-to-pr"}, ctx.andrew)
 
     {:ok, n} =
       Sunna.queue_open_task(
@@ -325,7 +325,7 @@ defmodule Oneiroi.Sunna.ReopenedReviewTest do
 
     [%{"session_key" => key}] = jobs(ctx.id)
 
-    assert :ok = WorkLoop.activity_turn(ctx.id, key, ctx.h, n, rev, 1)
+    assert :ok = Loop.activity_turn(ctx.id, key, ctx.h, n, rev, 1)
     assert %{status: "done"} = act(ctx.h, n, rev)
     assert %{running_act: nil, activity_runs: []} = Sunna.work_line(ctx.id)
   end
@@ -354,7 +354,7 @@ defmodule Oneiroi.Sunna.ReopenedReviewTest do
   defp jobs(id) do
     Oneiroi.Scope.platform(fn ->
       Oneiroi.Repo.all(
-        from(j in Oban.Job, where: j.worker == "Oneiroi.Sunna.WorkWorker", select: j.args)
+        from(j in Oban.Job, where: j.worker == "Oneiroi.Sunna.Work.Worker", select: j.args)
       )
     end)
     |> Enum.filter(&(&1["resident_id"] == id and &1["turn"] != "check"))
@@ -362,7 +362,7 @@ defmodule Oneiroi.Sunna.ReopenedReviewTest do
 
   defp clear_jobs do
     Oneiroi.Scope.platform(fn ->
-      Oneiroi.Repo.delete_all(from(j in Oban.Job, where: j.worker == "Oneiroi.Sunna.WorkWorker"))
+      Oneiroi.Repo.delete_all(from(j in Oban.Job, where: j.worker == "Oneiroi.Sunna.Work.Worker"))
     end)
   end
 end

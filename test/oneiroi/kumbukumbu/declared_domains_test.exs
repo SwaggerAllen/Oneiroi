@@ -11,7 +11,7 @@ defmodule Oneiroi.Kumbukumbu.DeclaredDomainsTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.BackfillNotes
+  alias Oneiroi.Brain.Bookmarks.BackfillNotes
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu

@@ -11,12 +11,10 @@ defmodule Oneiroi.Seshat.Household.Work do
 
   alias Oneiroi.Actor
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.Household.Core
-  alias Oneiroi.Seshat.Household.Files
-  alias Oneiroi.Seshat.Household.Model
   alias Oneiroi.Seshat.Household.Rounds
   alias Oneiroi.Seshat.Household.TaskThreads
   alias Oneiroi.Seshat.Workspace
+  alias Oneiroi.Seshat.Workspace.Space
   alias Oneiroi.Sunna
 
   @doc false
@@ -25,11 +23,11 @@ defmodule Oneiroi.Seshat.Household.Work do
   # tasks with something unread). With no `task`, the open tasks, and a
   # closed one only while something in its threads is unread.
   def threads(%Actor{} = actor, filter \\ %{}),
-    do: Core.reading(actor, :house, &threads_of(actor, &1, filter))
+    do: Workspace.core_reading(actor, :house, &threads_of(actor, &1, filter))
 
   defp threads_of(actor, w, filter) do
-    with %Workspace{kind: :household} <- w,
-         {:ok, view} <- Core.read_view(w) do
+    with %Space{kind: :household} <- w,
+         {:ok, view} <- Workspace.core_read_view(w) do
       unread = Rounds.work_counted(actor, w, view)
 
       by_task =
@@ -47,7 +45,7 @@ defmodule Oneiroi.Seshat.Household.Work do
 
       {:ok, %{tasks: tasks}}
     else
-      %Workspace{} ->
+      %Space{} ->
         {:error, Error.new(:seshat_workspace_off, :seshat_workspace_work_list_off)}
 
       other ->
@@ -60,12 +58,12 @@ defmodule Oneiroi.Seshat.Household.Work do
   # from its rows (`Model.threads/2`, one query), an unimported one's
   # from its files.
   defp work_threads(w, view) do
-    if Files.imported?(w) do
-      Model.threads(w, :work)
+    if Workspace.files_imported?(w) do
+      Workspace.model_threads(w, :work)
     else
       view
-      |> Files.work_thread_ids()
-      |> then(&Files.summaries(view, &1, %{}))
+      |> Workspace.files_work_thread_ids()
+      |> then(&Workspace.files_summaries(view, &1, %{}))
     end
   end
 
@@ -154,14 +152,14 @@ defmodule Oneiroi.Seshat.Household.Work do
     }
 
   defp seen(nil), do: nil
-  defp seen(at), do: Files.iso(at)
+  defp seen(at), do: Workspace.files_iso(at)
 
   @doc false
   # Every thread on a household document (seshat#129), each with its
   # kind and its task: the house document thread and each task's work
   # document thread on it, by path.
   def doc_threads(%Actor{} = actor, path),
-    do: Core.reading(actor, :house, &doc_threads_of(&1, path))
+    do: Workspace.core_reading(actor, :house, &doc_threads_of(&1, path))
 
   defp doc_threads_of(w, path) do
     with {:ok, rows} <- discussed(w, path) do
@@ -175,10 +173,11 @@ defmodule Oneiroi.Seshat.Household.Work do
   # An imported space's from its rows (`Model.discussed/2`), else from
   # its files.
   defp discussed(w, path) do
-    if Files.imported?(w) do
-      {:ok, Model.discussed(w, path)}
+    if Workspace.files_imported?(w) do
+      {:ok, Workspace.model_discussed(w, path)}
     else
-      with {:ok, view} <- Files.view(w), do: {:ok, Files.discussed(view, path)}
+      with {:ok, view} <- Workspace.files_view(w),
+           do: {:ok, Workspace.files_discussed(view, path)}
     end
   end
 end

@@ -8,7 +8,7 @@ defmodule Oneiroi.HuginnMuninn do
   leaderboard.
   """
   use Oneiroi.System, slug: :huginn_muninn
-  @behaviour Oneiroi.Seshat.Figures
+  @behaviour Oneiroi.Seshat.Citations.Figures
 
   use Boundary,
     top_level?: true,
@@ -35,21 +35,13 @@ defmodule Oneiroi.HuginnMuninn do
       Oban
     ],
     exports: [
-      Error,
-      Audits,
-      Checks,
-      Figures,
-      Router,
-      NightlyWorker,
-      Store,
-      Quietcheck,
-      {Events, []},
-      {Commands, []},
-      {Store, []}
+      # oneiroi:allow unwrapped_export the system's failure struct: the web layer matches its kind
+      Error
     ]
 
   alias Oneiroi.HuginnMuninn.Checks
   alias Oneiroi.HuginnMuninn.Figures
+  alias Oneiroi.HuginnMuninn.Quietcheck
 
   @impl Oneiroi.Component
   def licensing, do: [distribution: :service, license: "AGPL-3.0-or-later"]
@@ -144,7 +136,7 @@ defmodule Oneiroi.HuginnMuninn do
 
   @doc "One figure by key, or nil; the library's figures port, so `<slug>:figure/<key>` resolves here (seshat#14)."
   @spec figure(String.t(), String.t()) :: map() | nil
-  @impl Oneiroi.Seshat.Figures
+  @impl Oneiroi.Seshat.Citations.Figures
   defexport(figure(resident_id, key), do: Figures.figure(resident_id, key))
 
   @doc "A counter's latest increments with their actors."
@@ -176,4 +168,7 @@ defmodule Oneiroi.HuginnMuninn do
   @doc "Every audit with its last result."
   @spec audits(String.t()) :: [map()]
   defexport(audits(resident_id), do: Checks.audits(resident_id))
+
+  @doc "The quiet check's report: its status and its lines."
+  defexport(quietcheck_report(), do: Quietcheck.report())
 end

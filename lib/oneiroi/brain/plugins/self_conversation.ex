@@ -3,13 +3,13 @@ defmodule Oneiroi.Brain.Plugins.SelfConversation do
   The self-conversation (spec §12, P41). A first-party plugin (brain#68): code that entered by review,
   under the same manifest as every plugin.
   """
-  @behaviour Oneiroi.Brain.Plugin
+  @behaviour Oneiroi.Brain.Plugins.Plugin
 
-  import Oneiroi.Brain.Plugin, only: [section: 4]
+  import Oneiroi.Brain.Plugins.Plugin, only: [section: 4]
 
-  alias Oneiroi.AgathosDaimon.Local
+  alias Oneiroi.AgathosDaimon
 
-  @impl Oneiroi.Brain.Plugin
+  @impl Oneiroi.Brain.Plugins.Plugin
   def manifest,
     do: %{
       key: "self-conversation",
@@ -19,7 +19,7 @@ defmodule Oneiroi.Brain.Plugins.SelfConversation do
       reads: ~w(self_letters)
     }
 
-  @impl Oneiroi.Brain.Plugin
+  @impl Oneiroi.Brain.Plugins.Plugin
   def sections(turn, _ctx) do
     letters = Oneiroi.AgathosDaimon.self_letters(turn.resident_id)
     receipts = Oneiroi.AgathosDaimon.self_letter_receipts(turn.resident_id)
@@ -40,7 +40,7 @@ defmodule Oneiroi.Brain.Plugins.SelfConversation do
   defp receipts_line([last | _] = receipts, zone) do
     times = if length(receipts) == 1, do: "time", else: "times"
 
-    "Read #{length(receipts)} #{times}, last #{reader(last)} on #{Local.day(zone, last.at)}."
+    "Read #{length(receipts)} #{times}, last #{reader(last)} on #{AgathosDaimon.local_day(zone, last.at)}."
   end
 
   # Who a receipt names: the export carries the letters into the
@@ -55,7 +55,7 @@ defmodule Oneiroi.Brain.Plugins.SelfConversation do
     else
       delivered = Enum.count(letters, & &1.delivered_at)
 
-      read = receipts_line(receipts, Local.zone(resident_id))
+      read = receipts_line(receipts, AgathosDaimon.local_zone(resident_id))
 
       "# Letters to your next self\n#{length(letters)} written, #{delivered} delivered to the instance after the one that wrote them. #{read} (Machine-state: every read by someone else leaves a receipt here; its absence is the privacy.)"
     end

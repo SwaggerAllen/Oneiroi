@@ -1,4 +1,4 @@
-defmodule Oneiroi.Seshat.Digests do
+defmodule Oneiroi.Seshat.Sources.Digests do
   @moduledoc """
   The digest (seshat#40, spec F20): what reached the resident's streams,
   her mail's newsletters and the posts that come to her, compiled by the
@@ -20,20 +20,20 @@ defmodule Oneiroi.Seshat.Digests do
   is told by a house letter, as research is.
   """
 
+  alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Seshat.Library
+
   # Its file is rendered from rows (`Oneiroi.SimaQian.RowsFile`).
   @behaviour Oneiroi.SimaQian.RowsFile
 
   alias Oneiroi.Actor
-  alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Commands
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.Router
-  alias Oneiroi.Seshat.RowsFiles
   alias Oneiroi.Seshat.Store
-
+  alias Oneiroi.Seshat.Tables
   @max_items 60
   @note_chars 4_000
 
@@ -47,7 +47,10 @@ defmodule Oneiroi.Seshat.Digests do
         {:ok, n, :open}
 
       nil ->
-        resident_id |> asking(session_key, actor) |> Router.dispatch_sited() |> asked(resident_id)
+        resident_id
+        |> asking(session_key, actor)
+        |> Library.router_dispatch_sited()
+        |> asked(resident_id)
     end
   end
 
@@ -84,11 +87,12 @@ defmodule Oneiroi.Seshat.Digests do
   def answer(resident_id, number, %{} = found, %Actor{} = actor) do
     with %Store.Digest{status: "open"} = row <- digest(resident_id, number) || absent(number),
          items = found |> field(:items) |> List.wrap() |> Enum.take(@max_items),
-         key = {number, Local.day(Local.zone(resident_id), Clock.now())},
+         key =
+           {number, AgathosDaimon.local_day(AgathosDaimon.local_zone(resident_id), Clock.now())},
          path = path(key),
-         :ok <- RowsFiles.write(__MODULE__, resident_id, key, {row, found, items}, actor),
+         :ok <- Library.rows_files_write(__MODULE__, resident_id, key, {row, found, items}, actor),
          {:ok, _events} <-
-           Router.dispatch_sited(%Commands.AnswerDigest{
+           Library.router_dispatch_sited(%Commands.AnswerDigest{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -120,7 +124,7 @@ defmodule Oneiroi.Seshat.Digests do
       reason: to_string(reason || "")
     }
 
-    with {:ok, events} <- Router.dispatch_sited(command) do
+    with {:ok, events} <- Library.router_dispatch_sited(command) do
       if events != [],
         do: tell(resident_id, digest(resident_id, number), "could not be compiled: #{reason}")
 
@@ -130,11 +134,11 @@ defmodule Oneiroi.Seshat.Digests do
 
   @doc "The digests, newest first; `status:` narrows."
   def digests(resident_id, opts \\ []),
-    do: Scope.resident(resident_id, fn -> Store.digests(opts) end)
+    do: Scope.resident(resident_id, fn -> Tables.digests(opts) end)
 
   @doc "One digest by number, or nil."
   def digest(resident_id, number),
-    do: Scope.resident(resident_id, fn -> Store.digest(number) end)
+    do: Scope.resident(resident_id, fn -> Tables.digest(number) end)
 
   defp open(resident_id), do: resident_id |> digests(status: "open") |> List.first()
 
@@ -179,7 +183,9 @@ defmodule Oneiroi.Seshat.Digests do
   end
 
   # In her schedule's zone (agathos-daimon#33), as everything she reads.
-  defp stamp(row, at), do: Local.stamp(Local.zone(row.resident_id), at)
+  defp stamp(row, at),
+    do: AgathosDaimon.local_stamp(AgathosDaimon.local_zone(row.resident_id), at)
+
   defp text(nil), do: ""
   defp text(value), do: value |> to_string() |> String.trim()
   defp blank("", fallback), do: fallback

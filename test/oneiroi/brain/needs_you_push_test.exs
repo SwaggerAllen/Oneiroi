@@ -10,7 +10,7 @@ defmodule Oneiroi.Brain.NeedsYouPushTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.NeedsYouPushWorker
+  alias Oneiroi.Brain.NeedsYou.NeedsYouPushWorker
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Gaia.Account

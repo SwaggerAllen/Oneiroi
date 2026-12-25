@@ -1,4 +1,4 @@
-defmodule Oneiroi.Seshat.Index do
+defmodule Oneiroi.Seshat.Library.Index do
   @moduledoc """
   The index run (spec §6.5, F26): one vector index over every registered
   file of the resident's repository. Each run reads the document rows,
@@ -22,22 +22,18 @@ defmodule Oneiroi.Seshat.Index do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.Nearest
   alias Oneiroi.Config
-  alias Oneiroi.Kumbukumbu.Paragraphs
+  alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
   alias Oneiroi.Scope
-  alias Oneiroi.Seshat.Binding
+  alias Oneiroi.Seshat.Annotations
   alias Oneiroi.Seshat.Citations
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.IdentityRebuild
   alias Oneiroi.Seshat.Kinds
-  alias Oneiroi.Seshat.MemoryAnnotations
-  alias Oneiroi.Seshat.Occurrences
-  alias Oneiroi.Seshat.RebuildMark
-  alias Oneiroi.Seshat.Store
   alias Oneiroi.Seshat.Store.IndexRun
-  alias Oneiroi.SimaQian.Repos
+  alias Oneiroi.Seshat.Tables
+  alias Oneiroi.SimaQian
 
-  # The documents whose files one `Repos.blobs/2` call reads.
+  # The documents whose files one `SimaQian.repo_blobs/2` call reads.
   @read_batch 250
 
   @doc "Runs the index for a resident; returns the run's figures or the failure, recorded either way."
@@ -51,10 +47,10 @@ defmodule Oneiroi.Seshat.Index do
     # cost one locate a batch, not one a file. Read one by one, a library
     # of 2,400 files located its repository 2,400 times, about 32,000
     # statements and three minutes a write (2026-12-18).
-    with {:ok, files} <- Repos.snapshot(repo) do
+    with {:ok, files} <- SimaQian.repo_snapshot(repo) do
       plan =
         resident_id
-        |> Scope.resident(fn -> Store.documents() end)
+        |> Scope.resident(fn -> Tables.documents() end)
         |> selection(opts[:refresh])
         |> Enum.chunk_every(@read_batch)
         |> Enum.flat_map(&plan_batch(&1, repo, files, model))
@@ -166,7 +162,7 @@ defmodule Oneiroi.Seshat.Index do
   defp admitted_read(vector, model, docs, limit),
     do:
       Nearest.bounded(
-        fn -> Store.admitted_chunks(vector, model, docs, limit) end,
+        fn -> Tables.admitted_chunks(vector, model, docs, limit) end,
         [],
         "recall's document chunk read"
       )
@@ -177,7 +173,7 @@ defmodule Oneiroi.Seshat.Index do
   defp selection(docs, refresh), do: for(d <- docs, refresh.(d.path), do: %{d | indexed_at: nil})
 
   @doc "The latest runs."
-  def runs(resident_id, limit), do: Scope.resident(resident_id, fn -> Store.runs(limit) end)
+  def runs(resident_id, limit), do: Scope.resident(resident_id, fn -> Tables.runs(limit) end)
 
   @doc """
   The nearest chunks to a query, its embedding billed under `purpose`,
@@ -204,7 +200,7 @@ defmodule Oneiroi.Seshat.Index do
       String.trim(query) == "" ->
         {:ok, [], :exact}
 
-      not Scope.resident(resident_id, fn -> Store.any_chunks?() end) ->
+      not Scope.resident(resident_id, fn -> Tables.any_chunks?() end) ->
         {:ok, [], :exact}
 
       true ->
@@ -222,12 +218,12 @@ defmodule Oneiroi.Seshat.Index do
   end
 
   defp without_annotations(id, hit),
-    do: %{hit | text: MemoryAnnotations.strip(id, hit.path, hit.text)}
+    do: %{hit | text: Annotations.strip(id, hit.path, hit.text)}
 
   defp nearest(id, vector, limit, opts),
     do:
       Scope.resident(id, fn ->
-        searched(limit, opts, &Store.nearest(vector, limit, &1))
+        searched(limit, opts, &Tables.nearest(vector, limit, &1))
       end)
 
   # A search she asks for should find the best match, so it reads
@@ -303,7 +299,7 @@ defmodule Oneiroi.Seshat.Index do
       String.trim(query) == "" or filters == [] ->
         {:ok, empty, :exact}
 
-      not Scope.resident(resident_id, fn -> Store.any_chunks?() end) ->
+      not Scope.resident(resident_id, fn -> Tables.any_chunks?() end) ->
         {:ok, empty, :exact}
 
       true ->
@@ -324,7 +320,7 @@ defmodule Oneiroi.Seshat.Index do
   # answers for all, and one approximate read makes the whole answer so.
   defp within(resident_id, vector, filters, limit, opts) do
     Enum.reduce_while(filters, {:ok, %{}, :exact}, fn {name, filter}, {:ok, acc, how} ->
-      case searched(limit, opts, &Store.nearest_documents(vector, limit, filter, &1)) do
+      case searched(limit, opts, &Tables.nearest_documents(vector, limit, filter, &1)) do
         {:ok, rows, read} ->
           rows = Enum.map(rows, &without_annotations(resident_id, &1))
           {:cont, {:ok, Map.put(acc, name, rows), worse(how, read)}}
@@ -341,20 +337,20 @@ defmodule Oneiroi.Seshat.Index do
   @doc "A text in chunks of at most the bound, split on paragraphs; public so the split is testable."
   @spec chunk(String.t(), pos_integer()) :: [String.t()]
   def chunk(text, bound) when is_binary(text) and bound > 0 do
-    Paragraphs.chunks(text, bound)
+    Kumbukumbu.paragraphs_chunks(text, bound)
   end
 
-  defdelegate batches(texts, inputs, chars), to: Oneiroi.Seshat.PassageSplitter
+  defdelegate batches(texts, inputs, chars), to: Oneiroi.Seshat.Library.PassageSplitter
 
   # ---- the plan ----
 
-  # A batch's files read together, then each planned as `Repos.at/3`
+  # A batch's files read together, then each planned as `SimaQian.repo_at/3`
   # would have read it: a path the tree lacks, or a blob that could not be
   # read, is nil. Held a batch at a time, so a large library's bytes are
   # never all in memory at once.
   defp plan_batch(docs, repo, files, model) do
     shas = for doc <- docs, sha = Map.get(files, doc.path), do: sha
-    read = Repos.blobs(repo, shas)
+    read = SimaQian.repo_blobs(repo, shas)
     Enum.map(docs, &plan(&1, Map.get(read, Map.get(files, &1.path)), model))
   end
 
@@ -362,8 +358,8 @@ defmodule Oneiroi.Seshat.Index do
   # admits uncommitted hand edits, which have only their digest.
   defp pin_changes(repo, files, plan) do
     with true <- Enum.any?(plan, &needs_pin?/1),
-         {:ok, head} when is_binary(head) <- Repos.head(repo),
-         {:ok, tree} <- Repos.snapshot_at(repo, head) do
+         {:ok, head} when is_binary(head) <- SimaQian.repo_head(repo),
+         {:ok, tree} <- SimaQian.repo_snapshot_at(repo, head) do
       {:ok, Enum.map(plan, &pin(&1, files, tree, head))}
     else
       false -> {:ok, plan}
@@ -413,7 +409,7 @@ defmodule Oneiroi.Seshat.Index do
   defp dark(_resident_id, []), do: MapSet.new()
 
   defp dark(resident_id, _changed),
-    do: Scope.resident(resident_id, fn -> Store.dark_chapters() end)
+    do: Scope.resident(resident_id, fn -> Tables.dark_chapters() end)
 
   defp lit_chunks({doc, content}, dark),
     do: if(MapSet.member?(dark, doc.path), do: [], else: chunks_of(doc, content))
@@ -426,7 +422,7 @@ defmodule Oneiroi.Seshat.Index do
     if Kinds.text?(doc.path) do
       {_front, body} = Citations.frontmatter(content)
 
-      MemoryAnnotations.strip(doc.resident_id, doc.path, body)
+      Annotations.strip(doc.resident_id, doc.path, body)
       |> chunk(Config.fetch!(:seshat, :chunk_chars))
       |> Enum.with_index(1)
       |> Enum.map(fn {text, i} -> {{doc.path, i}, text} end)
@@ -489,7 +485,7 @@ defmodule Oneiroi.Seshat.Index do
     figures =
       Scope.resident(resident_id, fn ->
         figures = add_figures(written, fold_plan(plan, now))
-        Store.delete_references_of_kinds(Kinds.non_minting())
+        Tables.delete_references_of_kinds(Kinds.non_minting())
 
         run = %IndexRun{
           id: run_id,
@@ -501,7 +497,7 @@ defmodule Oneiroi.Seshat.Index do
           missing: figures.missing
         }
 
-        Store.insert_run(run_row(resident_id, actor, run))
+        Tables.insert_run(run_row(resident_id, actor, run))
         figures
       end)
 
@@ -519,7 +515,7 @@ defmodule Oneiroi.Seshat.Index do
   @doc "Gives memory the library's bookmark citations as they now stand (kumbukumbu#53); a move or a removal asks for it, a run that changed something does it itself."
   def cite(resident_id, %Actor{} = actor) do
     with {:ok, %{slug: slug}} <- Oneiroi.AgathosDaimon.fetch(resident_id),
-         sources = Scope.resident(resident_id, fn -> Store.bookmark_citations(slug) end),
+         sources = Scope.resident(resident_id, fn -> Tables.bookmark_citations(slug) end),
          :ok <- Oneiroi.Kumbukumbu.record_citations(resident_id, sources, actor) do
       :ok
     else
@@ -542,7 +538,7 @@ defmodule Oneiroi.Seshat.Index do
         acc
 
       {:pin, doc, commit}, acc ->
-        Store.update_document(doc.path, indexed_path: doc.path, indexed_commit: commit)
+        Tables.update_document(doc.path, indexed_path: doc.path, indexed_commit: commit)
         acc
 
       {:metadata, doc, content}, acc ->
@@ -558,9 +554,9 @@ defmodule Oneiroi.Seshat.Index do
   end
 
   defp missing(doc, now, acc) do
-    Store.replace_chunks(doc.path, [])
-    Store.replace_references(doc.path, [])
-    Store.update_document(doc.path, missing_at: now, chunks: 0)
+    Tables.replace_chunks(doc.path, [])
+    Tables.replace_references(doc.path, [])
+    Tables.update_document(doc.path, missing_at: now, chunks: 0)
     %{acc | missing: acc.missing + 1}
   end
 
@@ -576,7 +572,7 @@ defmodule Oneiroi.Seshat.Index do
         }
       end)
 
-    Store.replace_chunks(doc.path, rows)
+    Tables.replace_chunks(doc.path, rows)
 
     update_metadata(resident_id, doc, content,
       paragraph_digest: digest(doc, content),
@@ -594,12 +590,12 @@ defmodule Oneiroi.Seshat.Index do
   defp update_metadata(resident_id, doc, content, fields) do
     kind = Kinds.kind_of(resident_id, doc.path)
 
-    Store.replace_references(
+    Tables.replace_references(
       doc.path,
       resident_id |> reference_rows(doc, kind, content) |> bind_new(resident_id, doc)
     )
 
-    Store.update_document(
+    Tables.update_document(
       doc.path,
       fields ++
         [
@@ -616,11 +612,11 @@ defmodule Oneiroi.Seshat.Index do
       # and server, and the target's identity beside it (seshat#143); its
       # binding the identity rebuild's (seshat#145).
       content
-      |> then(&MemoryAnnotations.strip(resident_id, doc.path, &1))
+      |> then(&Annotations.strip(resident_id, doc.path, &1))
       |> Citations.extract()
       |> Enum.map(
         &(&1
-          |> Occurrences.fields()
+          |> Citations.occurrences_fields()
           |> Map.merge(%{
             resident_id: resident_id,
             from_path: doc.path,
@@ -639,23 +635,23 @@ defmodule Oneiroi.Seshat.Index do
   # #143, #145): each string new in this version, by its moment in the
   # citing lineage's history, once the identity rebuild has bound her
   # scope (seshat#149's order); a string carried unchanged keeps its
-  # binding, whatever it is (`Store.replace_references/2`).
+  # binding, whatever it is (`Tables.replace_references/2`).
   defp bind_new([], _resident_id, _doc), do: []
 
   defp bind_new(rows, resident_id, doc) do
     repo = {:resident, resident_id}
 
     with true <- Enum.any?(rows, &(is_binary(&1.path) or &1.kind in ["web", "doc"])),
-         true <- RebuildMark.done?(repo) do
-      carried = doc.path |> Store.references() |> MapSet.new(& &1.target)
+         true <- Citations.rebuild_mark_done?(repo) do
+      carried = doc.path |> Tables.references() |> MapSet.new(& &1.target)
       {fresh, kept} = Enum.split_with(rows, &(not MapSet.member?(carried, &1.target)))
-      ctx = Binding.context(repo, IdentityRebuild.scopes(resident_id, fresh))
+      ctx = Citations.binding_context(repo, Citations.identity_rebuild_scopes(resident_id, fresh))
 
       {_ctx, bound} =
-        IdentityRebuild.bind_file(
+        Citations.identity_rebuild_bind_file(
           ctx,
           resident_id,
-          &Binding.resident_segments(&1, doc.lineage, doc.path),
+          &Citations.binding_resident_segments(&1, doc.lineage, doc.path),
           fresh
         )
 
@@ -666,7 +662,7 @@ defmodule Oneiroi.Seshat.Index do
   end
 
   defp record(resident_id, %IndexRun{} = run, actor),
-    do: Scope.resident(resident_id, fn -> Store.insert_run(run_row(resident_id, actor, run)) end)
+    do: Scope.resident(resident_id, fn -> Tables.insert_run(run_row(resident_id, actor, run)) end)
 
   defp run_row(resident_id, actor, %IndexRun{} = run) do
     %{

@@ -16,6 +16,9 @@ defmodule Oneiroi.Sunna.WorkCareHoldTest do
   use Oneiroi.DataCase, async: true
 
   import Ecto.Query, only: [from: 2]
+  alias Oneiroi.Sunna.Commands.ScheduleRouter
+  alias Oneiroi.Sunna.Work
+  alias Oneiroi.Sunna.Work.Projector
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
@@ -25,16 +28,17 @@ defmodule Oneiroi.Sunna.WorkCareHoldTest do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Sunna
+  alias Oneiroi.Sunna.Clock.Ticks
   alias Oneiroi.Sunna.Commands
+  alias Oneiroi.Sunna.Commands.WorkRouter
   alias Oneiroi.Sunna.Events
   alias Oneiroi.Sunna.Projectors
   alias Oneiroi.Sunna.Store.FreeTimeRun
   alias Oneiroi.Sunna.Store.WorkLine
   alias Oneiroi.Sunna.Store.WorkRun
-  alias Oneiroi.Sunna.Ticks
-  alias Oneiroi.Sunna.WorkLoop
-  alias Oneiroi.Sunna.WorkRouter
-  alias Oneiroi.Sunna.WorkWorker
+  alias Oneiroi.Sunna.Work.Line
+  alias Oneiroi.Sunna.Work.Loop
+  alias Oneiroi.Sunna.Work.Worker
 
   defmodule Port do
     @moduledoc false
@@ -112,7 +116,7 @@ defmodule Oneiroi.Sunna.WorkCareHoldTest do
   defp claimed(ctx) do
     act = ctx.act
     before = work_keys(ctx)
-    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    assert {:started, ^act} = Loop.check(ctx.id)
     [key] = work_keys(ctx) -- before
     assert :ok = run!(step(key))
     assert_received {:woke, ^key, :work, _}
@@ -125,7 +129,7 @@ defmodule Oneiroi.Sunna.WorkCareHoldTest do
       Repo.all(
         from(j in Oban.Job,
           where:
-            j.worker == "Oneiroi.Sunna.WorkWorker" and
+            j.worker == "Oneiroi.Sunna.Work.Worker" and
               fragment("? @> ?", j.args, ^%{"session_key" => key}),
           order_by: j.id,
           select: %{id: j.id, state: j.state, at: j.scheduled_at, args: j.args}
@@ -141,7 +145,7 @@ defmodule Oneiroi.Sunna.WorkCareHoldTest do
 
   defp run!(%{id: id, args: args}) do
     set_job(id, state: "executing", attempted_at: Clock.now())
-    result = WorkWorker.run(Map.delete(args, "trace_id"))
+    result = Worker.run(Map.delete(args, "trace_id"))
 
     case result do
       {:snooze, seconds} ->
@@ -169,7 +173,7 @@ defmodule Oneiroi.Sunna.WorkCareHoldTest do
       Repo.all(
         from(j in Oban.Job,
           where:
-            j.worker == "Oneiroi.Sunna.WorkWorker" and j.state in ["available", "scheduled"] and
+            j.worker == "Oneiroi.Sunna.Work.Worker" and j.state in ["available", "scheduled"] and
               fragment("? @> ?", j.args, ^%{"resident_id" => ctx.id, "turn" => "check"}),
           select: j.id
         )
@@ -224,7 +228,7 @@ defmodule Oneiroi.Sunna.WorkCareHoldTest do
     now = Clock.now()
 
     {:ok, _} =
-      Sunna.Router.dispatch_sited(%Commands.RecordFreeTime{
+      ScheduleRouter.dispatch_sited(%Commands.RecordFreeTime{
         actor: Actor.new(:job, "sunna_free_time"),
         at: now,
         id: ctx.id,
@@ -275,7 +279,7 @@ defmodule Oneiroi.Sunna.WorkCareHoldTest do
 
     # 190 minutes since the claim, 148 of them held: 42.
     at!("17:00")
-    assert :running = WorkLoop.check(ctx.id)
+    assert :running = Loop.check(ctx.id)
     assert %{id: ^job} = step(key)
 
     at!("17:32")
@@ -306,7 +310,7 @@ defmodule Oneiroi.Sunna.WorkCareHoldTest do
     set_job(job, state: "discarded")
 
     at!("15:11")
-    assert :stalled = WorkLoop.check(ctx.id)
+    assert :stalled = Loop.check(ctx.id)
 
     assert [
              %Events.QuietHoldOpened{holds: ["care"]},
@@ -317,13 +321,13 @@ defmodule Oneiroi.Sunna.WorkCareHoldTest do
              for(%Events.ActivityRunEnded{} = e <- events(ctx), do: e)
 
     # Care still holds new claims.
-    assert :care = WorkLoop.check(ctx.id)
+    assert :care = Loop.check(ctx.id)
 
     at!("16:00")
     close_pass!(ctx, pass)
     at!("16:01")
     act = ctx.act
-    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    assert {:started, ^act} = Loop.check(ctx.id)
     # The next run is a new run in her one session for the task (sunna#188).
     assert [^key] = work_keys(ctx)
     new_key = key
@@ -351,7 +355,7 @@ defmodule Oneiroi.Sunna.WorkCareHoldTest do
     assert [_opened, %Events.QuietHoldClosed{held_seconds: 10_800}] = holds(ctx)
 
     at!("17:33")
-    assert :running = WorkLoop.check(ctx.id)
+    assert :running = Loop.check(ctx.id)
   end
 
   test "A4: care, then quiet hours: one hold from 22:45, its end moved to 07:00, closed there with 8 h 15 min held once",
@@ -373,7 +377,7 @@ defmodule Oneiroi.Sunna.WorkCareHoldTest do
     close_pass!(ctx, pass)
 
     at!("02:00", "2026-10-27")
-    assert :running = WorkLoop.check(ctx.id)
+    assert :running = Loop.check(ctx.id)
 
     at!("07:00", "2026-10-27")
     assert :ok = run!(step(key))
@@ -467,9 +471,9 @@ defmodule Oneiroi.Sunna.WorkCareHoldTest do
     key = claimed(ctx)
 
     at!("12:00")
-    assert :running = WorkLoop.check(ctx.id)
+    assert :running = Loop.check(ctx.id)
     at!("12:01")
-    assert :stalled = WorkLoop.check(ctx.id)
+    assert :stalled = Loop.check(ctx.id)
     assert holds(ctx) == []
     assert row(ctx, key) == nil
   end
@@ -490,12 +494,12 @@ defmodule Oneiroi.Sunna.WorkCareHoldTest do
     assert :ok = run!(step(key))
     assert_received {:woke, ^key, :work, _}
     assert %{held_seconds: 5400, held_since: nil} = row(ctx, key)
-    assert :running = WorkLoop.check(ctx.id)
+    assert :running = Loop.check(ctx.id)
 
     at!("14:30")
-    assert :running = WorkLoop.check(ctx.id)
+    assert :running = Loop.check(ctx.id)
     at!("14:31")
-    assert :stalled = WorkLoop.check(ctx.id)
+    assert :stalled = Loop.check(ctx.id)
   end
 
   test "A8: with the setting on, a care hold inside quiet hours is recorded with no quiet fact",
@@ -626,7 +630,7 @@ defmodule Oneiroi.Sunna.WorkCareHoldTest do
     b = "#{m}.1"
 
     at!("14:20")
-    assert {:started, [^a, ^b]} = WorkLoop.check(ctx.id)
+    assert {:started, [^a, ^b]} = Loop.check(ctx.id)
     %{key: ka, run_id: ra} = Enum.find(Sunna.work_runs(ctx.id), &(&1.act == a))
     %{key: kb} = Enum.find(Sunna.work_runs(ctx.id), &(&1.act == b))
     assert :ok = run!(step(ka))
@@ -665,7 +669,7 @@ defmodule Oneiroi.Sunna.WorkCareHoldTest do
     # session (sunna#188), starts with none.
     assert {:ok, _} = end_run!(ctx, run_id: ra)
     before = work_keys(ctx)
-    assert {:started, ^a} = WorkLoop.check(ctx.id)
+    assert {:started, ^a} = Loop.check(ctx.id)
     assert work_keys(ctx) == before
     assert %{held_seconds: 0, held_since: nil, holds: []} = row = row(ctx, ka)
     assert row.run_id != ra
@@ -714,7 +718,7 @@ defmodule Oneiroi.Sunna.WorkCareHoldTest do
     at!("11:00")
     close_pass!(ctx, first)
     at!("14:00")
-    assert :stopped = WorkLoop.check(ctx.id)
+    assert :stopped = Loop.check(ctx.id)
 
     at!("14:30")
     second = pass!(ctx)
@@ -747,9 +751,9 @@ defmodule Oneiroi.Sunna.WorkCareHoldTest do
     assert same?(since, "15:00")
 
     at!("18:39")
-    assert :running = WorkLoop.check(ctx.id)
+    assert :running = Loop.check(ctx.id)
     at!("18:41")
-    assert :stalled = WorkLoop.check(ctx.id)
+    assert :stalled = Loop.check(ctx.id)
   end
 
   # ---- replay (sunna#186's events) ----
@@ -797,7 +801,7 @@ defmodule Oneiroi.Sunna.WorkCareHoldTest do
     |> Enum.with_index(1)
     |> Enum.each(fn {r, i} ->
       assert :ok =
-               Projectors.Work.handle(r.data, %{
+               Projector.handle(r.data, %{
                  handler_name: name,
                  event_number: i,
                  stream_id: "work-" <> ctx.id
@@ -808,7 +812,7 @@ defmodule Oneiroi.Sunna.WorkCareHoldTest do
     assert same?(rebuilt.held_since, "15:00")
     assert same?(rebuilt.clock_at, "15:00")
 
-    state = Enum.reduce(recorded, %Sunna.Work{}, &Sunna.Work.apply(&2, &1.data))
+    state = Enum.reduce(recorded, %Line{}, &Line.apply(&2, &1.data))
     # Runs are kept by run id (sunna#163); this one is in the session `key`.
     assert [%{state: :running, holds: ["care"], held_since: since}] =
              for({_id, %{key: ^key} = run} <- state.runs, do: run)

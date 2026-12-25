@@ -10,8 +10,8 @@ defmodule Oneiroi.Kumbukumbu.ToolCallViewTest do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain
-  alias Oneiroi.Brain.ToolCallView
   alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.Tools.ToolCallView
   alias Oneiroi.Brain.Turn
   alias Oneiroi.Brain.Turn.CallRecords
   alias Oneiroi.Fixtures
@@ -50,7 +50,13 @@ defmodule Oneiroi.Kumbukumbu.ToolCallViewTest do
     end)
 
     {:ok, %{turn_ref: ref}} =
-      Turn.run(ctx.id, ctx.key, Kumbukumbu.turn_ref(), ctx.actor, [surface_kind: :chat] ++ opts)
+      Turn.Run.run(
+        ctx.id,
+        ctx.key,
+        Kumbukumbu.turn_ref(),
+        ctx.actor,
+        [surface_kind: :chat] ++ opts
+      )
 
     ref
   end
@@ -481,7 +487,8 @@ defmodule Oneiroi.Kumbukumbu.ToolCallViewTest do
       a
     end)
 
-    {:error, _} = Turn.run(ctx.id, ctx.key, Kumbukumbu.turn_ref(), ctx.actor, surface_kind: :chat)
+    {:error, _} =
+      Turn.Run.run(ctx.id, ctx.key, Kumbukumbu.turn_ref(), ctx.actor, surface_kind: :chat)
 
     [ref] =
       Oneiroi.Scope.resident(ctx.id, fn ->

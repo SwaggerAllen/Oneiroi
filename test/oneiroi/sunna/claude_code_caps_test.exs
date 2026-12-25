@@ -19,9 +19,9 @@ defmodule Oneiroi.Sunna.ClaudeCodeCapsTest do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Sunna
-  alias Oneiroi.Sunna.CodeSlots
-  alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.WorkLoop
+  alias Oneiroi.Sunna.Queue.Reads
+  alias Oneiroi.Sunna.Rules.Slots
+  alias Oneiroi.Sunna.Work.Loop
 
   setup do
     witness = Fixtures.account!()
@@ -75,7 +75,7 @@ defmodule Oneiroi.Sunna.ClaudeCodeCapsTest do
   end
 
   defp card(ctx, {n, act}),
-    do: ctx.h |> QueueReads.activities(%{task: n}) |> Enum.find(&(&1.act == act))
+    do: ctx.h |> Reads.activities(%{task: n}) |> Enum.find(&(&1.act == act))
 
   defp ready?(ctx, step), do: match?(%{view: "ready", slot_wait: nil}, card(ctx, step))
 
@@ -86,7 +86,7 @@ defmodule Oneiroi.Sunna.ClaudeCodeCapsTest do
     end
   end
 
-  defp words(ctx), do: WorkLoop.caps(ctx.id).words
+  defp words(ctx), do: Loop.caps(ctx.id).words
 
   # Every task open in the backlog, in number order, so her line may
   # start any of them (sunna#265).
@@ -99,7 +99,7 @@ defmodule Oneiroi.Sunna.ClaudeCodeCapsTest do
   # what a line can be offered does (sunna#215, amended 2026-12-15).
   defp open_every(ctx) do
     entries =
-      for e <- QueueReads.backlog(ctx.h).entries,
+      for e <- Reads.backlog(ctx.h).entries,
           e.kind == "task",
           do: %{"task" => e.number, "open" => true}
 
@@ -115,7 +115,7 @@ defmodule Oneiroi.Sunna.ClaudeCodeCapsTest do
       open_all(ctx, [a, b, c])
 
       assert ready?(ctx, c)
-      assert {:started, ^act} = WorkLoop.check(ctx.id)
+      assert {:started, ^act} = Loop.check(ctx.id)
       :ok = Sunna.queue_hand_off(ctx.h, n, act, "letter", ctx.me)
       assert words(ctx) == "code: 3 of 4 (#{elem(a, 1)}, #{elem(b, 1)}, #{act}); docs: 0 of 4"
     end
@@ -128,23 +128,23 @@ defmodule Oneiroi.Sunna.ClaudeCodeCapsTest do
 
       assert waits(ctx, w) == "waiting for a code slot (4 of 4)"
       assert %{explanation: "waiting for a code slot (4 of 4)"} = card(ctx, w)
-      refute QueueReads.now?(card(ctx, w))
+      refute Reads.now?(card(ctx, w))
 
       # Never in her first group, and in Will come to me later with its words.
-      assert Enum.all?(QueueReads.waiting_now(ctx.h, "resident:#{ctx.id}"), &(&1.act != act))
+      assert Enum.all?(Reads.waiting_now(ctx.h, "resident:#{ctx.id}"), &(&1.act != act))
 
       assert %{until: "a code slot frees: waiting for a code slot (4 of 4)"} =
                ctx.h
-               |> QueueReads.waiting_later("resident:#{ctx.id}")
+               |> Reads.waiting_later("resident:#{ctx.id}")
                |> Enum.find(&(&1.act == act))
 
       # The task page says so too (sunna#148).
       assert %{^act => %{class: "code", count: 4, cap: 4}} =
-               QueueReads.task(ctx.h, elem(w, 0)).slot_waits
+               Reads.task(ctx.h, elem(w, 0)).slot_waits
 
       # Her line offers it nothing: no run starts, and the tick asks for none.
-      refute WorkLoop.due?(ctx.id)
-      refute match?({:started, _}, WorkLoop.check(ctx.id))
+      refute Loop.due?(ctx.id)
+      refute match?({:started, _}, Loop.check(ctx.id))
       assert Sunna.work_runs(ctx.id) == []
       assert words(ctx) =~ "waiting for code: #{act}"
     end
@@ -159,8 +159,8 @@ defmodule Oneiroi.Sunna.ClaudeCodeCapsTest do
       :ok = Sunna.queue_finish(ctx.h, n1, a1, %{}, ctx.andrew)
       assert ready?(ctx, w)
       assert words(ctx) =~ "code: 3 of 4"
-      assert WorkLoop.due?(ctx.id)
-      assert {:started, ^act} = WorkLoop.check(ctx.id)
+      assert Loop.due?(ctx.id)
+      assert {:started, ^act} = Loop.check(ctx.id)
     end
 
     test "4: a block frees a slot; the blocked step reopened waits for one like any other", ctx do
@@ -305,15 +305,15 @@ defmodule Oneiroi.Sunna.ClaudeCodeCapsTest do
       :ok = arrange.(true)
       assert waits(ctx, waiting) == "waiting for a docs slot (4 of 4)"
       {_task, act} = waiting
-      assert %{^act => %{holders: holders}} = QueueReads.task(ctx.h, next).slot_waits
+      assert %{^act => %{holders: holders}} = Reads.task(ctx.h, next).slot_waits
       assert holders == Enum.map(held, &elem(&1, 1))
-      assert WorkLoop.task_card(ctx.id, next) == nil
+      assert Loop.task_card(ctx.id, next) == nil
 
       :ok = arrange.(false)
       assert words(ctx) =~ "docs: 0 of 4"
       assert ready?(ctx, waiting)
-      assert QueueReads.task(ctx.h, next).slot_waits == %{}
-      assert %{act: ^act} = WorkLoop.task_card(ctx.id, next)
+      assert Reads.task(ctx.h, next).slot_waits == %{}
+      assert %{act: ^act} = Loop.task_card(ctx.id, next)
       assert Enum.all?(held, &match?(%{handed_off: true}, card(ctx, &1)))
 
       :ok = arrange.(true)
@@ -402,7 +402,7 @@ defmodule Oneiroi.Sunna.ClaudeCodeCapsTest do
       clear.()
       {:ok, _} = Sunna.work_set_caps(ctx.id, 4, 4, nil, ctx.andrew)
       assert ready?(ctx, a) and ready?(ctx, b)
-      assert_enqueued(worker: Oneiroi.Sunna.WorkWorker, args: %{"resident_id" => ctx.id})
+      assert_enqueued(worker: Oneiroi.Sunna.Work.Worker, args: %{"resident_id" => ctx.id})
     end
 
     test "her witness alone sets the caps, each a whole number from 1 with no ceiling; the refusal names the cap",
@@ -416,7 +416,7 @@ defmodule Oneiroi.Sunna.ClaudeCodeCapsTest do
       assert {:error, %{kind: :sunna_work_caps_invalid, details: [cap: :docs]}} =
                Sunna.work_set_caps(ctx.id, 2, 1.5, "half", ctx.andrew)
 
-      assert %{code: %{cap: 4}, docs: %{cap: 4}} = WorkLoop.caps(ctx.id)
+      assert %{code: %{cap: 4}, docs: %{cap: 4}} = Loop.caps(ctx.id)
 
       assert {:ok, %{code: %{cap: 40}, docs: %{cap: 1}}} =
                Sunna.work_set_caps(ctx.id, 40, 1, nil, ctx.andrew)
@@ -449,9 +449,9 @@ defmodule Oneiroi.Sunna.ClaudeCodeCapsTest do
   end
 
   test "the classes by type: decision-transfer is docs; implement, resolve-conflicts and any other type code" do
-    assert CodeSlots.class("decision-transfer") == :docs
+    assert Slots.class("decision-transfer") == :docs
 
     for type <- ["implement", "resolve-conflicts", "review", "something-new"],
-        do: assert(CodeSlots.class(type) == :code)
+        do: assert(Slots.class(type) == :code)
   end
 end

@@ -4,7 +4,7 @@ defmodule Oneiroi.Sunna.CheckinFixtureTest do
   alias Commanded.Event.Upcaster
   alias Commanded.Serialization.JsonSerializer
   alias Oneiroi.Sunna.Events
-  alias Oneiroi.Sunna.Work
+  alias Oneiroi.Sunna.Work.Line
 
   @fixture Path.expand("../../fixtures/sima_qian/queue/checkins.jsonl", __DIR__)
 
@@ -29,8 +29,8 @@ defmodule Oneiroi.Sunna.CheckinFixtureTest do
     assert Jason.decode!(s)["label"] == "Morning"
 
     runs =
-      for %Events.CheckinRunChanged{} = e <- events, reduce: %Work{} do
-        work -> Work.apply(work, e)
+      for %Events.CheckinRunChanged{} = e <- events, reduce: %Line{} do
+        work -> Line.apply(work, e)
       end
 
     assert [%{turn: "turn-1", state: "completed"}] = Map.values(runs.checkin_runs)

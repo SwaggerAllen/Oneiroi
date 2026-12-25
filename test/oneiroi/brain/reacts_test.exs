@@ -10,12 +10,12 @@ defmodule Oneiroi.Brain.ReactsTest do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain
-  alias Oneiroi.Brain.Reactions
+  alias Oneiroi.Brain.Library.Reactions
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Commands
-  alias Oneiroi.Kumbukumbu.ReactsRouter
+  alias Oneiroi.Kumbukumbu.Conversation.Commands
+  alias Oneiroi.Kumbukumbu.Letters.ReactsRouter
   alias Oneiroi.Nisaba.Provider.Fake
 
   setup do

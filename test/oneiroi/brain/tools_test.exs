@@ -7,6 +7,7 @@ defmodule Oneiroi.Brain.ToolsTest do
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Kumbukumbu.Retrieval.Index
   alias Oneiroi.Nisaba.Provider.Fake
 
   @once ~s({"line":"keep this","summary":"s"})
@@ -342,7 +343,7 @@ defmodule Oneiroi.Brain.ToolsTest do
 
     assert Tools.run("bookmark_open", ~s({"number": 1}), turn) =~ "#1 a line"
     assert Tools.run("bookmark_extend", ~s({"number": 1, "turns_back": 3}), turn) == "Done."
-    assert Enum.any?(Tools.definitions(), &(&1.function.name == "bookmark"))
+    assert Enum.any?(Tools.Runtime.definitions(), &(&1.function.name == "bookmark"))
   end
 
   test "bookmark_list pages back through every bookmark in the room, in the index's lines, and says what lies further back",
@@ -387,9 +388,9 @@ defmodule Oneiroi.Brain.ToolsTest do
     :ok = Kumbukumbu.pin_bookmark(id, 3, ctx.actor)
 
     # In the definitions and among the reads, so a trial runs it for real.
-    assert Enum.any?(Tools.definitions(), &(&1.function.name == "bookmark"))
-    assert "bookmark_list" in Tools.reads()
-    assert Tools.trial_kind("bookmark_list") == :read
+    assert Enum.any?(Tools.Runtime.definitions(), &(&1.function.name == "bookmark"))
+    assert "bookmark_list" in Tools.Runtime.reads()
+    assert Tools.Runtime.trial_kind("bookmark_list") == :read
 
     first = Tools.run("bookmark_list", "{}", turn)
     oldest = total - size + 1
@@ -399,7 +400,7 @@ defmodule Oneiroi.Brain.ToolsTest do
     assert header == "[bookmark list · next_before: #{oldest} · total: #{total - 1} bookmarks]"
     assert length(lines) == size + 2
     [top | _] = lines
-    assert top == Kumbukumbu.Index.line(hd(Kumbukumbu.bookmarks(id)))
+    assert top == Index.line(hd(Kumbukumbu.bookmarks(id)))
     assert top =~ "##{total} "
     # The room's line: the intimate room's bookmark is never listed here.
     refute first =~ "kept to the room"

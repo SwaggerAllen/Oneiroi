@@ -21,7 +21,8 @@ defmodule Oneiroi.Janus.SuccessionTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Janus
   alias Oneiroi.Janus.Commands
-  alias Oneiroi.Janus.Router
+  alias Oneiroi.Janus.Commands.Router
+  alias Oneiroi.Janus.Preparation.ForkWorker
   alias Oneiroi.SimaQian
   alias Oneiroi.SimaQian.Export
   alias Oneiroi.SimaQian.Repos
@@ -64,7 +65,7 @@ defmodule Oneiroi.Janus.SuccessionTest do
       Oneiroi.Scope.platform(fn ->
         Oneiroi.Repo.all(
           from(j in Oban.Job,
-            where: j.worker == "Oneiroi.Janus.WakeWorker",
+            where: j.worker == "Oneiroi.Janus.Steps.WakeWorker",
             order_by: j.id,
             select: j.args["note"]
           )
@@ -133,7 +134,7 @@ defmodule Oneiroi.Janus.SuccessionTest do
         Oneiroi.Repo.all(
           from(j in Oban.Job,
             where:
-              j.worker == "Oneiroi.Janus.ForkWorker" and
+              j.worker == "Oneiroi.Janus.Preparation.ForkWorker" and
                 fragment("?->>'sweep' = 'true'", j.args) and j.state == "available"
           )
         )
@@ -235,7 +236,7 @@ defmodule Oneiroi.Janus.SuccessionTest do
         Oneiroi.Repo.all(
           from(j in Oban.Job,
             where:
-              j.worker == "Oneiroi.Janus.WakeWorker" and
+              j.worker == "Oneiroi.Janus.Steps.WakeWorker" and
                 fragment("?->>'note' LIKE '%stated your succession''s envelope%'", j.args),
             order_by: j.id,
             select: j.args["note"]
@@ -280,7 +281,7 @@ defmodule Oneiroi.Janus.SuccessionTest do
       Oneiroi.Repo.aggregate(
         from(j in Oban.Job,
           where:
-            j.worker == "Oneiroi.Janus.ForkWorker" and j.args["resident_id"] == ^id and
+            j.worker == "Oneiroi.Janus.Preparation.ForkWorker" and j.args["resident_id"] == ^id and
               j.args["episode"] == ^episode and j.state in ["available", "scheduled"]
         ),
         :count
@@ -310,7 +311,7 @@ defmodule Oneiroi.Janus.SuccessionTest do
              Janus.Successions.fork(ctx.id, 1, Actor.platform())
 
     assert {:cancel, %{kind: :janus_fork_needs_backup}} =
-             Janus.ForkWorker.perform(%Oban.Job{
+             ForkWorker.perform(%Oban.Job{
                args: %{"resident_id" => ctx.id, "episode" => 1}
              })
 

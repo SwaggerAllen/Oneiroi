@@ -11,7 +11,7 @@ defmodule OneiroiWeb.BellRoutesTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.Checkin
+  alias Oneiroi.Brain.Turn.Checkin
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat

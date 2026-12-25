@@ -21,13 +21,13 @@ defmodule Oneiroi.Seshat.HouseModelUnreadSearchTest do
   alias Oneiroi.SandboxCallers
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.Household
-  alias Oneiroi.Seshat.Household.Files
-  alias Oneiroi.Seshat.Household.Model
-  alias Oneiroi.Seshat.Household.ModelImport
-  alias Oneiroi.Seshat.TaskThreadWorker
+  alias Oneiroi.Seshat.Household.TaskThreadWorker
   alias Oneiroi.Seshat.Workspace
+  alias Oneiroi.Seshat.Workspace.Files
+  alias Oneiroi.Seshat.Workspace.Model
+  alias Oneiroi.Seshat.Workspace.ModelImport
   alias Oneiroi.SimaQian
-  alias Oneiroi.Sunna.Queues
+  alias Oneiroi.Sunna.Queue.Service
 
   @plan "human/andrew/plan.md"
   @platform %{name: "Oneiroi", email: "oneiroi@records.invalid"}
@@ -69,7 +69,7 @@ defmodule Oneiroi.Seshat.HouseModelUnreadSearchTest do
     house = "nest#{System.unique_integer([:positive])}"
     {:ok, _} = Seshat.household_name(andrew, house)
     h = Gaia.household_of(andrew)
-    :ok = Queues.open_project(h, %{slug: "p", name: "P"}, andrew)
+    :ok = Service.open_project(h, %{slug: "p", name: "P"}, andrew)
 
     on_exit(fn ->
       File.rm_rf!(SimaQian.Household.dir(witness.id))
@@ -142,7 +142,7 @@ defmodule Oneiroi.Seshat.HouseModelUnreadSearchTest do
 
   defp task!(ctx) do
     {:ok, n} =
-      Queues.open_task(
+      Service.open_task(
         ctx.h,
         %{
           project: "p",

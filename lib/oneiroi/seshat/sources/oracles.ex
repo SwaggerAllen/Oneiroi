@@ -1,9 +1,9 @@
-defmodule Oneiroi.Seshat.Oracles do
+defmodule Oneiroi.Seshat.Sources.Oracles do
   @moduledoc """
   The oracle's records (brain#49, seshat#34): questions dispatched,
   answers written under oracle/ by the platform on the resident's
   behalf, failures said as failures. The run itself is the brain's
-  (`Oneiroi.Brain.Oracle`); this is the library's half: the stream, the
+  (`Oneiroi.Brain.Turn.Oracle`); this is the library's half: the stream, the
   document and the deliberate query.
   """
 
@@ -11,11 +11,10 @@ defmodule Oneiroi.Seshat.Oracles do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Commands
-  alias Oneiroi.Seshat.Documents
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.Router
+  alias Oneiroi.Seshat.Library
   alias Oneiroi.Seshat.Store
-
+  alias Oneiroi.Seshat.Tables
   @doc "Dispatches named questions, each `%{question, sources}`; returns their numbers, in order."
   def dispatch(resident_id, session_key, questions, %Actor{} = actor) do
     command = %Commands.DispatchOracle{
@@ -26,7 +25,8 @@ defmodule Oneiroi.Seshat.Oracles do
       questions: Enum.map(List.wrap(questions), &question/1)
     }
 
-    with {:ok, events} <- Router.dispatch_sited(command), do: {:ok, Enum.map(events, & &1.number)}
+    with {:ok, events} <- Library.router_dispatch_sited(command),
+         do: {:ok, Enum.map(events, & &1.number)}
   end
 
   @doc """
@@ -38,12 +38,12 @@ defmodule Oneiroi.Seshat.Oracles do
     with %Store.Oracle{} = row <- oracle(resident_id, number) || absent(number),
          path = "oracle/#{number}-#{slug(row.question)}.md",
          {:ok, _written} <-
-           Documents.write(resident_id, path, content, actor,
+           Library.documents_write(resident_id, path, content, actor,
              core: true,
              provenance: Keyword.get(opts, :provenance)
            ),
          {:ok, _events} <-
-           Router.dispatch_sited(%Commands.AnswerOracle{
+           Library.router_dispatch_sited(%Commands.AnswerOracle{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -67,15 +67,16 @@ defmodule Oneiroi.Seshat.Oracles do
       reason: reason
     }
 
-    with {:ok, _events} <- Router.dispatch_sited(command), do: :ok
+    with {:ok, _events} <- Library.router_dispatch_sited(command), do: :ok
   end
 
   @doc "The oracle's questions, newest first, narrowed by `source:`, `read:`, `used:`, `status:`, `asked_by:`, `q:`, `limit:`."
   def oracles(resident_id, opts \\ []),
-    do: Scope.resident(resident_id, fn -> Store.oracles(opts) end)
+    do: Scope.resident(resident_id, fn -> Tables.oracles(opts) end)
 
   @doc "One question by number, or nil."
-  def oracle(resident_id, number), do: Scope.resident(resident_id, fn -> Store.oracle(number) end)
+  def oracle(resident_id, number),
+    do: Scope.resident(resident_id, fn -> Tables.oracle(number) end)
 
   defp question(%{} = q) do
     %{

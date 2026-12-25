@@ -14,7 +14,7 @@ defmodule Oneiroi.Brain.CoderAssemblyTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.Tools.Letters
+  alias Oneiroi.Brain.Library.Letters
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
 

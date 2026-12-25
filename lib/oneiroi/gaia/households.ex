@@ -270,9 +270,14 @@ defmodule Oneiroi.Gaia.Households do
     )
   end
 
-  # One kind's rows, by when each joined.
-  defp joined(rows, kind),
-    do: rows |> Enum.filter(&(&1.kind == kind)) |> Enum.sort_by(& &1.joined_at, DateTime)
+  # One kind's rows, by when each joined; two that joined in the same
+  # instant by id, so the order is total (the database returns a tie in
+  # any order, and the house lists its members in this one).
+  defp joined(rows, kind) do
+    rows
+    |> Enum.filter(&(&1.kind == kind))
+    |> Enum.sort_by(&{DateTime.to_unix(&1.joined_at, :microsecond), &1.id})
+  end
 
   # `resident_name/1` for each, in one read.
   defp resident_names(ids) do

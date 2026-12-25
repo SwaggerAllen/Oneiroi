@@ -14,8 +14,8 @@ defmodule Oneiroi.Sunna.BatchSortTest do
   alias Oneiroi.Scope
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Events.Queue.BatchSorted
-  alias Oneiroi.Sunna.Queues
-  alias Oneiroi.Sunna.QueueStore, as: S
+  alias Oneiroi.Sunna.Queue.Service
+  alias Oneiroi.Sunna.Store.Queue, as: S
 
   @timeout 15_000
 
@@ -110,7 +110,10 @@ defmodule Oneiroi.Sunna.BatchSortTest do
     n = board(c, "batch_make", Map.put(rule, "preview", token)).batch
     board(c, "batch_delete", %{"batch" => 1, "note" => "release"})
     stale(c, old, c.w, "deleted")
-    state = Commanded.aggregate_state(Oneiroi.Commanded, Oneiroi.Sunna.Queue, "queue-#{c.h}")
+
+    state =
+      Commanded.aggregate_state(Oneiroi.Commanded, Oneiroi.Sunna.Queue.Household, "queue-#{c.h}")
+
     refute Map.has_key?(state.orders, 1)
 
     hidden = open(c, 4)
@@ -253,7 +256,7 @@ defmodule Oneiroi.Sunna.BatchSortTest do
     newcomer = Fixtures.resident!(%{id: c.h})
 
     job = [
-      worker: Oneiroi.Sunna.WorkWorker,
+      worker: Oneiroi.Sunna.Work.Worker,
       args: %{"resident_id" => newcomer.id, "turn" => "check"}
     ]
 
@@ -418,7 +421,7 @@ defmodule Oneiroi.Sunna.BatchSortTest do
     {:ok, p} = Sunna.queue_sort_preview(c.h, n)
 
     {task, expected} =
-      :global.trans({{Queues, :waits, c.h}, self()}, fn ->
+      :global.trans({{:"Elixir.Oneiroi.Sunna.Queues", :waits, c.h}, self()}, fn ->
         task = Task.async(fn -> Sunna.queue_apply_sort(c.h, n, body(p), c.w) end)
         assert eventually(fn -> waiting_for_lock?(task.pid) end)
         label.(d)
@@ -443,7 +446,7 @@ defmodule Oneiroi.Sunna.BatchSortTest do
     # Check the other direction too. A label write must wait while
     # Apply holds the lock, even when it would restore the same set.
     rejoin =
-      :global.trans({{Queues, :waits, c.h}, self()}, fn ->
+      :global.trans({{:"Elixir.Oneiroi.Sunna.Queues", :waits, c.h}, self()}, fn ->
         move = Task.async(fn -> label.(a) end)
         assert eventually(fn -> waiting_for_lock?(move.pid) end)
         move
@@ -471,7 +474,7 @@ defmodule Oneiroi.Sunna.BatchSortTest do
     expected = {[%{state | input_revisions: revisions}], batches, ranks, history}
 
     task =
-      :global.trans({{Queues, :waits, c.h}, self()}, fn ->
+      :global.trans({{:"Elixir.Oneiroi.Sunna.Queues", :waits, c.h}, self()}, fn ->
         task = Task.async(fn -> sort(c, p) end)
         assert eventually(fn -> waiting_for_lock?(task.pid) end)
         assert :ok = move.()
@@ -500,7 +503,7 @@ defmodule Oneiroi.Sunna.BatchSortTest do
     p = preview(c)
 
     {task, after_arrange} =
-      :global.trans({{Queues, :waits, c.h}, self()}, fn ->
+      :global.trans({{:"Elixir.Oneiroi.Sunna.Queues", :waits, c.h}, self()}, fn ->
         task = Task.async(fn -> sort(c, p) end)
         assert eventually(fn -> waiting_for_lock?(task.pid) end)
         assert :ok = arrange(c, [b, a])
@@ -518,8 +521,8 @@ defmodule Oneiroi.Sunna.BatchSortTest do
     {_, a, _} = ready(c)
     p = preview(c)
 
-    :global.trans({{Queues, :waits, c.h}, self()}, fn ->
-      note = Task.async(fn -> Queues.note_task(c.h, a, "progress", c.me) end)
+    :global.trans({{:"Elixir.Oneiroi.Sunna.Queues", :waits, c.h}, self()}, fn ->
+      note = Task.async(fn -> Service.note_task(c.h, a, "progress", c.me) end)
       assert :ok = Task.await(note, @timeout)
       task = Task.async(fn -> sort(c, p) end)
 
@@ -537,7 +540,7 @@ defmodule Oneiroi.Sunna.BatchSortTest do
     {hidden, a, b} = ready(c)
 
     tasks =
-      :global.trans({{Queues, :waits, c.h}, self()}, fn ->
+      :global.trans({{:"Elixir.Oneiroi.Sunna.Queues", :waits, c.h}, self()}, fn ->
         moves = [
           Task.async(fn -> Sunna.queue_finish(c.h, b, "#{b}.1", %{note: "done"}, c.me) end),
           Task.async(fn -> Sunna.queue_archive(c.h, a, "mistake", c.me) end),
@@ -557,7 +560,7 @@ defmodule Oneiroi.Sunna.BatchSortTest do
     :ok = arrange(c, [a])
 
     moves =
-      :global.trans({{Queues, :waits, c.h}, self()}, fn ->
+      :global.trans({{:"Elixir.Oneiroi.Sunna.Queues", :waits, c.h}, self()}, fn ->
         moves = [
           Task.async(fn -> open(c, 2) end),
           Task.async(fn -> board(c, "batch_delete", %{"batch" => 1, "note" => "release"}) end),

@@ -46,9 +46,9 @@ two words meet.
   would touch every module and test for a vocabulary gain alone, and
   `Oneiroi.System` as a namespace would shadow nothing but would make
   every `alias` of it a hazard beside Elixir's own `System`.
-- **#6 Oneiroi's additions are two config opts and one check.** (Amended by daedalus#13: and a queue's own concurrency.) `usage:`
-  and `tag:` on a declaration (typed by the config layer), and the
-  settings check, which judges only the tree that declares
+- **#6 Oneiroi's additions are three config opts and one check.** `usage:`
+  and `tag:` on a declaration (typed by the config layer), `concurrency:`
+  on a queue's registration (#13), and the settings check, which judges only the tree that declares
   (conventions §13). Everything else is Catapult's
   substrate as it was, with its own tests, which are the probes already
   run against each guard.
@@ -82,7 +82,12 @@ two words meet.
 - **#13 A queue may declare its own concurrency.** An Oban queue's
   registration may carry `concurrency:`, a positive integer, which the
   host runs the queue at in place of its default per queue; a queue
-  without one runs at the default. Amends daedalus#6.
+  without one runs at the default.
+- **#14 An export may go unspanned by configuration.** `defexport`
+  takes `span: false` for a pure function on a hot path: still a
+  boundary export, recorded in the export trace, but with no span, no
+  Logger floor and no error-site rule. Spanned is the default; any
+  other option is refused at compile time.
 
 ## #9 Initial vs target
 

@@ -46,8 +46,8 @@ defmodule Oneiroi.SimaQian.Fork do
   require Logger
 
   alias Oneiroi.Actor
+  alias Oneiroi.AgathosDaimon
   alias Oneiroi.AgathosDaimon.Commands
-  alias Oneiroi.AgathosDaimon.Router
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
   alias Oneiroi.SimaQian.Cutover
@@ -360,7 +360,7 @@ defmodule Oneiroi.SimaQian.Fork do
   end
 
   defp mark(made, source, actor) do
-    Router.dispatch_sited(%Commands.MarkFork{
+    AgathosDaimon.dispatch_sited(%Commands.MarkFork{
       actor: actor,
       at: Clock.now(),
       id: made.copy_id,

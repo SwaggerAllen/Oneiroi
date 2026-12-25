@@ -7,7 +7,7 @@ defmodule Oneiroi.Janus.UnitsTest do
   """
   use ExUnit.Case, async: true
 
-  alias Oneiroi.Janus.Units
+  alias Oneiroi.Janus.Screening.Units
 
   @models for n <- 1..8, do: "model/#{n}"
   @lily "resident:00000000-0000-0000-0000-00000000000a"

@@ -34,8 +34,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
 
   import Ecto.Query, only: [from: 2]
   import Oneiroi.Scope, only: [tenant: 0, tenant: 1]
-
-  alias Oneiroi.Kumbukumbu.EdgeTables
+  alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Kumbukumbu.Store.{Bookmark, CitationEdge, Edge, Message, TurnEdge, UseCitation}
   alias Oneiroi.Kumbukumbu.Traversal.Expression
   alias Oneiroi.Ref
@@ -188,8 +187,8 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
   # `turn` is stored from the bookmark to the turn, `record` from the
   # turn to the bookmark.
   defp turn_learned(numbers, turns, dir, slug) do
-    if EdgeTables.refold_swapped?() and (numbers != [] or turns != []) do
-      table = EdgeTables.of(4).turn_edge
+    if Store.edge_tables_refold_swapped?() and (numbers != [] or turns != []) do
+      table = Store.edge_tables_of(4).turn_edge
       rows = turn_edge_rows(table, numbers, turns)
       wanted = MapSet.new(turns)
       from_b = &(&1.number in numbers)
@@ -262,7 +261,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
     refs = turns |> Enum.map(&elem(&1, 1)) |> Enum.uniq()
 
     rows =
-      from(c in {EdgeTables.of(4).use_citation, UseCitation},
+      from(c in {Store.edge_tables_of(4).use_citation, UseCitation},
         where: ^tenant(),
         where: c.target in ^targets or (c.session_key in ^keys and c.turn_ref in ^refs),
         order_by: [c.session_key, c.turn_ref, c.target],
@@ -299,7 +298,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
   defp learned([], _dir, _slug), do: []
 
   defp learned(numbers, dir, slug) do
-    tables = EdgeTables.read()
+    tables = Store.edge_tables_read()
 
     out =
       if dir in [:out, :both],
@@ -341,7 +340,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
   defp citations([], _dir, _slug), do: []
 
   defp citations(numbers, dir, slug) do
-    tables = EdgeTables.read()
+    tables = Store.edge_tables_read()
 
     # Stored both ways, so out and in reach the same records; `both`
     # follows the out entries alone, once.

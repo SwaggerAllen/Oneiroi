@@ -22,8 +22,7 @@ defmodule Oneiroi.Eunomia.Judge do
   alias Oneiroi.Config
   alias Oneiroi.Eunomia.Error
   alias Oneiroi.Nisaba
-  alias Oneiroi.Nisaba.Prompt
-  alias Oneiroi.Nisaba.Provider.{Request, Result}
+  alias Oneiroi.Nisaba.Provider.Result
 
   @advice ~r/\bADVICE:\s*(concede|hold|unclear)\b/i
   @dispute ~r/^DISPUTE\s+\[([0-9,\s\-]+)\]\s*(conceded|held)\s*\|\s*(.*)$/im
@@ -43,13 +42,13 @@ defmodule Oneiroi.Eunomia.Judge do
           {:ok, String.t(), String.t()} | :timed_out | {:error, term()}
   def advise(resident_id, model, %{claim: claim, stance: stance} = attrs) do
     prompt =
-      Prompt.message("judge_dispute", %{
+      Nisaba.prompt_message("judge_dispute", %{
         position: attrs[:position] || "none stated",
         claim: claim,
         stance: stance
       })
 
-    request = Request.new(model, [prompt, %{role: :user, content: "Your advice?"}])
+    request = Nisaba.provider_request(model, [prompt, %{role: :user, content: "Your advice?"}])
     task = Task.async(fn -> Nisaba.call(resident_id, :judge, request, actor(model)) end)
 
     case Task.yield(task, Config.fetch!(:eunomia, :live_check_ms)) || Task.shutdown(task) do
@@ -77,8 +76,10 @@ defmodule Oneiroi.Eunomia.Judge do
       |> Enum.with_index(1)
       |> Enum.map_join("\n", fn {m, i} -> "[#{i}] #{m.role}: #{m.content}" end)
 
-    prompt = Prompt.message("judge_night", %{messages: listed})
-    request = Request.new(model, [prompt, %{role: :user, content: "Your reading of the day?"}])
+    prompt = Nisaba.prompt_message("judge_night", %{messages: listed})
+
+    request =
+      Nisaba.provider_request(model, [prompt, %{role: :user, content: "Your reading of the day?"}])
 
     case Nisaba.call(resident_id, :judge, request, actor(model)) do
       {:ok, %Result{content: content}} ->
@@ -103,8 +104,10 @@ defmodule Oneiroi.Eunomia.Judge do
           {:ok, :none | map()} | {:error, term()}
   def continuation(resident_id, model, message, reply)
       when is_binary(message) and is_binary(reply) do
-    prompt = Prompt.message("judge_continuation", %{message: message, reply: reply})
-    request = Request.new(model, [prompt, %{role: :user, content: "Does it ask to continue?"}])
+    prompt = Nisaba.prompt_message("judge_continuation", %{message: message, reply: reply})
+
+    request =
+      Nisaba.provider_request(model, [prompt, %{role: :user, content: "Does it ask to continue?"}])
 
     with {:ok, %Result{content: content}} <-
            Nisaba.call(resident_id, :judge, request, actor(model)),
@@ -124,7 +127,7 @@ defmodule Oneiroi.Eunomia.Judge do
     listed = Enum.map_join(fragments, "\n\n", &"[#{&1.ref}]\n#{&1.text}")
 
     prompt =
-      Prompt.message("judge_disclosure", %{
+      Nisaba.prompt_message("judge_disclosure", %{
         audience: request.audience,
         fragments: listed,
         candidate: candidate
@@ -164,7 +167,7 @@ defmodule Oneiroi.Eunomia.Judge do
   end
 
   defp asked(resident_id, model, messages),
-    do: Nisaba.call(resident_id, :judge, Request.new(model, messages), actor(model))
+    do: Nisaba.call(resident_id, :judge, Nisaba.provider_request(model, messages), actor(model))
 
   defp filtered?(%Result{finish_reason: "content_filter"}), do: true
   defp filtered?(%Result{refusal?: true, content: content}), do: String.trim(content || "") == ""

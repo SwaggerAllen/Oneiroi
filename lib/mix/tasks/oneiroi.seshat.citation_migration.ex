@@ -1,4 +1,4 @@
-defmodule Mix.Tasks.Oneiroi.Seshat.CitationMigration do
+defmodule Mix.Tasks.Oneiroi.Seshat.Citations.CitationMigration do
   @shortdoc "Asks each resident, then rewrites every citation to its canonical form, once"
   @moduledoc """
   `mix oneiroi.seshat.citation_migration` (seshat#150): one pass of the

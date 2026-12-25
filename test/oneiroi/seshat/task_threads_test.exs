@@ -13,25 +13,25 @@ defmodule Oneiroi.Seshat.TaskThreadsTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.HouseQueue
+  alias Oneiroi.Brain.Queue.HouseQueue
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.Handlers.QueueIndex
-  alias Oneiroi.Seshat.Household.Files
-  alias Oneiroi.Seshat.HouseholdTurnWorker
-  alias Oneiroi.Seshat.ReviewThreadWorker
-  alias Oneiroi.Seshat.TaskThreadWorker
+  alias Oneiroi.Seshat.Household.Handlers.QueueIndex
+  alias Oneiroi.Seshat.Household.ReviewThreadWorker
+  alias Oneiroi.Seshat.Household.TaskThreadWorker
+  alias Oneiroi.Seshat.Sheet.TurnWorker
   alias Oneiroi.Seshat.Workspace
+  alias Oneiroi.Seshat.Workspace.Files
   alias Oneiroi.SimaQian
   alias Oneiroi.Sunna.Commands
+  alias Oneiroi.Sunna.Commands.WorkRouter
   alias Oneiroi.Sunna.Events
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.Queues
-  alias Oneiroi.Sunna.WorkRouter
-  alias Oneiroi.Sunna.WorkTitle
+  alias Oneiroi.Sunna.Queue.Service
+  alias Oneiroi.Sunna.Work.Title
 
   @plan "human/andrew/plan.md"
   @notes "human/andrew/notes.md"
@@ -66,7 +66,7 @@ defmodule Oneiroi.Seshat.TaskThreadsTest do
     end
 
     h = Gaia.household_of(andrew)
-    :ok = Queues.open_project(h, %{slug: "p", name: "P"}, andrew)
+    :ok = Service.open_project(h, %{slug: "p", name: "P"}, andrew)
 
     on_exit(fn ->
       File.rm_rf!(SimaQian.Household.dir(witness.id))
@@ -79,7 +79,7 @@ defmodule Oneiroi.Seshat.TaskThreadsTest do
   # A task whose first step reviews `doc`, ready from its opening.
   defp task!(ctx, slug, doc) do
     {:ok, n} =
-      Queues.open_task(
+      Service.open_task(
         ctx.h,
         %{
           project: "p",
@@ -410,13 +410,13 @@ defmodule Oneiroi.Seshat.TaskThreadsTest do
     assert said =~ "A mention in a task's thread wakes nobody; ask with a queue question."
 
     assert [%{body: "@Andrew @Scarlett is this right?\n"}] = replies(ctx, thread)
-    assert all_enqueued(worker: HouseholdTurnWorker) == []
+    assert all_enqueued(worker: TurnWorker) == []
 
     # The witness's reply there carries the note too.
     assert {:ok, %{note: "A mention" <> _}} =
              Seshat.household_reply(ctx.andrew, thread, %{"content" => "@Scarlett, see above."})
 
-    assert all_enqueued(worker: HouseholdTurnWorker) == []
+    assert all_enqueued(worker: TurnWorker) == []
 
     # The same mention in a house thread wakes her: on the sheet, a
     # mention wake (gaia#74).
@@ -427,7 +427,7 @@ defmodule Oneiroi.Seshat.TaskThreadsTest do
       })
 
     refute Map.has_key?(house, :note)
-    assert [job] = all_enqueued(worker: HouseholdTurnWorker)
+    assert [job] = all_enqueued(worker: TurnWorker)
     assert job.args["sheet_mention"] == ctx.scarlett.id
   end
 
@@ -466,7 +466,7 @@ defmodule Oneiroi.Seshat.TaskThreadsTest do
     {:ok, key} =
       Kumbukumbu.open_session(ctx.lily.id, "work", "brain", [ctx.andrew.id], Actor.platform(),
         label: "##{n} a task · #{n}.1",
-        work: WorkTitle.session_work(%{task: n, act: "#{n}.1", household: ctx.h})
+        work: Title.session_work(%{task: n, act: "#{n}.1", household: ctx.h})
       )
 
     {:ok, _} =
@@ -579,7 +579,7 @@ defmodule Oneiroi.Seshat.TaskThreadsTest do
   # work document thread wakes the step's holder there, never the poster.
   test "a post in a task's thread or a work document thread wakes the step's holder", ctx do
     {:ok, n} =
-      Queues.open_task(
+      Service.open_task(
         ctx.h,
         %{
           project: "p",
@@ -593,7 +593,7 @@ defmodule Oneiroi.Seshat.TaskThreadsTest do
 
     thread = opened!(ctx, n)
     lily = "resident:#{ctx.lily.id}"
-    worker = Oneiroi.Sunna.TaskPostWorker
+    worker = Oneiroi.Sunna.Wakes.TaskPostWorker
 
     {:ok, %{number: reply}} =
       Seshat.household_reply(ctx.andrew, thread, %{"content" => "Start with the intro."})

@@ -10,12 +10,17 @@ defmodule Oneiroi.Brain.RecordRecallTest do
   alias Oneiroi.{Actor, Config, Eunomia, Fixtures, Kumbukumbu, Repo, Scope, Seshat, SimaQian}
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.Jobs
-  alias Oneiroi.Brain.{Recall, RecallInventory, RecordChunkWorker}
-  alias Oneiroi.Kumbukumbu.{RecordChunks, Store}
+  alias Oneiroi.Brain.Plugins.Recall
+  alias Oneiroi.Brain.Plugins.RecallInventory
+  alias Oneiroi.Brain.Plugins.RecordChunkWorker
+  alias Oneiroi.Kumbukumbu.Retrieval.RecordChunks
+  alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Kumbukumbu.Store.{HouseLetter, Message, RecordChunk}
   alias Oneiroi.Nisaba.Provider.Fake
-  alias Oneiroi.Seshat.Nouns
-  alias Oneiroi.Seshat.Store.{JournalEntry, Scene, SceneDay}
+  alias Oneiroi.Seshat.Library.Nouns
+  alias Oneiroi.Seshat.Store.JournalEntry
+  alias Oneiroi.Seshat.Store.Scene
+  alias Oneiroi.Seshat.Store.SceneDay
 
   @common [%{"kind" => "common_room"}]
   @day "2020-02-01"

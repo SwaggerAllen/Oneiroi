@@ -13,8 +13,8 @@ defmodule Oneiroi.Sunna.DelegationsTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Sunna
-  alias Oneiroi.Sunna.Delegations
-  alias Oneiroi.Sunna.QueueReads
+  alias Oneiroi.Sunna.Coder.Delegations
+  alias Oneiroi.Sunna.Queue.Reads
 
   setup tags do
     witness = Fixtures.account!()
@@ -191,7 +191,7 @@ defmodule Oneiroi.Sunna.DelegationsTest do
       assert {:ok, %{outcome: "done"}} =
                Delegations.finish(ctx.id, id, %{ended | "outcome" => "failed"}, ctx.me)
 
-      row = ctx.h |> QueueReads.task(ctx.n) |> Map.fetch!(:layers) |> List.flatten() |> hd()
+      row = ctx.h |> Reads.task(ctx.n) |> Map.fetch!(:layers) |> List.flatten() |> hd()
 
       assert [
                %{
@@ -221,7 +221,7 @@ defmodule Oneiroi.Sunna.DelegationsTest do
       assert {:ok, %{letter: "sent"}} =
                Delegations.finish(ctx.id, id, %{"outcome" => "done"}, ctx.me)
 
-      row = ctx.h |> QueueReads.task(ctx.n) |> Map.fetch!(:layers) |> List.flatten() |> hd()
+      row = ctx.h |> Reads.task(ctx.n) |> Map.fetch!(:layers) |> List.flatten() |> hd()
 
       assert [%{session_key: key, turn_ref: ^turn, outcome: "done"}] =
                Sunna.queue_delegations(ctx.h, row)

@@ -3,7 +3,7 @@ defmodule OneiroiWeb.RetrievalPatternsRoutesTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.Tools.Bookmarks
+  alias Oneiroi.Brain.Bookmarks.Bookmarks
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Store

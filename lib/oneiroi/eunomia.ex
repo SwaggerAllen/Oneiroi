@@ -24,7 +24,7 @@ defmodule Oneiroi.Eunomia do
   """
   use Oneiroi.System, slug: :eunomia
 
-  @behaviour Oneiroi.Kumbukumbu.DisclosureJudge
+  @behaviour Oneiroi.Kumbukumbu.Audience.DisclosureJudge
 
   use Boundary,
     top_level?: true,
@@ -49,41 +49,8 @@ defmodule Oneiroi.Eunomia do
       Oban
     ],
     exports: [
-      Error,
-      Regression,
-      Trial,
-      Router,
-      Suite,
-      Judgement,
-      Judgements,
-      Judge,
-      JudgementRouter,
-      NightWorker,
-      RunWorker,
-      RunSweepWorker,
-      JudgementCommands.RunAudit,
-      JudgementCommands.FailAudit,
-      JudgementCommands.RaiseAuditFlag,
-      JudgementCommands.ApproveAuditFlag,
-      JudgementCommands.DeleteAuditFlag,
-      JudgementCommands.RunWash,
-      JudgementCommands.FailWash,
-      JudgementCommands.RaiseWashFlag,
-      JudgementCommands.ResolveWashFlag,
-      Wash,
-      JudgementCommands.TakePosition,
-      JudgementCommands.ReplacePosition,
-      JudgementCommands.CheckDispute,
-      JudgementCommands.SettleDispute,
-      JudgementCommands.RecordNight,
-      JudgementCommands.FailNight,
-      JudgementCommands.LogPrediction,
-      JudgementCommands.ResolvePrediction,
-      JudgementCommands.SetJudgeModel,
-      Store,
-      {Events, []},
-      {Commands, []},
-      {Store, []}
+      # oneiroi:allow unwrapped_export the behaviour the brain implements: a module, not a call
+      Trial
     ]
 
   alias Oneiroi.Eunomia.Imports
@@ -355,7 +322,7 @@ defmodule Oneiroi.Eunomia do
   )
 
   @doc "The disclosure review (kumbukumbu#82, eunomia#33): whether a candidate held back by her turn's ledger discloses what was held back; her judge model, billed under judge."
-  @impl Oneiroi.Kumbukumbu.DisclosureJudge
+  @impl Oneiroi.Kumbukumbu.Audience.DisclosureJudge
   defexport(judge_disclosure(resident_id, request),
     do: Judge.disclosure(resident_id, Judgements.judge_model(resident_id), request)
   )

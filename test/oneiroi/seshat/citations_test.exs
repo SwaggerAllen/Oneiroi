@@ -5,8 +5,8 @@ defmodule Oneiroi.Seshat.CitationsTest do
   use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Seshat.Citations
-  alias Oneiroi.Seshat.Index
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.Library.Index
 
   test "citations are extracted once each in order, trailing punctuation dropped, other slugs kept" do
     text = """

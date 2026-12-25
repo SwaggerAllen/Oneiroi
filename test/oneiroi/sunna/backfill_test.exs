@@ -14,7 +14,7 @@ defmodule Oneiroi.Sunna.BackfillTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.BackfillNotes
+  alias Oneiroi.Brain.Bookmarks.BackfillNotes
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Ethos
   alias Oneiroi.Fixtures
@@ -22,7 +22,7 @@ defmodule Oneiroi.Sunna.BackfillTest do
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Seshat
   alias Oneiroi.Sunna
-  alias Oneiroi.Sunna.Backfill
+  alias Oneiroi.Sunna.Checkins.Backfill
 
   setup do
     witness = Fixtures.account!()
@@ -82,7 +82,8 @@ defmodule Oneiroi.Sunna.BackfillTest do
       Oneiroi.Repo.all(
         from(j in Oban.Job,
           where:
-            j.worker == "Oneiroi.Sunna.BackfillWorker" and j.state in ["available", "scheduled"],
+            j.worker == "Oneiroi.Sunna.Checkins.BackfillWorker" and
+              j.state in ["available", "scheduled"],
           order_by: [asc: j.id],
           select: j.args
         )
@@ -99,7 +100,7 @@ defmodule Oneiroi.Sunna.BackfillTest do
         Oneiroi.Repo.one!(
           from(j in Oban.Job,
             where:
-              j.worker == "Oneiroi.Sunna.BackfillWorker" and
+              j.worker == "Oneiroi.Sunna.Checkins.BackfillWorker" and
                 j.state in ["available", "scheduled"] and
                 fragment("? @> ?", j.args, ^%{"resident_id" => id}),
             select: {j.id, j.args}
@@ -351,7 +352,7 @@ defmodule Oneiroi.Sunna.BackfillTest do
         Oneiroi.Repo.all(
           from(j in Oban.Job,
             where:
-              j.worker == "Oneiroi.Sunna.BackfillWorker" and j.state == "scheduled" and
+              j.worker == "Oneiroi.Sunna.Checkins.BackfillWorker" and j.state == "scheduled" and
                 fragment("? @> ?", j.args, ^%{"resident_id" => ctx.id}),
             select: {j.args, j.scheduled_at}
           )

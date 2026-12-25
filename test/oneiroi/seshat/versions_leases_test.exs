@@ -4,11 +4,12 @@ defmodule Oneiroi.Seshat.VersionsLeasesTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.Reactions
+  alias Oneiroi.Brain.Library.Reactions
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
+  alias Oneiroi.Seshat.Library.Documents
 
   setup do
     witness = Fixtures.account!()
@@ -41,7 +42,7 @@ defmodule Oneiroi.Seshat.VersionsLeasesTest do
 
   defp turn(ctx), do: %{resident_id: ctx.id, session_key: "k", turn_ref: "t", resident: ctx.lily}
   defp run(name, args, ctx), do: Tools.run(name, Jason.encode!(args), turn(ctx))
-  defp hash(words), do: Seshat.Documents.hash(words)
+  defp hash(words), do: Documents.hash(words)
 
   test "versions join the repository's commits to who wrote each; every write is a commit, so every version restores (sima-qian#57)",
        ctx do

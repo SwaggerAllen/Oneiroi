@@ -20,8 +20,6 @@ defmodule OneiroiWeb.QueueController do
   alias Oneiroi.Seshat
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Error, as: SunnaError
-  alias Oneiroi.Sunna.Queue
-  alias Oneiroi.Sunna.QueueGraph
   alias Oneiroi.Truss
   alias OneiroiWeb.Params
   alias OpenApiSpex.{Reference, Schema}
@@ -959,7 +957,7 @@ defmodule OneiroiWeb.QueueController do
     end
   end
 
-  defp me(conn), do: Queue.me(actor(conn))
+  defp me(conn), do: Sunna.queue_me(actor(conn))
 
   defp apply_move("take", _p, {h, n, act}, a), do: Brain.queue_take(h, n, act, a)
 
@@ -1145,7 +1143,7 @@ defmodule OneiroiWeb.QueueController do
         :ready_at,
         :updated_at
       ])
-      |> Map.put(:gated, a.type in QueueGraph.gated_types())
+      |> Map.put(:gated, a.type in Sunna.queue_gated_types())
       |> Map.put(:routed, Sunna.queue_routed(a))
       |> Map.put(:slot_wait, slot_wait)
       |> Map.put(:scheduling_hold, nil)

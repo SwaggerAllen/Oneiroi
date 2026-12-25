@@ -1,4 +1,4 @@
-defmodule Oneiroi.Seshat.Leases do
+defmodule Oneiroi.Seshat.Library.Leases do
   @moduledoc """
   The witness's edit leases (seshat#55, design/ui-server-work.md S4).
 
@@ -33,12 +33,12 @@ defmodule Oneiroi.Seshat.Leases do
   alias Oneiroi.Config
   alias Oneiroi.Gaia
   alias Oneiroi.Scope
-  alias Oneiroi.Seshat.Documents
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Kinds
-  alias Oneiroi.Seshat.MemoryNotices
-  alias Oneiroi.Seshat.Store
+  alias Oneiroi.Seshat.Library.Documents
+  alias Oneiroi.Seshat.Library.WitnessWritePort
   alias Oneiroi.Seshat.Store.Lease
+  alias Oneiroi.Seshat.Tables
   alias Oneiroi.SimaQian
 
   @doc "Acquires the lease on a path for the witness, or renews his own; refused while another account holds it."
@@ -46,7 +46,7 @@ defmodule Oneiroi.Seshat.Leases do
     with {:ok, path} <- Kinds.normalize(resident_id, path),
          do:
            Scope.resident(resident_id, fn ->
-             acquired(Store.lease(path), resident_id, path, holder)
+             acquired(Tables.lease(path), resident_id, path, holder)
            end)
   end
 
@@ -55,7 +55,7 @@ defmodule Oneiroi.Seshat.Leases do
 
   defp acquired(%Lease{state: "held", holder_id: holder} = lease, _resident_id, _path, holder) do
     now = Clock.now()
-    {:ok, view(Store.put_lease(%{lease | renewed_at: now}), now)}
+    {:ok, view(Tables.put_lease(%{lease | renewed_at: now}), now)}
   end
 
   defp acquired(%Lease{state: "held"} = lease, _resident_id, path, _holder),
@@ -79,14 +79,14 @@ defmodule Oneiroi.Seshat.Leases do
       renewed_at: now
     }
 
-    {:ok, view(Store.put_lease(lease), now)}
+    {:ok, view(Tables.put_lease(lease), now)}
   end
 
   @doc "Renews the holder's lease, keeping `draft` (his unsaved words) when one is given; a taken lease says where his draft went."
   def renew(resident_id, path, draft, %Actor{kind: :witness, id: holder}) do
     with {:ok, path} <- Kinds.normalize(resident_id, path),
          do:
-           Scope.resident(resident_id, fn -> renewed(Store.lease(path), path, draft, holder) end)
+           Scope.resident(resident_id, fn -> renewed(Tables.lease(path), path, draft, holder) end)
   end
 
   def renew(_resident_id, _path, _draft, %Actor{}),
@@ -95,7 +95,7 @@ defmodule Oneiroi.Seshat.Leases do
   defp renewed(%Lease{state: "held", holder_id: holder} = lease, _path, draft, holder) do
     now = Clock.now()
     draft = if is_binary(draft), do: draft, else: lease.draft
-    {:ok, view(Store.put_lease(%{lease | renewed_at: now, draft: draft}), now)}
+    {:ok, view(Tables.put_lease(%{lease | renewed_at: now, draft: draft}), now)}
   end
 
   defp renewed(%Lease{state: "taken", holder_id: holder} = lease, path, _draft, holder),
@@ -113,13 +113,13 @@ defmodule Oneiroi.Seshat.Leases do
   @doc "Releases the holder's lease, held or taken; releasing none is nothing."
   def release(resident_id, path, %Actor{kind: :witness, id: holder}) do
     with {:ok, path} <- Kinds.normalize(resident_id, path),
-         do: Scope.resident(resident_id, fn -> released(Store.lease(path), path, holder) end)
+         do: Scope.resident(resident_id, fn -> released(Tables.lease(path), path, holder) end)
   end
 
   def release(_resident_id, _path, %Actor{}),
     do: {:error, Error.new(:seshat_lease_invalid, :seshat_leases_release_witness_only)}
 
-  defp released(%Lease{holder_id: holder}, path, holder), do: Store.delete_lease(path)
+  defp released(%Lease{holder_id: holder}, path, holder), do: Tables.delete_lease(path)
 
   defp released(%Lease{}, _path, _holder),
     do: {:error, Error.new(:seshat_lease_held, :seshat_leases_release_other)}
@@ -129,7 +129,7 @@ defmodule Oneiroi.Seshat.Leases do
   @doc "The lease on a path as both parties see it, or nil."
   def lease(resident_id, path) do
     with {:ok, path} <- Kinds.normalize(resident_id, path),
-         %Lease{} = lease <- Scope.resident(resident_id, fn -> Store.lease(path) end) do
+         %Lease{} = lease <- Scope.resident(resident_id, fn -> Tables.lease(path) end) do
       view(lease, Clock.now())
     else
       _none -> nil
@@ -139,7 +139,7 @@ defmodule Oneiroi.Seshat.Leases do
   @doc "Every lease on the resident's library, held or taken."
   def list(resident_id) do
     now = Clock.now()
-    resident_id |> Scope.resident(fn -> Store.leases() end) |> Enum.map(&view(&1, now))
+    resident_id |> Scope.resident(fn -> Tables.leases() end) |> Enum.map(&view(&1, now))
   end
 
   @doc """
@@ -170,8 +170,11 @@ defmodule Oneiroi.Seshat.Leases do
   # never here.
   defp tell_her(resident_id, %{changed: true, path: path}, content, actor) do
     case Kinds.kind_of(resident_id, path) do
-      %{access: :resident} -> MemoryNotices.witness_wrote(resident_id, path, content, actor)
-      _his_or_the_platforms -> :ok
+      %{access: :resident} ->
+        WitnessWritePort.impl().witness_wrote(resident_id, path, content, actor)
+
+      _his_or_the_platforms ->
+        :ok
     end
   end
 
@@ -182,7 +185,7 @@ defmodule Oneiroi.Seshat.Leases do
   defp theirs(resident_id, path, content, actor, opts) do
     now = Clock.now()
 
-    case Scope.resident(resident_id, fn -> Store.lease(path) end) do
+    case Scope.resident(resident_id, fn -> Tables.lease(path) end) do
       %Lease{state: "held"} = lease ->
         if takeable?(lease, now),
           do: take(resident_id, lease, content, actor, opts, now),
@@ -196,7 +199,7 @@ defmodule Oneiroi.Seshat.Leases do
   defp wait(resident_id, lease, now) do
     lease =
       Scope.resident(resident_id, fn ->
-        Store.put_lease(%{lease | waiting_at: lease.waiting_at || now})
+        Tables.put_lease(%{lease | waiting_at: lease.waiting_at || now})
       end)
 
     {:ok,
@@ -214,7 +217,7 @@ defmodule Oneiroi.Seshat.Leases do
     with {:ok, kept_at} <- keep_draft(resident_id, lease, now) do
       taken =
         Scope.resident(resident_id, fn ->
-          Store.put_lease(%{
+          Tables.put_lease(%{
             lease
             | state: "taken",
               waiting_at: lease.waiting_at || now,
@@ -271,9 +274,9 @@ defmodule Oneiroi.Seshat.Leases do
 
   defp renew_on_write(resident_id, path, %Actor{id: holder}) do
     Scope.resident(resident_id, fn ->
-      case Store.lease(path) do
+      case Tables.lease(path) do
         %Lease{state: "held", holder_id: ^holder} = lease ->
-          Store.put_lease(%{lease | renewed_at: Clock.now(), draft: nil})
+          Tables.put_lease(%{lease | renewed_at: Clock.now(), draft: nil})
 
         _none ->
           :ok

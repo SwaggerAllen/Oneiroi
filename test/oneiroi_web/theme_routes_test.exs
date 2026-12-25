@@ -16,6 +16,7 @@ defmodule OneiroiWeb.ThemeRoutesTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
+  alias Oneiroi.Seshat.Library.Theme
 
   setup do
     account = Fixtures.account!()
@@ -93,7 +94,7 @@ defmodule OneiroiWeb.ThemeRoutesTest do
     assert file =~ ~s(ground: "#000000")
     assert file =~ "Set by the witness"
     assert file =~ "night"
-    assert {:ok, %{ground: "#000000"}} = Seshat.Theme.parse(file)
+    assert {:ok, %{ground: "#000000"}} = Theme.parse(file)
 
     # A plain document write of it is refused, his and hers.
     assert {:error, %{kind: :seshat_theme_file}} =

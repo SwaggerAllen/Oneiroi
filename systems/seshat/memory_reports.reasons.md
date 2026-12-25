@@ -1,0 +1,45 @@
+# seshat/memory_reports: reasons
+
+## seshat#134
+A resident kept her corrections as voluntary prose and told her misses in her journal, so neither could be counted, cited or read across residents. One door with two kinds keeps the act simple, and making every filing both a private part and a platform report means the platform sees what goes wrong without any of the private words, so no audience choice is needed and none can be got wrong. Reports are data first because nobody yet knows what reaction would be right; reacting automatically would decide that before the data exists. Bulk filing is left out because each discrepancy takes work to find, which already throttles it.
+
+## seshat#135
+A correction that erased would make memory unaccountable to both parties. Binding to the exact version and words stops a correction from landing on text that changed after it was read, and refusing a span the turn has not read whole stops the clobber in which a partial read rewrote words nobody had seen.
+
+## seshat#136
+The door corrects facts because facts have a record to check against; stance, tags, domains and classification already have doors of their own, with their own consent rules, and a correction that could move words between domains would be a way round them. A record of a moment stays true to the moment, including where the moment was wrong, so it is annotated rather than rewritten; a library document is a working text and is corrected in place with its history kept. Each surface keeps its owner so that no one's words are rewritten by the other party.
+
+## seshat#137
+The witness can write her documents today, and a correction of his that landed at once would rewrite her account without her. A proposal keeps the correction possible and leaves the landing hers; telling her of his other writes means no write of his to what is hers is ever silent.
+
+## seshat#138
+A closed list makes the reports countable; other keeps a case the list did not foresee from being forced into the wrong reason. Promoting an other into the list is a person's reading of the data, which keeps it within the rule that nothing reacts to reports automatically.
+
+## seshat#139
+A correction that only one party can see would be a silent rewrite for the other. A notice that a delivery, a digest or a retry marked read would say someone had seen what they had not, so only the recipient's own opening reads it.
+
+## seshat#140
+A miss is invisible unless the places she looked are kept beside where the thing was; the witness is not told because nothing of his changed, and he can still read it. A search she ran has no citation of its own, though a traversal she ran is written in citations of hers and resolves as one, and memory feedback's per-turn record may not name what she was working from, so a place named by hand keeps the miss recordable rather than refused; it is private words, so it stays out of the platform report as the corrected words do.
+
+## seshat#141
+Readback lets her check what the platform was sent, which is the part she cannot otherwise see. Retrieval is kept off the door for the first version so that the reports measure what happens without the door changing it.
+
+## seshat#176
+
+The memory-surface check needs her to report what the system did with a noun, through the one door every memory surface uses; the door's two kinds speak of facts and searches, not of a wrong match or a missed merge, so the noun's handling gets reasons of its own without a second door. His word reaches her nouns through her record, since the nouns are her model. A reversible hold lets her see the result on her next read without granting a report the power to publish, reclassify or merge.
+
+A missed merge calls for joining two sides. Holding the pairing out would separate them, the opposite of what the filing asks for.
+
+## seshat#185
+A filing that changes nothing leaves her unable to tell whether a report did anything, and a found-later already names exactly the words retrieval missed and the record that answered, so it is the plainest evidence there is of what her retrieval should have matched. Keeping record changes apart from report-linked effects keeps what the door already does unchanged: a record change is the record changing, and only an effect of her own retrieval has anything to withdraw or count. One effect a filing, with the filing's identity, keeps each effect accountable to one act of hers. Effects are authored rather than learned because they are her deliberate statements, and letting use or time wear them down would quietly undo what she said; they persist until she withdraws them. Saying the effect in the preview and the answer, and never reporting a filing as a retrieval success, lets her know what will change before she confirms, and keeps a landed filing from being taken as proof it worked. Her retrieval is the only reader so that triage, the queue, tuning and the learning rules stay as they are: a report about her memory should change her memory, not the platform's behaviour or anyone's priorities, and the door still changes no domain because a domain has its own door. A target no surface reaches gets no effect rather than a silently widened index.
+
+## seshat#186
+A closed set of states with named refusals makes every move's outcome predictable and its refusal explainable, so an effect never ends up in a state nobody can read back. A retry and a fresh repeat are kept as two rules because a retry after a restart must never record twice, while a deliberate repeat must answer what is true now. Adding where a never-found turned up to the same filing, rather than filing again, keeps one account of one miss, and leaves the platform report exactly as it was sent, since that report is a record of what was filed then. Only the filer moves an effect, because the effect is the filer's statement. Earlier filings fold to a state by what they are rather than all becoming active at once, so nothing begins acting on her retrieval without her choosing it, and nothing a filing already changed is undone. Reading the added face’s acts from the report-act record under the original filing keeps the answer with the miss and gives no credit for a delivery before she added the face. Withdrawal is defined per kind because record changes are the record and are not withdrawn, while an effect stops without touching the record or the filing.
+
+## seshat#187
+Whether a report did anything is only answerable if acting means one thing. Reaching her context is the moment an effect can make a difference to her, so being considered or ranked and then cut does not count. Counting once a turn per effect keeps the number about turns she was helped in rather than about how many searches a turn happened to make. The report-act record lets the count and the last delivery agree even when a return earns no receipt or another filing brought the same record. Counting from activation keeps earlier turns from being credited after the fact. Even a count can tell her that a private face worked, so it follows the face’s domain.
+
+## seshat#188
+An effect or an annotation carries words and associations from the turn it was filed in and from the record it touches, so it may reach only where both could. Taking the narrowest keeps a correction filed in a private turn from carrying those words into the common room, and a face from making a private record answer to a wider turn. In place and a revision are the record's own words, so they keep the record's domain as before, and the preview says so, so she can choose an annotation instead. Absent rather than marked, because a mark would itself say that a report exists. No filing number is rendered into a file because rendered files travel further than her context.
+
+The original turn of a legacy filing cannot be reconstructed. Activation and adding a found citation are fresh choices, so their turns supply the restriction we can establish alongside the subject’s. His route has no turn, and an annotation already shown on reads involved no new choice. The subject therefore governs those reads and his route. Distinct private rooms have no shared context in which both sets of words can be shown (Andrew, 226.8/q1).

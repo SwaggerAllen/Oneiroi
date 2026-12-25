@@ -4,7 +4,8 @@ defmodule Oneiroi.SimaQian.MemoryReportsFixtureTest do
   alias Commanded.Event.Upcaster
   alias Commanded.Serialization.JsonSerializer
   alias Oneiroi.Kumbukumbu.Events.RetrievalRecorded
-  alias Oneiroi.Seshat.Events.{MemoryEffectMoved, MemoryFiled}
+  alias Oneiroi.Seshat.Events.MemoryEffectMoved
+  alias Oneiroi.Seshat.Events.MemoryFiled
 
   @fixture Path.expand("../../fixtures/sima_qian/memory_reports/events.jsonl", __DIR__)
 

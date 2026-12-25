@@ -16,10 +16,10 @@ defmodule Oneiroi.SimaQian.WholeTest do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain
   alias Oneiroi.Brain.Plugins.Index
-  alias Oneiroi.Brain.Recall
-  alias Oneiroi.Brain.RecallInventory
+  alias Oneiroi.Brain.Plugins.Recall
+  alias Oneiroi.Brain.Plugins.RecallInventory
+  alias Oneiroi.Brain.Toolkit.Uses
   alias Oneiroi.Brain.Turn
-  alias Oneiroi.Brain.Uses
   alias Oneiroi.Ethos
   alias Oneiroi.Eunomia
   alias Oneiroi.Fixtures
@@ -27,6 +27,7 @@ defmodule Oneiroi.SimaQian.WholeTest do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Provider.Fake, as: Model
   alias Oneiroi.Seshat
+  alias Oneiroi.Seshat.Library.NounBook
   alias Oneiroi.SimaQian
   alias Oneiroi.SimaQian.Backup
   alias Oneiroi.SimaQian.Error
@@ -264,7 +265,7 @@ defmodule Oneiroi.SimaQian.WholeTest do
     Model.script(fn _request -> {:error, {:transport, :closed}} end)
 
     {:error, _} =
-      Turn.run(id, key, "a sealed letter's wake", Actor.platform(),
+      Turn.Run.run(id, key, "a sealed letter's wake", Actor.platform(),
         as: :note,
         sealed: ["resident:#{id}"],
         turn_ref: "t-sealed-failed"
@@ -369,7 +370,7 @@ defmodule Oneiroi.SimaQian.WholeTest do
     {:ok, "portraits"} = Seshat.define_kind(id, %{"kind" => "portraits"}, nil, ctx.actor)
 
     {:ok, _} = Seshat.write(id, "portraits/rose.md", "Rose", ctx.brain)
-    {[rose], _} = Seshat.NounBook.read(id, :resident)
+    {[rose], _} = NounBook.read(id, :resident)
     :ok = Ethos.graduate_seed(id, 2, "portrait", rose.noun, "asked", ctx.brain)
     {:ok, _} = Seshat.journal_add(id, day, "todo", "water", ctx.brain)
     :ok = Seshat.journal_done(id, day, 2, ctx.brain)
@@ -417,7 +418,7 @@ defmodule Oneiroi.SimaQian.WholeTest do
     # Rebuild replays the log. Restore the companion repository from the
     # same local backup, without carrying any library index or vector.
     :ok = Git.clone(ctx.bare, Path.expand(Backup.dir(copy)))
-    assert {[^rose], []} = Seshat.NounBook.read(copy, :resident)
+    assert {[^rose], []} = NounBook.read(copy, :resident)
     after_copy = inventory(copy, key, day)
     for {name, bytes} <- before, do: assert(Map.fetch!(after_copy, name) == bytes)
 

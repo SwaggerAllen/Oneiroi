@@ -14,8 +14,8 @@ defmodule Oneiroi.Brain.OracleAudienceTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.Oracle
   alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.Turn.Oracle
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
@@ -119,7 +119,7 @@ defmodule Oneiroi.Brain.OracleAudienceTest do
 
   defp answer_version(ctx) do
     [%{path: path}] = Seshat.oracles(ctx.id, [])
-    [version | _] = Scope.resident(ctx.id, fn -> Seshat.Store.versions(path) end)
+    [version | _] = Scope.resident(ctx.id, fn -> Seshat.Tables.versions(path) end)
     {path, version}
   end
 

@@ -13,17 +13,17 @@ defmodule Oneiroi.Seshat.SectionReplyTargetsTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Brain
-  alias Oneiroi.Brain.Pulls
-  alias Oneiroi.Brain.Pulls.Fake
+  alias Oneiroi.Brain.Queue.Pulls
+  alias Oneiroi.Brain.Queue.Pulls.Fake
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Provider.Fake, as: Provider
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.AtWrite
-  alias Oneiroi.Seshat.MigrationMark
-  alias Oneiroi.Seshat.RebuildMark
+  alias Oneiroi.Seshat.Citations.AtWrite
+  alias Oneiroi.Seshat.Citations.MigrationMark
+  alias Oneiroi.Seshat.Citations.RebuildMark
   alias Oneiroi.SimaQian
   alias Oneiroi.Xenia
 

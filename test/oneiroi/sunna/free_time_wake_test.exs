@@ -17,8 +17,8 @@ defmodule Oneiroi.Sunna.FreeTimeWakeTest do
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Scope
   alias Oneiroi.Sunna
-  alias Oneiroi.Sunna.FreeTimeRuns
-  alias Oneiroi.Sunna.FreeTimeWorker
+  alias Oneiroi.Sunna.FreeTime.Runs
+  alias Oneiroi.Sunna.FreeTime.Worker
   alias Oneiroi.Sunna.Store
 
   # The fake clock's epoch, 2026-10-26 12:00Z, is 08:00 in New York.
@@ -162,25 +162,25 @@ defmodule Oneiroi.Sunna.FreeTimeWakeTest do
 
     # The slot ends; its planning turn runs and closes it.
     assert [plan] =
-             for(j <- all_enqueued(worker: FreeTimeWorker), j.args["turn"] == "plan", do: j)
+             for(j <- all_enqueued(worker: Worker), j.args["turn"] == "plan", do: j)
 
-    assert :ok = perform_job(FreeTimeWorker, plan.args)
+    assert :ok = perform_job(Worker, plan.args)
 
-    refute FreeTimeRuns.live?(ctx.id, ~U[2026-10-01 00:00:00Z])
+    refute Runs.live?(ctx.id, ~U[2026-10-01 00:00:00Z])
 
     # Later, an answer to the slot wakes that same conversation.
     _ = answer(ctx, a, "the fetch is back")
     Clock.Fake.advance(3600)
     :ok = Sunna.tick(ctx.id)
 
-    assert FreeTimeRuns.live?(ctx.id, ~U[2026-10-01 00:00:00Z])
+    assert Runs.live?(ctx.id, ~U[2026-10-01 00:00:00Z])
 
     # Its own planning job, beside the slot's: never dropped as a duplicate.
-    plans = for j <- all_enqueued(worker: FreeTimeWorker), j.args["turn"] == "plan", do: j
+    plans = for j <- all_enqueued(worker: Worker), j.args["turn"] == "plan", do: j
     assert length(plans) == 2
     woken = Enum.find(plans, &(&1.args["run"] =~ "woken"))
-    assert :ok = perform_job(FreeTimeWorker, woken.args)
+    assert :ok = perform_job(Worker, woken.args)
 
-    refute FreeTimeRuns.live?(ctx.id, ~U[2026-10-01 00:00:00Z])
+    refute Runs.live?(ctx.id, ~U[2026-10-01 00:00:00Z])
   end
 end

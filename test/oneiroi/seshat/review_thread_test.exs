@@ -9,15 +9,15 @@ defmodule Oneiroi.Seshat.ReviewThreadTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.HouseQueue
+  alias Oneiroi.Brain.Queue.HouseQueue
   alias Oneiroi.Fixtures
   alias Oneiroi.Fixtures.LegacyDocToPr
   alias Oneiroi.Gaia
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.ReviewThreadWorker
+  alias Oneiroi.Seshat.Household.ReviewThreadWorker
   alias Oneiroi.SimaQian
-  alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.Queues
+  alias Oneiroi.Sunna.Queue.Reads
+  alias Oneiroi.Sunna.Queue.Service
 
   setup do
     witness = Fixtures.account!()
@@ -82,10 +82,10 @@ defmodule Oneiroi.Seshat.ReviewThreadTest do
 
     house = Gaia.household_slug(ctx.h)
     cite = "house/#{house}:doc/human/andrew/plan.md"
-    :ok = Queues.open_project(ctx.h, %{slug: "p", name: "P"}, ctx.andrew)
+    :ok = Service.open_project(ctx.h, %{slug: "p", name: "P"}, ctx.andrew)
 
     {:ok, n} =
-      Queues.open_task(
+      Service.open_task(
         ctx.h,
         %{
           project: "p",
@@ -128,7 +128,7 @@ defmodule Oneiroi.Seshat.ReviewThreadTest do
     pinned = cite <> "@" <> String.slice(read_at, 0, 12)
 
     {:ok, m} =
-      Queues.open_task(
+      Service.open_task(
         ctx.h,
         %{
           project: "p",
@@ -158,7 +158,7 @@ defmodule Oneiroi.Seshat.ReviewThreadTest do
                ctx.andrew
              )
 
-    assert [[%{approved_pin: pin}]] = QueueReads.task(ctx.h, m).layers
+    assert [[%{approved_pin: pin}]] = Reads.task(ctx.h, m).layers
     assert pin == String.slice(read_at, 0, 12)
   end
 
@@ -166,17 +166,17 @@ defmodule Oneiroi.Seshat.ReviewThreadTest do
     {:ok, _} = Seshat.write(ctx.id, "design/plan.md", "A plan.", ctx.wren)
 
     :ok =
-      Queues.define_template(
+      Service.define_template(
         ctx.h,
         "doc-to-pr",
         LegacyDocToPr.attrs(),
         ctx.andrew
       )
 
-    :ok = Queues.open_project(ctx.h, %{slug: "p", name: "P"}, ctx.wren)
+    :ok = Service.open_project(ctx.h, %{slug: "p", name: "P"}, ctx.wren)
 
     {:ok, n} =
-      Queues.open_task(
+      Service.open_task(
         ctx.h,
         %{
           project: "p",
@@ -189,11 +189,11 @@ defmodule Oneiroi.Seshat.ReviewThreadTest do
         ctx.wren
       )
 
-    :ok = Queues.take(ctx.h, n, "#{n}.1", ctx.wren)
-    :ok = Queues.finish(ctx.h, n, "#{n}.1", %{note: "drafted"}, ctx.wren)
+    :ok = Service.take(ctx.h, n, "#{n}.1", ctx.wren)
+    :ok = Service.finish(ctx.h, n, "#{n}.1", %{note: "drafted"}, ctx.wren)
 
     :ok =
-      Queues.decide(
+      Service.decide(
         ctx.h,
         n,
         "#{n}.2",

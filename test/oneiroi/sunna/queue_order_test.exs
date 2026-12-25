@@ -16,8 +16,8 @@ defmodule Oneiroi.Sunna.QueueOrderTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Sunna
-  alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.WorkLoop
+  alias Oneiroi.Sunna.Queue.Reads
+  alias Oneiroi.Sunna.Work.Loop
 
   # ---- the keys, pure ----
 
@@ -51,7 +51,7 @@ defmodule Oneiroi.Sunna.QueueOrderTest do
         card("2.3", %{order: %{entry: 0, batch_place: 0, open: true}})
       ]
 
-      assert acts(QueueReads.queue_order(cards).scheduled) == ~w(2.3 2.4 2.5 3.2 4.1)
+      assert acts(Reads.queue_order(cards).scheduled) == ~w(2.3 2.4 2.5 3.2 4.1)
     end
 
     test "position before age; age breaks a true tie, none last; the act id last of all" do
@@ -67,7 +67,7 @@ defmodule Oneiroi.Sunna.QueueOrderTest do
         card("6.9", %{position: 3})
       ]
 
-      assert acts(QueueReads.queue_order(cards).scheduled) ==
+      assert acts(Reads.queue_order(cards).scheduled) ==
                ~w(2.1 2.2 6.1 5.1 6.9 6.10)
     end
 
@@ -79,7 +79,7 @@ defmodule Oneiroi.Sunna.QueueOrderTest do
         card("1.1", %{order: %{entry: 1, batch_place: nil, open: false}})
       ]
 
-      order = QueueReads.queue_order(cards)
+      order = Reads.queue_order(cards)
       assert acts(order.scheduled) == ~w(9.1 8.1 7.1)
       assert acts(order.not_scheduled) == ~w(1.1)
     end
@@ -88,7 +88,7 @@ defmodule Oneiroi.Sunna.QueueOrderTest do
       waits = [%{number: 1, title: "One"}]
 
       order =
-        QueueReads.queue_order([
+        Reads.queue_order([
           card("2.1", %{task_waits: waits}),
           card("2.2", %{task_waits: waits, view: "active", position: 1})
         ])
@@ -141,12 +141,12 @@ defmodule Oneiroi.Sunna.QueueOrderTest do
     defp clear_jobs do
       Oneiroi.Scope.platform(fn ->
         Oneiroi.Repo.delete_all(
-          from(j in Oban.Job, where: j.worker == "Oneiroi.Sunna.WorkWorker")
+          from(j in Oban.Job, where: j.worker == "Oneiroi.Sunna.Work.Worker")
         )
       end)
     end
 
-    defp ready(ctx), do: acts(QueueReads.waiting_on(ctx.h, ctx.her).ready)
+    defp ready(ctx), do: acts(Reads.waiting_on(ctx.h, ctx.her).ready)
 
     test "batch place wins where the old weight would have reordered the batch", ctx do
       # The later-placed task holds the bigger next layer: the weight put
@@ -172,11 +172,11 @@ defmodule Oneiroi.Sunna.QueueOrderTest do
       assert ready(ctx) == ["#{small}.1", "#{big}.1", "#{big}.2"]
 
       assert [%{explanation: "backlog #1 · batch place 1 · layer 1"} | _] =
-               QueueReads.waiting_on(ctx.h, ctx.her).ready
+               Reads.waiting_on(ctx.h, ctx.her).ready
 
       # The line takes the first, and the tool's list says the same.
       first = "#{small}.1"
-      assert {:started, ^first} = WorkLoop.check(ctx.id)
+      assert {:started, ^first} = Loop.check(ctx.id)
       clear_jobs()
     end
 
@@ -186,25 +186,25 @@ defmodule Oneiroi.Sunna.QueueOrderTest do
       :ok = Sunna.queue_arrange(ctx.h, [%{"task" => b, "open" => true}], ctx.andrew)
       :ok = Sunna.queue_task_wait(ctx.h, b, a, "after a", ctx.andrew)
 
-      w = QueueReads.waiting_on(ctx.h, ctx.her)
+      w = Reads.waiting_on(ctx.h, ctx.her)
       assert w.ready == []
       assert [%{act: act, explanation: words}] = Enum.filter(w.later, &(&1.view == "ready"))
       assert act == "#{b}.1"
       assert words == "waits on task ##{a}"
-      assert {:rested, _} = WorkLoop.check(ctx.id)
+      assert {:rested, _} = Loop.check(ctx.id)
 
       # The wait governs what is offered, never a move (sunna#144).
       :ok = Sunna.queue_take(ctx.h, b, "#{b}.1", ctx.me)
-      assert [%{act: ^act, view: "active"}] = QueueReads.waiting_on(ctx.h, ctx.her).ready
+      assert [%{act: ^act, view: "active"}] = Reads.waiting_on(ctx.h, ctx.her).ready
 
       # A later layer opening while it waits is held back too.
       :ok = Sunna.queue_finish(ctx.h, b, "#{b}.1", %{}, ctx.me)
-      assert QueueReads.waiting_on(ctx.h, ctx.her).ready == []
+      assert Reads.waiting_on(ctx.h, ctx.her).ready == []
 
       :ok = Sunna.queue_finish(ctx.h, a, "#{a}.1", %{}, ctx.andrew)
       second = "#{b}.2"
       assert [^second] = ready(ctx)
-      assert {:started, ^second} = WorkLoop.check(ctx.id)
+      assert {:started, ^second} = Loop.check(ctx.id)
       clear_jobs()
     end
 
@@ -217,11 +217,11 @@ defmodule Oneiroi.Sunna.QueueOrderTest do
       :ok = Sunna.queue_block(ctx.h, b, "#{b}.2", "stuck", nil, ctx.me)
       :ok = Sunna.queue_task_wait(ctx.h, b, a, "after a", ctx.andrew)
 
-      w = QueueReads.waiting_on(ctx.h, ctx.her)
+      w = Reads.waiting_on(ctx.h, ctx.her)
       assert [%{view: "active", explanation: "backlog #1 · layer 1"}] = w.ready
       assert [%{view: "blocked"}] = w.later
       first = "#{b}.1"
-      assert {:started, ^first} = WorkLoop.check(ctx.id)
+      assert {:started, ^first} = Loop.check(ctx.id)
       clear_jobs()
     end
 
@@ -237,22 +237,22 @@ defmodule Oneiroi.Sunna.QueueOrderTest do
           ctx.andrew
         )
 
-      w = QueueReads.waiting_on(ctx.h, ctx.her)
+      w = Reads.waiting_on(ctx.h, ctx.her)
       assert w.ready == []
 
       assert [%{act: act, explanation: "not scheduled — its backlog entry is closed"}] =
                w.not_scheduled
 
-      assert {:rested, _} = WorkLoop.check(ctx.id)
+      assert {:rested, _} = Loop.check(ctx.id)
 
       # A person still takes it (sunna#80's moves), and taken it drains
       # after the open entries.
       :ok = Sunna.queue_take(ctx.h, closed, act, ctx.me)
 
       assert [%{act: ^act, explanation: "backlog #2 (closed, finishing what is taken) · layer 1"}] =
-               QueueReads.waiting_on(ctx.h, ctx.her).ready
+               Reads.waiting_on(ctx.h, ctx.her).ready
 
-      assert {:started, ^act} = WorkLoop.check(ctx.id)
+      assert {:started, ^act} = Loop.check(ctx.id)
       clear_jobs()
     end
 
@@ -269,13 +269,13 @@ defmodule Oneiroi.Sunna.QueueOrderTest do
           ctx.andrew
         )
 
-      cards = QueueReads.activities(ctx.h, %{who: ctx.his, views: ["ready", "active"]})
-      order = acts(QueueReads.queue_order(cards).scheduled)
+      cards = Reads.activities(ctx.h, %{who: ctx.his, views: ["ready", "active"]})
+      order = acts(Reads.queue_order(cards).scheduled)
       assert order == ["#{c}.1", "#{b}.1"]
-      assert acts(QueueReads.waiting_on(ctx.h, ctx.his).ready) == order
+      assert acts(Reads.waiting_on(ctx.h, ctx.his).ready) == order
 
       # The grouped list keeps its grouping, and carries the words.
-      grouped = QueueReads.activities(ctx.h, %{who: ctx.his, views: ["ready"]})
+      grouped = Reads.activities(ctx.h, %{who: ctx.his, views: ["ready"]})
       assert Enum.map(grouped, & &1.task) == Enum.sort(Enum.map(grouped, & &1.task))
       assert Enum.all?(grouped, &is_binary(&1.explanation))
 
@@ -299,7 +299,7 @@ defmodule Oneiroi.Sunna.QueueOrderTest do
     end
 
     test "the weight is gone from the source" do
-      source = File.read!("lib/oneiroi/sunna/queue_reads.ex")
+      source = File.read!("lib/oneiroi/sunna/queue/reads.ex")
       refute source =~ ~r/\bweights?\(/
 
       for path <- Path.wildcard("lib/oneiroi/{sunna,brain}/**/*.ex") do

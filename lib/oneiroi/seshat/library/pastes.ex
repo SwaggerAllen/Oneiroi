@@ -1,4 +1,4 @@
-defmodule Oneiroi.Seshat.Pastes do
+defmodule Oneiroi.Seshat.Library.Pastes do
   @moduledoc """
   A conversation the witness has with another person, pasted into her
   `human-correspondence/` folder (seshat#65): a new conversation is a new
@@ -10,10 +10,10 @@ defmodule Oneiroi.Seshat.Pastes do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Seshat.Documents
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Kinds
-  alias Oneiroi.Seshat.Leases
+  alias Oneiroi.Seshat.Library.Documents
+  alias Oneiroi.Seshat.Library.Leases
 
   # Her kind, by the name she gave it (seshat#65): the platform does not
   # define it and does not guess another folder when it is missing.

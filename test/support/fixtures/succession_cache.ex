@@ -92,7 +92,7 @@ defmodule Oneiroi.Fixtures.Succession.Cache do
   import ExUnit.Assertions
 
   alias Ecto.Adapters.SQL
-  alias Oneiroi.Nisaba.Provider.Fake, as: Provider
+  alias Oneiroi.Nisaba
   alias Oneiroi.Repo
   alias Oneiroi.Scope
 
@@ -187,7 +187,7 @@ defmodule Oneiroi.Fixtures.Succession.Cache do
   @doc "The cache key for `stage` and `opts`, or nil when they are not plain data."
   def key(stage, opts) do
     if plain?(opts) do
-      {:ok, models} = Provider.models()
+      {:ok, models} = Nisaba.fake_models()
       {stage, opts, Process.get(:oneiroi_fake_now), models}
     end
   end

@@ -17,12 +17,12 @@ defmodule Oneiroi.Kumbukumbu.HouseLetterDyadTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.MemoryCommands
-  alias Oneiroi.Kumbukumbu.MemoryRouter
+  alias Oneiroi.Kumbukumbu.MemoryStream.Commands, as: MemoryCommands
+  alias Oneiroi.Kumbukumbu.MemoryStream.Router, as: MemoryRouter
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Seshat
   alias Oneiroi.SimaQian
-  alias Oneiroi.Sunna.WakeRoutes
+  alias Oneiroi.Sunna.Wakes.Routes
 
   @common [%{"kind" => "common_room"}]
 
@@ -255,7 +255,7 @@ defmodule Oneiroi.Kumbukumbu.HouseLetterDyadTest do
       for: ctx.lily.id
     )
 
-    :ok = WakeRoutes.wake_for_letters(ctx.lily.id, Clock.now(), nil, Actor.new(:job, "t"))
+    :ok = Routes.wake_for_letters(ctx.lily.id, Clock.now(), nil, Actor.new(:job, "t"))
 
     mine = Enum.find(Kumbukumbu.letters(ctx.lily.id), &(&1.text == "Yes, Sunday."))
     assert is_binary(mine.turn_ref)
@@ -286,7 +286,7 @@ defmodule Oneiroi.Kumbukumbu.HouseLetterDyadTest do
       for: ctx.lily.id
     )
 
-    :ok = WakeRoutes.wake_for_letters(ctx.lily.id, Clock.now(), nil, Actor.new(:job, "t"))
+    :ok = Routes.wake_for_letters(ctx.lily.id, Clock.now(), nil, Actor.new(:job, "t"))
 
     refute Enum.any?(Kumbukumbu.letters(ctx.iris.id), &(&1.text =~ "Ninety days"))
 

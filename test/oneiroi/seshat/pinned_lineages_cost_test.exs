@@ -14,9 +14,9 @@ defmodule Oneiroi.Seshat.PinnedLineagesCostTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Fixtures
-  alias Oneiroi.Kumbukumbu.CommonRecall
+  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.PathHistory
+  alias Oneiroi.Seshat.Citations.PathHistory
   alias Oneiroi.SimaQian
 
   @mirrors 30

@@ -21,8 +21,8 @@ defmodule Oneiroi.Brain.GranularLabelsTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.LabelPropagation
-  alias Oneiroi.Brain.Pieces
+  alias Oneiroi.Brain.Bookmarks.LabelPropagation
+  alias Oneiroi.Brain.Plugins.Pieces
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu

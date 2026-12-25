@@ -1,122 +1,159 @@
 defmodule Oneiroi.Sunna.Wakes do
   @moduledoc """
-  The wake log (sunna#71; Lily's `design/wake-mail-visibility.md` §2
-  Gaps 1 and 4): every wake that goes to a resident is manifested, with
-  its channel and the envelopes it carried (never what the turn said),
-  and read when its note goes into her turn. A wake declined (she was
-  not active, or in her quiet hours) or never run stays unread, so the
-  gap shows. Both the witness and the resident read the same rows.
+  Where a wake goes (systems/sunna/wakes.md): letters, platform answers, sheet turns and task posts waking her chat or free time, and the letter wake's batching. The wake log every wake is manifested in (sunna#71) is the parent's, `Oneiroi.Sunna.Wake.Log`.
   """
+  use Boundary,
+    deps: [
+      Oneiroi.AgathosDaimon,
+      Oneiroi.Kumbukumbu,
+      Oneiroi.Nisaba,
+      Oneiroi.Sunna.Error,
+      Oneiroi.Sunna.Clock,
+      Oneiroi.Sunna.Store,
+      Oneiroi.Sunna.Events,
+      Oneiroi.Sunna.Commands,
+      Oneiroi.Sunna.Rules,
+      Oneiroi.Sunna.Schedules,
+      Oneiroi.Sunna.Wake,
+      Oneiroi.Sunna.Queue,
+      Oneiroi.Sunna.FreeTime,
+      Oneiroi.Sunna.Work
+    ],
+    exports: []
 
-  import Ecto.Query, only: [from: 2]
+  use Oneiroi.Subsystem, system: :sunna, slug: :wakes
 
-  alias Oneiroi.Actor
-  alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Repo
-  alias Oneiroi.Scope
-  alias Oneiroi.Sunna.Commands
-  alias Oneiroi.Sunna.Error
-  alias Oneiroi.Sunna.Router
-  alias Oneiroi.Sunna.Store.Wake
+  alias Oneiroi.Sunna.Wakes.Errors
+  alias Oneiroi.Sunna.Wakes.Routes
+  alias Oneiroi.Sunna.Wakes.TaskPostWorker
+  alias Oneiroi.Sunna.Wakes.TaskSessionWorker
+  alias Oneiroi.Sunna.Wakes.TaskWakes
 
-  @doc """
-  Manifests a wake: its channel, its causes (each a map with a `kind`),
-  and, as options, the household it is for and whether it was delivered
-  (false for a mention banked unwoken). Answers its id.
-  """
-  def manifest(resident_id, channel, causes, opts \\ []) do
-    wake_id = Keyword.get_lazy(opts, :wake_id, &Ecto.UUID.generate/0)
+  @doc false
+  # The kinds this subsystem builds, gathered by `Oneiroi.Sunna.errors/0` (apsu#93).
+  def errors, do: Errors.all()
 
-    command = %Commands.ManifestWake{
-      actor: Keyword.get(opts, :actor, Actor.platform()),
-      at: Clock.now(),
-      id: resident_id,
-      wake_id: wake_id,
-      channel: channel,
-      causes: Enum.map(causes, &stringify/1),
-      household_id: Keyword.get(opts, :household_id),
-      delivered: Keyword.get(opts, :delivered, true)
-    }
-
-    with {:ok, _} <- dispatch(command), do: {:ok, wake_id}
+  @doc false
+  # The settings this subsystem reads, gathered by `Oneiroi.Sunna.config/0` (apsu#93).
+  def config do
+    [
+      {:letter_wakes_per_hour, "SUNNA_LETTER_WAKES_PER_HOUR",
+       cast: :integer,
+       default: "30",
+       tag: :bound,
+       usage:
+         "how many times an hour letters from another of the resident's conversations may wake the Oneiroi chat (sunna#24, #72), so two conversations answering each other cannot wake each other without end; each wake is a paid turn on the chat line. A backstop since the throttle (sunna#73): a wake carrying only the platform's answers (the reader, the oracle) or the house's is never held by it, and one held is recorded in the wake log"},
+      {:letter_spacing_seconds, "SUNNA_LETTER_SPACING_SECONDS",
+       cast: :integer,
+       default: "60",
+       tag: :bound,
+       usage:
+         "the least time between two wakes of the Oneiroi chat for letters (sunna#73): the first letter after a quiet spell wakes it at once, and letters landing within this of the last wake wait for it to pass and go in one wake (the witness, 2026-11-19)"},
+      {:work_letter_batch_seconds, "SUNNA_WORK_LETTER_BATCH_SECONDS",
+       cast: :integer,
+       default: "600",
+       tag: :bound,
+       usage:
+         "how long a work run's held letter to her Oneiroi chat waits, at most, before its batch is due while her runs still have turns running (sunna#168): twice the brain's five-minute turn timeout, so the bound outlasts one turn; a chain of turns longer than it is flushed mid-burst by design"}
+    ]
   end
 
-  @doc "Marks a wake read: its note went into her turn. Nothing for nil, or a wake read already."
-  def read(_resident_id, nil), do: :ok
+  @doc false
+  # The subscriptions this subsystem runs, gathered by `Oneiroi.Sunna.children/0` (apsu#93).
+  def children,
+    do: [
+      Oneiroi.Sunna.Wakes.Projector,
+      Oneiroi.Sunna.Wakes.TaskSessions
+    ]
 
-  def read(resident_id, wake_id) do
-    command = %Commands.ReadWake{
-      actor: Actor.platform(),
-      at: Clock.now(),
-      id: resident_id,
-      wake_id: wake_id
-    }
+  @doc "Runs a job queued under `Oneiroi.Sunna.TaskPostWorker`, the old name of `TaskPostWorker` (one release)."
+  defexport(run_task_post_worker(args), do: TaskPostWorker.run(args))
 
-    with {:ok, _} <- dispatch(command), do: :ok
-  end
+  @doc "Runs a job queued under `Oneiroi.Sunna.TaskSessionWorker`, the old name of `TaskSessionWorker` (one release)."
+  defexport(run_task_session_worker(args), do: TaskSessionWorker.run(args))
+  # ---- the facade (apsu#93): what the other subsystems and the system call ----
 
-  @doc """
-  Whether a wake was marked read (gaia#78): its note went into her turn,
-  so delivery was attempted. False for nil and for a wake never read, so
-  a turn's stage agrees with this log's read or not read.
-  """
-  def read?(_resident_id, nil), do: false
+  @doc "See `Routes.wake_for_house/3`."
+  defexport(wake_for_house(resident_id, note, actor),
+    do: Routes.wake_for_house(resident_id, note, actor)
+  )
 
-  def read?(resident_id, wake_id) do
-    Scope.platform(fn ->
-      Repo.exists?(
-        from(w in Wake,
-          where: w.resident_id == ^resident_id and w.wake_id == ^wake_id and not is_nil(w.read_at)
-        )
-      )
-    end)
-  end
+  @doc "See `Routes.wake_for_house/4`."
+  defexport(wake_for_house(resident_id, note, actor, wake_id),
+    do: Routes.wake_for_house(resident_id, note, actor, wake_id)
+  )
 
-  @doc "Manifests a wake and marks it read at once: a wake that runs as it is made (a letter's, free time's)."
-  def run(resident_id, channel, causes, opts \\ []) do
-    with {:ok, wake_id} <- manifest(resident_id, channel, causes, opts),
-         :ok <- read(resident_id, wake_id),
-         do: {:ok, wake_id}
-  end
+  @doc "See `Routes.wake_for_house/5`."
+  defexport(wake_for_house(resident_id, note, actor, wake_id, opts),
+    do: Routes.wake_for_house(resident_id, note, actor, wake_id, opts)
+  )
 
-  @doc "The wakes of these residents, newest first, at most `limit`: rows as the log reads them."
-  def list(resident_ids, limit \\ 100) do
-    Scope.platform(fn ->
-      Repo.all(
-        from(w in Wake,
-          where: w.resident_id in ^resident_ids,
-          order_by: [desc: w.manifested_at],
-          limit: ^limit
-        )
-      )
-    end)
-    |> Enum.map(&row/1)
-  end
+  @doc "See `Routes.wake_for_household/3`."
+  defexport(wake_for_household(resident_id, note, actor),
+    do: Routes.wake_for_household(resident_id, note, actor)
+  )
 
-  defp row(%Wake{} = w),
-    do: %{
-      resident_id: w.resident_id,
-      wake_id: w.wake_id,
-      household_id: w.household_id,
-      channel: w.channel,
-      causes: Map.get(w.causes || %{}, "list", []),
-      delivered: w.delivered,
-      at: w.manifested_at,
-      read_at: w.read_at
-    }
+  @doc "See `Routes.wake_for_household/4`."
+  defexport(wake_for_household(resident_id, note, actor, wake_id),
+    do: Routes.wake_for_household(resident_id, note, actor, wake_id)
+  )
 
-  defp stringify(%{} = cause), do: Map.new(cause, fn {k, v} -> {to_string(k), v} end)
+  @doc "See `Routes.wake_for_household/5`."
+  defexport(wake_for_household(resident_id, note, actor, wake_id, opts),
+    do: Routes.wake_for_household(resident_id, note, actor, wake_id, opts)
+  )
 
-  defp dispatch(command) do
-    case Router.dispatch(command) do
-      {:ok, _} = ok ->
-        ok
+  @doc "See `Routes.wake_for_letters/4`."
+  defexport(wake_for_letters(resident_id, local, quiet, actor),
+    do: Routes.wake_for_letters(resident_id, local, quiet, actor)
+  )
 
-      {:error, %{site: _}} = refused ->
-        refused
+  @doc "See `Routes.wake_for_succession/4`."
+  defexport(wake_for_succession(resident_id, note, audience, actor),
+    do: Routes.wake_for_succession(resident_id, note, audience, actor)
+  )
 
-      {:error, reason} ->
-        {:error, Error.caught(:sunna_wake_failed, :sunna_wakes_dispatch, reason)}
-    end
-  end
+  @doc "See `Routes.wake_for_succession/5`."
+  defexport(wake_for_succession(resident_id, note, audience, actor, wake_id),
+    do: Routes.wake_for_succession(resident_id, note, audience, actor, wake_id)
+  )
+
+  @doc "See `Routes.wake_for_succession/6`."
+  defexport(wake_for_succession(resident_id, note, audience, actor, wake_id, opts),
+    do: Routes.wake_for_succession(resident_id, note, audience, actor, wake_id, opts)
+  )
+
+  @doc "See `Routes.wake_free_time/4`."
+  defexport(wake_free_time(resident_id, local, quiet, actor),
+    do: Routes.wake_free_time(resident_id, local, quiet, actor)
+  )
+
+  @doc "See `TaskWakes.answer/4`."
+  defexport(task_answer(household_id, task, resident_id, answer),
+    do: TaskWakes.answer(household_id, task, resident_id, answer)
+  )
+
+  @doc "See `TaskWakes.arrival/5`."
+  defexport(task_arrival(household_id, task, resident_id, listen_id, about),
+    do: TaskWakes.arrival(household_id, task, resident_id, listen_id, about)
+  )
+
+  @doc "See `TaskWakes.draft_changed/4`."
+  defexport(task_draft_changed(household_id, task, doc, pin),
+    do: TaskWakes.draft_changed(household_id, task, doc, pin)
+  )
+
+  @doc "See `TaskWakes.first_group/1`."
+  defexport(task_first_group(cards), do: TaskWakes.first_group(cards))
+
+  @doc "See `TaskWakes.first_group/2`."
+  defexport(task_first_group(household_id, task), do: TaskWakes.first_group(household_id, task))
+
+  @doc "See `TaskWakes.post/3`."
+  defexport(task_post(household_id, task, post), do: TaskWakes.post(household_id, task, post))
+
+  @doc "See `TaskWakes.witness_notices/2`."
+  defexport(task_witness_notices(household_id, account_id),
+    do: TaskWakes.witness_notices(household_id, account_id)
+  )
 end

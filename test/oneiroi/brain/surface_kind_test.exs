@@ -2,7 +2,7 @@ defmodule Oneiroi.Brain.SurfaceKindTest do
   use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
-  alias Oneiroi.Brain.SurfaceKind
+  alias Oneiroi.Brain.Tools.SurfaceKind
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
 

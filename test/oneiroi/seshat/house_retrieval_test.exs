@@ -4,34 +4,35 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.Delivery
-  alias Oneiroi.Brain.HouseDelivery
-  alias Oneiroi.Brain.Recall
+  alias Oneiroi.Brain.Bookmarks.Bookmarks
+  alias Oneiroi.Brain.Bookmarks.HouseDelivery
+  alias Oneiroi.Brain.Library.Household
+  alias Oneiroi.Brain.Plugins.Recall
+  alias Oneiroi.Brain.Toolkit.Delivery
+  alias Oneiroi.Brain.Toolkit.Uses
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.Tools.Bookmarks
-  alias Oneiroi.Brain.Tools.Household
   alias Oneiroi.Brain.Turn
-  alias Oneiroi.Brain.Uses
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Gaia.Commands
   alias Oneiroi.Gaia.HouseholdRouter
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Audience
-  alias Oneiroi.Kumbukumbu.CommonRecall
-  alias Oneiroi.Kumbukumbu.Learning
-  alias Oneiroi.Kumbukumbu.Ledger
+  alias Oneiroi.Kumbukumbu.Audience.Ledger
+  alias Oneiroi.Kumbukumbu.Edges.Learning
+  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
+  alias Oneiroi.Kumbukumbu.Retrieval.Madeleine
   alias Oneiroi.Nisaba
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.Household.Changes
-  alias Oneiroi.Seshat.Household.Core
-  alias Oneiroi.Seshat.Household.Files
+  alias Oneiroi.Seshat.Household.HouseIndexWorker
   alias Oneiroi.Seshat.Household.Units
-  alias Oneiroi.Seshat.HouseholdRounds
-  alias Oneiroi.Seshat.HouseIndexWorker
+  alias Oneiroi.Seshat.Turns.HouseholdRounds
+  alias Oneiroi.Seshat.Workspace.Core
+  alias Oneiroi.Seshat.Workspace.Files
   alias Oneiroi.SimaQian
   alias Oneiroi.SimaQian.Export
   alias Oneiroi.SimaQian.Repos
@@ -163,7 +164,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
   end
 
   defp turn(c),
-    do: %Turn{
+    do: %Oneiroi.Brain.Turn.Run{
       resident_id: c.id,
       resident: c.actor,
       session_key: c.key,
@@ -442,7 +443,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
            )
 
     refute Enum.any?(
-             all_enqueued(worker: Oneiroi.Seshat.HouseholdTurnWorker),
+             all_enqueued(worker: Oneiroi.Seshat.Sheet.TurnWorker),
              &(&1.args["sheet_mention"] == c.id)
            )
 
@@ -771,7 +772,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
   test "19 one turn vector across both stores", c do
     r = classify(c)
     bookmark(c)
-    assert {:ok, _} = Kumbukumbu.Madeleine.refresh(c.id, c.actor)
+    assert {:ok, _} = Madeleine.refresh(c.id, c.actor)
     spy()
     key = make_ref()
 
@@ -1311,7 +1312,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
   test "38 common selection and learning", c do
     r = classify(c)
     bookmark(c)
-    assert {:ok, _} = Kumbukumbu.Madeleine.refresh(c.id, c.actor)
+    assert {:ok, _} = Madeleine.refresh(c.id, c.actor)
     index = recall(c, "egret")
     assert Enum.sort(Enum.map(index.common, & &1.target)) == ["bookmark/1", r.citation]
     assert [budget] = Enum.uniq(Enum.map(index.common, & &1.budget))
@@ -1460,6 +1461,9 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     :ok = Gaia.store_key(witness.id, "sk-or-test", a)
     {:ok, _} = Seshat.household_propose_contract(a, "Our house", "founding")
     held = Fixtures.resident!(witness)
+    # Apart on the fake clock: a join's time is its creation's, and two
+    # at one instant would be listed in no fixed order.
+    Clock.Fake.advance(1)
     payer = Fixtures.resident!(witness)
     Fixtures.agreed!(payer.id, witness.id)
     actor = Actor.new(:resident, payer.id)
@@ -1605,6 +1609,8 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
 
   test "9.25 a domain that keeps the payer out is still indexed for her housemate", c do
     r = classify(c)
+    # Apart on the fake clock, so the roster's order is join order.
+    Clock.Fake.advance(1)
     other = Fixtures.resident!(%{id: c.a.id})
     Fixtures.agreed!(other.id, c.a.id)
     on_exit(fn -> File.rm_rf!(SimaQian.Backup.dir(other.id)) end)

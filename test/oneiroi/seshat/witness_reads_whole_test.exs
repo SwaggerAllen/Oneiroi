@@ -16,8 +16,8 @@ defmodule Oneiroi.Seshat.WitnessReadsWholeTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.Workspace
+  alias Oneiroi.Seshat.Workspace.Files
   alias Oneiroi.SimaQian
 
   @platform %{name: "Oneiroi", email: "oneiroi@records.invalid"}

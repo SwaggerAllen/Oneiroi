@@ -5,6 +5,10 @@ defmodule Oneiroi.Fixtures do
   # the core never depends on it.
   use Boundary,
     top_level?: true,
+    # A passed operational check written as a real one would be
+    # (`checked!/1`, janus#69), through modules janus's facade keeps to
+    # itself: the fixture's own reach, never the app's.
+    dirty_xrefs: [Oneiroi.Janus.Preparation.Check, Oneiroi.Janus.Store],
     deps: [
       Oneiroi,
       Oneiroi.Gaia,
@@ -29,13 +33,14 @@ defmodule Oneiroi.Fixtures do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Janus
-  alias Oneiroi.Janus.Check
+  alias Oneiroi.Janus.Preparation.Check
   alias Oneiroi.Janus.Store
-  alias Oneiroi.Kumbukumbu.{Commands, Conversations, Router}
   alias Oneiroi.Scope
-  alias Oneiroi.SimaQian.Git
+  alias Oneiroi.SimaQian
 
   @password "correct horse battery staple"
+  @open_session :"Elixir.Oneiroi.Kumbukumbu.Conversation.Commands.OpenSession"
+  @conversation_router :"Elixir.Oneiroi.Kumbukumbu.Conversation.Router"
 
   def password, do: @password
 
@@ -58,11 +63,13 @@ defmodule Oneiroi.Fixtures do
   def adapter_open_event!(resident_id, adapter, runtime, account_id, actor, coder_slot) do
     key = Oneiroi.Kumbukumbu.turn_ref()
 
-    {:ok, _events} =
-      Router.dispatch_sited(%Commands.OpenSession{
+    # A legacy opening no facade offers (apsu#94): the fixture names the
+    # conversation stream's command and router by atom, test-only.
+    command =
+      struct(@open_session, %{
         actor: actor,
         at: Clock.now(),
-        id: Conversations.stream(resident_id, key),
+        id: Oneiroi.Kumbukumbu.session_stream(resident_id, key),
         resident_id: resident_id,
         session_key: key,
         kind: "adapter",
@@ -73,6 +80,9 @@ defmodule Oneiroi.Fixtures do
         participants: [account_id],
         private: false
       })
+
+    router = @conversation_router
+    {:ok, _events} = router.dispatch_sited(command)
 
     key
   end
@@ -210,7 +220,7 @@ defmodule Oneiroi.Fixtures do
   """
   def backed!(resident_id, %Actor{} = witness) do
     bare = Path.join(System.tmp_dir!(), "backup-#{System.unique_integer([:positive])}")
-    :ok = Git.init_bare(bare)
+    :ok = SimaQian.git_init_bare(bare)
     ExUnit.Callbacks.on_exit(fn -> File.rm_rf!(bare) end)
     {:ok, _} = Janus.set_backup(resident_id, bare, nil, witness)
     bare

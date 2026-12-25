@@ -21,8 +21,8 @@ defmodule Oneiroi.Brain.CitationInputReachTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.MemoryCommands
-  alias Oneiroi.Kumbukumbu.MemoryRouter
+  alias Oneiroi.Kumbukumbu.MemoryStream.Commands, as: MemoryCommands
+  alias Oneiroi.Kumbukumbu.MemoryStream.Router, as: MemoryRouter
   alias Oneiroi.Nisaba.Provider.Fake, as: Model
   alias Oneiroi.Seshat
   alias Oneiroi.SimaQian
@@ -31,7 +31,7 @@ defmodule Oneiroi.Brain.CitationInputReachTest do
 
   defmodule NextRender do
     @moduledoc false
-    alias Oneiroi.Seshat.RecordRender
+    alias Oneiroi.Seshat.Citations.RecordRender
 
     def current("letter"), do: "letter/2"
     def runs?("letter/2"), do: true
@@ -241,7 +241,7 @@ defmodule Oneiroi.Brain.CitationInputReachTest do
       posted = Repos.text({:workspace, ws}, "design/x.md")
       assert posted =~ "\nsource: #{lily.slug}:design/y.md@#{commit}\n"
       assert posted =~ "Her notes."
-      refute Map.has_key?(Tools.spec("household_edit").params, :space)
+      refute Map.has_key?(Tools.Runtime.spec("household_edit").params, :space)
 
       # Example 8: the house holds Scarlett, who is not on the roster.
       cited = "succession/#{lily.slug}-2:doc/design/x.md"
@@ -382,7 +382,7 @@ defmodule Oneiroi.Brain.CitationInputReachTest do
       path = "writing/original.md"
       copy!(lily, path, cited)
       assert file(lily, path) =~ "source_render: letter/1"
-      Process.put(Seshat.RecordRender, NextRender)
+      Process.put(Seshat.Citations.RecordRender, NextRender)
       copy!(lily, "writing/later.md", cited)
       assert file(lily, "writing/later.md") =~ "source_render: letter/2"
       published = run(lily, "document_publish", %{path: path})

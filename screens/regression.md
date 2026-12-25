@@ -58,7 +58,7 @@ baseline and family comparison by exact model, with malformed-call rate,
 same-turn recovery, completion and tool-text tokens. The witness and
 both residents review the results. A later candidate's result names its
 recorded comparator. The suite and thresholds are in
-`systems/brain/tool-families.md`. The offline gate harness prints the
+`systems/brain/tools.families.md`. The offline gate harness prints the
 registered schedule with `mix oneiroi.tool_family_gate plan`. The fixture
 executor collects paired evidence with
 `Oneiroi.Brain.ToolFamilyGate.record_pair/3`, or records the baseline

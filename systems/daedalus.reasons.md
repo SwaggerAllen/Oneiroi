@@ -38,3 +38,6 @@ A test that changed a setting rewrote the one store every process reads, so it c
 
 ## #13
 Some jobs must run one at a time whatever the host's default is: the house's read model imports one space at a time (seshat#163) so the imports never re-create the fan-out of Gitea reads behind the 2026-12-13 outage. The registry is where a queue is declared, so its concurrency is declared there with it.
+
+## #14
+A facade is the only way into a subsystem (apsu#94), and some of what crosses it is pure and hot: helpers called inside every aggregate apply or on every tool call, with hundreds of call sites. A span per call there costs more than the call and floods the export metric. Exempting them from the facade would bring back the unwrapped exports apsu#94 removes. An option on the one macro keeps the door and drops only the instruments.

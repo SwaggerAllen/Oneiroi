@@ -1,35 +1,13 @@
 defmodule Oneiroi.Janus.EncounterWorker do
-  @moduledoc """
-  One step of the encounter's relay (janus#19): one side woken with what
-  the other said (`Rites.encounter_step/6`), in each side's own thread;
-  or a slow side's check (`"check"`, janus#125), its reply carried once
-  its turn has ended (`Rites.encounter_check/7`).
-  """
-  use Oneiroi.Worker, queue: :janus_screening, max_attempts: 1
+  @moduledoc false
+  # The old name of `Oneiroi.Janus.Rites.EncounterWorker`, kept for one release so a job
+  # queued under it still runs (PR #437);
+  # remove it in the release after.
+  use Oban.Worker, queue: :janus_screening, max_attempts: 1
 
-  alias Oneiroi.Janus.Rites
+  @impl Oban.Worker
+  def perform(job), do: worker().perform(job)
 
-  def run(
-        %{
-          "resident_id" => id,
-          "episode" => episode,
-          "attempt" => attempt,
-          "side" => side,
-          "said" => said,
-          "check" => n
-        } = args
-      ),
-      do:
-        Rites.encounter_check(id, episode, attempt, side, said, Map.get(args, "sessions", %{}), n)
-
-  def run(
-        %{
-          "resident_id" => id,
-          "episode" => episode,
-          "attempt" => attempt,
-          "side" => side,
-          "note" => note
-        } = args
-      ),
-      do: Rites.encounter_step(id, episode, attempt, side, note, Map.get(args, "sessions", %{}))
+  # Read at the call, so no compiler sees an edge into the subsystem.
+  defp worker, do: :"Elixir.Oneiroi.Janus.Rites.EncounterWorker"
 end

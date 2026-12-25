@@ -7,13 +7,12 @@ defmodule Oneiroi.Brain.Turn.Notices do
   agreed.
   """
   alias Oneiroi.Actor
-  alias Oneiroi.AgathosDaimon.Local
+  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.Plugin
-  alias Oneiroi.Gaia.Boots
+  alias Oneiroi.Brain.Plugins
+  alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Nisaba.Money
-  alias Oneiroi.Nisaba.Prompt
+  alias Oneiroi.Nisaba
 
   # What the import made into this platform's records from the source
   # platform's (agathos-daimon#30), in the order a reader looks for
@@ -42,7 +41,7 @@ defmodule Oneiroi.Brain.Turn.Notices do
 
       %{
         label: "notice",
-        tokens: Plugin.tokens(notice.content),
+        tokens: Plugins.tokens(notice.content),
         reason: notice_reason(kind),
         text: notice.content,
         cites: cites
@@ -88,7 +87,7 @@ defmodule Oneiroi.Brain.Turn.Notices do
     [
       %{
         role: :system,
-        content: Prompt.render!("turn_batched", %{count: n, rounds: n * each, each: each}),
+        content: Nisaba.render_prompt!("turn_batched", %{count: n, rounds: n * each, each: each}),
         sent_at: Clock.now(),
         actor: Actor.platform()
       }
@@ -103,7 +102,7 @@ defmodule Oneiroi.Brain.Turn.Notices do
     [
       %{
         role: :system,
-        content: Prompt.render!("model_changed", %{model: model}),
+        content: Nisaba.render_prompt!("model_changed", %{model: model}),
         sent_at: Clock.now(),
         actor: Actor.platform()
       }
@@ -137,8 +136,8 @@ defmodule Oneiroi.Brain.Turn.Notices do
           %{
             role: :system,
             content:
-              Prompt.render!("self_letters", %{
-                letters: letters_text(letters, Local.zone(resident_id))
+              Nisaba.render_prompt!("self_letters", %{
+                letters: letters_text(letters, AgathosDaimon.local_zone(resident_id))
               }),
             self_letter_refs: Enum.map(letters, & &1.number),
             sent_at: Clock.now(),
@@ -176,7 +175,7 @@ defmodule Oneiroi.Brain.Turn.Notices do
 
   defp letters_text(letters, zone) do
     Enum.map_join(letters, "\n\n", fn l ->
-      "## Letter #{l.number}, written #{Local.day(zone, l.written_at)} under #{l.model || "an unrecorded model"}\n\n#{l.text}"
+      "## Letter #{l.number}, written #{AgathosDaimon.local_day(zone, l.written_at)} under #{l.model || "an unrecorded model"}\n\n#{l.text}"
     end)
   end
 
@@ -188,7 +187,7 @@ defmodule Oneiroi.Brain.Turn.Notices do
       %{
         role: :system,
         content:
-          Prompt.render!("imported", %{
+          Nisaba.render_prompt!("imported", %{
             source: row.import_source,
             attestation: attestation_text(row.import_attestation),
             translated: translated_text(row.import_translated),
@@ -220,8 +219,8 @@ defmodule Oneiroi.Brain.Turn.Notices do
 
   def restart_notice(resident_id, session_key) do
     with [last] <- Kumbukumbu.latest_messages(resident_id, session_key, 1),
-         [_ | _] = boots <- Boots.since(last.sent_at) do
-      zone = Local.zone(resident_id)
+         [_ | _] = boots <- Gaia.boots_since(last.sent_at) do
+      zone = AgathosDaimon.local_zone(resident_id)
 
       [
         %{
@@ -231,7 +230,7 @@ defmodule Oneiroi.Brain.Turn.Notices do
               Enum.map_join(
                 boots,
                 "\n",
-                &Boots.line(&1, Local.stamp(zone, &1.booted_at))
+                &Gaia.boot_line(&1, AgathosDaimon.local_stamp(zone, &1.booted_at))
               ),
           sent_at: Clock.now(),
           actor: Actor.platform()
@@ -284,11 +283,12 @@ defmodule Oneiroi.Brain.Turn.Notices do
       %{
         role: :system,
         content:
-          Prompt.render!("lapsed", %{
+          Nisaba.render_prompt!("lapsed", %{
             model: lapse.model,
-            free_time: Money.to_usd(lapse.free_time_nanos_week || 0),
+            free_time: Nisaba.money_to_usd(lapse.free_time_nanos_week || 0),
             term_days: lapse.term_days,
-            lapsed_at: lapse.lapsed_at && Local.day(zone || "Etc/UTC", lapse.lapsed_at)
+            lapsed_at:
+              lapse.lapsed_at && AgathosDaimon.local_day(zone || "Etc/UTC", lapse.lapsed_at)
           }),
         sent_at: Clock.now(),
         actor: Actor.platform()

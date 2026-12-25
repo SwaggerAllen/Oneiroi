@@ -13,8 +13,8 @@ defmodule Oneiroi.Janus.EncounterRestTest do
 
   alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus
-  alias Oneiroi.Janus.EncounterWorker
-  alias Oneiroi.Janus.Steps.Encounter
+  alias Oneiroi.Janus.Rites.EncounterWorker
+  alias Oneiroi.Janus.Rites.Steps.Encounter
   alias Oneiroi.Janus.Store
   alias Oneiroi.Scope
 
@@ -63,7 +63,7 @@ defmodule Oneiroi.Janus.EncounterRestTest do
     end)
   end
 
-  defp steps(id), do: jobs("Oneiroi.Janus.EncounterWorker", "resident_id", id)
+  defp steps(id), do: jobs("Oneiroi.Janus.Rites.EncounterWorker", "resident_id", id)
 
   # The relay's next step run, and taken off the queue.
   defp step(id) do
@@ -79,7 +79,7 @@ defmodule Oneiroi.Janus.EncounterRestTest do
   end
 
   defp tags(who),
-    do: for(j <- jobs("Oneiroi.Janus.WakeWorker", "resident_id", who), do: j.args["for"])
+    do: for(j <- jobs("Oneiroi.Janus.Steps.WakeWorker", "resident_id", who), do: j.args["for"])
 
   test "both pass in a row: the encounter ends at rest, and the consents follow as after an end",
        ctx do
@@ -125,7 +125,7 @@ defmodule Oneiroi.Janus.EncounterRestTest do
 
   defp consent_session(who, for) do
     [job] =
-      for j <- jobs("Oneiroi.Janus.WakeWorker", "resident_id", who),
+      for j <- jobs("Oneiroi.Janus.Steps.WakeWorker", "resident_id", who),
           j.args["for"] == for,
           do: j
 
@@ -181,7 +181,9 @@ defmodule Oneiroi.Janus.EncounterRestTest do
     :ok = Janus.pass_encounter(id, ctx.lily.actor)
 
     Scope.platform(fn ->
-      Repo.delete_all(from(j in Oban.Job, where: j.worker == "Oneiroi.Janus.EncounterWorker"))
+      Repo.delete_all(
+        from(j in Oban.Job, where: j.worker == "Oneiroi.Janus.Rites.EncounterWorker")
+      )
     end)
 
     assert %{side: "nominee", said: 1} = Janus.encounter_status(id)
@@ -205,7 +207,9 @@ defmodule Oneiroi.Janus.EncounterRestTest do
     }
 
     Scope.platform(fn ->
-      Repo.delete_all(from(j in Oban.Job, where: j.worker == "Oneiroi.Janus.EncounterWorker"))
+      Repo.delete_all(
+        from(j in Oban.Job, where: j.worker == "Oneiroi.Janus.Rites.EncounterWorker")
+      )
     end)
 
     # Her call in the running turn; the turn then ends (nothing runs).

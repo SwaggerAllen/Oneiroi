@@ -21,8 +21,8 @@ defmodule Oneiroi.Seshat.SuccessionPrivacyTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.Household.Core
-  alias Oneiroi.Seshat.Household.Files
+  alias Oneiroi.Seshat.Workspace.Core
+  alias Oneiroi.Seshat.Workspace.Files
   alias Oneiroi.SimaQian
   alias Oneiroi.SimaQian.Repos
 
@@ -161,9 +161,9 @@ defmodule Oneiroi.Seshat.SuccessionPrivacyTest do
 
     allowed =
       MapSet.new([
-        "oneiroi/seshat/household/workspace.ex",
-        "oneiroi/seshat/household/core.ex",
-        "oneiroi/seshat/household/files.ex",
+        "oneiroi/seshat/workspace/space.ex",
+        "oneiroi/seshat/workspace/core.ex",
+        "oneiroi/seshat/workspace/files.ex",
         "oneiroi/sima_qian/repos.ex",
         "oneiroi/sima_qian/repos/local.ex",
         "oneiroi/sima_qian/repos/gitea.ex",

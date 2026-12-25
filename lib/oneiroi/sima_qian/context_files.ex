@@ -2,8 +2,7 @@ defmodule Oneiroi.SimaQian.ContextFiles do
   @moduledoc "The raw, verified context texts carried beside the event lines (sima-qian#92)."
 
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Kumbukumbu.ContextRecord
-  alias Oneiroi.Kumbukumbu.ContextTexts
+  alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Events.ContextAssembled
   alias Oneiroi.Kumbukumbu.Events.ToolCallsRecorded
   alias Oneiroi.Repo
@@ -34,20 +33,24 @@ defmodule Oneiroi.SimaQian.ContextFiles do
   def references(injections) when is_list(injections) do
     injections
     |> Enum.flat_map(fn fields ->
-      row = ContextRecord.upcast(fields)
-      digest = ContextRecord.field(row, :digest)
+      row = Kumbukumbu.context_record_upcast(fields)
+      digest = Kumbukumbu.context_record_field(row, :digest)
 
       section =
         cond do
-          ContextRecord.field(row, :verified_only) -> nil
-          ContextRecord.field(row, :label) in @fingerprints -> nil
-          true -> ContextRecord.field(row, :legacy_text_digest) || digest
+          Kumbukumbu.context_record_field(row, :verified_only) -> nil
+          Kumbukumbu.context_record_field(row, :label) in @fingerprints -> nil
+          true -> Kumbukumbu.context_record_field(row, :legacy_text_digest) || digest
         end
 
       # A retrieval run kept by reference names its body and its
       # paragraphs' words (kumbukumbu#250).
-      run = ContextRecord.run_digests(ContextRecord.field(row, :retrieval_run))
-      [section, ContextRecord.field(row, :reason_digest) | run]
+      run =
+        Kumbukumbu.context_record_run_digests(
+          Kumbukumbu.context_record_field(row, :retrieval_run)
+        )
+
+      [section, Kumbukumbu.context_record_field(row, :reason_digest) | run]
     end)
     |> Enum.reject(&is_nil/1)
   end
@@ -71,13 +74,13 @@ defmodule Oneiroi.SimaQian.ContextFiles do
   defp call_digests(_calls), do: []
 
   def legacy?(%ContextAssembled{injections: injections}) do
-    Enum.any?(injections, &is_nil(ContextRecord.field(&1, :cites)))
+    Enum.any?(injections, &is_nil(Kumbukumbu.context_record_field(&1, :cites)))
   end
 
   def legacy?(_event), do: false
 
   def strip(%ContextAssembled{} = event),
-    do: %{event | injections: Enum.map(event.injections, &ContextRecord.strip/1)}
+    do: %{event | injections: Enum.map(event.injections, &Kumbukumbu.context_record_strip/1)}
 
   def strip(event), do: event
 
@@ -89,7 +92,7 @@ defmodule Oneiroi.SimaQian.ContextFiles do
     |> Enum.sort()
     |> Stream.chunk_every(100)
     |> Enum.reduce_while({:ok, {[], []}}, fn digests, {:ok, paths} ->
-      texts = ContextTexts.export(resident_id, digests)
+      texts = Kumbukumbu.context_texts_export(resident_id, digests)
 
       case write_batch(dir, digests, texts, present, paths) do
         {:ok, _paths} = next -> {:cont, next}
@@ -101,7 +104,7 @@ defmodule Oneiroi.SimaQian.ContextFiles do
   defp write_batch(dir, digests, texts, present, paths) do
     Enum.reduce_while(digests, {:ok, paths}, fn digest, {:ok, paths} ->
       with {:ok, path} <- path(digest),
-           {:stored, words} <- ContextTexts.verify(texts, digest),
+           {:stored, words} <- Kumbukumbu.context_texts_verify(texts, digest),
            {:ok, paths} <- place(dir, path, words, present[path], paths) do
         {:cont, {:ok, paths}}
       else
@@ -152,7 +155,7 @@ defmodule Oneiroi.SimaQian.ContextFiles do
     |> Enum.reduce_while({:ok, :stored}, fn digests, ok ->
       case read_batch(dir, digests) do
         {:ok, texts} ->
-          :ok = ContextTexts.insert(Repo, resident_id, texts, at)
+          :ok = Kumbukumbu.context_texts_insert(Repo, resident_id, texts, at)
           {:cont, ok}
 
         {:error, _reason} = error ->
@@ -166,7 +169,7 @@ defmodule Oneiroi.SimaQian.ContextFiles do
     Enum.reduce_while(digests, {:ok, %{}}, fn digest, {:ok, texts} ->
       with {:ok, path} <- path(digest),
            {:ok, text} <- File.read(Path.join(dir, path)),
-           ^digest <- ContextRecord.hash(text) do
+           ^digest <- Kumbukumbu.context_record_hash(text) do
         {:cont, {:ok, Map.put(texts, digest, text)}}
       else
         :error -> {:halt, failed(digest, :invalid_digest)}

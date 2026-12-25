@@ -2,7 +2,7 @@ defmodule Oneiroi.Seshat.Household.TaskThreads do
   @moduledoc """
   A house queue task's one thread (seshat#128): `threads/work-task-<n>`
   in the house's repository, opened with the task (on its opening, by
-  `Oneiroi.Seshat.Handlers.QueueIndex`) or by the first word or line
+  `Oneiroi.Seshat.Household.Handlers.QueueIndex`) or by the first word or line
   that reaches it, whichever comes first, so a task opened before
   threads had kinds gets its thread the same way. Its trunk is the
   platform's and names its kind and its task, written once, so the kind
@@ -21,10 +21,9 @@ defmodule Oneiroi.Seshat.Household.TaskThreads do
   """
 
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Seshat.Household.Core
-  alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Workspace
+  alias Oneiroi.Seshat.Workspace.Space
   alias Oneiroi.Sunna
 
   @platform %{name: "Oneiroi", email: "oneiroi@records.invalid"}
@@ -54,18 +53,21 @@ defmodule Oneiroi.Seshat.Household.TaskThreads do
   @spec open(String.t(), pos_integer()) :: {:ok, String.t()} | :none | {:error, term()}
   def open(household_id, n) do
     with {:ok, w, task} <- house_task(household_id, n),
-         {:ok, _view} <- Core.provision_for_write(w) do
-      Files.locked(w, &opened(&1, n, task))
+         {:ok, _view} <- Workspace.core_provision_for_write(w) do
+      Workspace.files_locked(w, &opened(&1, n, task))
     end
   end
 
   defp opened(view, n, task) do
     thread = path(n)
 
-    if Files.has?(view, Path.join(thread, @trunk)),
+    if Workspace.files_has?(view, Path.join(thread, @trunk)),
       do: {:ok, thread},
       else:
-        committed(Files.commit(view, trunk(view, n, task), "#{thread} opened", @platform), thread)
+        committed(
+          Workspace.files_commit(view, trunk(view, n, task), "#{thread} opened", @platform),
+          thread
+        )
   end
 
   defp trunk(view, n, task) do
@@ -75,7 +77,7 @@ defmodule Oneiroi.Seshat.Household.TaskThreads do
       {"by_kind", "platform"},
       {"thread_kind", "task"},
       {"task", Integer.to_string(n)},
-      {"posted_at", Files.iso(Clock.now())}
+      {"posted_at", Workspace.files_iso(Clock.now())}
     ]
 
     body =
@@ -83,8 +85,8 @@ defmodule Oneiroi.Seshat.Household.TaskThreads do
         "A mention here wakes nobody; ask with a queue question on the step."
 
     [
-      {:create, Path.join(path(n), @trunk), Files.render(meta, body)}
-      | Core.descriptor(view, Kinds.named("thread"))
+      {:create, Path.join(path(n), @trunk), Workspace.files_render(meta, body)}
+      | Workspace.core_descriptor(view, Kinds.named("thread"))
     ]
   end
 
@@ -97,7 +99,9 @@ defmodule Oneiroi.Seshat.Household.TaskThreads do
   @spec line(String.t(), pos_integer(), String.t() | nil, String.t()) ::
           :ok | :none | {:error, term()}
   def line(household_id, n, key, text) do
-    meta = [{"by", @platform.name}, {"by_kind", "platform"}] ++ Files.optional("line", key)
+    meta =
+      [{"by", @platform.name}, {"by_kind", "platform"}] ++ Workspace.files_optional("line", key)
+
     append(household_id, n, key, meta, text)
   end
 
@@ -137,14 +141,16 @@ defmodule Oneiroi.Seshat.Household.TaskThreads do
 
   defp append(household_id, n, key, meta, text) do
     with {:ok, w, task} <- house_task(household_id, n),
-         {:ok, _view} <- Core.provision_for_write(w) do
-      Files.locked(w, &appended(&1, {n, task}, key, meta, text))
+         {:ok, _view} <- Workspace.core_provision_for_write(w) do
+      Workspace.files_locked(w, &appended(&1, {n, task}, key, meta, text))
     end
   end
 
   defp appended(view, {n, task}, key, meta, text) do
     thread = path(n)
-    opening = if Files.has?(view, Path.join(thread, @trunk)), do: [], else: trunk(view, n, task)
+
+    opening =
+      if Workspace.files_has?(view, Path.join(thread, @trunk)), do: [], else: trunk(view, n, task)
 
     if opening == [] and written?(view, thread, key),
       do: :ok,
@@ -152,11 +158,16 @@ defmodule Oneiroi.Seshat.Household.TaskThreads do
   end
 
   defp write_line(view, thread, opening, meta, text) do
-    number = Files.next_reply(view, thread)
-    meta = meta ++ [{"at", Files.iso(Clock.now())}, {"reply", Integer.to_string(number)}]
-    change = {:create, Files.reply_path(thread, number, "oneiroi"), Files.render(meta, text)}
+    number = Workspace.files_next_reply(view, thread)
 
-    case Files.commit(view, opening ++ [change], "#{thread} ##{number}", @platform) do
+    meta =
+      meta ++ [{"at", Workspace.files_iso(Clock.now())}, {"reply", Integer.to_string(number)}]
+
+    change =
+      {:create, Workspace.files_reply_path(thread, number, "oneiroi"),
+       Workspace.files_render(meta, text)}
+
+    case Workspace.files_commit(view, opening ++ [change], "#{thread} ##{number}", @platform) do
       {:ok, _} -> :ok
       failed -> failed
     end
@@ -165,7 +176,7 @@ defmodule Oneiroi.Seshat.Household.TaskThreads do
   defp written?(_view, _thread, nil), do: false
 
   defp written?(view, thread, key) do
-    case Files.load_thread(view, thread) do
+    case Workspace.files_load_thread(view, thread) do
       {:ok, t} -> Enum.any?(t.replies, &(&1.meta["line"] == key))
       _none -> false
     end
@@ -205,20 +216,20 @@ defmodule Oneiroi.Seshat.Household.TaskThreads do
   succession's workspace and a house not yet named, whose documents no
   task can cite.
   """
-  @spec working_on(Workspace.t(), String.t()) :: [pos_integer()]
-  def working_on(%Workspace{kind: :household, cite_prefix: prefix} = w, doc)
+  @spec working_on(Space.t(), String.t()) :: [pos_integer()]
+  def working_on(%Space{kind: :household, cite_prefix: prefix} = w, doc)
       when is_binary(prefix),
       do:
         w.id
         |> Sunna.queue_tasks_working_on(prefix <> "doc/" <> doc)
         |> Enum.map(& &1.number)
 
-  def working_on(%Workspace{}, _doc), do: []
+  def working_on(%Space{}, _doc), do: []
 
   # The house's workspace and the task's row; `:none` for a succession's
   # queue, or a task its queue has not.
   defp house_task(household_id, n) when is_integer(n) do
-    with %Workspace{kind: :household} = w <- Workspace.keyed(household_id),
+    with %Space{kind: :household} = w <- Workspace.keyed(household_id),
          %{task: task} <- Sunna.queue_task(household_id, n) do
       {:ok, w, task}
     else

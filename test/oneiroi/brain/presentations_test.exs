@@ -5,8 +5,8 @@ defmodule Oneiroi.Brain.PresentationsTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.SurfaceKind
   alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.Tools.SurfaceKind
   alias Oneiroi.Brain.Turn
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
@@ -104,7 +104,7 @@ defmodule Oneiroi.Brain.PresentationsTest do
     Fake.reply("done")
     assert {:ok, _, _} = Turn.trial(ctx.id, "fake/model", "hello", ctx.actor, surface_kind: :chat)
     {:ok, row} = Oneiroi.AgathosDaimon.fetch(ctx.id)
-    assert {:ok, _, _} = Turn.oracle(row, ctx.id, "fake/model", "hello")
+    assert {:ok, _, _} = Turn.Run.oracle(row, ctx.id, "fake/model", "hello")
     assert Scope.resident(ctx.id, fn -> Repo.all(TurnSurface) end) == []
     assert snapshots() == %{}
   end
@@ -131,7 +131,7 @@ defmodule Oneiroi.Brain.PresentationsTest do
     at = Clock.now()
 
     turn =
-      Tools.open_surface(%Turn{
+      Tools.open_surface(%Oneiroi.Brain.Turn.Run{
         resident_id: ctx.id,
         session_key: ctx.key,
         turn_ref: ref,
@@ -149,7 +149,7 @@ defmodule Oneiroi.Brain.PresentationsTest do
   end
 
   defp platform(ctx) do
-    Turn.run(ctx.id, ctx.key, Kumbukumbu.turn_ref(), ctx.actor,
+    Turn.Run.run(ctx.id, ctx.key, Kumbukumbu.turn_ref(), ctx.actor,
       surface_kind: :chat,
       surface_additions: ["letter"]
     )

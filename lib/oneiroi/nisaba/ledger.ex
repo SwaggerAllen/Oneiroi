@@ -158,7 +158,7 @@ end
 # The ledger's snapshot (nisaba#28), through Commanded's JSON serializer,
 # which decodes every key it meets as an atom: so each map keyed by a
 # purpose is written as a list of its entries, as the house queue's are
-# (`Oneiroi.Sunna.QueueSnapshot`), and a period goes as its string.
+# (`Oneiroi.Sunna.Queue.Snapshot`), and a period goes as its string.
 defimpl Jason.Encoder, for: Oneiroi.Nisaba.Ledger do
   def encode(l, opts) do
     Jason.Encode.map(

@@ -10,6 +10,15 @@ defmodule Oneiroi.Janus.Events do
 
   `episode` counts the resident's successions; one is underway at a time.
   """
+  use Oneiroi.Subsystem, system: :janus, slug: :events
+
+  # Its event modules are exported, the namespace whole (the 12-25 ruling
+  # on struct namespaces): janus's subsystems build them in their rules,
+  # match them in their folds, projectors and steps, and their type names
+  # are stored (apsu#89); no function can stand in for a struct a pattern
+  # matches. `Stamp`, the rules' macro, with them.
+  # oneiroi:allow unwrapped_export a struct namespace, as said above
+  use Boundary, deps: [], exports: :all
 
   defmodule Proposed do
     # Proposed by the witness, or by the resident herself, which is her

@@ -6,12 +6,11 @@ defmodule Oneiroi.Seshat.Household.Contributions do
   points back to the actual input ledger in the contributor's custody.
   """
   alias Oneiroi.Gaia
-  alias Oneiroi.Kumbukumbu.HousePolicy
+  alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.Household.Core
-  alias Oneiroi.Seshat.Household.Files
+  alias Oneiroi.Seshat.Household.HouseIndexWorker
   alias Oneiroi.Seshat.Household.Units
-  alias Oneiroi.Seshat.HouseIndexWorker
+  alias Oneiroi.Seshat.Workspace
 
   def write(actor, %{"domains" => domains} = attrs, opts, fun) when is_list(domains) do
     if Keyword.get(opts, :space, :house) == :house do
@@ -24,15 +23,15 @@ defmodule Oneiroi.Seshat.Household.Contributions do
   def write(_, _, _, fun), do: fun.()
 
   defp contribute(actor, attrs, opts, fun, domains) do
-    with {:ok, w} <- Core.participate(actor),
+    with {:ok, w} <- Workspace.core_participate(actor),
          :ok <- declared(w, domains),
-         {:ok, _} <- Core.provision_for_write(w) do
-      Files.locked(w, fn _ -> classify(fun.(), actor, attrs, opts) end)
+         {:ok, _} <- Workspace.core_provision_for_write(w) do
+      Workspace.files_locked(w, fn _ -> classify(fun.(), actor, attrs, opts) end)
     end
   end
 
   defp declared(w, domains) do
-    names = Enum.map(HousePolicy.domains(Gaia.house_domains(w.id)), & &1["slug"])
+    names = Enum.map(Kumbukumbu.house_policy_domains(Gaia.house_domains(w.id)), & &1["slug"])
 
     if domains != [] and domains -- names == [] do
       :ok

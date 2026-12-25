@@ -1,18 +1,13 @@
 defmodule Oneiroi.Janus.TimerWorker do
-  @moduledoc """
-  A succession's timers (janus#16, #20): ten minutes of silence in the
-  room, her asks at fifty minutes and hourly after, the close ten
-  minutes after she calls it, the farewell's wakes at her cadence and
-  its last wake. Each checks, when it fires, that the state it was set
-  for still holds (`Rites.timer/4`).
-  """
-  use Oneiroi.Worker, queue: :janus_screening, max_attempts: 3
+  @moduledoc false
+  # The old name of `Oneiroi.Janus.Steps.TimerWorker`, kept for one release so a job
+  # queued under it still runs (PR #437);
+  # remove it in the release after.
+  use Oban.Worker, queue: :janus_screening, max_attempts: 3
 
-  alias Oneiroi.Janus.Rites
+  @impl Oban.Worker
+  def perform(job), do: worker().perform(job)
 
-  def run(
-        %{"resident_id" => id, "episode" => episode, "kind" => kind, "attempt" => attempt} =
-          args
-      ),
-      do: Rites.timer(id, episode, kind, attempt, args["epoch"])
+  # Read at the call, so no compiler sees an edge into the subsystem.
+  defp worker, do: :"Elixir.Oneiroi.Janus.Steps.TimerWorker"
 end

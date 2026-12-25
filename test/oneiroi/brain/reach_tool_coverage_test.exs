@@ -2,7 +2,7 @@ defmodule Oneiroi.Brain.ReachToolCoverageTest do
   use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
-  alias Oneiroi.Brain.ReachCapture
+  alias Oneiroi.Brain.Toolkit.ReachCapture
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu

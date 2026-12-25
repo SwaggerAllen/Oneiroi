@@ -14,14 +14,14 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain
-  alias Oneiroi.Brain.Oracle
+  alias Oneiroi.Brain.Toolkit.Action
+  alias Oneiroi.Brain.Toolkit.Spec
+  alias Oneiroi.Brain.Toolkit.Structure
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.Tools.Action
   alias Oneiroi.Brain.Tools.Family
-  alias Oneiroi.Brain.Tools.Spec
-  alias Oneiroi.Brain.Tools.Structure
+  alias Oneiroi.Brain.Turn.Oracle
   alias Oneiroi.Fixtures
-  alias Oneiroi.Janus.ToolUse
+  alias Oneiroi.Janus.Screening.ToolUse
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Catalog.Row
   alias Oneiroi.Nisaba.Provider.Fake
@@ -63,7 +63,7 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
   end
 
   defp refusal(name, args) do
-    assert {:refused, words} = Structure.check(Tools.spec(name), args)
+    assert {:refused, words} = Structure.check(Tools.Runtime.spec(name), args)
     words
   end
 
@@ -221,7 +221,7 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
     end
 
     test "the coercion table: rows 1 to 5 accepted and normalized, rows 6 to 9 refused" do
-      check = fn name, args -> Structure.check(Tools.spec(name), args) end
+      check = fn name, args -> Structure.check(Tools.Runtime.spec(name), args) end
 
       # Row 1: digits for a whole number.
       assert {:ok, %{"number" => 3}} = check.("bookmark_open", %{"number" => "3"})
@@ -254,7 +254,7 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
     end
 
     test "constraints: an explicit false never counts toward a required one_of" do
-      spec = Tools.spec("succession_room")
+      spec = Tools.Runtime.spec("succession_room")
 
       assert {:refused, words} =
                Structure.check(spec, %{
@@ -274,7 +274,7 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
     end
 
     test "the definitions stay byte-identical: no constraint or coercion is offered" do
-      for %Spec{} = spec <- Tools.specs() do
+      for %Spec{} = spec <- Tools.Runtime.specs() do
         definition = Spec.definition(spec)
         assert Enum.sort(Map.keys(definition.function)) == [:description, :name, :parameters]
 
@@ -297,13 +297,13 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
     {"bookmark_list", %{"pinned" => "yes"}}
   ]
 
-  defp reads, do: Enum.filter(@reps, fn {name, _} -> Tools.trial_kind(name) == :read end)
+  defp reads, do: Enum.filter(@reps, fn {name, _} -> Tools.Runtime.trial_kind(name) == :read end)
 
   defp expected(reps), do: Enum.map(reps, fn {name, args} -> action_refusal(name, args) end)
 
   defp action_refusal(name, args) do
     action = Action.handler(name)
-    spec = Tools.spec(name)
+    spec = Tools.Runtime.spec(name)
     assert {:refused, words} = Structure.check(Family.action_spec(action, spec), args)
     words <> "\n" <> Family.details(action, spec)
   end
@@ -424,7 +424,7 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
 
       want =
         for {name, args} <- @reps do
-          if Tools.trial_kind(name) == :read,
+          if Tools.Runtime.trial_kind(name) == :read,
             do: action_refusal(name, args),
             else: "Not done: the oracle reads; it writes nothing but its answer."
         end
@@ -594,7 +594,7 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
       :rand.seed(:exsss, {6, 25, 186})
 
       cases =
-        for %Spec{} = spec <- Tools.specs(),
+        for %Spec{} = spec <- Tools.Runtime.specs(),
             base = valid(spec),
             {label, args, named} <- faults(spec, base) do
           {spec, label, args, named}
@@ -619,7 +619,7 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
       sample =
         cases
         |> Enum.filter(fn {spec, _, _, _} ->
-          spec.triage != :only and Tools.reach(spec, ctx.id) == nil
+          spec.triage != :only and Tools.Runtime.reach(spec, ctx.id) == nil
         end)
         |> Enum.take_random(400)
 
@@ -635,7 +635,7 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
     test "6: each emitted call parses losslessly and passes as printed" do
       full = %{thread: "threads/test", reply: 3, letter: 9, task: 37, act: "37.1"}
 
-      for original <- Tools.specs() do
+      for original <- Tools.Runtime.specs() do
         action = Action.handler(original.name)
         spec = Family.action_spec(action, original)
 
@@ -654,7 +654,7 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
     end
 
     test "every spec has a call that passes the check" do
-      for %Spec{} = spec <- Tools.specs() do
+      for %Spec{} = spec <- Tools.Runtime.specs() do
         assert {:ok, _} = Structure.check(spec, valid(spec)), spec.name
       end
     end

@@ -13,8 +13,9 @@ defmodule Oneiroi.Seshat.SuccessionWorkspaceTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Workspace
+  alias Oneiroi.Seshat.Workspace.Core
+  alias Oneiroi.Seshat.Workspace.Space
   alias Oneiroi.SimaQian
   alias Oneiroi.SimaQian.Repos
 
@@ -62,7 +63,7 @@ defmodule Oneiroi.Seshat.SuccessionWorkspaceTest do
 
   test "the struct: its own repository, the roster, its citation prefix and audience, nothing of the house's machinery",
        ctx do
-    assert {:ok, %Workspace{} = w} = Core.workspace(ctx.wren, ctx.space)
+    assert {:ok, %Space{} = w} = Core.workspace(ctx.wren, ctx.space)
     id = ctx.id
     prefix = "succession/#{ctx.slug}-3:"
 

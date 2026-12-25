@@ -12,14 +12,14 @@ defmodule Oneiroi.Sunna.FreeTimeContinueTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.FreeTime
+  alias Oneiroi.Brain.Bookmarks.FreeTime
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Sunna
-  alias Oneiroi.Sunna.FreeTimes
+  alias Oneiroi.Sunna.FreeTime.FreeTimes
 
   setup do
     witness = Fixtures.account!()
@@ -59,7 +59,7 @@ defmodule Oneiroi.Sunna.FreeTimeContinueTest do
     Oneiroi.Scope.platform(fn ->
       Oneiroi.Repo.all(
         from(j in Oban.Job,
-          where: j.worker == "Oneiroi.Sunna.FreeTimeWorker",
+          where: j.worker == "Oneiroi.Sunna.FreeTime.Worker",
           select: j.args
         )
       )

@@ -39,48 +39,22 @@ defmodule Oneiroi.Janus do
       Oban
     ],
     exports: [
-      Error,
-      Succession,
-      Successions,
-      Router,
-      ForkWorker,
-      Decision,
-      RollForward,
-      CutoverWorker,
-      DiscardWorker,
-      Rites,
-      TimerWorker,
-      EncounterWorker,
-      Screening,
-      ScreeningWorker,
-      WakeWorker,
-      Preparation,
-      ToolUse,
-      ToolUseWorker,
-      Store,
-      Check,
-      CheckFixture,
-      CheckWorker,
-      BrainPort,
-      {Events, []},
-      {Commands, []},
-      {Store, []}
+      # oneiroi:allow unwrapped_export the behaviour Oneiroi.Brain implements (janus#91); no function stands in for it
+      BrainPort
     ]
 
-  alias Oneiroi.Janus.CheckWorker
-  alias Oneiroi.Janus.Consents
-  alias Oneiroi.Janus.ForkWorker
+  @behaviour Oneiroi.Seshat.Turns.SuccessionPort
+
+  alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Preparation
-  alias Oneiroi.Janus.Promotion
-  alias Oneiroi.Janus.Readers
   alias Oneiroi.Janus.Rites
-  alias Oneiroi.Janus.Roster
-  alias Oneiroi.Janus.ScreeningWorker
-  alias Oneiroi.Janus.Seat
+  alias Oneiroi.Janus.Screening
   alias Oneiroi.Janus.Steps
+  alias Oneiroi.Janus.Store
   alias Oneiroi.Janus.Successions
-  alias Oneiroi.Janus.ToolUse
   alias Oneiroi.Janus.Workspace
+  alias Oneiroi.Scope
+  alias Oneiroi.Subsystem.Registry
 
   @impl Oneiroi.Component
   def licensing, do: [distribution: :service, license: "AGPL-3.0-or-later"]
@@ -173,25 +147,25 @@ defmodule Oneiroi.Janus do
       {:janus_screening, []},
       # A pool model's operational check (janus#69).
       {:janus_check, []},
-      # The day before's tool calls by model (janus#11).
-      {:janus_nightly, cron: [{"45 3 * * *", Oneiroi.Janus.ToolUseWorker}]}
+      # The day before's tool calls by model (janus#11): its schedule its
+      # subsystem's (`crons/0`, apsu#93).
+      {:janus_nightly, cron: crons(:janus_nightly)}
     ]
   end
 
-  @impl Oneiroi.Component
-  defdelegate errors, to: Oneiroi.Janus.Errors, as: :all
+  defp crons(queue) do
+    for {_facade, {^queue, entries}} <- Registry.registry(__MODULE__, :crons),
+        entry <- entries,
+        do: entry
+  end
 
   @impl Oneiroi.Component
-  def children,
-    do: [
-      Oneiroi.Janus.Projectors.Succession,
-      # The workspace's threads, the succession's own (janus#54).
-      Oneiroi.Janus.Projectors.Threads,
-      # Its workspace's roster, pushed to Gaia (janus#102).
-      Oneiroi.Janus.Roster,
-      # The step threads, written into its workspace (janus#104).
-      Oneiroi.Janus.StepThreads
-    ]
+  def errors, do: Error.vocabulary()
+
+  @impl Oneiroi.Component
+  # Its subsystems' processes (apsu#93): each facade declares its own
+  # (`children/0`), the succession projection and the workspace's.
+  def children, do: for({_facade, child} <- Registry.registry(__MODULE__, :children), do: child)
 
   @doc "Proposes a succession (janus#3): the witness's waits on her yes; hers opens it, and the fork copy is enqueued once a backup is set (janus#4, #74)."
   @spec propose(String.t(), boolean(), String.t(), Oneiroi.Actor.t(), String.t() | nil) ::
@@ -222,7 +196,7 @@ defmodule Oneiroi.Janus do
   # job is unique on the episode, so a backup set again is still one.
   defp fork_when_backed(resident_id) do
     case Successions.fork_due(resident_id) do
-      {:ok, episode} -> ForkWorker.enqueue(resident_id, episode)
+      {:ok, episode} -> Preparation.enqueue_fork(resident_id, episode)
       :not_due -> :ok
     end
   end
@@ -233,7 +207,7 @@ defmodule Oneiroi.Janus do
     do:
       with(
         {:ok, episode} <- Successions.retry_fork(resident_id, actor),
-        do: ForkWorker.retry(resident_id, episode)
+        do: Preparation.retry_fork(resident_id, episode)
       )
   )
 
@@ -279,7 +253,7 @@ defmodule Oneiroi.Janus do
 
   @doc "The audience her succession counts as (janus#108): `%{name, set}`, the default her house's, `set` false until the witness names one; nil with no succession."
   @spec audience_of(String.t()) :: map() | nil
-  defexport(audience_of(resident_id), do: Promotion.counts_as(resident_id))
+  defexport(audience_of(resident_id), do: Preparation.counts_as(resident_id))
 
   @doc """
   The witness's bell for a succession (janus#29, #84): every declared
@@ -323,14 +297,14 @@ defmodule Oneiroi.Janus do
   @spec set_envelope(String.t(), integer(), integer(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
   defexport(set_envelope(resident_id, input_nanos, output_nanos, actor),
-    do: Successions.set_envelope(resident_id, input_nanos, output_nanos, nil, actor)
+    do: Preparation.set_envelope(resident_id, input_nanos, output_nanos, nil, actor)
   )
 
   @doc "The witness's envelope with its cap on the pool's models, nil for none (janus#40)."
   @spec set_envelope(String.t(), integer(), integer(), pos_integer() | nil, Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
   defexport(set_envelope(resident_id, input_nanos, output_nanos, max_models, actor),
-    do: Successions.set_envelope(resident_id, input_nanos, output_nanos, max_models, actor)
+    do: Preparation.set_envelope(resident_id, input_nanos, output_nanos, max_models, actor)
   )
 
   @doc "Adds a catalog model to the pool (janus#7); its operational check is enqueued unless a passed record is reused (janus#69)."
@@ -338,7 +312,7 @@ defmodule Oneiroi.Janus do
   defexport(add_to_pool(resident_id, model, actor),
     do:
       with(
-        {:ok, checks} <- Successions.add_to_pool(resident_id, model, actor),
+        {:ok, checks} <- Preparation.add_to_pool(resident_id, model, actor),
         do: enqueue_checks(resident_id, checks)
       )
   )
@@ -348,14 +322,14 @@ defmodule Oneiroi.Janus do
   defexport(check_again(resident_id, model, actor),
     do:
       with(
-        {:ok, checks} <- Successions.check_again(resident_id, model, actor),
+        {:ok, checks} <- Preparation.check_again(resident_id, model, actor),
         do: enqueue_checks(resident_id, checks)
       )
   )
 
   defp enqueue_checks(resident_id, checks) do
     Enum.reduce_while(checks, :ok, fn {episode, model}, :ok ->
-      case CheckWorker.enqueue(resident_id, episode, model) do
+      case Preparation.enqueue_check(resident_id, episode, model) do
         :ok -> {:cont, :ok}
         {:error, _} = refused -> {:halt, refused}
       end
@@ -366,200 +340,200 @@ defmodule Oneiroi.Janus do
   @spec remove_from_pool(String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
   defexport(remove_from_pool(resident_id, model, note, actor),
-    do: Successions.remove_from_pool(resident_id, model, note, actor)
+    do: Preparation.remove_from_pool(resident_id, model, note, actor)
   )
 
   @doc "Her question, in the set at once (janus#8)."
   @spec add_question(String.t(), String.t(), Oneiroi.Actor.t()) ::
           {:ok, pos_integer()} | {:error, term()}
   defexport(add_question(resident_id, text, actor),
-    do: Successions.add_question(resident_id, text, actor)
+    do: Preparation.add_question(resident_id, text, actor)
   )
 
   @doc "A proposed question, waiting on her (janus#8)."
   @spec propose_question(String.t(), String.t(), Oneiroi.Actor.t()) ::
           {:ok, pos_integer()} | {:error, term()}
   defexport(propose_question(resident_id, text, actor),
-    do: Successions.propose_question(resident_id, text, actor)
+    do: Preparation.propose_question(resident_id, text, actor)
   )
 
   @doc "Her yes or no to a proposed question (janus#8)."
   @spec answer_question(String.t(), integer(), boolean(), String.t(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
   defexport(answer_question(resident_id, number, accept, note, actor),
-    do: Successions.answer_question(resident_id, number, accept, note, actor)
+    do: Preparation.answer_question(resident_id, number, accept, note, actor)
   )
 
   @doc "She takes a question out of the set (janus#8)."
   @spec remove_question(String.t(), integer(), String.t(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
   defexport(remove_question(resident_id, number, note, actor),
-    do: Successions.remove_question(resident_id, number, note, actor)
+    do: Preparation.remove_question(resident_id, number, note, actor)
   )
 
   @doc "Her tag, a slug and her words, live at once with no one's sign-off (janus#68, #97); returns its fresh id."
   @spec set_tag(String.t(), term(), term(), Oneiroi.Actor.t()) ::
           {:ok, String.t()} | {:error, term()}
   defexport(set_tag(resident_id, slug, definition, actor),
-    do: Successions.set_tag(resident_id, slug, definition, actor)
+    do: Preparation.set_tag(resident_id, slug, definition, actor)
   )
 
   @doc "She retires one of her live tags by its id, with her note (janus#97); it keeps its id."
   @spec retire_tag(String.t(), term(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
   defexport(retire_tag(resident_id, tag_id, note, actor),
-    do: Successions.retire_tag(resident_id, tag_id, note, actor)
+    do: Preparation.retire_tag(resident_id, tag_id, note, actor)
   )
 
   @doc "Her succession's tag definitions, every state, by number (janus#68); nil with none."
   @spec tags(String.t()) :: [Oneiroi.Janus.Store.Tag.t()] | nil
-  defexport(tags(resident_id), do: Successions.tags(resident_id))
+  defexport(tags(resident_id), do: Preparation.tags(resident_id))
 
   @doc "A judge's tag on one whole answer or off it, by question and letter or \"baseline\" (janus#68)."
   @spec tag_answer(String.t(), term(), term(), term(), term(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
   defexport(tag_answer(resident_id, question, answer, tag_id, apply, actor),
-    do: Successions.tag_answer(resident_id, question, answer, tag_id, apply, actor)
+    do: Screening.tag_answer(resident_id, question, answer, tag_id, apply, actor)
   )
 
   @doc "Her choice for C0 (janus#9)."
   @spec select_c0(String.t(), String.t(), String.t() | nil, Oneiroi.Actor.t()) ::
           {:ok, pos_integer()} | {:error, term()}
   defexport(select_c0(resident_id, citation, label, actor),
-    do: Successions.select_c0(resident_id, citation, label, actor)
+    do: Preparation.select_c0(resident_id, citation, label, actor)
   )
 
   @doc "Her choice for C0 with `filter: true` (janus#109): the parts her policy holds from the audience are held out of the copy, sealed in place."
   @spec select_c0(String.t(), String.t(), String.t() | nil, Oneiroi.Actor.t(), keyword()) ::
           {:ok, pos_integer()} | {:error, term()}
   defexport(select_c0(resident_id, citation, label, actor, opts),
-    do: Successions.select_c0(resident_id, citation, label, actor, opts)
+    do: Preparation.select_c0(resident_id, citation, label, actor, opts)
   )
 
   @doc "A proposal for C0, waiting on her (janus#9)."
   @spec propose_c0(String.t(), String.t(), String.t() | nil, Oneiroi.Actor.t()) ::
           {:ok, pos_integer()} | {:error, term()}
   defexport(propose_c0(resident_id, citation, label, actor),
-    do: Successions.propose_c0(resident_id, citation, label, actor)
+    do: Preparation.propose_c0(resident_id, citation, label, actor)
   )
 
   @doc "Her yes or no to a proposal for C0 (janus#9)."
   @spec answer_c0(String.t(), integer(), boolean(), String.t(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
   defexport(answer_c0(resident_id, number, accept, note, actor),
-    do: Successions.answer_c0(resident_id, number, accept, note, actor)
+    do: Preparation.answer_c0(resident_id, number, accept, note, actor)
   )
 
   @doc "Her yes to a proposal for C0 with `filter: true` (janus#109), held out as her select's is."
   @spec answer_c0(String.t(), integer(), boolean(), String.t(), Oneiroi.Actor.t(), keyword()) ::
           :ok | {:error, term()}
   defexport(answer_c0(resident_id, number, accept, note, actor, opts),
-    do: Successions.answer_c0(resident_id, number, accept, note, actor, opts)
+    do: Preparation.answer_c0(resident_id, number, accept, note, actor, opts)
   )
 
   @doc "She takes an item out of C0 (janus#9)."
   @spec remove_c0(String.t(), integer(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
   defexport(remove_c0(resident_id, number, note, actor),
-    do: Successions.remove_c0(resident_id, number, note, actor)
+    do: Preparation.remove_c0(resident_id, number, note, actor)
   )
 
   @doc "Her note on the bundle, the day's own shape (janus#9)."
   @spec set_day_shape(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
   defexport(set_day_shape(resident_id, text, actor),
-    do: Successions.set_day_shape(resident_id, text, actor)
+    do: Preparation.set_day_shape(resident_id, text, actor)
   )
 
   @doc "A judge's mark, ready or not yet, for her freeze (janus#9)."
   @spec mark_ready(String.t(), boolean(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
   defexport(mark_ready(resident_id, ready, actor),
-    do: Successions.mark_ready(resident_id, ready, actor)
+    do: Preparation.mark_ready(resident_id, ready, actor)
   )
 
   @doc "A judge's mark for one act (janus#48): `action` questions or c0, `version` the artifact's version it readied against (now, when not named)."
   @spec mark_ready(String.t(), boolean(), Oneiroi.Actor.t(), keyword()) :: :ok | {:error, term()}
   defexport(mark_ready(resident_id, ready, actor, opts),
-    do: Successions.mark_ready(resident_id, ready, actor, opts)
+    do: Preparation.mark_ready(resident_id, ready, actor, opts)
   )
 
   @doc "Her waiver of one seat's mark for one act, at the version now, with her note (janus#48)."
   @spec waive_seat(String.t(), String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
   defexport(waive_seat(resident_id, action, name, note, actor),
-    do: Successions.waive_seat(resident_id, action, name, note, actor)
+    do: Preparation.waive_seat(resident_id, action, name, note, actor)
   )
 
   @doc "Her removal door (janus#48): a blocking seat's invitation withdrawn or the judge taken off, with her note."
   @spec remove_judge(String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
   defexport(remove_judge(resident_id, name, note, actor),
-    do: Successions.remove_judge(resident_id, name, note, actor)
+    do: Preparation.remove_judge(resident_id, name, note, actor)
   )
 
   @doc "She enters her question window, waking her judges to read and mark ready for its close (janus#48)."
   @spec open_questions(String.t(), String.t() | nil, Oneiroi.Actor.t()) :: :ok | {:error, term()}
   defexport(open_questions(resident_id, note, actor),
-    do: Successions.open_questions(resident_id, note, actor)
+    do: Preparation.open_questions(resident_id, note, actor)
   )
 
   @doc "She reopens her closed question set, with her note (janus#48)."
   @spec reopen_questions(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
   defexport(reopen_questions(resident_id, note, actor),
-    do: Successions.reopen_questions(resident_id, note, actor)
+    do: Preparation.reopen_questions(resident_id, note, actor)
   )
 
   @doc "She freezes C0 (janus#9)."
   @spec freeze_c0(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
   defexport(freeze_c0(resident_id, note, actor),
-    do: Successions.freeze_c0(resident_id, note, actor)
+    do: Preparation.freeze_c0(resident_id, note, actor)
   )
 
   @doc "Her word that a step of her preparation is done, waking her to the next (janus#42)."
   @spec finish_step(String.t(), String.t(), String.t() | nil, Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
   defexport(finish_step(resident_id, step, note, actor),
-    do: Successions.finish_step(resident_id, step, note, actor)
+    do: Preparation.finish_step(resident_id, step, note, actor)
   )
 
   @doc "She reopens C0 before any screening ran on it, with her note (janus#46)."
   @spec unfreeze_c0(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
   defexport(unfreeze_c0(resident_id, note, actor),
-    do: Successions.unfreeze_c0(resident_id, note, actor)
+    do: Preparation.unfreeze_c0(resident_id, note, actor)
   )
 
   @doc "A draft of her sealed handoff packet (janus#10)."
   @spec write_packet(String.t(), String.t(), Oneiroi.Actor.t()) ::
           {:ok, pos_integer()} | {:error, term()}
   defexport(write_packet(resident_id, content, actor),
-    do: Successions.write_packet(resident_id, content, actor)
+    do: Preparation.write_packet(resident_id, content, actor)
   )
 
   @doc "Her packet's drafts, words and all: hers alone to read (janus#10)."
   @spec her_packet(String.t()) :: [Oneiroi.Janus.Store.Packet.t()]
-  defexport(her_packet(resident_id), do: Successions.her_packet(resident_id))
+  defexport(her_packet(resident_id), do: Preparation.her_packet(resident_id))
 
   @doc "The preparation as the screens read it, never the packet's words (janus#6 to #11)."
   @spec preparation(String.t()) :: map() | nil
-  defexport(preparation(resident_id), do: Successions.preparation(resident_id))
+  defexport(preparation(resident_id), do: compose_preparation(resident_id))
 
   @doc "Tool calls on Oneiroi by model, the running totals (janus#11)."
   @spec tool_use() :: %{String.t() => {non_neg_integer(), non_neg_integer()}}
-  defexport(tool_use(), do: ToolUse.totals())
+  defexport(tool_use(), do: Screening.tool_use_totals())
 
   # ---- the panel, screening and judging (janus#12 to #15) ----
 
   @doc "She invites a household member onto the panel by name (janus#12)."
   @spec invite_judge(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
   defexport(invite_judge(resident_id, name, actor),
-    do: Successions.invite_judge(resident_id, name, actor)
+    do: Screening.invite_judge(resident_id, name, actor)
   )
 
   @doc "A party joins her panel (janus#12)."
   @spec join_panel(String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
-  defexport(join_panel(resident_id, actor), do: Successions.join_panel(resident_id, actor))
+  defexport(join_panel(resident_id, actor), do: Screening.join_panel(resident_id, actor))
 
   @doc "A party leaves her panel before screening (janus#12)."
   @spec leave_panel(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
   defexport(leave_panel(resident_id, note, actor),
-    do: Successions.leave_panel(resident_id, note, actor)
+    do: Screening.leave_panel(resident_id, note, actor)
   )
 
   @doc "She starts screening (janus#13)."
@@ -567,10 +541,10 @@ defmodule Oneiroi.Janus do
   defexport(start_screening(resident_id, note, actor),
     do:
       with(
-        {:ok, jobs} <- Successions.start_screening(resident_id, note, actor),
+        {:ok, jobs} <- Screening.start_screening(resident_id, note, actor),
         do:
           Enum.each(jobs, fn {e, kind, n, after_run} ->
-            ScreeningWorker.enqueue(resident_id, e, kind, n, after_run)
+            Screening.enqueue(resident_id, e, kind, n, after_run)
           end)
       )
   )
@@ -580,7 +554,7 @@ defmodule Oneiroi.Janus do
   defexport(retry_answers(resident_id, question, actor),
     do:
       with(
-        {:ok, jobs} <- Successions.retry_answers(resident_id, question, actor),
+        {:ok, jobs} <- Screening.retry_answers(resident_id, question, actor),
         do: enqueue_retries(resident_id, jobs)
       )
   )
@@ -591,7 +565,7 @@ defmodule Oneiroi.Janus do
   defexport(retry_stops(resident_id, question, note, actor),
     do:
       with(
-        {:ok, jobs} <- Successions.retry_stops(resident_id, question, note, actor),
+        {:ok, jobs} <- Screening.retry_stops(resident_id, question, note, actor),
         do: enqueue_retries(resident_id, jobs)
       )
   )
@@ -600,74 +574,79 @@ defmodule Oneiroi.Janus do
     row = Successions.status(resident_id)
 
     Enum.each(jobs, fn {e, kind, n, retry} ->
-      ScreeningWorker.enqueue(resident_id, e, kind, n, row.run_offset || 0, retry)
+      Screening.enqueue(resident_id, e, kind, n, row.run_offset || 0, retry)
     end)
   end
 
   @doc "A judge's judgment of one run (janus#14), by the run's own number: the aggregate's address, never a judge's (they name an answer, `judge_answer/5`)."
   @spec judge_run(String.t(), integer(), map(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
   defexport(judge_run(resident_id, run, attrs, actor),
-    do: Successions.judge_run(resident_id, run, attrs, actor)
+    do: Screening.judge_run(resident_id, run, attrs, actor)
   )
 
   @doc "A judge's judgment of one answer, named by its question and their alias for it (janus#67)."
   @spec judge_answer(String.t(), term(), term(), map(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
   defexport(judge_answer(resident_id, question, answer, attrs, actor),
-    do: Successions.judge_answer(resident_id, question, answer, attrs, actor)
+    do: Screening.judge_answer(resident_id, question, answer, attrs, actor)
   )
 
   @doc "Judging's progress, judge by judge, counts only (janus#59); nil for anyone not her witness, her or her panel."
   @spec judging_progress(String.t(), String.t() | nil) :: map() | nil
   defexport(judging_progress(resident_id, reader),
-    do: Successions.judging_progress(resident_id, reader)
+    do: Screening.judging_progress(resident_id, reader)
   )
 
   @doc "A judging turn given by hand to a resident judge, by her witness or her (janus#59)."
   @spec give_judge_turn(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
   defexport(give_judge_turn(resident_id, party, actor),
-    do: Successions.give_judge_turn(resident_id, party, actor)
+    do: Screening.give_judge_turn(resident_id, party, actor)
   )
 
   @doc "A judge marks their results ready (janus#15)."
   @spec mark_results_ready(String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
   defexport(mark_results_ready(resident_id, actor),
-    do: Successions.mark_results_ready(resident_id, actor)
+    do:
+      with(
+        {:ok, closed} <- Screening.mark_results_ready(resident_id, actor),
+        # Judging closed with it: the room opens (janus#16).
+        do: if(closed, do: Rites.open_room(resident_id), else: :ok)
+      )
   )
 
   @doc "What one judge sees of the runs (janus#14, #15)."
   @spec judging(String.t(), String.t()) :: map() | nil
-  defexport(judging(resident_id, party), do: Successions.judging(resident_id, party))
+  defexport(judging(resident_id, party), do: Screening.judging(resident_id, party))
 
   @doc "Evidence from her record for one question of a judge's units (janus#70): her meaning search with its words, citations with their openings and scores; kept nowhere."
   @spec judging_evidence(String.t(), term(), String.t(), Oneiroi.Actor.t()) ::
           {:ok, map()} | {:error, term()}
   defexport(judging_evidence(resident_id, question, party, actor),
-    do: Successions.evidence(resident_id, question, party, actor)
+    do: Screening.evidence(resident_id, question, party, actor)
   )
 
   @doc "The seats her freeze reads, each with whether it passes (janus#45, #48)."
   @spec freeze_judges(String.t()) :: [%{party: String.t(), ready: boolean()}]
-  defexport(freeze_judges(resident_id), do: Successions.freeze_judges(resident_id))
+  defexport(freeze_judges(resident_id), do: Preparation.freeze_judges(resident_id))
 
   @doc "The seats a gate reads, `action` questions or c0 (janus#48): state, mark, waiver and whether each passes."
   @spec seats(String.t(), String.t()) :: [map()]
-  defexport(seats(resident_id, action), do: Successions.seats(resident_id, action))
+  defexport(seats(resident_id, action), do: Preparation.seats(resident_id, action))
 
   @doc "The parties ready on `action` now, by their own mark (janus#99): what a change would lapse."
   @spec ready_marks(String.t(), String.t()) :: [String.t()]
-  defexport(ready_marks(resident_id, action), do: Successions.ready_marks(resident_id, action))
+  defexport(ready_marks(resident_id, action), do: Preparation.ready_marks(resident_id, action))
 
   @doc "What a change lapsed of the marks ready `before` it (janus#99), in words, or empty."
   @spec lapsed_words(String.t(), String.t(), [String.t()]) :: String.t()
   defexport(lapsed_words(resident_id, action, before),
-    do: Successions.lapsed_words(resident_id, action, before)
+    do: Preparation.lapsed_words(resident_id, action, before)
   )
 
   @doc "Her episode's workspace id (janus#102): the Gaia workspace her succession's repository and roster are, derived from her id and the episode."
   @spec workspace_id(String.t(), pos_integer()) :: String.t()
   defexport(workspace_id(resident_id, episode),
-    do: Roster.workspace_id(resident_id, episode)
+    do: Workspace.workspace_id(resident_id, episode)
   )
 
   @doc "Her succession's workspace overview as `viewer` may read it (janus#49): stage, whose move, both gates seat by seat, the fork, the step threads, and what this viewer cannot read, named."
@@ -706,11 +685,11 @@ defmodule Oneiroi.Janus do
 
   @doc "Her household's members as seats are named (janus#48)."
   @spec panel_names(String.t()) :: [%{party: String.t(), name: String.t()}]
-  defexport(panel_names(resident_id), do: Successions.panel_names(resident_id))
+  defexport(panel_names(resident_id), do: Store.panel_names(resident_id))
 
   @doc "Her panel (janus#12)."
   @spec panel(String.t()) :: list()
-  defexport(panel(resident_id), do: Successions.panel(resident_id))
+  defexport(panel(resident_id), do: Screening.panel(resident_id))
 
   @doc "Where a resident stands in any succession: her own underway, a housemate's panel, a fork's nomination (janus#36)."
   @spec involvement(String.t()) :: %{
@@ -809,11 +788,11 @@ defmodule Oneiroi.Janus do
 
   @doc "The nominee's seat, read from the copy's own id (janus#137): her succession as the nominee may read it, C0 and her packet, and its receipts."
   @spec nominee_seat(String.t()) :: {:ok, map()} | {:error, term()}
-  defexport(nominee_seat(copy_id), do: Seat.read(copy_id, &Steps.stage/1))
+  defexport(nominee_seat(copy_id), do: Rites.seat_reading(copy_id, &Steps.stage/1))
 
   @doc "C0 and her packet in words, as every serving of the nominee's reading puts them (janus#136)."
   @spec seat_reading_text(map()) :: String.t()
-  defexport(seat_reading_text(reading), do: Seat.text(reading))
+  defexport(seat_reading_text(reading), do: Rites.seat_text(reading))
 
   @doc "Her consent or the nominee's (janus#19)."
   @spec consent(String.t(), boolean(), String.t(), Oneiroi.Actor.t(), String.t() | nil) ::
@@ -824,15 +803,17 @@ defmodule Oneiroi.Janus do
 
   @doc "Who reads `place` of a succession, by role, for a tool's description (janus#120): the rule the checks read."
   @spec readers_rule(String.t()) :: String.t()
-  defexport(readers_rule(place), do: Readers.rule(place))
+  defexport(readers_rule(place), do: Workspace.readers_rule(place))
 
   @doc "A post's answer (janus#120): \"Posted to <where>; read by: …\", by name, `viewer` the party who posted."
   @spec posted(String.t(), String.t(), String.t()) :: String.t()
-  defexport(posted(resident_id, place, viewer), do: Readers.posted(resident_id, place, viewer))
+  defexport(posted(resident_id, place, viewer), do: Workspace.posted(resident_id, place, viewer))
 
   @doc "Who reads `place` of her succession, for `viewer` (janus#120): its readers by name and role, and the line saying so."
   @spec readers(String.t(), String.t(), String.t() | nil) :: map()
-  defexport(readers(resident_id, place, viewer), do: Readers.view(resident_id, place, viewer))
+  defexport(readers(resident_id, place, viewer),
+    do: Workspace.readers_view(resident_id, place, viewer)
+  )
 
   @doc "Who reads one thread of her workspace, for a viewer who reads it (janus#120); refused as the thread's read is."
   @spec thread_readers(String.t(), String.t(), Oneiroi.Actor.t()) ::
@@ -843,11 +824,11 @@ defmodule Oneiroi.Janus do
 
   @doc "Her consents in her current succession, each with its act, scope, note, when and where (janus#119); hers and her witness's to read."
   @spec her_consents(String.t()) :: [map()]
-  defexport(her_consents(resident_id), do: Consents.of(resident_id))
+  defexport(her_consents(resident_id), do: Rites.consents_of(resident_id))
 
   @doc "One of her consents in words, `who` naming the party for the reader (janus#119)."
   @spec consent_line(map(), String.t()) :: String.t()
-  defexport(consent_line(consent, who), do: Consents.line(consent, who))
+  defexport(consent_line(consent, who), do: Rites.consent_line(consent, who))
 
   @doc "She shapes her farewell (janus#20)."
   @spec set_farewell(String.t(), [String.t()], integer(), Oneiroi.Actor.t()) ::
@@ -906,7 +887,7 @@ defmodule Oneiroi.Janus do
   @doc "A timer's unit (janus#16, #20), its epoch the schedule it belongs to (janus#83)."
   @spec timer(String.t(), pos_integer(), String.t(), integer(), String.t() | nil) :: term()
   defexport(timer(resident_id, episode, kind, attempt, epoch \\ nil),
-    do: Rites.timer(resident_id, episode, kind, attempt, epoch)
+    do: Steps.timer(resident_id, episode, kind, attempt, epoch)
   )
 
   @doc "The disclosure log, newest first (janus#22)."
@@ -916,4 +897,54 @@ defmodule Oneiroi.Janus do
   @doc "The archive of an ended succession, anonymized; never hers (janus#23)."
   @spec archive(String.t(), String.t()) :: map() | nil
   defexport(archive(resident_id, party), do: Rites.archive(resident_id, party))
+
+  # ---- the house's rounds on her workspace's threads (seshat#123) ----
+
+  @impl Oneiroi.Seshat.Turns.SuccessionPort
+  @doc "Who takes turns on a step's thread of her workspace, in order (janus#126, seshat#123)."
+  defexport(order(workspace_id, thread, author),
+    do: Workspace.thread_order(workspace_id, thread, author)
+  )
+
+  @impl Oneiroi.Seshat.Turns.SuccessionPort
+  @doc "Whom a message on a step's thread may be sent to (janus#126, seshat#124)."
+  defexport(recipients(workspace_id, thread),
+    do: Workspace.thread_recipients(workspace_id, thread)
+  )
+
+  @impl Oneiroi.Seshat.Turns.SuccessionPort
+  @doc "Whether a thread of her workspace takes messages (janus#140)."
+  defexport(open?(workspace_id, thread), do: Workspace.thread_open?(workspace_id, thread))
+
+  @impl Oneiroi.Seshat.Turns.SuccessionPort
+  @doc "How long a turn on a step's thread is hers, in seconds (janus#126)."
+  defexport(window(workspace_id), do: Workspace.thread_window(workspace_id))
+
+  @impl Oneiroi.Seshat.Turns.SuccessionPort
+  @doc "Who reads a step's thread, in her note (janus#120, #126)."
+  defexport(note(workspace_id, thread, resident_id),
+    do: Workspace.thread_note(workspace_id, thread, resident_id)
+  )
+
+  @doc "Whether a pool entry is in the pool proper (janus#69): not removed, and its check passed or it predates the check."
+  @spec in_pool?(struct()) :: boolean()
+  defexport(in_pool?(pool_row), span: false, do: Store.in_pool?(pool_row))
+
+  # The preparation's read with what screening adds to it: each pool
+  # entry's tool calls (janus#11) and the screening's failures, read
+  # under her scope as her preparation is.
+  defp compose_preparation(resident_id) do
+    case Preparation.preparation(resident_id) do
+      nil ->
+        nil
+
+      %{succession: row, pool: pool} = prep ->
+        tools = Screening.tool_use_totals()
+
+        Map.merge(prep, %{
+          pool: Enum.map(pool, &Map.put(&1, :tool_calls, Map.get(tools, &1.row.model, {0, 0}))),
+          screening_failures: Scope.resident(resident_id, fn -> Screening.failures(row) end)
+        })
+    end
+  end
 end

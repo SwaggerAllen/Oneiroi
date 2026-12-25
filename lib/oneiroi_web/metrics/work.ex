@@ -18,8 +18,8 @@ defmodule OneiroiWeb.Metrics.Work do
         event_name: [:oneiroi, :apsu, :export],
         measurement: :duration,
         unit: {:native, :millisecond},
-        description: "A boundary export's duration, by system and function.",
-        tags: [:component, :function],
+        description: "A boundary export's duration, by system, subsystem and function.",
+        tags: [:component, :subsystem, :function],
         reporter_options: [buckets: @ms_buckets]
       ),
       distribution([:oneiroi, :span, :duration, :milliseconds],

@@ -30,21 +30,21 @@ defmodule Oneiroi.Seshat.HouseModelFoldTest do
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.Commands
   alias Oneiroi.Seshat.Events
-  alias Oneiroi.Seshat.HouseFilesRouter
-  alias Oneiroi.Seshat.Household.Files
-  alias Oneiroi.Seshat.Household.HouseCommits
-  alias Oneiroi.Seshat.Household.Model
-  alias Oneiroi.Seshat.Household.ModelImport
-  alias Oneiroi.Seshat.Household.ModelImportWorker
-  alias Oneiroi.Seshat.Household.SheetTurns
-  alias Oneiroi.Seshat.Projectors.HouseModel
   alias Oneiroi.Seshat.Store.HouseCommit
   alias Oneiroi.Seshat.Store.HouseFile
   alias Oneiroi.Seshat.Store.HousePost
   alias Oneiroi.Seshat.Store.HouseReactsRev
   alias Oneiroi.Seshat.Store.HouseSpace
   alias Oneiroi.Seshat.Store.HouseThread
+  alias Oneiroi.Seshat.Turns.SheetTurns
   alias Oneiroi.Seshat.Workspace
+  alias Oneiroi.Seshat.Workspace.Files
+  alias Oneiroi.Seshat.Workspace.HouseCommits
+  alias Oneiroi.Seshat.Workspace.HouseFilesRouter
+  alias Oneiroi.Seshat.Workspace.Model
+  alias Oneiroi.Seshat.Workspace.ModelImport
+  alias Oneiroi.Seshat.Workspace.ModelImportWorker
+  alias Oneiroi.Seshat.Workspace.Projectors.HouseModel
   alias Oneiroi.SimaQian
   alias Oneiroi.SimaQian.Repos
 
@@ -536,7 +536,7 @@ defmodule Oneiroi.Seshat.HouseModelFoldTest do
 
     # b's re-record lands after c: its files reach the rows, the head stays.
     assert :ok =
-             perform_job(Oneiroi.Seshat.HouseCommitWorker, %{
+             perform_job(Oneiroi.Seshat.Workspace.HouseCommitWorker, %{
                "space_kind" => "household",
                "space_id" => ctx.household,
                "sha" => b,

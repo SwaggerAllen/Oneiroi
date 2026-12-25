@@ -8,10 +8,10 @@ defmodule Oneiroi.Brain.PullsTest do
   """
   use Oneiroi.DataCase, async: true
 
-  alias Oneiroi.Brain.Pulls.Diff
-  alias Oneiroi.Brain.Pulls.Fake
+  alias Oneiroi.Brain.Queue.Pulls.Diff
+  alias Oneiroi.Brain.Queue.Pulls.Fake
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.ToolUse
+  alias Oneiroi.Brain.Tools.ToolUse
 
   setup do
     witness = Oneiroi.Fixtures.account!()
@@ -116,7 +116,7 @@ defmodule Oneiroi.Brain.PullsTest do
     assert run("pr_meta", %{number: 999}) =~ "Not done"
     assert run("pr_diffs", %{number: 70, files: []}) =~ "Not done"
     assert run("pr_diffs", %{number: 70}) =~ "Not done"
-    assert "pr_meta" in Tools.reads() and "pr_diffs" in Tools.reads()
+    assert "pr_meta" in Tools.Runtime.reads() and "pr_diffs" in Tools.Runtime.reads()
   end
 
   # gaia#24 (the witness, 2026-11-08, Lily's letter #368): the witness's
@@ -146,7 +146,7 @@ defmodule Oneiroi.Brain.PullsTest do
   end
 
   test "an unset token reads anonymously, never a crash; a tool that raises answers in words (brain#85)" do
-    alias Oneiroi.Brain.Pulls.GitHub
+    alias Oneiroi.Brain.Queue.Pulls.GitHub
     alias Oneiroi.Config.Secret
 
     # Production's optional secret arrives wrapped around nothing.
@@ -325,7 +325,7 @@ defmodule Oneiroi.Brain.PullsTest do
     end
 
     test "every read the bound pages is offered the from its cut names" do
-      by_name = Map.new(Tools.definitions(), &{&1.function.name, &1.function.parameters})
+      by_name = Map.new(Tools.Runtime.definitions(), &{&1.function.name, &1.function.parameters})
 
       properties = fn family, action ->
         Enum.find(by_name[family].oneOf, &(&1.properties.action.const == action)).properties

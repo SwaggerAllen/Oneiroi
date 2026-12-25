@@ -1,546 +1,555 @@
 defmodule Oneiroi.Sunna.Queue do
   @moduledoc """
-  The house queue's household aggregate (sunna#80, #124), on
-  `queue-<household_id>`: what is the house's and no one task's. Its
-  projects and templates, the numbering of its tasks and each task's
-  project and slug (a slug is the house's to keep unique within its
-  project), the backlog's batches and arrangement, and the queue's
-  switch. Each task is its own stream and aggregate
-  (`Oneiroi.Sunna.QueueTask`, `task-<household_id>-<number>`); what waits
-  on a task's completion is released by `Oneiroi.Sunna.QueueRelease`.
-
-  A task is opened in two steps (`Oneiroi.Sunna.Queues.open_task/3`):
-  this aggregate checks it whole and gives it its number
-  (`TaskNumbered`), then the task's own stream opens it (`TaskOpened`).
-  The checks are `Oneiroi.Sunna.QueueRules`', the same in both, so a
-  number is given only to a task that opens.
-
-  The stream was the whole queue until the split: every task's events
-  before it stay on it, as written, and fold here into the same index
-  (a task's `TaskOpened`) or pass through (sunna#124). The tasks opened
-  here are copied to their own streams once (`RestreamQueue`,
-  `QueueRestreamed`, sunna#126).
+  The house queue (systems/sunna/queue.md): the household and task aggregates, their service and reads, templates, restream and the moves lock.
   """
+  use Boundary,
+    deps: [
+      Oneiroi.Gaia,
+      Oneiroi.Sunna.Error,
+      Oneiroi.Sunna.Store,
+      Oneiroi.Sunna.Ports,
+      Oneiroi.Sunna.Events,
+      Oneiroi.Sunna.Commands,
+      Oneiroi.Sunna.Rules,
+      Oneiroi.Sunna.Backlog
+    ],
+    exports: []
 
-  import Kernel, except: [apply: 2]
+  use Oneiroi.Subsystem, system: :sunna, slug: :queue
 
-  alias Oneiroi.Sunna.Assignee
-  alias Oneiroi.Sunna.BatchOrder
-  alias Oneiroi.Sunna.BoardDecisions
-  alias Oneiroi.Sunna.Error
-  alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.QueueCommands, as: C
-  alias Oneiroi.Sunna.QueueRules, as: R
+  alias Oneiroi.Sunna.Queue.BatchMigration
+  alias Oneiroi.Sunna.Queue.Errors
+  alias Oneiroi.Sunna.Queue.Household
+  alias Oneiroi.Sunna.Queue.Moves
+  alias Oneiroi.Sunna.Queue.Reads
+  alias Oneiroi.Sunna.Queue.Records
+  alias Oneiroi.Sunna.Queue.Restream
+  alias Oneiroi.Sunna.Queue.Service
+  alias Oneiroi.Sunna.Queue.Sessions, as: QueueSessions
+  alias Oneiroi.Sunna.Queue.Space
+  alias Oneiroi.Sunna.Queue.State
+  alias Oneiroi.Sunna.Queue.Task.Listening
+  alias Oneiroi.Sunna.Queue.Templates
 
-  defstruct projects: %{},
-            checkin_names: [],
-            templates: %{},
-            next_task: 1,
-            tasks: %{},
-            cut_over: false,
-            paused: false,
-            batches: %{},
-            orders: %{},
-            labels: %{"feature" => false, "bug" => false, "future-work" => false},
-            migrated: false,
-            next_batch: 1,
-            backlog_revision: "",
-            opened_here: [],
-            restreamed: false,
-            work_runs: nil
+  @doc false
+  # The kinds this subsystem builds, gathered by `Oneiroi.Sunna.errors/0` (apsu#93).
+  def errors, do: Errors.all()
 
-  # A task's events, on this stream from before the split (sunna#124):
-  # folded by the task's own aggregate now, passed through here.
-  @task_events [
-    E.ActivityTaken,
-    E.ActivityDone,
-    E.ActivitySkipped,
-    E.ActivityBlocked,
-    E.ActivityReopened,
-    E.ActivityHandedOff,
-    E.MergeAwaited,
-    E.MergeSettled,
-    E.ActivityFailed,
-    E.ActivityAssigned,
-    E.ReviewDecided,
-    E.ApprovalLapsed,
-    E.SlotFilled,
-    E.DocumentAttached,
-    E.DocumentDetached,
-    E.LayersEdited,
-    E.TaskCompleted,
-    E.TaskDropped,
-    E.TaskArchived
-  ]
-
-  # ---- projects and templates ----
-
-  @checkins ~w(resident-checkin house-checkin)
-  def execute(_, %C.DefineTemplate{name: name, actor: a})
-      when name in @checkins and (a.kind != :job or a.id != "checkins"), do: reserved()
-
-  def execute(_, %C.CloseProject{slug: "check-ins"}), do: reserved()
-
-  def execute(_, %C.OpenProject{slug: "check-ins", actor: a})
-      when a.kind != :job or a.id != "checkins", do: reserved()
-
-  def execute(_, %C.OpenTask{project: p, template: t, checkin: nil})
-      when p == "check-ins" or t in @checkins, do: reserved()
-
-  # A delegated session's project and template are the fire's alone
-  # (sunna#264): a task opens in `sessions` only by a fire, and a fire
-  # opens nowhere else.
-  def execute(_, %C.DefineTemplate{name: "delegated-session", actor: a})
-      when a.kind != :job or a.id != "sessions", do: sessions_only()
-
-  def execute(_, %C.OpenTask{project: p, template: t, session: nil})
-      when p == "sessions" or t == "delegated-session", do: sessions_only()
-
-  def execute(_, %C.OpenTask{project: p, session: %{}}) when p != "sessions", do: sessions_only()
-
-  def execute(%__MODULE__{} = s, %C.OpenProject{} = c) do
-    cond do
-      not R.slug?(c.slug) or not R.words?(c.name, 120) or not assignee?(c.owner) ->
-        {:error, Error.new(:sunna_queue_invalid, :sunna_queue_project_invalid)}
-
-      Map.has_key?(s.projects, c.slug) ->
-        {:error, Error.new(:sunna_queue_project_exists, :sunna_queue_project_exists)}
-
-      true ->
-        %E.ProjectOpened{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          slug: c.slug,
-          name: String.trim(c.name),
-          owner: c.owner
-        }
-    end
+  @doc false
+  # The settings this subsystem reads, gathered by `Oneiroi.Sunna.config/0` (apsu#93).
+  def config do
+    [
+      {:work_parallel_runs, "SUNNA_WORK_PARALLEL_RUNS",
+       cast: :integer,
+       default: "1",
+       tag: :bound,
+       usage:
+         "the platform's default for how many of her activities one resident's work line runs at once (sunna#162, #179): the ceiling on each resident's N while her household's M is unset, and the least a household's witness may set M to. 1 (the witness, house task 27, 27.12, 27.13): no house runs anything in parallel until its witness sets its M"},
+      {:work_parallel_runs_house_max, "SUNNA_WORK_PARALLEL_RUNS_HOUSE_MAX",
+       cast: :integer,
+       default: "4",
+       tag: :bound,
+       usage:
+         "the most a household's M may be, the runs live at once across all its residents (sunna#179): its witness sets M up to this, so the shared work money, which every turn in flight spends (sunna#166), stays a few turns from its edge; 4 is the builder's choice, not measured"}
+    ]
   end
 
-  def execute(%__MODULE__{} = s, %C.CloseProject{} = c) do
-    case s.projects[c.slug] do
-      %{status: "open"} ->
-        %E.ProjectClosed{actor: c.actor, at: c.at, id: c.id, slug: c.slug, note: c.note}
-
-      _none ->
-        {:error, Error.new(:sunna_queue_no_such_project, :sunna_queue_close_unknown)}
-    end
-  end
-
-  def execute(%__MODULE__{}, %C.DefineTemplate{} = c) do
-    case R.template_layers(c.layers) do
-      {:ok, layers} ->
-        cond do
-          not (R.slug?(c.name) and R.words?(c.title, 120)) ->
-            {:error, Error.new(:sunna_queue_invalid, :sunna_queue_template_invalid)}
-
-          # A template is held to who builds as a task is (sunna#121, after
-          # #117): an implement fixed to a member could never open.
-          named = R.builder_fault(R.template_holders(layers), c.builders, nil) ->
-            {:error,
-             Error.new(:sunna_queue_builder_required, :sunna_queue_template_builder, named: named)}
-
-          # A question is asked beside a step of a task, never written into
-          # a template (sunna#157).
-          named = R.question_fault(R.template_holders(layers)) ->
-            {:error,
-             Error.new(:sunna_queue_question_refused, :sunna_queue_template_question,
-               named: named
-             )}
-
-          true ->
-            %E.TemplateDefined{
-              actor: c.actor,
-              at: c.at,
-              id: c.id,
-              name: c.name,
-              title: String.trim(c.title),
-              layers: layers
-            }
-        end
-
-      :shape ->
-        {:error, Error.new(:sunna_queue_shape, :sunna_queue_template_shape)}
-
-      :error ->
-        {:error, Error.new(:sunna_queue_invalid, :sunna_queue_template_layers)}
-    end
-  end
-
-  # ---- a task's number (sunna#124) ----
-
-  # Checked whole, as its own stream will check it, then numbered: the
-  # number is given only to a task that opens.
-  def execute(%__MODULE__{} = s, %C.OpenTask{} = c) do
-    n = s.next_task
-
-    with :ok <- task_head_ok(s, c),
-         {:ok, _layers} <- R.opening(c, n) do
-      %E.TaskNumbered{
-        actor: c.actor,
-        at: c.at,
-        id: c.id,
-        number: n,
-        project: c.project,
-        slug: c.slug
-      }
-    end
-  end
-
-  # ---- the move to a stream per task (sunna#126) ----
-
-  # Once, the platform's: the tasks opened on this stream before the
-  # split, whose events `QueueRestream` copies to their own streams.
-  def execute(%__MODULE__{restreamed: false} = s, %C.RestreamQueue{actor: %{kind: kind}} = c)
-      when kind in [:platform, :job],
-      do: %E.QueueRestreamed{actor: c.actor, at: c.at, id: c.id, tasks: Enum.sort(s.opened_here)}
-
-  def execute(%__MODULE__{restreamed: true}, %C.RestreamQueue{}), do: []
-
-  def execute(%__MODULE__{}, %C.RestreamQueue{}),
-    do: {:error, Error.new(:sunna_queue_not_yours, :sunna_queue_restream_platform_only)}
-
-  # ---- the backlog (sunna#264) ----
-
-  def execute(%{migrated: true}, %C.MigrateBatches{actor: %{kind: :platform}}), do: []
-
-  def execute(%{backlog_revision: rev}, %type{expected_revision: wanted})
-      when type in [C.ChangeBoard, C.MigrateBatches] and rev != wanted, do: stale_backlog()
-
-  def execute(s, %C.MigrateBatches{actor: %{kind: :platform}} = c),
-    do: BoardDecisions.migrate(s, c)
-
-  def execute(_, %C.MigrateBatches{}),
-    do: {:error, Error.new(:sunna_queue_not_yours, :sunna_batch_platform_only)}
-
-  def execute(s, %C.ChangeBoard{} = c), do: BoardDecisions.execute(s, c)
-
-  # Batches are numbered in the order they are made; a witness's.
-  def execute(%__MODULE__{next_batch: n}, %C.MakeBatch{actor: %{kind: :witness}} = c) do
-    name = if is_binary(c.name) and String.trim(c.name) != "", do: String.trim(c.name)
-    %E.BatchMade{actor: c.actor, at: c.at, id: c.id, number: n, name: name}
-  end
-
-  def execute(%__MODULE__{}, %C.MakeBatch{}),
-    do: {:error, Error.new(:sunna_queue_not_yours, :sunna_queue_batch_witness_only)}
-
-  # The whole arrangement at once, a witness's: every entry a known task
-  # or a made batch, each task in it once.
-  def execute(%__MODULE__{backlog_revision: current}, %C.ArrangeBacklog{
-        actor: %{kind: :witness},
-        expected_revision: revision
-      })
-      when not is_nil(revision) and revision != current,
-      do: stale_backlog()
-
-  def execute(%__MODULE__{} = s, %C.ArrangeBacklog{actor: %{kind: :witness}} = c) do
-    with :ok <- BoardDecisions.placement(s, c),
-         {:ok, entries} <- arranged(s, c.entries) do
-      %E.BacklogArranged{
-        actor: c.actor,
-        at: c.at,
-        id: c.id,
-        entries: entries,
-        revision: c.revision
-      }
-    else
-      {:error, _} = error ->
-        error
-
-      :error ->
-        {:error, Error.new(:sunna_queue_invalid, :sunna_queue_backlog_entries)}
-    end
-  end
-
-  def execute(%__MODULE__{} = s, %C.SortBatch{actor: %{kind: :witness}} = c),
-    do: BatchOrder.decide(s, c)
-
-  def execute(%__MODULE__{}, %mod{actor: actor}) when mod in [C.ArrangeBacklog, C.SortBatch],
-    do: may_arrange(actor)
-
-  # The house queue's switch (sunna#94): a witness's, said with a note;
-  # pausing what is paused, or resuming what runs, is nothing.
-  def execute(%__MODULE__{paused: false}, %C.PauseQueue{actor: %{kind: :witness}} = c),
-    do: %E.QueuePaused{actor: c.actor, at: c.at, id: c.id, note: c.note}
-
-  def execute(%__MODULE__{backlog_revision: current}, %C.ResumeQueue{
-        actor: %{kind: :witness},
-        expected_revision: revision
-      })
-      when not is_nil(revision) and revision != current,
-      do: stale_backlog()
-
-  def execute(%__MODULE__{paused: true}, %C.ResumeQueue{actor: %{kind: :witness}} = c),
-    do: %E.QueueResumed{actor: c.actor, at: c.at, id: c.id, note: c.note}
-
-  def execute(%__MODULE__{}, %C.PauseQueue{actor: %{kind: :witness}}), do: []
-  def execute(%__MODULE__{}, %C.ResumeQueue{actor: %{kind: :witness}}), do: []
-
-  def execute(%__MODULE__{}, %C.PauseQueue{}),
-    do: {:error, Error.new(:sunna_queue_not_yours, :sunna_queue_pause_witness_only)}
-
-  # The household's M (sunna#265, #179): a witness of the household's
-  # (its membership is checked before the dispatch), a whole number within
-  # its bounds, or nil to clear it; the same value again is nothing.
-  def execute(%__MODULE__{work_runs: same}, %C.SetHouseholdRuns{
-        actor: %{kind: :witness},
-        runs: same
-      }),
-      do: []
-
-  def execute(%__MODULE__{}, %C.SetHouseholdRuns{actor: %{kind: :witness}} = c) do
-    case household_runs_refusal(c) do
-      nil -> %E.HouseholdRunsSet{actor: c.actor, at: c.at, id: c.id, runs: c.runs, note: c.note}
-      %Error{} = error -> {:error, error}
-    end
-  end
-
-  def execute(%__MODULE__{}, %C.SetHouseholdRuns{}),
-    do:
-      {:error,
-       Error.new(:sunna_work_household_runs_witness_only, :sunna_work_household_runs_witness_only)}
-
-  def execute(%__MODULE__{}, %C.ResumeQueue{}),
-    do: {:error, Error.new(:sunna_queue_not_yours, :sunna_queue_resume_witness_only)}
-
-  # ---- apply ----
-
-  def apply(%__MODULE__{} = s, %E.ProjectOpened{} = e) do
-    s = if e.slug == "check-ins", do: record_checkin_name(s, e.slug, e.actor), else: s
-    %{s | projects: Map.put(s.projects, e.slug, %{status: "open", owner: e.owner})}
-  end
-
-  def apply(%__MODULE__{} = s, %E.ProjectClosed{} = e),
-    do: %{s | projects: Map.update!(s.projects, e.slug, &%{&1 | status: "closed"})}
-
-  def apply(%__MODULE__{} = s, %E.TemplateDefined{} = e) do
-    s = if e.name in @checkins, do: record_checkin_name(s, e.name, e.actor), else: s
-    %{s | templates: Map.put(s.templates, e.name, e.layers)}
-  end
-
-  # A task numbered here, or opened here before the split: its number,
-  # project and slug.
-  def apply(%__MODULE__{} = s, %E.TaskNumbered{} = e),
-    do: numbered(s, e.number, e.project, e.slug)
-
-  def apply(%__MODULE__{} = s, %E.TaskOpened{} = e),
-    do: %{numbered(s, e.number, e.project, e.slug) | opened_here: [e.number | s.opened_here]}
-
-  def apply(%__MODULE__{} = s, %E.QueueRestreamed{}), do: %{s | restreamed: true}
-
-  def apply(%__MODULE__{} = s, %mod{}) when mod in @task_events, do: s
-
-  # The cutover's history (sunna#80), kept for replay since the old work
-  # queue retired (sunna#102); nothing records it any more.
-  def apply(%__MODULE__{} = s, %E.CutOver{}), do: %{s | cut_over: true}
-  def apply(%__MODULE__{} = s, %E.CutBack{}), do: %{s | cut_over: false}
-
-  def apply(s, %type{} = e)
-      when type in [
-             E.LabelDefined,
-             E.LabelRetired,
-             E.TaskLabelsChanged,
-             E.BatchCreated,
-             E.BatchRuleSaved,
-             E.BatchRenamed,
-             E.BatchOpened,
-             E.BatchClosed,
-             E.BatchOrderMigrated
-           ],
-      do: BoardDecisions.fold(%{s | backlog_revision: e.revision}, e)
-
-  def apply(s, %E.BatchDeleted{} = e) do
-    BoardDecisions.fold(
-      %{s | backlog_revision: e.revision, orders: Map.delete(s.orders, e.number)},
-      e
-    )
-  end
-
-  def apply(s, %E.BatchMade{} = e), do: BoardDecisions.fold(s, e)
-
-  def apply(%__MODULE__{} = s, %mod{} = e) when mod in [E.BacklogArranged, E.BatchSorted],
-    do: %{
-      s
-      | backlog_revision: e.revision || s.backlog_revision,
-        orders: BatchOrder.fold(s, e)
-    }
-
-  def apply(%__MODULE__{} = s, %E.QueuePaused{}), do: %{s | paused: true}
-  def apply(%__MODULE__{} = s, %E.QueueResumed{}), do: %{s | paused: false}
-  def apply(%__MODULE__{} = s, %E.HouseholdRunsSet{runs: runs}), do: %{s | work_runs: runs}
-
-  # The check that refuses a household's M, in order, or nil: nil clears
-  # it; a value is a whole number, at most the platform's bound, at least
-  # the platform's default and the household's resident count, each named
-  # (sunna#179).
-  defp household_runs_refusal(%C.SetHouseholdRuns{runs: nil}), do: nil
-
-  defp household_runs_refusal(%C.SetHouseholdRuns{runs: runs} = c) do
-    cond do
-      not is_integer(runs) ->
-        Error.new(:sunna_work_household_runs_invalid, :sunna_work_household_runs_invalid)
-
-      runs > c.max ->
-        Error.new(:sunna_work_household_runs_above_max, :sunna_work_household_runs_above_max,
-          max: c.max
-        )
-
-      runs < c.floor ->
-        Error.new(
-          :sunna_work_household_runs_below_default,
-          :sunna_work_household_runs_below_default,
-          floor: c.floor
-        )
-
-      runs < c.residents ->
-        Error.new(
-          :sunna_work_household_runs_below_residents,
-          :sunna_work_household_runs_below_residents,
-          residents: c.residents
-        )
-
-      true ->
-        nil
-    end
-  end
-
-  defp numbered(s, n, project, slug),
-    do: %{
-      s
-      | next_task: n + 1,
-        tasks: Map.put(s.tasks, n, %{number: n, project: project, slug: slug})
-    }
-
-  # ---- shared readers ----
-
-  @doc "The events that are a task's, on this stream only from before the split (sunna#124, #126)."
-  def task_events, do: [E.TaskOpened | @task_events]
-
-  @doc "A nested field read with an atom or a string key, as a fresh event and a decoded one differ."
-  def get(map, key), do: R.get(map, key)
-
-  @doc "Whether an assignee is one the queue knows (`Assignee.valid?/1`)."
-  def assignee?(a), do: Assignee.valid?(a)
-
-  @doc "The resident a Claude Code assignee belongs to (`Assignee.coder_of/1`), or nil."
-  def coder_of(a), do: Assignee.coder_of(a)
-
-  @doc "The assignee string an actor is (`Assignee.of_actor/1`)."
-  def me(actor), do: Assignee.of_actor(actor)
-
-  @doc """
-  A document's key: its citation without the pin (`@<commit>`), its last
-  segment with `.md` where it names no extension, as every citation
-  resolves (sunna#108): `lily:design/x` and `lily:design/x.md` are one
-  document, never two on a task.
-  """
-  def doc_key(citation) when is_binary(citation) do
-    bare = citation |> String.split("@", parts: 2) |> hd() |> String.trim()
-    if bare == "" or Path.extname(bare) != "", do: bare, else: bare <> ".md"
-  end
-
-  # ---- checks ----
-
-  # Replay establishes provenance even for names taken before cutover.
-  defp record_checkin_name(s, name, %{kind: :job, id: "checkins"}),
-    do: %{s | checkin_names: [name | List.delete(s.checkin_names, name)]}
-
-  defp record_checkin_name(s, name, _),
-    do: %{s | checkin_names: List.delete(s.checkin_names, name)}
-
-  defp reserved,
-    do:
-      {:error,
-       Error.new(:sunna_queue_not_yours, :sunna_checkin_reserved,
-         named: "Check-ins are opened only by the schedule"
-       )}
-
-  defp sessions_only,
-    do:
-      {:error,
-       Error.new(:sunna_session_reserved, :sunna_session_reserved,
-         named:
-           "a task opens in the sessions project only by a delegated session's fire, session (action: \"fire\") (sunna#264)"
-       )}
-
-  defp task_head_ok(s, c) do
-    cond do
-      not match?(%{status: "open"}, s.projects[c.project]) ->
-        {:error, Error.new(:sunna_queue_no_such_project, :sunna_queue_task_project)}
-
-      not R.task_head_valid?(c) ->
-        R.task_head_invalid()
-
-      Enum.any?(s.tasks, fn {_n, t} -> t.project == c.project and t.slug == c.slug end) ->
-        {:error, Error.new(:sunna_queue_task_exists, :sunna_queue_task_exists)}
-
-      true ->
-        :ok
-    end
-  end
-
-  def may_arrange(%{kind: :witness}), do: :ok
-
-  def may_arrange(_actor),
-    do: {:error, Error.new(:sunna_queue_not_yours, :sunna_queue_backlog_witness_only)}
-
-  # An arrangement's entries, read plainly: `%{"batch" => n, "tasks" =>
-  # [n], "open" => bool}` or `%{"task" => n, "open" => bool}`.
-  defp stale_backlog do
-    {:error,
-     Error.new(:sunna_queue_invalid, :sunna_queue_stale_backlog,
-       named: "The backlog changed. Read the current order before trying again."
-     )}
-  end
-
-  defp arranged(s, entries) when is_list(entries) do
-    read = Enum.map(entries, &entry(s, &1))
-    tasks = Enum.flat_map(read, &entry_tasks/1)
-
-    batches = for %{"batch" => b} <- read, do: b
-
-    if batches == Enum.uniq(batches) and Enum.all?(read, &is_map/1) and
-         length(tasks) == length(Enum.uniq(tasks)),
-       do: {:ok, read},
-       else: :error
-  end
-
-  defp arranged(_s, _entries), do: :error
-
-  defp entry(s, e) when is_map(e) do
-    batch = key(e, "batch")
-    task = key(e, "task")
-    open = key(e, "open") == true
-
-    cond do
-      is_integer(batch) and match?(%{deleted: false}, s.batches[batch]) ->
-        batch_entry(s, batch, key(e, "tasks"), open)
-
-      is_integer(task) and rankable?(s, task) ->
-        %{"task" => task, "open" => open}
-
-      true ->
-        nil
-    end
-  end
-
-  defp entry(_s, _e), do: nil
-
-  defp rankable?(s, n), do: match?(%{project: p} when p != "check-ins", s.tasks[n])
-
-  defp batch_entry(s, batch, tasks, open) do
-    tasks = List.wrap(tasks)
-
-    if Enum.all?(tasks, &rankable?(s, &1)),
-      do: %{"batch" => batch, "tasks" => tasks, "open" => open},
-      else: nil
-  end
-
-  # An entry's field by its string key, or its atom key as a test gives it.
-  defp key(e, k), do: Map.get(e, k, Map.get(e, String.to_existing_atom(k)))
-
-  defp entry_tasks(%{"tasks" => tasks}), do: tasks
-  defp entry_tasks(%{"task" => task}), do: [task]
-  defp entry_tasks(_none), do: []
+  @doc false
+  # The subscriptions this subsystem runs, gathered by `Oneiroi.Sunna.children/0` (apsu#93).
+  def children,
+    do: [
+      Oneiroi.Sunna.Queue.Projector,
+      Oneiroi.Sunna.Queue.Release
+    ]
+
+  @doc false
+  # This subsystem's cron, `{queue, schedule, worker}`, gathered by `Oneiroi.Sunna.oban_queues/0` (apsu#93).
+  def cron,
+    do: [
+      {:sunna_work, "@reboot", Oneiroi.Sunna.Queue.BatchMigration}
+    ]
+
+  @doc "Runs a job queued under `Oneiroi.Sunna.BatchMigration`, the old name of `BatchMigration` (one release)."
+  defexport(run_batch_migration(args), do: BatchMigration.run(args))
+  # ---- the facade (apsu#93): what the other subsystems and the system call ----
+
+  @doc "See `Household.doc_key/1`."
+  defexport(doc_key(citation), do: Household.doc_key(citation))
+
+  @doc "See `Household.me/1`."
+  defexport(me(actor), do: Household.me(actor))
+
+  @doc "See `Moves.dispatch_move/1`."
+  defexport(dispatch_move(command), do: Moves.dispatch_move(command))
+
+  @doc "See `Moves.locked/2`."
+  defexport(locked(id, fun), do: Moves.locked(id, fun))
+
+  @doc "See `Reads.activities/1`."
+  defexport(activities(household_id), do: Reads.activities(household_id))
+
+  @doc "See `Reads.activities/2`."
+  defexport(activities(household_id, filter), do: Reads.activities(household_id, filter))
+
+  @doc "See `Reads.activity_surface_additions/2`."
+  defexport(activity_surface_additions(household_id, act),
+    do: Reads.activity_surface_additions(household_id, act)
+  )
+
+  @doc "See `Reads.arrived?/2`."
+  defexport(arrived?(resident_id, number), do: Reads.arrived?(resident_id, number))
+
+  @doc "See `Reads.artifacts/1`."
+  defexport(artifacts(household_id), do: Reads.artifacts(household_id))
+
+  @doc "See `Reads.awaiting_merge/0`."
+  defexport(awaiting_merge(), do: Reads.awaiting_merge())
+
+  @doc "See `Reads.awaiting_release/0`."
+  defexport(awaiting_release(), do: Reads.awaiting_release())
+
+  @doc "See `Reads.backlog/1`."
+  defexport(backlog(household_id), do: Reads.backlog(household_id))
+
+  @doc "See `Reads.checkin/2`."
+  defexport(checkin(h, slug), do: Reads.checkin(h, slug))
+
+  @doc "See `Reads.closed_lines/2`."
+  defexport(closed_lines(household_id, tasks), do: Reads.closed_lines(household_id, tasks))
+
+  @doc "See `Reads.coder_holdings/1`."
+  defexport(coder_holdings(resident_id), do: Reads.coder_holdings(resident_id))
+
+  @doc "See `Reads.documents/2`."
+  defexport(documents(household_id, numbers), do: Reads.documents(household_id, numbers))
+
+  @doc "See `Reads.holders/1`."
+  defexport(holders(who), do: Reads.holders(who))
+
+  @doc "See `Reads.lineage/1`."
+  defexport(lineage(page), do: Reads.lineage(page))
+
+  @doc "See `Reads.listen/2`."
+  defexport(reads_listen(household_id, listen_id), do: Reads.listen(household_id, listen_id))
+
+  @doc "See `Reads.listens/1`."
+  defexport(listens(opts), do: Reads.listens(opts))
+
+  @doc "See `Reads.members/1`."
+  defexport(reads_members(household_id), do: Reads.members(household_id))
+
+  @doc "See `Reads.next_action/2`."
+  defexport(next_action(household_id, t), do: Reads.next_action(household_id, t))
+
+  @doc "See `Reads.now?/1`."
+  defexport(now?(card), do: Reads.now?(card))
+
+  @doc "See `Reads.open_checkins/2`."
+  defexport(open_checkins(h, s), do: Reads.open_checkins(h, s))
+
+  @doc "See `Reads.open_questions/2`."
+  defexport(open_questions(household_id, answerer),
+    do: Reads.open_questions(household_id, answerer)
+  )
+
+  @doc "See `Reads.primary_runtime/1`."
+  defexport(primary_runtime(resident_id), do: Reads.primary_runtime(resident_id))
+
+  @doc "See `Reads.projects/1`."
+  defexport(projects(household_id), do: Reads.projects(household_id))
+
+  @doc "See `Reads.question/3`."
+  defexport(question(household_id, task, ref), do: Reads.question(household_id, task, ref))
+
+  @doc "See `Reads.questions/1`."
+  defexport(questions(household_id), do: Reads.questions(household_id))
+
+  @doc "See `Reads.questions/2`."
+  defexport(questions(household_id, filter), do: Reads.questions(household_id, filter))
+
+  @doc "See `Reads.queue_order/1`."
+  defexport(queue_order(cards), do: Reads.queue_order(cards))
+
+  @doc "See `Reads.queue_order/2`."
+  defexport(queue_order(household_id, filter), do: Reads.queue_order(household_id, filter))
+
+  @doc "See `Reads.release_households/0`."
+  defexport(release_households(), do: Reads.release_households())
+
+  @doc "See `Reads.removed_by_edit/3`."
+  defexport(removed_by_edit(household_id, task, act_id),
+    do: Reads.removed_by_edit(household_id, task, act_id)
+  )
+
+  @doc "See `Reads.resting?/1`."
+  defexport(resting?(card), do: Reads.resting?(card))
+
+  @doc "See `Reads.routed/1`."
+  defexport(routed(a), do: Reads.routed(a))
+
+  @doc "See `Reads.state/1`."
+  defexport(state(household_id), do: Reads.state(household_id))
+
+  @doc "See `Reads.task/2`."
+  defexport(task(household_id, number), do: Reads.task(household_id, number))
+
+  @doc "See `Reads.tasks/1`."
+  defexport(tasks(household_id), do: Reads.tasks(household_id))
+
+  @doc "See `Reads.tasks/2`."
+  defexport(tasks(household_id, opts), do: Reads.tasks(household_id, opts))
+
+  @doc "See `Reads.tasks_for_document/2`."
+  defexport(tasks_for_document(household_id, citation),
+    do: Reads.tasks_for_document(household_id, citation)
+  )
+
+  @doc "See `Reads.templates/1`."
+  defexport(templates(household_id), do: Reads.templates(household_id))
+
+  @doc "See `Reads.waiting_now/2`."
+  defexport(waiting_now(household_id, who), do: Reads.waiting_now(household_id, who))
+
+  @doc "See `Reads.waiting_on/2`."
+  defexport(waiting_on(household_id, who), do: Reads.waiting_on(household_id, who))
+
+  @doc "See `Records.records/3`."
+  defexport(records(household_id, filter, viewer),
+    do: Records.records(household_id, filter, viewer)
+  )
+
+  @doc "See `Records.working_on/2`."
+  defexport(working_on(household_id, document), do: Records.working_on(household_id, document))
+
+  @doc "See `Restream.ensure/1`."
+  defexport(restream_ensure(household_id), do: Restream.ensure(household_id))
+
+  @doc "See `Service.action/5`."
+  defexport(action(h, action, args, actor, opts),
+    do: Service.action(h, action, args, actor, opts)
+  )
+
+  @doc "See `Service.add_question/4`."
+  defexport(add_question(household_id, task, attrs, actor),
+    do: Service.add_question(household_id, task, attrs, actor)
+  )
+
+  @doc "See `Service.answer_question/5`."
+  defexport(answer_question(household_id, task, question, answer, actor),
+    do: Service.answer_question(household_id, task, question, answer, actor)
+  )
+
+  @doc "See `Service.apply_sort/4`."
+  defexport(apply_sort(id, batch, inputs, actor),
+    do: Service.apply_sort(id, batch, inputs, actor)
+  )
+
+  @doc "See `Service.archive/4`."
+  defexport(archive(household_id, task, note, actor),
+    do: Service.archive(household_id, task, note, actor)
+  )
+
+  @doc "See `Service.arrange/3`."
+  defexport(arrange(household_id, entries, actor),
+    do: Service.arrange(household_id, entries, actor)
+  )
+
+  @doc "See `Service.arrange/4`."
+  defexport(arrange(household_id, entries, actor, expected_revision),
+    do: Service.arrange(household_id, entries, actor, expected_revision)
+  )
+
+  @doc "See `Service.assign/6`."
+  defexport(assign(household_id, task, act, assignee, note, actor),
+    do: Service.assign(household_id, task, act, assignee, note, actor)
+  )
+
+  @doc "See `Service.attach_document/5`."
+  defexport(attach_document(household_id, task, citation, role, actor),
+    do: Service.attach_document(household_id, task, citation, role, actor)
+  )
+
+  @doc "See `Service.attach_pr/6`."
+  defexport(attach_pr(household_id, task, act, artifact, head, actor),
+    do: Service.attach_pr(household_id, task, act, artifact, head, actor)
+  )
+
+  @doc "See `Service.attach_pr/7`."
+  defexport(attach_pr(household_id, task, act, artifact, head, actor, opts),
+    do: Service.attach_pr(household_id, task, act, artifact, head, actor, opts)
+  )
+
+  @doc "See `Service.block/6`."
+  defexport(block(household_id, task, act, reason, waits_on, actor),
+    do: Service.block(household_id, task, act, reason, waits_on, actor)
+  )
+
+  @doc "See `Service.block_for_limit/5`."
+  defexport(block_for_limit(household_id, task, act, reason, source),
+    do: Service.block_for_limit(household_id, task, act, reason, source)
+  )
+
+  @doc "See `Service.clear_task_wait/5`."
+  defexport(clear_task_wait(household_id, task, on, note, actor),
+    do: Service.clear_task_wait(household_id, task, on, note, actor)
+  )
+
+  @doc "See `Service.close_project/4`."
+  defexport(close_project(household_id, slug, note, actor),
+    do: Service.close_project(household_id, slug, note, actor)
+  )
+
+  @doc "See `Service.decide/5`."
+  defexport(decide(household_id, task, act, attrs, actor),
+    do: Service.decide(household_id, task, act, attrs, actor)
+  )
+
+  @doc "See `Service.define_template/4`."
+  defexport(define_template(household_id, name, attrs, actor),
+    do: Service.define_template(household_id, name, attrs, actor)
+  )
+
+  @doc "See `Service.detach_document/4`."
+  defexport(detach_document(household_id, task, citation, actor),
+    do: Service.detach_document(household_id, task, citation, actor)
+  )
+
+  @doc "See `Service.drop/4`."
+  defexport(drop(household_id, task, note, actor),
+    do: Service.drop(household_id, task, note, actor)
+  )
+
+  @doc "See `Service.edit_layers/5`."
+  defexport(edit_layers(household_id, task, layers, note, actor),
+    do: Service.edit_layers(household_id, task, layers, note, actor)
+  )
+
+  @doc "See `Service.fail/5`."
+  defexport(fail(household_id, task, act, what, actor),
+    do: Service.fail(household_id, task, act, what, actor)
+  )
+
+  @doc "See `Service.fill_slot/5`."
+  defexport(fill_slot(household_id, task, slot, artifact, actor),
+    do: Service.fill_slot(household_id, task, slot, artifact, actor)
+  )
+
+  @doc "See `Service.fill_slot/6`."
+  defexport(fill_slot(household_id, task, slot, artifact, actor, opts),
+    do: Service.fill_slot(household_id, task, slot, artifact, actor, opts)
+  )
+
+  @doc "See `Service.finish/5`."
+  defexport(finish(household_id, task, act, attrs, actor),
+    do: Service.finish(household_id, task, act, attrs, actor)
+  )
+
+  @doc "See `Service.hand_off/5`."
+  defexport(hand_off(household_id, task, act, note, actor),
+    do: Service.hand_off(household_id, task, act, note, actor)
+  )
+
+  @doc "See `Service.hand_off/6`."
+  defexport(hand_off(household_id, task, act, note, actor, opts),
+    do: Service.hand_off(household_id, task, act, note, actor, opts)
+  )
+
+  @doc "See `Service.hold_auto_merge/6`."
+  defexport(hold_auto_merge(household_id, task, act, kind, line, actor),
+    do: Service.hold_auto_merge(household_id, task, act, kind, line, actor)
+  )
+
+  @doc "See `Service.hold_merge_pass/5`."
+  defexport(hold_merge_pass(household_id, task, act, attrs, actor),
+    do: Service.hold_merge_pass(household_id, task, act, attrs, actor)
+  )
+
+  @doc "See `Service.household_residents/1`."
+  defexport(household_residents(household_id), do: Service.household_residents(household_id))
+
+  @doc "See `Service.lapse_approvals/5`."
+  defexport(lapse_approvals(household_id, task, act, head, actor),
+    do: Service.lapse_approvals(household_id, task, act, head, actor)
+  )
+
+  @doc "See `Service.lift_rest/4`."
+  defexport(lift_rest(household_id, task, acts, cause),
+    do: Service.lift_rest(household_id, task, acts, cause)
+  )
+
+  @doc "See `Service.listen/5`."
+  defexport(service_listen(household_id, task, act, attrs, actor),
+    do: Service.listen(household_id, task, act, attrs, actor)
+  )
+
+  @doc "See `Service.make_batch/3`."
+  defexport(make_batch(household_id, name, actor),
+    do: Service.make_batch(household_id, name, actor)
+  )
+
+  @doc "See `Service.note_task/4`."
+  defexport(note_task(household_id, task, note, actor),
+    do: Service.note_task(household_id, task, note, actor)
+  )
+
+  @doc "See `Service.open_project/3`."
+  defexport(open_project(household_id, attrs, actor),
+    do: Service.open_project(household_id, attrs, actor)
+  )
+
+  @doc "See `Service.open_task/3`."
+  defexport(open_task(household_id, attrs, actor),
+    do: Service.open_task(household_id, attrs, actor)
+  )
+
+  @doc "See `Service.own_layer/5`."
+  defexport(own_layer(household_id, task, act, note, actor),
+    do: Service.own_layer(household_id, task, act, note, actor)
+  )
+
+  @doc "See `Service.pause/3`."
+  defexport(pause(household_id, note, actor), do: Service.pause(household_id, note, actor))
+
+  @doc "See `Service.record_rerun/6`."
+  defexport(record_rerun(household_id, task, act, head, runs, actor),
+    do: Service.record_rerun(household_id, task, act, head, runs, actor)
+  )
+
+  @doc "See `Service.reopen/5`."
+  defexport(reopen(household_id, task, act, note, actor),
+    do: Service.reopen(household_id, task, act, note, actor)
+  )
+
+  @doc "See `Service.reset_documents/4`."
+  defexport(reset_documents(household_id, task, reason, actor),
+    do: Service.reset_documents(household_id, task, reason, actor)
+  )
+
+  @doc "See `Service.reset_template/5`."
+  defexport(reset_template(household_id, task, reason, template, actor),
+    do: Service.reset_template(household_id, task, reason, template, actor)
+  )
+
+  @doc "See `Service.respell_artifacts/4`."
+  defexport(respell_artifacts(household_id, task, changes, actor),
+    do: Service.respell_artifacts(household_id, task, changes, actor)
+  )
+
+  @doc "See `Service.rest_step/4`."
+  defexport(rest_step(household_id, task, act, run),
+    do: Service.rest_step(household_id, task, act, run)
+  )
+
+  @doc "See `Service.resume/3`."
+  defexport(resume(household_id, note, actor), do: Service.resume(household_id, note, actor))
+
+  @doc "See `Service.resume/4`."
+  defexport(resume(household_id, note, actor, expected_revision),
+    do: Service.resume(household_id, note, actor, expected_revision)
+  )
+
+  @doc "See `Service.return_pr/5`."
+  defexport(return_pr(household_id, task, act, attrs, actor),
+    do: Service.return_pr(household_id, task, act, attrs, actor)
+  )
+
+  @doc "See `Service.route_question/6`."
+  defexport(route_question(household_id, task, act, assignee, note, actor),
+    do: Service.route_question(household_id, task, act, assignee, note, actor)
+  )
+
+  @doc "See `Service.set_household_runs/4`."
+  defexport(set_household_runs(household_id, runs, note, actor),
+    do: Service.set_household_runs(household_id, runs, note, actor)
+  )
+
+  @doc "See `Service.set_task_wait/5`."
+  defexport(set_task_wait(household_id, task, on, reason, actor),
+    do: Service.set_task_wait(household_id, task, on, reason, actor)
+  )
+
+  @doc "See `Service.settle_auto_merge/6`."
+  defexport(settle_auto_merge(household_id, task, act, sha, gate, actor),
+    do: Service.settle_auto_merge(household_id, task, act, sha, gate, actor)
+  )
+
+  @doc "See `Service.settle_merge/5`."
+  defexport(settle_merge(household_id, task, act, sha, actor),
+    do: Service.settle_merge(household_id, task, act, sha, actor)
+  )
+
+  @doc "See `Service.settle_merge/6`."
+  defexport(settle_merge(household_id, task, act, sha, actor, base),
+    do: Service.settle_merge(household_id, task, act, sha, actor, base)
+  )
+
+  @doc "See `Service.settle_release/5`."
+  defexport(settle_release(household_id, task, act, sha, actor),
+    do: Service.settle_release(household_id, task, act, sha, actor)
+  )
+
+  @doc "See `Service.skip/5`."
+  defexport(skip(household_id, task, act, note, actor),
+    do: Service.skip(household_id, task, act, note, actor)
+  )
+
+  @doc "See `Service.sort_preview/2`."
+  defexport(sort_preview(id, batch), do: Service.sort_preview(id, batch))
+
+  @doc "See `Service.stand_waiver/4`."
+  defexport(stand_waiver(household_id, task, note, actor),
+    do: Service.stand_waiver(household_id, task, note, actor)
+  )
+
+  @doc "See `Service.take/4`."
+  defexport(take(household_id, task, act, actor),
+    do: Service.take(household_id, task, act, actor)
+  )
+
+  @doc "See `Service.take/5`."
+  defexport(take(household_id, task, act, actor, opts),
+    do: Service.take(household_id, task, act, actor, opts)
+  )
+
+  @doc "See `Service.withdraw_question/5`."
+  defexport(withdraw_question(household_id, task, question, note, actor),
+    do: Service.withdraw_question(household_id, task, question, note, actor)
+  )
+
+  @doc "See `Service.withdraw_waiver/5`."
+  defexport(withdraw_waiver(household_id, task, act, note, actor),
+    do: Service.withdraw_waiver(household_id, task, act, note, actor)
+  )
+
+  @doc "See `Space.members/1`."
+  defexport(space_members(key), do: Space.members(key))
+
+  @doc "See `Space.workspace?/1`."
+  defexport(space_workspace?(key), do: Space.workspace?(key))
+
+  @doc "See `State.running?/1`."
+  defexport(state_running?(household_id), span: false, do: State.running?(household_id))
+
+  @doc "See `State.work_runs/1`."
+  defexport(state_work_runs(household_id), span: false, do: State.work_runs(household_id))
+
+  @doc "See `Task.Listening.bounds/0`."
+  defexport(listening_bounds(), do: Listening.bounds())
+
+  @doc "See `Templates.layers_for/3`."
+  defexport(templates_layers_for(household_id, attrs, owner),
+    do: Templates.layers_for(household_id, attrs, owner)
+  )
+
+  @doc "See `Templates.starters/0`."
+  defexport(templates_starters(), do: Templates.starters())
+
+  @doc "See `Sessions.on?/1`: whether her agreement lets her fire, claim and reopen delegated sessions."
+  defexport(sessions_on?(resident_id), do: QueueSessions.on?(resident_id))
+
+  @doc "See `Sessions.switched_off_words/0`."
+  defexport(sessions_switched_off_words(),
+    span: false,
+    do: QueueSessions.switched_off_words()
+  )
 end

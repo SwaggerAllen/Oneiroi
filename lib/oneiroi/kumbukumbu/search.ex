@@ -11,147 +11,102 @@ defmodule Oneiroi.Kumbukumbu.Search do
   policy, and the bookmarks a private session holds are left out of the
   other two, since a bookmark made there is its words too.
   """
+  use Boundary,
+    deps: [
+      Oneiroi.AgathosDaimon,
+      Oneiroi.Nisaba,
+      Oneiroi.Kumbukumbu.Conversations,
+      Oneiroi.Kumbukumbu.Memory,
+      Oneiroi.Kumbukumbu.Retrieval,
+      Oneiroi.Kumbukumbu.Store,
+      Oneiroi.Kumbukumbu.Error
+    ]
 
-  alias Oneiroi.Actor
-  alias Oneiroi.Kumbukumbu.Memories
-  alias Oneiroi.Kumbukumbu.Store
-  alias Oneiroi.Scope
+  use Oneiroi.Subsystem, system: :kumbukumbu, slug: :search
 
-  @doc "One page of a resident's messages holding `text` under `scope` (kumbukumbu#67): `Store.search_page/3`'s options and answer."
-  @spec words_page(term(), String.t(), String.t(), keyword()) ::
-          {[{Store.Message.t(), Store.Session.t()}], boolean()}
-  def words_page(scope, resident_id, text, opts),
-    do: Scope.run(scope, fn -> Store.search_page(resident_id, text, opts) end)
+  alias Oneiroi.Kumbukumbu.Search.NearestDiagnostic
+  alias Oneiroi.Kumbukumbu.Search.Passages
+  alias Oneiroi.Kumbukumbu.Search.Service
 
-  @doc "One resident's messages holding `text` under `scope`, newest first, each `{message, session}`."
-  @spec words(term(), String.t(), String.t(), pos_integer()) :: [
-          {Store.Message.t(), Store.Session.t()}
-        ]
-  def words(scope, resident_id, text, limit),
-    do: Scope.run(scope, fn -> Store.search_words(resident_id, text, limit) end)
+  defexport(bookmarks(arg1, arg2, arg3), do: Service.bookmarks(arg1, arg2, arg3))
+  defexport(bookmarks(arg1, arg2, arg3, arg4), do: Service.bookmarks(arg1, arg2, arg3, arg4))
+  defexport(letters(arg1, arg2, arg3, arg4), do: Service.letters(arg1, arg2, arg3, arg4))
+  defexport(nearest_diagnostic_explain(arg1, arg2), do: NearestDiagnostic.explain(arg1, arg2))
+  defexport(passages_refresh(arg1, arg2), do: Passages.refresh(arg1, arg2))
 
-  @doc """
-  The bookmarks whose line, summary or tags hold `text`, case aside:
-  a match in the line ranks above one in the summary, and that above a
-  tag's, newest first within each. Each `%{bookmark, matched, score}`,
-  the score 1.0, 0.67 or 0.33 by where it matched.
-  """
-  @spec bookmarks(String.t(), String.t(), pos_integer(), keyword()) :: [map()]
-  def bookmarks(resident_id, text, limit, narrow \\ []) do
-    needle = text |> String.trim() |> String.downcase()
-    withheld = withheld(resident_id)
+  defexport(passages_search(arg1, arg2, arg3, arg4, arg5),
+    do: Passages.search(arg1, arg2, arg3, arg4, arg5)
+  )
 
-    resident_id
-    |> Memories.bookmarks()
-    |> Enum.reject(&MapSet.member?(withheld, &1.session_key))
-    |> Enum.filter(&kept?(&1, narrow))
-    |> Enum.flat_map(fn b ->
-      case matched(b, needle) do
-        nil -> []
-        {field, score} -> [%{bookmark: b, matched: field, score: score}]
-      end
-    end)
-    |> Enum.sort_by(&{-&1.score, -&1.bookmark.number})
-    |> Enum.take(limit)
+  defexport(passages_search(arg1, arg2, arg3, arg4, arg5, arg6),
+    do: Passages.search(arg1, arg2, arg3, arg4, arg5, arg6)
+  )
+
+  defexport(surfaced(arg1, arg2, arg3, arg4, arg5),
+    do: Service.surfaced(arg1, arg2, arg3, arg4, arg5)
+  )
+
+  defexport(words(arg1, arg2, arg3, arg4), do: Service.words(arg1, arg2, arg3, arg4))
+  defexport(words_page(arg1, arg2, arg3, arg4), do: Service.words_page(arg1, arg2, arg3, arg4))
+
+  # A system registry (apsu#93): the passage worker and its schedule
+  # (kumbukumbu#49), gathered by `Oneiroi.Kumbukumbu`.
+  @doc false
+  def oban_queues do
+    [{:kumbukumbu_passages, cron: [{"*/10 * * * *", Oneiroi.Kumbukumbu.Search.PassageWorker}]}]
   end
 
-  @doc "The house letters holding `text` (kumbukumbu#70); see `Oneiroi.Kumbukumbu.search_letters/4`."
-  @spec letters(String.t(), String.t(), pos_integer(), keyword()) :: [map()]
-  def letters(resident_id, text, limit, narrow) do
-    needle = text |> String.trim() |> String.downcase()
-    order = if narrow[:sort] == :oldest, do: :asc, else: :desc
-
-    # A sealed letter the viewer is not a party to is dropped before any
-    # match (kumbukumbu#93): never ranked, never snippeted, never listed,
-    # not even as an envelope. No viewer named reads as no party.
-    viewer = Keyword.get(narrow, :viewer, :nobody)
-
-    resident_id
-    |> Memories.letters()
-    |> Enum.filter(
-      &(Memories.letter_view(&1, viewer) == :whole and holds?(&1.text, needle) and
-          letter_kept?(&1, narrow))
-    )
-    |> Enum.sort_by(& &1.number, order)
-    |> Enum.take(limit)
+  # A system registry (apsu#93): the error kinds this subsystem builds
+  # (conventions §8), gathered into `Oneiroi.Kumbukumbu.errors/0`.
+  @doc false
+  def errors do
+    [
+      {:kumbukumbu_search_timed_out,
+       "the transcript search by meaning ran past KUMBUKUMBU_SEARCH_TIMEOUT_MS through the passage index too: exactly and then approximately, or approximately as asked (kumbukumbu#245)",
+       remedy:
+         "search again with a narrower range (from and to) or whose words, or by phrase; the platform's, raise KUMBUKUMBU_SEARCH_TIMEOUT_MS if searches are slow"},
+      {:kumbukumbu_search_index_unbuilt,
+       "the transcript search by meaning needed the passage index (its exact read ran past KUMBUKUMBU_SEARCH_TIMEOUT_MS, or the approximate read was asked for) and the index is not built yet (kumbukumbu#245, apsu#82)",
+       remedy:
+         "search again with a narrower range (from and to) or whose words, or by phrase; the platform's, the background build makes the index after a deploy and daily"},
+      {:kumbukumbu_search_index_invalid,
+       "the transcript search by meaning needed the passage index and the index is invalid, left by a concurrent build that did not finish (kumbukumbu#245, apsu#82)",
+       remedy:
+         "search again with a narrower range or by phrase; the platform's, the background build drops and builds it again at its next run"},
+      {:kumbukumbu_search_index_unsupported,
+       "the transcript search by meaning needed the passage index and the database's pgvector has no iterative scans (before 0.8), so a scan filtered to her would answer short (kumbukumbu#245)",
+       remedy:
+         "search again with a narrower range or by phrase; the platform's, upgrade pgvector to 0.8 or later"},
+      {:kumbukumbu_diagnostic_kind_unknown,
+       "the nearest diagnostic explains recall's transcript read alone (apsu#85)",
+       remedy: "ask for kind=passage"}
+    ]
   end
 
-  defp letter_kept?(l, narrow) do
-    Enum.all?(narrow, fn
-      {:written_by, name} when is_binary(name) -> l.from_name == name
-      {:sent_to, name} when is_binary(name) -> l.to_name == name
-      {:from, %DateTime{} = at} -> DateTime.compare(l.sent_at, at) != :lt
-      {:to, %DateTime{} = at} -> DateTime.compare(l.sent_at, at) == :lt
-      _other -> true
-    end)
+  # A system registry (apsu#93): the settings this subsystem reads,
+  # gathered into `Oneiroi.Kumbukumbu.config/0`; read as
+  # `Config.fetch!(:kumbukumbu, key)` as before.
+  @doc false
+  def config do
+    [
+      {:search_timeout_ms, "KUMBUKUMBU_SEARCH_TIMEOUT_MS",
+       cast: :integer,
+       default: "10000",
+       tag: :bound,
+       usage:
+         "the statement timeout of the transcript search by meaning in milliseconds, more than recall's since she asked for it and it reads exactly; past it the search answers from the passage index's approximate read, said as such, under the same bound (kumbukumbu#245)"},
+      {:passage_batch, "KUMBUKUMBU_PASSAGE_BATCH",
+       cast: :integer,
+       default: "2000",
+       tag: :bound,
+       usage:
+         "how many messages one passage run embeds for a resident (kumbukumbu#49), oldest first; a backlog takes several runs, ten minutes apart, rather than one long one"},
+      {:passage_parts, "KUMBUKUMBU_PASSAGE_PARTS",
+       cast: :integer,
+       default: "400",
+       tag: :bound,
+       usage:
+         "how many passages one run embeds for a resident (kumbukumbu#96): messages are taken while their parts fit, the first always, so a long message is embedded whole in a run of its own; bounds one run's work and memory where the old twenty-part cap dropped a long message's end; a guess"}
+    ]
   end
-
-  # kumbukumbu#69: pinned only, a tag, who made it (`resident` hers,
-  # `witness` from his suggestion), and its moment in a range.
-  defp kept?(b, narrow) do
-    Enum.all?(narrow, fn
-      {:pinned, true} -> b.pinned_at != nil
-      {:tag, tag} when is_binary(tag) -> tag in (b.tags || [])
-      {:made_by, "witness"} -> b.proposed_by_kind == "witness"
-      {:made_by, "resident"} -> b.proposed_by_kind != "witness"
-      {:from, %DateTime{} = at} -> DateTime.compare(b.anchor_at, at) != :lt
-      {:to, %DateTime{} = at} -> DateTime.compare(b.anchor_at, at) == :lt
-      _other -> true
-    end)
-  end
-
-  defp matched(b, needle) do
-    cond do
-      holds?(b.line, needle) -> {:line, 1.0}
-      holds?(b.summary, needle) -> {:summary, 0.67}
-      Enum.any?(b.tags || [], &holds?(&1, needle)) -> {:tags, 0.33}
-      true -> nil
-    end
-  end
-
-  defp holds?(text, needle) when is_binary(text),
-    do: String.contains?(String.downcase(text), needle)
-
-  defp holds?(_text, _needle), do: false
-
-  @doc """
-  What her memory would surface for `text` in the common room, as a turn
-  of the main chat would be given it (kumbukumbu#46): the words embedded
-  once (`memory_query/4`), the ranked index's returned lines in their
-  order with their scores, then the madeleine past them. The random draw
-  and the pins are left out: the draw is not about the words, and the
-  pins are in front of every turn whatever is said. With ranked memory
-  switched off, or no vector, the index is by recency and carries no
-  score, as the turn's would. Each `%{bookmark, via, score}`, `via`
-  `index` or `madeleine`.
-  """
-  @spec surfaced(String.t(), String.t(), Actor.t(), boolean(), pos_integer()) :: [map()]
-  def surfaced(resident_id, text, %Actor{} = actor, ranked?, limit) do
-    vector = Memories.memory_query(resident_id, text, actor)
-    index = Memories.ranked_index(resident_id, nil, ranked? && vector, nil, :outside)
-    returned = index.included -- index.explored
-    madeleine = Memories.madeleine_near(resident_id, vector, nil, index.included)
-    rows = Map.new(Memories.bookmarks(resident_id), &{&1.number, &1})
-    withheld = withheld(resident_id)
-
-    listed =
-      Enum.map(returned, &%{number: &1, via: :index, score: Map.get(index.scores, &1)}) ++
-        if(madeleine,
-          do: [%{number: madeleine.bookmark.number, via: :madeleine, score: nil}],
-          else: []
-        )
-
-    listed
-    |> Enum.flat_map(fn %{number: n} = l ->
-      case rows[n] do
-        nil -> []
-        b -> [%{bookmark: b, via: l.via, score: l.score}]
-      end
-    end)
-    |> Enum.reject(&MapSet.member?(withheld, &1.bookmark.session_key))
-    |> Enum.take(limit)
-  end
-
-  # The keys of the resident's private sessions she has not shared.
-  defp withheld(resident_id), do: Memories.locked_sessions(resident_id)
 end

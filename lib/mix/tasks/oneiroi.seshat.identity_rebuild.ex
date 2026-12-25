@@ -1,4 +1,4 @@
-defmodule Mix.Tasks.Oneiroi.Seshat.IdentityRebuild do
+defmodule Mix.Tasks.Oneiroi.Seshat.Citations.IdentityRebuild do
   @shortdoc "Binds every citation occurrence from its own history, once, before the migration"
   @moduledoc """
   `mix oneiroi.seshat.identity_rebuild [--rebind]` (seshat#149): the

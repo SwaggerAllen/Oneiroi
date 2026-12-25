@@ -26,8 +26,7 @@ defmodule Oneiroi.Eunomia.Wash do
   alias Oneiroi.Eunomia.Judgements
   alias Oneiroi.Eunomia.Store
   alias Oneiroi.Nisaba
-  alias Oneiroi.Nisaba.Prompt
-  alias Oneiroi.Nisaba.Provider.{Request, Result}
+  alias Oneiroi.Nisaba.Provider.Result
   alias Oneiroi.Scope
 
   @kinds ~w(expired contradiction tense defensive)
@@ -85,8 +84,8 @@ defmodule Oneiroi.Eunomia.Wash do
       |> Enum.with_index(1)
       |> Enum.map_join("\n", fn {e, i} -> "[#{i}] (#{e.file}) #{e.text}" end)
 
-    prompt = Prompt.message("judge_wash", %{entries: listed})
-    request = Request.new(model, [prompt, %{role: :user, content: "Your wash?"}])
+    prompt = Nisaba.prompt_message("judge_wash", %{entries: listed})
+    request = Nisaba.provider_request(model, [prompt, %{role: :user, content: "Your wash?"}])
 
     case Nisaba.call(resident_id, :judge, request, Judge.actor(model)) do
       {:ok, %Result{content: content}} ->
@@ -164,7 +163,7 @@ defmodule Oneiroi.Eunomia.Wash do
       flagged: flagged,
       judge_model: model,
       summary: summary,
-      criteria: Prompt.hash("judge_wash")
+      criteria: Nisaba.prompt_hash("judge_wash")
     }
 
     with {:ok, _} <- Router.dispatch_sited(command), do: {:ok, ref}

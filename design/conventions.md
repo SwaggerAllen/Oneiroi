@@ -115,7 +115,7 @@ A system's slug derives every name it claims. For `memory`:
 | Telemetry | `[:oneiroi, :memory, ...]` |
 | Events | declared in `Oneiroi.Memory.Events`, versioned |
 | Streams | per resident, `resident-<id>`; the system is the event's namespace, not its stream |
-| File map | `systems/kumbukumbu.md` front matter |
+| File map | `systems/kumbukumbu.md` front matter, and each subsystem file's (`systems/kumbukumbu/<name>.md`) |
 
 Hand-maintained mappings drift; derivations cannot. A name that does not
 fit the table means the decomposition is wrong, not the table. Slugs are
@@ -497,7 +497,12 @@ reported when it covers nothing, and the first set is:
   inventory, no state sections; amended in the same change that moves a
   boundary. Every heading and standing decision opens with an id, the
   reason lives in the `.reasons.md` sibling, and a rule is cited by id
-  (`system:kumbukumbu#4`), never by its wording.
+  (`system:kumbukumbu#4`), never by its wording. A large system is a
+  top file and subsystem files, `systems/<name>/<subsystem>.md`
+  (apsu#91), each its own namespace: a bare `#n` in a subsystem file is
+  that file's (`<name>/<subsystem>#<n>` elsewhere), a legacy decision
+  moved into one keeps its `<name>#n` id and is headed with it, and a
+  change inside a subsystem never edits the top file.
 - **A number in prose is a claim no later pass re-derives.** Enumerate
   wherever the members are nameable.
 - **Naming some of the sites a rule reaches makes the next pass treat the
@@ -529,7 +534,9 @@ reported when it covers nothing, and the first set is:
   text, and `mix oneiroi.decision <sys>#<n> --chain --text` reads it. In
   a decision transfer a changed rule is a new proposed decision
   superseding the old, and the old one becomes a pointer when the build
-  lands, since until then it is still what is built. A standing doc reads in one
+  lands, since until then it is still what is built: a decision whose
+  body opens `(Proposed by ..., not built` changes nothing yet, to the
+  reader or the check (apsu#90). A standing doc reads in one
   voice, quotes nothing said inside the house except in its epigraph, and
   cites only what resolves inside the repository. A pointer in a
   retirement, supersession or citing clause names its system
@@ -659,7 +666,7 @@ and nothing of it is compiled into any other build:
   on `Oneiroi.Apsu.Clock`: under the suite each test's fake clock is its
   own, and a sweep run against the writer's clock dropped every other
   test's entries once one test's clock stood hours ahead
-  (`Oneiroi.Kumbukumbu.TurnReads`, 2026-12-03). An entry's lifetime in a
+  (`Oneiroi.Kumbukumbu.Audience.TurnReads`, 2026-12-03). An entry's lifetime in a
   cache is the node's, not an instant of a resident's life.
 - **A setting is changed for the test, not the store**:
   `configure/1` (or `configure_values/1` over a map built from the

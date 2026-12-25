@@ -13,9 +13,9 @@ defmodule Oneiroi.Kumbukumbu.Edges do
   learned connection of each ordered pair of records used in one turn,
   walked or not, creating it if none exists. Nothing is learned from
   being returned together, and no correction is exempt from anything.
-  `Oneiroi.Kumbukumbu.Learning` plans the tick, bonus and charge from the
+  `Oneiroi.Kumbukumbu.Edges.Learning` plans the tick, bonus and charge from the
   recorded per-hop paths (kumbukumbu#159) and plans the connections for
-  citable turns (kumbukumbu#158). `Oneiroi.Kumbukumbu.Projectors.EdgeLearn`
+  citable turns (kumbukumbu#158). `Oneiroi.Kumbukumbu.Edges.Projectors.EdgeLearn`
   applies the plan (kumbukumbu#160).
 
   Citations add apart from all this (kumbukumbu#53, position #64): a
@@ -26,36 +26,75 @@ defmodule Oneiroi.Kumbukumbu.Edges do
   at ranking is the learned weight plus the citations', bounded in
   [-1, 1].
   """
+  use Boundary,
+    deps: [
+      Oneiroi.AgathosDaimon,
+      Oneiroi.Kumbukumbu.Audience,
+      Oneiroi.Kumbukumbu.Events,
+      Oneiroi.Kumbukumbu.Store
+    ]
 
-  @type change :: {pos_integer(), pos_integer(), float()}
+  use Oneiroi.Subsystem, system: :kumbukumbu, slug: :edges
 
-  @doc "The learned weight and the citations' together, bounded in [-1, 1]."
-  @spec combined(float(), float()) :: float()
-  def combined(learned, cited), do: (learned + cited) |> max(-1.0) |> min(1.0)
+  alias Oneiroi.Kumbukumbu.Edges.BookmarkCitations
+  alias Oneiroi.Kumbukumbu.Edges.Learning
+  alias Oneiroi.Kumbukumbu.Edges.Weights
+  alias Oneiroi.Kumbukumbu.Store
 
-  @doc "A document's co-citation: each ordered pair of the `numbers` it cites, `b/(n-1)` each."
-  @spec co_cited([pos_integer()], float()) :: [change()]
-  def co_cited(numbers, b) do
-    numbers = Enum.uniq(numbers)
+  @type change :: Weights.change()
 
-    case length(numbers) do
-      n when n < 2 -> []
-      n -> for x <- numbers, y <- numbers, x != y, do: {x, y, b / (n - 1)}
-    end
+  defexport(below_floor?(arg1, arg2), span: false, do: Weights.below_floor?(arg1, arg2))
+
+  defexport(bookmark_citations_authored(arg1, arg2, arg3),
+    do: BookmarkCitations.authored(arg1, arg2, arg3)
+  )
+
+  defexport(bookmark_citations_change(arg1, arg2, arg3, arg4, arg5),
+    span: false,
+    do: BookmarkCitations.change(arg1, arg2, arg3, arg4, arg5)
+  )
+
+  defexport(bookmark_citations_normalize(arg1),
+    span: false,
+    do: BookmarkCitations.normalize(arg1)
+  )
+
+  defexport(bookmark_citations_selectable?(arg1, arg2),
+    span: false,
+    do: BookmarkCitations.selectable?(arg1, arg2)
+  )
+
+  defexport(bookmark_citations_selector(arg1, arg2),
+    span: false,
+    do: BookmarkCitations.selector(arg1, arg2)
+  )
+
+  defexport(bump(arg1, arg2), span: false, do: Weights.bump(arg1, arg2))
+
+  defexport(cited_by_bookmark(arg1, arg2, arg3),
+    span: false,
+    do: Weights.cited_by_bookmark(arg1, arg2, arg3)
+  )
+
+  defexport(co_cited(arg1, arg2), span: false, do: Weights.co_cited(arg1, arg2))
+  defexport(combined(arg1, arg2), span: false, do: Weights.combined(arg1, arg2))
+  defexport(learning_run(arg1, arg2, arg3), span: false, do: Learning.run(arg1, arg2, arg3))
+  defexport(learning_steps(arg1), span: false, do: Learning.steps(arg1))
+
+  # A system registry (apsu#93): its projector, and the rebuild
+  # (kumbukumbu#129) and cutover refold (kumbukumbu#162) only while the
+  # operator has started them: off, no process and no subscription row
+  # exist, gathered by `Oneiroi.Kumbukumbu`.
+  @doc false
+  def children do
+    [Oneiroi.Kumbukumbu.Edges.Projectors.Edges] ++
+      if(Store.edge_tables_rebuilding?(),
+        do: [Oneiroi.Kumbukumbu.Edges.Projectors.EdgesRebuild],
+        else: []
+      ) ++
+      if(Store.edge_tables_refolding?(),
+        do: [Oneiroi.Kumbukumbu.Edges.Projectors.EdgesRefold],
+        else: []
+      )
   end
-
-  @doc "A bookmark citing others: `b` each way."
-  @spec cited_by_bookmark(pos_integer(), [pos_integer()], float()) :: [change()]
-  def cited_by_bookmark(number, cited, b),
-    do:
-      for(c <- Enum.uniq(cited), c != number, edge <- [{number, c, b}, {c, number, b}], do: edge)
-
-  @doc "`w` moved by `delta`, softly bounded in [-1, 1]: up `w + Δ(1−w)`, down `w − Δ(1+w)`."
-  @spec bump(float(), float()) :: float()
-  def bump(w, delta) when delta >= 0, do: w + delta * (1 - w)
-  def bump(w, delta), do: w + delta * (1 + w)
-
-  @doc "Whether a weight is nearer neutral than the floor ε, and so deleted (kumbukumbu#160)."
-  @spec below_floor?(float(), float()) :: boolean()
-  def below_floor?(w, floor), do: abs(w) < floor
 end

@@ -14,9 +14,9 @@ defmodule Oneiroi.Seshat.WitnessParticipationTest do
   alias Oneiroi.Gaia.HouseholdRouter
   alias Oneiroi.Gaia.HouseSettings
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.Household.Mentions
-  alias Oneiroi.Seshat.HouseholdRounds
-  alias Oneiroi.Seshat.HouseholdSheet
+  alias Oneiroi.Seshat.Sheet
+  alias Oneiroi.Seshat.Turns.HouseholdRounds
+  alias Oneiroi.Seshat.Turns.Mentions
   alias Oneiroi.SimaQian
   alias Oneiroi.SimaQian.Repos.Local
   alias Oneiroi.Sunna
@@ -326,7 +326,7 @@ defmodule Oneiroi.Seshat.WitnessParticipationTest do
     closed(Seshat.household_reply(w, thread, %{"content" => "A note"}))
     closed(Seshat.household_react(w, thread, 3, "🌿"))
     closed(vote(w, thread))
-    :ok = HouseholdSheet.render(h)
+    :ok = Sheet.render(h)
 
     for scope <- ~w(everything threads records charter) do
       closed(Seshat.household_search(w, "house", scope))
