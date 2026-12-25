@@ -9,6 +9,7 @@ defmodule Oneiroi.Brain.Turn.Loop do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.SafeWord
   alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.Turn.CallRecords
   alias Oneiroi.Brain.Turn.Live
   alias Oneiroi.Brain.Turn.Presentations
   alias Oneiroi.Brain.Uses
@@ -89,6 +90,7 @@ defmodule Oneiroi.Brain.Turn.Loop do
         # Read after the round's tools ran: a rounds_extend in it moves
         # the bound the notice counts against (brain#99).
         results = counted(results, round + 1, rounds(turn))
+        turn = CallRecords.counted(turn, results)
 
         assistant = %{
           role: :assistant,
@@ -288,7 +290,7 @@ defmodule Oneiroi.Brain.Turn.Loop do
 
         case stream(turn, request) do
           {:error, %{kind: kind}} = stop when kind in @before_provider -> {stop, turn}
-          response -> {response, recorded}
+          response -> {response, CallRecords.asked(recorded, round, response)}
         end
 
       by ->
@@ -354,7 +356,8 @@ defmodule Oneiroi.Brain.Turn.Loop do
         actor: turn.resident
       }
 
-      {results ++ [result], traced(%{turn | tools: turn.tools ++ [record]}, call, output)}
+      turn = CallRecords.ran(%{turn | tools: turn.tools ++ [record]}, call, output)
+      {results ++ [result], traced(turn, call, output)}
     end)
   end
 

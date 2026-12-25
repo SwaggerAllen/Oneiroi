@@ -35,6 +35,8 @@ defmodule OneiroiWeb.Routes.Kumbukumbu do
        :injections},
       {:witness, :get, "/residents/:id/turns/:turn_ref/traversals", :ConversationController,
        :traversals},
+      {:witness, :get, "/residents/:id/turns/:turn_ref/calls", :ToolCallController, :index},
+      {:witness, :get, "/residents/:id/turns/:turn_ref/calls/:n", :ToolCallController, :show},
       {:witness, :get, "/residents/:id/turns/:turn_ref/reaches", :RetrievalPatternController,
        :show},
       {:witness, :get, "/residents/:id/retrieval-patterns", :RetrievalPatternController, :index},

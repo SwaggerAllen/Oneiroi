@@ -76,16 +76,21 @@ defmodule Oneiroi.Nisaba.Provider do
       :finish_reason,
       refusal?: false,
       tool_calls: [],
-      usage: %Usage{}
+      usage: %Usage{},
+      undecodable: 0
     ]
 
+    # `undecodable`: the stream's events that could not be decoded, counted
+    # rather than dropped without a trace (brain#227). A streamed tool
+    # call carries `pieces`, its arguments as each piece came.
     @type t :: %__MODULE__{
             content: String.t(),
             model: String.t() | nil,
             finish_reason: String.t() | nil,
             refusal?: boolean(),
             tool_calls: [map()],
-            usage: Usage.t()
+            usage: Usage.t(),
+            undecodable: non_neg_integer()
           }
   end
 

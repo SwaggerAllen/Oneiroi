@@ -16,6 +16,7 @@ defmodule Oneiroi.Brain.Turn.Capture do
   alias Oneiroi.Brain.Surface
   alias Oneiroi.Brain.SurfaceKind
   alias Oneiroi.Brain.Tools.Bookmarks
+  alias Oneiroi.Brain.Turn.CallRecords
   alias Oneiroi.Brain.Turn.Live
   alias Oneiroi.Brain.Turn.Presentations
   alias Oneiroi.Brain.Uses
@@ -57,6 +58,7 @@ defmodule Oneiroi.Brain.Turn.Capture do
              turn.notices ++ said(turn) ++ turn.tools ++ [said, note]
            ) do
       Live.broadcast(turn.resident_id, turn.session_key, {:stopped, turn.turn_ref, by})
+      CallRecords.record(turn, "stopped")
       {:ok, captured |> Map.put(:rounds_spent, false) |> Map.put(:stopped, by)}
     end
   end
@@ -78,6 +80,7 @@ defmodule Oneiroi.Brain.Turn.Capture do
     with {:ok, captured} <-
            finish(turn, turn.notices ++ said(turn) ++ turn.tools ++ messages, reply.actor.model) do
       count_co_use(turn)
+      CallRecords.record(turn, "captured")
       {:ok, Map.put(captured, :rounds_spent, Map.get(turn, :rounds_spent, false))}
     end
   end
@@ -96,6 +99,8 @@ defmodule Oneiroi.Brain.Turn.Capture do
 
     case finish(turn, turn.notices ++ said(turn) ++ turn.tools ++ [notice]) do
       {:ok, captured} ->
+        CallRecords.record(turn, "stopped")
+
         {:error,
          Error.caught(:brain_budget_stopped, :brain_turn_budget_stopped, stop,
            stop: stop,
@@ -133,10 +138,15 @@ defmodule Oneiroi.Brain.Turn.Capture do
       turn.turn_ref,
       reason,
       turn.resident,
-      surface_kind: surface_name(turn)
+      surface_kind: surface_name(turn),
+      # A failed sealed turn has no message to carry its seal; the failure
+      # carries it (kumbukumbu#258).
+      sealed: turn.sealed
     )
 
     Live.broadcast(turn.resident_id, turn.session_key, {:failed, turn.turn_ref, reason})
+    # The calls that ran stay with the failed turn (kumbukumbu#257).
+    CallRecords.record(turn, "failed")
 
     e =
       Error.caught(:brain_turn_failed, :brain_turn_provider_failed, failure,

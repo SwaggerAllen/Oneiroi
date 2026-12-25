@@ -126,6 +126,7 @@ defmodule Oneiroi.Kumbukumbu do
   alias Oneiroi.Kumbukumbu.Passages
   alias Oneiroi.Kumbukumbu.ReachRecords
   alias Oneiroi.Kumbukumbu.Search
+  alias Oneiroi.Kumbukumbu.ToolCalls
   alias Oneiroi.Kumbukumbu.Traversal.Graph
   alias Oneiroi.Kumbukumbu.TurnReads
 
@@ -602,6 +603,21 @@ defmodule Oneiroi.Kumbukumbu do
   @spec delivery_check_file(String.t(), map(), map(), map()) :: {:ok, map()} | {:error, term()}
   defexport(delivery_check_file(resident_id, turn, audience, file),
     do: Ledger.check_file(resident_id, turn, audience, file)
+  )
+
+  @doc "A turn's calls as a reader may open them (kumbukumbu#258): `{:ok, turn}`, `{:closed, state, message}` or `:not_found`."
+  defexport(tool_call_turn(reader, resident_id, turn_ref),
+    do: ToolCalls.turn(reader, resident_id, turn_ref)
+  )
+
+  @doc "Records a turn's tool calls, each its own record (kumbukumbu#257)."
+  defexport(record_tool_calls(resident_id, session_key, turn_ref, attrs, actor),
+    do: Conversations.record_tool_calls(resident_id, session_key, turn_ref, attrs, actor)
+  )
+
+  @doc "Marks a turn whose call records could not be kept (kumbukumbu#257)."
+  defexport(tool_calls_missing(resident_id, session_key, turn_ref),
+    do: Conversations.tool_calls_missing(resident_id, session_key, turn_ref)
   )
 
   @doc "The words of a turn's sections that may hold restricted material (kumbukumbu#82), kept for the disclosure judge."
