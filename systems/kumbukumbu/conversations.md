@@ -28,6 +28,7 @@ paths:
   - test/oneiroi_web/tool_call_routes_test.exs
   - test/oneiroi_web/conversations_apart_test.exs
   - test/oneiroi_web/navigator_test.exs
+  - test/oneiroi/kumbukumbu/context_sited_test.exs
   - test/oneiroi_web/retry_test.exs
   - test/oneiroi/kumbukumbu/conversation_load_test.exs
   - test/oneiroi/kumbukumbu/conversation_test.exs

@@ -2,6 +2,7 @@
 paths:
   - lib/oneiroi/sunna/wake.ex
   - lib/oneiroi/sunna/wake/**
+  - test/oneiroi/sunna/wake_sited_test.exs
 scope: The wake port and its call: every wake to a resident, its manifest in the wake log, the closing-text rule and an answer's kind names.
 ---
 
