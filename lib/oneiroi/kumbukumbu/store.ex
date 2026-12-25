@@ -9,14 +9,15 @@ defmodule Oneiroi.Kumbukumbu.Store do
   custody transfer the new witness is party to nothing that came before,
   which is the export wall (spec §6.12).
   """
+  # The schemas are what its siblings query and project into (apsu#94):
+  # every module of the store but its queries and their helpers, which
+  # are reached through this facade.
+  # oneiroi:allow unwrapped_export schemas siblings name in queries; no function stands in for one
   use Boundary,
     deps: [
       Oneiroi.Kumbukumbu.Error,
       Oneiroi.Kumbukumbu.Sessions
     ],
-    # The schemas are what its siblings query and project into (apsu#94):
-    # every module of the store but its queries and their helpers, which
-    # are reached through this facade.
     exports: {:all, except: [Queries, EdgeTables, ContextRecord, ContextTexts]}
 
   use Oneiroi.Subsystem, system: :kumbukumbu, slug: :store

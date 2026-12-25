@@ -12,10 +12,11 @@ defmodule Oneiroi.Kumbukumbu.Events do
   optional and absent before kumbukumbu#50, `instant_inferred` (true when
   the source carried no instant and `sent_at` only keeps the order).
   """
+  # Every event struct, both streams': what other systems subscribe to
+  # and match, and what the names of the stored types are (apsu#94).
+  # oneiroi:allow unwrapped_export event structs others match; no function stands in for one
   use Boundary,
     deps: [Oneiroi.Kumbukumbu.Sessions, Oneiroi.Kumbukumbu.Store],
-    # Every event struct, both streams': what other systems subscribe to
-    # and match, and what the names of the stored types are (apsu#94).
     exports: :all
 
   use Oneiroi.Subsystem, system: :kumbukumbu, slug: :events

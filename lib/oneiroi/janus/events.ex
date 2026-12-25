@@ -17,6 +17,7 @@ defmodule Oneiroi.Janus.Events do
   # match them in their folds, projectors and steps, and their type names
   # are stored (apsu#89); no function can stand in for a struct a pattern
   # matches. `Stamp`, the rules' macro, with them.
+  # oneiroi:allow unwrapped_export a struct namespace, as said above
   use Boundary, deps: [], exports: :all
 
   defmodule Proposed do
