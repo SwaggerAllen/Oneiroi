@@ -215,6 +215,7 @@ defmodule Oneiroi.Brain.Turn do
   alias Oneiroi.Brain.Turn.Checkin
   alias Oneiroi.Brain.Turn.DevSeed
   alias Oneiroi.Brain.Turn.FixtureRun
+  alias Oneiroi.Brain.Turn.MCPCall
   alias Oneiroi.Brain.Turn.Preview
   alias Oneiroi.Brain.Turn.Run
   alias Oneiroi.Brain.Turn.Session
@@ -264,6 +265,14 @@ defmodule Oneiroi.Brain.Turn do
   defexport(adapter_turn(resident_id, session_key, text, actor, opts),
     do: Adapter.turn(resident_id, session_key, text, actor, opts)
   )
+
+  @doc "See `Oneiroi.Brain.Turn.MCPCall.call/5`."
+  defexport(mcp_call(adapter, name, params, call_id, pinned),
+    do: MCPCall.call(adapter, name, params, call_id, pinned)
+  )
+
+  @doc "See `Oneiroi.Brain.Turn.MCPCall.listing/3`."
+  defexport(mcp_list(adapter, params, pinned), do: MCPCall.listing(adapter, params, pinned))
 
   @doc "See `Oneiroi.Brain.Turn.FixtureRun.script/0`."
   defexport(fixture_script(), do: FixtureRun.script())
