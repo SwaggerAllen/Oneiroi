@@ -96,10 +96,13 @@ defmodule Oneiroi.Apsu.Policies.Exports do
     |> List.wrap()
     |> block()
     |> Enum.flat_map(fn
-      {:use, _meta, [{:__aliases__, _a, [:Boundary]}, opts]} when is_list(opts) ->
+      {:use, meta, [{:__aliases__, _a, [:Boundary]}, opts]} when is_list(opts) ->
         case Keyword.get(opts, :exports) do
           list when is_list(list) -> Enum.map(list, &{Source.line(&1), entry(&1)})
-          _none -> []
+          # A mass export (`:all`, `{:all, except: [...]}`) is one entry,
+          # held at the `use` line: its literal carries no line of its own.
+          nil -> []
+          all -> [{meta[:line], Macro.to_string(all)}]
         end
 
       _other ->
