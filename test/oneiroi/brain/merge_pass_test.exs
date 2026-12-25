@@ -24,7 +24,7 @@ defmodule Oneiroi.Brain.MergePassTest do
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Sunna
-  alias Oneiroi.Sunna.QueueMergePass
+  alias Oneiroi.Sunna.MergePass.Pass
   alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.Queues
 
@@ -196,7 +196,7 @@ defmodule Oneiroi.Brain.MergePassTest do
              Sunna.queue_action(ctx.h, "mark", %{"task" => t, "question" => "Why?"}, ctx.andrew)
 
     assert [] == Sunna.queue_merge_pass_eligible(ctx.h)
-    refute ctx.h in QueueMergePass.households()
+    refute ctx.h in Pass.households()
   end
 
   test "a task opened from a template with resolve-conflicts records its version and is on the new flow; one without is not",

@@ -13,12 +13,24 @@ defmodule Oneiroi.Sunna.Work do
   nothing records an item, an arm or an item run any more, and their
   events stay on old streams, passed through on replay (sunna#122).
   """
+  use Boundary,
+    deps: [
+      Oneiroi.Sunna,
+      Oneiroi.AgathosDaimon,
+      Oneiroi.Gaia,
+      Oneiroi.Kumbukumbu,
+      Oneiroi.Nisaba,
+      Oneiroi.Sunna.Coder,
+      Oneiroi.Sunna.FreeTime,
+      Oneiroi.Sunna.Queue
+    ],
+    exports: [CheckinRun, Letters, Loop, Sessions]
 
-  alias Oneiroi.Sunna.CheckinRun
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events
-  alias Oneiroi.Sunna.WorkRest
+  alias Oneiroi.Sunna.Work.CheckinRun
+  alias Oneiroi.Sunna.Work.Rest
 
   # `runs`: her live runs by run id (sunna#163, #169), each its queue's
   # key, task, activity and state (`:running` or `:paused`, sunna#165),
@@ -332,14 +344,14 @@ defmodule Oneiroi.Sunna.Work do
 
   # A stopped line taken up again (sunna#109): either party's, with a
   # note, and only while a stop rests it, read as the loop reads it
-  # (`WorkRest.stopped?/1`, sunna#111): a line a stop rested under
+  # (`Rest.stopped?/1`, sunna#111): a line a stop rested under
   # earlier words was refused nothing and resumed nothing.
   # Every run the stop paused is taken up with it (sunna#165): there is no
   # resume of one run alone. Each carries the step its hold recorded, if
   # any, and spends it.
   def execute(%__MODULE__{rested: rested} = s, %Commands.ResumeWork{actor: %{kind: kind}} = c)
       when kind in [:witness, :resident] do
-    if WorkRest.stopped?(rested),
+    if Rest.stopped?(rested),
       do: [
         %Events.WorkResumed{actor: c.actor, at: c.at, id: c.id, note: c.note}
         | for(
@@ -428,7 +440,7 @@ defmodule Oneiroi.Sunna.Work do
       s
       | runs: runs,
         day_runs: day_runs,
-        rested: if(e.stopped, do: WorkRest.text(:stopped), else: s.rested)
+        rested: if(e.stopped, do: Rest.text(:stopped), else: s.rested)
     }
   end
 

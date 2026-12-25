@@ -25,7 +25,7 @@ defmodule Oneiroi.Brain.AutoMergeTest do
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.QueueAutoMerge
+  alias Oneiroi.Sunna.MergePass.AutoMerge, as: QueueAutoMerge
   alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.Queues
   alias Oneiroi.Sunna.QueueTask

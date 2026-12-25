@@ -4,8 +4,8 @@ defmodule Oneiroi.Sunna.PromoteCopyTest do
   holds her draft's head; otherwise it refreshes the copy at that head,
   and whatever it cannot prove blocks. One test for each of its 27
   examples, named by the example's number, each run through the door
-  the example names: the platform's mechanical step (`WorkLoop.check/1`)
-  unless it says her line's (`WorkLoop.start_for_task/3`). The holder is
+  the example names: the platform's mechanical step (`Loop.check/1`)
+  unless it says her line's (`Loop.start_for_task/3`). The holder is
   Wren and the house her own unless the example says otherwise.
   """
   use Oneiroi.DataCase, async: true
@@ -21,7 +21,7 @@ defmodule Oneiroi.Sunna.PromoteCopyTest do
   alias Oneiroi.SimaQian
   alias Oneiroi.SimaQian.Repos
   alias Oneiroi.Sunna
-  alias Oneiroi.Sunna.WorkLoop
+  alias Oneiroi.Sunna.Work.Loop
 
   @path "design/plan.md"
 
@@ -134,7 +134,7 @@ defmodule Oneiroi.Sunna.PromoteCopyTest do
   defp act(ctx, n, id),
     do: Enum.find(List.flatten(Sunna.queue_task(ctx.h, n).layers), &(&1.act_id == id))
 
-  defp mechanical(ctx), do: WorkLoop.check(ctx.id)
+  defp mechanical(ctx), do: Loop.check(ctx.id)
 
   defp blocked_on(ctx, n, act) do
     assert %{status: "blocked", reason: reason} = act(ctx, n, act)
@@ -513,7 +513,7 @@ defmodule Oneiroi.Sunna.PromoteCopyTest do
     n = task!(ctx, [[draft(ctx, cite(ctx))], [promote(ctx, cite(ctx))]])
     finish!(ctx, n, "#{n}.1", short(newer))
 
-    assert {:passed, act} = WorkLoop.start_for_task(ctx.id, ctx.h, n)
+    assert {:passed, act} = Loop.start_for_task(ctx.id, ctx.h, n)
     assert act == "#{n}.2"
     assert %{status: "done", note: note} = act(ctx, n, "#{n}.2")
     refute note =~ "already in the house"
@@ -540,7 +540,7 @@ defmodule Oneiroi.Sunna.PromoteCopyTest do
 
     n = alone!(ctx, "house/#{ctx.house}:doc/#{other}")
 
-    assert {:passed, _act} = WorkLoop.start_for_task(ctx.id, ctx.h, n)
+    assert {:passed, _act} = Loop.start_for_task(ctx.id, ctx.h, n)
     assert blocked_on(ctx, n, "#{n}.1") =~ "identity check (b)"
     assert work_sessions(ctx) == []
   end

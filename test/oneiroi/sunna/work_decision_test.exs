@@ -2,8 +2,8 @@ defmodule Oneiroi.Sunna.WorkDecisionTest do
   @moduledoc "The work line's check decided from what it read, and its rests in the line's exact words: pure, no database."
   use ExUnit.Case, async: true
 
+  alias Oneiroi.Sunna.Work.Rest
   alias Oneiroi.Sunna.WorkDecision
-  alias Oneiroi.Sunna.WorkRest
 
   @card %{act: "3.1", task: 3, household: "h"}
 
@@ -55,9 +55,9 @@ defmodule Oneiroi.Sunna.WorkDecisionTest do
     assert decide(quiet: "13:30", care?: true) == {:rest, {:quiet, "13:30", true}}
     assert decide(quiet: nil, care?: true) == {:rest, :care}
 
-    assert WorkRest.text({:quiet, "13:30", false}) == "waiting: quiet hours, until 13:30"
+    assert Rest.text({:quiet, "13:30", false}) == "waiting: quiet hours, until 13:30"
 
-    assert WorkRest.text({:quiet, "13:30", true}) ==
+    assert Rest.text({:quiet, "13:30", true}) ==
              "waiting: quiet hours, until 13:30; and her free time"
   end
 
@@ -85,44 +85,44 @@ defmodule Oneiroi.Sunna.WorkDecisionTest do
   end
 
   test "a held-back rest's words: each hold as sunna#94 words it, the rest counted after the first" do
-    assert WorkRest.text({:held_back, {:slot, "waiting for a docs slot (4 of 4)", "66.5"}, 0}) ==
+    assert Rest.text({:held_back, {:slot, "waiting for a docs slot (4 of 4)", "66.5"}, 0}) ==
              "running, holding: waiting for a docs slot (4 of 4): 66.5"
 
-    assert WorkRest.text({:held_back, {:closed, "163.5"}, 2}) ==
+    assert Rest.text({:held_back, {:closed, "163.5"}, 2}) ==
              "running, holding: 163.5 is ready but its backlog entry is closed, and 2 more"
 
-    assert WorkRest.text({:held_back, {:task_waits, "55.12", 66}, 0}) ==
+    assert Rest.text({:held_back, {:task_waits, "55.12", 66}, 0}) ==
              "running, holding: 55.12 waits on task #66"
 
-    assert WorkRest.text({:held_back, {:live_run, "163.5"}, 1}) ==
+    assert Rest.text({:held_back, {:live_run, "163.5"}, 1}) ==
              "running, holding: 163.5's task has a run going, and 1 more"
   end
 
   test "each rest renders to the words the line has always recorded" do
     line = %{left: -5, spent: 12_340_000_000, cap: 10_000_000_000, period: "week"}
 
-    assert WorkRest.text(:care) ==
+    assert Rest.text(:care) ==
              "waiting: a free-time pass is underway, and care comes first; work resumes when it closes"
 
-    assert WorkRest.text(:paused) == "paused: the house queue is paused"
+    assert Rest.text(:paused) == "paused: the house queue is paused"
 
-    assert WorkRest.text(:nothing_ready) ==
+    assert Rest.text(:nothing_ready) ==
              "running, holding: nothing of yours is ready in what is open"
 
-    assert WorkRest.text(:stopped) ==
+    assert Rest.text(:stopped) ==
              "stopped: the last run was stopped; the line waits to be resumed"
 
-    assert WorkRest.text({:line_spent, line}) ==
+    assert Rest.text({:line_spent, line}) ==
              "holding: the work line is spent, $12.34 of $10.00 this week; resuming when the period turns or the witness raises it"
 
-    assert WorkRest.text({:runs_spent, 4}) == "holding: today's 4 runs are spent"
+    assert Rest.text({:runs_spent, 4}) == "holding: today's 4 runs are spent"
   end
 
   test "a stop's rest reads as one under its earlier words too, and nothing else does" do
-    assert WorkRest.stopped?(WorkRest.text(:stopped))
-    assert WorkRest.stopped?("stopped: the last run was stopped")
-    refute WorkRest.stopped?(WorkRest.text(:paused))
-    refute WorkRest.stopped?(nil)
+    assert Rest.stopped?(Rest.text(:stopped))
+    assert Rest.stopped?("stopped: the last run was stopped")
+    refute Rest.stopped?(Rest.text(:paused))
+    refute Rest.stopped?(nil)
   end
 
   # sunna#265: her household's M full claims nothing, after the pause.
@@ -131,7 +131,7 @@ defmodule Oneiroi.Sunna.WorkDecisionTest do
     assert decide(household_full: 3, house_running?: false) == {:rest, :paused}
     assert decide(household_full: nil) == {:start, @card}
 
-    assert WorkRest.text({:household_full, 3}) ==
+    assert Rest.text({:household_full, 3}) ==
              "holding: the household's 3 runs at once are all live; claiming when one ends"
   end
 end

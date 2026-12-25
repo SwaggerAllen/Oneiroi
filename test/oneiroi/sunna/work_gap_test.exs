@@ -28,8 +28,8 @@ defmodule Oneiroi.Sunna.WorkGapTest do
   alias Oneiroi.Sunna.Events
   alias Oneiroi.Sunna.Store.FreeTimeRun
   alias Oneiroi.Sunna.Ticks
-  alias Oneiroi.Sunna.WorkGap
-  alias Oneiroi.Sunna.WorkLoop
+  alias Oneiroi.Sunna.Work.Gap
+  alias Oneiroi.Sunna.Work.Loop
   alias Oneiroi.Sunna.WorkRouter
   alias Oneiroi.Sunna.WorkWorker
 
@@ -130,7 +130,7 @@ defmodule Oneiroi.Sunna.WorkGapTest do
   defp claim(ctx) do
     act = ctx.act
     before = work_keys(ctx)
-    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    assert {:started, ^act} = Loop.check(ctx.id)
     [key] = work_keys(ctx) -- before
     key
   end
@@ -589,7 +589,7 @@ defmodule Oneiroi.Sunna.WorkGapTest do
     stop_beside!(ctx)
 
     # Its first step, run while paused, holds turn 1 for the resume.
-    assert :ok = WorkLoop.activity_turn(ctx.id, key, ctx.h, ctx.n, ctx.act, 1)
+    assert :ok = Loop.activity_turn(ctx.id, key, ctx.h, ctx.n, ctx.act, 1)
     refute_received {:woke, _, _, _}
 
     at!("10:30")
@@ -652,10 +652,10 @@ defmodule Oneiroi.Sunna.WorkGapTest do
       ev(Events.QuietHoldClosed, "15:00", act: "1.1", since: utc("09:00"), held_seconds: 21_600)
     ]
 
-    facts = WorkGap.continuing_facts(events, "k", "1.1", 3)
+    facts = Gap.continuing_facts(events, "k", "1.1", 3)
     assert facts.cause == "rounds_spent"
 
-    assert WorkGap.gap_words(facts.gaps) ==
+    assert Gap.gap_words(facts.gaps) ==
              " This turn was held from 2026-10-26 06:00 UTC to 2026-10-26 15:00 UTC by quiet hours." <>
                " This run was paused at 2026-10-26 07:00 UTC by a stop on another of your runs, and taken up at 2026-10-26 09:00 UTC. " <>
                @check
@@ -668,8 +668,8 @@ defmodule Oneiroi.Sunna.WorkGapTest do
       ev(Events.QuietHoldClosed, "07:00", act: "1.1", since: utc("06:00"), held_seconds: 3600)
     ]
 
-    assert %{cause: "rounds_spent", gaps: []} = WorkGap.continuing_facts(events, "k", "1.1", 3)
-    assert %{gaps: []} = WorkGap.wrap_facts(events, "k", "1.1")
+    assert %{cause: "rounds_spent", gaps: []} = Gap.continuing_facts(events, "k", "1.1", 3)
+    assert %{gaps: []} = Gap.wrap_facts(events, "k", "1.1")
   end
 
   test "complete pairs only: a pause with no resume, or a hold with no close, is told nothing" do
@@ -680,8 +680,8 @@ defmodule Oneiroi.Sunna.WorkGapTest do
       ev(Events.QuietHoldOpened, "06:30", act: "1.1", holds: ["care"], until: nil)
     ]
 
-    assert %{cause: "outlasted", gaps: []} = WorkGap.continuing_facts(events, "k", "1.1", 3)
-    assert WorkGap.gap_words([]) == ""
+    assert %{cause: "outlasted", gaps: []} = Gap.continuing_facts(events, "k", "1.1", 3)
+    assert Gap.gap_words([]) == ""
   end
 
   test "the cause anchor is turn n−1's alone; another run's or another activity's events tell nothing" do
@@ -695,7 +695,7 @@ defmodule Oneiroi.Sunna.WorkGapTest do
       ev(Events.QuietHoldClosed, "09:00", act: "9.9", since: utc("08:00"), held_seconds: 3600)
     ]
 
-    assert %{cause: "rounds_spent", gaps: []} = WorkGap.continuing_facts(events, "k", "1.1", 3)
+    assert %{cause: "rounds_spent", gaps: []} = Gap.continuing_facts(events, "k", "1.1", 3)
   end
 
   test "kinds: both at once, and a change of sets told in order, an unchanged move once" do
@@ -708,9 +708,9 @@ defmodule Oneiroi.Sunna.WorkGapTest do
       ev(Events.QuietHoldClosed, "07:30", act: "1.1", since: utc("06:00"), held_seconds: 5400)
     ]
 
-    facts = WorkGap.continuing_facts(events, "k", "1.1", 2)
+    facts = Gap.continuing_facts(events, "k", "1.1", 2)
 
-    assert WorkGap.gap_words(facts.gaps) =~
+    assert Gap.gap_words(facts.gaps) =~
              "by quiet hours and your free time, then your free time."
   end
 end

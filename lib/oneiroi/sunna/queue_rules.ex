@@ -11,7 +11,7 @@ defmodule Oneiroi.Sunna.QueueRules do
 
   alias Oneiroi.Sunna.Assignee
   alias Oneiroi.Sunna.Error
-  alias Oneiroi.Sunna.QueueGraph, as: G
+  alias Oneiroi.Sunna.Queue.Graph, as: G
 
   @name 80
   @words 4_000

@@ -5,7 +5,7 @@ defmodule Oneiroi.Sunna.QueueTask do
   activities. The household's aggregate (`Oneiroi.Sunna.Queue`) numbers
   it; this one opens it and holds every move on it.
 
-  The rules are `Oneiroi.Sunna.QueueGraph`'s and `QueueRules`'; this
+  The rules are `Oneiroi.Sunna.Queue.Graph`'s and `QueueRules`'; this
   aggregate holds the state they read and the permissions:
 
   - an activity is worked (taken, finished, blocked, failed) by its
@@ -30,7 +30,7 @@ defmodule Oneiroi.Sunna.QueueTask do
 
   A task's completion, or its drop, clears the waits of the tasks that
   wait on it; that is not this stream's to write, and
-  `Oneiroi.Sunna.QueueRelease` does it (`ClearTaskWait`, sunna#125,
+  `Oneiroi.Sunna.Queue.Release` does it (`ClearTaskWait`, sunna#125,
   #144).
 
   The state keeps the shape the household's queue had before the split,
@@ -92,24 +92,24 @@ defmodule Oneiroi.Sunna.QueueTask do
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Events.Restream
+  alias Oneiroi.Sunna.Queue.Task.Acts
+  alias Oneiroi.Sunna.Queue.Task.Binding
+  alias Oneiroi.Sunna.Queue.Task.Closing
+  alias Oneiroi.Sunna.Queue.Task.Documents
+  alias Oneiroi.Sunna.Queue.Task.Holders
+  alias Oneiroi.Sunna.Queue.Task.Layers
+  alias Oneiroi.Sunna.Queue.Task.Listening
+  alias Oneiroi.Sunna.Queue.Task.Marks
+  alias Oneiroi.Sunna.Queue.Task.MergePass
+  alias Oneiroi.Sunna.Queue.Task.Questions
+  alias Oneiroi.Sunna.Queue.Task.Reset
+  alias Oneiroi.Sunna.Queue.Task.Rests
+  alias Oneiroi.Sunna.Queue.Task.Review
+  alias Oneiroi.Sunna.Queue.Task.Session
+  alias Oneiroi.Sunna.Queue.Task.Waits
+  alias Oneiroi.Sunna.Queue.Task.Work
   alias Oneiroi.Sunna.QueueCommands, as: C
   alias Oneiroi.Sunna.QueueRules, as: R
-  alias Oneiroi.Sunna.QueueTask.Acts
-  alias Oneiroi.Sunna.QueueTask.Binding
-  alias Oneiroi.Sunna.QueueTask.Closing
-  alias Oneiroi.Sunna.QueueTask.Documents
-  alias Oneiroi.Sunna.QueueTask.Holders
-  alias Oneiroi.Sunna.QueueTask.Layers
-  alias Oneiroi.Sunna.QueueTask.Listening
-  alias Oneiroi.Sunna.QueueTask.Marks
-  alias Oneiroi.Sunna.QueueTask.MergePass
-  alias Oneiroi.Sunna.QueueTask.Questions
-  alias Oneiroi.Sunna.QueueTask.Reset
-  alias Oneiroi.Sunna.QueueTask.Rests
-  alias Oneiroi.Sunna.QueueTask.Review
-  alias Oneiroi.Sunna.QueueTask.Session
-  alias Oneiroi.Sunna.QueueTask.Waits
-  alias Oneiroi.Sunna.QueueTask.Work
 
   defstruct tasks: %{}, acts: %{}, questions: %{}, aliases: %{}
 

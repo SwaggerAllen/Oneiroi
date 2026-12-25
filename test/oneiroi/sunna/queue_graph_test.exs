@@ -7,7 +7,7 @@ defmodule Oneiroi.Sunna.QueueGraphTest do
   use ExUnit.Case, async: true
 
   alias Oneiroi.Sunna.Queue
-  alias Oneiroi.Sunna.QueueGraph, as: G
+  alias Oneiroi.Sunna.Queue.Graph, as: G
 
   defp act(id, task, status, extra \\ %{}),
     do: Map.merge(%{id: id, task: task, status: status, type: "work"}, extra)

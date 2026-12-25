@@ -21,8 +21,8 @@ defmodule OneiroiWeb.MailMeantForTest do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Events.Memory.HouseLetterSent
   alias Oneiroi.Sunna.Commands
+  alias Oneiroi.Sunna.Work.Title
   alias Oneiroi.Sunna.WorkRouter
-  alias Oneiroi.Sunna.WorkTitle
 
   @fixture "client/src/next/inbox/meantFor.fixture.json"
            |> File.read!()
@@ -58,7 +58,7 @@ defmodule OneiroiWeb.MailMeantForTest do
     {:ok, key} =
       Kumbukumbu.open_session(ctx.lily.id, "work", "brain", [ctx.account.id], Actor.platform(),
         label: "#27 a task · 27.1",
-        work: WorkTitle.session_work(%{task: 27, act: "27.1", household: ctx.account.id})
+        work: Title.session_work(%{task: 27, act: "27.1", household: ctx.account.id})
       )
 
     {:ok, [_]} =

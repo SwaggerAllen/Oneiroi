@@ -22,7 +22,7 @@ defmodule Oneiroi.Truss.PendingWakesTest do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Scope
   alias Oneiroi.Sunna
-  alias Oneiroi.Sunna.Coders
+  alias Oneiroi.Sunna.Coder.Coders
   alias Oneiroi.Sunna.Events.Queue.StepBound
   alias Oneiroi.Truss
   alias Oneiroi.Truss.LetterWakes

@@ -29,17 +29,17 @@ defmodule Oneiroi.Sunna.ListeningTest do
   alias Oneiroi.Seshat
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.ListenWakes
   alias Oneiroi.Sunna.ListenWorker
+  alias Oneiroi.Sunna.Questions.ListenWakes
   alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.QueueStore, as: S
   alias Oneiroi.Sunna.Store
   alias Oneiroi.Sunna.TaskPostWorker
   alias Oneiroi.Sunna.TaskSessionWorker
-  alias Oneiroi.Sunna.TaskWakes
   alias Oneiroi.Sunna.Ticks
-  alias Oneiroi.Sunna.WaitingAnswers
-  alias Oneiroi.Sunna.WorkLoop
+  alias Oneiroi.Sunna.Wakes.TaskWakes
+  alias Oneiroi.Sunna.Work.Loop
+  alias Oneiroi.Sunna.Work.WaitingAnswers
 
   @monday ~U[2026-10-26 12:00:00.000000Z]
 
@@ -133,7 +133,7 @@ defmodule Oneiroi.Sunna.ListeningTest do
 
   # Her line starts the step's run: its run id and its session's key.
   defp start!(ctx, act) do
-    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    assert {:started, ^act} = Loop.check(ctx.id)
     [%{run_id: run_id, key: key}] = Enum.filter(Sunna.work_runs(ctx.id), &(&1.act == act))
     {run_id, key}
   end
@@ -141,7 +141,7 @@ defmodule Oneiroi.Sunna.ListeningTest do
   # One turn of the run in which she makes one queue move, then says so.
   defp turn!(ctx, {run_id, _key}, n, act, move) do
     script!(ctx, [%{name: "queue_move", arguments: Map.merge(%{task: n, act: act}, move)}])
-    assert :ok = WorkLoop.activity_turn(ctx.id, run_id, ctx.h, n, act, 1)
+    assert :ok = Loop.activity_turn(ctx.id, run_id, ctx.h, n, act, 1)
     Oneiroi.ToolCallFixture.script(fn _request -> {:ok, "Noted."} end, for: ctx.id)
   end
 
@@ -271,7 +271,7 @@ defmodule Oneiroi.Sunna.ListeningTest do
     assert DateTime.compare(deadline, ~U[2026-10-27 12:00:00Z]) == :eq
 
     # Her line has nothing to run while it listens: no run, no place.
-    refute match?({:started, _}, WorkLoop.check(ctx.id))
+    refute match?({:started, _}, Loop.check(ctx.id))
     assert Sunna.work_runs(ctx.id) == []
     assert runs_of(ctx, act) == 1
 
@@ -340,7 +340,7 @@ defmodule Oneiroi.Sunna.ListeningTest do
 
     # The other run ends; her line's next run of the step names it.
     turn!(ctx, {other_run, nil}, m, other, %{move: "finish", note: "done"})
-    assert {:started, act} = WorkLoop.check(ctx.id)
+    assert {:started, act} = Loop.check(ctx.id)
     assert act == l.act
     assert [%{key: key}] = Sunna.work_runs(ctx.id)
     assert WaitingAnswers.paragraph(ctx.id, key) =~ "##{letter}"
@@ -364,12 +364,12 @@ defmodule Oneiroi.Sunna.ListeningTest do
     # A care hold: her free time live.
     :ok = Sunna.set_quiet_hours(ctx.id, nil, nil, ctx.andrew)
     pass!(ctx)
-    refute match?({:started, _}, WorkLoop.check(ctx.id))
+    refute match?({:started, _}, Loop.check(ctx.id))
     assert Sunna.work_runs(ctx.id) == []
 
     # The hold over: the run names it.
     Clock.Fake.advance(3_600)
-    assert {:started, act} = WorkLoop.check(ctx.id)
+    assert {:started, act} = Loop.check(ctx.id)
     assert act == l.act
     [%{key: key}] = Sunna.work_runs(ctx.id)
     assert WaitingAnswers.paragraph(ctx.id, key) =~ "##{letter}"
@@ -535,7 +535,7 @@ defmodule Oneiroi.Sunna.ListeningTest do
     act = "#{b}.1"
     {run_id, key} = start!(ctx, act)
     :ok = Sunna.queue_hand_off(ctx.h, b, act, "go", ctx.me)
-    assert :ok = WorkLoop.activity_turn(ctx.id, run_id, ctx.h, b, act, 1)
+    assert :ok = Loop.activity_turn(ctx.id, run_id, ctx.h, b, act, 1)
     assert Sunna.work_runs(ctx.id) == []
 
     letter = answer!(ctx, key, "research", 3)

@@ -7,7 +7,7 @@ defmodule Oneiroi.Sunna.LateAnswerWorker do
   """
   use Oneiroi.Worker, queue: :sunna_work
 
-  alias Oneiroi.Sunna.LateAnswers
+  alias Oneiroi.Sunna.Questions.LateAnswers
 
   @doc "The job for a run's end (sunna#183): the ended run as its end recorded it, its key from its claim."
   def ended_args(%{session_key: key} = e) when is_binary(key),

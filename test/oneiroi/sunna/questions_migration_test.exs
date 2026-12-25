@@ -16,10 +16,10 @@ defmodule Oneiroi.Sunna.QuestionsMigrationTest do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.QueueGuidance
   alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.Queues
   alias Oneiroi.Sunna.QueueStore, as: S
+  alias Oneiroi.Sunna.Work.QueueGuidance
 
   @migration "priv/repo/migrations/20261210000100_sunna_queue_question.exs"
 

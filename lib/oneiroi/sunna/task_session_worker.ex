@@ -17,7 +17,7 @@ defmodule Oneiroi.Sunna.TaskSessionWorker do
   use Oneiroi.Worker, queue: :sunna_work
 
   alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.TaskWakes
+  alias Oneiroi.Sunna.Wakes.TaskWakes
 
   def run(%{"step" => "release", "household_id" => h, "task" => task, "reason" => reason}),
     do: TaskWakes.release(h, task, reason)

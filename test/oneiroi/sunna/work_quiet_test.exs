@@ -14,6 +14,7 @@ defmodule Oneiroi.Sunna.WorkQuietTest do
   use Oneiroi.DataCase, async: true
 
   import Ecto.Query, only: [from: 2]
+  alias Oneiroi.Sunna.Work.Projector
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
@@ -32,7 +33,7 @@ defmodule Oneiroi.Sunna.WorkQuietTest do
   alias Oneiroi.Sunna.Store.WorkLine
   alias Oneiroi.Sunna.Store.WorkRun
   alias Oneiroi.Sunna.Ticks
-  alias Oneiroi.Sunna.WorkLoop
+  alias Oneiroi.Sunna.Work.Loop
   alias Oneiroi.Sunna.WorkRouter
   alias Oneiroi.Sunna.WorkWorker
 
@@ -120,7 +121,7 @@ defmodule Oneiroi.Sunna.WorkQuietTest do
 
   defp started(ctx) do
     act = ctx.act
-    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    assert {:started, ^act} = Loop.check(ctx.id)
 
     [%{key: key} | _] =
       Enum.filter(Kumbukumbu.sessions({:resident, ctx.id}), &(&1.kind == "work"))
@@ -237,7 +238,7 @@ defmodule Oneiroi.Sunna.WorkQuietTest do
   test "A1: nothing running, an activity ready: the check rests once, naming quiet hours, and opens nothing",
        ctx do
     quiet!(ctx)
-    assert :quiet = WorkLoop.check(ctx.id)
+    assert :quiet = Loop.check(ctx.id)
 
     assert Enum.filter(Kumbukumbu.sessions({:resident, ctx.id}), &(&1.kind == "work")) == []
     act = ctx.act
@@ -249,13 +250,13 @@ defmodule Oneiroi.Sunna.WorkQuietTest do
              Sunna.work_line(ctx.id)
 
     at!("12:01")
-    assert :quiet = WorkLoop.check(ctx.id)
+    assert :quiet = Loop.check(ctx.id)
     assert rests(ctx) == ["waiting: quiet hours, until 13:30"]
     assert holds(ctx) == []
 
     # At their end the line starts.
     at!("13:30")
-    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    assert {:started, ^act} = Loop.check(ctx.id)
   end
 
   test "A2: on, a live run goes through quiet hours and nothing of a hold is written", ctx do
@@ -283,34 +284,34 @@ defmodule Oneiroi.Sunna.WorkQuietTest do
        ctx do
     quiet!(ctx)
     pass!(ctx)
-    assert :quiet = WorkLoop.check(ctx.id)
+    assert :quiet = Loop.check(ctx.id)
 
     assert %{rested: "waiting: quiet hours, until 13:30; and her free time"} =
              Sunna.work_line(ctx.id)
 
     # Her free time ends inside them: the rest names quiet hours alone.
     at!("12:20")
-    assert :quiet = WorkLoop.check(ctx.id)
+    assert :quiet = Loop.check(ctx.id)
     assert %{rested: "waiting: quiet hours, until 13:30"} = Sunna.work_line(ctx.id)
   end
 
   test "the witness's skip of the care wait lifts her free time alone, never a quiet hold", ctx do
     quiet!(ctx)
     pass!(ctx)
-    assert :quiet = WorkLoop.check(ctx.id)
+    assert :quiet = Loop.check(ctx.id)
     Clock.Fake.advance(1)
     assert :ok = Sunna.work_skip_care(ctx.id, "the doc is due", ctx.andrew)
-    assert :quiet = WorkLoop.check(ctx.id)
+    assert :quiet = Loop.check(ctx.id)
     assert %{rested: "waiting: quiet hours, until 13:30"} = Sunna.work_line(ctx.id)
   end
 
   test "A22: the house queue paused during quiet hours still rests the line at their end", ctx do
     quiet!(ctx)
-    assert :quiet = WorkLoop.check(ctx.id)
+    assert :quiet = Loop.check(ctx.id)
     :ok = Sunna.queue_pause(ctx.h, "a pause", ctx.andrew)
 
     at!("13:30")
-    assert {:rested, "paused: the house queue is paused"} = WorkLoop.check(ctx.id)
+    assert {:rested, "paused: the house queue is paused"} = Loop.check(ctx.id)
     assert Enum.filter(Kumbukumbu.sessions({:resident, ctx.id}), &(&1.kind == "work")) == []
   end
 
@@ -338,12 +339,12 @@ defmodule Oneiroi.Sunna.WorkQuietTest do
     build = "#{ctx.n}.3"
 
     quiet!(ctx)
-    assert :quiet = WorkLoop.check(ctx.id)
+    assert :quiet = Loop.check(ctx.id)
     assert Enum.filter(Kumbukumbu.sessions({:resident, ctx.id}), &(&1.kind == "work")) == []
 
     # Live before quiet hours, the handoff run's next step is held.
     at!("10:50")
-    assert {:started, ^build} = WorkLoop.check(ctx.id)
+    assert {:started, ^build} = Loop.check(ctx.id)
     [%{key: key}] = Enum.filter(Kumbukumbu.sessions({:resident, ctx.id}), &(&1.kind == "work"))
     assert :ok = run!(step(key))
     assert_received {:woke, ^key, :work, _}
@@ -401,7 +402,7 @@ defmodule Oneiroi.Sunna.WorkQuietTest do
     # leaves the run alone.
     for t <- ["12:00", "13:00", "13:29"] do
       at!(t)
-      assert :running = WorkLoop.check(ctx.id)
+      assert :running = Loop.check(ctx.id)
       assert %{id: ^job} = step(key)
     end
 
@@ -608,7 +609,7 @@ defmodule Oneiroi.Sunna.WorkQuietTest do
 
     for t <- ["02:00", "04:00", "06:59"] do
       at!(t, "2026-10-27")
-      assert :running = WorkLoop.check(ctx.id)
+      assert :running = Loop.check(ctx.id)
     end
 
     at!("07:00", "2026-10-27")
@@ -617,9 +618,9 @@ defmodule Oneiroi.Sunna.WorkQuietTest do
 
     # 35 minutes unheld so far; the bound is 180.
     at!("09:25", "2026-10-27")
-    assert :running = WorkLoop.check(ctx.id)
+    assert :running = Loop.check(ctx.id)
     at!("09:26", "2026-10-27")
-    assert :stalled = WorkLoop.check(ctx.id)
+    assert :stalled = Loop.check(ctx.id)
   end
 
   test "A12: a held job lost is the run's death, ended by the check; its activity runs again after quiet hours, told of the cut",
@@ -637,13 +638,13 @@ defmodule Oneiroi.Sunna.WorkQuietTest do
 
     at!("02:00", "2026-10-27")
     delete_job(job)
-    assert :stalled = WorkLoop.check(ctx.id)
+    assert :stalled = Loop.check(ctx.id)
     assert [%Events.QuietHoldOpened{}, %Events.QuietHoldClosed{}] = holds(ctx)
-    assert :quiet = WorkLoop.check(ctx.id)
+    assert :quiet = Loop.check(ctx.id)
 
     at!("07:00", "2026-10-27")
     act = ctx.act
-    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    assert {:started, ^act} = Loop.check(ctx.id)
 
     # A new run in her task session (sunna#188).
     new_key = key
@@ -704,9 +705,9 @@ defmodule Oneiroi.Sunna.WorkQuietTest do
     # With a bound of 30, the run is stalled once 15:35 has passed.
     configure(%{{:sunna, :work_run_stale_minutes} => 30})
     at!("15:35")
-    assert :running = WorkLoop.check(ctx.id)
+    assert :running = Loop.check(ctx.id)
     at!("15:36")
-    assert :stalled = WorkLoop.check(ctx.id)
+    assert :stalled = Loop.check(ctx.id)
   end
 
   test "the new events fold the same on a replay of her work stream", ctx do
@@ -736,7 +737,7 @@ defmodule Oneiroi.Sunna.WorkQuietTest do
     |> Enum.with_index(1)
     |> Enum.each(fn {r, i} ->
       assert :ok =
-               Projectors.Work.handle(r.data, %{
+               Projector.handle(r.data, %{
                  handler_name: name,
                  event_number: i,
                  stream_id: "work-" <> ctx.id
@@ -763,7 +764,7 @@ defmodule Oneiroi.Sunna.WorkQuietTest do
     |> Enum.with_index(1)
     |> Enum.each(fn {r, i} ->
       :ok =
-        Projectors.Work.handle(r.data, %{
+        Projector.handle(r.data, %{
           handler_name: name,
           event_number: i,
           stream_id: "work-" <> ctx.id
@@ -941,7 +942,7 @@ defmodule Oneiroi.Sunna.WorkQuietTest do
     assert %{run_day: "2026-12-05", runs_on_day: 3} = line(ctx)
 
     at!("06:59", "2026-12-06")
-    assert :running = WorkLoop.check(ctx.id)
+    assert :running = Loop.check(ctx.id)
     refute_received {:woke, _, _, _}
     assert spent.() == before
 
@@ -953,7 +954,7 @@ defmodule Oneiroi.Sunna.WorkQuietTest do
     assert %{running_act: nil, runs_today: 0} = Sunna.work_line(ctx.id)
 
     act = ctx.act
-    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    assert {:started, ^act} = Loop.check(ctx.id)
     assert %{runs_today: 1} = Sunna.work_line(ctx.id)
   end
 

@@ -14,9 +14,9 @@ defmodule Oneiroi.Sunna.TakeBindingTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Sunna
-  alias Oneiroi.Sunna.Bindings
-  alias Oneiroi.Sunna.Coders
-  alias Oneiroi.Sunna.Delegations
+  alias Oneiroi.Sunna.Coder.Bindings
+  alias Oneiroi.Sunna.Coder.Coders
+  alias Oneiroi.Sunna.Coder.Delegations
   alias Oneiroi.Sunna.QueueCommands, as: C
   alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.Queues

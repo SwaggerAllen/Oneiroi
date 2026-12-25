@@ -30,8 +30,8 @@ defmodule Oneiroi.Seshat.TaskThreadsTest do
   alias Oneiroi.Sunna.Events
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Queues
+  alias Oneiroi.Sunna.Work.Title
   alias Oneiroi.Sunna.WorkRouter
-  alias Oneiroi.Sunna.WorkTitle
 
   @plan "human/andrew/plan.md"
   @notes "human/andrew/notes.md"
@@ -466,7 +466,7 @@ defmodule Oneiroi.Seshat.TaskThreadsTest do
     {:ok, key} =
       Kumbukumbu.open_session(ctx.lily.id, "work", "brain", [ctx.andrew.id], Actor.platform(),
         label: "##{n} a task · #{n}.1",
-        work: WorkTitle.session_work(%{task: n, act: "#{n}.1", household: ctx.h})
+        work: Title.session_work(%{task: n, act: "#{n}.1", household: ctx.h})
       )
 
     {:ok, _} =

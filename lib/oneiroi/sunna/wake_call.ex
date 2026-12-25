@@ -10,7 +10,7 @@ defmodule Oneiroi.Sunna.WakeCall do
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Prompt
-  alias Oneiroi.Sunna.CheckinParts
+  alias Oneiroi.Sunna.Checkins.Parts
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Schedules
   alias Oneiroi.Sunna.Ticks
@@ -84,7 +84,7 @@ defmodule Oneiroi.Sunna.WakeCall do
         else: []
 
     sections =
-      for key <- CheckinParts.keys(), key in parts do
+      for key <- Parts.keys(), key in parts do
         part_text(resident_id, key)
       end
 
@@ -98,7 +98,7 @@ defmodule Oneiroi.Sunna.WakeCall do
   (sunna#68).
   """
   def part_texts(resident_id, parts) do
-    for key <- CheckinParts.keys(),
+    for key <- Parts.keys(),
         key in (parts || []),
         text = part_text(resident_id, key),
         text not in [nil, ""],

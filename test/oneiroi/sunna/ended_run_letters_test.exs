@@ -22,9 +22,9 @@ defmodule Oneiroi.Sunna.EndedRunLettersTest do
   alias Oneiroi.Scope
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Commands
-  alias Oneiroi.Sunna.WorkLetters
+  alias Oneiroi.Sunna.Work.Letters
+  alias Oneiroi.Sunna.Work.Title
   alias Oneiroi.Sunna.WorkRouter
-  alias Oneiroi.Sunna.WorkTitle
 
   @answer "Thanks, that settles it."
 
@@ -57,7 +57,7 @@ defmodule Oneiroi.Sunna.EndedRunLettersTest do
     {:ok, key} =
       Kumbukumbu.open_session(ctx.id, "work", "brain", [ctx.witness.id], Actor.platform(),
         label: "##{task} a task · #{act}",
-        work: WorkTitle.session_work(%{task: task, act: act, household: ctx.h})
+        work: Title.session_work(%{task: task, act: act, household: ctx.h})
       )
 
     {:ok, [_]} =
@@ -288,7 +288,7 @@ defmodule Oneiroi.Sunna.EndedRunLettersTest do
              l = letter(ctx, n)
 
     assert Kumbukumbu.letter_meant_for(l) =~ "task #27, activity 27.1"
-    refute WorkLetters.held?(l)
+    refute Letters.held?(l)
 
     tick_at(ctx, 60)
     assert [note] = chat_wakes(ctx)
@@ -332,7 +332,7 @@ defmodule Oneiroi.Sunna.EndedRunLettersTest do
     # 10:00: A writes while its turn runs, so the letter is held.
     :ok = turning(ctx, a, true)
     n = work_letter(ctx, a, "a question from #27")
-    assert WorkLetters.held?(letter(ctx, n))
+    assert Letters.held?(letter(ctx, n))
 
     # 10:03: A finishes.
     Clock.Fake.advance(3 * 60)
@@ -559,7 +559,7 @@ defmodule Oneiroi.Sunna.EndedRunLettersTest do
     assert %{to_name: "Oneiroi chat", to_session: nil, meant_for: %{"title" => "Work · #27"}} =
              l = letter(ctx, n)
 
-    refute WorkLetters.held?(l)
+    refute Letters.held?(l)
     tick_at(ctx, 60)
     assert [note] = chat_wakes(ctx)
     assert note.content =~ "##{n} from"
@@ -585,7 +585,7 @@ defmodule Oneiroi.Sunna.EndedRunLettersTest do
       l = letter(ctx, n)
       assert %{from_name: ^from, to_name: "Oneiroi chat"} = l
       # A work run's letter to her chat is held as sunna#168 says, unchanged.
-      assert WorkLetters.held?(l) == (unquote(sender) == :run)
+      assert Letters.held?(l) == (unquote(sender) == :run)
     end
   end
 

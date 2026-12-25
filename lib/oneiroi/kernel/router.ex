@@ -20,7 +20,7 @@ defmodule Oneiroi.Router do
   A command listed in `consistency_of: [{"Name", ["handler"]}]` waits
   on those handlers alone rather than on every strong one: a process
   manager's command, which must not wait on the process manager that is
-  dispatching it (`Oneiroi.Sunna.QueueRelease`, sunna#125).
+  dispatching it (`Oneiroi.Sunna.Queue.Release`, sunna#125).
 
   A command listed in `awaiting: [{"Name", ["handler"]}]` is dispatched
   by `dispatch_sited/1` through `Oneiroi.Awaited`: strong as every

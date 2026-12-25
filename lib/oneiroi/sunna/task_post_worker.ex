@@ -10,7 +10,7 @@ defmodule Oneiroi.Sunna.TaskPostWorker do
 
   require Logger
 
-  alias Oneiroi.Sunna.TaskWakes
+  alias Oneiroi.Sunna.Wakes.TaskWakes
 
   def run(args) do
     case TaskWakes.deliver(args) do

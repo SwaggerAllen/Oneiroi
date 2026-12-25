@@ -19,9 +19,9 @@ defmodule Oneiroi.Sunna.ClaudeCodeCapsTest do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Sunna
-  alias Oneiroi.Sunna.CodeSlots
+  alias Oneiroi.Sunna.Coder.Slots
   alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.WorkLoop
+  alias Oneiroi.Sunna.Work.Loop
 
   setup do
     witness = Fixtures.account!()
@@ -86,7 +86,7 @@ defmodule Oneiroi.Sunna.ClaudeCodeCapsTest do
     end
   end
 
-  defp words(ctx), do: WorkLoop.caps(ctx.id).words
+  defp words(ctx), do: Loop.caps(ctx.id).words
 
   # Every task open in the backlog, in number order, so her line may
   # start any of them (sunna#265).
@@ -115,7 +115,7 @@ defmodule Oneiroi.Sunna.ClaudeCodeCapsTest do
       open_all(ctx, [a, b, c])
 
       assert ready?(ctx, c)
-      assert {:started, ^act} = WorkLoop.check(ctx.id)
+      assert {:started, ^act} = Loop.check(ctx.id)
       :ok = Sunna.queue_hand_off(ctx.h, n, act, "letter", ctx.me)
       assert words(ctx) == "code: 3 of 4 (#{elem(a, 1)}, #{elem(b, 1)}, #{act}); docs: 0 of 4"
     end
@@ -143,8 +143,8 @@ defmodule Oneiroi.Sunna.ClaudeCodeCapsTest do
                QueueReads.task(ctx.h, elem(w, 0)).slot_waits
 
       # Her line offers it nothing: no run starts, and the tick asks for none.
-      refute WorkLoop.due?(ctx.id)
-      refute match?({:started, _}, WorkLoop.check(ctx.id))
+      refute Loop.due?(ctx.id)
+      refute match?({:started, _}, Loop.check(ctx.id))
       assert Sunna.work_runs(ctx.id) == []
       assert words(ctx) =~ "waiting for code: #{act}"
     end
@@ -159,8 +159,8 @@ defmodule Oneiroi.Sunna.ClaudeCodeCapsTest do
       :ok = Sunna.queue_finish(ctx.h, n1, a1, %{}, ctx.andrew)
       assert ready?(ctx, w)
       assert words(ctx) =~ "code: 3 of 4"
-      assert WorkLoop.due?(ctx.id)
-      assert {:started, ^act} = WorkLoop.check(ctx.id)
+      assert Loop.due?(ctx.id)
+      assert {:started, ^act} = Loop.check(ctx.id)
     end
 
     test "4: a block frees a slot; the blocked step reopened waits for one like any other", ctx do
@@ -307,13 +307,13 @@ defmodule Oneiroi.Sunna.ClaudeCodeCapsTest do
       {_task, act} = waiting
       assert %{^act => %{holders: holders}} = QueueReads.task(ctx.h, next).slot_waits
       assert holders == Enum.map(held, &elem(&1, 1))
-      assert WorkLoop.task_card(ctx.id, next) == nil
+      assert Loop.task_card(ctx.id, next) == nil
 
       :ok = arrange.(false)
       assert words(ctx) =~ "docs: 0 of 4"
       assert ready?(ctx, waiting)
       assert QueueReads.task(ctx.h, next).slot_waits == %{}
-      assert %{act: ^act} = WorkLoop.task_card(ctx.id, next)
+      assert %{act: ^act} = Loop.task_card(ctx.id, next)
       assert Enum.all?(held, &match?(%{handed_off: true}, card(ctx, &1)))
 
       :ok = arrange.(true)
@@ -416,7 +416,7 @@ defmodule Oneiroi.Sunna.ClaudeCodeCapsTest do
       assert {:error, %{kind: :sunna_work_caps_invalid, details: [cap: :docs]}} =
                Sunna.work_set_caps(ctx.id, 2, 1.5, "half", ctx.andrew)
 
-      assert %{code: %{cap: 4}, docs: %{cap: 4}} = WorkLoop.caps(ctx.id)
+      assert %{code: %{cap: 4}, docs: %{cap: 4}} = Loop.caps(ctx.id)
 
       assert {:ok, %{code: %{cap: 40}, docs: %{cap: 1}}} =
                Sunna.work_set_caps(ctx.id, 40, 1, nil, ctx.andrew)
@@ -449,9 +449,9 @@ defmodule Oneiroi.Sunna.ClaudeCodeCapsTest do
   end
 
   test "the classes by type: decision-transfer is docs; implement, resolve-conflicts and any other type code" do
-    assert CodeSlots.class("decision-transfer") == :docs
+    assert Slots.class("decision-transfer") == :docs
 
     for type <- ["implement", "resolve-conflicts", "review", "something-new"],
-        do: assert(CodeSlots.class(type) == :code)
+        do: assert(Slots.class(type) == :code)
   end
 end

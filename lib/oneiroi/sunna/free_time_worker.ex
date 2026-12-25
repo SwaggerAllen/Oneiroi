@@ -11,7 +11,7 @@ defmodule Oneiroi.Sunna.FreeTimeWorker do
   use Oneiroi.Worker, queue: :sunna_free_time, max_attempts: 1
 
   alias Oneiroi.Apsu.Jobs
-  alias Oneiroi.Sunna.FreeTimes
+  alias Oneiroi.Sunna.FreeTime.FreeTimes
 
   def run(%{"resident_id" => id, "turn" => "scene", "day" => day, "slot" => slot} = args),
     do: FreeTimes.scene_pass(id, day, slot, args["session_key"], args["n"] || 1)

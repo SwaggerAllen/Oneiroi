@@ -15,7 +15,7 @@ defmodule OneiroiWeb.QueueRoutesTest do
   alias Oneiroi.Brain.Queue.MergeWatchWorker
   alias Oneiroi.Fixtures
   alias Oneiroi.Fixtures.LegacyDocToPr
-  alias Oneiroi.Sunna.WorkLoop
+  alias Oneiroi.Sunna.Work.Loop
 
   setup do
     account = Fixtures.account!()
@@ -1061,7 +1061,7 @@ defmodule OneiroiWeb.QueueRoutesTest do
     other |> post(queue <> "/resume", %{note: "saved", revision: current}) |> json_response(200)
     assert %{"paused" => false} = ctx.conn |> get(queue) |> json_response(200)
     act = "#{b}.1"
-    assert {:started, ^act} = WorkLoop.check(resident)
+    assert {:started, ^act} = Loop.check(resident)
   end
 
   test "closing a batch releases the same docs holders on the task page and scheduler", ctx do
@@ -1096,15 +1096,15 @@ defmodule OneiroiWeb.QueueRoutesTest do
     holders = Enum.map(held, &"#{&1}.1")
     arrange.(true)
     assert %{"slot_wait" => %{"holders" => ^holders, "count" => 4}} = step.(waiting)
-    assert is_nil(WorkLoop.task_card(resident, waiting))
+    assert is_nil(Loop.task_card(resident, waiting))
     arrange.(false)
     assert %{"slot_wait" => nil} = step.(waiting)
     act = "#{waiting}.1"
-    assert %{act: ^act} = WorkLoop.task_card(resident, waiting)
+    assert %{act: ^act} = Loop.task_card(resident, waiting)
     assert Enum.all?(held, fn n -> step.(n)["handed_off"] end)
     arrange.(true)
     assert %{"slot_wait" => %{"holders" => ^holders}} = step.(waiting)
-    assert is_nil(WorkLoop.task_card(resident, waiting))
+    assert is_nil(Loop.task_card(resident, waiting))
   end
 
   defp rehearsal_tasks(ctx, type, assignee, count) do

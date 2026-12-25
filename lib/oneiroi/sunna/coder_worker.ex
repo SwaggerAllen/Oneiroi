@@ -8,7 +8,7 @@ defmodule Oneiroi.Sunna.CoderWorker do
   """
   use Oneiroi.Worker, queue: :sunna_work
 
-  alias Oneiroi.Sunna.Coders
+  alias Oneiroi.Sunna.Coder.Coders
 
   def run(%{"trigger" => "session_ended", "resident_id" => id, "session_key" => key} = args) do
     {:ok, since, _} = DateTime.from_iso8601(args["since"])

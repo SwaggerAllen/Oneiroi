@@ -13,7 +13,7 @@ defmodule Oneiroi.Sunna.DelegationsTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Sunna
-  alias Oneiroi.Sunna.Delegations
+  alias Oneiroi.Sunna.Coder.Delegations
   alias Oneiroi.Sunna.QueueReads
 
   setup tags do

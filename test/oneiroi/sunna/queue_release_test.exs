@@ -16,9 +16,9 @@ defmodule Oneiroi.Sunna.QueueReleaseTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
+  alias Oneiroi.Sunna.Queue.Release, as: QueueRelease
   alias Oneiroi.Sunna.QueueCommands.ClearTaskWait
   alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.QueueRelease
   alias Oneiroi.Sunna.Queues
 
   defp read(stream) do

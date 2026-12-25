@@ -22,7 +22,7 @@ defmodule Oneiroi.Sunna.BackfillTest do
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Seshat
   alias Oneiroi.Sunna
-  alias Oneiroi.Sunna.Backfill
+  alias Oneiroi.Sunna.Checkins.Backfill
 
   setup do
     witness = Fixtures.account!()

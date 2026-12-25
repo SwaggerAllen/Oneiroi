@@ -14,15 +14,15 @@ defmodule Oneiroi.Sunna.TickWorker do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Scope
   alias Oneiroi.Sunna.Checkins
-  alias Oneiroi.Sunna.Firings
-  alias Oneiroi.Sunna.FreeTimes
+  alias Oneiroi.Sunna.Checkins.Firings
+  alias Oneiroi.Sunna.FreeTime.FreeTimes
   alias Oneiroi.Sunna.FreeTimeWorker
-  alias Oneiroi.Sunna.Listens
+  alias Oneiroi.Sunna.Questions.Listens
   alias Oneiroi.Sunna.Schedules
   alias Oneiroi.Sunna.Store
   alias Oneiroi.Sunna.Ticks
-  alias Oneiroi.Sunna.WakeRoutes
-  alias Oneiroi.Sunna.WorkLoop
+  alias Oneiroi.Sunna.Wakes.Routes
+  alias Oneiroi.Sunna.Work.Loop
   alias Oneiroi.Sunna.WorkWorker
 
   @actor Actor.new(:job, "sunna_tick")
@@ -87,8 +87,8 @@ defmodule Oneiroi.Sunna.TickWorker do
     free_time(resident_id, settings, local, day)
     rounds(resident_id, settings, quiet, local, day)
     work(resident_id)
-    _ = WakeRoutes.wake_for_letters(resident_id, local, quiet, @actor)
-    _ = WakeRoutes.wake_free_time(resident_id, local, quiet, @actor)
+    _ = Routes.wake_for_letters(resident_id, local, quiet, @actor)
+    _ = Routes.wake_free_time(resident_id, local, quiet, @actor)
     :ok
   end
 
@@ -197,7 +197,7 @@ defmodule Oneiroi.Sunna.TickWorker do
   # empty and then got an item, resumes. A job, never the tick's own
   # turn: free time ran above first, and care outranks work.
   defp work(resident_id) do
-    if WorkLoop.due?(resident_id), do: WorkWorker.enqueue_check(resident_id)
+    if Loop.due?(resident_id), do: WorkWorker.enqueue_check(resident_id)
     :ok
   end
 

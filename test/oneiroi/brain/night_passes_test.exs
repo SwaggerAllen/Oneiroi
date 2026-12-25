@@ -20,7 +20,7 @@ defmodule Oneiroi.Brain.NightPassesTest do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Seshat
-  alias Oneiroi.Sunna.FreeTimes
+  alias Oneiroi.Sunna.FreeTime.FreeTimes
   alias Oneiroi.Sunna.Schedules
   alias Oneiroi.Sunna.Ticks
 

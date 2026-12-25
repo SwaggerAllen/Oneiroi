@@ -14,7 +14,7 @@ defmodule Oneiroi.Sunna.ScenePassTest do
   alias Oneiroi.Nisaba
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Sunna
-  alias Oneiroi.Sunna.FreeTimes
+  alias Oneiroi.Sunna.FreeTime.FreeTimes
   alias Oneiroi.Sunna.Schedules
   alias Oneiroi.Sunna.Ticks
 

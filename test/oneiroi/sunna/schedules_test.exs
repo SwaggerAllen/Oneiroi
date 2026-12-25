@@ -2,6 +2,9 @@ defmodule Oneiroi.Sunna.SchedulesTest do
   @moduledoc "The schedule through its exports and the tick, in the resident's zone: firing, missing, deferring, free time, dates, the wake into the brain."
   use Oneiroi.DataCase, async: false
   use Oban.Testing, repo: Oneiroi.Repo
+  alias Oneiroi.Sunna.Checkins.Parts
+  alias Oneiroi.Sunna.Questions.LateAnswers
+  alias Oneiroi.Sunna.Wakes.Routes
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
@@ -14,7 +17,7 @@ defmodule Oneiroi.Sunna.SchedulesTest do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Sunna
-  alias Oneiroi.Sunna.Firings
+  alias Oneiroi.Sunna.Checkins.Firings
   alias Oneiroi.Sunna.Schedules
   alias Oneiroi.Sunna.Ticks
   alias Oneiroi.Sunna.TickWorker
@@ -715,7 +718,7 @@ defmodule Oneiroi.Sunna.SchedulesTest do
     part = Oneiroi.Brain.checkin_part(ctx.id, "rounds")
     assert part =~ "# Rounds"
     assert part =~ "2026-10-26 09:00: failed: "
-    assert "rounds" in Sunna.CheckinParts.keys()
+    assert "rounds" in Parts.keys()
   end
 
   test "free time opens a session of its own kind on its own budget line, once a day, and a failure is recorded",
@@ -1161,7 +1164,7 @@ defmodule Oneiroi.Sunna.SchedulesTest do
     assert :ok = Sunna.tick(ctx.id)
 
     assert :ok =
-             Sunna.WakeRoutes.wake_for_letters(
+             Routes.wake_for_letters(
                ctx.id,
                Schedules.local_now(ctx.id),
                nil,
@@ -1326,7 +1329,7 @@ defmodule Oneiroi.Sunna.SchedulesTest do
 
     # A retry finds them woken and wakes nothing.
     assert :ok =
-             Sunna.WakeRoutes.wake_for_letters(
+             Routes.wake_for_letters(
                ctx.id,
                Schedules.local_now(ctx.id),
                nil,
@@ -1508,7 +1511,7 @@ defmodule Oneiroi.Sunna.SchedulesTest do
         %{answer: %{kind: "external", number: number}}
       )
 
-    :ok = Sunna.LateAnswers.landed(ctx.id, n)
+    :ok = LateAnswers.landed(ctx.id, n)
     %{number: notice} = Enum.find(Kumbukumbu.letters(ctx.id), &(&1.notice_of == n))
     notice
   end
