@@ -1460,6 +1460,9 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     :ok = Gaia.store_key(witness.id, "sk-or-test", a)
     {:ok, _} = Seshat.household_propose_contract(a, "Our house", "founding")
     held = Fixtures.resident!(witness)
+    # Apart on the fake clock: a join's time is its creation's, and two
+    # at one instant would be listed in no fixed order.
+    Clock.Fake.advance(1)
     payer = Fixtures.resident!(witness)
     Fixtures.agreed!(payer.id, witness.id)
     actor = Actor.new(:resident, payer.id)
@@ -1605,6 +1608,8 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
 
   test "9.25 a domain that keeps the payer out is still indexed for her housemate", c do
     r = classify(c)
+    # Apart on the fake clock, so the roster's order is join order.
+    Clock.Fake.advance(1)
     other = Fixtures.resident!(%{id: c.a.id})
     Fixtures.agreed!(other.id, c.a.id)
     on_exit(fn -> File.rm_rf!(SimaQian.Backup.dir(other.id)) end)
