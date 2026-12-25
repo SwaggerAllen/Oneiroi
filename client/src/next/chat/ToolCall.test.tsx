@@ -12,7 +12,7 @@ import { ChatTab } from './ChatTab';
 import { chatApi, session } from './storyData';
 import { ToolCallList, ToolCallPanel } from './ToolCall';
 import { PANELS_STYLE, callNumbers } from './toolCalls';
-import { LONG_TEXT, REFUSAL, longWrite, privateCall, privateList, refusedRead, sealedCall, sealedList, turnCalls } from './toolCallData';
+import { LONG_TEXT, REFUSAL, foldedRead, longWrite, privateCall, privateList, refusedRead, sealedCall, sealedList, turnCalls } from './toolCallData';
 
 // kumbukumbu#258, brain#227 (screen:next-chat, "Opening a call"): a tool
 // call opens whole, as the server gives it, and a closed turn says only why.
@@ -57,6 +57,24 @@ describe('a tool call opened whole', () => {
     // Nothing shown back when it does not differ; no "not matched".
     expect(screen.queryByText('She was shown back')).toBeNull();
     expect(container.textContent).not.toContain('not matched');
+  });
+
+  it("keys that could not be checked say so, never an empty list that reads as a clean call", async () => {
+    vi.spyOn(api, 'toolCall').mockResolvedValue(longWrite);
+    panel();
+    const block = (await screen.findByText("Keys the schema doesn't have")).parentElement as HTMLElement;
+    expect(block.dataset.keys).toBe('unchecked');
+    expect(within(block).getByText(/^Could not be checked: /)).toBeTruthy();
+    expect(within(block).queryAllByRole('listitem')).toHaveLength(0);
+  });
+
+  it('a folded family says its keys were not offered, beside the keys found nowhere', async () => {
+    vi.spyOn(api, 'toolCall').mockResolvedValue(foldedRead);
+    panel();
+    const block = (await screen.findByText("Keys the schema doesn't have")).parentElement as HTMLElement;
+    expect(block.dataset.keys).toBe('folded');
+    expect(within(block).getByText(/family was folded on this turn/)).toBeTruthy();
+    expect(within(block).getAllByRole('listitem')).toHaveLength(2);
   });
 
   it('example 5: a 60,000-character document write shows and copies whole, on desktop and phone', async () => {

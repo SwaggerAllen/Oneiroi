@@ -3,7 +3,7 @@ import { userEvent, within } from 'storybook/test';
 import { env } from '../../stories/env';
 import { PENDING, fail } from '../../stories/mockApi';
 import { ToolCallList, ToolCallView } from './ToolCall';
-import { longWrite, privateCall, refusedRead, sealedCall, sealedList, turnCalls } from './toolCallData';
+import { foldedRead, longWrite, privateCall, refusedRead, sealedCall, sealedList, turnCalls } from './toolCallData';
 
 // A tool call opened whole (kumbukumbu#258, brain#227): the view itself
 // from the contract's shapes, and a turn's list, each call opening below.
@@ -19,6 +19,8 @@ type Story = StoryObj<typeof meta>;
 export const RefusedRead: Story = {};
 // Example 5: a 60,000-character write, whole.
 export const LongWrite: Story = { args: { data: longWrite } };
+// A folded family: the keys read as found nowhere, and the panel says why that is no fault.
+export const FoldedFamily: Story = { args: { data: foldedRead } };
 export const Different: Story = {
   args: {
     data: {

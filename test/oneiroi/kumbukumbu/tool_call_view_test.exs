@@ -95,6 +95,10 @@ defmodule Oneiroi.Kumbukumbu.ToolCallViewTest do
 
     assert c.schema.status == :offered
     assert c.schema.tool["function"]["name"] == "household"
+    # The family was folded on that turn: its actions' keys were not
+    # offered, and the view says so beside the keys.
+    assert c.keys_check.status == :folded
+    assert c.keys_check.words =~ "folded on this turn"
     assert c.result.text =~ "Not done"
     # The refusal whole, as she was sent it.
     {:ok, _s, messages} = Kumbukumbu.Conversations.transcript(her(ctx), ctx.key)
@@ -124,6 +128,87 @@ defmodule Oneiroi.Kumbukumbu.ToolCallViewTest do
 
     assert "watch" in actions
     assert words =~ "belongs to another action: "
+    assert c.keys_check.status == :checked
+  end
+
+  # Lily's 250.7 review, item 4: the keys are checked against the schema
+  # as resolved for the call, on a runner turn and an older turn alike.
+  defp borrowed_turn!(ctx) do
+    turn!(
+      ctx,
+      [
+        {:calls, [%{name: "household", arguments: ~s({"action":"skip","hours":1})}]},
+        {:ok, "done"}
+      ],
+      surface_additions: ["household"]
+    )
+  end
+
+  defp drop_records!(ctx, ref) do
+    Oneiroi.Scope.resident(ctx.id, fn ->
+      Oneiroi.Repo.delete_all(
+        from(c in Kumbukumbu.Store.ToolCall,
+          where: c.resident_id == ^ctx.id and c.turn_ref == ^ref
+        )
+      )
+    end)
+  end
+
+  test "keys on an older turn are checked against its stored tool list", ctx do
+    ref = borrowed_turn!(ctx)
+    drop_records!(ctx, ref)
+    c = call(his(ctx), ctx, ref, 1)
+
+    assert c.schema.status == :offered
+    assert c.keys_check.status == :checked
+    assert [%{key: "hours", verdict: :other_action}] = c.unknown_keys
+    assert ToolCallView.text(c) =~ "- hours: belongs to another action"
+  end
+
+  test "keys on a runner turn are checked against its stored tool list", ctx do
+    ref = borrowed_turn!(ctx)
+    drop_records!(ctx, ref)
+
+    turn =
+      CallRecords.runner(
+        %{
+          mode: :chat,
+          resident_id: ctx.id,
+          session_key: ctx.key,
+          turn_ref: ref,
+          model: "claude",
+          resident: ctx.resident,
+          surface: %{}
+        },
+        [
+          %{
+            tool: "household",
+            tool_use_id: nil,
+            received: ~s({"action":"skip","hours":1}),
+            result: "Skipped."
+          }
+        ],
+        nil
+      )
+
+    :ok = CallRecords.record(turn, "captured")
+    c = call(his(ctx), ctx, ref, 1)
+
+    assert c.head.runtime == :runner
+    assert c.schema.status == :offered
+    assert c.keys_check.status == :checked
+    assert [%{key: "hours", verdict: :other_action}] = c.unknown_keys
+  end
+
+  test "keys with no known schema say they could not be checked, never an empty list", ctx do
+    line!(ctx, ctx.key, "old-keys", ~s|bookmark({"action":"list","pinnned":true}) -> Listed.|)
+    c = call(his(ctx), ctx, "old-keys", 1)
+
+    assert c.schema.status == :unknown
+    assert c.unknown_keys == nil
+    assert c.keys_check.status == :unchecked
+    assert c.keys_check.words =~ "Could not be checked"
+    assert ToolCallView.text(c) =~ "Keys this tool's schema does not have: Could not be checked"
   end
 
   test "example 5 a 60,000-character document write shows whole", ctx do

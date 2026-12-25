@@ -118,9 +118,10 @@ export function ToolCallView({ data }: { data: ToolCall }) {
           {data.matched === false && <p className={css.note}>not matched</p>}
         </>
       )}
-      {(data.unknown_keys ?? []).length > 0 && (
-        <div className={own.block}>
+      {(data.unknown_keys === null || (data.unknown_keys ?? []).length > 0) && (
+        <div className={own.block} data-keys={data.keys_check?.status}>
           <p className={own.caption}>Keys the schema doesn't have</p>
+          {data.keys_check?.words && <p className={css.note}>{data.keys_check.words}</p>}
           <ul className={own.list}>
             {(data.unknown_keys ?? []).map((k) => (
               <li key={k.key} className={css.note}>

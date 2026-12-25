@@ -38,6 +38,7 @@ export const refusedRead: ToolCall = {
     { key: 'file', verdict: 'nowhere', actions: [], words: "found nowhere in this tool's schema" },
     { key: 'depth', verdict: 'nowhere', actions: [], words: "found nowhere in this tool's schema" },
   ],
+  keys_check: { status: 'checked', words: null },
   shown_back: null,
   schema: {
     status: 'offered',
@@ -53,6 +54,15 @@ export const refusedRead: ToolCall = {
   reached: true,
 };
 
+/** Example 1 on a folded family: the keys read as found nowhere, and the panel says why they are no fault. */
+export const foldedRead: ToolCall = {
+  ...refusedRead,
+  keys_check: {
+    status: 'folded',
+    words: "This tool's family was folded on this turn: its actions' keys were not offered, so a key found nowhere here is not counted as a fault.",
+  },
+};
+
 /** Example 5: a 60,000-character document write, whole. */
 export const LONG_TEXT = Array.from({ length: 60000 }, (_, i) => 'abcdefghij'[i % 10]).join('');
 const longArgs = LONG_TEXT;
@@ -64,8 +74,9 @@ export const longWrite: ToolCall = {
   action: 'write',
   emitted: { ...refusedRead.emitted!, text: longArgs, pieces: null },
   received: { ...refusedRead.received!, text: longArgs },
-  unknown_keys: [],
-  schema: { ...refusedRead.schema!, tool: null, lists: [] },
+  unknown_keys: null,
+  keys_check: { status: 'unchecked', words: 'Could not be checked: the tool list this call\'s request carried was not kept.' },
+  schema: { ...refusedRead.schema!, status: 'unknown', tool: null, lists: [] },
   result: { text: 'Written: design/long.md', words: null },
 };
 

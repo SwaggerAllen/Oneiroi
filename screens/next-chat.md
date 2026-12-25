@@ -65,7 +65,10 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
     removed `turn`; Different, listing the keys; Can't compare, saying
     which side and why), stacking on a phone; the keys the schema
     doesn't have, each marked *belongs to another action* (naming it) or
-    *found nowhere in this tool's schema*; what she was shown back, only
+    *found nowhere in this tool's schema*, or "Could not be checked" with
+    why, never an empty list, and for a family folded on that turn a line
+    saying its actions' keys were not offered, so none counts as a fault;
+    what she was shown back, only
     when it differs; the schema for that tool on that turn, with the
     whole tool list and its digest one tap away, or "not offered on this
     turn"; and the result or refusal exactly as returned, whole. Its head gives the

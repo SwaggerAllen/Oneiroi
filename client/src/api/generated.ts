@@ -2493,6 +2493,8 @@ export interface ToolCall {
   /** The arguments as emitted: the earliest copy the platform gets. */
   emitted?: { label: string; pieces?: string[] | null; recorded: boolean; text: string | null; undecodable?: number | null; why: string | null; };
   head?: { at: string | null; model: string | null; round: number | null; runtime: 'platform' | 'runner' | null; };
+  /** Whether the keys were checked: checked; unchecked, with why, the schema not known, the tool not offered or the turn's lists disagreeing; or folded, the family offered as a stub on that turn, so its keys were not offered and none counts as a fault. */
+  keys_check?: { status: 'checked' | 'unchecked' | 'folded'; words: string | null; };
   line?: string | null;
   matched?: boolean | null;
   message: string | null;
@@ -2507,7 +2509,8 @@ export interface ToolCall {
   state: 'open' | 'sealed' | 'private' | 'unavailable';
   tool?: string;
   turn_ref?: string;
-  unknown_keys?: ({ actions: string[]; key: string; verdict: 'other_action' | 'nowhere'; words: string; })[];
+  /** The keys the schema does not have; null when they could not be checked, as keys_check says. */
+  unknown_keys?: ({ actions: string[]; key: string; verdict: 'other_action' | 'nowhere'; words: string; })[] | null;
 }
 
 /** One line of a turn's call list. */

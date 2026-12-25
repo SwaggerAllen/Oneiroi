@@ -47,15 +47,17 @@ defmodule OneiroiWeb.ToolCallJSON do
   def call(%{state: :open} = c) do
     c
     |> Map.take(
-      ~w(turn_ref number of tool action head emitted received comparison unknown_keys shown_back schema result line matched reached)a
+      ~w(turn_ref number of tool action head emitted received comparison unknown_keys keys_check shown_back schema result line matched reached)a
     )
     |> Map.merge(%{state: "open", message: nil})
     |> Map.update!(:comparison, &Map.update!(&1, :verdict, fn v -> Atom.to_string(v) end))
     |> Map.update!(:schema, &Map.update!(&1, :status, fn v -> Atom.to_string(v) end))
     |> Map.update!(:head, &Map.update!(&1, :runtime, fn r -> r && Atom.to_string(r) end))
-    |> Map.update!(:unknown_keys, fn keys ->
-      Enum.map(keys, &Map.update!(&1, :verdict, fn v -> Atom.to_string(v) end))
+    |> Map.update!(:unknown_keys, fn
+      nil -> nil
+      keys -> Enum.map(keys, &Map.update!(&1, :verdict, fn v -> Atom.to_string(v) end))
     end)
+    |> Map.update!(:keys_check, &Map.update!(&1, :status, fn s -> Atom.to_string(s) end))
   end
 
   def call(%{state: state, message: message}),
@@ -160,6 +162,9 @@ defmodule OneiroiWeb.ToolCallJSON do
         },
         unknown_keys: %Schema{
           type: :array,
+          nullable: true,
+          description:
+            "The keys the schema does not have; null when they could not be checked, as keys_check says.",
           items: %Schema{
             type: :object,
             required: [:key, :verdict, :actions, :words],
@@ -169,6 +174,16 @@ defmodule OneiroiWeb.ToolCallJSON do
               actions: %Schema{type: :array, items: %Schema{type: :string}},
               words: %Schema{type: :string}
             }
+          }
+        },
+        keys_check: %Schema{
+          type: :object,
+          description:
+            "Whether the keys were checked: checked; unchecked, with why, the schema not known, the tool not offered or the turn's lists disagreeing; or folded, the family offered as a stub on that turn, so its keys were not offered and none counts as a fault.",
+          required: [:status, :words],
+          properties: %{
+            status: %Schema{type: :string, enum: ~w(checked unchecked folded)},
+            words: %Schema{type: :string, nullable: true}
           }
         },
         shown_back: %Schema{type: :string, nullable: true},

@@ -28,6 +28,11 @@ defmodule Oneiroi.Brain.ToolCallView do
   @received "As received: the text that reached the tool code, before it was parsed"
   @before_built "not recorded: this turn is from before the emitted side was kept"
   @old_runner "emitted: not recorded by this runner version"
+  @folded_check %{
+    status: :folded,
+    words:
+      "This tool's family was folded on this turn: its actions' keys were not offered, so a key found nowhere here is not counted as a fault."
+  }
 
   @type reader :: {:resident, String.t()} | {:account, String.t()}
 
@@ -117,7 +122,6 @@ defmodule Oneiroi.Brain.ToolCallView do
       emitted: emitted,
       received: side(received, @received, "not recorded"),
       comparison: compare(emitted, received, runtime),
-      unknown_keys: unknown_keys(received, schema.tool, action),
       shown_back: text.(r["shown_back"]) || nil,
       schema: schema,
       result: result(result, reached),
@@ -410,7 +414,62 @@ defmodule Oneiroi.Brain.ToolCallView do
 
     lists = if recorded == [], do: snapshot_lists(turn), else: Enum.uniq_by(recorded, & &1.digest)
     call = Map.delete(call, :schema_digests)
-    %{call | schema: older_schema(%{schema | lists: lists}, call, lists)}
+    older? = schema.status == :unknown and is_nil(schema.digest)
+    call = %{call | schema: older_schema(%{schema | lists: lists}, call, lists)}
+    keys_checked(call, older? and disagree?(lists, call.tool))
+  end
+
+  # The keys are checked against the schema as resolved for the call
+  # (kumbukumbu#258): a schema not known, a tool not offered, two lists
+  # that disagree on the tool, or arguments that do not read as an object
+  # say they could not be checked, never an empty list.
+  defp keys_checked(call, disagree?) do
+    {keys, check} = key_check(call, disagree?)
+    call |> Map.put(:unknown_keys, keys) |> Map.put(:keys_check, check)
+  end
+
+  defp key_check(%{schema: %{status: :unknown}}, _disagree?),
+    do: unchecked("the tool list this call's request carried was not kept")
+
+  defp key_check(%{schema: %{status: :not_offered}}, _disagree?),
+    do: unchecked("the tool was not offered on this turn")
+
+  defp key_check(%{schema: %{lists: lists}}, true),
+    do:
+      unchecked(
+        "this turn had #{length(lists)} tool lists that disagree on this tool, and the call's round is unknown"
+      )
+
+  defp key_check(%{received: %{text: received}, schema: %{tool: tool}, action: action}, _d) do
+    case decode(received) do
+      {:ok, _args} ->
+        keys = unknown_keys(received, tool, action)
+        if folded?(tool), do: {keys, @folded_check}, else: {keys, %{status: :checked, words: nil}}
+
+      :error ->
+        unchecked("the arguments as received were not recorded or do not read as a JSON object")
+    end
+  end
+
+  defp unchecked(why), do: {nil, %{status: :unchecked, words: "Could not be checked: #{why}."}}
+
+  # A family folded on its turn is offered as a stub naming `action` alone
+  # (brain#192), so every key reads as found nowhere, valid ones included.
+  defp folded?(tool) do
+    case parameters(tool) do
+      %{"oneOf" => _variants} -> false
+      %{"properties" => props} -> Map.keys(props) -- ["action", "turn"] == []
+      _other -> false
+    end
+  end
+
+  defp disagree?(lists, tool) do
+    lists
+    |> Enum.map(fn l -> Enum.find(l.tools, &(tool_name(&1) == tool)) end)
+    |> Enum.reject(&is_nil/1)
+    |> Enum.uniq()
+    |> length()
+    |> Kernel.>(1)
   end
 
   # An older call's schema, from the turn's snapshots: offered when one
@@ -487,7 +546,7 @@ defmodule Oneiroi.Brain.ToolCallView do
       call.comparison.words,
       panel(call.emitted),
       panel(call.received),
-      unknown_text(call.unknown_keys),
+      unknown_text(call),
       call.shown_back && "You were shown back:\n" <> call.shown_back,
       schema_text(call.schema),
       call.line && "The stored line, whole:\n" <> call.line,
@@ -513,12 +572,16 @@ defmodule Oneiroi.Brain.ToolCallView do
 
   defp panel(%{why: why, label: label}), do: label <> ": " <> why <> "."
 
-  defp unknown_text([]), do: nil
+  defp unknown_text(%{unknown_keys: nil, keys_check: %{words: words}}),
+    do: "Keys this tool's schema does not have: " <> words
 
-  defp unknown_text(keys),
+  defp unknown_text(%{unknown_keys: [], keys_check: %{status: :checked}}), do: nil
+
+  defp unknown_text(%{unknown_keys: keys, keys_check: check}),
     do:
-      "Keys this tool's schema does not have:\n" <>
-        Enum.map_join(keys, "\n", &"- #{&1.key}: #{&1.words}")
+      "Keys this tool's schema does not have:" <>
+        if(check.words, do: " " <> check.words, else: "") <>
+        Enum.map_join(keys, "", &"\n- #{&1.key}: #{&1.words}")
 
   defp schema_text(%{tool: tool} = schema) when is_map(tool),
     do:
@@ -590,7 +653,6 @@ defmodule Oneiroi.Brain.ToolCallView do
       action: action,
       refused: refused?(output),
       received: side(args, @received, "not recorded"),
-      unknown_keys: [],
       result: result(output, true),
       line: nil
     })
@@ -607,7 +669,6 @@ defmodule Oneiroi.Brain.ToolCallView do
           @received,
           "the stored line could not be split with certainty: it is shown whole"
         ),
-      unknown_keys: [],
       result: %{
         text: nil,
         words: "The stored line could not be split with certainty: it is shown whole."
