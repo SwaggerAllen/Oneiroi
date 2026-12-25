@@ -13,7 +13,6 @@ defmodule OneiroiWeb.SuccessionController do
   alias Oneiroi.Config.Secret
   alias Oneiroi.Gaia
   alias Oneiroi.Janus
-  alias Oneiroi.Janus.Store.Pool
   alias Oneiroi.Seshat
   alias OneiroiWeb.Params
   alias OpenApiSpex.{Reference, Schema}
@@ -1325,7 +1324,7 @@ defmodule OneiroiWeb.SuccessionController do
             # Its operational check (janus#69): null on an entry from
             # before the check, which is in the pool as it was.
             check: pool_check(p),
-            in_pool: Pool.in_pool?(p)
+            in_pool: Janus.in_pool?(p)
           }
         end),
       questions:

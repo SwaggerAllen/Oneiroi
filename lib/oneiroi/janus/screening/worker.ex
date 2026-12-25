@@ -15,10 +15,10 @@ defmodule Oneiroi.Janus.Screening.Worker do
   use Oneiroi.Worker, queue: :janus_screening, max_attempts: 1
 
   alias Oneiroi.Apsu.Jobs
-  alias Oneiroi.Janus.Successions
+  alias Oneiroi.Janus.Screening.Service
 
   def run(%{"resident_id" => resident_id, "episode" => episode, "kind" => kind, "n" => n} = args) do
-    case Successions.answer(resident_id, episode, kind, n) do
+    case Service.answer(resident_id, episode, kind, n) do
       # A stop on a question she chose to ask again (janus#100): its
       # one retry, enqueued after the same run as this job.
       {:retry, jobs} ->

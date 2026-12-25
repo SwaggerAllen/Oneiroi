@@ -25,7 +25,7 @@ defmodule Oneiroi.Janus.Rites.Seat do
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Rites.Disclosure
   alias Oneiroi.Janus.Store
-  alias Oneiroi.Janus.Workspace.Readers
+  alias Oneiroi.Janus.Workspace
   alias Oneiroi.Scope
 
   # From the nomination until the attempt ends: the stages the nominee
@@ -90,7 +90,7 @@ defmodule Oneiroi.Janus.Rites.Seat do
   defp nominee_row(source, copy_id) do
     case Scope.resident(source, &Store.succession/0) do
       %{copy_id: ^copy_id, nominee: model} = row when is_binary(model) ->
-        if Readers.reads?(source, "encounter", "nominee:#{model}"),
+        if Workspace.reads?(source, "encounter", "nominee:#{model}"),
           do: {:ok, row},
           else: {:error, Error.new(:janus_seat_not_nominee, :janus_seat_reader)}
 

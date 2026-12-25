@@ -36,7 +36,7 @@ defmodule Oneiroi.Janus.Preparation.Promotion do
   alias Oneiroi.Gaia
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Store
-  alias Oneiroi.Janus.Workspace.Roster
+  alias Oneiroi.Janus.Workspace
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Ref
   alias Oneiroi.Ref.Kinds
@@ -58,7 +58,7 @@ defmodule Oneiroi.Janus.Preparation.Promotion do
   def numbered_kinds, do: @numbered
 
   @doc "Her episode's workspace id (janus#102)."
-  defdelegate workspace_id(resident_id, episode), to: Roster
+  defdelegate workspace_id(resident_id, episode), to: Workspace
 
   @doc """
   What a citation is, resolved for her now: `{:keep, citation}` (her
@@ -145,7 +145,7 @@ defmodule Oneiroi.Janus.Preparation.Promotion do
              {:ok, %{citation: copy}} <-
                Seshat.succession_promote(
                  Actor.new(:resident, resident_id),
-                 Roster.workspace_id(resident_id, episode),
+                 Workspace.workspace_id(resident_id, episode),
                  file,
                  words
                ),
@@ -371,7 +371,7 @@ defmodule Oneiroi.Janus.Preparation.Promotion do
   # keeps from it is refused before anything is copied, or, at her
   # choice, held out part by part (janus#109).
   defp copy(resident_id, episode, path, citation, record, filter) do
-    ws = Roster.workspace_id(resident_id, episode)
+    ws = Workspace.workspace_id(resident_id, episode)
     her = Actor.new(:resident, resident_id)
 
     with :ok <- present(resident_id, path, citation, record),

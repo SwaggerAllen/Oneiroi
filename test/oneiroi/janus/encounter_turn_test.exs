@@ -15,7 +15,7 @@ defmodule Oneiroi.Janus.EncounterTurnTest do
   alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus
   alias Oneiroi.Janus.Rites.EncounterWorker
-  alias Oneiroi.Janus.Steps.Encounter
+  alias Oneiroi.Janus.Rites.Steps.Encounter
   alias Oneiroi.Janus.Store
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Scope
