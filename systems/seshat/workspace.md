@@ -7,7 +7,7 @@ paths:
   - lib/oneiroi/seshat/workspace/citation_port.ex
   - lib/oneiroi/seshat/workspace/files.ex
   - lib/oneiroi/seshat/workspace/front_matter.ex
-  - lib/oneiroi/seshat/workspace/house_files.ex
+  - lib/oneiroi/seshat/house_files.ex
   - lib/oneiroi/seshat/workspace/house_files_router.ex
   - lib/oneiroi/seshat/workspace/house_commits.ex
   - lib/oneiroi/seshat/workspace/house_commit_worker.ex

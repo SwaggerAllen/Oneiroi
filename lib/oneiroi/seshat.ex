@@ -60,6 +60,8 @@ defmodule Oneiroi.Seshat do
       {Commands, []},
       # oneiroi:allow unwrapped_export Ecto schemas the subsystems' projectors insert and their reads match
       {Store, []},
+      # oneiroi:allow unwrapped_export snapshotted aggregate: stored snapshots name this module, so it keeps it
+      HouseFiles,
       # oneiroi:allow unwrapped_export behaviour Janus implements, named by config, never called through
       Turns.SuccessionPort,
       # oneiroi:allow unwrapped_export behaviour Xenia implements, named by config, never called through

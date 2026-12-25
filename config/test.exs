@@ -143,7 +143,7 @@ config :oneiroi, Oneiroi.Commanded,
     Oneiroi.Sunna.QueueTask => [snapshot_every: 3, snapshot_version: 2],
     Oneiroi.Nisaba.Ledger => [snapshot_every: 3, snapshot_version: 1],
     Oneiroi.AgathosDaimon.Resident => [snapshot_every: 3, snapshot_version: 1],
-    Oneiroi.Seshat.Workspace.HouseFiles => [snapshot_every: 3, snapshot_version: 2],
+    Oneiroi.Seshat.HouseFiles => [snapshot_every: 3, snapshot_version: 2],
     Oneiroi.Kumbukumbu.Conversation => [snapshot_every: 3, snapshot_version: 1],
     Oneiroi.Kumbukumbu.TraversalLog => [snapshot_every: 3, snapshot_version: 1]
   }

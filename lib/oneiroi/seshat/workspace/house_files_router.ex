@@ -2,7 +2,7 @@ defmodule Oneiroi.Seshat.Workspace.HouseFilesRouter do
   @moduledoc "A house's or a succession workspace's files as events: `house-files-<space_kind>-<space_id>` (seshat#162, #163)."
   # Names rather than aliases: see `Oneiroi.Router`.
   use Oneiroi.Router,
-    aggregate: "Oneiroi.Seshat.Workspace.HouseFiles",
+    aggregate: "Oneiroi.Seshat.HouseFiles",
     prefix: "house-files-",
     commands: "Oneiroi.Seshat.Commands",
     dispatching: ~w(RecordHouseCommit ImportHouse RemoveHouseSpace),

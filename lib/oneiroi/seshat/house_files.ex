@@ -1,4 +1,4 @@
-defmodule Oneiroi.Seshat.Workspace.HouseFiles do
+defmodule Oneiroi.Seshat.HouseFiles do
   @moduledoc """
   A house's or a succession workspace's files as events (seshat#162,
   #163), on the space's own stream, `house-files-<space_kind>-<space_id>`:
@@ -154,7 +154,7 @@ end
 # The aggregate's snapshot (seshat#162), through Commanded's JSON
 # serializer, which decodes every key it meets as an atom: the shas go as
 # a list, never a map keyed by them.
-defimpl Jason.Encoder, for: Oneiroi.Seshat.Workspace.HouseFiles do
+defimpl Jason.Encoder, for: Oneiroi.Seshat.HouseFiles do
   def encode(s, opts) do
     Jason.Encode.map(
       %{
@@ -170,7 +170,7 @@ defimpl Jason.Encoder, for: Oneiroi.Seshat.Workspace.HouseFiles do
   end
 end
 
-defimpl Commanded.Serialization.JsonDecoder, for: Oneiroi.Seshat.Workspace.HouseFiles do
+defimpl Commanded.Serialization.JsonDecoder, for: Oneiroi.Seshat.HouseFiles do
   # Arrives as `struct(HouseFiles, decoded)`: the shas still the list the
   # encoder wrote.
   def decode(s), do: %{s | shas: MapSet.new(s.shas || []), seq: s.seq || 0}
