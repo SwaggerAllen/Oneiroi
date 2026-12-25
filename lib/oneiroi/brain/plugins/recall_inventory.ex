@@ -9,7 +9,7 @@ defmodule Oneiroi.Brain.Plugins.RecallInventory do
   alias Oneiroi.Ethos
   alias Oneiroi.Eunomia
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.CommonRecall
+  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
   alias Oneiroi.Seshat
 
   def resident(id) do

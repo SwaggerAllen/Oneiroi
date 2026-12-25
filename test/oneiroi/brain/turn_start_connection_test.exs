@@ -17,7 +17,7 @@ defmodule Oneiroi.Brain.TurnStartConnectionTest do
   alias Oneiroi.Actor
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.CommonRecall
+  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
   alias Oneiroi.Nisaba.Provider.Fake, as: Model
   alias Oneiroi.Seshat
   alias Oneiroi.SimaQian

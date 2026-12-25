@@ -18,8 +18,8 @@ defmodule Oneiroi.Kumbukumbu.EdgesRebuildTest do
   alias Oneiroi.Apsu.SubscriptionLag
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.EdgeTables
-  alias Oneiroi.Kumbukumbu.Projectors.EdgesRebuild
+  alias Oneiroi.Kumbukumbu.Edges.EdgeTables
+  alias Oneiroi.Kumbukumbu.Edges.Projectors.EdgesRebuild
   alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Repo

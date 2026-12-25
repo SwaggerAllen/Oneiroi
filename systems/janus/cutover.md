@@ -1,7 +1,10 @@
 ---
 paths:
-  - lib/oneiroi/janus/roll_forward.ex
+  - lib/oneiroi/janus/cutover.ex
+  - lib/oneiroi/janus/cutover/roll_forward.ex
+  - lib/oneiroi/janus/cutover/worker.ex
   - lib/oneiroi/janus/cutover_worker.ex
+  - lib/oneiroi/janus/cutover/discard_worker.ex
   - lib/oneiroi/janus/discard_worker.ex
   - lib/mix/tasks/oneiroi.succession.rehearse.ex
   - .github/workflows/succession-rehearsal.yml
@@ -29,6 +32,6 @@ The backup repository her witness sets, its token kept encrypted and never retur
 
 ## #3 Depends on
 
-What its code reaches today, checked against its nested boundary once that module exists.
+What its code reaches, as its nested boundary declares it; `janus` is the parent's own code, janus/steps's (the aggregate, the dispatch and the step registry), which every subsystem reaches and none through another.
 
-Boundary deps, as `Oneiroi.Janus.Cutover` declares them: agathos-daimon, janus/rites, janus/steps, kumbukumbu, seshat, sima-qian.
+Boundary deps, as `Oneiroi.Janus.Cutover` declares them: agathos-daimon, janus, janus/rites, kumbukumbu, seshat, sima-qian.

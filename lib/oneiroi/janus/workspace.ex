@@ -24,17 +24,26 @@ defmodule Oneiroi.Janus.Workspace do
     there, named (sealed, judges only, blind).
   """
 
+  use Boundary,
+    deps: [
+      Oneiroi.Janus,
+      Oneiroi.AgathosDaimon,
+      Oneiroi.Gaia,
+      Oneiroi.Seshat
+    ],
+    exports: [Projectors.Threads, Readers, Roster, StepThreads, ThreadPort, Threads]
+
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Gaia
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Events
-  alias Oneiroi.Janus.Readers
-  alias Oneiroi.Janus.Roster
   alias Oneiroi.Janus.Steps
   alias Oneiroi.Janus.Store
   alias Oneiroi.Janus.Successions
-  alias Oneiroi.Janus.ThreadPort
+  alias Oneiroi.Janus.Workspace.Readers
+  alias Oneiroi.Janus.Workspace.Roster
+  alias Oneiroi.Janus.Workspace.ThreadPort
   alias Oneiroi.Scope
   alias Oneiroi.Seshat
 

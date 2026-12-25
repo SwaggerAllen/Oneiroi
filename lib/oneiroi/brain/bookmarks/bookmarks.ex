@@ -12,7 +12,8 @@ defmodule Oneiroi.Brain.Bookmarks.Bookmarks do
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Brain.Tools.Uses
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.CommonRecall
+  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
+  alias Oneiroi.Kumbukumbu.Retrieval.Index
   alias Oneiroi.Ref
   alias Oneiroi.Ref.Kinds
 
@@ -384,7 +385,7 @@ defmodule Oneiroi.Brain.Bookmarks.Bookmarks do
       lines =
         if rows == [],
           do: "No bookmark matches.",
-          else: Delivery.listed(rows, "bookmark", &Kumbukumbu.Index.line(&1, zone))
+          else: Delivery.listed(rows, "bookmark", &Index.line(&1, zone))
 
       ReachCapture.answer(
         Delivery.join([Page.header(page), "\n", lines, Page.cut(page)]),

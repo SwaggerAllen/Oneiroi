@@ -56,6 +56,6 @@ The succession aggregate on `succession-<resident_id>` and its events, none expo
 
 ## #3 Depends on
 
-What its code reaches today, checked against its nested boundary once that module exists.
+Its code has no nested boundary: it is the parent's own, inside `Oneiroi.Janus`'s boundary, so every subsystem depends on it (as `janus`) and it reaches each subsystem's exports as a parent may, never as a declared dependency. Its line is the parent's deps on other systems.
 
-Boundary deps, as `Oneiroi.Janus.Steps` declares them: agathos-daimon, gaia, janus/cutover, janus/preparation, janus/rites, janus/screening, janus/workspace, kumbukumbu, nisaba, seshat, sima-qian, sunna.
+Boundary deps, as `Oneiroi.Janus` declares them: agathos-daimon, gaia, kumbukumbu, nisaba, seshat, sima-qian, sunna.

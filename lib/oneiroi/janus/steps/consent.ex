@@ -10,8 +10,8 @@ defmodule Oneiroi.Janus.Steps.Consent do
 
   require Logger
 
-  alias Oneiroi.Janus.Disclosure
   alias Oneiroi.Janus.Events
+  alias Oneiroi.Janus.Rites.Disclosure
   alias Oneiroi.Janus.Step
   alias Oneiroi.Janus.Step.Wake
   alias Oneiroi.Janus.Steps.Encounter

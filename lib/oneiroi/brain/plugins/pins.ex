@@ -10,6 +10,7 @@ defmodule Oneiroi.Brain.Plugins.Pins do
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Brain.Plugins.Pieces
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Kumbukumbu.Retrieval.Index
 
   @impl Oneiroi.Brain.Plugins.Plugin
   def manifest,
@@ -39,7 +40,7 @@ defmodule Oneiroi.Brain.Plugins.Pins do
 
       pins ->
         zone = Local.zone(turn.resident_id)
-        lines = for p <- pins, do: {p.number, Kumbukumbu.Index.line(p, zone)}
+        lines = for p <- pins, do: {p.number, Index.line(p, zone)}
 
         text =
           "# Pinned\n\nThe moments you pinned: decisions, kept in front of you always and never ranked. bookmark (action: open, number) reads any.\n\n" <>

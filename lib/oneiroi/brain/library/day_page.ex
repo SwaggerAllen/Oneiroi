@@ -7,7 +7,7 @@ defmodule Oneiroi.Brain.Library.DayPage do
   alias Oneiroi.Brain.Tools.Delivery
   alias Oneiroi.Brain.Tools.ReadAccess
   alias Oneiroi.Config
-  alias Oneiroi.Kumbukumbu.CommonRecall
+  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
   alias Oneiroi.Seshat
 
   def journal(turn, day, entries) do

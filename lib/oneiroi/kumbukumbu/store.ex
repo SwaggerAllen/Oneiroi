@@ -22,7 +22,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
   require Order
 
   alias Oneiroi.Kumbukumbu.Conversation
-  alias Oneiroi.Kumbukumbu.EdgeTables
+  alias Oneiroi.Kumbukumbu.Edges.EdgeTables
   alias Oneiroi.Kumbukumbu.Error
 
   # The schemas, one file an aggregate under `store/` (the no-impact

@@ -12,14 +12,14 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   alias Oneiroi.Config
   alias Oneiroi.Eunomia
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.CommonRecall
-  alias Oneiroi.Kumbukumbu.CommonRecall.Candidate
+  alias Oneiroi.Kumbukumbu.Audience.SceneFacts
   alias Oneiroi.Kumbukumbu.Error, as: KumbukumbuError
-  alias Oneiroi.Kumbukumbu.Memories
-  alias Oneiroi.Kumbukumbu.Paragraphs
-  alias Oneiroi.Kumbukumbu.RecallBatches
-  alias Oneiroi.Kumbukumbu.RecordChunks
-  alias Oneiroi.Kumbukumbu.SceneFacts
+  alias Oneiroi.Kumbukumbu.Memory.Memories
+  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
+  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall.Candidate
+  alias Oneiroi.Kumbukumbu.Retrieval.Paragraphs
+  alias Oneiroi.Kumbukumbu.Retrieval.RecallBatches
+  alias Oneiroi.Kumbukumbu.Retrieval.RecordChunks
   alias Oneiroi.Ref
   alias Oneiroi.Seshat
 
@@ -1158,7 +1158,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     # (no vector) is its own, as before common recall.
     footer =
       if is_nil(base[:considered]),
-        do: Kumbukumbu.Index.footer(left, 0),
+        do: Kumbukumbu.Retrieval.Index.footer(left, 0),
         else: Memories.index_footer(left)
 
     footer =
@@ -1176,7 +1176,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     Map.merge(base, %{
       retrieval_run: result.run,
       text: lines,
-      tokens: Kumbukumbu.Index.tokens(lines),
+      tokens: Kumbukumbu.Retrieval.Index.tokens(lines),
       included: ranked ++ explored,
       explored: explored,
       seeds: seeds,

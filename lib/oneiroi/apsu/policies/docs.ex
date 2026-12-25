@@ -76,9 +76,10 @@ defmodule Oneiroi.Apsu.Policies.Docs do
       file of a split system says `legacy: <n>` and carries the rendered
       subsystem list (`Oneiroi.Apsu.Docs.Subsystems`), which must be the
       render. Each subsystem carries its Depends on line, checked against
-      its own nested `use Boundary` once that module exists; the union of
-      the other systems they name, with the top file's own line if it has
-      one, is checked against the system's export module.
+      its own nested `use Boundary` once that module exists (the system's
+      own name there is its parent, the code no subsystem boundary holds);
+      the union of the other systems they name, with the top file's own
+      line if it has one, is checked against the system's export module.
 
   What it leaves alone, because no rule reads it with certainty: prose
   claims, Owns lists beyond their tables, screens' words against the
@@ -1031,8 +1032,7 @@ defmodule Oneiroi.Apsu.Policies.Docs do
             {_ns, _sub, {:ok, entries}} <- read,
             entry <- entries,
             entry in Map.values(by_module),
-            # A subsystem calling its own system's modules names the parent;
-            # that is no system the export module depends on.
+            # A subsystem's dep on its own parent is no other system.
             entry != system.doc,
             do: entry
           )

@@ -7,7 +7,7 @@ defmodule OneiroiWeb.ConversationController do
   alias Oneiroi.Brain.Tools.SurfaceKind
   alias Oneiroi.Gaia.Principal
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Traversal.Readback
+  alias Oneiroi.Kumbukumbu.Readback
   alias OneiroiWeb.{ConversationJSON, Params, TraversalJSON}
   alias OpenApiSpex.{Reference, Schema}
 

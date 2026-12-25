@@ -24,14 +24,14 @@ defmodule Oneiroi.Janus.Succession do
   """
 
   alias Oneiroi.Janus.Commands
-  alias Oneiroi.Janus.Decision
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Events
   alias Oneiroi.Janus.Preparation
+  alias Oneiroi.Janus.Rites.Decision
   alias Oneiroi.Janus.Screening
-  alias Oneiroi.Janus.Threads
+  alias Oneiroi.Janus.Workspace.Threads
 
-  import Oneiroi.Janus.Stamp, only: [stamped: 3]
+  import Oneiroi.Janus.Preparation.Stamp, only: [stamped: 3]
 
   defstruct [:id, episode: 0, current: nil]
 

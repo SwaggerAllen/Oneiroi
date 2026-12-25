@@ -4,8 +4,8 @@ defmodule Oneiroi.Brain.Plugins.PrivateRecall do
   protected delivery contract. Live turns and previews have no entry here.
   """
   alias Oneiroi.Config
-  alias Oneiroi.Kumbukumbu.CommonRecall
-  alias Oneiroi.Kumbukumbu.ProtectedRecall
+  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
+  alias Oneiroi.Kumbukumbu.Retrieval.ProtectedRecall
 
   def deliver(actor, %{mode: :local_fixture, envelope: :protected} = ctx, agreement, load) do
     if actor.kind == :resident and actor.id == ctx.resident_id do

@@ -20,7 +20,7 @@ defmodule Oneiroi.Seshat.Household.Reading do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu.Audience
-  alias Oneiroi.Kumbukumbu.ReactRules
+  alias Oneiroi.Kumbukumbu.Letters.ReactRules
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Changes
   alias Oneiroi.Seshat.Household.Core

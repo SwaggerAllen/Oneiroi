@@ -29,7 +29,7 @@ defmodule Oneiroi.Fixtures do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Janus
-  alias Oneiroi.Janus.Check
+  alias Oneiroi.Janus.Preparation.Check
   alias Oneiroi.Janus.Store
   alias Oneiroi.Kumbukumbu.{Commands, Conversations, Router}
   alias Oneiroi.Scope

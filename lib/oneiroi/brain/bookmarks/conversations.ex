@@ -16,7 +16,7 @@ defmodule Oneiroi.Brain.Bookmarks.Conversations do
   alias Oneiroi.Brain.Tools.Uses
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.CommonRecall
+  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
   alias Oneiroi.Seshat
 
   import Oneiroi.Brain.Tools.Args

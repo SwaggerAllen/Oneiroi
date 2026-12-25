@@ -20,8 +20,8 @@ defmodule Oneiroi.Brain.Bookmarks.Traversal do
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Kumbukumbu.Readback
   alias Oneiroi.Kumbukumbu.Traversal
-  alias Oneiroi.Kumbukumbu.Traversal.Readback
 
   @tool "memory_traverse"
 

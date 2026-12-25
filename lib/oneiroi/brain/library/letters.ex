@@ -12,8 +12,8 @@ defmodule Oneiroi.Brain.Library.Letters do
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Brain.Tools.Uses
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.CommonRecall
-  alias Oneiroi.Kumbukumbu.Memories
+  alias Oneiroi.Kumbukumbu.Memory.Memories
+  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
   alias Oneiroi.Seshat
 
   import Oneiroi.Brain.Tools.Args

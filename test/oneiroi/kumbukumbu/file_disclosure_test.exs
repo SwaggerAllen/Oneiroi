@@ -21,7 +21,7 @@ defmodule Oneiroi.Kumbukumbu.FileDisclosureTest do
   alias Oneiroi.SimaQian
 
   defmodule FakeJudge do
-    @behaviour Oneiroi.Kumbukumbu.DisclosureJudge
+    @behaviour Oneiroi.Kumbukumbu.Audience.DisclosureJudge
 
     @impl true
     def judge_disclosure(_resident_id, request) do

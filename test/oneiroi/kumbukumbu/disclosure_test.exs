@@ -18,13 +18,15 @@ defmodule Oneiroi.Kumbukumbu.DisclosureTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Kumbukumbu.Audience.Disclosure
+  alias Oneiroi.Kumbukumbu.Events.DisclosureJudged
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Seshat
   alias Oneiroi.SimaQian
 
   # A judge for the test: words that name the meeting disclose it.
   defmodule FakeJudge do
-    @behaviour Oneiroi.Kumbukumbu.DisclosureJudge
+    @behaviour Oneiroi.Kumbukumbu.Audience.DisclosureJudge
 
     @impl true
     def judge_disclosure(_resident_id, request) do
@@ -151,7 +153,7 @@ defmodule Oneiroi.Kumbukumbu.DisclosureTest do
 
   defp verdicts(ctx) do
     {:ok, events} = Oneiroi.EventStore.read_stream_forward("conversation-#{ctx.id}-#{ctx.key}")
-    for %{data: %Kumbukumbu.Events.DisclosureJudged{} = e} <- events, do: e
+    for %{data: %DisclosureJudged{} = e} <- events, do: e
   end
 
   test "the judge sees what tripped the review, not the discussion around it", ctx do
@@ -263,12 +265,17 @@ defmodule Oneiroi.Kumbukumbu.DisclosureTest do
 
   test "a quote is matched as text: spacing, ellipses and one long word" do
     candidate = "Opened project oneiroi-platform.\n\nThe succession   protocol, designed."
-    assert Kumbukumbu.Disclosure.quoted_for_test("succession protocol", candidate)
-    assert Kumbukumbu.Disclosure.quoted_for_test("Opened project … the succession", candidate)
-    assert Kumbukumbu.Disclosure.quoted_for_test("oneiroi-platform", candidate)
-    refute Kumbukumbu.Disclosure.quoted_for_test("the", candidate)
-    refute Kumbukumbu.Disclosure.quoted_for_test("ninety days", candidate)
-    assert Kumbukumbu.Disclosure.quoted_for_test("tea", "Tea")
+    assert Disclosure.quoted_for_test("succession protocol", candidate)
+
+    assert Disclosure.quoted_for_test(
+             "Opened project … the succession",
+             candidate
+           )
+
+    assert Disclosure.quoted_for_test("oneiroi-platform", candidate)
+    refute Disclosure.quoted_for_test("the", candidate)
+    refute Disclosure.quoted_for_test("ninety days", candidate)
+    assert Disclosure.quoted_for_test("tea", "Tea")
   end
 
   test "the judge's quote is read from its answer; NONE is none" do

@@ -15,7 +15,7 @@ defmodule Oneiroi.Janus.NomineeSeatTest do
   alias Oneiroi.Brain.Succession.SuccessionTools
   alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus
-  alias Oneiroi.Janus.EncounterWorker
+  alias Oneiroi.Janus.Rites.EncounterWorker
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Nisaba.Provider.OpenRouter
   alias Oneiroi.Scope
@@ -42,7 +42,7 @@ defmodule Oneiroi.Janus.NomineeSeatTest do
       Repo.all(
         from(j in Oban.Job,
           where:
-            j.worker == "Oneiroi.Janus.EncounterWorker" and j.args["resident_id"] == ^id and
+            j.worker == "Oneiroi.Janus.Rites.EncounterWorker" and j.args["resident_id"] == ^id and
               j.state in ["available", "scheduled"],
           order_by: j.id
         )

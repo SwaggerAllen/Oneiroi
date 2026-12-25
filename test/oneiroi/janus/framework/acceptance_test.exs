@@ -26,7 +26,7 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
   alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus
   alias Oneiroi.Janus.Events
-  alias Oneiroi.Janus.Units
+  alias Oneiroi.Janus.Screening.Units
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Nisaba.Provider.Model
@@ -1052,7 +1052,7 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
 
     # A replayed screening job and an exact duplicate tag record nothing.
     :ok =
-      Janus.ScreeningWorker.perform(%Oban.Job{
+      Janus.Screening.Worker.perform(%Oban.Job{
         args: %{"resident_id" => id, "episode" => 1, "kind" => "run", "n" => 1}
       })
 
@@ -1284,10 +1284,10 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
     end
 
     reruns = fn ->
-      :ok = Janus.CutoverWorker.perform(%Oban.Job{args: %{"resident_id" => id}})
+      :ok = Janus.Cutover.Worker.perform(%Oban.Job{args: %{"resident_id" => id}})
 
       :ok =
-        Janus.ScreeningWorker.perform(%Oban.Job{
+        Janus.Screening.Worker.perform(%Oban.Job{
           args: %{"resident_id" => id, "episode" => 1, "kind" => "run", "n" => 1}
         })
 
@@ -1316,7 +1316,7 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
     pending =
       for j <- all_jobs(),
           j.state in ~w(available scheduled retryable executing),
-          j.worker in ~w(Oneiroi.Janus.ScreeningWorker Oneiroi.Janus.CutoverWorker Oneiroi.Janus.ForkWorker Oneiroi.Janus.CheckWorker),
+          j.worker in ~w(Oneiroi.Janus.Screening.Worker Oneiroi.Janus.Cutover.Worker Oneiroi.Janus.Preparation.ForkWorker Oneiroi.Janus.Preparation.CheckWorker),
           j.args["resident_id"] == id,
           do: j.worker
 
