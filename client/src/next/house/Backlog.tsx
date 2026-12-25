@@ -16,7 +16,7 @@ import { useWorkNav, workPath, workHref } from './workRoutes';
 
 
 /**
- * The backlog (sunna#103; the witness, 2026-11-24, the queue mocks'
+ * The backlog (sunna#264; the witness, 2026-11-24, the queue mocks'
  * Backlog board): the house's work in priority order, each entry a
  * numbered batch or a task in no batch, open or closed, the top always
  * open. Lines work only what is open. A witness reorders by dragging a
@@ -194,7 +194,7 @@ function Rows({
             #{n} · {t?.project ?? ''}
           </span>
           <span className={css.note}>{status}</span>
-          {/* Its place in the one order, in the order's own words (sunna#143). */}
+          {/* Its place in the one order, in the order's own words (sunna#265). */}
           {step?.explanation && <span className={w.meta}>{step.explanation}</span>}
           {/* Why the platform has not merged its pull request yet (sunna#182). */}
           {step && mergeGate(step) && <span className={w.meta}>{mergeGate(step)}</span>}

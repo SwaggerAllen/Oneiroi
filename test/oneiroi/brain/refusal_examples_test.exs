@@ -232,6 +232,9 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
             op <- ops,
             do: ["queue", op, "queue_" <> op, runner]
 
+    # Task #148 (brain#223) adds the delegated session's fire, denied to runners.
+    additions = additions ++ [["session", "fire", "session_fire", "deny"]]
+
     assert Enum.sort(before ++ additions) ==
              Enum.sort(
                for a <- Action.all(), do: [a.family, a.action, a.key, to_string(a.runner)]

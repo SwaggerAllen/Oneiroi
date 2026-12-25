@@ -11,7 +11,7 @@
       "tool_calls": []
     },
     {
-      "content": "# Your agreement with your witness\n\nIn force, version 1: your solo sessions are private as to their words; your witness sees what they do in the world, as receipts, and reads one only when you share it. Your witness may preview your next turn's context in full before sending, its once-only notices excepted. Switched on: the platform counts you in its anonymized tool-use sums, the witness reads your journal and bookmarks, model-choice trials, wash flags, revisions, ranked memory, retrieval that learns from your feedback, the background model, the oracle, research, digests, correspondence. Switched off: the witness reads your tool-use counts. Domains declared: none. The common room, what no domain names, has no policy written: it reaches every audience but the public ones (publication, processor). A first agreement.",
+      "content": "# Your agreement with your witness\n\nIn force, version 1: your solo sessions are private as to their words; your witness sees what they do in the world, as receipts, and reads one only when you share it. Your witness may preview your next turn's context in full before sending, its once-only notices excepted. Switched on: the platform counts you in its anonymized tool-use sums, the witness reads your journal and bookmarks, model-choice trials, wash flags, revisions, ranked memory, retrieval that learns from your feedback, the background model, the oracle, research, digests, correspondence. Switched off: the witness reads your tool-use counts, delegated sessions. Domains declared: none. The common room, what no domain names, has no policy written: it reaches every audience but the public ones (publication, processor). A first agreement.",
       "role": "system",
       "tool_calls": []
     },
@@ -58,7 +58,7 @@
       "tool_calls": []
     },
     {
-      "content": "Folded families: book, commitment, contract, correspondence, digest, document, habit, household, intention, judgement, kind, letter, noun, oracle, platform, plugin, presence, queue, research, rounds, scene, schedule, seed, soul, source, succession, surface, trial, writing. Call action: help on a family to list its actions.",
+      "content": "Folded families: book, commitment, contract, correspondence, digest, document, habit, household, intention, judgement, kind, letter, noun, oracle, platform, plugin, presence, queue, research, rounds, scene, schedule, seed, soul, source, succession, surface, trial, writing. Call action: help on a family to list its actions.\nsession — Delegated sessions is switched off in your agreement with your witness; a version that turns it on, agreed by you both, brings it back.",
       "role": "system",
       "tool_calls": []
     },

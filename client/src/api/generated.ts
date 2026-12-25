@@ -1262,6 +1262,8 @@ export interface QueueCard {
   routed: { at: string; from: string; note: string | null; } | null;
   /** Whether the check-in schedule starts this activity. */
   scheduled_checkin: boolean;
+  /** Whether it is a delegated session's step (sunna#264), first in the one order when ready (sunna#265). */
+  session: boolean;
   /** Her Claude Code's ready step waiting for a slot of its class (sunna#215): offered by no line, never counted as waiting on her, neither ready nor blocked; its class (code or docs), the class's count and cap, and its words, `waiting for a code slot (4 of 4)`. Null for any other step. */
   slot_wait: { cap: number; class: 'code' | 'docs'; count: number; holders?: string[]; words: string; } | null;
   status: string;
@@ -1344,6 +1346,8 @@ export interface QueueLaterCard {
   routed: { at: string; from: string; note: string | null; } | null;
   /** Whether the check-in schedule starts this activity. */
   scheduled_checkin: boolean;
+  /** Whether it is a delegated session's step (sunna#264), first in the one order when ready (sunna#265). */
+  session: boolean;
   /** Her Claude Code's ready step waiting for a slot of its class (sunna#215): offered by no line, never counted as waiting on her, neither ready nor blocked; its class (code or docs), the class's count and cap, and its words, `waiting for a code slot (4 of 4)`. Null for any other step. */
   slot_wait: { cap: number; class: 'code' | 'docs'; count: number; holders?: string[]; words: string; } | null;
   status: string;

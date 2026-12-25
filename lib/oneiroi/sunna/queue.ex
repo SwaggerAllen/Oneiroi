@@ -87,6 +87,17 @@ defmodule Oneiroi.Sunna.Queue do
   def execute(_, %C.OpenTask{project: p, template: t, checkin: nil})
       when p == "check-ins" or t in @checkins, do: reserved()
 
+  # A delegated session's project and template are the fire's alone
+  # (sunna#264): a task opens in `sessions` only by a fire, and a fire
+  # opens nowhere else.
+  def execute(_, %C.DefineTemplate{name: "delegated-session", actor: a})
+      when a.kind != :job or a.id != "sessions", do: sessions_only()
+
+  def execute(_, %C.OpenTask{project: p, template: t, session: nil})
+      when p == "sessions" or t == "delegated-session", do: sessions_only()
+
+  def execute(_, %C.OpenTask{project: p, session: %{}}) when p != "sessions", do: sessions_only()
+
   def execute(%__MODULE__{} = s, %C.OpenProject{} = c) do
     cond do
       not R.slug?(c.slug) or not R.words?(c.name, 120) or not assignee?(c.owner) ->
@@ -190,7 +201,7 @@ defmodule Oneiroi.Sunna.Queue do
   def execute(%__MODULE__{}, %C.RestreamQueue{}),
     do: {:error, Error.new(:sunna_queue_not_yours, :sunna_queue_restream_platform_only)}
 
-  # ---- the backlog (sunna#103) ----
+  # ---- the backlog (sunna#264) ----
 
   def execute(%{migrated: true}, %C.MigrateBatches{actor: %{kind: :platform}}), do: []
 
@@ -269,7 +280,7 @@ defmodule Oneiroi.Sunna.Queue do
   def execute(%__MODULE__{}, %C.PauseQueue{}),
     do: {:error, Error.new(:sunna_queue_not_yours, :sunna_queue_pause_witness_only)}
 
-  # The household's M (sunna#162, #179): a witness of the household's
+  # The household's M (sunna#265, #179): a witness of the household's
   # (its membership is checked before the dispatch), a whole number within
   # its bounds, or nil to clear it; the same value again is nothing.
   def execute(%__MODULE__{work_runs: same}, %C.SetHouseholdRuns{
@@ -443,6 +454,14 @@ defmodule Oneiroi.Sunna.Queue do
       {:error,
        Error.new(:sunna_queue_not_yours, :sunna_checkin_reserved,
          named: "Check-ins are opened only by the schedule"
+       )}
+
+  defp sessions_only,
+    do:
+      {:error,
+       Error.new(:sunna_session_reserved, :sunna_session_reserved,
+         named:
+           "a task opens in the sessions project only by a delegated session's fire, session (action: \"fire\") (sunna#264)"
        )}
 
   defp task_head_ok(s, c) do

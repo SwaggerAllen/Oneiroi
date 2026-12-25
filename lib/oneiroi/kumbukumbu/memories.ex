@@ -1898,6 +1898,28 @@ defmodule Oneiroi.Kumbukumbu.Memories do
     Enum.uniq(["house", "Free time", "Oneiroi chat" | titles])
   end
 
+  @doc """
+  Whether a letter's `to` resolves to a conversation of her coder's: an
+  adapter's conversation in a coder runtime (`Claude Code · <folder>`,
+  `Codex`), by the title a letter addresses it by (#44). Its spelling
+  alone never decides: the conversation it names does.
+  """
+  def coder_conversation?(resident_id, to) when is_binary(to) do
+    name = String.trim(to)
+
+    Scope.resident(resident_id, fn -> Store.sessions() end)
+    |> Enum.any?(&(coder_session?(&1) and Conversation.title(&1) == name))
+  end
+
+  def coder_conversation?(_resident_id, _to), do: false
+
+  defp coder_session?(%{kind: "adapter"} = s),
+    do:
+      Map.get(s, :runtime) in AgathosDaimon.coder_runtimes() or
+        AgathosDaimon.adapter_runtime(Map.get(s, :adapter)) != nil
+
+  defp coder_session?(_session), do: false
+
   @doc "Every house letter, oldest first, each with the conversations that read it."
   def letters(resident_id),
     do: noticed(Scope.resident(resident_id, fn -> Store.house_letters(resident_id) end))

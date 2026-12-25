@@ -7,7 +7,7 @@ defmodule Oneiroi.Sunna.WorkRest do
 
   A rest for want of a step to run says what holds one back (sunna#94,
   task #181): while a step of hers or her coder's is ready in its task's
-  open layer and only held back, the first in the one order (sunna#143)
+  open layer and only held back, the first in the one order (sunna#265)
   is named with why, the rest counted after it: its class's slot
   (sunna#215), its backlog entry closed (#143), its task's wait (#144),
   or a run of hers going on its task (#163). "Nothing of yours is ready"

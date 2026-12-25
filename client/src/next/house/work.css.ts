@@ -246,7 +246,7 @@ export const pickRow = style({
 export const warnNote = style({ margin: 0, padding: '10px 12px', borderRadius: 10, background: status.warnSurface, border: `1px solid ${status.warnBorder}`, color: status.warnText, fontSize: 14, lineHeight: '20px' });
 export const readOnly = style({ display: 'flex', flexDirection: 'column', gap: 2, padding: '8px 12px', borderRadius: 10, background: vars.color.groundDeep, fontSize: 15 });
 
-// The backlog (sunna#103; the queue mocks' Backlog board): entries in
+// The backlog (sunna#264; the queue mocks' Backlog board): entries in
 // priority order, a batch boxed, a closed entry dimmed, rows dragged by
 // their handle (touch too: the handle takes the pointer).
 export const backlogBatch = style({

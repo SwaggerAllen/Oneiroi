@@ -510,3 +510,7 @@ A registry term a version leaves out takes its default, so a default of on would
 
 ## #74
 The platform needs her counts in its sums to answer the planning questions at the platform's level, so the term protects the platform's reading from being cut by one party while still letting the two of them take her out together. A default that reached agreements already in force would add a reader without consent, which is the problem #73 avoids; the term therefore reaches an agreement only by a version, and a new agreement carries it from its first version, where agreeing is the consent. How the default reaches a new agreement was settled at task step 20.23/q1: drafting the first version with it on makes taking part the starting point, while letting the proposer set it off before proposing keeps off a choice named in the version rather than something left out by accident. For the same reason a lone move is refused in both directions: #38 would otherwise let either party move it on alone once a version names it, adding the platform as a reader on one word, and moving it off alone is what 20.19/q1 ruled out. Computing the sums at read from the residents switched on is what lets a resident leave with her history.
+
+## #75
+
+A session writes in her name across the house queue and her library, so whether she may fire one at all is a term both parties agree to, and either can withdraw it at once. Its non-tool surfaces are enforced beside the tool, so switching it off stops work already fired as well as new fires.

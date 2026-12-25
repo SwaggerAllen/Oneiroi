@@ -925,7 +925,7 @@ defmodule Oneiroi.Brain.QueueTools do
     labels <> rule <> mark
   end
 
-  # Its place in the one order, in the order's own words (sunna#143).
+  # Its place in the one order, in the order's own words (sunna#265).
   defp place(%{explanation: words}) when is_binary(words), do: "\n    #{words}"
   defp place(_card), do: ""
 

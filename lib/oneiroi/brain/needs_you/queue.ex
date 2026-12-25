@@ -6,7 +6,7 @@ defmodule Oneiroi.Brain.NeedsYou.Queue do
   (sunna#197), each a question of his cited by its citation, a review only while it can be decided (one approved and awaiting
   its merge is the platform's), in a task that waits on nothing
   (sunna#144), as the bell's backlog section, in the queue's one order
-  (sunna#143) with each one's place in words: the scheduled ones, then
+  (sunna#265) with each one's place in words: the scheduled ones, then
   those whose backlog entry is closed, marked not scheduled. A step of a
   later layer is never listed, counted or pushed.
 

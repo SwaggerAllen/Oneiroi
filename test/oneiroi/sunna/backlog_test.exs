@@ -1,6 +1,6 @@
 defmodule Oneiroi.Sunna.BacklogTest do
   @moduledoc """
-  The backlog (sunna#103; the witness, 2026-11-24): the house's work in
+  The backlog (sunna#264; the witness, 2026-11-24): the house's work in
   one ranked list of entries, a numbered batch or a task in no batch,
   each open or closed, the top always open. Lines work only what is
   open, in its order; a new task lands at the bottom, closed; what

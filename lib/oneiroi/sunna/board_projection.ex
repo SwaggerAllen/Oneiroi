@@ -335,7 +335,7 @@ defmodule Oneiroi.Sunna.BoardProjection do
           where:
             t.household_id == ^h and t.status == "open" and is_nil(t.archived_at) and
               is_nil(t.batch) and is_nil(t.checkin),
-          select: %{number: t.number, rank: t.rank, kind: "task"}
+          select: %{number: t.number, rank: t.rank, kind: "task", open: t.open}
         )
       )
 

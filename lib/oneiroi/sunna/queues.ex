@@ -28,6 +28,7 @@ defmodule Oneiroi.Sunna.Queues do
   alias Oneiroi.Sunna.QueueRouter
   alias Oneiroi.Sunna.QueueSpace
   alias Oneiroi.Sunna.QueueTemplates
+  alias Oneiroi.Sunna.Sessions
   alias Oneiroi.Sunna.TaskMoves
   alias Oneiroi.Sunna.WorkRouter
 
@@ -1128,7 +1129,7 @@ defmodule Oneiroi.Sunna.Queues do
         note: note
       })
 
-  @doc "Makes a numbered batch of the backlog (sunna#103), a witness's; answers its number."
+  @doc "Makes a numbered batch of the backlog (sunna#264), a witness's; answers its number."
   def make_batch(household_id, name, %Actor{} = actor) do
     command = %C.MakeBatch{actor: actor, at: Clock.now(), id: household_id, name: name}
 
@@ -1142,7 +1143,7 @@ defmodule Oneiroi.Sunna.Queues do
   end
 
   @doc """
-  Arranges the backlog (sunna#103), a witness's: the entries in order,
+  Arranges the backlog (sunna#264), a witness's: the entries in order,
   each `%{"batch" => n, "tasks" => [n], "open" => bool}` or `%{"task" =>
   n, "open" => bool}`. Each resident's line checks at once, since what is
   open may have changed.
@@ -1200,7 +1201,7 @@ defmodule Oneiroi.Sunna.Queues do
       })
 
   @doc """
-  Sets the household's M (sunna#162, #179): the most work runs live at
+  Sets the household's M (sunna#265, #179): the most work runs live at
   once across its residents, and the ceiling on each one's N while set.
   A witness of the household, with a note, a whole number from the
   larger of the platform's default (`SUNNA_WORK_PARALLEL_RUNS`) and its
@@ -1276,6 +1277,11 @@ defmodule Oneiroi.Sunna.Queues do
         %{task: %{checkin: s}} when is_map(s) and type == C.ReopenActivity ->
           CheckinSteps.retry(h, c.task, c.act, c.note, actor)
 
+        # A session's step is never reopened while its resident's
+        # delegated sessions are off (agathos-daimon#75, sunna#267).
+        %{task: %{session: %{}, owner: "resident:" <> id}} when type == C.ReopenActivity ->
+          reopen_session(h, c, id)
+
         %{task: %{checkin: s}} when is_map(s) ->
           CheckinSteps.manual(h, c)
 
@@ -1287,6 +1293,16 @@ defmodule Oneiroi.Sunna.Queues do
 
   defp on_task(household_id, actor, command) do
     with :ok <- member(household_id, actor), do: moved(household_id, command)
+  end
+
+  defp reopen_session(h, c, resident_id) do
+    if Sessions.on?(resident_id),
+      do: moved(h, c),
+      else:
+        {:error,
+         Error.new(:sunna_session_switched_off, :sunna_session_reopen_switched_off,
+           named: Sessions.switched_off_words()
+         )}
   end
 
   # A task's command and what follows every move on it, whoever moved it.

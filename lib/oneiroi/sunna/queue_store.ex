@@ -33,6 +33,9 @@ defmodule Oneiroi.Sunna.QueueStore do
       field(:owner, :string)
       field(:index_doc, :string)
       field(:checkin, :map)
+      # A delegated session's fire, frozen, and its record (sunna#264,
+      # seshat#194): `entries`, `turns`, `ended`, `letters`.
+      field(:session, :map)
       field(:template, :string)
       # The template's version it was opened from, and whether its layers
       # have been edited since (sunna#90).
@@ -45,7 +48,7 @@ defmodule Oneiroi.Sunna.QueueStore do
       field(:opened_at, :utc_datetime_usec)
       field(:completed_at, :utc_datetime_usec)
       field(:note, :string)
-      # Its place in the backlog (sunna#103): its batch, its rank (in the
+      # Its place in the backlog (sunna#264): its batch, its rank (in the
       # backlog, or in its batch), and whether it is open, alone.
       field(:batch, :integer)
       field(:labels, {:array, :string}, default: [])
@@ -334,7 +337,7 @@ defmodule Oneiroi.Sunna.QueueStore do
   end
 
   defmodule Batch do
-    @moduledoc "A numbered batch of the backlog (sunna#103): its name, rank and whether it is open."
+    @moduledoc "A numbered batch of the backlog (sunna#264): its name, rank and whether it is open."
     use Ecto.Schema
     @primary_key false
     schema "sunna_queue_batch" do
@@ -384,7 +387,7 @@ defmodule Oneiroi.Sunna.QueueStore do
       field(:backlog_revision, :string, default: "")
       field(:label_set, :map)
       field(:input_revisions, :map, default: %{})
-      # The household's M (sunna#162, #179): its witness's; nil is unset.
+      # The household's M (sunna#265, #179): its witness's; nil is unset.
       field(:work_runs, :integer)
       field(:cut_at, :utc_datetime_usec)
       field(:commit, :string)

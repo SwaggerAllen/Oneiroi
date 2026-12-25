@@ -50,9 +50,29 @@ defmodule Oneiroi.Sunna.QueueCommands do
         :builders,
         :source,
         :template_version,
-        :checkin
+        :checkin,
+        :session
       ],
       bounds: [slug: 64, title: 200, template: 64]
+  end
+
+  # A delegated session's call recorded on its task (brain#225,
+  # seshat#194): `key` the call's own, so a retry or a replay records it
+  # once; `entry` its outcome as the boundary read it.
+  defmodule RecordSessionCall do
+    use Oneiroi.Command, fields: [:id, :task, :act, :key, :entry], bounds: [key: 200]
+  end
+
+  # One turn of a session's run counted against its ceiling (sunna#267):
+  # `key` the run and its turn, counted once; refused at `ceiling`.
+  defmodule CountSessionTurn do
+    use Oneiroi.Command, fields: [:id, :task, :act, :key, :ceiling], bounds: [key: 200]
+  end
+
+  # The terminal letter written for a session's end (sunna#268): `ended`
+  # the end's key, `letter` its number, `to` where it went.
+  defmodule RecordSessionLetter do
+    use Oneiroi.Command, fields: [:id, :task, :ended, :letter, :to], bounds: [ended: 200]
   end
 
   # A question asked on the step that asks it (sunna#197): `asks` the
@@ -426,7 +446,7 @@ defmodule Oneiroi.Sunna.QueueCommands do
     use Oneiroi.Command, fields: [:id, :expected_revision], decision: true
   end
 
-  # The household's M (sunna#162, #179): a witness of the household's,
+  # The household's M (sunna#265, #179): a witness of the household's,
   # held to its bounds, read at the edge: never below `floor`
   # (SUNNA_WORK_PARALLEL_RUNS) nor `residents` (its resident count), never
   # above `max` (SUNNA_WORK_PARALLEL_RUNS_HOUSE_MAX).
