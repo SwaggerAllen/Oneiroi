@@ -26,6 +26,11 @@ config :oneiroi, :components, [
   Oneiroi.Kvasir
 ]
 
+# Events are written under a frozen type string and read back to the
+# module it names today (apsu#89, priv/event_types.lock), so an event
+# module can be renamed without orphaning the log.
+config :commanded, type_provider: Oneiroi.Event.Types
+
 # One event log, Postgres in every environment (plan P0.2); named here
 # rather than in `use Commanded.Application` so the application module
 # has no compile-time dependency on the store (`Oneiroi.Commanded`).

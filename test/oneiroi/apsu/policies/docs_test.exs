@@ -1070,6 +1070,50 @@ defmodule Oneiroi.Apsu.Policies.DocsTest do
              ]
     end
 
+    test "a proposed successor leaves what it supersedes live, and the check waits for its build (apsu#90)",
+         %{dir: dir} do
+      assert pointers!(
+               dir,
+               [
+                 "- **#6 Old.** Still the built rule.",
+                 "- **#7 New.** (Proposed by task #9's decision transfer, not built.) Supersedes alpha#6. The whole rule."
+               ],
+               ""
+             )
+             |> pointer_problems() == []
+    end
+
+    test "once the proposed mark is gone, what it supersedes must be a pointer back (apsu#90)",
+         %{dir: dir} do
+      problems =
+        pointers!(
+          dir,
+          [
+            "- **#6 Old.** Still the built rule.",
+            "- **#7 New.** (Proposed by task #9's decision transfer; built by task #9.) Supersedes alpha#6. The whole rule."
+          ],
+          ""
+        )
+
+      assert pointer_problems(problems) == [
+               "systems/alpha.md:18: docs: alpha#7 supersedes alpha#6, which is not a pointer back to it (`Superseded by alpha#7.`) (apsu#77)"
+             ]
+    end
+
+    test "a pointer answering a built successor that once was proposed is clean (apsu#90)", %{
+      dir: dir
+    } do
+      assert pointers!(
+               dir,
+               [
+                 "- **#6 Old.** Superseded by alpha#7.",
+                 "- **#7 New.** (Proposed by task #9's decision transfer; built by task #9.) Supersedes alpha#6. The whole rule."
+               ],
+               "## #6\nWhy.\nText until PR #12.\n"
+             )
+             |> pointer_problems() == []
+    end
+
     test "a pointer whose reason names no PR its text stood until is reported", %{dir: dir} do
       problems = pointers!(dir, ["- **#6 Old.** Retired by beta#3."], "## #6\nWhy.\n")
 
@@ -1102,8 +1146,8 @@ defmodule Oneiroi.Apsu.Policies.DocsTest do
       assert length(floored.(0)) == 4
     end
 
-    test "the floor is each system's highest number on the branch that added it" do
-      assert Docs.floors()["apsu"] == 76
+    test "a swept system has no floor, and a floor left is a positive number" do
+      refute Map.has_key?(Docs.floors(), "apsu")
       assert Enum.all?(Docs.floors(), fn {_name, n} -> is_integer(n) and n > 0 end)
     end
   end
