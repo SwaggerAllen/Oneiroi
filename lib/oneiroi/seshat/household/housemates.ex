@@ -11,9 +11,9 @@ defmodule Oneiroi.Seshat.Household.Housemates do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Ref
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.Household.Core
-  alias Oneiroi.Seshat.Household.Files
-  alias Oneiroi.Seshat.Published
+  alias Oneiroi.Seshat.Library.Published
+  alias Oneiroi.Seshat.Workspace.Core
+  alias Oneiroi.Seshat.Workspace.Files
   alias Oneiroi.SimaQian.Repos
 
   @doc false

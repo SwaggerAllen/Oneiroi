@@ -23,15 +23,15 @@ defmodule Oneiroi.Seshat.Household.Reading do
   alias Oneiroi.Kumbukumbu.Letters.ReactRules
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Changes
-  alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.Edits
-  alias Oneiroi.Seshat.Household.Files
-  alias Oneiroi.Seshat.Household.Model
   alias Oneiroi.Seshat.Household.Retrieval
   alias Oneiroi.Seshat.Household.Units
-  alias Oneiroi.Seshat.HouseWorking
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.Turns.HouseWorking
   alias Oneiroi.Seshat.Workspace
+  alias Oneiroi.Seshat.Workspace.Core
+  alias Oneiroi.Seshat.Workspace.Files
+  alias Oneiroi.Seshat.Workspace.Model
   alias Oneiroi.SimaQian.Repos
 
   @contract "CONTRACT.md"

@@ -278,4 +278,4 @@ The citation web — the threads linking every claim back to the source it came 
 
 Boundary deps, as `lib/oneiroi/seshat/citations.ex` declares them: agathos-daimon, ethos, eunomia, gaia, kumbukumbu, sima-qian, sunna, seshat/household, seshat/library, seshat/memory_reports, seshat/sources, seshat/workspace.
 
-That nested boundary comes with the code split (plan 3.7); until then the line is what this part's code calls today, within `lib/oneiroi/seshat.ex`'s.
+Not yet a nested boundary (plan 3.7): its code stays in `lib/oneiroi/seshat.ex`'s own, because it reads the household, the workspace and the sources the other parts' writes call it from, a cycle only a target port per part can cut, so the line is what this part's code calls today.

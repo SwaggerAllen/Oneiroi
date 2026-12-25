@@ -19,9 +19,11 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Traversal
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.MemoryReportCheck
   alias Oneiroi.Seshat.MemoryReports
-  alias Oneiroi.Seshat.MemoryReportSweepWorker
+  alias Oneiroi.Seshat.MemoryReports.MemoryReportCheck
+  alias Oneiroi.Seshat.MemoryReports.MemoryReportLedger
+  alias Oneiroi.Seshat.MemoryReports.MemoryReportsRouter
+  alias Oneiroi.Seshat.MemoryReports.MemoryReportSweepWorker
   alias Oneiroi.SimaQian
 
   setup do
@@ -178,7 +180,7 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
       account: report["body"]
     }
 
-    {:ok, [e]} = Seshat.MemoryReportsRouter.dispatch_sited(command)
+    {:ok, [e]} = MemoryReportsRouter.dispatch_sited(command)
     e.number
   end
 
@@ -263,7 +265,7 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
         {id, owner}
       ) do
     stream = "memory-reports-" <> id
-    ledger = Seshat.MemoryReportLedger
+    ledger = MemoryReportLedger
     :ok = Aggregate.shutdown(Oneiroi.Commanded, ledger, stream)
 
     {:ok, ^stream} =

@@ -1,4 +1,4 @@
-defmodule Oneiroi.Seshat.QueueIndex do
+defmodule Oneiroi.Seshat.Household.QueueIndex do
   @moduledoc """
   A house queue task's index document (sunna#80, lily:design/queue-ia
   §4): the citable anchor for the task, rendered from its rows. Its
@@ -14,9 +14,9 @@ defmodule Oneiroi.Seshat.QueueIndex do
   """
 
   alias Oneiroi.Actor
-  alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.Household.Records
   alias Oneiroi.Seshat.Workspace
+  alias Oneiroi.Seshat.Workspace.Files
   alias Oneiroi.Sunna
 
   @doc "Renders task `n`'s index document; `{:ok, commit | :nothing}`."

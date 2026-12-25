@@ -596,20 +596,20 @@ defmodule Oneiroi.WakeNotes.Inventory do
         "the answer of household (action: \"read\") with changes, a tool answer; its words corrected with the index's"
       ),
 
-      # oneiroi/seshat/household/core.ex
-      note("lib/oneiroi/seshat/household/core.ex", "post_line/0"),
+      # oneiroi/seshat/workspace/core.ex
+      note("lib/oneiroi/seshat/workspace/core.ex", "post_line/0"),
 
       # oneiroi/seshat/household/house_checkins.ex
       forwards("lib/oneiroi/seshat/household/house_checkins.ex", "step/2", @carries),
       note("lib/oneiroi/seshat/household/house_checkins.ex", "note/4"),
 
-      # oneiroi/seshat/household/household_rounds.ex
-      forwards("lib/oneiroi/seshat/household/household_rounds.ex", "run_turn/4", @carries),
-      forwards("lib/oneiroi/seshat/household/household_rounds.ex", "wake/4", @carries),
-      note("lib/oneiroi/seshat/household/household_rounds.ex", "yours_again/1"),
-      note("lib/oneiroi/seshat/household/household_rounds.ex", "succession_words/3"),
-      note("lib/oneiroi/seshat/household/household_rounds.ex", "house_note/2"),
-      note("lib/oneiroi/seshat/household/household_rounds.ex", "granted_line/2"),
+      # oneiroi/seshat/turns/household_rounds.ex
+      forwards("lib/oneiroi/seshat/turns/household_rounds.ex", "run_turn/4", @carries),
+      forwards("lib/oneiroi/seshat/turns/household_rounds.ex", "wake/4", @carries),
+      note("lib/oneiroi/seshat/turns/household_rounds.ex", "yours_again/1"),
+      note("lib/oneiroi/seshat/turns/household_rounds.ex", "succession_words/3"),
+      note("lib/oneiroi/seshat/turns/household_rounds.ex", "house_note/2"),
+      note("lib/oneiroi/seshat/turns/household_rounds.ex", "granted_line/2"),
 
       # oneiroi/seshat/household/household_sheet.ex
       other(
@@ -634,8 +634,8 @@ defmodule Oneiroi.WakeNotes.Inventory do
       # oneiroi/seshat/household/household_turn_worker.ex
       forwards("lib/oneiroi/seshat/household/household_turn_worker.ex", "run/1", @plumbing),
 
-      # oneiroi/seshat/household/mentions.ex
-      note("lib/oneiroi/seshat/household/mentions.ex", "mention_note/3"),
+      # oneiroi/seshat/turns/mentions.ex
+      note("lib/oneiroi/seshat/turns/mentions.ex", "mention_note/3"),
 
       # oneiroi/seshat/household/replies.ex
       other(
@@ -650,19 +650,19 @@ defmodule Oneiroi.WakeNotes.Inventory do
       forwards("lib/oneiroi/seshat/household/replies.ex", "answer_kept/3", @carries),
       note("lib/oneiroi/seshat/household/replies.ex", "kept_words/3"),
 
-      # oneiroi/seshat/household/sheet_turns.ex
+      # oneiroi/seshat/turns/sheet_turns.ex
       other(
-        "lib/oneiroi/seshat/household/sheet_turns.ex",
+        "lib/oneiroi/seshat/turns/sheet_turns.ex",
         "spent_remedy/0",
         "a refusal of a sheet write, answered to the call; its words corrected with the sheet's"
       ),
       other(
-        "lib/oneiroi/seshat/household/sheet_turns.ex",
+        "lib/oneiroi/seshat/turns/sheet_turns.ex",
         "keep_late/5",
         "a refusal of a sheet write, answered to the call; its words corrected with the sheet's"
       ),
       other(
-        "lib/oneiroi/seshat/household/sheet_turns.ex",
+        "lib/oneiroi/seshat/turns/sheet_turns.ex",
         "not_your_turn/2",
         "a refusal of a sheet write, answered to the call; its words corrected with the sheet's"
       ),
@@ -671,9 +671,9 @@ defmodule Oneiroi.WakeNotes.Inventory do
       forwards("lib/oneiroi/seshat/household/threads.ex", "poke/4", @carries),
       note("lib/oneiroi/seshat/household/threads.ex", "witness_wrote/2"),
 
-      # oneiroi/seshat/household/wakes.ex
-      note("lib/oneiroi/seshat/household/wakes.ex", "checkin_body/2"),
-      note("lib/oneiroi/seshat/household/wakes.ex", "witness_reply_note/3"),
+      # oneiroi/seshat/turns/wakes.ex
+      note("lib/oneiroi/seshat/turns/wakes.ex", "checkin_body/2"),
+      note("lib/oneiroi/seshat/turns/wakes.ex", "witness_reply_note/3"),
 
       # oneiroi/seshat/journal/journals.ex
       other(
@@ -726,20 +726,20 @@ defmodule Oneiroi.WakeNotes.Inventory do
         "record kinds, not words"
       ),
 
-      # oneiroi/seshat/memory_reports/memory_reports.ex
+      # oneiroi/seshat/memory_reports.ex
       other(
-        "lib/oneiroi/seshat/memory_reports/memory_reports.ex",
+        "lib/oneiroi/seshat/memory_reports.ex",
         "@other_doors",
         "a memory report refusal (#251)"
       ),
       other(
-        "lib/oneiroi/seshat/memory_reports/memory_reports.ex",
+        "lib/oneiroi/seshat/memory_reports.ex",
         "read_with/1",
         "a memory report refusal (#251)"
       ),
 
-      # oneiroi/seshat/retired_witness_reads.ex
-      forwards("lib/oneiroi/seshat/retired_witness_reads.ex", "widen/1", @carries),
+      # oneiroi/seshat/household/retired_witness_reads.ex
+      forwards("lib/oneiroi/seshat/household/retired_witness_reads.ex", "widen/1", @carries),
 
       # oneiroi/seshat/sources/books.ex
       other(
@@ -773,10 +773,10 @@ defmodule Oneiroi.WakeNotes.Inventory do
       # oneiroi/seshat/sources/researches.ex
       forwards("lib/oneiroi/seshat/sources/researches.ex", "tell/4", @carries),
 
-      # oneiroi/seshat/theme/theme.ex
-      forwards("lib/oneiroi/seshat/theme/theme.ex", "tell/5", @carries),
+      # oneiroi/seshat/library/theme.ex
+      forwards("lib/oneiroi/seshat/library/theme.ex", "tell/5", @carries),
       other(
-        "lib/oneiroi/seshat/theme/theme.ex",
+        "lib/oneiroi/seshat/library/theme.ex",
         "render/2",
         "THEME.md, a file in her library, not a wake note"
       ),

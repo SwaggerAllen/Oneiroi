@@ -11,15 +11,15 @@ defmodule Oneiroi.Seshat.Household.Shelf do
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat.Household.Contract
-  alias Oneiroi.Seshat.Household.Core
-  alias Oneiroi.Seshat.Household.Files
-  alias Oneiroi.Seshat.Household.Model
   alias Oneiroi.Seshat.Household.Retrieval
   alias Oneiroi.Seshat.Household.Units
-  alias Oneiroi.Seshat.HouseholdRounds
-  alias Oneiroi.Seshat.HouseWorking
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.Turns.HouseholdRounds
+  alias Oneiroi.Seshat.Turns.HouseWorking
   alias Oneiroi.Seshat.Workspace
+  alias Oneiroi.Seshat.Workspace.Core
+  alias Oneiroi.Seshat.Workspace.Files
+  alias Oneiroi.Seshat.Workspace.Model
   alias Oneiroi.Sunna
 
   @contract "CONTRACT.md"

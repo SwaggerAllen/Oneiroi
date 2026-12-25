@@ -11,11 +11,11 @@ defmodule Oneiroi.Seshat.Household.Edits do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.Documents
-  alias Oneiroi.Seshat.Household.Files
-  alias Oneiroi.Seshat.Household.Gate
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.Turns.Gate
+  alias Oneiroi.Seshat.Workspace.Core
+  alias Oneiroi.Seshat.Workspace.Files
 
   # The front matter in the order a person reads it: who and when first.
   @meta_order ~w(title by by_kind by_id posted_at owner_id mode source edited_by edited_by_id edited_at)

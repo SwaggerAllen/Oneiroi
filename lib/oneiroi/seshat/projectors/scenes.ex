@@ -123,8 +123,8 @@ defmodule Oneiroi.Seshat.Projectors.Scenes do
   # history's text, and the mood with, past its day, the mood it was
   # first written with and when it was corrected.
   defp fields(row, e) do
-    changes = Oneiroi.Seshat.Scene.texts(e.changes)
-    was = Oneiroi.Seshat.Scene.texts(e.was)
+    changes = Oneiroi.Seshat.Journal.Scene.texts(e.changes)
+    was = Oneiroi.Seshat.Journal.Scene.texts(e.was)
 
     facts = for {key, field} <- @facts, Map.has_key?(changes, key), do: {field, changes[key]}
 

@@ -13,9 +13,9 @@ defmodule Oneiroi.Seshat.Household.Contract do
   alias Oneiroi.Gaia
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.Household.Core
-  alias Oneiroi.Seshat.Household.Files
-  alias Oneiroi.Seshat.Household.SheetTurns
+  alias Oneiroi.Seshat.Turns.SheetTurns
+  alias Oneiroi.Seshat.Workspace.Core
+  alias Oneiroi.Seshat.Workspace.Files
 
   @flip Actor.new(:job, "household_flip")
   @platform %{name: "Oneiroi", email: "oneiroi@records.invalid"}

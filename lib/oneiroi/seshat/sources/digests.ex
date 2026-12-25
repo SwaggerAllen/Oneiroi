@@ -1,4 +1,4 @@
-defmodule Oneiroi.Seshat.Digests do
+defmodule Oneiroi.Seshat.Sources.Digests do
   @moduledoc """
   The digest (seshat#40, spec F20): what reached the resident's streams,
   her mail's newsletters and the posts that come to her, compiled by the
@@ -30,8 +30,8 @@ defmodule Oneiroi.Seshat.Digests do
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Commands
   alias Oneiroi.Seshat.Error
+  alias Oneiroi.Seshat.Library.RowsFiles
   alias Oneiroi.Seshat.Router
-  alias Oneiroi.Seshat.RowsFiles
   alias Oneiroi.Seshat.Store
 
   @max_items 60

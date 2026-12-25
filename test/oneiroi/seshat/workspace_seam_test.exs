@@ -10,8 +10,8 @@ defmodule Oneiroi.Seshat.WorkspaceSeamTest do
   alias Oneiroi.Actor
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
-  alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Workspace
+  alias Oneiroi.Seshat.Workspace.Core
 
   test "the house: its household's repository, members, name, citation prefix and audience" do
     account = Fixtures.account!()

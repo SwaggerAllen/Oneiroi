@@ -9,6 +9,7 @@ defmodule Oneiroi.Brain.RepositoryReadsCostTest do
 
   alias Oneiroi.{Actor, ContentCache, Fixtures, Kumbukumbu, Seshat}
   alias Oneiroi.Brain.Plugins.Recall
+  alias Oneiroi.Seshat.Library.NounBook
   alias Oneiroi.SimaQian.Repos
 
   setup do
@@ -62,8 +63,8 @@ defmodule Oneiroi.Brain.RepositoryReadsCostTest do
       )
 
     {:ok, %{"nouns/history.json" => sha} = files} = Seshat.repository_files(c.id)
-    book = Seshat.NounBook.load_at(c.id, {:ok, files})
-    assert book == Seshat.NounBook.load(c.id)
+    book = NounBook.load_at(c.id, {:ok, files})
+    assert book == NounBook.load(c.id)
     assert {[%{"noun" => "person/ana"}], ^sha} = book
     assert ContentCache.get(:noun_book, c.id, sha) == elem(book, 0)
     assert ContentCache.get(:noun_book, "someone-else", sha) == nil

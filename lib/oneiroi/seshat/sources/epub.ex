@@ -1,4 +1,4 @@
-defmodule Oneiroi.Seshat.Epub do
+defmodule Oneiroi.Seshat.Sources.Epub do
   @moduledoc """
   A DRM-free EPUB read into a book's facts and its chapters as plain
   markdown (seshat#98; Lily's `design/reading-library-build.md` §1,

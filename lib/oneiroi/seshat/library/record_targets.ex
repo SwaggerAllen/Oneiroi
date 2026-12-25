@@ -16,7 +16,7 @@ defmodule Oneiroi.Seshat.RecordTargets do
   alias Oneiroi.Seshat.Citations
   alias Oneiroi.Seshat.Household.Units
   alias Oneiroi.Seshat.Kinds
-  alias Oneiroi.Seshat.NounBook
+  alias Oneiroi.Seshat.Library.NounBook
   alias Oneiroi.Seshat.PathHistory
   alias Oneiroi.Seshat.Store
 

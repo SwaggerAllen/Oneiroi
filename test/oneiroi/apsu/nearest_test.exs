@@ -22,9 +22,10 @@ defmodule Oneiroi.Apsu.NearestTest do
   alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Kumbukumbu.Store.{Bookmark, Message, Passage, RecordChunk, Session, Vector}
   alias Oneiroi.Repo.Migrator
-  alias Oneiroi.Seshat.Index, as: Library
+  alias Oneiroi.Seshat.Library.Index, as: Library
   alias Oneiroi.Seshat.Store, as: Seshat
-  alias Oneiroi.Seshat.Store.{Chunk, Document}
+  alias Oneiroi.Seshat.Store.Chunk
+  alias Oneiroi.Seshat.Store.Document
 
   @width 1536
   @t0 ~U[2026-01-01 00:00:00.000000Z]

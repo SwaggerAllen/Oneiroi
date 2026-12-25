@@ -16,9 +16,9 @@ defmodule Oneiroi.Seshat.ExternalsTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.Documents
-  alias Oneiroi.Seshat.ExternalCopy
-  alias Oneiroi.Seshat.Externals
+  alias Oneiroi.Seshat.Library.Documents
+  alias Oneiroi.Seshat.Sources.ExternalCopy
+  alias Oneiroi.Seshat.Sources.Externals
 
   @page """
   # How Does Your House Remember? {#top}

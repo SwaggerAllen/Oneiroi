@@ -17,6 +17,7 @@ defmodule Oneiroi.Kumbukumbu.TaintTest do
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
+  alias Oneiroi.Seshat.Library.NounBook
   alias Oneiroi.SimaQian
 
   setup do
@@ -213,7 +214,7 @@ defmodule Oneiroi.Kumbukumbu.TaintTest do
     assert said =~ "He brought seeds."
     assert said =~ "(withheld: portraits/ray.md#2, in conflict with this audience: recovery)"
     assert {:ok, _} = reading_turn(ctx, "t-house")
-    {[projected], _} = Seshat.NounBook.read(ctx.id, ctx.house, :outside)
+    {[projected], _} = NounBook.read(ctx.id, ctx.house, :outside)
     refute Jason.encode!(projected) =~ "withheld"
     refute Jason.encode!(projected) =~ "He spoke first"
     assert Jason.encode!(projected) =~ "He brought seeds"

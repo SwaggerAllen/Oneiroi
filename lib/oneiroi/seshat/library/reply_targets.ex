@@ -26,7 +26,7 @@ defmodule Oneiroi.Seshat.ReplyTargets do
 
   alias Oneiroi.Seshat.Followed
   alias Oneiroi.Seshat.Household
-  alias Oneiroi.Seshat.Threads
+  alias Oneiroi.Seshat.Household.Threads
 
   @doc "Whether a thread ref names one reply (`<id>/<n>`)."
   @spec reply?(String.t()) :: boolean()

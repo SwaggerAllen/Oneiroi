@@ -15,17 +15,17 @@ defmodule Oneiroi.WakeNotes.Fixtures do
   alias Oneiroi.Kvasir.Attestation
   alias Oneiroi.Kvasir.Door
   alias Oneiroi.Seshat.CitationMigration
-  alias Oneiroi.Seshat.Digests
   alias Oneiroi.Seshat.HouseCheckins
   alias Oneiroi.Seshat.Household
   alias Oneiroi.Seshat.Household.Changes
-  alias Oneiroi.Seshat.Household.Core
-  alias Oneiroi.Seshat.Household.Mentions
   alias Oneiroi.Seshat.Household.Replies
-  alias Oneiroi.Seshat.Household.Wakes
-  alias Oneiroi.Seshat.HouseholdRounds
+  alias Oneiroi.Seshat.Household.Threads
   alias Oneiroi.Seshat.HouseholdSheet
-  alias Oneiroi.Seshat.Threads
+  alias Oneiroi.Seshat.Sources.Digests
+  alias Oneiroi.Seshat.Turns.HouseholdRounds
+  alias Oneiroi.Seshat.Turns.Mentions
+  alias Oneiroi.Seshat.Turns.Wakes
+  alias Oneiroi.Seshat.Workspace.Core
   alias Oneiroi.Sunna.Questions.LateAnswers
   alias Oneiroi.Sunna.Wakes.Routes
   alias Oneiroi.Sunna.Work.Loop
@@ -69,9 +69,9 @@ defmodule Oneiroi.WakeNotes.Fixtures do
     ]
   end
 
-  def render("lib/oneiroi/seshat/household/core.ex", _ctx), do: [Core.post_line()]
+  def render("lib/oneiroi/seshat/workspace/core.ex", _ctx), do: [Core.post_line()]
 
-  def render("lib/oneiroi/seshat/household/mentions.ex", _ctx) do
+  def render("lib/oneiroi/seshat/turns/mentions.ex", _ctx) do
     posted = %{path: "threads/a-thread", title: "A thread"}
 
     [
@@ -80,7 +80,7 @@ defmodule Oneiroi.WakeNotes.Fixtures do
     ]
   end
 
-  def render("lib/oneiroi/seshat/household/wakes.ex", _ctx) do
+  def render("lib/oneiroi/seshat/turns/wakes.ex", _ctx) do
     [
       Wakes.checkin_body("Morning", true),
       Wakes.checkin_body("Morning", false),
@@ -93,7 +93,7 @@ defmodule Oneiroi.WakeNotes.Fixtures do
     [HouseCheckins.note(ctx.resident_id, s, %{"parts" => []}, "threads/checkin")]
   end
 
-  def render("lib/oneiroi/seshat/household/household_rounds.ex", ctx) do
+  def render("lib/oneiroi/seshat/turns/household_rounds.ex", ctx) do
     turn = %{
       thread: "threads/a-thread",
       round: 2,

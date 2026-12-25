@@ -1,6 +1,7 @@
 ---
 paths:
   - lib/oneiroi/seshat/sources/**
+  - lib/oneiroi/seshat/sources.ex
   - lib/oneiroi/seshat/store/sources.ex
   - lib/oneiroi/seshat/store/books.ex
   - lib/oneiroi_web/controllers/book_controller.ex
@@ -36,6 +37,6 @@ The oracle's records (`seshat_oracle`), research (`seshat_research`), digests (`
 
 ## Depends on
 
-Boundary deps, as `lib/oneiroi/seshat/sources.ex` declares them: agathos-daimon, kumbukumbu, sima-qian, seshat/library.
+Boundary deps, as `lib/oneiroi/seshat/sources.ex` declares them: agathos-daimon, kumbukumbu, sima-qian, seshat, seshat/library.
 
-That nested boundary comes with the code split (plan 3.7); until then the line is what this part's code calls today, within `lib/oneiroi/seshat.ex`'s.
+A nested boundary inside `lib/oneiroi/seshat.ex`'s (plan 3.7); `seshat` is that parent, for its kernel: the store, events, commands and router, the kinds registry, citations, the memory annotations and the sheet.

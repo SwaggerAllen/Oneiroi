@@ -88,7 +88,7 @@ defmodule Oneiroi.Brain.Turn do
   alias Oneiroi.Brain.Turn.Presentations
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Seshat.NounBook
+  alias Oneiroi.Seshat.Library.NounBook
 
   require Logger
 

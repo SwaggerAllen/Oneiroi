@@ -1,4 +1,4 @@
-defmodule Oneiroi.Seshat.Index do
+defmodule Oneiroi.Seshat.Library.Index do
   @moduledoc """
   The index run (spec §6.5, F26): one vector index over every registered
   file of the resident's repository. Each run reads the document rows,
@@ -344,7 +344,7 @@ defmodule Oneiroi.Seshat.Index do
     Paragraphs.chunks(text, bound)
   end
 
-  defdelegate batches(texts, inputs, chars), to: Oneiroi.Seshat.PassageSplitter
+  defdelegate batches(texts, inputs, chars), to: Oneiroi.Seshat.Library.PassageSplitter
 
   # ---- the plan ----
 

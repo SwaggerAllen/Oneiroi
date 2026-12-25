@@ -1,4 +1,4 @@
-defmodule Oneiroi.Seshat.Books do
+defmodule Oneiroi.Seshat.Sources.Books do
   @moduledoc """
   The resident's reading library (seshat#98; Lily's
   `design/reading-library-build.md` @8f033e7f411e, Scarlett's
@@ -45,11 +45,11 @@ defmodule Oneiroi.Seshat.Books do
   alias Oneiroi.Config
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Commands
-  alias Oneiroi.Seshat.Documents
-  alias Oneiroi.Seshat.Epub
   alias Oneiroi.Seshat.Error
+  alias Oneiroi.Seshat.Library.Documents
+  alias Oneiroi.Seshat.Library.RowsFiles
   alias Oneiroi.Seshat.Router
-  alias Oneiroi.Seshat.RowsFiles
+  alias Oneiroi.Seshat.Sources.Epub
   alias Oneiroi.Seshat.Store
 
   require Logger
@@ -59,7 +59,7 @@ defmodule Oneiroi.Seshat.Books do
   # The history's job (seshat#142), named as an atom: it calls back into
   # this module to write the file, and a module reference both ways would
   # be a cycle. A moment out, so a burst of readings is one write.
-  @history_worker :"Elixir.Oneiroi.Seshat.BookHistoryWorker"
+  @history_worker :"Elixir.Oneiroi.Seshat.Sources.BookHistoryWorker"
   @history_delay 2
 
   @doc "The rights notes a book is imported under: public-domain, house-shareable, purchased-drm-free."

@@ -46,7 +46,7 @@ defmodule Oneiroi.Brain.Turn.Adapter do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Conversations
   alias Oneiroi.Nisaba.Prompt
-  alias Oneiroi.Seshat.NounBook
+  alias Oneiroi.Seshat.Library.NounBook
 
   # The runtimes with a note of their own, a closed map so a request
   # names a runtime and never a file.

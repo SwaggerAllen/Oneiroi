@@ -14,15 +14,15 @@ defmodule Oneiroi.Seshat.Household.Replies do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Contract
-  alias Oneiroi.Seshat.Household.Core
-  alias Oneiroi.Seshat.Household.Files
-  alias Oneiroi.Seshat.Household.Gate
-  alias Oneiroi.Seshat.Household.Mentions
-  alias Oneiroi.Seshat.Household.StepThreads
   alias Oneiroi.Seshat.Household.TaskThreads
-  alias Oneiroi.Seshat.Household.Wakes
-  alias Oneiroi.Seshat.HouseholdRounds
+  alias Oneiroi.Seshat.Turns.Gate
+  alias Oneiroi.Seshat.Turns.HouseholdRounds
+  alias Oneiroi.Seshat.Turns.Mentions
+  alias Oneiroi.Seshat.Turns.Wakes
   alias Oneiroi.Seshat.Workspace
+  alias Oneiroi.Seshat.Workspace.Core
+  alias Oneiroi.Seshat.Workspace.Files
+  alias Oneiroi.Seshat.Workspace.StepThreads
 
   @watch_actor Actor.new(:job, "household_watch")
   @rounds_actor Actor.new(:job, "household_rounds")

@@ -1,17 +1,20 @@
 ---
 paths:
-  - lib/oneiroi/seshat/household/workspace.ex
-  - lib/oneiroi/seshat/household/step_threads.ex
+  - lib/oneiroi/seshat/workspace.ex
+  - lib/oneiroi/seshat/workspace/step_threads.ex
+  - lib/oneiroi/seshat/workspace/core.ex
+  - lib/oneiroi/seshat/workspace/files.ex
+  - lib/oneiroi/seshat/workspace/front_matter.ex
   - lib/oneiroi/seshat/household/house_files.ex
-  - lib/oneiroi/seshat/household/house_files_router.ex
-  - lib/oneiroi/seshat/household/house_commits.ex
-  - lib/oneiroi/seshat/household/house_commit_worker.ex
-  - lib/oneiroi/seshat/household/model.ex
-  - lib/oneiroi/seshat/household/model_import.ex
-  - lib/oneiroi/seshat/household/model_import_worker.ex
-  - lib/oneiroi/seshat/household/house_render_worker.ex
-  - lib/oneiroi/seshat/handlers/house_renders.ex
-  - lib/oneiroi/seshat/handlers/house_space_removal.ex
+  - lib/oneiroi/seshat/workspace/house_files_router.ex
+  - lib/oneiroi/seshat/workspace/house_commits.ex
+  - lib/oneiroi/seshat/workspace/house_commit_worker.ex
+  - lib/oneiroi/seshat/workspace/model.ex
+  - lib/oneiroi/seshat/workspace/model_import.ex
+  - lib/oneiroi/seshat/workspace/model_import_worker.ex
+  - lib/oneiroi/seshat/workspace/house_render_worker.ex
+  - lib/oneiroi/seshat/workspace/handlers/house_renders.ex
+  - lib/oneiroi/seshat/workspace/handlers/house_space_removal.ex
   - lib/oneiroi/seshat/projectors/house_model.ex
   - lib/oneiroi/seshat/store/house_model.ex
   - lib/oneiroi_web/controllers/succession_workspace_controller.ex
@@ -78,6 +81,6 @@ Each space's files as events on its own stream, `house-files-<space_kind>-<space
 
 ## Depends on
 
-Boundary deps, as `lib/oneiroi/seshat/workspace.ex` declares them: agathos-daimon, gaia, kumbukumbu, sima-qian, seshat/household, seshat/library.
+Boundary deps, as `lib/oneiroi/seshat/workspace.ex` declares them: agathos-daimon, gaia, kumbukumbu, sima-qian, seshat.
 
-That nested boundary comes with the code split (plan 3.7); until then the line is what this part's code calls today, within `lib/oneiroi/seshat.ex`'s.
+A nested boundary inside `lib/oneiroi/seshat.ex`'s (plan 3.7); `seshat` is that parent, for its kernel: the store, events, commands and router, the kinds registry, citations, the memory annotations and the sheet.

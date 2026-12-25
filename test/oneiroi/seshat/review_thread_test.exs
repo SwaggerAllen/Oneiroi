@@ -14,7 +14,7 @@ defmodule Oneiroi.Seshat.ReviewThreadTest do
   alias Oneiroi.Fixtures.LegacyDocToPr
   alias Oneiroi.Gaia
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.ReviewThreadWorker
+  alias Oneiroi.Seshat.Household.ReviewThreadWorker
   alias Oneiroi.SimaQian
   alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.Queues

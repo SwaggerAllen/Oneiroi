@@ -1,4 +1,4 @@
-defmodule Oneiroi.Seshat.Leases do
+defmodule Oneiroi.Seshat.Library.Leases do
   @moduledoc """
   The witness's edit leases (seshat#55, design/ui-server-work.md S4).
 
@@ -33,9 +33,9 @@ defmodule Oneiroi.Seshat.Leases do
   alias Oneiroi.Config
   alias Oneiroi.Gaia
   alias Oneiroi.Scope
-  alias Oneiroi.Seshat.Documents
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.Library.Documents
   alias Oneiroi.Seshat.MemoryNotices
   alias Oneiroi.Seshat.Store
   alias Oneiroi.Seshat.Store.Lease

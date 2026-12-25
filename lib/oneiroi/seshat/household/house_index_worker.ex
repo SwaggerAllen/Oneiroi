@@ -1,4 +1,4 @@
-defmodule Oneiroi.Seshat.HouseIndexWorker do
+defmodule Oneiroi.Seshat.Household.HouseIndexWorker do
   @moduledoc """
   The house's passage vectors kept current and backfilled, off the turn
   (seshat#199): every ten minutes a pass is queued for each house an
@@ -32,8 +32,8 @@ defmodule Oneiroi.Seshat.HouseIndexWorker do
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Gaia
   alias Oneiroi.Scope
-  alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.PassageIndex
+  alias Oneiroi.Seshat.Workspace.Core
 
   @live ~w(available scheduled executing retryable)
 

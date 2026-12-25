@@ -19,12 +19,12 @@ defmodule Oneiroi.Seshat.TaskThreadsTest do
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.Handlers.QueueIndex
-  alias Oneiroi.Seshat.Household.Files
+  alias Oneiroi.Seshat.Household.Handlers.QueueIndex
+  alias Oneiroi.Seshat.Household.ReviewThreadWorker
+  alias Oneiroi.Seshat.Household.TaskThreadWorker
   alias Oneiroi.Seshat.HouseholdTurnWorker
-  alias Oneiroi.Seshat.ReviewThreadWorker
-  alias Oneiroi.Seshat.TaskThreadWorker
   alias Oneiroi.Seshat.Workspace
+  alias Oneiroi.Seshat.Workspace.Files
   alias Oneiroi.SimaQian
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Events

@@ -57,102 +57,120 @@ defmodule Oneiroi.Seshat do
       Correspondence,
       Kinds,
       Library,
-      Documents,
+      Library.Documents,
       Citations,
-      Index,
+      Library.Index,
       Figures,
       Code,
       Router,
       IndexWorker,
       Household,
-      HouseholdBallotWorker,
+      Household.HouseholdBallotWorker,
       HouseholdSheet,
       HouseholdBeatWorker,
       HouseholdTurnWorker,
-      PieceReviews,
-      PiecesRouter,
-      KindsRouter,
-      Theme,
-      Palette,
-      ThemeRouter,
+      Library.PieceReviews,
+      Library.PiecesRouter,
+      Library.KindsRouter,
+      Library.Theme,
+      Library.Palette,
+      Library.ThemeRouter,
       Store,
-      Versions,
-      Leases,
+      Library.Versions,
+      Library.Leases,
       Journal,
-      Journals,
-      JournalRouter,
-      JournalCommands.AddJournalEntry,
-      JournalCommands.MarkTodoDone,
-      Scene,
-      Scenes,
-      SceneRouter,
-      SceneCommands.WriteScene,
-      SceneCommands.CorrectScene,
-      SceneCommands.CorrectSceneSummary,
-      SceneCommands.CloseScenes,
-      Nouns,
-      NounBook,
-      NounView,
-      MemoryReportsRouter,
+      Journal.Journals,
+      Journal.JournalRouter,
+      Journal.Scene,
+      Journal.Scenes,
+      Journal.SceneRouter,
+      Library.Nouns,
+      Library.NounBook,
+      Library.NounView,
+      MemoryReports.MemoryReportsRouter,
       {Events, []},
       {Commands, []},
-      {Store, []}
+      {Store, []},
+      AtWrite,
+      Binding,
+      DayDomains,
+      Effect,
+      HouseIdentity,
+      IdentityRebuild,
+      {JournalCommands, []},
+      Lineages,
+      MemoryAnnotations,
+      MemoryNotices,
+      {MemoryReportCommands, []},
+      Occurrences,
+      PathHistory,
+      Provenance,
+      Reasons,
+      RebuildMark,
+      RecordCiters,
+      RecordTargets,
+      Resolution,
+      {SceneCommands, []},
+      Sources,
+      Turns,
+      MemoryReports,
+      Workspace
     ]
 
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Seshat.AtWrite
-  alias Oneiroi.Seshat.Books
   alias Oneiroi.Seshat.Canonical
   alias Oneiroi.Seshat.CitationIdentity
   alias Oneiroi.Seshat.CitationMigration
   alias Oneiroi.Seshat.Citations
   alias Oneiroi.Seshat.CopySource
-  alias Oneiroi.Seshat.Digests
-  alias Oneiroi.Seshat.Documents
-  alias Oneiroi.Seshat.Externals
   alias Oneiroi.Seshat.HouseCheckins
   alias Oneiroi.Seshat.Household
   alias Oneiroi.Seshat.Household.Contributions
   alias Oneiroi.Seshat.Household.Edits
+  alias Oneiroi.Seshat.Household.HouseIndexWorker
+  alias Oneiroi.Seshat.Household.RetiredWitnessReads
   alias Oneiroi.Seshat.Household.Retrieval
-  alias Oneiroi.Seshat.Household.StepThreads
   alias Oneiroi.Seshat.Household.TaskThreads
+  alias Oneiroi.Seshat.Household.Threads
   alias Oneiroi.Seshat.Household.Units
-  alias Oneiroi.Seshat.HouseholdRounds
   alias Oneiroi.Seshat.HouseholdSheet
-  alias Oneiroi.Seshat.HouseIndexWorker
   alias Oneiroi.Seshat.IdentityRebuild
-  alias Oneiroi.Seshat.Index
   alias Oneiroi.Seshat.IndexWorker
-  alias Oneiroi.Seshat.Journals
+  alias Oneiroi.Seshat.Journal.Journals
+  alias Oneiroi.Seshat.Journal.Scenes
+  alias Oneiroi.Seshat.Journal.Scenes.Ranges, as: SceneRanges
   alias Oneiroi.Seshat.Kinds
-  alias Oneiroi.Seshat.Leases
+  alias Oneiroi.Seshat.Library.Documents
+  alias Oneiroi.Seshat.Library.Index
+  alias Oneiroi.Seshat.Library.Leases
+  alias Oneiroi.Seshat.Library.Pastes
+  alias Oneiroi.Seshat.Library.PieceReviews
+  alias Oneiroi.Seshat.Library.PluginFiles
+  alias Oneiroi.Seshat.Library.Published
+  alias Oneiroi.Seshat.Library.Theme
+  alias Oneiroi.Seshat.Library.UserKinds
+  alias Oneiroi.Seshat.Library.Versions
   alias Oneiroi.Seshat.Lineage
   alias Oneiroi.Seshat.MemoryAnnotations
   alias Oneiroi.Seshat.MemoryReports
-  alias Oneiroi.Seshat.Oracles
-  alias Oneiroi.Seshat.Pastes
-  alias Oneiroi.Seshat.PieceReviews
-  alias Oneiroi.Seshat.PluginFiles
+  alias Oneiroi.Seshat.MemoryReports.ReportMatches
   alias Oneiroi.Seshat.Provenance
-  alias Oneiroi.Seshat.Published
   alias Oneiroi.Seshat.Reasons
   alias Oneiroi.Seshat.RebuildMark
   alias Oneiroi.Seshat.RecordCiters
   alias Oneiroi.Seshat.RecordTargets
-  alias Oneiroi.Seshat.ReportMatches
-  alias Oneiroi.Seshat.Researches
-  alias Oneiroi.Seshat.RetiredWitnessReads
   alias Oneiroi.Seshat.RewriteMaps
-  alias Oneiroi.Seshat.Scenes
-  alias Oneiroi.Seshat.Scenes.Ranges, as: SceneRanges
   alias Oneiroi.Seshat.Search
+  alias Oneiroi.Seshat.Sources.Books
+  alias Oneiroi.Seshat.Sources.Digests
+  alias Oneiroi.Seshat.Sources.Externals
+  alias Oneiroi.Seshat.Sources.Oracles
+  alias Oneiroi.Seshat.Sources.Researches
   alias Oneiroi.Seshat.Store.Book
-  alias Oneiroi.Seshat.Theme
-  alias Oneiroi.Seshat.Threads
-  alias Oneiroi.Seshat.UserKinds
-  alias Oneiroi.Seshat.Versions
+  alias Oneiroi.Seshat.Turns.HouseholdRounds
   alias Oneiroi.Seshat.Workspace
+  alias Oneiroi.Seshat.Workspace.StepThreads
   alias Oneiroi.SimaQian.Repos
 
   @impl Oneiroi.Component
@@ -313,7 +331,7 @@ defmodule Oneiroi.Seshat do
       {:seshat_nightly,
        cron: [
          {"15 3 * * *", Oneiroi.Seshat.IndexWorker},
-         {"@reboot", Oneiroi.Seshat.AnnotationRefreshWorker}
+         {"@reboot", Oneiroi.Seshat.MemoryReports.AnnotationRefreshWorker}
        ]},
       # A household ballot closes at the instant its term ends (seshat#63).
       {:seshat_household, []},
@@ -322,7 +340,8 @@ defmodule Oneiroi.Seshat do
       {:seshat_household_turns, []},
       # The memory door's recovery: a filing's report the platform did
       # not send before it stopped (seshat#134).
-      {:seshat_memory_reports, cron: [{"*/5 * * * *", Oneiroi.Seshat.MemoryReportSweepWorker}]},
+      {:seshat_memory_reports,
+       cron: [{"*/5 * * * *", Oneiroi.Seshat.MemoryReports.MemoryReportSweepWorker}]},
       # A book's history file and the index run it starts, after the
       # reading's reply (seshat#142).
       {:seshat_books, []},
@@ -330,11 +349,11 @@ defmodule Oneiroi.Seshat do
       # at a time; the sweep queues each space with none, off the boot
       # path, a new one included.
       {:seshat_house_model,
-       concurrency: 1, cron: [{"*/5 * * * *", Oneiroi.Seshat.Household.ModelImportWorker}]},
+       concurrency: 1, cron: [{"*/5 * * * *", Oneiroi.Seshat.Workspace.ModelImportWorker}]},
       # The house's passage vectors (seshat#199), one house's bounded pass
       # at a time, off the turn.
       {:seshat_house_index,
-       concurrency: 1, cron: [{"*/10 * * * *", Oneiroi.Seshat.HouseIndexWorker}]}
+       concurrency: 1, cron: [{"*/10 * * * *", Oneiroi.Seshat.Household.HouseIndexWorker}]}
     ]
   end
 
@@ -348,9 +367,9 @@ defmodule Oneiroi.Seshat do
   def children,
     do: [
       # Who in the house is working now (seshat#90).
-      Oneiroi.Seshat.HouseWorking,
+      Oneiroi.Seshat.Turns.HouseWorking,
       # The house queue's task index documents (sunna#80).
-      Oneiroi.Seshat.Handlers.QueueIndex,
+      Oneiroi.Seshat.Household.Handlers.QueueIndex,
       Oneiroi.Seshat.Projectors.Library,
       Oneiroi.Seshat.Projectors.Versions,
       Oneiroi.Seshat.Projectors.Journal,
@@ -361,11 +380,11 @@ defmodule Oneiroi.Seshat do
       # The household's reacts ledger (seshat#160).
       Oneiroi.Seshat.Projectors.HouseReacts,
       # A removed succession workspace's read model rows (seshat#162).
-      Oneiroi.Seshat.Handlers.HouseSpaceRemoval,
+      Oneiroi.Seshat.Workspace.Handlers.HouseSpaceRemoval,
       # The house's root renders, CONTRACT.md and WORKSPACE.md, after
       # their inputs change (seshat#165): eventual, from the log's
       # current end, never on a read.
-      Oneiroi.Seshat.Handlers.HouseRenders,
+      Oneiroi.Seshat.Workspace.Handlers.HouseRenders,
       # The house's read model (seshat#162): eventual, from the log's
       # current end; each space's files before it come by its import.
       Oneiroi.Seshat.Projectors.HouseModel,
@@ -592,7 +611,7 @@ defmodule Oneiroi.Seshat do
   @doc "Renders a house queue task's index document into the household repository (sunna#80): `{:ok, commit | :nothing}`."
   @spec household_queue_index(String.t(), pos_integer()) :: {:ok, term()} | {:error, term()}
   defexport(household_queue_index(household_id, task),
-    do: Oneiroi.Seshat.QueueIndex.render(household_id, task)
+    do: Oneiroi.Seshat.Household.QueueIndex.render(household_id, task)
   )
 
   @doc "A resident unpromotes a copy (seshat#99): no longer current; its words and provenance stay."

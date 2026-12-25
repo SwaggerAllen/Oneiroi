@@ -11,8 +11,8 @@ defmodule Oneiroi.Seshat.HouseholdBeatWorker do
   use Oneiroi.Worker, queue: :seshat_household_beats, unique: [period: 30]
 
   alias Oneiroi.Seshat.HouseCheckins
-  alias Oneiroi.Seshat.HouseholdRounds
   alias Oneiroi.Seshat.HouseholdSheet
+  alias Oneiroi.Seshat.Turns.HouseholdRounds
 
   def run(_args) do
     HouseholdSheet.tick_all()

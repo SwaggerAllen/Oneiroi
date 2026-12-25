@@ -21,7 +21,8 @@ defmodule Oneiroi.Brain.TurnRecallBoundedTest do
   alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Kumbukumbu.Store.{Bookmark, HouseLetter, RetrievalUse}
   alias Oneiroi.Nisaba.Provider.Fake, as: Model
-  alias Oneiroi.Seshat.Nouns
+  alias Oneiroi.Seshat.Library.NounBook
+  alias Oneiroi.Seshat.Library.Nouns
   alias Oneiroi.Seshat.Store.JournalEntry
 
   @common [%{"kind" => "common_room"}]
@@ -254,7 +255,7 @@ defmodule Oneiroi.Brain.TurnRecallBoundedTest do
 
     {:ok, history} = SimaQian.Repos.log({:resident, c.id}, "nouns/history.json", 10)
     assert length(history) == 4
-    assert {docs, _} = Seshat.NounBook.read(c.id, :resident, :outside)
+    assert {docs, _} = NounBook.read(c.id, :resident, :outside)
     assert length(docs) == 4
   end
 end

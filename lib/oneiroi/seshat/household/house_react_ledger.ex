@@ -1,4 +1,4 @@
-defmodule Oneiroi.Seshat.HouseReactLedger do
+defmodule Oneiroi.Seshat.Household.HouseReactLedger do
   @moduledoc """
   A household's reacts on its house threads' posts (seshat#160), on
   `household-reacts-<household_id>`: the household's own ledger, outside

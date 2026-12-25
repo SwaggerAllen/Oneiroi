@@ -1,4 +1,4 @@
-defmodule Oneiroi.Seshat.Threads do
+defmodule Oneiroi.Seshat.Household.Threads do
   @moduledoc """
   A resident's own threads (seshat#106, design/document-threads.md): the
   workspace the resident and her witness share, holding threads the way
@@ -21,8 +21,8 @@ defmodule Oneiroi.Seshat.Threads do
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.Workspace.Files
   alias Oneiroi.SimaQian.Repos
 
   @trunk "trunk.md"

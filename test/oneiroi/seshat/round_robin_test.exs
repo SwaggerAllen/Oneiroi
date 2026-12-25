@@ -19,8 +19,8 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Provider.Fake, as: Model
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.HouseholdRounds
   alias Oneiroi.Seshat.HouseholdTurnWorker
+  alias Oneiroi.Seshat.Turns.HouseholdRounds
   alias Oneiroi.SimaQian
   alias Oneiroi.Sunna
 

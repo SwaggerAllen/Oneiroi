@@ -49,18 +49,18 @@ defmodule Oneiroi.Seshat.Resolution do
   alias Oneiroi.Seshat.Binding
   alias Oneiroi.Seshat.CorrespondenceTargets
   alias Oneiroi.Seshat.DecisionTargets
-  alias Oneiroi.Seshat.ExternalCopy
   alias Oneiroi.Seshat.Household
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.LetterTargets
-  alias Oneiroi.Seshat.NounBook
+  alias Oneiroi.Seshat.Library.NounBook
+  alias Oneiroi.Seshat.Library.Published
   alias Oneiroi.Seshat.PathHistory
-  alias Oneiroi.Seshat.Published
   alias Oneiroi.Seshat.QueueTargets
   alias Oneiroi.Seshat.Reasons
   alias Oneiroi.Seshat.RebuildMark
   alias Oneiroi.Seshat.ReplyTargets
   alias Oneiroi.Seshat.SectionTargets
+  alias Oneiroi.Seshat.Sources.ExternalCopy
   alias Oneiroi.Seshat.Store
   alias Oneiroi.SimaQian.Repos
   alias Oneiroi.Sunna

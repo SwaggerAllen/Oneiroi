@@ -17,7 +17,7 @@ defmodule Oneiroi.Brain.InstallablePluginTest do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.Documents
+  alias Oneiroi.Seshat.Library.Documents
 
   @store {Oneiroi.Config, :values}
 

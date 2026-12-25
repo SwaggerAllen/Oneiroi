@@ -12,11 +12,11 @@ defmodule Oneiroi.Seshat.Household.Rounds do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Gaia
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.Household.Core
-  alias Oneiroi.Seshat.Household.Files
-  alias Oneiroi.Seshat.Household.Gate
   alias Oneiroi.Seshat.Household.Replies
-  alias Oneiroi.Seshat.HouseholdRounds
+  alias Oneiroi.Seshat.Turns.Gate
+  alias Oneiroi.Seshat.Turns.HouseholdRounds
+  alias Oneiroi.Seshat.Workspace.Core
+  alias Oneiroi.Seshat.Workspace.Files
 
   @none %{count: 0, threads: %{}, seen: %{}}
 

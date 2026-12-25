@@ -34,11 +34,11 @@ defmodule Oneiroi.Seshat.Household.Changes do
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu.Audience
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.Household.Core
-  alias Oneiroi.Seshat.Household.Files
-  alias Oneiroi.Seshat.Household.Mentions
   alias Oneiroi.Seshat.Household.Retrieval
   alias Oneiroi.Seshat.Household.Units
+  alias Oneiroi.Seshat.Turns.Mentions
+  alias Oneiroi.Seshat.Workspace.Core
+  alias Oneiroi.Seshat.Workspace.Files
   alias Oneiroi.SimaQian.Repos
 
   @cap 400

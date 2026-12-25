@@ -1,4 +1,4 @@
-defmodule Oneiroi.Seshat.HouseholdBallotWorker do
+defmodule Oneiroi.Seshat.Household.HouseholdBallotWorker do
   @moduledoc """
   Closes a household ballot when its term ends (seshat#63): enqueued at
   the ballot's opening, scheduled for the instant its proposer's term

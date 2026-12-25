@@ -2,7 +2,7 @@ defmodule Oneiroi.Seshat.Household.TaskThreads do
   @moduledoc """
   A house queue task's one thread (seshat#128): `threads/work-task-<n>`
   in the house's repository, opened with the task (on its opening, by
-  `Oneiroi.Seshat.Handlers.QueueIndex`) or by the first word or line
+  `Oneiroi.Seshat.Household.Handlers.QueueIndex`) or by the first word or line
   that reaches it, whichever comes first, so a task opened before
   threads had kinds gets its thread the same way. Its trunk is the
   platform's and names its kind and its task, written once, so the kind
@@ -21,10 +21,10 @@ defmodule Oneiroi.Seshat.Household.TaskThreads do
   """
 
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Seshat.Household.Core
-  alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Workspace
+  alias Oneiroi.Seshat.Workspace.Core
+  alias Oneiroi.Seshat.Workspace.Files
   alias Oneiroi.Sunna
 
   @platform %{name: "Oneiroi", email: "oneiroi@records.invalid"}

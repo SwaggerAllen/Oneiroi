@@ -10,20 +10,29 @@ defmodule Oneiroi.Seshat.Projectors.Library do
   alias Oneiroi.Seshat.Events
   alias Oneiroi.Seshat.Kinds
 
-  alias Oneiroi.Seshat.Store.{
-    Book,
-    BookRead,
-    Chunk,
-    Digest,
-    Discussion,
-    Document,
-    DocumentMove,
-    External,
-    Oracle,
-    PathHistory,
-    Reference,
-    Research
-  }
+  alias Oneiroi.Seshat.Store.Book
+
+  alias Oneiroi.Seshat.Store.BookRead
+
+  alias Oneiroi.Seshat.Store.Chunk
+
+  alias Oneiroi.Seshat.Store.Digest
+
+  alias Oneiroi.Seshat.Store.Discussion
+
+  alias Oneiroi.Seshat.Store.Document
+
+  alias Oneiroi.Seshat.Store.DocumentMove
+
+  alias Oneiroi.Seshat.Store.External
+
+  alias Oneiroi.Seshat.Store.Oracle
+
+  alias Oneiroi.Seshat.Store.PathHistory
+
+  alias Oneiroi.Seshat.Store.Reference
+
+  alias Oneiroi.Seshat.Store.Research
 
   # A write sets the provenance columns and leaves the index's own
   # (hash, title, status, embedded_with, indexed_at, chunks) to the next

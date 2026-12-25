@@ -14,19 +14,19 @@ defmodule Oneiroi.Seshat.Household.Documents do
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Gaia
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.Household.Core
-  alias Oneiroi.Seshat.Household.Files
-  alias Oneiroi.Seshat.Household.Gate
-  alias Oneiroi.Seshat.Household.Model
   alias Oneiroi.Seshat.Household.TaskThreads
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.Turns.Gate
   alias Oneiroi.Seshat.Workspace
+  alias Oneiroi.Seshat.Workspace.Core
+  alias Oneiroi.Seshat.Workspace.Files
+  alias Oneiroi.Seshat.Workspace.Model
   alias Oneiroi.Sunna
 
   @platform %{name: "Oneiroi", email: "oneiroi@records.invalid"}
   # The closing job by name, as an atom: it calls back into this module,
   # and an alias here would be the cycle the gate refuses.
-  @ballot_worker :"Elixir.Oneiroi.Seshat.HouseholdBallotWorker"
+  @ballot_worker :"Elixir.Oneiroi.Seshat.Household.HouseholdBallotWorker"
   @trunk "trunk.md"
 
   # ---- document posts (seshat#83) ----

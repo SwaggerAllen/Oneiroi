@@ -19,7 +19,7 @@ defmodule Oneiroi.Seshat.Household.PassageIndex do
   @moduledoc """
   A shared, disposable vector projection of a house's eligible units
   (seshat#199). Only the house index worker writes it, off the turn
-  (`Oneiroi.Seshat.HouseIndexWorker`), a bounded pass at a time that
+  (`Oneiroi.Seshat.Household.HouseIndexWorker`), a bounded pass at a time that
   stops at its first failed call; a turn or a search reads only the
   vectors already there, by the stamps of the units it has just loaded
   and admitted, and says degraded while any of them is missing. No
@@ -39,7 +39,7 @@ defmodule Oneiroi.Seshat.Household.PassageIndex do
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Units
-  alias Oneiroi.Seshat.PassageSplitter
+  alias Oneiroi.Seshat.Library.PassageSplitter
   alias Oneiroi.Seshat.Store.HousePassage
 
   def model, do: Config.fetch!(:kumbukumbu, :embedding_model)

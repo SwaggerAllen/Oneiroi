@@ -1,4 +1,4 @@
-defmodule Oneiroi.Seshat.PluginFiles do
+defmodule Oneiroi.Seshat.Library.PluginFiles do
   @moduledoc """
   An installable plugin's files in the resident's library (seshat#47,
   brain#68): written under `plugins/<key>/` when both parties install
@@ -12,7 +12,7 @@ defmodule Oneiroi.Seshat.PluginFiles do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Scope
-  alias Oneiroi.Seshat.Documents
+  alias Oneiroi.Seshat.Library.Documents
   alias Oneiroi.Seshat.Store
 
   @doc "The digest of a set of files: SHA-256 over each path and its words, in path order."

@@ -22,8 +22,8 @@ defmodule Oneiroi.Seshat.FollowingTest do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Scope
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.Externals
   alias Oneiroi.Seshat.IdentityRebuild
+  alias Oneiroi.Seshat.Sources.Externals
   alias Oneiroi.Seshat.Store
   alias Oneiroi.SimaQian
   alias Oneiroi.SimaQian.Repos

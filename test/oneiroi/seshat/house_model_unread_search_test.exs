@@ -21,11 +21,11 @@ defmodule Oneiroi.Seshat.HouseModelUnreadSearchTest do
   alias Oneiroi.SandboxCallers
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.Household
-  alias Oneiroi.Seshat.Household.Files
-  alias Oneiroi.Seshat.Household.Model
-  alias Oneiroi.Seshat.Household.ModelImport
-  alias Oneiroi.Seshat.TaskThreadWorker
+  alias Oneiroi.Seshat.Household.TaskThreadWorker
   alias Oneiroi.Seshat.Workspace
+  alias Oneiroi.Seshat.Workspace.Files
+  alias Oneiroi.Seshat.Workspace.Model
+  alias Oneiroi.Seshat.Workspace.ModelImport
   alias Oneiroi.SimaQian
   alias Oneiroi.Sunna.Queues
 

@@ -1,4 +1,4 @@
-defmodule Oneiroi.Seshat.RowsFiles do
+defmodule Oneiroi.Seshat.Library.RowsFiles do
   @moduledoc """
   The shared write for the library's files rendered from rows
   (`Oneiroi.SimaQian.RowsFile`): each file the renderer gives for the
@@ -10,7 +10,7 @@ defmodule Oneiroi.Seshat.RowsFiles do
   """
 
   alias Oneiroi.Actor
-  alias Oneiroi.Seshat.Documents
+  alias Oneiroi.Seshat.Library.Documents
   alias Oneiroi.SimaQian.RowsFile
 
   @doc "Renders `key`'s rows with `renderer` and writes every file: `:ok`, or the first refusal."

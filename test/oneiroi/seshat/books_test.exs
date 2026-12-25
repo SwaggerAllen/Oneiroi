@@ -19,7 +19,7 @@ defmodule Oneiroi.Seshat.BooksTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.BookHistoryWorker
+  alias Oneiroi.Seshat.Sources.BookHistoryWorker
   alias Oneiroi.SimaQian.Repos
 
   setup do

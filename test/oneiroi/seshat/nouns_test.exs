@@ -8,7 +8,9 @@ defmodule Oneiroi.Seshat.NounsTest do
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Brain.Tools.Delivery
   alias Oneiroi.Brain.Tools.Uses
-  alias Oneiroi.Seshat.{NounBook, Nouns, NounView}
+  alias Oneiroi.Seshat.Library.NounBook
+  alias Oneiroi.Seshat.Library.Nouns
+  alias Oneiroi.Seshat.Library.NounView
 
   setup do
     a = Fixtures.account!()

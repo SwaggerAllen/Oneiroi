@@ -5,7 +5,9 @@ defmodule Oneiroi.Brain.Bookmarks.Nouns do
   alias Oneiroi.Brain.Tools.Delivery
   alias Oneiroi.Brain.Tools.Uses
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Seshat.{NounBook, Nouns, NounView}
+  alias Oneiroi.Seshat.Library.NounBook
+  alias Oneiroi.Seshat.Library.Nouns
+  alias Oneiroi.Seshat.Library.NounView
 
   def reference(asked, turn) do
     slug = Map.get(turn, :slug)

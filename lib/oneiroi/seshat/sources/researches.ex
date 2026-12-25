@@ -1,4 +1,4 @@
-defmodule Oneiroi.Seshat.Researches do
+defmodule Oneiroi.Seshat.Sources.Researches do
   @moduledoc """
   Research (seshat#38, spec F24): a named question for the reader's
   research pass, the pages to start from, and its notes when they land.
@@ -21,10 +21,10 @@ defmodule Oneiroi.Seshat.Researches do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Commands
-  alias Oneiroi.Seshat.Documents
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.Externals
+  alias Oneiroi.Seshat.Library.Documents
   alias Oneiroi.Seshat.Router
+  alias Oneiroi.Seshat.Sources.Externals
   alias Oneiroi.Seshat.Store
   alias Oneiroi.SimaQian.Repos
 

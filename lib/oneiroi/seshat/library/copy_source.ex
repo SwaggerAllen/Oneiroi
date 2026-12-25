@@ -40,7 +40,6 @@ defmodule Oneiroi.Seshat.CopySource do
   alias Oneiroi.Seshat.Citations
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household
-  alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.Library
   alias Oneiroi.Seshat.Lineages
   alias Oneiroi.Seshat.MemoryAnnotations
@@ -49,6 +48,7 @@ defmodule Oneiroi.Seshat.CopySource do
   alias Oneiroi.Seshat.Reasons
   alias Oneiroi.Seshat.RecordRender
   alias Oneiroi.Seshat.Resolution
+  alias Oneiroi.Seshat.Workspace.Files
   alias Oneiroi.SimaQian.Repos
 
   # The record kinds that have no rendering yet (seshat#178): each is

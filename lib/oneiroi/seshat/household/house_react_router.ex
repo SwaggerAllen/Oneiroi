@@ -1,8 +1,8 @@
-defmodule Oneiroi.Seshat.HouseReactRouter do
+defmodule Oneiroi.Seshat.Household.HouseReactRouter do
   @moduledoc "The household's reacts ledger's router: `household-reacts-<household_id>` (seshat#160)."
   # Names rather than aliases: see `Oneiroi.Router`.
   use Oneiroi.Router,
-    aggregate: "Oneiroi.Seshat.HouseReactLedger",
+    aggregate: "Oneiroi.Seshat.Household.HouseReactLedger",
     prefix: "household-reacts-",
     commands: "Oneiroi.Seshat.Commands",
     dispatching: ~w(ReactInHouse TellHouseReacts),

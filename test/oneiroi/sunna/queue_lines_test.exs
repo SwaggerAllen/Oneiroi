@@ -8,7 +8,7 @@ defmodule Oneiroi.Sunna.QueueLinesTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.Fixtures
-  alias Oneiroi.Seshat.QueueIndex
+  alias Oneiroi.Seshat.Household.QueueIndex
   alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.Queues
 

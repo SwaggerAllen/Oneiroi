@@ -3,7 +3,7 @@ defmodule Oneiroi.Seshat.EpubTest do
   use ExUnit.Case, async: true
 
   alias Oneiroi.EpubFixture
-  alias Oneiroi.Seshat.Epub
+  alias Oneiroi.Seshat.Sources.Epub
 
   test "the package's facts, and each page with words a chapter, in the spine's order" do
     bytes =

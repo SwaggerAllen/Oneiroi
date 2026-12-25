@@ -17,7 +17,7 @@ defmodule Oneiroi.Seshat.HouseCheckins do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Gaia
   alias Oneiroi.Seshat.Household
-  alias Oneiroi.Seshat.HouseWorking
+  alias Oneiroi.Seshat.Turns.HouseWorking
   alias Oneiroi.Sunna
 
   @actor Actor.new(:job, "house_checkins")

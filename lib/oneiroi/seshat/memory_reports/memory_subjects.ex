@@ -1,4 +1,4 @@
-defmodule Oneiroi.Seshat.MemorySubjects do
+defmodule Oneiroi.Seshat.MemoryReports.MemorySubjects do
   @moduledoc """
   What a memory filing names (seshat#134, #136): a subject in the forms
   the library resolves, read now, with whose it is, how a correction of it
@@ -30,12 +30,12 @@ defmodule Oneiroi.Seshat.MemorySubjects do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Traversal
   alias Oneiroi.Ref
-  alias Oneiroi.Seshat.Documents
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.Journals
+  alias Oneiroi.Seshat.Journal.Journals
+  alias Oneiroi.Seshat.Journal.Scenes
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.Library.Documents
   alias Oneiroi.Seshat.Provenance
-  alias Oneiroi.Seshat.Scenes
 
   @in_place ~w(writing design wiki research scratch goals)
   @identity ~w(SOUL.md IDENTITY.md USER.md GOALS.md LINKS.md THEME.md)

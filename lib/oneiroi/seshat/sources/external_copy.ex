@@ -1,4 +1,4 @@
-defmodule Oneiroi.Seshat.ExternalCopy do
+defmodule Oneiroi.Seshat.Sources.ExternalCopy do
   @moduledoc """
   Reading an external source's copy (seshat#46): the source a citation
   names, its latest copy from the repository, and the section an anchor

@@ -8,6 +8,38 @@ defmodule Oneiroi.Seshat.Library do
   is never written again (seshat#29).
   """
 
+  use Boundary,
+    deps: [
+      Oneiroi.AgathosDaimon,
+      Oneiroi.Ethos,
+      Oneiroi.Gaia,
+      Oneiroi.Kumbukumbu,
+      Oneiroi.Nisaba,
+      Oneiroi.Seshat,
+      Oneiroi.SimaQian
+    ],
+    exports: [
+      Documents,
+      Index,
+      KindsRouter,
+      Leases,
+      NounBook,
+      NounView,
+      Nouns,
+      Palette,
+      PassageSplitter,
+      Pastes,
+      PieceReviews,
+      PiecesRouter,
+      PluginFiles,
+      Published,
+      RowsFiles,
+      Theme,
+      ThemeRouter,
+      UserKinds,
+      Versions
+    ]
+
   alias Oneiroi.Seshat.Commands
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Events

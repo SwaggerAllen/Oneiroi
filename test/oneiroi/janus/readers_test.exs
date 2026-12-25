@@ -19,7 +19,7 @@ defmodule Oneiroi.Janus.ReadersTest do
   alias Oneiroi.Gaia
   alias Oneiroi.Janus
   alias Oneiroi.Janus.Workspace.Readers
-  alias Oneiroi.Seshat.HouseholdRounds
+  alias Oneiroi.Seshat.Turns.HouseholdRounds
 
   # Scarlett on the panel before the questions; C0 and her packet frozen.
   @prepared [

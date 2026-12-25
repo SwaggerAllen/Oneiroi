@@ -22,10 +22,10 @@ defmodule Oneiroi.HouseholdSheetTest do
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.Household
   alias Oneiroi.Seshat.Household.Changes
-  alias Oneiroi.Seshat.Household.SheetTurns
+  alias Oneiroi.Seshat.Household.TaskThreadWorker
   alias Oneiroi.Seshat.HouseholdSheet
   alias Oneiroi.Seshat.HouseholdTurnWorker
-  alias Oneiroi.Seshat.TaskThreadWorker
+  alias Oneiroi.Seshat.Turns.SheetTurns
   alias Oneiroi.SimaQian
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Queues

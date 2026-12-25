@@ -1,4 +1,4 @@
-defmodule Oneiroi.Seshat.Published do
+defmodule Oneiroi.Seshat.Library.Published do
   @moduledoc """
   Publishing (seshat#85; design/workspaces.md §4, the witness's answers
   of 2026-11-17): a draft of a file made public to the household, one

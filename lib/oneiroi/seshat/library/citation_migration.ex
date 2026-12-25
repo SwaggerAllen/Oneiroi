@@ -45,11 +45,11 @@ defmodule Oneiroi.Seshat.CitationMigration do
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Binding
   alias Oneiroi.Seshat.Canonical
-  alias Oneiroi.Seshat.Documents
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household
   alias Oneiroi.Seshat.HouseIdentity
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.Library.Documents
   alias Oneiroi.Seshat.MigrationMark
   alias Oneiroi.Seshat.PathHistory
   alias Oneiroi.Seshat.RebuildMark
