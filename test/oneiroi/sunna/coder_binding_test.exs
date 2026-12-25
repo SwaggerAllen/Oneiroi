@@ -17,6 +17,8 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Events.TurnClosed
+  alias Oneiroi.Kumbukumbu.MemoryStream.Commands, as: MemoryCommands
+  alias Oneiroi.Kumbukumbu.MemoryStream.Router, as: MemoryRouter
   alias Oneiroi.Nisaba.Prompt
   alias Oneiroi.Repo
   alias Oneiroi.Scope
