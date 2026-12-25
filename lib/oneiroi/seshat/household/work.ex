@@ -13,6 +13,7 @@ defmodule Oneiroi.Seshat.Household.Work do
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Rounds
   alias Oneiroi.Seshat.Household.TaskThreads
+  alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace
   alias Oneiroi.Seshat.Workspace.Space
   alias Oneiroi.Sunna
@@ -152,7 +153,7 @@ defmodule Oneiroi.Seshat.Household.Work do
     }
 
   defp seen(nil), do: nil
-  defp seen(at), do: Workspace.files_iso(at)
+  defp seen(at), do: Words.iso(at)
 
   @doc false
   # Every thread on a household document (seshat#129), each with its

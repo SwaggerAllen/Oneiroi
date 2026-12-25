@@ -22,6 +22,7 @@ defmodule Oneiroi.Seshat.HouseModelUnreadSearchTest do
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.Household
   alias Oneiroi.Seshat.Household.TaskThreadWorker
+  alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace
   alias Oneiroi.Seshat.Workspace.Files
   alias Oneiroi.Seshat.Workspace.Model
@@ -94,7 +95,7 @@ defmodule Oneiroi.Seshat.HouseModelUnreadSearchTest do
   # the whole house.
   defp former_member!(ctx) do
     gone = Ecto.UUID.generate()
-    at = Files.iso(Clock.now())
+    at = Words.iso(Clock.now())
 
     page = fn title, field ->
       "---\ntitle: #{title}\nby: Wren\nby_id: #{gone}\n#{field}: #{at}\n---\n\nHeron at the weir.\n"
@@ -121,7 +122,7 @@ defmodule Oneiroi.Seshat.HouseModelUnreadSearchTest do
   # instant's name (`posted_at` on a trunk, `at` on a reply); advances
   # the clock a minute after.
   defp post(who, field, meta) do
-    at = Files.iso(Clock.now())
+    at = Words.iso(Clock.now())
     Clock.Fake.advance(60)
 
     Map.merge(meta, %{
@@ -135,7 +136,7 @@ defmodule Oneiroi.Seshat.HouseModelUnreadSearchTest do
   defp write!(ctx, files) do
     changes =
       for {path, meta, body} <- files,
-          do: {:create, path, Files.render(meta, body)}
+          do: {:create, path, Words.render(meta, body)}
 
     {:ok, _} = Files.locked(ctx.w, &Files.commit(&1, changes, "written", @platform))
   end
@@ -341,7 +342,7 @@ defmodule Oneiroi.Seshat.HouseModelUnreadSearchTest do
   # `threads` threads of `replies` replies each, by the witness, in one
   # platform commit.
   defp seed!(ctx, threads, replies) do
-    at = Files.iso(Clock.now())
+    at = Words.iso(Clock.now())
     meta = %{"by" => "Andrew", "by_id" => ctx.andrew.id}
 
     files =
