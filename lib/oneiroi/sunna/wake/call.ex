@@ -46,11 +46,10 @@ defmodule Oneiroi.Sunna.Wake.Call do
          else: port.wake(resident_id, key, note, purpose)
 
     case called do
-      {:error, %{site: _}} = failed ->
-        failed
-
-      {:error, reason} ->
-        {:error, Error.caught(:sunna_wake_failed, :sunna_wake_port_failed, reason)}
+      {:error, reason} = failed ->
+        if Oneiroi.Error.sited?(reason),
+          do: failed,
+          else: {:error, Error.caught(:sunna_wake_failed, :sunna_wake_port_failed, reason)}
 
       other ->
         other
