@@ -59,6 +59,23 @@ defmodule Oneiroi.Apsu.Policies.ExportsTest do
     assert length(problems) == 2
   end
 
+  test "a mass export is one entry at its use line, escaped like any other", ctx do
+    lib(ctx.dir, """
+    defmodule Oneiroi.X do
+      use Boundary, deps: [], exports: :all
+    end
+    defmodule Oneiroi.Y do
+      # oneiroi:allow unwrapped_export a struct namespace
+      use Boundary,
+        deps: [],
+        exports: {:all, except: [Router]}
+    end
+    """)
+
+    assert [all] = Exports.run(ctx.scope)
+    assert all =~ "s.ex:2: exports: :all is exported unwrapped"
+  end
+
   test "the lock covers old debt, and a lock line nothing exports is reported", ctx do
     lock(ctx.dir, "# debt\nOneiroi.X Thing\nOneiroi.X Gone\n")
 
@@ -72,21 +89,6 @@ defmodule Oneiroi.Apsu.Policies.ExportsTest do
 
     assert stale =~
              "unwrapped_exports.lock:3: exports: Oneiroi.X Gone is locked but no boundary exports it"
-  end
-
-  test "a whole-boundary mass export is one entry, kept only with its reason", ctx do
-    lib(ctx.dir, """
-    defmodule Oneiroi.X.Events do
-      # oneiroi:allow unwrapped_export structs the other subsystems match
-      use Boundary, deps: [], exports: {:all, except: [Helper]}
-    end
-    defmodule Oneiroi.X.Store do
-      use Boundary, deps: [], exports: :all
-    end
-    """)
-
-    assert [problem] = Exports.run(ctx.scope)
-    assert problem =~ "s.ex:6: exports: :all is exported unwrapped"
   end
 
   test "the root boundaries are not read", ctx do

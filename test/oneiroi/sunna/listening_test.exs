@@ -29,6 +29,7 @@ defmodule Oneiroi.Sunna.ListeningTest do
   alias Oneiroi.Seshat
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Clock.Ticks
+  alias Oneiroi.Sunna.Commands.ScheduleRouter
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Questions.ListenWakes
   alias Oneiroi.Sunna.Questions.ListenWorker
@@ -981,7 +982,7 @@ defmodule Oneiroi.Sunna.ListeningTest do
     now = Clock.now()
 
     {:ok, _} =
-      Sunna.Commands.ScheduleRouter.dispatch_sited(%Sunna.Commands.RecordFreeTime{
+      ScheduleRouter.dispatch_sited(%Sunna.Commands.RecordFreeTime{
         actor: Actor.new(:job, "sunna_free_time"),
         at: now,
         id: ctx.id,

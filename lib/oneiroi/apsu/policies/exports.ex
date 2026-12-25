@@ -99,12 +99,10 @@ defmodule Oneiroi.Apsu.Policies.Exports do
       {:use, meta, [{:__aliases__, _a, [:Boundary]}, opts]} when is_list(opts) ->
         case Keyword.get(opts, :exports) do
           list when is_list(list) -> Enum.map(list, &{Source.line(&1), entry(&1)})
-          # A mass export of the whole boundary (`:all`, `{:all, except: [...]}`)
-          # is one entry, read at the `use` line: a struct namespace's one
-          # way in, kept only with its reason (apsu#94).
-          :all -> [{Keyword.get(meta, :line), ":all"}]
-          {:all, _opts} -> [{Keyword.get(meta, :line), ":all"}]
-          _none -> []
+          # A mass export (`:all`, `{:all, except: [...]}`) is one entry,
+          # held at the `use` line: its literal carries no line of its own.
+          nil -> []
+          all -> [{meta[:line], Macro.to_string(all)}]
         end
 
       _other ->

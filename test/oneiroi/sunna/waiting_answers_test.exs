@@ -13,6 +13,7 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
   use Oneiroi.DataCase, async: true
 
   import Ecto.Query, only: [from: 2]
+  alias Oneiroi.Sunna.Commands.WorkRouter
   alias Oneiroi.Sunna.Wakes.TaskWakes
 
   alias Oneiroi.Actor
@@ -475,7 +476,7 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
     # The run cut off (sunna#100), its activity still hers: the next run
     # of it is told where the cut-off one was.
     {:ok, _} =
-      Sunna.Commands.WorkRouter.dispatch_sited(%Sunna.Commands.EndActivityRun{
+      WorkRouter.dispatch_sited(%Sunna.Commands.EndActivityRun{
         actor: Actor.platform(),
         at: Clock.now(),
         id: ctx.id,
@@ -686,7 +687,7 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
     # The run ends with it unread (cut off, sunna#100, so the activity is
     # still hers and her next run is of the same task).
     {:ok, _} =
-      Sunna.Commands.WorkRouter.dispatch_sited(%Sunna.Commands.EndActivityRun{
+      WorkRouter.dispatch_sited(%Sunna.Commands.EndActivityRun{
         actor: Actor.platform(),
         at: Clock.now(),
         id: ctx.id,

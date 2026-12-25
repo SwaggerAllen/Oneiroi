@@ -23,6 +23,7 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
   alias Oneiroi.Seshat.Turns.HouseholdRounds
   alias Oneiroi.SimaQian
   alias Oneiroi.Sunna
+  alias Oneiroi.Sunna.Wake.Log
 
   setup do
     witness = Fixtures.account!()
@@ -1053,7 +1054,7 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
              HouseholdRounds.failure(t, error)
 
     # Read: delivery was attempted, and no more is said.
-    :ok = Sunna.Wake.Log.read(ctx.scarlett.id, wake_id)
+    :ok = Log.read(ctx.scarlett.id, wake_id)
 
     assert %{
              "stage" => "after_start",

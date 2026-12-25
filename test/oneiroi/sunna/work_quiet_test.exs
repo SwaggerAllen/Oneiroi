@@ -14,6 +14,7 @@ defmodule Oneiroi.Sunna.WorkQuietTest do
   use Oneiroi.DataCase, async: true
 
   import Ecto.Query, only: [from: 2]
+  alias Oneiroi.Sunna.Commands.ScheduleRouter
   alias Oneiroi.Sunna.Work.Projector
 
   alias Oneiroi.Actor
@@ -209,7 +210,7 @@ defmodule Oneiroi.Sunna.WorkQuietTest do
     now = Clock.now()
 
     {:ok, _} =
-      Sunna.Commands.ScheduleRouter.dispatch_sited(%Commands.RecordFreeTime{
+      ScheduleRouter.dispatch_sited(%Commands.RecordFreeTime{
         actor: Actor.new(:job, "sunna_free_time"),
         at: now,
         id: ctx.id,

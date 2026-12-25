@@ -2,6 +2,7 @@ defmodule Oneiroi.Sunna.SchedulesTest do
   @moduledoc "The schedule through its exports and the tick, in the resident's zone: firing, missing, deferring, free time, dates, the wake into the brain."
   use Oneiroi.DataCase, async: false
   use Oban.Testing, repo: Oneiroi.Repo
+  alias Oneiroi.Sunna.Commands.WorkRouter
   alias Oneiroi.Sunna.Questions.LateAnswers
   alias Oneiroi.Sunna.Schedules.Parts
   alias Oneiroi.Sunna.Wakes.Routes
@@ -1021,7 +1022,7 @@ defmodule Oneiroi.Sunna.SchedulesTest do
     a = work_session(ctx, 23, "23.1")
 
     {:ok, [_]} =
-      Sunna.Commands.WorkRouter.dispatch(%Sunna.Commands.StartActivityRun{
+      WorkRouter.dispatch(%Sunna.Commands.StartActivityRun{
         actor: Actor.platform(),
         at: Clock.now(),
         id: ctx.id,
@@ -1476,7 +1477,7 @@ defmodule Oneiroi.Sunna.SchedulesTest do
     key = work_session(ctx, 28, "28.1")
 
     {:ok, [_]} =
-      Sunna.Commands.WorkRouter.dispatch(%Sunna.Commands.StartActivityRun{
+      WorkRouter.dispatch(%Sunna.Commands.StartActivityRun{
         actor: Actor.platform(),
         at: Clock.now(),
         id: ctx.id,
@@ -1489,7 +1490,7 @@ defmodule Oneiroi.Sunna.SchedulesTest do
       })
 
     {:ok, _} =
-      Sunna.Commands.WorkRouter.dispatch(%Sunna.Commands.EndActivityRun{
+      WorkRouter.dispatch(%Sunna.Commands.EndActivityRun{
         actor: Actor.platform(),
         at: Clock.now(),
         id: ctx.id,
