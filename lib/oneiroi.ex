@@ -71,6 +71,8 @@ defmodule Oneiroi do
       Register,
       Commanded.Middleware.Actor,
       System,
+      Subsystem,
+      Subsystem.Registry,
       Command,
       Commanded,
       Event,

@@ -524,6 +524,9 @@ defmodule Oneiroi.Apsu do
       {Oneiroi.Apsu.Policies.Subscriptions, "lib/**/*.ex",
        policy:
          "conventions §16: a subscription new to the log is not strong from its origin; priv/subscriptions.lock names the ones caught up (apsu#39)"},
+      {Oneiroi.Apsu.Policies.Exports, "lib/**/*.ex",
+       policy:
+         "apsu#94: a boundary exports its facade; an unwrapped module export says why, and priv/unwrapped_exports.lock only shrinks"},
       {Oneiroi.Apsu.Policies.Docs, "systems/*.md",
        policy:
          "CLAUDE.md, docs move with the code: file maps, decision ids, citations, settings, tables and Boundary deps agree with the tree (apsu#37)"},
