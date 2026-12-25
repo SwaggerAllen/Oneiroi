@@ -81,6 +81,8 @@ from the same unset config and agreed with each other: a fake agreeing
 with the code under test, the shape orchestration's `CLAUDE.md` records
 for its tracker fake.
 
+Text until PR #417.
+
 ## #20
 On Render a deploy restarts the node (the disk rules out zero-downtime),
 and Oban's default shutdown grace is fifteen seconds (its
@@ -226,6 +228,8 @@ Where the queue keeps its events is the queue's business; what a page follows is
 ## #37
 The pipeline's doc lint runs only on ticket branches, so the staging branch had none, and the review of 2026-11-30 found what that costs: 21 screen docs mapping a directory that no longer existed, 129 files in no map, settings named that no code declared, three docs numbering two rules alike. A doc that disagrees with the tree is worse than no doc, because the next session trusts it. Each class here is one the tree answers with certainty (a glob matches or it does not; a number resolves or it does not), so the check can fail the build without a reviewer's judgement, and the drift was cleared in the same change so it gates from the start rather than advising until someone clears it. An exact path beating a glob is how the maps were already written (Nisaba's `priv/prompts/**` beside each system's own prompts), and the alternative, every directory spelled out file by file, is a map nobody keeps. Retired settings get a list rather than an escape, because a decision that retired a setting has to keep naming it, and the list says which decision did.
 
+Text until PR #417.
+
 ## #38
 A third of the spec was table rows, and a 94-row table is data wearing prose: one long line a row, so a change to one cell shows as a changed line a screen wide, and two features had come to share the id F32c and one row had lost its last cell without anyone seeing either. As YAML each cell is its own line and each id its own key. The spec still carries the table, because it is what a reader of the spec reads; the audit is what stops the two from becoming two accounts. The subset is narrow on purpose: one spelling per value makes rendering deterministic and the round trip exact, and a full YAML parser in the audit is a dependency for a file that has one shape.
 
@@ -252,6 +256,8 @@ Conventions §4 and `CLAUDE.md` said the router was composed from the systems' d
 ## #45
 The document at `/v1/openapi.json` had paths but 302 bare `object` and `array` bodies, so the client's types were a second, hand-written account of the server's answers, and the hand `Session` had already lost five fields the server sent. A shape built in one place beside the schema that says what it is cannot drift from it without the test failing, and a client type rendered from that schema cannot drift from either. Generated in the repository and checked by a test, rather than generated at build time, because the client's typecheck and Storybook build run without a BEAM; the test is where the two meet, and it runs in every CI partition's suite. Deterministic output is what makes the check a byte comparison rather than a parse.
 
+Text until PR #417.
+
 ## #46
 A notice's stream name is a contract between `Notices.owner/1` and the client's table of what each one invalidates, and it was kept by copying strings: a router's prefix renamed on the server would have left the client's entry matching nothing, and the page it served would stop hearing its changes with no test to say so. Read off the routers rather than listed, because the routers are where a prefix is declared; the two direct names are listed beside `owner/1` because they have no router.
 
@@ -267,6 +273,8 @@ The test build's longer bound for every other command is there because under the
 
 ## #49
 #45 had made two shapes exact and left 131 hand types as the second account of the server's answers, each one free to drift as `Session` had. Doing the rest at once rather than a controller at a time is what retires the second account: a client type is now either rendered from what the server says it sends or is something no route answers. Writing the generated types out showed how far the hand ones had drifted: fields the server always sent and the client never knew of, kinds and screens it never handled, and others it handled that never come. Discovering the shape modules instead of listing them keeps a shared file out of every controller's change and the spec off the dependency graph. The builders were not moved into the `*JSON` modules because that would have rewritten most controllers for no change in what they answer; the `assert_schema` tests hold each schema to an answer instead, which is what catches a drift. Where a schema could only be made exact by changing the answer, the answer changed only where it added what the client already assumed; the three answers left loose are each a different shape from the one their name suggests, and making them exact is a change to the answer, not to its description.
+
+Text until PR #417.
 
 ## #50
 The stall was read as a subscription stuck on a test: borrowing a dead or busy test's connection, or waiting on a sandbox checkout. Sampling the subscription processes while it built showed otherwise: no single process was stuck, all of them lagged together, and they waited on the event store's own pool, not on the Repo's sandbox. The pool was carrying one commit per subscription per event, about fifty for each event written, which a serial suite never pushes hard and eight or twenty-four concurrent tests do. Enlarging the pool would have moved the queue into Postgres and spent connections CI's service does not have to spare; folding the async tests' events nowhere at all would still leave every subscription acknowledging them. Writing the checkpoint less often removes the work rather than queueing it faster, and is a setting the library offers for exactly this. It is the suite's alone because production's event rate never saturates the pool, and there a checkpoint after every event bounds what a restart hands a subscription again to one event.
@@ -292,6 +300,8 @@ The standing docs are loaded by every agent session that touches the code and re
 ## #56
 The system docs run to a hundred thousand characters, and a session planning a change needs one decision and the few that touch it: loading the doc spends its context on the rest, and a grep finds the id but not the decisions that amend it, the sibling's reason or the code that cites it. The graph is already written in the docs' own forms, so reading it off them is a tool, not a second record that could drift.
 
+Text until PR #417.
+
 ## #57
 A screen that needs to say which step or document a refusal named had only the words, and words change. Details already ride on every component error; the envelope dropped them because most hold context no reader should see, so only a site that chose them for its reader sends them.
 
@@ -309,14 +319,21 @@ Under doc-to-pr the decision transfer and the build share one pull request, tran
 
 The checks around the list keep it from becoming a bypass. A malformed entry exempts nothing, so a bare name cannot pass without the decision that answers for it. A name both proposed and declared is reported so that the mark comes off when the code arrives, and the name is then held as every declared setting is; proposed and retired together would be a setting both coming and gone. An orphan is reported so that a transfer revised away from a setting leaves no silent exemption behind, and the entry's own line never counts as the doc naming it, or the orphan check could never fire, while prose elsewhere in the same file is a doc naming the setting like any other. A name with no spine is reported because the settings rule would never read it, so its entry could only mislead. Prose marks stay unread because the check reads only what it can read with certainty (#37), and the decision on each entry is held by the citations rule already in place rather than by a second reader. A new decision rather than an edit of #37 keeps in the history when proposals became readable.
 
+Text until PR #417.
+
 ## #63
 One target needs one recognisable spelling, so the canonical form is fully qualified and stored, and every old spelling stays readable rather than being rewritten into ambiguity. Deciding citation-ness by characters alone is the only line that gives the same answer on the server, in the client, offline and in a destination that knows nothing of the scope. Looking up whether something exists would make the answer depend on the database, and so on who is asking. The price is that a mistyped kind stays prose. The other choice, extracting any `<slug>:<word>/<ref>`, would turn ordinary prose that happens to have that shape into broken citations. A kept pin and a kept string mean nothing the writer wrote is lost on extraction.
+
+Text until PR #417.
 
 ## #64
 Naming the server now costs one token a citation and saves a second migration when a second server or a moving resident arrives. The name is only how the server is written and the key is who it is, the same split as slug and resident, so a lapsed or sold domain never quietly retargets a citation.
 
 ## #65
 The grammar was already consolidated on the server, but the client parses separately in several places, and only one of those is held to a fixture. One table that every parser runs is what keeps "the same string, the same parse" true, and a known difference with an owner gets fixed rather than kept. The client keeps its parsers because an export opened with no house, and a chip drawn without a round trip, still have to parse the same.
+
+Text until PR #417.
+
 ## #66
 The proposed list is read into one entry per name that keeps the first entry's line (`Map.put_new` in `proposed/1`), so every later entry with the same name was dropped without a word: the tree passed while the block showed two lines and the check knew one, and when the two cited different decisions nothing said which one the list held the name under. The cost came one push late. The build takes the first entry off as it declares the setting (sunna#155), the second stays behind, and it is then reported as proposed and declared, at a line the builder did not expect. The same module already reports a decision number defined twice in one doc at the second definition's line, naming both lines (`duplicate_ids`), because a number is never reused; a setting listed twice gets the same treatment. Every repeat is reported, not the second alone, because each report points at a line to delete and the block is edited line by line. The first entry keeps its exemption and its reports because the doc lines naming the setting are not wrong: taking the exemption away would bury the one useful report under many pointing at correct lines. A new decision rather than an edit of #62 keeps in the history when repeats became reported, as #62 was itself added beside #37 rather than written into it.
 

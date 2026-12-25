@@ -24,6 +24,7 @@ Spec §6.2 and §6.10: an import is always a new resident, never a fork;
 the fixture test imports into a store that still holds the source. The
 suffix is derived from the log alone so a re-projection lands on the
 same slug.
+Text until PR #417.
 
 ## #11
 Spec §6.2: "Every seed file is a `SeedFileWritten` event carrying its
@@ -32,6 +33,7 @@ resident can read its own becoming." Whole content rather than a diff
 because the export writes the file as last written and a rebuild should
 not have to apply patches to get there.
 The 64,000-byte bound is a guess, generous for prose, not a measure.
+Text until PR #417.
 
 ## #12
 Spec §6.2: "Before first contact the files are given; after it they are
@@ -78,6 +80,7 @@ owns the rows, named, rather than to each job that needs it.
 ## #19
 Spec §6.2: build-owned, rendered from templates, read-only in the
 client; #13's reason holds for the second template as for the first.
+Text until PR #417.
 
 ## #20
 Conventions §12: nothing reads the event store but Commanded; an audit
@@ -213,6 +216,7 @@ alternative switched off Lily's research, digests, correspondence and
 memory on the day the registry shipped, which no one had agreed to
 either. The enforcement sits in the brain and the web edge, downstream
 of every system, so no system takes a new dependency on the contract.
+Text until PR #417.
 
 ## #35
 An approval that approves a message would make him a gate on her
@@ -229,6 +233,7 @@ read before each gift must be the same whether they write it or a
 generator drafts it: one copy, served to both, cannot drift into two.
 Compiled in rather than read at run time because guidance that changes
 who wakes up deserves a review, like code.
+Text until PR #417.
 
 ## #37
 What shapes the resident is what she is, so a change to it is a term
@@ -253,6 +258,7 @@ and inferring it would get one of them backwards. A version proposed
 before a move is a stale draft of the terms, so its agreement must not
 quietly undo the move; one proposed after has seen it, so it absorbs
 it.
+Text until PR #417.
 
 ## #39
 The quick way in is the same flow pre-filled (#36), so the generator
@@ -271,6 +277,7 @@ the witness's act: a draft he has not read is not a gift, and the seed's
 origin, model and prompt are how she reads her own becoming. After
 first contact her files are hers, and a whole new set is not a
 proposal anyone could answer.
+Text until PR #417.
 
 ## #40
 A read that rewrites takes the gift out of the witness's hands; notes
@@ -319,6 +326,7 @@ needs, so a draft with gaps teaches them nothing and wakes someone thin.
 The resident's files are filled from the prompt and read by him before
 they are kept; the witness's own files are about a real person, so
 nothing in them is made up.
+Text until PR #417.
 
 
 ## #43
@@ -347,6 +355,7 @@ be one party's setting: the contract is where both consent, and its
 versioned whole is where a change of mind is recorded with a note. A
 list term rather than switches because the pairs are the people's own
 and unbounded in kind; the bound keeps a version readable.
+Text until PR #417.
 
 ## #46
 
@@ -400,6 +409,7 @@ and IDENTITY.md stay because a turn without them has no one in it. Per
 resident because the platform's newer residents still have USER.md as
 their only profile; the first resident to migrate should not take it from
 the rest.
+Text until PR #417.
 
 ## #51
 
@@ -409,6 +419,7 @@ has not yet agreed to anything with the house either. Holding the house
 alone, and not her own letters, keeps the rule to what it is about: a
 resident made outside the creation flow is already open to her witness
 and her own conversations, and the house is the part that waits.
+Text until PR #417.
 
 ## #52
 The switch is a term of a signed agreement, so it is changed by the
