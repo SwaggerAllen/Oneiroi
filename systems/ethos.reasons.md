@@ -162,7 +162,7 @@ graduation and the write meet on one name.
 
 The lane's exemplars are an uninvited surface like the index, so they
 take the same rule: named, not shown, and her reach to the turn intact.
-Text until PR #99999.
+Text until PR #423.
 
 ## #23
 
@@ -234,7 +234,7 @@ She could close a change intention on a habit as acted only by a revision, and h
 ## #30
 
 Portraits are earned from person-seeds today, and that path has to lead somewhere once portraits become person nouns. Keeping the graduation as a recorded move keeps the seed's history; dropping the day gate follows from her being free to grow a noun at any time.
-Text until PR #99999.
+Text until PR #423.
 
 ## #31
 
