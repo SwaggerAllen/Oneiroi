@@ -6,8 +6,8 @@ defmodule Oneiroi.SimaQian.ProtectedArchive do
   """
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Vault
-  alias Oneiroi.Kumbukumbu.ProtectedRecall
-  alias Oneiroi.Kumbukumbu.RecallReceipts
+  alias Oneiroi.Kumbukumbu.Retrieval.ProtectedRecall
+  alias Oneiroi.Kumbukumbu.Retrieval.RecallReceipts
 
   @sandbox Application.compile_env(:oneiroi, :sandbox_callers, false)
   @projection "kumbukumbu/protected-recall/1"

@@ -2,8 +2,8 @@ defmodule Oneiroi.SimaQian.ContextFiles do
   @moduledoc "The raw, verified context texts carried beside the event lines (sima-qian#92)."
 
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Kumbukumbu.ContextRecord
-  alias Oneiroi.Kumbukumbu.ContextTexts
+  alias Oneiroi.Kumbukumbu.Conversations.ContextRecord
+  alias Oneiroi.Kumbukumbu.Conversations.ContextTexts
   alias Oneiroi.Kumbukumbu.Events.ContextAssembled
   alias Oneiroi.Kumbukumbu.Events.ToolCallsRecorded
   alias Oneiroi.Repo

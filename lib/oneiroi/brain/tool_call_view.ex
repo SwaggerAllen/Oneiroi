@@ -3,7 +3,7 @@ defmodule Oneiroi.Brain.ToolCallView do
   A turn's tool calls opened raw (kumbukumbu#258, brain#227): the list,
   and each call whole, untruncated, as one reader may open it. Who may
   open which turn is Kumbukumbu's, and the result is given as it was
-  returned to her (`Oneiroi.Kumbukumbu.ToolCalls`); this module
+  returned to her (`Oneiroi.Kumbukumbu.Conversations.ToolCalls`); this module
   lays a call out: its arguments as emitted and as received with their
   comparison, the keys its tool's schema does not have, what she was
   shown back, the schema offered on that turn and the result.

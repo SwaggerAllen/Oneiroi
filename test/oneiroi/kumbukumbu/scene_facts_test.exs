@@ -16,7 +16,9 @@ defmodule Oneiroi.Kumbukumbu.SceneFactsTest do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.DerivedSeedWorker
   alias Oneiroi.Derived.{Cache, Head}
-  alias Oneiroi.Kumbukumbu.{CommonRecall, Events, SceneFacts}
+  alias Oneiroi.Kumbukumbu.Audience.SceneFacts
+  alias Oneiroi.Kumbukumbu.Events
+  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
   alias Oneiroi.Kumbukumbu.Store.SceneFact
   alias Oneiroi.Seshat.Store.{Scene, SceneDay}
 
@@ -264,7 +266,7 @@ defmodule Oneiroi.Kumbukumbu.SceneFactsTest do
   end
 
   test "every fold of the conversation projection that moves a message's label is a SceneFacts input" do
-    path = "lib/oneiroi/kumbukumbu/projectors/conversations.ex"
+    path = "lib/oneiroi/kumbukumbu/conversations/projectors/conversations.ex"
     {:ok, ast} = path |> File.read!() |> Code.string_to_quoted()
     {_, privates} = Macro.prewalk(ast, %{}, &collect_defp/2)
     {_, folds} = Macro.prewalk(ast, [], &collect_fold/2)

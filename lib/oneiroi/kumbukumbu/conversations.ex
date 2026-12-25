@@ -9,28 +9,47 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   was party to and nothing else, enforced by the policy on the rows.
   The brain reads under the resident's scope and sees everything.
   """
+  use Boundary,
+    deps: [
+      Oneiroi.Kumbukumbu,
+      Oneiroi.AgathosDaimon,
+      Oneiroi.Brain.SafeWord,
+      Oneiroi.Kumbukumbu.Audience,
+      Oneiroi.Kumbukumbu.Coders,
+      Oneiroi.Kumbukumbu.Letters,
+      Oneiroi.Kumbukumbu.Retrieval,
+      Oneiroi.Kumbukumbu.Traversal
+    ],
+    exports: [
+      ContextRecord,
+      ContextTexts,
+      Days,
+      Kinds,
+      Projectors.Conversations,
+      ToolCalls
+    ]
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.SafeWord
   alias Oneiroi.Config
-  alias Oneiroi.Kumbukumbu.CitationArrivals
-  alias Oneiroi.Kumbukumbu.CoderSlots
+  alias Oneiroi.Kumbukumbu.Audience.Domains
+  alias Oneiroi.Kumbukumbu.Coders.CoderSlots
   alias Oneiroi.Kumbukumbu.Commands
-  alias Oneiroi.Kumbukumbu.CommonRecall
-  alias Oneiroi.Kumbukumbu.ContextRecord
-  alias Oneiroi.Kumbukumbu.ContextTexts
   alias Oneiroi.Kumbukumbu.Conversation
-  alias Oneiroi.Kumbukumbu.Domains
+  alias Oneiroi.Kumbukumbu.Conversations.ContextRecord
+  alias Oneiroi.Kumbukumbu.Conversations.ContextTexts
   alias Oneiroi.Kumbukumbu.Error
-  alias Oneiroi.Kumbukumbu.Index
-  alias Oneiroi.Kumbukumbu.Reacts
-  alias Oneiroi.Kumbukumbu.RecallHistory
+  alias Oneiroi.Kumbukumbu.Letters.Reacts
+  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
+  alias Oneiroi.Kumbukumbu.Retrieval.Index
+  alias Oneiroi.Kumbukumbu.Retrieval.RecallHistory
   alias Oneiroi.Kumbukumbu.Router
   alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Kumbukumbu.Store.TurnSurface
   alias Oneiroi.Kumbukumbu.Traversal
+  alias Oneiroi.Kumbukumbu.Traversal.CitationArrivals
   alias Oneiroi.Repo
   alias Oneiroi.Scope
 
@@ -410,11 +429,6 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
     :ets.lookup_element(:kumbukumbu_coder_stops, turn, 2, label)
   end
 
-  def clear_stops(id, key) do
-    :ets.match_delete(:kumbukumbu_coder_stops, {{id, key, :_}, :_})
-    :ok
-  end
-
   defp coder_stop(messages, dropped) do
     {messages, stopped} = Enum.map_reduce(messages, is_binary(dropped), &cut_reply/2)
 
@@ -513,25 +527,6 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
     end)
 
     :ok
-  end
-
-  @doc "Records the disclosure judge's verdict on a held-back delivery (kumbukumbu#82): a decision on the turn's stream, never the restricted words."
-  def record_disclosure(resident_id, key, turn_ref, attrs, %Actor{} = actor) do
-    command =
-      struct(
-        Commands.RecordDisclosureVerdict,
-        Map.merge(attrs, %{
-          actor: actor,
-          at: Clock.now(),
-          id: stream(resident_id, key),
-          note: "the disclosure judge's verdict: #{attrs.verdict}",
-          resident_id: resident_id,
-          session_key: key,
-          turn_ref: turn_ref
-        })
-      )
-
-    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   @doc """
@@ -979,6 +974,11 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
     end
   end
 
+  @doc "Whether a scope may read a turn: neither withheld from it (`turn_withheld?/3`) nor absent from a conversation it may read (`turn_exists?/3`)."
+  @spec turn_readable?(Scope.t(), String.t() | nil, String.t()) :: boolean()
+  def turn_readable?(scope, key, turn_ref),
+    do: not turn_withheld?(scope, key, turn_ref) and turn_exists?(scope, key, turn_ref)
+
   @doc "Whether a turn of hers is sealed to a letter's parties (kumbukumbu#95), read under her own scope."
   def turn_sealed?(resident_id, key, turn_ref),
     do: Scope.resident(resident_id, fn -> Store.turn_sealed?(key, turn_ref) end)
@@ -1256,7 +1256,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
 
   @doc "When a session was last spoken in: its open turn's start, else its last captured turn, else its opening."
   @spec last_at(Store.Session.t()) :: DateTime.t()
-  def last_at(s), do: s.open_turn_at || s.last_turn_at || s.opened_at
+  defdelegate last_at(s), to: Store.Session
 
   @doc "How many things each turn of a session drew on, by turn ref, under a scope: the inspector's counts; of the turns in `turn_refs` when given (kumbukumbu#122)."
   def drew_on(scope, key, turn_refs \\ :all),
@@ -1537,7 +1537,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
 
   @doc "The aggregate id of a session's stream: `<resident_id>-<session_key>` under the `conversation-` prefix."
   @spec stream(String.t(), String.t()) :: String.t()
-  def stream(resident_id, key), do: resident_id <> "-" <> key
+  defdelegate stream(resident_id, key), to: Conversation
 
   defp session_label(label) when is_binary(label) do
     case label |> String.trim() |> String.slice(0, @label_chars) do

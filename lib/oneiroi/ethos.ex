@@ -20,7 +20,7 @@ defmodule Oneiroi.Ethos do
   """
   use Oneiroi.System, slug: :ethos
 
-  @behaviour Oneiroi.Kumbukumbu.Tree
+  @behaviour Oneiroi.Kumbukumbu.Memory.Tree
 
   use Boundary,
     top_level?: true,
@@ -438,7 +438,7 @@ defmodule Oneiroi.Ethos do
 
   @doc "Memory's tree port: the tree's tags (`soul/3`, `habit/2`, `seed/1`) on the moments named."
   @spec tags_of(String.t(), String.t(), [String.t()]) :: %{String.t() => [String.t()]}
-  @impl Oneiroi.Kumbukumbu.Tree
+  @impl Oneiroi.Kumbukumbu.Memory.Tree
   defexport(tags_of(resident_id, target_kind, target_ids),
     do: Evidence.tags_of(resident_id, target_kind, target_ids)
   )

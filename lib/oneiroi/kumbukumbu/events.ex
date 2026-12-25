@@ -51,7 +51,7 @@ defmodule Oneiroi.Kumbukumbu.Events do
   end
 
   defimpl Commanded.Event.Upcaster, for: SessionOpened do
-    alias Oneiroi.Kumbukumbu.Kinds
+    alias Oneiroi.Kumbukumbu.Conversations.Kinds
 
     def upcast(event, _metadata) do
       event
@@ -395,8 +395,8 @@ defmodule Oneiroi.Kumbukumbu.Events do
       fields: [:id, :resident_id, :session_key, :turn_ref, :injections, :reach_evidence],
       added: [:reach_evidence]
 
-    alias Oneiroi.Kumbukumbu.ContextRecord
-    alias Oneiroi.Kumbukumbu.ContextTexts
+    alias Oneiroi.Kumbukumbu.Conversations.ContextRecord
+    alias Oneiroi.Kumbukumbu.Conversations.ContextTexts
 
     @doc false
     def prepare_append(event) do
@@ -625,7 +625,7 @@ defmodule Oneiroi.Kumbukumbu.Events do
         :calls
       ]
 
-    alias Oneiroi.Kumbukumbu.ContextTexts
+    alias Oneiroi.Kumbukumbu.Conversations.ContextTexts
 
     @doc false
     def prepare_append(event) do

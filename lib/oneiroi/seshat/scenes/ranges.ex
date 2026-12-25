@@ -7,7 +7,7 @@ defmodule Oneiroi.Seshat.Scenes.Ranges do
   """
   import Ecto.Query, only: [from: 2]
 
-  alias Oneiroi.Kumbukumbu.SceneFacts
+  alias Oneiroi.Kumbukumbu.Audience.SceneFacts
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Store.Scene

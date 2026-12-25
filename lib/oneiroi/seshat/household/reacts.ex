@@ -23,7 +23,7 @@ defmodule Oneiroi.Seshat.Household.Reacts do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
   alias Oneiroi.Gaia
-  alias Oneiroi.Kumbukumbu.ReactRules
+  alias Oneiroi.Kumbukumbu.Letters.ReactRules
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Commands

@@ -20,7 +20,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
   Default context's run (#154) is the index's hop out of the seeds to
   the candidates, uncapped, recorded with the turn's context; the index
   reads its arithmetic off what the hop gathered, unchanged
-  (`Oneiroi.Kumbukumbu.Ranking.pull/2`).
+  (`Oneiroi.Kumbukumbu.Retrieval.Ranking.pull/2`).
 
   Readers (#152, #155): she reads her runs whole; the witness reads each
   projected under his read rights (a turn of a private session she has
@@ -28,6 +28,20 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
   kept, marked and without its words); a delivery past the dyad is
   projected by the audience decision in the hard mode, record by record.
   """
+  use Boundary,
+    deps: [
+      Oneiroi.Kumbukumbu,
+      Oneiroi.AgathosDaimon,
+      Oneiroi.Kumbukumbu.Edges,
+      Oneiroi.Kumbukumbu.Retrieval
+    ],
+    exports: [
+      CitationArrivals,
+      Graph,
+      Projectors.Traversal,
+      TraversalRouter,
+      View
+    ]
 
   import Ecto.Query, only: [from: 2]
   import Oneiroi.Scope, only: [tenant: 0]
@@ -36,11 +50,11 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
-  alias Oneiroi.Kumbukumbu.CitationArrivals
   alias Oneiroi.Kumbukumbu.Commands
   alias Oneiroi.Kumbukumbu.Store.TraversalRun
+  alias Oneiroi.Kumbukumbu.Traversal.CitationArrivals
   alias Oneiroi.Kumbukumbu.Traversal.{Engine, Expression, Graph, View}
-  alias Oneiroi.Kumbukumbu.TraversalRouter
+  alias Oneiroi.Kumbukumbu.Traversal.TraversalRouter
   alias Oneiroi.Repo
   alias Oneiroi.Scope
 

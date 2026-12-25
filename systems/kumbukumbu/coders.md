@@ -1,9 +1,9 @@
 ---
 paths:
   - lib/oneiroi/kumbukumbu/coders.ex
-  - lib/oneiroi/kumbukumbu/coder_slots.ex
+  - lib/oneiroi/kumbukumbu/coders/coder_slots.ex
   - lib/oneiroi/kumbukumbu/store/coder_slot.ex
-  - lib/oneiroi/kumbukumbu/limit_matcher.ex
+  - lib/oneiroi/kumbukumbu/coders/limit_matcher.ex
   - priv/repo/migrations/20261213110000_kumbukumbu_coder_turns.exs
   - priv/repo/migrations/20261216231300_kumbukumbu_coder_slot.exs
   - priv/repo/migrations/20261218000000_kumbukumbu_dropped_call.exs
@@ -81,6 +81,6 @@ Its tables: a coder's `kumbukumbu_turn`, `kumbukumbu_delegation`, `kumbukumbu_at
 
 ## Depends on
 
-What its code calls today, read from its modules; its own nested boundary comes with the code's split into subsystems, where the two-way calls between subsystems are cut.
+What its code calls, as its nested boundary declares it.
 
-Boundary deps, as `lib/oneiroi/kumbukumbu/coders.ex` declares them: agathos-daimon, kumbukumbu/conversations, kumbukumbu/memory.
+Boundary deps, as `lib/oneiroi/kumbukumbu/coders.ex` declares them: agathos-daimon, kumbukumbu.

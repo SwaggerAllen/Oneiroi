@@ -4,7 +4,7 @@ defmodule Oneiroi.Brain.RecordChunkWorker do
   ten minutes a job a resident is queued for each active resident, and
   each job refreshes that resident's journal rows, scenes, positions, open
   letters and noun parts once, bounded by `KUMBUKUMBU_RECORD_CHUNK_PARTS`
-  (`Oneiroi.Kumbukumbu.RecordChunks`). A job that leaves records waiting
+  (`Oneiroi.Kumbukumbu.Retrieval.RecordChunks`). A job that leaves records waiting
   queues the next pass for the same resident, so a backlog (the records
   written before the chunks existed among them) is worked through a
   bounded batch at a time, each its own job, until none waits. The queue
@@ -33,7 +33,7 @@ defmodule Oneiroi.Brain.RecordChunkWorker do
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Brain.Recall
   alias Oneiroi.Config
-  alias Oneiroi.Kumbukumbu.RecordChunks
+  alias Oneiroi.Kumbukumbu.Retrieval.RecordChunks
   alias Oneiroi.Scope
 
   @actor Actor.new(:job, "brain_record_chunks")

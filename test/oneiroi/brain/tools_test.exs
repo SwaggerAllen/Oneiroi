@@ -7,6 +7,7 @@ defmodule Oneiroi.Brain.ToolsTest do
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Kumbukumbu.Retrieval.Index
   alias Oneiroi.Nisaba.Provider.Fake
 
   @once ~s({"line":"keep this","summary":"s"})
@@ -399,7 +400,7 @@ defmodule Oneiroi.Brain.ToolsTest do
     assert header == "[bookmark list · next_before: #{oldest} · total: #{total - 1} bookmarks]"
     assert length(lines) == size + 2
     [top | _] = lines
-    assert top == Kumbukumbu.Index.line(hd(Kumbukumbu.bookmarks(id)))
+    assert top == Index.line(hd(Kumbukumbu.bookmarks(id)))
     assert top =~ "##{total} "
     # The room's line: the intimate room's bookmark is never listed here.
     refute first =~ "kept to the room"

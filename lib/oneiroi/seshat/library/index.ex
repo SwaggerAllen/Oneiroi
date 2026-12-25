@@ -22,7 +22,7 @@ defmodule Oneiroi.Seshat.Index do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.Nearest
   alias Oneiroi.Config
-  alias Oneiroi.Kumbukumbu.Paragraphs
+  alias Oneiroi.Kumbukumbu.Retrieval.Paragraphs
   alias Oneiroi.Nisaba
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Binding
