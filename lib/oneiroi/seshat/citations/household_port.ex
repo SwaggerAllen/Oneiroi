@@ -4,9 +4,11 @@ defmodule Oneiroi.Seshat.Citations.HouseholdPort do
   the household calls citations at its writes and reads, so a call back from
   citations would be the cycle Boundary and `mix xref graph --format
   cycles` reject (plan 3.7). The implementation is
-  `Oneiroi.Seshat.Household.CitationPort`, named as an atom and read at the call
-  (`impl/0`), the shape of `Oneiroi.Seshat.Turns.SuccessionPort`.
+  `Oneiroi.Seshat.Household.CitationPort`, which the Household facade declares in the
+  system's `ports` registry (`Citations.Ports`, apsu#93).
   """
+
+  alias Oneiroi.Seshat.Citations.Ports
 
   @doc "The citing scopes a member reads besides her own (`Household.citing_scopes/1`)."
   @callback citing_scopes(actor :: Oneiroi.Actor.t()) :: [{String.t(), term()}]
@@ -32,5 +34,5 @@ defmodule Oneiroi.Seshat.Citations.HouseholdPort do
 
   @doc "The household's implementation."
   @spec impl() :: module()
-  def impl, do: :"Elixir.Oneiroi.Seshat.Household.CitationPort"
+  def impl, do: Ports.impl(__MODULE__)
 end

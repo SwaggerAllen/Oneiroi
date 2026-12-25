@@ -22,17 +22,12 @@ defmodule Oneiroi.Seshat.Library.Documents do
   alias Oneiroi.Gaia
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Citations
-  alias Oneiroi.Seshat.Citations.AtWrite
-  alias Oneiroi.Seshat.Citations.Occurrences
-  alias Oneiroi.Seshat.Citations.PathHistory
-  alias Oneiroi.Seshat.Citations.Reasons
-  alias Oneiroi.Seshat.Citations.Resolution
   alias Oneiroi.Seshat.Commands
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Library.Index
-  alias Oneiroi.Seshat.Library.UserKinds
   alias Oneiroi.Seshat.Library.Router
+  alias Oneiroi.Seshat.Library.UserKinds
   alias Oneiroi.Seshat.Store
   alias Oneiroi.Seshat.Tables
   alias Oneiroi.SimaQian.Repos
@@ -280,7 +275,7 @@ defmodule Oneiroi.Seshat.Library.Documents do
   def unadopted(resident_id) do
     with {:ok, files} <- Repos.snapshot(repo(resident_id)) do
       registered = resident_id |> list() |> MapSet.new(& &1.path)
-      tombstones = resident_id |> PathHistory.tombstones() |> MapSet.new()
+      tombstones = resident_id |> Citations.path_history_tombstones() |> MapSet.new()
 
       resident_id
       |> Kinds.all()
@@ -376,7 +371,7 @@ defmodule Oneiroi.Seshat.Library.Documents do
            Citations.extract(name),
          {:ok, %{slug: own}} <- AgathosDaimon.fetch(resident_id),
          true <- occ.slug == own and is_nil(occ[:server]),
-         true <- Occurrences.document?(occ) and occ.kind not in ["web", "doc"] do
+         true <- Citations.occurrences_document?(occ) and occ.kind not in ["web", "doc"] do
       {:ok, occ}
     else
       _not_pinned -> :none
@@ -386,7 +381,7 @@ defmodule Oneiroi.Seshat.Library.Documents do
   defp read_pinned(resident_id, occ) do
     {:ok, r} = AgathosDaimon.fetch(resident_id)
 
-    case Resolution.follow(%{id: resident_id, slug: r.slug}, occ, pinned: true) do
+    case Citations.resolution_follow(%{id: resident_id, slug: r.slug}, occ, pinned: true) do
       {:ok, %{content: content, opens: opens}} when is_binary(content) ->
         row =
           Scope.resident(resident_id, fn -> Tables.document(opens.path) end) ||
@@ -398,7 +393,7 @@ defmodule Oneiroi.Seshat.Library.Documents do
         {:error,
          Error.new(:seshat_pin_unread, :seshat_documents_read_pinned_empty,
            path: occ.target,
-           why: Reasons.words(:no_such_revision, path: occ.ref, pin: occ.pin)
+           why: Citations.reasons_words(:no_such_revision, path: occ.ref, pin: occ.pin)
          )}
 
       {:unresolved, %{words: words}} ->
@@ -836,7 +831,7 @@ defmodule Oneiroi.Seshat.Library.Documents do
   defp cited(actor, content, current, opts) do
     if Keyword.get(opts, :source),
       do: {:ok, %{text: content, rewrites: []}},
-      else: AtWrite.check(actor, content, previous: current)
+      else: Citations.at_write_check(actor, content, previous: current)
   end
 
   # Nothing writes unclassified (kumbukumbu#134): a version no turn of
@@ -950,7 +945,7 @@ defmodule Oneiroi.Seshat.Library.Documents do
 
       _other ->
         if Enum.any?(list(resident_id), &(&1.path == path)) or
-             PathHistory.archived(resident_id, path) != nil,
+             Citations.path_history_archived(resident_id, path) != nil,
            do: :ok,
            else:
              {:error,
@@ -981,7 +976,7 @@ defmodule Oneiroi.Seshat.Library.Documents do
         cond do
           # The tombstone an archive left is no document (seshat#45 as
           # amended by #144): the read says where the words went.
-          archive = PathHistory.archived(resident_id, path) ->
+          archive = Citations.path_history_archived(resident_id, path) ->
             {:error,
              Error.new(:seshat_document_archived, :seshat_documents_archived,
                path: path,

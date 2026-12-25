@@ -18,9 +18,7 @@ defmodule Oneiroi.Seshat.Turns.Mentions do
   alias Oneiroi.Seshat.Turns.SheetTurns
   alias Oneiroi.Seshat.Turns.Wakes
   alias Oneiroi.Seshat.Workspace
-  alias Oneiroi.Seshat.Workspace.Core
-  alias Oneiroi.Seshat.Workspace.Files
-  alias Oneiroi.Seshat.Workspace.Model
+  alias Oneiroi.Seshat.Workspace.Space
 
   @house_wake_worker :"Elixir.Oneiroi.Seshat.Sheet.TurnWorker"
   @task_note "A mention in a task's thread wakes nobody; ask with a queue question."
@@ -38,7 +36,7 @@ defmodule Oneiroi.Seshat.Turns.Mentions do
   # the mention waits in her next index. A wake is a request, never an
   # obligation, and never a turn.
   def mentioned({:ok, posted} = ok, workspace, %Actor{} = actor, attrs, reply) do
-    w = Core.house(workspace)
+    w = Workspace.core_house(workspace)
 
     # A succession's workspace mentions nobody (seshat#114).
     if Workspace.runs?(w, :mentions), do: mention(ok, posted, w, actor, attrs, reply), else: ok
@@ -55,7 +53,7 @@ defmodule Oneiroi.Seshat.Turns.Mentions do
   defp mention(ok, posted, w, actor, attrs, reply) do
     household_id = w.id
     text = "#{attrs["title"]}\n#{attrs["content"]}"
-    by = Core.author(w, actor)
+    by = Workspace.core_author(w, actor)
 
     turns = taking_turns(household_id, posted.path)
 
@@ -105,7 +103,7 @@ defmodule Oneiroi.Seshat.Turns.Mentions do
   and a queue question is the way to ask. `posted` with `note` added,
   or as it was.
   """
-  def task_note(posted, %Workspace{} = w, %Actor{} = actor, attrs) do
+  def task_note(posted, %Space{} = w, %Actor{} = actor, attrs) do
     text = "#{attrs["title"]}\n#{attrs["content"]}"
 
     if Enum.any?(named_in(w.id, text), &(&1.id != actor.id)),
@@ -173,7 +171,7 @@ defmodule Oneiroi.Seshat.Turns.Mentions do
   end
 
   defp wake_mentioned(household_id, %{kind: "witness", id: id}, _note, _posted),
-    do: if(Core.deliver?(household_id, id), do: Gaia.notify(id))
+    do: if(Workspace.core_deliver?(household_id, id), do: Gaia.notify(id))
 
   # A muted mention wakes nobody and is banked (seshat#86): its manifest
   # says so, delivered false, so the log shows a choice, not an absence.
@@ -195,12 +193,12 @@ defmodule Oneiroi.Seshat.Turns.Mentions do
     "#{by.name} mentioned you in the household thread #{posted.path} (\"#{posted.title}\")#{where}. " <>
       "household (action: \"read\") with that path reads it. A mention asks for you; it does not oblige an answer, " <>
       "and household (action: \"mute\", muted: true) quiets the house, or one thread if you name it. " <>
-      Core.post_line()
+      Workspace.core_post_line()
   end
 
   @doc false
   def mute(%Actor{} = actor, thread_name, muted) when is_boolean(muted) do
-    with {:ok, household_id} <- Core.member_household(actor),
+    with {:ok, household_id} <- Workspace.core_member_household(actor),
          {:ok, thread} <- mute_target(thread_name),
          :ok <- Gaia.set_household_mentions(household_id, thread, muted, actor) do
       {:ok, mutes(household_id, actor)}
@@ -213,7 +211,7 @@ defmodule Oneiroi.Seshat.Turns.Mentions do
   @doc false
   def mutes(%Actor{} = actor) do
     Scope.batch(fn ->
-      with {:ok, household_id} <- Core.member_household(actor),
+      with {:ok, household_id} <- Workspace.core_member_household(actor),
            do: {:ok, mutes(household_id, actor)}
     end)
   end
@@ -228,8 +226,8 @@ defmodule Oneiroi.Seshat.Turns.Mentions do
   defp mute_target(""), do: {:ok, nil}
 
   defp mute_target(name) do
-    case Files.thread_path(name) do
-      nil -> Files.no_thread(name)
+    case Workspace.files_thread_path(name) do
+      nil -> Workspace.files_no_thread(name)
       thread -> {:ok, thread}
     end
   end
@@ -266,10 +264,10 @@ defmodule Oneiroi.Seshat.Turns.Mentions do
   # only in the threads with a post since `since`; an unimported one's
   # from its files.
   def mentions_of(household_id, member_id, since) do
-    w = Core.house(household_id)
+    w = Workspace.core_house(household_id)
 
     with %{} = member <- Enum.find(Gaia.household_members(household_id), &(&1.id == member_id)),
-         true <- member.kind != "witness" or Core.deliver?(household_id, member_id),
+         true <- member.kind != "witness" or Workspace.core_deliver?(household_id, member_id),
          {:ok, threads} <- house_threads(w, since) do
       for t <- threads,
           {post, at} <- [
@@ -289,24 +287,24 @@ defmodule Oneiroi.Seshat.Turns.Mentions do
   # rows, a thread whose last post (its last reply, else its trunk) is
   # before `since` holds no post since, so is not read.
   defp house_threads(w, since) do
-    if Files.imported?(w), do: {:ok, row_threads(w, since)}, else: file_threads(w)
+    if Workspace.files_imported?(w), do: {:ok, row_threads(w, since)}, else: file_threads(w)
   end
 
   defp row_threads(w, since) do
-    for row <- w |> Model.threads(:house) |> Enum.sort_by(& &1.path),
+    for row <- w |> Workspace.model_threads(:house) |> Enum.sort_by(& &1.path),
         later?(row.last_reply_at || row.posted_at, since),
-        {:ok, t} <- [Model.thread(w, row.path)],
+        {:ok, t} <- [Workspace.model_thread(w, row.path)],
         do: Map.put(t, :path, row.path)
   end
 
   defp file_threads(w) do
-    with {:ok, view} <- Files.view(w), do: {:ok, view_threads(view)}
+    with {:ok, view} <- Workspace.files_view(w), do: {:ok, view_threads(view)}
   end
 
   defp view_threads(view) do
-    for id <- view |> Files.house_thread_ids() |> Enum.sort(),
+    for id <- view |> Workspace.files_house_thread_ids() |> Enum.sort(),
         thread = "threads/" <> id,
-        {:ok, t} <- [Files.load_thread(view, thread)],
+        {:ok, t} <- [Workspace.files_load_thread(view, thread)],
         do: Map.put(t, :path, thread)
   end
 
@@ -323,11 +321,11 @@ defmodule Oneiroi.Seshat.Turns.Mentions do
 
   @doc false
   def watch(%Actor{} = actor, thread_name, hours) do
-    with {:ok, w} <- Core.participate(actor),
+    with {:ok, w} <- Workspace.core_participate(actor),
          household_id = w.id,
-         {:ok, view} <- Core.read_view(w),
+         {:ok, view} <- Workspace.core_read_view(w),
          thread when is_binary(thread) <-
-           Files.thread_path(thread_name) || Files.no_thread(thread_name),
+           Workspace.files_thread_path(thread_name) || Workspace.files_no_thread(thread_name),
          {:ok, _t} <- thread_of(w, view, thread),
          {:ok, until} <- Gaia.watch_household_thread(household_id, thread, hours, actor) do
       {:ok, %{thread: thread, until: until}}
@@ -336,6 +334,8 @@ defmodule Oneiroi.Seshat.Turns.Mentions do
 
   # The thread watched, from an imported space's rows, else its files.
   defp thread_of(w, view, thread) do
-    if Files.imported?(w), do: Model.thread(w, thread), else: Files.load_thread(view, thread)
+    if Workspace.files_imported?(w),
+      do: Workspace.model_thread(w, thread),
+      else: Workspace.files_load_thread(view, thread)
   end
 end

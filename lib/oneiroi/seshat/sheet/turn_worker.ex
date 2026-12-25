@@ -11,11 +11,10 @@ defmodule Oneiroi.Seshat.Sheet.TurnWorker do
   """
   use Oneiroi.Worker, queue: :seshat_household_turns, max_attempts: 1
 
-  alias Oneiroi.Seshat.Sheet.Checkins
   alias Oneiroi.Seshat.Household
-  alias Oneiroi.Seshat.Sheet
-  alias Oneiroi.Seshat.Turns.HouseholdRounds
-  alias Oneiroi.Seshat.Turns.HouseWorking
+  alias Oneiroi.Seshat.Sheet.Checkins
+  alias Oneiroi.Seshat.Sheet.Service
+  alias Oneiroi.Seshat.Turns
   alias Oneiroi.Seshat.Workspace
 
   def run(%{"checkin_step" => _} = args),
@@ -24,7 +23,7 @@ defmodule Oneiroi.Seshat.Sheet.TurnWorker do
   # A house check-in's wake, the witness's reply in one (seshat#75), or a
   # mention (seshat#86).
   def run(%{"house_wake" => resident_id, "note" => note} = args) do
-    HouseWorking.during(args["household_id"], resident_id, args["thread"], fn ->
+    Turns.house_working_during(args["household_id"], resident_id, args["thread"], fn ->
       case Oneiroi.Sunna.wake_for_house(
              resident_id,
              note,
@@ -44,8 +43,8 @@ defmodule Oneiroi.Seshat.Sheet.TurnWorker do
   def run(%{"household_id" => household_id, "round_turn" => turn_id} = args) do
     turn = Oneiroi.Gaia.round_turn(household_id, turn_id)
 
-    HouseWorking.during(household_id, turn && turn.resident_id, turn && turn.thread, fn ->
-      case HouseholdRounds.run_turn(household_id, turn_id, args["wake_id"], %{
+    Turns.house_working_during(household_id, turn && turn.resident_id, turn && turn.thread, fn ->
+      case Turns.household_rounds_run_turn(household_id, turn_id, args["wake_id"], %{
              post: &post_answer(household_id, &1, &2, &3),
              refused: &refused(household_id, &1, &2, &3, &4),
              # An answer kept after the wait (brain#166) is told the same way.
@@ -59,24 +58,24 @@ defmodule Oneiroi.Seshat.Sheet.TurnWorker do
   end
 
   def run(%{"household_id" => household_id, "round_expire" => turn_id}),
-    do: HouseholdRounds.expire(household_id, turn_id)
+    do: Turns.household_rounds_expire(household_id, turn_id)
 
   # A sheet turn's wake, its expiry, a mention's wake and a digest
   # (gaia#71 to #73, seshat#156, #157), and the sheet's record (seshat#159).
   def run(%{"household_id" => household_id, "sheet_turn" => turn_id} = args) do
     t = Map.get(Oneiroi.Gaia.sheet(household_id).turns, turn_id)
 
-    HouseWorking.during(household_id, t && t.resident_id, nil, fn ->
-      Sheet.run_turn(household_id, turn_id, args["wake_id"])
+    Turns.house_working_during(household_id, t && t.resident_id, nil, fn ->
+      Service.run_turn(household_id, turn_id, args["wake_id"])
     end)
   end
 
   def run(%{"household_id" => household_id, "sheet_expire" => turn_id}),
-    do: Sheet.expire(household_id, turn_id)
+    do: Service.expire(household_id, turn_id)
 
   def run(%{"household_id" => household_id, "sheet_mention" => resident_id} = args) do
-    HouseWorking.during(household_id, resident_id, args["thread"], fn ->
-      Sheet.run_mention(
+    Turns.house_working_during(household_id, resident_id, args["thread"], fn ->
+      Service.run_mention(
         household_id,
         resident_id,
         args["thread"],
@@ -87,13 +86,13 @@ defmodule Oneiroi.Seshat.Sheet.TurnWorker do
   end
 
   def run(%{"household_id" => household_id, "sheet_digest" => resident_id}) do
-    HouseWorking.during(household_id, resident_id, nil, fn ->
-      Sheet.run_digest(household_id, resident_id)
+    Turns.house_working_during(household_id, resident_id, nil, fn ->
+      Service.run_digest(household_id, resident_id)
     end)
   end
 
   def run(%{"household_id" => household_id, "sheet_render" => _}),
-    do: Sheet.render(household_id)
+    do: Service.render(household_id)
 
   # Her turn's answer is her reply (seshat#94, sunna#137): posted under
   # her name in the turn's space, spending the token, as household_reply
@@ -110,8 +109,8 @@ defmodule Oneiroi.Seshat.Sheet.TurnWorker do
              space: space,
              turn_ref: ref
            ) do
-      _ = HouseholdRounds.settle(household_id, turn.turn_id)
-      _ = HouseholdRounds.mark_threaded(turn.resident_id, ref, posted)
+      _ = Turns.household_rounds_settle(household_id, turn.turn_id)
+      _ = Turns.household_rounds_mark_threaded(turn.resident_id, ref, posted)
       posted
     end
   end
@@ -121,7 +120,7 @@ defmodule Oneiroi.Seshat.Sheet.TurnWorker do
   # The window closed between her answer and its post (brain#149): kept
   # for her, never refused as if the turn were still hers.
   defp refused(household_id, turn, text, %{site: :gaia_rounds_spend_expired}, ref) do
-    case HouseholdRounds.keep_closed(household_id, turn, text, ref) do
+    case Turns.household_rounds_keep_closed(household_id, turn, text, ref) do
       {:kept, turn, kept} -> Household.answer_kept(household_id, turn, kept)
       other -> other
     end
@@ -131,5 +130,5 @@ defmodule Oneiroi.Seshat.Sheet.TurnWorker do
     do: Household.answer_refused(turn, text, error)
 
   defp answer_allowed(household_id, turn, ref, text),
-    do: HouseholdRounds.answer_allowed(household_id, turn.resident_id, ref, text)
+    do: Turns.household_rounds_answer_allowed(household_id, turn.resident_id, ref, text)
 end

@@ -600,8 +600,8 @@ defmodule Oneiroi.WakeNotes.Inventory do
       note("lib/oneiroi/seshat/workspace/core.ex", "post_line/0"),
 
       # oneiroi/seshat/household/house_checkins.ex
-      forwards("lib/oneiroi/seshat/household/house_checkins.ex", "step/2", @carries),
-      note("lib/oneiroi/seshat/household/house_checkins.ex", "note/4"),
+      forwards("lib/oneiroi/seshat/sheet/checkins.ex", "step/2", @carries),
+      note("lib/oneiroi/seshat/sheet/checkins.ex", "note/4"),
 
       # oneiroi/seshat/turns/household_rounds.ex
       forwards("lib/oneiroi/seshat/turns/household_rounds.ex", "run_turn/4", @carries),
@@ -613,26 +613,26 @@ defmodule Oneiroi.WakeNotes.Inventory do
 
       # oneiroi/seshat/household/household_sheet.ex
       other(
-        "lib/oneiroi/seshat/household/household_sheet.ex",
+        "lib/oneiroi/seshat/sheet/service.ex",
         "may_sign_up/2",
         "a refusal of household (action: \"register\"), answered to the call; its words corrected with the sheet's"
       ),
       other(
-        "lib/oneiroi/seshat/household/household_sheet.ex",
+        "lib/oneiroi/seshat/sheet/service.ex",
         "stale/1",
         "a refusal of a kept write, answered to the call; its words corrected with the sheet's"
       ),
-      forwards("lib/oneiroi/seshat/household/household_sheet.ex", "wake_turn/3", @carries),
-      forwards("lib/oneiroi/seshat/household/household_sheet.ex", "receipt/2", @carries),
-      note("lib/oneiroi/seshat/household/household_sheet.ex", "receipt_words/1"),
-      forwards("lib/oneiroi/seshat/household/household_sheet.ex", "run_mention/5", @carries),
-      forwards("lib/oneiroi/seshat/household/household_sheet.ex", "send_digest/5", @carries),
-      note("lib/oneiroi/seshat/household/household_sheet.ex", "turn_note/6"),
-      note("lib/oneiroi/seshat/household/household_sheet.ex", "digest_note/5"),
-      note("lib/oneiroi/seshat/household/household_sheet.ex", "mention_note/7"),
+      forwards("lib/oneiroi/seshat/sheet/service.ex", "wake_turn/3", @carries),
+      forwards("lib/oneiroi/seshat/sheet/service.ex", "receipt/2", @carries),
+      note("lib/oneiroi/seshat/sheet/service.ex", "receipt_words/1"),
+      forwards("lib/oneiroi/seshat/sheet/service.ex", "run_mention/5", @carries),
+      forwards("lib/oneiroi/seshat/sheet/service.ex", "send_digest/5", @carries),
+      note("lib/oneiroi/seshat/sheet/service.ex", "turn_note/6"),
+      note("lib/oneiroi/seshat/sheet/service.ex", "digest_note/5"),
+      note("lib/oneiroi/seshat/sheet/service.ex", "mention_note/7"),
 
       # oneiroi/seshat/household/household_turn_worker.ex
-      forwards("lib/oneiroi/seshat/household/household_turn_worker.ex", "run/1", @plumbing),
+      forwards("lib/oneiroi/seshat/sheet/turn_worker.ex", "run/1", @plumbing),
 
       # oneiroi/seshat/turns/mentions.ex
       note("lib/oneiroi/seshat/turns/mentions.ex", "mention_note/3"),
@@ -726,14 +726,14 @@ defmodule Oneiroi.WakeNotes.Inventory do
         "record kinds, not words"
       ),
 
-      # oneiroi/seshat/memory_reports.ex
+      # oneiroi/seshat/memory_reports/service.ex
       other(
-        "lib/oneiroi/seshat/memory_reports.ex",
+        "lib/oneiroi/seshat/memory_reports/service.ex",
         "@other_doors",
         "a memory report refusal (#251)"
       ),
       other(
-        "lib/oneiroi/seshat/memory_reports.ex",
+        "lib/oneiroi/seshat/memory_reports/service.ex",
         "read_with/1",
         "a memory report refusal (#251)"
       ),

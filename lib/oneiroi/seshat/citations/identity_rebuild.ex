@@ -131,7 +131,9 @@ defmodule Oneiroi.Seshat.Citations.IdentityRebuild do
     inserted = PathHistory.insert_derived(resident_id, derived.rows)
 
     Scope.resident(resident_id, fn ->
-      Enum.each(derived.live, fn {path, lineage} -> Tables.fill_document_lineage(path, lineage) end)
+      Enum.each(derived.live, fn {path, lineage} ->
+        Tables.fill_document_lineage(path, lineage)
+      end)
     end)
 
     rows = resident_id |> Scope.resident(&Tables.all_references/0) |> Enum.map(&refresh(&1, opts))

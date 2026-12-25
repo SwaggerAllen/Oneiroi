@@ -34,6 +34,7 @@ defmodule Oneiroi.Seshat.Citations.CitationIdentity do
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Store
   alias Oneiroi.Seshat.Tables
+
   @doc "Her identity as her export carries it: a map with string keys, each list in a fixed order."
   @spec export(String.t()) :: map()
   def export(resident_id) do

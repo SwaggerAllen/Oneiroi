@@ -2,7 +2,7 @@ defmodule Oneiroi.Brain.Tools.ReachCapture do
   @moduledoc "Captures what a memory tool delivered from its structured answer in the running turn."
 
   alias Oneiroi.Ref
-  alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat
 
   @key {__MODULE__, :answer}
   @tools ~w(bookmark_open bookmark_list transcript_search transcript_read library_search library_read library_cited_by writing_get memory_traverse)
@@ -169,10 +169,10 @@ defmodule Oneiroi.Brain.Tools.ReachCapture do
   def transcript(key, _ref), do: record("transcript", key, grain: "session")
 
   def document(path, options \\ []) do
-    case Kinds.kind_of(path) do
+    case Seshat.kind_of(path) do
       %{kind: kind, folder: folder} ->
         ref = if folder, do: String.replace_prefix(path, folder <> "/", ""), else: path
-        record(kind, if(Kinds.text?(ref), do: Path.rootname(ref), else: ref), options)
+        record(kind, if(Seshat.kind_text?(ref), do: Path.rootname(ref), else: ref), options)
 
       _other ->
         nil

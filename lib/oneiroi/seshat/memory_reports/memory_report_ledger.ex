@@ -19,7 +19,7 @@ defmodule Oneiroi.Seshat.MemoryReports.MemoryReportLedger do
   - A notice is read only by its recipient's opening, once.
   """
 
-  alias Oneiroi.Seshat.Annotations.Effect
+  alias Oneiroi.Seshat.Annotations
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Events
   alias Oneiroi.Seshat.MemoryReports.Commands, as: C
@@ -34,7 +34,13 @@ defmodule Oneiroi.Seshat.MemoryReports.MemoryReportLedger do
             writes: MapSet.new()
 
   def execute(s, %C.MoveMemoryEffect{} = c) do
-    case Effect.check(s.effects[c.number], c.actor, c.move, c.request, c.effect["target"]) do
+    case Annotations.effect_check(
+           s.effects[c.number],
+           c.actor,
+           c.move,
+           c.request,
+           c.effect["target"]
+         ) do
       :ok ->
         %Events.MemoryEffectMoved{
           id: c.id,
@@ -217,10 +223,10 @@ defmodule Oneiroi.Seshat.MemoryReports.MemoryReportLedger do
   end
 
   def apply(s, %Events.MemoryEffectMoved{} = e),
-    do: put_in(s.effects[e.number], Effect.moved(s.effects[e.number], e))
+    do: put_in(s.effects[e.number], Annotations.effect_moved(s.effects[e.number], e))
 
   def apply(%__MODULE__{} = s, %Events.MemoryFiled{} = e) do
-    s = put_in(s.effects[e.number], Effect.initial(e, by_kind(e.actor)))
+    s = put_in(s.effects[e.number], Annotations.effect_initial(e, by_kind(e.actor)))
     s = %{s | next: e.number + 1, keys: Map.put(s.keys, e.key, e.number)}
 
     s =

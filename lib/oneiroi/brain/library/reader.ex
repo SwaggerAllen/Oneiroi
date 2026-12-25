@@ -10,7 +10,6 @@ defmodule Oneiroi.Brain.Library.Reader do
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.Citations
   alias Oneiroi.Xenia
 
   import Oneiroi.Brain.Tools.Args
@@ -399,7 +398,7 @@ defmodule Oneiroi.Brain.Library.Reader do
   defp external_target(turn, args, slug) do
     cond do
       is_binary(args["citation"]) and args["citation"] != "" ->
-        case Citations.extract(args["citation"]) do
+        case Seshat.citation_extract(args["citation"]) do
           [%{slug: ^slug, kind: kind} = c] when kind in ["web", "doc"] ->
             {:ok, kind, Oneiroi.Ref.anchored(c)}
 

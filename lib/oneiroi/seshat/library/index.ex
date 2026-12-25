@@ -25,16 +25,12 @@ defmodule Oneiroi.Seshat.Library.Index do
   alias Oneiroi.Kumbukumbu.Retrieval.Paragraphs
   alias Oneiroi.Nisaba
   alias Oneiroi.Scope
+  alias Oneiroi.Seshat.Annotations
   alias Oneiroi.Seshat.Citations
-  alias Oneiroi.Seshat.Citations.Binding
-  alias Oneiroi.Seshat.Citations.IdentityRebuild
-  alias Oneiroi.Seshat.Citations.Occurrences
-  alias Oneiroi.Seshat.Citations.RebuildMark
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Kinds
-  alias Oneiroi.Seshat.Annotations
-  alias Oneiroi.Seshat.Tables
   alias Oneiroi.Seshat.Store.IndexRun
+  alias Oneiroi.Seshat.Tables
   alias Oneiroi.SimaQian.Repos
 
   # The documents whose files one `Repos.blobs/2` call reads.
@@ -620,7 +616,7 @@ defmodule Oneiroi.Seshat.Library.Index do
       |> Citations.extract()
       |> Enum.map(
         &(&1
-          |> Occurrences.fields()
+          |> Citations.occurrences_fields()
           |> Map.merge(%{
             resident_id: resident_id,
             from_path: doc.path,
@@ -646,16 +642,16 @@ defmodule Oneiroi.Seshat.Library.Index do
     repo = {:resident, resident_id}
 
     with true <- Enum.any?(rows, &(is_binary(&1.path) or &1.kind in ["web", "doc"])),
-         true <- RebuildMark.done?(repo) do
+         true <- Citations.rebuild_mark_done?(repo) do
       carried = doc.path |> Tables.references() |> MapSet.new(& &1.target)
       {fresh, kept} = Enum.split_with(rows, &(not MapSet.member?(carried, &1.target)))
-      ctx = Binding.context(repo, IdentityRebuild.scopes(resident_id, fresh))
+      ctx = Citations.binding_context(repo, Citations.identity_rebuild_scopes(resident_id, fresh))
 
       {_ctx, bound} =
-        IdentityRebuild.bind_file(
+        Citations.identity_rebuild_bind_file(
           ctx,
           resident_id,
-          &Binding.resident_segments(&1, doc.lineage, doc.path),
+          &Citations.binding_resident_segments(&1, doc.lineage, doc.path),
           fresh
         )
 

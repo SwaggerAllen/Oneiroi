@@ -98,7 +98,7 @@ defmodule Oneiroi.Apsu.Policies.Exports do
     |> Enum.flat_map(fn
       {:use, _meta, [{:__aliases__, _a, [:Boundary]}, opts]} when is_list(opts) ->
         case Keyword.get(opts, :exports) do
-          list when is_list(list) -> Enum.map(list, &{Source.line(&1), entry(&1)})
+          list when is_list(list) -> Enum.map(list, &{entry_line(&1), entry(&1)})
           _none -> []
         end
 
@@ -106,6 +106,11 @@ defmodule Oneiroi.Apsu.Policies.Exports do
         []
     end)
   end
+
+  # A mass export, `{Events, []}`, is a bare two-tuple with no line of its
+  # own: its line is its alias's, so a reason above it can excuse it.
+  defp entry_line({{:__aliases__, _meta, _parts} = name, _opts}), do: Source.line(name)
+  defp entry_line(node), do: Source.line(node)
 
   defp block([{:__block__, _meta, nodes}]), do: nodes
   defp block(nodes), do: nodes

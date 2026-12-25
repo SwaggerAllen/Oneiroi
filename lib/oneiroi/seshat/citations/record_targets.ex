@@ -13,10 +13,10 @@ defmodule Oneiroi.Seshat.Citations.RecordTargets do
   alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
   alias Oneiroi.Ref
   alias Oneiroi.Scope
-  alias Oneiroi.Seshat.Citations
   alias Oneiroi.Seshat.Citations.HouseholdPort
   alias Oneiroi.Seshat.Citations.LibraryPort
   alias Oneiroi.Seshat.Citations.PathHistory
+  alias Oneiroi.Seshat.Citations.Service
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Tables
   defp library, do: LibraryPort.impl()
@@ -532,6 +532,6 @@ defmodule Oneiroi.Seshat.Citations.RecordTargets do
   end
 
   def exists(resident_id, kind, id) do
-    if Citations.resolves?(resident_id, kind, id), do: :ok, else: :absent
+    if Service.resolves?(resident_id, kind, id), do: :ok, else: :absent
   end
 end

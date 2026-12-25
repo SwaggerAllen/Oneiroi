@@ -13,6 +13,9 @@ defmodule Oneiroi.Seshat.Journal.Scenes do
   finished and never as the day ending there.
   """
 
+  alias Oneiroi.Seshat.Citations
+  alias Oneiroi.Seshat.Library
+
   # A day's file is rendered from its rows (`Oneiroi.SimaQian.RowsFile`).
   @behaviour Oneiroi.SimaQian.RowsFile
 
@@ -20,14 +23,11 @@ defmodule Oneiroi.Seshat.Journal.Scenes do
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Scope
-  alias Oneiroi.Seshat.Citations.AtWrite
-  alias Oneiroi.Seshat.Citations.RecordCiters
+  alias Oneiroi.Seshat.Annotations
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Journal.Scene
-  alias Oneiroi.Seshat.Journal.SceneRouter, as: Router
-  alias Oneiroi.Seshat.Library.RowsFiles
-  alias Oneiroi.Seshat.Annotations
   alias Oneiroi.Seshat.Journal.SceneCommands, as: Commands
+  alias Oneiroi.Seshat.Journal.SceneRouter, as: Router
   alias Oneiroi.Seshat.Tables
   alias Oneiroi.SimaQian.Repos
   alias Oneiroi.Sunna
@@ -54,7 +54,7 @@ defmodule Oneiroi.Seshat.Journal.Scenes do
   def write(resident_id, args, %Actor{} = actor) when is_map(args) do
     # Each citation new in the scene's words resolves for its writer, or
     # nothing is written; a short form is stored canonical (seshat#148).
-    with {:ok, args, rewrites} <- AtWrite.check_fields(actor, args, @cited),
+    with {:ok, args, rewrites} <- Citations.at_write_check_fields(actor, args, @cited),
          {:ok, done} <- write_checked(resident_id, args, actor) do
       :ok = record_citations(resident_id, done, args)
       {:ok, Map.put(done, :rewrites, rewrites)}
@@ -66,7 +66,7 @@ defmodule Oneiroi.Seshat.Journal.Scenes do
   defp record_citations(resident_id, %{done: "written", day: day, number: n}, args)
        when is_integer(n) do
     words = @cited |> Enum.map(&args[&1]) |> Enum.filter(&is_binary/1) |> Enum.join("\n")
-    RecordCiters.record(resident_id, "scene", "#{day}/#{n}", words, Clock.now())
+    Citations.record_citers_record(resident_id, "scene", "#{day}/#{n}", words, Clock.now())
   end
 
   defp record_citations(_resident_id, _done, _args), do: :ok
@@ -440,7 +440,7 @@ defmodule Oneiroi.Seshat.Journal.Scenes do
     if rows == [] and not complete do
       :ok
     else
-      RowsFiles.write(
+      Library.rows_files_write(
         __MODULE__,
         resident_id,
         day,

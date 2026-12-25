@@ -36,9 +36,9 @@ defmodule Oneiroi.Seshat.Library.Leases do
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Library.Documents
-  alias Oneiroi.Seshat.MemoryReports.Notices
-  alias Oneiroi.Seshat.Tables
+  alias Oneiroi.Seshat.Library.WitnessWritePort
   alias Oneiroi.Seshat.Store.Lease
+  alias Oneiroi.Seshat.Tables
   alias Oneiroi.SimaQian
 
   @doc "Acquires the lease on a path for the witness, or renews his own; refused while another account holds it."
@@ -170,8 +170,11 @@ defmodule Oneiroi.Seshat.Library.Leases do
   # never here.
   defp tell_her(resident_id, %{changed: true, path: path}, content, actor) do
     case Kinds.kind_of(resident_id, path) do
-      %{access: :resident} -> Notices.witness_wrote(resident_id, path, content, actor)
-      _his_or_the_platforms -> :ok
+      %{access: :resident} ->
+        WitnessWritePort.impl().witness_wrote(resident_id, path, content, actor)
+
+      _his_or_the_platforms ->
+        :ok
     end
   end
 

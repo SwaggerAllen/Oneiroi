@@ -12,7 +12,7 @@ defmodule Oneiroi.Seshat.Library.NounBook do
   alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
   alias Oneiroi.Repo
   alias Oneiroi.Scope
-  alias Oneiroi.Seshat.Annotations.Effect
+  alias Oneiroi.Seshat.Annotations
   alias Oneiroi.Seshat.Library.NounView
   alias Oneiroi.Seshat.Library.PortraitImport
   alias Oneiroi.Seshat.Store.MemoryFiling
@@ -230,7 +230,7 @@ defmodule Oneiroi.Seshat.Library.NounBook do
         )
       )
     end)
-    |> Enum.filter(&Effect.visible?(&1.effect, room))
+    |> Enum.filter(&Annotations.effect_visible?(&1.effect, room))
   end
 
   # Keep the resident's export complete without replaying a second effect

@@ -19,9 +19,9 @@ defmodule Oneiroi.WakeNotesTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.Sheet.Checkins
   alias Oneiroi.Seshat.Household.Replies
   alias Oneiroi.Seshat.Sheet
+  alias Oneiroi.Seshat.Sheet.Checkins
   alias Oneiroi.SimaQian
   alias Oneiroi.WakeNotes.Check
   alias Oneiroi.WakeNotes.Fixtures, as: Notes

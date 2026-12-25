@@ -15,14 +15,13 @@ defmodule Oneiroi.Seshat.Journal.Journals do
   alias Oneiroi.Config
   alias Oneiroi.Ref
   alias Oneiroi.Scope
-  alias Oneiroi.Seshat.Citations.AtWrite
-  alias Oneiroi.Seshat.Citations.RecordCiters
+  alias Oneiroi.Seshat.Annotations
+  alias Oneiroi.Seshat.Citations
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Journal.Aggregate
   alias Oneiroi.Seshat.Journal.Commands
   alias Oneiroi.Seshat.Journal.JournalRouter, as: Router
-  alias Oneiroi.Seshat.Library.RowsFiles
-  alias Oneiroi.Seshat.Annotations
+  alias Oneiroi.Seshat.Library
   alias Oneiroi.Seshat.Tables
   alias Oneiroi.Sunna
 
@@ -51,7 +50,10 @@ defmodule Oneiroi.Seshat.Journal.Journals do
     # Each citation new in the row resolves for its writer, or nothing
     # is written; a short form is stored canonical (seshat#148).
     with {:ok, %{text: text, summary: summary}, rewrites} <-
-           AtWrite.check_fields(actor, %{text: text, summary: opts[:summary]}, [:text, :summary]),
+           Citations.at_write_check_fields(actor, %{text: text, summary: opts[:summary]}, [
+             :text,
+             :summary
+           ]),
          :ok <- open_day(resident_id, day, actor),
          {:ok, [event]} <-
            Router.dispatch_sited(%Commands.AddJournalEntry{
@@ -70,7 +72,7 @@ defmodule Oneiroi.Seshat.Journal.Journals do
          :ok <- render_day(resident_id, day, actor) do
       # The row holds its citations as a record nobody edits (seshat#145).
       :ok =
-        RecordCiters.record(
+        Citations.record_citers_record(
           resident_id,
           "journal",
           "#{day}/#{event.number}",
@@ -492,7 +494,14 @@ defmodule Oneiroi.Seshat.Journal.Journals do
   # indexed like any document.
   defp render_day(resident_id, day, actor) do
     entries = Scope.resident(resident_id, fn -> Tables.journal_entries(day) end)
-    RowsFiles.write(__MODULE__, resident_id, day, annotate(resident_id, day, entries), actor)
+
+    Library.rows_files_write(
+      __MODULE__,
+      resident_id,
+      day,
+      annotate(resident_id, day, entries),
+      actor
+    )
   end
 
   @doc "A day's narrative as its file reads, each corrected row with its annotations beneath it (seshat#22, #136)."

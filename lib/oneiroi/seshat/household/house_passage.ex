@@ -38,12 +38,12 @@ defmodule Oneiroi.Seshat.Household.PassageIndex do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.Household.Units
-  alias Oneiroi.Seshat.Library.PassageSplitter
   alias Oneiroi.Seshat.Household.HousePassage
+  alias Oneiroi.Seshat.Household.Units
+  alias Oneiroi.Seshat.Library
 
   def model, do: Config.fetch!(:kumbukumbu, :embedding_model)
-  def chunks(r), do: PassageSplitter.chunk(r.text, Config.fetch!(:seshat, :chunk_chars))
+  def chunks(r), do: Library.passage_splitter_chunk(r.text, Config.fetch!(:seshat, :chunk_chars))
 
   @doc "The platform's one embedding processor, as an audience."
   def processor, do: Audience.audience("processor", model())
@@ -237,7 +237,7 @@ defmodule Oneiroi.Seshat.Household.PassageIndex do
   # processor's policy, and writes its processing record, before its call.
   # `seen` is the pass's one load and the head it was read at.
   defp index(id, actor, row, seen) do
-    PassageSplitter.batches(
+    Library.passage_splitter_batches(
       chunks(row),
       Config.fetch!(:seshat, :embed_batch_inputs),
       Config.fetch!(:seshat, :embed_batch_chars)

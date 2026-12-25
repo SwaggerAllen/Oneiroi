@@ -11,14 +11,14 @@ defmodule Oneiroi.Seshat.Sheet.BeatWorker do
   use Oneiroi.Worker, queue: :seshat_household_beats, unique: [period: 30]
 
   alias Oneiroi.Seshat.Sheet.Checkins
-  alias Oneiroi.Seshat.Sheet
-  alias Oneiroi.Seshat.Turns.HouseholdRounds
+  alias Oneiroi.Seshat.Sheet.Service
+  alias Oneiroi.Seshat.Turns
 
   def run(_args) do
-    Sheet.tick_all()
+    Service.tick_all()
     # A round-robin turn whose expiry job was lost would hold its thread
     # for ever; the minute ends it (gaia#55).
-    HouseholdRounds.sweep()
+    Turns.household_rounds_sweep()
     Checkins.tick_all()
   end
 end

@@ -17,7 +17,7 @@ defmodule Oneiroi.Seshat.Sheet.Checkins do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Gaia
   alias Oneiroi.Seshat.Household
-  alias Oneiroi.Seshat.Turns.HouseWorking
+  alias Oneiroi.Seshat.Turns
   alias Oneiroi.Sunna
 
   @actor Actor.new(:job, "house_checkins")
@@ -48,7 +48,7 @@ defmodule Oneiroi.Seshat.Sheet.Checkins do
         do: "Retry of #{s["key"]} #{s["day"]} #{s["time"]} #{s["zone"]}.\n" <> note,
         else: note
 
-    HouseWorking.during(r.household, r.id, thread, fn ->
+    Turns.house_working_during(r.household, r.id, thread, fn ->
       Sunna.wake_for_house(r.id, note, @actor, nil,
         wake_refs: %{thread: thread, checkin_run: r.run_id},
         # Her part as the house wrote it, never the frame (kumbukumbu#249).

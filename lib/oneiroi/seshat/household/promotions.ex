@@ -29,14 +29,12 @@ defmodule Oneiroi.Seshat.Household.Promotions do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Seshat.Annotations
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Documents
   alias Oneiroi.Seshat.Household.Posts
-  alias Oneiroi.Seshat.Library.Published
-  alias Oneiroi.Seshat.Annotations
+  alias Oneiroi.Seshat.Library
   alias Oneiroi.Seshat.Workspace
-  alias Oneiroi.Seshat.Workspace.Core
-  alias Oneiroi.Seshat.Workspace.Files
   alias Oneiroi.SimaQian.Repos
 
   @terms ~w(workspace_only may_reshare)
@@ -49,25 +47,25 @@ defmodule Oneiroi.Seshat.Household.Promotions do
   def promote(%Actor{kind: :resident, id: id} = actor, from, attrs, opts) when is_map(attrs) do
     terms = attrs["terms"] || "workspace_only"
 
-    with {:ok, w} <- Core.participate(actor, Keyword.get(opts, :space, :house)),
-         :ok <- Core.may_post(actor, w),
+    with {:ok, w} <- Workspace.core_participate(actor, Keyword.get(opts, :space, :house)),
+         :ok <- Workspace.core_may_post(actor, w),
          :ok <- terms_ok(terms),
          {:ok, %{slug: slug}} <- AgathosDaimon.fetch(id) |> found(),
          {:ok, path, sha} <- published(id, from, attrs["commit"], attrs["note"], actor),
          {:ok, title, words} <- words_at(id, path, sha),
          copy = "shared/#{slug}/#{path}",
-         {:ok, _view} <- Core.provision_for_write(w) do
+         {:ok, _view} <- Workspace.core_provision_for_write(w) do
       snapshot = %{
         copy: copy,
         title: title,
         words: words,
-        source: "#{slug}:#{path}@#{Files.short(sha)}",
+        source: "#{slug}:#{path}@#{Workspace.files_short(sha)}",
         # Who it was promoted to, as the workspace names its audience.
         audience: "#{w.audience.kind}:#{w.audience.id}",
         terms: terms
       }
 
-      Files.locked(w, &mirrored(actor, w, &1, snapshot))
+      Workspace.files_locked(w, &mirrored(actor, w, &1, snapshot))
       |> thread(actor, w, copy, {title, attrs["task"]})
     end
   end
@@ -95,12 +93,12 @@ defmodule Oneiroi.Seshat.Household.Promotions do
         words
       )
       when is_binary(path) do
-    with {:ok, w} <- Core.participate(actor, space),
+    with {:ok, w} <- Workspace.core_participate(actor, space),
          {:ok, %{slug: slug}} <- AgathosDaimon.fetch(id) |> found(),
          {:ok, text, at} <- source_text(id, path, words),
          copy = "shared/#{slug}/#{path}",
-         {meta, body} = Files.frontmatter(text),
-         {:ok, _view} <- Core.provision_for_write(w) do
+         {meta, body} = Workspace.files_frontmatter(text),
+         {:ok, _view} <- Workspace.core_provision_for_write(w) do
       snapshot = %{
         copy: copy,
         title: meta["title"] || Path.basename(path, ".md"),
@@ -110,7 +108,7 @@ defmodule Oneiroi.Seshat.Household.Promotions do
         terms: "workspace_only"
       }
 
-      Files.locked(w, &mirrored_pinned(actor, w, &1, snapshot, meta))
+      Workspace.files_locked(w, &mirrored_pinned(actor, w, &1, snapshot, meta))
     end
   end
 
@@ -136,10 +134,10 @@ defmodule Oneiroi.Seshat.Household.Promotions do
       path: snapshot.copy,
       source: snapshot.source,
       meta: meta,
-      citation: "#{w.cite_prefix}doc/#{snapshot.copy}@#{Files.short(head)}"
+      citation: "#{w.cite_prefix}doc/#{snapshot.copy}@#{Workspace.files_short(head)}"
     }
 
-  defp head_after(view, :nothing), do: Files.head(view)
+  defp head_after(view, :nothing), do: Workspace.files_head(view)
   defp head_after(_view, sha), do: {:ok, sha}
 
   defp source_text(_id, _path, words) when is_binary(words), do: {:ok, words, ""}
@@ -150,7 +148,7 @@ defmodule Oneiroi.Seshat.Household.Promotions do
     with {:ok, sha} <- Repos.head(repo),
          {:ok, files} <- Repos.snapshot(repo),
          text when is_binary(text) <- Repos.at(repo, files, path) || absent(path),
-         do: {:ok, text, "@" <> Files.short(sha)}
+         do: {:ok, text, "@" <> Workspace.files_short(sha)}
   end
 
   @doc false
@@ -159,11 +157,11 @@ defmodule Oneiroi.Seshat.Household.Promotions do
   # act. Under her shared folder, where the workspace's reads find it: the
   # house's paths host no `records/` at a workspace's root.
   def write_c0(%Actor{kind: :resident, id: id} = actor, {:succession, _} = space, bundle, digest) do
-    with {:ok, w} <- Core.participate(actor, space),
+    with {:ok, w} <- Workspace.core_participate(actor, space),
          {:ok, %{slug: slug}} <- AgathosDaimon.fetch(id) |> found(),
-         {:ok, _view} <- Core.provision_for_write(w) do
+         {:ok, _view} <- Workspace.core_provision_for_write(w) do
       c0 = "shared/#{slug}/records/c0.md"
-      Files.locked(w, &frozen_c0(&1, actor, w, c0, bundle, digest))
+      Workspace.files_locked(w, &frozen_c0(&1, actor, w, c0, bundle, digest))
     end
   end
 
@@ -171,12 +169,19 @@ defmodule Oneiroi.Seshat.Household.Promotions do
     meta = [
       {"title", "C0, as frozen"},
       {"digest", digest},
-      {"frozen_at", Files.iso(Clock.now())}
+      {"frozen_at", Workspace.files_iso(Clock.now())}
     ]
 
-    change = {:put, c0, Files.render(meta, bundle), Map.get(Files.files(view), c0)}
+    change =
+      {:put, c0, Workspace.files_render(meta, bundle), Map.get(Workspace.files_files(view), c0)}
 
-    with {:ok, _} <- Files.commit(view, [change], "C0 frozen (#{digest})", Core.author(w, actor)),
+    with {:ok, _} <-
+           Workspace.files_commit(
+             view,
+             [change],
+             "C0 frozen (#{digest})",
+             Workspace.core_author(w, actor)
+           ),
          do: {:ok, %{path: c0}}
   end
 
@@ -189,11 +194,11 @@ defmodule Oneiroi.Seshat.Household.Promotions do
 
   @doc false
   def unpromote(%Actor{kind: :resident, id: id} = actor, name) do
-    with {:ok, w} <- Core.participate(actor),
+    with {:ok, w} <- Workspace.core_participate(actor),
          {:ok, %{slug: slug}} <- AgathosDaimon.fetch(id) |> found(),
          copy = copy_path(slug, name),
-         {:ok, _view} <- Core.provision_for_write(w) do
-      Files.locked(w, fn view -> mark_unpromoted(actor, w, view, copy) end)
+         {:ok, _view} <- Workspace.core_provision_for_write(w) do
+      Workspace.files_locked(w, fn view -> mark_unpromoted(actor, w, view, copy) end)
     end
   end
 
@@ -219,12 +224,18 @@ defmodule Oneiroi.Seshat.Household.Promotions do
   # The commit published: the one named, or her latest draft; one she
   # published already is promoted as it stands.
   defp published(resident_id, from, commit, note, actor) do
-    case Published.publish(resident_id, from, commit, note || "Promoted to the house.", actor) do
+    case Library.published_publish(
+           resident_id,
+           from,
+           commit,
+           note || "Promoted to the house.",
+           actor
+         ) do
       {:ok, %{path: path, commit: sha}} ->
         {:ok, path, sha}
 
       {:error, %{kind: :seshat_publish_already}} = already ->
-        case Published.latest(resident_id, from) do
+        case Library.published_latest(resident_id, from) do
           nil -> already
           sha -> {:ok, from, sha}
         end
@@ -240,7 +251,7 @@ defmodule Oneiroi.Seshat.Household.Promotions do
 
     with {:ok, files} <- Repos.snapshot_at(repo, sha),
          text when is_binary(text) <- Repos.at(repo, files, path) do
-      {meta, body} = Files.frontmatter(text)
+      {meta, body} = Workspace.files_frontmatter(text)
 
       {:ok, meta["title"] || Path.basename(path, ".md"),
        Annotations.strip(resident_id, path, body)}
@@ -254,9 +265,9 @@ defmodule Oneiroi.Seshat.Household.Promotions do
   end
 
   defp mirror(actor, w, view, s) do
-    by = Core.author(w, actor)
-    now = Files.iso(Clock.now())
-    current = Files.file(view, s.copy)
+    by = Workspace.core_author(w, actor)
+    now = Workspace.files_iso(Clock.now())
+    current = Workspace.files_file(view, s.copy)
 
     meta =
       case current do
@@ -264,7 +275,7 @@ defmodule Oneiroi.Seshat.Household.Promotions do
           Documents.thread_meta(s.title, by, actor) ++ [{"owner_id", actor.id}]
 
         text ->
-          {old, _body} = Files.frontmatter(text)
+          {old, _body} = Workspace.files_frontmatter(text)
           old |> Map.drop(["unpromoted_at"]) |> Map.to_list()
       end
 
@@ -280,12 +291,14 @@ defmodule Oneiroi.Seshat.Household.Promotions do
         "promoted_at" => now
       })
 
-    before = current && Files.doc_commit(view, s.copy)
+    before = current && Workspace.files_doc_commit(view, s.copy)
 
     change =
-      {:put, s.copy, Files.render(Enum.sort(meta), s.words), Map.get(Files.files(view), s.copy)}
+      {:put, s.copy, Workspace.files_render(Enum.sort(meta), s.words),
+       Map.get(Workspace.files_files(view), s.copy)}
 
-    with {:ok, commit} <- Files.commit(view, [change], "Promote: #{s.copy} (#{s.source})", by) do
+    with {:ok, commit} <-
+           Workspace.files_commit(view, [change], "Promote: #{s.copy} (#{s.source})", by) do
       if before && commit != :nothing,
         do: Documents.draft_changed(w, s.copy, before, commit)
 
@@ -311,13 +324,16 @@ defmodule Oneiroi.Seshat.Household.Promotions do
   defp thread(result, _actor, _w, _copy, _title), do: result
 
   defp mark_unpromoted(actor, w, view, copy) do
-    with text when is_binary(text) <- Files.file(view, copy) || not_promoted(copy) do
-      {meta, body} = Files.frontmatter(text)
-      meta = Map.put(meta, "unpromoted_at", Files.iso(Clock.now()))
-      by = Core.author(w, actor)
-      change = {:put, copy, Files.render(Enum.sort(meta), body), Map.get(Files.files(view), copy)}
+    with text when is_binary(text) <- Workspace.files_file(view, copy) || not_promoted(copy) do
+      {meta, body} = Workspace.files_frontmatter(text)
+      meta = Map.put(meta, "unpromoted_at", Workspace.files_iso(Clock.now()))
+      by = Workspace.core_author(w, actor)
 
-      with {:ok, _} <- Files.commit(view, [change], "Unpromote: #{copy}", by),
+      change =
+        {:put, copy, Workspace.files_render(Enum.sort(meta), body),
+         Map.get(Workspace.files_files(view), copy)}
+
+      with {:ok, _} <- Workspace.files_commit(view, [change], "Unpromote: #{copy}", by),
            do: {:ok, %{path: copy}}
     end
   end

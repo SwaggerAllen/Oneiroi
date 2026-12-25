@@ -25,7 +25,7 @@ defmodule Oneiroi.Seshat.Household.ReviewThreadWorker do
   alias Oneiroi.Seshat.Household.TaskThreads
   alias Oneiroi.Seshat.Household.Threads
   alias Oneiroi.Seshat.Workspace
-  alias Oneiroi.Seshat.Workspace.Files
+  alias Oneiroi.Seshat.Workspace.Space
   alias Oneiroi.Sunna
 
   @actor Actor.new(:job, "review_thread")
@@ -43,7 +43,7 @@ defmodule Oneiroi.Seshat.Household.ReviewThreadWorker do
   end
 
   @doc false
-  def line(%Workspace{} = w, act, args) do
+  def line(%Space{} = w, act, args) do
     who = who(w, args["actor_kind"], args["actor_id"]) || "a member"
     pin = if args["pin"], do: " on @#{String.slice(args["pin"], 0, 12)}", else: ""
 
@@ -65,7 +65,7 @@ defmodule Oneiroi.Seshat.Household.ReviewThreadWorker do
 
   defp note(_text), do: ""
 
-  defp in_thread(%Workspace{kind: :household} = w, n, _citation, text, event) do
+  defp in_thread(%Space{kind: :household} = w, n, _citation, text, event) do
     case TaskThreads.line(w.id, n, event && "review:#{event}", text) do
       {:error, _} = failed -> failed
       _written_or_none -> :ok
@@ -83,14 +83,14 @@ defmodule Oneiroi.Seshat.Household.ReviewThreadWorker do
 
   # A document of the queue's own workspace: the house's by its house
   # citation, a succession's by its own (seshat#116).
-  defp own_document(%Workspace{kind: :succession}, citation) do
+  defp own_document(%Space{kind: :succession}, citation) do
     case Citations.succession(citation) do
       {:ok, %{path: path}} -> {:ok, path}
       _other -> :error
     end
   end
 
-  defp own_document(%Workspace{}, citation) do
+  defp own_document(%Space{}, citation) do
     case Citations.house(citation) do
       {:ok, %{path: path}} -> {:ok, path}
       :error -> :error
@@ -112,13 +112,13 @@ defmodule Oneiroi.Seshat.Household.ReviewThreadWorker do
   end
 
   defp shared?(w, copy) do
-    case Files.view(w) do
-      {:ok, view} -> Files.has?(view, copy)
+    case Workspace.files_view(w) do
+      {:ok, view} -> Workspace.files_has?(view, copy)
       _none -> false
     end
   end
 
-  defp resident(%Workspace{members: members}, slug) do
+  defp resident(%Space{members: members}, slug) do
     Enum.find_value(members, fn
       %{kind: "resident", id: id} ->
         case AgathosDaimon.fetch(id) do

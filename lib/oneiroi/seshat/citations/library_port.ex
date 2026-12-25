@@ -4,9 +4,11 @@ defmodule Oneiroi.Seshat.Citations.LibraryPort do
   the library calls citations at its writes and reads, so a call back from
   citations would be the cycle Boundary and `mix xref graph --format
   cycles` reject (plan 3.7). The implementation is
-  `Oneiroi.Seshat.Library.CitationPort`, named as an atom and read at the call
-  (`impl/0`), the shape of `Oneiroi.Seshat.Turns.SuccessionPort`.
+  `Oneiroi.Seshat.Library.CitationPort`, which the Library facade declares in the
+  system's `ports` registry (`Citations.Ports`, apsu#93).
   """
+
+  alias Oneiroi.Seshat.Citations.Ports
 
   @doc "Her published documents (`Library.Published.all/1`)."
   @callback published(resident_id :: String.t()) :: [map()]
@@ -29,5 +31,5 @@ defmodule Oneiroi.Seshat.Citations.LibraryPort do
 
   @doc "The library's implementation."
   @spec impl() :: module()
-  def impl, do: :"Elixir.Oneiroi.Seshat.Library.CitationPort"
+  def impl, do: Ports.impl(__MODULE__)
 end

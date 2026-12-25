@@ -8,6 +8,7 @@ defmodule Oneiroi.Seshat.Library.Aggregate do
   is never written again (seshat#29).
   """
 
+  alias Oneiroi.Seshat.Citations
   alias Oneiroi.Seshat.Citations.Lineages
   alias Oneiroi.Seshat.Commands
   alias Oneiroi.Seshat.Error
@@ -54,7 +55,7 @@ defmodule Oneiroi.Seshat.Library.Aggregate do
       # (seshat#45 as amended by #144): a write at its path replaces it
       # and starts a new lineage, as at any path no lineage holds.
       _new_or_changed ->
-        {lineage, registers} = Lineages.for_registration(l.lineages, c.id, c.path)
+        {lineage, registers} = Citations.lineages_for_registration(l.lineages, c.id, c.path)
 
         %Events.DocumentWritten{
           actor: c.actor,
@@ -195,7 +196,7 @@ defmodule Oneiroi.Seshat.Library.Aggregate do
           from_kind: c.from_kind,
           to_kind: c.to_kind,
           hash: c.hash,
-          lineage: Lineages.at(l.lineages, c.from)
+          lineage: Citations.lineages_at(l.lineages, c.from)
         }
     end
   end
@@ -218,7 +219,7 @@ defmodule Oneiroi.Seshat.Library.Aggregate do
           id: c.id,
           path: c.path,
           kind: c.kind,
-          lineage: Lineages.at(l.lineages, c.path)
+          lineage: Citations.lineages_at(l.lineages, c.path)
         }
     end
   end
@@ -230,11 +231,11 @@ defmodule Oneiroi.Seshat.Library.Aggregate do
 
       # The tombstone file an archive left is no document (seshat#45 as
       # amended by #144): never registered, only written over.
-      Lineages.tombstone?(l.lineages, c.path) ->
+      Citations.lineages_tombstone?(l.lineages, c.path) ->
         {:error, Error.new(:seshat_not_adopted, :seshat_adopt_document_tombstone, path: c.path)}
 
       true ->
-        {lineage, _registers} = Lineages.for_registration(l.lineages, c.id, c.path)
+        {lineage, _registers} = Citations.lineages_for_registration(l.lineages, c.id, c.path)
 
         %Events.DocumentAdopted{
           actor: c.actor,
@@ -322,7 +323,7 @@ defmodule Oneiroi.Seshat.Library.Aggregate do
           archived_bytes: c.archived_bytes,
           tombstone_hash: c.tombstone_hash,
           tombstone_bytes: c.tombstone_bytes,
-          lineage: Lineages.at(l.lineages, c.path)
+          lineage: Citations.lineages_at(l.lineages, c.path)
         }
     end
   end
@@ -904,7 +905,7 @@ defmodule Oneiroi.Seshat.Library.Aggregate do
   end
 
   defp lineage(l, e) do
-    {lineages, _rows} = Lineages.step(l.lineages, e)
+    {lineages, _rows} = Citations.lineages_step(l.lineages, e)
     %{l | lineages: lineages}
   end
 

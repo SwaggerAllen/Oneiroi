@@ -54,8 +54,8 @@ defmodule Oneiroi.Seshat.Citations.CitationMigration do
   alias Oneiroi.Seshat.Citations.RewriteMaps
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Kinds
-  alias Oneiroi.Seshat.Tables
   alias Oneiroi.Seshat.Store.Reference
+  alias Oneiroi.Seshat.Tables
   alias Oneiroi.SimaQian.Repos
   alias Oneiroi.Sunna
 

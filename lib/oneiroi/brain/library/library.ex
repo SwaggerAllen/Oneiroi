@@ -18,8 +18,6 @@ defmodule Oneiroi.Brain.Library.Library do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.Citations
-  alias Oneiroi.Seshat.Library.Documents
 
   import Oneiroi.Brain.Tools.Args
   import Oneiroi.Brain.Tools.Common
@@ -95,7 +93,7 @@ defmodule Oneiroi.Brain.Library.Library do
       ),
       spec(
         "library_read",
-        "Read a document of any kind in your library (#{Enum.map_join(Seshat.Kinds.all(), ", ", & &1.kind)}) whole, from the file: path exactly as a search hit, a footnote or a citation names it. A citation opens the document as it is now, where it is now, saying when it moved or changed since its pin; pinned: true with a pinned citation reads the version at the pin instead, the only way an old version is read. A long document comes in pages: each opens with a header line (path, from, next_from or end, total), and a page that stops short ends with the exact call that reads the next; a from past the end is refused with the total.",
+        "Read a document of any kind in your library (#{Enum.map_join(Seshat.kinds_all(), ", ", & &1.kind)}) whole, from the file: path exactly as a search hit, a footnote or a citation names it. A citation opens the document as it is now, where it is now, saying when it moved or changed since its pin; pinned: true with a pinned citation reads the version at the pin instead, the only way an old version is read. A long document comes in pages: each opens with a header line (path, from, next_from or end, total), and a page that stops short ends with the exact call that reads the next; a from past the end is refused with the total.",
         %{
           path: %{type: "string"},
           from: %{type: "integer", minimum: 0},
@@ -476,7 +474,7 @@ defmodule Oneiroi.Brain.Library.Library do
   def call("writing_get", args, turn) do
     slug = to_string(args["slug"] || "")
 
-    case Seshat.Kinds.kind_of(slug) do
+    case Seshat.kind_of(slug) do
       %{kind: kind} when kind != "writing" ->
         not_done() <>
           "#{slug} is #{kind}, not a writing piece; library_read with that path reads it whole."
@@ -1167,7 +1165,7 @@ defmodule Oneiroi.Brain.Library.Library do
     total = String.length(content)
 
     cond do
-      not (Seshat.Kinds.text?(row.path) and String.valid?(content)) ->
+      not (Seshat.kind_text?(row.path) and String.valid?(content)) ->
         not_done() <>
           "#{row.path} is not a text file (the library reads .md, .markdown and .txt as text)."
 
@@ -1209,14 +1207,14 @@ defmodule Oneiroi.Brain.Library.Library do
   # check (brain#177): a correction replaces only words its turn was
   # shown whole. A portrait read claim by claim is shown as the file.
   defp shown(turn, path, raw, content, from) do
-    if Seshat.Kinds.text?(path) and String.valid?(content) and from < String.length(content) do
+    if Seshat.kind_text?(path) and String.valid?(content) and from < String.length(content) do
       {chunk, size} = page_cut(content, from, String.length(content))
       words = if content == raw, do: String.slice(chunk, 0, size), else: ""
 
       Kumbukumbu.note_shown(
         turn.resident_id,
         Map.get(turn, :turn_ref),
-        "file:#{path}@#{Documents.hash(raw)}",
+        "file:#{path}@#{Seshat.document_hash(raw)}",
         words,
         from
       )
@@ -1315,7 +1313,7 @@ defmodule Oneiroi.Brain.Library.Library do
   defp target(asked) do
     trimmed = String.trim(asked)
 
-    case Citations.extract(trimmed) do
+    case Seshat.citation_extract(trimmed) do
       [%{kind: kind, ref: ref, target: ^trimmed}] when kind in ["journal", "scenes"] ->
         if Regex.match?(~r|^\d{4}-\d{2}-\d{2}/\d+$|, ref), do: kind
 
@@ -1614,7 +1612,7 @@ defmodule Oneiroi.Brain.Library.Library do
         path: row.path,
         pin: read[:pinned],
         lineage: row.lineage,
-        revision: Documents.hash(raw)
+        revision: Seshat.document_hash(raw)
       })
     end
   end

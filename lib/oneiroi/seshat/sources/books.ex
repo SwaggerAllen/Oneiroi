@@ -36,6 +36,8 @@ defmodule Oneiroi.Seshat.Sources.Books do
   waits for the citation traversal and is not built.
   """
 
+  alias Oneiroi.Seshat.Library
+
   # Its file is rendered from rows (`Oneiroi.SimaQian.RowsFile`).
   @behaviour Oneiroi.SimaQian.RowsFile
 
@@ -46,9 +48,6 @@ defmodule Oneiroi.Seshat.Sources.Books do
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Commands
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.Library.Documents
-  alias Oneiroi.Seshat.Library.RowsFiles
-  alias Oneiroi.Seshat.Library.Router
   alias Oneiroi.Seshat.Sources.Epub
   alias Oneiroi.Seshat.Tables
   require Logger
@@ -81,7 +80,7 @@ defmodule Oneiroi.Seshat.Sources.Books do
          slug = slug_for(resident_id, epub.title),
          units = units(epub.chapters),
          {:ok, _events} <-
-           Router.dispatch_sited(%Commands.ImportBook{
+           Library.router_dispatch_sited(%Commands.ImportBook{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -95,7 +94,7 @@ defmodule Oneiroi.Seshat.Sources.Books do
              titles: Enum.map(units, & &1.title)
            }),
          {:ok, _written} <-
-           Documents.write_all(
+           Library.documents_write_all(
              resident_id,
              files(slug, epub, units, attrs, rights),
              actor,
@@ -299,7 +298,7 @@ defmodule Oneiroi.Seshat.Sources.Books do
     path = chapter_path(book.slug, unit)
     page_of = Keyword.get(opts, :page, &whole/1)
 
-    with {:ok, %{content: content}} <- Documents.read(resident_id, path),
+    with {:ok, %{content: content}} <- Library.documents_read(resident_id, path),
          read = %{book: book, unit: unit, path: path, content: content, advance: advance},
          {:ok, page} <- page_of.(read) do
       marked =
@@ -355,7 +354,7 @@ defmodule Oneiroi.Seshat.Sources.Books do
          before = reads(resident_id, slug),
          :ok <- was_read(before, book, unit),
          {:ok, _events} <-
-           Router.dispatch_sited(%Commands.UnreadBookUnit{
+           Library.router_dispatch_sited(%Commands.UnreadBookUnit{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -424,7 +423,7 @@ defmodule Oneiroi.Seshat.Sources.Books do
   # whose write runs the index, queued for after the reply (seshat#142).
   defp record(resident_id, book, unit, mode, advance, via, before, actor) do
     with {:ok, _events} <-
-           Router.dispatch_sited(%Commands.ReadBookUnit{
+           Library.router_dispatch_sited(%Commands.ReadBookUnit{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -513,7 +512,14 @@ defmodule Oneiroi.Seshat.Sources.Books do
 
   defp render_history(resident_id, slug, actor) do
     book = Scope.resident(resident_id, fn -> Tables.book(slug) end)
-    RowsFiles.write(__MODULE__, resident_id, slug, {book, reads(resident_id, slug)}, actor)
+
+    Library.rows_files_write(
+      __MODULE__,
+      resident_id,
+      slug,
+      {book, reads(resident_id, slug)},
+      actor
+    )
   end
 
   @doc "Where a book's reading history is: `books/<slug>/history.md`."
@@ -595,7 +601,8 @@ defmodule Oneiroi.Seshat.Sources.Books do
   defp fetch(_resident_id, _slug),
     do: {:error, Error.new(:seshat_book_no_such, :seshat_books_fetch_slug)}
 
-  defp reads(resident_id, slug), do: Scope.resident(resident_id, fn -> Tables.book_reads(slug) end)
+  defp reads(resident_id, slug),
+    do: Scope.resident(resident_id, fn -> Tables.book_reads(slug) end)
 
   # Read when its latest read or unread row is a read (seshat#127).
   defp read?(rows, unit) do

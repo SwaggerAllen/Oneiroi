@@ -16,13 +16,13 @@ defmodule Oneiroi.Seshat.Sources.IndexWorker do
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
-  alias Oneiroi.Seshat.Library.Index
+  alias Oneiroi.Seshat.Library
   alias Oneiroi.Seshat.Sources.Externals
 
   @actor Actor.new(:job, "seshat_nightly")
 
   def run(%{"resident_id" => id}) do
-    with {:ok, _} <- Index.run(id, @actor), do: :ok
+    with {:ok, _} <- Library.index_run(id, @actor), do: :ok
   end
 
   def run(_args) do
@@ -30,7 +30,7 @@ defmodule Oneiroi.Seshat.Sources.IndexWorker do
       # The external copies kept under their keys alone take their names
       # (seshat#74) before the index reads the folder.
       _named = Externals.name_copies(row.id, @actor)
-      Index.run(row.id, @actor)
+      Library.index_run(row.id, @actor)
     end
 
     :ok

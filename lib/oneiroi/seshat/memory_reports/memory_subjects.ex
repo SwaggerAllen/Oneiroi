@@ -31,10 +31,9 @@ defmodule Oneiroi.Seshat.MemoryReports.MemorySubjects do
   alias Oneiroi.Kumbukumbu.Traversal
   alias Oneiroi.Ref
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.Journal.Journals
-  alias Oneiroi.Seshat.Journal.Scenes
+  alias Oneiroi.Seshat.Journal
   alias Oneiroi.Seshat.Kinds
-  alias Oneiroi.Seshat.Library.Documents
+  alias Oneiroi.Seshat.Library
   alias Oneiroi.Seshat.Provenance
 
   @in_place ~w(writing design wiki research scratch goals)
@@ -293,14 +292,14 @@ defmodule Oneiroi.Seshat.MemoryReports.MemorySubjects do
   defp journal_row(resident_id, day, n) do
     name = "journal/#{day}##{n}"
 
-    with %{entries: entries} <- Journals.day(resident_id, day) || unresolved(name),
+    with %{entries: entries} <- Journal.journals_day(resident_id, day) || unresolved(name),
          %{} = e <- Enum.find(entries, &(&1.number == n)) || unresolved(name) do
       owner = if e.actor_kind == "witness", do: :witness, else: :resident
 
       {:ok,
        subject(name, "journal_row", "annotation", owner, e.text,
          labels: e.labels,
-         shown: [name, "file:" <> Journals.path(day)],
+         shown: [name, "file:" <> Journal.journals_path(day)],
          day: day,
          number: n
        )}
@@ -310,12 +309,12 @@ defmodule Oneiroi.Seshat.MemoryReports.MemorySubjects do
   defp scene(resident_id, day, n) do
     name = "scenes/#{day}##{n}"
 
-    with [%{scenes: rows}] <- Scenes.days(resident_id, day, day),
+    with [%{scenes: rows}] <- Journal.scenes_days(resident_id, day, day),
          %{} = s <- Enum.find(rows, &(&1.number == n and &1.kind == "scene")) || unresolved(name) do
       {:ok,
        subject(name, "scene", "annotation", :resident, "#{s.title}\n#{s.summary}",
-         labels: file_labels(resident_id, Scenes.path(day)),
-         shown: ["file:" <> Scenes.path(day)],
+         labels: file_labels(resident_id, Journal.scenes_path(day)),
+         shown: ["file:" <> Journal.scenes_path(day)],
          day: day,
          number: n
        )}
@@ -383,7 +382,7 @@ defmodule Oneiroi.Seshat.MemoryReports.MemorySubjects do
        )}
 
   defp file_labels(id, path) do
-    case Documents.fetch(id, path) do
+    case Library.documents_fetch(id, path) do
       {:ok, %{document: row, content: text}} -> labels(id, path, row, text)
       _ -> []
     end
@@ -430,7 +429,7 @@ defmodule Oneiroi.Seshat.MemoryReports.MemorySubjects do
   defp doc_subject(id, path, row, content, kind, how, owner) do
     subject(path, kind, how, owner, content,
       labels: labels(id, path, row, content),
-      version: Documents.hash(content),
+      version: Library.documents_hash(content),
       shown: ["file:" <> path],
       path: path
     )
@@ -461,7 +460,7 @@ defmodule Oneiroi.Seshat.MemoryReports.MemorySubjects do
 
   @doc "A record's version (seshat#135): the SHA-256 of its words, as a document's is of its file."
   @spec record_version(String.t()) :: String.t()
-  def record_version(text), do: Documents.hash(text)
+  def record_version(text), do: Library.documents_hash(text)
 
   defp normalized(resident_id, path) do
     case Kinds.normalize(resident_id, path) do
@@ -471,7 +470,7 @@ defmodule Oneiroi.Seshat.MemoryReports.MemorySubjects do
   end
 
   defp fetched(resident_id, path) do
-    case Documents.fetch(resident_id, path) do
+    case Library.documents_fetch(resident_id, path) do
       {:ok, _doc} = ok -> ok
       _absent -> unresolved(path)
     end

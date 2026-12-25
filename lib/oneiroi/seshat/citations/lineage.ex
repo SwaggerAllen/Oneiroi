@@ -7,7 +7,7 @@ defmodule Oneiroi.Seshat.Citations.Lineage do
   """
 
   alias Oneiroi.Scope
-  alias Oneiroi.Seshat.Citations
+  alias Oneiroi.Seshat.Citations.Service
   alias Oneiroi.Seshat.Tables
   @doc "A path's written versions, newest first."
   def versions(resident_id, path),
@@ -42,11 +42,11 @@ defmodule Oneiroi.Seshat.Citations.Lineage do
   def citations_in(text) when is_binary(text),
     do:
       text
-      |> Citations.extract()
+      |> Service.extract()
       |> Enum.map(&%{slug: &1.slug, kind: &1.kind, ref: Oneiroi.Ref.anchored(&1)})
 
   def citations_in(_none), do: []
 
   @doc "The path a document citation names."
-  defdelegate path(kind, ref), to: Citations, as: :document_path
+  defdelegate path(kind, ref), to: Service, as: :document_path
 end

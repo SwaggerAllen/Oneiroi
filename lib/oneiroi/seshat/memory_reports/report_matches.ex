@@ -10,8 +10,6 @@ defmodule Oneiroi.Seshat.MemoryReports.ReportMatches do
   alias Oneiroi.Nisaba
   alias Oneiroi.Repo
   alias Oneiroi.Scope
-  alias Oneiroi.Seshat.Annotations.DayDomains
-  alias Oneiroi.Seshat.Annotations.Effect
   alias Oneiroi.Seshat.Annotations
   alias Oneiroi.Seshat.MemoryReports.MemorySubjects
   alias Oneiroi.Seshat.Store.Document
@@ -20,7 +18,7 @@ defmodule Oneiroi.Seshat.MemoryReports.ReportMatches do
   def room(%{audience: %{kind: kind}}) when kind not in ["conversation", "dyad"], do: :outside
 
   def room(%{resident_id: id} = turn),
-    do: Effect.room(Kumbukumbu.domain_now(id, Map.get(turn, :session_key)))
+    do: Annotations.effect_room(Kumbukumbu.domain_now(id, Map.get(turn, :session_key)))
 
   def transcripts(turn) do
     turn.resident_id
@@ -56,7 +54,7 @@ defmodule Oneiroi.Seshat.MemoryReports.ReportMatches do
     else
       model = Config.fetch!(:kumbukumbu, :embedding_model)
       allowed = numbers && MapSet.new(numbers, &"bookmark/#{&1}")
-      rows = visible(id, Effect.room(current), ["bookmark"])
+      rows = visible(id, Annotations.effect_room(current), ["bookmark"])
 
       rows =
         if allowed,
@@ -127,7 +125,7 @@ defmodule Oneiroi.Seshat.MemoryReports.ReportMatches do
       distance: d,
       ordinal: doc.chunks + 1,
       text: passage_words(f),
-      row_target: row_target(Effect.of(f)),
+      row_target: row_target(Annotations.effect_of(f)),
       filing: unless(annotation?(f), do: f.number)
     })
   end
@@ -138,7 +136,7 @@ defmodule Oneiroi.Seshat.MemoryReports.ReportMatches do
   defp row_target(_), do: nil
 
   defp passage_words(f) do
-    effect = Effect.of(f)
+    effect = Annotations.effect_of(f)
 
     if effect["kind"] in ~w(scene journal_row),
       do: "#{effect["target"]} — #{words(f)}",
@@ -146,15 +144,15 @@ defmodule Oneiroi.Seshat.MemoryReports.ReportMatches do
   end
 
   def visible?(f, room) do
-    effect = Effect.of(f)
+    effect = Annotations.effect_of(f)
 
     if effect["legacy"] && f.record_kind not in ["scene", "journal_row"] do
       case MemorySubjects.resolve(f.resident_id, f.subject, f.old) do
-        {:ok, s} -> Effect.visible?(Effect.correction(s, []), room)
+        {:ok, s} -> Annotations.effect_visible?(Annotations.effect_correction(s, []), room)
         _ -> false
       end
     else
-      Effect.visible?(effect, room)
+      Annotations.effect_visible?(effect, room)
     end
   end
 
@@ -175,10 +173,10 @@ defmodule Oneiroi.Seshat.MemoryReports.ReportMatches do
 
       Repo.all(for_surface(query, kinds))
     end)
-    |> DayDomains.resolve(id)
+    |> Annotations.day_domains_resolve(id)
     |> Enum.filter(fn f ->
       (annotation?(f) or enabled) and (kinds != :documents or is_binary(path(f))) and
-        Effect.visible?(Effect.of(f), room)
+        Annotations.effect_visible?(Annotations.effect_of(f), room)
     end)
   end
 

@@ -6,7 +6,7 @@ defmodule Oneiroi.Brain.Tools.Delivery do
   cuts them at the same grapheme boundaries as the words (kumbukumbu#219).
   """
 
-  alias Oneiroi.Seshat.Library.Documents
+  alias Oneiroi.Seshat
 
   defstruct text: "", spans: []
   @type t :: %__MODULE__{text: String.t(), spans: [tuple()]}
@@ -16,7 +16,7 @@ defmodule Oneiroi.Brain.Tools.Delivery do
 
   def unit(words, target, stage, provenance \\ %{}) do
     evidence =
-      Map.put_new_lazy(provenance, :revision, fn -> Documents.hash(words) end)
+      Map.put_new_lazy(provenance, :revision, fn -> Seshat.document_hash(words) end)
 
     %__MODULE__{text: words, spans: [{0, byte_size(words), target, stage, evidence}]}
   end

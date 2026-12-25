@@ -36,9 +36,9 @@ defmodule Oneiroi.Seshat.Workspace.ModelImport do
   alias Oneiroi.Seshat.Commands
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Store.HouseSpace
-  alias Oneiroi.Seshat.Workspace
   alias Oneiroi.Seshat.Workspace.Files
   alias Oneiroi.Seshat.Workspace.Model
+  alias Oneiroi.Seshat.Workspace.Space
   alias Oneiroi.SimaQian.Repos
 
   # The worker by name, not alias: it calls back into this module, and an
@@ -72,11 +72,11 @@ defmodule Oneiroi.Seshat.Workspace.ModelImport do
         }
 
   @typedoc "What records an import: the space, the head's sha (nil when empty) and the files."
-  @type recorder :: (Workspace.t(), String.t() | nil, [found()] -> :ok | {:error, term()})
+  @type recorder :: (Space.t(), String.t() | nil, [found()] -> :ok | {:error, term()})
 
   @doc "Imports a space's files at its head as events, once (seshat#163); `record` is the dispatch (a test passes its own)."
-  @spec import_space(Workspace.t(), recorder()) :: :ok | {:error, term()}
-  def import_space(%Workspace{} = w, record \\ &record/3) do
+  @spec import_space(Space.t(), recorder()) :: :ok | {:error, term()}
+  def import_space(%Space{} = w, record \\ &record/3) do
     if Model.imported?(w) do
       :ok
     else
@@ -193,7 +193,7 @@ defmodule Oneiroi.Seshat.Workspace.ModelImport do
   # timeout): a dispatch that failed after its events landed is retried by
   # the job, and the aggregate's refusal of a second import is the import
   # done.
-  @spec record(Workspace.t(), String.t() | nil, [found()]) :: :ok | {:error, term()}
+  @spec record(Space.t(), String.t() | nil, [found()]) :: :ok | {:error, term()}
   def record(w, sha, files) do
     {kind, id} = Model.space(w)
 
@@ -267,12 +267,12 @@ defmodule Oneiroi.Seshat.Workspace.ModelImport do
       )
 
   @doc "The workspace a queued space names: the house's by its household, a succession's by its registry row; nil when it was removed or is gone."
-  @spec workspace(String.t(), String.t()) :: Workspace.t() | nil
-  def workspace("household", id), do: Workspace.house(id, [], nil, %{})
+  @spec workspace(String.t(), String.t()) :: Space.t() | nil
+  def workspace("household", id), do: Space.house(id, [], nil, %{})
 
   def workspace("workspace", id) do
-    case Workspace.succession(id) do
-      %Workspace{state: state} = w when state != "removed" -> w
+    case Space.succession(id) do
+      %Space{state: state} = w when state != "removed" -> w
       _removed_or_gone -> nil
     end
   end

@@ -63,6 +63,8 @@ defmodule Oneiroi.Brain.Turn do
       Session
     ]
 
+  alias Oneiroi.Seshat
+
   # The rows that fingerprint a turn's input rather than name something
   # it drew on (kumbukumbu#120): never counted as drawn on.
   @fingerprints ["withheld", "context"]
@@ -88,7 +90,6 @@ defmodule Oneiroi.Brain.Turn do
   alias Oneiroi.Brain.Turn.Presentations
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Seshat.Library.NounBook
 
   require Logger
 
@@ -197,7 +198,7 @@ defmodule Oneiroi.Brain.Turn do
       {:ok, row} ->
         # The noun book read once for the turn's assembly, rechecks and
         # capture, not once by each.
-        NounBook.once(fn ->
+        Seshat.noun_book_once(fn ->
           run_for(row, resident_id, session_key, text, actor, opts)
         end)
 

@@ -16,7 +16,7 @@ defmodule Oneiroi.Seshat.MemoryReports.Projectors.MemoryReports do
   import Ecto.Query, only: [from: 2]
 
   alias Ecto.Multi
-  alias Oneiroi.Seshat.Annotations.Effect
+  alias Oneiroi.Seshat.Annotations
   alias Oneiroi.Seshat.Events
 
   alias Oneiroi.Seshat.Store.MemoryFiling
@@ -33,7 +33,7 @@ defmodule Oneiroi.Seshat.MemoryReports.Projectors.MemoryReports do
         resident_id: e.id,
         number: e.number,
         key: e.key,
-        effect: Effect.initial(e, by(e.actor)),
+        effect: Annotations.effect_initial(e, by(e.actor)),
         kind: e.kind,
         subject: e.subject,
         record_kind: e.record_kind,
@@ -68,7 +68,11 @@ defmodule Oneiroi.Seshat.MemoryReports.Projectors.MemoryReports do
           from(f in MemoryFiling, where: f.resident_id == ^e.id and f.number == ^e.number)
         )
 
-      repo.update(Ecto.Changeset.change(row, effect: Effect.moved(Effect.of(row), e)))
+      repo.update(
+        Ecto.Changeset.change(row,
+          effect: Annotations.effect_moved(Annotations.effect_of(row), e)
+        )
+      )
     end)
   end)
 

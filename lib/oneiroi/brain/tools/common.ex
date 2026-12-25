@@ -31,7 +31,7 @@ defmodule Oneiroi.Brain.Tools.Common do
 
   # The path as the library would store it, as written when it would not.
   def library_path(path) do
-    case Seshat.Kinds.normalize(to_string(path || "")) do
+    case Seshat.kind_normalize(to_string(path || "")) do
       {:ok, normal} -> normal
       _refused -> to_string(path || "")
     end

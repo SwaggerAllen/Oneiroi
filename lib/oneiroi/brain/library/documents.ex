@@ -13,7 +13,6 @@ defmodule Oneiroi.Brain.Library.Documents do
   alias Oneiroi.Brain.Tools.Uses
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.Journal.Journals
 
   import Oneiroi.Brain.Tools.Args
   import Oneiroi.Brain.Tools.Common
@@ -24,7 +23,7 @@ defmodule Oneiroi.Brain.Library.Documents do
     [
       spec(
         "document_write",
-        "Write a file into your library; the path says the kind (#{Enum.join(Seshat.Kinds.writable(), ", ")}), as <kind>/<name>.md, or <name>.md alone at your root: a root document, yours or your witness's to write and rewrite (seshat#44), REACTIONS.md, the reacts' vocabulary, among them; it becomes a keepsake, never changed after, only when one of you registers it with keepsake_register. A writing piece carries status: draft, review or final in its frontmatter. Marked status: review in its frontmatter, a document of #{Enum.map_join(Enum.filter(Seshat.Kinds.all(), &Seshat.Kinds.approvable?/1), " or ", & &1.kind)} kind waits on your witness to approve or decline, on his waiting list (seshat#49). Cite with <your slug>:<kind>/<id>, a keepsake as <your slug>:keepsake/<name>. " <>
+        "Write a file into your library; the path says the kind (#{Enum.join(Seshat.kinds_writable(), ", ")}), as <kind>/<name>.md, or <name>.md alone at your root: a root document, yours or your witness's to write and rewrite (seshat#44), REACTIONS.md, the reacts' vocabulary, among them; it becomes a keepsake, never changed after, only when one of you registers it with keepsake_register. A writing piece carries status: draft, review or final in its frontmatter. Marked status: review in its frontmatter, a document of #{Enum.map_join(Enum.filter(Seshat.kinds_all(), &Seshat.kind_approvable?/1), " or ", & &1.kind)} kind waits on your witness to approve or decline, on his waiting list (seshat#49). Cite with <your slug>:<kind>/<id>, a keepsake as <your slug>:keepsake/<name>. " <>
           Citable.from_sentence(),
         %{path: %{type: "string"}, content: %{type: "string"}, from: Citable.from_param()},
         [:path],
@@ -358,7 +357,7 @@ defmodule Oneiroi.Brain.Library.Documents do
 
       %{entries: entries} = d ->
         {answer, allowed} = DayPage.journal(turn, d.day, entries)
-        delta = Journals.delta(allowed)
+        delta = Seshat.journal_delta(allowed)
         read_journal(turn, d.day, allowed)
 
         Delivery.join([
@@ -439,7 +438,7 @@ defmodule Oneiroi.Brain.Library.Documents do
     to = library_path(args["to"])
 
     kind =
-      case Seshat.Kinds.kind_of(to) do
+      case Seshat.kind_of(to) do
         %{kind: kind} -> kind
         nil -> "unknown"
       end

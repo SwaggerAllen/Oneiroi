@@ -59,6 +59,23 @@ defmodule Oneiroi.Apsu.Policies.ExportsTest do
     assert length(problems) == 2
   end
 
+  test "a mass export takes its reason from the line above, as a module export does", ctx do
+    lib(ctx.dir, """
+    defmodule Oneiroi.X do
+      use Boundary,
+        deps: [],
+        exports: [
+          # oneiroi:allow unwrapped_export event structs a sibling matches
+          {Events, []},
+          {Commands, []}
+        ]
+    end
+    """)
+
+    assert [problem] = Exports.run(ctx.scope)
+    assert problem =~ "s.ex:7: exports: Commands is exported unwrapped"
+  end
+
   test "the lock covers old debt, and a lock line nothing exports is reported", ctx do
     lock(ctx.dir, "# debt\nOneiroi.X Thing\nOneiroi.X Gone\n")
 

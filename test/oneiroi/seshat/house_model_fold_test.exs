@@ -30,7 +30,6 @@ defmodule Oneiroi.Seshat.HouseModelFoldTest do
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.Commands
   alias Oneiroi.Seshat.Events
-  alias Oneiroi.Seshat.Workspace.Projectors.HouseModel
   alias Oneiroi.Seshat.Store.HouseCommit
   alias Oneiroi.Seshat.Store.HouseFile
   alias Oneiroi.Seshat.Store.HousePost
@@ -45,6 +44,7 @@ defmodule Oneiroi.Seshat.HouseModelFoldTest do
   alias Oneiroi.Seshat.Workspace.Model
   alias Oneiroi.Seshat.Workspace.ModelImport
   alias Oneiroi.Seshat.Workspace.ModelImportWorker
+  alias Oneiroi.Seshat.Workspace.Projectors.HouseModel
   alias Oneiroi.SimaQian
   alias Oneiroi.SimaQian.Repos
 
