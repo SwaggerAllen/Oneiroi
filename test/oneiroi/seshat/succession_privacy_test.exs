@@ -161,9 +161,9 @@ defmodule Oneiroi.Seshat.SuccessionPrivacyTest do
 
     allowed =
       MapSet.new([
-        "oneiroi/seshat/household/workspace.ex",
-        "oneiroi/seshat/household/core.ex",
-        "oneiroi/seshat/household/files.ex",
+        "oneiroi/seshat/workspace.ex",
+        "oneiroi/seshat/workspace/core.ex",
+        "oneiroi/seshat/workspace/files.ex",
         "oneiroi/sima_qian/repos.ex",
         "oneiroi/sima_qian/repos/local.ex",
         "oneiroi/sima_qian/repos/gitea.ex",
