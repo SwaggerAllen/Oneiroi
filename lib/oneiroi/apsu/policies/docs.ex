@@ -688,7 +688,6 @@ defmodule Oneiroi.Apsu.Policies.Docs do
     "proteus" => 21,
     "seshat" => 194,
     "sima-qian" => 97,
-    "sunna" => 268,
     "truss" => 13,
     "xenia" => 25
   }
