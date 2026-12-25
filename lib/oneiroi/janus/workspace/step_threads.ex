@@ -1,4 +1,4 @@
-defmodule Oneiroi.Janus.StepThreads do
+defmodule Oneiroi.Janus.Workspace.StepThreads do
   @moduledoc """
   The step threads are threads of the succession's own workspace
   (janus#104; the witness, 2026-12-01, slice 8): each step's event as the
@@ -26,10 +26,10 @@ defmodule Oneiroi.Janus.StepThreads do
 
   alias Oneiroi.Gaia
   alias Oneiroi.Janus.Error
-  alias Oneiroi.Janus.Projectors.Threads
-  alias Oneiroi.Janus.Roster
   alias Oneiroi.Janus.Successions
   alias Oneiroi.Janus.Workspace
+  alias Oneiroi.Janus.Workspace.Projectors.Threads
+  alias Oneiroi.Janus.Workspace.Roster
   alias Oneiroi.Seshat
 
   @steps ~w(pool questions c0)

@@ -1,4 +1,4 @@
-defmodule Oneiroi.Janus.CheckFixture do
+defmodule Oneiroi.Janus.Preparation.CheckFixture do
   @moduledoc """
   The operational check's fixture (janus#69; evaluation framework,
   decision 1): synthetic and generated, never sampled. A deterministic

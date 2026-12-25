@@ -1,4 +1,4 @@
-defmodule Oneiroi.Janus.Projectors.Threads do
+defmodule Oneiroi.Janus.Workspace.Projectors.Threads do
   @moduledoc """
   The workspace's threads (janus#54): every event of a step, and every
   word said in one, folded into `janus_thread_entry` in the store's
@@ -16,9 +16,9 @@ defmodule Oneiroi.Janus.Projectors.Threads do
   alias Ecto.Multi
   alias Oneiroi.Gaia
   alias Oneiroi.Janus.Events, as: Events
-  alias Oneiroi.Janus.Roster
   alias Oneiroi.Janus.Store.{Succession, ThreadEntry}
   alias Oneiroi.Janus.Workspace
+  alias Oneiroi.Janus.Workspace.Roster
 
   fold(%Events.Forked{} = e, metadata, fn multi -> entry(multi, e, metadata) end)
   fold(%Events.EnvelopeSet{} = e, metadata, fn multi -> entry(multi, e, metadata) end)
@@ -62,7 +62,7 @@ defmodule Oneiroi.Janus.Projectors.Threads do
   fold(%Events.TurnGiven{} = e, metadata, fn multi -> entry(multi, e, metadata) end)
 
   # A step's entry is its workspace's while that is open (janus#104): the
-  # step thread there is written by `Oneiroi.Janus.StepThreads`, and this
+  # step thread there is written by `Oneiroi.Janus.Workspace.StepThreads`, and this
   # table keeps the room, a succession with no workspace, and what came
   # before, read beside the workspace's entries by their place.
   defp entry(multi, e, metadata) do

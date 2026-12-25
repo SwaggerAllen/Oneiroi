@@ -140,7 +140,7 @@ defmodule Oneiroi.Janus.AfterRoomWakesTest do
       Oneiroi.Repo.all(
         from(j in Oban.Job,
           where:
-            j.worker == "Oneiroi.Janus.TimerWorker" and j.args["resident_id"] == ^id and
+            j.worker == "Oneiroi.Janus.Rites.TimerWorker" and j.args["resident_id"] == ^id and
               j.args["kind"] == ^kind,
           order_by: j.id,
           select: j.args

@@ -11,7 +11,7 @@ defmodule Oneiroi.Janus.Steps.Questions do
   """
   @behaviour Oneiroi.Janus.Step
 
-  alias Oneiroi.Janus.Readiness
+  alias Oneiroi.Janus.Preparation.Readiness
   alias Oneiroi.Janus.Step
   alias Oneiroi.Janus.Step.Bell
   alias Oneiroi.Janus.Step.Wake

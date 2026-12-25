@@ -1,4 +1,4 @@
-defmodule Oneiroi.Janus.C0 do
+defmodule Oneiroi.Janus.Preparation.C0 do
   @moduledoc """
   C0 rendered (janus#9, #13): every item she froze, by its citation, read
   from her records at the freeze and written out whole, raw first,

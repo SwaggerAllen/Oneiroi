@@ -1,4 +1,4 @@
-defmodule Oneiroi.Janus.RollForward do
+defmodule Oneiroi.Janus.Cutover.RollForward do
   @moduledoc """
   The platform's roll-forward act (janus#26; base §2 Stage 6, §3.6: no
   active pointer moves until the required present consent and explicit
@@ -21,9 +21,9 @@ defmodule Oneiroi.Janus.RollForward do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.Vault
   alias Oneiroi.Janus.Commands
+  alias Oneiroi.Janus.Cutover
   alias Oneiroi.Janus.Dispatch
   alias Oneiroi.Janus.Error
-  alias Oneiroi.Janus.Rites
   alias Oneiroi.Janus.Steps.Encounter
   alias Oneiroi.Janus.Store
   alias Oneiroi.Kumbukumbu
@@ -107,7 +107,7 @@ defmodule Oneiroi.Janus.RollForward do
              commit: done.commit,
              events: done.events
            }),
-         do: if(target != id, do: Rites.discard_copy(id, target), else: :ok)
+         do: if(target != id, do: Cutover.discard_copy(id, target), else: :ok)
   end
 
   # The cutover's serving, logged on her succession's own stream, which

@@ -17,7 +17,7 @@ defmodule Oneiroi.Janus.Steps.Next do
   alias Oneiroi.Janus.Store
   alias Oneiroi.Scope
 
-  @discard :"Elixir.Oneiroi.Janus.DiscardWorker"
+  @discard :"Elixir.Oneiroi.Janus.Cutover.DiscardWorker"
 
   @impl true
   def step do

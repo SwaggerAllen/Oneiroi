@@ -1,4 +1,4 @@
-defmodule Oneiroi.Janus.Roster do
+defmodule Oneiroi.Janus.Workspace.Roster do
   @moduledoc """
   A succession's workspace follows the succession (janus#102; the
   witness, 2026-12-01: one repository per succession, reusing the

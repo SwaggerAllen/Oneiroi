@@ -31,7 +31,7 @@ defmodule Oneiroi.Kumbukumbu.BookmarkBleedTest do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
-  alias Oneiroi.Janus.C0
+  alias Oneiroi.Janus.Preparation.C0
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Nisaba.Provider.Fake

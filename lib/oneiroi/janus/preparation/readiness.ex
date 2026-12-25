@@ -1,4 +1,4 @@
-defmodule Oneiroi.Janus.Readiness do
+defmodule Oneiroi.Janus.Preparation.Readiness do
   @moduledoc """
   The readiness gate her set's close and her freeze share (janus#45,
   #48), as the service reads it: the seats a gate reads, whether every

@@ -11,6 +11,19 @@ defmodule Oneiroi.Janus.Rites do
   refuses, the schedule's wake port's shape (sunna#12).
   """
 
+  use Boundary,
+    deps: [
+      Oneiroi.Janus,
+      Oneiroi.Janus.Preparation,
+      Oneiroi.Janus.Screening,
+      Oneiroi.Janus.Workspace,
+      Oneiroi.AgathosDaimon,
+      Oneiroi.Gaia,
+      Oneiroi.Kumbukumbu,
+      Oneiroi.SimaQian
+    ],
+    exports: [Consents, Decision, Disclosure, EncounterWorker, Seat, TimerWorker]
+
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
@@ -18,23 +31,23 @@ defmodule Oneiroi.Janus.Rites do
   alias Oneiroi.Gaia
   alias Oneiroi.Janus.BrainPort
   alias Oneiroi.Janus.Commands
-  alias Oneiroi.Janus.Consents
-  alias Oneiroi.Janus.Disclosure
   alias Oneiroi.Janus.Dispatch
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Events
-  alias Oneiroi.Janus.Judges
-  alias Oneiroi.Janus.Readers
+  alias Oneiroi.Janus.Rites.Consents
+  alias Oneiroi.Janus.Rites.Disclosure
+  alias Oneiroi.Janus.Screening.Judges
+  alias Oneiroi.Janus.Screening.Units
   alias Oneiroi.Janus.Steps
   alias Oneiroi.Janus.Steps.Encounter
   alias Oneiroi.Janus.Store
-  alias Oneiroi.Janus.Units
+  alias Oneiroi.Janus.Workspace.Readers
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Scope
   alias Oneiroi.SimaQian
 
   @actor Actor.new(:job, "janus")
-  @timer :"Elixir.Oneiroi.Janus.TimerWorker"
+  @timer :"Elixir.Oneiroi.Janus.Rites.TimerWorker"
   @wake :"Elixir.Oneiroi.Janus.WakeWorker"
   @dry "[A dry run: everything is real but the replacement, which is rehearsed on a copy and never touches her.] "
   # The stages after the room has closed: where her evidence is hers to read.
@@ -475,29 +488,6 @@ defmodule Oneiroi.Janus.Rites do
       act: &act/2,
       dispatch: &Dispatch.run/1
     ]
-
-  # ---- the fork, discarded (janus#28) ----
-
-  @doc "The discard's unit (`DiscardWorker`): the fork copy gone, and recorded."
-  @spec discard(String.t(), pos_integer()) :: :ok | {:error, term()}
-  def discard(id, episode) do
-    case latest(id) do
-      %{episode: ^episode, met_at: nil, copy_id: copy, fork_discarded_at: nil}
-      when is_binary(copy) ->
-        discard_copy(id, copy)
-
-      _keep ->
-        :ok
-    end
-  end
-
-  @doc "Discards one fork copy and records it (a rehearsal's scratch copy, or her fork)."
-  @spec discard_copy(String.t(), String.t()) :: :ok | {:error, term()}
-  def discard_copy(id, copy) do
-    with :ok <- SimaQian.discard_fork(copy) do
-      act(id, %Commands.RecordDiscard{actor: @actor, at: Clock.now(), id: id, copy_id: copy})
-    end
-  end
 
   # ---- reads ----
 
@@ -949,7 +939,6 @@ defmodule Oneiroi.Janus.Rites do
 
   # Cleared or not (janus#65): a fork owed its discard is discarded
   # whether her witness has cleared the screens or not.
-  defp latest(id), do: Scope.resident(id, &Store.latest/0)
 
   # The dry run's mark on every wake a succession sends, a housemate's
   # included (the witness, 2026-11-25: every reply and wake says it is

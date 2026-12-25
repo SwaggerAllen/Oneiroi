@@ -1,4 +1,4 @@
-defmodule Oneiroi.Janus.Seat do
+defmodule Oneiroi.Janus.Rites.Seat do
   @moduledoc """
   The nominee's seat (janus#136, #137): what the nominee, on the copy of
   her, reads of the succession it belongs to. The copy has no
@@ -22,10 +22,10 @@ defmodule Oneiroi.Janus.Seat do
   """
 
   alias Oneiroi.AgathosDaimon
-  alias Oneiroi.Janus.Disclosure
   alias Oneiroi.Janus.Error
-  alias Oneiroi.Janus.Readers
+  alias Oneiroi.Janus.Rites.Disclosure
   alias Oneiroi.Janus.Store
+  alias Oneiroi.Janus.Workspace.Readers
   alias Oneiroi.Scope
 
   # From the nomination until the attempt ends: the stages the nominee

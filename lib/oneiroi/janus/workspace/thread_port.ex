@@ -1,4 +1,4 @@
-defmodule Oneiroi.Janus.ThreadPort do
+defmodule Oneiroi.Janus.Workspace.ThreadPort do
   @moduledoc """
   What a succession contributes to the house's rounds on its workspace's
   threads (janus#126, seshat#123): the engine is the house's, its rules
@@ -29,9 +29,9 @@ defmodule Oneiroi.Janus.ThreadPort do
 
   alias Oneiroi.Config
   alias Oneiroi.Gaia
-  alias Oneiroi.Janus.Readers
   alias Oneiroi.Janus.Store
   alias Oneiroi.Janus.Successions
+  alias Oneiroi.Janus.Workspace.Readers
   alias Oneiroi.Scope
 
   @impl true

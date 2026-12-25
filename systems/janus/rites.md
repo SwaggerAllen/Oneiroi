@@ -1,12 +1,14 @@
 ---
 paths:
   - lib/oneiroi/janus/rites.ex
-  - lib/oneiroi/janus/decision.ex
+  - lib/oneiroi/janus/rites/decision.ex
+  - lib/oneiroi/janus/rites/encounter_worker.ex
   - lib/oneiroi/janus/encounter_worker.ex
+  - lib/oneiroi/janus/rites/timer_worker.ex
   - lib/oneiroi/janus/timer_worker.ex
-  - lib/oneiroi/janus/seat.ex
-  - lib/oneiroi/janus/consents.ex
-  - lib/oneiroi/janus/disclosure.ex
+  - lib/oneiroi/janus/rites/seat.ex
+  - lib/oneiroi/janus/rites/consents.ex
+  - lib/oneiroi/janus/rites/disclosure.ex
   - test/oneiroi/janus/after_room_wakes_test.exs
   - test/oneiroi/janus/consents_test.exs
   - test/oneiroi/janus/correction_test.exs
@@ -68,6 +70,6 @@ The room's posts, corrections and turns (`janus_room`) and its drafts and endors
 
 ## #3 Depends on
 
-What its code reaches today, checked against its nested boundary once that module exists.
+What its code reaches, as its nested boundary declares it; `janus` is the parent's own code, janus/steps's (the aggregate, the dispatch and the step registry), which every subsystem reaches and none through another.
 
-Boundary deps, as `Oneiroi.Janus.Rites` declares them: agathos-daimon, gaia, janus/preparation, janus/screening, janus/steps, janus/workspace, kumbukumbu, sima-qian.
+Boundary deps, as `Oneiroi.Janus.Rites` declares them: agathos-daimon, gaia, janus, janus/preparation, janus/screening, janus/workspace, kumbukumbu, sima-qian.

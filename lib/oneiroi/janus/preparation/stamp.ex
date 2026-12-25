@@ -1,4 +1,4 @@
-defmodule Oneiroi.Janus.Stamp do
+defmodule Oneiroi.Janus.Preparation.Stamp do
   @moduledoc """
   The four fields every event a Janus rule decides opens with (janus#94):
   the command's actor, instant and resident id, and the episode it

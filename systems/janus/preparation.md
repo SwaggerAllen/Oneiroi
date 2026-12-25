@@ -1,14 +1,16 @@
 ---
 paths:
   - lib/oneiroi/janus/preparation.ex
-  - lib/oneiroi/janus/her_list.ex
-  - lib/oneiroi/janus/c0.ex
-  - lib/oneiroi/janus/check.ex
-  - lib/oneiroi/janus/check_fixture.ex
+  - lib/oneiroi/janus/preparation/her_list.ex
+  - lib/oneiroi/janus/preparation/c0.ex
+  - lib/oneiroi/janus/preparation/check.ex
+  - lib/oneiroi/janus/preparation/check_fixture.ex
+  - lib/oneiroi/janus/preparation/check_worker.ex
   - lib/oneiroi/janus/check_worker.ex
-  - lib/oneiroi/janus/readiness.ex
-  - lib/oneiroi/janus/stamp.ex
-  - lib/oneiroi/janus/promotion.ex
+  - lib/oneiroi/janus/preparation/readiness.ex
+  - lib/oneiroi/janus/preparation/stamp.ex
+  - lib/oneiroi/janus/preparation/promotion.ex
+  - lib/oneiroi/janus/preparation/fork_worker.ex
   - lib/oneiroi/janus/fork_worker.ex
   - test/oneiroi/janus/c0_audience_test.exs
   - test/oneiroi/janus/check_test.exs
@@ -106,6 +108,6 @@ The fork of her made at her yes, one attempt an episode, on the `janus_fork` que
 
 ## #3 Depends on
 
-What its code reaches today, checked against its nested boundary once that module exists.
+What its code reaches, as its nested boundary declares it; `janus` is the parent's own code, janus/steps's (the aggregate, the dispatch and the step registry), which every subsystem reaches and none through another.
 
-Boundary deps, as `Oneiroi.Janus.Preparation` declares them: agathos-daimon, gaia, janus/steps, janus/workspace, kumbukumbu, nisaba, seshat, sima-qian.
+Boundary deps, as `Oneiroi.Janus.Preparation` declares them: agathos-daimon, gaia, janus, janus/workspace, kumbukumbu, nisaba, seshat, sima-qian.

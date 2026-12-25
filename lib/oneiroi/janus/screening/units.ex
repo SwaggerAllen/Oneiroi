@@ -1,4 +1,4 @@
-defmodule Oneiroi.Janus.Units do
+defmodule Oneiroi.Janus.Screening.Units do
   @moduledoc """
   A judge's units (janus#67; house/strut:doc/design/evaluation-framework.md
   decisions 4, 6 and 9): what one judge is served, question by question.

@@ -1,12 +1,10 @@
 defmodule Oneiroi.Janus.ToolUseWorker do
-  @moduledoc "The nightly count of the day before's tool calls by model (janus#11)."
-  use Oneiroi.Worker, queue: :janus_nightly
+  @moduledoc false
+  # The old name of `Oneiroi.Janus.Screening.ToolUseWorker`, kept for one release so a job
+  # queued under it still runs (PR #437);
+  # remove it in the release after.
+  use Oban.Worker, queue: :janus_nightly, max_attempts: 20
 
-  alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Janus.ToolUse
-
-  def run(_args) do
-    day = Clock.now() |> DateTime.to_date() |> Date.add(-1)
-    with {:ok, _models} <- ToolUse.count(day), do: :ok
-  end
+  @impl Oban.Worker
+  defdelegate perform(job), to: Oneiroi.Janus.Screening.ToolUseWorker
 end

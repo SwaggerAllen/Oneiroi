@@ -1,10 +1,12 @@
 ---
 paths:
   - lib/oneiroi/janus/screening.ex
+  - lib/oneiroi/janus/screening/worker.ex
   - lib/oneiroi/janus/screening_worker.ex
-  - lib/oneiroi/janus/units.ex
-  - lib/oneiroi/janus/judges.ex
-  - lib/oneiroi/janus/tool_use.ex
+  - lib/oneiroi/janus/screening/units.ex
+  - lib/oneiroi/janus/screening/judges.ex
+  - lib/oneiroi/janus/screening/tool_use.ex
+  - lib/oneiroi/janus/screening/tool_use_worker.ex
   - lib/oneiroi/janus/tool_use_worker.ex
   - test/oneiroi/janus/framework/**
   - test/oneiroi/janus/judging_after_room_test.exs
@@ -55,6 +57,6 @@ The screening runs and her baseline (`janus_run`, `janus_baseline`), answered on
 
 ## #3 Depends on
 
-What its code reaches today, checked against its nested boundary once that module exists.
+What its code reaches, as its nested boundary declares it; `janus` is the parent's own code, janus/steps's (the aggregate, the dispatch and the step registry), which every subsystem reaches and none through another.
 
-Boundary deps, as `Oneiroi.Janus.Screening` declares them: agathos-daimon, janus/preparation, janus/steps, kumbukumbu.
+Boundary deps, as `Oneiroi.Janus.Screening` declares them: agathos-daimon, janus, janus/preparation, kumbukumbu.
