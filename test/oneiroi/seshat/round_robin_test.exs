@@ -835,12 +835,22 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
   end
 
   # The late settle runs in a task of the brain's turns: done before the
-  # test's sandbox goes.
-  defp settled,
-    do: assert([] == eventually(fn -> Task.Supervisor.children(:brain_turns) end, &(&1 == [])))
+  # test's sandbox goes. Only the tasks this test started are waited on: a
+  # turn another file left running (the partition runs files one after
+  # another) is not this test's to settle.
+  defp settled(before),
+    do:
+      assert(
+        [] ==
+          eventually(
+            fn -> Task.Supervisor.children(:brain_turns) -- before end,
+            &(&1 == [])
+          )
+      )
 
   test "a runner turn that ends past the wait but inside its window posts her last message, only it",
        ctx do
+    before = Task.Supervisor.children(:brain_turns)
     on_runner(ctx)
 
     {:ok, %{path: thread}} =
@@ -874,11 +884,12 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
     assert [%{body: body}] = mine
     assert body =~ "Two, at the weir, at dawn."
     refute body =~ "Let me read the thread first."
-    settled()
+    settled(before)
   end
 
   test "a runner turn that ends after its window is kept for her with a receipt, never posted",
        ctx do
+    before = Task.Supervisor.children(:brain_turns)
     on_runner(ctx)
 
     {:ok, %{path: thread}} =
@@ -913,7 +924,7 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
 
     {:ok, doc} = Seshat.household_read(ctx.andrew, thread)
     refute Enum.any?(doc.replies, &(&1.body =~ "Two, at the weir"))
-    settled()
+    settled(before)
   end
 
   # ---- named refusals (gaia#53) ----
