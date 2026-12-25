@@ -1,4 +1,4 @@
-defmodule Oneiroi.Janus.Disclosure do
+defmodule Oneiroi.Janus.Rites.Disclosure do
   @moduledoc """
   The disclosure log's entries (janus#22): a serving recorded by
   reference and digest, never content, as the command that records it,

@@ -1,4 +1,4 @@
-defmodule Oneiroi.Janus.ToolUse do
+defmodule Oneiroi.Janus.Screening.ToolUse do
   @moduledoc """
   Tool calls on Oneiroi by model (janus#11): each night, the day before's
   calls across every resident, counted by the model that made them and

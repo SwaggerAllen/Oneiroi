@@ -43,44 +43,51 @@ defmodule Oneiroi.Janus do
       Succession,
       Successions,
       Router,
-      ForkWorker,
-      Decision,
-      RollForward,
-      CutoverWorker,
-      DiscardWorker,
+      Preparation.ForkWorker,
+      Rites.Decision,
+      Cutover.RollForward,
+      Cutover.Worker,
+      Cutover.DiscardWorker,
       Rites,
-      TimerWorker,
-      EncounterWorker,
+      Rites.TimerWorker,
+      Rites.EncounterWorker,
       Screening,
-      ScreeningWorker,
+      Screening.Worker,
       WakeWorker,
       Preparation,
-      ToolUse,
-      ToolUseWorker,
+      Screening.ToolUse,
+      Screening.ToolUseWorker,
       Store,
-      Check,
-      CheckFixture,
-      CheckWorker,
+      Preparation.Check,
+      Preparation.CheckFixture,
+      Preparation.CheckWorker,
       BrainPort,
+      # The spine its subsystems reach: the dispatch and the step
+      # registry stay the parent's (janus/steps), so every subsystem
+      # depends on the parent and none on another through them.
+      Dispatch,
+      Steps,
+      Steps.Encounter,
+      Steps.Room,
       {Events, []},
       {Commands, []},
       {Store, []}
     ]
 
-  alias Oneiroi.Janus.CheckWorker
-  alias Oneiroi.Janus.Consents
-  alias Oneiroi.Janus.ForkWorker
   alias Oneiroi.Janus.Preparation
-  alias Oneiroi.Janus.Promotion
-  alias Oneiroi.Janus.Readers
+  alias Oneiroi.Janus.Preparation.CheckWorker
+  alias Oneiroi.Janus.Preparation.ForkWorker
+  alias Oneiroi.Janus.Preparation.Promotion
   alias Oneiroi.Janus.Rites
-  alias Oneiroi.Janus.Roster
-  alias Oneiroi.Janus.ScreeningWorker
-  alias Oneiroi.Janus.Seat
+  alias Oneiroi.Janus.Rites.Consents
+  alias Oneiroi.Janus.Rites.Seat
+  alias Oneiroi.Janus.Screening.ToolUse
+  alias Oneiroi.Janus.Screening.Worker, as: ScreeningWorker
   alias Oneiroi.Janus.Steps
   alias Oneiroi.Janus.Successions
-  alias Oneiroi.Janus.ToolUse
   alias Oneiroi.Janus.Workspace
+  alias Oneiroi.Janus.Workspace.Readers
+  alias Oneiroi.Janus.Workspace.Roster
 
   @impl Oneiroi.Component
   def licensing, do: [distribution: :service, license: "AGPL-3.0-or-later"]
@@ -174,7 +181,7 @@ defmodule Oneiroi.Janus do
       # A pool model's operational check (janus#69).
       {:janus_check, []},
       # The day before's tool calls by model (janus#11).
-      {:janus_nightly, cron: [{"45 3 * * *", Oneiroi.Janus.ToolUseWorker}]}
+      {:janus_nightly, cron: [{"45 3 * * *", Oneiroi.Janus.Screening.ToolUseWorker}]}
     ]
   end
 
@@ -186,11 +193,11 @@ defmodule Oneiroi.Janus do
     do: [
       Oneiroi.Janus.Projectors.Succession,
       # The workspace's threads, the succession's own (janus#54).
-      Oneiroi.Janus.Projectors.Threads,
+      Oneiroi.Janus.Workspace.Projectors.Threads,
       # Its workspace's roster, pushed to Gaia (janus#102).
-      Oneiroi.Janus.Roster,
+      Oneiroi.Janus.Workspace.Roster,
       # The step threads, written into its workspace (janus#104).
-      Oneiroi.Janus.StepThreads
+      Oneiroi.Janus.Workspace.StepThreads
     ]
 
   @doc "Proposes a succession (janus#3): the witness's waits on her yes; hers opens it, and the fork copy is enqueued once a backup is set (janus#4, #74)."

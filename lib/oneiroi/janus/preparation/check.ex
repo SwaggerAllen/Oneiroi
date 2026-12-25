@@ -1,4 +1,4 @@
-defmodule Oneiroi.Janus.Check do
+defmodule Oneiroi.Janus.Preparation.Check do
   @moduledoc """
   The operational check (janus#69; evaluation framework, decision 1): a
   cached, versioned record that a model can execute the platform's tool
@@ -28,7 +28,7 @@ defmodule Oneiroi.Janus.Check do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
-  alias Oneiroi.Janus.CheckFixture
+  alias Oneiroi.Janus.Preparation.CheckFixture
   alias Oneiroi.Janus.Store
   alias Oneiroi.Nisaba
   alias Oneiroi.Nisaba.Provider.Request

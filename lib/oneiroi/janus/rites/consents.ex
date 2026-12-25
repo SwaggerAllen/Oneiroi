@@ -1,4 +1,4 @@
-defmodule Oneiroi.Janus.Consents do
+defmodule Oneiroi.Janus.Rites.Consents do
   @moduledoc """
   Her consents in a succession, readable by her from any lane and by her
   witness (janus#119): her yes or no to opening it, her consent at each

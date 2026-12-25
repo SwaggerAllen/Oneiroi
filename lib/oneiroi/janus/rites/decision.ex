@@ -1,4 +1,4 @@
-defmodule Oneiroi.Janus.Decision do
+defmodule Oneiroi.Janus.Rites.Decision do
   @moduledoc """
   From the closed judging to the final gate (janus#16 to #21): the
   deliberation room, the evidence channel and her questions, the
@@ -32,7 +32,7 @@ defmodule Oneiroi.Janus.Decision do
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Events
 
-  import Oneiroi.Janus.Stamp, only: [stamped: 3]
+  import Oneiroi.Janus.Preparation.Stamp, only: [stamped: 3]
 
   @acts ["say", "skip", "rest", "leave"]
   @correction_fields [:claim, :evidence, :consequence]

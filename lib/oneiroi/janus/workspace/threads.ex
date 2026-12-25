@@ -1,4 +1,4 @@
-defmodule Oneiroi.Janus.Threads do
+defmodule Oneiroi.Janus.Workspace.Threads do
   @moduledoc """
   The workspace's threads (janus#54), as history. A remark, a pass and a
   turn were this aggregate's commands until the step threads became real

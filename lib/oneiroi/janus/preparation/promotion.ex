@@ -1,4 +1,4 @@
-defmodule Oneiroi.Janus.Promotion do
+defmodule Oneiroi.Janus.Preparation.Promotion do
   @moduledoc """
   C0 by promotion (janus#103; the witness, 2026-12-01, and Lily's
   design/succession-workspace.md, fifth revision, "C0 by promotion"):
@@ -35,8 +35,8 @@ defmodule Oneiroi.Janus.Promotion do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Gaia
   alias Oneiroi.Janus.Error
-  alias Oneiroi.Janus.Roster
   alias Oneiroi.Janus.Store
+  alias Oneiroi.Janus.Workspace.Roster
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Ref
   alias Oneiroi.Ref.Kinds

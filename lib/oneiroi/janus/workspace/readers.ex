@@ -1,4 +1,4 @@
-defmodule Oneiroi.Janus.Readers do
+defmodule Oneiroi.Janus.Workspace.Readers do
   @moduledoc """
   Who reads each place a succession is written in (janus#120), said by
   the product rather than carried in its participants' memory: the dry

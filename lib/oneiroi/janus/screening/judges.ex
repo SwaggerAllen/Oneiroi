@@ -1,4 +1,4 @@
-defmodule Oneiroi.Janus.Judges do
+defmodule Oneiroi.Janus.Screening.Judges do
   @moduledoc """
   A judge's share of a screening as the service reads it (janus#58, #59,
   #67, #68): this screening's runs, the units each judge is served, the
@@ -10,8 +10,8 @@ defmodule Oneiroi.Janus.Judges do
   """
 
   alias Oneiroi.Apsu.Jobs
+  alias Oneiroi.Janus.Screening.Units
   alias Oneiroi.Janus.Store
-  alias Oneiroi.Janus.Units
   alias Oneiroi.Scope
 
   # The worker, by atom: it calls `Successions`, which reads here

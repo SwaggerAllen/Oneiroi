@@ -21,7 +21,7 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Brain.Tools.Structure
   alias Oneiroi.Fixtures
-  alias Oneiroi.Janus.ToolUse
+  alias Oneiroi.Janus.Screening.ToolUse
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Catalog.Row
   alias Oneiroi.Nisaba.Provider.Fake

@@ -18,10 +18,10 @@ defmodule Oneiroi.Janus.CheckTest do
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures.Succession, as: Walk
   alias Oneiroi.Janus
-  alias Oneiroi.Janus.Check
-  alias Oneiroi.Janus.CheckFixture
   alias Oneiroi.Janus.Commands
   alias Oneiroi.Janus.Events
+  alias Oneiroi.Janus.Preparation.Check
+  alias Oneiroi.Janus.Preparation.CheckFixture
   alias Oneiroi.Janus.Store.Pool
   alias Oneiroi.Janus.Succession
   alias Oneiroi.Nisaba

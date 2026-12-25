@@ -1,4 +1,4 @@
-defmodule Oneiroi.Janus.HerList do
+defmodule Oneiroi.Janus.Preparation.HerList do
   @moduledoc """
   Her list with proposals, one rule for each of the three (janus#94):
   her questions (#8), her choices for C0 (#9) and her tags (#68). Each
@@ -124,7 +124,7 @@ defmodule Oneiroi.Janus.HerList do
     end
   end
 
-  # The stamp every rule's event opens with (`Oneiroi.Janus.Stamp`); the
+  # The stamp every rule's event opens with (`Oneiroi.Janus.Preparation.Stamp`); the
   # module arrives as a value here, so the struct is built at run time.
   defp event(module, c, episode, fields),
     do: struct!(module, [actor: c.actor, at: c.at, id: c.id, episode: episode] ++ fields)

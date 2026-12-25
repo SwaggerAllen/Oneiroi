@@ -18,6 +18,7 @@ defmodule Oneiroi.Janus.ScreeningTest do
   alias Oneiroi.Brain.Tools.Structure
   alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus
+  alias Oneiroi.Janus.Preparation.C0
   alias Oneiroi.Janus.Successions
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Provider.Fake
@@ -209,7 +210,7 @@ defmodule Oneiroi.Janus.ScreeningTest do
     assert by == ctx.scarlett.id
 
     {bundle, _digest} =
-      Janus.C0.render(
+      C0.render(
         id,
         [
           %{
