@@ -72,7 +72,7 @@ defmodule Oneiroi.Apsu.Docs.Graph do
   @list_gap ~r/^(?:\s*,\s*(?:and\s+|or\s+)?|\s+(?:and|or)\s+)$/
   @range_gap ~r/^(?:\s+to\s+|\s*[–-]\s*)$/u
   @list_end ~r/^\s*(?:[.;:)*]|$)/
-  @not_decision ~r/\b(?:PRs?|pull requests?|issues?|tickets?)\s*$/i
+  @not_decision ~r/(?:\b(?:PRs?|pull requests?|issues?|tickets?|tasks?|UTS)|Work ·)\s*$/iu
   @active ~r/\b(Supersedes|Amends|Retires|Replaces|Narrows|Extends|supersedes|amends|retires|replaces)\b\s*/
   @passive_part ~r/\b(Retired|Superseded|Amended|Replaced) in part:\s*/
   @passive_by ~r/\b(Retired|Superseded|Amended|Replaced|Narrowed|Extended|retired|superseded|amended|replaced|narrowed|extended)(\s+(?:in part|in place|for [^,.;:()]{1,40}?))?\s+by\s+/
