@@ -9,8 +9,8 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
   alias Oneiroi.Brain.Library.Household
   alias Oneiroi.Brain.Plugins.Recall
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.Tools.Delivery
-  alias Oneiroi.Brain.Tools.Uses
+  alias Oneiroi.Brain.Toolkit.Delivery
+  alias Oneiroi.Brain.Toolkit.Uses
   alias Oneiroi.Brain.Turn
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia

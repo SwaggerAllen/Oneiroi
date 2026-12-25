@@ -10,10 +10,10 @@ defmodule Oneiroi.WakeNotes.Check do
   """
 
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.Tools.Action
+  alias Oneiroi.Brain.Toolkit.Action
   alias Oneiroi.Brain.Tools.Family
-  alias Oneiroi.Brain.Tools.Spec
-  alias Oneiroi.Brain.Tools.Structure
+  alias Oneiroi.Brain.Toolkit.Spec
+  alias Oneiroi.Brain.Toolkit.Structure
 
   @call ~r/([a-z][a-z0-9_]*) \(\s*action:/
   @name ~r/\A([a-z_][a-z0-9_]*)\z/

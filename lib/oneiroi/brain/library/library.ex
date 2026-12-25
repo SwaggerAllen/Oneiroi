@@ -8,12 +8,12 @@ defmodule Oneiroi.Brain.Library.Library do
   alias Oneiroi.Brain.Bookmarks.Nouns
   alias Oneiroi.Brain.Library.DayPage
   alias Oneiroi.Brain.Library.Letters
-  alias Oneiroi.Brain.Tools.Delivery
-  alias Oneiroi.Brain.Tools.Page
-  alias Oneiroi.Brain.Tools.ReachCapture
-  alias Oneiroi.Brain.Tools.ReadAccess
-  alias Oneiroi.Brain.Tools.Spec
-  alias Oneiroi.Brain.Tools.Uses
+  alias Oneiroi.Brain.Toolkit.Delivery
+  alias Oneiroi.Brain.Toolkit.Page
+  alias Oneiroi.Brain.Toolkit.ReachCapture
+  alias Oneiroi.Brain.Toolkit.ReadAccess
+  alias Oneiroi.Brain.Toolkit.Spec
+  alias Oneiroi.Brain.Toolkit.Uses
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
@@ -21,8 +21,8 @@ defmodule Oneiroi.Brain.Library.Library do
   alias Oneiroi.Seshat.Citations
   alias Oneiroi.Seshat.Library.Documents
 
-  import Oneiroi.Brain.Tools.Args
-  import Oneiroi.Brain.Tools.Common
+  import Oneiroi.Brain.Toolkit.Args
+  import Oneiroi.Brain.Toolkit.Common
 
   @turn_ref ~r/(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{16}(?![A-Za-z0-9_-])/
 

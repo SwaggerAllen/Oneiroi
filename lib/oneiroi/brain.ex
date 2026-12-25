@@ -48,14 +48,10 @@ defmodule Oneiroi.Brain do
     ],
     exports: [
       Error,
-      Creation,
-      Live,
-      Progress,
       Turn,
       Tools,
       Turn.Session,
       Turn.Compaction,
-      Turn.Drafting,
       Turn.FixtureRun,
       Turn.DevSeed,
       Tools.SurfaceKind,
@@ -74,12 +70,13 @@ defmodule Oneiroi.Brain do
   alias Oneiroi.Brain.NeedsYou.Retry
   alias Oneiroi.Brain.NeedsYou.WaitingOnHer
   alias Oneiroi.Brain.Plugins.PluginConsent
-  alias Oneiroi.Brain.Progress
+  alias Oneiroi.Brain.Live
   alias Oneiroi.Brain.Queue.HouseCopy
   alias Oneiroi.Brain.Queue.HouseQueue
   alias Oneiroi.Brain.Queue.Pulls
   alias Oneiroi.Brain.Queue.QueueDocs
   alias Oneiroi.Brain.Queue.QueueHeads
+  alias Oneiroi.Brain.Runner
   alias Oneiroi.Brain.Runner.Service, as: RunnerService
   alias Oneiroi.Brain.Succession.SuccessionWake
   alias Oneiroi.Brain.Tools
@@ -88,10 +85,10 @@ defmodule Oneiroi.Brain do
   alias Oneiroi.Brain.Turn
   alias Oneiroi.Brain.Turn.Adapter
   alias Oneiroi.Brain.Turn.Checkin
-  alias Oneiroi.Brain.Turn.Drafting
   alias Oneiroi.Brain.Turn.Preview
   alias Oneiroi.Brain.Turn.Session
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Subsystem.Registry
 
   # The code port (seshat#147): a code citation's file read through the
   # pull requests' port, this system's own repository access.
@@ -100,329 +97,52 @@ defmodule Oneiroi.Brain do
   @impl Oneiroi.Component
   def licensing, do: [distribution: :service, license: "AGPL-3.0-or-later"]
 
+  # What every subsystem declares (apsu#93), gathered from their facades
+  # once and kept: the facades do not change while the node runs.
   @impl Oneiroi.Component
-  def feature_flags, do: [:brain_pulls_off]
-
-  # The platform's pull requests, read for the resident (brain#71): its
-  # own code under review, so nothing of hers crosses.
-  @impl Oneiroi.Component
-  def externals do
-    [
-      {:github_pulls,
-       adapter: Oneiroi.Brain.Queue.Pulls.GitHub,
-       fake: Oneiroi.Brain.Queue.Pulls.Fake,
-       kill_switch: :brain_pulls_off,
-       classification: :operational}
-    ]
-  end
+  def feature_flags, do: declared(:feature_flags)
 
   @impl Oneiroi.Component
-  def config do
-    [
-      {:resident_private_memory_enabled, "BRAIN_RESIDENT_PRIVATE_MEMORY_ENABLED",
-       cast: &__MODULE__.cast_on_off/1,
-       default: "off",
-       usage: "disabled agreement gate for protected local recall"},
-      {:resident_private_memory_lines, "BRAIN_RESIDENT_PRIVATE_MEMORY_LINES",
-       cast: :integer,
-       tag: :bound,
-       default: "2",
-       usage: "maximum protected lines inside the context ceiling"},
-      {:resident_private_memory_tokens, "BRAIN_RESIDENT_PRIVATE_MEMORY_TOKENS",
-       cast: :integer,
-       tag: :bound,
-       default: "300",
-       usage: "maximum estimated tokens inside remaining context"},
-      {:chat_model, "BRAIN_CHAT_MODEL",
-       default: "openai/gpt-4o-mini",
-       usage:
-         "the chat model until the witness's pin arrives with regression (spec §6.4): a placeholder chosen for being cheap and widely served, not measured"},
-      {:draft_model, "BRAIN_DRAFT_MODEL",
-       default: "z-ai/glm-5.3",
-       usage:
-         "the model that drafts in the creation flow: the prompt path, Write it with me and suggested trials (agathos-daimon#42); big enough to write a person, cheap enough to start one"},
-      {:transcript_messages, "BRAIN_TRANSCRIPT_MESSAGES",
-       cast: :integer,
-       default: "40",
-       tag: :bound,
-       usage:
-         "how many of the session's messages since its compaction a turn is shown as its live transcript; a bound"},
-      {:compact_after_messages, "BRAIN_COMPACT_AFTER_MESSAGES",
-       cast: :integer,
-       default: "80",
-       tag: :bound,
-       usage:
-         "how many messages a session gathers since its last compaction before a turn opens by compacting it (spec §5); twice the live window, a guess until a model's context is measured against real sessions"},
-      {:batch_messages, "BRAIN_BATCH_MESSAGES",
-       cast: :integer,
-       default: "4",
-       tag: :bound,
-       usage:
-         "how many of the witness's messages that queued while a turn ran the next turn takes together (brain#66), each with a turn's tool rounds; the rest wait for the turn after, so a batch never has fewer rounds a message than separate turns, and a guess"},
-      {:timeline_lines, "BRAIN_TIMELINE_LINES",
-       cast: :integer,
-       default: "12",
-       tag: :bound,
-       usage:
-         "how many lines each layer of the timeline shows (brain#67): today's journal rows, the last 30 days' weighed moments, and her life so far past her pins, which always show; the newest kept, a guess"},
-      {:plugin_catalog, "BRAIN_PLUGIN_CATALOG",
-       default: "",
-       usage:
-         "the folder of the installable plugins' catalog (brain#68), each a folder with plugin.json and files/; empty, the release's priv/plugins"},
-      {:tool_gate_malformed_margin_points, "BRAIN_TOOL_GATE_MALFORMED_MARGIN_POINTS",
-       cast: :integer,
-       default: "2",
-       tag: :bound,
-       usage:
-         "the most the tool-family release gate may add to malformed calls, in percentage points (brain#197)"},
-      {:co_use_min_share_percent, "BRAIN_CO_USE_MIN_SHARE_PERCENT",
-       cast: :integer,
-       default: "20",
-       tag: :bound,
-       usage: "minimum pooled pair share in percent for proposing a selection (brain#195)"},
-      {:co_use_min_pair_turns, "BRAIN_CO_USE_MIN_PAIR_TURNS",
-       cast: :integer,
-       default: "3",
-       tag: :bound,
-       usage: "minimum pooled pair turns for proposing a selection (brain#195)"},
-      {:co_use_decline_quiet_days, "BRAIN_CO_USE_DECLINE_QUIET_DAYS",
-       cast: :integer,
-       default: "30",
-       tag: :bound,
-       usage: "days a declined pair stays quiet before a new qualification (brain#195)"},
-      {:co_use_retention_weeks, "BRAIN_CO_USE_RETENTION_WEEKS",
-       cast: :integer,
-       default: "8",
-       tag: :bound,
-       usage: "rolling ISO weeks of private co-use rows, including the current week (brain#195)"},
-      {:oracle_tool_rounds, "BRAIN_ORACLE_TOOL_ROUNDS",
-       cast: :integer,
-       default: "24",
-       tag: :bound,
-       usage:
-         "how many rounds of tool calls the oracle may make before it is asked for its answer from what it has read (brain#50); three times a turn's, since the oracle exists for the long reads, and a guess"},
-      {:tool_rounds, "BRAIN_TOOL_ROUNDS",
-       cast: :integer,
-       default: "8",
-       tag: :bound,
-       usage:
-         "how many rounds of tool calls one turn may make before the model's last words stand as the reply, or, when it wrote none, it is asked once more with no tool callable (brain#50); a bound against a model that loops"},
-      {:tool_rounds_max, "BRAIN_TOOL_ROUNDS_MAX",
-       cast: :integer,
-       default: "24",
-       tag: :bound,
-       usage:
-         "the most tool rounds a turn may extend itself to with rounds_extend (brain#99), once a turn; the oracle's own number, and the anti-loop wall a looping turn meets after its one extension; a guess"},
-      {:context_tokens, "BRAIN_CONTEXT_TOKENS",
-       cast: :integer,
-       default: "128000",
-       tag: :bound,
-       usage:
-         "the model window the capacity alarm (spec §5, P9) measures the always-loaded prefix against, in tokens estimated at four bytes each; a bound, the smallest window among the models the platform expects, not measured per model"},
-      {:capacity_alarm_percent, "BRAIN_CAPACITY_ALARM_PERCENT",
-       cast: :integer,
-       default: "90",
-       tag: :bound,
-       usage:
-         "the share of the window at which the prefix is flagged on the turn (spec §5, P9): a bound from the proposal, not measured"},
-      {:library_read_chars, "BRAIN_LIBRARY_READ_CHARS",
-       cast: :integer,
-       default: "12000",
-       tag: :bound,
-       usage:
-         "how many characters of a document one library_read answers before it says where the next page starts (brain#43): about 3,000 tokens at four bytes a token, a guess at what one read may take of a turn's context, not measured"},
-      {:tool_use_daily_retention_days, "BRAIN_TOOL_USE_DAILY_RETENTION_DAYS",
-       cast: :integer,
-       default: "180",
-       tag: :bound,
-       usage: "UTC days of tool-use counts retained before folding them into months (brain#211)"},
-      {:tool_result_chars, "BRAIN_TOOL_RESULT_CHARS",
-       cast: :integer,
-       default: "16000",
-       tag: :bound,
-       usage:
-         "the most characters any one tool call answers, wherever it runs (a turn, compaction, MCP): past it a read answers a page at a time, each page naming the call that reads on (brain#139), and a pager keeps its pages within it; about 4,000 tokens, room for a library page; a bound, not measured. Unbounded, one search answered 2.4M characters and a turn asked a model for 1.9M tokens (2026-11-03)"},
-      {:history_tool_chars, "BRAIN_HISTORY_TOOL_CHARS",
-       cast: :integer,
-       default: "2000",
-       tag: :bound,
-       usage:
-         "how many characters of a past tool answer a replayed transcript carries: the call and the head of its answer, enough to know what was looked at; the model can call again for the rest. A bound, not measured"},
-      {:compaction, "BRAIN_COMPACTION",
-       cast: &__MODULE__.cast_on_off/1,
-       default: "off",
-       usage:
-         "whether a conversation that outgrows its window is compacted into a summary (on) or truncated (off, brain#60): off, the turn reads the last BRAIN_TRANSCRIPT_MESSAGES messages whole with a line saying how many came before and that transcript_read pages back through them, and no summary is written or shown. Off since 2026-11-06, the witness's call: compaction's summaries were part of the month's corruption"},
-      {:history_stamps, "BRAIN_HISTORY_STAMPS",
-       cast: &__MODULE__.cast_on_off/1,
-       default: "off",
-       usage:
-         "whether each message of the transcript the resident is shown carries when it was said, inline at its head (brain#58, #59): on or off. Off since 2026-11-06: within an hour of it going on, her model began opening replies with mangled stamps and two turns degenerated into hundreds of lines, stamp fragments through them; on again only by a deliberate choice"},
-      {:oracle_batch, "BRAIN_ORACLE_BATCH",
-       cast: :integer,
-       default: "5",
-       tag: :bound,
-       usage:
-         "how many questions one oracle dispatch may carry (brain#49), each its own parallel read; a guess at a batch worth its spend"},
-      {:oracle_chunk_chars, "BRAIN_ORACLE_CHUNK_CHARS",
-       cast: :integer,
-       default: "40000",
-       tag: :bound,
-       usage:
-         "how many characters of the named sources the oracle reads at once (about 10,000 tokens); past it, the sources are read in parts of this size first and their notes given to the answer; a guess"},
-      {:oracle_max_chunks, "BRAIN_ORACLE_MAX_CHUNKS",
-       cast: :integer,
-       default: "60",
-       tag: :bound,
-       usage:
-         "how many parts of one source the oracle reads for one question, each a call carrying her prefix; past it the rest are named as unread; a bound on one question's spend, a guess"},
-      {:source_dir, "BRAIN_SOURCE_DIR",
-       default: ".",
-       usage:
-         "where the platform's own source is, for the resident to read the code running her (brain#46): the image copies it to /app/source and sets this; a checkout's root otherwise"},
-      {:pulls_client, "BRAIN_PULLS_CLIENT",
-       cast: &__MODULE__.cast_pulls_client/1,
-       default: "github",
-       usage:
-         "which pull requests port answers the resident's pr_meta and pr_diffs (brain#71): github in every real build, fake in test (conventions §9)"},
-      {:pulls_repo, "BRAIN_PULLS_REPO",
-       default: "SwaggerAllen/Oneiroi",
-       usage:
-         "the repository whose pull requests the resident reads (brain#71), as owner/name: the platform's own"},
-      {:github_token, "BRAIN_GITHUB_TOKEN",
-       secret: true,
-       required: false,
-       usage:
-         "a GitHub token for reading pull requests (brain#71), for a higher rate limit than anonymous reads, and what a read falls back to when GitHub refuses the witness's own (brain#168); read-only scope is enough, and the platform's public repository needs none"},
-      {:pulls_diff_chars, "BRAIN_PULLS_DIFF_CHARS",
-       cast: :integer,
-       default: "20000",
-       tag: :bound,
-       usage:
-         "how much of one file's diff one pr_diffs read, or of a pull request's meta one pr_meta read, returns before saying how to read on (brain#71, brain#168); a bound on one read's share of a turn, a guess"},
-      {:runner_lease_seconds, "BRAIN_RUNNER_LEASE_SECONDS",
-       cast: :integer,
-       default: "120",
-       tag: :bound,
-       usage:
-         "how long a runner holds a turn it leased before the turn goes back to the queue (brain#157), unless a start, a status or a heartbeat naming it extends it; two heartbeats' worth and more, a guess"},
-      {:runner_lapses, "BRAIN_RUNNER_LAPSES",
-       cast: :integer,
-       default: "3",
-       tag: :bound,
-       usage:
-         "how many times a turn's lease may lapse (or its run crash) before the turn fails rather than going back to the queue (brain#157); a guess"},
-      {:runner_wait_seconds, "BRAIN_RUNNER_WAIT_SECONDS",
-       cast: :integer,
-       default: "25",
-       tag: :bound,
-       usage:
-         "the longest one runner poll for her next turn waits before answering none (brain#156), under common proxies' idle timeouts; a bound"},
-      {:runner_heartbeat_seconds, "BRAIN_RUNNER_HEARTBEAT_SECONDS",
-       cast: :integer,
-       default: "30",
-       tag: :bound,
-       usage:
-         "how often a runner is asked to say it is alive (brain#158, `RunnerAlive.every_seconds`); a guess"},
-      {:runner_silence_seconds, "BRAIN_RUNNER_SILENCE_SECONDS",
-       cast: :integer,
-       default: "90",
-       tag: :bound,
-       usage:
-         "how long a runner may go unheard before it counts as offline (brain#158): three heartbeats; a bound"},
-      {:runner_limit_seconds, "BRAIN_RUNNER_LIMIT_SECONDS",
-       cast: :integer,
-       default: "900",
-       tag: :bound,
-       usage:
-         "how long a rate limit a runner reports without a reset time holds her turns (brain#158); a guess"},
-      {:runner_slots_max, "BRAIN_RUNNER_SLOTS_MAX",
-       cast: :integer,
-       default: "4",
-       tag: :bound,
-       usage:
-         "the most of one resident's turns her runner runs at once (brain#171, #173), whatever her work line's places: the slots her runner is told, and the leases the board gives one adapter, are her places and one more for her chat, never above this; a bound on one witness's machine and subscription, a guess"},
-      {:runner_sweep_ms, "BRAIN_RUNNER_SWEEP_MS",
-       cast: :integer,
-       default: "5000",
-       tag: :bound,
-       usage:
-         "how often the runner's board lapses leases past their time and falls back what her setting says to (brain#157, #158); 0 turns the sweep off, as the suite does, which sweeps by hand"},
-      {:turn_timeout_ms, "BRAIN_TURN_TIMEOUT_MS",
-       cast: :integer,
-       default: "300000",
-       tag: :bound,
-       usage:
-         "how long a caller waits on a session process for a turn before giving up; a bound above the port's own timeout. Five minutes (the witness, 2026-11-08): a work turn that wrote a whole design doc ran 3 min 22 s and the old 3 minutes orphaned its run"}
-    ]
-  end
+  def externals, do: declared(:externals)
 
   @impl Oneiroi.Component
-  defdelegate errors, to: Oneiroi.Brain.Errors, as: :all
+  def config, do: declared(:config)
 
   @impl Oneiroi.Component
-  def processes,
-    do: [
-      {:brain_registry, :local},
-      {:brain_sessions, :local},
-      {:brain_turns, :local},
-      {:brain_runner_board, :local},
-      {:brain_needs_you_watchers, :local},
-      {:brain_needs_you_live, :local},
-      {:brain_progress, :local}
-    ]
-
-  # The oracle's reads (brain#49): on demand, no cron. The needs-you
-  # push (brain#77): each minute, as the schedule's tick is.
-  @impl Oneiroi.Component
-  def oban_queues,
-    do: [
-      {:brain_oracle, []},
-      {:brain_tool_use, cron: [{"0 0 * * *", Oneiroi.Brain.Tools.ToolUseWorker}]},
-      {:brain_surface, cron: [{"0 0 * * *", Oneiroi.Brain.Tools.SurfacePruneWorker}]},
-      # A forward out of a sealed mail wake (kumbukumbu#98).
-      {:brain_forward, []},
-      {:brain_needs_you, cron: [{"* * * * *", Oneiroi.Brain.NeedsYou.NeedsYouPushWorker}]},
-      # A PR review settled by its merge on GitHub (sunna#118).
-      {:brain_merge_watch, cron: [{"* * * * *", Oneiroi.Brain.Queue.MergeWatchWorker}]},
-      # A task's pull request merged into staging once its gate holds
-      # (sunna#182, brain#169), and the release pull request kept open
-      # (brain#170): asked after decisions, and on the slow tick.
-      {:brain_auto_merge, []},
-      # The merge pass (sunna#199, brain#175): one household at a time,
-      # triggered, and its retries of an uncomputed mergeability.
-      {:brain_merge_pass, []},
-      {:brain_auto_merge_tick, cron: [{"* * * * *", Oneiroi.Brain.Queue.AutoMergeTickWorker}]},
-      # The record chunks (kumbukumbu#246), one resident's bounded pass at a time.
-      {:brain_record_chunks,
-       concurrency: 1, cron: [{"*/10 * * * *", Oneiroi.Brain.Plugins.RecordChunkWorker}]}
-    ]
+  def errors, do: declared(:errors)
 
   @impl Oneiroi.Component
-  def pubsub_topics, do: [:session, :needs_you, :runner]
+  def processes, do: declared(:processes)
 
-  # A turn, timed by the span collector (apsu#26).
   @impl Oneiroi.Component
-  def telemetry_events, do: [[:oneiroi, :brain, :turn]]
+  def oban_queues, do: declared(:oban_queues)
 
+  @impl Oneiroi.Component
+  def pubsub_topics, do: declared(:pubsub_topics)
+
+  @impl Oneiroi.Component
+  def telemetry_events, do: declared(:telemetry_events)
+
+  # The supervisor starts children in this order, and order is
+  # behaviour: each subsystem's own children in its own order, the
+  # subsystems in the order they always started.
   @impl Oneiroi.Component
   def children do
-    [
-      {Registry, keys: :unique, name: :brain_registry},
-      {DynamicSupervisor, name: :brain_sessions, strategy: :one_for_one},
-      # The turns a session runs off its own process (brain#45).
-      {Task.Supervisor, name: :brain_turns},
-      # The turns waiting for a runner, and its presence (brain#157).
-      Oneiroi.Brain.Runner.Board,
-      # The bell pushed (brain#94): who watches it, and the process that
-      # computes it once a burst of notices for them.
-      {Registry, keys: :duplicate, name: :brain_needs_you_watchers},
-      Oneiroi.Brain.NeedsYou.Live,
-      # Where each running turn is (brain#119), receipts only.
-      Oneiroi.Brain.Progress,
-      # The button to Lily (gaia#20): each platform report a letter.
-      Oneiroi.Brain.Tools.Triage
-    ]
+    for facade <- [Turn, Runner, NeedsYou, Live, Tools], child <- facade.children(), do: child
+  end
+
+  defp declared(registry) do
+    key = {__MODULE__, registry}
+
+    case :persistent_term.get(key, nil) do
+      nil ->
+        entries = for {_facade, entry} <- Registry.registry(__MODULE__, registry), do: entry
+        :persistent_term.put(key, entries)
+        entries
+
+      entries ->
+        entries
+    end
   end
 
   @doc "A turn's tool calls in order as a reader may list them (kumbukumbu#258)."
@@ -455,7 +175,7 @@ defmodule Oneiroi.Brain do
   @doc "Where a conversation's running turn is (brain#119): the turn, when it started, what it is doing and since when, its rounds and tool calls; nil when none was seen. Never words."
   @spec progress(String.t(), String.t() | nil) :: map() | nil
   defexport(progress(resident_id, session_key),
-    do: Progress.of(resident_id, session_key)
+    do: Live.progress(resident_id, session_key)
   )
 
   @doc "Free time remembered (brain#53): the latest runs, newest first, with the conversation each ran in, its turns, and the receipts of what it made."
@@ -902,9 +622,9 @@ defmodule Oneiroi.Brain do
 
   @doc "Drafts an identity file from the witness's prompt under the drafting purpose; returned, not written."
   @spec draft(String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
-          {:ok, Oneiroi.Brain.Turn.Drafting.draft()} | {:error, term()}
+          {:ok, map()} | {:error, term()}
   defexport(draft(resident_id, file, prompt, actor),
-    do: Drafting.draft(resident_id, file, prompt, actor)
+    do: Creation.draft(resident_id, file, prompt, actor)
   )
 
   @doc "The generator (agathos-daimon#39): a draft of every gift's file from the witness's prompt, under drafting; returned, not written."
@@ -927,18 +647,6 @@ defmodule Oneiroi.Brain do
   defexport(read_gift(resident_id, file, content, actor),
     do: Creation.read(resident_id, file, content, actor)
   )
-
-  @doc false
-  def cast_on_off("on"), do: {:ok, true}
-  def cast_on_off("off"), do: {:ok, false}
-  # oneiroi:allow error_site: a config cast's contract is Oneiroi.Config's {:error, message}
-  def cast_on_off(other), do: {:error, "is #{inspect(other)}, expected on or off"}
-
-  @doc false
-  def cast_pulls_client("github"), do: {:ok, :"Elixir.Oneiroi.Brain.Queue.Pulls.GitHub"}
-  def cast_pulls_client("fake"), do: {:ok, :"Elixir.Oneiroi.Brain.Queue.Pulls.Fake"}
-  # oneiroi:allow error_site: a config cast's contract is Oneiroi.Config's {:error, message}
-  def cast_pulls_client(other), do: {:error, "is #{inspect(other)}, expected github or fake"}
 
   @doc "The reacts' vocabulary, `[{emoji, meaning}]`, from REACTIONS.md or the seed (kumbukumbu#56, brain#73)."
   @spec react_vocabulary(String.t()) :: [{String.t(), String.t()}]

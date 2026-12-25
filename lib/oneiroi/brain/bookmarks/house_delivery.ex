@@ -1,6 +1,6 @@
 defmodule Oneiroi.Brain.Bookmarks.HouseDelivery do
   @moduledoc "Attach facts and ledger inputs only to authorized, delivered house words."
-  alias Oneiroi.Brain.Tools.Delivery
+  alias Oneiroi.Brain.Toolkit.Delivery
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
 

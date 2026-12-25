@@ -1,4 +1,4 @@
-defmodule Oneiroi.Brain.Tools.ReadAccess do
+defmodule Oneiroi.Brain.Toolkit.ReadAccess do
   @moduledoc """
   Deliberate reads can cross rooms but never seals or audience limits
   (janus#151). In her own dyad her deliberate reads are whole, as they

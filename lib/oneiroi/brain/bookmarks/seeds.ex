@@ -8,13 +8,13 @@ defmodule Oneiroi.Brain.Bookmarks.Seeds do
   """
 
   alias Oneiroi.Brain.Error
-  alias Oneiroi.Brain.Tools.Delivery
-  alias Oneiroi.Brain.Tools.Spec
+  alias Oneiroi.Brain.Toolkit.Delivery
+  alias Oneiroi.Brain.Toolkit.Spec
   alias Oneiroi.Ethos
   alias Oneiroi.Eunomia
 
-  import Oneiroi.Brain.Tools.Args
-  import Oneiroi.Brain.Tools.Common
+  import Oneiroi.Brain.Toolkit.Args
+  import Oneiroi.Brain.Toolkit.Common
 
   @doc "The specs of its tools (brain#136)."
   @spec specs() :: [Spec.t()]

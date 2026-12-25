@@ -5,12 +5,12 @@ defmodule Oneiroi.Brain.Bookmarks.MemoryReports do
   and her answers to his proposals.
   """
 
-  alias Oneiroi.Brain.Tools.ReachCapture
-  alias Oneiroi.Brain.Tools.Spec
+  alias Oneiroi.Brain.Toolkit.ReachCapture
+  alias Oneiroi.Brain.Toolkit.Spec
   alias Oneiroi.Seshat
 
-  import Oneiroi.Brain.Tools.Args
-  import Oneiroi.Brain.Tools.Common
+  import Oneiroi.Brain.Toolkit.Args
+  import Oneiroi.Brain.Toolkit.Common
 
   @doc "The specs of its tools (brain#136)."
   @spec specs() :: [Spec.t()]

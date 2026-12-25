@@ -118,7 +118,7 @@ defmodule Oneiroi.Seshat.HouseholdReadPagesTest do
             resident: ctx.lily.actor
           })
 
-        assert String.starts_with?(said, Tools.Structure.opening())
+        assert String.starts_with?(said, Oneiroi.Brain.Toolkit.Structure.opening())
         assert said =~ "at least one of path and changes"
         refute said =~ "household's shelf (CONTRACT.md"
       end

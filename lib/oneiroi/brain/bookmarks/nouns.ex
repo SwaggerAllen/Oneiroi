@@ -1,9 +1,9 @@
 defmodule Oneiroi.Brain.Bookmarks.Nouns do
   @moduledoc "Her noun documents, with the same per-part reach for a search and a read."
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.Tools.{Args, Spec}
-  alias Oneiroi.Brain.Tools.Delivery
-  alias Oneiroi.Brain.Tools.Uses
+  alias Oneiroi.Brain.Toolkit.{Args, Spec}
+  alias Oneiroi.Brain.Toolkit.Delivery
+  alias Oneiroi.Brain.Toolkit.Uses
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat.Library.NounBook
   alias Oneiroi.Seshat.Library.Nouns

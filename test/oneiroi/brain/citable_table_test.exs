@@ -8,8 +8,8 @@ defmodule Oneiroi.Brain.CitableTableTest do
   use ExUnit.Case, async: true
 
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.Tools.Action
-  alias Oneiroi.Brain.Tools.Citable
+  alias Oneiroi.Brain.Toolkit.Action
+  alias Oneiroi.Brain.Toolkit.Citable
 
   defp spec(%{key: key}), do: Tools.spec(key)
 

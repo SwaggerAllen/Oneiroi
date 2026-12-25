@@ -13,7 +13,7 @@ defmodule Oneiroi.Brain.TrialTest do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.PubSub
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.Tools.Action
+  alias Oneiroi.Brain.Toolkit.Action
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba

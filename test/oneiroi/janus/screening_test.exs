@@ -15,7 +15,7 @@ defmodule Oneiroi.Janus.ScreeningTest do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.Tools.Structure
+  alias Oneiroi.Brain.Toolkit.Structure
   alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus
   alias Oneiroi.Janus.Preparation.C0

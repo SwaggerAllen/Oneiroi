@@ -267,7 +267,7 @@ defmodule OneiroiWeb.MCPController do
         "No turn is open: report turn-start first, then call this."
       else
         # What the call did with retrieval's targets is recorded against
-        # the turn it landed on (`Oneiroi.Brain.Tools.Uses`), read off the tool's
+        # the turn it landed on (`Oneiroi.Brain.Toolkit.Uses`), read off the tool's
         # own answer before the note on where it landed is added.
         {output, _turn} = Tools.execute(name, encoded, turn, uses: :record, call_id: turn.call_id)
 

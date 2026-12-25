@@ -9,6 +9,8 @@ defmodule Oneiroi.Brain.Plugins do
   """
   use Boundary,
     deps: [
+      Oneiroi.Brain.Error,
+      Oneiroi.Brain.Toolkit,
       Oneiroi.Brain,
       Oneiroi.Brain.Bookmarks,
       Oneiroi.Brain.Library,
@@ -33,6 +35,67 @@ defmodule Oneiroi.Brain.Plugins do
       RecordChunkWorker,
       Timeline
     ]
+
+  use Oneiroi.Subsystem, system: :brain, slug: :plugins
+
+  # What this subsystem declares to the system's registries (apsu#93),
+  # gathered by Oneiroi.Brain's own callbacks.
+
+  @doc false
+  def config,
+    do: [
+      {:resident_private_memory_enabled, "BRAIN_RESIDENT_PRIVATE_MEMORY_ENABLED",
+       cast: &on_off/1,
+       default: "off",
+       usage: "disabled agreement gate for protected local recall"},
+      {:resident_private_memory_lines, "BRAIN_RESIDENT_PRIVATE_MEMORY_LINES",
+       cast: :integer,
+       tag: :bound,
+       default: "2",
+       usage: "maximum protected lines inside the context ceiling"},
+      {:resident_private_memory_tokens, "BRAIN_RESIDENT_PRIVATE_MEMORY_TOKENS",
+       cast: :integer,
+       tag: :bound,
+       default: "300",
+       usage: "maximum estimated tokens inside remaining context"},
+      {:timeline_lines, "BRAIN_TIMELINE_LINES",
+       cast: :integer,
+       default: "12",
+       tag: :bound,
+       usage:
+         "how many lines each layer of the timeline shows (brain#67): today's journal rows, the last 30 days' weighed moments, and her life so far past her pins, which always show; the newest kept, a guess"},
+      {:plugin_catalog, "BRAIN_PLUGIN_CATALOG",
+       default: "",
+       usage:
+         "the folder of the installable plugins' catalog (brain#68), each a folder with plugin.json and files/; empty, the release's priv/plugins"}
+    ]
+
+  @doc false
+  def errors,
+    do: [
+      {:brain_no_such_plugin, "no plugin in the catalog has that key",
+       remedy: "plugin_list names every plugin and its key"}
+    ]
+
+  @doc false
+  def oban_queues,
+    do: [
+      # The record chunks (kumbukumbu#246), one resident's bounded pass at a time.
+      {:brain_record_chunks,
+       concurrency: 1, cron: [{"*/10 * * * *", Oneiroi.Brain.Plugins.RecordChunkWorker}]}
+    ]
+
+  @doc false
+  def tool_families,
+    do: [
+      {Oneiroi.Brain.Plugins.Plugins, 13},
+      {Oneiroi.Brain.Plugins.Contract, 14}
+    ]
+
+  defp on_off("on"), do: {:ok, true}
+  defp on_off("off"), do: {:ok, false}
+  # oneiroi:allow error_site: a config cast's contract is Oneiroi.Config's {:error, message}
+  defp on_off(other), do: {:error, "is #{inspect(other)}, expected on or off"}
 
   alias Oneiroi.Brain.Plugins
   alias Oneiroi.Brain.Plugins.PluginCatalog

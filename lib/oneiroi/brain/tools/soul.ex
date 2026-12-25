@@ -7,12 +7,12 @@ defmodule Oneiroi.Brain.Tools.Soul do
 
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.Tools.Spec
+  alias Oneiroi.Brain.Toolkit.Spec
   alias Oneiroi.Ethos
   alias Oneiroi.Seshat
 
-  import Oneiroi.Brain.Tools.Args
-  import Oneiroi.Brain.Tools.Common
+  import Oneiroi.Brain.Toolkit.Args
+  import Oneiroi.Brain.Toolkit.Common
 
   @doc "The specs of its tools (brain#136)."
   @spec specs() :: [Spec.t()]

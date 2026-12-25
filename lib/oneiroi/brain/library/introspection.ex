@@ -19,7 +19,7 @@ defmodule Oneiroi.Brain.Library.Introspection do
   """
 
   alias Oneiroi.Brain.Error
-  alias Oneiroi.Brain.Tools.Page
+  alias Oneiroi.Brain.Toolkit.Page
   alias Oneiroi.Config
   alias Oneiroi.SimaQian
 

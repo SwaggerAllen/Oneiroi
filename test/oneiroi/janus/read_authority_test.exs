@@ -15,7 +15,7 @@ defmodule Oneiroi.Janus.ReadAuthorityTest do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.Tools.Action
+  alias Oneiroi.Brain.Toolkit.Action
   alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus
   alias Oneiroi.Janus.Screening.Worker, as: ScreeningWorker

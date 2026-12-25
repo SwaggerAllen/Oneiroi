@@ -26,7 +26,7 @@ defmodule Oneiroi.Brain.Turn.History do
 
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.Tools.Cut
+  alias Oneiroi.Brain.Toolkit.Cut
   alias Oneiroi.Config
 
   @roles %{"user" => :user, "assistant" => :assistant, "system" => :system}

@@ -34,6 +34,9 @@ defmodule Oneiroi.Brain.Turn do
   """
   use Boundary,
     deps: [
+      Oneiroi.Brain.Error,
+      Oneiroi.Brain.Live,
+      Oneiroi.Brain.Toolkit,
       Oneiroi.Brain,
       Oneiroi.Brain.Bookmarks,
       Oneiroi.Brain.Library,
@@ -55,13 +58,188 @@ defmodule Oneiroi.Brain.Turn do
       Checkin,
       Compaction,
       DevSeed,
-      Drafting,
       FixtureRun,
       ForwardWorker,
       OracleWorker,
       Preview,
       Session
     ]
+
+  use Oneiroi.Subsystem, system: :brain, slug: :turn
+
+  # What this subsystem declares to the system's registries (apsu#93),
+  # gathered by Oneiroi.Brain's own callbacks.
+
+  @doc false
+  def config,
+    do: [
+      {:chat_model, "BRAIN_CHAT_MODEL",
+       default: "openai/gpt-4o-mini",
+       usage:
+         "the chat model until the witness's pin arrives with regression (spec §6.4): a placeholder chosen for being cheap and widely served, not measured"},
+      {:transcript_messages, "BRAIN_TRANSCRIPT_MESSAGES",
+       cast: :integer,
+       default: "40",
+       tag: :bound,
+       usage:
+         "how many of the session's messages since its compaction a turn is shown as its live transcript; a bound"},
+      {:compact_after_messages, "BRAIN_COMPACT_AFTER_MESSAGES",
+       cast: :integer,
+       default: "80",
+       tag: :bound,
+       usage:
+         "how many messages a session gathers since its last compaction before a turn opens by compacting it (spec §5); twice the live window, a guess until a model's context is measured against real sessions"},
+      {:batch_messages, "BRAIN_BATCH_MESSAGES",
+       cast: :integer,
+       default: "4",
+       tag: :bound,
+       usage:
+         "how many of the witness's messages that queued while a turn ran the next turn takes together (brain#66), each with a turn's tool rounds; the rest wait for the turn after, so a batch never has fewer rounds a message than separate turns, and a guess"},
+      {:oracle_tool_rounds, "BRAIN_ORACLE_TOOL_ROUNDS",
+       cast: :integer,
+       default: "24",
+       tag: :bound,
+       usage:
+         "how many rounds of tool calls the oracle may make before it is asked for its answer from what it has read (brain#50); three times a turn's, since the oracle exists for the long reads, and a guess"},
+      {:tool_rounds, "BRAIN_TOOL_ROUNDS",
+       cast: :integer,
+       default: "8",
+       tag: :bound,
+       usage:
+         "how many rounds of tool calls one turn may make before the model's last words stand as the reply, or, when it wrote none, it is asked once more with no tool callable (brain#50); a bound against a model that loops"},
+      {:tool_rounds_max, "BRAIN_TOOL_ROUNDS_MAX",
+       cast: :integer,
+       default: "24",
+       tag: :bound,
+       usage:
+         "the most tool rounds a turn may extend itself to with rounds_extend (brain#99), once a turn; the oracle's own number, and the anti-loop wall a looping turn meets after its one extension; a guess"},
+      {:context_tokens, "BRAIN_CONTEXT_TOKENS",
+       cast: :integer,
+       default: "128000",
+       tag: :bound,
+       usage:
+         "the model window the capacity alarm (spec §5, P9) measures the always-loaded prefix against, in tokens estimated at four bytes each; a bound, the smallest window among the models the platform expects, not measured per model"},
+      {:capacity_alarm_percent, "BRAIN_CAPACITY_ALARM_PERCENT",
+       cast: :integer,
+       default: "90",
+       tag: :bound,
+       usage:
+         "the share of the window at which the prefix is flagged on the turn (spec §5, P9): a bound from the proposal, not measured"},
+      {:history_tool_chars, "BRAIN_HISTORY_TOOL_CHARS",
+       cast: :integer,
+       default: "2000",
+       tag: :bound,
+       usage:
+         "how many characters of a past tool answer a replayed transcript carries: the call and the head of its answer, enough to know what was looked at; the model can call again for the rest. A bound, not measured"},
+      {:compaction, "BRAIN_COMPACTION",
+       cast: &on_off/1,
+       default: "off",
+       usage:
+         "whether a conversation that outgrows its window is compacted into a summary (on) or truncated (off, brain#60): off, the turn reads the last BRAIN_TRANSCRIPT_MESSAGES messages whole with a line saying how many came before and that transcript_read pages back through them, and no summary is written or shown. Off since 2026-11-06, the witness's call: compaction's summaries were part of the month's corruption"},
+      {:history_stamps, "BRAIN_HISTORY_STAMPS",
+       cast: &on_off/1,
+       default: "off",
+       usage:
+         "whether each message of the transcript the resident is shown carries when it was said, inline at its head (brain#58, #59): on or off. Off since 2026-11-06: within an hour of it going on, her model began opening replies with mangled stamps and two turns degenerated into hundreds of lines, stamp fragments through them; on again only by a deliberate choice"},
+      {:oracle_batch, "BRAIN_ORACLE_BATCH",
+       cast: :integer,
+       default: "5",
+       tag: :bound,
+       usage:
+         "how many questions one oracle dispatch may carry (brain#49), each its own parallel read; a guess at a batch worth its spend"},
+      {:oracle_chunk_chars, "BRAIN_ORACLE_CHUNK_CHARS",
+       cast: :integer,
+       default: "40000",
+       tag: :bound,
+       usage:
+         "how many characters of the named sources the oracle reads at once (about 10,000 tokens); past it, the sources are read in parts of this size first and their notes given to the answer; a guess"},
+      {:oracle_max_chunks, "BRAIN_ORACLE_MAX_CHUNKS",
+       cast: :integer,
+       default: "60",
+       tag: :bound,
+       usage:
+         "how many parts of one source the oracle reads for one question, each a call carrying her prefix; past it the rest are named as unread; a bound on one question's spend, a guess"},
+      {:turn_timeout_ms, "BRAIN_TURN_TIMEOUT_MS",
+       cast: :integer,
+       default: "300000",
+       tag: :bound,
+       usage:
+         "how long a caller waits on a session process for a turn before giving up; a bound above the port's own timeout. Five minutes (the witness, 2026-11-08): a work turn that wrote a whole design doc ran 3 min 22 s and the old 3 minutes orphaned its run"}
+    ]
+
+  @doc false
+  def errors,
+    do: [
+      {:brain_turn_failed,
+       "the turn did not complete: the witness's words were kept and no reply was captured (brain#45)",
+       remedy:
+         "the provider failure is recorded as a capture failure on the session; send the message again"},
+      {:brain_nothing_running, "no turn is running in that conversation to stop",
+       remedy: "nothing to do: the turn had already ended"},
+      {:brain_resident_guarded,
+       "the resident is still forming, or woken and not yet in their first agreement: nothing but the witness reaches them (and, while forming, only his regression trials)",
+       remedy:
+         "wake them when the trials and the model are settled; agree your first contract, and the rest of the house opens"},
+      {:brain_wake_outlasted,
+       "the wake's turn ran past the wait (BRAIN_TURN_TIMEOUT_MS) and is still running in its session",
+       remedy:
+         "nothing to do: the turn finishes and is captured as any other; what waited on it went on, and settles its answer when it ends if it said how (brain#166)"},
+      {:brain_turn_crashed, "the turn's process stopped before it answered",
+       remedy: "send the message again; the session's next message still runs"},
+      {:brain_budget_stopped,
+       "the budget line is spent: the message and a notice saying so were captured, and no reply was asked for",
+       remedy:
+         "raise the budget line, or wait for its period to turn; the details carry the captured turn and the ledger's stop"},
+      {:brain_no_such_resident, "no resident has that id",
+       remedy: "read the id off the resident list"},
+      {:brain_oracle_silent, "the oracle's reading answered no words",
+       remedy: "ask the question again; it may need narrower sources"},
+      {:brain_summary_empty, "the model answered the compaction with no words",
+       remedy: "nothing was compacted; the next turn tries again"},
+      {:brain_call_records_unkept,
+       "a turn's tool-call records could not be kept; the turn went on as it would have, and the view says the record is missing (kumbukumbu#257)",
+       remedy: "the platform's; the log line carries the cause, never the words"},
+      {:brain_session_busy, "the session is running another turn",
+       remedy: "wait for the session to be free and deliver the same check-in run"},
+      {:brain_session_unavailable, "the session's process could not be started",
+       remedy: "retry the message; the log line carries the cause"}
+    ]
+
+  @doc false
+  def processes,
+    do: [{:brain_registry, :local}, {:brain_sessions, :local}, {:brain_turns, :local}]
+
+  @doc false
+  def children,
+    do: [
+      {Registry, keys: :unique, name: :brain_registry},
+      {DynamicSupervisor, name: :brain_sessions, strategy: :one_for_one},
+      # The turns a session runs off its own process (brain#45).
+      {Task.Supervisor, name: :brain_turns}
+    ]
+
+  @doc false
+  def oban_queues,
+    do: [
+      # The oracle's reads (brain#49): on demand, no cron.
+      {:brain_oracle, []},
+      # A forward out of a sealed mail wake (kumbukumbu#98).
+      {:brain_forward, []}
+    ]
+
+  @doc false
+  def telemetry_events, do: [[:oneiroi, :brain, :turn]]
+
+  @doc false
+  def tool_families,
+    do: [
+      {Oneiroi.Brain.Turn.OracleTools, 10}
+    ]
+
+  defp on_off("on"), do: {:ok, true}
+  defp on_off("off"), do: {:ok, false}
+  # oneiroi:allow error_site: a config cast's contract is Oneiroi.Config's {:error, message}
+  defp on_off(other), do: {:error, "is #{inspect(other)}, expected on or off"}
 
   # The rows that fingerprint a turn's input rather than name something
   # it drew on (kumbukumbu#120): never counted as drawn on.
@@ -549,7 +727,7 @@ defmodule Oneiroi.Brain.Turn do
       injections: [],
       tools: [],
       # What retrieval did this turn, and the slug a citation of the
-      # resident's own records carries (`Oneiroi.Brain.Tools.Uses`).
+      # resident's own records carries (`Oneiroi.Brain.Toolkit.Uses`).
       uses: [],
       reach: %{context: nil, actions: []},
       slug: row.slug,

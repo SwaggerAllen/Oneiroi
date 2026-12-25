@@ -7,16 +7,16 @@ defmodule Oneiroi.Brain.Library.Documents do
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Brain.Bookmarks.LabelPropagation
   alias Oneiroi.Brain.Library.DayPage
-  alias Oneiroi.Brain.Tools.Citable
-  alias Oneiroi.Brain.Tools.Delivery
-  alias Oneiroi.Brain.Tools.Spec
-  alias Oneiroi.Brain.Tools.Uses
+  alias Oneiroi.Brain.Toolkit.Citable
+  alias Oneiroi.Brain.Toolkit.Delivery
+  alias Oneiroi.Brain.Toolkit.Spec
+  alias Oneiroi.Brain.Toolkit.Uses
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.Journal.Journals
 
-  import Oneiroi.Brain.Tools.Args
-  import Oneiroi.Brain.Tools.Common
+  import Oneiroi.Brain.Toolkit.Args
+  import Oneiroi.Brain.Toolkit.Common
 
   @doc "The specs of its tools (brain#136)."
   @spec specs() :: [Spec.t()]

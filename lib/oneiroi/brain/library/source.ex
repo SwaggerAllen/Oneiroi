@@ -7,12 +7,12 @@ defmodule Oneiroi.Brain.Library.Source do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Brain.Library.Introspection
   alias Oneiroi.Brain.Queue.Pulls
-  alias Oneiroi.Brain.Tools.Delivery
-  alias Oneiroi.Brain.Tools.Page
-  alias Oneiroi.Brain.Tools.Spec
+  alias Oneiroi.Brain.Toolkit.Delivery
+  alias Oneiroi.Brain.Toolkit.Page
+  alias Oneiroi.Brain.Toolkit.Spec
 
-  import Oneiroi.Brain.Tools.Args
-  import Oneiroi.Brain.Tools.Common
+  import Oneiroi.Brain.Toolkit.Args
+  import Oneiroi.Brain.Toolkit.Common
 
   @doc "The specs of its tools (brain#136)."
   @spec specs() :: [Spec.t()]

@@ -21,6 +21,8 @@ defmodule Oneiroi.Brain.Tools do
   """
   use Boundary,
     deps: [
+      Oneiroi.Brain.Error,
+      Oneiroi.Brain.Toolkit,
       Oneiroi.Brain,
       Oneiroi.AgathosDaimon,
       Oneiroi.Ethos,
@@ -33,17 +35,7 @@ defmodule Oneiroi.Brain.Tools do
       Oneiroi.Sunna
     ],
     exports: [
-      Args,
-      Citable,
-      Common,
-      Cut,
-      Delivery,
-      Page,
-      ReachCapture,
-      ReachContext,
-      ReadAccess,
       Sessions,
-      Spec,
       Surface,
       SurfaceKind,
       SurfacePruneWorker,
@@ -52,8 +44,94 @@ defmodule Oneiroi.Brain.Tools do
       ToolFamilyGate,
       ToolUse,
       ToolUseWorker,
-      Triage,
-      Uses
+      Triage
+    ]
+
+  use Oneiroi.Subsystem, system: :brain, slug: :tools
+
+  # What this subsystem declares to the system's registries (apsu#93),
+  # gathered by Oneiroi.Brain's own callbacks.
+
+  @doc false
+  def config,
+    do: [
+      {:tool_gate_malformed_margin_points, "BRAIN_TOOL_GATE_MALFORMED_MARGIN_POINTS",
+       cast: :integer,
+       default: "2",
+       tag: :bound,
+       usage:
+         "the most the tool-family release gate may add to malformed calls, in percentage points (brain#197)"},
+      {:co_use_min_share_percent, "BRAIN_CO_USE_MIN_SHARE_PERCENT",
+       cast: :integer,
+       default: "20",
+       tag: :bound,
+       usage: "minimum pooled pair share in percent for proposing a selection (brain#195)"},
+      {:co_use_min_pair_turns, "BRAIN_CO_USE_MIN_PAIR_TURNS",
+       cast: :integer,
+       default: "3",
+       tag: :bound,
+       usage: "minimum pooled pair turns for proposing a selection (brain#195)"},
+      {:co_use_decline_quiet_days, "BRAIN_CO_USE_DECLINE_QUIET_DAYS",
+       cast: :integer,
+       default: "30",
+       tag: :bound,
+       usage: "days a declined pair stays quiet before a new qualification (brain#195)"},
+      {:co_use_retention_weeks, "BRAIN_CO_USE_RETENTION_WEEKS",
+       cast: :integer,
+       default: "8",
+       tag: :bound,
+       usage: "rolling ISO weeks of private co-use rows, including the current week (brain#195)"},
+      {:tool_use_daily_retention_days, "BRAIN_TOOL_USE_DAILY_RETENTION_DAYS",
+       cast: :integer,
+       default: "180",
+       tag: :bound,
+       usage: "UTC days of tool-use counts retained before folding them into months (brain#211)"}
+    ]
+
+  @doc false
+  def errors,
+    do: [
+      {:brain_tool_gate_invalid,
+       "the tool-family comparison is missing valid registered evidence (brain#197)",
+       remedy:
+         "check the exact model, fixture revision, and complete scored records for both surfaces"},
+      {:brain_surface_private_required,
+       "co-use rows require the resident's own private solo turn",
+       remedy: "open private free time under the current agreement"},
+      {:brain_surface_owner_required,
+       "only the resident may change her surface during her own turn",
+       remedy: "change saved settings from the resident's turn"},
+      {:brain_surface_invalid,
+       "the surface action or its arguments do not name an available change",
+       remedy: "check the action and its arguments in surface help"},
+      {:brain_surface_accounting_failed,
+       "the completed turn's co-use count could not be recorded",
+       remedy: "the capture already finished; inspect the accounting failure in the platform log"},
+      {:brain_tool_raised, "a tool failed inside the platform; the turn went on without it",
+       remedy: "nothing for her to do; the log line carries the cause for the platform's team"}
+    ]
+
+  @doc false
+  def children,
+    do: [
+      # The button to Lily (gaia#20): each platform report a letter.
+      Oneiroi.Brain.Tools.Triage
+    ]
+
+  @doc false
+  def oban_queues,
+    do: [
+      {:brain_tool_use, cron: [{"0 0 * * *", Oneiroi.Brain.Tools.ToolUseWorker}]},
+      {:brain_surface, cron: [{"0 0 * * *", Oneiroi.Brain.Tools.SurfacePruneWorker}]}
+    ]
+
+  @doc false
+  def tool_families,
+    do: [
+      {Oneiroi.Brain.Tools.Soul, 7},
+      {Oneiroi.Brain.Tools.Platform, 15},
+      {Oneiroi.Brain.Tools.Custody, 20},
+      {Oneiroi.Brain.Tools.SurfaceTools, 25}
     ]
 
   require Logger
@@ -62,28 +140,29 @@ defmodule Oneiroi.Brain.Tools do
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.SafeWord
-  alias Oneiroi.Brain.Tools.Action
-  alias Oneiroi.Brain.Tools.Args
+  alias Oneiroi.Brain.Toolkit.Action
+  alias Oneiroi.Brain.Toolkit.Args
   alias Oneiroi.Brain.Tools.Copies
-  alias Oneiroi.Brain.Tools.Delivery
+  alias Oneiroi.Brain.Toolkit.Delivery
   alias Oneiroi.Brain.Tools.Family
-  alias Oneiroi.Brain.Tools.Page
-  alias Oneiroi.Brain.Tools.ReachCapture
-  alias Oneiroi.Brain.Tools.ReachContext
+  alias Oneiroi.Brain.Toolkit.Page
+  alias Oneiroi.Brain.Toolkit.ReachCapture
+  alias Oneiroi.Brain.Toolkit.ReachContext
   alias Oneiroi.Brain.Tools.Selections
   alias Oneiroi.Brain.Tools.Sessions
-  alias Oneiroi.Brain.Tools.Spec
-  alias Oneiroi.Brain.Tools.Structure
+  alias Oneiroi.Brain.Toolkit.Spec
+  alias Oneiroi.Brain.Toolkit.Structure
   alias Oneiroi.Brain.Tools.Surface
   alias Oneiroi.Brain.Tools.SurfaceKind
   alias Oneiroi.Brain.Tools.SurfaceTools
   alias Oneiroi.Brain.Tools.ToolUse
-  alias Oneiroi.Brain.Tools.Uses
+  alias Oneiroi.Subsystem.Registry
+  alias Oneiroi.Brain.Toolkit.Uses
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
 
-  import Oneiroi.Brain.Tools.Args, except: [not_done: 0]
-  import Oneiroi.Brain.Tools.Common
+  import Oneiroi.Brain.Toolkit.Args, except: [not_done: 0]
+  import Oneiroi.Brain.Toolkit.Common
 
   @measurement {__MODULE__, :measurement}
   @zone_key {:brain_tools, :zone}
@@ -95,40 +174,6 @@ defmodule Oneiroi.Brain.Tools do
   # is a broken seal. A read writes nothing either: the turn hands it a
   # trial's options (no citation marked, embeddings billed under
   # regression to the run).
-
-  # The families of tools (brain#136), each a module holding its tools'
-  # specs, calls, trial answers and renderers. Named as atoms: each
-  # family reads back through this module's exports (`writes/0`), and a
-  # dispatch by alias would close that into a cycle.
-  @families [
-    :"Elixir.Oneiroi.Brain.Bookmarks.Judgement",
-    :"Elixir.Oneiroi.Brain.Bookmarks.Conversations",
-    :"Elixir.Oneiroi.Brain.Bookmarks.Practice",
-    :"Elixir.Oneiroi.Brain.Bookmarks.Bookmarks",
-    :"Elixir.Oneiroi.Brain.Bookmarks.Traversal",
-    :"Elixir.Oneiroi.Brain.Bookmarks.Domains",
-    :"Elixir.Oneiroi.Brain.Tools.Soul",
-    :"Elixir.Oneiroi.Brain.Bookmarks.Nouns",
-    :"Elixir.Oneiroi.Brain.Bookmarks.Seeds",
-    :"Elixir.Oneiroi.Brain.Turn.OracleTools",
-    :"Elixir.Oneiroi.Brain.Queue.Sessions",
-    :"Elixir.Oneiroi.Brain.Bookmarks.Schedule",
-    :"Elixir.Oneiroi.Brain.Plugins.Plugins",
-    :"Elixir.Oneiroi.Brain.Plugins.Contract",
-    :"Elixir.Oneiroi.Brain.Tools.Platform",
-    :"Elixir.Oneiroi.Brain.Bookmarks.MemoryReports",
-    :"Elixir.Oneiroi.Brain.Library.Reader",
-    :"Elixir.Oneiroi.Brain.Library.Letters",
-    :"Elixir.Oneiroi.Brain.Library.Correspondence",
-    :"Elixir.Oneiroi.Brain.Tools.Custody",
-    :"Elixir.Oneiroi.Brain.Library.Library",
-    :"Elixir.Oneiroi.Brain.Library.Documents",
-    :"Elixir.Oneiroi.Brain.Library.Household",
-    :"Elixir.Oneiroi.Brain.Library.Source",
-    :"Elixir.Oneiroi.Brain.Tools.SurfaceTools",
-    :"Elixir.Oneiroi.Brain.Queue.QueueTools",
-    :"Elixir.Oneiroi.Brain.Succession.SuccessionTools"
-  ]
 
   # The order the request carries the tools in, which the golden
   # definitions hold: a new tool is placed here where it should be read.
@@ -401,8 +446,8 @@ defmodule Oneiroi.Brain.Tools do
   @spec handler_specs() :: [Spec.t()]
   defp handler_specs do
     by_name =
-      for family <- @families,
-          family != :"Elixir.Oneiroi.Brain.Tools.SurfaceTools",
+      for family <- families(),
+          family != SurfaceTools,
           spec <- family.specs(),
           into: %{},
           do: {spec.name, spec}
@@ -412,11 +457,27 @@ defmodule Oneiroi.Brain.Tools do
 
   @doc "The families of tools, each a module of its tools' specs, calls, trial answers and renderers (brain#136)."
   @spec families() :: [module()]
-  def families, do: @families
+  def families do
+    case :persistent_term.get({__MODULE__, :families}, nil) do
+      nil ->
+        families =
+          Oneiroi.Brain
+          |> Registry.registry(:tool_families)
+          |> Enum.map(&elem(&1, 1))
+          |> Enum.sort_by(&elem(&1, 1))
+          |> Enum.map(&elem(&1, 0))
+
+        :persistent_term.put({__MODULE__, :families}, families)
+        families
+
+      families ->
+        families
+    end
+  end
 
   # The family of the tool named, or nil when no tool has the name.
   defp family(name),
-    do: Enum.find(@families, fn family -> Enum.any?(family.specs(), &(&1.name == name)) end)
+    do: Enum.find(families(), fn family -> Enum.any?(family.specs(), &(&1.name == name)) end)
 
   # The succession family, whose reading of her involvement decides what
   # of it is in reach (brain#125): found through the list, as every
@@ -441,7 +502,7 @@ defmodule Oneiroi.Brain.Tools do
   (`reach/2`), asked of a run and of a read in any mode; arguments that
   are not a JSON object; a name no tool has; and the call's structure
   against the definition the model was offered
-  (`Oneiroi.Brain.Tools.Structure`). A call refused there runs nothing;
+  (`Oneiroi.Brain.Toolkit.Structure`). A call refused there runs nothing;
   one that passes runs on its arguments as the check normalized them.
 
   - `mode: :run` (the default) runs it; `mode: :trial` answers a write
@@ -867,7 +928,7 @@ defmodule Oneiroi.Brain.Tools do
   # naming the exact call that reads on: the same call with `from`, a
   # character offset into its answer, which is taken off the arguments
   # before the tool runs. A read that pages by its own `from` keeps its
-  # pages within the bound itself (`Oneiroi.Brain.Tools.Page.size/1`), and a
+  # pages within the bound itself (`Oneiroi.Brain.Toolkit.Page.size/1`), and a
   # write's answer says what it did, short. Returns the text the caller
   # gets and the whole answer. Retrieval facts come from what it received.
   defp bounded(name, arguments, run) do
@@ -1415,7 +1476,7 @@ defmodule Oneiroi.Brain.Tools do
 
   defp switched_off(_spec, _resident_id), do: nil
 
-  @doc "What a call did with retrieval's targets (`Oneiroi.Brain.Tools.Uses.from_call/4`), from its arguments as sent and the text it answered."
+  @doc "What a call did with retrieval's targets (`Oneiroi.Brain.Toolkit.Uses.from_call/4`), from its arguments as sent and the text it answered."
   @spec uses(String.t(), String.t(), String.t() | Delivery.t(), String.t() | nil) :: [Uses.use()]
 
   def uses(name, arguments, output, slug) when is_binary(arguments) do
@@ -1552,7 +1613,7 @@ defmodule Oneiroi.Brain.Tools do
 
   @doc "The prefix of every answer to a call that did nothing."
   @spec not_done() :: String.t()
-  defdelegate not_done(), to: Oneiroi.Brain.Tools.Args
+  defdelegate not_done(), to: Oneiroi.Brain.Toolkit.Args
 
   # A tool that takes nothing is called with `null` or nothing: the two
   # fixture runs of 10-31 sent `figure_list(null)` and `commitment_list(null)`,

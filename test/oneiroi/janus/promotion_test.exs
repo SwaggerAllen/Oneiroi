@@ -14,7 +14,7 @@ defmodule Oneiroi.Janus.PromotionTest do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.AgathosDaimon.SoulLines
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.Tools.Common
+  alias Oneiroi.Brain.Toolkit.Common
   alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus
   alias Oneiroi.Janus.Preparation.Promotion

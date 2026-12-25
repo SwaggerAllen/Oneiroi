@@ -18,7 +18,7 @@ defmodule Oneiroi.SimaQian.WholeTest do
   alias Oneiroi.Brain.Plugins.Index
   alias Oneiroi.Brain.Plugins.Recall
   alias Oneiroi.Brain.Plugins.RecallInventory
-  alias Oneiroi.Brain.Tools.Uses
+  alias Oneiroi.Brain.Toolkit.Uses
   alias Oneiroi.Brain.Turn
   alias Oneiroi.Ethos
   alias Oneiroi.Eunomia

@@ -6,8 +6,8 @@ defmodule Oneiroi.Seshat.NounsTest do
   alias Oneiroi.Brain.Plugins.Index
   alias Oneiroi.Brain.Plugins.Recall
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.Tools.Delivery
-  alias Oneiroi.Brain.Tools.Uses
+  alias Oneiroi.Brain.Toolkit.Delivery
+  alias Oneiroi.Brain.Toolkit.Uses
   alias Oneiroi.Seshat.Library.NounBook
   alias Oneiroi.Seshat.Library.Nouns
   alias Oneiroi.Seshat.Library.NounView

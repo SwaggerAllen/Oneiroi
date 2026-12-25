@@ -16,9 +16,9 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   alias Oneiroi.Brain.Plugins.Pieces
   alias Oneiroi.Brain.Plugins.Plugin
   alias Oneiroi.Brain.Plugins.Recall
-  alias Oneiroi.Brain.Tools.ReachContext
+  alias Oneiroi.Brain.Toolkit.ReachContext
   alias Oneiroi.Brain.Tools.SurfaceKind
-  alias Oneiroi.Brain.Tools.Uses
+  alias Oneiroi.Brain.Toolkit.Uses
   alias Oneiroi.Brain.Turn.History
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu

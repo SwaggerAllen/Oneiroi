@@ -14,7 +14,7 @@ defmodule Oneiroi.Brain.CitationInputTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.Tools.Structure
+  alias Oneiroi.Brain.Toolkit.Structure
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu

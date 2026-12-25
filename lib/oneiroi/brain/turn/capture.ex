@@ -16,7 +16,7 @@ defmodule Oneiroi.Brain.Turn.Capture do
   alias Oneiroi.Brain.SafeWord
   alias Oneiroi.Brain.Tools.Surface
   alias Oneiroi.Brain.Tools.SurfaceKind
-  alias Oneiroi.Brain.Tools.Uses
+  alias Oneiroi.Brain.Toolkit.Uses
   alias Oneiroi.Brain.Turn.CallRecords
   alias Oneiroi.Brain.Turn.History
   alias Oneiroi.Brain.Turn.Presentations

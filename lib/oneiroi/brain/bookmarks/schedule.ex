@@ -6,11 +6,11 @@ defmodule Oneiroi.Brain.Bookmarks.Schedule do
 
   alias Oneiroi.Brain.Bookmarks.FreeTime
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.Tools.Spec
+  alias Oneiroi.Brain.Toolkit.Spec
   alias Oneiroi.Nisaba
 
-  import Oneiroi.Brain.Tools.Args
-  import Oneiroi.Brain.Tools.Common
+  import Oneiroi.Brain.Toolkit.Args
+  import Oneiroi.Brain.Toolkit.Common
 
   @doc "The specs of its tools (brain#136)."
   @spec specs() :: [Spec.t()]

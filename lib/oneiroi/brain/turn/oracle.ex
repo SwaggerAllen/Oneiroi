@@ -26,7 +26,7 @@ defmodule Oneiroi.Brain.Turn.Oracle do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.Library.Introspection
-  alias Oneiroi.Brain.Tools.Uses
+  alias Oneiroi.Brain.Toolkit.Uses
   alias Oneiroi.Brain.Turn
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu

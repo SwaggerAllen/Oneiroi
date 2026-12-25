@@ -3,7 +3,7 @@ defmodule Oneiroi.Brain.ReachToolCoverageTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.Tools.ReachCapture
+  alias Oneiroi.Brain.Toolkit.ReachCapture
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Provider.Fake

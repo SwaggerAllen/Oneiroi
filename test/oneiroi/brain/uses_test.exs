@@ -6,9 +6,9 @@ defmodule Oneiroi.Brain.UsesTest do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Library.DayPage
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.Tools.Delivery
-  alias Oneiroi.Brain.Tools.Page
-  alias Oneiroi.Brain.Tools.Uses
+  alias Oneiroi.Brain.Toolkit.Delivery
+  alias Oneiroi.Brain.Toolkit.Page
+  alias Oneiroi.Brain.Toolkit.Uses
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Store.HouseLetter

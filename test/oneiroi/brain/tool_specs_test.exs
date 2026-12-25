@@ -9,9 +9,9 @@ defmodule Oneiroi.Brain.ToolSpecsTest do
 
   alias Oneiroi.AgathosDaimon.Switches
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.Tools.Action
+  alias Oneiroi.Brain.Toolkit.Action
   alias Oneiroi.Brain.Tools.Family
-  alias Oneiroi.Brain.Tools.Spec
+  alias Oneiroi.Brain.Toolkit.Spec
 
   test "every tool has one spec, a read or a write" do
     specs = Tools.specs()

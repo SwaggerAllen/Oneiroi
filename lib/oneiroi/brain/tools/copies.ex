@@ -16,8 +16,8 @@ defmodule Oneiroi.Brain.Tools.Copies do
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
-  alias Oneiroi.Brain.Tools.Args
-  alias Oneiroi.Brain.Tools.Common
+  alias Oneiroi.Brain.Toolkit.Args
+  alias Oneiroi.Brain.Toolkit.Common
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat

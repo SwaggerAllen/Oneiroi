@@ -15,10 +15,10 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.Tools.Action
+  alias Oneiroi.Brain.Toolkit.Action
   alias Oneiroi.Brain.Tools.Family
-  alias Oneiroi.Brain.Tools.Spec
-  alias Oneiroi.Brain.Tools.Structure
+  alias Oneiroi.Brain.Toolkit.Spec
+  alias Oneiroi.Brain.Toolkit.Structure
   alias Oneiroi.Brain.Turn.Oracle
   alias Oneiroi.Fixtures
   alias Oneiroi.Janus.Screening.ToolUse

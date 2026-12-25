@@ -5,13 +5,13 @@ defmodule Oneiroi.Brain.Bookmarks.Practice do
   """
 
   alias Oneiroi.AgathosDaimon
-  alias Oneiroi.Brain.Tools.Delivery
-  alias Oneiroi.Brain.Tools.Spec
+  alias Oneiroi.Brain.Toolkit.Delivery
+  alias Oneiroi.Brain.Toolkit.Spec
   alias Oneiroi.Ethos
   alias Oneiroi.HuginnMuninn
 
-  import Oneiroi.Brain.Tools.Args
-  import Oneiroi.Brain.Tools.Common
+  import Oneiroi.Brain.Toolkit.Args
+  import Oneiroi.Brain.Toolkit.Common
 
   @trigger_keys ~w(words tags times)
 

@@ -8,7 +8,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
 
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.Tools.Uses
+  alias Oneiroi.Brain.Toolkit.Uses
   alias Oneiroi.Config
   alias Oneiroi.Eunomia
   alias Oneiroi.Kumbukumbu

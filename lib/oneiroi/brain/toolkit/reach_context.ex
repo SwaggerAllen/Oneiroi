@@ -1,8 +1,8 @@
-defmodule Oneiroi.Brain.Tools.ReachContext do
+defmodule Oneiroi.Brain.Toolkit.ReachContext do
   @moduledoc "Build-time evidence for classifying the memory reaches of one turn."
 
-  alias Oneiroi.Brain.Tools.ReachCapture
-  alias Oneiroi.Brain.Tools.Uses
+  alias Oneiroi.Brain.Toolkit.ReachCapture
+  alias Oneiroi.Brain.Toolkit.Uses
   alias Oneiroi.Kumbukumbu
 
   def build(resident_id, slug, injections, index) do

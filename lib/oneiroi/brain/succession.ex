@@ -6,6 +6,8 @@ defmodule Oneiroi.Brain.Succession do
   """
   use Boundary,
     deps: [
+      Oneiroi.Brain.Error,
+      Oneiroi.Brain.Toolkit,
       Oneiroi.Brain,
       Oneiroi.Brain.Tools,
       Oneiroi.Brain.Turn,
@@ -17,5 +19,16 @@ defmodule Oneiroi.Brain.Succession do
     ],
     exports: [
       SuccessionWake
+    ]
+
+  use Oneiroi.Subsystem, system: :brain, slug: :succession
+
+  # What this subsystem declares to the system's registries (apsu#93),
+  # gathered by Oneiroi.Brain's own callbacks.
+
+  @doc false
+  def tool_families,
+    do: [
+      {Oneiroi.Brain.Succession.SuccessionTools, 27}
     ]
 end

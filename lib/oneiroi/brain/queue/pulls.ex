@@ -22,7 +22,7 @@ defmodule Oneiroi.Brain.Queue.Pulls do
 
   alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.Queue.Pulls.Diff
-  alias Oneiroi.Brain.Tools.Page
+  alias Oneiroi.Brain.Toolkit.Page
   alias Oneiroi.Config
   alias Oneiroi.Config.Secret
 

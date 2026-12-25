@@ -4,8 +4,8 @@ defmodule Oneiroi.Brain.Library.DayPage do
   A stale day or passage cannot establish which words are authorized.
   """
 
-  alias Oneiroi.Brain.Tools.Delivery
-  alias Oneiroi.Brain.Tools.ReadAccess
+  alias Oneiroi.Brain.Toolkit.Delivery
+  alias Oneiroi.Brain.Toolkit.ReadAccess
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
   alias Oneiroi.Seshat

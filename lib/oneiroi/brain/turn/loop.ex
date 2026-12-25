@@ -10,7 +10,7 @@ defmodule Oneiroi.Brain.Turn.Loop do
   alias Oneiroi.Brain.Live
   alias Oneiroi.Brain.SafeWord
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.Tools.Uses
+  alias Oneiroi.Brain.Toolkit.Uses
   alias Oneiroi.Brain.Turn.CallRecords
   alias Oneiroi.Brain.Turn.Presentations
   alias Oneiroi.Config

@@ -14,14 +14,14 @@ defmodule Oneiroi.Brain.Succession.SuccessionTools do
   """
 
   alias Oneiroi.AgathosDaimon
-  alias Oneiroi.Brain.Tools.Page
-  alias Oneiroi.Brain.Tools.Spec
+  alias Oneiroi.Brain.Toolkit.Page
+  alias Oneiroi.Brain.Toolkit.Spec
   alias Oneiroi.Gaia
   alias Oneiroi.Janus
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
 
-  import Oneiroi.Brain.Tools.Args, except: [blank: 1]
+  import Oneiroi.Brain.Toolkit.Args, except: [blank: 1]
 
   @doc "The tool names."
   def names, do: Enum.map(specs(), & &1.name)

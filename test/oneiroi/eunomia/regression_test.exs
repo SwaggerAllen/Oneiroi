@@ -8,7 +8,7 @@ defmodule Oneiroi.Eunomia.RegressionTest do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.PubSub
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.Tools.Action
+  alias Oneiroi.Brain.Toolkit.Action
   alias Oneiroi.Eunomia
   alias Oneiroi.Eunomia.Regression
   alias Oneiroi.Fixtures

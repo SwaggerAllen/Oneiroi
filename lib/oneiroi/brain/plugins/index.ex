@@ -129,7 +129,7 @@ defmodule Oneiroi.Brain.Plugins.Index do
       %{
         label: "near-miss",
         # Not `refs`, which would mark it indexed; read for what the
-        # memory agent considered (`Oneiroi.Brain.Tools.Uses`) and not recorded
+        # memory agent considered (`Oneiroi.Brain.Toolkit.Uses`) and not recorded
         # on the row.
         considered: [m.number],
         tokens: 0,

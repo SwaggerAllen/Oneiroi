@@ -5,12 +5,12 @@ defmodule Oneiroi.Brain.Plugins.Plugins do
   """
 
   alias Oneiroi.Brain.Plugins.PluginConsent
-  alias Oneiroi.Brain.Tools.Spec
+  alias Oneiroi.Brain.Toolkit.Spec
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.Library.Palette
 
-  import Oneiroi.Brain.Tools.Args
-  import Oneiroi.Brain.Tools.Common
+  import Oneiroi.Brain.Toolkit.Args
+  import Oneiroi.Brain.Toolkit.Common
 
   @doc "The specs of its tools (brain#136)."
   @spec specs() :: [Spec.t()]

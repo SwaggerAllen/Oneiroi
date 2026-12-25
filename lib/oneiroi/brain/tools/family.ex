@@ -1,9 +1,9 @@
 defmodule Oneiroi.Brain.Tools.Family do
   @moduledoc "Family presentation and the shared action help contract (brain#192)."
 
-  alias Oneiroi.Brain.Tools.Action
-  alias Oneiroi.Brain.Tools.Spec
-  alias Oneiroi.Brain.Tools.Structure
+  alias Oneiroi.Brain.Toolkit.Action
+  alias Oneiroi.Brain.Toolkit.Spec
+  alias Oneiroi.Brain.Toolkit.Structure
 
   @doc "Render the available families and the turn notices from an action snapshot."
   def render(rows, expanded, kind, transport \\ :native) do

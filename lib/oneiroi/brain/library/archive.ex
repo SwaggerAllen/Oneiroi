@@ -10,7 +10,7 @@ defmodule Oneiroi.Brain.Library.Archive do
   here, as the archive, threads and all.
   """
 
-  alias Oneiroi.Brain.Tools.Page
+  alias Oneiroi.Brain.Toolkit.Page
   alias Oneiroi.Seshat
 
   @page 20_000

@@ -3,7 +3,8 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.Tools.{Action, Family, Structure}
+  alias Oneiroi.Brain.Toolkit.{Action, Structure}
+  alias Oneiroi.Brain.Tools.Family
   alias Oneiroi.Brain.Tools.SurfaceKind
   alias Oneiroi.Brain.Turn
   alias Oneiroi.Fixtures

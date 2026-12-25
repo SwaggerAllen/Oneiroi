@@ -9,15 +9,15 @@ defmodule Oneiroi.Brain.Bookmarks.Traversal do
   `from`.
 
   What it returned is counted as returned, through this tool, by the
-  turn's uses (`Oneiroi.Brain.Tools.Uses`), never used and never learned from;
+  turn's uses (`Oneiroi.Brain.Toolkit.Uses`), never used and never learned from;
   with no turn open it answers and counts nothing. A search finds
   starting points; this follows connections from them.
   """
 
-  alias Oneiroi.Brain.Tools.Delivery
-  alias Oneiroi.Brain.Tools.Page
-  alias Oneiroi.Brain.Tools.ReachCapture
-  alias Oneiroi.Brain.Tools.Spec
+  alias Oneiroi.Brain.Toolkit.Delivery
+  alias Oneiroi.Brain.Toolkit.Page
+  alias Oneiroi.Brain.Toolkit.ReachCapture
+  alias Oneiroi.Brain.Toolkit.Spec
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Readback

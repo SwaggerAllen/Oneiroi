@@ -22,6 +22,8 @@ defmodule Oneiroi.Brain.NeedsYou do
   """
   use Boundary,
     deps: [
+      Oneiroi.Brain.Error,
+      Oneiroi.Brain.Live,
       Oneiroi.Brain,
       Oneiroi.Brain.Bookmarks,
       Oneiroi.Brain.Runner,
@@ -45,6 +47,46 @@ defmodule Oneiroi.Brain.NeedsYou do
       WaitingOnHer,
       WaitingOnHer.Entry
     ]
+
+  use Oneiroi.Subsystem, system: :brain, slug: :needs_you
+
+  # What this subsystem declares to the system's registries (apsu#93),
+  # gathered by Oneiroi.Brain's own callbacks.
+
+  @doc false
+  def errors,
+    do: [
+      {:brain_no_such_failure, "no unsettled failed turn has that ref (brain#89)",
+       remedy: "read the capture failures; one already run again or dismissed is settled"},
+      {:brain_failure_retried,
+       "that failed turn was already run again, from the chat or the bell, and runs once (brain#143)",
+       remedy: "nothing to do: its turn is on its way, or already in the chat"},
+      {:brain_failure_dismissed,
+       "that failed turn was dismissed, from the chat or the bell, so nothing runs (brain#143)",
+       remedy: "to have her answer now, send her a message"}
+    ]
+
+  @doc false
+  def processes, do: [{:brain_needs_you_watchers, :local}, {:brain_needs_you_live, :local}]
+
+  @doc false
+  def children,
+    do: [
+      # The bell pushed (brain#94): who watches it, and the process that
+      # computes it once a burst of notices for them.
+      {Registry, keys: :duplicate, name: :brain_needs_you_watchers},
+      Oneiroi.Brain.NeedsYou.Live
+    ]
+
+  @doc false
+  def oban_queues,
+    do: [
+      # The needs-you push (brain#77): each minute, as the schedule's tick is.
+      {:brain_needs_you, cron: [{"* * * * *", Oneiroi.Brain.NeedsYou.NeedsYouPushWorker}]}
+    ]
+
+  @doc false
+  def pubsub_topics, do: [:needs_you]
 
   require Logger
 

@@ -7,14 +7,14 @@ defmodule Oneiroi.Brain.Bookmarks.Domains do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Brain.Bookmarks.DomainReview
-  alias Oneiroi.Brain.Tools.Page
-  alias Oneiroi.Brain.Tools.Spec
+  alias Oneiroi.Brain.Toolkit.Page
+  alias Oneiroi.Brain.Toolkit.Spec
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Prompt
   alias Oneiroi.Seshat
 
-  import Oneiroi.Brain.Tools.Args
-  import Oneiroi.Brain.Tools.Common
+  import Oneiroi.Brain.Toolkit.Args
+  import Oneiroi.Brain.Toolkit.Common
 
   # The forward's worker (kumbukumbu#98), named as an atom: see forward_wake/4.
   @forward_worker :"Elixir.Oneiroi.Brain.Turn.ForwardWorker"

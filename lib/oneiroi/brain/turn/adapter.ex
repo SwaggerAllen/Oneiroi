@@ -38,9 +38,9 @@ defmodule Oneiroi.Brain.Turn.Adapter do
   alias Oneiroi.Actor
   alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.Plugins.Plugin
-  alias Oneiroi.Brain.Tools.ReachContext
+  alias Oneiroi.Brain.Toolkit.ReachContext
   alias Oneiroi.Brain.Tools.SurfaceKind
-  alias Oneiroi.Brain.Tools.Uses
+  alias Oneiroi.Brain.Toolkit.Uses
   alias Oneiroi.Brain.Turn
   alias Oneiroi.Brain.Turn.Assembly
   alias Oneiroi.Kumbukumbu

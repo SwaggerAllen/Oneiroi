@@ -12,7 +12,7 @@ defmodule Oneiroi.Brain.SnowballTest do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.Tools.Cut
+  alias Oneiroi.Brain.Toolkit.Cut
   alias Oneiroi.Brain.Turn.History
   alias Oneiroi.Config
   alias Oneiroi.Fixtures

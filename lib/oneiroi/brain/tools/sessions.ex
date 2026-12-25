@@ -29,8 +29,8 @@ defmodule Oneiroi.Brain.Tools.Sessions do
   """
 
   alias Oneiroi.AgathosDaimon
-  alias Oneiroi.Brain.Tools.Action
-  alias Oneiroi.Brain.Tools.Args
+  alias Oneiroi.Brain.Toolkit.Action
+  alias Oneiroi.Brain.Toolkit.Args
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Ref
   alias Oneiroi.Seshat

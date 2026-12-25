@@ -2,7 +2,7 @@ defmodule Oneiroi.Brain.Tools.SurfaceTools do
   @moduledoc "Her surface controls (brain#195–#196)."
 
   alias Oneiroi.Brain.Error
-  alias Oneiroi.Brain.Tools.Spec
+  alias Oneiroi.Brain.Toolkit.Spec
   alias Oneiroi.Brain.Tools.Surface
 
   def specs do

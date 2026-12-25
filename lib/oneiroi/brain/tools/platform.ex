@@ -4,12 +4,12 @@ defmodule Oneiroi.Brain.Tools.Platform do
   desk's own list, moves and conversions (apsu#29, gaia#20, gaia#66).
   """
 
-  alias Oneiroi.Brain.Tools.Spec
+  alias Oneiroi.Brain.Toolkit.Spec
   alias Oneiroi.Brain.Tools.SurfaceKind
   alias Oneiroi.Brain.Tools.ToolUse
 
-  import Oneiroi.Brain.Tools.Args
-  import Oneiroi.Brain.Tools.Common
+  import Oneiroi.Brain.Toolkit.Args
+  import Oneiroi.Brain.Toolkit.Common
 
   # The triage station's tools (gaia#20), shown only to the triage
   # resident (`triage: :only`). Not the triage resident's (brain#70, the

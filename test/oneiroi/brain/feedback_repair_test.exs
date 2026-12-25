@@ -4,7 +4,7 @@ defmodule Oneiroi.Brain.FeedbackRepairTest do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.Tools.Structure
+  alias Oneiroi.Brain.Toolkit.Structure
   alias Oneiroi.Brain.Turn
   alias Oneiroi.Brain.Turn.Loop
   alias Oneiroi.Fixtures

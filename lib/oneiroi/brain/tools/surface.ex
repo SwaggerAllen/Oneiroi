@@ -14,7 +14,8 @@ defmodule Oneiroi.Brain.Tools.Surface do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.{Clock, Jobs}
   alias Oneiroi.Brain.Error
-  alias Oneiroi.Brain.Tools.{Action, Selections}
+  alias Oneiroi.Brain.Toolkit.Action
+  alias Oneiroi.Brain.Tools.Selections
   alias Oneiroi.Brain.Tools.SurfaceKind
   alias Oneiroi.Brain.Tools.SurfaceRecordWorker
   alias Oneiroi.Brain.Tools.SurfaceRows.{Change, Marker, State, Week}

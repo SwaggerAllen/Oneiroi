@@ -16,13 +16,13 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
   alias Oneiroi.Brain.Queue.HouseQueue
   alias Oneiroi.Brain.Queue.Pulls
   alias Oneiroi.Brain.Queue.QueueDocs
-  alias Oneiroi.Brain.Tools.Common
-  alias Oneiroi.Brain.Tools.Spec
+  alias Oneiroi.Brain.Toolkit.Common
+  alias Oneiroi.Brain.Toolkit.Spec
   alias Oneiroi.Gaia
   alias Oneiroi.Seshat
   alias Oneiroi.Sunna
 
-  import Oneiroi.Brain.Tools.Args
+  import Oneiroi.Brain.Toolkit.Args
 
   @board ~w(queue_labels queue_label_define queue_label_retire queue_task_labels queue_mark queue_mark_concern queue_mark_answer queue_mark_refer queue_mark_withdraw queue_batch queue_batch_make queue_batch_edit queue_batch_open queue_batch_close queue_batch_delete queue_batch_preview queue_backlog)
 
