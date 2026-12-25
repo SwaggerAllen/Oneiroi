@@ -45,4 +45,4 @@ Free-time slots and their runs, each by its instant, private by default; the pla
 
 ## #2 Depends on
 
-Boundary deps, as `Oneiroi.Sunna.FreeTime` declares them: kumbukumbu, nisaba, sunna.
+Boundary deps, as `Oneiroi.Sunna.FreeTime` declares them: kumbukumbu, nisaba, sunna/clock, sunna/commands, sunna/error, sunna/schedules, sunna/store, sunna/wake.

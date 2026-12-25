@@ -19,4 +19,4 @@ None of its own: the system-wide rules it carries are the top file's.
 
 ## #2 Depends on
 
-Boundary deps, as `Oneiroi.Sunna.Wake` declares them: none.
+Boundary deps, as `Oneiroi.Sunna.Wake` declares them: sunna/clock, sunna/commands, sunna/error, sunna/schedules, sunna/store.

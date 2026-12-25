@@ -258,12 +258,12 @@ Paths below are relative to `lib/oneiroi/` unless prefixed with `oneiroi_web/`, 
 | Witness posts to main chat | `oneiroi_web/controllers/conversation_controller.ex`, `run_turn` calls `Brain.turn/4` for the selected conversation | `chat` for ordinary chat, `triage` when this entry point serves the triage role. For other supported conversation routes the opening context explicitly supplies its kind; unknown routes use the fallback |
 | Witness posts through the asynchronous HTTP route | `oneiroi_web/controllers/conversation_controller.ex`, `submit_turn` calls `Brain.submit` with a client reference | Same explicit conversation and triage kinds as the synchronous path. A duplicate reference keeps the existing opened turn |
 | Witness posts through the conversation channel | `oneiroi_web/channels/session_channel.ex`, `handle_in/3` for `send` calls `Brain.submit` | Same explicit conversation and triage kinds as HTTP |
-| Scheduled check-in | `sunna/firings.ex`, `fire_checkin` calls `WakeCall.wake_main` | `checkin` |
-| Witness retries a scheduled check-in | `sunna/firings.ex`, `retry_checkin` calls `WakeCall.wake_main` | `checkin` for the new wake |
-| House check-in and its reply or mention routed as a house check-in | `seshat/household/household_turn_worker.ex`, `run/1` for `house_wake`, through `WakeRoutes.wake_for_house` and `WakeCall.wake_main` | `checkin` |
+| Scheduled check-in | `sunna/firings.ex`, `fire_checkin` calls `Wake.Call.wake_main` | `checkin` |
+| Witness retries a scheduled check-in | `sunna/firings.ex`, `retry_checkin` calls `Wake.Call.wake_main` | `checkin` for the new wake |
+| House check-in and its reply or mention routed as a house check-in | `seshat/household/household_turn_worker.ex`, `run/1` for `house_wake`, through `WakeRoutes.wake_for_house` and `Wake.Call.wake_main` | `checkin` |
 | A queue question wakes her main chat | `sunna/question_routes.ex`, `wake/4` calls `WakeRoutes.wake_for_house` | `checkin` |
 | Witness retries a failed main-chat turn by waking the conversation | `brain/retry.ex`, `run/4` for chat, through `Firings.wake_main_now` | Retain the failed turn's kind where recorded, otherwise `unclassified` |
-| Main-chat letter wake | `sunna/wake_routes.ex`, `wake_for_letters` calls `WakeCall.wake`, including resident replies, watches and research, oracle, external and digest answers routed here | `letters` |
+| Main-chat letter wake | `sunna/wake_routes.ex`, `wake_for_letters` calls `Wake.Call.wake`, including resident replies, watches and research, oracle, external and digest answers routed here | `letters` |
 | A resident retries a withheld delivery in a fresh turn | `brain/tools/domains.ex`, `redo_wake` enqueues `Session.wake` in the same conversation with the named audience | Inherit the triggering turn's recorded kind for this new wake |
 | Mail forward | `brain/forward_worker.ex` calls `Session.wake` | `letters` |
 | Sheet turn or ordinary beat | `seshat/household/household_sheet.ex`, `wake_turn` calls `Sunna.wake_for_household` | `household` |
@@ -271,19 +271,19 @@ Paths below are relative to `lib/oneiroi/` unless prefixed with `oneiroi_web/`, 
 | Sheet or beat digest | `seshat/household/household_sheet.ex`, `send_digest` for nonempty items calls `Sunna.wake_for_household` | `household` |
 | A house round-robin turn or single turn | `seshat/household/household_rounds.ex`, `wake/4` with no succession workspace calls `Sunna.wake_for_household` | `rounds` |
 | A turn in a succession workspace's rounds mechanism | `seshat/household/household_rounds.ex`, `wake/4` with a succession workspace calls `Sunna.wake_for_succession` with the workspace audience | `succession` |
-| Other household wakes through the shared answer path | `sunna/wake_routes.ex`, `wake_for_household` calls `wake_main_answer`, which calls `WakeCall.wake` | Explicitly carry the caller's `household` or `rounds` kind. The common session and the household's supported mechanisms do not decide which one fired |
-| Scheduled thinking round, including a new wake after retry | `sunna/firings.ex`, `run_round` calls `WakeCall.wake` | `rounds` |
-| Start a recurring or one-off free-time slot | `sunna/free_times.ex`, `open_free_time` calls `WakeCall.wake` | `free_time` |
-| Resume a free-time conversation for its letters | `sunna/wake_routes.ex`, `resume_free_time` calls `WakeCall.wake` | `free_time` |
-| Open the next turn of a free-time run | `sunna/free_times.ex`, `continue_free_time` calls `WakeCall.wake` | `free_time` |
-| Closing plan in its free-time conversation | `sunna/free_times.ex`, `plan_free_time` calls `WakeCall.wake` on the planning budget | `free_time` |
-| Scene pass | `sunna/free_times.ex`, `scene_pass` calls `WakeCall.wake` | `housekeeping` |
-| People or behaviour night pass | `sunna/free_times.ex`, `night_pass` calls `WakeCall.wake` | `housekeeping` |
+| Other household wakes through the shared answer path | `sunna/wake_routes.ex`, `wake_for_household` calls `wake_main_answer`, which calls `Wake.Call.wake` | Explicitly carry the caller's `household` or `rounds` kind. The common session and the household's supported mechanisms do not decide which one fired |
+| Scheduled thinking round, including a new wake after retry | `sunna/firings.ex`, `run_round` calls `Wake.Call.wake` | `rounds` |
+| Start a recurring or one-off free-time slot | `sunna/free_times.ex`, `open_free_time` calls `Wake.Call.wake` | `free_time` |
+| Resume a free-time conversation for its letters | `sunna/wake_routes.ex`, `resume_free_time` calls `Wake.Call.wake` | `free_time` |
+| Open the next turn of a free-time run | `sunna/free_times.ex`, `continue_free_time` calls `Wake.Call.wake` | `free_time` |
+| Closing plan in its free-time conversation | `sunna/free_times.ex`, `plan_free_time` calls `Wake.Call.wake` on the planning budget | `free_time` |
+| Scene pass | `sunna/free_times.ex`, `scene_pass` calls `Wake.Call.wake` | `housekeeping` |
+| People or behaviour night pass | `sunna/free_times.ex`, `night_pass` calls `Wake.Call.wake` | `housekeeping` |
 | Presence draft and rework | `sunna/free_times.ex`, the same `night_pass` call with pass `presence`; the wake port calls `Brain.night_pass_note/4`, and `brain/night_passes.ex`, `note/4` renders `presence_pass` | `housekeeping` |
 | Historical housekeeping pass that opens a turn | `sunna/backfill.ex`, `run/1` for passes other than labels calls the wake port | `housekeeping` |
 | Work activity initial and subsequent turns | `sunna/work_loop.ex`, `turn` calls the local wake wrapper | `work_run` |
 | Work close or wrap | `sunna/work_loop.ex`, `wrap` calls the local wake wrapper | `work_run` |
-| Succession workspace wake | `sunna/wake_routes.ex`, `wake_for_succession` calls `WakeCall.wake` | `succession` |
+| Succession workspace wake | `sunna/wake_routes.ex`, `wake_for_succession` calls `Wake.Call.wake` | `succession` |
 | Immediate rite notice with no session key | `janus/rites.ex`, the immediate branch of the wake routes a marked note through `Brain.succession_wake/2` | `succession` |
 | Immediate encounter wake with no session key | `janus/rites.ex`, `encounter_wake/4` calls `Brain.succession_wake/2` | `succession` |
 | Immediate encounter wake with a session key | `janus/rites.ex`, `encounter_wake/4` calls `Brain.succession_wake/3` | `succession` |
