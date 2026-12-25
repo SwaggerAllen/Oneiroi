@@ -671,8 +671,7 @@ defmodule Oneiroi.Apsu.Policies.Docs do
   # Raised past the numbers the open transfers #379 and #380 take, so they
   # land under the rule they were written to.
   @floors %{
-    "janus" => 154,
-    "seshat" => 194
+    "janus" => 154
   }
 
   @doc "The pointer rule's per-system floors (apsu#77)."
