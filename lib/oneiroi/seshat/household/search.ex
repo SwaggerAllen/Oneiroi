@@ -18,7 +18,7 @@ defmodule Oneiroi.Seshat.Household.Search do
   alias Oneiroi.Seshat.Workspace
 
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.SimaQian.Repos
+  alias Oneiroi.SimaQian
 
   @contract "CONTRACT.md"
   @sheet "SHEET.md"
@@ -159,12 +159,12 @@ defmodule Oneiroi.Seshat.Household.Search do
          [^slug, rest] <- String.split(source, ":", parts: 2),
          [file, pin] <- String.split(rest, "@", parts: 2) do
       repo = {:resident, id}
-      old = Repos.text_at(repo, pin, file)
+      old = SimaQian.repo_text_at(repo, pin, file)
 
       state =
         cond do
           is_nil(old) -> :unresolved
-          old == Repos.text(repo, file) -> :unchanged
+          old == SimaQian.repo_text(repo, file) -> :unchanged
           true -> :changed
         end
 

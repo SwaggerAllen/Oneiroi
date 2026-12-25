@@ -18,9 +18,8 @@ defmodule Oneiroi.SimaQian.Rebuild do
   """
 
   alias Oneiroi.Actor
+  alias Oneiroi.AgathosDaimon
   alias Oneiroi.AgathosDaimon.Commands
-  alias Oneiroi.AgathosDaimon.Router
-  alias Oneiroi.AgathosDaimon.Store
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Scope
   alias Oneiroi.SimaQian.ContextFiles
@@ -94,7 +93,7 @@ defmodule Oneiroi.SimaQian.Rebuild do
 
   @doc false
   def refuse_if_imported(url, root) do
-    case Scope.platform(fn -> Store.imported(url, root) end) do
+    case Scope.platform(fn -> AgathosDaimon.imported_row(url, root) end) do
       nil ->
         :ok
 
@@ -247,7 +246,7 @@ defmodule Oneiroi.SimaQian.Rebuild do
 
   @doc false
   def import_event(id, url, attestation, root, sequence, actor) do
-    Router.dispatch_sited(%Commands.ImportResident{
+    AgathosDaimon.dispatch_sited(%Commands.ImportResident{
       actor: actor,
       at: Clock.now(),
       id: id,
@@ -260,7 +259,7 @@ defmodule Oneiroi.SimaQian.Rebuild do
 
   @doc false
   def custody(id, witness_account_id, actor) do
-    Router.dispatch_sited(%Commands.TransferCustody{
+    AgathosDaimon.dispatch_sited(%Commands.TransferCustody{
       actor: actor,
       at: Clock.now(),
       id: id,

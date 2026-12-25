@@ -21,7 +21,7 @@ defmodule Oneiroi.Eunomia.Judgements do
   alias Oneiroi.Eunomia.JudgementRouter, as: Router
   alias Oneiroi.Eunomia.Store
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Nisaba.Prompt
+  alias Oneiroi.Nisaba
   alias Oneiroi.Scope
 
   # ---- positions ----
@@ -105,7 +105,7 @@ defmodule Oneiroi.Eunomia.Judgements do
         advice_text: text,
         judge_model: model,
         # The criteria on the log with the verdict (spec §6.4, P12).
-        criteria: Prompt.hash("judge_dispute")
+        criteria: Nisaba.prompt_hash("judge_dispute")
       }
 
       with {:ok, _} <- Router.dispatch_sited(command),
@@ -424,7 +424,7 @@ defmodule Oneiroi.Eunomia.Judgements do
       found: reading.found,
       judge_model: reading.judge_model,
       summary: reading.summary,
-      criteria: reading.judge_model && Prompt.hash("judge_night"),
+      criteria: reading.judge_model && Nisaba.prompt_hash("judge_night"),
       movements: reading.movements
     }
 

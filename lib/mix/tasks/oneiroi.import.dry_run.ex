@@ -19,7 +19,7 @@ defmodule Mix.Tasks.Oneiroi.Import.DryRun do
   use Boundary, classify_to: Oneiroi.Application
 
   alias Oneiroi.Actor
-  alias Oneiroi.SimaQian.DryRun
+  alias Oneiroi.SimaQian
 
   @switches [source: :string, name: :string, slug: :string, report: :string]
 
@@ -38,8 +38,8 @@ defmodule Mix.Tasks.Oneiroi.Import.DryRun do
 
     {:ok, account} = account()
     witness = Actor.new(:witness, account)
-    outcome = DryRun.run(source, %{name: name, slug: slug}, account, witness)
-    text = DryRun.markdown(outcome)
+    outcome = SimaQian.import_dry_run(source, %{name: name, slug: slug}, account, witness)
+    text = SimaQian.import_dry_run_markdown(outcome)
     Mix.shell().info(text)
     if path = Keyword.get(opts, :report), do: File.write!(path, text)
     if elem(outcome, 0) != :ok, do: exit({:shutdown, 1})

@@ -32,7 +32,7 @@ defmodule Oneiroi.Sunna.Questions.LateAnswers do
   require Logger
 
   alias Oneiroi.Actor
-  alias Oneiroi.AgathosDaimon.Local
+  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Scope
   alias Oneiroi.Sunna.AnswerKinds
@@ -112,13 +112,13 @@ defmodule Oneiroi.Sunna.Questions.LateAnswers do
   stand now, and how to read it; never the answer's words.
   """
   def landing_text(resident_id, letter, session) do
-    zone = Local.zone(resident_id)
+    zone = AgathosDaimon.local_zone(resident_id)
     %{"kind" => kind, "number" => n} = letter.answer
     title = Kumbukumbu.conversation_name(resident_id, session.key) || "Work · ##{session.task}"
 
     "An answer nobody was listening for: #{kind_name(kind)} ##{n} (letter ##{letter.number}) " <>
       "came to “#{title}” (task ##{session.task}, its work session, open with no run live); " <>
-      "it landed #{Local.stamp(zone, letter.sent_at)}. " <>
+      "it landed #{AgathosDaimon.local_stamp(zone, letter.sent_at)}. " <>
       steps_now(resident_id, session) <> " Nothing of it is copied here: " <> read_words(letter)
   end
 
@@ -272,15 +272,15 @@ defmodule Oneiroi.Sunna.Questions.LateAnswers do
   read it; never the answer's words.
   """
   def text(resident_id, letter, run) do
-    zone = Local.zone(resident_id)
+    zone = AgathosDaimon.local_zone(resident_id)
     %{"kind" => kind, "number" => n} = letter.answer
     title = Kumbukumbu.conversation_name(resident_id, run.key) || "Work · ##{run.task}"
 
     read = read_words(letter)
 
     "A late answer: #{kind_name(kind)} ##{n} (letter ##{letter.number}) came for " <>
-      "“#{title}” (#{whose(run)}#{Local.stamp(zone, run.ended_at)}; the answer landed " <>
-      "#{Local.stamp(zone, letter.sent_at)}. " <>
+      "“#{title}” (#{whose(run)}#{AgathosDaimon.local_stamp(zone, run.ended_at)}; the answer landed " <>
+      "#{AgathosDaimon.local_stamp(zone, letter.sent_at)}. " <>
       standing(run) <> " Nothing of it is copied here: " <> read
   end
 

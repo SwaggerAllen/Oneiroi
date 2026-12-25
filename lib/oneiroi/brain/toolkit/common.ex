@@ -6,7 +6,6 @@ defmodule Oneiroi.Brain.Toolkit.Common do
   """
 
   alias Oneiroi.AgathosDaimon
-  alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
 
@@ -193,9 +192,9 @@ defmodule Oneiroi.Brain.Toolkit.Common do
   # A time as she reads it: in her schedule's zone with its abbreviation
   # (agathos-daimon#33), the zone `run/3` read for this call. A call made
   # without `run/3` (the trial's answers) reads UTC rather than guessing.
-  def local_stamp(at), do: Local.stamp(Process.get(@zone_key, "Etc/UTC"), at)
+  def local_stamp(at), do: AgathosDaimon.local_stamp(Process.get(@zone_key, "Etc/UTC"), at)
 
-  def local_day(at), do: Local.day(Process.get(@zone_key, "Etc/UTC"), at)
+  def local_day(at), do: AgathosDaimon.local_day(Process.get(@zone_key, "Etc/UTC"), at)
 
   def sibling(resident_id, to) do
     name = to |> String.trim() |> String.downcase()

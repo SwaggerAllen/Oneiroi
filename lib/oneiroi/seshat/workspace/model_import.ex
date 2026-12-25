@@ -39,7 +39,7 @@ defmodule Oneiroi.Seshat.Workspace.ModelImport do
   alias Oneiroi.Seshat.Workspace.Files
   alias Oneiroi.Seshat.Workspace.Model
   alias Oneiroi.Seshat.Workspace.Space
-  alias Oneiroi.SimaQian.Repos
+  alias Oneiroi.SimaQian
 
   # The worker by name, not alias: it calls back into this module, and an
   # alias would be the runtime cycle the gate refuses.
@@ -87,7 +87,7 @@ defmodule Oneiroi.Seshat.Workspace.ModelImport do
   end
 
   defp import_view(w, view, record) do
-    with {:ok, head} <- Repos.head(w.repo),
+    with {:ok, head} <- SimaQian.repo_head(w.repo),
          {:ok, files} <- found(w, head, view),
          {:ok, files} <- drafts(view, files),
          do: record.(w, head, files)
@@ -105,7 +105,9 @@ defmodule Oneiroi.Seshat.Workspace.ModelImport do
       |> Enum.map(&elem(&1, 1))
       |> Enum.uniq()
       |> Enum.chunk_every(@batch)
-      |> Enum.reduce(%{}, fn shas, read -> Map.merge(read, Repos.blobs(view.repo, shas)) end)
+      |> Enum.reduce(%{}, fn shas, read ->
+        Map.merge(read, SimaQian.repo_blobs(view.repo, shas))
+      end)
 
     case Enum.reject(entries, fn {_path, sha} -> Map.has_key?(bytes, sha) end) do
       [] ->
@@ -149,7 +151,7 @@ defmodule Oneiroi.Seshat.Workspace.ModelImport do
 
   defp draft(view, documents, f) do
     if MapSet.member?(documents, f.path) or Files.post_path?(f.path) do
-      case Repos.history(view.repo, f.path, 1) do
+      case SimaQian.repo_history(view.repo, f.path, 1) do
         {:ok, [%{commit: sha} | _]} -> {:ok, %{f | last_commit: sha}}
         {:ok, []} -> {:ok, f}
         {:error, _} = failed -> failed

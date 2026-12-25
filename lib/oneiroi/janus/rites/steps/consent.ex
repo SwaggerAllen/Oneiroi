@@ -17,7 +17,7 @@ defmodule Oneiroi.Janus.Rites.Steps.Consent do
   alias Oneiroi.Janus.Steps.Step.Wake
   alias Oneiroi.Janus.Store
   alias Oneiroi.Scope
-  alias Oneiroi.SimaQian.Repos
+  alias Oneiroi.SimaQian
 
   @impl true
   def step do
@@ -142,11 +142,11 @@ defmodule Oneiroi.Janus.Rites.Steps.Consent do
 
     path = "succession/encounter-#{episode}-#{attempt}.md"
 
-    case Repos.write(
+    case SimaQian.repo_write(
            {:resident, id},
            [{:put, path, body, :any}],
            "The encounter, kept as it happened",
-           Repos.platform()
+           SimaQian.repo_platform()
          ) do
       {:ok, _} ->
         :ok

@@ -15,7 +15,7 @@ defmodule Oneiroi.Seshat.Library.NounBook do
   alias Oneiroi.Seshat.Library.NounView
   alias Oneiroi.Seshat.Library.PortraitImport
   alias Oneiroi.Seshat.Store.MemoryFiling
-  alias Oneiroi.SimaQian.Repos
+  alias Oneiroi.SimaQian
 
   @path "nouns/history.json"
   @once {__MODULE__, :once}
@@ -60,7 +60,8 @@ defmodule Oneiroi.Seshat.Library.NounBook do
   defp cached(id, sha) do
     parsed =
       ContentCache.fetch(:noun_book, id, sha, fn ->
-        with {:ok, body} <- Repos.blob({:resident, id}, sha), do: {:ok, Jason.decode!(body)}
+        with {:ok, body} <- SimaQian.repo_blob({:resident, id}, sha),
+             do: {:ok, Jason.decode!(body)}
       end)
 
     case parsed do
@@ -86,7 +87,7 @@ defmodule Oneiroi.Seshat.Library.NounBook do
   end
 
   defp fetch(id) do
-    case Repos.read({:resident, id}, @path) do
+    case SimaQian.repo_read({:resident, id}, @path) do
       {:ok, body, sha} -> {Jason.decode!(body), sha}
       {:error, %{kind: :sima_qian_repos_absent}} -> migrate(id)
       {:error, error} -> raise "Cannot read noun history: #{inspect(error)}"
@@ -123,11 +124,11 @@ defmodule Oneiroi.Seshat.Library.NounBook do
 
     forget(id)
 
-    Repos.write(
+    SimaQian.repo_write(
       {:resident, id},
       [log | copies],
       "Noun history: #{hd(changes)["op"]}",
-      Repos.author(actor)
+      SimaQian.repo_author(actor)
     )
   end
 

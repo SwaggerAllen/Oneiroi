@@ -9,7 +9,7 @@ defmodule Oneiroi.Sunna.WakeCall do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Nisaba.Prompt
+  alias Oneiroi.Nisaba
   alias Oneiroi.Sunna.Checkins.Parts
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Schedules
@@ -72,7 +72,7 @@ defmodule Oneiroi.Sunna.WakeCall do
     parts = checkin.parts || ["dates"]
 
     frame =
-      Prompt.render!("checkin", %{
+      Nisaba.render_prompt!("checkin", %{
         label: checkin.label,
         time: checkin.time,
         next: if(next, do: "#{next.label} at #{next.time}", else: "none set")

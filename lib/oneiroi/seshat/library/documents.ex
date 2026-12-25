@@ -30,7 +30,7 @@ defmodule Oneiroi.Seshat.Library.Documents do
   alias Oneiroi.Seshat.Library.UserKinds
   alias Oneiroi.Seshat.Store
   alias Oneiroi.Seshat.Tables
-  alias Oneiroi.SimaQian.Repos
+  alias Oneiroi.SimaQian
 
   # Sobelow reads a `File` call on a built path as a traversal; every
   # path here is the repository root (sima-qian's setting under a
@@ -45,8 +45,8 @@ defmodule Oneiroi.Seshat.Library.Documents do
          :ok <- not_theme(path, Keyword.get(opts, :theme, false)),
          {:ok, kind} <- writable_kind(resident_id, path, Keyword.get(opts, :core, false), actor),
          :ok <- size_ok(content),
-         {:ok, files} <- Repos.snapshot(repo(resident_id)),
-         current = Repos.at(repo(resident_id), files, path),
+         {:ok, files} <- SimaQian.repo_snapshot(repo(resident_id)),
+         current = SimaQian.repo_at(repo(resident_id), files, path),
          # Each citation new in the write resolves for its writer, or
          # nothing is written; a short form is stored canonical (seshat#148).
          # A copy by reference is its source's bytes untransformed
@@ -89,11 +89,12 @@ defmodule Oneiroi.Seshat.Library.Documents do
   """
   def write_all(resident_id, entries, %Actor{} = actor, message) when is_list(entries) do
     with {:ok, checked} <- check_all(resident_id, entries, actor),
-         {:ok, files} <- Repos.snapshot(repo(resident_id)),
+         {:ok, files} <- SimaQian.repo_snapshot(repo(resident_id)),
          :ok <- record_all(resident_id, checked, actor),
          changes =
            for({path, _kind, content} <- checked, do: {:put, path, content, Map.get(files, path)}),
-         {:ok, _} <- Repos.write(repo(resident_id), changes, message, Repos.author(actor)) do
+         {:ok, _} <-
+           SimaQian.repo_write(repo(resident_id), changes, message, SimaQian.repo_author(actor)) do
       index = Index.run(resident_id, actor)
       {:ok, %{paths: Enum.map(checked, &elem(&1, 0)), indexed: match?({:ok, _}, index)}}
     end
@@ -273,14 +274,14 @@ defmodule Oneiroi.Seshat.Library.Documents do
   @doc "Files under a kind's folder, and keepsakes at the root, that no document registers, sorted; what the Library screen offers to adopt."
 
   def unadopted(resident_id) do
-    with {:ok, files} <- Repos.snapshot(repo(resident_id)) do
+    with {:ok, files} <- SimaQian.repo_snapshot(repo(resident_id)) do
       registered = resident_id |> list() |> MapSet.new(& &1.path)
       tombstones = resident_id |> Citations.path_history_tombstones() |> MapSet.new()
 
       resident_id
       |> Kinds.all()
       |> Enum.reject(&(&1.adoption == :originals or is_nil(&1.folder)))
-      |> Enum.flat_map(fn kind -> Repos.under(files, kind.folder) end)
+      |> Enum.flat_map(fn kind -> SimaQian.repo_under(files, kind.folder) end)
       |> Enum.concat(keepsakes_at(files))
       # Registered, or an archive's tombstone file, which is no document
       # to adopt (seshat#45 as amended by #144).
@@ -312,14 +313,14 @@ defmodule Oneiroi.Seshat.Library.Documents do
 
   def fetch(resident_id, path) do
     with {:ok, path} <- normalize(resident_id, path),
-         current = Repos.text(repo(resident_id), path),
+         current = SimaQian.repo_text(repo(resident_id), path),
          {:ok, row} <- registered(resident_id, path, current),
          {:ok, content} <- present(row, current) do
       {:ok, %{document: row, content: content, discussions: discussions(resident_id, path)}}
     end
   end
 
-  # The files one `Repos.blobs/2` call reads, as the index reads them.
+  # The files one `SimaQian.repo_blobs/2` call reads, as the index reads them.
   @words_batch 250
 
   @doc """
@@ -336,7 +337,7 @@ defmodule Oneiroi.Seshat.Library.Documents do
     located
     |> Enum.chunk_every(@words_batch)
     |> Enum.flat_map(fn batch ->
-      read = Repos.blobs(repo(resident_id), Enum.map(batch, &elem(&1, 1)))
+      read = SimaQian.repo_blobs(repo(resident_id), Enum.map(batch, &elem(&1, 1)))
       for {p, sha} <- batch, bytes = Map.get(read, sha), is_binary(bytes), do: {p, bytes}
     end)
     |> Map.new()
@@ -517,11 +518,11 @@ defmodule Oneiroi.Seshat.Library.Documents do
 
       with {:ok, _} <- Router.dispatch_sited(command),
            {:ok, _} <-
-             Repos.write(
+             SimaQian.repo_write(
                repo(resident_id),
                [{:put, to, archived, :any}, {:put, path, tombstone, sha}],
                "Archive: #{path}",
-               Repos.author(actor)
+               SimaQian.repo_author(actor)
              ) do
         _ = Index.run(resident_id, actor)
         {:ok, %{from: path, to: to}}
@@ -677,7 +678,7 @@ defmodule Oneiroi.Seshat.Library.Documents do
          :ok <- not_theme(to, false),
          {:ok, from_kind} <- movable(resident_id, from, actor, core),
          {:ok, to_kind} <- movable(resident_id, to, actor, core),
-         :ok <- target_free(to, Repos.exists?(repo(resident_id), to)),
+         :ok <- target_free(to, SimaQian.repo_exists?(repo(resident_id), to)),
          {:ok, content, sha} <- source(resident_id, from),
          {:ok, _events} <-
            Router.dispatch_sited(%Commands.MoveDocument{
@@ -691,11 +692,11 @@ defmodule Oneiroi.Seshat.Library.Documents do
              hash: hash(content)
            }),
          {:ok, _} <-
-           Repos.write(
+           SimaQian.repo_write(
              repo(resident_id),
              [{:create, to, content}, {:delete, from, sha}],
              "Move: #{from} to #{to}",
-             Repos.author(actor)
+             SimaQian.repo_author(actor)
            ) do
       # The citations moved with the file: memory hears them under the
       # new path and drops the old (kumbukumbu#53).
@@ -734,7 +735,7 @@ defmodule Oneiroi.Seshat.Library.Documents do
   end
 
   defp source(resident_id, from) do
-    case Repos.read(repo(resident_id), from) do
+    case SimaQian.repo_read(repo(resident_id), from) do
       {:ok, content, sha} ->
         {:ok, content, sha}
 
@@ -1011,7 +1012,7 @@ defmodule Oneiroi.Seshat.Library.Documents do
   defp present(_row, content), do: {:ok, content}
 
   defp read_file(resident_id, path) do
-    case Repos.read(repo(resident_id), path) do
+    case SimaQian.repo_read(repo(resident_id), path) do
       {:ok, content, _sha} -> {:ok, content}
       {:error, %{kind: :sima_qian_repos_absent}} -> no_file(path)
       {:error, _unavailable} = failed -> failed
@@ -1019,7 +1020,7 @@ defmodule Oneiroi.Seshat.Library.Documents do
   end
 
   defp read_with_sha(resident_id, path) do
-    case Repos.read(repo(resident_id), path) do
+    case SimaQian.repo_read(repo(resident_id), path) do
       {:ok, _content, _sha} = found -> found
       {:error, %{kind: :sima_qian_repos_absent}} -> no_file(path)
       {:error, _unavailable} = failed -> failed
@@ -1038,22 +1039,22 @@ defmodule Oneiroi.Seshat.Library.Documents do
 
   defp put(resident_id, path, content, _current, sha, actor),
     do:
-      Repos.write(
+      SimaQian.repo_write(
         repo(resident_id),
         [{:put, path, content, sha}],
         "Write: #{path}",
-        Repos.author(actor)
+        SimaQian.repo_author(actor)
       )
 
   # The file out of the repository, when it is there.
   defp unwrite(resident_id, path, actor) do
-    if Repos.exists?(repo(resident_id), path),
+    if SimaQian.repo_exists?(repo(resident_id), path),
       do:
-        Repos.write(
+        SimaQian.repo_write(
           repo(resident_id),
           [{:delete, path, :any}],
           "Remove: #{path}",
-          Repos.author(actor)
+          SimaQian.repo_author(actor)
         ),
       else: {:ok, :nothing}
   end

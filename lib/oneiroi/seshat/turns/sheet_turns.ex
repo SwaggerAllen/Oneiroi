@@ -209,7 +209,7 @@ defmodule Oneiroi.Seshat.Turns.SheetTurns do
       ref: Map.get(sheet, :ref)
     }
 
-    key = Gaia.Sheet.key(item.kind, target)
+    key = Gaia.sheet_key(item.kind, target)
 
     case Gaia.sheet_keep(household_id, t.turn_id, id, item, @actor) do
       {:ok, _} ->
@@ -252,7 +252,7 @@ defmodule Oneiroi.Seshat.Turns.SheetTurns do
   def not_your_turn(s, id) do
     place =
       case Enum.find_index(
-             Gaia.Sheet.ordered(s.demands, %{}) |> Enum.map(&elem(&1, 0)),
+             Gaia.sheet_ordered(s.demands, %{}) |> Enum.map(&elem(&1, 0)),
              &(&1 == id)
            ) do
         nil -> nil
@@ -421,7 +421,7 @@ defmodule Oneiroi.Seshat.Turns.SheetTurns do
 
   defp queue_lines(s, posted, names) do
     s.demands
-    |> Gaia.Sheet.ordered(posted)
+    |> Gaia.sheet_ordered(posted)
     |> Enum.with_index(1)
     |> Enum.map_join("\n", fn {{rid, d}, i} ->
       again = if d.redelivered > 0, do: ", given back once", else: ""

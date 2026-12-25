@@ -10,7 +10,7 @@ defmodule Oneiroi.Brain.Library.Reactions do
   so, and nothing in it closes anything.
   """
 
-  alias Oneiroi.AgathosDaimon.Local
+  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
 
@@ -72,7 +72,7 @@ defmodule Oneiroi.Brain.Library.Reactions do
         said = %{
           gloss: Map.new(vocabulary(resident_id)),
           titles: titles(resident_id),
-          zone: Local.zone(resident_id),
+          zone: AgathosDaimon.local_zone(resident_id),
           here: session_key
         }
 
@@ -101,7 +101,7 @@ defmodule Oneiroi.Brain.Library.Reactions do
   end
 
   defp part(r, said) do
-    "#{Kumbukumbu.react_rules_dyad_glyph(r.emoji, said.gloss)} on #{where(r, said.here, said.titles)}, #{Local.stamp(said.zone, r.reacted_at)}"
+    "#{Kumbukumbu.react_rules_dyad_glyph(r.emoji, said.gloss)} on #{where(r, said.here, said.titles)}, #{AgathosDaimon.local_stamp(said.zone, r.reacted_at)}"
   end
 
   defp where(%{target_kind: "letter", letter: n}, _here, _titles), do: "letter ##{n}"

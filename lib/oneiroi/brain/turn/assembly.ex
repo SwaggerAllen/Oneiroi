@@ -9,7 +9,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   import Oneiroi.Brain.Plugins, only: [section: 3, section: 4, trial_reads: 1]
   require Logger
 
-  alias Oneiroi.AgathosDaimon.Local
+  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Bookmarks
   alias Oneiroi.Brain.Plugins
@@ -19,7 +19,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   alias Oneiroi.Brain.Turn.History
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Nisaba.Prompt
+  alias Oneiroi.Nisaba
   alias Oneiroi.Seshat
 
   @refreshed ~w(timeline journal pins madeleine)
@@ -41,7 +41,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
     do:
       section(
         "coder_identity",
-        Prompt.render!("coder_identity", %{name: row.name}),
+        Nisaba.render_prompt!("coder_identity", %{name: row.name}),
         "her identity as her coder carries it, in the session prefix alone behind the identity marker (brain#191), estimated at four bytes a token"
       )
 
@@ -52,9 +52,9 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   defp runtime_section(row, note) do
     section(
       "runtime",
-      Prompt.render!(note, %{
+      Nisaba.render_prompt!(note, %{
         name: row.name,
-        delegation: Prompt.render!("runtime_delegation")
+        delegation: Nisaba.render_prompt!("runtime_delegation")
       }),
       "how the platform's context reads under this adapter's runtime (spec §8): the tools' names there, and where the per-turn parts arrive"
     )
@@ -173,7 +173,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
        when mode in [:chat, :housekeeping] do
     if Toolkit.uses_memory?(injections) and
          Oneiroi.AgathosDaimon.switch_on?(resident_id, "memory_learning"),
-       do: [%{role: :system, content: Prompt.render!("turn_memory_feedback")}],
+       do: [%{role: :system, content: Nisaba.render_prompt!("turn_memory_feedback")}],
        else: []
   end
 
@@ -331,7 +331,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
             %{
               role: :system,
               content:
-                Prompt.render!("audience_withheld", %{
+                Nisaba.render_prompt!("audience_withheld", %{
                   audience: "#{audience.kind}:#{audience.id}",
                   lines: Enum.map_join(lines, "\n", &("- " <> &1)),
                   decision: kept.decision
@@ -352,7 +352,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
             %{
               role: :system,
               content:
-                Prompt.render!("soul_guidance", %{
+                Nisaba.render_prompt!("soul_guidance", %{
                   audience: "#{audience.kind}:#{audience.id}",
                   lines: Enum.map_join(lines, "\n", &("- " <> &1))
                 })
@@ -415,7 +415,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
             %{
               role: :system,
               content:
-                Prompt.render!("transcript_earlier", %{
+                Nisaba.render_prompt!("transcript_earlier", %{
                   before: before,
                   session: turn.session_key,
                   from: max(before - 30, 0)
@@ -780,7 +780,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
       %{person: person, domain: domain} ->
         section(
           "domain",
-          Prompt.render!("domain_now", %{
+          Nisaba.render_prompt!("domain_now", %{
             domain: domain,
             whose: whose(turn, person),
             covers: covers(turn.resident_id, person, domain)
@@ -815,7 +815,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
     do:
       section(
         "c0",
-        Prompt.render!("succession_c0", %{bundle: bundle}),
+        Nisaba.render_prompt!("succession_c0", %{bundle: bundle}),
         "C0 (janus#13): what she chose as what matters, frozen before any candidate was asked, rendered whole"
       )
 
@@ -831,7 +831,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
 
     section(
       "where",
-      Prompt.render!("where_adapter", %{
+      Nisaba.render_prompt!("where_adapter", %{
         runtime: runtime,
         folder: folder_phrase(session.label),
         open: open_line(others, session),
@@ -852,7 +852,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
       else:
         section(
           "where",
-          Prompt.render!("where_chat", %{open: open_list(others, session)}),
+          Nisaba.render_prompt!("where_chat", %{open: open_list(others, session)}),
           "the other conversations open now (kumbukumbu#42): #{length(others)}, by runtime and folder base name alone, none of their words"
         )
   end
@@ -981,7 +981,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   defp formation(%{formation_until: %DateTime{} = until} = row) do
     if DateTime.compare(Clock.now(), until) == :lt,
       do:
-        " Your seed is still settling: until #{Local.day(row_zone(row), until)} your witness's proposals are presumed welcome unless they cross what your seed itself holds; you still decide each one.",
+        " Your seed is still settling: until #{AgathosDaimon.local_day(row_zone(row), until)} your witness's proposals are presumed welcome unless they cross what your seed itself holds; you still decide each one.",
       else: ""
   end
 
@@ -996,10 +996,10 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   # identity files, AGENTS.md included, because each of those addresses
   # a person and a fixture is not one.
   defp prefix(%{kind: "fixture"} = row, _turn),
-    do: {Prompt.message("fixture_brain", %{name: row.name}), []}
+    do: {Nisaba.prompt_message("fixture_brain", %{name: row.name}), []}
 
   defp prefix(row, turn) do
-    {Prompt.message("brain", %{
+    {Nisaba.prompt_message("brain", %{
        name: row.name,
        formation: formation(row),
        stamps: History.stamps_line()

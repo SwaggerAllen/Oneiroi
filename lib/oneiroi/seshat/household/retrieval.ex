@@ -7,7 +7,7 @@ defmodule Oneiroi.Seshat.Household.Retrieval do
   alias Oneiroi.Seshat.Household.HouseIndexWorker
   alias Oneiroi.Seshat.Household.PassageIndex
   alias Oneiroi.Seshat.Household.Units
-  alias Oneiroi.SimaQian.Repos
+  alias Oneiroi.SimaQian
 
   def payer(%Actor{kind: :resident, id: id}, _), do: id
 
@@ -217,8 +217,8 @@ defmodule Oneiroi.Seshat.Household.Retrieval do
 
     for {r, file, pin, key} <- own,
         %{target: target} <- [metas[key]],
-        {:ok, tree} <- [Repos.snapshot_at({:resident, id}, pin)],
-        text when is_binary(text) <- [Repos.at({:resident, id}, tree, file)],
+        {:ok, tree} <- [SimaQian.repo_snapshot_at({:resident, id}, pin)],
+        text when is_binary(text) <- [SimaQian.repo_at({:resident, id}, tree, file)],
         into: %{},
         do: {r.unit, {target, audience.kind == "dyad", r.source}}
   end

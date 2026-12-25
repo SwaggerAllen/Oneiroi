@@ -11,7 +11,7 @@ defmodule Oneiroi.Brain.Bookmarks.Domains do
   alias Oneiroi.Brain.Toolkit.Spec
 
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Nisaba.Prompt
+  alias Oneiroi.Nisaba
   alias Oneiroi.Seshat
 
   import Oneiroi.Brain.Toolkit
@@ -201,7 +201,7 @@ defmodule Oneiroi.Brain.Bookmarks.Domains do
            redo_audience(args["audience"], args["to"], turn),
          :ok <- redo_ask(ask) do
       audience = Kumbukumbu.audience(kind, id)
-      note = Prompt.render!("delivery_redo", %{audience: "#{kind}:#{id}", ask: ask})
+      note = Nisaba.render_prompt!("delivery_redo", %{audience: "#{kind}:#{id}", ask: ask})
       redo_wake(turn, note, audience)
 
       "Queued: a fresh turn of this conversation, composed for #{kind}:#{id}, runs when this one ends. What that audience may not hear is left out of it and named to it. End this turn now; anything more it delivers past the dyad is still held."

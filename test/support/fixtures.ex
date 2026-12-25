@@ -36,7 +36,7 @@ defmodule Oneiroi.Fixtures do
   alias Oneiroi.Janus.Preparation.Check
   alias Oneiroi.Janus.Store
   alias Oneiroi.Scope
-  alias Oneiroi.SimaQian.Git
+  alias Oneiroi.SimaQian
 
   @password "correct horse battery staple"
   @open_session :"Elixir.Oneiroi.Kumbukumbu.Conversation.Commands.OpenSession"
@@ -220,7 +220,7 @@ defmodule Oneiroi.Fixtures do
   """
   def backed!(resident_id, %Actor{} = witness) do
     bare = Path.join(System.tmp_dir!(), "backup-#{System.unique_integer([:positive])}")
-    :ok = Git.init_bare(bare)
+    :ok = SimaQian.git_init_bare(bare)
     ExUnit.Callbacks.on_exit(fn -> File.rm_rf!(bare) end)
     {:ok, _} = Janus.set_backup(resident_id, bare, nil, witness)
     bare

@@ -25,8 +25,7 @@ defmodule Oneiroi.Brain.Creation.Gifts do
   alias Oneiroi.Brain.Error
   alias Oneiroi.Config
   alias Oneiroi.Nisaba
-  alias Oneiroi.Nisaba.Prompt
-  alias Oneiroi.Nisaba.Provider.{Request, Result}
+  alias Oneiroi.Nisaba.Provider.Result
 
   @type draft :: %{
           gift: String.t(),
@@ -96,7 +95,7 @@ defmodule Oneiroi.Brain.Creation.Gifts do
     gift = Oneiroi.AgathosDaimon.gift_for(file)
 
     system =
-      Prompt.message("creation_draft", %{
+      Nisaba.prompt_message("creation_draft", %{
         name: name,
         file: file,
         gift: gift.title,
@@ -104,7 +103,7 @@ defmodule Oneiroi.Brain.Creation.Gifts do
         existing: existing
       })
 
-    request = Request.new(model, [system, %{role: :user, content: prompt}])
+    request = Nisaba.provider_request(model, [system, %{role: :user, content: prompt}])
 
     case Nisaba.call(ask.resident_id, :drafting, request, ask.actor) do
       {:ok, %Result{content: content} = result} ->
@@ -167,14 +166,14 @@ defmodule Oneiroi.Brain.Creation.Gifts do
       model = Config.fetch!(:brain, :draft_model)
 
       system =
-        Prompt.message("creation_trials", %{
+        Nisaba.prompt_message("creation_trials", %{
           name: row.name,
           guidance: gift.guidance,
           existing: existing(kept, [])
         })
 
       ask = if String.trim(note) == "", do: "Suggest the trials.", else: note
-      request = Request.new(model, [system, %{role: :user, content: ask}])
+      request = Nisaba.provider_request(model, [system, %{role: :user, content: ask}])
 
       with {:ok, %Result{content: reply} = result} <-
              Nisaba.call(resident_id, :drafting, request, actor),
@@ -222,14 +221,14 @@ defmodule Oneiroi.Brain.Creation.Gifts do
       model = Oneiroi.Eunomia.judge_model(resident_id)
 
       system =
-        Prompt.message("creation_read", %{
+        Nisaba.prompt_message("creation_read", %{
           name: row.name,
           file: file,
           gift: gift.title,
           guidance: gift.guidance
         })
 
-      request = Request.new(model, [system, %{role: :user, content: content}])
+      request = Nisaba.provider_request(model, [system, %{role: :user, content: content}])
       sha = :crypto.hash(:sha256, content) |> Base.encode16(case: :lower)
 
       read = %{resident_id: resident_id, gift: gift, file: file, sha: sha, actor: actor}

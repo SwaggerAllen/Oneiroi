@@ -25,7 +25,7 @@ defmodule Oneiroi.Sunna.Work.QueueGuidance do
   Pure over a task's page as `QueueReads.task/2` reads it.
   """
 
-  alias Oneiroi.Nisaba.Prompt
+  alias Oneiroi.Nisaba
   alias Oneiroi.Sunna.Work.Sessions
 
   @doc "The type's guidance for activity `a` of the task `page`, or \"\"."
@@ -44,7 +44,7 @@ defmodule Oneiroi.Sunna.Work.QueueGuidance do
           "\n\n**Reopened.** It ended before as #{last["how"]}; its record so far, on this task's index document: changed #{c.changed}, no-op #{c.noop}, letters #{c.letters}, refused #{c.refused}."
       end
 
-    Prompt.render!("queue_session", %{
+    Nisaba.render_prompt!("queue_session", %{
       from: from_words(s["from"]),
       prompt: s["prompt"],
       scope: Enum.map_join(s["scope"] || [], ", ", &"#{&1["kind"]} #{&1["ref"]}"),
@@ -62,7 +62,7 @@ defmodule Oneiroi.Sunna.Work.QueueGuidance do
 
     case kind(acts, a) do
       nil -> ""
-      name -> Prompt.render!(name, %{frozen: frozen_words(page)}) <> range_diff(page, a)
+      name -> Nisaba.render_prompt!(name, %{frozen: frozen_words(page)}) <> range_diff(page, a)
     end
   end
 
@@ -73,7 +73,7 @@ defmodule Oneiroi.Sunna.Work.QueueGuidance do
        when is_binary(artifact),
        do:
          "\n\n" <>
-           Prompt.render!("queue_range_diff", %{
+           Nisaba.render_prompt!("queue_range_diff", %{
              command: rd.command,
              old_base: rd.old_base || "unknown",
              old_head: rd.old_head,
@@ -98,7 +98,7 @@ defmodule Oneiroi.Sunna.Work.QueueGuidance do
 
   @doc "The rules for work found beside the outcome and for asking (sunna#156 to sunna#158)."
   @spec asking(pos_integer(), String.t()) :: String.t()
-  def asking(task, act), do: Prompt.render!("queue_asking", %{task: task, act: act})
+  def asking(task, act), do: Nisaba.render_prompt!("queue_asking", %{task: task, act: act})
 
   defp question_line(q) do
     answer =

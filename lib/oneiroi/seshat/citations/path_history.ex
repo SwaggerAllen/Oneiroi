@@ -35,7 +35,7 @@ defmodule Oneiroi.Seshat.Citations.PathHistory do
   alias Oneiroi.Seshat.Citations.Lineages
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Tables
-  alias Oneiroi.SimaQian.Repos
+  alias Oneiroi.SimaQian
 
   # The commits read to place a commit against a path's acts: the whole
   # history of a repository a resident or a house writes in a day is far
@@ -106,7 +106,7 @@ defmodule Oneiroi.Seshat.Citations.PathHistory do
   def placed(resident_id, path) do
     repo = {:resident, resident_id}
 
-    with {:ok, history} <- Repos.history(repo, path, @log_limit) do
+    with {:ok, history} <- SimaQian.repo_history(repo, path, @log_limit) do
       rows = place(rows(resident_id, path), Enum.reverse(history), repo)
       {:ok, rows |> to_intervals() |> Enum.map(&placed_interval/1)}
     end
@@ -212,7 +212,7 @@ defmodule Oneiroi.Seshat.Citations.PathHistory do
 
   defp histories(repo, paths) do
     paths
-    |> Task.async_stream(&Repos.history(repo, &1, @log_limit),
+    |> Task.async_stream(&SimaQian.repo_history(repo, &1, @log_limit),
       max_concurrency: max(Config.fetch!(:seshat, :path_history_reads), 1),
       timeout: 60_000,
       on_timeout: :kill_task,
@@ -399,7 +399,7 @@ defmodule Oneiroi.Seshat.Citations.PathHistory do
   defp carries?(_repo, _r, %{blob: nil}), do: false
 
   defp carries?(repo, %{hash: hash}, %{blob: blob}) do
-    case Repos.blob(repo, blob) do
+    case SimaQian.repo_blob(repo, blob) do
       {:ok, words} -> hash(words) == hash
       _unreadable -> false
     end
@@ -411,7 +411,7 @@ defmodule Oneiroi.Seshat.Citations.PathHistory do
   # The repository's commits, oldest first, each sha (abbreviated as the
   # log gives it) to its place.
   defp order(repo) do
-    with {:ok, log} <- Repos.log(repo, nil, @log_limit) do
+    with {:ok, log} <- SimaQian.repo_log(repo, nil, @log_limit) do
       {:ok, log |> Enum.reverse() |> Enum.with_index() |> Enum.map(fn {c, i} -> {c.sha, i} end)}
     end
   end

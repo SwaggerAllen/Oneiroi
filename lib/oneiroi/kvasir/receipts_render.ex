@@ -17,7 +17,7 @@ defmodule Oneiroi.Kvasir.ReceiptsRender do
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Kvasir.Independence
   alias Oneiroi.Kvasir.Receipts
-  alias Oneiroi.SimaQian.Repos
+  alias Oneiroi.SimaQian
 
   @path "receipts/custody.md"
   @delay 5
@@ -40,11 +40,11 @@ defmodule Oneiroi.Kvasir.ReceiptsRender do
     body = render(Receipts.feed(resident))
 
     case Independence.as(:app, fn ->
-           Repos.write(
+           SimaQian.repo_write(
              {:resident, resident},
              [{:put, @path, body, :any}],
              "Custody receipts",
-             Repos.platform()
+             SimaQian.repo_platform()
            )
          end) do
       {:ok, _} -> :ok

@@ -13,7 +13,7 @@ defmodule Oneiroi.Seshat.Household.Housemates do
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Library
   alias Oneiroi.Seshat.Workspace
-  alias Oneiroi.SimaQian.Repos
+  alias Oneiroi.SimaQian
 
   @doc false
   def read_published(%Actor{} = actor, cite) do
@@ -21,9 +21,9 @@ defmodule Oneiroi.Seshat.Household.Housemates do
          {:ok, slug, path, commit} <- housemate_cite(cite),
          {:ok, owner} <- housemate(w.members, slug, cite),
          {:ok, sha} <- public_at(owner.id, path, commit, cite),
-         {:ok, files} <- Repos.snapshot_at({:resident, owner.id}, sha),
+         {:ok, files} <- SimaQian.repo_snapshot_at({:resident, owner.id}, sha),
          text when is_binary(text) <-
-           Repos.at({:resident, owner.id}, files, path) || unpublished(cite) do
+           SimaQian.repo_at({:resident, owner.id}, files, path) || unpublished(cite) do
       {:ok,
        %{
          path: path,

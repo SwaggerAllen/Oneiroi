@@ -21,8 +21,7 @@ defmodule Oneiroi.Brain.Turn.Compaction do
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
-  alias Oneiroi.Nisaba.Prompt
-  alias Oneiroi.Nisaba.Provider.{Request, Result}
+  alias Oneiroi.Nisaba.Provider.Result
 
   @doc "Compacts the turn's session if due. A dropped call stops the turn. Otherwise returns `:ok`, `:skipped`, or the failure."
   @spec maybe(map()) :: :ok | :stopped | :skipped | {:error, term()}
@@ -89,7 +88,7 @@ defmodule Oneiroi.Brain.Turn.Compaction do
   # The flush is a tool round or two with the reply discarded: what it
   # produces is bookmarks, not words.
   defp flush(turn, transcript) do
-    prompt = Prompt.message("memory_flush")
+    prompt = Nisaba.prompt_message("memory_flush")
     notice = get_in(Tools.surface_opened_of(turn) || %{}, [:notice])
     context = if notice in [nil, ""], do: [], else: [%{role: :system, content: notice}]
     messages = transcript ++ context ++ [prompt]
@@ -99,7 +98,9 @@ defmodule Oneiroi.Brain.Turn.Compaction do
 
   defp loop(turn, messages, round, rounds) do
     request =
-      Request.new(turn.model, messages, tools: Tools.definitions_for(turn.resident_id, turn))
+      Nisaba.provider_request(turn.model, messages,
+        tools: Tools.definitions_for(turn.resident_id, turn)
+      )
 
     case Nisaba.call(turn.resident_id, :chat, request, turn.resident) do
       {:ok, %Result{tool_calls: [_ | _] = calls}} ->
@@ -154,8 +155,8 @@ defmodule Oneiroi.Brain.Turn.Compaction do
         text -> "What you summarised before, to fold in:\n\n" <> text
       end
 
-    prompt = Prompt.message("compaction", %{previous: previous})
-    request = Request.new(turn.model, [prompt | transcript])
+    prompt = Nisaba.prompt_message("compaction", %{previous: previous})
+    request = Nisaba.provider_request(turn.model, [prompt | transcript])
 
     case Nisaba.call(turn.resident_id, :chat, request, turn.resident) do
       {:ok, %Result{content: content}} when is_binary(content) and content != "" ->

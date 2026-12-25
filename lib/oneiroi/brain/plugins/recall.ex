@@ -6,7 +6,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
 
   require Logger
 
-  alias Oneiroi.AgathosDaimon.Local
+  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Toolkit
 
@@ -498,7 +498,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   defp snapshot(turn, slug, carried, held) do
     id = turn.resident_id
     room = Kumbukumbu.domain_now(id, turn.session_key)
-    today = Local.day(Local.zone(id), Clock.now())
+    today = AgathosDaimon.local_day(AgathosDaimon.local_zone(id), Clock.now())
     audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
     locked = Kumbukumbu.memory_locked_sessions(id)
     marks = bookmark_rows(id, Map.get(turn, :bookmark_rows) || Kumbukumbu.turn_bookmarks(id))

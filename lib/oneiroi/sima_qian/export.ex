@@ -45,7 +45,7 @@ defmodule Oneiroi.SimaQian.Export do
   alias Oneiroi.Config
   alias Oneiroi.Event.Types
   alias Oneiroi.Gaia
-  alias Oneiroi.Nisaba.Purpose
+  alias Oneiroi.Nisaba
   alias Oneiroi.SimaQian.ContextFiles
   alias Oneiroi.SimaQian.Error
   alias Oneiroi.SimaQian.Headroom
@@ -152,7 +152,7 @@ defmodule Oneiroi.SimaQian.Export do
   defp witness_only?(nil), do: false
 
   defp witness_only?(purpose),
-    do: Enum.any?(Purpose.witness_only(), &(to_string(&1) == to_string(purpose)))
+    do: Enum.any?(Nisaba.purposes_witness_only(), &(to_string(&1) == to_string(purpose)))
 
   @doc "The stream prefixes the export carries."
   @spec streams() :: [String.t()]

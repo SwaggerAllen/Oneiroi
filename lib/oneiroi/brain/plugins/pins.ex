@@ -7,7 +7,7 @@ defmodule Oneiroi.Brain.Plugins.Pins do
 
   import Oneiroi.Brain.Plugins.Plugin, only: [section: 4]
 
-  alias Oneiroi.AgathosDaimon.Local
+  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Brain.Plugins.Pieces
   alias Oneiroi.Kumbukumbu
   @impl Oneiroi.Brain.Plugins.Plugin
@@ -37,7 +37,7 @@ defmodule Oneiroi.Brain.Plugins.Pins do
         []
 
       pins ->
-        zone = Local.zone(turn.resident_id)
+        zone = AgathosDaimon.local_zone(turn.resident_id)
         lines = for p <- pins, do: {p.number, Kumbukumbu.index_line(p, zone)}
 
         text =

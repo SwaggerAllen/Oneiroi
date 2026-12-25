@@ -7,7 +7,7 @@ defmodule Oneiroi.Brain.Plugins.FreeTimePlan do
 
   import Oneiroi.Brain.Plugins.Plugin, only: [section: 3]
 
-  alias Oneiroi.AgathosDaimon.Local
+  alias Oneiroi.AgathosDaimon
 
   @impl Oneiroi.Brain.Plugins.Plugin
   def manifest,
@@ -32,7 +32,7 @@ defmodule Oneiroi.Brain.Plugins.FreeTimePlan do
        when purpose in [:free_time, :planning] do
     case Oneiroi.Sunna.free_time_plan(turn.resident_id) do
       %{text: text, at: at} ->
-        "# Your plan for this free time (written #{Local.stamp(Local.zone(turn.resident_id), at)})\n\n" <>
+        "# Your plan for this free time (written #{AgathosDaimon.local_stamp(AgathosDaimon.local_zone(turn.resident_id), at)})\n\n" <>
           text
 
       nil ->

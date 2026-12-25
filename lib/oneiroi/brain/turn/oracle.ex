@@ -32,7 +32,6 @@ defmodule Oneiroi.Brain.Turn.Oracle do
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
-  alias Oneiroi.Nisaba.Provider.Request
   alias Oneiroi.Seshat
 
   require Logger
@@ -222,7 +221,7 @@ defmodule Oneiroi.Brain.Turn.Oracle do
         #{part}
         """
 
-        request = Request.new(model, prefix ++ [%{role: :user, content: ask}])
+        request = Nisaba.provider_request(model, prefix ++ [%{role: :user, content: ask}])
 
         case Nisaba.call(actor.id, :oracle, request, actor) do
           {:ok, %{content: content}} -> "### Part #{i}\n\n#{content}"

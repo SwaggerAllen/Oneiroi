@@ -17,8 +17,7 @@ defmodule Oneiroi.Brain.Creation.Drafting do
   alias Oneiroi.Brain.Error
   alias Oneiroi.Config
   alias Oneiroi.Nisaba
-  alias Oneiroi.Nisaba.Prompt
-  alias Oneiroi.Nisaba.Provider.{Request, Result}
+  alias Oneiroi.Nisaba.Provider.Result
 
   @type draft :: %{content: String.t(), model: String.t(), prompt: String.t()}
 
@@ -35,7 +34,7 @@ defmodule Oneiroi.Brain.Creation.Drafting do
       gift = Oneiroi.AgathosDaimon.gift_for(file)
 
       system =
-        Prompt.message("draft", %{
+        Nisaba.prompt_message("draft", %{
           name: row.name,
           file: file,
           guidance: gift.guidance,
@@ -43,7 +42,7 @@ defmodule Oneiroi.Brain.Creation.Drafting do
         })
 
       model = Config.fetch!(:brain, :draft_model)
-      request = Request.new(model, [system, %{role: :user, content: prompt}])
+      request = Nisaba.provider_request(model, [system, %{role: :user, content: prompt}])
 
       case Nisaba.call(resident_id, :drafting, request, actor) do
         {:ok, %Result{content: content} = result} ->

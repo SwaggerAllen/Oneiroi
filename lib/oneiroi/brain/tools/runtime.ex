@@ -22,7 +22,6 @@ defmodule Oneiroi.Brain.Tools.Runtime do
   require Logger
 
   alias Oneiroi.AgathosDaimon
-  alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.SafeWord
   alias Oneiroi.Brain.Toolkit
@@ -931,7 +930,7 @@ defmodule Oneiroi.Brain.Tools.Runtime do
 
   defp run_guarded(name, arguments, turn) do
     # Her zone for this call's times (agathos-daimon#33), read once.
-    Process.put(@zone_key, Local.zone(turn.resident_id))
+    Process.put(@zone_key, AgathosDaimon.local_zone(turn.resident_id))
 
     # Asked at the head of the one path already (brain#182); asking it
     # again here is a no-op there, and keeps `run/3` whole on its own.
@@ -1364,7 +1363,7 @@ defmodule Oneiroi.Brain.Tools.Runtime do
   # A tool whose contract switch is off is refused in words, whatever the
   # path that called it: the brain's loop or an adapter through MCP.
   defp switched_off(%Spec{switch: key}, resident_id) when is_binary(key) do
-    if AgathosDaimon.switch_on?(resident_id, key), do: nil, else: AgathosDaimon.Switches.get(key)
+    if AgathosDaimon.switch_on?(resident_id, key), do: nil, else: AgathosDaimon.switch(key)
   end
 
   defp switched_off(_spec, _resident_id), do: nil

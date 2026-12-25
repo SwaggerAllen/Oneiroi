@@ -7,12 +7,13 @@ defmodule Oneiroi.ToolCallFixture do
   use Boundary, top_level?: true, deps: [Oneiroi.Brain, Oneiroi.Nisaba, Jason]
 
   alias Oneiroi.Brain
-  alias Oneiroi.Nisaba.Provider.Fake
+  alias Oneiroi.Nisaba
 
-  def calls(calls, reply, opts \\ []), do: Fake.calls(Enum.map(calls, &canonical/1), reply, opts)
+  def calls(calls, reply, opts \\ []),
+    do: Nisaba.fake_calls(Enum.map(calls, &canonical/1), reply, opts)
 
   def script(fun, opts \\ []) do
-    Fake.script(
+    Nisaba.fake_script(
       fn request ->
         case fun.(request) do
           {:calls, calls} -> {:calls, Enum.map(calls, &canonical/1)}

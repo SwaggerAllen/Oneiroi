@@ -19,7 +19,7 @@ defmodule Oneiroi.Gaia.Handlers.Household do
 
   require Logger
 
-  alias Oneiroi.AgathosDaimon.Custody
+  alias Oneiroi.AgathosDaimon
   alias Oneiroi.AgathosDaimon.Events.{CustodyTransferred, ResidentCreated, ResidentDiscarded}
   alias Oneiroi.Gaia.Commands
   alias Oneiroi.Gaia.Error
@@ -65,7 +65,7 @@ defmodule Oneiroi.Gaia.Handlers.Household do
   end
 
   def handle(%CustodyTransferred{} = e, _metadata) do
-    case {Custody.from_wire(e.from), Custody.from_wire(e.to)} do
+    case {AgathosDaimon.custody_from_wire(e.from), AgathosDaimon.custody_from_wire(e.to)} do
       {from, {:account, to}} ->
         with :ok <- leave(from, e) do
           dispatch(%Commands.JoinHouseholdResident{

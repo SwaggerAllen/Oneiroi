@@ -12,7 +12,7 @@ defmodule Oneiroi.Gaia.Handlers.Witnessing do
     name: "gaia_witnessing",
     consistency: :strong
 
-  alias Oneiroi.AgathosDaimon.Custody
+  alias Oneiroi.AgathosDaimon
   alias Oneiroi.AgathosDaimon.Events.{CustodyTransferred, ResidentCreated}
   alias Oneiroi.Gaia.Commands
   alias Oneiroi.Gaia.Router
@@ -40,8 +40,8 @@ defmodule Oneiroi.Gaia.Handlers.Witnessing do
   # kept working on a resident it no longer held. The custody suite
   # found it when the new witness's own session read the agreement.
   def handle(%CustodyTransferred{} = e, _metadata) do
-    with :ok <- end_if_account(Custody.from_wire(e.from), e),
-         do: start_if_account(Custody.from_wire(e.to), e)
+    with :ok <- end_if_account(AgathosDaimon.custody_from_wire(e.from), e),
+         do: start_if_account(AgathosDaimon.custody_from_wire(e.to), e)
   end
 
   defp end_if_account({:account, id}, e),

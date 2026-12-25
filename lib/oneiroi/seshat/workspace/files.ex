@@ -35,7 +35,7 @@ defmodule Oneiroi.Seshat.Workspace.Files do
   alias Oneiroi.Seshat.Workspace.HouseCommits
   alias Oneiroi.Seshat.Workspace.Model
   alias Oneiroi.Seshat.Workspace.Space
-  alias Oneiroi.SimaQian.Repos
+  alias Oneiroi.SimaQian
 
   @contract "CONTRACT.md"
   @trunk "trunk.md"
@@ -62,7 +62,7 @@ defmodule Oneiroi.Seshat.Workspace.Files do
       Process.delete(@texts)
       {:ok, %{repo: repo, files: rows_files(w), model: w}}
     else
-      with {:ok, files} <- Repos.snapshot(repo), do: {:ok, %{repo: repo, files: files}}
+      with {:ok, files} <- SimaQian.repo_snapshot(repo), do: {:ok, %{repo: repo, files: files}}
     end
   end
 
@@ -140,11 +140,11 @@ defmodule Oneiroi.Seshat.Workspace.Files do
     case Map.get(files(view), path) do
       nil -> nil
       :changed -> pinned_file(view, w, path)
-      sha -> row_text(w, sha) || Repos.at(view.repo, files(view), path)
+      sha -> row_text(w, sha) || SimaQian.repo_at(view.repo, files(view), path)
     end
   end
 
-  def file(view, path), do: Repos.at(view.repo, files(view), path)
+  def file(view, path), do: SimaQian.repo_at(view.repo, files(view), path)
 
   @doc false
   def has?(view, path), do: Map.has_key?(files(view), path)
@@ -205,7 +205,10 @@ defmodule Oneiroi.Seshat.Workspace.Files do
 
   def warm(view, paths) do
     _ =
-      Repos.blobs(view.repo, for(p <- paths, sha = Map.get(files(view), p), sha != nil, do: sha))
+      SimaQian.repo_blobs(
+        view.repo,
+        for(p <- paths, sha = Map.get(files(view), p), sha != nil, do: sha)
+      )
 
     :ok
   end
@@ -259,7 +262,7 @@ defmodule Oneiroi.Seshat.Workspace.Files do
     end
   end
 
-  def head(view), do: Repos.head(view.repo)
+  def head(view), do: SimaQian.repo_head(view.repo)
 
   @doc false
   # The view as the space stood at `commit`, full or short (sima-qian#61).
@@ -280,7 +283,7 @@ defmodule Oneiroi.Seshat.Workspace.Files do
   def at_commit(view, commit), do: snapshot_at(view, commit)
 
   defp snapshot_at(view, commit) do
-    with {:ok, files} <- Repos.snapshot_at(view.repo, commit),
+    with {:ok, files} <- SimaQian.repo_snapshot_at(view.repo, commit),
          do: {:ok, view |> Map.delete(:pin) |> Map.put(:files, files)}
   end
 
@@ -326,7 +329,7 @@ defmodule Oneiroi.Seshat.Workspace.Files do
   defp pinned_file(%{pin: {commit, seq}} = view, w, path) do
     case Regex.run(~r{\A(threads/[^/]+)/reacts\.md\z}, path) do
       [_, thread] -> Model.reacts_text(w, thread, seq)
-      nil -> Repos.text_at(view.repo, commit, path)
+      nil -> SimaQian.repo_text_at(view.repo, commit, path)
     end
   end
 
@@ -380,7 +383,7 @@ defmodule Oneiroi.Seshat.Workspace.Files do
       # An empty history uses the import's fallback pin. An error cannot
       # establish provenance and must leave the unit unresolved.
       revision =
-        case Repos.history(view.repo, path, 1) do
+        case SimaQian.repo_history(view.repo, path, 1) do
           {:ok, [%{commit: sha} | _]} -> sha
           {:ok, []} -> head
           _ -> nil
@@ -406,7 +409,7 @@ defmodule Oneiroi.Seshat.Workspace.Files do
   end
 
   def doc_commit(view, path) do
-    case Repos.history(view.repo, path, 1) do
+    case SimaQian.repo_history(view.repo, path, 1) do
       {:ok, [%{commit: sha} | _]} -> sha
       _none -> nil
     end
@@ -502,7 +505,7 @@ defmodule Oneiroi.Seshat.Workspace.Files do
   # The threads' files, trunks and replies, read together (`warm/2`),
   # for a caller about to read them all.
   def warm_threads(view, ids),
-    do: warm(view, Enum.flat_map(ids, &Repos.under(files(view), "threads/" <> &1)))
+    do: warm(view, Enum.flat_map(ids, &SimaQian.repo_under(files(view), "threads/" <> &1)))
 
   @doc false
   # The threads' listing summaries, their trunks and last replies read
@@ -516,7 +519,7 @@ defmodule Oneiroi.Seshat.Workspace.Files do
 
           [
             Path.join(thread, @trunk)
-            | Enum.take(Repos.under(files(view), thread <> "/replies"), -1)
+            | Enum.take(SimaQian.repo_under(files(view), thread <> "/replies"), -1)
           ]
         end)
       )
@@ -530,7 +533,7 @@ defmodule Oneiroi.Seshat.Workspace.Files do
   # never reads every reply.
   def thread_summary(view, id, ballots) do
     thread = "threads/" <> id
-    replies = Repos.under(files(view), Path.join(thread, "replies"))
+    replies = SimaQian.repo_under(files(view), Path.join(thread, "replies"))
     :ok = warm(view, [Path.join(thread, @trunk) | Enum.take(replies, -1)])
     meta = trunk_meta(view, thread)
 
@@ -572,7 +575,7 @@ defmodule Oneiroi.Seshat.Workspace.Files do
   def document_entries(view) do
     for kind <- Kinds.household(),
         not Kinds.container?(kind),
-        path <- Repos.under(files(view), kind.folder),
+        path <- SimaQian.repo_under(files(view), kind.folder),
         name = Path.basename(path),
         in_folder?(kind, path),
         name != Kinds.descriptor_name(),
@@ -618,7 +621,7 @@ defmodule Oneiroi.Seshat.Workspace.Files do
     trunk = Path.join(thread, @trunk)
 
     if has?(view, trunk) do
-      :ok = warm(view, Repos.under(files(view), thread))
+      :ok = warm(view, SimaQian.repo_under(files(view), thread))
       replies = replies(view, thread)
       {meta, body} = view |> file(trunk) |> to_string() |> frontmatter()
 
@@ -630,7 +633,7 @@ defmodule Oneiroi.Seshat.Workspace.Files do
   end
 
   defp replies(view, thread) do
-    for path <- Repos.under(files(view), Path.join(thread, "replies")) do
+    for path <- SimaQian.repo_under(files(view), Path.join(thread, "replies")) do
       {meta, body} = view |> file(path) |> to_string() |> frontmatter()
       %{path: path, meta: meta, body: body}
     end
@@ -779,7 +782,7 @@ defmodule Oneiroi.Seshat.Workspace.Files do
   @doc false
   def next_reply(view, thread) do
     files(view)
-    |> Repos.under(Path.join(thread, "replies"))
+    |> SimaQian.repo_under(Path.join(thread, "replies"))
     |> Enum.map(
       &(&1
         |> Path.basename()
@@ -854,7 +857,7 @@ defmodule Oneiroi.Seshat.Workspace.Files do
       1 -> base
       n -> "#{base}-#{n}"
     end)
-    |> Enum.find(&(Repos.under(files(view), "threads/" <> &1) == []))
+    |> Enum.find(&(SimaQian.repo_under(files(view), "threads/" <> &1) == []))
   end
 
   defp slug(text) do
@@ -895,7 +898,7 @@ defmodule Oneiroi.Seshat.Workspace.Files do
     with :ok <- unsealed(view.repo, changes),
          :ok <- HouseCommits.bounded(view.repo, changes),
          parent = HouseCommits.parent(view.repo),
-         {:ok, sha} = written <- Repos.write(view.repo, changes, message, by) do
+         {:ok, sha} = written <- SimaQian.repo_write(view.repo, changes, message, by) do
       :ok = HouseCommits.record(view.repo, changes, sha, message, by, parent)
 
       if is_binary(sha),

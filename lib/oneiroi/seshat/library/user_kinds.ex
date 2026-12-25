@@ -22,7 +22,7 @@ defmodule Oneiroi.Seshat.Library.UserKinds do
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Library.KindsRouter
   alias Oneiroi.Seshat.Tables
-  alias Oneiroi.SimaQian.Repos
+  alias Oneiroi.SimaQian
 
   @doc "Her kinds as both parties read them: every kind with its label and gate, which are hers, and the open and recent gate proposals."
   def list(resident_id) do
@@ -133,7 +133,7 @@ defmodule Oneiroi.Seshat.Library.UserKinds do
   def load(resident_id, %Actor{} = actor) do
     repo = {:resident, resident_id}
 
-    with {:ok, files} <- Repos.snapshot(repo) do
+    with {:ok, files} <- SimaQian.repo_snapshot(repo) do
       owned = Map.new(Scope.resident(resident_id, fn -> Tables.user_kinds() end), &{&1.kind, &1})
       descriptor = Kinds.descriptor_name()
 
@@ -141,7 +141,9 @@ defmodule Oneiroi.Seshat.Library.UserKinds do
         for path <- Map.keys(files),
             [folder, ^descriptor] <- [String.split(path, "/")],
             is_nil(Kinds.kind_of(folder <> "/x.md")),
-            do: {folder, load_one(resident_id, folder, Repos.at(repo, files, path), owned, actor)}
+            do:
+              {folder,
+               load_one(resident_id, folder, SimaQian.repo_at(repo, files, path), owned, actor)}
 
       {:ok,
        %{
@@ -197,11 +199,11 @@ defmodule Oneiroi.Seshat.Library.UserKinds do
     path = Path.join(descriptor["folder"], Kinds.descriptor_name())
 
     with {:ok, _} <-
-           Repos.write(
+           SimaQian.repo_write(
              {:resident, resident_id},
              [{:put, path, Jason.encode!(file, pretty: true) <> "\n", :any}],
              "Kind: #{descriptor["folder"]}",
-             Repos.author(actor)
+             SimaQian.repo_author(actor)
            ),
          do: :ok
   end

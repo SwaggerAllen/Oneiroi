@@ -28,7 +28,6 @@ defmodule Oneiroi.Sunna.Checkins.Backfill do
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
-  alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Config
@@ -258,7 +257,7 @@ defmodule Oneiroi.Sunna.Checkins.Backfill do
     do: Jobs.enqueue(Module.concat([Oneiroi, Sunna, BackfillWorker]), args, opts)
 
   defp today(resident_id) do
-    zone = Local.zone(resident_id)
+    zone = AgathosDaimon.local_zone(resident_id)
     Clock.now() |> DateTime.shift_zone!(zone) |> DateTime.to_date()
   end
 

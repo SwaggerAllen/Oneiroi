@@ -23,7 +23,7 @@ defmodule Oneiroi.Seshat.Household.Threads do
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Workspace
-  alias Oneiroi.SimaQian.Repos
+  alias Oneiroi.SimaQian
 
   @trunk "trunk.md"
   @watch_actor Actor.new(:job, "resident_threads")
@@ -207,7 +207,7 @@ defmodule Oneiroi.Seshat.Household.Threads do
 
   defp trunk(actor, view, title, text, doc_meta) do
     thread = "threads/" <> Workspace.files_fresh_id(view, title)
-    by = Repos.author(actor)
+    by = SimaQian.repo_author(actor)
 
     meta =
       [
@@ -230,7 +230,7 @@ defmodule Oneiroi.Seshat.Household.Threads do
 
   defp append(actor, view, {thread, t}, text, in_reply_to, ref) do
     number = Workspace.files_next_reply(view, thread)
-    by = Repos.author(actor)
+    by = SimaQian.repo_author(actor)
 
     stamp =
       case t.trunk.meta["doc"] do
@@ -300,7 +300,7 @@ defmodule Oneiroi.Seshat.Household.Threads do
 
   defp view(resident_id) do
     repo = {:resident, resident_id}
-    with {:ok, files} <- Repos.snapshot(repo), do: {:ok, %{repo: repo, files: files}}
+    with {:ok, files} <- SimaQian.repo_snapshot(repo), do: {:ok, %{repo: repo, files: files}}
   end
 
   # Her space's writes in order, one at a time, as the house's are.

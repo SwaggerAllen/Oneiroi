@@ -10,7 +10,6 @@ defmodule Oneiroi.Sunna.Checkins.Firings do
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
-  alias Oneiroi.Nisaba.Prompt
   alias Oneiroi.Sunna.Checkins
   alias Oneiroi.Sunna.Checkins.History
   alias Oneiroi.Sunna.Commands
@@ -186,7 +185,7 @@ defmodule Oneiroi.Sunna.Checkins.Firings do
         WakeCall.wake(
           resident_id,
           key,
-          Prompt.render!("round", %{name: row.name, budget: rounds_words(resident_id)}),
+          Nisaba.render_prompt!("round", %{name: row.name, budget: rounds_words(resident_id)}),
           :rounds,
           surface_kind: :rounds
         )

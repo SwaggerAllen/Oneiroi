@@ -9,7 +9,7 @@ defmodule OneiroiWeb.Plugs.Switch do
 
   import Plug.Conn
 
-  alias Oneiroi.AgathosDaimon.Switches
+  alias Oneiroi.AgathosDaimon
   alias OneiroiWeb.Controllers.Helpers
 
   @impl Plug
@@ -22,7 +22,7 @@ defmodule OneiroiWeb.Plugs.Switch do
     if Oneiroi.AgathosDaimon.switch_on?(id, key) do
       conn
     else
-      label = Switches.get(key).label
+      label = AgathosDaimon.switch(key).label
 
       conn
       |> Helpers.problem(

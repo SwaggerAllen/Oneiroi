@@ -88,7 +88,7 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Seshat.Store.Book
   alias Oneiroi.Seshat.Turns
   alias Oneiroi.Seshat.Workspace
-  alias Oneiroi.SimaQian.Repos
+  alias Oneiroi.SimaQian
   alias Oneiroi.Subsystem.Registry
 
   @impl Oneiroi.Component
@@ -1667,7 +1667,7 @@ defmodule Oneiroi.Seshat do
 
   @doc "The resident's repository at its head, `{:ok, %{path => blob sha}}`: one tree read, for the turn's reads by sha (apsu#79)."
   @spec repository_files(String.t()) :: {:ok, map()} | {:error, term()}
-  defexport(repository_files(id), do: Repos.snapshot({:resident, id}))
+  defexport(repository_files(id), do: SimaQian.repo_snapshot({:resident, id}))
 
   @doc "The words of `paths` at the head `files` names, `path => words`, read together through the blob cache (sima-qian#90); a path the tree lacks, or a blob not read, is left out."
   @spec document_words(String.t(), map(), [String.t()]) :: %{String.t() => String.t()}

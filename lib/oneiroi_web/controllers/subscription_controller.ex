@@ -2,7 +2,6 @@ defmodule OneiroiWeb.SubscriptionController do
   use OneiroiWeb, :controller
 
   alias Oneiroi.Nisaba
-  alias Oneiroi.Nisaba.Money
   alias OneiroiWeb.Params
   alias OneiroiWeb.Plugs.Origin
   alias OpenApiSpex.Schema
@@ -55,7 +54,7 @@ defmodule OneiroiWeb.SubscriptionController do
   def start(conn, %{"id" => id} = params) do
     attrs = %{
       plan: params["plan"],
-      price_nanos: Money.parse_usd(params["price"]),
+      price_nanos: Nisaba.money_parse_usd(params["price"]),
       period_days: integer(params["period_days"])
     }
 
@@ -87,7 +86,12 @@ defmodule OneiroiWeb.SubscriptionController do
     do:
       respond(
         conn,
-        Nisaba.change_plan(id, params["plan"], Money.parse_usd(params["price"]), actor(conn))
+        Nisaba.change_plan(
+          id,
+          params["plan"],
+          Nisaba.money_parse_usd(params["price"]),
+          actor(conn)
+        )
       )
 
   operation(:lapse,
@@ -150,7 +154,7 @@ defmodule OneiroiWeb.SubscriptionController do
     s
     |> Map.drop([:billing_customer_id, :billing_subscription_id])
     |> Map.put(:started, true)
-    |> Map.put(:price, Money.to_usd(s.price_nanos))
+    |> Map.put(:price, Nisaba.money_to_usd(s.price_nanos))
     |> Map.put(:paying, is_binary(s.billing_subscription_id))
   end
 

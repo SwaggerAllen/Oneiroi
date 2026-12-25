@@ -29,7 +29,7 @@ defmodule Oneiroi.Sunna.Questions.Routes do
   alias Oneiroi.Actor
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Nisaba.Prompt
+  alias Oneiroi.Nisaba
   alias Oneiroi.Sunna.Assignee
   alias Oneiroi.Sunna.Coder.Bindings
   alias Oneiroi.Sunna.Error
@@ -53,7 +53,7 @@ defmodule Oneiroi.Sunna.Questions.Routes do
 
         {_open, {:ok, %Assignee{kind: :resident, id: id}}} ->
           note =
-            Prompt.render!("queue_question", %{
+            Nisaba.render_prompt!("queue_question", %{
               name: names[q.answerer] || "you",
               question: q.citation,
               task: task,
@@ -95,7 +95,7 @@ defmodule Oneiroi.Sunna.Questions.Routes do
       names = names(household_id)
 
       text =
-        Prompt.render!("queue_answer", %{
+        Nisaba.render_prompt!("queue_answer", %{
           question: q.citation,
           task: task,
           title: page.task.title,
@@ -133,7 +133,7 @@ defmodule Oneiroi.Sunna.Questions.Routes do
       names = names(household_id)
 
       text =
-        Prompt.render!("queue_withdrawn", %{
+        Nisaba.render_prompt!("queue_withdrawn", %{
           question: q.citation,
           task: task,
           title: page.task.title,
@@ -167,7 +167,7 @@ defmodule Oneiroi.Sunna.Questions.Routes do
           {:ok, atom()} | {:error, term()}
   def cancelled(household_id, task, act, holder, reason) do
     text =
-      Prompt.render!("queue_reset_told", %{
+      Nisaba.render_prompt!("queue_reset_told", %{
         what: "Step #{act}",
         task: task,
         title: title(household_id, task),
@@ -188,7 +188,7 @@ defmodule Oneiroi.Sunna.Questions.Routes do
           {:ok, atom()} | {:error, term()}
   def closed(household_id, task, act, answerer, reason) do
     text =
-      Prompt.render!("queue_reset_told", %{
+      Nisaba.render_prompt!("queue_reset_told", %{
         what: "Question #{act}",
         task: task,
         title: title(household_id, task),

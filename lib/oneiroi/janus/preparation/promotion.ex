@@ -267,7 +267,7 @@ defmodule Oneiroi.Janus.Preparation.Promotion do
   # ---- present, readable, permitted ----
 
   defp present(resident_id, path, citation, record \\ nil) do
-    case SimaQian.Repos.text({:resident, resident_id}, path) do
+    case SimaQian.repo_text({:resident, resident_id}, path) do
       nil -> {:error, absent(resident_id, citation, record)}
       text -> withheld(text, citation)
     end
@@ -332,7 +332,7 @@ defmodule Oneiroi.Janus.Preparation.Promotion do
   # Why it resolves for nobody, said as the record's own page would.
   defp absent(resident_id, citation, {"turn", %{"key" => key, "turn" => turn}}) do
     session =
-      SimaQian.Repos.text({:resident, resident_id}, SimaQian.record_path(:transcript, key))
+      SimaQian.repo_text({:resident, resident_id}, SimaQian.record_path(:transcript, key))
 
     named =
       cond do
@@ -546,7 +546,7 @@ defmodule Oneiroi.Janus.Preparation.Promotion do
     do:
       "[held out: a part held out by its domain (#{Enum.join(domains, ", ")}), its words not in this copy]"
 
-  defp repo_text(resident_id, path), do: SimaQian.Repos.text({:resident, resident_id}, path) || ""
+  defp repo_text(resident_id, path), do: SimaQian.repo_text({:resident, resident_id}, path) || ""
 
   # A session's file, each held turn's section kept to its heading and
   # the marker.

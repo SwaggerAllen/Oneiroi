@@ -35,7 +35,7 @@ defmodule Oneiroi.Seshat.Household.Promotions do
   alias Oneiroi.Seshat.Household.Posts
   alias Oneiroi.Seshat.Library
   alias Oneiroi.Seshat.Workspace
-  alias Oneiroi.SimaQian.Repos
+  alias Oneiroi.SimaQian
 
   @terms ~w(workspace_only may_reshare)
 
@@ -145,9 +145,9 @@ defmodule Oneiroi.Seshat.Household.Promotions do
   defp source_text(id, path, nil) do
     repo = {:resident, id}
 
-    with {:ok, sha} <- Repos.head(repo),
-         {:ok, files} <- Repos.snapshot(repo),
-         text when is_binary(text) <- Repos.at(repo, files, path) || absent(path),
+    with {:ok, sha} <- SimaQian.repo_head(repo),
+         {:ok, files} <- SimaQian.repo_snapshot(repo),
+         text when is_binary(text) <- SimaQian.repo_at(repo, files, path) || absent(path),
          do: {:ok, text, "@" <> Workspace.files_short(sha)}
   end
 
@@ -249,8 +249,8 @@ defmodule Oneiroi.Seshat.Household.Promotions do
   defp words_at(resident_id, path, sha) do
     repo = {:resident, resident_id}
 
-    with {:ok, files} <- Repos.snapshot_at(repo, sha),
-         text when is_binary(text) <- Repos.at(repo, files, path) do
+    with {:ok, files} <- SimaQian.repo_snapshot_at(repo, sha),
+         text when is_binary(text) <- SimaQian.repo_at(repo, files, path) do
       {meta, body} = Workspace.files_frontmatter(text)
 
       {:ok, meta["title"] || Path.basename(path, ".md"),

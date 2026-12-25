@@ -45,7 +45,7 @@ defmodule Oneiroi.Seshat.Citations.Binding do
   alias Oneiroi.Seshat.Citations.PathHistory
   alias Oneiroi.Seshat.Citations.RewriteMaps
   alias Oneiroi.Seshat.Citations.SourcesPort
-  alias Oneiroi.SimaQian.Repos
+  alias Oneiroi.SimaQian
 
   defp library, do: LibraryPort.impl()
   defp sources, do: SourcesPort.impl()
@@ -317,7 +317,7 @@ defmodule Oneiroi.Seshat.Citations.Binding do
 
   # The citations a version holds, each string as written.
   defp targets(repo, blob) do
-    case Repos.blob(repo, blob) do
+    case SimaQian.repo_blob(repo, blob) do
       {:ok, words} -> words |> CitationTable.extract() |> MapSet.new(& &1.target)
       _unreadable -> MapSet.new()
     end
@@ -662,7 +662,7 @@ defmodule Oneiroi.Seshat.Citations.Binding do
 
   defp history(ctx, path) do
     history =
-      case Repos.history(ctx.repo, path, @log_limit) do
+      case SimaQian.repo_history(ctx.repo, path, @log_limit) do
         {:ok, h} -> h
         _unread -> []
       end
@@ -675,7 +675,7 @@ defmodule Oneiroi.Seshat.Citations.Binding do
   # prefix in one lookup.
   defp log(%__MODULE__{log: nil} = ctx) do
     log =
-      case Repos.log(ctx.repo, nil, @log_limit) do
+      case SimaQian.repo_log(ctx.repo, nil, @log_limit) do
         {:ok, entries} ->
           order =
             entries

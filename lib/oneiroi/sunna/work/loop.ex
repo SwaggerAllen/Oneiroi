@@ -44,7 +44,6 @@ defmodule Oneiroi.Sunna.Work.Loop do
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
-  alias Oneiroi.Nisaba.Prompt
   alias Oneiroi.Scope
   alias Oneiroi.Sunna.Assignee
   alias Oneiroi.Sunna.Coder.Bindings
@@ -1794,7 +1793,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
       case wake(
              resident_id,
              key,
-             Prompt.render!("queue_work_wrap", %{
+             Nisaba.render_prompt!("queue_work_wrap", %{
                act: act,
                task: task,
                gap: Gap.gap_words(facts.gaps),
@@ -1834,12 +1833,17 @@ defmodule Oneiroi.Sunna.Work.Loop do
   defp resting_words(act, [one]),
     do:
       "\n\n" <>
-        Prompt.render!("queue_resting", %{questions: one, verb: "is", act: act, them: "it is"})
+        Nisaba.render_prompt!("queue_resting", %{
+          questions: one,
+          verb: "is",
+          act: act,
+          them: "it is"
+        })
 
   defp resting_words(act, many),
     do:
       "\n\n" <>
-        Prompt.render!("queue_resting", %{
+        Nisaba.render_prompt!("queue_resting", %{
           questions: Enum.join(many, " and "),
           verb: "are",
           act: act,
@@ -1961,7 +1965,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
     facts = Gap.continuing(resident_id, run_id, act, n)
 
     note =
-      Prompt.render!("queue_work_continue", %{
+      Nisaba.render_prompt!("queue_work_continue", %{
         act: act,
         task: task,
         turn: n,
@@ -2016,7 +2020,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
   end
 
   defp render_first(prompt, resident_id, key, {h, task, act}, page, a, left) do
-    Prompt.render!(prompt, %{
+    Nisaba.render_prompt!(prompt, %{
       name: name(resident_id),
       # Her primary coder's runtime by name (sunna#217): the handoff binds
       # the step to one of its conversations (sunna#219).

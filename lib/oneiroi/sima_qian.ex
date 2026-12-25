@@ -77,14 +77,19 @@ defmodule Oneiroi.SimaQian do
   alias Oneiroi.SimaQian.Backup
   alias Oneiroi.SimaQian.ChatGPTImport
   alias Oneiroi.SimaQian.Cutover
+  alias Oneiroi.SimaQian.DryRun
+  alias Oneiroi.SimaQian.Export
   alias Oneiroi.SimaQian.Fork
+  alias Oneiroi.SimaQian.Git
   alias Oneiroi.SimaQian.Gitea
+  alias Oneiroi.SimaQian.Household
   alias Oneiroi.SimaQian.Import
   alias Oneiroi.SimaQian.LogCopy
   alias Oneiroi.SimaQian.Originals
   alias Oneiroi.SimaQian.Rebuild
   alias Oneiroi.SimaQian.RecordFiles
   alias Oneiroi.SimaQian.Repos
+  alias Oneiroi.SimaQian.RowsFile
 
   @impl Oneiroi.Component
   def licensing, do: [distribution: :service, license: "AGPL-3.0-or-later"]
@@ -600,4 +605,83 @@ defmodule Oneiroi.SimaQian do
   defexport(import_chatgpt(resident_id, zip, witness_account_id, actor),
     do: ChatGPTImport.run_zip(resident_id, zip, witness_account_id, actor)
   )
+
+  # The repository port (spec §6.10), one export per call other systems
+  # make on a repository named `{kind, id}`.
+
+  @doc "The platform's commit author."
+  defexport(repo_platform(), span: false, do: Repos.platform())
+
+  @doc "The commit author for an actor."
+  defexport(repo_author(actor), span: false, do: Repos.author(actor))
+
+  @doc "A file's bytes and blob sha at the head."
+  defexport(repo_read(repo, path), do: Repos.read(repo, path))
+
+  @doc "A file's text at the head, or nil."
+  defexport(repo_text(repo, path), do: Repos.text(repo, path))
+
+  @doc "Whether a file is at the head."
+  defexport(repo_exists?(repo, path), do: Repos.exists?(repo, path))
+
+  @doc "The paths under `prefix` at the head."
+  defexport(repo_list(repo, prefix), do: Repos.list(repo, prefix))
+
+  @doc "Writes `changes` as one commit."
+  defexport(repo_write(repo, changes, message, author),
+    do: Repos.write(repo, changes, message, author)
+  )
+
+  @doc "A path's commits, newest first."
+  defexport(repo_log(repo, path, limit), do: Repos.log(repo, path, limit))
+
+  @doc "A path's history, newest first."
+  defexport(repo_history(repo, path, limit), do: Repos.history(repo, path, limit))
+
+  @doc "A blob's bytes."
+  defexport(repo_blob(repo, sha), do: Repos.blob(repo, sha))
+
+  @doc "Several blobs' bytes."
+  defexport(repo_blobs(repo, shas), do: Repos.blobs(repo, shas))
+
+  @doc "The head's snapshot: path to blob sha."
+  defexport(repo_snapshot(repo), do: Repos.snapshot(repo))
+
+  @doc "The head commit."
+  defexport(repo_head(repo), do: Repos.head(repo))
+
+  @doc "The snapshot at `commit`."
+  defexport(repo_snapshot_at(repo, commit), do: Repos.snapshot_at(repo, commit))
+
+  @doc "A file's text at `commit`."
+  defexport(repo_text_at(repo, commit, path), do: Repos.text_at(repo, commit, path))
+
+  @doc "A file's text in `snapshot`."
+  defexport(repo_at(repo, snapshot, path), do: Repos.at(repo, snapshot, path))
+
+  @doc "The paths of `snapshot` under `prefix`."
+  defexport(repo_under(snapshot, prefix), span: false, do: Repos.under(snapshot, prefix))
+
+  @doc "The files a rows renderer writes for `key` from `rows`."
+  defexport(rows_files(renderer, key, rows), span: false, do: RowsFile.files(renderer, key, rows))
+
+  @doc "An import's dry run: what it would make, nothing written."
+  defexport(import_dry_run(source, attrs, witness_account_id, actor),
+    do: DryRun.run(source, attrs, witness_account_id, actor)
+  )
+
+  @doc "A dry run's outcome as markdown."
+  defexport(import_dry_run_markdown(outcome), span: false, do: DryRun.markdown(outcome))
+
+  @doc "Writes the resident's export into `dir`."
+  defexport(export_write(resident_id, dir, opts \\ []), do: Export.write(resident_id, dir, opts))
+
+  @doc "Makes a bare repository at `path`."
+  defexport(git_init_bare(path), do: Git.init_bare(path))
+
+  @doc "The household's working repository, whether or not it is one yet."
+  defexport(household_dir(household_id), span: false, do: Household.dir(household_id))
+
+  @doc "The resident's working repository, whether or not it is one yet."
+  defexport(backup_dir(resident_id), span: false, do: Backup.dir(resident_id))
 end

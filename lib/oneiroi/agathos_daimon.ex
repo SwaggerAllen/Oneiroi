@@ -57,12 +57,17 @@ defmodule Oneiroi.AgathosDaimon do
   alias Oneiroi.AgathosDaimon.AskService
   alias Oneiroi.AgathosDaimon.CoderNames
   alias Oneiroi.AgathosDaimon.Coders
+  alias Oneiroi.AgathosDaimon.Custody
   alias Oneiroi.AgathosDaimon.Files
   alias Oneiroi.AgathosDaimon.Gifts
+  alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.AgathosDaimon.PluginService
   alias Oneiroi.AgathosDaimon.Residents
   alias Oneiroi.AgathosDaimon.ResidentSnapshot
+  alias Oneiroi.AgathosDaimon.Router
   alias Oneiroi.AgathosDaimon.SoulGuard
+  alias Oneiroi.AgathosDaimon.Store
+  alias Oneiroi.AgathosDaimon.Switches
 
   @impl Oneiroi.Component
   def licensing, do: [distribution: :service, license: "AGPL-3.0-or-later"]
@@ -739,4 +744,34 @@ defmodule Oneiroi.AgathosDaimon do
   @doc "The reads of one file's drafts, newest first (agathos-daimon#40)."
   @spec gift_reads(String.t(), String.t()) :: [Oneiroi.AgathosDaimon.Store.GiftRead.t()]
   defexport(gift_reads(id, file), do: Files.reads(id, file))
+
+  @doc "The resident's zone, an IANA name; UTC for one that has none or is not found."
+  @spec local_zone(String.t()) :: String.t()
+  defexport(local_zone(resident_id), do: Local.zone(resident_id))
+
+  @doc "The instant in `zone`, as `2026-11-04 18:02 PST`."
+  @spec local_stamp(String.t(), DateTime.t()) :: String.t()
+  defexport(local_stamp(zone, at), span: false, do: Local.stamp(zone, at))
+
+  @doc "The instant's date in `zone`, as `2026-11-04`."
+  @spec local_day(String.t(), DateTime.t()) :: String.t()
+  defexport(local_day(zone, at), span: false, do: Local.day(zone, at))
+
+  @doc "A custody read off an event's wire form: `{:account, id}` or `:community`."
+  defexport(custody_from_wire(wire), span: false, do: Custody.from_wire(wire))
+
+  @doc "Dispatches one of this system's commands (`Commands`) under the caller's site."
+  defexport(dispatch_sited(command), do: Router.dispatch_sited(command))
+
+  @doc "The dyad contract's switch declared under `key`, or nil."
+  defexport(switch(key), span: false, do: Switches.get(key))
+
+  @doc "The resident's projection row, or nil; the caller holds the scope."
+  defexport(resident_row(id), do: Store.get(id))
+
+  @doc "Every resident row with a records remote; the caller holds the platform scope."
+  defexport(rows_with_remote(), do: Store.with_remote())
+
+  @doc "The resident row imported from `source` at `root`, or nil; the caller holds the platform scope."
+  defexport(imported_row(source, root), do: Store.imported(source, root))
 end

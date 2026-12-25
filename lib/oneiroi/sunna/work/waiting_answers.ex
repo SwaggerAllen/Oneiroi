@@ -14,7 +14,7 @@ defmodule Oneiroi.Sunna.Work.WaitingAnswers do
   as it did before this rule. It goes through no plugin.
   """
 
-  alias Oneiroi.AgathosDaimon.Local
+  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Sunna.AnswerKinds
 
@@ -27,7 +27,7 @@ defmodule Oneiroi.Sunna.Work.WaitingAnswers do
   def paragraph(resident_id, key) when is_binary(key) do
     case Kumbukumbu.waiting_answers(resident_id, key) do
       [] -> ""
-      answers -> words(answers, Local.zone(resident_id))
+      answers -> words(answers, AgathosDaimon.local_zone(resident_id))
     end
   end
 
@@ -54,6 +54,6 @@ defmodule Oneiroi.Sunna.Work.WaitingAnswers do
       end
 
     "#{AnswerKinds.kind_name(kind)} ##{n} (letter ##{letter.number}), landed " <>
-      Local.stamp(zone, letter.sent_at) <> kept
+      AgathosDaimon.local_stamp(zone, letter.sent_at) <> kept
   end
 end

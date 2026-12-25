@@ -4,7 +4,7 @@ defmodule Oneiroi.Brain.Library.Documents do
   classification and publish, and the scenes (seshat).
   """
 
-  alias Oneiroi.AgathosDaimon.Local
+  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Brain.Bookmarks
   alias Oneiroi.Brain.Library.DayPage
   alias Oneiroi.Brain.Toolkit
@@ -502,10 +502,10 @@ defmodule Oneiroi.Brain.Library.Documents do
   # Her write on a path her witness holds an edit lease on (seshat#55):
   # nothing written, the wait recorded, and when to write again.
   defp waiting(lease, turn) do
-    zone = Local.zone(turn.resident_id)
+    zone = AgathosDaimon.local_zone(turn.resident_id)
 
-    "Not written yet: your witness is editing #{lease.path} (his edit lease, last renewed #{Local.stamp(zone, lease.renewed_at)}). " <>
-      "Your wait is recorded and he can see it. If he releases the lease, or once it has been idle until #{Local.stamp(zone, lease.takeable_at)}, " <>
+    "Not written yet: your witness is editing #{lease.path} (his edit lease, last renewed #{AgathosDaimon.local_stamp(zone, lease.renewed_at)}). " <>
+      "Your wait is recorded and he can see it. If he releases the lease, or once it has been idle until #{AgathosDaimon.local_stamp(zone, lease.takeable_at)}, " <>
       "write again: a write of yours on an idle lease takes it and goes in, his unsaved draft kept for him. Nothing you meant to write is held for you, so keep your words for that write."
   end
 

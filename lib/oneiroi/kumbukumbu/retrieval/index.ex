@@ -11,7 +11,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.Index do
   estimated at four bytes a token, as every estimate in the brain is.
   """
 
-  alias Oneiroi.AgathosDaimon.Local
+  alias Oneiroi.AgathosDaimon
 
   @bytes_per_token 4
 
@@ -85,7 +85,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.Index do
   def line(b, zone \\ "Etc/UTC") do
     tags = if b.tags == [], do: "", else: " [" <> Enum.join(b.tags, ", ") <> "]"
     pin = if pinned?(b), do: " (pinned)", else: ""
-    "##{b.number} #{Local.day(zone, b.anchor_at)}#{pin}#{tags} #{b.line}"
+    "##{b.number} #{AgathosDaimon.local_day(zone, b.anchor_at)}#{pin}#{tags} #{b.line}"
   end
 
   @doc "Tokens a text is estimated at: four bytes a token."

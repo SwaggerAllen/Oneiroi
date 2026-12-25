@@ -5,7 +5,7 @@ defmodule Oneiroi.Brain.SafeWord do
   """
   use Boundary, top_level?: true, deps: [Jason, Oneiroi.Nisaba]
 
-  alias Oneiroi.Nisaba.Prompt
+  alias Oneiroi.Nisaba
 
   @word String.upcase("ouroboros")
   @match ~r/(?<![A-Za-z0-9_])#{@word}(?![A-Za-z0-9_])/
@@ -55,7 +55,7 @@ defmodule Oneiroi.Brain.SafeWord do
     do:
       "Not done: this turn was stopped by your safe word, inside a call to #{label}. The call ran on no turn."
 
-  def line(by, turn), do: Prompt.render!("turn_stopped", %{how: stopped_how(by, turn)})
+  def line(by, turn), do: Nisaba.render_prompt!("turn_stopped", %{how: stopped_how(by, turn)})
 
   def stopped_how(:safe_word, %{dropped_call: name}) when is_binary(name),
     do: "by you: you wrote #{@word} inside a call to #{name}, which was dropped and never ran"

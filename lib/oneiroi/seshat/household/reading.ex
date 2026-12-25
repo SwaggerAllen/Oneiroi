@@ -29,7 +29,7 @@ defmodule Oneiroi.Seshat.Household.Reading do
   alias Oneiroi.Seshat.Turns
   alias Oneiroi.Seshat.Workspace
   alias Oneiroi.Seshat.Workspace.Space
-  alias Oneiroi.SimaQian.Repos
+  alias Oneiroi.SimaQian
 
   @contract "CONTRACT.md"
   @workspace "WORKSPACE.md"
@@ -169,7 +169,7 @@ defmodule Oneiroi.Seshat.Household.Reading do
 
   defp text(%{model: w, seq: seq, pin: pin, now: now}, path) do
     if Workspace.model_file_changed_since?(w, path, seq),
-      do: Repos.text_at(now.repo, pin, path),
+      do: SimaQian.repo_text_at(now.repo, pin, path),
       else: Workspace.model_file(w, path)
   end
 
@@ -207,7 +207,9 @@ defmodule Oneiroi.Seshat.Household.Reading do
         do: %{
           d
           | replies:
-              length(Repos.under(Workspace.files_files(view), Path.join(d.path, "replies")))
+              length(
+                SimaQian.repo_under(Workspace.files_files(view), Path.join(d.path, "replies"))
+              )
         }
   end
 

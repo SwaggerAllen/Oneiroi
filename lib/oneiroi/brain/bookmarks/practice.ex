@@ -358,7 +358,7 @@ defmodule Oneiroi.Brain.Bookmarks.Practice do
   # Her list shows what she would revise (brain#188): the trigger's
   # non-empty keys, and how often the habit was revised.
   defp trigger_line(trigger) do
-    canonical = Ethos.Character.canonical(%{trigger: trigger}).trigger
+    canonical = Ethos.canonical_habit(%{trigger: trigger}).trigger
 
     case Enum.reject(@trigger_keys, &(canonical[&1] == [])) do
       [] -> ""
@@ -379,7 +379,7 @@ defmodule Oneiroi.Brain.Bookmarks.Practice do
   # The open change intentions aimed at a habit ride beside it
   # (ethos#26, brain#176).
   defp intended(intentions, number) do
-    case Ethos.Intentions.open_on(intentions, "habit", number) do
+    case Ethos.intentions_open_on(intentions, "habit", number) do
       [] ->
         ""
 

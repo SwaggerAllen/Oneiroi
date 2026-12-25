@@ -18,7 +18,7 @@ defmodule Oneiroi.Seshat.Provenance.Service do
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Library
   alias Oneiroi.Seshat.Tables
-  alias Oneiroi.SimaQian.Repos
+  alias Oneiroi.SimaQian
 
   @doc "`{:ok, %{words, source, ledger, turn_ref}}` for `path` at `commit` (nil: the head), or the refusal."
   @impl Oneiroi.Seshat.Citations.ProvenancePort
@@ -27,8 +27,8 @@ defmodule Oneiroi.Seshat.Provenance.Service do
 
     with {:ok, path} <- Kinds.normalize(resident_id, to_string(path)),
          {:ok, sha} <- commit_of(repo, commit, path),
-         {:ok, files} <- Repos.snapshot_at(repo, sha),
-         words when is_binary(words) <- Repos.at(repo, files, path) || absent(path) do
+         {:ok, files} <- SimaQian.repo_snapshot_at(repo, sha),
+         words when is_binary(words) <- SimaQian.repo_at(repo, files, path) || absent(path) do
       version = written(resident_id, path, Library.documents_hash(words))
 
       {:ok,
@@ -66,7 +66,7 @@ defmodule Oneiroi.Seshat.Provenance.Service do
   defp commit_of(_repo, commit, _path) when is_binary(commit), do: {:ok, commit}
 
   defp commit_of(repo, nil, path) do
-    case Repos.head(repo) do
+    case SimaQian.repo_head(repo) do
       {:ok, sha} when is_binary(sha) -> {:ok, sha}
       _none -> absent(path)
     end

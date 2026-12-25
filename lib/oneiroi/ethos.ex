@@ -68,6 +68,7 @@ defmodule Oneiroi.Ethos do
       {Store, []}
     ]
 
+  alias Oneiroi.Ethos.Character
   alias Oneiroi.Ethos.Commitments
   alias Oneiroi.Ethos.Evidence
   alias Oneiroi.Ethos.Habits
@@ -497,4 +498,13 @@ defmodule Oneiroi.Ethos do
           seeds: non_neg_integer()
         }
   defexport(how_i_act(resident_id, situation), do: Habits.how_i_act(resident_id, situation))
+
+  @doc "A habit's name, stance and trigger in their canonical form."
+  defexport(canonical_habit(habit), span: false, do: Character.canonical(habit))
+
+  @doc "The open intentions among `rows` on the `kind` numbered `number`."
+  defexport(intentions_open_on(rows, kind, number),
+    span: false,
+    do: Intentions.open_on(rows, kind, number)
+  )
 end
