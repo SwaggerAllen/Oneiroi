@@ -928,8 +928,7 @@ defmodule Oneiroi.Apsu.Policies.Docs do
   # land under the rule they were written to.
   @floors %{
     "janus" => 154,
-    "seshat" => 194,
-    "sunna" => 268
+    "seshat" => 194
   }
 
   @doc "The pointer rule's per-system floors (apsu#77)."
