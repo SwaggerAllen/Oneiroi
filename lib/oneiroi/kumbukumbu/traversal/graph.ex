@@ -35,7 +35,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
   import Ecto.Query, only: [from: 2]
   import Oneiroi.Scope, only: [tenant: 0, tenant: 1]
 
-  alias Oneiroi.Kumbukumbu.EdgeTables
+  alias Oneiroi.Kumbukumbu.Edges.EdgeTables
   alias Oneiroi.Kumbukumbu.Store.{Bookmark, CitationEdge, Edge, Message, TurnEdge, UseCitation}
   alias Oneiroi.Kumbukumbu.Traversal.Expression
   alias Oneiroi.Ref

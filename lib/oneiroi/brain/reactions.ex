@@ -13,7 +13,7 @@ defmodule Oneiroi.Brain.Reactions do
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Conversation
-  alias Oneiroi.Kumbukumbu.ReactRules
+  alias Oneiroi.Kumbukumbu.Letters.ReactRules
   alias Oneiroi.Seshat
 
   @file_name "REACTIONS.md"

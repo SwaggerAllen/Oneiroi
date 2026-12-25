@@ -2,7 +2,7 @@ defmodule OneiroiWeb.ToolCallJSON do
   @moduledoc """
   A turn's tool calls opened raw (kumbukumbu#258): the list a turn's calls
   make, and one call whole. The server decides what a reader is given
-  (`Oneiroi.Kumbukumbu.ToolCalls`); this module only names the shapes and
+  (`Oneiroi.Kumbukumbu.Conversations.ToolCalls`); this module only names the shapes and
   writes them out.
   """
 

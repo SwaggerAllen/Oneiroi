@@ -1,13 +1,13 @@
 ---
 paths:
   - lib/oneiroi/kumbukumbu/audience.ex
-  - lib/oneiroi/kumbukumbu/disclosure.ex
-  - lib/oneiroi/kumbukumbu/disclosure_judge.ex
-  - lib/oneiroi/kumbukumbu/domains.ex
-  - lib/oneiroi/kumbukumbu/ledger.ex
-  - lib/oneiroi/kumbukumbu/house_policy.ex
-  - lib/oneiroi/kumbukumbu/turn_reads.ex
-  - lib/oneiroi/kumbukumbu/scene_facts.ex
+  - lib/oneiroi/kumbukumbu/audience/disclosure.ex
+  - lib/oneiroi/kumbukumbu/audience/disclosure_judge.ex
+  - lib/oneiroi/kumbukumbu/audience/domains.ex
+  - lib/oneiroi/kumbukumbu/audience/ledger.ex
+  - lib/oneiroi/kumbukumbu/audience/house_policy.ex
+  - lib/oneiroi/kumbukumbu/audience/turn_reads.ex
+  - lib/oneiroi/kumbukumbu/audience/scene_facts.ex
   - lib/oneiroi/kumbukumbu/store/scene_fact.ex
   - priv/repo/migrations/20261030000140_kumbukumbu_domain.exs
   - priv/repo/migrations/20261113040000_kumbukumbu_message_domain.exs
@@ -147,6 +147,6 @@ Its tables: `kumbukumbu_derived_label`, `kumbukumbu_record_proposal` and `kumbuk
 
 ## Depends on
 
-What its code calls today, read from its modules; its own nested boundary comes with the code's split into subsystems, where the two-way calls between subsystems are cut.
+What its code calls, as its nested boundary declares it.
 
-Boundary deps, as `lib/oneiroi/kumbukumbu/audience.ex` declares them: agathos-daimon, kumbukumbu/conversations, gaia, kumbukumbu/retrieval.
+Boundary deps, as `lib/oneiroi/kumbukumbu/audience.ex` declares them: agathos-daimon, gaia, kumbukumbu.

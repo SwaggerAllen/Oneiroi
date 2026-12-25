@@ -13,6 +13,7 @@ defmodule OneiroiWeb.NavigatorTest do
   alias Oneiroi.Actor
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Kumbukumbu.Conversations.Days
   alias Oneiroi.Seshat
 
   setup do
@@ -309,11 +310,11 @@ defmodule OneiroiWeb.NavigatorTest do
 
   test "a date bound is the whole local day in her zone" do
     assert {:ok, ~U[2026-11-10 08:00:00.000000Z]} =
-             Kumbukumbu.Days.bound("America/Los_Angeles", "2026-11-10", :from)
+             Days.bound("America/Los_Angeles", "2026-11-10", :from)
 
     assert {:ok, ~U[2026-11-11 08:00:00.000000Z]} =
-             Kumbukumbu.Days.bound("America/Los_Angeles", "2026-11-10", :to)
+             Days.bound("America/Los_Angeles", "2026-11-10", :to)
 
-    assert {:ok, nil} = Kumbukumbu.Days.bound("Etc/UTC", nil, :from)
+    assert {:ok, nil} = Days.bound("Etc/UTC", nil, :from)
   end
 end

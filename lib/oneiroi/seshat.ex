@@ -20,7 +20,7 @@ defmodule Oneiroi.Seshat do
   @behaviour Oneiroi.SimaQian.Library
   # Memory's records port (kumbukumbu#127): whether a row a tag targets
   # exists, for the kinds memory does not own.
-  @behaviour Oneiroi.Kumbukumbu.Records
+  @behaviour Oneiroi.Kumbukumbu.Memory.Records
 
   use Boundary,
     top_level?: true,
@@ -985,13 +985,13 @@ defmodule Oneiroi.Seshat do
     do: MemoryReports.file(resident_id, attrs, actor, turn)
   )
 
-  @impl Oneiroi.Kumbukumbu.Records
+  @impl Oneiroi.Kumbukumbu.Memory.Records
   @spec bookmark_faces(String.t(), map() | nil, list(), float(), atom(), list() | nil) :: [map()]
   defexport(bookmark_faces(id, current, vector, floor, mode \\ nil, numbers \\ nil),
     do: ReportMatches.bookmarks(id, current, vector, floor, mode, numbers)
   )
 
-  @impl Oneiroi.Kumbukumbu.Records
+  @impl Oneiroi.Kumbukumbu.Memory.Records
   @spec bookmark_faces_many(String.t(), map() | nil, list(), float(), atom(), list() | nil) ::
           [[map()]]
   defexport(bookmark_faces_many(id, current, vectors, floor, mode, numbers),
@@ -1864,15 +1864,15 @@ defmodule Oneiroi.Seshat do
   )
 
   @doc "Holding intervals for paths named in the historical retrieval ledger."
-  @impl Oneiroi.Kumbukumbu.Records
+  @impl Oneiroi.Kumbukumbu.Memory.Records
   defexport(recall_history(id, targets), do: RecordTargets.history(id, targets))
 
   @doc "Current identity, revision and labels for retrieval and its inspection."
-  @impl Oneiroi.Kumbukumbu.Records
+  @impl Oneiroi.Kumbukumbu.Memory.Records
   defexport(recall_metadata(id, target), do: RecordTargets.metadata(id, target))
 
   @doc "`recall_metadata/2` for many targets in one batch, keyed by target."
-  @impl Oneiroi.Kumbukumbu.Records
+  @impl Oneiroi.Kumbukumbu.Memory.Records
   defexport(recall_metadata_many(id, targets), do: RecordTargets.metadata_many(id, targets))
 
   @doc "The resident's repository at its head, `{:ok, %{path => blob sha}}`: one tree read, for the turn's reads by sha (apsu#79)."
@@ -1884,36 +1884,36 @@ defmodule Oneiroi.Seshat do
   defexport(document_words(id, files, paths), do: Documents.words(id, files, paths))
 
   @doc "Memory's records port: the ranges of the scenes named by owner, for their derived facts (seshat#195)."
-  @impl Oneiroi.Kumbukumbu.Records
+  @impl Oneiroi.Kumbukumbu.Memory.Records
   defexport(scene_ranges(id, owners), do: SceneRanges.for_owners(id, owners))
 
   @doc "Memory's records port: the next page of the resident's scene ranges, for a seed of their facts (seshat#195)."
-  @impl Oneiroi.Kumbukumbu.Records
+  @impl Oneiroi.Kumbukumbu.Memory.Records
   defexport(scene_page(id, cursor, limit),
     do: SceneRanges.page(id, cursor, limit)
   )
 
   @doc "Memory's records port: whether the row a tag or a revision targets exists (kumbukumbu#127)."
   @spec exists(String.t(), String.t(), String.t()) :: :ok | :absent
-  @impl Oneiroi.Kumbukumbu.Records
+  @impl Oneiroi.Kumbukumbu.Memory.Records
   defexport(exists(resident_id, kind, id), do: RecordTargets.exists(resident_id, kind, id))
 
   @doc "Memory's records port: a bookmark's or a letter's citations checked for their writer (seshat#148)."
   @spec check_citations(term(), map(), [term()]) :: {:ok, map(), [map()]} | {:error, Error.t()}
-  @impl Oneiroi.Kumbukumbu.Records
+  @impl Oneiroi.Kumbukumbu.Memory.Records
   defexport(check_citations(writer, fields, keys),
     do: AtWrite.check_fields(writer, fields, keys)
   )
 
   @doc "Every written citation in order, each with its own position."
   @spec citation_occurrences(String.t()) :: [map()]
-  @impl Oneiroi.Kumbukumbu.Records
+  @impl Oneiroi.Kumbukumbu.Memory.Records
   defexport(citation_occurrences(text), do: Canonical.spans(text))
 
   @doc "Memory's records port, and the brain's: a record's citations kept as it is written, bound at the event's instant (seshat#145)."
   @spec record_citations(String.t(), String.t(), String.t(), String.t() | nil, DateTime.t()) ::
           :ok
-  @impl Oneiroi.Kumbukumbu.Records
+  @impl Oneiroi.Kumbukumbu.Memory.Records
   defexport(record_citations(resident_id, kind, id, text, at),
     do: RecordCiters.record(resident_id, kind, id, text, at)
   )

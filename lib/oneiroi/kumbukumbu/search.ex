@@ -11,9 +11,23 @@ defmodule Oneiroi.Kumbukumbu.Search do
   policy, and the bookmarks a private session holds are left out of the
   other two, since a bookmark made there is its words too.
   """
+  use Boundary,
+    deps: [
+      Oneiroi.Kumbukumbu,
+      Oneiroi.AgathosDaimon,
+      Oneiroi.Nisaba,
+      Oneiroi.Kumbukumbu.Conversations,
+      Oneiroi.Kumbukumbu.Memory,
+      Oneiroi.Kumbukumbu.Retrieval
+    ],
+    exports: [
+      NearestDiagnostic,
+      PassageWorker,
+      Passages
+    ]
 
   alias Oneiroi.Actor
-  alias Oneiroi.Kumbukumbu.Memories
+  alias Oneiroi.Kumbukumbu.Memory.Memories
   alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Scope
 

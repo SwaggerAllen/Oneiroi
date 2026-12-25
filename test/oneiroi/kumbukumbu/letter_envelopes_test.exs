@@ -15,8 +15,8 @@ defmodule Oneiroi.Kumbukumbu.LetterEnvelopesTest do
   alias Oneiroi.Apsu.DerivedSeedWorker
   alias Oneiroi.Derived.Head
   alias Oneiroi.Kumbukumbu.Events.Memory, as: Events
-  alias Oneiroi.Kumbukumbu.LetterEnvelopes
-  alias Oneiroi.Kumbukumbu.Projectors.Memory, as: Projector
+  alias Oneiroi.Kumbukumbu.Letters.LetterEnvelopes
+  alias Oneiroi.Kumbukumbu.Memory.Projectors.Memory, as: Projector
   alias Oneiroi.Kumbukumbu.Store.HouseLetter
 
   setup do
@@ -251,7 +251,7 @@ defmodule Oneiroi.Kumbukumbu.LetterEnvelopesTest do
 
   test "every write of a letter's row is the memory projection's, folded into the envelopes" do
     inputs = LetterEnvelopes.inputs()
-    source = File.read!("lib/oneiroi/kumbukumbu/projectors/memory.ex")
+    source = File.read!("lib/oneiroi/kumbukumbu/memory/projectors/memory.ex")
 
     clauses =
       for {:fold, _, [{:=, _, [{:%, _, [{:__aliases__, _, [:Events, event]}, _]}, _]} | _] = args} <-
@@ -270,8 +270,8 @@ defmodule Oneiroi.Kumbukumbu.LetterEnvelopesTest do
           do: path
 
     assert Enum.sort(writers) == [
-             "lib/oneiroi/kumbukumbu/letter_repair.ex",
-             "lib/oneiroi/kumbukumbu/projectors/memory.ex"
+             "lib/oneiroi/kumbukumbu/memory/letter_repair.ex",
+             "lib/oneiroi/kumbukumbu/memory/projectors/memory.ex"
            ]
   end
 
