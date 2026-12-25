@@ -32,8 +32,7 @@ defmodule Oneiroi.Seshat.Household.PassageIndex do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.Nearest
   alias Oneiroi.Config
-  alias Oneiroi.Kumbukumbu.Audience
-  alias Oneiroi.Kumbukumbu.Retrieval.Index
+  alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
   alias Oneiroi.Repo
   alias Oneiroi.Scope
@@ -46,7 +45,7 @@ defmodule Oneiroi.Seshat.Household.PassageIndex do
   def chunks(r), do: Library.passage_splitter_chunk(r.text, Config.fetch!(:seshat, :chunk_chars))
 
   @doc "The platform's one embedding processor, as an audience."
-  def processor, do: Audience.audience("processor", model())
+  def processor, do: Kumbukumbu.audience("processor", model())
 
   @doc "A unit's passages' key: its unit, revision, projection, domains, model and chunks."
   def stamp(r) do
@@ -287,7 +286,7 @@ defmodule Oneiroi.Seshat.Household.PassageIndex do
   defp embed(id, actor, row, texts) do
     call = Ecto.UUID.generate()
     price = Nisaba.catalog_model(model())
-    tokens = Enum.sum(Enum.map(texts, &Index.tokens/1))
+    tokens = Enum.sum(Enum.map(texts, &Kumbukumbu.index_tokens/1))
 
     record = %{
       processor: inspect(Config.fetch!(:nisaba, :provider)),

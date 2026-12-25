@@ -3,8 +3,8 @@ defmodule Oneiroi.Kumbukumbu.ConversationTest do
   use ExUnit.Case, async: true
 
   alias Oneiroi.Actor
-  alias Oneiroi.Kumbukumbu.Commands
   alias Oneiroi.Kumbukumbu.Conversation
+  alias Oneiroi.Kumbukumbu.Conversation.Commands
   alias Oneiroi.Kumbukumbu.Error
   alias Oneiroi.Kumbukumbu.Events
 

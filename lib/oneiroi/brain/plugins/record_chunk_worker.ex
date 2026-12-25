@@ -33,7 +33,7 @@ defmodule Oneiroi.Brain.Plugins.RecordChunkWorker do
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Brain.Plugins.Recall
   alias Oneiroi.Config
-  alias Oneiroi.Kumbukumbu.Retrieval.RecordChunks
+  alias Oneiroi.Kumbukumbu
   alias Oneiroi.Scope
 
   @actor Actor.new(:job, "brain_record_chunks")
@@ -70,7 +70,7 @@ defmodule Oneiroi.Brain.Plugins.RecordChunkWorker do
   end
 
   defp pass(id, pass) do
-    case RecordChunks.refresh(id, Recall.embeddable(id), @actor) do
+    case Kumbukumbu.record_chunks_refresh(id, Recall.embeddable(id), @actor) do
       {:ok, %{more: true}} ->
         with {:ok, _job} <- Jobs.enqueue(__MODULE__, %{"resident_id" => id, "pass" => pass + 1}),
              do: :ok

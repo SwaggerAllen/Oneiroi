@@ -7,7 +7,7 @@ defmodule Oneiroi.Brain.Library.DayPage do
   alias Oneiroi.Brain.Toolkit
   alias Oneiroi.Brain.Toolkit.Delivery
   alias Oneiroi.Config
-  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
+  alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
 
   def journal(turn, day, entries) do
@@ -79,7 +79,7 @@ defmodule Oneiroi.Brain.Library.DayPage do
   end
 
   defp labels(id, "journal", rows) do
-    origins = CommonRecall.labels(id, Enum.map(rows, & &1.turn_ref))
+    origins = Kumbukumbu.common_recall_labels(id, Enum.map(rows, & &1.turn_ref))
 
     for row <- rows do
       labels = List.wrap(row.labels) ++ List.wrap(origins[row.turn_ref])
@@ -88,7 +88,7 @@ defmodule Oneiroi.Brain.Library.DayPage do
   end
 
   defp labels(id, "scenes", rows) do
-    ranges = CommonRecall.scene_labels(id, rows)
+    ranges = Kumbukumbu.common_recall_scene_labels(id, rows)
 
     for row <- rows do
       %{

@@ -4,7 +4,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
   §3.5: every actual input labelled before its words are used) and the
   check every delivery of a resident's composition makes against it.
 
-  **What a turn's model saw**, each labelled for `Audience.decide/4`:
+  **What a turn's model saw**, each labelled for `Decision.decide/4`:
 
   - her identity files, the common room, SOUL.md among them, never a
     taint, its annotations guidance (kumbukumbu#91); USER.md is retired (agathos-daimon#56)
@@ -27,7 +27,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
 
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Config
-  alias Oneiroi.Kumbukumbu.Audience
+  alias Oneiroi.Kumbukumbu.Audience.Decision
   alias Oneiroi.Kumbukumbu.Audience.Disclosure
   alias Oneiroi.Kumbukumbu.Audience.Domains
   alias Oneiroi.Kumbukumbu.Audience.TurnReads
@@ -199,7 +199,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
         else: []
 
     inputs = read_inputs("file/" <> file.source, file.source, labels, nil) ++ inherited
-    decision = Audience.decide_for(resident_id, inputs, audience, :hard)
+    decision = Decision.decide_for(resident_id, inputs, audience, :hard)
 
     if decision.withheld == [] do
       {:ok, decision}
@@ -310,7 +310,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
   @doc "The domains of a kept ledger in conflict with `audience` (kumbukumbu#87); [] when it all may reach it."
   def withheld_domains(resident_id, ledger, audience) do
     decision =
-      Audience.decide_for(resident_id, refresh(resident_id, decode(ledger)), audience, :hard)
+      Decision.decide_for(resident_id, refresh(resident_id, decode(ledger)), audience, :hard)
 
     conflicts(decision.withheld)
   end
@@ -338,7 +338,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
   """
   def check(resident_id, session_key, turn_ref, audience, candidate \\ nil) do
     inputs = inputs(resident_id, session_key, turn_ref)
-    decision = Audience.decide_for(resident_id, inputs, audience, :hard)
+    decision = Decision.decide_for(resident_id, inputs, audience, :hard)
 
     refused = [
       decision: decision.id,
@@ -424,7 +424,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
             labels: label(Domains.pair(Map.get(r, :domain_person), Map.get(r, :domain)))
           }
 
-    decision = Audience.decide_for(resident_id, sections ++ messages, audience, :soft)
+    decision = Decision.decide_for(resident_id, sections ++ messages, audience, :soft)
     kept = MapSet.new(decision.allowed)
     pieced = for {name, {:pieces, _}, _text} <- names, into: MapSet.new(), do: name
 
@@ -459,7 +459,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
       rows: for({r, i} <- numbered, "message/#{i}" in kept, do: r),
       # One citation grammar everywhere (the witness's ruling, Lily's
       # #1537): the ref, the fact, and the domain, dyad material all.
-      withheld: decision.withheld |> Enum.map(&Audience.told(decision, &1)) |> Enum.uniq(),
+      withheld: decision.withheld |> Enum.map(&Decision.told(decision, &1)) |> Enum.uniq(),
       decision: decision.id
     }
   end
@@ -472,7 +472,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
   """
   def review_soul(resident_id, session_key, turn_ref, audience, text) do
     inputs = for i <- soul_inputs(resident_id, :compose), i.labels != :common_room, do: i
-    decision = Audience.decide_for(resident_id, inputs, audience, :soft)
+    decision = Decision.decide_for(resident_id, inputs, audience, :soft)
     held = MapSet.new(decision.withheld, & &1.id)
 
     case for(i <- inputs, i.id in held, do: %{ref: i.ref, text: i.text}) do
@@ -489,8 +489,8 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
   # only: never a withhold, never a ledger input.
   defp soul_guidance(resident_id, audience) do
     inputs = for i <- soul_inputs(resident_id, :compose), i.labels != :common_room, do: i
-    decision = Audience.decide_for(resident_id, inputs, audience, :soft)
-    for w <- decision.withheld, do: Audience.told(decision, w)
+    decision = Decision.decide_for(resident_id, inputs, audience, :soft)
+    for w <- decision.withheld, do: Decision.told(decision, w)
   end
 
   defp section_label(name, _lane, _timeline) when name in @unclassified_sections,

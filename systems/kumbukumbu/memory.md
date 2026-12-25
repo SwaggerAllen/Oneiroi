@@ -3,9 +3,6 @@ paths:
   - lib/oneiroi/kumbukumbu/memory/memories.ex
   - lib/oneiroi/kumbukumbu/memory/letter_repair.ex
   - lib/oneiroi/kumbukumbu/memory.ex
-  - lib/oneiroi/kumbukumbu/memory_commands.ex
-  - lib/oneiroi/kumbukumbu/memory_events.ex
-  - lib/oneiroi/kumbukumbu/memory_router.ex
   - lib/oneiroi/kumbukumbu/store/memory.ex
   - lib/oneiroi/kumbukumbu/memory/projectors/memory.ex
   - lib/oneiroi/kumbukumbu/memory/records.ex
@@ -151,4 +148,4 @@ Its tables: `kumbukumbu_bookmark`, `kumbukumbu_bookmark_proposal`, `kumbukumbu_r
 
 What its code calls, as its nested boundary declares it.
 
-Boundary deps, as `lib/oneiroi/kumbukumbu/memory.ex` declares them: agathos-daimon, kumbukumbu, kumbukumbu/audience, kumbukumbu/coders, kumbukumbu/conversations, kumbukumbu/edges, kumbukumbu/letters, kumbukumbu/retrieval, kumbukumbu/traversal.
+Boundary deps, as `lib/oneiroi/kumbukumbu/memory.ex` declares them: agathos-daimon, kumbukumbu/audience, kumbukumbu/coders, kumbukumbu/conversations, kumbukumbu/edges, kumbukumbu/error, kumbukumbu/events, kumbukumbu/letters, kumbukumbu/memory-stream, kumbukumbu/retrieval, kumbukumbu/sessions, kumbukumbu/store, kumbukumbu/traversal.

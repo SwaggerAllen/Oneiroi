@@ -12,9 +12,9 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Days do
 
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Kumbukumbu.Conversation
-  alias Oneiroi.Kumbukumbu.Conversations
+  alias Oneiroi.Kumbukumbu.Conversations.Service
   alias Oneiroi.Kumbukumbu.Error
+  alias Oneiroi.Kumbukumbu.Sessions
   alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Scope
 
@@ -148,7 +148,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Days do
   defp placed(s, seen, zone, span) do
     cond do
       s.private and not s.shared ->
-        last_at = Conversations.last_at(s)
+        last_at = Service.last_at(s)
 
         for day <- Enum.uniq([Local.day(zone, s.opened_at), Local.day(zone, last_at)]),
             within?(day, span),
@@ -172,7 +172,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Days do
     do: %{
       key: s.key,
       kind: s.kind,
-      title: Conversation.title(s),
+      title: Sessions.title(s),
       locked: locked,
       first_at: usec(first_at),
       last_at: usec(last_at),

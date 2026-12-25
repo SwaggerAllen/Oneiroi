@@ -9,12 +9,25 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
   key it already holds produces no event: an adapter that spools and
   retries sends a turn twice and the log holds it once (spec §8).
   """
+  use Boundary,
+    deps: [
+      Oneiroi.Kumbukumbu.Error,
+      Oneiroi.Kumbukumbu.Events,
+      Oneiroi.Kumbukumbu.Sessions
+    ],
+    exports: [
+      # oneiroi:allow unwrapped_export command structs its siblings build and dispatch
+      {Commands, []}
+    ]
 
-  alias Oneiroi.Kumbukumbu.Coders.LimitMatcher
-  alias Oneiroi.Kumbukumbu.Commands
-  alias Oneiroi.Kumbukumbu.Conversations.Kinds
+  use Oneiroi.Subsystem, system: :kumbukumbu, slug: :conversation
+
+  alias Oneiroi.Kumbukumbu.Conversation.Commands
+  alias Oneiroi.Kumbukumbu.Conversation.LimitMatcher
+  alias Oneiroi.Kumbukumbu.Conversation.Router
   alias Oneiroi.Kumbukumbu.Error
   alias Oneiroi.Kumbukumbu.Events
+  alias Oneiroi.Kumbukumbu.Sessions
 
   defstruct [
     :id,
@@ -49,20 +62,9 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
     permissions: MapSet.new()
   ]
 
-  # `encounter`: a succession's encounter, each side's own thread
-  # (janus#19), private as to its words as free time is. `packet`: her
-  # turn to write her sealed handoff packet (janus#44), private too.
-  # `judging`: a judge's turns to judge a succession's runs (janus#59),
-  # sealed as the packet's are.
-  @kinds ~w(main free_time round work housekeeping hands adapter encounter packet judging)
-  # The kind of an adapter's session (kumbukumbu#40), by the rule in
-  # `Kinds`, which the upcaster reads too.
+  # An adapter's session kind (`Sessions.adapter/0`), as a literal so a
+  # clause can match on it.
   @adapter "adapter"
-  # A session carried from another platform by an import (kumbukumbu
-  # #37): accepted here, opened only through `open_imported/4`, never by
-  # a client, and read by no nightly pass, because it was judged where
-  # it was said.
-  @imported "imported"
   # A domain is a slug a party names (P23-R1, kumbukumbu#72): a part of
   # someone's life, the common room when nil. Its person is whose life:
   # an account or a resident, by id.
@@ -74,94 +76,55 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
   @outcomes ~w(done failed limited abandoned)
   @statuses ~w(completed failed cancelled)
 
-  @doc "The session kinds a conversation may be; regression sessions are never captured (spec §6.4)."
-  @spec kinds() :: [String.t()]
-  def kinds, do: @kinds
-
-  @doc "The kind of a session an import carried from another platform."
-  @spec imported() :: String.t()
-  def imported, do: @imported
-
-  @doc "The kind of a session another runtime's adapter opened (kumbukumbu#40)."
-  @spec adapter() :: String.t()
-  def adapter, do: @adapter
-
-  @doc "The aggregate id of a session's stream: `<resident_id>-<session_key>` under the `conversation-` prefix."
-  @spec stream(String.t(), String.t()) :: String.t()
-  def stream(resident_id, key), do: resident_id <> "-" <> key
-
-  @doc "The adapter name the platform's own loop opens its sessions under."
-  @spec platform() :: String.t()
-  defdelegate platform, to: Kinds
-
-  # What a runtime is called where a person reads it; a runtime not
-  # named here is called by its adapter's name.
-  @runtime_names %{"claude-code" => "Claude Code", "codex" => "Codex", "openclaw" => "OpenClaw"}
-
-  @doc "What a runtime is called where it is read: `Claude Code` for `claude-code`, else the adapter's own name."
-  @spec runtime_name(String.t() | nil, String.t() | nil) :: String.t() | nil
-  def runtime_name(runtime, adapter), do: Map.get(@runtime_names, runtime) || adapter
-
-  @doc """
-  What a conversation is called where a person, or another conversation,
-  reads it (kumbukumbu#40): `Oneiroi chat` for the main session, an
-  adapter's by its runtime and folder (`Claude Code · Oneiroi`). One rule
-  for the conversation list and for addressing a house letter (#44).
-  """
-  @spec title(map()) :: String.t()
-  def title(%{kind: "main"}), do: "Oneiroi chat"
-  def title(%{kind: "free_time"}), do: "Free time"
-  def title(%{kind: "round"}), do: "A round"
-  # A work run's conversation is titled for its task (kumbukumbu#136),
-  # and a succession workspace's task carries its space, so a house #27
-  # and two workspaces' #27 are three titles. One opened before runs
-  # named their task is `Work`, as it always was.
-  def title(%{kind: "work", task: task} = s) when is_integer(task) do
-    case Map.get(s, :space_name) do
-      name when is_binary(name) and name != "" -> "Work · #{name} · ##{task}"
-      _house -> "Work · ##{task}"
-    end
+  # A system registry (apsu#93): the error kinds this subsystem builds
+  # (conventions §8), gathered into `Oneiroi.Kumbukumbu.errors/0`.
+  @doc false
+  def errors do
+    [
+      {:kumbukumbu_thread_invalid,
+       "a turn marked a thread reply names its turn by ref and the thread by its path (kumbukumbu#146)",
+       remedy: "give the turn's ref and the thread's path, with the reply's number"},
+      {:kumbukumbu_empty_turn, "a turn with no messages cannot be captured",
+       remedy:
+         "send the turn's messages; a turn that produced nothing is a capture failure, not an empty capture"},
+      {:kumbukumbu_summary_empty, "a compaction needs a summary with words in it",
+       remedy: "a model that returned nothing has not compacted; try on the next turn"},
+      {:kumbukumbu_how_invalid, "a capture failure is resolved as retried or marked_lost",
+       remedy:
+         "say which: retried when the turn was captured again, marked_lost when it never will be"},
+      {:kumbukumbu_ending_invalid,
+       "a captured coder turn ends stop, interrupted or ended_without_stop (kumbukumbu#169)",
+       remedy: "send one of the three, or none for an ordinary stop"},
+      {:kumbukumbu_close_invalid,
+       "a turn closes by stop, interrupt, next_turn, session_end or sweep (kumbukumbu#171)",
+       remedy: "name one of the five terminals"},
+      {:kumbukumbu_attempt_invalid,
+       "an attempt line names its runtime turn, a sequence number from 1 and a status completed, failed or cancelled; a terminal names its kind and a count from 0 (kumbukumbu#171)",
+       remedy: "send the spool's lines as the recorder wrote them"},
+      {:kumbukumbu_outcome_invalid,
+       "a delegation ends done, failed, limited or abandoned (kumbukumbu#170)",
+       remedy: "send one of the four"},
+      {:kumbukumbu_permission_invalid,
+       "a coder's permission prompt is recorded on its conversation as asked, answered or settled (truss#6)",
+       remedy: "record one of the three stages"}
+    ]
   end
 
-  def title(%{kind: "work"}), do: "Work"
-  def title(%{kind: "housekeeping"}), do: "Housekeeping"
-  def title(%{kind: "hands"}), do: "Hands"
-  def title(%{kind: "encounter"}), do: "The encounter"
-  def title(%{kind: "packet"}), do: "The handoff packet"
-  def title(%{kind: "judging"}), do: "Judging a succession"
-  def title(%{kind: "imported", adapter: adapter}), do: "Imported from #{adapter}"
-
-  def title(%{kind: "adapter"} = s) do
-    runtime = runtime_name(s.runtime, s.adapter)
-    if s.label, do: "#{runtime} · #{s.label}", else: runtime
-  end
-
-  def title(%{kind: kind}), do: kind
-
-  @doc """
-  Whether the witness may write in a session of `kind` (kumbukumbu
-  #40): not in an adapter's, whose runtime holds the conversation and
-  where the witness replies, nor in an import's, which was said
-  elsewhere and is kept as it was.
-  """
-  @spec writable?(String.t()) :: boolean()
-  def writable?(kind), do: kind not in [@adapter, @imported]
-
-  @doc "The kind a session opened as `kind` through `adapter` is (kumbukumbu#40): `Kinds.kind_for/2`."
-  @spec kind_for(String.t() | nil, String.t() | nil) :: String.t() | nil
-  defdelegate kind_for(kind, adapter), to: Kinds
+  # The stream's facade (apsu#93): what its siblings dispatch through.
+  defexport(dispatch_sited(arg1), do: Router.dispatch_sited(arg1))
+  defexport(limit_matcher_patterns(arg1), span: false, do: LimitMatcher.patterns(arg1))
 
   # ---- execute ----
 
   def execute(%__MODULE__{state: :absent}, %Commands.OpenSession{} = c) do
-    c = %{c | kind: kind_for(c.kind, c.adapter)}
+    c = %{c | kind: Sessions.kind_for(c.kind, c.adapter)}
 
     cond do
-      c.kind not in [@imported | @kinds] ->
+      c.kind not in [Sessions.imported() | Sessions.kinds()] ->
         {:error,
          Error.new(:kumbukumbu_kind_invalid, :kumbukumbu_conversation_open_kind_invalid,
            kind: c.kind,
-           kinds: @kinds
+           kinds: Sessions.kinds()
          )}
 
       not domain_ok?(c.domain) ->

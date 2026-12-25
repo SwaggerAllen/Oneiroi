@@ -14,7 +14,7 @@ defmodule Oneiroi.Brain.ReactsTest do
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Commands
+  alias Oneiroi.Kumbukumbu.Conversation.Commands
   alias Oneiroi.Kumbukumbu.Letters.ReactsRouter
   alias Oneiroi.Nisaba.Provider.Fake
 

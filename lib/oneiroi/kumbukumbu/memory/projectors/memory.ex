@@ -8,7 +8,6 @@ defmodule Oneiroi.Kumbukumbu.Memory.Projectors.Memory do
 
   alias Ecto.Multi
   alias Oneiroi.Kumbukumbu.Events.Memory, as: Events
-  alias Oneiroi.Kumbukumbu.Letters.LetterEnvelopes
 
   alias Oneiroi.Kumbukumbu.Store.{
     Bookmark,
@@ -22,6 +21,8 @@ defmodule Oneiroi.Kumbukumbu.Memory.Projectors.Memory do
     Tagging,
     Wake
   }
+
+  alias Oneiroi.Kumbukumbu.Letters
 
   fold(%Events.BookmarkAdded{} = e, _metadata, fn multi ->
     multi
@@ -364,7 +365,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Projectors.Memory do
       multi,
       key,
       from(l in HouseLetter, where: l.resident_id == ^e.id and l.number == ^e.number),
-      set: LetterEnvelopes.routed(e)
+      set: Letters.letter_envelopes_routed(e)
     )
   end
 
@@ -383,7 +384,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Projectors.Memory do
       key,
       struct(
         HouseLetter,
-        Map.merge(LetterEnvelopes.columns(e), %{
+        Map.merge(Letters.letter_envelopes_columns(e), %{
           text: e.text,
           keepsake: e.keepsake,
           link: Map.get(e, :link),
@@ -403,13 +404,13 @@ defmodule Oneiroi.Kumbukumbu.Memory.Projectors.Memory do
   which is why the re-fold leaves to this projector every event it has
   not folded yet (kumbukumbu#130). One statement rather than a read and
   a write per letter; held to the derived model's transform
-  (`LetterEnvelopes.fold/2`, kumbukumbu#241) by a property test.
+  (`Letters.letter_envelopes_fold/2`, kumbukumbu#241) by a property test.
   """
   @spec letters_read(Multi.t(), struct(), term()) :: Multi.t()
   def letters_read(multi, %Events.HouseLettersRead{} = e, key \\ :house_letters_read) do
     # A work run's read by key (kumbukumbu#137) is kept by its key too:
     # what marks the letter read for that key alone.
-    sessions = LetterEnvelopes.read_sessions(e)
+    sessions = Letters.letter_envelopes_read_sessions(e)
 
     Multi.update_all(
       multi,

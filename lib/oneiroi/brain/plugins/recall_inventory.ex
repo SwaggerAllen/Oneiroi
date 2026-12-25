@@ -9,12 +9,11 @@ defmodule Oneiroi.Brain.Plugins.RecallInventory do
   alias Oneiroi.Ethos
   alias Oneiroi.Eunomia
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
   alias Oneiroi.Seshat
 
   def resident(id) do
     sources = documents(id) ++ records(id) ++ letters(id) ++ landmarks(id) ++ lists(id)
-    report = CommonRecall.inventory(id)
+    report = Kumbukumbu.common_recall_inventory(id)
 
     Map.merge(report, %{
       grains:
@@ -70,9 +69,9 @@ defmodule Oneiroi.Brain.Plugins.RecallInventory do
     entries = Seshat.journal_entries_since(id, ~U[1970-01-01 00:00:00Z])
     rows = Kumbukumbu.with_derived(id, "journal", entries, &"#{&1.day}/#{&1.number}")
     scenes = Seshat.scenes(id, "1970-01-01", "9999-12-31") |> Enum.flat_map(& &1.scenes)
-    labels = CommonRecall.scene_labels(id, scenes)
+    labels = Kumbukumbu.common_recall_scene_labels(id, scenes)
     positions = Eunomia.positions(id)
-    anchors = CommonRecall.labels(id, Enum.map(positions, & &1.turn_ref))
+    anchors = Kumbukumbu.common_recall_labels(id, Enum.map(positions, & &1.turn_ref))
 
     Enum.map(rows, &{"journal", class(&1.labels)}) ++
       Enum.map(scenes, &{"scenes", class(labels[{&1.from_turn, &1.to_turn}])}) ++
@@ -95,7 +94,7 @@ defmodule Oneiroi.Brain.Plugins.RecallInventory do
 
   defp landmarks(id) do
     bookmarks = Kumbukumbu.witness_bookmarks(id)
-    labels = CommonRecall.labels(id, Enum.map(bookmarks, & &1.anchor_ref))
+    labels = Kumbukumbu.common_recall_labels(id, Enum.map(bookmarks, & &1.anchor_ref))
 
     Enum.map(
       bookmarks,
@@ -110,7 +109,7 @@ defmodule Oneiroi.Brain.Plugins.RecallInventory do
   defp class([_ | _] = labels) do
     cond do
       %{"kind" => "private"} in labels -> :protected
-      CommonRecall.in_room?(labels, nil) -> :common
+      Kumbukumbu.common_recall_in_room?(labels, nil) -> :common
       Enum.any?(labels, &is_binary(&1["domain"])) -> :domain
       true -> :unclassified
     end

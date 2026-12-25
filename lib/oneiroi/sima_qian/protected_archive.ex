@@ -6,8 +6,7 @@ defmodule Oneiroi.SimaQian.ProtectedArchive do
   """
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Vault
-  alias Oneiroi.Kumbukumbu.Retrieval.ProtectedRecall
-  alias Oneiroi.Kumbukumbu.Retrieval.RecallReceipts
+  alias Oneiroi.Kumbukumbu
 
   @sandbox Application.compile_env(:oneiroi, :sandbox_callers, false)
   @projection "kumbukumbu/protected-recall/1"
@@ -17,7 +16,7 @@ defmodule Oneiroi.SimaQian.ProtectedArchive do
         %{mode: :local_fixture, current: true, from: id, to: destination}
       )
       when @sandbox do
-    turns = ProtectedRecall.archive(actor)
+    turns = Kumbukumbu.protected_recall_archive(actor)
 
     bytes =
       Jason.encode!(%{
@@ -28,7 +27,7 @@ defmodule Oneiroi.SimaQian.ProtectedArchive do
       })
       |> Vault.encrypt()
 
-    RecallReceipts.custody(id, :export, turns, bytes)
+    Kumbukumbu.recall_receipts_custody(id, :export, turns, bytes)
     bytes
   end
 
@@ -43,9 +42,9 @@ defmodule Oneiroi.SimaQian.ProtectedArchive do
     with {:ok, plain} <- Vault.decrypt(bytes),
          {:ok, %{"projection" => @projection, "from" => ^source, "to" => ^id, "turns" => turns}} <-
            Jason.decode(plain),
-         :ok <- ProtectedRecall.restore(actor, turns) do
-      RecallReceipts.custody(id, :import, turns, bytes)
-      RecallReceipts.custody(id, :transfer, turns, bytes)
+         :ok <- Kumbukumbu.protected_recall_restore(actor, turns) do
+      Kumbukumbu.recall_receipts_custody(id, :import, turns, bytes)
+      Kumbukumbu.recall_receipts_custody(id, :transfer, turns, bytes)
       :ok
     else
       _ -> :unavailable

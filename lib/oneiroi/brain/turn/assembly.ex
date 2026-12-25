@@ -19,7 +19,6 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   alias Oneiroi.Brain.Turn.History
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
   alias Oneiroi.Nisaba.Prompt
   alias Oneiroi.Seshat
 
@@ -576,20 +575,27 @@ defmodule Oneiroi.Brain.Turn.Assembly do
     pieces =
       for %{label: l, pieces: [_ | _] = ps} <- sections, l in @refreshed, p <- ps, do: p.ref
 
-    keys = Enum.flat_map(rows, &[row_key(&1) | CommonRecall.route_endpoints(&1.origins)])
+    keys =
+      Enum.flat_map(rows, &[row_key(&1) | Kumbukumbu.common_recall_route_endpoints(&1.origins)])
+
     # The metadata reads batch their own database reads and make their
     # repository reads with no connection held; the decision's reads
     # share one transaction (apsu#69).
     # House targets come from the turn's one load of the house, read again
     # only if the house's head has moved since (seshat#199).
     {houses, others} = Enum.split_with(keys ++ pieces, &String.starts_with?(&1, "house/"))
-    metas = Map.merge(CommonRecall.metadata_many(id, others), house_metas(id, house, houses))
+
+    metas =
+      Map.merge(
+        Kumbukumbu.common_recall_metadata_many(id, others),
+        house_metas(id, house, houses)
+      )
 
     allowed =
       Oneiroi.Scope.batch(fn ->
         room = Kumbukumbu.domain_now(id, turn.session_key)
         audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
-        CommonRecall.permitted_keys(id, metas, room, audience)
+        Kumbukumbu.common_recall_permitted_keys(id, metas, room, audience)
       end)
 
     sections = Enum.map(sections, &refresh_pieces(&1, metas, allowed))
@@ -610,7 +616,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   end
 
   defp house_metas(_id, _house, []), do: %{}
-  defp house_metas(id, nil, houses), do: CommonRecall.metadata_many(id, houses)
+  defp house_metas(id, nil, houses), do: Kumbukumbu.common_recall_metadata_many(id, houses)
 
   defp house_metas(_id, house, houses),
     do: Seshat.house_metadata(Seshat.house_recheck(house), houses)
@@ -623,7 +629,10 @@ defmodule Oneiroi.Brain.Turn.Assembly do
 
     meta != nil and Map.get(meta, :target, row.target) == row.target and
       MapSet.member?(allowed, key) and
-      Enum.all?(CommonRecall.route_endpoints(row.origins), &MapSet.member?(allowed, &1))
+      Enum.all?(
+        Kumbukumbu.common_recall_route_endpoints(row.origins),
+        &MapSet.member?(allowed, &1)
+      )
   end
 
   defp refresh_pieces(%{label: label, pieces: pieces} = section, metas, allowed)
@@ -649,13 +658,13 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   end
 
   defp common_enabled?(ranked, active),
-    do: ranked and Plugins.Index in active and CommonRecall.limits().ranked.lines > 0
+    do: ranked and Plugins.Index in active and Kumbukumbu.common_recall_limits().ranked.lines > 0
 
   defp memory_index(turn, slug, text, opening, ranked, active, timeline) do
     carried = for section <- timeline, p <- section.pieces, do: p.ref
 
     cond do
-      Plugins.Index not in active or CommonRecall.limits().ranked.lines == 0 ->
+      Plugins.Index not in active or Kumbukumbu.common_recall_limits().ranked.lines == 0 ->
         base =
           Kumbukumbu.ranked_index(
             turn.resident_id,
@@ -818,7 +827,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
 
   defp where_section(turn, %{kind: "adapter"} = session) do
     others = Enum.reject(Kumbukumbu.open_now(turn.resident_id), &(&1.key == session.key))
-    runtime = Kumbukumbu.Conversation.runtime_name(session.runtime, session.adapter)
+    runtime = Kumbukumbu.runtime_name(session.runtime, session.adapter)
 
     section(
       "where",
@@ -866,8 +875,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
       name =
         if o.kind == "main",
           do: "your Oneiroi chat",
-          else:
-            "#{Kumbukumbu.Conversation.runtime_name(o.runtime, o.adapter)} #{folder_phrase(o.label)}"
+          else: "#{Kumbukumbu.runtime_name(o.runtime, o.adapter)} #{folder_phrase(o.label)}"
 
       same =
         if o.kind != "main" and o.label != nil and o.label == session.label,

@@ -22,7 +22,7 @@ defmodule Oneiroi.Seshat.Library.Index do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.Nearest
   alias Oneiroi.Config
-  alias Oneiroi.Kumbukumbu.Retrieval.Paragraphs
+  alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Annotations
@@ -337,7 +337,7 @@ defmodule Oneiroi.Seshat.Library.Index do
   @doc "A text in chunks of at most the bound, split on paragraphs; public so the split is testable."
   @spec chunk(String.t(), pos_integer()) :: [String.t()]
   def chunk(text, bound) when is_binary(text) and bound > 0 do
-    Paragraphs.chunks(text, bound)
+    Kumbukumbu.paragraphs_chunks(text, bound)
   end
 
   defdelegate batches(texts, inputs, chars), to: Oneiroi.Seshat.Library.PassageSplitter

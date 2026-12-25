@@ -9,9 +9,6 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Projectors.Conversations do
   import Ecto.Query, only: [from: 2]
 
   alias Ecto.Multi
-  alias Oneiroi.Kumbukumbu.Audience.Domains
-  alias Oneiroi.Kumbukumbu.Conversations.ContextRecord
-  alias Oneiroi.Kumbukumbu.Conversations.ContextTexts
   alias Oneiroi.Kumbukumbu.Events
   alias Oneiroi.Kumbukumbu.Store
 
@@ -32,6 +29,8 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Projectors.Conversations do
     Turn,
     TurnSurface
   }
+
+  alias Oneiroi.Kumbukumbu.Audience
 
   # Undeclared domains back to the common room (kumbukumbu#106): every
   # message of hers, tagged or carried, and every conversation's current
@@ -361,7 +360,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Projectors.Conversations do
 
         {:ok,
          %{
-           key: Domains.of_session(session, e.resident_id),
+           key: Audience.domains_of_session(session, e.resident_id),
            tagged: session != nil and session.current_turn_ref == e.turn_ref
          }}
       end)
@@ -993,13 +992,13 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Projectors.Conversations do
   defp put_inline_context(multi, event) do
     legacy = Enum.filter(event.injections, &(field(&1, :legacy) == true))
 
-    case ContextRecord.texts(legacy) do
+    case Store.context_record_texts(legacy) do
       texts when map_size(texts) == 0 ->
         multi
 
       texts ->
         Multi.run(multi, :legacy_context_texts, fn repo, _changes ->
-          :ok = ContextTexts.insert(repo, event.resident_id, texts, event.at)
+          :ok = Store.context_texts_insert(repo, event.resident_id, texts, event.at)
           {:ok, :stored}
         end)
     end

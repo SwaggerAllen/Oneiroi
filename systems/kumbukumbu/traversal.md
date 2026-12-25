@@ -1,9 +1,9 @@
 ---
 paths:
+  - lib/oneiroi/kumbukumbu/traversal/service.ex
   - lib/oneiroi/kumbukumbu/traversal.ex
   - lib/oneiroi/kumbukumbu/traversal_log.ex
   - lib/oneiroi/kumbukumbu/traversal/**
-  - lib/oneiroi/kumbukumbu/readback.ex
   - priv/repo/migrations/20261211120000_kumbukumbu_traversal_run.exs
   - lib/oneiroi_web/controllers/traversal_json.ex
   - test/oneiroi_web/traversals_test.exs
@@ -86,4 +86,4 @@ The expression language and the fixed table of connections it follows, each type
 
 What its code calls, as its nested boundary declares it.
 
-Boundary deps, as `lib/oneiroi/kumbukumbu/traversal.ex` declares them: agathos-daimon, kumbukumbu, kumbukumbu/edges, kumbukumbu/retrieval.
+Boundary deps, as `lib/oneiroi/kumbukumbu/traversal.ex` declares them: agathos-daimon, kumbukumbu/conversation, kumbukumbu/error, kumbukumbu/events, kumbukumbu/retrieval, kumbukumbu/store.

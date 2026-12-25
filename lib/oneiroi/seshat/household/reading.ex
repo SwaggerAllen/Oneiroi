@@ -19,8 +19,7 @@ defmodule Oneiroi.Seshat.Household.Reading do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Gaia
-  alias Oneiroi.Kumbukumbu.Audience
-  alias Oneiroi.Kumbukumbu.Letters.ReactRules
+  alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Changes
   alias Oneiroi.Seshat.Household.Edits
@@ -80,7 +79,7 @@ defmodule Oneiroi.Seshat.Household.Reading do
   defp authorize(actor, w, view, doc, opts) do
     if Units.governed?(view) or opts[:audience] != nil do
       id = Retrieval.payer(actor, w)
-      audience = opts[:audience] || Audience.audience("dyad", id || actor.id)
+      audience = opts[:audience] || Kumbukumbu.audience("dyad", id || actor.id)
       check_read(id, Units.enumerate(w, view), doc, audience)
     else
       {:ok, doc}
@@ -234,7 +233,7 @@ defmodule Oneiroi.Seshat.Household.Reading do
   # recorded after it never shows. A display of the file, never the
   # ledger, and never counted as a reply.
   defp with_reacts(%{kind: "thread", path: thread} = doc, src, commit) do
-    reacts = src |> reacts_text(thread) |> ReactRules.shown()
+    reacts = src |> reacts_text(thread) |> Kumbukumbu.react_rules_shown()
 
     content =
       Workspace.files_thread_text(
@@ -638,7 +637,7 @@ defmodule Oneiroi.Seshat.Household.Reading do
     id = Retrieval.payer(actor, w)
     rows = Units.enumerate(w, view)
     relevant = Enum.filter(rows, &(&1.path == path or String.starts_with?(path, &1.path <> "/")))
-    visible = Retrieval.readable(id, relevant, Audience.audience("dyad", id || actor.id))
+    visible = Retrieval.readable(id, relevant, Kumbukumbu.audience("dyad", id || actor.id))
     length(visible) == length(relevant)
   end
 

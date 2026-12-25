@@ -16,7 +16,7 @@ defmodule Oneiroi.Kumbukumbu.LimitSettlementTest do
   alias Oneiroi.Actor
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Coders.LimitMatcher
+  alias Oneiroi.Kumbukumbu.Conversation.LimitMatcher
 
   @limit "You've hit your usage limit. Try again at 2026-12-13T20:00:00Z."
 

@@ -35,11 +35,12 @@ defmodule Oneiroi.Fixtures do
   alias Oneiroi.Janus
   alias Oneiroi.Janus.Preparation.Check
   alias Oneiroi.Janus.Store
-  alias Oneiroi.Kumbukumbu.{Commands, Conversations, Router}
   alias Oneiroi.Scope
   alias Oneiroi.SimaQian.Git
 
   @password "correct horse battery staple"
+  @open_session :"Elixir.Oneiroi.Kumbukumbu.Conversation.Commands.OpenSession"
+  @conversation_router :"Elixir.Oneiroi.Kumbukumbu.Conversation.Router"
 
   def password, do: @password
 
@@ -62,11 +63,13 @@ defmodule Oneiroi.Fixtures do
   def adapter_open_event!(resident_id, adapter, runtime, account_id, actor, coder_slot) do
     key = Oneiroi.Kumbukumbu.turn_ref()
 
-    {:ok, _events} =
-      Router.dispatch_sited(%Commands.OpenSession{
+    # A legacy opening no facade offers (apsu#94): the fixture names the
+    # conversation stream's command and router by atom, test-only.
+    command =
+      struct(@open_session, %{
         actor: actor,
         at: Clock.now(),
-        id: Conversations.stream(resident_id, key),
+        id: Oneiroi.Kumbukumbu.session_stream(resident_id, key),
         resident_id: resident_id,
         session_key: key,
         kind: "adapter",
@@ -77,6 +80,9 @@ defmodule Oneiroi.Fixtures do
         participants: [account_id],
         private: false
       })
+
+    router = @conversation_router
+    {:ok, _events} = router.dispatch_sited(command)
 
     key
   end

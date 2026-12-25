@@ -28,7 +28,6 @@ defmodule Oneiroi.Seshat.MemoryReports.MemorySubjects do
 
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Traversal
   alias Oneiroi.Ref
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Journal
@@ -119,7 +118,7 @@ defmodule Oneiroi.Seshat.MemoryReports.MemorySubjects do
   @spec traversal_place(String.t(), String.t()) ::
           {:ok, String.t()} | {:error, Error.t()}
   def traversal_place(resident_id, name) do
-    case Traversal.cited(resident_id, name) do
+    case Kumbukumbu.traversal_cited(resident_id, name) do
       {:ok, %{expression: text}} ->
         {:ok, text}
 

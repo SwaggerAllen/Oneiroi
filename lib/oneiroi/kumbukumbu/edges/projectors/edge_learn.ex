@@ -41,10 +41,9 @@ defmodule Oneiroi.Kumbukumbu.Edges.Projectors.EdgeLearn do
   import Ecto.Query, only: [from: 2]
 
   alias Oneiroi.Config
-  alias Oneiroi.Kumbukumbu.Edges
-  alias Oneiroi.Kumbukumbu.Edges.EdgeTables
   alias Oneiroi.Kumbukumbu.Edges.Learning
   alias Oneiroi.Kumbukumbu.Events.RetrievalRecorded
+  alias Oneiroi.Kumbukumbu.Store.EdgeTables
 
   alias Oneiroi.Kumbukumbu.Store.{
     Bookmark,
@@ -56,6 +55,7 @@ defmodule Oneiroi.Kumbukumbu.Edges.Projectors.EdgeLearn do
     UseCitation
   }
 
+  alias Oneiroi.Kumbukumbu.Edges.Weights
   alias Oneiroi.Ref
 
   @feedback "feedback"
@@ -259,7 +259,7 @@ defmodule Oneiroi.Kumbukumbu.Edges.Projectors.EdgeLearn do
     {w, trail} = Learning.run(start, to_run, n)
 
     {w, trail} =
-      if w != nil and Edges.below_floor?(w, floor),
+      if w != nil and Weights.below_floor?(w, floor),
         do: {nil, trail ++ [{"floor", w, nil}]},
         else: {w, trail}
 

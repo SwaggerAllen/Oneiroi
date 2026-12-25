@@ -9,7 +9,6 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.ProtectedRecall do
   alias Oneiroi.Actor
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Edges
-  alias Oneiroi.Kumbukumbu.Edges.Learning
   alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
   alias Oneiroi.Kumbukumbu.Retrieval.RecallReceipts
   alias Oneiroi.Repo
@@ -167,7 +166,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.ProtectedRecall do
       end)
 
     steps =
-      Learning.steps(%{
+      Edges.learning_steps(%{
         returned: Map.new(paths, fn {target, _} -> {target, "reached"} end),
         paths: paths,
         indexed: input["feedback"] != nil,
@@ -213,7 +212,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.ProtectedRecall do
     numbers = %{a: p["a"], b: p["b"], d: p["d"], e: p["e"], r: p["r"]}
 
     Enum.reduce(Enum.sort(steps), {weights, []}, fn {edge, order}, {weights, changes} ->
-      {w, trail} = Learning.run(weights[edge], order, numbers)
+      {w, trail} = Edges.learning_run(weights[edge], order, numbers)
 
       {w, trail} =
         if w != nil and Edges.below_floor?(w, p["floor"]),
