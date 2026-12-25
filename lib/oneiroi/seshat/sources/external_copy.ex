@@ -197,7 +197,7 @@ defmodule Oneiroi.Seshat.Sources.ExternalCopy do
   # The copy's file, read from the resident's repository at the path the
   # library registered for it; the path is the store's, never a caller's.
   defp file(resident_id, path) do
-    case SimaQian.repository_text(resident_id, path) do
+    case SimaQian.repo_text({:resident, resident_id}, path) do
       nil -> {:error, Error.new(:seshat_no_such_file, :seshat_external_copy_read, path: path)}
       content -> {:ok, content}
     end

@@ -524,7 +524,7 @@ defmodule Oneiroi.Seshat.Citations.Service do
   end
 
   defp read(resident_id, path) do
-    case SimaQian.repository_text(resident_id, path) do
+    case SimaQian.repo_text({:resident, resident_id}, path) do
       nil -> {:error, Error.new(:seshat_no_such_file, :seshat_citations_read_file, path: path)}
       content -> {:ok, content}
     end

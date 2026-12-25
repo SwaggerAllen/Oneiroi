@@ -80,7 +80,7 @@ defmodule Oneiroi.Seshat.AtWriteTest do
 
     missing = "#{s}:writing/missing"
     assert [%{citation: ^missing, reason: :no_document_holds}] = failures(e)
-    assert SimaQian.repository_text(w.id, "writing/new.md") == nil
+    assert SimaQian.repo_text({:resident, w.id}, "writing/new.md") == nil
 
     # Another server (apsu#64), a turn the session never held
     # (kumbukumbu#163), a source commissioned with no copy yet (seshat#151).
@@ -105,13 +105,13 @@ defmodule Oneiroi.Seshat.AtWriteTest do
       Seshat.write(w.id, "writing/b.md", "See #{s}:writing/target.\n", w.actor)
 
     assert from == "#{s}:writing/target"
-    assert SimaQian.repository_text(w.id, "writing/b.md") == "See #{full}.\n"
+    assert SimaQian.repo_text({:resident, w.id}, "writing/b.md") == "See #{full}.\n"
 
     # A carried string: kept as written, never the refusal.
     {:ok, %{rewrites: []}} =
       Seshat.write(w.id, "writing/old.md", "Once #{s}:writing/gone.\nAnd more.\n", w.actor)
 
-    assert SimaQian.repository_text(w.id, "writing/old.md") =~ "#{s}:writing/gone"
+    assert SimaQian.repo_text({:resident, w.id}, "writing/old.md") =~ "#{s}:writing/gone"
   end
 
   test "a platform write passes unchecked, and a citation in it that would not resolve is a finding in her migration report (seshat#148's exemption)",
@@ -123,7 +123,7 @@ defmodule Oneiroi.Seshat.AtWriteTest do
     assert {:ok, %{rewrites: []}} =
              Seshat.write(w.id, "writing/from-platform.md", "See #{missing}.\n", platform)
 
-    assert SimaQian.repository_text(w.id, "writing/from-platform.md") =~ missing
+    assert SimaQian.repo_text({:resident, w.id}, "writing/from-platform.md") =~ missing
 
     assert [
              %{

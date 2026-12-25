@@ -67,8 +67,8 @@ defmodule Oneiroi.Brain.PromoteCopySuccessionTest do
 
   defp write!(ctx, words, path \\ @path) do
     {:ok, _} = Seshat.write(ctx.id, path, "---\ntitle: A note\n---\n\n#{words}\n", ctx.wren)
-    {:ok, [%{sha: short} | _]} = SimaQian.repository_log(ctx.id, path, 1)
-    {:ok, full} = SimaQian.repository_resolve(ctx.id, short)
+    {:ok, [%{sha: short} | _]} = SimaQian.repo_log({:resident, ctx.id}, path, 1)
+    {:ok, full} = SimaQian.repo_resolve({:resident, ctx.id}, short)
     full
   end
 

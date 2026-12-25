@@ -37,6 +37,7 @@ defmodule Oneiroi.Seshat.Household.Changes do
   alias Oneiroi.Seshat.Household.Retrieval
   alias Oneiroi.Seshat.Household.Units
   alias Oneiroi.Seshat.Turns
+  alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace
   alias Oneiroi.SimaQian
 
@@ -191,7 +192,7 @@ defmodule Oneiroi.Seshat.Household.Changes do
     }
   end
 
-  defp body_of(text), do: text |> Workspace.files_frontmatter() |> elem(1)
+  defp body_of(text), do: text |> Words.front_matter() |> elem(1)
 
   # A file's text at a blob (seshat#154, as amended by seshat#162): an
   # imported space's from its rows, which hold a blob by its sha, the
@@ -294,7 +295,7 @@ defmodule Oneiroi.Seshat.Household.Changes do
       for id <- Workspace.files_house_thread_ids(view),
           thread = "threads/" <> id,
           %{closed_at: nil} = b <- [Gaia.household_ballot_for_thread(household_id, thread)],
-          do: "- #{thread}: ballot ##{b.number}, closes #{Workspace.files_iso(b.closes_at)}"
+          do: "- #{thread}: ballot ##{b.number}, closes #{Words.iso(b.closes_at)}"
 
     section("Open ballots", open)
   end
@@ -442,7 +443,7 @@ defmodule Oneiroi.Seshat.Household.Changes do
   defp restricted(items, ""), do: items
 
   defp restricted(items, filter) do
-    thread = Workspace.files_thread_path(filter)
+    thread = Words.thread_path(filter)
     Enum.filter(items, &(&1["t"] == thread or &1["p"] == filter))
   end
 

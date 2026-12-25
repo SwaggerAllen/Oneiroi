@@ -2,11 +2,11 @@ defmodule Oneiroi.Seshat.Workspace.Files do
   @moduledoc """
   The household repository's files (seshat#59), the bottom layer: the
   repository at its head, a thread and its replies read from it, the
-  documents on the shelf, paths and frontmatter, the commit, and the
-  lock that orders the household's writes. It calls no other
-  `Household` module but the `FrontMatter` leaf, the read model
-  (`Model`), which calls none but that leaf, and `HouseCommits`, which
-  records its commits as events (seshat#162).
+  documents on the shelf, the commit, and the lock that orders the
+  household's writes; a file's words, paths and front matter are
+  `Oneiroi.Seshat.Words`'s. It calls no other `Household` module but
+  the read model (`Model`), which calls none, and `HouseCommits`,
+  which records its commits as events (seshat#162).
 
   An imported space (seshat#162, #163) is read from the read model's
   rows: `view/1`, `file/2`, `warm/2`, `doc_commit/2`, `head/1` and
@@ -31,16 +31,13 @@ defmodule Oneiroi.Seshat.Workspace.Files do
   alias Oneiroi.Seshat.Store.HouseCommit
   alias Oneiroi.Seshat.Store.HouseFile
   alias Oneiroi.Seshat.Store.HousePost
-  alias Oneiroi.Seshat.Workspace.FrontMatter
+  alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace.HouseCommits
   alias Oneiroi.Seshat.Workspace.Model
   alias Oneiroi.Seshat.Workspace.Space
   alias Oneiroi.SimaQian
 
-  @contract "CONTRACT.md"
   @trunk "trunk.md"
-  @title_max 200
-  @text_max 64_000
   # The texts an imported space's rows hold, by blob, for this process
   # (`warm/2`).
   @texts {__MODULE__, :texts}
@@ -316,13 +313,14 @@ defmodule Oneiroi.Seshat.Workspace.Files do
     {then, changed} = Scope.platform(fn -> {Repo.all(files), Repo.all(later)} end)
 
     marked =
-      for paths <- changed, path <- paths, not post_path?(path), into: %{}, do: {path, :changed}
+      for paths <- changed,
+          path <- paths,
+          not Words.post_path?(path),
+          into: %{},
+          do: {path, :changed}
 
     Map.merge(Map.new(then), marked)
   end
-
-  @doc false
-  def post_path?(path), do: Regex.match?(~r{\Athreads/[^/]+/(trunk\.md|replies/[^/]+)\z}, path)
 
   # A file changed since the pin: a thread's reacts as their revision then
   # (seshat#161), anything else one read of the repository at the pin.
@@ -378,7 +376,7 @@ defmodule Oneiroi.Seshat.Workspace.Files do
       end
 
     for path <- Map.keys(files(view)),
-        post_path?(path) or MapSet.member?(documents, path),
+        Words.post_path?(path) or MapSet.member?(documents, path),
         into: %{} do
       # An empty history uses the import's fallback pin. An error cannot
       # establish provenance and must leave the unit unresolved.
@@ -415,19 +413,6 @@ defmodule Oneiroi.Seshat.Workspace.Files do
     end
   end
 
-  @doc false
-  def draft_at(nil), do: ""
-
-  def draft_at(sha), do: ", draft #{short(sha)}"
-
-  @doc false
-  def short(sha), do: String.slice(sha, 0, 12)
-
-  @doc false
-  def optional(_key, nil), do: []
-
-  def optional(key, value), do: [{key, value}]
-
   # ---- files ----
 
   @doc false
@@ -437,44 +422,11 @@ defmodule Oneiroi.Seshat.Workspace.Files do
         do: id
   end
 
-  # ---- a thread's kind (seshat#128, #129) ----
-
-  @doc false
-  # A thread's kind, fixed at its opening by its trunk's front matter,
-  # written once: `task` (a house queue task's one thread), `work_doc` (a
-  # document thread a task generated) or `house`, which every trunk with
-  # no kind is, the threads from before kinds among them.
-  def thread_kind(%{trunk: %{meta: meta}}), do: meta_kind(meta)
-
-  def thread_kind(%{} = meta), do: meta_kind(meta)
-
-  defp meta_kind(%{"thread_kind" => kind}) when kind in ["task", "work_doc"], do: kind
-  defp meta_kind(_meta), do: "house"
-
-  @doc false
-  # The task a task's thread or a work document thread belongs to; nil
-  # for a house thread.
-  def thread_task(%{trunk: %{meta: meta}}), do: thread_task(meta)
-
-  def thread_task(%{} = meta) do
-    with true <- meta_kind(meta) != "house",
-         {n, ""} <- Integer.parse(to_string(meta["task"] || "")) do
-      n
-    else
-      _house -> nil
-    end
-  end
-
-  @doc false
-  # Whether a thread is the house's: a house thread or a house document
-  # thread, never a task's (seshat#128).
-  def house?(t), do: thread_kind(t) == "house"
-
   @doc false
   # A thread's trunk's front matter alone, read from its file.
   def trunk_meta(view, thread) do
     case file(view, Path.join(thread, @trunk)) do
-      text when is_binary(text) -> text |> frontmatter() |> elem(0)
+      text when is_binary(text) -> text |> Words.front_matter() |> elem(0)
       _absent -> %{}
     end
   end
@@ -484,14 +436,20 @@ defmodule Oneiroi.Seshat.Workspace.Files do
   # search, mentions, the sheet and the index read these, never a task's threads.
   def house_thread_ids(view),
     do:
-      Enum.filter(trunked_ids(view), &(meta_kind(trunk_meta(view, "threads/" <> &1)) == "house"))
+      Enum.filter(
+        trunked_ids(view),
+        &(Words.thread_kind(trunk_meta(view, "threads/" <> &1)) == "house")
+      )
 
   @doc false
   # The ids of the task threads and work document threads, which Work
   # lists (seshat#128).
   def work_thread_ids(view),
     do:
-      Enum.reject(trunked_ids(view), &(meta_kind(trunk_meta(view, "threads/" <> &1)) == "house"))
+      Enum.reject(
+        trunked_ids(view),
+        &(Words.thread_kind(trunk_meta(view, "threads/" <> &1)) == "house")
+      )
 
   # Every thread's id, its trunks read together first (`warm/2`): a
   # thread's kind is in its trunk.
@@ -540,7 +498,7 @@ defmodule Oneiroi.Seshat.Workspace.Files do
     last =
       replies
       |> List.last()
-      |> then(&(&1 && view |> file(&1) |> to_string() |> frontmatter() |> elem(0)))
+      |> then(&(&1 && view |> file(&1) |> to_string() |> Words.front_matter() |> elem(0)))
 
     ballot = ballots[thread]
 
@@ -553,14 +511,11 @@ defmodule Oneiroi.Seshat.Workspace.Files do
       replies: length(replies),
       last_reply_at: last && last["at"],
       ballot: ballot && Map.take(ballot, [:number, :closes_at, :closed_at, :passed]),
-      thread_kind: thread_kind(meta),
-      task: thread_task(meta),
+      thread_kind: Words.thread_kind(meta),
+      task: Words.thread_task(meta),
       doc: meta["doc"]
     }
   end
-
-  @doc false
-  def ids(t), do: [t.trunk.meta["by_id"] | Enum.map(t.replies, & &1.meta["by_id"])]
 
   @doc false
   def documents(view) do
@@ -585,7 +540,7 @@ defmodule Oneiroi.Seshat.Workspace.Files do
   @doc false
   # One document's listing row, from its front matter.
   def document(view, {kind, path, name}) do
-    {meta, _} = view |> file(path) |> to_string() |> frontmatter()
+    {meta, _} = view |> file(path) |> to_string() |> Words.front_matter()
 
     %{
       kind: kind.kind,
@@ -623,18 +578,18 @@ defmodule Oneiroi.Seshat.Workspace.Files do
     if has?(view, trunk) do
       :ok = warm(view, SimaQian.repo_under(files(view), thread))
       replies = replies(view, thread)
-      {meta, body} = view |> file(trunk) |> to_string() |> frontmatter()
+      {meta, body} = view |> file(trunk) |> to_string() |> Words.front_matter()
 
       {:ok,
        %{trunk: %{path: Path.join(thread, @trunk), meta: meta, body: body}, replies: replies}}
     else
-      no_thread(thread)
+      Words.no_thread(thread)
     end
   end
 
   defp replies(view, thread) do
     for path <- SimaQian.repo_under(files(view), Path.join(thread, "replies")) do
-      {meta, body} = view |> file(path) |> to_string() |> frontmatter()
+      {meta, body} = view |> file(path) |> to_string() |> Words.front_matter()
       %{path: path, meta: meta, body: body}
     end
   end
@@ -643,29 +598,10 @@ defmodule Oneiroi.Seshat.Workspace.Files do
   # The document a document post is on (seshat#83), as it stands now:
   # its path, its latest draft and its words; nil for any other thread.
   def posted_doc(view, %{trunk: %{meta: %{"doc" => path}}}) do
-    posted_document(path, doc_commit(view, path), file(view, path))
+    Words.posted_document(path, doc_commit(view, path), file(view, path))
   end
 
   def posted_doc(_view, _t), do: nil
-
-  @doc false
-  def posted_document(path, commit, text) do
-    {meta, body} = frontmatter(to_string(text))
-
-    %{
-      path: path,
-      commit: commit,
-      content: body,
-      present: is_binary(text),
-      writing_turn: writing_turn(meta)
-    }
-  end
-
-  @doc false
-  def writing_turn(%{"written_in" => ref, "by_id" => author} = meta),
-    do: %{resident_id: meta["edited_by_id"] || author, ref: ref}
-
-  def writing_turn(_meta), do: nil
 
   @doc false
   # The document posts on a document (seshat#83): where its feedback is.
@@ -678,106 +614,10 @@ defmodule Oneiroi.Seshat.Workspace.Files do
           path: thread,
           title: t.trunk.meta["title"],
           replies: length(t.replies),
-          thread_kind: thread_kind(t),
-          task: thread_task(t)
+          thread_kind: Words.thread_kind(t),
+          task: Words.thread_task(t)
         }
   end
-
-  @doc false
-  # `reacts`: the thread's reacts as its `reacts.md` stood at the commit
-  # read (seshat#161), with that commit, each shown after its post in a
-  # block marked as of the commit; none, no block.
-  def thread_text(thread, t, ballot, doc, reacts \\ {[], nil}) do
-    head =
-      "# #{t.trunk.meta["title"]}\n#{thread}, posted by #{t.trunk.meta["by"]} at #{t.trunk.meta["posted_at"]}" <>
-        ballot_line(ballot)
-
-    replies =
-      Enum.map_join(t.replies, "\n\n", fn r ->
-        reply_text(r, doc) <> reacts_block(reacts, reply_number(r))
-      end)
-
-    head <>
-      "\n\n" <>
-      String.trim(t.trunk.body) <>
-      reacts_block(reacts, "trunk") <>
-      doc_text(doc) <>
-      if(replies == "", do: "\n\nNo replies yet.", else: "\n\n" <> replies)
-  end
-
-  defp reacts_block({reacts, commit}, post) do
-    case Enum.filter(reacts, &(&1.post == post)) do
-      [] ->
-        ""
-
-      mine ->
-        "\n(reacts, as of #{if commit, do: short(commit), else: "the head"}: " <>
-          Enum.map_join(mine, ", ", &"#{&1.glyph} by #{&1.by}") <> ")"
-    end
-  end
-
-  defp reply_text(%{meta: %{"draft" => "changed"}} = r, _doc),
-    do: "--- Reply ##{r.meta["reply"]}: #{String.trim(r.body)} (#{r.meta["at"]})"
-
-  defp reply_text(r, doc) do
-    vote = if r.meta["vote"], do: ", votes #{r.meta["vote"]}", else: ""
-    answers = if r.meta["in_reply_to"], do: ", answering ##{r.meta["in_reply_to"]}", else: ""
-
-    "--- Reply ##{r.meta["reply"]} by #{r.meta["by"]} at #{r.meta["at"]}#{vote}#{answers}#{earlier(r, doc)}:\n#{String.trim(r.body)}"
-  end
-
-  @doc false
-  # A thread's replies after reply `n` (seshat#112): how many, the latest
-  # number it has, and their words as the whole thread renders them, so a
-  # reader asks whether one new reply came without the thread again.
-  def replies_after(t, doc, n) do
-    later = Enum.filter(t.replies, &(reply_number(&1) > n))
-
-    %{
-      after: n,
-      count: length(later),
-      latest: last_reply(t),
-      text: Enum.map_join(later, "\n\n", &reply_text(&1, doc))
-    }
-  end
-
-  @doc false
-  # The number of a thread's last reply, 0 for none.
-  def last_reply(t), do: Enum.max([0 | Enum.map(t.replies, &reply_number/1)])
-
-  defp reply_number(%{meta: meta}) do
-    case Integer.parse(to_string(meta["reply"] || "")) do
-      {n, ""} -> n
-      _unnumbered -> 0
-    end
-  end
-
-  defp doc_text(nil), do: ""
-
-  defp doc_text(%{present: false} = doc),
-    do: "\n\n(#{doc.path} is no longer in the house.)"
-
-  defp doc_text(doc),
-    do:
-      "\n\n=== #{doc.path}, its latest draft#{draft_at(doc.commit)} ===\n#{String.trim(doc.content)}\n=== end of #{doc.path} ==="
-
-  # A reply on an earlier draft than the latest says so (seshat#83).
-  defp earlier(%{meta: %{"doc_commit" => c}}, %{commit: latest}) when c != latest,
-    do: ", on an earlier draft (#{short(c)})"
-
-  defp earlier(_reply, _doc), do: ""
-
-  defp ballot_line(nil), do: ""
-
-  defp ballot_line(%{closed_at: nil} = b),
-    do:
-      "\nBallot ##{b.number}, open until #{iso(b.closes_at)}: #{votes_cast(length(b.votes))} so far."
-
-  defp ballot_line(b), do: "\nBallot ##{b.number}, closed #{iso(b.closed_at)}: #{b.outcome}"
-
-  defp votes_cast(1), do: "1 vote cast"
-
-  defp votes_cast(n), do: "#{n} votes cast"
 
   @doc false
   def next_reply(view, thread) do
@@ -799,58 +639,8 @@ defmodule Oneiroi.Seshat.Workspace.Files do
   end
 
   @doc false
-  def reply_path(thread, number, name),
-    do:
-      Path.join([
-        thread,
-        "replies",
-        "#{String.pad_leading(Integer.to_string(number), 4, "0")}-#{slug(name)}.md"
-      ])
-
-  @doc false
-  # A path in the household's repository: plain segments under a
-  # household kind's folder (`Kinds.normalize/1` holds the shape).
-  def household_path(name) do
-    with {:ok, path} <- Kinds.normalize(to_string(name)) do
-      if Enum.any?(Kinds.household(), &(&1.kind == Kinds.kind_of(path).kind)),
-        do: {:ok, path},
-        else:
-          {:error,
-           Error.new(:seshat_household_invalid, :seshat_household_kind_not_hosted, path: path)}
-    end
-  end
-
-  @doc false
-  # `threads/<id>`, its trunk's path, a reply's, or the id alone.
-  def thread_path(name) when is_binary(name) do
-    case String.split(String.trim(name), "/", trim: true) do
-      ["threads", id | _] ->
-        if segment?(id), do: "threads/" <> id
-
-      [id] ->
-        if segment?(id) and id not in [@contract, "contract", "beats", "sheet"],
-          do: "threads/" <> id
-
-      _ ->
-        nil
-    end
-  end
-
-  def thread_path(_other), do: nil
-
-  defp segment?(s), do: Regex.match?(~r/\A[a-z0-9][a-z0-9-]{0,99}\z/, s)
-
-  @doc false
-  def no_thread(name),
-    do:
-      {:error,
-       Error.new(:seshat_household_no_such_thread, :seshat_household_thread_absent,
-         path: to_string(name)
-       )}
-
-  @doc false
   def fresh_id(view, title) do
-    base = "#{Date.to_iso8601(DateTime.to_date(Clock.now()))}-#{slug(title)}"
+    base = "#{Date.to_iso8601(DateTime.to_date(Clock.now()))}-#{Words.slug(title)}"
 
     Stream.iterate(1, &(&1 + 1))
     |> Stream.map(fn
@@ -859,28 +649,6 @@ defmodule Oneiroi.Seshat.Workspace.Files do
     end)
     |> Enum.find(&(SimaQian.repo_under(files(view), "threads/" <> &1) == []))
   end
-
-  defp slug(text) do
-    text
-    |> String.downcase()
-    |> String.replace(~r/[^a-z0-9]+/u, "-")
-    |> String.trim("-")
-    |> String.slice(0, 60)
-    |> String.trim("-")
-    |> case do
-      "" -> "post"
-      s -> s
-    end
-  end
-
-  @doc false
-  def render(meta, body) do
-    lines = Enum.map_join(meta, "\n", fn {k, v} -> "#{k}: #{one_line(v)}" end)
-    "---\n#{lines}\n---\n\n#{String.trim_trailing(body)}\n"
-  end
-
-  @doc false
-  def frontmatter(text), do: FrontMatter.parse(text)
 
   @doc false
   # One commit under the writer's name (sima-qian#52), every file created
@@ -945,7 +713,7 @@ defmodule Oneiroi.Seshat.Workspace.Files do
       path == "WORKSPACE.md" -> true
       hd(segments) in ["threads", "shared"] -> true
       List.last(segments) == Kinds.descriptor_name() -> true
-      true -> match?({:ok, _}, household_path(path))
+      true -> match?({:ok, _}, Words.household_path(path))
     end
   end
 
@@ -1018,53 +786,4 @@ defmodule Oneiroi.Seshat.Workspace.Files do
       end)
     end
   end
-
-  @doc false
-  def titled(nil),
-    do: {:error, Error.new(:seshat_household_invalid, :seshat_household_title_missing)}
-
-  def titled(title) do
-    if String.length(title) <= @title_max,
-      do: :ok,
-      else: {:error, Error.new(:seshat_household_invalid, :seshat_household_title_long)}
-  end
-
-  @doc false
-  def worded(text, optional?) do
-    cond do
-      String.length(text) > @text_max ->
-        {:error, Error.new(:seshat_household_invalid, :seshat_household_text_long)}
-
-      String.trim(text) == "" and not optional? ->
-        {:error, Error.new(:seshat_household_invalid, :seshat_household_text_missing)}
-
-      true ->
-        :ok
-    end
-  end
-
-  @doc false
-  def one_line(nil), do: nil
-
-  def one_line(v),
-    do: v |> to_string() |> String.replace(~r/\s*\n\s*/, " ") |> String.trim() |> blank()
-
-  @doc false
-  def blank(nil), do: nil
-
-  def blank(v) when is_binary(v), do: if(String.trim(v) == "", do: nil, else: String.trim(v))
-
-  def blank(v), do: to_string(v)
-
-  @doc false
-  def integer(n) when is_integer(n) and n > 0, do: n
-
-  def integer(_), do: nil
-
-  @doc false
-  def iso(nil), do: nil
-
-  def iso(%DateTime{} = at), do: at |> DateTime.truncate(:second) |> DateTime.to_iso8601()
-
-  def iso(other), do: to_string(other)
 end

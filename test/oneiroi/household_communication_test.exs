@@ -96,7 +96,7 @@ defmodule Oneiroi.HouseholdCommunicationTest do
   end
 
   defp authors(household, path) do
-    {:ok, commits} = SimaQian.household_log(household, path, 50)
+    {:ok, commits} = SimaQian.repo_log({:household, household}, path, 50)
     Enum.map(commits, & &1.author)
   end
 

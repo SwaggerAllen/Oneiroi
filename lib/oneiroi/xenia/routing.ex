@@ -232,12 +232,14 @@ defmodule Oneiroi.Xenia.Routing do
 
     # Through the repositories' port (sima-qian#57), one commit.
     with {:ok, _} <-
-           SimaQian.repository_put(
-             resident_id,
-             Path.join(@folder, descriptor["key"] <> ".json"),
-             Jason.encode!(file, pretty: true) <> "\n",
+           SimaQian.repo_write(
+             {:resident, resident_id},
+             [
+               {:put, Path.join(@folder, descriptor["key"] <> ".json"),
+                Jason.encode!(file, pretty: true) <> "\n", :any}
+             ],
              "Route: #{descriptor["key"]}",
-             actor
+             SimaQian.repo_author(actor)
            ),
          do: :ok
   end

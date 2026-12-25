@@ -69,7 +69,7 @@ defmodule Oneiroi.Brain.Bookmarks.ContextCitations do
   defp backed_up(row, commit, files, changed) when is_binary(commit) do
     case for({name, _content} <- files, name != "AGENTS.md", name not in changed, do: name) do
       [] -> %{}
-      names -> SimaQian.repository_texts_at(row.id, names, commit)
+      names -> SimaQian.repo_texts_at({:resident, row.id}, commit, names)
     end
   end
 
@@ -125,8 +125,8 @@ defmodule Oneiroi.Brain.Bookmarks.ContextCitations do
     path = Ref.document_path("journal", day)
 
     with {:ok, [%{commit: commit, blob: blob}]} when is_binary(blob) <-
-           SimaQian.repository_history(resident_id, path, 1),
-         {:ok, ^text} <- SimaQian.repository_blob(resident_id, blob) do
+           SimaQian.repo_history({:resident, resident_id}, path, 1),
+         {:ok, ^text} <- SimaQian.repo_blob({:resident, resident_id}, blob) do
       citation <> "@" <> commit
     else
       _uncommitted -> citation

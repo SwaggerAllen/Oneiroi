@@ -16,6 +16,7 @@ defmodule Oneiroi.Seshat.WitnessReadsWholeTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Seshat
+  alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace
   alias Oneiroi.Seshat.Workspace.Files
   alias Oneiroi.SimaQian
@@ -40,7 +41,7 @@ defmodule Oneiroi.Seshat.WitnessReadsWholeTest do
     on_exit(fn -> File.rm_rf!(SimaQian.Household.dir(account.id)) end)
     w = Workspace.house(h, [], nil, %{})
     stranger = Ecto.UUID.generate()
-    at = Files.iso(Clock.now())
+    at = Words.iso(Clock.now())
 
     page = fn title, body ->
       "---\ntitle: #{title}\nby: Wren\nby_id: #{stranger}\nposted_at: #{at}\n---\n\n#{body}\n"
