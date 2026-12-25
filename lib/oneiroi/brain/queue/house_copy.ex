@@ -220,7 +220,7 @@ defmodule Oneiroi.Brain.Queue.HouseCopy do
 
   # (e) her own file at that path exists in her repository.
   defp hers(resident_id, slug, her_path) do
-    if her_path != "" and is_binary(SimaQian.repository_text(resident_id, md(her_path))),
+    if her_path != "" and is_binary(SimaQian.repo_text({:resident, resident_id}, md(her_path))),
       do: :ok,
       else: blocked("(e) her file #{slug}:#{md(her_path)} is gone from her repository")
   end
@@ -289,7 +289,7 @@ defmodule Oneiroi.Brain.Queue.HouseCopy do
   defp last_commit(resident_id, path, opts) do
     case Keyword.get(opts, :last_commit) do
       nil ->
-        case SimaQian.repository_log(resident_id, path, 1) do
+        case SimaQian.repo_log({:resident, resident_id}, path, 1) do
           {:ok, [%{sha: sha} | _]} -> sha
           _none -> nil
         end
@@ -330,7 +330,7 @@ defmodule Oneiroi.Brain.Queue.HouseCopy do
 
   defp resolve(resident_id, sha, opts) do
     case Keyword.get(opts, :resolve) do
-      nil -> SimaQian.repository_resolve(resident_id, sha)
+      nil -> SimaQian.repo_resolve({:resident, resident_id}, sha)
       fun -> fun.(sha)
     end
   end

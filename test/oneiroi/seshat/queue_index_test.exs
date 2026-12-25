@@ -66,7 +66,7 @@ defmodule Oneiroi.Seshat.QueueIndexTest do
     assert read(h) =~ "`#{n}.1` draft, Lily"
     assert read(h) =~ "done"
     assert read(h) =~ "drafted"
-    assert {:ok, [%{sha: short} | _]} = SimaQian.household_log(h, "tasks/queue/ia.md", 1)
+    assert {:ok, [%{sha: short} | _]} = SimaQian.repo_log({:household, h}, "tasks/queue/ia.md", 1)
     assert String.starts_with?(sha2, short)
     # In Records as any house document: listed under Tasks, read, never edited by hand.
     {:ok, files} = Seshat.household_files(andrew)

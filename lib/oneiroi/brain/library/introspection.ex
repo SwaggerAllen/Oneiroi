@@ -58,7 +58,7 @@ defmodule Oneiroi.Brain.Library.Introspection do
   # its folders are the paths its files are under.
   def list({:repo, resident_id}, path) do
     with {:ok, rel} <- relative(path || ""),
-         {:ok, files} <- SimaQian.repository_files(resident_id) do
+         {:ok, files} <- SimaQian.repo_snapshot({:resident, resident_id}) do
       prefix = if rel == "", do: "", else: rel <> "/"
 
       entries =
@@ -146,7 +146,7 @@ defmodule Oneiroi.Brain.Library.Introspection do
   @spec log(String.t(), String.t() | nil, pos_integer()) :: {:ok, [map()]} | {:error, term()}
   def log(resident_id, path, limit) do
     with {:ok, rel} <- relative(path || "") do
-      SimaQian.repository_log(resident_id, if(rel == "", do: nil, else: rel), limit)
+      SimaQian.repo_log({:resident, resident_id}, if(rel == "", do: nil, else: rel), limit)
     end
   end
 
@@ -175,13 +175,13 @@ defmodule Oneiroi.Brain.Library.Introspection do
     do: {:error, Error.new(:brain_path_invalid, :brain_introspection_path_not_text)}
 
   defp searched({:repo, resident_id}, needle) do
-    with {:ok, files} <- SimaQian.repository_files(resident_id) do
+    with {:ok, files} <- SimaQian.repo_snapshot({:resident, resident_id}) do
       {:ok,
        files
        |> Map.keys()
        |> Enum.sort()
        |> Stream.flat_map(fn path ->
-         case SimaQian.repository_text(resident_id, path) do
+         case SimaQian.repo_text({:resident, resident_id}, path) do
            text when is_binary(text) -> lines(path, text, needle)
            nil -> []
          end
@@ -199,7 +199,7 @@ defmodule Oneiroi.Brain.Library.Introspection do
 
   # A file's words: her repository's through the port, the source's from disk.
   defp content({:repo, resident_id}, rel) do
-    case SimaQian.repository_text(resident_id, rel) do
+    case SimaQian.repo_text({:resident, resident_id}, rel) do
       nil ->
         if match?({:ok, [_ | _]}, list({:repo, resident_id}, rel)),
           do: {:error, Error.new(:brain_path_invalid, :brain_introspection_read_repo_folder)},

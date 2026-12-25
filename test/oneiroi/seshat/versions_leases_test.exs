@@ -78,9 +78,9 @@ defmodule Oneiroi.Seshat.VersionsLeasesTest do
     # The records system's port: the commits of one path with their blobs,
     # each write one, under its author.
     assert {:ok, [_, _, _, %{commit: ^sha, blob: blob, subject: "Write: writing/essay.md"}]} =
-             Oneiroi.SimaQian.repository_history(ctx.id, path, 10)
+             Oneiroi.SimaQian.repo_history({:resident, ctx.id}, path, 10)
 
-    assert {:ok, "one\ntwo\n"} = Oneiroi.SimaQian.repository_blob(ctx.id, blob)
+    assert {:ok, "one\ntwo\n"} = Oneiroi.SimaQian.repo_blob({:resident, ctx.id}, blob)
     assert {:ok, "one\ntwo\n"} = Seshat.version(ctx.id, path, first.version)
     assert {:ok, "kept\n"} = Seshat.version(ctx.id, path, kept.version)
 

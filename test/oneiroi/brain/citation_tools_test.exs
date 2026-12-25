@@ -79,7 +79,7 @@ defmodule Oneiroi.Brain.CitationToolsTest do
     refused = run("document_write", %{path: "writing/b.md", content: "See #{missing}.\n"}, w)
     assert refused =~ "Not done"
     assert refused =~ "#{missing}: no document holds"
-    assert SimaQian.repository_text(w.id, "writing/b.md") == nil
+    assert SimaQian.repo_text({:resident, w.id}, "writing/b.md") == nil
   end
 
   test "a citation attached to her record afterwards, and cited-by by any spelling with the string, pin and anchor and who attached it when",
