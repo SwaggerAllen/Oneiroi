@@ -412,7 +412,6 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
       reasons: c.reasons,
       candidate_sha: c.candidate_sha,
       fragment_refs: c.fragment_refs,
-      sources: c.sources,
       model: c.model
     }
 

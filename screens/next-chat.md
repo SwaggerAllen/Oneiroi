@@ -50,7 +50,7 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
     (kumbukumbu#144). A system line (a wake's note) breaks a long link rather
     than widening the conversation.
   - Tool calls collapse to one line.
-  - **Opening a call** (kumbukumbu#253 to #258, brain#227, brain#228;
+  - **Opening a call** (kumbukumbu#257, kumbukumbu#258, brain#227, brain#228;
     built, tested by `client/src/next/chat/ToolCall.test.tsx`). Each tool line
     becomes a button that opens that call, and her reply's row of links
     gains **Tool calls**, listing the turn's calls in order: number,
@@ -68,8 +68,7 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
     *found nowhere in this tool's schema*; what she was shown back, only
     when it differs; the schema for that tool on that turn, with the
     whole tool list and its digest one tap away, or "not offered on this
-    turn"; and the result or refusal exactly as returned, a finding
-    closed to the reader saying so where it stood. Its head gives the
+    turn"; and the result or refusal exactly as returned, whole. Its head gives the
     turn, round, time, model and runtime. Emitted is labelled as the
     platform's earliest copy, a change upstream of it invisible, and a
     runner turn's schema is headed "given to the runner" (brain#227). A

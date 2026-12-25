@@ -383,9 +383,7 @@ defmodule Oneiroi.Kumbukumbu.Ledger do
   reach it recorded as the turn's ledger, so its delivery is checked
   against what she was given and not against what was held back. Returns
   the section names and window rows kept, and the citations of what was
-  withheld, in her words: they name the domains, and her witness reads
-  them where he reads the rest of her turn's context; a refusal that no
-  review found names its domains to both (kumbukumbu#254).
+  withheld, in her words: they name the domains, to her alone.
   """
   def assemble(resident_id, session_key, turn_ref, audience, names, rows) do
     lane = lane_labels(resident_id, session_key)

@@ -6,7 +6,7 @@ defmodule Oneiroi.Kumbukumbu.ToolCalls do
   party to, unless it is private and she has not shared it, or the turn
   is sealed, when he is told which, with no contents and no count. Anyone
   else is told nothing. The server decides; the result of each call is
-  given as the finding rule gives it to that reader (kumbukumbu#254).
+  given as it was returned to her.
 
   The words come back as stored: the call records with their texts, or,
   for a turn from before them, its transcript lines.
@@ -15,7 +15,6 @@ defmodule Oneiroi.Kumbukumbu.ToolCalls do
   import Ecto.Query, only: [from: 2]
 
   alias Oneiroi.Kumbukumbu.ContextTexts
-  alias Oneiroi.Kumbukumbu.Findings
   alias Oneiroi.Kumbukumbu.Store
 
   alias Oneiroi.Kumbukumbu.Store.{
@@ -119,9 +118,7 @@ defmodule Oneiroi.Kumbukumbu.ToolCalls do
       else: :ok
   end
 
-  defp gather(reader, rid, session, turn_ref) do
-    finding_reader = finding_reader(reader)
-
+  defp gather(_reader, rid, session, turn_ref) do
     Scope.resident(rid, fn ->
       records =
         Repo.all(
@@ -165,14 +162,10 @@ defmodule Oneiroi.Kumbukumbu.ToolCalls do
               where: t.resident_id == ^rid and t.turn_ref == ^turn_ref,
               select: %{presentations: t.presentations, model: t.capture_model}
             )
-          ),
-        seen: fn text -> Findings.seen(finding_reader, rid, session.key, text) end
+          )
       }
     end)
   end
-
-  defp finding_reader({:resident, _id}), do: :resident
-  defp finding_reader({:account, id}), do: {:witness, id}
 
   defp digests(record) do
     emitted = Map.get(record, "emitted") || %{}

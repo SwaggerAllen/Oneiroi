@@ -576,7 +576,7 @@ defmodule Oneiroi.Brain.Tools.Conversations do
       ])
 
   # One call of hers whole (brain#228): any turn of hers, unscoped, the
-  # result as kumbukumbu#254 gives it to her; paged by brain#135.
+  # result as it was returned to her; paged by brain#135.
   defp call_read(_turn, _key, ref, _number, _from) when not is_binary(ref) or ref == "",
     do: not_done() <> "`call` names a call within a turn: give `message`, the turn, with it."
 

@@ -118,7 +118,6 @@ defmodule Oneiroi.Kumbukumbu do
   alias Oneiroi.Kumbukumbu.Days
   alias Oneiroi.Kumbukumbu.Domains
   alias Oneiroi.Kumbukumbu.EdgeTables
-  alias Oneiroi.Kumbukumbu.Findings
   alias Oneiroi.Kumbukumbu.Ledger
   alias Oneiroi.Kumbukumbu.LetterRepair
   alias Oneiroi.Kumbukumbu.Madeleine
@@ -621,35 +620,7 @@ defmodule Oneiroi.Kumbukumbu do
     do: Conversations.tool_calls_missing(resident_id, session_key, turn_ref)
   )
 
-  @doc "Whether a reader may read a disclosure finding whose sources are these, now (kumbukumbu#254): every source traced and open to that reader."
-  @spec finding_open?(String.t(), [map()], :resident | :witness) :: boolean()
-  defexport(finding_open?(resident_id, sources, reader),
-    do: Findings.open_sources?(resident_id, sources, reader)
-  )
-
-  @doc "The answer a reader the finding is closed to is given (kumbukumbu#254): withheld, nothing delivered, the audience, the verdict, the policy version, the decision id and why the reasons aren't shown."
-  @spec closed_finding(map()) :: String.t()
-  defexport(closed_finding(finding), do: Findings.closed_answer(finding))
-
-  @doc "A text as a reader may read it (kumbukumbu#254): each refusal whose finding is closed to that reader given as the closed answer."
-  @spec finding_seen(Findings.reader(), String.t(), String.t() | nil, term()) :: term()
-  defexport(finding_seen(reader, resident_id, session_key, text),
-    do: Findings.seen(reader, resident_id, session_key, text)
-  )
-
-  @doc "Whether a verdict as her export's line holds it is open to both readers now (sima-qian#99)."
-  defexport(finding_line_open?(resident_id, data), do: Findings.line_open?(resident_id, data))
-
-  @doc "Every finding of hers with which reader it is open to now (sima-qian#99)."
-  defexport(finding_states(resident_id), do: Findings.states(resident_id))
-
-  @doc "The sentence a reader the finding is closed to is given (kumbukumbu#254)."
-  defexport(finding_closed_sentence(), do: Findings.closed_sentence())
-
-  @doc "Names the check for a housemate's published source (kumbukumbu#255), registered by Seshat at its start."
-  defexport(register_finding_check(kind, fun), do: Findings.register(kind, fun))
-
-  @doc "The words of a turn's sections that may hold restricted material (kumbukumbu#253), kept for the disclosure judge."
+  @doc "The words of a turn's sections that may hold restricted material (kumbukumbu#82), kept for the disclosure judge."
   defexport(note_sections(resident_id, turn_ref, texts),
     do: TurnReads.sections(resident_id, turn_ref, texts)
   )

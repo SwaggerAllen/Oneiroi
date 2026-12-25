@@ -569,11 +569,8 @@ defmodule Oneiroi.Kumbukumbu.Events do
     # verdict and its reasons, the candidate's SHA-256, the fragments'
     # refs and the judge's model. `verdict` is clean, discloses or
     # failed (a call that did not answer in the form asked, fail-closed).
-    # Version 2 adds `sources` (kumbukumbu#255): each source the review
-    # was shown, named by whose record it is, its kind and its id; nil on
-    # a version 1 verdict, whose fragment refs name its sources.
     use Oneiroi.Event,
-      version: 2,
+      version: 1,
       decision: true,
       fields: [
         :id,
@@ -587,10 +584,8 @@ defmodule Oneiroi.Kumbukumbu.Events do
         :reasons,
         :candidate_sha,
         :fragment_refs,
-        :sources,
         :model
-      ],
-      added: [:sources]
+      ]
   end
 
   defmodule ToolCallsRecorded do

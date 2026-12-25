@@ -2,8 +2,8 @@ defmodule Oneiroi.Brain.ToolCallView do
   @moduledoc """
   A turn's tool calls opened raw (kumbukumbu#258, brain#227): the list,
   and each call whole, untruncated, as one reader may open it. Who may
-  open which turn, and the result as the finding rule gives it to that
-  reader, are Kumbukumbu's (`Oneiroi.Kumbukumbu.ToolCalls`); this module
+  open which turn is Kumbukumbu's, and the result is given as it was
+  returned to her (`Oneiroi.Kumbukumbu.ToolCalls`); this module
   lays a call out: its arguments as emitted and as received with their
   comparison, the keys its tool's schema does not have, what she was
   shown back, the schema offered on that turn and the result.
@@ -120,7 +120,7 @@ defmodule Oneiroi.Brain.ToolCallView do
       unknown_keys: unknown_keys(received, schema.tool, action),
       shown_back: text.(r["shown_back"]) || nil,
       schema: schema,
-      result: result(turn.seen.(result), reached),
+      result: result(result, reached),
       line: nil,
       matched: if(runtime == :runner, do: r["matched"] != false),
       reached: reached,
@@ -536,9 +536,8 @@ defmodule Oneiroi.Brain.ToolCallView do
 
   defp from_line(line, number, turn) do
     content = line.content || ""
-    seen = turn.seen.(content)
     base = line_base(line, number, turn)
-    from_split(split(content), base, content, seen)
+    from_split(split(content), base, content)
   end
 
   defp line_base(line, number, turn) do
@@ -579,7 +578,7 @@ defmodule Oneiroi.Brain.ToolCallView do
     }
   end
 
-  defp from_split({:ok, name, args, output}, base, _content, seen) do
+  defp from_split({:ok, name, args, output}, base, _content) do
     action =
       case decode(args) do
         {:ok, %{"action" => a}} when is_binary(a) -> a
@@ -592,12 +591,12 @@ defmodule Oneiroi.Brain.ToolCallView do
       refused: refused?(output),
       received: side(args, @received, "not recorded"),
       unknown_keys: [],
-      result: result(output_seen(seen, name, args), true),
+      result: result(output, true),
       line: nil
     })
   end
 
-  defp from_split(:uncertain, base, content, seen) do
+  defp from_split(:uncertain, base, content) do
     Map.merge(base, %{
       tool: content |> String.split("(", parts: 2) |> hd(),
       action: nil,
@@ -613,17 +612,8 @@ defmodule Oneiroi.Brain.ToolCallView do
         text: nil,
         words: "The stored line could not be split with certainty: it is shown whole."
       },
-      line: seen
+      line: content
     })
-  end
-
-  # What follows the arguments in the line as the reader may read it.
-  defp output_seen(seen, name, args) do
-    prefix = name <> "(" <> args <> ") -> "
-
-    if String.starts_with?(seen, prefix),
-      do: binary_part(seen, byte_size(prefix), byte_size(seen) - byte_size(prefix)),
-      else: seen
   end
 
   @doc """

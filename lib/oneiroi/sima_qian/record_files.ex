@@ -269,11 +269,7 @@ defmodule Oneiroi.SimaQian.RecordFiles do
   defp fold(scope, key, opts, cursor, acc, fun) do
     case Kumbukumbu.transcript_after(scope, key, cursor, batch(), opts) do
       {:ok, _s, messages, more} ->
-        {:resident, resident_id} = scope
-        # Whose stream it is, for the finding each refusal carries.
-        owned = Enum.map(messages, &Map.merge(&1, %{resident_id: resident_id, session_key: key}))
-
-        case each(owned, acc, fun) do
+        case each(messages, acc, fun) do
           {:cont, acc} when more and messages != [] ->
             last = List.last(messages)
             fold(scope, key, opts, {last.sequence, last.position}, acc, fun)
@@ -417,11 +413,7 @@ defmodule Oneiroi.SimaQian.RecordFiles do
   defp message(m) do
     refusal = if Map.get(m, :refusal) == true, do: ", a refusal", else: ""
     model = if is_binary(Map.get(m, :model)), do: " (#{m.model})", else: ""
-    # A refusal's finding as both readers may read it (sima-qian#99).
-    words =
-      if Map.get(m, :sealed) == true,
-        do: @sealed,
-        else: Kumbukumbu.finding_seen(:both, m.resident_id, m.session_key, m.content || "")
+    words = if Map.get(m, :sealed) == true, do: @sealed, else: m.content || ""
 
     "**#{m.role}**#{model}, #{iso(m.sent_at)}#{refusal}\n\n" <> quoted(words) <> "\n\n"
   end

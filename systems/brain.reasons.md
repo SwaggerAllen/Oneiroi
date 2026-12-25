@@ -1360,4 +1360,4 @@ The transcript keeps one joined text for each call, after the platform has worke
 
 ## #228
 
-She diagnoses her own calls as much as her witness does, and her transcript read already opens any conversation of hers unscoped; naming a call within the turn it already names gives her the same record he reads, under the same test for a finding, without a second tool.
+She diagnoses her own calls as much as her witness does, and her transcript read already opens any conversation of hers unscoped; naming a call within the turn it already names gives her the same record he reads, without a second tool.

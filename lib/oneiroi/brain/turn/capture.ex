@@ -302,24 +302,7 @@ defmodule Oneiroi.Brain.Turn.Capture do
   defp witnessed(captured, %{sealed: [_ | _]}),
     do: %{captured | messages: Enum.map(captured.messages, &sealed_message/1)}
 
-  # And each refusal's finding as the finding rule gives it to her
-  # witness (kumbukumbu#254).
-  defp witnessed(captured, turn) do
-    messages =
-      Enum.map(captured.messages, fn
-        %{content: content} = m when is_binary(content) ->
-          %{
-            m
-            | content:
-                Kumbukumbu.finding_seen(:witness, turn.resident_id, turn.session_key, content)
-          }
-
-        m ->
-          m
-      end)
-
-    %{captured | messages: messages}
-  end
+  defp witnessed(captured, _turn), do: captured
 
   # Her forward is the one line of a sealed turn he reads (kumbukumbu#98).
   defp sealed_message(m) do

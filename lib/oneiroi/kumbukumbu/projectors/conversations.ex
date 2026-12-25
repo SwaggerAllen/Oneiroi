@@ -13,7 +13,6 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
   alias Oneiroi.Kumbukumbu.ContextTexts
   alias Oneiroi.Kumbukumbu.Domains
   alias Oneiroi.Kumbukumbu.Events
-  alias Oneiroi.Kumbukumbu.Findings
   alias Oneiroi.Kumbukumbu.Store
 
   alias Oneiroi.Kumbukumbu.Store.{
@@ -22,7 +21,6 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
     CaptureFailure,
     ContextInjection,
     Delegation,
-    Finding,
     Message,
     ReachEvidence,
     RetrievalCount,
@@ -835,12 +833,6 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
       ],
       conflict_target: [:resident_id, :turn_ref]
     )
-  end)
-
-  # The judge's verdict by its decision (kumbukumbu#253 to #255), for the
-  # reads that test a finding: never the restricted words.
-  fold(%Events.DisclosureJudged{} = e, _metadata, fn multi ->
-    Multi.insert_all(multi, :finding, Finding, [Findings.row(e)], on_conflict: :nothing)
   end)
 
   # A turn's call records (kumbukumbu#257): one row a call, its texts by

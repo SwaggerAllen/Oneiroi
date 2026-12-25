@@ -184,7 +184,6 @@ defmodule Oneiroi.Kumbukumbu.Commands do
         :reasons,
         :candidate_sha,
         :fragment_refs,
-        :sources,
         :model
       ]
   end
