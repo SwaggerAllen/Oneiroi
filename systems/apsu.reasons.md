@@ -468,6 +468,8 @@ pointer. The check reads the forms rather than trusting review to, and
 the floor lets the rule hold for new decisions at once while the sweep
 of the old ones is its own reviewed change.
 
+Text until PR #429.
+
 ## #78
 
 One release on 2026-12-21 failed in production three ways that the
