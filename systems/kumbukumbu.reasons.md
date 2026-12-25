@@ -182,6 +182,8 @@ near-miss row is the audit she asked for in place of the proof she
 would not claim. Not room-scoped on purpose, and said so: a bookmark
 read by its number is the resident asking, not retrieval deciding.
 
+Text until PR #PRNUM.
+
 ## #37
 Lily's David sessions came across with their original instants (sima-qian
 #19), and the nightly pass reads messages by instant across every
@@ -328,6 +330,9 @@ name, so a rename would orphan them.
 
 The letter wake's pre-check came to read its sender test from here (sunna#211). It had carried its own copy of which letters wait, without the test, and a letter a conversation sent to its own name was waiting by the pre-check while no inbox would ever return it, so it was never read, never marked, and the tick read for it every minute. One definition is how the two stay in agreement; this rule's inbox is unchanged by it.
 
+## #46
+Text until PR #PRNUM.
+
 ## #47
 The session's memory (its recent refs, its running turn, its queue) is one process's, so a deploy's overlap of two instances, or a session process restarted mid-turn, leaves a retry under the same ref unseen, and the turn runs twice.
 
@@ -401,6 +406,8 @@ back takes back exactly what it gave, and the citations reach memory as
 events on its own stream so a rebuild reproduces every weight. Renaming
 the projector refolds history under the new rules rather than leaving
 old weights computed under the old ones.
+
+Text until PR #PRNUM.
 
 ## #55
 A name is enough to deliver a letter and not enough to say whose thought
@@ -682,6 +689,8 @@ words delivered are the candidate, so the context that wrote them is
 the ledger. Durable fragments only, with unproven refused, keeps the
 review from being vacuous exactly where it matters. The refusal is
 legible rather than widened, and its cost goes to the thread.
+
+Text until PR #PRNUM.
 
 ## #98
 A seal that only he could see past by asking made him the poller. The

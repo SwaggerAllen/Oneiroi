@@ -682,7 +682,6 @@ defmodule Oneiroi.Apsu.Policies.Docs do
     "glitnir" => 12,
     "huginn-muninn" => 21,
     "janus" => 154,
-    "kumbukumbu" => 235,
     "kvasir" => 37,
     "nisaba" => 32,
     "proteus" => 21,
