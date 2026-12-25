@@ -95,7 +95,7 @@ defmodule Oneiroi.Brain do
 
   # The code port (seshat#147): a code citation's file read through the
   # pull requests' port, this system's own repository access.
-  @behaviour Oneiroi.Seshat.Code
+  @behaviour Oneiroi.Seshat.Citations.Code
 
   @impl Oneiroi.Component
   def licensing, do: [distribution: :service, license: "AGPL-3.0-or-later"]
@@ -952,34 +952,34 @@ defmodule Oneiroi.Brain do
   )
 
   @doc """
-  A code citation's file (seshat#146, #147, `Oneiroi.Seshat.Code`): its
+  A code citation's file (seshat#146, #147, `Oneiroi.Seshat.Citations.Code`): its
   words at a commit of the platform's own repository, or on its default
   branch when `ref` is nil, read through the pull requests' port with
   the witness's GitHub read token (gaia#24) when he has one.
   """
-  @impl Oneiroi.Seshat.Code
+  @impl Oneiroi.Seshat.Citations.Code
   @spec code_file(String.t() | nil, String.t(), String.t(), String.t() | nil) ::
           {:ok, binary()} | :absent | :unreachable_commit | :unreachable_repository
   defexport(code_file(account_id, repo, path, ref),
     do: Pulls.file_at(repo, path, ref, account_id && Oneiroi.Gaia.github_token_for(account_id))
   )
 
-  @doc "The head commit of the platform repository's default branch (seshat#171, `Oneiroi.Seshat.Code`)."
-  @impl Oneiroi.Seshat.Code
+  @doc "The head commit of the platform repository's default branch (seshat#171, `Oneiroi.Seshat.Citations.Code`)."
+  @impl Oneiroi.Seshat.Citations.Code
   @spec code_head(String.t() | nil, String.t()) :: {:ok, String.t()} | :unreachable_repository
   defexport(code_head(account_id, repo),
     do: Pulls.default_head(repo, account_id && Oneiroi.Gaia.github_token_for(account_id))
   )
 
   @doc "Whether a repository is the one the pull requests' port reads (`BRAIN_PULLS_REPO`, seshat#147)."
-  @impl Oneiroi.Seshat.Code
+  @impl Oneiroi.Seshat.Citations.Code
   @spec code_repo?(String.t()) :: boolean()
   defexport(code_repo?(repo),
     do: String.downcase(to_string(repo)) == String.downcase(Pulls.own_repo())
   )
 
   @doc "The repository the legacy `github:pr/<n>` names (`BRAIN_PULLS_REPO`): the code port's, for the citations' canonical form (sunna#212, seshat#148)."
-  @impl Oneiroi.Seshat.Code
+  @impl Oneiroi.Seshat.Citations.Code
   @spec pulls_repo() :: String.t() | nil
   defexport(pulls_repo(), do: Pulls.own_repo())
 

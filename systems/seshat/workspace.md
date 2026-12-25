@@ -3,6 +3,7 @@ paths:
   - lib/oneiroi/seshat/workspace.ex
   - lib/oneiroi/seshat/workspace/step_threads.ex
   - lib/oneiroi/seshat/workspace/core.ex
+  - lib/oneiroi/seshat/workspace/citation_port.ex
   - lib/oneiroi/seshat/workspace/files.ex
   - lib/oneiroi/seshat/workspace/front_matter.ex
   - lib/oneiroi/seshat/household/house_files.ex
@@ -81,6 +82,6 @@ Each space's files as events on its own stream, `house-files-<space_kind>-<space
 
 ## Depends on
 
-Boundary deps, as `lib/oneiroi/seshat/workspace.ex` declares them: agathos-daimon, gaia, kumbukumbu, sima-qian, seshat.
+Boundary deps, as `lib/oneiroi/seshat/workspace.ex` declares them: agathos-daimon, gaia, kumbukumbu, sima-qian, seshat, seshat/citations.
 
-A nested boundary inside `lib/oneiroi/seshat.ex`'s (plan 3.7); `seshat` is that parent, for its kernel: the store, events, commands and router, the kinds registry, citations, the memory annotations and the sheet.
+A nested boundary inside `lib/oneiroi/seshat.ex`'s (plan 3.7); `seshat` is that parent, for its kernel: the store, events, commands and router, the kinds registry, the memory annotations and the sheet. `seshat/citations` is called here at its writes and reads, and this part implements citations' `WorkspacePort` for what citations reads of it.

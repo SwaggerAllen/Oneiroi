@@ -8,7 +8,7 @@ defmodule Oneiroi.HuginnMuninn do
   leaderboard.
   """
   use Oneiroi.System, slug: :huginn_muninn
-  @behaviour Oneiroi.Seshat.Figures
+  @behaviour Oneiroi.Seshat.Citations.Figures
 
   use Boundary,
     top_level?: true,
@@ -144,7 +144,7 @@ defmodule Oneiroi.HuginnMuninn do
 
   @doc "One figure by key, or nil; the library's figures port, so `<slug>:figure/<key>` resolves here (seshat#14)."
   @spec figure(String.t(), String.t()) :: map() | nil
-  @impl Oneiroi.Seshat.Figures
+  @impl Oneiroi.Seshat.Citations.Figures
   defexport(figure(resident_id, key), do: Figures.figure(resident_id, key))
 
   @doc "A counter's latest increments with their actors."

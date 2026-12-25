@@ -16,6 +16,7 @@ defmodule Oneiroi.Seshat.Library do
       Oneiroi.Kumbukumbu,
       Oneiroi.Nisaba,
       Oneiroi.Seshat,
+      Oneiroi.Seshat.Citations,
       Oneiroi.SimaQian
     ],
     exports: [
@@ -40,11 +41,11 @@ defmodule Oneiroi.Seshat.Library do
       Versions
     ]
 
+  alias Oneiroi.Seshat.Citations.Lineages
   alias Oneiroi.Seshat.Commands
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Events
   alias Oneiroi.Seshat.Kinds
-  alias Oneiroi.Seshat.Lineages
 
   # `lineages` (seshat#144): which lineage holds each path, folded by
   # `Lineages.step/2`, the fold the identity rebuild runs too.

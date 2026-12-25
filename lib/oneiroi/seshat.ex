@@ -54,14 +54,14 @@ defmodule Oneiroi.Seshat do
     exports: [
       Error,
       SuccessionPort,
-      Correspondence,
+      Citations.Correspondence,
       Kinds,
       Library,
       Library.Documents,
       Citations,
       Library.Index,
-      Figures,
-      Code,
+      Citations.Figures,
+      Citations.Code,
       Router,
       IndexWorker,
       Household,
@@ -91,25 +91,25 @@ defmodule Oneiroi.Seshat do
       {Events, []},
       {Commands, []},
       {Store, []},
-      AtWrite,
-      Binding,
+      Citations.AtWrite,
+      Citations.Binding,
       DayDomains,
       Effect,
-      HouseIdentity,
-      IdentityRebuild,
+      Citations.HouseIdentity,
+      Citations.IdentityRebuild,
       {JournalCommands, []},
-      Lineages,
+      Citations.Lineages,
       MemoryAnnotations,
       MemoryNotices,
       {MemoryReportCommands, []},
-      Occurrences,
-      PathHistory,
+      Citations.Occurrences,
+      Citations.PathHistory,
       Provenance,
-      Reasons,
-      RebuildMark,
-      RecordCiters,
-      RecordTargets,
-      Resolution,
+      Citations.Reasons,
+      Citations.RebuildMark,
+      Citations.RecordCiters,
+      Citations.RecordTargets,
+      Citations.Resolution,
       {SceneCommands, []},
       Sources,
       Turns,
@@ -118,12 +118,19 @@ defmodule Oneiroi.Seshat do
     ]
 
   alias Oneiroi.Apsu.Jobs
-  alias Oneiroi.Seshat.AtWrite
-  alias Oneiroi.Seshat.Canonical
-  alias Oneiroi.Seshat.CitationIdentity
-  alias Oneiroi.Seshat.CitationMigration
   alias Oneiroi.Seshat.Citations
-  alias Oneiroi.Seshat.CopySource
+  alias Oneiroi.Seshat.Citations.AtWrite
+  alias Oneiroi.Seshat.Citations.Canonical
+  alias Oneiroi.Seshat.Citations.CitationIdentity
+  alias Oneiroi.Seshat.Citations.CitationMigration
+  alias Oneiroi.Seshat.Citations.CopySource
+  alias Oneiroi.Seshat.Citations.IdentityRebuild
+  alias Oneiroi.Seshat.Citations.Lineage
+  alias Oneiroi.Seshat.Citations.Reasons
+  alias Oneiroi.Seshat.Citations.RebuildMark
+  alias Oneiroi.Seshat.Citations.RecordCiters
+  alias Oneiroi.Seshat.Citations.RecordTargets
+  alias Oneiroi.Seshat.Citations.RewriteMaps
   alias Oneiroi.Seshat.HouseCheckins
   alias Oneiroi.Seshat.Household
   alias Oneiroi.Seshat.Household.Contributions
@@ -135,7 +142,6 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Seshat.Household.Threads
   alias Oneiroi.Seshat.Household.Units
   alias Oneiroi.Seshat.HouseholdSheet
-  alias Oneiroi.Seshat.IdentityRebuild
   alias Oneiroi.Seshat.IndexWorker
   alias Oneiroi.Seshat.Journal.Journals
   alias Oneiroi.Seshat.Journal.Scenes
@@ -151,16 +157,10 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Seshat.Library.Theme
   alias Oneiroi.Seshat.Library.UserKinds
   alias Oneiroi.Seshat.Library.Versions
-  alias Oneiroi.Seshat.Lineage
   alias Oneiroi.Seshat.MemoryAnnotations
   alias Oneiroi.Seshat.MemoryReports
   alias Oneiroi.Seshat.MemoryReports.ReportMatches
   alias Oneiroi.Seshat.Provenance
-  alias Oneiroi.Seshat.Reasons
-  alias Oneiroi.Seshat.RebuildMark
-  alias Oneiroi.Seshat.RecordCiters
-  alias Oneiroi.Seshat.RecordTargets
-  alias Oneiroi.Seshat.RewriteMaps
   alias Oneiroi.Seshat.Search
   alias Oneiroi.Seshat.Sources.Books
   alias Oneiroi.Seshat.Sources.Digests
@@ -286,17 +286,17 @@ defmodule Oneiroi.Seshat do
        cast: &__MODULE__.cast_figures/1,
        default: "huginn_muninn",
        usage:
-         "which figures port implementation resolves a `figure/<key>` citation (`Oneiroi.Seshat.Figures`): huginn_muninn, the audits, in every build so far"},
+         "which figures port implementation resolves a `figure/<key>` citation (`Oneiroi.Seshat.Citations.Figures`): huginn_muninn, the audits, in every build so far"},
       {:correspondence, "SESHAT_CORRESPONDENCE",
        cast: &__MODULE__.cast_correspondence/1,
        default: "xenia",
        usage:
-         "which correspondence port reads a cited outside message or drafted reply (`Oneiroi.Seshat.Correspondence`, xenia#25, seshat#171): xenia, the only one; named as an atom because Xenia depends on this system"},
+         "which correspondence port reads a cited outside message or drafted reply (`Oneiroi.Seshat.Citations.Correspondence`, xenia#25, seshat#171): xenia, the only one; named as an atom because Xenia depends on this system"},
       {:code, "SESHAT_CODE",
        cast: &__MODULE__.cast_code/1,
        default: "brain",
        usage:
-         "which code port implementation reads a code citation's file (`Oneiroi.Seshat.Code`, seshat#147): brain, the pull requests' port (brain#71), the only repository access the house has"}
+         "which code port implementation reads a code citation's file (`Oneiroi.Seshat.Citations.Code`, seshat#147): brain, the pull requests' port (brain#71), the only repository access the house has"}
     ]
   end
 
@@ -1776,7 +1776,7 @@ defmodule Oneiroi.Seshat do
   Follows one citation for a reader (seshat#146, #147, #151, #152): its
   label, its notices (each `%{reason, words}`), where it opens now, and
   with `pinned: true` the bytes at its pin; or the reason it does not
-  resolve, in `Oneiroi.Seshat.Reasons`' words. `from: {resident_id,
+  resolve, in `Oneiroi.Seshat.Citations.Reasons`' words. `from: {resident_id,
   path}` names the citing document whose stored occurrence (its binding
   and moment) the follow reads by. The reader is a resident (`%{id,
   slug}`, her actor) or a witness's actor.

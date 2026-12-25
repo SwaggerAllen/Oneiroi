@@ -24,7 +24,7 @@ defmodule Oneiroi.Seshat.Events do
     # oracle's answer, kumbukumbu#87), or nil. Version 4 adds the
     # document's lineage (seshat#144) and `registers`, true when this
     # write gave the path a new lineage; nil on every earlier write,
-    # whose lineage `Oneiroi.Seshat.Lineages` mints from the stream.
+    # whose lineage `Oneiroi.Seshat.Citations.Lineages` mints from the stream.
     # Version 5 adds `source` (seshat#177, #178): what a copy by
     # reference was copied from, `%{citation, commit}` for a document or
     # code, `%{citation, render, digest}` for a record, never its words;

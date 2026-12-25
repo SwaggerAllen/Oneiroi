@@ -17,8 +17,8 @@ defmodule Oneiroi.SimaQian.CitationIdentityTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.IdentityRebuild
-  alias Oneiroi.Seshat.RewriteMaps
+  alias Oneiroi.Seshat.Citations.IdentityRebuild
+  alias Oneiroi.Seshat.Citations.RewriteMaps
   alias Oneiroi.SimaQian
   alias Oneiroi.SimaQian.Export
   alias Oneiroi.SimaQian.Git

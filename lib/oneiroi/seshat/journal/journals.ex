@@ -15,14 +15,14 @@ defmodule Oneiroi.Seshat.Journal.Journals do
   alias Oneiroi.Config
   alias Oneiroi.Ref
   alias Oneiroi.Scope
-  alias Oneiroi.Seshat.AtWrite
+  alias Oneiroi.Seshat.Citations.AtWrite
+  alias Oneiroi.Seshat.Citations.RecordCiters
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Journal
   alias Oneiroi.Seshat.Journal.JournalRouter, as: Router
   alias Oneiroi.Seshat.JournalCommands, as: Commands
   alias Oneiroi.Seshat.Library.RowsFiles
   alias Oneiroi.Seshat.MemoryAnnotations
-  alias Oneiroi.Seshat.RecordCiters
   alias Oneiroi.Seshat.Store
   alias Oneiroi.Sunna
 

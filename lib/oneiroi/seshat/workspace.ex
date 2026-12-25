@@ -36,6 +36,7 @@ defmodule Oneiroi.Seshat.Workspace do
       Oneiroi.Gaia,
       Oneiroi.Kumbukumbu,
       Oneiroi.Seshat,
+      Oneiroi.Seshat.Citations,
       Oneiroi.SimaQian
     ],
     exports: [

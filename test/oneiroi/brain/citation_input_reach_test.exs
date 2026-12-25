@@ -31,7 +31,7 @@ defmodule Oneiroi.Brain.CitationInputReachTest do
 
   defmodule NextRender do
     @moduledoc false
-    alias Oneiroi.Seshat.RecordRender
+    alias Oneiroi.Seshat.Citations.RecordRender
 
     def current("letter"), do: "letter/2"
     def runs?("letter/2"), do: true
@@ -382,7 +382,7 @@ defmodule Oneiroi.Brain.CitationInputReachTest do
       path = "writing/original.md"
       copy!(lily, path, cited)
       assert file(lily, path) =~ "source_render: letter/1"
-      Process.put(Seshat.RecordRender, NextRender)
+      Process.put(Seshat.Citations.RecordRender, NextRender)
       copy!(lily, "writing/later.md", cited)
       assert file(lily, "writing/later.md") =~ "source_render: letter/2"
       published = run(lily, "document_publish", %{path: path})

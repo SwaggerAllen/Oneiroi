@@ -21,17 +21,17 @@ defmodule Oneiroi.Seshat.Library.Documents do
   alias Oneiroi.Config
   alias Oneiroi.Gaia
   alias Oneiroi.Scope
-  alias Oneiroi.Seshat.AtWrite
   alias Oneiroi.Seshat.Citations
+  alias Oneiroi.Seshat.Citations.AtWrite
+  alias Oneiroi.Seshat.Citations.Occurrences
+  alias Oneiroi.Seshat.Citations.PathHistory
+  alias Oneiroi.Seshat.Citations.Reasons
+  alias Oneiroi.Seshat.Citations.Resolution
   alias Oneiroi.Seshat.Commands
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Library.Index
   alias Oneiroi.Seshat.Library.UserKinds
-  alias Oneiroi.Seshat.Occurrences
-  alias Oneiroi.Seshat.PathHistory
-  alias Oneiroi.Seshat.Reasons
-  alias Oneiroi.Seshat.Resolution
   alias Oneiroi.Seshat.Router
   alias Oneiroi.Seshat.Store
   alias Oneiroi.SimaQian.Repos

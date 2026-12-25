@@ -20,10 +20,10 @@ defmodule Oneiroi.Seshat.AtWriteTest do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Scope
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.AtWrite
-  alias Oneiroi.Seshat.Canonical
-  alias Oneiroi.Seshat.CitationMigration
-  alias Oneiroi.Seshat.IdentityRebuild
+  alias Oneiroi.Seshat.Citations.AtWrite
+  alias Oneiroi.Seshat.Citations.Canonical
+  alias Oneiroi.Seshat.Citations.CitationMigration
+  alias Oneiroi.Seshat.Citations.IdentityRebuild
   alias Oneiroi.Seshat.Sources.Externals
   alias Oneiroi.Seshat.Store
   alias Oneiroi.SimaQian

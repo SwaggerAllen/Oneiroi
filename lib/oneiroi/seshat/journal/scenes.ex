@@ -20,13 +20,13 @@ defmodule Oneiroi.Seshat.Journal.Scenes do
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Scope
-  alias Oneiroi.Seshat.AtWrite
+  alias Oneiroi.Seshat.Citations.AtWrite
+  alias Oneiroi.Seshat.Citations.RecordCiters
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Journal.Scene
   alias Oneiroi.Seshat.Journal.SceneRouter, as: Router
   alias Oneiroi.Seshat.Library.RowsFiles
   alias Oneiroi.Seshat.MemoryAnnotations
-  alias Oneiroi.Seshat.RecordCiters
   alias Oneiroi.Seshat.SceneCommands, as: Commands
   alias Oneiroi.Seshat.Store
   alias Oneiroi.SimaQian.Repos

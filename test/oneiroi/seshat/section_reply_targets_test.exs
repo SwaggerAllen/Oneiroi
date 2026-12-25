@@ -21,9 +21,9 @@ defmodule Oneiroi.Seshat.SectionReplyTargetsTest do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Provider.Fake, as: Provider
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.AtWrite
-  alias Oneiroi.Seshat.MigrationMark
-  alias Oneiroi.Seshat.RebuildMark
+  alias Oneiroi.Seshat.Citations.AtWrite
+  alias Oneiroi.Seshat.Citations.MigrationMark
+  alias Oneiroi.Seshat.Citations.RebuildMark
   alias Oneiroi.SimaQian
   alias Oneiroi.Xenia
 
