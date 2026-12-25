@@ -85,14 +85,14 @@ defmodule OneiroiWeb.ClassificationProposalTest do
     propose(ctx.conn, ctx.id, %{path: "design/note.md", domain: "recovery"})
 
     {:ok, _} =
-      Turn.run(ctx.id, ctx.turn.session_key, "Hello.", ctx.andrew, turn_ref: "t-1")
+      Turn.Run.run(ctx.id, ctx.turn.session_key, "Hello.", ctx.andrew, turn_ref: "t-1")
 
     told = given()
     assert told =~ "Your witness proposed"
     assert told =~ "Classify design/note.md as recovery (classification_answer)"
 
     {:ok, _} =
-      Turn.run(ctx.id, ctx.turn.session_key, "Again.", ctx.andrew, turn_ref: "t-2")
+      Turn.Run.run(ctx.id, ctx.turn.session_key, "Again.", ctx.andrew, turn_ref: "t-2")
 
     # Told once: the first turn's notice is history now, never told again.
 
@@ -106,7 +106,7 @@ defmodule OneiroiWeb.ClassificationProposalTest do
     propose(ctx.conn, ctx.id, %{path: "design/note.md", domain: "none"})
 
     {:ok, _} =
-      Turn.run(ctx.id, ctx.turn.session_key, "Now?", ctx.andrew, turn_ref: "t-3")
+      Turn.Run.run(ctx.id, ctx.turn.session_key, "Now?", ctx.andrew, turn_ref: "t-3")
 
     third = given()
     assert third =~ "Classify design/note.md as the common room"

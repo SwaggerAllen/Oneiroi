@@ -1,4 +1,4 @@
-defmodule Oneiroi.Brain.Tools.Args do
+defmodule Oneiroi.Brain.Toolkit.Args do
   @moduledoc """
   A tool call's arguments read the one way every tool reads them, and
   the prefix every answer to a call that did nothing starts with. Each
@@ -8,7 +8,7 @@ defmodule Oneiroi.Brain.Tools.Args do
   its own.
   """
 
-  alias Oneiroi.Brain.Tools.Page
+  alias Oneiroi.Brain.Toolkit.Page
 
   @not_done "Not done: "
 

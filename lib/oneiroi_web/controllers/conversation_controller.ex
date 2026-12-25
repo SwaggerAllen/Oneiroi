@@ -3,8 +3,6 @@ defmodule OneiroiWeb.ConversationController do
 
   alias Oneiroi.AgathosDaimon.Error, as: ResidentError
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.Tools.SurfaceKind
   alias Oneiroi.Gaia.Principal
   alias Oneiroi.Kumbukumbu
   alias OneiroiWeb.{ConversationJSON, Params, TraversalJSON}
@@ -365,7 +363,7 @@ defmodule OneiroiWeb.ConversationController do
   end
 
   defp opening_kind(id, key),
-    do: SurfaceKind.interactive(id, key)
+    do: Oneiroi.Brain.interactive_surface(id, key)
 
   defp run_turn(conn, id, key, text) do
     case Oneiroi.Brain.turn(id, key, text, actor(conn), surface_kind: opening_kind(id, key)) do
@@ -421,7 +419,7 @@ defmodule OneiroiWeb.ConversationController do
 
     selectors =
       for name <- names,
-          %{family: family, action: action} <- [Tools.previous_action(name)],
+          %{family: family, action: action} <- [Oneiroi.Brain.previous_tool_action(name)],
           do: %{name: name, family: family, action: action}
 
     json(

@@ -34,8 +34,6 @@ defmodule OneiroiWeb.MCPController do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain
   alias Oneiroi.Brain.SafeWord
-  alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.Tools.SurfaceKind
   alias Oneiroi.Kumbukumbu
 
   @protocol "2025-06-18"
@@ -118,13 +116,13 @@ defmodule OneiroiWeb.MCPController do
         {:error, -32_602, pinned_refused(kind, pinned)}
 
       nil ->
-        {:ok, Tools.mcp_listing(%{resident_id: adapter.resident_id, surface_kind: :unclassified})}
+        {:ok, Brain.mcp_listing(%{resident_id: adapter.resident_id, surface_kind: :unclassified})}
     end
   end
 
   defp listing(adapter, named, _pinned) do
     attribution = Kumbukumbu.attribute(adapter.resident_id, adapter.adapter, named)
-    {:ok, Tools.mcp_listing(turn_of(adapter, attribution))}
+    {:ok, Brain.mcp_listing(turn_of(adapter, attribution))}
   end
 
   # Her runner's turn (brain#155, #159, #172): the call lands on the
@@ -161,7 +159,8 @@ defmodule OneiroiWeb.MCPController do
           resident: Actor.new(:resident, adapter.resident_id)
         }
 
-        {output, updated} = Tools.execute(name, encoded, turn, uses: :record, call_id: call_id)
+        {output, updated} =
+          Brain.execute_tool(name, encoded, turn, uses: :record, call_id: call_id)
 
         :ok =
           Brain.runner_tool_called(adapter.resident_id, turn_ref, %{
@@ -169,7 +168,7 @@ defmodule OneiroiWeb.MCPController do
             content: "#{name}(#{encoded}) -> #{output}",
             sent_at: Clock.now(),
             actor: turn.resident,
-            surface_families: SurfaceKind.families_of(updated),
+            surface_families: Brain.surface_families(updated),
             # The call as it reached this endpoint (brain#227), `turn`
             # still in it, written out again from the parsed request,
             # with the id Claude Code names it by to pair it with what
@@ -244,7 +243,7 @@ defmodule OneiroiWeb.MCPController do
   defp refused(_turn, _name, _arguments, label) when is_binary(label), do: :ok
 
   defp refused(turn, name, arguments, nil),
-    do: Tools.refused_before_execute(turn, name, selector(arguments))
+    do: Brain.refused_before_execute(turn, name, selector(arguments))
 
   # Only the dispatcher's selector, and none from arguments that are not
   # an object.
@@ -255,11 +254,11 @@ defmodule OneiroiWeb.MCPController do
     do: {:ok, %{content: [%{type: "text", text: SafeWord.refusal(label)}], isError: true}}
 
   defp dropped_label(name, encoded) do
-    if SafeWord.in?(encoded), do: Tools.call_label(name, encoded)
+    if SafeWord.in?(encoded), do: Brain.tool_call_label(name, encoded)
   end
 
   defp execute(name, encoded, turn, attribution, named, arguments) do
-    action = Tools.action_spec(name, encoded)
+    action = Brain.tool_action_spec(name, encoded)
 
     text =
       if match?(%{needs_turn: true}, action) and turn.turn_ref == nil do
@@ -267,9 +266,10 @@ defmodule OneiroiWeb.MCPController do
         "No turn is open: report turn-start first, then call this."
       else
         # What the call did with retrieval's targets is recorded against
-        # the turn it landed on (`Oneiroi.Brain.Tools.Uses`), read off the tool's
+        # the turn it landed on (`Oneiroi.Brain.Toolkit.Uses`), read off the tool's
         # own answer before the note on where it landed is added.
-        {output, _turn} = Tools.execute(name, encoded, turn, uses: :record, call_id: turn.call_id)
+        {output, _turn} =
+          Brain.execute_tool(name, encoded, turn, uses: :record, call_id: turn.call_id)
 
         output <>
           fallback_note(
@@ -335,7 +335,7 @@ defmodule OneiroiWeb.MCPController do
       surface_kind:
         if(coder,
           do: :runner,
-          else: SurfaceKind.normalize(Map.get(attribution, :surface_kind))
+          else: Brain.normalize_surface_kind(Map.get(attribution, :surface_kind))
         ),
       session_key: attribution.session_key,
       turn_ref: attribution.turn_ref,

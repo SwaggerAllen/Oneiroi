@@ -1,7 +1,7 @@
 defmodule Oneiroi.Brain.Turn.Preview do
   @moduledoc """
   What the resident will see next (brain#41): the witness's preview of
-  the next turn of a conversation, from `Oneiroi.Brain.Turn.dry_run/5`,
+  the next turn of a conversation, from `Oneiroi.Brain.Turn.Run.dry_run/5`,
   the turn's own preparation and assembly with nothing after it.
 
   This module decides one thing, what of each section's words the
@@ -19,7 +19,7 @@ defmodule Oneiroi.Brain.Turn.Preview do
   """
 
   alias Oneiroi.Brain.Error
-  alias Oneiroi.Brain.Turn
+  alias Oneiroi.Brain.Turn.Run
 
   @typedoc "One section of the preview, as the witness's client renders it."
   @type entry :: %{
@@ -44,7 +44,7 @@ defmodule Oneiroi.Brain.Turn.Preview do
   def preview(resident_id, session_key, text, actor, opts \\ []) do
     case Oneiroi.AgathosDaimon.fetch(resident_id) do
       {:ok, row} ->
-        run = Turn.dry_run(row, resident_id, session_key, text, actor, opts)
+        run = Run.dry_run(row, resident_id, session_key, text, actor, opts)
         withholds? = Oneiroi.AgathosDaimon.contract(resident_id).preview_withholds_words
 
         {:ok,

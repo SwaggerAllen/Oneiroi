@@ -11,9 +11,9 @@ defmodule Mix.Tasks.Oneiroi.Dev.Seed do
   in-memory one, which answers each message by repeating it, at no cost.
   """
   use Mix.Task
-  use Boundary, classify_to: Oneiroi.Application
+  use Boundary, classify_to: Oneiroi.Brain
 
-  alias Oneiroi.Brain.Turn.DevSeed
+  alias Oneiroi.Brain.Turn
 
   @email "dev@oneiroi.local"
   @password "oneiroi-dev-password"
@@ -31,7 +31,7 @@ defmodule Mix.Tasks.Oneiroi.Dev.Seed do
     unless String.ends_with?(database, "_dev"),
       do: Mix.raise("dev.seed refuses the database #{inspect(database)}: only a *_dev one")
 
-    case DevSeed.run(@email, @password) do
+    case Turn.dev_seed(@email, @password) do
       {:ok, id} -> Mix.shell().info("seeded: #{@email} / #{@password}, resident Wren (#{id})")
       :exists -> Mix.shell().info("already seeded: #{@email} / #{@password}")
     end

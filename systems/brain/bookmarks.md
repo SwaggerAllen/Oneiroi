@@ -121,4 +121,4 @@ Her bookmarks and their revisions, her positions, disputes, predictions and tria
 
 ## Depends on
 
-Boundary deps, as `lib/oneiroi/brain/bookmarks.ex` declares them: brain, brain/tools, agathos-daimon, ethos, eunomia, gaia, huginn-muninn, kumbukumbu, nisaba, seshat, sima-qian, sunna, xenia.
+Boundary deps, as `lib/oneiroi/brain/bookmarks.ex` declares them: brain/error, brain/toolkit, brain/tools, agathos-daimon, ethos, eunomia, gaia, huginn-muninn, kumbukumbu, nisaba, seshat, sima-qian, sunna, xenia.

@@ -45,7 +45,7 @@ defmodule Oneiroi.Seshat.Citations.AtWrite do
   canonical, `%{from, to}`, and each citation that resolved with a
   notice, `%{from, to, notice}` (a section number several headings
   carry, seshat#171), `to` the string as stored. The write tools show
-  both (`Oneiroi.Brain.Tools.Common.stored/1`).
+  both (`Oneiroi.Brain.Toolkit.Common.stored/1`).
   """
   @type rewrite :: %{
           required(:from) => String.t(),

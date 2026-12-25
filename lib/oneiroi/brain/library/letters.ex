@@ -6,16 +6,14 @@ defmodule Oneiroi.Brain.Library.Letters do
 
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.Bookmarks.LabelPropagation
-  alias Oneiroi.Brain.Tools.Delivery
-  alias Oneiroi.Brain.Tools.ReadAccess
-  alias Oneiroi.Brain.Tools.Spec
-  alias Oneiroi.Brain.Tools.Uses
+  alias Oneiroi.Brain.Bookmarks
+  alias Oneiroi.Brain.Toolkit
+  alias Oneiroi.Brain.Toolkit.Spec
+
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
 
-  import Oneiroi.Brain.Tools.Args
-  import Oneiroi.Brain.Tools.Common
+  import Oneiroi.Brain.Toolkit
 
   @doc "The specs of its tools (brain#136)."
   @spec specs() :: [Spec.t()]
@@ -160,7 +158,7 @@ defmodule Oneiroi.Brain.Library.Letters do
             )
 
         read_letters(turn, letters)
-        Delivery.join(Enum.map(letters, &letter_whole/1), "\n\n")
+        Toolkit.delivery_join(Enum.map(letters, &letter_whole/1), "\n\n")
     end
   end
 
@@ -183,7 +181,7 @@ defmodule Oneiroi.Brain.Library.Letters do
         # it (kumbukumbu#134), by her own dyad's labels (kumbukumbu#133).
         read_letters(turn, [letter])
 
-        Delivery.join([
+        Toolkit.delivery_join([
           letter_whole(letter),
           case Oneiroi.Seshat.memory_annotations(
                  turn.resident_id,
@@ -203,7 +201,7 @@ defmodule Oneiroi.Brain.Library.Letters do
   def call("letter_list", _args, turn) do
     case authorized(turn, Kumbukumbu.letters(turn.resident_id)) do
       [] -> "No house letters yet."
-      letters -> Delivery.listed(letters, "letter", &letter_line/1)
+      letters -> Toolkit.delivery_listed(letters, "letter", &letter_line/1)
     end
   end
 
@@ -212,7 +210,7 @@ defmodule Oneiroi.Brain.Library.Letters do
            turn.resident_id,
            args["text"],
            turn.resident,
-           LabelPropagation.labelled(turn, args["text"])
+           Bookmarks.labelled(turn, args["text"])
          ) do
       {:ok, n} -> "Letter ##{n} written to your next self."
       other -> other
@@ -230,9 +228,9 @@ defmodule Oneiroi.Brain.Library.Letters do
             do: "delivered to #{l.delivered_to} on #{local_day(l.delivered_at)}",
             else: "not yet delivered"
 
-        Delivery.join([
+        Toolkit.delivery_join([
           "## Letter #{l.number} (#{local_day(l.written_at)}, under #{l.model || "an unrecorded model"}; #{delivery})\n",
-          Delivery.unit(l.text, "self_letter/#{l.number}", :read, %{
+          Toolkit.delivery_unit(l.text, "self_letter/#{l.number}", :read, %{
             delivered_at: l.delivered_at,
             written_at: l.written_at
           })
@@ -254,7 +252,10 @@ defmodule Oneiroi.Brain.Library.Letters do
           ]
       end
 
-    Delivery.join(if(lines == [], do: ["No letters written."], else: lines) ++ reads, "\n")
+    Toolkit.delivery_join(
+      if(lines == [], do: ["No letters written."], else: lines) ++ reads,
+      "\n"
+    )
   end
 
   @doc "A trial's answer to one of its writes: as on success, with nothing run (`Oneiroi.Brain.Tools.trial/3`)."
@@ -272,7 +273,7 @@ defmodule Oneiroi.Brain.Library.Letters do
 
     # Her own deliberate read in her dyad is whole (janus#152 fails
     # closed for ambient use only).
-    if ReadAccess.dyad?(turn),
+    if Toolkit.read_access_dyad?(turn),
       do: letters,
       else: admitted_self(turn, Kumbukumbu.with_derived(id, "self_letter", letters, & &1.number))
   end
@@ -307,7 +308,7 @@ defmodule Oneiroi.Brain.Library.Letters do
   def authorized(_turn, [], _deliberate), do: []
 
   def authorized(turn, letters, true) do
-    if ReadAccess.dyad?(turn) do
+    if Toolkit.read_access_dyad?(turn) do
       id = turn.resident_id
 
       Enum.filter(
@@ -351,7 +352,7 @@ defmodule Oneiroi.Brain.Library.Letters do
   defp permitted?(_turn, letter), do: not letter.sealed
 
   defp letter_labels(turn, text) do
-    case LabelPropagation.labelled(turn, text) do
+    case Bookmarks.labelled(turn, text) do
       %{turn_ref: ref, labels: labels} -> %{turn_ref: ref, labels: labels}
       nil -> %{}
     end
@@ -432,10 +433,10 @@ defmodule Oneiroi.Brain.Library.Letters do
 
     # Answered in its thread, not as a new one (the witness, 2026-11-03:
     # every answer had started a thread of its own).
-    Delivery.join([
+    Toolkit.delivery_join([
       letter_head(l),
       ":\n",
-      Delivery.unit(l.text, "letter/#{l.number}", :read, %{
+      Toolkit.delivery_unit(l.text, "letter/#{l.number}", :read, %{
         sent_at: l.sent_at,
         in_reply_to: Map.get(l, :in_reply_to)
       }),
@@ -502,7 +503,7 @@ defmodule Oneiroi.Brain.Library.Letters do
          # A work run's letter to her chat is held as it is sent
          # (sunna#168); any other is no hold.
          :ok <- Oneiroi.Sunna.hold_work_letter(turn.resident_id, n) do
-      Uses.output(
+      Toolkit.uses_output(
         turn,
         "letter",
         to_string(n),
@@ -563,7 +564,7 @@ defmodule Oneiroi.Brain.Library.Letters do
         text(refused)
 
       {:ok, %{number: n, from: from}} ->
-        Uses.output(
+        Toolkit.uses_output(
           turn,
           "letter",
           to_string(n),
@@ -598,7 +599,7 @@ defmodule Oneiroi.Brain.Library.Letters do
              ),
              turn.resident
            ) do
-      Uses.output(
+      Toolkit.uses_output(
         turn,
         "letter",
         to_string(n),
@@ -637,7 +638,7 @@ defmodule Oneiroi.Brain.Library.Letters do
 
       case Kumbukumbu.send_sibling_letter(me, turn.session_key, sibling, attrs, turn.resident) do
         {:ok, %{number: n, copy: copy}} ->
-          Uses.output(
+          Toolkit.uses_output(
             turn,
             "letter",
             to_string(copy),
@@ -658,5 +659,5 @@ defmodule Oneiroi.Brain.Library.Letters do
   defp qualified(name, number), do: "#{String.downcase(name)}##{number}"
 
   defp spec(name, description, params, required, rules),
-    do: Spec.new(name, description, params, required, rules)
+    do: Toolkit.spec_new(name, description, params, required, rules)
 end

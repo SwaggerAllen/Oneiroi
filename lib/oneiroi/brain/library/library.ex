@@ -5,23 +5,20 @@ defmodule Oneiroi.Brain.Library.Library do
   (seshat).
   """
 
-  alias Oneiroi.Brain.Bookmarks.Nouns
+  alias Oneiroi.Brain.Bookmarks
   alias Oneiroi.Brain.Library.DayPage
   alias Oneiroi.Brain.Library.Letters
-  alias Oneiroi.Brain.Tools.Delivery
-  alias Oneiroi.Brain.Tools.Page
-  alias Oneiroi.Brain.Tools.ReachCapture
-  alias Oneiroi.Brain.Tools.ReadAccess
-  alias Oneiroi.Brain.Tools.Spec
-  alias Oneiroi.Brain.Tools.Uses
+  alias Oneiroi.Brain.Toolkit
+  alias Oneiroi.Brain.Toolkit.Delivery
+  alias Oneiroi.Brain.Toolkit.Spec
+
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.Citations
   alias Oneiroi.Seshat.Library.Documents
 
-  import Oneiroi.Brain.Tools.Args
-  import Oneiroi.Brain.Tools.Common
+  import Oneiroi.Brain.Toolkit
 
   @turn_ref ~r/(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{16}(?![A-Za-z0-9_-])/
 
@@ -214,7 +211,7 @@ defmodule Oneiroi.Brain.Library.Library do
 
   defp read_as(:approximate, true, lines),
     do:
-      Delivery.join(
+      Toolkit.delivery_join(
         [
           "Approximate, as asked: the nearest the chunk index found, which may miss a nearer one. Leave approximate out for the exact search.\n",
           lines
@@ -224,7 +221,7 @@ defmodule Oneiroi.Brain.Library.Library do
 
   defp read_as(:approximate, false, lines),
     do:
-      Delivery.join(
+      Toolkit.delivery_join(
         [
           "Approximate: the exact search ran past its time limit, so these are the nearest the chunk index found, which may miss a nearer one.\n",
           lines
@@ -332,12 +329,12 @@ defmodule Oneiroi.Brain.Library.Library do
     nouns =
       if String.trim(query) == "",
         do: "",
-        else: Nouns.search(turn, query, "No matching nouns.")
+        else: Bookmarks.noun_search(turn, query, "No matching nouns.")
 
     case Seshat.search(turn.resident_id, query, actor, purpose, turn, approximate: asked?) do
       {:ok, [], _read} ->
         if is_binary(nouns),
-          do: ReachCapture.answer("Nothing in the library is near that.", []),
+          do: Toolkit.reach_capture_answer("Nothing in the library is near that.", []),
           else: nouns
 
       # The path in the brackets alone, exactly as library_read takes it;
@@ -347,7 +344,7 @@ defmodule Oneiroi.Brain.Library.Library do
       {:ok, hits, read} ->
         lines = hit_lines(turn, Enum.reject(hits, &String.starts_with?(&1.path, "portraits/")))
         lines = read_as(read, asked?, lines)
-        if is_binary(nouns), do: lines, else: Delivery.join([lines, nouns], "\n")
+        if is_binary(nouns), do: lines, else: Toolkit.delivery_join([lines, nouns], "\n")
 
       {:error, %{kind: kind}} when is_map_key(@search_refusals, kind) ->
         "Not searched: " <> Map.fetch!(@search_refusals, kind)
@@ -361,14 +358,14 @@ defmodule Oneiroi.Brain.Library.Library do
   # (`Seshat.read/2` is `document/2`'s read by the name a hit or a
   # citation gives), paged under BRAIN_LIBRARY_READ_CHARS (brain#43).
   def call("library_read", %{"path" => "noun/" <> _ = ref}, turn),
-    do: Nouns.call("noun_read", %{"noun" => ref}, turn)
+    do: Bookmarks.noun_call("noun_read", %{"noun" => ref}, turn)
 
   def call("library_read", args, turn) do
     asked = to_string(args["path"] || "")
 
-    case Nouns.reference(asked, turn) do
+    case Bookmarks.noun_reference(asked, turn) do
       nil -> ordinary_read(asked, args, turn)
-      ref -> Nouns.call("noun_read", %{"noun" => ref}, turn)
+      ref -> Bookmarks.noun_call("noun_read", %{"noun" => ref}, turn)
     end
   end
 
@@ -421,7 +418,7 @@ defmodule Oneiroi.Brain.Library.Library do
   def call("library_cited_by", args, turn) do
     case Seshat.cited_by(turn.resident_id, to_string(args["target"] || ""), marks(turn)) do
       [] ->
-        ReachCapture.answer("Nothing cites that.", [])
+        Toolkit.reach_capture_answer("Nothing cites that.", [])
 
       refs ->
         {turns, rest} = Enum.split_with(refs, &is_binary(&1[:turn]))
@@ -434,7 +431,7 @@ defmodule Oneiroi.Brain.Library.Library do
            apart("Its turns, cited:", turns, turn) ++
            apart("Its steps and questions, cited:", parts, turn) ++
            apart("Its replies, cited:", replies, turn))
-        |> ReachCapture.fragments()
+        |> Toolkit.reach_capture_fragments()
     end
   end
 
@@ -483,12 +480,15 @@ defmodule Oneiroi.Brain.Library.Library do
       _writing ->
         case writing_review(turn, slug) do
           {:ok, review} ->
-            body = Delivery.unit(review.content, "writing/#{slug}", :read)
+            body = Toolkit.delivery_unit(review.content, "writing/#{slug}", :read)
 
             answer =
-              Delivery.join([body, String.replace_prefix(review.rendered, review.content, "")])
+              Toolkit.delivery_join([
+                body,
+                String.replace_prefix(review.rendered, review.content, "")
+              ])
 
-            ReachCapture.answer(answer, [ReachCapture.record("writing", slug)])
+            Toolkit.reach_capture_answer(answer, [Toolkit.reach_capture_record("writing", slug)])
 
           {:error, %Seshat.Error{kind: kind}} = refused
           when kind in [:seshat_no_such_document, :seshat_path_invalid] ->
@@ -576,7 +576,7 @@ defmodule Oneiroi.Brain.Library.Library do
 
   # Her answer to the citation migration, as the call and a trial say it.
   defp writing_review(turn, slug) do
-    if ReadAccess.allowed?(turn, "writing/#{slug}", true),
+    if Toolkit.read_access_allowed?(turn, "writing/#{slug}", true),
       do: Seshat.review(turn.resident_id, "writing/#{slug}.md", marks(turn)),
       else: not_done() <> "no writing by that name."
   end
@@ -817,7 +817,8 @@ defmodule Oneiroi.Brain.Library.Library do
 
   defp reach_citer(%{from_path: path}, slug),
     do:
-      ReachCapture.document(path) || ReachCapture.citation(path, slug) || ReachCapture.local(path)
+      Toolkit.reach_capture_document(path) || Toolkit.reach_capture_citation(path, slug) ||
+        Toolkit.reach_capture_local(path)
 
   defp citer_line(r, turn) do
     where = if r[:scope], do: "#{r.scope}: #{r.from_path}", else: r.from_path
@@ -839,7 +840,7 @@ defmodule Oneiroi.Brain.Library.Library do
     [
       {"#{where} cites ", where, [reach_citer(r, slug)]},
       {r.target <> suffix, r.target,
-       [ReachCapture.citation(r.target, slug, resolves: r.resolved != false)]}
+       [Toolkit.reach_capture_citation(r.target, slug, resolves: r.resolved != false)]}
     ]
   end
 
@@ -987,10 +988,10 @@ defmodule Oneiroi.Brain.Library.Library do
   defp page(read, from) do
     total = String.length(read.content)
 
-    if Page.past_end?(from, total) do
-      {:past_end, Page.past_end(from, "chapter #{read.unit} (#{read.path})", total)}
+    if Toolkit.page_past_end?(from, total) do
+      {:past_end, Toolkit.page_past_end(from, "chapter #{read.unit} (#{read.path})", total)}
     else
-      own = Page.size(Config.fetch!(:brain, :library_read_chars))
+      own = Toolkit.page_size(Config.fetch!(:brain, :library_read_chars))
       room = Config.fetch!(:brain, :tool_result_chars) - frame_size(read, total)
       chunk = String.slice(read.content, from, max(min(own, room), 1))
       size = String.length(chunk)
@@ -1018,12 +1019,12 @@ defmodule Oneiroi.Brain.Library.Library do
       |> Enum.map(&marked_line(Map.put(read, :marked, &1)))
       |> Enum.max_by(&String.length/1)
 
-    String.length(Delivery.text(frame(read, p, marked, total))) +
+    String.length(Toolkit.delivery_text(frame(read, p, marked, total))) +
       String.length(Integer.to_string(total))
   end
 
   defp chapter_page(%{page: p} = r) do
-    frame(r, p, marked_line(r), Page.next_from(p.from, p.size, p.total))
+    frame(r, p, marked_line(r), Toolkit.page_next_from(p.from, p.size, p.total))
   end
 
   # The page (brain#165): the read contract's header line, the chapter's
@@ -1034,14 +1035,14 @@ defmodule Oneiroi.Brain.Library.Library do
     page = contract(r, p, next)
     title = unit_title(r.book, r.unit)
 
-    Delivery.join([
-      Page.header(page),
+    Toolkit.delivery_join([
+      Toolkit.page_header(page),
       "\n",
-      Delivery.unit(p.text, document_target(%{kind: "books", path: r.path}), :read, %{
+      Toolkit.delivery_unit(p.text, document_target(%{kind: "books", path: r.path}), :read, %{
         from: p.from
       }),
       "\n\n#{book_head(r.book)} Chapter #{r.unit}, #{title} (#{r.path}), characters #{p.from} to #{p.from + p.size} of #{p.total}. #{marked}",
-      Page.cut(page)
+      Toolkit.page_cut(page)
     ])
   end
 
@@ -1101,24 +1102,26 @@ defmodule Oneiroi.Brain.Library.Library do
   defp hit_lines(turn, hits) do
     case for(hit <- hits, body = hit_body(turn, hit), do: {hit, hit_line(hit, body)}) do
       [] ->
-        ReachCapture.answer("Nothing in the library is near that.", [])
+        Toolkit.reach_capture_answer("Nothing in the library is near that.", [])
 
       lines ->
         lines
         |> Enum.map(&hit_fragment/1)
         |> Enum.intersperse({"\n", "", []})
-        |> ReachCapture.fragments()
+        |> Toolkit.reach_capture_fragments()
 
-        Delivery.join(Enum.map(lines, &elem(&1, 1)), "\n")
+        Toolkit.delivery_join(Enum.map(lines, &elem(&1, 1)), "\n")
     end
   end
 
   defp hit_fragment({hit, line}) do
-    record = ReachCapture.document(hit.path)
-    reports = if hit[:filing], do: [Uses.report(hit.filing, hit.path, "returned")], else: []
+    record = Toolkit.reach_capture_document(hit.path)
 
-    {Delivery.text(line), "[#{hit.path}]",
-     [ReachCapture.report(record, hit_target(hit), reports)]}
+    reports =
+      if hit[:filing], do: [Toolkit.uses_report(hit.filing, hit.path, "returned")], else: []
+
+    {Toolkit.delivery_text(line), "[#{hit.path}]",
+     [Toolkit.reach_capture_report(record, hit_target(hit), reports)]}
   end
 
   defp hit_target(%{row_target: target}) when is_binary(target), do: target
@@ -1126,7 +1129,7 @@ defmodule Oneiroi.Brain.Library.Library do
 
   defp hit_line(hit, body) do
     prefix = "[#{hit.path}] passage from #{hit.title}#{imported(hit, " (", ")")}: "
-    Delivery.join([prefix, body])
+    Toolkit.delivery_join([prefix, body])
   end
 
   defp hit_body(turn, %{kind: kind} = hit) when kind in ~w(journal scenes) do
@@ -1141,15 +1144,15 @@ defmodule Oneiroi.Brain.Library.Library do
   defp hit_body(turn, hit) do
     target = document_target(hit)
 
-    if ReadAccess.allowed?(turn, target),
-      do: Delivery.unit(hit.text, target, :hit, %{passage: hit.ordinal})
+    if Toolkit.read_access_allowed?(turn, target),
+      do: Toolkit.delivery_unit(hit.text, target, :hit, %{passage: hit.ordinal})
   end
 
   # A supplemental passage has no stored chunk ordinal. Its owner row
   # must still be present in the current, authorized day.
   defp day_hit(day, %{row_target: target} = hit) when is_binary(target) do
     if Enum.any?(day.spans, fn {_, _, t, _, _} -> t == target end),
-      do: Delivery.unit(hit.text, target, :hit, %{passage: hit.ordinal})
+      do: Toolkit.delivery_unit(hit.text, target, :hit, %{passage: hit.ordinal})
   end
 
   defp day_hit(day, hit), do: DayPage.passage(day, hit.ordinal, hit.text)
@@ -1170,8 +1173,8 @@ defmodule Oneiroi.Brain.Library.Library do
         not_done() <>
           "#{row.path} is not a text file (the library reads .md, .markdown and .txt as text)."
 
-      Page.past_end?(from, total) ->
-        Page.past_end(from, row.path, total)
+      Toolkit.page_past_end?(from, total) ->
+        Toolkit.page_past_end(from, row.path, total)
 
       true ->
         {_, size} = page_cut(content, from, total)
@@ -1180,18 +1183,18 @@ defmodule Oneiroi.Brain.Library.Library do
           tool: "library_read",
           path: row.path,
           from: from,
-          next: Page.next_from(from, size, total),
+          next: Toolkit.page_next_from(from, size, total),
           total: total,
           call: [{"path", if(name in ["", nil], do: row.path, else: name)}]
         }
 
-        Delivery.join([
-          Page.header(page),
+        Toolkit.delivery_join([
+          Toolkit.page_header(page),
           "\n",
           page_header(row, content, from, from + size, total),
           "\n",
-          Delivery.slice(answer, from, size),
-          Page.cut(page)
+          Toolkit.delivery_slice(answer, from, size),
+          Toolkit.page_cut(page)
         ])
     end
   end
@@ -1199,7 +1202,9 @@ defmodule Oneiroi.Brain.Library.Library do
   # A page's words: from `from`, under the bound, ending at a line's end
   # when one falls in its second half.
   defp page_cut(content, from, total) do
-    chunk = String.slice(content, from, Page.size(Config.fetch!(:brain, :library_read_chars)))
+    chunk =
+      String.slice(content, from, Toolkit.page_size(Config.fetch!(:brain, :library_read_chars)))
+
     size = String.length(chunk)
     {chunk, if(from + size >= total, do: size, else: line_end(chunk, size))}
   end
@@ -1291,7 +1296,7 @@ defmodule Oneiroi.Brain.Library.Library do
   defp unreadable(e), do: text({:error, e})
 
   defp spec(name, description, params, required, rules),
-    do: Spec.new(name, description, params, required, rules)
+    do: Toolkit.spec_new(name, description, params, required, rules)
 
   # ---- the targets apsu#70 added ----
 
@@ -1343,9 +1348,13 @@ defmodule Oneiroi.Brain.Library.Library do
       mark_read(turn, f.opens)
       answer = followed_answer(turn, f.opens, text, asked)
 
-      ReachCapture.answer(
-        Delivery.join([answer, followed_notices(asked, f.notices), respelled_line(f.opens)]),
-        [ReachCapture.citation(asked, Map.get(turn, :slug), pinned: opts[:pinned])]
+      Toolkit.reach_capture_answer(
+        Toolkit.delivery_join([
+          answer,
+          followed_notices(asked, f.notices),
+          respelled_line(f.opens)
+        ]),
+        [Toolkit.reach_capture_citation(asked, Map.get(turn, :slug), pinned: opts[:pinned])]
       )
     else
       {:past_end, refused} -> refused
@@ -1356,17 +1365,18 @@ defmodule Oneiroi.Brain.Library.Library do
 
   defp followed_answer(_turn, %{kind: kind, ref: ref, labels: labels}, text, asked)
        when kind in ~w(journal scenes),
-       do: Delivery.unit(text, "#{kind}/#{ref}", :read, %{labels: labels, requested: asked})
+       do:
+         Toolkit.delivery_unit(text, "#{kind}/#{ref}", :read, %{labels: labels, requested: asked})
 
   defp followed_answer(turn, %{kind: kind, number: n, scope: scope}, text, asked)
        when kind in ~w(letter self_letter message reply_draft) do
     if scope == (Map.get(turn, :slug) || own_slug(turn)),
-      do: Delivery.unit(text, "#{kind}/#{n}", :read, %{requested: asked}),
+      do: Toolkit.delivery_unit(text, "#{kind}/#{n}", :read, %{requested: asked}),
       else: text
   end
 
   defp followed_answer(_turn, %{kind: kind, ref: ref}, text, asked) when kind in @numbered,
-    do: Delivery.unit(text, "#{kind}/#{ref}", :read, %{requested: asked})
+    do: Toolkit.delivery_unit(text, "#{kind}/#{ref}", :read, %{requested: asked})
 
   defp followed_answer(_, _, text, _), do: text
 
@@ -1384,7 +1394,7 @@ defmodule Oneiroi.Brain.Library.Library do
           else: {:unresolved, not_done() <> "Record unavailable."}
 
       {:ok, %{opens: %{kind: kind, ref: ref}} = f} when kind in @numbered ->
-        if ReadAccess.allowed?(turn, "#{kind}/#{ref}", true),
+        if Toolkit.read_access_allowed?(turn, "#{kind}/#{ref}", true),
           do: {:ok, f},
           else: {:unresolved, not_done() <> "Record unavailable."}
 
@@ -1412,7 +1422,7 @@ defmodule Oneiroi.Brain.Library.Library do
   defp authorize_row(turn, f, labels) do
     row = %{citation: f.opens.ref, labels: labels}
 
-    case ReadAccess.admit(turn, [row]) do
+    case Toolkit.read_access_admit(turn, [row]) do
       [] -> {:unresolved, not_done() <> "Record unavailable."}
       [_] -> {:ok, f}
     end
@@ -1425,8 +1435,8 @@ defmodule Oneiroi.Brain.Library.Library do
     content = to_string(f.content)
     total = String.length(content)
 
-    if Page.past_end?(from, total) do
-      {:past_end, Page.past_end(from, String.trim(asked), total)}
+    if Toolkit.page_past_end?(from, total) do
+      {:past_end, Toolkit.page_past_end(from, String.trim(asked), total)}
     else
       {chunk, size} = page_cut(content, from, total)
       words = String.slice(chunk, 0, size)
@@ -1435,14 +1445,16 @@ defmodule Oneiroi.Brain.Library.Library do
         tool: "library_read",
         path: String.trim(asked),
         from: from,
-        next: Page.next_from(from, size, total),
+        next: Toolkit.page_next_from(from, size, total),
         total: total,
         call:
           [{"path", String.trim(asked)}] ++
             if(args["pinned"] == true, do: [{"pinned", true}], else: [])
       }
 
-      {:ok, Page.header(page) <> "\n" <> f.label <> "\n\n" <> words <> Page.cut(page), words}
+      {:ok,
+       Toolkit.page_header(page) <> "\n" <> f.label <> "\n\n" <> words <> Toolkit.page_cut(page),
+       words}
     end
   end
 
@@ -1585,7 +1597,7 @@ defmodule Oneiroi.Brain.Library.Library do
     # A portrait is read claim by claim (kumbukumbu#89): each claim its
     # own labels, and the claims an audience may not hear withheld in
     # place, so the whole file's admission does not decide it.
-    if portrait?(row.path) or ReadAccess.allowed?(turn, identity, true) do
+    if portrait?(row.path) or Toolkit.read_access_allowed?(turn, identity, true) do
       words = read_file(turn, row.path, raw)
 
       # The file read above already joined the ledger by the labels its
@@ -1608,7 +1620,7 @@ defmodule Oneiroi.Brain.Library.Library do
           :ok
       end
 
-      Delivery.unit(words, document_target(row), :read, %{
+      Toolkit.delivery_unit(words, document_target(row), :read, %{
         requested: asked,
         path: row.path,
         pin: read[:pinned],
@@ -1629,7 +1641,7 @@ defmodule Oneiroi.Brain.Library.Library do
       shown(turn, row.path, raw, answer.text, from)
 
       result =
-        Delivery.join([
+        Toolkit.delivery_join([
           library_page(row, answer, from, name),
           annotated(turn, row) <>
             pinned_line(read[:pinned]) <>
@@ -1644,11 +1656,11 @@ defmodule Oneiroi.Brain.Library.Library do
         ])
 
       records =
-        if Page.past_end?(from, String.length(answer.text)),
+        if Toolkit.page_past_end?(from, String.length(answer.text)),
           do: [],
-          else: [ReachCapture.document(row.path, pinned: not is_nil(read[:pinned]))]
+          else: [Toolkit.reach_capture_document(row.path, pinned: not is_nil(read[:pinned]))]
 
-      ReachCapture.answer(result, records)
+      Toolkit.reach_capture_answer(result, records)
     else
       nil ->
         not_done() <> "Record unavailable."

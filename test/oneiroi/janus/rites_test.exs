@@ -18,8 +18,8 @@ defmodule Oneiroi.Janus.RitesTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.Toolkit.Structure
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.Tools.Structure
   alias Oneiroi.Fixtures
   alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus

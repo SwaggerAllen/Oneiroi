@@ -103,12 +103,6 @@ the pinned bookmark lines)". First contact is "the first captured turn
 in a session that is not a regression session" (spec §6.2) and the turn
 is where a capture is known to have landed.
 
-## brain#14
-Spec §6.2: "every authored field offers 'write it with me' (a draft
-from a prompt, billed under the `drafting` purpose)". Returned rather
-than written so the origin on the seed is the witness's statement, not
-the model's.
-
 ## brain#15
 Spec §6.4: "as an honestly told model change after" first contact;
 spec §5: the notice lands in the transcript, where both parties read

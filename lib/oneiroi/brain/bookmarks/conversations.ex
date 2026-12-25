@@ -6,20 +6,15 @@ defmodule Oneiroi.Brain.Bookmarks.Conversations do
   """
 
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.Tools.Cut
-  alias Oneiroi.Brain.Tools.Delivery
-  alias Oneiroi.Brain.Tools.Page
-  alias Oneiroi.Brain.Tools.ReachCapture
-  alias Oneiroi.Brain.Tools.ReadAccess
-  alias Oneiroi.Brain.Tools.Spec
-  alias Oneiroi.Brain.Tools.ToolCallView
-  alias Oneiroi.Brain.Tools.Uses
+  alias Oneiroi.Brain.Toolkit
+  alias Oneiroi.Brain.Toolkit.Spec
+  alias Oneiroi.Brain.Tools
+
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
 
-  import Oneiroi.Brain.Tools.Args
-  import Oneiroi.Brain.Tools.Common
+  import Oneiroi.Brain.Toolkit
 
   @zone_key {:brain_tools, :zone}
 
@@ -113,7 +108,7 @@ defmodule Oneiroi.Brain.Bookmarks.Conversations do
           |> Map.put(:meaning, meaning_opts(args, opts, page))
           |> transcript_search_text(q, by, phrase, text)
 
-        ReachCapture.answer(
+        Toolkit.reach_capture_answer(
           searched(args, q, page, body, more or nearer?),
           Enum.map(phrase ++ semantic, &reach_hit(turn, &1))
         )
@@ -139,9 +134,9 @@ defmodule Oneiroi.Brain.Bookmarks.Conversations do
         )
       end)
 
-    Delivery.join([
+    Toolkit.delivery_join([
       "Now: #{local_stamp(Clock.now())}. The last #{length(lines)} of this conversation's #{total} messages:\n",
-      Delivery.join(lines, "\n")
+      Toolkit.delivery_join(lines, "\n")
     ])
   end
 
@@ -221,8 +216,8 @@ defmodule Oneiroi.Brain.Bookmarks.Conversations do
            transcript_window(turn.resident_id, key, ref, from),
          false <-
            session.private and not session.shared and key != turn.session_key and
-             not ReadAccess.dyad?(turn),
-         true <- messages == [] or ReadAccess.messages?(turn, messages) do
+             not Toolkit.read_access_dyad?(turn),
+         true <- messages == [] or Toolkit.read_access_messages?(turn, messages) do
       result
     else
       :no_turn -> :no_turn
@@ -238,11 +233,11 @@ defmodule Oneiroi.Brain.Bookmarks.Conversations do
 
   # The messages of a page that fit the bound on one answer, at least one.
   defp fitted(session, messages) do
-    budget = Page.size(Config.fetch!(:brain, :tool_result_chars))
+    budget = Toolkit.page_size(Config.fetch!(:brain, :tool_result_chars))
 
     {kept, _used} =
       Enum.reduce_while(messages, {[], 0}, fn m, {kept, used} ->
-        size = String.length(Delivery.text(page_line(session, m))) + 2
+        size = String.length(Toolkit.delivery_text(page_line(session, m))) + 2
 
         if kept != [] and used + size > budget,
           do: {:halt, {kept, used}},
@@ -254,20 +249,23 @@ defmodule Oneiroi.Brain.Bookmarks.Conversations do
 
   defp page_line(session, m),
     do:
-      Delivery.join(["[#{m.turn_ref}] #{m.role}, #{when_said(m)}: ", clipped_message(session, m)])
+      Toolkit.delivery_join([
+        "[#{m.turn_ref}] #{m.role}, #{when_said(m)}: ",
+        clipped_message(session, m)
+      ])
 
   defp clipped_message(session, m) do
     words = String.slice(m.content || "", 0, @transcript_message_chars)
     cut = message_cut(session, m)
 
-    Delivery.join([
+    Toolkit.delivery_join([
       message_unit(session.key, m, words, :read),
       String.replace_prefix(cut, words, "")
     ])
   end
 
   defp message_unit(key, %{turn_ref: ref} = m, words, stage) when is_binary(ref) do
-    Delivery.unit(words, "transcript/#{key}/#{ref}", stage, %{
+    Toolkit.delivery_unit(words, "transcript/#{key}/#{ref}", stage, %{
       revision: Map.get(m, :sequence) || m.sent_at,
       role: m.role
     })
@@ -287,7 +285,9 @@ defmodule Oneiroi.Brain.Bookmarks.Conversations do
       "both" ->
         seen = if turn.meaning.page > 1, do: [], else: phrase
         {near, more, records} = meaning_text(turn, q, seen)
-        {Delivery.join(["By phrase:\n", phrase_text, "\n\nBy meaning:\n", near]), more, records}
+
+        {Toolkit.delivery_join(["By phrase:\n", phrase_text, "\n\nBy meaning:\n", near]), more,
+         records}
     end
   end
 
@@ -299,10 +299,11 @@ defmodule Oneiroi.Brain.Bookmarks.Conversations do
            Kumbukumbu.turn_exists?({:resident, turn.resident_id}, key, hit.turn_ref),
          do: hit.turn_ref
 
-    reports = Enum.map(notes(turn, hit), &Uses.report(&1.number, &1.target, "shown beside"))
+    reports =
+      Enum.map(notes(turn, hit), &Toolkit.uses_report(&1.number, &1.target, "shown beside"))
 
-    ReachCapture.report(
-      ReachCapture.transcript(key, ref),
+    Toolkit.reach_capture_report(
+      Toolkit.reach_capture_transcript(key, ref),
       "transcript/#{key}/#{hit.turn_ref}",
       reports
     )
@@ -330,7 +331,7 @@ defmodule Oneiroi.Brain.Bookmarks.Conversations do
       ]
     }
 
-    Delivery.join([Page.header(paged), "\n", body, Page.cut(paged)])
+    Toolkit.delivery_join([Toolkit.page_header(paged), "\n", body, Toolkit.page_cut(paged)])
   end
 
   # Both search legs exclude sealed and unshared private records at source.
@@ -362,7 +363,7 @@ defmodule Oneiroi.Brain.Bookmarks.Conversations do
 
   defp visible_hits(rows, turn) do
     labels = Kumbukumbu.common_recall_labels(turn.resident_id, Enum.map(rows, & &1.turn_ref))
-    Enum.filter(rows, &ReadAccess.labels?(turn, labels[&1.turn_ref]))
+    Enum.filter(rows, &Toolkit.read_access_labels?(turn, labels[&1.turn_ref]))
   end
 
   defp phrase_paging(args) do
@@ -454,12 +455,12 @@ defmodule Oneiroi.Brain.Bookmarks.Conversations do
       Enum.map(rows, fn m ->
         line =
           "[#{m.session_key}/#{m.turn_ref}] #{m.role}, #{local_day(m.sent_at)}#{opens_at(turn, m.session_key, m.turn_ref)}: " <>
-            Cut.around(m.content || "", q, 160) <> beside(turn, m)
+            Toolkit.cut_around(m.content || "", q, 160) <> beside(turn, m)
 
         message_unit(m.session_key, m, line, :hit)
       end)
 
-    Delivery.join(["Page #{page}:\n", Delivery.join(lines, "\n")])
+    Toolkit.delivery_join(["Page #{page}:\n", Toolkit.delivery_join(lines, "\n")])
   end
 
   defp near_text([], _turn, 1), do: "Nothing embedded comes near that yet."
@@ -475,7 +476,10 @@ defmodule Oneiroi.Brain.Bookmarks.Conversations do
         message_unit(p.session_key, p, line <> beside(turn, p), :hit)
       end)
 
-    Delivery.join(["Page #{page}, nearest first unless sorted:\n", Delivery.join(lines, "\n")])
+    Toolkit.delivery_join([
+      "Page #{page}, nearest first unless sorted:\n",
+      Toolkit.delivery_join(lines, "\n")
+    ])
   end
 
   # How near, from the cosine distance: 1 the same direction, 0 unrelated.
@@ -517,7 +521,7 @@ defmodule Oneiroi.Brain.Bookmarks.Conversations do
           for i <- at do
             m = Enum.at(messages, i)
 
-            Delivery.join([
+            Toolkit.delivery_join([
               "[#{m.turn_ref}] #{m.role}, #{when_said(m)}, message #{offset + i + 1} of #{total}, whole:\n",
               message_unit(session.key, m, m.content || "", :read)
             ])
@@ -526,10 +530,10 @@ defmodule Oneiroi.Brain.Bookmarks.Conversations do
         # Past the bound on one answer, the turn's words a page at a time,
         # `from` a character offset into them (brain#139), where a message
         # past 60,000 characters was cut with only its count.
-        Page.answer(
+        Toolkit.page_answer(
           "transcript_read",
           [{"session", session.key}, {"message", ref}],
-          Delivery.join(
+          Toolkit.delivery_join(
             [surface_header(session, ref) <> "Conversation #{session.key} (#{session.kind})"] ++
               before ++ whole ++ after_,
             "\n\n"
@@ -569,7 +573,7 @@ defmodule Oneiroi.Brain.Bookmarks.Conversations do
 
   defp context_line(session, side, m),
     do:
-      Delivery.join([
+      Toolkit.delivery_join([
         "(#{side}) [#{m.turn_ref}] #{m.role}, #{when_said(m)}: ",
         clipped_message(session, m)
       ])
@@ -585,12 +589,12 @@ defmodule Oneiroi.Brain.Bookmarks.Conversations do
   defp call_read(turn, key, ref, number, from) do
     reader = {:resident, turn.resident_id}
 
-    case ToolCallView.call(reader, turn.resident_id, ref, number) do
+    case Tools.tool_call(reader, turn.resident_id, ref, number) do
       {:ok, %{session_key: ^key} = call} ->
-        Page.answer(
+        Toolkit.page_answer(
           "transcript_read",
           [{"session", key}, {"message", ref}, {"call", number}],
-          ToolCallView.text(call),
+          Tools.tool_call_text(call),
           if(from > 0, do: from),
           Config.fetch!(:brain, :tool_result_chars)
         )
@@ -630,7 +634,7 @@ defmodule Oneiroi.Brain.Bookmarks.Conversations do
         shown_messages(turn, session, messages, ref)
 
         answer =
-          Delivery.join([
+          Toolkit.delivery_join([
             transcript_answer(session, messages, offset, total, ref, from),
             annotated(turn, key, messages)
           ])
@@ -638,9 +642,9 @@ defmodule Oneiroi.Brain.Bookmarks.Conversations do
         records =
           if from > 0 and from >= total and is_nil(ref),
             do: [],
-            else: [ReachCapture.transcript(session.key, ref)]
+            else: [Toolkit.reach_capture_transcript(session.key, ref)]
 
-        ReachCapture.answer(answer, records)
+        Toolkit.reach_capture_answer(answer, records)
 
       :no_turn ->
         "Not done: conversation #{key} has no message #{args["message"]}; a search hit's [session/turn] names one."
@@ -651,13 +655,13 @@ defmodule Oneiroi.Brain.Bookmarks.Conversations do
   end
 
   defp transcript_page(session, _page, from, total) when from > 0 and from >= total,
-    do: Page.past_end(from, "conversation #{session.key}", total, "messages")
+    do: Toolkit.page_past_end(from, "conversation #{session.key}", total, "messages")
 
   defp transcript_page(session, page, from, total) do
     upto = from + length(page)
 
     lines =
-      Delivery.join(Enum.map(page, &page_line(session, &1)), "\n\n")
+      Toolkit.delivery_join(Enum.map(page, &page_line(session, &1)), "\n\n")
 
     paged = %{
       tool: "transcript_read",
@@ -669,11 +673,11 @@ defmodule Oneiroi.Brain.Bookmarks.Conversations do
       call: [{"session", session.key}]
     }
 
-    Delivery.join([
-      Page.header(paged),
+    Toolkit.delivery_join([
+      Toolkit.page_header(paged),
       "\nConversation #{session.key} (#{session.kind}), messages #{from + 1}–#{upto} of #{total}:\n\n",
       lines,
-      Page.cut(paged)
+      Toolkit.page_cut(paged)
     ])
   end
 
@@ -725,7 +729,7 @@ defmodule Oneiroi.Brain.Bookmarks.Conversations do
           "\n[cut: #{over} more characters; transcript with action: read, session: #{inspect(session.key)}, message: #{inspect(m.turn_ref)} reads it whole]"
 
       _whole ->
-        Cut.cut(text, @transcript_message_chars)
+        Toolkit.cut_cut(text, @transcript_message_chars)
     end
   end
 
@@ -783,7 +787,7 @@ defmodule Oneiroi.Brain.Bookmarks.Conversations do
           |> Enum.slice((m.page - 1) * @meaning_page, @meaning_page)
           |> meaning_sorted(m.sort)
 
-        {Delivery.join([read_as(how, m.approximate), near_text(shown, turn, m.page)]),
+        {Toolkit.delivery_join([read_as(how, m.approximate), near_text(shown, turn, m.page)]),
          length(near) > want, shown}
 
       {:error, %{kind: kind}} when is_map_key(@meaning_refusals, kind) ->
@@ -821,5 +825,5 @@ defmodule Oneiroi.Brain.Bookmarks.Conversations do
   end
 
   defp spec(name, description, params, required, rules),
-    do: Spec.new(name, description, params, required, rules)
+    do: Toolkit.spec_new(name, description, params, required, rules)
 end

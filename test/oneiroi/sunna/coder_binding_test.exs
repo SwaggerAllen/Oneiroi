@@ -13,7 +13,7 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.PubSub
-  alias Oneiroi.Brain.Tools.Common
+  alias Oneiroi.Brain.Toolkit.Common
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Events.TurnClosed

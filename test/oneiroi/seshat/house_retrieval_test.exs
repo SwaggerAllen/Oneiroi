@@ -8,9 +8,9 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
   alias Oneiroi.Brain.Bookmarks.HouseDelivery
   alias Oneiroi.Brain.Library.Household
   alias Oneiroi.Brain.Plugins.Recall
+  alias Oneiroi.Brain.Toolkit.Delivery
+  alias Oneiroi.Brain.Toolkit.Uses
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.Tools.Delivery
-  alias Oneiroi.Brain.Tools.Uses
   alias Oneiroi.Brain.Turn
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
@@ -164,7 +164,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
   end
 
   defp turn(c),
-    do: %Turn{
+    do: %Oneiroi.Brain.Turn.Run{
       resident_id: c.id,
       resident: c.actor,
       session_key: c.key,

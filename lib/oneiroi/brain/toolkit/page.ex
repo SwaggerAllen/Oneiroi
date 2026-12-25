@@ -1,4 +1,4 @@
-defmodule Oneiroi.Brain.Tools.Page do
+defmodule Oneiroi.Brain.Toolkit.Page do
   @moduledoc """
   The read contract every paging tool keeps (brain#135; the residents'
   ask, relayed by the witness 2026-11-30): a page opens with one header
@@ -24,8 +24,8 @@ defmodule Oneiroi.Brain.Tools.Page do
   total less the next offset (a cursor), the page says so as `remain`.
   """
 
-  alias Oneiroi.Brain.Tools.Action
-  alias Oneiroi.Brain.Tools.Delivery
+  alias Oneiroi.Brain.Toolkit.Action
+  alias Oneiroi.Brain.Toolkit.Delivery
 
   @type t :: %{
           required(:tool) => String.t(),

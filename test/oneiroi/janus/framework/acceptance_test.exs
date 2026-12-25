@@ -918,7 +918,7 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
 
     # Her read tools, nothing beyond: every tool offered is one of hers.
     assert_received {:offered, offered}
-    hers = Enum.map(Tools.definitions(), & &1.function.name)
+    hers = Enum.map(Tools.Runtime.definitions(), & &1.function.name)
 
     for t <- offered,
         t not in hers,

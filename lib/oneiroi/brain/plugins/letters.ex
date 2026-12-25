@@ -7,7 +7,7 @@ defmodule Oneiroi.Brain.Plugins.Letters do
 
   import Oneiroi.Brain.Plugins.Plugin, only: [section: 4]
 
-  alias Oneiroi.Brain.Library.Letters
+  alias Oneiroi.Brain.Library
   alias Oneiroi.Kumbukumbu
 
   @impl Oneiroi.Brain.Plugins.Plugin
@@ -40,7 +40,11 @@ defmodule Oneiroi.Brain.Plugins.Letters do
   defp letters_section(%{mode: :oracle}), do: []
 
   defp letters_section(turn) do
-    case Letters.authorized(turn, Kumbukumbu.inbox(turn.resident_id, turn.session_key), false) do
+    case Library.authorized_letters(
+           turn,
+           Kumbukumbu.inbox(turn.resident_id, turn.session_key),
+           false
+         ) do
       [] ->
         []
 

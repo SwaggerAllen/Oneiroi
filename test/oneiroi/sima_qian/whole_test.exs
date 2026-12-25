@@ -18,7 +18,7 @@ defmodule Oneiroi.SimaQian.WholeTest do
   alias Oneiroi.Brain.Plugins.Index
   alias Oneiroi.Brain.Plugins.Recall
   alias Oneiroi.Brain.Plugins.RecallInventory
-  alias Oneiroi.Brain.Tools.Uses
+  alias Oneiroi.Brain.Toolkit.Uses
   alias Oneiroi.Brain.Turn
   alias Oneiroi.Ethos
   alias Oneiroi.Eunomia
@@ -265,7 +265,7 @@ defmodule Oneiroi.SimaQian.WholeTest do
     Model.script(fn _request -> {:error, {:transport, :closed}} end)
 
     {:error, _} =
-      Turn.run(id, key, "a sealed letter's wake", Actor.platform(),
+      Turn.Run.run(id, key, "a sealed letter's wake", Actor.platform(),
         as: :note,
         sealed: ["resident:#{id}"],
         turn_ref: "t-sealed-failed"

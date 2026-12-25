@@ -49,4 +49,4 @@ One read of everything waiting on the witness, from registered sources in one sh
 
 ## Depends on
 
-Boundary deps, as `lib/oneiroi/brain/needs_you.ex` declares them: brain, brain/bookmarks, brain/runner, brain/tools, agathos-daimon, gaia, janus, kumbukumbu, seshat, sunna, truss, xenia.
+Boundary deps, as `lib/oneiroi/brain/needs_you.ex` declares them: brain/bookmarks, brain/error, brain/live, brain/runner, brain/tools, agathos-daimon, gaia, janus, kumbukumbu, seshat, sunna, truss, xenia.

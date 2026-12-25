@@ -1,4 +1,4 @@
-defmodule Oneiroi.Brain.Tools.Action do
+defmodule Oneiroi.Brain.Toolkit.Action do
   @moduledoc """
   Canonical action identifiers (brain#192, brain#194). The dispatch key
   names an existing handler. Historical flat calls use the reverse

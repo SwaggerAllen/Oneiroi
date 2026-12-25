@@ -13,7 +13,7 @@ defmodule Oneiroi.Brain.Plugins.PluginConsent do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Brain.Error
-  alias Oneiroi.Brain.Plugins
+  alias Oneiroi.Brain.Plugins.Layout
   alias Oneiroi.Brain.Plugins.PluginCatalog
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
@@ -29,7 +29,7 @@ defmodule Oneiroi.Brain.Plugins.PluginConsent do
     states = Map.new(states(resident_id, Keyword.get(opts, :read_only, false)), &{&1.key, &1})
 
     plugins =
-      for entry <- Plugins.catalog(),
+      for entry <- Layout.catalog(),
           do: audit(resident_id, with_state(entry, Map.get(states, entry.key)))
 
     # Plain maps, not the rows: the Plugins page encodes this, and a row
@@ -93,7 +93,7 @@ defmodule Oneiroi.Brain.Plugins.PluginConsent do
       )
 
   defp states(resident_id, false) do
-    _ = AgathosDaimon.plugins_on(resident_id, Plugins.carried())
+    _ = AgathosDaimon.plugins_on(resident_id, Layout.carried())
     AgathosDaimon.plugin_states(resident_id)
   end
 
@@ -101,7 +101,7 @@ defmodule Oneiroi.Brain.Plugins.PluginConsent do
   defp states(resident_id, true) do
     case AgathosDaimon.plugin_states(resident_id) do
       [] ->
-        for key <- Plugins.carried(),
+        for key <- Layout.carried(),
             do: %{
               key: key,
               installed: true,
@@ -163,7 +163,7 @@ defmodule Oneiroi.Brain.Plugins.PluginConsent do
   defp audit(_resident_id, row), do: row
 
   defp entry(key) do
-    case Plugins.entry(to_string(key || "")) do
+    case Layout.entry(to_string(key || "")) do
       nil -> {:error, Error.new(:brain_no_such_plugin, :brain_plugin_consent_unknown, key: key)}
       entry -> {:ok, entry}
     end

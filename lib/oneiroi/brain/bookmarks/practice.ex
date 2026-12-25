@@ -5,13 +5,13 @@ defmodule Oneiroi.Brain.Bookmarks.Practice do
   """
 
   alias Oneiroi.AgathosDaimon
-  alias Oneiroi.Brain.Tools.Delivery
-  alias Oneiroi.Brain.Tools.Spec
+  alias Oneiroi.Brain.Toolkit
+  alias Oneiroi.Brain.Toolkit.Spec
+
   alias Oneiroi.Ethos
   alias Oneiroi.HuginnMuninn
 
-  import Oneiroi.Brain.Tools.Args
-  import Oneiroi.Brain.Tools.Common
+  import Oneiroi.Brain.Toolkit
 
   @trigger_keys ~w(words tags times)
 
@@ -215,7 +215,7 @@ defmodule Oneiroi.Brain.Bookmarks.Practice do
       rows ->
         intentions = Ethos.intentions(turn.resident_id)
 
-        Delivery.listed(
+        Toolkit.delivery_listed(
           rows,
           "habit",
           &("##{&1.number} #{&1.name} (#{&1.stance}): habit #{&1.habit}, connection #{&1.connection}, cited on #{&1.days} day(s)" <>
@@ -293,7 +293,7 @@ defmodule Oneiroi.Brain.Bookmarks.Practice do
         "No commitments made."
 
       rows ->
-        Delivery.listed(rows, "commitment", &commitment_line/1)
+        Toolkit.delivery_listed(rows, "commitment", &commitment_line/1)
     end
   end
 
@@ -305,7 +305,11 @@ defmodule Oneiroi.Brain.Bookmarks.Practice do
         "No figures yet."
 
       rows ->
-        Delivery.listed(rows, "figure", &"figure/#{&1.key} #{&1.label}: #{&1.value} (#{&1.kind})")
+        Toolkit.delivery_listed(
+          rows,
+          "figure",
+          &"figure/#{&1.key} #{&1.label}: #{&1.value} (#{&1.kind})"
+        )
     end
   end
 
@@ -390,5 +394,5 @@ defmodule Oneiroi.Brain.Bookmarks.Practice do
   end
 
   defp spec(name, description, params, required, rules),
-    do: Spec.new(name, description, params, required, rules)
+    do: Toolkit.spec_new(name, description, params, required, rules)
 end

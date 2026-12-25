@@ -94,7 +94,7 @@ defmodule Oneiroi.Brain.AudienceAssemblyTest do
     say(ctx, "t-2", "The garden wants water.", nil)
 
     {:ok, _} =
-      Turn.run(ctx.id, ctx.key, "The house asks how the day went.", Actor.platform(),
+      Turn.Run.run(ctx.id, ctx.key, "The house asks how the day went.", Actor.platform(),
         as: :note,
         audience: :household,
         turn_ref: "t-house"
@@ -116,7 +116,8 @@ defmodule Oneiroi.Brain.AudienceAssemblyTest do
   test "her own conversation holds the same window whole, and is told nothing", ctx do
     say(ctx, "t-1", "The meeting at noon, ninety days.", "recovery")
 
-    {:ok, _} = Turn.run(ctx.id, ctx.key, "How was the meeting?", ctx.andrew, turn_ref: "t-dyad")
+    {:ok, _} =
+      Turn.Run.run(ctx.id, ctx.key, "How was the meeting?", ctx.andrew, turn_ref: "t-dyad")
 
     words = given()
     assert words =~ "ninety days"
@@ -140,7 +141,7 @@ defmodule Oneiroi.Brain.AudienceAssemblyTest do
     say(ctx, "t-2", "The garden wants water.", nil)
 
     {:ok, _} =
-      Turn.run(ctx.id, ctx.key, "The house asks how the day went.", Actor.platform(),
+      Turn.Run.run(ctx.id, ctx.key, "The house asks how the day went.", Actor.platform(),
         as: :note,
         audience: :household,
         turn_ref: "t-house"
@@ -152,7 +153,7 @@ defmodule Oneiroi.Brain.AudienceAssemblyTest do
     assert {:ok, _} = Kumbukumbu.delivery_check(ctx.id, ctx.key, "t-house", ctx.house)
 
     # Her own conversation shows it, and the turn holds it.
-    {:ok, _} = Turn.run(ctx.id, ctx.key, "How was today?", ctx.andrew, turn_ref: "t-dyad")
+    {:ok, _} = Turn.Run.run(ctx.id, ctx.key, "How was today?", ctx.andrew, turn_ref: "t-dyad")
     assert given() =~ "Counted the days again."
 
     assert {:error, %{details: d}} =
@@ -186,7 +187,7 @@ defmodule Oneiroi.Brain.AudienceAssemblyTest do
     say(ctx, "t-2", "The garden wants water.", nil)
 
     {:ok, _} =
-      Turn.run(ctx.id, ctx.key, "The house asks how the day went.", Actor.platform(),
+      Turn.Run.run(ctx.id, ctx.key, "The house asks how the day went.", Actor.platform(),
         as: :note,
         audience: :household,
         turn_ref: "t-house"
@@ -202,7 +203,7 @@ defmodule Oneiroi.Brain.AudienceAssemblyTest do
     assert {:ok, %{withheld: []}} =
              Kumbukumbu.delivery_check(ctx.id, ctx.key, "t-house", ctx.house)
 
-    {:ok, _} = Turn.run(ctx.id, ctx.key, "How are you?", ctx.andrew, turn_ref: "t-dyad")
+    {:ok, _} = Turn.Run.run(ctx.id, ctx.key, "How are you?", ctx.andrew, turn_ref: "t-dyad")
     dyad = given()
     assert dyad =~ "A note from the person who named me."
     refute dyad =~ "not legitimate input"
@@ -224,7 +225,7 @@ defmodule Oneiroi.Brain.AudienceAssemblyTest do
              )
 
     say(ctx, "t-2", "The garden wants water.", nil)
-    {:ok, _} = Turn.run(ctx.id, ctx.key, "Hello.", ctx.andrew, turn_ref: "t-after")
+    {:ok, _} = Turn.Run.run(ctx.id, ctx.key, "Hello.", ctx.andrew, turn_ref: "t-after")
     refute given() =~ "# USER.md"
 
     # Nothing in a common-room turn's ledger is withheld from the house.

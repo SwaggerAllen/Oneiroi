@@ -298,7 +298,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
     assert out =~ "Not done: the expression is refused before it ran: an unknown key: memroy"
     assert [%{refused: "an unknown key: memroy" <> _, record: nil, expression: e}] = runs(ctx)
     assert e =~ "memroy"
-    assert Tools.uses("memory_traverse", Jason.encode!(%{}), out, ctx.slug) == []
+    assert Tools.Runtime.uses("memory_traverse", Jason.encode!(%{}), out, ctx.slug) == []
   end
 
   test "malformed arguments are refused and named, never guessed", ctx do
@@ -320,7 +320,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
     assert out =~ "[1] #{b(ctx, n)}"
     assert [%{turn_ref: nil, session_key: nil, refused: nil}] = runs(ctx)
 
-    :ok = Tools.record_uses("memory_traverse", Jason.encode!(%{}), out, none)
+    :ok = Tools.Runtime.record_uses("memory_traverse", Jason.encode!(%{}), out, none)
     assert Kumbukumbu.retrieval({:resident, ctx.id}, target: "bookmark/#{n}") == []
   end
 

@@ -3,8 +3,8 @@ defmodule Oneiroi.Brain.FeedbackRepairTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.Toolkit.Structure
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.Tools.Structure
   alias Oneiroi.Brain.Turn
   alias Oneiroi.Brain.Turn.Loop
   alias Oneiroi.Fixtures
@@ -31,7 +31,7 @@ defmodule Oneiroi.Brain.FeedbackRepairTest do
     {:ok, key} = Kumbukumbu.main_session(r.id, account.id, witness)
 
     turn =
-      %Turn{
+      %Oneiroi.Brain.Turn.Run{
         resident_id: r.id,
         resident: Actor.new(:resident, r.id, "fake/model"),
         ledger: r.id,

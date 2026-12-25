@@ -16,12 +16,10 @@ paths:
   - priv/creation/**
   - priv/prompts/creation_draft.md
   - priv/prompts/creation_read.md
-  - lib/oneiroi/brain/creation.ex
   - lib/oneiroi_web/controllers/creation_controller.ex
   - lib/mix/tasks/oneiroi.creation.examples.ex
   - priv/repo/migrations/*_agathos_daimon*.exs
   - test/oneiroi/agathos_daimon/**
-  - test/oneiroi/brain/creation_test.exs
   - test/oneiroi_web/creation_test.exs
   - test/oneiroi_web/proposals_privacy_test.exs
   - test/mix/creation_examples_test.exs
@@ -55,7 +53,7 @@ sequences, and the records bookkeeping on its stream (spec §6.2). Built
 attended in the same pass as the spine (plan P0.6, decisions log round
 9), so the first export had a stream to read.
 
-Its code is `lib/oneiroi/agathos_daimon.ex` and `lib/oneiroi/agathos_daimon/`, with the creation calls in `lib/oneiroi/brain/creation.ex` and their prompts `priv/prompts/creation_draft.md` and `priv/prompts/creation_read.md`, the templates under `priv/templates/`, the gifts and examples under `priv/creation/`, the plugin notes under `priv/plugins/`, the examples task in `lib/mix/tasks/oneiroi.creation.examples.ex`, and its web surface (routes, controllers, the switch plug) under `lib/oneiroi_web/` as the file map lists.
+Its code is `lib/oneiroi/agathos_daimon.ex` and `lib/oneiroi/agathos_daimon/`, with the creation calls in the brain (`systems/brain/creation.md`) and their prompts `priv/prompts/creation_draft.md` and `priv/prompts/creation_read.md`, the templates under `priv/templates/`, the gifts and examples under `priv/creation/`, the plugin notes under `priv/plugins/`, the examples task in `lib/mix/tasks/oneiroi.creation.examples.ex`, and its web surface (routes, controllers, the switch plug) under `lib/oneiroi_web/` as the file map lists.
 
 ## #1 Owns
 

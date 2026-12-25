@@ -42,7 +42,7 @@ defmodule Oneiroi.Brain.TimelineTest do
   end
 
   defp moment(ctx, line) do
-    {:ok, %{turn_ref: ref}} = Turn.run(ctx.id, ctx.key, "about " <> line, ctx.actor)
+    {:ok, %{turn_ref: ref}} = Turn.Run.run(ctx.id, ctx.key, "about " <> line, ctx.actor)
 
     {:ok, n} =
       Kumbukumbu.add_bookmark(
@@ -106,7 +106,7 @@ defmodule Oneiroi.Brain.TimelineTest do
       )
 
     {:ok, _} = Oneiroi.Seshat.journal_add(ctx.id, nil, "todo", "Answer Jack", ctx.lily)
-    {:ok, _} = Turn.run(ctx.id, ctx.key, "where are we?", ctx.actor)
+    {:ok, _} = Turn.Run.run(ctx.id, ctx.key, "where are we?", ctx.actor)
     text = timeline()
 
     assert text =~ "## Today, from your journal"
@@ -132,7 +132,7 @@ defmodule Oneiroi.Brain.TimelineTest do
     assert {:error, %{kind: :kumbukumbu_not_the_resident}} =
              Kumbukumbu.weigh_bookmark(ctx.id, yc, 3, nil, ctx.actor)
 
-    {:ok, _} = Turn.run(ctx.id, ctx.key, "and now?", ctx.actor)
+    {:ok, _} = Turn.Run.run(ctx.id, ctx.key, "and now?", ctx.actor)
     text = timeline()
     assert text =~ "status: accepted for interview"
     refute text =~ "status: submitted"

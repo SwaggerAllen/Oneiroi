@@ -16,7 +16,6 @@ defmodule OneiroiWeb.RunnerController do
 
   alias Oneiroi.AgathosDaimon.AdapterPrincipal
   alias Oneiroi.Brain
-  alias Oneiroi.Brain.Error
   alias OneiroiWeb.Params
   alias OpenApiSpex.Reference
 
@@ -260,7 +259,7 @@ defmodule OneiroiWeb.RunnerController do
 
       _other ->
         conn
-        |> error(403, Error.new(:brain_runner_not_runner, :brain_runner_not_runner))
+        |> error(403, Brain.not_runner())
         |> halt()
     end
   end

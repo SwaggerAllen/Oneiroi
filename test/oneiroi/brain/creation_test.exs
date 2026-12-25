@@ -4,7 +4,7 @@ defmodule Oneiroi.Brain.CreationTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
-  alias Oneiroi.Brain.Creation
+  alias Oneiroi.Brain.Creation.Gifts, as: Creation
   alias Oneiroi.Fixtures
   alias Oneiroi.Nisaba
   alias Oneiroi.Nisaba.Provider.Fake

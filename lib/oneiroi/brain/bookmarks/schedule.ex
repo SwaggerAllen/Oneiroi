@@ -5,12 +5,13 @@ defmodule Oneiroi.Brain.Bookmarks.Schedule do
   """
 
   alias Oneiroi.Brain.Bookmarks.FreeTime
+  alias Oneiroi.Brain.Toolkit
+  alias Oneiroi.Brain.Toolkit.Spec
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.Tools.Spec
+
   alias Oneiroi.Nisaba
 
-  import Oneiroi.Brain.Tools.Args
-  import Oneiroi.Brain.Tools.Common
+  import Oneiroi.Brain.Toolkit
 
   @doc "The specs of its tools (brain#136)."
   @spec specs() :: [Spec.t()]
@@ -243,5 +244,5 @@ defmodule Oneiroi.Brain.Bookmarks.Schedule do
   defp precise(nanos), do: "$" <> :erlang.float_to_binary(nanos / 1_000_000_000, decimals: 4)
 
   defp spec(name, description, params, required, rules),
-    do: Spec.new(name, description, params, required, rules)
+    do: Toolkit.spec_new(name, description, params, required, rules)
 end

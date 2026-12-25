@@ -36,4 +36,4 @@ Her succession tools, offered only while a succession needs them, carrying the g
 
 ## Depends on
 
-Boundary deps, as `lib/oneiroi/brain/succession.ex` declares them: brain, brain/tools, brain/turn, agathos-daimon, gaia, janus, kumbukumbu, nisaba.
+Boundary deps, as `lib/oneiroi/brain/succession.ex` declares them: brain/error, brain/toolkit, brain/tools, brain/turn, agathos-daimon, gaia, janus, kumbukumbu, nisaba.
