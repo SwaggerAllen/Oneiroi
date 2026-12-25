@@ -43,6 +43,7 @@ defmodule Oneiroi.SimaQian.Export do
   alias Commanded.Event.Upcaster
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
+  alias Oneiroi.Event.Types
   alias Oneiroi.Gaia
   alias Oneiroi.Nisaba.Purpose
   alias Oneiroi.SimaQian.ContextFiles
@@ -688,9 +689,12 @@ defmodule Oneiroi.SimaQian.Export do
 
   defp others_kept(_event, _resident_id), do: []
 
-  @doc "The wire name of an event module: its name without the `Elixir.` prefix."
+  @doc """
+  The wire name of an event module: its stored type string (apsu#89)
+  without the `Elixir.` prefix, so a renamed module exports as it did.
+  """
   @spec type(module()) :: String.t()
-  def type(module), do: module |> Atom.to_string() |> String.replace_prefix("Elixir.", "")
+  def type(module), do: Types.wire(module)
 
   @doc """
   A stream's name in the export: its id with the resident's taken out

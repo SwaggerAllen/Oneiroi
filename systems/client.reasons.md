@@ -56,8 +56,12 @@ The witness acts from the page where the nominee's answer is awaited, so the fai
 ## #30
 Where you were lived in three places at once: the hash, a store of tabs, stacks and a page, and the subject chosen on this device, kept in step by an effect running both ways. A move that changed none of them changed nothing, so choosing the resident already shown, or tapping the tab already open after a move the store never saw, did nothing; and a page drawn over the resident's shell (Work, which is the house's) kept her theme and header, because her layout never left. With the address the one source of truth, a choice is always a navigation, the same answer each time; each workspace is its own route, so the look and header belong to the layout that is on screen and go with it. The stacks stay because Back inside a tab and a tab coming back where it was are what the witness relies on, but they are memory derived from the address, never its rival. Remounting a re-tapped tab resets what it keeps in its own state without first moving every such section into the path, which is a larger change taken as its own step. Old addresses redirect rather than 404 because bookmarks, the installed app's start URL and the server's links carry them.
 
+Text until PR #417.
+
 ## #31
 Step 1 made the re-tap work by remounting the tab, which reset the sections the tab kept in its own state but threw away whatever was typed there and the conversation's place with it; Andrew asked that nothing typed be lost and that the sections move into the path instead. A section a person goes to belongs in the address for the same reason every other place does: Back returns from it, a link opens it, and the tab's root is a real place the re-tap can go to, so the remount has nothing left to do and goes. A filter or a form open is not a place: putting it in the address would make Back undo a filter or close a form, which nobody expects, so those stay in the component. Drafts are kept by what they are for, not by the component showing them, because the component is exactly what a move takes away; the session's storage keeps them through a reload without carrying a half-written message to another device or past a closed tab, and the try/catch keeps a refused storage from costing anything but persistence. Setting a field back to where it started forgets its draft, so an editor reopened on the saved file is not mistaken for an unsaved change.
+
+Text until PR #417.
 
 ## #32
 With the remount gone, the month a person had paged to stayed after Time was tapped again, though the tab's root is meant to be where the tab begins. A month is also somewhere a person goes and comes back to from a day, which is #31's own test of a destination; held in the address, the root is this month and Back retraces the paging.
@@ -65,8 +69,12 @@ With the remount gone, the month a person had paged to stayed after Time was tap
 ## #33
 Work becomes a place with its own conversation, questions and records, so it gets the tabs a workspace has. Its header and bar are the frame of every page in it, not a change to a page, so the pages keep everything they offer. Tasks and activities exist only in Work, so they always open in it, wherever the link was. A document belongs to whichever workspace is reading it, a resident's records, the house or Work, so it opens in the workspace a person is in and keeps that workspace's frame.
 
+Text until PR #417.
+
 ## #34
 Task threads leave the house, so they need a home with the house's thread view and the backlog's filters. Questions are the one way to need someone's decision on a task, so they get their own list; an answered question is history of a decision, not a record of the task's documents.
+
+Text until PR #417.
 
 ## #35
 A task's records were a flat list of citations whose current pin was found by reading. Grouping by slot and leading with what is operative says what to read now; earlier pins stay one tap away. The assignee filter answers "what should this person be looking at now", which is why it matches what is ready or active in the open layer. The task's document moves come here from the task's page because the witness placed them here (queue question 50.14: "the document actions should move to the records tab and be available when you have a task selected"): they act on the records Records shows, so the place that lists a task's documents is the place to add, change or detach them. They need one task in view, since each acts on one task's set, so Records across tasks offers none. The witness asked at 50.7 for a task picker beside the task page's link, so Records can be scoped to one task from inside Work as well as from the task; it combines with the assignee filter rather than replacing it, since "what is this person on in this task" is a question both answer together. Work's Records is read as "the records tab"; a workspace's own Records keeps what it has.
@@ -77,8 +85,12 @@ The task's page already holds the work's structure and moves; copying the tabs o
 ## #37
 A document has more than one version, Work's and each workspace's, so something has to say which one a link opens. The address already says where a person is (#30); letting it name the version means a link from outside the app opens exactly what it names, and a link made inside the app carries the frame of the screen it was on. Deciding by the showing screen rather than by the content's origin keeps a person in the place they are reading, and tasks and activities, which exist only in Work, always link there.
 
+Text until PR #417.
+
 ## #38
 The client parses citations in four places, and only Chat's is held to a fixture. Today it links kind words the server doesn't know and reads past code spans differently. One table for every parser makes a chip mean what the server means. The parsers stay in the client because a chip is drawn without a round trip.
+
+Text until PR #417.
 
 ## #39
 Her chat was the one screen left outside #37's helper: her own citations opened a peek and carried no address, and every other chip was linked by reading the whole citation as a document. That reading sent a house task, step or question to the house's records as if its number were a path (a house task cited as `house/<house>:task/55` linked to `#/house/records/doc/55` at the released head), so the link is chosen from the kind the grammar parsed rather than from whatever the helper happens to answer, and a queue target goes in as the task it is. A question has no page of its own and is part of its asking step's record, so it opens there. Only her own citations peek because the peek reads through her own follow and library, which would read a house task as a path and a house document as hers; a peek of its own for those targets would be a larger change nobody asked for, and the released direct navigation already takes a reader to them. Her own document chips become links so they can be opened in a new tab, copied and read as links, while a plain click keeps the peek that her chat has opened since it was built. A citation names exactly one target, so a house citation of her promoted copy opens the house's version, which is what it names, and a pin stays in the text and leaves the address unpinned, since a pinned route would be new work. The server's name stays threaded through the helper so a citation of another server is simply not followed, as apsu#64 requires, instead of being mistaken for a malformed one.

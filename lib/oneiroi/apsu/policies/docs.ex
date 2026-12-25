@@ -55,7 +55,9 @@ defmodule Oneiroi.Apsu.Policies.Docs do
     * **Pointers** (apsu#77), read by `Oneiroi.Apsu.Docs.Graph`: a
       pointer says nothing beyond its pointer line; a decision whose
       `Supersedes` names another whole is answered by a pointer back
-      (`Superseded by` it, and nothing more); no decision carries a
+      (`Superseded by` it, and nothing more) once that decision is
+      built, a proposed one's waiting for its build (apsu#90); no
+      decision carries a
       parenthesized `Amended by` note; and a pointer's reasons entry
       says `Text until PR #N.`. Only decisions numbered above their
       system's floor (`floors/0`) are read, until the sweep PR removes
@@ -669,18 +671,10 @@ defmodule Oneiroi.Apsu.Policies.Docs do
   # Raised past the numbers the open transfers #379 and #380 take, so they
   # land under the rule they were written to.
   @floors %{
-    "agathos-daimon" => 75,
-    "apsu" => 76,
-    "brain" => 225,
-    "client" => 39,
-    "dioscuri" => 22,
-    "gaia" => 84,
     "janus" => 154,
     "kumbukumbu" => 235,
     "seshat" => 194,
-    "sima-qian" => 97,
-    "sunna" => 268,
-    "xenia" => 25
+    "sunna" => 268
   }
 
   @doc "The pointer rule's per-system floors (apsu#77)."
@@ -720,8 +714,11 @@ defmodule Oneiroi.Apsu.Policies.Docs do
 
   defp pointer_extra(_ref, _d), do: []
 
+  # A proposed successor's supersession waits for its build (apsu#90):
+  # until then the old decision is still what is built, and stays live.
   defp supersedes_back(graph, ref, d) do
     for to <- Graph.supersedes(graph, ref),
+        not Graph.proposed?(graph, ref),
         Map.has_key?(graph.decisions, to),
         not points_back?(Graph.pointer(graph, to), ref) do
       {d.line,
