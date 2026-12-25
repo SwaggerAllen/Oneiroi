@@ -33,7 +33,7 @@ defmodule Oneiroi.SandboxCallers do
     A sync test's dispatch is not marked and meets the production path
     whole.
 
-  The process manager. The queue's (`Oneiroi.Sunna.QueueRelease`) is
+  The process manager. The queue's (`Oneiroi.Sunna.Queue.Release`) is
   strong but keeps its state in its own process, so it is not folded
   inline: it handles an async test's events in its own process, on the
   test's connection, and the dispatch does not wait for it, because

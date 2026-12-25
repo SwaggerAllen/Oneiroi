@@ -26,10 +26,10 @@ defmodule Oneiroi.WakeNotes.Fixtures do
   alias Oneiroi.Seshat.HouseholdRounds
   alias Oneiroi.Seshat.HouseholdSheet
   alias Oneiroi.Seshat.Threads
-  alias Oneiroi.Sunna.LateAnswers
-  alias Oneiroi.Sunna.WaitingAnswers
-  alias Oneiroi.Sunna.WakeRoutes
-  alias Oneiroi.Sunna.WorkLoop
+  alias Oneiroi.Sunna.Questions.LateAnswers
+  alias Oneiroi.Sunna.Wakes.Routes
+  alias Oneiroi.Sunna.Work.Loop
+  alias Oneiroi.Sunna.Work.WaitingAnswers
 
   @at ~U[2026-12-24 12:00:00Z]
   @later ~U[2026-12-24 14:00:00Z]
@@ -170,18 +170,18 @@ defmodule Oneiroi.WakeNotes.Fixtures do
   end
 
   def render("lib/oneiroi/sunna/work_loop.ex", _ctx),
-    do: [WorkLoop.cut_words("work-key", @at, @later)]
+    do: [Loop.cut_words("work-key", @at, @later)]
 
   def render("lib/oneiroi/sunna/wake_routes.ex", _ctx) do
     letter = %{number: 9, from_name: "Work · #27", link: %{}, from_session: "work-key"}
 
     [
-      WakeRoutes.advice(
+      Routes.advice(
         %{kind: :kumbukumbu_letter_run_ended, remedy: "its run has ended"},
         9
       ),
-      WakeRoutes.advice(%{}, 9),
-      WakeRoutes.reply_line(%{letter: letter})
+      Routes.advice(%{}, 9),
+      Routes.reply_line(%{letter: letter})
     ]
   end
 

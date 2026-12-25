@@ -23,16 +23,16 @@ defmodule Oneiroi.Sunna.QuestionRestTest do
   alias Oneiroi.Kumbukumbu.Events.TurnClosed
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Sunna
-  alias Oneiroi.Sunna.CoderReactions
-  alias Oneiroi.Sunna.Coders
+  alias Oneiroi.Sunna.Coder.Coders
+  alias Oneiroi.Sunna.Coder.Reactions
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.QuestionRoutes
-  alias Oneiroi.Sunna.QuestionWakes
+  alias Oneiroi.Sunna.Questions.QuestionWakes
+  alias Oneiroi.Sunna.Questions.Routes
   alias Oneiroi.Sunna.QuestionWorker
   alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.TaskWakes
-  alias Oneiroi.Sunna.WorkLoop
+  alias Oneiroi.Sunna.Wakes.TaskWakes
+  alias Oneiroi.Sunna.Work.Loop
   alias Oneiroi.Sunna.WorkRouter
 
   @lean "(a), keep the current wording"
@@ -99,12 +99,12 @@ defmodule Oneiroi.Sunna.QuestionRestTest do
   # `"other"`) before the wrap.
   defp run_asking(ctx, n, act, asking, cause \\ "other") do
     clear_jobs()
-    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    assert {:started, ^act} = Loop.check(ctx.id)
     [%{"run_id" => run_id}] = jobs(ctx.id)
     result = asking.()
     turn_ended!(ctx, run_id, 1, cause)
     Fake.script(fn _request -> {:ok, "Done."} end, for: ctx.id)
-    assert :ok = WorkLoop.activity_wrap(ctx.id, run_id, ctx.h, n, act)
+    assert :ok = Loop.activity_wrap(ctx.id, run_id, ctx.h, n, act)
     clear_jobs()
     result
   end
@@ -149,10 +149,10 @@ defmodule Oneiroi.Sunna.QuestionRestTest do
   defp assert_resting(ctx, act, questions) do
     assert %{view: view, rest: %{questions: ^questions}} = card(ctx, act)
     assert view in ["ready", "active"]
-    assert {:rested, words} = WorkLoop.check(ctx.id)
+    assert {:rested, words} = Loop.check(ctx.id)
     assert words =~ "nothing of yours is ready"
     assert words =~ "#{act} waits on #{Enum.join(questions, ", ")}"
-    refute WorkLoop.due?(ctx.id)
+    refute Loop.due?(ctx.id)
   end
 
   # ---- the rest ----
@@ -162,7 +162,7 @@ defmodule Oneiroi.Sunna.QuestionRestTest do
       {n, act} = open_draft(ctx)
 
       clear_jobs()
-      assert {:started, ^act} = WorkLoop.check(ctx.id)
+      assert {:started, ^act} = Loop.check(ctx.id)
       [%{"run_id" => run_id}] = jobs(ctx.id)
 
       Fake.script(
@@ -196,12 +196,12 @@ defmodule Oneiroi.Sunna.QuestionRestTest do
         for: ctx.id
       )
 
-      assert :ok = WorkLoop.activity_turn(ctx.id, run_id, ctx.h, n, act, 1)
+      assert :ok = Loop.activity_turn(ctx.id, run_id, ctx.h, n, act, 1)
       assert %{status: "open"} = QueueReads.question(ctx.h, n, "#{act}/q1")
 
       # The run goes on, on the lean, to its wrap; its end rests the step.
       Fake.script(fn _request -> {:ok, "Done."} end, for: ctx.id)
-      assert :ok = WorkLoop.activity_wrap(ctx.id, run_id, ctx.h, n, act)
+      assert :ok = Loop.activity_wrap(ctx.id, run_id, ctx.h, n, act)
 
       assert_resting(ctx, act, ["#{act}/q1"])
       assert Enum.any?(history(ctx, n), &(&1.what == "rests" and &1.act_id == act))
@@ -214,11 +214,11 @@ defmodule Oneiroi.Sunna.QuestionRestTest do
          ctx do
       {n, act} = open_draft(ctx)
       clear_jobs()
-      assert {:started, ^act} = WorkLoop.check(ctx.id)
+      assert {:started, ^act} = Loop.check(ctx.id)
       [%{"run_id" => run_id}] = jobs(ctx.id)
       {:ok, _} = ask(ctx, n, act, ctx.me)
 
-      assert :ok = WorkLoop.turn_crashed(ctx.id, run_id, act, "boom")
+      assert :ok = Loop.turn_crashed(ctx.id, run_id, act, "boom")
       assert %{rest: nil} = card(ctx, act)
       refute Enum.any?(history(ctx, n), &(&1.what == "rests"))
 
@@ -227,7 +227,7 @@ defmodule Oneiroi.Sunna.QuestionRestTest do
       now = Clock.now()
       on_exit(fn -> Clock.Fake.put(now) end)
       Clock.Fake.put(DateTime.add(now, Oneiroi.Config.fetch!(:sunna, :work_retry_seconds) + 1))
-      assert {:started, ^act} = WorkLoop.check(ctx.id)
+      assert {:started, ^act} = Loop.check(ctx.id)
     end
 
     test "a run wrapped at the turn cap with its question open is not rested: offered again",
@@ -237,14 +237,14 @@ defmodule Oneiroi.Sunna.QuestionRestTest do
 
       assert %{rest: nil} = card(ctx, act)
       refute Enum.any?(history(ctx, n), &(&1.what == "rests"))
-      assert {:started, ^act} = WorkLoop.check(ctx.id)
+      assert {:started, ^act} = Loop.check(ctx.id)
     end
 
     test "a run she ended early with its question open rests, and the wrap names the rest",
          ctx do
       {n, act} = open_draft(ctx)
       clear_jobs()
-      assert {:started, ^act} = WorkLoop.check(ctx.id)
+      assert {:started, ^act} = Loop.check(ctx.id)
       [%{"run_id" => run_id}] = jobs(ctx.id)
       {:ok, _} = ask(ctx, n, act, ctx.me)
       turn_ended!(ctx, run_id, 1, "other")
@@ -258,7 +258,7 @@ defmodule Oneiroi.Sunna.QuestionRestTest do
         for: ctx.id
       )
 
-      assert :ok = WorkLoop.activity_wrap(ctx.id, run_id, ctx.h, n, act)
+      assert :ok = Loop.activity_wrap(ctx.id, run_id, ctx.h, n, act)
       assert_received {:wrap, words}
       assert words =~ "This step rests once this turn ends"
       assert words =~ "#{act}/q1 is open"
@@ -271,7 +271,7 @@ defmodule Oneiroi.Sunna.QuestionRestTest do
       run_asking(ctx, n, act, fn -> :none end)
 
       assert %{rest: nil} = card(ctx, act)
-      assert {:started, ^act} = WorkLoop.check(ctx.id)
+      assert {:started, ^act} = Loop.check(ctx.id)
     end
 
     test "the queue list and the waiting view list it by its question's citation, later and uncounted",
@@ -322,7 +322,7 @@ defmodule Oneiroi.Sunna.QuestionRestTest do
                &(&1.what == "rest lifted" and &1.outcome == "questions closed")
              )
 
-      assert {:started, ^act} = WorkLoop.check(ctx.id)
+      assert {:started, ^act} = Loop.check(ctx.id)
     end
 
     test "a withdrawal: offered again, and the withdrawal goes to the step's holder", ctx do
@@ -334,7 +334,7 @@ defmodule Oneiroi.Sunna.QuestionRestTest do
         Sunna.queue_withdraw_question(ctx.h, n, q1, "Not needed; the lean stands.", ctx.andrew)
 
       assert %{rest: nil} = card(ctx, act)
-      assert {:started, ^act} = WorkLoop.check(ctx.id)
+      assert {:started, ^act} = Loop.check(ctx.id)
     end
 
     test "a supersession keeps it resting, on the new question", ctx do
@@ -347,7 +347,7 @@ defmodule Oneiroi.Sunna.QuestionRestTest do
       assert_resting(ctx, act, [q2])
 
       :ok = Sunna.queue_answer_question(ctx.h, n, q2, "(b); changes no documents.", ctx.andrew)
-      assert {:started, ^act} = WorkLoop.check(ctx.id)
+      assert {:started, ^act} = Loop.check(ctx.id)
     end
 
     test "two open questions, one answered: it keeps resting until the other closes", ctx do
@@ -366,7 +366,7 @@ defmodule Oneiroi.Sunna.QuestionRestTest do
       assert_resting(ctx, act, [q2])
 
       :ok = Sunna.queue_answer_question(ctx.h, n, q2, "(a); changes no documents.", ctx.andrew)
-      assert {:started, ^act} = WorkLoop.check(ctx.id)
+      assert {:started, ^act} = Loop.check(ctx.id)
     end
 
     test "a person's post on the task, the question still open: lifted, and a run starts",
@@ -410,7 +410,7 @@ defmodule Oneiroi.Sunna.QuestionRestTest do
 
       :ok = Sunna.queue_reopen(ctx.h, n, act, "the source came", ctx.andrew)
       assert %{rest: nil, view: "ready"} = card(ctx, act)
-      assert {:started, ^act} = WorkLoop.check(ctx.id)
+      assert {:started, ^act} = Loop.check(ctx.id)
     end
   end
 
@@ -476,10 +476,10 @@ defmodule Oneiroi.Sunna.QuestionRestTest do
       {:ok, q1} = ask(ctx, ctx.n, ctx.act, ctx.me)
 
       # The next turn starting closes a turn but ends no run.
-      :ok = CoderReactions.handle(closed(ctx, "next_turn"), %{})
+      :ok = Reactions.handle(closed(ctx, "next_turn"), %{})
       assert %{rest: nil} = coder_card(ctx)
 
-      :ok = CoderReactions.handle(closed(ctx, "stop"), %{})
+      :ok = Reactions.handle(closed(ctx, "stop"), %{})
       assert %{rest: %{questions: [^q1]}, explanation: explanation} = coder_card(ctx)
       assert explanation == "waits on #{q1}"
 
@@ -514,7 +514,7 @@ defmodule Oneiroi.Sunna.QuestionRestTest do
       :ok = Sunna.queue_withdraw_question(ctx.h, ctx.n, q1, "The lean stands.", ctx.andrew)
       assert %{rest: nil} = coder_card(ctx)
 
-      assert {:ok, :letter} = QuestionRoutes.withdrawn(ctx.h, ctx.n, q1, ctx.a_andrew)
+      assert {:ok, :letter} = Routes.withdrawn(ctx.h, ctx.n, q1, ctx.a_andrew)
 
       assert Enum.any?(
                Kumbukumbu.letters(ctx.id),
@@ -522,7 +522,7 @@ defmodule Oneiroi.Sunna.QuestionRestTest do
              )
 
       # Withdrawn by the holder herself: nothing to carry.
-      assert {:ok, :nobody} = QuestionRoutes.withdrawn(ctx.h, ctx.n, q1, ctx.coder)
+      assert {:ok, :nobody} = Routes.withdrawn(ctx.h, ctx.n, q1, ctx.coder)
     end
   end
 end

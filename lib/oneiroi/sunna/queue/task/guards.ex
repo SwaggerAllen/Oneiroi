@@ -1,0 +1,227 @@
+defmodule Oneiroi.Sunna.Queue.Task.Guards do
+  @moduledoc """
+  Scarlett's guards, read by the parts of a task's aggregate
+  (`Oneiroi.Sunna.QueueTask`, sunna#136) that move gated work and decide
+  reviews: the review standing in front of a gated activity and what it
+  authorizes, the approval that lapses when the head moves past its pin
+  (1), the pin a gated activity is finished on, and the review never
+  skipped while gated work behind it still stands (§7).
+
+  A leaf: it reads the state's fields as a map and names no part.
+  """
+
+  alias Oneiroi.Sunna.Error
+  alias Oneiroi.Sunna.Events.Queue, as: E
+  alias Oneiroi.Sunna.Queue.Graph, as: G
+  alias Oneiroi.Sunna.QueueRules, as: R
+
+  @doc """
+  The gated activities a review authorizes (§6.1): in the layer after
+  it, of its artifact, destination and action, still standing.
+  """
+  @spec authorized(map(), map(), map()) :: [String.t()]
+  def authorized(s, task, review) do
+    i = G.layer_of(task, review.id)
+
+    for id <- Enum.at(task.layers, i + 1) || [],
+        a = s.acts[id],
+        a.type in G.guarded_types(),
+        a.status not in ~w(done skipped),
+        guards?(review, a),
+        do: id
+  end
+
+  @doc "Whether a review guards a gated activity: its artifact, destination and action."
+  @spec guards?(map(), map()) :: boolean()
+  def guards?(review, gated),
+    do:
+      review.artifact == gated.artifact and review.destination == gated.destination and
+        review.action == gated.type
+
+  # The approving review in front of a gated activity, or nil.
+  defp review_of(s, task, act) do
+    case G.layer_of(task, act.id) do
+      i when is_integer(i) and i > 0 ->
+        task.layers
+        |> Enum.at(i - 1)
+        |> Enum.map(&s.acts[&1])
+        |> Enum.find(&(&1.type == "review" and guards?(&1, act)))
+
+      _first ->
+        nil
+    end
+  end
+
+  @doc """
+  Scarlett's first guard: a head that moved past the approved pin
+  lapses the approval, at the moment of execution. The lapse, or nil.
+  """
+  @spec lapsed(map(), map(), map(), term(), map()) :: struct() | nil
+  def lapsed(s, task, act, head, c) do
+    with true <- act.type in G.guarded_types(),
+         %{approved_pin: approved} = review when is_binary(approved) <- review_of(s, task, act),
+         true <- is_binary(head) and not same_pin?(head, approved) do
+      %E.ApprovalLapsed{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        task: task.number,
+        act: review.id,
+        gated: act.id,
+        approved_pin: approved,
+        head: head
+      }
+    else
+      _ -> nil
+    end
+  end
+
+  @doc """
+  The move itself, unless the approval it rests on has lapsed: then the
+  lapse is the event instead.
+  """
+  @spec unless_lapsed(struct() | nil, (-> term())) :: term()
+  def unless_lapsed(nil, move), do: move.()
+  def unless_lapsed(lapse, _move), do: lapse
+
+  @doc "A gated activity is done on the revision its review approved, named."
+  @spec pin_ok(map(), map(), map(), term()) :: :ok | {:error, Error.t()}
+  def pin_ok(s, task, act, pin) do
+    cond do
+      act.type in G.gated_types() ->
+        approved_pin_ok(review_of(s, task, act), pin)
+
+      # A promotion with a review in front of it is done on the revision
+      # that review approved; with none, or none approving, on any (sunna#105).
+      act.type in G.guarded_types() ->
+        case review_of(s, task, act) do
+          %{approved_pin: approved} = review when is_binary(approved) ->
+            approved_pin_ok(review, pin)
+
+          _no_review ->
+            :ok
+        end
+
+      true ->
+        :ok
+    end
+  end
+
+  defp approved_pin_ok(%{approved_pin: approved}, pin) when is_binary(approved) do
+    if is_binary(pin) and same_pin?(pin, approved),
+      do: :ok,
+      else: {:error, Error.new(:sunna_queue_pin_mismatch, :sunna_queue_finish_pin)}
+  end
+
+  defp approved_pin_ok(_unapproved, _pin),
+    do: {:error, Error.new(:sunna_queue_review_required, :sunna_queue_finish_unreviewed)}
+
+  @doc "A short sha and the full one are one revision."
+  @spec same_pin?(String.t(), String.t()) :: boolean()
+  def same_pin?(a, b),
+    do: String.starts_with?(a, b) or String.starts_with?(b, a)
+
+  @doc """
+  A review standing in front of a gated activity still to run is never
+  skipped (§7): skip the gated activity first, or approve it.
+  """
+  @spec not_guarding(map(), map(), map()) :: :ok | {:error, Error.t()}
+  def not_guarding(s, task, %{type: "review"} = act) do
+    if authorized(s, task, act) == [],
+      do: :ok,
+      else: {:error, Error.new(:sunna_queue_review_required, :sunna_queue_skip_review)}
+  end
+
+  def not_guarding(_s, _task, _act), do: :ok
+
+  @doc """
+  A pull request's review with no merge step after it is the merge
+  (sunna#118): approving it, or waiving it (sunna#180), waits for the
+  merge. A task that still has its merge step keeps it.
+  """
+  @spec merge_awaited?(map(), map(), map()) :: boolean()
+  def merge_awaited?(s, task, review) do
+    i = G.layer_of(task, review.id)
+
+    review.action == "merge" and is_binary(review.artifact) and
+      not Enum.any?(
+        Enum.at(task.layers, i + 1) || [],
+        &(s.acts[&1].type == "merge" and guards?(review, s.acts[&1]))
+      )
+  end
+
+  @doc """
+  Whether a review may be waived (sunna#180): never one in front of a
+  gated activity still to run, which runs only on an approval, and a
+  merge's review that waits on its merge names a pull request first, as
+  its approval does (sunna#140). Each refusal names what it guards.
+  """
+  @spec waivable(map(), map(), map()) :: :ok | {:error, Error.t()}
+  def waivable(s, task, review) do
+    gated = authorized(s, task, review)
+
+    cond do
+      gated != [] ->
+        {:error,
+         Error.new(:sunna_queue_review_required, :sunna_queue_waive_gated,
+           named:
+             "#{review.id} stands in front of #{Enum.join(gated, ", ")}, which runs only on its approval, so it cannot be waived"
+         )}
+
+      # A waiver closes the review, and its close waits for its own open
+      # questions (sunna#197).
+      close_waits(s, review) != :ok ->
+        close_waits(s, review)
+
+      merge_awaited?(s, task, review) and not R.pr_citation?(review.artifact) ->
+        {:error,
+         Error.new(:sunna_queue_pr_required, :sunna_queue_waive_not_a_pr,
+           named:
+             "#{review.id} lets a pull request merge, and #{review.artifact} is not one; attach it first"
+         )}
+
+      true ->
+        :ok
+    end
+  end
+
+  # ---- questions (sunna#197) ----
+
+  @doc "The citations of the open questions attached to a step, in asking order."
+  @spec open_on(map(), String.t()) :: [String.t()]
+  def open_on(s, step) do
+    (Map.get(s, :questions) || %{})
+    |> Map.values()
+    |> Enum.filter(&(&1.asks == step and &1.status == "open"))
+    |> Enum.sort_by(& &1.n)
+    |> Enum.map(& &1.citation)
+  end
+
+  @doc """
+  A step's close waits for its own open questions (sunna#197): its
+  finish, skip, promote and every review decision on it are refused
+  while one is open, naming each and the three ways it ends. `:ok` when
+  none is.
+  """
+  @spec close_waits(map(), map()) :: :ok | {:error, Error.t()}
+  def close_waits(s, act) do
+    case open_on(s, act.id) do
+      [] ->
+        :ok
+
+      open ->
+        {:error,
+         Error.new(:sunna_queue_question_open, :sunna_queue_step_question_open,
+           open: open,
+           named:
+             "#{act.id} waits for #{Enum.map_join(open, ", ", &open_words(s, &1))} before it can close; " <>
+               "a question ends when its answerer answers it (queue_answer), or when its asker, the task's owner or a witness withdraws it (queue_question_withdraw) or supersedes it (queue_question with supersedes); its work goes on meanwhile, on the lean"
+         )}
+    end
+  end
+
+  defp open_words(s, citation) do
+    q = s.questions[citation]
+    "#{citation} (open, for #{q.answerer})"
+  end
+end

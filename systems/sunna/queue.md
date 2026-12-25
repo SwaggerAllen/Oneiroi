@@ -1,27 +1,7 @@
 ---
 paths:
-  - lib/oneiroi/sunna/assignee.ex
-  - lib/oneiroi/sunna/projectors/queue.ex
   - lib/oneiroi/sunna/queue.ex
-  - lib/oneiroi/sunna/queue_actions.ex
-  - lib/oneiroi/sunna/queue_commands.ex
-  - lib/oneiroi/sunna/queue_events.ex
-  - lib/oneiroi/sunna/queue_graph.ex
-  - lib/oneiroi/sunna/queue_guidance.ex
-  - lib/oneiroi/sunna/queue_reads.ex
-  - lib/oneiroi/sunna/queue_records.ex
-  - lib/oneiroi/sunna/queue_release.ex
-  - lib/oneiroi/sunna/queue_restream.ex
-  - lib/oneiroi/sunna/queue_router.ex
-  - lib/oneiroi/sunna/queue_rules.ex
-  - lib/oneiroi/sunna/queue_snapshot.ex
-  - lib/oneiroi/sunna/queue_space.ex
-  - lib/oneiroi/sunna/queue_store.ex
-  - lib/oneiroi/sunna/queue_task.ex
-  - lib/oneiroi/sunna/queue_task/**
-  - lib/oneiroi/sunna/queues.ex
-  - lib/oneiroi/sunna/task_moves.ex
-  - lib/oneiroi/sunna/task_router.ex
+  - lib/oneiroi/sunna/queue/**
   - lib/oneiroi_web/controllers/queue_controller.ex
   - lib/oneiroi_web/controllers/queue_json.ex
   - lib/oneiroi_web/channels/house_channel.ex
@@ -50,7 +30,6 @@ paths:
   - test/oneiroi/sunna/waiver_notes_test.exs
   - test/oneiroi_web/queue_routes_test.exs
   - test/oneiroi_web/succession_queue_routes_test.exs
-  - lib/oneiroi/sunna/queue_templates.ex
 scope: The house queue: projects, templates, tasks, layers and steps, reviews, documents, promotions, waits and releases.
 ---
 
@@ -197,4 +176,4 @@ The household's queue stream and each task's stream, their snapshot and the one-
 
 ## #2 Depends on
 
-Boundary deps, as `Oneiroi.Sunna.Queue` declares them: agathos-daimon, gaia, kumbukumbu, nisaba, sunna/backlog, sunna/checkins, sunna/coder, sunna/merge_pass, sunna/questions, sunna/work.
+Boundary deps, as `Oneiroi.Sunna.Queue` declares them: gaia, sunna, sunna/backlog.

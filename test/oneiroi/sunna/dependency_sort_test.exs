@@ -4,7 +4,7 @@ defmodule Oneiroi.Sunna.DependencySortTest do
   """
   use ExUnit.Case, async: true
 
-  import Oneiroi.Sunna.DependencySort, only: [preview: 3]
+  import Oneiroi.Sunna.Backlog.DependencySort, only: [preview: 3]
 
   test "2. Already sorted" do
     result = preview([1, 2, 3], [{3, 1}], %{})

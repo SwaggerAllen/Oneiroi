@@ -19,14 +19,14 @@ defmodule Oneiroi.Sunna.QueueReads do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Sunna.Assignee
-  alias Oneiroi.Sunna.CodeSlots
+  alias Oneiroi.Sunna.Backlog.Board
+  alias Oneiroi.Sunna.Coder.Slots
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Queue
-  alias Oneiroi.Sunna.QueueBoard
-  alias Oneiroi.Sunna.QueueGraph
+  alias Oneiroi.Sunna.Queue.Graph
+  alias Oneiroi.Sunna.Queue.Space
+  alias Oneiroi.Sunna.Queue.State
   alias Oneiroi.Sunna.QueueRules
-  alias Oneiroi.Sunna.QueueSpace
-  alias Oneiroi.Sunna.QueueState
   alias Oneiroi.Sunna.QueueStore, as: S
   alias Oneiroi.Sunna.WorkDecision
 
@@ -37,7 +37,7 @@ defmodule Oneiroi.Sunna.QueueReads do
 
   @doc "The members as the queue names them: `resident:<id>` or `witness:<id>`, with the house's name for each; a succession workspace's queue its roster (sunna#135)."
   def members(household_id) do
-    for m <- QueueSpace.members(household_id) do
+    for m <- Space.members(household_id) do
       %{
         assignee: "#{m.kind}:#{m.id}",
         kind: m.kind,
@@ -298,7 +298,7 @@ defmodule Oneiroi.Sunna.QueueReads do
   end
 
   @doc "The queue's state: paused or not (sunna#94)."
-  def state(household_id), do: QueueState.get(household_id)
+  def state(household_id), do: State.get(household_id)
 
   @doc "The household's projects, open first, then by name."
   def projects(household_id) do
@@ -365,8 +365,8 @@ defmodule Oneiroi.Sunna.QueueReads do
           slug -> from(t in query, where: t.project == ^slug)
         end
 
-      labels = QueueBoard.labels(Repo.get(S.State, household_id))
-      Enum.map(Repo.all(query), &QueueBoard.classified(&1, labels))
+      labels = Board.labels(Repo.get(S.State, household_id))
+      Enum.map(Repo.all(query), &Board.classified(&1, labels))
     end)
   end
 
@@ -414,13 +414,13 @@ defmodule Oneiroi.Sunna.QueueReads do
   end
 
   defp backlog_entries(household_id) do
-    board = Scope.platform(fn -> QueueBoard.load(Repo, household_id) end)
+    board = Scope.platform(fn -> Board.load(Repo, household_id) end)
 
     %{
-      entries: QueueBoard.entries(board),
+      entries: Board.entries(board),
       finished:
         Enum.map(
-          QueueBoard.finished(board),
+          Board.finished(board),
           &Map.take(&1, [:kind, :number, :batch, :batch_deleted, :at, :status])
         )
     }
@@ -479,7 +479,7 @@ defmodule Oneiroi.Sunna.QueueReads do
             )
 
           %{
-            task: QueueBoard.classified(task, QueueBoard.labels(Repo.get(S.State, household_id))),
+            task: Board.classified(task, Board.labels(Repo.get(S.State, household_id))),
             layers: acts |> Enum.group_by(& &1.layer) |> Enum.sort() |> Enum.map(&elem(&1, 1)),
             resets: resets(facts),
             merge: merge(task, facts, questions),
@@ -987,7 +987,7 @@ defmodule Oneiroi.Sunna.QueueReads do
       rows = Repo.all(query)
       lines = lines(rows)
       tasks = rows |> Enum.map(&elem(&1, 0).task) |> Enum.uniq()
-      labels = QueueBoard.labels(Repo.get(S.State, household_id))
+      labels = Board.labels(Repo.get(S.State, household_id))
       places = places(household_id)
       waits = if tasks == [], do: %{}, else: task_waits(household_id, tasks)
       taken = taken_at(household_id, tasks)
@@ -998,7 +998,7 @@ defmodule Oneiroi.Sunna.QueueReads do
       rows
       |> Enum.map(fn {a, t} ->
         a
-        |> card(QueueBoard.classified(t, labels), Map.get(waits, a.task, []), taken[a.act_id])
+        |> card(Board.classified(t, labels), Map.get(waits, a.task, []), taken[a.act_id])
         |> Map.put(:answered_at, answered[a.act_id])
         |> Map.put(:listen, listens[a.act_id])
         |> Map.put(:rest, rests[a.act_id])
@@ -1029,7 +1029,7 @@ defmodule Oneiroi.Sunna.QueueReads do
 
     waits =
       Enum.reduce(ids, %{}, fn id, acc ->
-        Map.merge(acc, id |> coder_holdings() |> CodeSlots.waits())
+        Map.merge(acc, id |> coder_holdings() |> Slots.waits())
       end)
 
     Enum.map(cards, fn c ->
@@ -1100,10 +1100,10 @@ defmodule Oneiroi.Sunna.QueueReads do
     # slot wait with the slots free.
     candidates = Enum.flat_map(orders, & &1.scheduled)
 
-    CodeSlots.allocate(
+    Slots.allocate(
       held,
-      Enum.filter(candidates, &CodeSlots.candidate?/1),
-      CodeSlots.caps(line)
+      Enum.filter(candidates, &Slots.candidate?/1),
+      Slots.caps(line)
     )
   end
 
@@ -1602,7 +1602,7 @@ defmodule Oneiroi.Sunna.QueueReads do
       assignee: a.assignee,
       status: a.status,
       view: a.view,
-      gated: a.type in QueueGraph.gated_types(),
+      gated: a.type in Graph.gated_types(),
       artifact: a.artifact,
       destination: a.destination,
       surface_additions: a.surface_additions,

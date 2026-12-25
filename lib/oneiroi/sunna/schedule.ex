@@ -6,7 +6,7 @@ defmodule Oneiroi.Sunna.Schedule do
   happened, so a check-in fires once a day whatever restarts.
   """
 
-  alias Oneiroi.Sunna.CheckinParts
+  alias Oneiroi.Sunna.Checkins.Parts
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events
@@ -78,9 +78,7 @@ defmodule Oneiroi.Sunna.Schedule do
       },
       else:
         {:error,
-         Error.new(:sunna_parts_invalid, :sunna_house_prompt_parts_invalid,
-           parts: CheckinParts.keys()
-         )}
+         Error.new(:sunna_parts_invalid, :sunna_house_prompt_parts_invalid, parts: Parts.keys())}
   end
 
   def execute(%__MODULE__{checkins: checkins}, %Commands.SetCheckin{} = c) do
@@ -97,7 +95,7 @@ defmodule Oneiroi.Sunna.Schedule do
 
       not parts_ok?(c.parts) ->
         {:error,
-         Error.new(:sunna_parts_invalid, :sunna_checkin_parts_invalid, parts: CheckinParts.keys())}
+         Error.new(:sunna_parts_invalid, :sunna_checkin_parts_invalid, parts: Parts.keys())}
 
       not Map.has_key?(checkins, c.key) ->
         %Events.CheckinSet{
@@ -813,7 +811,7 @@ defmodule Oneiroi.Sunna.Schedule do
   defp parts_ok?(parts),
     do:
       is_list(parts) and parts == Enum.uniq(parts) and
-        Enum.all?(parts, &(&1 in CheckinParts.keys()))
+        Enum.all?(parts, &(&1 in Parts.keys()))
 
   defp day_ok?(day), do: is_binary(day) and match?({:ok, _}, Date.from_iso8601(day))
 

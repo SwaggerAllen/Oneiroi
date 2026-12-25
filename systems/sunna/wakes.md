@@ -1,13 +1,7 @@
 ---
 paths:
-  - lib/oneiroi/sunna/closing_text.ex
-  - lib/oneiroi/sunna/projectors/wakes.ex
-  - lib/oneiroi/sunna/task_post_worker.ex
-  - lib/oneiroi/sunna/task_wakes.ex
-  - lib/oneiroi/sunna/wake.ex
-  - lib/oneiroi/sunna/wake_call.ex
-  - lib/oneiroi/sunna/wake_routes.ex
   - lib/oneiroi/sunna/wakes.ex
+  - lib/oneiroi/sunna/wakes/**
   - priv/prompts/letters_wake.md
   - test/oneiroi/sunna/letter_wait_sender_test.exs
   - test/oneiroi/sunna/task_wakes_test.exs
@@ -67,4 +61,4 @@ The routing of every wake that is not a scheduled firing: letter wakes and their
 
 ## #2 Depends on
 
-Boundary deps, as `Oneiroi.Sunna.Wakes` declares them: agathos-daimon, kumbukumbu, nisaba, sunna/checkins, sunna/free_time, sunna/questions, sunna/queue, sunna/work.
+Boundary deps, as `Oneiroi.Sunna.Wakes` declares them: agathos-daimon, kumbukumbu, nisaba, sunna, sunna/free_time, sunna/work.

@@ -1,19 +1,7 @@
 ---
 paths:
-  - lib/oneiroi/sunna/late_answer_wakes.ex
-  - lib/oneiroi/sunna/late_answer_worker.ex
-  - lib/oneiroi/sunna/late_answers.ex
-  - lib/oneiroi/sunna/listen_wakes.ex
-  - lib/oneiroi/sunna/listen_worker.ex
-  - lib/oneiroi/sunna/listens.ex
-  - lib/oneiroi/sunna/question_routes.ex
-  - lib/oneiroi/sunna/question_wakes.ex
-  - lib/oneiroi/sunna/question_worker.ex
-  - lib/oneiroi/sunna/waiting_answers.ex
-  - lib/oneiroi/sunna/queue_task/questions.ex
-  - lib/oneiroi/sunna/queue_task/rests.ex
-  - lib/oneiroi/sunna/queue_task/listening.ex
-  - lib/oneiroi/sunna/queue_task/marks.ex
+  - lib/oneiroi/sunna/questions.ex
+  - lib/oneiroi/sunna/questions/**
   - test/oneiroi/sunna/late_answers_test.exs
   - test/oneiroi/sunna/listening_test.exs
   - test/oneiroi/sunna/question_rest_test.exs
@@ -132,4 +120,4 @@ Every question on its asking step, cited `<step>/q<n>`, its answer and withdrawa
 
 ## #2 Depends on
 
-Boundary deps, as `Oneiroi.Sunna.Questions` declares them: agathos-daimon, gaia, kumbukumbu, nisaba, sunna/checkins, sunna/coder, sunna/merge_pass, sunna/queue, sunna/wakes.
+Boundary deps, as `Oneiroi.Sunna.Questions` declares them: agathos-daimon, gaia, kumbukumbu, nisaba, sunna, sunna/coder, sunna/queue, sunna/wakes.

@@ -4,17 +4,30 @@ defmodule Oneiroi.Sunna.Checkins do
   The schedule owns the snapshot. The queue's unique project/slug reserves
   the task number even if the process stops before opening its stream.
   """
+  use Boundary,
+    deps: [
+      Oneiroi.Sunna,
+      Oneiroi.AgathosDaimon,
+      Oneiroi.Gaia,
+      Oneiroi.Kumbukumbu,
+      Oneiroi.Nisaba,
+      Oneiroi.Sunna.FreeTime,
+      Oneiroi.Sunna.Queue,
+      Oneiroi.Sunna.Work
+    ],
+    exports: [Backfill, Calendar, Firings, History, Parts, Steps]
+
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Gaia
-  alias Oneiroi.Sunna.CheckinSteps
+  alias Oneiroi.Sunna.Checkins.Steps
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue.TaskNumbered
   alias Oneiroi.Sunna.Queue
+  alias Oneiroi.Sunna.Queue.Restream
   alias Oneiroi.Sunna.QueueCommands, as: C
   alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.QueueRestream
   alias Oneiroi.Sunna.QueueRouter
   alias Oneiroi.Sunna.QueueRules
   alias Oneiroi.Sunna.Router
@@ -147,7 +160,7 @@ defmodule Oneiroi.Sunna.Checkins do
 
   # Project and templates are established before either scope cuts over.
   defp provision(h) do
-    with :ok <- QueueRestream.ensure(h) do
+    with :ok <- Restream.ensure(h) do
       q = queue(h)
 
       with :ok <- available(q, q.projects, "project", @project),
@@ -218,7 +231,7 @@ defmodule Oneiroi.Sunna.Checkins do
 
     case QueueReads.checkin(h, slug) do
       nil -> create(h, s, slug)
-      %{status: "open", number: n} -> CheckinSteps.advance(QueueReads.task(h, n))
+      %{status: "open", number: n} -> Steps.advance(QueueReads.task(h, n))
       _ -> :ok
     end
   end
@@ -252,7 +265,7 @@ defmodule Oneiroi.Sunna.Checkins do
     with :ok <- expire_previous(h, s),
          {:ok, n} <- number(q, cmd),
          {:ok, _} <- TaskMoves.dispatch_move(%{cmd | task: n}) do
-      CheckinSteps.advance(QueueReads.task(h, n))
+      Steps.advance(QueueReads.task(h, n))
     end
   end
 
@@ -267,7 +280,7 @@ defmodule Oneiroi.Sunna.Checkins do
     why = "Expired at claim of #{s["scope"]} #{s["key"]} #{s["day"]}"
 
     Enum.reduce_while(QueueReads.open_checkins(h, s), :ok, fn t, _ ->
-      case CheckinSteps.expire(t, why) do
+      case Steps.expire(t, why) do
         :ok -> {:cont, :ok}
         error -> {:halt, error}
       end

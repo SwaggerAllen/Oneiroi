@@ -19,7 +19,7 @@ defmodule Oneiroi.Sunna.FreeTimeContinueTest do
   alias Oneiroi.Nisaba
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Sunna
-  alias Oneiroi.Sunna.FreeTimes
+  alias Oneiroi.Sunna.FreeTime.FreeTimes
 
   setup do
     witness = Fixtures.account!()

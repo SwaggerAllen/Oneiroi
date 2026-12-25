@@ -38,96 +38,82 @@ defmodule Oneiroi.Sunna do
       Oban
     ],
     exports: [
+      # What callers outside the system reach.
       Error,
       Schedule,
       Schedules,
-      Calendar,
+      Checkins.Calendar,
       Router,
       TickWorker,
       FreeTimeWorker,
       WorkWorker,
-      WorkLoop,
+      Work.Loop,
       WorkRouter,
       Work,
       Queue,
-      QueueGraph,
+      Queue.Graph,
       QueueRouter,
       Queues,
-      QueueCommands.OpenProject,
-      QueueCommands.CloseProject,
-      QueueCommands.DefineTemplate,
-      QueueCommands.OpenTask,
-      QueueCommands.TakeActivity,
-      QueueCommands.FinishActivity,
-      QueueCommands.SkipActivity,
-      QueueCommands.BlockActivity,
-      QueueCommands.ReopenActivity,
-      QueueCommands.HandOffActivity,
-      QueueCommands.SettleMerge,
-      QueueCommands.FailActivity,
-      QueueCommands.AssignActivity,
-      QueueCommands.DecideReview,
-      QueueCommands.StandWaiver,
-      QueueCommands.WithdrawWaiver,
-      QueueCommands.DropTask,
-      QueueCommands.ArchiveTask,
-      QueueCommands.FillSlot,
-      QueueCommands.AttachPr,
-      QueueCommands.AttachDocument,
-      QueueCommands.DetachDocument,
-      QueueCommands.EditLayers,
-      QueueCommands.PauseQueue,
-      QueueCommands.ResumeQueue,
-      QueueCommands.MakeBatch,
-      QueueCommands.ArrangeBacklog,
-      QueueStore.Project,
-      QueueStore.Task,
-      QueueStore.Activity,
-      QueueStore.History,
-      QueueStore.Template,
-      QueueStore.State,
-      QueueStore.Batch,
       Wake,
-      CheckinParts,
+      Checkins.Parts,
       Store,
       {Events, []},
       {Commands, []},
-      {Store, []}
+      {Store, []},
+      # The parent's kernel, which its subsystems reach through their
+      # dependency on it (systems/sunna.md, #1 Owns): the streams' commands,
+      # projections and rules, the queue's service and reads, the wake
+      # port and log, and the workers, kept under their stored names.
+      {QueueCommands, []},
+      {QueueStore, []},
+      AnswerKinds,
+      Assignee,
+      ClosingText,
+      CoderAlias,
+      LateAnswerWorker,
+      QueueReads,
+      QueueRules,
+      TaskMoves,
+      Ticks,
+      WakeCall,
+      WakeLog,
+      WorkDecision
     ]
 
   alias Oneiroi.Config
   alias Oneiroi.Scope
-  alias Oneiroi.Sunna.Backfill
-  alias Oneiroi.Sunna.Bindings
-  alias Oneiroi.Sunna.Calendar
-  alias Oneiroi.Sunna.CheckinHistory
   alias Oneiroi.Sunna.Checkins
-  alias Oneiroi.Sunna.CheckinSteps
+  alias Oneiroi.Sunna.Checkins.Backfill
+  alias Oneiroi.Sunna.Checkins.Calendar
+  alias Oneiroi.Sunna.Checkins.Firings
+  alias Oneiroi.Sunna.Checkins.History
+  alias Oneiroi.Sunna.Checkins.Steps
   alias Oneiroi.Sunna.ClosingText
+  alias Oneiroi.Sunna.Coder.Bells
+  alias Oneiroi.Sunna.Coder.Bindings
+  alias Oneiroi.Sunna.Coder.Delegations
+  alias Oneiroi.Sunna.Coder.Sweeps
   alias Oneiroi.Sunna.CoderAlias
-  alias Oneiroi.Sunna.CoderBells
-  alias Oneiroi.Sunna.CoderSweeps
-  alias Oneiroi.Sunna.Delegations
-  alias Oneiroi.Sunna.Firings
-  alias Oneiroi.Sunna.QueueAutoMerge
-  alias Oneiroi.Sunna.QueueMergePass
+  alias Oneiroi.Sunna.MergePass.AutoMerge
+  alias Oneiroi.Sunna.MergePass.Pass
+  alias Oneiroi.Sunna.Queue
+  alias Oneiroi.Sunna.Queue.Records, as: QueueRecords
+  alias Oneiroi.Sunna.Queue.Space
+  alias Oneiroi.Sunna.Queue.Templates
   alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.QueueRecords
   alias Oneiroi.Sunna.QueueRules
   alias Oneiroi.Sunna.Queues
-  alias Oneiroi.Sunna.QueueSpace
-  alias Oneiroi.Sunna.QueueTemplates
   alias Oneiroi.Sunna.Schedule
   alias Oneiroi.Sunna.Schedules
-  alias Oneiroi.Sunna.Sessions
   alias Oneiroi.Sunna.Store
-  alias Oneiroi.Sunna.TaskWakes
   alias Oneiroi.Sunna.TickWorker
   alias Oneiroi.Sunna.WakeCall
-  alias Oneiroi.Sunna.WakeRoutes
-  alias Oneiroi.Sunna.Wakes
-  alias Oneiroi.Sunna.WorkLetters
-  alias Oneiroi.Sunna.WorkLoop
+  alias Oneiroi.Sunna.WakeLog
+  alias Oneiroi.Sunna.Wakes.Routes
+  alias Oneiroi.Sunna.Wakes.TaskWakes
+  alias Oneiroi.Sunna.Work.Letters
+  alias Oneiroi.Sunna.Work.Loop
+  alias Oneiroi.Sunna.Work.Sessions
 
   @impl Oneiroi.Component
   def licensing, do: [distribution: :service, license: "AGPL-3.0-or-later"]
@@ -407,17 +393,17 @@ defmodule Oneiroi.Sunna do
   def children,
     do: [
       Oneiroi.Sunna.Projectors.Schedules,
-      Oneiroi.Sunna.Projectors.Work,
-      Oneiroi.Sunna.Projectors.Wakes,
-      Oneiroi.Sunna.Projectors.Queue,
-      Oneiroi.Sunna.QueueRelease,
-      Oneiroi.Sunna.QuestionWakes,
-      Oneiroi.Sunna.LateAnswerWakes,
-      Oneiroi.Sunna.TaskSessions,
-      Oneiroi.Sunna.ListenWakes,
-      Oneiroi.Sunna.CoderReactions,
-      Oneiroi.Sunna.CoderEligibility,
-      Oneiroi.Sunna.SessionEnds
+      Oneiroi.Sunna.Work.Projector,
+      Oneiroi.Sunna.Wakes.Projector,
+      Oneiroi.Sunna.Queue.Projector,
+      Oneiroi.Sunna.Queue.Release,
+      Oneiroi.Sunna.Questions.QuestionWakes,
+      Oneiroi.Sunna.Questions.LateAnswerWakes,
+      Oneiroi.Sunna.Work.TaskSessions,
+      Oneiroi.Sunna.Questions.ListenWakes,
+      Oneiroi.Sunna.Coder.Reactions,
+      Oneiroi.Sunna.Coder.Eligibility,
+      Oneiroi.Sunna.Work.SessionEnds
     ]
 
   @doc "What a resident reports when the house checks in (sunna#65), by the house check-in's key; nil when not set."
@@ -497,11 +483,11 @@ defmodule Oneiroi.Sunna do
 
   @doc "Read a resident or household schedule's occurrences with their evidence."
   @spec checkin_occurrences(:resident | :house, String.t()) :: list() | tuple()
-  defexport(checkin_occurrences(kind, id), do: CheckinHistory.list(kind, id))
+  defexport(checkin_occurrences(kind, id), do: History.list(kind, id))
 
   @doc "Look up the exact check-in run by its failed turn."
   @spec checkin_for_turn(String.t(), String.t()) :: map() | nil
-  defexport(checkin_for_turn(id, turn), do: CheckinHistory.action(id, turn))
+  defexport(checkin_for_turn(id, turn), do: History.action(id, turn))
 
   @doc "Run the house schedule on its own clock."
   @spec house_checkin_tick(String.t(), DateTime.t(), list()) :: term()
@@ -511,13 +497,13 @@ defmodule Oneiroi.Sunna do
 
   @doc "Runs a scheduled house step through its run fence."
   @spec house_checkin_step(map(), function()) :: term()
-  defexport(house_checkin_step(args, house), do: CheckinSteps.perform(args, house))
+  defexport(house_checkin_step(args, house), do: Steps.perform(args, house))
   @doc "Records the sole turn start under a check-in run."
   @spec checkin_start(String.t(), String.t(), String.t()) :: term()
-  defexport(checkin_start(id, run, turn), do: CheckinSteps.start(id, run, turn))
+  defexport(checkin_start(id, run, turn), do: Steps.start(id, run, turn))
   @doc "Ends the run with its turn, even after its caller left."
   @spec checkin_end(String.t(), String.t(), String.t(), term()) :: term()
-  defexport(checkin_end(id, run, turn, result), do: CheckinSteps.ended(id, run, turn, result))
+  defexport(checkin_end(id, run, turn, result), do: Steps.ended(id, run, turn, result))
 
   @doc "The check-in before a legacy failure."
   @spec checkin_fired_before(String.t(), DateTime.t()) :: map() | nil
@@ -568,33 +554,33 @@ defmodule Oneiroi.Sunna do
   @doc "Gives the work runs back (sunna#53, #101): the witness's, with a note; the loop checks at once."
   @spec work_reset_runs(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
   defexport(work_reset_runs(resident_id, note, actor),
-    do: WorkLoop.reset_runs_by(resident_id, note, actor)
+    do: Loop.reset_runs_by(resident_id, note, actor)
   )
 
   @doc "Gives one activity's runs back on its task (sunna#106): the witness's, with a note; an activity blocked for running out is opened again, and the loop checks."
   @spec queue_runs_back(String.t(), pos_integer(), String.t(), String.t(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
   defexport(queue_runs_back(household_id, task, act, note, actor),
-    do: WorkLoop.runs_back(household_id, task, act, note, actor)
+    do: Loop.runs_back(household_id, task, act, note, actor)
   )
 
   @doc "Skips the free-time wait (sunna#76): the witness's, with a note; the loop checks at once."
   @spec work_skip_care(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
   defexport(work_skip_care(resident_id, note, actor),
-    do: WorkLoop.skip_care_by(resident_id, note, actor)
+    do: Loop.skip_care_by(resident_id, note, actor)
   )
 
   @doc "Takes up a line a stopped run rested (sunna#109): the witness's or hers, with a note."
   @spec work_resume(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
   defexport(work_resume(resident_id, note, actor),
-    do: WorkLoop.resume_by(resident_id, note, actor)
+    do: Loop.resume_by(resident_id, note, actor)
   )
 
   @doc "Sets her N (sunna#265): how many of her activities her line runs at once; the witness's, with a note; refused above the ceiling in force (her household's M when its witness set it, else the platform's default, sunna#179), naming which. Answers her N, the ceiling in force, the platform's default, M and the household's live runs."
   @spec work_set_parallel(String.t(), pos_integer(), String.t(), Oneiroi.Actor.t()) ::
           {:ok, map()} | {:error, term()}
   defexport(work_set_parallel(resident_id, runs, note, actor),
-    do: WorkLoop.set_parallel_by(resident_id, runs, note, actor)
+    do: Loop.set_parallel_by(resident_id, runs, note, actor)
   )
 
   @doc "Sets her Claude Code's code and docs caps (sunna#215): how many steps of each class it holds handed off at once; the witness's, each a whole number from 1 with no ceiling, with an optional note. Answers her caps and what it holds against each."
@@ -607,7 +593,7 @@ defmodule Oneiroi.Sunna do
         ) ::
           {:ok, map()} | {:error, term()}
   defexport(work_set_caps(resident_id, code, docs, note, actor),
-    do: WorkLoop.set_caps_by(resident_id, code, docs, note, actor)
+    do: Loop.set_caps_by(resident_id, code, docs, note, actor)
   )
 
   @doc """
@@ -654,33 +640,33 @@ defmodule Oneiroi.Sunna do
   @doc "Her open work session for a task (sunna#188), or nil."
   @spec work_session(String.t(), String.t(), pos_integer()) :: map() | nil
   defexport(work_session(resident_id, space, task),
-    do: WorkLoop.open_session(resident_id, space, task)
+    do: Loop.open_session(resident_id, space, task)
   )
 
   @doc "Stops a paused work run (sunna#165): it has no turn running to stop, so it ends here, failed and joining the stops resting her line (brain#167); refused when the key is no paused run of hers."
   @spec work_stop_paused(String.t(), String.t(), atom()) :: :ok | {:error, term()}
   defexport(work_stop_paused(resident_id, key, by),
-    do: WorkLoop.stop_paused(resident_id, key, by)
+    do: Loop.stop_paused(resident_id, key, by)
   )
 
   @doc "Sets a household's M (sunna#265, #179): the most work runs live at once across its residents, and the ceiling on each one's N while set; a witness of the household's, with a note, a whole number from the larger of `SUNNA_WORK_PARALLEL_RUNS` and its resident count to `SUNNA_WORK_PARALLEL_RUNS_HOUSE_MAX`, each bound refused by name; nil clears it. The same value again records nothing."
   @spec work_set_household_runs(String.t(), pos_integer() | nil, String.t(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
   defexport(work_set_household_runs(household_id, runs, note, actor),
-    do: WorkLoop.set_household_runs(household_id, runs, note, actor)
+    do: Loop.set_household_runs(household_id, runs, note, actor)
   )
 
   @doc "Her work line's places (sunna#265): her N, never above the ceiling in force (her household's M when set, else the platform's default, sunna#179). Her runner runs this many work turns at once beside her chat (brain#171)."
   @spec work_places(String.t()) :: pos_integer()
-  defexport(work_places(resident_id), do: WorkLoop.places_of(resident_id))
+  defexport(work_places(resident_id), do: Loop.places_of(resident_id))
 
   @doc "A household's M and its bounds (sunna#265, #179): M (nil when unset), the platform's default, its resident count, the most M may be, and its live runs now."
   @spec work_household_parallel(String.t()) :: map()
-  defexport(work_household_parallel(household_id), do: WorkLoop.household_parallel(household_id))
+  defexport(work_household_parallel(household_id), do: Loop.household_parallel(household_id))
 
   @doc "Her line, when a stopped run rests it (sunna#109): the activity, its task and household, who stopped it, when; nil otherwise. With it every stop resting the line and the runs they paused (sunna#165)."
   @spec work_stopped(String.t()) :: map() | nil
-  defexport(work_stopped(resident_id), do: WorkLoop.stopped(resident_id))
+  defexport(work_stopped(resident_id), do: Loop.stopped(resident_id))
 
   @doc """
   Her live work runs, oldest first (sunna#169): each a map of `run_id`
@@ -689,31 +675,31 @@ defmodule Oneiroi.Sunna do
   `state` (`:running` or `:paused`).
   """
   @spec work_runs(String.t()) :: [map()]
-  defexport(work_runs(resident_id), do: WorkLoop.runs(resident_id))
+  defexport(work_runs(resident_id), do: Loop.runs(resident_id))
 
   @doc "Holds a work run's letter to her chat as it is sent (sunna#168): its hold on her schedule, once per number; any other letter is no hold."
   @spec hold_work_letter(String.t(), pos_integer()) :: :ok | {:error, term()}
-  defexport(hold_work_letter(resident_id, number), do: WorkLetters.hold(resident_id, number))
+  defexport(hold_work_letter(resident_id, number), do: Letters.hold(resident_id, number))
 
   @doc "Whether her letter is a work run's to her chat, held for its batch (sunna#168): a session's record says held for it (brain#225)."
   @spec work_letter_held?(String.t(), pos_integer()) :: boolean()
   defexport(work_letter_held?(resident_id, number),
     do:
       case Oneiroi.Kumbukumbu.letter(resident_id, number) do
-        %{} = letter -> WorkLetters.held?(letter)
+        %{} = letter -> Letters.held?(letter)
         _ -> false
       end
   )
 
   @doc "The work line: what runs, why it rests, and its runs (sunna#33, #102); both parties' read."
   @spec work_line(String.t()) :: map()
-  defexport(work_line(resident_id), do: WorkLoop.line(resident_id))
+  defexport(work_line(resident_id), do: Loop.line(resident_id))
 
   # ---- the house queue (sunna#80) ----
 
   @doc "The house queue's starter templates by name (§7): copied into a household by `queue_define_template/4` with `from:`."
   @spec queue_starters() :: map()
-  defexport(queue_starters(), do: QueueTemplates.starters())
+  defexport(queue_starters(), do: Templates.starters())
 
   @doc "The household's members as the queue names them (`resident:<id>`, `witness:<id>`), with the house's name for each."
   @spec queue_members(String.t()) :: [map()]
@@ -731,7 +717,7 @@ defmodule Oneiroi.Sunna do
   @spec recover_coder_sweeps(String.t(), (String.t(), String.t() -> :ok | {:error, term()})) ::
           :ok | {:error, term()}
   defexport(recover_coder_sweeps(resident_id, supersede_truss_wakes),
-    do: CoderSweeps.recover(resident_id, supersede_truss_wakes)
+    do: Sweeps.recover(resident_id, supersede_truss_wakes)
   )
 
   @doc "The step her coder holds bound live to a conversation, in play; nil when none (truss#6)."
@@ -761,11 +747,11 @@ defmodule Oneiroi.Sunna do
 
   @doc "The queue's workspace's members as Gaia names them (sunna#135): a household's for the house, a succession workspace's roster for its own."
   @spec queue_roster(String.t()) :: [map()]
-  defexport(queue_roster(key), do: QueueSpace.members(key))
+  defexport(queue_roster(key), do: Space.members(key))
 
   @doc "Whether a queue's key is a succession workspace's rather than a household's (sunna#135)."
   @spec queue_workspace?(String.t()) :: boolean()
-  defexport(queue_workspace?(key), do: QueueSpace.workspace?(key))
+  defexport(queue_workspace?(key), do: Space.workspace?(key))
 
   @doc "Opens a project of the house queue: slug, name, owner."
   @spec queue_open_project(String.t(), map(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
@@ -899,11 +885,11 @@ defmodule Oneiroi.Sunna do
 
   @doc "Her coder's bell entries (sunna#218, #219): its limits, its bindings ended and its late runs."
   @spec coder_bells(String.t()) :: [map()]
-  defexport(coder_bells(resident_id), do: CoderBells.entries(resident_id))
+  defexport(coder_bells(resident_id), do: Bells.entries(resident_id))
 
   @doc "The kinds of her coder's bell and the screen each opens."
   @spec coder_bell_stages() :: [map()]
-  defexport(coder_bell_stages(), do: CoderBells.stages())
+  defexport(coder_bell_stages(), do: Bells.stages())
 
   @doc "Registers a run of her secondary coder for a step (sunna#218), or the refusal naming its check."
   @spec delegation_register(String.t(), map(), Oneiroi.Actor.t()) ::
@@ -965,38 +951,38 @@ defmodule Oneiroi.Sunna do
 
   @doc "The households with a task on doc-to-pr's resolve-conflicts version open (sunna#199)."
   @spec queue_merge_pass_households() :: [String.t()]
-  defexport(queue_merge_pass_households(), do: QueueMergePass.households())
+  defexport(queue_merge_pass_households(), do: Pass.households())
 
   @doc "A household's eligible pull requests, in the house queue's order (sunna#199)."
   @spec queue_merge_pass_eligible(String.t()) :: [map()]
-  defexport(queue_merge_pass_eligible(household_id), do: QueueMergePass.eligible(household_id))
+  defexport(queue_merge_pass_eligible(household_id), do: Pass.eligible(household_id))
 
   @doc "Whether a task's head has had its one re-run (sunna#201)."
   @spec queue_rerun_spent?(String.t(), pos_integer(), String.t()) :: boolean()
   defexport(queue_rerun_spent?(household_id, task, head),
-    do: QueueMergePass.rerun_spent?(household_id, task, head)
+    do: Pass.rerun_spent?(household_id, task, head)
   )
 
   @doc "Sets the household's merge pass's dirty flag (sunna#199)."
   @spec queue_merge_pass_dirty(String.t()) :: :ok
-  defexport(queue_merge_pass_dirty(household_id), do: QueueMergePass.mark_dirty(household_id))
+  defexport(queue_merge_pass_dirty(household_id), do: Pass.mark_dirty(household_id))
 
   @doc "Claims the household's merge pass (sunna#199): `:ok` or `:busy`."
   @spec queue_merge_pass_claim(String.t()) :: :ok | :busy
-  defexport(queue_merge_pass_claim(household_id), do: QueueMergePass.claim(household_id))
+  defexport(queue_merge_pass_claim(household_id), do: Pass.claim(household_id))
 
   @doc "Ends the household's merge pass (sunna#199): `:again` when a trigger came during it."
   @spec queue_merge_pass_finish(String.t()) :: :again | :done
-  defexport(queue_merge_pass_finish(household_id), do: QueueMergePass.finish(household_id))
+  defexport(queue_merge_pass_finish(household_id), do: Pass.finish(household_id))
 
   @doc "The households whose merge pass must run on its own: flag set, or a dead pass's marker (sunna#199)."
   @spec queue_merge_pass_recover() :: [String.t()]
-  defexport(queue_merge_pass_recover(), do: QueueMergePass.recover())
+  defexport(queue_merge_pass_recover(), do: Pass.recover())
 
   @doc "Records what the merge pass's watch last saw of a household; `true` when it changed (sunna#199)."
   @spec queue_merge_pass_seen(String.t(), String.t()) :: boolean()
   defexport(queue_merge_pass_seen(household_id, fingerprint),
-    do: QueueMergePass.seen(household_id, fingerprint)
+    do: Pass.seen(household_id, fingerprint)
   )
 
   @doc "Returns a task's pull request to resolve-conflicts (sunna#202), the third counted return escalating (sunna#203)."
@@ -1076,7 +1062,7 @@ defmodule Oneiroi.Sunna do
 
   @doc "Every ready or active merge's review into staging of a pull request, across households (sunna#182)."
   @spec queue_auto_merge_candidates() :: [map()]
-  defexport(queue_auto_merge_candidates(), do: QueueAutoMerge.candidates())
+  defexport(queue_auto_merge_candidates(), do: AutoMerge.candidates())
 
   @doc """
   A merge's review into staging read against sunna#182's gate (a):
@@ -1086,7 +1072,7 @@ defmodule Oneiroi.Sunna do
   @spec queue_auto_merge_gate(String.t(), pos_integer(), String.t()) ::
           {:ok, map()} | {:held, String.t(), String.t()} | :none
   defexport(queue_auto_merge_gate(household_id, task, act),
-    do: QueueAutoMerge.gate(household_id, task, act)
+    do: AutoMerge.gate(household_id, task, act)
   )
 
   @doc "Settles a merge's review into staging the platform merged (sunna#182)."
@@ -1273,7 +1259,7 @@ defmodule Oneiroi.Sunna do
 
   @doc "A document's key on the queue (sunna#108): its citation without the pin, `.md` where it names no extension."
   @spec queue_doc_key(String.t()) :: String.t()
-  defexport(queue_doc_key(citation), do: Oneiroi.Sunna.Queue.doc_key(citation))
+  defexport(queue_doc_key(citation), do: Queue.doc_key(citation))
 
   @doc "Whether a citation names a pull request in a form the merge watch reads (sunna#139)."
   @spec queue_pr_citation?(term()) :: boolean()
@@ -1407,7 +1393,7 @@ defmodule Oneiroi.Sunna do
     do:
       with(
         :ok <- Queues.resume(household_id, note, actor, revision),
-        do: WorkLoop.resume_stopped(QueueReads.members(household_id), note, actor)
+        do: Loop.resume_stopped(QueueReads.members(household_id), note, actor)
       )
   )
 
@@ -1549,7 +1535,7 @@ defmodule Oneiroi.Sunna do
     do:
       with(
         :ok <- Schedules.set_quiet_hours(resident_id, from, to, actor),
-        do: WorkLoop.schedule_changed(resident_id)
+        do: Loop.schedule_changed(resident_id)
       )
   )
 
@@ -1564,7 +1550,7 @@ defmodule Oneiroi.Sunna do
     do:
       with(
         :ok <- Schedules.set_work_in_quiet_hours(resident_id, setting, actor),
-        do: WorkLoop.schedule_changed(resident_id)
+        do: Loop.schedule_changed(resident_id)
       )
   )
 
@@ -1649,7 +1635,7 @@ defmodule Oneiroi.Sunna do
   @spec wake_for_household(String.t(), String.t(), Oneiroi.Actor.t(), String.t() | nil, keyword()) ::
           {:ok, map()} | {:error, term()}
   defexport(wake_for_household(resident_id, note, actor, wake_id \\ nil, opts \\ []),
-    do: WakeRoutes.wake_for_household(resident_id, note, actor, wake_id, opts)
+    do: Routes.wake_for_household(resident_id, note, actor, wake_id, opts)
   )
 
   @doc "Wakes a resident's main chat for her turn on a succession workspace's thread, billed as a succession's, her context for the workspace's audience, quiet hours aside (sunna#138); answers the captured turn."
@@ -1662,7 +1648,7 @@ defmodule Oneiroi.Sunna do
           keyword()
         ) :: {:ok, map()} | {:error, term()}
   defexport(wake_for_succession(resident_id, note, audience, actor, wake_id \\ nil, opts \\ []),
-    do: WakeRoutes.wake_for_succession(resident_id, note, audience, actor, wake_id, opts)
+    do: Routes.wake_for_succession(resident_id, note, audience, actor, wake_id, opts)
   )
 
   @doc "Settles a woken turn's answer by the one closing-text rule (sunna#137): `:already`, `:passed` (blank), `:posted`, or `{:refused, error}`; each end the caller's."
@@ -1675,23 +1661,23 @@ defmodule Oneiroi.Sunna do
   @spec wake_for_house(String.t(), String.t(), Oneiroi.Actor.t(), String.t() | nil, keyword()) ::
           {:ok, :woken} | {:error, term()}
   defexport(wake_for_house(resident_id, note, actor, wake_id \\ nil, opts \\ []),
-    do: WakeRoutes.wake_for_house(resident_id, note, actor, wake_id, opts)
+    do: Routes.wake_for_house(resident_id, note, actor, wake_id, opts)
   )
 
   @doc "Manifests a wake (sunna#71): its channel and what it carried; options `household_id`, `delivered`. Answers its id."
   @spec manifest_wake(String.t(), String.t(), [map()], keyword()) ::
           {:ok, String.t()} | {:error, term()}
   defexport(manifest_wake(resident_id, channel, causes, opts \\ []),
-    do: Wakes.manifest(resident_id, channel, causes, opts)
+    do: WakeLog.manifest(resident_id, channel, causes, opts)
   )
 
   @doc "Whether a wake was marked read (sunna#71): its note went into her turn; the stage a failed round turn's wake reads (gaia#78)."
   @spec wake_read?(String.t(), String.t() | nil) :: boolean()
-  defexport(wake_read?(resident_id, wake_id), do: Wakes.read?(resident_id, wake_id))
+  defexport(wake_read?(resident_id, wake_id), do: WakeLog.read?(resident_id, wake_id))
 
   @doc "The wake log of these residents (sunna#71), newest first: channel, causes, when manifested and read."
   @spec wakes([String.t()], pos_integer()) :: [map()]
-  defexport(wakes(resident_ids, limit \\ 100), do: Wakes.list(resident_ids, limit))
+  defexport(wakes(resident_ids, limit \\ 100), do: WakeLog.list(resident_ids, limit))
 
   @doc "The marked hours, newest first (spec §6.7, P20 as amended): the pulse, one row per local hour the tick reached."
   @spec hours(String.t(), pos_integer()) :: [Oneiroi.Sunna.Store.Hour.t()]

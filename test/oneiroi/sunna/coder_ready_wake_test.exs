@@ -24,10 +24,10 @@ defmodule Oneiroi.Sunna.CoderReadyWakeTest do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Sunna
-  alias Oneiroi.Sunna.CoderBells
+  alias Oneiroi.Sunna.Coder.Bells
   alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.WorkLoop
-  alias Oneiroi.Sunna.WorkRest
+  alias Oneiroi.Sunna.Work.Loop
+  alias Oneiroi.Sunna.Work.Rest
   alias Oneiroi.Sunna.WorkWorker
 
   setup do
@@ -155,7 +155,7 @@ defmodule Oneiroi.Sunna.CoderReadyWakeTest do
       n = reviewed(ctx)
       # Her line rests: nothing of hers is ready.
       assert {:rested, "running, holding: nothing of yours is ready in what is open"} =
-               WorkLoop.check(ctx.id)
+               Loop.check(ctx.id)
 
       clear_jobs()
 
@@ -170,13 +170,13 @@ defmodule Oneiroi.Sunna.CoderReadyWakeTest do
     test "the minute tick, asked after the same moves, offers the step too: the tick alone does not explain an hour-long stall",
          ctx do
       n = reviewed(ctx)
-      assert {:rested, _} = WorkLoop.check(ctx.id)
+      assert {:rested, _} = Loop.check(ctx.id)
       approve(ctx, n, "#{n}.1")
       waive(ctx, n, "#{n}.2")
 
       act = "#{n}.3"
-      assert WorkLoop.due?(ctx.id)
-      assert {:started, ^act} = WorkLoop.check(ctx.id)
+      assert Loop.due?(ctx.id)
+      assert {:started, ^act} = Loop.check(ctx.id)
     end
   end
 
@@ -194,7 +194,7 @@ defmodule Oneiroi.Sunna.CoderReadyWakeTest do
 
   # Her line rests first, so only an asked check can start anything.
   defp resting(ctx) do
-    assert {:rested, _} = WorkLoop.check(ctx.id)
+    assert {:rested, _} = Loop.check(ctx.id)
     clear_jobs()
   end
 
@@ -358,7 +358,7 @@ defmodule Oneiroi.Sunna.CoderReadyWakeTest do
       handed_off_after_ask(ctx, "#{n}.2")
 
       # The task-session wake's claim, or a tick, after it: nothing more.
-      refute match?({:started, _}, WorkLoop.check(ctx.id))
+      refute match?({:started, _}, Loop.check(ctx.id))
       assert Enum.count(runs(ctx), &(&1 == "#{n}.2")) == 1
     end
 
@@ -369,7 +369,7 @@ defmodule Oneiroi.Sunna.CoderReadyWakeTest do
       waive(ctx, n, "#{n}.2")
       handed_off_after_ask(ctx, "#{n}.3")
 
-      refute match?({:started, _}, WorkLoop.check(ctx.id))
+      refute match?({:started, _}, Loop.check(ctx.id))
       assert Enum.count(runs(ctx), &(&1 == "#{n}.3")) == 1
     end
   end
@@ -380,7 +380,7 @@ defmodule Oneiroi.Sunna.CoderReadyWakeTest do
       c = task(ctx, [[%{name: "Build", type: "implement", assignee: ctx.cc}]])
 
       act = "#{c}.1"
-      assert {:started, ^act} = WorkLoop.check(ctx.id)
+      assert {:started, ^act} = Loop.check(ctx.id)
     end
 
     test "with the handoff gone, her own step runs next", ctx do
@@ -388,7 +388,7 @@ defmodule Oneiroi.Sunna.CoderReadyWakeTest do
       {_c, _act} = handed(ctx)
 
       act = "#{hers}.1"
-      assert {:started, ^act} = WorkLoop.check(ctx.id)
+      assert {:started, ^act} = Loop.check(ctx.id)
     end
   end
 
@@ -416,7 +416,7 @@ defmodule Oneiroi.Sunna.CoderReadyWakeTest do
   describe "a rest names what holds a ready step back (sunna#94)" do
     test "nothing of hers ready: nothing of yours is ready", ctx do
       assert {:rested, "running, holding: nothing of yours is ready in what is open"} =
-               WorkLoop.check(ctx.id)
+               Loop.check(ctx.id)
     end
 
     test "a slot wait names the class, the count and the step", ctx do
@@ -424,7 +424,7 @@ defmodule Oneiroi.Sunna.CoderReadyWakeTest do
       w = task(ctx, [[%{name: "Build", type: "implement", assignee: ctx.cc}]])
 
       assert {:rested, "running, holding: waiting for a code slot (4 of 4): #{w}.1"} ==
-               WorkLoop.check(ctx.id)
+               Loop.check(ctx.id)
     end
 
     test "a closed backlog entry", ctx do
@@ -432,7 +432,7 @@ defmodule Oneiroi.Sunna.CoderReadyWakeTest do
       n = task(ctx, [[%{name: "Build", type: "implement", assignee: ctx.cc}]], false)
 
       assert {:rested, "running, holding: #{n}.1 is ready but its backlog entry is closed"} ==
-               WorkLoop.check(ctx.id)
+               Loop.check(ctx.id)
     end
 
     test "a task's wait", ctx do
@@ -441,7 +441,7 @@ defmodule Oneiroi.Sunna.CoderReadyWakeTest do
       :ok = Sunna.queue_task_wait(ctx.h, n, first, "after the first", ctx.andrew)
 
       assert {:rested, "running, holding: #{n}.1 waits on task ##{first}"} ==
-               WorkLoop.check(ctx.id)
+               Loop.check(ctx.id)
     end
 
     test "the first held back is named and the rest counted", ctx do
@@ -458,7 +458,7 @@ defmodule Oneiroi.Sunna.CoderReadyWakeTest do
 
       assert {:rested,
               "running, holding: #{first}.1 is ready but its backlog entry is closed, and 2 more"} ==
-               WorkLoop.check(ctx.id)
+               Loop.check(ctx.id)
     end
 
     test "a run of hers going on its task holds it back; with a run live the line says it runs, so those words are the rest module's alone",
@@ -474,11 +474,11 @@ defmodule Oneiroi.Sunna.CoderReadyWakeTest do
       # Her coder's handoff first (sunna#265); her
       # draft on the same task is then held by that run.
       build = "#{n}.2"
-      assert {:started, ^build} = WorkLoop.check(ctx.id)
-      assert WorkLoop.check(ctx.id) == :running
+      assert {:started, ^build} = Loop.check(ctx.id)
+      assert Loop.check(ctx.id) == :running
       assert runs(ctx) == [build]
 
-      assert WorkRest.text({:held_back, {:live_run, "#{n}.1"}, 0}) ==
+      assert Rest.text({:held_back, {:live_run, "#{n}.1"}, 0}) ==
                "running, holding: #{n}.1's task has a run going"
     end
   end
@@ -489,16 +489,16 @@ defmodule Oneiroi.Sunna.CoderReadyWakeTest do
       act = "#{n}.1"
 
       # The fault: a check that rested while the step is ready and offered.
-      assert [^act] = WorkLoop.disagreed(ctx.id, :nothing_ready)
+      assert [^act] = Loop.disagreed(ctx.id, :nothing_ready)
 
       assert [%{kind: "work_check_disagreed", about: %{step: ^act, rest: rest}}] =
-               CoderBells.entries(ctx.id)
+               Bells.entries(ctx.id)
 
       assert rest == "running, holding: nothing of yours is ready in what is open"
 
       # A second the same day records nothing and rings nothing new.
-      assert [^act] = WorkLoop.disagreed(ctx.id, :nothing_ready)
-      assert [_one] = CoderBells.entries(ctx.id)
+      assert [^act] = Loop.disagreed(ctx.id, :nothing_ready)
+      assert [_one] = Bells.entries(ctx.id)
     end
 
     test "a resting check records one notice a step a day, never one a tick; the next local day records a new one",
@@ -507,14 +507,14 @@ defmodule Oneiroi.Sunna.CoderReadyWakeTest do
       act = "#{n}.1"
 
       # The minute tick rechecks a resting line: two checks, one day.
-      assert [^act] = WorkLoop.disagreed(ctx.id, :nothing_ready)
+      assert [^act] = Loop.disagreed(ctx.id, :nothing_ready)
       Clock.Fake.advance(60)
-      assert [^act] = WorkLoop.disagreed(ctx.id, :nothing_ready)
+      assert [^act] = Loop.disagreed(ctx.id, :nothing_ready)
       assert [_one] = noticed(ctx)
 
       # Her next local day is a new ref and a new notice.
       Clock.Fake.advance(24 * 60 * 60)
-      assert [^act] = WorkLoop.disagreed(ctx.id, :nothing_ready)
+      assert [^act] = Loop.disagreed(ctx.id, :nothing_ready)
       assert [first, second] = noticed(ctx)
       assert first.ref != second.ref
     end
@@ -522,14 +522,14 @@ defmodule Oneiroi.Sunna.CoderReadyWakeTest do
     test "a step held back is never a disagreement", ctx do
       his_on_top(ctx)
       _n = task(ctx, [[%{name: "Build", type: "implement", assignee: ctx.cc}]], false)
-      assert {:rested, _} = WorkLoop.check(ctx.id)
-      assert WorkLoop.disagreed(ctx.id, :nothing_ready) == []
-      assert CoderBells.entries(ctx.id) == []
+      assert {:rested, _} = Loop.check(ctx.id)
+      assert Loop.disagreed(ctx.id, :nothing_ready) == []
+      assert Bells.entries(ctx.id) == []
     end
 
     test "a step handed off is never a disagreement", ctx do
       handed(ctx)
-      assert WorkLoop.disagreed(ctx.id, :nothing_ready) == []
+      assert Loop.disagreed(ctx.id, :nothing_ready) == []
     end
   end
 

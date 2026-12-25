@@ -1053,7 +1053,7 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
              HouseholdRounds.failure(t, error)
 
     # Read: delivery was attempted, and no more is said.
-    :ok = Sunna.Wakes.read(ctx.scarlett.id, wake_id)
+    :ok = Sunna.WakeLog.read(ctx.scarlett.id, wake_id)
 
     assert %{
              "stage" => "after_start",

@@ -1031,6 +1031,9 @@ defmodule Oneiroi.Apsu.Policies.Docs do
             {_ns, _sub, {:ok, entries}} <- read,
             entry <- entries,
             entry in Map.values(by_module),
+            # A subsystem's dependency on its own parent (the kernel the
+            # parent keeps) is no other system.
+            entry != system.doc,
             do: entry
           )
       )

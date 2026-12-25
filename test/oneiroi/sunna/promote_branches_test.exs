@@ -20,7 +20,7 @@ defmodule Oneiroi.Sunna.PromoteBranchesTest do
   alias Oneiroi.Seshat
   alias Oneiroi.SimaQian
   alias Oneiroi.Sunna
-  alias Oneiroi.Sunna.WorkLoop
+  alias Oneiroi.Sunna.Work.Loop
 
   setup do
     witness = Fixtures.account!()
@@ -121,7 +121,7 @@ defmodule Oneiroi.Sunna.PromoteBranchesTest do
 
   test "a house document is skipped by the platform, saying it is in the house already", ctx do
     n = promote(ctx, "house/x:doc/notes/a.md")
-    _ = WorkLoop.check(ctx.id)
+    _ = Loop.check(ctx.id)
 
     assert %{status: "skipped", note: "the document is already in the house; nothing to share"} =
              act(ctx, n, "#{n}.1")
@@ -208,7 +208,7 @@ defmodule Oneiroi.Sunna.PromoteBranchesTest do
       )
 
     assert %{artifact: "slot:design"} = act(ctx, n, "#{n}.1")
-    _ = WorkLoop.check(ctx.id)
+    _ = Loop.check(ctx.id)
     assert %{status: status, reason: nil} = act(ctx, n, "#{n}.1")
     assert status in ["pending", "active"]
 

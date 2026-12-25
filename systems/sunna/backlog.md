@@ -1,13 +1,7 @@
 ---
 paths:
-  - lib/oneiroi/sunna/batch_migration.ex
-  - lib/oneiroi/sunna/batch_order.ex
-  - lib/oneiroi/sunna/batch_rule.ex
-  - lib/oneiroi/sunna/batch_sort.ex
-  - lib/oneiroi/sunna/board_decisions.ex
-  - lib/oneiroi/sunna/board_projection.ex
-  - lib/oneiroi/sunna/dependency_sort.ex
-  - lib/oneiroi/sunna/queue_board.ex
+  - lib/oneiroi/sunna/backlog.ex
+  - lib/oneiroi/sunna/backlog/**
   - test/oneiroi/sunna/backlog_test.exs
   - test/oneiroi/sunna/batch_sort_test.exs
   - test/oneiroi/sunna/dependency_sort_test.exs
@@ -120,4 +114,4 @@ The order and each task's rank in it; hand and rule batches, their rules and the
 
 ## #2 Depends on
 
-Boundary deps, as `Oneiroi.Sunna.Backlog` declares them: sunna/queue.
+Boundary deps, as `Oneiroi.Sunna.Backlog` declares them: sunna.

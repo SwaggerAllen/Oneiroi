@@ -18,8 +18,8 @@ defmodule Oneiroi.Sunna.TaskWakesTest do
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.TaskPostWorker
   alias Oneiroi.Sunna.TaskSessionWorker
-  alias Oneiroi.Sunna.TaskWakes
-  alias Oneiroi.Sunna.WorkLoop
+  alias Oneiroi.Sunna.Wakes.TaskWakes
+  alias Oneiroi.Sunna.Work.Loop
 
   setup do
     witness = Fixtures.account!()
@@ -175,7 +175,7 @@ defmodule Oneiroi.Sunna.TaskWakesTest do
     test "a live run: the letter goes to its conversation, no second run", ctx do
       n = open(ctx, [[step(ctx.her)], [step(ctx.his, "review")]])
       act = "#{n}.1"
-      assert {:started, ^act} = WorkLoop.check(ctx.id)
+      assert {:started, ^act} = Loop.check(ctx.id)
       [%{key: key}] = Sunna.work_runs(ctx.id)
       before = chat_letters(ctx)
 
@@ -192,8 +192,8 @@ defmodule Oneiroi.Sunna.TaskWakesTest do
       n = open(ctx, [[step(ctx.her), step(ctx.wren_m)], [step(ctx.his, "review")]])
 
       # Both run; their sessions are their own.
-      assert {:started, _} = WorkLoop.check(ctx.id)
-      assert {:started, _} = WorkLoop.check(ctx.wren)
+      assert {:started, _} = Loop.check(ctx.id)
+      assert {:started, _} = Loop.check(ctx.wren)
       [%{key: her_key}] = Sunna.work_runs(ctx.id)
       [%{key: wren_key}] = Sunna.work_runs(ctx.wren)
       her_before = to_session(ctx.id, her_key)
@@ -221,7 +221,7 @@ defmodule Oneiroi.Sunna.TaskWakesTest do
           ctx.andrew
         )
 
-      assert {:started, _} = WorkLoop.check(ctx.id)
+      assert {:started, _} = Loop.check(ctx.id)
       before = chat_letters(ctx)
       bell_before = Oneiroi.Brain.needs_you(ctx.id)
 
@@ -238,10 +238,10 @@ defmodule Oneiroi.Sunna.TaskWakesTest do
       act = "#{n}.1"
 
       # Her line hands it off in a run of her task session (sunna#117).
-      assert {:started, ^act} = WorkLoop.check(ctx.id)
+      assert {:started, ^act} = Loop.check(ctx.id)
       [%{run_id: run_id, key: key}] = Sunna.work_runs(ctx.id)
       :ok = Sunna.queue_hand_off(ctx.h, n, act, "go", ctx.me)
-      assert :ok = WorkLoop.activity_turn(ctx.id, run_id, ctx.h, n, act, 1)
+      assert :ok = Loop.activity_turn(ctx.id, run_id, ctx.h, n, act, 1)
       assert [] = Sunna.work_runs(ctx.id)
 
       assert {:ok, [her]} = post(ctx, n, ctx.andrew, 7)
@@ -427,7 +427,7 @@ defmodule Oneiroi.Sunna.TaskWakesTest do
           ctx.andrew
         )
 
-      assert {:started, _} = WorkLoop.check(ctx.id)
+      assert {:started, _} = Loop.check(ctx.id)
 
       group =
         ctx.h

@@ -6,7 +6,7 @@ defmodule Oneiroi.Sunna.SessionWorker do
   """
   use Oneiroi.Worker, queue: :sunna_work
 
-  alias Oneiroi.Sunna.Sessions
+  alias Oneiroi.Sunna.Work.Sessions
 
   # An end the queue's row does not carry yet fails the attempt, to be
   # tried again (sunna#268): only an end already lettered is done.

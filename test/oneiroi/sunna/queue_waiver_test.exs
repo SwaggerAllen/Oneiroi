@@ -11,8 +11,8 @@ defmodule Oneiroi.Sunna.QueueWaiverTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.Sunna.Events.Queue, as: E
+  alias Oneiroi.Sunna.Queue.Graph, as: G
   alias Oneiroi.Sunna.QueueCommands, as: C
-  alias Oneiroi.Sunna.QueueGraph, as: G
   alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.QueueTask
 

@@ -1,9 +1,7 @@
 ---
 paths:
-  - lib/oneiroi/sunna/queue_auto_merge.ex
-  - lib/oneiroi/sunna/queue_merge_pass.ex
-  - lib/oneiroi/sunna/queue_task/merge_pass.ex
-  - lib/oneiroi/sunna/queue_task/returns.ex
+  - lib/oneiroi/sunna/merge_pass.ex
+  - lib/oneiroi/sunna/merge_pass/**
   - test/oneiroi/sunna/queue_merge_review_test.exs
 scope: Merging a task's pull request into staging: the merge review, the auto-merge gate, the merge pass, returns and resolve-conflicts.
 ---
@@ -81,4 +79,4 @@ The merge review's pull request and head; the auto-merge gate; the merge pass's 
 
 ## #2 Depends on
 
-Boundary deps, as `Oneiroi.Sunna.MergePass` declares them: sunna/questions, sunna/queue.
+Boundary deps, as `Oneiroi.Sunna.MergePass` declares them: sunna, sunna/queue.

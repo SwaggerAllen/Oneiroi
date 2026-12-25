@@ -1,16 +1,7 @@
 ---
 paths:
-  - lib/oneiroi/sunna/bindings.ex
-  - lib/oneiroi/sunna/code_slots.ex
-  - lib/oneiroi/sunna/coder_bells.ex
-  - lib/oneiroi/sunna/coder_eligibility.ex
-  - lib/oneiroi/sunna/coder_reactions.ex
-  - lib/oneiroi/sunna/coder_sweeps.ex
-  - lib/oneiroi/sunna/coder_worker.ex
-  - lib/oneiroi/sunna/coders.ex
-  - lib/oneiroi/sunna/delegations.ex
-  - lib/oneiroi/sunna/refusals.ex
-  - lib/oneiroi/sunna/queue_task/binding.ex
+  - lib/oneiroi/sunna/coder.ex
+  - lib/oneiroi/sunna/coder/**
   - lib/oneiroi_web/controllers/delegation_controller.ex
   - lib/oneiroi_web/controllers/delegation_json.ex
   - test/oneiroi/sunna/claude_code_caps_test.exs
@@ -123,4 +114,4 @@ A step's binding to her primary's conversation, its settlement and its end; what
 
 ## #2 Depends on
 
-Boundary deps, as `Oneiroi.Sunna.Coder` declares them: agathos-daimon, gaia, kumbukumbu, sunna/checkins, sunna/queue, sunna/work.
+Boundary deps, as `Oneiroi.Sunna.Coder` declares them: agathos-daimon, gaia, kumbukumbu, sunna.

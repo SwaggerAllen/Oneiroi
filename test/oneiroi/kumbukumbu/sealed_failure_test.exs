@@ -21,7 +21,7 @@ defmodule Oneiroi.Kumbukumbu.SealedFailureTest do
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Seshat
   alias Oneiroi.SimaQian
-  alias Oneiroi.Sunna.WakeRoutes
+  alias Oneiroi.Sunna.Wakes.Routes
 
   import Ecto.Query, only: [from: 2]
 
@@ -80,7 +80,7 @@ defmodule Oneiroi.Kumbukumbu.SealedFailureTest do
 
     Fake.script(fn _request -> answer(answers) end, for: ctx.iris.id)
 
-    WakeRoutes.wake_for_letters(ctx.iris.id, Clock.now(), nil, Actor.new(:job, "t"))
+    Routes.wake_for_letters(ctx.iris.id, Clock.now(), nil, Actor.new(:job, "t"))
 
     [%{turn_ref: ref}] =
       eventually(fn -> Kumbukumbu.failures(her(ctx)) end, &(length(&1) == 1))

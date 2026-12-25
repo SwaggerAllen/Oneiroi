@@ -8,7 +8,7 @@ defmodule Oneiroi.Sunna.ListenWorker do
   """
   use Oneiroi.Worker, queue: :sunna_work
 
-  alias Oneiroi.Sunna.Listens
+  alias Oneiroi.Sunna.Questions.Listens
 
   def run(%{"trigger" => "landed", "resident_id" => id, "number" => n}), do: Listens.landed(id, n)
 

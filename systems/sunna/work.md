@@ -1,21 +1,7 @@
 ---
 paths:
-  - lib/oneiroi/sunna/projectors/work.ex
-  - lib/oneiroi/sunna/session_ends.ex
-  - lib/oneiroi/sunna/session_worker.ex
-  - lib/oneiroi/sunna/sessions.ex
-  - lib/oneiroi/sunna/task_session_worker.ex
-  - lib/oneiroi/sunna/task_sessions.ex
   - lib/oneiroi/sunna/work.ex
-  - lib/oneiroi/sunna/work_decision.ex
-  - lib/oneiroi/sunna/work_gap.ex
-  - lib/oneiroi/sunna/work_letters.ex
-  - lib/oneiroi/sunna/work_loop.ex
-  - lib/oneiroi/sunna/work_rest.ex
-  - lib/oneiroi/sunna/work_router.ex
-  - lib/oneiroi/sunna/work_title.ex
-  - lib/oneiroi/sunna/work_worker.ex
-  - lib/oneiroi/sunna/queue_state.ex
+  - lib/oneiroi/sunna/work/**
   - lib/oneiroi_web/controllers/work_controller.ex
   - lib/oneiroi_web/controllers/work_json.ex
   - lib/oneiroi_web/controllers/house_parallel_controller.ex
@@ -222,4 +208,4 @@ The work stream, one per resident: her live runs, their holds and held time, sto
 
 ## #2 Depends on
 
-Boundary deps, as `Oneiroi.Sunna.Work` declares them: agathos-daimon, gaia, kumbukumbu, nisaba, sunna/checkins, sunna/coder, sunna/free_time, sunna/questions, sunna/queue, sunna/wakes.
+Boundary deps, as `Oneiroi.Sunna.Work` declares them: agathos-daimon, gaia, kumbukumbu, nisaba, sunna, sunna/coder, sunna/free_time, sunna/queue.

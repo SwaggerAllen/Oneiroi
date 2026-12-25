@@ -22,13 +22,13 @@ defmodule Oneiroi.Sunna.WorkWorker do
   use Oneiroi.Worker, queue: :sunna_work, max_attempts: 1
 
   alias Oneiroi.Apsu.Jobs
-  alias Oneiroi.Sunna.CheckinSteps
-  alias Oneiroi.Sunna.WorkLoop
+  alias Oneiroi.Sunna.Checkins.Steps
+  alias Oneiroi.Sunna.Work.Loop
 
-  def run(%{"checkin_step" => _} = args), do: CheckinSteps.perform(args)
+  def run(%{"checkin_step" => _} = args), do: Steps.perform(args)
 
   def run(%{"resident_id" => resident_id, "turn" => "check"}) do
-    case WorkLoop.check(resident_id) do
+    case Loop.check(resident_id) do
       {:error, _} = failed -> failed
       _checked -> :ok
     end
@@ -40,13 +40,13 @@ defmodule Oneiroi.Sunna.WorkWorker do
   def run(%{"resident_id" => id, "act" => act, "turn" => "wrap"} = a) when is_map_key(a, "task"),
     do:
       guarded(id, run_id(a), act, fn ->
-        WorkLoop.activity_wrap(id, run_id(a), a["household"], a["task"], act)
+        Loop.activity_wrap(id, run_id(a), a["household"], a["task"], act)
       end)
 
   def run(%{"resident_id" => id, "act" => act, "turn" => n} = a) when is_map_key(a, "task"),
     do:
       guarded(id, run_id(a), act, fn ->
-        WorkLoop.activity_turn(id, run_id(a), a["household"], a["task"], act, n)
+        Loop.activity_turn(id, run_id(a), a["household"], a["task"], act, n)
       end)
 
   # An old item run's job (retired, sunna#102): nothing to do.
@@ -59,7 +59,7 @@ defmodule Oneiroi.Sunna.WorkWorker do
     turn.()
   rescue
     e ->
-      _ = WorkLoop.turn_crashed(id, key, act, Exception.message(e) |> String.slice(0, 300))
+      _ = Loop.turn_crashed(id, key, act, Exception.message(e) |> String.slice(0, 300))
       reraise e, __STACKTRACE__
   end
 
@@ -104,7 +104,7 @@ defmodule Oneiroi.Sunna.WorkWorker do
         "run_id" => run_id,
         # The conversation the turn goes to, read once here, for the
         # operator's reading of the job; the run is named by its id.
-        "session_key" => WorkLoop.conversation_of(resident_id, run_id),
+        "session_key" => Loop.conversation_of(resident_id, run_id),
         "household" => h,
         "task" => task,
         "act" => act,
