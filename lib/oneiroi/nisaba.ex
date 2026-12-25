@@ -40,47 +40,10 @@ defmodule Oneiroi.Nisaba do
       Oban
     ],
     exports: [
-      Catalog,
-      Catalog.Row,
-      CatalogWorker,
-      Provider.Model,
-      Billing,
-      Billing.Stripe,
-      Billing.Fake,
-      Insurance,
-      Subscription,
-      Subscriptions,
-      SubscriptionRouter,
-      SubscriptionWorker,
-      SubscriptionCommands.Start,
-      SubscriptionCommands.Renew,
-      SubscriptionCommands.ChangePlan,
-      SubscriptionCommands.Lapse,
-      SubscriptionCommands.Cancel,
-      SubscriptionCommands.SetPolicy,
-      SubscriptionCommands.Prepay,
-      SubscriptionCommands.RecordLapseTold,
-      SubscriptionCommands.LinkBilling,
+      # oneiroi:allow unwrapped_export the system's failure struct: the brain, Eunomia and the web layer match its kind
       Error,
-      Ledgers,
-      Router,
-      Money,
-      Period,
-      Prompt,
-      Purpose,
-      Provider,
-      Provider.Request,
-      Provider.Result,
-      Provider.Usage,
-      Provider.Fake,
-      Provider.OpenRouter,
-      Provider.OpenRouter.SSE,
-      Store,
-      Policies.ModelPort,
-      Policies.Prompts,
-      {Events, []},
-      {Commands, []},
-      {Store, []}
+      # oneiroi:allow unwrapped_export the provider's result struct every caller of call/4 and stream/5 matches
+      Provider.Result
     ]
 
   alias Oneiroi.Nisaba.Billing

@@ -20,7 +20,10 @@ defmodule Oneiroi.Kvasir do
   use Boundary,
     top_level?: true,
     deps: [Oneiroi, Oneiroi.Kumbukumbu, Oneiroi.SimaQian, Ecto, Ecto.Query, Jason, Oban],
-    exports: [Canonical, Error, Request]
+    exports: [
+      # oneiroi:allow unwrapped_export the system's failure struct: the test fixtures build its refusals to match them
+      Error
+    ]
 
   alias Oneiroi.Actor
   alias Oneiroi.Kvasir.Calls

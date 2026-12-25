@@ -47,31 +47,10 @@ defmodule Oneiroi.SimaQian do
       Req.Response
     ],
     exports: [
-      Backup,
-      # The kind every file rendered from rows is (spec §6.10).
-      RowsFile,
-      Gitea,
-      Gitea.HTTP,
-      Gitea.Fake,
-      GiteaMigration,
-      GiteaQueue,
-      Repos,
-      Repos.Local,
-      Repos.Gitea,
-      Repos.Cache,
-      DryRun,
-      Error,
-      Cutover,
-      Export,
-      Fork,
-      Transplant,
-      Git,
-      Household,
-      Import,
+      # oneiroi:allow unwrapped_export the behaviour Seshat implements, named by config: a module, not a call
       Library,
-      Merkle,
-      Originals,
-      Rebuild
+      # oneiroi:allow unwrapped_export the behaviour Seshat's record kinds implement: a module, not a call
+      RowsFile
     ]
 
   alias Oneiroi.SimaQian.Backup

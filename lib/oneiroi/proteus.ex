@@ -16,9 +16,7 @@ defmodule Oneiroi.Proteus do
   use Boundary,
     top_level?: true,
     deps: [Oneiroi, Jason],
-    exports: [
-      {Events, []}
-    ]
+    exports: []
 
   @impl Oneiroi.Component
   def licensing, do: [distribution: :service, license: "AGPL-3.0-or-later"]

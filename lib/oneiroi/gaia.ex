@@ -38,33 +38,12 @@ defmodule Oneiroi.Gaia do
       Req.Response
     ],
     exports: [
-      Accounts,
+      # oneiroi:allow unwrapped_export the system's failure struct: the web layer matches its kind
       Error,
+      # oneiroi:allow unwrapped_export the session principal struct the web layer assigns and matches
       Principal,
-      Router,
-      Store,
-      Throttle,
-      Push,
-      Push.WebPush,
-      Push.Fake,
-      Boots,
-      Door,
-      PlatformRouter,
-      HouseSettings,
-      Households,
-      Sheet,
-      Sheets,
-      SheetRouter,
-      Coverage,
-      CoverageRouter,
-      HouseholdRouter,
-      Invites,
-      InviteRouter,
-      Signup,
-      Feedbacks,
-      FeedbackRouter,
-      {Events, []},
-      {Store, []}
+      # oneiroi:allow unwrapped_export event structs other systems subscribe to and match; their names are stored types
+      {Events, []}
     ]
 
   alias Oneiroi.Gaia.Accounts

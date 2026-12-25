@@ -35,17 +35,8 @@ defmodule Oneiroi.HuginnMuninn do
       Oban
     ],
     exports: [
-      Error,
-      Audits,
-      Checks,
-      Figures,
-      Router,
-      NightlyWorker,
-      Store,
-      Quietcheck,
-      {Events, []},
-      {Commands, []},
-      {Store, []}
+      # oneiroi:allow unwrapped_export the system's failure struct: the web layer matches its kind
+      Error
     ]
 
   alias Oneiroi.HuginnMuninn.Checks

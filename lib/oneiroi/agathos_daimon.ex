@@ -30,27 +30,14 @@ defmodule Oneiroi.AgathosDaimon do
       Plug.Crypto
     ],
     exports: [
+      # oneiroi:allow unwrapped_export the system's failure struct: the web layer matches its kind
       Error,
-      Residents,
-      Local,
-      Agreements,
-      Switches,
-      Gifts,
-      Custody,
-      Router,
-      Commands,
-      AskService,
-      AsksRouter,
-      PluginService,
-      PluginsRouter,
+      # oneiroi:allow unwrapped_export the adapter principal struct the web layer assigns and matches
       AdapterPrincipal,
-      Files,
-      Resident,
-      SoulLines,
-      Store,
+      # oneiroi:allow unwrapped_export event structs other systems subscribe to and match; their names are stored types
       {Events, []},
-      {Commands, []},
-      {Store, []}
+      # oneiroi:allow unwrapped_export command structs Sima Qian builds and dispatches through dispatch_sited/1
+      {Commands, []}
     ]
 
   alias Oneiroi.AgathosDaimon.Agreements
