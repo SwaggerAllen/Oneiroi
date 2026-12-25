@@ -1,11 +1,14 @@
 defmodule Oneiroi.Sunna.TaskMovesTest do
   use ExUnit.Case, async: true
 
+  alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Commands.TaskRouter
   alias Oneiroi.Sunna.Queue.Moves
 
   # Compiled imports include aliases, qualified calls and captures.
-  # The router's generated dispatch_sited wrapper calls dispatch/2.
+  # The router's generated dispatch_sited wrapper calls dispatch/2; the
+  # commands' facade is the router's one other caller (apsu#93), and
+  # Moves the facade's task dispatch's only caller.
   test "only Moves dispatches to the task router outside its own wrapper" do
     calls =
       for module <- Application.spec(:oneiroi, :modules),
@@ -13,7 +16,14 @@ defmodule Oneiroi.Sunna.TaskMovesTest do
           name in [:dispatch_sited, :dispatch],
           do: {module, name, arity}
 
-    assert Enum.sort(calls) == [{Moves, :dispatch_sited, 1}, {TaskRouter, :dispatch, 2}]
+    assert Enum.sort(calls) == [{Commands, :dispatch_sited, 1}, {TaskRouter, :dispatch, 2}]
+
+    facade =
+      for module <- Application.spec(:oneiroi, :modules),
+          {Commands, :task_dispatch, arity} <- imports(module),
+          do: {module, arity}
+
+    assert facade == [{Moves, 1}]
   end
 
   # Imports collapse repeated calls in one module. Check the functions
@@ -27,7 +37,7 @@ defmodule Oneiroi.Sunna.TaskMovesTest do
     callers =
       for {function, _, _, clauses} <- info.definitions,
           {_, _, _, body} <- clauses,
-          {:., _, [TaskRouter, :dispatch_sited]} <- Macro.prewalker(body),
+          {:., _, [Commands, :task_dispatch]} <- Macro.prewalker(body),
           uniq: true,
           do: function
 
@@ -36,7 +46,7 @@ defmodule Oneiroi.Sunna.TaskMovesTest do
 
   test "a nested move leaves the household locked until the outer operation finishes" do
     id = make_ref()
-    key = {{:"Elixir.Oneiroi.Sunna.Queue.Service", :waits, id}, make_ref()}
+    key = {{:"Elixir.Oneiroi.Sunna.Queues", :waits, id}, make_ref()}
 
     Moves.locked(id, fn ->
       assert :ok = Moves.locked(id, fn -> :ok end)

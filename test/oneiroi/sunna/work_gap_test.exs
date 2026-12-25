@@ -283,7 +283,7 @@ defmodule Oneiroi.Sunna.WorkGapTest do
     now = Clock.now()
 
     {:ok, _} =
-      Sunna.Router.dispatch_sited(%Commands.RecordFreeTime{
+      Sunna.Commands.ScheduleRouter.dispatch_sited(%Commands.RecordFreeTime{
         actor: Actor.new(:job, "sunna_free_time"),
         at: now,
         id: ctx.id,

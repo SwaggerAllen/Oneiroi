@@ -41,7 +41,7 @@ defmodule Oneiroi.Sunna.Rules do
   defexport(assignee_parse(other), span: false, do: Assignee.parse(other))
 
   @doc "See `Assignee.print/1`."
-  defexport(assignee_print(arg1), span: false, do: Assignee.print(arg1))
+  defexport(assignee_print(assignee), span: false, do: Assignee.print(assignee))
 
   @doc "See `Assignee.resident/1`."
   defexport(assignee_resident(id), span: false, do: Assignee.resident(id))
@@ -74,7 +74,7 @@ defmodule Oneiroi.Sunna.Rules do
   defexport(graph_guarded_types(), span: false, do: Graph.guarded_types())
 
   @doc "See `Graph.layer_of/2`."
-  defexport(graph_layer_of(arg1, id), span: false, do: Graph.layer_of(arg1, id))
+  defexport(graph_layer_of(task, id), span: false, do: Graph.layer_of(task, id))
 
   @doc "See `Graph.open_layer/2`."
   defexport(graph_open_layer(task, acts), span: false, do: Graph.open_layer(task, acts))
@@ -122,7 +122,7 @@ defmodule Oneiroi.Sunna.Rules do
   defexport(shape_fault(layers), span: false, do: QueueRules.shape_fault(layers))
 
   @doc "See `QueueRules.short?/2`."
-  defexport(short?(nil, max), span: false, do: QueueRules.short?(nil, max))
+  defexport(short?(text, max), span: false, do: QueueRules.short?(text, max))
 
   @doc "See `QueueRules.slug?/1`."
   defexport(slug?(s), span: false, do: QueueRules.slug?(s))
@@ -182,7 +182,7 @@ defmodule Oneiroi.Sunna.Rules do
   defexport(slots_waits(holdings), span: false, do: Slots.waits(holdings))
 
   @doc "See `WorkDecision.decide/1`."
-  defexport(work_decision_decide(arg1), span: false, do: WorkDecision.decide(arg1))
+  defexport(work_decision_decide(facts), span: false, do: WorkDecision.decide(facts))
 
   @doc "See `WorkDecision.step_hold/1`."
   defexport(work_decision_step_hold(card), span: false, do: WorkDecision.step_hold(card))

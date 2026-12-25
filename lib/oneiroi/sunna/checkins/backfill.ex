@@ -255,7 +255,7 @@ defmodule Oneiroi.Sunna.Checkins.Backfill do
   end
 
   defp enqueue(args, opts \\ []),
-    do: Jobs.enqueue(Module.concat([Oneiroi, Sunna, Checkins, BackfillWorker]), args, opts)
+    do: Jobs.enqueue(:"Elixir.Oneiroi.Sunna.Checkins.BackfillWorker", args, opts)
 
   defp today(resident_id) do
     zone = Local.zone(resident_id)

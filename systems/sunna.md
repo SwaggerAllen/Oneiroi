@@ -1,46 +1,7 @@
 ---
 paths:
   - lib/oneiroi/sunna.ex
-  - lib/oneiroi/sunna/error.ex
-  - lib/oneiroi/sunna/errors.ex
-  - lib/oneiroi/sunna/answer_kinds.ex
-  - lib/oneiroi/sunna/assignee.ex
-  - lib/oneiroi/sunna/backfill_worker.ex
-  - lib/oneiroi/sunna/batch_migration.ex
-  - lib/oneiroi/sunna/closing_text.ex
-  - lib/oneiroi/sunna/coder_worker.ex
-  - lib/oneiroi/sunna/commands.ex
-  - lib/oneiroi/sunna/events.ex
-  - lib/oneiroi/sunna/free_time_worker.ex
-  - lib/oneiroi/sunna/late_answer_worker.ex
-  - lib/oneiroi/sunna/listen_worker.ex
-  - lib/oneiroi/sunna/projectors/schedules.ex
-  - lib/oneiroi/sunna/question_worker.ex
-  - lib/oneiroi/sunna/queue_commands.ex
-  - lib/oneiroi/sunna/queue_events.ex
-  - lib/oneiroi/sunna/queue_reads.ex
-  - lib/oneiroi/sunna/queue_router.ex
-  - lib/oneiroi/sunna/queue_rules.ex
-  - lib/oneiroi/sunna/queue_store.ex
-  - lib/oneiroi/sunna/queue_task.ex
-  - lib/oneiroi/sunna/queues.ex
-  - lib/oneiroi/sunna/router.ex
-  - lib/oneiroi/sunna/schedule.ex
-  - lib/oneiroi/sunna/schedules.ex
-  - lib/oneiroi/sunna/session_worker.ex
-  - lib/oneiroi/sunna/store.ex
-  - lib/oneiroi/sunna/task_moves.ex
-  - lib/oneiroi/sunna/task_post_worker.ex
-  - lib/oneiroi/sunna/task_router.ex
-  - lib/oneiroi/sunna/task_session_worker.ex
-  - lib/oneiroi/sunna/tick_worker.ex
-  - lib/oneiroi/sunna/ticks.ex
-  - lib/oneiroi/sunna/wake.ex
-  - lib/oneiroi/sunna/wake_call.ex
-  - lib/oneiroi/sunna/wake_log.ex
-  - lib/oneiroi/sunna/work_decision.ex
-  - lib/oneiroi/sunna/work_router.ex
-  - lib/oneiroi/sunna/work_worker.ex
+  - lib/oneiroi/sunna/renamed_workers.ex
   - lib/oneiroi_web/routes/sunna.ex
   - priv/repo/migrations/*_sunna.exs
   - priv/repo/migrations/*_sunna_*.exs
@@ -65,18 +26,28 @@ The house's round of time and work, per resident and per household, in each resi
 <!-- oneiroi:subsystems -->
 - **backlog**: The backlog: the house queue's one order, batches by hand or rule, and the dependency sort. (`systems/sunna/backlog.md`)
 - **checkins**: Her daily schedule: check-ins and their tasks, the tick's firings, dates, the calendar, the night's housekeeping passes and the memory backfill. (`systems/sunna/checkins.md`)
+- **clock**: The schedule's arithmetic: local days and times, quiet hours, when a check-in is due and the round times, pure and with no store. (`systems/sunna/clock.md`)
 - **coder**: Her coder: the coding role, primary and secondary, bindings to the primary's conversations, handoffs, slots and caps, and delegated runs. (`systems/sunna/coder.md`)
+- **commands**: Every command sunna dispatches and the routers that send each to its aggregate. (`systems/sunna/commands.md`)
+- **error**: The error struct every subsystem builds its refusals with, its kinds gathered from the subsystems' facades. (`systems/sunna/error.md`)
+- **events**: Every event sunna records: the schedule's, the work line's and the house queue's, with their upcasters. (`systems/sunna/events.md`)
 - **free_time**: Her free time and thinking rounds: slots, runs, planning turns and their budget lines. (`systems/sunna/free_time.md`)
 - **merge_pass**: Merging a task's pull request into staging: the merge review, the auto-merge gate, the merge pass, returns and resolve-conflicts. (`systems/sunna/merge_pass.md`)
+- **ports**: The ports between subsystems: a lower subsystem calls a higher one through a named port its provider declares, resolved by the system registry. (`systems/sunna/ports.md`)
 - **questions**: Questions on a step, their routing, answers and rests, listens, late and waiting answers, and questionable marks. (`systems/sunna/questions.md`)
 - **queue**: The house queue: projects, templates, tasks, layers and steps, reviews, documents, promotions, waits and releases. (`systems/sunna/queue.md`)
+- **rules**: Pure decisions on the queue's and the work line's shapes: task shapes, the layer graph, assignees, slots and the work line's next step. (`systems/sunna/rules.md`)
+- **schedules**: Her schedule as a stream: check-ins, quiet hours, free-time slots, rounds and dates, its aggregate, service and projection. (`systems/sunna/schedules.md`)
+- **store**: The projection schemas every subsystem reads and writes: the schedule's, the work line's and the house queue's tables. (`systems/sunna/store.md`)
+- **tick**: The minute tick: the cross-tenant job that marks the hour and fires each resident's check-ins, free time, rounds and work. (`systems/sunna/tick.md`)
+- **wake**: The wake port and its call: every wake to a resident, its manifest in the wake log, the closing-text rule and an answer's kind names. (`systems/sunna/wake.md`)
 - **wakes**: Where a wake goes: letters, platform answers, sheet turns and task posts waking her chat or free time, and the letter wake's batching. (`systems/sunna/wakes.md`)
 - **work**: Her work line: the loop that runs her house-queue steps, its runs, holds, bounds and stops, and delegated sessions. (`systems/sunna/work.md`)
 <!-- /oneiroi:subsystems -->
 
 ## #1 Owns
 
-What no subsystem owns: the system's boundary, its error catalog and its route mount, and its migrations, which each create tables of several subsystems. And the kernel its subsystems share, kept in the parent so that each subsystem's nested boundary depends on it and none on another back: the schedule stream (its aggregate, commands, events, router and projections), the tick, its arithmetic and the schedule's settings; the house queue's streams' commands, events, routers and projections, the task aggregate, its rules, service and reads; the work line's router and step-hold decision; the wake port, the wake call and the wake log (#71); the closing-text rule (#137); an answer's kind names; and every Oban worker, under the module name its queued jobs carry. Each subsystem's own `#1 Owns` says the rest.
+What no subsystem owns: the system's boundary and its facade, which every other system calls; the registries it gathers from its subsystems' facades (its settings, its error catalog, its supervised children, and its Oban queues and their cron entries); its route mount; its migrations, which each create tables of several subsystems; and the old names of its renamed workers, kept for one release so that jobs queued under them still run. Its subsystems call one another only through each other's facades, and a lower one reaches a higher one only through a port (`systems/sunna/ports.md`). Each subsystem's own `#1 Owns` says the rest.
 
 ## #2 Standing decisions
 

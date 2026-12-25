@@ -40,8 +40,8 @@ defmodule Oneiroi.Sunna.SchedulesTest do
   end
 
   defp checkin_job(id) do
-    [job] = all_enqueued(worker: Sunna.WorkWorker, args: %{checkin_step: id})
-    assert :ok = perform_job(Sunna.WorkWorker, job.args)
+    [job] = all_enqueued(worker: Sunna.Work.Worker, args: %{checkin_step: id})
+    assert :ok = perform_job(Sunna.Work.Worker, job.args)
   end
 
   defp transcript(ctx, key) do
@@ -1021,7 +1021,7 @@ defmodule Oneiroi.Sunna.SchedulesTest do
     a = work_session(ctx, 23, "23.1")
 
     {:ok, [_]} =
-      Sunna.WorkRouter.dispatch(%Sunna.Commands.StartActivityRun{
+      Sunna.Commands.WorkRouter.dispatch(%Sunna.Commands.StartActivityRun{
         actor: Actor.platform(),
         at: Clock.now(),
         id: ctx.id,
@@ -1476,7 +1476,7 @@ defmodule Oneiroi.Sunna.SchedulesTest do
     key = work_session(ctx, 28, "28.1")
 
     {:ok, [_]} =
-      Sunna.WorkRouter.dispatch(%Sunna.Commands.StartActivityRun{
+      Sunna.Commands.WorkRouter.dispatch(%Sunna.Commands.StartActivityRun{
         actor: Actor.platform(),
         at: Clock.now(),
         id: ctx.id,
@@ -1489,7 +1489,7 @@ defmodule Oneiroi.Sunna.SchedulesTest do
       })
 
     {:ok, _} =
-      Sunna.WorkRouter.dispatch(%Sunna.Commands.EndActivityRun{
+      Sunna.Commands.WorkRouter.dispatch(%Sunna.Commands.EndActivityRun{
         actor: Actor.platform(),
         at: Clock.now(),
         id: ctx.id,

@@ -95,8 +95,8 @@ defmodule Oneiroi.Sunna.Checkins do
   # ---- the facade (apsu#93): what the other subsystems and the system call ----
 
   @doc "See `Backfill.start/5`."
-  defexport(backfill_start(resident_id, from, to, lists, arg5),
-    do: Backfill.start(resident_id, from, to, lists, arg5)
+  defexport(backfill_start(resident_id, from, to, lists, actor),
+    do: Backfill.start(resident_id, from, to, lists, actor)
   )
 
   @doc "See `Backfill.status/1`."
@@ -161,10 +161,10 @@ defmodule Oneiroi.Sunna.Checkins do
   defexport(step_ended(id, run_id, turn, result), do: Steps.ended(id, run_id, turn, result))
 
   @doc "See `Steps.perform/1`."
-  defexport(step_perform(arg1), do: Steps.perform(arg1))
+  defexport(step_perform(args), do: Steps.perform(args))
 
   @doc "See `Steps.perform/2`."
-  defexport(step_perform(arg1, house), do: Steps.perform(arg1, house))
+  defexport(step_perform(args, house), do: Steps.perform(args, house))
 
   @doc "See `Steps.start/3`."
   defexport(step_start(id, run_id, turn), do: Steps.start(id, run_id, turn))

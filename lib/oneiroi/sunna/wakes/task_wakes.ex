@@ -61,7 +61,7 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
 
   # Named at the call: the worker runs this module, so an alias here
   # would be a cycle `mix xref graph --format cycles` counts.
-  defp worker, do: Module.concat([Oneiroi, Sunna, Wakes, TaskPostWorker])
+  defp worker, do: :"Elixir.Oneiroi.Sunna.Wakes.TaskPostWorker"
 
   # ---- who ----
 

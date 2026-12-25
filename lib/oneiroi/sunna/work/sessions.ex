@@ -605,7 +605,7 @@ defmodule Oneiroi.Sunna.Work.Sessions do
 
   # Named at the call: each of these reads this module back, so an alias
   # would close a cycle `mix xref graph --format cycles` counts.
-  defp work_worker, do: Module.concat([Oneiroi, Sunna, Work, Worker])
-  defp work_loop, do: Module.concat([Oneiroi, Sunna, Work, Loop])
-  defp queues, do: Module.concat([Oneiroi, Sunna, Queue, Service])
+  defp work_worker, do: :"Elixir.Oneiroi.Sunna.Work.Worker"
+  defp work_loop, do: :"Elixir.Oneiroi.Sunna.Work.Loop"
+  defp queues, do: :"Elixir.Oneiroi.Sunna.Queue.Service"
 end

@@ -48,7 +48,7 @@ defmodule Oneiroi.Sunna.Backlog do
   defexport(board_finished(board), do: Board.finished(board))
 
   @doc "See `Board.labels/1`."
-  defexport(board_labels(nil), do: Board.labels(nil))
+  defexport(board_labels(state), do: Board.labels(state))
 
   @doc "See `Board.load/2`."
   defexport(board_load(repo, h), do: Board.load(repo, h))
@@ -75,9 +75,9 @@ defmodule Oneiroi.Sunna.Backlog do
   defexport(board_decisions_migrate(s, c), span: false, do: BoardDecisions.migrate(s, c))
 
   @doc "See `BoardDecisions.placement/2`."
-  defexport(board_decisions_placement(s, arg2),
+  defexport(board_decisions_placement(s, spec),
     span: false,
-    do: BoardDecisions.placement(s, arg2)
+    do: BoardDecisions.placement(s, spec)
   )
 
   @doc "See `BoardDecisions.refuse/2`."

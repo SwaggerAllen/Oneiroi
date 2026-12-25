@@ -225,7 +225,7 @@ defmodule Oneiroi.Sunna.WorkCareHoldTest do
     now = Clock.now()
 
     {:ok, _} =
-      Sunna.Router.dispatch_sited(%Commands.RecordFreeTime{
+      Sunna.Commands.ScheduleRouter.dispatch_sited(%Commands.RecordFreeTime{
         actor: Actor.new(:job, "sunna_free_time"),
         at: now,
         id: ctx.id,
@@ -809,7 +809,7 @@ defmodule Oneiroi.Sunna.WorkCareHoldTest do
     assert same?(rebuilt.held_since, "15:00")
     assert same?(rebuilt.clock_at, "15:00")
 
-    state = Enum.reduce(recorded, %Sunna.Work{}, &Sunna.Work.apply(&2, &1.data))
+    state = Enum.reduce(recorded, %Sunna.Work.Line{}, &Sunna.Work.Line.apply(&2, &1.data))
     # Runs are kept by run id (sunna#163); this one is in the session `key`.
     assert [%{state: :running, holds: ["care"], held_since: since}] =
              for({_id, %{key: ^key} = run} <- state.runs, do: run)

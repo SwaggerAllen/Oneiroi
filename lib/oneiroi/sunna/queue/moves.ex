@@ -44,7 +44,7 @@ defmodule Oneiroi.Sunna.Queue.Moves do
   def locked(id, fun) do
     # Keep the existing resource name across rolling deploys. This is
     # a lock identifier, independent of the module calling us.
-    key = {{:"Elixir.Oneiroi.Sunna.Queue.Service", :waits, id}, self()}
+    key = {{:"Elixir.Oneiroi.Sunna.Queues", :waits, id}, self()}
 
     # A check-in can dispatch several moves under one household lock.
     # A nested :global.trans would release the outer lock on return.

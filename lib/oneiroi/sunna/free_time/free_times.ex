@@ -360,7 +360,7 @@ defmodule Oneiroi.Sunna.FreeTime.FreeTimes do
 
   # Named at the call: the worker runs `continue_free_time/3`, so an
   # alias here would be a cycle `mix xref graph --format cycles` counts.
-  defp free_time_worker, do: Module.concat([Oneiroi, Sunna, FreeTime, Worker])
+  defp free_time_worker, do: :"Elixir.Oneiroi.Sunna.FreeTime.Worker"
 
   # The free-time budget line this period, when the witness set one and
   # it has money left; nil otherwise, and free time is then one turn.

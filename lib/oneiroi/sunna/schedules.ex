@@ -188,8 +188,8 @@ defmodule Oneiroi.Sunna.Schedules do
   )
 
   @doc "See `Service.set_date/4`."
-  defexport(set_date(resident_id, number, arg3, actor),
-    do: Service.set_date(resident_id, number, arg3, actor)
+  defexport(set_date(resident_id, number, date, actor),
+    do: Service.set_date(resident_id, number, date, actor)
   )
 
   @doc "See `Service.set_free_time/3`."

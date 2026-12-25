@@ -38,7 +38,10 @@ defmodule Oneiroi.WakeNotes.Fixtures do
     "lib/oneiroi/seshat/errors.ex" => Oneiroi.Seshat.Errors,
     "lib/oneiroi/gaia/errors.ex" => Oneiroi.Gaia.Errors,
     "lib/oneiroi/kumbukumbu/errors.ex" => Oneiroi.Kumbukumbu.Errors,
-    "lib/oneiroi/sunna/errors.ex" => Oneiroi.Sunna.Errors
+    "lib/oneiroi/sunna/questions/errors.ex" => Oneiroi.Sunna.Questions.Errors,
+    "lib/oneiroi/sunna/queue/errors.ex" => Oneiroi.Sunna.Queue.Errors,
+    "lib/oneiroi/sunna/rules/errors.ex" => Oneiroi.Sunna.Rules.Errors,
+    "lib/oneiroi/sunna/wakes/errors.ex" => Oneiroi.Sunna.Wakes.Errors
   }
 
   @doc "The renderings of one note file's notes, in plain words."

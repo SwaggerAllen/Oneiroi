@@ -299,7 +299,7 @@ defmodule Oneiroi.Sunna.QueueOrderTest do
     end
 
     test "the weight is gone from the source" do
-      source = File.read!("lib/oneiroi/sunna/queue_reads.ex")
+      source = File.read!("lib/oneiroi/sunna/queue/reads.ex")
       refute source =~ ~r/\bweights?\(/
 
       for path <- Path.wildcard("lib/oneiroi/{sunna,brain}/**/*.ex") do

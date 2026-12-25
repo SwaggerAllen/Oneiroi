@@ -786,6 +786,23 @@ defmodule Oneiroi.WakeNotes.Inventory do
       forwards("lib/oneiroi/sunna.ex", "wake_for_succession/6", @plumbing),
       forwards("lib/oneiroi/sunna.ex", "wake_for_house/5", @plumbing),
 
+      # oneiroi/sunna/wake.ex, the wake subsystem's facade (apsu#93)
+      forwards("lib/oneiroi/sunna/wake.ex", "wake/4", @plumbing),
+      forwards("lib/oneiroi/sunna/wake.ex", "wake/5", @plumbing),
+      forwards("lib/oneiroi/sunna/wake.ex", "wake_main/3", @plumbing),
+      forwards("lib/oneiroi/sunna/wake.ex", "wake_main/4", @plumbing),
+
+      # oneiroi/sunna/wakes.ex, the wakes subsystem's facade (apsu#93)
+      forwards("lib/oneiroi/sunna/wakes.ex", "wake_for_house/3", @plumbing),
+      forwards("lib/oneiroi/sunna/wakes.ex", "wake_for_house/4", @plumbing),
+      forwards("lib/oneiroi/sunna/wakes.ex", "wake_for_house/5", @plumbing),
+      forwards("lib/oneiroi/sunna/wakes.ex", "wake_for_household/3", @plumbing),
+      forwards("lib/oneiroi/sunna/wakes.ex", "wake_for_household/4", @plumbing),
+      forwards("lib/oneiroi/sunna/wakes.ex", "wake_for_household/5", @plumbing),
+      forwards("lib/oneiroi/sunna/wakes.ex", "wake_for_succession/4", @plumbing),
+      forwards("lib/oneiroi/sunna/wakes.ex", "wake_for_succession/5", @plumbing),
+      forwards("lib/oneiroi/sunna/wakes.ex", "wake_for_succession/6", @plumbing),
+
       # oneiroi/sunna/backfill.ex
       forwards("lib/oneiroi/sunna/checkins/backfill.ex", "run/1", @carries),
 
@@ -795,12 +812,21 @@ defmodule Oneiroi.WakeNotes.Inventory do
       # oneiroi/sunna/delegations.ex
       forwards("lib/oneiroi/sunna/coder/delegations.ex", "letter/2", @carries),
 
-      # oneiroi/sunna/errors.ex
-      note("lib/oneiroi/sunna/errors.ex", "all/0"),
+      # oneiroi/sunna/questions/errors.ex
+      note("lib/oneiroi/sunna/questions/errors.ex", "all/0"),
+
+      # oneiroi/sunna/queue/errors.ex
+      note("lib/oneiroi/sunna/queue/errors.ex", "all/0"),
+
+      # oneiroi/sunna/rules/errors.ex
+      note("lib/oneiroi/sunna/rules/errors.ex", "all/0"),
+
+      # oneiroi/sunna/wakes/errors.ex
+      note("lib/oneiroi/sunna/wakes/errors.ex", "all/0"),
 
       # oneiroi/sunna/queue.ex
       other(
-        "lib/oneiroi/sunna/queue.ex",
+        "lib/oneiroi/sunna/queue/household.ex",
         "sessions_only/0",
         "a refusal answering a queue call that opens a task in sessions, never in a wake note"
       ),
@@ -860,8 +886,8 @@ defmodule Oneiroi.WakeNotes.Inventory do
       note("lib/oneiroi/sunna/work/waiting_answers.ex", "words/2"),
 
       # oneiroi/sunna/wake_call.ex
-      forwards("lib/oneiroi/sunna/wake_call.ex", "wake_main/4", @plumbing),
-      forwards("lib/oneiroi/sunna/wake_call.ex", "wake/5", @plumbing),
+      forwards("lib/oneiroi/sunna/wake/call.ex", "wake_main/4", @plumbing),
+      forwards("lib/oneiroi/sunna/wake/call.ex", "wake/5", @plumbing),
 
       # oneiroi/sunna/wake_routes.ex
       forwards("lib/oneiroi/sunna/wakes/routes.ex", "wake_for_letters/4", @carries),

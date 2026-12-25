@@ -563,7 +563,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     assert ka != kb
     assert ra != rb and ra != ka and rb != kb
 
-    assert [%{title: "Line · #" <> _, state: :running}, %{state: :running}] = runs(ctx.id)
+    assert [%{title: "Work · #" <> _, state: :running}, %{state: :running}] = runs(ctx.id)
     assert %{running_act: ^a, running_key: ^ka, runs: [_, _]} = Sunna.work_line(ctx.id)
     assert %{runs_today: 2, parallel: %{n: 2, ceiling: 2, m: nil}} = Sunna.work_line(ctx.id)
 

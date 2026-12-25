@@ -475,7 +475,7 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
     # The run cut off (sunna#100), its activity still hers: the next run
     # of it is told where the cut-off one was.
     {:ok, _} =
-      Sunna.WorkRouter.dispatch_sited(%Sunna.Commands.EndActivityRun{
+      Sunna.Commands.WorkRouter.dispatch_sited(%Sunna.Commands.EndActivityRun{
         actor: Actor.platform(),
         at: Clock.now(),
         id: ctx.id,
@@ -686,7 +686,7 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
     # The run ends with it unread (cut off, sunna#100, so the activity is
     # still hers and her next run is of the same task).
     {:ok, _} =
-      Sunna.WorkRouter.dispatch_sited(%Sunna.Commands.EndActivityRun{
+      Sunna.Commands.WorkRouter.dispatch_sited(%Sunna.Commands.EndActivityRun{
         actor: Actor.platform(),
         at: Clock.now(),
         id: ctx.id,

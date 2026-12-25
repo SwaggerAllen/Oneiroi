@@ -129,8 +129,8 @@ defmodule Oneiroi.Sunna.Wakes do
   )
 
   @doc "See `TaskWakes.answer/4`."
-  defexport(task_answer(household_id, task, resident_id, arg4),
-    do: TaskWakes.answer(household_id, task, resident_id, arg4)
+  defexport(task_answer(household_id, task, resident_id, answer),
+    do: TaskWakes.answer(household_id, task, resident_id, answer)
   )
 
   @doc "See `TaskWakes.arrival/5`."

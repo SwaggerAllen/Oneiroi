@@ -87,8 +87,8 @@ defmodule Oneiroi.Sunna.FreeTime do
   defexport(dollars(nanos), do: FreeTimes.dollars(nanos))
 
   @doc "See `FreeTimes.record_free_time/5`."
-  defexport(record_free_time(resident_id, arg2, key, failure, actor),
-    do: FreeTimes.record_free_time(resident_id, arg2, key, failure, actor)
+  defexport(record_free_time(resident_id, day_slot, key, failure, actor),
+    do: FreeTimes.record_free_time(resident_id, day_slot, key, failure, actor)
   )
 
   @doc "See `FreeTimes.run_free_time/4`."

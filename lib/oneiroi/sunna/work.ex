@@ -226,7 +226,7 @@ defmodule Oneiroi.Sunna.Work do
   defexport(sessions_of_key(resident_id, key), do: Sessions.of_key(resident_id, key))
 
   @doc "See `Sessions.on?/1`."
-  defexport(sessions_on?(arg1), do: Sessions.on?(arg1))
+  defexport(sessions_on?(resident_id), do: Sessions.on?(resident_id))
 
   @doc "See `Sessions.record_call/5`."
   defexport(sessions_record_call(h, task, act, key, entry),
@@ -237,7 +237,7 @@ defmodule Oneiroi.Sunna.Work do
   defexport(sessions_switched_off_words(), do: Sessions.switched_off_words())
 
   @doc "See `Sessions.turns/1`."
-  defexport(sessions_turns(nil), do: Sessions.turns(nil))
+  defexport(sessions_turns(n), do: Sessions.turns(n))
 
   @doc "See `Worker.enqueue_check/2`."
   defexport(enqueue_check(resident_id, seconds), do: Worker.enqueue_check(resident_id, seconds))

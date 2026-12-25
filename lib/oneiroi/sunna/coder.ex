@@ -124,7 +124,7 @@ defmodule Oneiroi.Sunna.Coder do
   )
 
   @doc "See `Delegations.for_step/2`."
-  defexport(delegation_for_step(household_id, arg2), do: Delegations.for_step(household_id, arg2))
+  defexport(delegation_for_step(household_id, step), do: Delegations.for_step(household_id, step))
 
   @doc "See `Delegations.register/3`."
   defexport(delegation_register(resident_id, attrs, actor),

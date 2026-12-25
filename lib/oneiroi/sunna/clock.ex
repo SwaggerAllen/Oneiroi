@@ -12,7 +12,7 @@ defmodule Oneiroi.Sunna.Clock do
   # ---- the facade (apsu#93): what the other subsystems and the system call ----
 
   @doc "See `Ticks.at_time/2`."
-  defexport(at_time(local, arg2), span: false, do: Ticks.at_time(local, arg2))
+  defexport(at_time(local, time), span: false, do: Ticks.at_time(local, time))
 
   @doc "See `Ticks.due/5`."
   defexport(due(checkin, local, quiet, outcome, late),
@@ -36,13 +36,13 @@ defmodule Oneiroi.Sunna.Clock do
   defexport(once_label(time), span: false, do: Ticks.once_label(time))
 
   @doc "See `Ticks.quiet?/2`."
-  defexport(quiet?(local, nil), span: false, do: Ticks.quiet?(local, nil))
+  defexport(quiet?(local, quiet), span: false, do: Ticks.quiet?(local, quiet))
 
   @doc "See `Ticks.quiet_end/2`."
-  defexport(quiet_end(local, arg2), span: false, do: Ticks.quiet_end(local, arg2))
+  defexport(quiet_end(local, quiet), span: false, do: Ticks.quiet_end(local, quiet))
 
   @doc "See `Ticks.quiet_of/1`."
-  defexport(quiet_of(arg1), span: false, do: Ticks.quiet_of(arg1))
+  defexport(quiet_of(row), span: false, do: Ticks.quiet_of(row))
 
   @doc "See `Ticks.round_times/5`."
   defexport(round_times(resident_id, day, quiet, every_hours, waking),

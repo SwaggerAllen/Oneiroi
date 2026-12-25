@@ -142,7 +142,7 @@ defmodule Oneiroi.Sunna.Queue do
   defexport(next_action(household_id, t), do: Reads.next_action(household_id, t))
 
   @doc "See `Reads.now?/1`."
-  defexport(now?(arg1), do: Reads.now?(arg1))
+  defexport(now?(card), do: Reads.now?(card))
 
   @doc "See `Reads.open_checkins/2`."
   defexport(open_checkins(h, s), do: Reads.open_checkins(h, s))
@@ -528,10 +528,10 @@ defmodule Oneiroi.Sunna.Queue do
   defexport(space_workspace?(key), do: Space.workspace?(key))
 
   @doc "See `State.running?/1`."
-  defexport(state_running?(nil), span: false, do: State.running?(nil))
+  defexport(state_running?(household_id), span: false, do: State.running?(household_id))
 
   @doc "See `State.work_runs/1`."
-  defexport(state_work_runs(nil), span: false, do: State.work_runs(nil))
+  defexport(state_work_runs(household_id), span: false, do: State.work_runs(household_id))
 
   @doc "See `Task.Listening.bounds/0`."
   defexport(listening_bounds(), do: Listening.bounds())

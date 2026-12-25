@@ -237,18 +237,26 @@ defmodule Oneiroi.Sunna.Wake do
   defexport(wake_resident(resident_id), do: Call.resident(resident_id))
 
   @doc "See `Call.wake/4`."
-  defexport(wake(resident_id, key, note, purpose), do: Call.wake(resident_id, key, note, purpose))
+  defexport(wake(resident_id, key, note, purpose),
+    span: false,
+    do: Call.wake(resident_id, key, note, purpose)
+  )
 
   @doc "See `Call.wake/5`."
   defexport(wake(resident_id, key, note, purpose, opts),
+    span: false,
     do: Call.wake(resident_id, key, note, purpose, opts)
   )
 
   @doc "See `Call.wake_main/3`."
-  defexport(wake_main(resident_id, note, actor), do: Call.wake_main(resident_id, note, actor))
+  defexport(wake_main(resident_id, note, actor),
+    span: false,
+    do: Call.wake_main(resident_id, note, actor)
+  )
 
   @doc "See `Call.wake_main/4`."
   defexport(wake_main(resident_id, note, actor, opts),
+    span: false,
     do: Call.wake_main(resident_id, note, actor, opts)
   )
 
@@ -275,10 +283,10 @@ defmodule Oneiroi.Sunna.Wake do
   )
 
   @doc "See `Log.read/2`."
-  defexport(log_read(resident_id, nil), do: Log.read(resident_id, nil))
+  defexport(log_read(resident_id, wake_id), do: Log.read(resident_id, wake_id))
 
   @doc "See `Log.read?/2`."
-  defexport(log_read?(resident_id, nil), do: Log.read?(resident_id, nil))
+  defexport(log_read?(resident_id, wake_id), do: Log.read?(resident_id, wake_id))
 
   @doc "See `Log.run/3`."
   defexport(log_run(resident_id, channel, causes), do: Log.run(resident_id, channel, causes))
