@@ -5,6 +5,7 @@ paths:
   - lib/oneiroi/seshat/errors.ex
   - lib/oneiroi/seshat/renamed_workers.ex
   - lib/oneiroi_web/routes/seshat.ex
+  - test/oneiroi/seshat/renamed_workers_test.exs
 legacy: 199
 ---
 
