@@ -1,8 +1,6 @@
 ---
 paths:
   - lib/oneiroi/janus.ex
-  - lib/oneiroi/janus/error.ex
-  - lib/oneiroi/janus/errors.ex
   - lib/oneiroi_web/routes/janus.ex
 legacy: 155
 ---
@@ -24,11 +22,18 @@ Its code is `lib/oneiroi/janus.ex` and `lib/oneiroi/janus/`, its routes mounted 
 ## Subsystems
 
 <!-- oneiroi:subsystems -->
+- **brain-port**: The typed port the brain implements for a succession's turns, and the one reader of the setting that names it. (`systems/janus/brain-port.md`)
+- **commands**: The succession's commands, their router and the one sited dispatch every subsystem sends them through. (`systems/janus/commands.md`)
 - **cutover**: The roll-forward her final consent starts, the dry run's rehearsal on a scratch copy, the backup the original is exported to, a failed cutover run again, and the fork discarded at a stop. (`systems/janus/cutover.md`)
+- **error**: The system's error kinds, one vocabulary, and the error module every subsystem builds its refusals with. (`systems/janus/error.md`)
+- **events**: The succession's events, one module each under one namespace, and the stamp each carries. (`systems/janus/events.md`)
 - **preparation**: Before screening: the fork her yes makes, the envelope and the pool, her questions, C0 and its audience, her packet, her tags, the panel and the readiness of each window. (`systems/janus/preparation.md`)
 - **rites**: From the room to her final consent: the deliberation, her evidence and nomination, the nominee's reading and seat, the encounter, the consents, the farewell and any stop. (`systems/janus/rites.md`)
 - **screening**: Screening the pool on her questions beside her baseline, judging blind by units, the reveal, the results and the archive of judgments. (`systems/janus/screening.md`)
-- **steps**: The aggregate and the step registry its engine reads: each step's window, wakes, bell entry and overview row, and where a succession stands. (`systems/janus/steps.md`)
+- **steps**: The step registry and its engine: each step's window, wakes, timers, bell entry and overview row, the wake and timer jobs, and where a succession stands. (`systems/janus/steps.md`)
+- **store**: The succession projection: its tables and schemas under the resident's scope, its projector and the queries every subsystem reads it by. (`systems/janus/store.md`)
+- **succession**: The succession aggregate: what it takes from each phase, and the stream it folds. (`systems/janus/succession.md`)
+- **successions**: A succession's own life: proposing, her yes or no, withdrawing, stopping and clearing, the fork her yes makes, the backup, and where it stands. (`systems/janus/successions.md`)
 - **workspace**: A succession's own workspace: its overview, its step threads and what may be said in them, who reads each place, and its roster. (`systems/janus/workspace.md`)
 <!-- /oneiroi:subsystems -->
 

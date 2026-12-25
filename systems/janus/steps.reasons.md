@@ -44,3 +44,6 @@ Text until PR #422.
 ## janus#88
 Two wordings of one state were still two things to keep true (janus#86's reason, one level up): the residents read "open; the copy it runs on is being made" in their tools while their witness read "open · the fork is being made" on the screen, and a household comparing what each saw had to translate. The screens' words won because they are the ones people already read every day, they carry the most (screening's counts, the round, whose evidence it is), and janus#87 had just put them on the server, so making the tools read them costs a call and no new text. The keys stay separate from the words because code branches on the key (the overview's ended rows, the workspace's `stage`), and a key that changed whenever a sentence was reworded would break that silently. Dropping the old sentences from the step declarations, rather than leaving them unread, is what keeps a third wording from growing back there.
 Text until PR #422.
+
+## #4
+One list in the engine meant every step module was the engine's to name, so the engine depended on every subsystem and every subsystem on the engine: a cycle the subsystems could only break by reaching past each other. Declared where they live and gathered by the registry, the steps keep the walk's order in one place while each subsystem owns its own.

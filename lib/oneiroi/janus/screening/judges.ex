@@ -4,7 +4,7 @@ defmodule Oneiroi.Janus.Screening.Judges do
   #67, #68): this screening's runs, the units each judge is served, the
   questions a judge has not yet judged whole, her seat and her judging
   wakes. Read by `Successions` around its commands and by the judging
-  step (`Oneiroi.Janus.Steps.Judging`, janus#79), whose wakes stand only
+  step (`Oneiroi.Janus.Screening.Steps.Judging`, janus#79), whose wakes stand only
   while what they hand still waits; pure reads over the store and the
   job queue, calling nothing that calls them.
   """
@@ -16,7 +16,7 @@ defmodule Oneiroi.Janus.Screening.Judges do
 
   # The worker, by atom: it calls `Successions`, which reads here
   # (janus#56), so an alias here would close a cycle.
-  @wake :"Elixir.Oneiroi.Janus.WakeWorker"
+  @wake :"Elixir.Oneiroi.Janus.Steps.WakeWorker"
 
   @doc """
   This screening's runs: a same-episode re-screen's numbers follow the

@@ -11,10 +11,10 @@ defmodule Oneiroi.Janus.Preparation.CheckWorker do
   use Oneiroi.Worker, queue: :janus_check, max_attempts: 1
 
   alias Oneiroi.Apsu.Jobs
-  alias Oneiroi.Janus.Successions
+  alias Oneiroi.Janus.Preparation.Service
 
   def run(%{"resident_id" => resident_id, "episode" => episode, "model" => model}),
-    do: Successions.run_check(resident_id, episode, model)
+    do: Service.run_check(resident_id, episode, model)
 
   @doc "Enqueues one check."
   @spec enqueue(String.t(), pos_integer(), String.t()) :: :ok | {:error, term()}

@@ -182,7 +182,7 @@ defmodule Oneiroi.Janus.NomineeSeatTest do
         Repo.all(
           from(j in Oban.Job,
             where:
-              j.worker == "Oneiroi.Janus.WakeWorker" and
+              j.worker == "Oneiroi.Janus.Steps.WakeWorker" and
                 j.args["for"] == ^"nominee:#{row.attempt}"
           )
         )

@@ -19,7 +19,7 @@ defmodule Oneiroi.Janus.ScreeningTest do
   alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus
   alias Oneiroi.Janus.Preparation.C0
-  alias Oneiroi.Janus.Successions
+  alias Oneiroi.Janus.Steps
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Seshat
@@ -72,7 +72,7 @@ defmodule Oneiroi.Janus.ScreeningTest do
       Oneiroi.Repo.all(
         from(j in Oban.Job,
           where:
-            j.worker == "Oneiroi.Janus.WakeWorker" and
+            j.worker == "Oneiroi.Janus.Steps.WakeWorker" and
               fragment("? @> ?", j.args, ^%{"for" => for, "of" => id}),
           order_by: j.id,
           select: j.args
@@ -87,7 +87,7 @@ defmodule Oneiroi.Janus.ScreeningTest do
       Oneiroi.Repo.all(
         from(j in Oban.Job,
           where:
-            j.worker == "Oneiroi.Janus.WakeWorker" and
+            j.worker == "Oneiroi.Janus.Steps.WakeWorker" and
               fragment("? @> ?", j.args, ^%{"for" => "judge:resident:#{judge}", "of" => id}),
           order_by: j.id,
           select: j.args
@@ -246,7 +246,7 @@ defmodule Oneiroi.Janus.ScreeningTest do
       Oneiroi.Scope.platform(fn ->
         Oneiroi.Repo.all(
           from(j in Oban.Job,
-            where: j.worker == "Oneiroi.Janus.WakeWorker" and j.args["resident_id"] == ^who,
+            where: j.worker == "Oneiroi.Janus.Steps.WakeWorker" and j.args["resident_id"] == ^who,
             order_by: j.id,
             select: j.args["note"]
           )
@@ -348,7 +348,8 @@ defmodule Oneiroi.Janus.ScreeningTest do
       Oneiroi.Scope.platform(fn ->
         Oneiroi.Repo.aggregate(
           from(j in Oban.Job,
-            where: j.worker == "Oneiroi.Janus.WakeWorker" and fragment("? \\? 'session'", j.args)
+            where:
+              j.worker == "Oneiroi.Janus.Steps.WakeWorker" and fragment("? \\? 'session'", j.args)
           ),
           :count
         )
@@ -643,7 +644,7 @@ defmodule Oneiroi.Janus.ScreeningTest do
     assert is_binary(key)
     assert note =~ "Results, on your succession"
     assert note =~ ~s|succession (action: "results", operation: "ready"|
-    assert Successions.still?(id, "results:resident:#{id}")
+    assert Steps.still?(id, "results:resident:#{id}")
 
     # A turn given after it is her results turn again, the same one while
     # it still waits (a duplicate within the minute is one job); once she
@@ -651,7 +652,7 @@ defmodule Oneiroi.Janus.ScreeningTest do
     assert :ok = Janus.give_judge_turn(id, "resident:#{id}", ctx.andrew)
     assert length(wakes_for(id, "results:resident:#{id}")) == 1
     :ok = Janus.mark_results_ready(id, ctx.lily.actor)
-    refute Successions.still?(id, "results:resident:#{id}")
+    refute Steps.still?(id, "results:resident:#{id}")
   end
 
   # janus#59 (the witness, 2026-11-28: "judges need to be able to be woken

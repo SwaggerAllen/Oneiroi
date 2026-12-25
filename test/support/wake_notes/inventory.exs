@@ -348,133 +348,136 @@ defmodule Oneiroi.WakeNotes.Inventory do
         "a check's result for the operator, never a wake note"
       ),
 
-      # oneiroi/janus/errors.ex
+      # oneiroi/janus/error/kinds.ex
       other(
-        "lib/oneiroi/janus/errors.ex",
+        "lib/oneiroi/janus/error/kinds.ex",
         "all/0",
         "its rows answer succession calls as refusals, never in a wake letter (#251)"
       ),
 
-      # oneiroi/janus/rites.ex
-      forwards("lib/oneiroi/janus/rites.ex", "step_wake/1", @plumbing),
-      forwards("lib/oneiroi/janus/rites.ex", "encounter_wake/4", @plumbing),
-      forwards("lib/oneiroi/janus/rites.ex", "wake/5", @plumbing),
+      # oneiroi/janus/steps/transport.ex
+      forwards("lib/oneiroi/janus/steps/transport.ex", "step_wake/1", @plumbing),
+      forwards("lib/oneiroi/janus/steps/transport.ex", "encounter_wake/4", @plumbing),
+      forwards("lib/oneiroi/janus/steps/transport.ex", "wake/5", @plumbing),
 
-      # oneiroi/janus/steps/c0.ex
-      note("lib/oneiroi/janus/steps/c0.ex", "c0_done/0"),
-      note("lib/oneiroi/janus/steps/c0.ex", "ask_note/1"),
+      # oneiroi/janus/preparation/steps/c0.ex
+      note("lib/oneiroi/janus/preparation/steps/c0.ex", "c0_done/0"),
+      note("lib/oneiroi/janus/preparation/steps/c0.ex", "ask_note/1"),
 
-      # oneiroi/janus/steps/consent.ex
-      note("lib/oneiroi/janus/steps/consent.ex", "hers/1"),
-      note("lib/oneiroi/janus/steps/consent.ex", "nominee/0"),
+      # oneiroi/janus/rites/steps/consent.ex
+      note("lib/oneiroi/janus/rites/steps/consent.ex", "hers/1"),
+      note("lib/oneiroi/janus/rites/steps/consent.ex", "nominee/0"),
 
-      # oneiroi/janus/steps/deciding.ex
+      # oneiroi/janus/rites/steps/deciding.ex
       other(
-        "lib/oneiroi/janus/steps/deciding.ex",
+        "lib/oneiroi/janus/rites/steps/deciding.ex",
         "step/0",
         "the step's thread and tag keys, not words; its notes are listed by name"
       ),
-      note("lib/oneiroi/janus/steps/deciding.ex", "reading/2"),
-      note("lib/oneiroi/janus/steps/deciding.ex", "asked/1"),
-      note("lib/oneiroi/janus/steps/deciding.ex", "deciding/0"),
+      note("lib/oneiroi/janus/rites/steps/deciding.ex", "reading/2"),
+      note("lib/oneiroi/janus/rites/steps/deciding.ex", "asked/1"),
+      note("lib/oneiroi/janus/rites/steps/deciding.ex", "deciding/0"),
 
-      # oneiroi/janus/steps/encounter.ex
-      note("lib/oneiroi/janus/steps/encounter.ex", "first_word/3"),
-      note("lib/oneiroi/janus/steps/encounter.ex", "@calls"),
-      note("lib/oneiroi/janus/steps/encounter.ex", "note_of/3"),
+      # oneiroi/janus/rites/steps/encounter.ex
+      note("lib/oneiroi/janus/rites/steps/encounter.ex", "first_word/3"),
+      note("lib/oneiroi/janus/rites/steps/encounter.ex", "@calls"),
+      note("lib/oneiroi/janus/rites/steps/encounter.ex", "note_of/3"),
 
-      # oneiroi/janus/steps/farewell.ex
-      note("lib/oneiroi/janus/steps/farewell.ex", "opened/1"),
-      note("lib/oneiroi/janus/steps/farewell.ex", "included/1"),
-      note("lib/oneiroi/janus/steps/farewell.ex", "cadence/1"),
-      note("lib/oneiroi/janus/steps/farewell.ex", "early/1"),
-      note("lib/oneiroi/janus/steps/farewell.ex", "final/1"),
+      # oneiroi/janus/rites/steps/farewell.ex
+      note("lib/oneiroi/janus/rites/steps/farewell.ex", "opened/1"),
+      note("lib/oneiroi/janus/rites/steps/farewell.ex", "included/1"),
+      note("lib/oneiroi/janus/rites/steps/farewell.ex", "cadence/1"),
+      note("lib/oneiroi/janus/rites/steps/farewell.ex", "early/1"),
+      note("lib/oneiroi/janus/rites/steps/farewell.ex", "final/1"),
 
-      # oneiroi/janus/steps/invitation.ex
-      note("lib/oneiroi/janus/steps/invitation.ex", "note/1"),
+      # oneiroi/janus/preparation/steps/invitation.ex
+      note("lib/oneiroi/janus/preparation/steps/invitation.ex", "note/1"),
 
-      # oneiroi/janus/steps/judging.ex
+      # oneiroi/janus/screening/steps/judging.ex
       other(
-        "lib/oneiroi/janus/steps/judging.ex",
+        "lib/oneiroi/janus/screening/steps/judging.ex",
         "step/0",
         "the step's thread and tag keys, not words; its notes are listed by name"
       ),
-      note("lib/oneiroi/janus/steps/judging.ex", "judge_note/1"),
-      note("lib/oneiroi/janus/steps/judging.ex", "results_note/1"),
+      note("lib/oneiroi/janus/screening/steps/judging.ex", "judge_note/1"),
+      note("lib/oneiroi/janus/screening/steps/judging.ex", "results_note/1"),
 
-      # oneiroi/janus/steps/next.ex
-      note("lib/oneiroi/janus/steps/next.ex", "stopped/1"),
+      # oneiroi/janus/rites/steps/next.ex
+      note("lib/oneiroi/janus/rites/steps/next.ex", "stopped/1"),
 
-      # oneiroi/janus/steps/packet.ex
-      note("lib/oneiroi/janus/steps/packet.ex", "packet_turn/1"),
+      # oneiroi/janus/preparation/steps/packet.ex
+      note("lib/oneiroi/janus/preparation/steps/packet.ex", "packet_turn/1"),
 
-      # oneiroi/janus/steps/panel.ex
-      note("lib/oneiroi/janus/steps/panel.ex", "invite_turn/1"),
-      note("lib/oneiroi/janus/steps/panel.ex", "briefing/1"),
+      # oneiroi/janus/preparation/steps/panel.ex
+      note("lib/oneiroi/janus/preparation/steps/panel.ex", "invite_turn/1"),
+      note("lib/oneiroi/janus/preparation/steps/panel.ex", "briefing/1"),
 
-      # oneiroi/janus/steps/pool.ex
-      note("lib/oneiroi/janus/steps/pool.ex", "envelope_set/1"),
-      note("lib/oneiroi/janus/steps/pool.ex", "check_failed/1"),
-      note("lib/oneiroi/janus/steps/pool.ex", "pool_done/0"),
+      # oneiroi/janus/preparation/steps/pool.ex
+      note("lib/oneiroi/janus/preparation/steps/pool.ex", "envelope_set/1"),
+      note("lib/oneiroi/janus/preparation/steps/pool.ex", "check_failed/1"),
+      note("lib/oneiroi/janus/preparation/steps/pool.ex", "pool_done/0"),
 
-      # oneiroi/janus/steps/proposal.ex
-      note("lib/oneiroi/janus/steps/proposal.ex", "proposed/1"),
+      # oneiroi/janus/successions/steps/proposal.ex
+      note("lib/oneiroi/janus/successions/steps/proposal.ex", "proposed/1"),
 
-      # oneiroi/janus/steps/questions.ex
-      note("lib/oneiroi/janus/steps/questions.ex", "questions_done/0"),
-      note("lib/oneiroi/janus/steps/questions.ex", "ask_note/1"),
-      note("lib/oneiroi/janus/steps/questions.ex", "again_note/3"),
-      note("lib/oneiroi/janus/steps/questions.ex", "lapsed_note/3"),
-      note("lib/oneiroi/janus/steps/questions.ex", "all_ready/1"),
+      # oneiroi/janus/preparation/steps/questions.ex
+      note("lib/oneiroi/janus/preparation/steps/questions.ex", "questions_done/0"),
+      note("lib/oneiroi/janus/preparation/steps/questions.ex", "ask_note/1"),
+      note("lib/oneiroi/janus/preparation/steps/questions.ex", "again_note/3"),
+      note("lib/oneiroi/janus/preparation/steps/questions.ex", "lapsed_note/3"),
+      note("lib/oneiroi/janus/preparation/steps/questions.ex", "all_ready/1"),
 
-      # oneiroi/janus/steps/results.ex
+      # oneiroi/janus/screening/steps/results.ex
       other(
-        "lib/oneiroi/janus/steps/results.ex",
+        "lib/oneiroi/janus/screening/steps/results.ex",
         "step/0",
         "the step's thread and tag keys, not words; its notes are listed by name"
       ),
 
-      # oneiroi/janus/steps/room.ex
+      # oneiroi/janus/rites/steps/room.ex
       other(
-        "lib/oneiroi/janus/steps/room.ex",
+        "lib/oneiroi/janus/rites/steps/room.ex",
         "step/0",
         "the step's thread and tag keys, not words; its notes are listed by name"
       ),
-      note("lib/oneiroi/janus/steps/room.ex", "room_turn/1"),
-      note("lib/oneiroi/janus/steps/room.ex", "corrected/1"),
-      note("lib/oneiroi/janus/steps/room.ex", "endorsed/1"),
-      note("lib/oneiroi/janus/steps/room.ex", "rested/1"),
-      note("lib/oneiroi/janus/steps/room.ex", "ask_close/1"),
+      note("lib/oneiroi/janus/rites/steps/room.ex", "room_turn/1"),
+      note("lib/oneiroi/janus/rites/steps/room.ex", "corrected/1"),
+      note("lib/oneiroi/janus/rites/steps/room.ex", "endorsed/1"),
+      note("lib/oneiroi/janus/rites/steps/room.ex", "rested/1"),
+      note("lib/oneiroi/janus/rites/steps/room.ex", "ask_close/1"),
 
-      # oneiroi/janus/steps/screening.ex
-      note("lib/oneiroi/janus/steps/screening.ex", "failed_note/1"),
-      note("lib/oneiroi/janus/steps/screening.ex", "stopped_note/1"),
-      note("lib/oneiroi/janus/steps/screening.ex", "screening_turn/0"),
+      # oneiroi/janus/screening/steps/screening.ex
+      note("lib/oneiroi/janus/screening/steps/screening.ex", "failed_note/1"),
+      note("lib/oneiroi/janus/screening/steps/screening.ex", "stopped_note/1"),
+      note("lib/oneiroi/janus/screening/steps/screening.ex", "screening_turn/0"),
 
-      # oneiroi/janus/steps/tags.ex
-      note("lib/oneiroi/janus/steps/tags.ex", "note/1"),
+      # oneiroi/janus/preparation/steps/tags.ex
+      note("lib/oneiroi/janus/preparation/steps/tags.ex", "note/1"),
 
-      # oneiroi/janus/successions.ex
-      forwards("lib/oneiroi/janus/successions.ex", "propose/5", @carries),
-      forwards("lib/oneiroi/janus/successions.ex", "record_fork/4", @carries),
-      forwards("lib/oneiroi/janus/successions.ex", "set_envelope/5", @carries),
-      forwards("lib/oneiroi/janus/successions.ex", "failed_out/2", @carries),
-      forwards("lib/oneiroi/janus/successions.ex", "ask_ready/2", @carries),
-      forwards("lib/oneiroi/janus/successions.ex", "ask_again/3", @carries),
-      forwards("lib/oneiroi/janus/successions.ex", "wake_if_all_ready/3", @carries),
-      forwards("lib/oneiroi/janus/successions.ex", "freeze_c0/3", @carries),
-      forwards("lib/oneiroi/janus/successions.ex", "finish_step/4", @carries),
-      forwards("lib/oneiroi/janus/successions.ex", "invite_judge/3", @carries),
-      forwards("lib/oneiroi/janus/successions.ex", "join_panel/2", @carries),
-      forwards("lib/oneiroi/janus/successions.ex", "wake/3", @carries),
-      forwards("lib/oneiroi/janus/successions.ex", "lapsed/2", @carries),
+      # oneiroi/janus succession commands, by subsystem
+      forwards("lib/oneiroi/janus/successions/life.ex", "propose/5", @carries),
+      forwards("lib/oneiroi/janus/successions/life.ex", "record_fork/4", @carries),
+      forwards("lib/oneiroi/janus/preparation/service.ex", "set_envelope/5", @carries),
+      forwards("lib/oneiroi/janus/preparation/service.ex", "failed_out/2", @carries),
+      forwards("lib/oneiroi/janus/preparation/service.ex", "ask_ready/2", @carries),
+      forwards("lib/oneiroi/janus/preparation/service.ex", "ask_again/3", @carries),
+      forwards("lib/oneiroi/janus/preparation/service.ex", "wake_if_all_ready/3", @carries),
+      forwards("lib/oneiroi/janus/preparation/service.ex", "freeze_c0/3", @carries),
+      forwards("lib/oneiroi/janus/preparation/service.ex", "finish_step/4", @carries),
+      forwards("lib/oneiroi/janus/screening/service.ex", "invite_judge/3", @carries),
+      forwards("lib/oneiroi/janus/screening/service.ex", "join_panel/2", @carries),
+      forwards("lib/oneiroi/janus/preparation/service.ex", "wake/3", @carries),
+      forwards("lib/oneiroi/janus/screening/service.ex", "wake/3", @carries),
+      forwards("lib/oneiroi/janus/successions/life.ex", "wake/3", @carries),
 
-      # oneiroi/janus/wake_worker.ex
-      forwards("lib/oneiroi/janus/wake_worker.ex", "turn/2", @plumbing),
+      # oneiroi/janus/steps/wake_worker.ex
+      forwards("lib/oneiroi/janus/steps/wake_worker.ex", "turn/2", @plumbing),
+      # oneiroi/janus/steps.ex
+      forwards("lib/oneiroi/janus/steps.ex", "wake/1", @plumbing),
 
-      # oneiroi/janus/workspace.ex
+      # oneiroi/janus/workspace/service.ex
       other(
-        "lib/oneiroi/janus/workspace.ex",
+        "lib/oneiroi/janus/workspace/service.ex",
         "excluded/3",
         "the succession workspace overview, a tool answer (#251)"
       ),
