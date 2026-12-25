@@ -40,6 +40,7 @@ defmodule Oneiroi.SimaQian.Cutover do
   alias Commanded.Aggregates.Aggregate
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Event.Types
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.SimaQian.Error
@@ -259,7 +260,7 @@ defmodule Oneiroi.SimaQian.Cutover do
     with {:ok, _cut} <- LogCopy.cut(target, copy),
          {:ok, carried} <-
            LogCopy.carry(copy, target, how, metadata, [
-             to_string(Oneiroi.AgathosDaimon.Events.ForkMarked)
+             Types.type(Oneiroi.AgathosDaimon.Events.ForkMarked)
            ]) do
       swap_rows(target, copy, original)
       # Her snapshots are of the life just cut, the fork's of streams its

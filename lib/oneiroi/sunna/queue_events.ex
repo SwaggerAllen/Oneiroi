@@ -777,6 +777,7 @@ defmodule Oneiroi.Sunna.Events.Restream do
 
   alias Commanded.Event.Upcaster
   alias Commanded.Serialization.JsonDecoder
+  alias Oneiroi.Event.Types
 
   defmodule Copied do
     use Oneiroi.Event,
@@ -796,7 +797,7 @@ defmodule Oneiroi.Sunna.Events.Restream do
       at: event.at,
       id: event.id,
       task: Map.get(event, :task) || Map.get(event, :number),
-      type: inspect(module),
+      type: Types.wire(module),
       version: module.__version__(),
       data: event |> Jason.encode!() |> Jason.decode!(),
       source: "queue-" <> event.id,
@@ -806,7 +807,7 @@ defmodule Oneiroi.Sunna.Events.Restream do
 
   @spec original(struct()) :: struct()
   def original(%Copied{type: type, data: data}) do
-    module = String.to_existing_atom("Elixir." <> type)
+    module = Types.module("Elixir." <> type)
     fields = Map.new(data, fn {k, v} -> {key(k), v} end)
 
     module

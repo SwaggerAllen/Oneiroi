@@ -75,6 +75,7 @@ defmodule Oneiroi do
       Commanded,
       Event,
       Event.Codec,
+      Event.Types,
       EventStore,
       Apsu,
       Apsu.Clock,
