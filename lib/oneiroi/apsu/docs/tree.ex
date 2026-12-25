@@ -31,10 +31,6 @@ defmodule Oneiroi.Apsu.Docs.Tree do
   @namespace "[a-z][a-z0-9-]*[a-z0-9](?:\\/[a-z](?:[a-z0-9_-]*[a-z0-9])?)?"
   @heading_ref Regex.compile!("^\\s*#+\\s+(#{@namespace})?#(\\d+)\\b")
   @item_ref Regex.compile!("^\\s*(?:[-*]\\s+)?\\*\\*(#{@namespace})?#(\\d+)\\b")
-  # The appendices a system keeps beside its docs (apsu#91): a
-  # `.families.md` file, and brain's tool tables until brain's split
-  # names them `systems/brain/tools.families.md`.
-  @appendices ["systems/brain/tool-families.md"]
   @section ~r/^(#+)\s+(\d+(?:\.\d+)*)[.\s](.*)$/
   @heading ~r/^(#+)\s/
 
@@ -162,8 +158,7 @@ defmodule Oneiroi.Apsu.Docs.Tree do
   What a path under `systems/` is (apsu#91): `{:top, system}` for
   `systems/<system>.md`, `{:sub, "<system>/<name>"}` for a subsystem
   file `systems/<system>/<name>.md`, `:reasons` for a `.reasons.md`
-  sibling of either, `:appendix` for a `.families.md` appendix (and
-  brain's tool tables until its split renames them), and `nil` for
+  sibling of either, `:appendix` for a `.families.md` appendix, and `nil` for
   anything else (the README, a deeper path, a file that is no `.md`).
   """
   @spec doc_path(String.t()) ::
@@ -172,7 +167,7 @@ defmodule Oneiroi.Apsu.Docs.Tree do
     cond do
       Path.extname(path) != ".md" -> nil
       String.ends_with?(path, ".reasons.md") and doc_path(reasons_doc(path)) != nil -> :reasons
-      String.ends_with?(path, ".families.md") or path in @appendices -> appendix(path)
+      String.ends_with?(path, ".families.md") -> appendix(path)
       true -> doc_kind(Path.split(path))
     end
   end
