@@ -51,6 +51,7 @@ defmodule Oneiroi.Event do
   # Lexical only: the alias is resolved inside the quote, so the generated
   # module calls the codec and this one never does.
   alias Oneiroi.Event.Codec
+  alias Oneiroi.Event.Types
 
   defmacro __using__(opts) do
     version = Keyword.fetch!(opts, :version)
@@ -113,8 +114,8 @@ defmodule Oneiroi.Event do
       @doc "Whether this event carries a note the resident reads first."
       def __decision__?, do: unquote(decision?)
 
-      @doc "The event's type name as the log records it."
-      def __type__, do: inspect(__MODULE__)
+      @doc "The event's type name as the records export spells it: its frozen string (apsu#89)."
+      def __type__, do: Types.wire(__MODULE__)
 
       defimpl Commanded.Serialization.JsonDecoder do
         def decode(event), do: Codec.restore(event, event.__struct__.__instants__())
