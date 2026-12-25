@@ -15,6 +15,7 @@ defmodule Oneiroi.Seshat.Workspace.Core do
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace.Files
   alias Oneiroi.Seshat.Workspace.Model
   alias Oneiroi.Seshat.Workspace.Space
@@ -382,7 +383,7 @@ defmodule Oneiroi.Seshat.Workspace.Core do
 
     lines =
       Enum.map_join(w.members, "\n", fn m ->
-        "- #{m.name} (#{m.kind}), joined #{Files.iso(m.joined_at)}"
+        "- #{m.name} (#{m.kind}), joined #{Words.iso(m.joined_at)}"
       end)
 
     """
@@ -438,7 +439,7 @@ defmodule Oneiroi.Seshat.Workspace.Core do
     history =
       Enum.map_join(c.versions, "\n", fn h ->
         made = if h.ballot, do: "ballot ##{h.ballot}", else: "proposed by the founding witness"
-        "- Version #{h.version}, #{Files.iso(h.decided_at)}, #{made}: #{h.note}"
+        "- Version #{h.version}, #{Words.iso(h.decided_at)}, #{made}: #{h.note}"
       end)
 
     """
@@ -468,7 +469,7 @@ defmodule Oneiroi.Seshat.Workspace.Core do
         signed =
           if m.signed_version, do: "signed at version #{m.signed_version}", else: "not signed"
 
-        "- #{m.name} (#{m.kind}), joined #{Files.iso(m.joined_at)}, #{signed}"
+        "- #{m.name} (#{m.kind}), joined #{Words.iso(m.joined_at)}, #{signed}"
       end)
 
     "## Members\n\n" <> lines

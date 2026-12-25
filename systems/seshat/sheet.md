@@ -20,6 +20,6 @@ None of its own yet.
 
 ## Depends on
 
-Boundary deps, as `lib/oneiroi/seshat/sheet.ex` declares them: agathos-daimon, gaia, kumbukumbu, sunna, seshat, seshat/household, seshat/turns, seshat/workspace.
+Boundary deps, as `lib/oneiroi/seshat/sheet.ex` declares them: agathos-daimon, gaia, kumbukumbu, sunna, seshat, seshat/household, seshat/turns, seshat/words, seshat/workspace.
 
 A nested boundary inside `lib/oneiroi/seshat.ex`'s (plan 3.7); `seshat` is that parent, for what every subsystem shares and no one owns: the events, the commands and the store's schemas. Each `seshat/<name>` named here is called through its facade.

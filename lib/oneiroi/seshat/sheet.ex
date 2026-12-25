@@ -17,6 +17,7 @@ defmodule Oneiroi.Seshat.Sheet do
       Oneiroi.Seshat,
       Oneiroi.Seshat.Household,
       Oneiroi.Seshat.Turns,
+      Oneiroi.Seshat.Words,
       Oneiroi.Seshat.Workspace,
       Oneiroi.Sunna
     ],

@@ -47,13 +47,12 @@ defmodule Oneiroi.Seshat.Citations.CopySource do
   alias Oneiroi.Seshat.Citations.RecordRender
   alias Oneiroi.Seshat.Citations.Resolution
   alias Oneiroi.Seshat.Citations.Service
-  alias Oneiroi.Seshat.Citations.WorkspacePort
   alias Oneiroi.Seshat.Error
+  alias Oneiroi.Seshat.Words
   alias Oneiroi.SimaQian
 
   defp library, do: LibraryPort.impl()
   defp household, do: HouseholdPort.impl()
-  defp workspace, do: WorkspacePort.impl()
 
   # The record kinds that have no rendering yet (seshat#178): each is
   # refused naming its kind.
@@ -124,10 +123,10 @@ defmodule Oneiroi.Seshat.Citations.CopySource do
     with {:ok, text, _blob} <- SimaQian.repo_read(repo, path),
          {:ok, [%{commit: commit} | _]} <- SimaQian.repo_history(repo, path, 1),
          {:ok, r} <- AgathosDaimon.fetch(id) do
-      {_meta, body} = workspace().frontmatter(text)
+      {_meta, body} = Words.front_matter(text)
 
       {:ok,
-       document(:own, path, body, "#{r.slug}:#{path}", workspace().short(commit), %{
+       document(:own, path, body, "#{r.slug}:#{path}", Words.short_sha(commit), %{
          path: path,
          full_commit: commit,
          labels: own_labels(id, path, commit)
@@ -191,7 +190,7 @@ defmodule Oneiroi.Seshat.Citations.CopySource do
 
     with {:ok, followed} <- followed(reader, occ, from, pinned: true, write: true),
          {:ok, text, commit, full} <- own_text(own, path, occ[:pin], followed) do
-      {_meta, body} = workspace().frontmatter(text)
+      {_meta, body} = Words.front_matter(text)
 
       {:ok,
        document(:own, from, Annotations.strip(own.id, path, body), base(from), commit, %{
@@ -214,7 +213,7 @@ defmodule Oneiroi.Seshat.Citations.CopySource do
 
     with {:ok, text, _blob} <- SimaQian.repo_read(repo, path),
          {:ok, [%{commit: commit} | _]} <- SimaQian.repo_history(repo, path, 1) do
-      {:ok, text, workspace().short(commit), commit}
+      {:ok, text, Words.short_sha(commit), commit}
     else
       _absent -> refuse(path, Reasons.words(:no_such_document))
     end
@@ -244,7 +243,7 @@ defmodule Oneiroi.Seshat.Citations.CopySource do
   defp housemate(reader, occ, from) do
     with {:ok, followed} <- followed(reader, occ, from, pinned: true),
          {:ok, text, commit} <- housemate_text(reader, occ, from, followed) do
-      {_meta, body} = workspace().frontmatter(text)
+      {_meta, body} = Words.front_matter(text)
 
       {:ok,
        document(:housemate, from, body, base(from), commit, %{
@@ -263,7 +262,7 @@ defmodule Oneiroi.Seshat.Citations.CopySource do
   defp housemate_text(reader, occ, from, %{opens: %{commit: commit}}) when is_binary(commit) do
     with {:ok, %{content: text}} when is_binary(text) <-
            followed(reader, %{occ | pin: commit}, from, pinned: true) do
-      {:ok, text, workspace().short(commit)}
+      {:ok, text, Words.short_sha(commit)}
     end
   end
 
@@ -275,7 +274,7 @@ defmodule Oneiroi.Seshat.Citations.CopySource do
   defp shared(reader, occ, form, from) do
     with {:ok, followed} <- followed(reader, occ, from, pinned: true),
          {:ok, text, commit, full} <- shared_text(reader, occ, form, from, followed) do
-      {_meta, body} = workspace().frontmatter(text)
+      {_meta, body} = Words.front_matter(text)
 
       {:ok,
        document(form, from, body, base(from), commit, %{
@@ -309,7 +308,7 @@ defmodule Oneiroi.Seshat.Citations.CopySource do
     with {:ok, cite} <- parse_shared(form, from) do
       case household().read_cited(reader.actor, %{cite | path: path, at: nil}, cover: false) do
         {:ok, %{content: text, commit: commit}} when is_binary(text) ->
-          {:ok, text, workspace().short(commit), commit}
+          {:ok, text, Words.short_sha(commit), commit}
 
         _unread ->
           refuse(from, Reasons.words(:no_such_document))

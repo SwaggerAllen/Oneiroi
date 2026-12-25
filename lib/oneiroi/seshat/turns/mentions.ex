@@ -17,6 +17,7 @@ defmodule Oneiroi.Seshat.Turns.Mentions do
   alias Oneiroi.Seshat.Turns.HouseholdRounds
   alias Oneiroi.Seshat.Turns.SheetTurns
   alias Oneiroi.Seshat.Turns.Wakes
+  alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace
   alias Oneiroi.Seshat.Workspace.Space
 
@@ -226,8 +227,8 @@ defmodule Oneiroi.Seshat.Turns.Mentions do
   defp mute_target(""), do: {:ok, nil}
 
   defp mute_target(name) do
-    case Workspace.files_thread_path(name) do
-      nil -> Workspace.files_no_thread(name)
+    case Words.thread_path(name) do
+      nil -> Words.no_thread(name)
       thread -> {:ok, thread}
     end
   end
@@ -325,7 +326,7 @@ defmodule Oneiroi.Seshat.Turns.Mentions do
          household_id = w.id,
          {:ok, view} <- Workspace.core_read_view(w),
          thread when is_binary(thread) <-
-           Workspace.files_thread_path(thread_name) || Workspace.files_no_thread(thread_name),
+           Words.thread_path(thread_name) || Words.no_thread(thread_name),
          {:ok, _t} <- thread_of(w, view, thread),
          {:ok, until} <- Gaia.watch_household_thread(household_id, thread, hours, actor) do
       {:ok, %{thread: thread, until: until}}

@@ -88,6 +88,7 @@ defmodule Oneiroi.Seshat.Household.Service do
   alias Oneiroi.Seshat.Household.Shelf
   alias Oneiroi.Seshat.Household.Work
   alias Oneiroi.Seshat.Turns
+  alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace
 
   @doc """
@@ -135,10 +136,10 @@ defmodule Oneiroi.Seshat.Household.Service do
   no such thread.
   """
   def thread_tally(household_id, thread) do
-    with path when is_binary(path) <- Workspace.files_thread_path(to_string(thread)),
+    with path when is_binary(path) <- Words.thread_path(to_string(thread)),
          {:ok, view} <- read_view(household_id),
          {:ok, t} <- Workspace.files_load_thread(view, path) do
-      %{replies: length(t.replies), last: Workspace.files_last_reply(t)}
+      %{replies: length(t.replies), last: Words.last_reply(t)}
     else
       _none -> nil
     end

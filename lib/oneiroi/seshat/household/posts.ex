@@ -15,6 +15,7 @@ defmodule Oneiroi.Seshat.Household.Posts do
   alias Oneiroi.Seshat.Household.TaskThreads
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Turns
+  alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace
   alias Oneiroi.Seshat.Workspace.Space
   alias Oneiroi.Sunna
@@ -106,7 +107,7 @@ defmodule Oneiroi.Seshat.Household.Posts do
   defp task_context(_w, nil), do: {:ok, nil}
 
   defp task_context(%Space{kind: :household} = w, task) do
-    with n when is_integer(n) <- Workspace.files_integer(task) || parsed(task),
+    with n when is_integer(n) <- Words.positive_integer(task) || parsed(task),
          %{} <- Sunna.queue_task(w.id, n) do
       {:ok, n}
     else
@@ -155,12 +156,12 @@ defmodule Oneiroi.Seshat.Household.Posts do
   end
 
   defp post_thread(actor, w, _view, attrs, ref) do
-    title = Workspace.files_one_line(attrs["title"])
+    title = Words.one_line(attrs["title"])
     text = to_string(attrs["content"] || "")
     ballot = attrs["ballot"]
 
-    with :ok <- Workspace.files_titled(title),
-         :ok <- Workspace.files_worded(text, ballot != nil) do
+    with :ok <- Words.check_title(title),
+         :ok <- Words.check_text(text, ballot != nil) do
       Workspace.files_locked(w, fn view ->
         write_thread(actor, w, view, {title, text, ballot}, ref)
       end)
@@ -181,10 +182,10 @@ defmodule Oneiroi.Seshat.Household.Posts do
          meta =
            Documents.thread_meta(title, by, actor) ++
              Documents.ballot_meta(opened) ++
-             Workspace.files_optional("written_in", ref),
+             Words.optional_field("written_in", ref),
          path = Path.join(thread, @trunk),
          changes = [
-           {:create, path, Workspace.files_render(meta, text <> Documents.bundle_text(opened))}
+           {:create, path, Words.render(meta, text <> Documents.bundle_text(opened))}
            | Workspace.core_descriptor(view, Kinds.named("thread"))
          ],
          {:ok, _} <- Workspace.files_commit(view, changes, "Post: #{title}", by) do
