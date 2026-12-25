@@ -858,7 +858,7 @@ history and edit stay theirs).
   for you, "<name> is yours" with **Review**: what approving lets happen,
   "Reviewing the revision at <sha>" (the context's revision, which an
   approval names as its pin, sunna#110), a note (it posts to the thread,
-  seshat#110), **Approve** (off, with why, when no revision can be read,
+  seshat#131), **Approve** (off, with why, when no revision can be read,
   and off for a merge's review that names no pull request, with **Attach
   the PR** beside it, sunna#140), **Waive** (no note needed, no pin
   named: a waiver approves nothing, sunna#180), **Ask for changes**,

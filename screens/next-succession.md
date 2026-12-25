@@ -216,7 +216,7 @@ The witness's rulings the screens hold to:
   monthly estimate, its tool calls on Oneiroi. The envelope card states
   input, output and how many models the pool may hold (blank for no
   cap), and the heading says "n of at most m" (janus#40). Her picks say
-  "Hers: only she takes it out" (janus#41); once she says her picks are
+  "Hers: only she takes it out" (janus#7); once she says her picks are
   done, a line says when and that she was woken to write her questions
   (janus#42), and until then that the pool is done when she says so, with
   her tool, under any envelope, capped or not (janus#57); yours say you may take them
@@ -262,7 +262,7 @@ The witness's rulings the screens hold to:
   for good and a reworded meaning is a new tag; a wall that tags are
   not scales: no totals, rankings or scores over them, anywhere. Not
   built: Accept, Decline and Retire, gone with the witness's sign-off
-  (janus#97).
+  (janus#68).
 - **C0** (`c0`). At the top, her freeze's seats (or, once frozen, when
   and her note); folded, Propose from Records, In C0 (open), Waiting on
   her, Declined or removed, the day's shape, Judges ready for the freeze
@@ -396,7 +396,7 @@ The witness's rulings the screens hold to:
   Step (client#24: it is timed, so nothing at its bottom leads away):
   - **Thread**: who is in the room, that it runs as the house's round
     robin (a turn each a round for the resident judges, the witness
-    speaking whenever he likes, janus#63), the round, her call to close
+    speaking whenever he likes, janus#16), the round, her call to close
     it with its time; the live turn, "Turn N: <judge>'s, since <time>";
     while the room is stopped, its quiet clock instead, "stopped · quiet
     N min · at 10 a new round starts" (ten minutes after the last
@@ -412,7 +412,7 @@ The witness's rulings the screens hold to:
     the witness, 2026-11-29): a draft's card says who drafted it, what it
     recommends or that it withholds, its basis, "k of n endorse", and
     **Endorse or retract ›** to the Recommendation tab (a draft is a
-    post, no turn spent, janus#63); a correction's card (janus#121):
+    post, no turn spent, janus#16); a correction's card (janus#121):
     "Correction #n · by <judge>", what it corrects linked to it (**post
     #k** scrolls to the post; a draft or the judge's judgment of a run,
     which stays as judged), then **Wrong claim**, **Evidence** and **What

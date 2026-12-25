@@ -59,16 +59,9 @@ header's bell and gear. Built 2026-11-10.
     all in this client: an agreement entry Soul's agreement, a plugin
     proposal Soul's plugins, work and kind gates their Settings pages,
     the notifications question its page. Nothing opens the old client.
-  - Work held for him (brain#86, sunna#54) is an entry of its own,
-    "Work · waiting on you", its line the ask ("Work item #25 held:
-    your word on two wordings"), opening the Work page, where he
-    releases it with a note, or moves it done or dropped. A repo path
-    the ask names is a link (brain#90; the witness, 2026-11-13): a file
-    opens in Records' viewer, a folder (`…/`) opens Records' tree with
-    it expanded (`#/r/<slug>/records/dir/<path>`; from Work, which has no
-    Records, the last resident's, client#30), a web address (a GitHub URL for
-    a file outside her tree) opens in a new tab, and the card's "Open in Work ›"
-    opens the Work page. The Work page's held line links the same way.
+  - Work held for him is retired with the old work queue (sunna#102);
+    the house queue's activities waiting on him are entries (sunna#80).
+
   - **A turn that failed** (brain#88; the witness, 2026-11-13): every
     turn the provider refused for credit folds into one "OpenRouter is
     out of credits" entry, saying how many turns it refused and the
