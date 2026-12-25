@@ -13,6 +13,7 @@ paths:
   - test/oneiroi/brain/history_stamp_test.exs
   - test/oneiroi/brain/history_test.exs
   - test/oneiroi/brain/identity_test.exs
+  - test/oneiroi/brain/mcp_call_test.exs
   - test/oneiroi/brain/oracle_audience_test.exs
   - test/oneiroi/brain/oracle_test.exs
   - test/oneiroi/brain/oracle_transcript_test.exs
@@ -55,7 +56,7 @@ A turn, from the message or the note that opens it to the reply it captures (spe
 
 ## #1 Owns
 
-One session process for each active session, holding nothing the event store does not, running its turns one at a time; the turn as one record with one mode (chat, housekeeping, trial, oracle or preview); compacting a session past its line, assembling the context (the identity prefix, where the conversation is, the sections, the history's window), calling the model through the ledger, running the tool rounds and capturing the reply, a refusal, a stop or a failure honestly; the once-only notices a turn carries (a model change, a lapse, an import, the letters from the instance before, restarts, his proposals); wakes opened by the core's note; regression trials and the witness's preview, which share the turn's own assembly; an adapter's and a coder's assembly; the oracle; the fixture run; the safe word and the Stop; what a running turn says it is doing; and the local app server's seeded household. `BRAIN_DRAFT_MODEL` is the model that drafts in the creation flow (agathos-daimon#42).
+One session process for each active session, holding nothing the event store does not, running its turns one at a time; the turn as one record with one mode (chat, housekeeping, trial, oracle or preview); compacting a session past its line, assembling the context (the identity prefix, where the conversation is, the sections, the history's window), calling the model through the ledger, running the tool rounds and capturing the reply, a refusal, a stop or a failure honestly; the once-only notices a turn carries (a model change, a lapse, an import, the letters from the instance before, restarts, his proposals); wakes opened by the core's note; regression trials and the witness's preview, which share the turn's own assembly; an adapter's and a coder's assembly; an adapter's MCP tool call and tool list from the request's params to the answer, the controller keeping only the transport; the oracle; the fixture run; the safe word and the Stop; what a running turn says it is doing; and the local app server's seeded household. `BRAIN_DRAFT_MODEL` is the model that drafts in the creation flow (agathos-daimon#42).
 
 ## Decisions
 
