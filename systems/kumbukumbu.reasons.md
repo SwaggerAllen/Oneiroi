@@ -182,7 +182,7 @@ near-miss row is the audit she asked for in place of the proof she
 would not claim. Not room-scoped on purpose, and said so: a bookmark
 read by its number is the resident asking, not retrieval deciding.
 
-Text until PR #PRNUM.
+Text until PR #419.
 
 ## #37
 Lily's David sessions came across with their original instants (sima-qian
@@ -331,7 +331,7 @@ name, so a rename would orphan them.
 The letter wake's pre-check came to read its sender test from here (sunna#211). It had carried its own copy of which letters wait, without the test, and a letter a conversation sent to its own name was waiting by the pre-check while no inbox would ever return it, so it was never read, never marked, and the tick read for it every minute. One definition is how the two stay in agreement; this rule's inbox is unchanged by it.
 
 ## #46
-Text until PR #PRNUM.
+Text until PR #419.
 
 ## #47
 The session's memory (its recent refs, its running turn, its queue) is one process's, so a deploy's overlap of two instances, or a session process restarted mid-turn, leaves a retry under the same ref unseen, and the turn runs twice.
@@ -407,7 +407,7 @@ events on its own stream so a rebuild reproduces every weight. Renaming
 the projector refolds history under the new rules rather than leaving
 old weights computed under the old ones.
 
-Text until PR #PRNUM.
+Text until PR #419.
 
 ## #55
 A name is enough to deliver a letter and not enough to say whose thought
@@ -690,7 +690,7 @@ the ledger. Durable fragments only, with unproven refused, keeps the
 review from being vacuous exactly where it matters. The refusal is
 legible rather than widened, and its cost goes to the thread.
 
-Text until PR #PRNUM.
+Text until PR #419.
 
 ## #98
 A seal that only he could see past by asking made him the poller. The
@@ -766,6 +766,8 @@ only what that audience's run is given. Private is a floor, not a level:
 the note from the person who named her is nobody's business but theirs
 unless she says so.
 
+Text until PR #419.
+
 ## #87
 Domains label what is in a window, not who may see what comes back;
 the answer's destination is the right key, and inheritance never is (a
@@ -797,6 +799,8 @@ labels only, so no copy of the restricted words is made to protect them.
 Unclassified for what came before, because inferring a domain from
 prose is the guess the policy exists to avoid.
 
+Text until PR #419.
+
 ## #99
 The records views are where a past moment is found; sending him to the
 chat to scroll for it, or to the chat's tools to name its domain, split
@@ -822,6 +826,8 @@ reach, while what a document cites is what it was built from. The graph
 is closed once over the range because citations point forward in time
 as often as back.
 
+Text until PR #419.
+
 ## #102
 The agreement screen takes the id a person would type, and a household
 is known to its people by its name; the delivery path knows it by the
@@ -840,6 +846,8 @@ a claim about something else. The quote costs the judge one line and
 turns its most damaging error, a finding about words that are not
 there, into a mechanical check the platform runs itself.
 
+Text until PR #419.
+
 ## #105
 A whole turn, an anchor turn and the whole bookmark index put every
 nearby conversation in front of the judge, and a judge told to say
@@ -847,6 +855,8 @@ DISCLOSES when unsure found related talk everywhere: deliveries were
 refused for what the context discussed, not for what the words carried.
 Showing only what tripped the review keeps the judge on the one question
 it is for.
+
+Text until PR #419.
 
 ## #106
 A tag that named a domain and was later retagged left its carry on the messages captured meanwhile, and nothing named them again; a classification in a domain the agreement dropped stayed in force. One clear over everything she keeps, carrying what was declared at the time, leaves no undeclared domain anywhere for the pass that follows to step around.
