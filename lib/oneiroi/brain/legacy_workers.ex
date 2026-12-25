@@ -1,10 +1,10 @@
 # Oban stores a job's worker by module name, so each worker the brain's
-# nesting renamed (PR #PRNUM) keeps its old name here for one release: a job
+# nesting renamed (PR #436) keeps its old name here for one release: a job
 # queued under it before the deploy still runs, through the new module.
-# Remove this file in the release after the one that carries PR #PRNUM.
+# Remove this file in the release after the one that carries PR #436.
 
 defmodule Oneiroi.Brain.SurfaceRecordWorker do
-  @moduledoc "The old name of `Oneiroi.Brain.Tools.SurfaceRecordWorker`, for jobs queued before PR #PRNUM; removed after one release."
+  @moduledoc "The old name of `Oneiroi.Brain.Tools.SurfaceRecordWorker`, for jobs queued before PR #436; removed after one release."
   use Oneiroi.Worker, queue: :brain_surface
 
   alias Oneiroi.Brain.Tools.SurfaceRecordWorker
@@ -13,7 +13,7 @@ defmodule Oneiroi.Brain.SurfaceRecordWorker do
 end
 
 defmodule Oneiroi.Brain.RecordChunkWorker do
-  @moduledoc "The old name of `Oneiroi.Brain.Plugins.RecordChunkWorker`, for jobs queued before PR #PRNUM; removed after one release."
+  @moduledoc "The old name of `Oneiroi.Brain.Plugins.RecordChunkWorker`, for jobs queued before PR #436; removed after one release."
   use Oneiroi.Worker, queue: :brain_record_chunks
 
   alias Oneiroi.Brain.Plugins.RecordChunkWorker
@@ -25,7 +25,7 @@ defmodule Oneiroi.Brain.RecordChunkWorker do
 end
 
 defmodule Oneiroi.Brain.NeedsYouPushWorker do
-  @moduledoc "The old name of `Oneiroi.Brain.NeedsYou.NeedsYouPushWorker`, for jobs queued before PR #PRNUM; removed after one release."
+  @moduledoc "The old name of `Oneiroi.Brain.NeedsYou.NeedsYouPushWorker`, for jobs queued before PR #436; removed after one release."
   use Oneiroi.Worker, queue: :brain_needs_you
 
   alias Oneiroi.Brain.NeedsYou.NeedsYouPushWorker
@@ -34,7 +34,7 @@ defmodule Oneiroi.Brain.NeedsYouPushWorker do
 end
 
 defmodule Oneiroi.Brain.SurfacePruneWorker do
-  @moduledoc "The old name of `Oneiroi.Brain.Tools.SurfacePruneWorker`, for jobs queued before PR #PRNUM; removed after one release."
+  @moduledoc "The old name of `Oneiroi.Brain.Tools.SurfacePruneWorker`, for jobs queued before PR #436; removed after one release."
   use Oneiroi.Worker, queue: :brain_surface
 
   alias Oneiroi.Brain.Tools.SurfacePruneWorker
@@ -43,7 +43,7 @@ defmodule Oneiroi.Brain.SurfacePruneWorker do
 end
 
 defmodule Oneiroi.Brain.AutoMergeWorker do
-  @moduledoc "The old name of `Oneiroi.Brain.Queue.AutoMergeWorker`, for jobs queued before PR #PRNUM; removed after one release."
+  @moduledoc "The old name of `Oneiroi.Brain.Queue.AutoMergeWorker`, for jobs queued before PR #436; removed after one release."
   use Oneiroi.Worker, queue: :brain_auto_merge
 
   alias Oneiroi.Brain.Queue.AutoMergeWorker
@@ -52,7 +52,7 @@ defmodule Oneiroi.Brain.AutoMergeWorker do
 end
 
 defmodule Oneiroi.Brain.OracleWorker do
-  @moduledoc "The old name of `Oneiroi.Brain.Turn.OracleWorker`, for jobs queued before PR #PRNUM; removed after one release."
+  @moduledoc "The old name of `Oneiroi.Brain.Turn.OracleWorker`, for jobs queued before PR #436; removed after one release."
   use Oneiroi.Worker, queue: :brain_oracle
 
   alias Oneiroi.Brain.Turn.OracleWorker
@@ -61,7 +61,7 @@ defmodule Oneiroi.Brain.OracleWorker do
 end
 
 defmodule Oneiroi.Brain.AutoMergeTickWorker do
-  @moduledoc "The old name of `Oneiroi.Brain.Queue.AutoMergeTickWorker`, for jobs queued before PR #PRNUM; removed after one release."
+  @moduledoc "The old name of `Oneiroi.Brain.Queue.AutoMergeTickWorker`, for jobs queued before PR #436; removed after one release."
   use Oneiroi.Worker, queue: :brain_auto_merge_tick
 
   alias Oneiroi.Brain.Queue.AutoMergeTickWorker
@@ -70,7 +70,7 @@ defmodule Oneiroi.Brain.AutoMergeTickWorker do
 end
 
 defmodule Oneiroi.Brain.ToolUseWorker do
-  @moduledoc "The old name of `Oneiroi.Brain.Tools.ToolUseWorker`, for jobs queued before PR #PRNUM; removed after one release."
+  @moduledoc "The old name of `Oneiroi.Brain.Tools.ToolUseWorker`, for jobs queued before PR #436; removed after one release."
   use Oneiroi.Worker, queue: :brain_tool_use
 
   alias Oneiroi.Brain.Tools.ToolUseWorker
@@ -79,7 +79,7 @@ defmodule Oneiroi.Brain.ToolUseWorker do
 end
 
 defmodule Oneiroi.Brain.MergeWatchWorker do
-  @moduledoc "The old name of `Oneiroi.Brain.Queue.MergeWatchWorker`, for jobs queued before PR #PRNUM; removed after one release."
+  @moduledoc "The old name of `Oneiroi.Brain.Queue.MergeWatchWorker`, for jobs queued before PR #436; removed after one release."
   use Oneiroi.Worker, queue: :brain_merge_watch
 
   alias Oneiroi.Brain.Queue.MergeWatchWorker
@@ -88,7 +88,7 @@ defmodule Oneiroi.Brain.MergeWatchWorker do
 end
 
 defmodule Oneiroi.Brain.MergePassWorker do
-  @moduledoc "The old name of `Oneiroi.Brain.Queue.MergePassWorker`, for jobs queued before PR #PRNUM; removed after one release."
+  @moduledoc "The old name of `Oneiroi.Brain.Queue.MergePassWorker`, for jobs queued before PR #436; removed after one release."
   use Oneiroi.Worker, queue: :brain_merge_pass
 
   alias Oneiroi.Brain.Queue.MergePassWorker
@@ -97,7 +97,7 @@ defmodule Oneiroi.Brain.MergePassWorker do
 end
 
 defmodule Oneiroi.Brain.ForwardWorker do
-  @moduledoc "The old name of `Oneiroi.Brain.Turn.ForwardWorker`, for jobs queued before PR #PRNUM; removed after one release."
+  @moduledoc "The old name of `Oneiroi.Brain.Turn.ForwardWorker`, for jobs queued before PR #436; removed after one release."
   use Oneiroi.Worker, queue: :brain_forward
 
   alias Oneiroi.Brain.Turn.ForwardWorker
@@ -106,7 +106,7 @@ defmodule Oneiroi.Brain.ForwardWorker do
 end
 
 defmodule Oneiroi.Brain.MergePassRetryWorker do
-  @moduledoc "The old name of `Oneiroi.Brain.Queue.MergePassRetryWorker`, for jobs queued before PR #PRNUM; removed after one release."
+  @moduledoc "The old name of `Oneiroi.Brain.Queue.MergePassRetryWorker`, for jobs queued before PR #436; removed after one release."
   use Oneiroi.Worker, queue: :brain_merge_pass
 
   alias Oneiroi.Brain.Queue.MergePassRetryWorker
