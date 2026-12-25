@@ -504,18 +504,52 @@ defmodule Oneiroi.WakeNotes.Inventory do
       ),
       other(
         "lib/oneiroi/kumbukumbu/conversations.ex",
+        "public_forward?/1",
+        "a recorded tool name matched as a key"
+      ),
+
+      # oneiroi/kumbukumbu/conversations/service.ex
+      other(
+        "lib/oneiroi/kumbukumbu/conversations/service.ex",
+        "record_retrieval/7",
+        "recorded tool names matched as keys"
+      ),
+      other(
+        "lib/oneiroi/kumbukumbu/conversations/service.ex",
         "@output_vias",
         "recorded tool names matched as keys"
       ),
       other(
-        "lib/oneiroi/kumbukumbu/conversations.ex",
+        "lib/oneiroi/kumbukumbu/conversations/service.ex",
         "@forward_receipt",
         "a pattern over recorded calls in old transcripts"
       ),
       other(
-        "lib/oneiroi/kumbukumbu/conversations.ex",
+        "lib/oneiroi/kumbukumbu/conversations/service.ex",
         "public_forward?/1",
         "a recorded tool name matched as a key"
+      ),
+
+      # oneiroi/kumbukumbu/memory.ex
+      forwards("lib/oneiroi/kumbukumbu/memory.ex", "send_letter/4", @plumbing),
+      forwards("lib/oneiroi/kumbukumbu/memory.ex", "letter_to_session/4", @plumbing),
+      forwards("lib/oneiroi/kumbukumbu/memory.ex", "letter_to_session/5", @plumbing),
+      other(
+        "lib/oneiroi/kumbukumbu/memory.ex",
+        "errors/0",
+        "error kinds the system gathers; their words are checked by errors.ex's note"
+      ),
+      other(
+        "lib/oneiroi/kumbukumbu/memory.ex",
+        "config/0",
+        "settings' usage lines, read by the operator"
+      ),
+
+      # oneiroi/kumbukumbu/memory_stream.ex
+      other(
+        "lib/oneiroi/kumbukumbu/memory_stream.ex",
+        "errors/0",
+        "error kinds the system gathers; their words are checked by errors.ex's note"
       ),
 
       # oneiroi/kumbukumbu/errors.ex
