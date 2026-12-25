@@ -25,6 +25,9 @@ defmodule Oneiroi.Subsystem do
 
   @doc "The `system/subsystem` slug a facade's spans carry."
   @spec slug(atom(), atom()) :: atom()
+  # Called by the macro at compile time, on a facade's literal atoms: no
+  # outside input reaches it.
+  # sobelow_skip ["DOS.StringToAtom"]
   def slug(system, subsystem) when is_atom(system) and is_atom(subsystem),
     do: String.to_atom("#{system}/#{subsystem}")
 
