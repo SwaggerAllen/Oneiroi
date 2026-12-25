@@ -102,19 +102,8 @@ defmodule Oneiroi.Brain do
     for facade <- [Turn, Runner, NeedsYou, Live, Tools], child <- facade.children(), do: child
   end
 
-  defp declared(registry) do
-    key = {__MODULE__, registry}
-
-    case :persistent_term.get(key, nil) do
-      nil ->
-        entries = for {_facade, entry} <- Registry.registry(__MODULE__, registry), do: entry
-        :persistent_term.put(key, entries)
-        entries
-
-      entries ->
-        entries
-    end
-  end
+  # Gathered once by the registry itself (apsu#93).
+  defp declared(registry), do: Registry.entries(__MODULE__, registry)
 
   @doc "A turn's tool calls in order as a reader may list them (kumbukumbu#258)."
   @spec tool_calls(Oneiroi.Brain.Tools.ToolCallView.reader(), String.t(), String.t()) ::

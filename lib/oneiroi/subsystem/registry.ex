@@ -31,7 +31,20 @@ defmodule Oneiroi.Subsystem.Registry do
   raise, naming both: a collision that warned would ship.
   """
   @spec registry(module(), atom()) :: [{module(), term()}]
-  def registry(system, key) when is_atom(key), do: collect(system, subsystems(system), key)
+  def registry(system, key) when is_atom(key),
+    do: cached({system, key}, fn -> collect(system, subsystems(system), key) end)
+
+  @doc """
+  A registry's entries alone, without the facades that declared them:
+  what a system's own callback (`errors/0`, `children/0`) answers.
+  Gathered once, like `registry/2`.
+  """
+  @spec entries(module(), atom()) :: [term()]
+  def entries(system, key) when is_atom(key),
+    do:
+      cached({system, key, :entries}, fn ->
+        for {_f, entry} <- registry(system, key), do: entry
+      end)
 
   @doc false
   # The registry over a given facade list: `registry/2`'s body, apart
@@ -57,6 +70,30 @@ defmodule Oneiroi.Subsystem.Registry do
                 Enum.map_join(facades, " and ", &inspect/1)
     end
   end
+
+  # A registry walks every module the application has, and some are read
+  # on hot paths (`errors/0` on every error built), so each is gathered
+  # once and kept in `:persistent_term`. The set of modules is fixed once
+  # the application is compiled; while the compiler is still running it
+  # is not (a module may not be compiled yet, the spec may be the last
+  # build's), so a read from inside the compiler is answered and never
+  # kept, and nor is one made before the application's spec is loaded.
+  defp cached(key, gather) do
+    key = {__MODULE__, key}
+
+    case :persistent_term.get(key, :unset) do
+      :unset ->
+        found = gather.()
+        if settled?(), do: :persistent_term.put(key, found)
+        found
+
+      found ->
+        found
+    end
+  end
+
+  defp settled?,
+    do: not Code.can_await_module_compilation?() and Application.spec(:oneiroi, :modules) != nil
 
   # The application's compiled modules, from its spec: loaded first, since
   # a mix task may ask before the application has been.
