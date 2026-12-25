@@ -183,6 +183,50 @@ defmodule Oneiroi.Brain.ParagraphRecallTest do
     refute Enum.any?(embedded_texts(), &(&1 =~ "work line"))
   end
 
+  # 2026-12-24: every paragraph of a long work session's turn read the
+  # same big turns of that session again, and each copy was held to the
+  # end of the turn's recall, about 1.5 GB of them. A turn is read once.
+  test "the transcript turns every paragraph names are read once for the turn", c do
+    at = Clock.now()
+    big = String.duplicate("a long tool result ", 5_000)
+
+    for n <- 1..3 do
+      content = "beta\n\n#{big}#{n}"
+
+      :ok =
+        Kumbukumbu.capture(
+          c.id,
+          c.key,
+          "big-#{n}",
+          at,
+          [%{role: :user, content: content, sent_at: at, actor: c.user}],
+          c.actor
+        )
+    end
+
+    {:ok, _} = Kumbukumbu.refresh_passages(c.id, c.actor)
+    %{queries: [{"beta", b}]} = Kumbukumbu.memory_query(c.id, "beta", c.actor, paragraphs: true)
+    queries = for n <- 1..12, do: {"beta #{n}", b}
+
+    {index, statements} =
+      StatementBudget.statements(fn ->
+        Recall.assemble(c.turn, c.row.slug, "", %{queries: queries}, [])
+      end)
+
+    named = for n <- 1..3, do: "transcript/#{c.key}/big-#{n}"
+    assert Enum.all?(named, &(&1 in Enum.map(index.common, fn e -> e.target end)))
+
+    # The read of the named turns' words (Store.target_turns/2).
+    turn_reads =
+      Enum.filter(
+        statements,
+        &(&1 =~ ~s(FROM "kumbukumbu_message") and &1 =~ ~s("content") and
+            &1 =~ ~s("turn_ref" = ANY))
+      )
+
+    assert length(turn_reads) == 1
+  end
+
   test "the witness's message is queried whole, a paragraph at a time", c do
     turn = Map.put(c.turn, :session_key, c.key)
     {_, index} = Assembly.turn_sections(c.row, turn, "first\n\nsecond\n\nthird")
