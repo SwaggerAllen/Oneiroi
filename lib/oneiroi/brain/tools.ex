@@ -282,4 +282,7 @@ defmodule Oneiroi.Brain.Tools do
 
   @doc "The spec named, or nil."
   defexport(spec(name), span: false, do: Runtime.spec(name))
+
+  @doc "The tool keys this turn is offered, each `family action`."
+  defexport(offered_keys(turn), span: false, do: Runtime.offered_keys(turn))
 end

@@ -242,7 +242,7 @@ defmodule Oneiroi.Brain.Queue do
   defexport(document_said(arg1), do: QueueDocs.said(arg1))
 
   @doc "The head commit of what `citation` names in this household, or nil."
-  defexport(queue_head(household_id, nil), do: QueueHeads.head(household_id, nil))
+  defexport(queue_head(household_id, arg1), do: QueueHeads.head(household_id, arg1))
 
   @doc "See `Oneiroi.Brain.Queue.Pulls.head/2`."
   defexport(pr_head(repo, number), do: Pulls.head(repo, number))

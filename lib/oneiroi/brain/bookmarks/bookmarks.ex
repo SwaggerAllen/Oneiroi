@@ -845,7 +845,7 @@ defmodule Oneiroi.Brain.Bookmarks.Bookmarks do
 
   defp refusals(refused), do: Enum.map_join(refused, "; ", &"#{&1.name} (#{&1.reason})")
 
-  defp feedback(%{__struct__: Oneiroi.Brain.Turn} = turn, reading, used, refused) do
+  defp feedback(%{__struct__: Oneiroi.Brain.Turn.Run} = turn, reading, used, refused) do
     targets = Enum.uniq(Enum.map(used, &elem(&1, 0)))
     answer = %{reading: reading, used: targets, refused: refused, evidence: Map.new(used)}
 

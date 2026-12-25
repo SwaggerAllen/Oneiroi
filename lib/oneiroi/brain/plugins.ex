@@ -154,8 +154,8 @@ defmodule Oneiroi.Brain.Plugins do
   defexport(timeline_sections(turn, ctx), do: Timeline.sections(turn, ctx))
 
   @doc "See `Oneiroi.Brain.Plugins.Recall.assemble/5`."
-  defexport(recall(turn, slug, text, nil, carried),
-    do: Recall.assemble(turn, slug, text, nil, carried)
+  defexport(recall(turn, slug, text, arg1, carried),
+    do: Recall.assemble(turn, slug, text, arg1, carried)
   )
 
   @doc "See `Oneiroi.Brain.Plugins.Recall.recency/2`."

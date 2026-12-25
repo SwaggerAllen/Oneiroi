@@ -44,7 +44,7 @@ defmodule Oneiroi.Brain.Queue.Sessions do
     id = turn.resident_id
 
     with {:ok, h} <- household(id),
-         {:ok, tools} <- Tools.sessions_toolset(args["tools"], tools_module().offered_keys(turn)),
+         {:ok, tools} <- Tools.sessions_toolset(args["tools"], Tools.offered_keys(turn)),
          {:ok, scope} <- Tools.sessions_scope(List.wrap(args["scope"]), h),
          {:ok, n} <-
            Sunna.fire_session(id, Map.get(turn, :session_key), %{
@@ -90,8 +90,4 @@ defmodule Oneiroi.Brain.Queue.Sessions do
         end
     end
   end
-
-  # The tools' module, named at the call: it lists this family, and an
-  # alias would close a cycle.
-  defp tools_module, do: Module.concat([Oneiroi, Brain, Tools])
 end

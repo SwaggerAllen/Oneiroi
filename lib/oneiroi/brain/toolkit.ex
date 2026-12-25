@@ -59,10 +59,10 @@ defmodule Oneiroi.Brain.Toolkit do
   ## Args
 
   @doc "See `Oneiroi.Brain.Toolkit.Args.blank/1`."
-  defexport(blank(nil), span: false, do: Args.blank(nil))
+  defexport(blank(arg1), span: false, do: Args.blank(arg1))
 
   @doc "See `Oneiroi.Brain.Toolkit.Args.day/2`."
-  defexport(day(nil, name), span: false, do: Args.day(nil, name))
+  defexport(day(arg1, name), span: false, do: Args.day(arg1, name))
 
   @doc "See `Oneiroi.Brain.Toolkit.Args.integer/1`."
   defexport(integer(n), span: false, do: Args.integer(n))
@@ -77,7 +77,7 @@ defmodule Oneiroi.Brain.Toolkit do
   defexport(numbered(s), span: false, do: Args.numbered(s))
 
   @doc "See `Oneiroi.Brain.Toolkit.Args.offset/1`."
-  defexport(offset(nil), span: false, do: Args.offset(nil))
+  defexport(offset(arg1), span: false, do: Args.offset(arg1))
 
   @doc "See `Oneiroi.Brain.Toolkit.Args.trimmed/1`."
   defexport(trimmed(v), span: false, do: Args.trimmed(v))
@@ -160,7 +160,7 @@ defmodule Oneiroi.Brain.Toolkit do
   defexport(upcase_first(text), span: false, do: Common.upcase_first(text))
 
   @doc "See `Oneiroi.Brain.Toolkit.Common.whose_words/1`."
-  defexport(whose_words(nil), span: false, do: Common.whose_words(nil))
+  defexport(whose_words(arg1), span: false, do: Common.whose_words(arg1))
 
   @doc "See `Oneiroi.Brain.Toolkit.Common.whose_words/2`."
   defexport(whose_words(arg1, id), span: false, do: Common.whose_words(arg1, id))
@@ -373,7 +373,7 @@ defmodule Oneiroi.Brain.Toolkit do
   )
 
   @doc "See `Oneiroi.Brain.Toolkit.ReachCapture.split/1`."
-  defexport(reach_capture_split(nil), span: false, do: ReachCapture.split(nil))
+  defexport(reach_capture_split(arg1), span: false, do: ReachCapture.split(arg1))
 
   @doc "See `Oneiroi.Brain.Toolkit.ReachCapture.transcript/2`."
   defexport(reach_capture_transcript(key, ref),
@@ -432,7 +432,7 @@ defmodule Oneiroi.Brain.Toolkit do
   ## Uses
 
   @doc "See `Oneiroi.Brain.Toolkit.Uses.feedback/2`."
-  defexport(uses_feedback(nil, ref), span: false, do: Uses.feedback(nil, ref))
+  defexport(uses_feedback(arg1, ref), span: false, do: Uses.feedback(arg1, ref))
 
   @doc "See `Oneiroi.Brain.Toolkit.Uses.from_call/4`."
   defexport(uses_from_call(name, args, arg3, slug),
