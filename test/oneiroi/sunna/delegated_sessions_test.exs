@@ -10,9 +10,9 @@ defmodule Oneiroi.Sunna.DelegatedSessionsTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.Sessions, as: Boundary
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Brain.Tools.Action
+  alias Oneiroi.Brain.Tools.Sessions, as: Boundary
   alias Oneiroi.EventStore
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia

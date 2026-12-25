@@ -3,13 +3,13 @@ defmodule Oneiroi.Brain.Plugins.Goals do
   Her wanting between slots (brain#55). A first-party plugin (brain#68): code that entered by review,
   under the same manifest as every plugin.
   """
-  @behaviour Oneiroi.Brain.Plugin
+  @behaviour Oneiroi.Brain.Plugins.Plugin
 
-  import Oneiroi.Brain.Plugin, only: [section: 3]
+  import Oneiroi.Brain.Plugins.Plugin, only: [section: 3]
 
-  alias Oneiroi.Brain.Introspection
+  alias Oneiroi.Brain.Library.Introspection
 
-  @impl Oneiroi.Brain.Plugin
+  @impl Oneiroi.Brain.Plugins.Plugin
   def manifest,
     do: %{
       key: "goals_between",
@@ -19,7 +19,7 @@ defmodule Oneiroi.Brain.Plugins.Goals do
       reads: ~w(repository)
     }
 
-  @impl Oneiroi.Brain.Plugin
+  @impl Oneiroi.Brain.Plugins.Plugin
   def sections(turn, ctx) do
     section(
       "goals_between",

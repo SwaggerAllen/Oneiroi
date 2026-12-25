@@ -6,7 +6,7 @@ defmodule Mix.Tasks.Oneiroi.Fixture.Run do
   Creates a witness and a fixture (spec §12, P40) on the store, runs the
   fixture script's turns with the judge reading each reply for an ask to
   continue (P57), then the nightly pass, the wash and the audits, and
-  prints the report (`Oneiroi.Brain.FixtureRun`). With `--archive`, the
+  prints the report (`Oneiroi.Brain.Turn.FixtureRun`). With `--archive`, the
   fixture's export is written under `DIR`: a fixture that accretes
   memory is archived, never deleted, and the workflow commits that
   directory to the archive branch. With `--asks`, any ask is written
@@ -24,7 +24,7 @@ defmodule Mix.Tasks.Oneiroi.Fixture.Run do
   use Boundary, classify_to: Oneiroi.Application
 
   alias Oneiroi.Actor
-  alias Oneiroi.Brain.FixtureRun
+  alias Oneiroi.Brain.Turn.FixtureRun
   alias Oneiroi.SimaQian.Export
 
   @switches [

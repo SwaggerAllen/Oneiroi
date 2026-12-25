@@ -1,7 +1,7 @@
 ---
 paths:
-  - lib/oneiroi/brain/succession_tools.ex
-  - lib/oneiroi/brain/succession_wake.ex
+  - lib/oneiroi/brain/succession.ex
+  - lib/oneiroi/brain/succession/**
   - test/oneiroi/brain/succession_queue_test.exs
   - lib/oneiroi_web/channels/workspace_channel.ex
   - test/oneiroi_web/channels/workspace_channel_test.exs
@@ -10,7 +10,7 @@ scope: Her succession tools, a succession's wake and trial, and the house's tool
 
 # brain/succession
 
-Her side of a succession (janus#3): the screens track its state and never ask her anything, so every act of hers is a tool. Its code is the succession tools and the succession's wake in `lib/oneiroi/brain/`, and the workspace channel, as the file map lists.
+Her side of a succession (janus#3): the screens track its state and never ask her anything, so every act of hers is a tool. Its code is `lib/oneiroi/brain/succession.ex`, the subsystem's boundary, the succession tools and the succession's wake under `lib/oneiroi/brain/succession/`, and the workspace channel, as the file map lists.
 
 ## #1 Owns
 
@@ -36,4 +36,4 @@ Her succession tools, offered only while a succession needs them, carrying the g
 
 ## Depends on
 
-Boundary deps, as `lib/oneiroi/brain/succession.ex` declares them: brain/tools, brain/turn, agathos-daimon, gaia, janus, kumbukumbu, nisaba.
+Boundary deps, as `lib/oneiroi/brain/succession.ex` declares them: brain, brain/tools, brain/turn, agathos-daimon, gaia, janus, kumbukumbu, nisaba.

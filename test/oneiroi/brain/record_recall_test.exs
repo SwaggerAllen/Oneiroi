@@ -10,7 +10,9 @@ defmodule Oneiroi.Brain.RecordRecallTest do
   alias Oneiroi.{Actor, Config, Eunomia, Fixtures, Kumbukumbu, Repo, Scope, Seshat, SimaQian}
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.Jobs
-  alias Oneiroi.Brain.{Recall, RecallInventory, RecordChunkWorker}
+  alias Oneiroi.Brain.Plugins.Recall
+  alias Oneiroi.Brain.Plugins.RecallInventory
+  alias Oneiroi.Brain.Plugins.RecordChunkWorker
   alias Oneiroi.Kumbukumbu.{RecordChunks, Store}
   alias Oneiroi.Kumbukumbu.Store.{HouseLetter, Message, RecordChunk}
   alias Oneiroi.Nisaba.Provider.Fake

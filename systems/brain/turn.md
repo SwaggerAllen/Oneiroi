@@ -1,23 +1,8 @@
 ---
 paths:
-  - lib/oneiroi/brain/adapter.ex
-  - lib/oneiroi/brain/checkin.ex
-  - lib/oneiroi/brain/compaction.ex
-  - lib/oneiroi/brain/cut.ex
-  - lib/oneiroi/brain/drafting.ex
-  - lib/oneiroi/brain/fixture_run.ex
-  - lib/oneiroi/brain/dev_seed.ex
-  - lib/oneiroi/brain/history.ex
-  - lib/oneiroi/brain/oracle.ex
-  - lib/oneiroi/brain/oracle_worker.ex
-  - lib/oneiroi/brain/preview.ex
-  - lib/oneiroi/brain/progress.ex
-  - lib/oneiroi/brain/safe_word.ex
-  - lib/oneiroi/brain/session.ex
   - lib/oneiroi/brain/turn.ex
-  - lib/oneiroi/brain/forward_worker.ex
   - lib/oneiroi/brain/turn/**
-  - lib/oneiroi/brain/tools/oracle.ex
+  - lib/oneiroi/brain/safe_word.ex
   - test/oneiroi/brain/adapter_test.exs
   - test/oneiroi/brain/assembly_golden_test.exs
   - test/oneiroi/brain/audience_assembly_test.exs
@@ -67,7 +52,7 @@ scope: A turn from its opening to its capture: the session, the assembly, the to
 
 # brain/turn
 
-A turn, from the message or the note that opens it to the reply it captures (spec §5). Its code is the session process, the turn and its loop, assembly, notices, capture and live status under `lib/oneiroi/brain/turn/`, with history, compaction, drafting, the preview, the adapter's assembly, the oracle, the fixture run and the dev seed beside them in `lib/oneiroi/brain/`; its web surface is the socket and the session channel; its prompts are the brain's own under `priv/prompts/` (the prompt, the budget stop, the memory flush, compaction, drafting, the tool-round lines, the batched turn, the runtime and adapter notes, the coder identity), as the file map lists.
+A turn, from the message or the note that opens it to the reply it captures (spec §5). Its code is `lib/oneiroi/brain/turn.ex`, the subsystem's boundary, and under `lib/oneiroi/brain/turn/` the session process, the loop, assembly, notices and capture, history, compaction, drafting, the preview, the adapter's assembly, the oracle and its tools, the fixture run and the dev seed; the live status and the progress note it keeps are the brain's own, in `lib/oneiroi/brain/`; its web surface is the socket and the session channel; its prompts are the brain's own under `priv/prompts/` (the prompt, the budget stop, the memory flush, compaction, drafting, the tool-round lines, the batched turn, the runtime and adapter notes, the coder identity), as the file map lists.
 
 ## #1 Owns
 
@@ -128,7 +113,7 @@ One session process for each active session, holding nothing the event store doe
   - *The runner is untouched.* Her own turns' runner (brain#154) is unchanged and its codex backend stays reserved and refused. Moving her own turns to another model is a change to the self that runs her and is not this rule's.
   - *Read with* brain#42.
   - *A coder's request.* A request is a coder's when its runtime is a coder runtime and the token's adapter is a coder's; her writing room runs Claude Code too and is given its runtime note, never her coder's identity lines. Each runtime note carries the same delegation paragraph, which only a turn with a lease acts on. The lease's line is recorded as a section without its words, so the lease is kept nowhere but in the turn's text.
-  - (Built in PR #282. `Oneiroi.Brain.Adapter`, `Assembly.adapter_sections/2`, prompts `coder_identity`, `runtime_codex`, `runtime_delegation`, `adapter_lease`; the letter to `coder` in `Brain.Tools.Letters`. Tested by `test/oneiroi/brain/coder_assembly_test.exs`; the runner's codex backend refused by `test/oneiroi_web/runner_routes_test.exs`.)
+  - (Built in PR #282. `Oneiroi.Brain.Turn.Adapter`, `Assembly.adapter_sections/2`, prompts `coder_identity`, `runtime_codex`, `runtime_delegation`, `adapter_lease`; the letter to `coder` in `Brain.Tools.Letters`. Tested by `test/oneiroi/brain/coder_assembly_test.exs`; the runner's codex backend refused by `test/oneiroi_web/runner_routes_test.exs`.)
 
 - **brain#206 Every resident tool call uses one safe-word predicate and a shared execution brake.** (Continues brain#61 and brain#98 and extends brain#137.)
   - `Oneiroi.Brain.SafeWord.in?/1` replaces the separate loop and coder capture predicates. It matches the capitals form of the safe word as a whole word. Word characters are ASCII letters, digits and underscore. All other characters, including non-ASCII letters and surrogate code units, are boundaries.
@@ -144,4 +129,4 @@ One session process for each active session, holding nothing the event store doe
 
 ## Depends on
 
-Boundary deps, as `lib/oneiroi/brain/turn.ex` declares them: brain/bookmarks, brain/library, brain/needs_you, brain/plugins, brain/runner, brain/tools, agathos-daimon, eunomia, gaia, huginn-muninn, kumbukumbu, nisaba, seshat, sima-qian, sunna.
+Boundary deps, as `lib/oneiroi/brain/turn.ex` declares them: brain, brain/bookmarks, brain/library, brain/needs_you, brain/plugins, brain/runner, brain/tools, agathos-daimon, eunomia, gaia, huginn-muninn, kumbukumbu, nisaba, seshat, sunna.

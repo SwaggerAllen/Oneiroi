@@ -14,12 +14,12 @@ defmodule Oneiroi.Brain.StructuralRefusalTest do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain
-  alias Oneiroi.Brain.Oracle
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Brain.Tools.Action
   alias Oneiroi.Brain.Tools.Family
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Brain.Tools.Structure
+  alias Oneiroi.Brain.Turn.Oracle
   alias Oneiroi.Fixtures
   alias Oneiroi.Janus.ToolUse
   alias Oneiroi.Kumbukumbu

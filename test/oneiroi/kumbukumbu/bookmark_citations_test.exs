@@ -3,8 +3,8 @@ defmodule Oneiroi.Kumbukumbu.BookmarkCitationsTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.Delivery
-  alias Oneiroi.Brain.Tools.Bookmarks
+  alias Oneiroi.Brain.Bookmarks.Bookmarks
+  alias Oneiroi.Brain.Tools.Delivery
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Store

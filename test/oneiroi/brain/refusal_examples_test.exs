@@ -2,9 +2,9 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
   use Oneiroi.DataCase, async: true
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.SurfaceKind
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Brain.Tools.{Action, Family, Structure}
+  alias Oneiroi.Brain.Tools.SurfaceKind
   alias Oneiroi.Brain.Turn
   alias Oneiroi.Fixtures
 

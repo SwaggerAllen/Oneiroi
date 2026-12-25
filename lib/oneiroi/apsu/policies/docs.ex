@@ -1031,6 +1031,9 @@ defmodule Oneiroi.Apsu.Policies.Docs do
             {_ns, _sub, {:ok, entries}} <- read,
             entry <- entries,
             entry in Map.values(by_module),
+            # A subsystem calling its own system's modules names the parent;
+            # that is no system the export module depends on.
+            entry != system.doc,
             do: entry
           )
       )

@@ -11,9 +11,9 @@ defmodule Oneiroi.Kumbukumbu.RetrievalRunReferenceTest do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Plugins.Index
-  alias Oneiroi.Brain.Recall
+  alias Oneiroi.Brain.Plugins.Recall
+  alias Oneiroi.Brain.Tools.Uses
   alias Oneiroi.Brain.Turn.Assembly
-  alias Oneiroi.Brain.Uses
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.ContextRecord

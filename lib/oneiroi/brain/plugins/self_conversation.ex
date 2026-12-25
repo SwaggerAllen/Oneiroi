@@ -3,13 +3,13 @@ defmodule Oneiroi.Brain.Plugins.SelfConversation do
   The self-conversation (spec §12, P41). A first-party plugin (brain#68): code that entered by review,
   under the same manifest as every plugin.
   """
-  @behaviour Oneiroi.Brain.Plugin
+  @behaviour Oneiroi.Brain.Plugins.Plugin
 
-  import Oneiroi.Brain.Plugin, only: [section: 4]
+  import Oneiroi.Brain.Plugins.Plugin, only: [section: 4]
 
   alias Oneiroi.AgathosDaimon.Local
 
-  @impl Oneiroi.Brain.Plugin
+  @impl Oneiroi.Brain.Plugins.Plugin
   def manifest,
     do: %{
       key: "self-conversation",
@@ -19,7 +19,7 @@ defmodule Oneiroi.Brain.Plugins.SelfConversation do
       reads: ~w(self_letters)
     }
 
-  @impl Oneiroi.Brain.Plugin
+  @impl Oneiroi.Brain.Plugins.Plugin
   def sections(turn, _ctx) do
     letters = Oneiroi.AgathosDaimon.self_letters(turn.resident_id)
     receipts = Oneiroi.AgathosDaimon.self_letter_receipts(turn.resident_id)

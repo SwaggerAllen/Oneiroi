@@ -4,14 +4,14 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.Delivery
-  alias Oneiroi.Brain.HouseDelivery
-  alias Oneiroi.Brain.Recall
+  alias Oneiroi.Brain.Bookmarks.Bookmarks
+  alias Oneiroi.Brain.Bookmarks.HouseDelivery
+  alias Oneiroi.Brain.Library.Household
+  alias Oneiroi.Brain.Plugins.Recall
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.Tools.Bookmarks
-  alias Oneiroi.Brain.Tools.Household
+  alias Oneiroi.Brain.Tools.Delivery
+  alias Oneiroi.Brain.Tools.Uses
   alias Oneiroi.Brain.Turn
-  alias Oneiroi.Brain.Uses
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Gaia.Commands

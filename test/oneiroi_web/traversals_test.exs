@@ -72,7 +72,7 @@ defmodule OneiroiWeb.TraversalsTest do
     turn = %{resident_id: ctx.id, session_key: ctx.key, turn_ref: ref, resident: ctx.brain}
 
     _ =
-      Tools.Traversal.call(
+      Oneiroi.Brain.Bookmarks.Traversal.call(
         "memory_traverse",
         %{
           "expression" =>
@@ -103,7 +103,14 @@ defmodule OneiroiWeb.TraversalsTest do
   defp traverse(ctx, key, ref) do
     slug = Traversal.slug(ctx.id)
     turn = %{resident_id: ctx.id, session_key: key, turn_ref: ref, resident: ctx.brain}
-    out = Tools.Traversal.call("memory_traverse", %{"expression" => "#{slug}:bookmark/1"}, turn)
+
+    out =
+      Oneiroi.Brain.Bookmarks.Traversal.call(
+        "memory_traverse",
+        %{"expression" => "#{slug}:bookmark/1"},
+        turn
+      )
+
     assert [_run] = Traversal.on_turn(ctx.id, ref)
     out
   end

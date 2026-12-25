@@ -12,7 +12,7 @@ defmodule Oneiroi.Kumbukumbu.DisclosureTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.Pieces
+  alias Oneiroi.Brain.Plugins.Pieces
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Eunomia.Judge
   alias Oneiroi.Fixtures

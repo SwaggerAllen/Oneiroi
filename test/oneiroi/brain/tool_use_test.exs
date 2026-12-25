@@ -4,8 +4,8 @@ defmodule Oneiroi.Brain.ToolUseTest do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.ToolUse
-  alias Oneiroi.Brain.ToolUseWorker
+  alias Oneiroi.Brain.Tools.ToolUse
+  alias Oneiroi.Brain.Tools.ToolUseWorker
   alias Oneiroi.Fixtures
   alias Oneiroi.Scope
 

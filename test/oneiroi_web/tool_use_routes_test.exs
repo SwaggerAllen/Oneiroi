@@ -5,7 +5,7 @@ defmodule OneiroiWeb.ToolUseRoutesTest do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Brain
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.ToolUse
+  alias Oneiroi.Brain.Tools.ToolUse
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.SimaQian.Household

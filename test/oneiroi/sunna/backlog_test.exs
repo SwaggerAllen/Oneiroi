@@ -12,8 +12,8 @@ defmodule Oneiroi.Sunna.BacklogTest do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.Clock.Fake, as: FakeClock
-  alias Oneiroi.Brain.HouseQueue
   alias Oneiroi.Brain.NeedsYou.Queue, as: QueueBell
+  alias Oneiroi.Brain.Queue.HouseQueue
   alias Oneiroi.Fixtures
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Sunna

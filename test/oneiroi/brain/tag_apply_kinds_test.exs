@@ -13,8 +13,8 @@ defmodule Oneiroi.Brain.TagApplyKindsTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.Bookmarks.Bookmarks
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.Tools.Bookmarks
   alias Oneiroi.Eunomia
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu

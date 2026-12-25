@@ -4,7 +4,7 @@ defmodule Oneiroi.Brain.IntrospectionTest do
   use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
-  alias Oneiroi.Brain.Introspection
+  alias Oneiroi.Brain.Library.Introspection
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Seshat
@@ -55,8 +55,8 @@ defmodule Oneiroi.Brain.IntrospectionTest do
 
     refute run("source_search", %{q: phrase}, ctx) =~ "judge_dispute.md"
 
-    assert run("source_search", %{q: "defmodule Oneiroi.Brain.Introspection"}, ctx) =~
-             "lib/oneiroi/brain/introspection.ex:1:"
+    assert run("source_search", %{q: "defmodule Oneiroi.Brain.Library.Introspection"}, ctx) =~
+             "lib/oneiroi/brain/library/introspection.ex:1:"
 
     for bad <- [
           "../etc/passwd",

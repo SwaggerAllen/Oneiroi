@@ -5,11 +5,11 @@ defmodule Oneiroi.Brain.WholeRecordTest do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Plugins
   alias Oneiroi.Brain.Plugins.Index
-  alias Oneiroi.Brain.Recall
-  alias Oneiroi.Brain.RecallInventory
+  alias Oneiroi.Brain.Plugins.Recall
+  alias Oneiroi.Brain.Plugins.RecallInventory
   alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.Tools.Uses
   alias Oneiroi.Brain.Turn.Assembly
-  alias Oneiroi.Brain.Uses
   alias Oneiroi.Ethos
   alias Oneiroi.Eunomia
   alias Oneiroi.Fixtures

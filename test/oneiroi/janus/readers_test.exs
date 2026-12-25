@@ -12,7 +12,7 @@ defmodule Oneiroi.Janus.ReadersTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.SuccessionTools
+  alias Oneiroi.Brain.Succession.SuccessionTools
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Fixtures.Succession

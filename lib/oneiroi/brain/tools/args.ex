@@ -8,7 +8,7 @@ defmodule Oneiroi.Brain.Tools.Args do
   its own.
   """
 
-  alias Oneiroi.Brain.Page
+  alias Oneiroi.Brain.Tools.Page
 
   @not_done "Not done: "
 

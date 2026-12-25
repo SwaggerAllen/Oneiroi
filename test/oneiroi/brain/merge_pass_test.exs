@@ -16,10 +16,10 @@ defmodule Oneiroi.Brain.MergePassTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.Brain
-  alias Oneiroi.Brain.MergePass
-  alias Oneiroi.Brain.MergePassRetryWorker
-  alias Oneiroi.Brain.MergePassWorker
-  alias Oneiroi.Brain.Pulls.Fake, as: Pulls
+  alias Oneiroi.Brain.Queue.MergePass
+  alias Oneiroi.Brain.Queue.MergePassRetryWorker
+  alias Oneiroi.Brain.Queue.MergePassWorker
+  alias Oneiroi.Brain.Queue.Pulls.Fake, as: Pulls
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
