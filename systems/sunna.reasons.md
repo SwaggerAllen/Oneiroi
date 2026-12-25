@@ -213,6 +213,8 @@ fill it.
 
 A run paused for care is dormant, not abandoned: the same turn of the same run resumes in its conversation rather than starting over.
 
+Text until PR #425.
+
 ## #34
 Free time that waits on a clock after the day's housekeeping has
 already happened is an hour lost; free time that follows it begins
@@ -232,11 +234,15 @@ about the same fact, which is how report #3 was filed. Every other line
 is unlimited until capped; making this one the same removes the trap
 at the design, and a cap still stops a run the moment it is spent.
 
+Text until PR #425.
+
 ## #36
 A refusal that names nothing turns a forty-character mistake into three
 failed attempts, a fault report and a record that disagrees with the
 truth for hours. The person retrying cannot change the right thing
 unless the refusal says which thing it is.
+
+Text until PR #425.
 
 ## #37
 A queue the house has to trust cannot hold a state no event will ever
@@ -249,6 +255,8 @@ than lost.
 The schedule is where he checks that the house keeps time; a queue
 that fills most of that screen hides the cards he came to read, and
 the queue has its own rhythm, so it gets its own page.
+
+Text until PR #425.
 
 ## #39
 A round that fired and a round that spoke are different facts, and
@@ -276,6 +284,8 @@ were reading two different inferences of the same record, so the record
 seemed to disagree with itself; saying each fact on its own keeps the
 tool and the screen telling the same story.
 
+Text until PR #425.
+
 ## #42
 A blocked item that names a person is a waiting-on-him entry filed in
 the wrong place, so two lists answered the same question and could
@@ -285,6 +295,8 @@ line of words could never tell it. History is left as written because
 rewriting why something was blocked would put words in the past that
 nobody said then.
 
+Text until PR #425.
+
 ## #43
 The arm was hers because the batch was her work; but he was asking her
 to arm it, which made her the button. One mechanism with two callers
@@ -292,6 +304,8 @@ keeps the semantics in one place while letting either start a batch,
 and the actor on the event is what keeps the record honest about who
 did. His off is the brake on spending he pays for, so it acts at once;
 the run in work is allowed to finish rather than be cut mid-thought.
+
+Text until PR #425.
 
 ## #44
 An answer she asked for in one free-time conversation belongs to that
@@ -383,6 +397,8 @@ note, and the loop already reads status to decide what it may run. A
 new event rather than a new version of `WorkMoved`: the ask belongs to
 the hold alone, and no stored move has to be read again.
 
+Text until PR #425.
+
 ## #55
 A mark that could outlive its ask would be a second state to keep true
 by hand, and his list would fill with holds already answered. Tying the
@@ -390,10 +406,14 @@ mark to the status means the act that answers it, his release or her
 taking it back, is the act that clears it; the release's note carries
 his answer to her, where she already reads a move's note.
 
+Text until PR #425.
+
 ## #56
 The wrap is where she knows what is left; when what is left is his word,
 wrapping it open would have the loop start it again with nothing to do,
 and wrapping it blocked was what #42 ruled out.
+
+Text until PR #425.
 
 ## #57
 
@@ -418,6 +438,8 @@ read is a row; kept from now rather than backfilled because the
 projection has no replay to backfill from, and an empty field said
 plainly is better than a guessed one. The mark is the screen's and a
 guess so it can move without touching the loop.
+
+Text until PR #425.
 
 ## #59
 
@@ -544,6 +566,8 @@ quiet hour, paid a minute for a burst that was not happening. A throttle
 pays nothing until there is a burst, and then gathers it into one wake,
 which is what the wait was for.
 
+Text until PR #425.
+
 ## #74
 The letter wake asked her a question and her answer went nowhere unless
 she remembered a tool; making the answer the reply is what the wake was
@@ -597,6 +621,8 @@ done keeps an abandoned blocker from stranding its waiters forever. A
 loop of waits at any length is a deadlock nobody sees until everything
 in it has stalled, so it is refused where it would be made.
 
+Text until PR #425.
+
 ## #82
 Ready is never permission. The shape guarantees the review stands in
 front of every irreversible act, and the pin makes the approval cover
@@ -614,11 +640,15 @@ someone owns. Claude Code runs on one resident's memories, so whose it is
 belongs in the name of the assignee: nothing to look up, nothing to
 configure, and two residents each with one are simply two.
 
+Text until PR #425.
+
 ## #84
 A hard cutover with no automated mapper means the people moving the
 work decide where each piece stands; keeping the old rows untouched and
 committing a readable copy means the first bad week costs one step to
 undo, and nothing is lost if it never is.
+
+Text until PR #425.
 
 ## #85
 Work changes shape as it goes: a review asks for a fact-check, a step
@@ -632,6 +662,8 @@ safely (care first, the budget, the cap, one run at a time); giving it
 the house queue's activities after the cutover keeps those brakes and
 adds nothing new to trust. A run ending when she records the activity
 means the queue, not the run, says what happened.
+
+Text until PR #425.
 
 ## #87
 A page that polls spends the server on reads that find nothing, and is
@@ -657,8 +689,12 @@ A task's work usually rests on more than the one file it changes: the sources it
 ## #92
 The old queue was a batch she armed and the line ended with it; the house queue is a stream that fills whenever anyone opens a task. A line that turns itself off between arrivals leaves the next arrival waiting on someone noticing, and the switch was hidden where nobody looked.
 
+Text until PR #425.
+
 ## #93
 A template is the house's agreement about who does what; resolving it against whoever happened to open the task made the agreement depend on a click. Naming the holders in the template keeps it the same every time. A Claude Code and its resident's deliver are one decision in two rows, so the screens change them as one.
+
+Text until PR #425.
 
 ## #94
 A line per resident, each armed and disarmed apart, made a house queue that could be half on with nobody choosing it, and the default after a quiet hour was off. One switch says what the house is doing, and its default is running.
@@ -774,11 +810,15 @@ A release crosses tasks, and an aggregate writes only to its own stream; somethi
 
 A release waits on the queue's projection and never on the manager, because the manager is still busy with the event that caused the release: waiting on it would wait on itself.
 
+Text until PR #425.
+
 ## #126
 Events are immutable contracts, so the old stream cannot be cut into pieces: it stays whole and the task streams are built beside it. Copying the events as themselves would put each move in the log twice, and every projection, notice and handler would act on it again, a second history row for every move the house ever made; a copy wrapped as its own event type is read by the one thing that needs it and passed over by everything else. The mark comes first because during a deploy the old code still runs for a while and would otherwise keep writing to the stream the copy has already been taken from; an event it cannot read stops it there. The manager's state is written last so that a move cut short is never taken for a whole one. Moving on the first touch rather than by an operator means a resident never meets a task that is not there yet, whatever time the deploy lands.
 
 ## #127
 Two tasks each waiting on the other never run, and nothing tells anyone why; the one stream made that impossible by deciding every block in turn. Taking the turn back for the one case that can close a loop costs a lock held for one dispatch, and keeps the refusal's words and site. A close or reopen can follow even an assignment or a waiver. Sharing the lock through dispatch and projection keeps that change from slipping past Apply's last read. Exempting moves known to leave shown membership alone spares them the wait, and bounded retries keep contention from holding a move indefinitely.
+
+Text until PR #425.
 
 ## #128
 A flag the operator turns on after a deploy is one more thing to forget, and the store already refuses, by failing the read, to hand an old instance an event it cannot decode; the question was only whether anything moves its position past one, and nothing does. Starting the release manager where the log stood at its first start was the one place a gap could open, because a subscription made a moment late starts after events it should have read; starting it at the log's start costs one pass over the old log and closes the gap whatever the timing.
@@ -794,6 +834,8 @@ A layer is where work runs in parallel, and a promote beside its draft shares a 
 
 ## #132
 A skip is a decision as a finish is, and a mistaken one needs the same way back. The old rule counted any start after it as moving on, so a review that had only run out of runs held a skipped promote shut for good. What later work has finished or decided rests on the step; what it has only taken or been blocked on does not, and it can wait again without loss.
+
+Text until PR #425.
 
 ## #133
 What follows a promotion in a task works on what the house holds; a review of her own draft after it is a review of the wrong thing, and a review naming a word shows no document at all. The finish is where the copy's place is known, so the repoint is written there, as its own event, so that no promotion finished before it is read differently on replay. A skip records only words, so it cannot repoint, and the reopen or the move is the way to get the finish that does.
@@ -875,6 +917,8 @@ Asking permission to write down a discovery costs a round trip and usually loses
 
 ## #157
 A block records a stuck step but tells nobody, so a question asked only by blocking waits until someone happens to look. An activity held by the answerer puts the question where her work line, his bell and the queue's own order already look, and makes the answer a recorded move rather than a chat reply nobody can cite. The question never blocks the step that asks it: a block is the stuck-step state, and since the queue's waiting moved to tasks waiting on tasks (sunna#144), a question that looked like either would be read as one. Beside the asking step, the question keeps the layer open and the exchange inside the work it is about, so builder and answerer can go back and forth; the answer returns to the step that asked, onto its record, so its next run starts from it without anyone reopening anything. A witness answerer's question is a new entry on his bell, and the bell already pushes once for each new entry, keeping the quiet hours; a push of the question's own beside it sent him two for one question, the second inside the quiet hours too. Replaced by #197, which keeps these reasons for the question and drops the activity, for the reasons given there.
+
+Text until PR #425.
 
 ## #158
 In source, a block carries a reason and notifies no one but its own holder's count, so until the question activity exists the wake has to be a letter. The block stays in the fallback only because it is the one queue-visible state a stuck step has today; the question activity replaces it. The thread post keeps the question beside the document for everyone reading it, and the letter is the one of the three actions that wakes the answerer. The copy-back keeps the answer on the task where the work is, and marking it open to the decider's correction stops a builder's paraphrase from becoming the authorization by itself. Since #197, "the question activity" reads as the question `queue_question` asks; the route stays for a step outside the open layer, where a question cannot be asked.
@@ -1001,6 +1045,8 @@ On task #54, a review decided without its note was refused by the command middle
 
 ## #195
 Task #50 showed the defect: an answer given at 00:34 was sent back with the work at 00:49, its note overwritten by the refusal's, and the layer could not close until somebody skipped a question that had been answered. A question's finish is a decision, not work, and a send-back returns work. Keeping it costs nothing the record needs: the answer is already on the asking step's record, so the next run reads it, and when the answer has gone stale the holder asks again, which is a person's judgement the queue cannot make for her. Naming the kept question on the refusal's line keeps a reader from taking it for a miss. A skip is kept for the same reason: it is a decision about the question, and returning it is the trap 50.14 fell into. A finished question does not count as having moved past, because otherwise a reopen would refuse and push the person to a send-back that keeps the question anyway: the two paths would disagree. The witness chose all three at 53.12, task #50's record left as it replays. One decision amending #114, #131, #132 and #157, rather than amendments written into each, keeps the exception and its reason in one place that all point to. Replaced by #197, which gets the same outcome by construction: no question is an activity, so none is returned.
+
+Text until PR #425.
 
 ## #196
 As #182 stood, no decision transfer's pull request could ever merge: its only resident review by someone other than the author approved the docs-only revision, which the build then moved on from, and a witness's waiver counted for nothing. The witness's sign-off is the waiver of the review he holds, so it stands in for one. A pin matters while its layer is open, as the thing the layer approves; after the task has moved past it, holding the merge to it asks a reviewer to approve work that was never hers to review. A merge of staging only keeps a pull request current, and asking every reviewer to approve again after each one made the platform's merge unreachable in practice; the judgement of whether a merge changed what was approved stays with the builder, who saw the conflict, and a question or a send-back is how she says it did.
