@@ -1,6 +1,7 @@
 ---
 paths:
   - lib/oneiroi/kumbukumbu/memory/memories.ex
+  - lib/oneiroi/kumbukumbu/memory/letter_repair.ex
   - lib/oneiroi/kumbukumbu/memory.ex
   - lib/oneiroi/kumbukumbu/memory_commands.ex
   - lib/oneiroi/kumbukumbu/memory_events.ex
@@ -28,7 +29,7 @@ scope: Her bookmarks, tags and taggings, revisions, the record kinds and her nou
 
 # kumbukumbu/memory
 
-What the resident marks, tags and corrects in her memory, and her model of the things in it. Its code is the memory aggregate, its events, router and projector, the memory store schemas, the records and tree ports, and the memory controller, as the file map lists.
+What the resident marks, tags and corrects in her memory, and her model of the things in it. Its code is the memory aggregate, its events, router and projector, the memory store schemas, the records and tree ports, the house-letter re-fold over the memory projector, and the memory controller, as the file map lists.
 
 ## #1 Owns
 
@@ -148,6 +149,6 @@ Its tables: `kumbukumbu_bookmark`, `kumbukumbu_bookmark_proposal`, `kumbukumbu_r
 
 ## Depends on
 
-What its code calls today, read from its modules; its own nested boundary comes with the code's split into subsystems, where the two-way calls between subsystems are cut.
+What its code calls, as its nested boundary declares it.
 
-Boundary deps, as `lib/oneiroi/kumbukumbu/memory.ex` declares them: agathos-daimon, kumbukumbu/audience, kumbukumbu/coders, kumbukumbu/conversations, kumbukumbu/edges, kumbukumbu/letters, kumbukumbu/retrieval, kumbukumbu/traversal.
+Boundary deps, as `lib/oneiroi/kumbukumbu/memory.ex` declares them: agathos-daimon, kumbukumbu, kumbukumbu/audience, kumbukumbu/coders, kumbukumbu/conversations, kumbukumbu/edges, kumbukumbu/letters, kumbukumbu/retrieval, kumbukumbu/traversal.

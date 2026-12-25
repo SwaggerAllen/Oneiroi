@@ -8,14 +8,12 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Audience
   alias Oneiroi.Kumbukumbu.Audience.Domains
+  alias Oneiroi.Kumbukumbu.Audience.Ledger
+  alias Oneiroi.Kumbukumbu.Audience.SceneFacts
   alias Oneiroi.Kumbukumbu.Edges.EdgeTables
   alias Oneiroi.Kumbukumbu.Retrieval.Index
   alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Scope
-
-  # The scene ranges one statement reads: labels and the restating check
-  # are read a bounded batch at a time over a long history.
-  @ranges_per_statement 250
 
   defmodule Candidate do
     @moduledoc false
@@ -97,51 +95,18 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
     |> Enum.uniq()
     |> Enum.chunk_every(@refs_per_statement)
     |> Enum.flat_map(fn batch -> Scope.resident(id, fn -> Store.recall_labels(batch) end) end)
-    |> Enum.group_by(&elem(&1, 0), &label/1)
+    |> Enum.group_by(&elem(&1, 0), &SceneFacts.label/1)
     |> Map.new(fn {ref, labels} -> {ref, Enum.uniq(labels)} end)
   end
 
-  @doc "A scene inherits every turn in its range. Unresolved ranges receive no labels."
-  def scene_labels(id, scenes) do
-    pairs = Enum.uniq(for s <- scenes, do: {s.from_turn, s.to_turn})
+  @doc "A scene's labels by range: `Oneiroi.Kumbukumbu.Audience.SceneFacts.scene_labels/2`."
+  defdelegate scene_labels(id, scenes), to: SceneFacts
 
-    # A bounded batch of ranges a statement, each its own transaction, so
-    # no statement or checkout grows with the resident's whole history.
-    pairs
-    |> Enum.chunk_every(@ranges_per_statement)
-    |> Enum.flat_map(fn batch -> Scope.resident(id, fn -> Store.scene_labels(id, batch) end) end)
-    |> Enum.group_by(fn [a, b | _] -> {a, b} end, fn [_, _, key, account, sealed, person, domain] ->
-      label({nil, key, account, sealed, person, domain})
-    end)
-    |> Map.new(fn {range, labels} -> {range, Enum.uniq(labels)} end)
-  end
+  @doc "Each range's bounds: `Oneiroi.Kumbukumbu.Audience.SceneFacts.scene_bounds/2`."
+  defdelegate scene_bounds(id, scenes), to: SceneFacts
 
-  @doc """
-  Each range's bounds, `{from_turn, to_turn} => [session_key, first,
-  last]`, read as `scene_labels/2` reads its ranges: a bounded batch a
-  statement, each its own transaction. An unresolved range is absent.
-  """
-  def scene_bounds(id, scenes) do
-    for(s <- scenes, do: {s.from_turn, s.to_turn})
-    |> Enum.uniq()
-    |> Enum.chunk_every(@ranges_per_statement)
-    |> Enum.flat_map(fn batch -> Scope.resident(id, fn -> Store.scene_bounds(id, batch) end) end)
-    |> Map.new(fn [a, b, key, first, last] -> {{a, b}, [key, first, last]} end)
-  end
-
-  @doc """
-  The keys of the `{key, from_turn, to_turn, terms}` checks whose every
-  term is a word in the range's messages, read in resident-scoped
-  queries of a bounded batch of ranges each, returning no words.
-  """
-  def covered_terms(_id, []), do: MapSet.new()
-
-  def covered_terms(id, checks) do
-    checks
-    |> Enum.chunk_every(@ranges_per_statement)
-    |> Enum.flat_map(fn batch -> Scope.resident(id, fn -> Store.covered_terms(id, batch) end) end)
-    |> MapSet.new()
-  end
+  @doc "The checks whose terms a range covers: `Oneiroi.Kumbukumbu.Audience.SceneFacts.covered_terms/2`."
+  defdelegate covered_terms(id, checks), to: SceneFacts
 
   @doc """
   One page of her nearest transcript passages past their doors
@@ -181,12 +146,6 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
   """
   def target_turns(_id, []), do: []
   def target_turns(id, targets), do: Scope.resident(id, fn -> Store.target_turns(id, targets) end)
-
-  defp label({_, _, account, sealed, _, _}) when is_nil(account) or sealed,
-    do: %{"kind" => "private"}
-
-  defp label({_, _, _, _, nil, nil}), do: %{"kind" => "common_room"}
-  defp label({_, _, _, _, person, domain}), do: %{"domain" => domain, "person" => person}
 
   @doc """
   Reject missing labels and out-of-room words before ranking. Recheck all
@@ -265,28 +224,11 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
 
   def inventory(id), do: Scope.resident(id, &Store.recall_inventory/0)
 
-  def metadata(id, target) do
-    owner = Config.fetch!(:kumbukumbu, :records)
+  @doc "A target's current retrieval identity and inherited policy: `Oneiroi.Kumbukumbu.Audience.Ledger.metadata/2`."
+  defdelegate metadata(id, target), to: Ledger
 
-    if Code.ensure_loaded?(owner) and function_exported?(owner, :recall_metadata, 2),
-      do: owner.recall_metadata(id, target)
-  end
-
-  @doc "`metadata/2` for many targets, keyed by target, in one batch where the owner reads one."
-  def metadata_many(_id, []), do: %{}
-
-  def metadata_many(id, targets) do
-    owner = Config.fetch!(:kumbukumbu, :records)
-    targets = Enum.uniq(targets)
-
-    # Only reads: they share one transaction and set the scope once
-    # (apsu#69, kumbukumbu#198). The owner opens that transaction itself,
-    # since only it knows which of its reads go to the repository over
-    # HTTP and must not be made with a connection held.
-    if Code.ensure_loaded?(owner) and function_exported?(owner, :recall_metadata_many, 2),
-      do: owner.recall_metadata_many(id, targets),
-      else: Scope.batch(fn -> Map.new(targets, &{&1, metadata(id, &1)}) end)
-  end
+  @doc "`metadata/2` for many targets: `Oneiroi.Kumbukumbu.Audience.Ledger.metadata_many/2`."
+  defdelegate metadata_many(id, targets), to: Ledger
 
   @doc """
   The keys of `metas` (target => metadata) that `permitted?/4` would allow,

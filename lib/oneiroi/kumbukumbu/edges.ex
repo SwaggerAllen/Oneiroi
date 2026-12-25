@@ -26,6 +26,20 @@ defmodule Oneiroi.Kumbukumbu.Edges do
   at ranking is the learned weight plus the citations', bounded in
   [-1, 1].
   """
+  use Boundary,
+    deps: [
+      Oneiroi.Kumbukumbu,
+      Oneiroi.AgathosDaimon,
+      Oneiroi.Kumbukumbu.Audience
+    ],
+    exports: [
+      BookmarkCitations,
+      EdgeTables,
+      Learning,
+      Projectors.Edges,
+      Projectors.EdgesRebuild,
+      Projectors.EdgesRefold
+    ]
 
   @type change :: {pos_integer(), pos_integer(), float()}
 

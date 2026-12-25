@@ -1,5 +1,6 @@
 ---
 paths:
+  - lib/oneiroi/kumbukumbu/retrieval.ex
   - lib/oneiroi/kumbukumbu/retrieval/index.ex
   - lib/oneiroi/kumbukumbu/retrieval/ranking.ex
   - lib/oneiroi/kumbukumbu/retrieval/madeleine.ex
@@ -404,6 +405,6 @@ processor, and no prose claim replaces a case.
 
 ## Depends on
 
-What its code calls today, read from its modules; its own nested boundary comes with the code's split into subsystems, where the two-way calls between subsystems are cut.
+What its code calls, as its nested boundary declares it.
 
-Boundary deps, as `lib/oneiroi/kumbukumbu/retrieval.ex` declares them: agathos-daimon, kumbukumbu/audience, kumbukumbu/conversations, kumbukumbu/edges, nisaba, kumbukumbu/traversal.
+Boundary deps, as `lib/oneiroi/kumbukumbu/retrieval.ex` declares them: agathos-daimon, kumbukumbu, kumbukumbu/audience, kumbukumbu/edges, nisaba.

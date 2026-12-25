@@ -88,7 +88,7 @@ defmodule Oneiroi.Kumbukumbu do
       Coders.LimitMatcher,
       Traversal.TraversalRouter,
       Traversal,
-      Traversal.Readback,
+      Readback,
       Retrieval.Index,
       MemoryCommands.AddBookmark,
       MemoryCommands.ExtendBookmark,
@@ -105,6 +105,27 @@ defmodule Oneiroi.Kumbukumbu do
       MemoryCommands.RetireTag,
       MemoryCommands.ApplyTag,
       MemoryCommands.RemoveTagging,
+      # The memory stream's other commands, which its subsystems dispatch
+      # (letters, coders, audience and memory itself ride that stream).
+      MemoryCommands.AcceptRevision,
+      MemoryCommands.AnswerRecordClassification,
+      MemoryCommands.AnswerWake,
+      MemoryCommands.ChangeBookmarkCitation,
+      MemoryCommands.ClassifyRecord,
+      MemoryCommands.ClearUndeclaredDomains,
+      MemoryCommands.CompleteCoderSweep,
+      MemoryCommands.DeclineRevision,
+      MemoryCommands.DeriveLabels,
+      MemoryCommands.IssueWake,
+      MemoryCommands.MoveCoderLetters,
+      MemoryCommands.ProposeRecordClassification,
+      MemoryCommands.ReadHouseLetters,
+      MemoryCommands.RecategorizeDomain,
+      MemoryCommands.Revise,
+      MemoryCommands.RouteLetters,
+      MemoryCommands.SendHouseLetter,
+      MemoryCommands.SupersedeCoderWakes,
+      MemoryCommands.TakeCoderSlot,
       Store,
       {Events, []},
       {Commands, []},
@@ -121,7 +142,7 @@ defmodule Oneiroi.Kumbukumbu do
   alias Oneiroi.Kumbukumbu.Conversations.Days
   alias Oneiroi.Kumbukumbu.Conversations.ToolCalls
   alias Oneiroi.Kumbukumbu.Edges.EdgeTables
-  alias Oneiroi.Kumbukumbu.Letters.LetterRepair
+  alias Oneiroi.Kumbukumbu.Memory.LetterRepair
   alias Oneiroi.Kumbukumbu.Memory.Memories
   alias Oneiroi.Kumbukumbu.Retrieval.Madeleine
   alias Oneiroi.Kumbukumbu.Retrieval.ReachRecords
@@ -1136,12 +1157,19 @@ defmodule Oneiroi.Kumbukumbu do
 
   @doc "The turn's reaches under the caller's session and record rights."
   defexport(reach_record(resident_id, turn_ref, scope, visible_target),
-    do: ReachRecords.record(resident_id, turn_ref, scope, visible_target)
+    do:
+      ReachRecords.record(
+        resident_id,
+        turn_ref,
+        scope,
+        visible_target,
+        &Conversations.turn_readable?/3
+      )
   )
 
   @doc "Closed-field reach pattern counts under the caller's session and record rights."
   defexport(retrieval_patterns(resident_id, scope, visible_target),
-    do: ReachRecords.counts(resident_id, scope, visible_target)
+    do: ReachRecords.counts(resident_id, scope, visible_target, &Conversations.turn_readable?/3)
   )
 
   @doc "Names a resume section's turn references in the graph grain."

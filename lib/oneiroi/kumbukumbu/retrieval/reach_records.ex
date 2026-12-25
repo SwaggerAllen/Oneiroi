@@ -4,27 +4,30 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.ReachRecords do
   import Ecto.Query
   import Oneiroi.Scope, only: [tenant: 0]
 
-  alias Oneiroi.Kumbukumbu.Conversations
   alias Oneiroi.Kumbukumbu.Retrieval.ReachClassifier
   alias Oneiroi.Kumbukumbu.Store.{ReachEvidence, Session}
   alias Oneiroi.Repo
   alias Oneiroi.Scope
 
-  @doc "One turn's reach record, under the resident's or witness's read rights."
-  def record(resident, turn_ref, scope, visible_target) do
+  @doc """
+  One turn's reach record, under the resident's or witness's read rights:
+  `turn_readable?` answers whether a scope other than hers may read the
+  turn (`scope, session_key, turn_ref`), which conversations decides.
+  """
+  def record(resident, turn_ref, scope, visible_target, turn_readable?) do
     resident
     |> rows(turn_ref)
     |> Enum.find_value(fn row ->
-      if visible_turn?(scope, row), do: project(row, scope, visible_target)
+      if visible_turn?(scope, row, turn_readable?), do: project(row, scope, visible_target)
     end)
   end
 
   @doc "Closed-field reach counts, stripped of all underlying identities."
-  def counts(resident, scope, visible_target) do
+  def counts(resident, scope, visible_target, turn_readable?) do
     rows =
       resident
       |> rows(nil)
-      |> Enum.filter(&visible_turn?(scope, &1))
+      |> Enum.filter(&visible_turn?(scope, &1, turn_readable?))
       |> Enum.map(fn row -> {row, read_evidence(row.evidence, row)} end)
 
     read_visible = visible_for_read(rows, scope, visible_target)
@@ -84,12 +87,10 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.ReachRecords do
     Scope.resident(resident, fn -> Repo.all(query) end)
   end
 
-  defp visible_turn?({:resident, _}, _row), do: true
+  defp visible_turn?({:resident, _}, _row, _turn_readable?), do: true
 
-  defp visible_turn?(scope, row) do
-    not Conversations.turn_withheld?(scope, row.session_key, row.turn_ref) and
-      Conversations.turn_exists?(scope, row.session_key, row.turn_ref)
-  end
+  defp visible_turn?(scope, row, turn_readable?),
+    do: turn_readable?.(scope, row.session_key, row.turn_ref)
 
   defp project(row, scope, visible_target) do
     row.evidence

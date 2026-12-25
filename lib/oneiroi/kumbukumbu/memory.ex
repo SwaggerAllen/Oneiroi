@@ -11,6 +11,25 @@ defmodule Oneiroi.Kumbukumbu.Memory do
   event, so a tool call the model repeats or a request a client retries
   is harmless.
   """
+  use Boundary,
+    deps: [
+      Oneiroi.Kumbukumbu,
+      Oneiroi.AgathosDaimon,
+      Oneiroi.Kumbukumbu.Audience,
+      Oneiroi.Kumbukumbu.Coders,
+      Oneiroi.Kumbukumbu.Conversations,
+      Oneiroi.Kumbukumbu.Edges,
+      Oneiroi.Kumbukumbu.Letters,
+      Oneiroi.Kumbukumbu.Retrieval,
+      Oneiroi.Kumbukumbu.Traversal
+    ],
+    exports: [
+      LetterRepair,
+      Memories,
+      Projectors.Memory,
+      Records,
+      Tree
+    ]
 
   alias Oneiroi.Kumbukumbu.Edges.BookmarkCitations
   alias Oneiroi.Kumbukumbu.Error

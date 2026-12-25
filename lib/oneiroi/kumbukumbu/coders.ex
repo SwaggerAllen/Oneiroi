@@ -11,6 +11,15 @@ defmodule Oneiroi.Kumbukumbu.Coders do
   SHA-256 is recorded; the limit patterns are read here from the
   runtime's fixture, so the aggregate that applies them stays pure.
   """
+  use Boundary,
+    deps: [
+      Oneiroi.Kumbukumbu,
+      Oneiroi.AgathosDaimon
+    ],
+    exports: [
+      CoderSlots,
+      LimitMatcher
+    ]
 
   import Ecto.Query, only: [from: 2]
   import Oneiroi.Scope, only: [tenant: 0]
@@ -22,7 +31,6 @@ defmodule Oneiroi.Kumbukumbu.Coders do
   alias Oneiroi.Kumbukumbu.Coders.LimitMatcher
   alias Oneiroi.Kumbukumbu.Commands
   alias Oneiroi.Kumbukumbu.Conversation
-  alias Oneiroi.Kumbukumbu.Conversations
   alias Oneiroi.Kumbukumbu.Error
   alias Oneiroi.Kumbukumbu.MemoryCommands
   alias Oneiroi.Kumbukumbu.MemoryRouter
@@ -83,7 +91,7 @@ defmodule Oneiroi.Kumbukumbu.Coders do
     command = %Commands.StartTurn{
       actor: actor,
       at: Clock.now(),
-      id: Conversations.stream(resident_id, key),
+      id: Conversation.stream(resident_id, key),
       resident_id: resident_id,
       session_key: key,
       turn_ref: turn_ref,
@@ -285,7 +293,7 @@ defmodule Oneiroi.Kumbukumbu.Coders do
     command = %Commands.CloseTurn{
       actor: actor,
       at: Clock.now(),
-      id: Conversations.stream(resident_id, key),
+      id: Conversation.stream(resident_id, key),
       resident_id: resident_id,
       session_key: key,
       turn_ref: turn_ref,
@@ -345,14 +353,14 @@ defmodule Oneiroi.Kumbukumbu.Coders do
     command = %Commands.EndSession{
       actor: actor,
       at: Clock.now(),
-      id: Conversations.stream(resident_id, key),
+      id: Conversation.stream(resident_id, key),
       resident_id: resident_id,
       session_key: key,
       reason: if(is_binary(reason), do: String.slice(reason, 0, 200))
     }
 
     with {:ok, _} <- Router.dispatch_sited(command),
-         do: Conversations.clear_stops(resident_id, key)
+         do: clear_stops(resident_id, key)
   end
 
   @doc "Records an ended conversation resumed under its key; nothing when it never ended."
@@ -361,7 +369,7 @@ defmodule Oneiroi.Kumbukumbu.Coders do
     command = %Commands.ResumeSession{
       actor: actor,
       at: Clock.now(),
-      id: Conversations.stream(resident_id, key),
+      id: Conversation.stream(resident_id, key),
       resident_id: resident_id,
       session_key: key,
       coder_slot: true
@@ -441,7 +449,7 @@ defmodule Oneiroi.Kumbukumbu.Coders do
         session_key: s.key,
         title: Conversation.title(s),
         label: s.label,
-        last_at: Conversations.last_at(s)
+        last_at: Session.last_at(s)
       }
     end)
     |> Enum.sort_by(&DateTime.to_unix(&1.last_at, :microsecond), :desc)
@@ -462,7 +470,7 @@ defmodule Oneiroi.Kumbukumbu.Coders do
     command = %Commands.StartDelegation{
       actor: actor,
       at: Clock.now(),
-      id: Conversations.stream(resident_id, attrs.session_key),
+      id: Conversation.stream(resident_id, attrs.session_key),
       resident_id: resident_id,
       session_key: attrs.session_key,
       delegation_id: id,
@@ -500,7 +508,7 @@ defmodule Oneiroi.Kumbukumbu.Coders do
         command = %Commands.EndDelegation{
           actor: actor,
           at: Clock.now(),
-          id: Conversations.stream(resident_id, d.session_key),
+          id: Conversation.stream(resident_id, d.session_key),
           resident_id: resident_id,
           session_key: d.session_key,
           delegation_id: delegation_id,
@@ -612,7 +620,7 @@ defmodule Oneiroi.Kumbukumbu.Coders do
         Map.merge(Map.take(attrs, @permission_fields), %{
           actor: actor,
           at: Clock.now(),
-          id: Conversations.stream(resident_id, attrs.session_key),
+          id: Conversation.stream(resident_id, attrs.session_key),
           resident_id: resident_id,
           session_key: attrs.session_key,
           stage: stage
@@ -641,7 +649,7 @@ defmodule Oneiroi.Kumbukumbu.Coders do
     command = %Commands.RecordAttempts{
       actor: actor,
       at: Clock.now(),
-      id: Conversations.stream(resident_id, key),
+      id: Conversation.stream(resident_id, key),
       resident_id: resident_id,
       session_key: key,
       runtime_turn_id: runtime_turn_id,
@@ -1006,4 +1014,10 @@ defmodule Oneiroi.Kumbukumbu.Coders do
   @doc "The lowercase hex SHA-256 a lease or a nonce is recorded by."
   @spec sha(String.t()) :: String.t()
   def sha(value), do: :crypto.hash(:sha256, value) |> Base.encode16(case: :lower)
+
+  # A coder's latched stop lines (kumbukumbu#202) go when its conversation ends.
+  defp clear_stops(id, key) do
+    :ets.match_delete(:kumbukumbu_coder_stops, {{id, key, :_}, :_})
+    :ok
+  end
 end

@@ -8,7 +8,6 @@ paths:
   - lib/oneiroi/kumbukumbu/edges/projectors/edges.ex
   - lib/oneiroi/kumbukumbu/edges/projectors/edges_rebuild.ex
   - lib/oneiroi/kumbukumbu/edges/projectors/edges_refold.ex
-  - lib/oneiroi/kumbukumbu/edges/citation_arrivals.ex
   - lib/oneiroi/kumbukumbu/edges/bookmark_citations.ex
   - priv/repo/migrations/20261103000030_kumbukumbu_edge.exs
   - priv/repo/migrations/20261107000050_kumbukumbu_edge_tests.exs
@@ -27,7 +26,7 @@ scope: The learned connections and citation edges: what a turn used, what it tea
 
 # kumbukumbu/edges
 
-The learned connections and the citation edges between her records: what a turn used, what that teaches, and the walk default context takes along her authored citations. Its code is the edges' arithmetic and tables, the learning, the edge projectors (fold, learn, rebuild, refold), the citation arrivals and the authored bookmark citations, as the file map lists.
+The learned connections and the citation edges between her records: what a turn used, what that teaches, and the walk default context takes along her authored citations. Its code is the edges' arithmetic and tables, the learning, the edge projectors (fold, learn, rebuild, refold) and the authored bookmark citations, as the file map lists.
 
 ## #1 Owns
 
@@ -103,7 +102,7 @@ Its tables: `kumbukumbu_edge`, `kumbukumbu_edge_turn`, `kumbukumbu_edge_source` 
   - *Limits.* The section has its own budget, independent of ranked, drawn and carried lines. Its initial values are `KUMBUKUMBU_CITATION_LINES` (4), `KUMBUKUMBU_CITATION_TOKENS` (200) and `KUMBUKUMBU_CITATION_PER_SOURCE` (2). These are initial guesses to measure before and after the change. A skipped or already-present target spends no space or per-source slot. A prior arrival still gains this source's route. When a cap prevents placement, keep walking to record the otherwise eligible omissions. Placement by a later source restores earlier cut routes in walk order and removes the target from the omissions. A context preview renders the same walk over the lines selected for preview under its agreement, with no recorded run, return or route.
   - *Cuts and failures.* The section ends with the count of admitted targets omitted by the limits, attributed to their sources, and points to deliberate traversal from those sources. Out-of-door, unreadable or unbound targets, including unreadable pins, produce no line or count and cannot fail the turn. The resident's run diagnostics report what her direct read could disclose, or that the occurrence is unbound for following or the kind is outside common retrieval.
 
-  Built in PR #342 by `Oneiroi.Kumbukumbu.Edges.CitationArrivals`, tested in `test/oneiroi/kumbukumbu/citation_arrivals_test.exs`.
+  Built in PR #342 by `Oneiroi.Kumbukumbu.Traversal.CitationArrivals`, tested in `test/oneiroi/kumbukumbu/citation_arrivals_test.exs`.
 
 - **kumbukumbu#182 A citation arrival returns one target with a recorded hop from each source that reached it.**
   - *Paths and origins.* Record origin `citation` with the actual one-hop traversal path from source to target, using connection type `citation` and label *cites* (kumbukumbu#149). The turn's run records every qualifying source's path (kumbukumbu#155). This adds a path-bearing origin to kumbukumbu#159; the empty path of a citation in the turn's own words is a separate case.
@@ -116,13 +115,13 @@ Its tables: `kumbukumbu_edge`, `kumbukumbu_edge_turn`, `kumbukumbu_edge_source` 
   - *Witness projection.* Apply kumbukumbu#152 and kumbukumbu#155 to the saved routes. Drop any route whose source or target the witness cannot open. An arrival with no visible route disappears; select the first visible source and recompute the other-source count and truncation disclosure from visible records. No placeholder, citation, count or identifying detail about a withheld target is added; a readable source retains its own words.
   - *Read only.* Read-back never reruns retrieval, records a return or use, adds or revokes a citation, changes a learned edge or increments a count.
 
-  Built in PR #342 by `Oneiroi.Kumbukumbu.Conversations` and `Oneiroi.Kumbukumbu.Traversal.Readback`, tested in `test/oneiroi/kumbukumbu/traversal_store_test.exs` and `client/src/next/chat/Traversals.test.tsx`.
+  Built in PR #342 by `Oneiroi.Kumbukumbu.Conversations` and `Oneiroi.Kumbukumbu.Readback`, tested in `test/oneiroi/kumbukumbu/traversal_store_test.exs` and `client/src/next/chat/Traversals.test.tsx`.
 
 - **kumbukumbu#220 Cross-kind learning consumes actual use and recorded paths.** **Build status.** Typed output citations and feedback join in the learning fold under the existing cutover. Pinned and current names share a lineage while retaining their routes. Pre-existing path-only learned edges still need reconciliation. **Contract.** Extends kumbukumbu#156 through kumbukumbu#162 and brain#179. Feedback accepts any supported authorized canonical citation, including carried, deliberately read or otherwise unreturned targets. Positive bookmark numbers and bookmark shorthand continue to mean bookmarks. Join the feedback list with genuine turn output citations across replies, letters and documents, and collapse repeat names into one durable use-citation per turn and target with both evidence routes. A correction that drew on the target counts as use. Each invalid name has a specific nondisclosing refusal and valid names are retained. Empty list, no call and no-memory flag preserve their separate outcomes. The flag suppresses the unused charge while genuine output citations stand; a flag with a nonempty list is refused. Keep feedback and use-citations under their own audience.
   - Read alone is neutral. An empty list after a read leaves that read intact with zero use, use-citation, pay, charge or learned edge arising from it. Co-use and turn connections come only from actual uses; neither mere return nor co-reading creates one. Under kumbukumbu#160's settled settings, tick actually walked learned edges once before their path outcomes, pay the route to a used return and apply permitted unused charges from independent recorded return/list evidence. A random return can contribute actual co-use without a path. An unwalked edge receives no opportunity tick or charge. Missing path or identity is reported and produces no guessed effect; independently valid output citations retain their permitted effects. Use never edits the target or changes authored citations. Private feedback, use-citations and any edges touching private targets stay resident-only under brain#222. With learning disabled the learning feedback write path and weight updates stop; source history and authored citations survive and reenabling invents no retrospective feedback.
 
 ## Depends on
 
-What its code calls today, read from its modules; its own nested boundary comes with the code's split into subsystems, where the two-way calls between subsystems are cut.
+What its code calls, as its nested boundary declares it.
 
-Boundary deps, as `lib/oneiroi/kumbukumbu/edges.ex` declares them: agathos-daimon, kumbukumbu/audience, kumbukumbu/conversations, kumbukumbu/retrieval, kumbukumbu/traversal.
+Boundary deps, as `lib/oneiroi/kumbukumbu/edges.ex` declares them: agathos-daimon, kumbukumbu, kumbukumbu/audience.

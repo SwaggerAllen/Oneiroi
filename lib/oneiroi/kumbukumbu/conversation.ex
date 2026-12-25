@@ -86,6 +86,10 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
   @spec adapter() :: String.t()
   def adapter, do: @adapter
 
+  @doc "The aggregate id of a session's stream: `<resident_id>-<session_key>` under the `conversation-` prefix."
+  @spec stream(String.t(), String.t()) :: String.t()
+  def stream(resident_id, key), do: resident_id <> "-" <> key
+
   @doc "The adapter name the platform's own loop opens its sessions under."
   @spec platform() :: String.t()
   defdelegate platform, to: Kinds

@@ -147,6 +147,6 @@ Its tables: `kumbukumbu_derived_label`, `kumbukumbu_record_proposal` and `kumbuk
 
 ## Depends on
 
-What its code calls today, read from its modules; its own nested boundary comes with the code's split into subsystems, where the two-way calls between subsystems are cut.
+What its code calls, as its nested boundary declares it.
 
-Boundary deps, as `lib/oneiroi/kumbukumbu/audience.ex` declares them: agathos-daimon, kumbukumbu/conversations, gaia, kumbukumbu/retrieval.
+Boundary deps, as `lib/oneiroi/kumbukumbu/audience.ex` declares them: agathos-daimon, gaia, kumbukumbu.

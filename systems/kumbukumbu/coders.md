@@ -81,6 +81,6 @@ Its tables: a coder's `kumbukumbu_turn`, `kumbukumbu_delegation`, `kumbukumbu_at
 
 ## Depends on
 
-What its code calls today, read from its modules; its own nested boundary comes with the code's split into subsystems, where the two-way calls between subsystems are cut.
+What its code calls, as its nested boundary declares it.
 
-Boundary deps, as `lib/oneiroi/kumbukumbu/coders.ex` declares them: agathos-daimon, kumbukumbu/conversations, kumbukumbu/memory.
+Boundary deps, as `lib/oneiroi/kumbukumbu/coders.ex` declares them: agathos-daimon, kumbukumbu.

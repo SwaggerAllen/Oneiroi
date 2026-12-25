@@ -20,8 +20,8 @@ defmodule Oneiroi.Kumbukumbu.Audience.SceneFacts do
     share reaching more than `@inline_max` scenes marks her scenes dirty
     instead, and they read by the earlier path until the reseed.
 
-  The values are read by `CommonRecall.scene_labels/2` and
-  `CommonRecall.covered_terms/2`, the batched reads the turn used, so a
+  The values are read by `scene_labels/2` and
+  `covered_terms/2`, the batched reads the turn used, so a
   derived value and the earlier read agree by construction.
   """
   @behaviour Oneiroi.Derived
@@ -31,9 +31,10 @@ defmodule Oneiroi.Kumbukumbu.Audience.SceneFacts do
   alias Oneiroi.AgathosDaimon.Events.EarlierSessionsRevealed
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Events
-  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
+  alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Kumbukumbu.Store.Message
   alias Oneiroi.Kumbukumbu.Store.SceneFact
+  alias Oneiroi.Scope
 
   defmodule Range do
     @moduledoc "A scene's range and summary as its row holds them: what the library hands memory (seshat#195)."
@@ -46,6 +47,10 @@ defmodule Oneiroi.Kumbukumbu.Audience.SceneFacts do
   # A tag or share reaching more scenes than this marks them dirty rather
   # than refolding them in the event's own commit: a bound, not measured.
   @inline_max 200
+
+  # The scene ranges one statement reads: labels and the restating check
+  # are read a bounded batch at a time over a long history.
+  @ranges_per_statement 250
 
   @all [
     EarlierSessionsRevealed,
@@ -220,8 +225,8 @@ defmodule Oneiroi.Kumbukumbu.Audience.SceneFacts do
   def compute_ranges(_resident, [], _bounds?), do: %{}
 
   def compute_ranges(resident, ranges, bounds?) do
-    labels = CommonRecall.scene_labels(resident, ranges)
-    bounds = if bounds?, do: CommonRecall.scene_bounds(resident, ranges), else: %{}
+    labels = scene_labels(resident, ranges)
+    bounds = if bounds?, do: scene_bounds(resident, ranges), else: %{}
     indexed = Enum.with_index(ranges)
 
     checks =
@@ -230,7 +235,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.SceneFacts do
           (terms = terms(r.summary)) not in [nil, []],
           do: {i, r.from_turn, r.to_turn, terms}
 
-    covered = CommonRecall.covered_terms(resident, checks)
+    covered = covered_terms(resident, checks)
 
     Map.new(indexed, fn {r, i} ->
       terms = if r.annotated, do: nil, else: terms(r.summary)
@@ -307,4 +312,53 @@ defmodule Oneiroi.Kumbukumbu.Audience.SceneFacts do
   end
 
   defp records, do: Config.fetch!(:kumbukumbu, :records)
+
+  @doc "A scene inherits every turn in its range. Unresolved ranges receive no labels."
+  def scene_labels(id, scenes) do
+    pairs = Enum.uniq(for s <- scenes, do: {s.from_turn, s.to_turn})
+
+    # A bounded batch of ranges a statement, each its own transaction, so
+    # no statement or checkout grows with the resident's whole history.
+    pairs
+    |> Enum.chunk_every(@ranges_per_statement)
+    |> Enum.flat_map(fn batch -> Scope.resident(id, fn -> Store.scene_labels(id, batch) end) end)
+    |> Enum.group_by(fn [a, b | _] -> {a, b} end, fn [_, _, key, account, sealed, person, domain] ->
+      label({nil, key, account, sealed, person, domain})
+    end)
+    |> Map.new(fn {range, labels} -> {range, Enum.uniq(labels)} end)
+  end
+
+  @doc """
+  Each range's bounds, `{from_turn, to_turn} => [session_key, first,
+  last]`, read as `scene_labels/2` reads its ranges: a bounded batch a
+  statement, each its own transaction. An unresolved range is absent.
+  """
+  def scene_bounds(id, scenes) do
+    for(s <- scenes, do: {s.from_turn, s.to_turn})
+    |> Enum.uniq()
+    |> Enum.chunk_every(@ranges_per_statement)
+    |> Enum.flat_map(fn batch -> Scope.resident(id, fn -> Store.scene_bounds(id, batch) end) end)
+    |> Map.new(fn [a, b, key, first, last] -> {{a, b}, [key, first, last]} end)
+  end
+
+  @doc """
+  The keys of the `{key, from_turn, to_turn, terms}` checks whose every
+  term is a word in the range's messages, read in resident-scoped
+  queries of a bounded batch of ranges each, returning no words.
+  """
+  def covered_terms(_id, []), do: MapSet.new()
+
+  def covered_terms(id, checks) do
+    checks
+    |> Enum.chunk_every(@ranges_per_statement)
+    |> Enum.flat_map(fn batch -> Scope.resident(id, fn -> Store.covered_terms(id, batch) end) end)
+    |> MapSet.new()
+  end
+
+  @doc "A turn's label as a recall reads it: private when it has no account or is sealed, else its domain, or the common room."
+  def label({_, _, account, sealed, _, _}) when is_nil(account) or sealed,
+    do: %{"kind" => "private"}
+
+  def label({_, _, _, _, nil, nil}), do: %{"kind" => "common_room"}
+  def label({_, _, _, _, person, domain}), do: %{"domain" => domain, "person" => person}
 end

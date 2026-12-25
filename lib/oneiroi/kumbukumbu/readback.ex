@@ -1,4 +1,4 @@
-defmodule Oneiroi.Kumbukumbu.Traversal.Readback do
+defmodule Oneiroi.Kumbukumbu.Readback do
   @moduledoc """
   A run read by someone other than its caller, and what a run reads by
   hand (kumbukumbu#152, #155): the witness's readback under his read
@@ -16,12 +16,11 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Readback do
   alias Oneiroi.Kumbukumbu.Audience.Domains
   alias Oneiroi.Kumbukumbu.Audience.Ledger
   alias Oneiroi.Kumbukumbu.Conversations
-  alias Oneiroi.Kumbukumbu.Edges.CitationArrivals
   alias Oneiroi.Kumbukumbu.Memory.Memories
   alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Kumbukumbu.Store.{Bookmark, Message, TraversalRun}
   alias Oneiroi.Kumbukumbu.Traversal
-  alias Oneiroi.Kumbukumbu.Traversal.{Graph, View}
+  alias Oneiroi.Kumbukumbu.Traversal.{CitationArrivals, Graph, View}
   alias Oneiroi.Repo
   alias Oneiroi.Scope
 

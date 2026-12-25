@@ -37,9 +37,12 @@ defmodule Oneiroi.Kumbukumbu.Audience.Disclosure do
   require Logger
 
   alias Oneiroi.Actor
+  alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
-  alias Oneiroi.Kumbukumbu.Conversations
+  alias Oneiroi.Kumbukumbu.Commands
+  alias Oneiroi.Kumbukumbu.Conversation
   alias Oneiroi.Kumbukumbu.Error
+  alias Oneiroi.Kumbukumbu.Router
 
   @reviewable [:not_allowed, :no_policy, :unclassified]
 
@@ -249,8 +252,10 @@ defmodule Oneiroi.Kumbukumbu.Audience.Disclosure do
   defp reason_words(%{meaning: meaning}) when is_binary(meaning), do: meaning
   defp reason_words(reason), do: inspect(reason)
 
+  # Every verdict is a decision on the turn's stream (kumbukumbu#82),
+  # never the restricted words.
   defp record(turn, decision, candidate, fragments, verdict) do
-    Conversations.record_disclosure(
+    record_verdict(
       turn.resident_id,
       turn.session_key,
       turn.turn_ref,
@@ -266,6 +271,24 @@ defmodule Oneiroi.Kumbukumbu.Audience.Disclosure do
       },
       Actor.new(:judge, "disclosure", verdict.model)
     )
+  end
+
+  defp record_verdict(resident_id, key, turn_ref, attrs, %Actor{} = actor) do
+    command =
+      struct(
+        Commands.RecordDisclosureVerdict,
+        Map.merge(attrs, %{
+          actor: actor,
+          at: Clock.now(),
+          id: Conversation.stream(resident_id, key),
+          note: "the disclosure judge's verdict: #{attrs.verdict}",
+          resident_id: resident_id,
+          session_key: key,
+          turn_ref: turn_ref
+        })
+      )
+
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   defp answer(%{verdict: :clean}, decision, _refused), do: {:ok, decision}

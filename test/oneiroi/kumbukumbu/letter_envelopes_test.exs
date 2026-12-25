@@ -270,7 +270,7 @@ defmodule Oneiroi.Kumbukumbu.LetterEnvelopesTest do
           do: path
 
     assert Enum.sort(writers) == [
-             "lib/oneiroi/kumbukumbu/letters/letter_repair.ex",
+             "lib/oneiroi/kumbukumbu/memory/letter_repair.ex",
              "lib/oneiroi/kumbukumbu/memory/projectors/memory.ex"
            ]
   end

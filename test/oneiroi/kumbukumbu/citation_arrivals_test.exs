@@ -2,8 +2,9 @@ defmodule Oneiroi.Kumbukumbu.CitationArrivalsTest do
   use ExUnit.Case, async: true
 
   alias Oneiroi.Brain.Uses
-  alias Oneiroi.Kumbukumbu.Edges.{CitationArrivals, Learning}
+  alias Oneiroi.Kumbukumbu.Edges.Learning
   alias Oneiroi.Kumbukumbu.Retrieval.Index
+  alias Oneiroi.Kumbukumbu.Traversal.CitationArrivals
 
   @limits %{lines: 4, tokens: 200, per_source: 2}
 

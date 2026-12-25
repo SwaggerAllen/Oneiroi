@@ -178,6 +178,6 @@ Each is a named test, and its reviews check against it: call records and their r
 
 ## Depends on
 
-What its code calls today, read from its modules; its own nested boundary comes with the code's split into subsystems, where the two-way calls between subsystems are cut.
+What its code calls, as its nested boundary declares it.
 
-Boundary deps, as `lib/oneiroi/kumbukumbu/conversations.ex` declares them: agathos-daimon, kumbukumbu/audience, kumbukumbu/coders, kumbukumbu/edges, gaia, kumbukumbu/letters, kumbukumbu/retrieval, kumbukumbu/traversal.
+Boundary deps, as `lib/oneiroi/kumbukumbu/conversations.ex` declares them: agathos-daimon, kumbukumbu, kumbukumbu/audience, kumbukumbu/coders, kumbukumbu/letters, kumbukumbu/retrieval, kumbukumbu/traversal.

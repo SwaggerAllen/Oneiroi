@@ -1,4 +1,4 @@
-defmodule Oneiroi.Kumbukumbu.Edges.CitationArrivals do
+defmodule Oneiroi.Kumbukumbu.Traversal.CitationArrivals do
   @moduledoc """
   A single authored hop from the lines default context actually showed
   (kumbukumbu#180 to #183). The walk saves its admitted routes and cuts

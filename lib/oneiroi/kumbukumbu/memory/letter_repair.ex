@@ -1,4 +1,4 @@
-defmodule Oneiroi.Kumbukumbu.Letters.LetterRepair do
+defmodule Oneiroi.Kumbukumbu.Memory.LetterRepair do
   @moduledoc """
   One resident's house letters folded again from her memory stream
   (kumbukumbu#130): her `kumbukumbu_house_letter` rows deleted and her

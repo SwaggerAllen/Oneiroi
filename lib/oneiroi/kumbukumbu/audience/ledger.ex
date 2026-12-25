@@ -26,12 +26,12 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
   """
 
   alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Audience
   alias Oneiroi.Kumbukumbu.Audience.Disclosure
   alias Oneiroi.Kumbukumbu.Audience.Domains
   alias Oneiroi.Kumbukumbu.Audience.TurnReads
   alias Oneiroi.Kumbukumbu.Error
-  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
   alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Ref
   alias Oneiroi.Scope
@@ -232,7 +232,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
   defp refresh(id, inputs) do
     targets = Enum.map(inputs, &current_target/1)
     keys = for t when is_binary(t) <- targets, do: current_key(t)
-    metas = CommonRecall.metadata_many(id, keys)
+    metas = metadata_many(id, keys)
 
     inputs
     |> Enum.zip(targets)
@@ -824,5 +824,29 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
       %{conflicts: cs} -> Enum.map(cs, & &1.domain)
     end)
     |> Enum.uniq()
+  end
+
+  @doc "A target's current retrieval identity and inherited policy, read through the records port."
+  def metadata(id, target) do
+    owner = Config.fetch!(:kumbukumbu, :records)
+
+    if Code.ensure_loaded?(owner) and function_exported?(owner, :recall_metadata, 2),
+      do: owner.recall_metadata(id, target)
+  end
+
+  @doc "`metadata/2` for many targets, keyed by target, in one batch where the owner reads one."
+  def metadata_many(_id, []), do: %{}
+
+  def metadata_many(id, targets) do
+    owner = Config.fetch!(:kumbukumbu, :records)
+    targets = Enum.uniq(targets)
+
+    # Only reads: they share one transaction and set the scope once
+    # (apsu#69, kumbukumbu#198). The owner opens that transaction itself,
+    # since only it knows which of its reads go to the repository over
+    # HTTP and must not be made with a connection held.
+    if Code.ensure_loaded?(owner) and function_exported?(owner, :recall_metadata_many, 2),
+      do: owner.recall_metadata_many(id, targets),
+      else: Scope.batch(fn -> Map.new(targets, &{&1, metadata(id, &1)}) end)
   end
 end

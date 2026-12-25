@@ -1,7 +1,7 @@
 ---
 paths:
+  - lib/oneiroi/kumbukumbu/letters.ex
   - lib/oneiroi/kumbukumbu/letters/letter_envelopes.ex
-  - lib/oneiroi/kumbukumbu/letters/letter_repair.ex
   - lib/oneiroi/kumbukumbu/letters/reacts.ex
   - lib/oneiroi/kumbukumbu/letters/reacts_ledger.ex
   - lib/oneiroi/kumbukumbu/letters/reacts_router.ex
@@ -42,7 +42,7 @@ scope: House letters between her conversations and her housemates, platform lett
 
 # kumbukumbu/letters
 
-How her conversations, her housemates, the household and the platform write to one another, and how the witness reacts. Its code is the letter envelopes, the house-letter re-fold, the work-runs port, the reacts and their rules, and the mail and react surfaces, as the file map lists; the letters' events ride the memory stream.
+How her conversations, her housemates, the household and the platform write to one another, and how the witness reacts. Its code is the letter envelopes, the work-runs port, the reacts and their rules, and the mail and react surfaces, as the file map lists; the letters' events ride the memory stream.
 
 ## #1 Owns
 
@@ -205,6 +205,6 @@ Its tables: `kumbukumbu_house_letter`, `kumbukumbu_thread_reply` and `kumbukumbu
 
 ## Depends on
 
-What its code calls today, read from its modules; its own nested boundary comes with the code's split into subsystems, where the two-way calls between subsystems are cut.
+What its code calls, as its nested boundary declares it.
 
-Boundary deps, as `lib/oneiroi/kumbukumbu/letters.ex` declares them: kumbukumbu/conversations, kumbukumbu/memory.
+Boundary deps, as `lib/oneiroi/kumbukumbu/letters.ex` declares them: kumbukumbu.

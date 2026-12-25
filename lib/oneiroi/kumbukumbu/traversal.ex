@@ -28,6 +28,20 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
   kept, marked and without its words); a delivery past the dyad is
   projected by the audience decision in the hard mode, record by record.
   """
+  use Boundary,
+    deps: [
+      Oneiroi.Kumbukumbu,
+      Oneiroi.AgathosDaimon,
+      Oneiroi.Kumbukumbu.Edges,
+      Oneiroi.Kumbukumbu.Retrieval
+    ],
+    exports: [
+      CitationArrivals,
+      Graph,
+      Projectors.Traversal,
+      TraversalRouter,
+      View
+    ]
 
   import Ecto.Query, only: [from: 2]
   import Oneiroi.Scope, only: [tenant: 0]
@@ -37,8 +51,8 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Commands
-  alias Oneiroi.Kumbukumbu.Edges.CitationArrivals
   alias Oneiroi.Kumbukumbu.Store.TraversalRun
+  alias Oneiroi.Kumbukumbu.Traversal.CitationArrivals
   alias Oneiroi.Kumbukumbu.Traversal.{Engine, Expression, Graph, View}
   alias Oneiroi.Kumbukumbu.Traversal.TraversalRouter
   alias Oneiroi.Repo

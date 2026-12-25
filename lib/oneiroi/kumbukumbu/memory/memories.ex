@@ -31,7 +31,6 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   alias Oneiroi.Kumbukumbu.Conversations
   alias Oneiroi.Kumbukumbu.Conversations.ContextTexts
   alias Oneiroi.Kumbukumbu.Edges.BookmarkCitations
-  alias Oneiroi.Kumbukumbu.Edges.CitationArrivals
   alias Oneiroi.Kumbukumbu.Edges.EdgeTables
   alias Oneiroi.Kumbukumbu.Error
   alias Oneiroi.Kumbukumbu.Events.Memory, as: Events
@@ -45,6 +44,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   alias Oneiroi.Kumbukumbu.Retrieval.RecallHistory
   alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Kumbukumbu.Traversal
+  alias Oneiroi.Kumbukumbu.Traversal.CitationArrivals
   alias Oneiroi.Kumbukumbu.Traversal.Graph
   alias Oneiroi.Ref
   alias Oneiroi.Ref.Kinds
