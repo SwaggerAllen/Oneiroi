@@ -300,8 +300,8 @@ Paths below are relative to `lib/oneiroi/` unless prefixed with `oneiroi_web/`, 
 | Model tool round | `brain/turn/loop.ex`, `converse` builds the tool-bearing request | Carry the opened kind and list |
 | Last-word model request | `brain/turn/loop.ex`, `last_word` builds the tool-bearing follow-up | Carry the opened kind and list |
 | Compaction memory flush | `brain/compaction.ex` opens a tool-bearing memory request | Carry the compacted turn's recorded kind and list |
-| MCP list and execution in a resident turn | `oneiroi_web/controllers/mcp_controller.ex`, `tools/list` and `tools/call` bind a runner-token request to its held turn; current call routing gives a pinned turn header priority | Carry the resident turn's recorded kind |
-| MCP list and execution from the stand-alone coder | `oneiroi_web/controllers/mcp_controller.ex`, `tools/list` and `tools/call` for a coding adapter; other stand-alone brain adapters carry their own declared context | Coder `runner`; resident adapters carry their own turn's kind when known |
+| MCP list and execution in a resident turn | `brain/turn/mcp_call.ex`, `tools/list` and `tools/call` bind a runner-token request to its held turn; current call routing gives a pinned turn header priority | Carry the resident turn's recorded kind |
+| MCP list and execution from the stand-alone coder | `brain/turn/mcp_call.ex`, `tools/list` and `tools/call` for a coding adapter; other stand-alone brain adapters carry their own declared context | Coder `runner`; resident adapters carry their own turn's kind when known |
 | Local fixture initial turn | `brain/fixture_run.ex` calls `Brain.turn` for its scripted messages | Fixture's named kind, normally `chat` |
 | Local fixture follow-up | `brain/fixture_run.ex` calls `Brain.turn` for the continuation fixture | Fixture's named kind, normally `chat` |
 | Local developer seed, witness message | `brain/dev_seed.ex` calls `Session.turn` | `chat` |

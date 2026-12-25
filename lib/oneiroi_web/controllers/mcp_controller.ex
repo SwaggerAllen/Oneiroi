@@ -2,39 +2,24 @@ defmodule OneiroiWeb.MCPController do
   @moduledoc """
   Memory tools over MCP (spec §8, interface 1): a streamable-HTTP MCP
   server at `/mcp`, JSON-RPC 2.0 over POST, answering `initialize`,
-  `ping`, `tools/list` and `tools/call` with the brain's own tool table
-  (`Oneiroi.Brain.Tools`), for a bearer token naming a resident and the
-  brain role or the runner's (brain#155), whose calls land on the runner
-  turn it holds. Coding adapters get the resident's ordinary tools
-  (dioscuri#21). Hands roles get no tools in this phase.
+  `ping`, `tools/list` and `tools/call` with the brain's own tool table,
+  for a bearer token naming a resident and the brain role or the
+  runner's (brain#155). Coding adapters get the resident's ordinary
+  tools (dioscuri#21). Hands roles get no tools in this phase.
 
-  Every tool runs in a turn (a bookmark's anchor, an enactment, the room
-  a search reaches): the one the call names in `turn` when that is an
-  open turn of this adapter's, else the adapter's newest open turn
-  (kumbukumbu#41). Two Claude Code sessions open at once each have an
-  open turn, and nothing Claude Code sends an HTTP MCP server says which
-  session a call came from, so the ref rides the call: each turn's
-  context names it, and every tool here takes it. A runner's run is
-  started by the daemon, which writes each run an MCP config of its own
-  carrying the `x-oneiroi-turn` header (brain#172): that header comes
-  first, so a runner running several turns at once never relies on the
-  model to keep a call on its turn. A header naming a turn this adapter
-  does not hold is refused by its check. Memory/use uses `turn` for the
-  learning subject and `source_turn` for attribution. A tool that needs a
-  turn with none open answers in words, as the brain's own tools do on
-  misuse. Responses are plain JSON rather than an event stream, which
-  the streamable-HTTP transport allows for a request that needs no
-  server-initiated messages.
+  This controller is the transport alone: the JSON-RPC envelope, the
+  bearer token, the request's id as the call's identity (brain#225) and
+  the run's `x-oneiroi-turn` header (brain#172). Which turn a call lands
+  on (kumbukumbu#41), the safe word's brake, the turn check and the run
+  are the brain's, one export each for a call and a listing
+  (`Oneiroi.Brain.mcp_call/5`, `Oneiroi.Brain.mcp_list/3`). Responses
+  are plain JSON rather than an event stream, which the streamable-HTTP
+  transport allows for a request that needs no server-initiated messages.
   """
   use OneiroiWeb, :controller
 
-  alias Oneiroi.Actor
-  alias Oneiroi.AgathosDaimon
   alias Oneiroi.AgathosDaimon.AdapterPrincipal
-  alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain
-  alias Oneiroi.Brain.SafeWord
-  alias Oneiroi.Kumbukumbu
 
   @protocol "2025-06-18"
 
@@ -68,7 +53,7 @@ defmodule OneiroiWeb.MCPController do
   # its own.
   defp dispatch("tools/call", %{"name" => name} = params, id, adapter, pinned)
        when is_binary(name),
-       do: call_tool(name, params, rpc_id(id), adapter, pinned)
+       do: Brain.mcp_call(adapter, name, params, rpc_id(id), pinned)
 
   defp dispatch(method, params, _id, adapter, pinned), do: handle(method, params, adapter, pinned)
 
@@ -87,10 +72,9 @@ defmodule OneiroiWeb.MCPController do
   defp handle("ping", _params, _adapter, _pinned), do: {:ok, %{}}
 
   defp handle("tools/list", params, adapter, pinned) do
-    named = ref(Map.get(arguments(params), "turn"))
-
-    with {:ok, tools} <- listing(adapter, named, pinned) do
-      {:ok, %{tools: tools}}
+    case Brain.mcp_list(adapter, params, pinned) do
+      {:ok, tools} -> {:ok, %{tools: tools}}
+      {:refused, message} -> {:error, -32_602, message}
     end
   end
 
@@ -99,301 +83,14 @@ defmodule OneiroiWeb.MCPController do
 
   defp handle(method, _params, _adapter, _pinned), do: {:error, -32_601, "no method " <> method}
 
-  defp coder?(%AdapterPrincipal{role: "brain", adapter: name}),
-    do: AgathosDaimon.adapter_runtime(name) != nil
-
-  defp coder?(_adapter), do: false
-
-  defp listing(%AdapterPrincipal{role: "runner"} = adapter, named, pinned) do
-    case Brain.runner_listing(adapter.resident_id, adapter.adapter, named, pinned) do
-      {:ok, tools} ->
-        {:ok, tools}
-
-      {:safe_word, label} ->
-        {:error, -32_602, SafeWord.refusal(label)}
-
-      {:error, %{kind: kind}} ->
-        {:error, -32_602, pinned_refused(kind, pinned)}
-
-      nil ->
-        {:ok, Brain.mcp_listing(%{resident_id: adapter.resident_id, surface_kind: :unclassified})}
-    end
-  end
-
-  defp listing(adapter, named, _pinned) do
-    attribution = Kumbukumbu.attribute(adapter.resident_id, adapter.adapter, named)
-    {:ok, Brain.mcp_listing(turn_of(adapter, attribution))}
-  end
-
-  # Her runner's turn (brain#155, #159, #172): the call lands on the
-  # runner turn its adapter holds, the one its run's header pins, else the
-  # one it names, else its newest, and is kept for that turn's capture as
-  # the platform's loop keeps its calls.
-  defp call_tool(
-         name,
-         params,
-         call_id,
-         %AdapterPrincipal{role: "runner"} = adapter,
-         pinned
-       ) do
-    {named, arguments} = tool_arguments(name, params)
-    encoded = encode(arguments)
-    label = dropped_label(name, encoded)
-
-    case Brain.runner_turn(adapter.resident_id, adapter.adapter, ref(named), pinned, label) do
-      {:safe_word, first} ->
-        stopped(first)
-
-      {:ok, %{turn_ref: turn_ref, session_key: key} = held} ->
-        turn = %{
-          surface_kind: Map.get(held, :surface_kind, :unclassified),
-          surface: Map.get(held, :surface),
-          model: Map.get(held, :model),
-          mode: :chat,
-          wake_refs: held.wake_refs,
-          runner_refusal: held.runner_refusal,
-          resident_id: adapter.resident_id,
-          session_key: key,
-          turn_ref: turn_ref,
-          started_at: Map.get(held, :started_at, Clock.now()),
-          resident: Actor.new(:resident, adapter.resident_id)
-        }
-
-        {output, updated} =
-          Brain.execute_tool(name, encoded, turn, uses: :record, call_id: call_id)
-
-        :ok =
-          Brain.runner_tool_called(adapter.resident_id, turn_ref, %{
-            role: :tool,
-            content: "#{name}(#{encoded}) -> #{output}",
-            sent_at: Clock.now(),
-            actor: turn.resident,
-            surface_families: Brain.surface_families(updated),
-            # The call as it reached this endpoint (brain#227), `turn`
-            # still in it, written out again from the parsed request,
-            # with the id Claude Code names it by to pair it with what
-            # the kit says was emitted.
-            call: %{
-              tool: name,
-              tool_use_id: tool_use_id(params),
-              received: received(params),
-              result: output
-            }
-          })
-
-        {:ok,
-         %{
-           content: [%{type: "text", text: output}],
-           isError: false,
-           _meta: %{"oneiroi/turn" => %{ref: turn_ref, rule: "runner"}}
-         }}
-
-      {:error, %{kind: kind}} ->
-        refused(%{resident_id: adapter.resident_id}, name, arguments, label)
-
-        {:ok, %{content: [%{type: "text", text: pinned_refused(kind, pinned)}], isError: true}}
-
-      nil ->
-        refused(%{resident_id: adapter.resident_id}, name, arguments, label)
-
-        {:ok,
-         %{
-           content: [%{type: "text", text: "No turn of yours is leased to this runner."}],
-           isError: true
-         }}
-    end
-  end
-
-  defp call_tool(
-         name,
-         params,
-         call_id,
-         %AdapterPrincipal{} = adapter,
-         _pinned
-       ) do
-    {named, arguments} = tool_arguments(name, params)
-    attribution = Kumbukumbu.attribute(adapter.resident_id, adapter.adapter, ref(named))
-    turn = turn_of(adapter, attribution)
-
-    encoded = encode(arguments)
-    label = dropped_label(name, encoded)
-
-    first =
-      if turn.coder do
-        Kumbukumbu.coder_dropped(
-          turn.resident_id,
-          turn.session_key,
-          turn.turn_ref,
-          label
-        )
-      else
-        label
-      end
-
-    if first do
-      stopped(first)
-    else
-      execute(name, encoded, Map.put(turn, :call_id, call_id), attribution, named, arguments)
-    end
-  end
-
-  # A call the brake found the safe word in is dropped, and a drop is
-  # never counted, refused included (brain#213): the exemption is the
-  # brake's own finding, so the counter still reads no arguments.
-  defp refused(_turn, _name, _arguments, label) when is_binary(label), do: :ok
-
-  defp refused(turn, name, arguments, nil),
-    do: Brain.refused_before_execute(turn, name, selector(arguments))
-
-  # Only the dispatcher's selector, and none from arguments that are not
-  # an object.
-  defp selector(%{} = arguments), do: arguments["action"]
-  defp selector(_arguments), do: nil
-
-  defp stopped(label),
-    do: {:ok, %{content: [%{type: "text", text: SafeWord.refusal(label)}], isError: true}}
-
-  defp dropped_label(name, encoded) do
-    if SafeWord.in?(encoded), do: Brain.tool_call_label(name, encoded)
-  end
-
-  defp execute(name, encoded, turn, attribution, named, arguments) do
-    action = Brain.tool_action_spec(name, encoded)
-
-    text =
-      if match?(%{needs_turn: true}, action) and turn.turn_ref == nil do
-        refused(turn, name, arguments, nil)
-        "No turn is open: report turn-start first, then call this."
-      else
-        # What the call did with retrieval's targets is recorded against
-        # the turn it landed on (`Oneiroi.Brain.Toolkit.Uses`), read off the tool's
-        # own answer before the note on where it landed is added.
-        {output, _turn} =
-          Brain.execute_tool(name, encoded, turn, uses: :record, call_id: turn.call_id)
-
-        output <>
-          fallback_note(
-            action && action.kind,
-            attribution_key(name, arguments),
-            named,
-            attribution
-          )
-      end
-
-    {:ok,
-     %{
-       content: [%{type: "text", text: text}],
-       isError: false,
-       _meta: %{
-         "oneiroi/turn" => %{ref: attribution.turn_ref, rule: Atom.to_string(attribution.rule)}
-       }
-     }}
-  end
-
-  # Scan malformed MCP strings as received, without promoting them to
-  # executable argument objects. Ordinary non-objects still supply no args.
-  # Claude Code names each MCP call by its tool-use id in the request's
-  # `_meta` (verified with Claude Code 2.1.354): the id its stream gives
-  # the same call.
-  defp tool_use_id(%{"_meta" => %{"claudecode/toolUseId" => id}}) when is_binary(id), do: id
-  defp tool_use_id(_params), do: nil
-
-  defp received(%{"arguments" => args}) when is_map(args),
-    do: Phoenix.json_library().encode!(args)
-
-  defp received(%{"arguments" => args}) when is_binary(args), do: args
-  defp received(_params), do: "{}"
-
-  defp encode(raw) when is_binary(raw), do: if(SafeWord.in?(raw), do: raw, else: "{}")
-  defp encode(args) when is_list(args), do: encode(Phoenix.json_library().encode!(args))
-  defp encode(args), do: Phoenix.json_library().encode!(args)
-
-  defp tool_arguments(_name, %{"arguments" => raw}) when is_binary(raw) or is_list(raw),
-    do: {nil, raw}
-
-  defp tool_arguments(name, params) do
-    args = params |> Map.get("arguments", %{}) |> arguments()
-    Map.pop(args, attribution_key(name, args))
-  end
-
-  defp attribution_key("memory", %{"action" => "use"}), do: "source_turn"
-  defp attribution_key(_name, _args), do: "turn"
-
   defp response(id, {:ok, result}), do: %{jsonrpc: "2.0", id: id, result: result}
 
   defp response(id, {:error, code, message}),
     do: %{jsonrpc: "2.0", id: id, error: %{code: code, message: message}}
 
-  # The turn the tool runs in, as `Kumbukumbu.attribute/3` chose it,
-  # with the resident's actor; the instant stands in for the turn's start.
-  defp turn_of(%AdapterPrincipal{resident_id: id} = adapter, attribution) do
-    coder = coder?(adapter)
-
-    %{
-      resident_id: id,
-      coder: coder,
-      surface_kind:
-        if(coder,
-          do: :runner,
-          else: Brain.normalize_surface_kind(Map.get(attribution, :surface_kind))
-        ),
-      session_key: attribution.session_key,
-      turn_ref: attribution.turn_ref,
-      coder_session: if(coder, do: sure(attribution)),
-      started_at: Clock.now(),
-      resident: Actor.new(:resident, id)
-    }
-  end
-
-  # The conversation a coder's call surely came from, for a take to bind
-  # its step there (sunna#219): the one whose open turn the call named, or
-  # the only one with a turn open; nil when the newest of several was a
-  # guess, or none is open.
-  defp sure(%{rule: :named, session_key: key}), do: key
-  defp sure(%{rule: :newest, open: 1, session_key: key}), do: key
-  defp sure(_attribution), do: nil
-
-  # The turn a run's own MCP config pinned, refused by the check that
-  # fired (brain#172): the call ran nowhere, and no other turn took it.
-  defp pinned_refused(:brain_runner_no_such_turn, ref),
-    do:
-      "Not done: the turn this run's x-oneiroi-turn header names (#{ref}) is not on the board: it ended or never was. The call ran on no other turn."
-
-  defp pinned_refused(:brain_runner_turn_stopped, ref),
-    do:
-      "Not done: the turn this run's x-oneiroi-turn header names (#{ref}) was stopped by her witness. The call ran on no other turn."
-
-  defp pinned_refused(:brain_runner_lease_lapsed, ref),
-    do:
-      "Not done: the turn this run's x-oneiroi-turn header names (#{ref}) is not leased to this runner: its lease lapsed or another runner holds it. The call ran on no other turn."
-
   # The turn a runner's run is pinned to by its own MCP config's header
   # (brain#172), nil when the call carries none.
-  defp pinned(conn), do: conn |> get_req_header("x-oneiroi-turn") |> List.first() |> ref()
-
-  defp arguments(%{} = arguments), do: arguments
-  defp arguments(_other), do: %{}
-
-  defp ref(named) when is_binary(named) and named != "", do: named
-  defp ref(_other), do: nil
-
-  # Said only when the call wrote something somewhere it did not name
-  # and there was more than one place it could have gone: the resident
-  # can see which conversation it went to, and name the turn next time.
-  # A read needs no word on it, nor a call with one open turn to go to.
-  defp fallback_note(:write, key, named, %{rule: :newest, label: label, open: open})
-       when open >= 2 do
-    where = if label, do: "the conversation in #{label}", else: "the newest open conversation"
-
-    why =
-      if ref(named),
-        do: "The turn named is not one open here",
-        else: "No turn was named"
-
-    "\n\n(#{why}, so this went to #{where}. Name this turn as `#{key}`, as your context gives it, to keep it on this conversation.)"
-  end
-
-  defp fallback_note(_kind, _key, _named, _attribution), do: ""
+  defp pinned(conn), do: conn |> get_req_header("x-oneiroi-turn") |> List.first()
 
   defp brain_adapter(conn, _opts) do
     case adapter(conn) do
