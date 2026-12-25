@@ -1,10 +1,9 @@
 ---
 paths:
   - lib/oneiroi/seshat/journal/**
-  - lib/oneiroi/seshat/scenes/**
+  - lib/oneiroi/seshat/events/journal.ex
+  - lib/oneiroi/seshat/events/scenes.ex
   - lib/oneiroi/seshat/journal.ex
-  - lib/oneiroi/seshat/projectors/journal.ex
-  - lib/oneiroi/seshat/projectors/scenes.ex
   - lib/oneiroi/seshat/store/journal.ex
   - lib/oneiroi/seshat/store/scenes.ex
   - lib/oneiroi_web/controllers/journal_controller.ex
@@ -43,6 +42,6 @@ Decided in the build:
 
 ## Depends on
 
-Boundary deps, as `lib/oneiroi/seshat/journal.ex` declares them: agathos-daimon, kumbukumbu, sima-qian, sunna, seshat, seshat/citations, seshat/library.
+Boundary deps, as `lib/oneiroi/seshat/journal.ex` declares them: agathos-daimon, kumbukumbu, sima-qian, sunna, seshat, seshat/annotations, seshat/citations, seshat/library, seshat/tables.
 
-A nested boundary inside `lib/oneiroi/seshat.ex`'s (plan 3.7); `seshat` is that parent, for its kernel: the store, events, commands and router, the kinds registry, the memory annotations and the sheet. `seshat/citations` is called here at its writes.
+A nested boundary inside `lib/oneiroi/seshat.ex`'s (plan 3.7); `seshat` is that parent, for what every subsystem shares and no one owns: the events, the commands and the store's schemas. Each `seshat/<name>` named here is called through its facade. `seshat/citations` is called here at its writes.

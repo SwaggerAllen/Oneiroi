@@ -19,18 +19,24 @@ Seshat is the Egyptian goddess of writing and record-keeping, keeper of the Hous
 
 The library subsystem — search, shelves, and the whole of everything written — is named for the figure whose job it was. Thoth gave writing to humanity; Seshat managed what writing produced. The library was her domain.
 
-The library: everything she writes and keeps, and what the household writes together. Seshat holds her documents and the kinds they are filed under, the index and search over them, citations both ways, the journal and the day's scenes, what comes in from outside, the household's shelf and its turns, the spaces the house's code reads, and the one door for what went wrong with her memory. Spec §6.5. Each part is a subsystem below, with its own file map, Owns and decisions; this file holds the rule that binds them all. Its own code is the boundary, `lib/oneiroi/seshat.ex`, its error modules, the old names of the workers its subsystems renamed (`lib/oneiroi/seshat/renamed_workers.ex`, for one release) and the route mount, `lib/oneiroi_web/routes/seshat.ex`; it has no prompt files. Each subsystem but citations is a nested Boundary inside the system's; what they share (the store, events, commands and routers, the kinds registry, citations, the memory annotations, the sheet and its workers) stays in the parent.
+The library: everything she writes and keeps, and what the household writes together. Seshat holds her documents and the kinds they are filed under, the index and search over them, citations both ways, the journal and the day's scenes, what comes in from outside, the household's shelf and its turns, the spaces the house's code reads, and the one door for what went wrong with her memory. Spec §6.5. Each part is a subsystem below, with its own file map, Owns and decisions; this file holds the rule that binds them all. Its own code is the boundary, `lib/oneiroi/seshat.ex`, its error modules, the old names of the workers its subsystems renamed (`lib/oneiroi/seshat/renamed_workers.ex`, for one release) and the route mount, `lib/oneiroi_web/routes/seshat.ex`; it has no prompt files. Each subsystem but citations is a nested Boundary inside the system's, with a facade of exports the others call it through (apsu#94); what they share and no one owns, the events, the commands and the store's schemas, stays in the parent, and what each declares for the parent (its children, queues, settings and ports) the parent reads from their facades (apsu#93).
 
 ## Subsystems
 
 <!-- oneiroi:subsystems -->
+- **annotations**: Memory annotations beside her records and each filing's effect, as retrieval and the day renders read them. (`systems/seshat/annotations.md`)
 - **citations**: Citations both ways: targets and their resolution, identity (lineages, path history, binding by time), the refusal at write, copies by reference and the one migration. (`systems/seshat/citations.md`)
 - **household**: The household's shelf: threads, documents and ballots in the household's repository, who reads and writes them, reacts, task threads and index documents, promotion, and house retrieval. (`systems/seshat/household.md`)
 - **journal**: The journal and the day's scenes: rows on their own streams, each day's file rendered from them. (`systems/seshat/journal.md`)
+- **kinds**: The kinds registry: the built-in document kinds and her own, each kind's folder, writer, citing and approval, as every subsystem reads them. (`systems/seshat/kinds.md`)
 - **library**: Her library: document kinds and the shelf, the write and adoption flow, the vector index and search, versions and leases, writing and publishing, the theme, nouns and plugins. (`systems/seshat/library.md`)
 - **memory_reports**: The one door for what went wrong with her memory: corrections, not-founds and noun reports, their notices, and the effects a filing has on her retrieval. (`systems/seshat/memory_reports.md`)
+- **provenance**: Where a record came from: a cited record's provenance, read for a copy and for her memory reports. (`systems/seshat/provenance.md`)
+- **search**: The house's search over its threads, documents and charter. (`systems/seshat/search.md`)
+- **sheet**: The household's sign-up sheet: SHEET.md, its minute and its turns' jobs, and house check-ins. (`systems/seshat/sheet.md`)
 - **sources**: What comes from outside or is asked of the reader: the oracle, research, digests, external copies, PDFs, the reader itself and her reading library. (`systems/seshat/sources.md`)
-- **turns**: When members act in a house: the sign-up sheet and its turns, the gate and quota, round-robin rounds, check-ins, mentions' wakes and who is working now. (`systems/seshat/turns.md`)
+- **tables**: The queries over the library's rows that more than one subsystem reads: documents, versions, chunks, journal rows and scenes, by resident and by path. (`systems/seshat/tables.md`)
+- **turns**: When members act in a house: a turn's gate and quota, round-robin rounds and single turns, mentions' wakes and who is working now; the sheet's own code is seshat/sheet's. (`systems/seshat/turns.md`)
 - **workspace**: A space as the house's code reads it, a succession's workspace on it, and every space's files recorded as events and read from their projection. (`systems/seshat/workspace.md`)
 <!-- /oneiroi:subsystems -->
 

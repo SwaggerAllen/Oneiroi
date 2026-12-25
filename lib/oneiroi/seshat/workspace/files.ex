@@ -25,16 +25,16 @@ defmodule Oneiroi.Seshat.Workspace.Files do
   alias Oneiroi.Apsu.PubSub
   alias Oneiroi.Repo
   alias Oneiroi.Scope
-  alias Oneiroi.Seshat.Citations.HouseIdentity
+  alias Oneiroi.Seshat.Citations
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Store.HouseCommit
   alias Oneiroi.Seshat.Store.HouseFile
   alias Oneiroi.Seshat.Store.HousePost
-  alias Oneiroi.Seshat.Workspace
   alias Oneiroi.Seshat.Workspace.FrontMatter
   alias Oneiroi.Seshat.Workspace.HouseCommits
   alias Oneiroi.Seshat.Workspace.Model
+  alias Oneiroi.Seshat.Workspace.Space
   alias Oneiroi.SimaQian.Repos
 
   @contract "CONTRACT.md"
@@ -57,7 +57,7 @@ defmodule Oneiroi.Seshat.Workspace.Files do
   # An imported space's (seshat#162) is its rows' `path => blob sha`, one
   # query and no text, the workspace kept as `model` so its files are
   # read from the rows too.
-  def view(%Workspace{repo: repo} = w) do
+  def view(%Space{repo: repo} = w) do
     if modelled?(w) do
       Process.delete(@texts)
       {:ok, %{repo: repo, files: rows_files(w), model: w}}
@@ -70,9 +70,9 @@ defmodule Oneiroi.Seshat.Workspace.Files do
   # Whether the space answers from its rows: as the request's read found
   # it when it asked (`Core.reading/3`), else asked. Only a house's or a
   # succession workspace's repository has a space.
-  def imported?(%Workspace{imported: imported}) when is_boolean(imported), do: imported
+  def imported?(%Space{imported: imported}) when is_boolean(imported), do: imported
 
-  def imported?(%Workspace{repo: {kind, _id}} = w) when kind in [:household, :workspace],
+  def imported?(%Space{repo: {kind, _id}} = w) when kind in [:household, :workspace],
     do: Model.imported?(w)
 
   def imported?(_w), do: false
@@ -83,7 +83,7 @@ defmodule Oneiroi.Seshat.Workspace.Files do
   # The space's files for a reader (seshat#166): an imported space's
   # without its `path => blob sha` map, which a read of its rows never
   # needs, read on the first `files/1` that asks; any other's `view/1`.
-  def read_view(%Workspace{repo: repo} = w) do
+  def read_view(%Space{repo: repo} = w) do
     if modelled?(w) do
       Process.delete(@texts)
       {:ok, %{repo: repo, model: w, lazy: make_ref()}}
@@ -897,7 +897,10 @@ defmodule Oneiroi.Seshat.Workspace.Files do
          parent = HouseCommits.parent(view.repo),
          {:ok, sha} = written <- Repos.write(view.repo, changes, message, by) do
       :ok = HouseCommits.record(view.repo, changes, sha, message, by, parent)
-      if is_binary(sha), do: HouseIdentity.record(view.repo, view.files, changes, sha, by)
+
+      if is_binary(sha),
+        do: Citations.house_identity_record(view.repo, view.files, changes, sha, by)
+
       announce(view.repo, changes)
       written
     end
@@ -995,7 +998,7 @@ defmodule Oneiroi.Seshat.Workspace.Files do
   # an edit's step, provisioning from inside a write's), the step runs on
   # in it: `:global.trans/2` taken again by its holder releases the lock
   # when the inner step ends, while the outer one still runs.
-  def locked(%Workspace{} = w, fun) do
+  def locked(%Space{} = w, fun) do
     held = {__MODULE__, :locked, w.id}
 
     if Process.get(held) do

@@ -443,7 +443,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
            )
 
     refute Enum.any?(
-             all_enqueued(worker: Oneiroi.Seshat.HouseholdTurnWorker),
+             all_enqueued(worker: Oneiroi.Seshat.Sheet.TurnWorker),
              &(&1.args["sheet_mention"] == c.id)
            )
 

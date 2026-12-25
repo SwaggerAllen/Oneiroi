@@ -38,6 +38,7 @@ defmodule Oneiroi.Kumbukumbu.BookmarkBleedTest do
   alias Oneiroi.Scope
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.Citations
+  alias Oneiroi.Seshat.Tables
 
   defp resident!(witness, slug, domain) do
     r = Fixtures.resident!(witness, slug)
@@ -174,7 +175,7 @@ defmodule Oneiroi.Kumbukumbu.BookmarkBleedTest do
       Seshat.write(s.id, "writing/same.md", "# The second's title\n\nOther words.", s.brain)
 
     title = fn id ->
-      Scope.resident(id, fn -> Oneiroi.Seshat.Store.document("writing/same.md").title end)
+      Scope.resident(id, fn -> Tables.document("writing/same.md").title end)
     end
 
     assert title.(lily.id) == "The first's title"

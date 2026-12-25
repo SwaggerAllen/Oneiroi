@@ -27,9 +27,9 @@ defmodule Oneiroi.Seshat.Workspace.StepThreads do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Kinds
-  alias Oneiroi.Seshat.Workspace
   alias Oneiroi.Seshat.Workspace.Core
   alias Oneiroi.Seshat.Workspace.Files
+  alias Oneiroi.Seshat.Workspace.Space
 
   @platform %{name: "Oneiroi", email: "oneiroi@records.invalid"}
   @trunk "trunk.md"
@@ -107,8 +107,8 @@ defmodule Oneiroi.Seshat.Workspace.StepThreads do
   @spec entries(String.t(), String.t()) :: [map()]
   def entries(workspace_id, step) do
     with :ok <- step_ok(step),
-         %Workspace{state: state} = w when state != "removed" <-
-           Workspace.succession(workspace_id),
+         %Space{state: state} = w when state != "removed" <-
+           Space.succession(workspace_id),
          {:ok, view} <- Files.view(w),
          {:ok, t} <- Files.load_thread(view, path(step)) do
       t.replies |> Enum.map(&shape/1) |> Enum.sort_by(& &1.seq)
@@ -236,8 +236,8 @@ defmodule Oneiroi.Seshat.Workspace.StepThreads do
 
   # Written while it is open; archived it is read as it was, removed gone.
   defp open_workspace(workspace_id) do
-    case Workspace.succession(workspace_id) do
-      %Workspace{state: "open"} = w -> {:ok, w}
+    case Space.succession(workspace_id) do
+      %Space{state: "open"} = w -> {:ok, w}
       _closed -> {:error, Error.new(:seshat_workspace_removed, :seshat_step_thread_closed)}
     end
   end

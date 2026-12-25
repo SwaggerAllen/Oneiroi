@@ -215,7 +215,7 @@ defmodule Oneiroi.Kumbukumbu.ReportEffectsTest do
   test "R6 legacy faces count only after activation", c do
     book(c)
 
-    legacy = %Seshat.MemoryReportCommands.FileMemory{
+    legacy = %Seshat.MemoryReports.Commands.FileMemory{
       id: c.id,
       actor: c.me,
       at: Clock.now(),
@@ -562,7 +562,7 @@ defmodule Oneiroi.Kumbukumbu.ReportEffectsTest do
     day = Oneiroi.Sunna.today(c.id).day
     path = "journal/#{day}.md"
 
-    legacy = %Seshat.MemoryReportCommands.FileMemory{
+    legacy = %Seshat.MemoryReports.Commands.FileMemory{
       id: c.id,
       actor: c.me,
       at: Clock.now(),
@@ -579,7 +579,7 @@ defmodule Oneiroi.Kumbukumbu.ReportEffectsTest do
 
     {:ok, _} = MemoryReportsRouter.dispatch_sited(legacy)
     [f] = Seshat.memory_filings(c.id)
-    numbered = "  - _Annotated: #{Seshat.MemoryAnnotations.line(f)}_"
+    numbered = "  - _Annotated: #{Seshat.Annotations.line(f)}_"
     old = File.read!(Path.join(c.dir, path)) <> numbered <> "\n"
 
     {:ok, _} =
@@ -590,7 +590,7 @@ defmodule Oneiroi.Kumbukumbu.ReportEffectsTest do
         SimaQian.Repos.platform()
       )
 
-    assert Seshat.MemoryAnnotations.strip(c.id, path, numbered) == ""
+    assert Seshat.Annotations.strip(c.id, path, numbered) == ""
     refute Seshat.day_passage(turn(c, "common"), path, old) =~ "Lopez"
 
     args = %{"resident_id" => c.id}
@@ -627,7 +627,7 @@ defmodule Oneiroi.Kumbukumbu.ReportEffectsTest do
     {:ok, _} = Seshat.scene_write(c.id, args, c.me)
     {:ok, _} = Seshat.classify(c.id, path, "account:" <> c.witness.id, "duet", "Private", c.me)
 
-    legacy = %Seshat.MemoryReportCommands.FileMemory{
+    legacy = %Seshat.MemoryReports.Commands.FileMemory{
       id: c.id,
       actor: c.me,
       at: Clock.now(),

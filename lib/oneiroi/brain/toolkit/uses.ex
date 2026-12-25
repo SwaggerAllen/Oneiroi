@@ -25,7 +25,7 @@ defmodule Oneiroi.Brain.Toolkit.Uses do
 
   alias Oneiroi.Brain.Toolkit.Delivery
   alias Oneiroi.Ref
-  alias Oneiroi.Seshat.Citations
+  alias Oneiroi.Seshat
 
   @type use :: %{target: String.t(), stage: String.t(), via: String.t()}
 
@@ -225,7 +225,7 @@ defmodule Oneiroi.Brain.Toolkit.Uses do
 
   defp cited(text, slug, via) do
     text
-    |> Citations.extract()
+    |> Seshat.citation_extract()
     |> Enum.filter(&((&1.slug == slug or &1.form == :house) and is_nil(&1[:malformed])))
     |> Enum.map(fn
       %{form: :house} = c ->

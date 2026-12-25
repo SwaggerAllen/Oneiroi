@@ -16,8 +16,8 @@ defmodule Oneiroi.Seshat.Turns.Writes do
   """
 
   alias Oneiroi.Seshat.Workspace
-  alias Oneiroi.Seshat.Workspace.Files
-  alias Oneiroi.Seshat.Workspace.Model
+
+  alias Oneiroi.Seshat.Workspace.Space
 
   @doc false
   # A member's posts since an instant: threads and replies, never a vote.
@@ -37,31 +37,31 @@ defmodule Oneiroi.Seshat.Turns.Writes do
   # count in no house unread, quota, beat or mention.
   # Given a view, the view's space; given the workspace, its rows when
   # imported, with no view read (the sheet's issue, which has none).
-  def writes(%Workspace{} = w) do
-    if Files.imported?(w) do
-      Model.writes(w)
+  def writes(%Space{} = w) do
+    if Workspace.files_imported?(w) do
+      Workspace.model_writes(w)
     else
-      case Files.view(w) do
+      case Workspace.files_view(w) do
         {:ok, view} -> writes(view)
         _none -> []
       end
     end
   end
 
-  def writes(%{model: w}), do: Model.writes(w)
+  def writes(%{model: w}), do: Workspace.model_writes(w)
 
   def writes(view) do
-    ids = Files.house_thread_ids(view)
-    :ok = Files.warm_threads(view, ids)
+    ids = Workspace.files_house_thread_ids(view)
+    :ok = Workspace.files_warm_threads(view, ids)
 
     threads =
       for id <- ids,
           thread = "threads/" <> id,
-          {:ok, t} <- [Files.load_thread(view, thread)],
+          {:ok, t} <- [Workspace.files_load_thread(view, thread)],
           w <- thread_writes(thread, t),
           do: w
 
-    docs = Files.documents(view)
+    docs = Workspace.files_documents(view)
 
     documents =
       for d <- docs,
@@ -102,15 +102,15 @@ defmodule Oneiroi.Seshat.Turns.Writes do
   # (seshat#128), which Work's unread counts: each trunk and reply by a
   # member. A platform line and a link line are no member's, so never
   # among them (seshat#130).
-  def work_writes(%{model: w}), do: Model.work_writes(w)
+  def work_writes(%{model: w}), do: Workspace.model_work_writes(w)
 
   def work_writes(view) do
-    ids = Files.work_thread_ids(view)
-    :ok = Files.warm_threads(view, ids)
+    ids = Workspace.files_work_thread_ids(view)
+    :ok = Workspace.files_warm_threads(view, ids)
 
     for id <- ids,
         thread = "threads/" <> id,
-        {:ok, t} <- [Files.load_thread(view, thread)],
+        {:ok, t} <- [Workspace.files_load_thread(view, thread)],
         w <- thread_writes(thread, t),
         w.at != nil and w.by_id != nil,
         do: w
@@ -119,7 +119,7 @@ defmodule Oneiroi.Seshat.Turns.Writes do
   @doc false
   # `writes/1` and `work_writes/1` of one view, `{writes, work_writes}`:
   # an imported space's posts read once for both.
-  def writes_and_work(%{model: w}), do: Model.writes_and_work(w)
+  def writes_and_work(%{model: w}), do: Workspace.model_writes_and_work(w)
 
   def writes_and_work(view), do: {writes(view), work_writes(view)}
 

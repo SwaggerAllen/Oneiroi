@@ -4,9 +4,11 @@ defmodule Oneiroi.Seshat.Citations.WorkspacePort do
   the workspace calls citations at its writes and reads, so a call back from
   citations would be the cycle Boundary and `mix xref graph --format
   cycles` reject (plan 3.7). The implementation is
-  `Oneiroi.Seshat.Workspace.CitationPort`, named as an atom and read at the call
-  (`impl/0`), the shape of `Oneiroi.Seshat.SuccessionPort`.
+  `Oneiroi.Seshat.Workspace.CitationPort`, which the Workspace facade declares in the
+  system's `ports` registry (`Citations.Ports`, apsu#93).
   """
+
+  alias Oneiroi.Seshat.Citations.Ports
 
   @doc "A house's workspace (`Workspace.house/1`)."
   @callback house(household_id :: String.t()) :: map()
@@ -22,5 +24,5 @@ defmodule Oneiroi.Seshat.Citations.WorkspacePort do
 
   @doc "The workspace's implementation."
   @spec impl() :: module()
-  def impl, do: :"Elixir.Oneiroi.Seshat.Workspace.CitationPort"
+  def impl, do: Ports.impl(__MODULE__)
 end

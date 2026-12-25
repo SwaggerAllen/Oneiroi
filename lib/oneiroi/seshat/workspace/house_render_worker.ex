@@ -7,14 +7,14 @@ defmodule Oneiroi.Seshat.Workspace.HouseRenderWorker do
   """
   use Oneiroi.Worker, queue: :seshat_household
 
-  alias Oneiroi.Seshat.Workspace
   alias Oneiroi.Seshat.Workspace.Core
+  alias Oneiroi.Seshat.Workspace.Space
 
   def run(%{"space_kind" => "household", "space_id" => id}), do: rendered(id)
 
   def run(%{"space_kind" => "workspace", "space_id" => id}) do
-    case Workspace.succession(id) do
-      %Workspace{state: "open"} = w -> rendered(w)
+    case Space.succession(id) do
+      %Space{state: "open"} = w -> rendered(w)
       _closed_or_gone -> :ok
     end
   end

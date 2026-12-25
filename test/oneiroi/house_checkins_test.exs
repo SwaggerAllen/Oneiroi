@@ -19,7 +19,7 @@ defmodule Oneiroi.HouseCheckinsTest do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.HouseholdTurnWorker
+  alias Oneiroi.Seshat.Sheet.TurnWorker
   alias Oneiroi.SimaQian
   alias Oneiroi.Sunna
 
@@ -66,20 +66,20 @@ defmodule Oneiroi.HouseCheckinsTest do
   defp tick(h) do
     :ok = Seshat.tick_house_checkins(h)
 
-    for job <- all_enqueued(worker: HouseholdTurnWorker, args: %{checkin_step: h}) do
-      assert :ok = perform_job(HouseholdTurnWorker, job.args)
+    for job <- all_enqueued(worker: TurnWorker, args: %{checkin_step: h}) do
+      assert :ok = perform_job(TurnWorker, job.args)
     end
   end
 
   defp scheduled_note(ctx, r) do
-    [job] = all_enqueued(worker: HouseholdTurnWorker, args: %{checkin_step: r.id})
-    assert :ok = perform_job(HouseholdTurnWorker, job.args)
+    [job] = all_enqueued(worker: TurnWorker, args: %{checkin_step: r.id})
+    assert :ok = perform_job(TurnWorker, job.args)
     {:ok, _, [note | _]} = Kumbukumbu.transcript({:account, ctx.household}, r.chat)
     note.content
   end
 
   defp wakes do
-    for job <- all_enqueued(worker: HouseholdTurnWorker),
+    for job <- all_enqueued(worker: TurnWorker),
         Map.has_key?(job.args, "house_wake"),
         do: job.args
   end

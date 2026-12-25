@@ -1,36 +1,31 @@
 ---
 paths:
   - lib/oneiroi/seshat/turns.ex
-  - lib/oneiroi/seshat/household/household_sheet.ex
   - lib/oneiroi/seshat/turns/sheet_turns.ex
   - lib/oneiroi/seshat/household/changes.ex
   - lib/oneiroi/seshat/turns/writes.ex
   - lib/oneiroi/seshat/turns/gate.ex
-  - lib/oneiroi/seshat/household/household_beat_worker.ex
-  - lib/oneiroi/seshat/household/household_turn_worker.ex
   - lib/oneiroi/seshat/turns/household_rounds.ex
   - lib/oneiroi/seshat/household/rounds.ex
-  - lib/oneiroi/seshat/household/house_checkins.ex
   - lib/oneiroi/seshat/turns/house_working.ex
   - lib/oneiroi/seshat/turns/wakes.ex
   - lib/oneiroi/seshat/turns/mentions.ex
-  - lib/oneiroi/seshat/household/succession_port.ex
+  - lib/oneiroi/seshat/turns/succession_port.ex
   - test/oneiroi/seshat/house_turns_gate_model_test.exs
   - test/oneiroi/seshat/house_working_test.exs
   - test/oneiroi/seshat/mentions_test.exs
   - test/oneiroi/seshat/round_robin_test.exs
   - test/oneiroi/seshat/task_thread_rounds_test.exs
-  - test/oneiroi/household_sheet_test.exs
-scope: When members act in a house: the sign-up sheet and its turns, the gate and quota, round-robin rounds, check-ins, mentions' wakes and who is working now.
+scope: When members act in a house: a turn's gate and quota, round-robin rounds and single turns, mentions' wakes and who is working now; the sheet's own code is seshat/sheet's.
 ---
 
 # seshat/turns
 
-When members act in a house: the sign-up sheet and a resident's turn on it, the gate and the post quota every household write but a vote passes, the index and change sets a turn opens with, round-robin rounds and what a succession contributes to them, house check-ins, a mention's wake, and who is working now. Its code is the sheet, gate, rounds, check-in, wake and mention modules under `lib/oneiroi/seshat/household/`; the file map lists them.
+When members act in a house: the sign-up sheet and a resident's turn on it, the gate and the post quota every household write but a vote passes, the index and change sets a turn opens with, round-robin rounds and what a succession contributes to them, house check-ins, a mention's wake, and who is working now. Its code is the gate, rounds, wake and mention modules under `lib/oneiroi/seshat/turns/` and `lib/oneiroi/seshat/household/`; the file map lists them. The sheet, its workers and house check-ins run as `seshat/sheet` (`systems/seshat/sheet.md`), under the rules here.
 
 ## #1 Owns
 
-The house's minute, on the `seshat_household_beats` queue, and its turns' wakes and expiries, on `seshat_household_turns`; a turn's window and limits and the post quota at every household write; `SHEET.md`, the sheet's record; the rounds' run on the house's write paths; house check-ins on the household's own clock; who in the house is working now.
+A turn's window and limits and the post quota at every household write; the rounds' run on the house's write paths; who in the house is working now. The sheet's minute, its turns' jobs, `SHEET.md` and house check-ins are `seshat/sheet`'s to run, under this file's decisions.
 
 ## Decisions
 
@@ -103,6 +98,6 @@ The house's minute, on the `seshat_household_beats` queue, and its turns' wakes 
 
 ## Depends on
 
-Boundary deps, as `lib/oneiroi/seshat/turns.ex` declares them: agathos-daimon, gaia, kumbukumbu, sunna, seshat, seshat/workspace.
+Boundary deps, as `lib/oneiroi/seshat/turns.ex` declares them: agathos-daimon, gaia, kumbukumbu, sunna, seshat, seshat/kinds, seshat/workspace.
 
-A nested boundary inside `lib/oneiroi/seshat.ex`'s (plan 3.7); `seshat` is that parent, for its kernel: the store, events, commands and router, the kinds registry, the memory annotations and the sheet.
+A nested boundary inside `lib/oneiroi/seshat.ex`'s (plan 3.7); `seshat` is that parent, for what every subsystem shares and no one owns: the events, the commands and the store's schemas. Each `seshat/<name>` named here is called through its facade.

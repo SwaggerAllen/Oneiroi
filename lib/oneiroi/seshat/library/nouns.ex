@@ -6,7 +6,6 @@ defmodule Oneiroi.Seshat.Library.Nouns do
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat.Citations
-  alias Oneiroi.Seshat.Citations.RecordTargets
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Library.NounBook
   alias Oneiroi.Seshat.Library.NounView
@@ -292,7 +291,7 @@ defmodule Oneiroi.Seshat.Library.Nouns do
 
   defp record(r, ref) do
     case Citations.follow(%{id: r.id, slug: r.slug}, r.slug <> ":" <> ref, write: true) do
-      {:ok, _} -> {:ok, ref, RecordTargets.metadata(r.id, ref) || %{labels: @unknown}}
+      {:ok, _} -> {:ok, ref, Citations.record_targets_metadata(r.id, ref) || %{labels: @unknown}}
       _ -> refuse("The cited source does not resolve.")
     end
   end

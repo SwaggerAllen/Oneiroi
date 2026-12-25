@@ -46,7 +46,7 @@ defmodule Oneiroi.Seshat.Turns.HouseholdRounds do
   runs the rounds (seshat#121). The rules are the same; what is the
   succession's own (who takes turns and in what order, the window,
   whether a thread takes messages, who reads it) is read through its
-  port (`Oneiroi.Seshat.SuccessionPort`, seshat#123). A succession's
+  port (`Oneiroi.Seshat.Turns.SuccessionPort`, seshat#123). A succession's
   turn wakes her main chat as a succession's wake (sunna#138), and no
   witness of the house is pushed for it.
 
@@ -69,22 +69,21 @@ defmodule Oneiroi.Seshat.Turns.HouseholdRounds do
   alias Oneiroi.Gaia.Events
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.SuccessionPort
+  alias Oneiroi.Seshat.Turns.SuccessionPort
   alias Oneiroi.Seshat.Workspace
-  alias Oneiroi.Seshat.Workspace.Core
-  alias Oneiroi.Seshat.Workspace.Files
+  alias Oneiroi.Seshat.Workspace.Space
   alias Oneiroi.Sunna
 
   # By name, as an atom: the worker calls back into this module.
-  @turn_worker :"Elixir.Oneiroi.Seshat.HouseholdTurnWorker"
+  @turn_worker :"Elixir.Oneiroi.Seshat.Sheet.TurnWorker"
   @actor Actor.new(:job, "household_rounds")
 
-  defdelegate post_line(), to: Core
+  defdelegate post_line(), to: Workspace, as: :core_post_line
 
   @doc "Whether the space talks in round-robin threads: a house by its charter, a succession's always (seshat#121)."
   def on?(household_id) do
     case succession(household_id) do
-      %Workspace{} = w -> Workspace.runs?(w, :rounds)
+      %Space{} = w -> Workspace.runs?(w, :rounds)
       nil -> Gaia.household_shape(household_id).conversation == "round_robin"
     end
   end
@@ -162,7 +161,7 @@ defmodule Oneiroi.Seshat.Turns.HouseholdRounds do
   # the succession's own through its port (seshat#123), in its order.
   defp setup(household_id, thread, starter) do
     case succession(household_id) do
-      %Workspace{} ->
+      %Space{} ->
         {port().order(household_id, thread, starter), port().window(household_id), "given"}
 
       nil ->
@@ -178,7 +177,7 @@ defmodule Oneiroi.Seshat.Turns.HouseholdRounds do
   no messages (`thread_closed`). The message itself is written first, by
   the caller.
   """
-  def direct_check(%Workspace{} = w, thread, to) do
+  def direct_check(%Space{} = w, thread, to) do
     cond do
       not Workspace.runs?(w, :direct_turns) ->
         {:error, Error.new(:seshat_direct_turns_off, :seshat_direct_turns_off)}
@@ -195,7 +194,7 @@ defmodule Oneiroi.Seshat.Turns.HouseholdRounds do
   end
 
   @doc "Issues the single turn the checks allowed (`direct_check/3`) and wakes her."
-  def direct(%Workspace{} = w, thread, to) do
+  def direct(%Space{} = w, thread, to) do
     with {:ok, events} <- Gaia.issue_direct_turn(w.id, thread, to, port().window(w.id), @actor) do
       wake_issued(w.id, events)
       {:ok, events}
@@ -207,16 +206,16 @@ defmodule Oneiroi.Seshat.Turns.HouseholdRounds do
   house's always; a succession's while its port says the thread takes
   messages, refused by name (`thread_closed`) after.
   """
-  def writable(%Workspace{kind: :succession} = w, thread) do
+  def writable(%Space{kind: :succession} = w, thread) do
     if port().open?(w.id, thread),
       do: :ok,
       else: {:error, Error.new(:seshat_thread_closed, :seshat_rounds_thread_closed)}
   end
 
-  def writable(%Workspace{}, _thread), do: :ok
+  def writable(%Space{}, _thread), do: :ok
 
   @doc "Whom a message in the thread may be sent to (seshat#124): [] where the space runs no single turns."
-  def recipients(%Workspace{} = w, thread) do
+  def recipients(%Space{} = w, thread) do
     if Workspace.runs?(w, :direct_turns), do: port().recipients(w.id, thread), else: []
   end
 
@@ -265,7 +264,7 @@ defmodule Oneiroi.Seshat.Turns.HouseholdRounds do
   @doc "The space's residents a turn may go to: the house's every resident member with an agreement in force; a succession's by its port (seshat#123)."
   def residents(household_id) do
     case succession(household_id) do
-      %Workspace{} ->
+      %Space{} ->
         port().order(household_id, "", nil)
 
       nil ->
@@ -424,7 +423,7 @@ defmodule Oneiroi.Seshat.Turns.HouseholdRounds do
 
     for kind <- kinds,
         %{kind: "witness", id: account_id} <- Gaia.household_members(household_id),
-        Core.deliver?(household_id, account_id),
+        Workspace.core_deliver?(household_id, account_id),
         Map.get(Gaia.household_pushes(household_id, account_id), kind, true),
         do: Gaia.notify(account_id)
   end
@@ -545,7 +544,7 @@ defmodule Oneiroi.Seshat.Turns.HouseholdRounds do
     opts = Keyword.put(opts, :answer_by, turn.expires_at)
 
     case succession(household_id) do
-      %Workspace{audience: audience} ->
+      %Space{audience: audience} ->
         Sunna.wake_for_succession(turn.resident_id, note, audience, @actor, wake_id, opts)
 
       nil ->
@@ -567,8 +566,8 @@ defmodule Oneiroi.Seshat.Turns.HouseholdRounds do
   # words, the thread's title, its post and its newest reply, never the
   # note's; none when the thread cannot be read.
   defp round_recall(household_id, turn) do
-    with {:ok, view} <- Core.read_view(household_id),
-         {:ok, t} <- Files.load_thread(view, turn.thread) do
+    with {:ok, view} <- Workspace.core_read_view(household_id),
+         {:ok, t} <- Workspace.files_load_thread(view, turn.thread) do
       newest = t.replies |> List.last() |> then(&(&1 && &1.body))
 
       [t.trunk.meta["title"], t.trunk.body, newest]
@@ -934,7 +933,7 @@ defmodule Oneiroi.Seshat.Turns.HouseholdRounds do
   @doc "A turn's note: the thread, the round, the window, and the three ways to spend or leave it."
   def note(household_id, turn) do
     case succession(household_id) do
-      %Workspace{} -> succession_note(household_id, turn)
+      %Space{} -> succession_note(household_id, turn)
       nil -> house_note(household_id, turn)
     end
   end
@@ -1068,7 +1067,7 @@ defmodule Oneiroi.Seshat.Turns.HouseholdRounds do
 
   # Her witness's clear is the house's alone (gaia#78): a succession
   # workspace's line names only her own completed wake.
-  defp suspended_until(%Workspace{}), do: "a wake of hers completes"
+  defp suspended_until(%Space{}), do: "a wake of hers completes"
   defp suspended_until(nil), do: "a wake of hers completes or her witness clears it"
 
   # A turn she holds while opted out was granted by a mention (gaia#60):

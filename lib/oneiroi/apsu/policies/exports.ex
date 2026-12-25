@@ -110,8 +110,8 @@ defmodule Oneiroi.Apsu.Policies.Exports do
     end)
   end
 
-  # A mass export, `{Namespace, []}`, is a literal tuple with no line of
-  # its own: its line is its namespace's.
+  # A mass export, `{Events, []}`, is a bare two-tuple with no line of its
+  # own: its line is its alias's, so a reason above it can excuse it.
   defp entry_line({{:__aliases__, _meta, _parts} = name, _opts}), do: Source.line(name)
   defp entry_line(node), do: Source.line(node)
 

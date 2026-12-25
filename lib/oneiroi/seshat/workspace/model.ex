@@ -31,8 +31,8 @@ defmodule Oneiroi.Seshat.Workspace.Model do
   alias Oneiroi.Seshat.Store.HouseReactsRev
   alias Oneiroi.Seshat.Store.HouseSpace
   alias Oneiroi.Seshat.Store.HouseThread
-  alias Oneiroi.Seshat.Workspace
   alias Oneiroi.Seshat.Workspace.FrontMatter
+  alias Oneiroi.Seshat.Workspace.Space
 
   @trunk "trunk.md"
   @reacts "reacts.md"
@@ -93,9 +93,9 @@ defmodule Oneiroi.Seshat.Workspace.Model do
   # ---- the space ----
 
   @doc "The space a workspace's rows are keyed by: the house's by its household, a succession's by its workspace (seshat#114), each as its repository is."
-  @spec space(Workspace.t()) :: space()
-  def space(%Workspace{kind: :household, id: id}), do: {"household", id}
-  def space(%Workspace{kind: :succession, id: id}), do: {"workspace", id}
+  @spec space(Space.t()) :: space()
+  def space(%Space{kind: :household, id: id}), do: {"household", id}
+  def space(%Space{kind: :succession, id: id}), do: {"workspace", id}
 
   # ---- the reads (frozen, C0) ----
 
@@ -120,7 +120,7 @@ defmodule Oneiroi.Seshat.Workspace.Model do
   end
 
   @doc "Whether the space's import has folded (seshat#163); until then it is read the old way."
-  @spec imported?(Workspace.t()) :: boolean()
+  @spec imported?(Space.t()) :: boolean()
   def imported?(w) do
     {kind, id} = space(w)
 
@@ -134,7 +134,7 @@ defmodule Oneiroi.Seshat.Workspace.Model do
   end
 
   @doc "The space's head as the model has it: `{:ok, %{sha, seq}}`, or `{:ok, nil}` when it holds none."
-  @spec head(Workspace.t()) :: {:ok, %{sha: String.t(), seq: non_neg_integer()} | nil}
+  @spec head(Space.t()) :: {:ok, %{sha: String.t(), seq: non_neg_integer()} | nil}
   def head(w) do
     {kind, id} = space(w)
 
@@ -157,7 +157,7 @@ defmodule Oneiroi.Seshat.Workspace.Model do
   commit the model knows matches, else `:unknown` (none, more than one, or
   not a sha); the caller then reads Gitea (seshat#164).
   """
-  @spec commit_seq(Workspace.t(), String.t()) :: {:ok, non_neg_integer()} | :unknown
+  @spec commit_seq(Space.t(), String.t()) :: {:ok, non_neg_integer()} | :unknown
   def commit_seq(w, sha) when is_binary(sha) do
     if Regex.match?(~r/\A[0-9a-f]{7,40}\z/, sha), do: seq_of(w, sha), else: :unknown
   end
@@ -192,7 +192,7 @@ defmodule Oneiroi.Seshat.Workspace.Model do
   by path. Each is `Files.thread_summary/3`'s map without the ballot (the
   caller's, from Gaia) and with `posters`, every poster's id.
   """
-  @spec threads(Workspace.t(), :house | :work | :all) :: [thread_row()]
+  @spec threads(Space.t(), :house | :work | :all) :: [thread_row()]
   def threads(w, which) when which in [:house, :work, :all] do
     {kind, id} = space(w)
     query = from(t in HouseThread, where: t.space_kind == ^kind and t.space_id == ^id)
@@ -234,7 +234,7 @@ defmodule Oneiroi.Seshat.Workspace.Model do
   the posts written at or before it, since a thread only grows. A thread
   with no trunk (then) is `Files.no_thread/1`'s refusal.
   """
-  @spec thread(Workspace.t(), String.t(), keyword()) ::
+  @spec thread(Space.t(), String.t(), keyword()) ::
           {:ok, %{trunk: post(), replies: [post()]}} | {:error, Error.t()}
   def thread(w, thread, opts \\ []) do
     {kind, id} = space(w)
@@ -276,7 +276,7 @@ defmodule Oneiroi.Seshat.Workspace.Model do
   nil, else as it stood at that commit (the revision with the greatest
   `seq` at or before it). Nil when there was none.
   """
-  @spec reacts_text(Workspace.t(), String.t(), non_neg_integer() | nil) :: String.t() | nil
+  @spec reacts_text(Space.t(), String.t(), non_neg_integer() | nil) :: String.t() | nil
   def reacts_text(w, thread, nil), do: file(w, Path.join(thread, @reacts))
 
   def reacts_text(w, thread, at_seq) when is_integer(at_seq) do
@@ -302,7 +302,7 @@ defmodule Oneiroi.Seshat.Workspace.Model do
   by, by_id, posted_at, edited_by, edited_by_id, edited_at, source, mode,
   terms, unpromoted_at`, read off its front matter. No bodies.
   """
-  @spec documents(Workspace.t()) :: [map()]
+  @spec documents(Space.t()) :: [map()]
   def documents(w) do
     {kind, id} = space(w)
     order = Kinds.household() |> Enum.map(& &1.kind) |> Enum.with_index() |> Map.new()
@@ -337,7 +337,7 @@ defmodule Oneiroi.Seshat.Workspace.Model do
     }
 
   @doc "A file's whole text at the head, a post's or any other's; nil when the head has no such file."
-  @spec file(Workspace.t(), String.t()) :: String.t() | nil
+  @spec file(Space.t(), String.t()) :: String.t() | nil
   def file(w, path) do
     {kind, id} = space(w)
 
@@ -362,7 +362,7 @@ defmodule Oneiroi.Seshat.Workspace.Model do
   written by a later commit, or gone. A pinned read of a file so changed
   reads Gitea for that one file (seshat#164).
   """
-  @spec file_changed_since?(Workspace.t(), String.t(), non_neg_integer()) :: boolean()
+  @spec file_changed_since?(Space.t(), String.t(), non_neg_integer()) :: boolean()
   def file_changed_since?(w, path, seq) when is_integer(seq) do
     {kind, id} = space(w)
 
@@ -386,7 +386,7 @@ defmodule Oneiroi.Seshat.Workspace.Model do
   end
 
   @doc "The threads on a document (seshat#83), `Files.discussed/2`'s rows: `path, title, replies, thread_kind, task`, by path."
-  @spec discussed(Workspace.t(), String.t()) :: [map()]
+  @spec discussed(Space.t(), String.t()) :: [map()]
   def discussed(w, doc_path) do
     {kind, id} = space(w)
 
@@ -413,7 +413,7 @@ defmodule Oneiroi.Seshat.Workspace.Model do
   posting and its last edit, those with an instant. A task's threads are
   never among them (seshat#128). No bodies.
   """
-  @spec writes(Workspace.t()) :: [write()]
+  @spec writes(Space.t()) :: [write()]
   def writes(w) do
     {kind, id} = space(w)
     house_writes(kind, id, posts_in(kind, id, ["house"]))
@@ -423,7 +423,7 @@ defmodule Oneiroi.Seshat.Workspace.Model do
   `writes/1` and `work_writes/1` together, `{writes, work_writes}`: the
   posts of both read at once.
   """
-  @spec writes_and_work(Workspace.t()) :: {[write()], [write()]}
+  @spec writes_and_work(Space.t()) :: {[write()], [write()]}
   def writes_and_work(w) do
     {kind, id} = space(w)
 
@@ -465,7 +465,7 @@ defmodule Oneiroi.Seshat.Workspace.Model do
   (seshat#128), `Writes.work_writes/1`'s rows: each trunk and reply with a
   member and an instant. No bodies.
   """
-  @spec work_writes(Workspace.t()) :: [write()]
+  @spec work_writes(Space.t()) :: [write()]
   def work_writes(w) do
     {kind, id} = space(w)
 
@@ -569,7 +569,7 @@ defmodule Oneiroi.Seshat.Workspace.Model do
   `reacts.md` is never among them (seshat#161). Unscored and
   unfiltered: matching stays the caller's.
   """
-  @spec search_rows(Workspace.t(), String.t()) :: [search_row()]
+  @spec search_rows(Space.t(), String.t()) :: [search_row()]
   def search_rows(w, scope) do
     in? = &(scope in ["everything", &1])
 
@@ -642,7 +642,7 @@ defmodule Oneiroi.Seshat.Workspace.Model do
         do: %{type: "charter", path: path, title: title, at: nil, text: text, by_ids: []}
   end
 
-  defp charter(%Workspace{kind: :succession}),
+  defp charter(%Space{kind: :succession}),
     do: [{@workspace_md, "The succession's workspace"}]
 
   defp charter(_house),

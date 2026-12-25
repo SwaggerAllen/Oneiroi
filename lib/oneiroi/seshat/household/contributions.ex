@@ -10,8 +10,7 @@ defmodule Oneiroi.Seshat.Household.Contributions do
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.HouseIndexWorker
   alias Oneiroi.Seshat.Household.Units
-  alias Oneiroi.Seshat.Workspace.Core
-  alias Oneiroi.Seshat.Workspace.Files
+  alias Oneiroi.Seshat.Workspace
 
   def write(actor, %{"domains" => domains} = attrs, opts, fun) when is_list(domains) do
     if Keyword.get(opts, :space, :house) == :house do
@@ -24,10 +23,10 @@ defmodule Oneiroi.Seshat.Household.Contributions do
   def write(_, _, _, fun), do: fun.()
 
   defp contribute(actor, attrs, opts, fun, domains) do
-    with {:ok, w} <- Core.participate(actor),
+    with {:ok, w} <- Workspace.core_participate(actor),
          :ok <- declared(w, domains),
-         {:ok, _} <- Core.provision_for_write(w) do
-      Files.locked(w, fn _ -> classify(fun.(), actor, attrs, opts) end)
+         {:ok, _} <- Workspace.core_provision_for_write(w) do
+      Workspace.files_locked(w, fn _ -> classify(fun.(), actor, attrs, opts) end)
     end
   end
 

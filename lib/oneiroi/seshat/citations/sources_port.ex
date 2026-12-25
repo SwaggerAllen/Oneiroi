@@ -4,9 +4,11 @@ defmodule Oneiroi.Seshat.Citations.SourcesPort do
   the sources calls citations at its writes and reads, so a call back from
   citations would be the cycle Boundary and `mix xref graph --format
   cycles` reject (plan 3.7). The implementation is
-  `Oneiroi.Seshat.Sources.CitationPort`, named as an atom and read at the call
-  (`impl/0`), the shape of `Oneiroi.Seshat.SuccessionPort`.
+  `Oneiroi.Seshat.Sources.CitationPort`, which the Sources facade declares in the
+  system's `ports` registry (`Citations.Ports`, apsu#93).
   """
+
+  alias Oneiroi.Seshat.Citations.Ports
 
   @doc "The outside source a `web/` or `doc/` citation names, or nil (`Sources.ExternalCopy.by_citation/3`)."
   @callback by_citation(resident_id :: String.t(), kind :: String.t(), ref :: String.t()) ::
@@ -30,5 +32,5 @@ defmodule Oneiroi.Seshat.Citations.SourcesPort do
 
   @doc "The sources' implementation."
   @spec impl() :: module()
-  def impl, do: :"Elixir.Oneiroi.Seshat.Sources.CitationPort"
+  def impl, do: Ports.impl(__MODULE__)
 end

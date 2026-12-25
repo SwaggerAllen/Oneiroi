@@ -19,6 +19,7 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Traversal
   alias Oneiroi.Seshat
+  alias Oneiroi.Seshat.Annotations.Effect
   alias Oneiroi.Seshat.MemoryReports
   alias Oneiroi.Seshat.MemoryReports.MemoryReportCheck
   alias Oneiroi.Seshat.MemoryReports.MemoryReportLedger
@@ -164,7 +165,7 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
       "day" => "2026-10-26"
     }
 
-    command = %Seshat.MemoryReportCommands.FileMemory{
+    command = %Seshat.MemoryReports.Commands.FileMemory{
       id: ctx.id,
       actor: ctx.lily,
       at: Clock.now(),
@@ -259,7 +260,7 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
         _,
         %{
           execution_context: %{
-            command: %Seshat.MemoryReportCommands.MoveMemoryEffect{id: id} = command
+            command: %Seshat.MemoryReports.Commands.MoveMemoryEffect{id: id} = command
           }
         },
         {id, owner}
@@ -410,7 +411,7 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
       assert Enum.sort(Enum.map(effect.domains, & &1["domain"])) == ~w(duet recovery)
 
       for room <- [[], [hd(effect.domains)], [List.last(effect.domains)]] do
-        refute Seshat.Effect.visible?(%{"domains" => effect.domains}, room)
+        refute Effect.visible?(%{"domains" => effect.domains}, room)
       end
     end
   end

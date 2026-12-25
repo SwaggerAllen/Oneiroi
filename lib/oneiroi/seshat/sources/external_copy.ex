@@ -10,6 +10,7 @@ defmodule Oneiroi.Seshat.Sources.ExternalCopy do
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Store
+  alias Oneiroi.Seshat.Tables
   alias Oneiroi.SimaQian
   alias Oneiroi.SimaQian.Repos
 
@@ -17,7 +18,7 @@ defmodule Oneiroi.Seshat.Sources.ExternalCopy do
   def by_citation(resident_id, kind, ref) when kind in ["web", "doc"] do
     key = ref |> String.split("#") |> hd()
 
-    case Scope.resident(resident_id, fn -> Store.external_by_key(key) end) do
+    case Scope.resident(resident_id, fn -> Tables.external_by_key(key) end) do
       %{kind: ^kind} = row -> row
       _other -> nil
     end

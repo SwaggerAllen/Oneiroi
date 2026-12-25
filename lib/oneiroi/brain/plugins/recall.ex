@@ -17,9 +17,6 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall.Candidate
   alias Oneiroi.Ref
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.Library.Documents
-  alias Oneiroi.Seshat.Library.Index
-  alias Oneiroi.Seshat.Library.NounBook
 
   @common [%{"kind" => "common_room"}]
   @no_house %{house: nil, candidates: [], status: :ready, lookup: %{}}
@@ -302,8 +299,8 @@ defmodule Oneiroi.Brain.Plugins.Recall do
           words: words,
           vector: vector,
           base: nil,
-          prepared: fn _docs -> {Seshat.Citations.strip(words), []} end,
-          list: {Seshat.Citations.strip(words), []},
+          prepared: fn _docs -> {Seshat.citation_strip(words), []} end,
+          list: {Seshat.citation_strip(words), []},
           read: %{passages: :read, degraded: true},
           batch: batch[:number]
         }
@@ -494,7 +491,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     %{
       house: house(turn, slug, audience),
       documents: documents(id, files),
-      book: NounBook.load_at(id, files)
+      book: Seshat.noun_book_at(id, files)
     }
   end
 
@@ -526,7 +523,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
       |> Enum.reject(&(&1.citation in carried))
 
     {docs, alternatives} =
-      NounBook.ambient(id, audience, room, Seshat.annotation_room(turn), held.book)
+      Seshat.noun_book_ambient(id, audience, room, Seshat.annotation_room(turn), held.book)
 
     {records, extra} = chunked(rows, docs, alternatives, slug, carried)
 
@@ -602,7 +599,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
       journal(id, @far, locked) ++
         scenes(id, @far) ++
         positions(id) ++
-        letters(id, locked) ++ nouns(NounBook.embeddable(id), "")
+        letters(id, locked) ++ nouns(Seshat.noun_book_embeddable(id), "")
 
     for r <- rows,
         Kumbukumbu.common_recall_embeddable?(r.labels),
@@ -656,7 +653,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
           Config.fetch!(:kumbukumbu, :index_considered)
         )
 
-      {Seshat.Citations.strip(words), connect(rows, ctx.slug, routes, base, ctx.id)}
+      {Seshat.citation_strip(words), connect(rows, ctx.slug, routes, base, ctx.id)}
     end
   end
 
@@ -695,7 +692,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
 
     nearest =
       (house ++
-         passages ++ Index.admitted_chunks(ctx.id, vector, docs, limit) ++ records)
+         passages ++ Seshat.admitted_chunks(ctx.id, vector, docs, limit) ++ records)
       |> Enum.filter(&is_number(&1.distance))
       |> Enum.sort_by(&{&1.distance, &1.chunk, &1.target})
       |> Enum.take(limit)
@@ -838,7 +835,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
 
   defp authored_row(row, admitted, slug) do
     links =
-      for c <- Seshat.Citations.extract(row.source || row.excerpt),
+      for c <- Seshat.citation_extract(row.source || row.excerpt),
           c.slug == slug,
           is_nil(c[:malformed]),
           name = Toolkit.uses_target(c.kind, Ref.anchored(c)),
@@ -1004,7 +1001,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
           else: @common
 
       ref = d.path |> String.replace_prefix(d.kind <> "/", "") |> String.replace_suffix(".md", "")
-      row = candidate(d.kind, ref, words, labels, Documents.hash(words))
+      row = candidate(d.kind, ref, words, labels, Seshat.document_hash(words))
       %{row | lineage: d.lineage, path: d.path}
     end
   end
@@ -1053,7 +1050,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
             "#{key}/#{ref}",
             words,
             labels[ref],
-            Documents.hash(words)
+            Seshat.document_hash(words)
           )
 
         {pair, %{row | corrections: notes}}
@@ -1076,7 +1073,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   end
 
   defp citations(text, %{slug: slug, id: id} = ctx) do
-    for c <- Seshat.Citations.extract(text),
+    for c <- Seshat.citation_extract(text),
         c.slug == slug or c.form == :house,
         is_nil(c[:malformed]),
         target = resolved(ctx, id, slug, c),

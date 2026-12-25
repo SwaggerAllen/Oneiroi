@@ -25,7 +25,6 @@ defmodule Oneiroi.Brain.Bookmarks.NightPasses do
   alias Oneiroi.Ethos
   alias Oneiroi.Nisaba.Prompt
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.Library.NounView
   alias Oneiroi.Xenia
 
   @doc "The note for turn `n` of `pass` on `day`, or `:skip` when the day gives it nothing."
@@ -47,7 +46,7 @@ defmodule Oneiroi.Brain.Bookmarks.NightPasses do
            people: people_lines(names, rows),
            journal: journal_lines(entries, day),
            seeds: planted_lines(resident_id, day),
-           days: NounView.growth_days(),
+           days: Seshat.noun_growth_days(),
            turns: Config.fetch!(:sunna, :people_turns)
          })}
     end

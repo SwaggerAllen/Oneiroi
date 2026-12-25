@@ -80,11 +80,11 @@ defmodule Oneiroi.TenantRowsTest do
            origin: "resident",
            registered_at: c.at
          }
-       end, fn _c -> Seshat.Store.document("notes/1.md") end},
+       end, fn _c -> Seshat.Tables.document("notes/1.md") end},
       {"seshat_journal_entry", Seshat.Store.JournalEntry,
        fn r, i, c ->
          %{resident_id: r, day: "2026-12-01", number: i, kind: "entry", text: "words", at: c.at}
-       end, fn c -> Seshat.Store.journal_entries_since(DateTime.add(c.at, -60)) end},
+       end, fn c -> Seshat.Tables.journal_entries_since(DateTime.add(c.at, -60)) end},
       {"sunna_firing", Sunna.Store.Firing,
        fn r, i, c ->
          %{resident_id: r, key: "k#{i}", day: "2026-12-01", outcome: "fired", at: c.at}

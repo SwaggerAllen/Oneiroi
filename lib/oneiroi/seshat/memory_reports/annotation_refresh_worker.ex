@@ -19,9 +19,10 @@ defmodule Oneiroi.Seshat.MemoryReports.AnnotationRefreshWorker do
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Repo
   alias Oneiroi.Scope
+  alias Oneiroi.Seshat.Journal
   alias Oneiroi.Seshat.Journal.Journals
   alias Oneiroi.Seshat.Journal.Scenes
-  alias Oneiroi.Seshat.Library.Index
+  alias Oneiroi.Seshat.Library
   alias Oneiroi.Seshat.Store.IndexRun
   alias Oneiroi.Seshat.Store.MemoryFiling
 
@@ -35,7 +36,8 @@ defmodule Oneiroi.Seshat.MemoryReports.AnnotationRefreshWorker do
       :ok
     else
       with :ok <- render(id, days),
-           {:ok, _} <- Index.run(id, @actor, refresh: &selected?(&1, days), run_id: @run_id) do
+           {:ok, _} <-
+             Library.index_run(id, @actor, refresh: &selected?(&1, days), run_id: @run_id) do
         :ok
       end
     end
@@ -85,7 +87,7 @@ defmodule Oneiroi.Seshat.MemoryReports.AnnotationRefreshWorker do
   end
 
   defp selected?(path, days) do
-    case Journals.day_of(path) do
+    case Journal.journals_day_of(path) do
       {:ok, day} -> "journal/#{day}" in days
       :error -> Path.rootname(path) in days
     end

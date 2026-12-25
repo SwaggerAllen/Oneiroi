@@ -13,9 +13,8 @@ defmodule Oneiroi.Seshat.Household.Edits do
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Documents
   alias Oneiroi.Seshat.Kinds
-  alias Oneiroi.Seshat.Turns.Gate
-  alias Oneiroi.Seshat.Workspace.Core
-  alias Oneiroi.Seshat.Workspace.Files
+  alias Oneiroi.Seshat.Turns
+  alias Oneiroi.Seshat.Workspace
 
   # The front matter in the order a person reads it: who and when first.
   @meta_order ~w(title by by_kind by_id posted_at owner_id mode source edited_by edited_by_id edited_at)
@@ -23,8 +22,8 @@ defmodule Oneiroi.Seshat.Household.Edits do
   @doc "Only the resident's current mirrors in the receiving household."
   def recall_mirrors(%Actor{kind: :resident} = actor, house) do
     result =
-      Core.reading(actor, fn w ->
-        with true <- w.id == house, {:ok, view} <- Files.read_view(w) do
+      Workspace.core_reading(actor, fn w ->
+        with true <- w.id == house, {:ok, view} <- Workspace.files_read_view(w) do
           mirrors(view)
         end
       end)
@@ -33,25 +32,26 @@ defmodule Oneiroi.Seshat.Household.Edits do
   end
 
   defp mirrors(view) do
-    for %{mode: "mirror", unpromoted_at: nil, kind: "shared"} = doc <- Files.documents(view),
+    for %{mode: "mirror", unpromoted_at: nil, kind: "shared"} = doc <-
+          Workspace.files_documents(view),
         is_binary(doc.source),
         do: {doc.path, doc.source}
   end
 
   @doc false
   def shared_from(%Actor{kind: :resident, id: id} = actor, path) do
-    with {:ok, w} <- Core.participate(actor),
+    with {:ok, w} <- Workspace.core_participate(actor),
          {:ok, r} <- AgathosDaimon.fetch(id),
-         {:ok, view} <- Files.view(w) do
+         {:ok, view} <- Workspace.files_view(w) do
       prefix = "#{r.slug}:#{path}@"
 
-      for d <- Files.documents(view),
+      for d <- Workspace.files_documents(view),
           source = d.source,
           is_binary(source) and String.starts_with?(source, prefix),
           do: %{
             path: d.path,
             at: String.replace_prefix(source, prefix, ""),
-            discussed: Files.discussed(view, d.path)
+            discussed: Workspace.files_discussed(view, d.path)
           }
     else
       _none -> []
@@ -77,13 +77,13 @@ defmodule Oneiroi.Seshat.Household.Edits do
     cite = Keyword.get(opts, :cite, &uncited/3)
     attrs = Map.new(attrs, fn {k, v} -> {to_string(k), v} end)
 
-    with {:ok, w} <- Core.participate(actor),
-         :ok <- Core.may_post(actor, w),
-         {:ok, path} <- Files.household_path(name),
+    with {:ok, w} <- Workspace.core_participate(actor),
+         :ok <- Workspace.core_may_post(actor, w),
+         {:ok, path} <- Workspace.files_household_path(name),
          false <- Kinds.container?(Kinds.kind_of(path)),
          :ok <- not_rendered(path),
-         {:ok, _view} <- Core.provision_for_write(w) do
-      Files.locked(w, fn view ->
+         {:ok, _view} <- Workspace.core_provision_for_write(w) do
+      Workspace.files_locked(w, fn view ->
         write_edit(actor, w, view, path, {attrs, cite}, Keyword.get(opts, :turn_ref))
       end)
     else
@@ -111,9 +111,9 @@ defmodule Oneiroi.Seshat.Household.Edits do
     do: meta |> Map.drop(~w(source source_render source_digest)) |> Map.merge(Map.new(source))
 
   defp write_edit(actor, w, view, path, {attrs, cite}, ref) do
-    with text when is_binary(text) <- Files.file(view, path) || Documents.absent(path),
-         {meta, body} = Files.frontmatter(text),
-         before = Files.doc_commit(view, path),
+    with text when is_binary(text) <- Workspace.files_file(view, path) || Documents.absent(path),
+         {meta, body} = Workspace.files_frontmatter(text),
+         before = Workspace.files_doc_commit(view, path),
          share = sharing_of(meta),
          :ok <- may_edit(actor, share, path),
          {:ok, mode} <- new_mode(actor, share, attrs["mode"]),
@@ -124,31 +124,34 @@ defmodule Oneiroi.Seshat.Household.Edits do
          # by reference is its source's words untransformed (seshat#177).
          cite = if(source == [], do: cite, else: &uncited/3),
          {:ok, %{text: words, rewrites: rewrites}} <- cite.(actor, words, previous: body),
-         :ok <- Files.worded(words, false),
+         :ok <- Workspace.files_worded(words, false),
          :ok <-
-           Gate.document_gate(actor, w, view, path, %{
+           Turns.gate_document_gate(actor, w, view, path, %{
              kind: "edit",
              words: %{content: words},
-             base: Map.get(Files.files(view), path),
+             base: Map.get(Workspace.files_files(view), path),
              ref: ref
            }),
-         by = Core.author(w, actor),
+         by = Workspace.core_author(w, actor),
          meta =
            meta
            |> Map.merge(%{
              "mode" => mode,
              "edited_by" => by.name,
              "edited_by_id" => actor.id,
-             "edited_at" => Files.iso(Clock.now())
+             "edited_at" => Workspace.files_iso(Clock.now())
            })
            |> copied_from(source)
            |> Map.delete("written_in")
-           |> Map.merge(Map.new(Files.optional("written_in", ref)))
+           |> Map.merge(Map.new(Workspace.files_optional("written_in", ref)))
            |> Map.put_new("owner_id", share.owner_id),
          {:ok, commit} <-
-           Files.commit(
+           Workspace.files_commit(
              view,
-             [{:put, path, Files.render(ordered(meta), words), Map.get(Files.files(view), path)}],
+             [
+               {:put, path, Workspace.files_render(ordered(meta), words),
+                Map.get(Workspace.files_files(view), path)}
+             ],
              "Edit: #{path}",
              by
            ) do

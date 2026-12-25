@@ -13,8 +13,7 @@ defmodule Oneiroi.Seshat.Library.PluginFiles do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Library.Documents
-  alias Oneiroi.Seshat.Store
-
+  alias Oneiroi.Seshat.Tables
   @doc "The digest of a set of files: SHA-256 over each path and its words, in path order."
   @spec digest(%{String.t() => String.t()}) :: String.t()
   def digest(files) do
@@ -89,7 +88,7 @@ defmodule Oneiroi.Seshat.Library.PluginFiles do
     prefix = "plugins/#{key}/"
 
     resident_id
-    |> then(&Scope.resident(&1, fn -> Store.documents() end))
+    |> then(&Scope.resident(&1, fn -> Tables.documents() end))
     |> Enum.map(& &1.path)
     |> Enum.filter(&String.starts_with?(&1, prefix))
   end

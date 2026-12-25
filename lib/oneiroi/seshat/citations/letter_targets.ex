@@ -27,9 +27,8 @@ defmodule Oneiroi.Seshat.Citations.LetterTargets do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Seshat.Annotations
   alias Oneiroi.Seshat.Citations.Followed
-  alias Oneiroi.Seshat.Effect
-  alias Oneiroi.Seshat.MemoryAnnotations
 
   @doc "A letter or a letter to her next self of `r`'s, followed by her (`:own`) or her witness (`:witness`)."
   def own(reader, r, %{kind: "letter"} = c, opts, how) do
@@ -155,7 +154,7 @@ defmodule Oneiroi.Seshat.Citations.LetterTargets do
   end
 
   defp visible?(f, room, id, letter) do
-    effect = Effect.of(f)
+    effect = Annotations.effect_of(f)
 
     if effect["legacy"] do
       Kumbukumbu.letter_labels(id, letter)
@@ -163,13 +162,13 @@ defmodule Oneiroi.Seshat.Citations.LetterTargets do
         is_nil(label["domain"]) or Map.take(label, ~w(domain person)) in room
       end)
     else
-      Effect.visible?(effect, room)
+      Annotations.effect_visible?(effect, room)
     end
   end
 
   defp whole(r, c, letter, opts) do
     notes =
-      case MemoryAnnotations.for_room(
+      case Annotations.for_room(
              r.id,
              "letter/#{letter.number}",
              Keyword.get(opts, :annotation_room, []),

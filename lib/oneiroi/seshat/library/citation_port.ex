@@ -2,7 +2,7 @@ defmodule Oneiroi.Seshat.Library.CitationPort do
   @moduledoc "The library's side of citations' port (`Oneiroi.Seshat.Citations.LibraryPort`, plan 3.7)."
   @behaviour Oneiroi.Seshat.Citations.LibraryPort
 
-  alias Oneiroi.Seshat.Library
+  alias Oneiroi.Seshat.Library.Aggregate
   alias Oneiroi.Seshat.Library.Documents
   alias Oneiroi.Seshat.Library.NounBook
   alias Oneiroi.Seshat.Library.Published
@@ -15,7 +15,7 @@ defmodule Oneiroi.Seshat.Library.CitationPort do
 
   @impl true
   def state(resident_id),
-    do: Commanded.aggregate_state(Oneiroi.Commanded, Library, "library-" <> resident_id)
+    do: Commanded.aggregate_state(Oneiroi.Commanded, Aggregate, "library-" <> resident_id)
 
   @impl true
   def write_all(resident_id, entries, actor, message),

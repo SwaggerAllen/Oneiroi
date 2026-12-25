@@ -59,13 +59,13 @@ defmodule Oneiroi.Apsu.Policies.ExportsTest do
     assert length(problems) == 2
   end
 
-  test "a mass export takes its escape on its namespace's line", ctx do
+  test "a mass export takes its reason from the line above, as a module export does", ctx do
     lib(ctx.dir, """
     defmodule Oneiroi.X do
       use Boundary,
         deps: [],
         exports: [
-          # oneiroi:allow unwrapped_export event structs other systems match
+          # oneiroi:allow unwrapped_export event structs a sibling matches
           {Events, []},
           {Commands, []}
         ]

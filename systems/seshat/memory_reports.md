@@ -2,7 +2,7 @@
 paths:
   - lib/oneiroi/seshat/memory_reports/**
   - lib/oneiroi/seshat/memory_reports.ex
-  - lib/oneiroi/seshat/projectors/memory_reports.ex
+  - lib/oneiroi/seshat/events/memory_reports.ex
   - lib/oneiroi/seshat/store/memory_reports.ex
   - lib/oneiroi_web/controllers/memory_report_controller.ex
   - lib/oneiroi_web/controllers/memory_report_json.ex
@@ -63,7 +63,7 @@ The memory reports stream, `memory-reports-<resident_id>`; her filings, proposal
   - *His corrections.* A correction of his to her noun document is not a proposal under seshat#137: it is refused, naming that she records it as an observation citing what he said (kumbukumbu#211).
   - *What stands.* seshat#134's two kinds stand for every subject that is not a noun; seshat#138's refusal of a domain given as a correction's reason stands.
 
-  Built in PR #354 by `Oneiroi.Seshat.MemoryReports` and `Oneiroi.Seshat.Effect`, tested in `test/oneiroi/seshat/nouns_test.exs`.
+  Built in PR #354 by `Oneiroi.Seshat.MemoryReports` and `Oneiroi.Seshat.Annotations.Effect`, tested in `test/oneiroi/seshat/nouns_test.exs`.
 
 - **seshat#185 A filing takes its family's effect on her own retrieval, and says what it is in the preview and the answer.** (It bears on seshat#134's *Inert*, seshat#140's last sentence, seshat#141's *retrieval does not read it* and gaia#67's *Read as data*.)
   - (Built in PR #375. `MemoryReports` previews the effect that `Effect` assigns at filing. Tested by `test/oneiroi/seshat/memory_reports_test.exs`.)
@@ -122,6 +122,6 @@ The memory reports stream, `memory-reports-<resident_id>`; her filings, proposal
 
 ## Depends on
 
-Boundary deps, as `lib/oneiroi/seshat/memory_reports.ex` declares them: agathos-daimon, gaia, kumbukumbu, nisaba, seshat, seshat/journal, seshat/library.
+Boundary deps, as `lib/oneiroi/seshat/memory_reports.ex` declares them: agathos-daimon, gaia, kumbukumbu, nisaba, seshat, seshat/annotations, seshat/journal, seshat/kinds, seshat/library, seshat/provenance.
 
-A nested boundary inside `lib/oneiroi/seshat.ex`'s (plan 3.7); `seshat` is that parent, for its kernel: the store, events, commands and router, the kinds registry, the memory annotations and the sheet.
+A nested boundary inside `lib/oneiroi/seshat.ex`'s (plan 3.7); `seshat` is that parent, for what every subsystem shares and no one owns: the events, the commands and the store's schemas. Each `seshat/<name>` named here is called through its facade.

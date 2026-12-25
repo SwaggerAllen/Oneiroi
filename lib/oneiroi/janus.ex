@@ -43,7 +43,7 @@ defmodule Oneiroi.Janus do
       BrainPort
     ]
 
-  @behaviour Oneiroi.Seshat.SuccessionPort
+  @behaviour Oneiroi.Seshat.Turns.SuccessionPort
 
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Preparation
@@ -900,27 +900,27 @@ defmodule Oneiroi.Janus do
 
   # ---- the house's rounds on her workspace's threads (seshat#123) ----
 
-  @impl Oneiroi.Seshat.SuccessionPort
+  @impl Oneiroi.Seshat.Turns.SuccessionPort
   @doc "Who takes turns on a step's thread of her workspace, in order (janus#126, seshat#123)."
   defexport(order(workspace_id, thread, author),
     do: Workspace.thread_order(workspace_id, thread, author)
   )
 
-  @impl Oneiroi.Seshat.SuccessionPort
+  @impl Oneiroi.Seshat.Turns.SuccessionPort
   @doc "Whom a message on a step's thread may be sent to (janus#126, seshat#124)."
   defexport(recipients(workspace_id, thread),
     do: Workspace.thread_recipients(workspace_id, thread)
   )
 
-  @impl Oneiroi.Seshat.SuccessionPort
+  @impl Oneiroi.Seshat.Turns.SuccessionPort
   @doc "Whether a thread of her workspace takes messages (janus#140)."
   defexport(open?(workspace_id, thread), do: Workspace.thread_open?(workspace_id, thread))
 
-  @impl Oneiroi.Seshat.SuccessionPort
+  @impl Oneiroi.Seshat.Turns.SuccessionPort
   @doc "How long a turn on a step's thread is hers, in seconds (janus#126)."
   defexport(window(workspace_id), do: Workspace.thread_window(workspace_id))
 
-  @impl Oneiroi.Seshat.SuccessionPort
+  @impl Oneiroi.Seshat.Turns.SuccessionPort
   @doc "Who reads a step's thread, in her note (janus#120, #126)."
   defexport(note(workspace_id, thread, resident_id),
     do: Workspace.thread_note(workspace_id, thread, resident_id)

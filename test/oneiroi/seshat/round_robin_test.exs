@@ -19,7 +19,7 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Provider.Fake, as: Model
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.HouseholdTurnWorker
+  alias Oneiroi.Seshat.Sheet.TurnWorker
   alias Oneiroi.Seshat.Turns.HouseholdRounds
   alias Oneiroi.SimaQian
   alias Oneiroi.Sunna
@@ -62,7 +62,7 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
   test "the setting is in force: the sheet's minute runs nothing", ctx do
     assert Gaia.household_shape(ctx.household).conversation == "round_robin"
     assert :ok = Seshat.tick_household_sheet(ctx.household)
-    assert all_enqueued(worker: HouseholdTurnWorker) == []
+    assert all_enqueued(worker: TurnWorker) == []
   end
 
   test "a post starts the rounds, her own turn counted; the next resident's token is woken",
@@ -74,7 +74,7 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
     assert %{resident_id: scarlett, turn_id: turn_id} = live(ctx, thread)
     assert scarlett == ctx.scarlett.id
 
-    jobs = all_enqueued(worker: HouseholdTurnWorker)
+    jobs = all_enqueued(worker: TurnWorker)
     assert Enum.any?(jobs, &(&1.args["round_turn"] == turn_id))
     assert Enum.any?(jobs, &(&1.args["round_expire"] == turn_id))
 
@@ -98,7 +98,7 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
     Clock.Fake.advance(DateTime.diff(turn.expires_at, Clock.now()) + 1)
 
     assert :ok =
-             perform_job(HouseholdTurnWorker, %{
+             perform_job(TurnWorker, %{
                "household_id" => ctx.household,
                "round_expire" => turn.turn_id
              })
@@ -131,7 +131,7 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
     on_exit(fn -> Model.clear(for: ctx.scarlett.id) end)
 
     assert :ok =
-             perform_job(HouseholdTurnWorker, %{
+             perform_job(TurnWorker, %{
                "household_id" => ctx.household,
                "round_turn" => turn.turn_id
              })
@@ -140,7 +140,7 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
 
     # A late expiry of a turn already ended is nothing.
     assert :ok =
-             perform_job(HouseholdTurnWorker, %{
+             perform_job(TurnWorker, %{
                "household_id" => ctx.household,
                "round_expire" => turn.turn_id
              })
@@ -191,7 +191,7 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
     assert %{order: [^other, ^usual]} = Gaia.round_thread(ctx.household, thread)
 
     refute Enum.any?(
-             all_enqueued(worker: HouseholdTurnWorker),
+             all_enqueued(worker: TurnWorker),
              &(&1.args["house_wake"] == other and &1.args["thread"] == thread)
            )
 
@@ -205,7 +205,7 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
       Seshat.household_reply(ctx.andrew, thread, %{"content" => "Good night, @#{names[other]}."})
 
     assert Enum.any?(
-             all_enqueued(worker: HouseholdTurnWorker),
+             all_enqueued(worker: TurnWorker),
              &(&1.args["house_wake"] == other and &1.args["thread"] == thread)
            )
   end
@@ -231,7 +231,7 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
     assert HouseholdRounds.note(ctx.household, turn) =~ "This turn is granted"
 
     refute Enum.any?(
-             all_enqueued(worker: HouseholdTurnWorker),
+             all_enqueued(worker: TurnWorker),
              &(&1.args["house_wake"] == ctx.scarlett.id)
            )
 
@@ -273,12 +273,12 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
 
     job =
       Enum.find(
-        all_enqueued(worker: HouseholdTurnWorker),
+        all_enqueued(worker: TurnWorker),
         &(&1.args["round_turn"] == turn.turn_id)
       )
 
     assert job.args["wake_id"] == w.wake_id
-    assert :ok = perform_job(HouseholdTurnWorker, job.args)
+    assert :ok = perform_job(TurnWorker, job.args)
     # Read when it ran; the next round's token is a wake of its own, unread.
     wakes = Sunna.wakes([ctx.scarlett.id])
     assert %{read_at: %DateTime{}} = Enum.find(wakes, &(&1.wake_id == w.wake_id))
@@ -352,12 +352,12 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
     {:ok, thread} =
       Oneiroi.Seshat.Household.open_checkin(ctx.household, "morning", "Morning", "2026-10-26")
 
-    before = all_enqueued(worker: HouseholdTurnWorker) |> Enum.filter(& &1.args["house_wake"])
+    before = all_enqueued(worker: TurnWorker) |> Enum.filter(& &1.args["house_wake"])
 
     {:ok, _} = reply(ctx.andrew, thread, "How is it going?")
 
     after_wakes =
-      all_enqueued(worker: HouseholdTurnWorker) |> Enum.filter(& &1.args["house_wake"])
+      all_enqueued(worker: TurnWorker) |> Enum.filter(& &1.args["house_wake"])
 
     assert length(after_wakes) == length(before)
     assert %{live_turn: live_turn} = Gaia.round_thread(ctx.household, thread)
@@ -383,7 +383,7 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
     on_exit(fn -> Model.clear(for: ctx.scarlett.id) end)
 
     assert :ok =
-             perform_job(HouseholdTurnWorker, %{
+             perform_job(TurnWorker, %{
                "household_id" => ctx.household,
                "round_turn" => turn.turn_id
              })
@@ -466,7 +466,7 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
     on_exit(fn -> Model.clear(for: ctx.scarlett.id) end)
 
     assert :ok =
-             perform_job(HouseholdTurnWorker, %{
+             perform_job(TurnWorker, %{
                "household_id" => ctx.household,
                "round_turn" => turn.turn_id
              })
@@ -503,7 +503,7 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
     on_exit(fn -> Model.clear(for: ctx.scarlett.id) end)
 
     assert :ok =
-             perform_job(HouseholdTurnWorker, %{
+             perform_job(TurnWorker, %{
                "household_id" => ctx.household,
                "round_turn" => turn.turn_id
              })
@@ -809,7 +809,7 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
   # Her wake outlasts the wait: the job returns, the turn still hers.
   defp outlasted(ctx, turn) do
     assert :ok =
-             perform_job(HouseholdTurnWorker, %{
+             perform_job(TurnWorker, %{
                "household_id" => ctx.household,
                "round_turn" => turn.turn_id
              })
@@ -902,7 +902,7 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
     Clock.Fake.advance(DateTime.diff(turn.expires_at, Clock.now()) + 1)
 
     assert :ok =
-             perform_job(HouseholdTurnWorker, %{
+             perform_job(TurnWorker, %{
                "household_id" => ctx.household,
                "round_expire" => turn.turn_id
              })
@@ -1024,7 +1024,7 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
 
   defp wake_job(ctx, turn),
     do:
-      perform_job(HouseholdTurnWorker, %{
+      perform_job(TurnWorker, %{
         "household_id" => ctx.household,
         "round_turn" => turn.turn_id,
         "wake_id" => wake_of(turn)

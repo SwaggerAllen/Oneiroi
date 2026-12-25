@@ -28,7 +28,7 @@ defmodule Oneiroi.Seshat.Library.Published do
   alias Oneiroi.Seshat.Commands
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Kinds
-  alias Oneiroi.Seshat.Router
+  alias Oneiroi.Seshat.Library.Router
   alias Oneiroi.SimaQian.Repos
 
   @file_name "PUBLISHED.md"

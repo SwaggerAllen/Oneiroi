@@ -12,13 +12,12 @@ defmodule Oneiroi.Seshat.Citations.RecordTargets do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Ref
   alias Oneiroi.Scope
-  alias Oneiroi.Seshat.Citations
   alias Oneiroi.Seshat.Citations.HouseholdPort
   alias Oneiroi.Seshat.Citations.LibraryPort
   alias Oneiroi.Seshat.Citations.PathHistory
+  alias Oneiroi.Seshat.Citations.Service
   alias Oneiroi.Seshat.Kinds
-  alias Oneiroi.Seshat.Store
-
+  alias Oneiroi.Seshat.Tables
   defp library, do: LibraryPort.impl()
   defp household, do: HouseholdPort.impl()
 
@@ -113,8 +112,8 @@ defmodule Oneiroi.Seshat.Citations.RecordTargets do
     parsed = for t <- targets, key = record_key(t), into: %{}, do: {t, key}
     wanted = fn kind -> for {_, {^kind, k}} <- parsed, uniq: true, do: k end
 
-    journal = Scope.resident(id, fn -> Store.journal_entries_at(id, wanted.("journal")) end)
-    scenes = Scope.resident(id, fn -> Store.scenes_at(id, wanted.("scenes")) end)
+    journal = Scope.resident(id, fn -> Tables.journal_entries_at(id, wanted.("journal")) end)
+    scenes = Scope.resident(id, fn -> Tables.scenes_at(id, wanted.("scenes")) end)
     letters = Kumbukumbu.letters_numbered(id, wanted.("letter"))
     letters = Kumbukumbu.with_derived(id, "letter", letters, & &1.number)
     own = Kumbukumbu.letters_labels(id, letters)
@@ -415,7 +414,7 @@ defmodule Oneiroi.Seshat.Citations.RecordTargets do
   end
 
   defp document_metadata(id, path) do
-    current = Scope.resident(id, fn -> Store.document(path) end)
+    current = Scope.resident(id, fn -> Tables.document(path) end)
     doc = current || moved(id, path)
 
     if doc do
@@ -434,7 +433,7 @@ defmodule Oneiroi.Seshat.Citations.RecordTargets do
   defp moved(id, path) do
     with %{lineage: lineage} <- List.last(PathHistory.intervals(id, path)),
          {:held, current} <- PathHistory.now(id, lineage) do
-      Scope.resident(id, fn -> Store.document(current) end)
+      Scope.resident(id, fn -> Tables.document(current) end)
     else
       _ -> nil
     end
@@ -444,8 +443,8 @@ defmodule Oneiroi.Seshat.Citations.RecordTargets do
   defp document_labels(%{class_domain: nil, class_person: nil}), do: [%{"kind" => "common_room"}]
   defp document_labels(doc), do: [%{"person" => doc.class_person, "domain" => doc.class_domain}]
 
-  defp day_rows("journal", day), do: Store.journal_entries(day)
-  defp day_rows("scenes", day), do: Store.scenes(day)
+  defp day_rows("journal", day), do: Tables.journal_entries(day)
+  defp day_rows("scenes", day), do: Tables.scenes(day)
 
   defp row_labels(id, "scenes", s),
     do: Kumbukumbu.common_recall_scene_labels(id, [s])[{s.from_turn, s.to_turn}]
@@ -505,14 +504,14 @@ defmodule Oneiroi.Seshat.Citations.RecordTargets do
   @doc "`:ok` when the row exists for the resident, `:absent` when it does not."
   @spec exists(String.t(), String.t(), String.t()) :: :ok | :absent
   def exists(resident_id, "document", path) do
-    case Scope.resident(resident_id, fn -> Store.document(path) end) do
+    case Scope.resident(resident_id, fn -> Tables.document(path) end) do
       %{missing_at: nil} -> :ok
       _absent -> :absent
     end
   end
 
   def exists(resident_id, "journal", ref) do
-    entries = fn day -> Scope.resident(resident_id, fn -> Store.journal_entries(day) end) end
+    entries = fn day -> Scope.resident(resident_id, fn -> Tables.journal_entries(day) end) end
 
     case String.split(ref, "/") do
       [day] ->
@@ -532,6 +531,6 @@ defmodule Oneiroi.Seshat.Citations.RecordTargets do
   end
 
   def exists(resident_id, kind, id) do
-    if Citations.resolves?(resident_id, kind, id), do: :ok, else: :absent
+    if Service.resolves?(resident_id, kind, id), do: :ok, else: :absent
   end
 end
