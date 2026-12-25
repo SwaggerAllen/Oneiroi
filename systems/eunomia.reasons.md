@@ -95,6 +95,7 @@ Spec §6.4: "the weekly audit reads at most 150 conclusions"; F15:
 §3.2: "flags approved or deleted from Honcho". The deletion happens
 before the flag closes so a flag never reads approved over a
 conclusion Honcho still holds.
+Text until PR #99999.
 
 ## #23
 Spec §6.4 as amended (P12): "a limit or criterion is committed to the

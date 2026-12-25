@@ -1,9 +1,26 @@
 # proteus: reasons
 
+## #3
+Spec §6.9, which carries the reason.
+Text until PR #99999.
+
+## #4
+Spec §6.9, which carries the reason.
+Text until PR #99999.
+
+## #5
+Spec §6.9, which carries the reason.
+Text until PR #99999.
+
+## #6
+What the bridge was built as first and what was to follow it.
+Text until PR #99999.
+
 ## #8
 Conventions §9: every external sits behind a behaviour with a fake
 that ships with the port, registered in `externals/0` with a kill
 switch; spec §2.2: workspace filtering on every bridge query.
+Text until PR #99999.
 
 ## #9
 Conventions §9: "a hand-written fixture is a claim about the real
@@ -22,32 +39,39 @@ unread is a client that believes it set something; `tokens` was one.
 The deployed commit is not in this repository (Render builds `main`
 by hand), so nothing here can notice a redeploy; the record names the
 commit and the step that re-reads it.
+Text until PR #99999.
 
 ## #10
 Spec §6.9: "tested against Honcho's own DDL from the pinned image." A
 DDL the test has not read is a guess about the schema, which CLAUDE.md
 in the orchestration repository records failing once already.
+Text until PR #99999.
 
 ## #11
 Conventions §10 and §12; sunna#11 for the roster read.
+Text until PR #99999.
 
 ## #12
 Spec §6.9: "one workspace per resident; peers witness-<id> and
 resident-<id>"; "custom instructions name the two peers and are
 rendered per resident."
+Text until PR #99999.
 
 ## #13
 Spec §5: "capture at the end of the turn"; conventions §8: an external
 failure is retryable and never the turn's. The once-a-turn read before
 the send is the night's lesson (eunomia#18) arriving at a second port.
+Text until PR #99999.
 
 ## #14
 Spec §6.9: "the card comes from git, always: set after a soul commit,
 re-pinned by the weekly audit if a dream moved it."
+Text until PR #99999.
 
 ## #15
 Spec §5: "then Honcho's context, then the compaction summary and the
 live transcript"; F12: every injection recorded with its reason.
+Text until PR #99999.
 
 ## #16
 The author, 10-31: "put honcho in the blueprint." A minted admin key
@@ -57,6 +81,7 @@ how the PR #13 preview failed on APSU's keys. Minting from the secret
 Render generated means nothing about Honcho is typed but its provider
 key. The token was checked outside this codebase: computed with Python's
 hmac and decoded by PyJWT, the library Honcho verifies with.
+Text until PR #99999.
 
 ## #17
 The author, 10-31: "Can honcho be on our existing database?" and "the
@@ -76,6 +101,7 @@ active_queue_sessions" on the live poller. And Render's private address
 did not follow the port the server opened. Both are fixed by making the
 two sides agree by construction rather than by trusting the platform's
 report.
+Text until PR #99999.
 
 ## #18
 The author, 11-01: "All raw text should be in the repo unless there's a
@@ -87,6 +113,7 @@ Whole or not at all because a partial read written as the export would
 say Honcho had forgotten what it had not. `port` is a parameter only so
 the HTTP boundary's test can read through `Honcho.HTTP` while the suite's
 setting stays the in-memory Honcho.
+Text until PR #99999.
 
 ## #19
 Every sync of the resident's first live day failed (29 `SyncFailed`,
@@ -103,6 +130,7 @@ failure on our side and a success on its. On demand rather than on a
 schedule: the smallest thing that recovers what was lost; a Honcho
 that fails again leaves `rejected:` rows the `sync_failures` check
 already counts.
+Text until PR #99999.
 
 ## #20
 Every job Honcho did is now done by something the resident owns and can
