@@ -105,4 +105,4 @@ The house's minute, on the `seshat_household_beats` queue, and its turns' wakes 
 
 Boundary deps, as `lib/oneiroi/seshat/turns.ex` declares them: agathos-daimon, gaia, kumbukumbu, sunna, seshat, seshat/workspace.
 
-A nested boundary inside `lib/oneiroi/seshat.ex`'s (plan 3.7); `seshat` is that parent, for its kernel: the store, events, commands and router, the kinds registry, citations, the memory annotations and the sheet.
+A nested boundary inside `lib/oneiroi/seshat.ex`'s (plan 3.7); `seshat` is that parent, for its kernel: the store, events, commands and router, the kinds registry, the memory annotations and the sheet.

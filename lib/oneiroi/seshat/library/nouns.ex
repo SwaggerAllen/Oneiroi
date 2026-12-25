@@ -6,10 +6,10 @@ defmodule Oneiroi.Seshat.Library.Nouns do
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat.Citations
+  alias Oneiroi.Seshat.Citations.RecordTargets
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Library.NounBook
   alias Oneiroi.Seshat.Library.NounView
-  alias Oneiroi.Seshat.RecordTargets
 
   @kinds ~w(person place group project idea other)
   @common [%{"kind" => "common_room"}]

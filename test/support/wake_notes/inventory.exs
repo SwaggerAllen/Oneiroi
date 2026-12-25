@@ -683,45 +683,45 @@ defmodule Oneiroi.WakeNotes.Inventory do
       ),
 
       # oneiroi/seshat/library/citation_migration.ex
-      forwards("lib/oneiroi/seshat/library/citation_migration.ex", "ask/1", @carries),
-      note("lib/oneiroi/seshat/library/citation_migration.ex", "asking/1"),
+      forwards("lib/oneiroi/seshat/citations/citation_migration.ex", "ask/1", @carries),
+      note("lib/oneiroi/seshat/citations/citation_migration.ex", "asking/1"),
 
-      # oneiroi/seshat/library/copy_source.ex
+      # oneiroi/seshat/citations/copy_source.ex
       other(
-        "lib/oneiroi/seshat/library/copy_source.ex",
+        "lib/oneiroi/seshat/citations/copy_source.ex",
         "@unrendered",
         "record kinds, not words"
       ),
 
       # oneiroi/seshat/library/correspondence_targets.ex
       other(
-        "lib/oneiroi/seshat/library/correspondence_targets.ex",
+        "lib/oneiroi/seshat/citations/correspondence_targets.ex",
         "own/5",
         "a record kind, not words"
       ),
       other(
-        "lib/oneiroi/seshat/library/correspondence_targets.ex",
+        "lib/oneiroi/seshat/citations/correspondence_targets.ex",
         "draft/2",
         "a record kind in a citation, not words"
       ),
 
       # oneiroi/seshat/library/reasons.ex
       other(
-        "lib/oneiroi/seshat/library/reasons.ex",
+        "lib/oneiroi/seshat/citations/reasons.ex",
         "unnamed_words/2",
         "a library refusal (#251)"
       ),
 
       # oneiroi/seshat/library/reply_targets.ex
       other(
-        "lib/oneiroi/seshat/library/reply_targets.ex",
+        "lib/oneiroi/seshat/citations/reply_targets.ex",
         "render/5",
         "a citation target read through the library, a tool answer (#251)"
       ),
 
-      # oneiroi/seshat/library/resolution.ex
+      # oneiroi/seshat/citations/resolution.ex
       other(
-        "lib/oneiroi/seshat/library/resolution.ex",
+        "lib/oneiroi/seshat/citations/resolution.ex",
         "@correspondence",
         "record kinds, not words"
       ),

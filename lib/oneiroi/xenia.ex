@@ -14,7 +14,7 @@ defmodule Oneiroi.Xenia do
 
   # The correspondence port (xenia#25): a cited message or drafted reply
   # read for the library's follow.
-  @behaviour Oneiroi.Seshat.Correspondence
+  @behaviour Oneiroi.Seshat.Citations.Correspondence
 
   use Boundary,
     top_level?: true,
@@ -184,12 +184,12 @@ defmodule Oneiroi.Xenia do
   defexport(message(resident_id, number), do: Inbox.message(resident_id, number))
 
   @doc "A cited message by number, received or blocked, or nil (the correspondence port, xenia#25)."
-  @impl Oneiroi.Seshat.Correspondence
+  @impl Oneiroi.Seshat.Citations.Correspondence
   @spec cited_message(String.t(), pos_integer()) :: map() | nil
   defexport(cited_message(resident_id, number), do: Inbox.message(resident_id, number))
 
   @doc "A cited drafted reply by number, or nil (the correspondence port, xenia#25)."
-  @impl Oneiroi.Seshat.Correspondence
+  @impl Oneiroi.Seshat.Citations.Correspondence
   @spec cited_reply_draft(String.t(), pos_integer()) :: map() | nil
   defexport(cited_reply_draft(resident_id, number),
     do: resident_id |> Inbox.replies(nil) |> Enum.find(&(&1.number == number))

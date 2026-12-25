@@ -11,6 +11,7 @@ defmodule Oneiroi.Seshat.Sources do
       Oneiroi.AgathosDaimon,
       Oneiroi.Kumbukumbu,
       Oneiroi.Seshat,
+      Oneiroi.Seshat.Citations,
       Oneiroi.Seshat.Library,
       Oneiroi.SimaQian
     ],

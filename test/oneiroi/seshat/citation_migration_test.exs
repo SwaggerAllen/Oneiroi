@@ -18,11 +18,11 @@ defmodule Oneiroi.Seshat.CitationMigrationTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.AtWrite
-  alias Oneiroi.Seshat.CitationMigration
-  alias Oneiroi.Seshat.IdentityRebuild
-  alias Oneiroi.Seshat.RebuildMark
-  alias Oneiroi.Seshat.RewriteMaps
+  alias Oneiroi.Seshat.Citations.AtWrite
+  alias Oneiroi.Seshat.Citations.CitationMigration
+  alias Oneiroi.Seshat.Citations.IdentityRebuild
+  alias Oneiroi.Seshat.Citations.RebuildMark
+  alias Oneiroi.Seshat.Citations.RewriteMaps
   alias Oneiroi.SimaQian
 
   setup do

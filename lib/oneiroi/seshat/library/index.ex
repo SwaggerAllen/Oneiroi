@@ -25,14 +25,14 @@ defmodule Oneiroi.Seshat.Library.Index do
   alias Oneiroi.Kumbukumbu.Retrieval.Paragraphs
   alias Oneiroi.Nisaba
   alias Oneiroi.Scope
-  alias Oneiroi.Seshat.Binding
   alias Oneiroi.Seshat.Citations
+  alias Oneiroi.Seshat.Citations.Binding
+  alias Oneiroi.Seshat.Citations.IdentityRebuild
+  alias Oneiroi.Seshat.Citations.Occurrences
+  alias Oneiroi.Seshat.Citations.RebuildMark
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.IdentityRebuild
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.MemoryAnnotations
-  alias Oneiroi.Seshat.Occurrences
-  alias Oneiroi.Seshat.RebuildMark
   alias Oneiroi.Seshat.Store
   alias Oneiroi.Seshat.Store.IndexRun
   alias Oneiroi.SimaQian.Repos

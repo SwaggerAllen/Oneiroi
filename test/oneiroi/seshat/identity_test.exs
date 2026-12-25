@@ -14,8 +14,8 @@ defmodule Oneiroi.Seshat.IdentityTest do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Fixtures
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.Lineages
-  alias Oneiroi.Seshat.PathHistory
+  alias Oneiroi.Seshat.Citations.Lineages
+  alias Oneiroi.Seshat.Citations.PathHistory
   alias Oneiroi.SimaQian
 
   setup do

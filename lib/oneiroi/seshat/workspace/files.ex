@@ -25,8 +25,8 @@ defmodule Oneiroi.Seshat.Workspace.Files do
   alias Oneiroi.Apsu.PubSub
   alias Oneiroi.Repo
   alias Oneiroi.Scope
+  alias Oneiroi.Seshat.Citations.HouseIdentity
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.HouseIdentity
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Store.HouseCommit
   alias Oneiroi.Seshat.Store.HouseFile

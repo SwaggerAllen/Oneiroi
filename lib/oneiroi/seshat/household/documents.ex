@@ -403,7 +403,7 @@ defmodule Oneiroi.Seshat.Household.Documents do
   # edition; her own front matter stays behind.
   # A book and her reading of it stay hers (seshat#98).
   # Every citation form seshat#177 opens is resolved before the house is
-  # reached, by the one resolver (`Oneiroi.Seshat.CopySource`, at the boundary), and
+  # reached, by the one resolver (`Oneiroi.Seshat.Citations.CopySource`, at the boundary), and
   # comes here as `copied`: its words and its provenance lines.
   def words_from(_actor, %{"copied" => %{text: text, front: front}}), do: {:ok, text, front}
 

@@ -21,9 +21,9 @@ defmodule Oneiroi.Seshat.CitableTargetsTest do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.AtWrite
-  alias Oneiroi.Seshat.MigrationMark
-  alias Oneiroi.Seshat.RebuildMark
+  alias Oneiroi.Seshat.Citations.AtWrite
+  alias Oneiroi.Seshat.Citations.MigrationMark
+  alias Oneiroi.Seshat.Citations.RebuildMark
   alias Oneiroi.SimaQian
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.QueueReads

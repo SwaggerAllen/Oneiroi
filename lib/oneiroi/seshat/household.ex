@@ -80,6 +80,7 @@ defmodule Oneiroi.Seshat.Household do
       Oneiroi.Kumbukumbu,
       Oneiroi.Nisaba,
       Oneiroi.Seshat,
+      Oneiroi.Seshat.Citations,
       Oneiroi.Seshat.Library,
       Oneiroi.Seshat.Turns,
       Oneiroi.Seshat.Workspace,

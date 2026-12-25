@@ -14,7 +14,7 @@ defmodule Oneiroi.WakeNotes.Fixtures do
   alias Oneiroi.Janus.Steps
   alias Oneiroi.Kvasir.Attestation
   alias Oneiroi.Kvasir.Door
-  alias Oneiroi.Seshat.CitationMigration
+  alias Oneiroi.Seshat.Citations.CitationMigration
   alias Oneiroi.Seshat.HouseCheckins
   alias Oneiroi.Seshat.Household
   alias Oneiroi.Seshat.Household.Changes
@@ -142,7 +142,7 @@ defmodule Oneiroi.WakeNotes.Fixtures do
   def render("lib/oneiroi/seshat/sources/digests.ex", _ctx),
     do: [Digests.compiled_words("feeds/digests/2.md", 3)]
 
-  def render("lib/oneiroi/seshat/library/citation_migration.ex", _ctx) do
+  def render("lib/oneiroi/seshat/citations/citation_migration.ex", _ctx) do
     plan = %{
       entries: [%{old: "writing/a", new: "lily:writing/a", file: "notes.md", line: 3}],
       report: [%{string: "a/b", file: "notes.md", why: "unresolved"}]

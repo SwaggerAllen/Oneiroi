@@ -1,0 +1,33 @@
+defmodule Oneiroi.Seshat.Citations.LibraryPort do
+  @moduledoc """
+  What citations read of the library: her published documents, the noun book, the aggregate's state and the migration's one write. A port rather than a call:
+  the library calls citations at its writes and reads, so a call back from
+  citations would be the cycle Boundary and `mix xref graph --format
+  cycles` reject (plan 3.7). The implementation is
+  `Oneiroi.Seshat.Library.CitationPort`, named as an atom and read at the call
+  (`impl/0`), the shape of `Oneiroi.Seshat.SuccessionPort`.
+  """
+
+  @doc "Her published documents (`Library.Published.all/1`)."
+  @callback published(resident_id :: String.t()) :: [map()]
+
+  @doc "The noun book as a reader sees it (`Library.NounBook.read/3`)."
+  @callback noun_book(resident_id :: String.t(), reader :: term(), room :: term()) ::
+              {list(), term()}
+
+  @doc "Her library aggregate's state, read from its stream."
+  @callback state(resident_id :: String.t()) :: map()
+
+  @doc "Writes many documents in one commit (`Library.Documents.write_all/4`)."
+  @callback write_all(
+              resident_id :: String.t(),
+              entries :: [map()],
+              actor :: Oneiroi.Actor.t(),
+              message :: String.t()
+            ) ::
+              {:ok, term()} | {:error, term()}
+
+  @doc "The library's implementation."
+  @spec impl() :: module()
+  def impl, do: :"Elixir.Oneiroi.Seshat.Library.CitationPort"
+end

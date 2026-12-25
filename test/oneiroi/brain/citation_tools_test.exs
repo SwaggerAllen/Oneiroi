@@ -21,9 +21,9 @@ defmodule Oneiroi.Brain.CitationToolsTest do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.AtWrite
-  alias Oneiroi.Seshat.CitationMigration
-  alias Oneiroi.Seshat.IdentityRebuild
+  alias Oneiroi.Seshat.Citations.AtWrite
+  alias Oneiroi.Seshat.Citations.CitationMigration
+  alias Oneiroi.Seshat.Citations.IdentityRebuild
   alias Oneiroi.SimaQian
 
   setup do

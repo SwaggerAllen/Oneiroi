@@ -20,9 +20,9 @@ defmodule Oneiroi.Seshat.BindingTest do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.IdentityRebuild
-  alias Oneiroi.Seshat.PathHistory
-  alias Oneiroi.Seshat.RebuildMark
+  alias Oneiroi.Seshat.Citations.IdentityRebuild
+  alias Oneiroi.Seshat.Citations.PathHistory
+  alias Oneiroi.Seshat.Citations.RebuildMark
   alias Oneiroi.Seshat.Store
   alias Oneiroi.SimaQian
 

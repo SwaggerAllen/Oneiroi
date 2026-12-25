@@ -19,6 +19,7 @@ defmodule Oneiroi.Brain.CitationInputTest do
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
+  alias Oneiroi.Seshat.Citations.RecordRender
   alias Oneiroi.SimaQian
   alias Oneiroi.SimaQian.Repos
 
@@ -236,13 +237,13 @@ defmodule Oneiroi.Brain.CitationInputTest do
       copy = file(ctx, "writing/notes/letter.md")
 
       [_, bytes] = String.split(copy, "---\n\n", parts: 2)
-      digest = Seshat.RecordRender.digest(bytes)
+      digest = RecordRender.digest(bytes)
 
       assert front(copy) ==
                "source: #{cited}\nsource_render: letter/1\nsource_digest: #{digest}\n"
 
       assert answer =~
-               "Copied from #{cited} (letter/1, #{Seshat.RecordRender.short(digest)}), #{String.length(bytes)} characters."
+               "Copied from #{cited} (letter/1, #{RecordRender.short(digest)}), #{String.length(bytes)} characters."
 
       refute copy =~ "@"
       assert bytes =~ "Dear house, the garden."
@@ -311,9 +312,9 @@ defmodule Oneiroi.Brain.CitationInputTest do
       letter_bytes =
         "#57 from Lily, to Andrew, 2026-12-01T10:00:00Z, in reply to #56, the copy of Scarlett's #12:\nDear Andrew,\nthe garden."
 
-      assert Seshat.RecordRender.render("letter/1", letter) == letter_bytes
+      assert RecordRender.render("letter/1", letter) == letter_bytes
 
-      assert Seshat.RecordRender.digest(letter_bytes) ==
+      assert RecordRender.digest(letter_bytes) ==
                "sha256:72d164530e57b114b8e15364809b97fa7d302d3d1b68be549529302c972b5b12"
 
       turn = [
@@ -338,9 +339,9 @@ defmodule Oneiroi.Brain.CitationInputTest do
       turn_bytes =
         "[t-1] user, witness, 2026-12-01T10:00:00Z:\nHello.\n\n[t-1] assistant, resident, time unknown:\nHi."
 
-      assert Seshat.RecordRender.render("transcript-turn/1", turn) == turn_bytes
+      assert RecordRender.render("transcript-turn/1", turn) == turn_bytes
 
-      assert Seshat.RecordRender.digest(turn_bytes) ==
+      assert RecordRender.digest(turn_bytes) ==
                "sha256:6fb6f7803d61ebd85d869c2a406d1125d86b399c776e48e197a8ceffe665e9ec"
     end
   end
