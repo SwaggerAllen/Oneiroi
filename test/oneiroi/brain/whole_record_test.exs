@@ -992,7 +992,9 @@ defmodule Oneiroi.Brain.WholeRecordTest do
       )
     end)
 
-    assert {:error, :not_found} = Conversations.context_of({:account, c.witness}, "nested")
+    assert {:error, %{kind: :kumbukumbu_no_such_context}} =
+             Conversations.context_of({:account, c.witness}, "nested")
+
     assert [] == Kumbukumbu.injections({:account, c.witness}, "nested")
     assert [] == Kumbukumbu.fingerprints({:account, c.witness}, "nested")
 

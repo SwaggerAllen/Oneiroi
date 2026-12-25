@@ -35,10 +35,12 @@ defmodule Oneiroi.Sunna.WorkLineTest do
 
   defmodule Outlasted do
     @moduledoc false
+    alias Oneiroi.Brain.Error
+
     # The wake port answering as the session does when the turn outlasts
     # the wait: it runs on in its conversation, and the caller hears so.
     def wake(_resident_id, _key, _note, _purpose),
-      do: {:error, %{kind: :brain_wake_outlasted, site: :brain_session_wake_outlasted}}
+      do: {:error, Error.new(:brain_wake_outlasted, :brain_session_wake_outlasted)}
   end
 
   defmodule Busy do

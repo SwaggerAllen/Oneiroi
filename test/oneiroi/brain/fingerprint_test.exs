@@ -83,10 +83,13 @@ defmodule Oneiroi.Brain.FingerprintTest do
     assert row.cites == ["sha256:" <> digest]
     assert Oneiroi.Ref.extract(hd(row.cites), Oneiroi.Ref.pattern([])) == []
 
-    assert {:error, :not_found} =
+    assert {:error,
+            %{kind: :kumbukumbu_no_such_context, site: :kumbukumbu_conversations_context_absent}} =
              Kumbukumbu.Conversations.context_of({:account, Ecto.UUID.generate()}, first)
 
-    assert {:error, :not_found} = Kumbukumbu.Conversations.context_of(scope, "unknown")
+    assert {:error,
+            %{kind: :kumbukumbu_no_such_context, site: :kumbukumbu_conversations_context_absent}} =
+             Kumbukumbu.Conversations.context_of(scope, "unknown")
 
     {:ok, _} =
       Oneiroi.Scope.resident(id, fn ->

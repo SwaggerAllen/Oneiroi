@@ -550,8 +550,21 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
 
     case dispatch.(command) do
       {:ok, _} -> :ok
-      {:error, _} = failure -> remember_retrieval_failure(command, failure)
+      {:error, reason} -> remember_retrieval_failure(command, {:error, retrieval_failed(reason)})
     end
+  end
+
+  # The dispatch is injected, so a failure it answers is passed on when
+  # sited and wrapped here, once, when it is not (daedalus#11).
+  defp retrieval_failed(reason) do
+    if Oneiroi.Error.sited?(reason),
+      do: reason,
+      else:
+        Error.caught(
+          :kumbukumbu_dispatch_failed,
+          :kumbukumbu_conversations_retrieval_dispatch,
+          reason
+        )
   end
 
   defp remember_retrieval_failure(%{feedback_record: nil}, failure), do: failure
@@ -1317,7 +1330,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
   def injections(scope, turn_ref) do
     case context_of(scope, turn_ref) do
       {:ok, sections} -> sections
-      {:error, :not_found} -> []
+      {:error, %{kind: :kumbukumbu_no_such_context}} -> []
     end
   end
 
@@ -1388,8 +1401,8 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
   defp account_citation_section(row, _turn_ref), do: [row]
 
   # kumbukumbu#176 makes the two refusals deliberately indistinguishable.
-  # oneiroi:allow error_site
-  defp context_not_found, do: {:error, :not_found}
+  defp context_not_found,
+    do: {:error, Error.new(:kumbukumbu_no_such_context, :kumbukumbu_conversations_context_absent)}
 
   # A later turn can receive a sealed turn again through its history. The
   # account can read the later turn, but those older words remain sealed.
