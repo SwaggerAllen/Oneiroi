@@ -3,14 +3,14 @@ defmodule Oneiroi.Brain.Plugins.Character do
   The trigger lane (spec §6.17, ethos#16). A first-party plugin (brain#68): code that entered by review,
   under the same manifest as every plugin.
   """
-  @behaviour Oneiroi.Brain.Plugin
+  @behaviour Oneiroi.Brain.Plugins.Plugin
 
-  import Oneiroi.Brain.Plugin, only: [section: 4, trial_reads: 1]
+  import Oneiroi.Brain.Plugins.Plugin, only: [section: 4, trial_reads: 1]
 
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Kumbukumbu
 
-  @impl Oneiroi.Brain.Plugin
+  @impl Oneiroi.Brain.Plugins.Plugin
   def manifest,
     do: %{
       key: "character",
@@ -20,7 +20,7 @@ defmodule Oneiroi.Brain.Plugins.Character do
       reads: ~w(habits seeds)
     }
 
-  @impl Oneiroi.Brain.Plugin
+  @impl Oneiroi.Brain.Plugins.Plugin
   def sections(turn, ctx) do
     acting = how_i_act(turn, ctx.text)
 

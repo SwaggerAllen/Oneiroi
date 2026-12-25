@@ -13,7 +13,7 @@ defmodule Oneiroi.Brain.OracleTranscriptTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.Oracle
+  alias Oneiroi.Brain.Turn.Oracle
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu

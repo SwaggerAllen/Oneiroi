@@ -16,10 +16,10 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Brain
-  alias Oneiroi.Brain.MergeWatchWorker
   alias Oneiroi.Brain.NeedsYou
-  alias Oneiroi.Brain.NeedsYouPushWorker
-  alias Oneiroi.Brain.Pulls.Fake, as: Pulls
+  alias Oneiroi.Brain.NeedsYou.NeedsYouPushWorker
+  alias Oneiroi.Brain.Queue.MergeWatchWorker
+  alias Oneiroi.Brain.Queue.Pulls.Fake, as: Pulls
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Gaia.Push.Fake, as: Push

@@ -7,9 +7,35 @@ defmodule Oneiroi.Brain.Plugins do
   and a compaction summary, are named in the layout as `:where` and
   `:summary` and stay the turn's own.
   """
+  use Boundary,
+    deps: [
+      Oneiroi.Brain,
+      Oneiroi.Brain.Bookmarks,
+      Oneiroi.Brain.Library,
+      Oneiroi.Brain.Tools,
+      Oneiroi.AgathosDaimon,
+      Oneiroi.Ethos,
+      Oneiroi.Eunomia,
+      Oneiroi.Glitnir,
+      Oneiroi.HuginnMuninn,
+      Oneiroi.Kumbukumbu,
+      Oneiroi.Nisaba,
+      Oneiroi.Seshat,
+      Oneiroi.Sunna
+    ],
+    exports: [
+      Index,
+      Pieces,
+      Pins,
+      Plugin,
+      PluginConsent,
+      Recall,
+      RecordChunkWorker,
+      Timeline
+    ]
 
-  alias Oneiroi.Brain.PluginCatalog
   alias Oneiroi.Brain.Plugins
+  alias Oneiroi.Brain.Plugins.PluginCatalog
 
   @doc "The plugins of the stable prefix, after the identity files and the contract."
   @spec prefix() :: [module()]

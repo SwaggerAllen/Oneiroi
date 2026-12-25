@@ -7,7 +7,6 @@ defmodule Oneiroi.Brain.Tools.Common do
 
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.AgathosDaimon.Local
-  alias Oneiroi.Brain.LabelPropagation
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
 
@@ -18,43 +17,6 @@ defmodule Oneiroi.Brain.Tools.Common do
   # The audiences a policy can filter for (kumbukumbu#92): the dyad and
   # her own conversations are hers, so nothing is filtered for them.
   @by_id ~w(workspace correspondent processor)
-  # ---- taint on read (kumbukumbu#84) ----
-  #
-  # Reading a derived artifact brings the context that wrote it into this
-  # turn: its kept labels join the turn's ledger, with its words for a
-  # disclosure judge. One kept no labels (written before they were kept)
-  # is unclassified, never inferred.
-
-  # The labels an artifact keeps (kumbukumbu#112): its writing turn's
-  # domain, what its words cite, and what the turn's feedback says it
-  # used, never what merely sat in the turn's context; nil for a trial.
-  # A call with no turn (over MCP with none open) has nothing to label
-  # from: its conversation's current domain, else the common room
-  # (kumbukumbu#134), never unclassified.
-  def labelled(%{mode: :trial}, _text), do: nil
-
-  def labelled(turn, text) do
-    key = Map.get(turn, :session_key)
-    ref = Map.get(turn, :turn_ref)
-
-    labels =
-      if is_binary(ref),
-        do: LabelPropagation.written(turn.resident_id, key, ref, to_string(text || "")),
-        else: unturned(turn.resident_id, key)
-
-    %{session_key: key, turn_ref: ref, labels: labels}
-  end
-
-  defp unturned(resident_id, key) do
-    case Kumbukumbu.domain_now(resident_id, key) do
-      %{person: person, domain: domain} when is_binary(domain) ->
-        [%{"person" => person, "domain" => domain}]
-
-      _common_room ->
-        [%{"kind" => "common_room"}]
-    end
-  end
-
   def classified_words(path, domain),
     do:
       "Classified #{path} as #{domain || "the common room"}: a delivery of its words is decided by that domain from now on."

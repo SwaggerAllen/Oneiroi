@@ -4,7 +4,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.RecallBatches do
   batch's paragraphs, the hits its own reads found (her transcript
   passages, record chunks and library chunks nearest it), so a later turn
   recalling by the same words reads none of them again. The key is the
-  reader's (`Oneiroi.Brain.Recall`): a digest of the batch's words and of
+  reader's (`Oneiroi.Brain.Plugins.Recall`): a digest of the batch's words and of
   everything its reads depend on but her records. A held batch is as of
   when it was read. Derived rows, never exported: a batch with none is
   read afresh.

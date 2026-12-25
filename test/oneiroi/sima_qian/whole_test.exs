@@ -16,10 +16,10 @@ defmodule Oneiroi.SimaQian.WholeTest do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain
   alias Oneiroi.Brain.Plugins.Index
-  alias Oneiroi.Brain.Recall
-  alias Oneiroi.Brain.RecallInventory
+  alias Oneiroi.Brain.Plugins.Recall
+  alias Oneiroi.Brain.Plugins.RecallInventory
+  alias Oneiroi.Brain.Tools.Uses
   alias Oneiroi.Brain.Turn
-  alias Oneiroi.Brain.Uses
   alias Oneiroi.Ethos
   alias Oneiroi.Eunomia
   alias Oneiroi.Fixtures

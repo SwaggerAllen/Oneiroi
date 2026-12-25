@@ -1,8 +1,8 @@
 defmodule Oneiroi.Brain.ReachCaptureTest do
   use ExUnit.Case, async: true
 
-  alias Oneiroi.Brain.Page
-  alias Oneiroi.Brain.ReachCapture
+  alias Oneiroi.Brain.Tools.Page
+  alias Oneiroi.Brain.Tools.ReachCapture
 
   test "a delivered answer records ordered occurrences even when two hits share a session fallback" do
     first = ReachCapture.transcript("s", nil)

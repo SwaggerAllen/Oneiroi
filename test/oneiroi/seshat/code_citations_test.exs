@@ -11,8 +11,8 @@ defmodule Oneiroi.Seshat.CodeCitationsTest do
   """
   use Oneiroi.DataCase, async: false
 
-  alias Oneiroi.Brain.Pulls
-  alias Oneiroi.Brain.Pulls.Fake
+  alias Oneiroi.Brain.Queue.Pulls
+  alias Oneiroi.Brain.Queue.Pulls.Fake
   alias Oneiroi.Fixtures
   alias Oneiroi.Seshat
 

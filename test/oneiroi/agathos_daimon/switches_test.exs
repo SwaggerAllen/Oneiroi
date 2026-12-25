@@ -13,8 +13,8 @@ defmodule Oneiroi.AgathosDaimon.SwitchesTest do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.AgathosDaimon.Switches
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.Checkin
   alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.Turn.Checkin
   alias Oneiroi.Fixtures
 
   setup do

@@ -2,7 +2,7 @@ defmodule OneiroiWeb.NeedsYouJSON do
   @moduledoc """
   The shapes the bell's two lists answer with (spec §5, brain#65, #76;
   apsu#49): what waits on the witness (`Oneiroi.Brain.NeedsYou`) and
-  what waits on her (`Oneiroi.Brain.WaitingOnHer`), which
+  what waits on her (`Oneiroi.Brain.NeedsYou.WaitingOnHer`), which
   `OneiroiWeb.NeedsYouController` renders whole. An entry's `about`
   carries what its kind's source says of it, so each key in it is
   present on some kinds alone. The needs-you routes test holds each

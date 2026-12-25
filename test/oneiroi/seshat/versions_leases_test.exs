@@ -4,7 +4,7 @@ defmodule Oneiroi.Seshat.VersionsLeasesTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.Reactions
+  alias Oneiroi.Brain.Library.Reactions
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu

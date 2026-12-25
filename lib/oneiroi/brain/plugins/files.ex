@@ -15,9 +15,9 @@ defmodule Oneiroi.Brain.Plugins.Files do
   Only she bookmarks any of it into her life.
   """
 
-  import Oneiroi.Brain.Plugin, only: [section: 4, tokens: 1]
+  import Oneiroi.Brain.Plugins.Plugin, only: [section: 4, tokens: 1]
 
-  alias Oneiroi.Brain.PluginCatalog
+  alias Oneiroi.Brain.Plugins.PluginCatalog
   alias Oneiroi.Seshat
 
   @doc "The catalog entry's manifest, as every plugin's."

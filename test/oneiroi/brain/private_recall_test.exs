@@ -5,7 +5,7 @@ defmodule Oneiroi.Brain.PrivateRecallTest do
   alias Oneiroi.Apsu.PubSub
   alias Oneiroi.Apsu.Vault
   alias Oneiroi.Brain
-  alias Oneiroi.Brain.PrivateRecall
+  alias Oneiroi.Brain.Plugins.PrivateRecall
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall.Candidate

@@ -7,10 +7,10 @@ defmodule Oneiroi.Kumbukumbu.ReportEffectsTest do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.Notices
   alias Oneiroi.Brain.Plugins.Index
-  alias Oneiroi.Brain.Recall
+  alias Oneiroi.Brain.Plugins.Recall
   alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.Tools.Uses
   alias Oneiroi.Brain.Turn.Assembly
-  alias Oneiroi.Brain.Uses
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu

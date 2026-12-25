@@ -12,7 +12,7 @@ defmodule Oneiroi.Brain.HouseReviewPinTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.HouseQueue
+  alias Oneiroi.Brain.Queue.HouseQueue
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Seshat

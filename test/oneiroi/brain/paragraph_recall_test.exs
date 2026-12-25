@@ -4,10 +4,10 @@ defmodule Oneiroi.Brain.ParagraphRecallTest do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Plugins.Index
-  alias Oneiroi.Brain.Recall
-  alias Oneiroi.Brain.RecallComparison
+  alias Oneiroi.Brain.Plugins.Recall
+  alias Oneiroi.Brain.Plugins.RecallComparison
+  alias Oneiroi.Brain.Tools.Uses
   alias Oneiroi.Brain.Turn.Assembly
-  alias Oneiroi.Brain.Uses
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Provider.Fake

@@ -8,7 +8,7 @@ defmodule Oneiroi.Brain.RepositoryReadsCostTest do
   import Oneiroi.StatementBudget
 
   alias Oneiroi.{Actor, ContentCache, Fixtures, Kumbukumbu, Seshat}
-  alias Oneiroi.Brain.Recall
+  alias Oneiroi.Brain.Plugins.Recall
   alias Oneiroi.SimaQian.Repos
 
   setup do

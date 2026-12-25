@@ -6,9 +6,9 @@ defmodule Oneiroi.Brain.Plugins.Honcho do
   sent. The slot stays in the list, saying so, until the resident's
   proposal to switch it off is answered (brain#68); then it goes.
   """
-  @behaviour Oneiroi.Brain.Plugin
+  @behaviour Oneiroi.Brain.Plugins.Plugin
 
-  @impl Oneiroi.Brain.Plugin
+  @impl Oneiroi.Brain.Plugins.Plugin
   def manifest,
     do: %{
       key: "honcho",
@@ -19,6 +19,6 @@ defmodule Oneiroi.Brain.Plugins.Honcho do
       reads: ~w(background_model)
     }
 
-  @impl Oneiroi.Brain.Plugin
+  @impl Oneiroi.Brain.Plugins.Plugin
   def sections(_turn, _ctx), do: []
 end

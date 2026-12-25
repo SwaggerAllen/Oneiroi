@@ -17,7 +17,7 @@ defmodule Oneiroi.Sunna.QuestionRouteTest do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.NeedsYou
-  alias Oneiroi.Brain.NeedsYouPushWorker
+  alias Oneiroi.Brain.NeedsYou.NeedsYouPushWorker
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia

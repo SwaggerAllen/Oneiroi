@@ -10,7 +10,7 @@ defmodule Oneiroi.Brain.ReactsTest do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain
-  alias Oneiroi.Brain.Reactions
+  alias Oneiroi.Brain.Library.Reactions
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu

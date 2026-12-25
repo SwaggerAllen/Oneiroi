@@ -11,7 +11,7 @@ defmodule OneiroiWeb.SessionChannel do
   use Phoenix.Channel
 
   alias Oneiroi.Apsu.PubSub
-  alias Oneiroi.Brain.SurfaceKind
+  alias Oneiroi.Brain.Tools.SurfaceKind
   alias Oneiroi.Gaia.Principal
 
   @impl Phoenix.Channel

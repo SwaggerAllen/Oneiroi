@@ -227,7 +227,7 @@ defmodule Oneiroi.Janus.Steps.Encounter do
   end
 
   # The relay's reply as a woken turn's answer: the brain hands it over
-  # as the turn's last assistant message (`Brain.SuccessionWake`), and a
+  # as the turn's last assistant message (`Brain.Succession.SuccessionWake`), and a
   # check reads it from the thread the same way, so it is that one
   # message, which the rule reads blank or not.
   defp answer(reply), do: {:ok, %{messages: [%{role: :assistant, content: reply || ""}]}}

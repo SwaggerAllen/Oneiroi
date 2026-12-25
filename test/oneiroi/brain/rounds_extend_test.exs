@@ -9,7 +9,7 @@ defmodule Oneiroi.Brain.RoundsExtendTest do
   use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
-  alias Oneiroi.Brain.ToolUse
+  alias Oneiroi.Brain.Tools.ToolUse
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Provider.Fake

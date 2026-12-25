@@ -13,8 +13,8 @@ defmodule Oneiroi.Sunna.MechanicalTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
-  alias Oneiroi.Brain.HouseQueue
-  alias Oneiroi.Brain.Introspection
+  alias Oneiroi.Brain.Library.Introspection
+  alias Oneiroi.Brain.Queue.HouseQueue
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu

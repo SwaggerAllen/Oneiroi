@@ -102,7 +102,8 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
       mode: nil
     }
 
-  defp call(_ctx, args, turn), do: Tools.Traversal.call("memory_traverse", args, turn)
+  defp call(_ctx, args, turn),
+    do: Oneiroi.Brain.Bookmarks.Traversal.call("memory_traverse", args, turn)
 
   defp runs(ctx),
     do: Scope.resident(ctx.id, fn -> Repo.all(from(r in TraversalRun, order_by: r.number)) end)

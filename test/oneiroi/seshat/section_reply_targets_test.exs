@@ -13,8 +13,8 @@ defmodule Oneiroi.Seshat.SectionReplyTargetsTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Brain
-  alias Oneiroi.Brain.Pulls
-  alias Oneiroi.Brain.Pulls.Fake
+  alias Oneiroi.Brain.Queue.Pulls
+  alias Oneiroi.Brain.Queue.Pulls.Fake
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia

@@ -4,7 +4,7 @@ defmodule Mix.Tasks.Oneiroi.Dev.Seed do
   `mix oneiroi.dev.seed`
 
   The local app server's household (SETUP.md §7, brain#81): writes
-  `Oneiroi.Brain.DevSeed` into a fresh dev database. Refused outside the
+  `Oneiroi.Brain.Turn.DevSeed` into a fresh dev database. Refused outside the
   dev environment and on any database whose name does not end in
   `_dev`; a second run finds the account and changes nothing. The turns
   go through the configured provider: under `bin/dev`'s default, the
@@ -13,7 +13,7 @@ defmodule Mix.Tasks.Oneiroi.Dev.Seed do
   use Mix.Task
   use Boundary, classify_to: Oneiroi.Application
 
-  alias Oneiroi.Brain.DevSeed
+  alias Oneiroi.Brain.Turn.DevSeed
 
   @email "dev@oneiroi.local"
   @password "oneiroi-dev-password"

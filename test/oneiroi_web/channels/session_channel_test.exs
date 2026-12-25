@@ -4,7 +4,7 @@ defmodule OneiroiWeb.SessionChannelTest do
   use OneiroiWeb.ChannelCase, async: false
 
   alias Oneiroi.Actor
-  alias Oneiroi.Brain.Session
+  alias Oneiroi.Brain.Turn.Session
   alias Oneiroi.Fixtures
   alias Oneiroi.Nisaba.Provider.Fake
   alias OneiroiWeb.UserSocket

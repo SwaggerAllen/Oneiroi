@@ -8,7 +8,7 @@ defmodule Oneiroi.Brain.QueueDocsTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
-  alias Oneiroi.Brain.QueueDocs
+  alias Oneiroi.Brain.Queue.QueueDocs
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Seshat

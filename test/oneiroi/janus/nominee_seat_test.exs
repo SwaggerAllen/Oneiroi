@@ -12,7 +12,7 @@ defmodule Oneiroi.Janus.NomineeSeatTest do
 
   import Ecto.Query, only: [from: 2]
 
-  alias Oneiroi.Brain.SuccessionTools
+  alias Oneiroi.Brain.Succession.SuccessionTools
   alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus
   alias Oneiroi.Janus.Rites.EncounterWorker

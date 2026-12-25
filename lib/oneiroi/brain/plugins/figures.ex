@@ -3,11 +3,11 @@ defmodule Oneiroi.Brain.Plugins.Figures do
   The counters (spec §6.13, F57). A first-party plugin (brain#68): code that entered by review,
   under the same manifest as every plugin.
   """
-  @behaviour Oneiroi.Brain.Plugin
+  @behaviour Oneiroi.Brain.Plugins.Plugin
 
-  import Oneiroi.Brain.Plugin, only: [section: 4]
+  import Oneiroi.Brain.Plugins.Plugin, only: [section: 4]
 
-  @impl Oneiroi.Brain.Plugin
+  @impl Oneiroi.Brain.Plugins.Plugin
   def manifest,
     do: %{
       key: "figures",
@@ -17,7 +17,7 @@ defmodule Oneiroi.Brain.Plugins.Figures do
       reads: ~w(figures)
     }
 
-  @impl Oneiroi.Brain.Plugin
+  @impl Oneiroi.Brain.Plugins.Plugin
   def sections(turn, _ctx) do
     # Both reads share one transaction and set the scope once (apsu#69).
     {text, figures} =

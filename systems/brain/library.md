@@ -1,16 +1,7 @@
 ---
 paths:
-  - lib/oneiroi/brain/archive.ex
-  - lib/oneiroi/brain/introspection.ex
-  - lib/oneiroi/brain/reactions.ex
-  - lib/oneiroi/brain/tools/library.ex
-  - lib/oneiroi/brain/tools/documents.ex
-  - lib/oneiroi/brain/tools/household.ex
-  - lib/oneiroi/brain/tools/letters.ex
-  - lib/oneiroi/brain/tools/correspondence.ex
-  - lib/oneiroi/brain/tools/source.ex
-  - lib/oneiroi/brain/tools/reader.ex
-  - lib/oneiroi/brain/tools/day_page.ex
+  - lib/oneiroi/brain/library.ex
+  - lib/oneiroi/brain/library/**
   - test/oneiroi/brain/archive_test.exs
   - test/oneiroi/brain/document_edit_test.exs
   - test/oneiroi/brain/introspection_test.exs
@@ -22,7 +13,7 @@ scope: Her tools for the library, her documents, books, letters, the household's
 
 # brain/library
 
-Her tools for what the library and the household hold. Its code is the library, documents, household, letters, correspondence, reader, source and day-page families under `lib/oneiroi/brain/tools/`, with the correspondence archive, the reads of the platform's source and her repository, and the reacts' vocabulary in `lib/oneiroi/brain/`, as the file map lists.
+Her tools for what the library and the household hold. Its code is `lib/oneiroi/brain/library.ex`, the subsystem's boundary, and `lib/oneiroi/brain/library/`: the library, documents, household, letters, correspondence, reader, source and day-page families, with the correspondence archive, the reads of the platform's source and her repository, and the reacts' vocabulary, as the file map lists.
 
 ## #1 Owns
 
@@ -75,4 +66,4 @@ Her reads of the library, by the name she was given for a document, whole; her d
 
 ## Depends on
 
-Boundary deps, as `lib/oneiroi/brain/library.ex` declares them: brain/bookmarks, brain/queue, brain/tools, agathos-daimon, gaia, kumbukumbu, seshat, sima-qian, sunna, xenia.
+Boundary deps, as `lib/oneiroi/brain/library.ex` declares them: brain, brain/bookmarks, brain/queue, brain/tools, agathos-daimon, gaia, kumbukumbu, seshat, sima-qian, sunna, xenia.

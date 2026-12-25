@@ -314,7 +314,7 @@ words and authored citations except where a case explicitly edits them.
 ### Non-noun retrieval acceptance
 
 The comparison for kumbukumbu#229 to kumbukumbu#232 is built. The release gate awaits
-author-labelled fixtures and witness review. `Oneiroi.Brain.RecallComparison.run/3`
+author-labelled fixtures and witness review. `Oneiroi.Brain.Plugins.RecallComparison.run/3`
 takes the receiving turn, fixtures and carried references. It returns all three
 sets of lines and run records. `report/2` applies the author's judgments to
 those results without rerunning retrieval. Unjudged topics stay pending.
