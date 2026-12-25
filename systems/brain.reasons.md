@@ -107,6 +107,9 @@ Spec §8: "the tool set is the role's: brain gets everything the
 resident has (... position_*, dispute_check, prediction_* ...)".
 
 ## #19
+
+Text until PR #418.
+
 Spec §5 lists Honcho's context in the assembly order; conventions §8
 makes an external's failure retryable and not the caller's.
 
@@ -772,6 +775,9 @@ household check lives here because the brain reaches the household and
 the conversations both; the conversations system only records.
 
 ## #84
+
+Text until PR #418.
+
 She cannot act on a schedule she cannot see, so the read says everything
 that decides her next turn; registering is a tool because it is her
 choice each time, and the profile is hers for the reason the watch is.
@@ -786,6 +792,9 @@ one step in a turn; its failure is something to tell her, not a reason
 to end what she was doing.
 
 ## #86
+
+Text until PR #418.
+
 His list is the one place that says what waits on him (#65, #72), and
 the bell, the Waiting page and his devices all read it; a held item that
 did not reach it would be his work hidden in the queue he does not open,
@@ -793,6 +802,9 @@ which is what he asked to end. The ask is the entry's words because it
 is what he has to answer, and the item's title alone does not say that.
 
 ## #87
+
+Text until PR #418.
+
 She knows when the next move is his, usually at the end of a run, so the
 hold is in the tools she already uses to say where an item stands.
 
@@ -1012,6 +1024,9 @@ A check-in's waiting part is built from every kind on his list, so a kind it has
 A take moves a card from ready to active and says nothing; refusing it because the room once held a private domain made the gate stop work the policy never meant to touch, with no words to show anyone. Limiting the pass to queue moves keeps the rule where its premise is checked: their candidate names every field that carries words.
 
 ## #118
+
+Text until PR #418.
+
 A blocked or failed activity is a fact the house needs to plan by; why it is blocked may be the private part. Holding the whole move back made the queue lie (the activity stayed active while nobody worked it) to protect a sentence. Splitting them keeps both true: the house sees the state, the witness gets the reason, and nothing the policies hold crosses.
 
 ## #119
@@ -1045,6 +1060,9 @@ The merge is a fact on GitHub, not a claim anyone makes on Oneiroi; reading it i
 A gate the witness holds shut with nothing on his bell is a gate he never hears of; and a door she cannot reach from her turns is a rule wearing a door's name.
 
 ## #129
+
+Text until PR #418.
+
 She and her panel read the same progress her witness does, since the judgments it counts stay hidden; and a failed run listed as waiting on her read as work she could never finish. One refusal for three different mistakes left her guessing which was hers, and she stopped rather than guess; naming the mistake and the way on keeps a judge judging.
 
 ## #130

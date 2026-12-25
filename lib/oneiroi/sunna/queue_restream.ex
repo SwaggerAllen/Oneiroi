@@ -39,6 +39,7 @@ defmodule Oneiroi.Sunna.QueueRestream do
   alias Commanded.Event.Upcaster
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Event.Types
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Sunna.Error
@@ -179,7 +180,7 @@ defmodule Oneiroi.Sunna.QueueRestream do
     data =
       for r <- events do
         %EventStore.EventData{
-          event_type: Atom.to_string(Restream.Copied),
+          event_type: Types.type(Restream.Copied),
           data: Restream.copy(r.data, r.stream_version),
           metadata: %{"restreamed" => true, "source_event_id" => r.event_id}
         }
