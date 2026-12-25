@@ -1,7 +1,7 @@
 defmodule Oneiroi.Sunna.Queue.Task.Layers do
   @moduledoc """
   A task's layers rearranged, a part of a task's aggregate
-  (`Oneiroi.Sunna.QueueTask`, sunna#136): an edit by the task's owner or
+  (`Oneiroi.Sunna.Queue.Task`, sunna#136): an edit by the task's owner or
   a witness, which keeps what started where it was and the layers before
   the open one as they were, numbers what it adds on from the highest
   given, and holds the result to the shape rule (sunna#82) and its
@@ -40,9 +40,9 @@ defmodule Oneiroi.Sunna.Queue.Task.Layers do
 
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.Queue.Graph, as: G
-  alias Oneiroi.Sunna.QueueCommands, as: C
-  alias Oneiroi.Sunna.QueueRules, as: R
+  alias Oneiroi.Sunna.Rules.Graph, as: G
+  alias Oneiroi.Sunna.Commands.Queue, as: C
+  alias Oneiroi.Sunna.Rules.QueueRules, as: R
 
   @doc "The commands this part decides."
   @spec handles() :: [module()]

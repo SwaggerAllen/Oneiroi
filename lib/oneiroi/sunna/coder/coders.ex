@@ -2,7 +2,7 @@ defmodule Oneiroi.Sunna.Coder.Coders do
   @moduledoc """
   What her coder's conversations owe the queue (sunna#218, #219), each
   from the conversation's own event (`Oneiroi.Sunna.Coder.Reactions`) or
-  the platform's sweep (`Oneiroi.Sunna.CoderWorker`):
+  the platform's sweep (`Oneiroi.Sunna.Coder.Worker`):
 
   - the primary's usage limit (kumbukumbu#171): the set is the steps
     bound, live or ended, to the limited conversation and handed off or
@@ -25,11 +25,11 @@ defmodule Oneiroi.Sunna.Coder.Coders do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Sunna.Assignee
+  alias Oneiroi.Sunna.Rules.Assignee
   alias Oneiroi.Sunna.Coder.Bindings
   alias Oneiroi.Sunna.Commands
-  alias Oneiroi.Sunna.Queues
-  alias Oneiroi.Sunna.WorkRouter
+  alias Oneiroi.Sunna.Queue.Service
+  alias Oneiroi.Sunna.Commands.WorkRouter
 
   # How long a conversation's end waits on a limit settlement it holds
   # before it applies anyway.
@@ -58,7 +58,7 @@ defmodule Oneiroi.Sunna.Coder.Coders do
 
     results =
       for s <- steps do
-        {s, Queues.block_for_limit(s.household_id, s.task, s.act, reason, source)}
+        {s, Service.block_for_limit(s.household_id, s.task, s.act, reason, source)}
       end
 
     blocked = for {s, {:ok, how}} <- results, how in [:blocked, :already], do: s.act
@@ -187,7 +187,7 @@ defmodule Oneiroi.Sunna.Coder.Coders do
     coder = Assignee.print(Assignee.coder(resident_id))
 
     for s <- Bindings.bound_to(key, ["live"]), s.assignee == coder, in_play?(s) do
-      case Queues.rest_step(s.household_id, s.task, s.act, "#{key}/#{turn}") do
+      case Service.rest_step(s.household_id, s.task, s.act, "#{key}/#{turn}") do
         {:ok, _} -> :ok
         {:error, error} -> log(error)
       end
@@ -205,7 +205,7 @@ defmodule Oneiroi.Sunna.Coder.Coders do
   @spec letter_for_step(map(), map() | nil) :: :ok
   def letter_for_step(%{"household" => h, "task" => task, "act" => act}, %{kind: kind})
       when kind in [:resident, :witness] and is_binary(h) and is_integer(task) do
-    case Queues.lift_rest(h, task, [act], "letter") do
+    case Service.lift_rest(h, task, [act], "letter") do
       {:ok, _} -> :ok
       {:error, error} -> log(error)
     end

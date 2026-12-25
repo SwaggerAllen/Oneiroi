@@ -1,7 +1,7 @@
 defmodule Oneiroi.Sunna.Queue.Task.Guards do
   @moduledoc """
   Scarlett's guards, read by the parts of a task's aggregate
-  (`Oneiroi.Sunna.QueueTask`, sunna#136) that move gated work and decide
+  (`Oneiroi.Sunna.Queue.Task`, sunna#136) that move gated work and decide
   reviews: the review standing in front of a gated activity and what it
   authorizes, the approval that lapses when the head moves past its pin
   (1), the pin a gated activity is finished on, and the review never
@@ -12,8 +12,8 @@ defmodule Oneiroi.Sunna.Queue.Task.Guards do
 
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.Queue.Graph, as: G
-  alias Oneiroi.Sunna.QueueRules, as: R
+  alias Oneiroi.Sunna.Rules.Graph, as: G
+  alias Oneiroi.Sunna.Rules.QueueRules, as: R
 
   @doc """
   The gated activities a review authorizes (§6.1): in the layer after

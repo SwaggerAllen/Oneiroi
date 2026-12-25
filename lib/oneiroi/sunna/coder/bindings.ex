@@ -20,14 +20,13 @@ defmodule Oneiroi.Sunna.Coder.Bindings do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Repo
   alias Oneiroi.Scope
-  alias Oneiroi.Sunna.Assignee
+  alias Oneiroi.Sunna.Rules.Assignee
   alias Oneiroi.Sunna.Coder.Refusals
   alias Oneiroi.Sunna.Error
-  alias Oneiroi.Sunna.QueueCommands, as: C
-  alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.QueueStore, as: S
-  alias Oneiroi.Sunna.TaskMoves
-
+  alias Oneiroi.Sunna.Commands.Queue, as: C
+  alias Oneiroi.Sunna.Queue.Reads
+  alias Oneiroi.Sunna.Store.Queue, as: S
+  alias Oneiroi.Sunna.Queue.Moves, as: TaskMoves
   @type state :: :live | :ended | :pending
   @type t :: %{
           state: state(),
@@ -312,7 +311,7 @@ defmodule Oneiroi.Sunna.Coder.Bindings do
     with %{assignee: assignee} = row <- activity(household_id, task, act),
          {:ok, %{kind: :coder, id: ^id}} <- Assignee.parse(assignee),
          true <- unbound?(of_row(row)),
-         runtime = QueueReads.primary_runtime(id),
+         runtime = Reads.primary_runtime(id),
          true <- Kumbukumbu.runtime_attached?(id, runtime),
          %{} = one <-
            Enum.find(Kumbukumbu.open_coder_conversations(id, runtime), &(&1.session_key == key)) do
@@ -351,7 +350,7 @@ defmodule Oneiroi.Sunna.Coder.Bindings do
   defp handing(household_id, task, act, key) do
     case assigned_coder(household_id, task, act) do
       {:ok, id} ->
-        runtime = QueueReads.primary_runtime(id)
+        runtime = Reads.primary_runtime(id)
 
         if Kumbukumbu.runtime_attached?(id, runtime),
           do: choose(id, runtime, key, Kumbukumbu.open_coder_conversations(id, runtime)),
@@ -412,7 +411,7 @@ defmodule Oneiroi.Sunna.Coder.Bindings do
   """
   @spec choices(String.t()) :: String.t()
   def choices(resident_id) do
-    runtime = QueueReads.primary_runtime(resident_id)
+    runtime = Reads.primary_runtime(resident_id)
 
     open = Kumbukumbu.open_coder_conversations(resident_id, runtime)
 

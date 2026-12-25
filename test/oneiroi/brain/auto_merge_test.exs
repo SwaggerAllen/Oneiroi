@@ -26,10 +26,9 @@ defmodule Oneiroi.Brain.AutoMergeTest do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.MergePass.AutoMerge, as: QueueAutoMerge
-  alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.Queues
-  alias Oneiroi.Sunna.QueueTask
-
+  alias Oneiroi.Sunna.Queue.Reads
+  alias Oneiroi.Sunna.Queue.Service
+  alias Oneiroi.Sunna.Queue.Task, as: QueueTask
   @pr "https://github.com/SwaggerAllen/Oneiroi/pull/601"
   @head "feed601aaaa"
   @green [%{"name" => "ci", "status" => "completed", "conclusion" => "success"}]
@@ -99,10 +98,10 @@ defmodule Oneiroi.Brain.AutoMergeTest do
   # review of the pull request (Scarlett's) and the witness's merge
   # review in one layer; the release after.
   defp open(ctx) do
-    :ok = Queues.open_project(ctx.h, %{slug: "q", name: "Q"}, ctx.andrew)
+    :ok = Service.open_project(ctx.h, %{slug: "q", name: "Q"}, ctx.andrew)
 
     {:ok, n} =
-      Queues.open_task(
+      Service.open_task(
         ctx.h,
         %{
           project: "q",
@@ -146,7 +145,7 @@ defmodule Oneiroi.Brain.AutoMergeTest do
   defp act(ctx, n, name),
     do:
       ctx.h
-      |> QueueReads.task(n)
+      |> Reads.task(n)
       |> Map.fetch!(:layers)
       |> List.flatten()
       |> Enum.find(&(&1.name == name))
@@ -213,7 +212,7 @@ defmodule Oneiroi.Brain.AutoMergeTest do
     assert review.merge_gate == nil
     assert act(ctx, n, "Release").status == "active"
 
-    page = QueueReads.task(ctx.h, n)
+    page = Reads.task(ctx.h, n)
     merged = Enum.find(page.history, &(&1.what == "merged by the platform"))
 
     assert merged.note ==
@@ -225,7 +224,7 @@ defmodule Oneiroi.Brain.AutoMergeTest do
   # PR #347's sequence: a docs approval, the author's coder building on
   # that revision, and the author's as-built review alone in its layer.
   defp build(ctx, opts \\ []) do
-    :ok = Queues.open_project(ctx.h, %{slug: "q", name: "Q"}, ctx.andrew)
+    :ok = Service.open_project(ctx.h, %{slug: "q", name: "Q"}, ctx.andrew)
     transfer = [%{name: "Transfer", type: "review", assignee: ctx.a_scarlett, artifact: @pr}]
     implement = [%{name: "Build", type: "implement", assignee: ctx.cc_lily, artifact: @pr}]
 
@@ -244,7 +243,7 @@ defmodule Oneiroi.Brain.AutoMergeTest do
     layers = if docs?, do: [transfer, implement, review], else: [implement, review]
 
     {:ok, n} =
-      Queues.open_task(
+      Service.open_task(
         ctx.h,
         %{
           project: "q",
@@ -287,7 +286,7 @@ defmodule Oneiroi.Brain.AutoMergeTest do
     assert review.merge_gate ==
              "Waiting on #{id}, Lily's As built review, to be decided. Nothing merges while this review is open."
 
-    refute Enum.any?(QueueReads.task(ctx.h, n).history, &(&1.what == "merged by the platform"))
+    refute Enum.any?(Reads.task(ctx.h, n).history, &(&1.what == "merged by the platform"))
   end
 
   defp author_merges(ctx, n, id) do
@@ -298,7 +297,7 @@ defmodule Oneiroi.Brain.AutoMergeTest do
     assert %{approved_pin: @head, status: "done", merge_gate: nil} =
              act(ctx, n, "As built review")
 
-    merged = Enum.find(QueueReads.task(ctx.h, n).history, &(&1.what == "merged by the platform"))
+    merged = Enum.find(Reads.task(ctx.h, n).history, &(&1.what == "merged by the platform"))
 
     assert merged.note ==
              "Merged into staging by the platform at feed601 with a merge commit (sunna#182): signed off by #{id}, Lily's approval at feed601; CI green on that head; every review before it decided."
@@ -350,7 +349,7 @@ defmodule Oneiroi.Brain.AutoMergeTest do
     end
 
     assert [entry] =
-             Enum.filter(QueueReads.task(ctx.h, n).history, &(&1.what == "auto-merge held"))
+             Enum.filter(Reads.task(ctx.h, n).history, &(&1.what == "auto-merge held"))
 
     assert entry.note == act(ctx, n, "As built review").merge_gate
     assert entry.note =~ "#{id}, Lily's As built review"
@@ -434,10 +433,10 @@ defmodule Oneiroi.Brain.AutoMergeTest do
 
     test "an approval in an earlier layer, of a revision since built on, does not hold the merge",
          ctx do
-      :ok = Queues.open_project(ctx.h, %{slug: "q", name: "Q"}, ctx.andrew)
+      :ok = Service.open_project(ctx.h, %{slug: "q", name: "Q"}, ctx.andrew)
 
       {:ok, n} =
-        Queues.open_task(
+        Service.open_task(
           ctx.h,
           %{
             project: "q",
@@ -605,7 +604,7 @@ defmodule Oneiroi.Brain.AutoMergeTest do
     assert Enum.any?(events, &match?(%E.MergedByPlatform{}, &1))
 
     s = Enum.reduce(events, %QueueTask{}, &QueueTask.apply(&2, &1))
-    rows = ctx.h |> QueueReads.task(n) |> Map.fetch!(:layers) |> List.flatten()
+    rows = ctx.h |> Reads.task(n) |> Map.fetch!(:layers) |> List.flatten()
 
     for row <- rows do
       a = s.acts[row.act_id]

@@ -44,18 +44,18 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
   alias Oneiroi.Nisaba.Prompt
   alias Oneiroi.Repo
   alias Oneiroi.Scope
-  alias Oneiroi.Sunna.AnswerKinds
-  alias Oneiroi.Sunna.Assignee
+  alias Oneiroi.Sunna.Wake.AnswerKinds
+  alias Oneiroi.Sunna.Rules.Assignee
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Error
-  alias Oneiroi.Sunna.QueueCommands, as: C
-  alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.Queues
-  alias Oneiroi.Sunna.QueueStore, as: S
+  alias Oneiroi.Sunna.Commands.Queue, as: C
+  alias Oneiroi.Sunna.Queue.Reads
+  alias Oneiroi.Sunna.Queue.Service
+  alias Oneiroi.Sunna.Store.Queue, as: S
   alias Oneiroi.Sunna.Store
-  alias Oneiroi.Sunna.TaskMoves
+  alias Oneiroi.Sunna.Queue.Moves
   alias Oneiroi.Sunna.Work.Loop
-  alias Oneiroi.Sunna.WorkRouter
+  alias Oneiroi.Sunna.Commands.WorkRouter
 
   import Ecto.Query, only: [from: 2]
 
@@ -63,7 +63,7 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
 
   # Named at the call: the worker runs this module, so an alias here
   # would be a cycle `mix xref graph --format cycles` counts.
-  defp worker, do: Module.concat([Oneiroi, Sunna, TaskPostWorker])
+  defp worker, do: Module.concat([Oneiroi, Sunna, Wakes, TaskPostWorker])
 
   # ---- who ----
 
@@ -85,7 +85,7 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
   # The task's open questions (sunna#197): their answerers are in its
   # first group.
   defp answering(household_id, task),
-    do: QueueReads.questions(household_id, %{task: task, status: ["open"]})
+    do: Reads.questions(household_id, %{task: task, status: ["open"]})
 
   @doc """
   The task's steps in sunna#191's first group: ready or active in its
@@ -96,22 +96,22 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
   @spec first_group(String.t(), pos_integer()) :: [map()]
   def first_group(household_id, task) do
     household_id
-    |> QueueReads.activities(%{views: ["ready", "active"]})
+    |> Reads.activities(%{views: ["ready", "active"]})
     |> Enum.filter(&(&1.task == task))
     |> first_group()
   end
 
-  @doc "sunna#191's first group of these cards (`QueueReads.activities/2`'s)."
+  @doc "sunna#191's first group of these cards (`Reads.activities/2`'s)."
   @spec first_group([map()]) :: [map()]
-  def first_group(cards), do: Enum.filter(cards, &QueueReads.now?/1)
+  def first_group(cards), do: Enum.filter(cards, &Reads.now?/1)
 
   # The steps a post or a line reaches (sunna#189, #190): the first group,
   # and the steps resting on their own open questions (sunna#225), whose
   # holders a post or a line wakes as before, lifting the rest.
   defp reached(household_id, task) do
     household_id
-    |> QueueReads.activities(%{views: ["ready", "active"], task: task})
-    |> Enum.filter(&(QueueReads.now?(&1) or QueueReads.resting?(&1)))
+    |> Reads.activities(%{views: ["ready", "active"], task: task})
+    |> Enum.filter(&(Reads.now?(&1) or Reads.resting?(&1)))
   end
 
   @doc "A step's holder as a member (sunna#188): her Claude Code's is hers; nil for nobody yet."
@@ -166,7 +166,7 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
   # The holders of the task's listening steps (sunna#216), as members.
   defp listening(household_id, task) do
     household_id
-    |> QueueReads.activities(%{views: ["listening"], task: task})
+    |> Reads.activities(%{views: ["listening"], task: task})
     |> Enum.map(&member(&1.assignee))
     |> Enum.reject(&is_nil/1)
     |> Enum.uniq()
@@ -302,7 +302,7 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
     # His wake is his bell's notice, pushed by the bell's push and never
     # counted (brain#174); a context letter has no witness to reach.
     if w["kind"] in ["post", "platform"] do
-      with {:ok, _} <- TaskMoves.dispatch_move(command), do: {:ok, :bell}
+      with {:ok, _} <- Moves.dispatch_move(command), do: {:ok, :bell}
     else
       {:ok, :nobody}
     end
@@ -344,15 +344,15 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
   # resting on their own open questions, her coder's included (sunna#225),
   # before the one destination is read, so the run it starts takes them.
   defp lift_rests(id, h, task, kind) do
-    holders = QueueReads.holders("resident:" <> id)
+    holders = Reads.holders("resident:" <> id)
 
     case for(
-           c <- QueueReads.activities(h, %{who: holders, views: ["ready", "active"], task: task}),
-           QueueReads.resting?(c),
+           c <- Reads.activities(h, %{who: holders, views: ["ready", "active"], task: task}),
+           Reads.resting?(c),
            do: c.act
          ) do
       [] -> {:ok, []}
-      acts -> Queues.lift_rest(h, task, acts, cause_of(kind))
+      acts -> Service.lift_rest(h, task, acts, cause_of(kind))
     end
   end
 
@@ -474,14 +474,14 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
     do: "an answer came to your task session with no run live: #{about["what"]}"
 
   defp title(w) do
-    case QueueReads.task(w["household_id"], w["task"]) do
+    case Reads.task(w["household_id"], w["task"]) do
       %{task: %{title: title}} -> title
       _none -> ""
     end
   end
 
   defp name(household_id, member) do
-    case Enum.find(QueueReads.members(household_id), &(&1.assignee == member)) do
+    case Enum.find(Reads.members(household_id), &(&1.assignee == member)) do
       %{name: name} -> name
       nil -> "A member"
     end
@@ -497,7 +497,7 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
   @spec witness_notices(String.t(), String.t()) :: [S.Notice.t()]
   def witness_notices(household_id, account_id) do
     mine =
-      for c <- first_group(QueueReads.activities(household_id, %{views: ["ready", "active"]})),
+      for c <- first_group(Reads.activities(household_id, %{views: ["ready", "active"]})),
           member(c.assignee) == "witness:" <> account_id,
           into: MapSet.new(),
           do: c.task

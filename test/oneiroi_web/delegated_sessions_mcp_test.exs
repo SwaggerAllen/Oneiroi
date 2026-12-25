@@ -24,7 +24,7 @@ defmodule OneiroiWeb.DelegatedSessionsMCPTest do
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Work.Loop
   alias Oneiroi.Sunna.Work.Title
-  alias Oneiroi.Sunna.WorkRouter
+  alias Oneiroi.Sunna.Commands.WorkRouter
 
   @opus "anthropic/claude-opus-4.5"
 

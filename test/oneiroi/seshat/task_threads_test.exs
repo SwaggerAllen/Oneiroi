@@ -29,9 +29,9 @@ defmodule Oneiroi.Seshat.TaskThreadsTest do
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Events
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.Queues
+  alias Oneiroi.Sunna.Queue.Service
   alias Oneiroi.Sunna.Work.Title
-  alias Oneiroi.Sunna.WorkRouter
+  alias Oneiroi.Sunna.Commands.WorkRouter
 
   @plan "human/andrew/plan.md"
   @notes "human/andrew/notes.md"
@@ -66,7 +66,7 @@ defmodule Oneiroi.Seshat.TaskThreadsTest do
     end
 
     h = Gaia.household_of(andrew)
-    :ok = Queues.open_project(h, %{slug: "p", name: "P"}, andrew)
+    :ok = Service.open_project(h, %{slug: "p", name: "P"}, andrew)
 
     on_exit(fn ->
       File.rm_rf!(SimaQian.Household.dir(witness.id))
@@ -79,7 +79,7 @@ defmodule Oneiroi.Seshat.TaskThreadsTest do
   # A task whose first step reviews `doc`, ready from its opening.
   defp task!(ctx, slug, doc) do
     {:ok, n} =
-      Queues.open_task(
+      Service.open_task(
         ctx.h,
         %{
           project: "p",
@@ -579,7 +579,7 @@ defmodule Oneiroi.Seshat.TaskThreadsTest do
   # work document thread wakes the step's holder there, never the poster.
   test "a post in a task's thread or a work document thread wakes the step's holder", ctx do
     {:ok, n} =
-      Queues.open_task(
+      Service.open_task(
         ctx.h,
         %{
           project: "p",
@@ -593,7 +593,7 @@ defmodule Oneiroi.Seshat.TaskThreadsTest do
 
     thread = opened!(ctx, n)
     lily = "resident:#{ctx.lily.id}"
-    worker = Oneiroi.Sunna.TaskPostWorker
+    worker = Oneiroi.Sunna.Wakes.TaskPostWorker
 
     {:ok, %{number: reply}} =
       Seshat.household_reply(ctx.andrew, thread, %{"content" => "Start with the intro."})

@@ -23,8 +23,8 @@ defmodule Oneiroi.Ethos.SeedCaptureTest do
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Scope
   alias Oneiroi.Seshat
-  alias Oneiroi.Sunna.Schedules
-  alias Oneiroi.Sunna.Ticks
+  alias Oneiroi.Sunna.Schedules.Service
+  alias Oneiroi.Sunna.Clock.Ticks
 
   @day 86_400
 
@@ -262,7 +262,7 @@ defmodule Oneiroi.Ethos.SeedCaptureTest do
 
   test "8. night after day: the behaviour pass sees the day's seed with its origin, and cites it",
        ctx do
-    day = Ticks.local_day(Schedules.local_now(ctx.id))
+    day = Ticks.local_day(Service.local_now(ctx.id))
 
     {:ok, _} =
       Seshat.scene_write(

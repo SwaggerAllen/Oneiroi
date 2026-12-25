@@ -5,11 +5,11 @@ defmodule Oneiroi.Sunna.Checkins.History do
   alias Oneiroi.Gaia.Events.HouseCheckinScheduled
   alias Oneiroi.Repo
   alias Oneiroi.Scope
-  alias Oneiroi.Sunna.Checkins
+  alias Oneiroi.Sunna.Checkins.Claims
   alias Oneiroi.Sunna.Checkins.Steps
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events
-  alias Oneiroi.Sunna.QueueReads
+  alias Oneiroi.Sunna.Queue.Reads
   alias Oneiroi.Sunna.Store.Wake
 
   def list(kind, id) do
@@ -97,7 +97,7 @@ defmodule Oneiroi.Sunna.Checkins.History do
   defp outcome(e) do
     s = Jason.decode!(e.snapshot)
 
-    case QueueReads.checkin(s["household"], Checkins.slug(s)) do
+    case Reads.checkin(s["household"], Claims.slug(s)) do
       nil -> %{status: "claimed"}
       t -> %{task: t.number, status: status(t), snapshot: s}
     end
@@ -117,7 +117,7 @@ defmodule Oneiroi.Sunna.Checkins.History do
         nil
 
       r ->
-        page = QueueReads.task(r.household, r.task)
+        page = Reads.task(r.household, r.task)
         %{key: r.run_id, label: page.task.checkin["label"]}
     end
   end

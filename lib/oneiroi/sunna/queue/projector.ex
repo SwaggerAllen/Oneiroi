@@ -6,7 +6,7 @@ defmodule Oneiroi.Sunna.Queue.Projector do
   folds onto its question, never onto an activity row.
   After every change to a task its activities' `view` (ready, waiting,
   or their own status) and the task's open layer are read again off the
-  rows by `Oneiroi.Sunna.Queue.Graph`, so the screens filter on a column
+  rows by `Oneiroi.Sunna.Rules.Graph`, so the screens filter on a column
   and never recompute the layers.
   """
   use Oneiroi.Projection, name: "sunna_queue"
@@ -15,13 +15,13 @@ defmodule Oneiroi.Sunna.Queue.Projector do
 
   alias Ecto.Multi
   alias Oneiroi.Sunna.Backlog.BoardProjection
-  alias Oneiroi.Sunna.CoderAlias
+  alias Oneiroi.Sunna.Events.CoderAlias
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.Queue
-  alias Oneiroi.Sunna.Queue.Graph
+  alias Oneiroi.Sunna.Queue.Household
+  alias Oneiroi.Sunna.Rules.Graph
   alias Oneiroi.Sunna.Queue.Task.Marks
-  alias Oneiroi.Sunna.QueueRules
-  alias Oneiroi.Sunna.QueueStore, as: S
+  alias Oneiroi.Sunna.Rules.QueueRules
+  alias Oneiroi.Sunna.Store.Queue, as: S
 
   # A handoff cleared clears its binding with it (sunna#219).
   @unbound [
@@ -123,23 +123,23 @@ defmodule Oneiroi.Sunna.Queue.Projector do
 
         %{
           household_id: e.id,
-          act_id: Queue.get(spec, :id),
+          act_id: Household.get(spec, :id),
           task: e.number,
           layer: i,
           position: j,
-          name: Queue.get(spec, :name),
-          slot: Queue.get(spec, :slot),
-          type: Queue.get(spec, :type),
-          assignee: coder(Queue.get(spec, :assignee)),
+          name: Household.get(spec, :name),
+          slot: Household.get(spec, :slot),
+          type: Household.get(spec, :type),
+          assignee: coder(Household.get(spec, :assignee)),
           status: if(imported, do: "done", else: "pending"),
           view: if(imported, do: "done", else: "waiting"),
-          artifact: Queue.get(spec, :artifact),
-          destination: Queue.get(spec, :destination),
-          surface_additions: Queue.get(spec, :surface_additions) || [],
-          surface_additions_by: Queue.get(spec, :surface_additions_by),
-          action: Queue.get(spec, :action),
-          optional: Queue.get(spec, :optional) == true,
-          throwback: Queue.get(spec, :throwback),
+          artifact: Household.get(spec, :artifact),
+          destination: Household.get(spec, :destination),
+          surface_additions: Household.get(spec, :surface_additions) || [],
+          surface_additions_by: Household.get(spec, :surface_additions_by),
+          action: Household.get(spec, :action),
+          optional: Household.get(spec, :optional) == true,
+          throwback: Household.get(spec, :throwback),
           imported: imported,
           updated_at: e.at
         }
@@ -195,11 +195,11 @@ defmodule Oneiroi.Sunna.Queue.Projector do
     |> Multi.insert_all(
       :documents,
       S.Document,
-      for link <- Enum.uniq_by(List.wrap(e.links), &Queue.doc_key/1) do
+      for link <- Enum.uniq_by(List.wrap(e.links), &Household.doc_key/1) do
         %{
           household_id: e.id,
           task: e.number,
-          key: Queue.doc_key(link),
+          key: Household.doc_key(link),
           citation: link,
           role: "source",
           attached_by: who(e.actor),
@@ -1079,9 +1079,13 @@ defmodule Oneiroi.Sunna.Queue.Projector do
     )
     |> Multi.run(:placed, fn repo, _ ->
       old =
-        aliases_in(repo, e.id, Enum.map(placed, fn {spec, _i, _j} -> Queue.get(spec, :id) end))
+        aliases_in(
+          repo,
+          e.id,
+          Enum.map(placed, fn {spec, _i, _j} -> Household.get(spec, :id) end)
+        )
 
-      for {spec, i, j} <- placed, not Map.has_key?(old, Queue.get(spec, :id)) do
+      for {spec, i, j} <- placed, not Map.has_key?(old, Household.get(spec, :id)) do
         place(repo, e, spec, i, j)
       end
 
@@ -1105,7 +1109,7 @@ defmodule Oneiroi.Sunna.Queue.Projector do
       %S.Document{
         household_id: e.id,
         task: e.task,
-        key: Queue.doc_key(e.citation),
+        key: Household.doc_key(e.citation),
         citation: e.citation,
         role: e.role,
         attached_by: who(e.actor),
@@ -1119,7 +1123,7 @@ defmodule Oneiroi.Sunna.Queue.Projector do
   end)
 
   fold(%E.DocumentDetached{} = e, _metadata, fn multi ->
-    key = Queue.doc_key(e.citation)
+    key = Household.doc_key(e.citation)
 
     multi
     |> Multi.delete_all(
@@ -1575,23 +1579,23 @@ defmodule Oneiroi.Sunna.Queue.Projector do
           {spec, j} <- Enum.with_index(layer) do
         %{
           household_id: e.id,
-          act_id: Queue.get(spec, :id),
+          act_id: Household.get(spec, :id),
           task: e.task,
           layer: i,
           position: j,
-          name: Queue.get(spec, :name),
-          slot: Queue.get(spec, :slot),
-          type: Queue.get(spec, :type),
-          assignee: coder(Queue.get(spec, :assignee)),
+          name: Household.get(spec, :name),
+          slot: Household.get(spec, :slot),
+          type: Household.get(spec, :type),
+          assignee: coder(Household.get(spec, :assignee)),
           status: "pending",
           view: "waiting",
-          artifact: Queue.get(spec, :artifact),
-          destination: Queue.get(spec, :destination),
-          surface_additions: Queue.get(spec, :surface_additions) || [],
-          surface_additions_by: Queue.get(spec, :surface_additions_by),
-          action: Queue.get(spec, :action),
-          optional: Queue.get(spec, :optional) == true,
-          throwback: Queue.get(spec, :throwback),
+          artifact: Household.get(spec, :artifact),
+          destination: Household.get(spec, :destination),
+          surface_additions: Household.get(spec, :surface_additions) || [],
+          surface_additions_by: Household.get(spec, :surface_additions_by),
+          action: Household.get(spec, :action),
+          optional: Household.get(spec, :optional) == true,
+          throwback: Household.get(spec, :throwback),
           imported: false,
           updated_at: e.at
         }
@@ -1664,12 +1668,12 @@ defmodule Oneiroi.Sunna.Queue.Projector do
         list_words(
           "Cancelled",
           List.wrap(e.cancelled),
-          &"#{Queue.get(&1, :act_id)} (#{Queue.get(&1, :holder)})"
+          &"#{Household.get(&1, :act_id)} (#{Household.get(&1, :holder)})"
         ),
         list_words(
           "Withdrawn by the platform",
           List.wrap(e.closed),
-          &"#{Queue.get(&1, :question)} (#{Queue.get(&1, :answerer)})"
+          &"#{Household.get(&1, :question)} (#{Household.get(&1, :answerer)})"
         ),
         e.reason && "Reason: #{e.reason}."
       ]
@@ -1754,27 +1758,27 @@ defmodule Oneiroi.Sunna.Queue.Projector do
   defp stringify_keys(other), do: other
 
   defp resolves_conflicts?(template, layers) when is_binary(template) and is_list(layers),
-    do: Enum.any?(List.flatten(layers), &(Queue.get(&1, :type) == "resolve-conflicts"))
+    do: Enum.any?(List.flatten(layers), &(Household.get(&1, :type) == "resolve-conflicts"))
 
   defp resolves_conflicts?(_template, _layers), do: false
 
   defp place(repo, e, spec, i, j) do
-    id = Queue.get(spec, :id)
+    id = Household.get(spec, :id)
 
     set = [
       layer: i,
       position: j,
-      name: Queue.get(spec, :name),
-      slot: Queue.get(spec, :slot),
-      type: Queue.get(spec, :type),
-      assignee: coder(Queue.get(spec, :assignee)),
-      artifact: Queue.get(spec, :artifact),
-      destination: Queue.get(spec, :destination),
-      surface_additions: Queue.get(spec, :surface_additions) || [],
-      surface_additions_by: Queue.get(spec, :surface_additions_by),
-      action: Queue.get(spec, :action),
-      optional: Queue.get(spec, :optional) == true,
-      throwback: Queue.get(spec, :throwback),
+      name: Household.get(spec, :name),
+      slot: Household.get(spec, :slot),
+      type: Household.get(spec, :type),
+      assignee: coder(Household.get(spec, :assignee)),
+      artifact: Household.get(spec, :artifact),
+      destination: Household.get(spec, :destination),
+      surface_additions: Household.get(spec, :surface_additions) || [],
+      surface_additions_by: Household.get(spec, :surface_additions_by),
+      action: Household.get(spec, :action),
+      optional: Household.get(spec, :optional) == true,
+      throwback: Household.get(spec, :throwback),
       updated_at: e.at
     ]
 
@@ -1959,7 +1963,7 @@ defmodule Oneiroi.Sunna.Queue.Projector do
     end
   end
 
-  defp source(%{source: %{} = source}, key), do: Queue.get(source, key)
+  defp source(%{source: %{} = source}, key), do: Household.get(source, key)
   defp source(_e, _key), do: nil
 
   defp stringify(layers),

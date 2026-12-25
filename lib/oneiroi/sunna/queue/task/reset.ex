@@ -1,7 +1,7 @@
 defmodule Oneiroi.Sunna.Queue.Task.Reset do
   @moduledoc """
   The two reset buttons, a part of a task's aggregate
-  (`Oneiroi.Sunna.QueueTask`, sunna#136): a witness's alone, on one open
+  (`Oneiroi.Sunna.Queue.Task`, sunna#136): a witness's alone, on one open
   task, each reading and changing its live record (its activities, their
   statuses, holders and decisions, its slots and its questions), never
   its history.
@@ -45,11 +45,11 @@ defmodule Oneiroi.Sunna.Queue.Task.Reset do
       resolves_conflicts?: 2
     ]
 
-  alias Oneiroi.Sunna.Assignee
+  alias Oneiroi.Sunna.Rules.Assignee
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.QueueCommands, as: C
-  alias Oneiroi.Sunna.QueueRules, as: R
+  alias Oneiroi.Sunna.Commands.Queue, as: C
+  alias Oneiroi.Sunna.Rules.QueueRules, as: R
 
   @unknown Assignee.print(Assignee.unknown())
 

@@ -4,7 +4,7 @@ defmodule Oneiroi.Subsystem do
   subsystem is called through, by its siblings and by its system's own
   facade.
 
-      defmodule Oneiroi.Sunna.Queue do
+      defmodule Oneiroi.Sunna.Queue.Household do
         use Oneiroi.Subsystem, system: :sunna, slug: :queue
       end
 

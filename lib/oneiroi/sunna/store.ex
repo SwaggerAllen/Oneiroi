@@ -1,5 +1,10 @@
 defmodule Oneiroi.Sunna.Store do
   @moduledoc "The schedule projections and their queries, under the resident's scope."
+  use Boundary,
+    deps: [],
+    exports: :all
+
+  use Oneiroi.Subsystem, system: :sunna, slug: :store
   import Ecto.Query, only: [from: 2]
   import Oneiroi.Scope, only: [tenant: 0]
 

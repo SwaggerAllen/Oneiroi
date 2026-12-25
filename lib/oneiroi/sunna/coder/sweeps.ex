@@ -6,7 +6,7 @@ defmodule Oneiroi.Sunna.Coder.Sweeps do
 
   alias Oneiroi.Actor
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Sunna.Assignee
+  alias Oneiroi.Sunna.Rules.Assignee
   alias Oneiroi.Sunna.Coder.Bindings
   alias Oneiroi.Sunna.Coder.Coders
 

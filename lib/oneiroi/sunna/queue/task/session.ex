@@ -1,7 +1,7 @@
 defmodule Oneiroi.Sunna.Queue.Task.Session do
   @moduledoc """
   A delegated session's task, a part of a task's aggregate
-  (`Oneiroi.Sunna.QueueTask`, sunna#264 to #268): its calls recorded as
+  (`Oneiroi.Sunna.Queue.Task`, sunna#264 to #268): its calls recorded as
   the tool boundary read them, each once by its call's key (brain#225,
   seshat#194); its turns counted against its ceiling, each once, the count
   starting again at a reopen (sunna#267); its terminal transitions, one
@@ -17,7 +17,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Session do
 
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.QueueCommands, as: C
+  alias Oneiroi.Sunna.Commands.Queue, as: C
 
   @doc "The commands this part decides."
   @spec handles() :: [module()]

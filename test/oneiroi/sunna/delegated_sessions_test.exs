@@ -23,11 +23,11 @@ defmodule Oneiroi.Sunna.DelegatedSessionsTest do
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Events.Queue.SessionEnded
-  alias Oneiroi.Sunna.SessionWorker
+  alias Oneiroi.Sunna.Work.SessionWorker
   alias Oneiroi.Sunna.Work.Loop
   alias Oneiroi.Sunna.Work.SessionEnds
   alias Oneiroi.Sunna.Work.Title
-  alias Oneiroi.Sunna.WorkRouter
+  alias Oneiroi.Sunna.Commands.WorkRouter
 
   setup do
     witness = Fixtures.account!()

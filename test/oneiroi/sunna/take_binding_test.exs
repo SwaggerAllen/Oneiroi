@@ -17,10 +17,10 @@ defmodule Oneiroi.Sunna.TakeBindingTest do
   alias Oneiroi.Sunna.Coder.Bindings
   alias Oneiroi.Sunna.Coder.Coders
   alias Oneiroi.Sunna.Coder.Delegations
-  alias Oneiroi.Sunna.QueueCommands, as: C
-  alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.Queues
-  alias Oneiroi.Sunna.TaskRouter
+  alias Oneiroi.Sunna.Commands.Queue, as: C
+  alias Oneiroi.Sunna.Queue.Reads
+  alias Oneiroi.Sunna.Queue.Service
+  alias Oneiroi.Sunna.Commands.TaskRouter
 
   setup tags do
     witness = Fixtures.account!()
@@ -93,7 +93,7 @@ defmodule Oneiroi.Sunna.TakeBindingTest do
   defp row(ctx),
     do:
       ctx.h
-      |> QueueReads.task(ctx.n)
+      |> Reads.task(ctx.n)
       |> Map.fetch!(:layers)
       |> List.flatten()
       |> Enum.find(&(&1.act_id == ctx.act))
@@ -101,7 +101,7 @@ defmodule Oneiroi.Sunna.TakeBindingTest do
   test "a take from her primary's conversation binds the unbound step there, live; the delegate path accepts it",
        ctx do
     assert Sunna.binding(ctx.h, ctx.n, ctx.act) == nil
-    assert :ok = Queues.take(ctx.h, ctx.n, ctx.act, ctx.me, from_session: ctx.key)
+    assert :ok = Service.take(ctx.h, ctx.n, ctx.act, ctx.me, from_session: ctx.key)
 
     key = ctx.key
 
@@ -116,7 +116,7 @@ defmodule Oneiroi.Sunna.TakeBindingTest do
   end
 
   test "a take with no conversation binds nothing, and the run is refused not_bound", ctx do
-    assert :ok = Queues.take(ctx.h, ctx.n, ctx.act, ctx.me)
+    assert :ok = Service.take(ctx.h, ctx.n, ctx.act, ctx.me)
     assert Sunna.binding(ctx.h, ctx.n, ctx.act) == nil
     assert refusal(register(ctx, lease(ctx, ctx.key))) == "not_bound"
   end
@@ -144,7 +144,7 @@ defmodule Oneiroi.Sunna.TakeBindingTest do
   end
 
   test "a take from a key that is no open conversation of her primary's binds nothing", ctx do
-    assert :ok = Queues.take(ctx.h, ctx.n, ctx.act, ctx.me, from_session: "no-such-key")
+    assert :ok = Service.take(ctx.h, ctx.n, ctx.act, ctx.me, from_session: "no-such-key")
     assert Sunna.binding(ctx.h, ctx.n, ctx.act) == nil
   end
 
@@ -161,7 +161,7 @@ defmodule Oneiroi.Sunna.TakeBindingTest do
       )
 
     assert %{state: :ended} = Sunna.binding(ctx.h, ctx.n, ctx.act)
-    assert :ok = Queues.take(ctx.h, ctx.n, ctx.act, ctx.me, from_session: next)
+    assert :ok = Service.take(ctx.h, ctx.n, ctx.act, ctx.me, from_session: next)
     assert %{state: :live, session_key: ^next} = Sunna.binding(ctx.h, ctx.n, ctx.act)
     assert {:ok, %{session_key: ^next}} = register(ctx, lease(ctx, next))
   end

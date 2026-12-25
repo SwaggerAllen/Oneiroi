@@ -17,12 +17,12 @@ defmodule Oneiroi.Sunna.BacklogTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Sunna
-  alias Oneiroi.Sunna.BatchMigration
+  alias Oneiroi.Sunna.Queue.BatchMigration
   alias Oneiroi.Sunna.Commands
-  alias Oneiroi.Sunna.QuestionWorker
+  alias Oneiroi.Sunna.Questions.QuestionWorker
   alias Oneiroi.Sunna.Queue.State
   alias Oneiroi.Sunna.Work.Loop
-  alias Oneiroi.Sunna.WorkRouter
+  alias Oneiroi.Sunna.Commands.WorkRouter
 
   setup do
     witness = Fixtures.account!()
@@ -761,7 +761,7 @@ defmodule Oneiroi.Sunna.BacklogTest do
     :ok = Sunna.queue_open_project(c.h, %{slug: "site", name: "Site"}, c.me)
 
     Oneiroi.Scope.platform(fn ->
-      task = Oneiroi.Repo.get_by!(Oneiroi.Sunna.QueueStore.Task, household_id: c.h, number: t)
+      task = Oneiroi.Repo.get_by!(Oneiroi.Sunna.Store.Queue.Task, household_id: c.h, number: t)
       Oneiroi.Repo.update!(Ecto.Changeset.change(task, project: "site"))
     end)
 
@@ -899,7 +899,7 @@ defmodule Oneiroi.Sunna.BacklogTest do
       import Ecto.Query
 
       Oneiroi.Repo.update_all(
-        from(b in Oneiroi.Sunna.QueueStore.Batch, where: b.household_id == ^c.h),
+        from(b in Oneiroi.Sunna.Store.Queue.Batch, where: b.household_id == ^c.h),
         set: [legacy_order: true]
       )
     end)
@@ -914,7 +914,14 @@ defmodule Oneiroi.Sunna.BacklogTest do
 
     events = Enum.map(Oneiroi.EventStore.stream_forward("queue-" <> c.h), & &1.data)
     assert 1 == Enum.count(events, &is_struct(&1, Oneiroi.Sunna.Events.Queue.BatchDeleted))
-    rebuilt = Enum.reduce(events, %Oneiroi.Sunna.Queue{}, &Oneiroi.Sunna.Queue.apply(&2, &1))
+
+    rebuilt =
+      Enum.reduce(
+        events,
+        %Oneiroi.Sunna.Queue.Household{},
+        &Oneiroi.Sunna.Queue.Household.apply(&2, &1)
+      )
+
     assert rebuilt.batches[1].deleted
     refute rebuilt.batches[4].deleted
     assert [%{batch: 1, batch_deleted: true}] = Sunna.queue_backlog(c.h).finished

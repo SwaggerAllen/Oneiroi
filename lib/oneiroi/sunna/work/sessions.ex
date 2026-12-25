@@ -40,20 +40,19 @@ defmodule Oneiroi.Sunna.Work.Sessions do
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue.TaskNumbered
   alias Oneiroi.Sunna.FreeTime.Runs
-  alias Oneiroi.Sunna.Queue
+  alias Oneiroi.Sunna.Queue.Household
   alias Oneiroi.Sunna.Queue.Restream
   alias Oneiroi.Sunna.Queue.Templates
-  alias Oneiroi.Sunna.QueueCommands, as: C
-  alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.QueueRouter
-  alias Oneiroi.Sunna.QueueRules
+  alias Oneiroi.Sunna.Commands.Queue, as: C
+  alias Oneiroi.Sunna.Queue.Reads
+  alias Oneiroi.Sunna.Commands.QueueRouter
+  alias Oneiroi.Sunna.Rules.QueueRules
   alias Oneiroi.Sunna.Store
-  alias Oneiroi.Sunna.TaskMoves
-  alias Oneiroi.Sunna.WorkDecision
+  alias Oneiroi.Sunna.Queue.Moves
+  alias Oneiroi.Sunna.Rules.WorkDecision
 
   @project "sessions"
   @template "delegated-session"
-  @switch "delegated_sessions"
   @actor Actor.new(:job, "sessions")
   # The work line's own job moves the step for the platform (sunna#109):
   # the queue lets it, as it lets the line fail a stopped run's step.
@@ -69,11 +68,11 @@ defmodule Oneiroi.Sunna.Work.Sessions do
   def template, do: @template
 
   @doc "The words a session's every call is refused in while the switch is off (brain#225)."
-  def switched_off_words, do: "delegated sessions switched off"
+  defdelegate switched_off_words, to: Oneiroi.Sunna.Queue.Sessions
 
   @doc "Whether her agreement lets her fire, claim and reopen sessions (agathos-daimon#75)."
   @spec on?(String.t()) :: boolean()
-  def on?(resident_id), do: AgathosDaimon.switch_on?(resident_id, @switch)
+  defdelegate on?(resident_id), to: Oneiroi.Sunna.Queue.Sessions
 
   @doc "Whether a task is a delegated session's: its row or page carries a session."
   def session?(%{task: %{session: %{}}}), do: true
@@ -95,7 +94,7 @@ defmodule Oneiroi.Sunna.Work.Sessions do
          :ok <- switch_on(resident_id),
          {:ok, turns} <- turns(attrs[:turns]),
          :ok <- Restream.ensure(h) do
-      TaskMoves.locked(h, fn -> open(h, resident_id, session_key, attrs, turns) end)
+      Moves.locked(h, fn -> open(h, resident_id, session_key, attrs, turns) end)
     end
   end
 
@@ -182,7 +181,7 @@ defmodule Oneiroi.Sunna.Work.Sessions do
       }
 
       with {:ok, [%TaskNumbered{number: ^n}]} <- QueueRouter.dispatch_sited(command),
-           {:ok, _} <- TaskMoves.dispatch_move(%{command | task: n}) do
+           {:ok, _} <- Moves.dispatch_move(%{command | task: n}) do
         _ = work_worker().enqueue_check(resident_id)
         {:ok, n}
       end
@@ -258,7 +257,7 @@ defmodule Oneiroi.Sunna.Work.Sessions do
 
   defp dispatch(c), do: with({:ok, _} <- QueueRouter.dispatch_sited(c), do: :ok)
 
-  defp queue(h), do: Commanded.aggregate_state(Oneiroi.Commanded, Queue, "queue-#{h}")
+  defp queue(h), do: Commanded.aggregate_state(Oneiroi.Commanded, Household, "queue-#{h}")
 
   @doc """
   The title: `Session: ` and the outcome's first line, cut at a word
@@ -293,7 +292,7 @@ defmodule Oneiroi.Sunna.Work.Sessions do
   def of_key(resident_id, key) when is_binary(key) do
     with %{space: h, task: n} when is_binary(h) and is_integer(n) <-
            Scope.resident(resident_id, fn -> Store.work_session_by_key(key) end),
-         %{task: %{session: %{} = s}, layers: layers} <- QueueReads.task(h, n),
+         %{task: %{session: %{} = s}, layers: layers} <- Reads.task(h, n),
          [%{act_id: act} = a | _] <- List.flatten(layers) do
       %{resident_id: resident_id, household: h, task: n, act: act, step: a, session: s}
     else
@@ -309,9 +308,9 @@ defmodule Oneiroi.Sunna.Work.Sessions do
   `:not_session` for any other step.
   """
   def count_turn(h, task, act, run_id, turn) do
-    case QueueReads.task(h, task) do
+    case Reads.task(h, task) do
       %{task: %{session: %{"turns" => ceiling}}} ->
-        case TaskMoves.dispatch_move(%C.CountSessionTurn{
+        case Moves.dispatch_move(%C.CountSessionTurn{
                actor: @line,
                at: Clock.now(),
                id: h,
@@ -336,7 +335,7 @@ defmodule Oneiroi.Sunna.Work.Sessions do
 
   @doc "A call recorded on its session's task, once by its key (brain#225, seshat#194)."
   def record_call(h, task, act, key, entry) do
-    TaskMoves.dispatch_move(%C.RecordSessionCall{
+    Moves.dispatch_move(%C.RecordSessionCall{
       actor: @actor,
       at: Clock.now(),
       id: h,
@@ -362,7 +361,7 @@ defmodule Oneiroi.Sunna.Work.Sessions do
          {:ok, h} <- household(resident_id) do
       her = "resident:" <> resident_id
 
-      for t <- QueueReads.tasks(h),
+      for t <- Reads.tasks(h),
           t.project == @project,
           t.status == "open",
           %{session: %{}} <- [t],
@@ -379,7 +378,7 @@ defmodule Oneiroi.Sunna.Work.Sessions do
   end
 
   defp session_steps(h, n) do
-    case QueueReads.task(h, n) do
+    case Reads.task(h, n) do
       %{layers: layers} -> Enum.filter(List.flatten(layers), &(&1.type == "session"))
       _ -> []
     end
@@ -434,7 +433,7 @@ defmodule Oneiroi.Sunna.Work.Sessions do
 
   defp ready_sessions(h) do
     h
-    |> QueueReads.activities(%{views: ["ready"], type: "session"})
+    |> Reads.activities(%{views: ["ready"], type: "session"})
     |> Enum.filter(&(Map.get(&1, :session) == true and is_nil(WorkDecision.step_hold(&1))))
   end
 
@@ -473,7 +472,7 @@ defmodule Oneiroi.Sunna.Work.Sessions do
          {:ok, e} <- ended_entry(s, task, ended),
          "resident:" <> resident_id <- t.owner,
          {:ok, to, number} <- deliver(resident_id, s, letter_text(h, t, s, e)) do
-      TaskMoves.dispatch_move(%C.RecordSessionLetter{
+      Moves.dispatch_move(%C.RecordSessionLetter{
         actor: @actor,
         at: Clock.now(),
         id: h,
@@ -494,7 +493,7 @@ defmodule Oneiroi.Sunna.Work.Sessions do
   # carries it is not there yet, and waits to be tried again; only one
   # already lettered is done.
   defp ended_task(h, task) do
-    case QueueReads.task(h, task) do
+    case Reads.task(h, task) do
       %{task: %{session: %{} = s} = t} -> {:ok, t, s}
       _not_yet -> {:error, not_yet(task)}
     end
@@ -610,7 +609,7 @@ defmodule Oneiroi.Sunna.Work.Sessions do
 
   # Named at the call: each of these reads this module back, so an alias
   # would close a cycle `mix xref graph --format cycles` counts.
-  defp work_worker, do: Module.concat([Oneiroi, Sunna, WorkWorker])
+  defp work_worker, do: Module.concat([Oneiroi, Sunna, Work, Worker])
   defp work_loop, do: Module.concat([Oneiroi, Sunna, Work, Loop])
-  defp queues, do: Module.concat([Oneiroi, Sunna, Queues])
+  defp queues, do: Module.concat([Oneiroi, Sunna, Queue, Service])
 end

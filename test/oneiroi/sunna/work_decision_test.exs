@@ -3,7 +3,7 @@ defmodule Oneiroi.Sunna.WorkDecisionTest do
   use ExUnit.Case, async: true
 
   alias Oneiroi.Sunna.Work.Rest
-  alias Oneiroi.Sunna.WorkDecision
+  alias Oneiroi.Sunna.Rules.WorkDecision
 
   @card %{act: "3.1", task: 3, household: "h"}
 

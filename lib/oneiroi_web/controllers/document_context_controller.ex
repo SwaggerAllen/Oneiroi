@@ -13,7 +13,6 @@ defmodule OneiroiWeb.DocumentContextController do
   alias Oneiroi.Gaia
   alias Oneiroi.Seshat
   alias Oneiroi.Sunna
-  alias Oneiroi.Sunna.Queue
   alias OpenApiSpex.Reference
 
   tags(["documents"])
@@ -31,7 +30,7 @@ defmodule OneiroiWeb.DocumentContextController do
 
   def show(conn, params) do
     citation = to_string(params["citation"] || "") |> String.trim()
-    key = Queue.doc_key(citation)
+    key = Sunna.queue_doc_key(citation)
     actor = actor(conn)
     household = Gaia.household_of(actor)
 
@@ -49,7 +48,7 @@ defmodule OneiroiWeb.DocumentContextController do
 
   defp context(conn, citation, key, actor, household) do
     {mine, house_path, resident} = place(conn, key)
-    open_review = if(household, do: review(household, Queue.me(actor), key))
+    open_review = if(household, do: review(household, Sunna.queue_me(actor), key))
 
     json(conn, %{
       citation: key,
@@ -170,7 +169,8 @@ defmodule OneiroiWeb.DocumentContextController do
     household
     |> Sunna.queue_activities(%{who: me, views: ["ready", "active"]})
     |> Enum.find(
-      &(&1.type == "review" and is_binary(&1.artifact) and Queue.doc_key(&1.artifact) in wanted)
+      &(&1.type == "review" and is_binary(&1.artifact) and
+          Sunna.queue_doc_key(&1.artifact) in wanted)
     )
   end
 end

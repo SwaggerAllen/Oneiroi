@@ -1,5 +1,12 @@
 defmodule Oneiroi.Sunna.Commands do
   @moduledoc "The schedule aggregate's commands; `id` is the resident's id."
+  use Boundary,
+    deps: [
+      Oneiroi.Sunna.Error
+    ],
+    exports: :all
+
+  use Oneiroi.Subsystem, system: :sunna, slug: :commands
 
   defmodule SetCheckin do
     use Oneiroi.Command,
@@ -266,4 +273,8 @@ defmodule Oneiroi.Sunna.Commands do
   defmodule SetHousePrompt do
     use Oneiroi.Command, fields: [:id, :key, :prompt, :parts], bounds: [key: 64, prompt: 4_000]
   end
+
+  @doc false
+  # The kinds this subsystem builds, gathered by `Oneiroi.Sunna.errors/0` (apsu#93).
+  def errors, do: Oneiroi.Sunna.Commands.Errors.all()
 end

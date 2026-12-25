@@ -16,7 +16,7 @@ defmodule Oneiroi.Sunna.Work.WaitingAnswers do
 
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Sunna.AnswerKinds
+  alias Oneiroi.Sunna.Wake.AnswerKinds
 
   @doc """
   The paragraph for the run whose key is `key`, led by a blank line so it

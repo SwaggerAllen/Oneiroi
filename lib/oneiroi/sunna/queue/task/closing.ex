@@ -1,6 +1,6 @@
 defmodule Oneiroi.Sunna.Queue.Task.Closing do
   @moduledoc """
-  A task's end, a part of a task's aggregate (`Oneiroi.Sunna.QueueTask`,
+  A task's end, a part of a task's aggregate (`Oneiroi.Sunna.Queue.Task`,
   sunna#136): dropped by its owner or a witness, archived when made by
   mistake (sunna#120, an open one dropped first), and its completion,
   which every part that can complete it appends (`QueueTask.Acts`) and
@@ -22,8 +22,8 @@ defmodule Oneiroi.Sunna.Queue.Task.Closing do
 
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.Queue.Graph, as: G
-  alias Oneiroi.Sunna.QueueCommands, as: C
+  alias Oneiroi.Sunna.Rules.Graph, as: G
+  alias Oneiroi.Sunna.Commands.Queue, as: C
 
   @doc "The commands this part decides."
   @spec handles() :: [module()]

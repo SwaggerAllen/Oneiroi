@@ -7,7 +7,7 @@ defmodule Oneiroi.Sunna.CoderAliasTest do
   use ExUnit.Case, async: true
 
   alias Commanded.Event.Upcaster
-  alias Oneiroi.Sunna.CoderAlias
+  alias Oneiroi.Sunna.Events.CoderAlias
   alias Oneiroi.Sunna.Events.Queue, as: E
 
   @id "7b0b3c1e-8d0a-4c55-9a43-0f6d1d2d6a10"

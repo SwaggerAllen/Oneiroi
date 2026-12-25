@@ -15,7 +15,7 @@ defmodule Oneiroi.Apsu.JobsTest do
   alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.SandboxCallers
-  alias Oneiroi.Sunna.QuestionWorker
+  alias Oneiroi.Sunna.Questions.QuestionWorker
 
   defp process do
     spawn(fn ->

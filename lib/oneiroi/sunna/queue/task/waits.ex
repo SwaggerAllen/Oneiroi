@@ -1,7 +1,7 @@
 defmodule Oneiroi.Sunna.Queue.Task.Waits do
   @moduledoc """
   A task waiting on whole tasks (sunna#144), a part of a task's aggregate
-  (`Oneiroi.Sunna.QueueTask`, sunna#136): the wait set by the task's
+  (`Oneiroi.Sunna.Queue.Task`, sunna#136): the wait set by the task's
   owner or a witness, with a reason, checked against the house's waits as
   the caller read them (sunna#127); and cleared, by a person, or by the
   release manager when the task waited on completes or is dropped
@@ -19,9 +19,9 @@ defmodule Oneiroi.Sunna.Queue.Task.Waits do
 
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.Queue.Graph, as: G
-  alias Oneiroi.Sunna.QueueCommands, as: C
-  alias Oneiroi.Sunna.QueueRules, as: R
+  alias Oneiroi.Sunna.Rules.Graph, as: G
+  alias Oneiroi.Sunna.Commands.Queue, as: C
+  alias Oneiroi.Sunna.Rules.QueueRules, as: R
 
   @doc "The commands this part decides."
   @spec handles() :: [module()]

@@ -40,17 +40,17 @@ defmodule Oneiroi.Sunna.Questions.Listens do
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Scope
-  alias Oneiroi.Sunna.Assignee
+  alias Oneiroi.Sunna.Rules.Assignee
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Questions.LateAnswers
   alias Oneiroi.Sunna.Queue.Task.Listening
-  alias Oneiroi.Sunna.QueueCommands, as: C
-  alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.QueueRules, as: R
-  alias Oneiroi.Sunna.QueueStore, as: S
+  alias Oneiroi.Sunna.Commands.Queue, as: C
+  alias Oneiroi.Sunna.Queue.Reads
+  alias Oneiroi.Sunna.Rules.QueueRules, as: R
+  alias Oneiroi.Sunna.Store.Queue, as: S
   alias Oneiroi.Sunna.Store
-  alias Oneiroi.Sunna.TaskMoves
-  alias Oneiroi.Sunna.WakeCall
+  alias Oneiroi.Sunna.Queue.Moves
+  alias Oneiroi.Sunna.Wake.Call
   alias Oneiroi.Sunna.Wakes.TaskWakes
 
   @actor Actor.platform()
@@ -258,10 +258,10 @@ defmodule Oneiroi.Sunna.Questions.Listens do
         cond do
           # Already a listen's arrival (its deadline's job found it first):
           # delivered by that listen, never by the fallback beside it.
-          QueueReads.arrived?(resident_id, letter.number) ->
+          Reads.arrived?(resident_id, letter.number) ->
             :ok
 
-          l = Enum.find(QueueReads.listens(resident: resident_id), &arrival?(&1, letter, parents)) ->
+          l = Enum.find(Reads.listens(resident: resident_id), &arrival?(&1, letter, parents)) ->
             arrive(l, letter.number)
 
           true ->
@@ -345,7 +345,7 @@ defmodule Oneiroi.Sunna.Questions.Listens do
   deadline has passed, the step is blocked.
   """
   def deadline(household_id, listen_id) do
-    case QueueReads.listen(household_id, listen_id) do
+    case Reads.listen(household_id, listen_id) do
       %S.Listen{ended_at: nil} = l -> decide(l)
       _ended_or_none -> :ok
     end
@@ -353,7 +353,7 @@ defmodule Oneiroi.Sunna.Questions.Listens do
 
   @doc "Every open listen past its deadline decided (sunna#216): at boot and on each tick."
   def sweep do
-    for l <- QueueReads.listens(due: Clock.now()), do: decide(l)
+    for l <- Reads.listens(due: Clock.now()), do: decide(l)
     :ok
   end
 
@@ -385,7 +385,7 @@ defmodule Oneiroi.Sunna.Questions.Listens do
       reason: Map.get(how, :reason)
     }
 
-    case TaskMoves.dispatch_move(command) do
+    case Moves.dispatch_move(command) do
       {:ok, _events} ->
         :ok
 
@@ -428,8 +428,8 @@ defmodule Oneiroi.Sunna.Questions.Listens do
   chat's letter wake takes it as any platform letter (sunna#62, #168).
   """
   def timeout_notice(household_id, listen_id) do
-    with %S.Listen{cause: "deadline"} = l <- QueueReads.listen(household_id, listen_id),
-         {:ok, row} <- WakeCall.resident(l.resident_id),
+    with %S.Listen{cause: "deadline"} = l <- Reads.listen(household_id, listen_id),
+         {:ok, row} <- Call.resident(l.resident_id),
          {:ok, chat} <- Kumbukumbu.main_session(l.resident_id, row.account_id, @actor),
          {:ok, _} <- Kumbukumbu.letter_to_session(l.resident_id, chat, timeout_text(l), @actor) do
       :ok
@@ -445,7 +445,7 @@ defmodule Oneiroi.Sunna.Questions.Listens do
     zone = Local.zone(l.resident_id)
 
     title =
-      case QueueReads.task(l.household_id, l.task) do
+      case Reads.task(l.household_id, l.task) do
         %{task: %{title: t}} -> " “#{t}”"
         _none -> ""
       end

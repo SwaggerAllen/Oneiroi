@@ -18,7 +18,7 @@ defmodule OneiroiWeb.WorkThreadsRoutesTest do
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.Household.TaskThreadWorker
   alias Oneiroi.SimaQian
-  alias Oneiroi.Sunna.Queues
+  alias Oneiroi.Sunna.Queue.Service
 
   @plan "human/andrew/plan.md"
 
@@ -41,10 +41,10 @@ defmodule OneiroiWeb.WorkThreadsRoutesTest do
         "content" => "Draft one."
       })
 
-    :ok = Queues.open_project(h, %{slug: "p", name: "P"}, andrew)
+    :ok = Service.open_project(h, %{slug: "p", name: "P"}, andrew)
 
     {:ok, n} =
-      Queues.open_task(
+      Service.open_task(
         h,
         %{
           project: "p",

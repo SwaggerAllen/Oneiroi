@@ -1,7 +1,7 @@
 defmodule Oneiroi.Sunna.Queue.Task.Review do
   @moduledoc """
   A review decided and its merge settled, a part of a task's aggregate
-  (`Oneiroi.Sunna.QueueTask`, sunna#136). A review is decided by its
+  (`Oneiroi.Sunna.Queue.Task`, sunna#136). A review is decided by its
   assignee alone, since the decision is the authorization (§6.1): an
   approval at the pin the reviewer saw, a refusal sending work back to
   an earlier activity (§7, sunna#114). A pull request's review with no
@@ -45,10 +45,10 @@ defmodule Oneiroi.Sunna.Queue.Task.Review do
 
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.Queue.Graph, as: G
+  alias Oneiroi.Sunna.Rules.Graph, as: G
   alias Oneiroi.Sunna.Queue.Task.Returns
-  alias Oneiroi.Sunna.QueueCommands, as: C
-  alias Oneiroi.Sunna.QueueRules, as: R
+  alias Oneiroi.Sunna.Commands.Queue, as: C
+  alias Oneiroi.Sunna.Rules.QueueRules, as: R
 
   @outcomes ~w(approved changes declined)
 

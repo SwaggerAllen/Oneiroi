@@ -23,7 +23,7 @@ defmodule Oneiroi.Sunna.Questions.LateAnswerWakes do
   alias Oneiroi.Kumbukumbu.Events.Memory.HouseLetterSent
   alias Oneiroi.Sunna.Events.ActivityRunEnded
   alias Oneiroi.Sunna.Events.WorkSessionReleased
-  alias Oneiroi.Sunna.LateAnswerWorker
+  alias Oneiroi.Sunna.Questions.LateAnswerWorker
 
   @wait 5
 

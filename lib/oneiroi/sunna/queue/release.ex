@@ -54,9 +54,9 @@ defmodule Oneiroi.Sunna.Queue.Release do
   require Logger
 
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.Queue.Graph
-  alias Oneiroi.Sunna.QueueCommands, as: C
-  alias Oneiroi.Sunna.TaskMoves
+  alias Oneiroi.Sunna.Rules.Graph
+  alias Oneiroi.Sunna.Commands.Queue, as: C
+  alias Oneiroi.Sunna.Queue.Moves
 
   # `task_waits`: task → the tasks it waits on (sunna#144); `completed`
   # and `dropped`: the tasks complete each way; `releasing`: the tasks
@@ -122,7 +122,7 @@ defmodule Oneiroi.Sunna.Queue.Release do
   # refused, or a dispatch that failed, is passed over so the clearings
   # after it still go, and raised (`failed/2`).
   defp dispatch(command) do
-    case TaskMoves.dispatch_move(command) do
+    case Moves.dispatch_move(command) do
       {:ok, _events} -> :ok
       {:error, e} -> failed(command, e)
     end

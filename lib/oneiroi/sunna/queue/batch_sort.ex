@@ -14,10 +14,10 @@ defmodule Oneiroi.Sunna.Queue.BatchSort do
   alias Oneiroi.Sunna.Backlog.DependencySort
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.Queue
-  alias Oneiroi.Sunna.QueueCommands, as: C
-  alias Oneiroi.Sunna.QueueRouter
-  alias Oneiroi.Sunna.QueueStore, as: S
+  alias Oneiroi.Sunna.Queue.Household
+  alias Oneiroi.Sunna.Commands.Queue, as: C
+  alias Oneiroi.Sunna.Commands.QueueRouter
+  alias Oneiroi.Sunna.Store.Queue, as: S
 
   def preview(id, batch) do
     with {:ok, read} <- read(id, batch), do: {:ok, read.preview}
@@ -253,7 +253,7 @@ defmodule Oneiroi.Sunna.Queue.BatchSort do
   end
 
   defp order_change(id, batch, n) do
-    queue = Commanded.aggregate_state(Oneiroi.Commanded, Queue, "queue-#{id}")
+    queue = Commanded.aggregate_state(Oneiroi.Commanded, Household, "queue-#{id}")
 
     if queue.batches[batch].kind == "rule",
       do: claim_change(id, batch, n) || queue.orders[batch],

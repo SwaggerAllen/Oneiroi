@@ -1,11 +1,11 @@
 defmodule Oneiroi.Sunna.Backlog.BoardDecisions do
   @moduledoc "The household aggregate's label and batch decisions (sunna#229, #232–234)."
-  alias Oneiroi.Sunna.Assignee
+  alias Oneiroi.Sunna.Rules.Assignee
   alias Oneiroi.Sunna.Backlog.BatchRule
   alias Oneiroi.Sunna.Backlog.Board
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.QueueRules, as: R
+  alias Oneiroi.Sunna.Rules.QueueRules, as: R
 
   def migrate(s, c) do
     deletions =

@@ -1,6 +1,6 @@
 defmodule Oneiroi.Sunna.Queue.Task.Questions do
   @moduledoc """
-  A question, a part of a task's aggregate (`Oneiroi.Sunna.QueueTask`,
+  A question, a part of a task's aggregate (`Oneiroi.Sunna.Queue.Task`,
   sunna#136, sunna#197): its own object attached to one step of the task,
   the asking step, never an activity. It takes no step number and sits
   in no layer; it is cited `<asking step>/q<n>`, numbered per asking step
@@ -51,13 +51,13 @@ defmodule Oneiroi.Sunna.Queue.Task.Questions do
       question: 2
     ]
 
-  alias Oneiroi.Sunna.Assignee
+  alias Oneiroi.Sunna.Rules.Assignee
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.Queue.Graph, as: G
+  alias Oneiroi.Sunna.Rules.Graph, as: G
   alias Oneiroi.Sunna.Queue.Task.Returns
-  alias Oneiroi.Sunna.QueueCommands, as: C
-  alias Oneiroi.Sunna.QueueRules, as: R
+  alias Oneiroi.Sunna.Commands.Queue, as: C
+  alias Oneiroi.Sunna.Rules.QueueRules, as: R
 
   @doc "The commands this part decides."
   @spec handles() :: [module()]

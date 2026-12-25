@@ -7,7 +7,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Days do
   instant of the day after, so `to=2026-11-10` includes the 10th. An
   instant is taken as given, `from` inclusive and `to` exclusive. The
   day of an instant is its ISO date in her zone, as the schedule reads
-  it (`Oneiroi.Sunna.Ticks.local_day/1`).
+  it (`Oneiroi.Sunna.Clock.Ticks.local_day/1`).
   """
 
   alias Oneiroi.AgathosDaimon.Local

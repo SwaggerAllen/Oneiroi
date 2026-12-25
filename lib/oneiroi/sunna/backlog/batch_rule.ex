@@ -1,6 +1,6 @@
 defmodule Oneiroi.Sunna.Backlog.BatchRule do
   @moduledoc "The grammar and predicate of a computed batch (sunna#229, #233)."
-  alias Oneiroi.Sunna.QueueRules
+  alias Oneiroi.Sunna.Rules.QueueRules
 
   def name("questionable"), do: {:invalid, "questionable is a state, mark the task instead"}
 

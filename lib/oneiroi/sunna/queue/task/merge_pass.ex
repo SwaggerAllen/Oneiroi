@@ -1,7 +1,7 @@
 defmodule Oneiroi.Sunna.Queue.Task.MergePass do
   @moduledoc """
   The merge pass's moves on a task, a part of a task's aggregate
-  (`Oneiroi.Sunna.QueueTask`, sunna#136), the platform's alone and only on
+  (`Oneiroi.Sunna.Queue.Task`, sunna#136), the platform's alone and only on
   a task on doc-to-pr's resolve-conflicts version (sunna#199 (b)) whose
   merge's review has not settled:
 
@@ -25,11 +25,11 @@ defmodule Oneiroi.Sunna.Queue.Task.MergePass do
 
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.Queue.Graph, as: G
+  alias Oneiroi.Sunna.Rules.Graph, as: G
   alias Oneiroi.Sunna.Queue.Task.Acts
   alias Oneiroi.Sunna.Queue.Task.Questions
   alias Oneiroi.Sunna.Queue.Task.Returns
-  alias Oneiroi.Sunna.QueueCommands, as: C
+  alias Oneiroi.Sunna.Commands.Queue, as: C
 
   @held ~w(head_mismatch checks_not_green blocked mergeability_pending mergeability_unresolved)
 

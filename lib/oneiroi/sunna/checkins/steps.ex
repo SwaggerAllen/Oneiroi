@@ -1,6 +1,6 @@
 defmodule Oneiroi.Sunna.Checkins.Steps do
   @moduledoc """
-  Schedule-driven task moves (sunna#261). Work serializes the decision.
+  Schedule-driven task moves (sunna#261). Line serializes the decision.
   Task moves reflect that decision and are repairable from it on a tick.
   The household lock orders opening, expiry and repair with task moves.
   """
@@ -12,21 +12,21 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
   alias Oneiroi.Scope
   alias Oneiroi.Sunna.Commands.ChangeCheckinRun
   alias Oneiroi.Sunna.Error
-  alias Oneiroi.Sunna.QueueCommands, as: C
-  alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.QueueRules
-  alias Oneiroi.Sunna.TaskMoves
-  alias Oneiroi.Sunna.WakeCall
-  alias Oneiroi.Sunna.WakeLog
-  alias Oneiroi.Sunna.Work
+  alias Oneiroi.Sunna.Commands.Queue, as: C
+  alias Oneiroi.Sunna.Queue.Reads
+  alias Oneiroi.Sunna.Rules.QueueRules
+  alias Oneiroi.Sunna.Queue.Moves
+  alias Oneiroi.Sunna.Wake.Call
+  alias Oneiroi.Sunna.Wake.Log
+  alias Oneiroi.Sunna.Work.Line
   alias Oneiroi.Sunna.Work.CheckinRun
-  alias Oneiroi.Sunna.WorkRouter
+  alias Oneiroi.Sunna.Commands.WorkRouter
 
   @job Actor.new(:job, "checkins")
   @house :"Elixir.Oneiroi.Seshat.HouseholdTurnWorker"
-  @resident :"Elixir.Oneiroi.Sunna.WorkWorker"
+  @resident :"Elixir.Oneiroi.Sunna.Work.Worker"
 
-  def work(id), do: Commanded.aggregate_state(Oneiroi.Commanded, Work, "work-#{id}")
+  def work(id), do: Commanded.aggregate_state(Oneiroi.Commanded, Line, "work-#{id}")
 
   defp holder(h, %{type: "checkin-thread"}), do: h
   defp holder(_, %{assignee: "resident:" <> id}), do: id
@@ -54,14 +54,14 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
   def start(id, run_id, turn) do
     case work(id).checkin_runs[run_id] do
       nil -> unreadable(run_id)
-      r -> TaskMoves.locked(r.household, fn -> start_turn(r, turn) end)
+      r -> Moves.locked(r.household, fn -> start_turn(r, turn) end)
     end
   end
 
   defp start_turn(r, turn) do
     with {:ok, [_]} <- change(r, "start", turn, nil) do
       # Only the winning turn delivered the note (sunna#71, #261).
-      s = QueueReads.task(r.household, r.task).task.checkin
+      s = Reads.task(r.household, r.task).task.checkin
       _ = record_wake(r, s)
       :ok
     end
@@ -69,11 +69,11 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
 
   defp record_wake(r, %{"kind" => "house"} = s) do
     thread = "threads/checkin-#{s["day"]}-#{s["key"]}"
-    WakeLog.run(r.id, "checkin", [%{kind: "post", thread: thread}], household_id: r.household)
+    Log.run(r.id, "checkin", [%{kind: "post", thread: thread}], household_id: r.household)
   end
 
   defp record_wake(r, s),
-    do: WakeLog.run(r.id, "checkin", [%{kind: "checkin", key: s["key"], day: s["day"]}])
+    do: Log.run(r.id, "checkin", [%{kind: "checkin", key: s["key"], day: s["day"]}])
 
   def ended(id, run_id, turn, result) do
     state = if match?({:ok, _}, result), do: "completed", else: "failed"
@@ -86,7 +86,7 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
 
   defp finish(r, state, turn, note) do
     with {:ok, [_]} <- change(r, state, turn, note) do
-      TaskMoves.locked(r.household, fn -> advance(QueueReads.task(r.household, r.task)) end)
+      Moves.locked(r.household, fn -> advance(Reads.task(r.household, r.task)) end)
     end
   end
 
@@ -127,7 +127,7 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
 
       "thread" ->
         with :ok <- move(t, a, C.FinishActivity, note: note),
-             do: advance(QueueReads.task(t.household_id, t.number))
+             do: advance(Reads.task(t.household_id, t.number))
 
       _ ->
         move(t, a, C.FinishActivity, note: note)
@@ -192,16 +192,16 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
         [actor: @job, id: t.household_id, task: t.number, act: a.act_id, at: Clock.now()] ++ attrs
       )
 
-    with {:ok, _} <- TaskMoves.dispatch_move(c), do: :ok
+    with {:ok, _} <- Moves.dispatch_move(c), do: :ok
   end
 
   def expire(t, why) do
     h = t.household_id
-    page = QueueReads.task(h, t.number)
+    page = Reads.task(h, t.number)
 
     with :ok <- stop_unstarted(page, "cut", why),
          {:ok, _} <-
-           TaskMoves.dispatch_move(%C.DropTask{
+           Moves.dispatch_move(%C.DropTask{
              id: h,
              actor: @job,
              at: Clock.now(),
@@ -230,7 +230,7 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
 
   def manual(h, c) do
     if Oneiroi.Commanded.Middleware.Actor.problems(c) == [] do
-      TaskMoves.locked(h, fn -> manual_move(QueueReads.task(h, c.task), c) end)
+      Moves.locked(h, fn -> manual_move(Reads.task(h, c.task), c) end)
     else
       refused("A decision needs a note")
     end
@@ -244,7 +244,7 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
 
   defp manual_move(page, %C.DropTask{} = c) do
     with :ok <- stop_unstarted(page, "blocked", c.note),
-         {:ok, _} <- TaskMoves.dispatch_move(c),
+         {:ok, _} <- Moves.dispatch_move(c),
          do: :ok
   end
 
@@ -268,18 +268,18 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
     action = if is_struct(c, C.BlockActivity), do: "blocked", else: "skipped"
 
     with {:ok, [_]} <- change(r, action, nil, Map.get(c, :note) || Map.get(c, :reason), c.actor),
-         {:ok, _} <- TaskMoves.dispatch_move(c),
+         {:ok, _} <- Moves.dispatch_move(c),
          do: :ok
   end
 
   defp manual_step(%{state: state}, _) when state in ["completed", "thread", "skipped"],
     do: refused("This step has finished")
 
-  defp manual_step(_, c), do: with({:ok, _} <- TaskMoves.dispatch_move(c), do: :ok)
+  defp manual_step(_, c), do: with({:ok, _} <- Moves.dispatch_move(c), do: :ok)
 
   def retry(h, n, act, note, actor, expected \\ nil) do
-    TaskMoves.locked(h, fn ->
-      page = QueueReads.task(h, n)
+    Moves.locked(h, fn ->
+      page = Reads.task(h, n)
       a = Enum.find(List.flatten(page.layers), &(&1.act_id == act))
       retry_step(page.task, a, note, actor, expected)
     end)
@@ -336,7 +336,7 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
 
   def perform(%{"checkin_step" => id, "run_id" => run_id}, house \\ nil) do
     with %{state: "claimed"} = r <- work(id).checkin_runs[run_id],
-         %{task: %{status: "open"} = task, layers: layers} <- QueueReads.task(r.household, r.task),
+         %{task: %{status: "open"} = task, layers: layers} <- Reads.task(r.household, r.task),
          %{status: "active"} = a <- Enum.find(List.flatten(layers), &(&1.act_id == r.act)) do
       deliver(r, a, task.checkin, house)
     else
@@ -388,9 +388,9 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
 
   defp resident(r, s) do
     c = %{label: s["label"], time: s["time"], prompt: s["prompt"], parts: s["parts"]}
-    note = WakeCall.checkin_note(r.id, c)
+    note = Call.checkin_note(r.id, c)
 
-    WakeCall.wake_main(r.id, retry_note(r, s, note), @job,
+    Call.wake_main(r.id, retry_note(r, s, note), @job,
       surface_kind: :checkin,
       wake_refs: %{checkin_run: r.run_id},
       # The witness's own words, when he wrote any, are her recall's; the

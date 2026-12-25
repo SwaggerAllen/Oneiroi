@@ -12,6 +12,17 @@ defmodule Oneiroi.Sunna.Wake do
   `SUNNA_WAKE`, the same shape as the ledger's provider port, and is read
   at the call, so neither compiler sees an edge.
   """
+  use Boundary,
+    deps: [
+      Oneiroi.Sunna.Error,
+      Oneiroi.Sunna.Clock,
+      Oneiroi.Sunna.Store,
+      Oneiroi.Sunna.Commands,
+      Oneiroi.Sunna.Schedules
+    ],
+    exports: :all
+
+  use Oneiroi.Subsystem, system: :sunna, slug: :wake
 
   @doc "Wakes the resident in the session with the note; the answer is a captured turn."
   @callback wake(
@@ -177,4 +188,29 @@ defmodule Oneiroi.Sunna.Wake do
                       digest_pending?: 1,
                       night_pass_note: 4,
                       backfill_note: 5
+
+  @doc false
+  # The kinds this subsystem builds, gathered by `Oneiroi.Sunna.errors/0` (apsu#93).
+  def errors, do: Oneiroi.Sunna.Wake.Errors.all()
+
+  @doc false
+  # The settings this subsystem reads, gathered by `Oneiroi.Sunna.config/0` (apsu#93).
+  def config do
+    [
+      {:wake, "SUNNA_WAKE",
+       cast: &__MODULE__.cast_wake/1,
+       default: "brain",
+       usage:
+         "which wake port implementation answers a check-in or free time (`Oneiroi.Sunna.Wake`): brain, the in-core agent loop, in every build so far"}
+    ]
+  end
+
+  # The module as an atom rather than an alias, as `Oneiroi.Router` names
+  # its application: the brain depends on this system for the dates it
+  # shows, so an alias here is the cycle the port exists to avoid.
+  @doc false
+  def cast_wake("brain"), do: {:ok, :"Elixir.Oneiroi.Brain"}
+
+  # oneiroi:allow error_site: a config cast's contract is Oneiroi.Config's {:error, message}
+  def cast_wake(other), do: {:error, "is #{inspect(other)}, expected \"brain\""}
 end

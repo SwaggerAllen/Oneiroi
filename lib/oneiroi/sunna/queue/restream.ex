@@ -45,11 +45,11 @@ defmodule Oneiroi.Sunna.Queue.Restream do
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Events.Restream
-  alias Oneiroi.Sunna.Queue
+  alias Oneiroi.Sunna.Queue.Household
   alias Oneiroi.Sunna.Queue.Release
-  alias Oneiroi.Sunna.QueueCommands, as: C
-  alias Oneiroi.Sunna.QueueRouter
-  alias Oneiroi.Sunna.QueueStore, as: S
+  alias Oneiroi.Sunna.Commands.Queue, as: C
+  alias Oneiroi.Sunna.Commands.QueueRouter
+  alias Oneiroi.Sunna.Store.Queue, as: S
 
   import Ecto.Query, only: [from: 2]
 
@@ -283,7 +283,7 @@ defmodule Oneiroi.Sunna.Queue.Restream do
 
   defp copy_of?(_other, _original), do: false
 
-  defp task_event?(%{data: %mod{}}), do: mod in Queue.task_events()
+  defp task_event?(%{data: %mod{}}), do: mod in Household.task_events()
   defp task_event?(_other), do: false
 
   defp task_of(%E.TaskOpened{number: n}), do: n

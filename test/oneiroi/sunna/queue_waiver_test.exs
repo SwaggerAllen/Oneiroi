@@ -11,11 +11,10 @@ defmodule Oneiroi.Sunna.QueueWaiverTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.Queue.Graph, as: G
-  alias Oneiroi.Sunna.QueueCommands, as: C
-  alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.QueueTask
-
+  alias Oneiroi.Sunna.Rules.Graph, as: G
+  alias Oneiroi.Sunna.Commands.Queue, as: C
+  alias Oneiroi.Sunna.Queue.Reads
+  alias Oneiroi.Sunna.Queue.Task, as: QueueTask
   @h "00000000-0000-4000-8000-0000000000a1"
   @lily "00000000-0000-4000-8000-0000000000b1"
   @scarlett "00000000-0000-4000-8000-0000000000c1"
@@ -256,7 +255,7 @@ defmodule Oneiroi.Sunna.QueueWaiverTest do
 
     assert after_change.tasks[30].waivers == s.tasks[30].waivers
 
-    assert QueueReads.waivers([
+    assert Reads.waivers([
              %{what: "standing waiver", outcome: "resident:#{@lily}"},
              %{what: "outcome changed"}
            ]) == ["resident:#{@lily}"]
@@ -531,7 +530,7 @@ defmodule Oneiroi.Sunna.QueueWaiverTest do
         %{what: "standing waiver withdrawn", outcome: "resident:a"}
       ]
 
-      assert QueueReads.waivers(rows) == ["resident:b"]
+      assert Reads.waivers(rows) == ["resident:b"]
     end
   end
 end

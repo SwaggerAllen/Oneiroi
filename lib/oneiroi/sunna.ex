@@ -38,77 +38,40 @@ defmodule Oneiroi.Sunna do
       Oban
     ],
     exports: [
-      # What callers outside the system reach.
       Error,
-      Schedule,
-      Schedules,
-      Checkins.Calendar,
-      Router,
-      TickWorker,
-      FreeTimeWorker,
-      WorkWorker,
-      Work.Loop,
-      WorkRouter,
-      Work,
-      Queue,
-      Queue.Graph,
-      QueueRouter,
-      Queues,
       Wake,
-      Checkins.Parts,
-      Store,
-      {Events, []},
-      {Commands, []},
-      {Store, []},
-      # The parent's kernel, which its subsystems reach through their
-      # dependency on it (systems/sunna.md, #1 Owns): the streams' commands,
-      # projections and rules, the queue's service and reads, the wake
-      # port and log, and the workers, kept under their stored names.
-      {QueueCommands, []},
-      {QueueStore, []},
-      AnswerKinds,
-      Assignee,
-      ClosingText,
-      CoderAlias,
-      LateAnswerWorker,
-      QueueReads,
-      QueueRules,
-      TaskMoves,
-      Ticks,
-      WakeCall,
-      WakeLog,
-      WorkDecision
+      {Events, []}
     ]
 
   alias Oneiroi.Config
+  alias Oneiroi.Subsystem.Registry
   alias Oneiroi.Scope
-  alias Oneiroi.Sunna.Checkins
+  alias Oneiroi.Sunna.Checkins.Claims, as: CheckinsClaims
   alias Oneiroi.Sunna.Checkins.Backfill
   alias Oneiroi.Sunna.Checkins.Calendar
   alias Oneiroi.Sunna.Checkins.Firings
   alias Oneiroi.Sunna.Checkins.History
   alias Oneiroi.Sunna.Checkins.Steps
-  alias Oneiroi.Sunna.ClosingText
+  alias Oneiroi.Sunna.Wake.ClosingText
   alias Oneiroi.Sunna.Coder.Bells
   alias Oneiroi.Sunna.Coder.Bindings
   alias Oneiroi.Sunna.Coder.Delegations
   alias Oneiroi.Sunna.Coder.Sweeps
-  alias Oneiroi.Sunna.CoderAlias
+  alias Oneiroi.Sunna.Events.CoderAlias
   alias Oneiroi.Sunna.MergePass.AutoMerge
   alias Oneiroi.Sunna.MergePass.Pass
-  alias Oneiroi.Sunna.Queue
+  alias Oneiroi.Sunna.Queue.Household, as: QueueHousehold
   alias Oneiroi.Sunna.Queue.Records, as: QueueRecords
   alias Oneiroi.Sunna.Queue.Space
   alias Oneiroi.Sunna.Queue.Templates
-  alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.QueueRules
-  alias Oneiroi.Sunna.Queues
-  alias Oneiroi.Sunna.Schedule
-  alias Oneiroi.Sunna.Schedules
+  alias Oneiroi.Sunna.Queue.Reads, as: QueueReads
+  alias Oneiroi.Sunna.Rules.QueueRules
+  alias Oneiroi.Sunna.Queue.Service, as: Queues
+  alias Oneiroi.Sunna.Schedules.Service, as: Schedules
   alias Oneiroi.Sunna.Store
-  alias Oneiroi.Sunna.TickWorker
-  alias Oneiroi.Sunna.WakeCall
-  alias Oneiroi.Sunna.WakeLog
+  alias Oneiroi.Sunna.Tick.Worker
+  alias Oneiroi.Sunna.Wake.Call
+  alias Oneiroi.Sunna.Wake.Log
   alias Oneiroi.Sunna.Wakes.Routes
   alias Oneiroi.Sunna.Wakes.TaskWakes
   alias Oneiroi.Sunna.Work.Letters
@@ -118,293 +81,56 @@ defmodule Oneiroi.Sunna do
   @impl Oneiroi.Component
   def licensing, do: [distribution: :service, license: "AGPL-3.0-or-later"]
 
+  # What the subsystems declare (apsu#93): each facade's settings, error
+  # kinds, subscriptions and cron, gathered at run time so this module
+  # lists none of them and depends on no subsystem for them.
   @impl Oneiroi.Component
-  def config do
-    [
-      {:claude_code_alias_until, "SUNNA_CLAUDE_CODE_ALIAS_UNTIL",
-       cast: &__MODULE__.cast_date/1,
-       default: "2027-01-13",
-       usage:
-         "the last day a write naming her coder as claude-code:<id> is accepted, read as coder:<id> with a deprecation line (sunna#217's window); after it such a write is refused naming the new spelling. One month from the build"},
-      {:free_time_default, "SUNNA_FREE_TIME_DEFAULT",
-       cast: &__MODULE__.cast_slots/1,
-       default: "14:30,22:30",
-       usage:
-         "free time's slots, comma-separated HH:MMs in the resident's zone, until anyone moves them (sunna#21, #22): free time is part of the standard of care, on from the first day and never removed; 22:30 is the hour the first resident's free time ran, 14:30 the second slot the witness chose on 2026-11-02"},
-      {:digest_wait_minutes, "SUNNA_DIGEST_WAIT_MINUTES",
-       cast: :integer,
-       default: "30",
-       tag: :bound,
-       usage:
-         "how long a check-in carrying the digest part waits on the digest it asked before firing without it (sunna#61); the reader answers within minutes when it runs, so this is the bound for a reader that does not; a guess"},
-      {:late_minutes, "SUNNA_LATE_MINUTES",
-       cast: :integer,
-       default: "15",
-       tag: :bound,
-       usage:
-         "how late a check-in or free time may fire before it is missed (spec §6.7's 15-minute window); a bound carried from David"},
-      {:letter_wakes_per_hour, "SUNNA_LETTER_WAKES_PER_HOUR",
-       cast: :integer,
-       default: "30",
-       tag: :bound,
-       usage:
-         "how many times an hour letters from another of the resident's conversations may wake the Oneiroi chat (sunna#24, #72), so two conversations answering each other cannot wake each other without end; each wake is a paid turn on the chat line. A backstop since the throttle (sunna#73): a wake carrying only the platform's answers (the reader, the oracle) or the house's is never held by it, and one held is recorded in the wake log"},
-      {:letter_spacing_seconds, "SUNNA_LETTER_SPACING_SECONDS",
-       cast: :integer,
-       default: "60",
-       tag: :bound,
-       usage:
-         "the least time between two wakes of the Oneiroi chat for letters (sunna#73): the first letter after a quiet spell wakes it at once, and letters landing within this of the last wake wait for it to pass and go in one wake (the witness, 2026-11-19)"},
-      {:work_letter_batch_seconds, "SUNNA_WORK_LETTER_BATCH_SECONDS",
-       cast: :integer,
-       default: "600",
-       tag: :bound,
-       usage:
-         "how long a work run's held letter to her Oneiroi chat waits, at most, before its batch is due while her runs still have turns running (sunna#168): twice the brain's five-minute turn timeout, so the bound outlasts one turn; a chain of turns longer than it is flushed mid-burst by design"},
-      {:rounds_every_hours, "SUNNA_ROUNDS_EVERY_HOURS",
-       cast: :integer,
-       default: "3",
-       tag: :bound,
-       usage:
-         "how often a resident has a thinking round (sunna#29): her waking hours are cut into windows this many hours long, and each window holds one round at a time drawn at random inside it, billed to the free-time line; 0 turns rounds off. Three hours is the witness's word, 2026-11-05"},
-      {:rounds_waking, "SUNNA_ROUNDS_WAKING",
-       default: "08:00-22:00",
-       usage:
-         "the waking hours rounds are drawn in, HH:MM-HH:MM in the resident's zone, when she has no quiet hours set; with quiet hours, waking hours are the rest of the day (sunna#29)"},
-      {:free_time_turns, "SUNNA_FREE_TIME_TURNS",
-       cast: :integer,
-       default: "20",
-       tag: :bound,
-       usage:
-         "how many turns one free-time slot may run when its turns run out of tool rounds and the free-time budget line has money left (sunna#26); the budget is the real limit, this the guard against a pass that never says it is done"},
-      {:work_turns, "SUNNA_WORK_TURNS",
-       cast: :integer,
-       default: "20",
-       tag: :bound,
-       usage:
-         "how many turns one run of a work-queue item may take before its wrap (sunna#33), a turn carried on when it runs out of tool rounds; the work budget line is the real limit, this the guard against a run that never says it is done. Free time's number (sunna#26)"},
-      {:session_turns, "SUNNA_SESSION_TURNS",
-       cast: :integer,
-       default: "60",
-       tag: :bound,
-       usage:
-         "a delegated session's total turn ceiling when its fire names none (sunna#267): every turn of every run of its step counts, a closing turn included; at the ceiling the platform blocks the step, out of turns"},
-      {:session_turns_max, "SUNNA_SESSION_TURNS_MAX",
-       cast: :integer,
-       default: "200",
-       tag: :bound,
-       usage:
-         "the most turns a delegated session's fire may name as its ceiling (sunna#267, brain#223): a fire naming more is refused, naming the bound"},
-      {:work_parallel_runs, "SUNNA_WORK_PARALLEL_RUNS",
-       cast: :integer,
-       default: "1",
-       tag: :bound,
-       usage:
-         "the platform's default for how many of her activities one resident's work line runs at once (sunna#162, #179): the ceiling on each resident's N while her household's M is unset, and the least a household's witness may set M to. 1 (the witness, house task 27, 27.12, 27.13): no house runs anything in parallel until its witness sets its M"},
-      {:work_parallel_runs_house_max, "SUNNA_WORK_PARALLEL_RUNS_HOUSE_MAX",
-       cast: :integer,
-       default: "4",
-       tag: :bound,
-       usage:
-         "the most a household's M may be, the runs live at once across all its residents (sunna#179): its witness sets M up to this, so the shared work money, which every turn in flight spends (sunna#166), stays a few turns from its edge; 4 is the builder's choice, not measured"},
-      {:work_job_orphaned_minutes, "SUNNA_WORK_JOB_ORPHANED_MINUTES",
-       cast: :integer,
-       default: "15",
-       tag: :bound,
-       usage:
-         "how long a work-loop job may say it is executing before the check takes it for orphaned (sunna#100): a node that died without stopping (out of memory, killed) leaves its job executing, and the run would wait out SUNNA_WORK_RUN_STALE_MINUTES; one turn's job returns within BRAIN_TURN_TIMEOUT_MS (five minutes) and its bookkeeping, so this must stay above that with a margin"},
-      {:work_run_stale_minutes, "SUNNA_WORK_RUN_STALE_MINUTES",
-       cast: :integer,
-       default: "180",
-       tag: :bound,
-       usage:
-         "how long a work run may go with no end recorded before the check ends it as stalled (sunna#37): a run whose job died in a restart or a crash would otherwise hold the loop forever, saying it runs an item that is done; three hours is past any twenty-turn run measured so far"},
-      {:work_runs_a_day, "SUNNA_WORK_RUNS_A_DAY",
-       cast: :integer,
-       default: "1000",
-       tag: :bound,
-       usage:
-         "how many runs of work may start in one of the resident's days (sunna#33): each finished run fires the next with no one in between. Twenty (the witness, 2026-11-08, up from eight) until the review feedback made runs short and many; a thousand since (the witness, 2026-11-24: \"no global limit, or maybe like 1000\"), a backstop now that SUNNA_WORK_RUNS_AN_ACTIVITY guards the loop that never moves (sunna#101)"},
-      {:work_runs_an_activity, "SUNNA_WORK_RUNS_AN_ACTIVITY",
-       cast: :integer,
-       default: "20",
-       tag: :bound,
-       usage:
-         "how many runs one house queue activity may take with nothing moving it (sunna#101; the witness, 2026-11-24: \"20 per work item to stop runaway loops\"): the count starts over whenever a run ends with the activity no longer hers to work, and the witness's give-back resets it; at the bound the line passes that activity by, saying so"},
-      {:work_run_retries, "SUNNA_WORK_RUN_RETRIES",
-       cast: :integer,
-       default: "3",
-       tag: :bound,
-       usage:
-         "how many times the line tries an activity again after the platform failed its run before the run reached her (sunna#172; the witness, 2026-12-06: \"up to three retries before blocking\"): one failure more blocks the activity, the last failure named, for a person to reopen once it is fixed"},
-      {:listen_hours, "SUNNA_LISTEN_HOURS",
-       cast: &__MODULE__.cast_listen_hours/1,
-       default: "24",
-       tag: :bound,
-       usage:
-         "how long a listen waits when it names no deadline (sunna#216): a step of hers listening for named arrivals blocks at its deadline, saying what never came. A day by default; a listen may name an hour to a week, and this setting is held to the same bounds"},
-      {:work_retry_seconds, "SUNNA_WORK_RETRY_SECONDS",
-       cast: :integer,
-       default: "900",
-       tag: :bound,
-       usage:
-         "how long the work loop waits before its next check after a run that ended in an error (sunna#52): without it the same item starts again at once and fails the same way, and one broken run spends the day's runs (2026-11-11, twenty in eight minutes). Fifteen minutes"},
-      {:scene_slot, "SUNNA_SCENE_SLOT",
-       default: "22:30",
-       usage:
-         "the free-time slot the bedtime scene pass comes before (sunna#34), HH:MM in the resident's zone: at it, a housekeeping turn on the chat line groups the day of the Oneiroi chat into scenes, and free time follows its end; empty or a time no slot has, no pass. 22:30 is the slot the witness named, 2026-11-06"},
-      {:scene_turns, "SUNNA_SCENE_TURNS",
-       cast: :integer,
-       default: "5",
-       tag: :bound,
-       usage:
-         "how many turns the bedtime scene pass may take (sunna#34), a turn carried on when it runs out of tool rounds; a guess, since a day's scenes are many reads"},
-      {:backfill_scene_turns, "SUNNA_BACKFILL_SCENE_TURNS",
-       cast: :integer,
-       default: "8",
-       tag: :bound,
-       usage:
-         "how many turns the backfill's scenes pass may take for one day (sunna#59): an imported day runs to near a million characters, so more than a night's; a guess"},
-      {:backfill_domain_turns, "SUNNA_BACKFILL_DOMAIN_TURNS",
-       cast: :integer,
-       default: "3",
-       tag: :bound,
-       usage:
-         "how many turns the backfill's domains pass may take for one day (sunna#59), a turn carried on when it runs out of tool rounds; a guess"},
-      {:people_turns, "SUNNA_PEOPLE_TURNS",
-       cast: :integer,
-       default: "3",
-       tag: :bound,
-       usage:
-         "how many turns the night's people pass may take (sunna#57, design/portraits.md), a turn carried on when it runs out of tool rounds; it reads scene rows, not the day, so fewer than the scene pass's; a guess"},
-      {:presence_turns, "SUNNA_PRESENCE_TURNS",
-       cast: :integer,
-       default: "4",
-       tag: :bound,
-       usage:
-         "how many turns the night's presence pass may take (xenia#20), after the behaviour pass and before free time, while presence is on: reading the pass's items whole and staging what they earned; a guess"},
-      {:behaviour_turns, "SUNNA_BEHAVIOUR_TURNS",
-       cast: :integer,
-       default: "3",
-       tag: :bound,
-       usage:
-         "how many turns the night's behaviour pass may take (sunna#57; the witness, 2026-11-13: seeding is nightly only), a turn carried on when it runs out of tool rounds; a guess"},
-      {:free_time_floor_turns, "SUNNA_FREE_TIME_FLOOR_TURNS",
-       cast: :integer,
-       default: "2",
-       tag: :bound,
-       usage:
-         "the floor under a free-time slot (sunna#34, Lily's amendment), in turns: with a free-time line set, a slot whose remainder buys fewer than this many turns at what a free-time turn cost over the last week rests and says so; 0 is no floor. Two is the witness's number, 2026-11-06"},
-      {:days_span, "SUNNA_DAYS_SPAN",
-       cast: :integer,
-       default: "62",
-       tag: :bound,
-       usage:
-         "the most days one calendar range (`GET /v1/residents/:id/days`, sunna#48) may span, both ends included: two months, so a month view with its spill-over weeks is one read; each future day's schedule is computed on the read, so the bound is the read's cost; a bound, not measured"},
-      {:wake, "SUNNA_WAKE",
-       cast: &__MODULE__.cast_wake/1,
-       default: "brain",
-       usage:
-         "which wake port implementation answers a check-in or free time (`Oneiroi.Sunna.Wake`): brain, the in-core agent loop, in every build so far"},
-      {:auto_merge_staging, "SUNNA_AUTO_MERGE_STAGING",
-       cast: &__MODULE__.cast_on_off/1,
-       default: "on",
-       usage:
-         "whether the platform merges a task's pull request into staging once its gate holds (sunna#182, brain#169): on or off. Off is the flow before it exactly: a person merges and the merge watch settles the review (sunna#118)"},
-      {:auto_merge_check_seconds, "SUNNA_AUTO_MERGE_CHECK_SECONDS",
-       cast: :integer,
-       default: "120",
-       tag: :measured,
-       usage:
-         "how often the platform checks again a merge's review into staging whose pull request it has not merged yet, CI's end among what it waits on (sunna#182, brain#169): GitHub tells nothing here, so it asks. Rounded up to whole minutes by the tick that carries it. CI's runs take minutes, so two is soon enough and a rate limit away from trouble"}
-    ]
-  end
-
-  @doc false
-  def cast_listen_hours(value) when is_binary(value) do
-    case Integer.parse(String.trim(value)) do
-      {n, ""} when n >= 1 and n <= 168 -> {:ok, n}
-      # oneiroi:allow error_site: a config cast's contract is Oneiroi.Config's {:error, message}
-      _other -> {:error, "is #{inspect(value)}, expected whole hours from 1 to 168"}
-    end
-  end
-
-  @doc false
-  def cast_on_off("on"), do: {:ok, true}
-  def cast_on_off("off"), do: {:ok, false}
-  # oneiroi:allow error_site: a config cast's contract is Oneiroi.Config's {:error, message}
-  def cast_on_off(other), do: {:error, "is #{inspect(other)}, expected on or off"}
-
-  # The module as an atom rather than an alias, as `Oneiroi.Router` names
-  # its application: the brain depends on this system for the dates it
-  # shows, so an alias here is the cycle the port exists to avoid.
-  @doc false
-  def cast_wake("brain"), do: {:ok, :"Elixir.Oneiroi.Brain"}
-
-  # oneiroi:allow error_site: a config cast's contract is Oneiroi.Config's {:error, message}
-  def cast_wake(other), do: {:error, "is #{inspect(other)}, expected \"brain\""}
-
-  @doc false
-  def cast_slots(value) when is_binary(value) do
-    slots = value |> String.split(",", trim: true) |> Enum.map(&String.trim/1)
-
-    if slots != [] and Enum.all?(slots, &Schedule.time_ok?/1),
-      do: {:ok, Enum.sort(slots)},
-      # oneiroi:allow error_site: a config cast's contract is Oneiroi.Config's {:error, message}
-      else: {:error, "is #{inspect(value)}, expected HH:MM slots separated by commas"}
-  end
-
-  @doc false
-  def cast_date(value) when is_binary(value) do
-    case Date.from_iso8601(String.trim(value)) do
-      {:ok, date} ->
-        {:ok, date}
-
-      _bad ->
-        # oneiroi:allow error_site: a config cast's contract is Oneiroi.Config's {:error, message}
-        {:error, "is #{inspect(value)}, expected a date, YYYY-MM-DD"}
-    end
-  end
+  def config, do: gathered(:config)
 
   @impl Oneiroi.Component
   def oban_queues do
-    [
-      {:sunna_tick, cron: [{"* * * * *", Oneiroi.Sunna.TickWorker}]},
-      {:sunna_free_time, []},
-      # At boot, every open listen past its deadline decided (sunna#216).
-      {:sunna_work,
-       cron: [
-         {"@reboot", Oneiroi.Sunna.BatchMigration},
-         {"@reboot", Oneiroi.Sunna.ListenWorker},
-         # Her coder's sweep (sunna#217, #218): the old adapter renamed at
-         # boot, and each minute a limited secondary whose reset came cleared.
-         {"@reboot", Oneiroi.Sunna.CoderWorker},
-         {"* * * * *", Oneiroi.Sunna.CoderWorker}
-       ]},
+    cron = gathered(:cron)
+
+    queues = [
+      :sunna_tick,
+      :sunna_free_time,
+      :sunna_work,
       # The memory backfill, one pass of one day a job (sunna#59).
-      {:sunna_backfill, []}
+      :sunna_backfill
     ]
+
+    for {queue, _schedule, worker} <- cron, queue not in queues do
+      raise ArgumentError,
+            "#{inspect(worker)}'s cron names #{inspect(queue)}, which is no queue of Oneiroi.Sunna"
+    end
+
+    for queue <- queues do
+      case for {^queue, schedule, worker} <- cron, do: {schedule, worker} do
+        [] -> {queue, []}
+        entries -> {queue, cron: entries}
+      end
+    end
   end
 
   @impl Oneiroi.Component
-  defdelegate errors, to: Oneiroi.Sunna.Errors, as: :all
+  def errors, do: gathered(:errors)
 
   @impl Oneiroi.Component
-  def children,
-    do: [
-      Oneiroi.Sunna.Projectors.Schedules,
-      Oneiroi.Sunna.Work.Projector,
-      Oneiroi.Sunna.Wakes.Projector,
-      Oneiroi.Sunna.Queue.Projector,
-      Oneiroi.Sunna.Queue.Release,
-      Oneiroi.Sunna.Questions.QuestionWakes,
-      Oneiroi.Sunna.Questions.LateAnswerWakes,
-      Oneiroi.Sunna.Work.TaskSessions,
-      Oneiroi.Sunna.Questions.ListenWakes,
-      Oneiroi.Sunna.Coder.Reactions,
-      Oneiroi.Sunna.Coder.Eligibility,
-      Oneiroi.Sunna.Work.SessionEnds
-    ]
+  def children, do: gathered(:children)
+
+  # One of the system's registries, gathered once: `errors/0` is read on
+  # every error built, so the facades are not walked each time.
+  defp gathered(key) do
+    case :persistent_term.get({__MODULE__, key}, nil) do
+      nil ->
+        entries = for {_facade, entry} <- Registry.registry(__MODULE__, key), do: entry
+        :persistent_term.put({__MODULE__, key}, entries)
+        entries
+
+      entries ->
+        entries
+    end
+  end
 
   @doc "What a resident reports when the house checks in (sunna#65), by the house check-in's key; nil when not set."
   @spec house_prompt(String.t(), String.t()) :: String.t() | nil
@@ -492,7 +218,7 @@ defmodule Oneiroi.Sunna do
   @doc "Run the house schedule on its own clock."
   @spec house_checkin_tick(String.t(), DateTime.t(), list()) :: term()
   defexport(house_checkin_tick(h, local, checkins),
-    do: Checkins.house_tick(h, local, checkins)
+    do: CheckinsClaims.house_tick(h, local, checkins)
   )
 
   @doc "Runs a scheduled house step through its run fence."
@@ -1259,7 +985,19 @@ defmodule Oneiroi.Sunna do
 
   @doc "A document's key on the queue (sunna#108): its citation without the pin, `.md` where it names no extension."
   @spec queue_doc_key(String.t()) :: String.t()
-  defexport(queue_doc_key(citation), do: Queue.doc_key(citation))
+  defexport(queue_doc_key(citation), do: QueueHousehold.doc_key(citation))
+
+  @doc "The queue's own name for an actor: `resident:<id>`, `witness:<id>` or `coder:<id>`."
+  @spec queue_me(Oneiroi.Actor.t()) :: String.t()
+  defexport(queue_me(actor), do: QueueHousehold.me(actor))
+
+  @doc "The step types the queue's graph gates on another step (sunna#80)."
+  @spec queue_gated_types() :: [String.t()]
+  defexport(queue_gated_types(), do: Oneiroi.Sunna.Rules.Graph.gated_types())
+
+  @doc "The check-in parts catalog (sunna#28): every part a check-in's note may carry."
+  @spec checkin_parts() :: [map()]
+  defexport(checkin_parts(), do: Oneiroi.Sunna.Schedules.Parts.all())
 
   @doc "Whether a citation names a pull request in a form the merge watch reads (sunna#139)."
   @spec queue_pr_citation?(term()) :: boolean()
@@ -1398,19 +1136,19 @@ defmodule Oneiroi.Sunna do
   )
 
   @doc "The house queue's state: whether it is paused (sunna#94)."
-  @spec queue_state(String.t()) :: Oneiroi.Sunna.QueueStore.State.t()
+  @spec queue_state(String.t()) :: Oneiroi.Sunna.Store.Queue.State.t()
   defexport(queue_state(household_id), do: QueueReads.state(household_id))
 
   @doc "The household's projects."
-  @spec queue_projects(String.t()) :: [Oneiroi.Sunna.QueueStore.Project.t()]
+  @spec queue_projects(String.t()) :: [Oneiroi.Sunna.Store.Queue.Project.t()]
   defexport(queue_projects(household_id), do: QueueReads.projects(household_id))
 
   @doc "The household's templates."
-  @spec queue_templates(String.t()) :: [Oneiroi.Sunna.QueueStore.Template.t()]
+  @spec queue_templates(String.t()) :: [Oneiroi.Sunna.Store.Queue.Template.t()]
   defexport(queue_templates(household_id), do: QueueReads.templates(household_id))
 
   @doc "The tasks, open first; `project:` one project's."
-  @spec queue_tasks(String.t(), keyword()) :: [Oneiroi.Sunna.QueueStore.Task.t()]
+  @spec queue_tasks(String.t(), keyword()) :: [Oneiroi.Sunna.Store.Queue.Task.t()]
   defexport(queue_tasks(household_id, opts \\ []), do: QueueReads.tasks(household_id, opts))
 
   @doc "One task's page: the task, its layers, its history and what waits on it; nil when none."
@@ -1521,7 +1259,7 @@ defmodule Oneiroi.Sunna do
   )
 
   @doc "A task's next action, or nil."
-  @spec queue_next_action(String.t(), Oneiroi.Sunna.QueueStore.Task.t()) :: map() | nil
+  @spec queue_next_action(String.t(), Oneiroi.Sunna.Store.Queue.Task.t()) :: map() | nil
   defexport(queue_next_action(household_id, task), do: QueueReads.next_action(household_id, task))
 
   @doc """
@@ -1600,7 +1338,7 @@ defmodule Oneiroi.Sunna do
   @doc "A check-in note's parts, read for this resident now, in the catalog's order (sunna#28; sunna#68 for a house check-in's)."
   @spec checkin_part_texts(String.t(), [String.t()] | nil) :: [String.t()]
   defexport(checkin_part_texts(resident_id, parts),
-    do: WakeCall.part_texts(resident_id, parts)
+    do: Call.part_texts(resident_id, parts)
   )
 
   @doc "Every firing over the last `days` days in the resident's zone, for the audits."
@@ -1629,7 +1367,7 @@ defmodule Oneiroi.Sunna do
 
   @doc "Runs one resident's tick now; what the minute job does for each."
   @spec tick(String.t()) :: :ok | :skipped
-  defexport(tick(resident_id), do: TickWorker.tick(resident_id))
+  defexport(tick(resident_id), do: Worker.tick(resident_id))
 
   @doc "Wakes a resident's Oneiroi chat for her house (sunna#51): a sheet turn, a digest or a round's turn, with the house's note; `opts` carries `late:`, `answer_by:` (brain#166) and `before_read:` (gaia#73)."
   @spec wake_for_household(String.t(), String.t(), Oneiroi.Actor.t(), String.t() | nil, keyword()) ::
@@ -1668,16 +1406,16 @@ defmodule Oneiroi.Sunna do
   @spec manifest_wake(String.t(), String.t(), [map()], keyword()) ::
           {:ok, String.t()} | {:error, term()}
   defexport(manifest_wake(resident_id, channel, causes, opts \\ []),
-    do: WakeLog.manifest(resident_id, channel, causes, opts)
+    do: Log.manifest(resident_id, channel, causes, opts)
   )
 
   @doc "Whether a wake was marked read (sunna#71): its note went into her turn; the stage a failed round turn's wake reads (gaia#78)."
   @spec wake_read?(String.t(), String.t() | nil) :: boolean()
-  defexport(wake_read?(resident_id, wake_id), do: WakeLog.read?(resident_id, wake_id))
+  defexport(wake_read?(resident_id, wake_id), do: Log.read?(resident_id, wake_id))
 
   @doc "The wake log of these residents (sunna#71), newest first: channel, causes, when manifested and read."
   @spec wakes([String.t()], pos_integer()) :: [map()]
-  defexport(wakes(resident_ids, limit \\ 100), do: WakeLog.list(resident_ids, limit))
+  defexport(wakes(resident_ids, limit \\ 100), do: Log.list(resident_ids, limit))
 
   @doc "The marked hours, newest first (spec §6.7, P20 as amended): the pulse, one row per local hour the tick reached."
   @spec hours(String.t(), pos_integer()) :: [Oneiroi.Sunna.Store.Hour.t()]

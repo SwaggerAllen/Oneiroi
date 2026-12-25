@@ -56,7 +56,7 @@ defmodule Oneiroi.Seshat.Turns.HouseholdRounds do
   is posted the same way, and it starts no round.
 
   **The closing text** (sunna#137). Every turn's answer, a round's or a
-  single one, is settled by the one rule (`Oneiroi.Sunna.ClosingText`):
+  single one, is settled by the one rule (`Oneiroi.Sunna.Wake.ClosingText`):
   answered in the wake already, nothing more; blank, a pass; else posted
   as her reply, a refusal coming back to her with her words.
   """

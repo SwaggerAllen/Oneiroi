@@ -29,12 +29,12 @@ defmodule Oneiroi.Sunna.Coder.Delegations do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Repo
   alias Oneiroi.Scope
-  alias Oneiroi.Sunna.Assignee
+  alias Oneiroi.Sunna.Rules.Assignee
   alias Oneiroi.Sunna.Coder.Bindings
   alias Oneiroi.Sunna.Coder.Coders
   alias Oneiroi.Sunna.Coder.Refusals
   alias Oneiroi.Sunna.Error
-  alias Oneiroi.Sunna.QueueStore, as: S
+  alias Oneiroi.Sunna.Store.Queue, as: S
   alias Oneiroi.Sunna.Store
 
   @step ~r/\A([1-9][0-9]*)\.[0-9A-Za-z.]+\z/

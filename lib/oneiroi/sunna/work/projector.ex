@@ -18,7 +18,7 @@ defmodule Oneiroi.Sunna.Work.Projector do
 
   alias Ecto.Multi
   alias Oneiroi.Sunna.Events
-  alias Oneiroi.Sunna.QueueStore
+  alias Oneiroi.Sunna.Store.Queue
   alias Oneiroi.Sunna.Store
   alias Oneiroi.Sunna.Store.{WorkActivityRuns, WorkLine, WorkRun, WorkSession}
   alias Oneiroi.Sunna.Work.Rest
@@ -453,7 +453,7 @@ defmodule Oneiroi.Sunna.Work.Projector do
 
   # A session's receipt in the task's history (sunna#188), as hers.
   defp session_receipt(multi, e, act, what, note) do
-    Multi.insert(multi, {:history, what}, %QueueStore.History{
+    Multi.insert(multi, {:history, what}, %Queue.History{
       household_id: e.space,
       act_id: act,
       task: e.task,

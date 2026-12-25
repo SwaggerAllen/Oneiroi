@@ -15,9 +15,9 @@ defmodule Oneiroi.Sunna.MergePass.AutoMerge do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Sunna.Queue.Space
-  alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.QueueRules, as: R
-  alias Oneiroi.Sunna.QueueStore, as: S
+  alias Oneiroi.Sunna.Queue.Reads
+  alias Oneiroi.Sunna.Rules.QueueRules, as: R
+  alias Oneiroi.Sunna.Store.Queue, as: S
 
   @doc """
   Every ready or active merge's review into staging naming a pull
@@ -54,7 +54,7 @@ defmodule Oneiroi.Sunna.MergePass.AutoMerge do
   @spec gate(String.t(), pos_integer(), String.t()) ::
           {:ok, map()} | {:held, String.t(), String.t()} | :none
   def gate(household_id, number, act_id) do
-    with %{layers: layers, task: %{mark: nil}} <- QueueReads.task(household_id, number),
+    with %{layers: layers, task: %{mark: nil}} <- Reads.task(household_id, number),
          {:ok, review, layer} <- review_of(layers, act_id) do
       before = layers |> Enum.take(layer + 1) |> List.flatten()
 

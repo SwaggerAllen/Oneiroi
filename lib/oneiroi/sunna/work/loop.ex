@@ -46,30 +46,30 @@ defmodule Oneiroi.Sunna.Work.Loop do
   alias Oneiroi.Nisaba
   alias Oneiroi.Nisaba.Prompt
   alias Oneiroi.Scope
-  alias Oneiroi.Sunna.Assignee
+  alias Oneiroi.Sunna.Rules.Assignee
   alias Oneiroi.Sunna.Coder.Bindings
   alias Oneiroi.Sunna.Coder.Coders
-  alias Oneiroi.Sunna.Coder.Slots
+  alias Oneiroi.Sunna.Rules.Slots
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events
   alias Oneiroi.Sunna.FreeTime.Runs
   alias Oneiroi.Sunna.Queue.State
-  alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.Queues
-  alias Oneiroi.Sunna.Schedules
+  alias Oneiroi.Sunna.Queue.Reads
+  alias Oneiroi.Sunna.Queue.Service, as: Queues
+  alias Oneiroi.Sunna.Schedules.Service, as: Schedules
   alias Oneiroi.Sunna.Store
-  alias Oneiroi.Sunna.Ticks
-  alias Oneiroi.Sunna.WakeCall
-  alias Oneiroi.Sunna.WakeLog
+  alias Oneiroi.Sunna.Clock.Ticks
+  alias Oneiroi.Sunna.Wake.Call
+  alias Oneiroi.Sunna.Wake.Log
   alias Oneiroi.Sunna.Work.Gap
   alias Oneiroi.Sunna.Work.QueueGuidance
   alias Oneiroi.Sunna.Work.Rest
   alias Oneiroi.Sunna.Work.Sessions
   alias Oneiroi.Sunna.Work.Title
   alias Oneiroi.Sunna.Work.WaitingAnswers
-  alias Oneiroi.Sunna.WorkDecision
-  alias Oneiroi.Sunna.WorkRouter
+  alias Oneiroi.Sunna.Rules.WorkDecision
+  alias Oneiroi.Sunna.Commands.WorkRouter
 
   @actor Actor.new(:job, "sunna_work")
 
@@ -127,7 +127,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
 
   defp queue_activity(household_id, task, act) do
     found =
-      case QueueReads.task(household_id, task) do
+      case Reads.task(household_id, task) do
         %{layers: layers} -> layers |> List.flatten() |> Enum.find(&(&1.act_id == act))
         nil -> nil
       end
@@ -336,7 +336,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
   125.8`. What her `work_list` and Work, beneath her N, show.
   """
   def caps(resident_id) do
-    holdings = QueueReads.coder_holdings(resident_id)
+    holdings = Reads.coder_holdings(resident_id)
     name = &step_name(resident_id, &1)
 
     for {class, h} <- holdings, into: %{words: Slots.line(holdings, name)} do
@@ -479,7 +479,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
 
     for r <- live_runs(resident_id) do
       space = space(resident_id, r.household)
-      page = r.household && r.task && QueueReads.task(r.household, r.task)
+      page = r.household && r.task && Reads.task(r.household, r.task)
 
       %{
         run_id: r.run_id,
@@ -699,7 +699,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
     live = live_runs(resident_id)
     day = resident_id |> Schedules.local_now() |> Ticks.local_day()
 
-    for c <- QueueReads.waiting_now(h, her(resident_id)),
+    for c <- Reads.waiting_now(h, her(resident_id)),
         c.assignee == coder and c.view == "ready" and Map.get(c, :handed_off) != true,
         c.order.open and not live_task?(live, h, c.task) do
       :ok =
@@ -959,10 +959,10 @@ defmodule Oneiroi.Sunna.Work.Loop do
         # much as any (the witness, 2026-11-25: "I don't want to promote
         # regardless of batch").
         h
-        |> QueueReads.activities(%{who: her(resident_id), views: ["ready", "active"]})
+        |> Reads.activities(%{who: her(resident_id), views: ["ready", "active"]})
         |> Enum.filter(&(&1.type == "promote-to-house"))
         |> Enum.reject(&(slot?(&1.artifact) or &1.act in running_acts(resident_id, h)))
-        |> QueueReads.queue_order()
+        |> Reads.queue_order()
         |> Map.fetch!(:scheduled)
         |> Enum.map(&Map.put(&1, :household, h))
 
@@ -1035,7 +1035,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
   defp recheck_and_start(resident_id, card) do
     with %{} = fresh <-
            Enum.find(
-             QueueReads.activities(card.household, %{task: card.task}),
+             Reads.activities(card.household, %{task: card.task}),
              &(&1.act == card.act)
            ),
          nil <- WorkDecision.step_hold(fresh),
@@ -1195,7 +1195,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
         # already active in a closed one after them (the queue drains), a
         # step of a task waiting on another never offered (sunna#144).
         cards =
-          QueueReads.activities(h, %{
+          Reads.activities(h, %{
             who: [her(resident_id), Assignee.print(Assignee.coder(resident_id))],
             views: ["ready", "active"]
           })
@@ -1212,7 +1212,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
           |> Enum.filter(&(of_task?(&1, only) and line_runs?(resident_id, &1)))
           |> Enum.reject(&(live_task?(live, h, &1.task) or MapSet.member?(passed, &1.act)))
           |> sessions_switched(resident_id)
-          |> QueueReads.queue_order()
+          |> Reads.queue_order()
 
         {spent, left} =
           order.scheduled
@@ -1223,7 +1223,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
         card = List.first(left)
 
         {card && Map.put(card, :household, h), Enum.map(spent, &Map.put(&1, :household, h)),
-         Enum.filter(order.waiting, &QueueReads.resting?/1)}
+         Enum.filter(order.waiting, &Reads.resting?/1)}
 
       _none ->
         {nil, [], []}
@@ -1241,21 +1241,21 @@ defmodule Oneiroi.Sunna.Work.Loop do
       %{id: h} ->
         order =
           h
-          |> QueueReads.activities(%{
+          |> Reads.activities(%{
             who: [her(resident_id), Assignee.print(Assignee.coder(resident_id))],
             views: ["ready"]
           })
           |> Enum.reject(&(&1.type in @not_run or settling?(&1)))
           |> Enum.filter(&(of_task?(&1, only) and line_runs?(resident_id, &1)))
           |> sessions_switched(resident_id)
-          |> QueueReads.queue_order()
+          |> Reads.queue_order()
 
         running = for c <- order.scheduled, live_task?(live, h, c.task), do: {:live_run, c.act}
         closed = for c <- order.not_scheduled, do: {:closed, c.act}
 
         waiting =
           order.waiting
-          |> Enum.reject(&QueueReads.resting?/1)
+          |> Enum.reject(&Reads.resting?/1)
           |> Enum.map(&WorkDecision.step_hold/1)
 
         case running ++ closed ++ waiting do
@@ -1539,7 +1539,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
          :ok <- session_turn({h, task, act}, run_id, n),
          _ <- turned(resident_id, run_id, n),
          _ <-
-           WakeLog.run(resident_id, "work", [%{kind: "activity", act: act, task: task, turn: n}]),
+           Log.run(resident_id, "work", [%{kind: "activity", act: act, task: task, turn: n}]),
          {note, recall} = activity_note(resident_id, {run_id, key}, {h, task, act}, n, left),
          {:ok, result} <-
            wake(
@@ -1547,7 +1547,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
              key,
              note,
              :work,
-             QueueReads.activity_surface_additions(h, act),
+             Reads.activity_surface_additions(h, act),
              %{task: task, act: act, space: space(resident_id, h)},
              recall
            ) do
@@ -1717,7 +1717,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
   # Whether the activity is still hers to work: assigned to her and live,
   # and not waiting on the platform to settle it (sunna#171).
   defp still_hers?(resident_id, h, task, act) do
-    with %{layers: layers} <- QueueReads.task(h, task),
+    with %{layers: layers} <- Reads.task(h, task),
          %{} = a <- Enum.find(List.flatten(layers), &(&1.act_id == act)) do
       (a.assignee == her(resident_id) and a.view in ["ready", "active"] and not settling?(a)) or
         handoff?(resident_id, a)
@@ -1728,7 +1728,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
 
   # Her own step, listening for its arrivals (sunna#216).
   defp listening?(resident_id, h, task, act) do
-    with %{layers: layers} <- QueueReads.task(h, task),
+    with %{layers: layers} <- Reads.task(h, task),
          %{} = a <- Enum.find(List.flatten(layers), &(&1.act_id == act)) do
       a.assignee == her(resident_id) and a.view == "listening"
     else
@@ -1782,7 +1782,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
 
   defp wrap_turn(resident_id, {run_id, key}, {h, task, act}) do
     _ = turned(resident_id, run_id, "wrap")
-    _ = WakeLog.run(resident_id, "work", [%{kind: "activity_wrap", act: act, task: task}])
+    _ = Log.run(resident_id, "work", [%{kind: "activity_wrap", act: act, task: task}])
     facts = Gap.wrap(resident_id, run_id, act)
     # Hers alone to end (sunna#225): a run rests its step only when
     # its last turn ended as she ended it, never cut by its rounds,
@@ -1803,7 +1803,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
                resting: resting_words(act, open)
              }),
              :planning,
-             QueueReads.activity_surface_additions(h, act),
+             Reads.activity_surface_additions(h, act),
              %{task: task, act: act, space: space(resident_id, h)},
              activity_recall(h, task, act)
            ) do
@@ -1820,7 +1820,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
     if h == home(resident_id),
       do:
         h
-        |> QueueReads.questions(%{task: task, status: ["open"]})
+        |> Reads.questions(%{task: task, status: ["open"]})
         |> Enum.filter(&(&1.asks == act))
         |> Enum.map(& &1.citation),
       else: []
@@ -1945,7 +1945,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
   # has let the step go, so a held step names what landed while it waited.
   # Each note comes with the run's recall text (kumbukumbu#251).
   defp activity_note(resident_id, {_run_id, key}, {h, task, act}, 1, left) do
-    page = QueueReads.task(h, task)
+    page = Reads.task(h, task)
     a = Enum.find(List.flatten(page.layers), &(&1.act_id == act))
 
     # Her Claude Code's activity opens on her handoff (sunna#117).
@@ -1986,7 +1986,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
   by it.
   """
   def activity_recall(h, task, act) do
-    page = QueueReads.task(h, task)
+    page = Reads.task(h, task)
     recall_of(page, Enum.find(List.flatten(page.layers), &(&1.act_id == act)))
   end
 
@@ -2020,7 +2020,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
       name: name(resident_id),
       # Her primary coder's runtime by name (sunna#217): the handoff binds
       # the step to one of its conversations (sunna#219).
-      coder: AgathosDaimon.runtime_name(QueueReads.primary_runtime(resident_id)),
+      coder: AgathosDaimon.runtime_name(Reads.primary_runtime(resident_id)),
       act: act,
       type: a.type,
       task: task,
@@ -2357,7 +2357,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
   end
 
   defp wake(resident_id, key, note, purpose, additions, refs, recall) do
-    case WakeCall.wake(resident_id, key, note, purpose,
+    case Call.wake(resident_id, key, note, purpose,
            surface_kind: :work_run,
            wake_refs: refs,
            surface_additions: additions,
@@ -2378,5 +2378,5 @@ defmodule Oneiroi.Sunna.Work.Loop do
 
   # Named at the call: the worker runs this module, so an alias here
   # would be a cycle `mix xref graph --format cycles` counts.
-  defp worker, do: Module.concat([Oneiroi, Sunna, WorkWorker])
+  defp worker, do: Module.concat([Oneiroi, Sunna, Work, Worker])
 end

@@ -4,7 +4,16 @@ defmodule Oneiroi.Sunna.Backlog do
   """
   use Boundary,
     deps: [
-      Oneiroi.Sunna
+      Oneiroi.Sunna.Error,
+      Oneiroi.Sunna.Store,
+      Oneiroi.Sunna.Events,
+      Oneiroi.Sunna.Rules
     ],
-    exports: [BatchOrder, BatchRule, Board, BoardDecisions, BoardProjection, DependencySort]
+    exports: :all
+
+  use Oneiroi.Subsystem, system: :sunna, slug: :backlog
+
+  @doc false
+  # The kinds this subsystem builds, gathered by `Oneiroi.Sunna.errors/0` (apsu#93).
+  def errors, do: Oneiroi.Sunna.Backlog.Errors.all()
 end

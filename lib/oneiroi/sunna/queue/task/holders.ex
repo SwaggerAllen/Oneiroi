@@ -1,7 +1,7 @@
 defmodule Oneiroi.Sunna.Queue.Task.Holders do
   @moduledoc """
   Who holds an activity, a part of a task's aggregate
-  (`Oneiroi.Sunna.QueueTask`, sunna#136): an activity given to another
+  (`Oneiroi.Sunna.Queue.Task`, sunna#136): an activity given to another
   holder by the task's owner, its holder or a witness, an implement only
   to an attached Claude Code (`QueueRules.builder_ok?/3`), the handoff
   starting over for the new holder; and a Claude Code activity handed
@@ -26,13 +26,13 @@ defmodule Oneiroi.Sunna.Queue.Task.Holders do
       waived: 2
     ]
 
-  alias Oneiroi.Sunna.Assignee
+  alias Oneiroi.Sunna.Rules.Assignee
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.Queue.Graph, as: G
+  alias Oneiroi.Sunna.Rules.Graph, as: G
   alias Oneiroi.Sunna.Queue.Task.Guards
-  alias Oneiroi.Sunna.QueueCommands, as: C
-  alias Oneiroi.Sunna.QueueRules, as: R
+  alias Oneiroi.Sunna.Commands.Queue, as: C
+  alias Oneiroi.Sunna.Rules.QueueRules, as: R
 
   @doc "The commands this part decides."
   @spec handles() :: [module()]

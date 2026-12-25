@@ -17,7 +17,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Returns do
   """
 
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.Queue.Graph, as: G
+  alias Oneiroi.Sunna.Rules.Graph, as: G
   alias Oneiroi.Sunna.Queue.Task.Acts
 
   @counted ~w(conflict failing_checks)

@@ -28,8 +28,8 @@ defmodule Oneiroi.Sunna.Coder.Bells do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Repo
   alias Oneiroi.Scope
-  alias Oneiroi.Sunna.Assignee
-  alias Oneiroi.Sunna.QueueStore, as: S
+  alias Oneiroi.Sunna.Rules.Assignee
+  alias Oneiroi.Sunna.Store.Queue, as: S
   alias Oneiroi.Sunna.Store
 
   @day 86_400

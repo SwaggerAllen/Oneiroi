@@ -1,7 +1,7 @@
 defmodule Oneiroi.Sunna.Queue.Task.Work do
   @moduledoc """
   An activity worked, a part of a task's aggregate
-  (`Oneiroi.Sunna.QueueTask`, sunna#136): taken, finished, skipped,
+  (`Oneiroi.Sunna.Queue.Task`, sunna#136): taken, finished, skipped,
   blocked, failed and reopened, and released when the task it waited on
   completes (sunna#125). A gated activity is taken and finished only on
   its review's pin (`QueueTask.Guards`); a promotion finished repoints
@@ -36,13 +36,13 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
   import Oneiroi.Sunna.Queue.Task.Guards,
     only: [lapsed: 5, not_guarding: 3, pin_ok: 4, unless_lapsed: 2]
 
-  alias Oneiroi.Sunna.Assignee
+  alias Oneiroi.Sunna.Rules.Assignee
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.Queue.Graph, as: G
+  alias Oneiroi.Sunna.Rules.Graph, as: G
   alias Oneiroi.Sunna.Queue.Task.Binding
-  alias Oneiroi.Sunna.QueueCommands, as: C
-  alias Oneiroi.Sunna.QueueRules, as: R
+  alias Oneiroi.Sunna.Commands.Queue, as: C
+  alias Oneiroi.Sunna.Rules.QueueRules, as: R
 
   @doc "The commands this part decides."
   @spec handles() :: [module()]

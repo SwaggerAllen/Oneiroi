@@ -15,8 +15,8 @@ defmodule Oneiroi.Sunna.ScenePassTest do
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.FreeTime.FreeTimes
-  alias Oneiroi.Sunna.Schedules
-  alias Oneiroi.Sunna.Ticks
+  alias Oneiroi.Sunna.Schedules.Service
+  alias Oneiroi.Sunna.Clock.Ticks
 
   setup do
     witness = Fixtures.account!()
@@ -47,7 +47,7 @@ defmodule Oneiroi.Sunna.ScenePassTest do
   defp jobs(id) do
     Oneiroi.Scope.platform(fn ->
       Oneiroi.Repo.all(
-        from(j in Oban.Job, where: j.worker == "Oneiroi.Sunna.FreeTimeWorker", select: j.args)
+        from(j in Oban.Job, where: j.worker == "Oneiroi.Sunna.FreeTime.Worker", select: j.args)
       )
     end)
     |> Enum.filter(&(&1["resident_id"] == id))
@@ -68,7 +68,7 @@ defmodule Oneiroi.Sunna.ScenePassTest do
     {:ok, _main} =
       Kumbukumbu.main_session(ctx.id, ctx.actor.id, ctx.actor)
 
-    day = Ticks.local_day(Schedules.local_now(ctx.id))
+    day = Ticks.local_day(Service.local_now(ctx.id))
     assert :ok = FreeTimes.scene_pass(ctx.id, day, "22:30", nil, 1)
 
     assert_received {:asked, first}
@@ -82,7 +82,7 @@ defmodule Oneiroi.Sunna.ScenePassTest do
 
   test "a slot the free-time line cannot pay for rests and says so", ctx do
     :ok = Nisaba.set_budget(ctx.id, :free_time, 5_000_000_000, :day, ctx.actor)
-    day = Ticks.local_day(Schedules.local_now(ctx.id))
+    day = Ticks.local_day(Service.local_now(ctx.id))
     :ok = FreeTimes.run_free_time(ctx.id, day, "12:00", ctx.actor)
 
     # The line now has next to nothing left.

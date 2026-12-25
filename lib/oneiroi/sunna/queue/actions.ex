@@ -10,12 +10,12 @@ defmodule Oneiroi.Sunna.Queue.Actions do
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Queue.Space
   alias Oneiroi.Sunna.Queue.State
-  alias Oneiroi.Sunna.QueueCommands.ChangeBoard
-  alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.QueueRouter
-  alias Oneiroi.Sunna.QueueRules
-  alias Oneiroi.Sunna.QueueStore.History
-  alias Oneiroi.Sunna.TaskMoves
+  alias Oneiroi.Sunna.Commands.Queue.ChangeBoard
+  alias Oneiroi.Sunna.Queue.Reads
+  alias Oneiroi.Sunna.Commands.QueueRouter
+  alias Oneiroi.Sunna.Rules.QueueRules
+  alias Oneiroi.Sunna.Store.Queue.History
+  alias Oneiroi.Sunna.Queue.Moves
 
   @fields %{
     "labels" => {[], []},
@@ -99,7 +99,7 @@ defmodule Oneiroi.Sunna.Queue.Actions do
       "batch" -> batch(load(h), args["batch"])
       "backlog" -> page(load(h), args)
       "batch_preview" -> preview(load(h), args, h)
-      _ -> TaskMoves.locked(h, fn -> save(write_inputs(h, args), args, action, h, actor) end)
+      _ -> Moves.locked(h, fn -> save(write_inputs(h, args), args, action, h, actor) end)
     end
   end
 
@@ -191,14 +191,14 @@ defmodule Oneiroi.Sunna.Queue.Actions do
   defp brief(row, tasks), do: Map.merge(tasks[row.number], row)
 
   defp preview(b, a, h) do
-    case Board.preview(b, a, Enum.map(QueueReads.projects(h), & &1.slug)) do
+    case Board.preview(b, a, Enum.map(Reads.projects(h), & &1.slug)) do
       {:invalid, msg} -> refuse(:rule, msg)
       ok -> ok
     end
   end
 
   defp save(board, args, action, h, actor) do
-    page = if action == "task_labels", do: QueueReads.task(h, args["task"])
+    page = if action == "task_labels", do: Reads.task(h, args["task"])
     witness = Enum.find(Space.members(h), &(to_string(&1.kind) == "witness"))
 
     command = %ChangeBoard{

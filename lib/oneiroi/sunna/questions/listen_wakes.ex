@@ -26,8 +26,8 @@ defmodule Oneiroi.Sunna.Questions.ListenWakes do
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Kumbukumbu.Events.Memory.HouseLetterSent
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.ListenWorker
-  alias Oneiroi.Sunna.QueueRules, as: R
+  alias Oneiroi.Sunna.Questions.ListenWorker
+  alias Oneiroi.Sunna.Rules.QueueRules, as: R
   alias Oneiroi.Sunna.Wakes.TaskWakes
 
   @wait 5

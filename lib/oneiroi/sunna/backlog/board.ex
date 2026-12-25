@@ -2,7 +2,7 @@ defmodule Oneiroi.Sunna.Backlog.Board do
   @moduledoc "The order, membership and preview share one interpretation of the board (sunna#232–235)."
   import Ecto.Query
   alias Oneiroi.Sunna.Backlog.BatchRule
-  alias Oneiroi.Sunna.QueueStore, as: S
+  alias Oneiroi.Sunna.Store.Queue, as: S
 
   @initial %{
     "feature" => %{"meaning" => "New behaviour", "retired" => false},

@@ -14,18 +14,18 @@ defmodule Oneiroi.Sunna.Wakes.Routes do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Prompt
   alias Oneiroi.Scope
-  alias Oneiroi.Sunna.ClosingText
+  alias Oneiroi.Sunna.Wake.ClosingText
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events
   alias Oneiroi.Sunna.FreeTime.FreeTimes
   alias Oneiroi.Sunna.FreeTime.Runs
-  alias Oneiroi.Sunna.Router
-  alias Oneiroi.Sunna.Schedules
+  alias Oneiroi.Sunna.Commands.ScheduleRouter
+  alias Oneiroi.Sunna.Schedules.Service
   alias Oneiroi.Sunna.Store
-  alias Oneiroi.Sunna.Ticks
-  alias Oneiroi.Sunna.WakeCall
-  alias Oneiroi.Sunna.WakeLog
+  alias Oneiroi.Sunna.Clock.Ticks
+  alias Oneiroi.Sunna.Wake.Call
+  alias Oneiroi.Sunna.Wake.Log
   alias Oneiroi.Sunna.Work.Letters, as: WorkLetters
   alias Oneiroi.Sunna.Work.Loop
 
@@ -40,7 +40,7 @@ defmodule Oneiroi.Sunna.Wakes.Routes do
   def wake_for_letters(resident_id, local, quiet, %Actor{} = actor) do
     with false <- Ticks.quiet?(local, quiet),
          true <- letter_waits?(resident_id),
-         {:ok, row} <- WakeCall.resident(resident_id),
+         {:ok, row} <- Call.resident(resident_id),
          {:ok, key} <- Kumbukumbu.main_session(resident_id, row.account_id, actor),
          name = Kumbukumbu.conversation_name(resident_id, key),
          [_ | _] = letters <-
@@ -52,7 +52,7 @@ defmodule Oneiroi.Sunna.Wakes.Routes do
          # What was delivered, held work letters that joined included and
          # any the fallback left held excluded (sunna#168): the note, the
          # reply target and the seal are read over it alone.
-         _ <- WakeLog.run(resident_id, "letter", letter_causes(numbers)),
+         _ <- Log.run(resident_id, "letter", letter_causes(numbers)),
          # Decided once, here (sunna#185): a replay of the same sends,
          # ends and ticks gives the same target.
          answerable = answerable(resident_id, letters, numbers),
@@ -61,7 +61,7 @@ defmodule Oneiroi.Sunna.Wakes.Routes do
          # An answer that outlasts the wait answers the letter when its
          # turn ends (brain#166), by the same rule.
          {:ok, answer} <-
-           WakeCall.wake(
+           Call.wake(
              resident_id,
              key,
              letters_note(letters, numbers, answerable, target),
@@ -107,7 +107,8 @@ defmodule Oneiroi.Sunna.Wakes.Routes do
            numbers: Enum.map(owed, & &1.number),
            limit: Config.fetch!(:sunna, :letter_wakes_per_hour)
          },
-         {:ok, [%Events.LettersWoke{numbers: numbers} | _]} <- Router.dispatch_sited(command) do
+         {:ok, [%Events.LettersWoke{numbers: numbers} | _]} <-
+           ScheduleRouter.dispatch_sited(command) do
       woken = Enum.filter(owed, &(&1.number in numbers))
       label = "woken " <> Ticks.now_hhmm(local)
       resume_free_time(resident_id, Ticks.local_day(local), label, key, woken, actor)
@@ -154,13 +155,13 @@ defmodule Oneiroi.Sunna.Wakes.Routes do
     numbers = Enum.map(letters, & &1.number)
 
     _ =
-      WakeLog.run(resident_id, "free_time", [
+      Log.run(resident_id, "free_time", [
         %{kind: "run", day: day, label: label} | letter_causes(numbers)
       ])
 
-    additions = Schedules.free_time_surface_additions(resident_id, day, label)
+    additions = Service.free_time_surface_additions(resident_id, day, label)
 
-    case WakeCall.wake(
+    case Call.wake(
            resident_id,
            key,
            letters_note(letters, Enum.map(letters, & &1.number)),
@@ -209,12 +210,12 @@ defmodule Oneiroi.Sunna.Wakes.Routes do
             bound: Config.fetch!(:sunna, :work_letter_batch_seconds)
         }
 
-    case Router.dispatch_sited(command) do
+    case ScheduleRouter.dispatch_sited(command) do
       {:ok, [%Events.LettersWoke{} | _]} = woke ->
         woke
 
       _held when others != [] ->
-        Router.dispatch_sited(letters_command(resident_id, others, false, actor))
+        ScheduleRouter.dispatch_sited(letters_command(resident_id, others, false, actor))
 
       held ->
         held
@@ -573,7 +574,7 @@ defmodule Oneiroi.Sunna.Wakes.Routes do
   household's note, billed as the chat is. Declined, with nothing called,
   for a resident who is not active or is inside her quiet hours: the
   household's clock does not override her own. Answers the wake's
-  captured turn. `opts`: `late:` and `answer_by:`, as `WakeCall.wake/5`
+  captured turn. `opts`: `late:` and `answer_by:`, as `Call.wake/5`
   takes them (brain#166), and `before_read:`, a function called after
   the declines and before the read mark, whose refusal stops the wake
   unread (a sheet turn's delivery, gaia#73).
@@ -582,11 +583,11 @@ defmodule Oneiroi.Sunna.Wakes.Routes do
     {before_read, opts} = Keyword.pop(opts, :before_read)
 
     with {:ok, %{state: "active", admission: admission}} when admission in ["open", nil] <-
-           WakeCall.resident(resident_id),
-         false <- Ticks.quiet?(Schedules.local_now(resident_id), household_quiet(resident_id)),
+           Call.resident(resident_id),
+         false <- Ticks.quiet?(Service.local_now(resident_id), household_quiet(resident_id)),
          :ok <- before_read(before_read),
          # Its note goes into her turn now: the wake's read mark (sunna#71).
-         _ <- WakeLog.read(resident_id, wake_id),
+         _ <- Log.read(resident_id, wake_id),
          {:ok, answer} <- wake_main_answer(resident_id, note, actor, opts) do
       {:ok, answer}
     else
@@ -628,11 +629,11 @@ defmodule Oneiroi.Sunna.Wakes.Routes do
         opts \\ []
       ) do
     with {:ok, %{state: "active", admission: admission}} when admission in ["open", nil] <-
-           WakeCall.resident(resident_id),
-         _ <- WakeLog.read(resident_id, wake_id),
-         {:ok, row} <- WakeCall.resident(resident_id),
+           Call.resident(resident_id),
+         _ <- Log.read(resident_id, wake_id),
+         {:ok, row} <- Call.resident(resident_id),
          {:ok, key} <- Kumbukumbu.main_session(resident_id, row.account_id, actor) do
-      WakeCall.wake(
+      Call.wake(
         resident_id,
         key,
         note,
@@ -660,11 +661,11 @@ defmodule Oneiroi.Sunna.Wakes.Routes do
   """
   def wake_for_house(resident_id, note, %Actor{} = actor, wake_id \\ nil, opts \\ []) do
     with {:ok, %{state: "active", admission: admission}} when admission in ["open", nil] <-
-           WakeCall.resident(resident_id),
+           Call.resident(resident_id),
          :ok <- before_read(Keyword.get(opts, :before_read)),
-         _ <- WakeLog.read(resident_id, wake_id),
+         _ <- Log.read(resident_id, wake_id),
          :ok <-
-           WakeCall.wake_main(
+           Call.wake_main(
              resident_id,
              note,
              actor,
@@ -684,7 +685,7 @@ defmodule Oneiroi.Sunna.Wakes.Routes do
   end
 
   defp household_quiet(resident_id) do
-    case Schedules.settings(resident_id) do
+    case Service.settings(resident_id) do
       %{quiet_from: from, quiet_to: to} when is_binary(from) and is_binary(to) ->
         %{from: from, to: to}
 
@@ -696,12 +697,12 @@ defmodule Oneiroi.Sunna.Wakes.Routes do
   # The wake and what it answered (the captured turn): a beat's turn
   # reads it to see whether she said or did anything (seshat#88).
   defp wake_main_answer(resident_id, note, actor, opts) do
-    with {:ok, row} <- WakeCall.resident(resident_id),
+    with {:ok, row} <- Call.resident(resident_id),
          {:ok, key} <- Kumbukumbu.main_session(resident_id, row.account_id, actor) do
       # Its answer goes to the house (kumbukumbu#81): her context is
       # assembled for the house, what it may not hear withheld.
       # The brain resolves which house; this system does not know it.
-      WakeCall.wake(resident_id, key, note, :chat, [audience: :household] ++ opts)
+      Call.wake(resident_id, key, note, :chat, [audience: :household] ++ opts)
     end
   end
 end

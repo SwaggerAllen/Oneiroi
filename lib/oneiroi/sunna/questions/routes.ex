@@ -30,11 +30,11 @@ defmodule Oneiroi.Sunna.Questions.Routes do
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Prompt
-  alias Oneiroi.Sunna.Assignee
+  alias Oneiroi.Sunna.Rules.Assignee
   alias Oneiroi.Sunna.Coder.Bindings
   alias Oneiroi.Sunna.Error
-  alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.WakeLog
+  alias Oneiroi.Sunna.Queue.Reads
+  alias Oneiroi.Sunna.Wake.Log
   alias Oneiroi.Sunna.Wakes.Routes
 
   @actor Actor.new(:job, "house_queue")
@@ -220,7 +220,7 @@ defmodule Oneiroi.Sunna.Questions.Routes do
   end
 
   defp title(household_id, task) do
-    case QueueReads.task(household_id, task) do
+    case Reads.task(household_id, task) do
       %{task: %{title: title}} -> title
       _none -> "a task"
     end
@@ -313,7 +313,7 @@ defmodule Oneiroi.Sunna.Questions.Routes do
     {recall, cause} = Map.pop(cause, :recall, :none)
 
     with {:ok, wake_id} <-
-           WakeLog.manifest(resident_id, "question", [cause], household_id: household_id),
+           Log.manifest(resident_id, "question", [cause], household_id: household_id),
          do: Routes.wake_for_house(resident_id, note, @actor, wake_id, recall: recall)
   end
 
@@ -328,8 +328,8 @@ defmodule Oneiroi.Sunna.Questions.Routes do
   # The question by its citation or an old alias (sunna#197), with its
   # task's page.
   defp question(household_id, task, question) do
-    with %{layers: _layers} = page <- QueueReads.task(household_id, task),
-         %{} = q <- QueueReads.question(household_id, task, question) do
+    with %{layers: _layers} = page <- Reads.task(household_id, task),
+         %{} = q <- Reads.question(household_id, task, question) do
       {:ok, page, q}
     else
       _none ->
@@ -348,14 +348,14 @@ defmodule Oneiroi.Sunna.Questions.Routes do
   # The house's witnesses, to whom she may pass a question that is his
   # decision (sunna#178), by name and as she names them in the move.
   defp witnesses(household_id) do
-    case for(m <- QueueReads.members(household_id), to_string(m.kind) == "witness", do: m) do
+    case for(m <- Reads.members(household_id), to_string(m.kind) == "witness", do: m) do
       [] -> "no witness"
       ws -> Enum.map_join(ws, " or ", &"#{&1.name} (`#{&1.assignee}`)")
     end
   end
 
   defp names(household_id),
-    do: Map.new(QueueReads.members(household_id), &{&1.assignee, &1.name})
+    do: Map.new(Reads.members(household_id), &{&1.assignee, &1.name})
 
   defp name_of("coder:" <> id = a, names), do: coder_name(id, a, names)
   defp name_of("claude-code:" <> id = a, names), do: coder_name(id, a, names)

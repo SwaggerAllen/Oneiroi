@@ -4,7 +4,7 @@ defmodule Oneiroi.Sunna.SurfaceAdditionsTest do
   alias Oneiroi.Actor
   alias Oneiroi.Fixtures
   alias Oneiroi.Sunna
-  alias Oneiroi.Sunna.Schedules
+  alias Oneiroi.Sunna.Schedules.Service
 
   test "slots retain item additions and their author when a time moves" do
     account = Fixtures.account!()
@@ -25,13 +25,13 @@ defmodule Oneiroi.Sunna.SurfaceAdditionsTest do
            ] =
              Sunna.today(resident.id).free_times
 
-    assert Schedules.free_time_surface_additions(resident.id, "2026-12-16", "11:00") == [
+    assert Service.free_time_surface_additions(resident.id, "2026-12-16", "11:00") == [
              "substack"
            ]
 
     day =
       resident.id
-      |> Schedules.local_now()
+      |> Service.local_now()
       |> DateTime.to_date()
       |> Date.add(7)
       |> Date.to_iso8601()
@@ -44,7 +44,7 @@ defmodule Oneiroi.Sunna.SurfaceAdditionsTest do
     assert [%{day: ^day, added_by: "witness", surface_additions: ["writing", "journal"]}] =
              Sunna.free_time_once(resident.id)
 
-    assert Schedules.free_time_surface_additions(resident.id, day, "once 10:00") == [
+    assert Service.free_time_surface_additions(resident.id, day, "once 10:00") == [
              "writing",
              "journal"
            ]

@@ -18,9 +18,9 @@ defmodule Oneiroi.Sunna.Checkins.Calendar do
   alias Oneiroi.Config
   alias Oneiroi.Scope
   alias Oneiroi.Sunna.Error
-  alias Oneiroi.Sunna.Schedules
+  alias Oneiroi.Sunna.Schedules.Service
   alias Oneiroi.Sunna.Store
-  alias Oneiroi.Sunna.Ticks
+  alias Oneiroi.Sunna.Clock.Ticks
 
   @daily %{freq: "daily"}
 
@@ -121,14 +121,14 @@ defmodule Oneiroi.Sunna.Checkins.Calendar do
 
     entries =
       Enum.map(rules.checkins, &checkin(&1, noon, rules.quiet)) ++
-        Enum.map(Schedules.free_times_of(settings), &free_time(&1, noon)) ++
+        Enum.map(Service.free_times_of(settings), &free_time(&1, noon)) ++
         for(o <- rules.once, o.day == day, do: once(o, noon)) ++
         for(d <- rules.dates, local_day(d.on, zone) == day, do: date_entry(d, zone))
 
     %{
       quiet: rules.quiet,
       # How many, never when: a round's time is hers (sunna#29, #39).
-      rounds: length(Schedules.round_times(resident_id, day, rules.quiet, every, waking)),
+      rounds: length(Service.round_times(resident_id, day, rules.quiet, every, waking)),
       entries: Enum.sort_by(entries, &{DateTime.to_unix(&1.at, :microsecond), &1.kind, &1.key})
     }
   end
@@ -198,7 +198,7 @@ defmodule Oneiroi.Sunna.Checkins.Calendar do
   end
 
   # One reading of now for the whole read, in her zone.
-  defp local_now(resident_id), do: Schedules.local_now(resident_id)
+  defp local_now(resident_id), do: Service.local_now(resident_id)
 
   defp quiet_of(%{quiet_from: from, quiet_to: to}) when is_binary(from) and is_binary(to),
     do: %{from: from, to: to}

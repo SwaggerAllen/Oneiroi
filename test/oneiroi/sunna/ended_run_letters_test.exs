@@ -24,7 +24,7 @@ defmodule Oneiroi.Sunna.EndedRunLettersTest do
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Work.Letters
   alias Oneiroi.Sunna.Work.Title
-  alias Oneiroi.Sunna.WorkRouter
+  alias Oneiroi.Sunna.Commands.WorkRouter
 
   @answer "Thanks, that settles it."
 
@@ -97,7 +97,7 @@ defmodule Oneiroi.Sunna.EndedRunLettersTest do
 
       if on? do
         %{"resident_id" => ctx.id, "session_key" => key, "turn" => 1}
-        |> Oban.Job.new(worker: "Oneiroi.Sunna.WorkWorker", queue: "sunna_work")
+        |> Oban.Job.new(worker: "Oneiroi.Sunna.Work.Worker", queue: "sunna_work")
         |> Oneiroi.Repo.insert!()
         |> Ecto.Changeset.change(state: "executing", attempted_at: Clock.now())
         |> Oneiroi.Repo.update!()

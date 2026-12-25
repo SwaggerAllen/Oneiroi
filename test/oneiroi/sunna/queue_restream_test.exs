@@ -25,13 +25,12 @@ defmodule Oneiroi.Sunna.QueueRestreamTest do
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Events.Restream
   alias Oneiroi.Sunna.Projectors
-  alias Oneiroi.Sunna.Queue
+  alias Oneiroi.Sunna.Queue.Household
   alias Oneiroi.Sunna.Queue.Restream, as: QueueRestream
-  alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.Queues
-  alias Oneiroi.Sunna.QueueStore, as: S
-  alias Oneiroi.Sunna.QueueTask
-
+  alias Oneiroi.Sunna.Queue.Reads
+  alias Oneiroi.Sunna.Queue.Service
+  alias Oneiroi.Sunna.Store.Queue, as: S
+  alias Oneiroi.Sunna.Queue.Task, as: QueueTask
   @fixture Path.expand("../../fixtures/sima_qian/queue/events.jsonl", __DIR__)
   @tables [S.Project, S.Template, S.Task, S.Activity, S.History, S.Document, S.Batch, S.State]
 
@@ -227,7 +226,7 @@ defmodule Oneiroi.Sunna.QueueRestreamTest do
       # As the log hands them back: upcast (the coder's old spelling, sunna#217).
       originals =
         for %{data: e} <- old,
-            e.__struct__ in Queue.task_events(),
+            e.__struct__ in Household.task_events(),
             task_of(e) == n,
             do: Upcaster.upcast(e, %{})
 
@@ -239,9 +238,9 @@ defmodule Oneiroi.Sunna.QueueRestreamTest do
       assert [%Restream.Copied{} | _] = Enum.map(read("task-#{ctx.h}-#{n}"), & &1.data)
     end
 
-    house = Enum.reduce(old, %Queue{}, &Queue.apply(&2, Upcaster.upcast(&1.data, %{})))
+    house = Enum.reduce(old, %Household{}, &Household.apply(&2, Upcaster.upcast(&1.data, %{})))
 
-    assert Aggregate.aggregate_state(Oneiroi.Commanded, Queue, "queue-" <> ctx.h) ==
+    assert Aggregate.aggregate_state(Oneiroi.Commanded, Household, "queue-" <> ctx.h) ==
              %{house | restreamed: true}
 
     # Projected again from the new streams alone, in the order the events
@@ -257,7 +256,7 @@ defmodule Oneiroi.Sunna.QueueRestreamTest do
   defp rebuild(ctx) do
     house =
       for r <- read("queue-" <> ctx.h),
-          r.data.__struct__ not in Queue.task_events(),
+          r.data.__struct__ not in Household.task_events(),
           not match?(%E.QueueRestreamed{}, r.data),
           do: {r.stream_version, r.data}
 
@@ -307,11 +306,11 @@ defmodule Oneiroi.Sunna.QueueRestreamTest do
     [b, c] = [2, 3]
     assert %{status: "blocked", waits_on: ^b} = act(ctx, c, "#{c}.1")
 
-    :ok = Queues.finish(ctx.h, b, "#{b}.1", %{}, ctx.l)
-    :ok = Queues.decide(ctx.h, b, "#{b}.2", %{outcome: "approved", note: "fine"}, ctx.s)
+    :ok = Service.finish(ctx.h, b, "#{b}.1", %{}, ctx.l)
+    :ok = Service.decide(ctx.h, b, "#{b}.2", %{outcome: "approved", note: "fine"}, ctx.s)
 
     assert %{view: "blocked"} = act(ctx, c, "#{c}.1")
-    :ok = Queues.reopen(ctx.h, c, "#{c}.1", "b is done", ctx.l)
+    :ok = Service.reopen(ctx.h, c, "#{c}.1", "b is done", ctx.l)
     assert %{view: "ready"} = act(ctx, c, "#{c}.1")
   end
 
@@ -320,14 +319,14 @@ defmodule Oneiroi.Sunna.QueueRestreamTest do
     assert {:error, %{marked: false}} = QueueRestream.verify(ctx.h)
 
     # c.2 is pending; a note from its owner's side: its documents.
-    :ok = Queues.attach_document(ctx.h, 3, "lily:design/later", nil, ctx.l)
+    :ok = Service.attach_document(ctx.h, 3, "lily:design/later", nil, ctx.l)
 
     assert {:ok, %{marked: true, seeded: true}} = QueueRestream.verify(ctx.h)
-    assert Enum.any?(QueueReads.task(ctx.h, 3).history, &(&1.what == "document attached"))
+    assert Enum.any?(Reads.task(ctx.h, 3).history, &(&1.what == "document attached"))
 
     # A task opened now is numbered on from the log's.
     {:ok, n} =
-      Queues.open_task(
+      Service.open_task(
         ctx.h,
         %{project: "queue", slug: "after", title: "After", outcome: "ok", template: "two-step"},
         ctx.l
@@ -337,5 +336,5 @@ defmodule Oneiroi.Sunna.QueueRestreamTest do
   end
 
   defp act(ctx, n, id),
-    do: QueueReads.task(ctx.h, n).layers |> List.flatten() |> Enum.find(&(&1.act_id == id))
+    do: Reads.task(ctx.h, n).layers |> List.flatten() |> Enum.find(&(&1.act_id == id))
 end

@@ -1,6 +1,6 @@
 defmodule Oneiroi.Sunna.Queue.Task.Acts do
   @moduledoc """
-  What every part of a task's aggregate (`Oneiroi.Sunna.QueueTask`,
+  What every part of a task's aggregate (`Oneiroi.Sunna.Queue.Task`,
   sunna#136) reads: the task and an activity found and checked, an
   activity built from its spec and changed in place, the activity
   numbers, who may work or edit, what has moved past an activity and
@@ -12,13 +12,13 @@ defmodule Oneiroi.Sunna.Queue.Task.Acts do
   needs the events folded (`completing/4`), the part passes its own fold.
   """
 
-  alias Oneiroi.Sunna.Assignee
+  alias Oneiroi.Sunna.Rules.Assignee
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.Queue
-  alias Oneiroi.Sunna.Queue.Graph, as: G
+  alias Oneiroi.Sunna.Queue.Household
+  alias Oneiroi.Sunna.Rules.Graph, as: G
   alias Oneiroi.Sunna.Queue.Task.Guards
-  alias Oneiroi.Sunna.QueueRules, as: R
+  alias Oneiroi.Sunna.Rules.QueueRules, as: R
 
   @spec_fields [
     :name,
@@ -401,5 +401,5 @@ defmodule Oneiroi.Sunna.Queue.Task.Acts do
 
   @doc "The key a citation is attached under."
   @spec doc_key(String.t()) :: String.t()
-  def doc_key(citation), do: Queue.doc_key(citation)
+  def doc_key(citation), do: Household.doc_key(citation)
 end

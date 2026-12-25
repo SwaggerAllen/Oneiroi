@@ -8,7 +8,7 @@ defmodule Oneiroi.Sunna.Queue.State do
 
   alias Oneiroi.Repo
   alias Oneiroi.Scope
-  alias Oneiroi.Sunna.QueueStore.State
+  alias Oneiroi.Sunna.Store.Queue.State
 
   @doc "The queue's state row, or a fresh one before any."
   def get(household_id) do

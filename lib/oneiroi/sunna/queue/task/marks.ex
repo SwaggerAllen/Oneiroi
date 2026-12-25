@@ -3,11 +3,11 @@ defmodule Oneiroi.Sunna.Queue.Task.Marks do
   alias Oneiroi.Actor
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.Queue.Graph
+  alias Oneiroi.Sunna.Rules.Graph
   alias Oneiroi.Sunna.Queue.Task.Acts
   alias Oneiroi.Sunna.Queue.Task.Closing
   alias Oneiroi.Sunna.Queue.Task.Review
-  alias Oneiroi.Sunna.QueueCommands, as: C
+  alias Oneiroi.Sunna.Commands.Queue, as: C
 
   def handles, do: [C.ChangeMark]
   def folds, do: [E.MarkChanged, E.OutcomeChanged]

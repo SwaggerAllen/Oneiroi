@@ -26,9 +26,9 @@ defmodule Oneiroi.Seshat.CitableTargetsTest do
   alias Oneiroi.Seshat.Citations.RebuildMark
   alias Oneiroi.SimaQian
   alias Oneiroi.Sunna
-  alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.Queues
-  alias Oneiroi.Sunna.QueueStore, as: S
+  alias Oneiroi.Sunna.Queue.Reads
+  alias Oneiroi.Sunna.Queue.Service
+  alias Oneiroi.Sunna.Store.Queue, as: S
 
   import Ecto.Query, only: [from: 2]
 
@@ -177,13 +177,13 @@ defmodule Oneiroi.Seshat.CitableTargetsTest do
   # ---- the queue (sunna#223) ----
 
   defp open(ctx, layers) do
-    case Queues.open_project(ctx.h, %{slug: "q", name: "Q"}, ctx.andrew) do
+    case Service.open_project(ctx.h, %{slug: "q", name: "Q"}, ctx.andrew) do
       :ok -> :ok
       {:error, %{kind: :sunna_queue_project_exists}} -> :ok
     end
 
     {:ok, n} =
-      Queues.open_task(
+      Service.open_task(
         ctx.h,
         %{
           project: "q",
@@ -208,7 +208,7 @@ defmodule Oneiroi.Seshat.CitableTargetsTest do
     [draft, side, next] = ["#{n}.1", "#{n}.2", "#{n}.3"]
 
     {:ok, question} =
-      Queues.add_question(
+      Service.add_question(
         ctx.h,
         n,
         %{
@@ -252,8 +252,8 @@ defmodule Oneiroi.Seshat.CitableTargetsTest do
 
     # The layer edit: its removed step is said removed, with who and when;
     # its question resolves as itself, saying its asking step went.
-    :ok = Queues.withdraw_question(ctx.h, n, question, "Not needed.", ctx.lily.actor)
-    :ok = Queues.edit_layers(ctx.h, n, [[%{id: draft}], [%{id: next}]], "Drop it.", ctx.andrew)
+    :ok = Service.withdraw_question(ctx.h, n, question, "Not needed.", ctx.lily.actor)
+    :ok = Service.edit_layers(ctx.h, n, [[%{id: draft}], [%{id: next}]], "Drop it.", ctx.andrew)
 
     assert {:ok, %{notices: [%{reason: :step_removed_by_edit, words: words}]}} =
              Seshat.follow(her(ctx.wren), "#{q(ctx)}:step/#{side}", [])
@@ -276,12 +276,12 @@ defmodule Oneiroi.Seshat.CitableTargetsTest do
   end
 
   test "a reset's removal reads from its inventory; an archived task is said archived", ctx do
-    :ok = Queues.open_project(ctx.h, %{slug: "q", name: "Q"}, ctx.andrew)
+    :ok = Service.open_project(ctx.h, %{slug: "q", name: "Q"}, ctx.andrew)
     layers = [[%{name: "Draft", type: "draft", role: "author", artifact: "design"}]]
-    :ok = Queues.define_template(ctx.h, "flow", %{title: "Flow", layers: layers}, ctx.andrew)
+    :ok = Service.define_template(ctx.h, "flow", %{title: "Flow", layers: layers}, ctx.andrew)
 
     {:ok, t} =
-      Queues.open_task(
+      Service.open_task(
         ctx.h,
         %{
           project: "q",
@@ -294,7 +294,7 @@ defmodule Oneiroi.Seshat.CitableTargetsTest do
         ctx.lily.actor
       )
 
-    [%{act_id: old}] = QueueReads.task(ctx.h, t).layers |> List.flatten()
+    [%{act_id: old}] = Reads.task(ctx.h, t).layers |> List.flatten()
     :ok = Sunna.queue_reset_template(ctx.h, t, "Fresh start.", nil, ctx.andrew)
 
     assert {:ok, %{notices: [%{reason: :step_removed_by_reset, words: words}], content: content}} =
@@ -304,7 +304,7 @@ defmodule Oneiroi.Seshat.CitableTargetsTest do
     assert words =~ "Fresh start."
     assert content =~ "As it stood at the click:" and content =~ "Name: Draft"
 
-    :ok = Queues.archive(ctx.h, t, "Done with it.", ctx.andrew)
+    :ok = Service.archive(ctx.h, t, "Done with it.", ctx.andrew)
 
     assert {:ok, %{notices: [%{reason: :task_archived}]}} =
              Seshat.follow(her(ctx.wren), "#{q(ctx)}:task/#{t}", [])
@@ -316,7 +316,7 @@ defmodule Oneiroi.Seshat.CitableTargetsTest do
     side = "#{n}.2"
 
     {:ok, question} =
-      Queues.add_question(
+      Service.add_question(
         ctx.h,
         n,
         %{asks: side, answerer: "witness:#{ctx.witness.id}", decision: "Which?", lean: "(a)"},
@@ -365,7 +365,7 @@ defmodule Oneiroi.Seshat.CitableTargetsTest do
         })
 
       assert out =~ "no such task"
-      assert QueueReads.task(ctx.h, n).questions == []
+      assert Reads.task(ctx.h, n).questions == []
     end)
   end
 

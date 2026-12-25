@@ -8,9 +8,9 @@ defmodule Oneiroi.Sunna.QueueTaskPartsTest do
 
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Events.Restream
-  alias Oneiroi.Sunna.QueueCommands, as: C
-  alias Oneiroi.Sunna.QueueTask
-  alias Oneiroi.Sunna.TaskRouter
+  alias Oneiroi.Sunna.Commands.Queue, as: C
+  alias Oneiroi.Sunna.Queue.Task, as: QueueTask
+  alias Oneiroi.Sunna.Commands.TaskRouter
 
   defp owned(fun), do: Enum.flat_map(QueueTask.parts(), &Kernel.apply(&1, fun, []))
 

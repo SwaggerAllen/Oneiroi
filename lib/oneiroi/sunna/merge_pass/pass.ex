@@ -22,9 +22,9 @@ defmodule Oneiroi.Sunna.MergePass.Pass do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Repo
   alias Oneiroi.Scope
-  alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.QueueRules, as: R
-  alias Oneiroi.Sunna.QueueStore, as: S
+  alias Oneiroi.Sunna.Queue.Reads
+  alias Oneiroi.Sunna.Rules.QueueRules, as: R
+  alias Oneiroi.Sunna.Store.Queue, as: S
 
   # A marker older than this is a pass that died (sunna#199): a pass is a
   # handful of GitHub reads per pull request.
@@ -93,7 +93,7 @@ defmodule Oneiroi.Sunna.MergePass.Pass do
         R.pr_citation?(a.artifact)
 
   defp candidate(household_id, number, review) do
-    with %{layers: layers, task: %{mark: nil}} <- QueueReads.task(household_id, number),
+    with %{layers: layers, task: %{mark: nil}} <- Reads.task(household_id, number),
          i when is_integer(i) <-
            Enum.find_index(layers, &Enum.any?(&1, fn a -> a.act_id == review.act_id end)),
          earlier = layers |> Enum.take(i) |> List.flatten(),
@@ -128,7 +128,7 @@ defmodule Oneiroi.Sunna.MergePass.Pass do
   # The one order (sunna#265) of the household's merge's reviews.
   defp order(household_id) do
     %{scheduled: s, not_scheduled: n, waiting: w} =
-      QueueReads.queue_order(household_id, %{type: "review"})
+      Reads.queue_order(household_id, %{type: "review"})
 
     (s ++ n ++ w)
     |> Enum.with_index()

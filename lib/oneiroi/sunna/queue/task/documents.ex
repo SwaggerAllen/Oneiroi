@@ -1,7 +1,7 @@
 defmodule Oneiroi.Sunna.Queue.Task.Documents do
   @moduledoc """
   A task's documents, a part of a task's aggregate
-  (`Oneiroi.Sunna.QueueTask`, sunna#136): a citation attached or
+  (`Oneiroi.Sunna.Queue.Task`, sunna#136): a citation attached or
   detached by the task's owner, a witness or anyone holding one of its
   activities (sunna#91), and a slot filled, either one a template left
   open (`slot:<name>`) or the bare word a task opened by hand names its
@@ -17,8 +17,8 @@ defmodule Oneiroi.Sunna.Queue.Task.Documents do
 
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.QueueCommands, as: C
-  alias Oneiroi.Sunna.QueueRules, as: R
+  alias Oneiroi.Sunna.Commands.Queue, as: C
+  alias Oneiroi.Sunna.Rules.QueueRules, as: R
 
   @doc "The commands this part decides."
   @spec handles() :: [module()]

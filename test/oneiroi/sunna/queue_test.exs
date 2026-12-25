@@ -11,8 +11,8 @@ defmodule Oneiroi.Sunna.QueueTest do
   alias Oneiroi.Actor
   alias Oneiroi.Fixtures
   alias Oneiroi.Fixtures.LegacyDocToPr
-  alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.Queues
+  alias Oneiroi.Sunna.Queue.Reads
+  alias Oneiroi.Sunna.Queue.Service
 
   setup do
     witness = Fixtures.account!()
@@ -43,14 +43,14 @@ defmodule Oneiroi.Sunna.QueueTest do
   end
 
   defp doc_to_pr(ctx, opts \\ []) do
-    :ok = Queues.define_template(ctx.h, "doc-to-pr", LegacyDocToPr.attrs(), ctx.andrew)
+    :ok = Service.define_template(ctx.h, "doc-to-pr", LegacyDocToPr.attrs(), ctx.andrew)
 
-    case Queues.open_project(ctx.h, %{slug: "queue", name: "The house queue"}, ctx.lily) do
+    case Service.open_project(ctx.h, %{slug: "queue", name: "The house queue"}, ctx.lily) do
       :ok -> :ok
       {:error, %{kind: :sunna_queue_project_exists}} -> :ok
     end
 
-    Queues.open_task(
+    Service.open_task(
       ctx.h,
       Map.merge(
         %{
@@ -67,13 +67,13 @@ defmodule Oneiroi.Sunna.QueueTest do
     )
   end
 
-  defp acts(ctx, n), do: QueueReads.task(ctx.h, n).layers |> List.flatten()
+  defp acts(ctx, n), do: Reads.task(ctx.h, n).layers |> List.flatten()
   defp act(ctx, n, id), do: Enum.find(acts(ctx, n), &(&1.act_id == id))
 
   test "doc-to-pr resolves its roles: the owner's Claude Code builds, and the PR review ends it",
        ctx do
     {:ok, n} = doc_to_pr(ctx)
-    %{layers: layers} = QueueReads.task(ctx.h, n)
+    %{layers: layers} = Reads.task(ctx.h, n)
 
     # No deliver in front of the build and no merge after the review
     # (sunna#117, #118).
@@ -95,23 +95,23 @@ defmodule Oneiroi.Sunna.QueueTest do
 
   test "Waiting on me lists the viewer's ready work, and moves on as layers open", ctx do
     {:ok, n} = doc_to_pr(ctx)
-    assert [%{act: id}] = QueueReads.waiting_on(ctx.h, ctx.a_lily).ready
+    assert [%{act: id}] = Reads.waiting_on(ctx.h, ctx.a_lily).ready
     assert id == "#{n}.1"
-    assert QueueReads.waiting_on(ctx.h, ctx.a_andrew).ready == []
+    assert Reads.waiting_on(ctx.h, ctx.a_andrew).ready == []
 
-    :ok = Queues.take(ctx.h, n, "#{n}.1", ctx.lily)
-    :ok = Queues.finish(ctx.h, n, "#{n}.1", %{note: "drafted"}, ctx.lily)
+    :ok = Service.take(ctx.h, n, "#{n}.1", ctx.lily)
+    :ok = Service.finish(ctx.h, n, "#{n}.1", %{note: "drafted"}, ctx.lily)
 
-    assert [%{act: review, type: "review"}] = QueueReads.waiting_on(ctx.h, ctx.a_andrew).ready
+    assert [%{act: review, type: "review"}] = Reads.waiting_on(ctx.h, ctx.a_andrew).ready
     assert review == "#{n}.2"
   end
 
   test "a review is decided by its assignee alone, never finished plainly", ctx do
     {:ok, n} = doc_to_pr(ctx)
-    :ok = Queues.finish(ctx.h, n, "#{n}.1", %{}, ctx.lily)
+    :ok = Service.finish(ctx.h, n, "#{n}.1", %{}, ctx.lily)
 
     assert {:error, %{kind: :sunna_queue_not_yours}} =
-             Queues.decide(
+             Service.decide(
                ctx.h,
                n,
                "#{n}.2",
@@ -120,20 +120,20 @@ defmodule Oneiroi.Sunna.QueueTest do
              )
 
     assert {:error, %{kind: :sunna_queue_review_decides}} =
-             Queues.finish(ctx.h, n, "#{n}.2", %{}, ctx.andrew)
+             Service.finish(ctx.h, n, "#{n}.2", %{}, ctx.andrew)
 
     assert {:error, %{kind: :sunna_queue_pin_required}} =
-             Queues.decide(ctx.h, n, "#{n}.2", %{outcome: "approved", note: "ok"}, ctx.andrew)
+             Service.decide(ctx.h, n, "#{n}.2", %{outcome: "approved", note: "ok"}, ctx.andrew)
   end
 
   test "the gated activity runs only on the approved pin; a moved head lapses the approval",
        ctx do
     {:ok, n} = doc_to_pr(ctx)
-    :ok = Queues.finish(ctx.h, n, "#{n}.1", %{}, ctx.lily)
+    :ok = Service.finish(ctx.h, n, "#{n}.1", %{}, ctx.lily)
 
     # The artifact changed while he read it.
     assert {:error, %{kind: :sunna_queue_changed_while_read}} =
-             Queues.decide(
+             Service.decide(
                ctx.h,
                n,
                "#{n}.2",
@@ -142,7 +142,7 @@ defmodule Oneiroi.Sunna.QueueTest do
              )
 
     :ok =
-      Queues.decide(
+      Service.decide(
         ctx.h,
         n,
         "#{n}.2",
@@ -154,11 +154,11 @@ defmodule Oneiroi.Sunna.QueueTest do
 
     # A different revision than the one approved is refused.
     assert {:error, %{kind: :sunna_queue_pin_mismatch}} =
-             Queues.finish(ctx.h, n, "#{n}.3", %{pin: "ccc3333", promoted: "shared/x"}, ctx.lily)
+             Service.finish(ctx.h, n, "#{n}.3", %{pin: "ccc3333", promoted: "shared/x"}, ctx.lily)
 
     # The head moved after approval: the approval lapses, the review opens again.
     assert {:error, %{kind: :sunna_queue_review_required}} =
-             Queues.finish(
+             Service.finish(
                ctx.h,
                n,
                "#{n}.3",
@@ -169,11 +169,11 @@ defmodule Oneiroi.Sunna.QueueTest do
     assert act(ctx, n, "#{n}.2").view == "ready"
     assert act(ctx, n, "#{n}.2").approved_pin == nil
     assert act(ctx, n, "#{n}.3").view == "waiting"
-    assert Enum.any?(QueueReads.task(ctx.h, n).history, &(&1.what == "lapsed"))
+    assert Enum.any?(Reads.task(ctx.h, n).history, &(&1.what == "lapsed"))
 
     # Approved again on the new head, it runs on that.
     :ok =
-      Queues.decide(
+      Service.decide(
         ctx.h,
         n,
         "#{n}.2",
@@ -183,10 +183,10 @@ defmodule Oneiroi.Sunna.QueueTest do
 
     # A plain finish never stands in for the promotion (her second guard).
     assert {:error, %{kind: :sunna_queue_promote_by_promotion}} =
-             Queues.finish(ctx.h, n, "#{n}.3", %{pin: "ddd4444", head: "ddd4444"}, ctx.lily)
+             Service.finish(ctx.h, n, "#{n}.3", %{pin: "ddd4444", head: "ddd4444"}, ctx.lily)
 
     :ok =
-      Queues.finish(
+      Service.finish(
         ctx.h,
         n,
         "#{n}.3",
@@ -199,10 +199,10 @@ defmodule Oneiroi.Sunna.QueueTest do
 
   test "keep private: an approval that withholds skips the gated promote, explicitly", ctx do
     {:ok, n} = doc_to_pr(ctx)
-    :ok = Queues.finish(ctx.h, n, "#{n}.1", %{}, ctx.lily)
+    :ok = Service.finish(ctx.h, n, "#{n}.1", %{}, ctx.lily)
 
     :ok =
-      Queues.decide(
+      Service.decide(
         ctx.h,
         n,
         "#{n}.2",
@@ -216,23 +216,23 @@ defmodule Oneiroi.Sunna.QueueTest do
 
   test "a review in front of a live gated activity is never skipped", ctx do
     {:ok, n} = doc_to_pr(ctx)
-    :ok = Queues.finish(ctx.h, n, "#{n}.1", %{}, ctx.lily)
+    :ok = Service.finish(ctx.h, n, "#{n}.1", %{}, ctx.lily)
 
     assert {:error, %{kind: :sunna_queue_review_required}} =
-             Queues.skip(ctx.h, n, "#{n}.2", "not needed", ctx.lily)
+             Service.skip(ctx.h, n, "#{n}.2", "not needed", ctx.lily)
 
     # The gated activity skipped first (it is optional, and she owns the task), then the review may go.
-    :ok = Queues.skip(ctx.h, n, "#{n}.3", "staying private", ctx.lily)
-    :ok = Queues.skip(ctx.h, n, "#{n}.2", "nothing to authorize", ctx.lily)
+    :ok = Service.skip(ctx.h, n, "#{n}.3", "staying private", ctx.lily)
+    :ok = Service.skip(ctx.h, n, "#{n}.2", "nothing to authorize", ctx.lily)
     assert act(ctx, n, "#{n}.4").view == "ready"
   end
 
   test "changes requested return the work to the throwback, and the review opens again", ctx do
     {:ok, n} = doc_to_pr(ctx)
-    :ok = Queues.finish(ctx.h, n, "#{n}.1", %{}, ctx.lily)
+    :ok = Service.finish(ctx.h, n, "#{n}.1", %{}, ctx.lily)
 
     assert {:error, %{kind: :sunna_queue_return_required}} =
-             Queues.decide(
+             Service.decide(
                ctx.h,
                n,
                "#{n}.2",
@@ -240,13 +240,14 @@ defmodule Oneiroi.Sunna.QueueTest do
                ctx.andrew
              )
 
-    :ok = Queues.decide(ctx.h, n, "#{n}.2", %{outcome: "changes", note: "tighten §3"}, ctx.andrew)
+    :ok =
+      Service.decide(ctx.h, n, "#{n}.2", %{outcome: "changes", note: "tighten §3"}, ctx.andrew)
 
     assert %{view: "ready", note: "tighten §3"} = act(ctx, n, "#{n}.1")
     assert act(ctx, n, "#{n}.2").view == "waiting"
 
     assert [%{outcome: "changes"}] =
-             Enum.filter(QueueReads.task(ctx.h, n).history, &(&1.what == "decided"))
+             Enum.filter(Reads.task(ctx.h, n).history, &(&1.what == "decided"))
   end
 
   test "an import carries no approvals: it cannot start at a gated layer", ctx do
@@ -255,7 +256,7 @@ defmodule Oneiroi.Sunna.QueueTest do
 
     # A merge does.
     assert {:error, %{kind: :sunna_queue_import_gated}} =
-             Queues.open_task(
+             Service.open_task(
                ctx.h,
                %{
                  project: "queue",
@@ -292,35 +293,35 @@ defmodule Oneiroi.Sunna.QueueTest do
     {:ok, b} = doc_to_pr(ctx, slug: "b")
     {:ok, c} = doc_to_pr(ctx, slug: "c")
 
-    :ok = Queues.set_task_wait(ctx.h, b, a, "needs a first", ctx.lily)
-    :ok = Queues.set_task_wait(ctx.h, c, b, "needs b first", ctx.lily)
+    :ok = Service.set_task_wait(ctx.h, b, a, "needs a first", ctx.lily)
+    :ok = Service.set_task_wait(ctx.h, c, b, "needs b first", ctx.lily)
 
     assert {:error, %{kind: :sunna_queue_wait_refused, site: :sunna_queue_wait_cycle}} =
-             Queues.set_task_wait(ctx.h, a, c, "loop", ctx.lily)
+             Service.set_task_wait(ctx.h, a, c, "loop", ctx.lily)
 
     assert {:error, %{kind: :sunna_queue_wait_refused, site: :sunna_queue_wait_self}} =
-             Queues.set_task_wait(ctx.h, a, a, "self", ctx.lily)
+             Service.set_task_wait(ctx.h, a, a, "self", ctx.lily)
 
     # A block naming a task is refused by name (sunna#145).
     assert {:error, %{kind: :sunna_queue_activity_wait_retired}} =
-             Queues.block(ctx.h, a, "#{a}.1", "loop", c, ctx.lily)
+             Service.block(ctx.h, a, "#{a}.1", "loop", c, ctx.lily)
 
     # Its pending step stays ready by its layer, says what it waits on,
     # and is offered to no one.
     [card] =
-      QueueReads.activities(ctx.h, %{who: ctx.a_lily, views: ["ready"], project: "queue"})
+      Reads.activities(ctx.h, %{who: ctx.a_lily, views: ["ready"], project: "queue"})
       |> Enum.filter(&(&1.task == b))
 
     assert [%{number: ^a}] = card.task_waits
     assert card.explanation == "waits on task ##{a}"
-    refute Enum.any?(QueueReads.waiting_on(ctx.h, ctx.a_lily).ready, &(&1.task == b))
+    refute Enum.any?(Reads.waiting_on(ctx.h, ctx.a_lily).ready, &(&1.task == b))
 
-    :ok = Queues.drop(ctx.h, a, "not needed after all", ctx.lily)
-    assert QueueReads.task(ctx.h, b).waits_on == []
-    assert [%{number: ^b}] = QueueReads.task(ctx.h, c).waits_on
+    :ok = Service.drop(ctx.h, a, "not needed after all", ctx.lily)
+    assert Reads.task(ctx.h, b).waits_on == []
+    assert [%{number: ^b}] = Reads.task(ctx.h, c).waits_on
 
     assert Enum.any?(
-             QueueReads.task(ctx.h, b).history,
+             Reads.task(ctx.h, b).history,
              &(&1.what == "no longer waits" and
                  &1.note == "Task ##{a} was dropped, so task ##{b} no longer waits on it.")
            )
@@ -332,34 +333,34 @@ defmodule Oneiroi.Sunna.QueueTest do
     {:ok, a} = doc_to_pr(ctx, slug: "oops")
     {:ok, b} = doc_to_pr(ctx, slug: "waits")
     {:ok, c} = doc_to_pr(ctx, slug: "done-with")
-    :ok = Queues.set_task_wait(ctx.h, b, a, "needs the mistake", ctx.lily)
-    :ok = Queues.drop(ctx.h, c, "not needed", ctx.lily)
+    :ok = Service.set_task_wait(ctx.h, b, a, "needs the mistake", ctx.lily)
+    :ok = Service.drop(ctx.h, c, "not needed", ctx.lily)
 
     assert {:error, %{kind: :sunna_queue_not_yours}} =
-             Queues.archive(ctx.h, a, "mine?", ctx.scarlett)
+             Service.archive(ctx.h, a, "mine?", ctx.scarlett)
 
-    :ok = Queues.archive(ctx.h, a, "made by mistake", ctx.lily)
-    assert QueueReads.task(ctx.h, b).waits_on == []
+    :ok = Service.archive(ctx.h, a, "made by mistake", ctx.lily)
+    assert Reads.task(ctx.h, b).waits_on == []
 
     assert %{task: %{status: "dropped", archived_at: %DateTime{}}, history: history} =
-             QueueReads.task(ctx.h, a)
+             Reads.task(ctx.h, a)
 
     assert Enum.map(history, & &1.what) |> Enum.take(-2) == ["dropped", "archived"]
 
     # A dropped one archives too; neither is listed anywhere.
-    :ok = Queues.archive(ctx.h, c, "a mistake as well", ctx.lily)
-    backlog = QueueReads.backlog(ctx.h)
+    :ok = Service.archive(ctx.h, c, "a mistake as well", ctx.lily)
+    backlog = Reads.backlog(ctx.h)
     listed = Enum.flat_map(backlog.entries, &(Map.get(&1, :tasks) || [&1.number]))
     refute a in listed or c in listed
     refute Enum.any?(backlog.finished, &(&1[:number] in [a, c] and &1.kind == "task"))
-    refute Enum.any?(QueueReads.tasks(ctx.h), &(&1.number in [a, c]))
+    refute Enum.any?(Reads.tasks(ctx.h), &(&1.number in [a, c]))
     assert b in listed
 
     assert {:error, %{kind: :sunna_queue_archived}} =
-             Queues.archive(ctx.h, a, "again", ctx.lily)
+             Service.archive(ctx.h, a, "again", ctx.lily)
 
     assert {:error, %{kind: :sunna_queue_no_such_task}} =
-             Queues.edit_layers(ctx.h, a, [], "edit it", ctx.lily)
+             Service.edit_layers(ctx.h, a, [], "edit it", ctx.lily)
   end
 
   # sunna#117 (the witness, 2026-11-27: "implementation tickets should
@@ -369,12 +370,16 @@ defmodule Oneiroi.Sunna.QueueTest do
     stranger = Fixtures.account!()
 
     assert {:error, %{kind: :sunna_queue_not_a_member}} =
-             Queues.open_project(ctx.h, %{slug: "x", name: "X"}, Actor.new(:witness, stranger.id))
+             Service.open_project(
+               ctx.h,
+               %{slug: "x", name: "X"},
+               Actor.new(:witness, stranger.id)
+             )
 
-    :ok = Queues.open_project(ctx.h, %{slug: "p", name: "P"}, ctx.lily)
+    :ok = Service.open_project(ctx.h, %{slug: "p", name: "P"}, ctx.lily)
 
     task = fn slug, builder ->
-      Queues.open_task(
+      Service.open_task(
         ctx.h,
         %{
           project: "p",
@@ -400,13 +405,13 @@ defmodule Oneiroi.Sunna.QueueTest do
     {:ok, n} = task.("t", "coder:#{ctx.lily.id}")
 
     assert [["#{n}.1"], ["#{n}.2"]] ==
-             Enum.map(QueueReads.task(ctx.h, n).layers, fn l -> Enum.map(l, & &1.act_id) end)
+             Enum.map(Reads.task(ctx.h, n).layers, fn l -> Enum.map(l, & &1.act_id) end)
 
     assert {:error, %{kind: :sunna_queue_builder_required}} =
-             Queues.assign(ctx.h, n, "#{n}.2", ctx.a_andrew, nil, ctx.andrew)
+             Service.assign(ctx.h, n, "#{n}.2", ctx.a_andrew, nil, ctx.andrew)
 
     assert {:error, %{kind: :sunna_queue_builder_required}} =
-             Queues.edit_layers(
+             Service.edit_layers(
                ctx.h,
                n,
                [[%{id: "#{n}.1"}], [%{id: "#{n}.2", assignee: ctx.a_scarlett}]],
@@ -419,7 +424,7 @@ defmodule Oneiroi.Sunna.QueueTest do
     {:ok, m} = task.("old", "unknown")
 
     :ok =
-      Queues.edit_layers(
+      Service.edit_layers(
         ctx.h,
         m,
         [
@@ -432,7 +437,7 @@ defmodule Oneiroi.Sunna.QueueTest do
       )
 
     assert {:error, %{kind: :sunna_queue_builder_required}} =
-             Queues.edit_layers(
+             Service.edit_layers(
                ctx.h,
                m,
                [[%{id: "#{m}.1"}], [%{name: "Build", type: "implement", assignee: ctx.a_andrew}]],
@@ -445,11 +450,11 @@ defmodule Oneiroi.Sunna.QueueTest do
     {:ok, _old} =
       Oneiroi.Kumbukumbu.open_adapter(ctx.scarlett.id, "laptop", [ctx.h], ctx.scarlett, [])
 
-    assert ctx.scarlett.id in QueueReads.builders(ctx.h)
+    assert ctx.scarlett.id in Reads.builders(ctx.h)
 
     # A Claude Code may hold other work too, once attached.
-    assert :ok = Queues.assign(ctx.h, n, "#{n}.1", "coder:#{ctx.lily.id}", nil, ctx.lily)
-    assert Enum.map(QueueReads.members(ctx.h), & &1.builder) |> Enum.count(& &1) == 2
+    assert :ok = Service.assign(ctx.h, n, "#{n}.1", "coder:#{ctx.lily.id}", nil, ctx.lily)
+    assert Enum.map(Reads.members(ctx.h), & &1.builder) |> Enum.count(& &1) == 2
   end
 
   test "a resident's Claude Code is hers: handed off by her, then worked as hers, never another's",
@@ -457,10 +462,10 @@ defmodule Oneiroi.Sunna.QueueTest do
     {:ok, n} = doc_to_pr(ctx)
     assert act(ctx, n, "#{n}.5").assignee == "coder:#{ctx.lily.id}"
 
-    :ok = Queues.finish(ctx.h, n, "#{n}.1", %{}, ctx.lily)
+    :ok = Service.finish(ctx.h, n, "#{n}.1", %{}, ctx.lily)
 
     :ok =
-      Queues.decide(
+      Service.decide(
         ctx.h,
         n,
         "#{n}.2",
@@ -470,10 +475,10 @@ defmodule Oneiroi.Sunna.QueueTest do
 
     # Not hers to hand off before it is ready.
     assert {:error, %{kind: :sunna_queue_not_ready}} =
-             Queues.hand_off(ctx.h, n, "#{n}.5", "early", ctx.lily)
+             Service.hand_off(ctx.h, n, "#{n}.5", "early", ctx.lily)
 
     :ok =
-      Queues.decide(
+      Service.decide(
         ctx.h,
         n,
         "#{n}.4",
@@ -482,27 +487,27 @@ defmodule Oneiroi.Sunna.QueueTest do
       )
 
     assert {:error, %{kind: :sunna_queue_not_yours}} =
-             Queues.hand_off(ctx.h, n, "#{n}.5", "not hers", ctx.scarlett)
+             Service.hand_off(ctx.h, n, "#{n}.5", "not hers", ctx.scarlett)
 
     assert {:error, %{kind: :sunna_queue_invalid}} =
-             Queues.hand_off(ctx.h, n, "#{n}.6", "a review", ctx.andrew)
+             Service.hand_off(ctx.h, n, "#{n}.6", "a review", ctx.andrew)
 
-    assert :ok = Queues.hand_off(ctx.h, n, "#{n}.5", "letter #12", ctx.lily)
+    assert :ok = Service.hand_off(ctx.h, n, "#{n}.5", "letter #12", ctx.lily)
     assert %{handed_off: true, view: "ready"} = act(ctx, n, "#{n}.5")
 
     assert {:error, %{kind: :sunna_queue_not_ready}} =
-             Queues.hand_off(ctx.h, n, "#{n}.5", "again", ctx.lily)
+             Service.hand_off(ctx.h, n, "#{n}.5", "again", ctx.lily)
 
     assert {:error, %{kind: :sunna_queue_not_yours}} =
-             Queues.take(ctx.h, n, "#{n}.5", ctx.scarlett)
+             Service.take(ctx.h, n, "#{n}.5", ctx.scarlett)
 
-    :ok = Queues.take(ctx.h, n, "#{n}.5", ctx.lily)
-    :ok = Queues.finish(ctx.h, n, "#{n}.5", %{result: "github:pr/1"}, ctx.lily)
-    :ok = Queues.fill_slot(ctx.h, n, "pr", "github:pr/1", ctx.lily)
+    :ok = Service.take(ctx.h, n, "#{n}.5", ctx.lily)
+    :ok = Service.finish(ctx.h, n, "#{n}.5", %{result: "github:pr/1"}, ctx.lily)
+    :ok = Service.fill_slot(ctx.h, n, "pr", "github:pr/1", ctx.lily)
 
     # Sent back by the PR review, it is hers to hand off again.
     :ok =
-      Queues.decide(
+      Service.decide(
         ctx.h,
         n,
         "#{n}.6",
@@ -518,7 +523,7 @@ defmodule Oneiroi.Sunna.QueueTest do
   # layers are edited, and a task holds any number of documents.
   test "a task carries its template's names and version, and forks when edited", ctx do
     {:ok, n} = doc_to_pr(ctx)
-    %{task: task, layers: layers} = QueueReads.task(ctx.h, n)
+    %{task: task, layers: layers} = Reads.task(ctx.h, n)
 
     assert Enum.map(List.flatten(layers), & &1.name) == [
              "Draft the design",
@@ -534,7 +539,7 @@ defmodule Oneiroi.Sunna.QueueTest do
 
     # A template's activities are named, every one.
     assert {:error, %{kind: :sunna_queue_invalid}} =
-             Queues.define_template(
+             Service.define_template(
                ctx.h,
                "bare",
                %{title: "Bare", layers: [[%{type: "draft", role: "author"}]]},
@@ -545,7 +550,7 @@ defmodule Oneiroi.Sunna.QueueTest do
 
     # One added to the task needs a name of its own.
     assert {:error, %{kind: :sunna_queue_invalid}} =
-             Queues.edit_layers(
+             Service.edit_layers(
                ctx.h,
                n,
                keep ++ [[%{type: "x", assignee: ctx.a_lily}]],
@@ -554,7 +559,7 @@ defmodule Oneiroi.Sunna.QueueTest do
              )
 
     :ok =
-      Queues.edit_layers(
+      Service.edit_layers(
         ctx.h,
         n,
         List.insert_at(keep, 3, [
@@ -564,11 +569,11 @@ defmodule Oneiroi.Sunna.QueueTest do
         ctx.lily
       )
 
-    assert %{forked: true} = QueueReads.task(ctx.h, n).task
+    assert %{forked: true} = Reads.task(ctx.h, n).task
     # Redefining the template moves its version, never the open task.
-    :ok = Queues.define_template(ctx.h, "doc-to-pr", LegacyDocToPr.attrs(), ctx.andrew)
-    assert %{template_version: 1} = QueueReads.task(ctx.h, n).task
-    assert %{version: 2} = QueueReads.template(ctx.h, "doc-to-pr")
+    :ok = Service.define_template(ctx.h, "doc-to-pr", LegacyDocToPr.attrs(), ctx.andrew)
+    assert %{template_version: 1} = Reads.task(ctx.h, n).task
+    assert %{version: 2} = Reads.template(ctx.h, "doc-to-pr")
   end
 
   # sunna#93 (the witness, 2026-11-23: "nothing should change about
@@ -577,12 +582,12 @@ defmodule Oneiroi.Sunna.QueueTest do
     roles = %{"author" => ctx.a_lily, "witness" => ctx.a_andrew, "peer" => ctx.a_scarlett}
 
     :ok =
-      Queues.define_template(ctx.h, "doc-to-pr", %{from: "doc-to-pr", roles: roles}, ctx.andrew)
+      Service.define_template(ctx.h, "doc-to-pr", %{from: "doc-to-pr", roles: roles}, ctx.andrew)
 
-    :ok = Queues.open_project(ctx.h, %{slug: "p", name: "P"}, ctx.scarlett)
+    :ok = Service.open_project(ctx.h, %{slug: "p", name: "P"}, ctx.scarlett)
 
     {:ok, n} =
-      Queues.open_task(
+      Service.open_task(
         ctx.h,
         %{project: "p", slug: "x", title: "X", outcome: "done", template: "doc-to-pr"},
         ctx.scarlett
@@ -594,7 +599,7 @@ defmodule Oneiroi.Sunna.QueueTest do
     assert {"Implement with maintained docs", "coder:#{ctx.lily.id}"} in holders
     assert {"Final behavior review", ctx.a_andrew} in holders
 
-    %{layers: %{"layers" => layers}} = QueueReads.template(ctx.h, "doc-to-pr")
+    %{layers: %{"layers" => layers}} = Reads.template(ctx.h, "doc-to-pr")
     assert Enum.all?(List.flatten(layers), &(&1["assignee"] && is_nil(&1["role"])))
   end
 
@@ -605,16 +610,16 @@ defmodule Oneiroi.Sunna.QueueTest do
              %{role: "design", citation: "lily:design/queue-ia"},
              %{role: "pr", citation: nil, key: "slot:pr"},
              %{role: "source", citation: "scarlett:design/emergency-access.md", attached: true}
-           ] = QueueReads.documents(ctx.h, [n])[n]
+           ] = Reads.documents(ctx.h, [n])[n]
 
-    :ok = Queues.attach_document(ctx.h, n, "house/strut:thread/domain-gate@abc", nil, ctx.lily)
+    :ok = Service.attach_document(ctx.h, n, "house/strut:thread/domain-gate@abc", nil, ctx.lily)
     # Once only, by the path without its pin.
-    :ok = Queues.attach_document(ctx.h, n, "house/strut:thread/domain-gate", nil, ctx.lily)
-    assert length(QueueReads.documents(ctx.h, [n])[n]) == 4
+    :ok = Service.attach_document(ctx.h, n, "house/strut:thread/domain-gate", nil, ctx.lily)
+    assert length(Reads.documents(ctx.h, [n])[n]) == 4
 
     # Not a member, not hers to change.
     assert {:error, _} =
-             Queues.attach_document(
+             Service.attach_document(
                ctx.h,
                n,
                "lily:notes/x.md",
@@ -622,18 +627,18 @@ defmodule Oneiroi.Sunna.QueueTest do
                Actor.new(:resident, Ecto.UUID.generate())
              )
 
-    assert [%{number: ^n}] = QueueReads.tasks_for_document(ctx.h, "lily:design/queue-ia@4e1c9a2")
+    assert [%{number: ^n}] = Reads.tasks_for_document(ctx.h, "lily:design/queue-ia@4e1c9a2")
 
     assert [%{number: ^n}] =
-             QueueReads.tasks_for_document(ctx.h, "house/strut:thread/domain-gate")
+             Reads.tasks_for_document(ctx.h, "house/strut:thread/domain-gate")
 
-    :ok = Queues.detach_document(ctx.h, n, "house/strut:thread/domain-gate", ctx.andrew)
-    assert QueueReads.tasks_for_document(ctx.h, "house/strut:thread/domain-gate") == []
+    :ok = Service.detach_document(ctx.h, n, "house/strut:thread/domain-gate", ctx.andrew)
+    assert Reads.tasks_for_document(ctx.h, "house/strut:thread/domain-gate") == []
 
     # A detach of what is not on the task says so and lists what is
     # (sunna#121), never the general "well formed" rule.
     assert {:error, %{kind: :sunna_queue_not_attached, details: [named: named]}} =
-             Queues.detach_document(ctx.h, n, "lily:notes/never.md", ctx.andrew)
+             Service.detach_document(ctx.h, n, "lily:notes/never.md", ctx.andrew)
 
     assert named == "lily:notes/never.md is not on task ##{n}; its documents are: none"
   end
@@ -649,17 +654,18 @@ defmodule Oneiroi.Sunna.QueueTest do
       throwback: "1.1"
     }
 
-    :ok = Queues.define_template(ctx.h, "t", %{title: "T", layers: [[draft], [review]]}, ctx.lily)
+    :ok =
+      Service.define_template(ctx.h, "t", %{title: "T", layers: [[draft], [review]]}, ctx.lily)
 
     assert {:error, %{kind: :sunna_queue_shape}} =
-             Queues.define_template(
+             Service.define_template(
                ctx.h,
                "t",
                %{title: "T", layers: [[%{review | throwback: "2.1"}], [draft]]},
                ctx.lily
              )
 
-    assert [%{name: "t"}] = QueueReads.templates(ctx.h)
+    assert [%{name: "t"}] = Reads.templates(ctx.h)
   end
 
   # sunna#121 (the witness, 2026-11-29: the house's doc-to-pr held its
@@ -670,7 +676,7 @@ defmodule Oneiroi.Sunna.QueueTest do
     build = %{name: "Build it", type: "implement", assignee: ctx.a_lily}
 
     assert {:error, %{kind: :sunna_queue_builder_required, details: [named: named]}} =
-             Queues.define_template(
+             Service.define_template(
                ctx.h,
                "b",
                %{title: "B", layers: [[draft], [build]]},
@@ -680,7 +686,7 @@ defmodule Oneiroi.Sunna.QueueTest do
     assert named == ~s(step 2.1 "Build it" (implement\) is held by #{ctx.a_lily})
 
     :ok =
-      Queues.define_template(
+      Service.define_template(
         ctx.h,
         "b",
         %{title: "B", layers: [[draft], [%{build | assignee: "coder:#{ctx.lily.id}"}]]},
@@ -689,10 +695,10 @@ defmodule Oneiroi.Sunna.QueueTest do
 
     # A task's step held against #117 is named, and one from a template
     # says the template is where it changes.
-    :ok = Queues.open_project(ctx.h, %{slug: "named", name: "Named"}, ctx.lily)
+    :ok = Service.open_project(ctx.h, %{slug: "named", name: "Named"}, ctx.lily)
 
     open = fn slug, layers ->
-      Queues.open_task(
+      Service.open_task(
         ctx.h,
         %{project: "named", slug: slug, title: "T", outcome: "done", layers: layers},
         ctx.lily
@@ -729,10 +735,10 @@ defmodule Oneiroi.Sunna.QueueTest do
   # assigning it to myself"): a witness skips an activity as the owner
   # does; another member still cannot.
   test "a witness skips an activity of a task he does not own; another member cannot", ctx do
-    :ok = Queues.open_project(ctx.h, %{slug: "k", name: "K"}, ctx.lily)
+    :ok = Service.open_project(ctx.h, %{slug: "k", name: "K"}, ctx.lily)
 
     {:ok, n} =
-      Queues.open_task(
+      Service.open_task(
         ctx.h,
         %{
           project: "k",
@@ -748,9 +754,9 @@ defmodule Oneiroi.Sunna.QueueTest do
       )
 
     assert {:error, %{kind: :sunna_queue_not_yours}} =
-             Queues.skip(ctx.h, n, "#{n}.1", "not hers to skip", ctx.scarlett)
+             Service.skip(ctx.h, n, "#{n}.1", "not hers to skip", ctx.scarlett)
 
-    assert :ok = Queues.skip(ctx.h, n, "#{n}.1", "We can skip this one.", ctx.andrew)
+    assert :ok = Service.skip(ctx.h, n, "#{n}.1", "We can skip this one.", ctx.andrew)
     assert %{view: "skipped"} = act(ctx, n, "#{n}.1")
     assert %{view: "ready"} = act(ctx, n, "#{n}.2")
   end
@@ -759,12 +765,12 @@ defmodule Oneiroi.Sunna.QueueTest do
   # he meant Reassign).
   defp two_steps(ctx) do
     :ok =
-      case Queues.open_project(ctx.h, %{slug: "r", name: "R"}, ctx.lily) do
+      case Service.open_project(ctx.h, %{slug: "r", name: "R"}, ctx.lily) do
         :ok -> :ok
         {:error, %{kind: :sunna_queue_project_exists}} -> :ok
       end
 
-    Queues.open_task(
+    Service.open_task(
       ctx.h,
       %{
         project: "r",
@@ -783,22 +789,22 @@ defmodule Oneiroi.Sunna.QueueTest do
   test "a finished step reopens while nothing after it has moved, by its owner or a witness",
        ctx do
     {:ok, n} = two_steps(ctx)
-    :ok = Queues.finish(ctx.h, n, "#{n}.1", %{}, ctx.lily)
+    :ok = Service.finish(ctx.h, n, "#{n}.1", %{}, ctx.lily)
     assert %{view: "ready"} = act(ctx, n, "#{n}.2")
 
     assert {:error, %{kind: :sunna_queue_not_yours}} =
-             Queues.reopen(ctx.h, n, "#{n}.1", "not hers", ctx.scarlett)
+             Service.reopen(ctx.h, n, "#{n}.1", "not hers", ctx.scarlett)
 
-    assert :ok = Queues.reopen(ctx.h, n, "#{n}.1", "Finish meant Reassign.", ctx.andrew)
+    assert :ok = Service.reopen(ctx.h, n, "#{n}.1", "Finish meant Reassign.", ctx.andrew)
     assert %{view: view} = act(ctx, n, "#{n}.1")
     assert view in ["ready", "active"]
     assert %{view: "waiting"} = act(ctx, n, "#{n}.2")
 
-    :ok = Queues.finish(ctx.h, n, "#{n}.1", %{}, ctx.lily)
-    :ok = Queues.finish(ctx.h, n, "#{n}.2", %{}, ctx.lily)
+    :ok = Service.finish(ctx.h, n, "#{n}.1", %{}, ctx.lily)
+    :ok = Service.finish(ctx.h, n, "#{n}.2", %{}, ctx.lily)
 
     assert {:error, %{kind: :sunna_queue_not_ready, site: :sunna_queue_reopen_moved_on}} =
-             Queues.reopen(ctx.h, n, "#{n}.1", "too late", ctx.andrew)
+             Service.reopen(ctx.h, n, "#{n}.1", "too late", ctx.andrew)
   end
 
   # sunna#132 (the witness, 2026-12-01, task #22: a skipped step could not
@@ -806,25 +812,25 @@ defmodule Oneiroi.Sunna.QueueTest do
   test "a finished or skipped step reopens past later work taken or blocked, which waits again",
        ctx do
     {:ok, n} = layered(ctx, [[step(ctx, "Draft"), step(ctx, "Share")], [step(ctx, "Read")]])
-    :ok = Queues.finish(ctx.h, n, "#{n}.1", %{}, ctx.lily)
-    :ok = Queues.skip(ctx.h, n, "#{n}.2", "shared by hand", ctx.andrew)
-    :ok = Queues.block(ctx.h, n, "#{n}.3", "out of runs: 20 runs", nil, ctx.lily)
+    :ok = Service.finish(ctx.h, n, "#{n}.1", %{}, ctx.lily)
+    :ok = Service.skip(ctx.h, n, "#{n}.2", "shared by hand", ctx.andrew)
+    :ok = Service.block(ctx.h, n, "#{n}.3", "out of runs: 20 runs", nil, ctx.lily)
 
-    assert :ok = Queues.reopen(ctx.h, n, "#{n}.2", "share it properly", ctx.andrew)
+    assert :ok = Service.reopen(ctx.h, n, "#{n}.2", "share it properly", ctx.andrew)
     assert %{view: "ready"} = act(ctx, n, "#{n}.2")
     assert %{status: "pending", view: "waiting", reason: nil} = act(ctx, n, "#{n}.3")
 
     assert Enum.any?(
-             QueueReads.task(ctx.h, n).history,
+             Reads.task(ctx.h, n).history,
              &(&1.act_id == "#{n}.3" and &1.what == "returned to waiting")
            )
 
     # Finished after it, it has moved past: the reopen is refused, naming it.
-    :ok = Queues.skip(ctx.h, n, "#{n}.2", "again", ctx.andrew)
-    :ok = Queues.finish(ctx.h, n, "#{n}.3", %{}, ctx.lily)
+    :ok = Service.skip(ctx.h, n, "#{n}.2", "again", ctx.andrew)
+    :ok = Service.finish(ctx.h, n, "#{n}.3", %{}, ctx.lily)
 
     assert {:error, %{site: :sunna_queue_reopen_moved_on, details: details}} =
-             Queues.reopen(ctx.h, n, "#{n}.2", "too late", ctx.andrew)
+             Service.reopen(ctx.h, n, "#{n}.2", "too late", ctx.andrew)
 
     assert details[:named] =~ "#{n}.3 after #{n}.2 has finished or been decided"
   end
@@ -834,12 +840,12 @@ defmodule Oneiroi.Sunna.QueueTest do
 
   defp layered(ctx, layers) do
     :ok =
-      case Queues.open_project(ctx.h, %{slug: "r", name: "R"}, ctx.lily) do
+      case Service.open_project(ctx.h, %{slug: "r", name: "R"}, ctx.lily) do
         :ok -> :ok
         {:error, %{kind: :sunna_queue_project_exists}} -> :ok
       end
 
-    Queues.open_task(
+    Service.open_task(
       ctx.h,
       %{
         project: "r",
@@ -853,7 +859,7 @@ defmodule Oneiroi.Sunna.QueueTest do
   end
 
   defp ids(ctx, n),
-    do: Enum.map(QueueReads.task(ctx.h, n).layers, fn l -> Enum.map(l, & &1.act_id) end)
+    do: Enum.map(Reads.task(ctx.h, n).layers, fn l -> Enum.map(l, & &1.act_id) end)
 
   # sunna#131 (the witness, 2026-12-01, task #22: the promote ran beside
   # the draft it shared).
@@ -866,12 +872,12 @@ defmodule Oneiroi.Sunna.QueueTest do
           [step(ctx, "Last")]
         ])
 
-      :ok = Queues.finish(ctx.h, n, "#{n}.1", %{}, ctx.lily)
-      :ok = Queues.skip(ctx.h, n, "#{n}.2", "done by hand", ctx.andrew)
-      :ok = Queues.take(ctx.h, n, "#{n}.3", ctx.lily)
-      :ok = Queues.block(ctx.h, n, "#{n}.4", "stuck", nil, ctx.lily)
+      :ok = Service.finish(ctx.h, n, "#{n}.1", %{}, ctx.lily)
+      :ok = Service.skip(ctx.h, n, "#{n}.2", "done by hand", ctx.andrew)
+      :ok = Service.take(ctx.h, n, "#{n}.3", ctx.lily)
+      :ok = Service.block(ctx.h, n, "#{n}.4", "stuck", nil, ctx.lily)
 
-      assert :ok = Queues.own_layer(ctx.h, n, "#{n}.2", "share after the draft", ctx.lily)
+      assert :ok = Service.own_layer(ctx.h, n, "#{n}.2", "share after the draft", ctx.lily)
 
       assert ids(ctx, n) == [
                ["#{n}.1"],
@@ -884,7 +890,7 @@ defmodule Oneiroi.Sunna.QueueTest do
       assert %{status: "pending", view: "ready"} = act(ctx, n, "#{n}.2")
       assert %{status: "pending", view: "waiting"} = act(ctx, n, "#{n}.3")
       assert %{status: "pending", view: "waiting", reason: nil} = act(ctx, n, "#{n}.4")
-      assert %{task: %{open_layer: 1}, history: history} = QueueReads.task(ctx.h, n)
+      assert %{task: %{open_layer: 1}, history: history} = Reads.task(ctx.h, n)
 
       assert Enum.any?(
                history,
@@ -892,13 +898,13 @@ defmodule Oneiroi.Sunna.QueueTest do
                    &1.note == "share after the draft")
              )
 
-      :ok = Queues.finish(ctx.h, n, "#{n}.2", %{}, ctx.lily)
+      :ok = Service.finish(ctx.h, n, "#{n}.2", %{}, ctx.lily)
       assert %{view: "ready"} = act(ctx, n, "#{n}.3")
     end
 
     test "a pending one moves and stays pending; a witness may move it", ctx do
       {:ok, n} = layered(ctx, [[step(ctx, "Draft"), step(ctx, "Share")]])
-      assert :ok = Queues.own_layer(ctx.h, n, "#{n}.2", "after", ctx.andrew)
+      assert :ok = Service.own_layer(ctx.h, n, "#{n}.2", "after", ctx.andrew)
       assert ids(ctx, n) == [["#{n}.1"], ["#{n}.2"]]
       assert %{view: "waiting"} = act(ctx, n, "#{n}.2")
     end
@@ -908,29 +914,29 @@ defmodule Oneiroi.Sunna.QueueTest do
         layered(ctx, [[step(ctx, "Draft"), step(ctx, "Share")], [step(ctx, "Read")]])
 
       assert {:error, %{kind: :sunna_queue_not_yours, details: d}} =
-               Queues.own_layer(ctx.h, n, "#{n}.2", "mine", ctx.scarlett)
+               Service.own_layer(ctx.h, n, "#{n}.2", "mine", ctx.scarlett)
 
       assert d[:named] =~ "owner or a witness"
 
       assert {:error, %{site: :sunna_queue_own_layer_alone, details: d}} =
-               Queues.own_layer(ctx.h, n, "#{n}.3", "alone", ctx.lily)
+               Service.own_layer(ctx.h, n, "#{n}.3", "alone", ctx.lily)
 
       assert d[:named] =~ "alone in its layer"
 
-      :ok = Queues.finish(ctx.h, n, "#{n}.1", %{}, ctx.lily)
+      :ok = Service.finish(ctx.h, n, "#{n}.1", %{}, ctx.lily)
 
       assert {:error, %{site: :sunna_queue_own_layer_done, details: d}} =
-               Queues.own_layer(ctx.h, n, "#{n}.1", "again", ctx.lily)
+               Service.own_layer(ctx.h, n, "#{n}.1", "again", ctx.lily)
 
       assert d[:named] =~ "is a reopen first"
 
-      :ok = Queues.skip(ctx.h, n, "#{n}.2", "skip", ctx.lily)
-      :ok = Queues.take(ctx.h, n, "#{n}.3", ctx.lily)
-      :ok = Queues.finish(ctx.h, n, "#{n}.3", %{}, ctx.lily)
+      :ok = Service.skip(ctx.h, n, "#{n}.2", "skip", ctx.lily)
+      :ok = Service.take(ctx.h, n, "#{n}.3", ctx.lily)
+      :ok = Service.finish(ctx.h, n, "#{n}.3", %{}, ctx.lily)
 
       # The task is complete: no move on it.
       assert {:error, %{kind: :sunna_queue_no_such_task}} =
-               Queues.own_layer(ctx.h, n, "#{n}.2", "late", ctx.lily)
+               Service.own_layer(ctx.h, n, "#{n}.2", "late", ctx.lily)
     end
 
     test "is refused while work after it has finished or been decided", ctx do
@@ -940,12 +946,12 @@ defmodule Oneiroi.Sunna.QueueTest do
           [step(ctx, "Read"), step(ctx, "Check")]
         ])
 
-      :ok = Queues.finish(ctx.h, n, "#{n}.1", %{}, ctx.lily)
-      :ok = Queues.skip(ctx.h, n, "#{n}.2", "skip", ctx.lily)
-      :ok = Queues.finish(ctx.h, n, "#{n}.3", %{}, ctx.lily)
+      :ok = Service.finish(ctx.h, n, "#{n}.1", %{}, ctx.lily)
+      :ok = Service.skip(ctx.h, n, "#{n}.2", "skip", ctx.lily)
+      :ok = Service.finish(ctx.h, n, "#{n}.3", %{}, ctx.lily)
 
       assert {:error, %{site: :sunna_queue_own_layer_moved_on, details: d}} =
-               Queues.own_layer(ctx.h, n, "#{n}.2", "late", ctx.lily)
+               Service.own_layer(ctx.h, n, "#{n}.2", "late", ctx.lily)
 
       assert d[:named] == "#{n}.3 after #{n}.2 has finished or been decided"
       assert ids(ctx, n) == [["#{n}.1", "#{n}.2"], ["#{n}.3", "#{n}.4"]]
@@ -966,18 +972,18 @@ defmodule Oneiroi.Sunna.QueueTest do
       {:ok, n} = layered(ctx, [[review], [send, step(ctx, "Note")]])
 
       assert {:error, %{kind: :sunna_queue_shape, site: :sunna_queue_own_layer_shape}} =
-               Queues.own_layer(ctx.h, n, "#{n}.2", "later", ctx.lily)
+               Service.own_layer(ctx.h, n, "#{n}.2", "later", ctx.lily)
     end
   end
 
   test "reopening the last step of a completed task opens the task again", ctx do
     {:ok, n} = two_steps(ctx)
-    :ok = Queues.finish(ctx.h, n, "#{n}.1", %{}, ctx.lily)
-    :ok = Queues.finish(ctx.h, n, "#{n}.2", %{}, ctx.lily)
-    assert %{task: %{status: "complete"}} = QueueReads.task(ctx.h, n)
+    :ok = Service.finish(ctx.h, n, "#{n}.1", %{}, ctx.lily)
+    :ok = Service.finish(ctx.h, n, "#{n}.2", %{}, ctx.lily)
+    assert %{task: %{status: "complete"}} = Reads.task(ctx.h, n)
 
-    assert :ok = Queues.reopen(ctx.h, n, "#{n}.2", "not done after all", ctx.lily)
-    assert %{task: %{status: "open", completed_at: nil}} = QueueReads.task(ctx.h, n)
+    assert :ok = Service.reopen(ctx.h, n, "#{n}.2", "not done after all", ctx.lily)
+    assert %{task: %{status: "open", completed_at: nil}} = Reads.task(ctx.h, n)
     assert %{view: "ready"} = act(ctx, n, "#{n}.2")
   end
 
@@ -986,10 +992,10 @@ defmodule Oneiroi.Sunna.QueueTest do
   # approval of the text sent back stood, so her review never came round
   # again).
   test "a refusal sends back the reviews beside it in its layer, approvals and all", ctx do
-    :ok = Queues.open_project(ctx.h, %{slug: "s", name: "S"}, ctx.lily)
+    :ok = Service.open_project(ctx.h, %{slug: "s", name: "S"}, ctx.lily)
 
     {:ok, n} =
-      Queues.open_task(
+      Service.open_task(
         ctx.h,
         %{
           project: "s",
@@ -1007,15 +1013,15 @@ defmodule Oneiroi.Sunna.QueueTest do
         ctx.lily
       )
 
-    :ok = Queues.finish(ctx.h, n, "#{n}.1", %{}, ctx.lily)
+    :ok = Service.finish(ctx.h, n, "#{n}.1", %{}, ctx.lily)
 
     :ok =
-      Queues.decide(ctx.h, n, "#{n}.2", %{outcome: "approved", note: "fine"}, ctx.scarlett)
+      Service.decide(ctx.h, n, "#{n}.2", %{outcome: "approved", note: "fine"}, ctx.scarlett)
 
     assert %{view: "done"} = act(ctx, n, "#{n}.2")
 
     :ok =
-      Queues.decide(
+      Service.decide(
         ctx.h,
         n,
         "#{n}.3",
@@ -1029,16 +1035,16 @@ defmodule Oneiroi.Sunna.QueueTest do
     assert %{view: "waiting", approved_pin: nil} = act(ctx, n, "#{n}.2")
     assert %{view: "waiting"} = act(ctx, n, "#{n}.3")
 
-    :ok = Queues.finish(ctx.h, n, "#{n}.1", %{}, ctx.lily)
+    :ok = Service.finish(ctx.h, n, "#{n}.1", %{}, ctx.lily)
     assert %{view: "ready"} = act(ctx, n, "#{n}.2")
   end
 
   describe "editing a task's layers (sunna#85)" do
     setup ctx do
-      :ok = Queues.open_project(ctx.h, %{slug: "e", name: "E"}, ctx.lily)
+      :ok = Service.open_project(ctx.h, %{slug: "e", name: "E"}, ctx.lily)
 
       {:ok, n} =
-        Queues.open_task(
+        Service.open_task(
           ctx.h,
           %{
             project: "e",
@@ -1057,18 +1063,18 @@ defmodule Oneiroi.Sunna.QueueTest do
           ctx.lily
         )
 
-      :ok = Queues.finish(ctx.h, n, "#{n}.1", %{}, ctx.lily)
+      :ok = Service.finish(ctx.h, n, "#{n}.1", %{}, ctx.lily)
       %{n: n}
     end
 
     defp ids(ctx),
-      do: Enum.map(QueueReads.task(ctx.h, ctx.n).layers, fn l -> Enum.map(l, & &1.act_id) end)
+      do: Enum.map(Reads.task(ctx.h, ctx.n).layers, fn l -> Enum.map(l, & &1.act_id) end)
 
     test "pending work is changed, moved, removed and added to; new ids continue", ctx do
       n = ctx.n
 
       :ok =
-        Queues.edit_layers(
+        Service.edit_layers(
           ctx.h,
           n,
           [
@@ -1090,11 +1096,11 @@ defmodule Oneiroi.Sunna.QueueTest do
                act(ctx, n, "#{n}.2")
 
       assert act(ctx, n, "#{n}.6").view == "waiting"
-      assert Enum.any?(QueueReads.task(ctx.h, n).history, &(&1.what == "layers edited"))
+      assert Enum.any?(Reads.task(ctx.h, n).history, &(&1.what == "layers edited"))
 
       # A removed id is never given again.
       :ok =
-        Queues.edit_layers(
+        Service.edit_layers(
           ctx.h,
           n,
           [[%{id: "#{n}.1"}], [%{id: "#{n}.2"}], [%{id: "#{n}.4"}]],
@@ -1103,7 +1109,7 @@ defmodule Oneiroi.Sunna.QueueTest do
         )
 
       :ok =
-        Queues.edit_layers(
+        Service.edit_layers(
           ctx.h,
           n,
           [
@@ -1125,7 +1131,7 @@ defmodule Oneiroi.Sunna.QueueTest do
 
       # The done draft removed, moved, or changed.
       assert refused.(
-               Queues.edit_layers(
+               Service.edit_layers(
                  ctx.h,
                  n,
                  [[%{id: "#{n}.2"}, %{id: "#{n}.3"}], [%{id: "#{n}.4"}]],
@@ -1135,7 +1141,7 @@ defmodule Oneiroi.Sunna.QueueTest do
              )
 
       assert refused.(
-               Queues.edit_layers(
+               Service.edit_layers(
                  ctx.h,
                  n,
                  [[%{id: "#{n}.2"}], [%{id: "#{n}.1"}, %{id: "#{n}.3"}], [%{id: "#{n}.4"}]],
@@ -1145,7 +1151,7 @@ defmodule Oneiroi.Sunna.QueueTest do
              )
 
       assert refused.(
-               Queues.edit_layers(
+               Service.edit_layers(
                  ctx.h,
                  n,
                  [
@@ -1160,7 +1166,7 @@ defmodule Oneiroi.Sunna.QueueTest do
 
       # Something new in a closed layer.
       assert refused.(
-               Queues.edit_layers(
+               Service.edit_layers(
                  ctx.h,
                  n,
                  [
@@ -1174,10 +1180,10 @@ defmodule Oneiroi.Sunna.QueueTest do
              )
 
       # An active one moved.
-      :ok = Queues.take(ctx.h, n, "#{n}.2", ctx.lily)
+      :ok = Service.take(ctx.h, n, "#{n}.2", ctx.lily)
 
       assert refused.(
-               Queues.edit_layers(
+               Service.edit_layers(
                  ctx.h,
                  n,
                  [[%{id: "#{n}.1"}], [%{id: "#{n}.3"}], [%{id: "#{n}.2"}, %{id: "#{n}.4"}]],
@@ -1187,7 +1193,7 @@ defmodule Oneiroi.Sunna.QueueTest do
              )
 
       assert {:error, %{kind: :sunna_queue_not_yours}} =
-               Queues.edit_layers(
+               Service.edit_layers(
                  ctx.h,
                  n,
                  [[%{id: "#{n}.1"}], [%{id: "#{n}.2"}, %{id: "#{n}.3"}], [%{id: "#{n}.4"}]],
@@ -1196,7 +1202,7 @@ defmodule Oneiroi.Sunna.QueueTest do
                )
 
       :ok =
-        Queues.edit_layers(
+        Service.edit_layers(
           ctx.h,
           n,
           [[%{id: "#{n}.1"}], [%{id: "#{n}.2"}, %{id: "#{n}.3"}], [%{id: "#{n}.4"}]],
@@ -1210,7 +1216,7 @@ defmodule Oneiroi.Sunna.QueueTest do
       n = ctx.n
 
       assert {:error, %{kind: :sunna_queue_shape}} =
-               Queues.edit_layers(
+               Service.edit_layers(
                  ctx.h,
                  n,
                  [
@@ -1231,7 +1237,7 @@ defmodule Oneiroi.Sunna.QueueTest do
                )
 
       :ok =
-        Queues.edit_layers(
+        Service.edit_layers(
           ctx.h,
           n,
           [[%{id: "#{n}.1"}]],
@@ -1239,16 +1245,16 @@ defmodule Oneiroi.Sunna.QueueTest do
           ctx.lily
         )
 
-      assert %{task: %{status: "complete"}} = QueueReads.task(ctx.h, n)
+      assert %{task: %{status: "complete"}} = Reads.task(ctx.h, n)
     end
   end
 
   test "a slot is filled, and the PR review's merge completes the task", ctx do
     {:ok, n} = doc_to_pr(ctx)
-    :ok = Queues.finish(ctx.h, n, "#{n}.1", %{}, ctx.lily)
+    :ok = Service.finish(ctx.h, n, "#{n}.1", %{}, ctx.lily)
 
     :ok =
-      Queues.decide(
+      Service.decide(
         ctx.h,
         n,
         "#{n}.2",
@@ -1257,7 +1263,7 @@ defmodule Oneiroi.Sunna.QueueTest do
       )
 
     :ok =
-      Queues.decide(
+      Service.decide(
         ctx.h,
         n,
         "#{n}.4",
@@ -1265,12 +1271,12 @@ defmodule Oneiroi.Sunna.QueueTest do
         ctx.scarlett
       )
 
-    :ok = Queues.hand_off(ctx.h, n, "#{n}.5", "letter sent", ctx.lily)
-    :ok = Queues.take(ctx.h, n, "#{n}.5", ctx.lily)
-    :ok = Queues.finish(ctx.h, n, "#{n}.5", %{result: "github:pr/120"}, ctx.lily)
+    :ok = Service.hand_off(ctx.h, n, "#{n}.5", "letter sent", ctx.lily)
+    :ok = Service.take(ctx.h, n, "#{n}.5", ctx.lily)
+    :ok = Service.finish(ctx.h, n, "#{n}.5", %{result: "github:pr/120"}, ctx.lily)
 
     assert {:error, %{kind: :sunna_queue_slot_open}} =
-             Queues.decide(
+             Service.decide(
                ctx.h,
                n,
                "#{n}.6",
@@ -1278,10 +1284,10 @@ defmodule Oneiroi.Sunna.QueueTest do
                ctx.andrew
              )
 
-    :ok = Queues.fill_slot(ctx.h, n, "pr", "github:pr/120", ctx.lily)
+    :ok = Service.fill_slot(ctx.h, n, "pr", "github:pr/120", ctx.lily)
 
     :ok =
-      Queues.decide(
+      Service.decide(
         ctx.h,
         n,
         "#{n}.6",
@@ -1292,18 +1298,18 @@ defmodule Oneiroi.Sunna.QueueTest do
     # Approved, the review waits on the merge (sunna#118): the task is
     # open until it lands, and only the platform settles it.
     assert %{status: "active", awaiting_merge: true, approved_pin: "b2"} = act(ctx, n, "#{n}.6")
-    assert %{task: %{status: "open"}} = QueueReads.task(ctx.h, n)
+    assert %{task: %{status: "open"}} = Reads.task(ctx.h, n)
 
     assert {:error, %{kind: :sunna_queue_not_yours}} =
-             Queues.settle_merge(ctx.h, n, "#{n}.6", "b2", ctx.andrew)
+             Service.settle_merge(ctx.h, n, "#{n}.6", "b2", ctx.andrew)
 
     watch = Actor.new(:job, "brain_merge_watch")
-    :ok = Queues.settle_merge(ctx.h, n, "#{n}.6", "b2", watch)
+    :ok = Service.settle_merge(ctx.h, n, "#{n}.6", "b2", watch)
 
-    assert %{task: %{status: "complete", open_layer: nil}} = QueueReads.task(ctx.h, n)
+    assert %{task: %{status: "complete", open_layer: nil}} = Reads.task(ctx.h, n)
 
     # A second settle finds the task done.
     assert {:error, %{kind: :sunna_queue_no_such_task}} =
-             Queues.settle_merge(ctx.h, n, "#{n}.6", "b2", watch)
+             Service.settle_merge(ctx.h, n, "#{n}.6", "b2", watch)
   end
 end

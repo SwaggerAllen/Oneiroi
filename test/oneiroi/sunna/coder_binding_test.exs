@@ -25,8 +25,8 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
   alias Oneiroi.Sunna.Coder.Coders
   alias Oneiroi.Sunna.Coder.Reactions
   alias Oneiroi.Sunna.Questions.Routes
-  alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.Queues
+  alias Oneiroi.Sunna.Queue.Reads
+  alias Oneiroi.Sunna.Queue.Service
   alias Oneiroi.Truss
   alias Oneiroi.Truss.Wakes
   alias Oneiroi.TrussContract.Message
@@ -85,7 +85,7 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
   defp row(ctx, n, act),
     do:
       ctx.h
-      |> QueueReads.task(n)
+      |> Reads.task(n)
       |> Map.fetch!(:layers)
       |> List.flatten()
       |> Enum.find(&(&1.act_id == act))
@@ -454,7 +454,7 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
       )
     end)
 
-    assert %{scheduled: []} = QueueReads.queue_order(ctx.h, %{who: ctx.coder, views: ["ready"]})
+    assert %{scheduled: []} = Reads.queue_order(ctx.h, %{who: ctx.coder, views: ["ready"]})
 
     module = Oneiroi.Repo.Migrations.SunnaCoderAssigneeScoped
 
@@ -474,7 +474,7 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
     end)
 
     assert %{scheduled: [%{act: ^act, assignee: coder}]} =
-             QueueReads.queue_order(ctx.h, %{who: ctx.coder, views: ["ready"]})
+             Reads.queue_order(ctx.h, %{who: ctx.coder, views: ["ready"]})
 
     assert coder == ctx.coder
   end
@@ -484,7 +484,7 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
          ctx do
       _key = open_conversation(ctx)
 
-      assert %{builder: true} = Enum.find(QueueReads.members(ctx.h), &(&1.id == ctx.id))
+      assert %{builder: true} = Enum.find(Reads.members(ctx.h), &(&1.id == ctx.id))
       assert {n, act} = step(ctx)
       assert %{assignee: coder} = row(ctx, n, act)
       assert coder == ctx.coder
@@ -501,7 +501,7 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
           ctx.andrew
         )
 
-      assert %{builder: false} = Enum.find(QueueReads.members(ctx.h), &(&1.id == ctx.id))
+      assert %{builder: false} = Enum.find(Reads.members(ctx.h), &(&1.id == ctx.id))
 
       {n, act} = step_by_witness(ctx)
 
@@ -693,14 +693,14 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
       assert %{state: :live, session_key: ^a, runtime: "codex"} = Sunna.binding(ctx.h, n, act)
 
       {:ok, q} =
-        Queues.add_question(
+        Service.add_question(
           ctx.h,
           n,
           %{asks: act, answerer: "witness:#{ctx.witness_id}", decision: "Keep it?", lean: "Yes."},
           ctx.me
         )
 
-      :ok = Queues.answer_question(ctx.h, n, q, "Keep it.", ctx.andrew)
+      :ok = Service.answer_question(ctx.h, n, q, "Keep it.", ctx.andrew)
       assert {:ok, :letter} = Routes.answered(ctx.h, n, q)
 
       # Addressed by the binding's key, never by the shared title (the
