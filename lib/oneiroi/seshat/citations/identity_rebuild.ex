@@ -58,7 +58,7 @@ defmodule Oneiroi.Seshat.Citations.IdentityRebuild do
   alias Oneiroi.Seshat.Citations.RecordCiters
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Tables
-  alias Oneiroi.SimaQian.Repos
+  alias Oneiroi.SimaQian
 
   defp household, do: HouseholdPort.impl()
 
@@ -250,7 +250,7 @@ defmodule Oneiroi.Seshat.Citations.IdentityRebuild do
   # ends where it goes. A row the house's commit recorded keeps its
   # lineage; one derived here is minted from the scope, path and commit.
   defp derive_house(repo, key) do
-    case Repos.log(repo, nil, @limit) do
+    case SimaQian.repo_log(repo, nil, @limit) do
       {:ok, log} ->
         log
         |> Enum.reduce(MapSet.new(), &(repo |> documents_at(&1.sha) |> MapSet.union(&2)))
@@ -268,7 +268,7 @@ defmodule Oneiroi.Seshat.Citations.IdentityRebuild do
   end
 
   defp documents_at(repo, commit) do
-    case Repos.snapshot_at(repo, commit) do
+    case SimaQian.repo_snapshot_at(repo, commit) do
       {:ok, files} ->
         files |> Map.keys() |> Enum.filter(&HouseIdentity.document?/1) |> MapSet.new()
 
@@ -280,7 +280,7 @@ defmodule Oneiroi.Seshat.Citations.IdentityRebuild do
   defp path_rows(repo, key, path) do
     recorded = PathHistory.house_rows(repo, path)
 
-    case Repos.history(repo, path, @limit) do
+    case SimaQian.repo_history(repo, path, @limit) do
       {:ok, history} ->
         {rows, _live} =
           history
@@ -330,8 +330,8 @@ defmodule Oneiroi.Seshat.Citations.IdentityRebuild do
   # A citing file at the head with no occurrences recorded (one from
   # before this build) gets them, at the head's commit.
   defp record_head(repo, key) do
-    with {:ok, head} when is_binary(head) <- Repos.head(repo),
-         {:ok, files} <- Repos.snapshot(repo) do
+    with {:ok, head} when is_binary(head) <- SimaQian.repo_head(repo),
+         {:ok, files} <- SimaQian.repo_snapshot(repo) do
       now = Clock.now()
 
       files
@@ -347,7 +347,7 @@ defmodule Oneiroi.Seshat.Citations.IdentityRebuild do
     do: Scope.platform(fn -> Tables.house_references(key, path) end) == []
 
   defp record_file(repo, key, files, path, head, now) do
-    case Repos.at(repo, files, path) do
+    case SimaQian.repo_at(repo, files, path) do
       words when is_binary(words) ->
         rows = HouseIdentity.occurrences(key, path, words, head, now)
         Scope.platform(fn -> Tables.replace_house_references(key, path, rows) end)

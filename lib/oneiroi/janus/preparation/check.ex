@@ -31,7 +31,6 @@ defmodule Oneiroi.Janus.Preparation.Check do
   alias Oneiroi.Janus.Preparation.CheckFixture
   alias Oneiroi.Janus.Store
   alias Oneiroi.Nisaba
-  alias Oneiroi.Nisaba.Provider.Request
   alias Oneiroi.Nisaba.Provider.Result
   alias Oneiroi.Scope
 
@@ -170,7 +169,7 @@ defmodule Oneiroi.Janus.Preparation.Check do
 
   defp attempt(resident_id, model, fixture, timeout) do
     request =
-      Request.new(model, CheckFixture.messages(fixture),
+      Nisaba.provider_request(model, CheckFixture.messages(fixture),
         tools: [fixture.tool],
         max_tokens: @max_tokens
       )

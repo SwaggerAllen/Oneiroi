@@ -49,41 +49,8 @@ defmodule Oneiroi.Eunomia do
       Oban
     ],
     exports: [
-      Error,
-      Regression,
-      Trial,
-      Router,
-      Suite,
-      Judgement,
-      Judgements,
-      Judge,
-      JudgementRouter,
-      NightWorker,
-      RunWorker,
-      RunSweepWorker,
-      JudgementCommands.RunAudit,
-      JudgementCommands.FailAudit,
-      JudgementCommands.RaiseAuditFlag,
-      JudgementCommands.ApproveAuditFlag,
-      JudgementCommands.DeleteAuditFlag,
-      JudgementCommands.RunWash,
-      JudgementCommands.FailWash,
-      JudgementCommands.RaiseWashFlag,
-      JudgementCommands.ResolveWashFlag,
-      Wash,
-      JudgementCommands.TakePosition,
-      JudgementCommands.ReplacePosition,
-      JudgementCommands.CheckDispute,
-      JudgementCommands.SettleDispute,
-      JudgementCommands.RecordNight,
-      JudgementCommands.FailNight,
-      JudgementCommands.LogPrediction,
-      JudgementCommands.ResolvePrediction,
-      JudgementCommands.SetJudgeModel,
-      Store,
-      {Events, []},
-      {Commands, []},
-      {Store, []}
+      # oneiroi:allow unwrapped_export the behaviour the brain implements: a module, not a call
+      Trial
     ]
 
   alias Oneiroi.Eunomia.Imports

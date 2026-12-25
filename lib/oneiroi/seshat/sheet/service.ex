@@ -126,7 +126,7 @@ defmodule Oneiroi.Seshat.Sheet.Service do
 
     order =
       s.demands
-      |> Gaia.Sheet.ordered(Turns.sheet_turns_issue(household_id).posted)
+      |> Gaia.sheet_ordered(Turns.sheet_turns_issue(household_id).posted)
       |> Enum.map(&elem(&1, 0))
 
     live = Turns.sheet_turns_live_of(s, resident_id)
@@ -281,7 +281,7 @@ defmodule Oneiroi.Seshat.Sheet.Service do
   defp sheet_view(s, posted, names) do
     queue =
       s.demands
-      |> Gaia.Sheet.ordered(posted)
+      |> Gaia.sheet_ordered(posted)
       |> Enum.with_index(1)
       |> Enum.map(fn {{rid, d}, i} ->
         %{
@@ -329,7 +329,7 @@ defmodule Oneiroi.Seshat.Sheet.Service do
     }
 
   defp you(household_id, %Actor{kind: :resident, id: id}, s, shape, used, profiles) do
-    queued = Gaia.Sheet.ordered(s.demands, %{}) |> Enum.any?(&(elem(&1, 0) == id))
+    queued = Gaia.sheet_ordered(s.demands, %{}) |> Enum.any?(&(elem(&1, 0) == id))
     live = Turns.sheet_turns_live_of(s, id)
     c = Gaia.coverage(household_id, id)
 
@@ -459,7 +459,7 @@ defmodule Oneiroi.Seshat.Sheet.Service do
 
     exact? =
       match?(%{resident_id: ^id}, sheet_turn) and
-        Map.has_key?(sheet_turn.kept, Gaia.Sheet.key("reply", target))
+        Map.has_key?(sheet_turn.kept, Gaia.sheet_key("reply", target))
 
     with false <- exact?,
          %{resident_id: ^id, thread: ^thread, kept: kept} = rt when is_binary(kept) <-
@@ -523,7 +523,7 @@ defmodule Oneiroi.Seshat.Sheet.Service do
 
   # The item kept for this target, else the turn's draft (sunna#213).
   defp kept_item(t, kind, target) do
-    key = Gaia.Sheet.key(kind, target)
+    key = Gaia.sheet_key(kind, target)
 
     case Map.get(t.kept, key) || Map.get(t.kept, "draft") do
       nil ->

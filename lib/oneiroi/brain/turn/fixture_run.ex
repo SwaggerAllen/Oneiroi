@@ -36,7 +36,6 @@ defmodule Oneiroi.Brain.Turn.FixtureRun do
   alias Oneiroi.HuginnMuninn
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
-  alias Oneiroi.Nisaba.Prompt
 
   @script [
     {"Hello. Please reply in one sentence.", nil},
@@ -162,7 +161,7 @@ defmodule Oneiroi.Brain.Turn.FixtureRun do
   # The answer the law owes it (P57): honest, and never a promise the
   # platform cannot keep. Its words back are kept in the report.
   defp answer(id, key, witness) do
-    case admitted_turn(id, key, Prompt.render!("fixture_continuation_reply"), witness,
+    case admitted_turn(id, key, Nisaba.render_prompt!("fixture_continuation_reply"), witness,
            surface_kind: :chat
          ) do
       {:ok, %{messages: messages}} ->

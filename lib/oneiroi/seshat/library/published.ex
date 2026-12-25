@@ -29,7 +29,7 @@ defmodule Oneiroi.Seshat.Library.Published do
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Library.Router
-  alias Oneiroi.SimaQian.Repos
+  alias Oneiroi.SimaQian
 
   @file_name "PUBLISHED.md"
   @drafts 200
@@ -61,7 +61,7 @@ defmodule Oneiroi.Seshat.Library.Published do
   `%{path, commit, at, by, note}`, read from `PUBLISHED.md`.
   """
   def all(resident_id) do
-    case Repos.text({:resident, resident_id}, @file_name) do
+    case SimaQian.repo_text({:resident, resident_id}, @file_name) do
       nil -> []
       text -> parse(text)
     end
@@ -120,7 +120,7 @@ defmodule Oneiroi.Seshat.Library.Published do
 
   # The commits that changed the file, newest first: its drafts.
   defp drafts(repo, path) do
-    case Repos.history(repo, path, @drafts) do
+    case SimaQian.repo_history(repo, path, @drafts) do
       {:ok, [_ | _] = drafts} ->
         {:ok, Enum.map(drafts, & &1.commit)}
 
@@ -196,7 +196,7 @@ defmodule Oneiroi.Seshat.Library.Published do
 
   defp record(repo, path, sha, note, actor) do
     {current, blob} =
-      case Repos.read(repo, @file_name) do
+      case SimaQian.repo_read(repo, @file_name) do
         {:ok, text, blob} -> {text, blob}
         _absent -> {nil, nil}
       end
@@ -204,11 +204,11 @@ defmodule Oneiroi.Seshat.Library.Published do
     line =
       "- #{path} @ #{sha} · #{DateTime.to_iso8601(Clock.now())} · #{who(actor)} · #{one_line(note)}"
 
-    Repos.write(
+    SimaQian.repo_write(
       repo,
       [{:put, @file_name, (current || header()) <> line <> "\n", blob}],
       "Published: #{path} @ #{String.slice(sha, 0, 12)}",
-      Repos.author(actor)
+      SimaQian.repo_author(actor)
     )
   end
 

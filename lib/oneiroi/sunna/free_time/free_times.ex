@@ -12,7 +12,6 @@ defmodule Oneiroi.Sunna.FreeTime.FreeTimes do
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
-  alias Oneiroi.Nisaba.Prompt
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Schedules
@@ -36,7 +35,9 @@ defmodule Oneiroi.Sunna.FreeTime.FreeTimes do
              Wake.wake(
                resident_id,
                key,
-               Prompt.render!("free_time_plan", %{goals: String.upcase(row.slug) <> "-GOALS.md"}),
+               Nisaba.render_prompt!("free_time_plan", %{
+                 goals: String.upcase(row.slug) <> "-GOALS.md"
+               }),
                :planning,
                surface_kind: :free_time,
                surface_additions: additions
@@ -211,7 +212,7 @@ defmodule Oneiroi.Sunna.FreeTime.FreeTimes do
       )
 
   defp scene_note(_resident_id, _row, day, n) when n > 1,
-    do: Prompt.render!("scene_pass_continue", %{day: day, turn: n})
+    do: Nisaba.render_prompt!("scene_pass_continue", %{day: day, turn: n})
 
   defp scene_note(resident_id, row, day, _n) do
     start = Schedules.local_now(resident_id) |> Oneiroi.Sunna.Clock.at_time("00:00")
@@ -226,7 +227,7 @@ defmodule Oneiroi.Sunna.FreeTime.FreeTimes do
           {"(none)", 0, 0}
       end
 
-    Prompt.render!("scene_pass", %{
+    Nisaba.render_prompt!("scene_pass", %{
       day: day,
       session: key,
       from: from,
@@ -275,7 +276,10 @@ defmodule Oneiroi.Sunna.FreeTime.FreeTimes do
              Wake.wake(
                resident_id,
                key,
-               Prompt.render!("free_time", %{name: row.name, budget: budget_words(resident_id)}),
+               Nisaba.render_prompt!("free_time", %{
+                 name: row.name,
+                 budget: budget_words(resident_id)
+               }),
                :free_time,
                surface_kind: :free_time,
                surface_additions: additions
@@ -306,7 +310,7 @@ defmodule Oneiroi.Sunna.FreeTime.FreeTimes do
            Wake.wake(
              resident_id,
              key,
-             Prompt.render!("free_time_continue", %{
+             Nisaba.render_prompt!("free_time_continue", %{
                turn: n,
                turns: Config.fetch!(:sunna, :free_time_turns),
                left: dollars(left)

@@ -10,7 +10,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Days do
   it (`Oneiroi.Sunna.Clock.Ticks.local_day/1`).
   """
 
-  alias Oneiroi.AgathosDaimon.Local
+  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Kumbukumbu.Conversations.Service
   alias Oneiroi.Kumbukumbu.Error
@@ -62,7 +62,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Days do
   @spec range(String.t(), String.t() | nil, String.t() | nil) ::
           {:ok, DateTime.t() | nil, DateTime.t() | nil} | {:error, Error.t()}
   def range(resident_id, from, to) do
-    zone = Local.zone(resident_id)
+    zone = AgathosDaimon.local_zone(resident_id)
 
     with {:ok, lo} <- bound(zone, from, :from),
          {:ok, hi} <- bound(zone, to, :to),
@@ -80,7 +80,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Days do
   @spec counts(Scope.t(), String.t(), String.t() | nil, String.t() | nil, String.t() | nil) ::
           {:ok, map()} | {:error, Error.t()}
   def counts(scope, resident_id, from, to, key) do
-    zone = Local.zone(resident_id)
+    zone = AgathosDaimon.local_zone(resident_id)
 
     with {:ok, first, last} <- days(zone, from, to) do
       lo = midnight(first, zone)
@@ -118,7 +118,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Days do
   @spec sessions(Scope.t(), String.t(), String.t() | nil, String.t() | nil) ::
           {:ok, %{String.t() => [map()]}} | {:error, Error.t()}
   def sessions(scope, resident_id, from, to) do
-    zone = Local.zone(resident_id)
+    zone = AgathosDaimon.local_zone(resident_id)
 
     with {:ok, first, last} <- days(zone, from, to) do
       lo = midnight(first, zone)
@@ -150,7 +150,11 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Days do
       s.private and not s.shared ->
         last_at = Service.last_at(s)
 
-        for day <- Enum.uniq([Local.day(zone, s.opened_at), Local.day(zone, last_at)]),
+        for day <-
+              Enum.uniq([
+                AgathosDaimon.local_day(zone, s.opened_at),
+                AgathosDaimon.local_day(zone, last_at)
+              ]),
             within?(day, span),
             do: {day, session_entry(s, true, s.opened_at, last_at, nil)}
 
@@ -158,8 +162,11 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Days do
         for {_key, day, first_at, last_at, n} <- seen,
             do: {day, session_entry(s, false, first_at, last_at, n)}
 
-      within?(Local.day(zone, s.opened_at), span) ->
-        [{Local.day(zone, s.opened_at), session_entry(s, false, s.opened_at, s.opened_at, 0)}]
+      within?(AgathosDaimon.local_day(zone, s.opened_at), span) ->
+        [
+          {AgathosDaimon.local_day(zone, s.opened_at),
+           session_entry(s, false, s.opened_at, s.opened_at, 0)}
+        ]
 
       true ->
         []

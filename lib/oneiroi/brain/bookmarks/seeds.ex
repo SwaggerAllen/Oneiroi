@@ -203,7 +203,7 @@ defmodule Oneiroi.Brain.Bookmarks.Seeds do
           ]),
           "Cited #{s.citations} time(s) on #{s.days} day(s)." <> graduation_note(s),
           origin_line(s)
-        ] ++ Enum.map(Ethos.Intentions.open_on(intentions, "seed", s.number), &intention_line/1),
+        ] ++ Enum.map(Ethos.intentions_open_on(intentions, "seed", s.number), &intention_line/1),
         "\n"
       )
     end
@@ -393,7 +393,7 @@ defmodule Oneiroi.Brain.Bookmarks.Seeds do
     do: "No origin turn recorded (planted before origins were kept, or with no turn in flight)."
 
   defp beside(intentions, kind, number) do
-    case Ethos.Intentions.open_on(intentions, kind, number) do
+    case Ethos.intentions_open_on(intentions, kind, number) do
       [] ->
         ""
 

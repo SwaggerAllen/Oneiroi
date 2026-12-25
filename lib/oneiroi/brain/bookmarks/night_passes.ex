@@ -20,17 +20,18 @@ defmodule Oneiroi.Brain.Bookmarks.NightPasses do
   """
 
   alias Oneiroi.Actor
-  alias Oneiroi.AgathosDaimon.Local
+  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Config
   alias Oneiroi.Ethos
-  alias Oneiroi.Nisaba.Prompt
+  alias Oneiroi.Nisaba
   alias Oneiroi.Seshat
   alias Oneiroi.Xenia
 
   @doc "The note for turn `n` of `pass` on `day`, or `:skip` when the day gives it nothing."
   @spec note(String.t(), String.t(), String.t(), pos_integer()) :: {:ok, String.t()} | :skip
   def note(_resident_id, pass, day, n) when n > 1,
-    do: {:ok, Prompt.render!("night_pass_continue", %{pass: label(pass), day: day, turn: n})}
+    do:
+      {:ok, Nisaba.render_prompt!("night_pass_continue", %{pass: label(pass), day: day, turn: n})}
 
   def note(resident_id, "people", day, _n) do
     rows = scenes(resident_id, day)
@@ -41,7 +42,7 @@ defmodule Oneiroi.Brain.Bookmarks.NightPasses do
 
       {names, entries} ->
         {:ok,
-         Prompt.render!("people_pass", %{
+         Nisaba.render_prompt!("people_pass", %{
            day: day,
            people: people_lines(names, rows),
            journal: journal_lines(entries, day),
@@ -59,7 +60,7 @@ defmodule Oneiroi.Brain.Bookmarks.NightPasses do
 
       rows ->
         {:ok,
-         Prompt.render!("behaviour_pass", %{
+         Nisaba.render_prompt!("behaviour_pass", %{
            day: day,
            scenes: Enum.map_join(rows, "\n", &scene_line/1),
            seeds: planted_lines(resident_id, day),
@@ -78,7 +79,7 @@ defmodule Oneiroi.Brain.Bookmarks.NightPasses do
               do: "- ##{i.number} #{i.kind} on #{(r && r.title) || i.item}: he asks: #{i.comment}"
 
         {:ok,
-         Prompt.render!("presence_pass", %{
+         Nisaba.render_prompt!("presence_pass", %{
            day: day,
            pass: pass.number,
            cap: pass.cap,
@@ -147,7 +148,7 @@ defmodule Oneiroi.Brain.Bookmarks.NightPasses do
   @doc "A day's bounds in her zone, as UTC instants: `{from, to}`."
   @spec bounds(String.t(), String.t()) :: {DateTime.t(), DateTime.t()}
   def bounds(resident_id, day) do
-    zone = Local.zone(resident_id)
+    zone = AgathosDaimon.local_zone(resident_id)
     date = Date.from_iso8601!(day)
     {start(date, zone), start(Date.add(date, 1), zone)}
   end

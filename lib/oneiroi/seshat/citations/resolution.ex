@@ -60,7 +60,7 @@ defmodule Oneiroi.Seshat.Citations.Resolution do
   alias Oneiroi.Seshat.Citations.SourcesPort
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Tables
-  alias Oneiroi.SimaQian.Repos
+  alias Oneiroi.SimaQian
   alias Oneiroi.Sunna
 
   defp library, do: LibraryPort.impl()
@@ -861,7 +861,7 @@ defmodule Oneiroi.Seshat.Citations.Resolution do
 
   defp held(r, c, row, at, cited, opts) do
     repo = {:resident, r.id}
-    current = Repos.text(repo, at)
+    current = SimaQian.repo_text(repo, at)
     pin = c[:pin]
     then = pin && text_at(repo, pin, cited)
     read? = pinned?(opts, pin)
@@ -1305,7 +1305,8 @@ defmodule Oneiroi.Seshat.Citations.Resolution do
   defp pinned?(opts, pin), do: is_binary(pin) and Keyword.get(opts, :pinned, false)
 
   defp text_at(repo, commit, path) do
-    with {:ok, files} <- Repos.snapshot_at(repo, commit), do: Repos.at(repo, files, path)
+    with {:ok, files} <- SimaQian.repo_snapshot_at(repo, commit),
+         do: SimaQian.repo_at(repo, files, path)
   end
 
   defp title(path, text) do

@@ -34,7 +34,7 @@ defmodule Oneiroi.Sunna.Questions.Listens do
   require Logger
 
   alias Oneiroi.Actor
-  alias Oneiroi.AgathosDaimon.Local
+  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
   alias Oneiroi.Gaia
@@ -398,7 +398,7 @@ defmodule Oneiroi.Sunna.Questions.Listens do
   # awaited, since when, and for how long.
   @doc false
   def reason(%S.Listen{} = l) do
-    zone = Local.zone(l.resident_id)
+    zone = AgathosDaimon.local_zone(l.resident_id)
     hours = DateTime.diff(l.deadline_at, l.started_at, :second) / 3_600
 
     "listened for #{Rules.listen_words(l.events)} from #{short(zone, l.started_at)} for " <>
@@ -441,7 +441,7 @@ defmodule Oneiroi.Sunna.Questions.Listens do
 
   @doc false
   def timeout_text(%S.Listen{} = l) do
-    zone = Local.zone(l.resident_id)
+    zone = AgathosDaimon.local_zone(l.resident_id)
 
     title =
       case Queue.task(l.household_id, l.task) do
@@ -450,8 +450,8 @@ defmodule Oneiroi.Sunna.Questions.Listens do
       end
 
     "A listen's timeout: your step #{l.act_id} on task ##{l.task}#{title} listened for " <>
-      "#{Rules.listen_words(l.events)} from #{Local.stamp(zone, l.started_at)} until its deadline, " <>
-      "#{Local.stamp(zone, l.deadline_at)}, and nothing came. #{l.act_id} is blocked now; a reopen " <>
+      "#{Rules.listen_words(l.events)} from #{AgathosDaimon.local_stamp(zone, l.started_at)} until its deadline, " <>
+      "#{AgathosDaimon.local_stamp(zone, l.deadline_at)}, and nothing came. #{l.act_id} is blocked now; a reopen " <>
       "clears it. What you need from your witness, ask by a queue question."
   end
 

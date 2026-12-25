@@ -29,7 +29,7 @@ defmodule Oneiroi.Truss do
       Ecto.Schema,
       Jason
     ],
-    exports: [Error, Router, {Events, []}, {Commands, []}, {Store, []}]
+    exports: []
 
   alias Oneiroi.Truss.Daemons
   alias Oneiroi.Truss.Link

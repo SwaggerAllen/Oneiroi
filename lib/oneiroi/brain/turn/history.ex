@@ -24,7 +24,7 @@ defmodule Oneiroi.Brain.Turn.History do
   reads `[time unknown]`, never the stand-in.
   """
 
-  alias Oneiroi.AgathosDaimon.Local
+  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Brain.Toolkit
   alias Oneiroi.Brain.Tools
 
@@ -47,7 +47,11 @@ defmodule Oneiroi.Brain.Turn.History do
   """
   @spec zone(String.t()) :: String.t() | nil
   def zone(resident_id),
-    do: if(Config.fetch!(:brain, :history_stamps), do: Local.zone(resident_id), else: nil)
+    do:
+      if(Config.fetch!(:brain, :history_stamps),
+        do: AgathosDaimon.local_zone(resident_id),
+        else: nil
+      )
 
   @doc "The prompt's line about the stamps, when they are on; empty when off."
   @spec stamps_line() :: String.t()
@@ -66,7 +70,7 @@ defmodule Oneiroi.Brain.Turn.History do
   @spec stamp(map(), String.t() | nil) :: String.t()
   def stamp(_row, nil), do: ""
   def stamp(%{instant_inferred: true}, _zone), do: "[time unknown] "
-  def stamp(%{sent_at: %DateTime{} = at}, zone), do: "[#{Local.stamp(zone, at)}] "
+  def stamp(%{sent_at: %DateTime{} = at}, zone), do: "[#{AgathosDaimon.local_stamp(zone, at)}] "
   def stamp(_row, _zone), do: ""
 
   @stamped ~r/\A\s*\[(?:\d{4}-\d{2}-\d{2} \d{2}:\d{2} [A-Za-z0-9+:-]+|time unknown)\]\s*/

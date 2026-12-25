@@ -40,47 +40,10 @@ defmodule Oneiroi.Nisaba do
       Oban
     ],
     exports: [
-      Catalog,
-      Catalog.Row,
-      CatalogWorker,
-      Provider.Model,
-      Billing,
-      Billing.Stripe,
-      Billing.Fake,
-      Insurance,
-      Subscription,
-      Subscriptions,
-      SubscriptionRouter,
-      SubscriptionWorker,
-      SubscriptionCommands.Start,
-      SubscriptionCommands.Renew,
-      SubscriptionCommands.ChangePlan,
-      SubscriptionCommands.Lapse,
-      SubscriptionCommands.Cancel,
-      SubscriptionCommands.SetPolicy,
-      SubscriptionCommands.Prepay,
-      SubscriptionCommands.RecordLapseTold,
-      SubscriptionCommands.LinkBilling,
+      # oneiroi:allow unwrapped_export the system's failure struct: the brain, Eunomia and the web layer match its kind
       Error,
-      Ledgers,
-      Router,
-      Money,
-      Period,
-      Prompt,
-      Purpose,
-      Provider,
-      Provider.Request,
-      Provider.Result,
-      Provider.Usage,
-      Provider.Fake,
-      Provider.OpenRouter,
-      Provider.OpenRouter.SSE,
-      Store,
-      Policies.ModelPort,
-      Policies.Prompts,
-      {Events, []},
-      {Commands, []},
-      {Store, []}
+      # oneiroi:allow unwrapped_export the provider's result struct every caller of call/4 and stream/5 matches
+      Provider.Result
     ]
 
   alias Oneiroi.Nisaba.Billing
@@ -88,6 +51,10 @@ defmodule Oneiroi.Nisaba do
   alias Oneiroi.Nisaba.Halt
   alias Oneiroi.Nisaba.Insurance
   alias Oneiroi.Nisaba.Ledgers
+  alias Oneiroi.Nisaba.Money
+  alias Oneiroi.Nisaba.Period
+  alias Oneiroi.Nisaba.Prompt
+  alias Oneiroi.Nisaba.Provider
   alias Oneiroi.Nisaba.Purpose
   alias Oneiroi.Nisaba.Subscriptions
 
@@ -419,4 +386,53 @@ defmodule Oneiroi.Nisaba do
   defexport(subscription_nightly(resident_id, actor),
     do: Subscriptions.nightly(resident_id, actor)
   )
+
+  @doc "A prompt template rendered with `assigns`; raises on a missing template or assign."
+  @spec render_prompt!(String.t(), map()) :: String.t()
+  defexport(render_prompt!(name, assigns \\ %{}), span: false, do: Prompt.render!(name, assigns))
+
+  @doc "A prompt template rendered as a system message."
+  @spec prompt_message(String.t(), map()) :: map()
+  defexport(prompt_message(name, assigns \\ %{}), span: false, do: Prompt.message(name, assigns))
+
+  @doc "A prompt template's content hash."
+  @spec prompt_hash(String.t()) :: String.t()
+  defexport(prompt_hash(name), span: false, do: Prompt.hash(name))
+
+  @doc "A provider request for `model` over `messages`, with the keyword options merged."
+  @spec provider_request(String.t(), [map()], keyword()) :: Provider.Request.t()
+  defexport(provider_request(model, messages, opts \\ []),
+    span: false,
+    do: Provider.Request.new(model, messages, opts)
+  )
+
+  @doc "Nanos as a USD string."
+  defexport(money_to_usd(nanos), span: false, do: Money.to_usd(nanos))
+
+  @doc "A USD amount as nanos, or nil when it is not one."
+  defexport(money_parse_usd(value), span: false, do: Money.parse_usd(value))
+
+  @doc "The period's range around `at`."
+  defexport(period_range(period, at), span: false, do: Period.range(period, at))
+
+  @doc "A period named by a string or atom, or nil."
+  defexport(period_parse(value), span: false, do: Period.parse(value))
+
+  @doc "A purpose named by a string or atom, or nil."
+  defexport(purpose_parse(value), span: false, do: Purpose.parse(value))
+
+  @doc "The purposes only the witness's spend reads."
+  defexport(purposes_witness_only(), span: false, do: Purpose.witness_only())
+
+  @doc "Scripts the test provider's replies (`Provider.Fake`, the provider the suite configures)."
+  defexport(fake_script(fun, opts \\ []), span: false, do: Provider.Fake.script(fun, opts))
+
+  @doc "Scripts the test provider to answer with tool `calls`, then `reply`."
+  defexport(fake_calls(calls, reply, opts \\ []),
+    span: false,
+    do: Provider.Fake.calls(calls, reply, opts)
+  )
+
+  @doc "The models the test provider lists."
+  defexport(fake_models(), span: false, do: Provider.Fake.models())
 end

@@ -16,8 +16,7 @@ defmodule Oneiroi.Brain.Turn.Loop do
   alias Oneiroi.Brain.Turn.Presentations
   alias Oneiroi.Config
   alias Oneiroi.Nisaba
-  alias Oneiroi.Nisaba.Prompt
-  alias Oneiroi.Nisaba.Provider.{Request, Result}
+  alias Oneiroi.Nisaba.Provider.Result
 
   @said {__MODULE__, :said}
 
@@ -29,7 +28,9 @@ defmodule Oneiroi.Brain.Turn.Loop do
   # the model's last words stand as the reply.
   def converse(turn, messages, round) do
     request =
-      Request.new(turn.model, messages, tools: Tools.definitions_for(turn.resident_id, turn))
+      Nisaba.provider_request(turn.model, messages,
+        tools: Tools.definitions_for(turn.resident_id, turn)
+      )
 
     rounds = rounds(turn)
 
@@ -144,7 +145,7 @@ defmodule Oneiroi.Brain.Turn.Loop do
       assistant = %{role: :assistant, content: result.content, tool_calls: wire_calls(calls)}
 
       request =
-        Request.new(turn.model, messages ++ [assistant | results],
+        Nisaba.provider_request(turn.model, messages ++ [assistant | results],
           tools: Tools.feedback_definition(turn)
         )
 
@@ -192,7 +193,7 @@ defmodule Oneiroi.Brain.Turn.Loop do
     nudge = %{
       role: :user,
       content:
-        Prompt.render!(
+        Nisaba.render_prompt!(
           if(feedback_tools == [], do: "tool_rounds_spent", else: "tool_rounds_feedback")
         )
     }
@@ -200,13 +201,13 @@ defmodule Oneiroi.Brain.Turn.Loop do
     request =
       case feedback_tools do
         [] ->
-          Request.new(turn.model, messages ++ [nudge],
+          Nisaba.provider_request(turn.model, messages ++ [nudge],
             tools: Tools.definitions_for(turn.resident_id, turn),
             tool_choice: "none"
           )
 
         [_feedback] ->
-          Request.new(turn.model, messages ++ [nudge], tools: feedback_tools)
+          Nisaba.provider_request(turn.model, messages ++ [nudge], tools: feedback_tools)
       end
 
     role = if feedback_tools == [], do: "opened", else: "feedback"
@@ -243,7 +244,10 @@ defmodule Oneiroi.Brain.Turn.Loop do
 
   defp counted(results, round, rounds) do
     {last, rest} = List.pop_at(results, -1)
-    note = Prompt.render!("tool_round", %{round: round, rounds: rounds, left: rounds - round})
+
+    note =
+      Nisaba.render_prompt!("tool_round", %{round: round, rounds: rounds, left: rounds - round})
+
     rest ++ [%{last | content: last.content <> "\n\n" <> note}]
   end
 

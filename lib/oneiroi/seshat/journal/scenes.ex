@@ -13,6 +13,7 @@ defmodule Oneiroi.Seshat.Journal.Scenes do
   finished and never as the day ending there.
   """
 
+  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Seshat.Citations
   alias Oneiroi.Seshat.Library
 
@@ -20,7 +21,6 @@ defmodule Oneiroi.Seshat.Journal.Scenes do
   @behaviour Oneiroi.SimaQian.RowsFile
 
   alias Oneiroi.Actor
-  alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Annotations
@@ -29,7 +29,7 @@ defmodule Oneiroi.Seshat.Journal.Scenes do
   alias Oneiroi.Seshat.Journal.SceneCommands, as: Commands
   alias Oneiroi.Seshat.Journal.SceneRouter, as: Router
   alias Oneiroi.Seshat.Tables
-  alias Oneiroi.SimaQian.Repos
+  alias Oneiroi.SimaQian
   alias Oneiroi.Sunna
 
   # The scene's own words, where a citation may stand.
@@ -74,7 +74,7 @@ defmodule Oneiroi.Seshat.Journal.Scenes do
   defp write_checked(resident_id, args, actor) do
     day = text(args["day"])
     final? = args["final"] == true
-    zone = Local.zone(resident_id)
+    zone = AgathosDaimon.local_zone(resident_id)
 
     result =
       cond do
@@ -414,7 +414,7 @@ defmodule Oneiroi.Seshat.Journal.Scenes do
   end
 
   defp annotated_day(resident_id, day) do
-    zone = Local.zone(resident_id)
+    zone = AgathosDaimon.local_zone(resident_id)
 
     {rows, complete} =
       Scope.resident(resident_id, fn ->
@@ -477,9 +477,9 @@ defmodule Oneiroi.Seshat.Journal.Scenes do
   """
   @spec backfill(String.t(), Actor.t(), keyword()) :: {:ok, map()} | {:error, term()}
   def backfill(resident_id, %Actor{} = actor, opts \\ []) do
-    zone = Local.zone(resident_id)
+    zone = AgathosDaimon.local_zone(resident_id)
 
-    with {:ok, files} <- Repos.snapshot({:resident, resident_id}) do
+    with {:ok, files} <- SimaQian.repo_snapshot({:resident, resident_id}) do
       had = resident_id |> days(nil, nil) |> MapSet.new(& &1.day)
 
       result =
@@ -532,10 +532,10 @@ defmodule Oneiroi.Seshat.Journal.Scenes do
   defp prose_files(resident_id, files) do
     repo = {:resident, resident_id}
 
-    for path <- Repos.under(files, "scenes"),
+    for path <- SimaQian.repo_under(files, "scenes"),
         [_, day] <- [Regex.run(~r/\Ascenes\/(\d{4}-\d{2}-\d{2})\.md\z/, path)],
         match?({:ok, _}, Date.from_iso8601(day)),
-        do: {day, Repos.at(repo, files, path)}
+        do: {day, SimaQian.repo_at(repo, files, path)}
   end
 
   @ref ~r/[\[`]([A-Za-z0-9_-]{16})[\]`]/

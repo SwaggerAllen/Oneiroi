@@ -31,9 +31,9 @@ defmodule Oneiroi.Seshat.Library.Index do
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Store.IndexRun
   alias Oneiroi.Seshat.Tables
-  alias Oneiroi.SimaQian.Repos
+  alias Oneiroi.SimaQian
 
-  # The documents whose files one `Repos.blobs/2` call reads.
+  # The documents whose files one `SimaQian.repo_blobs/2` call reads.
   @read_batch 250
 
   @doc "Runs the index for a resident; returns the run's figures or the failure, recorded either way."
@@ -47,7 +47,7 @@ defmodule Oneiroi.Seshat.Library.Index do
     # cost one locate a batch, not one a file. Read one by one, a library
     # of 2,400 files located its repository 2,400 times, about 32,000
     # statements and three minutes a write (2026-12-18).
-    with {:ok, files} <- Repos.snapshot(repo) do
+    with {:ok, files} <- SimaQian.repo_snapshot(repo) do
       plan =
         resident_id
         |> Scope.resident(fn -> Tables.documents() end)
@@ -344,13 +344,13 @@ defmodule Oneiroi.Seshat.Library.Index do
 
   # ---- the plan ----
 
-  # A batch's files read together, then each planned as `Repos.at/3`
+  # A batch's files read together, then each planned as `SimaQian.repo_at/3`
   # would have read it: a path the tree lacks, or a blob that could not be
   # read, is nil. Held a batch at a time, so a large library's bytes are
   # never all in memory at once.
   defp plan_batch(docs, repo, files, model) do
     shas = for doc <- docs, sha = Map.get(files, doc.path), do: sha
-    read = Repos.blobs(repo, shas)
+    read = SimaQian.repo_blobs(repo, shas)
     Enum.map(docs, &plan(&1, Map.get(read, Map.get(files, &1.path)), model))
   end
 
@@ -358,8 +358,8 @@ defmodule Oneiroi.Seshat.Library.Index do
   # admits uncommitted hand edits, which have only their digest.
   defp pin_changes(repo, files, plan) do
     with true <- Enum.any?(plan, &needs_pin?/1),
-         {:ok, head} when is_binary(head) <- Repos.head(repo),
-         {:ok, tree} <- Repos.snapshot_at(repo, head) do
+         {:ok, head} when is_binary(head) <- SimaQian.repo_head(repo),
+         {:ok, tree} <- SimaQian.repo_snapshot_at(repo, head) do
       {:ok, Enum.map(plan, &pin(&1, files, tree, head))}
     else
       false -> {:ok, plan}

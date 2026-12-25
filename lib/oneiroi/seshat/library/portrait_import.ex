@@ -3,7 +3,7 @@ defmodule Oneiroi.Seshat.Library.PortraitImport do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Tables
-  alias Oneiroi.SimaQian.Repos
+  alias Oneiroi.SimaQian
 
   @index "portraits/INDEX.md"
   @common [%{"kind" => "common_room"}]
@@ -11,10 +11,10 @@ defmodule Oneiroi.Seshat.Library.PortraitImport do
 
   def rows(id, row) do
     repo = {:resident, id}
-    {:ok, files} = Repos.list(repo, "portraits")
+    {:ok, files} = SimaQian.repo_list(repo, "portraits")
 
     census =
-      case Repos.read(repo, @index) do
+      case SimaQian.repo_read(repo, @index) do
         {:ok, text, sha} -> claims(text, @index, sha, file_labels(id, @index), ~r/\n/)
         {:error, %{kind: :sima_qian_repos_absent}} -> []
       end
@@ -36,7 +36,7 @@ defmodule Oneiroi.Seshat.Library.PortraitImport do
   end
 
   defp portrait(id, repo, file, census, row) do
-    {:ok, text, sha} = Repos.read(repo, file.path)
+    {:ok, text, sha} = SimaQian.repo_read(repo, file.path)
     base = Path.basename(file.path, ".md")
 
     name =

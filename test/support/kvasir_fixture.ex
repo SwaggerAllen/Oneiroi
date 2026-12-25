@@ -9,7 +9,7 @@ defmodule Oneiroi.KvasirFixture do
   use Boundary, top_level?: true, deps: [Oneiroi, Oneiroi.Kvasir, Ecto]
 
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Kvasir.Canonical
+  alias Oneiroi.Kvasir
   alias Oneiroi.Kvasir.Error
   alias Oneiroi.Repo
   alias Oneiroi.Scope
@@ -76,7 +76,7 @@ defmodule Oneiroi.KvasirFixture do
 
   @doc "The signed submission for `request`."
   def signed(inv, request) do
-    {:ok, bytes} = Canonical.encode(request)
+    {:ok, bytes} = Kvasir.canonical_encode(request)
     sig = :crypto.sign(:eddsa, :none, bytes, [inv.private, :ed25519])
 
     %{

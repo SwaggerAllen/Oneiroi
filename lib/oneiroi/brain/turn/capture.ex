@@ -22,7 +22,6 @@ defmodule Oneiroi.Brain.Turn.Capture do
   alias Oneiroi.Brain.Turn.Presentations
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
-  alias Oneiroi.Nisaba.Prompt
   alias Oneiroi.Seshat
 
   # The rows that fingerprint a turn's input rather than name something
@@ -92,7 +91,7 @@ defmodule Oneiroi.Brain.Turn.Capture do
   def conclude({{:error, %Nisaba.Error{kind: :nisaba_budget_exceeded} = stop}, turn}, _original) do
     notice = %{
       role: :system,
-      content: Prompt.render!("budget_stop", stop_assigns(stop)),
+      content: Nisaba.render_prompt!("budget_stop", stop_assigns(stop)),
       sent_at: Clock.now(),
       actor: Actor.platform()
     }
@@ -353,7 +352,7 @@ defmodule Oneiroi.Brain.Turn.Capture do
         [
           %{
             role: :system,
-            content: Prompt.render!("citations_spoken", %{lines: lines}),
+            content: Nisaba.render_prompt!("citations_spoken", %{lines: lines}),
             sent_at: Clock.now(),
             actor: Actor.platform()
           }

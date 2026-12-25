@@ -12,7 +12,7 @@ defmodule Oneiroi.Sunna.Wakes.Routes do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Nisaba.Prompt
+  alias Oneiroi.Nisaba
   alias Oneiroi.Scope
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Error
@@ -567,7 +567,7 @@ defmodule Oneiroi.Sunna.Wakes.Routes do
           meant_for(l)
       end)
 
-    Prompt.render!("letters_wake", %{letters: listed})
+    Nisaba.render_prompt!("letters_wake", %{letters: listed})
   end
 
   @doc """

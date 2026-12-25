@@ -25,7 +25,7 @@ defmodule Mix.Tasks.Oneiroi.Fixture.Run do
 
   alias Oneiroi.Actor
   alias Oneiroi.Brain.Turn
-  alias Oneiroi.SimaQian.Export
+  alias Oneiroi.SimaQian
 
   @switches [
     chat_model: :string,
@@ -114,7 +114,7 @@ defmodule Mix.Tasks.Oneiroi.Fixture.Run do
 
   defp archive({_outcome, %{resident_id: id}}, dir) do
     File.mkdir_p!(dir)
-    {:ok, _} = Export.write(id, dir)
+    {:ok, _} = SimaQian.export_write(id, dir)
     :ok
   end
 

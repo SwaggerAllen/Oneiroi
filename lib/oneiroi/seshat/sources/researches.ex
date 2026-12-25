@@ -16,7 +16,6 @@ defmodule Oneiroi.Seshat.Sources.Researches do
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
-  alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Scope
@@ -26,7 +25,7 @@ defmodule Oneiroi.Seshat.Sources.Researches do
   alias Oneiroi.Seshat.Sources.Externals
   alias Oneiroi.Seshat.Store
   alias Oneiroi.Seshat.Tables
-  alias Oneiroi.SimaQian.Repos
+  alias Oneiroi.SimaQian
 
   # Notes past these are cut: a pass that read more has said enough.
   @max_sources 20
@@ -153,7 +152,7 @@ defmodule Oneiroi.Seshat.Sources.Researches do
          %{kind: ^kind, path: path} = x when is_binary(path) <-
            Scope.resident(resident_id, fn -> Tables.external_by_key(key) end),
          {:ok, %{slug: slug}} <- AgathosDaimon.fetch(resident_id),
-         {:ok, [%{sha: sha} | _]} <- Repos.log({:resident, resident_id}, nil, 1) do
+         {:ok, [%{sha: sha} | _]} <- SimaQian.repo_log({:resident, resident_id}, nil, 1) do
       " (" <> Externals.citation(slug, x) <> "@" <> String.slice(sha, 0, 12) <> ")"
     else
       _no_copy -> ""
@@ -169,7 +168,7 @@ defmodule Oneiroi.Seshat.Sources.Researches do
     """
     # #{row.question}
 
-    Research ##{row.number}, asked by #{row.asked_by} on #{Local.day(Local.zone(row.resident_id), row.asked_at)}; started from #{started}. Read by the reader on the witness's machine, within the research allowlist.
+    Research ##{row.number}, asked by #{row.asked_by} on #{AgathosDaimon.local_day(AgathosDaimon.local_zone(row.resident_id), row.asked_at)}; started from #{started}. Read by the reader on the witness's machine, within the research allowlist.
 
     #{found |> field(:summary) |> to_string() |> String.trim()}
 

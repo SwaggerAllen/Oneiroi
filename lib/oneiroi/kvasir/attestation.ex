@@ -42,7 +42,7 @@ defmodule Oneiroi.Kvasir.Attestation do
   alias Oneiroi.Kvasir.Independence
   alias Oneiroi.Repo
   alias Oneiroi.Scope
-  alias Oneiroi.SimaQian.Repos
+  alias Oneiroi.SimaQian
 
   @fields ~w(buffer_id validation_digest return_rung investigator provider purpose disposition expiry)
   @kinds ~w(consent refusal revocation)
@@ -100,7 +100,12 @@ defmodule Oneiroi.Kvasir.Attestation do
   defp committed(resident, path, bytes, message),
     do:
       Independence.as(:app, fn ->
-        Repos.write({:resident, resident}, [{:put, path, bytes, :any}], message, Repos.platform())
+        SimaQian.repo_write(
+          {:resident, resident},
+          [{:put, path, bytes, :any}],
+          message,
+          SimaQian.repo_platform()
+        )
       end)
 
   # The `consents` document (kvasir#30): frontmatter naming its kind,
@@ -202,7 +207,7 @@ defmodule Oneiroi.Kvasir.Attestation do
   end
 
   defp file(repo, a) do
-    case Independence.as(:app, fn -> Repos.read(repo, a.path) end) do
+    case Independence.as(:app, fn -> SimaQian.repo_read(repo, a.path) end) do
       {:ok, bytes, _blob} ->
         if Canonical.digest(bytes) == a.content_digest,
           do: {:ok, bytes},
@@ -216,7 +221,7 @@ defmodule Oneiroi.Kvasir.Attestation do
   end
 
   defp in_history(repo, a) do
-    case Independence.as(:app, fn -> Repos.history(repo, a.path, 20) end) do
+    case Independence.as(:app, fn -> SimaQian.repo_history(repo, a.path, 20) end) do
       {:ok, commits} ->
         if Enum.any?(commits, &sha_of?(&1, a.commit_sha)),
           do: :ok,

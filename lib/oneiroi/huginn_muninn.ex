@@ -35,21 +35,13 @@ defmodule Oneiroi.HuginnMuninn do
       Oban
     ],
     exports: [
-      Error,
-      Audits,
-      Checks,
-      Figures,
-      Router,
-      NightlyWorker,
-      Store,
-      Quietcheck,
-      {Events, []},
-      {Commands, []},
-      {Store, []}
+      # oneiroi:allow unwrapped_export the system's failure struct: the web layer matches its kind
+      Error
     ]
 
   alias Oneiroi.HuginnMuninn.Checks
   alias Oneiroi.HuginnMuninn.Figures
+  alias Oneiroi.HuginnMuninn.Quietcheck
 
   @impl Oneiroi.Component
   def licensing, do: [distribution: :service, license: "AGPL-3.0-or-later"]
@@ -176,4 +168,7 @@ defmodule Oneiroi.HuginnMuninn do
   @doc "Every audit with its last result."
   @spec audits(String.t()) :: [map()]
   defexport(audits(resident_id), do: Checks.audits(resident_id))
+
+  @doc "The quiet check's report: its status and its lines."
+  defexport(quietcheck_report(), do: Quietcheck.report())
 end

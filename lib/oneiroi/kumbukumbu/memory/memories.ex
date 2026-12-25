@@ -18,7 +18,6 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
-  alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.Nearest
   alias Oneiroi.Config
@@ -653,7 +652,10 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   @spec index(String.t()) :: Index.built()
   def index(resident_id) do
     budget = Config.fetch!(:kumbukumbu, :index_tokens)
-    resident_id |> bookmarks() |> Retrieval.index_build(budget, Local.zone(resident_id))
+
+    resident_id
+    |> bookmarks()
+    |> Retrieval.index_build(budget, AgathosDaimon.local_zone(resident_id))
   end
 
   @doc """
@@ -671,7 +673,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
     # are decisions, not measurements, and are never ranked here.
     all = (rows || with_domains(resident_id)) |> Enum.reject(& &1.pinned_at)
     {current, in_domain, other} = split(resident_id, session_key, all)
-    zone = Local.zone(resident_id)
+    zone = AgathosDaimon.local_zone(resident_id)
     built = Retrieval.index_build(in_domain, budget, zone)
     would = all |> Retrieval.index_build(budget, zone) |> Map.fetch!(:included)
 
@@ -819,7 +821,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
     reports = report_origins(candidates, if(numbers, do: scored, else: ranking.ranked))
 
     ranking
-    |> ranked_index_built(length(in_room), Local.zone(resident_id))
+    |> ranked_index_built(length(in_room), AgathosDaimon.local_zone(resident_id))
     |> with_doors(doors(resident_id, current, approached))
     |> Map.put(:similarities, Map.new(candidates, &{&1.bookmark.number, 1 - &1.distance}))
     |> Map.put(:traversal, run && Map.take(run, [:expression, :record]))
@@ -923,7 +925,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   def citation_arrivals(resident_id, session_key, numbers, carried, audience, rows) do
     books = (rows || with_domains(resident_id)) |> Map.new(&{&1.number, &1})
     current = Audience.domains_current(resident_id, session_key)
-    zone = Local.zone(resident_id)
+    zone = AgathosDaimon.local_zone(resident_id)
     sources = for n <- numbers, source = books[n], do: source
 
     targets =

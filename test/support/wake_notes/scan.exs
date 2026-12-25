@@ -8,7 +8,8 @@ defmodule Oneiroi.WakeNotes.Scan do
   letter function by name, whatever it is called on, or when one of its
   string literals (joined literals read as one) names a tool: a retired
   name or action:. A flat name that is the first argument of
-  Prompt.render! or Prompt.message is a template's file name, not words.
+  Prompt.render! or Prompt.message, or of the Nisaba facade's
+  render_prompt! or prompt_message, is a template's file name, not words.
   """
 
   alias Oneiroi.Audit.Source
@@ -215,8 +216,8 @@ defmodule Oneiroi.WakeNotes.Scan do
     {_ast, found} =
       Macro.prewalk(ast, [], fn
         {{:., _, [on, fun]}, meta, [key | args]}, acc
-        when fun in [:render!, :message] and is_binary(key) ->
-          if prompt?(on, aliases),
+        when fun in [:render!, :message, :render_prompt!, :prompt_message] and is_binary(key) ->
+          if prompt?(on, fun, aliases),
             do: {{:__keyed__, meta, args}, acc},
             else: {{:__keyed__, meta, [key | args]}, acc}
 
@@ -238,10 +239,14 @@ defmodule Oneiroi.WakeNotes.Scan do
 
   defp node_parts(parts), do: {:__parts__, [], Enum.reject(parts, &is_binary/1)}
 
-  defp prompt?({:__aliases__, _, parts}, aliases),
+  defp prompt?({:__aliases__, _, parts}, fun, aliases)
+       when fun in [:render_prompt!, :prompt_message],
+       do: List.last(parts) == :Nisaba or Map.get(aliases, hd(parts)) == Oneiroi.Nisaba
+
+  defp prompt?({:__aliases__, _, parts}, _fun, aliases),
     do: List.last(parts) == :Prompt or Map.get(aliases, hd(parts)) == Oneiroi.Nisaba.Prompt
 
-  defp prompt?(_on, _aliases), do: false
+  defp prompt?(_on, _fun, _aliases), do: false
 
   defp interpolated(parts),
     do: Enum.map_join(parts, fn p -> if is_binary(p), do: p, else: @hole end)

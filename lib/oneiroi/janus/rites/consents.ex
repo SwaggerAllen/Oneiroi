@@ -19,7 +19,7 @@ defmodule Oneiroi.Janus.Rites.Consents do
   alias Oneiroi.Janus.Events
   alias Oneiroi.Janus.Store
   alias Oneiroi.Scope
-  alias Oneiroi.SimaQian.Repos
+  alias Oneiroi.SimaQian
 
   # The decisions that are hers to consent with (janus#119).
   @acts [
@@ -82,11 +82,11 @@ defmodule Oneiroi.Janus.Rites.Consents do
       row ->
         path = "succession/consents-#{row.episode}.md"
 
-        case Repos.write(
+        case SimaQian.repo_write(
                {:resident, resident_id},
                [{:put, path, document(row.episode, of(resident_id)), :any}],
                "Her consents, as recorded",
-               Repos.platform()
+               SimaQian.repo_platform()
              ) do
           {:ok, _} ->
             :ok

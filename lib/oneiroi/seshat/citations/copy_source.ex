@@ -49,7 +49,7 @@ defmodule Oneiroi.Seshat.Citations.CopySource do
   alias Oneiroi.Seshat.Citations.Service
   alias Oneiroi.Seshat.Citations.WorkspacePort
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.SimaQian.Repos
+  alias Oneiroi.SimaQian
 
   defp library, do: LibraryPort.impl()
   defp household, do: HouseholdPort.impl()
@@ -121,8 +121,8 @@ defmodule Oneiroi.Seshat.Citations.CopySource do
   defp bare(%Actor{id: id}, path) do
     repo = {:resident, id}
 
-    with {:ok, text, _blob} <- Repos.read(repo, path),
-         {:ok, [%{commit: commit} | _]} <- Repos.history(repo, path, 1),
+    with {:ok, text, _blob} <- SimaQian.repo_read(repo, path),
+         {:ok, [%{commit: commit} | _]} <- SimaQian.repo_history(repo, path, 1),
          {:ok, r} <- AgathosDaimon.fetch(id) do
       {_meta, body} = workspace().frontmatter(text)
 
@@ -212,8 +212,8 @@ defmodule Oneiroi.Seshat.Citations.CopySource do
   defp own_text(own, path, _pin, _followed) do
     repo = {:resident, own.id}
 
-    with {:ok, text, _blob} <- Repos.read(repo, path),
-         {:ok, [%{commit: commit} | _]} <- Repos.history(repo, path, 1) do
+    with {:ok, text, _blob} <- SimaQian.repo_read(repo, path),
+         {:ok, [%{commit: commit} | _]} <- SimaQian.repo_history(repo, path, 1) do
       {:ok, text, workspace().short(commit), commit}
     else
       _absent -> refuse(path, Reasons.words(:no_such_document))

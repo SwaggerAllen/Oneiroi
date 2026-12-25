@@ -38,7 +38,7 @@ defmodule Oneiroi.Seshat.Household.Changes do
   alias Oneiroi.Seshat.Household.Units
   alias Oneiroi.Seshat.Turns
   alias Oneiroi.Seshat.Workspace
-  alias Oneiroi.SimaQian.Repos
+  alias Oneiroi.SimaQian
 
   @cap 400
   @room 600
@@ -74,7 +74,7 @@ defmodule Oneiroi.Seshat.Household.Changes do
           sha = Map.get(Workspace.files_files(view), d.path),
           is_binary(sha),
           (d.edited_by_id || d.by_id) != resident_id,
-          not Gaia.Coverage.covered?(c, %{"k" => "doc", "p" => d.path, "s" => sha}),
+          not Gaia.coverage_covered?(c, %{"k" => "doc", "p" => d.path, "s" => sha}),
           do: doc_item(view, c, d, sha)
 
     threads
@@ -135,7 +135,7 @@ defmodule Oneiroi.Seshat.Household.Changes do
     [trunk | Enum.sort_by(replies, & &1["n"])]
     |> Enum.map(&Map.put(&1, "s", Map.get(Workspace.files_files(view), &1["p"])))
     |> Enum.reject(
-      &(is_nil(&1["s"]) or (me && &1["i"] == me.id) or Gaia.Coverage.covered?(c, &1))
+      &(is_nil(&1["s"]) or (me && &1["i"] == me.id) or Gaia.coverage_covered?(c, &1))
     )
   end
 
@@ -201,7 +201,7 @@ defmodule Oneiroi.Seshat.Household.Changes do
     do: Workspace.files_file(Map.put(view, :files, %{path => sha}), path)
 
   defp blob_text(view, _path, sha) do
-    case Repos.blob(view.repo, sha) do
+    case SimaQian.repo_blob(view.repo, sha) do
       {:ok, bytes} -> bytes
       _gone -> nil
     end

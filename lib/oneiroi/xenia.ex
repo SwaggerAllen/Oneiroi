@@ -39,21 +39,7 @@ defmodule Oneiroi.Xenia do
       # Presence's reads of Substack's public endpoints (xenia#20).
       Req
     ],
-    exports: [
-      Error,
-      Correspondence,
-      Inbox,
-      Router,
-      RoutesRouter,
-      ProfilesRouter,
-      PresenceRouter,
-      Substack,
-      Substack.Fake,
-      Store,
-      {Events, []},
-      {Commands, []},
-      {Store, []}
-    ]
+    exports: []
 
   alias Oneiroi.Xenia.Inbox
   alias Oneiroi.Xenia.Presence

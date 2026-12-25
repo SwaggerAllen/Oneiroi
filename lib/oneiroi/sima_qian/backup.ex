@@ -22,9 +22,8 @@ defmodule Oneiroi.SimaQian.Backup do
   require Logger
 
   alias Oneiroi.Actor
+  alias Oneiroi.AgathosDaimon
   alias Oneiroi.AgathosDaimon.Commands
-  alias Oneiroi.AgathosDaimon.Router
-  alias Oneiroi.AgathosDaimon.Store
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.Vault
   alias Oneiroi.Config
@@ -94,7 +93,7 @@ defmodule Oneiroi.SimaQian.Backup do
     }
 
     with :ok <- Remote.shape(url),
-         {:ok, _} <- Router.dispatch_sited(command),
+         {:ok, _} <- AgathosDaimon.dispatch_sited(command),
          do: :ok
   end
 
@@ -145,7 +144,7 @@ defmodule Oneiroi.SimaQian.Backup do
 
   @doc "Asks the remote's host again and records what changed (sima-qian#65); never stops a backup."
   def recheck_remote(resident_id, %Actor{} = actor) do
-    case Scope.resident(resident_id, fn -> Store.get(resident_id) end) do
+    case Scope.resident(resident_id, fn -> AgathosDaimon.resident_row(resident_id) end) do
       # A local path is the platform's own: no host to ask, nothing to record.
       %{remote_url: url} = row when is_binary(url) ->
         unless Remote.local?(url) do
@@ -168,7 +167,7 @@ defmodule Oneiroi.SimaQian.Backup do
       push: check.push
     }
 
-    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
+    with {:ok, _} <- AgathosDaimon.dispatch_sited(command), do: :ok
   end
 
   defp plain_token(nil), do: nil
@@ -183,7 +182,7 @@ defmodule Oneiroi.SimaQian.Backup do
   # The staging directory is this run's own under the temp dir.
   # sobelow_skip ["Traversal.FileModule"]
   def run(resident_id, %Actor{} = actor) do
-    row = Scope.resident(resident_id, fn -> Store.get(resident_id) end)
+    row = Scope.resident(resident_id, fn -> AgathosDaimon.resident_row(resident_id) end)
     repo = {:resident, resident_id}
     staging = staging_dir(resident_id)
 
@@ -250,7 +249,7 @@ defmodule Oneiroi.SimaQian.Backup do
     ]
 
   def attest(resident_id, %Actor{} = actor) do
-    row = Scope.resident(resident_id, fn -> Store.get(resident_id) end)
+    row = Scope.resident(resident_id, fn -> AgathosDaimon.resident_row(resident_id) end)
 
     with false <- is_nil(row) or is_nil(row.last_backup_root),
          {:ok, actual} <- records_root(resident_id) do
@@ -273,7 +272,7 @@ defmodule Oneiroi.SimaQian.Backup do
       commit: row.last_backup_commit
     }
 
-    with {:ok, _} <- Router.dispatch_sited(command), do: {:ok, :mismatch}
+    with {:ok, _} <- AgathosDaimon.dispatch_sited(command), do: {:ok, :mismatch}
   end
 
   # The Merkle root over the repository's `records/` as it stands
@@ -361,7 +360,7 @@ defmodule Oneiroi.SimaQian.Backup do
   end
 
   @doc "Every resident with a remote, for the nightly jobs; platform scope by name."
-  def residents_with_remote, do: Scope.platform(fn -> Store.with_remote() end)
+  def residents_with_remote, do: Scope.platform(fn -> AgathosDaimon.rows_with_remote() end)
 
   @doc "The resident's working repository."
   def dir(resident_id), do: Path.join(Config.fetch!(:sima_qian, :root), resident_id)
@@ -380,7 +379,7 @@ defmodule Oneiroi.SimaQian.Backup do
   end
 
   defp record_export(resident_id, export, actor) do
-    Router.dispatch_sited(%Commands.RecordExport{
+    AgathosDaimon.dispatch_sited(%Commands.RecordExport{
       actor: actor,
       at: Clock.now(),
       id: resident_id,
@@ -617,7 +616,7 @@ defmodule Oneiroi.SimaQian.Backup do
   defp record_backup(resident_id, export, root, commits, actor) do
     {_class, sha} = List.last(commits)
 
-    Router.dispatch_sited(%Commands.RecordBackup{
+    AgathosDaimon.dispatch_sited(%Commands.RecordBackup{
       actor: actor,
       at: Clock.now(),
       id: resident_id,

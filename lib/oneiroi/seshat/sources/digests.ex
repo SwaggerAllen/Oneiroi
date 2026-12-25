@@ -20,13 +20,13 @@ defmodule Oneiroi.Seshat.Sources.Digests do
   is told by a house letter, as research is.
   """
 
+  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Seshat.Library
 
   # Its file is rendered from rows (`Oneiroi.SimaQian.RowsFile`).
   @behaviour Oneiroi.SimaQian.RowsFile
 
   alias Oneiroi.Actor
-  alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Scope
@@ -87,7 +87,8 @@ defmodule Oneiroi.Seshat.Sources.Digests do
   def answer(resident_id, number, %{} = found, %Actor{} = actor) do
     with %Store.Digest{status: "open"} = row <- digest(resident_id, number) || absent(number),
          items = found |> field(:items) |> List.wrap() |> Enum.take(@max_items),
-         key = {number, Local.day(Local.zone(resident_id), Clock.now())},
+         key =
+           {number, AgathosDaimon.local_day(AgathosDaimon.local_zone(resident_id), Clock.now())},
          path = path(key),
          :ok <- Library.rows_files_write(__MODULE__, resident_id, key, {row, found, items}, actor),
          {:ok, _events} <-
@@ -182,7 +183,9 @@ defmodule Oneiroi.Seshat.Sources.Digests do
   end
 
   # In her schedule's zone (agathos-daimon#33), as everything she reads.
-  defp stamp(row, at), do: Local.stamp(Local.zone(row.resident_id), at)
+  defp stamp(row, at),
+    do: AgathosDaimon.local_stamp(AgathosDaimon.local_zone(row.resident_id), at)
+
   defp text(nil), do: ""
   defp text(value), do: value |> to_string() |> String.trim()
   defp blank("", fallback), do: fallback

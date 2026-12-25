@@ -10,7 +10,7 @@ defmodule Oneiroi.Janus.Preparation.CheckFixture do
   seed, generator or prompt is a changed fixture and a new record.
   """
 
-  alias Oneiroi.Nisaba.Prompt
+  alias Oneiroi.Nisaba
 
   @prompt "janus_check"
   @things ~w(lantern harbor orchard ledger compass meadow lighthouse archive garden bridge)
@@ -65,14 +65,15 @@ defmodule Oneiroi.Janus.Preparation.CheckFixture do
   @doc "The fixture's output digest, SHA-256 hex over its canonical JSON with the prompt file it is sent under."
   @spec digest(t()) :: String.t()
   def digest(fixture) do
-    %{"note" => fixture.note, "tool" => fixture.tool, "prompt" => Prompt.hash(@prompt)}
+    %{"note" => fixture.note, "tool" => fixture.tool, "prompt" => Nisaba.prompt_hash(@prompt)}
     |> canonical()
     |> sha256()
   end
 
   @doc "The messages the check sends: the prompt file, then the note."
   @spec messages(t()) :: [map()]
-  def messages(fixture), do: [Prompt.message(@prompt), %{role: :user, content: fixture.note}]
+  def messages(fixture),
+    do: [Nisaba.prompt_message(@prompt), %{role: :user, content: fixture.note}]
 
   @doc """
   Whether tool calls hold a well-formed call to the fixture's tool: its

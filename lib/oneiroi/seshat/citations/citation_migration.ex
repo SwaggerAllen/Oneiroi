@@ -56,7 +56,7 @@ defmodule Oneiroi.Seshat.Citations.CitationMigration do
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Store.Reference
   alias Oneiroi.Seshat.Tables
-  alias Oneiroi.SimaQian.Repos
+  alias Oneiroi.SimaQian
   alias Oneiroi.Sunna
 
   defp library, do: LibraryPort.impl()
@@ -97,7 +97,7 @@ defmodule Oneiroi.Seshat.Citations.CitationMigration do
   def plan(repo) do
     with :ok <- bound(repo),
          :ok <- named(),
-         {:ok, files} <- Repos.snapshot(repo) do
+         {:ok, files} <- SimaQian.repo_snapshot(repo) do
       {:ok, plan_files(repo, files, &migrated/2)}
     end
   end
@@ -125,7 +125,7 @@ defmodule Oneiroi.Seshat.Citations.CitationMigration do
 
     planned =
       for {:cite, path, sha} <- citing,
-          text = Repos.at(repo, files, path),
+          text = SimaQian.repo_at(repo, files, path),
           is_binary(text),
           do: plan_file(repo, path, sha, text, decide)
 
@@ -340,7 +340,7 @@ defmodule Oneiroi.Seshat.Citations.CitationMigration do
   @spec run(tuple(), keyword()) :: {:ok, map()} | {:error, Error.t()}
   def run(repo, _opts \\ []) do
     with {:ok, asked} <- consented(repo),
-         {:ok, files} <- Repos.snapshot(repo),
+         {:ok, files} <- SimaQian.repo_snapshot(repo),
          :ok <- bound(repo),
          :ok <- named() do
       plan = plan_files(repo, files, &only(asked, &1, &2))
@@ -424,7 +424,7 @@ defmodule Oneiroi.Seshat.Citations.CitationMigration do
   """
   @spec rename(tuple(), String.t(), String.t()) :: {:ok, map()} | {:error, Error.t()}
   def rename(repo, from, to) when is_binary(from) and is_binary(to) do
-    with {:ok, files} <- Repos.snapshot(repo) do
+    with {:ok, files} <- SimaQian.repo_snapshot(repo) do
       decide = &renamed(&1, &2, {from, to})
 
       commit(
@@ -450,7 +450,7 @@ defmodule Oneiroi.Seshat.Citations.CitationMigration do
           {:ok, map()} | {:error, Error.t()}
   def import_rename(repo, {old_slug, _} = old, {new_slug, new_server} = new)
       when is_binary(old_slug) and is_binary(new_slug) do
-    with {:ok, files} <- Repos.snapshot(repo) do
+    with {:ok, files} <- SimaQian.repo_snapshot(repo) do
       name = if is_binary(new_server), do: "#{new_slug}@#{new_server}", else: new_slug
 
       commit(
@@ -542,18 +542,18 @@ defmodule Oneiroi.Seshat.Citations.CitationMigration do
   end
 
   defp write(repo, files, message) do
-    {:ok, before} = Repos.snapshot(repo)
+    {:ok, before} = SimaQian.repo_snapshot(repo)
     changes = for {path, {sha, text}} <- files, do: {:put, path, text, sha}
 
     with {:ok, sha} when is_binary(sha) <-
-           Repos.write(repo, changes, message, Repos.author(@actor)) do
+           SimaQian.repo_write(repo, changes, message, SimaQian.repo_author(@actor)) do
       :ok = HouseIdentity.record(repo, before, changes, sha, @by)
       {:ok, sha}
     end
   end
 
   defp head(id) do
-    case Repos.head({:resident, id}) do
+    case SimaQian.repo_head({:resident, id}) do
       {:ok, sha} when is_binary(sha) ->
         {:ok, sha}
 

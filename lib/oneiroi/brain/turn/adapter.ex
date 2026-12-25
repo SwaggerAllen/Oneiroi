@@ -44,7 +44,7 @@ defmodule Oneiroi.Brain.Turn.Adapter do
 
   alias Oneiroi.Brain.Turn.Assembly
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Nisaba.Prompt
+  alias Oneiroi.Nisaba
   alias Oneiroi.Seshat
 
   # The runtimes with a note of their own, a closed map so a request
@@ -301,7 +301,7 @@ defmodule Oneiroi.Brain.Turn.Adapter do
   defp lease(nil), do: {[], []}
 
   defp lease(lease) do
-    text = Prompt.render!("adapter_lease", %{lease: lease}) |> String.trim_trailing()
+    text = Nisaba.render_prompt!("adapter_lease", %{lease: lease}) |> String.trim_trailing()
 
     {[%{label: "delegation_lease", kind: :lease, text: text}],
      [
@@ -335,7 +335,11 @@ defmodule Oneiroi.Brain.Turn.Adapter do
     do: %{label: section.label, kind: kind, text: section.message.content}
 
   defp changed_header,
-    do: %{label: "prefix-changed", kind: :header, text: Prompt.render!("adapter_prefix_changed")}
+    do: %{
+      label: "prefix-changed",
+      kind: :header,
+      text: Nisaba.render_prompt!("adapter_prefix_changed")
+    }
 
   defp render(sections), do: Enum.map_join(sections, "\n\n", & &1.message.content)
 
@@ -366,7 +370,7 @@ defmodule Oneiroi.Brain.Turn.Adapter do
 
   defp render_items(kept, left_out) do
     line =
-      Prompt.render!("adapter_left_out", %{
+      Nisaba.render_prompt!("adapter_left_out", %{
         labels: Enum.map_join(left_out, ", ", & &1.label)
       })
 
@@ -386,7 +390,7 @@ defmodule Oneiroi.Brain.Turn.Adapter do
     else
       kept = Enum.take(chunks, of)
       left = String.length(text) - Enum.sum(Enum.map(kept, &String.length/1))
-      line = Prompt.render!("adapter_left_out", %{labels: "#{left} characters of it"})
+      line = Nisaba.render_prompt!("adapter_left_out", %{labels: "#{left} characters of it"})
       kept |> label(of) |> List.update_at(-1, &(&1 <> "\n\n" <> line))
     end
   end
@@ -397,7 +401,7 @@ defmodule Oneiroi.Brain.Turn.Adapter do
     chunks
     |> Enum.with_index(1)
     |> Enum.map(fn {chunk, k} ->
-      Prompt.render!("adapter_part", %{part: k, parts: n}) <> "\n\n" <> chunk
+      Nisaba.render_prompt!("adapter_part", %{part: k, parts: n}) <> "\n\n" <> chunk
     end)
   end
 

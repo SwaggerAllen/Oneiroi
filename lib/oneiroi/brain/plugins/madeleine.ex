@@ -7,7 +7,7 @@ defmodule Oneiroi.Brain.Plugins.Madeleine do
 
   import Oneiroi.Brain.Plugins.Plugin, only: [section: 4]
 
-  alias Oneiroi.AgathosDaimon.Local
+  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Brain.Plugins.Pieces
   alias Oneiroi.Kumbukumbu
 
@@ -45,7 +45,7 @@ defmodule Oneiroi.Brain.Plugins.Madeleine do
   end
 
   defp madeleine_section(turn, recall) do
-    zone = Local.zone(turn.resident_id)
+    zone = AgathosDaimon.local_zone(turn.resident_id)
 
     "madeleine"
     |> section(
@@ -89,6 +89,6 @@ defmodule Oneiroi.Brain.Plugins.Madeleine do
 
   defp recall_body(b, zone),
     do:
-      "##{b.number} #{Local.day(zone, b.anchor_at)}: #{b.line}" <>
+      "##{b.number} #{AgathosDaimon.local_day(zone, b.anchor_at)}: #{b.line}" <>
         if(b.summary in [nil, ""], do: "", else: "\n#{b.summary}")
 end

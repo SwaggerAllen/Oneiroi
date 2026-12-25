@@ -38,37 +38,17 @@ defmodule Oneiroi.Gaia do
       Req.Response
     ],
     exports: [
-      Accounts,
+      # oneiroi:allow unwrapped_export the system's failure struct: the web layer matches its kind
       Error,
+      # oneiroi:allow unwrapped_export the session principal struct the web layer assigns and matches
       Principal,
-      Router,
-      Store,
-      Throttle,
-      Push,
-      Push.WebPush,
-      Push.Fake,
-      Boots,
-      Door,
-      PlatformRouter,
-      HouseSettings,
-      Households,
-      Sheet,
-      Sheets,
-      SheetRouter,
-      Coverage,
-      CoverageRouter,
-      HouseholdRouter,
-      Invites,
-      InviteRouter,
-      Signup,
-      Feedbacks,
-      FeedbackRouter,
-      {Events, []},
-      {Store, []}
+      # oneiroi:allow unwrapped_export event structs other systems subscribe to and match; their names are stored types
+      {Events, []}
     ]
 
   alias Oneiroi.Gaia.Accounts
   alias Oneiroi.Gaia.Boots
+  alias Oneiroi.Gaia.Coverage
   alias Oneiroi.Gaia.Door
   alias Oneiroi.Gaia.Feedbacks
   alias Oneiroi.Gaia.HouseDomains
@@ -77,6 +57,7 @@ defmodule Oneiroi.Gaia do
   alias Oneiroi.Gaia.Invites
   alias Oneiroi.Gaia.Push
   alias Oneiroi.Gaia.RoundRobin
+  alias Oneiroi.Gaia.Sheet
   alias Oneiroi.Gaia.Sheets
   alias Oneiroi.Gaia.Signup
   alias Oneiroi.Gaia.Workspaces
@@ -1127,4 +1108,19 @@ defmodule Oneiroi.Gaia do
   defexport(set_triage_resident(slug, note, actor),
     do: Feedbacks.set_triage_resident(slug, note, actor)
   )
+
+  @doc "The platform's boots since `at`, oldest first."
+  defexport(boots_since(at), do: Boots.since(at))
+
+  @doc "A boot's line for a notice, stamped `stamp`."
+  defexport(boot_line(boot, stamp), span: false, do: Boots.line(boot, stamp))
+
+  @doc "Whether a coverage state covers an item."
+  defexport(coverage_covered?(state, item), span: false, do: Coverage.covered?(state, item))
+
+  @doc "A sheet's demands in their order, `posted` marked."
+  defexport(sheet_ordered(demands, posted), span: false, do: Sheet.ordered(demands, posted))
+
+  @doc "A sheet item's key, from its kind and target."
+  defexport(sheet_key(kind, target), span: false, do: Sheet.key(kind, target))
 end

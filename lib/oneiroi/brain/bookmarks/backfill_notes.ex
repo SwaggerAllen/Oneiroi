@@ -24,7 +24,7 @@ defmodule Oneiroi.Brain.Bookmarks.BackfillNotes do
   alias Oneiroi.Brain.Bookmarks.NightPasses
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Nisaba.Prompt
+  alias Oneiroi.Nisaba
   alias Oneiroi.Seshat
 
   # Her own runs that are machinery, not conversation: never tagged.
@@ -55,7 +55,7 @@ defmodule Oneiroi.Brain.Bookmarks.BackfillNotes do
         covers = AgathosDaimon.domain_descriptions(resident_id)
 
         {:ok,
-         Prompt.render!("backfill_domains", %{
+         Nisaba.render_prompt!("backfill_domains", %{
            day: day,
            his: words(lists["his"], his_person, covers),
            hers: words(lists["hers"], her_person, covers),
@@ -70,13 +70,17 @@ defmodule Oneiroi.Brain.Bookmarks.BackfillNotes do
   def note(_resident_id, pass, day, n, _lists) when n > 1,
     do:
       {:ok,
-       Prompt.render!("night_pass_continue", %{pass: "backfill #{pass} pass", day: day, turn: n})}
+       Nisaba.render_prompt!("night_pass_continue", %{
+         pass: "backfill #{pass} pass",
+         day: day,
+         turn: n
+       })}
 
   def note(resident_id, "scenes", day, _n, _lists) do
     with false <- closed?(resident_id, day),
          %{} = chat <- chat(sessions(resident_id, day)) do
       {:ok,
-       Prompt.render!("backfill_scenes", %{
+       Nisaba.render_prompt!("backfill_scenes", %{
          day: day,
          session: chat.key,
          from: chat.from,
@@ -97,7 +101,7 @@ defmodule Oneiroi.Brain.Bookmarks.BackfillNotes do
 
       {names, entries} ->
         {:ok,
-         Prompt.render!("backfill_people", %{
+         Nisaba.render_prompt!("backfill_people", %{
            day: day,
            people: NightPasses.people_lines(names, rows),
            journal: NightPasses.journal_lines(entries, day),

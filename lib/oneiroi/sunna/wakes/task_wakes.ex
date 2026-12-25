@@ -41,7 +41,7 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Nisaba.Prompt
+  alias Oneiroi.Nisaba
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Sunna.Commands
@@ -430,7 +430,7 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
 
   defp text(%{"kind" => "platform", "about" => about} = w),
     do:
-      Prompt.render!("queue_task_line", %{
+      Nisaba.render_prompt!("queue_task_line", %{
         task: w["task"],
         title: title(w),
         line: about["line"],
@@ -439,7 +439,7 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
 
   defp text(%{"kind" => kind, "about" => about} = w) when kind in ["arrival", "answer"],
     do:
-      Prompt.render!("queue_task_arrival", %{
+      Nisaba.render_prompt!("queue_task_arrival", %{
         task: w["task"],
         title: title(w),
         what: arrival_words(kind, about),
@@ -448,7 +448,7 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
 
   defp text(%{"kind" => "context", "about" => about} = w),
     do:
-      Prompt.render!("queue_task_context", %{
+      Nisaba.render_prompt!("queue_task_context", %{
         task: w["task"],
         title: title(w),
         thread: about["thread"],
@@ -457,7 +457,7 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
 
   defp text(%{"about" => about} = w),
     do:
-      Prompt.render!("queue_task_post", %{
+      Nisaba.render_prompt!("queue_task_post", %{
         poster: name(w["household_id"], about["poster"]),
         task: w["task"],
         title: title(w),
