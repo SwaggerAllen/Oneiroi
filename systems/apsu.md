@@ -18,6 +18,7 @@ paths:
   - lib/oneiroi_web/client_types.ex
   - lib/mix/tasks/oneiroi.client_types.ex
   - lib/mix/tasks/oneiroi.decision.ex
+  - lib/mix/tasks/oneiroi.docs.split.ex
   - test/oneiroi_web/client_types_test.exs
   - test/oneiroi_web/routes_test.exs
   - lib/oneiroi_web/channels/resident_channel.ex
