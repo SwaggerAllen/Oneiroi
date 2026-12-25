@@ -28,7 +28,7 @@ defmodule Oneiroi.HouseholdSheetTest do
   alias Oneiroi.Seshat.Turns.SheetTurns
   alias Oneiroi.SimaQian
   alias Oneiroi.Sunna
-  alias Oneiroi.Sunna.Queues
+  alias Oneiroi.Sunna.Queue.Service
 
   @zone "Etc/UTC"
 
@@ -207,10 +207,10 @@ defmodule Oneiroi.HouseholdSheetTest do
         "content" => "Draft one."
       })
 
-    :ok = Queues.open_project(ctx.household, %{slug: "p", name: "P"}, ctx.andrew)
+    :ok = Service.open_project(ctx.household, %{slug: "p", name: "P"}, ctx.andrew)
 
     {:ok, n} =
-      Queues.open_task(
+      Service.open_task(
         ctx.household,
         %{
           project: "p",

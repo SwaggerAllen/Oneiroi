@@ -14,18 +14,18 @@ defmodule Oneiroi.Sunna.Coder.Eligibility do
   layers edited or a step moved between them, a step assigned, blocked,
   failed or cancelled, and a task reset or closed. A backlog entry
   opened (sunna#264) is asked where it is arranged, of every resident of
-  the house at once (`Oneiroi.Sunna.Queues.arrange/3`), the backlog's
+  the house at once (`Oneiroi.Sunna.Queue.Service.arrange/3`), the backlog's
   one move.
   For a move on a task, every resident whose coder holds a step on that
   task is asked: the steps a move readies are that task's, and a slot
   it frees is the coder's whose step it moved, whatever task the step
   that gets the slot is on.
 
-  Beside the task-session wake (`Oneiroi.Sunna.Work.TaskSessions`, sunna#189,
+  Beside the task-session wake (`Oneiroi.Sunna.Wakes.TaskSessions`, sunna#189,
   #190), never in place of it, and never a second run: a check claims as
   sunna#163 claims, and a task with a live run of hers refuses the
   second. Asking is a check job, at most one waiting a resident
-  (`WorkWorker.enqueue_check/1`). It hands off nothing itself.
+  (`Worker.enqueue_check/1`). It hands off nothing itself.
 
   Eventual, from the log's current end (conventions §16, apsu#39): new
   to a long-lived log, it holds no dispatch and replays nothing.
@@ -40,10 +40,10 @@ defmodule Oneiroi.Sunna.Coder.Eligibility do
 
   alias Oneiroi.Repo
   alias Oneiroi.Scope
-  alias Oneiroi.Sunna.Assignee
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.QueueStore, as: S
-  alias Oneiroi.Sunna.WorkWorker
+  alias Oneiroi.Sunna.Ports
+  alias Oneiroi.Sunna.Rules
+  alias Oneiroi.Sunna.Store.Queue, as: S
 
   # The moves on a task that can make a coder step of it eligible, or
   # free a slot of the coder whose step they move (sunna#117, #215).
@@ -118,12 +118,13 @@ defmodule Oneiroi.Sunna.Coder.Eligibility do
   defp coders(assignees) do
     for a <- assignees,
         is_binary(a),
-        {:ok, %{kind: :coder, id: id}} <- [Assignee.parse(a)],
+        {:ok, %{kind: :coder, id: id}} <- [Rules.assignee_parse(a)],
         do: id
   end
 
   defp ask(ids) do
-    Enum.each(ids, &WorkWorker.enqueue_check/1)
+    checker = Ports.impl!(:work_check)
+    Enum.each(ids, &checker.enqueue_check/1)
     :ok
   end
 end

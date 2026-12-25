@@ -6,7 +6,7 @@ defmodule Oneiroi.Sunna.ScheduleTest do
   alias Oneiroi.Actor
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Events
-  alias Oneiroi.Sunna.Schedule
+  alias Oneiroi.Sunna.Schedules.Schedule
 
   @actor Actor.platform()
   @at ~U[2026-10-26 12:00:00.000000Z]

@@ -17,7 +17,7 @@ defmodule Oneiroi.AgathosDaimon.FormationTest do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
   alias Oneiroi.Nisaba.Provider.Fake
-  alias Oneiroi.Sunna.TickWorker
+  alias Oneiroi.Sunna.Tick.Worker
 
   setup do
     witness = Fixtures.account!()
@@ -58,7 +58,7 @@ defmodule Oneiroi.AgathosDaimon.FormationTest do
     assert {:error, %{kind: :agathos_daimon_resident_guarded}} =
              AgathosDaimon.register_adapter(id, "claude-code", "brain", ctx.witness)
 
-    assert TickWorker.tick(id) == :skipped
+    assert Worker.tick(id) == :skipped
 
     # His trials run.
     assert {:ok, _result, _trace} = Brain.trial(id, "fake/model", "Who are you?", ctx.witness)
@@ -89,7 +89,7 @@ defmodule Oneiroi.AgathosDaimon.FormationTest do
     # His words reach them; nothing else wakes them.
     assert {:ok, _reply} = Brain.turn(id, main, "Good morning.", ctx.witness)
     assert {:error, %{kind: :brain_resident_guarded}} = Brain.wake(id, main, "a check-in", :chat)
-    assert TickWorker.tick(id) == :skipped
+    assert Worker.tick(id) == :skipped
 
     # Nobody but him: a turn in another's name is held.
     assert {:error, %{kind: :brain_resident_guarded}} =
@@ -117,7 +117,7 @@ defmodule Oneiroi.AgathosDaimon.FormationTest do
     :ok = AgathosDaimon.agree_contract(id, v, "yes", ctx.her)
     assert AgathosDaimon.admission(id) == :open
     assert {:ok, _token} = AgathosDaimon.register_adapter(id, "reader", "reader", ctx.witness)
-    refute TickWorker.tick(id) == :skipped
+    refute Worker.tick(id) == :skipped
   end
 
   test "a resident made any other way is open, as before", ctx do

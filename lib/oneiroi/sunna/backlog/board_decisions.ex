@@ -1,11 +1,10 @@
 defmodule Oneiroi.Sunna.Backlog.BoardDecisions do
   @moduledoc "The household aggregate's label and batch decisions (sunna#229, #232–234)."
-  alias Oneiroi.Sunna.Assignee
   alias Oneiroi.Sunna.Backlog.BatchRule
   alias Oneiroi.Sunna.Backlog.Board
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.QueueRules, as: R
+  alias Oneiroi.Sunna.Rules
 
   def migrate(s, c) do
     deletions =
@@ -53,7 +52,7 @@ defmodule Oneiroi.Sunna.Backlog.BoardDecisions do
       BatchRule.name(name) != :ok ->
         refuse(:slug, elem(BatchRule.name(name), 1))
 
-      !R.words?(a["note"], R.words()) ->
+      !Rules.words?(a["note"], Rules.words()) ->
         refuse(:note, "Supply note for #{action}")
 
       s.labels[name] ->
@@ -84,7 +83,7 @@ defmodule Oneiroi.Sunna.Backlog.BoardDecisions do
       c.action != "batch_make" and not match?(%{deleted: false}, b) ->
         refuse(:batch, "Unknown or deleted batch #{n}")
 
-      a["name"] && !R.words?(a["name"], 80) ->
+      a["name"] && !Rules.words?(a["name"], 80) ->
         refuse(:name, "Invalid batch name (limit 80 characters)")
 
       c.action == "batch_make" ->
@@ -102,7 +101,7 @@ defmodule Oneiroi.Sunna.Backlog.BoardDecisions do
   defp batch_action("batch_close", c, n), do: event(c, E.BatchClosed, number: n)
 
   defp batch_action("batch_delete", c, n) do
-    if R.words?(c.data["note"], R.words()),
+    if Rules.words?(c.data["note"], Rules.words()),
       do: event(c, E.BatchDeleted, number: n, note: c.data["note"]),
       else: refuse(:note, "Supply note for batch_delete")
   end
@@ -113,15 +112,15 @@ defmodule Oneiroi.Sunna.Backlog.BoardDecisions do
   defp authorized?(%{actor: %{kind: :witness}}), do: true
 
   defp authorized?(c) do
-    me = Assignee.of_actor(c.actor)
+    me = Rules.assignee_of_actor(c.actor)
     is_binary(me) and (me == c.owner or holder?(me, c.holders))
   end
 
   defp unknown_retirement?(action, entry), do: action == "label_retire" and is_nil(entry)
-  defp meaning?(text), do: R.words?(text, 240) and not String.contains?(text, ["\n", "\r"])
+  defp meaning?(text), do: Rules.words?(text, 240) and not String.contains?(text, ["\n", "\r"])
 
   defp holder?(me, holders),
-    do: Enum.any?(holders || [], &(&1 == me or Assignee.coder_of(&1) == me))
+    do: Enum.any?(holders || [], &(&1 == me or Rules.assignee_coder_of(&1) == me))
 
   defp assign(s, c, add, remove) do
     error =
@@ -188,8 +187,8 @@ defmodule Oneiroi.Sunna.Backlog.BoardDecisions do
   def placement(_, _), do: refuse(:entries, "Supply entries as a list")
 
   defp entry(e, batches, members, claimed) when is_map(e) do
-    n = R.get(e, :batch)
-    tasks = if n, do: R.get(e, :tasks) || [], else: [R.get(e, :task)]
+    n = Rules.get(e, :batch)
+    tasks = if n, do: Rules.get(e, :tasks) || [], else: [Rules.get(e, :task)]
 
     cond do
       n && !match?(%{deleted: false}, batches[n]) ->

@@ -2,7 +2,7 @@ defmodule Oneiroi.Sunna.TicksTest do
   @moduledoc "The schedule's local-time arithmetic, pure: no database, no clock, no settings."
   use ExUnit.Case, async: true
 
-  alias Oneiroi.Sunna.Ticks
+  alias Oneiroi.Sunna.Clock.Ticks
 
   @zone "America/New_York"
 

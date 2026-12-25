@@ -1,5 +1,11 @@
 defmodule Oneiroi.Sunna.Store do
   @moduledoc "The schedule projections and their queries, under the resident's scope."
+  # oneiroi:allow unwrapped_export projection schemas the subsystems query (from s in Store.Day) and match
+  use Boundary,
+    deps: [],
+    exports: :all
+
+  use Oneiroi.Subsystem, system: :sunna, slug: :store
   import Ecto.Query, only: [from: 2]
   import Oneiroi.Scope, only: [tenant: 0]
 
@@ -387,15 +393,16 @@ defmodule Oneiroi.Sunna.Store do
   end
 
   @spec checkins() :: [Checkin.t()]
-  def checkins, do: Repo.all(from(c in Checkin, where: ^tenant(), order_by: c.time))
+  defexport(checkins, do: Repo.all(from(c in Checkin, where: ^tenant(), order_by: c.time)))
 
   @spec firings(String.t()) :: [Firing.t()]
-  def firings(day),
+  defexport(firings(day),
     do: Repo.all(from(f in Firing, where: ^tenant(), where: f.day == ^day, order_by: f.at))
+  )
 
   @doc "Every firing on a day in [from, to], by day then time."
   @spec firings_between(String.t(), String.t()) :: [Firing.t()]
-  def firings_between(from, to),
+  defexport(firings_between(from, to),
     do:
       Repo.all(
         from(f in Firing,
@@ -404,72 +411,84 @@ defmodule Oneiroi.Sunna.Store do
           order_by: [f.day, f.at]
         )
       )
+  )
 
   @spec hour(String.t()) :: Hour.t() | nil
-  def hour(key), do: Repo.one(from(h in Hour, where: ^tenant(), where: h.hour == ^key))
+  defexport(hour(key), do: Repo.one(from(h in Hour, where: ^tenant(), where: h.hour == ^key)))
 
   @spec hours(pos_integer()) :: [Hour.t()]
-  def hours(limit),
+  defexport(hours(limit),
     do: Repo.all(from(h in Hour, where: ^tenant(), order_by: [desc: h.hour], limit: ^limit))
+  )
 
   @spec last_hour() :: Hour.t() | nil
-  def last_hour,
+  defexport(last_hour,
     do: Repo.one(from(h in Hour, where: ^tenant(), order_by: [desc: h.hour], limit: 1))
+  )
 
   @spec days(pos_integer()) :: [Day.t()]
-  def days(limit),
+  defexport(days(limit),
     do: Repo.all(from(d in Day, where: ^tenant(), order_by: [desc: d.day], limit: ^limit))
+  )
 
   @spec day(String.t()) :: Day.t() | nil
-  def day(day), do: Repo.one(from(d in Day, where: ^tenant(), where: d.day == ^day))
+  defexport(day(day), do: Repo.one(from(d in Day, where: ^tenant(), where: d.day == ^day)))
 
   @spec dates() :: [Date.t()]
-  def dates, do: Repo.all(from(d in Date, where: ^tenant(), order_by: d.on))
+  defexport(dates, do: Repo.all(from(d in Date, where: ^tenant(), order_by: d.on)))
 
   @doc "The free-time runs recorded on a day, any slot."
   @spec free_time_runs(String.t()) :: [FreeTimeRun.t()]
-  def free_time_runs(day),
+  defexport(free_time_runs(day),
     do: Repo.all(from(r in FreeTimeRun, where: ^tenant(), where: r.day == ^day, order_by: r.at))
+  )
 
   @doc "The latest free-time runs, any day, newest first (sunna#25)."
   @spec free_time_history(pos_integer()) :: [FreeTimeRun.t()]
-  def free_time_history(limit),
+  defexport(free_time_history(limit),
     do: Repo.all(from(r in FreeTimeRun, where: ^tenant(), order_by: [desc: r.at], limit: ^limit))
+  )
 
   @doc "The one-off free-time slots from `day` on, in order (sunna#45)."
   @spec free_time_once_from(String.t()) :: [FreeTimeOnce.t()]
-  def free_time_once_from(day),
+  defexport(free_time_once_from(day),
     do:
       Repo.all(
         from(o in FreeTimeOnce, where: ^tenant(), where: o.day >= ^day, order_by: [o.day, o.time])
       )
+  )
 
   @doc "The latest rounds, any day, newest first (sunna#39)."
   @spec rounds(pos_integer()) :: [Round.t()]
-  def rounds(limit),
+  defexport(rounds(limit),
     do: Repo.all(from(r in Round, where: ^tenant(), order_by: [desc: r.at], limit: ^limit))
+  )
 
   @doc "The rounds claimed since `since`, oldest first (sunna#39)."
   @spec rounds_since(DateTime.t()) :: [Round.t()]
-  def rounds_since(since),
+  defexport(rounds_since(since),
     do: Repo.all(from(r in Round, where: ^tenant(), where: r.at >= ^since, order_by: r.at))
+  )
 
   @doc "Whether a session is one a free-time run opened or resumed (sunna#44)."
   @spec free_time_session?(String.t()) :: boolean()
-  def free_time_session?(key),
+  defexport(free_time_session?(key),
     do: Repo.exists?(from(r in FreeTimeRun, where: ^tenant(), where: r.session_key == ^key))
+  )
 
   @doc "Her work line's state, or nil before it ever ran or rested."
   @spec work_line() :: WorkLine.t() | nil
-  def work_line, do: Repo.one(from(q in WorkLine, where: ^tenant(), limit: 1))
+  defexport(work_line, do: Repo.one(from(q in WorkLine, where: ^tenant(), limit: 1)))
 
   @doc "Her live work runs, oldest first (sunna#169)."
   @spec work_runs() :: [WorkRun.t()]
-  def work_runs, do: Repo.all(from(r in WorkRun, where: ^tenant(), order_by: [r.seq, r.since]))
+  defexport(work_runs,
+    do: Repo.all(from(r in WorkRun, where: ^tenant(), order_by: [r.seq, r.since]))
+  )
 
   @doc "Her open work session for a task (sunna#188), or nil."
   @spec work_session(String.t(), integer()) :: WorkSession.t() | nil
-  def work_session(space, task),
+  defexport(work_session(space, task),
     do:
       Repo.one(
         from(s in WorkSession,
@@ -478,15 +497,17 @@ defmodule Oneiroi.Sunna.Store do
           limit: 1
         )
       )
+  )
 
   @doc "Her work session by its conversation's key (sunna#188), open or released; nil when the key is no task session."
   @spec work_session_by_key(String.t()) :: WorkSession.t() | nil
-  def work_session_by_key(key),
+  defexport(work_session_by_key(key),
     do: Repo.one(from(s in WorkSession, where: ^tenant(), where: s.session_key == ^key, limit: 1))
+  )
 
   @doc "Every open work session of a task, across residents, under the caller's (platform) scope (sunna#188)."
   @spec open_work_sessions(String.t(), integer()) :: [WorkSession.t()]
-  def open_work_sessions(space, task),
+  defexport(open_work_sessions(space, task),
     do:
       Repo.all(
         from(s in WorkSession,
@@ -495,11 +516,13 @@ defmodule Oneiroi.Sunna.Store do
           order_by: [s.opened_at]
         )
       )
+  )
 
   @doc "The live runs of these residents, under the caller's scope (sunna#265): a household's count."
   @spec work_runs_of([String.t()]) :: [WorkRun.t()]
-  def work_runs_of(resident_ids),
+  defexport(work_runs_of(resident_ids),
     do: Repo.all(from(r in WorkRun, where: r.resident_id in ^resident_ids))
+  )
 
   @doc """
   Takes the household's claim lock for the rest of the caller's
@@ -507,7 +530,7 @@ defmodule Oneiroi.Sunna.Store do
   claims count the household's live runs one after the other.
   """
   @spec lock_household(String.t()) :: :ok
-  def lock_household(household_id) do
+  defexport lock_household(household_id) do
     _ =
       Repo.query!("SELECT pg_advisory_xact_lock($1)", [
         :erlang.phash2({:sunna_work_household, household_id}, 2_147_483_647)
@@ -522,7 +545,7 @@ defmodule Oneiroi.Sunna.Store do
   place or one worktree.
   """
   @spec lock_coder_runs(String.t()) :: :ok
-  def lock_coder_runs(resident_id) do
+  defexport lock_coder_runs(resident_id) do
     _ =
       Repo.query!("SELECT pg_advisory_xact_lock($1)", [
         :erlang.phash2({:sunna_coder_runs, resident_id}, 2_147_483_647)
@@ -533,12 +556,13 @@ defmodule Oneiroi.Sunna.Store do
 
   @doc "Her runs of each activity since it last moved (sunna#101), by activity id."
   @spec work_activity_runs() :: %{String.t() => non_neg_integer()}
-  def work_activity_runs,
+  defexport(work_activity_runs,
     do: Map.new(Repo.all(from(r in WorkActivityRuns, where: ^tenant(), select: {r.act, r.runs})))
+  )
 
   @doc "The platform's failures of each activity's runs that never reached her (sunna#172), with the last one's words, by activity id; only those with one."
   @spec work_activity_failures() :: %{String.t() => {pos_integer(), String.t() | nil}}
-  def work_activity_failures,
+  defexport(work_activity_failures,
     do:
       Map.new(
         Repo.all(
@@ -549,10 +573,11 @@ defmodule Oneiroi.Sunna.Store do
           )
         )
       )
+  )
 
   @doc "The conversations of free-time runs since `since` with no closing turn recorded (sunna#96)."
   @spec free_time_unclosed(DateTime.t()) :: [{String.t(), DateTime.t()}]
-  def free_time_unclosed(since),
+  defexport(free_time_unclosed(since),
     do:
       Repo.all(
         from(r in FreeTimeRun,
@@ -563,13 +588,14 @@ defmodule Oneiroi.Sunna.Store do
           select: {r.session_key, r.at}
         )
       )
+  )
 
   @spec settings() :: Settings.t() | nil
-  def settings, do: Repo.one(from(s in Settings, where: ^tenant(), limit: 1))
+  defexport(settings, do: Repo.one(from(s in Settings, where: ^tenant(), limit: 1)))
 
   @doc "Every resident with something scheduled, for the tick: a cross-tenant read under the platform scope, named in the system doc."
   @spec scheduled_residents() :: [String.t()]
-  def scheduled_residents do
+  defexport scheduled_residents do
     checkins = from(c in Checkin, where: ^tenant(), select: c.resident_id)
 
     free =
@@ -579,11 +605,12 @@ defmodule Oneiroi.Sunna.Store do
   end
 
   @doc "A house prompt's words, by the house check-in's key (sunna#65)."
-  def house_prompt(key),
+  defexport(house_prompt(key),
     do: Repo.one(from(p in HousePrompt, where: ^tenant(), where: p.key == ^key, select: p.prompt))
+  )
 
   @doc "Every house prompt set, as {key, words}."
-  def house_prompts,
+  defexport(house_prompts,
     do:
       Repo.all(
         from(p in HousePrompt,
@@ -592,13 +619,15 @@ defmodule Oneiroi.Sunna.Store do
           select: {p.key, p.prompt}
         )
       )
+  )
 
   @doc "A house check-in's parts for her, by its key (sunna#68), or nil."
-  def house_parts(key),
+  defexport(house_parts(key),
     do: Repo.one(from(p in HousePrompt, where: ^tenant(), where: p.key == ^key, select: p.parts))
+  )
 
   @doc "Every house check-in's parts for her, as {key, parts}."
-  def house_parts_all,
+  defexport(house_parts_all,
     do:
       Repo.all(
         from(p in HousePrompt,
@@ -607,4 +636,5 @@ defmodule Oneiroi.Sunna.Store do
           select: {p.key, p.parts}
         )
       )
+  )
 end

@@ -10,10 +10,9 @@ defmodule Oneiroi.Sunna.QueueAsBuiltTest do
   use ExUnit.Case, async: true
 
   alias Oneiroi.Actor
+  alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.QueueCommands, as: C
-  alias Oneiroi.Sunna.QueueTask
-
+  alias Oneiroi.Sunna.Queue.Task, as: QueueTask
   @h "household"
   @at ~U[2026-12-05 12:00:00.000000Z]
   @pr "github:pr/501"

@@ -2,7 +2,7 @@ defmodule Oneiroi.Sunna.AssigneeTest do
   @moduledoc "The queue's assignee, read and written as the string it is stored and sent as."
   use ExUnit.Case, async: true
 
-  alias Oneiroi.Sunna.Assignee
+  alias Oneiroi.Sunna.Rules.Assignee
 
   @id "7b0b3c1e-8d0a-4c55-9a43-0f6d1d2d6a10"
 

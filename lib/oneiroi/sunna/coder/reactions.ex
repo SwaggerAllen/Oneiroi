@@ -32,7 +32,7 @@ defmodule Oneiroi.Sunna.Coder.Reactions do
   alias Oneiroi.Kumbukumbu.Events.SessionResumed
   alias Oneiroi.Kumbukumbu.Events.TurnClosed
   alias Oneiroi.Sunna.Coder.Coders
-  alias Oneiroi.Sunna.CoderWorker
+  alias Oneiroi.Sunna.Coder.Worker
 
   @impl Commanded.Event.Handler
   def init(config) do
@@ -49,7 +49,7 @@ defmodule Oneiroi.Sunna.Coder.Reactions do
   def handle(%SessionEnded{} = e, _metadata) do
     _ =
       Jobs.enqueue(
-        CoderWorker,
+        Worker,
         %{
           "trigger" => "session_ended",
           "resident_id" => e.resident_id,

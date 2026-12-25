@@ -1,7 +1,7 @@
 defmodule Oneiroi.Sunna.Queue.Task.Binding do
   @moduledoc """
   A step's binding to her primary coder's conversation, a part of a
-  task's aggregate (`Oneiroi.Sunna.QueueTask`, sunna#219). One binding at
+  task's aggregate (`Oneiroi.Sunna.Queue.Task`, sunna#219). One binding at
   a time, its session key, runtime and state, `live`, `ended` or
   `pending`, changed only by transitions recorded on the
   step's own stream: a handoff binds it (`StepBound`, decided with the
@@ -23,8 +23,8 @@ defmodule Oneiroi.Sunna.Queue.Task.Binding do
 
   import Oneiroi.Sunna.Queue.Task.Acts, only: [activity: 3, put_act: 3]
 
+  alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.QueueCommands, as: C
 
   @doc "The commands this part decides."
   @spec handles() :: [module()]

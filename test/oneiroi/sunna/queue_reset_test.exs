@@ -16,9 +16,9 @@ defmodule Oneiroi.Sunna.QueueResetTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Sunna
-  alias Oneiroi.Sunna.QuestionWorker
-  alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.Queues
+  alias Oneiroi.Sunna.Questions.QuestionWorker
+  alias Oneiroi.Sunna.Queue.Reads
+  alias Oneiroi.Sunna.Queue.Service
 
   setup do
     witness = Fixtures.account!()
@@ -36,7 +36,7 @@ defmodule Oneiroi.Sunna.QueueResetTest do
       )
 
     andrew = Actor.new(:witness, witness.id)
-    :ok = Queues.open_project(witness.id, %{slug: "q", name: "Q"}, andrew)
+    :ok = Service.open_project(witness.id, %{slug: "q", name: "Q"}, andrew)
 
     ctx = %{
       h: witness.id,
@@ -47,7 +47,7 @@ defmodule Oneiroi.Sunna.QueueResetTest do
       cc_lily: "coder:#{lily.id}"
     }
 
-    :ok = Queues.define_template(ctx.h, "flow", %{title: "Flow", layers: layers(false)}, andrew)
+    :ok = Service.define_template(ctx.h, "flow", %{title: "Flow", layers: layers(false)}, andrew)
     ctx
   end
 
@@ -66,7 +66,7 @@ defmodule Oneiroi.Sunna.QueueResetTest do
 
   defp open(ctx) do
     {:ok, t} =
-      Queues.open_task(
+      Service.open_task(
         ctx.h,
         %{
           project: "q",
@@ -82,7 +82,7 @@ defmodule Oneiroi.Sunna.QueueResetTest do
     t
   end
 
-  defp page(ctx, t), do: QueueReads.task(ctx.h, t)
+  defp page(ctx, t), do: Reads.task(ctx.h, t)
   defp acts(ctx, t), do: page(ctx, t).layers |> List.flatten()
   defp act(ctx, t, name), do: Enum.find(acts(ctx, t), &(&1.name == name))
 
@@ -94,7 +94,7 @@ defmodule Oneiroi.Sunna.QueueResetTest do
     before = Enum.map(acts(ctx, t), & &1.act_id)
 
     :ok =
-      Queues.define_template(ctx.h, "flow", %{title: "Flow", layers: layers(true)}, ctx.andrew)
+      Service.define_template(ctx.h, "flow", %{title: "Flow", layers: layers(true)}, ctx.andrew)
 
     :ok = Sunna.queue_reset_template(ctx.h, t, nil, nil, ctx.andrew)
 
@@ -141,7 +141,7 @@ defmodule Oneiroi.Sunna.QueueResetTest do
              Sunna.queue_reset_documents(ctx.h, t, nil, ctx.lily)
 
     {:ok, bare} =
-      Queues.open_task(
+      Service.open_task(
         ctx.h,
         %{
           project: "q",
@@ -234,7 +234,7 @@ defmodule Oneiroi.Sunna.QueueResetTest do
     end
 
     :ok =
-      Queues.define_template(ctx.h, "flow", %{title: "Flow", layers: layers(true)}, ctx.andrew)
+      Service.define_template(ctx.h, "flow", %{title: "Flow", layers: layers(true)}, ctx.andrew)
 
     :ok = Sunna.queue_reset_template(ctx.h, t, nil, nil, ctx.andrew)
     assert length(page(ctx, t).resets) == 2
@@ -245,7 +245,7 @@ defmodule Oneiroi.Sunna.QueueResetTest do
 
   defp bare(ctx) do
     {:ok, bare} =
-      Queues.open_task(
+      Service.open_task(
         ctx.h,
         %{
           project: "q",
@@ -264,7 +264,7 @@ defmodule Oneiroi.Sunna.QueueResetTest do
   test "a task opened from no template is reset onto a named one, which becomes its template, its roles resolved from its owner",
        ctx do
     :ok =
-      Queues.define_template(ctx.h, "flow", %{title: "Flow", layers: layers(true)}, ctx.andrew)
+      Service.define_template(ctx.h, "flow", %{title: "Flow", layers: layers(true)}, ctx.andrew)
 
     t = bare(ctx)
     assert page(ctx, t).task.template == nil
@@ -297,7 +297,7 @@ defmodule Oneiroi.Sunna.QueueResetTest do
 
   test "a task is reset onto a different template, which replaces its own", ctx do
     :ok =
-      Queues.define_template(
+      Service.define_template(
         ctx.h,
         "other",
         %{
@@ -351,7 +351,12 @@ defmodule Oneiroi.Sunna.QueueResetTest do
 
   test "onto a named template, a started task is still refused, and a non-witness too", ctx do
     :ok =
-      Queues.define_template(ctx.h, "flow2", %{title: "Flow 2", layers: layers(true)}, ctx.andrew)
+      Service.define_template(
+        ctx.h,
+        "flow2",
+        %{title: "Flow 2", layers: layers(true)},
+        ctx.andrew
+      )
 
     t = open(ctx)
 

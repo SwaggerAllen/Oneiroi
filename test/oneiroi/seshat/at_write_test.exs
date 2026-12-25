@@ -29,7 +29,7 @@ defmodule Oneiroi.Seshat.AtWriteTest do
   alias Oneiroi.Seshat.Tables
   alias Oneiroi.SimaQian
   alias Oneiroi.Sunna
-  alias Oneiroi.Sunna.Queues
+  alias Oneiroi.Sunna.Queue.Service
 
   setup do
     witness = Fixtures.account!()
@@ -242,17 +242,17 @@ defmodule Oneiroi.Seshat.AtWriteTest do
 
   test "the migration respells a house's legacy pull request artifacts to the full form, one queue event a task (sunna#212, seshat#150)",
        %{andrew: andrew, household: h, wren: w} do
-    :ok = Queues.open_project(h, %{slug: "q", name: "Q"}, andrew)
+    :ok = Service.open_project(h, %{slug: "q", name: "Q"}, andrew)
 
     layers = [
       [%{name: "Build it", type: "implement", role: "builder", artifact: "pr"}],
       [%{name: "Release", type: "release", role: "witness", artifact: "pr", destination: "main"}]
     ]
 
-    :ok = Queues.define_template(h, "flow", %{title: "Flow", layers: layers}, andrew)
+    :ok = Service.define_template(h, "flow", %{title: "Flow", layers: layers}, andrew)
 
     {:ok, t} =
-      Queues.open_task(
+      Service.open_task(
         h,
         %{
           project: "q",

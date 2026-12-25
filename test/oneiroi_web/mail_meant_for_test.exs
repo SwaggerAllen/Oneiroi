@@ -21,8 +21,8 @@ defmodule OneiroiWeb.MailMeantForTest do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Events.Memory.HouseLetterSent
   alias Oneiroi.Sunna.Commands
+  alias Oneiroi.Sunna.Commands.WorkRouter
   alias Oneiroi.Sunna.Work.Title
-  alias Oneiroi.Sunna.WorkRouter
 
   @fixture "client/src/next/inbox/meantFor.fixture.json"
            |> File.read!()

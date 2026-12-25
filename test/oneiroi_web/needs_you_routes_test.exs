@@ -15,7 +15,7 @@ defmodule OneiroiWeb.NeedsYouRoutesTest do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
   alias Oneiroi.Sunna.Commands
-  alias Oneiroi.Sunna.WorkRouter
+  alias Oneiroi.Sunna.Commands.WorkRouter
   alias Oneiroi.Xenia
 
   setup do

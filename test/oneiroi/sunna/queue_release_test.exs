@@ -14,12 +14,12 @@ defmodule Oneiroi.Sunna.QueueReleaseTest do
   alias Oneiroi.Apsu
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
+  alias Oneiroi.Sunna.Commands.Queue.ClearTaskWait
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
+  alias Oneiroi.Sunna.Queue.Reads
   alias Oneiroi.Sunna.Queue.Release, as: QueueRelease
-  alias Oneiroi.Sunna.QueueCommands.ClearTaskWait
-  alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.Queues
+  alias Oneiroi.Sunna.Queue.Service
 
   defp read(stream) do
     {:ok, events} = Oneiroi.EventStore.read_stream_forward(stream, 0, 10_000)
@@ -69,11 +69,11 @@ defmodule Oneiroi.Sunna.QueueReleaseTest do
       scarlett = Fixtures.resident!(witness)
       h = witness.id
       l = Actor.new(:resident, lily.id)
-      :ok = Queues.open_project(h, %{slug: "q", name: "Q"}, l)
+      :ok = Service.open_project(h, %{slug: "q", name: "Q"}, l)
 
       open = fn slug ->
         {:ok, n} =
-          Queues.open_task(
+          Service.open_task(
             h,
             %{
               project: "q",
@@ -102,11 +102,11 @@ defmodule Oneiroi.Sunna.QueueReleaseTest do
     end
 
     defp act(h, n, id),
-      do: QueueReads.task(h, n).layers |> List.flatten() |> Enum.find(&(&1.act_id == id))
+      do: Reads.task(h, n).layers |> List.flatten() |> Enum.find(&(&1.act_id == id))
 
     defp finish_all(ctx, n) do
-      :ok = Queues.finish(ctx.h, n, "#{n}.1", %{}, ctx.l)
-      :ok = Queues.finish(ctx.h, n, "#{n}.2", %{}, ctx.l)
+      :ok = Service.finish(ctx.h, n, "#{n}.1", %{}, ctx.l)
+      :ok = Service.finish(ctx.h, n, "#{n}.2", %{}, ctx.l)
     end
 
     defp cleared(ctx, n),
@@ -115,7 +115,7 @@ defmodule Oneiroi.Sunna.QueueReleaseTest do
     # Offered: scheduled, or ready in a closed entry (sunna#265), never
     # held back by a wait (sunna#144).
     defp offered?(ctx, n) do
-      w = QueueReads.waiting_on(ctx.h, ctx.a_lily)
+      w = Reads.waiting_on(ctx.h, ctx.a_lily)
       Enum.any?(w.ready ++ w.not_scheduled, &(&1.task == n))
     end
 
@@ -123,52 +123,52 @@ defmodule Oneiroi.Sunna.QueueReleaseTest do
       [a, b] = Enum.map(~w(a b), ctx.open)
 
       assert {:error, %{kind: :sunna_queue_not_yours, site: :sunna_queue_wait_not_yours}} =
-               Queues.set_task_wait(ctx.h, b, a, "after a", ctx.s)
+               Service.set_task_wait(ctx.h, b, a, "after a", ctx.s)
 
-      :ok = Queues.set_task_wait(ctx.h, b, a, "after a", ctx.w)
+      :ok = Service.set_task_wait(ctx.h, b, a, "after a", ctx.w)
 
-      assert [%{number: ^a, reason: "after a"}] = QueueReads.task(ctx.h, b).waits_on
-      assert [%{number: ^b, reason: "after a"}] = QueueReads.task(ctx.h, a).waiting_tasks
+      assert [%{number: ^a, reason: "after a"}] = Reads.task(ctx.h, b).waits_on
+      assert [%{number: ^b, reason: "after a"}] = Reads.task(ctx.h, a).waiting_tasks
 
       assert {:error, %{kind: :sunna_queue_not_yours}} =
-               Queues.clear_task_wait(ctx.h, b, a, "mine?", ctx.s)
+               Service.clear_task_wait(ctx.h, b, a, "mine?", ctx.s)
 
-      :ok = Queues.clear_task_wait(ctx.h, b, a, "not after all", ctx.l)
-      assert QueueReads.task(ctx.h, b).waits_on == []
+      :ok = Service.clear_task_wait(ctx.h, b, a, "not after all", ctx.l)
+      assert Reads.task(ctx.h, b).waits_on == []
       assert [%E.TaskWaitCleared{how: "removed", note: "not after all"}] = cleared(ctx, b)
 
       assert {:error, %{kind: :sunna_queue_not_waiting}} =
-               Queues.clear_task_wait(ctx.h, b, a, "again", ctx.l)
+               Service.clear_task_wait(ctx.h, b, a, "again", ctx.l)
     end
 
     test "a missing task, the task itself and a loop are refused, each by its check", ctx do
       [a, b, c] = Enum.map(~w(a b c), ctx.open)
-      :ok = Queues.set_task_wait(ctx.h, b, a, "after a", ctx.l)
-      :ok = Queues.set_task_wait(ctx.h, c, b, "after b", ctx.l)
+      :ok = Service.set_task_wait(ctx.h, b, a, "after a", ctx.l)
+      :ok = Service.set_task_wait(ctx.h, c, b, "after b", ctx.l)
 
       assert {:error, %{kind: :sunna_queue_wait_refused, site: :sunna_queue_wait_cycle} = e} =
-               Queues.set_task_wait(ctx.h, a, c, "after c", ctx.l)
+               Service.set_task_wait(ctx.h, a, c, "after c", ctx.l)
 
       assert e.details[:shown] == %{task: a, on: c}
 
       assert {:error, %{site: :sunna_queue_wait_self}} =
-               Queues.set_task_wait(ctx.h, a, a, "after itself", ctx.l)
+               Service.set_task_wait(ctx.h, a, a, "after itself", ctx.l)
 
       assert {:error, %{site: :sunna_queue_wait_missing}} =
-               Queues.set_task_wait(ctx.h, a, 99, "after none", ctx.l)
+               Service.set_task_wait(ctx.h, a, 99, "after none", ctx.l)
     end
 
     test "a completion clears every task waiting on it, each on its own stream", ctx do
       [a, b, c] = Enum.map(~w(a b c), ctx.open)
-      :ok = Queues.set_task_wait(ctx.h, b, a, "after a", ctx.l)
-      :ok = Queues.set_task_wait(ctx.h, c, a, "after a", ctx.l)
+      :ok = Service.set_task_wait(ctx.h, b, a, "after a", ctx.l)
+      :ok = Service.set_task_wait(ctx.h, c, a, "after a", ctx.l)
       refute offered?(ctx, b) or offered?(ctx, c)
 
       finish_all(ctx, a)
 
       # Read at once: the move returns once the clearings are folded.
       for n <- [b, c] do
-        assert QueueReads.task(ctx.h, n).waits_on == []
+        assert Reads.task(ctx.h, n).waits_on == []
         assert offered?(ctx, n)
 
         assert [%E.TaskWaitCleared{how: "done", note: note, actor: actor}] = cleared(ctx, n)
@@ -180,18 +180,18 @@ defmodule Oneiroi.Sunna.QueueReleaseTest do
     test "a drop clears, saying it was dropped; a wait on a task already closed clears at once",
          ctx do
       [a, b, c, d] = Enum.map(~w(a b c d), ctx.open)
-      :ok = Queues.set_task_wait(ctx.h, b, a, "after a", ctx.l)
-      :ok = Queues.drop(ctx.h, a, "not needed", ctx.l)
+      :ok = Service.set_task_wait(ctx.h, b, a, "after a", ctx.l)
+      :ok = Service.drop(ctx.h, a, "not needed", ctx.l)
 
       assert [%E.TaskWaitCleared{how: "dropped", note: note}] = cleared(ctx, b)
       assert note == "Task ##{a} was dropped, so task ##{b} no longer waits on it."
 
       finish_all(ctx, c)
-      :ok = Queues.set_task_wait(ctx.h, d, c, "after c", ctx.l)
-      assert QueueReads.task(ctx.h, d).waits_on == []
+      :ok = Service.set_task_wait(ctx.h, d, c, "after c", ctx.l)
+      assert Reads.task(ctx.h, d).waits_on == []
 
-      :ok = Queues.set_task_wait(ctx.h, d, a, "after a", ctx.l)
-      assert QueueReads.task(ctx.h, d).waits_on == []
+      :ok = Service.set_task_wait(ctx.h, d, a, "after a", ctx.l)
+      assert Reads.task(ctx.h, d).waits_on == []
 
       assert Enum.map(cleared(ctx, d), &{&1.on, &1.how}) == [{c, "done"}, {a, "dropped"}]
     end
@@ -201,7 +201,7 @@ defmodule Oneiroi.Sunna.QueueReleaseTest do
     test "a task reaching its release clears what waits on it; a wait set after clears at once",
          ctx do
       {:ok, a} =
-        Queues.open_task(
+        Service.open_task(
           ctx.h,
           %{
             project: "q",
@@ -225,46 +225,46 @@ defmodule Oneiroi.Sunna.QueueReleaseTest do
         )
 
       [b, c] = Enum.map(~w(b c), ctx.open)
-      :ok = Queues.set_task_wait(ctx.h, b, a, "after a", ctx.l)
+      :ok = Service.set_task_wait(ctx.h, b, a, "after a", ctx.l)
       refute offered?(ctx, b)
 
-      :ok = Queues.finish(ctx.h, a, "#{a}.1", %{}, ctx.l)
+      :ok = Service.finish(ctx.h, a, "#{a}.1", %{}, ctx.l)
       assert %{status: "active"} = act(ctx.h, a, "#{a}.2")
 
-      assert QueueReads.task(ctx.h, b).waits_on == []
+      assert Reads.task(ctx.h, b).waits_on == []
       assert offered?(ctx, b)
       assert [%E.TaskWaitCleared{how: "release", note: note}] = cleared(ctx, b)
       assert note == "Task ##{a} has reached its release, so task ##{b} no longer waits on it."
 
-      :ok = Queues.set_task_wait(ctx.h, c, a, "after a", ctx.l)
-      assert QueueReads.task(ctx.h, c).waits_on == []
+      :ok = Service.set_task_wait(ctx.h, c, a, "after a", ctx.l)
+      assert Reads.task(ctx.h, c).waits_on == []
       assert [%E.TaskWaitCleared{how: "release"}] = cleared(ctx, c)
     end
 
     test "with two waits a task waits until both clear", ctx do
       [a, b, c] = Enum.map(~w(a b c), ctx.open)
-      :ok = Queues.set_task_wait(ctx.h, c, a, "after a", ctx.l)
-      :ok = Queues.set_task_wait(ctx.h, c, b, "after b", ctx.l)
+      :ok = Service.set_task_wait(ctx.h, c, a, "after a", ctx.l)
+      :ok = Service.set_task_wait(ctx.h, c, b, "after b", ctx.l)
 
       finish_all(ctx, a)
-      assert [%{number: ^b}] = QueueReads.task(ctx.h, c).waits_on
+      assert [%{number: ^b}] = Reads.task(ctx.h, c).waits_on
       refute offered?(ctx, c)
 
-      :ok = Queues.drop(ctx.h, b, "not needed", ctx.l)
-      assert QueueReads.task(ctx.h, c).waits_on == []
+      :ok = Service.drop(ctx.h, b, "not needed", ctx.l)
+      assert Reads.task(ctx.h, c).waits_on == []
       assert offered?(ctx, c)
     end
 
     test "a task reopened is waited on again, and its next completion clears", ctx do
       [a, b] = Enum.map(~w(a b), ctx.open)
       finish_all(ctx, a)
-      :ok = Queues.reopen(ctx.h, a, "#{a}.2", "one more pass", ctx.l)
+      :ok = Service.reopen(ctx.h, a, "#{a}.2", "one more pass", ctx.l)
 
-      :ok = Queues.set_task_wait(ctx.h, b, a, "after a again", ctx.l)
-      assert [%{number: ^a}] = QueueReads.task(ctx.h, b).waits_on
+      :ok = Service.set_task_wait(ctx.h, b, a, "after a again", ctx.l)
+      assert [%{number: ^a}] = Reads.task(ctx.h, b).waits_on
 
-      :ok = Queues.finish(ctx.h, a, "#{a}.2", %{}, ctx.l)
-      assert QueueReads.task(ctx.h, b).waits_on == []
+      :ok = Service.finish(ctx.h, a, "#{a}.2", %{}, ctx.l)
+      assert Reads.task(ctx.h, b).waits_on == []
     end
 
     # sunna#127: two waits set at once that close a loop are checked in
@@ -276,7 +276,7 @@ defmodule Oneiroi.Sunna.QueueReleaseTest do
         results =
           [{a, b}, {b, a}]
           |> Enum.map(fn {from, on} ->
-            Task.async(fn -> Queues.set_task_wait(ctx.h, from, on, "loop", ctx.l) end)
+            Task.async(fn -> Service.set_task_wait(ctx.h, from, on, "loop", ctx.l) end)
           end)
           |> Task.await_many(30_000)
 
@@ -294,12 +294,12 @@ defmodule Oneiroi.Sunna.QueueReleaseTest do
       [a, b] = Enum.map(~w(a b), ctx.open)
 
       assert {:error, %{kind: :sunna_queue_activity_wait_retired} = e} =
-               Queues.block(ctx.h, b, "#{b}.1", "after a", a, ctx.l)
+               Service.block(ctx.h, b, "#{b}.1", "after a", a, ctx.l)
 
       assert e.details[:shown] == %{waits_on: a}
       assert act(ctx.h, b, "#{b}.1").status == "pending"
 
-      :ok = Queues.block(ctx.h, b, "#{b}.2", "a word", nil, ctx.l)
+      :ok = Service.block(ctx.h, b, "#{b}.2", "a word", nil, ctx.l)
       assert act(ctx.h, b, "#{b}.2").status == "blocked"
 
       # A block as recorded before the cutover, appended as it was written.

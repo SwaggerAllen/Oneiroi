@@ -17,9 +17,9 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Commands
+  alias Oneiroi.Sunna.Commands.WorkRouter
   alias Oneiroi.Sunna.Work.Loop
-  alias Oneiroi.Sunna.WorkRouter
-  alias Oneiroi.Sunna.WorkWorker
+  alias Oneiroi.Sunna.Work.Worker
 
   setup do
     witness = Fixtures.account!()
@@ -81,7 +81,7 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
   defp jobs(id) do
     Oneiroi.Scope.platform(fn ->
       Oneiroi.Repo.all(
-        from(j in Oban.Job, where: j.worker == "Oneiroi.Sunna.WorkWorker", select: j.args)
+        from(j in Oban.Job, where: j.worker == "Oneiroi.Sunna.Work.Worker", select: j.args)
       )
     end)
     |> Enum.filter(&(&1["resident_id"] == id))
@@ -89,7 +89,7 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
 
   defp clear_jobs do
     Oneiroi.Scope.platform(fn ->
-      Oneiroi.Repo.delete_all(from(j in Oban.Job, where: j.worker == "Oneiroi.Sunna.WorkWorker"))
+      Oneiroi.Repo.delete_all(from(j in Oban.Job, where: j.worker == "Oneiroi.Sunna.Work.Worker"))
     end)
   end
 
@@ -438,7 +438,7 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
     [%{"session_key" => key} = args] = jobs(ctx.id)
 
     assert_raise Ecto.Query.CastError, fn ->
-      WorkWorker.run(Map.put(args, "household", "not a household"))
+      Worker.run(Map.put(args, "household", "not a household"))
     end
 
     assert %{running_act: nil, activity_runs: [%{act: ^act, runs: 0}]} = Sunna.work_line(ctx.id)
@@ -586,7 +586,7 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
       Oneiroi.Repo.update_all(
         from(j in Oban.Job,
           where:
-            j.worker == "Oneiroi.Sunna.WorkWorker" and
+            j.worker == "Oneiroi.Sunna.Work.Worker" and
               fragment("? ->> 'session_key' = ?", j.args, ^key)
         ),
         set: [state: "executing", attempted_at: at]

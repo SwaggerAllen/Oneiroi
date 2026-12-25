@@ -13,6 +13,7 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
   use Oneiroi.DataCase, async: true
 
   import Ecto.Query, only: [from: 2]
+  alias Oneiroi.Sunna.Commands.WorkRouter
   alias Oneiroi.Sunna.Wakes.TaskWakes
 
   alias Oneiroi.Actor
@@ -32,7 +33,7 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
   alias Oneiroi.Sunna.Work.Loop
   alias Oneiroi.Sunna.Work.QueueGuidance
   alias Oneiroi.Sunna.Work.WaitingAnswers
-  alias Oneiroi.Sunna.WorkWorker
+  alias Oneiroi.Sunna.Work.Worker
 
   defmodule Port do
     @moduledoc false
@@ -199,7 +200,7 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
       Repo.all(
         from(j in Oban.Job,
           where:
-            j.worker == "Oneiroi.Sunna.WorkWorker" and
+            j.worker == "Oneiroi.Sunna.Work.Worker" and
               fragment("? @> ?", j.args, ^%{"session_key" => key}),
           order_by: j.id,
           select: %{id: j.id, state: j.state, at: j.scheduled_at, args: j.args}
@@ -217,7 +218,7 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
   # Runs a job as Oban runs it; a snooze puts the same job off.
   defp run!(%{id: id, args: args}) do
     set_job(id, state: "executing", attempted_at: Clock.now())
-    result = WorkWorker.run(Map.delete(args, "trace_id"))
+    result = Worker.run(Map.delete(args, "trace_id"))
 
     case result do
       {:snooze, seconds} ->
@@ -475,7 +476,7 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
     # The run cut off (sunna#100), its activity still hers: the next run
     # of it is told where the cut-off one was.
     {:ok, _} =
-      Sunna.WorkRouter.dispatch_sited(%Sunna.Commands.EndActivityRun{
+      WorkRouter.dispatch_sited(%Sunna.Commands.EndActivityRun{
         actor: Actor.platform(),
         at: Clock.now(),
         id: ctx.id,
@@ -686,7 +687,7 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
     # The run ends with it unread (cut off, sunna#100, so the activity is
     # still hers and her next run is of the same task).
     {:ok, _} =
-      Sunna.WorkRouter.dispatch_sited(%Sunna.Commands.EndActivityRun{
+      WorkRouter.dispatch_sited(%Sunna.Commands.EndActivityRun{
         actor: Actor.platform(),
         at: Clock.now(),
         id: ctx.id,

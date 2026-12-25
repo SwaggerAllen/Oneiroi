@@ -1,0 +1,189 @@
+defmodule Oneiroi.Sunna.Rules do
+  @moduledoc """
+  Pure decisions on the queue's and the work line's shapes (systems/sunna/rules.md): no store, no clock, no effects.
+  """
+  use Boundary,
+    deps: [
+      Oneiroi.Sunna.Error
+    ],
+    exports: [
+      # oneiroi:allow unwrapped_export a struct the subsystems match (%Assignee{kind: :coder}); no function is a pattern
+      Assignee
+    ]
+
+  use Oneiroi.Subsystem, system: :sunna, slug: :rules
+
+  alias Oneiroi.Sunna.Rules.Assignee
+  alias Oneiroi.Sunna.Rules.Errors
+  alias Oneiroi.Sunna.Rules.Graph
+  alias Oneiroi.Sunna.Rules.QueueRules
+  alias Oneiroi.Sunna.Rules.Slots
+  alias Oneiroi.Sunna.Rules.WorkDecision
+
+  @doc false
+  # The kinds this subsystem builds, gathered by `Oneiroi.Sunna.errors/0` (apsu#93).
+  def errors, do: Errors.all()
+  # ---- the facade (apsu#93): what the other subsystems and the system call ----
+
+  @doc "See `Assignee.coder/1`."
+  defexport(assignee_coder(id), span: false, do: Assignee.coder(id))
+
+  @doc "See `Assignee.coder_of/1`."
+  defexport(assignee_coder_of(string), span: false, do: Assignee.coder_of(string))
+
+  @doc "See `Assignee.member?/1`."
+  defexport(assignee_member?(string), span: false, do: Assignee.member?(string))
+
+  @doc "See `Assignee.of_actor/1`."
+  defexport(assignee_of_actor(actor), span: false, do: Assignee.of_actor(actor))
+
+  @doc "See `Assignee.parse/1`."
+  defexport(assignee_parse(other), span: false, do: Assignee.parse(other))
+
+  @doc "See `Assignee.print/1`."
+  defexport(assignee_print(assignee), span: false, do: Assignee.print(assignee))
+
+  @doc "See `Assignee.resident/1`."
+  defexport(assignee_resident(id), span: false, do: Assignee.resident(id))
+
+  @doc "See `Assignee.resident_id/1`."
+  defexport(assignee_resident_id(string), span: false, do: Assignee.resident_id(string))
+
+  @doc "See `Assignee.unknown/0`."
+  defexport(assignee_unknown(), span: false, do: Assignee.unknown())
+
+  @doc "See `Assignee.unknown?/1`."
+  defexport(assignee_unknown?(string), span: false, do: Assignee.unknown?(string))
+
+  @doc "See `Assignee.valid?/1`."
+  defexport(assignee_valid?(string), span: false, do: Assignee.valid?(string))
+
+  @doc "See `Graph.block_verdict/4`."
+  defexport(graph_block_verdict(known, waits, blocked_task, target),
+    span: false,
+    do: Graph.block_verdict(known, waits, blocked_task, target)
+  )
+
+  @doc "See `Graph.complete?/2`."
+  defexport(graph_complete?(task, acts), span: false, do: Graph.complete?(task, acts))
+
+  @doc "See `Graph.gated_types/0`."
+  defexport(graph_gated_types(), span: false, do: Graph.gated_types())
+
+  @doc "See `Graph.guarded_types/0`."
+  defexport(graph_guarded_types(), span: false, do: Graph.guarded_types())
+
+  @doc "See `Graph.layer_of/2`."
+  defexport(graph_layer_of(task, id), span: false, do: Graph.layer_of(task, id))
+
+  @doc "See `Graph.open_layer/2`."
+  defexport(graph_open_layer(task, acts), span: false, do: Graph.open_layer(task, acts))
+
+  @doc "See `Graph.view/3`."
+  defexport(graph_view(act, task, acts), span: false, do: Graph.view(act, task, acts))
+
+  @doc "See `Graph.wait_cleared_words/3`."
+  defexport(graph_wait_cleared_words(on, task, removed),
+    span: false,
+    do: Graph.wait_cleared_words(on, task, removed)
+  )
+
+  @doc "See `QueueRules.blank_nil/1`."
+  defexport(blank_nil(v), span: false, do: QueueRules.blank_nil(v))
+
+  @doc "See `QueueRules.builder_fault/3`."
+  defexport(builder_fault(specs, builders, template),
+    span: false,
+    do: QueueRules.builder_fault(specs, builders, template)
+  )
+
+  @doc "See `QueueRules.builder_ok?/3`."
+  defexport(builder_ok?(type, assignee, builders),
+    span: false,
+    do: QueueRules.builder_ok?(type, assignee, builders)
+  )
+
+  @doc "See `QueueRules.get/2`."
+  defexport(get(map, key), span: false, do: QueueRules.get(map, key))
+
+  @doc "See `QueueRules.listen_words/1`."
+  defexport(listen_words(events), span: false, do: QueueRules.listen_words(events))
+
+  @doc "See `QueueRules.opening/2`."
+  defexport(opening(c, n), span: false, do: QueueRules.opening(c, n))
+
+  @doc "See `QueueRules.pr_citation?/1`."
+  defexport(pr_citation?(citation), span: false, do: QueueRules.pr_citation?(citation))
+
+  @doc "See `QueueRules.question_fault/1`."
+  defexport(question_fault(specs), span: false, do: QueueRules.question_fault(specs))
+
+  @doc "See `QueueRules.shape_fault/1`."
+  defexport(shape_fault(layers), span: false, do: QueueRules.shape_fault(layers))
+
+  @doc "See `QueueRules.short?/2`."
+  defexport(short?(text, max), span: false, do: QueueRules.short?(text, max))
+
+  @doc "See `QueueRules.slug?/1`."
+  defexport(slug?(s), span: false, do: QueueRules.slug?(s))
+
+  @doc "See `QueueRules.spec_of/2`."
+  defexport(spec_of(spec, id), span: false, do: QueueRules.spec_of(spec, id))
+
+  @doc "See `QueueRules.task_builders/3`."
+  defexport(task_builders(specs, builders, template),
+    span: false,
+    do: QueueRules.task_builders(specs, builders, template)
+  )
+
+  @doc "See `QueueRules.task_head_invalid/0`."
+  defexport(task_head_invalid(), span: false, do: QueueRules.task_head_invalid())
+
+  @doc "See `QueueRules.task_head_valid?/1`."
+  defexport(task_head_valid?(c), span: false, do: QueueRules.task_head_valid?(c))
+
+  @doc "See `QueueRules.task_layers/2`."
+  defexport(task_layers(n, layers), span: false, do: QueueRules.task_layers(n, layers))
+
+  @doc "See `QueueRules.task_shape_ok/2`."
+  defexport(task_shape_ok(layers, start),
+    span: false,
+    do: QueueRules.task_shape_ok(layers, start)
+  )
+
+  @doc "See `QueueRules.template_holders/1`."
+  defexport(template_holders(layers), span: false, do: QueueRules.template_holders(layers))
+
+  @doc "See `QueueRules.template_layers/1`."
+  defexport(template_layers(layers), span: false, do: QueueRules.template_layers(layers))
+
+  @doc "See `QueueRules.words/0`."
+  defexport(words(), span: false, do: QueueRules.words())
+
+  @doc "See `QueueRules.words?/2`."
+  defexport(words?(text, max), span: false, do: QueueRules.words?(text, max))
+
+  @doc "See `Slots.allocate/3`."
+  defexport(slots_allocate(held, candidates, caps),
+    span: false,
+    do: Slots.allocate(held, candidates, caps)
+  )
+
+  @doc "See `Slots.candidate?/1`."
+  defexport(slots_candidate?(s), span: false, do: Slots.candidate?(s))
+
+  @doc "See `Slots.caps/1`."
+  defexport(slots_caps(none), span: false, do: Slots.caps(none))
+
+  @doc "See `Slots.line/2`."
+  defexport(slots_line(holdings, name), span: false, do: Slots.line(holdings, name))
+
+  @doc "See `Slots.waits/1`."
+  defexport(slots_waits(holdings), span: false, do: Slots.waits(holdings))
+
+  @doc "See `WorkDecision.decide/1`."
+  defexport(work_decision_decide(facts), span: false, do: WorkDecision.decide(facts))
+
+  @doc "See `WorkDecision.step_hold/1`."
+  defexport(work_decision_step_hold(card), span: false, do: WorkDecision.step_hold(card))
+end

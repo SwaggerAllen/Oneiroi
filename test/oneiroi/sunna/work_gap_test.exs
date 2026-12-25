@@ -24,14 +24,15 @@ defmodule Oneiroi.Sunna.WorkGapTest do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Sunna
+  alias Oneiroi.Sunna.Clock.Ticks
   alias Oneiroi.Sunna.Commands
+  alias Oneiroi.Sunna.Commands.ScheduleRouter
+  alias Oneiroi.Sunna.Commands.WorkRouter
   alias Oneiroi.Sunna.Events
   alias Oneiroi.Sunna.Store.FreeTimeRun
-  alias Oneiroi.Sunna.Ticks
   alias Oneiroi.Sunna.Work.Gap
   alias Oneiroi.Sunna.Work.Loop
-  alias Oneiroi.Sunna.WorkRouter
-  alias Oneiroi.Sunna.WorkWorker
+  alias Oneiroi.Sunna.Work.Worker
 
   defmodule Port do
     @moduledoc false
@@ -150,7 +151,7 @@ defmodule Oneiroi.Sunna.WorkGapTest do
       Repo.all(
         from(j in Oban.Job,
           where:
-            j.worker == "Oneiroi.Sunna.WorkWorker" and
+            j.worker == "Oneiroi.Sunna.Work.Worker" and
               fragment("? @> ?", j.args, ^%{"session_key" => key}),
           order_by: j.id,
           select: %{id: j.id, state: j.state, at: j.scheduled_at, args: j.args}
@@ -166,7 +167,7 @@ defmodule Oneiroi.Sunna.WorkGapTest do
 
   defp run!(%{id: id, args: args}) do
     set_job(id, state: "executing", attempted_at: Clock.now())
-    result = WorkWorker.run(Map.delete(args, "trace_id"))
+    result = Worker.run(Map.delete(args, "trace_id"))
 
     case result do
       {:snooze, seconds} ->
@@ -283,7 +284,7 @@ defmodule Oneiroi.Sunna.WorkGapTest do
     now = Clock.now()
 
     {:ok, _} =
-      Sunna.Router.dispatch_sited(%Commands.RecordFreeTime{
+      ScheduleRouter.dispatch_sited(%Commands.RecordFreeTime{
         actor: Actor.new(:job, "sunna_free_time"),
         at: now,
         id: ctx.id,

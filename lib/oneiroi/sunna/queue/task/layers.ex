@@ -1,7 +1,7 @@
 defmodule Oneiroi.Sunna.Queue.Task.Layers do
   @moduledoc """
   A task's layers rearranged, a part of a task's aggregate
-  (`Oneiroi.Sunna.QueueTask`, sunna#136): an edit by the task's owner or
+  (`Oneiroi.Sunna.Queue.Task`, sunna#136): an edit by the task's owner or
   a witness, which keeps what started where it was and the layers before
   the open one as they were, numbers what it adds on from the highest
   given, and holds the result to the shape rule (sunna#82) and its
@@ -38,11 +38,10 @@ defmodule Oneiroi.Sunna.Queue.Task.Layers do
       spec_fields: 0
     ]
 
+  alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.Queue.Graph, as: G
-  alias Oneiroi.Sunna.QueueCommands, as: C
-  alias Oneiroi.Sunna.QueueRules, as: R
+  alias Oneiroi.Sunna.Rules
 
   @doc "The commands this part decides."
   @spec handles() :: [module()]
@@ -96,7 +95,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Layers do
         id: c.id,
         task: c.task,
         act: c.act,
-        from: G.layer_of(task, act.id),
+        from: Rules.graph_layer_of(task, act.id),
         layers: layers,
         note: c.note
       }
@@ -169,7 +168,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Layers do
   # before the open one stay as they were; new and moved activities go in
   # the open layer or after it.
   defp edited_layers(s, task, given) do
-    open = G.open_layer(task, s.acts) || length(task.layers)
+    open = Rules.graph_open_layer(task, s.acts) || length(task.layers)
     before = Enum.flat_map(task.layers, & &1)
     next = Map.get(task, :next_k) || next_k(task.layers)
 
@@ -220,7 +219,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Layers do
       # One added to an open task is named by whoever adds it (sunna#90):
       # the task's own copy of its template holds the name.
       _new ->
-        spec = R.spec_of(entry, "#{task.number}.#{k}")
+        spec = Rules.spec_of(entry, "#{task.number}.#{k}")
         {spec && spec.name && spec, k + 1}
     end
   end
@@ -229,7 +228,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Layers do
     fields = spec_fields()
     given = Map.take(entry, fields ++ Enum.map(fields, &Atom.to_string/1))
     merged = Map.merge(Map.take(old, fields), Map.new(given, fn {k, v} -> {to_key(k), v} end))
-    R.spec_of(merged, old.id)
+    Rules.spec_of(merged, old.id)
   end
 
   defp changed(old, entry) do
@@ -255,8 +254,8 @@ defmodule Oneiroi.Sunna.Queue.Task.Layers do
   defp placed_ok?(s, task, a, i, open) do
     case s.acts[a.id] do
       nil -> i >= open
-      %{status: "pending"} -> i >= open or G.layer_of(task, a.id) == i
-      _started -> G.layer_of(task, a.id) == i
+      %{status: "pending"} -> i >= open or Rules.graph_layer_of(task, a.id) == i
+      _started -> Rules.graph_layer_of(task, a.id) == i
     end
   end
 
@@ -271,7 +270,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Layers do
   end
 
   defp edited_shape_ok(layers) do
-    case R.shape_fault(layers) do
+    case Rules.shape_fault(layers) do
       nil -> :ok
       fault -> edit_shape_refusal(fault)
     end
@@ -286,7 +285,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Layers do
     do: {:error, Error.new(:sunna_queue_shape, :sunna_queue_edit_shape, named: named)}
 
   defp edit_builders(specs, builders) do
-    case R.builder_fault(specs, builders, nil) do
+    case Rules.builder_fault(specs, builders, nil) do
       nil ->
         :ok
 
@@ -398,7 +397,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Layers do
   defp own_layer_unfinished(_act), do: :ok
 
   defp own_layer_shared(task, act) do
-    if Enum.at(task.layers, G.layer_of(task, act.id)) == [act.id],
+    if Enum.at(task.layers, Rules.graph_layer_of(task, act.id)) == [act.id],
       do:
         {:error,
          Error.new(:sunna_queue_own_layer_refused, :sunna_queue_own_layer_alone,
@@ -423,7 +422,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Layers do
   # The task's layers with the activity out of its own and in a new layer
   # directly after it, held to the shape rule (sunna#82) as an edit is.
   defp own_layers(s, task, act) do
-    i = G.layer_of(task, act.id)
+    i = Rules.graph_layer_of(task, act.id)
 
     layers =
       task.layers
@@ -435,7 +434,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Layers do
         Enum.map(layer, &(s.acts[&1] |> Map.take(spec_fields()) |> Map.put(:id, &1)))
       end)
 
-    case R.shape_fault(specs) do
+    case Rules.shape_fault(specs) do
       nil ->
         {:ok, layers}
 

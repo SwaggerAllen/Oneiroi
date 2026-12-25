@@ -1,7 +1,7 @@
 defmodule Oneiroi.Sunna.Queue.Task.MergePass do
   @moduledoc """
   The merge pass's moves on a task, a part of a task's aggregate
-  (`Oneiroi.Sunna.QueueTask`, sunna#136), the platform's alone and only on
+  (`Oneiroi.Sunna.Queue.Task`, sunna#136), the platform's alone and only on
   a task on doc-to-pr's resolve-conflicts version (sunna#199 (b)) whose
   merge's review has not settled:
 
@@ -23,13 +23,13 @@ defmodule Oneiroi.Sunna.Queue.Task.MergePass do
   import Oneiroi.Sunna.Queue.Task.Acts, only: [activity: 3, completing: 4, put_act: 3]
   import Oneiroi.Sunna.Queue.Task.Guards, only: [same_pin?: 2]
 
+  alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.Queue.Graph, as: G
   alias Oneiroi.Sunna.Queue.Task.Acts
   alias Oneiroi.Sunna.Queue.Task.Questions
   alias Oneiroi.Sunna.Queue.Task.Returns
-  alias Oneiroi.Sunna.QueueCommands, as: C
+  alias Oneiroi.Sunna.Rules
 
   @held ~w(head_mismatch checks_not_green blocked mergeability_pending mergeability_unresolved)
 
@@ -109,7 +109,7 @@ defmodule Oneiroi.Sunna.Queue.Task.MergePass do
     with {:ok, task, review} <- pass_review(s, c),
          :ok <- named_head(c.head) do
       acts =
-        for id <- Enum.at(task.layers, G.layer_of(task, review.id)),
+        for id <- Enum.at(task.layers, Rules.graph_layer_of(task, review.id)),
             a = s.acts[id],
             a.type == "review",
             is_binary(a.approved_pin),
@@ -271,7 +271,7 @@ defmodule Oneiroi.Sunna.Queue.Task.MergePass do
 
   defp layer_value(s, task, review, key) do
     task.layers
-    |> Enum.at(G.layer_of(task, review.id) || 0, [])
+    |> Enum.at(Rules.graph_layer_of(task, review.id) || 0, [])
     |> Enum.find_value(&Map.get(s.acts[&1] || %{}, key))
   end
 

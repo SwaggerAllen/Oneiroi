@@ -17,7 +17,7 @@ defmodule Oneiroi.Sunna.FreeTimeSlotOnceTest do
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Scope
   alias Oneiroi.Sunna
-  alias Oneiroi.Sunna.FreeTimeWorker
+  alias Oneiroi.Sunna.FreeTime.Worker
   alias Oneiroi.Sunna.Store
 
   # The fake clock's epoch, 2026-10-26 12:00Z, is 08:00 in New York.
@@ -64,7 +64,7 @@ defmodule Oneiroi.Sunna.FreeTimeSlotOnceTest do
     # Its planning turn is queued behind it (sunna#75), so the run is
     # closed when she is done rather than held open three hours.
     assert [%{args: %{"turn" => "plan", "run" => "2026-10-26 08:00"}}] =
-             for(j <- all_enqueued(worker: FreeTimeWorker), j.args["turn"] == "plan", do: j)
+             for(j <- all_enqueued(worker: Worker), j.args["turn"] == "plan", do: j)
 
     Clock.Fake.advance(60)
     :ok = Sunna.tick(ctx.id)

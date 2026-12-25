@@ -8,7 +8,7 @@ defmodule Oneiroi.Sunna.Work.Title do
 
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Gaia
-  alias Oneiroi.Sunna.Queue.Space
+  alias Oneiroi.Sunna.Queue
 
   @doc """
   What a work run's conversation is opened with (kumbukumbu#136): its
@@ -39,7 +39,7 @@ defmodule Oneiroi.Sunna.Work.Title do
   # run and its real succession, say) are told apart too, and two
   # workspaces' tasks of one number do not share a title.
   defp space_name(space) when is_binary(space) do
-    with true <- Space.workspace?(space),
+    with true <- Queue.space_workspace?(space),
          %{resident_id: resident, episode: episode} = w <- Gaia.workspace(space) do
       slug =
         case AgathosDaimon.fetch(resident) do

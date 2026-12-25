@@ -25,10 +25,10 @@ defmodule Oneiroi.Sunna.CoderReadyWakeTest do
   alias Oneiroi.Scope
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Coder.Bells
-  alias Oneiroi.Sunna.QueueReads
+  alias Oneiroi.Sunna.Queue.Reads
   alias Oneiroi.Sunna.Work.Loop
   alias Oneiroi.Sunna.Work.Rest
-  alias Oneiroi.Sunna.WorkWorker
+  alias Oneiroi.Sunna.Work.Worker
 
   setup do
     witness = Fixtures.account!()
@@ -92,7 +92,7 @@ defmodule Oneiroi.Sunna.CoderReadyWakeTest do
   # closed one is kept below an open one.
   defp set_entry(ctx, n, open) do
     entries =
-      for e <- QueueReads.backlog(ctx.h).entries, e.kind == "task" do
+      for e <- Reads.backlog(ctx.h).entries, e.kind == "task" do
         %{"task" => e.number, "open" => if(e.number == n, do: open, else: e.open)}
       end
 
@@ -125,7 +125,8 @@ defmodule Oneiroi.Sunna.CoderReadyWakeTest do
     Scope.platform(fn ->
       Repo.all(
         from(j in Oban.Job,
-          where: j.worker == "Oneiroi.Sunna.WorkWorker" and j.state in ["available", "scheduled"],
+          where:
+            j.worker == "Oneiroi.Sunna.Work.Worker" and j.state in ["available", "scheduled"],
           select: j.args
         )
       )
@@ -135,7 +136,7 @@ defmodule Oneiroi.Sunna.CoderReadyWakeTest do
 
   defp clear_jobs do
     Scope.platform(fn ->
-      Repo.delete_all(from(j in Oban.Job, where: j.worker == "Oneiroi.Sunna.WorkWorker"))
+      Repo.delete_all(from(j in Oban.Job, where: j.worker == "Oneiroi.Sunna.Work.Worker"))
     end)
   end
 
@@ -144,7 +145,7 @@ defmodule Oneiroi.Sunna.CoderReadyWakeTest do
   defp asked_check(ctx) do
     assert [args | _] = eventually(fn -> checks(ctx) end)
     clear_jobs()
-    perform_job(WorkWorker, args)
+    perform_job(Worker, args)
   end
 
   defp runs(ctx), do: Enum.map(Sunna.work_runs(ctx.id), & &1.act)
@@ -405,7 +406,7 @@ defmodule Oneiroi.Sunna.CoderReadyWakeTest do
 
       card =
         ctx.h
-        |> QueueReads.activities(%{who: ctx.cc, views: ["ready"]})
+        |> Reads.activities(%{who: ctx.cc, views: ["ready"]})
         |> Enum.find(&(&1.act == last))
 
       assert card.slot_wait == nil
@@ -454,7 +455,7 @@ defmodule Oneiroi.Sunna.CoderReadyWakeTest do
 
       # The first in the backlog's order is named.
       [first | _] =
-        for e <- QueueReads.backlog(ctx.h).entries, e.number in [a, b, c], do: e.number
+        for e <- Reads.backlog(ctx.h).entries, e.number in [a, b, c], do: e.number
 
       assert {:rested,
               "running, holding: #{first}.1 is ready but its backlog entry is closed, and 2 more"} ==

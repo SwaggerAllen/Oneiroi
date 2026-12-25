@@ -21,8 +21,8 @@ defmodule Oneiroi.Sunna.DecidedRunTest do
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Commands
+  alias Oneiroi.Sunna.Commands.WorkRouter
   alias Oneiroi.Sunna.Work.Loop
-  alias Oneiroi.Sunna.WorkRouter
 
   setup do
     witness = Fixtures.account!()
@@ -258,7 +258,7 @@ defmodule Oneiroi.Sunna.DecidedRunTest do
   defp jobs(id) do
     Oneiroi.Scope.platform(fn ->
       Oneiroi.Repo.all(
-        from(j in Oban.Job, where: j.worker == "Oneiroi.Sunna.WorkWorker", select: j.args)
+        from(j in Oban.Job, where: j.worker == "Oneiroi.Sunna.Work.Worker", select: j.args)
       )
     end)
     |> Enum.filter(&(&1["resident_id"] == id and &1["turn"] != "check"))
@@ -266,7 +266,7 @@ defmodule Oneiroi.Sunna.DecidedRunTest do
 
   defp clear_jobs do
     Oneiroi.Scope.platform(fn ->
-      Oneiroi.Repo.delete_all(from(j in Oban.Job, where: j.worker == "Oneiroi.Sunna.WorkWorker"))
+      Oneiroi.Repo.delete_all(from(j in Oban.Job, where: j.worker == "Oneiroi.Sunna.Work.Worker"))
     end)
   end
 end

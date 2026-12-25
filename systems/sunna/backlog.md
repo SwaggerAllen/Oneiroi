@@ -114,4 +114,4 @@ The order and each task's rank in it; hand and rule batches, their rules and the
 
 ## #2 Depends on
 
-Boundary deps, as `Oneiroi.Sunna.Backlog` declares them: sunna.
+Boundary deps, as `Oneiroi.Sunna.Backlog` declares them: sunna/error, sunna/events, sunna/rules, sunna/store.

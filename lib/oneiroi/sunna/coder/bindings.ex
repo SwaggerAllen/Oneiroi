@@ -20,14 +20,12 @@ defmodule Oneiroi.Sunna.Coder.Bindings do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Repo
   alias Oneiroi.Scope
-  alias Oneiroi.Sunna.Assignee
   alias Oneiroi.Sunna.Coder.Refusals
+  alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Error
-  alias Oneiroi.Sunna.QueueCommands, as: C
-  alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.QueueStore, as: S
-  alias Oneiroi.Sunna.TaskMoves
-
+  alias Oneiroi.Sunna.Queue
+  alias Oneiroi.Sunna.Rules
+  alias Oneiroi.Sunna.Store.Queue, as: S
   @type state :: :live | :ended | :pending
   @type t :: %{
           state: state(),
@@ -117,7 +115,7 @@ defmodule Oneiroi.Sunna.Coder.Bindings do
       state: String.to_existing_atom(state),
       session_key: a.binding_session_key,
       runtime: a.binding_runtime,
-      resident_id: Assignee.resident_id(a.assignee),
+      resident_id: Rules.assignee_resident_id(a.assignee),
       title: a.binding_title,
       since: a.binding_since,
       letters: a.binding_letters || []
@@ -219,7 +217,7 @@ defmodule Oneiroi.Sunna.Coder.Bindings do
   """
   @spec step_of(String.t(), String.t()) :: map() | nil
   def step_of(resident_id, session_key) do
-    coder = Assignee.print(Assignee.coder(resident_id))
+    coder = Rules.assignee_print(Rules.assignee_coder(resident_id))
 
     Scope.platform(fn ->
       Repo.one(
@@ -264,7 +262,7 @@ defmodule Oneiroi.Sunna.Coder.Bindings do
   @doc "Her steps bound pending, waiting on the conversation the daemon starts (sunna#219)."
   @spec pending_for(String.t()) :: [map()]
   def pending_for(resident_id) do
-    coder = Assignee.print(Assignee.coder(resident_id))
+    coder = Rules.assignee_print(Rules.assignee_coder(resident_id))
 
     Scope.platform(fn ->
       Repo.all(
@@ -310,9 +308,9 @@ defmodule Oneiroi.Sunna.Coder.Bindings do
   def for_take(household_id, task, act, key, %Actor{kind: :resident, id: id})
       when is_binary(key) do
     with %{assignee: assignee} = row <- activity(household_id, task, act),
-         {:ok, %{kind: :coder, id: ^id}} <- Assignee.parse(assignee),
+         {:ok, %{kind: :coder, id: ^id}} <- Rules.assignee_parse(assignee),
          true <- unbound?(of_row(row)),
-         runtime = QueueReads.primary_runtime(id),
+         runtime = Queue.primary_runtime(id),
          true <- Kumbukumbu.runtime_attached?(id, runtime),
          %{} = one <-
            Enum.find(Kumbukumbu.open_coder_conversations(id, runtime), &(&1.session_key == key)) do
@@ -341,7 +339,7 @@ defmodule Oneiroi.Sunna.Coder.Bindings do
 
   defp assigned_coder(household_id, task, act) do
     with %{assignee: assignee} <- activity(household_id, task, act),
-         {:ok, %{kind: :coder, id: id}} <- Assignee.parse(assignee) do
+         {:ok, %{kind: :coder, id: id}} <- Rules.assignee_parse(assignee) do
       {:ok, id}
     else
       _ -> :none
@@ -351,7 +349,7 @@ defmodule Oneiroi.Sunna.Coder.Bindings do
   defp handing(household_id, task, act, key) do
     case assigned_coder(household_id, task, act) do
       {:ok, id} ->
-        runtime = QueueReads.primary_runtime(id)
+        runtime = Queue.primary_runtime(id)
 
         if Kumbukumbu.runtime_attached?(id, runtime),
           do: choose(id, runtime, key, Kumbukumbu.open_coder_conversations(id, runtime)),
@@ -412,7 +410,7 @@ defmodule Oneiroi.Sunna.Coder.Bindings do
   """
   @spec choices(String.t()) :: String.t()
   def choices(resident_id) do
-    runtime = QueueReads.primary_runtime(resident_id)
+    runtime = Queue.primary_runtime(resident_id)
 
     open = Kumbukumbu.open_coder_conversations(resident_id, runtime)
 
@@ -537,7 +535,7 @@ defmodule Oneiroi.Sunna.Coder.Bindings do
   end
 
   defp dispatch(command) do
-    with {:ok, _} <- TaskMoves.dispatch_move(command), do: :ok
+    with {:ok, _} <- Queue.dispatch_move(command), do: :ok
   end
 
   defp activity(household_id, task, act) do

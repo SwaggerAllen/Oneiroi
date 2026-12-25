@@ -26,14 +26,14 @@ defmodule Oneiroi.Sunna.QuestionRestTest do
   alias Oneiroi.Sunna.Coder.Coders
   alias Oneiroi.Sunna.Coder.Reactions
   alias Oneiroi.Sunna.Commands
+  alias Oneiroi.Sunna.Commands.WorkRouter
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Questions.QuestionWakes
+  alias Oneiroi.Sunna.Questions.QuestionWorker
   alias Oneiroi.Sunna.Questions.Routes
-  alias Oneiroi.Sunna.QuestionWorker
-  alias Oneiroi.Sunna.QueueReads
+  alias Oneiroi.Sunna.Queue.Reads
   alias Oneiroi.Sunna.Wakes.TaskWakes
   alias Oneiroi.Sunna.Work.Loop
-  alias Oneiroi.Sunna.WorkRouter
 
   @lean "(a), keep the current wording"
 
@@ -124,7 +124,7 @@ defmodule Oneiroi.Sunna.QuestionRestTest do
 
   defp card(ctx, act) do
     ctx.h
-    |> QueueReads.activities(%{who: "resident:#{ctx.id}"})
+    |> Reads.activities(%{who: "resident:#{ctx.id}"})
     |> Enum.find(&(&1.act == act))
   end
 
@@ -133,7 +133,7 @@ defmodule Oneiroi.Sunna.QuestionRestTest do
   defp jobs(id) do
     Oneiroi.Scope.platform(fn ->
       Oneiroi.Repo.all(
-        from(j in Oban.Job, where: j.worker == "Oneiroi.Sunna.WorkWorker", select: j.args)
+        from(j in Oban.Job, where: j.worker == "Oneiroi.Sunna.Work.Worker", select: j.args)
       )
     end)
     |> Enum.filter(&(&1["resident_id"] == id and &1["turn"] != "check"))
@@ -141,7 +141,7 @@ defmodule Oneiroi.Sunna.QuestionRestTest do
 
   defp clear_jobs do
     Oneiroi.Scope.platform(fn ->
-      Oneiroi.Repo.delete_all(from(j in Oban.Job, where: j.worker == "Oneiroi.Sunna.WorkWorker"))
+      Oneiroi.Repo.delete_all(from(j in Oban.Job, where: j.worker == "Oneiroi.Sunna.Work.Worker"))
     end)
   end
 
@@ -197,7 +197,7 @@ defmodule Oneiroi.Sunna.QuestionRestTest do
       )
 
       assert :ok = Loop.activity_turn(ctx.id, run_id, ctx.h, n, act, 1)
-      assert %{status: "open"} = QueueReads.question(ctx.h, n, "#{act}/q1")
+      assert %{status: "open"} = Reads.question(ctx.h, n, "#{act}/q1")
 
       # The run goes on, on the lean, to its wrap; its end rests the step.
       Fake.script(fn _request -> {:ok, "Done."} end, for: ctx.id)
@@ -455,7 +455,7 @@ defmodule Oneiroi.Sunna.QuestionRestTest do
 
     defp coder_card(ctx) do
       ctx.h
-      |> QueueReads.activities(%{who: ctx.coder})
+      |> Reads.activities(%{who: ctx.coder})
       |> Enum.find(&(&1.act == ctx.act))
     end
 

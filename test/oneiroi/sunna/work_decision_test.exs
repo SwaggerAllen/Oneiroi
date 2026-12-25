@@ -2,8 +2,8 @@ defmodule Oneiroi.Sunna.WorkDecisionTest do
   @moduledoc "The work line's check decided from what it read, and its rests in the line's exact words: pure, no database."
   use ExUnit.Case, async: true
 
+  alias Oneiroi.Sunna.Rules.WorkDecision
   alias Oneiroi.Sunna.Work.Rest
-  alias Oneiroi.Sunna.WorkDecision
 
   @card %{act: "3.1", task: 3, household: "h"}
 

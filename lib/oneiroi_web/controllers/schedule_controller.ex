@@ -1,6 +1,5 @@
 defmodule OneiroiWeb.ScheduleController do
   use OneiroiWeb, :controller
-  alias Oneiroi.Sunna.Checkins.Parts
 
   alias Oneiroi.Sunna
   alias OneiroiWeb.Params
@@ -408,7 +407,7 @@ defmodule OneiroiWeb.ScheduleController do
       work_in_quiet_hours: today.work_in_quiet_hours,
       rounds: today.rounds,
       dates: Enum.map(today.dates, &date_json/1),
-      checkin_parts: Parts.all()
+      checkin_parts: Sunna.checkin_parts()
     }
   end
 

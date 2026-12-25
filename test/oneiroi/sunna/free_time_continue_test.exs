@@ -59,7 +59,7 @@ defmodule Oneiroi.Sunna.FreeTimeContinueTest do
     Oneiroi.Scope.platform(fn ->
       Oneiroi.Repo.all(
         from(j in Oban.Job,
-          where: j.worker == "Oneiroi.Sunna.FreeTimeWorker",
+          where: j.worker == "Oneiroi.Sunna.FreeTime.Worker",
           select: j.args
         )
       )

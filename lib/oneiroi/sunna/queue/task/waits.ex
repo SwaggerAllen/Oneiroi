@@ -1,7 +1,7 @@
 defmodule Oneiroi.Sunna.Queue.Task.Waits do
   @moduledoc """
   A task waiting on whole tasks (sunna#144), a part of a task's aggregate
-  (`Oneiroi.Sunna.QueueTask`, sunna#136): the wait set by the task's
+  (`Oneiroi.Sunna.Queue.Task`, sunna#136): the wait set by the task's
   owner or a witness, with a reason, checked against the house's waits as
   the caller read them (sunna#127); and cleared, by a person, or by the
   release manager when the task waited on completes or is dropped
@@ -17,11 +17,10 @@ defmodule Oneiroi.Sunna.Queue.Task.Waits do
 
   import Oneiroi.Sunna.Queue.Task.Acts, only: [me: 1, open_task: 2]
 
+  alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.Queue.Graph, as: G
-  alias Oneiroi.Sunna.QueueCommands, as: C
-  alias Oneiroi.Sunna.QueueRules, as: R
+  alias Oneiroi.Sunna.Rules
 
   @doc "The commands this part decides."
   @spec handles() :: [module()]
@@ -65,7 +64,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Waits do
     case s.tasks[c.task] do
       %{} = task ->
         if c.on in waits_of(task),
-          do: cleared(c, G.wait_cleared_words(c.on, c.task, how)),
+          do: cleared(c, Rules.graph_wait_cleared_words(c.on, c.task, how)),
           else: []
 
       _none ->
@@ -119,7 +118,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Waits do
   end
 
   defp reason_ok(text) do
-    if R.words?(text, 500),
+    if Rules.words?(text, 500),
       do: :ok,
       else: {:error, Error.new(:sunna_queue_invalid, :sunna_queue_wait_reason_invalid)}
   end
@@ -139,7 +138,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Waits do
   defp verdict(task, on, %{known: known, waits: waits}) when is_integer(on) do
     shown = [shown: %{task: task.number, on: on}]
 
-    case G.block_verdict(known, waits, task.number, on) do
+    case Rules.graph_block_verdict(known, waits, task.number, on) do
       :ok ->
         :ok
 

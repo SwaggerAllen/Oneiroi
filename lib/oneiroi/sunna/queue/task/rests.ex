@@ -1,7 +1,7 @@
 defmodule Oneiroi.Sunna.Queue.Task.Rests do
   @moduledoc """
   A step resting on its own open questions, a part of a task's aggregate
-  (`Oneiroi.Sunna.QueueTask`, sunna#136, sunna#225).
+  (`Oneiroi.Sunna.Queue.Task`, sunna#136, sunna#225).
 
   A run of the step ends while one of its questions is open: the
   platform's `RestStep` rests it (`rested` on its activity), so no line
@@ -25,9 +25,9 @@ defmodule Oneiroi.Sunna.Queue.Task.Rests do
 
   import Oneiroi.Sunna.Queue.Task.Acts, only: [activity: 3, open_on: 2, put_act: 3]
 
+  alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.Queue.Graph, as: G
-  alias Oneiroi.Sunna.QueueCommands, as: C
+  alias Oneiroi.Sunna.Rules
 
   # Events naming a resting step that lift nothing (sunna#225): another
   # question asked beside it or one routed, the binding's own
@@ -158,7 +158,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Rests do
 
   defp layer(s, act) do
     case s.tasks[act.task] do
-      %{} = task -> G.layer_of(task, act.id)
+      %{} = task -> Rules.graph_layer_of(task, act.id)
       nil -> nil
     end
   end

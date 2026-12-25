@@ -12,13 +12,16 @@ defmodule Oneiroi.Sunna.Queue.Templates do
   it is filled.
   """
 
-  alias Oneiroi.Sunna.Assignee
   alias Oneiroi.Sunna.Error
-  alias Oneiroi.Sunna.Queue
-  alias Oneiroi.Sunna.QueueReads
+  alias Oneiroi.Sunna.Queue.Household
+  alias Oneiroi.Sunna.Queue.Reads
+  alias Oneiroi.Sunna.Rules
+  alias Oneiroi.Sunna.Rules.Assignee
 
   # Nobody yet: a role no member answers.
-  @unknown Assignee.print(Assignee.unknown())
+  # `Assignee.print(Assignee.unknown())`, written out: a compile-time call
+  # into the rules' facade would make this file wait on all it calls.
+  @unknown "unknown"
 
   # ---- the starter templates (§7) ----
 
@@ -153,9 +156,9 @@ defmodule Oneiroi.Sunna.Queue.Templates do
     roles = Map.new(roles, fn {k, v} -> {to_string(k), v} end)
 
     roles =
-      case Assignee.parse(roles["author"]) do
+      case Rules.assignee_parse(roles["author"]) do
         {:ok, %Assignee{kind: :resident, id: id}} ->
-          Map.put_new(roles, "builder", Assignee.print(Assignee.coder(id)))
+          Map.put_new(roles, "builder", Rules.assignee_print(Rules.assignee_coder(id)))
 
         _other ->
           roles
@@ -167,7 +170,7 @@ defmodule Oneiroi.Sunna.Queue.Templates do
   def holders(layers, _roles), do: layers
 
   defp held(spec, roles) do
-    case roles[to_string(Queue.get(spec, :role))] do
+    case roles[to_string(Household.get(spec, :role))] do
       nil ->
         spec
 
@@ -188,7 +191,7 @@ defmodule Oneiroi.Sunna.Queue.Templates do
         {:ok, layers}
 
       {nil, name} when is_binary(name) ->
-        case QueueReads.template(household_id, name) do
+        case Reads.template(household_id, name) do
           nil ->
             {:error, Error.new(:sunna_queue_no_such_template, :sunna_queue_task_template)}
 
@@ -205,13 +208,13 @@ defmodule Oneiroi.Sunna.Queue.Templates do
 
   # Roles made members and slots made citations (§7).
   defp resolve(household_id, layers, owner, roles, slots) do
-    members = QueueReads.members(household_id)
+    members = Reads.members(household_id)
 
     defaults = %{
       "author" => owner,
       "witness" => first(members, "witness"),
       "peer" => peer(members, owner),
-      "builder" => claude_code(owner, QueueReads.builders(household_id)),
+      "builder" => claude_code(owner, Reads.builders(household_id)),
       "unknown" => @unknown
     }
 
@@ -220,20 +223,21 @@ defmodule Oneiroi.Sunna.Queue.Templates do
 
     for layer <- layers do
       for spec <- layer do
-        slot = Queue.get(spec, :artifact)
+        slot = Household.get(spec, :artifact)
 
         %{
-          name: Queue.get(spec, :name),
+          name: Household.get(spec, :name),
           slot: slot,
-          type: Queue.get(spec, :type),
+          type: Household.get(spec, :type),
           # A holder the template names is the holder (sunna#93).
-          assignee: Queue.get(spec, :assignee) || roles[Queue.get(spec, :role)] || @unknown,
+          assignee:
+            Household.get(spec, :assignee) || roles[Household.get(spec, :role)] || @unknown,
           artifact: slot && (slots[slot] || "slot:#{slot}"),
-          destination: Queue.get(spec, :destination),
-          surface_additions: Queue.get(spec, :surface_additions) || [],
-          action: Queue.get(spec, :action),
-          optional: Queue.get(spec, :optional) == true,
-          throwback: Queue.get(spec, :throwback)
+          destination: Household.get(spec, :destination),
+          surface_additions: Household.get(spec, :surface_additions) || [],
+          action: Household.get(spec, :action),
+          optional: Household.get(spec, :optional) == true,
+          throwback: Household.get(spec, :throwback)
         }
       end
     end
@@ -254,9 +258,9 @@ defmodule Oneiroi.Sunna.Queue.Templates do
   # attached (§3, sunna#117): it runs on her memories. Otherwise nobody
   # yet; a witness-owned task names its builder in `roles`.
   defp claude_code(owner, builders) do
-    case Assignee.parse(owner) do
+    case Rules.assignee_parse(owner) do
       {:ok, %Assignee{kind: :resident, id: id}} ->
-        if id in builders, do: Assignee.print(Assignee.coder(id)), else: @unknown
+        if id in builders, do: Rules.assignee_print(Rules.assignee_coder(id)), else: @unknown
 
       _other ->
         @unknown

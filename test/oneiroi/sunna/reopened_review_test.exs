@@ -29,9 +29,9 @@ defmodule Oneiroi.Sunna.ReopenedReviewTest do
   alias Oneiroi.SimaQian
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Commands
-  alias Oneiroi.Sunna.Queues
+  alias Oneiroi.Sunna.Commands.WorkRouter
+  alias Oneiroi.Sunna.Queue.Service
   alias Oneiroi.Sunna.Work.Loop
-  alias Oneiroi.Sunna.WorkRouter
 
   setup do
     witness = Fixtures.account!()
@@ -199,7 +199,7 @@ defmodule Oneiroi.Sunna.ReopenedReviewTest do
     {:ok, _} = Seshat.write(ctx.id, "design/q.md", "---\ntitle: Q\n---\n\nDraft 1.\n", ctx.wren)
 
     :ok =
-      Queues.define_template(ctx.h, "doc-to-pr", %{from: "doc-to-pr"}, ctx.andrew)
+      Service.define_template(ctx.h, "doc-to-pr", %{from: "doc-to-pr"}, ctx.andrew)
 
     {:ok, n} =
       Sunna.queue_open_task(
@@ -354,7 +354,7 @@ defmodule Oneiroi.Sunna.ReopenedReviewTest do
   defp jobs(id) do
     Oneiroi.Scope.platform(fn ->
       Oneiroi.Repo.all(
-        from(j in Oban.Job, where: j.worker == "Oneiroi.Sunna.WorkWorker", select: j.args)
+        from(j in Oban.Job, where: j.worker == "Oneiroi.Sunna.Work.Worker", select: j.args)
       )
     end)
     |> Enum.filter(&(&1["resident_id"] == id and &1["turn"] != "check"))
@@ -362,7 +362,7 @@ defmodule Oneiroi.Sunna.ReopenedReviewTest do
 
   defp clear_jobs do
     Oneiroi.Scope.platform(fn ->
-      Oneiroi.Repo.delete_all(from(j in Oban.Job, where: j.worker == "Oneiroi.Sunna.WorkWorker"))
+      Oneiroi.Repo.delete_all(from(j in Oban.Job, where: j.worker == "Oneiroi.Sunna.Work.Worker"))
     end)
   end
 end

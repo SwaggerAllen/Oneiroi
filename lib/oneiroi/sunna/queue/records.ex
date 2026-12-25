@@ -21,9 +21,9 @@ defmodule Oneiroi.Sunna.Queue.Records do
 
   alias Oneiroi.Repo
   alias Oneiroi.Scope
-  alias Oneiroi.Sunna.Queue
-  alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.QueueStore, as: S
+  alias Oneiroi.Sunna.Queue.Household
+  alias Oneiroi.Sunna.Queue.Reads
+  alias Oneiroi.Sunna.Store.Queue, as: S
 
   @groups ~w(proposal review_evidence pr supporting)
   @live ~w(ready active)
@@ -134,7 +134,7 @@ defmodule Oneiroi.Sunna.Queue.Records do
   # the pins eligible to supply the current outcome's operative record.
   defp earlier(history) do
     history
-    |> QueueReads.annotate_outcomes()
+    |> Reads.annotate_outcomes()
     |> Enum.reverse()
     |> Enum.drop_while(&(&1.what != "outcome changed"))
     |> Enum.reverse()
@@ -148,7 +148,7 @@ defmodule Oneiroi.Sunna.Queue.Records do
       |> Enum.take_while(&(&1.what != "outcome changed"))
       |> Enum.reverse()
 
-    frozen = QueueReads.frozen(acts)
+    frozen = Reads.frozen(acts)
     worked = worked(acts)
     attached = attached(docs || [])
 
@@ -331,7 +331,7 @@ defmodule Oneiroi.Sunna.Queue.Records do
         a.view in @live,
         is_binary(a.assignee),
         uniq: true,
-        do: QueueReads.member_of(a.assignee)
+        do: Reads.member_of(a.assignee)
   end
 
   defp narrow(groups, nil), do: groups
@@ -344,11 +344,11 @@ defmodule Oneiroi.Sunna.Queue.Records do
   end
 
   defp member(nil), do: nil
-  defp member(who), do: QueueReads.member_of(who)
+  defp member(who), do: Reads.member_of(who)
 
   # sunna#91's own rule, as the move checks it.
   defp may_move?(%{status: "open"} = t, acts, viewer) do
-    me = Queue.me(viewer)
+    me = Household.me(viewer)
 
     match?(%{kind: :witness}, viewer) or (is_binary(me) and me == t.owner) or
       (is_binary(me) and Enum.any?(acts, &(&1.assignee == me)))
@@ -360,10 +360,10 @@ defmodule Oneiroi.Sunna.Queue.Records do
 
   defp record_key(nil), do: nil
   defp record_key("slot:" <> _ = slot), do: slot
-  defp record_key(citation), do: Queue.doc_key(citation)
+  defp record_key(citation), do: Household.doc_key(citation)
 
   defp key("slot:" <> _ = slot), do: slot
-  defp key(citation), do: Queue.doc_key(citation)
+  defp key(citation), do: Household.doc_key(citation)
 
   defp slot_name("slot:" <> name), do: name
   defp slot_name(_other), do: nil

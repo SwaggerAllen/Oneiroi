@@ -6,11 +6,11 @@ defmodule Oneiroi.Sunna.QueueTaskPartsTest do
   """
   use ExUnit.Case, async: true
 
+  alias Oneiroi.Sunna.Commands.Queue, as: C
+  alias Oneiroi.Sunna.Commands.TaskRouter
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Events.Restream
-  alias Oneiroi.Sunna.QueueCommands, as: C
-  alias Oneiroi.Sunna.QueueTask
-  alias Oneiroi.Sunna.TaskRouter
+  alias Oneiroi.Sunna.Queue.Task, as: QueueTask
 
   defp owned(fun), do: Enum.flat_map(QueueTask.parts(), &Kernel.apply(&1, fun, []))
 
