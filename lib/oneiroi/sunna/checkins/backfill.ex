@@ -36,7 +36,7 @@ defmodule Oneiroi.Sunna.Checkins.Backfill do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Sunna.Error
-  alias Oneiroi.Sunna.Wake.Call
+  alias Oneiroi.Sunna.Wake
 
   # The labels pass is the platform's, no model (kumbukumbu#101): last,
   # so it reads the day's domains as named and its portraits as written.
@@ -175,7 +175,7 @@ defmodule Oneiroi.Sunna.Checkins.Backfill do
          {:ok, note} <- port.backfill_note(id, pass, day, n, Map.take(args, ["his", "hers"])),
          {:ok, key} <- session(id, args["session_key"]),
          {:ok, result} <-
-           Call.wake(id, key, note, :chat, surface_kind: :housekeeping) do
+           Wake.wake(id, key, note, :chat, surface_kind: :housekeeping) do
       if (Map.get(result, :rounds_spent) || left?(port, id, pass, day)) && n < turns(pass),
         do: enqueue(%{args | "n" => n + 1, "session_key" => key}),
         else: next(args)

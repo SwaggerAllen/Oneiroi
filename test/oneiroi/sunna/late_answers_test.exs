@@ -15,11 +15,11 @@ defmodule Oneiroi.Sunna.LateAnswersTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Sunna.Commands
-  alias Oneiroi.Sunna.Events
-  alias Oneiroi.Sunna.Questions.LateAnswerWorker
-  alias Oneiroi.Sunna.Questions.LateAnswers
-  alias Oneiroi.Sunna.Work.Title
   alias Oneiroi.Sunna.Commands.WorkRouter
+  alias Oneiroi.Sunna.Events
+  alias Oneiroi.Sunna.Questions.LateAnswers
+  alias Oneiroi.Sunna.Questions.LateAnswerWorker
+  alias Oneiroi.Sunna.Work.Title
 
   setup do
     witness = Fixtures.account!()

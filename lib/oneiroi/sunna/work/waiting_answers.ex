@@ -16,7 +16,7 @@ defmodule Oneiroi.Sunna.Work.WaitingAnswers do
 
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Sunna.Wake.AnswerKinds
+  alias Oneiroi.Sunna.Wake
 
   @doc """
   The paragraph for the run whose key is `key`, led by a blank line so it
@@ -53,7 +53,7 @@ defmodule Oneiroi.Sunna.Work.WaitingAnswers do
         _none -> ""
       end
 
-    "#{AnswerKinds.kind_name(kind)} ##{n} (letter ##{letter.number}), landed " <>
+    "#{Wake.kind_name(kind)} ##{n} (letter ##{letter.number}), landed " <>
       Local.stamp(zone, letter.sent_at) <> kept
   end
 end

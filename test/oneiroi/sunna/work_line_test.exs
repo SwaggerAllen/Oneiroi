@@ -29,8 +29,8 @@ defmodule Oneiroi.Sunna.WorkLineTest do
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Commands
-  alias Oneiroi.Sunna.Work.Loop
   alias Oneiroi.Sunna.Commands.WorkRouter
+  alias Oneiroi.Sunna.Work.Loop
   alias Oneiroi.Sunna.Work.Worker
 
   defmodule Outlasted do

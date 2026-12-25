@@ -13,23 +13,22 @@ defmodule Oneiroi.Sunna.Queue.Service do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
-  alias Oneiroi.Sunna.Rules.Assignee
   alias Oneiroi.Sunna.Commands
+  alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.Queue.Household
+  alias Oneiroi.Sunna.Ports
   alias Oneiroi.Sunna.Queue.Actions, as: QueueActions
   alias Oneiroi.Sunna.Queue.BatchSort
+  alias Oneiroi.Sunna.Queue.Household
+  alias Oneiroi.Sunna.Queue.Moves, as: TaskMoves
+  alias Oneiroi.Sunna.Queue.Reads
   alias Oneiroi.Sunna.Queue.Restream
+  alias Oneiroi.Sunna.Queue.Sessions
   alias Oneiroi.Sunna.Queue.Space
   alias Oneiroi.Sunna.Queue.Templates, as: QueueTemplates
-  alias Oneiroi.Sunna.Commands.Queue, as: C
-  alias Oneiroi.Sunna.Queue.Reads
-  alias Oneiroi.Sunna.Commands.QueueRouter
-  alias Oneiroi.Sunna.Queue.Moves, as: TaskMoves
-  alias Oneiroi.Sunna.Queue.Sessions
-  alias Oneiroi.Sunna.Ports
-  alias Oneiroi.Sunna.Commands.WorkRouter
+  alias Oneiroi.Sunna.Rules
+  alias Oneiroi.Sunna.Rules.Assignee
 
   # ---- membership ----
 
@@ -102,7 +101,7 @@ defmodule Oneiroi.Sunna.Queue.Service do
   # see a new revision even when the old head was never approved.
   defp prior_pins(h, page, %{"class" => "change"}, actor, head) do
     recorded = for line <- page.history, line.pin, do: line.pin
-    me = Assignee.of_actor(actor)
+    me = Rules.assignee_of_actor(actor)
 
     if page.task.mark["answerer"] == me and (actor.kind == :witness or page.task.owner == me) do
       citations =
@@ -235,7 +234,7 @@ defmodule Oneiroi.Sunna.Queue.Service do
   end
 
   defp number_and_open(command) do
-    with {:ok, events} <- QueueRouter.dispatch_sited(command),
+    with {:ok, events} <- Commands.queue_dispatch(command),
          n when is_integer(n) <-
            Enum.find_value(events, &(match?(%E.TaskNumbered{}, &1) && &1.number)),
          {:ok, _opened} <- TaskMoves.dispatch_move(%{command | task: n}) do
@@ -615,7 +614,7 @@ defmodule Oneiroi.Sunna.Queue.Service do
           %{layers: layers} <- [Reads.task(household_id, task)],
           a <- List.flatten(layers),
           Enum.member?(lifted, {task, a.act_id}),
-          {:ok, %Assignee{kind: :resident, id: id}} <- [Assignee.parse(a.assignee)],
+          {:ok, %Assignee{kind: :resident, id: id}} <- [Rules.assignee_parse(a.assignee)],
           uniq: true,
           do: Ports.impl!(:work_check).enqueue_check(id)
     end
@@ -1149,7 +1148,7 @@ defmodule Oneiroi.Sunna.Queue.Service do
     command = %C.MakeBatch{actor: actor, at: Clock.now(), id: household_id, name: name}
 
     with :ok <- member(household_id, actor),
-         {:ok, events} <- QueueRouter.dispatch_sited(command) do
+         {:ok, events} <- Commands.queue_dispatch(command) do
       case Enum.find_value(events, &(match?(%E.BatchMade{}, &1) && &1.number)) do
         n when is_integer(n) -> {:ok, n}
         _none -> {:error, Error.new(:sunna_queue_invalid, :sunna_queue_batch_not_made)}
@@ -1226,7 +1225,7 @@ defmodule Oneiroi.Sunna.Queue.Service do
   def set_household_runs(household_id, runs, note, %Actor{} = actor) do
     with :ok <- household_member(household_id, actor),
          {:ok, events} <-
-           QueueRouter.dispatch_sited(%C.SetHouseholdRuns{
+           Commands.queue_dispatch(%C.SetHouseholdRuns{
              actor: actor,
              at: Clock.now(),
              id: household_id,
@@ -1278,7 +1277,7 @@ defmodule Oneiroi.Sunna.Queue.Service do
   # The household's own commands, on its stream.
   defp dispatch(household_id, actor, command) do
     with :ok <- member(household_id, actor),
-         {:ok, events} <- QueueRouter.dispatch_sited(command),
+         {:ok, events} <- Commands.queue_dispatch(command),
          do: outcome(events)
   end
 
@@ -1345,7 +1344,7 @@ defmodule Oneiroi.Sunna.Queue.Service do
     renewed = Enum.flat_map(events, &renewed/1) |> Enum.uniq_by(&elem(&1, 1))
 
     for {task, act, moved} <- renewed, resident_id = holders[act], is_binary(resident_id) do
-      WorkRouter.dispatch_sited(%Commands.RenewActivityRuns{
+      Commands.work_dispatch(%Commands.RenewActivityRuns{
         actor: Actor.platform(),
         at: Clock.now(),
         id: resident_id,
@@ -1372,7 +1371,7 @@ defmodule Oneiroi.Sunna.Queue.Service do
         kind in [E.ReviewDecided, E.ReviewWaived, E.StepCancelled],
         resident_id = holders[act],
         is_binary(resident_id) do
-      WorkRouter.dispatch_sited(%Commands.EndActivityRun{
+      Commands.work_dispatch(%Commands.EndActivityRun{
         actor: Actor.platform(),
         at: Clock.now(),
         id: resident_id,
@@ -1431,7 +1430,7 @@ defmodule Oneiroi.Sunna.Queue.Service do
   defp moves_a_holder?(event), do: renewed(event) != []
 
   defp resident_of(assignee) do
-    case Assignee.parse(assignee) do
+    case Rules.assignee_parse(assignee) do
       {:ok, %Assignee{kind: kind, id: id}} when kind in [:resident, :coder] -> id
       _other -> nil
     end

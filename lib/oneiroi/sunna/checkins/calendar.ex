@@ -17,10 +17,10 @@ defmodule Oneiroi.Sunna.Checkins.Calendar do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Config
   alias Oneiroi.Scope
+  alias Oneiroi.Sunna.Clock
   alias Oneiroi.Sunna.Error
-  alias Oneiroi.Sunna.Schedules.Service
+  alias Oneiroi.Sunna.Schedules
   alias Oneiroi.Sunna.Store
-  alias Oneiroi.Sunna.Clock.Ticks
 
   @daily %{freq: "daily"}
 
@@ -42,7 +42,7 @@ defmodule Oneiroi.Sunna.Checkins.Calendar do
        %{
          from: Date.to_iso8601(first),
          to: Date.to_iso8601(last),
-         today: Ticks.local_day(local),
+         today: Clock.local_day(local),
          zone: local.time_zone,
          days: Enum.map(Date.range(first, last), &Date.to_iso8601/1)
        }}
@@ -87,7 +87,7 @@ defmodule Oneiroi.Sunna.Checkins.Calendar do
   @spec schedules(String.t(), [String.t()]) :: %{String.t() => map()}
   def schedules(resident_id, days) do
     local = local_now(resident_id)
-    today = Ticks.local_day(local)
+    today = Clock.local_day(local)
     ahead = Enum.filter(days, &(&1 >= today))
 
     if ahead == [] do
@@ -121,14 +121,14 @@ defmodule Oneiroi.Sunna.Checkins.Calendar do
 
     entries =
       Enum.map(rules.checkins, &checkin(&1, noon, rules.quiet)) ++
-        Enum.map(Service.free_times_of(settings), &free_time(&1, noon)) ++
+        Enum.map(Schedules.free_times_of(settings), &free_time(&1, noon)) ++
         for(o <- rules.once, o.day == day, do: once(o, noon)) ++
         for(d <- rules.dates, local_day(d.on, zone) == day, do: date_entry(d, zone))
 
     %{
       quiet: rules.quiet,
       # How many, never when: a round's time is hers (sunna#29, #39).
-      rounds: length(Service.round_times(resident_id, day, rules.quiet, every, waking)),
+      rounds: length(Schedules.round_times(resident_id, day, rules.quiet, every, waking)),
       entries: Enum.sort_by(entries, &{DateTime.to_unix(&1.at, :microsecond), &1.kind, &1.key})
     }
   end
@@ -136,21 +136,21 @@ defmodule Oneiroi.Sunna.Checkins.Calendar do
   # A check-in whose time falls inside quiet hours waits for their end,
   # as the tick's `due/4` defers it.
   defp checkin(c, noon, quiet) do
-    set = Ticks.at_time(noon, c.time)
+    set = Clock.at_time(noon, c.time)
 
     at =
-      if Ticks.quiet?(set, quiet), do: Ticks.quiet_end(set, quiet), else: set
+      if Clock.quiet?(set, quiet), do: Clock.quiet_end(set, quiet), else: set
 
     entry("checkin", c.key, c.label, c.time, at, @daily)
     |> Map.put(:deferred, DateTime.compare(at, set) != :eq)
   end
 
   defp free_time(time, noon),
-    do: entry("free_time", time, nil, time, Ticks.at_time(noon, time), @daily)
+    do: entry("free_time", time, nil, time, Clock.at_time(noon, time), @daily)
 
   defp once(o, noon) do
     "free_time"
-    |> entry(Ticks.once_label(o.time), nil, o.time, Ticks.at_time(noon, o.time), nil)
+    |> entry(Clock.once_label(o.time), nil, o.time, Clock.at_time(noon, o.time), nil)
     |> Map.put(:added_by, o.added_by)
   end
 
@@ -198,7 +198,7 @@ defmodule Oneiroi.Sunna.Checkins.Calendar do
   end
 
   # One reading of now for the whole read, in her zone.
-  defp local_now(resident_id), do: Service.local_now(resident_id)
+  defp local_now(resident_id), do: Schedules.local_now(resident_id)
 
   defp quiet_of(%{quiet_from: from, quiet_to: to}) when is_binary(from) and is_binary(to),
     do: %{from: from, to: to}

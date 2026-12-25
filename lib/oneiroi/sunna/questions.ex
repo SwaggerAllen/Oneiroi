@@ -18,11 +18,15 @@ defmodule Oneiroi.Sunna.Questions do
       Oneiroi.Sunna.Coder,
       Oneiroi.Sunna.Wakes
     ],
-    exports: :all
+    exports: []
 
   use Oneiroi.Subsystem, system: :sunna, slug: :questions
 
+  alias Oneiroi.Sunna.Questions.Errors
+  alias Oneiroi.Sunna.Questions.LateAnswerWorker
   alias Oneiroi.Sunna.Questions.Listens
+  alias Oneiroi.Sunna.Questions.ListenWorker
+  alias Oneiroi.Sunna.Questions.QuestionWorker
 
   @doc false
   # The port this subsystem provides (systems/sunna/ports.md): a listen
@@ -36,7 +40,7 @@ defmodule Oneiroi.Sunna.Questions do
 
   @doc false
   # The kinds this subsystem builds, gathered by `Oneiroi.Sunna.errors/0` (apsu#93).
-  def errors, do: Oneiroi.Sunna.Questions.Errors.all()
+  def errors, do: Errors.all()
 
   @doc false
   # The settings this subsystem reads, gathered by `Oneiroi.Sunna.config/0` (apsu#93).
@@ -78,11 +82,15 @@ defmodule Oneiroi.Sunna.Questions do
     ]
 
   @doc "Runs a job queued under `Oneiroi.Sunna.ListenWorker`, the old name of `ListenWorker` (one release)."
-  defexport(run_listen_worker(args), do: Oneiroi.Sunna.Questions.ListenWorker.run(args))
+  defexport(run_listen_worker(args), do: ListenWorker.run(args))
 
   @doc "Runs a job queued under `Oneiroi.Sunna.QuestionWorker`, the old name of `QuestionWorker` (one release)."
-  defexport(run_question_worker(args), do: Oneiroi.Sunna.Questions.QuestionWorker.run(args))
+  defexport(run_question_worker(args), do: QuestionWorker.run(args))
 
   @doc "Runs a job queued under `Oneiroi.Sunna.LateAnswerWorker`, the old name of `LateAnswerWorker` (one release)."
-  defexport(run_late_answer_worker(args), do: Oneiroi.Sunna.Questions.LateAnswerWorker.run(args))
+  defexport(run_late_answer_worker(args), do: LateAnswerWorker.run(args))
+  # ---- the facade (apsu#93): what the other subsystems and the system call ----
+
+  @doc "See `Listens.sweep/0`."
+  defexport(sweep(), do: Listens.sweep())
 end

@@ -20,9 +20,17 @@ defmodule Oneiroi.Sunna.Checkins do
       Oneiroi.Sunna.FreeTime,
       Oneiroi.Sunna.Work
     ],
-    exports: :all
+    exports: []
 
   use Oneiroi.Subsystem, system: :sunna, slug: :checkins
+
+  alias Oneiroi.Sunna.Checkins.Backfill
+  alias Oneiroi.Sunna.Checkins.BackfillWorker
+  alias Oneiroi.Sunna.Checkins.Calendar
+  alias Oneiroi.Sunna.Checkins.Claims
+  alias Oneiroi.Sunna.Checkins.Errors
+  alias Oneiroi.Sunna.Checkins.Firings
+  alias Oneiroi.Sunna.Checkins.History
 
   alias Oneiroi.Sunna.Checkins.Steps
 
@@ -43,7 +51,7 @@ defmodule Oneiroi.Sunna.Checkins do
 
   @doc false
   # The kinds this subsystem builds, gathered by `Oneiroi.Sunna.errors/0` (apsu#93).
-  def errors, do: Oneiroi.Sunna.Checkins.Errors.all()
+  def errors, do: Errors.all()
 
   @doc false
   # The settings this subsystem reads, gathered by `Oneiroi.Sunna.config/0` (apsu#93).
@@ -83,5 +91,81 @@ defmodule Oneiroi.Sunna.Checkins do
   end
 
   @doc "Runs a job queued under `Oneiroi.Sunna.BackfillWorker`, the old name of `BackfillWorker` (one release)."
-  defexport(run_backfill_worker(args), do: Oneiroi.Sunna.Checkins.BackfillWorker.run(args))
+  defexport(run_backfill_worker(args), do: BackfillWorker.run(args))
+  # ---- the facade (apsu#93): what the other subsystems and the system call ----
+
+  @doc "See `Backfill.start/5`."
+  defexport(backfill_start(resident_id, from, to, lists, arg5),
+    do: Backfill.start(resident_id, from, to, lists, arg5)
+  )
+
+  @doc "See `Backfill.status/1`."
+  defexport(backfill_status(resident_id), do: Backfill.status(resident_id))
+
+  @doc "See `Backfill.stop/1`."
+  defexport(backfill_stop(resident_id), do: Backfill.stop(resident_id))
+
+  @doc "See `Calendar.range/3`."
+  defexport(calendar_range(resident_id, from, to), do: Calendar.range(resident_id, from, to))
+
+  @doc "See `Calendar.schedules/2`."
+  defexport(calendar_schedules(resident_id, days), do: Calendar.schedules(resident_id, days))
+
+  @doc "See `Claims.house_tick/3`."
+  defexport(house_tick(h, local, checkins), do: Claims.house_tick(h, local, checkins))
+
+  @doc "See `Claims.resident_tick/1`."
+  defexport(resident_tick(id), do: Claims.resident_tick(id))
+
+  @doc "See `Firings.checkin_fired_before/2`."
+  defexport(checkin_fired_before(resident_id, at),
+    do: Firings.checkin_fired_before(resident_id, at)
+  )
+
+  @doc "See `Firings.checkin_step/7`."
+  defexport(checkin_step(resident_id, checkin, day, local, quiet, outcome, actor),
+    do: Firings.checkin_step(resident_id, checkin, day, local, quiet, outcome, actor)
+  )
+
+  @doc "See `Firings.retry_checkin/3`."
+  defexport(retry_checkin(id, key, actor), do: Firings.retry_checkin(id, key, actor))
+
+  @doc "See `Firings.retry_free_time/2`."
+  defexport(retry_free_time(resident_id, actor), do: Firings.retry_free_time(resident_id, actor))
+
+  @doc "See `Firings.retry_round/2`."
+  defexport(retry_round(resident_id, actor), do: Firings.retry_round(resident_id, actor))
+
+  @doc "See `Firings.run_round/4`."
+  defexport(run_round(resident_id, day, slot, actor),
+    do: Firings.run_round(resident_id, day, slot, actor)
+  )
+
+  @doc "See `Firings.wake_main_now/3`."
+  defexport(wake_main_now(resident_id, note, actor),
+    do: Firings.wake_main_now(resident_id, note, actor)
+  )
+
+  @doc "See `Firings.wake_main_now/4`."
+  defexport(wake_main_now(resident_id, note, actor, opts),
+    do: Firings.wake_main_now(resident_id, note, actor, opts)
+  )
+
+  @doc "See `History.action/2`."
+  defexport(history_action(id, turn), do: History.action(id, turn))
+
+  @doc "See `History.list/2`."
+  defexport(history_list(kind, id), do: History.list(kind, id))
+
+  @doc "See `Steps.ended/4`."
+  defexport(step_ended(id, run_id, turn, result), do: Steps.ended(id, run_id, turn, result))
+
+  @doc "See `Steps.perform/1`."
+  defexport(step_perform(arg1), do: Steps.perform(arg1))
+
+  @doc "See `Steps.perform/2`."
+  defexport(step_perform(arg1, house), do: Steps.perform(arg1, house))
+
+  @doc "See `Steps.start/3`."
+  defexport(step_start(id, run_id, turn), do: Steps.start(id, run_id, turn))
 end

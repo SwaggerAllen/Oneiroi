@@ -19,8 +19,8 @@ defmodule Oneiroi.Sunna.ClaudeCodeCapsTest do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Sunna
-  alias Oneiroi.Sunna.Rules.Slots
   alias Oneiroi.Sunna.Queue.Reads
+  alias Oneiroi.Sunna.Rules.Slots
   alias Oneiroi.Sunna.Work.Loop
 
   setup do

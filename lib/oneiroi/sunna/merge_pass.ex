@@ -8,9 +8,12 @@ defmodule Oneiroi.Sunna.MergePass do
       Oneiroi.Sunna.Rules,
       Oneiroi.Sunna.Queue
     ],
-    exports: :all
+    exports: []
 
   use Oneiroi.Subsystem, system: :sunna, slug: :merge_pass
+
+  alias Oneiroi.Sunna.MergePass.AutoMerge
+  alias Oneiroi.Sunna.MergePass.Pass
 
   @doc false
   # The settings this subsystem reads, gathered by `Oneiroi.Sunna.config/0` (apsu#93).
@@ -35,4 +38,39 @@ defmodule Oneiroi.Sunna.MergePass do
   def cast_on_off("off"), do: {:ok, false}
   # oneiroi:allow error_site: a config cast's contract is Oneiroi.Config's {:error, message}
   def cast_on_off(other), do: {:error, "is #{inspect(other)}, expected on or off"}
+  # ---- the facade (apsu#93): what the other subsystems and the system call ----
+
+  @doc "See `AutoMerge.candidates/0`."
+  defexport(auto_merge_candidates(), do: AutoMerge.candidates())
+
+  @doc "See `AutoMerge.gate/3`."
+  defexport(auto_merge_gate(household_id, number, act_id),
+    do: AutoMerge.gate(household_id, number, act_id)
+  )
+
+  @doc "See `Pass.claim/1`."
+  defexport(pass_claim(household_id), do: Pass.claim(household_id))
+
+  @doc "See `Pass.eligible/1`."
+  defexport(pass_eligible(household_id), do: Pass.eligible(household_id))
+
+  @doc "See `Pass.finish/1`."
+  defexport(pass_finish(household_id), do: Pass.finish(household_id))
+
+  @doc "See `Pass.households/0`."
+  defexport(pass_households(), do: Pass.households())
+
+  @doc "See `Pass.mark_dirty/1`."
+  defexport(pass_mark_dirty(household_id), do: Pass.mark_dirty(household_id))
+
+  @doc "See `Pass.recover/0`."
+  defexport(pass_recover(), do: Pass.recover())
+
+  @doc "See `Pass.rerun_spent?/3`."
+  defexport(pass_rerun_spent?(household_id, task, head),
+    do: Pass.rerun_spent?(household_id, task, head)
+  )
+
+  @doc "See `Pass.seen/2`."
+  defexport(pass_seen(household_id, fingerprint), do: Pass.seen(household_id, fingerprint))
 end

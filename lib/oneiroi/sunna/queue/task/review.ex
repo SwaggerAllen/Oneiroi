@@ -43,12 +43,11 @@ defmodule Oneiroi.Sunna.Queue.Task.Review do
   import Oneiroi.Sunna.Queue.Task.Guards,
     only: [authorized: 3, merge_awaited?: 3, same_pin?: 2, waivable: 3]
 
+  alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.Rules.Graph, as: G
   alias Oneiroi.Sunna.Queue.Task.Returns
-  alias Oneiroi.Sunna.Commands.Queue, as: C
-  alias Oneiroi.Sunna.Rules.QueueRules, as: R
+  alias Oneiroi.Sunna.Rules
 
   @outcomes ~w(approved changes declined)
 
@@ -155,7 +154,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Review do
     do: {:error, Error.new(:sunna_queue_not_yours, :sunna_queue_respell_platform)}
 
   def execute(%{} = s, %C.AttachPr{} = c) do
-    artifact = R.blank_nil(c.artifact)
+    artifact = Rules.blank_nil(c.artifact)
 
     with {:ok, task, act} <- activity(s, c.task, c.act),
          :ok <- merge_review(act),
@@ -299,7 +298,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Review do
         task: c.task,
         act: nil,
         by: by,
-        note: R.blank_nil(c.note) || "#{by} waives her reviews on this task."
+        note: Rules.blank_nil(c.note) || "#{by} waives her reviews on this task."
       }
 
       # Taken already, so not pending: the standing waiver's own pass
@@ -370,7 +369,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Review do
         task: c.task,
         act: act.id,
         released: false,
-        note: R.blank_nil(c.note) || "Unwaived by its reviewer: hers to decide again."
+        note: Rules.blank_nil(c.note) || "Unwaived by its reviewer: hers to decide again."
       }
 
       withdrawn ++ [reopened | returned_after(s, task, act, c)]
@@ -432,7 +431,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Review do
 
   # Her own note, or one saying what the waiver ahead is.
   defp ahead_note(act, note) do
-    case R.blank_nil(note) do
+    case Rules.blank_nil(note) do
       text when text in [nil, "Waived without a note."] ->
         "#{act.id}'s reviewer waives it ahead, and her later reviews on this task."
 
@@ -452,7 +451,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Review do
           task: c.task,
           act: act,
           by: by,
-          note: R.blank_nil(c.note) || "#{by} no longer waives her reviews on this task."
+          note: Rules.blank_nil(c.note) || "#{by} no longer waives her reviews on this task."
         }
       ],
       else: []
@@ -577,7 +576,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Review do
       slot?(act.artifact) ->
         {:error, Error.new(:sunna_queue_slot_open, :sunna_queue_decide_slot)}
 
-      act.artifact && not R.words?(c.pin, 64) ->
+      act.artifact && not Rules.words?(c.pin, 64) ->
         {:error, Error.new(:sunna_queue_pin_required, :sunna_queue_decide_pin)}
 
       true ->
@@ -590,7 +589,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Review do
   # earlier activity of the task, the refusal says which, and names the
   # activities it could go back to.
   defp decide(s, task, act, c) do
-    target = R.blank_nil(c.return_to) || act.throwback
+    target = Rules.blank_nil(c.return_to) || act.throwback
 
     case returned(s, task, act, target) do
       {:ok, returned} ->
@@ -631,7 +630,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Review do
   # The activities before the review's layer, as a refusal names them.
   defp earlier(s, task, act) do
     ids =
-      for layer <- Enum.take(task.layers, G.layer_of(task, act.id) || 0),
+      for layer <- Enum.take(task.layers, Rules.graph_layer_of(task, act.id) || 0),
           id <- layer,
           Map.has_key?(s.acts, id),
           do: id
@@ -713,8 +712,8 @@ defmodule Oneiroi.Sunna.Queue.Task.Review do
   defp returned(_s, _task, _act, nil), do: :error
 
   defp returned(s, task, act, target) do
-    from = G.layer_of(task, target)
-    to = G.layer_of(task, act.id)
+    from = Rules.graph_layer_of(task, target)
+    to = Rules.graph_layer_of(task, act.id)
 
     if is_integer(from) and from < to do
       between =
@@ -824,7 +823,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Review do
   # approved, a document would wait on a merge the platform can never
   # see. An open slot keeps its own refusal.
   defp pr_named(s, task, act, "approved") do
-    if slot?(act.artifact) or not merge_awaited?(s, task, act) or R.pr_citation?(act.artifact),
+    if slot?(act.artifact) or not merge_awaited?(s, task, act) or Rules.pr_citation?(act.artifact),
       do: :ok,
       else:
         {:error,
@@ -855,7 +854,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Review do
   defp not_finished(_act), do: :ok
 
   defp pr_given(act, artifact) do
-    if R.pr_citation?(artifact),
+    if Rules.pr_citation?(artifact),
       do: :ok,
       else:
         {:error,
@@ -902,7 +901,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Review do
     from = review.artifact
     slot? = String.starts_with?(from, "slot:")
 
-    for later <- Enum.drop(task.layers, G.layer_of(task, review.id)),
+    for later <- Enum.drop(task.layers, Rules.graph_layer_of(task, review.id)),
         id <- later,
         id != review.id,
         a = s.acts[id],

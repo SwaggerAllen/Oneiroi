@@ -1,8 +1,8 @@
 defmodule Oneiroi.Sunna.TaskMovesTest do
   use ExUnit.Case, async: true
 
-  alias Oneiroi.Sunna.Queue.Moves
   alias Oneiroi.Sunna.Commands.TaskRouter
+  alias Oneiroi.Sunna.Queue.Moves
 
   # Compiled imports include aliases, qualified calls and captures.
   # The router's generated dispatch_sited wrapper calls dispatch/2.

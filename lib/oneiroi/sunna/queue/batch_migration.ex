@@ -6,11 +6,11 @@ defmodule Oneiroi.Sunna.Queue.BatchMigration do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Repo
   alias Oneiroi.Scope
-  alias Oneiroi.Sunna.Events.Queue.BacklogArranged
+  alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Commands.Queue.MigrateBatches
-  alias Oneiroi.Sunna.Commands.QueueRouter
-  alias Oneiroi.Sunna.Store.Queue, as: S
+  alias Oneiroi.Sunna.Events.Queue.BacklogArranged
   alias Oneiroi.Sunna.Queue.Moves
+  alias Oneiroi.Sunna.Store.Queue, as: S
 
   def run(_) do
     houses =
@@ -67,7 +67,7 @@ defmodule Oneiroi.Sunna.Queue.BatchMigration do
         }
       end)
 
-    with {:ok, _} <- QueueRouter.dispatch_sited(command), do: :ok
+    with {:ok, _} <- Commands.queue_dispatch(command), do: :ok
   end
 
   defp finished?(members) do

@@ -42,13 +42,13 @@ defmodule Oneiroi.Sunna.Queue.Restream do
   alias Oneiroi.Event.Types
   alias Oneiroi.Repo
   alias Oneiroi.Scope
+  alias Oneiroi.Sunna.Commands
+  alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Events.Restream
   alias Oneiroi.Sunna.Queue.Household
   alias Oneiroi.Sunna.Queue.Release
-  alias Oneiroi.Sunna.Commands.Queue, as: C
-  alias Oneiroi.Sunna.Commands.QueueRouter
   alias Oneiroi.Sunna.Store.Queue, as: S
 
   import Ecto.Query, only: [from: 2]
@@ -136,7 +136,7 @@ defmodule Oneiroi.Sunna.Queue.Restream do
   defp mark(household_id) do
     command = %C.RestreamQueue{actor: actor(), at: Clock.now(), id: household_id}
 
-    case QueueRouter.dispatch_sited(command) do
+    case Commands.queue_dispatch(command) do
       {:ok, _events} -> :ok
       {:error, _e} = refused -> refused
     end

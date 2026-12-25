@@ -25,8 +25,8 @@ defmodule Oneiroi.Sunna.QuestionRouteTest do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.Questions.Routes
   alias Oneiroi.Sunna.Questions.QuestionWorker
+  alias Oneiroi.Sunna.Questions.Routes
   alias Oneiroi.Sunna.Queue.Reads
   alias Oneiroi.Sunna.Queue.Service
   alias Oneiroi.Sunna.Queue.Task, as: QueueTask

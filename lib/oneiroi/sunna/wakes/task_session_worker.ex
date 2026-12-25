@@ -16,7 +16,7 @@ defmodule Oneiroi.Sunna.Wakes.TaskSessionWorker do
   """
   use Oneiroi.Worker, queue: :sunna_work
 
-  alias Oneiroi.Sunna.Queue.Reads
+  alias Oneiroi.Sunna.Queue
   alias Oneiroi.Sunna.Wakes.TaskWakes
 
   def run(%{"step" => "release", "household_id" => h, "task" => task, "reason" => reason}),
@@ -75,7 +75,7 @@ defmodule Oneiroi.Sunna.Wakes.TaskSessionWorker do
 
   # Reviews that have asked for changes on the task.
   defp returned_changes(h, task) do
-    case Reads.task(h, task) do
+    case Queue.task(h, task) do
       %{history: history} ->
         for row <- history, row.what == "decided", row.outcome == "changes", do: row.act_id
 

@@ -13,17 +13,14 @@ defmodule Oneiroi.Sunna.Tick.Worker do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Scope
-  alias Oneiroi.Sunna.Checkins.Claims
-  alias Oneiroi.Sunna.Checkins.Firings
-  alias Oneiroi.Sunna.FreeTime.FreeTimes
-  alias Oneiroi.Sunna.FreeTime.Worker, as: FreeTimeWorker
-  alias Oneiroi.Sunna.Questions.Listens
-  alias Oneiroi.Sunna.Schedules.Service
+  alias Oneiroi.Sunna.Checkins
+  alias Oneiroi.Sunna.Clock
+  alias Oneiroi.Sunna.FreeTime
+  alias Oneiroi.Sunna.Questions
+  alias Oneiroi.Sunna.Schedules
   alias Oneiroi.Sunna.Store
-  alias Oneiroi.Sunna.Clock.Ticks
-  alias Oneiroi.Sunna.Wakes.Routes
-  alias Oneiroi.Sunna.Work.Loop
-  alias Oneiroi.Sunna.Work.Worker, as: WorkWorker
+  alias Oneiroi.Sunna.Wakes
+  alias Oneiroi.Sunna.Work
   @actor Actor.new(:job, "sunna_tick")
 
   # The roster is read in a platform-scoped transaction of its own: the
@@ -41,7 +38,7 @@ defmodule Oneiroi.Sunna.Tick.Worker do
     for resident_id <- Enum.uniq(active ++ scheduled), do: tick(resident_id)
 
     # Each tick, every open listen past its deadline decided (sunna#216).
-    Listens.sweep()
+    Questions.sweep()
   end
 
   @doc "One resident's tick; public so a test can drive one minute by hand."
@@ -59,9 +56,9 @@ defmodule Oneiroi.Sunna.Tick.Worker do
   end
 
   defp tick_active(resident_id) do
-    local = Service.local_now(resident_id)
-    day = Ticks.local_day(local)
-    _ = Service.mark_hour(resident_id, local, @actor)
+    local = Schedules.local_now(resident_id)
+    day = Clock.local_day(local)
+    _ = Schedules.mark_hour(resident_id, local, @actor)
 
     {checkins, settings} =
       Scope.resident(resident_id, fn -> {Store.checkins(), Store.settings()} end)
@@ -69,10 +66,10 @@ defmodule Oneiroi.Sunna.Tick.Worker do
     quiet = quiet_of(settings)
     outcomes = outcomes(resident_id, day, checkins)
 
-    ready = Claims.resident_tick(resident_id)
+    ready = Checkins.resident_tick(resident_id)
 
     for checkin <- checkins, ready == :ok do
-      Firings.checkin_step(
+      Checkins.checkin_step(
         resident_id,
         checkin,
         day,
@@ -86,8 +83,8 @@ defmodule Oneiroi.Sunna.Tick.Worker do
     free_time(resident_id, settings, local, day)
     rounds(resident_id, settings, quiet, local, day)
     work(resident_id)
-    _ = Routes.wake_for_letters(resident_id, local, quiet, @actor)
-    _ = Routes.wake_free_time(resident_id, local, quiet, @actor)
+    _ = Wakes.wake_for_letters(resident_id, local, quiet, @actor)
+    _ = Wakes.wake_free_time(resident_id, local, quiet, @actor)
     :ok
   end
 
@@ -100,25 +97,25 @@ defmodule Oneiroi.Sunna.Tick.Worker do
   # later slot the label of an earlier run, and the label once swallowed
   # it. A day recorded before slots (slot nil) still had its one.
   defp free_time(resident_id, settings, local, day) do
-    ran = Scope.resident(resident_id, fn -> Service.free_time_ran(settings, day) end)
+    ran = Scope.resident(resident_id, fn -> Schedules.free_time_ran(settings, day) end)
     # A one-off or a woken run (sunna#44, #45) is not a standing slot's.
     recent =
       resident_id
       |> Scope.resident(fn -> Store.free_time_history(8) end)
-      |> Enum.filter(&Ticks.standing?(&1.slot))
+      |> Enum.filter(&Clock.standing?(&1.slot))
 
     late = Oneiroi.Config.fetch!(:sunna, :late_minutes) * 60
 
-    for time <- Service.free_times_of(settings),
+    for time <- Schedules.free_times_of(settings),
         not Map.has_key?(ran, nil),
-        slot = Ticks.at_time(local, time),
+        slot = Clock.at_time(local, time),
         not Enum.any?(recent, &(DateTime.compare(&1.at, slot) != :lt)),
         since = DateTime.diff(local, slot, :second),
         since >= 0 and since <= late do
       # The bedtime slot (sunna#34): the scene pass first, as a job, and
       # free time follows its end; every other slot runs here.
       if time == Oneiroi.Config.fetch!(:sunna, :scene_slot),
-        do: FreeTimeWorker.enqueue_scene(resident_id, day, time, nil, 1),
+        do: FreeTime.enqueue_scene(resident_id, day, time, nil, 1),
         else: once_held(resident_id, day, time, &standing_ran?(resident_id, slot, &1))
     end
 
@@ -131,9 +128,9 @@ defmodule Oneiroi.Sunna.Tick.Worker do
   defp once(resident_id, ran, local, day, late) do
     for o <- Scope.resident(resident_id, fn -> Store.free_time_once_from(day) end),
         o.day == day,
-        label = Ticks.once_label(o.time),
+        label = Clock.once_label(o.time),
         not Map.has_key?(ran, label),
-        since = DateTime.diff(local, Ticks.at_time(local, o.time), :second),
+        since = DateTime.diff(local, Clock.at_time(local, o.time), :second),
         since >= 0 and since <= late do
       once_held(resident_id, day, label, &once_ran?(resident_id, day, &1))
     end
@@ -142,7 +139,7 @@ defmodule Oneiroi.Sunna.Tick.Worker do
   defp once_ran?(resident_id, day, label),
     do:
       resident_id
-      |> Scope.resident(fn -> Service.free_time_ran(nil, day) end)
+      |> Scope.resident(fn -> Schedules.free_time_ran(nil, day) end)
       |> Map.has_key?(label)
 
   # One slot fired by one tick at a time (sunna#66). A wake can hold its
@@ -157,7 +154,7 @@ defmodule Oneiroi.Sunna.Tick.Worker do
 
     if :global.set_lock(lock, [node()], 0) do
       try do
-        if ran?.(slot), do: :ran, else: FreeTimes.run_free_time(resident_id, day, slot, @actor)
+        if ran?.(slot), do: :ran, else: FreeTime.run_free_time(resident_id, day, slot, @actor)
       after
         :global.del_lock(lock, [node()])
       end
@@ -169,7 +166,7 @@ defmodule Oneiroi.Sunna.Tick.Worker do
   defp standing_ran?(resident_id, instant, _slot) do
     resident_id
     |> Scope.resident(fn -> Store.free_time_history(8) end)
-    |> Enum.any?(&(Ticks.standing?(&1.slot) and DateTime.compare(&1.at, instant) != :lt))
+    |> Enum.any?(&(Clock.standing?(&1.slot) and DateTime.compare(&1.at, instant) != :lt))
   end
 
   # The day's thinking rounds (sunna#29), each run once when its drawn
@@ -181,11 +178,11 @@ defmodule Oneiroi.Sunna.Tick.Worker do
 
     late = Oneiroi.Config.fetch!(:sunna, :late_minutes) * 60
 
-    for time <- Service.round_times(resident_id, day, quiet, every, own_waking),
-        since = DateTime.diff(local, Ticks.at_time(local, time), :second),
+    for time <- Schedules.round_times(resident_id, day, quiet, every, own_waking),
+        since = DateTime.diff(local, Clock.at_time(local, time), :second),
         since >= 0 and since <= late,
-        not Ticks.quiet?(local, quiet) do
-      Firings.run_round(resident_id, day, time, @actor)
+        not Clock.quiet?(local, quiet) do
+      Checkins.run_round(resident_id, day, time, @actor)
     end
 
     :ok
@@ -196,7 +193,7 @@ defmodule Oneiroi.Sunna.Tick.Worker do
   # empty and then got an item, resumes. A job, never the tick's own
   # turn: free time ran above first, and care outranks work.
   defp work(resident_id) do
-    if Loop.due?(resident_id), do: WorkWorker.enqueue_check(resident_id)
+    if Work.due?(resident_id), do: Work.enqueue_check(resident_id)
     :ok
   end
 

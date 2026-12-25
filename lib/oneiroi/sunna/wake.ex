@@ -20,9 +20,15 @@ defmodule Oneiroi.Sunna.Wake do
       Oneiroi.Sunna.Commands,
       Oneiroi.Sunna.Schedules
     ],
-    exports: :all
+    exports: []
 
   use Oneiroi.Subsystem, system: :sunna, slug: :wake
+
+  alias Oneiroi.Sunna.Wake.AnswerKinds
+  alias Oneiroi.Sunna.Wake.Call
+  alias Oneiroi.Sunna.Wake.ClosingText
+  alias Oneiroi.Sunna.Wake.Errors
+  alias Oneiroi.Sunna.Wake.Log
 
   @doc "Wakes the resident in the session with the note; the answer is a captured turn."
   @callback wake(
@@ -191,7 +197,7 @@ defmodule Oneiroi.Sunna.Wake do
 
   @doc false
   # The kinds this subsystem builds, gathered by `Oneiroi.Sunna.errors/0` (apsu#93).
-  def errors, do: Oneiroi.Sunna.Wake.Errors.all()
+  def errors, do: Errors.all()
 
   @doc false
   # The settings this subsystem reads, gathered by `Oneiroi.Sunna.config/0` (apsu#93).
@@ -213,4 +219,72 @@ defmodule Oneiroi.Sunna.Wake do
 
   # oneiroi:allow error_site: a config cast's contract is Oneiroi.Config's {:error, message}
   def cast_wake(other), do: {:error, "is #{inspect(other)}, expected \"brain\""}
+  # ---- the facade (apsu#93): what the other subsystems and the system call ----
+
+  @doc "See `AnswerKinds.kind_name/1`."
+  defexport(kind_name(kind), span: false, do: AnswerKinds.kind_name(kind))
+
+  @doc "See `Call.checkin_note/2`."
+  defexport(checkin_note(resident_id, checkin), do: Call.checkin_note(resident_id, checkin))
+
+  @doc "See `Call.part_text/2`."
+  defexport(part_text(resident_id, key), do: Call.part_text(resident_id, key))
+
+  @doc "See `Call.part_texts/2`."
+  defexport(part_texts(resident_id, parts), do: Call.part_texts(resident_id, parts))
+
+  @doc "See `Call.resident/1`."
+  defexport(wake_resident(resident_id), do: Call.resident(resident_id))
+
+  @doc "See `Call.wake/4`."
+  defexport(wake(resident_id, key, note, purpose), do: Call.wake(resident_id, key, note, purpose))
+
+  @doc "See `Call.wake/5`."
+  defexport(wake(resident_id, key, note, purpose, opts),
+    do: Call.wake(resident_id, key, note, purpose, opts)
+  )
+
+  @doc "See `Call.wake_main/3`."
+  defexport(wake_main(resident_id, note, actor), do: Call.wake_main(resident_id, note, actor))
+
+  @doc "See `Call.wake_main/4`."
+  defexport(wake_main(resident_id, note, actor, opts),
+    do: Call.wake_main(resident_id, note, actor, opts)
+  )
+
+  @doc "See `ClosingText.settle/2`."
+  defexport(closing_settle(answer, handlers),
+    span: false,
+    do: ClosingText.settle(answer, handlers)
+  )
+
+  @doc "See `Log.list/1`."
+  defexport(log_list(resident_ids), do: Log.list(resident_ids))
+
+  @doc "See `Log.list/2`."
+  defexport(log_list(resident_ids, limit), do: Log.list(resident_ids, limit))
+
+  @doc "See `Log.manifest/3`."
+  defexport(log_manifest(resident_id, channel, causes),
+    do: Log.manifest(resident_id, channel, causes)
+  )
+
+  @doc "See `Log.manifest/4`."
+  defexport(log_manifest(resident_id, channel, causes, opts),
+    do: Log.manifest(resident_id, channel, causes, opts)
+  )
+
+  @doc "See `Log.read/2`."
+  defexport(log_read(resident_id, nil), do: Log.read(resident_id, nil))
+
+  @doc "See `Log.read?/2`."
+  defexport(log_read?(resident_id, nil), do: Log.read?(resident_id, nil))
+
+  @doc "See `Log.run/3`."
+  defexport(log_run(resident_id, channel, causes), do: Log.run(resident_id, channel, causes))
+
+  @doc "See `Log.run/4`."
+  defexport(log_run(resident_id, channel, causes, opts),
+    do: Log.run(resident_id, channel, causes, opts)
+  )
 end

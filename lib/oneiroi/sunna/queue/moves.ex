@@ -4,9 +4,9 @@ defmodule Oneiroi.Sunna.Queue.Moves do
   (sunna#127, sunna#247). Dispatch includes the strong queue projection.
   """
 
-  alias Oneiroi.Sunna.Error
+  alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Commands.Queue, as: C
-  alias Oneiroi.Sunna.Commands.TaskRouter
+  alias Oneiroi.Sunna.Error
 
   # These exemptions cannot close, archive or reopen a member.
   # In particular ClearTaskWait must run while the
@@ -34,10 +34,10 @@ defmodule Oneiroi.Sunna.Queue.Moves do
   # since a saved rule can claim the new task immediately.
   def dispatch_move(%type{} = command)
       when type in @unlocked or type in [C.SetTaskWait, C.OpenTask],
-      do: TaskRouter.dispatch_sited(command)
+      do: Commands.task_dispatch(command)
 
   def dispatch_move(command),
-    do: locked(command.id, fn -> TaskRouter.dispatch_sited(command) end)
+    do: locked(command.id, fn -> Commands.task_dispatch(command) end)
 
   # Four randomized backoffs, before the multi-second retries.
   @retries 4

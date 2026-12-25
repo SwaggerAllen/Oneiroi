@@ -12,8 +12,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Guards do
 
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.Rules.Graph, as: G
-  alias Oneiroi.Sunna.Rules.QueueRules, as: R
+  alias Oneiroi.Sunna.Rules
 
   @doc """
   The gated activities a review authorizes (§6.1): in the layer after
@@ -21,11 +20,11 @@ defmodule Oneiroi.Sunna.Queue.Task.Guards do
   """
   @spec authorized(map(), map(), map()) :: [String.t()]
   def authorized(s, task, review) do
-    i = G.layer_of(task, review.id)
+    i = Rules.graph_layer_of(task, review.id)
 
     for id <- Enum.at(task.layers, i + 1) || [],
         a = s.acts[id],
-        a.type in G.guarded_types(),
+        a.type in Rules.graph_guarded_types(),
         a.status not in ~w(done skipped),
         guards?(review, a),
         do: id
@@ -40,7 +39,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Guards do
 
   # The approving review in front of a gated activity, or nil.
   defp review_of(s, task, act) do
-    case G.layer_of(task, act.id) do
+    case Rules.graph_layer_of(task, act.id) do
       i when is_integer(i) and i > 0 ->
         task.layers
         |> Enum.at(i - 1)
@@ -58,7 +57,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Guards do
   """
   @spec lapsed(map(), map(), map(), term(), map()) :: struct() | nil
   def lapsed(s, task, act, head, c) do
-    with true <- act.type in G.guarded_types(),
+    with true <- act.type in Rules.graph_guarded_types(),
          %{approved_pin: approved} = review when is_binary(approved) <- review_of(s, task, act),
          true <- is_binary(head) and not same_pin?(head, approved) do
       %E.ApprovalLapsed{
@@ -88,12 +87,12 @@ defmodule Oneiroi.Sunna.Queue.Task.Guards do
   @spec pin_ok(map(), map(), map(), term()) :: :ok | {:error, Error.t()}
   def pin_ok(s, task, act, pin) do
     cond do
-      act.type in G.gated_types() ->
+      act.type in Rules.graph_gated_types() ->
         approved_pin_ok(review_of(s, task, act), pin)
 
       # A promotion with a review in front of it is done on the revision
       # that review approved; with none, or none approving, on any (sunna#105).
-      act.type in G.guarded_types() ->
+      act.type in Rules.graph_guarded_types() ->
         case review_of(s, task, act) do
           %{approved_pin: approved} = review when is_binary(approved) ->
             approved_pin_ok(review, pin)
@@ -141,7 +140,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Guards do
   """
   @spec merge_awaited?(map(), map(), map()) :: boolean()
   def merge_awaited?(s, task, review) do
-    i = G.layer_of(task, review.id)
+    i = Rules.graph_layer_of(task, review.id)
 
     review.action == "merge" and is_binary(review.artifact) and
       not Enum.any?(
@@ -173,7 +172,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Guards do
       close_waits(s, review) != :ok ->
         close_waits(s, review)
 
-      merge_awaited?(s, task, review) and not R.pr_citation?(review.artifact) ->
+      merge_awaited?(s, task, review) and not Rules.pr_citation?(review.artifact) ->
         {:error,
          Error.new(:sunna_queue_pr_required, :sunna_queue_waive_not_a_pr,
            named:

@@ -15,9 +15,16 @@ defmodule Oneiroi.Sunna.Coder do
       Oneiroi.Sunna.Rules,
       Oneiroi.Sunna.Queue
     ],
-    exports: :all
+    exports: []
 
   use Oneiroi.Subsystem, system: :sunna, slug: :coder
+
+  alias Oneiroi.Sunna.Coder.Bells
+  alias Oneiroi.Sunna.Coder.Coders
+  alias Oneiroi.Sunna.Coder.Delegations
+  alias Oneiroi.Sunna.Coder.Errors
+  alias Oneiroi.Sunna.Coder.Sweeps
+  alias Oneiroi.Sunna.Coder.Worker
 
   alias Oneiroi.Sunna.Coder.Bindings
 
@@ -48,7 +55,7 @@ defmodule Oneiroi.Sunna.Coder do
 
   @doc false
   # The kinds this subsystem builds, gathered by `Oneiroi.Sunna.errors/0` (apsu#93).
-  def errors, do: Oneiroi.Sunna.Coder.Errors.all()
+  def errors, do: Errors.all()
 
   @doc false
   # The subscriptions this subsystem runs, gathered by `Oneiroi.Sunna.children/0` (apsu#93).
@@ -69,5 +76,63 @@ defmodule Oneiroi.Sunna.Coder do
     ]
 
   @doc "Runs a job queued under `Oneiroi.Sunna.CoderWorker`, the old name of `Worker` (one release)."
-  defexport(run_worker(args), do: Oneiroi.Sunna.Coder.Worker.run(args))
+  defexport(run_worker(args), do: Worker.run(args))
+  # ---- the facade (apsu#93): what the other subsystems and the system call ----
+
+  @doc "See `Bells.entries/1`."
+  defexport(bell_entries(resident_id), do: Bells.entries(resident_id))
+
+  @doc "See `Bells.stages/0`."
+  defexport(bell_stages(), do: Bells.stages())
+
+  @doc "See `Bindings.attempt_id/3`."
+  defexport(attempt_id(household, act, since), do: Bindings.attempt_id(household, act, since))
+
+  @doc "See `Bindings.binding/3`."
+  defexport(binding(household_id, task, act), do: Bindings.binding(household_id, task, act))
+
+  @doc "See `Bindings.choices/1`."
+  defexport(choices(resident_id), do: Bindings.choices(resident_id))
+
+  @doc "See `Bindings.coder_letter_route/2`."
+  defexport(coder_letter_route(resident_id, step),
+    do: Bindings.coder_letter_route(resident_id, step)
+  )
+
+  @doc "See `Bindings.pending_for/1`."
+  defexport(pending_for(resident_id), do: Bindings.pending_for(resident_id))
+
+  @doc "See `Bindings.step_of/2`."
+  defexport(step_of(resident_id, session_key), do: Bindings.step_of(resident_id, session_key))
+
+  @doc "See `Bindings.view/1`."
+  defexport(view(row), do: Bindings.view(row))
+
+  @doc "See `Bindings.wake_attempt/3`."
+  defexport(wake_attempt(resident_id, key, step),
+    do: Bindings.wake_attempt(resident_id, key, step)
+  )
+
+  @doc "See `Coders.notice/4`."
+  defexport(coder_notice(resident_id, kind, ref, about),
+    do: Coders.notice(resident_id, kind, ref, about)
+  )
+
+  @doc "See `Delegations.finish/4`."
+  defexport(delegation_finish(resident_id, delegation_id, attrs, actor),
+    do: Delegations.finish(resident_id, delegation_id, attrs, actor)
+  )
+
+  @doc "See `Delegations.for_step/2`."
+  defexport(delegation_for_step(household_id, arg2), do: Delegations.for_step(household_id, arg2))
+
+  @doc "See `Delegations.register/3`."
+  defexport(delegation_register(resident_id, attrs, actor),
+    do: Delegations.register(resident_id, attrs, actor)
+  )
+
+  @doc "See `Sweeps.recover/2`."
+  defexport(sweeps_recover(id, supersede_truss_wakes),
+    do: Sweeps.recover(id, supersede_truss_wakes)
+  )
 end

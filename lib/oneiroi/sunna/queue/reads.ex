@@ -18,17 +18,13 @@ defmodule Oneiroi.Sunna.Queue.Reads do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Repo
   alias Oneiroi.Scope
-  alias Oneiroi.Sunna.Rules.Assignee
-  alias Oneiroi.Sunna.Backlog.Board
-  alias Oneiroi.Sunna.Rules.Slots
+  alias Oneiroi.Sunna.Backlog
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Queue.Household
-  alias Oneiroi.Sunna.Rules.Graph
   alias Oneiroi.Sunna.Queue.Space
   alias Oneiroi.Sunna.Queue.State
-  alias Oneiroi.Sunna.Rules.QueueRules
+  alias Oneiroi.Sunna.Rules
   alias Oneiroi.Sunna.Store.Queue, as: S
-  alias Oneiroi.Sunna.Rules.WorkDecision
 
   # ---- membership ----
 
@@ -366,8 +362,8 @@ defmodule Oneiroi.Sunna.Queue.Reads do
           slug -> from(t in query, where: t.project == ^slug)
         end
 
-      labels = Board.labels(Repo.get(S.State, household_id))
-      Enum.map(Repo.all(query), &Board.classified(&1, labels))
+      labels = Backlog.board_labels(Repo.get(S.State, household_id))
+      Enum.map(Repo.all(query), &Backlog.board_classified(&1, labels))
     end)
   end
 
@@ -415,13 +411,13 @@ defmodule Oneiroi.Sunna.Queue.Reads do
   end
 
   defp backlog_entries(household_id) do
-    board = Scope.platform(fn -> Board.load(Repo, household_id) end)
+    board = Scope.platform(fn -> Backlog.board_load(Repo, household_id) end)
 
     %{
-      entries: Board.entries(board),
+      entries: Backlog.board_entries(board),
       finished:
         Enum.map(
-          Board.finished(board),
+          Backlog.board_finished(board),
           &Map.take(&1, [:kind, :number, :batch, :batch_deleted, :at, :status])
         )
     }
@@ -480,7 +476,11 @@ defmodule Oneiroi.Sunna.Queue.Reads do
             )
 
           %{
-            task: Board.classified(task, Board.labels(Repo.get(S.State, household_id))),
+            task:
+              Backlog.board_classified(
+                task,
+                Backlog.board_labels(Repo.get(S.State, household_id))
+              ),
             layers: acts |> Enum.group_by(& &1.layer) |> Enum.sort() |> Enum.map(&elem(&1, 1)),
             resets: resets(facts),
             merge: merge(task, facts, questions),
@@ -555,7 +555,7 @@ defmodule Oneiroi.Sunna.Queue.Reads do
 
     holds =
       for c <- cards,
-          not is_nil(WorkDecision.step_hold(c)),
+          not is_nil(Rules.work_decision_step_hold(c)),
           into: %{},
           do: {c.act, c.explanation}
 
@@ -988,7 +988,7 @@ defmodule Oneiroi.Sunna.Queue.Reads do
       rows = Repo.all(query)
       lines = lines(rows)
       tasks = rows |> Enum.map(&elem(&1, 0).task) |> Enum.uniq()
-      labels = Board.labels(Repo.get(S.State, household_id))
+      labels = Backlog.board_labels(Repo.get(S.State, household_id))
       places = places(household_id)
       waits = if tasks == [], do: %{}, else: task_waits(household_id, tasks)
       taken = taken_at(household_id, tasks)
@@ -999,7 +999,7 @@ defmodule Oneiroi.Sunna.Queue.Reads do
       rows
       |> Enum.map(fn {a, t} ->
         a
-        |> card(Board.classified(t, labels), Map.get(waits, a.task, []), taken[a.act_id])
+        |> card(Backlog.board_classified(t, labels), Map.get(waits, a.task, []), taken[a.act_id])
         |> Map.put(:answered_at, answered[a.act_id])
         |> Map.put(:listen, listens[a.act_id])
         |> Map.put(:rest, rests[a.act_id])
@@ -1030,7 +1030,7 @@ defmodule Oneiroi.Sunna.Queue.Reads do
 
     waits =
       Enum.reduce(ids, %{}, fn id, acc ->
-        Map.merge(acc, id |> coder_holdings() |> Slots.waits())
+        Map.merge(acc, id |> coder_holdings() |> Rules.slots_waits())
       end)
 
     Enum.map(cards, fn c ->
@@ -1043,7 +1043,7 @@ defmodule Oneiroi.Sunna.Queue.Reads do
   end
 
   defp coder_id(assignee) do
-    case Assignee.parse(assignee) do
+    case Rules.assignee_parse(assignee) do
       {:ok, %{kind: :coder, id: id}} -> id
       _other -> nil
     end
@@ -1060,7 +1060,7 @@ defmodule Oneiroi.Sunna.Queue.Reads do
   `queue`, its queue's key.
   """
   def coder_holdings(resident_id) do
-    cc = Assignee.print(Assignee.coder(resident_id))
+    cc = Rules.assignee_print(Rules.assignee_coder(resident_id))
 
     home =
       case Gaia.resident_household(resident_id) do
@@ -1101,10 +1101,10 @@ defmodule Oneiroi.Sunna.Queue.Reads do
     # slot wait with the slots free.
     candidates = Enum.flat_map(orders, & &1.scheduled)
 
-    Slots.allocate(
+    Rules.slots_allocate(
       held,
-      Enum.filter(candidates, &Slots.candidate?/1),
-      Slots.caps(line)
+      Enum.filter(candidates, &Rules.slots_candidate?/1),
+      Rules.slots_caps(line)
     )
   end
 
@@ -1259,10 +1259,10 @@ defmodule Oneiroi.Sunna.Queue.Reads do
   """
   def queue_order(cards) when is_list(cards) do
     live = Enum.filter(cards, &(&1.view in ["ready", "active"]))
-    {scheduled, held} = Enum.split_with(live, &is_nil(WorkDecision.step_hold(&1)))
+    {scheduled, held} = Enum.split_with(live, &is_nil(Rules.work_decision_step_hold(&1)))
 
     {not_scheduled, waiting} =
-      Enum.split_with(held, &match?({:closed, _}, WorkDecision.step_hold(&1)))
+      Enum.split_with(held, &match?({:closed, _}, Rules.work_decision_step_hold(&1)))
 
     %{
       scheduled: Enum.sort_by(scheduled, &order_key/1),
@@ -1319,7 +1319,7 @@ defmodule Oneiroi.Sunna.Queue.Reads do
 
   @doc false
   def explanation(card, order) do
-    case WorkDecision.step_hold(Map.put(card, :order, order)) do
+    case Rules.work_decision_step_hold(Map.put(card, :order, order)) do
       {:closed, :checkin} ->
         "started by the check-in schedule"
 
@@ -1478,7 +1478,7 @@ defmodule Oneiroi.Sunna.Queue.Reads do
   # What it listens for and its deadline (sunna#191, #216).
   defp until(%{view: "listening", listen: %{events: events, deadline_at: at}}),
     do:
-      "#{QueueRules.listen_words(events)} arrives, or its deadline passes at " <>
+      "#{Rules.listen_words(events)} arrives, or its deadline passes at " <>
         Calendar.strftime(at, "%Y-%m-%d %H:%M UTC")
 
   defp until(%{view: "failed", reason: r}), do: "it is reopened after failing: #{r || "failed"}"
@@ -1489,9 +1489,12 @@ defmodule Oneiroi.Sunna.Queue.Reads do
   own and her Claude Code's, a witness's own.
   """
   def holders(who) do
-    case Assignee.parse(who) do
+    case Rules.assignee_parse(who) do
       {:ok, %{kind: kind, id: id}} when kind in [:resident, :coder] ->
-        [Assignee.print(Assignee.resident(id)), Assignee.print(Assignee.coder(id))]
+        [
+          Rules.assignee_print(Rules.assignee_resident(id)),
+          Rules.assignee_print(Rules.assignee_coder(id))
+        ]
 
       _other ->
         [who]
@@ -1499,7 +1502,7 @@ defmodule Oneiroi.Sunna.Queue.Reads do
   end
 
   @doc "The member an assignee's work is (sunna#191): a resident's Claude Code is her."
-  def member_of(assignee), do: Assignee.coder_of(assignee) || assignee
+  def member_of(assignee), do: Rules.assignee_coder_of(assignee) || assignee
 
   @doc "A task's next action: the first ready or active activity of its open layer, with whose it is; nil when none."
   def next_action(household_id, %S.Task{} = t) do
@@ -1603,7 +1606,7 @@ defmodule Oneiroi.Sunna.Queue.Reads do
       assignee: a.assignee,
       status: a.status,
       view: a.view,
-      gated: a.type in Graph.gated_types(),
+      gated: a.type in Rules.graph_gated_types(),
       artifact: a.artifact,
       destination: a.destination,
       surface_additions: a.surface_additions,
@@ -1666,7 +1669,7 @@ defmodule Oneiroi.Sunna.Queue.Reads do
     end
   end
 
-  defp resident_of(assignee), do: Assignee.resident_id(assignee)
+  defp resident_of(assignee), do: Rules.assignee_resident_id(assignee)
 
   # A card's line: running this step (and since when, by its run,
   # sunna#169), running others, or resting with its reason; nil for a

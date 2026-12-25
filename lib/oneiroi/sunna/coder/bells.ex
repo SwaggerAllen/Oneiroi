@@ -28,9 +28,9 @@ defmodule Oneiroi.Sunna.Coder.Bells do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Repo
   alias Oneiroi.Scope
-  alias Oneiroi.Sunna.Rules.Assignee
-  alias Oneiroi.Sunna.Store.Queue, as: S
+  alias Oneiroi.Sunna.Rules
   alias Oneiroi.Sunna.Store
+  alias Oneiroi.Sunna.Store.Queue, as: S
 
   @day 86_400
 
@@ -67,7 +67,7 @@ defmodule Oneiroi.Sunna.Coder.Bells do
   # Her coder's steps blocked or bound, across her households: a read of
   # her own rows by name.
   defp steps(resident_id) do
-    coder = Assignee.print(Assignee.coder(resident_id))
+    coder = Rules.assignee_print(Rules.assignee_coder(resident_id))
 
     Scope.platform(fn ->
       Repo.all(

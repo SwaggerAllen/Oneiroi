@@ -29,9 +29,9 @@ defmodule Oneiroi.Sunna.ReopenedReviewTest do
   alias Oneiroi.SimaQian
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Commands
+  alias Oneiroi.Sunna.Commands.WorkRouter
   alias Oneiroi.Sunna.Queue.Service
   alias Oneiroi.Sunna.Work.Loop
-  alias Oneiroi.Sunna.Commands.WorkRouter
 
   setup do
     witness = Fixtures.account!()

@@ -24,13 +24,13 @@ defmodule Oneiroi.Sunna.WorkGapTest do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Sunna
+  alias Oneiroi.Sunna.Clock.Ticks
   alias Oneiroi.Sunna.Commands
+  alias Oneiroi.Sunna.Commands.WorkRouter
   alias Oneiroi.Sunna.Events
   alias Oneiroi.Sunna.Store.FreeTimeRun
-  alias Oneiroi.Sunna.Clock.Ticks
   alias Oneiroi.Sunna.Work.Gap
   alias Oneiroi.Sunna.Work.Loop
-  alias Oneiroi.Sunna.Commands.WorkRouter
   alias Oneiroi.Sunna.Work.Worker
 
   defmodule Port do

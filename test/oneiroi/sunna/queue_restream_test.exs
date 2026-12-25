@@ -26,11 +26,11 @@ defmodule Oneiroi.Sunna.QueueRestreamTest do
   alias Oneiroi.Sunna.Events.Restream
   alias Oneiroi.Sunna.Projectors
   alias Oneiroi.Sunna.Queue.Household
-  alias Oneiroi.Sunna.Queue.Restream, as: QueueRestream
   alias Oneiroi.Sunna.Queue.Reads
+  alias Oneiroi.Sunna.Queue.Restream, as: QueueRestream
   alias Oneiroi.Sunna.Queue.Service
-  alias Oneiroi.Sunna.Store.Queue, as: S
   alias Oneiroi.Sunna.Queue.Task, as: QueueTask
+  alias Oneiroi.Sunna.Store.Queue, as: S
   @fixture Path.expand("../../fixtures/sima_qian/queue/events.jsonl", __DIR__)
   @tables [S.Project, S.Template, S.Task, S.Activity, S.History, S.Document, S.Batch, S.State]
 

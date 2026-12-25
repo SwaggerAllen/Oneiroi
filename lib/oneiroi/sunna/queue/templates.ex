@@ -12,13 +12,16 @@ defmodule Oneiroi.Sunna.Queue.Templates do
   it is filled.
   """
 
-  alias Oneiroi.Sunna.Rules.Assignee
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Queue.Household
   alias Oneiroi.Sunna.Queue.Reads
+  alias Oneiroi.Sunna.Rules
+  alias Oneiroi.Sunna.Rules.Assignee
 
   # Nobody yet: a role no member answers.
-  @unknown Assignee.print(Assignee.unknown())
+  # `Assignee.print(Assignee.unknown())`, written out: a compile-time call
+  # into the rules' facade would make this file wait on all it calls.
+  @unknown "unknown"
 
   # ---- the starter templates (§7) ----
 
@@ -153,9 +156,9 @@ defmodule Oneiroi.Sunna.Queue.Templates do
     roles = Map.new(roles, fn {k, v} -> {to_string(k), v} end)
 
     roles =
-      case Assignee.parse(roles["author"]) do
+      case Rules.assignee_parse(roles["author"]) do
         {:ok, %Assignee{kind: :resident, id: id}} ->
-          Map.put_new(roles, "builder", Assignee.print(Assignee.coder(id)))
+          Map.put_new(roles, "builder", Rules.assignee_print(Rules.assignee_coder(id)))
 
         _other ->
           roles
@@ -255,9 +258,9 @@ defmodule Oneiroi.Sunna.Queue.Templates do
   # attached (§3, sunna#117): it runs on her memories. Otherwise nobody
   # yet; a witness-owned task names its builder in `roles`.
   defp claude_code(owner, builders) do
-    case Assignee.parse(owner) do
+    case Rules.assignee_parse(owner) do
       {:ok, %Assignee{kind: :resident, id: id}} ->
-        if id in builders, do: Assignee.print(Assignee.coder(id)), else: @unknown
+        if id in builders, do: Rules.assignee_print(Rules.assignee_coder(id)), else: @unknown
 
       _other ->
         @unknown

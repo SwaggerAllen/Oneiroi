@@ -13,8 +13,8 @@ defmodule Oneiroi.Kumbukumbu.WaitingAnswersTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Sunna.Commands
-  alias Oneiroi.Sunna.Work.Title
   alias Oneiroi.Sunna.Commands.WorkRouter
+  alias Oneiroi.Sunna.Work.Title
 
   setup do
     witness = Fixtures.account!()

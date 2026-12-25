@@ -45,13 +45,14 @@ defmodule Oneiroi.Sunna.Queue.Task.Reset do
       resolves_conflicts?: 2
     ]
 
-  alias Oneiroi.Sunna.Rules.Assignee
+  alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.Commands.Queue, as: C
-  alias Oneiroi.Sunna.Rules.QueueRules, as: R
+  alias Oneiroi.Sunna.Rules
 
-  @unknown Assignee.print(Assignee.unknown())
+  # `Assignee.print(Assignee.unknown())`, written out: a compile-time call
+  # into the rules' facade would make this file wait on all it calls.
+  @unknown "unknown"
 
   @doc "The commands this part decides."
   @spec handles() :: [module()]
@@ -64,7 +65,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Reset do
   # ---- execute ----
 
   def execute(%{} = s, %C.ResetTask{} = c) do
-    reason = R.blank_nil(c.reason)
+    reason = Rules.blank_nil(c.reason)
 
     with {:ok, task} <- open_task(s, c.task),
          :ok <- witness(c.actor),
@@ -97,8 +98,8 @@ defmodule Oneiroi.Sunna.Queue.Task.Reset do
          :ok <- template_read(onto, c.layers),
          :ok <- not_started(acts, questions),
          {:ok, layers} <- numbered(task, c.layers),
-         :ok <- R.task_shape_ok(layers, 0),
-         :ok <- R.task_builders(List.flatten(layers), c.builders, onto) do
+         :ok <- Rules.task_shape_ok(layers, 0),
+         :ok <- Rules.task_builders(List.flatten(layers), c.builders, onto) do
       [
         reset(
           task,
@@ -184,7 +185,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Reset do
   # The template's layers as the task's own, numbered on from the task's
   # highest id: an id is never given twice in a task.
   defp numbered(task, layers) do
-    with {:ok, numbered} <- R.task_layers(task.number, layers) do
+    with {:ok, numbered} <- Rules.task_layers(task.number, layers) do
       shift = (Map.get(task, :next_k) || 1) - 1
       {:ok, Enum.map(numbered, fn layer -> Enum.map(layer, &shifted(&1, shift)) end)}
     end

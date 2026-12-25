@@ -19,13 +19,19 @@ defmodule Oneiroi.Sunna.Wakes do
       Oneiroi.Sunna.FreeTime,
       Oneiroi.Sunna.Work
     ],
-    exports: :all
+    exports: []
 
   use Oneiroi.Subsystem, system: :sunna, slug: :wakes
 
+  alias Oneiroi.Sunna.Wakes.Errors
+  alias Oneiroi.Sunna.Wakes.Routes
+  alias Oneiroi.Sunna.Wakes.TaskPostWorker
+  alias Oneiroi.Sunna.Wakes.TaskSessionWorker
+  alias Oneiroi.Sunna.Wakes.TaskWakes
+
   @doc false
   # The kinds this subsystem builds, gathered by `Oneiroi.Sunna.errors/0` (apsu#93).
-  def errors, do: Oneiroi.Sunna.Wakes.Errors.all()
+  def errors, do: Errors.all()
 
   @doc false
   # The settings this subsystem reads, gathered by `Oneiroi.Sunna.config/0` (apsu#93).
@@ -61,8 +67,93 @@ defmodule Oneiroi.Sunna.Wakes do
     ]
 
   @doc "Runs a job queued under `Oneiroi.Sunna.TaskPostWorker`, the old name of `TaskPostWorker` (one release)."
-  defexport(run_task_post_worker(args), do: Oneiroi.Sunna.Wakes.TaskPostWorker.run(args))
+  defexport(run_task_post_worker(args), do: TaskPostWorker.run(args))
 
   @doc "Runs a job queued under `Oneiroi.Sunna.TaskSessionWorker`, the old name of `TaskSessionWorker` (one release)."
-  defexport(run_task_session_worker(args), do: Oneiroi.Sunna.Wakes.TaskSessionWorker.run(args))
+  defexport(run_task_session_worker(args), do: TaskSessionWorker.run(args))
+  # ---- the facade (apsu#93): what the other subsystems and the system call ----
+
+  @doc "See `Routes.wake_for_house/3`."
+  defexport(wake_for_house(resident_id, note, actor),
+    do: Routes.wake_for_house(resident_id, note, actor)
+  )
+
+  @doc "See `Routes.wake_for_house/4`."
+  defexport(wake_for_house(resident_id, note, actor, wake_id),
+    do: Routes.wake_for_house(resident_id, note, actor, wake_id)
+  )
+
+  @doc "See `Routes.wake_for_house/5`."
+  defexport(wake_for_house(resident_id, note, actor, wake_id, opts),
+    do: Routes.wake_for_house(resident_id, note, actor, wake_id, opts)
+  )
+
+  @doc "See `Routes.wake_for_household/3`."
+  defexport(wake_for_household(resident_id, note, actor),
+    do: Routes.wake_for_household(resident_id, note, actor)
+  )
+
+  @doc "See `Routes.wake_for_household/4`."
+  defexport(wake_for_household(resident_id, note, actor, wake_id),
+    do: Routes.wake_for_household(resident_id, note, actor, wake_id)
+  )
+
+  @doc "See `Routes.wake_for_household/5`."
+  defexport(wake_for_household(resident_id, note, actor, wake_id, opts),
+    do: Routes.wake_for_household(resident_id, note, actor, wake_id, opts)
+  )
+
+  @doc "See `Routes.wake_for_letters/4`."
+  defexport(wake_for_letters(resident_id, local, quiet, actor),
+    do: Routes.wake_for_letters(resident_id, local, quiet, actor)
+  )
+
+  @doc "See `Routes.wake_for_succession/4`."
+  defexport(wake_for_succession(resident_id, note, audience, actor),
+    do: Routes.wake_for_succession(resident_id, note, audience, actor)
+  )
+
+  @doc "See `Routes.wake_for_succession/5`."
+  defexport(wake_for_succession(resident_id, note, audience, actor, wake_id),
+    do: Routes.wake_for_succession(resident_id, note, audience, actor, wake_id)
+  )
+
+  @doc "See `Routes.wake_for_succession/6`."
+  defexport(wake_for_succession(resident_id, note, audience, actor, wake_id, opts),
+    do: Routes.wake_for_succession(resident_id, note, audience, actor, wake_id, opts)
+  )
+
+  @doc "See `Routes.wake_free_time/4`."
+  defexport(wake_free_time(resident_id, local, quiet, actor),
+    do: Routes.wake_free_time(resident_id, local, quiet, actor)
+  )
+
+  @doc "See `TaskWakes.answer/4`."
+  defexport(task_answer(household_id, task, resident_id, arg4),
+    do: TaskWakes.answer(household_id, task, resident_id, arg4)
+  )
+
+  @doc "See `TaskWakes.arrival/5`."
+  defexport(task_arrival(household_id, task, resident_id, listen_id, about),
+    do: TaskWakes.arrival(household_id, task, resident_id, listen_id, about)
+  )
+
+  @doc "See `TaskWakes.draft_changed/4`."
+  defexport(task_draft_changed(household_id, task, doc, pin),
+    do: TaskWakes.draft_changed(household_id, task, doc, pin)
+  )
+
+  @doc "See `TaskWakes.first_group/1`."
+  defexport(task_first_group(cards), do: TaskWakes.first_group(cards))
+
+  @doc "See `TaskWakes.first_group/2`."
+  defexport(task_first_group(household_id, task), do: TaskWakes.first_group(household_id, task))
+
+  @doc "See `TaskWakes.post/3`."
+  defexport(task_post(household_id, task, post), do: TaskWakes.post(household_id, task, post))
+
+  @doc "See `TaskWakes.witness_notices/2`."
+  defexport(task_witness_notices(household_id, account_id),
+    do: TaskWakes.witness_notices(household_id, account_id)
+  )
 end

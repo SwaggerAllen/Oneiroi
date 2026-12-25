@@ -27,11 +27,11 @@ defmodule Oneiroi.Seshat.TaskThreadsTest do
   alias Oneiroi.Seshat.Workspace.Files
   alias Oneiroi.SimaQian
   alias Oneiroi.Sunna.Commands
+  alias Oneiroi.Sunna.Commands.WorkRouter
   alias Oneiroi.Sunna.Events
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Queue.Service
   alias Oneiroi.Sunna.Work.Title
-  alias Oneiroi.Sunna.Commands.WorkRouter
 
   @plan "human/andrew/plan.md"
   @notes "human/andrew/notes.md"

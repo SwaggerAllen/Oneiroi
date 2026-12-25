@@ -23,8 +23,8 @@ defmodule Oneiroi.Sunna.Queue.Task.Binding do
 
   import Oneiroi.Sunna.Queue.Task.Acts, only: [activity: 3, put_act: 3]
 
-  alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Commands.Queue, as: C
+  alias Oneiroi.Sunna.Events.Queue, as: E
 
   @doc "The commands this part decides."
   @spec handles() :: [module()]

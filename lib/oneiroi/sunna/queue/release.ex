@@ -53,10 +53,10 @@ defmodule Oneiroi.Sunna.Queue.Release do
 
   require Logger
 
-  alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.Rules.Graph
   alias Oneiroi.Sunna.Commands.Queue, as: C
+  alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Queue.Moves
+  alias Oneiroi.Sunna.Rules
 
   # `task_waits`: task → the tasks it waits on (sunna#144); `completed`
   # and `dropped`: the tasks complete each way; `releasing`: the tasks
@@ -215,7 +215,7 @@ defmodule Oneiroi.Sunna.Queue.Release do
       task: task,
       on: on,
       how: how,
-      note: Graph.wait_cleared_words(on, task, how)
+      note: Rules.graph_wait_cleared_words(on, task, how)
     }
 end
 

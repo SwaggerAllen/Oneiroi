@@ -28,15 +28,15 @@ defmodule Oneiroi.Sunna.ListeningTest do
   alias Oneiroi.Scope
   alias Oneiroi.Seshat
   alias Oneiroi.Sunna
+  alias Oneiroi.Sunna.Clock.Ticks
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.Questions.ListenWorker
   alias Oneiroi.Sunna.Questions.ListenWakes
+  alias Oneiroi.Sunna.Questions.ListenWorker
   alias Oneiroi.Sunna.Queue.Reads
-  alias Oneiroi.Sunna.Store.Queue, as: S
   alias Oneiroi.Sunna.Store
+  alias Oneiroi.Sunna.Store.Queue, as: S
   alias Oneiroi.Sunna.Wakes.TaskPostWorker
   alias Oneiroi.Sunna.Wakes.TaskSessionWorker
-  alias Oneiroi.Sunna.Clock.Ticks
   alias Oneiroi.Sunna.Wakes.TaskWakes
   alias Oneiroi.Sunna.Work.Loop
   alias Oneiroi.Sunna.Work.WaitingAnswers

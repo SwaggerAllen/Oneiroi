@@ -9,8 +9,8 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   asked.
   """
 
-  alias Oneiroi.Sunna.Rules.Assignee
   alias Oneiroi.Sunna.Error
+  alias Oneiroi.Sunna.Rules.Assignee
   alias Oneiroi.Sunna.Rules.Graph, as: G
 
   @name 80

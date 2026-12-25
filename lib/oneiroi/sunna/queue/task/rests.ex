@@ -25,9 +25,9 @@ defmodule Oneiroi.Sunna.Queue.Task.Rests do
 
   import Oneiroi.Sunna.Queue.Task.Acts, only: [activity: 3, open_on: 2, put_act: 3]
 
-  alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.Rules.Graph, as: G
   alias Oneiroi.Sunna.Commands.Queue, as: C
+  alias Oneiroi.Sunna.Events.Queue, as: E
+  alias Oneiroi.Sunna.Rules
 
   # Events naming a resting step that lift nothing (sunna#225): another
   # question asked beside it or one routed, the binding's own
@@ -158,7 +158,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Rests do
 
   defp layer(s, act) do
     case s.tasks[act.task] do
-      %{} = task -> G.layer_of(task, act.id)
+      %{} = task -> Rules.graph_layer_of(task, act.id)
       nil -> nil
     end
   end

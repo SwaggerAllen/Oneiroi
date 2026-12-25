@@ -36,13 +36,11 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
   import Oneiroi.Sunna.Queue.Task.Guards,
     only: [lapsed: 5, not_guarding: 3, pin_ok: 4, unless_lapsed: 2]
 
-  alias Oneiroi.Sunna.Rules.Assignee
+  alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.Rules.Graph, as: G
   alias Oneiroi.Sunna.Queue.Task.Binding
-  alias Oneiroi.Sunna.Commands.Queue, as: C
-  alias Oneiroi.Sunna.Rules.QueueRules, as: R
+  alias Oneiroi.Sunna.Rules
 
   @doc "The commands this part decides."
   @spec handles() :: [module()]
@@ -260,7 +258,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
     assignee =
       cond do
         act.type == "checkin-thread" and c.actor.kind == :job -> "platform"
-        Assignee.unknown?(act.assignee) -> me(c.actor)
+        Rules.assignee_unknown?(act.assignee) -> me(c.actor)
         true -> act.assignee
       end
 
@@ -302,7 +300,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
   # on what the house holds. Finished work keeps what it worked on.
   defp repointed(s, task, %{type: "promote-to-house"} = act, %{cited: cited} = c)
        when is_binary(cited) and cited != "" do
-    i = G.layer_of(task, act.id)
+    i = Rules.graph_layer_of(task, act.id)
     shared = same_document(act.artifact)
 
     acts =
@@ -348,7 +346,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
         else: doc(act.artifact)
       )
 
-    i = G.layer_of(task, act.id)
+    i = Rules.graph_layer_of(task, act.id)
 
     acts =
       for later <- Enum.drop(task.layers, i + 1),
@@ -478,7 +476,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
   # Scarlett's second guard: a promotion to the house is finished only by
   # the promotion, which runs the library's audience check on its own.
   defp promoted(%{type: "promote-to-house"}, copy) do
-    if R.words?(copy, 300),
+    if Rules.words?(copy, 300),
       do: :ok,
       else: {:error, Error.new(:sunna_queue_promote_by_promotion, :sunna_queue_finish_promote)}
   end
@@ -502,7 +500,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
   defp member_may_work?(_task, _act, nil), do: false
 
   defp member_may_work?(task, act, mine) do
-    mine in [act.assignee, task.owner] or Assignee.unknown?(act.assignee) or
+    mine in [act.assignee, task.owner] or Rules.assignee_unknown?(act.assignee) or
       (not is_nil(mine) and mine == coder_of(act.assignee))
   end
 
@@ -536,7 +534,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
        )}
 
   defp reason_ok(text) do
-    if R.words?(text, 500),
+    if Rules.words?(text, 500),
       do: :ok,
       else: {:error, Error.new(:sunna_queue_invalid, :sunna_queue_reason_invalid)}
   end

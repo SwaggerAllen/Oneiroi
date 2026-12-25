@@ -13,13 +13,27 @@ defmodule Oneiroi.Sunna.Queue do
       Oneiroi.Sunna.Rules,
       Oneiroi.Sunna.Backlog
     ],
-    exports: :all
+    exports: []
 
   use Oneiroi.Subsystem, system: :sunna, slug: :queue
 
+  alias Oneiroi.Sunna.Queue.BatchMigration
+  alias Oneiroi.Sunna.Queue.Errors
+  alias Oneiroi.Sunna.Queue.Household
+  alias Oneiroi.Sunna.Queue.Moves
+  alias Oneiroi.Sunna.Queue.Reads
+  alias Oneiroi.Sunna.Queue.Records
+  alias Oneiroi.Sunna.Queue.Restream
+  alias Oneiroi.Sunna.Queue.Service
+  alias Oneiroi.Sunna.Queue.Sessions, as: QueueSessions
+  alias Oneiroi.Sunna.Queue.Space
+  alias Oneiroi.Sunna.Queue.State
+  alias Oneiroi.Sunna.Queue.Task.Listening
+  alias Oneiroi.Sunna.Queue.Templates
+
   @doc false
   # The kinds this subsystem builds, gathered by `Oneiroi.Sunna.errors/0` (apsu#93).
-  def errors, do: Oneiroi.Sunna.Queue.Errors.all()
+  def errors, do: Errors.all()
 
   @doc false
   # The settings this subsystem reads, gathered by `Oneiroi.Sunna.config/0` (apsu#93).
@@ -56,5 +70,486 @@ defmodule Oneiroi.Sunna.Queue do
     ]
 
   @doc "Runs a job queued under `Oneiroi.Sunna.BatchMigration`, the old name of `BatchMigration` (one release)."
-  defexport(run_batch_migration(args), do: Oneiroi.Sunna.Queue.BatchMigration.run(args))
+  defexport(run_batch_migration(args), do: BatchMigration.run(args))
+  # ---- the facade (apsu#93): what the other subsystems and the system call ----
+
+  @doc "See `Household.doc_key/1`."
+  defexport(doc_key(citation), do: Household.doc_key(citation))
+
+  @doc "See `Household.me/1`."
+  defexport(me(actor), do: Household.me(actor))
+
+  @doc "See `Moves.dispatch_move/1`."
+  defexport(dispatch_move(command), do: Moves.dispatch_move(command))
+
+  @doc "See `Moves.locked/2`."
+  defexport(locked(id, fun), do: Moves.locked(id, fun))
+
+  @doc "See `Reads.activities/1`."
+  defexport(activities(household_id), do: Reads.activities(household_id))
+
+  @doc "See `Reads.activities/2`."
+  defexport(activities(household_id, filter), do: Reads.activities(household_id, filter))
+
+  @doc "See `Reads.activity_surface_additions/2`."
+  defexport(activity_surface_additions(household_id, act),
+    do: Reads.activity_surface_additions(household_id, act)
+  )
+
+  @doc "See `Reads.arrived?/2`."
+  defexport(arrived?(resident_id, number), do: Reads.arrived?(resident_id, number))
+
+  @doc "See `Reads.artifacts/1`."
+  defexport(artifacts(household_id), do: Reads.artifacts(household_id))
+
+  @doc "See `Reads.awaiting_merge/0`."
+  defexport(awaiting_merge(), do: Reads.awaiting_merge())
+
+  @doc "See `Reads.awaiting_release/0`."
+  defexport(awaiting_release(), do: Reads.awaiting_release())
+
+  @doc "See `Reads.backlog/1`."
+  defexport(backlog(household_id), do: Reads.backlog(household_id))
+
+  @doc "See `Reads.checkin/2`."
+  defexport(checkin(h, slug), do: Reads.checkin(h, slug))
+
+  @doc "See `Reads.closed_lines/2`."
+  defexport(closed_lines(household_id, tasks), do: Reads.closed_lines(household_id, tasks))
+
+  @doc "See `Reads.coder_holdings/1`."
+  defexport(coder_holdings(resident_id), do: Reads.coder_holdings(resident_id))
+
+  @doc "See `Reads.documents/2`."
+  defexport(documents(household_id, numbers), do: Reads.documents(household_id, numbers))
+
+  @doc "See `Reads.holders/1`."
+  defexport(holders(who), do: Reads.holders(who))
+
+  @doc "See `Reads.lineage/1`."
+  defexport(lineage(page), do: Reads.lineage(page))
+
+  @doc "See `Reads.listen/2`."
+  defexport(reads_listen(household_id, listen_id), do: Reads.listen(household_id, listen_id))
+
+  @doc "See `Reads.listens/1`."
+  defexport(listens(opts), do: Reads.listens(opts))
+
+  @doc "See `Reads.members/1`."
+  defexport(reads_members(household_id), do: Reads.members(household_id))
+
+  @doc "See `Reads.next_action/2`."
+  defexport(next_action(household_id, t), do: Reads.next_action(household_id, t))
+
+  @doc "See `Reads.now?/1`."
+  defexport(now?(arg1), do: Reads.now?(arg1))
+
+  @doc "See `Reads.open_checkins/2`."
+  defexport(open_checkins(h, s), do: Reads.open_checkins(h, s))
+
+  @doc "See `Reads.open_questions/2`."
+  defexport(open_questions(household_id, answerer),
+    do: Reads.open_questions(household_id, answerer)
+  )
+
+  @doc "See `Reads.primary_runtime/1`."
+  defexport(primary_runtime(resident_id), do: Reads.primary_runtime(resident_id))
+
+  @doc "See `Reads.projects/1`."
+  defexport(projects(household_id), do: Reads.projects(household_id))
+
+  @doc "See `Reads.question/3`."
+  defexport(question(household_id, task, ref), do: Reads.question(household_id, task, ref))
+
+  @doc "See `Reads.questions/1`."
+  defexport(questions(household_id), do: Reads.questions(household_id))
+
+  @doc "See `Reads.questions/2`."
+  defexport(questions(household_id, filter), do: Reads.questions(household_id, filter))
+
+  @doc "See `Reads.queue_order/1`."
+  defexport(queue_order(cards), do: Reads.queue_order(cards))
+
+  @doc "See `Reads.queue_order/2`."
+  defexport(queue_order(household_id, filter), do: Reads.queue_order(household_id, filter))
+
+  @doc "See `Reads.release_households/0`."
+  defexport(release_households(), do: Reads.release_households())
+
+  @doc "See `Reads.removed_by_edit/3`."
+  defexport(removed_by_edit(household_id, task, act_id),
+    do: Reads.removed_by_edit(household_id, task, act_id)
+  )
+
+  @doc "See `Reads.resting?/1`."
+  defexport(resting?(card), do: Reads.resting?(card))
+
+  @doc "See `Reads.routed/1`."
+  defexport(routed(a), do: Reads.routed(a))
+
+  @doc "See `Reads.state/1`."
+  defexport(state(household_id), do: Reads.state(household_id))
+
+  @doc "See `Reads.task/2`."
+  defexport(task(household_id, number), do: Reads.task(household_id, number))
+
+  @doc "See `Reads.tasks/1`."
+  defexport(tasks(household_id), do: Reads.tasks(household_id))
+
+  @doc "See `Reads.tasks/2`."
+  defexport(tasks(household_id, opts), do: Reads.tasks(household_id, opts))
+
+  @doc "See `Reads.tasks_for_document/2`."
+  defexport(tasks_for_document(household_id, citation),
+    do: Reads.tasks_for_document(household_id, citation)
+  )
+
+  @doc "See `Reads.templates/1`."
+  defexport(templates(household_id), do: Reads.templates(household_id))
+
+  @doc "See `Reads.waiting_now/2`."
+  defexport(waiting_now(household_id, who), do: Reads.waiting_now(household_id, who))
+
+  @doc "See `Reads.waiting_on/2`."
+  defexport(waiting_on(household_id, who), do: Reads.waiting_on(household_id, who))
+
+  @doc "See `Records.records/3`."
+  defexport(records(household_id, filter, viewer),
+    do: Records.records(household_id, filter, viewer)
+  )
+
+  @doc "See `Records.working_on/2`."
+  defexport(working_on(household_id, document), do: Records.working_on(household_id, document))
+
+  @doc "See `Restream.ensure/1`."
+  defexport(restream_ensure(household_id), do: Restream.ensure(household_id))
+
+  @doc "See `Service.action/5`."
+  defexport(action(h, action, args, actor, opts),
+    do: Service.action(h, action, args, actor, opts)
+  )
+
+  @doc "See `Service.add_question/4`."
+  defexport(add_question(household_id, task, attrs, actor),
+    do: Service.add_question(household_id, task, attrs, actor)
+  )
+
+  @doc "See `Service.answer_question/5`."
+  defexport(answer_question(household_id, task, question, answer, actor),
+    do: Service.answer_question(household_id, task, question, answer, actor)
+  )
+
+  @doc "See `Service.apply_sort/4`."
+  defexport(apply_sort(id, batch, inputs, actor),
+    do: Service.apply_sort(id, batch, inputs, actor)
+  )
+
+  @doc "See `Service.archive/4`."
+  defexport(archive(household_id, task, note, actor),
+    do: Service.archive(household_id, task, note, actor)
+  )
+
+  @doc "See `Service.arrange/3`."
+  defexport(arrange(household_id, entries, actor),
+    do: Service.arrange(household_id, entries, actor)
+  )
+
+  @doc "See `Service.arrange/4`."
+  defexport(arrange(household_id, entries, actor, expected_revision),
+    do: Service.arrange(household_id, entries, actor, expected_revision)
+  )
+
+  @doc "See `Service.assign/6`."
+  defexport(assign(household_id, task, act, assignee, note, actor),
+    do: Service.assign(household_id, task, act, assignee, note, actor)
+  )
+
+  @doc "See `Service.attach_document/5`."
+  defexport(attach_document(household_id, task, citation, role, actor),
+    do: Service.attach_document(household_id, task, citation, role, actor)
+  )
+
+  @doc "See `Service.attach_pr/6`."
+  defexport(attach_pr(household_id, task, act, artifact, head, actor),
+    do: Service.attach_pr(household_id, task, act, artifact, head, actor)
+  )
+
+  @doc "See `Service.attach_pr/7`."
+  defexport(attach_pr(household_id, task, act, artifact, head, actor, opts),
+    do: Service.attach_pr(household_id, task, act, artifact, head, actor, opts)
+  )
+
+  @doc "See `Service.block/6`."
+  defexport(block(household_id, task, act, reason, waits_on, actor),
+    do: Service.block(household_id, task, act, reason, waits_on, actor)
+  )
+
+  @doc "See `Service.block_for_limit/5`."
+  defexport(block_for_limit(household_id, task, act, reason, source),
+    do: Service.block_for_limit(household_id, task, act, reason, source)
+  )
+
+  @doc "See `Service.clear_task_wait/5`."
+  defexport(clear_task_wait(household_id, task, on, note, actor),
+    do: Service.clear_task_wait(household_id, task, on, note, actor)
+  )
+
+  @doc "See `Service.close_project/4`."
+  defexport(close_project(household_id, slug, note, actor),
+    do: Service.close_project(household_id, slug, note, actor)
+  )
+
+  @doc "See `Service.decide/5`."
+  defexport(decide(household_id, task, act, attrs, actor),
+    do: Service.decide(household_id, task, act, attrs, actor)
+  )
+
+  @doc "See `Service.define_template/4`."
+  defexport(define_template(household_id, name, attrs, actor),
+    do: Service.define_template(household_id, name, attrs, actor)
+  )
+
+  @doc "See `Service.detach_document/4`."
+  defexport(detach_document(household_id, task, citation, actor),
+    do: Service.detach_document(household_id, task, citation, actor)
+  )
+
+  @doc "See `Service.drop/4`."
+  defexport(drop(household_id, task, note, actor),
+    do: Service.drop(household_id, task, note, actor)
+  )
+
+  @doc "See `Service.edit_layers/5`."
+  defexport(edit_layers(household_id, task, layers, note, actor),
+    do: Service.edit_layers(household_id, task, layers, note, actor)
+  )
+
+  @doc "See `Service.fail/5`."
+  defexport(fail(household_id, task, act, what, actor),
+    do: Service.fail(household_id, task, act, what, actor)
+  )
+
+  @doc "See `Service.fill_slot/5`."
+  defexport(fill_slot(household_id, task, slot, artifact, actor),
+    do: Service.fill_slot(household_id, task, slot, artifact, actor)
+  )
+
+  @doc "See `Service.fill_slot/6`."
+  defexport(fill_slot(household_id, task, slot, artifact, actor, opts),
+    do: Service.fill_slot(household_id, task, slot, artifact, actor, opts)
+  )
+
+  @doc "See `Service.finish/5`."
+  defexport(finish(household_id, task, act, attrs, actor),
+    do: Service.finish(household_id, task, act, attrs, actor)
+  )
+
+  @doc "See `Service.hand_off/5`."
+  defexport(hand_off(household_id, task, act, note, actor),
+    do: Service.hand_off(household_id, task, act, note, actor)
+  )
+
+  @doc "See `Service.hand_off/6`."
+  defexport(hand_off(household_id, task, act, note, actor, opts),
+    do: Service.hand_off(household_id, task, act, note, actor, opts)
+  )
+
+  @doc "See `Service.hold_auto_merge/6`."
+  defexport(hold_auto_merge(household_id, task, act, kind, line, actor),
+    do: Service.hold_auto_merge(household_id, task, act, kind, line, actor)
+  )
+
+  @doc "See `Service.hold_merge_pass/5`."
+  defexport(hold_merge_pass(household_id, task, act, attrs, actor),
+    do: Service.hold_merge_pass(household_id, task, act, attrs, actor)
+  )
+
+  @doc "See `Service.household_residents/1`."
+  defexport(household_residents(household_id), do: Service.household_residents(household_id))
+
+  @doc "See `Service.lapse_approvals/5`."
+  defexport(lapse_approvals(household_id, task, act, head, actor),
+    do: Service.lapse_approvals(household_id, task, act, head, actor)
+  )
+
+  @doc "See `Service.lift_rest/4`."
+  defexport(lift_rest(household_id, task, acts, cause),
+    do: Service.lift_rest(household_id, task, acts, cause)
+  )
+
+  @doc "See `Service.listen/5`."
+  defexport(service_listen(household_id, task, act, attrs, actor),
+    do: Service.listen(household_id, task, act, attrs, actor)
+  )
+
+  @doc "See `Service.make_batch/3`."
+  defexport(make_batch(household_id, name, actor),
+    do: Service.make_batch(household_id, name, actor)
+  )
+
+  @doc "See `Service.note_task/4`."
+  defexport(note_task(household_id, task, note, actor),
+    do: Service.note_task(household_id, task, note, actor)
+  )
+
+  @doc "See `Service.open_project/3`."
+  defexport(open_project(household_id, attrs, actor),
+    do: Service.open_project(household_id, attrs, actor)
+  )
+
+  @doc "See `Service.open_task/3`."
+  defexport(open_task(household_id, attrs, actor),
+    do: Service.open_task(household_id, attrs, actor)
+  )
+
+  @doc "See `Service.own_layer/5`."
+  defexport(own_layer(household_id, task, act, note, actor),
+    do: Service.own_layer(household_id, task, act, note, actor)
+  )
+
+  @doc "See `Service.pause/3`."
+  defexport(pause(household_id, note, actor), do: Service.pause(household_id, note, actor))
+
+  @doc "See `Service.record_rerun/6`."
+  defexport(record_rerun(household_id, task, act, head, runs, actor),
+    do: Service.record_rerun(household_id, task, act, head, runs, actor)
+  )
+
+  @doc "See `Service.reopen/5`."
+  defexport(reopen(household_id, task, act, note, actor),
+    do: Service.reopen(household_id, task, act, note, actor)
+  )
+
+  @doc "See `Service.reset_documents/4`."
+  defexport(reset_documents(household_id, task, reason, actor),
+    do: Service.reset_documents(household_id, task, reason, actor)
+  )
+
+  @doc "See `Service.reset_template/5`."
+  defexport(reset_template(household_id, task, reason, template, actor),
+    do: Service.reset_template(household_id, task, reason, template, actor)
+  )
+
+  @doc "See `Service.respell_artifacts/4`."
+  defexport(respell_artifacts(household_id, task, changes, actor),
+    do: Service.respell_artifacts(household_id, task, changes, actor)
+  )
+
+  @doc "See `Service.rest_step/4`."
+  defexport(rest_step(household_id, task, act, run),
+    do: Service.rest_step(household_id, task, act, run)
+  )
+
+  @doc "See `Service.resume/3`."
+  defexport(resume(household_id, note, actor), do: Service.resume(household_id, note, actor))
+
+  @doc "See `Service.resume/4`."
+  defexport(resume(household_id, note, actor, expected_revision),
+    do: Service.resume(household_id, note, actor, expected_revision)
+  )
+
+  @doc "See `Service.return_pr/5`."
+  defexport(return_pr(household_id, task, act, attrs, actor),
+    do: Service.return_pr(household_id, task, act, attrs, actor)
+  )
+
+  @doc "See `Service.route_question/6`."
+  defexport(route_question(household_id, task, act, assignee, note, actor),
+    do: Service.route_question(household_id, task, act, assignee, note, actor)
+  )
+
+  @doc "See `Service.set_household_runs/4`."
+  defexport(set_household_runs(household_id, runs, note, actor),
+    do: Service.set_household_runs(household_id, runs, note, actor)
+  )
+
+  @doc "See `Service.set_task_wait/5`."
+  defexport(set_task_wait(household_id, task, on, reason, actor),
+    do: Service.set_task_wait(household_id, task, on, reason, actor)
+  )
+
+  @doc "See `Service.settle_auto_merge/6`."
+  defexport(settle_auto_merge(household_id, task, act, sha, gate, actor),
+    do: Service.settle_auto_merge(household_id, task, act, sha, gate, actor)
+  )
+
+  @doc "See `Service.settle_merge/5`."
+  defexport(settle_merge(household_id, task, act, sha, actor),
+    do: Service.settle_merge(household_id, task, act, sha, actor)
+  )
+
+  @doc "See `Service.settle_merge/6`."
+  defexport(settle_merge(household_id, task, act, sha, actor, base),
+    do: Service.settle_merge(household_id, task, act, sha, actor, base)
+  )
+
+  @doc "See `Service.settle_release/5`."
+  defexport(settle_release(household_id, task, act, sha, actor),
+    do: Service.settle_release(household_id, task, act, sha, actor)
+  )
+
+  @doc "See `Service.skip/5`."
+  defexport(skip(household_id, task, act, note, actor),
+    do: Service.skip(household_id, task, act, note, actor)
+  )
+
+  @doc "See `Service.sort_preview/2`."
+  defexport(sort_preview(id, batch), do: Service.sort_preview(id, batch))
+
+  @doc "See `Service.stand_waiver/4`."
+  defexport(stand_waiver(household_id, task, note, actor),
+    do: Service.stand_waiver(household_id, task, note, actor)
+  )
+
+  @doc "See `Service.take/4`."
+  defexport(take(household_id, task, act, actor),
+    do: Service.take(household_id, task, act, actor)
+  )
+
+  @doc "See `Service.take/5`."
+  defexport(take(household_id, task, act, actor, opts),
+    do: Service.take(household_id, task, act, actor, opts)
+  )
+
+  @doc "See `Service.withdraw_question/5`."
+  defexport(withdraw_question(household_id, task, question, note, actor),
+    do: Service.withdraw_question(household_id, task, question, note, actor)
+  )
+
+  @doc "See `Service.withdraw_waiver/5`."
+  defexport(withdraw_waiver(household_id, task, act, note, actor),
+    do: Service.withdraw_waiver(household_id, task, act, note, actor)
+  )
+
+  @doc "See `Space.members/1`."
+  defexport(space_members(key), do: Space.members(key))
+
+  @doc "See `Space.workspace?/1`."
+  defexport(space_workspace?(key), do: Space.workspace?(key))
+
+  @doc "See `State.running?/1`."
+  defexport(state_running?(nil), span: false, do: State.running?(nil))
+
+  @doc "See `State.work_runs/1`."
+  defexport(state_work_runs(nil), span: false, do: State.work_runs(nil))
+
+  @doc "See `Task.Listening.bounds/0`."
+  defexport(listening_bounds(), do: Listening.bounds())
+
+  @doc "See `Templates.layers_for/3`."
+  defexport(templates_layers_for(household_id, attrs, owner),
+    do: Templates.layers_for(household_id, attrs, owner)
+  )
+
+  @doc "See `Templates.starters/0`."
+  defexport(templates_starters(), do: Templates.starters())
+
+  @doc "See `Sessions.on?/1`: whether her agreement lets her fire, claim and reopen delegated sessions."
+  defexport(sessions_on?(resident_id), do: QueueSessions.on?(resident_id))
+
+  @doc "See `Sessions.switched_off_words/0`."
+  defexport(sessions_switched_off_words(),
+    span: false,
+    do: QueueSessions.switched_off_words()
+  )
 end

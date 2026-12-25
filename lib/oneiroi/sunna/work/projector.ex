@@ -18,8 +18,8 @@ defmodule Oneiroi.Sunna.Work.Projector do
 
   alias Ecto.Multi
   alias Oneiroi.Sunna.Events
-  alias Oneiroi.Sunna.Store.Queue
   alias Oneiroi.Sunna.Store
+  alias Oneiroi.Sunna.Store.Queue
   alias Oneiroi.Sunna.Store.{WorkActivityRuns, WorkLine, WorkRun, WorkSession}
   alias Oneiroi.Sunna.Work.Rest
 

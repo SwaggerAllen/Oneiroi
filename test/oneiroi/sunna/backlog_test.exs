@@ -17,12 +17,13 @@ defmodule Oneiroi.Sunna.BacklogTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Sunna
-  alias Oneiroi.Sunna.Queue.BatchMigration
   alias Oneiroi.Sunna.Commands
+  alias Oneiroi.Sunna.Commands.WorkRouter
   alias Oneiroi.Sunna.Questions.QuestionWorker
+  alias Oneiroi.Sunna.Queue.BatchMigration
+  alias Oneiroi.Sunna.Queue.Household
   alias Oneiroi.Sunna.Queue.State
   alias Oneiroi.Sunna.Work.Loop
-  alias Oneiroi.Sunna.Commands.WorkRouter
 
   setup do
     witness = Fixtures.account!()
@@ -919,7 +920,7 @@ defmodule Oneiroi.Sunna.BacklogTest do
       Enum.reduce(
         events,
         %Oneiroi.Sunna.Queue.Household{},
-        &Oneiroi.Sunna.Queue.Household.apply(&2, &1)
+        &Household.apply(&2, &1)
       )
 
     assert rebuilt.batches[1].deleted

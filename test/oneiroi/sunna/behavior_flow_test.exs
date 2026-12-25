@@ -27,8 +27,8 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
   alias Oneiroi.Nisaba.Prompt
   alias Oneiroi.Seshat.Household.QueueIndex
   alias Oneiroi.Sunna
-  alias Oneiroi.Sunna.Questions.Routes
   alias Oneiroi.Sunna.Questions.QuestionWorker
+  alias Oneiroi.Sunna.Questions.Routes
   alias Oneiroi.Sunna.Queue.Reads
   alias Oneiroi.Sunna.Queue.Service
   alias Oneiroi.Sunna.Work.QueueGuidance

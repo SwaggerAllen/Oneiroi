@@ -18,9 +18,9 @@ defmodule Oneiroi.Sunna.TakeBindingTest do
   alias Oneiroi.Sunna.Coder.Coders
   alias Oneiroi.Sunna.Coder.Delegations
   alias Oneiroi.Sunna.Commands.Queue, as: C
+  alias Oneiroi.Sunna.Commands.TaskRouter
   alias Oneiroi.Sunna.Queue.Reads
   alias Oneiroi.Sunna.Queue.Service
-  alias Oneiroi.Sunna.Commands.TaskRouter
 
   setup tags do
     witness = Fixtures.account!()

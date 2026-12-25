@@ -26,13 +26,11 @@ defmodule Oneiroi.Sunna.Queue.Task.Holders do
       waived: 2
     ]
 
-  alias Oneiroi.Sunna.Rules.Assignee
+  alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.Rules.Graph, as: G
   alias Oneiroi.Sunna.Queue.Task.Guards
-  alias Oneiroi.Sunna.Commands.Queue, as: C
-  alias Oneiroi.Sunna.Rules.QueueRules, as: R
+  alias Oneiroi.Sunna.Rules
 
   @doc "The commands this part decides."
   @spec handles() :: [module()]
@@ -118,7 +116,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Holders do
     act = s.acts[act.id]
     from = Map.get(Map.get(task, :waivers) || %{}, c.assignee)
 
-    if act.type == "review" and is_binary(from) and G.view(act, task, s.acts) == :ready and
+    if act.type == "review" and is_binary(from) and Rules.graph_view(act, task, s.acts) == :ready and
          Guards.waivable(s, task, act) == :ok,
        do: completing(s, [standing_waiver(s, task, act, from, c)], c, &waived/2),
        else: []
@@ -156,10 +154,10 @@ defmodule Oneiroi.Sunna.Queue.Task.Holders do
 
   defp assignee_ok(act, assignee, builders) do
     cond do
-      not Assignee.valid?(assignee) ->
+      not Rules.assignee_valid?(assignee) ->
         {:error, Error.new(:sunna_queue_invalid, :sunna_queue_assign_assignee)}
 
-      not R.builder_ok?(act.type, assignee, builders) ->
+      not Rules.builder_ok?(act.type, assignee, builders) ->
         {:error, Error.new(:sunna_queue_builder_required, :sunna_queue_assign_builder)}
 
       true ->

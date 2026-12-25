@@ -27,8 +27,8 @@ defmodule Oneiroi.Sunna.Questions.ListenWakes do
   alias Oneiroi.Kumbukumbu.Events.Memory.HouseLetterSent
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Questions.ListenWorker
-  alias Oneiroi.Sunna.Rules.QueueRules, as: R
-  alias Oneiroi.Sunna.Wakes.TaskWakes
+  alias Oneiroi.Sunna.Rules
+  alias Oneiroi.Sunna.Wakes
 
   @wait 5
 
@@ -46,7 +46,7 @@ defmodule Oneiroi.Sunna.Questions.ListenWakes do
       )
 
   def handle(%E.ListenEnded{cause: "arrival"} = e, _metadata) do
-    TaskWakes.arrival(e.id, e.task, e.resident, e.listen, %{
+    Wakes.task_arrival(e.id, e.task, e.resident, e.listen, %{
       "act" => e.act,
       "letter" => e.letter,
       "what" => "letter ##{e.letter}"
@@ -59,7 +59,7 @@ defmodule Oneiroi.Sunna.Questions.ListenWakes do
   # An answer of the four kinds, or a letter answering another: an
   # arrival, or the fallback. A notice is neither.
   def handle(%HouseLetterSent{notice_of: nil} = e, _metadata) do
-    if R.get(e.answer || %{}, :kind) || e.in_reply_to,
+    if Rules.get(e.answer || %{}, :kind) || e.in_reply_to,
       do:
         enqueue(%{"trigger" => "landed", "resident_id" => e.id, "number" => e.number},
           schedule_in: @wait

@@ -16,7 +16,6 @@ defmodule Oneiroi.Sunna.Wake.Log do
   alias Oneiroi.Scope
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Error
-  alias Oneiroi.Sunna.Commands.ScheduleRouter
   alias Oneiroi.Sunna.Store.Wake
 
   @doc """
@@ -108,7 +107,7 @@ defmodule Oneiroi.Sunna.Wake.Log do
   defp stringify(%{} = cause), do: Map.new(cause, fn {k, v} -> {to_string(k), v} end)
 
   defp dispatch(command) do
-    case ScheduleRouter.dispatch(command) do
+    case Commands.schedule_dispatch(command) do
       {:ok, _} = ok ->
         ok
 

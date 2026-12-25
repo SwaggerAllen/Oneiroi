@@ -4,18 +4,16 @@ defmodule Oneiroi.Sunna.Queue.Actions do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Repo
   alias Oneiroi.Scope
-  alias Oneiroi.Sunna.Backlog.BatchRule
-  alias Oneiroi.Sunna.Backlog.Board
-  alias Oneiroi.Sunna.Backlog.BoardDecisions
+  alias Oneiroi.Sunna.Backlog
+  alias Oneiroi.Sunna.Commands
+  alias Oneiroi.Sunna.Commands.Queue.ChangeBoard
   alias Oneiroi.Sunna.Error
+  alias Oneiroi.Sunna.Queue.Moves
+  alias Oneiroi.Sunna.Queue.Reads
   alias Oneiroi.Sunna.Queue.Space
   alias Oneiroi.Sunna.Queue.State
-  alias Oneiroi.Sunna.Commands.Queue.ChangeBoard
-  alias Oneiroi.Sunna.Queue.Reads
-  alias Oneiroi.Sunna.Commands.QueueRouter
-  alias Oneiroi.Sunna.Rules.QueueRules
+  alias Oneiroi.Sunna.Rules
   alias Oneiroi.Sunna.Store.Queue.History
-  alias Oneiroi.Sunna.Queue.Moves
 
   @fields %{
     "labels" => {[], []},
@@ -69,7 +67,7 @@ defmodule Oneiroi.Sunna.Queue.Actions do
   end
 
   defp check_values(%{"name" => name} = args, "label_" <> _ = action) do
-    case BatchRule.name(name) do
+    case Backlog.batch_rule_name(name) do
       :ok -> check_values(Map.delete(args, "name"), action)
       {:invalid, text} -> refuse(:slug, "Invalid name. " <> text)
     end
@@ -87,15 +85,15 @@ defmodule Oneiroi.Sunna.Queue.Actions do
   defp valid?("position", v), do: v in ["top", "bottom"]
 
   defp valid?("meaning", v),
-    do: QueueRules.words?(v, 240) and not String.contains?(v, ["\n", "\r"])
+    do: Rules.words?(v, 240) and not String.contains?(v, ["\n", "\r"])
 
-  defp valid?(_, v), do: QueueRules.words?(v, QueueRules.words())
+  defp valid?(_, v), do: Rules.words?(v, Rules.words())
 
   defp handle(h, "mark" <> _ = action, args, actor, mark), do: mark.(h, action, args, actor)
 
   defp handle(h, action, args, actor, _) do
     case action do
-      "labels" -> {:ok, Board.labels(State.get(h))}
+      "labels" -> {:ok, Backlog.board_labels(State.get(h))}
       "batch" -> batch(load(h), args["batch"])
       "backlog" -> page(load(h), args)
       "batch_preview" -> preview(load(h), args, h)
@@ -104,11 +102,11 @@ defmodule Oneiroi.Sunna.Queue.Actions do
   end
 
   defp write_inputs(h, %{"rule" => _}),
-    do: Scope.platform(fn -> Board.load(Repo, h, :live) end)
+    do: Scope.platform(fn -> Backlog.board_load(Repo, h, :live) end)
 
   defp write_inputs(h, _), do: %{revision: State.get(h).backlog_revision}
 
-  defp load(h), do: Scope.platform(fn -> Board.load(Repo, h) |> Map.put(:id, h) end)
+  defp load(h), do: Scope.platform(fn -> Backlog.board_load(Repo, h) |> Map.put(:id, h) end)
 
   defp history(h, n) do
     query =
@@ -131,7 +129,7 @@ defmodule Oneiroi.Sunna.Queue.Actions do
 
     if row do
       {rank, entry} = entry(b, row)
-      tasks = Map.new(b.tasks, &{&1.number, Board.summary(&1)})
+      tasks = Map.new(b.tasks, &{&1.number, Backlog.board_summary(&1)})
 
       {:ok,
        Map.merge(entry, %{
@@ -139,7 +137,7 @@ defmodule Oneiroi.Sunna.Queue.Actions do
          deleted: row.deleted,
          history: history(b.id, n),
          tasks: row.deleted["members"] || Enum.map(entry.tasks, &tasks[&1]),
-         finished: Enum.filter(Board.finished(b), &(&1.batch == n))
+         finished: Enum.filter(Backlog.board_finished(b), &(&1.batch == n))
        })}
     else
       refuse(:batch, "Unknown batch #{n}")
@@ -161,15 +159,15 @@ defmodule Oneiroi.Sunna.Queue.Actions do
   end
 
   defp entry(b, row) do
-    rows = Board.entries(b)
+    rows = Backlog.board_entries(b)
     i = Enum.find_index(rows, &(&1.kind == "batch" and &1.number == row.number))
     {i + 1, Enum.at(rows, i)}
   end
 
   defp page(b, a) do
     page = a["page"] || 1
-    rows = if a["finished"], do: Board.finished(b), else: Board.entries(b)
-    tasks = Map.new(b.tasks, &{&1.number, Board.summary(&1)})
+    rows = if a["finished"], do: Backlog.board_finished(b), else: Backlog.board_entries(b)
+    tasks = Map.new(b.tasks, &{&1.number, Backlog.board_summary(&1)})
 
     next =
       if length(rows) > page * 20,
@@ -191,7 +189,7 @@ defmodule Oneiroi.Sunna.Queue.Actions do
   defp brief(row, tasks), do: Map.merge(tasks[row.number], row)
 
   defp preview(b, a, h) do
-    case Board.preview(b, a, Enum.map(Reads.projects(h), & &1.slug)) do
+    case Backlog.board_preview(b, a, Enum.map(Reads.projects(h), & &1.slug)) do
       {:invalid, msg} -> refuse(:rule, msg)
       ok -> ok
     end
@@ -209,18 +207,18 @@ defmodule Oneiroi.Sunna.Queue.Actions do
       action: action,
       revision: Ecto.UUID.generate(),
       expected_revision: board.revision,
-      inputs: if(args["rule"], do: Board.revisions(board)),
+      inputs: if(args["rule"], do: Backlog.board_revisions(board)),
       owner: page && page.task.owner,
       holders: page && Enum.map(List.flatten(page.layers), & &1.assignee),
       witness: witness && "#{witness.name} (witness:#{witness.id})"
     }
 
-    with {:ok, [e | _]} <- QueueRouter.dispatch_sited(command),
+    with {:ok, [e | _]} <- Commands.queue_dispatch(command),
          do: {:ok, %{ok: true, batch: Map.get(e, :number)}}
   end
 
   def arrangement(h) do
-    board = Scope.platform(fn -> Board.load(Repo, h, :live) end)
+    board = Scope.platform(fn -> Backlog.board_load(Repo, h, :live) end)
 
     members =
       for %{batch_kind: "rule"} = row <- board.rows, into: %{}, do: {row.number, row.tasks}
@@ -228,5 +226,5 @@ defmodule Oneiroi.Sunna.Queue.Actions do
     {board.revision, members}
   end
 
-  defp refuse(check, msg), do: BoardDecisions.refuse(check, msg)
+  defp refuse(check, msg), do: Backlog.board_decisions_refuse(check, msg)
 end

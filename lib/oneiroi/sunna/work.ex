@@ -21,9 +21,16 @@ defmodule Oneiroi.Sunna.Work do
       Oneiroi.Sunna.Coder,
       Oneiroi.Sunna.FreeTime
     ],
-    exports: :all
+    exports: []
 
   use Oneiroi.Subsystem, system: :sunna, slug: :work
+
+  alias Oneiroi.Sunna.Work.CheckinRun
+  alias Oneiroi.Sunna.Work.Errors
+  alias Oneiroi.Sunna.Work.Letters
+  alias Oneiroi.Sunna.Work.Loop
+  alias Oneiroi.Sunna.Work.Sessions
+  alias Oneiroi.Sunna.Work.SessionWorker
 
   alias Oneiroi.Sunna.Work.Worker
 
@@ -37,7 +44,7 @@ defmodule Oneiroi.Sunna.Work do
 
   @doc false
   # The kinds this subsystem builds, gathered by `Oneiroi.Sunna.errors/0` (apsu#93).
-  def errors, do: Oneiroi.Sunna.Work.Errors.all()
+  def errors, do: Errors.all()
 
   @doc false
   # The settings this subsystem reads, gathered by `Oneiroi.Sunna.config/0` (apsu#93).
@@ -109,8 +116,129 @@ defmodule Oneiroi.Sunna.Work do
     ]
 
   @doc "Runs a job queued under `Oneiroi.Sunna.WorkWorker`, the old name of `Worker` (one release)."
-  defexport(run_worker(args), do: Oneiroi.Sunna.Work.Worker.run(args))
+  defexport(run_worker(args), do: Worker.run(args))
 
   @doc "Runs a job queued under `Oneiroi.Sunna.SessionWorker`, the old name of `SessionWorker` (one release)."
-  defexport(run_session_worker(args), do: Oneiroi.Sunna.Work.SessionWorker.run(args))
+  defexport(run_session_worker(args), do: SessionWorker.run(args))
+  # ---- the facade (apsu#93): what the other subsystems and the system call ----
+
+  @doc "See `CheckinRun.describe/1`."
+  defexport(checkin_run_describe(r), do: CheckinRun.describe(r))
+
+  @doc "See `CheckinRun.refuse/1`."
+  defexport(checkin_run_refuse(r), do: CheckinRun.refuse(r))
+
+  @doc "See `Letters.held?/1`."
+  defexport(letters_held?(letter), do: Letters.held?(letter))
+
+  @doc "See `Letters.hold/2`."
+  defexport(letters_hold(resident_id, number), do: Letters.hold(resident_id, number))
+
+  @doc "See `Letters.turn_running?/1`."
+  defexport(letters_turn_running?(resident_id), do: Letters.turn_running?(resident_id))
+
+  @doc "See `Loop.due?/1`."
+  defexport(due?(resident_id), do: Loop.due?(resident_id))
+
+  @doc "See `Loop.household_parallel/1`."
+  defexport(household_parallel(household_id), do: Loop.household_parallel(household_id))
+
+  @doc "See `Loop.line/1`."
+  defexport(line(resident_id), do: Loop.line(resident_id))
+
+  @doc "See `Loop.open_session/3`."
+  defexport(open_session(resident_id, space, task),
+    do: Loop.open_session(resident_id, space, task)
+  )
+
+  @doc "See `Loop.places_of/1`."
+  defexport(places_of(resident_id), do: Loop.places_of(resident_id))
+
+  @doc "See `Loop.reset_runs_by/3`."
+  defexport(reset_runs_by(resident_id, note, actor),
+    do: Loop.reset_runs_by(resident_id, note, actor)
+  )
+
+  @doc "See `Loop.resume_by/3`."
+  defexport(resume_by(resident_id, note, actor), do: Loop.resume_by(resident_id, note, actor))
+
+  @doc "See `Loop.resume_stopped/3`."
+  defexport(resume_stopped(members, note, actor), do: Loop.resume_stopped(members, note, actor))
+
+  @doc "See `Loop.runs/1`."
+  defexport(runs(resident_id), do: Loop.runs(resident_id))
+
+  @doc "See `Loop.runs_back/5`."
+  defexport(runs_back(household_id, task, act, note, actor),
+    do: Loop.runs_back(household_id, task, act, note, actor)
+  )
+
+  @doc "See `Loop.schedule_changed/1`."
+  defexport(schedule_changed(resident_id), do: Loop.schedule_changed(resident_id))
+
+  @doc "See `Loop.set_caps_by/5`."
+  defexport(set_caps_by(resident_id, code, docs, note, actor),
+    do: Loop.set_caps_by(resident_id, code, docs, note, actor)
+  )
+
+  @doc "See `Loop.set_household_runs/4`."
+  defexport(set_household_runs(household_id, runs, note, actor),
+    do: Loop.set_household_runs(household_id, runs, note, actor)
+  )
+
+  @doc "See `Loop.set_parallel_by/4`."
+  defexport(set_parallel_by(resident_id, runs, note, actor),
+    do: Loop.set_parallel_by(resident_id, runs, note, actor)
+  )
+
+  @doc "See `Loop.skip_care_by/3`."
+  defexport(skip_care_by(resident_id, note, actor),
+    do: Loop.skip_care_by(resident_id, note, actor)
+  )
+
+  @doc "See `Loop.start_for_task/3`."
+  defexport(start_for_task(resident_id, h, task), do: Loop.start_for_task(resident_id, h, task))
+
+  @doc "See `Loop.stop_paused/3`."
+  defexport(stop_paused(resident_id, key, by), do: Loop.stop_paused(resident_id, key, by))
+
+  @doc "See `Loop.stopped/1`."
+  defexport(stopped(resident_id), do: Loop.stopped(resident_id))
+
+  @doc "See `Loop.task_card/2`."
+  defexport(task_card(resident_id, task), do: Loop.task_card(resident_id, task))
+
+  @doc "See `Loop.task_run/3`."
+  defexport(task_run(resident_id, h, task), do: Loop.task_run(resident_id, h, task))
+
+  @doc "See `Loop.task_session/3`."
+  defexport(task_session(resident_id, row, card), do: Loop.task_session(resident_id, row, card))
+
+  @doc "See `Sessions.counts/1`."
+  defexport(sessions_counts(s), do: Sessions.counts(s))
+
+  @doc "See `Sessions.fire/3`."
+  defexport(sessions_fire(resident_id, session_key, attrs),
+    do: Sessions.fire(resident_id, session_key, attrs)
+  )
+
+  @doc "See `Sessions.of_key/2`."
+  defexport(sessions_of_key(resident_id, key), do: Sessions.of_key(resident_id, key))
+
+  @doc "See `Sessions.on?/1`."
+  defexport(sessions_on?(arg1), do: Sessions.on?(arg1))
+
+  @doc "See `Sessions.record_call/5`."
+  defexport(sessions_record_call(h, task, act, key, entry),
+    do: Sessions.record_call(h, task, act, key, entry)
+  )
+
+  @doc "See `Sessions.switched_off_words/0`."
+  defexport(sessions_switched_off_words(), do: Sessions.switched_off_words())
+
+  @doc "See `Sessions.turns/1`."
+  defexport(sessions_turns(nil), do: Sessions.turns(nil))
+
+  @doc "See `Worker.enqueue_check/2`."
+  defexport(enqueue_check(resident_id, seconds), do: Worker.enqueue_check(resident_id, seconds))
 end

@@ -23,8 +23,8 @@ defmodule Oneiroi.Ethos.SeedCaptureTest do
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Scope
   alias Oneiroi.Seshat
-  alias Oneiroi.Sunna.Schedules.Service
   alias Oneiroi.Sunna.Clock.Ticks
+  alias Oneiroi.Sunna.Schedules.Service
 
   @day 86_400
 

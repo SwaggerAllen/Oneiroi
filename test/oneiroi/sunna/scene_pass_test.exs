@@ -14,9 +14,9 @@ defmodule Oneiroi.Sunna.ScenePassTest do
   alias Oneiroi.Nisaba
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Sunna
+  alias Oneiroi.Sunna.Clock.Ticks
   alias Oneiroi.Sunna.FreeTime.FreeTimes
   alias Oneiroi.Sunna.Schedules.Service
-  alias Oneiroi.Sunna.Clock.Ticks
 
   setup do
     witness = Fixtures.account!()

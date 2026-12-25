@@ -6,10 +6,10 @@ defmodule Oneiroi.Sunna.Schedules.Schedule do
   happened, so a check-in fires once a day whatever restarts.
   """
 
-  alias Oneiroi.Sunna.Schedules.Parts
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events
+  alias Oneiroi.Sunna.Schedules.Parts
 
   defstruct [
     :id,

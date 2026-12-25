@@ -13,9 +13,11 @@ defmodule Oneiroi.Sunna.Tick do
       Oneiroi.Sunna.Wakes,
       Oneiroi.Sunna.Questions
     ],
-    exports: :all
+    exports: []
 
   use Oneiroi.Subsystem, system: :sunna, slug: :tick
+
+  alias Oneiroi.Sunna.Tick.Worker
 
   @doc false
   # The settings this subsystem reads, gathered by `Oneiroi.Sunna.config/0` (apsu#93).
@@ -36,5 +38,9 @@ defmodule Oneiroi.Sunna.Tick do
     ]
 
   @doc "Runs a job queued under `Oneiroi.Sunna.TickWorker`, the old name of `Worker` (one release)."
-  defexport(run_worker(args), do: Oneiroi.Sunna.Tick.Worker.run(args))
+  defexport(run_worker(args), do: Worker.run(args))
+  # ---- the facade (apsu#93): what the other subsystems and the system call ----
+
+  @doc "See `Worker.tick/1`."
+  defexport(tick(resident_id), do: Worker.tick(resident_id))
 end

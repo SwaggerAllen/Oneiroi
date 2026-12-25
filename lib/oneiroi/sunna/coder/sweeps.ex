@@ -6,9 +6,9 @@ defmodule Oneiroi.Sunna.Coder.Sweeps do
 
   alias Oneiroi.Actor
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Sunna.Rules.Assignee
   alias Oneiroi.Sunna.Coder.Bindings
   alias Oneiroi.Sunna.Coder.Coders
+  alias Oneiroi.Sunna.Rules
 
   @doc "Resumes every unfinished sweep in recorded order."
   @spec recover(String.t(), (String.t(), String.t() -> :ok | {:error, term()})) ::
@@ -43,7 +43,7 @@ defmodule Oneiroi.Sunna.Coder.Sweeps do
   end
 
   defp move_bindings(id, old, target) do
-    assignee = Assignee.print(Assignee.coder(id))
+    assignee = Rules.assignee_print(Rules.assignee_coder(id))
 
     old
     |> Bindings.bound_to(["live"])

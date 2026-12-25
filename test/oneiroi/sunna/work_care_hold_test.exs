@@ -26,15 +26,15 @@ defmodule Oneiroi.Sunna.WorkCareHoldTest do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Sunna
+  alias Oneiroi.Sunna.Clock.Ticks
   alias Oneiroi.Sunna.Commands
+  alias Oneiroi.Sunna.Commands.WorkRouter
   alias Oneiroi.Sunna.Events
   alias Oneiroi.Sunna.Projectors
   alias Oneiroi.Sunna.Store.FreeTimeRun
   alias Oneiroi.Sunna.Store.WorkLine
   alias Oneiroi.Sunna.Store.WorkRun
-  alias Oneiroi.Sunna.Clock.Ticks
   alias Oneiroi.Sunna.Work.Loop
-  alias Oneiroi.Sunna.Commands.WorkRouter
   alias Oneiroi.Sunna.Work.Worker
 
   defmodule Port do

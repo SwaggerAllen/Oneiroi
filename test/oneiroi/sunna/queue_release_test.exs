@@ -14,11 +14,11 @@ defmodule Oneiroi.Sunna.QueueReleaseTest do
   alias Oneiroi.Apsu
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
+  alias Oneiroi.Sunna.Commands.Queue.ClearTaskWait
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.Queue.Release, as: QueueRelease
-  alias Oneiroi.Sunna.Commands.Queue.ClearTaskWait
   alias Oneiroi.Sunna.Queue.Reads
+  alias Oneiroi.Sunna.Queue.Release, as: QueueRelease
   alias Oneiroi.Sunna.Queue.Service
 
   defp read(stream) do

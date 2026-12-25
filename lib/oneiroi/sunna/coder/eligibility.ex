@@ -40,10 +40,10 @@ defmodule Oneiroi.Sunna.Coder.Eligibility do
 
   alias Oneiroi.Repo
   alias Oneiroi.Scope
-  alias Oneiroi.Sunna.Rules.Assignee
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.Store.Queue, as: S
   alias Oneiroi.Sunna.Ports
+  alias Oneiroi.Sunna.Rules
+  alias Oneiroi.Sunna.Store.Queue, as: S
 
   # The moves on a task that can make a coder step of it eligible, or
   # free a slot of the coder whose step they move (sunna#117, #215).
@@ -118,7 +118,7 @@ defmodule Oneiroi.Sunna.Coder.Eligibility do
   defp coders(assignees) do
     for a <- assignees,
         is_binary(a),
-        {:ok, %{kind: :coder, id: id}} <- [Assignee.parse(a)],
+        {:ok, %{kind: :coder, id: id}} <- [Rules.assignee_parse(a)],
         do: id
   end
 

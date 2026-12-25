@@ -15,10 +15,10 @@ defmodule Oneiroi.Sunna.Queue.Task.Documents do
   import Oneiroi.Sunna.Queue.Task.Acts,
     only: [coder_of: 1, doc_key: 1, get: 2, me: 1, open_task: 2, put_act: 3]
 
+  alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.Commands.Queue, as: C
-  alias Oneiroi.Sunna.Rules.QueueRules, as: R
+  alias Oneiroi.Sunna.Rules
 
   @doc "The commands this part decides."
   @spec handles() :: [module()]
@@ -31,13 +31,13 @@ defmodule Oneiroi.Sunna.Queue.Task.Documents do
   # ---- execute ----
 
   def execute(%{} = s, %C.AttachDocument{} = c) do
-    citation = R.blank_nil(c.citation)
-    role = R.blank_nil(c.role) || "source"
+    citation = Rules.blank_nil(c.citation)
+    role = Rules.blank_nil(c.role) || "source"
 
     with {:ok, task} <- open_task(s, c.task),
          :ok <- may_attach(task, s, c.actor) do
       cond do
-        not R.words?(citation, 300) or not R.words?(role, 64) or
+        not Rules.words?(citation, 300) or not Rules.words?(role, 64) or
             String.starts_with?(citation, "slot:") ->
           {:error, Error.new(:sunna_queue_invalid, :sunna_queue_attach_invalid)}
 
@@ -100,7 +100,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Documents do
       held == [] ->
         {:error, Error.new(:sunna_queue_no_such_activity, :sunna_queue_fill_no_slot)}
 
-      not R.words?(c.artifact, 300) or String.starts_with?(c.artifact, "slot:") ->
+      not Rules.words?(c.artifact, 300) or String.starts_with?(c.artifact, "slot:") ->
         {:error, Error.new(:sunna_queue_invalid, :sunna_queue_fill_invalid)}
 
       not may_fill?(s, task, held, c.actor) ->

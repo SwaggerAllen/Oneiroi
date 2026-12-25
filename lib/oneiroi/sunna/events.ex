@@ -6,13 +6,17 @@ defmodule Oneiroi.Sunna.Events do
   and a firing is an event before the wake, so a check-in fires once a
   day whatever restarts.
   """
+  # oneiroi:allow unwrapped_export event structs the subsystems match and build; CoderAlias and Errors stay inside
   use Boundary,
     deps: [
       Oneiroi.Sunna.Error
     ],
-    exports: :all
+    exports: {:all, except: [CoderAlias, Errors]}
 
   use Oneiroi.Subsystem, system: :sunna, slug: :events
+
+  alias Oneiroi.Sunna.Events.CoderAlias
+  alias Oneiroi.Sunna.Events.Errors
 
   defmodule CheckinSet do
     # Carries the day it was set on, as a change does: one set after its
@@ -535,7 +539,7 @@ defmodule Oneiroi.Sunna.Events do
 
   @doc false
   # The kinds this subsystem builds, gathered by `Oneiroi.Sunna.errors/0` (apsu#93).
-  def errors, do: Oneiroi.Sunna.Events.Errors.all()
+  def errors, do: Errors.all()
 
   @doc false
   # The settings this subsystem reads, gathered by `Oneiroi.Sunna.config/0` (apsu#93).
@@ -560,4 +564,15 @@ defmodule Oneiroi.Sunna.Events do
         {:error, "is #{inspect(value)}, expected a date, YYYY-MM-DD"}
     end
   end
+
+  # ---- the facade (apsu#93): what the other subsystems and the system call ----
+
+  @doc "See `CoderAlias.at_edge/1`."
+  defexport(coder_alias_at_edge(fields), span: false, do: CoderAlias.at_edge(fields))
+
+  @doc "See `CoderAlias.deprecation_line/0`."
+  defexport(coder_alias_deprecation_line(), span: false, do: CoderAlias.deprecation_line())
+
+  @doc "See `CoderAlias.upcast/1`."
+  defexport(coder_alias_upcast(struct), span: false, do: CoderAlias.upcast(struct))
 end

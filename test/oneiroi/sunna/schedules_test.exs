@@ -2,8 +2,8 @@ defmodule Oneiroi.Sunna.SchedulesTest do
   @moduledoc "The schedule through its exports and the tick, in the resident's zone: firing, missing, deferring, free time, dates, the wake into the brain."
   use Oneiroi.DataCase, async: false
   use Oban.Testing, repo: Oneiroi.Repo
-  alias Oneiroi.Sunna.Schedules.Parts
   alias Oneiroi.Sunna.Questions.LateAnswers
+  alias Oneiroi.Sunna.Schedules.Parts
   alias Oneiroi.Sunna.Wakes.Routes
 
   alias Oneiroi.Actor
@@ -18,8 +18,8 @@ defmodule Oneiroi.Sunna.SchedulesTest do
   alias Oneiroi.Scope
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Checkins.Firings
-  alias Oneiroi.Sunna.Schedules.Service
   alias Oneiroi.Sunna.Clock.Ticks
+  alias Oneiroi.Sunna.Schedules.Service
   alias Oneiroi.Sunna.Tick.Worker
 
   import Ecto.Query

@@ -21,9 +21,9 @@ defmodule Oneiroi.Brain.NightPassesTest do
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.Library.Nouns
+  alias Oneiroi.Sunna.Clock.Ticks
   alias Oneiroi.Sunna.FreeTime.FreeTimes
   alias Oneiroi.Sunna.Schedules.Service
-  alias Oneiroi.Sunna.Clock.Ticks
 
   setup do
     witness = Fixtures.account!()

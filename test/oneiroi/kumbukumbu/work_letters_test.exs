@@ -13,9 +13,9 @@ defmodule Oneiroi.Kumbukumbu.WorkLettersTest do
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Sunna.Commands
+  alias Oneiroi.Sunna.Commands.WorkRouter
   alias Oneiroi.Sunna.Work.Letters
   alias Oneiroi.Sunna.Work.Title
-  alias Oneiroi.Sunna.Commands.WorkRouter
 
   setup do
     witness = Fixtures.account!()

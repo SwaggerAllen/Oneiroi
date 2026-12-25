@@ -15,9 +15,9 @@ defmodule Oneiroi.Sunna.Queue.Task.Session do
 
   import Kernel, except: [apply: 2]
 
+  alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.Commands.Queue, as: C
 
   @doc "The commands this part decides."
   @spec handles() :: [module()]

@@ -89,6 +89,7 @@ defmodule Oneiroi.Sunna.Queue.Task do
 
   import Kernel, except: [apply: 2]
 
+  alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Events.Restream
@@ -108,8 +109,7 @@ defmodule Oneiroi.Sunna.Queue.Task do
   alias Oneiroi.Sunna.Queue.Task.Session
   alias Oneiroi.Sunna.Queue.Task.Waits
   alias Oneiroi.Sunna.Queue.Task.Work
-  alias Oneiroi.Sunna.Commands.Queue, as: C
-  alias Oneiroi.Sunna.Rules.QueueRules, as: R
+  alias Oneiroi.Sunna.Rules
 
   defstruct tasks: %{}, acts: %{}, questions: %{}, aliases: %{}
 
@@ -144,8 +144,8 @@ defmodule Oneiroi.Sunna.Queue.Task do
   def execute(%__MODULE__{tasks: tasks}, %C.OpenTask{} = c) when map_size(tasks) == 0 do
     n = c.task
 
-    with true <- R.task_head_valid?(c) || R.task_head_invalid(),
-         {:ok, layers} <- R.opening(c, n) do
+    with true <- Rules.task_head_valid?(c) || Rules.task_head_invalid(),
+         {:ok, layers} <- Rules.opening(c, n) do
       %E.TaskOpened{
         actor: c.actor,
         at: c.at,

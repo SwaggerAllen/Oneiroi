@@ -10,7 +10,6 @@ defmodule Oneiroi.Sunna.Work.Letters do
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Sunna.Commands
-  alias Oneiroi.Sunna.Commands.ScheduleRouter
   alias Oneiroi.Sunna.Work.Loop
 
   @actor Actor.platform()
@@ -37,7 +36,7 @@ defmodule Oneiroi.Sunna.Work.Letters do
         delivered: false
       }
 
-      with {:ok, _} <- ScheduleRouter.dispatch_sited(command), do: :ok
+      with {:ok, _} <- Commands.schedule_dispatch_sited(command), do: :ok
     else
       _not_held -> :ok
     end

@@ -14,13 +14,12 @@ defmodule Oneiroi.Sunna.Queue.Projector do
   import Ecto.Query, only: [from: 2]
 
   alias Ecto.Multi
-  alias Oneiroi.Sunna.Backlog.BoardProjection
-  alias Oneiroi.Sunna.Events.CoderAlias
+  alias Oneiroi.Sunna.Backlog
+  alias Oneiroi.Sunna.Events
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Queue.Household
-  alias Oneiroi.Sunna.Rules.Graph
   alias Oneiroi.Sunna.Queue.Task.Marks
-  alias Oneiroi.Sunna.Rules.QueueRules
+  alias Oneiroi.Sunna.Rules
   alias Oneiroi.Sunna.Store.Queue, as: S
 
   # A handoff cleared clears its binding with it (sunna#219).
@@ -211,7 +210,7 @@ defmodule Oneiroi.Sunna.Queue.Projector do
     )
     |> history(e, nil, "opened", nil, nil, opened_note(start, e))
     |> refresh(e.id, e.number, e.at)
-    |> BoardProjection.refresh(e, "task opened")
+    |> Backlog.board_projection_refresh(e, "task opened")
   end)
 
   fold(%E.ActivityTaken{} = e, _metadata, fn multi ->
@@ -330,7 +329,7 @@ defmodule Oneiroi.Sunna.Queue.Projector do
         ),
         set: [status: "open", completed_at: nil]
       )
-      |> BoardProjection.refresh(e, "task reopened")
+      |> Backlog.board_projection_refresh(e, "task reopened")
       |> history(e, e.act, if(e.released, do: "released", else: "reopened"), nil, nil, e.note)
       |> refresh(e.id, e.task, e.at)
     end)
@@ -1158,7 +1157,7 @@ defmodule Oneiroi.Sunna.Queue.Projector do
       from(t in S.Task, where: t.household_id == ^e.id and t.number == ^e.task),
       set: [status: "complete", completed_at: e.at, open_layer: nil]
     )
-    |> BoardProjection.advance(e.id, "status")
+    |> Backlog.board_projection_advance(e.id, "status")
     |> history(e, nil, "completed", nil, nil, nil)
   end)
 
@@ -1170,7 +1169,7 @@ defmodule Oneiroi.Sunna.Queue.Projector do
       from(t in S.Task, where: t.household_id == ^e.id and t.number == ^e.task),
       set: [status: "dropped", completed_at: e.at, open_layer: nil, note: e.note]
     )
-    |> BoardProjection.advance(e.id, "status")
+    |> Backlog.board_projection_advance(e.id, "status")
     |> history(e, nil, "dropped", nil, nil, e.note)
   end)
 
@@ -1182,7 +1181,7 @@ defmodule Oneiroi.Sunna.Queue.Projector do
       from(t in S.Task, where: t.household_id == ^e.id and t.number == ^e.task),
       set: [archived_at: e.at, note: e.note]
     )
-    |> BoardProjection.advance(e.id, "archive")
+    |> Backlog.board_projection_advance(e.id, "archive")
     |> history(e, nil, "archived", nil, nil, e.note)
   end)
 
@@ -1304,43 +1303,43 @@ defmodule Oneiroi.Sunna.Queue.Projector do
   end)
 
   fold(%E.LabelDefined{} = e, _metadata, fn multi ->
-    multi |> state(e.id, backlog_revision: e.revision) |> BoardProjection.change(e)
+    multi |> state(e.id, backlog_revision: e.revision) |> Backlog.board_projection_change(e)
   end)
 
   fold(%E.LabelRetired{} = e, _metadata, fn multi ->
-    multi |> state(e.id, backlog_revision: e.revision) |> BoardProjection.change(e)
+    multi |> state(e.id, backlog_revision: e.revision) |> Backlog.board_projection_change(e)
   end)
 
   fold(%E.TaskLabelsChanged{} = e, _metadata, fn multi ->
-    multi |> state(e.id, backlog_revision: e.revision) |> BoardProjection.change(e)
+    multi |> state(e.id, backlog_revision: e.revision) |> Backlog.board_projection_change(e)
   end)
 
   fold(%E.BatchCreated{} = e, _metadata, fn multi ->
-    multi |> state(e.id, backlog_revision: e.revision) |> BoardProjection.change(e)
+    multi |> state(e.id, backlog_revision: e.revision) |> Backlog.board_projection_change(e)
   end)
 
   fold(%E.BatchRenamed{} = e, _metadata, fn multi ->
-    multi |> state(e.id, backlog_revision: e.revision) |> BoardProjection.change(e)
+    multi |> state(e.id, backlog_revision: e.revision) |> Backlog.board_projection_change(e)
   end)
 
   fold(%E.BatchRuleSaved{} = e, _metadata, fn multi ->
-    multi |> state(e.id, backlog_revision: e.revision) |> BoardProjection.change(e)
+    multi |> state(e.id, backlog_revision: e.revision) |> Backlog.board_projection_change(e)
   end)
 
   fold(%E.BatchOpened{} = e, _metadata, fn multi ->
-    multi |> state(e.id, backlog_revision: e.revision) |> BoardProjection.change(e)
+    multi |> state(e.id, backlog_revision: e.revision) |> Backlog.board_projection_change(e)
   end)
 
   fold(%E.BatchClosed{} = e, _metadata, fn multi ->
-    multi |> state(e.id, backlog_revision: e.revision) |> BoardProjection.change(e)
+    multi |> state(e.id, backlog_revision: e.revision) |> Backlog.board_projection_change(e)
   end)
 
   fold(%E.BatchDeleted{} = e, _metadata, fn multi ->
-    multi |> state(e.id, backlog_revision: e.revision) |> BoardProjection.change(e)
+    multi |> state(e.id, backlog_revision: e.revision) |> Backlog.board_projection_change(e)
   end)
 
   fold(%E.BatchOrderMigrated{} = e, _metadata, fn multi ->
-    multi |> state(e.id, backlog_revision: e.revision) |> BoardProjection.change(e)
+    multi |> state(e.id, backlog_revision: e.revision) |> Backlog.board_projection_change(e)
   end)
 
   fold(%E.BatchMade{} = e, _metadata, fn multi ->
@@ -1358,13 +1357,13 @@ defmodule Oneiroi.Sunna.Queue.Projector do
   fold(%E.BacklogArranged{} = e, _metadata, fn multi ->
     multi = if e.revision, do: state(multi, e.id, backlog_revision: e.revision), else: multi
 
-    multi = BoardProjection.before_arrangement(multi, e.id)
+    multi = Backlog.board_projection_before_arrangement(multi, e.id)
 
     e.entries
     |> Enum.map(&plain/1)
     |> Enum.with_index()
     |> Enum.reduce(multi, fn {entry, i}, multi -> arrange(multi, e.id, entry, i) end)
-    |> BoardProjection.arranged(e)
+    |> Backlog.board_projection_arranged(e)
   end)
 
   fold(%E.BatchSorted{} = e, _metadata, fn multi ->
@@ -1382,7 +1381,7 @@ defmodule Oneiroi.Sunna.Queue.Projector do
     multi =
       multi
       |> state(e.id, backlog_revision: e.revision)
-      |> BoardProjection.sorted(e, record)
+      |> Backlog.board_projection_sorted(e, record)
       |> Multi.update_all(
         :last_sort,
         # oneiroi:allow projector_scope: batch numbers are local to this household
@@ -1804,7 +1803,7 @@ defmodule Oneiroi.Sunna.Queue.Projector do
 
   defp listening_note(events, deadline_at),
     do:
-      "listening for #{QueueRules.listen_words(events)} until " <>
+      "listening for #{Rules.listen_words(events)} until " <>
         Calendar.strftime(deadline_at, "%Y-%m-%d %H:%M UTC")
 
   defp rest_note(questions),
@@ -1892,7 +1891,7 @@ defmodule Oneiroi.Sunna.Queue.Projector do
     }
 
     acts = Map.new(rows, &{&1.act_id, %{id: &1.act_id, status: &1.status}})
-    open = Graph.open_layer(task, acts)
+    open = Rules.graph_open_layer(task, acts)
 
     for row <- rows, do: refresh_row(repo, household_id, row, task, acts, at)
 
@@ -1908,7 +1907,7 @@ defmodule Oneiroi.Sunna.Queue.Projector do
   end
 
   defp refresh_row(repo, household_id, row, task, acts, at) do
-    view = Atom.to_string(Graph.view(acts[row.act_id], task, acts))
+    view = Atom.to_string(Rules.graph_view(acts[row.act_id], task, acts))
     ready_at = if view == "ready", do: row.ready_at || at, else: nil
 
     if view != row.view or ready_at != row.ready_at,
@@ -2046,5 +2045,5 @@ defmodule Oneiroi.Sunna.Queue.Projector do
   # aggregate's state, or a snapshot taken before the rename, may still
   # carry claude-code:<id>; the row always says coder:<id>, so a read
   # comparing assignees finds it (sunna#265's handoffs among them).
-  defp coder(assignee), do: CoderAlias.upcast(assignee)
+  defp coder(assignee), do: Events.coder_alias_upcast(assignee)
 end

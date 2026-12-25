@@ -25,11 +25,10 @@ defmodule Oneiroi.Sunna.Coder.Coders do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Sunna.Rules.Assignee
   alias Oneiroi.Sunna.Coder.Bindings
   alias Oneiroi.Sunna.Commands
-  alias Oneiroi.Sunna.Queue.Service
-  alias Oneiroi.Sunna.Commands.WorkRouter
+  alias Oneiroi.Sunna.Queue
+  alias Oneiroi.Sunna.Rules
 
   # How long a conversation's end waits on a limit settlement it holds
   # before it applies anyway.
@@ -58,7 +57,7 @@ defmodule Oneiroi.Sunna.Coder.Coders do
 
     results =
       for s <- steps do
-        {s, Service.block_for_limit(s.household_id, s.task, s.act, reason, source)}
+        {s, Queue.block_for_limit(s.household_id, s.task, s.act, reason, source)}
       end
 
     blocked = for {s, {:ok, how}} <- results, how in [:blocked, :already], do: s.act
@@ -184,10 +183,10 @@ defmodule Oneiroi.Sunna.Coder.Coders do
   """
   @spec turn_closed(String.t(), String.t(), String.t() | nil) :: :ok
   def turn_closed(resident_id, key, turn) do
-    coder = Assignee.print(Assignee.coder(resident_id))
+    coder = Rules.assignee_print(Rules.assignee_coder(resident_id))
 
     for s <- Bindings.bound_to(key, ["live"]), s.assignee == coder, in_play?(s) do
-      case Service.rest_step(s.household_id, s.task, s.act, "#{key}/#{turn}") do
+      case Queue.rest_step(s.household_id, s.task, s.act, "#{key}/#{turn}") do
         {:ok, _} -> :ok
         {:error, error} -> log(error)
       end
@@ -205,7 +204,7 @@ defmodule Oneiroi.Sunna.Coder.Coders do
   @spec letter_for_step(map(), map() | nil) :: :ok
   def letter_for_step(%{"household" => h, "task" => task, "act" => act}, %{kind: kind})
       when kind in [:resident, :witness] and is_binary(h) and is_integer(task) do
-    case Service.lift_rest(h, task, [act], "letter") do
+    case Queue.lift_rest(h, task, [act], "letter") do
       {:ok, _} -> :ok
       {:error, error} -> log(error)
     end
@@ -255,7 +254,7 @@ defmodule Oneiroi.Sunna.Coder.Coders do
   @spec record_notice(String.t(), String.t(), String.t(), map()) :: :ok | {:error, term()}
   def record_notice(resident_id, kind, ref, about) do
     with {:ok, _} <-
-           WorkRouter.dispatch_sited(%Commands.RecordCoderNotice{
+           Commands.work_dispatch(%Commands.RecordCoderNotice{
              actor: Actor.platform(),
              at: Clock.now(),
              id: resident_id,
@@ -269,7 +268,7 @@ defmodule Oneiroi.Sunna.Coder.Coders do
   # The settlement's set: her coder's steps bound, live or ended, to the
   # limited conversation, handed off or active, and those it already blocked.
   defp limited_steps(id, key, turn) do
-    coder = Assignee.print(Assignee.coder(id))
+    coder = Rules.assignee_print(Rules.assignee_coder(id))
 
     for s <- Bindings.bound_to(key, ~w(live ended)),
         s.assignee == coder,

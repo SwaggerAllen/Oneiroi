@@ -1,13 +1,13 @@
 defmodule Oneiroi.Sunna.Queue.Task.Marks do
   @moduledoc "A task's one open doubt and the settlement it holds (sunna#230, #231)."
   alias Oneiroi.Actor
+  alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.Rules.Graph
   alias Oneiroi.Sunna.Queue.Task.Acts
   alias Oneiroi.Sunna.Queue.Task.Closing
   alias Oneiroi.Sunna.Queue.Task.Review
-  alias Oneiroi.Sunna.Commands.Queue, as: C
+  alias Oneiroi.Sunna.Rules
 
   def handles, do: [C.ChangeMark]
   def folds, do: [E.MarkChanged, E.OutcomeChanged]
@@ -48,7 +48,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Marks do
     with events when is_list(events) <- run.() do
       after_edit = Enum.reduce(events, s, &fold.(&2, &1))
 
-      if Graph.complete?(after_edit.tasks[c.task], after_edit.acts),
+      if Rules.graph_complete?(after_edit.tasks[c.task], after_edit.acts),
         do: refused(m),
         else: events
     end

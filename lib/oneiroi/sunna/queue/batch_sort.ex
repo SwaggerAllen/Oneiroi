@@ -10,13 +10,12 @@ defmodule Oneiroi.Sunna.Queue.BatchSort do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Repo
   alias Oneiroi.Scope
-  alias Oneiroi.Sunna.Backlog.BatchOrder
-  alias Oneiroi.Sunna.Backlog.DependencySort
+  alias Oneiroi.Sunna.Backlog
+  alias Oneiroi.Sunna.Commands
+  alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Queue.Household
-  alias Oneiroi.Sunna.Commands.Queue, as: C
-  alias Oneiroi.Sunna.Commands.QueueRouter
   alias Oneiroi.Sunna.Store.Queue, as: S
 
   def preview(id, batch) do
@@ -34,7 +33,7 @@ defmodule Oneiroi.Sunna.Queue.BatchSort do
     with :ok <- recheck(read),
          :ok <- check(read, read.inputs),
          {:ok, claims} <- claims(id, p) do
-      QueueRouter.dispatch_sited(%C.SortBatch{
+      Commands.queue_dispatch(%C.SortBatch{
         id: id,
         actor: actor,
         at: Clock.now(),
@@ -87,7 +86,7 @@ defmodule Oneiroi.Sunna.Queue.BatchSort do
   end
 
   defp deleted(batch, d) do
-    BatchOrder.changed(batch, %{
+    Backlog.batch_order_changed(batch, %{
       change: "membership",
       what: "deleted",
       actor: d["by"],
@@ -154,7 +153,7 @@ defmodule Oneiroi.Sunna.Queue.BatchSort do
     edges =
       Repo.all(from(w in S.TaskWait, where: w.household_id == ^id, select: {w.task, w.waits_on}))
 
-    preview = DependencySort.preview(members, edges, freed(id))
+    preview = Backlog.dependency_sort_preview(members, edges, freed(id))
 
     {:ok,
      %{
@@ -281,7 +280,7 @@ defmodule Oneiroi.Sunna.Queue.BatchSort do
       what = if state == "open", do: "reopened", else: state
       changed("Task ##{n} #{what}", record)
     else
-      BatchOrder.changed(batch, order)
+      Backlog.batch_order_changed(batch, order)
     end
   end
 

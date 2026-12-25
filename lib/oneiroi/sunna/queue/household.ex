@@ -23,13 +23,11 @@ defmodule Oneiroi.Sunna.Queue.Household do
   """
   import Kernel, except: [apply: 2]
 
-  alias Oneiroi.Sunna.Rules.Assignee
-  alias Oneiroi.Sunna.Backlog.BatchOrder
-  alias Oneiroi.Sunna.Backlog.BoardDecisions
+  alias Oneiroi.Sunna.Backlog
+  alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.Commands.Queue, as: C
-  alias Oneiroi.Sunna.Rules.QueueRules, as: R
+  alias Oneiroi.Sunna.Rules
 
   defstruct projects: %{},
             checkin_names: [],
@@ -99,7 +97,7 @@ defmodule Oneiroi.Sunna.Queue.Household do
 
   def execute(%__MODULE__{} = s, %C.OpenProject{} = c) do
     cond do
-      not R.slug?(c.slug) or not R.words?(c.name, 120) or not assignee?(c.owner) ->
+      not Rules.slug?(c.slug) or not Rules.words?(c.name, 120) or not assignee?(c.owner) ->
         {:error, Error.new(:sunna_queue_invalid, :sunna_queue_project_invalid)}
 
       Map.has_key?(s.projects, c.slug) ->
@@ -128,21 +126,21 @@ defmodule Oneiroi.Sunna.Queue.Household do
   end
 
   def execute(%__MODULE__{}, %C.DefineTemplate{} = c) do
-    case R.template_layers(c.layers) do
+    case Rules.template_layers(c.layers) do
       {:ok, layers} ->
         cond do
-          not (R.slug?(c.name) and R.words?(c.title, 120)) ->
+          not (Rules.slug?(c.name) and Rules.words?(c.title, 120)) ->
             {:error, Error.new(:sunna_queue_invalid, :sunna_queue_template_invalid)}
 
           # A template is held to who builds as a task is (sunna#121, after
           # #117): an implement fixed to a member could never open.
-          named = R.builder_fault(R.template_holders(layers), c.builders, nil) ->
+          named = Rules.builder_fault(Rules.template_holders(layers), c.builders, nil) ->
             {:error,
              Error.new(:sunna_queue_builder_required, :sunna_queue_template_builder, named: named)}
 
           # A question is asked beside a step of a task, never written into
           # a template (sunna#157).
-          named = R.question_fault(R.template_holders(layers)) ->
+          named = Rules.question_fault(Rules.template_holders(layers)) ->
             {:error,
              Error.new(:sunna_queue_question_refused, :sunna_queue_template_question,
                named: named
@@ -175,7 +173,7 @@ defmodule Oneiroi.Sunna.Queue.Household do
     n = s.next_task
 
     with :ok <- task_head_ok(s, c),
-         {:ok, _layers} <- R.opening(c, n) do
+         {:ok, _layers} <- Rules.opening(c, n) do
       %E.TaskNumbered{
         actor: c.actor,
         at: c.at,
@@ -208,12 +206,12 @@ defmodule Oneiroi.Sunna.Queue.Household do
       when type in [C.ChangeBoard, C.MigrateBatches] and rev != wanted, do: stale_backlog()
 
   def execute(s, %C.MigrateBatches{actor: %{kind: :platform}} = c),
-    do: BoardDecisions.migrate(s, c)
+    do: Backlog.board_decisions_migrate(s, c)
 
   def execute(_, %C.MigrateBatches{}),
     do: {:error, Error.new(:sunna_queue_not_yours, :sunna_batch_platform_only)}
 
-  def execute(s, %C.ChangeBoard{} = c), do: BoardDecisions.execute(s, c)
+  def execute(s, %C.ChangeBoard{} = c), do: Backlog.board_decisions_execute(s, c)
 
   # Batches are numbered in the order they are made; a witness's.
   def execute(%__MODULE__{next_batch: n}, %C.MakeBatch{actor: %{kind: :witness}} = c) do
@@ -234,7 +232,7 @@ defmodule Oneiroi.Sunna.Queue.Household do
       do: stale_backlog()
 
   def execute(%__MODULE__{} = s, %C.ArrangeBacklog{actor: %{kind: :witness}} = c) do
-    with :ok <- BoardDecisions.placement(s, c),
+    with :ok <- Backlog.board_decisions_placement(s, c),
          {:ok, entries} <- arranged(s, c.entries) do
       %E.BacklogArranged{
         actor: c.actor,
@@ -253,7 +251,7 @@ defmodule Oneiroi.Sunna.Queue.Household do
   end
 
   def execute(%__MODULE__{} = s, %C.SortBatch{actor: %{kind: :witness}} = c),
-    do: BatchOrder.decide(s, c)
+    do: Backlog.batch_order_decide(s, c)
 
   def execute(%__MODULE__{}, %mod{actor: actor}) when mod in [C.ArrangeBacklog, C.SortBatch],
     do: may_arrange(actor)
@@ -347,22 +345,22 @@ defmodule Oneiroi.Sunna.Queue.Household do
              E.BatchClosed,
              E.BatchOrderMigrated
            ],
-      do: BoardDecisions.fold(%{s | backlog_revision: e.revision}, e)
+      do: Backlog.board_decisions_fold(%{s | backlog_revision: e.revision}, e)
 
   def apply(s, %E.BatchDeleted{} = e) do
-    BoardDecisions.fold(
+    Backlog.board_decisions_fold(
       %{s | backlog_revision: e.revision, orders: Map.delete(s.orders, e.number)},
       e
     )
   end
 
-  def apply(s, %E.BatchMade{} = e), do: BoardDecisions.fold(s, e)
+  def apply(s, %E.BatchMade{} = e), do: Backlog.board_decisions_fold(s, e)
 
   def apply(%__MODULE__{} = s, %mod{} = e) when mod in [E.BacklogArranged, E.BatchSorted],
     do: %{
       s
       | backlog_revision: e.revision || s.backlog_revision,
-        orders: BatchOrder.fold(s, e)
+        orders: Backlog.batch_order_fold(s, e)
     }
 
   def apply(%__MODULE__{} = s, %E.QueuePaused{}), do: %{s | paused: true}
@@ -417,16 +415,16 @@ defmodule Oneiroi.Sunna.Queue.Household do
   def task_events, do: [E.TaskOpened | @task_events]
 
   @doc "A nested field read with an atom or a string key, as a fresh event and a decoded one differ."
-  def get(map, key), do: R.get(map, key)
+  def get(map, key), do: Rules.get(map, key)
 
   @doc "Whether an assignee is one the queue knows (`Assignee.valid?/1`)."
-  def assignee?(a), do: Assignee.valid?(a)
+  def assignee?(a), do: Rules.assignee_valid?(a)
 
   @doc "The resident a Claude Code assignee belongs to (`Assignee.coder_of/1`), or nil."
-  def coder_of(a), do: Assignee.coder_of(a)
+  def coder_of(a), do: Rules.assignee_coder_of(a)
 
   @doc "The assignee string an actor is (`Assignee.of_actor/1`)."
-  def me(actor), do: Assignee.of_actor(actor)
+  def me(actor), do: Rules.assignee_of_actor(actor)
 
   @doc """
   A document's key: its citation without the pin (`@<commit>`), its last
@@ -468,8 +466,8 @@ defmodule Oneiroi.Sunna.Queue.Household do
       not match?(%{status: "open"}, s.projects[c.project]) ->
         {:error, Error.new(:sunna_queue_no_such_project, :sunna_queue_task_project)}
 
-      not R.task_head_valid?(c) ->
-        R.task_head_invalid()
+      not Rules.task_head_valid?(c) ->
+        Rules.task_head_invalid()
 
       Enum.any?(s.tasks, fn {_n, t} -> t.project == c.project and t.slug == c.slug end) ->
         {:error, Error.new(:sunna_queue_task_exists, :sunna_queue_task_exists)}

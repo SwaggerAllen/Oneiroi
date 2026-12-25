@@ -10,10 +10,9 @@ defmodule Oneiroi.Sunna.Wake.Call do
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Prompt
-  alias Oneiroi.Sunna.Schedules.Parts
+  alias Oneiroi.Sunna.Clock
   alias Oneiroi.Sunna.Error
-  alias Oneiroi.Sunna.Schedules.Service
-  alias Oneiroi.Sunna.Clock.Ticks
+  alias Oneiroi.Sunna.Schedules
 
   def wake_main(resident_id, note, actor, opts \\ [surface_kind: :checkin]) do
     with {:ok, row} <- resident(resident_id),
@@ -67,8 +66,8 @@ defmodule Oneiroi.Sunna.Wake.Call do
   # can see the journal, the letters and the library this system cannot.
   # A part with nothing to say says so in a line rather than vanishing.
   def checkin_note(resident_id, checkin) do
-    now = Service.local_now(resident_id)
-    next = resident_id |> Service.checkins() |> Ticks.next_checkin(now)
+    now = Schedules.local_now(resident_id)
+    next = resident_id |> Schedules.checkins() |> Clock.next_checkin(now)
     parts = checkin.parts || ["dates"]
 
     frame =
@@ -84,7 +83,7 @@ defmodule Oneiroi.Sunna.Wake.Call do
         else: []
 
     sections =
-      for key <- Parts.keys(), key in parts do
+      for key <- Schedules.parts_keys(), key in parts do
         part_text(resident_id, key)
       end
 
@@ -98,14 +97,14 @@ defmodule Oneiroi.Sunna.Wake.Call do
   (sunna#68).
   """
   def part_texts(resident_id, parts) do
-    for key <- Parts.keys(),
+    for key <- Schedules.parts_keys(),
         key in (parts || []),
         text = part_text(resident_id, key),
         text not in [nil, ""],
         do: text
   end
 
-  def part_text(resident_id, "dates"), do: Service.dates_text(resident_id)
+  def part_text(resident_id, "dates"), do: Schedules.dates_text(resident_id)
 
   def part_text(resident_id, key) do
     wake = Config.fetch!(:sunna, :wake)

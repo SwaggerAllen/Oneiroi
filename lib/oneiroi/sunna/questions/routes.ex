@@ -30,12 +30,13 @@ defmodule Oneiroi.Sunna.Questions.Routes do
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Prompt
-  alias Oneiroi.Sunna.Rules.Assignee
-  alias Oneiroi.Sunna.Coder.Bindings
+  alias Oneiroi.Sunna.Coder
   alias Oneiroi.Sunna.Error
-  alias Oneiroi.Sunna.Queue.Reads
-  alias Oneiroi.Sunna.Wake.Log
-  alias Oneiroi.Sunna.Wakes.Routes
+  alias Oneiroi.Sunna.Queue
+  alias Oneiroi.Sunna.Rules
+  alias Oneiroi.Sunna.Rules.Assignee
+  alias Oneiroi.Sunna.Wake
+  alias Oneiroi.Sunna.Wakes
 
   @actor Actor.new(:job, "house_queue")
 
@@ -46,7 +47,7 @@ defmodule Oneiroi.Sunna.Questions.Routes do
       names = names(household_id)
       asking = act(page, q.asks)
 
-      case {q.status, Assignee.parse(q.answerer)} do
+      case {q.status, Rules.assignee_parse(q.answerer)} do
         # Closed before its wake ran: nobody is left woken for it.
         {status, _answerer} when status != "open" ->
           {:ok, :nobody}
@@ -220,7 +221,7 @@ defmodule Oneiroi.Sunna.Questions.Routes do
   end
 
   defp title(household_id, task) do
-    case Reads.task(household_id, task) do
+    case Queue.task(household_id, task) do
       %{task: %{title: title}} -> title
       _none -> "a task"
     end
@@ -243,7 +244,7 @@ defmodule Oneiroi.Sunna.Questions.Routes do
   # pending; a step never bound goes to the conversation most recently
   # opened, as before; with none, her chat's wake.
   defp deliver(household_id, holder, text, cause) do
-    case Assignee.parse(holder) do
+    case Rules.assignee_parse(holder) do
       {:ok, %Assignee{kind: :coder, id: id}} ->
         to_coder(household_id, id, text, cause)
 
@@ -274,7 +275,7 @@ defmodule Oneiroi.Sunna.Questions.Routes do
 
   defp bound(household_id, cause) do
     case step_of(cause) do
-      {task, act} -> Bindings.binding(household_id, task, act)
+      {task, act} -> Coder.binding(household_id, task, act)
       nil -> nil
     end
   end
@@ -313,8 +314,8 @@ defmodule Oneiroi.Sunna.Questions.Routes do
     {recall, cause} = Map.pop(cause, :recall, :none)
 
     with {:ok, wake_id} <-
-           Log.manifest(resident_id, "question", [cause], household_id: household_id),
-         do: Routes.wake_for_house(resident_id, note, @actor, wake_id, recall: recall)
+           Wake.log_manifest(resident_id, "question", [cause], household_id: household_id),
+         do: Wakes.wake_for_house(resident_id, note, @actor, wake_id, recall: recall)
   end
 
   # The conversation her Claude Code's letters go to: the newest of hers
@@ -328,8 +329,8 @@ defmodule Oneiroi.Sunna.Questions.Routes do
   # The question by its citation or an old alias (sunna#197), with its
   # task's page.
   defp question(household_id, task, question) do
-    with %{layers: _layers} = page <- Reads.task(household_id, task),
-         %{} = q <- Reads.question(household_id, task, question) do
+    with %{layers: _layers} = page <- Queue.task(household_id, task),
+         %{} = q <- Queue.question(household_id, task, question) do
       {:ok, page, q}
     else
       _none ->
@@ -348,14 +349,14 @@ defmodule Oneiroi.Sunna.Questions.Routes do
   # The house's witnesses, to whom she may pass a question that is his
   # decision (sunna#178), by name and as she names them in the move.
   defp witnesses(household_id) do
-    case for(m <- Reads.members(household_id), to_string(m.kind) == "witness", do: m) do
+    case for(m <- Queue.reads_members(household_id), to_string(m.kind) == "witness", do: m) do
       [] -> "no witness"
       ws -> Enum.map_join(ws, " or ", &"#{&1.name} (`#{&1.assignee}`)")
     end
   end
 
   defp names(household_id),
-    do: Map.new(Reads.members(household_id), &{&1.assignee, &1.name})
+    do: Map.new(Queue.reads_members(household_id), &{&1.assignee, &1.name})
 
   defp name_of("coder:" <> id = a, names), do: coder_name(id, a, names)
   defp name_of("claude-code:" <> id = a, names), do: coder_name(id, a, names)

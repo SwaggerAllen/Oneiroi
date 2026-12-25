@@ -20,10 +20,10 @@ defmodule Oneiroi.Sunna.Queue.Task.Closing do
 
   import Oneiroi.Sunna.Queue.Task.Acts, only: [me: 1, open_task: 2]
 
+  alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.Rules.Graph, as: G
-  alias Oneiroi.Sunna.Commands.Queue, as: C
+  alias Oneiroi.Sunna.Rules
 
   @doc "The commands this part decides."
   @spec handles() :: [module()]
@@ -54,7 +54,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Closing do
       # Open is not yet complete: a completed task keeps "open" in this
       # state (its completion is the event), and archiving it drops
       # nothing (sunna#147; it had dropped it).
-      if task.status == "open" and not G.complete?(task, s.acts) do
+      if task.status == "open" and not Rules.graph_complete?(task, s.acts) do
         dropped = %E.TaskDropped{actor: c.actor, at: c.at, id: c.id, task: c.task, note: c.note}
         withdrawn(s, c, "archived") ++ [dropped, archived]
       else

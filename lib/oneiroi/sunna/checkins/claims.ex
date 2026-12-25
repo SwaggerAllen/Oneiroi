@@ -9,19 +9,14 @@ defmodule Oneiroi.Sunna.Checkins.Claims do
   alias Oneiroi.Gaia
   alias Oneiroi.Sunna.Checkins.Steps
   alias Oneiroi.Sunna.Commands
+  alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue.TaskNumbered
+  alias Oneiroi.Sunna.Queue
   alias Oneiroi.Sunna.Queue.Household
-  alias Oneiroi.Sunna.Queue.Restream
-  alias Oneiroi.Sunna.Commands.Queue, as: C
-  alias Oneiroi.Sunna.Queue.Reads
-  alias Oneiroi.Sunna.Commands.QueueRouter
-  alias Oneiroi.Sunna.Rules.QueueRules
-  alias Oneiroi.Sunna.Commands.ScheduleRouter
+  alias Oneiroi.Sunna.Rules
+  alias Oneiroi.Sunna.Schedules
   alias Oneiroi.Sunna.Schedules.Schedule
-  alias Oneiroi.Sunna.Schedules.Service
-  alias Oneiroi.Sunna.Queue.Moves
-  alias Oneiroi.Sunna.Clock.Ticks
 
   @actor Actor.new(:job, "checkins")
   @project "check-ins"
@@ -35,13 +30,13 @@ defmodule Oneiroi.Sunna.Checkins.Claims do
   def resident_tick(id) do
     h = household(id)
 
-    if h, do: Moves.locked(h, fn -> recover_resident(h, id) end)
+    if h, do: Queue.locked(h, fn -> recover_resident(h, id) end)
   end
 
   defp recover_resident(h, id) do
     with :ok <- provision(h),
          {:ok, _} <-
-           ScheduleRouter.dispatch_sited(%Commands.CutOverCheckins{
+           Commands.schedule_dispatch_sited(%Commands.CutOverCheckins{
              id: id,
              actor: @actor,
              at: Clock.now()
@@ -50,7 +45,7 @@ defmodule Oneiroi.Sunna.Checkins.Claims do
     end
   end
 
-  def house_tick(h, local, checkins), do: Moves.locked(h, fn -> house(h, local, checkins) end)
+  def house_tick(h, local, checkins), do: Queue.locked(h, fn -> house(h, local, checkins) end)
 
   defp house(h, local, checkins) do
     with :ok <- provision(h),
@@ -71,11 +66,14 @@ defmodule Oneiroi.Sunna.Checkins.Claims do
   end
 
   defp house_due(h, c, local) do
-    day = Ticks.local_day(local)
-    changed = if c.set_at, do: Ticks.local_day(DateTime.shift_zone!(c.set_at, local.time_zone))
+    day = Oneiroi.Sunna.Clock.local_day(local)
+
+    changed =
+      if c.set_at,
+        do: Oneiroi.Sunna.Clock.local_day(DateTime.shift_zone!(c.set_at, local.time_zone))
 
     due =
-      Ticks.due(
+      Oneiroi.Sunna.Clock.due(
         Map.put(c, :changed_day, changed),
         local,
         nil,
@@ -90,8 +88,8 @@ defmodule Oneiroi.Sunna.Checkins.Claims do
         for id <- residents(h),
             do: %{
               id: id,
-              parts: Service.house_parts(id, c.key),
-              prompt: Service.house_prompt(id, c.key)
+              parts: Schedules.house_parts(id, c.key),
+              prompt: Schedules.house_prompt(id, c.key)
             }
 
       data = Jason.encode!(Map.put(s, :recipients, prompts))
@@ -105,7 +103,7 @@ defmodule Oneiroi.Sunna.Checkins.Claims do
 
   def resident(id, c, day, actor, action) do
     h = household(id)
-    local = Service.local_now(id)
+    local = Schedules.local_now(id)
     s = snapshot("resident", id, h, c, local)
     data = Jason.encode!(Map.merge(s, %{prompt: c.prompt, parts: c.parts}))
     type = if action == :fire, do: Commands.FireCheckin, else: Commands.MissCheckin
@@ -113,8 +111,8 @@ defmodule Oneiroi.Sunna.Checkins.Claims do
     cmd =
       struct!(type, id: id, key: c.key, day: day, snapshot: data, actor: actor, at: Clock.now())
 
-    Moves.locked(h, fn ->
-      case ScheduleRouter.dispatch_sited(cmd) do
+    Queue.locked(h, fn ->
+      case Commands.schedule_dispatch_sited(cmd) do
         {:ok, []} -> :already
         {:ok, _} when action == :fire -> open(data)
         {:ok, _} -> :ok
@@ -125,14 +123,17 @@ defmodule Oneiroi.Sunna.Checkins.Claims do
 
   def snapshot(kind, id, h, c, local) do
     instant =
-      local |> Ticks.at_time(c.time) |> DateTime.shift_zone!("Etc/UTC") |> DateTime.to_iso8601()
+      local
+      |> Oneiroi.Sunna.Clock.at_time(c.time)
+      |> DateTime.shift_zone!("Etc/UTC")
+      |> DateTime.to_iso8601()
 
     %{
       kind: kind,
       scope: id,
       household: h,
       key: c.key,
-      day: Ticks.local_day(local),
+      day: Oneiroi.Sunna.Clock.local_day(local),
       time: c.time,
       zone: local.time_zone,
       instant: instant,
@@ -147,7 +148,7 @@ defmodule Oneiroi.Sunna.Checkins.Claims do
 
   # Project and templates are established before either scope cuts over.
   defp provision(h) do
-    with :ok <- Restream.ensure(h) do
+    with :ok <- Queue.restream_ensure(h) do
       q = queue(h)
 
       with :ok <- available(q, q.projects, "project", @project),
@@ -187,7 +188,7 @@ defmodule Oneiroi.Sunna.Checkins.Claims do
 
   defp template(q, h, name, layers) do
     if existing = q.templates[name] do
-      case QueueRules.template_layers(layers) do
+      case Rules.template_layers(layers) do
         {:ok, ^existing} -> :ok
         _ -> refusal("Reserved template #{name} does not match its check-in steps")
       end
@@ -204,7 +205,7 @@ defmodule Oneiroi.Sunna.Checkins.Claims do
     end
   end
 
-  defp dispatch(c), do: with({:ok, _} <- QueueRouter.dispatch_sited(c), do: :ok)
+  defp dispatch(c), do: with({:ok, _} <- Commands.queue_dispatch(c), do: :ok)
 
   def slug(s) do
     identity = Jason.encode!([s["kind"], s["scope"], s["key"], s["day"]])
@@ -216,9 +217,9 @@ defmodule Oneiroi.Sunna.Checkins.Claims do
     h = s["household"]
     slug = slug(s)
 
-    case Reads.checkin(h, slug) do
+    case Queue.checkin(h, slug) do
       nil -> create(h, s, slug)
-      %{status: "open", number: n} -> Steps.advance(Reads.task(h, n))
+      %{status: "open", number: n} -> Steps.advance(Queue.task(h, n))
       _ -> :ok
     end
   end
@@ -251,14 +252,14 @@ defmodule Oneiroi.Sunna.Checkins.Claims do
 
     with :ok <- expire_previous(h, s),
          {:ok, n} <- number(q, cmd),
-         {:ok, _} <- Moves.dispatch_move(%{cmd | task: n}) do
-      Steps.advance(Reads.task(h, n))
+         {:ok, _} <- Queue.dispatch_move(%{cmd | task: n}) do
+      Steps.advance(Queue.task(h, n))
     end
   end
 
   defp number(q, c) do
     case Enum.find_value(q.tasks, fn {n, t} -> t.project == @project && t.slug == c.slug && n end) do
-      nil -> with {:ok, [%TaskNumbered{number: n}]} <- QueueRouter.dispatch_sited(c), do: {:ok, n}
+      nil -> with {:ok, [%TaskNumbered{number: n}]} <- Commands.queue_dispatch(c), do: {:ok, n}
       n -> {:ok, n}
     end
   end
@@ -266,7 +267,7 @@ defmodule Oneiroi.Sunna.Checkins.Claims do
   defp expire_previous(h, s) do
     why = "Expired at claim of #{s["scope"]} #{s["key"]} #{s["day"]}"
 
-    Enum.reduce_while(Reads.open_checkins(h, s), :ok, fn t, _ ->
+    Enum.reduce_while(Queue.open_checkins(h, s), :ok, fn t, _ ->
       case Steps.expire(t, why) do
         :ok -> {:cont, :ok}
         error -> {:halt, error}

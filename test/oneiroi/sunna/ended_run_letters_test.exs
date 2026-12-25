@@ -22,9 +22,9 @@ defmodule Oneiroi.Sunna.EndedRunLettersTest do
   alias Oneiroi.Scope
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Commands
+  alias Oneiroi.Sunna.Commands.WorkRouter
   alias Oneiroi.Sunna.Work.Letters
   alias Oneiroi.Sunna.Work.Title
-  alias Oneiroi.Sunna.Commands.WorkRouter
 
   @answer "Thanks, that settles it."
 

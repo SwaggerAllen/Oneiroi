@@ -13,13 +13,18 @@ defmodule Oneiroi.Sunna.FreeTime do
       Oneiroi.Sunna.Schedules,
       Oneiroi.Sunna.Wake
     ],
-    exports: :all
+    exports: []
 
   use Oneiroi.Subsystem, system: :sunna, slug: :free_time
 
+  alias Oneiroi.Sunna.FreeTime.Errors
+  alias Oneiroi.Sunna.FreeTime.FreeTimes
+  alias Oneiroi.Sunna.FreeTime.Runs
+  alias Oneiroi.Sunna.FreeTime.Worker
+
   @doc false
   # The kinds this subsystem builds, gathered by `Oneiroi.Sunna.errors/0` (apsu#93).
-  def errors, do: Oneiroi.Sunna.FreeTime.Errors.all()
+  def errors, do: Errors.all()
 
   @doc false
   # The settings this subsystem reads, gathered by `Oneiroi.Sunna.config/0` (apsu#93).
@@ -65,5 +70,46 @@ defmodule Oneiroi.Sunna.FreeTime do
   end
 
   @doc "Runs a job queued under `Oneiroi.Sunna.FreeTimeWorker`, the old name of `Worker` (one release)."
-  defexport(run_worker(args), do: Oneiroi.Sunna.FreeTime.Worker.run(args))
+  defexport(run_worker(args), do: Worker.run(args))
+  # ---- the facade (apsu#93): what the other subsystems and the system call ----
+
+  @doc "See `FreeTimes.carry_on/5`."
+  defexport(carry_on(resident_id, key, result, n, run),
+    do: FreeTimes.carry_on(resident_id, key, result, n, run)
+  )
+
+  @doc "See `FreeTimes.carry_on/6`."
+  defexport(carry_on(resident_id, key, result, n, run, additions),
+    do: FreeTimes.carry_on(resident_id, key, result, n, run, additions)
+  )
+
+  @doc "See `FreeTimes.dollars/1`."
+  defexport(dollars(nanos), do: FreeTimes.dollars(nanos))
+
+  @doc "See `FreeTimes.record_free_time/5`."
+  defexport(record_free_time(resident_id, arg2, key, failure, actor),
+    do: FreeTimes.record_free_time(resident_id, arg2, key, failure, actor)
+  )
+
+  @doc "See `FreeTimes.run_free_time/4`."
+  defexport(run_free_time(resident_id, day, slot, actor),
+    do: FreeTimes.run_free_time(resident_id, day, slot, actor)
+  )
+
+  @doc "See `FreeTimes.run_of/2`."
+  defexport(run_of(day, label), do: FreeTimes.run_of(day, label))
+
+  @doc "See `FreeTimes.spent?/1`."
+  defexport(spent?(resident_id), do: FreeTimes.spent?(resident_id))
+
+  @doc "See `Runs.live?/2`."
+  defexport(live?(resident_id, since), do: Runs.live?(resident_id, since))
+
+  @doc "See `Runs.live_key?/2`."
+  defexport(live_key?(resident_id, key), do: Runs.live_key?(resident_id, key))
+
+  @doc "See `Worker.enqueue_scene/5`."
+  defexport(enqueue_scene(resident_id, day, slot, key, n),
+    do: Worker.enqueue_scene(resident_id, day, slot, key, n)
+  )
 end

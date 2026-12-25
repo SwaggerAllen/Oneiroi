@@ -12,13 +12,11 @@ defmodule Oneiroi.Sunna.Queue.Task.Acts do
   needs the events folded (`completing/4`), the part passes its own fold.
   """
 
-  alias Oneiroi.Sunna.Rules.Assignee
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Queue.Household
-  alias Oneiroi.Sunna.Rules.Graph, as: G
   alias Oneiroi.Sunna.Queue.Task.Guards
-  alias Oneiroi.Sunna.Rules.QueueRules, as: R
+  alias Oneiroi.Sunna.Rules
 
   @spec_fields [
     :name,
@@ -57,7 +55,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Acts do
       is_map(Map.get(task, :mark)) ->
         events
 
-      task.status == "open" and G.complete?(task, after_s.acts) ->
+      task.status == "open" and Rules.graph_complete?(task, after_s.acts) ->
         events ++ [%E.TaskCompleted{actor: c.actor, at: c.at, id: c.id, task: c.task}]
 
       task.status == "open" ->
@@ -85,7 +83,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Acts do
   def standing_waived(s, task, c) do
     waivers = Map.get(task, :waivers) || %{}
 
-    case {map_size(waivers), G.open_layer(task, s.acts)} do
+    case {map_size(waivers), Rules.graph_open_layer(task, s.acts)} do
       {0, _} ->
         []
 
@@ -136,7 +134,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Acts do
 
   # The release steps pending in the open layer (sunna#161).
   defp releases_opened(s, task, c) do
-    case G.open_layer(task, s.acts) do
+    case Rules.graph_open_layer(task, s.acts) do
       nil ->
         []
 
@@ -209,7 +207,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Acts do
   def open_task(s, n) do
     case s.tasks[n] do
       %{status: "open"} = task ->
-        if G.complete?(task, s.acts),
+        if Rules.graph_complete?(task, s.acts),
           do: {:error, Error.new(:sunna_queue_no_such_task, :sunna_queue_task_complete)},
           else: {:ok, task}
 
@@ -271,7 +269,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Acts do
   @doc "Ready: pending in the open layer."
   @spec ready(map(), map(), map()) :: :ok | {:error, Error.t()}
   def ready(s, task, act) do
-    if G.view(act, task, s.acts) == :ready,
+    if Rules.graph_view(act, task, s.acts) == :ready,
       do: :ok,
       else: {:error, Error.new(:sunna_queue_not_ready, :sunna_queue_activity_not_ready)}
   end
@@ -279,7 +277,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Acts do
   @doc "Live: ready or active."
   @spec live(map(), map(), map()) :: :ok | {:error, Error.t()}
   def live(s, task, act) do
-    if G.view(act, task, s.acts) in [:ready, :active],
+    if Rules.graph_view(act, task, s.acts) in [:ready, :active],
       do: :ok,
       else: {:error, Error.new(:sunna_queue_not_ready, :sunna_queue_activity_not_live)}
   end
@@ -300,7 +298,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Acts do
   """
   @spec moved_past(map(), map(), map()) :: [String.t()]
   def moved_past(s, task, act) do
-    for later <- Enum.drop(task.layers, G.layer_of(task, act.id) + 1),
+    for later <- Enum.drop(task.layers, Rules.graph_layer_of(task, act.id) + 1),
         id <- later,
         past?(s.acts[id]),
         do: id
@@ -320,7 +318,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Acts do
   @spec returned_after(map(), map(), map(), map()) :: [struct()]
   def returned_after(s, task, act, c) do
     acts =
-      for later <- Enum.drop(task.layers, G.layer_of(task, act.id) + 1),
+      for later <- Enum.drop(task.layers, Rules.graph_layer_of(task, act.id) + 1),
           id <- later,
           s.acts[id].status in ~w(active blocked failed),
           do: id
@@ -382,22 +380,22 @@ defmodule Oneiroi.Sunna.Queue.Task.Acts do
   def optional_words(nil), do: :ok
 
   def optional_words(text) do
-    if is_binary(text) and String.length(text) <= R.words(),
+    if is_binary(text) and String.length(text) <= Rules.words(),
       do: :ok,
       else: {:error, Error.new(:sunna_queue_invalid, :sunna_queue_note_invalid)}
   end
 
   @doc "A spec's field, by atom or string key."
   @spec get(term(), atom()) :: term()
-  def get(map, key), do: R.get(map, key)
+  def get(map, key), do: Rules.get(map, key)
 
   @doc "The assignee an actor is."
   @spec me(term()) :: String.t() | nil
-  def me(actor), do: Assignee.of_actor(actor)
+  def me(actor), do: Rules.assignee_of_actor(actor)
 
   @doc "The resident whose Claude Code an assignee is, or nil."
   @spec coder_of(term()) :: String.t() | nil
-  def coder_of(a), do: Assignee.coder_of(a)
+  def coder_of(a), do: Rules.assignee_coder_of(a)
 
   @doc "The key a citation is attached under."
   @spec doc_key(String.t()) :: String.t()

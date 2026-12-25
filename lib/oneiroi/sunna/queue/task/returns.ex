@@ -17,8 +17,8 @@ defmodule Oneiroi.Sunna.Queue.Task.Returns do
   """
 
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.Rules.Graph, as: G
   alias Oneiroi.Sunna.Queue.Task.Acts
+  alias Oneiroi.Sunna.Rules
 
   @counted ~w(conflict failing_checks)
   @reasons ~w(conflict failing_checks behind_staging)
@@ -31,7 +31,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Returns do
   @doc "The resolve-conflicts step before the review's layer, the latest, or nil."
   @spec resolve_step(map(), map(), map()) :: map() | nil
   def resolve_step(s, task, review) do
-    i = G.layer_of(task, review.id) || 0
+    i = Rules.graph_layer_of(task, review.id) || 0
 
     task.layers
     |> Enum.take(i)
@@ -149,8 +149,8 @@ defmodule Oneiroi.Sunna.Queue.Task.Returns do
   # The activities after the resolve-conflicts step, through the review's
   # layer, that a return sends back.
   defp later(s, task, rc, review) do
-    from = G.layer_of(task, rc.id)
-    to = G.layer_of(task, review.id)
+    from = Rules.graph_layer_of(task, rc.id)
+    to = Rules.graph_layer_of(task, review.id)
 
     for i <- (from + 1)..to//1,
         id <- Enum.at(task.layers, i),
@@ -163,7 +163,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Returns do
   # in the review's layer that recorded one.
   defp approved_base(s, task, review) do
     task.layers
-    |> Enum.at(G.layer_of(task, review.id) || 0, [])
+    |> Enum.at(Rules.graph_layer_of(task, review.id) || 0, [])
     |> Enum.map(&s.acts[&1])
     |> Enum.find_value(&Map.get(&1 || %{}, :approved_base))
   end

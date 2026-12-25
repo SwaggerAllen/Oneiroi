@@ -19,8 +19,8 @@ defmodule Oneiroi.Sunna.Wakes.TaskSessions do
     start_from: :current
 
   alias Oneiroi.Apsu.Jobs
-  alias Oneiroi.Sunna.Rules.Assignee
   alias Oneiroi.Sunna.Events.Queue, as: E
+  alias Oneiroi.Sunna.Rules
   alias Oneiroi.Sunna.Wakes.TaskSessionWorker
 
   @impl Commanded.Event.Handler
@@ -44,7 +44,7 @@ defmodule Oneiroi.Sunna.Wakes.TaskSessions do
           "outcome" => outcome,
           "pin" => e.pin,
           "to" => e.return_to || List.first(e.returned || []),
-          "by" => Assignee.of_actor(e.actor)
+          "by" => Rules.assignee_of_actor(e.actor)
         })
 
   def handle(%E.MergeSettled{} = e, metadata), do: line(e, metadata, "merged", %{"sha" => e.sha})

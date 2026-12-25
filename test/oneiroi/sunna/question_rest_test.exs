@@ -26,14 +26,14 @@ defmodule Oneiroi.Sunna.QuestionRestTest do
   alias Oneiroi.Sunna.Coder.Coders
   alias Oneiroi.Sunna.Coder.Reactions
   alias Oneiroi.Sunna.Commands
+  alias Oneiroi.Sunna.Commands.WorkRouter
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Questions.QuestionWakes
-  alias Oneiroi.Sunna.Questions.Routes
   alias Oneiroi.Sunna.Questions.QuestionWorker
+  alias Oneiroi.Sunna.Questions.Routes
   alias Oneiroi.Sunna.Queue.Reads
   alias Oneiroi.Sunna.Wakes.TaskWakes
   alias Oneiroi.Sunna.Work.Loop
-  alias Oneiroi.Sunna.Commands.WorkRouter
 
   @lean "(a), keep the current wording"
 

@@ -19,9 +19,7 @@ defmodule Oneiroi.Sunna.Schedules.Service do
   alias Oneiroi.Scope
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Error
-  alias Oneiroi.Sunna.Commands.ScheduleRouter
   alias Oneiroi.Sunna.Store
-  alias Oneiroi.Sunna.Clock.Ticks
 
   # ---- check-ins ----
 
@@ -32,7 +30,7 @@ defmodule Oneiroi.Sunna.Schedules.Service do
   def set_checkin(resident_id, key, label, time, %Actor{} = actor, opts \\ []) do
     was = key && Enum.find(checkins(resident_id), &(&1.key == key))
     key = key || fresh_key()
-    day = resident_id |> local_now() |> Ticks.local_day()
+    day = resident_id |> local_now() |> Oneiroi.Sunna.Clock.local_day()
 
     command = %Commands.SetCheckin{
       actor: actor,
@@ -46,7 +44,7 @@ defmodule Oneiroi.Sunna.Schedules.Service do
       prompt: blank_nil(Keyword.get_lazy(opts, :prompt, fn -> was && was.prompt end))
     }
 
-    with {:ok, _} <- ScheduleRouter.dispatch_sited(command), do: {:ok, key}
+    with {:ok, _} <- Commands.schedule_dispatch_sited(command), do: {:ok, key}
   end
 
   @doc "A resident's words for a house check-in (sunna#65), or nil."
@@ -89,12 +87,12 @@ defmodule Oneiroi.Sunna.Schedules.Service do
         end)
     }
 
-    with {:ok, _} <- ScheduleRouter.dispatch_sited(command), do: :ok
+    with {:ok, _} <- Commands.schedule_dispatch_sited(command), do: :ok
   end
 
   def delete_checkin(resident_id, key, %Actor{} = actor) do
     command = %Commands.DeleteCheckin{actor: actor, at: Clock.now(), id: resident_id, key: key}
-    with {:ok, _} <- ScheduleRouter.dispatch_sited(command), do: :ok
+    with {:ok, _} <- Commands.schedule_dispatch_sited(command), do: :ok
   end
 
   def set_free_time(resident_id, times, %Actor{} = actor, opts \\ []) do
@@ -106,7 +104,7 @@ defmodule Oneiroi.Sunna.Schedules.Service do
       surface_additions: opts[:surface_additions]
     }
 
-    with {:ok, _} <- ScheduleRouter.dispatch_sited(command), do: :ok
+    with {:ok, _} <- Commands.schedule_dispatch_sited(command), do: :ok
   end
 
   @doc """
@@ -116,11 +114,11 @@ defmodule Oneiroi.Sunna.Schedules.Service do
   """
   def add_free_time_once(resident_id, day, time, %Actor{} = actor, opts \\ []) do
     local = local_now(resident_id)
-    today = Ticks.local_day(local)
+    today = Oneiroi.Sunna.Clock.local_day(local)
     day = if day in [nil, ""], do: today, else: day
 
     if is_binary(day) and is_binary(time) and
-         (day > today or (day == today and time >= Ticks.now_hhmm(local))),
+         (day > today or (day == today and time >= Oneiroi.Sunna.Clock.now_hhmm(local))),
        do: dispatch_once(resident_id, day, time, actor, opts),
        else: {:error, Error.new(:sunna_time_invalid, :sunna_free_time_once_past)}
   end
@@ -135,14 +133,14 @@ defmodule Oneiroi.Sunna.Schedules.Service do
       surface_additions: opts[:surface_additions]
     }
 
-    with {:ok, _} <- ScheduleRouter.dispatch_sited(command), do: :ok
+    with {:ok, _} <- Commands.schedule_dispatch_sited(command), do: :ok
   end
 
   @doc "The one-off free-time slots still ahead, in order (sunna#45)."
   def free_time_once(resident_id) do
     local = local_now(resident_id)
-    today = Ticks.local_day(local)
-    now = Ticks.now_hhmm(local)
+    today = Oneiroi.Sunna.Clock.local_day(local)
+    now = Oneiroi.Sunna.Clock.now_hhmm(local)
 
     resident_id
     |> then(&Scope.resident(&1, fn -> Store.free_time_once_from(today) end))
@@ -152,7 +150,7 @@ defmodule Oneiroi.Sunna.Schedules.Service do
   @doc "Records her plan for the next free-time slot (sunna#31)."
   def record_plan(resident_id, text, %Actor{} = actor) do
     command = %Commands.PlanFreeTime{actor: actor, at: Clock.now(), id: resident_id, text: text}
-    with {:ok, _} <- ScheduleRouter.dispatch_sited(command), do: :ok
+    with {:ok, _} <- Commands.schedule_dispatch_sited(command), do: :ok
   end
 
   @doc "Her latest plan for free time, or nil."
@@ -176,7 +174,7 @@ defmodule Oneiroi.Sunna.Schedules.Service do
       waking: waking
     }
 
-    with {:ok, _} <- ScheduleRouter.dispatch_sited(command), do: :ok
+    with {:ok, _} <- Commands.schedule_dispatch_sited(command), do: :ok
   end
 
   @doc "The resident's rounds as they stand: the cadence and window in effect, whether each is her own or the default, how many today, and when the last one started; never their times or what they did."
@@ -205,7 +203,7 @@ defmodule Oneiroi.Sunna.Schedules.Service do
       to: to
     }
 
-    with {:ok, _} <- ScheduleRouter.dispatch_sited(command), do: :ok
+    with {:ok, _} <- Commands.schedule_dispatch_sited(command), do: :ok
   end
 
   @doc """
@@ -220,7 +218,7 @@ defmodule Oneiroi.Sunna.Schedules.Service do
       setting: setting
     }
 
-    with {:ok, _} <- ScheduleRouter.dispatch_sited(command), do: :ok
+    with {:ok, _} <- Commands.schedule_dispatch_sited(command), do: :ok
   end
 
   @doc """
@@ -240,11 +238,11 @@ defmodule Oneiroi.Sunna.Schedules.Service do
   """
   def quiet_hold_until(resident_id) do
     settings = settings(resident_id)
-    quiet = Ticks.quiet_of(settings)
+    quiet = Oneiroi.Sunna.Clock.quiet_of(settings)
     local = local_now(resident_id)
 
-    if work_in_quiet_hours_of(settings) == "held" and Ticks.quiet?(local, quiet),
-      do: Ticks.quiet_end(local, quiet)
+    if work_in_quiet_hours_of(settings) == "held" and Oneiroi.Sunna.Clock.quiet?(local, quiet),
+      do: Oneiroi.Sunna.Clock.quiet_end(local, quiet)
   end
 
   # ---- dates ----
@@ -262,7 +260,7 @@ defmodule Oneiroi.Sunna.Schedules.Service do
         kind: kind
       }
 
-      with {:ok, _} <- ScheduleRouter.dispatch_sited(command), do: {:ok, number}
+      with {:ok, _} <- Commands.schedule_dispatch_sited(command), do: {:ok, number}
     end
   end
 
@@ -271,7 +269,7 @@ defmodule Oneiroi.Sunna.Schedules.Service do
 
   def remove_date(resident_id, number, %Actor{} = actor) do
     command = %Commands.RemoveDate{actor: actor, at: Clock.now(), id: resident_id, number: number}
-    with {:ok, _} <- ScheduleRouter.dispatch_sited(command), do: :ok
+    with {:ok, _} <- Commands.schedule_dispatch_sited(command), do: :ok
   end
 
   # ---- the day row ----
@@ -279,7 +277,7 @@ defmodule Oneiroi.Sunna.Schedules.Service do
   @doc "Opens the journal's day row when the journal gets to a day before the schedule does (seshat#21); no event when it is open."
   def open_day(resident_id, day, %Actor{} = actor) do
     command = %Commands.OpenDay{actor: actor, at: Clock.now(), id: resident_id, day: day}
-    with {:ok, _} <- ScheduleRouter.dispatch_sited(command), do: :ok
+    with {:ok, _} <- Commands.schedule_dispatch_sited(command), do: :ok
   end
 
   # ---- the hour marker (spec §6.7, P20 as amended) ----
@@ -290,14 +288,14 @@ defmodule Oneiroi.Sunna.Schedules.Service do
   row is read first so a tick on every minute dispatches once an hour.
   """
   def mark_hour(resident_id, %DateTime{} = local, %Actor{} = actor) do
-    key = Ticks.hour_key(local)
+    key = Oneiroi.Sunna.Clock.hour_key(local)
 
     if Scope.resident(resident_id, fn -> Store.hour(key) end) do
       :already
     else
       command = %Commands.MarkHour{actor: actor, at: Clock.now(), id: resident_id, hour: key}
 
-      case ScheduleRouter.dispatch_sited(command) do
+      case Commands.schedule_dispatch_sited(command) do
         {:ok, []} -> :already
         {:ok, _} -> :ok
         other -> other
@@ -328,7 +326,7 @@ defmodule Oneiroi.Sunna.Schedules.Service do
   """
   def today(resident_id) do
     now = local_now(resident_id)
-    day = Ticks.local_day(now)
+    day = Oneiroi.Sunna.Clock.local_day(now)
 
     Scope.resident(resident_id, fn ->
       checkins = Store.checkins()
@@ -343,12 +341,12 @@ defmodule Oneiroi.Sunna.Schedules.Service do
         checkins: checkins,
         firings: firings,
         last: last_checkin(checkins, firings, now),
-        next: Ticks.next_checkin(checkins, now),
+        next: Oneiroi.Sunna.Clock.next_checkin(checkins, now),
         free_times: for(time <- free_times_of(settings), do: free_time_slot(settings, ran, time)),
         free_time_last: settings && {settings.free_time_day, settings.free_time_outcome},
-        quiet: Ticks.quiet_of(settings),
+        quiet: Oneiroi.Sunna.Clock.quiet_of(settings),
         work_in_quiet_hours: work_in_quiet_hours_of(settings),
-        rounds: rounds(resident_id, settings, Ticks.quiet_of(settings), day),
+        rounds: rounds(resident_id, settings, Oneiroi.Sunna.Clock.quiet_of(settings), day),
         dates: Enum.map(Store.dates(), &date_with_countdown(&1, now))
       }
     end)
@@ -442,7 +440,7 @@ defmodule Oneiroi.Sunna.Schedules.Service do
   @doc "Whether the resident's quiet hours hold now, in her zone (brain#77: the needs-you push waits them out)."
   def quiet_now?(resident_id) do
     settings = Scope.resident(resident_id, fn -> Store.settings() end)
-    Ticks.quiet?(local_now(resident_id), Ticks.quiet_of(settings))
+    Oneiroi.Sunna.Clock.quiet?(local_now(resident_id), Oneiroi.Sunna.Clock.quiet_of(settings))
   end
 
   @doc """
@@ -460,7 +458,7 @@ defmodule Oneiroi.Sunna.Schedules.Service do
   def round_times(resident_id, day, quiet, every_hours \\ nil, waking \\ nil) do
     every = every_hours || Config.fetch!(:sunna, :rounds_every_hours)
     waking = if quiet, do: waking, else: waking || Config.fetch!(:sunna, :rounds_waking)
-    Ticks.round_times(resident_id, day, quiet, every, waking)
+    Oneiroi.Sunna.Clock.round_times(resident_id, day, quiet, every, waking)
   end
 
   defp blank_nil(nil), do: nil

@@ -10,11 +10,11 @@ defmodule Oneiroi.Sunna.QueueWaiverTest do
   use ExUnit.Case, async: true
 
   alias Oneiroi.Actor
-  alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.Rules.Graph, as: G
   alias Oneiroi.Sunna.Commands.Queue, as: C
+  alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Queue.Reads
   alias Oneiroi.Sunna.Queue.Task, as: QueueTask
+  alias Oneiroi.Sunna.Rules.Graph, as: G
   @h "00000000-0000-4000-8000-0000000000a1"
   @lily "00000000-0000-4000-8000-0000000000b1"
   @scarlett "00000000-0000-4000-8000-0000000000c1"
