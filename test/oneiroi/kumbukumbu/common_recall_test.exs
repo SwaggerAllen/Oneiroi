@@ -1,8 +1,8 @@
 defmodule Oneiroi.Kumbukumbu.CommonRecallTest do
   use ExUnit.Case, async: true
 
-  alias Oneiroi.Kumbukumbu.CommonRecall
-  alias Oneiroi.Kumbukumbu.CommonRecall.Candidate
+  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
+  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall.Candidate
 
   @limits %{
     ranked: %{lines: 2, tokens: 120},

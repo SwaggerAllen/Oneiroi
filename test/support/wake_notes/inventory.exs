@@ -499,42 +499,46 @@ defmodule Oneiroi.WakeNotes.Inventory do
 
       # oneiroi/kumbukumbu/index.ex
       other(
-        "lib/oneiroi/kumbukumbu/index.ex",
+        "lib/oneiroi/kumbukumbu/retrieval/index.ex",
         "footer/2",
         "the memory index of her turn's context, not a wake note; already in the current form"
       ),
       other(
-        "lib/oneiroi/kumbukumbu/index.ex",
+        "lib/oneiroi/kumbukumbu/retrieval/index.ex",
         "pins_line/1",
         "the memory index of her turn's context, not a wake note; already in the current form"
       ),
 
       # oneiroi/kumbukumbu/memories.ex
       other(
-        "lib/oneiroi/kumbukumbu/memories.ex",
+        "lib/oneiroi/kumbukumbu/memory/memories.ex",
         "with_doors/2",
         "the memory index of her turn's context, not a wake note; already in the current form"
       ),
       other(
-        "lib/oneiroi/kumbukumbu/memories.ex",
+        "lib/oneiroi/kumbukumbu/memory/memories.ex",
         "index_footer/1",
         "the memory index of her turn's context, not a wake note; already in the current form"
       ),
-      forwards("lib/oneiroi/kumbukumbu/memories.ex", "send_letter/4", @plumbing),
-      forwards("lib/oneiroi/kumbukumbu/memories.ex", "letter_to_session/4", @plumbing),
-      forwards("lib/oneiroi/kumbukumbu/memories.ex", "letter_to_session/5", @plumbing),
-      other("lib/oneiroi/kumbukumbu/memories.ex", "sender/3", "an actor's name, not words"),
+      forwards("lib/oneiroi/kumbukumbu/memory/memories.ex", "send_letter/4", @plumbing),
+      forwards("lib/oneiroi/kumbukumbu/memory/memories.ex", "letter_to_session/4", @plumbing),
+      forwards("lib/oneiroi/kumbukumbu/memory/memories.ex", "letter_to_session/5", @plumbing),
+      other(
+        "lib/oneiroi/kumbukumbu/memory/memories.ex",
+        "sender/3",
+        "an actor's name, not words"
+      ),
 
       # oneiroi/kumbukumbu/projectors/conversations.ex
       other(
-        "lib/oneiroi/kumbukumbu/projectors/conversations.ex",
+        "lib/oneiroi/kumbukumbu/conversations/projectors/conversations.ex",
         "retrieval_stage/1",
         "recorded tool names matched as keys"
       ),
 
       # oneiroi/kumbukumbu/reach_classifier.ex
       other(
-        "lib/oneiroi/kumbukumbu/reach_classifier.ex",
+        "lib/oneiroi/kumbukumbu/retrieval/reach_classifier.ex",
         "@shape",
         "recorded tool names matched as keys"
       ),

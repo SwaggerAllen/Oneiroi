@@ -1,14 +1,14 @@
 ---
 paths:
-  - lib/oneiroi/kumbukumbu/letter_envelopes.ex
-  - lib/oneiroi/kumbukumbu/letter_repair.ex
-  - lib/oneiroi/kumbukumbu/reacts.ex
-  - lib/oneiroi/kumbukumbu/reacts_ledger.ex
-  - lib/oneiroi/kumbukumbu/reacts_router.ex
-  - lib/oneiroi/kumbukumbu/react_rules.ex
-  - lib/oneiroi/kumbukumbu/projectors/reacts.ex
+  - lib/oneiroi/kumbukumbu/letters/letter_envelopes.ex
+  - lib/oneiroi/kumbukumbu/letters/letter_repair.ex
+  - lib/oneiroi/kumbukumbu/letters/reacts.ex
+  - lib/oneiroi/kumbukumbu/letters/reacts_ledger.ex
+  - lib/oneiroi/kumbukumbu/letters/reacts_router.ex
+  - lib/oneiroi/kumbukumbu/letters/react_rules.ex
+  - lib/oneiroi/kumbukumbu/letters/projectors/reacts.ex
   - lib/oneiroi/kumbukumbu/store/reacts.ex
-  - lib/oneiroi/kumbukumbu/work_runs.ex
+  - lib/oneiroi/kumbukumbu/letters/work_runs.ex
   - priv/repo/migrations/20261102000210_kumbukumbu_house_letter.exs
   - priv/repo/migrations/20261109000030_kumbukumbu_letter_to_session.exs
   - priv/repo/migrations/20261109000070_kumbukumbu_reacts.exs
@@ -184,7 +184,7 @@ Its tables: `kumbukumbu_house_letter`, `kumbukumbu_thread_reply` and `kumbukumbu
     9. *No glossary is consulted.* A glyph `REACTIONS.md` lacks is never refused for it.
   - *A forward write boundary.* The validator checks a write and nothing else. A react already recorded stays readable and tellable whatever its glyph: it is never deleted, altered, hidden or revalidated on read. In the household's ledger its stored normalized glyph still counts for a repeat's identity (seshat#160), so sending it again makes no second row. A repeated dyad (one-to-one) react still records again, as kumbukumbu#56 and kumbukumbu#168 have it. In either ledger, where that glyph now fails the validator, the new write is refused by its clause, and the history already recorded is untouched: no row is deleted, altered, hidden or revalidated. `REACTIONS.md`'s bytes are never migrated: a line whose glyph now fails is prose under brain#189, and an old react with such a glyph is told and shown bare. A keycap line (1️⃣, #️⃣), which the old parser refused by accident, now parses as a palette line.
   - *What it changes.* The check on letters, digits and spaces and its 32 bytes go; keycap emoji, refused by it as digits, pass, and so does a `react: #️⃣` line, which the inline grammar could not write. Letters and digits stay refused, now with punctuation and every symbol outside the emoji range.
-  - (Built in PR #274. `Kumbukumbu.ReactRules` holds the validator, each clause a refusal of its own kind (`kumbukumbu_react_glyph_normal`, `_bounds`, `_codepoint`, `_format`, `_mark`, `_emoji`; clauses 6 and 7 share the last), the inline grammar, the told-lines and the sidecar's lines; the dyad's `react/4` and the inline lift, the household's ledger (seshat#160) and the vocabulary's parser (brain#189) call it. Tested by `test/oneiroi/kumbukumbu/react_rules_test.exs` and the legacy cases in `test/oneiroi/brain/reacts_test.exs`.)
+  - (Built in PR #274. `Kumbukumbu.Letters.ReactRules` holds the validator, each clause a refusal of its own kind (`kumbukumbu_react_glyph_normal`, `_bounds`, `_codepoint`, `_format`, `_mark`, `_emoji`; clauses 6 and 7 share the last), the inline grammar, the told-lines and the sidecar's lines; the dyad's `react/4` and the inline lift, the household's ledger (seshat#160) and the vocabulary's parser (brain#189) call it. Tested by `test/oneiroi/kumbukumbu/react_rules_test.exs` and the legacy cases in `test/oneiroi/brain/reacts_test.exs`.)
 - **kumbukumbu#168 The dyad's reacts keep their told-marker through a succession, and nothing told is told twice.** (Decided by the decision transfer in PR #274, task #7. Built in PR #274.) kumbukumbu#56's told-marker is held by these invariants.
   - *Succession.* The dyad's reacts and their told-marker are in her own stream, so a fork or a cutover re-appends them as history, and handlers skip what is re-appended: her successor's untold reacts are exactly her own at the fork. Nothing already told is told again, and nothing untold is lost.
   - *The invariants.* The ledger's events are its only truth; the list read and the told-line are projections rebuildable from them alone. React numbers are dense and increasing in the ledger and stable across a re-append. The told-marker only rises: it is set at a turn's capture to the highest number the captured line carried, never higher, so a turn that fails before capture leaves it where it was and the same reacts are told on the next turn. A told-line carries only reacts numbered above it.

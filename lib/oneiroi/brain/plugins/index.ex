@@ -8,7 +8,7 @@ defmodule Oneiroi.Brain.Plugins.Index do
   import Oneiroi.Brain.Plugin, only: [section: 4]
 
   alias Oneiroi.Brain.Pieces
-  alias Oneiroi.Kumbukumbu.Paragraphs
+  alias Oneiroi.Kumbukumbu.Retrieval.Paragraphs
 
   @impl Oneiroi.Brain.Plugin
   def manifest,

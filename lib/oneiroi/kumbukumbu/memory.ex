@@ -12,7 +12,7 @@ defmodule Oneiroi.Kumbukumbu.Memory do
   is harmless.
   """
 
-  alias Oneiroi.Kumbukumbu.BookmarkCitations
+  alias Oneiroi.Kumbukumbu.Edges.BookmarkCitations
   alias Oneiroi.Kumbukumbu.Error
   alias Oneiroi.Kumbukumbu.Events.Memory, as: Events
   alias Oneiroi.Kumbukumbu.MemoryCommands, as: Commands

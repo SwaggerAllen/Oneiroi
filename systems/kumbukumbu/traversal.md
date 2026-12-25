@@ -2,8 +2,8 @@
 paths:
   - lib/oneiroi/kumbukumbu/traversal.ex
   - lib/oneiroi/kumbukumbu/traversal_log.ex
-  - lib/oneiroi/kumbukumbu/traversal_router.ex
-  - lib/oneiroi/kumbukumbu/projectors/traversal.ex
+  - lib/oneiroi/kumbukumbu/traversal/traversal_router.ex
+  - lib/oneiroi/kumbukumbu/traversal/projectors/traversal.ex
   - lib/oneiroi/kumbukumbu/traversal/**
   - priv/repo/migrations/20261211120000_kumbukumbu_traversal_run.exs
   - lib/oneiroi_web/controllers/traversal_json.ex

@@ -15,18 +15,18 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.SafeWord
   alias Oneiroi.Config
-  alias Oneiroi.Kumbukumbu.CitationArrivals
-  alias Oneiroi.Kumbukumbu.CoderSlots
+  alias Oneiroi.Kumbukumbu.Audience.Domains
+  alias Oneiroi.Kumbukumbu.Coders.CoderSlots
   alias Oneiroi.Kumbukumbu.Commands
-  alias Oneiroi.Kumbukumbu.CommonRecall
-  alias Oneiroi.Kumbukumbu.ContextRecord
-  alias Oneiroi.Kumbukumbu.ContextTexts
   alias Oneiroi.Kumbukumbu.Conversation
-  alias Oneiroi.Kumbukumbu.Domains
+  alias Oneiroi.Kumbukumbu.Conversations.ContextRecord
+  alias Oneiroi.Kumbukumbu.Conversations.ContextTexts
+  alias Oneiroi.Kumbukumbu.Edges.CitationArrivals
   alias Oneiroi.Kumbukumbu.Error
-  alias Oneiroi.Kumbukumbu.Index
-  alias Oneiroi.Kumbukumbu.Reacts
-  alias Oneiroi.Kumbukumbu.RecallHistory
+  alias Oneiroi.Kumbukumbu.Letters.Reacts
+  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
+  alias Oneiroi.Kumbukumbu.Retrieval.Index
+  alias Oneiroi.Kumbukumbu.Retrieval.RecallHistory
   alias Oneiroi.Kumbukumbu.Router
   alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Kumbukumbu.Store.TurnSurface

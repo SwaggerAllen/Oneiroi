@@ -16,7 +16,7 @@ defmodule Oneiroi.Brain.Tools.Library do
   alias Oneiroi.Brain.Uses
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.CommonRecall
+  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.Citations
 

@@ -18,12 +18,12 @@ defmodule Oneiroi.Kumbukumbu.Coders do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Kumbukumbu.CoderSlots
+  alias Oneiroi.Kumbukumbu.Coders.CoderSlots
+  alias Oneiroi.Kumbukumbu.Coders.LimitMatcher
   alias Oneiroi.Kumbukumbu.Commands
   alias Oneiroi.Kumbukumbu.Conversation
   alias Oneiroi.Kumbukumbu.Conversations
   alias Oneiroi.Kumbukumbu.Error
-  alias Oneiroi.Kumbukumbu.LimitMatcher
   alias Oneiroi.Kumbukumbu.MemoryCommands
   alias Oneiroi.Kumbukumbu.MemoryRouter
   alias Oneiroi.Kumbukumbu.Router

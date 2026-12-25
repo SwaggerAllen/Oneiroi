@@ -15,9 +15,11 @@ defmodule Oneiroi.Brain.WholeRecordTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.HuginnMuninn
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.CommonRecall
+  alias Oneiroi.Kumbukumbu.Audience.Ledger
   alias Oneiroi.Kumbukumbu.Conversations
-  alias Oneiroi.Kumbukumbu.RecallHistory
+  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
+  alias Oneiroi.Kumbukumbu.Retrieval.RecallHistory
+  alias Oneiroi.Kumbukumbu.Retrieval.RecordChunks
   alias Oneiroi.Kumbukumbu.Store.HouseLetter
   alias Oneiroi.Repo
   alias Oneiroi.Scope
@@ -525,7 +527,7 @@ defmodule Oneiroi.Brain.WholeRecordTest do
     without = Recall.assemble(c.turn, c.slug, "garden", opening, [])
 
     {:ok, %{more: false}} =
-      Kumbukumbu.RecordChunks.refresh(c.id, Recall.embeddable(c.id), c.actor)
+      RecordChunks.refresh(c.id, Recall.embeddable(c.id), c.actor)
 
     index = Recall.assemble(c.turn, c.slug, "garden", opening, [])
     assert Enum.sort(targets(index)) == Enum.sort(expected(c))
@@ -973,8 +975,8 @@ defmodule Oneiroi.Brain.WholeRecordTest do
              Conversations.context_of({:account, c.witness}, "nested")
 
     pieces = Enum.filter(index.pieces, &(&1.ref == @row))
-    inputs = Kumbukumbu.Ledger.piece_inputs("index", pieces)
-    ledger = Kumbukumbu.Ledger.encode(inputs)
+    inputs = Ledger.piece_inputs("index", pieces)
+    ledger = Ledger.encode(inputs)
     audience = Kumbukumbu.audience("household", "shared")
     assert [] == Kumbukumbu.ledger_withheld(c.id, ledger, audience)
 

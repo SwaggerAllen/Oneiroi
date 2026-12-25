@@ -33,7 +33,7 @@ defmodule Oneiroi.Seshat.Household.PassageIndex do
   alias Oneiroi.Apsu.Nearest
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Audience
-  alias Oneiroi.Kumbukumbu.Index
+  alias Oneiroi.Kumbukumbu.Retrieval.Index
   alias Oneiroi.Nisaba
   alias Oneiroi.Repo
   alias Oneiroi.Scope

@@ -1,9 +1,9 @@
 ---
 paths:
   - lib/oneiroi/kumbukumbu/search.ex
-  - lib/oneiroi/kumbukumbu/passages.ex
-  - lib/oneiroi/kumbukumbu/passage_worker.ex
-  - lib/oneiroi/kumbukumbu/nearest_diagnostic.ex
+  - lib/oneiroi/kumbukumbu/search/passages.ex
+  - lib/oneiroi/kumbukumbu/search/passage_worker.ex
+  - lib/oneiroi/kumbukumbu/search/nearest_diagnostic.ex
   - priv/repo/migrations/20261104000010_kumbukumbu_passage.exs
   - priv/repo/migrations/20261204040000_kumbukumbu_message_embedded_at.exs
   - lib/oneiroi_web/controllers/search_controller.ex

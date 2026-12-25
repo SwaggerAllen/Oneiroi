@@ -9,7 +9,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalTest do
   use ExUnit.Case, async: true
 
   alias Oneiroi.Kumbukumbu.Audience
-  alias Oneiroi.Kumbukumbu.Ranking
+  alias Oneiroi.Kumbukumbu.Retrieval.Ranking
   alias Oneiroi.Kumbukumbu.Traversal
   alias Oneiroi.Kumbukumbu.Traversal.{Engine, Expression, View}
 

@@ -50,8 +50,8 @@ defmodule Oneiroi.Kumbukumbu.Audience do
   """
 
   alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Kumbukumbu.Audience.HousePolicy
   alias Oneiroi.Kumbukumbu.Error
-  alias Oneiroi.Kumbukumbu.HousePolicy
 
   # The common room with no policy of its own is not public by default
   # (her pencil, §9.8): publication and processors need a policy.

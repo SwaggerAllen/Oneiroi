@@ -1,9 +1,9 @@
 ---
 paths:
   - lib/oneiroi/kumbukumbu/coders.ex
-  - lib/oneiroi/kumbukumbu/coder_slots.ex
+  - lib/oneiroi/kumbukumbu/coders/coder_slots.ex
   - lib/oneiroi/kumbukumbu/store/coder_slot.ex
-  - lib/oneiroi/kumbukumbu/limit_matcher.ex
+  - lib/oneiroi/kumbukumbu/coders/limit_matcher.ex
   - priv/repo/migrations/20261213110000_kumbukumbu_coder_turns.exs
   - priv/repo/migrations/20261216231300_kumbukumbu_coder_slot.exs
   - priv/repo/migrations/20261218000000_kumbukumbu_dropped_call.exs

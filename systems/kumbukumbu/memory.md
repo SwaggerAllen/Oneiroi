@@ -1,14 +1,14 @@
 ---
 paths:
-  - lib/oneiroi/kumbukumbu/memories.ex
+  - lib/oneiroi/kumbukumbu/memory/memories.ex
   - lib/oneiroi/kumbukumbu/memory.ex
   - lib/oneiroi/kumbukumbu/memory_commands.ex
   - lib/oneiroi/kumbukumbu/memory_events.ex
   - lib/oneiroi/kumbukumbu/memory_router.ex
   - lib/oneiroi/kumbukumbu/store/memory.ex
-  - lib/oneiroi/kumbukumbu/projectors/memory.ex
-  - lib/oneiroi/kumbukumbu/records.ex
-  - lib/oneiroi/kumbukumbu/tree.ex
+  - lib/oneiroi/kumbukumbu/memory/projectors/memory.ex
+  - lib/oneiroi/kumbukumbu/memory/records.ex
+  - lib/oneiroi/kumbukumbu/memory/tree.ex
   - priv/repo/migrations/20261029000050_kumbukumbu_memory.exs
   - priv/repo/migrations/20261029000070_kumbukumbu_ethos.exs
   - priv/repo/migrations/20261029000190_kumbukumbu_revision.exs

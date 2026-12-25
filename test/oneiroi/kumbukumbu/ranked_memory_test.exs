@@ -15,8 +15,8 @@ defmodule Oneiroi.Kumbukumbu.RankedMemoryTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Edges
-  alias Oneiroi.Kumbukumbu.Index
-  alias Oneiroi.Kumbukumbu.Ranking
+  alias Oneiroi.Kumbukumbu.Retrieval.Index
+  alias Oneiroi.Kumbukumbu.Retrieval.Ranking
   alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Scope

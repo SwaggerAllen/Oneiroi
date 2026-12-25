@@ -15,7 +15,7 @@ defmodule OneiroiWeb.ContextPreviewTest do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Index
+  alias Oneiroi.Kumbukumbu.Retrieval.Index
   alias Oneiroi.Kumbukumbu.Traversal
   alias Oneiroi.Nisaba.Provider.Fake, as: Model
 

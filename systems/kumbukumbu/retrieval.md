@@ -1,17 +1,17 @@
 ---
 paths:
-  - lib/oneiroi/kumbukumbu/index.ex
-  - lib/oneiroi/kumbukumbu/ranking.ex
-  - lib/oneiroi/kumbukumbu/madeleine.ex
-  - lib/oneiroi/kumbukumbu/common_recall.ex
-  - lib/oneiroi/kumbukumbu/paragraphs.ex
-  - lib/oneiroi/kumbukumbu/recall_batches.ex
-  - lib/oneiroi/kumbukumbu/recall_history.ex
-  - lib/oneiroi/kumbukumbu/recall_receipts.ex
-  - lib/oneiroi/kumbukumbu/protected_recall.ex
-  - lib/oneiroi/kumbukumbu/record_chunks.ex
-  - lib/oneiroi/kumbukumbu/reach_classifier.ex
-  - lib/oneiroi/kumbukumbu/reach_records.ex
+  - lib/oneiroi/kumbukumbu/retrieval/index.ex
+  - lib/oneiroi/kumbukumbu/retrieval/ranking.ex
+  - lib/oneiroi/kumbukumbu/retrieval/madeleine.ex
+  - lib/oneiroi/kumbukumbu/retrieval/common_recall.ex
+  - lib/oneiroi/kumbukumbu/retrieval/paragraphs.ex
+  - lib/oneiroi/kumbukumbu/retrieval/recall_batches.ex
+  - lib/oneiroi/kumbukumbu/retrieval/recall_history.ex
+  - lib/oneiroi/kumbukumbu/retrieval/recall_receipts.ex
+  - lib/oneiroi/kumbukumbu/retrieval/protected_recall.ex
+  - lib/oneiroi/kumbukumbu/retrieval/record_chunks.ex
+  - lib/oneiroi/kumbukumbu/retrieval/reach_classifier.ex
+  - lib/oneiroi/kumbukumbu/retrieval/reach_records.ex
   - lib/oneiroi/kumbukumbu/store/retrieval.ex
   - priv/repo/migrations/20261030000090_kumbukumbu_madeleine.exs
   - priv/repo/migrations/20261102000110_kumbukumbu_retrieval_use.exs

@@ -10,11 +10,11 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
   retries sends a turn twice and the log holds it once (spec §8).
   """
 
+  alias Oneiroi.Kumbukumbu.Coders.LimitMatcher
   alias Oneiroi.Kumbukumbu.Commands
+  alias Oneiroi.Kumbukumbu.Conversations.Kinds
   alias Oneiroi.Kumbukumbu.Error
   alias Oneiroi.Kumbukumbu.Events
-  alias Oneiroi.Kumbukumbu.Kinds
-  alias Oneiroi.Kumbukumbu.LimitMatcher
 
   defstruct [
     :id,

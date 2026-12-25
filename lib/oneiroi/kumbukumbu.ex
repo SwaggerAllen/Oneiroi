@@ -50,46 +50,46 @@ defmodule Oneiroi.Kumbukumbu do
     ],
     exports: [
       Error,
-      Passages,
-      PassageWorker,
-      RecordChunks,
+      Search.Passages,
+      Search.PassageWorker,
+      Retrieval.RecordChunks,
       # A recall batch's reads, held by key (kumbukumbu#252).
-      RecallBatches,
+      Retrieval.RecallBatches,
       Conversation,
       Conversations,
-      ProtectedRecall,
-      RecallReceipts,
-      Paragraphs,
-      CommonRecall,
-      HousePolicy,
+      Retrieval.ProtectedRecall,
+      Retrieval.RecallReceipts,
+      Retrieval.Paragraphs,
+      Retrieval.CommonRecall,
+      Audience.HousePolicy,
       Audience,
-      CommonRecall.Candidate,
+      Retrieval.CommonRecall.Candidate,
       # A scene's derived labels and check (kumbukumbu#240), and the range
       # the library hands it (seshat#195).
-      SceneFacts,
-      SceneFacts.Range,
+      Audience.SceneFacts,
+      Audience.SceneFacts.Range,
       # Every letter's envelope, derived (kumbukumbu#241).
-      LetterEnvelopes,
-      ContextRecord,
-      ContextTexts,
+      Letters.LetterEnvelopes,
+      Conversations.ContextRecord,
+      Conversations.ContextTexts,
       Router,
       Memory,
-      Memories,
-      Madeleine,
-      Tree,
+      Memory.Memories,
+      Retrieval.Madeleine,
+      Memory.Tree,
       # Memory's records port (kumbukumbu#127), the library's to answer.
-      Records,
-      DisclosureJudge,
+      Memory.Records,
+      Audience.DisclosureJudge,
       MemoryRouter,
-      ReactsRouter,
+      Letters.ReactsRouter,
       # The react rules every surface shares (kumbukumbu#167).
-      ReactRules,
+      Letters.ReactRules,
       # A coder's limit read from the recorded fixture (kumbukumbu#171).
-      LimitMatcher,
-      TraversalRouter,
+      Coders.LimitMatcher,
+      Traversal.TraversalRouter,
       Traversal,
       Traversal.Readback,
-      Index,
+      Retrieval.Index,
       MemoryCommands.AddBookmark,
       MemoryCommands.ExtendBookmark,
       MemoryCommands.PinBookmark,
@@ -112,30 +112,30 @@ defmodule Oneiroi.Kumbukumbu do
     ]
 
   alias Oneiroi.Kumbukumbu.Audience
+  alias Oneiroi.Kumbukumbu.Audience.Domains
+  alias Oneiroi.Kumbukumbu.Audience.Ledger
+  alias Oneiroi.Kumbukumbu.Audience.TurnReads
   alias Oneiroi.Kumbukumbu.Coders
-  alias Oneiroi.Kumbukumbu.CoderSlots
+  alias Oneiroi.Kumbukumbu.Coders.CoderSlots
   alias Oneiroi.Kumbukumbu.Conversations
-  alias Oneiroi.Kumbukumbu.Days
-  alias Oneiroi.Kumbukumbu.Domains
-  alias Oneiroi.Kumbukumbu.EdgeTables
-  alias Oneiroi.Kumbukumbu.Ledger
-  alias Oneiroi.Kumbukumbu.LetterRepair
-  alias Oneiroi.Kumbukumbu.Madeleine
-  alias Oneiroi.Kumbukumbu.Memories
-  alias Oneiroi.Kumbukumbu.NearestDiagnostic
-  alias Oneiroi.Kumbukumbu.Passages
-  alias Oneiroi.Kumbukumbu.ReachRecords
+  alias Oneiroi.Kumbukumbu.Conversations.Days
+  alias Oneiroi.Kumbukumbu.Conversations.ToolCalls
+  alias Oneiroi.Kumbukumbu.Edges.EdgeTables
+  alias Oneiroi.Kumbukumbu.Letters.LetterRepair
+  alias Oneiroi.Kumbukumbu.Memory.Memories
+  alias Oneiroi.Kumbukumbu.Retrieval.Madeleine
+  alias Oneiroi.Kumbukumbu.Retrieval.ReachRecords
   alias Oneiroi.Kumbukumbu.Search
-  alias Oneiroi.Kumbukumbu.ToolCalls
+  alias Oneiroi.Kumbukumbu.Search.NearestDiagnostic
+  alias Oneiroi.Kumbukumbu.Search.Passages
   alias Oneiroi.Kumbukumbu.Traversal.Graph
-  alias Oneiroi.Kumbukumbu.TurnReads
 
   @impl Oneiroi.Component
   def licensing, do: [distribution: :service, license: "AGPL-3.0-or-later"]
 
   @impl Oneiroi.Component
   def oban_queues do
-    [{:kumbukumbu_passages, cron: [{"*/10 * * * *", Oneiroi.Kumbukumbu.PassageWorker}]}]
+    [{:kumbukumbu_passages, cron: [{"*/10 * * * *", Oneiroi.Kumbukumbu.Search.PassageWorker}]}]
   end
 
   @impl Oneiroi.Component
@@ -378,17 +378,17 @@ defmodule Oneiroi.Kumbukumbu do
        cast: &__MODULE__.cast_tree/1,
        default: "ethos",
        usage:
-         "which tree port implementation names the tree nodes citing a moment (`Oneiroi.Kumbukumbu.Tree`): ethos, the character layer, in every build so far"},
+         "which tree port implementation names the tree nodes citing a moment (`Oneiroi.Kumbukumbu.Memory.Tree`): ethos, the character layer, in every build so far"},
       {:records, "KUMBUKUMBU_RECORDS",
        cast: &__MODULE__.cast_records/1,
        default: "seshat",
        usage:
-         "which records port implementation says whether a row a tag or a revision targets exists, for the taggable kinds memory does not own, and checks a bookmark's or a letter's citations at write (`Oneiroi.Kumbukumbu.Records`, kumbukumbu#127, seshat#148): seshat, the library, in every build so far"},
+         "which records port implementation says whether a row a tag or a revision targets exists, for the taggable kinds memory does not own, and checks a bookmark's or a letter's citations at write (`Oneiroi.Kumbukumbu.Memory.Records`, kumbukumbu#127, seshat#148): seshat, the library, in every build so far"},
       {:work_runs, "KUMBUKUMBU_WORK_RUNS",
        cast: &__MODULE__.cast_work_runs/1,
        default: "sunna",
        usage:
-         "which work runs port implementation names a resident's live work runs, so a letter to a run's title reaches its key and one to an ended run her chat (`Oneiroi.Kumbukumbu.WorkRuns`, kumbukumbu#136, #138): sunna, the schedule, in every build so far"},
+         "which work runs port implementation names a resident's live work runs, so a letter to a run's title reaches its key and one to an ended run her chat (`Oneiroi.Kumbukumbu.Letters.WorkRuns`, kumbukumbu#136, #138): sunna, the schedule, in every build so far"},
       {:embedding_model, "KUMBUKUMBU_EMBEDDING_MODEL",
        default: "openai/text-embedding-3-small",
        usage:
@@ -462,7 +462,7 @@ defmodule Oneiroi.Kumbukumbu do
        cast: &__MODULE__.cast_judge/1,
        default: "eunomia",
        usage:
-         "which disclosure judge reviews a delivery her turn's ledger held back (kumbukumbu#82, `Oneiroi.Kumbukumbu.DisclosureJudge`): eunomia, her configured judge model (hers, else EUNOMIA_JUDGE_MODEL), billed under judge to the witness (the witness's ruling, 2026-11-20: every resident already has one); none refuses every review, for a deployment with no judge"},
+         "which disclosure judge reviews a delivery her turn's ledger held back (kumbukumbu#82, `Oneiroi.Kumbukumbu.Audience.DisclosureJudge`): eunomia, her configured judge model (hers, else EUNOMIA_JUDGE_MODEL), billed under judge to the witness (the witness's ruling, 2026-11-20: every resident already has one); none refuses every review, for a deployment with no judge"},
       {:researcher_default, "KUMBUKUMBU_RESEARCHER_DEFAULT",
        cast: &__MODULE__.cast_allow/1,
        default: "allow",
@@ -541,12 +541,12 @@ defmodule Oneiroi.Kumbukumbu do
     do:
       [
         # What each turn read deliberately, for its input ledger (kumbukumbu#80).
-        Oneiroi.Kumbukumbu.TurnReads,
-        Oneiroi.Kumbukumbu.Projectors.Conversations,
-        Oneiroi.Kumbukumbu.Projectors.Memory,
-        Oneiroi.Kumbukumbu.Projectors.Edges,
-        Oneiroi.Kumbukumbu.Projectors.Reacts,
-        Oneiroi.Kumbukumbu.Projectors.Traversal
+        Oneiroi.Kumbukumbu.Audience.TurnReads,
+        Oneiroi.Kumbukumbu.Conversations.Projectors.Conversations,
+        Oneiroi.Kumbukumbu.Memory.Projectors.Memory,
+        Oneiroi.Kumbukumbu.Edges.Projectors.Edges,
+        Oneiroi.Kumbukumbu.Letters.Projectors.Reacts,
+        Oneiroi.Kumbukumbu.Traversal.Projectors.Traversal
       ] ++ rebuild() ++ refold()
 
   # The edges' rebuild (kumbukumbu#129) subscribes only when the operator
@@ -554,7 +554,7 @@ defmodule Oneiroi.Kumbukumbu do
   defp rebuild,
     do:
       if(EdgeTables.rebuilding?(),
-        do: [Oneiroi.Kumbukumbu.Projectors.EdgesRebuild],
+        do: [Oneiroi.Kumbukumbu.Edges.Projectors.EdgesRebuild],
         else: []
       )
 
@@ -563,7 +563,7 @@ defmodule Oneiroi.Kumbukumbu do
   defp refold,
     do:
       if(EdgeTables.refolding?(),
-        do: [Oneiroi.Kumbukumbu.Projectors.EdgesRefold],
+        do: [Oneiroi.Kumbukumbu.Edges.Projectors.EdgesRefold],
         else: []
       )
 
@@ -1791,21 +1791,21 @@ defmodule Oneiroi.Kumbukumbu do
 
   @doc "The madeleine (spec §6.3, P10): one bookmark adjacent to the words and unheard, with its reason, or nil; refreshes the vectors first, embedding what changed."
   @spec madeleine(String.t(), String.t(), Oneiroi.Actor.t()) ::
-          Oneiroi.Kumbukumbu.Madeleine.recall() | nil
+          Oneiroi.Kumbukumbu.Retrieval.Madeleine.recall() | nil
   defexport(madeleine(resident_id, text, actor),
     do: Memories.madeleine(resident_id, text, actor)
   )
 
   @doc "The same strictly within the current domain of `session_key` and the common room (kumbukumbu#72)."
   @spec madeleine(String.t(), String.t(), Oneiroi.Actor.t(), String.t()) ::
-          Oneiroi.Kumbukumbu.Madeleine.recall() | nil
+          Oneiroi.Kumbukumbu.Retrieval.Madeleine.recall() | nil
   defexport(madeleine(resident_id, text, actor, session_key),
     do: Memories.madeleine(resident_id, text, actor, session_key)
   )
 
   @doc "The same read as it stands for a regression trial's turn (eunomia#10): `refresh: false` writes no vector, `purpose:` names where the query's embedding bills (`regression`, which the resident's ledger view omits)."
   @spec madeleine(String.t(), String.t(), Oneiroi.Actor.t(), String.t(), keyword()) ::
-          Oneiroi.Kumbukumbu.Madeleine.recall() | nil
+          Oneiroi.Kumbukumbu.Retrieval.Madeleine.recall() | nil
   defexport(madeleine(resident_id, text, actor, session_key, opts),
     do: Memories.madeleine(resident_id, text, actor, session_key, opts)
   )
@@ -1816,11 +1816,11 @@ defmodule Oneiroi.Kumbukumbu do
   defexport(refresh_madeleine(resident_id, actor), do: Madeleine.refresh(resident_id, actor))
 
   @doc "The bookmark index for this turn: text, the numbers it lists, how many it left out, its tokens."
-  @spec index(String.t()) :: Oneiroi.Kumbukumbu.Index.built()
+  @spec index(String.t()) :: Oneiroi.Kumbukumbu.Retrieval.Index.built()
   defexport(index(resident_id), do: Memories.index(resident_id))
 
   @doc "The index in the current domain of `session_key` (kumbukumbu#72): another domain's bookmark that ranked in named as a door, by number and domain, unless the contract walls it; nil, or a key no session has, is the common room."
-  @spec index(String.t(), String.t() | nil) :: Oneiroi.Kumbukumbu.Index.built()
+  @spec index(String.t(), String.t() | nil) :: Oneiroi.Kumbukumbu.Retrieval.Index.built()
   defexport(index(resident_id, session_key), do: Memories.index(resident_id, session_key))
 
   @doc "Embeds the next captured messages not yet marked embedded (kumbukumbu#49, #131); how many, and whether more wait."
@@ -2035,7 +2035,7 @@ defmodule Oneiroi.Kumbukumbu do
   defexport(letters(resident_id), do: Memories.letters(resident_id))
 
   @doc "Every house letter's envelope, oldest first (kumbukumbu#241): all of it but its words, labels and keepsake, with its notice; what every read that shows no words takes."
-  @spec envelopes(String.t()) :: [Oneiroi.Kumbukumbu.LetterEnvelopes.t()]
+  @spec envelopes(String.t()) :: [Oneiroi.Kumbukumbu.Letters.LetterEnvelopes.t()]
   defexport(envelopes(resident_id), do: Memories.envelopes(resident_id))
 
   @doc "The writing turn of each of her letters among `numbers`, in one read: `%{number => {turn_ref, from_session}}`."
@@ -2063,7 +2063,9 @@ defmodule Oneiroi.Kumbukumbu do
   defexport(late_answer?(letter, key), do: Memories.late?(letter, key))
 
   @doc "The answers waiting at a live work run's key (kumbukumbu#143): the four kinds' answers to exactly that key, unread for it; a read that writes nothing."
-  @spec waiting_answers(String.t(), String.t()) :: [Oneiroi.Kumbukumbu.LetterEnvelopes.t()]
+  @spec waiting_answers(String.t(), String.t()) :: [
+          Oneiroi.Kumbukumbu.Letters.LetterEnvelopes.t()
+        ]
   defexport(waiting_answers(resident_id, key), do: Memories.waiting_answers(resident_id, key))
 
   @doc "What folding her letters again from her memory stream would change, writing nothing (kumbukumbu#130): rows with no event, events with no row, rows that differ, by number."
@@ -2265,17 +2267,19 @@ defmodule Oneiroi.Kumbukumbu do
   @spec react(String.t(), map(), String.t(), Oneiroi.Actor.t()) ::
           {:ok, pos_integer()} | {:error, term()}
   defexport(react(resident_id, target, emoji, actor),
-    do: Oneiroi.Kumbukumbu.Reacts.react(resident_id, target, emoji, actor)
+    do: Oneiroi.Kumbukumbu.Letters.Reacts.react(resident_id, target, emoji, actor)
   )
 
   @doc "The reacts, oldest first; `untold: true`, `session_key:` (kumbukumbu#56), `path:` (#61)."
   @spec reacts(String.t(), keyword()) :: [Oneiroi.Kumbukumbu.Store.React.t()]
-  defexport(reacts(resident_id, opts), do: Oneiroi.Kumbukumbu.Reacts.list(resident_id, opts))
+  defexport(reacts(resident_id, opts),
+    do: Oneiroi.Kumbukumbu.Letters.Reacts.list(resident_id, opts)
+  )
 
   @doc "The reacts through `through` were told her on a turn of `session_key` (kumbukumbu#56)."
   @spec tell_reacts(String.t(), pos_integer(), String.t()) :: :ok | {:error, term()}
   defexport(tell_reacts(resident_id, through, session_key),
-    do: Oneiroi.Kumbukumbu.Reacts.tell(resident_id, through, session_key)
+    do: Oneiroi.Kumbukumbu.Letters.Reacts.tell(resident_id, through, session_key)
   )
 
   @doc false

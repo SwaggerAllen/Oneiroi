@@ -1,13 +1,13 @@
 ---
 paths:
   - lib/oneiroi/kumbukumbu/audience.ex
-  - lib/oneiroi/kumbukumbu/disclosure.ex
-  - lib/oneiroi/kumbukumbu/disclosure_judge.ex
-  - lib/oneiroi/kumbukumbu/domains.ex
-  - lib/oneiroi/kumbukumbu/ledger.ex
-  - lib/oneiroi/kumbukumbu/house_policy.ex
-  - lib/oneiroi/kumbukumbu/turn_reads.ex
-  - lib/oneiroi/kumbukumbu/scene_facts.ex
+  - lib/oneiroi/kumbukumbu/audience/disclosure.ex
+  - lib/oneiroi/kumbukumbu/audience/disclosure_judge.ex
+  - lib/oneiroi/kumbukumbu/audience/domains.ex
+  - lib/oneiroi/kumbukumbu/audience/ledger.ex
+  - lib/oneiroi/kumbukumbu/audience/house_policy.ex
+  - lib/oneiroi/kumbukumbu/audience/turn_reads.ex
+  - lib/oneiroi/kumbukumbu/audience/scene_facts.ex
   - lib/oneiroi/kumbukumbu/store/scene_fact.ex
   - priv/repo/migrations/20261030000140_kumbukumbu_domain.exs
   - priv/repo/migrations/20261113040000_kumbukumbu_message_domain.exs

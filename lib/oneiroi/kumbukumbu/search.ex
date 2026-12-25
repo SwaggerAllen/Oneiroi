@@ -13,7 +13,7 @@ defmodule Oneiroi.Kumbukumbu.Search do
   """
 
   alias Oneiroi.Actor
-  alias Oneiroi.Kumbukumbu.Memories
+  alias Oneiroi.Kumbukumbu.Memory.Memories
   alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Scope
 

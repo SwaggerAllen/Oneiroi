@@ -13,11 +13,11 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Readback do
   import Oneiroi.Scope, only: [tenant: 0, tenant: 1]
 
   alias Oneiroi.Kumbukumbu.Audience
-  alias Oneiroi.Kumbukumbu.CitationArrivals
+  alias Oneiroi.Kumbukumbu.Audience.Domains
+  alias Oneiroi.Kumbukumbu.Audience.Ledger
   alias Oneiroi.Kumbukumbu.Conversations
-  alias Oneiroi.Kumbukumbu.Domains
-  alias Oneiroi.Kumbukumbu.Ledger
-  alias Oneiroi.Kumbukumbu.Memories
+  alias Oneiroi.Kumbukumbu.Edges.CitationArrivals
+  alias Oneiroi.Kumbukumbu.Memory.Memories
   alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Kumbukumbu.Store.{Bookmark, Message, TraversalRun}
   alias Oneiroi.Kumbukumbu.Traversal

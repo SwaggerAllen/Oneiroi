@@ -13,9 +13,9 @@ defmodule Oneiroi.Kumbukumbu.Edges do
   learned connection of each ordered pair of records used in one turn,
   walked or not, creating it if none exists. Nothing is learned from
   being returned together, and no correction is exempt from anything.
-  `Oneiroi.Kumbukumbu.Learning` plans the tick, bonus and charge from the
+  `Oneiroi.Kumbukumbu.Edges.Learning` plans the tick, bonus and charge from the
   recorded per-hop paths (kumbukumbu#159) and plans the connections for
-  citable turns (kumbukumbu#158). `Oneiroi.Kumbukumbu.Projectors.EdgeLearn`
+  citable turns (kumbukumbu#158). `Oneiroi.Kumbukumbu.Edges.Projectors.EdgeLearn`
   applies the plan (kumbukumbu#160).
 
   Citations add apart from all this (kumbukumbu#53, position #64): a
