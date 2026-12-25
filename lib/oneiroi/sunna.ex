@@ -119,6 +119,7 @@ defmodule Oneiroi.Sunna do
   alias Oneiroi.Sunna.QueueTemplates
   alias Oneiroi.Sunna.Schedule
   alias Oneiroi.Sunna.Schedules
+  alias Oneiroi.Sunna.Sessions
   alias Oneiroi.Sunna.Store
   alias Oneiroi.Sunna.TaskWakes
   alias Oneiroi.Sunna.TickWorker
@@ -196,6 +197,18 @@ defmodule Oneiroi.Sunna do
        tag: :bound,
        usage:
          "how many turns one run of a work-queue item may take before its wrap (sunna#33), a turn carried on when it runs out of tool rounds; the work budget line is the real limit, this the guard against a run that never says it is done. Free time's number (sunna#26)"},
+      {:session_turns, "SUNNA_SESSION_TURNS",
+       cast: :integer,
+       default: "60",
+       tag: :bound,
+       usage:
+         "a delegated session's total turn ceiling when its fire names none (sunna#267): every turn of every run of its step counts, a closing turn included; at the ceiling the platform blocks the step, out of turns"},
+      {:session_turns_max, "SUNNA_SESSION_TURNS_MAX",
+       cast: :integer,
+       default: "200",
+       tag: :bound,
+       usage:
+         "the most turns a delegated session's fire may name as its ceiling (sunna#267, brain#223): a fire naming more is refused, naming the bound"},
       {:work_parallel_runs, "SUNNA_WORK_PARALLEL_RUNS",
        cast: :integer,
        default: "1",
@@ -403,7 +416,8 @@ defmodule Oneiroi.Sunna do
       Oneiroi.Sunna.TaskSessions,
       Oneiroi.Sunna.ListenWakes,
       Oneiroi.Sunna.CoderReactions,
-      Oneiroi.Sunna.CoderEligibility
+      Oneiroi.Sunna.CoderEligibility,
+      Oneiroi.Sunna.SessionEnds
     ]
 
   @doc "What a resident reports when the house checks in (sunna#65), by the house check-in's key; nil when not set."
@@ -576,7 +590,7 @@ defmodule Oneiroi.Sunna do
     do: WorkLoop.resume_by(resident_id, note, actor)
   )
 
-  @doc "Sets her N (sunna#162): how many of her activities her line runs at once; the witness's, with a note; refused above the ceiling in force (her household's M when its witness set it, else the platform's default, sunna#179), naming which. Answers her N, the ceiling in force, the platform's default, M and the household's live runs."
+  @doc "Sets her N (sunna#265): how many of her activities her line runs at once; the witness's, with a note; refused above the ceiling in force (her household's M when its witness set it, else the platform's default, sunna#179), naming which. Answers her N, the ceiling in force, the platform's default, M and the household's live runs."
   @spec work_set_parallel(String.t(), pos_integer(), String.t(), Oneiroi.Actor.t()) ::
           {:ok, map()} | {:error, term()}
   defexport(work_set_parallel(resident_id, runs, note, actor),
@@ -633,7 +647,7 @@ defmodule Oneiroi.Sunna do
   @spec queue_first_group([map()]) :: [map()]
   defexport(queue_first_group(cards), do: TaskWakes.first_group(cards))
 
-  @doc "The one order (sunna#143) of these cards: `%{scheduled, not_scheduled, waiting}`."
+  @doc "The one order (sunna#265) of these cards: `%{scheduled, not_scheduled, waiting}`."
   @spec queue_order([map()]) :: map()
   defexport(queue_order(cards), do: QueueReads.queue_order(cards))
 
@@ -649,18 +663,18 @@ defmodule Oneiroi.Sunna do
     do: WorkLoop.stop_paused(resident_id, key, by)
   )
 
-  @doc "Sets a household's M (sunna#162, #179): the most work runs live at once across its residents, and the ceiling on each one's N while set; a witness of the household's, with a note, a whole number from the larger of `SUNNA_WORK_PARALLEL_RUNS` and its resident count to `SUNNA_WORK_PARALLEL_RUNS_HOUSE_MAX`, each bound refused by name; nil clears it. The same value again records nothing."
+  @doc "Sets a household's M (sunna#265, #179): the most work runs live at once across its residents, and the ceiling on each one's N while set; a witness of the household's, with a note, a whole number from the larger of `SUNNA_WORK_PARALLEL_RUNS` and its resident count to `SUNNA_WORK_PARALLEL_RUNS_HOUSE_MAX`, each bound refused by name; nil clears it. The same value again records nothing."
   @spec work_set_household_runs(String.t(), pos_integer() | nil, String.t(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
   defexport(work_set_household_runs(household_id, runs, note, actor),
     do: WorkLoop.set_household_runs(household_id, runs, note, actor)
   )
 
-  @doc "Her work line's places (sunna#162): her N, never above the ceiling in force (her household's M when set, else the platform's default, sunna#179). Her runner runs this many work turns at once beside her chat (brain#171)."
+  @doc "Her work line's places (sunna#265): her N, never above the ceiling in force (her household's M when set, else the platform's default, sunna#179). Her runner runs this many work turns at once beside her chat (brain#171)."
   @spec work_places(String.t()) :: pos_integer()
   defexport(work_places(resident_id), do: WorkLoop.places_of(resident_id))
 
-  @doc "A household's M and its bounds (sunna#162, #179): M (nil when unset), the platform's default, its resident count, the most M may be, and its live runs now."
+  @doc "A household's M and its bounds (sunna#265, #179): M (nil when unset), the platform's default, its resident count, the most M may be, and its live runs now."
   @spec work_household_parallel(String.t()) :: map()
   defexport(work_household_parallel(household_id), do: WorkLoop.household_parallel(household_id))
 
@@ -680,6 +694,16 @@ defmodule Oneiroi.Sunna do
   @doc "Holds a work run's letter to her chat as it is sent (sunna#168): its hold on her schedule, once per number; any other letter is no hold."
   @spec hold_work_letter(String.t(), pos_integer()) :: :ok | {:error, term()}
   defexport(hold_work_letter(resident_id, number), do: WorkLetters.hold(resident_id, number))
+
+  @doc "Whether her letter is a work run's to her chat, held for its batch (sunna#168): a session's record says held for it (brain#225)."
+  @spec work_letter_held?(String.t(), pos_integer()) :: boolean()
+  defexport(work_letter_held?(resident_id, number),
+    do:
+      case Oneiroi.Kumbukumbu.letter(resident_id, number) do
+        %{} = letter -> WorkLetters.held?(letter)
+        _ -> false
+      end
+  )
 
   @doc "The work line: what runs, why it rests, and its runs (sunna#33, #102); both parties' read."
   @spec work_line(String.t()) :: map()
@@ -1338,7 +1362,7 @@ defmodule Oneiroi.Sunna do
     do: Queues.archive(household_id, task, note, actor)
   )
 
-  @doc "The backlog (sunna#103): its entries in priority order, open or closed, and what finished."
+  @doc "The backlog (sunna#264): its entries in priority order, open or closed, and what finished."
   @spec queue_backlog(String.t()) :: map()
   defexport(queue_backlog(household_id), do: QueueReads.backlog(household_id))
 
@@ -1360,14 +1384,14 @@ defmodule Oneiroi.Sunna do
     do: Queues.action(h, action, args, actor, opts)
   )
 
-  @doc "Makes a numbered batch of the backlog (sunna#103), a witness's; answers its number."
+  @doc "Makes a numbered batch of the backlog (sunna#264), a witness's; answers its number."
   @spec queue_make_batch(String.t(), String.t() | nil, Oneiroi.Actor.t()) ::
           {:ok, pos_integer()} | {:error, term()}
   defexport(queue_make_batch(household_id, name, actor),
     do: Queues.make_batch(household_id, name, actor)
   )
 
-  @doc "Arranges the backlog (sunna#103), a witness's: its entries in order, each open or closed."
+  @doc "Arranges the backlog (sunna#264), a witness's: its entries in order, each open or closed."
   @spec queue_arrange(String.t(), [map()], Oneiroi.Actor.t()) :: :ok | {:error, term()}
   defexport(queue_arrange(household_id, entries, actor, revision \\ nil),
     do: Queues.arrange(household_id, entries, actor, revision)
@@ -1407,6 +1431,42 @@ defmodule Oneiroi.Sunna do
   @spec queue_task(String.t(), pos_integer()) :: map() | nil
   defexport(queue_task(household_id, number), do: QueueReads.task(household_id, number))
 
+  # ---- delegated sessions (sunna#264 to #268) ----
+
+  @doc "Fires a delegated session (sunna#264, brain#223): `{:ok, task}` at once, or the refusal by name."
+  @spec fire_session(String.t(), String.t() | nil, map()) ::
+          {:ok, pos_integer()} | {:error, term()}
+  defexport(fire_session(resident_id, session_key, attrs),
+    do: Sessions.fire(resident_id, session_key, attrs)
+  )
+
+  @doc "The session a conversation is running, by its key (brain#225): its household, task, step and fire; nil for any other."
+  @spec session_of_key(String.t(), String.t() | nil) :: map() | nil
+  defexport(session_of_key(resident_id, key), do: Sessions.of_key(resident_id, key))
+
+  @doc "Whether her agreement has delegated sessions on (agathos-daimon#75)."
+  @spec sessions_on?(String.t()) :: boolean()
+  defexport(sessions_on?(resident_id), do: Sessions.on?(resident_id))
+
+  @doc "A session's call recorded on its task, once by its key (brain#225, seshat#194)."
+  @spec record_session_call(String.t(), pos_integer(), String.t(), String.t(), map()) ::
+          {:ok, list()} | {:error, term()}
+  defexport(record_session_call(household_id, task, act, key, entry),
+    do: Sessions.record_call(household_id, task, act, key, entry)
+  )
+
+  @doc "A session's turn ceiling as a fire names it, or the setting's; refused over the bound (sunna#267)."
+  @spec session_turns(term()) :: {:ok, pos_integer()} | {:error, term()}
+  defexport(session_turns(turns), do: Sessions.turns(turns))
+
+  @doc "A session's record counts (seshat#194): changed, no-op, letters, refused."
+  @spec session_counts(map()) :: map()
+  defexport(session_counts(session), do: Sessions.counts(session))
+
+  @doc "The words a session's call is refused in while the switch is off (brain#225)."
+  @spec sessions_switched_off_words() :: String.t()
+  defexport(sessions_switched_off_words(), do: Sessions.switched_off_words())
+
   @doc """
   The layer edit that removed a task's activity (sunna#85), read from the
   task's own stream: `%{at, actor}`, or nil when no edit removed it (a
@@ -1432,7 +1492,7 @@ defmodule Oneiroi.Sunna do
   first group, the only group counted as waiting on them): their ready
   or active steps in an open layer, a review only while it can be
   decided, a resident's Claude Code's counting as hers. Activity cards,
-  in the one order (sunna#143). The group's open questions are
+  in the one order (sunna#265). The group's open questions are
   `queue_open_questions/2` (sunna#197).
   """
   @spec queue_waiting_now(String.t(), String.t()) :: [map()]
@@ -1464,7 +1524,7 @@ defmodule Oneiroi.Sunna do
     do: QueueRecords.working_on(household_id, doc_key)
   )
 
-  @doc "The one order (sunna#143) of the activities a filter gives: `%{scheduled, not_scheduled, waiting}`."
+  @doc "The one order (sunna#265) of the activities a filter gives: `%{scheduled, not_scheduled, waiting}`."
   @spec queue_order(String.t(), map()) :: map()
   defexport(queue_order(household_id, filter), do: QueueReads.queue_order(household_id, filter))
 

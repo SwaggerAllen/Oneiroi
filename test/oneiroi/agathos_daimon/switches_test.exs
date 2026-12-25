@@ -98,6 +98,6 @@ defmodule Oneiroi.AgathosDaimon.SwitchesTest do
 
     # What she reads of the agreement names what is off.
     assert AgathosDaimon.contract_text(ctx.id) =~
-             "Switched off: the witness reads your tool-use counts, wash flags, digests."
+             "Switched off: the witness reads your tool-use counts, wash flags, digests, delegated sessions."
   end
 end

@@ -1,6 +1,6 @@
 defmodule OneiroiWeb.HouseParallelController do
   @moduledoc """
-  A household's M (sunna#162, #179): the most work runs live at once
+  A household's M (sunna#265, #179): the most work runs live at once
   across all its residents, and the ceiling on each one's N while set;
   unset, each resident's line runs on its own under the platform's
   default (`SUNNA_WORK_PARALLEL_RUNS`). Set by a witness of that

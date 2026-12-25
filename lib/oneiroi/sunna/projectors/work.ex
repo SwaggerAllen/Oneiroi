@@ -160,7 +160,7 @@ defmodule Oneiroi.Sunna.Projectors.Work do
     |> running(e.id)
   end)
 
-  # Her N (sunna#162).
+  # Her N (sunna#265).
   fold(%Events.WorkParallelSet{} = e, _metadata, fn multi ->
     queue(multi, e.id, parallel: e.runs)
   end)

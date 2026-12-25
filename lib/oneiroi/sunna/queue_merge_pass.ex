@@ -125,7 +125,7 @@ defmodule Oneiroi.Sunna.QueueMergePass do
 
   defp approved?(a), do: is_binary(a.approved_pin) and is_nil(a.waived_by)
 
-  # The one order (sunna#143) of the household's merge's reviews.
+  # The one order (sunna#265) of the household's merge's reviews.
   defp order(household_id) do
     %{scheduled: s, not_scheduled: n, waiting: w} =
       QueueReads.queue_order(household_id, %{type: "review"})

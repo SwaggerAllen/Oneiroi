@@ -28,6 +28,7 @@ const card = (over: Partial<QueueCard> = {}): QueueCard => ({
   optional: false,
   throwback: '3.1',
   scheduled_checkin: false,
+  session: false,
   task_waits: [],
   order: { entry: 0, batch_place: null, open: true, layer: 1, position: 0 },
   explanation: 'backlog #1 · layer 2',
@@ -354,7 +355,7 @@ describe('a run now (brain#119)', () => {
   });
 });
 
-// Two live runs (sunna#162, #169): one running, one paused long enough to be stale.
+// Two live runs (sunna#265, #169): one running, one paused long enough to be stale.
 const now = Date.parse('2026-12-06T12:00:00Z');
 const twoRuns = {
   running_act: '23.4',

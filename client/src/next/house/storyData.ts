@@ -214,6 +214,7 @@ export const card = (taskN: number, title: string, assignee: string, view: Queue
   optional: false,
   throwback: null,
   scheduled_checkin: false,
+  session: false,
   task_waits: [],
   order: { entry: taskN - 1, batch_place: null, open: true, layer, position: 0 },
   explanation: view === 'ready' || view === 'active' ? `backlog #${taskN} · layer ${layer + 1}` : null,
@@ -572,7 +573,7 @@ export const queueApi: ApiMocks = {
   ] },
 };
 
-// ---- her work line's parallel runs (house task #27: sunna#162, #165, #166, #169) ----
+// ---- her work line's parallel runs (house task #27: sunna#265, #165, #166, #169) ----
 
 export const workRun = (task: number, act: string, extra: Partial<WorkLineRun> = {}): WorkLineRun => ({
   run_id: `work:${act}`,

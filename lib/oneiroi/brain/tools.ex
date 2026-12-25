@@ -31,6 +31,7 @@ defmodule Oneiroi.Brain.Tools do
   alias Oneiroi.Brain.ReachCapture
   alias Oneiroi.Brain.ReachContext
   alias Oneiroi.Brain.SafeWord
+  alias Oneiroi.Brain.Sessions
   alias Oneiroi.Brain.SuccessionTools
   alias Oneiroi.Brain.Surface
   alias Oneiroi.Brain.SurfaceKind
@@ -76,6 +77,7 @@ defmodule Oneiroi.Brain.Tools do
     :"Elixir.Oneiroi.Brain.Tools.Nouns",
     :"Elixir.Oneiroi.Brain.Tools.Seeds",
     :"Elixir.Oneiroi.Brain.Tools.Oracle",
+    :"Elixir.Oneiroi.Brain.Tools.Sessions",
     :"Elixir.Oneiroi.Brain.Tools.Schedule",
     :"Elixir.Oneiroi.Brain.Tools.Plugins",
     :"Elixir.Oneiroi.Brain.Tools.Contract",
@@ -104,7 +106,7 @@ defmodule Oneiroi.Brain.Tools do
     tag_list tag_propose tag_apply transcript_search soul_annotate mail_forward disclosure_review
     identity_file_retire soul_edit wash_list wash_resolve soul_edit_list soul_edit_accept
     soul_edit_decline habit_define habit_cite habit_revise habit_list commitment_make commitment_keep
-    commitment_release commitment_list oracle_ask oracle_list free_time_list round_list
+    commitment_release commitment_list oracle_ask oracle_list session_fire free_time_list round_list
     free_time_plan plugin_list plugin_propose plugin_answer plugin_off kind_list kind_define
     kind_gate kind_gate_answer theme_propose route_list route_define route_ask budget_read
     message_times work_list tool_request approval_request ask_list platform_report
@@ -273,14 +275,30 @@ defmodule Oneiroi.Brain.Tools do
       held: AgathosDaimon.held?(id),
       triage: Oneiroi.Gaia.triage?(id),
       unreachable: MapSet.new(SuccessionTools.out_of_reach(id)),
-      switches: Map.new(Enum.reject(AgathosDaimon.switches(id), & &1.value), &{&1.key, &1})
+      switches: Map.new(Enum.reject(AgathosDaimon.switches(id), & &1.value), &{&1.key, &1}),
+      session: Sessions.session_of(turn)
     }
 
     rows(&action_status(&1, &2, turn, availability))
   end
 
+  @doc """
+  The actions offered her now, by key (brain#224): what her contract and
+  role let her call in this turn, as her listing reads it; a session's
+  fire intersects its toolset with it.
+  """
+  @spec offered_keys(map()) :: MapSet.t(String.t())
+  def offered_keys(turn) do
+    for {_family, entries} <- family_rows(turn),
+        {action, _spec, :offered} <- entries,
+        into: MapSet.new(),
+        do: action.key
+  end
+
   defp action_status(action, spec, turn, availability) do
-    if coder_refused?(action, spec, turn) do
+    # A session's run lists its toolset alone (brain#224).
+    if coder_refused?(action, spec, turn) or
+         Sessions.hidden?(Map.get(availability, :session), action.key) do
       :hidden
     else
       held_status(spec, availability) || context_status(action, spec, turn)
@@ -396,6 +414,11 @@ defmodule Oneiroi.Brain.Tools do
     `uses: :record` records it now, for a call that is its own
     recording (a runtime's, over MCP); `uses: :none` (the default)
     keeps nothing, as compaction's flush does.
+  - `call_id:` the call's own identity as its runtime gave it (a model's
+    tool-call id with its round, a runner's JSON-RPC request id): a
+    delegated session's record keys the call by it (brain#225), so a
+    retry records once and two calls twice. It rides the turn for this
+    call alone and is gone from the turn returned.
   """
   @spec execute(String.t(), String.t(), map(), keyword()) :: {String.t(), map()}
   def execute(name, arguments, turn, opts \\ []) when is_binary(name) and is_binary(arguments) do
@@ -410,16 +433,23 @@ defmodule Oneiroi.Brain.Tools do
     mode = Keyword.get(opts, :mode, :run)
 
     previous = Process.put(@measurement, {fallback(name), :malformed})
+    turn = with_call_id(turn, opts[:call_id])
 
     try do
       answer = execute_call(name, arguments, turn, mode, opts)
       {identity, outcome} = Process.get(@measurement)
       ToolUse.count(turn, mode, identity, outcome)
-      answer
+      without_call_id(answer)
     after
       if previous, do: Process.put(@measurement, previous), else: Process.delete(@measurement)
     end
   end
+
+  defp with_call_id(turn, id) when is_binary(id) and id != "", do: Map.put(turn, :call_id, id)
+  defp with_call_id(turn, _none), do: Map.delete(turn, :call_id)
+
+  defp without_call_id({output, %{} = turn}), do: {output, Map.delete(turn, :call_id)}
+  defp without_call_id(answer), do: answer
 
   # The dispatch stack includes the public text-only run and trial APIs.
   # Preserve their return shapes and scope the branch tag to one execute.
@@ -951,7 +981,91 @@ defmodule Oneiroi.Brain.Tools do
     end
   end
 
+  # A delegated session's run (brain#225): every call checked at the
+  # boundary before it runs and recorded on its task as it lands; her
+  # authority's own checks run inside, unchanged.
   defp run_decoded(name, arguments, turn) do
+    case Sessions.session_of(turn) do
+      nil -> run_unbounded(name, arguments, turn)
+      session -> run_in_session(session, name, arguments, turn)
+    end
+  end
+
+  defp run_in_session(session, name, arguments, turn) do
+    args =
+      case arguments(arguments) do
+        {:ok, args} -> args
+        :error -> %{}
+      end
+
+    write? = match?(%Spec{kind: :write}, spec(name))
+
+    case Sessions.check(session, name, args, write?) do
+      :ok ->
+        before = if write?, do: Sessions.identity(session, name, args)
+        {collecting, added} = collecting(name, turn)
+        answer = run_unbounded(name, arguments, collecting)
+
+        _ =
+          Sessions.record(
+            session,
+            turn,
+            name,
+            args,
+            {:ran, before, answer_words(answer), write?, new_outputs(answer, collecting)}
+          )
+
+        uncollected(answer, added)
+
+      {:refused, words, target} ->
+        mark(:refused)
+        _ = Sessions.record(session, turn, name, args, {:refused, words, target})
+        Args.not_done() <> words
+    end
+  end
+
+  # A letter sent on a turn that keeps no outputs of its own (a runner's
+  # turn over /mcp, or any adapter's) still reaches the record by the
+  # number the send returned (brain#225, seshat#194): the send runs on the
+  # turn given what `Uses.output/5` collects into, and what was added for
+  # it is taken off the turn it hands back, so the turn records what it
+  # recorded before.
+  defp collecting("letter_send", turn) do
+    added = Enum.reject([:feedback, :uses, :slug], &Map.has_key?(turn, &1))
+
+    collecting =
+      turn
+      |> Map.put_new(:feedback, %{outputs: []})
+      |> Map.put_new(:uses, [])
+      |> Map.put_new(:slug, nil)
+
+    {collecting, added}
+  end
+
+  defp collecting(_name, turn), do: {turn, []}
+
+  defp uncollected({:turn_update, words, updated}, [_ | _] = added),
+    do: {:turn_update, words, Map.drop(updated, added)}
+
+  defp uncollected(answer, _added), do: answer
+
+  # What the call itself recorded as its outputs (`Uses.output/5`), the
+  # sent letter's own number among them: the record reads a number from
+  # what the call returned, never from its words (brain#225).
+  defp new_outputs({:turn_update, _words, %{feedback: %{outputs: now}}}, %{
+         feedback: %{outputs: earlier}
+       }),
+       do: Enum.drop(now, length(earlier))
+
+  defp new_outputs({:turn_update, _words, %{feedback: %{outputs: now}}}, _turn), do: now
+  defp new_outputs(_answer, _turn), do: []
+
+  defp answer_words(%Delivery{} = answer), do: Delivery.text(answer)
+  defp answer_words({:turn_update, words, _turn}), do: words
+  defp answer_words(words) when is_binary(words), do: words
+  defp answer_words(_other), do: ""
+
+  defp run_unbounded(name, arguments, turn) do
     # A citable write's `from` resolves here, after every pre-dispatch
     # check (brain#215): a call they refuse never reads its source.
     with {:ok, args} <- arguments(arguments),
@@ -1101,6 +1215,13 @@ defmodule Oneiroi.Brain.Tools do
   defp candidate("household_promote", _args), do: ""
   defp candidate("queue_" <> _, args), do: QueueTools.candidate(args)
   defp candidate("research_ask", args), do: to_string(args["question"] || "")
+
+  # A fire's fields are house writes, as a task's are (brain#223).
+  defp candidate("session_fire", args) do
+    [args["outcome"], args["prompt"] | Enum.map(List.wrap(args["scope"]), &to_string/1)]
+    |> Enum.filter(&(is_binary(&1) and String.trim(&1) != ""))
+    |> Enum.join("\n\n")
+  end
 
   defp candidate(_name, args) do
     ballot = args["ballot"] || %{}

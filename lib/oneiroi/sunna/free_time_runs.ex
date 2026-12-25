@@ -23,6 +23,16 @@ defmodule Oneiroi.Sunna.FreeTimeRuns do
     |> Enum.any?(fn {key, at} -> recent?(at) or session_live?(resident_id, key) end)
   end
 
+  @doc "Whether the free-time pass in the conversation `key` is still going (sunna#268): unclosed, and begun just now or with a turn open or recent."
+  @spec live_key?(String.t(), String.t()) :: boolean()
+  def live_key?(resident_id, key) do
+    since = DateTime.add(Clock.now(), -7 * 24 * 3600, :second)
+
+    resident_id
+    |> then(&Scope.resident(&1, fn -> Store.free_time_unclosed(since) end))
+    |> Enum.any?(fn {k, at} -> k == key and (recent?(at) or session_live?(resident_id, k)) end)
+  end
+
   # A run just begun is live before its first turn is captured.
   defp recent?(%DateTime{} = at), do: DateTime.diff(Clock.now(), at, :second) < @quiet
   defp recent?(_at), do: false

@@ -18,6 +18,7 @@ defmodule Oneiroi.WakeNotes.Inventory do
   @plumbing "the wake or letter plumbing: carries a note its caller wrote, naming no tool itself"
   @carries "wakes her or writes her a letter with words a listed note, a template or her own record wrote; its own words name no tool"
   @tools "tool descriptions and tool answers, read after a call rather than on waking (#251)"
+  @boundary "a delegated session's tool boundary: action keys, and refusals and record entries answered to a call or rendered on its task, never in a wake note"
 
   @doc "Every entry, as a map with file, unit, kind and reason."
   def entries do
@@ -212,6 +213,18 @@ defmodule Oneiroi.WakeNotes.Inventory do
 
       # oneiroi/brain/session.ex
       forwards("lib/oneiroi/brain/session.ex", "wake/5", @plumbing),
+
+      # oneiroi/brain/sessions.ex
+      other("lib/oneiroi/brain/sessions.ex", "@default_writes", @boundary),
+      other("lib/oneiroi/brain/sessions.ex", "@own_record", @boundary),
+      other("lib/oneiroi/brain/sessions.ex", "@own_task_writes", @boundary),
+      other("lib/oneiroi/brain/sessions.ex", "@never", @boundary),
+      other("lib/oneiroi/brain/sessions.ex", "scope_check/3", @boundary),
+      other("lib/oneiroi/brain/sessions.ex", "target/2", @boundary),
+      other("lib/oneiroi/brain/sessions.ex", "target_kind/2", @boundary),
+      other("lib/oneiroi/brain/sessions.ex", "written/6", @boundary),
+      other("lib/oneiroi/brain/sessions.ex", "own_task?/3", @boundary),
+      other("lib/oneiroi/brain/sessions.ex", "letter/4", @boundary),
 
       # oneiroi/brain/succession_tools.ex
       forwards("lib/oneiroi/brain/succession_tools.ex", "progress_text/1", @carries),
@@ -757,6 +770,16 @@ defmodule Oneiroi.WakeNotes.Inventory do
       # oneiroi/sunna/errors.ex
       note("lib/oneiroi/sunna/errors.ex", "all/0"),
 
+      # oneiroi/sunna/queue.ex
+      other(
+        "lib/oneiroi/sunna/queue.ex",
+        "sessions_only/0",
+        "a refusal answering a queue call that opens a task in sessions, never in a wake note"
+      ),
+
+      # oneiroi/sunna/sessions.ex
+      forwards("lib/oneiroi/sunna/sessions.ex", "deliver/3", @carries),
+
       # oneiroi/sunna/firings.ex
       forwards("lib/oneiroi/sunna/firings.ex", "wake_main_now/4", @carries),
       forwards("lib/oneiroi/sunna/firings.ex", "run_round/4", @carries),
@@ -837,6 +860,7 @@ defmodule Oneiroi.WakeNotes.Inventory do
       # oneiroi/sunna/work_loop.ex
       forwards("lib/oneiroi/sunna/work_loop.ex", "turn/4", @carries),
       forwards("lib/oneiroi/sunna/work_loop.ex", "wrap/3", @carries),
+      forwards("lib/oneiroi/sunna/work_loop.ex", "wrap_turn/3", @carries),
       note("lib/oneiroi/sunna/work_loop.ex", "cut_words/3"),
       forwards("lib/oneiroi/sunna/work_loop.ex", "wake/7", @carries),
 
@@ -937,6 +961,7 @@ defmodule Oneiroi.WakeNotes.Inventory do
       whole_file("lib/oneiroi/brain/tools/practice.ex"),
       whole_file("lib/oneiroi/brain/tools/reader.ex"),
       whole_file("lib/oneiroi/brain/tools/schedule.ex"),
+      whole_file("lib/oneiroi/brain/tools/sessions.ex"),
       whole_file("lib/oneiroi/brain/tools/seeds.ex"),
       whole_file("lib/oneiroi/brain/tools/soul.ex"),
       whole_file("lib/oneiroi/brain/tools/source.ex"),

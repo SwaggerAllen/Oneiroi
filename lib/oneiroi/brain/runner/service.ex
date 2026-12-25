@@ -118,7 +118,7 @@ defmodule Oneiroi.Brain.Runner.Service do
 
   @doc """
   How many of her turns her runner runs at once (brain#171): her work
-  line's places (sunna#162, her N under the ceiling in force) and one more
+  line's places (sunna#265, her N under the ceiling in force) and one more
   for her chat and every other turn, never above `BRAIN_RUNNER_SLOTS_MAX`.
   """
   @spec slots(String.t()) :: pos_integer()

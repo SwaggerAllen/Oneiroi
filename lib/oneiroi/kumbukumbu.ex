@@ -1905,6 +1905,12 @@ defmodule Oneiroi.Kumbukumbu do
   @spec letter_addresses(String.t()) :: [String.t()]
   defexport(letter_addresses(resident_id), do: Memories.addresses(resident_id))
 
+  @doc "Whether a letter's `to` resolves to a conversation of her coder's (a coder runtime's adapter conversation, by its title), whatever its spelling (brain#224)."
+  @spec coder_conversation?(String.t(), term()) :: boolean()
+  defexport(coder_conversation?(resident_id, to),
+    do: Memories.coder_conversation?(resident_id, to)
+  )
+
   @doc "Sends a house letter (kumbukumbu#44) from the conversation the key names, or from the witness with a nil key: attrs to, text, and optionally in_reply_to and keepsake."
   @spec send_letter(String.t(), String.t() | nil, map(), Oneiroi.Actor.t()) ::
           {:ok, map()} | {:error, term()}

@@ -206,7 +206,7 @@ function QueueSwitch({ overview: q }: { overview: QueueOverview }) {
 }
 
 /**
- * The household's M (sunna#162, #179): the most work runs live at once
+ * The household's M (sunna#265, #179): the most work runs live at once
  * across all its residents, and each one's ceiling on N while set. Unset,
  * each resident's line runs on its own under the platform's default. A
  * witness of the household sets it, from the larger of the platform's
@@ -264,7 +264,7 @@ export function HouseholdRuns({ householdId, parallel, witness }: { householdId:
  * Each live run is its own line (sunna#169), by its title, activity and
  * since when, a paused one marked so; how many runs her line may hold at
  * once, with her household's limit beside it, set here by a witness
- * (sunna#162); and an overrun past the cap as recorded (sunna#166). From
+ * (sunna#265); and an overrun past the cap as recorded (sunna#166). From
  * a server before these, the one run its `running_*` fields name.
  */
 export function LineStatus({ residentId, name, witness }: { residentId: string; name: string; witness: boolean }) {
@@ -325,7 +325,7 @@ export function LineStatus({ residentId, name, witness }: { residentId: string; 
 }
 
 /**
- * How many runs her line may hold at once (sunna#162): her N, the ceiling
+ * How many runs her line may hold at once (sunna#265): her N, the ceiling
  * in force on it (her household's M when its witness set it, else the
  * platform's default, sunna#179) and M, for anyone; a witness sets N with
  * a note, its field's maximum the ceiling in force. An N above it is the

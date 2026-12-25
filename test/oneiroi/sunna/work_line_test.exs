@@ -492,7 +492,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     assert text =~ "Runs today: 1 of 1000. Since each last moved: #{ctx.act} 1 of 20."
   end
 
-  # ---- parallel runs (sunna#162–#167, #169; brain#167) ----
+  # ---- parallel runs (sunna#265–#167, #169; brain#167) ----
 
   defp parallel!(ctx, n, ceiling \\ nil) do
     configure(%{{:sunna, :work_parallel_runs} => ceiling || n})
@@ -521,7 +521,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
       )
 
     # Every task open in the backlog, so the line may run them together
-    # (sunna#103: it works only what is open).
+    # (sunna#264: it works only what is open).
     entries =
       for %{kind: "task", number: t} <- Sunna.queue_backlog(ctx.h).entries,
           do: %{"task" => t, "open" => true}
@@ -714,7 +714,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     assert kb != ka
   end
 
-  # ---- the household's M, its witness's (sunna#162, #179) ----
+  # ---- the household's M, its witness's (sunna#265, #179) ----
 
   defp scarlett!(ctx) do
     scarlett = Fixtures.resident!(%{id: ctx.h})
@@ -1562,7 +1562,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     assert {:rested, "holding: the work line is spent" <> _} = WorkLoop.check(ctx.id)
   end
 
-  # Examples 11 and 15 (sunna#167): the platform writes no letter when a
+  # Examples 11 and 15 (sunna#268): the platform writes no letter when a
   # run's activity moves, and the prompt forbids a finished-style one.
   test "runs that finish, block, fail and skip write no letter, and the prompt forbids one",
        ctx do

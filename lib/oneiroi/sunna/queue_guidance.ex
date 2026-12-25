@@ -26,9 +26,37 @@ defmodule Oneiroi.Sunna.QueueGuidance do
   """
 
   alias Oneiroi.Nisaba.Prompt
+  alias Oneiroi.Sunna.Sessions
 
   @doc "The type's guidance for activity `a` of the task `page`, or \"\"."
   @spec guidance(map(), map()) :: String.t()
+  def guidance(%{task: %{session: %{} = s} = t}, %{type: "session"} = a) do
+    c = Sessions.counts(s)
+
+    record =
+      case s["ended"] || [] do
+        [] ->
+          ""
+
+        ended ->
+          last = List.last(ended)
+
+          "\n\n**Reopened.** It ended before as #{last["how"]}; its record so far, on this task's index document: changed #{c.changed}, no-op #{c.noop}, letters #{c.letters}, refused #{c.refused}."
+      end
+
+    Prompt.render!("queue_session", %{
+      from: from_words(s["from"]),
+      prompt: s["prompt"],
+      scope: Enum.map_join(s["scope"] || [], ", ", &"#{&1["kind"]} #{&1["ref"]}"),
+      tools: Enum.join(s["tools"] || [], ", "),
+      task: t.number,
+      act: a.act_id,
+      turns: s["turns"],
+      spent: s["turns_spent"] || 0,
+      record: record
+    })
+  end
+
   def guidance(page, a) do
     acts = List.flatten(page.layers)
 
@@ -127,6 +155,10 @@ defmodule Oneiroi.Sunna.QueueGuidance do
         nil
     end
   end
+
+  defp from_words(%{"kind" => "work", "task" => n}), do: "a work run on task ##{n}"
+  defp from_words(%{"kind" => "free_time"}), do: "free time"
+  defp from_words(_chat), do: "your chat"
 
   defp frozen_words(%{frozen: %{artifact: artifact, pin: pin}}) when is_binary(pin),
     do: "#{artifact}@#{String.slice(pin, 0, 12)}"

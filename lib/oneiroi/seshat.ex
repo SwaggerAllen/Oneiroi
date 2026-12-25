@@ -714,6 +714,13 @@ defmodule Oneiroi.Seshat do
   @spec household_mutes(Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
   defexport(household_mutes(actor), do: Household.mutes(actor))
 
+  @doc "A house thread's replies and its last reply's number, read touching nothing, as a session's record compares it (seshat#194); nil when the house has no such thread."
+  @spec household_thread_tally(String.t(), String.t()) ::
+          %{replies: non_neg_integer(), last: non_neg_integer()} | nil
+  defexport(household_thread_tally(household_id, thread),
+    do: Household.thread_tally(household_id, thread)
+  )
+
   @doc "Every draft published in the resident's repository, oldest first (seshat#85)."
   @spec published(String.t()) :: [map()]
   defexport(published(resident_id), do: Published.all(resident_id))

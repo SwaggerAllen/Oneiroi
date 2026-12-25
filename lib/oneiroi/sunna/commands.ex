@@ -137,7 +137,7 @@ defmodule Oneiroi.Sunna.Commands do
 
   # A run of a house queue activity on her work line (sunna#86): the
   # household, the task and the activity, in its conversation, on her day.
-  # A run's claim (sunna#162, #163): its run id and what it runs, with
+  # A run's claim (sunna#265, #163): its run id and what it runs, with
   # what the claim is held to, read at the command's edge: the ceiling on
   # N in force (sunna#179), the day's cap, and the household's M and its live runs,
   # counted under the household's lock.
@@ -201,7 +201,7 @@ defmodule Oneiroi.Sunna.Commands do
     use Oneiroi.Command, fields: [:id, :run_id, :turn]
   end
 
-  # Her N (sunna#162): the witness's, with a note, held to the ceiling in
+  # Her N (sunna#265): the witness's, with a note, held to the ceiling in
   # force, read at the command's edge; `ceiling_of` says whose the ceiling
   # is, her household's M (`:house`) or the platform's default
   # (`:platform`, sunna#179).
