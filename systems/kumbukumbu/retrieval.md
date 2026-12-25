@@ -46,7 +46,15 @@ scope: What default context recalls each turn: the index, pins, the madeleine, c
 
 # kumbukumbu/retrieval
 
-<!-- oneiroi:stub: written by mix oneiroi.docs.split; replace it with what this subsystem covers and where its code lives, then its #1 Owns and its Depends on (apsu#91) -->
+What default context recalls for each turn, and the record of what it considered, returned, read and used. Its code is the index, the ranking, the madeleine, common recall, the paragraphs, the recall batches, the record chunks, the reach classification and records, the protected-recall fixtures and receipts, and the retrieval store, with the context-preview, retrieval-pattern and output-citation surfaces, as the file map lists. The cross-kind retrieval and ledger contract is kumbukumbu#217 through kumbukumbu#223, including the capture and replay audience.
+
+## #1 Owns
+
+The index (pins first and at most half the budget, then ranked against the turn's words with learned edges, a fifth drawn at random, its near-misses named), the exploration beside it and the madeleine; the pins, read from her pinned bookmarks; what is carried every turn; mixed-kind recall over canonical records and its projection's rebuild; paragraph chunks and the per-paragraph queries over a turn's recall text, read a batch at a time under a per-turn budget and held by key; house records reached through her own recall path under each house's current policy; faces and the records they bring; reaches and misses and their classification; the retrieval record, stored once by digest, and its counts; and each output's generated use-citations, shown only where its reader can open them. The resident-only protected-recall fixtures and their contentless receipts, whose very existence is hers alone.
+
+Its tables: `kumbukumbu_retrieval_use`, `kumbukumbu_retrieval_count`, `kumbukumbu_report_act`, `kumbukumbu_record_chunk`, `kumbukumbu_recall_batch`, `kumbukumbu_protected_recall` and `kumbukumbu_recall_receipts`.
+
+## Decisions
 
 - **kumbukumbu#20 The index is pins first and at most half the budget, then the rest by weight and recency, and it says how many it left out.** Built from the bookmark rows under `KUMBUKUMBU_INDEX_TOKENS` (1,500, the plan's guess), one line a bookmark: number, day, pin, tags, the resident's line. The footer names the ways past it (opening a bookmark, the bookmark list, transcript search) and, when the pins' half left a pin out, how many and that the list's pins filter lists every pin (kumbukumbu#39). The injection carries the verbatim text, seen only in the turn's inspector (spec §5), and the numbers it listed, from which each bookmark's last-indexed instant is derived. Every weight is 1.0, so the rest order by recency. This is the unscoped index (kumbukumbu#31) and the room's index without a vector; the room's index holds no pin (kumbukumbu#45) and, given a vector, is ranked by kumbukumbu#46.
 - **kumbukumbu#31 The index names its near-misses.** The index build returns, beside the lines it took, every bookmark it ranked and did not take, in rank order, with the reason it lost: a pin past the pins' half of the budget, or a line ranked at its weight below what the budget held. Since kumbukumbu#45 the room's index holds no pin, so the first reason arises only in the unscoped index; the ranked index's rejected are kumbukumbu#46's. The brain records them as rows naming no bookmark as shown (brain#27), so a near-miss is never marked as indexed.
@@ -255,3 +263,147 @@ scope: What default context recalls each turn: the index, pins, the madeleine, c
   - *The key.* A digest of the batch's words and of everything its reads depend on but her records: her, the room and audience it was read for, the embedding model, the considered count, the passage read's pages and overfetch, and the recall policy's version, which moves with any change to what a batch reads. A change in any of them reads the batch afresh.
   - *Reading it.* The turn's held batches are read in one statement before any batch reads. A held paragraph takes its hits from the row; the turns they name are read now, through the doors, room and audience now, and the bookmarks are ranked against it now, so only what the hits found is as of when it was held. Each held paragraph says so in the turn's retrieval record, with the instant it was held. A record written since a batch was held does not reach it until the batch's words or key change.
   - *The merged result* is the shape the lanes produce for a recall text read whole: one paragraph list, one selection, one record.
+
+### Whole-record acceptance criteria and fixture scope
+
+Use deterministic local fixtures for these cases and the corresponding
+brain, audience and export cases. A test runtime can stand in for the
+resident. Keep live providers and production private records out of the
+fixtures. Measure deltas after the turn settles and preserve canonical
+words and authored citations except where a case explicitly edits them.
+
+- **1. Positive.** In a garden fixture, each of a bookmark, prior journal row, scene, current position, ordinary turn, open letter and document can return with its own type, one returned fact and an existing canonical reader.
+- **2. Positive.** A relevant pinned bookmark appears only as its landmark, has no common slot or learning effect, and remains directly readable.
+- **3. Positive.** A hit in one row of a rendered journal day maps to that row. Delivered words record its read alone. Today's carried copy neither competes for rank nor appears as an unused miss.
+- **4. Positive.** A scene links its turn range. Opening it reads the scene alone, and opening one covered turn reads that turn. A correction appends and preserves summary history.
+- **5. Positive.** Two returned turns in one session and one in another count as three turn targets. Paged reads count only delivered turns, and replay adds no extra read or use.
+- **6. Positive.** After P1 is replaced by P2, only P2 can appear as current. P1 remains reachable in its chain and a requested pin is labeled historical.
+- **7. Positive.** Moving a document follows its existing identity; archive leaves ordinary recall and preserves authorized archival reads. Scratch removal drops only its derived candidate.
+- **8. Positive.** An allowed open letter body returns once, opens canonically and discloses no words through any earlier waiting notice.
+- **9. Positive.** Current state and open promises emit carried counts without ranked duplicates. Refresh or clear changes what is present; closing a promise leaves it in deliberate history.
+- **10. Positive.** Triggered habit and near open seed each appear only in character. Citing them preserves stance, strength and lifecycle. Wilt/graduation removes open seed eligibility and the resulting portrait follows document rules.
+- **11. Positive.** A portrait linked by structured people data and authored citations shows the actual route. An unrelated prose occurrence of the same name confers no relation.
+- **12. Negative.** One target reached through citation, a supplied origin and a list yields a single return and at most one use per intentional act. Origins survive deduplication without container/child counts.
+- **13. Positive.** An oversubscribed pool stays below both hard ceilings, with complete citations and stable citation tie order on replay.
+- **14. Positive.** Equally relevant transcripts leave room for relevant journal and bookmark candidates, with an empty kind's opportunity redistributed without weak filler.
+- **15. Positive.** Below the relevance threshold, report no suitable candidate. Operation without semantic evidence explicitly reports absent semantic processing.
+- **16. Positive.** Similarity without a walked route, a citation in the turn's words and a random draw each record their own known empty path. The random draw has zero consideration. Actual co-use can teach; unused exploration supplies neither edges nor inferred routes.
+- **17. Positive.** A fixed corpus specifies a known authorized answer of each pooled kind, expected rank window and cap before the run. Recall those answers and preserve still-relevant strong bookmarks against unrelated transcript volume.
+- **18. Negative.** Transcript volume holding the turn's words cannot make an irrelevant transcript above the declared rank window a pass when the lower-volume intended journal row is the answer: no word is matched (kumbukumbu#236). More returns give no credit.
+- **19. Positive.** Bare 5 resolves only to bookmark/5. Typed habit/5 and journal row 5 resolve and count independently.
+- **20. Positive.** A deliberate earlier read later cited in an output gives a read fact and one durable use-citation with no invented return or near-miss.
+- **20a. Negative.** A delivered open followed by empty feedback and no output citation yields one read, zero use-citations and zero learning from the read. Miss diagnosis may record a reach with unused outcome.
+- **21. Positive.** Citing a returned position while correcting it counts as use. The use-citation remains separate from the correction and there is no helped axis or exemption.
+- **22. Positive.** Empty feedback permits list-based outcomes, no call supplies no list-based tick/charge, and the flag suppresses E. Genuine output citations still teach as authorized. Flag plus a nonempty list is refused.
+- **23. Negative.** Refuse only the invalid name in a mixed list and reveal no restricted existence. Repeating a valid name in feedback and outputs leaves one fact with both sources.
+- **24. Positive.** A used journal/bookmark pair can teach co-use in both directions and creates durable turn citations. A merely co-returned pair creates neither. Authored citations remain intact.
+- **25. Positive.** Tick each actual walked learned edge once before outcomes. Pay the route to a used journal return, charge the walked unused route under list feedback, and leave unwalked edges without path updates.
+- **26. Negative.** Missing path or turn identity is visible as missing, with no guessed routes, ticks, pay, charge or inference. Independently valid output evidence may still teach.
+- **27. Positive.** Unused carried promise and refreshed state emit zero raw considered/returned events, with no ranked miss, use or learned association. Replay and a fresh count rebuild give the same zeros.
+- **28. Positive.** Authorized resident and witness see the named journal use, provenance, turn use-citation and actual before/after edges. Source states and unrelated counts remain intact.
+- **35. Negative.** With learning off no feedback learning write or weight change occurs. Authored history stays and reenabling invents no feedback.
+- **39. Positive.** Apply document edit/move/archive/removal, journal and scene correction, position replacement, state set/clear, habit revision, seed wilt/graduation and promise close. Current reads reflect changes, pins name their history, and indexing keeps source bytes intact.
+- **40. Positive.** Run the same fixture twice and replay it in a fresh store. Identities, derived records and counters match without duplicates and source bytes match baseline.
+- **41. Positive.** One legacy numeric feedback event upcasts only to its bookmark. Old day/session counts stay labeled. Legacy used events proved by bookmark_open, library_read, source_read or repo_read become read evidence only, without new citations or edges. Unsettled historical turns remain neutral.
+- **44. Positive.** A workspace candidate uses shared typed targets, policy, cap, deduplication, canonical reads, feedback and counts. A promoted snapshot aliases its source and gains no rank preference. No separate household learner.
+- **45. Positive.** A topic candidate supplied without a noun reaches the cross-kind corpus with honest origin, policy and measurement. The topic inspection and correction interface can name the result.
+- **45a. Positive.** Return a journal row by a citation in the turn's words with no walked learning path, read it and give empty feedback. The miss interface sees an unused reach, the screen can show read=1 and used=0 with no learning delta from the read, and feedback coverage can request the same list/absent/flag semantics. None can infer use, pay or charge from a read or widen readership.
+- **46. Negative.** A journal-only rollout fails. Every kind needs the specified retrieval or existing surface, canonical read and citation, measurement, feedback, lifecycle and denied-audience case unless the witness explicitly approves a named reduced or design-only stopping point.
+
+### Non-noun retrieval acceptance
+
+The comparison for kumbukumbu#229 to kumbukumbu#232 is built. The release gate awaits
+author-labelled fixtures and witness review. `Oneiroi.Brain.RecallComparison.run/3`
+takes the receiving turn, fixtures and carried references. It returns all three
+sets of lines and run records. `report/2` applies the author's judgments to
+those results without rerunning retrieval. Unjudged topics stay pending.
+
+- **Three arms.** A fixture set runs in three arms: A, today's single
+  whole-opening query with bookmark vectors and direct turn and document evidence (citations and supplied origins) as before kumbukumbu#230, without the word matching kumbukumbu#236 removed; B, the same single query over
+  paragraph chunks; C, the paragraph queries over paragraph chunks. A
+  against C is the gate; A against B isolates the index's grain, and B
+  against C the queries'.
+- **Equal conditions.** Every arm runs on one memory snapshot, with the
+  same admitted kinds, door, room and learned connections, the latter
+  frozen at the snapshot; exploration is off in every arm, and no run
+  records feedback or teaches anything. Repeating the comparison on the
+  same snapshot gives the same report.
+- **The set.** Multi-topic messages, each with its topics labelled by the
+  message's author before any arm's results are shown; one-paragraph
+  controls; and thin turns and one-paragraph blurs, recorded and not
+  expected to improve. At least one long platform-rendered opening, such
+  as a work-line run's prompt, is among them.
+- **The report.** For each labelled topic, served or missed in each arm,
+  served meaning a placed line its author judges relevant to it; every
+  regression (served in A, missed in C) with B beside it; every miss in
+  both A and C; every control whose placed lines changed, with all three
+  arms' lines; and the longest opening's query count. A changed control
+  is judged by its author for relevance, not identity: as relevant as
+  A's lines, it is reported and needs nothing; less relevant, it is a
+  regression.
+- **The gate.** Every regression is fixed in the task, within these
+  decisions' bounds (the round order, the cut, a tie-break, a threshold
+  default context already has), with all three arms run again, or
+  accepted by the witness with a reason as a deliberate tradeoff. No
+  improvement threshold is added. A thin-turn or blur miss is a residual
+  limit, reported.
+
+### Shared-workspace acceptance criteria and fixture scope
+
+Deterministic local fixtures for kumbukumbu#233 to kumbukumbu#235,
+seshat#189 to seshat#192, seshat#199, gaia#85, gaia#84 and janus#154, under the
+same terms as the whole-record cases above: exact commits, actor ids and
+policy fixtures are the build's, a provider spy stands in for the
+processor, and no prose claim replaces a case.
+
+- **1. Positive.** A current house document holding a distinctive phrase is returned by deliberate search with its house citation, revision and passage unit; the canonical read returns the same words.
+- **2. Positive.** A distinctive sentence in reply N returns that reply with its thread, author, time and revision; the whole thread is not injected.
+- **3. Positive.** A document result links to its discussion and a discussion reply names the draft it answered; the document body is not returned twice in one result set.
+- **4. Positive.** Another member's current snapshot returns its house locator and recorded source provenance; no read of the source repository is attempted.
+- **5. Positive.** Where her private source is authorized, it stands for its promoted copy, carries the promotion fact, and the pair returns once.
+- **6. Positive.** In a household or wider context only the exact promoted revision stands for the pair; her newer draft and private front matter are absent.
+- **7. Positive.** With house and non-house candidates eligible, the same cap, tie rule and near-miss reasons apply, and total injected lines and tokens do not grow because a house exists.
+- **8. Positive.** Structured authorship or reply evidence lifts a relevant thread; a name found in prose makes no portrait edge.
+- **9. Positive.** A muted thread gets no wake, while deliberate search, read, citation and their measurement work.
+- **10. Positive.** A returned house target, its canonical read and her own authored citation of it resolve to one identity and revision.
+- **11. Positive and negative.** Two otherwise identical units under different house domain fixtures differ in eligibility exactly as the common policy requires; membership and promotion terms loosen nothing; the same slug in a dyad and a house stays two policies.
+- **12. Negative.** A restricted trunk and a reply written in a common-room turn: the reply keeps the inherited restriction and adds its own.
+- **13. Positive.** An authorized classification is attributed, revisioned and effective for later candidates; an ordinary edit removes no restriction; an author classifies her own unit's inputs or her own unclassified unit.
+- **13a. Positive.** A correction or resolution by an actor the current house rules authorize applies to later retrieval for another member's unit or one concerning another member, with no individual veto.
+- **13b. Positive.** Before contributing she sees the house's domains, descriptions and policies; a later policy change applies to her unit without renewed consent; her private sources and dyad agreement are unchanged; an outside audience still needs a current house grant.
+- **13c. Positive.** A house domain about a member's life stays the house's; a ballot-valid change to it takes effect for existing and later units without her consent, and she may contest it through the house.
+- **13d. Positive.** A unit posted under one policy is indexed, returned and read under the current one after a valid change; no historical rule is applied, and its words, revision and classification history stay inspectable.
+- **14. Negative.** An unclassified legacy unit gives no ambient or processor candidate and no guessed label; her deliberate read in her own dyad works.
+- **15. Negative.** The same unit gives no derived excerpt or reference in a household or wider turn, and the refusal shows no sensitive metadata.
+- **16. Negative.** A denied candidate leaks no title, author, excerpt, domain, hit count, near-miss detail or vector hint; only the generic withheld outcome and decision id appear.
+- **17. Positive and negative.** A restricted passage enters her authorized private composition; a later household or public delivery is refused or redacted by a fresh decision, and an answer with no citation still inherits the labels.
+- **18. Negative.** Under a hold or after departure no house route bypasses access; reads and the semantic and ambient lanes return with access, and a stale cached candidate is revalidated.
+- **19. Positive.** With current access and an eligible classified unit, semantic indexing runs off the turn in the house index worker, each paragraph query is searched against the house's vectors already there, and ambient candidacy runs, all with no opt-in or switch; the turn makes no provider call for house words and says house meaning search is degraded while an eligible unit waits for its vectors; denied, unclassified and conflicting material fails closed.
+- **20. Negative.** Unknown commits, missing source files, another resident's private citation and conflicting provenance fail closed and are not reported as an empty corpus.
+- **21. Positive.** A later private source edit changes neither the exact promoted citation nor its words; drift is labelled, never substituted.
+- **22. Positive.** A refresh updates current eligibility while an old exact pin stays historical; unpromotion removes current candidacy, keeping authorized history and the source.
+- **23. Negative.** An unloadable old source revision invents no alias; the snapshot stands only as its own house target.
+- **24. Positive.** An appended reply moves no old thread pin and keeps the revision an earlier reply answered.
+- **25. Negative.** A react re-embeds nothing and moves no pin, currentness or use.
+- **26. Positive.** An authorized near-miss and a returned house hit appear at the same target and revision grain with stage and via; a shelf listing is never fabricated as considered.
+- **27. Positive.** A deliberate house read records read, not used; later feedback or her own citation records use once, without double-counting the read.
+- **28. Positive.** A house record found deliberately and named in honest feedback is used though recall never returned it, with no return minted.
+- **29. Positive and negative.** House targets take the common citation form; empty and no-memory stay distinct; malformed or unauthorized names are refused alone; bookmark numbers are unchanged.
+- **30. Negative.** A housemate's citation, prose or react, or co-return alone, gives her no use-citation or learned connection.
+- **31. Positive.** House use and feedback export with identity, revision and via and no passage or withheld title; household backup is unchanged and an offline citation does not resolve against it as live.
+- **32. Positive and negative.** An eligible classified source is embedded by the worker, never by a search or a turn. Ambient recall reuses each opening paragraph's vector and deliberate search embeds its query once. Phrase fixtures pass. The spy sees no source call for denied, unclassified, conflicting or private-source material. A provider failure stops the worker's pass at its first failed call, keeps the last good index and reports degraded.
+- **33. Positive.** A model, projection or source revision change, or a revocation, invalidates and rebuilds the affected derived rows with fresh authorization, deleting no canonical words.
+- **34. Positive.** Two builds from the same commits give identical unit ids, passage boundaries and lexical order, no duplicate feedback, and unchanged canonical hashes and pins.
+- **35. Negative.** A migration creates no considered, returned, read or used totals from a shelf's existence.
+- **36. Positive.** A membership or policy change reaches later search, cached candidates, preloads and queued sends; already delivered words are said to be beyond recall.
+- **37. Positive.** A departed resident gets no live house candidate or read, house-serving caches stop serving her, her own records stay inert and exportable, and rejoining fabricates nothing.
+- **38. Positive.** The same fixtures run whole-record selection, budget, typed feedback and learning over house targets, with no house-only ranking or feedback path.
+- **39. Positive.** The build's pull request reports classified, unclassified and conflicting counts by kind with no denied title or passage; with a mostly legacy fixture shelf, ambient returns only classified units while authorized deliberate reads work.
+- **40. Positive and negative.** With no catalogue and no processor grant, a common-room unit is indexed and found by meaning; a domain whose default denies makes zero source calls; an outside audience still needs a grant.
+- **41. Positive.** A turn loads the house's units once and rechecks them by the house's head before it returns, loading them again only when the head has moved.
+
+## Depends on
+
+What its code calls today, read from its modules; its own nested boundary comes with the code's split into subsystems, where the two-way calls between subsystems are cut.
+
+Boundary deps, as `lib/oneiroi/kumbukumbu/retrieval.ex` declares them: agathos-daimon, kumbukumbu/audience, kumbukumbu/conversations, kumbukumbu/edges, nisaba, kumbukumbu/traversal.

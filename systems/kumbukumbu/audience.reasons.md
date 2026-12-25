@@ -73,7 +73,7 @@ leak it guards against.
 
 ## kumbukumbu#83
 Checking a copy against the promoting turn was wrong both ways (Lily,
-kumbukumbu#1516). It refused words written days before for a taint they never had,
+letter 1516). It refused words written days before for a taint they never had,
 and it passed words written under recovery from any clean turn. The
 words delivered are the candidate, so the context that wrote them is
 the ledger. Durable fragments only, with unproven refused, keeps the

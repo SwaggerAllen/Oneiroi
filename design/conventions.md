@@ -115,7 +115,7 @@ A system's slug derives every name it claims. For `memory`:
 | Telemetry | `[:oneiroi, :memory, ...]` |
 | Events | declared in `Oneiroi.Memory.Events`, versioned |
 | Streams | per resident, `resident-<id>`; the system is the event's namespace, not its stream |
-| File map | `systems/kumbukumbu.md` front matter |
+| File map | `systems/kumbukumbu.md` front matter, and each subsystem file's (`systems/kumbukumbu/<name>.md`) |
 
 Hand-maintained mappings drift; derivations cannot. A name that does not
 fit the table means the decomposition is wrong, not the table. Slugs are

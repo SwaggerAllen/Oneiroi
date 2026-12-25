@@ -28,7 +28,15 @@ scope: Her bookmarks, tags and taggings, revisions, the record kinds and her nou
 
 # kumbukumbu/memory
 
-<!-- oneiroi:stub: written by mix oneiroi.docs.split; replace it with what this subsystem covers and where its code lives, then its #1 Owns and its Depends on (apsu#91) -->
+What the resident marks, tags and corrects in her memory, and her model of the things in it. Its code is the memory aggregate, its events, router and projector, the memory store schemas, the records and tree ports, and the memory controller, as the file map lists.
+
+## #1 Owns
+
+Her bookmarks: a moment with a span of turns, its words hers, pinned, weighed and placed on her timeline by her, carrying the register it was written in, proposed by the witness and answered by her; the closed tag set the witness decides and taggings across every record kind, the tree's tags reaching a moment through a port; revisions added beside a memory and corrections beside a bookmark's, a message's or a sent letter's words; the record-kind table with C0's columns and the records port that checks another system's row; the pointers to the behaviours the character layer now holds; and her noun documents, each her model of one thing, with dated, sourced observations, corrections, merges, summaries and links by citation.
+
+Its tables: `kumbukumbu_bookmark`, `kumbukumbu_bookmark_proposal`, `kumbukumbu_revision`, `kumbukumbu_tag` and `kumbukumbu_tagging`.
+
+## Decisions
 
 - **kumbukumbu#4 A bookmark is a moment with a span, grown later by an event rather than a second bookmark; one kind of bookmark.**
 - **kumbukumbu#5 Tags cut across every record kind; a frontmatter tag outside the closed set is reported, never stored.**
@@ -137,3 +145,9 @@ scope: Her bookmarks, tags and taggings, revisions, the record kinds and her nou
   - *Nothing she could do is lost.* What she can do with a portrait today she can still do with a person noun; she gains aliases, merging, per-observation domains and placeholders. People are kept in one system, never in portraits beside person nouns.
 
   Built in PR #354 by `Oneiroi.Seshat.PortraitImport`, tested in `test/oneiroi/seshat/nouns_test.exs`.
+
+## Depends on
+
+What its code calls today, read from its modules; its own nested boundary comes with the code's split into subsystems, where the two-way calls between subsystems are cut.
+
+Boundary deps, as `lib/oneiroi/kumbukumbu/memory.ex` declares them: agathos-daimon, kumbukumbu/audience, kumbukumbu/coders, kumbukumbu/conversations, kumbukumbu/edges, kumbukumbu/letters, kumbukumbu/retrieval, kumbukumbu/traversal.

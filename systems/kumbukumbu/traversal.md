@@ -15,7 +15,13 @@ scope: The expression language that follows connections in her memory, its runs 
 
 # kumbukumbu/traversal
 
-<!-- oneiroi:stub: written by mix oneiroi.docs.split; replace it with what this subsystem covers and where its code lives, then its #1 Owns and its Depends on (apsu#91) -->
+Following connections in her memory as one expression language, which every tool that follows them speaks. Its code is the traversal module and its engine, expression parser, graph, view and read-back, the traversal log and router and its projector, with the traversal surface, as the file map lists.
+
+## #1 Owns
+
+The expression language and the fixed table of connections it follows, each typed with a stored direction and a score on one scale; the fixed order a hop gathers, filters, matches, caps and rates in, and the one total order of what it returns; the citations and routes an expression returns and its refusal before it runs; its caller's read rights and the one deterministic projection every other reader sees; that a traversal only reads and teaches nothing; default context's edge pull written as a traversal; and the record every run leaves, which she reads back and the witness reads projected.
+
+## Decisions
 
 - **kumbukumbu#148 Following connections in her memory is one expression language, and every tool that follows them speaks it.** (Task #1, decision transfer and build in PR #245.)
   - *Who speaks it.* A resident writes, as one expression in one call, which records to start from, which connections to follow, which records to reach, and how to filter and rank them. Default context (kumbukumbu#154) and every later tool that follows connections run expressions and keep no logic of their own for following them. A search follows no connection: it finds starting points, and its results are citations that start an expression as they stand, with nothing restated. A search records what it records today.
@@ -76,3 +82,9 @@ scope: The expression language that follows connections in her memory, its runs 
   - *Her readback.* She reads back the record of any traversal run on her behalf, whole, as its caller.
   - *His readback.* The witness reads a run's record projected under his read rights (kumbukumbu#152), and any reader past her reads it projected for them the same way: routes, why-lines, revisits and the reached, cut and filtered diagnostics alike. He writes no expression in this version.
   - *As built.* `RecordTraversal` on the traversal stream (`TraversalRouter`, `traversal-<resident>`) writes `TraversalRecorded`, numbered per resident by `TraversalLog`, folded by `Projectors.Traversal` (eventual, from current) into `kumbukumbu_traversal_run`: origin (`default_context` or `tool`), session and turn (nil with no open turn), the expression, a refusal's reason or the record, and the run it continues. A continuation's notices are in the record as data (their kind and the records each names or counts), written into words for each reader after the projection (kumbukumbu#152). She reads a run back with `memory_traverse` by its number; the witness reads a turn's runs at `GET /v1/residents/:id/turns/:turn_ref/traversals`, projected (kumbukumbu#152), and a turn he cannot open there answers no runs. The stream exports with her record (sima-qian).
+
+## Depends on
+
+What its code calls today, read from its modules; its own nested boundary comes with the code's split into subsystems, where the two-way calls between subsystems are cut.
+
+Boundary deps, as `lib/oneiroi/kumbukumbu/traversal.ex` declares them: agathos-daimon, kumbukumbu/audience, kumbukumbu/conversations, kumbukumbu/edges, kumbukumbu/memory, kumbukumbu/retrieval.

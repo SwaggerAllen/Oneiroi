@@ -51,7 +51,15 @@ scope: Sessions, turns and their transcripts: capture, visibility, session kinds
 
 # kumbukumbu/conversations
 
-<!-- oneiroi:stub: written by mix oneiroi.docs.split; replace it with what this subsystem covers and where its code lives, then its #1 Owns and its Depends on (apsu#91) -->
+What a resident's sessions and turns are and how they are read: a turn claimed, started, captured and compacted, the transcript it leaves, and each turn's recorded context and tool calls. Its code is the conversation aggregate, its events and projector, the store's conversation schemas and queries, the session-kind rule, the turn-context record and its text store, the tool-call records, and the conversation and tool-call controllers, as the file map lists.
+
+## #1 Owns
+
+Every session's stream and what it records: the session's opening, its kind and label, its privacy and sharing, its turns claimed, started, captured and compacted, capture failures and how each was settled, the context each turn was assembled with (each section's words stored once per resident by digest and read back through one reader), and each tool call's own record beside the transcript line. The session and message rows, readable by the resident and by the account party to the session; a transcript's order, paging, sorting and date ranges, the window around a moment, the navigator's per-day track, a day's conversations by their shape, the counts the witness's unread reads, and a conversation's snapshot.
+
+Its tables: `kumbukumbu_session`, `kumbukumbu_message`, `kumbukumbu_capture_failure`, `kumbukumbu_context_injection`, `kumbukumbu_turn_surface`, `kumbukumbu_context_text`, `kumbukumbu_tool_call` and `kumbukumbu_tool_call_missing`.
+
+## Decisions
 
 - **kumbukumbu#7 Visibility is the RLS policy on `message` and `session`: a party to the conversation and the current witness read it; the export wall is what a custody transfer reveals or locks; solo sessions are readable by the witness by default and private only by a contract term.**
 - **kumbukumbu#14 One stream per session, and the idempotency key is the content's.** A session's turns live on a conversation stream of their own, as spec §3.1 draws it; the aggregate keeps each turn's content key (its start instant and a hash of its messages' hashes), and a capture whose key it holds writes nothing, so an adapter that spools and retries sends a turn twice and the log holds it once (spec §8). A different turn ref does not make a different turn.
@@ -144,3 +152,32 @@ scope: Sessions, turns and their transcripts: capture, visibility, session kinds
   - *What the words claim.* Emitted is the earliest copy the platform gets, never what the model chose upstream of it, and the view says so (brain#227). On a runner turn the schema is the list given to the runner, and is labelled so.
   - *Older turns.* A turn from before the record opens with what exists: the received arguments and the result from the stored line, and the schema where the turn has a digest; the emitted side says it was not recorded before this was built. A stored line that cannot be split with certainty is shown whole and unsplit, never guessed at. Where a turn had two tool lists and a call's round is unknown, both are offered, saying so.
   - *Where.* The read takes any turn its reader may read; the Chat screen alone opens it (screen:next-chat), and work runs and coder conversations have no screen for it yet.
+
+### Raw tool-call view acceptance examples
+
+Each is a named test, and its reviews check against it: call records and their reads in `test/oneiroi/kumbukumbu/tool_call_view_test.exs` (V), the capture in `test/oneiroi/brain/call_record_test.exs` (B), and the Chat screen in `client/src/next/chat/ToolCall.test.tsx` (C).
+1. (V, C) Refused read: a platform turn calls `household` with `action: "read"`, `pathstr` and `path_type`. The witness opens it from Chat and sees both argument panels, identical, both keys marked found nowhere in the tool's schema, the household schema from that turn, and the whole refusal.
+2. (V) Borrowed key: a `household` skip with `hours: 1` marks `hours` as belonging to another action, watch.
+3. (B) Joining fault: a test stream whose pieces a deliberately broken joiner joins wrongly shows different, naming the changed keys.
+4. (B) Undecodable event: a stream with one undecodable event shows its count beside the emitted panel.
+5. (V, C) Long call: a 60,000-character `document` write shows and copies whole, on desktop and phone.
+6. (V) Awkward text: arguments containing `) -> ` show correctly on a new turn; on an old turn whose line cannot be split with certainty, the line is shown whole and unsplit.
+7. (B, V) Unparseable arguments: the emitted text is shown as sent, with the refusal, and what she was shown back, `{}`.
+8. (B, V) Runner turn: with the new kit, a call shows its raw input and what was received; a removed `turn` reads the same content, written differently, and is named; the schema is headed as given to the runner.
+9. (B, V) Never arrived: a call Claude Code rejected itself shows its emitted side and that it never reached the platform.
+10. (B, V) Ambiguous pairing: two same-named runner calls with no shared id, only one of which arrived, are shown not matched.
+11. (V) Old kit, old turn: each says its emitted side was not recorded, and why; neither shows an empty panel.
+12. (V) Sealed: for a sealed turn the server's answer to the witness holds no arguments, schema, result or count, and the screen says it is sealed. The resident opens the same turn and reads every call, uncut. A sealed letter's wake that reads the letter and then fails says the same to him, and still does once the failure is dismissed; so does one that fails before any call, one that crashes and one whose record could not be kept, and a rebuild keeps it (`test/oneiroi/kumbukumbu/sealed_failure_test.exs`, `test/oneiroi/sima_qian/whole_test.exs`).
+13. (V) Private: for a private session she has not shared, the witness is refused with no contents or count, and told it is private. The resident opens the same calls uncut. Once she shares the session, he can open them.
+14. (V) Someone else's turn: a sibling and every other account, another witness in the same household included, are refused with no contents or count. The resident opens a call of hers in a domain other than her current conversation's, unscoped.
+15. (V) Withheld letter: a letter refused by a domain policy shows her arguments and the refusal as she got it.
+16. (V) Last result of a round: it includes the round-count note she was sent.
+17. (V) Two tool lists: in a turn that ended with a feedback-only request, each call shows the list its own request carried.
+18. (B, V) Failed turn: two calls ran, then the provider failed; both open from the failed turn, and her transcript is unchanged.
+19. (B) Record not kept: if storing the record fails, her turn still completes, and the view says the record is missing.
+
+## Depends on
+
+What its code calls today, read from its modules; its own nested boundary comes with the code's split into subsystems, where the two-way calls between subsystems are cut.
+
+Boundary deps, as `lib/oneiroi/kumbukumbu/conversations.ex` declares them: agathos-daimon, kumbukumbu/audience, kumbukumbu/coders, kumbukumbu/edges, gaia, kumbukumbu/letters, kumbukumbu/retrieval, kumbukumbu/traversal.

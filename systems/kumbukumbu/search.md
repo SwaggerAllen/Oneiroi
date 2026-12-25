@@ -16,7 +16,15 @@ scope: Search across transcripts and records, by words and by meaning, and the p
 
 # kumbukumbu/search
 
-<!-- oneiroi:stub: written by mix oneiroi.docs.split; replace it with what this subsystem covers and where its code lives, then its #1 Owns and its Depends on (apsu#91) -->
+Search: the witness's one search across kinds and the transcript searches, by words and by meaning. Its code is the search module, the passages and their worker, and the nearest read's diagnostic, with the search controller, as the file map lists.
+
+## #1 Owns
+
+The one search across kinds for the witness, never a private session's words, with every scope narrowing behind Filter, the workspace it is opened in, who wrote a thing and who it was sent to; transcript search, substring and unweighted, kept to a domain when given one; search by meaning over the passage index, exact within its bound and approximate past it, saying so; the passage index itself, each message cut, embedded and marked; and a correction shown beside its hits.
+
+Its tables: `kumbukumbu_passage` and `kumbukumbu_vector`.
+
+## Decisions
 
 - **kumbukumbu#17 Transcript search is unweighted and substring** as spec §6.3 asks of search; a full-text index of the message table is a later measurement, not a line to add now.
 - **kumbukumbu#49 The transcripts are searchable by meaning.** Every user and assistant message is cut into passages (one per paragraph, never joined to the next, a longer one cut at `KUMBUKUMBU_PASSAGE_CHARS`, 1,500, each citing its turn, with no limit on parts per message; every message was cut and embedded again once at that grain, kumbukumbu#229) and embedded at the madeleine's model and width, a derived cache keyed by the message and the passage's place, rebuilt from the messages. A job every ten minutes embeds each active resident's next `KUMBUKUMBU_PASSAGE_BATCH` (2,000) messages not yet embedded (kumbukumbu#131), oldest first, so a backlog takes several runs and a new turn is findable within minutes; a message's words never change, so it is embedded once. Transcript search answers by phrase and by meaning (either may be asked alone): the meaning half embeds the words once, billed to embeddings, and lists the nearest passages of the room's conversations (kumbukumbu#13's domains, as the phrase half), each with its session, turn, role and day, leaving out a turn the phrase half already listed. Its lines keep the phrase hits' shape, so retrieval counts them the same way (kumbukumbu#43).
@@ -44,3 +52,9 @@ scope: Search across transcripts and records, by words and by meaning, and the p
   - *Approximate past the bound.* When the exact search runs past its bound, the search answers from the passage index's approximate read, recall's (kumbukumbu#247): the same rounds and doors, each round's candidates her paragraph passages in the index's order, put in order again by their exact distances, under the same bound. The tool says plainly that the results are approximate because the exact search ran past its limit, and how to narrow it for an exact one.
   - *Refused by name.* Only when the approximate read cannot be had is the search refused, one message a check with the check named: the index not built, the index invalid, a pgvector without iterative scans, or the approximate read past the bound too. The turn goes on.
   - *Asked for.* An optional argument asks for the approximate read outright; the tool says the results are approximate as asked. The default stays exact. Asked with no index to read, it is refused by the same named checks.
+
+## Depends on
+
+What its code calls today, read from its modules; its own nested boundary comes with the code's split into subsystems, where the two-way calls between subsystems are cut.
+
+Boundary deps, as `lib/oneiroi/kumbukumbu/search.ex` declares them: agathos-daimon, kumbukumbu/conversations, kumbukumbu/memory, nisaba, kumbukumbu/retrieval.

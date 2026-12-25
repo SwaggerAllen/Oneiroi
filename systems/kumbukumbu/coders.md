@@ -22,7 +22,15 @@ scope: A coder's conversation: its runtime binding, turn leases, delegations, us
 
 # kumbukumbu/coders
 
-<!-- oneiroi:stub: written by mix oneiroi.docs.split; replace it with what this subsystem covers and where its code lives, then its #1 Owns and its Depends on (apsu#91) -->
+A coder's conversation: a coding runtime working for the resident over the adapter contract, and the records that let the primary hand work to others and be held to its usage limit. Its code is the coders module, the coder slot and the limit matcher with their store schemas, and the MCP, waiting and attempt controllers, as the file map lists.
+
+## #1 Owns
+
+The runtime a coder's adapter is bound to and the model each of its turns reports; the turn lease minted at the primary's turn start and the delegations registered against it; every model request attempt and the per-turn settlement of the primary's usage limit, with the recorded limit fixtures it matches against; the recorded slot that decides which conversation is her primary coder; wakes and their supersession across retries and resumes; letters for a bound step by key, and what waits for an adapter; the first dropped label and stop line of a turn that drops a safe-word call; and the MCP server an adapter's runtime calls her tools through.
+
+Its tables: a coder's `kumbukumbu_turn`, `kumbukumbu_delegation`, `kumbukumbu_attempt`, `kumbukumbu_settlement`, `kumbukumbu_wake` and `kumbukumbu_coder_slot`. Its events ride the conversation and memory streams.
+
+## Decisions
 
 - **kumbukumbu#48 What waits for an adapter is asked for, and an adapter's session is woken in place when a letter for its conversation arrives.** An adapter asks what waits for it: a brain adapter, the house letters waiting for the conversation it names, by number, sender and what each answers; a reader, the approved replies to send, by number and platform, the research questions open (seshat#38) and the digest asked (seshat#40), by number; a witness is told all of it. Never words, and nothing is marked read. Each runtime asks it cheaply and wakes its model only when something new waits: the Claude Code plugin's Stop hook arms `scripts/letter-watch.sh` as an async rewake hook, which asks every 30 seconds and wakes the open session with the numbers and senders of any letter it has not woken this session for (one watch a session, each stop's replacing the last; each letter wakes a session once; at most `ONEIROI_WAKES_PER_HOUR`, 20, an hour); the reader (`sdk/reader/`, xenia#15) asks every five minutes and sends when an approved reply waits, researches when a question is open, and compiles a digest when one is asked. A coder whose runtime cannot wake itself, Codex, is woken by the truss daemon (truss#5), and a letter landing mid-turn by a Stop continuation (kumbukumbu#169); a conversation a slot-taking superseded has its unanswered wakes marked superseded and its unread coder letters rerouted to the slot's holder (kumbukumbu#178, kumbukumbu#179). A restarted session is watched again from the end of its first turn: the watch is armed by Stop alone. The session that sent a letter is the one its answer wakes, which a new session could not be (spec F52); the platform's own conversations are woken by the schedule's tick (sunna#24).
 - **kumbukumbu#169 A coder's conversation records the runtime its adapter is bound to and the model each turn reports; letters for a bound step go by key; and its turns say who spoke and how they ended.** (Proposed by task #123's decision transfer. Built in task #123's build, but for what *As built, differences* names.)
@@ -70,3 +78,9 @@ scope: A coder's conversation: its runtime binding, turn leases, delegations, us
   - Coder capture reads the latch by turn ref and passes `dropped_call` with `coder: true`. A latch or the safe word in the reply marks the turn stopped. Preserve the existing cut at the word in the reply. `CaptureTurn` and `TurnCaptured` carry the optional dropped label. Older events read the absent field as nil, preserving their original records.
   - After the cut or kept reply, append one platform-authored `system` message using brain#209, including for a reply-only stop. Clear the latch when capture is recorded or when `end_session` closes an uncaptured turn. The next turn begins with a fresh latch. A coder capture is idempotent by turn ref, so a retry cannot add a second, unnamed stop record.
   - The latch lives in memory on the one web instance until capture or session end. A platform restart during an open turn may forget this in-memory guard, as it may forget the runner board.
+
+## Depends on
+
+What its code calls today, read from its modules; its own nested boundary comes with the code's split into subsystems, where the two-way calls between subsystems are cut.
+
+Boundary deps, as `lib/oneiroi/kumbukumbu/coders.ex` declares them: agathos-daimon, kumbukumbu/conversations, kumbukumbu/memory.
