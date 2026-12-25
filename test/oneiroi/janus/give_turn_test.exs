@@ -21,7 +21,7 @@ defmodule Oneiroi.Janus.GiveTurnTest do
       Repo.all(
         from(j in Oban.Job,
           where:
-            j.worker == "Oneiroi.Janus.WakeWorker" and j.args["resident_id"] == ^who and
+            j.worker == "Oneiroi.Janus.Steps.WakeWorker" and j.args["resident_id"] == ^who and
               j.args["for"] == ^for,
           order_by: j.id,
           select: j.args

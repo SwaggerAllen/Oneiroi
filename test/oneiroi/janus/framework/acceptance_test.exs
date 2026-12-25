@@ -1364,7 +1364,7 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
 
   defp judge_wake_notes(id) do
     for j <- all_jobs(),
-        j.worker == "Oneiroi.Janus.WakeWorker",
+        j.worker == "Oneiroi.Janus.Steps.WakeWorker",
         j.args["of"] == id,
         String.starts_with?(j.args["for"] || "", "judge:"),
         do: j.args["note"]

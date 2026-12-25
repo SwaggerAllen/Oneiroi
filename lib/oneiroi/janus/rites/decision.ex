@@ -32,7 +32,7 @@ defmodule Oneiroi.Janus.Rites.Decision do
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Events
 
-  import Oneiroi.Janus.Preparation.Stamp, only: [stamped: 3]
+  import Oneiroi.Janus.Events.Stamp, only: [stamped: 3]
 
   @acts ["say", "skip", "rest", "leave"]
   @correction_fields [:claim, :evidence, :consequence]

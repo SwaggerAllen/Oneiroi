@@ -5,6 +5,10 @@ defmodule Oneiroi.Fixtures do
   # the core never depends on it.
   use Boundary,
     top_level?: true,
+    # A passed operational check written as a real one would be
+    # (`checked!/1`, janus#69), through modules janus's facade keeps to
+    # itself: the fixture's own reach, never the app's.
+    dirty_xrefs: [Oneiroi.Janus.Preparation.Check, Oneiroi.Janus.Store],
     deps: [
       Oneiroi,
       Oneiroi.Gaia,

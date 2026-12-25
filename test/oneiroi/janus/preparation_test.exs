@@ -15,7 +15,7 @@ defmodule Oneiroi.Janus.PreparationTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus
-  alias Oneiroi.Janus.Preparation
+  alias Oneiroi.Janus.Preparation.Rules
   alias Oneiroi.Janus.Screening.ToolUse
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
@@ -42,7 +42,7 @@ defmodule Oneiroi.Janus.PreparationTest do
   test "the raw kinds are read off the kind table, the list C0 held by hand (janus#123)" do
     # As preparation.ex wrote it before janus#123.
     today = ~w(transcript journal bookmark letter scene thread)
-    assert Enum.sort(Preparation.raw_kinds()) == Enum.sort(today)
+    assert Enum.sort(Rules.raw_kinds()) == Enum.sort(today)
 
     for {citation, kind} <- [
           {"lily:transcript/s-1/t-2", "raw"},
@@ -57,7 +57,7 @@ defmodule Oneiroi.Janus.PreparationTest do
           {"lily:position/1", "curated"},
           {"house/strut:doc/notes.md", "curated"}
         ],
-        do: assert(Preparation.kind(citation) == kind, citation)
+        do: assert(Rules.kind(citation) == kind, citation)
   end
 
   test "the pool: his envelope first, her picks inside it and irremovable, his anywhere, never without tools",
@@ -153,7 +153,7 @@ defmodule Oneiroi.Janus.PreparationTest do
       Oneiroi.Scope.platform(fn ->
         Oneiroi.Repo.all(
           from(j in Oban.Job,
-            where: j.worker == "Oneiroi.Janus.WakeWorker",
+            where: j.worker == "Oneiroi.Janus.Steps.WakeWorker",
             order_by: j.id,
             select: j.args["note"]
           )
@@ -240,7 +240,8 @@ defmodule Oneiroi.Janus.PreparationTest do
       Oneiroi.Scope.platform(fn ->
         Oneiroi.Repo.all(
           from(j in Oban.Job,
-            where: j.worker == "Oneiroi.Janus.WakeWorker" and fragment("? \\? 'session'", j.args),
+            where:
+              j.worker == "Oneiroi.Janus.Steps.WakeWorker" and fragment("? \\? 'session'", j.args),
             select: j.args
           )
         )

@@ -26,10 +26,10 @@ defmodule Oneiroi.Janus.Workspace.StepThreads do
 
   alias Oneiroi.Gaia
   alias Oneiroi.Janus.Error
-  alias Oneiroi.Janus.Successions
-  alias Oneiroi.Janus.Workspace
+  alias Oneiroi.Janus.Store
   alias Oneiroi.Janus.Workspace.Projectors.Threads
   alias Oneiroi.Janus.Workspace.Roster
+  alias Oneiroi.Janus.Workspace.Service
   alias Oneiroi.Seshat
 
   @steps ~w(pool questions c0)
@@ -83,7 +83,7 @@ defmodule Oneiroi.Janus.Workspace.StepThreads do
   end
 
   defp step("gate", e) do
-    case Successions.status(e.id) do
+    case Store.succession_of(e.id) do
       %{questions_done_at: %DateTime{}} -> "c0"
       _open -> "questions"
     end
@@ -92,7 +92,7 @@ defmodule Oneiroi.Janus.Workspace.StepThreads do
   defp step(step, _e), do: step
 
   defp entry(resident_id, row, e, seq) do
-    names = Workspace.party_names(resident_id)
+    names = Service.party_names(resident_id)
     name = &Map.get(names, &1, &1)
 
     text = Regex.replace(~r/\{\{([a-z]+:[0-9a-f-]+)\}\}/, row.text, fn _all, p -> name.(p) end)

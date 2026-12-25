@@ -21,8 +21,8 @@ defmodule Oneiroi.Janus.SuccessionTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Janus
   alias Oneiroi.Janus.Commands
+  alias Oneiroi.Janus.Commands.Router
   alias Oneiroi.Janus.Preparation.ForkWorker
-  alias Oneiroi.Janus.Router
   alias Oneiroi.SimaQian
   alias Oneiroi.SimaQian.Export
   alias Oneiroi.SimaQian.Repos
@@ -65,7 +65,7 @@ defmodule Oneiroi.Janus.SuccessionTest do
       Oneiroi.Scope.platform(fn ->
         Oneiroi.Repo.all(
           from(j in Oban.Job,
-            where: j.worker == "Oneiroi.Janus.WakeWorker",
+            where: j.worker == "Oneiroi.Janus.Steps.WakeWorker",
             order_by: j.id,
             select: j.args["note"]
           )
@@ -236,7 +236,7 @@ defmodule Oneiroi.Janus.SuccessionTest do
         Oneiroi.Repo.all(
           from(j in Oban.Job,
             where:
-              j.worker == "Oneiroi.Janus.WakeWorker" and
+              j.worker == "Oneiroi.Janus.Steps.WakeWorker" and
                 fragment("?->>'note' LIKE '%stated your succession''s envelope%'", j.args),
             order_by: j.id,
             select: j.args["note"]
