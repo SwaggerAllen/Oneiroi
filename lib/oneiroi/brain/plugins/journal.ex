@@ -3,14 +3,14 @@ defmodule Oneiroi.Brain.Plugins.Journal do
   Today's journal (spec §6.5, F29). A first-party plugin (brain#68): code that entered by review,
   under the same manifest as every plugin.
   """
-  @behaviour Oneiroi.Brain.Plugin
+  @behaviour Oneiroi.Brain.Plugins.Plugin
 
-  import Oneiroi.Brain.Plugin, only: [section: 4]
+  import Oneiroi.Brain.Plugins.Plugin, only: [section: 4]
 
-  alias Oneiroi.Brain.ContextCitations
-  alias Oneiroi.Brain.Pieces
+  alias Oneiroi.Brain.Bookmarks.ContextCitations
+  alias Oneiroi.Brain.Plugins.Pieces
 
-  @impl Oneiroi.Brain.Plugin
+  @impl Oneiroi.Brain.Plugins.Plugin
   def manifest,
     do: %{
       key: "journal",
@@ -20,7 +20,7 @@ defmodule Oneiroi.Brain.Plugins.Journal do
       reads: ~w(journal)
     }
 
-  @impl Oneiroi.Brain.Plugin
+  @impl Oneiroi.Brain.Plugins.Plugin
   def sections(turn, _ctx) do
     # The database's reads share one transaction and set the scope once
     # (apsu#69); the citation's pin reads the repository over HTTP, so it

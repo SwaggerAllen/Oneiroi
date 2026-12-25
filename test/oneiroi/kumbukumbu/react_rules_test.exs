@@ -8,7 +8,7 @@ defmodule Oneiroi.Kumbukumbu.ReactRulesTest do
   """
   use ExUnit.Case, async: true
 
-  alias Oneiroi.Kumbukumbu.ReactRules
+  alias Oneiroi.Kumbukumbu.Letters.ReactRules
 
   defp kind(glyph) do
     {:error, %{kind: kind}} = ReactRules.validate(glyph)

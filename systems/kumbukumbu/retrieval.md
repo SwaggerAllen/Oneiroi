@@ -1,17 +1,18 @@
 ---
 paths:
-  - lib/oneiroi/kumbukumbu/index.ex
-  - lib/oneiroi/kumbukumbu/ranking.ex
-  - lib/oneiroi/kumbukumbu/madeleine.ex
-  - lib/oneiroi/kumbukumbu/common_recall.ex
-  - lib/oneiroi/kumbukumbu/paragraphs.ex
-  - lib/oneiroi/kumbukumbu/recall_batches.ex
-  - lib/oneiroi/kumbukumbu/recall_history.ex
-  - lib/oneiroi/kumbukumbu/recall_receipts.ex
-  - lib/oneiroi/kumbukumbu/protected_recall.ex
-  - lib/oneiroi/kumbukumbu/record_chunks.ex
-  - lib/oneiroi/kumbukumbu/reach_classifier.ex
-  - lib/oneiroi/kumbukumbu/reach_records.ex
+  - lib/oneiroi/kumbukumbu/retrieval.ex
+  - lib/oneiroi/kumbukumbu/retrieval/index.ex
+  - lib/oneiroi/kumbukumbu/retrieval/ranking.ex
+  - lib/oneiroi/kumbukumbu/retrieval/madeleine.ex
+  - lib/oneiroi/kumbukumbu/retrieval/common_recall.ex
+  - lib/oneiroi/kumbukumbu/retrieval/paragraphs.ex
+  - lib/oneiroi/kumbukumbu/retrieval/recall_batches.ex
+  - lib/oneiroi/kumbukumbu/retrieval/recall_history.ex
+  - lib/oneiroi/kumbukumbu/retrieval/recall_receipts.ex
+  - lib/oneiroi/kumbukumbu/retrieval/protected_recall.ex
+  - lib/oneiroi/kumbukumbu/retrieval/record_chunks.ex
+  - lib/oneiroi/kumbukumbu/retrieval/reach_classifier.ex
+  - lib/oneiroi/kumbukumbu/retrieval/reach_records.ex
   - lib/oneiroi/kumbukumbu/store/retrieval.ex
   - priv/repo/migrations/20261030000090_kumbukumbu_madeleine.exs
   - priv/repo/migrations/20261102000110_kumbukumbu_retrieval_use.exs
@@ -313,7 +314,7 @@ words and authored citations except where a case explicitly edits them.
 ### Non-noun retrieval acceptance
 
 The comparison for kumbukumbu#229 to kumbukumbu#232 is built. The release gate awaits
-author-labelled fixtures and witness review. `Oneiroi.Brain.RecallComparison.run/3`
+author-labelled fixtures and witness review. `Oneiroi.Brain.Plugins.RecallComparison.run/3`
 takes the receiving turn, fixtures and carried references. It returns all three
 sets of lines and run records. `report/2` applies the author's judgments to
 those results without rerunning retrieval. Unjudged topics stay pending.
@@ -404,6 +405,6 @@ processor, and no prose claim replaces a case.
 
 ## Depends on
 
-What its code calls today, read from its modules; its own nested boundary comes with the code's split into subsystems, where the two-way calls between subsystems are cut.
+What its code calls, as its nested boundary declares it.
 
-Boundary deps, as `lib/oneiroi/kumbukumbu/retrieval.ex` declares them: agathos-daimon, kumbukumbu/audience, kumbukumbu/conversations, kumbukumbu/edges, nisaba, kumbukumbu/traversal.
+Boundary deps, as `lib/oneiroi/kumbukumbu/retrieval.ex` declares them: agathos-daimon, kumbukumbu, kumbukumbu/audience, kumbukumbu/edges, nisaba.

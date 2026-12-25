@@ -16,8 +16,8 @@ defmodule Oneiroi.Kumbukumbu.SealedTurnTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.ForwardWorker
   alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.Turn.ForwardWorker
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu

@@ -17,7 +17,7 @@ defmodule Oneiroi.Brain.ExecuteGoldenTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.ToolUse
+  alias Oneiroi.Brain.Tools.ToolUse
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Provider.Fake

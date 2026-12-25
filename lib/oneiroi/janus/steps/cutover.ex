@@ -12,7 +12,7 @@ defmodule Oneiroi.Janus.Steps.Cutover do
   alias Oneiroi.Janus.Events
   alias Oneiroi.Janus.Step
 
-  @cutover :"Elixir.Oneiroi.Janus.CutoverWorker"
+  @cutover :"Elixir.Oneiroi.Janus.Cutover.Worker"
 
   @impl true
   def step do

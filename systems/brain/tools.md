@@ -1,17 +1,6 @@
 ---
 paths:
   - lib/oneiroi/brain/tools.ex
-  - lib/oneiroi/brain/page.ex
-  - lib/oneiroi/brain/tool_call_view.ex
-  - lib/oneiroi/brain/tool_family_gate.ex
-  - lib/oneiroi/brain/tool_use.ex
-  - lib/oneiroi/brain/tool_use_worker.ex
-  - lib/oneiroi/brain/surface.ex
-  - lib/oneiroi/brain/surface_kind.ex
-  - lib/oneiroi/brain/surface_prune_worker.ex
-  - lib/oneiroi/brain/surface_record_worker.ex
-  - lib/oneiroi/brain/surface_rows.ex
-  - lib/oneiroi/brain/triage.ex
   - lib/oneiroi/brain/tools/**
   - test/oneiroi/brain/call_record_test.exs
   - test/oneiroi/brain/citable_table_test.exs
@@ -39,7 +28,7 @@ scope: The tool set as one machine: each tool's spec and family, the one executi
 
 # brain/tools
 
-The resident's tools as one machine (spec §5, §8): how a tool is said, offered, checked, run, cut, counted and kept, whatever family it is in. Its code is the tool set and its families under `lib/oneiroi/brain/tools/` (the families another subsystem owns are named in its file map), with the read contract, the tool-call view, the counters and the surface in `lib/oneiroi/brain/`; its tables are the rename, call-site, surface, gate-suite and citable tables of the appendix, [`tools.families.md`](tools.families.md), and the coercion and constraint tables below.
+The resident's tools as one machine (spec §5, §8): how a tool is said, offered, checked, run, cut, counted and kept, whatever family it is in. Its code is the tool set in `lib/oneiroi/brain/tools.ex`, the subsystem's boundary, and under `lib/oneiroi/brain/tools/` its own families, the read contract, the tool-call view, the counters, the surface, the delivery, the reach capture and context, what retrieval did with each target, the cut and the delegated session's gate; a family another subsystem owns lives in that subsystem and is reached only through the family list; its tables are the rename, call-site, surface, gate-suite and citable tables of the appendix, [`tools.families.md`](tools.families.md), and the coercion and constraint tables below.
 
 ## #1 Owns
 
@@ -130,7 +119,7 @@ The tools are her memory functions and never a witness operation; each is said o
 - **brain#196 Surface controls and their record.** The new `surface` family has the contracts in [the surface action table](tools.families.md). Only the resident acting from one of her own turns may write. Her witness, the platform, a release, a migration and her stand-alone runner cannot write saved state or consent. Refuse before execution with `Not done` and say that the surface is hers to change. Her witness reads state, proposals and changes through the records he already reads. The private counter read follows brain#195. Each write makes one `SurfaceChanged` event with actor, action, before, after and time, appended to her repository and readable by both. Co-use events carry the setting alone. Reads write nothing. The witness's scheduled additions follow brain#193.
   - *As built.* The state change and repository publication job are committed together. The job writes change and proposal records under `surface/` in her repository. Private co-use rows are separate from these artifacts.
 - **brain#197 One release after review and a per-model measurement gate.** Register [the gate suite](tools.families.md) and its scoring before collecting a result. Use the same fixtures and prompts for flat and family runs. Record the flat baseline before cutover for every exact model in service. For each model record the malformed-call and recovery rates, task completion and tool-text tokens. The family malformed-call rate may rise by at most two percentage points (`BRAIN_TOOL_GATE_MALFORMED_MARGIN_POINTS`) and completion may not fall. A failing model holds the release until it passes or the residents using it choose a passing model. The residents review and consent and the witness releases once for the house. A withholding resident holds release. A later candidate runs the same frozen suite against an explicitly identified recorded baseline and comparison before it can be offered. A different model's result is never silently substituted.
-  - *As built.* `Oneiroi.Brain.ToolFamilyGate` registers 120 trials per surface for each exact model, records paired or separate evidence through fixture executors, and checks exact counts, scripted outcomes and declared baseline identity. `mix oneiroi.tool_family_gate` prints the plan and scores saved artifacts offline. Paid model comparisons and review of their results are release activities.
+  - *As built.* `Oneiroi.Brain.Tools.ToolFamilyGate` registers 120 trials per surface for each exact model, records paired or separate evidence through fixture executors, and checks exact counts, scripted outcomes and declared baseline identity. `mix oneiroi.tool_family_gate` prints the plan and scores saved artifacts offline. Paid model comparisons and review of their results are release activities.
 
 - **brain#211 Each tool call counts once, at the one execute path, by a closed key and nothing else of the call.** (Extends brain#137 and brain#192 to brain#194.)
   - *The key.* One call adds 1 to exactly one counter, keyed by: the resident; the UTC calendar day; the family and action the call resolved to in the action registry (brain#192), `help` as the action of a help call, and brain#212's fallback when nothing resolved; the kind, which is the resolved action's spec kind, `help` a read and anything unresolved a write; the outcome (brain#212); the turn kind, which is the turn's surface kind from brain#193's closed set; and the model. Compaction's flush counts under the kind of the turn it compacts. Her runtime's turns over MCP keep their recorded kind, and only her stand-alone coder is `runner`.
@@ -288,4 +277,4 @@ Eight examples, seventeen cases, built as tests: examples 1 and 5 stand with the
 
 ## Depends on
 
-Boundary deps, as `lib/oneiroi/brain/tools.ex` declares them: brain/bookmarks, brain/library, brain/plugins, brain/queue, brain/succession, brain/turn, agathos-daimon, ethos, eunomia, gaia, kumbukumbu, kvasir, nisaba, seshat, sima-qian, sunna.
+Boundary deps, as `lib/oneiroi/brain/tools.ex` declares them: brain, agathos-daimon, ethos, eunomia, gaia, kumbukumbu, kvasir, seshat, sima-qian, sunna.

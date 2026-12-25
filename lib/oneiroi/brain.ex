@@ -48,46 +48,49 @@ defmodule Oneiroi.Brain do
     ],
     exports: [
       Error,
-      Session,
-      SurfaceKind,
+      Creation,
+      Live,
+      Progress,
       Turn,
       Tools,
-      Compaction,
-      Drafting,
-      FixtureRun,
-      DevSeed,
-      ToolFamilyGate
+      Turn.Session,
+      Turn.Compaction,
+      Turn.Drafting,
+      Turn.FixtureRun,
+      Turn.DevSeed,
+      Tools.SurfaceKind,
+      Tools.ToolFamilyGate
     ]
 
   alias Oneiroi.AgathosDaimon
-  alias Oneiroi.Brain.Adapter
-  alias Oneiroi.Brain.BackfillNotes
-  alias Oneiroi.Brain.Checkin
+  alias Oneiroi.Brain.Bookmarks.BackfillNotes
+  alias Oneiroi.Brain.Bookmarks.FreeTime
+  alias Oneiroi.Brain.Bookmarks.LabelPropagation
+  alias Oneiroi.Brain.Bookmarks.NightPasses
   alias Oneiroi.Brain.Creation
-  alias Oneiroi.Brain.Drafting
   alias Oneiroi.Brain.Error
-  alias Oneiroi.Brain.FreeTime
-  alias Oneiroi.Brain.HouseCopy
-  alias Oneiroi.Brain.HouseQueue
-  alias Oneiroi.Brain.LabelPropagation
+  alias Oneiroi.Brain.Library.Reactions
   alias Oneiroi.Brain.NeedsYou
-  alias Oneiroi.Brain.NightPasses
-  alias Oneiroi.Brain.PluginConsent
-  alias Oneiroi.Brain.Preview
+  alias Oneiroi.Brain.NeedsYou.Retry
+  alias Oneiroi.Brain.NeedsYou.WaitingOnHer
+  alias Oneiroi.Brain.Plugins.PluginConsent
   alias Oneiroi.Brain.Progress
-  alias Oneiroi.Brain.Pulls
-  alias Oneiroi.Brain.QueueDocs
-  alias Oneiroi.Brain.QueueHeads
-  alias Oneiroi.Brain.Reactions
-  alias Oneiroi.Brain.Retry
+  alias Oneiroi.Brain.Queue.HouseCopy
+  alias Oneiroi.Brain.Queue.HouseQueue
+  alias Oneiroi.Brain.Queue.Pulls
+  alias Oneiroi.Brain.Queue.QueueDocs
+  alias Oneiroi.Brain.Queue.QueueHeads
   alias Oneiroi.Brain.Runner.Service, as: RunnerService
-  alias Oneiroi.Brain.Session
-  alias Oneiroi.Brain.SuccessionWake
-  alias Oneiroi.Brain.ToolCallView
+  alias Oneiroi.Brain.Succession.SuccessionWake
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.ToolUse
+  alias Oneiroi.Brain.Tools.ToolCallView
+  alias Oneiroi.Brain.Tools.ToolUse
   alias Oneiroi.Brain.Turn
-  alias Oneiroi.Brain.WaitingOnHer
+  alias Oneiroi.Brain.Turn.Adapter
+  alias Oneiroi.Brain.Turn.Checkin
+  alias Oneiroi.Brain.Turn.Drafting
+  alias Oneiroi.Brain.Turn.Preview
+  alias Oneiroi.Brain.Turn.Session
   alias Oneiroi.Kumbukumbu
 
   # The code port (seshat#147): a code citation's file read through the
@@ -106,8 +109,8 @@ defmodule Oneiroi.Brain do
   def externals do
     [
       {:github_pulls,
-       adapter: Oneiroi.Brain.Pulls.GitHub,
-       fake: Oneiroi.Brain.Pulls.Fake,
+       adapter: Oneiroi.Brain.Queue.Pulls.GitHub,
+       fake: Oneiroi.Brain.Queue.Pulls.Fake,
        kill_switch: :brain_pulls_off,
        classification: :operational}
     ]
@@ -375,13 +378,13 @@ defmodule Oneiroi.Brain do
   def oban_queues,
     do: [
       {:brain_oracle, []},
-      {:brain_tool_use, cron: [{"0 0 * * *", Oneiroi.Brain.ToolUseWorker}]},
-      {:brain_surface, cron: [{"0 0 * * *", Oneiroi.Brain.SurfacePruneWorker}]},
+      {:brain_tool_use, cron: [{"0 0 * * *", Oneiroi.Brain.Tools.ToolUseWorker}]},
+      {:brain_surface, cron: [{"0 0 * * *", Oneiroi.Brain.Tools.SurfacePruneWorker}]},
       # A forward out of a sealed mail wake (kumbukumbu#98).
       {:brain_forward, []},
-      {:brain_needs_you, cron: [{"* * * * *", Oneiroi.Brain.NeedsYouPushWorker}]},
+      {:brain_needs_you, cron: [{"* * * * *", Oneiroi.Brain.NeedsYou.NeedsYouPushWorker}]},
       # A PR review settled by its merge on GitHub (sunna#118).
-      {:brain_merge_watch, cron: [{"* * * * *", Oneiroi.Brain.MergeWatchWorker}]},
+      {:brain_merge_watch, cron: [{"* * * * *", Oneiroi.Brain.Queue.MergeWatchWorker}]},
       # A task's pull request merged into staging once its gate holds
       # (sunna#182, brain#169), and the release pull request kept open
       # (brain#170): asked after decisions, and on the slow tick.
@@ -389,10 +392,10 @@ defmodule Oneiroi.Brain do
       # The merge pass (sunna#199, brain#175): one household at a time,
       # triggered, and its retries of an uncomputed mergeability.
       {:brain_merge_pass, []},
-      {:brain_auto_merge_tick, cron: [{"* * * * *", Oneiroi.Brain.AutoMergeTickWorker}]},
+      {:brain_auto_merge_tick, cron: [{"* * * * *", Oneiroi.Brain.Queue.AutoMergeTickWorker}]},
       # The record chunks (kumbukumbu#246), one resident's bounded pass at a time.
       {:brain_record_chunks,
-       concurrency: 1, cron: [{"*/10 * * * *", Oneiroi.Brain.RecordChunkWorker}]}
+       concurrency: 1, cron: [{"*/10 * * * *", Oneiroi.Brain.Plugins.RecordChunkWorker}]}
     ]
 
   @impl Oneiroi.Component
@@ -418,7 +421,7 @@ defmodule Oneiroi.Brain do
       # Where each running turn is (brain#119), receipts only.
       Oneiroi.Brain.Progress,
       # The button to Lily (gaia#20): each platform report a letter.
-      Oneiroi.Brain.Triage
+      Oneiroi.Brain.Tools.Triage
     ]
   end
 
@@ -880,7 +883,7 @@ defmodule Oneiroi.Brain do
   )
 
   @doc "An adapter's session prefix (spec §8, brain#42): the prompt, the identity files and the contract, by the function the turn's assembly opens with, in parts the runtime can take; records nothing."
-  @spec adapter_prefix(String.t(), Oneiroi.Brain.Adapter.opts()) ::
+  @spec adapter_prefix(String.t(), Oneiroi.Brain.Turn.Adapter.opts()) ::
           {:ok, map()} | {:error, term()}
   defexport(adapter_prefix(resident_id, opts), do: Adapter.prefix(resident_id, opts))
 
@@ -890,7 +893,7 @@ defmodule Oneiroi.Brain do
           String.t(),
           String.t(),
           Oneiroi.Actor.t(),
-          Oneiroi.Brain.Adapter.opts()
+          Oneiroi.Brain.Turn.Adapter.opts()
         ) ::
           {:ok, map()} | {:error, term()}
   defexport(adapter_turn(resident_id, session_key, text, actor, opts),
@@ -899,7 +902,7 @@ defmodule Oneiroi.Brain do
 
   @doc "Drafts an identity file from the witness's prompt under the drafting purpose; returned, not written."
   @spec draft(String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
-          {:ok, Oneiroi.Brain.Drafting.draft()} | {:error, term()}
+          {:ok, Oneiroi.Brain.Turn.Drafting.draft()} | {:error, term()}
   defexport(draft(resident_id, file, prompt, actor),
     do: Drafting.draft(resident_id, file, prompt, actor)
   )
@@ -932,8 +935,8 @@ defmodule Oneiroi.Brain do
   def cast_on_off(other), do: {:error, "is #{inspect(other)}, expected on or off"}
 
   @doc false
-  def cast_pulls_client("github"), do: {:ok, :"Elixir.Oneiroi.Brain.Pulls.GitHub"}
-  def cast_pulls_client("fake"), do: {:ok, :"Elixir.Oneiroi.Brain.Pulls.Fake"}
+  def cast_pulls_client("github"), do: {:ok, :"Elixir.Oneiroi.Brain.Queue.Pulls.GitHub"}
+  def cast_pulls_client("fake"), do: {:ok, :"Elixir.Oneiroi.Brain.Queue.Pulls.Fake"}
   # oneiroi:allow error_site: a config cast's contract is Oneiroi.Config's {:error, message}
   def cast_pulls_client(other), do: {:error, "is #{inspect(other)}, expected github or fake"}
 

@@ -9,7 +9,7 @@ defmodule Oneiroi.Brain.Turn.Notices do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.Plugin
+  alias Oneiroi.Brain.Plugins.Plugin
   alias Oneiroi.Gaia.Boots
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Money

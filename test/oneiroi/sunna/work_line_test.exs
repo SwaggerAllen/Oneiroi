@@ -19,8 +19,8 @@ defmodule Oneiroi.Sunna.WorkLineTest do
   alias Commanded.Serialization.JsonDecoder
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.NeedsYou.NeedsYouPushWorker
   alias Oneiroi.Brain.NeedsYou.WorkStopped
-  alias Oneiroi.Brain.NeedsYouPushWorker
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu

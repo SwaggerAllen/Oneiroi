@@ -12,8 +12,8 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.NeedsYou
+  alias Oneiroi.Brain.NeedsYou.WaitingOnHer
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.WaitingOnHer
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu

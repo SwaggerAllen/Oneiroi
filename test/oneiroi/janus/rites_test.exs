@@ -25,9 +25,9 @@ defmodule Oneiroi.Janus.RitesTest do
   alias Oneiroi.Janus
   alias Oneiroi.Janus.Commands
   alias Oneiroi.Janus.Rites
+  alias Oneiroi.Janus.Rites.TimerWorker
   alias Oneiroi.Janus.Router
   alias Oneiroi.Janus.Successions
-  alias Oneiroi.Janus.TimerWorker
   alias Oneiroi.Janus.WakeWorker
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.SimaQian
@@ -451,7 +451,7 @@ defmodule Oneiroi.Janus.RitesTest do
       Oneiroi.Repo.all(
         from(j in Oban.Job,
           where:
-            j.worker == "Oneiroi.Janus.TimerWorker" and j.args["resident_id"] == ^id and
+            j.worker == "Oneiroi.Janus.Rites.TimerWorker" and j.args["resident_id"] == ^id and
               j.args["kind"] == ^kind,
           order_by: j.id
         )
@@ -593,7 +593,7 @@ defmodule Oneiroi.Janus.RitesTest do
       Oneiroi.Repo.aggregate(
         from(j in Oban.Job,
           where:
-            j.worker == "Oneiroi.Janus.CutoverWorker" and j.args["resident_id"] == ^id and
+            j.worker == "Oneiroi.Janus.Cutover.Worker" and j.args["resident_id"] == ^id and
               j.state in ["available", "scheduled"]
         ),
         :count

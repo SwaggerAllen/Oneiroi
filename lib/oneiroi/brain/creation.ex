@@ -1,7 +1,7 @@
 defmodule Oneiroi.Brain.Creation do
   @moduledoc """
   The creation flow's two model calls beyond "Write it with me"
-  (`Oneiroi.Brain.Drafting`), both under the `drafting` purpose and both
+  (`Oneiroi.Brain.Turn.Drafting`), both under the `drafting` purpose and both
   from the gifts' own guidance (agathos-daimon#36):
 
   - **The generator** (agathos-daimon#39): one prompt from the witness,

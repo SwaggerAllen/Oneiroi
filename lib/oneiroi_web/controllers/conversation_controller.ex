@@ -3,11 +3,11 @@ defmodule OneiroiWeb.ConversationController do
 
   alias Oneiroi.AgathosDaimon.Error, as: ResidentError
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.SurfaceKind
   alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.Tools.SurfaceKind
   alias Oneiroi.Gaia.Principal
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Traversal.Readback
+  alias Oneiroi.Kumbukumbu.Readback
   alias OneiroiWeb.{ConversationJSON, Params, TraversalJSON}
   alias OpenApiSpex.{Reference, Schema}
 

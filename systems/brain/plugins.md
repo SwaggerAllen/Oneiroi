@@ -1,18 +1,7 @@
 ---
 paths:
-  - lib/oneiroi/brain/plugin.ex
-  - lib/oneiroi/brain/plugin_catalog.ex
-  - lib/oneiroi/brain/plugin_consent.ex
   - lib/oneiroi/brain/plugins.ex
-  - lib/oneiroi/brain/pieces.ex
-  - lib/oneiroi/brain/recall.ex
-  - lib/oneiroi/brain/recall_comparison.ex
-  - lib/oneiroi/brain/recall_inventory.ex
-  - lib/oneiroi/brain/private_recall.ex
-  - lib/oneiroi/brain/record_chunk_worker.ex
   - lib/oneiroi/brain/plugins/**
-  - lib/oneiroi/brain/tools/plugins.ex
-  - lib/oneiroi/brain/tools/contract.ex
   - test/oneiroi/brain/granular_labels_test.exs
   - test/oneiroi/brain/installable_plugin_test.exs
   - test/oneiroi/brain/paragraph_recall_test.exs
@@ -27,7 +16,7 @@ scope: The memory slots a turn's context is assembled from: each plugin and its 
 
 # brain/plugins
 
-The memory slots a turn's context is assembled from (brain#68): each slot a plugin, first-party or installed from the catalog, under contract consent. Its code is the plugin, the plugin list, the catalog and the consent in `lib/oneiroi/brain/`, the first-party slots under `lib/oneiroi/brain/plugins/`, the sections' pieces, and the recall that fills the whole-record sections, as the file map lists.
+The memory slots a turn's context is assembled from (brain#68): each slot a plugin, first-party or installed from the catalog, under contract consent. Its code is the plugin list in `lib/oneiroi/brain/plugins.ex`, the subsystem's boundary, and under `lib/oneiroi/brain/plugins/` the plugin, the catalog and the consent, the first-party slots, the plugins and contract families, the sections' pieces, and the recall that fills the whole-record sections, as the file map lists.
 
 ## #1 Owns
 
@@ -73,4 +62,4 @@ Which slots a turn carries and in what order: the state, the contract and its ne
 
 ## Depends on
 
-Boundary deps, as `lib/oneiroi/brain/plugins.ex` declares them: brain/bookmarks, brain/library, brain/tools, agathos-daimon, ethos, eunomia, glitnir, huginn-muninn, kumbukumbu, nisaba, seshat, sunna.
+Boundary deps, as `lib/oneiroi/brain/plugins.ex` declares them: brain, brain/bookmarks, brain/library, brain/tools, agathos-daimon, ethos, eunomia, glitnir, huginn-muninn, kumbukumbu, nisaba, seshat, sunna.

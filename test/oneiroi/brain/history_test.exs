@@ -2,7 +2,7 @@ defmodule Oneiroi.Brain.HistoryTest do
   @moduledoc "Stored rows as a model reads them again: a tool row is a call and its answer, or words."
   use ExUnit.Case, async: true
 
-  alias Oneiroi.Brain.History
+  alias Oneiroi.Brain.Turn.History
 
   test "a tool row splits at its first `) -> `, and its output keeps whatever follows" do
     rows = [%{role: "tool", content: ~s|t({"a":1}) -> x) -> y\nz|}]

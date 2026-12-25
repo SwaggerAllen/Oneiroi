@@ -19,8 +19,8 @@ defmodule Oneiroi.Kumbukumbu.PassageNearestTest do
   alias Oneiroi.{Actor, Config, Fixtures, Kumbukumbu, Repo, Scope, SimaQian}
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.Nearest
-  alias Oneiroi.Brain.Recall
-  alias Oneiroi.Kumbukumbu.CommonRecall
+  alias Oneiroi.Brain.Plugins.Recall
+  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
   alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Kumbukumbu.Store.{Message, Passage, Session}
 

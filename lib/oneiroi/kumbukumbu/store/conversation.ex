@@ -48,6 +48,10 @@ defmodule Oneiroi.Kumbukumbu.Store.Session do
   end
 
   @type t :: %__MODULE__{}
+
+  @doc "When a session was last spoken in: its open turn's start, else its last captured turn, else its opening."
+  @spec last_at(t()) :: DateTime.t()
+  def last_at(s), do: s.open_turn_at || s.last_turn_at || s.opened_at
 end
 
 defmodule Oneiroi.Kumbukumbu.Store.Message do

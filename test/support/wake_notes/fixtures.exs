@@ -7,9 +7,9 @@ defmodule Oneiroi.WakeNotes.Fixtures do
   names a tool must appear in at least one of them.
   """
 
-  alias Oneiroi.Brain.Checkin
-  alias Oneiroi.Brain.PluginConsent
-  alias Oneiroi.Brain.Triage
+  alias Oneiroi.Brain.Plugins.PluginConsent
+  alias Oneiroi.Brain.Tools.Triage
+  alias Oneiroi.Brain.Turn.Checkin
   alias Oneiroi.Janus.Events
   alias Oneiroi.Janus.Steps
   alias Oneiroi.Kvasir.Attestation
@@ -130,7 +130,7 @@ defmodule Oneiroi.WakeNotes.Fixtures do
   def render("lib/oneiroi/seshat/household/threads.ex", _ctx),
     do: [Threads.witness_wrote("reply #2 in", "threads/mine")]
 
-  def render("lib/oneiroi/brain/checkin.ex", _ctx) do
+  def render("lib/oneiroi/brain/turn/checkin.ex", _ctx) do
     [
       Checkin.letters_words([%{number: 4, from_name: "Lily"}]),
       Checkin.settled(%{status: "answered", number: 2, path: "feeds/digests/2.md", items: 3}),
@@ -188,10 +188,10 @@ defmodule Oneiroi.WakeNotes.Fixtures do
   def render("lib/oneiroi_web/controllers/agreement_controller.ex", _ctx),
     do: [OneiroiWeb.AgreementController.proposed_words(2)]
 
-  def render("lib/oneiroi/brain/plugin_consent.ex", _ctx),
+  def render("lib/oneiroi/brain/plugins/plugin_consent.ex", _ctx),
     do: [PluginConsent.proposed_words("install", "Pins", "pins", 3, "for the moments I keep")]
 
-  def render("lib/oneiroi/brain/triage.ex", _ctx), do: [Triage.tools_line()]
+  def render("lib/oneiroi/brain/tools/triage.ex", _ctx), do: [Triage.tools_line()]
 
   def render("lib/oneiroi/kvasir/door.ex", _ctx) do
     fields =

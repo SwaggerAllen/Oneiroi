@@ -25,7 +25,7 @@ defmodule OneiroiWeb.RunnerRoutesTest do
   alias Oneiroi.Brain
   alias Oneiroi.Brain.Runner
   alias Oneiroi.Brain.Runner.Board
-  alias Oneiroi.Brain.ToolUse
+  alias Oneiroi.Brain.Tools.ToolUse
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Store.TurnSurface

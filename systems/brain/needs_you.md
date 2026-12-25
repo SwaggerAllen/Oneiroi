@@ -2,9 +2,6 @@
 paths:
   - lib/oneiroi/brain/needs_you.ex
   - lib/oneiroi/brain/needs_you/**
-  - lib/oneiroi/brain/needs_you_push_worker.ex
-  - lib/oneiroi/brain/waiting_on_her.ex
-  - lib/oneiroi/brain/retry.ex
   - test/oneiroi/brain/needs_you_failures_test.exs
   - test/oneiroi/brain/needs_you_push_test.exs
   - test/oneiroi/brain/needs_you_test.exs
@@ -17,7 +14,7 @@ scope: What waits on a member: the witness's needs-you list and its sources, the
 
 # brain/needs_you
 
-What waits on a member (spec §5): the witness's `needs_you` list across the systems, the bell that shows it both ways, and the push when something first waits on him. Its code is the list and its sources under `lib/oneiroi/brain/needs_you/`, the push worker, what waits on her and the failed turn's retry in `lib/oneiroi/brain/`, and the needs-you controller, as the file map lists.
+What waits on a member (spec §5): the witness's `needs_you` list across the systems, the bell that shows it both ways, and the push when something first waits on him. Its code is the list, its sources, the push worker, what waits on her and the failed turn's retry in `lib/oneiroi/brain/needs_you.ex`, the subsystem's boundary, and `lib/oneiroi/brain/needs_you/`, and the needs-you controller, as the file map lists.
 
 ## #1 Owns
 
@@ -52,4 +49,4 @@ One read of everything waiting on the witness, from registered sources in one sh
 
 ## Depends on
 
-Boundary deps, as `lib/oneiroi/brain/needs_you.ex` declares them: brain/bookmarks, brain/runner, brain/tools, brain/turn, agathos-daimon, gaia, janus, kumbukumbu, seshat, sunna, truss, xenia.
+Boundary deps, as `lib/oneiroi/brain/needs_you.ex` declares them: brain, brain/bookmarks, brain/runner, brain/tools, agathos-daimon, gaia, janus, kumbukumbu, seshat, sunna, truss, xenia.

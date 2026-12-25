@@ -19,12 +19,12 @@ defmodule Oneiroi.Janus.Steps.Judging do
   alias Oneiroi.Config
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Events
-  alias Oneiroi.Janus.Judges
-  alias Oneiroi.Janus.Readers
+  alias Oneiroi.Janus.Screening.Judges
   alias Oneiroi.Janus.Step
   alias Oneiroi.Janus.Step.Bell
   alias Oneiroi.Janus.Step.Wake
   alias Oneiroi.Janus.Store
+  alias Oneiroi.Janus.Workspace.Readers
   alias Oneiroi.Scope
 
   @impl true

@@ -12,7 +12,7 @@ defmodule Oneiroi.Sunna.FreeTimeContinueTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.FreeTime
+  alias Oneiroi.Brain.Bookmarks.FreeTime
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu

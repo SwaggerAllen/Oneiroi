@@ -8,7 +8,7 @@ defmodule Oneiroi.Seshat.Household.Units do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu.Audience
-  alias Oneiroi.Kumbukumbu.HousePolicy
+  alias Oneiroi.Kumbukumbu.Audience.HousePolicy
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.Files

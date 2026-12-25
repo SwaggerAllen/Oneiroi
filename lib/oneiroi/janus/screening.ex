@@ -22,12 +22,21 @@ defmodule Oneiroi.Janus.Screening do
     closes and the judgments are locked.
   """
 
+  use Boundary,
+    deps: [
+      Oneiroi.Janus,
+      Oneiroi.Janus.Preparation,
+      Oneiroi.AgathosDaimon,
+      Oneiroi.Kumbukumbu
+    ],
+    exports: [Judges, ToolUse, ToolUseWorker, Units, Worker]
+
   alias Oneiroi.Janus.Commands
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Events
   alias Oneiroi.Janus.Preparation
 
-  import Oneiroi.Janus.Stamp, only: [stamped: 3]
+  import Oneiroi.Janus.Preparation.Stamp, only: [stamped: 3]
 
   # NON-ANSWER (janus#116): the honest out when no other category
   # applies to an answer, argued as the interpretations are.

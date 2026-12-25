@@ -58,14 +58,14 @@ defmodule Oneiroi.WakeNotes.Inventory do
       forwards("lib/oneiroi/brain.ex", "succession_wake/4", @plumbing),
 
       # oneiroi/brain/checkin.ex
-      note("lib/oneiroi/brain/checkin.ex", "letters_words/1"),
-      note("lib/oneiroi/brain/checkin.ex", "settled/1"),
-      note("lib/oneiroi/brain/checkin.ex", "ask_again/0"),
+      note("lib/oneiroi/brain/turn/checkin.ex", "letters_words/1"),
+      note("lib/oneiroi/brain/turn/checkin.ex", "settled/1"),
+      note("lib/oneiroi/brain/turn/checkin.ex", "ask_again/0"),
 
       # oneiroi/brain/dev_seed.ex
-      forwards("lib/oneiroi/brain/dev_seed.ex", "seed/1", @carries),
+      forwards("lib/oneiroi/brain/turn/dev_seed.ex", "seed/1", @carries),
       other(
-        "lib/oneiroi/brain/dev_seed.ex",
+        "lib/oneiroi/brain/turn/dev_seed.ex",
         "household/3",
         "the dev seed's scripted tool calls, never shown to a resident"
       ),
@@ -79,42 +79,42 @@ defmodule Oneiroi.WakeNotes.Inventory do
 
       # oneiroi/brain/fixture_run.ex
       other(
-        "lib/oneiroi/brain/fixture_run.ex",
+        "lib/oneiroi/brain/turn/fixture_run.ex",
         "@script",
         "a fixture run's scripted messages, never a wake note"
       ),
 
       # oneiroi/brain/forward_worker.ex
-      forwards("lib/oneiroi/brain/forward_worker.ex", "run/1", @plumbing),
+      forwards("lib/oneiroi/brain/turn/forward_worker.ex", "run/1", @plumbing),
 
       # oneiroi/brain/free_time.ex
       other(
-        "lib/oneiroi/brain/free_time.ex",
+        "lib/oneiroi/brain/bookmarks/free_time.ex",
         "classify/1",
         "a recorded tool name matched as a key"
       ),
 
       # oneiroi/brain/house_queue.ex
-      other("lib/oneiroi/brain/house_queue.ex", "attached/5", "a queue tool answer (#251)"),
+      other("lib/oneiroi/brain/queue/house_queue.ex", "attached/5", "a queue tool answer (#251)"),
 
       # oneiroi/brain/label_propagation.ex
       other(
-        "lib/oneiroi/brain/label_propagation.ex",
+        "lib/oneiroi/brain/bookmarks/label_propagation.ex",
         "file/1",
         "a recorded tool name matched as a key"
       ),
       other(
-        "lib/oneiroi/brain/label_propagation.ex",
+        "lib/oneiroi/brain/bookmarks/label_propagation.ex",
         "journal/1",
         "a recorded tool name matched as a key"
       ),
       other(
-        "lib/oneiroi/brain/label_propagation.ex",
+        "lib/oneiroi/brain/bookmarks/label_propagation.ex",
         "letter/1",
         "a recorded tool name matched as a key"
       ),
       other(
-        "lib/oneiroi/brain/label_propagation.ex",
+        "lib/oneiroi/brain/bookmarks/label_propagation.ex",
         "self_letter/1",
         "a recorded tool name matched as a key"
       ),
@@ -128,15 +128,15 @@ defmodule Oneiroi.WakeNotes.Inventory do
 
       # oneiroi/brain/oracle.ex
       other(
-        "lib/oneiroi/brain/oracle.ex",
+        "lib/oneiroi/brain/turn/oracle.ex",
         "pointed/3",
         "the oracle's reading of a long reference, in its own context; already in the current form"
       ),
-      forwards("lib/oneiroi/brain/oracle.ex", "tell/4", @carries),
+      forwards("lib/oneiroi/brain/turn/oracle.ex", "tell/4", @carries),
 
       # oneiroi/brain/plugin_consent.ex
-      note("lib/oneiroi/brain/plugin_consent.ex", "proposed_words/5"),
-      forwards("lib/oneiroi/brain/plugin_consent.ex", "tell/3", @carries),
+      note("lib/oneiroi/brain/plugins/plugin_consent.ex", "proposed_words/5"),
+      forwards("lib/oneiroi/brain/plugins/plugin_consent.ex", "tell/3", @carries),
 
       # oneiroi/brain/plugins.ex
       other("lib/oneiroi/brain/plugins.ex", "@carried", "plugin keys, not words"),
@@ -189,85 +189,97 @@ defmodule Oneiroi.WakeNotes.Inventory do
       ),
 
       # oneiroi/brain/pulls.ex
-      other("lib/oneiroi/brain/pulls.ex", "meta_page/3", "a pull request read answer (#251)"),
-      other("lib/oneiroi/brain/pulls.ex", "meta_text/4", "a pull request read answer (#251)"),
-      other("lib/oneiroi/brain/pulls.ex", "diff_text/6", "a pull request read answer (#251)"),
-      other("lib/oneiroi/brain/pulls.ex", "page/7", "a pull request read answer (#251)"),
+      other(
+        "lib/oneiroi/brain/queue/pulls.ex",
+        "meta_page/3",
+        "a pull request read answer (#251)"
+      ),
+      other(
+        "lib/oneiroi/brain/queue/pulls.ex",
+        "meta_text/4",
+        "a pull request read answer (#251)"
+      ),
+      other(
+        "lib/oneiroi/brain/queue/pulls.ex",
+        "diff_text/6",
+        "a pull request read answer (#251)"
+      ),
+      other("lib/oneiroi/brain/queue/pulls.ex", "page/7", "a pull request read answer (#251)"),
 
       # oneiroi/brain/reach_capture.ex
       other(
-        "lib/oneiroi/brain/reach_capture.ex",
+        "lib/oneiroi/brain/tools/reach_capture.ex",
         "@tools",
         "recorded tool names matched as keys"
       ),
       other(
-        "lib/oneiroi/brain/reach_capture.ex",
+        "lib/oneiroi/brain/tools/reach_capture.ex",
         "capture/2",
         "a recorded tool name matched as a key"
       ),
       other(
-        "lib/oneiroi/brain/reach_capture.ex",
+        "lib/oneiroi/brain/tools/reach_capture.ex",
         "delivered/2",
         "recorded tool names matched as keys"
       ),
 
       # oneiroi/brain/session.ex
-      forwards("lib/oneiroi/brain/session.ex", "wake/5", @plumbing),
+      forwards("lib/oneiroi/brain/turn/session.ex", "wake/5", @plumbing),
 
       # oneiroi/brain/sessions.ex
-      other("lib/oneiroi/brain/sessions.ex", "@default_writes", @boundary),
-      other("lib/oneiroi/brain/sessions.ex", "@own_record", @boundary),
-      other("lib/oneiroi/brain/sessions.ex", "@own_task_writes", @boundary),
-      other("lib/oneiroi/brain/sessions.ex", "@never", @boundary),
-      other("lib/oneiroi/brain/sessions.ex", "scope_check/3", @boundary),
-      other("lib/oneiroi/brain/sessions.ex", "target/2", @boundary),
-      other("lib/oneiroi/brain/sessions.ex", "target_kind/2", @boundary),
-      other("lib/oneiroi/brain/sessions.ex", "written/6", @boundary),
-      other("lib/oneiroi/brain/sessions.ex", "own_task?/3", @boundary),
-      other("lib/oneiroi/brain/sessions.ex", "letter/4", @boundary),
+      other("lib/oneiroi/brain/tools/sessions.ex", "@default_writes", @boundary),
+      other("lib/oneiroi/brain/tools/sessions.ex", "@own_record", @boundary),
+      other("lib/oneiroi/brain/tools/sessions.ex", "@own_task_writes", @boundary),
+      other("lib/oneiroi/brain/tools/sessions.ex", "@never", @boundary),
+      other("lib/oneiroi/brain/tools/sessions.ex", "scope_check/3", @boundary),
+      other("lib/oneiroi/brain/tools/sessions.ex", "target/2", @boundary),
+      other("lib/oneiroi/brain/tools/sessions.ex", "target_kind/2", @boundary),
+      other("lib/oneiroi/brain/tools/sessions.ex", "written/6", @boundary),
+      other("lib/oneiroi/brain/tools/sessions.ex", "own_task?/3", @boundary),
+      other("lib/oneiroi/brain/tools/sessions.ex", "letter/4", @boundary),
 
       # oneiroi/brain/succession_tools.ex
-      forwards("lib/oneiroi/brain/succession_tools.ex", "progress_text/1", @carries),
+      forwards("lib/oneiroi/brain/succession/succession_tools.ex", "progress_text/1", @carries),
 
       # oneiroi/brain/succession_wake.ex
-      forwards("lib/oneiroi/brain/succession_wake.ex", "wake/4", @plumbing),
-      forwards("lib/oneiroi/brain/succession_wake.ex", "admitted/4", @plumbing),
+      forwards("lib/oneiroi/brain/succession/succession_wake.ex", "wake/4", @plumbing),
+      forwards("lib/oneiroi/brain/succession/succession_wake.ex", "admitted/4", @plumbing),
 
       # oneiroi/brain/tool_call_view.ex
       other(
-        "lib/oneiroi/brain/tool_call_view.ex",
+        "lib/oneiroi/brain/tools/tool_call_view.ex",
         "key_verdict/3",
         "the raw call view's words, read by her witness and by her own transcript read of a call, never a wake note"
       ),
 
       # oneiroi/brain/tool_family_gate.ex
       other(
-        "lib/oneiroi/brain/tool_family_gate.ex",
+        "lib/oneiroi/brain/tools/tool_family_gate.ex",
         "@cases",
         "the family gate's probe calls, run by the gate, never shown"
       ),
       other(
-        "lib/oneiroi/brain/tool_family_gate.ex",
+        "lib/oneiroi/brain/tools/tool_family_gate.ex",
         "@families_only_probes",
         "the family gate's probe calls, run by the gate, never shown"
       ),
       other(
-        "lib/oneiroi/brain/tool_family_gate.ex",
+        "lib/oneiroi/brain/tools/tool_family_gate.ex",
         "@probes",
         "the family gate's probe calls, run by the gate, never shown"
       ),
 
       # oneiroi/brain/tools/domains.ex
-      forwards("lib/oneiroi/brain/tools/domains.ex", "redo_wake/3", @carries),
+      forwards("lib/oneiroi/brain/bookmarks/domains.ex", "redo_wake/3", @carries),
 
       # oneiroi/brain/tools/letters.ex
-      forwards("lib/oneiroi/brain/tools/letters.ex", "own_letter/2", @carries),
-      forwards("lib/oneiroi/brain/tools/letters.ex", "stepless_letter/2", @carries),
-      forwards("lib/oneiroi/brain/tools/letters.ex", "stepped_letter/2", @carries),
+      forwards("lib/oneiroi/brain/library/letters.ex", "own_letter/2", @carries),
+      forwards("lib/oneiroi/brain/library/letters.ex", "stepless_letter/2", @carries),
+      forwards("lib/oneiroi/brain/library/letters.ex", "stepped_letter/2", @carries),
 
       # oneiroi/brain/triage.ex
-      forwards("lib/oneiroi/brain/triage.ex", "handle/2", @carries),
-      note("lib/oneiroi/brain/triage.ex", "tools_line/0"),
+      forwards("lib/oneiroi/brain/tools/triage.ex", "handle/2", @carries),
+      note("lib/oneiroi/brain/tools/triage.ex", "tools_line/0"),
 
       # oneiroi/brain/turn/loop.ex
       other(
@@ -277,16 +289,28 @@ defmodule Oneiroi.WakeNotes.Inventory do
       ),
 
       # oneiroi/brain/uses.ex
-      other("lib/oneiroi/brain/uses.ex", "from_call/4", "recorded tool names matched as keys"),
+      other(
+        "lib/oneiroi/brain/tools/uses.ex",
+        "from_call/4",
+        "recorded tool names matched as keys"
+      ),
 
       # oneiroi/brain/waiting_on_her.ex
-      other("lib/oneiroi/brain/waiting_on_her.ex", "@kinds", "waiting entry kinds, not words"),
       other(
-        "lib/oneiroi/brain/waiting_on_her.ex",
+        "lib/oneiroi/brain/needs_you/waiting_on_her.ex",
+        "@kinds",
+        "waiting entry kinds, not words"
+      ),
+      other(
+        "lib/oneiroi/brain/needs_you/waiting_on_her.ex",
         "@answers",
         "the proposals line of her turn's context, not a wake note"
       ),
-      other("lib/oneiroi/brain/waiting_on_her.ex", "soul_edits/1", "an entry kind, not words"),
+      other(
+        "lib/oneiroi/brain/needs_you/waiting_on_her.ex",
+        "soul_edits/1",
+        "an entry kind, not words"
+      ),
 
       # oneiroi/ethos/commitments.ex
       other(
@@ -499,42 +523,46 @@ defmodule Oneiroi.WakeNotes.Inventory do
 
       # oneiroi/kumbukumbu/index.ex
       other(
-        "lib/oneiroi/kumbukumbu/index.ex",
+        "lib/oneiroi/kumbukumbu/retrieval/index.ex",
         "footer/2",
         "the memory index of her turn's context, not a wake note; already in the current form"
       ),
       other(
-        "lib/oneiroi/kumbukumbu/index.ex",
+        "lib/oneiroi/kumbukumbu/retrieval/index.ex",
         "pins_line/1",
         "the memory index of her turn's context, not a wake note; already in the current form"
       ),
 
       # oneiroi/kumbukumbu/memories.ex
       other(
-        "lib/oneiroi/kumbukumbu/memories.ex",
+        "lib/oneiroi/kumbukumbu/memory/memories.ex",
         "with_doors/2",
         "the memory index of her turn's context, not a wake note; already in the current form"
       ),
       other(
-        "lib/oneiroi/kumbukumbu/memories.ex",
+        "lib/oneiroi/kumbukumbu/memory/memories.ex",
         "index_footer/1",
         "the memory index of her turn's context, not a wake note; already in the current form"
       ),
-      forwards("lib/oneiroi/kumbukumbu/memories.ex", "send_letter/4", @plumbing),
-      forwards("lib/oneiroi/kumbukumbu/memories.ex", "letter_to_session/4", @plumbing),
-      forwards("lib/oneiroi/kumbukumbu/memories.ex", "letter_to_session/5", @plumbing),
-      other("lib/oneiroi/kumbukumbu/memories.ex", "sender/3", "an actor's name, not words"),
+      forwards("lib/oneiroi/kumbukumbu/memory/memories.ex", "send_letter/4", @plumbing),
+      forwards("lib/oneiroi/kumbukumbu/memory/memories.ex", "letter_to_session/4", @plumbing),
+      forwards("lib/oneiroi/kumbukumbu/memory/memories.ex", "letter_to_session/5", @plumbing),
+      other(
+        "lib/oneiroi/kumbukumbu/memory/memories.ex",
+        "sender/3",
+        "an actor's name, not words"
+      ),
 
       # oneiroi/kumbukumbu/projectors/conversations.ex
       other(
-        "lib/oneiroi/kumbukumbu/projectors/conversations.ex",
+        "lib/oneiroi/kumbukumbu/conversations/projectors/conversations.ex",
         "retrieval_stage/1",
         "recorded tool names matched as keys"
       ),
 
       # oneiroi/kumbukumbu/reach_classifier.ex
       other(
-        "lib/oneiroi/kumbukumbu/reach_classifier.ex",
+        "lib/oneiroi/kumbukumbu/retrieval/reach_classifier.ex",
         "@shape",
         "recorded tool names matched as keys"
       ),
@@ -935,38 +963,38 @@ defmodule Oneiroi.WakeNotes.Inventory do
       ),
 
       # the tool files, whole
-      whole_file("lib/oneiroi/brain/queue_tools.ex"),
-      whole_file("lib/oneiroi/brain/succession_tools.ex"),
+      whole_file("lib/oneiroi/brain/queue/queue_tools.ex"),
+      whole_file("lib/oneiroi/brain/succession/succession_tools.ex"),
       whole_file("lib/oneiroi/brain/tools.ex"),
       whole_file("lib/oneiroi/brain/tools/action.ex"),
-      whole_file("lib/oneiroi/brain/tools/bookmarks.ex"),
+      whole_file("lib/oneiroi/brain/bookmarks/bookmarks.ex"),
       whole_file("lib/oneiroi/brain/tools/citable.ex"),
-      whole_file("lib/oneiroi/brain/tools/contract.ex"),
-      whole_file("lib/oneiroi/brain/tools/conversations.ex"),
+      whole_file("lib/oneiroi/brain/plugins/contract.ex"),
+      whole_file("lib/oneiroi/brain/bookmarks/conversations.ex"),
       whole_file("lib/oneiroi/brain/tools/copies.ex"),
-      whole_file("lib/oneiroi/brain/tools/correspondence.ex"),
+      whole_file("lib/oneiroi/brain/library/correspondence.ex"),
       whole_file("lib/oneiroi/brain/tools/custody.ex"),
-      whole_file("lib/oneiroi/brain/tools/documents.ex"),
-      whole_file("lib/oneiroi/brain/tools/domains.ex"),
+      whole_file("lib/oneiroi/brain/library/documents.ex"),
+      whole_file("lib/oneiroi/brain/bookmarks/domains.ex"),
       whole_file("lib/oneiroi/brain/tools/family.ex"),
-      whole_file("lib/oneiroi/brain/tools/household.ex"),
-      whole_file("lib/oneiroi/brain/tools/judgement.ex"),
-      whole_file("lib/oneiroi/brain/tools/letters.ex"),
-      whole_file("lib/oneiroi/brain/tools/library.ex"),
-      whole_file("lib/oneiroi/brain/tools/memory_reports.ex"),
-      whole_file("lib/oneiroi/brain/tools/nouns.ex"),
-      whole_file("lib/oneiroi/brain/tools/oracle.ex"),
+      whole_file("lib/oneiroi/brain/library/household.ex"),
+      whole_file("lib/oneiroi/brain/bookmarks/judgement.ex"),
+      whole_file("lib/oneiroi/brain/library/letters.ex"),
+      whole_file("lib/oneiroi/brain/library/library.ex"),
+      whole_file("lib/oneiroi/brain/bookmarks/memory_reports.ex"),
+      whole_file("lib/oneiroi/brain/bookmarks/nouns.ex"),
+      whole_file("lib/oneiroi/brain/turn/oracle_tools.ex"),
       whole_file("lib/oneiroi/brain/tools/platform.ex"),
-      whole_file("lib/oneiroi/brain/tools/plugins.ex"),
-      whole_file("lib/oneiroi/brain/tools/practice.ex"),
-      whole_file("lib/oneiroi/brain/tools/reader.ex"),
-      whole_file("lib/oneiroi/brain/tools/schedule.ex"),
-      whole_file("lib/oneiroi/brain/tools/sessions.ex"),
-      whole_file("lib/oneiroi/brain/tools/seeds.ex"),
+      whole_file("lib/oneiroi/brain/plugins/plugins.ex"),
+      whole_file("lib/oneiroi/brain/bookmarks/practice.ex"),
+      whole_file("lib/oneiroi/brain/library/reader.ex"),
+      whole_file("lib/oneiroi/brain/bookmarks/schedule.ex"),
+      whole_file("lib/oneiroi/brain/queue/sessions.ex"),
+      whole_file("lib/oneiroi/brain/bookmarks/seeds.ex"),
       whole_file("lib/oneiroi/brain/tools/soul.ex"),
-      whole_file("lib/oneiroi/brain/tools/source.ex"),
+      whole_file("lib/oneiroi/brain/library/source.ex"),
       whole_file("lib/oneiroi/brain/tools/structure.ex"),
-      whole_file("lib/oneiroi/brain/tools/traversal.ex")
+      whole_file("lib/oneiroi/brain/bookmarks/traversal.ex")
     ]
   end
 
@@ -982,8 +1010,30 @@ defmodule Oneiroi.WakeNotes.Inventory do
     do: [
       "lib/oneiroi/brain/tools/",
       "lib/oneiroi/brain/tools.ex",
-      "lib/oneiroi/brain/succession_tools.ex",
-      "lib/oneiroi/brain/queue_tools.ex"
+      "lib/oneiroi/brain/succession/succession_tools.ex",
+      "lib/oneiroi/brain/queue/queue_tools.ex",
+      # The families that live in their own subsystems (brain#136).
+      "lib/oneiroi/brain/bookmarks/bookmarks.ex",
+      "lib/oneiroi/brain/bookmarks/conversations.ex",
+      "lib/oneiroi/brain/bookmarks/domains.ex",
+      "lib/oneiroi/brain/bookmarks/judgement.ex",
+      "lib/oneiroi/brain/bookmarks/memory_reports.ex",
+      "lib/oneiroi/brain/bookmarks/nouns.ex",
+      "lib/oneiroi/brain/bookmarks/practice.ex",
+      "lib/oneiroi/brain/bookmarks/schedule.ex",
+      "lib/oneiroi/brain/bookmarks/seeds.ex",
+      "lib/oneiroi/brain/bookmarks/traversal.ex",
+      "lib/oneiroi/brain/library/correspondence.ex",
+      "lib/oneiroi/brain/library/documents.ex",
+      "lib/oneiroi/brain/library/household.ex",
+      "lib/oneiroi/brain/library/letters.ex",
+      "lib/oneiroi/brain/library/library.ex",
+      "lib/oneiroi/brain/library/reader.ex",
+      "lib/oneiroi/brain/library/source.ex",
+      "lib/oneiroi/brain/plugins/contract.ex",
+      "lib/oneiroi/brain/plugins/plugins.ex",
+      "lib/oneiroi/brain/queue/sessions.ex",
+      "lib/oneiroi/brain/turn/oracle_tools.ex"
     ]
 
   defp note(file, unit), do: %{file: file, unit: unit, kind: :note, reason: nil}

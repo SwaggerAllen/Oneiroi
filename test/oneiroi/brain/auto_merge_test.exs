@@ -17,10 +17,10 @@ defmodule Oneiroi.Brain.AutoMergeTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.Brain
-  alias Oneiroi.Brain.AutoMerge
-  alias Oneiroi.Brain.AutoMergeTickWorker
-  alias Oneiroi.Brain.AutoMergeWorker
-  alias Oneiroi.Brain.Pulls.Fake, as: Pulls
+  alias Oneiroi.Brain.Queue.AutoMerge
+  alias Oneiroi.Brain.Queue.AutoMergeTickWorker
+  alias Oneiroi.Brain.Queue.AutoMergeWorker
+  alias Oneiroi.Brain.Queue.Pulls.Fake, as: Pulls
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu

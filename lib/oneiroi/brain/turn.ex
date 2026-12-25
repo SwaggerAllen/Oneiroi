@@ -32,6 +32,36 @@ defmodule Oneiroi.Brain.Turn do
   context, broadcasts nothing, compacts nothing and carries no notice,
   and every call it makes, embeddings included, bills under `regression`.
   """
+  use Boundary,
+    deps: [
+      Oneiroi.Brain,
+      Oneiroi.Brain.Bookmarks,
+      Oneiroi.Brain.Library,
+      Oneiroi.Brain.NeedsYou,
+      Oneiroi.Brain.Plugins,
+      Oneiroi.Brain.Runner,
+      Oneiroi.Brain.Tools,
+      Oneiroi.AgathosDaimon,
+      Oneiroi.Eunomia,
+      Oneiroi.Gaia,
+      Oneiroi.HuginnMuninn,
+      Oneiroi.Kumbukumbu,
+      Oneiroi.Nisaba,
+      Oneiroi.Seshat,
+      Oneiroi.Sunna
+    ],
+    exports: [
+      Adapter,
+      Checkin,
+      Compaction,
+      DevSeed,
+      Drafting,
+      FixtureRun,
+      ForwardWorker,
+      OracleWorker,
+      Preview,
+      Session
+    ]
 
   # The rows that fingerprint a turn's input rather than name something
   # it drew on (kumbukumbu#120): never counted as drawn on.
@@ -39,21 +69,23 @@ defmodule Oneiroi.Brain.Turn do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.Compaction
   alias Oneiroi.Brain.Error
-  alias Oneiroi.Brain.Plugin
+  alias Oneiroi.Brain.Library.Reactions
+  alias Oneiroi.Brain.Live
+  alias Oneiroi.Brain.NeedsYou.WaitingOnHer
   alias Oneiroi.Brain.Plugins
-  alias Oneiroi.Brain.Reactions
+  alias Oneiroi.Brain.Plugins.Plugin
   alias Oneiroi.Brain.Runner
-  alias Oneiroi.Brain.Surface
-  alias Oneiroi.Brain.SurfaceKind
   alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.Tools.Surface
+  alias Oneiroi.Brain.Tools.SurfaceKind
   alias Oneiroi.Brain.Turn.Assembly
+  alias Oneiroi.Brain.Turn.CallRecords
   alias Oneiroi.Brain.Turn.Capture
-  alias Oneiroi.Brain.Turn.Live
+  alias Oneiroi.Brain.Turn.Compaction
   alias Oneiroi.Brain.Turn.Loop
   alias Oneiroi.Brain.Turn.Notices
-  alias Oneiroi.Brain.WaitingOnHer
+  alias Oneiroi.Brain.Turn.Presentations
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat.NounBook
@@ -326,10 +358,16 @@ defmodule Oneiroi.Brain.Turn do
         entry = Map.merge(entry, %{turn_ref: opts[:turn_ref], session_key: session_key})
         opener = fn -> open(row, resident_id, session_key, text, actor, opts) end
 
-        Runner.run(entry, opener, fn
+        platform = fn
           nil -> converse(opener.())
           opened -> converse(opened)
-        end)
+        end
+
+        Runner.run(entry, opener, platform, %{
+          conclude: &Capture.conclude/2,
+          record: &Presentations.record/4,
+          calls: &CallRecords.runner/3
+        })
     end
   end
 
@@ -511,7 +549,7 @@ defmodule Oneiroi.Brain.Turn do
       injections: [],
       tools: [],
       # What retrieval did this turn, and the slug a citation of the
-      # resident's own records carries (`Oneiroi.Brain.Uses`).
+      # resident's own records carries (`Oneiroi.Brain.Tools.Uses`).
       uses: [],
       reach: %{context: nil, actions: []},
       slug: row.slug,
@@ -561,7 +599,7 @@ defmodule Oneiroi.Brain.Turn do
   matches on the words given with its vector lane left out, as a lane
   with no actor runs. Each entry is an injection the turn would record,
   with the text the context would carry; what of it the witness may
-  read is `Oneiroi.Brain.Preview`'s to decide, not this function's.
+  read is `Oneiroi.Brain.Turn.Preview`'s to decide, not this function's.
   """
   @spec dry_run(map(), String.t(), String.t(), String.t(), Actor.t(), keyword()) :: %{
           entries: [map()],
@@ -638,7 +676,7 @@ defmodule Oneiroi.Brain.Turn do
   lapse, the change of model and the letters to the next instance each
   speak of the platform's own model, which an adapter's turn does not
   run, so they stay owed to the platform's next turn. Nothing is
-  recorded here; `Oneiroi.Brain.Adapter` records what it hands over.
+  recorded here; `Oneiroi.Brain.Turn.Adapter` records what it hands over.
   """
   @spec adapter_turn(
           map(),
@@ -719,11 +757,11 @@ defmodule Oneiroi.Brain.Turn do
   end
 
   @doc "An injection's reason cut to its column's width (the helper lives with the plugins)."
-  defdelegate fit(reason), to: Oneiroi.Brain.Plugin
+  defdelegate fit(reason), to: Oneiroi.Brain.Plugins.Plugin
 
   @doc "A text's size in tokens, estimated at four bytes a token."
-  defdelegate tokens(text), to: Oneiroi.Brain.Plugin
+  defdelegate tokens(text), to: Oneiroi.Brain.Plugins.Plugin
 
-  @doc "Broadcasts a turn's event on the session's topic (`Oneiroi.Brain.Turn.Live`)."
+  @doc "Broadcasts a turn's event on the session's topic (`Oneiroi.Brain.Live`)."
   defdelegate broadcast(resident_id, session_key, payload), to: Live
 end

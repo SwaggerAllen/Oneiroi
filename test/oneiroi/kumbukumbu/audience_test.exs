@@ -8,7 +8,7 @@ defmodule Oneiroi.Kumbukumbu.AudienceTest do
   use ExUnit.Case, async: true
 
   alias Oneiroi.Kumbukumbu.Audience
-  alias Oneiroi.Kumbukumbu.CommonRecall
+  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
 
   @andrew "account:00000000-0000-0000-0000-00000000000a"
   @lily "resident:00000000-0000-0000-0000-00000000000b"

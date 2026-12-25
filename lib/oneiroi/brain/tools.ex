@@ -19,32 +19,66 @@ defmodule Oneiroi.Brain.Tools do
   here once (`reads/0`, `writes/0`); a tool in neither list never runs in
   a trial.
   """
+  use Boundary,
+    deps: [
+      Oneiroi.Brain,
+      Oneiroi.AgathosDaimon,
+      Oneiroi.Ethos,
+      Oneiroi.Eunomia,
+      Oneiroi.Gaia,
+      Oneiroi.Kumbukumbu,
+      Oneiroi.Kvasir,
+      Oneiroi.Seshat,
+      Oneiroi.SimaQian,
+      Oneiroi.Sunna
+    ],
+    exports: [
+      Args,
+      Citable,
+      Common,
+      Cut,
+      Delivery,
+      Page,
+      ReachCapture,
+      ReachContext,
+      ReadAccess,
+      Sessions,
+      Spec,
+      Surface,
+      SurfaceKind,
+      SurfacePruneWorker,
+      SurfaceRecordWorker,
+      ToolCallView,
+      ToolFamilyGate,
+      ToolUse,
+      ToolUseWorker,
+      Triage,
+      Uses
+    ]
 
   require Logger
 
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.AgathosDaimon.Local
-  alias Oneiroi.Brain.Delivery
   alias Oneiroi.Brain.Error
-  alias Oneiroi.Brain.Page
-  alias Oneiroi.Brain.QueueTools
-  alias Oneiroi.Brain.ReachCapture
-  alias Oneiroi.Brain.ReachContext
   alias Oneiroi.Brain.SafeWord
-  alias Oneiroi.Brain.Sessions
-  alias Oneiroi.Brain.SuccessionTools
-  alias Oneiroi.Brain.Surface
-  alias Oneiroi.Brain.SurfaceKind
   alias Oneiroi.Brain.Tools.Action
   alias Oneiroi.Brain.Tools.Args
   alias Oneiroi.Brain.Tools.Copies
+  alias Oneiroi.Brain.Tools.Delivery
   alias Oneiroi.Brain.Tools.Family
+  alias Oneiroi.Brain.Tools.Page
+  alias Oneiroi.Brain.Tools.ReachCapture
+  alias Oneiroi.Brain.Tools.ReachContext
   alias Oneiroi.Brain.Tools.Selections
+  alias Oneiroi.Brain.Tools.Sessions
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Brain.Tools.Structure
-  alias Oneiroi.Brain.Tools.Traversal
-  alias Oneiroi.Brain.ToolUse
-  alias Oneiroi.Brain.Uses
+  alias Oneiroi.Brain.Tools.Surface
+  alias Oneiroi.Brain.Tools.SurfaceKind
+  alias Oneiroi.Brain.Tools.SurfaceTools
+  alias Oneiroi.Brain.Tools.ToolUse
+  alias Oneiroi.Brain.Tools.Uses
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
 
@@ -67,33 +101,33 @@ defmodule Oneiroi.Brain.Tools do
   # family reads back through this module's exports (`writes/0`), and a
   # dispatch by alias would close that into a cycle.
   @families [
-    :"Elixir.Oneiroi.Brain.Tools.Judgement",
-    :"Elixir.Oneiroi.Brain.Tools.Conversations",
-    :"Elixir.Oneiroi.Brain.Tools.Practice",
-    :"Elixir.Oneiroi.Brain.Tools.Bookmarks",
-    :"Elixir.Oneiroi.Brain.Tools.Traversal",
-    :"Elixir.Oneiroi.Brain.Tools.Domains",
+    :"Elixir.Oneiroi.Brain.Bookmarks.Judgement",
+    :"Elixir.Oneiroi.Brain.Bookmarks.Conversations",
+    :"Elixir.Oneiroi.Brain.Bookmarks.Practice",
+    :"Elixir.Oneiroi.Brain.Bookmarks.Bookmarks",
+    :"Elixir.Oneiroi.Brain.Bookmarks.Traversal",
+    :"Elixir.Oneiroi.Brain.Bookmarks.Domains",
     :"Elixir.Oneiroi.Brain.Tools.Soul",
-    :"Elixir.Oneiroi.Brain.Tools.Nouns",
-    :"Elixir.Oneiroi.Brain.Tools.Seeds",
-    :"Elixir.Oneiroi.Brain.Tools.Oracle",
-    :"Elixir.Oneiroi.Brain.Tools.Sessions",
-    :"Elixir.Oneiroi.Brain.Tools.Schedule",
-    :"Elixir.Oneiroi.Brain.Tools.Plugins",
-    :"Elixir.Oneiroi.Brain.Tools.Contract",
+    :"Elixir.Oneiroi.Brain.Bookmarks.Nouns",
+    :"Elixir.Oneiroi.Brain.Bookmarks.Seeds",
+    :"Elixir.Oneiroi.Brain.Turn.OracleTools",
+    :"Elixir.Oneiroi.Brain.Queue.Sessions",
+    :"Elixir.Oneiroi.Brain.Bookmarks.Schedule",
+    :"Elixir.Oneiroi.Brain.Plugins.Plugins",
+    :"Elixir.Oneiroi.Brain.Plugins.Contract",
     :"Elixir.Oneiroi.Brain.Tools.Platform",
-    :"Elixir.Oneiroi.Brain.Tools.MemoryReports",
-    :"Elixir.Oneiroi.Brain.Tools.Reader",
-    :"Elixir.Oneiroi.Brain.Tools.Letters",
-    :"Elixir.Oneiroi.Brain.Tools.Correspondence",
+    :"Elixir.Oneiroi.Brain.Bookmarks.MemoryReports",
+    :"Elixir.Oneiroi.Brain.Library.Reader",
+    :"Elixir.Oneiroi.Brain.Library.Letters",
+    :"Elixir.Oneiroi.Brain.Library.Correspondence",
     :"Elixir.Oneiroi.Brain.Tools.Custody",
-    :"Elixir.Oneiroi.Brain.Tools.Library",
-    :"Elixir.Oneiroi.Brain.Tools.Documents",
-    :"Elixir.Oneiroi.Brain.Tools.Household",
-    :"Elixir.Oneiroi.Brain.Tools.Source",
-    :"Elixir.Oneiroi.Brain.Tools.Surface",
-    :"Elixir.Oneiroi.Brain.QueueTools",
-    :"Elixir.Oneiroi.Brain.SuccessionTools"
+    :"Elixir.Oneiroi.Brain.Library.Library",
+    :"Elixir.Oneiroi.Brain.Library.Documents",
+    :"Elixir.Oneiroi.Brain.Library.Household",
+    :"Elixir.Oneiroi.Brain.Library.Source",
+    :"Elixir.Oneiroi.Brain.Tools.SurfaceTools",
+    :"Elixir.Oneiroi.Brain.Queue.QueueTools",
+    :"Elixir.Oneiroi.Brain.Succession.SuccessionTools"
   ]
 
   # The order the request carries the tools in, which the golden
@@ -274,7 +308,7 @@ defmodule Oneiroi.Brain.Tools do
       admission: AgathosDaimon.admission(id),
       held: AgathosDaimon.held?(id),
       triage: Oneiroi.Gaia.triage?(id),
-      unreachable: MapSet.new(SuccessionTools.out_of_reach(id)),
+      unreachable: MapSet.new(succession().out_of_reach(id)),
       switches: Map.new(Enum.reject(AgathosDaimon.switches(id), & &1.value), &{&1.key, &1}),
       session: Sessions.session_of(turn)
     }
@@ -309,7 +343,7 @@ defmodule Oneiroi.Brain.Tools do
     cond do
       spec.holds in [:house, :letters] and availability.admission != :open -> @held
       spec.holds == :house and availability.held -> @held_house
-      MapSet.member?(availability.unreachable, spec.name) -> SuccessionTools.out_of_reach_words()
+      MapSet.member?(availability.unreachable, spec.name) -> succession().out_of_reach_words()
       switch = Map.get(availability.switches, spec.switch) -> switch_words(switch)
       triage_refused?(spec, availability.triage) -> triage_words()
       true -> nil
@@ -362,13 +396,13 @@ defmodule Oneiroi.Brain.Tools do
 
   @doc "Every tool's spec (brain#136), in the order the request carries them."
   @spec specs() :: [Spec.t()]
-  def specs, do: handler_specs() ++ Oneiroi.Brain.Tools.Surface.specs()
+  def specs, do: handler_specs() ++ SurfaceTools.specs()
 
   @spec handler_specs() :: [Spec.t()]
   defp handler_specs do
     by_name =
       for family <- @families,
-          family != :"Elixir.Oneiroi.Brain.Tools.Surface",
+          family != :"Elixir.Oneiroi.Brain.Tools.SurfaceTools",
           spec <- family.specs(),
           into: %{},
           do: {spec.name, spec}
@@ -383,6 +417,11 @@ defmodule Oneiroi.Brain.Tools do
   # The family of the tool named, or nil when no tool has the name.
   defp family(name),
     do: Enum.find(@families, fn family -> Enum.any?(family.specs(), &(&1.name == name)) end)
+
+  # The succession family, whose reading of her involvement decides what
+  # of it is in reach (brain#125): found through the list, as every
+  # family is, so the machine never names a subsystem that builds on it.
+  defp succession, do: family("succession_status")
 
   @doc "The spec of the tool named, or nil when no tool has the name."
   @spec spec(String.t()) :: Spec.t() | nil
@@ -828,7 +867,7 @@ defmodule Oneiroi.Brain.Tools do
   # naming the exact call that reads on: the same call with `from`, a
   # character offset into its answer, which is taken off the arguments
   # before the tool runs. A read that pages by its own `from` keeps its
-  # pages within the bound itself (`Oneiroi.Brain.Page.size/1`), and a
+  # pages within the bound itself (`Oneiroi.Brain.Tools.Page.size/1`), and a
   # write's answer says what it did, short. Returns the text the caller
   # gets and the whole answer. Retrieval facts come from what it received.
   defp bounded(name, arguments, run) do
@@ -970,8 +1009,8 @@ defmodule Oneiroi.Brain.Tools do
       spec.holds == :house and AgathosDaimon.held?(resident_id) ->
         Args.not_done() <> @held_house
 
-      spec.reach == :succession and spec.name in SuccessionTools.out_of_reach(resident_id) ->
-        Args.not_done() <> SuccessionTools.out_of_reach_words()
+      spec.reach == :succession and spec.name in succession().out_of_reach(resident_id) ->
+        Args.not_done() <> succession().out_of_reach_words()
 
       switch = switched_off(spec, resident_id) ->
         Args.not_done() <> switch_words(switch)
@@ -1213,7 +1252,7 @@ defmodule Oneiroi.Brain.Tools do
   # promotion carries none (its note is her repository's), and a file's
   # words are `file_allowed/4`'s.
   defp candidate("household_promote", _args), do: ""
-  defp candidate("queue_" <> _, args), do: QueueTools.candidate(args)
+  defp candidate("queue_" <> _ = name, args), do: family(name).candidate(args)
   defp candidate("research_ask", args), do: to_string(args["question"] || "")
 
   # A fire's fields are house writes, as a task's are (brain#223).
@@ -1376,7 +1415,7 @@ defmodule Oneiroi.Brain.Tools do
 
   defp switched_off(_spec, _resident_id), do: nil
 
-  @doc "What a call did with retrieval's targets (`Oneiroi.Brain.Uses.from_call/4`), from its arguments as sent and the text it answered."
+  @doc "What a call did with retrieval's targets (`Oneiroi.Brain.Tools.Uses.from_call/4`), from its arguments as sent and the text it answered."
   @spec uses(String.t(), String.t(), String.t() | Delivery.t(), String.t() | nil) :: [Uses.use()]
 
   def uses(name, arguments, output, slug) when is_binary(arguments) do
@@ -1552,7 +1591,7 @@ defmodule Oneiroi.Brain.Tools do
 
   # One dispatch for every tool (brain#136): the family whose specs name
   # it runs it, and a trial's answer to a write is that family's too.
-  defp call("memory_traverse", args, turn), do: Traversal.deliver(args, turn)
+  defp call("memory_traverse" = name, args, turn), do: family(name).deliver(args, turn)
 
   defp call(name, args, turn) do
     case family(name) do

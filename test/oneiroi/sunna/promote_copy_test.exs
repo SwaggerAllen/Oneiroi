@@ -12,8 +12,8 @@ defmodule Oneiroi.Sunna.PromoteCopyTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
-  alias Oneiroi.Brain.HouseCopy
-  alias Oneiroi.Brain.HouseQueue
+  alias Oneiroi.Brain.Queue.HouseCopy
+  alias Oneiroi.Brain.Queue.HouseQueue
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu

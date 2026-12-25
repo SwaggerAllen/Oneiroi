@@ -14,8 +14,8 @@ defmodule Oneiroi.Kumbukumbu.PassagesTest do
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Passages
-  alias Oneiroi.Kumbukumbu.PassageWorker
+  alias Oneiroi.Kumbukumbu.Search.Passages
+  alias Oneiroi.Kumbukumbu.Search.PassageWorker
   alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Kumbukumbu.Store.{Message, Passage}
   alias Oneiroi.Nisaba.Provider.Fake

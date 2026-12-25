@@ -11,7 +11,7 @@ defmodule Oneiroi.Kumbukumbu.CoderLettersTest do
   use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
-  alias Oneiroi.Brain.WaitingOnHer
+  alias Oneiroi.Brain.NeedsYou.WaitingOnHer
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
 

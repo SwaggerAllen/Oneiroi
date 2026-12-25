@@ -5,7 +5,7 @@ defmodule Oneiroi.Ethos.Evidence do
   than by a label, so the resident's own tree is the vocabulary. The
   habit's and the seed's citations are theirs (`Habits`, `Seeds`); this
   is the soul line's, by either party, and the read memory takes through
-  its tree port (`Oneiroi.Kumbukumbu.Tree`) to show a moment's tree tags
+  its tree port (`Oneiroi.Kumbukumbu.Memory.Tree`) to show a moment's tree tags
   beside its closed-set ones. A pin naming a soul line is leaf-evidence
   of it: the pin records the line and the line cites the bookmark, one
   call (`pin_as_evidence/4`).

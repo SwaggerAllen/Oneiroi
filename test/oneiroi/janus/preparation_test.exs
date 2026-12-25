@@ -16,7 +16,7 @@ defmodule Oneiroi.Janus.PreparationTest do
   alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus
   alias Oneiroi.Janus.Preparation
-  alias Oneiroi.Janus.ToolUse
+  alias Oneiroi.Janus.Screening.ToolUse
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
   alias Oneiroi.Nisaba.Provider.{Fake, OpenRouter, Request}

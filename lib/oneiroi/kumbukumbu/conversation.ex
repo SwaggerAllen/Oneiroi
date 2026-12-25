@@ -10,11 +10,11 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
   retries sends a turn twice and the log holds it once (spec §8).
   """
 
+  alias Oneiroi.Kumbukumbu.Coders.LimitMatcher
   alias Oneiroi.Kumbukumbu.Commands
+  alias Oneiroi.Kumbukumbu.Conversations.Kinds
   alias Oneiroi.Kumbukumbu.Error
   alias Oneiroi.Kumbukumbu.Events
-  alias Oneiroi.Kumbukumbu.Kinds
-  alias Oneiroi.Kumbukumbu.LimitMatcher
 
   defstruct [
     :id,
@@ -85,6 +85,10 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
   @doc "The kind of a session another runtime's adapter opened (kumbukumbu#40)."
   @spec adapter() :: String.t()
   def adapter, do: @adapter
+
+  @doc "The aggregate id of a session's stream: `<resident_id>-<session_key>` under the `conversation-` prefix."
+  @spec stream(String.t(), String.t()) :: String.t()
+  def stream(resident_id, key), do: resident_id <> "-" <> key
 
   @doc "The adapter name the platform's own loop opens its sessions under."
   @spec platform() :: String.t()

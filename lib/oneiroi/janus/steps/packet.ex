@@ -7,9 +7,9 @@ defmodule Oneiroi.Janus.Steps.Packet do
   """
   @behaviour Oneiroi.Janus.Step
 
-  alias Oneiroi.Janus.Readers
   alias Oneiroi.Janus.Step
   alias Oneiroi.Janus.Step.Wake
+  alias Oneiroi.Janus.Workspace.Readers
 
   @impl true
   def step do

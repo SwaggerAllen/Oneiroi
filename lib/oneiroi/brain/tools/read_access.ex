@@ -8,7 +8,7 @@ defmodule Oneiroi.Brain.Tools.ReadAccess do
   labels the audience may hear.
   """
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.CommonRecall
+  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
 
   def allowed?(turn, target, _deliberate \\ false) do
     dyad?(turn) or

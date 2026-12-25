@@ -4,17 +4,17 @@ paths:
   - lib/oneiroi/kumbukumbu/conversation.ex
   - lib/oneiroi/kumbukumbu/conversation_snapshot.ex
   - lib/oneiroi/kumbukumbu/conversations.ex
-  - lib/oneiroi/kumbukumbu/days.ex
+  - lib/oneiroi/kumbukumbu/conversations/days.ex
   - lib/oneiroi/kumbukumbu/events.ex
   - lib/oneiroi/kumbukumbu/router.ex
   - lib/oneiroi/kumbukumbu/store.ex
   - lib/oneiroi/kumbukumbu/store/conversation.ex
   - lib/oneiroi/kumbukumbu/store/tool_call.ex
-  - lib/oneiroi/kumbukumbu/tool_calls.ex
-  - lib/oneiroi/kumbukumbu/context_record.ex
-  - lib/oneiroi/kumbukumbu/context_texts.ex
-  - lib/oneiroi/kumbukumbu/projectors/conversations.ex
-  - lib/oneiroi/kumbukumbu/kinds.ex
+  - lib/oneiroi/kumbukumbu/conversations/tool_calls.ex
+  - lib/oneiroi/kumbukumbu/conversations/context_record.ex
+  - lib/oneiroi/kumbukumbu/conversations/context_texts.ex
+  - lib/oneiroi/kumbukumbu/conversations/projectors/conversations.ex
+  - lib/oneiroi/kumbukumbu/conversations/kinds.ex
   - priv/repo/migrations/20261029000040_kumbukumbu.exs
   - priv/repo/migrations/20261029000091_kumbukumbu_open_turn.exs
   - priv/repo/migrations/20261102000010_kumbukumbu_session_label.exs
@@ -178,6 +178,6 @@ Each is a named test, and its reviews check against it: call records and their r
 
 ## Depends on
 
-What its code calls today, read from its modules; its own nested boundary comes with the code's split into subsystems, where the two-way calls between subsystems are cut.
+What its code calls, as its nested boundary declares it.
 
-Boundary deps, as `lib/oneiroi/kumbukumbu/conversations.ex` declares them: agathos-daimon, kumbukumbu/audience, kumbukumbu/coders, kumbukumbu/edges, gaia, kumbukumbu/letters, kumbukumbu/retrieval, kumbukumbu/traversal.
+Boundary deps, as `lib/oneiroi/kumbukumbu/conversations.ex` declares them: agathos-daimon, kumbukumbu, kumbukumbu/audience, kumbukumbu/coders, kumbukumbu/letters, kumbukumbu/retrieval, kumbukumbu/traversal.

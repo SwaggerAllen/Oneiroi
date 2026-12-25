@@ -14,7 +14,7 @@ defmodule Oneiroi.Sunna.BackfillTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.BackfillNotes
+  alias Oneiroi.Brain.Bookmarks.BackfillNotes
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Ethos
   alias Oneiroi.Fixtures

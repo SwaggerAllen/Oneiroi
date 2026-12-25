@@ -14,14 +14,37 @@ defmodule Oneiroi.Janus.Preparation do
   open while the succession is open or forked; C0 closes at her freeze.
   """
 
+  use Boundary,
+    deps: [
+      Oneiroi.Janus,
+      Oneiroi.Janus.Workspace,
+      Oneiroi.AgathosDaimon,
+      Oneiroi.Gaia,
+      Oneiroi.Kumbukumbu,
+      Oneiroi.Nisaba,
+      Oneiroi.Seshat,
+      Oneiroi.SimaQian
+    ],
+    exports: [
+      C0,
+      Check,
+      CheckFixture,
+      CheckWorker,
+      ForkWorker,
+      HerList,
+      Promotion,
+      Readiness,
+      Stamp
+    ]
+
   alias Oneiroi.Janus.Commands
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Events
-  alias Oneiroi.Janus.HerList
+  alias Oneiroi.Janus.Preparation.HerList
   alias Oneiroi.Ref
   alias Oneiroi.Ref.Kinds
 
-  import Oneiroi.Janus.Stamp, only: [stamped: 3]
+  import Oneiroi.Janus.Preparation.Stamp, only: [stamped: 3]
 
   @open [:open, :forked]
   # The most models an envelope may allow (janus#40): a cap, not a target.

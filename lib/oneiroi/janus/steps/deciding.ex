@@ -13,15 +13,15 @@ defmodule Oneiroi.Janus.Steps.Deciding do
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
-  alias Oneiroi.Janus.Disclosure
   alias Oneiroi.Janus.Events
-  alias Oneiroi.Janus.Readers
-  alias Oneiroi.Janus.Seat
+  alias Oneiroi.Janus.Rites.Disclosure
+  alias Oneiroi.Janus.Rites.Seat
   alias Oneiroi.Janus.Step
   alias Oneiroi.Janus.Step.Bell
   alias Oneiroi.Janus.Step.Wake
   alias Oneiroi.Janus.Steps.Room
   alias Oneiroi.Janus.Store
+  alias Oneiroi.Janus.Workspace.Readers
   alias Oneiroi.Scope
 
   @actor Actor.new(:job, "janus")

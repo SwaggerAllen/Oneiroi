@@ -163,7 +163,7 @@ defmodule Oneiroi.Janus.Commands do
     use Oneiroi.Command, decision: true, fields: [:id]
   end
 
-  # `bundle` is C0 rendered at the freeze (`Janus.C0`), `digest` its hash;
+  # `bundle` is C0 rendered at the freeze (`Janus.Preparation.C0`), `digest` its hash;
   # `witness` her household's witness, a seat unless he left (janus#48).
   defmodule FreezeC0 do
     use Oneiroi.Command, decision: true, fields: [:id, :bundle, :digest, :witness]

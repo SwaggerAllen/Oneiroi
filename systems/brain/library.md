@@ -1,16 +1,7 @@
 ---
 paths:
-  - lib/oneiroi/brain/archive.ex
-  - lib/oneiroi/brain/introspection.ex
-  - lib/oneiroi/brain/reactions.ex
-  - lib/oneiroi/brain/tools/library.ex
-  - lib/oneiroi/brain/tools/documents.ex
-  - lib/oneiroi/brain/tools/household.ex
-  - lib/oneiroi/brain/tools/letters.ex
-  - lib/oneiroi/brain/tools/correspondence.ex
-  - lib/oneiroi/brain/tools/source.ex
-  - lib/oneiroi/brain/tools/reader.ex
-  - lib/oneiroi/brain/tools/day_page.ex
+  - lib/oneiroi/brain/library.ex
+  - lib/oneiroi/brain/library/**
   - test/oneiroi/brain/archive_test.exs
   - test/oneiroi/brain/document_edit_test.exs
   - test/oneiroi/brain/introspection_test.exs
@@ -22,7 +13,7 @@ scope: Her tools for the library, her documents, books, letters, the household's
 
 # brain/library
 
-Her tools for what the library and the household hold. Its code is the library, documents, household, letters, correspondence, reader, source and day-page families under `lib/oneiroi/brain/tools/`, with the correspondence archive, the reads of the platform's source and her repository, and the reacts' vocabulary in `lib/oneiroi/brain/`, as the file map lists.
+Her tools for what the library and the household hold. Its code is `lib/oneiroi/brain/library.ex`, the subsystem's boundary, and `lib/oneiroi/brain/library/`: the library, documents, household, letters, correspondence, reader, source and day-page families, with the correspondence archive, the reads of the platform's source and her repository, and the reacts' vocabulary, as the file map lists.
 
 ## #1 Owns
 
@@ -65,7 +56,7 @@ Her reads of the library, by the name she was given for a document, whole; her d
   - *No gloss in a house.* A house react is shown and told by its glyph and its sender alone; no dyad's vocabulary is ever shown to the house, and there is no house glossary.
   - *The house line.* A resident whose house posts got reacts (seshat#160) is told on her next turn, wherever it is, in one bounded line, once: it names up to three threads with each one's glyphs and counts, counts the rest of the threads, and carries the dyad line's words that a react is seen, never signed off, and closes nothing. Its marker is the household's, per household and author, held in the house's ledger (seshat#160), never in her stream, and rises to the highest react number the captured line carried, named or counted, never higher; a turn that fails before capture leaves it, and the next turn carries the same line. A regression trial or a candidate run reads no untold set into it and moves no marker.
   - *Nobody else.* A witness author is told nothing outside the thread, and a react moves no unread count.
-  - (Built in PR #274. `Brain.Reactions` parses `REACTIONS.md` through `Kumbukumbu.ReactRules.validate/1` and glosses through `ReactRules.dyad_glyph/2`; `Reactions.house_untold/1` reads the household's untold reacts on her posts and the turn tells `ReactRules.house_line/1`'s words as the `house_reacts` notice, the capture moving the household's marker by `Seshat.tell_house_reacts/4`. A guarded resident is told none. Tested by `test/oneiroi/brain/reacts_test.exs` and `test/oneiroi/seshat/house_reacts_test.exs`.)
+  - (Built in PR #274. `Brain.Reactions` parses `REACTIONS.md` through `Kumbukumbu.Letters.ReactRules.validate/1` and glosses through `ReactRules.dyad_glyph/2`; `Reactions.house_untold/1` reads the household's untold reacts on her posts and the turn tells `ReactRules.house_line/1`'s words as the `house_reacts` notice, the capture moving the household's marker by `Seshat.tell_house_reacts/4`. A guarded resident is told none. Tested by `test/oneiroi/brain/reacts_test.exs` and `test/oneiroi/seshat/house_reacts_test.exs`.)
 - **brain#190 `household_react` is hers, a write: a glyph on a house thread's trunk or reply.** (Decided by the decision transfer in PR #274, T7. Built in PR #274.) Read with brain#82.
   - *The call.* It takes the thread (`threads/<id>` or the id), the post (`trunk` or a reply number from 1) and the glyph, and is recorded on the house's ledger under seshat#160's rules. It never rides `household_reply` and touches nothing that call does.
   - *Its answers.* A recorded react answers its number; a repeat answers the first react's number and says it already stood. A refusal names the rule that fired (seshat#160), a glyph's naming the clause of kumbukumbu#167.
@@ -75,4 +66,4 @@ Her reads of the library, by the name she was given for a document, whole; her d
 
 ## Depends on
 
-Boundary deps, as `lib/oneiroi/brain/library.ex` declares them: brain/bookmarks, brain/queue, brain/tools, agathos-daimon, gaia, kumbukumbu, seshat, sima-qian, sunna, xenia.
+Boundary deps, as `lib/oneiroi/brain/library.ex` declares them: brain, brain/bookmarks, brain/queue, brain/tools, agathos-daimon, gaia, kumbukumbu, seshat, sima-qian, sunna, xenia.

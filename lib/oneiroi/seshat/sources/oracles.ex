@@ -3,7 +3,7 @@ defmodule Oneiroi.Seshat.Oracles do
   The oracle's records (brain#49, seshat#34): questions dispatched,
   answers written under oracle/ by the platform on the resident's
   behalf, failures said as failures. The run itself is the brain's
-  (`Oneiroi.Brain.Oracle`); this is the library's half: the stream, the
+  (`Oneiroi.Brain.Turn.Oracle`); this is the library's half: the stream, the
   document and the deliberate query.
   """
 

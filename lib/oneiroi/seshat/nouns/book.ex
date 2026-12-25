@@ -9,6 +9,7 @@ defmodule Oneiroi.Seshat.NounBook do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.ContentCache
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.{Effect, NounView, PortraitImport}
@@ -181,7 +182,7 @@ defmodule Oneiroi.Seshat.NounBook do
   def ambient(id, audience, room, scope, book \\ nil) do
     {events, _} = book || load(id)
     inputs = for e <- events, do: %{citation: e["id"], labels: e["labels"]}
-    admitted = Kumbukumbu.CommonRecall.admit(id, inputs, room, audience)
+    admitted = CommonRecall.admit(id, inputs, room, audience)
     allowed = MapSet.new(admitted, & &1.citation)
     limits = for e <- events, e["op"] == "narrow", into: %{}, do: {e["part"], e["id"]}
     protected = protected_sources(id, events)
@@ -211,7 +212,8 @@ defmodule Oneiroi.Seshat.NounBook do
     protected = protected_sources(id, events)
 
     NounView.project(events, fn e ->
-      Kumbukumbu.CommonRecall.embeddable?(e["labels"]) and not MapSet.member?(protected, e["id"])
+      CommonRecall.embeddable?(e["labels"]) and
+        not MapSet.member?(protected, e["id"])
     end)
   end
 
@@ -286,7 +288,7 @@ defmodule Oneiroi.Seshat.NounBook do
           [_, turn] <- [String.split(ref, "/", parts: 2)],
           do: {e["id"], turn}
 
-    labels = Kumbukumbu.CommonRecall.labels(id, Enum.map(sources, &elem(&1, 1)))
+    labels = CommonRecall.labels(id, Enum.map(sources, &elem(&1, 1)))
 
     for {part, turn} <- sources,
         %{"kind" => "private"} in Map.get(labels, turn, []),

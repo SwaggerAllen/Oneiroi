@@ -21,17 +21,26 @@ defmodule Oneiroi.Brain.Runner do
   it on the platform; after, falling back sends the platform's model the
   context already opened.
   """
+  use Boundary,
+    deps: [
+      Oneiroi.Brain,
+      Oneiroi.Brain.Tools,
+      Oneiroi.AgathosDaimon,
+      Oneiroi.Nisaba,
+      Oneiroi.Sunna
+    ],
+    exports: [
+      Board,
+      Service
+    ]
 
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Error
+  alias Oneiroi.Brain.Live
   alias Oneiroi.Brain.Runner.Board
   alias Oneiroi.Brain.Runner.Models
-  alias Oneiroi.Brain.SurfaceKind
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.Turn.CallRecords
-  alias Oneiroi.Brain.Turn.Capture
-  alias Oneiroi.Brain.Turn.Live
-  alias Oneiroi.Brain.Turn.Presentations
+  alias Oneiroi.Brain.Tools.SurfaceKind
   alias Oneiroi.Config
   alias Oneiroi.Nisaba
   alias Oneiroi.Nisaba.Provider.Result
@@ -96,16 +105,34 @@ defmodule Oneiroi.Brain.Runner do
     not state.online or state.limited_until != nil
   end
 
+  @typedoc "The turn's endings the runner's turn closes through (`Oneiroi.Brain.Turn.Capture` and its kin)."
+  @type endings :: %{
+          conclude: (term(), map() -> term()),
+          record: (map(), String.t(), list(), non_neg_integer() -> map()),
+          calls: (map(), list(), list() | nil -> map())
+        }
+
   @doc """
   Runs the turn on her runner, in the turn's task: on the board until it
   ends. `open` opens the turn (`{turn, messages}`), once, when the runner
   starts it or the platform takes it; `platform` runs an opened turn, or
-  opens and runs one, on the platform's own loop.
+  opens and runs one, on the platform's own loop. `endings` are the
+  turn's own: how it concludes, records its opened surface and keeps its
+  calls, passed in so the runner never reaches back into the turn.
   """
-  @spec run(map(), (-> {map(), list()}), (nil | {map(), list()} -> term())) :: term()
-  def run(entry, open, platform) do
+  @spec run(map(), (-> {map(), list()}), (nil | {map(), list()} -> term()), endings()) :: term()
+  def run(entry, open, platform, endings) do
     :ok = Board.post(entry, self(), Clock.now())
-    wait(%{entry: entry, open: open, platform: platform, opened: nil, lease: nil, mcp: nil})
+
+    wait(%{
+      entry: entry,
+      open: open,
+      platform: platform,
+      endings: endings,
+      opened: nil,
+      lease: nil,
+      mcp: nil
+    })
   end
 
   defp wait(s) do
@@ -137,7 +164,7 @@ defmodule Oneiroi.Brain.Runner do
       {:runner, {:refuse, error}, reply} ->
         turn = ending_turn(s)
         answer(reply, :ok)
-        Capture.conclude({{:error, error}, turn}, turn)
+        s.endings.conclude.({{:error, error}, turn}, turn)
 
       # Her witness's Stop (brain#61): her runner is refused the turn by
       # name, and what was said, nothing yet, is kept with the line.
@@ -148,7 +175,7 @@ defmodule Oneiroi.Brain.Runner do
 
           :ok ->
             turn = ending_turn(s)
-            Capture.conclude({{:stopped, by, ""}, turn}, turn)
+            s.endings.conclude.({{:stopped, by, ""}, turn}, turn)
         end
     end
   end
@@ -162,7 +189,7 @@ defmodule Oneiroi.Brain.Runner do
        Error.new(:brain_runner_turn_stopped, :brain_runner_flush_stopped, turn_ref: turn.turn_ref)}
     )
 
-    Capture.conclude({{:stopped, :safe_word, ""}, turn}, turn)
+    s.endings.conclude.({{:stopped, :safe_word, ""}, turn}, turn)
   end
 
   defp start(s, reply) do
@@ -187,7 +214,7 @@ defmodule Oneiroi.Brain.Runner do
       {:error, stop} ->
         answer(reply, {:error, stop})
         turn = ending_turn(s)
-        Capture.conclude({{:error, stop}, turn}, turn)
+        s.endings.conclude.({{:error, stop}, turn}, turn)
     end
   end
 
@@ -226,7 +253,7 @@ defmodule Oneiroi.Brain.Runner do
 
   defp ending_turn(s) do
     {turn, _messages} = opened(s).opened
-    Presentations.record(turn, "opened", s.mcp || [], 0)
+    s.endings.record.(turn, "opened", s.mcp || [], 0)
   end
 
   defp opened(%{opened: nil} = s) do
@@ -332,7 +359,7 @@ defmodule Oneiroi.Brain.Runner do
         model: entry.model
     }
 
-    turn = turn |> SurfaceKind.put_families(families) |> with_calls(received, done)
+    turn = turn |> SurfaceKind.put_families(families) |> with_calls(s, received, done)
     text = done.reply
     usage = Map.get(done, :usage) || %{}
 
@@ -355,19 +382,19 @@ defmodule Oneiroi.Brain.Runner do
     end
 
     case {done.cause, Map.get(done, :stopped)} do
-      {{:safe_word, label}, _} -> stopped(turn, text, label)
-      {_, "ouroboros"} -> stopped(turn, text, kit_label(done[:dropped]))
-      _ -> Capture.conclude({{:ok, %Result{content: text, model: turn.model}}, turn}, turn)
+      {{:safe_word, label}, _} -> stopped(s, turn, text, label)
+      {_, "ouroboros"} -> stopped(s, turn, text, kit_label(done[:dropped]))
+      _ -> s.endings.conclude.({{:ok, %Result{content: text, model: turn.model}}, turn}, turn)
     end
   end
 
   # Her calls as kept (brain#227): what reached the MCP endpoint, paired
   # with what the kit says Claude Code emitted; an older kit sends none.
-  defp with_calls(turn, received, done),
-    do: CallRecords.runner(turn, received, Map.get(done, :calls))
+  defp with_calls(turn, s, received, done),
+    do: s.endings.calls.(turn, received, Map.get(done, :calls))
 
-  defp stopped(turn, text, label) do
-    Capture.conclude({{:stopped, :safe_word, text}, Map.put(turn, :dropped_call, label)}, turn)
+  defp stopped(s, turn, text, label) do
+    s.endings.conclude.({{:stopped, :safe_word, text}, Map.put(turn, :dropped_call, label)}, turn)
   end
 
   defp kit_label(%{"name" => name, "input" => raw}) when is_binary(name) and is_binary(raw),

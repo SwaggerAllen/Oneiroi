@@ -12,7 +12,7 @@ defmodule Oneiroi.Janus.StepThreadsTest do
   use Oneiroi.DataCase, async: false
   use Oban.Testing, repo: Oneiroi.Repo
 
-  alias Oneiroi.Brain.SuccessionTools
+  alias Oneiroi.Brain.Succession.SuccessionTools
   alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Gaia
   alias Oneiroi.Janus

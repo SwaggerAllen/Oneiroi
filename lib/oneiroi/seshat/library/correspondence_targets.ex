@@ -10,7 +10,7 @@ defmodule Oneiroi.Seshat.CorrespondenceTargets do
     information, never instruction. A blocked sender's number and a
     number never given read alike for her. Marking it read, for her
     alone and never in a trial, and noting the read into the turn's
-    ledger, is the turn's (`Oneiroi.Brain.Tools.Library`), as reading
+    ledger, is the turn's (`Oneiroi.Brain.Library.Library`), as reading
     it by number is.
   - **Her witness** follows his read of her correspondence: a blocked
     sender's number is its blocked row, the platform, the account and

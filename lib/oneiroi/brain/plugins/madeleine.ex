@@ -3,15 +3,15 @@ defmodule Oneiroi.Brain.Plugins.Madeleine do
   The madeleine (spec §6.3, P10). A first-party plugin (brain#68): code that entered by review,
   under the same manifest as every plugin.
   """
-  @behaviour Oneiroi.Brain.Plugin
+  @behaviour Oneiroi.Brain.Plugins.Plugin
 
-  import Oneiroi.Brain.Plugin, only: [section: 4]
+  import Oneiroi.Brain.Plugins.Plugin, only: [section: 4]
 
   alias Oneiroi.AgathosDaimon.Local
-  alias Oneiroi.Brain.Pieces
+  alias Oneiroi.Brain.Plugins.Pieces
   alias Oneiroi.Kumbukumbu
 
-  @impl Oneiroi.Brain.Plugin
+  @impl Oneiroi.Brain.Plugins.Plugin
   def manifest,
     do: %{
       key: "madeleine",
@@ -21,7 +21,7 @@ defmodule Oneiroi.Brain.Plugins.Madeleine do
       reads: ~w(bookmarks)
     }
 
-  @impl Oneiroi.Brain.Plugin
+  @impl Oneiroi.Brain.Plugins.Plugin
   def sections(turn, ctx),
     do: madeleine_section(turn, madeleine(turn, ctx.vector, ctx.index.included))
 

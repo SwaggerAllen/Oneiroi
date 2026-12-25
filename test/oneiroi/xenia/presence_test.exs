@@ -12,7 +12,7 @@ defmodule Oneiroi.Xenia.PresenceTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.NightPasses
+  alias Oneiroi.Brain.Bookmarks.NightPasses
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Xenia

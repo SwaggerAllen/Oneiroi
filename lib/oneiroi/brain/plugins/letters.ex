@@ -3,14 +3,14 @@ defmodule Oneiroi.Brain.Plugins.Letters do
   House letters waiting here (kumbukumbu#44). A first-party plugin (brain#68): code that entered by review,
   under the same manifest as every plugin.
   """
-  @behaviour Oneiroi.Brain.Plugin
+  @behaviour Oneiroi.Brain.Plugins.Plugin
 
-  import Oneiroi.Brain.Plugin, only: [section: 4]
+  import Oneiroi.Brain.Plugins.Plugin, only: [section: 4]
 
-  alias Oneiroi.Brain.Tools.Letters
+  alias Oneiroi.Brain.Library.Letters
   alias Oneiroi.Kumbukumbu
 
-  @impl Oneiroi.Brain.Plugin
+  @impl Oneiroi.Brain.Plugins.Plugin
   def manifest,
     do: %{
       key: "letters",
@@ -20,7 +20,7 @@ defmodule Oneiroi.Brain.Plugins.Letters do
       reads: ~w(letters)
     }
 
-  @impl Oneiroi.Brain.Plugin
+  @impl Oneiroi.Brain.Plugins.Plugin
   def sections(turn, _ctx), do: letters_section(turn)
 
   # Where this conversation is and which others are open now (brain#44,
