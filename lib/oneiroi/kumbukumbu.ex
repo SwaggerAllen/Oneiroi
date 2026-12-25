@@ -254,7 +254,7 @@ defmodule Oneiroi.Kumbukumbu do
   @impl Oneiroi.Component
   # Read on every error built (`Oneiroi.Error.build!/6`); the registry
   # gathers its part once.
-  def errors, do: Errors.all() ++ registry(:errors)
+  def errors, do: Errors.all() ++ Registry.gathered(__MODULE__, :errors)
 
   @impl Oneiroi.Component
   def processes, do: registry(:processes)

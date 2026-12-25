@@ -66,7 +66,7 @@ defmodule Oneiroi.SubsystemTest do
     end
   end
 
-  test "a registry is gathered once and answers what its facades declare" do
+  test "a gathered registry is kept once and answers what its facades declare" do
     for system <- [Oneiroi.Brain, Oneiroi.Sunna, Oneiroi.Kumbukumbu] do
       gathered =
         Registry.collect(
@@ -75,16 +75,16 @@ defmodule Oneiroi.SubsystemTest do
           :errors
         )
 
+      entries = Enum.map(gathered, &elem(&1, 1))
       assert Registry.registry(system, :errors) == gathered
-      assert :persistent_term.get({Registry, {system, :errors}}) == gathered
-
-      assert Registry.entries(system, :errors) ==
-               Enum.map(gathered, &elem(&1, 1))
+      assert Registry.entries(system, :errors) == entries
+      assert Registry.gathered(system, :errors) == entries
+      assert :persistent_term.get({Registry, {system, :errors}}) == entries
     end
 
     assert Oneiroi.Kumbukumbu.errors() ==
              Errors.all() ++
-               Registry.entries(Oneiroi.Kumbukumbu, :errors)
+               Registry.gathered(Oneiroi.Kumbukumbu, :errors)
   end
 
   test "the systems' subsystem facades are found under their namespace" do

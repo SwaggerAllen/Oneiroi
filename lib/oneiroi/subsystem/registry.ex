@@ -31,20 +31,28 @@ defmodule Oneiroi.Subsystem.Registry do
   raise, naming both: a collision that warned would ship.
   """
   @spec registry(module(), atom()) :: [{module(), term()}]
-  def registry(system, key) when is_atom(key),
-    do: cached({system, key}, fn -> collect(system, subsystems(system), key) end)
+  def registry(system, key) when is_atom(key), do: collect(system, subsystems(system), key)
 
   @doc """
   A registry's entries alone, without the facades that declared them:
-  what a system's own callback (`errors/0`, `children/0`) answers.
-  Gathered once, like `registry/2`.
+  what a system's own callback (`config/0`, `children/0`) answers.
+  Walked on every call, so an entry a facade reads from a setting at run
+  time (a child switched on or off) is current.
   """
   @spec entries(module(), atom()) :: [term()]
   def entries(system, key) when is_atom(key),
-    do:
-      cached({system, key, :entries}, fn ->
-        for {_f, entry} <- registry(system, key), do: entry
-      end)
+    do: for({_facade, entry} <- registry(system, key), do: entry)
+
+  @doc """
+  A registry's entries as `entries/2` gives them, gathered once and kept
+  in `:persistent_term`: for a registry read on a hot path whose entries
+  are fixed once the application is compiled (`errors/0`, read on every
+  error built). A registry whose entries read a setting at run time takes
+  `entries/2` instead, since a kept answer would not see it change.
+  """
+  @spec gathered(module(), atom()) :: [term()]
+  def gathered(system, key) when is_atom(key),
+    do: cached({system, key}, fn -> entries(system, key) end)
 
   @doc false
   # The registry over a given facade list: `registry/2`'s body, apart
@@ -71,9 +79,7 @@ defmodule Oneiroi.Subsystem.Registry do
     end
   end
 
-  # A registry walks every module the application has, and some are read
-  # on hot paths (`errors/0` on every error built), so each is gathered
-  # once and kept in `:persistent_term`. The set of modules is fixed once
+  # `gathered/2`'s store. The set of modules is fixed once
   # the application is compiled; while the compiler is still running it
   # is not (a module may not be compiled yet, the spec may be the last
   # build's), so a read from inside the compiler is answered and never

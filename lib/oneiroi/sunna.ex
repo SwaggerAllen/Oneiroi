@@ -127,7 +127,7 @@ defmodule Oneiroi.Sunna do
 
   # One of the system's registries, gathered once by the registry itself:
   # `errors/0` is read on every error built (apsu#93).
-  defp gathered(key), do: Registry.entries(__MODULE__, key)
+  defp gathered(key), do: Registry.gathered(__MODULE__, key)
 
   @doc "What a resident reports when the house checks in (sunna#65), by the house check-in's key; nil when not set."
   @spec house_prompt(String.t(), String.t()) :: String.t() | nil

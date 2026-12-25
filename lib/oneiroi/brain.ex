@@ -103,7 +103,7 @@ defmodule Oneiroi.Brain do
   end
 
   # Gathered once by the registry itself (apsu#93).
-  defp declared(registry), do: Registry.entries(__MODULE__, registry)
+  defp declared(registry), do: Registry.gathered(__MODULE__, registry)
 
   @doc "A turn's tool calls in order as a reader may list them (kumbukumbu#258)."
   @spec tool_calls(Oneiroi.Brain.Tools.ToolCallView.reader(), String.t(), String.t()) ::
