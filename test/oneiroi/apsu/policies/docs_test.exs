@@ -1070,7 +1070,7 @@ defmodule Oneiroi.Apsu.Policies.DocsTest do
              ]
     end
 
-    test "a proposed successor leaves what it supersedes live, and the check waits for its build (apsu#89)",
+    test "a proposed successor leaves what it supersedes live, and the check waits for its build (apsu#90)",
          %{dir: dir} do
       assert pointers!(
                dir,
@@ -1083,7 +1083,7 @@ defmodule Oneiroi.Apsu.Policies.DocsTest do
              |> pointer_problems() == []
     end
 
-    test "once the proposed mark is gone, what it supersedes must be a pointer back (apsu#89)",
+    test "once the proposed mark is gone, what it supersedes must be a pointer back (apsu#90)",
          %{dir: dir} do
       problems =
         pointers!(
@@ -1100,7 +1100,7 @@ defmodule Oneiroi.Apsu.Policies.DocsTest do
              ]
     end
 
-    test "a pointer answering a built successor that once was proposed is clean (apsu#89)", %{
+    test "a pointer answering a built successor that once was proposed is clean (apsu#90)", %{
       dir: dir
     } do
       assert pointers!(

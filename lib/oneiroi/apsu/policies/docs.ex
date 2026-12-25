@@ -56,7 +56,7 @@ defmodule Oneiroi.Apsu.Policies.Docs do
       pointer says nothing beyond its pointer line; a decision whose
       `Supersedes` names another whole is answered by a pointer back
       (`Superseded by` it, and nothing more) once that decision is
-      built, a proposed one's waiting for its build (apsu#89); no
+      built, a proposed one's waiting for its build (apsu#90); no
       decision carries a
       parenthesized `Amended by` note; and a pointer's reasons entry
       says `Text until PR #N.`. Only decisions numbered above their
@@ -732,7 +732,7 @@ defmodule Oneiroi.Apsu.Policies.Docs do
 
   defp pointer_extra(_ref, _d), do: []
 
-  # A proposed successor's supersession waits for its build (apsu#89):
+  # A proposed successor's supersession waits for its build (apsu#90):
   # until then the old decision is still what is built, and stays live.
   defp supersedes_back(graph, ref, d) do
     for to <- Graph.supersedes(graph, ref),

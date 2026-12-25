@@ -38,7 +38,7 @@ defmodule Oneiroi.Apsu.Docs.Graph do
       A pointer's status is its own, and its mark names what it points
       to. `old_text/3` reads a pointer's old text from git, at the
       commit before the PR its reason's `Text until PR #N.` names.
-    * **Proposed** (apsu#89): a decision whose body opens with
+    * **Proposed** (apsu#90): a decision whose body opens with
       `(Proposed by ..., not built`, as a decision transfer marks a new
       or changed rule until its build removes the mark. What it changes
       has not taken effect: its whole changes leave their targets live,
@@ -229,7 +229,7 @@ defmodule Oneiroi.Apsu.Docs.Graph do
                    )
   @retired ~r/\A[(*]*Retired\b(?! in part)/
 
-  # A proposed decision (apsu#89): its body opens with `(Proposed by
+  # A proposed decision (apsu#90): its body opens with `(Proposed by
   # ..., not built`, the mark a decision transfer writes and the build
   # removes. `(Proposed amendment by ...`, a note on a built rule, is
   # not it.
@@ -480,7 +480,7 @@ defmodule Oneiroi.Apsu.Docs.Graph do
   @doc """
   `:retired`, `:superseded` or `nil`: what the decision's markers, or a
   whole change of it, say. A change a proposed decision states has not
-  taken effect (apsu#89): it is `pending/2`'s, never the status.
+  taken effect (apsu#90): it is `pending/2`'s, never the status.
   """
   @spec status(t(), ref()) :: :retired | :superseded | nil
   def status(graph, ref) do
@@ -494,14 +494,14 @@ defmodule Oneiroi.Apsu.Docs.Graph do
     end
   end
 
-  @doc "Whether the decision is marked proposed and not built (apsu#89)."
+  @doc "Whether the decision is marked proposed and not built (apsu#90)."
   @spec proposed?(t(), ref()) :: boolean()
   def proposed?(graph, ref), do: match?(%{proposed: true}, graph.decisions[ref])
 
   @doc """
   The whole changes of the decision that proposed decisions state, each
   `{from, kind}` by `from`: they take effect once `from` is built, and
-  until then the decision stays live (apsu#89).
+  until then the decision stays live (apsu#90).
   """
   @spec pending(t(), ref()) :: [{ref(), String.t()}]
   def pending(graph, ref) do
@@ -967,7 +967,7 @@ defmodule Oneiroi.Apsu.Docs.Graph do
     end
   end
 
-  # A live decision a proposed one will change whole (apsu#89): `(to be
+  # A live decision a proposed one will change whole (apsu#90): `(to be
   # superseded by sunna#264 (proposed))`, a retirement's `to be retired`.
   defp pending_mark(graph, ref) do
     graph

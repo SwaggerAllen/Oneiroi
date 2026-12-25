@@ -310,7 +310,7 @@ defmodule Oneiroi.Apsu.Docs.GraphTest do
 
   defp delta, do: Graph.build(%{"delta" => @delta}, %{})
 
-  describe "proposed decisions (apsu#89)" do
+  describe "proposed decisions (apsu#90)" do
     test "a decision marked proposed and not built is proposed; a built mark or a note on a built rule is not" do
       g = delta()
       assert Graph.proposed?(g, {"delta", 3})

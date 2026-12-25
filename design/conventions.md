@@ -531,7 +531,7 @@ reported when it covers nothing, and the first set is:
   superseding the old, and the old one becomes a pointer when the build
   lands, since until then it is still what is built: a decision whose
   body opens `(Proposed by ..., not built` changes nothing yet, to the
-  reader or the check (apsu#89). A standing doc reads in one
+  reader or the check (apsu#90). A standing doc reads in one
   voice, quotes nothing said inside the house except in its epigraph, and
   cites only what resolves inside the repository. A pointer in a
   retirement, supersession or citing clause names its system
