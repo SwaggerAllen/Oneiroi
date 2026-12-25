@@ -74,6 +74,21 @@ defmodule Oneiroi.Apsu.Policies.ExportsTest do
              "unwrapped_exports.lock:3: exports: Oneiroi.X Gone is locked but no boundary exports it"
   end
 
+  test "a whole-boundary mass export is one entry, kept only with its reason", ctx do
+    lib(ctx.dir, """
+    defmodule Oneiroi.X.Events do
+      # oneiroi:allow unwrapped_export structs the other subsystems match
+      use Boundary, deps: [], exports: {:all, except: [Helper]}
+    end
+    defmodule Oneiroi.X.Store do
+      use Boundary, deps: [], exports: :all
+    end
+    """)
+
+    assert [problem] = Exports.run(ctx.scope)
+    assert problem =~ "s.ex:6: exports: :all is exported unwrapped"
+  end
+
   test "the root boundaries are not read", ctx do
     lib(ctx.dir, """
     defmodule Oneiroi do
