@@ -26,6 +26,7 @@ defmodule Oneiroi.SimaQian.LogCopy do
     keeps them.
   """
 
+  alias Oneiroi.Event.Types
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.SimaQian.Error
@@ -182,7 +183,7 @@ defmodule Oneiroi.SimaQian.LogCopy do
   # keep theirs. The data is a JSON object, or that object as a string.
   defp kept_redacted(e, from) do
     %{event: event, words: words} = Export.kept_rule()
-    types = Enum.map_join([Atom.to_string(event), Export.type(event)], ", ", &"'#{&1}'")
+    types = Enum.map_join([Types.type(event), Export.type(event)], ", ", &"'#{&1}'")
 
     obj =
       "(CASE jsonb_typeof(#{e}.data) WHEN 'string' THEN (#{e}.data #>> '{}')::jsonb ELSE #{e}.data END)"
@@ -714,7 +715,10 @@ defmodule Oneiroi.SimaQian.LogCopy do
                 AND e.event_type <> $2
             )
             """,
-            [Export.stream_uuids(copy), to_string(Oneiroi.AgathosDaimon.Events.ForkMarked)]
+            [
+              Export.stream_uuids(copy),
+              Types.type(Oneiroi.AgathosDaimon.Events.ForkMarked)
+            ]
           )
 
         held

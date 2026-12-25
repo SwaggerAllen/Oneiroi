@@ -536,6 +536,7 @@ instant, so no sweep cadence decides how late a ballot closes.
 ## #64
 The witness has not given his word on this; the resident's lean is
 built, and the other answer is one setting away rather than a rewrite.
+Text until PR #420.
 
 ## #65
 The witness talks with people the resident never hears from, and what
@@ -606,16 +607,19 @@ minute at the aggregate decides once what is due. Ending the turn when
 the wake answers, and ticking at once, is the stream lane: no turn waits
 for a metronome. One attempt, because a retried wake is a second paid
 turn she never asked for.
+Text until PR #420.
 
 ## #71
 A beat is a record a person can read, and repo first wants it in the
 household's repository rather than in event lines; one file rendered
 whole is the contract's pattern (`CONTRACT.md`).
+Text until PR #420.
 
 ## #72
 The note says where to look, never what was said, for the reason the
 watch's poke does (#62): what she reads is hers to choose. The time is a
 guideline because her wake ends the turn first when she is done.
+Text until PR #420.
 
 
 ## #73
@@ -909,9 +913,11 @@ Two threads on one document split its feedback in two; finding the thread a post
 
 ## #110
 A review's decision is the conversation's next line: posted into the thread, it sits beside the talk that led to it, and the author reads it where she reads the rest.
+Text until PR #420.
 
 ## #111
 A feed that started the house's rounds on every event would turn each step into a round-robin nobody asked to visit; the threads are reused for what they are, a place with a history the house reads, and the wake pattern stays the owner's roster policy, never a new kind of thread.
+Text until PR #420.
 
 ## #112
 Item offsets belong to listing. A character offset by itself cannot identify which thread or document to open.
