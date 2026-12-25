@@ -295,6 +295,78 @@ defmodule Oneiroi.Apsu.Docs.GraphTest do
     end
   end
 
+  @delta ~S"""
+  # Delta
+
+  - **#1 Rows are read by number.** A read names its number.
+  - **#2 Old rows go.** Rows older than a year are dropped.
+  - **#3 Rows are read by key.** (Proposed by task #9's decision transfer, not built.) Supersedes #1. Keys are strings.
+  - **#4 Nothing is dropped.** (Proposed by task #9's decision transfer, not built.) Retires #2.
+  - **#5 Built rule.** (Proposed by task #8's decision transfer; built by task #8.) Supersedes #6.
+  - **#6 Replaced rule.** Superseded by #5.
+  - **#7 A built rule with a note.** (Proposed amendment by #3, not built: keys.) Supersedes #8.
+  - **#8 Older.** Superseded by #7.
+  """
+
+  defp delta, do: Graph.build(%{"delta" => @delta}, %{})
+
+  describe "proposed decisions (apsu#89)" do
+    test "a decision marked proposed and not built is proposed; a built mark or a note on a built rule is not" do
+      g = delta()
+      assert Graph.proposed?(g, {"delta", 3})
+      assert Graph.proposed?(g, {"delta", 4})
+      refute Graph.proposed?(g, {"delta", 5})
+      refute Graph.proposed?(g, {"delta", 7})
+      refute Graph.proposed?(g, {"delta", 1})
+    end
+
+    test "what a proposed decision changes whole stays live, marked as pending" do
+      g = delta()
+      assert Graph.status(g, {"delta", 1}) == nil
+      assert Graph.status(g, {"delta", 2}) == nil
+      assert Graph.pending(g, {"delta", 1}) == [{{"delta", 3}, "supersedes"}]
+      assert Graph.pending(g, {"delta", 2}) == [{{"delta", 4}, "retires"}]
+
+      {:ok, text} = Graph.report(g, ["delta"], root: "unused")
+      lines = String.split(text, "\n")
+
+      assert "delta#1 (to be superseded by delta#3 (proposed)) Rows are read by number." in lines
+      assert "delta#2 (to be retired by delta#4 (proposed)) Old rows go." in lines
+      assert "delta#3 (proposed) Rows are read by key." in lines
+      assert "delta#6 (superseded by delta#5) Replaced rule." in lines
+    end
+
+    test "once built, its change takes effect" do
+      g = delta()
+      assert Graph.pending(g, {"delta", 6}) == []
+      assert Graph.status(g, {"delta", 6}) == :superseded
+      assert Graph.status(g, {"delta", 8}) == :superseded
+
+      built =
+        Graph.build(
+          %{
+            "delta" =>
+              String.replace(@delta, "(Proposed by task #9's decision transfer, not built.) ", "")
+          },
+          %{}
+        )
+
+      assert Graph.status(built, {"delta", 1}) == :superseded
+      assert Graph.status(built, {"delta", 2}) == :retired
+      assert Graph.pending(built, {"delta", 1}) == []
+    end
+
+    test "the chain and a decision's neighbours show the proposed successor and the pending note" do
+      {:ok, text} = Graph.report(delta(), ["delta#1"], root: "unused", chain: true)
+      assert text =~ "chain: delta#1 -> delta#3"
+      assert text =~ "== delta#1 (to be superseded by delta#3 (proposed)) (systems/delta.md:3)\n"
+      assert text =~ "== delta#3 (proposed) (systems/delta.md:5)\n"
+
+      {:ok, text} = Graph.report(delta(), ["delta#1"], root: "unused", code_dirs: [])
+      assert text =~ "  delta#3 [supersedes] (proposed) Rows are read by key."
+    end
+  end
+
   describe "errors" do
     test "an unknown id, system or argument is one line" do
       assert Graph.report(graph(), ["alpha#99"], root: "unused") ==

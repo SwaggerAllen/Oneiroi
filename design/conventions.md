@@ -529,7 +529,9 @@ reported when it covers nothing, and the first set is:
   text, and `mix oneiroi.decision <sys>#<n> --chain --text` reads it. In
   a decision transfer a changed rule is a new proposed decision
   superseding the old, and the old one becomes a pointer when the build
-  lands, since until then it is still what is built. A standing doc reads in one
+  lands, since until then it is still what is built: a decision whose
+  body opens `(Proposed by ..., not built` changes nothing yet, to the
+  reader or the check (apsu#89). A standing doc reads in one
   voice, quotes nothing said inside the house except in its epigraph, and
   cites only what resolves inside the repository. A pointer in a
   retirement, supersession or citing clause names its system

@@ -38,6 +38,12 @@ defmodule Oneiroi.Apsu.Docs.Graph do
       A pointer's status is its own, and its mark names what it points
       to. `old_text/3` reads a pointer's old text from git, at the
       commit before the PR its reason's `Text until PR #N.` names.
+    * **Proposed** (apsu#89): a decision whose body opens with
+      `(Proposed by ..., not built`, as a decision transfer marks a new
+      or changed rule until its build removes the mark. What it changes
+      has not taken effect: its whole changes leave their targets live,
+      marked as pending (`to be superseded by <ref> (proposed)`), and
+      the decision itself is marked `proposed`.
 
   Pure over doc text, but for `load/1` and `code_citations/3`, which
   read the files under a root they are given.
@@ -78,7 +84,8 @@ defmodule Oneiroi.Apsu.Docs.Graph do
           line: pos_integer(),
           title: String.t(),
           text: String.t(),
-          pointer: pointer() | nil
+          pointer: pointer() | nil,
+          proposed: boolean()
         }
 
   @typedoc """
@@ -139,6 +146,7 @@ defmodule Oneiroi.Apsu.Docs.Graph do
       |> Enum.sort()
       |> Enum.flat_map(fn {name, text} -> decisions(name, text) end)
       |> Enum.map(&Map.put(&1, :pointer, read_pointer(&1, names)))
+      |> Enum.map(&Map.put(&1, :proposed, read_proposed(&1)))
 
     read =
       Enum.map(decisions, fn d ->
@@ -220,6 +228,14 @@ defmodule Oneiroi.Apsu.Docs.Graph do
                      "\\A[(*]*Superseded by #{@pointer_ref}(?:(?:\\s*,\\s*(?:and\\s+)?|\\s+and\\s+)#{@pointer_ref})*\\.[)*]*"
                    )
   @retired ~r/\A[(*]*Retired\b(?! in part)/
+
+  # A proposed decision (apsu#89): its body opens with `(Proposed by
+  # ..., not built`, the mark a decision transfer writes and the build
+  # removes. `(Proposed amendment by ...`, a note on a built rule, is
+  # not it.
+  @proposed ~r/\A[(*]*Proposed by\b[^()\n]*?\bnot built\b/
+
+  defp read_proposed(decision), do: Regex.match?(@proposed, body(decision.text))
 
   # A pointer-shaped decision (apsu#77): its body opens with
   # `Superseded by <refs>` naming them whole, or with `Retired` (not
@@ -461,10 +477,14 @@ defmodule Oneiroi.Apsu.Docs.Graph do
 
   defp unknown_system(name), do: "#{name}: no such system (no systems/#{name}.md)"
 
-  @doc "`:retired`, `:superseded` or `nil`: what the decision's markers, or a whole change of it, say."
+  @doc """
+  `:retired`, `:superseded` or `nil`: what the decision's markers, or a
+  whole change of it, say. A change a proposed decision states has not
+  taken effect (apsu#89): it is `pending/2`'s, never the status.
+  """
   @spec status(t(), ref()) :: :retired | :superseded | nil
   def status(graph, ref) do
-    kinds = for e <- graph.edges, e.to == ref, e.whole, do: e.kind
+    kinds = for e <- graph.edges, e.to == ref, e.whole, not proposed?(graph, e.from), do: e.kind
 
     cond do
       pointer = pointer(graph, ref) -> pointer.status
@@ -472,6 +492,22 @@ defmodule Oneiroi.Apsu.Docs.Graph do
       kinds != [] -> :superseded
       true -> nil
     end
+  end
+
+  @doc "Whether the decision is marked proposed and not built (apsu#89)."
+  @spec proposed?(t(), ref()) :: boolean()
+  def proposed?(graph, ref), do: match?(%{proposed: true}, graph.decisions[ref])
+
+  @doc """
+  The whole changes of the decision that proposed decisions state, each
+  `{from, kind}` by `from`: they take effect once `from` is built, and
+  until then the decision stays live (apsu#89).
+  """
+  @spec pending(t(), ref()) :: [{ref(), String.t()}]
+  def pending(graph, ref) do
+    for(e <- graph.edges, e.to == ref, e.whole, proposed?(graph, e.from), do: {e.from, e.kind})
+    |> Enum.uniq()
+    |> Enum.sort()
   end
 
   @doc """
@@ -914,6 +950,11 @@ defmodule Oneiroi.Apsu.Docs.Graph do
   end
 
   defp mark(graph, ref) do
+    proposed = if proposed?(graph, ref), do: " (proposed)", else: ""
+    proposed <> status_mark(graph, ref) <> pending_mark(graph, ref)
+  end
+
+  defp status_mark(graph, ref) do
     case {pointer(graph, ref), status(graph, ref)} do
       {%{status: status, to: [_ | _] = to}, _status} ->
         " (#{status} by #{Enum.map_join(to, ", ", &id/1)})"
@@ -924,6 +965,20 @@ defmodule Oneiroi.Apsu.Docs.Graph do
       {_pointer, status} ->
         " (#{status})"
     end
+  end
+
+  # A live decision a proposed one will change whole (apsu#89): `(to be
+  # superseded by sunna#264 (proposed))`, a retirement's `to be retired`.
+  defp pending_mark(graph, ref) do
+    graph
+    |> pending(ref)
+    |> Enum.group_by(fn {_from, kind} ->
+      if kind == "retires", do: "retired", else: "superseded"
+    end)
+    |> Enum.sort()
+    |> Enum.map_join(fn {verb, changes} ->
+      " (to be #{verb} by #{Enum.map_join(changes, ", ", &id(elem(&1, 0)))} (proposed))"
+    end)
   end
 
   defp id({name, n}), do: "#{name}##{n}"
