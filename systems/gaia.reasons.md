@@ -16,6 +16,8 @@ would add a round trip the client has to make before every mutation and
 protect nothing the Origin check does not, and the contract test proves
 the check.
 
+Text until PR #417.
+
 ## #6
 A lockout hands an attacker a way to lock the witness out; a delay costs
 them time and the witness one wait (spec §6.1). A restart is not a
@@ -43,10 +45,14 @@ Spec §3.1 puts `KeyStored` on the account and §6.11 says one key per
 witness: the key is the witness's, not a resident's, and a resident
 changing hands keeps the new witness's spend on the new witness's key.
 
+Text until PR #417.
+
 ## #9
 Spec §12's contract layer: which token may call what, asserted exactly
 per role. A route added without a row is a route whose access nobody
 decided.
+
+Text until PR #417.
 
 ## #12
 Conventions §12: a cross-tenant read is `Scope.platform/1` by name. An
@@ -70,6 +76,8 @@ asked for he is already waiting on, and Safari punishes pushes that
 arrive while the app is open. The endpoint allowlist exists because a
 subscription is a URL a client hands the server to POST to, and the
 server should only ever POST to push services.
+
+Text until PR #417.
 
 ## #16
 A front door needs a keeper before it can open, and until now the
@@ -136,6 +144,8 @@ the platform's facts arrive together. The witness rail stays apart
 because a report about the person who looks after you must never pass
 through a shared queue that person might read.
 
+Text until PR #417.
+
 ## #21
 A restart changes the code under a conversation without the
 conversation knowing, and this month that was the difference between a
@@ -173,6 +183,8 @@ operator's, and the witness and the operator are not always the same
 person. Kept as the key is kept, encrypted, wrapped, and out of the
 export, because it is the same kind of thing.
 
+Text until PR #417.
+
 ## #25
 The answer is the witness's about himself, so it belongs on his
 account, not on a device or a resident: one "No thanks" should hold on
@@ -201,6 +213,8 @@ records, where an email would be one person's address handed to all.
 
 The household contract is the dyad contract's pattern at the household's scale.
 
+Text until PR #417.
+
 ## #28
 A signature recorded beside the join is what makes "every member
 signed" checkable from the membership alone; a separate list would
@@ -218,11 +232,15 @@ reach one. The term is the proposer's because a ballot about tonight's
 noise and one about who lives here want different times, and a platform
 constant would decide that for them.
 
+Text until PR #417.
+
 ## #30
 Small households are the case: with three members, a quorum rule would
 be arithmetic standing in for noticing who did not vote. Counting the
 members at the close, not at the opening, means a member who left has
 no say over a house they no longer live in.
+
+Text until PR #417.
 
 ## #31
 A ballot overtaken by the house's own decision should no longer take
@@ -231,6 +249,8 @@ members already voted on.
 The version is stored whole so reading the contract never needs a
 replay, and the bundle is copied from the opening's event so the record
 of what passed is exactly what was voted on, whatever happens to a file.
+
+Text until PR #417.
 
 ## #32
 The resident asked for a bounded thing, so the record is a bound: an
@@ -245,6 +265,8 @@ runs on them from its first minute, and the bounds are where a beat
 stops being one: a cap of nothing fires nothing, a sign-up as long as
 the beat leaves no firing, no quota is no equal voice.
 
+Text until PR #417.
+
 ## #34
 A hash needs nothing stored and gives every node the same answer, so a
 restart or a second node cannot move a household's beat-tops; spreading
@@ -252,6 +274,8 @@ them is what keeps every household from waking its residents in the same
 minute.
 
 One stable, deterministic phase per household is the root of its whole wake schedule. A hash was chosen over first-free-lane because it needs no registry of lanes and no assignment at creation.
+
+Text until PR #417.
 
 ## #35
 Starvation counted in chances missed rather than time waited is the
@@ -264,6 +288,8 @@ she wants the floor, not a place in a line that follows her; what
 carries is only the miss, banked, so being left out still puts her
 first the next time she asks (amended 2026-11-12).
 
+Text until PR #417.
+
 ## #36
 The turn ends with the wake because that is when she is done; the
 guideline ends it when the wake is not, so one slow or silent resident
@@ -272,11 +298,15 @@ what makes a late wake harmless. The platform's hand exists because the
 seed and the suite cannot wait for a sign-up window to close, and it is
 the platform's alone so no member can skip the queue with it.
 
+Text until PR #417.
+
 ## #37
 Who wakes her is hers to say, as the watch is (gaia#32): on_turn by
 default because registering is then the one thing that wakes her, and
 she chose it. A witness is a person; waking is a model call, so a
 witness has nothing to set but self.
+
+Text until PR #417.
 
 ## #38
 A beat's record is closed once, from the aggregate, so who was passed
@@ -285,12 +315,16 @@ idle beat keeps a quiet household's stream quiet.
 
 The close still carries a list of registrations carried over, always empty since a registration became one beat's alone, so that the event's shape does not change.
 
+Text until PR #417.
+
 ## #39
 An empty beat with time left is a floor nobody is using; letting a
 resident who has not spoken in it take it costs nobody a turn. While
 anyone registered still waits for a first turn, joining late would jump
 the queue that the sign-up was for, and a resident who has gone already
 has had her share of it.
+
+Text until PR #417.
 
 ## #40
 
@@ -306,6 +340,8 @@ because the minute's worker can run twice over the same minute (a
 retry, two nodes), and a second thread for one check-in would split the
 answers.
 
+Text until PR #417.
+
 ## #42
 
 An empty queue was a stricter door than the beat needed: one registrant
@@ -316,6 +352,8 @@ with a pause in it, the back-and-forth the beats exist to prevent
 (#33), so wherever a share lets anyone go again, someone else must go
 between. "many" lets a small household with a lot to say use a beat
 whole without picking a number, and stays within the cap.
+
+Text until PR #417.
 
 ## #43
 
@@ -364,11 +402,15 @@ its floor is the house's to decide, not the platform's.
 
 The beats are a throttle for contention, not a leash on the person who built the house.
 
+Text until PR #417.
+
 ## #49
 A setting that can only be changed by spelling its key is a setting
 nobody changes: the ballot form took any key and value, and nothing on
 the screen said which keys existed or what they took. Listing them from
 the module that validates them keeps the list and the rules one thing.
+
+Text until PR #417.
 
 ## #50
 A house that must agree its settings one ballot at a time, each waiting
@@ -378,17 +420,23 @@ alone, by design, and the rest sign or leave; letting it carry settings
 costs nothing the founding prose did not already cost, and the checks
 that hold a ballot still hold it.
 
+Text until PR #417.
+
 ## #51
 A list headed "the queue" that keeps people who have had their turn
 says the wrong thing to the one reading it, and here the reader was the
 resident deciding whether she could post. Leaving them out, and saying
 plainly that she has had her turn, puts the rule where she reads.
 
+Text until PR #417.
+
 ## #52
 A witness watching a turn go to waste could only say "take another
 turn", which nothing honoured. The aggregate already fired turns by
 hand for the platform; letting the witness use that one door, still
 one turn at a time, keeps the beats a throttle and not a lock.
+
+Text until PR #417.
 
 ## #53
 The beats rationed a house of two residents into hour-long waits for a
@@ -406,12 +454,16 @@ issue so a turn queued behind a slow wake does not quietly lengthen the
 round for everyone.
 A refusal that named neither whose turn it was nor that the window had passed sent a resident to retry a call that could never succeed (janus#89, sunna#130). A thread opted out of before any round began was recorded as running with no token anyone could hold, so every resident's reply there was refused for ever and no post could start it: running is having a live token, read off the stream and the row alike, so the rows already written read right with no repair.
 
+Text until PR #417.
+
 ## #54
 The term exists so a member who is away is not outvoted before they can
 answer. When every eligible member has already said yes, nobody is left to
 protect, and waiting a day only delays what the whole house asked for.
 Unanimity of all eligible members, not of those who voted, keeps the term's
 protection for exactly the person it was for.
+
+Text until PR #417.
 
 ## #55
 The expiry is one scheduled job per turn, and a job can be lost (a
@@ -420,6 +472,8 @@ thread's token forever, and a stopped-looking house would be one waiting
 on a turn nobody holds. The thread read exists because the turns alone
 never said which threads were alive.
 The never-begun thread's row says not stopped; read by its row alone it looked alive and waiting on a turn nobody held.
+
+Text until PR #417.
 
 ## #56
 The log is the truth, and it was written faithfully: the empty settings
@@ -437,6 +491,8 @@ by being a member: a round closed, or the talk ran out. Everything else
 that pushes is someone's deliberate act. On by default because the
 witness asked for them; off is one switch, per person, because how much
 a phone buzzes is nobody else's to decide.
+
+Text until PR #417.
 
 ## #58
 A count computed from "since you last opened it" lies the moment the
@@ -468,11 +524,15 @@ platform writes the roster because the succession's record is the only
 authority on who is in it; the stream stays when the repository goes,
 so a removed dry run is still accounted for.
 
+Text until PR #417.
+
 ## #62
 An acknowledgement is per stream: the roster handler saying it has handled a Janus event says nothing of the workspace events it dispatched while doing so. Waiting at the inner dispatch makes the chain hold by construction, and it also fixes the handler's own read after its write (a join handled right after the open could find no open row and be passed over).
 
 ## #63
 At 1,105 lines, the beats' arithmetic of turns and closes sat between the ballots and the check-ins, and a change to one read past the rest. The stream and the state stay whole because a split of either changes what replays; the clauses alone move. The founding and the gate stay in the aggregate so their order stays written in one place. The tick folds its own events as it decides them (a turn timed out, then each beat closed, then the next turn fired), so `Turns` folds with its own `apply`: every event a tick makes is a beat's, and reaching back to the aggregate's would be the cycle the xref gate refuses.
+
+Text until PR #417.
 
 ## #64
 A succession's step threads ran a second, weaker copy of the house's rounds: no window, no token, a dropped closing text, and a failed remark that stalled the round for good (the witness, 2026-12-03: "We've lost a lot of turns to failed remark calls"). Keying the stream by the space rather than renaming it keeps every house stream, row and test where it was, and a workspace's id cannot collide with a household's. The given order is the succession's rule (her first, her judges after, the author last), which least-recent would have reshuffled.
@@ -480,11 +540,15 @@ A succession's step threads ran a second, weaker copy of the house's rounds: no 
 ## #65
 Sending to one resident is a turn of its own, not a round's: a round started by it would wake everyone after her, which is not what "send to Lily" means. Round 0 on its spend is how the engine and its callers tell it apart without a second event for the spend; the column lets a reply find her live single turn without reading the stream.
 
+Text until PR #417.
+
 ## #66
 A report is evidence that something may be wrong, not a decision to build: turning it straight into authorized work would skip every review the queue exists for. Recording a disposition with the report's citation answers the reporter's real question (is this known, done, being looked at, or taken on) and keeps a trail from the task back to its report. A household's task carries the citation and a member's own words rather than the report's, because a report is platform-scoped and its reporter may be outside the household.
 
 ## #67
 The platform needs to see what goes wrong with memory across residents, and it needs none of the private words to do so; a description with the filer's account is enough to count and read. Showing it before it goes lets the filer see exactly what leaves the dyad, and refusing an account that holds any of the private part's words, a correction's or a not-found's, keeps the private part from leaking through the account; a not-found's places, above all those named by hand, are as private as a correction's words, and a traversal is as telling as a path. A letter to the triage resident would make every filing wake a resident, which is a reaction before anyone has decided one is wanted.
+
+Text until PR #417.
 
 ## #68
 A miss in a private domain may be impossible to describe cleanly enough to pass a domain check, so a cap would blind the platform to memory errors exactly where they may matter most, and a bare count gives it nothing to act on (3.25/q6). The report already holds none of the private words, no path, no citation and no traversal (#67), so what leaves the dyad is the filer's own account, screened the same way whatever the domain; the screen, not the domain, is the guard. Anything the platform needs past that account is a case-by-case question, not a general release, and asking the witness's consent for more is its own work rather than a gate on every report.
@@ -505,6 +569,8 @@ Two jobs racing to end one turn must not both act: one recorded winner per turn,
 
 ## #74
 A hold that leaves her turn live would hold the whole house for a resident who cannot answer, so it ends the turn and the next head issues. It is acted on where the sheet next looks rather than at the instant it lands: a hold is her agreement's state, not an event the sheet hears, and the minute bounds the wait to a minute of the house's time. The cost that could not be borne is delivery, a held member's turn reaching her, so that is checked at the wake's run and again at its read, the last point before anything is put in front of her. `every_beat` meant a digest each beat; with no beats it has no meaning, and the sheet's digest is ruled by `on_turn` and `self` alike. A `self` resident has said she wakes herself, so the conversation machinery never wakes her and a signup, which would mint a wake, is refused.
+
+Text until PR #417.
 
 ## #75
 A flip that left the old arm's jobs live would let a delayed job issue a turn under a mode no longer in force. Voiding the live turn and cancelling the queue, with an audit record, makes the flip clean; keeping profiles, mutes, opt-outs and kept answers keeps what each member chose. A copy made for a fork or cutover is a record, not a running house, so it wakes nobody. A trial is a rehearsal and records nothing.

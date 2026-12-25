@@ -1146,8 +1146,8 @@ defmodule Oneiroi.Apsu.Policies.DocsTest do
       assert length(floored.(0)) == 4
     end
 
-    test "the floor is each system's highest number on the branch that added it" do
-      assert Docs.floors()["apsu"] == 76
+    test "a swept system has no floor, and a floor left is a positive number" do
+      refute Map.has_key?(Docs.floors(), "apsu")
       assert Enum.all?(Docs.floors(), fn {_name, n} -> is_integer(n) and n > 0 end)
     end
   end
