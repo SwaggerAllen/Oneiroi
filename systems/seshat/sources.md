@@ -13,7 +13,13 @@ scope: What comes from outside or is asked of the reader: the oracle, research, 
 
 # seshat/sources
 
-<!-- oneiroi:stub: written by mix oneiroi.docs.split; replace it with what this subsystem covers and where its code lives, then its #1 Owns and its Depends on (apsu#91) -->
+What comes into her library from outside or is asked of her reader: the oracle's questions and answers, research questions, digests, external pages and repositories' documents, PDFs page by page, the reader installed on the witness's machine, and her reading library of books. Its code is `lib/oneiroi/seshat/sources/`, its stores and the book controller under `lib/oneiroi_web/`; the file map lists them.
+
+## #1 Owns
+
+The oracle's records (`seshat_oracle`), research (`seshat_research`), digests (`seshat_digest`), external copies (`seshat_external`), and her books and readings (`seshat_book`, `seshat_book_read`), each book's history file written by its worker on the `seshat_books` queue.
+
+## Decisions
 
 - **seshat#34 The oracle's questions and answers are the library's.** (Brain seshat#49.) Each named question is recorded on the library stream, numbered from the oracle sequence, with its sources (refs) and the asking conversation; an unnamed question or a source that is not a ref is refused. The answer is written at `oracle/<number>-<slug>.md` through the core write (the oracle kind is the core's and cites, so its sources are edges) and recorded with the confidence it stated, what it read (the sources named and every memory its tools opened), what its answer says it used, in citation form, and the model that read; a failure is recorded with the reason in words; a settled question takes neither again. The oracle projection is the deliberate query: by a source named, read or used, by status, by who asked, by words in the question, newest first; the answers are documents like any other, and the ranked index never surfaces them unasked. `oracle/` is in the machine backup class.
 - **seshat#38 Research is a named question the reader answers into research/.** (Spec F24.) A question is recorded on the library stream, numbered from its own sequence: named, at most 2,000 characters, with at most ten http(s) pages to start from, else refused. The reader (xenia#15, #16) reads the open questions, told of them by its waiting read, and answers with a summary and a note per page: the platform writes `research/<n>-<slug>/task.md` (the question, who asked, when, the pages started from, the summary, the sources listed) and one `<i>-<slug>.md` per page (title, its URL, the notes), at most twenty, through the core write on the resident's behalf with the reader as actor, records the answer and tells the asking conversation by letter; a failure is recorded with its reason and told too. A settled question takes neither again. The notes are summaries in the reader's words, never copied passages. Questions are found by status; the witness asks from Connections.
@@ -27,3 +33,9 @@ scope: What comes from outside or is asked of the reader: the oracle, research, 
 - **seshat#142 A reading answers on its row; the history file and the index follow it.** (It bears on seshat#98's reading.) A reading, a peek and an unread each answer once their row is recorded: her place and each chapter's state are read from the rows, so the answer never waits on a file. `history.md` is rendered from the rows and written after the answer, a moment later, by one job a resident and book that takes every reading made while it waits; that write runs her index, which is when a first read's chapter becomes searchable. An unread darkens its chapter before it answers, its chunks dropped at once, so the floor never waits on the job. A history write that fails is logged and caught up by the next reading's job, which renders every row (seshat#127's rule, unchanged); a reading is never refused or retried for it. The write is the reading's actor's, as it was.
   - *What it bears on.* seshat#98, whose rules state the change.
   - (Built: `BookHistoryWorker` on the `seshat_books` queue, unique by resident and book while one waits, a two-second delay. Tested by `test/oneiroi/seshat/books_test.exs`: a read answered and its row recorded with the file and the index untouched and one job queued; a second reading joining that job; the job writing the file as hers and lighting the chapter; an unread dark to search before its job; and a write her repository refused logged and caught up by the next reading's job.)
+
+## Depends on
+
+Boundary deps, as `lib/oneiroi/seshat/sources.ex` declares them: agathos-daimon, kumbukumbu, sima-qian, seshat/library.
+
+That nested boundary comes with the code split (plan 3.7); until then the line is what this part's code calls today, within `lib/oneiroi/seshat.ex`'s.

@@ -31,7 +31,13 @@ scope: A space as the house's code reads it, a succession's workspace on it, and
 
 # seshat/workspace
 
-<!-- oneiroi:stub: written by mix oneiroi.docs.split; replace it with what this subsystem covers and where its code lives, then its #1 Owns and its Depends on (apsu#91) -->
+A space as the house's code reads it: one struct the household's code takes for a house or a succession's workspace, the succession's workspace on it with its roster and seal, its step threads, and every space's files recorded as events and read from their projection, imported once, with its root renders following their inputs. Its code is the workspace, step threads and read-model modules under `lib/oneiroi/seshat/household/`, the root renders' and space removal's handlers, the read model's projector and store, and the succession workspace controller under `lib/oneiroi_web/`; the file map lists them.
+
+## #1 Owns
+
+Each space's files as events on its own stream, `house-files-<space_kind>-<space_id>`, recorded after each commit lands and retried when the record fails; the platform-scoped read model they fold into (`seshat_house_space`, `seshat_house_commit`, `seshat_house_thread`, `seshat_house_post`, `seshat_house_file`, `seshat_house_reacts_rev`); each space's one-time import, one job at a time on the `seshat_house_model` queue; `CONTRACT.md`, a household's descriptor and a succession's `WORKSPACE.md` as renders of their inputs; a removed workspace's rows.
+
+## Decisions
 
 - **seshat#111 A workspace's step threads are ordinary threads with their own wakes.** Retired by janus#54: the succession's threads are its own.
 - **seshat#113 The house's code reads its workspace through one struct, the seam a succession's will use.** The workspace (`Oneiroi.Seshat.Workspace`: kind, id, household, repository, slug, citation prefix, audience, members, policy) is plain data, never a behaviour, so the library names no system that opens a workspace (a Seshat to Janus edge would close a cycle). The house's is built from Gaia exactly as the membership check always read it (its members, its slug, the household's audience, every piece of the house's machinery on), and any other space is refused until one is opened. The house's file view and lock, provisioning, authorship (a member's name from the workspace's members) and posting check take the workspace, and the repository and the lock come from it, the files it opens being the read model's once its space is imported (seshat#162); a citation's prefix (`house/<slug>:`), the shelf's slug and a promotion's and a turn's audience come from it. A platform path with only a household's id (a check-in, a ballot's close, a records render, `SHEET.md` (seshat#159), a review's note) builds the house's from that id. The contract, ballots, the sheet (gaia#69), rounds, watches, mutes and pushes still call Gaia by the household's id.
@@ -69,3 +75,9 @@ scope: A space as the house's code reads it, a succession's workspace on it, and
   - A read reads what it shares with its layers once and hands it down: the members with their names (gaia#77) are the workspace's, and the contract, a thread's ballot, the turns' wake profiles and an owner's name are answered from them; the shelf reads only its ballots' marks, the turns the house's settings once, and the unread both its counts' posts and marks in one read each.
   - An imported space's read never builds the space's whole path map: a reader that needs a file's place reads it on its first ask, held for that request, and the files list asks only for the paths it names.
   - Answers are unchanged: the transaction changes no read's rows and no scope a read is made under.
+
+## Depends on
+
+Boundary deps, as `lib/oneiroi/seshat/workspace.ex` declares them: agathos-daimon, gaia, kumbukumbu, sima-qian, seshat/household, seshat/library.
+
+That nested boundary comes with the code split (plan 3.7); until then the line is what this part's code calls today, within `lib/oneiroi/seshat.ex`'s.

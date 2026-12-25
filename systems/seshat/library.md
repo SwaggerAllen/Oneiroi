@@ -52,7 +52,13 @@ scope: Her library: document kinds and the shelf, the write and adoption flow, t
 
 # seshat/library
 
-<!-- oneiroi:stub: written by mix oneiroi.docs.split; replace it with what this subsystem covers and where its code lives, then its #1 Owns and its Depends on (apsu#91) -->
+Her library: the registry of document kinds and the shelf they are shown on, the write and adoption flow through which every document enters her repository, the vector index over it and the library's half of the one search, a document's versions and the witness's edit leases, writing's review and publish, keepsakes, the archive, the theme, her nouns and installed plugins' files. Its code is the library aggregate at the top of `lib/oneiroi/seshat/` and `library/` (but the citation modules), with `kinds/`, `theme/`, `pieces/` and `nouns/`, their projectors and stores, and the library, kinds, theme and piece controllers under `lib/oneiroi_web/`; the file map lists them.
+
+## #1 Owns
+
+The library stream, `library-<resident_id>`, one per resident: who wrote, adopted, moved, archived or removed each document and what it hashed to, each with its lineage, and the pieces published, discussions opened, keepsakes noted and the oracle and external fetches recorded on it. The document rows (`seshat_document`), their chunks and vectors (`seshat_chunk`), the index runs (`seshat_index_run`, the nightly run on the `seshat_nightly` queue), discussions (`seshat_discussion`), moves (`seshat_document_move`), versions (`seshat_document_version`), the witness's edit leases (`seshat_lease`, on the db-only list) and writing's reviews (`seshat_piece_review`). Her kinds ledger on `kinds-<resident_id>` (`seshat_user_kind`, `seshat_kind_gate`, `seshat_kind_gate_proposal`) and her theme ledger on `theme-<resident_id>` (`seshat_theme_proposal`, the three seeds in `THEME.md` at her root). The shared write of every file rendered from rows (the journal's days, the scenes' days, a digest, a book's history), held byte for byte by its golden test. The witness's pastes into `human-correspondence/`. The embedding model, `SESHAT_EMBEDDING_MODEL`, pinned platform-wide (spec §6.5). The files themselves live in the resident's repository on disk, which is records' (sima-qian#14): this system writes there and the backup commits by class.
+
+## Decisions
 
 - **seshat#3 Path is kind and the registry says what a kind may do; adding a kind is a registry row plus a skill, or a descriptor of hers (seshat#51).**
 - **seshat#5 The memory-wiki plugin is cut; `wiki/` stays a plain searchable kind.**
@@ -103,3 +109,9 @@ scope: Her library: document kinds and the shelf, the write and adoption flow, t
   - *Approximate past it.* Past the bound the search answers from the chunk index's approximate read: its candidates in the index's order, scanned past other residents' rows until enough are found, put in order by their exact distances, under the same bound. The answer says it is approximate: the tool in its words, the library's search route in a response header, the one search in its answer. A narrowed one search reads the index's candidates and narrows them after, so past its bound it may answer fewer documents than asked.
   - *Refused by name.* Only when that read cannot be had (the index not built, the index invalid, a pgvector without iterative scans) or runs past the bound too is the search refused, one message a check with the check named.
   - *Asked for.* The tool's optional argument asks for the approximate read outright, and the answer says it is approximate as asked. The default stays exact; asked with no index to read, it is refused by the same checks.
+
+## Depends on
+
+Boundary deps, as `lib/oneiroi/seshat/library.ex` declares them: agathos-daimon, ethos, gaia, kumbukumbu, nisaba, sima-qian, seshat/citations, seshat/journal, seshat/memory_reports, seshat/sources.
+
+That nested boundary comes with the code split (plan 3.7); until then the line is what this part's code calls today, within `lib/oneiroi/seshat.ex`'s.

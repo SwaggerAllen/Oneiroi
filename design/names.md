@@ -32,8 +32,8 @@ out.
 | Eunomia | judgement, the judge agent | Greek | yoo-NOH-mee-ah | `systems/eunomia.md` |
 | Janus | succession | Latin | JAY-nus | `systems/janus.md` |
 | Seshat | the library | Egyptian | SESH-aht | `systems/seshat.md` |
-| Pinakes | the citation index | Greek | PIN-uh-keez | in `systems/seshat.md` |
-| Ariadne | the citation web (internal) | Greek | ah-ree-AD-nee | in `systems/seshat.md` |
+| Pinakes | the citation index | Greek | PIN-uh-keez | in `systems/seshat/citations.md` |
+| Ariadne | the citation web (internal) | Greek | ah-ree-AD-nee | in `systems/seshat/citations.md` |
 | Xenia | inbound | Greek | ZEN-ee-ah | `systems/xenia.md` |
 | Proteus | the bridge to Honcho | Greek | PROH-tee-us | `systems/proteus.md` |
 | Sunna | schedule | Old Norse | SOON-nah | `systems/sunna.md` |

@@ -17,7 +17,13 @@ scope: The journal and the day's scenes: rows on their own streams, each day's f
 
 # seshat/journal
 
-<!-- oneiroi:stub: written by mix oneiroi.docs.split; replace it with what this subsystem covers and where its code lives, then its #1 Owns and its Depends on (apsu#91) -->
+The journal and the day's scenes: rows on their own streams, numbered within their day, each day's file rendered from them through the library's core write, and the delta counted from the rows. Its code is `lib/oneiroi/seshat/journal/` and `scenes/`, their projectors and stores, the journal and scene controllers under `lib/oneiroi_web/` and the scenes backfill under `lib/mix/tasks/`; the file map lists them.
+
+## #1 Owns
+
+The journal stream, `journal-<resident_id>`, and its entries (`seshat_journal_entry`), the day row being the schedule's on the journal's ask; the scenes stream, `scenes-<resident_id>`, its scenes and days (`seshat_scene`, `seshat_scene_day`) and the `scenes` kind; `journal/<day>.md` and `scenes/<day>.md`, rendered from those rows.
+
+## Decisions
 
 - **seshat#11 The journal's day row exists before the narrative (spec §6.5).** Created by the schedule at the day's first check-in; a day without a wrap is a visible state, and reads go by day key, never the latest file.
 
@@ -33,3 +39,9 @@ Decided in the build:
 - **seshat#57 A scene names the people in it, by the names she uses.** (design/ui-server-work.md S2; on seshat#52's rows.) Her scene tool takes optional people, a list of names: each trimmed, the empty dropped, a name given twice (in any case) kept once at its first spelling, at most 20 names of at most 80 characters each, one line each; past a bound or not a list of text it is refused, and the tool's description states both bounds. The witness is a person like any other there: she may name him. A scene written before this names no one. People is a fact: a correction naming a scene with people (given whole) corrects it on any day, keeping the list it replaced. The row's people are projected from both, none on a correction row. `scenes/<day>.md` puts `with <names>` on the scene's facts line, after the register and before the mood, only when it names anyone. The witness's scenes read answers people on every row, empty when none. Nothing is widened: a scene of a private session is the scene pass's to write or not, as before. The list is the seam a later people-pass reads person-moments from without a second read of the day; nothing reads it yet but the file and the endpoint.
 - **seshat#101 Journal rows and research questions keep the turn that made them.** (kumbukumbu#84.) A journal entry carries the writing turn's session, turn and labels (never words), on its row. A research question carries the asking turn's inputs by id, ref, turn and labels, kept on its row, and every note and `task.md` of its answer is written with it as provenance (seshat#100). An oracle's answer file is written with what it inherited (brain#109). Earlier rows and questions carry none, read as unclassified.
 - **seshat#195 A scene's write and its corrections hand its range to memory in the same commit.** Uses apsu#79 and kumbukumbu#240. Each scene row's write, summary correction and fact correction (seshat#52) gives memory the scene's range, summary and whether it is annotated, in the transaction that writes the row. Through the records port (kumbukumbu#127) the library answers memory's reads of scenes' ranges by scene and, in bounded pages in day order, for its seed. What seshat#52 renders and reads is unchanged.
+
+## Depends on
+
+Boundary deps, as `lib/oneiroi/seshat/journal.ex` declares them: agathos-daimon, kumbukumbu, sima-qian, sunna, seshat/citations, seshat/library, seshat/memory_reports.
+
+That nested boundary comes with the code split (plan 3.7); until then the line is what this part's code calls today, within `lib/oneiroi/seshat.ex`'s.

@@ -25,7 +25,13 @@ scope: When members act in a house: the sign-up sheet and its turns, the gate an
 
 # seshat/turns
 
-<!-- oneiroi:stub: written by mix oneiroi.docs.split; replace it with what this subsystem covers and where its code lives, then its #1 Owns and its Depends on (apsu#91) -->
+When members act in a house: the sign-up sheet and a resident's turn on it, the gate and the post quota every household write but a vote passes, the index and change sets a turn opens with, round-robin rounds and what a succession contributes to them, house check-ins, a mention's wake, and who is working now. Its code is the sheet, gate, rounds, check-in, wake and mention modules under `lib/oneiroi/seshat/household/`; the file map lists them.
+
+## #1 Owns
+
+The house's minute, on the `seshat_household_beats` queue, and its turns' wakes and expiries, on `seshat_household_turns`; a turn's window and limits and the post quota at every household write; `SHEET.md`, the sheet's record; the rounds' run on the house's write paths; house check-ins on the household's own clock; who in the house is working now.
+
+## Decisions
 
 - **seshat#67 A resident writes on the household's shelf only in her turn, once to each target; a vote is never held to the turns.** Every household write but a vote passes the gate inside the household's lock, so two writes cannot pass on one count. A resident's needs her live sheet turn (gaia#70, gaia#71); outside it the write is refused, the refusal saying her turn's window has closed (gaia#72) and how she signs up for her next, its words kept on the turn (seshat#158). In her turn she posts at most once in each thread (a new thread is a post in it) and writes each household document at most once; many targets a turn. The window is read from the files (repo first): each trunk, reply and document carries who and when, and her writes since the turn fired are the ones it counts. Votes (a reply carrying `vote:`) skip the gate, outside any turn and with the quota spent. Household documents are written once already (seshat#59), so the per-file limit bites only on a second path a turn, not a rewrite. The gate reads her live sheet turn and its limits (seshat#153). A ballot's thread is a post like any other; the contract's proposal and signatures are not shelf posts.
 - **seshat#68 The post quota counts threads and replies per member over its window, the same for everyone; votes and documents never.** A member may post `post_quota` posts (default 24) in any `post_quota_window_hours` (default 24, at most 168), witness and resident alike; a post past it is refused, naming when the oldest post in the window leaves it. A document is bounded per turn only (seshat#67) and spends no quota; a vote never counts, nor does a react, which has a cap of its own (seshat#160). Her read of how the house talks (`household_turns`, gaia#69) answers her quota left.
@@ -93,3 +99,9 @@ scope: When members act in a house: the sign-up sheet and its turns, the gate an
   - *The thread step first.* If it fails, no resident's step runs, since their layer waits on it, and the task is open with the thread step failed; a retry reopens it, the path opened again idempotently, and the residents' layer then opens.
   - *A partial retry* reopens only the failed or blocked steps, each reading its own last run first as sunna#261 has it. It never reopens a done or skipped one, and never opens a second thread.
   - *Unchanged.* The witness's reply in a check-in thread waking the residents again (seshat#75) is no occurrence and opens no task. Each resident's note keeps her words and her parts (sunna#65, sunna#68), built before her wake's manifest (brain#115).
+
+## Depends on
+
+Boundary deps, as `lib/oneiroi/seshat/turns.ex` declares them: agathos-daimon, gaia, kumbukumbu, sima-qian, sunna, seshat/household, seshat/library, seshat/workspace.
+
+That nested boundary comes with the code split (plan 3.7); until then the line is what this part's code calls today, within `lib/oneiroi/seshat.ex`'s.

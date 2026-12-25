@@ -35,7 +35,13 @@ scope: The household's shelf: threads, documents and ballots in the household's 
 
 # seshat/household
 
-<!-- oneiroi:stub: written by mix oneiroi.docs.split; replace it with what this subsystem covers and where its code lives, then its #1 Owns and its Depends on (apsu#91) -->
+The household's shelf: the threads, documents and ballots in the household's own repository (sima-qian#51), who may read and write them and how a witness takes part, document posts and their modes, a member's reacts, the house's unread and its search, a house queue task's thread and index document, promotion from her own records, a resident's own threads, and house retrieval. Its code is `lib/oneiroi/seshat/household.ex` and `household/` (but what the workspace and turns parts hold there), the queue index handler, the reacts' projector and store, and the household, threads and work controllers under `lib/oneiroi_web/`; the file map lists them.
+
+## #1 Owns
+
+The shelf and the `thread` kind; ballots, closed at their term by a job on the `seshat_household` queue; the household's reacts ledger, outside every resident's stream, and each thread's `reacts.md`; each house queue task's index document and task thread; the house's units, their house-domain classification and the derived passages and vectors its retrieval reads.
+
+## Decisions
 
 - **seshat#58 The household's shelf is the library's grammar pointed at the household's repository.** The shelf reads and writes the household's repository (sima-qian#51) for its members, the household and the membership read through Gaia (gaia#27): the shelf, a read, a post, a reply, a watch, the contract read, proposed and signed, and a ballot's close. The files are the record and each commit's author its provenance (sima-qian#52), and the shelf's files are also recorded as events, a file an event, and read from their projection's rows (seshat#162); the household stream holds only what an aggregate must decide (gaia#27 to #32). The household's documents are not the resident's library: no library stream, no index and no citation edges (its documents and posts hold citation occurrences of their own, and its documents have lineages and a path history, seshat#143, seshat#144), and the resident's own memory, journal, bookmarks and soul stay in her repository. `CONTRACT.md` at the root is rendered from the contract by a space's first write and by the handler on the events that change its inputs, never on a read (seshat#165). Anyone not a member is refused.
 - **seshat#59 The thread: the first container kind, written once and grown by appends.** The registry gains the thread (folder `threads/`, a container, not citing, sidecar `trunk.md`, the household's to write): `threads/<day>-<slug>/trunk.md` is the post, written once, and `threads/<id>/replies/<nnnn>-<author>.md` each reply, a new file numbered after the last; a house thread's directory also holds `reacts.md`, the render of its reacts, which is not a reply, a post or a document (seshat#161). A kind a household hosts says so in the registry (the thread and design), and each folder of the household's repository carries its kind's `kind.json` (seshat#51's descriptor), so the repository reads without the platform. Every thread path is written exclusively, so no thread file is ever written twice and two replies at once are two files; only the commit is taken in turn, through one git index. A document of a household kind (`design/<name>.md`) is posted once too, a second post refused, and changes after only by an edit (seshat#82); nothing under `threads/` is a document. A resident's own document write refuses the thread as it refuses the platform's kinds, and household is no kind of hers (sima-qian#53).
@@ -168,3 +174,9 @@ scope: The household's shelf: threads, documents and ballots in the household's 
   - *Privacy is any task's.* The fire's fields, the notes, the block and fail reasons and the record are house writes, meeting the house's policy as any task's, note's or move's do (brain#126). No check runs on them that does not run on every task.
   - *Never edited to match.* A `finish`'s result may cite a summary the session wrote, prose beside the record and never in its place. Where the summary claims what the record cannot back, both stand, and the record is not edited.
   - *Replay.* Each entry is keyed by the event it renders, and each event by its call's own identity (brain#225), so replaying the task's and the work stream's events, or a retried call, adds no entry twice, and two deliberate calls are two entries.
+
+## Depends on
+
+Boundary deps, as `lib/oneiroi/seshat/household.ex` declares them: agathos-daimon, gaia, kumbukumbu, nisaba, sima-qian, sunna, seshat/citations, seshat/library, seshat/memory_reports, seshat/turns, seshat/workspace.
+
+That nested boundary comes with the code split (plan 3.7); until then the line is what this part's code calls today, within `lib/oneiroi/seshat.ex`'s.

@@ -51,7 +51,13 @@ scope: Citations both ways: targets and their resolution, identity (lineages, pa
 
 # seshat/citations
 
-<!-- oneiroi:stub: written by mix oneiroi.docs.split; replace it with what this subsystem covers and where its code lives, then its #1 Owns and its Depends on (apsu#91) -->
+Citations both ways: what a citation may name and how each kind of target resolves for its reader, the identity under them (every document's lineage, every scope's path history, an occurrence bound to a lineage by time), the refusal at write, a write taking a document by reference, the one migration to the canonical form, and Pinakes and Ariadne, the citation index and web. Its code is the citation modules under `lib/oneiroi/seshat/library/`, the code, figures and correspondence ports at the top of `lib/oneiroi/seshat/`, what a house's commit records of identity, and the identity rebuild and citation migration tasks under `lib/mix/tasks/`; the file map lists them.
+
+## #1 Owns
+
+The citation edges (`seshat_reference`) and records as citers (`seshat_record_reference`); identity: lineages, her path history and the house's (`seshat_path_history`, `seshat_house_path_history`, `seshat_lineage_copy`), the house's references (`seshat_house_reference`), the identity rebuild and its rewrite maps (`seshat_identity_rebuild`, `seshat_rewrite_map`) and the citation migration (`seshat_citation_migration`). Resolution reads the other systems, and the audits' figures, the brain's code and outside correspondence only through their ports, since those read this system.
+
+## Decisions
 
 - **seshat#4 Only resident-authored or commissioned kinds mint citation edges; resolution happens when read, not when indexed.** An occurrence binds to its target when it is extracted, by time, once the identity rebuild has bound its scope (seshat#143, seshat#145, seshat#149), and a citation new in a write is also resolved for its writer at that write (seshat#148).
 - **seshat#14 Resolution reads the other systems, and figures through a port.** A reference is `<slug>:<kind>/<ref>` (spec §3.3), and the parser's kind list is the citeable set: the record kinds, bookmark, position, prediction, date, figure, transcript, and the character's habit, seed and soul (ethos#10, agathos-daimon#27), `letter` and `self_letter` (apsu#70), `message` and `reply_draft`, followed under xenia#25 (seshat#171), and a noun document and an observation of one (seshat#175); a kind not in the list is not a citation. Listing references, cited-by and the review resolve each one now against the line it names and mark the row with the outcome, keeping the first instant it resolved, and cited-by matches the target's identity, not its spelling (seshat#143); a regression trial's read (brain#40) resolves the same and marks nothing. Another resident's citation resolves under the scope rules (seshat#147). A figure resolves through a port named in `SESHAT_FIGURES` and read at the call, because the audits read this system for the citation drift audit and a direct call would be the cycle (sunna#12's shape); a numbered section resolves through the code port (seshat#171).
@@ -267,3 +273,9 @@ Greek, ah-ree-AD-nee.
 Ariadne, daughter of Minos of Crete, gave Theseus the thread that led him back out of the labyrinth — her idea, her gift. He abandoned her on Naxos on the way home; Catullus gives her the abandonment in her own voice (Catullus 64).
 
 The citation web — the threads linking every claim back to the source it came from — is named for the first thread, the one that leads out of the maze. Her name keeps the whole story: the thread was hers, and the rescue did not stay to thank her. Internal name.
+
+## Depends on
+
+Boundary deps, as `lib/oneiroi/seshat/citations.ex` declares them: agathos-daimon, ethos, eunomia, gaia, kumbukumbu, sima-qian, sunna, seshat/household, seshat/library, seshat/memory_reports, seshat/sources, seshat/workspace.
+
+That nested boundary comes with the code split (plan 3.7); until then the line is what this part's code calls today, within `lib/oneiroi/seshat.ex`'s.

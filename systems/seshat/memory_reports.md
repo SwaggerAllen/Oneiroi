@@ -12,7 +12,13 @@ scope: The one door for what went wrong with her memory: corrections, not-founds
 
 # seshat/memory_reports
 
-<!-- oneiroi:stub: written by mix oneiroi.docs.split; replace it with what this subsystem covers and where its code lives, then its #1 Owns and its Depends on (apsu#91) -->
+The one door for what went wrong with her memory: a correction or a not-found, and a report on how a noun was handled, each filed as a private part and a platform report, the notices each makes to the other party, and the effects a filing takes on her own retrieval, their states and acts. Its code is `lib/oneiroi/seshat/memory_reports/`, its projector and store, and the memory report controller under `lib/oneiroi_web/`; the file map lists them.
+
+## #1 Owns
+
+The memory reports stream, `memory-reports-<resident_id>`; her filings, proposals and notices (`seshat_memory_filing`, `seshat_memory_proposal`, `seshat_memory_notice`); the recovery sweep on the `seshat_memory_reports` queue and the annotations' refresh.
+
+## Decisions
 
 - **seshat#134 One door for what went wrong with her memory: a correction or a not-found, each filed as a private part and a platform report.** (Decided by the decision transfer in PR #243, task seshat#3. Built in PR #243: `Oneiroi.Seshat.MemoryReports` on the stream `memory-reports-<id>`, its event lines in her repository's `records/events/` with her memory's; her tools `memory_report`, `memory_report_list` and `memory_report_answer` (brain#177); his routes under `/v1/residents/:id/memory-reports`. As built, a filing's key (the subject, base and words, or the not-found's parts) makes a retry the same filing, and the platform report is keyed by the filing, so a retry sends none twice. A report left unsent, the platform stopping between a filing and its report or the report's dispatch failing, is sent unasked by the recovery sweep (`MemoryReportSweepWorker` on `seshat_memory_reports`, every five minutes, for filings over a minute old), once, the report's key holding it to one. As built, a traversal named where she looked is resolved as seshat#140 says. Tested by `test/oneiroi/seshat/memory_reports_test.exs`, cases 1 to 12 by name, case 10's account against each traversal shape for both kinds, and `test/oneiroi_web/memory_reports_routes_test.exs`.)
   - *Two kinds, and no third.* For every subject that is not a noun there are two kinds; a filing about a noun may also report its handling (seshat#176). A correction says something she keeps states a fact the record contradicts (seshat#135 to seshat#139). A not-found says she looked for something and it was not in front of her: found later where she names, or never found (seshat#140). That a memory did not help is not a filing: it is `memory_feedback`'s (brain#48), and no filing rewrites what a turn's feedback recorded (returned, used, helped).
@@ -112,3 +118,9 @@ scope: The one door for what went wrong with her memory: corrections, not-founds
   - *The rendered day files.* In a journal day (seshat#22) and a scene day (seshat#52), an annotation line carries its own domain, and a passage of the day file shown in a context that domain does not reach leaves the line out, the row's own words showing as they would without it. No filing number is written into a rendered file. Reads keep it. At deploy, `AnnotationRefreshWorker` renders annotated days again and replaces their indexed passages without the annotations. Each resident’s successful index run records completion so a restart can skip it.
   - *Audiences.* She can file from any turn. The door’s answer is for her own context. No audience's view of anything (a search, a citation, a house, a succession, a housemate, a promoted or copied file) shows a face, an annotation's effect, an effect's state, a filing number or a reason for a return that names one. They are absent, not marked (seshat#147, kumbukumbu#186). An effect works in her own context as any retrieval input does, and what an audience may not hear of her compositions is withheld as today (kumbukumbu#79). Her witness reads her filings and their effects as he reads her filings (seshat#141), with only the rights he already has. The platform report is unchanged (gaia#67, #68).
   - *What it bears on.* seshat#136, seshat#22 and seshat#52, whose rules state the change.
+
+## Depends on
+
+Boundary deps, as `lib/oneiroi/seshat/memory_reports.ex` declares them: agathos-daimon, gaia, kumbukumbu, nisaba, seshat/journal, seshat/library.
+
+That nested boundary comes with the code split (plan 3.7); until then the line is what this part's code calls today, within `lib/oneiroi/seshat.ex`'s.
