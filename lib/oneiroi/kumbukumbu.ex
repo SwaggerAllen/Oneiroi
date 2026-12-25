@@ -2391,7 +2391,9 @@ defmodule Oneiroi.Kumbukumbu do
   defexport(session_last_at(arg1), do: Conversations.last_at(arg1))
 
   @doc "Through `Oneiroi.Kumbukumbu.Conversations.context_of/2`."
-  defexport(context_of(arg1, arg2), do: Conversations.context_of(arg1, arg2))
+  # Unspanned: it answers a bare `{:error, :not_found}` its callers match,
+  # which a spanned export refuses as unsited (to be sited, then spanned).
+  defexport(context_of(arg1, arg2), span: false, do: Conversations.context_of(arg1, arg2))
 
   @doc "Through `Oneiroi.Kumbukumbu.Conversations.coder_dropped/4`."
   defexport(coder_dropped(arg1, arg2, arg3, arg4),

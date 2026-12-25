@@ -61,7 +61,9 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
     do: Service.compact(arg1, arg2, arg3, arg4, arg5, arg6)
   )
 
-  defexport(context_of(arg1, arg2), do: Service.context_of(arg1, arg2))
+  # Unspanned: it answers a bare `{:error, :not_found}` its callers match,
+  # which a spanned export refuses as unsited (to be sited, then spanned).
+  defexport(context_of(arg1, arg2), span: false, do: Service.context_of(arg1, arg2))
   defexport(counts(arg1, arg2, arg3), do: Service.counts(arg1, arg2, arg3))
   defexport(day_sessions(arg1, arg2, arg3), do: Service.day_sessions(arg1, arg2, arg3))
   defexport(day_tag_points(arg1, arg2, arg3), do: Service.day_tag_points(arg1, arg2, arg3))
@@ -88,7 +90,9 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   defexport(fingerprints(arg1, arg2), do: Service.fingerprints(arg1, arg2))
   defexport(folder_label(arg1), do: Service.folder_label(arg1))
   defexport(hash(arg1), do: Service.hash(arg1))
-  defexport(injections(arg1, arg2), do: Service.injections(arg1, arg2))
+  # Unspanned: it answers a bare `{:error, :not_found}` its callers match,
+  # which a spanned export refuses as unsited (to be sited, then spanned).
+  defexport(injections(arg1, arg2), span: false, do: Service.injections(arg1, arg2))
   defexport(last_at(arg1), do: Service.last_at(arg1))
   defexport(latest(arg1, arg2, arg3), do: Service.latest(arg1, arg2, arg3))
   defexport(latest_messages(arg1, arg2, arg3), do: Service.latest_messages(arg1, arg2, arg3))

@@ -22,7 +22,6 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.Nearest
   alias Oneiroi.Config
-  alias Oneiroi.Derived
   alias Oneiroi.Kumbukumbu.Audience
   alias Oneiroi.Kumbukumbu.Coders
   alias Oneiroi.Kumbukumbu.Conversations
@@ -1936,8 +1935,8 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   notice. Read from memory, else from her rows without their text.
   """
   def envelopes(resident_id) do
-    LetterEnvelopes
-    |> Derived.fetch(resident_id, [Letters.letter_envelopes_key()], fn keys ->
+    resident_id
+    |> Letters.letter_envelopes_fetch([Letters.letter_envelopes_key()], fn keys ->
       Scope.resident(resident_id, fn ->
         Letters.letter_envelopes_compute(resident_id, keys, Repo)
       end)

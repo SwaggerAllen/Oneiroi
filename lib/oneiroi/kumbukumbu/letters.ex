@@ -14,6 +14,7 @@ defmodule Oneiroi.Kumbukumbu.Letters do
 
   use Oneiroi.Subsystem, system: :kumbukumbu, slug: :letters
 
+  alias Oneiroi.Derived
   alias Oneiroi.Kumbukumbu.Letters.LetterEnvelopes
   alias Oneiroi.Kumbukumbu.Letters.ReactRules
   alias Oneiroi.Kumbukumbu.Letters.Reacts
@@ -30,6 +31,11 @@ defmodule Oneiroi.Kumbukumbu.Letters do
   defexport(letter_envelopes_fold(arg1, arg2, arg3),
     span: false,
     do: LetterEnvelopes.fold(arg1, arg2, arg3)
+  )
+
+  @doc "Her letters' envelopes for `keys` as the derived cache holds them (kumbukumbu#241), else `fallback`'s."
+  defexport(letter_envelopes_fetch(resident_id, keys, fallback),
+    do: Derived.fetch(LetterEnvelopes, resident_id, keys, fallback)
   )
 
   defexport(letter_envelopes_key, span: false, do: LetterEnvelopes.key())

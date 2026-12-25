@@ -50,9 +50,9 @@ defmodule Oneiroi.Kumbukumbu.EdgesRebuildTest do
     end
 
     test "the setting takes off, on and swapped, and refuses anything else" do
-      assert Kumbukumbu.cast_edges_rebuild("off") == {:ok, :off}
-      assert Kumbukumbu.cast_edges_rebuild("swapped") == {:ok, :swapped}
-      assert {:error, _} = Kumbukumbu.cast_edges_rebuild("yes")
+      assert Kumbukumbu.Store.cast_edges_rebuild("off") == {:ok, :off}
+      assert Kumbukumbu.Store.cast_edges_rebuild("swapped") == {:ok, :swapped}
+      assert {:error, _} = Kumbukumbu.Store.cast_edges_rebuild("yes")
     end
   end
 
