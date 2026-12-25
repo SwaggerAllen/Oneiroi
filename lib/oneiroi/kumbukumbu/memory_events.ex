@@ -4,7 +4,7 @@ defmodule Oneiroi.Kumbukumbu.Events.Memory do
   resident, holding its bookmarks, their pins and spans, the closed tag
   set and the taggings across every record kind (spec §3.1, §6.3). The
   stream is memory's own where the spec drew it within the resident's,
-  for the reason `systems/kumbukumbu.md` #19 gives.
+  for the reason kumbukumbu#19 gives.
 
   A bookmark's `number` is minted by the resident aggregate
   (`Oneiroi.AgathosDaimon.mint_id/3`), so `lily:bookmark/42` survives a

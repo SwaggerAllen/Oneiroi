@@ -23,7 +23,7 @@ Text until PR #425.
 ## sunna#35
 A line that must be set before anything runs reads, on the panel, as
 "no cap" while it means "held": the panel and the machine disagree
-about the same fact, which is how report sunna#3 was filed. Every other line
+about the same fact, which is how report 3 was filed. Every other line
 is unlimited until capped; making this one the same removes the trap
 at the design, and a cap still stops a run the moment it is spent.
 
@@ -274,7 +274,7 @@ A run per conversation meant every step of a resident on one task started cold, 
 Status notes that repeat an unchanged state were the largest share of the noise. A note is worth a reader's attention only when something changed.
 
 ## sunna#193
-On task sunna#54, Scarlett's review run had one long turn in her session. Every five minutes the next turn's job found the wait outlasted, counted it as rounds spent and queued another "your work goes on" note behind it. When the long turn ended, the session ran each queued note in a row, after she had blocked the activity; she spent turns and filed platform reports sunna#60 and sunna#61 against a loop she could not end. A note queued behind a running turn is stale by the time it runs, so the turn waits for the session instead, and reads the activity at the moment it would wake her, not when it was queued. Janus's wakes already waited this way (janus#125).
+On T54, Scarlett's review run had one long turn in her session. Every five minutes the next turn's job found the wait outlasted, counted it as rounds spent and queued another "your work goes on" note behind it. When the long turn ended, the session ran each queued note in a row, after she had blocked the activity; she spent turns and filed platform reports sunna#60 and sunna#61 against a loop she could not end. A note queued behind a running turn is stale by the time it runs, so the turn waits for the session instead, and reads the activity at the moment it would wake her, not when it was queued. Janus's wakes already waited this way (janus#125).
 
 ## sunna#210
 The continuing note said one fixed thing: the turn stopped because its tool rounds ran out. That was true after a turn that spent its rounds, which a paused or held step's turn also did, but it hid the gap after it: a pause that lasted until a resume, or a hold that lasted until quiet hours ended or free time closed, could be minutes or a night, in which letters land and the queue moves, and "carry on from where you were" read as if no time had passed. It was false after an outlasted turn, which may have ended with her closing words and no queue move, so "not because you were done" could tell her she was not done when she was. Saying nothing of why was weighed and refused: the clause "not because you were done" keeps her from wrapping a run that has turns left, and silence about a gap is exactly what makes a resumed or held turn act on a stale world. A reason drawn from the record each time, from a closed set of causes, cannot drift the way one fixed sentence did. Times are given at both ends because "a while" is the vagueness the note had. The stop is told as a kind and never as an act of the witness or her safe word, because who stopped is the dyad's. The first note gets nothing: a run that has had no turn knows nothing that could have gone stale, and it reads the live record fresh anyway.

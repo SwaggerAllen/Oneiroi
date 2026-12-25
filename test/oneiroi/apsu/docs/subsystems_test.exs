@@ -83,8 +83,6 @@ defmodule Oneiroi.Apsu.Docs.SubsystemsTest do
       assert Tree.doc_path("systems/sunna.reasons.md") == :reasons
       assert Tree.doc_path("systems/sunna/queue.reasons.md") == :reasons
       assert Tree.doc_path("systems/brain/tools.families.md") == :appendix
-      # Tolerated until brain's split renames it.
-      assert Tree.doc_path("systems/brain/tool-families.md") == :appendix
       assert Tree.doc_path("systems/README.md") == nil
       assert Tree.doc_path("systems/a/b/c.md") == nil
       assert Tree.doc_path("screens/chat.md") == nil
@@ -257,7 +255,7 @@ defmodule Oneiroi.Apsu.Docs.SubsystemsTest do
 
     ## #2 Decisions
 
-    - **#3 Things are counted.** See #4 and PR #5; beta#2, #6 are beta's.
+    - **#3 Things are counted.** See #4 and PR #5; beta#2, #6 are beta's. Task #8, UTS #51 and `Work · #9` are no decisions.
     - **#4 Counts are kept.** Supersedes #7. Ranges: #3 to #4.
     - **#5 A system-wide rule.** It stays.
     - **#7 Old counts.** Superseded by gamma#4.
@@ -326,7 +324,7 @@ defmodule Oneiroi.Apsu.Docs.SubsystemsTest do
       assert counts =~ "<!-- oneiroi:stub"
 
       assert counts =~
-               "- **gamma#3 Things are counted.** See gamma#4 and PR #5; beta#2, #6 are beta's.\n"
+               "- **gamma#3 Things are counted.** See gamma#4 and PR #5; beta#2, #6 are beta's. Task #8, UTS #51 and `Work · #9` are no decisions.\n"
 
       assert counts =~
                "- **gamma#4 Counts are kept.** Supersedes gamma#7. Ranges: gamma#3 to gamma#4.\n"

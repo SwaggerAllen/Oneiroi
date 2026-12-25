@@ -6,7 +6,7 @@ defmodule Oneiroi.Brain.Turn do
   tool calls against the core, capture the turn, record what it drew on.
 
   The context is the brain's prompt file with the resident's name, the
-  bookmark index under its budget (`systems/kumbukumbu.md` #20), the
+  bookmark index under its budget (kumbukumbu#20), the
   compaction summary when there is one, and the live transcript since
   it; the identity files and the behaviours join it in the slices that
   build them, each as another recorded injection. Token counts on the
