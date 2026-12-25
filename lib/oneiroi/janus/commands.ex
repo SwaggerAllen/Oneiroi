@@ -13,6 +13,7 @@ defmodule Oneiroi.Janus.Commands do
   # dispatch and match them in their rules; no function can stand in for
   # a struct a pattern matches. The router and the dispatch are not: the
   # dispatch is the facade's.
+  # oneiroi:allow unwrapped_export a struct namespace, as said above
   use Boundary,
     deps: [Oneiroi.Janus.Error, Commanded, Commanded.Commands.Router, Commanded.Middleware],
     exports: {:all, except: [Router, Dispatch]}

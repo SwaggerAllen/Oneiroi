@@ -15,6 +15,7 @@ defmodule Oneiroi.Janus.Store do
   # them by schema in `from`, and no function can stand in for a schema
   # in a query. Its projector and queries are not: the queries are the
   # facade's.
+  # oneiroi:allow unwrapped_export a struct namespace, as said above
   use Boundary,
     deps: [Oneiroi.Janus.Events, Oneiroi.Janus.Error, Oneiroi.Gaia],
     exports: {:all, except: [Projector, Queries]}
