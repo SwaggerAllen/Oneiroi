@@ -8,6 +8,10 @@ defmodule Oneiroi.Janus.StepsTest do
   use ExUnit.Case, async: true
 
   alias Oneiroi.Janus.Steps
+  alias Oneiroi.Janus.Steps.Engine
+  alias Oneiroi.Janus.Store
+  alias Oneiroi.Janus.Succession
+  alias Oneiroi.Subsystem.Registry
 
   test "every step is declared, in the walk's order" do
     assert Keyword.keys(Steps.steps()) ==
@@ -40,6 +44,29 @@ defmodule Oneiroi.Janus.StepsTest do
 
     kinds = for step <- Steps.declared(), t <- step.timers, do: t.kind
     assert kinds == Enum.uniq(kinds)
+  end
+
+  test "each subsystem declares its own steps; the engine refuses a step twice, missing or outside the walk (janus/steps#4)" do
+    entries = Registry.registry(Oneiroi.Janus, :own_steps)
+    assert Engine.declared_steps(entries) == Steps.steps()
+
+    [{facade, {key, mod}} | _] = entries
+
+    assert_raise ArgumentError, ~r/#{key} declared by/, fn ->
+      Engine.declared_steps([{facade, {key, mod}} | entries])
+    end
+
+    assert_raise ArgumentError, ~r/#{key} declared by no subsystem/, fn ->
+      Engine.declared_steps(tl(entries))
+    end
+
+    assert_raise ArgumentError, ~r/elsewhere is not in the walk/, fn ->
+      Engine.declared_steps([{facade, {:elsewhere, mod}} | entries])
+    end
+  end
+
+  test "the aggregate's underway stages are the store's" do
+    assert Succession.underway() == Store.underway()
   end
 
   defp on(%{on: {:event, e}}), do: [e]

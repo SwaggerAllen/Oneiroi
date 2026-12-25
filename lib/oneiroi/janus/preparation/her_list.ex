@@ -124,7 +124,7 @@ defmodule Oneiroi.Janus.Preparation.HerList do
     end
   end
 
-  # The stamp every rule's event opens with (`Oneiroi.Janus.Preparation.Stamp`); the
+  # The stamp every rule's event opens with (`Oneiroi.Janus.Events.Stamp`); the
   # module arrives as a value here, so the struct is built at run time.
   defp event(module, c, episode, fields),
     do: struct!(module, [actor: c.actor, at: c.at, id: c.id, episode: episode] ++ fields)

@@ -48,7 +48,7 @@ defmodule Oneiroi.Seshat.Turns do
   # Janus depends on this system for the workspace's repository, so its
   # port is named as an atom here.
   @doc false
-  def cast_succession_port("janus"), do: {:ok, :"Elixir.Oneiroi.Janus.Workspace.ThreadPort"}
+  def cast_succession_port("janus"), do: {:ok, :"Elixir.Oneiroi.Janus"}
 
   def cast_succession_port(other) do
     # oneiroi:allow error_site: Oneiroi.Config's cast contract, a report line at boot

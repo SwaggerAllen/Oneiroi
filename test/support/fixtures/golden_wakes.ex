@@ -24,7 +24,7 @@ defmodule Oneiroi.Fixtures.GoldenWakes do
   alias Oneiroi.Fixtures.Succession
 
   @path "test/fixtures/janus/golden_wakes.exs"
-  @workers ~w(Oneiroi.Janus.WakeWorker Oneiroi.Janus.Rites.TimerWorker Oneiroi.Janus.Rites.EncounterWorker)
+  @workers ~w(Oneiroi.Janus.Steps.WakeWorker Oneiroi.Janus.Steps.TimerWorker Oneiroi.Janus.Rites.EncounterWorker)
 
   @doc "The golden file's path."
   def path, do: @path
@@ -97,7 +97,7 @@ defmodule Oneiroi.Fixtures.GoldenWakes do
   end
 
   # A timer's kind and attempt, and `+epoch` when it carries one (janus#83).
-  defp kind("Oneiroi.Janus.Rites.TimerWorker", args),
+  defp kind("Oneiroi.Janus.Steps.TimerWorker", args),
     do: "#{args["kind"]}/#{args["attempt"]}#{if args["epoch"], do: "+epoch"}"
 
   defp kind("Oneiroi.Janus.Rites.EncounterWorker", args), do: args["side"]

@@ -14,6 +14,10 @@ defmodule Oneiroi.Janus.BrainPort do
   screening and regression share one is a decision not taken here.
   """
 
+  use Oneiroi.Subsystem, system: :janus, slug: :brain_port
+
+  use Boundary, deps: [], exports: []
+
   alias Oneiroi.Nisaba.Provider.Result
 
   @doc "Her own chat model, her pin or the brain's default: her baseline runs on it; nil when she is gone."
@@ -62,5 +66,5 @@ defmodule Oneiroi.Janus.BrainPort do
 
   @doc "The implementation `JANUS_BRAIN` names."
   @spec impl() :: module()
-  def impl, do: Oneiroi.Config.fetch!(:janus, :brain)
+  defexport(impl(), span: false, do: Oneiroi.Config.fetch!(:janus, :brain))
 end

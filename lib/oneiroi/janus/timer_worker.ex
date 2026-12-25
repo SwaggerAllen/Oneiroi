@@ -1,10 +1,13 @@
 defmodule Oneiroi.Janus.TimerWorker do
   @moduledoc false
-  # The old name of `Oneiroi.Janus.Rites.TimerWorker`, kept for one release so a job
+  # The old name of `Oneiroi.Janus.Steps.TimerWorker`, kept for one release so a job
   # queued under it still runs (PR #437);
   # remove it in the release after.
   use Oban.Worker, queue: :janus_screening, max_attempts: 3
 
   @impl Oban.Worker
-  defdelegate perform(job), to: Oneiroi.Janus.Rites.TimerWorker
+  def perform(job), do: worker().perform(job)
+
+  # Read at the call, so no compiler sees an edge into the subsystem.
+  defp worker, do: :"Elixir.Oneiroi.Janus.Steps.TimerWorker"
 end

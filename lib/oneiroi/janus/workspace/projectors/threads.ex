@@ -2,7 +2,7 @@ defmodule Oneiroi.Janus.Workspace.Projectors.Threads do
   @moduledoc """
   The workspace's threads (janus#54): every event of a step, and every
   word said in one, folded into `janus_thread_entry` in the store's
-  order. A step's event is the platform's line (`Workspace.line/2`, each
+  order. A step's event is the platform's line (`Service.line/2`, each
   party a `{{party}}` named when read), never an artifact's words; a
   remark, a pass and a turn are their speaker's; the room's posts are its
   judges', the judges-only thread, with each turn that ended unspent
@@ -17,8 +17,8 @@ defmodule Oneiroi.Janus.Workspace.Projectors.Threads do
   alias Oneiroi.Gaia
   alias Oneiroi.Janus.Events, as: Events
   alias Oneiroi.Janus.Store.{Succession, ThreadEntry}
-  alias Oneiroi.Janus.Workspace
   alias Oneiroi.Janus.Workspace.Roster
+  alias Oneiroi.Janus.Workspace.Service
 
   fold(%Events.Forked{} = e, metadata, fn multi -> entry(multi, e, metadata) end)
   fold(%Events.EnvelopeSet{} = e, metadata, fn multi -> entry(multi, e, metadata) end)
@@ -202,8 +202,8 @@ defmodule Oneiroi.Janus.Workspace.Projectors.Threads do
     }
 
   def row_for(e) do
-    with step when is_binary(step) <- Workspace.step_of(e, :unread),
-         text when is_binary(text) <- Workspace.line(e, &"{{#{&1}}}") do
+    with step when is_binary(step) <- Service.step_of(e, :unread),
+         text when is_binary(text) <- Service.line(e, &"{{#{&1}}}") do
       %{
         step: step,
         kind: "event",

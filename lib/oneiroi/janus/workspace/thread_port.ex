@@ -30,7 +30,6 @@ defmodule Oneiroi.Janus.Workspace.ThreadPort do
   alias Oneiroi.Config
   alias Oneiroi.Gaia
   alias Oneiroi.Janus.Store
-  alias Oneiroi.Janus.Successions
   alias Oneiroi.Janus.Workspace.Readers
   alias Oneiroi.Scope
 
@@ -84,7 +83,7 @@ defmodule Oneiroi.Janus.Workspace.ThreadPort do
   # where the succession is talked over while it runs, the encounter's
   # privacy kept by its having none (#139); from its outcome on, history.
   defp underway?(%{resident_id: her, episode: episode}) do
-    case Successions.status(her) do
+    case Store.succession_of(her) do
       %{episode: ^episode, opened_at: %DateTime{}, ended_at: nil} -> true
       _other -> false
     end
@@ -140,5 +139,5 @@ defmodule Oneiroi.Janus.Workspace.ThreadPort do
     end
   end
 
-  defp names(her), do: Map.new(Successions.panel_names(her), &{&1.party, &1.name})
+  defp names(her), do: Map.new(Store.panel_names(her), &{&1.party, &1.name})
 end
