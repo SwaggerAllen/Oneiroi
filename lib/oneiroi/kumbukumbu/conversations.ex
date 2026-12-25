@@ -147,7 +147,10 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
     do: Service.record_retrieval(arg1, arg2, arg3, arg4, arg5, arg6)
   )
 
+  # Unspanned: it answers whatever its injected dispatch answers, which a
+  # test's stand-in gives bare.
   defexport(record_retrieval(arg1, arg2, arg3, arg4, arg5, arg6, arg7),
+    span: false,
     do: Service.record_retrieval(arg1, arg2, arg3, arg4, arg5, arg6, arg7)
   )
 
