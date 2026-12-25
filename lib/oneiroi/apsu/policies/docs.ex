@@ -59,9 +59,7 @@ defmodule Oneiroi.Apsu.Policies.Docs do
       built, a proposed one's waiting for its build (apsu#90); no
       decision carries a
       parenthesized `Amended by` note; and a pointer's reasons entry
-      says `Text until PR #N.`. Only decisions numbered above their
-      system's floor (`floors/0`) are read, until the sweep PR removes
-      it.
+      says `Text until PR #N.`.
 
     * **Subsystem files** (apsu#91). A system's docs are its top file,
       `systems/<system>.md`, and its subsystem files,
@@ -185,10 +183,9 @@ defmodule Oneiroi.Apsu.Policies.Docs do
   @doc "Every problem in the tree at `root`, given the files git tracks and the roster."
   @spec check(String.t(), %{
           required(:tracked) => [String.t()],
-          required(:systems) => [system()],
-          optional(:floors) => %{String.t() => non_neg_integer()}
+          required(:systems) => [system()]
         }) :: [String.t()]
-  def check(root, %{tracked: tracked, systems: systems} = given) do
+  def check(root, %{tracked: tracked, systems: systems}) do
     docs = %{
       systems: system_docs(root, tracked),
       screens: docs_in(root, tracked, "screens"),
@@ -203,7 +200,7 @@ defmodule Oneiroi.Apsu.Policies.Docs do
       tables(root, docs, systems) ++
       dependencies(root, docs, systems) ++
       internal_citations(docs, tracked) ++
-      pointers(root, docs, Map.get(given, :floors, floors())) ++
+      pointers(root, docs) ++
       subsystem_files(docs)
   end
 
@@ -918,24 +915,10 @@ defmodule Oneiroi.Apsu.Policies.Docs do
 
   ## Pointers
 
-  # The pointer rule's floors (apsu#77): each system's highest decision
-  # number when the rule landed. The pointer findings read only decisions
-  # numbered above their system's floor, since the docs written before
-  # it still carry "(Amended by" notes and pointers that say more than
-  # their line; a system not listed has no floor. The sweep PR rewrites
-  # those decisions and removes this floor.
-  # Raised past the numbers the open transfers #379 and #380 take, so they
-  # land under the rule they were written to.
-  @floors %{}
-
-  @doc "The pointer rule's per-system floors (apsu#77)."
-  @spec floors() :: %{String.t() => non_neg_integer()}
-  def floors, do: @floors
-
   # A decision is live or a pointer, never both; a whole supersession is
   # answered by a pointer back; no "(Amended by" note is written; a
   # pointer's reason says the PR its text stood until (apsu#77).
-  defp pointers(root, docs, floors) do
+  defp pointers(root, docs) do
     graph =
       Graph.build(
         Map.new(docs.systems, fn {name, doc} -> {name, doc.text} end),
@@ -944,9 +927,8 @@ defmodule Oneiroi.Apsu.Policies.Docs do
         end)
       )
 
-    for {{name, n} = ref, d} <-
+    for {ref, d} <-
           Enum.sort_by(graph.decisions, &{elem(&1, 1).path, elem(&1, 1).line}),
-        n > Map.get(floors, name, 0),
         {line, message} <- pointer_findings(graph, ref, d) do
       problem(d.path, line, message <> " (apsu#77)")
     end
