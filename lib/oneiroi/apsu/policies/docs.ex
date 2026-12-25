@@ -671,7 +671,6 @@ defmodule Oneiroi.Apsu.Policies.Docs do
   @floors %{
     "agathos-daimon" => 75,
     "apsu" => 76,
-    "brain" => 225,
     "client" => 39,
     "daedalus" => 13,
     "dioscuri" => 22,
