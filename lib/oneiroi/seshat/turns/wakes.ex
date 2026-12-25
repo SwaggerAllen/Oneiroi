@@ -15,6 +15,7 @@ defmodule Oneiroi.Seshat.Turns.Wakes do
   alias Oneiroi.Gaia
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Turns.HouseholdRounds
+  alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace
   alias Oneiroi.Sunna
 
@@ -63,7 +64,7 @@ defmodule Oneiroi.Seshat.Turns.Wakes do
       {"title", "#{label}, #{day}"},
       {"by", @platform.name},
       {"by_kind", "platform"},
-      {"posted_at", Workspace.files_iso(Clock.now())},
+      {"posted_at", Words.iso(Clock.now())},
       {"checkin", key}
     ]
 
@@ -73,7 +74,7 @@ defmodule Oneiroi.Seshat.Turns.Wakes do
 
     Workspace.files_locked(w, fn view ->
       changes = [
-        {:create, path, Workspace.files_render(meta, body)}
+        {:create, path, Words.render(meta, body)}
         | Workspace.core_descriptor(view, Kinds.named("thread"))
       ]
 

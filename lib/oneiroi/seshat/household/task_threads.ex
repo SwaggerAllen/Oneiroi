@@ -22,6 +22,7 @@ defmodule Oneiroi.Seshat.Household.TaskThreads do
 
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace
   alias Oneiroi.Seshat.Workspace.Space
   alias Oneiroi.Sunna
@@ -77,7 +78,7 @@ defmodule Oneiroi.Seshat.Household.TaskThreads do
       {"by_kind", "platform"},
       {"thread_kind", "task"},
       {"task", Integer.to_string(n)},
-      {"posted_at", Workspace.files_iso(Clock.now())}
+      {"posted_at", Words.iso(Clock.now())}
     ]
 
     body =
@@ -85,7 +86,7 @@ defmodule Oneiroi.Seshat.Household.TaskThreads do
         "A mention here wakes nobody; ask with a queue question on the step."
 
     [
-      {:create, Path.join(path(n), @trunk), Workspace.files_render(meta, body)}
+      {:create, Path.join(path(n), @trunk), Words.render(meta, body)}
       | Workspace.core_descriptor(view, Kinds.named("thread"))
     ]
   end
@@ -100,7 +101,7 @@ defmodule Oneiroi.Seshat.Household.TaskThreads do
           :ok | :none | {:error, term()}
   def line(household_id, n, key, text) do
     meta =
-      [{"by", @platform.name}, {"by_kind", "platform"}] ++ Workspace.files_optional("line", key)
+      [{"by", @platform.name}, {"by_kind", "platform"}] ++ Words.optional_field("line", key)
 
     append(household_id, n, key, meta, text)
   end
@@ -161,11 +162,10 @@ defmodule Oneiroi.Seshat.Household.TaskThreads do
     number = Workspace.files_next_reply(view, thread)
 
     meta =
-      meta ++ [{"at", Workspace.files_iso(Clock.now())}, {"reply", Integer.to_string(number)}]
+      meta ++ [{"at", Words.iso(Clock.now())}, {"reply", Integer.to_string(number)}]
 
     change =
-      {:create, Workspace.files_reply_path(thread, number, "oneiroi"),
-       Workspace.files_render(meta, text)}
+      {:create, Words.reply_path(thread, number, "oneiroi"), Words.render(meta, text)}
 
     case Workspace.files_commit(view, opening ++ [change], "#{thread} ##{number}", @platform) do
       {:ok, _} -> :ok

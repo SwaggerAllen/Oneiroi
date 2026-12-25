@@ -240,3 +240,12 @@ A derived index that could not be rebuilt from the canonical records would becom
 ## seshat#194
 
 A session that writes directly, with no review before it, owes a record the reader can check after: what it was fired to do, what it changed, what it tried and was refused, and what it left. Rendering it from events into the task's own index document keeps it where the task is read and citable at a commit. Naming targets rather than copying their words keeps the record small and leaves each write's words where they already live, under the policy they already have. A letter is named the same way, by its citation and its recipient, since its words live in the letter under the letter policy, and is listed even when its number could not be read, since it was sent; saying held for a held letter keeps the receipt true until the batch delivers it. A run's memory feedback and journal rows are hers, as they are in any work run, so the house's record of the session does not carry them.
+
+## #2
+Classification still says what may leave the house, and still comes only by an attributed act. Keeping unclassified units out of recall and the processor withheld most of a house from its own members; they are now present inside the house and unable to leave it (kumbukumbu/retrieval#2).
+
+## #3
+The meaning half reached only classified units, so a house with a mostly unclassified history was searchable by meaning in name only. The embedding provider is no audience (kumbukumbu/audience#5).
+
+## #4
+The worker no longer asks a policy before embedding, because the embedding provider is no audience (kumbukumbu/audience#5); every current unit is embedded. A delivery reads labels and policy at delivery, so a relabel needs no revalidation of reads.

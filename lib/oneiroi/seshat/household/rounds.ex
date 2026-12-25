@@ -14,6 +14,7 @@ defmodule Oneiroi.Seshat.Household.Rounds do
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Replies
   alias Oneiroi.Seshat.Turns
+  alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace
 
   @none %{count: 0, threads: %{}, seen: %{}}
@@ -30,7 +31,7 @@ defmodule Oneiroi.Seshat.Household.Rounds do
            Workspace.core_participate(actor, Keyword.get(opts, :space, :house)),
          :ok <- rounds_on(household_id),
          thread when is_binary(thread) <-
-           Workspace.files_thread_path(thread_name) || Workspace.files_no_thread(thread_name),
+           Words.thread_path(thread_name) || Words.no_thread(thread_name),
          {:ok, r} <- rounds_step(actor, household_id, thread, what) do
       {:ok, %{thread: thread, rounds: r}}
     end
@@ -44,7 +45,7 @@ defmodule Oneiroi.Seshat.Household.Rounds do
   # read; [] where the space runs no single turns, or it is no member's.
   def recipients(%Actor{} = actor, thread_name, opts \\ []) do
     with {:ok, w} <- Workspace.core_participate(actor, Keyword.get(opts, :space, :house)),
-         thread when is_binary(thread) <- Workspace.files_thread_path(thread_name) do
+         thread when is_binary(thread) <- Words.thread_path(thread_name) do
       Turns.household_rounds_recipients(w, thread)
     else
       _none -> []
@@ -63,7 +64,7 @@ defmodule Oneiroi.Seshat.Household.Rounds do
          {:ok, household_id} <- Workspace.core_member_household(actor),
          :ok <- rounds_on(household_id),
          thread when is_binary(thread) <-
-           Workspace.files_thread_path(thread_name) || Workspace.files_no_thread(thread_name) do
+           Words.thread_path(thread_name) || Words.no_thread(thread_name) do
       reply = fn actor, thread, words ->
         Replies.reply(actor, thread, Map.put(words, "in_reply_to", attrs["in_reply_to"]),
           turn_ref: attrs["written_in"]
@@ -84,7 +85,7 @@ defmodule Oneiroi.Seshat.Household.Rounds do
     do: Turns.household_rounds_opt(actor, household_id, thread, what == :out)
 
   defp kept_alone(attrs) do
-    if Enum.any?(["content", "vote"], &(Workspace.files_blank(attrs[&1]) != nil)),
+    if Enum.any?(["content", "vote"], &(Words.blank(attrs[&1]) != nil)),
       do:
         {:error, Error.new(:seshat_household_kept_with_words, :seshat_household_kept_with_words)},
       else: :ok
@@ -232,7 +233,7 @@ defmodule Oneiroi.Seshat.Household.Rounds do
   def mark_seen(%Actor{kind: :witness} = actor, thread, %DateTime{} = at, of) do
     with {:ok, household_id} <- Workspace.core_member_household(actor),
          path when is_binary(path) <-
-           Workspace.files_thread_path(thread) || Workspace.files_no_thread(thread),
+           Words.thread_path(thread) || Words.no_thread(thread),
          do: Gaia.mark_seen(actor.id, "#{of}:" <> household_id, path, at, actor)
   end
 

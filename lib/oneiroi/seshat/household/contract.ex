@@ -14,6 +14,7 @@ defmodule Oneiroi.Seshat.Household.Contract do
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Turns
+  alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace
 
   @flip Actor.new(:job, "household_flip")
@@ -116,7 +117,7 @@ defmodule Oneiroi.Seshat.Household.Contract do
 
   defp write_outcome(w, view, thread, ballot, outcome) do
     number = Workspace.files_next_reply(view, thread)
-    path = Workspace.files_reply_path(thread, number, "oneiroi")
+    path = Words.reply_path(thread, number, "oneiroi")
 
     carried =
       if outcome.version,
@@ -126,14 +127,14 @@ defmodule Oneiroi.Seshat.Household.Contract do
     meta = [
       {"by", "Oneiroi"},
       {"by_kind", "platform"},
-      {"at", Workspace.files_iso(Clock.now())},
+      {"at", Words.iso(Clock.now())},
       {"reply", Integer.to_string(number)},
       {"outcome", if(outcome.passed, do: "carried", else: "failed")}
     ]
 
     changes = [
       {:create, path,
-       Workspace.files_render(meta, "Ballot ##{ballot} closed. #{outcome.outcome}" <> carried)}
+       Words.render(meta, "Ballot ##{ballot} closed. #{outcome.outcome}" <> carried)}
       | Workspace.core_render_contract(view, w)
     ]
 

@@ -259,3 +259,27 @@ If a source's relabelling could widen its copies, a label changed for one reason
 
 ## kumbukumbu#240
 The labels and the check are facts of a scene's range: its messages never change once captured, and only named events move their labels. Computing them on every turn was the largest single cost of turn start on a long history, about 1.4 s of database time over 1,125 scenes even after the reads were bounded (kumbukumbu#239), and the record-chunk pass paid it again. Labels decide admission, so they are derived in the same commit as the change that moves them rather than by a subscription that could lag, and a reader can never be ahead of them. The events that move every label at once are rare, and refolding every scene inside one dispatch would hold it for seconds, so they reseed instead and the earlier read answers meanwhile. A derived value is checked against the scene the turn holds, because a scene whose range or summary moved without its fold would otherwise show the labels of the range it had.
+
+## #2
+Domains exist to govern what leaves a life, not what the people living it may read. A decision that also ran on reads withheld a house's own units from its members, in their own dyad, whenever a house domain's default denied: the policy meant to keep house material from outsiders was keeping it from the house. Deciding only writes, by each label's own owner, keeps the one protection that matters (what an audience receives) and removes the class of fault. The house is held to the dyad's rules word for word because it is the same problem at a larger scale: an owner, its domains and the audiences outside it. One mode is enough once reads are not decided: the soft mode existed to filter her own composition, and a held write is already answered by the judge or by writing it again. Dyad and conversation were never decided, so as audience kinds they only invited policies that meant nothing. The common room's default stays the same behaviour, held as the owner's policy so it is read where every other default is.
+
+## #3
+A member who cannot read her own house cannot take part in it, and a resident whose deliberate reads are cut by the audience of the turn she is in cannot know what she is working from. What protects an audience is the check on what is written to it, which still sees everything the turn read through the ledger. Access rules (seals, solo privacy, house membership, holds) are a different thing and stay: they say who may read at all, never what a reader's turn may hold.
+
+## #4
+Filtering a house wake's context against the house kept her from material she could open anyway, named what was withheld to her, and still needed the delivery check. The dyad contract's job is to decide what of hers reaches the house, and that is a decision about her words when she writes them. Composing whole and deciding on write puts the rule in one place; the cost is more judge reviews of house posts from turns that held restricted material, which is the judge's job. The oracle's audience and the redo existed only to feed the soft filter, and go with it.
+
+## #5
+Every word a turn reads already goes to the model provider, so keeping words from the embedding provider protects nothing a resident could rely on. What it did cost was real: unclassified material, most of an older history and most of a house, could not be found by meaning, a blind spot in her memory she had no way to see or fix. Other processors are outside services of their own, and stay audiences.
+
+## #6
+The reading bullet withheld claims only from a run composed for an audience, which no longer exists (#4). The labels and the whole-file promotion stay: they are what a write past the dyad is decided by.
+
+## #7
+Pieces still give the judge the smallest fragments that tripped a review. Cutting a held piece's words from a section served only the assembly for an audience (#4).
+
+## #8
+Another resident's records are hers and her witness's; the house sees what she chooses to share. Promotion is that choice, and a copy by reference its smaller form, so what reaches anyone of hers is always her own write under her own agreement. A house's catalogue governs the house's units, and has no say over hers.
+
+## #9
+The note stays guidance in any turn whose answer goes past the dyad; only its decision changes, from the retired soft mode to the one decision, and the audience-composed oracle it named no longer exists (#4).

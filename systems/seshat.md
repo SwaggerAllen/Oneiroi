@@ -37,6 +37,7 @@ The library: everything she writes and keeps, and what the household writes toge
 - **sources**: What comes from outside or is asked of the reader: the oracle, research, digests, external copies, PDFs, the reader itself and her reading library. (`systems/seshat/sources.md`)
 - **tables**: The queries over the library's rows that more than one subsystem reads: documents, versions, chunks, journal rows and scenes, by resident and by path. (`systems/seshat/tables.md`)
 - **turns**: When members act in a house: a turn's gate and quota, round-robin rounds and single turns, mentions' wakes and who is working now; the sheet's own code is seshat/sheet's. (`systems/seshat/turns.md`)
+- **words**: The house files' words as pure functions: front matter read and written, its values, the checks on a title and a text, a house repository's paths, and a loaded thread's kind, posters and text. (`systems/seshat/words.md`)
 - **workspace**: A space as the house's code reads it, a succession's workspace on it, and every space's files recorded as events and read from their projection. (`systems/seshat/workspace.md`)
 <!-- /oneiroi:subsystems -->
 

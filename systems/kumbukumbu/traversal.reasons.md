@@ -27,3 +27,6 @@ Moving default context onto the language without changing what it contains lets 
 
 ## kumbukumbu#155
 A traversal run on her behalf is part of what her turn was given, so she can read it as she reads the rest. The witness reads it under the same projection as any other viewer past her, so readback never shows him what he could not open by hand. The projection reaches the record as well as the answer because a route, a revisit or a count can say that a withheld record was there as plainly as listing it would. A run with no open turn has no turn to keep its record on and none to count its returns against, so it keeps its record alone and counts nothing, as any call outside a turn does.
+
+## #2
+The projection for other readers stands; it is how a traversal's return is shown to someone who is not its caller. Only the soft-mode clause goes, since her own composition is no longer filtered (kumbukumbu/audience#3).

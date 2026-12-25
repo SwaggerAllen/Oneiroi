@@ -525,3 +525,6 @@ The platform needs her counts in its sums to answer the planning questions at th
 ## #75
 
 A session writes in her name across the house queue and her library, so whether she may fire one at all is a term both parties agree to, and either can withdraw it at once. Its non-tool surfaces are enforced beside the tool, so switching it off stops work already fired as well as new fires.
+
+## #76
+Dyad and conversation were never decided: nothing inside the dyad is. Listing them as audience kinds let a policy name them to no effect. A stored policy that names one keeps meaning what it always meant, which is nothing.

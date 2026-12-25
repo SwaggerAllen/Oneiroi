@@ -51,6 +51,7 @@ defmodule Oneiroi.Seshat.Sheet.Service do
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household
   alias Oneiroi.Seshat.Turns
+  alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace
   alias Oneiroi.Sunna
 
@@ -454,7 +455,7 @@ defmodule Oneiroi.Seshat.Sheet.Service do
   # where the sheet has a turn of hers by that number keeping a write to
   # this thread, that one is meant. A draft never shadows it.
   defp round_kept(household_id, s, id, turn_id, "reply", target) do
-    thread = Workspace.files_thread_path(to_string(target)) || target
+    thread = Words.thread_path(to_string(target)) || target
     sheet_turn = Map.get(s.turns, turn_id)
 
     exact? =
