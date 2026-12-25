@@ -34,6 +34,7 @@ defmodule Oneiroi.Seshat.Household.Promotions do
   alias Oneiroi.Seshat.Household.Documents
   alias Oneiroi.Seshat.Household.Posts
   alias Oneiroi.Seshat.Library
+  alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace
   alias Oneiroi.SimaQian
 
@@ -59,7 +60,7 @@ defmodule Oneiroi.Seshat.Household.Promotions do
         copy: copy,
         title: title,
         words: words,
-        source: "#{slug}:#{path}@#{Workspace.files_short(sha)}",
+        source: "#{slug}:#{path}@#{Words.short_sha(sha)}",
         # Who it was promoted to, as the workspace names its audience.
         audience: "#{w.audience.kind}:#{w.audience.id}",
         terms: terms
@@ -97,7 +98,7 @@ defmodule Oneiroi.Seshat.Household.Promotions do
          {:ok, %{slug: slug}} <- AgathosDaimon.fetch(id) |> found(),
          {:ok, text, at} <- source_text(id, path, words),
          copy = "shared/#{slug}/#{path}",
-         {meta, body} = Workspace.files_frontmatter(text),
+         {meta, body} = Words.front_matter(text),
          {:ok, _view} <- Workspace.core_provision_for_write(w) do
       snapshot = %{
         copy: copy,
@@ -134,7 +135,7 @@ defmodule Oneiroi.Seshat.Household.Promotions do
       path: snapshot.copy,
       source: snapshot.source,
       meta: meta,
-      citation: "#{w.cite_prefix}doc/#{snapshot.copy}@#{Workspace.files_short(head)}"
+      citation: "#{w.cite_prefix}doc/#{snapshot.copy}@#{Words.short_sha(head)}"
     }
 
   defp head_after(view, :nothing), do: Workspace.files_head(view)
@@ -148,7 +149,7 @@ defmodule Oneiroi.Seshat.Household.Promotions do
     with {:ok, sha} <- SimaQian.repo_head(repo),
          {:ok, files} <- SimaQian.repo_snapshot(repo),
          text when is_binary(text) <- SimaQian.repo_at(repo, files, path) || absent(path),
-         do: {:ok, text, "@" <> Workspace.files_short(sha)}
+         do: {:ok, text, "@" <> Words.short_sha(sha)}
   end
 
   @doc false
@@ -169,11 +170,11 @@ defmodule Oneiroi.Seshat.Household.Promotions do
     meta = [
       {"title", "C0, as frozen"},
       {"digest", digest},
-      {"frozen_at", Workspace.files_iso(Clock.now())}
+      {"frozen_at", Words.iso(Clock.now())}
     ]
 
     change =
-      {:put, c0, Workspace.files_render(meta, bundle), Map.get(Workspace.files_files(view), c0)}
+      {:put, c0, Words.render(meta, bundle), Map.get(Workspace.files_files(view), c0)}
 
     with {:ok, _} <-
            Workspace.files_commit(
@@ -251,7 +252,7 @@ defmodule Oneiroi.Seshat.Household.Promotions do
 
     with {:ok, files} <- SimaQian.repo_snapshot_at(repo, sha),
          text when is_binary(text) <- SimaQian.repo_at(repo, files, path) do
-      {meta, body} = Workspace.files_frontmatter(text)
+      {meta, body} = Words.front_matter(text)
 
       {:ok, meta["title"] || Path.basename(path, ".md"),
        Annotations.strip(resident_id, path, body)}
@@ -266,7 +267,7 @@ defmodule Oneiroi.Seshat.Household.Promotions do
 
   defp mirror(actor, w, view, s) do
     by = Workspace.core_author(w, actor)
-    now = Workspace.files_iso(Clock.now())
+    now = Words.iso(Clock.now())
     current = Workspace.files_file(view, s.copy)
 
     meta =
@@ -275,7 +276,7 @@ defmodule Oneiroi.Seshat.Household.Promotions do
           Documents.thread_meta(s.title, by, actor) ++ [{"owner_id", actor.id}]
 
         text ->
-          {old, _body} = Workspace.files_frontmatter(text)
+          {old, _body} = Words.front_matter(text)
           old |> Map.drop(["unpromoted_at"]) |> Map.to_list()
       end
 
@@ -294,7 +295,7 @@ defmodule Oneiroi.Seshat.Household.Promotions do
     before = current && Workspace.files_doc_commit(view, s.copy)
 
     change =
-      {:put, s.copy, Workspace.files_render(Enum.sort(meta), s.words),
+      {:put, s.copy, Words.render(Enum.sort(meta), s.words),
        Map.get(Workspace.files_files(view), s.copy)}
 
     with {:ok, commit} <-
@@ -325,12 +326,12 @@ defmodule Oneiroi.Seshat.Household.Promotions do
 
   defp mark_unpromoted(actor, w, view, copy) do
     with text when is_binary(text) <- Workspace.files_file(view, copy) || not_promoted(copy) do
-      {meta, body} = Workspace.files_frontmatter(text)
-      meta = Map.put(meta, "unpromoted_at", Workspace.files_iso(Clock.now()))
+      {meta, body} = Words.front_matter(text)
+      meta = Map.put(meta, "unpromoted_at", Words.iso(Clock.now()))
       by = Workspace.core_author(w, actor)
 
       change =
-        {:put, copy, Workspace.files_render(Enum.sort(meta), body),
+        {:put, copy, Words.render(Enum.sort(meta), body),
          Map.get(Workspace.files_files(view), copy)}
 
       with {:ok, _} <- Workspace.files_commit(view, [change], "Unpromote: #{copy}", by),

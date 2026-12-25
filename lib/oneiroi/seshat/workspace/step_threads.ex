@@ -27,6 +27,7 @@ defmodule Oneiroi.Seshat.Workspace.StepThreads do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace.Core
   alias Oneiroi.Seshat.Workspace.Files
   alias Oneiroi.Seshat.Workspace.Space
@@ -181,7 +182,7 @@ defmodule Oneiroi.Seshat.Workspace.StepThreads do
       {"by", @platform.name},
       {"by_kind", "platform"},
       {"step", step},
-      {"posted_at", Files.iso(Clock.now())}
+      {"posted_at", Words.iso(Clock.now())}
     ]
 
     body =
@@ -189,7 +190,7 @@ defmodule Oneiroi.Seshat.Workspace.StepThreads do
         "and what is said here by name. Its rounds are the succession's own."
 
     [
-      {:create, Path.join(thread, @trunk), Files.render(meta, body)}
+      {:create, Path.join(thread, @trunk), Words.render(meta, body)}
       | Core.descriptor(view, Kinds.named("thread"))
     ]
   end
@@ -206,12 +207,12 @@ defmodule Oneiroi.Seshat.Workspace.StepThreads do
         {"event", entry.event},
         {"party", entry[:party] || ""},
         {"seq", Integer.to_string(entry.seq)},
-        {"at", Files.iso(entry[:at] || Clock.now())},
+        {"at", Words.iso(entry[:at] || Clock.now())},
         {"reply", Integer.to_string(number)}
       ] ++
-        Files.optional("to_party", entry[:to_party])
+        Words.optional_field("to_party", entry[:to_party])
 
-    change = {:create, Files.reply_path(thread, number, by), Files.render(meta, entry.text)}
+    change = {:create, Words.reply_path(thread, number, by), Words.render(meta, entry.text)}
     author = if entry.kind == "event", do: @platform, else: Core.author(w, actor(entry[:party]))
 
     case Files.commit(view, opening ++ [change], "#{thread} ##{number}", author) do

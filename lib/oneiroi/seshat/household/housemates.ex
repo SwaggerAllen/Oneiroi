@@ -12,6 +12,7 @@ defmodule Oneiroi.Seshat.Household.Housemates do
   alias Oneiroi.Ref
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Library
+  alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace
   alias Oneiroi.SimaQian
 
@@ -33,7 +34,7 @@ defmodule Oneiroi.Seshat.Household.Housemates do
          latest: Library.published_latest(owner.id, path),
          title: Path.basename(path, ".md"),
          content: text,
-         cited_as: Ref.housemate(slug, path, Workspace.files_short(sha)),
+         cited_as: Ref.housemate(slug, path, Words.short_sha(sha)),
          since: nil
        }}
     end
