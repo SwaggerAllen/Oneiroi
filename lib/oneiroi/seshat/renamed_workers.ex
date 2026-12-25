@@ -1,11 +1,11 @@
 # The old names of the workers this change moved into Seshat's nested
-# boundaries (plan 3.7, the pull request from claude/code-seshat-subsystems).
+# boundaries (plan 3.7, PR #438).
 # Oban stores a job's worker by module name, so a job queued under an old
 # name before the release runs through its shim. Remove these after one
 # release.
 
 defmodule Oneiroi.Seshat.ReviewThreadWorker do
-  @moduledoc "The old name of `Oneiroi.Seshat.Household.ReviewThreadWorker`, for jobs queued before the rename; remove after one release."
+  @moduledoc "The old name of `Oneiroi.Seshat.Household.ReviewThreadWorker`, for jobs queued before the rename (PR #438); remove after one release."
   use Oneiroi.Worker, queue: :seshat_household
 
   alias Oneiroi.Seshat.Household.ReviewThreadWorker, as: Renamed
@@ -16,7 +16,7 @@ defmodule Oneiroi.Seshat.ReviewThreadWorker do
 end
 
 defmodule Oneiroi.Seshat.QueueIndexWorker do
-  @moduledoc "The old name of `Oneiroi.Seshat.Household.QueueIndexWorker`, for jobs queued before the rename; remove after one release."
+  @moduledoc "The old name of `Oneiroi.Seshat.Household.QueueIndexWorker`, for jobs queued before the rename (PR #438); remove after one release."
   use Oneiroi.Worker, queue: :seshat_household
 
   alias Oneiroi.Seshat.Household.QueueIndexWorker, as: Renamed
@@ -27,7 +27,7 @@ defmodule Oneiroi.Seshat.QueueIndexWorker do
 end
 
 defmodule Oneiroi.Seshat.HouseIndexWorker do
-  @moduledoc "The old name of `Oneiroi.Seshat.Household.HouseIndexWorker`, for jobs queued before the rename; remove after one release."
+  @moduledoc "The old name of `Oneiroi.Seshat.Household.HouseIndexWorker`, for jobs queued before the rename (PR #438); remove after one release."
   use Oneiroi.Worker, queue: :seshat_house_index
 
   alias Oneiroi.Seshat.Household.HouseIndexWorker, as: Renamed
@@ -38,7 +38,7 @@ defmodule Oneiroi.Seshat.HouseIndexWorker do
 end
 
 defmodule Oneiroi.Seshat.TaskThreadWorker do
-  @moduledoc "The old name of `Oneiroi.Seshat.Household.TaskThreadWorker`, for jobs queued before the rename; remove after one release."
+  @moduledoc "The old name of `Oneiroi.Seshat.Household.TaskThreadWorker`, for jobs queued before the rename (PR #438); remove after one release."
   use Oneiroi.Worker, queue: :seshat_household
 
   alias Oneiroi.Seshat.Household.TaskThreadWorker, as: Renamed
@@ -49,7 +49,7 @@ defmodule Oneiroi.Seshat.TaskThreadWorker do
 end
 
 defmodule Oneiroi.Seshat.HouseholdBallotWorker do
-  @moduledoc "The old name of `Oneiroi.Seshat.Household.HouseholdBallotWorker`, for jobs queued before the rename; remove after one release."
+  @moduledoc "The old name of `Oneiroi.Seshat.Household.HouseholdBallotWorker`, for jobs queued before the rename (PR #438); remove after one release."
   use Oneiroi.Worker, queue: :seshat_household
 
   alias Oneiroi.Seshat.Household.HouseholdBallotWorker, as: Renamed
@@ -60,7 +60,7 @@ defmodule Oneiroi.Seshat.HouseholdBallotWorker do
 end
 
 defmodule Oneiroi.Seshat.HouseRenderWorker do
-  @moduledoc "The old name of `Oneiroi.Seshat.Workspace.HouseRenderWorker`, for jobs queued before the rename; remove after one release."
+  @moduledoc "The old name of `Oneiroi.Seshat.Workspace.HouseRenderWorker`, for jobs queued before the rename (PR #438); remove after one release."
   use Oneiroi.Worker, queue: :seshat_household
 
   alias Oneiroi.Seshat.Workspace.HouseRenderWorker, as: Renamed
@@ -71,7 +71,7 @@ defmodule Oneiroi.Seshat.HouseRenderWorker do
 end
 
 defmodule Oneiroi.Seshat.HouseCommitWorker do
-  @moduledoc "The old name of `Oneiroi.Seshat.Workspace.HouseCommitWorker`, for jobs queued before the rename; remove after one release."
+  @moduledoc "The old name of `Oneiroi.Seshat.Workspace.HouseCommitWorker`, for jobs queued before the rename (PR #438); remove after one release."
   use Oneiroi.Worker, queue: :seshat_household
 
   alias Oneiroi.Seshat.Workspace.HouseCommitWorker, as: Renamed
@@ -82,7 +82,7 @@ defmodule Oneiroi.Seshat.HouseCommitWorker do
 end
 
 defmodule Oneiroi.Seshat.Household.ModelImportWorker do
-  @moduledoc "The old name of `Oneiroi.Seshat.Workspace.ModelImportWorker`, for jobs queued before the rename; remove after one release."
+  @moduledoc "The old name of `Oneiroi.Seshat.Workspace.ModelImportWorker`, for jobs queued before the rename (PR #438); remove after one release."
   use Oneiroi.Worker, queue: :seshat_house_model
 
   alias Oneiroi.Seshat.Workspace.ModelImportWorker, as: Renamed
@@ -93,7 +93,7 @@ defmodule Oneiroi.Seshat.Household.ModelImportWorker do
 end
 
 defmodule Oneiroi.Seshat.AnnotationRefreshWorker do
-  @moduledoc "The old name of `Oneiroi.Seshat.MemoryReports.AnnotationRefreshWorker`, for jobs queued before the rename; remove after one release."
+  @moduledoc "The old name of `Oneiroi.Seshat.MemoryReports.AnnotationRefreshWorker`, for jobs queued before the rename (PR #438); remove after one release."
   use Oneiroi.Worker, queue: :seshat_nightly
 
   alias Oneiroi.Seshat.MemoryReports.AnnotationRefreshWorker, as: Renamed
@@ -104,7 +104,7 @@ defmodule Oneiroi.Seshat.AnnotationRefreshWorker do
 end
 
 defmodule Oneiroi.Seshat.MemoryReportSweepWorker do
-  @moduledoc "The old name of `Oneiroi.Seshat.MemoryReports.MemoryReportSweepWorker`, for jobs queued before the rename; remove after one release."
+  @moduledoc "The old name of `Oneiroi.Seshat.MemoryReports.MemoryReportSweepWorker`, for jobs queued before the rename (PR #438); remove after one release."
   use Oneiroi.Worker, queue: :seshat_memory_reports
 
   alias Oneiroi.Seshat.MemoryReports.MemoryReportSweepWorker, as: Renamed
@@ -115,7 +115,7 @@ defmodule Oneiroi.Seshat.MemoryReportSweepWorker do
 end
 
 defmodule Oneiroi.Seshat.BookHistoryWorker do
-  @moduledoc "The old name of `Oneiroi.Seshat.Sources.BookHistoryWorker`, for jobs queued before the rename; remove after one release."
+  @moduledoc "The old name of `Oneiroi.Seshat.Sources.BookHistoryWorker`, for jobs queued before the rename (PR #438); remove after one release."
   use Oneiroi.Worker, queue: :seshat_books
 
   alias Oneiroi.Seshat.Sources.BookHistoryWorker, as: Renamed
