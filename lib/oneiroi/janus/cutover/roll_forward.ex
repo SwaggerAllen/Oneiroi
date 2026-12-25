@@ -21,10 +21,9 @@ defmodule Oneiroi.Janus.Cutover.RollForward do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.Vault
   alias Oneiroi.Janus.Commands
-  alias Oneiroi.Janus.Cutover
-  alias Oneiroi.Janus.Dispatch
+  alias Oneiroi.Janus.Cutover.Discard
   alias Oneiroi.Janus.Error
-  alias Oneiroi.Janus.Steps.Encounter
+  alias Oneiroi.Janus.Rites
   alias Oneiroi.Janus.Store
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Scope
@@ -107,7 +106,7 @@ defmodule Oneiroi.Janus.Cutover.RollForward do
              commit: done.commit,
              events: done.events
            }),
-         do: if(target != id, do: Cutover.discard_copy(id, target), else: :ok)
+         do: if(target != id, do: Discard.discard_copy(id, target), else: :ok)
   end
 
   # The cutover's serving, logged on her succession's own stream, which
@@ -212,7 +211,7 @@ defmodule Oneiroi.Janus.Cutover.RollForward do
 
   defp encounter_text(row, said) do
     "# The encounter, succession #{row.episode}\n\nWith #{row.nominee}.\n\n" <>
-      Enum.map_join(said, "\n\n", &Encounter.filed/1)
+      Enum.map_join(said, "\n\n", &Rites.filed/1)
   end
 
   defp packet_file(_row, nil), do: []
@@ -236,5 +235,5 @@ defmodule Oneiroi.Janus.Cutover.RollForward do
       :ok
   end
 
-  defp record(command), do: with({:ok, _events} <- Dispatch.run(command), do: :ok)
+  defp record(command), do: with({:ok, _events} <- Commands.dispatch(command), do: :ok)
 end

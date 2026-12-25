@@ -24,11 +24,10 @@ defmodule Oneiroi.Janus.RitesTest do
   alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus
   alias Oneiroi.Janus.Commands
-  alias Oneiroi.Janus.Rites
-  alias Oneiroi.Janus.Rites.TimerWorker
-  alias Oneiroi.Janus.Router
-  alias Oneiroi.Janus.Successions
-  alias Oneiroi.Janus.WakeWorker
+  alias Oneiroi.Janus.Commands.Router
+  alias Oneiroi.Janus.Steps
+  alias Oneiroi.Janus.Steps.TimerWorker
+  alias Oneiroi.Janus.Steps.WakeWorker
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.SimaQian
   alias Oneiroi.SimaQian.Git
@@ -85,7 +84,7 @@ defmodule Oneiroi.Janus.RitesTest do
     Oneiroi.Scope.platform(fn ->
       Oneiroi.Repo.all(
         from(j in Oban.Job,
-          where: j.worker == "Oneiroi.Janus.WakeWorker" and j.args["resident_id"] == ^who,
+          where: j.worker == "Oneiroi.Janus.Steps.WakeWorker" and j.args["resident_id"] == ^who,
           order_by: j.id,
           select: j.args["note"]
         )
@@ -223,9 +222,9 @@ defmodule Oneiroi.Janus.RitesTest do
 
     # Its window's timer, firing after, is nothing; a wake for it no
     # longer stands.
-    :ok = Rites.timer(id, episode, "room_turn", 2)
+    :ok = Steps.timer(id, episode, "room_turn", 2)
     assert %{round: 2, room_turn: nil} = Janus.succession(id)
-    refute Successions.still?(id, "room_turn:2")
+    refute Steps.still?(id, "room_turn:2")
 
     # A pass needs a turn; a word into a stopped room starts the next round.
     assert {:error, %{kind: :janus_room_not_your_turn}} =
@@ -304,7 +303,7 @@ defmodule Oneiroi.Janus.RitesTest do
 
     # Her turn's window closes with nothing posted; nothing was said in
     # the round, so the room stops.
-    :ok = Rites.timer(id, episode, "room_turn", 1)
+    :ok = Steps.timer(id, episode, "room_turn", 1)
     assert %{room_turn: nil} = Janus.succession(id)
 
     # A pass after it is refused as the closed turn it is, naming it.
@@ -451,7 +450,7 @@ defmodule Oneiroi.Janus.RitesTest do
       Oneiroi.Repo.all(
         from(j in Oban.Job,
           where:
-            j.worker == "Oneiroi.Janus.Rites.TimerWorker" and j.args["resident_id"] == ^id and
+            j.worker == "Oneiroi.Janus.Steps.TimerWorker" and j.args["resident_id"] == ^id and
               j.args["kind"] == ^kind,
           order_by: j.id
         )

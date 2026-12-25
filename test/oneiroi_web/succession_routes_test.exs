@@ -13,7 +13,7 @@ defmodule OneiroiWeb.SuccessionRoutesTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus
-  alias Oneiroi.Janus.Successions
+  alias Oneiroi.Janus.Steps
   alias Oneiroi.Nisaba
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Nisaba.Provider.OpenRouter
@@ -393,7 +393,7 @@ defmodule OneiroiWeb.SuccessionRoutesTest do
       })
 
     attempt = Janus.succession(ctx.id).attempt
-    :ok = Successions.reading_failed(ctx.id, to_string(attempt), credits)
+    :ok = Steps.reading_failed(ctx.id, to_string(attempt), credits)
 
     view = get_json(ctx, base)
 

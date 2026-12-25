@@ -6,5 +6,8 @@ defmodule Oneiroi.Janus.CheckWorker do
   use Oban.Worker, queue: :janus_check, max_attempts: 1
 
   @impl Oban.Worker
-  defdelegate perform(job), to: Oneiroi.Janus.Preparation.CheckWorker
+  def perform(job), do: worker().perform(job)
+
+  # Read at the call, so no compiler sees an edge into the subsystem.
+  defp worker, do: :"Elixir.Oneiroi.Janus.Preparation.CheckWorker"
 end

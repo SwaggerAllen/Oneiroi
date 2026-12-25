@@ -8,7 +8,7 @@ defmodule Oneiroi.Janus.PhasesTest do
   use ExUnit.Case, async: true
 
   alias Oneiroi.Janus
-  alias Oneiroi.Janus.Router
+  alias Oneiroi.Janus.Commands.Router
   alias Oneiroi.Janus.Succession
 
   defp all(part), do: Enum.flat_map(Succession.phases(), fn {_phase, lists} -> lists[part] end)

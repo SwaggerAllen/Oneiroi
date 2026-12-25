@@ -16,15 +16,15 @@ defmodule Oneiroi.Janus.ScreenAgainTest do
 
   alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus
+  alias Oneiroi.Janus.Steps
   alias Oneiroi.Janus.Store
-  alias Oneiroi.Janus.Successions
   alias Oneiroi.Scope
 
   defp wake_jobs(who) do
     Scope.platform(fn ->
       Oneiroi.Repo.all(
         from(j in Oban.Job,
-          where: j.worker == "Oneiroi.Janus.WakeWorker" and j.args["resident_id"] == ^who,
+          where: j.worker == "Oneiroi.Janus.Steps.WakeWorker" and j.args["resident_id"] == ^who,
           order_by: j.id,
           select: j.args
         )
@@ -58,11 +58,11 @@ defmodule Oneiroi.Janus.ScreenAgainTest do
 
     assert wake["note"] =~ "Step: screening"
     assert wake["of"] == id
-    assert Successions.still?(id, "screen")
+    assert Steps.still?(id, "screen")
 
     # The second screening, in the same episode, after the first's runs.
     :ok = Janus.start_screening(id, "again", her)
-    refute Successions.still?(id, "screen")
+    refute Steps.still?(id, "screen")
     Succession.drain(:janus_screening)
 
     assert %{state: "judging", episode: ^episode, framework_version: ^framework, run_offset: ^top} =

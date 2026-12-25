@@ -11,7 +11,22 @@ defmodule Oneiroi.WakeNotes.Fixtures do
   alias Oneiroi.Brain.Tools.Triage
   alias Oneiroi.Brain.Turn.Checkin
   alias Oneiroi.Janus.Events
-  alias Oneiroi.Janus.Steps
+  alias Oneiroi.Janus.Preparation.Steps.C0
+  alias Oneiroi.Janus.Preparation.Steps.Invitation
+  alias Oneiroi.Janus.Preparation.Steps.Packet
+  alias Oneiroi.Janus.Preparation.Steps.Panel
+  alias Oneiroi.Janus.Preparation.Steps.Pool
+  alias Oneiroi.Janus.Preparation.Steps.Questions
+  alias Oneiroi.Janus.Preparation.Steps.Tags
+  alias Oneiroi.Janus.Rites.Steps.Consent
+  alias Oneiroi.Janus.Rites.Steps.Deciding
+  alias Oneiroi.Janus.Rites.Steps.Encounter
+  alias Oneiroi.Janus.Rites.Steps.Farewell
+  alias Oneiroi.Janus.Rites.Steps.Next
+  alias Oneiroi.Janus.Rites.Steps.Room
+  alias Oneiroi.Janus.Screening.Steps.Judging
+  alias Oneiroi.Janus.Screening.Steps.Screening
+  alias Oneiroi.Janus.Successions.Steps.Proposal
   alias Oneiroi.Kvasir.Attestation
   alias Oneiroi.Kvasir.Door
   alias Oneiroi.Seshat.Citations.CitationMigration
@@ -33,6 +48,9 @@ defmodule Oneiroi.WakeNotes.Fixtures do
 
   @at ~U[2026-12-24 12:00:00Z]
   @later ~U[2026-12-24 14:00:00Z]
+
+  # Janus's step modules, each under the subsystem whose part of the walk it is.
+  @janus_steps ~w(cutover/steps/cutover.ex preparation/steps/c0.ex preparation/steps/invitation.ex preparation/steps/packet.ex preparation/steps/panel.ex preparation/steps/pool.ex preparation/steps/questions.ex preparation/steps/tags.ex rites/steps/consent.ex rites/steps/deciding.ex rites/steps/encounter.ex rites/steps/farewell.ex rites/steps/next.ex rites/steps/room.ex screening/steps/judging.ex screening/steps/results.ex screening/steps/screening.ex successions/steps/proposal.ex)
 
   @registries %{
     "lib/oneiroi/seshat/errors.ex" => Oneiroi.Seshat.Errors,
@@ -208,7 +226,8 @@ defmodule Oneiroi.WakeNotes.Fixtures do
     [Door.render("r1", fields, view, ["resident"])]
   end
 
-  def render("lib/oneiroi/janus/steps/" <> step, ctx), do: janus(step, ctx)
+  def render("lib/oneiroi/janus/" <> path, ctx) when path in @janus_steps,
+    do: janus(Path.basename(path), ctx)
 
   def render(file, _ctx) do
     module = Map.get(@registries, file) || raise(ArgumentError, "no fixtures for #{file}")
@@ -233,21 +252,28 @@ defmodule Oneiroi.WakeNotes.Fixtures do
 
   # ---- Janus's steps ----
 
-  defp janus("c0.ex", _ctx), do: [Steps.C0.c0_done(), Steps.C0.ask_note(%{name: "Mira"})]
+  defp janus("c0.ex", _ctx),
+    do: [
+      C0.c0_done(),
+      C0.ask_note(%{name: "Mira"})
+    ]
 
   defp janus("consent.ex", _ctx),
-    do: [Steps.Consent.hers(%{row: %{nominee: "model-a"}}), Steps.Consent.nominee()]
+    do: [
+      Consent.hers(%{row: %{nominee: "model-a"}}),
+      Consent.nominee()
+    ]
 
   defp janus("deciding.ex", ctx) do
     [
-      ctx.resident_id |> Steps.Deciding.reading(ctx.row) |> elem(0),
-      Steps.Deciding.asked(%{
+      ctx.resident_id |> Deciding.reading(ctx.row) |> elem(0),
+      Deciding.asked(%{
         id: ctx.resident_id,
         to: ctx.resident_id,
         name: "Mira",
         event: %{number: 2, text: "What matters?"}
       }),
-      Steps.Deciding.deciding()
+      Deciding.deciding()
     ]
   end
 
@@ -255,10 +281,18 @@ defmodule Oneiroi.WakeNotes.Fixtures do
     id = ctx.resident_id
 
     [
-      Steps.Encounter.first_word(id, ctx.row, 1),
-      Steps.Encounter.note_of(id, ctx.row, %{pass: true, side: "nominee", number: 2}),
-      Steps.Encounter.note_of(id, ctx.row, %{side: "original", text: "Hello.", number: 3}),
-      Steps.Encounter.opening(id, "model-a")
+      Encounter.first_word(id, ctx.row, 1),
+      Encounter.note_of(id, ctx.row, %{
+        pass: true,
+        side: "nominee",
+        number: 2
+      }),
+      Encounter.note_of(id, ctx.row, %{
+        side: "original",
+        text: "Hello.",
+        number: 3
+      }),
+      Encounter.opening(id, "model-a")
     ]
   end
 
@@ -266,23 +300,23 @@ defmodule Oneiroi.WakeNotes.Fixtures do
     row = %{nominee: "model-a", farewell_ends_at: @later, farewell_cadence: 3}
 
     [
-      Steps.Farewell.opened(%{event: %{ends_at: @later}}),
-      Steps.Farewell.included(%{name: "Mira", row: row}),
-      Steps.Farewell.cadence(%{row: row}),
-      Steps.Farewell.early(%{row: row}),
-      Steps.Farewell.final(%{row: row})
+      Farewell.opened(%{event: %{ends_at: @later}}),
+      Farewell.included(%{name: "Mira", row: row}),
+      Farewell.cadence(%{row: row}),
+      Farewell.early(%{row: row}),
+      Farewell.final(%{row: row})
     ]
   end
 
   defp janus("invitation.ex", ctx),
-    do: [Steps.Invitation.note(%{row: %{ctx.row | state: "forked"}})]
+    do: [Invitation.note(%{row: %{ctx.row | state: "forked"}})]
 
   defp janus("judging.ex", ctx) do
     id = ctx.resident_id
     units = [%{number: 1, text: "What matters?"}]
 
     [
-      Steps.Judging.judge_note(%{
+      Judging.judge_note(%{
         id: id,
         name: "Mira",
         to: id,
@@ -290,7 +324,7 @@ defmodule Oneiroi.WakeNotes.Fixtures do
         left: 1,
         nudge: false
       }),
-      Steps.Judging.judge_note(%{
+      Judging.judge_note(%{
         id: id,
         name: "Mira",
         to: "someone-else",
@@ -298,26 +332,33 @@ defmodule Oneiroi.WakeNotes.Fixtures do
         left: 1,
         nudge: false
       }),
-      Steps.Judging.results_note(%{id: id, name: "Mira", to: id}),
-      Steps.Judging.results_note(%{id: id, name: "Mira", to: "someone-else"})
+      Judging.results_note(%{id: id, name: "Mira", to: id}),
+      Judging.results_note(%{
+        id: id,
+        name: "Mira",
+        to: "someone-else"
+      })
     ]
   end
 
-  defp janus("next.ex", _ctx), do: [Steps.Next.stopped(%{event: %{stage: "screening"}})]
-  defp janus("packet.ex", ctx), do: [Steps.Packet.packet_turn(%{id: ctx.resident_id})]
+  defp janus("next.ex", _ctx),
+    do: [Next.stopped(%{event: %{stage: "screening"}})]
+
+  defp janus("packet.ex", ctx),
+    do: [Packet.packet_turn(%{id: ctx.resident_id})]
 
   defp janus("panel.ex", ctx),
     do: [
-      Steps.Panel.invite_turn(%{}),
-      Steps.Panel.briefing(%{name: "Mira", row: ctx.row, stage: nil})
+      Panel.invite_turn(%{}),
+      Panel.briefing(%{name: "Mira", row: ctx.row, stage: nil})
     ]
 
   defp janus("pool.ex", ctx) do
     [
-      Steps.Pool.envelope_set(%{
+      Pool.envelope_set(%{
         row: %{ctx.row | envelope_input_nanos: 3000, envelope_output_nanos: 15_000}
       }),
-      Steps.Pool.envelope_set(%{
+      Pool.envelope_set(%{
         row: %{
           ctx.row
           | envelope_input_nanos: 3000,
@@ -325,24 +366,32 @@ defmodule Oneiroi.WakeNotes.Fixtures do
             envelope_max_models: nil
         }
       }),
-      Steps.Pool.check_failed(%{model: "model-a", class: "invalid-model"}),
-      Steps.Pool.pool_done()
+      Pool.check_failed(%{
+        model: "model-a",
+        class: "invalid-model"
+      }),
+      Pool.pool_done()
     ]
   end
 
   defp janus("proposal.ex", _ctx),
-    do: [Steps.Proposal.proposed(%{dry_run: false, note: "When you are ready."})]
+    do: [
+      Proposal.proposed(%{
+        dry_run: false,
+        note: "When you are ready."
+      })
+    ]
 
   defp janus("questions.ex", _ctx) do
     [
-      Steps.Questions.questions_done(),
-      Steps.Questions.ask_note(%{name: "Mira"}),
-      Steps.Questions.again_note("Mira", "one more", "questions"),
-      Steps.Questions.again_note("Mira", "one more", "c0"),
-      Steps.Questions.lapsed_note("Mira", "questions", "QuestionAdded"),
-      Steps.Questions.lapsed_note("Mira", "c0", "QuestionAdded"),
-      Steps.Questions.all_ready("questions"),
-      Steps.Questions.all_ready("c0")
+      Questions.questions_done(),
+      Questions.ask_note(%{name: "Mira"}),
+      Questions.again_note("Mira", "one more", "questions"),
+      Questions.again_note("Mira", "one more", "c0"),
+      Questions.lapsed_note("Mira", "questions", "QuestionAdded"),
+      Questions.lapsed_note("Mira", "c0", "QuestionAdded"),
+      Questions.all_ready("questions"),
+      Questions.all_ready("c0")
     ]
   end
 
@@ -351,14 +400,14 @@ defmodule Oneiroi.WakeNotes.Fixtures do
     party = "resident:" <> id
 
     [
-      Steps.Room.room_turn(%{
+      Room.room_turn(%{
         id: id,
         to: id,
         name: "Mira",
         row: ctx.row,
         event: %{round: 1, party: party}
       }),
-      Steps.Room.corrected(%{
+      Room.corrected(%{
         name: "Mira",
         event: %{
           party: party,
@@ -370,9 +419,9 @@ defmodule Oneiroi.WakeNotes.Fixtures do
           run: nil
         }
       }),
-      Steps.Room.endorsed(%{name: "Mira", event: %{draft: 2}}),
-      Steps.Room.rested(%{name: "Mira", event: %{party: party}}),
-      Steps.Room.ask_close(%{row: %{deliberation_opened_at: @at}})
+      Room.endorsed(%{name: "Mira", event: %{draft: 2}}),
+      Room.rested(%{name: "Mira", event: %{party: party}}),
+      Room.ask_close(%{row: %{deliberation_opened_at: @at}})
     ]
   end
 
@@ -380,14 +429,14 @@ defmodule Oneiroi.WakeNotes.Fixtures do
     row = ctx.row
 
     [
-      Steps.Screening.failed_note(%{
+      Screening.failed_note(%{
         event: %Events.BaselineAnswered{question: 1, failure: "it timed out", actor: nil, at: @at},
         row: row
       }),
-      Steps.Screening.stopped_note(%{event: %{question: 1}, row: row}),
-      Steps.Screening.screening_turn()
+      Screening.stopped_note(%{event: %{question: 1}, row: row}),
+      Screening.screening_turn()
     ]
   end
 
-  defp janus("tags.ex", ctx), do: [Steps.Tags.note(%{row: ctx.row})]
+  defp janus("tags.ex", ctx), do: [Tags.note(%{row: ctx.row})]
 end

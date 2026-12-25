@@ -17,7 +17,7 @@ defmodule Oneiroi.Janus.WorkspaceTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus
-  alias Oneiroi.Janus.Router
+  alias Oneiroi.Janus.Commands.Router
   alias Oneiroi.Seshat
 
   # A pool of one, its step done; Scarlett on the panel before the
@@ -46,7 +46,7 @@ defmodule Oneiroi.Janus.WorkspaceTest do
     Oneiroi.Scope.platform(fn ->
       Oneiroi.Repo.all(
         from(j in Oban.Job,
-          where: j.worker == "Oneiroi.Janus.WakeWorker" and j.args["resident_id"] == ^who,
+          where: j.worker == "Oneiroi.Janus.Steps.WakeWorker" and j.args["resident_id"] == ^who,
           # In the order they were enqueued: with no order, Postgres may
           # return them in any, and the last is the newest only by luck.
           order_by: j.id,

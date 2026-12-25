@@ -189,7 +189,7 @@ defmodule Oneiroi.Janus.TagsTest do
     assert [%{"note" => note}] = wakes(id, "tags")
     assert note =~ "Step: your tags."
     assert note =~ "never needs the set reopened"
-    assert Janus.Successions.still?(id, "tags")
+    assert Janus.Steps.still?(id, "tags")
 
     {:ok, o} = Janus.workspace(id, her)
     assert %{step: "tags", open: true, live: 0} = Enum.find(o.steps, &(&1.step == "tags"))
@@ -228,7 +228,7 @@ defmodule Oneiroi.Janus.TagsTest do
     assert note =~ "Step: your tags."
     assert note =~ "whatever your question set's state"
     refute note =~ "Your question set is closed"
-    assert Janus.Successions.still?(id, "tags")
+    assert Janus.Steps.still?(id, "tags")
 
     # Her judges ready and her set closed: the tags' wake is not sent again.
     :ok = Janus.mark_ready(id, true, ctx.andrew, action: "questions")
@@ -244,7 +244,7 @@ defmodule Oneiroi.Janus.TagsTest do
       Oneiroi.Repo.all(
         from(j in Oban.Job,
           where:
-            j.worker == "Oneiroi.Janus.WakeWorker" and
+            j.worker == "Oneiroi.Janus.Steps.WakeWorker" and
               fragment("? @> ?", j.args, ^%{"for" => for, "of" => id}),
           select: j.args
         )

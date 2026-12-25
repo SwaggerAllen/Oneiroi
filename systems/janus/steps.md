@@ -1,22 +1,11 @@
 ---
 paths:
-  - lib/oneiroi/janus/step.ex
   - lib/oneiroi/janus/steps.ex
   - lib/oneiroi/janus/steps/**
-  - lib/oneiroi/janus/commands.ex
-  - lib/oneiroi/janus/events.ex
-  - lib/oneiroi/janus/router.ex
-  - lib/oneiroi/janus/succession.ex
-  - lib/oneiroi/janus/dispatch.ex
-  - lib/oneiroi/janus/store.ex
-  - lib/oneiroi/janus/brain_port.ex
-  - lib/oneiroi/janus/successions.ex
   - lib/oneiroi/janus/wake_worker.ex
-  - lib/oneiroi/janus/projectors/succession.ex
+  - lib/oneiroi/janus/timer_worker.ex
   - lib/oneiroi_web/controllers/succession_controller.ex
   - lib/oneiroi_web/controllers/succession_json.ex
-  - priv/repo/migrations/*_janus.exs
-  - priv/repo/migrations/*_janus_*.exs
   - test/support/fixtures/succession.ex
   - test/support/fixtures/golden_wakes.ex
   - test/fixtures/janus/**
@@ -28,16 +17,16 @@ paths:
   - test/oneiroi/janus/succession_cache_test.exs
   - test/oneiroi/janus/succession_test.exs
   - test/oneiroi_web/succession_routes_test.exs
-scope: The aggregate and the step registry its engine reads: each step's window, wakes, bell entry and overview row, and where a succession stands.
+scope: The step registry and its engine: each step's window, wakes, timers, bell entry and overview row, the wake and timer jobs, and where a succession stands.
 ---
 
 # janus/steps
 
-The spine every other part runs on: the succession aggregate with its commands, events and router, the one dispatch and the brain port (their system-wide rules are janus#90, janus#91 and janus#93), the store and its projection, the service's command edge, and the step registry its engine reads: each step's window, readiness gate, wakes, bell entry and overview row, and the words for where a succession stands. The routes' controllers and the tests' stage fixture are here too; the paths above are its file map.
+The engine every other part's steps run on: the step declaration, the engine that reads every subsystem's declared steps in the walk's order, the one wake and timer transport, the wake and timer jobs, the witness's bell and the words for where a succession stands. The routes' controllers and the tests' stage fixture are here too; the paths above are its file map.
 
 ## #1 Owns
 
-The succession aggregate on `succession-<resident_id>` and its events, none exported. The succession's row an episode (`janus_succession`), under the resident's scope. Proposing, her yes or no, withdrawing and stopping. The brain port, named in `JANUS_BRAIN`. The wakes of one resident, each run once and only while what it was sent for stands. Every step's declaration and the engine reading them; the witness's bell; where a succession stands, in the screens' words. The succession's routes under `/v1/residents/:id/succession` and `/v1/catalog`. The tests' stage fixture, a succession walked to a named stage through the same exports the tools and routes call, never a hand-written event or row, and the golden wakes.
+The step declaration and the engine reading every subsystem's steps. The wakes of one resident, each run once and only while what it was sent for stands, and the timers. The witness's bell; where a succession stands, in the screens' words. The succession's routes under `/v1/residents/:id/succession` and `/v1/catalog`. The tests' stage fixture, a succession walked to a named stage through the same exports the tools and routes call, never a hand-written event or row, and the golden wakes.
 
 ## #2 Decisions
 
@@ -54,8 +43,10 @@ The succession aggregate on `succession-<resident_id>` and its events, none expo
 - **janus#87 The overview's steps are the server's: each step declares its row.** Each declared step carries its row in the screens' overview: its place among the thirteen, its name and page (Opened · the fork the proposal's, The judges the panel's, The pool, The questions and C0 their own, Screening, Judging and Results · ready theirs, Deliberation the room's, Her evidence · her nomination deciding's, Encounter and consents the encounter's, Farewell · the final gate the farewell's, Outcome her next choice's; the packet, the consents and the cutover have none), the states and flags it is now for, what recorded instant shows an ended succession reached it, and its words for the states it says. The engine reads them into the steps and their words: underway, the rows the succession is at are now, those before done, those after waits (a state no row is at is the outcome's); ended (janus#84), every row up to the last it reached and the outcome done, the rest stopped (rolled forward and rehearsed reach the farewell); its words the first row's that has them, screening's with its counts from the preparation, the fork's with whether it waits on the backup (janus#74). The succession's read carries it, and the client's overview, chat banner and page heads read it instead of working the steps out themselves (screen:next-succession). The words are the screens', as the client said them, and the tools, the workspace overview and the briefing say the same ones (janus#86). A table test (`test/oneiroi/janus/progress_test.exs`) holds every state and flag the client's tests covered, and every ended state, to what the client produced.
 - **janus#88 One wording for where a succession stands: the screens'.** Superseded by janus#86.
 
+- **#4 Each subsystem declares its own steps; the engine reads them through the system's registry, in the walk's order.** Behaviour-preserving, held by janus#75's golden wakes unchanged. A step's module lives in the subsystem whose part of the walk it is, and that subsystem's facade lists it; the engine gathers every subsystem's list, orders it by the walk janus#75 names, and refuses a step declared twice, a step of the walk declared by none, or one outside the walk. Every event a step follows is passed through the followers the subsystems declare the same way (consents filed after the events that close them). The engine's transport reaches no subsystem but through its facade.
+
 ## #3 Depends on
 
-Its code has no nested boundary: it is the parent's own, inside `Oneiroi.Janus`'s boundary, so every subsystem depends on it (as `janus`) and it reaches each subsystem's exports as a parent may, never as a declared dependency. Its line is the parent's deps on other systems.
+What its code reaches, as its nested boundary declares it; each sibling is reached through its facade, never past it.
 
-Boundary deps, as `Oneiroi.Janus` declares them: agathos-daimon, gaia, kumbukumbu, nisaba, seshat, sima-qian, sunna.
+Boundary deps, as `Oneiroi.Janus.Steps` declares them: agathos-daimon, janus/brain-port, janus/commands, janus/error, janus/events, janus/store, kumbukumbu.
