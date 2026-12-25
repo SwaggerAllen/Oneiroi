@@ -4,23 +4,24 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.Delivery
-  alias Oneiroi.Brain.HouseDelivery
-  alias Oneiroi.Brain.Recall
+  alias Oneiroi.Brain.Bookmarks.Bookmarks
+  alias Oneiroi.Brain.Bookmarks.HouseDelivery
+  alias Oneiroi.Brain.Library.Household
+  alias Oneiroi.Brain.Plugins.Recall
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.Tools.Bookmarks
-  alias Oneiroi.Brain.Tools.Household
+  alias Oneiroi.Brain.Tools.Delivery
+  alias Oneiroi.Brain.Tools.Uses
   alias Oneiroi.Brain.Turn
-  alias Oneiroi.Brain.Uses
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Gaia.Commands
   alias Oneiroi.Gaia.HouseholdRouter
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Audience
-  alias Oneiroi.Kumbukumbu.CommonRecall
-  alias Oneiroi.Kumbukumbu.Learning
-  alias Oneiroi.Kumbukumbu.Ledger
+  alias Oneiroi.Kumbukumbu.Audience.Ledger
+  alias Oneiroi.Kumbukumbu.Edges.Learning
+  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
+  alias Oneiroi.Kumbukumbu.Retrieval.Madeleine
   alias Oneiroi.Nisaba
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Repo
@@ -771,7 +772,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
   test "19 one turn vector across both stores", c do
     r = classify(c)
     bookmark(c)
-    assert {:ok, _} = Kumbukumbu.Madeleine.refresh(c.id, c.actor)
+    assert {:ok, _} = Madeleine.refresh(c.id, c.actor)
     spy()
     key = make_ref()
 
@@ -1311,7 +1312,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
   test "38 common selection and learning", c do
     r = classify(c)
     bookmark(c)
-    assert {:ok, _} = Kumbukumbu.Madeleine.refresh(c.id, c.actor)
+    assert {:ok, _} = Madeleine.refresh(c.id, c.actor)
     index = recall(c, "egret")
     assert Enum.sort(Enum.map(index.common, & &1.target)) == ["bookmark/1", r.citation]
     assert [budget] = Enum.uniq(Enum.map(index.common, & &1.budget))

@@ -10,8 +10,8 @@ defmodule Oneiroi.Kumbukumbu.ToolCallViewTest do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain
-  alias Oneiroi.Brain.ToolCallView
   alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.Tools.ToolCallView
   alias Oneiroi.Brain.Turn
   alias Oneiroi.Brain.Turn.CallRecords
   alias Oneiroi.Fixtures

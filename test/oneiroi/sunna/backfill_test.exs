@@ -14,7 +14,7 @@ defmodule Oneiroi.Sunna.BackfillTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.BackfillNotes
+  alias Oneiroi.Brain.Bookmarks.BackfillNotes
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Ethos
   alias Oneiroi.Fixtures
@@ -22,7 +22,7 @@ defmodule Oneiroi.Sunna.BackfillTest do
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Seshat
   alias Oneiroi.Sunna
-  alias Oneiroi.Sunna.Backfill
+  alias Oneiroi.Sunna.Checkins.Backfill
 
   setup do
     witness = Fixtures.account!()

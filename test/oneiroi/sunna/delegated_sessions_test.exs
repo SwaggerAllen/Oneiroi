@@ -10,9 +10,9 @@ defmodule Oneiroi.Sunna.DelegatedSessionsTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.Sessions, as: Boundary
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Brain.Tools.Action
+  alias Oneiroi.Brain.Tools.Sessions, as: Boundary
   alias Oneiroi.EventStore
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
@@ -23,11 +23,11 @@ defmodule Oneiroi.Sunna.DelegatedSessionsTest do
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Events.Queue.SessionEnded
-  alias Oneiroi.Sunna.SessionEnds
   alias Oneiroi.Sunna.SessionWorker
-  alias Oneiroi.Sunna.WorkLoop
+  alias Oneiroi.Sunna.Work.Loop
+  alias Oneiroi.Sunna.Work.SessionEnds
+  alias Oneiroi.Sunna.Work.Title
   alias Oneiroi.Sunna.WorkRouter
-  alias Oneiroi.Sunna.WorkTitle
 
   setup do
     witness = Fixtures.account!()
@@ -166,7 +166,7 @@ defmodule Oneiroi.Sunna.DelegatedSessionsTest do
 
   defp letter_text(ctx, number), do: Kumbukumbu.letter(ctx.id, number).text
 
-  defp claimed!(ctx), do: WorkLoop.check(ctx.id)
+  defp claimed!(ctx), do: Loop.check(ctx.id)
 
   test "01 fire: answers at once with the task, open in sessions, one session step ready", ctx do
     t161 = task!(ctx, "t161")
@@ -225,7 +225,7 @@ defmodule Oneiroi.Sunna.DelegatedSessionsTest do
 
     # One place left under M; Scarlett's claim and hers race for it.
     results =
-      [fn -> WorkLoop.check(scarlett.id) end, fn -> WorkLoop.check(ctx.id) end]
+      [fn -> Loop.check(scarlett.id) end, fn -> Loop.check(ctx.id) end]
       |> Enum.map(&Task.async/1)
       |> Enum.map(&Task.await(&1, 15_000))
 
@@ -244,7 +244,7 @@ defmodule Oneiroi.Sunna.DelegatedSessionsTest do
     s = task!(ctx, "scarlett-draft", nil, scarlett.id)
     assert {:started, _} = claimed!(ctx)
     _n = fired!(ctx, ["#{a}"])
-    assert {:started, act} = WorkLoop.check(scarlett.id)
+    assert {:started, act} = Loop.check(scarlett.id)
     assert act == "#{s}.1"
   end
 
@@ -402,7 +402,7 @@ defmodule Oneiroi.Sunna.DelegatedSessionsTest do
 
     :ok = Sunna.queue_finish(ctx.h, n, "#{n}.1", %{note: "done"}, ctx.me)
     m = fired!(ctx, [path], %{tools: ["default", "document remove"]})
-    assert {:started, _} = WorkLoop.check(ctx.id)
+    assert {:started, _} = Loop.check(ctx.id)
     refute call(run_turn(ctx, m), "document_remove", %{path: path}) =~ "Not done"
 
     assert [%{"target" => ^path, "before" => before, "after" => "absent"}] =
@@ -534,7 +534,7 @@ defmodule Oneiroi.Sunna.DelegatedSessionsTest do
     assert {:started, _} = claimed!(ctx)
     %{key: key} = Enum.find(runs(ctx), &(&1.task == n))
     Oneiroi.ToolCallFixture.script(fn _ -> {:ok, "Too much. OUROBOROS"} end, for: ctx.id)
-    assert :ok = WorkLoop.activity_turn(ctx.id, key, ctx.h, n, "#{n}.1", 1)
+    assert :ok = Loop.activity_turn(ctx.id, key, ctx.h, n, "#{n}.1", 1)
     assert %{view: "failed"} = step(ctx, n)
     assert [%{"how" => "stopped"}] = session(ctx, n)["ended"]
     assert [%{"letter" => number}] = letters!(ctx, n)
@@ -635,9 +635,9 @@ defmodule Oneiroi.Sunna.DelegatedSessionsTest do
       for: ctx.id
     )
 
-    _ = WorkLoop.activity_turn(ctx.id, key, ctx.h, n, "#{n}.1", 1)
+    _ = Loop.activity_turn(ctx.id, key, ctx.h, n, "#{n}.1", 1)
     assert %{view: "active"} = step(ctx, n)
-    _ = WorkLoop.activity_turn(ctx.id, key, ctx.h, n, "#{n}.1", 2)
+    _ = Loop.activity_turn(ctx.id, key, ctx.h, n, "#{n}.1", 2)
     assert %{view: "blocked", reason: "out of turns"} = step(ctx, n)
     refute Enum.find(runs(ctx), &(&1.task == n))
     assert [%{"letter" => number}] = letters!(ctx, n)
@@ -1104,16 +1104,16 @@ defmodule Oneiroi.Sunna.DelegatedSessionsTest do
     free = fn _ -> true end
 
     # Hers was ready later: it gives way to Scarlett's; Scarlett's to none.
-    assert Sunna.Sessions.owed(ctx.h, ctx.id, l_card, free) == 1
-    assert Sunna.Sessions.owed(ctx.h, scarlett.id, s_card, free) == 0
+    assert Sunna.Work.Sessions.owed(ctx.h, ctx.id, l_card, free) == 1
+    assert Sunna.Work.Sessions.owed(ctx.h, scarlett.id, s_card, free) == 0
     # Any other claim gives way to both.
-    assert Sunna.Sessions.owed(ctx.h, ctx.id, nil, free) == 1
+    assert Sunna.Work.Sessions.owed(ctx.h, ctx.id, nil, free) == 1
 
     # The tick asks the earlier to check and not the later, never neither.
-    assert WorkLoop.due?(scarlett.id)
-    refute WorkLoop.due?(ctx.id)
+    assert Loop.due?(scarlett.id)
+    refute Loop.due?(ctx.id)
     refute match?({:started, _}, claimed!(ctx))
-    assert {:started, act} = WorkLoop.check(scarlett.id)
+    assert {:started, act} = Loop.check(scarlett.id)
     assert act == "#{s}.1"
   end
 
@@ -1159,7 +1159,7 @@ defmodule Oneiroi.Sunna.DelegatedSessionsTest do
     {:ok, key} =
       Kumbukumbu.open_session(ctx.id, "work", "brain", [ctx.witness.id], Actor.platform(),
         label: "##{task} a task · #{act}",
-        work: WorkTitle.session_work(%{task: task, act: act, household: ctx.h})
+        work: Title.session_work(%{task: task, act: act, household: ctx.h})
       )
 
     {:ok, [_]} =

@@ -8,13 +8,13 @@ defmodule Mix.Tasks.Oneiroi.ToolFamilyGate do
 
   Neither command starts the application or calls a provider. Fixture
   executors register and collect one artifact at a time through
-  `Oneiroi.Brain.ToolFamilyGate.record/3`. Capture flat evidence from the
+  `Oneiroi.Brain.Tools.ToolFamilyGate.record/3`. Capture flat evidence from the
   pre-cutover fixture build before collecting the family artifact.
   """
   use Mix.Task
   use Boundary, classify_to: Oneiroi.Application
 
-  alias Oneiroi.Brain.ToolFamilyGate
+  alias Oneiroi.Brain.Tools.ToolFamilyGate
 
   @impl Mix.Task
   def run(["plan"]) do

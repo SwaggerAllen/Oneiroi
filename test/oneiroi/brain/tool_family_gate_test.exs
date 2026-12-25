@@ -1,7 +1,7 @@
 defmodule Oneiroi.Brain.ToolFamilyGateTest do
   use ExUnit.Case, async: true
 
-  alias Oneiroi.Brain.ToolFamilyGate
+  alias Oneiroi.Brain.Tools.ToolFamilyGate
 
   test "pairs all twelve prompts over ten repetitions, alternating the first surface" do
     plan = ToolFamilyGate.plan()

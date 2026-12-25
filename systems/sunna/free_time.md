@@ -1,8 +1,7 @@
 ---
 paths:
-  - lib/oneiroi/sunna/free_time_runs.ex
-  - lib/oneiroi/sunna/free_time_worker.ex
-  - lib/oneiroi/sunna/free_times.ex
+  - lib/oneiroi/sunna/free_time.ex
+  - lib/oneiroi/sunna/free_time/**
   - priv/prompts/free_time.md
   - priv/prompts/free_time_continue.md
   - priv/prompts/round.md
@@ -46,4 +45,4 @@ Free-time slots and their runs, each by its instant, private by default; the pla
 
 ## #2 Depends on
 
-Boundary deps, as `Oneiroi.Sunna.FreeTime` declares them: kumbukumbu, nisaba, sunna/checkins, sunna/wakes.
+Boundary deps, as `Oneiroi.Sunna.FreeTime` declares them: kumbukumbu, nisaba, sunna.

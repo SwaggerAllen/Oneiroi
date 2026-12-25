@@ -1,21 +1,7 @@
 ---
 paths:
-  - lib/oneiroi/sunna/projectors/work.ex
-  - lib/oneiroi/sunna/session_ends.ex
-  - lib/oneiroi/sunna/session_worker.ex
-  - lib/oneiroi/sunna/sessions.ex
-  - lib/oneiroi/sunna/task_session_worker.ex
-  - lib/oneiroi/sunna/task_sessions.ex
   - lib/oneiroi/sunna/work.ex
-  - lib/oneiroi/sunna/work_decision.ex
-  - lib/oneiroi/sunna/work_gap.ex
-  - lib/oneiroi/sunna/work_letters.ex
-  - lib/oneiroi/sunna/work_loop.ex
-  - lib/oneiroi/sunna/work_rest.ex
-  - lib/oneiroi/sunna/work_router.ex
-  - lib/oneiroi/sunna/work_title.ex
-  - lib/oneiroi/sunna/work_worker.ex
-  - lib/oneiroi/sunna/queue_state.ex
+  - lib/oneiroi/sunna/work/**
   - lib/oneiroi_web/controllers/work_controller.ex
   - lib/oneiroi_web/controllers/work_json.ex
   - lib/oneiroi_web/controllers/house_parallel_controller.ex
@@ -150,7 +136,7 @@ The work stream, one per resident: her live runs, their holds and held time, sto
     The run's held-time accounting is untouched.
   - *Old runs.* A run whose turn n−1 ended before `ActivityRunTurnEnded` existed has none. Its note renders the rounds-spent cause (today's sentence, true for every turn that did not outlast its wait) and no gap sentence, even if a hold was recorded: the record cannot show a gap it never framed.
   - *The build's, within bounds.* Where the fold lives (a function in the work loop or a read in the store) and the shape of the template variables are the build's. Bound: the inputs are exactly the table above, the words are exactly this rule's, and a window with no pause or hold renders no gap sentence. The templates as approved: `queue_work_continue` is its existing opening ("Your work on activity … the work line: {{left}}."), then `{{cause}}`, then `{{gap}}`, then its existing close from "When it is done or can go no further" through `{{waiting}}`; `{{cause}}` is one of the two cause sentences, and `{{gap}}` is empty or the gap sentences in order of their first instant followed by the check line. `queue_work_wrap` takes `{{gap}}` directly after its first sentence, by the same rule, and has no `{{cause}}`. Anything beyond these words is a new task.
-  - *As built.* The fold is `Oneiroi.Sunna.WorkGap`, reading her work stream whole at each render. The hold events name the activity, not the run, so a hold is matched by the run's activity inside the window: a run holds its activity alone (sunna#176, sunna#186), and the window opens after this run's own turn began. "After the cause anchor" is read as recorded after it on her stream, which is the instant order except where two instants are equal. `{{cause}}` is the cause sentence; `{{gap}}` is empty, or a leading space and the gap sentences followed by the check line, so a note with no gap reads exactly as the template's words around it. Tested by `test/oneiroi/sunna/work_gap_test.exs`, one test per example (example 15 inside example 13's, the fold's own cases at fixed events: 11, 12, complete pairs, another run's or activity's events, and kinds), and by the prompt-hash tests in `test/oneiroi/sunna/waiting_answers_test.exs` (example 9).
+  - *As built.* The fold is `Oneiroi.Sunna.Work.Gap`, reading her work stream whole at each render. The hold events name the activity, not the run, so a hold is matched by the run's activity inside the window: a run holds its activity alone (sunna#176, sunna#186), and the window opens after this run's own turn began. "After the cause anchor" is read as recorded after it on her stream, which is the instant order except where two instants are equal. `{{cause}}` is the cause sentence; `{{gap}}` is empty, or a leading space and the gap sentences followed by the check line, so a note with no gap reads exactly as the template's words around it. Tested by `test/oneiroi/sunna/work_gap_test.exs`, one test per example (example 15 inside example 13's, the fold's own cases at fixed events: 11, 12, complete pairs, another run's or activity's events, and kinds), and by the prompt-hash tests in `test/oneiroi/sunna/waiting_answers_test.exs` (example 9).
   - *Unchanged.* When a turn runs: holds, pauses, resumes, busy waits and their accounting stay as sunna#165, sunna#175, sunna#186 and sunna#193 have them; this is wording, fed by facts the run already records and the one new event. No new private fact reaches the house's history. What moved during a gap is not told (the pointer to the live record is the whole duty; sunna#187's paragraph keeps its own job). What counts as a spent-rounds turn, and whether an outlasted turn goes to the wrap, are unchanged. The sibling notes that share today's sentence (`free_time_continue`, `night_pass_continue`, `scene_pass_continue`) are not this rule's.
   - *Its examples.* The frozen proposal's sixteen acceptance examples, each a case the build's tests hold:
     1. Turn 3 follows turn 2 at once, turn 2 having spent its rounds: the rounds-spent cause sentence and no gap sentence.
@@ -176,7 +162,7 @@ The work stream, one per resident: her live runs, their holds and held time, sto
   - *The bell.* Her witness gets a notice on his bell (brain#174) saying her line passed over a step the house shows as waiting on her, naming the step: once per step per day. A second disagreement over the same step that day records nothing and rings nothing new, so a fault that lasts, rechecked every minute, records one.
   - *What it leaves.* It moves no step, starts no run and changes no rest's words: it makes the line and the waiting view's disagreement visible when it happens. A step held back for a reason sunna#94's words name is not offered, so it is never a disagreement.
   - *Its build.* Tested by the effective outcome: a ready, offered coder step and a fault that rests the check record one disagreement naming the step and ring the witness once, and a second rest the same day records nothing and rings nothing new.
-  - *As built.* The disagreement is recorded as one of her coder's bell notices (sunna#218), of kind `work_check_disagreed`, its ref the step and her day in her zone, naming the step and the rest's words; her work line's aggregate keeps the day's refs (her latest day's alone) and records nothing for a ref it holds, so a second the same day writes no event and rings nothing new. It is read after a check rests for want of a step to run with no run of hers live, against her waiting view's first group. The bell entry stands a day. *Built in* `lib/oneiroi/sunna/work_loop.ex`, `lib/oneiroi/sunna/work.ex` and `lib/oneiroi/sunna/coder_bells.ex`, the client's words in `client/src/next/shell/CoderNotice.tsx`; *tested by* `test/oneiroi/sunna/coder_ready_wake_test.exs`.
+  - *As built.* The disagreement is recorded as one of her coder's bell notices (sunna#218), of kind `work_check_disagreed`, its ref the step and her day in her zone, naming the step and the rest's words; her work line's aggregate keeps the day's refs (her latest day's alone) and records nothing for a ref it holds, so a second the same day writes no event and rings nothing new. It is read after a check rests for want of a step to run with no run of hers live, against her waiting view's first group. The bell entry stands a day. *Built in* `lib/oneiroi/sunna/work/loop.ex`, `lib/oneiroi/sunna/work.ex` and `lib/oneiroi/sunna/coder/bells.ex`, the client's words in `client/src/next/shell/CoderNotice.tsx`; *tested by* `test/oneiroi/sunna/coder_ready_wake_test.exs`.
 - **sunna#228 The work line and step card share the queue's eligibility decision.** The work line (sunna#94, sunna#103, sunna#143, sunna#215) and the step card (sunna#148) read it. A step's question rest (sunna#225), a ready step's task wait, slot wait and closed backlog entry, and a questionable mark on the task, holding every step of the task (sunna#230), are read from the same decision. A slot wait names the class, capacity and the holding steps in the viewer's queue. The line rechecks the step and queue before starting a run. Backlog arrangement records a revision, and so does a dependency sort's Apply, whose own guard is its batch's members, order and waits, never this revision (sunna#247). An arrange or resume naming an older revision is refused and the queue keeps its state. The Work screen names the revision it read. Existing callers may omit it.
 
 - **sunna#264 A delegated session is a task she fires for herself: one `session` step of hers, opened open in her household's `sessions` project, to a fixed contract.** (It adds to sunna#80. Supersedes sunna#103, whose rule as it stands is restated whole below, *The backlog, whole*. Its fire is brain#223; its order, moves, end and letter are sunna#265 to sunna#268; its record is seshat#194; its switch is agathos-daimon#75.)
@@ -222,4 +208,4 @@ The work stream, one per resident: her live runs, their holds and held time, sto
 
 ## #2 Depends on
 
-Boundary deps, as `Oneiroi.Sunna.Work` declares them: agathos-daimon, gaia, kumbukumbu, nisaba, sunna/checkins, sunna/coder, sunna/free_time, sunna/questions, sunna/queue, sunna/wakes.
+Boundary deps, as `Oneiroi.Sunna.Work` declares them: agathos-daimon, gaia, kumbukumbu, nisaba, sunna, sunna/coder, sunna/free_time, sunna/queue.

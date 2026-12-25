@@ -14,22 +14,22 @@ defmodule Oneiroi.Sunna.Queues do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
   alias Oneiroi.Sunna.Assignee
-  alias Oneiroi.Sunna.BatchSort
-  alias Oneiroi.Sunna.Bindings
-  alias Oneiroi.Sunna.CheckinSteps
+  alias Oneiroi.Sunna.Checkins.Steps
+  alias Oneiroi.Sunna.Coder.Bindings
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Queue
-  alias Oneiroi.Sunna.QueueActions
+  alias Oneiroi.Sunna.Queue.Actions, as: QueueActions
+  alias Oneiroi.Sunna.Queue.BatchSort
+  alias Oneiroi.Sunna.Queue.Restream
+  alias Oneiroi.Sunna.Queue.Space
+  alias Oneiroi.Sunna.Queue.Templates, as: QueueTemplates
   alias Oneiroi.Sunna.QueueCommands, as: C
   alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.QueueRestream
   alias Oneiroi.Sunna.QueueRouter
-  alias Oneiroi.Sunna.QueueSpace
-  alias Oneiroi.Sunna.QueueTemplates
-  alias Oneiroi.Sunna.Sessions
   alias Oneiroi.Sunna.TaskMoves
+  alias Oneiroi.Sunna.Work.Sessions
   alias Oneiroi.Sunna.WorkRouter
 
   # ---- membership ----
@@ -50,7 +50,7 @@ defmodule Oneiroi.Sunna.Queues do
   # The queue's workspace's membership (sunna#135): the household's for
   # the house, a succession workspace's roster for its own.
   defp member(household_id, %Actor{} = actor) do
-    if is_binary(household_id) and QueueSpace.member?(household_id, actor),
+    if is_binary(household_id) and Space.member?(household_id, actor),
       do: :ok,
       else: {:error, Error.new(:sunna_queue_not_a_member, :sunna_queue_not_a_member)}
   end
@@ -206,7 +206,7 @@ defmodule Oneiroi.Sunna.Queues do
     owner = attrs[:owner] || Queue.me(actor)
 
     with :ok <- member(household_id, actor),
-         :ok <- QueueRestream.ensure(household_id),
+         :ok <- Restream.ensure(household_id),
          {:ok, source} <- source(household_id, attrs[:source]),
          {:ok, layers} <- QueueTemplates.layers_for(household_id, attrs, owner) do
       command = %C.OpenTask{
@@ -560,7 +560,7 @@ defmodule Oneiroi.Sunna.Queues do
       run: run
     }
 
-    with :ok <- QueueRestream.ensure(household_id),
+    with :ok <- Restream.ensure(household_id),
          {:ok, events} <- TaskMoves.dispatch_move(command) do
       {:ok, if(events == [], do: :nothing, else: :rested)}
     end
@@ -582,7 +582,7 @@ defmodule Oneiroi.Sunna.Queues do
       cause: cause
     }
 
-    with :ok <- QueueRestream.ensure(household_id),
+    with :ok <- Restream.ensure(household_id),
          {:ok, events} <- TaskMoves.dispatch_move(command) do
       lifted_check(household_id, events)
       {:ok, for(%E.RestLifted{act: act} <- events, do: act)}
@@ -624,7 +624,7 @@ defmodule Oneiroi.Sunna.Queues do
       source: source
     }
 
-    with :ok <- QueueRestream.ensure(household_id),
+    with :ok <- Restream.ensure(household_id),
          {:ok, events} <- TaskMoves.dispatch_move(command) do
       holders = holders(household_id, events)
       renew_runs(household_id, events, holders)
@@ -662,7 +662,7 @@ defmodule Oneiroi.Sunna.Queues do
     }
 
     with :ok <- member(household_id, actor),
-         :ok <- QueueRestream.ensure(household_id),
+         :ok <- Restream.ensure(household_id),
          {:ok, events} <- TaskMoves.dispatch_move(command) do
       case Enum.find(events, &match?(%E.QuestionAsked{}, &1)) do
         %E.QuestionAsked{question: citation} -> {:ok, citation}
@@ -1275,7 +1275,7 @@ defmodule Oneiroi.Sunna.Queues do
     with :ok <- member(h, actor) do
       case QueueReads.task(h, c.task) do
         %{task: %{checkin: s}} when is_map(s) and type == C.ReopenActivity ->
-          CheckinSteps.retry(h, c.task, c.act, c.note, actor)
+          Steps.retry(h, c.task, c.act, c.note, actor)
 
         # A session's step is never reopened while its resident's
         # delegated sessions are off (agathos-daimon#75, sunna#267).
@@ -1283,7 +1283,7 @@ defmodule Oneiroi.Sunna.Queues do
           reopen_session(h, c, id)
 
         %{task: %{checkin: s}} when is_map(s) ->
-          CheckinSteps.manual(h, c)
+          Steps.manual(h, c)
 
         _ ->
           moved(h, c)
@@ -1307,7 +1307,7 @@ defmodule Oneiroi.Sunna.Queues do
 
   # A task's command and what follows every move on it, whoever moved it.
   defp moved(household_id, command) do
-    with :ok <- QueueRestream.ensure(household_id),
+    with :ok <- Restream.ensure(household_id),
          {:ok, events} <- TaskMoves.dispatch_move(command) do
       holders = holders(household_id, events)
       renew_runs(household_id, events, holders)
@@ -1444,7 +1444,7 @@ defmodule Oneiroi.Sunna.Queues do
 
   # Named at the call too: a listen's arrival wakes her line by the one
   # destination, which reads this module.
-  defp listens, do: Module.concat([Oneiroi, Sunna, Listens])
+  defp listens, do: Module.concat([Oneiroi, Sunna, Questions, Listens])
 
   defp stamp_surface_layers(layers, actor) when is_list(layers) do
     Enum.map(layers, fn

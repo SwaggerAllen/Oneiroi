@@ -3,14 +3,14 @@ defmodule Oneiroi.Brain.Plugins.State do
   The state store (agathos-daimon#32, brain#47). A first-party plugin (brain#68): code that entered by review,
   under the same manifest as every plugin.
   """
-  @behaviour Oneiroi.Brain.Plugin
+  @behaviour Oneiroi.Brain.Plugins.Plugin
 
-  import Oneiroi.Brain.Plugin, only: [section: 4]
+  import Oneiroi.Brain.Plugins.Plugin, only: [section: 4]
 
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Apsu.Clock
 
-  @impl Oneiroi.Brain.Plugin
+  @impl Oneiroi.Brain.Plugins.Plugin
   def manifest,
     do: %{
       key: "state",
@@ -20,7 +20,7 @@ defmodule Oneiroi.Brain.Plugins.State do
       reads: ~w(state)
     }
 
-  @impl Oneiroi.Brain.Plugin
+  @impl Oneiroi.Brain.Plugins.Plugin
   def sections(turn, _ctx), do: state_section(turn)
 
   # The state store (agathos-daimon#32, brain#47): her present in her

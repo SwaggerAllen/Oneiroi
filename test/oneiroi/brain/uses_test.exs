@@ -4,10 +4,11 @@ defmodule Oneiroi.Brain.UsesTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.Delivery
-  alias Oneiroi.Brain.Page
+  alias Oneiroi.Brain.Library.DayPage
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.Uses
+  alias Oneiroi.Brain.Tools.Delivery
+  alias Oneiroi.Brain.Tools.Page
+  alias Oneiroi.Brain.Tools.Uses
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Store.HouseLetter
@@ -150,13 +151,15 @@ defmodule Oneiroi.Brain.UsesTest do
       target = "journal/#{day}/2"
 
       turn = %{resident_id: id, session_key: ctx.key}
-      rendered = Tools.DayPage.file(turn, %{kind: "journal", path: path}, day_text)
+
+      rendered =
+        DayPage.file(turn, %{kind: "journal", path: path}, day_text)
 
       ["# 2026-10-25", "## Notes", chunk] =
         Index.chunk(day_text, Oneiroi.Config.fetch!(:seshat, :chunk_chars))
 
-      hit = Tools.DayPage.passage(rendered, 3, chunk)
-      assert is_nil(Tools.DayPage.passage(rendered, 3, "stale"))
+      hit = DayPage.passage(rendered, 3, chunk)
+      assert is_nil(DayPage.passage(rendered, 3, "stale"))
       offset = String.length(hd(String.split(chunk, "morning")))
 
       assert [%{target: ^target, stage: "considered"}, %{target: ^target, stage: "returned"}] =

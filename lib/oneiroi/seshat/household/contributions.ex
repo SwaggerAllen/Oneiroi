@@ -6,7 +6,7 @@ defmodule Oneiroi.Seshat.Household.Contributions do
   points back to the actual input ledger in the contributor's custody.
   """
   alias Oneiroi.Gaia
-  alias Oneiroi.Kumbukumbu.HousePolicy
+  alias Oneiroi.Kumbukumbu.Audience.HousePolicy
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.HouseIndexWorker
   alias Oneiroi.Seshat.Household.Units

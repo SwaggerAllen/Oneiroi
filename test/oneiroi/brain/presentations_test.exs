@@ -5,8 +5,8 @@ defmodule Oneiroi.Brain.PresentationsTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.SurfaceKind
   alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.Tools.SurfaceKind
   alias Oneiroi.Brain.Turn
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu

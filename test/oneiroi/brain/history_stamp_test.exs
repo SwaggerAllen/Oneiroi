@@ -3,7 +3,7 @@ defmodule Oneiroi.Brain.HistoryStampTest do
 
   import Oneiroi.DataCase, only: [configure_values: 1]
 
-  alias Oneiroi.Brain.History
+  alias Oneiroi.Brain.Turn.History
 
   @at ~U[2026-11-06 18:54:07Z]
   @zone "America/Los_Angeles"

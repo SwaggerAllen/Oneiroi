@@ -4,9 +4,9 @@ defmodule Oneiroi.Brain.Tools.Platform do
   desk's own list, moves and conversions (apsu#29, gaia#20, gaia#66).
   """
 
-  alias Oneiroi.Brain.SurfaceKind
   alias Oneiroi.Brain.Tools.Spec
-  alias Oneiroi.Brain.ToolUse
+  alias Oneiroi.Brain.Tools.SurfaceKind
+  alias Oneiroi.Brain.Tools.ToolUse
 
   import Oneiroi.Brain.Tools.Args
   import Oneiroi.Brain.Tools.Common

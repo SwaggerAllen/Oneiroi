@@ -13,8 +13,8 @@ defmodule Oneiroi.Kumbukumbu.WaitingAnswersTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Sunna.Commands
+  alias Oneiroi.Sunna.Work.Title
   alias Oneiroi.Sunna.WorkRouter
-  alias Oneiroi.Sunna.WorkTitle
 
   setup do
     witness = Fixtures.account!()
@@ -48,7 +48,7 @@ defmodule Oneiroi.Kumbukumbu.WaitingAnswersTest do
     {:ok, key} =
       Kumbukumbu.open_session(ctx.id, "work", "brain", [ctx.witness.id], Actor.platform(),
         label: "##{task} a task · #{act}",
-        work: WorkTitle.session_work(%{task: task, act: act, household: ctx.h})
+        work: Title.session_work(%{task: task, act: act, household: ctx.h})
       )
 
     {:ok, [_]} =

@@ -23,7 +23,7 @@ defmodule Oneiroi.Sunna.WorkDecision do
   met as before.
   """
 
-  alias Oneiroi.Sunna.WorkRest
+  alias Oneiroi.Sunna.Work.Rest
 
   @doc "The queue facts that hold a step back before its work line's limits apply."
   def step_hold(%{scheduled_checkin: true}), do: {:closed, :checkin}
@@ -61,7 +61,7 @@ defmodule Oneiroi.Sunna.WorkDecision do
           house_running?: boolean(),
           household_full: pos_integer() | nil,
           card: map() | nil,
-          held: {WorkRest.held(), non_neg_integer()} | nil,
+          held: {Rest.held(), non_neg_integer()} | nil,
           spent: [map()],
           resting: [map()],
           line: %{left: integer()} | nil,
@@ -74,7 +74,7 @@ defmodule Oneiroi.Sunna.WorkDecision do
           :end_stalled
           | :running
           | :stopped
-          | {:rest, WorkRest.reason()}
+          | {:rest, Rest.reason()}
           | {:block_spent, [map()]}
           | {:start, map()}
 

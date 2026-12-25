@@ -10,8 +10,8 @@ defmodule Oneiroi.Brain.OracleTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.Oracle
   alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.Turn.Oracle
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Provider.Fake

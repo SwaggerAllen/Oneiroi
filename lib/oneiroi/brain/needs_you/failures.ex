@@ -19,7 +19,7 @@ defmodule Oneiroi.Brain.NeedsYou.Failures do
 
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.NeedsYou.Entry
-  alias Oneiroi.Brain.Retry
+  alias Oneiroi.Brain.NeedsYou.Retry
   alias Oneiroi.Kumbukumbu
 
   # Older open failures are history, not news: they stay readable on the

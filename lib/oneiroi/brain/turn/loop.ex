@@ -7,12 +7,12 @@ defmodule Oneiroi.Brain.Turn.Loop do
   """
 
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.Live
   alias Oneiroi.Brain.SafeWord
   alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.Tools.Uses
   alias Oneiroi.Brain.Turn.CallRecords
-  alias Oneiroi.Brain.Turn.Live
   alias Oneiroi.Brain.Turn.Presentations
-  alias Oneiroi.Brain.Uses
   alias Oneiroi.Config
   alias Oneiroi.Nisaba
   alias Oneiroi.Nisaba.Prompt

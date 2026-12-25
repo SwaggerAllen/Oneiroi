@@ -3,8 +3,8 @@ defmodule Oneiroi.Seshat.Household.Retrieval do
   alias Oneiroi.Actor
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu.Audience
-  alias Oneiroi.Kumbukumbu.CommonRecall
-  alias Oneiroi.Kumbukumbu.CommonRecall.Candidate
+  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
+  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall.Candidate
   alias Oneiroi.Seshat.Household.HouseIndexWorker
   alias Oneiroi.Seshat.Household.PassageIndex
   alias Oneiroi.Seshat.Household.Units

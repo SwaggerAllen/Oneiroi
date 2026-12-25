@@ -3,6 +3,10 @@ paths:
   - lib/oneiroi/brain.ex
   - lib/oneiroi/brain/error.ex
   - lib/oneiroi/brain/errors.ex
+  - lib/oneiroi/brain/live.ex
+  - lib/oneiroi/brain/progress.ex
+  - lib/oneiroi/brain/legacy_workers.ex
+  - test/oneiroi/brain/legacy_workers_test.exs
   - lib/oneiroi_web/routes/brain.ex
 legacy: 228
 ---
@@ -14,7 +18,7 @@ until the author names it, as the client is (`design/names.md`):
 spec §6 does not list it among the systems, and spec §8 ships it as the
 `brain` adapter, the core's own.
 
-It is how a resident thinks and acts on the platform: every turn of hers, whoever or whatever opens it, is assembled, run and captured here, and every tool she holds is offered and run here, whichever system keeps what the tool reaches. Its parts are the subsystems below; this file keeps only the rules that bind all of them, and its file map only the boundary module, its error modules and the route mount.
+It is how a resident thinks and acts on the platform: every turn of hers, whoever or whatever opens it, is assembled, run and captured here, and every tool she holds is offered and run here, whichever system keeps what the tool reaches. Its parts are the subsystems below; this file keeps only the rules that bind all of them, and its file map only the boundary module, its error modules, the live status and progress note every subsystem shares, the old worker names kept for one release, and the route mount.
 ## Subsystems
 
 <!-- oneiroi:subsystems -->

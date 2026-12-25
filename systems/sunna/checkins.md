@@ -1,23 +1,7 @@
 ---
 paths:
-  - lib/oneiroi/sunna/backfill.ex
-  - lib/oneiroi/sunna/backfill_worker.ex
-  - lib/oneiroi/sunna/calendar.ex
-  - lib/oneiroi/sunna/checkin_history.ex
-  - lib/oneiroi/sunna/checkin_parts.ex
-  - lib/oneiroi/sunna/checkin_run.ex
-  - lib/oneiroi/sunna/checkin_steps.ex
   - lib/oneiroi/sunna/checkins.ex
-  - lib/oneiroi/sunna/commands.ex
-  - lib/oneiroi/sunna/events.ex
-  - lib/oneiroi/sunna/firings.ex
-  - lib/oneiroi/sunna/projectors/schedules.ex
-  - lib/oneiroi/sunna/router.ex
-  - lib/oneiroi/sunna/schedule.ex
-  - lib/oneiroi/sunna/schedules.ex
-  - lib/oneiroi/sunna/store.ex
-  - lib/oneiroi/sunna/tick_worker.ex
-  - lib/oneiroi/sunna/ticks.ex
+  - lib/oneiroi/sunna/checkins/**
   - lib/oneiroi_web/controllers/schedule_controller.ex
   - lib/oneiroi_web/controllers/schedule_json.ex
   - lib/oneiroi_web/controllers/day_controller.ex
@@ -172,4 +156,4 @@ Decided in the build:
 
 ## #2 Depends on
 
-Boundary deps, as `Oneiroi.Sunna.Checkins` declares them: agathos-daimon, gaia, kumbukumbu, nisaba, sunna/free_time, sunna/questions, sunna/queue, sunna/wakes, sunna/work.
+Boundary deps, as `Oneiroi.Sunna.Checkins` declares them: agathos-daimon, gaia, kumbukumbu, nisaba, sunna, sunna/free_time, sunna/queue, sunna/work.

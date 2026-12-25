@@ -4,7 +4,7 @@ defmodule OneiroiWeb.ScheduleJSON do
   today with its check-ins, firings, free time, quiet hours, rounds and
   dates, the dates alone, and free time and rounds remembered. Every time
   is HH:MM in the resident's zone. `OneiroiWeb.ScheduleController` and
-  `Oneiroi.Brain.FreeTime` build them; the schedule test holds each
+  `Oneiroi.Brain.Bookmarks.FreeTime` build them; the schedule test holds each
   answer to its schema, and the client's types are generated from these.
   """
 

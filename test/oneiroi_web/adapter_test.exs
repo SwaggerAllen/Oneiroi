@@ -3,7 +3,7 @@ defmodule OneiroiWeb.AdapterTest do
   use OneiroiWeb.ConnCase, async: true
 
   alias Oneiroi.AgathosDaimon
-  alias Oneiroi.Brain.ToolUse
+  alias Oneiroi.Brain.Tools.ToolUse
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
 

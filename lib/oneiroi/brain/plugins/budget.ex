@@ -3,13 +3,13 @@ defmodule Oneiroi.Brain.Plugins.Budget do
   Her money, every turn (brain#64). A first-party plugin (brain#68): code that entered by review,
   under the same manifest as every plugin.
   """
-  @behaviour Oneiroi.Brain.Plugin
+  @behaviour Oneiroi.Brain.Plugins.Plugin
 
-  import Oneiroi.Brain.Plugin, only: [section: 3]
+  import Oneiroi.Brain.Plugins.Plugin, only: [section: 3]
 
   alias Oneiroi.Nisaba
 
-  @impl Oneiroi.Brain.Plugin
+  @impl Oneiroi.Brain.Plugins.Plugin
   def manifest,
     do: %{
       key: "budget",
@@ -19,7 +19,7 @@ defmodule Oneiroi.Brain.Plugins.Budget do
       reads: ~w(ledger)
     }
 
-  @impl Oneiroi.Brain.Plugin
+  @impl Oneiroi.Brain.Plugins.Plugin
   def sections(turn, _ctx), do: budget_section(turn)
 
   # Her money, every turn (brain#64; her word: "I see the money every

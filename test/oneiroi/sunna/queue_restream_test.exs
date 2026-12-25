@@ -13,6 +13,7 @@ defmodule Oneiroi.Sunna.QueueRestreamTest do
   use Oneiroi.DataCase, async: false
 
   import Ecto.Query, only: [from: 2]
+  alias Oneiroi.Sunna.Queue.Projector
 
   alias Commanded.Aggregates.Aggregate
   alias Commanded.Event.Upcaster
@@ -25,8 +26,8 @@ defmodule Oneiroi.Sunna.QueueRestreamTest do
   alias Oneiroi.Sunna.Events.Restream
   alias Oneiroi.Sunna.Projectors
   alias Oneiroi.Sunna.Queue
+  alias Oneiroi.Sunna.Queue.Restream, as: QueueRestream
   alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.QueueRestream
   alias Oneiroi.Sunna.Queues
   alias Oneiroi.Sunna.QueueStore, as: S
   alias Oneiroi.Sunna.QueueTask
@@ -137,7 +138,7 @@ defmodule Oneiroi.Sunna.QueueRestreamTest do
 
     for {event, i} <- Enum.with_index(events, 1) do
       assert :ok =
-               Projectors.Queue.handle(event, %{
+               Projector.handle(event, %{
                  handler_name: name,
                  event_number: i,
                  stream_id: "queue-" <> ctx.h
@@ -279,7 +280,7 @@ defmodule Oneiroi.Sunna.QueueRestreamTest do
     |> Enum.with_index(1)
     |> Enum.each(fn {{_position, event}, i} ->
       assert :ok =
-               Projectors.Queue.handle(event, %{
+               Projector.handle(event, %{
                  handler_name: name,
                  event_number: i,
                  stream_id: "queue-" <> ctx.h

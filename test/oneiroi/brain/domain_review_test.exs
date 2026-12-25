@@ -13,7 +13,7 @@ defmodule Oneiroi.Brain.DomainReviewTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.LabelPropagation
+  alias Oneiroi.Brain.Bookmarks.LabelPropagation
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu

@@ -17,7 +17,7 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Commands
-  alias Oneiroi.Sunna.WorkLoop
+  alias Oneiroi.Sunna.Work.Loop
   alias Oneiroi.Sunna.WorkRouter
   alias Oneiroi.Sunna.WorkWorker
 
@@ -99,21 +99,21 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
 
     # The house queue runs unless paused, with no arm of hers (sunna#94):
     # paused, nothing starts; resumed, it does.
-    assert WorkLoop.due?(ctx.id)
+    assert Loop.due?(ctx.id)
 
     assert {:error, %{kind: :sunna_queue_not_yours}} =
              Sunna.queue_pause(ctx.h, "mine to stop", Oneiroi.Actor.new(:resident, ctx.id))
 
     :ok = Sunna.queue_pause(ctx.h, "a quiet evening", ctx.andrew)
-    refute WorkLoop.due?(ctx.id)
-    assert {:rested, "paused: the house queue is paused"} = WorkLoop.check(ctx.id)
+    refute Loop.due?(ctx.id)
+    assert {:rested, "paused: the house queue is paused"} = Loop.check(ctx.id)
     :ok = Sunna.queue_resume(ctx.h, "back to it", ctx.andrew)
-    assert WorkLoop.due?(ctx.id)
+    assert Loop.due?(ctx.id)
     clear_jobs()
 
     act = "#{n}.1"
-    assert {:started, ^act} = WorkLoop.check(ctx.id)
-    assert :running = WorkLoop.check(ctx.id)
+    assert {:started, ^act} = Loop.check(ctx.id)
+    assert :running = Loop.check(ctx.id)
 
     # Its card says her line is working it (2026-11-23).
     assert %{line: %{state: "running"}} =
@@ -129,7 +129,7 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
 
     # Turn 1: the note names the activity and its task; she finishes it,
     # and the run ends there, with no closing turn, asking for a check.
-    assert :ok = WorkLoop.activity_turn(ctx.id, key, ctx.h, n, act, 1)
+    assert :ok = Loop.activity_turn(ctx.id, key, ctx.h, n, act, 1)
     assert_received {:asked, first}
 
     note =
@@ -146,9 +146,9 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
     # Nothing else is hers (the review is his): the queue still runs and
     # her line holds, saying why (sunna#92, #94), not due until something is.
     assert {:rested, "running, holding: nothing of yours is ready in what is open"} =
-             WorkLoop.check(ctx.id)
+             Loop.check(ctx.id)
 
-    refute WorkLoop.due?(ctx.id)
+    refute Loop.due?(ctx.id)
   end
 
   # kumbukumbu#249: a work turn's recall reads the task's title and
@@ -160,16 +160,16 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
     Oneiroi.ToolCallFixture.script(fn _ -> {:ok, "Still drafting."} end, for: ctx.id)
     clear_jobs()
 
-    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    assert {:started, ^act} = Loop.check(ctx.id)
     [%{"session_key" => key}] = jobs(ctx.id)
     clear_jobs()
 
-    assert WorkLoop.activity_recall(ctx.h, n, act) == [
+    assert Loop.activity_recall(ctx.h, n, act) == [
              "The brief\n\ndrafted for his read\n\ndraft"
            ]
 
-    _ = WorkLoop.activity_turn(ctx.id, key, ctx.h, n, act, 1)
-    _ = WorkLoop.activity_turn(ctx.id, key, ctx.h, n, act, 2)
+    _ = Loop.activity_turn(ctx.id, key, ctx.h, n, act, 1)
+    _ = Loop.activity_turn(ctx.id, key, ctx.h, n, act, 2)
 
     {:ok, _session, messages} = Kumbukumbu.transcript({:resident, ctx.id}, key)
     refs = messages |> Enum.map(& &1.turn_ref) |> Enum.uniq()
@@ -206,7 +206,7 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
         )
     end
 
-    assert WorkLoop.activity_recall(ctx.h, n, act) == [
+    assert Loop.activity_recall(ctx.h, n, act) == [
              "The brief\n\ndrafted for his read\n\ndraft",
              "Tighten the opening.",
              "Cut the second section."
@@ -224,7 +224,7 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
     Oneiroi.ToolCallFixture.script(fn _ -> {:ok, "Too much. OUROBOROS"} end, for: ctx.id)
     clear_jobs()
 
-    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    assert {:started, ^act} = Loop.check(ctx.id)
     [%{"session_key" => key}] = jobs(ctx.id)
     clear_jobs()
 
@@ -234,7 +234,7 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
 
     assert label =~ "##{n} The brief · "
 
-    assert :ok = WorkLoop.activity_turn(ctx.id, key, ctx.h, n, act, 1)
+    assert :ok = Loop.activity_turn(ctx.id, key, ctx.h, n, act, 1)
 
     # Failed where the house reads it, its words not saying who.
     assert %{view: "failed", reason: what} =
@@ -244,8 +244,8 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
     refute what =~ "safe word"
 
     # The line rests, and his bell says why and who, with the run's place.
-    assert :stopped = WorkLoop.check(ctx.id)
-    refute WorkLoop.due?(ctx.id)
+    assert :stopped = Loop.check(ctx.id)
+    refute Loop.due?(ctx.id)
 
     assert %{act: ^act, task: ^n, by: "safe_word", session_key: ^key} =
              Sunna.work_stopped(ctx.id)
@@ -262,7 +262,7 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
     assert :ok = Sunna.work_resume(ctx.id, "taken up again", ctx.andrew)
     assert nil == Sunna.work_stopped(ctx.id)
     assert [] = WorkStopped.entries(ctx.id)
-    refute WorkLoop.check(ctx.id) == :stopped
+    refute Loop.check(ctx.id) == :stopped
   end
 
   # sunna#111 (the witness, 2026-11-27: "the line is still stopped after
@@ -284,7 +284,7 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
     end
 
     rest.()
-    assert :stopped = WorkLoop.check(ctx.id)
+    assert :stopped = Loop.check(ctx.id)
     assert :ok = Sunna.work_resume(ctx.id, "taken up again", ctx.andrew)
     assert nil == Sunna.work_stopped(ctx.id)
 
@@ -293,7 +293,7 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
     :ok = Sunna.queue_pause(ctx.h, "a breath", ctx.andrew)
     assert :ok = Sunna.queue_resume(ctx.h, "run again", ctx.andrew)
     assert nil == Sunna.work_stopped(ctx.id)
-    refute WorkLoop.check(ctx.id) == :stopped
+    refute Loop.check(ctx.id) == :stopped
   end
 
   # sunna#100 (the witness, 2026-11-24: "if the server restarts during a
@@ -305,30 +305,30 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
     n = ctx.n
     act = "#{n}.1"
     clear_jobs()
-    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    assert {:started, ^act} = Loop.check(ctx.id)
     [%{"session_key" => first, "run_id" => first_run}] = jobs(ctx.id)
 
     # The crash: its turn's job says executing, and stays so.
     executing(first, Clock.now())
     Clock.Fake.advance(5 * 60)
-    assert :running = WorkLoop.check(ctx.id)
-    refute WorkLoop.due?(ctx.id)
+    assert :running = Loop.check(ctx.id)
+    refute Loop.due?(ctx.id)
 
     # Executing longer than any turn: orphaned, so the run is ended.
     executing(first, DateTime.add(Clock.now(), -20 * 60, :second))
-    assert WorkLoop.due?(ctx.id)
-    assert :stalled = WorkLoop.check(ctx.id)
+    assert Loop.due?(ctx.id)
+    assert :stalled = Loop.check(ctx.id)
     assert %{cut: %{act: ^act, key: ^first}} = Sunna.work_line(ctx.id)
 
     # Still hers and active: the next check runs it again, in a new
     # conversation, whose first turn names the cut-off one.
     clear_jobs()
-    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    assert {:started, ^act} = Loop.check(ctx.id)
     # In the same task session (sunna#188), a new run of its own.
     [%{"session_key" => second, "run_id" => second_run}] = jobs(ctx.id)
     assert second == first
     assert second_run != first_run
-    assert :ok = WorkLoop.activity_turn(ctx.id, second, ctx.h, n, act, 1)
+    assert :ok = Loop.activity_turn(ctx.id, second, ctx.h, n, act, 1)
     assert_received {:asked, messages}
 
     note =
@@ -353,21 +353,21 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
     act = "#{n}.1"
 
     for _ <- 1..20 do
-      assert {:started, ^act} = WorkLoop.check(ctx.id)
+      assert {:started, ^act} = Loop.check(ctx.id)
       end_run(ctx.id, act, false)
     end
 
     assert %{activity_runs: [%{act: ^act, runs: 20}], runs_an_activity: 20, runs_a_day: 1000} =
              Sunna.work_line(ctx.id)
 
-    assert :blocked_spent = WorkLoop.check(ctx.id)
+    assert :blocked_spent = Loop.check(ctx.id)
     %{layers: layers} = Sunna.queue_task(ctx.h, n)
     blocked = layers |> List.flatten() |> Enum.find(&(&1.act_id == act))
     assert blocked.status == "blocked"
     assert blocked.reason =~ "out of runs: 20 runs with nothing moving"
 
     # Nothing else of hers is ready: the line says so, and is not held.
-    assert {:rested, "running, holding: nothing of yours is ready" <> _} = WorkLoop.check(ctx.id)
+    assert {:rested, "running, holding: nothing of yours is ready" <> _} = Loop.check(ctx.id)
 
     # Hers alone to refuse; his, on the task, opens it again.
     assert {:error, _} =
@@ -375,7 +375,7 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
 
     :ok = Sunna.queue_runs_back(ctx.h, n, act, "go again", ctx.andrew)
     assert %{activity_runs: []} = Sunna.work_line(ctx.id)
-    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    assert {:started, ^act} = Loop.check(ctx.id)
 
     # A run that ends with the activity moved starts its count over.
     end_run(ctx.id, act, true)
@@ -394,14 +394,14 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
     clear_jobs()
 
     for i <- 1..4 do
-      assert {:started, ^act} = WorkLoop.check(ctx.id)
+      assert {:started, ^act} = Loop.check(ctx.id)
       [%{"session_key" => key}] = jobs(ctx.id)
       clear_jobs()
       refute Kumbukumbu.session_started?(ctx.id, key)
 
       # The guard's end of a turn that raised: the run ends at once, a
       # check waits the retry delay, and the run is given back.
-      assert :ok = WorkLoop.turn_crashed(ctx.id, key, act, "boom #{i}")
+      assert :ok = Loop.turn_crashed(ctx.id, key, act, "boom #{i}")
       assert [%{"turn" => "check"}] = jobs(ctx.id)
       clear_jobs()
 
@@ -410,7 +410,7 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
     end
 
     # The fourth failure is past the three retries: blocked, said why.
-    assert :blocked_spent = WorkLoop.check(ctx.id)
+    assert :blocked_spent = Loop.check(ctx.id)
     blocked = Enum.find(List.flatten(Sunna.queue_task(ctx.h, n).layers), &(&1.act_id == act))
     assert blocked.status == "blocked"
     assert blocked.reason =~ "failed 4 runs"
@@ -420,11 +420,11 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
     # A reopen starts its count over, and the line takes it again.
     :ok = Sunna.queue_reopen(ctx.h, n, act, "fixed", ctx.andrew)
     clear_jobs()
-    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    assert {:started, ^act} = Loop.check(ctx.id)
 
     # A run that reaches her is hers: her turn began in its conversation.
     [%{"session_key" => key}] = jobs(ctx.id)
-    assert :ok = WorkLoop.activity_turn(ctx.id, key, ctx.h, n, act, 1)
+    assert :ok = Loop.activity_turn(ctx.id, key, ctx.h, n, act, 1)
     assert Kumbukumbu.session_started?(ctx.id, key)
   end
 
@@ -434,7 +434,7 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
     n = ctx.n
     act = "#{n}.1"
     clear_jobs()
-    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    assert {:started, ^act} = Loop.check(ctx.id)
     [%{"session_key" => key} = args] = jobs(ctx.id)
 
     assert_raise Ecto.Query.CastError, fn ->
@@ -465,7 +465,7 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
         )
 
       assert %{activity_runs: []} = Sunna.work_line(ctx.id)
-      assert {:started, ^act} = WorkLoop.check(ctx.id)
+      assert {:started, ^act} = Loop.check(ctx.id)
       refute status(ctx, act) == "blocked"
     end
 
@@ -477,7 +477,7 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
       assert %{activity_runs: []} = Sunna.work_line(ctx.id)
 
       :ok = Sunna.queue_reopen(ctx.h, ctx.n, act, "the source came", ctx.me)
-      assert {:started, ^act} = WorkLoop.check(ctx.id)
+      assert {:started, ^act} = Loop.check(ctx.id)
       assert status(ctx, act) == "active"
     end
 
@@ -485,11 +485,11 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
       act = "#{ctx.n}.1"
 
       for _ <- 1..3 do
-        assert {:started, ^act} = WorkLoop.check(ctx.id)
+        assert {:started, ^act} = Loop.check(ctx.id)
         end_run(ctx.id, act, false)
       end
 
-      assert {:started, ^act} = WorkLoop.check(ctx.id)
+      assert {:started, ^act} = Loop.check(ctx.id)
       :ok = Sunna.queue_block(ctx.h, ctx.n, act, "stuck on it", nil, ctx.me)
       end_run(ctx.id, act, true)
       assert %{activity_runs: []} = Sunna.work_line(ctx.id)
@@ -500,7 +500,7 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
       spend(ctx, act)
 
       # Running out is what the count reports: the line's block keeps it.
-      assert :blocked_spent = WorkLoop.check(ctx.id)
+      assert :blocked_spent = Loop.check(ctx.id)
       assert %{activity_runs: [%{runs: 20}]} = Sunna.work_line(ctx.id)
 
       :ok = Sunna.queue_runs_back(ctx.h, ctx.n, act, "go again", ctx.andrew)
@@ -542,23 +542,23 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
     :ok = Sunna.queue_skip(ctx.h, m, "#{m}.2", "done by hand", ctx.andrew)
 
     for _ <- 1..20 do
-      assert {:started, ^act} = WorkLoop.check(ctx.id)
+      assert {:started, ^act} = Loop.check(ctx.id)
       end_run(ctx.id, act, false)
     end
 
-    assert :blocked_spent = WorkLoop.check(ctx.id)
+    assert :blocked_spent = Loop.check(ctx.id)
     assert %{activity_runs: [%{act: ^act, runs: 20}]} = Sunna.work_line(ctx.id)
 
     :ok = Sunna.queue_own_layer(ctx.h, m, "#{m}.2", "after the draft", ctx.andrew)
     assert %{activity_runs: []} = Sunna.work_line(ctx.id)
 
     :ok = Sunna.queue_finish(ctx.h, m, "#{m}.2", %{}, ctx.andrew)
-    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    assert {:started, ^act} = Loop.check(ctx.id)
   end
 
   defp spend(ctx, act) do
     for _ <- 1..20 do
-      assert {:started, ^act} = WorkLoop.check(ctx.id)
+      assert {:started, ^act} = Loop.check(ctx.id)
       end_run(ctx.id, act, false)
     end
 
@@ -653,7 +653,7 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
     clear_jobs()
     share = "#{m}.2"
     # A mechanical step (sunna#104): passed inside the check, with no run.
-    assert {:rested, _} = WorkLoop.check(ctx.id)
+    assert {:rested, _} = Loop.check(ctx.id)
 
     assert %{status: "skipped"} =
              Enum.find(List.flatten(Sunna.queue_task(ctx.h, m).layers), &(&1.act_id == share))

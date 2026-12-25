@@ -18,7 +18,7 @@ defmodule Oneiroi.Apsu.NearestTest do
   alias Oneiroi.Apsu.{BackgroundIndexes, Nearest}
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Ethos.Store, as: Ethos
-  alias Oneiroi.Kumbukumbu.RecordChunks
+  alias Oneiroi.Kumbukumbu.Retrieval.RecordChunks
   alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Kumbukumbu.Store.{Bookmark, Message, Passage, RecordChunk, Session, Vector}
   alias Oneiroi.Repo.Migrator

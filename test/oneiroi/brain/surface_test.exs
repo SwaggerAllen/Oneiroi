@@ -4,8 +4,8 @@ defmodule Oneiroi.Brain.SurfaceTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock.Fake, as: Clock
-  alias Oneiroi.Brain.Surface
   alias Oneiroi.Brain.Tools.Selections
+  alias Oneiroi.Brain.Tools.Surface
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
 

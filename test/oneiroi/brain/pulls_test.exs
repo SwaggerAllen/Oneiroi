@@ -8,10 +8,10 @@ defmodule Oneiroi.Brain.PullsTest do
   """
   use Oneiroi.DataCase, async: true
 
-  alias Oneiroi.Brain.Pulls.Diff
-  alias Oneiroi.Brain.Pulls.Fake
+  alias Oneiroi.Brain.Queue.Pulls.Diff
+  alias Oneiroi.Brain.Queue.Pulls.Fake
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.ToolUse
+  alias Oneiroi.Brain.Tools.ToolUse
 
   setup do
     witness = Oneiroi.Fixtures.account!()
@@ -146,7 +146,7 @@ defmodule Oneiroi.Brain.PullsTest do
   end
 
   test "an unset token reads anonymously, never a crash; a tool that raises answers in words (brain#85)" do
-    alias Oneiroi.Brain.Pulls.GitHub
+    alias Oneiroi.Brain.Queue.Pulls.GitHub
     alias Oneiroi.Config.Secret
 
     # Production's optional secret arrives wrapped around nothing.

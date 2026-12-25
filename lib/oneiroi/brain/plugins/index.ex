@@ -3,14 +3,14 @@ defmodule Oneiroi.Brain.Plugins.Index do
   The ranked index (kumbukumbu#46). A first-party plugin (brain#68): code that entered by review,
   under the same manifest as every plugin.
   """
-  @behaviour Oneiroi.Brain.Plugin
+  @behaviour Oneiroi.Brain.Plugins.Plugin
 
-  import Oneiroi.Brain.Plugin, only: [section: 4]
+  import Oneiroi.Brain.Plugins.Plugin, only: [section: 4]
 
-  alias Oneiroi.Brain.Pieces
-  alias Oneiroi.Kumbukumbu.Paragraphs
+  alias Oneiroi.Brain.Plugins.Pieces
+  alias Oneiroi.Kumbukumbu.Retrieval.Paragraphs
 
-  @impl Oneiroi.Brain.Plugin
+  @impl Oneiroi.Brain.Plugins.Plugin
   def manifest,
     do: %{
       key: "index",
@@ -20,7 +20,7 @@ defmodule Oneiroi.Brain.Plugins.Index do
       reads: ~w(bookmarks retrieval)
     }
 
-  @impl Oneiroi.Brain.Plugin
+  @impl Oneiroi.Brain.Plugins.Plugin
   def sections(%{mode: :preview} = turn, %{index: index, text: text}) do
     reason = preview_reason(Map.get(turn, :recall), length(Paragraphs.split(text)))
 
@@ -129,7 +129,7 @@ defmodule Oneiroi.Brain.Plugins.Index do
       %{
         label: "near-miss",
         # Not `refs`, which would mark it indexed; read for what the
-        # memory agent considered (`Oneiroi.Brain.Uses`) and not recorded
+        # memory agent considered (`Oneiroi.Brain.Tools.Uses`) and not recorded
         # on the row.
         considered: [m.number],
         tokens: 0,

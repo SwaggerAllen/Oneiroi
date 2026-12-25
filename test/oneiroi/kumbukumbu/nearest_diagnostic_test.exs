@@ -10,7 +10,7 @@ defmodule Oneiroi.Kumbukumbu.NearestDiagnosticTest do
   use Oneiroi.DataCase, async: true
 
   alias Oneiroi.{Config, Fixtures, Kumbukumbu, Repo, Scope}
-  alias Oneiroi.Kumbukumbu.CommonRecall
+  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
   alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Kumbukumbu.Store.{Message, Passage, Session}
 

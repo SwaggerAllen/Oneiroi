@@ -17,7 +17,7 @@ defmodule Oneiroi.Sunna.QuestionRouteTest do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.NeedsYou
-  alias Oneiroi.Brain.NeedsYouPushWorker
+  alias Oneiroi.Brain.NeedsYou.NeedsYouPushWorker
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
@@ -25,7 +25,7 @@ defmodule Oneiroi.Sunna.QuestionRouteTest do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.QuestionRoutes
+  alias Oneiroi.Sunna.Questions.Routes
   alias Oneiroi.Sunna.QuestionWorker
   alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.Queues
@@ -166,7 +166,7 @@ defmodule Oneiroi.Sunna.QuestionRouteTest do
     args = %{"direction" => "routed", "household_id" => ctx.h, "task" => n, "act" => q}
     assert_enqueued([worker: QuestionWorker, args: args], 2_000)
     assert :ok = perform_job(QuestionWorker, args)
-    assert {:ok, :bell} = QuestionRoutes.asked(ctx.h, n, q)
+    assert {:ok, :bell} = Routes.asked(ctx.h, n, q)
 
     assert Enum.any?(NeedsYou.Queue.entries(ctx.scarlett_id), &(&1.ref == q))
 

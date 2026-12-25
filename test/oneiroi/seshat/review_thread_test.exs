@@ -9,7 +9,7 @@ defmodule Oneiroi.Seshat.ReviewThreadTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.HouseQueue
+  alias Oneiroi.Brain.Queue.HouseQueue
   alias Oneiroi.Fixtures
   alias Oneiroi.Fixtures.LegacyDocToPr
   alias Oneiroi.Gaia

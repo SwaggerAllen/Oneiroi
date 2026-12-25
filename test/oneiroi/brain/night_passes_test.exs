@@ -13,7 +13,7 @@ defmodule Oneiroi.Brain.NightPassesTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.NightPasses
+  alias Oneiroi.Brain.Bookmarks.NightPasses
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Ethos
   alias Oneiroi.Fixtures
@@ -21,7 +21,7 @@ defmodule Oneiroi.Brain.NightPassesTest do
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.Library.Nouns
-  alias Oneiroi.Sunna.FreeTimes
+  alias Oneiroi.Sunna.FreeTime.FreeTimes
   alias Oneiroi.Sunna.Schedules
   alias Oneiroi.Sunna.Ticks
 

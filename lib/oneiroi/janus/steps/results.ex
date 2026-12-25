@@ -8,7 +8,7 @@ defmodule Oneiroi.Janus.Steps.Results do
   """
   @behaviour Oneiroi.Janus.Step
 
-  alias Oneiroi.Janus.Judges
+  alias Oneiroi.Janus.Screening.Judges
   alias Oneiroi.Janus.Step
   alias Oneiroi.Janus.Step.Bell
 

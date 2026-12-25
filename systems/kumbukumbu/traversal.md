@@ -2,9 +2,8 @@
 paths:
   - lib/oneiroi/kumbukumbu/traversal.ex
   - lib/oneiroi/kumbukumbu/traversal_log.ex
-  - lib/oneiroi/kumbukumbu/traversal_router.ex
-  - lib/oneiroi/kumbukumbu/projectors/traversal.ex
   - lib/oneiroi/kumbukumbu/traversal/**
+  - lib/oneiroi/kumbukumbu/readback.ex
   - priv/repo/migrations/20261211120000_kumbukumbu_traversal_run.exs
   - lib/oneiroi_web/controllers/traversal_json.ex
   - test/oneiroi_web/traversals_test.exs
@@ -15,7 +14,7 @@ scope: The expression language that follows connections in her memory, its runs 
 
 # kumbukumbu/traversal
 
-Following connections in her memory as one expression language, which every tool that follows them speaks. Its code is the traversal module and its engine, expression parser, graph, view and read-back, the traversal log and router and its projector, with the traversal surface, as the file map lists.
+Following connections in her memory as one expression language, which every tool that follows them speaks. Its code is the traversal module and its engine, expression parser, graph, view, citation arrivals and read-back, the traversal log and router and its projector, with the traversal surface, as the file map lists.
 
 ## #1 Owns
 
@@ -85,6 +84,6 @@ The expression language and the fixed table of connections it follows, each type
 
 ## Depends on
 
-What its code calls today, read from its modules; its own nested boundary comes with the code's split into subsystems, where the two-way calls between subsystems are cut.
+What its code calls, as its nested boundary declares it.
 
-Boundary deps, as `lib/oneiroi/kumbukumbu/traversal.ex` declares them: agathos-daimon, kumbukumbu/audience, kumbukumbu/conversations, kumbukumbu/edges, kumbukumbu/memory, kumbukumbu/retrieval.
+Boundary deps, as `lib/oneiroi/kumbukumbu/traversal.ex` declares them: agathos-daimon, kumbukumbu, kumbukumbu/edges, kumbukumbu/retrieval.

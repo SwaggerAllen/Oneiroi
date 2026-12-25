@@ -16,10 +16,10 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Brain
-  alias Oneiroi.Brain.MergeWatchWorker
   alias Oneiroi.Brain.NeedsYou
-  alias Oneiroi.Brain.NeedsYouPushWorker
-  alias Oneiroi.Brain.Pulls.Fake, as: Pulls
+  alias Oneiroi.Brain.NeedsYou.NeedsYouPushWorker
+  alias Oneiroi.Brain.Queue.MergeWatchWorker
+  alias Oneiroi.Brain.Queue.Pulls.Fake, as: Pulls
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Gaia.Push.Fake, as: Push
@@ -27,11 +27,11 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
   alias Oneiroi.Nisaba.Prompt
   alias Oneiroi.Seshat.Household.QueueIndex
   alias Oneiroi.Sunna
-  alias Oneiroi.Sunna.QuestionRoutes
+  alias Oneiroi.Sunna.Questions.Routes
   alias Oneiroi.Sunna.QuestionWorker
-  alias Oneiroi.Sunna.QueueGuidance
   alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.Queues
+  alias Oneiroi.Sunna.Work.QueueGuidance
 
   @pr "https://github.com/SwaggerAllen/Oneiroi/pull/501"
   # Every spelling of a pull request is stored in its full form (sunna#212).
@@ -513,7 +513,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
     args = %{"direction" => "asked", "household_id" => ctx.h, "task" => n, "act" => q}
     assert_enqueued([worker: QuestionWorker, args: args], 2_000)
     # The job's work, run here to see what it answers: her chat woken.
-    assert {:ok, :woken} = QuestionRoutes.asked(ctx.h, n, q)
+    assert {:ok, :woken} = Routes.asked(ctx.h, n, q)
 
     asked =
       for w <- Sunna.wakes([ctx.scarlett_id]),
@@ -566,7 +566,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
     asked2 = %{"direction" => "asked", "household_id" => ctx.h, "task" => n, "act" => q2}
     assert_enqueued([worker: QuestionWorker, args: asked2], 2_000)
     assert :ok = perform_job(QuestionWorker, asked2)
-    assert {:ok, :bell} = QuestionRoutes.asked(ctx.h, n, q2)
+    assert {:ok, :bell} = Routes.asked(ctx.h, n, q2)
 
     # The bell's minute pushes for the new entry, once (brain#77); the
     # question's own route sent none, so that is his one push for it.

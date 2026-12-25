@@ -6,7 +6,7 @@ defmodule Oneiroi.Seshat.MemoryReports.ReportMatches do
   alias Oneiroi.Actor
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Madeleine
+  alias Oneiroi.Kumbukumbu.Retrieval.Madeleine
   alias Oneiroi.Nisaba
   alias Oneiroi.Repo
   alias Oneiroi.Scope

@@ -2,7 +2,7 @@ defmodule Oneiroi.Kumbukumbu.IndexTest do
   @moduledoc "The index under its budget: pins first and at most half, the rest by weight then recency, the left-out count said."
   use ExUnit.Case, async: true
 
-  alias Oneiroi.Kumbukumbu.Index
+  alias Oneiroi.Kumbukumbu.Retrieval.Index
 
   @at ~U[2026-10-29 12:00:00.000000Z]
 

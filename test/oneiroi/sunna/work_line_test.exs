@@ -12,13 +12,15 @@ defmodule Oneiroi.Sunna.WorkLineTest do
   use Oban.Testing, repo: Oneiroi.Repo
 
   import Ecto.Query, only: [from: 2]
+  alias Oneiroi.Sunna.Work
+  alias Oneiroi.Sunna.Work.Projector
 
   alias Commanded.Event.Upcaster
   alias Commanded.Serialization.JsonDecoder
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.NeedsYou.NeedsYouPushWorker
   alias Oneiroi.Brain.NeedsYou.WorkStopped
-  alias Oneiroi.Brain.NeedsYouPushWorker
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
@@ -27,7 +29,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Commands
-  alias Oneiroi.Sunna.WorkLoop
+  alias Oneiroi.Sunna.Work.Loop
   alias Oneiroi.Sunna.WorkRouter
   alias Oneiroi.Sunna.WorkWorker
 
@@ -174,7 +176,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
 
   defp started(ctx) do
     act = ctx.act
-    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    assert {:started, ^act} = Loop.check(ctx.id)
     key(ctx.id)
   end
 
@@ -189,17 +191,17 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     :ok = Nisaba.set_budget(ctx.id, :work, 1, :day, ctx.andrew)
 
     assert {:error, %{kind: :brain_budget_stopped}} =
-             WorkLoop.activity_turn(ctx.id, key, ctx.h, ctx.n, ctx.act, 1)
+             Loop.activity_turn(ctx.id, key, ctx.h, ctx.n, ctx.act, 1)
 
     assert %{running_act: nil} = Sunna.work_line(ctx.id)
-    assert {:rested, "holding: the work line is spent" <> _} = WorkLoop.check(ctx.id)
+    assert {:rested, "holding: the work line is spent" <> _} = Loop.check(ctx.id)
   end
 
   test "care first: a turn is put off while free time is underway", ctx do
     key = started(ctx)
     free_time_now(ctx)
 
-    assert {:snooze, _} = WorkLoop.activity_turn(ctx.id, key, ctx.h, ctx.n, ctx.act, 1)
+    assert {:snooze, _} = Loop.activity_turn(ctx.id, key, ctx.h, ctx.n, ctx.act, 1)
     refute_received {:asked, _}
   end
 
@@ -207,19 +209,19 @@ defmodule Oneiroi.Sunna.WorkLineTest do
   # conversation has gone quiet holds nothing.
   test "care first: the line says why it waits, and goes once the pass is quiet", ctx do
     free_time_now(ctx)
-    assert :care = WorkLoop.check(ctx.id)
+    assert :care = Loop.check(ctx.id)
     assert %{rested: "waiting: a free-time pass is underway" <> _} = Sunna.work_line(ctx.id)
 
     Clock.Fake.advance(16 * 60)
     act = ctx.act
-    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    assert {:started, ^act} = Loop.check(ctx.id)
   end
 
   # sunna#76: he lets work go ahead of a free-time pass; she cannot.
   test "the witness skips the free-time wait with a note, and work starts; hers is refused",
        ctx do
     free_time_now(ctx)
-    assert :care = WorkLoop.check(ctx.id)
+    assert :care = Loop.check(ctx.id)
 
     assert {:error, %{kind: :sunna_work_not_a_party}} =
              Sunna.work_skip_care(ctx.id, "mine first", ctx.me)
@@ -228,7 +230,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     assert :ok = Sunna.work_skip_care(ctx.id, "the doc is due", ctx.andrew)
     assert %{rested: nil} = Sunna.work_line(ctx.id)
     act = ctx.act
-    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    assert {:started, ^act} = Loop.check(ctx.id)
   end
 
   # sunna#77: quiet hours guard wakes that want him, not the line.
@@ -239,7 +241,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     {:ok, checkin} = Sunna.set_checkin(ctx.id, nil, "noon", "12:01", ctx.andrew)
 
     key = started(ctx)
-    assert :ok = WorkLoop.activity_turn(ctx.id, key, ctx.h, ctx.n, ctx.act, 1)
+    assert :ok = Loop.activity_turn(ctx.id, key, ctx.h, ctx.n, ctx.act, 1)
     assert_received {:asked, _}
 
     Clock.Fake.advance(60)
@@ -256,12 +258,12 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     clear_jobs()
 
     Oneiroi.ToolCallFixture.script(fn _ -> {:ok, "Too much. OUROBOROS"} end, for: ctx.id)
-    assert :ok = WorkLoop.activity_turn(ctx.id, key, ctx.h, ctx.n, ctx.act, 1)
+    assert :ok = Loop.activity_turn(ctx.id, key, ctx.h, ctx.n, ctx.act, 1)
 
     assert [] = jobs(ctx.id)
     assert %{running_act: nil, rested: "stopped: " <> _} = Sunna.work_line(ctx.id)
-    assert :stopped = WorkLoop.check(ctx.id)
-    refute WorkLoop.due?(ctx.id)
+    assert :stopped = Loop.check(ctx.id)
+    refute Loop.due?(ctx.id)
 
     act = ctx.act
 
@@ -269,9 +271,9 @@ defmodule Oneiroi.Sunna.WorkLineTest do
              Enum.find(List.flatten(Sunna.queue_task(ctx.h, ctx.n).layers), &(&1.act_id == act))
 
     :ok = Sunna.work_reset_runs(ctx.id, "go on when you're ready", ctx.andrew)
-    refute WorkLoop.check(ctx.id) == :stopped
+    refute Loop.check(ctx.id) == :stopped
     :ok = Sunna.queue_reopen(ctx.h, ctx.n, act, "try it again", ctx.andrew)
-    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    assert {:started, ^act} = Loop.check(ctx.id)
   end
 
   # sunna#37, #41: a run whose end was never recorded; the tick asks
@@ -279,7 +281,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
   test "a run left past the stale bound is asked about by the tick and ended, then runs again",
        ctx do
     _key = started(ctx)
-    assert :running = WorkLoop.check(ctx.id)
+    assert :running = Loop.check(ctx.id)
 
     clear_jobs()
     :ok = Sunna.tick(ctx.id)
@@ -289,11 +291,11 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     WorkWorker.enqueue_check(ctx.id, 3600)
     Clock.Fake.advance(181 * 60)
     :ok = Sunna.tick(ctx.id)
-    assert WorkLoop.due?(ctx.id)
-    assert :stalled = WorkLoop.check(ctx.id)
+    assert Loop.due?(ctx.id)
+    assert :stalled = Loop.check(ctx.id)
 
     act = ctx.act
-    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    assert {:started, ^act} = Loop.check(ctx.id)
   end
 
   # sunna#70: a restart killed the run's only job.
@@ -301,11 +303,11 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     _key = started(ctx)
     Clock.Fake.advance(60)
     clear_jobs()
-    assert :running = WorkLoop.check(ctx.id)
+    assert :running = Loop.check(ctx.id)
 
     Clock.Fake.advance(120)
-    assert WorkLoop.due?(ctx.id)
-    assert :stalled = WorkLoop.check(ctx.id)
+    assert Loop.due?(ctx.id)
+    assert :stalled = Loop.check(ctx.id)
   end
 
   test "the tick asks for a check when an activity of hers is ready and nothing runs", ctx do
@@ -320,7 +322,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     :ok = Nisaba.set_budget(ctx.id, :work, 1, :day, ctx.andrew)
     clear_jobs()
 
-    assert {:error, _} = WorkLoop.activity_turn(ctx.id, key, ctx.h, ctx.n, ctx.act, 1)
+    assert {:error, _} = Loop.activity_turn(ctx.id, key, ctx.h, ctx.n, ctx.act, 1)
     assert [%{args: %{"turn" => "check"}, at: at}] = jobs(ctx.id)
     wait = Oneiroi.Config.fetch!(:sunna, :work_retry_seconds)
     assert DateTime.diff(at, DateTime.utc_now()) > wait - 60
@@ -349,17 +351,17 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     values = :persistent_term.get(store)
     configure_values(Map.put(values, {:sunna, :wake}, Outlasted))
 
-    assert :ok = WorkLoop.activity_turn(ctx.id, key, ctx.h, ctx.n, ctx.act, 1)
+    assert :ok = Loop.activity_turn(ctx.id, key, ctx.h, ctx.n, ctx.act, 1)
     act = ctx.act
     assert %{running_act: ^act} = Sunna.work_line(ctx.id)
     assert [%{args: %{"session_key" => ^key, "turn" => 2}}] = jobs(ctx.id)
 
-    assert :running = WorkLoop.check(ctx.id)
+    assert :running = Loop.check(ctx.id)
     assert [_one] = Enum.filter(Kumbukumbu.sessions({:resident, ctx.id}), &(&1.kind == "work"))
 
     # A closing turn past the wait ends the run, and the next check waits.
     clear_jobs()
-    assert :ok = WorkLoop.activity_wrap(ctx.id, key, ctx.h, ctx.n, ctx.act)
+    assert :ok = Loop.activity_wrap(ctx.id, key, ctx.h, ctx.n, ctx.act)
     assert %{running_act: nil} = Sunna.work_line(ctx.id)
     assert [%{args: %{"turn" => "check"}, at: at}] = jobs(ctx.id)
     wait = Oneiroi.Config.fetch!(:sunna, :work_retry_seconds)
@@ -378,7 +380,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     values = :persistent_term.get(store)
     configure_values(Map.put(values, {:sunna, :wake}, Busy))
 
-    assert {:snooze, 60} = WorkLoop.activity_turn(ctx.id, key, ctx.h, ctx.n, ctx.act, 2)
+    assert {:snooze, 60} = Loop.activity_turn(ctx.id, key, ctx.h, ctx.n, ctx.act, 2)
     act = ctx.act
     assert %{running_act: ^act} = Sunna.work_line(ctx.id)
 
@@ -387,7 +389,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     configure(%{{:sunna, :wake} => Map.fetch!(values, {:sunna, :wake})})
     :ok = Sunna.queue_block(ctx.h, ctx.n, ctx.act, "stuck on the brief", nil, ctx.me)
 
-    assert :ok = WorkLoop.activity_turn(ctx.id, key, ctx.h, ctx.n, ctx.act, 2)
+    assert :ok = Loop.activity_turn(ctx.id, key, ctx.h, ctx.n, ctx.act, 2)
     refute_received {:asked, _}
     assert %{running_act: nil} = Sunna.work_line(ctx.id)
   end
@@ -400,14 +402,14 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     Clock.Fake.advance(60)
     clear_jobs()
     Clock.Fake.advance(120)
-    assert :stalled = WorkLoop.check(ctx.id)
+    assert :stalled = Loop.check(ctx.id)
     act = ctx.act
-    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    assert {:started, ^act} = Loop.check(ctx.id)
     flush()
 
-    assert :ok = WorkLoop.activity_turn(ctx.id, old, ctx.h, ctx.n, ctx.act, 2)
+    assert :ok = Loop.activity_turn(ctx.id, old, ctx.h, ctx.n, ctx.act, 2)
     refute_received {:asked, _}
-    assert :ok = WorkLoop.activity_wrap(ctx.id, old, ctx.h, ctx.n, ctx.act)
+    assert :ok = Loop.activity_wrap(ctx.id, old, ctx.h, ctx.n, ctx.act)
     assert %{running_act: ^act} = Sunna.work_line(ctx.id)
     assert [%{run_id: new, key: ^key}] = runs(ctx.id)
     assert new != old
@@ -438,7 +440,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
 
     :ok = Sunna.queue_skip(ctx.h, m, ctx.act, "not this one", ctx.andrew)
     act = "#{m}.3"
-    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    assert {:started, ^act} = Loop.check(ctx.id)
 
     # Started for her handoff, the activity stays untaken: taking it is
     # her Claude Code's.
@@ -447,13 +449,13 @@ defmodule Oneiroi.Sunna.WorkLineTest do
 
     key = key(ctx.id)
     flush()
-    assert :ok = WorkLoop.activity_turn(ctx.id, key, ctx.h, m, act, 1)
+    assert :ok = Loop.activity_turn(ctx.id, key, ctx.h, m, act, 1)
     assert_received {:asked, messages}
     assert inspect(messages) =~ "hand_off"
 
     # Handed off, it leaves her line: the next turn closes the run.
     :ok = Sunna.queue_hand_off(ctx.h, m, act, "letter #1", ctx.me)
-    assert :ok = WorkLoop.activity_turn(ctx.id, key, ctx.h, m, act, 2)
+    assert :ok = Loop.activity_turn(ctx.id, key, ctx.h, m, act, 2)
     assert %{running_act: nil} = Sunna.work_line(ctx.id)
   end
 
@@ -555,7 +557,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     a = ctx.act
     b = "#{m}.1"
 
-    assert {:started, [^a, ^b]} = WorkLoop.check(ctx.id)
+    assert {:started, [^a, ^b]} = Loop.check(ctx.id)
 
     assert [%{act: ^a, run_id: ra, key: ka}, %{act: ^b, run_id: rb, key: kb}] = runs(ctx.id)
     assert ka != kb
@@ -580,11 +582,11 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     a = ctx.act
     b = "#{m}.1"
 
-    assert {:started, [^a, ^b]} = WorkLoop.check(ctx.id)
+    assert {:started, [^a, ^b]} = Loop.check(ctx.id)
     [%{run_id: ka}, %{run_id: kb}] = runs(ctx.id)
     clear_jobs()
 
-    assert :ok = WorkLoop.turn_crashed(ctx.id, kb, b, "boom")
+    assert :ok = Loop.turn_crashed(ctx.id, kb, b, "boom")
 
     assert [%{run_id: ^ka, act: ^a, state: :running}] = runs(ctx.id)
     assert %{runs_today: 1, activity_runs: act_runs} = Sunna.work_line(ctx.id)
@@ -593,8 +595,8 @@ defmodule Oneiroi.Sunna.WorkLineTest do
 
     # A crash named for a run that is not live, or for another activity
     # than its own, ends nothing.
-    assert :ok = WorkLoop.turn_crashed(ctx.id, kb, b, "again")
-    assert :ok = WorkLoop.turn_crashed(ctx.id, ka, b, "wrong act")
+    assert :ok = Loop.turn_crashed(ctx.id, kb, b, "again")
+    assert :ok = Loop.turn_crashed(ctx.id, ka, b, "wrong act")
     assert [%{run_id: ^ka}] = runs(ctx.id)
   end
 
@@ -608,9 +610,9 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     x1 = "#{x}.1"
     y1 = "#{y}.1"
 
-    assert {:started, [^x1, ^y1]} = WorkLoop.check(ctx.id)
+    assert {:started, [^x1, ^y1]} = Loop.check(ctx.id)
     assert nil == run_of(ctx.id, "#{x}.2")
-    assert :running == WorkLoop.check(ctx.id) or match?({:rested, _}, WorkLoop.check(ctx.id))
+    assert :running == Loop.check(ctx.id) or match?({:rested, _}, Loop.check(ctx.id))
     assert length(runs(ctx.id)) == 2
   end
 
@@ -632,7 +634,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
              claim!(ctx, "run-3", ctx.h, ctx.n, "#{ctx.n}.9")
 
     # Two checks at once for the one free place: one claim, the activity once.
-    checks = for _ <- 1..2, do: Task.async(fn -> WorkLoop.check(ctx.id) end)
+    checks = for _ <- 1..2, do: Task.async(fn -> Loop.check(ctx.id) end)
     _ = Task.await_many(checks, 30_000)
 
     acts = Enum.map(runs(ctx.id), & &1.act)
@@ -661,9 +663,9 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     _ = task!(ctx, "second")
     act = ctx.act
 
-    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    assert {:started, ^act} = Loop.check(ctx.id)
     assert [_one] = runs(ctx.id)
-    assert :running = WorkLoop.check(ctx.id)
+    assert :running = Loop.check(ctx.id)
     assert [_one] = runs(ctx.id)
   end
 
@@ -690,8 +692,8 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     Clock.Fake.advance(60)
     clear_jobs()
     Clock.Fake.advance(120)
-    assert :stalled = WorkLoop.check(ctx.id)
-    refute WorkLoop.check(ctx.id) == :stalled
+    assert :stalled = Loop.check(ctx.id)
+    refute Loop.check(ctx.id) == :stalled
   end
 
   # Example 21.
@@ -701,15 +703,15 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     a = ctx.act
     b = "#{m}.1"
 
-    assert {:started, ^a} = WorkLoop.check(ctx.id)
+    assert {:started, ^a} = Loop.check(ctx.id)
     assert [%{act: ^a, key: ka}] = runs(ctx.id)
-    assert :running = WorkLoop.check(ctx.id)
+    assert :running = Loop.check(ctx.id)
 
     :ok = Sunna.queue_finish(ctx.h, ctx.n, a, %{note: "drafted"}, ctx.me)
-    assert :ok = WorkLoop.activity_turn(ctx.id, ka, ctx.h, ctx.n, a, 2)
+    assert :ok = Loop.activity_turn(ctx.id, ka, ctx.h, ctx.n, a, 2)
     assert [] = runs(ctx.id)
 
-    assert {:started, ^b} = WorkLoop.check(ctx.id)
+    assert {:started, ^b} = Loop.check(ctx.id)
     assert [%{act: ^b, key: kb}] = runs(ctx.id)
     assert kb != ka
   end
@@ -738,12 +740,12 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     s1 = task!(ctx, "scarlett-first", 1, scarlett.id)
     _ = task!(ctx, "lily-second")
 
-    assert {:started, a} = WorkLoop.check(ctx.id)
+    assert {:started, a} = Loop.check(ctx.id)
     assert a == ctx.act
-    assert {:started, c} = WorkLoop.check(scarlett.id)
+    assert {:started, c} = Loop.check(scarlett.id)
     assert c == "#{s1}.1"
     assert live([ctx.id, scarlett.id]) == 2
-    assert :running = WorkLoop.check(ctx.id)
+    assert :running = Loop.check(ctx.id)
 
     assert %{parallel: %{n: 1, ceiling: 1, m: nil, household_live: 2}} =
              Sunna.work_line(ctx.id)
@@ -766,8 +768,8 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     assert %{m: 2, platform_ceiling: 1, residents: 2, house_max: 4, household_live: 0} =
              Sunna.work_household_parallel(ctx.h)
 
-    assert {:started, _} = WorkLoop.check(ctx.id)
-    assert {:started, _} = WorkLoop.check(scarlett.id)
+    assert {:started, _} = Loop.check(ctx.id)
+    assert {:started, _} = Loop.check(scarlett.id)
     assert live([ctx.id, scarlett.id]) == 2
     assert %{parallel: %{n: 1, ceiling: 2, m: 2, household_live: 2}} = Sunna.work_line(ctx.id)
 
@@ -793,15 +795,15 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     b = "#{m}.1"
     c = "#{s1}.1"
 
-    assert {:started, [^a, ^b]} = WorkLoop.check(ctx.id)
-    assert {:started, ^c} = WorkLoop.check(scarlett.id)
+    assert {:started, [^a, ^b]} = Loop.check(ctx.id)
+    assert {:started, ^c} = Loop.check(scarlett.id)
     assert [_one] = runs(scarlett.id)
     assert %{parallel: %{n: 2, m: 3, household_live: 3}} = Sunna.work_line(scarlett.id)
 
     # Her own place is free; the household's are not.
-    assert :running = WorkLoop.check(scarlett.id)
+    assert :running = Loop.check(scarlett.id)
     assert [_one] = runs(scarlett.id)
-    refute WorkLoop.due?(scarlett.id)
+    refute Loop.due?(scarlett.id)
 
     # N above M, refused naming M as the household's.
     assert {:error, %{kind: :sunna_work_parallel_above_household, details: details}} =
@@ -813,13 +815,13 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     :ok = Sunna.work_set_household_runs(ctx.h, 2, "a smaller house", ctx.andrew)
     assert live([ctx.id, scarlett.id]) == 3
     :ok = Sunna.queue_finish(ctx.h, ctx.n, a, %{note: "drafted"}, ctx.me)
-    assert :ok = WorkLoop.activity_turn(ctx.id, run_of(ctx.id, a).key, ctx.h, ctx.n, a, 2)
-    assert :running = WorkLoop.check(scarlett.id)
+    assert :ok = Loop.activity_turn(ctx.id, run_of(ctx.id, a).key, ctx.h, ctx.n, a, 2)
+    assert :running = Loop.check(scarlett.id)
     assert live([ctx.id, scarlett.id]) == 2
 
     # Back at 3, the freed place goes to the first claim to reach it.
     :ok = Sunna.work_set_household_runs(ctx.h, 3, "three again", ctx.andrew)
-    assert {:started, _} = WorkLoop.check(scarlett.id)
+    assert {:started, _} = Loop.check(scarlett.id)
     assert live([ctx.id, scarlett.id]) == 3
   end
 
@@ -830,18 +832,18 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     {:ok, _} = Sunna.work_set_parallel(ctx.id, 2, "two at once", ctx.andrew)
     _ = task!(ctx, "second")
     _ = task!(ctx, "third")
-    assert {:started, [_, _]} = WorkLoop.check(ctx.id)
+    assert {:started, [_, _]} = Loop.check(ctx.id)
 
     assert :ok = Sunna.work_set_household_runs(ctx.h, nil, "back to the default", ctx.andrew)
-    assert %{n: 2, ceiling: 1, m: nil, platform_ceiling: 1} = WorkLoop.parallel(ctx.id)
+    assert %{n: 2, ceiling: 1, m: nil, platform_ceiling: 1} = Loop.parallel(ctx.id)
     assert [%{runs: 2}, %{runs: nil, note: "back to the default"}] = household_runs(ctx.h)
 
     # Her N stands, held to min(N, ceiling): both runs go on, nothing new
     # is claimed, and N = 2 is refused at a new set.
     assert [_, _] = runs(ctx.id)
-    assert :running = WorkLoop.check(ctx.id)
+    assert :running = Loop.check(ctx.id)
     assert [_, _] = runs(ctx.id)
-    refute WorkLoop.due?(ctx.id)
+    refute Loop.due?(ctx.id)
 
     assert {:error, %{kind: :sunna_work_parallel_above_ceiling}} =
              Sunna.work_set_parallel(ctx.id, 2, "two again", ctx.andrew)
@@ -922,7 +924,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     assert {:started, _} = claim_one(ctx.id)
     assert {:started, ^c} = claim_one(scarlett.id)
 
-    race = for id <- [ctx.id, scarlett.id], do: Task.async(fn -> WorkLoop.check(id) end)
+    race = for id <- [ctx.id, scarlett.id], do: Task.async(fn -> Loop.check(id) end)
     _ = Task.await_many(race, 30_000)
 
     assert live([ctx.id, scarlett.id]) == 3
@@ -932,7 +934,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
   # set to 1 for the claim, then back.
   defp claim_one(id) do
     {:ok, _} = Sunna.work_set_parallel(id, 1, "one for now", Actor.new(:witness, nil))
-    claimed = WorkLoop.check(id)
+    claimed = Loop.check(id)
     {:ok, _} = Sunna.work_set_parallel(id, 2, "two again", Actor.new(:witness, nil))
     claimed
   end
@@ -944,7 +946,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     m = task!(ctx, "second")
     a = ctx.act
     b = "#{m}.1"
-    assert {:started, [^a, ^b]} = WorkLoop.check(ctx.id)
+    assert {:started, [^a, ^b]} = Loop.check(ctx.id)
     %{key: ka} = run_of(ctx.id, a)
     %{key: kb} = run_of(ctx.id, b)
 
@@ -960,18 +962,18 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     end)
 
     Clock.Fake.advance(180)
-    assert WorkLoop.due?(ctx.id)
-    assert :stalled = WorkLoop.check(ctx.id)
+    assert Loop.due?(ctx.id)
+    assert :stalled = Loop.check(ctx.id)
     assert [%{act: ^b, key: ^kb}] = runs(ctx.id)
 
-    assert {:started, ^a} = WorkLoop.check(ctx.id)
+    assert {:started, ^a} = Loop.check(ctx.id)
     # A new run in the same task session (sunna#188).
     %{key: ka2} = run_of(ctx.id, a)
     assert ka2 == ka
     assert %{key: ^kb} = run_of(ctx.id, b)
 
     flush()
-    assert :ok = WorkLoop.activity_turn(ctx.id, ka2, ctx.h, ctx.n, a, 1)
+    assert :ok = Loop.activity_turn(ctx.id, ka2, ctx.h, ctx.n, a, 1)
     assert_received {:asked, messages}
     assert inspect(messages) =~ "was cut off"
     assert inspect(messages) =~ ka
@@ -983,19 +985,19 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     m = task!(ctx, "second")
     a = ctx.act
     b = "#{m}.1"
-    assert {:started, [^a, ^b]} = WorkLoop.check(ctx.id)
+    assert {:started, [^a, ^b]} = Loop.check(ctx.id)
     %{key: ka} = run_of(ctx.id, a)
     %{key: kb} = run_of(ctx.id, b)
 
     free_time_now(ctx)
-    assert {:snooze, _} = WorkLoop.activity_turn(ctx.id, ka, ctx.h, ctx.n, a, 1)
-    assert {:snooze, _} = WorkLoop.activity_turn(ctx.id, kb, ctx.h, m, b, 1)
+    assert {:snooze, _} = Loop.activity_turn(ctx.id, ka, ctx.h, ctx.n, a, 1)
+    assert {:snooze, _} = Loop.activity_turn(ctx.id, kb, ctx.h, m, b, 1)
     refute_received {:asked, _}
     assert length(runs(ctx.id)) == 2
 
     Clock.Fake.advance(16 * 60)
-    assert :ok = WorkLoop.activity_turn(ctx.id, ka, ctx.h, ctx.n, a, 1)
-    assert :ok = WorkLoop.activity_turn(ctx.id, kb, ctx.h, m, b, 1)
+    assert :ok = Loop.activity_turn(ctx.id, ka, ctx.h, ctx.n, a, 1)
+    assert :ok = Loop.activity_turn(ctx.id, kb, ctx.h, m, b, 1)
 
     assert %{runs_today: 2, runs: [%{key: ^ka, turn: 1}, %{key: ^kb, turn: 1}]} =
              Sunna.work_line(ctx.id)
@@ -1009,28 +1011,28 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     _ = task!(ctx, "third")
     a = ctx.act
     b = "#{m}.1"
-    assert {:started, [^a, ^b]} = WorkLoop.check(ctx.id)
+    assert {:started, [^a, ^b]} = Loop.check(ctx.id)
     %{key: ka} = run_of(ctx.id, a)
     %{key: kb} = run_of(ctx.id, b)
 
     Oneiroi.ToolCallFixture.script(fn _ -> {:ok, "Too much. OUROBOROS"} end, for: ctx.id)
-    assert :ok = WorkLoop.activity_turn(ctx.id, ka, ctx.h, ctx.n, a, 1)
+    assert :ok = Loop.activity_turn(ctx.id, ka, ctx.h, ctx.n, a, 1)
 
     assert [%{key: ^kb, state: :paused}] = runs(ctx.id)
 
     assert %{view: "failed"} =
              Enum.find(List.flatten(Sunna.queue_task(ctx.h, ctx.n).layers), &(&1.act_id == a))
 
-    assert :stopped = WorkLoop.check(ctx.id)
+    assert :stopped = Loop.check(ctx.id)
 
     # B's turn, due after the stop, waits for the resume.
     flush()
-    assert :ok = WorkLoop.activity_turn(ctx.id, kb, ctx.h, m, b, 1)
+    assert :ok = Loop.activity_turn(ctx.id, kb, ctx.h, m, b, 1)
     refute_received {:asked, _}
 
     Clock.Fake.advance(4 * 3600)
-    refute WorkLoop.due?(ctx.id)
-    assert :stopped = WorkLoop.check(ctx.id)
+    refute Loop.due?(ctx.id)
+    assert :stopped = Loop.check(ctx.id)
     assert [%{key: ^kb, state: :paused, stale: true}] = runs(ctx.id)
 
     clear_jobs()
@@ -1040,7 +1042,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     assert %{runs_today: 2} = Sunna.work_line(ctx.id)
 
     # Its stale clock started again at the resume.
-    refute WorkLoop.due?(ctx.id) and match?(:stalled, WorkLoop.check(ctx.id))
+    refute Loop.due?(ctx.id) and match?(:stalled, Loop.check(ctx.id))
     assert %{key: ^kb} = run_of(ctx.id, b)
   end
 
@@ -1053,17 +1055,17 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     m = task!(ctx, "second")
     a = ctx.act
     b = "#{m}.1"
-    assert {:started, [^a, ^b]} = WorkLoop.check(ctx.id)
+    assert {:started, [^a, ^b]} = Loop.check(ctx.id)
     %{key: ka} = run_of(ctx.id, a)
     %{key: kb, run_id: rb} = run_of(ctx.id, b)
 
     Oneiroi.ToolCallFixture.script(fn _ -> {:ok, "Too much. OUROBOROS"} end, for: ctx.id)
-    assert :ok = WorkLoop.activity_turn(ctx.id, ka, ctx.h, ctx.n, a, 1)
+    assert :ok = Loop.activity_turn(ctx.id, ka, ctx.h, ctx.n, a, 1)
     assert [%{key: ^kb, state: :paused}] = runs(ctx.id)
 
     flush()
     assert [%{state: "available"} = held] = step_jobs(rb, 1)
-    assert :ok = WorkLoop.activity_turn(ctx.id, kb, ctx.h, m, b, 1)
+    assert :ok = Loop.activity_turn(ctx.id, kb, ctx.h, m, b, 1)
     refute_received {:asked, _}
     {1, _} = complete_jobs([held])
 
@@ -1115,7 +1117,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     parallel!(ctx, 3)
     m = task!(ctx, "second")
     b = "#{m}.1"
-    assert {:started, [_a, ^b]} = WorkLoop.check(ctx.id)
+    assert {:started, [_a, ^b]} = Loop.check(ctx.id)
     %{run_id: rb} = run_of(ctx.id, b)
     {rb, b}
   end
@@ -1174,7 +1176,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
   # carried by its next job, never ended as cut.
   defp not_cut!(ctx, run_id) do
     Clock.Fake.advance(180)
-    _ = WorkLoop.check(ctx.id)
+    _ = Loop.check(ctx.id)
     assert Enum.any?(runs(ctx.id), &(&1.run_id == run_id))
 
     refute Enum.any?(
@@ -1436,7 +1438,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     a = ctx.act
     b = "#{m}.1"
     c = "#{o}.1"
-    assert {:started, [^a, ^b, ^c]} = WorkLoop.check(ctx.id)
+    assert {:started, [^a, ^b, ^c]} = Loop.check(ctx.id)
     %{key: ka, run_id: ra} = run_of(ctx.id, a)
     %{key: kb, run_id: rb, title: tb} = run_of(ctx.id, b)
     %{key: kc, title: tc} = run_of(ctx.id, c)
@@ -1444,7 +1446,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     :ok = Oneiroi.Gaia.subscribe_push(ctx.h, apple, ctx.andrew)
 
     Oneiroi.ToolCallFixture.script(fn _ -> {:ok, "Stop. OUROBOROS"} end, for: ctx.id)
-    assert :ok = WorkLoop.activity_turn(ctx.id, ka, ctx.h, ctx.n, a, 1)
+    assert :ok = Loop.activity_turn(ctx.id, ka, ctx.h, ctx.n, a, 1)
 
     assert [%{kind: "work_stopped", ref: ref1, about: about}] =
              WorkStopped.entries(ctx.id)
@@ -1483,7 +1485,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     assert [] = pushed.()
 
     # C's turn waits paused; the one Resume queues it, counting nothing.
-    assert :ok = WorkLoop.activity_turn(ctx.id, kc, ctx.h, o, c, 1)
+    assert :ok = Loop.activity_turn(ctx.id, kc, ctx.h, o, c, 1)
     clear_jobs()
 
     assert {:error, %{kind: :sunna_work_not_paused}} =
@@ -1504,7 +1506,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     _ = task!(ctx, "third")
     a = ctx.act
     b = "#{m}.1"
-    assert {:started, [^a, ^b]} = WorkLoop.check(ctx.id)
+    assert {:started, [^a, ^b]} = Loop.check(ctx.id)
     %{key: ka} = run_of(ctx.id, a)
     %{key: kb} = run_of(ctx.id, b)
     test = self()
@@ -1526,8 +1528,8 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     :ok = Nisaba.set_budget(ctx.id, :work, 1, :day, ctx.andrew)
 
     turns = [
-      Task.async(fn -> WorkLoop.activity_turn(ctx.id, ka, ctx.h, ctx.n, a, 1) end),
-      Task.async(fn -> WorkLoop.activity_turn(ctx.id, kb, ctx.h, m, b, 1) end)
+      Task.async(fn -> Loop.activity_turn(ctx.id, ka, ctx.h, ctx.n, a, 1) end),
+      Task.async(fn -> Loop.activity_turn(ctx.id, kb, ctx.h, m, b, 1) end)
     ]
 
     pids =
@@ -1549,17 +1551,17 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     # The next turn of each reads nothing left: its closing turn, no call.
     clear_jobs()
     flush()
-    assert {:ok, _wrap} = WorkLoop.activity_turn(ctx.id, ka, ctx.h, ctx.n, a, 2)
-    assert {:ok, _wrap} = WorkLoop.activity_turn(ctx.id, kb, ctx.h, m, b, 2)
+    assert {:ok, _wrap} = Loop.activity_turn(ctx.id, ka, ctx.h, ctx.n, a, 2)
+    assert {:ok, _wrap} = Loop.activity_turn(ctx.id, kb, ctx.h, m, b, 2)
     refute_received {:in, _}
     assert Enum.count(jobs(ctx.id), &(&1.args["turn"] == "wrap")) == 2
 
     # Each wraps on the planning line: the work line's spend stays.
     Oneiroi.ToolCallFixture.script(fn _ -> {:ok, "Left it active."} end, for: ctx.id)
-    assert :ok = WorkLoop.activity_wrap(ctx.id, ka, ctx.h, ctx.n, a)
-    assert :ok = WorkLoop.activity_wrap(ctx.id, kb, ctx.h, m, b)
+    assert :ok = Loop.activity_wrap(ctx.id, ka, ctx.h, ctx.n, a)
+    assert :ok = Loop.activity_wrap(ctx.id, kb, ctx.h, m, b)
     assert %{budget: %{spent: ^spent}, runs: []} = Sunna.work_line(ctx.id)
-    assert {:rested, "holding: the work line is spent" <> _} = WorkLoop.check(ctx.id)
+    assert {:rested, "holding: the work line is spent" <> _} = Loop.check(ctx.id)
   end
 
   # Examples 11 and 15 (sunna#268): the platform writes no letter when a
@@ -1570,7 +1572,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     b = task!(ctx, "block-me")
     f = task!(ctx, "fail-me")
     k = task!(ctx, "skip-me")
-    assert {:started, [_, _, _, _]} = WorkLoop.check(ctx.id)
+    assert {:started, [_, _, _, _]} = Loop.check(ctx.id)
     before = letters(ctx.id)
 
     :ok = Sunna.queue_finish(ctx.h, ctx.n, ctx.act, %{note: "drafted"}, ctx.me)
@@ -1579,7 +1581,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     :ok = Sunna.queue_skip(ctx.h, k, "#{k}.1", "not needed", ctx.andrew)
 
     for r <- runs(ctx.id),
-        do: assert(:ok = WorkLoop.activity_turn(ctx.id, r.key, ctx.h, r.task, r.act, 2))
+        do: assert(:ok = Loop.activity_turn(ctx.id, r.key, ctx.h, r.task, r.act, 2))
 
     assert [] = runs(ctx.id)
     assert letters(ctx.id) == before
@@ -1701,7 +1703,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
 
     for {e, i} <- Enum.with_index(events, 1) do
       assert :ok =
-               Oneiroi.Sunna.Projectors.Work.handle(e, %{
+               Projector.handle(e, %{
                  handler_name: name,
                  event_number: i,
                  stream_id: "work-" <> other.id
@@ -1729,7 +1731,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
 
     # The aggregate folds it the same way.
     state =
-      Enum.reduce(events, %Oneiroi.Sunna.Work{}, &Oneiroi.Sunna.Work.apply(&2, &1))
+      Enum.reduce(events, %Work{}, &Work.apply(&2, &1))
 
     # A hold its version 1 resume took up is spent with it (sunna#165).
     assert %{

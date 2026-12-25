@@ -15,9 +15,9 @@ defmodule Oneiroi.Sunna.QuestionsObjectTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Sunna.QuestionWorker
-  alias Oneiroi.Sunna.QueueGuidance
   alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.Queues
+  alias Oneiroi.Sunna.Work.QueueGuidance
 
   @lean "(a), keep the current wording"
 

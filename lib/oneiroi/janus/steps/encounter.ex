@@ -32,21 +32,21 @@ defmodule Oneiroi.Janus.Steps.Encounter do
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Janus.BrainPort
   alias Oneiroi.Janus.Commands
-  alias Oneiroi.Janus.Decision
-  alias Oneiroi.Janus.Disclosure
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Events
-  alias Oneiroi.Janus.Readers
-  alias Oneiroi.Janus.Seat
+  alias Oneiroi.Janus.Rites.Decision
+  alias Oneiroi.Janus.Rites.Disclosure
+  alias Oneiroi.Janus.Rites.Seat
   alias Oneiroi.Janus.Step
   alias Oneiroi.Janus.Step.Wake
   alias Oneiroi.Janus.Store
+  alias Oneiroi.Janus.Workspace.Readers
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Scope
   alias Oneiroi.Sunna
 
   @actor Actor.new(:job, "janus")
-  @encounter :"Elixir.Oneiroi.Janus.EncounterWorker"
+  @encounter :"Elixir.Oneiroi.Janus.Rites.EncounterWorker"
   # A slow side's turn is checked every minute for three hours (janus#125);
   # an open turn older than six hours died uncaptured.
   @check_seconds 60
@@ -227,7 +227,7 @@ defmodule Oneiroi.Janus.Steps.Encounter do
   end
 
   # The relay's reply as a woken turn's answer: the brain hands it over
-  # as the turn's last assistant message (`Brain.SuccessionWake`), and a
+  # as the turn's last assistant message (`Brain.Succession.SuccessionWake`), and a
   # check reads it from the thread the same way, so it is that one
   # message, which the rule reads blank or not.
   defp answer(reply), do: {:ok, %{messages: [%{role: :assistant, content: reply || ""}]}}

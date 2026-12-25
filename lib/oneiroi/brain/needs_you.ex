@@ -20,6 +20,31 @@ defmodule Oneiroi.Brain.NeedsYou do
   mark is all that happens (Lily's rule for it: the queue shows, the
   click is his, always).
   """
+  use Boundary,
+    deps: [
+      Oneiroi.Brain,
+      Oneiroi.Brain.Bookmarks,
+      Oneiroi.Brain.Runner,
+      Oneiroi.Brain.Tools,
+      Oneiroi.AgathosDaimon,
+      Oneiroi.Gaia,
+      Oneiroi.Janus,
+      Oneiroi.Kumbukumbu,
+      Oneiroi.Seshat,
+      Oneiroi.Sunna,
+      Oneiroi.Truss,
+      Oneiroi.Xenia
+    ],
+    exports: [
+      Entry,
+      Live,
+      NeedsYouPushWorker,
+      Notifications,
+      Queue,
+      Retry,
+      WaitingOnHer,
+      WaitingOnHer.Entry
+    ]
 
   require Logger
 

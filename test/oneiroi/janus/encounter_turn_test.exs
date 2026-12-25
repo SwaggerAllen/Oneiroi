@@ -14,7 +14,7 @@ defmodule Oneiroi.Janus.EncounterTurnTest do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus
-  alias Oneiroi.Janus.EncounterWorker
+  alias Oneiroi.Janus.Rites.EncounterWorker
   alias Oneiroi.Janus.Steps.Encounter
   alias Oneiroi.Janus.Store
   alias Oneiroi.Kumbukumbu
@@ -38,7 +38,7 @@ defmodule Oneiroi.Janus.EncounterTurnTest do
       Repo.all(
         from(j in Oban.Job,
           where:
-            j.worker == "Oneiroi.Janus.EncounterWorker" and j.args["resident_id"] == ^id and
+            j.worker == "Oneiroi.Janus.Rites.EncounterWorker" and j.args["resident_id"] == ^id and
               j.state in ["available", "scheduled"],
           order_by: j.id
         )
@@ -52,7 +52,8 @@ defmodule Oneiroi.Janus.EncounterTurnTest do
     Scope.platform(fn ->
       Repo.delete_all(
         from(j in Oban.Job,
-          where: j.worker == "Oneiroi.Janus.EncounterWorker" and j.args["resident_id"] == ^id
+          where:
+            j.worker == "Oneiroi.Janus.Rites.EncounterWorker" and j.args["resident_id"] == ^id
         )
       )
     end)

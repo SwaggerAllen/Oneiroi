@@ -7,9 +7,9 @@ defmodule Oneiroi.WakeNotes.Fixtures do
   names a tool must appear in at least one of them.
   """
 
-  alias Oneiroi.Brain.Checkin
-  alias Oneiroi.Brain.PluginConsent
-  alias Oneiroi.Brain.Triage
+  alias Oneiroi.Brain.Plugins.PluginConsent
+  alias Oneiroi.Brain.Tools.Triage
+  alias Oneiroi.Brain.Turn.Checkin
   alias Oneiroi.Janus.Events
   alias Oneiroi.Janus.Steps
   alias Oneiroi.Kvasir.Attestation
@@ -21,15 +21,16 @@ defmodule Oneiroi.WakeNotes.Fixtures do
   alias Oneiroi.Seshat.Household.Replies
   alias Oneiroi.Seshat.Household.Threads
   alias Oneiroi.Seshat.HouseholdSheet
+  alias Oneiroi.Seshat.Household.Threads
   alias Oneiroi.Seshat.Sources.Digests
   alias Oneiroi.Seshat.Turns.HouseholdRounds
   alias Oneiroi.Seshat.Turns.Mentions
   alias Oneiroi.Seshat.Turns.Wakes
   alias Oneiroi.Seshat.Workspace.Core
-  alias Oneiroi.Sunna.LateAnswers
-  alias Oneiroi.Sunna.WaitingAnswers
-  alias Oneiroi.Sunna.WakeRoutes
-  alias Oneiroi.Sunna.WorkLoop
+  alias Oneiroi.Sunna.Questions.LateAnswers
+  alias Oneiroi.Sunna.Wakes.Routes
+  alias Oneiroi.Sunna.Work.Loop
+  alias Oneiroi.Sunna.Work.WaitingAnswers
 
   @at ~U[2026-12-24 12:00:00Z]
   @later ~U[2026-12-24 14:00:00Z]
@@ -130,7 +131,7 @@ defmodule Oneiroi.WakeNotes.Fixtures do
   def render("lib/oneiroi/seshat/household/threads.ex", _ctx),
     do: [Threads.witness_wrote("reply #2 in", "threads/mine")]
 
-  def render("lib/oneiroi/brain/checkin.ex", _ctx) do
+  def render("lib/oneiroi/brain/turn/checkin.ex", _ctx) do
     [
       Checkin.letters_words([%{number: 4, from_name: "Lily"}]),
       Checkin.settled(%{status: "answered", number: 2, path: "feeds/digests/2.md", items: 3}),
@@ -151,7 +152,7 @@ defmodule Oneiroi.WakeNotes.Fixtures do
     [CitationMigration.asking(plan)]
   end
 
-  def render("lib/oneiroi/sunna/waiting_answers.ex", _ctx) do
+  def render("lib/oneiroi/sunna/work/waiting_answers.ex", _ctx) do
     one = %{
       answer: %{"kind" => "research", "number" => 3, "path" => "answers/3.md"},
       number: 57,
@@ -162,36 +163,36 @@ defmodule Oneiroi.WakeNotes.Fixtures do
     [WaitingAnswers.words([one], "Etc/UTC"), WaitingAnswers.words([one, two], "Etc/UTC")]
   end
 
-  def render("lib/oneiroi/sunna/late_answers.ex", _ctx) do
+  def render("lib/oneiroi/sunna/questions/late_answers.ex", _ctx) do
     [
       LateAnswers.read_words(%{answer: %{"path" => "answers/3.md"}, number: 57}),
       LateAnswers.read_words(%{answer: %{}, number: 58})
     ]
   end
 
-  def render("lib/oneiroi/sunna/work_loop.ex", _ctx),
-    do: [WorkLoop.cut_words("work-key", @at, @later)]
+  def render("lib/oneiroi/sunna/work/loop.ex", _ctx),
+    do: [Loop.cut_words("work-key", @at, @later)]
 
-  def render("lib/oneiroi/sunna/wake_routes.ex", _ctx) do
+  def render("lib/oneiroi/sunna/wakes/routes.ex", _ctx) do
     letter = %{number: 9, from_name: "Work · #27", link: %{}, from_session: "work-key"}
 
     [
-      WakeRoutes.advice(
+      Routes.advice(
         %{kind: :kumbukumbu_letter_run_ended, remedy: "its run has ended"},
         9
       ),
-      WakeRoutes.advice(%{}, 9),
-      WakeRoutes.reply_line(%{letter: letter})
+      Routes.advice(%{}, 9),
+      Routes.reply_line(%{letter: letter})
     ]
   end
 
   def render("lib/oneiroi_web/controllers/agreement_controller.ex", _ctx),
     do: [OneiroiWeb.AgreementController.proposed_words(2)]
 
-  def render("lib/oneiroi/brain/plugin_consent.ex", _ctx),
+  def render("lib/oneiroi/brain/plugins/plugin_consent.ex", _ctx),
     do: [PluginConsent.proposed_words("install", "Pins", "pins", 3, "for the moments I keep")]
 
-  def render("lib/oneiroi/brain/triage.ex", _ctx), do: [Triage.tools_line()]
+  def render("lib/oneiroi/brain/tools/triage.ex", _ctx), do: [Triage.tools_line()]
 
   def render("lib/oneiroi/kvasir/door.ex", _ctx) do
     fields =

@@ -7,7 +7,7 @@ defmodule Oneiroi.Sunna.Queue do
   project), the backlog's batches and arrangement, and the queue's
   switch. Each task is its own stream and aggregate
   (`Oneiroi.Sunna.QueueTask`, `task-<household_id>-<number>`); what waits
-  on a task's completion is released by `Oneiroi.Sunna.QueueRelease`.
+  on a task's completion is released by `Oneiroi.Sunna.Queue.Release`.
 
   A task is opened in two steps (`Oneiroi.Sunna.Queues.open_task/3`):
   this aggregate checks it whole and gives it its number
@@ -21,12 +21,34 @@ defmodule Oneiroi.Sunna.Queue do
   here are copied to their own streams once (`RestreamQueue`,
   `QueueRestreamed`, sunna#126).
   """
+  use Boundary,
+    deps: [
+      Oneiroi.Sunna,
+      Oneiroi.Gaia,
+      Oneiroi.Sunna.Backlog
+    ],
+    exports: [
+      Actions,
+      BatchSort,
+      Graph,
+      Records,
+      Restream,
+      Space,
+      State,
+      Task.Acts,
+      Task.Listening,
+      Task.Marks,
+      Task.Questions,
+      Task.Rests,
+      Task.Session,
+      Templates
+    ]
 
   import Kernel, except: [apply: 2]
 
   alias Oneiroi.Sunna.Assignee
-  alias Oneiroi.Sunna.BatchOrder
-  alias Oneiroi.Sunna.BoardDecisions
+  alias Oneiroi.Sunna.Backlog.BatchOrder
+  alias Oneiroi.Sunna.Backlog.BoardDecisions
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.QueueCommands, as: C

@@ -12,10 +12,10 @@ defmodule OneiroiWeb.QueueRoutesTest do
   import OpenApiSpex.TestAssertions
 
   alias Oneiroi.Actor
-  alias Oneiroi.Brain.MergeWatchWorker
+  alias Oneiroi.Brain.Queue.MergeWatchWorker
   alias Oneiroi.Fixtures
   alias Oneiroi.Fixtures.LegacyDocToPr
-  alias Oneiroi.Sunna.WorkLoop
+  alias Oneiroi.Sunna.Work.Loop
 
   setup do
     account = Fixtures.account!()
@@ -136,7 +136,7 @@ defmodule OneiroiWeb.QueueRoutesTest do
   # refused for want of a pin; the context now says what the screen
   # shows, and that is what an approval names (sunna#110).
   test "the document context names the revision the screen shows", ctx do
-    alias Oneiroi.Brain.Pulls.Fake, as: Pulls
+    alias Oneiroi.Brain.Queue.Pulls.Fake, as: Pulls
 
     Pulls.put(132, %{"number" => 132, "head" => %{"sha" => "feedface0123"}}, [])
     on_exit(fn -> Pulls.clear() end)
@@ -177,7 +177,7 @@ defmodule OneiroiWeb.QueueRoutesTest do
   # done when the PR merged at the revision approved.
   test "a pull request's review is its merge: approved, it waits, and the merge settles it",
        ctx do
-    alias Oneiroi.Brain.Pulls.Fake, as: Pulls
+    alias Oneiroi.Brain.Queue.Pulls.Fake, as: Pulls
 
     conn = ctx.conn
     h = ctx.account.id
@@ -791,7 +791,7 @@ defmodule OneiroiWeb.QueueRoutesTest do
   # is recorded; the PR is attached from the activity; and attached to a
   # review approved and waiting, a merged PR settles it at once.
   test "a merge's review is of a pull request: refused without one, attached, settled", ctx do
-    alias Oneiroi.Brain.Pulls.Fake, as: Pulls
+    alias Oneiroi.Brain.Queue.Pulls.Fake, as: Pulls
 
     h = ctx.account.id
     Pulls.put(77, %{"number" => 77, "head" => %{"sha" => "aaaa1111bbbb"}}, [])
@@ -1061,7 +1061,7 @@ defmodule OneiroiWeb.QueueRoutesTest do
     other |> post(queue <> "/resume", %{note: "saved", revision: current}) |> json_response(200)
     assert %{"paused" => false} = ctx.conn |> get(queue) |> json_response(200)
     act = "#{b}.1"
-    assert {:started, ^act} = WorkLoop.check(resident)
+    assert {:started, ^act} = Loop.check(resident)
   end
 
   test "closing a batch releases the same docs holders on the task page and scheduler", ctx do
@@ -1096,15 +1096,15 @@ defmodule OneiroiWeb.QueueRoutesTest do
     holders = Enum.map(held, &"#{&1}.1")
     arrange.(true)
     assert %{"slot_wait" => %{"holders" => ^holders, "count" => 4}} = step.(waiting)
-    assert is_nil(WorkLoop.task_card(resident, waiting))
+    assert is_nil(Loop.task_card(resident, waiting))
     arrange.(false)
     assert %{"slot_wait" => nil} = step.(waiting)
     act = "#{waiting}.1"
-    assert %{act: ^act} = WorkLoop.task_card(resident, waiting)
+    assert %{act: ^act} = Loop.task_card(resident, waiting)
     assert Enum.all?(held, fn n -> step.(n)["handed_off"] end)
     arrange.(true)
     assert %{"slot_wait" => %{"holders" => ^holders}} = step.(waiting)
-    assert is_nil(WorkLoop.task_card(resident, waiting))
+    assert is_nil(Loop.task_card(resident, waiting))
   end
 
   defp rehearsal_tasks(ctx, type, assignee, count) do

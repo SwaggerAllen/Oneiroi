@@ -27,7 +27,7 @@ defmodule Oneiroi.Ref.Kinds do
 
   Whether a taggable row exists is asked of its owner: memory's own
   rows by memory, the rest through the records port
-  (`Oneiroi.Kumbukumbu.Records`), since the owners read memory and not
+  (`Oneiroi.Kumbukumbu.Memory.Records`), since the owners read memory and not
   the other way round. A leaf, like `Oneiroi.Ref`.
   """
 

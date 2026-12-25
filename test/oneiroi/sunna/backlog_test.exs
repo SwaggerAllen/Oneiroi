@@ -12,16 +12,16 @@ defmodule Oneiroi.Sunna.BacklogTest do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.Clock.Fake, as: FakeClock
-  alias Oneiroi.Brain.HouseQueue
   alias Oneiroi.Brain.NeedsYou.Queue, as: QueueBell
+  alias Oneiroi.Brain.Queue.HouseQueue
   alias Oneiroi.Fixtures
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.BatchMigration
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.QuestionWorker
-  alias Oneiroi.Sunna.QueueState
-  alias Oneiroi.Sunna.WorkLoop
+  alias Oneiroi.Sunna.Queue.State
+  alias Oneiroi.Sunna.Work.Loop
   alias Oneiroi.Sunna.WorkRouter
 
   setup do
@@ -90,10 +90,10 @@ defmodule Oneiroi.Sunna.BacklogTest do
     assert {:error, %{kind: :sunna_queue_invalid}} =
              Sunna.queue_resume(ctx.h, "stale request", ctx.andrew, before)
 
-    refute QueueState.running?(ctx.h)
+    refute State.running?(ctx.h)
 
     assert :ok = Sunna.queue_resume(ctx.h, "using the saved order", ctx.andrew, current)
-    assert QueueState.running?(ctx.h)
+    assert State.running?(ctx.h)
   end
 
   test "a witness makes numbered batches and arranges the backlog; she cannot", ctx do
@@ -151,12 +151,12 @@ defmodule Oneiroi.Sunna.BacklogTest do
       )
 
     act = "#{c}.1"
-    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    assert {:started, ^act} = Loop.check(ctx.id)
     :ok = Sunna.queue_finish(ctx.h, c, act, %{note: "drafted"}, ctx.me)
     end_run(ctx)
 
     act = "#{b}.1"
-    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    assert {:started, ^act} = Loop.check(ctx.id)
     :ok = Sunna.queue_finish(ctx.h, b, act, %{note: "drafted"}, ctx.me)
     end_run(ctx)
 
@@ -172,7 +172,7 @@ defmodule Oneiroi.Sunna.BacklogTest do
 
     assert Enum.all?(finished, &(&1.kind == "task" and &1.batch == 1))
     act = "#{a}.1"
-    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    assert {:started, ^act} = Loop.check(ctx.id)
   end
 
   test "resuming after closing a lower batch starts none of its ready steps", ctx do
@@ -192,7 +192,7 @@ defmodule Oneiroi.Sunna.BacklogTest do
     :ok = Sunna.queue_arrange(ctx.h, entries.(false), ctx.andrew)
     :ok = Sunna.queue_resume(ctx.h, "resume checks", ctx.andrew)
 
-    assert {:rested, reason} = WorkLoop.check(ctx.id)
+    assert {:rested, reason} = Loop.check(ctx.id)
     assert reason =~ "its backlog entry is closed"
 
     assert %{entries: [%{number: ^top}, %{number: ^batch, open: false}]} =
@@ -215,7 +215,7 @@ defmodule Oneiroi.Sunna.BacklogTest do
 
     # The rest names the step held back and why (sunna#94).
     assert {:rested, "running, holding: #{b}.1 is ready but its backlog entry is closed"} ==
-             WorkLoop.check(ctx.id)
+             Loop.check(ctx.id)
 
     :ok =
       Sunna.queue_arrange(
@@ -225,7 +225,7 @@ defmodule Oneiroi.Sunna.BacklogTest do
       )
 
     act = "#{b}.1"
-    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    assert {:started, ^act} = Loop.check(ctx.id)
   end
 
   defp action(ctx, name, args, actor) do
@@ -339,7 +339,7 @@ defmodule Oneiroi.Sunna.BacklogTest do
              QueueBell.entries(c.id)
 
     assert subject =~ "Cost"
-    assert {:rested, _} = WorkLoop.check(c.id)
+    assert {:rested, _} = Loop.check(c.id)
     assert {:error, %{site: :sunna_questionable}} = Sunna.queue_take(c.h, n, a, c.me)
     assert {:error, %{site: :sunna_questionable}} = Sunna.queue_skip(c.h, n, a, "skip", c.me)
 
@@ -393,9 +393,9 @@ defmodule Oneiroi.Sunna.BacklogTest do
     assert {:error, %{site: :sunna_questionable}} =
              Sunna.queue_finish(c.h, n, a, %{note: "done"}, c.me)
 
-    assert {:rested, _} = WorkLoop.check(c.id)
+    assert {:rested, _} = Loop.check(c.id)
     ok(c, "mark_answer", task: n, answer: "proceed", note: "yes")
-    assert {:started, ^a} = WorkLoop.check(c.id)
+    assert {:started, ^a} = Loop.check(c.id)
     assert :ok = Sunna.queue_finish(c.h, n, a, %{note: "done"}, c.me)
     assert Sunna.queue_task(c.h, n).task.status == "complete"
   end
@@ -800,18 +800,18 @@ defmodule Oneiroi.Sunna.BacklogTest do
     n = rule(c, "label = bug")
     lower = rule(c, "label = bug")
     ok(c, "batch_close", batch: n)
-    assert {:rested, _} = WorkLoop.check(c.id)
+    assert {:rested, _} = Loop.check(c.id)
     assert length(ok(c, "batch", batch: n).tasks) == 2
     assert ok(c, "batch", batch: lower).tasks == []
     ok(c, "mark", task: a, question: "Why?")
     ok(c, "batch_open", batch: n)
     act = "#{b}.1"
-    assert {:started, ^act} = WorkLoop.check(c.id)
+    assert {:started, ^act} = Loop.check(c.id)
     assert :ok = Sunna.queue_finish(c.h, b, act, %{note: "done"}, c.me)
     end_run(c)
     ok(c, "mark_answer", task: a, answer: "proceed", note: "yes")
     act = "#{a}.1"
-    assert {:started, ^act} = WorkLoop.check(c.id)
+    assert {:started, ^act} = Loop.check(c.id)
   end
 
   test "48: a deleted hand batch releases members in place and rules claim matches immediately",

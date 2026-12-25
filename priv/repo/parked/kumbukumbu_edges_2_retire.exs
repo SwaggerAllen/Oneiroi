@@ -1,7 +1,7 @@
 # PARKED (kumbukumbu#129): not a migration yet, and never run from here.
 # The clean-up after the edges' rebuild is swapped in. Move it into
 # priv/repo/migrations under a fresh timestamp, in the same change that
-# removes `Oneiroi.Kumbukumbu.Projectors.Edges` and its lock entry, and
+# removes `Oneiroi.Kumbukumbu.Edges.Projectors.Edges` and its lock entry, and
 # only once `KUMBUKUMBU_EDGES_REBUILD=swapped` has held in production:
 # until then generation 2 is the way back (`on`), and dropping it here
 # would leave the live projection writing into tables that are gone.

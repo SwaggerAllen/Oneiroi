@@ -21,10 +21,10 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Sunna
-  alias Oneiroi.Sunna.Bindings
-  alias Oneiroi.Sunna.CoderReactions
-  alias Oneiroi.Sunna.Coders
-  alias Oneiroi.Sunna.QuestionRoutes
+  alias Oneiroi.Sunna.Coder.Bindings
+  alias Oneiroi.Sunna.Coder.Coders
+  alias Oneiroi.Sunna.Coder.Reactions
+  alias Oneiroi.Sunna.Questions.Routes
   alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.Queues
   alias Oneiroi.Truss
@@ -243,7 +243,7 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
              )
 
     assert :ok =
-             CoderReactions.handle(
+             Reactions.handle(
                %TurnClosed{
                  actor: Actor.platform(),
                  at: Clock.now(),
@@ -701,7 +701,7 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
         )
 
       :ok = Queues.answer_question(ctx.h, n, q, "Keep it.", ctx.andrew)
-      assert {:ok, :letter} = QuestionRoutes.answered(ctx.h, n, q)
+      assert {:ok, :letter} = Routes.answered(ctx.h, n, q)
 
       # Addressed by the binding's key, never by the shared title (the
       # inbox reading by key is memory's, kumbukumbu#169).

@@ -22,9 +22,9 @@ defmodule OneiroiWeb.DelegatedSessionsMCPTest do
   alias Oneiroi.Scope
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Commands
-  alias Oneiroi.Sunna.WorkLoop
+  alias Oneiroi.Sunna.Work.Loop
+  alias Oneiroi.Sunna.Work.Title
   alias Oneiroi.Sunna.WorkRouter
-  alias Oneiroi.Sunna.WorkTitle
 
   @opus "anthropic/claude-opus-4.5"
 
@@ -140,7 +140,7 @@ defmodule OneiroiWeb.DelegatedSessionsMCPTest do
     post(as(ctx.runner), base(ctx) <> "/runner/heartbeat", %{backend: "claude-code"})
     |> json_response(200)
 
-    assert {:started, _} = WorkLoop.check(ctx.id)
+    assert {:started, _} = Loop.check(ctx.id)
     assert %{key: key} = Enum.find(Sunna.work_runs(ctx.id), &(&1.task == n))
 
     # The run's turn in its work session, as its wake submits it.
@@ -250,7 +250,7 @@ defmodule OneiroiWeb.DelegatedSessionsMCPTest do
     {:ok, key} =
       Kumbukumbu.open_session(ctx.id, "work", "brain", [ctx.account.id], Actor.platform(),
         label: "##{task} a task · #{act}",
-        work: WorkTitle.session_work(%{task: task, act: act, household: ctx.h})
+        work: Title.session_work(%{task: task, act: act, household: ctx.h})
       )
 
     {:ok, [_]} =

@@ -202,14 +202,14 @@ The citation edges (`seshat_reference`) and records as citers (`seshat_record_re
   - *Through changes, when editable citation sources enter common retrieval.* Re-extract changed words. Unchanged occurrences and recorded rewrites keep their original binding and eligibility (seshat#149). Removing an occurrence ends its eligibility at the edit. An attached occurrence remains part of the library under seshat#148 and is ineligible for automatic following (kumbukumbu#180).
   - *After the write.* Eligibility grants no access. Every context build checks its own read doors (kumbukumbu#180).
 
-  Built in PR #342 by `Oneiroi.Kumbukumbu.BookmarkCitations` through the citation identity port, tested in `test/oneiroi/kumbukumbu/bookmark_citations_test.exs` and `test/oneiroi/kumbukumbu/traversal_store_test.exs`.
+  Built in PR #342 by `Oneiroi.Kumbukumbu.Edges.BookmarkCitations` through the citation identity port, tested in `test/oneiroi/kumbukumbu/bookmark_citations_test.exs` and `test/oneiroi/kumbukumbu/traversal_store_test.exs`.
 
 - **seshat#174 An author can suspend or restore an authored citation without editing the record.**
   - *Scope and authority.* The resident may revoke and restore bound or score-contributing occurrences in her own bookmarks, including local-target occurrences unbound for following. As more sources enter common retrieval, the same authority applies to the resident’s own records and her witness may act only in documents he wrote. A revocation names the source, either one eligible occurrence or all eligible occurrences of one target, and a note. Repeated spellings have separate occurrences. The source contributes to the target’s citation score while any scored occurrence of that target remains active.
   - *History and effect.* Revocation and restoration append events and preserve the source words and both acts in its history. From the next build a revoked occurrence is ineligible to follow and its contribution is absent from the citation score (kumbukumbu#53, kumbukumbu#180). Restoring it resumes its prior eligibility and scoring. Restoration never binds an unbound occurrence. A source does not score a citation to itself. The source read shows the revocation beside the citation with its date and note.
   - *Corrections.* A source's edit can remove an occurrence under seshat#173. For immutable words, including a bookmark's line and summary, revocation is the off switch. A correction appended beside a record leaves the original occurrence in force until revoked.
 
-  Built in PR #342 by `Oneiroi.Kumbukumbu.BookmarkCitations` and the bookmark fold, tested in `test/oneiroi/kumbukumbu/bookmark_citations_test.exs`.
+  Built in PR #342 by `Oneiroi.Kumbukumbu.Edges.BookmarkCitations` and the bookmark fold, tested in `test/oneiroi/kumbukumbu/bookmark_citations_test.exs`.
 
 - **seshat#175 Noun documents and their observations are citation targets, and a merged, split, retired or migrated noun's citations keep resolving.** (It bears on seshat#14.)
   - *Citeable.* The citeable set gains a noun document and an observation of one (kumbukumbu#203, #205), in the one grammar (apsu#63), written `<slug>:noun/<id>` and `<slug>:observation/<id>`. An alias match also opens by `<slug>:alias/<id>` under the same projection.

@@ -9,7 +9,7 @@ defmodule Oneiroi.Brain.FixtureRunTest do
   alias Oneiroi.AgathosDaimon.Commands
   alias Oneiroi.AgathosDaimon.Events
   alias Oneiroi.AgathosDaimon.Resident
-  alias Oneiroi.Brain.FixtureRun
+  alias Oneiroi.Brain.Turn.FixtureRun
   alias Oneiroi.Eunomia.Judge
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu

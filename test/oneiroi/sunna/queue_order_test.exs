@@ -17,7 +17,7 @@ defmodule Oneiroi.Sunna.QueueOrderTest do
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.WorkLoop
+  alias Oneiroi.Sunna.Work.Loop
 
   # ---- the keys, pure ----
 
@@ -176,7 +176,7 @@ defmodule Oneiroi.Sunna.QueueOrderTest do
 
       # The line takes the first, and the tool's list says the same.
       first = "#{small}.1"
-      assert {:started, ^first} = WorkLoop.check(ctx.id)
+      assert {:started, ^first} = Loop.check(ctx.id)
       clear_jobs()
     end
 
@@ -191,7 +191,7 @@ defmodule Oneiroi.Sunna.QueueOrderTest do
       assert [%{act: act, explanation: words}] = Enum.filter(w.later, &(&1.view == "ready"))
       assert act == "#{b}.1"
       assert words == "waits on task ##{a}"
-      assert {:rested, _} = WorkLoop.check(ctx.id)
+      assert {:rested, _} = Loop.check(ctx.id)
 
       # The wait governs what is offered, never a move (sunna#144).
       :ok = Sunna.queue_take(ctx.h, b, "#{b}.1", ctx.me)
@@ -204,7 +204,7 @@ defmodule Oneiroi.Sunna.QueueOrderTest do
       :ok = Sunna.queue_finish(ctx.h, a, "#{a}.1", %{}, ctx.andrew)
       second = "#{b}.2"
       assert [^second] = ready(ctx)
-      assert {:started, ^second} = WorkLoop.check(ctx.id)
+      assert {:started, ^second} = Loop.check(ctx.id)
       clear_jobs()
     end
 
@@ -221,7 +221,7 @@ defmodule Oneiroi.Sunna.QueueOrderTest do
       assert [%{view: "active", explanation: "backlog #1 · layer 1"}] = w.ready
       assert [%{view: "blocked"}] = w.later
       first = "#{b}.1"
-      assert {:started, ^first} = WorkLoop.check(ctx.id)
+      assert {:started, ^first} = Loop.check(ctx.id)
       clear_jobs()
     end
 
@@ -243,7 +243,7 @@ defmodule Oneiroi.Sunna.QueueOrderTest do
       assert [%{act: act, explanation: "not scheduled — its backlog entry is closed"}] =
                w.not_scheduled
 
-      assert {:rested, _} = WorkLoop.check(ctx.id)
+      assert {:rested, _} = Loop.check(ctx.id)
 
       # A person still takes it (sunna#80's moves), and taken it drains
       # after the open entries.
@@ -252,7 +252,7 @@ defmodule Oneiroi.Sunna.QueueOrderTest do
       assert [%{act: ^act, explanation: "backlog #2 (closed, finishing what is taken) · layer 1"}] =
                QueueReads.waiting_on(ctx.h, ctx.her).ready
 
-      assert {:started, ^act} = WorkLoop.check(ctx.id)
+      assert {:started, ^act} = Loop.check(ctx.id)
       clear_jobs()
     end
 

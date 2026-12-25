@@ -10,16 +10,16 @@ defmodule Oneiroi.Brain.Turn.Capture do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.Bookmarks.Bookmarks
   alias Oneiroi.Brain.Error
-  alias Oneiroi.Brain.History
+  alias Oneiroi.Brain.Live
   alias Oneiroi.Brain.SafeWord
-  alias Oneiroi.Brain.Surface
-  alias Oneiroi.Brain.SurfaceKind
-  alias Oneiroi.Brain.Tools.Bookmarks
+  alias Oneiroi.Brain.Tools.Surface
+  alias Oneiroi.Brain.Tools.SurfaceKind
+  alias Oneiroi.Brain.Tools.Uses
   alias Oneiroi.Brain.Turn.CallRecords
-  alias Oneiroi.Brain.Turn.Live
+  alias Oneiroi.Brain.Turn.History
   alias Oneiroi.Brain.Turn.Presentations
-  alias Oneiroi.Brain.Uses
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
   alias Oneiroi.Nisaba.Prompt

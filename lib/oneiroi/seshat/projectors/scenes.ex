@@ -4,13 +4,13 @@ defmodule Oneiroi.Seshat.Projectors.Scenes do
   hands each scene's range and summary to memory's derived scene facts
   in the same transaction (seshat#195, kumbukumbu#240).
   """
-  use Oneiroi.Projection, name: "seshat_scenes", derives: [Oneiroi.Kumbukumbu.SceneFacts]
+  use Oneiroi.Projection, name: "seshat_scenes", derives: [Oneiroi.Kumbukumbu.Audience.SceneFacts]
 
   import Ecto.Query, only: [from: 2]
 
   alias Ecto.Multi
   alias Oneiroi.Derived
-  alias Oneiroi.Kumbukumbu.SceneFacts
+  alias Oneiroi.Kumbukumbu.Audience.SceneFacts
   alias Oneiroi.Seshat.Events
   alias Oneiroi.Seshat.Store.Scene
   alias Oneiroi.Seshat.Store.SceneDay

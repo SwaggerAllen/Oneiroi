@@ -20,23 +20,23 @@ defmodule Oneiroi.Janus.Successions do
   alias Oneiroi.Config.Secret
   alias Oneiroi.Gaia
   alias Oneiroi.Janus.BrainPort
-  alias Oneiroi.Janus.C0
-  alias Oneiroi.Janus.Check
   alias Oneiroi.Janus.Commands
-  alias Oneiroi.Janus.Consents
   alias Oneiroi.Janus.Dispatch
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Events
-  alias Oneiroi.Janus.Judges
-  alias Oneiroi.Janus.Promotion
-  alias Oneiroi.Janus.Readiness
+  alias Oneiroi.Janus.Preparation.C0
+  alias Oneiroi.Janus.Preparation.Check
+  alias Oneiroi.Janus.Preparation.Promotion
+  alias Oneiroi.Janus.Preparation.Readiness
   alias Oneiroi.Janus.Rites
+  alias Oneiroi.Janus.Rites.Consents
+  alias Oneiroi.Janus.Screening.Judges
+  alias Oneiroi.Janus.Screening.ToolUse
+  alias Oneiroi.Janus.Screening.Units
   alias Oneiroi.Janus.Steps
   alias Oneiroi.Janus.Steps.Next
   alias Oneiroi.Janus.Store
   alias Oneiroi.Janus.Succession
-  alias Oneiroi.Janus.ToolUse
-  alias Oneiroi.Janus.Units
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
   alias Oneiroi.Scope

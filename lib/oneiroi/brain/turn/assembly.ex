@@ -6,23 +6,23 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   (kumbukumbu#81).
   """
 
-  import Oneiroi.Brain.Plugin, only: [section: 3, section: 4, trial_reads: 1]
+  import Oneiroi.Brain.Plugins.Plugin, only: [section: 3, section: 4, trial_reads: 1]
   require Logger
 
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.ContextCitations
-  alias Oneiroi.Brain.History
-  alias Oneiroi.Brain.Pieces
-  alias Oneiroi.Brain.Plugin
+  alias Oneiroi.Brain.Bookmarks.ContextCitations
   alias Oneiroi.Brain.Plugins
-  alias Oneiroi.Brain.ReachContext
-  alias Oneiroi.Brain.Recall
-  alias Oneiroi.Brain.SurfaceKind
-  alias Oneiroi.Brain.Uses
+  alias Oneiroi.Brain.Plugins.Pieces
+  alias Oneiroi.Brain.Plugins.Plugin
+  alias Oneiroi.Brain.Plugins.Recall
+  alias Oneiroi.Brain.Tools.ReachContext
+  alias Oneiroi.Brain.Tools.SurfaceKind
+  alias Oneiroi.Brain.Tools.Uses
+  alias Oneiroi.Brain.Turn.History
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.CommonRecall
+  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
   alias Oneiroi.Nisaba.Prompt
   alias Oneiroi.Seshat
 

@@ -10,7 +10,7 @@ defmodule Oneiroi.Seshat.RecordTargets do
 
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.CommonRecall
+  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
   alias Oneiroi.Ref
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Citations

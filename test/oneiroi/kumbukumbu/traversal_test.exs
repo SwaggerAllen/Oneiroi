@@ -9,7 +9,8 @@ defmodule Oneiroi.Kumbukumbu.TraversalTest do
   use ExUnit.Case, async: true
 
   alias Oneiroi.Kumbukumbu.Audience
-  alias Oneiroi.Kumbukumbu.Ranking
+  alias Oneiroi.Kumbukumbu.Readback
+  alias Oneiroi.Kumbukumbu.Retrieval.Ranking
   alias Oneiroi.Kumbukumbu.Traversal
   alias Oneiroi.Kumbukumbu.Traversal.{Engine, Expression, View}
 
@@ -449,7 +450,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalTest do
 
       assert Enum.map(decision.withheld, & &1.id) == [b(2)]
 
-      v = Traversal.Readback.project(rec, decision, 10)
+      v = Readback.project(rec, decision, 10)
       assert Enum.map(v.hops, &cits(&1.items)) == [[], []]
       assert v.notices == ["withheld_by_policy (decision #{decision.id})"]
       refute inspect(v) =~ "bookmark/2"

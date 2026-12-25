@@ -2,8 +2,12 @@ defmodule Oneiroi.Seshat.NounsTest do
   use Oneiroi.DataCase, async: true
   alias Oneiroi.{Actor, Fixtures, Kumbukumbu, Seshat, SimaQian}
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.{Delivery, LabelPropagation, Recall, Tools, Uses}
+  alias Oneiroi.Brain.Bookmarks.LabelPropagation
   alias Oneiroi.Brain.Plugins.Index
+  alias Oneiroi.Brain.Plugins.Recall
+  alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.Tools.Delivery
+  alias Oneiroi.Brain.Tools.Uses
   alias Oneiroi.Seshat.Library.NounBook
   alias Oneiroi.Seshat.Library.Nouns
   alias Oneiroi.Seshat.Library.NounView
@@ -216,7 +220,7 @@ defmodule Oneiroi.Seshat.NounsTest do
     assert Tools.run("noun_search", ~s({"q":"M."}), turn(c)) =~ a
     f = file(c, "wrong_match", a)
     assert List.last(view(c, n).history)["state"] == "active"
-    result = Tools.Nouns.call("noun_search", %{"q" => "M."}, turn(c))
+    result = Oneiroi.Brain.Bookmarks.Nouns.call("noun_search", %{"q" => "M."}, turn(c))
     refute Delivery.text(result) =~ "M."
     uses = Delivery.facts(result, "noun_search")
     assert :ok = Kumbukumbu.record_retrieval(c.id, c.key, "common", uses, c.actor)
