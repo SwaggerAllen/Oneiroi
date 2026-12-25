@@ -53,7 +53,7 @@ defmodule Oneiroi.Seshat.PinnedLineagesCostTest do
   end
 
   defp head(id) do
-    {:ok, [%{sha: sha} | _]} = SimaQian.repository_log(id, nil, 1)
+    {:ok, [%{sha: sha} | _]} = SimaQian.repo_log({:resident, id}, nil, 1)
     sha
   end
 

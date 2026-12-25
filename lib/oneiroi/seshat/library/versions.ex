@@ -4,7 +4,7 @@ defmodule Oneiroi.Seshat.Library.Versions do
   #54, design/ui-server-work.md S4).
 
   The words of a version are the repository's: the commits that changed
-  the path (`Oneiroi.SimaQian.repository_history/3`) and the file on
+  the path (`Oneiroi.SimaQian.repo_history/3`) and the file on
   repository now. Who made each version, when and with what note is the
   library stream's (`Projectors.Versions`). The two are joined by the
   content's SHA-256, the hash every document event already carries, so
@@ -190,12 +190,16 @@ defmodule Oneiroi.Seshat.Library.Versions do
   # it left there; a commit that removed the path holds no version.
   defp commits(resident_id, path) do
     with {:ok, history} <-
-           SimaQian.repository_history(resident_id, path, Config.fetch!(:seshat, :versions_limit)) do
+           SimaQian.repo_history(
+             {:resident, resident_id},
+             path,
+             Config.fetch!(:seshat, :versions_limit)
+           ) do
       {:ok,
        history
        |> Enum.filter(& &1.blob)
        |> Enum.flat_map(fn c ->
-         case SimaQian.repository_blob(resident_id, c.blob) do
+         case SimaQian.repo_blob({:resident, resident_id}, c.blob) do
            {:ok, words} ->
              [
                %{
@@ -217,7 +221,11 @@ defmodule Oneiroi.Seshat.Library.Versions do
 
   defp from_history(resident_id, path, hash) do
     with {:ok, history} <-
-           SimaQian.repository_history(resident_id, path, Config.fetch!(:seshat, :versions_limit)) do
+           SimaQian.repo_history(
+             {:resident, resident_id},
+             path,
+             Config.fetch!(:seshat, :versions_limit)
+           ) do
       history
       |> Enum.filter(& &1.blob)
       |> Enum.uniq_by(& &1.blob)
@@ -230,7 +238,7 @@ defmodule Oneiroi.Seshat.Library.Versions do
 
   # The blob's words when they are the version's, else nothing.
   defp holding(resident_id, blob, hash) do
-    with {:ok, words} <- SimaQian.repository_blob(resident_id, blob),
+    with {:ok, words} <- SimaQian.repo_blob({:resident, resident_id}, blob),
          true <- Documents.hash(words) == hash do
       {:ok, words}
     else
@@ -257,7 +265,7 @@ defmodule Oneiroi.Seshat.Library.Versions do
   end
 
   defp read_current(resident_id, path) do
-    case SimaQian.repository_text(resident_id, path) do
+    case SimaQian.repo_text({:resident, resident_id}, path) do
       nil -> :none
       words -> {:ok, words}
     end

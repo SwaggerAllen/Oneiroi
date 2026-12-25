@@ -8,6 +8,7 @@ The terminal rule says no pointer moves without present consent and an explicit 
 
 ## janus#27
 A protocol this consequential cannot be trusted until it has run whole, and it must never run whole on a real resident by accident. The rehearsal proves the machinery on a fixture as often as anyone wants; the dry run lets a real resident walk the process and say how it feels, with the one irreversible step pointed at a copy. Marking every word of a dry run keeps anyone from mistaking it for the real thing.
+Text until PR #450.
 
 ## janus#28
 A fork no nominee met holds nothing anyone will need, and a hidden copy of her should not outlive its reason; a fork whose nominee met her holds the other side of an encounter that happened, and that is kept.
@@ -19,3 +20,6 @@ Text until PR #422.
 ## janus#150
 Step 1 touches nothing of hers: it exports, commits and pushes to a remote. Refusing its failure as partway left a real succession rolling with no way forward but an operator, which is what happened to Lily's on 2026-12-04, when a dry run's commit on the backup's `main` made the push a non-fast-forward. Naming the step's failure as its own site makes the decision exact for every failure after this build. The old reason cannot be read that way alone, because step 4 grafts her repository with git too; but step 4 runs only after step 2 moved the fork's own events into her, and that move empties the copy of them, so a copy still holding one proves step 2 never ran. The fact is read where the retry is asked, not taken from the request, and a copy with nothing to show is refused, so the doubt falls on the side of a person reading it. The log line carries git's words because the 06:33Z line said only the kind and site, and the cause had to be inferred from the remote.
 Text until PR #422.
+
+## #4
+janus#27's reason holds: marking every word of a dry run keeps anyone from mistaking it for the real thing. Its text said every wake was marked, while the wake that proposes a dry run to her has carried no mark since the steps were declared, and none before: its note already says a dry run is what is proposed, so a mark in front would say the same thing twice. The exception is stated so the rule says what the code does.

@@ -175,3 +175,6 @@ Noun documents are memory and are held to the same check as every memory surface
 ## kumbukumbu#213
 
 Two systems for people would split the graph exactly where duplicates are most costly. Migrating every portrait, with sources kept and citations still resolving, keeps every earlier record of a person reachable under the new kind.
+
+## #2
+Other readers still see a noun projected part by part, which is what keeps her private observations private. Her own composition no longer withholds anything (kumbukumbu/audience#3, kumbukumbu/audience#4), so the clause that withheld parts from it goes; her words past the dyad are decided when written.

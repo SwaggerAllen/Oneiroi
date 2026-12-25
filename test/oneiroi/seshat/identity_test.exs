@@ -40,7 +40,7 @@ defmodule Oneiroi.Seshat.IdentityTest do
   defp lineage(id, path), do: Enum.find(Seshat.documents(id), &(&1.path == path)).lineage
 
   defp head(id) do
-    {:ok, [%{sha: sha} | _]} = SimaQian.repository_log(id, nil, 1)
+    {:ok, [%{sha: sha} | _]} = SimaQian.repo_log({:resident, id}, nil, 1)
     sha
   end
 

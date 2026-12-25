@@ -51,7 +51,7 @@ defmodule Oneiroi.Seshat.CitationMigrationTest do
     {:ok, andrew: andrew, wren: wren}
   end
 
-  defp words(id, path), do: SimaQian.repository_text(id, path)
+  defp words(id, path), do: SimaQian.repo_text({:resident, id}, path)
 
   test "asked once, her yes rewrites only the citation strings in one commit with its map, each keeping its binding; the unbound is reported, never rewritten (seshat#150, #149)",
        %{wren: w} do

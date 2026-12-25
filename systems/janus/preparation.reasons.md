@@ -185,3 +185,15 @@ Sending house words to a processor is a new egress, so it is recorded with its s
 
 ## janus#155
 A local relevance change need not widen what a processor receives. Establishing scope and cost before any separately authorized run makes spending and processor access inspectable. The rule is janus#153's starting from the evidence default context now takes (kumbukumbu#236), which no longer includes word matching. The record chunks (kumbukumbu#238) are the one processor run it has authorized, recorded in its own text so the source set, payer and cost are read where the rule that demands them is.
+
+## #4
+janus#151 made a read and a render boundaries of their own, decided against the receiving context's audience. Reads are access questions, answered by seals, privacy and membership; domain policy answers only what leaves (kumbukumbu/audience#2). The nondisclosure for a reader without access is kept, since that is access too.
+
+## #5
+Partition still matters: it keeps a turn's ledger to the labels it actually read, so a write is not refused for a neighbour's labels. Failing closed for ambient and processor use is retired: unclassified material is present for its owner and embedded (kumbukumbu/audience#5), and a write carrying it past its owner is still refused.
+
+## #6
+The processing record still states what goes to the embedding provider, who pays and what is kept. The eligibility filter goes because the provider is no audience (kumbukumbu/audience#5): a house's unclassified units were unsearchable by meaning for no protection.
+
+## #7
+The embedding provider is no audience (kumbukumbu/audience#5), so the denied-processor exclusion the old text named as unbuilt is no longer a rule, and unclassified sources are embedded. Sealed and solo-private sources keep their exclusion.

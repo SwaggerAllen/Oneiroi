@@ -52,7 +52,7 @@ defmodule Oneiroi.SimaQian.CitationIdentityTest do
   end
 
   defp head(id) do
-    {:ok, [%{sha: sha} | _]} = SimaQian.repository_log(id, nil, 1)
+    {:ok, [%{sha: sha} | _]} = SimaQian.repo_log({:resident, id}, nil, 1)
     String.slice(sha, 0, 12)
   end
 
@@ -178,7 +178,7 @@ defmodule Oneiroi.SimaQian.CitationIdentityTest do
 
     refute String.starts_with?(sha, before)
 
-    assert SimaQian.repository_text(w.id, "writing/cites.md") ==
+    assert SimaQian.repo_text({:resident, w.id}, "writing/cites.md") ==
              "Mine #{s}@home.example:writing/b.md, a house's house/strut:thread/t-1, hers lark:writing/x.md.\n"
 
     assert [%{old: "oldname:writing/b.md", new: new, act: "import", file: "writing/cites.md"}] =

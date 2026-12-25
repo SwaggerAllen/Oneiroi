@@ -59,8 +59,8 @@ defmodule Oneiroi.Sunna.PromoteCopyTest do
   # A revision of her file: its full sha.
   defp write!(ctx, words, path \\ @path, title \\ "The plan") do
     {:ok, _} = Seshat.write(ctx.id, path, "---\ntitle: #{title}\n---\n\n#{words}\n", ctx.wren)
-    {:ok, [%{sha: short} | _]} = SimaQian.repository_log(ctx.id, path, 1)
-    {:ok, full} = SimaQian.repository_resolve(ctx.id, short)
+    {:ok, [%{sha: short} | _]} = SimaQian.repo_log({:resident, ctx.id}, path, 1)
+    {:ok, full} = SimaQian.repo_resolve({:resident, ctx.id}, short)
     full
   end
 
@@ -152,7 +152,7 @@ defmodule Oneiroi.Sunna.PromoteCopyTest do
        ctx do
     older = write!(ctx, "Revision two.")
     promote!(ctx, older)
-    {:ok, [%{sha: house_commit} | _]} = SimaQian.household_log(ctx.h, copy(ctx), 1)
+    {:ok, [%{sha: house_commit} | _]} = SimaQian.repo_log({:household, ctx.h}, copy(ctx), 1)
     newer = write!(ctx, "Revision four.")
 
     n =

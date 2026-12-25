@@ -1,7 +1,9 @@
 defmodule Oneiroi.SubsystemTest do
   use ExUnit.Case, async: true
 
+  alias Oneiroi.Kumbukumbu.Errors
   alias Oneiroi.Subsystem
+  alias Oneiroi.Subsystem.Registry
 
   defmodule Facade do
     use Oneiroi.Subsystem, system: :sunna, slug: :facade_test
@@ -48,20 +50,41 @@ defmodule Oneiroi.SubsystemTest do
   end
 
   test "a system registry gathers each facade's entries and refuses a collision" do
-    assert Oneiroi.Subsystem.Registry.collect(Oneiroi.Sunna, [Facade], :entries) == [
+    assert Registry.collect(Oneiroi.Sunna, [Facade], :entries) == [
              {Facade, :a},
              {Facade, :b}
            ]
 
-    assert Oneiroi.Subsystem.Registry.collect(Oneiroi.Sunna, [Facade, Oneiroi.Sunna], :entries) ==
+    assert Registry.collect(Oneiroi.Sunna, [Facade, Oneiroi.Sunna], :entries) ==
              [
                {Facade, :a},
                {Facade, :b}
              ]
 
     assert_raise ArgumentError, ~r/:b from .*Facade and .*Other/, fn ->
-      Oneiroi.Subsystem.Registry.collect(Oneiroi.Sunna, [Facade, Other], :entries)
+      Registry.collect(Oneiroi.Sunna, [Facade, Other], :entries)
     end
+  end
+
+  test "a gathered registry is kept once and answers what its facades declare" do
+    for system <- [Oneiroi.Brain, Oneiroi.Sunna, Oneiroi.Kumbukumbu] do
+      gathered =
+        Registry.collect(
+          system,
+          Registry.subsystems(system),
+          :errors
+        )
+
+      entries = Enum.map(gathered, &elem(&1, 1))
+      assert Registry.registry(system, :errors) == gathered
+      assert Registry.entries(system, :errors) == entries
+      assert Registry.gathered(system, :errors) == entries
+      assert :persistent_term.get({Registry, {system, :errors}}) == entries
+    end
+
+    assert Oneiroi.Kumbukumbu.errors() ==
+             Errors.all() ++
+               Registry.gathered(Oneiroi.Kumbukumbu, :errors)
   end
 
   test "the systems' subsystem facades are found under their namespace" do

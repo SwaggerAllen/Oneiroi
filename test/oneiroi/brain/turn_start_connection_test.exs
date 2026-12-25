@@ -149,7 +149,9 @@ defmodule Oneiroi.Brain.TurnStartConnectionTest do
 
   test "the records' metadata reads a noun's and a pinned document's repository with no connection held",
        ctx do
-    {:ok, [%{commit: commit} | _]} = SimaQian.repository_history(ctx.id, "wiki/heron.md", 1)
+    {:ok, [%{commit: commit} | _]} =
+      SimaQian.repo_history({:resident, ctx.id}, "wiki/heron.md", 1)
+
     targets = ["bookmark/1", "noun/absent", "wiki/heron@" <> commit, "wiki/heron"]
     metas = CommonRecall.metadata_many(ctx.id, targets)
 

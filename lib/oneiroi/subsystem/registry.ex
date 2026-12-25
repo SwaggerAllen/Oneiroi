@@ -33,6 +33,27 @@ defmodule Oneiroi.Subsystem.Registry do
   @spec registry(module(), atom()) :: [{module(), term()}]
   def registry(system, key) when is_atom(key), do: collect(system, subsystems(system), key)
 
+  @doc """
+  A registry's entries alone, without the facades that declared them:
+  what a system's own callback (`config/0`, `children/0`) answers.
+  Walked on every call, so an entry a facade reads from a setting at run
+  time (a child switched on or off) is current.
+  """
+  @spec entries(module(), atom()) :: [term()]
+  def entries(system, key) when is_atom(key),
+    do: for({_facade, entry} <- registry(system, key), do: entry)
+
+  @doc """
+  A registry's entries as `entries/2` gives them, gathered once and kept
+  in `:persistent_term`: for a registry read on a hot path whose entries
+  are fixed once the application is compiled (`errors/0`, read on every
+  error built). A registry whose entries read a setting at run time takes
+  `entries/2` instead, since a kept answer would not see it change.
+  """
+  @spec gathered(module(), atom()) :: [term()]
+  def gathered(system, key) when is_atom(key),
+    do: cached({system, key}, fn -> entries(system, key) end)
+
   @doc false
   # The registry over a given facade list: `registry/2`'s body, apart
   # so a test can hand it facades the application spec does not list.
@@ -57,6 +78,28 @@ defmodule Oneiroi.Subsystem.Registry do
                 Enum.map_join(facades, " and ", &inspect/1)
     end
   end
+
+  # `gathered/2`'s store. The set of modules is fixed once
+  # the application is compiled; while the compiler is still running it
+  # is not (a module may not be compiled yet, the spec may be the last
+  # build's), so a read from inside the compiler is answered and never
+  # kept, and nor is one made before the application's spec is loaded.
+  defp cached(key, gather) do
+    key = {__MODULE__, key}
+
+    case :persistent_term.get(key, :unset) do
+      :unset ->
+        found = gather.()
+        if settled?(), do: :persistent_term.put(key, found)
+        found
+
+      found ->
+        found
+    end
+  end
+
+  defp settled?,
+    do: not Code.can_await_module_compilation?() and Application.spec(:oneiroi, :modules) != nil
 
   # The application's compiled modules, from its spec: loaded first, since
   # a mix task may ask before the application has been.

@@ -11,12 +11,11 @@ defmodule Oneiroi.Brain.Tools.SurfaceRecordWorker do
   alias Oneiroi.SimaQian
 
   def run(%{"resident_id" => id, "path" => path, "record" => record, "actor" => actor}) do
-    case SimaQian.repository_put(
-           id,
-           path,
-           Jason.encode_to_iodata!(record),
+    case SimaQian.repo_write(
+           {:resident, id},
+           [{:put, path, Jason.encode_to_iodata!(record), :any}],
            "Record surface change",
-           Actor.from_map(actor)
+           SimaQian.repo_author(Actor.from_map(actor))
          ) do
       {:ok, _} -> :ok
       {:error, _} = error -> error

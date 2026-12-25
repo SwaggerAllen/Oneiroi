@@ -41,7 +41,7 @@ defmodule Oneiroi.Seshat.RenderedGoldenTest do
     {:ok, id: resident.id, him: him, her: her}
   end
 
-  defp text(id, path), do: SimaQian.repository_text(id, path)
+  defp text(id, path), do: SimaQian.repo_text({:resident, id}, path)
 
   test "the journal, scenes, digest and book history files are the recorded ones", ctx do
     id = ctx.id
