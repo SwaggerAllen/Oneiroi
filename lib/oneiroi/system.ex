@@ -29,6 +29,7 @@ defmodule Oneiroi.System do
   # Lexical only: resolved inside the quote, so the generated `events/0`
   # calls the codec at runtime and this macro module stays a leaf.
   alias Oneiroi.Event.Codec
+  alias Oneiroi.Subsystem.Registry
 
   defmacro __using__(opts) do
     quote do
@@ -41,6 +42,11 @@ defmodule Oneiroi.System do
       def events, do: Codec.declared(Module.concat(__MODULE__, "Events"))
 
       defoverridable events: 0
+
+      @doc false
+      # The system's subsystem facades (apsu#93), read off the modules
+      # under its namespace like `events/0`, never listed.
+      def __oneiroi_subsystems__, do: Registry.subsystems(__MODULE__)
     end
   end
 end
