@@ -182,7 +182,7 @@ defmodule Oneiroi.Brain.Queue.QueueHeads do
            Seshat.queue_workspace(key),
          true <- String.starts_with?(citation, prefix),
          {:ok, %{path: path}} <- Seshat.succession_citation(citation),
-         {:ok, [%{sha: sha} | _]} <- SimaQian.repo_log({:workspace, key}, path, 1) do
+         {:ok, [%{sha: sha} | _]} <- SimaQian.workspace_log(key, path, 1) do
       sha
     else
       _ -> nil

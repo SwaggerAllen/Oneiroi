@@ -111,6 +111,9 @@ defmodule Oneiroi.SimaQian.Repos do
   @doc "The repository's history, or a path's, newest first: `%{sha, at, author, subject}`."
   def log(repo, path, limit), do: client().log(repo, path, limit)
 
+  @doc "A succession workspace's repository's log (sima-qian#75), for its queue's heads (sunna#135); named here, the port, as every `{:workspace, _}` repository is."
+  def workspace_log(workspace_id, path, limit), do: log({:workspace, workspace_id}, path, limit)
+
   @doc "The commits that changed `path`, newest first: `%{commit, at, subject, blob}`."
   def history(repo, path, limit), do: client().history(repo, path, limit)
 

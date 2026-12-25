@@ -515,10 +515,12 @@ defmodule Oneiroi.SimaQian do
   )
 
   # The repository port (spec §6.10): every call other systems make on a
-  # repository, each naming it `{kind, id}` (a resident's, a household's
-  # or a succession workspace's) as the port itself does.
+  # repository, each naming it `{kind, id}` as the port itself does. A
+  # succession workspace's repository is the exception: only the library's
+  # workspace front and the port itself name one, so its log is read by
+  # the workspace's id (`workspace_log/3`).
 
-  @typedoc "A repository the port reads and writes: `{:resident, id}`, `{:household, id}` or `{:workspace, id}`."
+  @typedoc "A repository the port reads and writes: a resident's, a household's or a succession workspace's, `{kind, id}`."
   @type repo :: Repos.repo()
 
   @doc "The platform's own commit author, for what no member wrote."
@@ -556,6 +558,13 @@ defmodule Oneiroi.SimaQian do
   @doc "The repository's commits, or one path's (nil for the whole), newest first, each with its author (brain#46)."
   @spec repo_log(repo(), String.t() | nil, pos_integer()) :: {:ok, [map()]} | {:error, term()}
   defexport(repo_log(repo, path, limit), do: Repos.log(repo, path, limit))
+
+  @doc "The history of a succession workspace's repository (sima-qian#75), or one path in it, newest first, each commit with its author: its queue's heads (sunna#135). Taken by the workspace's id, never as a repository named outside the workspace front."
+  @spec workspace_log(String.t(), String.t() | nil, pos_integer()) ::
+          {:ok, [map()]} | {:error, term()}
+  defexport(workspace_log(workspace_id, path, limit),
+    do: Repos.workspace_log(workspace_id, path, limit)
+  )
 
   @doc "The commits that changed one path, newest first, each with the blob the path held after it (sima-qian#49)."
   @spec repo_history(repo(), String.t(), pos_integer()) :: {:ok, [map()]} | {:error, term()}

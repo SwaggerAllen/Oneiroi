@@ -705,7 +705,7 @@ defmodule Oneiroi.Brain.Queue.HouseQueue do
     log =
       case space(household_id) do
         :house -> SimaQian.repo_log({:household, household_id}, copy, 1)
-        {:succession, id} -> SimaQian.repo_log({:workspace, id}, copy, 1)
+        {:succession, id} -> SimaQian.workspace_log(id, copy, 1)
       end
 
     case log do
