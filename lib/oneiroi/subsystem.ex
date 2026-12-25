@@ -55,7 +55,7 @@ defmodule Oneiroi.Subsystem do
 
     quote do
       @oneiroi_slug unquote(slug)
-      import Oneiroi.Component.API, only: [defexport: 2]
+      import Oneiroi.Component.API, only: [defexport: 2, defexport: 3]
 
       Module.register_attribute(__MODULE__, :oneiroi_exports, accumulate: true)
       @before_compile Oneiroi.Component.API
