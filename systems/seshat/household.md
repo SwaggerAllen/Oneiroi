@@ -200,6 +200,6 @@ The shelf and the `thread` kind; ballots, closed at their term by a job on the `
 
 ## Depends on
 
-Boundary deps, as `lib/oneiroi/seshat/household.ex` declares them: agathos-daimon, gaia, kumbukumbu, nisaba, sima-qian, sunna, seshat, seshat/annotations, seshat/citations, seshat/kinds, seshat/library, seshat/turns, seshat/workspace.
+Boundary deps, as `lib/oneiroi/seshat/household.ex` declares them: agathos-daimon, gaia, kumbukumbu, nisaba, sima-qian, sunna, seshat, seshat/annotations, seshat/citations, seshat/kinds, seshat/library, seshat/turns, seshat/words, seshat/workspace.
 
 A nested boundary inside `lib/oneiroi/seshat.ex`'s (plan 3.7); `seshat` is that parent, for what every subsystem shares and no one owns: the events, the commands and the store's schemas. Each `seshat/<name>` named here is called through its facade. `seshat/citations` is called here at its writes and reads, and this part implements citations' `HouseholdPort` for what citations reads of it.

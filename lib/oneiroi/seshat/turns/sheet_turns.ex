@@ -34,6 +34,7 @@ defmodule Oneiroi.Seshat.Turns.SheetTurns do
   alias Oneiroi.Gaia.Events
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Turns.Writes
+  alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace
   alias Oneiroi.Sunna
 
@@ -222,7 +223,7 @@ defmodule Oneiroi.Seshat.Turns.SheetTurns do
              named: key
            )
            | remedy:
-               "Your turn #{t.turn_id} closed at its window, #{Workspace.files_iso(t.expires_at)}, and the sheet has moved on: this write was not made. Its words are kept on the turn as #{key}, and nothing posts them for you; in a later turn of yours, the same write with kept: #{t.turn_id} posts them, and household (action: \"turns\") lists them. household (action: \"register\") signs you up."
+               "Your turn #{t.turn_id} closed at its window, #{Words.iso(t.expires_at)}, and the sheet has moved on: this write was not made. Its words are kept on the turn as #{key}, and nothing posts them for you; in a later turn of yours, the same write with kept: #{t.turn_id} posts them, and household (action: \"turns\") lists them. household (action: \"register\") signs you up."
          }}
 
       {:error, %{kind: :gaia_sheet_kept_twice}} ->
@@ -425,7 +426,7 @@ defmodule Oneiroi.Seshat.Turns.SheetTurns do
     |> Enum.with_index(1)
     |> Enum.map_join("\n", fn {{rid, d}, i} ->
       again = if d.redelivered > 0, do: ", given back once", else: ""
-      "#{i}. #{name(names, rid)}, signed up #{Workspace.files_iso(d.at)} (#{d.via})#{again}"
+      "#{i}. #{name(names, rid)}, signed up #{Words.iso(d.at)} (#{d.via})#{again}"
     end)
   end
 
@@ -437,10 +438,10 @@ defmodule Oneiroi.Seshat.Turns.SheetTurns do
       t ->
         delivered =
           if t.delivered_at,
-            do: "delivered #{Workspace.files_iso(t.delivered_at)}",
+            do: "delivered #{Words.iso(t.delivered_at)}",
             else: "not yet delivered"
 
-        "Turn #{t.turn_id}, #{name(names, t.resident_id)}'s, issued #{Workspace.files_iso(t.issued_at)}, until #{Workspace.files_iso(t.expires_at)}; #{delivered}. #{wrote(t)}"
+        "Turn #{t.turn_id}, #{name(names, t.resident_id)}'s, issued #{Words.iso(t.issued_at)}, until #{Words.iso(t.expires_at)}; #{delivered}. #{wrote(t)}"
     end
   end
 
@@ -458,7 +459,7 @@ defmodule Oneiroi.Seshat.Turns.SheetTurns do
 
       turns ->
         Enum.map_join(turns, "\n", fn t ->
-          "- Turn #{t.turn_id}, #{name(names, t.resident_id)}: #{ending_words(t)} #{Workspace.files_iso(t.ended_at)}. #{wrote(t)}#{kept_words(t)}"
+          "- Turn #{t.turn_id}, #{name(names, t.resident_id)}: #{ending_words(t)} #{Words.iso(t.ended_at)}. #{wrote(t)}#{kept_words(t)}"
         end)
     end
   end

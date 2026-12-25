@@ -31,6 +31,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
   alias Oneiroi.Seshat.Household.HouseIndexWorker
   alias Oneiroi.Seshat.Household.Units
   alias Oneiroi.Seshat.Turns.HouseholdRounds
+  alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace.Core
   alias Oneiroi.Seshat.Workspace.Files
   alias Oneiroi.SimaQian
@@ -138,7 +139,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
               meta
             )
 
-          {:put, path, Files.render(fields, body), Files.files(view)[path]}
+          {:put, path, Words.render(fields, body), Files.files(view)[path]}
         end
 
       assert {:ok, _} =
@@ -879,7 +880,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     assert copy.citation == next.citation
     old = read(c, hit)
     assert old.since =~ "changed" and old.cited_as == r.citation
-    {_, body} = Files.frontmatter(old.content)
+    {_, body} = Words.front_matter(old.content)
     assert Enum.at(PassageIndex.chunks(%{text: body}), hit.passage) =~ "old garden flowers"
     assert {:ok, _} = Seshat.household_unpromote(c.actor, r.path)
     assert ambient(c) == []

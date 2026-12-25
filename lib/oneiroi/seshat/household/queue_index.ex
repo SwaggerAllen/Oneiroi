@@ -15,6 +15,7 @@ defmodule Oneiroi.Seshat.Household.QueueIndex do
 
   alias Oneiroi.Actor
   alias Oneiroi.Seshat.Household.Records
+  alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace
   alias Oneiroi.Sunna
 
@@ -92,9 +93,9 @@ defmodule Oneiroi.Seshat.Household.QueueIndex do
 
     **As fired:** outcome as above; scope #{scope}; toolset #{Enum.join(s["tools"] || [], ", ")}; turn ceiling #{s["turns"]}; fired from #{from_kind(s["from"])}.
 
-    **Prompt:** #{Workspace.files_one_line(to_string(s["prompt"] || ""))}
+    **Prompt:** #{Words.one_line(to_string(s["prompt"] || ""))}
 
-    #{record_list("Changed", by.("changed"), &changed_line/1)}#{record_list("No-op", by.("noop"), &"- #{&1["tool"]} on #{&1["target"]}")}#{record_list("Letters", by.("letter"), &letter_line/1)}#{record_list("Refused", by.("refused"), &"- #{&1["tool"]} on #{&1["target"]}: #{Workspace.files_one_line(to_string(&1["words"]))}")}#{linked(page, entries, names)}**How it stands:** #{standing(page, s)}
+    #{record_list("Changed", by.("changed"), &changed_line/1)}#{record_list("No-op", by.("noop"), &"- #{&1["tool"]} on #{&1["target"]}")}#{record_list("Letters", by.("letter"), &letter_line/1)}#{record_list("Refused", by.("refused"), &"- #{&1["tool"]} on #{&1["target"]}: #{Words.one_line(to_string(&1["words"]))}")}#{linked(page, entries, names)}**How it stands:** #{standing(page, s)}
     """
   end
 
@@ -264,8 +265,8 @@ defmodule Oneiroi.Seshat.Household.QueueIndex do
 
   defp name(a, names), do: Map.get(names, a, a)
   defp short(pin), do: String.slice(pin, 0, 7)
-  # One line of the house's front matter, as `Files.render/2` writes it.
-  defp yaml(text), do: Workspace.files_one_line(to_string(text))
+  # One line of the house's front matter, as `Words.render/2` writes it.
+  defp yaml(text), do: Words.one_line(to_string(text))
 
   # Her coder by her name, never a runtime (sunna#217).
   defp coder_name(id, a, names) do

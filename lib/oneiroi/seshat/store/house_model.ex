@@ -80,7 +80,7 @@ defmodule Oneiroi.Seshat.Store.HousePost do
     field(:thread, :string)
     field(:number, :integer)
     field(:blob_sha, :string)
-    # The front matter as parsed (`Files.frontmatter/1`), for queries;
+    # The front matter as parsed (`Words.front_matter/1`), for queries;
     # `text` is the file's whole text as the repository holds it.
     field(:meta, :map, default: %{})
     field(:text, :string, default: "")
@@ -113,7 +113,7 @@ defmodule Oneiroi.Seshat.Store.HouseFile do
     field(:path, :string, primary_key: true)
     field(:kind, :string)
     field(:blob_sha, :string)
-    # The front matter as parsed (`Files.frontmatter/1`), for queries;
+    # The front matter as parsed (`Words.front_matter/1`), for queries;
     # `text` is the file's whole text as the repository holds it.
     field(:meta, :map, default: %{})
     field(:text, :string, default: "")

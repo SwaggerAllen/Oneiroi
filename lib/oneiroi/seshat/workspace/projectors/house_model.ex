@@ -47,7 +47,7 @@ defmodule Oneiroi.Seshat.Workspace.Projectors.HouseModel do
   alias Oneiroi.Seshat.Store.HouseReactsRev
   alias Oneiroi.Seshat.Store.HouseSpace
   alias Oneiroi.Seshat.Store.HouseThread
-  alias Oneiroi.Seshat.Workspace.FrontMatter
+  alias Oneiroi.Seshat.Words
 
   @trunk "trunk.md"
   @reacts "reacts.md"
@@ -196,7 +196,7 @@ defmodule Oneiroi.Seshat.Workspace.Projectors.HouseModel do
 
   defp post_row(e, thread) do
     {kind, id} = key(e)
-    {meta, _body} = FrontMatter.parse(e.text)
+    {meta, _body} = Words.front_matter(e.text)
     trunk? = e.path == Path.join(thread, @trunk)
 
     %HousePost{
@@ -220,7 +220,7 @@ defmodule Oneiroi.Seshat.Workspace.Projectors.HouseModel do
     }
   end
 
-  # A reply's number is its file's (`Files.reply_path/3`), else its front
+  # A reply's number is its file's (`Words.reply_path/3`), else its front
   # matter's, and never 0, which is a trunk's.
   defp reply_number(path, meta) do
     prefix = path |> Path.basename() |> String.split("-", parts: 2) |> hd()
@@ -241,7 +241,7 @@ defmodule Oneiroi.Seshat.Workspace.Projectors.HouseModel do
 
   defp file_row(e, kind) do
     {space_kind, id} = key(e)
-    {meta, _body} = FrontMatter.parse(e.text)
+    {meta, _body} = Words.front_matter(e.text)
 
     %HouseFile{
       space_kind: space_kind,
@@ -375,17 +375,17 @@ defmodule Oneiroi.Seshat.Workspace.Projectors.HouseModel do
       doc: m["doc"],
       replies: length(replies),
       last_reply_at: last_at,
-      # `Files.last_reply/1`: the greatest reply number, 0 for none.
+      # `Words.last_reply/1`: the greatest reply number, 0 for none.
       last_reply_number: Enum.max([0 | Enum.map(replies, &(positive(&1.meta["reply"]) || 0))]),
-      # `Files.ids/1`: the trunk's poster first, then each reply's.
+      # `Words.poster_ids/1`: the trunk's poster first, then each reply's.
       posters: [m["by_id"] | Enum.map(replies, & &1.meta["by_id"])],
       sort_at: latest(instant(m["posted_at"]), instant(last_at)),
       seq: seq
     }
   end
 
-  # As `Files.thread_kind/1` and `thread_task/1` read a trunk: the model
-  # calls no `Household` module but the `FrontMatter` leaf.
+  # As `Words.thread_kind/1` and `thread_task/1` read a trunk: the model
+  # calls no `Household` module but the `Words` leaf.
   defp thread_kind(%{"thread_kind" => kind}) when kind in ["task", "work_doc"], do: kind
   defp thread_kind(_meta), do: "house"
 

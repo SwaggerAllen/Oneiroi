@@ -18,6 +18,7 @@ defmodule Oneiroi.Seshat.Turns.Gate do
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Turns.SheetTurns
   alias Oneiroi.Seshat.Turns.Writes
+  alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace
   alias Oneiroi.Seshat.Workspace.Space
 
@@ -92,7 +93,7 @@ defmodule Oneiroi.Seshat.Turns.Gate do
        %{
          Error.new(:seshat_household_quota_spent, :seshat_household_post_quota)
          | remedy:
-             "You have posted #{length(counted)} times in the last #{shape.window} hours, the household's quota; your next post is free at #{Workspace.files_iso(free)}. A vote never counts."
+             "You have posted #{length(counted)} times in the last #{shape.window} hours, the household's quota; your next post is free at #{Words.iso(free)}. A vote never counts."
        }}
     end
   end

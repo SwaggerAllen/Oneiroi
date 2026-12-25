@@ -22,6 +22,7 @@ defmodule Oneiroi.Seshat.Household do
       Oneiroi.Seshat.Kinds,
       Oneiroi.Seshat.Library,
       Oneiroi.Seshat.Turns,
+      Oneiroi.Seshat.Words,
       Oneiroi.Seshat.Workspace,
       Oneiroi.SimaQian,
       Oneiroi.Sunna

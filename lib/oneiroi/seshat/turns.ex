@@ -15,6 +15,7 @@ defmodule Oneiroi.Seshat.Turns do
       Oneiroi.Kumbukumbu,
       Oneiroi.Seshat,
       Oneiroi.Seshat.Kinds,
+      Oneiroi.Seshat.Words,
       Oneiroi.Seshat.Workspace,
       Oneiroi.Sunna
     ],

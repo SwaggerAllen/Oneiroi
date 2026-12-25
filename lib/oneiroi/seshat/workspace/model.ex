@@ -15,7 +15,7 @@ defmodule Oneiroi.Seshat.Workspace.Model do
   The read functions' shapes are frozen for the slices that call them
   (task #162's build plan, C0): each matches the `Household.Files` or
   `Household.Writes` function it stands in for, so a caller changes only
-  the call. It calls no `Household` module but the `FrontMatter` leaf,
+  the call. It calls no `Household` module but the `Words` leaf,
   since `Files` reads through it.
   """
 
@@ -31,7 +31,7 @@ defmodule Oneiroi.Seshat.Workspace.Model do
   alias Oneiroi.Seshat.Store.HouseReactsRev
   alias Oneiroi.Seshat.Store.HouseSpace
   alias Oneiroi.Seshat.Store.HouseThread
-  alias Oneiroi.Seshat.Workspace.FrontMatter
+  alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace.Space
 
   @trunk "trunk.md"
@@ -232,7 +232,7 @@ defmodule Oneiroi.Seshat.Workspace.Model do
   [post]}}`, `Files.load_thread/2`'s shape, the replies in path order.
   `at_seq: n` reads it as it stood at the commit numbered `n` (seshat#164):
   the posts written at or before it, since a thread only grows. A thread
-  with no trunk (then) is `Files.no_thread/1`'s refusal.
+  with no trunk (then) is `Words.no_thread/1`'s refusal.
   """
   @spec thread(Space.t(), String.t(), keyword()) ::
           {:ok, %{trunk: post(), replies: [post()]}} | {:error, Error.t()}
@@ -267,7 +267,7 @@ defmodule Oneiroi.Seshat.Workspace.Model do
   end
 
   defp parsed(%{path: path, text: text}) do
-    {meta, body} = FrontMatter.parse(text)
+    {meta, body} = Words.front_matter(text)
     %{path: path, meta: meta, body: body}
   end
 
@@ -594,7 +594,7 @@ defmodule Oneiroi.Seshat.Workspace.Model do
     end)
     |> Enum.chunk_by(& &1.thread)
     |> Enum.map(fn [first | _] = posts ->
-      parsed = Enum.map(posts, &FrontMatter.parse(&1.text))
+      parsed = Enum.map(posts, &Words.front_matter(&1.text))
       {trunk_meta, _} = hd(parsed)
       {last_meta, _} = List.last(parsed)
 
@@ -622,7 +622,7 @@ defmodule Oneiroi.Seshat.Workspace.Model do
       )
     end)
     |> Enum.map(fn f ->
-      {_meta, body} = FrontMatter.parse(f.text)
+      {_meta, body} = Words.front_matter(f.text)
 
       %{
         type: "document",
