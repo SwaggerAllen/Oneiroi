@@ -21,8 +21,8 @@ defmodule Oneiroi.Brain.CitationInputReachTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.MemoryCommands
-  alias Oneiroi.Kumbukumbu.MemoryRouter
+  alias Oneiroi.Kumbukumbu.MemoryStream.Commands, as: MemoryCommands
+  alias Oneiroi.Kumbukumbu.MemoryStream.Router, as: MemoryRouter
   alias Oneiroi.Nisaba.Provider.Fake, as: Model
   alias Oneiroi.Seshat
   alias Oneiroi.SimaQian

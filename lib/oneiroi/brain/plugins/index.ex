@@ -8,7 +8,7 @@ defmodule Oneiroi.Brain.Plugins.Index do
   import Oneiroi.Brain.Plugins.Plugin, only: [section: 4]
 
   alias Oneiroi.Brain.Plugins.Pieces
-  alias Oneiroi.Kumbukumbu.Retrieval.Paragraphs
+  alias Oneiroi.Kumbukumbu
 
   @impl Oneiroi.Brain.Plugins.Plugin
   def manifest,
@@ -22,7 +22,7 @@ defmodule Oneiroi.Brain.Plugins.Index do
 
   @impl Oneiroi.Brain.Plugins.Plugin
   def sections(%{mode: :preview} = turn, %{index: index, text: text}) do
-    reason = preview_reason(Map.get(turn, :recall), length(Paragraphs.split(text)))
+    reason = preview_reason(Map.get(turn, :recall), length(Kumbukumbu.paragraphs_split(text)))
 
     sections(Map.delete(turn, :mode), %{index: index})
     |> Enum.map(fn section -> put_in(section.injection.reason, reason) end)

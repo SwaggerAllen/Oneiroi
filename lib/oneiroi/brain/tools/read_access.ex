@@ -8,11 +8,10 @@ defmodule Oneiroi.Brain.Tools.ReadAccess do
   labels the audience may hear.
   """
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
 
   def allowed?(turn, target, _deliberate \\ false) do
     dyad?(turn) or
-      case CommonRecall.metadata(turn.resident_id, target) do
+      case Kumbukumbu.common_recall_metadata(turn.resident_id, target) do
         %{sealed: true} -> false
         %{labels: labels} -> labels?(turn, labels)
         _ -> false
@@ -52,7 +51,7 @@ defmodule Oneiroi.Brain.Tools.ReadAccess do
       id = turn.resident_id
       room = Kumbukumbu.domain_now(id, turn.session_key)
       audience = turn.audience || Kumbukumbu.audience("dyad", id)
-      CommonRecall.admit(id, rows, room, audience)
+      Kumbukumbu.common_recall_admit(id, rows, room, audience)
     end
   end
 

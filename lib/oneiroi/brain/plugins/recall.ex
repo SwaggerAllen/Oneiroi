@@ -12,14 +12,8 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   alias Oneiroi.Config
   alias Oneiroi.Eunomia
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Audience.SceneFacts
   alias Oneiroi.Kumbukumbu.Error, as: KumbukumbuError
-  alias Oneiroi.Kumbukumbu.Memory.Memories
-  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
   alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall.Candidate
-  alias Oneiroi.Kumbukumbu.Retrieval.Paragraphs
-  alias Oneiroi.Kumbukumbu.Retrieval.RecallBatches
-  alias Oneiroi.Kumbukumbu.Retrieval.RecordChunks
   alias Oneiroi.Ref
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.Library.Documents
@@ -42,7 +36,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
 
     allowed =
-      CommonRecall.admit(id, bookmarks(marks), room, audience)
+      Kumbukumbu.common_recall_admit(id, bookmarks(marks), room, audience)
       |> MapSet.new(& &1.citation)
 
     rows =
@@ -53,7 +47,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
           ref in allowed or (b.domain_key != nil and b.domain_key != room),
           do: b
 
-    index = Memories.ranked_index(id, turn.session_key, nil, rows)
+    index = Kumbukumbu.memory_ranked_index(id, turn.session_key, nil, rows)
     lines = for n <- index.included, do: %{target: "bookmark/#{n}", paragraph: nil, pairs: []}
 
     Map.put(index, :retrieval_run, %{
@@ -73,7 +67,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
       turn,
       slug,
       text,
-      Memories.ranked_index(turn.resident_id, turn.session_key, nil),
+      Kumbukumbu.memory_ranked_index(turn.resident_id, turn.session_key, nil),
       carried
     )
   end
@@ -97,7 +91,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   # where the parts' paragraphs do not count out to the opening's, or for
   # a turn that is not a real one (a preview, a trial).
   defp batches(%{recall: [_ | _] = parts} = turn, queries, ctx) do
-    sizes = Enum.map(parts, &length(Paragraphs.split(&1)))
+    sizes = Enum.map(parts, &length(Kumbukumbu.paragraphs_split(&1)))
 
     if Enum.sum(sizes) == length(queries) and
          Map.get(turn, :mode) not in [:preview, :trial, :oracle] do
@@ -204,7 +198,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   defp held_batches(ctx, batches) do
     case for(%{key: key} <- batches, is_binary(key), do: key) do
       [] -> %{}
-      keys -> RecallBatches.fetch(ctx.id, keys)
+      keys -> Kumbukumbu.recall_batches_fetch(ctx.id, keys)
     end
   end
 
@@ -216,7 +210,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
       # A cold report face may embed and wait for its projection outside
       # the read transaction. The filings are read once for the batch.
       matches =
-        Memories.face_matches_many(
+        Kumbukumbu.face_matches_many(
           ctx.id,
           ctx.room,
           Enum.map(queries, &elem(&1, 1)),
@@ -235,7 +229,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
           fn ->
             for {{words, vector}, faces, read} <- Enum.zip([queries, matches, reads]) do
               base =
-                Memories.common_index(
+                Kumbukumbu.common_index(
                   ctx.id,
                   ctx.key,
                   vector,
@@ -361,7 +355,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     for %{key: key, fresh: true, entries: entries} <- ranked,
         is_binary(key),
         Enum.all?(entries, &whole?/1) do
-      RecallBatches.put(ctx.id, key, Enum.map(entries, &%{hits: &1.read.hits}))
+      Kumbukumbu.recall_batches_put(ctx.id, key, Enum.map(entries, &%{hits: &1.read.hits}))
     end
 
     :ok
@@ -412,7 +406,12 @@ defmodule Oneiroi.Brain.Plugins.Recall do
         else: []
 
     select = fn lists ->
-      CommonRecall.select_many(lists, draw, MapSet.new(), CommonRecall.limits())
+      Kumbukumbu.common_recall_select_many(
+        lists,
+        draw,
+        MapSet.new(),
+        Kumbukumbu.common_recall_limits()
+      )
     end
 
     result = select.(lists)
@@ -427,7 +426,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     result = put_in(result.run.paragraphs, paragraphs)
     index = build_index(base, result, slug, seeds, bases)
     doors = live |> Enum.flat_map(& &1.base.doors) |> Enum.uniq()
-    index = Memories.append_doors(index, ctx.marks.rows, doors)
+    index = Kumbukumbu.append_doors(index, ctx.marks.rows, doors)
 
     with_holds(index, ctx.alternatives, fn docs ->
       result = select.(for query <- prepared, do: query.(docs))
@@ -453,7 +452,16 @@ defmodule Oneiroi.Brain.Plugins.Recall do
       {words, rows} = prepared.(docs)
       by_target = Map.new(rows, &{&1.citation, &1})
       draw = for n <- base.explored, c = by_target["#{slug}:bookmark/#{n}"], do: c
-      result = CommonRecall.select(words, rows, draw, MapSet.new(), CommonRecall.limits())
+
+      result =
+        Kumbukumbu.common_recall_select(
+          words,
+          rows,
+          draw,
+          MapSet.new(),
+          Kumbukumbu.common_recall_limits()
+        )
+
       build_index(base, result, slug, base.seeds, [base])
     end
 
@@ -494,7 +502,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     room = Kumbukumbu.domain_now(id, turn.session_key)
     today = Local.day(Local.zone(id), Clock.now())
     audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
-    locked = Memories.locked_sessions(id)
+    locked = Kumbukumbu.memory_locked_sessions(id)
     marks = bookmark_rows(id, Map.get(turn, :bookmark_rows) || Kumbukumbu.turn_bookmarks(id))
     origins = Map.get(turn, :recall_origins, [])
     house = Map.get(held, :house, @no_house)
@@ -506,7 +514,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
         scenes(id, today) ++ positions(id) ++ letters(id, locked) ++ held.documents
 
     rows =
-      CommonRecall.admit(
+      Kumbukumbu.common_recall_admit(
         id,
         sources ++ units,
         room,
@@ -573,7 +581,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   defp chunk_keys(rows) do
     for r <- rows,
         is_binary(r.words),
-        do: %{ref: r.citation, digest: RecordChunks.digest(r.words)}
+        do: %{ref: r.citation, digest: Kumbukumbu.record_chunks_digest(r.words)}
   end
 
   @doc """
@@ -587,7 +595,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   under its own audience, room and holds before a chunk can count.
   """
   def embeddable(id) do
-    locked = Memories.locked_sessions(id)
+    locked = Kumbukumbu.memory_locked_sessions(id)
 
     rows =
       journal(id, @far, locked) ++
@@ -596,7 +604,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
         letters(id, locked) ++ nouns(NounBook.embeddable(id), "")
 
     for r <- rows,
-        CommonRecall.embeddable?(r.labels),
+        Kumbukumbu.common_recall_embeddable?(r.labels),
         do: %{ref: r.citation, kind: r.kind, words: r.words}
   end
 
@@ -641,8 +649,11 @@ defmodule Oneiroi.Brain.Plugins.Recall do
       rows =
         (scored ++ parts)
         |> authored(ctx.slug)
-        |> CommonRecall.supplied(ctx.origins)
-        |> CommonRecall.with_chunks(hits, Config.fetch!(:kumbukumbu, :index_considered))
+        |> Kumbukumbu.common_recall_supplied(ctx.origins)
+        |> Kumbukumbu.common_recall_with_chunks(
+          hits,
+          Config.fetch!(:kumbukumbu, :index_considered)
+        )
 
       {Seshat.Citations.strip(words), connect(rows, ctx.slug, routes, base, ctx.id)}
     end
@@ -678,7 +689,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     docs = Enum.filter(ctx.rows, & &1.path)
     {passages, read} = passages(ctx, vector, limit)
 
-    records = RecordChunks.nearest(ctx.id, vector, ctx.records, limit)
+    records = Kumbukumbu.record_chunks_nearest(ctx.id, vector, ctx.records, limit)
     house = house_hits(ctx, vector, limit)
 
     nearest =
@@ -690,7 +701,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
 
     # Read apart, for the holds' alternatives alone (with_chunks keeps
     # each selection to its own records).
-    {nearest ++ RecordChunks.nearest(ctx.id, vector, ctx.extra_records, limit), read}
+    {nearest ++ Kumbukumbu.record_chunks_nearest(ctx.id, vector, ctx.extra_records, limit), read}
   end
 
   # A paragraph's transcript passages, bounded (kumbukumbu#247): at most
@@ -701,7 +712,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     pages = Config.fetch!(:kumbukumbu, :passage_pages)
     size = Config.fetch!(:kumbukumbu, :index_considered)
 
-    case CommonRecall.bounded_passages(ctx.id, size, fn ->
+    case Kumbukumbu.common_recall_bounded_passages(ctx.id, size, fn ->
            passage_pages(ctx, vector, limit, nil, pages)
          end) do
       {:ok, hits} ->
@@ -722,14 +733,14 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   defp passage_pages(ctx, vector, limit, cursor, pages) do
     size = Config.fetch!(:kumbukumbu, :index_considered)
 
-    case CommonRecall.passage_page(ctx.id, vector, size, cursor) do
+    case Kumbukumbu.common_recall_passage_page(ctx.id, vector, size, cursor) do
       {:error, _} = error -> error
       {page, next} -> passage_hits(ctx, vector, limit, page, next, pages)
     end
   end
 
   defp passage_hits(ctx, vector, limit, page, next, pages) do
-    labels = CommonRecall.labels(ctx.id, Enum.map(page, & &1.ref))
+    labels = Kumbukumbu.common_recall_labels(ctx.id, Enum.map(page, & &1.ref))
 
     rows =
       for p <- page,
@@ -737,7 +748,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
           eligible_turn?(ctx, p.session, p.ref),
           do: %{citation: "transcript/#{p.session}/#{p.ref}", labels: labels[p.ref], passage: p}
 
-    allowed = CommonRecall.admit(ctx.id, rows, ctx.room, ctx.audience)
+    allowed = Kumbukumbu.common_recall_admit(ctx.id, rows, ctx.room, ctx.audience)
 
     hits =
       for %{citation: target, passage: p} <- allowed do
@@ -847,7 +858,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   # reads it, when the turn holds it.
   defp bookmark_rows(id, held) do
     rows = if held, do: Kumbukumbu.for_witness(id, held), else: Kumbukumbu.witness_bookmarks(id)
-    anchors = CommonRecall.labels(id, Enum.map(rows, & &1.anchor_ref))
+    anchors = Kumbukumbu.common_recall_labels(id, Enum.map(rows, & &1.anchor_ref))
 
     # A bookmark's own kept labels only where its anchor turn says nothing.
     labels =
@@ -868,14 +879,14 @@ defmodule Oneiroi.Brain.Plugins.Recall do
 
   defp journal(id, today, locked) do
     rows =
-      Memories.with_derived(
+      Kumbukumbu.memory_with_derived(
         id,
         "journal",
         Seshat.journal_entries_since(id, @epoch),
         &"#{&1.day}/#{&1.number}"
       )
 
-    origins = CommonRecall.labels(id, Enum.map(rows, & &1.turn_ref))
+    origins = Kumbukumbu.common_recall_labels(id, Enum.map(rows, & &1.turn_ref))
 
     for r <- rows,
         r.day < today,
@@ -896,10 +907,10 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   defp scenes(id, today) do
     scenes = Seshat.scenes(id, "1970-01-01", today) |> Enum.flat_map(& &1.scenes)
     # Each scene's labels and restating check, derived (kumbukumbu#240).
-    facts = SceneFacts.for_scenes(id, scenes)
+    facts = Kumbukumbu.scene_facts_for_scenes(id, scenes)
 
     for s <- scenes,
-        f = facts[SceneFacts.owner(s)],
+        f = facts[Kumbukumbu.scene_facts_owner(s)],
         [_ | _] = labels <- [f && f.labels],
         adds_information?(s, f) do
       people = Enum.join(s.people || [], ", ")
@@ -920,11 +931,11 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   # when every term of the summary is a word of the range, which the
   # derived check holds (kumbukumbu#240).
   defp adds_information?(s, facts),
-    do: SceneFacts.normalize(s.summary) != "" and not facts.restated
+    do: Kumbukumbu.scene_facts_normalize(s.summary) != "" and not facts.restated
 
   defp positions(id) do
     positions = Eunomia.held_positions(id)
-    labels = CommonRecall.labels(id, Enum.map(positions, & &1.turn_ref))
+    labels = Kumbukumbu.common_recall_labels(id, Enum.map(positions, & &1.turn_ref))
 
     for p <- positions,
         do: candidate("position", p.number, p.statement, labels[p.turn_ref], p.taken_at)
@@ -932,7 +943,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
 
   defp letters(id, locked) do
     letters = Kumbukumbu.with_derived(id, "letter", Kumbukumbu.letters(id), & &1.number)
-    origins = CommonRecall.labels(id, Enum.map(letters, & &1.turn_ref))
+    origins = Kumbukumbu.common_recall_labels(id, Enum.map(letters, & &1.turn_ref))
     kept = for l <- letters, not l.sealed, not MapSet.member?(locked, l.from_session), do: l
     own = Kumbukumbu.letters_labels(id, kept)
 
@@ -1022,8 +1033,8 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   defp read_transcripts(_ctx, []), do: %{}
 
   defp read_transcripts(ctx, targets) do
-    hits = CommonRecall.target_turns(ctx.id, targets)
-    labels = CommonRecall.labels(ctx.id, Enum.map(hits, & &1.turn_ref))
+    hits = Kumbukumbu.common_recall_target_turns(ctx.id, targets)
+    labels = Kumbukumbu.common_recall_labels(ctx.id, Enum.map(hits, & &1.turn_ref))
 
     read =
       for {{key, ref} = pair, messages} <- Enum.group_by(hits, &{&1.session_key, &1.turn_ref}),
@@ -1048,7 +1059,12 @@ defmodule Oneiroi.Brain.Plugins.Recall do
       end
 
     rows = Enum.map(read, &elem(&1, 1))
-    admitted = MapSet.new(CommonRecall.admit(ctx.id, rows, ctx.room, ctx.audience), & &1.citation)
+
+    admitted =
+      MapSet.new(
+        Kumbukumbu.common_recall_admit(ctx.id, rows, ctx.room, ctx.audience),
+        & &1.citation
+      )
 
     # A target that opened no turn (none of hers, ineligible, or another
     # kind) is known as none, and read no more.
@@ -1131,7 +1147,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
         }
       end)
 
-    CommonRecall.connect(id, slug, rows, targets)
+    Kumbukumbu.common_recall_connect(id, slug, rows, targets)
   end
 
   defp build_index(base, result, slug, seeds, bases) do
@@ -1145,7 +1161,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
               Enum.uniq(
                 e.candidate.labels ++ Enum.flat_map(e.candidate.corrections, & &1.domains)
               ),
-            text: CommonRecall.line(e.candidate)
+            text: Kumbukumbu.common_recall_line(e.candidate)
           }
 
     ranked = for %{ref: "bookmark/" <> n} <- pieces, do: String.to_integer(n)
@@ -1162,8 +1178,8 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     # (no vector) is its own, as before common recall.
     footer =
       if is_nil(base[:considered]),
-        do: Kumbukumbu.Retrieval.Index.footer(left, 0),
-        else: Memories.index_footer(left)
+        do: Kumbukumbu.retrieval_index_footer(left, 0),
+        else: Kumbukumbu.index_footer(left)
 
     footer =
       if base[:house_status] == :degraded,
@@ -1173,18 +1189,19 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     lines = Enum.join(Enum.map(pieces, & &1.text) ++ ["", footer], "\n")
     misses = Enum.take(result.near_misses, 40)
 
-    limits = CommonRecall.limits()
+    limits = Kumbukumbu.common_recall_limits()
     budget = Map.put(limits.ranked, :spent, result.ranked_tokens)
     exploration = Map.put(limits.explored, :spent, result.explore_tokens)
 
     Map.merge(base, %{
       retrieval_run: result.run,
       text: lines,
-      tokens: Kumbukumbu.Retrieval.Index.tokens(lines),
+      tokens: Kumbukumbu.index_tokens(lines),
       included: ranked ++ explored,
       explored: explored,
       seeds: seeds,
-      exploration: Enum.map_join(result.explored, "\n", &CommonRecall.line(&1.candidate)),
+      exploration:
+        Enum.map_join(result.explored, "\n", &Kumbukumbu.common_recall_line(&1.candidate)),
       pieces: pieces,
       reports: placed_reports(result, slug, bases),
       common: Enum.map(result.ranked, &evidence(&1, slug, budget, :returned)),

@@ -5,7 +5,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalLog do
   continuation names the run it picks up and readback names a run.
   """
 
-  alias Oneiroi.Kumbukumbu.Commands
+  alias Oneiroi.Kumbukumbu.Conversation.Commands
   alias Oneiroi.Kumbukumbu.Events
 
   # Its snapshot is the next number alone (kumbukumbu#172).

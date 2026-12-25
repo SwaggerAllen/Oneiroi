@@ -6,7 +6,6 @@ defmodule Oneiroi.Seshat.MemoryReports.ReportMatches do
   alias Oneiroi.Actor
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Retrieval.Madeleine
   alias Oneiroi.Nisaba
   alias Oneiroi.Repo
   alias Oneiroi.Scope
@@ -212,7 +211,7 @@ defmodule Oneiroi.Seshat.MemoryReports.ReportMatches do
   defp distances_to(faced, vector) do
     for f <- faced,
         length(f.face_vector) == length(vector),
-        do: {f, Madeleine.cosine_distance(vector, f.face_vector)}
+        do: {f, Kumbukumbu.madeleine_cosine_distance(vector, f.face_vector)}
   end
 
   defp cache(f, v, model) do

@@ -40,9 +40,9 @@ defmodule OneiroiWeb.ConversationJSON do
       adapter: s.adapter,
       runtime: s.runtime,
       label: s.label,
-      title: Kumbukumbu.Conversation.title(s),
+      title: Kumbukumbu.session_title(s),
       place: s.label,
-      writable: Kumbukumbu.Conversation.writable?(s.kind),
+      writable: Kumbukumbu.writable_kind?(s.kind),
       participants: s.participants,
       # The conversation's current domain (kumbukumbu#72): the last one
       # named in it, carried to every message after, or null.

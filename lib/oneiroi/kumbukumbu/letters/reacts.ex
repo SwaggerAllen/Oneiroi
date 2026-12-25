@@ -17,7 +17,7 @@ defmodule Oneiroi.Kumbukumbu.Letters.Reacts do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Kumbukumbu.Commands
+  alias Oneiroi.Kumbukumbu.Conversation.Commands
   alias Oneiroi.Kumbukumbu.Error
   alias Oneiroi.Kumbukumbu.Letters.ReactRules
   alias Oneiroi.Kumbukumbu.Letters.ReactsRouter

@@ -10,7 +10,6 @@ defmodule Oneiroi.Seshat.Household.Search do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Gaia
-  alias Oneiroi.Kumbukumbu.Audience
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.HouseIndexWorker
   alias Oneiroi.Seshat.Household.PassageIndex
@@ -20,6 +19,7 @@ defmodule Oneiroi.Seshat.Household.Search do
   alias Oneiroi.Seshat.Workspace.Files
   alias Oneiroi.Seshat.Workspace.Model
 
+  alias Oneiroi.Kumbukumbu
   alias Oneiroi.SimaQian.Repos
 
   @contract "CONTRACT.md"
@@ -41,7 +41,7 @@ defmodule Oneiroi.Seshat.Household.Search do
 
   defp house(actor, q, scope, terms, opts) do
     with {:ok, w, id, rows, charter, meaning?} <- prepare(actor, scope, terms) do
-      audience = opts[:audience] || Audience.audience("dyad", id)
+      audience = opts[:audience] || Kumbukumbu.audience("dyad", id)
       {visible, scores, status} = matches(actor, w, id, rows, audience, if(meaning?, do: q))
       status = if Enum.any?(rows, &(&1.state == "unresolved")), do: :degraded, else: status
 

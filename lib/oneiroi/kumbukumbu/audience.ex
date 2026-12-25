@@ -50,376 +50,174 @@ defmodule Oneiroi.Kumbukumbu.Audience do
   """
   use Boundary,
     deps: [
-      Oneiroi.Kumbukumbu,
       Oneiroi.AgathosDaimon,
-      Oneiroi.Gaia
+      Oneiroi.Gaia,
+      Oneiroi.Kumbukumbu.Conversation,
+      Oneiroi.Kumbukumbu.Events,
+      Oneiroi.Kumbukumbu.Store,
+      Oneiroi.Kumbukumbu.Sessions,
+      Oneiroi.Kumbukumbu.Error
     ],
     exports: [
+      # oneiroi:allow unwrapped_export a behaviour Eunomia implements: a module, not a call
       DisclosureJudge,
-      Domains,
-      HousePolicy,
-      Ledger,
-      SceneFacts,
-      SceneFacts.Range,
-      TurnReads
+      # oneiroi:allow unwrapped_export the scene deriver the library hands to Oneiroi.Derived.step as a module
+      SceneFacts
     ]
 
-  alias Oneiroi.AgathosDaimon
+  use Oneiroi.Subsystem, system: :kumbukumbu, slug: :audience
+
+  alias Oneiroi.Kumbukumbu.Audience.Decision
+  alias Oneiroi.Kumbukumbu.Audience.Domains
   alias Oneiroi.Kumbukumbu.Audience.HousePolicy
-  alias Oneiroi.Kumbukumbu.Error
+  alias Oneiroi.Kumbukumbu.Audience.Ledger
+  alias Oneiroi.Kumbukumbu.Audience.SceneFacts
+  alias Oneiroi.Kumbukumbu.Audience.TurnReads
 
-  # The common room with no policy of its own is not public by default
-  # (her pencil, §9.8): publication and processors need a policy.
-  # The public audiences the common room does not reach unless its own
-  # policy says so (kumbukumbu#97). The export is no audience: it carries
-  # her whole record to her, and nothing is kept from it.
-  @public ~w(publication processor)
-  @common_room %{person: "*", domain: "common-room"}
+  @type label :: Decision.label()
+  @type input :: Decision.input()
+  @type audience :: Decision.audience()
 
-  @type label :: %{person: String.t(), domain: String.t()}
-  @type input :: %{
-          required(:id) => String.t(),
-          optional(:ref) => String.t(),
-          required(:labels) => [label()] | :common_room | :unclassified | :private
-        }
-  @type audience :: %{
-          required(:kind) => String.t(),
-          required(:id) => String.t(),
-          optional(:participants) => [String.t()],
-          optional(:visibility) => String.t(),
-          optional(:route) => String.t()
-        }
+  defexport(audience(arg1, arg2), do: Decision.audience(arg1, arg2))
+  defexport(audience(arg1, arg2, arg3), do: Decision.audience(arg1, arg2, arg3))
+  defexport(decide(arg1, arg2, arg3, arg4), do: Decision.decide(arg1, arg2, arg3, arg4))
+  defexport(decide_for(arg1, arg2, arg3, arg4), do: Decision.decide_for(arg1, arg2, arg3, arg4))
+  defexport(domains_attach(arg1, arg2), do: Domains.attach(arg1, arg2))
+  defexport(domains_counterpart(arg1, arg2), span: false, do: Domains.counterpart(arg1, arg2))
+  defexport(domains_current(arg1, arg2), do: Domains.current(arg1, arg2))
+  defexport(domains_door(arg1, arg2, arg3), span: false, do: Domains.door(arg1, arg2, arg3))
+  defexport(domains_in_domain?(arg1, arg2), span: false, do: Domains.in_domain?(arg1, arg2))
+  defexport(domains_name(arg1), span: false, do: Domains.name(arg1))
+  defexport(domains_of_session(arg1, arg2), do: Domains.of_session(arg1, arg2))
+  defexport(explicit_grant?(arg1, arg2), do: Decision.explicit_grant?(arg1, arg2))
+  defexport(house_policy_domains(arg1), do: HousePolicy.domains(arg1))
 
-  @doc "A resolved audience: its kind and id, who is in it now, its visibility and route."
-  def audience(kind, id, opts \\ []),
-    do: %{
-      kind: kind,
-      id: id,
-      participants: Keyword.get_lazy(opts, :participants, fn -> participants(kind, id) end),
-      visibility: Keyword.get(opts, :visibility, default_visibility(kind)),
-      route: Keyword.get(opts, :route, default_route(kind))
-    }
+  defexport(ledger_assemble(arg1, arg2, arg3, arg4, arg5, arg6),
+    do: Ledger.assemble(arg1, arg2, arg3, arg4, arg5, arg6)
+  )
 
-  # A succession's workspace is its roster (kumbukumbu#124, seshat#114):
-  # who is on it at decision time, `resident:<id>` and `witness:<id>`.
-  defp participants("workspace", id) when is_binary(id) do
-    case Ecto.UUID.cast(id) do
-      {:ok, _uuid} -> Enum.map(Oneiroi.Gaia.workspace_members(id), &"#{&1.kind}:#{&1.id}")
-      :error -> []
-    end
+  defexport(ledger_bookmark_input(arg1, arg2), do: Ledger.bookmark_input(arg1, arg2))
+  defexport(ledger_bookmark_labels(arg1, arg2), do: Ledger.bookmark_labels(arg1, arg2))
+  defexport(ledger_check(arg1, arg2, arg3, arg4), do: Ledger.check(arg1, arg2, arg3, arg4))
+
+  defexport(ledger_check(arg1, arg2, arg3, arg4, arg5),
+    do: Ledger.check(arg1, arg2, arg3, arg4, arg5)
+  )
+
+  defexport(ledger_check_file(arg1, arg2, arg3, arg4),
+    do: Ledger.check_file(arg1, arg2, arg3, arg4)
+  )
+
+  defexport(ledger_decode(arg1), do: Ledger.decode(arg1))
+  defexport(ledger_encode(arg1), do: Ledger.encode(arg1))
+  defexport(ledger_inputs(arg1, arg2, arg3), do: Ledger.inputs(arg1, arg2, arg3))
+  defexport(ledger_inputs(arg1, arg2, arg3, arg4), do: Ledger.inputs(arg1, arg2, arg3, arg4))
+  defexport(ledger_label_set(arg1), do: Ledger.label_set(arg1))
+  defexport(ledger_labels_ledger(arg1), do: Ledger.labels_ledger(arg1))
+  defexport(ledger_message_inputs(arg1, arg2), do: Ledger.message_inputs(arg1, arg2))
+  defexport(ledger_message_inputs(arg1, arg2, arg3), do: Ledger.message_inputs(arg1, arg2, arg3))
+  defexport(ledger_metadata(arg1, arg2), do: Ledger.metadata(arg1, arg2))
+  defexport(ledger_metadata_many(arg1, arg2), do: Ledger.metadata_many(arg1, arg2))
+  defexport(ledger_piece_inputs(arg1, arg2), do: Ledger.piece_inputs(arg1, arg2))
+
+  defexport(ledger_read_inputs(arg1, arg2, arg3, arg4),
+    do: Ledger.read_inputs(arg1, arg2, arg3, arg4)
+  )
+
+  defexport(ledger_restricted_sections, do: Ledger.restricted_sections())
+
+  defexport(ledger_review_soul(arg1, arg2, arg3, arg4, arg5),
+    do: Ledger.review_soul(arg1, arg2, arg3, arg4, arg5)
+  )
+
+  defexport(ledger_timeline_labels(arg1), do: Ledger.timeline_labels(arg1))
+  defexport(ledger_turn_label_set(arg1, arg2), do: Ledger.turn_label_set(arg1, arg2))
+
+  defexport(ledger_withheld_domains(arg1, arg2, arg3),
+    do: Ledger.withheld_domains(arg1, arg2, arg3)
+  )
+
+  defexport(scene_facts_covered_terms(arg1, arg2),
+    span: false,
+    do: SceneFacts.covered_terms(arg1, arg2)
+  )
+
+  defexport(scene_facts_for_scenes(arg1, arg2), do: SceneFacts.for_scenes(arg1, arg2))
+  defexport(scene_facts_label(arg1), span: false, do: SceneFacts.label(arg1))
+  defexport(scene_facts_normalize(arg1), span: false, do: SceneFacts.normalize(arg1))
+  defexport(scene_facts_owner(arg1), span: false, do: SceneFacts.owner(arg1))
+  defexport(scene_facts_range(arg1, arg2), span: false, do: SceneFacts.range(arg1, arg2))
+  defexport(scene_facts_scene_bounds(arg1, arg2), do: SceneFacts.scene_bounds(arg1, arg2))
+  defexport(scene_facts_scene_labels(arg1, arg2), do: SceneFacts.scene_labels(arg1, arg2))
+  defexport(told(arg1, arg2), do: Decision.told(arg1, arg2))
+  defexport(turn_reads_note(arg1, arg2, arg3), do: TurnReads.note(arg1, arg2, arg3))
+  defexport(turn_reads_sections(arg1, arg2, arg3), do: TurnReads.sections(arg1, arg2, arg3))
+
+  defexport(turn_reads_shown(arg1, arg2, arg3, arg4, arg5),
+    do: TurnReads.shown(arg1, arg2, arg3, arg4, arg5)
+  )
+
+  defexport(turn_reads_shown_of(arg1, arg2), do: TurnReads.shown_of(arg1, arg2))
+  defexport(unwrap(arg1, arg2, arg3), do: Decision.unwrap(arg1, arg2, arg3))
+
+  # A system registry (apsu#93): what each turn read deliberately, for its
+  # input ledger (kumbukumbu#80), gathered by `Oneiroi.Kumbukumbu`.
+  @doc false
+  def children, do: [Oneiroi.Kumbukumbu.Audience.TurnReads]
+
+  @doc false
+  def processes, do: [{:kumbukumbu_turn_reads, :local}]
+
+  # A system registry (apsu#93): the error kinds this subsystem builds
+  # (conventions §8), gathered into `Oneiroi.Kumbukumbu.errors/0`.
+  @doc false
+  def errors do
+    [
+      {:kumbukumbu_withheld_by_policy,
+       "withheld by policy: what this turn's context holds may not reach that audience, by the dyad's domain policies, and no review released it; nothing was delivered (kumbukumbu#80, #82)",
+       remedy:
+         "say it where the policies allow (in your own chat, or to an audience they grant), or let the turn's context move on; the policies are the dyad's to change by agreement"},
+      {:kumbukumbu_unwrap_refused,
+       "an unwrap releases one withheld input from her own composition by her deliberate act, with a note; delivery to an audience has no unwrap (kumbukumbu#79)",
+       remedy: "name an input the decision withheld, and say why you release it"}
+    ]
   end
 
-  defp participants(_kind, _id), do: []
-
-  defp default_visibility(kind) when kind in ["dyad", "conversation"], do: "private"
-  defp default_visibility("publication"), do: "public"
-  defp default_visibility(_kind), do: "shared"
-
-  defp default_route(kind) when kind in ["dyad", "conversation"], do: "none"
-  defp default_route(kind) when kind in ["household", "workspace"], do: "household"
-  defp default_route(_kind), do: "external"
-
-  @doc "The decision for a resident, against the policies in force in her dyad agreement."
-  def decide_for(resident_id, inputs, audience, mode) do
-    %{version: version, policies: policies} = AgathosDaimon.domain_policies(resident_id)
-
-    {house, house_policies, audience} =
-      HousePolicy.resolve(resident_id, inputs, known_as(audience))
-
-    decide(
-      inputs,
-      audience,
-      %{
-        version: version,
-        house: house,
-        policies: house_policies ++ policies,
-        researcher: Oneiroi.Config.fetch!(:kumbukumbu, :researcher_default)
-      },
-      mode
-    )
+  # A system registry (apsu#93): the settings this subsystem reads,
+  # gathered into `Oneiroi.Kumbukumbu.config/0`; read as
+  # `Config.fetch!(:kumbukumbu, key)` as before.
+  @doc false
+  def config do
+    [
+      {:disclosure_judge, "KUMBUKUMBU_DISCLOSURE_JUDGE",
+       cast: &__MODULE__.cast_judge/1,
+       default: "eunomia",
+       usage:
+         "which disclosure judge reviews a delivery her turn's ledger held back (kumbukumbu#82, `Oneiroi.Kumbukumbu.Audience.DisclosureJudge`): eunomia, her configured judge model (hers, else EUNOMIA_JUDGE_MODEL), billed under judge to the witness (the witness's ruling, 2026-11-20: every resident already has one); none refuses every review, for a deployment with no judge"},
+      {:researcher_default, "KUMBUKUMBU_RESEARCHER_DEFAULT",
+       cast: &__MODULE__.cast_allow/1,
+       default: "allow",
+       usage:
+         "whether a domain with no policy of its own may reach the researcher, the reader's research pass a question goes to (kumbukumbu#86, the witness's ruling 2026-11-20): allow (Lily's lean: broad freedom to search, the answers labelled with the asking turn either way) or deny; a domain's own policy always decides first"},
+      {:disclosure_judge_ms, "KUMBUKUMBU_DISCLOSURE_JUDGE_MS",
+       cast: :integer,
+       default: "60000",
+       tag: :bound,
+       usage:
+         "how long the disclosure judge may take over one candidate before the review fails and the delivery fails closed (kumbukumbu#82); a bound, not measured"}
+    ]
   end
 
-  # The names a grant may use for an audience (kumbukumbu#102; Scarlett's
-  # report #25, 2026-11-21): a household is granted by its slug on the
-  # agreement screen ("household:strut") and resolved by its id at
-  # delivery, so a named grant never met it and every household
-  # delivery fell to the domain's default. Both names now match.
-  defp known_as(%{kind: "household", id: id} = audience) when is_binary(id) do
-    # Only a house's own key is looked up; any other id names no house.
-    with {:ok, _uuid} <- Ecto.UUID.cast(id),
-         slug when is_binary(slug) <- Oneiroi.Gaia.household_slug(id) do
-      Map.update(audience, :aliases, [slug], &[slug | &1])
-    else
-      _none -> audience
-    end
-  end
+  @doc false
+  def cast_judge("none"), do: {:ok, :none}
+  def cast_judge("eunomia"), do: {:ok, :"Elixir.Oneiroi.Eunomia"}
 
-  defp known_as(audience), do: audience
+  # oneiroi:allow error_site: a config cast's contract is {:error, report_line}, printed at boot (Oneiroi.Config)
+  def cast_judge(other), do: {:error, "is #{inspect(other)}, expected \"none\" or \"eunomia\""}
 
-  @doc """
-  The decision (§3.6): which inputs may reach the audience, which are
-  withheld and why, the labels a derived artifact carries (the union of
-  every input's), whether any input was unclassified, and the policy
-  snapshot it was made under. Re-run at every new audience and at
-  delivery; nothing here is inferred from citations.
-  """
-  def decide(inputs, audience, snapshot, mode) when mode in [:soft, :hard] do
-    resolved? = resolved?(audience)
+  @doc false
+  def cast_allow(v) when v in ["allow", "deny"], do: {:ok, v}
 
-    {allowed, withheld} =
-      Enum.reduce(inputs, {[], []}, fn input, {ok, out} ->
-        case verdict(input, audience, resolved?, snapshot) do
-          :allow -> {[input.id | ok], out}
-          {:withhold, reason, conflicts} -> {ok, [withheld(input, reason, conflicts) | out]}
-        end
-      end)
-
-    decision = %{
-      mode: mode,
-      audience: audience,
-      allowed: Enum.reverse(allowed),
-      withheld: Enum.reverse(withheld),
-      labels: labels(inputs),
-      unclassified: Enum.any?(inputs, &(&1.labels == :unclassified)),
-      snapshot: %{version: snapshot.version, policies: used(inputs, snapshot.policies)},
-      unwrapped: []
-    }
-
-    Map.put(decision, :id, decision_id(decision, inputs))
-  end
-
-  @doc """
-  What the audience is told of a withheld input (§5.4): in `:soft` mode,
-  the resident's own context, the input named and the domains in
-  conflict; in `:hard` mode, the generic reason and the decision id.
-  """
-  def told(%{mode: :soft, id: id}, w) do
-    if Enum.any?(w.conflicts, &house?/1),
-      do: "withheld_by_policy (decision #{id})",
-      else: "withheld: #{w.ref || w.id}, #{reason_words(w.reason)}#{conflict_words(w.conflicts)}"
-  end
-
-  def told(%{mode: :hard, id: id}, _w), do: "withheld_by_policy (decision #{id})"
-
-  @doc """
-  A deliberate unwrap (§5.2): in the resident's own composition, one
-  withheld input released by her act, recorded on the decision as a new
-  one (a new id). Never in `:hard` mode, where no unwrap exists.
-  """
-  def unwrap(%{mode: :soft} = decision, input_id, note) when is_binary(note) and note != "" do
-    case Enum.split_with(
-           decision.withheld,
-           &(&1.id == input_id and not Enum.any?(&1.conflicts, fn label -> house?(label) end))
-         ) do
-      {[w], rest} ->
-        unwrapped = [%{id: w.id, note: note, from: decision.id} | decision.unwrapped]
-
-        decision
-        |> Map.merge(%{allowed: decision.allowed ++ [w.id], withheld: rest, unwrapped: unwrapped})
-        |> then(&Map.put(&1, :id, decision_id(&1, [])))
-        |> then(&{:ok, &1})
-
-      {[], _} ->
-        {:error, Error.new(:kumbukumbu_unwrap_refused, :kumbukumbu_audience_unwrap_not_withheld)}
-    end
-  end
-
-  def unwrap(%{mode: :hard}, _input_id, _note),
-    do: {:error, Error.new(:kumbukumbu_unwrap_refused, :kumbukumbu_audience_unwrap_hard)}
-
-  def unwrap(_decision, _input_id, _note),
-    do: {:error, Error.new(:kumbukumbu_unwrap_refused, :kumbukumbu_audience_unwrap_no_note)}
-
-  # ---- the verdict for one input ----
-
-  defp verdict(
-         %{id: "read/house/" <> _, labels: :unclassified, source_house: house},
-         %{kind: "household", id: house},
-         true,
-         %{house: house}
-       ),
-       do: :allow
-
-  defp verdict(input, audience, resolved?, snapshot) do
-    policies = snapshot.policies
-    # The researcher's default for a domain with no policy (kumbukumbu#86).
-    policies =
-      if audience.kind == "researcher", do: researcher(policies, input, snapshot), else: policies
-
-    if is_list(input.labels) and Enum.any?(input.labels, &house?/1) do
-      labels = if private?(audience), do: Enum.filter(input.labels, &house?/1), else: input.labels
-
-      if resolved?,
-        do: label_verdicts(labels, audience, snapshot.policies),
-        else: {:withhold, :unresolved_audience, []}
-    else
-      personal(input, audience, resolved?, policies)
-    end
-  end
-
-  defp personal(input, audience, resolved?, policies) do
-    cond do
-      private?(audience) ->
-        :allow
-
-      not resolved? ->
-        {:withhold, :unresolved_audience, []}
-
-      # A private soul line (agathos-daimon#55): dyad-only, no grant path.
-      input.labels == :private ->
-        {:withhold, :private, []}
-
-      input.labels == :unclassified ->
-        {:withhold, :unclassified, []}
-
-      input.labels == :common_room ->
-        label_verdicts([@common_room], audience, policies)
-
-      input.labels == [] ->
-        {:withhold, :unclassified, []}
-
-      true ->
-        label_verdicts(input.labels, audience, policies)
-    end
-  end
-
-  # Before the researcher, a domain's policy decides only where it names
-  # the researcher (an explicit allow or deny); otherwise, or with no
-  # policy at all, the researcher's default stands in for the policy's
-  # own (kumbukumbu#86: her freedom to search, his to tighten).
-  defp researcher(policies, %{labels: labels}, snapshot) when is_list(labels) do
-    default = Map.get(snapshot, :researcher, "allow")
-    for_labels = Enum.map(labels, &researcher_policy(policy(&1, policies), &1, default))
-    others = Enum.reject(policies, fn p -> Enum.any?(labels, &(policy(&1, [p]) != nil)) end)
-    for_labels ++ others
-  end
-
-  defp researcher(policies, _input, _snapshot), do: policies
-
-  defp researcher_policy(nil, label, default),
-    do: %{domain: label, default: default, allow: [], deny: []}
-
-  defp researcher_policy(p, _label, default),
-    do: if(names_researcher?(p), do: p, else: %{p | default: default})
-
-  defp names_researcher?(p),
-    do: Enum.any?(p.allow ++ p.deny, &(&1.kind == "researcher"))
-
-  # Every label must permit; the conflicts are the labels that do not.
-  defp label_verdicts(labels, audience, policies) do
-    refusals =
-      for label <- labels,
-          reason = refusal(label, audience, policies),
-          reason != nil,
-          do: {label, reason}
-
-    case refusals do
-      [] -> :allow
-      [{_, reason} | _] -> {:withhold, reason, Enum.map(refusals, &elem(&1, 0))}
-    end
-  end
-
-  defp refusal(label, audience, policies) do
-    case policy(label, policies) do
-      nil -> if label == @common_room, do: common_room_default(audience), else: :no_policy
-      p -> evaluate(p, audience)
-    end
-  end
-
-  # The common room with no policy: any audience but the public ones.
-  defp common_room_default(%{kind: kind}) when kind in @public, do: :not_allowed
-  defp common_room_default(_audience), do: nil
-
-  # Deny wins; else an allow; else the default (the witness, 2026-11-20).
-  defp evaluate(p, audience) do
-    cond do
-      Enum.any?(p.deny, &matches?(&1, audience)) -> :denied
-      Enum.any?(p.allow, &matches?(&1, audience)) -> nil
-      p.default == "allow" -> nil
-      true -> :not_allowed
-    end
-  end
-
-  defp matches?(%{kind: kind, id: "*"}, %{kind: kind}), do: true
-  defp matches?(%{kind: kind, id: id}, %{kind: kind, id: id}), do: true
-
-  defp matches?(%{kind: kind, id: id}, %{kind: kind} = audience),
-    do: id in Map.get(audience, :aliases, [])
-
-  defp matches?(_grant, _audience), do: false
-
-  @doc "A named off-room grant in the same decision snapshot. Defaults never widen common recall."
-  def explicit_grant?(%{audience: audience, snapshot: snapshot}, label) do
-    case policy(label, snapshot.policies) do
-      nil -> false
-      p -> Enum.any?(p.allow, &matches?(&1, audience)) and evaluate(p, audience) == nil
-    end
-  end
-
-  defp policy(label, policies),
-    do:
-      Enum.find(policies, fn p ->
-        p.domain.person == label.person and p.domain.domain == label.domain
-      end)
-
-  defp house?(%{person: "house/" <> _}), do: true
-  defp house?(_), do: false
-
-  defp private?(%{kind: "dyad"}), do: true
-  defp private?(%{kind: "conversation", visibility: "private"}), do: true
-  defp private?(_audience), do: false
-
-  defp resolved?(%{kind: kind, id: id}) when is_binary(kind) and is_binary(id) and id != "",
-    do: true
-
-  defp resolved?(_audience), do: false
-
-  defp withheld(input, reason, conflicts),
-    do: %{id: input.id, ref: Map.get(input, :ref), reason: reason, conflicts: conflicts}
-
-  defp labels(inputs) do
-    inputs
-    |> Enum.flat_map(fn
-      %{labels: list} when is_list(list) -> list
-      %{labels: :common_room} -> [@common_room]
-      _unclassified -> []
-    end)
-    |> Enum.uniq()
-  end
-
-  defp used(inputs, policies) do
-    ls = labels(inputs)
-    for p <- policies, Enum.any?(ls, &(&1 == p.domain)), do: p
-  end
-
-  defp decision_id(decision, inputs) do
-    term =
-      {decision.audience.kind, decision.audience.id, decision.allowed,
-       Enum.map(decision.withheld, & &1.id), Enum.map(inputs, & &1.id), decision.snapshot.version,
-       Enum.map(decision.unwrapped, & &1.id)}
-
-    house = Enum.filter(decision.snapshot.policies, &house?(&1.domain))
-
-    term =
-      if house != [] or Enum.any?(inputs, &Map.has_key?(&1, :source_house)),
-        do: {term, house, decision.audience.participants},
-        else: term
-
-    :sha256
-    |> :crypto.hash(:erlang.term_to_binary(term))
-    |> Base.url_encode64(padding: false)
-    |> binary_part(0, 12)
-  end
-
-  defp reason_words(:no_policy), do: "its domain has no policy for audiences past the dyad"
-  defp reason_words(:denied), do: "a policy denies this audience"
-  defp reason_words(:not_allowed), do: "no policy allows this audience"
-  defp reason_words(:unclassified), do: "its provenance is unclassified"
-  defp reason_words(:unresolved_audience), do: "the audience is not resolved"
-  defp reason_words(:private), do: "it is private to you and your witness"
-
-  defp conflict_words([]), do: ""
-
-  defp conflict_words(conflicts),
-    do: " (in conflict with this audience: #{Enum.map_join(conflicts, ", ", & &1.domain)})"
+  # oneiroi:allow error_site: a config cast's contract is {:error, report_line}, printed at boot (Oneiroi.Config)
+  def cast_allow(other), do: {:error, "is #{inspect(other)}, expected \"allow\" or \"deny\""}
 end

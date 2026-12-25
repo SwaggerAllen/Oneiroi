@@ -7,10 +7,6 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
 
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Audience
-  alias Oneiroi.Kumbukumbu.Audience.Domains
-  alias Oneiroi.Kumbukumbu.Audience.Ledger
-  alias Oneiroi.Kumbukumbu.Audience.SceneFacts
-  alias Oneiroi.Kumbukumbu.Edges.EdgeTables
   alias Oneiroi.Kumbukumbu.Retrieval.Index
   alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Scope
@@ -95,18 +91,18 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
     |> Enum.uniq()
     |> Enum.chunk_every(@refs_per_statement)
     |> Enum.flat_map(fn batch -> Scope.resident(id, fn -> Store.recall_labels(batch) end) end)
-    |> Enum.group_by(&elem(&1, 0), &SceneFacts.label/1)
+    |> Enum.group_by(&elem(&1, 0), &Audience.scene_facts_label/1)
     |> Map.new(fn {ref, labels} -> {ref, Enum.uniq(labels)} end)
   end
 
-  @doc "A scene's labels by range: `Oneiroi.Kumbukumbu.Audience.SceneFacts.scene_labels/2`."
-  defdelegate scene_labels(id, scenes), to: SceneFacts
+  @doc "A scene's labels by range: `Audience.scene_facts_scene_labels/2`."
+  defdelegate scene_labels(id, scenes), to: Audience, as: :scene_facts_scene_labels
 
-  @doc "Each range's bounds: `Oneiroi.Kumbukumbu.Audience.SceneFacts.scene_bounds/2`."
-  defdelegate scene_bounds(id, scenes), to: SceneFacts
+  @doc "Each range's bounds: `Audience.scene_facts_scene_bounds/2`."
+  defdelegate scene_bounds(id, scenes), to: Audience, as: :scene_facts_scene_bounds
 
-  @doc "The checks whose terms a range covers: `Oneiroi.Kumbukumbu.Audience.SceneFacts.covered_terms/2`."
-  defdelegate covered_terms(id, checks), to: SceneFacts
+  @doc "The checks whose terms a range covers: `Audience.scene_facts_covered_terms/2`."
+  defdelegate covered_terms(id, checks), to: Audience, as: :scene_facts_covered_terms
 
   @doc """
   One page of her nearest transcript passages past their doors
@@ -224,11 +220,11 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
 
   def inventory(id), do: Scope.resident(id, &Store.recall_inventory/0)
 
-  @doc "A target's current retrieval identity and inherited policy: `Oneiroi.Kumbukumbu.Audience.Ledger.metadata/2`."
-  defdelegate metadata(id, target), to: Ledger
+  @doc "A target's current retrieval identity and inherited policy: `Audience.ledger_metadata/2`."
+  defdelegate metadata(id, target), to: Audience, as: :ledger_metadata
 
-  @doc "`metadata/2` for many targets: `Oneiroi.Kumbukumbu.Audience.Ledger.metadata_many/2`."
-  defdelegate metadata_many(id, targets), to: Ledger
+  @doc "`metadata/2` for many targets: `Audience.ledger_metadata_many/2`."
+  defdelegate metadata_many(id, targets), to: Audience, as: :ledger_metadata_many
 
   @doc """
   The keys of `metas` (target => metadata) that `permitted?/4` would allow,
@@ -285,7 +281,9 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
     # current policy no longer admits is dropped (case 36). Her own
     # account of use stays, under its own audience (kumbukumbu#220).
     lookup = metadata_many(id, Enum.uniq(refs ++ routes))
-    allowed = permitted_keys(id, lookup, Domains.current(id, key), Audience.audience("dyad", id))
+
+    allowed =
+      permitted_keys(id, lookup, Audience.domains_current(id, key), Audience.audience("dyad", id))
 
     for u <- uses,
         keep?(u, allowed, lookup),
@@ -375,7 +373,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
 
   @doc "Read only learned connections between admitted endpoints, after the established cutover."
   def connect(id, slug, rows, seeds) do
-    if EdgeTables.refold_swapped?() and seeds != [] do
+    if Store.edge_tables_refold_swapped?() and seeds != [] do
       keys =
         Map.new(rows, fn row ->
           name = String.replace_prefix(row.citation, slug <> ":", "")

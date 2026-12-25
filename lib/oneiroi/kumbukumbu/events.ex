@@ -12,6 +12,13 @@ defmodule Oneiroi.Kumbukumbu.Events do
   optional and absent before kumbukumbu#50, `instant_inferred` (true when
   the source carried no instant and `sent_at` only keeps the order).
   """
+  use Boundary,
+    deps: [Oneiroi.Kumbukumbu.Sessions, Oneiroi.Kumbukumbu.Store],
+    # Every event struct, both streams': what other systems subscribe to
+    # and match, and what the names of the stored types are (apsu#94).
+    exports: :all
+
+  use Oneiroi.Subsystem, system: :kumbukumbu, slug: :events
 
   defmodule SessionOpened do
     # `participants` are the account ids party to the session (spec
@@ -26,7 +33,7 @@ defmodule Oneiroi.Kumbukumbu.Events do
     # which is the truth about it. The kind `adapter` arrived with it, a
     # value and not a shape: the upcaster gives a session an adapter
     # opened as `main` before it the kind one opened now gets, by the
-    # one rule in `Kinds.kind_for/2`. Version 4 adds `work`
+    # one rule in `Sessions.kind_for/2`. Version 4 adds `work`
     # (kumbukumbu#136): on a work run's conversation, its task, activity
     # and queue space (`task`, `act`, `space`, and `space_name`, the
     # succession workspace's name for a title, nil for the house), so its
@@ -51,11 +58,11 @@ defmodule Oneiroi.Kumbukumbu.Events do
   end
 
   defimpl Commanded.Event.Upcaster, for: SessionOpened do
-    alias Oneiroi.Kumbukumbu.Conversations.Kinds
+    alias Oneiroi.Kumbukumbu.Sessions
 
     def upcast(event, _metadata) do
       event
-      |> Map.put(:kind, Kinds.kind_for(event.kind, event.adapter))
+      |> Map.put(:kind, Sessions.kind_for(event.kind, event.adapter))
       |> Map.put_new(:coder_slot, nil)
     end
   end
@@ -395,26 +402,25 @@ defmodule Oneiroi.Kumbukumbu.Events do
       fields: [:id, :resident_id, :session_key, :turn_ref, :injections, :reach_evidence],
       added: [:reach_evidence]
 
-    alias Oneiroi.Kumbukumbu.Conversations.ContextRecord
-    alias Oneiroi.Kumbukumbu.Conversations.ContextTexts
+    alias Oneiroi.Kumbukumbu.Store
 
     @doc false
     def prepare_append(event) do
-      case ContextRecord.texts(event.injections) do
+      case Store.context_record_texts(event.injections) do
         texts when map_size(texts) == 0 ->
-          {%{event | injections: Enum.map(event.injections, &ContextRecord.strip/1)}, nil}
+          {%{event | injections: Enum.map(event.injections, &Store.context_record_strip/1)}, nil}
 
         texts ->
-          {%{event | injections: Enum.map(event.injections, &ContextRecord.strip/1)},
+          {%{event | injections: Enum.map(event.injections, &Store.context_record_strip/1)},
            fn conn ->
-             ContextTexts.write_before_append(conn, event.resident_id, texts, event.at)
+             Store.context_texts_write_before_append(conn, event.resident_id, texts, event.at)
            end}
       end
     end
 
     defimpl Commanded.Event.Upcaster do
       def upcast(%{injections: injections} = event, _metadata) when is_list(injections),
-        do: %{event | injections: Enum.map(injections, &ContextRecord.upcast/1)}
+        do: %{event | injections: Enum.map(injections, &Store.context_record_upcast/1)}
 
       def upcast(event, _metadata), do: event
     end
@@ -625,7 +631,7 @@ defmodule Oneiroi.Kumbukumbu.Events do
         :calls
       ]
 
-    alias Oneiroi.Kumbukumbu.Conversations.ContextTexts
+    alias Oneiroi.Kumbukumbu.Store
 
     @doc false
     def prepare_append(event) do
@@ -641,7 +647,7 @@ defmodule Oneiroi.Kumbukumbu.Events do
         else:
           {%{event | calls: calls},
            fn conn ->
-             ContextTexts.write_before_append(conn, event.resident_id, texts, event.at)
+             Store.context_texts_write_before_append(conn, event.resident_id, texts, event.at)
            end}
     end
   end

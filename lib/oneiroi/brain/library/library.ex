@@ -16,7 +16,6 @@ defmodule Oneiroi.Brain.Library.Library do
   alias Oneiroi.Brain.Tools.Uses
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.Citations
   alias Oneiroi.Seshat.Library.Documents
@@ -1532,7 +1531,7 @@ defmodule Oneiroi.Brain.Library.Library do
 
   defp ledger(turn, %{kind: kind, ref: ref}, content) when kind in @numbered do
     target = "#{kind}/#{ref}"
-    labels = CommonRecall.metadata(turn.resident_id, target)[:labels]
+    labels = Kumbukumbu.common_recall_metadata(turn.resident_id, target)[:labels]
 
     Kumbukumbu.note_read_labelled(
       turn.resident_id,
@@ -1594,7 +1593,7 @@ defmodule Oneiroi.Brain.Library.Library do
       # document's own classification joins it too when it has one; none
       # adds nothing, so an unclassified projection never holds back
       # what the file's own labels let through.
-      case CommonRecall.metadata(turn.resident_id, identity)[:labels] do
+      case Kumbukumbu.common_recall_metadata(turn.resident_id, identity)[:labels] do
         [_ | _] = labels ->
           Kumbukumbu.note_read_labelled(
             turn.resident_id,

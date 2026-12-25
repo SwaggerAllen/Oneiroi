@@ -43,7 +43,6 @@ defmodule Oneiroi.Seshat.Citations.Resolution do
   alias Oneiroi.Eunomia
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
   alias Oneiroi.Ref
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Citations.Binding
@@ -360,11 +359,11 @@ defmodule Oneiroi.Seshat.Citations.Resolution do
   end
 
   defp day_labels(id, "scenes", row) do
-    CommonRecall.scene_labels(id, [row])[{row.from_turn, row.to_turn}]
+    Kumbukumbu.common_recall_scene_labels(id, [row])[{row.from_turn, row.to_turn}]
   end
 
   defp day_labels(id, "journal", row) do
-    inherited = CommonRecall.labels(id, [row.turn_ref])[row.turn_ref]
+    inherited = Kumbukumbu.common_recall_labels(id, [row.turn_ref])[row.turn_ref]
     Enum.uniq(List.wrap(row.labels) ++ List.wrap(inherited))
   end
 

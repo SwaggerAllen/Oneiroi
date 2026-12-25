@@ -221,7 +221,7 @@ defmodule OneiroiWeb.MCPController do
 
     first =
       if turn.coder do
-        Kumbukumbu.Conversations.coder_dropped(
+        Kumbukumbu.coder_dropped(
           turn.resident_id,
           turn.session_key,
           turn.turn_ref,

@@ -6,7 +6,7 @@ defmodule Oneiroi.Seshat.Household.Contributions do
   points back to the actual input ledger in the contributor's custody.
   """
   alias Oneiroi.Gaia
-  alias Oneiroi.Kumbukumbu.Audience.HousePolicy
+  alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.HouseIndexWorker
   alias Oneiroi.Seshat.Household.Units
@@ -32,7 +32,7 @@ defmodule Oneiroi.Seshat.Household.Contributions do
   end
 
   defp declared(w, domains) do
-    names = Enum.map(HousePolicy.domains(Gaia.house_domains(w.id)), & &1["slug"])
+    names = Enum.map(Kumbukumbu.house_policy_domains(Gaia.house_domains(w.id)), & &1["slug"])
 
     if domains != [] and domains -- names == [] do
       :ok

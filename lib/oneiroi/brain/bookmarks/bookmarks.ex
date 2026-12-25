@@ -12,8 +12,6 @@ defmodule Oneiroi.Brain.Bookmarks.Bookmarks do
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Brain.Tools.Uses
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
-  alias Oneiroi.Kumbukumbu.Retrieval.Index
   alias Oneiroi.Ref
   alias Oneiroi.Ref.Kinds
 
@@ -385,7 +383,7 @@ defmodule Oneiroi.Brain.Bookmarks.Bookmarks do
       lines =
         if rows == [],
           do: "No bookmark matches.",
-          else: Delivery.listed(rows, "bookmark", &Index.line(&1, zone))
+          else: Delivery.listed(rows, "bookmark", &Kumbukumbu.index_line(&1, zone))
 
       ReachCapture.answer(
         Delivery.join([Page.header(page), "\n", lines, Page.cut(page)]),
@@ -498,7 +496,7 @@ defmodule Oneiroi.Brain.Bookmarks.Bookmarks do
   defp authorized_bookmarks(turn) do
     id = turn.resident_id
     rows = Kumbukumbu.witness_bookmarks(id)
-    origins = CommonRecall.labels(id, Enum.map(rows, & &1.anchor_ref))
+    origins = Kumbukumbu.common_recall_labels(id, Enum.map(rows, & &1.anchor_ref))
     labels = Kumbukumbu.bookmark_labels(id, Enum.map(rows, & &1.number))
 
     # A sealed anchor stays out even in her dyad, as its open does.
@@ -782,8 +780,8 @@ defmodule Oneiroi.Brain.Bookmarks.Bookmarks do
     id = turn.resident_id
     audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
 
-    with %{target: target} = meta <- CommonRecall.metadata(id, name),
-         true <- CommonRecall.permitted?(id, meta, nil, audience) do
+    with %{target: target} = meta <- Kumbukumbu.common_recall_metadata(id, name),
+         true <- Kumbukumbu.common_recall_permitted?(id, meta, nil, audience) do
       {:ok, target, Map.take(meta, [:revision, :unit])}
     else
       _ -> {:refused, name, "house citation unavailable for this audience"}
@@ -831,7 +829,7 @@ defmodule Oneiroi.Brain.Bookmarks.Bookmarks do
   defp exists(name, kind, ref, turn) do
     id = turn.resident_id
     target = Uses.target(kind, ref)
-    meta = CommonRecall.metadata(id, target) || %{}
+    meta = Kumbukumbu.common_recall_metadata(id, target) || %{}
     canonical = Map.get(meta, :target, target)
     [kind, ref] = String.split(canonical, "/", parts: 2)
     audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
@@ -840,7 +838,7 @@ defmodule Oneiroi.Brain.Bookmarks.Bookmarks do
     # Her own dyad's feedback names any record of hers (kumbukumbu#220);
     # past the dyad only what that audience may hear.
     if (not String.contains?(ref, "@") or Map.has_key?(meta, :pin)) and
-         (ReadAccess.dyad?(turn) or CommonRecall.permitted?(id, meta, room, audience)) and
+         (ReadAccess.dyad?(turn) or Kumbukumbu.common_recall_permitted?(id, meta, room, audience)) and
          Oneiroi.Seshat.exists(id, kind, ref) == :ok,
        do:
          {:ok, canonical, Map.put(Map.take(meta, [:pin, :lineage, :revision]), :requested, name)},

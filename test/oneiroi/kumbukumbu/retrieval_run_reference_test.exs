@@ -16,10 +16,10 @@ defmodule Oneiroi.Kumbukumbu.RetrievalRunReferenceTest do
   alias Oneiroi.Brain.Turn.Assembly
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Conversations.ContextRecord
-  alias Oneiroi.Kumbukumbu.Conversations.ContextTexts
   alias Oneiroi.Kumbukumbu.Events.ContextAssembled
   alias Oneiroi.Kumbukumbu.Store.ContextInjection
+  alias Oneiroi.Kumbukumbu.Store.ContextRecord
+  alias Oneiroi.Kumbukumbu.Store.ContextTexts
   alias Oneiroi.Scope
   alias Oneiroi.Seshat
   alias Oneiroi.SimaQian

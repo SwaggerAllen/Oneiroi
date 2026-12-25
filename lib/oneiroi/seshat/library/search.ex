@@ -256,7 +256,7 @@ defmodule Oneiroi.Seshat.Search do
         turn_ref: m.turn_ref,
         cursor: "#{m.sequence}:#{m.position}"
       },
-      title: Kumbukumbu.Conversation.title(session),
+      title: Kumbukumbu.session_title(session),
       snippet: around(m.content, q),
       at: m.sent_at,
       score: nil,

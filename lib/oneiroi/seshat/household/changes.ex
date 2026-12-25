@@ -32,7 +32,7 @@ defmodule Oneiroi.Seshat.Household.Changes do
   alias Oneiroi.Actor
   alias Oneiroi.Config
   alias Oneiroi.Gaia
-  alias Oneiroi.Kumbukumbu.Audience
+  alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Retrieval
   alias Oneiroi.Seshat.Household.Units
@@ -100,7 +100,7 @@ defmodule Oneiroi.Seshat.Household.Changes do
   defp visible_items(items, view, w, id, audience) do
     if Units.governed?(view) or audience != nil do
       rows = Units.enumerate(w, view)
-      visible = Retrieval.readable(id, rows, audience || Audience.audience("dyad", id))
+      visible = Retrieval.readable(id, rows, audience || Kumbukumbu.audience("dyad", id))
       allowed = MapSet.new(visible, & &1.unit)
       files = Files.files(view)
       Enum.filter(items, &(files[&1["p"]] == &1["s"] and MapSet.member?(allowed, unit(&1))))

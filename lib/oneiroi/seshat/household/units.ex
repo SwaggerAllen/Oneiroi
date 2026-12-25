@@ -7,8 +7,7 @@ defmodule Oneiroi.Seshat.Household.Units do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Gaia
-  alias Oneiroi.Kumbukumbu.Audience
-  alias Oneiroi.Kumbukumbu.Audience.HousePolicy
+  alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Workspace.Core
   alias Oneiroi.Seshat.Workspace.Files
@@ -211,7 +210,7 @@ defmodule Oneiroi.Seshat.Household.Units do
   # No classified inputs means no policy to fetch. A deliberate dyad
   # read still records the decision, with an empty policy snapshot.
   def decide(_, [], audience),
-    do: Audience.decide([], audience, %{version: nil, policies: []}, :hard)
+    do: Kumbukumbu.audience_decide([], audience, %{version: nil, policies: []}, :hard)
 
   def decide(id, rows, audience) do
     inputs =
@@ -221,7 +220,7 @@ defmodule Oneiroi.Seshat.Household.Units do
             labels: for(l <- r.labels, do: %{person: l["person"], domain: l["domain"]})
           }
 
-    Audience.decide_for(id, inputs, audience, :hard)
+    Kumbukumbu.audience_decide_for(id, inputs, audience, :hard)
   end
 
   def allowed(_, [], _), do: []
@@ -329,7 +328,7 @@ defmodule Oneiroi.Seshat.Household.Units do
        }}
 
   def act(row, id, domains, action, reason, catalogue) do
-    declared = Enum.map(HousePolicy.domains(catalogue), & &1["slug"])
+    declared = Enum.map(Kumbukumbu.house_policy_domains(catalogue), & &1["slug"])
 
     cond do
       not is_binary(reason) or String.trim(reason) == "" ->

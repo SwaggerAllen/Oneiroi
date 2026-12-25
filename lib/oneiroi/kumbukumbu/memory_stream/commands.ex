@@ -1,4 +1,4 @@
-defmodule Oneiroi.Kumbukumbu.MemoryCommands do
+defmodule Oneiroi.Kumbukumbu.MemoryStream.Commands do
   @moduledoc "The memory aggregate's commands; `id` is the resident's id."
 
   defmodule AddBookmark do

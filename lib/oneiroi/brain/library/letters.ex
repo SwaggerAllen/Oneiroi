@@ -12,8 +12,6 @@ defmodule Oneiroi.Brain.Library.Letters do
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Brain.Tools.Uses
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Memory.Memories
-  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
   alias Oneiroi.Seshat
 
   import Oneiroi.Brain.Tools.Args
@@ -282,8 +280,8 @@ defmodule Oneiroi.Brain.Library.Letters do
   defp admitted_self(turn, letters) do
     id = turn.resident_id
 
-    origins = CommonRecall.labels(id, Enum.map(letters, & &1.turn_ref))
-    locked = Memories.locked_sessions(id)
+    origins = Kumbukumbu.common_recall_labels(id, Enum.map(letters, & &1.turn_ref))
+    locked = Kumbukumbu.memory_locked_sessions(id)
     key = Map.get(turn, :session_key)
     room = if key, do: Kumbukumbu.domain_now(id, key)
     audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
@@ -295,7 +293,7 @@ defmodule Oneiroi.Brain.Library.Letters do
         %{citation: "self_letter/#{letter.number}", labels: labels, letter: letter}
       end
 
-    for c <- CommonRecall.admit(id, rows, room, audience), do: c.letter
+    for c <- Kumbukumbu.common_recall_admit(id, rows, room, audience), do: c.letter
   end
 
   @doc """
@@ -326,9 +324,9 @@ defmodule Oneiroi.Brain.Library.Letters do
     key = Map.get(turn, :session_key)
     room = if key, do: Kumbukumbu.domain_now(id, key)
     audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
-    locked = Memories.locked_sessions(id)
+    locked = Kumbukumbu.memory_locked_sessions(id)
     letters = Kumbukumbu.with_derived(id, "letter", letters, & &1.number)
-    origins = CommonRecall.labels(id, Enum.map(letters, & &1.turn_ref))
+    origins = Kumbukumbu.common_recall_labels(id, Enum.map(letters, & &1.turn_ref))
 
     candidates =
       for letter <- letters,
@@ -342,7 +340,7 @@ defmodule Oneiroi.Brain.Library.Letters do
         %{citation: "letter/#{letter.number}", labels: labels, letter: letter}
       end
 
-    for c <- CommonRecall.admit(id, candidates, room, audience), do: c.letter
+    for c <- Kumbukumbu.common_recall_admit(id, candidates, room, audience), do: c.letter
   end
 
   defp permitted?(%{sealed: [_ | _] = parties, resident_id: id}, %{sealed: true} = letter) do
