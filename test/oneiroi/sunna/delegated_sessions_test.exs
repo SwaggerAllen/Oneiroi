@@ -869,6 +869,38 @@ defmodule Oneiroi.Sunna.DelegatedSessionsTest do
     assert {:ok, _} = Seshat.document(ctx.id, from)
   end
 
+  test "brain#225 (2): a write's from is the source it copies, never a target: a scoped path from a source off the list is accepted; an unscoped path is still refused",
+       ctx do
+    source = "scratch/source.md"
+    scoped = "scratch/copied.md"
+
+    refute Tools.run(
+             "document_write",
+             Jason.encode!(%{path: source, content: "the words to copy"}),
+             chat_turn(ctx)
+           ) =~ "Not done"
+
+    cited = "#{ctx.slug}:#{source}"
+    n = fired!(ctx, [scoped])
+    assert {:started, _} = claimed!(ctx)
+    turn = run_turn(ctx, n)
+
+    answer = call(turn, "document_write", %{path: scoped, from: cited})
+    refute answer =~ "Not done", answer
+    assert answer =~ "Copied from"
+
+    assert [%{"tool" => "document write", "target" => ^scoped}] = entries(ctx, n, "changed")
+    assert {:ok, %{content: copied}} = Seshat.document(ctx.id, scoped)
+    assert copied =~ "source: #{cited}@"
+    assert copied =~ "the words to copy"
+
+    assert call(turn, "document_write", %{path: "scratch/elsewhere.md", from: cited}) =~
+             "out of scope: scratch/elsewhere.md is not on this session's scope list"
+
+    assert [_] = entries(ctx, n, "refused")
+    assert [_] = entries(ctx, n, "changed")
+  end
+
   test "brain#225 (d): a letter the letter checks refuse is refused by them and recorded under refused; to coder, refused",
        ctx do
     a = task!(ctx, "a")

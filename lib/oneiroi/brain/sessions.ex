@@ -380,9 +380,13 @@ defmodule Oneiroi.Brain.Sessions do
     end
   end
 
-  # A document write's path, and a move's destination, each on the list.
-  defp scope_check(session, "document_" <> _, args) do
-    paths = for p <- [args["path"], args["from"], args["to"]], is_binary(p), do: doc_path(p)
+  # A document write's path on the list, and a move's both ends, the
+  # one it leaves and the one it lands on (brain#225). Only a move's
+  # `from` is a target: a write's `from` is the citation whose words it
+  # copies (seshat#177), a source it reads, never one it writes.
+  defp scope_check(session, "document_" <> _ = key, args) do
+    named = if key == "document_move", do: [args["from"], args["to"]], else: [args["path"]]
+    paths = for p <- named, is_binary(p), do: doc_path(p)
 
     case Enum.reject(paths, &in_scope?(session, "document", &1)) do
       [] when paths != [] ->

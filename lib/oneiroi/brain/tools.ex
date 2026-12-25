@@ -1003,7 +1003,8 @@ defmodule Oneiroi.Brain.Tools do
     case Sessions.check(session, name, args, write?) do
       :ok ->
         before = if write?, do: Sessions.identity(session, name, args)
-        answer = run_unbounded(name, arguments, turn)
+        {collecting, added} = collecting(name, turn)
+        answer = run_unbounded(name, arguments, collecting)
 
         _ =
           Sessions.record(
@@ -1011,10 +1012,10 @@ defmodule Oneiroi.Brain.Tools do
             turn,
             name,
             args,
-            {:ran, before, answer_words(answer), write?, new_outputs(answer, turn)}
+            {:ran, before, answer_words(answer), write?, new_outputs(answer, collecting)}
           )
 
-        answer
+        uncollected(answer, added)
 
       {:refused, words, target} ->
         mark(:refused)
@@ -1022,6 +1023,31 @@ defmodule Oneiroi.Brain.Tools do
         Args.not_done() <> words
     end
   end
+
+  # A letter sent on a turn that keeps no outputs of its own (a runner's
+  # turn over /mcp, or any adapter's) still reaches the record by the
+  # number the send returned (brain#225, seshat#194): the send runs on the
+  # turn given what `Uses.output/5` collects into, and what was added for
+  # it is taken off the turn it hands back, so the turn records what it
+  # recorded before.
+  defp collecting("letter_send", turn) do
+    added = Enum.reject([:feedback, :uses, :slug], &Map.has_key?(turn, &1))
+
+    collecting =
+      turn
+      |> Map.put_new(:feedback, %{outputs: []})
+      |> Map.put_new(:uses, [])
+      |> Map.put_new(:slug, nil)
+
+    {collecting, added}
+  end
+
+  defp collecting(_name, turn), do: {turn, []}
+
+  defp uncollected({:turn_update, words, updated}, [_ | _] = added),
+    do: {:turn_update, words, Map.drop(updated, added)}
+
+  defp uncollected(answer, _added), do: answer
 
   # What the call itself recorded as its outputs (`Uses.output/5`), the
   # sent letter's own number among them: the record reads a number from
