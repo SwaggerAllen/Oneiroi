@@ -8,7 +8,6 @@ defmodule Oneiroi.Brain.Succession do
     deps: [
       Oneiroi.Brain.Error,
       Oneiroi.Brain.Toolkit,
-      Oneiroi.Brain,
       Oneiroi.Brain.Tools,
       Oneiroi.Brain.Turn,
       Oneiroi.AgathosDaimon,
@@ -17,9 +16,7 @@ defmodule Oneiroi.Brain.Succession do
       Oneiroi.Kumbukumbu,
       Oneiroi.Nisaba
     ],
-    exports: [
-      SuccessionWake
-    ]
+    exports: []
 
   use Oneiroi.Subsystem, system: :brain, slug: :succession
 
@@ -31,4 +28,17 @@ defmodule Oneiroi.Brain.Succession do
     do: [
       {Oneiroi.Brain.Succession.SuccessionTools, 27}
     ]
+
+  alias Oneiroi.Brain.Succession.SuccessionWake
+
+  @doc "See `Oneiroi.Brain.Succession.SuccessionWake.wake/2`."
+  defexport(wake(resident_id, note), do: SuccessionWake.wake(resident_id, note))
+
+  @doc "See `Oneiroi.Brain.Succession.SuccessionWake.wake/3`."
+  defexport(wake(resident_id, note, session), do: SuccessionWake.wake(resident_id, note, session))
+
+  @doc "See `Oneiroi.Brain.Succession.SuccessionWake.wake/4`."
+  defexport(wake(resident_id, note, session, opts),
+    do: SuccessionWake.wake(resident_id, note, session, opts)
+  )
 end

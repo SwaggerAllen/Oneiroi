@@ -2,13 +2,12 @@ defmodule Oneiroi.Brain.Queue do
   @moduledoc """
   The house queue from her side (`systems/brain/queue.md`): the queue
   tools, the merge watch and merge pass, the pull-requests port and
-  delegated sessions. This module is the subsystem's boundary.
+  delegated sessions. This module is the subsystem's facade.
   """
   use Boundary,
     deps: [
       Oneiroi.Brain.Error,
       Oneiroi.Brain.Toolkit,
-      Oneiroi.Brain,
       Oneiroi.Brain.Tools,
       Oneiroi.AgathosDaimon,
       Oneiroi.Gaia,
@@ -18,18 +17,16 @@ defmodule Oneiroi.Brain.Queue do
       Oneiroi.Sunna
     ],
     exports: [
+      # oneiroi:allow unwrapped_export a legacy Oban shim (lib/oneiroi/brain/legacy_workers.ex) runs it under its old name until the release after PR #436
       AutoMergeTickWorker,
+      # oneiroi:allow unwrapped_export a legacy Oban shim (lib/oneiroi/brain/legacy_workers.ex) runs it under its old name until the release after PR #436
       AutoMergeWorker,
-      HouseCopy,
-      HouseQueue,
+      # oneiroi:allow unwrapped_export a legacy Oban shim (lib/oneiroi/brain/legacy_workers.ex) runs it under its old name until the release after PR #436
       MergePassRetryWorker,
+      # oneiroi:allow unwrapped_export a legacy Oban shim (lib/oneiroi/brain/legacy_workers.ex) runs it under its old name until the release after PR #436
       MergePassWorker,
-      MergeWatchWorker,
-      Pulls,
-      Pulls.Fake,
-      Pulls.GitHub,
-      QueueDocs,
-      QueueHeads
+      # oneiroi:allow unwrapped_export a legacy Oban shim (lib/oneiroi/brain/legacy_workers.ex) runs it under its old name until the release after PR #436
+      MergeWatchWorker
     ]
 
   use Oneiroi.Subsystem, system: :brain, slug: :queue
@@ -159,4 +156,130 @@ defmodule Oneiroi.Brain.Queue do
   defp pulls_client("fake"), do: {:ok, :"Elixir.Oneiroi.Brain.Queue.Pulls.Fake"}
   # oneiroi:allow error_site: a config cast's contract is Oneiroi.Config's {:error, message}
   defp pulls_client(other), do: {:error, "is #{inspect(other)}, expected github or fake"}
+  alias Oneiroi.Brain.Queue.HouseCopy
+  alias Oneiroi.Brain.Queue.HouseQueue
+  alias Oneiroi.Brain.Queue.Pulls
+  alias Oneiroi.Brain.Queue.QueueDocs
+  alias Oneiroi.Brain.Queue.QueueHeads
+
+  @doc "See `Oneiroi.Brain.Queue.HouseQueue.take/4`."
+  defexport(queue_take(household_id, task, act, actor),
+    do: HouseQueue.take(household_id, task, act, actor)
+  )
+
+  @doc "See `Oneiroi.Brain.Queue.HouseQueue.take/5`."
+  defexport(queue_take(household_id, task, act, actor, opts),
+    do: HouseQueue.take(household_id, task, act, actor, opts)
+  )
+
+  @doc "See `Oneiroi.Brain.Queue.HouseQueue.finish/5`."
+  defexport(queue_finish(household_id, task, act, attrs, actor),
+    do: HouseQueue.finish(household_id, task, act, attrs, actor)
+  )
+
+  @doc "See `Oneiroi.Brain.Queue.HouseQueue.finish/6`."
+  defexport(queue_finish(household_id, task, act, attrs, actor, opts),
+    do: HouseQueue.finish(household_id, task, act, attrs, actor, opts)
+  )
+
+  @doc "Decides a review on what the reviewer read: `pin` (the head now when not named), the head read now beside it."
+  defexport(queue_decide(household_id, task, act, attrs, actor),
+    do: HouseQueue.decide(household_id, task, act, attrs, actor)
+  )
+
+  @doc "Decides a review on what the reviewer read: `pin` (the head now when not named), the head read now beside it."
+  defexport(queue_decide(household_id, task, act, attrs, actor, opts),
+    do: HouseQueue.decide(household_id, task, act, attrs, actor, opts)
+  )
+
+  @doc "See `Oneiroi.Brain.Queue.HouseQueue.fill_slot/5`."
+  defexport(queue_fill_slot(household_id, task, slot, artifact, actor),
+    do: HouseQueue.fill_slot(household_id, task, slot, artifact, actor)
+  )
+
+  @doc "See `Oneiroi.Brain.Queue.HouseQueue.attach_pr/5`."
+  defexport(queue_attach_pr(household_id, task, act, artifact, actor),
+    do: HouseQueue.attach_pr(household_id, task, act, artifact, actor)
+  )
+
+  @doc "See `Oneiroi.Brain.Queue.HouseQueue.promote_activity/4`."
+  defexport(promote_activity(resident_id, household_id, task, act),
+    do: HouseQueue.promote_activity(resident_id, household_id, task, act)
+  )
+
+  @doc "See `Oneiroi.Brain.Queue.HouseQueue.refresh_copy/5`."
+  defexport(promote_refresh(resident_id, household_id, task, act, r),
+    do: HouseQueue.refresh_copy(resident_id, household_id, task, act, r)
+  )
+
+  @doc "See `Oneiroi.Brain.Queue.HouseQueue.promote/6`."
+  defexport(promote(actor, path, household_id, task, act, attrs),
+    do: HouseQueue.promote(actor, path, household_id, task, act, attrs)
+  )
+
+  @doc "See `Oneiroi.Brain.Queue.HouseQueue.reviews_reading/2`."
+  defexport(reviews_reading(actor, path), do: HouseQueue.reviews_reading(actor, path))
+
+  @doc "See `Oneiroi.Brain.Queue.HouseCopy.decide/4`."
+  defexport(promote_decision(resident_id, key, task, act),
+    do: HouseCopy.decide(resident_id, key, task, act)
+  )
+
+  @doc "See `Oneiroi.Brain.Queue.HouseCopy.decide/5`."
+  defexport(promote_decision(resident_id, key, task, act, opts),
+    do: HouseCopy.decide(resident_id, key, task, act, opts)
+  )
+
+  @doc "Every citation in a list checked; the first refusal, or `:ok`."
+  defexport(document_check(household_id, citations),
+    do: QueueDocs.check_all(household_id, citations)
+  )
+
+  @doc "The citations a task opening names: its slots', its links' and, given whole, its layers' artifacts."
+  defexport(document_citations(attrs), do: QueueDocs.of_opening(attrs))
+
+  @doc "The refusal in words for her tools: what is wrong, and what was meant when known."
+  defexport(document_said(arg1), do: QueueDocs.said(arg1))
+
+  @doc "The head commit of what `citation` names in this household, or nil."
+  defexport(queue_head(household_id, nil), do: QueueHeads.head(household_id, nil))
+
+  @doc "See `Oneiroi.Brain.Queue.Pulls.head/2`."
+  defexport(pr_head(repo, number), do: Pulls.head(repo, number))
+
+  @doc "See `Oneiroi.Brain.Queue.Pulls.head/3`."
+  defexport(pr_head(repo, number, token), do: Pulls.head(repo, number, token))
+
+  @doc "See `Oneiroi.Brain.Queue.Pulls.file_at/3`."
+  defexport(file_at(repo, path, ref), do: Pulls.file_at(repo, path, ref))
+
+  @doc "See `Oneiroi.Brain.Queue.Pulls.file_at/4`."
+  defexport(file_at(repo, path, ref, token), do: Pulls.file_at(repo, path, ref, token))
+
+  @doc "See `Oneiroi.Brain.Queue.Pulls.default_head/1`."
+  defexport(default_head(repo), do: Pulls.default_head(repo))
+
+  @doc "See `Oneiroi.Brain.Queue.Pulls.default_head/2`."
+  defexport(default_head(repo, token), do: Pulls.default_head(repo, token))
+
+  @doc "See `Oneiroi.Brain.Queue.Pulls.own_repo/0`."
+  defexport(own_repo(), do: Pulls.own_repo())
+
+  @doc "See `Oneiroi.Brain.Queue.Pulls.meta/1`."
+  defexport(pr_meta(number), do: Pulls.meta(number))
+
+  @doc "See `Oneiroi.Brain.Queue.Pulls.meta/2`."
+  defexport(pr_meta(number, from), do: Pulls.meta(number, from))
+
+  @doc "See `Oneiroi.Brain.Queue.Pulls.meta/3`."
+  defexport(pr_meta(number, from, token), do: Pulls.meta(number, from, token))
+
+  @doc "See `Oneiroi.Brain.Queue.Pulls.diffs/2`."
+  defexport(pr_diffs(number, names), do: Pulls.diffs(number, names))
+
+  @doc "See `Oneiroi.Brain.Queue.Pulls.diffs/3`."
+  defexport(pr_diffs(number, names, from), do: Pulls.diffs(number, names, from))
+
+  @doc "See `Oneiroi.Brain.Queue.Pulls.diffs/4`."
+  defexport(pr_diffs(number, names, from, token), do: Pulls.diffs(number, names, from, token))
 end

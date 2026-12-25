@@ -7,8 +7,8 @@ defmodule Oneiroi.Eunomia.RegressionTest do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.PubSub
-  alias Oneiroi.Brain.Tools
   alias Oneiroi.Brain.Toolkit.Action
+  alias Oneiroi.Brain.Tools
   alias Oneiroi.Eunomia
   alias Oneiroi.Eunomia.Regression
   alias Oneiroi.Fixtures
@@ -553,7 +553,7 @@ defmodule Oneiroi.Eunomia.RegressionTest do
     # The trial calls every write tool with the run's text in every field
     # it has (brain#40): each is answered and none records.
     calls =
-      for key <- Tools.writes() do
+      for key <- Tools.Runtime.writes() do
         %{family: family, action: action} = Action.handler(key)
 
         arguments =
@@ -632,7 +632,7 @@ defmodule Oneiroi.Eunomia.RegressionTest do
     end
 
     # The brain's tools expose no run: the tool table has no regression entry.
-    refute Enum.any?(Tools.definitions(), &(&1.function.name =~ "regression"))
+    refute Enum.any?(Tools.Runtime.definitions(), &(&1.function.name =~ "regression"))
 
     # The trials' terms are the resident's to read and the account is
     # owed; the prompt stays sealed (spec §6.4, P22 and P27).

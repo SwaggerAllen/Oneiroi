@@ -12,8 +12,8 @@ defmodule Oneiroi.Brain.TrialTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.PubSub
-  alias Oneiroi.Brain.Tools
   alias Oneiroi.Brain.Toolkit.Action
+  alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
@@ -555,7 +555,7 @@ defmodule Oneiroi.Brain.TrialTest do
     writes = @minting ++ @done ++ @other
 
     # Every write is here, and nothing else: a write added later joins.
-    assert writes |> Enum.map(&elem(&1, 0)) |> Enum.sort() == Enum.sort(Tools.writes())
+    assert writes |> Enum.map(&elem(&1, 0)) |> Enum.sort() == Enum.sort(Tools.Runtime.writes())
 
     script(ctx.id, calls(writes))
     before = Seal.snapshot(ctx.id)
@@ -708,8 +708,8 @@ defmodule Oneiroi.Brain.TrialTest do
 
   test "every tool is classified once, read or write, and only a read runs in a trial" do
     names = Enum.map(Action.all(), & &1.key)
-    reads = Tools.reads()
-    writes = Tools.writes()
+    reads = Tools.Runtime.reads()
+    writes = Tools.Runtime.writes()
 
     unclassified = names -- (reads ++ writes)
 

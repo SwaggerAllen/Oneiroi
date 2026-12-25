@@ -6,10 +6,11 @@ defmodule Oneiroi.Brain.Tools.Custody do
   alone release nothing.
   """
 
+  alias Oneiroi.Brain.Toolkit
   alias Oneiroi.Brain.Toolkit.Spec
   alias Oneiroi.Kvasir
 
-  import Oneiroi.Brain.Toolkit.Common
+  import Oneiroi.Brain.Toolkit
 
   @fields ~w(buffer_id validation_digest return_rung investigator provider purpose disposition expiry)a
 
@@ -98,5 +99,5 @@ defmodule Oneiroi.Brain.Tools.Custody do
   end
 
   defp spec(name, description, params, required, rules),
-    do: Spec.new(name, description, params, required, rules)
+    do: Toolkit.spec_new(name, description, params, required, rules)
 end

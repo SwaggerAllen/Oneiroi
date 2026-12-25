@@ -21,10 +21,10 @@ defmodule Mix.Tasks.Oneiroi.Fixture.Run do
   1 otherwise, 2 on a refusal.
   """
   use Mix.Task
-  use Boundary, classify_to: Oneiroi.Application
+  use Boundary, classify_to: Oneiroi.Brain
 
   alias Oneiroi.Actor
-  alias Oneiroi.Brain.Turn.FixtureRun
+  alias Oneiroi.Brain.Turn
   alias Oneiroi.SimaQian.Export
 
   @switches [
@@ -41,7 +41,7 @@ defmodule Mix.Tasks.Oneiroi.Fixture.Run do
     {opts, _rest, _invalid} = OptionParser.parse(args, strict: @switches)
     chat = Keyword.get(opts, :chat_model) || Mix.raise("--chat-model is required")
     judge = Keyword.get(opts, :judge_model) || Mix.raise("--judge-model is required")
-    turns = Keyword.get(opts, :turns, length(FixtureRun.script()))
+    turns = Keyword.get(opts, :turns, length(Turn.fixture_script()))
     Mix.Task.run("app.start")
 
     provider = Oneiroi.Config.fetch!(:nisaba, :provider)
@@ -52,8 +52,8 @@ defmodule Mix.Tasks.Oneiroi.Fixture.Run do
     end
 
     {:ok, account} = account(key())
-    outcome = FixtureRun.run(account, %{chat_model: chat, judge_model: judge, turns: turns})
-    text = FixtureRun.markdown(outcome)
+    outcome = Turn.fixture_run(account, %{chat_model: chat, judge_model: judge, turns: turns})
+    text = Turn.fixture_markdown(outcome)
     Mix.shell().info(text)
     if path = Keyword.get(opts, :report), do: File.write!(path, text)
     if dir = Keyword.get(opts, :archive), do: archive(outcome, dir)
@@ -85,10 +85,10 @@ defmodule Mix.Tasks.Oneiroi.Fixture.Run do
   def asks({_outcome, report}, dir) do
     File.mkdir_p!(dir)
 
-    with text when is_binary(text) <- FixtureRun.asks_markdown(report),
+    with text when is_binary(text) <- Turn.fixture_asks_markdown(report),
          do: File.write!(Path.join(dir, "asks.md"), text)
 
-    with text when is_binary(text) <- FixtureRun.asks_markdown(report, ["continue"]),
+    with text when is_binary(text) <- Turn.fixture_asks_markdown(report, ["continue"]),
          do: File.write!(Path.join(dir, "precedent.md"), text)
 
     :ok

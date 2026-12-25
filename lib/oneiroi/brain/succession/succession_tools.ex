@@ -14,14 +14,14 @@ defmodule Oneiroi.Brain.Succession.SuccessionTools do
   """
 
   alias Oneiroi.AgathosDaimon
-  alias Oneiroi.Brain.Toolkit.Page
-  alias Oneiroi.Brain.Toolkit.Spec
+  alias Oneiroi.Brain.Toolkit
+
   alias Oneiroi.Gaia
   alias Oneiroi.Janus
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
 
-  import Oneiroi.Brain.Toolkit.Args, except: [blank: 1]
+  import Oneiroi.Brain.Toolkit, except: [blank: 1]
 
   @doc "The tool names."
   def names, do: Enum.map(specs(), & &1.name)
@@ -61,7 +61,7 @@ defmodule Oneiroi.Brain.Succession.SuccessionTools do
       "that succession tool has nothing to act on now: no succession of yours is at that stage (the preparation's tools open once your fork is made), and you are on no housemate's panel. succession_status says where things stand."
 
   @doc "The definitions."
-  def definitions, do: Enum.map(specs(), &Spec.definition/1)
+  def definitions, do: Enum.map(specs(), &Toolkit.spec_definition/1)
 
   @doc "The specs (brain#136), each in reach only while a succession needs it."
   def specs do
@@ -624,7 +624,7 @@ defmodule Oneiroi.Brain.Succession.SuccessionTools do
 
         paged = catalog_paged(args, offset, length(page), length(found))
 
-        Page.header(paged) <>
+        Toolkit.page_header(paged) <>
           "\n" <>
           Enum.join(
             [
@@ -634,7 +634,7 @@ defmodule Oneiroi.Brain.Succession.SuccessionTools do
               | Enum.map(page, &catalog_line(&1, pace, tools))
             ],
             "\n"
-          ) <> Page.cut(paged)
+          ) <> Toolkit.page_cut(paged)
     end
   end
 
@@ -2125,5 +2125,5 @@ defmodule Oneiroi.Brain.Succession.SuccessionTools do
   end
 
   defp spec(name, description, params, required, rules),
-    do: Spec.new(name, description, params, required, rules)
+    do: Toolkit.spec_new(name, description, params, required, rules)
 end

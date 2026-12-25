@@ -13,7 +13,7 @@ defmodule Oneiroi.Brain.NeedsYouTest do
   alias Oneiroi.Seshat.Kinds
 
   test "every registered source keeps the contract and declares its stages" do
-    for source <- NeedsYou.sources() do
+    for source <- NeedsYou.Listing.sources() do
       behaviours =
         source.__info__(:attributes) |> Keyword.get_values(:behaviour) |> List.flatten()
 
@@ -23,7 +23,7 @@ defmodule Oneiroi.Brain.NeedsYouTest do
       assert Enum.all?(source.stages(), &(is_binary(&1.kind) and is_binary(&1.screen)))
     end
 
-    kinds = for s <- NeedsYou.sources(), st <- s.stages(), do: st.kind
+    kinds = for s <- NeedsYou.Listing.sources(), st <- s.stages(), do: st.kind
     assert Enum.uniq(kinds) == kinds
   end
 

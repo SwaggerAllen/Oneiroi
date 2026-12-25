@@ -5,12 +5,11 @@ defmodule Oneiroi.Brain.Bookmarks.MemoryReports do
   and her answers to his proposals.
   """
 
-  alias Oneiroi.Brain.Toolkit.ReachCapture
+  alias Oneiroi.Brain.Toolkit
   alias Oneiroi.Brain.Toolkit.Spec
   alias Oneiroi.Seshat
 
-  import Oneiroi.Brain.Toolkit.Args
-  import Oneiroi.Brain.Toolkit.Common
+  import Oneiroi.Brain.Toolkit
 
   @doc "The specs of its tools (brain#136)."
   @spec specs() :: [Spec.t()]
@@ -213,7 +212,7 @@ defmodule Oneiroi.Brain.Bookmarks.MemoryReports do
           "To file it, repeat the report action with the same arguments and confirm: \"#{p.confirm}\"."
 
       {:ok, %{filed: true, filing: f}} ->
-        if f.kind == "not_found", do: ReachCapture.filing(f.number)
+        if f.kind == "not_found", do: Toolkit.reach_capture_filing(f.number)
 
         "Filed as memory report #{f.number}" <>
           if(f.kind == "correction", do: " (#{f.how})", else: "") <>
@@ -316,5 +315,5 @@ defmodule Oneiroi.Brain.Bookmarks.MemoryReports do
   end
 
   defp spec(name, description, params, required, rules),
-    do: Spec.new(name, description, params, required, rules)
+    do: Toolkit.spec_new(name, description, params, required, rules)
 end

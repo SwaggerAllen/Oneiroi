@@ -1,5 +1,7 @@
 defmodule Oneiroi.Brain.Bookmarks.HouseDelivery do
   @moduledoc "Attach facts and ledger inputs only to authorized, delivered house words."
+
+  alias Oneiroi.Brain.Toolkit
   alias Oneiroi.Brain.Toolkit.Delivery
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
@@ -14,8 +16,8 @@ defmodule Oneiroi.Brain.Bookmarks.HouseDelivery do
           do: "Meaning search degraded. Phrase results only.\n",
           else: ""
 
-      result = if lines == [], do: "No phrase matches.", else: Delivery.join(lines, "\n")
-      Delivery.join([status, result])
+      result = if lines == [], do: "No phrase matches.", else: Toolkit.delivery_join(lines, "\n")
+      Toolkit.delivery_join([status, result])
     end
   end
 
@@ -116,7 +118,7 @@ defmodule Oneiroi.Brain.Bookmarks.HouseDelivery do
   defp historical(turn, doc, words) do
     if audience(turn).kind == "dyad" do
       note(turn, doc.cited_as || doc.path, [], words)
-      Delivery.unit(words, doc.cited_as || doc.path, :read, %{revision: doc.commit})
+      Toolkit.delivery_unit(words, doc.cited_as || doc.path, :read, %{revision: doc.commit})
     else
       withheld(turn)
     end
@@ -141,7 +143,13 @@ defmodule Oneiroi.Brain.Bookmarks.HouseDelivery do
   defp deliver(turn, row, words, stage) do
     ref = row.citation || row.path
     note(turn, row.ledger_ref, row.labels, words, row[:decision])
-    Delivery.unit(words, ref, stage, Map.take(row, [:revision, :unit, :decision, :labels]))
+
+    Toolkit.delivery_unit(
+      words,
+      ref,
+      stage,
+      Map.take(row, [:revision, :unit, :decision, :labels])
+    )
   end
 
   defp note(turn, ref, labels, words, decision \\ nil),

@@ -277,4 +277,4 @@ Eight examples, seventeen cases, built as tests: examples 1 and 5 stand with the
 
 ## Depends on
 
-Boundary deps, as `lib/oneiroi/brain/tools.ex` declares them: brain, agathos-daimon, ethos, eunomia, gaia, kumbukumbu, kvasir, seshat, sima-qian, sunna.
+Boundary deps, as `lib/oneiroi/brain/tools.ex` declares them: brain/error, brain/toolkit, agathos-daimon, ethos, eunomia, gaia, kumbukumbu, kvasir, seshat, sima-qian, sunna.

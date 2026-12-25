@@ -3,8 +3,8 @@ defmodule Oneiroi.Brain.Turn.Adapter do
   The context an adapter's runtime is given (spec §8, brain#42): the
   platform's own turn assembly split in two where a runtime that keeps
   its own conversation needs it split, by the two functions the turn
-  itself is assembled from (`Oneiroi.Brain.Turn.adapter_prefix/3`,
-  `Oneiroi.Brain.Turn.adapter_turn/7`), so an adapter cannot be given
+  itself is assembled from (`Oneiroi.Brain.Turn.Run.adapter_prefix/3`,
+  `Oneiroi.Brain.Turn.Run.adapter_turn/7`), so an adapter cannot be given
   something a platform turn would not.
 
   1. **The session prefix** (`prefix/2`): the prompt, the identity files
@@ -37,11 +37,11 @@ defmodule Oneiroi.Brain.Turn.Adapter do
 
   alias Oneiroi.Actor
   alias Oneiroi.Brain.Error
-  alias Oneiroi.Brain.Plugins.Plugin
-  alias Oneiroi.Brain.Toolkit.ReachContext
-  alias Oneiroi.Brain.Tools.SurfaceKind
-  alias Oneiroi.Brain.Toolkit.Uses
-  alias Oneiroi.Brain.Turn
+  alias Oneiroi.Brain.Plugins
+  alias Oneiroi.Brain.Toolkit
+  alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.Turn.Run
+
   alias Oneiroi.Brain.Turn.Assembly
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Conversations
@@ -87,7 +87,7 @@ defmodule Oneiroi.Brain.Turn.Adapter do
   def prefix(resident_id, opts) do
     case Oneiroi.AgathosDaimon.fetch(resident_id) do
       {:ok, row} ->
-        sections = Turn.adapter_prefix(row, resident_id, runtime(opts))
+        sections = Run.adapter_prefix(row, resident_id, runtime(opts))
         limit = limit(opts)
         part = max(Keyword.get(opts, :part) || 1, 1)
         of = max(Keyword.get(opts, :of) || 1, 1)
@@ -148,7 +148,7 @@ defmodule Oneiroi.Brain.Turn.Adapter do
     kind =
       if runtime.coder,
         do: :runner,
-        else: SurfaceKind.normalize(opts[:surface_kind])
+        else: Tools.normalize_surface_kind(opts[:surface_kind])
 
     with {:ok, row} <- fetch(resident_id),
          {:ok, %{lease: lease, speaker: speaker}} <-
@@ -160,7 +160,7 @@ defmodule Oneiroi.Brain.Turn.Adapter do
              Map.put(started(opts), :surface_kind, Atom.to_string(kind))
            ) do
       t =
-        Turn.adapter_turn(
+        Run.adapter_turn(
           row,
           resident_id,
           session_key,
@@ -212,7 +212,7 @@ defmodule Oneiroi.Brain.Turn.Adapter do
                resident_id,
                session_key,
                turn_ref,
-               Uses.from_injections(injections),
+               Toolkit.uses_from_injections(injections),
                actor
              ),
            :ok <- told(resident_id, "notice" in given, actor) do
@@ -270,7 +270,7 @@ defmodule Oneiroi.Brain.Turn.Adapter do
 
   defp reach_context(_runtime, row, injections, doors, given) do
     visible_doors = if "index" in given, do: doors, else: []
-    ReachContext.build(row.id, row.slug, injections, %{doors: visible_doors})
+    Toolkit.reach_context_build(row.id, row.slug, injections, %{doors: visible_doors})
   end
 
   defp runtime(opts) do
@@ -308,7 +308,7 @@ defmodule Oneiroi.Brain.Turn.Adapter do
      [
        %{
          label: "delegation_lease",
-         tokens: Plugin.tokens(text),
+         tokens: Plugins.tokens(text),
          chars: String.length(text),
          digest: Conversations.hash(text),
          reason:

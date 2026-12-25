@@ -244,7 +244,7 @@ defmodule Oneiroi.Seshat.HouseReactsTest do
 
       assert said == "Reacted 🌿 on the trunk in #{ctx.thread}, as react #1."
       assert turn.minted == %{"house_react" => 1}
-      assert "household_react" in Tools.writes()
+      assert "household_react" in Tools.Runtime.writes()
       assert head(ctx) == head_before
       assert ledger(ctx) == []
       assert marker(ctx, ctx.lily) == nil

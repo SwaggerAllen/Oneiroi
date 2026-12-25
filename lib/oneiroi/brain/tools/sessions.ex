@@ -29,8 +29,8 @@ defmodule Oneiroi.Brain.Tools.Sessions do
   """
 
   alias Oneiroi.AgathosDaimon
-  alias Oneiroi.Brain.Toolkit.Action
-  alias Oneiroi.Brain.Toolkit.Args
+  alias Oneiroi.Brain.Toolkit
+
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Ref
   alias Oneiroi.Seshat
@@ -70,7 +70,7 @@ defmodule Oneiroi.Brain.Tools.Sessions do
 
   @doc "Every action's class (brain#224), by its key."
   @spec classes() :: %{String.t() => :default | :named | :never | :own_record}
-  def classes, do: Map.new(Action.all(), &{&1.key, class(&1)})
+  def classes, do: Map.new(Toolkit.action_all(), &{&1.key, class(&1)})
 
   @doc "One action's class (brain#224)."
   def class(%{key: key} = action) do
@@ -162,8 +162,11 @@ defmodule Oneiroi.Brain.Tools.Sessions do
 
       text ->
         case String.split(text, [" ", ".", ":", "/"], parts: 2, trim: true) do
-          [family, action] -> Action.resolve(family, String.trim(action)) || Action.handler(text)
-          [_one] -> Action.handler(text)
+          [family, action] ->
+            Toolkit.action_resolve(family, String.trim(action)) || Toolkit.action_handler(text)
+
+          [_one] ->
+            Toolkit.action_handler(text)
         end
     end
   end
@@ -174,7 +177,7 @@ defmodule Oneiroi.Brain.Tools.Sessions do
   def label(%{family: f, action: a}), do: "#{f} #{a}"
 
   def label(key) when is_binary(key) do
-    case Action.handler(key) do
+    case Toolkit.action_handler(key) do
       nil -> key
       action -> label(action)
     end
@@ -666,7 +669,7 @@ defmodule Oneiroi.Brain.Tools.Sessions do
     do: key in ["queue_move" | @own_task_writes] and numbered(args["task"]) == session.task
 
   defp refused_answer?(answer) when is_binary(answer),
-    do: String.starts_with?(answer, Args.not_done()) or String.starts_with?(answer, "Not done")
+    do: String.starts_with?(answer, Toolkit.not_done()) or String.starts_with?(answer, "Not done")
 
   defp refused_answer?(_answer), do: false
 

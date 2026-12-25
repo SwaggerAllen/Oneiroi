@@ -16,8 +16,8 @@ defmodule Oneiroi.Brain.Tools.Copies do
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
-  alias Oneiroi.Brain.Toolkit.Args
-  alias Oneiroi.Brain.Toolkit.Common
+  alias Oneiroi.Brain.Toolkit
+
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
@@ -66,7 +66,7 @@ defmodule Oneiroi.Brain.Tools.Copies do
   defp resolve(turn, from) do
     case Seshat.copy_resolve(Actor.new(:resident, turn.resident_id), from) do
       {:ok, copy} -> {:ok, copy}
-      {:error, _} = e -> {:refused, Common.text(e)}
+      {:error, _} = e -> {:refused, Toolkit.text(e)}
     end
   end
 
@@ -239,5 +239,5 @@ defmodule Oneiroi.Brain.Tools.Copies do
   defp tool("document_publish"), do: "document publish"
   defp tool(other), do: other
 
-  defp refused(words), do: {:refused, Args.not_done() <> words}
+  defp refused(words), do: {:refused, Toolkit.not_done() <> words}
 end

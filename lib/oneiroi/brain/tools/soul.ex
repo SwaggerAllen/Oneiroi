@@ -7,12 +7,13 @@ defmodule Oneiroi.Brain.Tools.Soul do
 
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.Toolkit
   alias Oneiroi.Brain.Toolkit.Spec
+
   alias Oneiroi.Ethos
   alias Oneiroi.Seshat
 
-  import Oneiroi.Brain.Toolkit.Args
-  import Oneiroi.Brain.Toolkit.Common
+  import Oneiroi.Brain.Toolkit
 
   @doc "The specs of its tools (brain#136)."
   @spec specs() :: [Spec.t()]
@@ -292,7 +293,7 @@ defmodule Oneiroi.Brain.Tools.Soul do
   # have minted already. Nothing is run. The tools whose success is `:ok`
   # answer "Done.", as `text/1` renders it.
 
-  @doc "A trial's answer to one of its writes: as on success, with nothing run (`Oneiroi.Brain.Tools.trial/3`)."
+  @doc "A trial's answer to one of its writes: as on success, with nothing run (`Oneiroi.Brain.Tools.Runtime.trial/3`)."
   def answered("identity_file_retire", args, turn),
     do: {retired_text(to_string(args["file"]), args["restore"] == true), turn}
 
@@ -350,5 +351,5 @@ defmodule Oneiroi.Brain.Tools.Soul do
   defp seeds_cited(_resident_id, _cites), do: "cites is a list of seed numbers."
 
   defp spec(name, description, params, required, rules),
-    do: Spec.new(name, description, params, required, rules)
+    do: Toolkit.spec_new(name, description, params, required, rules)
 end

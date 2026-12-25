@@ -1,17 +1,14 @@
 defmodule Oneiroi.Brain.Plugins do
   @moduledoc """
-  The plugins a turn's context is assembled from (brain#68), in the
-  order the context gives them. The first-party plugins are every
-  memory slot the platform had before plugins, carried over whole; the
-  two sealed sections that sit among them, where this conversation is
-  and a compaction summary, are named in the layout as `:where` and
-  `:summary` and stay the turn's own.
+  The plugins a turn's context is assembled from (brain#68;
+  `systems/brain/plugins.md`): their layout, their sections, the
+  installable catalog and its consent. This module is the subsystem's
+  facade; the layout is `Oneiroi.Brain.Plugins.Layout`.
   """
   use Boundary,
     deps: [
       Oneiroi.Brain.Error,
       Oneiroi.Brain.Toolkit,
-      Oneiroi.Brain,
       Oneiroi.Brain.Bookmarks,
       Oneiroi.Brain.Library,
       Oneiroi.Brain.Tools,
@@ -26,14 +23,8 @@ defmodule Oneiroi.Brain.Plugins do
       Oneiroi.Sunna
     ],
     exports: [
-      Index,
-      Pieces,
-      Pins,
-      Plugin,
-      PluginConsent,
-      Recall,
-      RecordChunkWorker,
-      Timeline
+      # oneiroi:allow unwrapped_export a legacy Oban shim (lib/oneiroi/brain/legacy_workers.ex) runs it under its old name until the release after PR #436
+      RecordChunkWorker
     ]
 
   use Oneiroi.Subsystem, system: :brain, slug: :plugins
@@ -97,104 +88,88 @@ defmodule Oneiroi.Brain.Plugins do
   # oneiroi:allow error_site: a config cast's contract is Oneiroi.Config's {:error, message}
   defp on_off(other), do: {:error, "is #{inspect(other)}, expected on or off"}
 
-  alias Oneiroi.Brain.Plugins
-  alias Oneiroi.Brain.Plugins.PluginCatalog
+  alias Oneiroi.Brain.Plugins.Index
+  alias Oneiroi.Brain.Plugins.Layout
+  alias Oneiroi.Brain.Plugins.Pieces
+  alias Oneiroi.Brain.Plugins.Plugin
+  alias Oneiroi.Brain.Plugins.PluginConsent
+  alias Oneiroi.Brain.Plugins.Recall
+  alias Oneiroi.Brain.Plugins.Timeline
 
-  @doc "The plugins of the stable prefix, after the identity files and the contract."
-  @spec prefix() :: [module()]
-  def prefix, do: [Plugins.Pins]
+  @doc "See `Oneiroi.Brain.Plugins.PluginConsent.list/1`."
+  defexport(plugins(resident_id), do: PluginConsent.list(resident_id))
 
-  @doc "The turn's slots in order, the sealed sections among them by name."
-  @spec layout() :: [module() | :where | :summary]
-  def layout do
-    [
-      Plugins.State,
-      Plugins.Budget,
-      Plugins.Timeline,
-      :where,
-      Plugins.FreeTimePlan,
-      Plugins.Goals,
-      Plugins.Letters,
-      Plugins.Index,
-      Plugins.Exploration,
-      Plugins.Character,
-      Plugins.Promised,
-      Plugins.SelfConversation,
-      Plugins.Movement,
-      Plugins.Madeleine,
-      Plugins.Dates,
-      Plugins.Figures,
-      Plugins.Journal,
-      Plugins.Honcho
-    ] ++ installable() ++ [:summary]
-  end
+  @doc "See `Oneiroi.Brain.Plugins.PluginConsent.list/2`."
+  defexport(plugins(resident_id, opts), do: PluginConsent.list(resident_id, opts))
 
-  @doc "The installable plugins of the catalog, each as `{Plugins.Files, key}`, by key."
-  @spec installable() :: [{module(), String.t()}]
-  def installable, do: Enum.map(PluginCatalog.all(), &{Plugins.Files, &1.key})
+  @doc "Proposes a change to a plugin in the catalog; the other party is told. The proposal's number."
+  defexport(propose_plugin(resident_id, key, change, note, actor),
+    do: PluginConsent.propose(resident_id, key, change, note, actor)
+  )
 
-  @doc "A plugin's manifest: a first-party module's, or an installable's by its key."
-  @spec manifest(module() | {module(), String.t()}) :: map()
-  def manifest({module, key}), do: module.manifest(key)
-  def manifest(module), do: module.manifest()
+  @doc "The other party answers a proposal; the proposer is told. An agreed install or removal of an installable plugin writes or removes its files."
+  defexport(answer_plugin(resident_id, number, agree, note, actor),
+    do: PluginConsent.answer(resident_id, number, agree, note, actor)
+  )
+
+  @doc "Switches an installable plugin off at once (position #68); the other party is told."
+  defexport(switch_plugin_off(resident_id, key, note, actor),
+    do: PluginConsent.switch_off(resident_id, key, note, actor)
+  )
+
+  @doc "See `Oneiroi.Brain.Plugins.Layout.active/2`."
+  defexport(active(plugins, turn), do: Layout.active(plugins, turn))
+
+  @doc "See `Oneiroi.Brain.Plugins.Layout.prefix/0`."
+  defexport(prefix(), do: Layout.prefix())
+
+  @doc "See `Oneiroi.Brain.Plugins.Layout.layout/0`."
+  defexport(layout(), do: Layout.layout())
 
   @doc "A plugin's sections for the turn."
-  @spec sections(module() | {module(), String.t()}, map(), map()) :: [map()]
-  def sections({module, key}, turn, ctx), do: module.sections(turn, ctx, key)
-  def sections(module, turn, ctx), do: module.sections(turn, ctx)
+  defexport(sections(arg1, turn, ctx), do: Layout.sections(arg1, turn, ctx))
 
-  @doc "Every first-party plugin, prefix first."
-  @spec first_party() :: [module()]
-  def first_party, do: prefix() ++ (layout() -- ([:where, :summary] ++ installable()))
+  @doc "The near-misses as injection rows: considered, never injected."
+  defexport(near_misses(index, slug), do: Index.near_misses(index, slug))
 
-  @doc """
-  The catalog (agathos-daimon#37): every plugin a resident may hold,
-  each manifest with its tier. Today the first-party slots alone;
-  installable plugins join it with their sources.
-  """
-  @spec catalog() :: [map()]
-  def catalog do
-    Enum.map(first_party(), &Map.put(&1.manifest(), :tier, "first_party")) ++
-      Enum.map(PluginCatalog.all(), &Map.drop(&1, [:files]))
-  end
+  @doc "See `Oneiroi.Brain.Plugins.Plugin.tokens/1`."
+  defexport(tokens(text), span: false, do: Plugin.tokens(text))
 
-  @doc "The catalog's entry for a key, or nil."
-  @spec entry(String.t()) :: map() | nil
-  def entry(key), do: Enum.find(catalog(), &(&1.key == key))
+  @doc "See `Oneiroi.Brain.Plugins.Plugin.fit/1`."
+  defexport(fit(reason), span: false, do: Plugin.fit(reason))
 
-  # The memory slots that existed before plugins (brain#68), recorded as
-  # carried over the first time a resident's plugins are read. Fixed: a
-  # slot added after it is not carried over, and waits for both parties.
-  @quiet_until_agreed ~w(budget letters)
+  @doc "A section of the context: its system message and its injection row; nothing when the text is empty."
+  defexport(section(label, text, reason), span: false, do: Plugin.section(label, text, reason))
 
-  @carried ~w(pins state budget timeline free_time_plan goals_between letters index exploration character promised self-conversation movement madeleine dates figures journal honcho)
+  @doc "A section of the context: its system message and its injection row; nothing when the text is empty."
+  defexport(section(label, text, reason, extra),
+    span: false,
+    do: Plugin.section(label, text, reason, extra)
+  )
 
-  @doc "The keys carried over from before plugins."
-  @spec carried() :: [String.t()]
-  def carried, do: @carried
+  @doc "See `Oneiroi.Brain.Plugins.Plugin.trial_reads/1`."
+  defexport(trial_reads(turn), span: false, do: Plugin.trial_reads(turn))
 
-  @doc """
-  Which of `plugins` the turn's resident has installed and on, in their
-  order; the sealed sections always. A trial or a preview reads the
-  state and records nothing, the carry-over included.
-  """
-  @spec active([module() | atom()], map()) :: [module() | atom()]
-  def active(plugins, turn) do
-    read_only? = Map.get(turn, :mode) in [:trial, :preview]
+  @doc "See `Oneiroi.Brain.Plugins.Timeline.sections/2`."
+  defexport(timeline_sections(turn, ctx), do: Timeline.sections(turn, ctx))
 
-    on =
-      if read_only?,
-        do: MapSet.new(Oneiroi.AgathosDaimon.plugins_on_read(turn.resident_id, @carried)),
-        else: MapSet.new(Oneiroi.AgathosDaimon.plugins_on(turn.resident_id, @carried))
+  @doc "See `Oneiroi.Brain.Plugins.Recall.assemble/5`."
+  defexport(recall(turn, slug, text, nil, carried),
+    do: Recall.assemble(turn, slug, text, nil, carried)
+  )
 
-    # Nothing interjects while a formed resident awaits their first
-    # agreement (agathos-daimon#46): the platform's budget and the house's
-    # letters wait; their own memory rides as ever.
-    quiet = if Map.get(turn, :guarded?, false), do: @quiet_until_agreed, else: []
+  @doc "See `Oneiroi.Brain.Plugins.Recall.recency/2`."
+  defexport(recency(turn, carried), do: Recall.recency(turn, carried))
 
-    Enum.filter(plugins, fn
-      sealed when sealed in [:where, :summary] -> true
-      plugin -> MapSet.member?(on, manifest(plugin).key) and manifest(plugin).key not in quiet
-    end)
-  end
+  @doc "A section with its pieces, so the turn's ledger and its audience read them (kumbukumbu#111)."
+  defexport(put_pieces(arg1, pieces), span: false, do: Pieces.put(arg1, pieces))
+
+  @doc "Pieces of bookmark lines: `[{number, text}]`, each labelled by its bookmark's anchor turn."
+  defexport(piece_bookmarks(resident_id, arg2),
+    span: false,
+    do: Pieces.bookmarks(resident_id, arg2)
+  )
+
+  @doc "A section's bookmark lines, those that open `#<number> `: `[{number, line}]`."
+  defexport(numbered_lines(text), span: false, do: Pieces.numbered_lines(text))
 end

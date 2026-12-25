@@ -5,14 +5,13 @@ defmodule Oneiroi.Brain.Bookmarks.Judgement do
   """
 
   alias Oneiroi.AgathosDaimon
-  alias Oneiroi.Brain.Toolkit.Delivery
-  alias Oneiroi.Brain.Toolkit.ReadAccess
+  alias Oneiroi.Brain.Toolkit
   alias Oneiroi.Brain.Toolkit.Spec
+
   alias Oneiroi.Eunomia
   alias Oneiroi.Kumbukumbu
 
-  import Oneiroi.Brain.Toolkit.Args
-  import Oneiroi.Brain.Toolkit.Common
+  import Oneiroi.Brain.Toolkit
 
   @doc "The specs of its tools (brain#136)."
   @spec specs() :: [Spec.t()]
@@ -145,10 +144,10 @@ defmodule Oneiroi.Brain.Bookmarks.Judgement do
   def call("position_list", _args, turn) do
     case Enum.filter(
            Eunomia.held_positions(turn.resident_id),
-           &ReadAccess.allowed?(turn, "position/#{&1.number}", true)
+           &Toolkit.read_access_allowed?(turn, "position/#{&1.number}", true)
          ) do
       [] -> "You hold no positions yet."
-      rows -> Delivery.listed(rows, "position", &"##{&1.number} #{&1.statement}")
+      rows -> Toolkit.delivery_listed(rows, "position", &"##{&1.number} #{&1.statement}")
     end
   end
 
@@ -208,7 +207,7 @@ defmodule Oneiroi.Brain.Bookmarks.Judgement do
     lines =
       Enum.map(
         open,
-        &Delivery.unit(
+        &Toolkit.delivery_unit(
           "##{&1.number} (#{due_text(&1.due)}) #{&1.statement}",
           "prediction/#{&1.number}",
           :returned
@@ -216,14 +215,14 @@ defmodule Oneiroi.Brain.Bookmarks.Judgement do
       ) ++
         Enum.map(
           resolved,
-          &Delivery.unit(
+          &Toolkit.delivery_unit(
             "##{&1.number} #{&1.outcome}: #{&1.statement}",
             "prediction/#{&1.number}",
             :returned
           )
         )
 
-    if lines == [], do: "No predictions yet.", else: Delivery.join(lines, "\n")
+    if lines == [], do: "No predictions yet.", else: Toolkit.delivery_join(lines, "\n")
   end
 
   # The trial-conditions right (spec §6.4, P22 and P27): the terms of
@@ -353,5 +352,5 @@ defmodule Oneiroi.Brain.Bookmarks.Judgement do
   defp due_text(%DateTime{} = due), do: "due " <> DateTime.to_iso8601(due)
 
   defp spec(name, description, params, required, rules),
-    do: Spec.new(name, description, params, required, rules)
+    do: Toolkit.spec_new(name, description, params, required, rules)
 end

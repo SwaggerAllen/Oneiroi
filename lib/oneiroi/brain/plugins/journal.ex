@@ -7,7 +7,7 @@ defmodule Oneiroi.Brain.Plugins.Journal do
 
   import Oneiroi.Brain.Plugins.Plugin, only: [section: 4]
 
-  alias Oneiroi.Brain.Bookmarks.ContextCitations
+  alias Oneiroi.Brain.Bookmarks
   alias Oneiroi.Brain.Plugins.Pieces
 
   @impl Oneiroi.Brain.Plugins.Plugin
@@ -47,7 +47,7 @@ defmodule Oneiroi.Brain.Plugins.Journal do
 
   defp cites(turn, [%{ref: "journal/" <> day_and_row} | _], text) do
     [day, _row] = String.split(day_and_row, "/", parts: 2)
-    ContextCitations.journal(turn.resident_id, day, text)
+    Bookmarks.journal_citations(turn.resident_id, day, text)
   end
 
   @doc """

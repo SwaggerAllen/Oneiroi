@@ -2,13 +2,12 @@ defmodule Oneiroi.Brain.Library do
   @moduledoc """
   Her tools for the library, her documents, books, letters, the
   household's shelf and threads, the reacts and the platform's source
-  (`systems/brain/library.md`). This module is the subsystem's boundary.
+  (`systems/brain/library.md`). This module is the subsystem's facade.
   """
   use Boundary,
     deps: [
       Oneiroi.Brain.Error,
       Oneiroi.Brain.Toolkit,
-      Oneiroi.Brain,
       Oneiroi.Brain.Bookmarks,
       Oneiroi.Brain.Queue,
       Oneiroi.Brain.Tools,
@@ -20,11 +19,7 @@ defmodule Oneiroi.Brain.Library do
       Oneiroi.Sunna,
       Oneiroi.Xenia
     ],
-    exports: [
-      Introspection,
-      Letters,
-      Reactions
-    ]
+    exports: []
 
   use Oneiroi.Subsystem, system: :brain, slug: :library
 
@@ -70,4 +65,38 @@ defmodule Oneiroi.Brain.Library do
       {Oneiroi.Brain.Library.Household, 23},
       {Oneiroi.Brain.Library.Source, 24}
     ]
+
+  alias Oneiroi.Brain.Library.Introspection
+  alias Oneiroi.Brain.Library.Letters
+  alias Oneiroi.Brain.Library.Reactions
+
+  @doc "The vocabulary: `[{emoji, meaning}]`, the file's, or the seed until it exists."
+  defexport(react_vocabulary(resident_id), do: Reactions.vocabulary(resident_id))
+
+  @doc "Writes the vocabulary as the file, by either party."
+  defexport(set_react_vocabulary(resident_id, pairs, actor),
+    do: Reactions.set_vocabulary(resident_id, pairs, actor)
+  )
+
+  @doc "The line for the reacts not yet told her, and the last number in it; nil when there are none."
+  defexport(untold_reactions(resident_id, session_key),
+    do: Reactions.untold(resident_id, session_key)
+  )
+
+  @doc "See `Oneiroi.Brain.Library.Reactions.house_untold/1`."
+  defexport(house_untold_reactions(resident_id), do: Reactions.house_untold(resident_id))
+
+  @doc "See `Oneiroi.Brain.Library.Introspection.read/2`."
+  defexport(introspection(scope, path), do: Introspection.read(scope, path))
+
+  @doc "See `Oneiroi.Brain.Library.Introspection.read/3`."
+  defexport(introspection(scope, path, from), do: Introspection.read(scope, path, from))
+
+  @doc "See `Oneiroi.Brain.Library.Letters.authorized/2`."
+  defexport(authorized_letters(turn, letters), do: Letters.authorized(turn, letters))
+
+  @doc "See `Oneiroi.Brain.Library.Letters.authorized/3`."
+  defexport(authorized_letters(turn, letters, deliberate),
+    do: Letters.authorized(turn, letters, deliberate)
+  )
 end

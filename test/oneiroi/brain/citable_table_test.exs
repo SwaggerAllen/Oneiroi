@@ -7,11 +7,11 @@ defmodule Oneiroi.Brain.CitableTableTest do
   """
   use ExUnit.Case, async: true
 
-  alias Oneiroi.Brain.Tools
   alias Oneiroi.Brain.Toolkit.Action
   alias Oneiroi.Brain.Toolkit.Citable
+  alias Oneiroi.Brain.Tools
 
-  defp spec(%{key: key}), do: Tools.spec(key)
+  defp spec(%{key: key}), do: Tools.Runtime.spec(key)
 
   defp strings(spec) do
     for {name, %{type: "string"}} <- spec.params, do: to_string(name)

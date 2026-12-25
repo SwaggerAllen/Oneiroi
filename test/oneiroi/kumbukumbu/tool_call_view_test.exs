@@ -50,7 +50,13 @@ defmodule Oneiroi.Kumbukumbu.ToolCallViewTest do
     end)
 
     {:ok, %{turn_ref: ref}} =
-      Turn.run(ctx.id, ctx.key, Kumbukumbu.turn_ref(), ctx.actor, [surface_kind: :chat] ++ opts)
+      Turn.Run.run(
+        ctx.id,
+        ctx.key,
+        Kumbukumbu.turn_ref(),
+        ctx.actor,
+        [surface_kind: :chat] ++ opts
+      )
 
     ref
   end
@@ -481,7 +487,8 @@ defmodule Oneiroi.Kumbukumbu.ToolCallViewTest do
       a
     end)
 
-    {:error, _} = Turn.run(ctx.id, ctx.key, Kumbukumbu.turn_ref(), ctx.actor, surface_kind: :chat)
+    {:error, _} =
+      Turn.Run.run(ctx.id, ctx.key, Kumbukumbu.turn_ref(), ctx.actor, surface_kind: :chat)
 
     [ref] =
       Oneiroi.Scope.resident(ctx.id, fn ->

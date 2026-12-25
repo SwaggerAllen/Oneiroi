@@ -62,4 +62,4 @@ Which slots a turn carries and in what order: the state, the contract and its ne
 
 ## Depends on
 
-Boundary deps, as `lib/oneiroi/brain/plugins.ex` declares them: brain, brain/bookmarks, brain/library, brain/tools, agathos-daimon, ethos, eunomia, glitnir, huginn-muninn, kumbukumbu, nisaba, seshat, sunna.
+Boundary deps, as `lib/oneiroi/brain/plugins.ex` declares them: brain/bookmarks, brain/error, brain/library, brain/toolkit, brain/tools, agathos-daimon, ethos, eunomia, glitnir, huginn-muninn, kumbukumbu, nisaba, seshat, sunna.

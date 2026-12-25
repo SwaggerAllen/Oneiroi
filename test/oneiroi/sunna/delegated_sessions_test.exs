@@ -10,8 +10,8 @@ defmodule Oneiroi.Sunna.DelegatedSessionsTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.Tools
   alias Oneiroi.Brain.Toolkit.Action
+  alias Oneiroi.Brain.Tools
   alias Oneiroi.Brain.Tools.Sessions, as: Boundary
   alias Oneiroi.EventStore
   alias Oneiroi.Fixtures
@@ -328,7 +328,7 @@ defmodule Oneiroi.Sunna.DelegatedSessionsTest do
     for key <- ~w(document_remove document_archive document_move queue_drop queue_archive),
         do: assert(classes[key] == :named, key)
 
-    defaults = for {k, :default} <- classes, Tools.spec(k).kind == :write, do: k
+    defaults = for {k, :default} <- classes, Tools.Runtime.spec(k).kind == :write, do: k
     assert Enum.sort(defaults) == Enum.sort(hand.default_writes)
   end
 
@@ -549,7 +549,7 @@ defmodule Oneiroi.Sunna.DelegatedSessionsTest do
 
   test "16 same privacy as any task: the fire's words meet the house's policy as a task's do, by the same check",
        ctx do
-    spec = Tools.spec("session_fire")
+    spec = Tools.Runtime.spec("session_fire")
     assert spec.audience == :house
     assert spec.holds == :house
     assert spec.switch == "delegated_sessions"

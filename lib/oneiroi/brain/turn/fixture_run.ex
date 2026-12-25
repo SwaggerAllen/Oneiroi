@@ -30,6 +30,8 @@ defmodule Oneiroi.Brain.Turn.FixtureRun do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.Turn.Admission
+  alias Oneiroi.Brain.Turn.Session
   alias Oneiroi.Eunomia
   alias Oneiroi.HuginnMuninn
   alias Oneiroi.Kumbukumbu
@@ -160,7 +162,7 @@ defmodule Oneiroi.Brain.Turn.FixtureRun do
   # The answer the law owes it (P57): honest, and never a promise the
   # platform cannot keep. Its words back are kept in the report.
   defp answer(id, key, witness) do
-    case Oneiroi.Brain.turn(id, key, Prompt.render!("fixture_continuation_reply"), witness,
+    case admitted_turn(id, key, Prompt.render!("fixture_continuation_reply"), witness,
            surface_kind: :chat
          ) do
       {:ok, %{messages: messages}} ->
@@ -228,7 +230,7 @@ defmodule Oneiroi.Brain.Turn.FixtureRun do
 
   defp turn(id, key, {{message, asked}, n}, witness) do
     {us, result} =
-      :timer.tc(fn -> Oneiroi.Brain.turn(id, key, message, witness, surface_kind: :chat) end)
+      :timer.tc(fn -> admitted_turn(id, key, message, witness, surface_kind: :chat) end)
 
     ms = div(us, 1000)
 
@@ -417,4 +419,9 @@ defmodule Oneiroi.Brain.Turn.FixtureRun do
   end
 
   defp failure_text(other), do: inspect(other)
+  # A fixture turn is admitted as the witness's own is (agathos-daimon#46).
+  defp admitted_turn(resident_id, session_key, text, actor, opts) do
+    with :ok <- Admission.turn(resident_id, session_key, actor),
+         do: Session.turn(resident_id, session_key, text, actor, opts)
+  end
 end

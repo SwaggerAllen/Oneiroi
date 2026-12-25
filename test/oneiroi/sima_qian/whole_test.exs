@@ -265,7 +265,7 @@ defmodule Oneiroi.SimaQian.WholeTest do
     Model.script(fn _request -> {:error, {:transport, :closed}} end)
 
     {:error, _} =
-      Turn.run(id, key, "a sealed letter's wake", Actor.platform(),
+      Turn.Run.run(id, key, "a sealed letter's wake", Actor.platform(),
         as: :note,
         sealed: ["resident:#{id}"],
         turn_ref: "t-sealed-failed"

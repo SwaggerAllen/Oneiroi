@@ -48,7 +48,7 @@ defmodule Oneiroi.Brain.CallRecordTest do
       answer
     end)
 
-    result = Turn.run(ctx.id, ctx.key, Kumbukumbu.turn_ref(), ctx.actor, surface_kind: :chat)
+    result = Turn.Run.run(ctx.id, ctx.key, Kumbukumbu.turn_ref(), ctx.actor, surface_kind: :chat)
     {ran(ctx), result}
   end
 

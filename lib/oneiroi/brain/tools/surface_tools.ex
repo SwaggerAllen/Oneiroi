@@ -2,7 +2,8 @@ defmodule Oneiroi.Brain.Tools.SurfaceTools do
   @moduledoc "Her surface controls (brain#195–#196)."
 
   alias Oneiroi.Brain.Error
-  alias Oneiroi.Brain.Toolkit.Spec
+  alias Oneiroi.Brain.Toolkit
+
   alias Oneiroi.Brain.Tools.Surface
 
   def specs do
@@ -83,7 +84,7 @@ defmodule Oneiroi.Brain.Tools.SurfaceTools do
   end
 
   defp spec(name, description, params, required, kind, opts \\ []) do
-    Spec.new(
+    Toolkit.spec_new(
       "surface_" <> name,
       description,
       params,

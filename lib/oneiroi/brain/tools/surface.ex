@@ -14,7 +14,8 @@ defmodule Oneiroi.Brain.Tools.Surface do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.{Clock, Jobs}
   alias Oneiroi.Brain.Error
-  alias Oneiroi.Brain.Toolkit.Action
+  alias Oneiroi.Brain.Toolkit
+
   alias Oneiroi.Brain.Tools.Selections
   alias Oneiroi.Brain.Tools.SurfaceKind
   alias Oneiroi.Brain.Tools.SurfaceRecordWorker
@@ -405,7 +406,7 @@ defmodule Oneiroi.Brain.Tools.Surface do
   defp valid_name(name) when is_binary(name) do
     if String.trim(name) == name and name not in [""] and byte_size(name) <= 120 and
          not Map.has_key?(Selections.shipped(), name) and
-         not Enum.any?(Action.all(), &(&1.family == name)),
+         not Enum.any?(Toolkit.action_all(), &(&1.family == name)),
        do: :ok,
        else:
          {:error,
@@ -443,7 +444,7 @@ defmodule Oneiroi.Brain.Tools.Surface do
   end
 
   defp families(names) when is_list(names) do
-    known = Action.all() |> Enum.map(& &1.family) |> MapSet.new()
+    known = Toolkit.action_all() |> Enum.map(& &1.family) |> MapSet.new()
 
     case Enum.reject(names, &MapSet.member?(known, &1)) do
       [] -> {:ok, Enum.uniq(names)}
@@ -459,7 +460,7 @@ defmodule Oneiroi.Brain.Tools.Surface do
        )}
 
   defp invalid_family(name) when is_binary(name) do
-    case Action.previous(name) do
+    case Toolkit.action_previous(name) do
       %{family: family} ->
         {:error,
          Error.new(:brain_surface_invalid, :brain_surface_action_in_family_list,

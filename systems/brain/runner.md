@@ -49,4 +49,4 @@ Her runtime, the platform or a runner, as her witness's setting; the runner as a
 
 ## Depends on
 
-Boundary deps, as `lib/oneiroi/brain/runner.ex` declares them: brain, brain/tools, agathos-daimon, nisaba, sunna.
+Boundary deps, as `lib/oneiroi/brain/runner.ex` declares them: brain/error, brain/live, brain/tools, agathos-daimon, nisaba, sunna.

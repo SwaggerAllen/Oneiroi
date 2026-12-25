@@ -8,8 +8,8 @@ defmodule Oneiroi.Kumbukumbu.ReportEffectsTest do
   alias Oneiroi.Apsu.Notices
   alias Oneiroi.Brain.Plugins.Index
   alias Oneiroi.Brain.Plugins.Recall
-  alias Oneiroi.Brain.Tools
   alias Oneiroi.Brain.Toolkit.Uses
+  alias Oneiroi.Brain.Tools
   alias Oneiroi.Brain.Turn.Assembly
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia

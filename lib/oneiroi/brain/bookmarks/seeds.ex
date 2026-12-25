@@ -8,13 +8,13 @@ defmodule Oneiroi.Brain.Bookmarks.Seeds do
   """
 
   alias Oneiroi.Brain.Error
-  alias Oneiroi.Brain.Toolkit.Delivery
+  alias Oneiroi.Brain.Toolkit
   alias Oneiroi.Brain.Toolkit.Spec
+
   alias Oneiroi.Ethos
   alias Oneiroi.Eunomia
 
-  import Oneiroi.Brain.Toolkit.Args
-  import Oneiroi.Brain.Toolkit.Common
+  import Oneiroi.Brain.Toolkit
 
   @doc "The specs of its tools (brain#136)."
   @spec specs() :: [Spec.t()]
@@ -182,7 +182,12 @@ defmodule Oneiroi.Brain.Bookmarks.Seeds do
 
       rows ->
         intentions = Ethos.intentions(turn.resident_id)
-        Delivery.listed(rows, "seed", &(seed_line(&1) <> beside(intentions, "seed", &1.number)))
+
+        Toolkit.delivery_listed(
+          rows,
+          "seed",
+          &(seed_line(&1) <> beside(intentions, "seed", &1.number))
+        )
     end
   end
 
@@ -190,11 +195,11 @@ defmodule Oneiroi.Brain.Bookmarks.Seeds do
     with {:ok, s} <- Ethos.seed(turn.resident_id, integer(args["number"])) do
       intentions = Ethos.intentions(turn.resident_id)
 
-      Delivery.join(
+      Toolkit.delivery_join(
         [
-          Delivery.join([
+          Toolkit.delivery_join([
             "Seed ##{s.number} (#{s.state}#{became(s)}), planted #{Date.to_iso8601(DateTime.to_date(s.planted_at))}: ",
-            Delivery.unit(s.text, "seed/#{s.number}", :read, %{state: s.state})
+            Toolkit.delivery_unit(s.text, "seed/#{s.number}", :read, %{state: s.state})
           ]),
           "Cited #{s.citations} time(s) on #{s.days} day(s)." <> graduation_note(s),
           origin_line(s)
@@ -212,8 +217,8 @@ defmodule Oneiroi.Brain.Bookmarks.Seeds do
         "No seed of yours holds \"#{phrase}\"."
 
       {:ok, rows} ->
-        Delivery.join(
-          Enum.map(rows, &Delivery.unit(seed_line(&1), "seed/#{&1.number}", :hit)),
+        Toolkit.delivery_join(
+          Enum.map(rows, &Toolkit.delivery_unit(seed_line(&1), "seed/#{&1.number}", :hit)),
           "\n"
         )
 
@@ -413,5 +418,5 @@ defmodule Oneiroi.Brain.Bookmarks.Seeds do
   defp note_part(_none), do: ""
 
   defp spec(name, description, params, required, rules),
-    do: Spec.new(name, description, params, required, rules)
+    do: Toolkit.spec_new(name, description, params, required, rules)
 end

@@ -25,9 +25,10 @@ defmodule Oneiroi.Brain.Turn.Oracle do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Brain.Error
-  alias Oneiroi.Brain.Library.Introspection
-  alias Oneiroi.Brain.Toolkit.Uses
-  alias Oneiroi.Brain.Turn
+  alias Oneiroi.Brain.Library
+  alias Oneiroi.Brain.Toolkit
+  alias Oneiroi.Brain.Turn.Run
+
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
@@ -157,7 +158,7 @@ defmodule Oneiroi.Brain.Turn.Oracle do
       #{materials}
       """
 
-    case Turn.oracle(row, resident_id, model, text, ref, audience) do
+    case Run.oracle(row, resident_id, model, text, ref, audience) do
       {:ok, %{content: content}, steps} when is_binary(content) and content != "" ->
         {:ok, content, steps}
 
@@ -195,7 +196,7 @@ defmodule Oneiroi.Brain.Turn.Oracle do
     if total <= size do
       Enum.map_join(read, "\n\n", fn {ref, text} -> "## Source: #{ref}\n\n#{text}" end)
     else
-      prefix = Turn.prefix_messages(row, resident_id)
+      prefix = Run.prefix_messages(row, resident_id)
 
       "The sources were too long to read at once, so they were read in parts first; these are the notes from each part.\n\n" <>
         Enum.map_join(read, "\n\n", fn {ref, text} ->
@@ -375,7 +376,7 @@ defmodule Oneiroi.Brain.Turn.Oracle do
   end
 
   defp whole(scope, path, from \\ 0, acc \\ []) do
-    case Introspection.read(scope, path, from) do
+    case Library.introspection(scope, path, from) do
       {:ok, text, nil, _total} -> Enum.join(Enum.reverse([text | acc]))
       {:ok, text, next, _total} -> whole(scope, path, next, [text | acc])
       {:error, _reason} -> unread(path)
@@ -401,7 +402,7 @@ defmodule Oneiroi.Brain.Turn.Oracle do
 
   defp touched(step, slug) do
     case Jason.decode(step.arguments || "{}") do
-      {:ok, args} when is_map(args) -> Uses.from_call(step.tool, args, step.result, slug)
+      {:ok, args} when is_map(args) -> Toolkit.uses_from_call(step.tool, args, step.result, slug)
       _ -> []
     end
   end

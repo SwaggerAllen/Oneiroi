@@ -9,8 +9,9 @@ defmodule Oneiroi.Brain.Turn.Loop do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Live
   alias Oneiroi.Brain.SafeWord
+  alias Oneiroi.Brain.Toolkit
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Brain.Toolkit.Uses
+
   alias Oneiroi.Brain.Turn.CallRecords
   alias Oneiroi.Brain.Turn.Presentations
   alias Oneiroi.Config
@@ -225,7 +226,7 @@ defmodule Oneiroi.Brain.Turn.Loop do
 
   defp final_feedback_tools(%{mode: mode, feedback: %{answer: nil}} = turn)
        when mode not in [:trial, :oracle] do
-    if Uses.memory?(turn.injections, turn.uses) do
+    if Toolkit.uses_memory?(turn.injections, turn.uses) do
       Tools.feedback_definition(turn)
     else
       []

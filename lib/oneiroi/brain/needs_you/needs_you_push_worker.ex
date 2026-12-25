@@ -28,6 +28,7 @@ defmodule Oneiroi.Brain.NeedsYou.NeedsYouPushWorker do
 
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Brain.NeedsYou
+  alias Oneiroi.Brain.NeedsYou.Listing
   alias Oneiroi.Gaia
   alias Oneiroi.Sunna
 
@@ -53,7 +54,7 @@ defmodule Oneiroi.Brain.NeedsYou.NeedsYouPushWorker do
 
       true ->
         entries =
-          for e <- NeedsYou.list(resident_id),
+          for e <- Listing.list(resident_id),
               e.kind != NeedsYou.Notifications.kind(),
               # A backlog step rings once in the house (brain#161).
               NeedsYou.Queue.rings?(e),

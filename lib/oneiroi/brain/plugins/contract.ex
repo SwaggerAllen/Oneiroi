@@ -5,10 +5,12 @@ defmodule Oneiroi.Brain.Plugins.Contract do
   """
 
   alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Brain.Toolkit
   alias Oneiroi.Brain.Toolkit.Spec
+
   alias Oneiroi.Glitnir
 
-  import Oneiroi.Brain.Toolkit.Common
+  import Oneiroi.Brain.Toolkit
 
   # What an ask answers after its number (agathos-daimon#35), the same in
   # a trial as for real.
@@ -299,5 +301,5 @@ defmodule Oneiroi.Brain.Plugins.Contract do
   end
 
   defp spec(name, description, params, required, rules),
-    do: Spec.new(name, description, params, required, rules)
+    do: Toolkit.spec_new(name, description, params, required, rules)
 end

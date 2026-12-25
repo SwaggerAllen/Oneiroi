@@ -66,4 +66,4 @@ Her reads of the library, by the name she was given for a document, whole; her d
 
 ## Depends on
 
-Boundary deps, as `lib/oneiroi/brain/library.ex` declares them: brain, brain/bookmarks, brain/queue, brain/tools, agathos-daimon, gaia, kumbukumbu, seshat, sima-qian, sunna, xenia.
+Boundary deps, as `lib/oneiroi/brain/library.ex` declares them: brain/bookmarks, brain/error, brain/queue, brain/toolkit, brain/tools, agathos-daimon, gaia, kumbukumbu, seshat, sima-qian, sunna, xenia.

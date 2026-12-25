@@ -5,12 +5,13 @@ defmodule Oneiroi.Brain.Plugins.Plugins do
   """
 
   alias Oneiroi.Brain.Plugins.PluginConsent
+  alias Oneiroi.Brain.Toolkit
   alias Oneiroi.Brain.Toolkit.Spec
+
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.Library.Palette
 
-  import Oneiroi.Brain.Toolkit.Args
-  import Oneiroi.Brain.Toolkit.Common
+  import Oneiroi.Brain.Toolkit
 
   @doc "The specs of its tools (brain#136)."
   @spec specs() :: [Spec.t()]
@@ -205,5 +206,5 @@ defmodule Oneiroi.Brain.Plugins.Plugins do
   end
 
   defp spec(name, description, params, required, rules),
-    do: Spec.new(name, description, params, required, rules)
+    do: Toolkit.spec_new(name, description, params, required, rules)
 end

@@ -10,7 +10,7 @@ defmodule Oneiroi.Brain.Library.Archive do
   here, as the archive, threads and all.
   """
 
-  alias Oneiroi.Brain.Toolkit.Page
+  alias Oneiroi.Brain.Toolkit
   alias Oneiroi.Seshat
 
   @page 20_000
@@ -49,7 +49,7 @@ defmodule Oneiroi.Brain.Library.Archive do
         from = max(from, 0)
         # Within the bound on one answer (brain#139): a page longer than
         # it was cut in the turn and its tail never read.
-        page = Page.size(@page)
+        page = Toolkit.page_size(@page)
         next = if from + page < total, do: from + page, else: nil
         {:ok, String.slice(whole, from, page), next, total}
     end

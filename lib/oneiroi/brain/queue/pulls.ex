@@ -22,7 +22,8 @@ defmodule Oneiroi.Brain.Queue.Pulls do
 
   alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.Queue.Pulls.Diff
-  alias Oneiroi.Brain.Toolkit.Page
+  alias Oneiroi.Brain.Toolkit
+
   alias Oneiroi.Config
   alias Oneiroi.Config.Secret
 
@@ -117,20 +118,20 @@ defmodule Oneiroi.Brain.Queue.Pulls do
   defp meta_page(n, text, from) do
     total = String.length(text)
 
-    if Page.past_end?(from, total) do
-      Page.past_end(from, "pull request ##{n}'s meta", total)
+    if Toolkit.page_past_end?(from, total) do
+      Toolkit.page_past_end(from, "pull request ##{n}'s meta", total)
     else
-      page = String.slice(text, from, Page.size(Config.fetch!(:brain, :pulls_diff_chars)))
+      page = String.slice(text, from, Toolkit.page_size(Config.fetch!(:brain, :pulls_diff_chars)))
 
       paged = %{
         tool: "pr_meta",
         from: from,
-        next: Page.next_from(from, String.length(page), total),
+        next: Toolkit.page_next_from(from, String.length(page), total),
         total: total,
         call: [{"number", n}]
       }
 
-      Page.header(paged) <> "\n" <> page <> Page.cut(paged)
+      Toolkit.page_header(paged) <> "\n" <> page <> Toolkit.page_cut(paged)
     end
   end
 
@@ -646,26 +647,29 @@ defmodule Oneiroi.Brain.Queue.Pulls do
   # files read together keep to it and none is cut where it was read.
   # A built diff says so on every page of it (brain#181).
   defp page(n, name, f, patch, said, from, files) do
-    bound = Page.size(Config.fetch!(:brain, :pulls_diff_chars) * files) |> div(files) |> max(1)
+    bound =
+      Toolkit.page_size(Config.fetch!(:brain, :pulls_diff_chars) * files) |> div(files) |> max(1)
+
     total = String.length(patch)
     page = String.slice(patch, from, bound)
 
     # The read contract (brain#135): a from past this file's diff is said
     # with its length; a page carries the header and, cut, the whole call.
-    if Page.past_end?(from, total) do
-      "## #{name}\n\n" <> Page.past_end(from, "#{name}'s diff", total)
+    if Toolkit.page_past_end?(from, total) do
+      "## #{name}\n\n" <> Toolkit.page_past_end(from, "#{name}'s diff", total)
     else
       paged = %{
         tool: "pr_diffs",
         path: name,
         from: from,
-        next: Page.next_from(from, String.length(page), total),
+        next: Toolkit.page_next_from(from, String.length(page), total),
         total: total,
         call: [{"number", n}, {"files", [name]}]
       }
 
       "## #{name} (#{f["status"]}, +#{f["additions"]} −#{f["deletions"]})\n" <>
-        said <> Page.header(paged) <> "\n\n```diff\n#{page}\n```" <> Page.cut(paged)
+        said <>
+        Toolkit.page_header(paged) <> "\n\n```diff\n#{page}\n```" <> Toolkit.page_cut(paged)
     end
   end
 

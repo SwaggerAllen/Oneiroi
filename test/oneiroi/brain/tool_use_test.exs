@@ -145,7 +145,9 @@ defmodule Oneiroi.Brain.ToolUseTest do
   end
 
   test "8, 10: safe, old safe, trial reads and writes do not reach the counters", ctx do
-    assert ["contract_safe"] == for(spec <- Tools.specs(), not spec.counted, do: spec.name)
+    assert ["contract_safe"] ==
+             for(spec <- Tools.Runtime.specs(), not spec.counted, do: spec.name)
+
     call(ctx.turn, "contract", %{action: "safe", key: "wash", note: "pause"})
     call(ctx.turn, "contract", %{action: "safe"})
     call(ctx.turn, "contract_safe", %{})

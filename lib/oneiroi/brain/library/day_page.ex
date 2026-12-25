@@ -4,8 +4,8 @@ defmodule Oneiroi.Brain.Library.DayPage do
   A stale day or passage cannot establish which words are authorized.
   """
 
+  alias Oneiroi.Brain.Toolkit
   alias Oneiroi.Brain.Toolkit.Delivery
-  alias Oneiroi.Brain.Toolkit.ReadAccess
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
   alias Oneiroi.Seshat
@@ -78,7 +78,7 @@ defmodule Oneiroi.Brain.Library.DayPage do
 
   defp admitted(turn, kind, rows) do
     labelled = labels(turn.resident_id, kind, rows)
-    for r <- ReadAccess.admit(turn, labelled), do: r.row
+    for r <- Toolkit.read_access_admit(turn, labelled), do: r.row
   end
 
   defp labels(id, "journal", rows) do
@@ -105,10 +105,13 @@ defmodule Oneiroi.Brain.Library.DayPage do
   defp render(kind, day, parts) do
     parts
     |> Enum.map(fn
-      {row, words} -> Delivery.unit(words, "#{kind}/#{day}/#{row.number}", :read, %{at: row.at})
-      words -> words
+      {row, words} ->
+        Toolkit.delivery_unit(words, "#{kind}/#{day}/#{row.number}", :read, %{at: row.at})
+
+      words ->
+        words
     end)
-    |> Delivery.join()
+    |> Toolkit.delivery_join()
   end
 
   # The index packs trimmed paragraphs and can split one long paragraph.
@@ -125,7 +128,7 @@ defmodule Oneiroi.Brain.Library.DayPage do
           {parts, next} =
             chunk |> String.split("\n\n") |> Enum.map_reduce(at, &locate(answer, &1, &2))
 
-          {Delivery.join(parts, "\n\n"), next}
+          {Toolkit.delivery_join(parts, "\n\n"), next}
         end)
 
       last = List.last(pieces)
@@ -139,6 +142,6 @@ defmodule Oneiroi.Brain.Library.DayPage do
 
   defp locate(answer, words, at) do
     {start, size} = :binary.match(answer.text, words, scope: {at, byte_size(answer.text) - at})
-    {Delivery.bytes(answer, start, words), start + size}
+    {Toolkit.delivery_bytes(answer, start, words), start + size}
   end
 end
