@@ -30,12 +30,12 @@ defmodule Oneiroi.WakeNotes.Fixtures do
   alias Oneiroi.Kvasir.Attestation
   alias Oneiroi.Kvasir.Door
   alias Oneiroi.Seshat.Citations.CitationMigration
-  alias Oneiroi.Seshat.HouseCheckins
   alias Oneiroi.Seshat.Household
   alias Oneiroi.Seshat.Household.Changes
   alias Oneiroi.Seshat.Household.Replies
   alias Oneiroi.Seshat.Household.Threads
-  alias Oneiroi.Seshat.HouseholdSheet
+  alias Oneiroi.Seshat.Sheet
+  alias Oneiroi.Seshat.Sheet.Checkins
   alias Oneiroi.Seshat.Sources.Digests
   alias Oneiroi.Seshat.Turns.HouseholdRounds
   alias Oneiroi.Seshat.Turns.Mentions
@@ -65,19 +65,19 @@ defmodule Oneiroi.WakeNotes.Fixtures do
   @doc "The renderings of one note file's notes, in plain words."
   def render(file, ctx)
 
-  def render("lib/oneiroi/seshat/household/household_sheet.ex", ctx) do
+  def render("lib/oneiroi/seshat/sheet/service.ex", ctx) do
     %{household_id: h, resident_id: r} = ctx
     {:ok, view} = Household.read_view(h)
     t = %{turn_id: "t1", expires_at: @later, resident_id: r}
     item = index_item()
 
     [
-      HouseholdSheet.turn_note(h, view, t, "s1", [], ""),
-      HouseholdSheet.turn_note(h, view, t, "s1", [item], "A post, inline."),
-      HouseholdSheet.digest_note(h, view, "s2", [], ""),
-      HouseholdSheet.mention_note(h, view, "threads/a-thread", nil, "s3", [], []),
-      HouseholdSheet.mention_note(h, view, "threads/a-thread", 2, "s3", [item], []),
-      HouseholdSheet.receipt_words("t1") <> "My closing words."
+      Sheet.turn_note(h, view, t, "s1", [], ""),
+      Sheet.turn_note(h, view, t, "s1", [item], "A post, inline."),
+      Sheet.digest_note(h, view, "s2", [], ""),
+      Sheet.mention_note(h, view, "threads/a-thread", nil, "s3", [], []),
+      Sheet.mention_note(h, view, "threads/a-thread", 2, "s3", [item], []),
+      Sheet.receipt_words("t1") <> "My closing words."
     ]
   end
 
@@ -109,9 +109,9 @@ defmodule Oneiroi.WakeNotes.Fixtures do
     ]
   end
 
-  def render("lib/oneiroi/seshat/household/house_checkins.ex", ctx) do
+  def render("lib/oneiroi/seshat/sheet/checkins.ex", ctx) do
     s = %{"label" => "Morning", "day" => "2026-12-24"}
-    [HouseCheckins.note(ctx.resident_id, s, %{"parts" => []}, "threads/checkin")]
+    [Checkins.note(ctx.resident_id, s, %{"parts" => []}, "threads/checkin")]
   end
 
   def render("lib/oneiroi/seshat/turns/household_rounds.ex", ctx) do

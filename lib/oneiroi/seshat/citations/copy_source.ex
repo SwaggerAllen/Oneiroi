@@ -37,18 +37,18 @@ defmodule Oneiroi.Seshat.Citations.CopySource do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Ref
   alias Oneiroi.Scope
-  alias Oneiroi.Seshat.Citations
+  alias Oneiroi.Seshat.Annotations
   alias Oneiroi.Seshat.Citations.HouseholdPort
   alias Oneiroi.Seshat.Citations.LibraryPort
   alias Oneiroi.Seshat.Citations.Lineages
   alias Oneiroi.Seshat.Citations.PathHistory
+  alias Oneiroi.Seshat.Citations.ProvenancePort
   alias Oneiroi.Seshat.Citations.Reasons
   alias Oneiroi.Seshat.Citations.RecordRender
   alias Oneiroi.Seshat.Citations.Resolution
+  alias Oneiroi.Seshat.Citations.Service
   alias Oneiroi.Seshat.Citations.WorkspacePort
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.MemoryAnnotations
-  alias Oneiroi.Seshat.Provenance
   alias Oneiroi.SimaQian.Repos
 
   defp library, do: LibraryPort.impl()
@@ -103,7 +103,7 @@ defmodule Oneiroi.Seshat.Citations.CopySource do
     cond do
       from == "" -> refuse(from, "a citation is needed")
       String.starts_with?(from, "books/") -> book(from)
-      not String.contains?(from, ":") and Citations.extract(from) == [] -> bare(actor, from)
+      not String.contains?(from, ":") and Service.extract(from) == [] -> bare(actor, from)
       true -> cited(actor, from)
     end
   end
@@ -144,7 +144,7 @@ defmodule Oneiroi.Seshat.Citations.CopySource do
   defp cited(actor, from) do
     reader = Resolution.reader(actor)
 
-    case Citations.extract(from) do
+    case Service.extract(from) do
       [%{target: ^from} = occ] -> by_form(reader, occ, from)
       _not_one -> refuse(from, Reasons.unnamed_words(:malformed, text: from))
     end
@@ -194,7 +194,7 @@ defmodule Oneiroi.Seshat.Citations.CopySource do
       {_meta, body} = workspace().frontmatter(text)
 
       {:ok,
-       document(:own, from, MemoryAnnotations.strip(own.id, path, body), base(from), commit, %{
+       document(:own, from, Annotations.strip(own.id, path, body), base(from), commit, %{
          path: path,
          full_commit: full,
          labels: own_labels(own.id, path, full),
@@ -223,7 +223,7 @@ defmodule Oneiroi.Seshat.Citations.CopySource do
   # Her file's labels (kumbukumbu#85): her classification, else its
   # birth, else unclassified.
   defp own_labels(resident_id, path, commit) do
-    case Provenance.of(resident_id, path, commit) do
+    case ProvenancePort.impl().of(resident_id, path, commit) do
       {:ok, %{classified: %{domain: nil}}} -> @common_room
       {:ok, %{classified: %{person: p, domain: d}}} -> [%{"person" => p, "domain" => d}]
       {:ok, %{ledger: ledger}} when is_list(ledger) and ledger != [] -> {:ledger, ledger}
@@ -291,7 +291,7 @@ defmodule Oneiroi.Seshat.Citations.CopySource do
   end
 
   defp parse_shared(form, from) do
-    parsed = if form == :house, do: Citations.house(from), else: Citations.succession(from)
+    parsed = if form == :house, do: Service.house(from), else: Service.succession(from)
 
     case parsed do
       {:ok, cite} -> {:ok, cite}
@@ -638,7 +638,7 @@ defmodule Oneiroi.Seshat.Citations.CopySource do
   defp source(_document), do: []
 
   defp occurrence(citation) do
-    case Citations.extract(citation) do
+    case Service.extract(citation) do
       [%{target: ^citation} = occ] -> occ
       _invalid -> nil
     end

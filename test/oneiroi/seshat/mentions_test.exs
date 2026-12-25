@@ -19,7 +19,7 @@ defmodule Oneiroi.Seshat.MentionsTest do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.Household
-  alias Oneiroi.Seshat.HouseholdTurnWorker
+  alias Oneiroi.Seshat.Sheet.TurnWorker
   alias Oneiroi.SimaQian
 
   setup do
@@ -50,7 +50,7 @@ defmodule Oneiroi.Seshat.MentionsTest do
   # On the sign-up sheet a mention is a mention wake (seshat#156): its
   # job names the post, never its words; the note is built at its run.
   defp wakes(id) do
-    for job <- all_enqueued(worker: HouseholdTurnWorker),
+    for job <- all_enqueued(worker: TurnWorker),
         job.args["sheet_mention"] == id,
         do: job.args
   end

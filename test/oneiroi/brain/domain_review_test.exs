@@ -136,7 +136,7 @@ defmodule Oneiroi.Brain.DomainReviewTest do
     {:ok, _} = Seshat.journal_add(ctx.id, ctx.day, "note", "Short day.", ctx.brain)
 
     {:ok, _} =
-      JournalRouter.dispatch_sited(%Seshat.JournalCommands.AddJournalEntry{
+      JournalRouter.dispatch_sited(%Seshat.Journal.Commands.AddJournalEntry{
         actor: ctx.brain,
         at: Clock.now(),
         id: ctx.id,

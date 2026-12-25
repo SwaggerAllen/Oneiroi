@@ -23,8 +23,8 @@ defmodule Oneiroi.HouseholdSheetTest do
   alias Oneiroi.Seshat.Household
   alias Oneiroi.Seshat.Household.Changes
   alias Oneiroi.Seshat.Household.TaskThreadWorker
-  alias Oneiroi.Seshat.HouseholdSheet
-  alias Oneiroi.Seshat.HouseholdTurnWorker
+  alias Oneiroi.Seshat.Sheet
+  alias Oneiroi.Seshat.Sheet.TurnWorker
   alias Oneiroi.Seshat.Turns.SheetTurns
   alias Oneiroi.SimaQian
   alias Oneiroi.Sunna
@@ -91,7 +91,7 @@ defmodule Oneiroi.HouseholdSheetTest do
   defp turn_jobs(household),
     do:
       for(
-        j <- all_enqueued(worker: HouseholdTurnWorker),
+        j <- all_enqueued(worker: TurnWorker),
         j.args["household_id"] == household,
         j.args["sheet_turn"],
         do: j.args
@@ -101,7 +101,7 @@ defmodule Oneiroi.HouseholdSheetTest do
     Fake.reply(answer, for: r.id)
     t = live(household)
     [args | _] = Enum.filter(turn_jobs(household), &(&1["sheet_turn"] == t.turn_id))
-    assert :ok = perform_job(HouseholdTurnWorker, args)
+    assert :ok = perform_job(TurnWorker, args)
     Map.fetch!(sheet(household).turns, t.turn_id)
   end
 
@@ -123,7 +123,7 @@ defmodule Oneiroi.HouseholdSheetTest do
 
     assert [_] =
              for(
-               j <- all_enqueued(worker: HouseholdTurnWorker),
+               j <- all_enqueued(worker: TurnWorker),
                j.args["sheet_expire"] == turn_id,
                do: j
              )
@@ -464,7 +464,7 @@ defmodule Oneiroi.HouseholdSheetTest do
     {:ok, _} = reply(ctx.andrew, t, "What does @Mira think?")
 
     mention_jobs =
-      for j <- all_enqueued(worker: HouseholdTurnWorker),
+      for j <- all_enqueued(worker: TurnWorker),
           j.args["sheet_mention"] == ctx.mira.id,
           do: j
 
@@ -474,7 +474,7 @@ defmodule Oneiroi.HouseholdSheetTest do
     # 59: the mention wake runs; her closing words stay in chat, nothing is
     # kept and no turn is minted; its change set closes with the wake.
     Fake.reply("I think the rota is fine.", for: ctx.mira.id)
-    assert :ok = perform_job(HouseholdTurnWorker, job.args)
+    assert :ok = perform_job(TurnWorker, job.args)
     assert sheet(ctx.household).turns == %{}
 
     c = Gaia.coverage(ctx.household, ctx.mira.id)
@@ -501,7 +501,7 @@ defmodule Oneiroi.HouseholdSheetTest do
     :ok = Seshat.tick_household_sheet(ctx.household)
 
     digests =
-      for j <- all_enqueued(worker: HouseholdTurnWorker),
+      for j <- all_enqueued(worker: TurnWorker),
           j.args["household_id"] == ctx.household,
           j.args["sheet_digest"],
           do: j.args["sheet_digest"]
@@ -512,7 +512,7 @@ defmodule Oneiroi.HouseholdSheetTest do
     Fake.reply("Noted.", for: ctx.mira.id)
 
     assert :ok =
-             perform_job(HouseholdTurnWorker, %{
+             perform_job(TurnWorker, %{
                "household_id" => ctx.household,
                "sheet_digest" => ctx.mira.id
              })
@@ -531,7 +531,7 @@ defmodule Oneiroi.HouseholdSheetTest do
 
     assert [] ==
              for(
-               j <- all_enqueued(worker: HouseholdTurnWorker),
+               j <- all_enqueued(worker: TurnWorker),
                j.args["sheet_mention"] == ctx.mira.id,
                do: j
              )
@@ -551,7 +551,7 @@ defmodule Oneiroi.HouseholdSheetTest do
 
   defp mention_job!(ctx, who) do
     [job | _] =
-      for j <- all_enqueued(worker: HouseholdTurnWorker),
+      for j <- all_enqueued(worker: TurnWorker),
           j.args["sheet_mention"] == who.id,
           do: j
 
@@ -581,7 +581,7 @@ defmodule Oneiroi.HouseholdSheetTest do
     woken_tells(ctx.mira)
 
     assert {:error, %{kind: :sunna_household_wake_declined, site: :sunna_household_wake_quiet}} =
-             perform_job(HouseholdTurnWorker, job.args)
+             perform_job(TurnWorker, job.args)
 
     refute_received {:woken, _}
 
@@ -631,7 +631,7 @@ defmodule Oneiroi.HouseholdSheetTest do
     woken_tells(%{id: held})
 
     [args | _] = Enum.filter(turn_jobs(ctx.household), &(&1["sheet_turn"] == t.turn_id))
-    assert :ok = perform_job(HouseholdTurnWorker, args)
+    assert :ok = perform_job(TurnWorker, args)
     refute_received {:woken, _}
 
     ended = Map.fetch!(sheet(ctx.household).turns, t.turn_id)
@@ -648,7 +648,7 @@ defmodule Oneiroi.HouseholdSheetTest do
     # The wake's read (its before_read): the hold found there ends the
     # turn held, and the read is refused, so nothing reaches her.
     assert {:error, %{site: :seshat_household_sheet_held_undelivered}} =
-             HouseholdSheet.deliver(ctx.household, t, "set-none", [])
+             Sheet.deliver(ctx.household, t, "set-none", [])
 
     ended = Map.fetch!(sheet(ctx.household).turns, t.turn_id)
     assert is_nil(ended.delivered_at)

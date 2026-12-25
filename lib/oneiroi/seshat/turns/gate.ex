@@ -19,7 +19,7 @@ defmodule Oneiroi.Seshat.Turns.Gate do
   alias Oneiroi.Seshat.Turns.SheetTurns
   alias Oneiroi.Seshat.Turns.Writes
   alias Oneiroi.Seshat.Workspace
-  alias Oneiroi.Seshat.Workspace.Files
+  alias Oneiroi.Seshat.Workspace.Space
 
   @doc false
   # A witness's own documents, in their name-folder, are theirs to write
@@ -31,7 +31,7 @@ defmodule Oneiroi.Seshat.Turns.Gate do
   # `base`), for the sheet's limits and what a late write keeps.
   def document_gate(actor, w, view, path, sheet \\ nil)
 
-  def document_gate(actor, %Workspace{} = w, view, path, sheet) do
+  def document_gate(actor, %Space{} = w, view, path, sheet) do
     if Workspace.runs?(w, :gate), do: document_gate(actor, w.id, view, path, sheet), else: :ok
   end
 
@@ -56,7 +56,7 @@ defmodule Oneiroi.Seshat.Turns.Gate do
   # never held to a turn. Under round-robin threads the quota alone.
   def gate(actor, w, view, target, what, sheet \\ nil)
 
-  def gate(actor, %Workspace{} = w, view, target, what, sheet) do
+  def gate(actor, %Space{} = w, view, target, what, sheet) do
     if Workspace.runs?(w, :gate), do: gate(actor, w.id, view, target, what, sheet), else: :ok
   end
 
@@ -92,7 +92,7 @@ defmodule Oneiroi.Seshat.Turns.Gate do
        %{
          Error.new(:seshat_household_quota_spent, :seshat_household_post_quota)
          | remedy:
-             "You have posted #{length(counted)} times in the last #{shape.window} hours, the household's quota; your next post is free at #{Files.iso(free)}. A vote never counts."
+             "You have posted #{length(counted)} times in the last #{shape.window} hours, the household's quota; your next post is free at #{Workspace.files_iso(free)}. A vote never counts."
        }}
     end
   end

@@ -21,7 +21,7 @@ defmodule Oneiroi.Janus.StepThreadsTest do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.HouseholdTurnWorker
+  alias Oneiroi.Seshat.Sheet.TurnWorker
 
   setup do
     ctx = Succession.at(:forked)
@@ -48,7 +48,7 @@ defmodule Oneiroi.Janus.StepThreadsTest do
 
   defp run_turn(ctx, turn),
     do:
-      perform_job(HouseholdTurnWorker, %{
+      perform_job(TurnWorker, %{
         "household_id" => ctx.ws,
         "round_turn" => turn.turn_id
       })
@@ -89,7 +89,7 @@ defmodule Oneiroi.Janus.StepThreadsTest do
 
     turn = live(ctx, "questions")
     assert turn.resident_id == ctx.id
-    assert_enqueued(worker: HouseholdTurnWorker, args: %{"round_turn" => turn.turn_id})
+    assert_enqueued(worker: TurnWorker, args: %{"round_turn" => turn.turn_id})
 
     {:ok, view} = Janus.workspace_thread_view(ctx.id, "questions", ctx.andrew)
     assert %{open: true, round: %{open: true, turn: %{resident_id: lily}}} = view
@@ -133,7 +133,7 @@ defmodule Oneiroi.Janus.StepThreadsTest do
 
     direct = Gaia.round_direct_turn(ctx.ws, "threads/step-c0", ctx.id)
     assert direct.direct
-    assert_enqueued(worker: HouseholdTurnWorker, args: %{"round_turn" => direct.turn_id})
+    assert_enqueued(worker: TurnWorker, args: %{"round_turn" => direct.turn_id})
 
     Model.reply("Added: the night of the twelfth.", for: ctx.id)
     on_exit(fn -> Model.clear(for: ctx.id) end)

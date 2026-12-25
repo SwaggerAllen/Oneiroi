@@ -2,8 +2,6 @@ defmodule OneiroiWeb.LibraryController do
   use OneiroiWeb, :controller
 
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.Library.NounBook
-  alias Oneiroi.Seshat.Library.Nouns
   alias OpenApiSpex.{Reference, Schema}
 
   tags(["library"])
@@ -28,8 +26,8 @@ defmodule OneiroiWeb.LibraryController do
   )
 
   def nouns(conn, %{"id" => id}) do
-    {docs, _} = NounBook.read(id, {:witness, actor(conn).id}, :outside)
-    {rows, _} = NounBook.load(id)
+    {docs, _} = Seshat.noun_book(id, {:witness, actor(conn).id}, :outside)
+    {rows, _} = Seshat.noun_book_load(id)
     proposals = for e <- rows, e["op"] == "propose_kind", do: e["kind"]
     decided = for e <- rows, e["op"] in ~w(approve_kind refuse_kind), do: e["kind"]
 
@@ -54,7 +52,7 @@ defmodule OneiroiWeb.LibraryController do
   def noun_kind(conn, %{"id" => id, "kind" => kind, "agree" => agree}) when is_boolean(agree) do
     op = if agree, do: "approve_kind", else: "refuse_kind"
 
-    case Nouns.write(id, %{"op" => op, "kind" => kind}, actor(conn)) do
+    case Seshat.noun_write(id, %{"op" => op, "kind" => kind}, actor(conn)) do
       {:ok, _} -> json(conn, %{agreed: agree})
       {:error, why} when is_binary(why) -> conn |> put_status(422) |> json(%{error: why})
       other -> respond(conn, other)

@@ -21,7 +21,7 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
   alias Oneiroi.Sunna.Work.Line
 
   @job Actor.new(:job, "checkins")
-  @house :"Elixir.Oneiroi.Seshat.HouseholdTurnWorker"
+  @house :"Elixir.Oneiroi.Seshat.Sheet.TurnWorker"
   @resident :"Elixir.Oneiroi.Sunna.Work.Worker"
 
   def work(id), do: Commanded.aggregate_state(Oneiroi.Commanded, Line, "work-#{id}")

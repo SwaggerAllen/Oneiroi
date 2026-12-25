@@ -15,13 +15,12 @@ defmodule Oneiroi.Seshat.Turns.Wakes do
   alias Oneiroi.Gaia
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Turns.HouseholdRounds
-  alias Oneiroi.Seshat.Workspace.Core
-  alias Oneiroi.Seshat.Workspace.Files
+  alias Oneiroi.Seshat.Workspace
   alias Oneiroi.Sunna
 
   @platform %{name: "Oneiroi", email: "oneiroi@records.invalid"}
   @trunk "trunk.md"
-  @house_wake_worker :"Elixir.Oneiroi.Seshat.HouseholdTurnWorker"
+  @house_wake_worker :"Elixir.Oneiroi.Seshat.Sheet.TurnWorker"
 
   @doc false
   def checkin_answer?(%Actor{kind: :resident, id: id}, %{trunk: %{meta: meta}, replies: replies}),
@@ -31,13 +30,13 @@ defmodule Oneiroi.Seshat.Turns.Wakes do
 
   @doc false
   def open_checkin(household_id, key, label, day) do
-    w = Core.house(household_id)
+    w = Workspace.core_house(household_id)
 
-    with {:ok, view} <- Core.provision_for_write(w) do
+    with {:ok, view} <- Workspace.core_provision_for_write(w) do
       thread = "threads/checkin-#{day}-#{key}"
       path = Path.join(thread, @trunk)
 
-      if Files.has?(view, path),
+      if Workspace.files_has?(view, path),
         do: {:ok, thread},
         else: write_checkin(w, view, thread, key, label, day)
     end
@@ -64,7 +63,7 @@ defmodule Oneiroi.Seshat.Turns.Wakes do
       {"title", "#{label}, #{day}"},
       {"by", @platform.name},
       {"by_kind", "platform"},
-      {"posted_at", Files.iso(Clock.now())},
+      {"posted_at", Workspace.files_iso(Clock.now())},
       {"checkin", key}
     ]
 
@@ -72,12 +71,13 @@ defmodule Oneiroi.Seshat.Turns.Wakes do
     # report #20: a round-robin house still told to wait on the beats).
     body = checkin_body(label, HouseholdRounds.on?(w.household_id))
 
-    Files.locked(w, fn view ->
+    Workspace.files_locked(w, fn view ->
       changes = [
-        {:create, path, Files.render(meta, body)} | Core.descriptor(view, Kinds.named("thread"))
+        {:create, path, Workspace.files_render(meta, body)}
+        | Workspace.core_descriptor(view, Kinds.named("thread"))
       ]
 
-      case Files.commit(view, changes, "House check-in: #{label}, #{day}", @platform) do
+      case Workspace.files_commit(view, changes, "House check-in: #{label}, #{day}", @platform) do
         {:ok, _} -> {:ok, thread}
         # Opened already, by a tick on another node: the same thread.
         {:error, %{kind: :sima_qian_repos_conflict}} -> {:ok, thread}
@@ -146,7 +146,7 @@ defmodule Oneiroi.Seshat.Turns.Wakes do
     "Your witness replied in the house check-in thread #{thread} (\"#{title}\"), reply ##{number}. " <>
       ~s|household (action: "read") with that path reads it. To answer again, sign up on the house's sheet (household (action: "register")) | <>
       "or watch the thread (household (action: \"watch\")): the sheet holds the talk from here. " <>
-      Core.post_line()
+      Workspace.core_post_line()
   end
 
   defp wake_all_on_witness(household_id, thread, t, written) do

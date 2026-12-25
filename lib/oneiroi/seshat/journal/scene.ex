@@ -17,7 +17,7 @@ defmodule Oneiroi.Seshat.Journal.Scene do
 
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Events
-  alias Oneiroi.Seshat.SceneCommands, as: Commands
+  alias Oneiroi.Seshat.Journal.SceneCommands, as: Commands
 
   defstruct [:id, days: %{}]
 

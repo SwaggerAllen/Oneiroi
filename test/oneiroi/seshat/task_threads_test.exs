@@ -22,7 +22,7 @@ defmodule Oneiroi.Seshat.TaskThreadsTest do
   alias Oneiroi.Seshat.Household.Handlers.QueueIndex
   alias Oneiroi.Seshat.Household.ReviewThreadWorker
   alias Oneiroi.Seshat.Household.TaskThreadWorker
-  alias Oneiroi.Seshat.HouseholdTurnWorker
+  alias Oneiroi.Seshat.Sheet.TurnWorker
   alias Oneiroi.Seshat.Workspace
   alias Oneiroi.Seshat.Workspace.Files
   alias Oneiroi.SimaQian
@@ -410,13 +410,13 @@ defmodule Oneiroi.Seshat.TaskThreadsTest do
     assert said =~ "A mention in a task's thread wakes nobody; ask with a queue question."
 
     assert [%{body: "@Andrew @Scarlett is this right?\n"}] = replies(ctx, thread)
-    assert all_enqueued(worker: HouseholdTurnWorker) == []
+    assert all_enqueued(worker: TurnWorker) == []
 
     # The witness's reply there carries the note too.
     assert {:ok, %{note: "A mention" <> _}} =
              Seshat.household_reply(ctx.andrew, thread, %{"content" => "@Scarlett, see above."})
 
-    assert all_enqueued(worker: HouseholdTurnWorker) == []
+    assert all_enqueued(worker: TurnWorker) == []
 
     # The same mention in a house thread wakes her: on the sheet, a
     # mention wake (gaia#74).
@@ -427,7 +427,7 @@ defmodule Oneiroi.Seshat.TaskThreadsTest do
       })
 
     refute Map.has_key?(house, :note)
-    assert [job] = all_enqueued(worker: HouseholdTurnWorker)
+    assert [job] = all_enqueued(worker: TurnWorker)
     assert job.args["sheet_mention"] == ctx.scarlett.id
   end
 

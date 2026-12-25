@@ -29,11 +29,10 @@ defmodule Oneiroi.Seshat.Sources.Externals do
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Commands
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.Library.Documents
-  alias Oneiroi.Seshat.Router
+  alias Oneiroi.Seshat.Library
   alias Oneiroi.Seshat.Sources.ExternalCopy
   alias Oneiroi.Seshat.Store
-
+  alias Oneiroi.Seshat.Tables
   @github ~r{\Ahttps://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/blob/([^/\s]+)/([^\s#?]+)}
   @raw ~r{\Ahttps://raw\.githubusercontent\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/([^/\s]+)/([^\s#?]+)}
   @url ~r/\Ahttps?:\/\/[^\s]+\z/
@@ -126,7 +125,7 @@ defmodule Oneiroi.Seshat.Sources.Externals do
   def commission(resident_id, session_key, url, %Actor{} = actor) do
     with {:ok, x} <- locate(url) |> located(),
          {:ok, events} <-
-           Router.dispatch_sited(%Commands.CommissionExternal{
+           Library.router_dispatch_sited(%Commands.CommissionExternal{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -136,7 +135,7 @@ defmodule Oneiroi.Seshat.Sources.Externals do
              ref: x.ref,
              session_key: session_key
            }) do
-      row = Scope.resident(resident_id, fn -> Store.external_by_key(x.key) end)
+      row = Scope.resident(resident_id, fn -> Tables.external_by_key(x.key) end)
       {:ok, row.number, if(events == [], do: :known, else: :new)}
     end
   end
@@ -144,7 +143,7 @@ defmodule Oneiroi.Seshat.Sources.Externals do
   @doc "Asks the reader for a fresh copy of source `number`; `:ok`, or `:waiting` when one is already asked."
   def ask_fetch(resident_id, session_key, number, %Actor{} = actor) do
     with {:ok, events} <-
-           Router.dispatch_sited(%Commands.AskExternalFetch{
+           Library.router_dispatch_sited(%Commands.AskExternalFetch{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -173,7 +172,7 @@ defmodule Oneiroi.Seshat.Sources.Externals do
          :ok <- moved(resident_id, row, path, actor),
          now = Clock.now(),
          {:ok, _} <-
-           Documents.write(
+           Library.documents_write(
              resident_id,
              path,
              document(row, title, text, digest, commit, now),
@@ -181,7 +180,7 @@ defmodule Oneiroi.Seshat.Sources.Externals do
              core: true
            ),
          {:ok, _} <-
-           Router.dispatch_sited(%Commands.RecordExternalFetch{
+           Library.router_dispatch_sited(%Commands.RecordExternalFetch{
              actor: actor,
              at: now,
              id: resident_id,
@@ -213,7 +212,7 @@ defmodule Oneiroi.Seshat.Sources.Externals do
   # new copy is written over it, so the repository's history follows one
   # file and the old name leaves no stray behind.
   defp moved(resident_id, %{path: from}, to, actor) when is_binary(from) and from != to do
-    case Documents.move(resident_id, from, to, actor, core: true) do
+    case Library.documents_move(resident_id, from, to, actor, core: true) do
       {:ok, _moved} -> :ok
       # Nothing there to move (a copy never written, or gone): the write lands it.
       {:error, %{site: :seshat_documents_move_absent}} -> :ok
@@ -230,7 +229,7 @@ defmodule Oneiroi.Seshat.Sources.Externals do
   kept before the names came are named without a fetch. The moved paths.
   """
   def name_copies(resident_id, %Actor{} = actor) do
-    for x <- Scope.resident(resident_id, fn -> Store.externals([]) end),
+    for x <- Scope.resident(resident_id, fn -> Tables.externals([]) end),
         # A copy fetched with no title records its URL as the title: no name.
         x.kind == "web" and is_binary(x.path) and x.path == copy_path(x) and x.title != x.url,
         to = copy_path(x, x.title),
@@ -244,7 +243,7 @@ defmodule Oneiroi.Seshat.Sources.Externals do
     reason = reason |> to_string() |> String.slice(0, 2_000)
 
     with {:ok, events} <-
-           Router.dispatch_sited(%Commands.FailExternalFetch{
+           Library.router_dispatch_sited(%Commands.FailExternalFetch{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -260,11 +259,11 @@ defmodule Oneiroi.Seshat.Sources.Externals do
 
   @doc "The external sources, newest first; `status:` narrows."
   def externals(resident_id, opts \\ []),
-    do: Scope.resident(resident_id, fn -> Store.externals(opts) end)
+    do: Scope.resident(resident_id, fn -> Tables.externals(opts) end)
 
   @doc "One external source by number, or nil."
   def external(resident_id, number) when is_integer(number),
-    do: Scope.resident(resident_id, fn -> Store.external(number) end)
+    do: Scope.resident(resident_id, fn -> Tables.external(number) end)
 
   def external(_resident_id, _number), do: nil
 

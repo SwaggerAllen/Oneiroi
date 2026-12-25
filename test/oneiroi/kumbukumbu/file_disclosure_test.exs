@@ -128,7 +128,7 @@ defmodule Oneiroi.Kumbukumbu.FileDisclosureTest do
     say(ctx, "t-1", "The meeting at noon, ninety days.", "recovery")
     write(ctx, "t-write")
 
-    [version | _] = Scope.resident(ctx.id, fn -> Seshat.Store.versions("design/note.md") end)
+    [version | _] = Scope.resident(ctx.id, fn -> Seshat.Tables.versions("design/note.md") end)
     assert version.turn_ref == "t-write"
     assert version.session_key == ctx.key
 

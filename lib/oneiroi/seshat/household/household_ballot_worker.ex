@@ -8,12 +8,12 @@ defmodule Oneiroi.Seshat.Household.HouseholdBallotWorker do
   use Oneiroi.Worker, queue: :seshat_household
 
   alias Oneiroi.Actor
-  alias Oneiroi.Seshat.Household
+  alias Oneiroi.Seshat.Household.Service
 
   @actor Actor.new(:job, "household_ballots")
 
   def run(%{"household_id" => household_id, "ballot" => ballot}) do
-    case Household.close_ballot(household_id, ballot, @actor) do
+    case Service.close_ballot(household_id, ballot, @actor) do
       {:ok, _outcome} -> :ok
       {:error, _} = failed -> failed
     end

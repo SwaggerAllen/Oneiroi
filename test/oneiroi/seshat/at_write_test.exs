@@ -26,6 +26,7 @@ defmodule Oneiroi.Seshat.AtWriteTest do
   alias Oneiroi.Seshat.Citations.IdentityRebuild
   alias Oneiroi.Seshat.Sources.Externals
   alias Oneiroi.Seshat.Store
+  alias Oneiroi.Seshat.Tables
   alias Oneiroi.SimaQian
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Queue.Service
@@ -160,7 +161,7 @@ defmodule Oneiroi.Seshat.AtWriteTest do
     assert Kumbukumbu.bookmarks(w.id) == []
 
     assert Scope.resident(w.id, fn ->
-             {Store.all_journal_entries(), Store.all_scenes()}
+             {Tables.all_journal_entries(), Tables.all_scenes()}
            end) == {[], []}
 
     refute Enum.any?(Kumbukumbu.letters(w.id), &(&1.text == bad))

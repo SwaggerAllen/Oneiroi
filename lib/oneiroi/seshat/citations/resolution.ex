@@ -60,7 +60,7 @@ defmodule Oneiroi.Seshat.Citations.Resolution do
   alias Oneiroi.Seshat.Citations.SectionTargets
   alias Oneiroi.Seshat.Citations.SourcesPort
   alias Oneiroi.Seshat.Kinds
-  alias Oneiroi.Seshat.Store
+  alias Oneiroi.Seshat.Tables
   alias Oneiroi.SimaQian.Repos
   alias Oneiroi.Sunna
 
@@ -335,7 +335,7 @@ defmodule Oneiroi.Seshat.Citations.Resolution do
 
     rows =
       Scope.resident(r.id, fn ->
-        if kind == "journal", do: Store.journal_entries(day), else: Store.scenes(day)
+        if kind == "journal", do: Tables.journal_entries(day), else: Tables.scenes(day)
       end)
 
     case Enum.find(rows, &(to_string(&1.number) == n)) do
@@ -631,7 +631,7 @@ defmodule Oneiroi.Seshat.Citations.Resolution do
   # A source whose copy file she removed reads as removed, when and by
   # whom (seshat#151), never as an unknown key.
   defp removed_copy(resident_id, path) do
-    with nil <- Scope.resident(resident_id, fn -> Store.document(path) end),
+    with nil <- Scope.resident(resident_id, fn -> Tables.document(path) end),
          %{lineage: lineage} <- resident_id |> PathHistory.intervals(path) |> List.last(),
          {:removed, row} <- PathHistory.now(resident_id, lineage) do
       {:removed, row}
@@ -764,7 +764,7 @@ defmodule Oneiroi.Seshat.Citations.Resolution do
   end
 
   defp unbound_yet(r, c, path, opts) do
-    case Scope.resident(r.id, fn -> Store.document(path) end) do
+    case Scope.resident(r.id, fn -> Tables.document(path) end) do
       %{lineage: lineage} when is_binary(lineage) -> lineage(r, c, lineage, path, opts)
       %{} = row -> held(r, c, row, path, path, opts)
       nil -> if opts[:write], do: no_holder(r, path), else: last_held(r, c, path, opts)
@@ -850,7 +850,7 @@ defmodule Oneiroi.Seshat.Citations.Resolution do
   # history (a document from before this build), the cited path's row
   # when it is that lineage's.
   defp held_at(r, c, at, cited, lineage, opts) do
-    case Scope.resident(r.id, fn -> Store.document(at) end) do
+    case Scope.resident(r.id, fn -> Tables.document(at) end) do
       nil -> reason(:no_such_document)
       %{lineage: other} when not is_nil(other) and other != lineage -> reason(:no_such_document)
       row -> held(r, c, row, at, cited, opts)
@@ -890,7 +890,7 @@ defmodule Oneiroi.Seshat.Citations.Resolution do
   defp archived(r, c, row, cited, opts) do
     facts = [to: row.other_path, at: row.at, by: row.actor_kind, why: row.why]
 
-    case Scope.resident(r.id, fn -> Store.document(row.other_path) end) do
+    case Scope.resident(r.id, fn -> Tables.document(row.other_path) end) do
       %{} = doc ->
         pin = c[:pin]
         read? = pinned?(opts, pin)

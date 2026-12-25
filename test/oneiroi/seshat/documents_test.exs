@@ -13,7 +13,7 @@ defmodule Oneiroi.Seshat.DocumentsTest do
   alias Oneiroi.Seshat.Commands
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Library.Documents
-  alias Oneiroi.Seshat.Router
+  alias Oneiroi.Seshat.Library.Router
   alias Oneiroi.Sunna
 
   setup do

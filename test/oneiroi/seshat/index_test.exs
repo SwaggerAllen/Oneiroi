@@ -8,7 +8,7 @@ defmodule Oneiroi.Seshat.IndexTest do
   alias Oneiroi.Nisaba.Provider.Fake, as: Model
   alias Oneiroi.Repo
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.IndexWorker
+  alias Oneiroi.Seshat.Sources.IndexWorker
   alias Oneiroi.Seshat.Store.Document
   alias Oneiroi.SimaQian.Repos
 

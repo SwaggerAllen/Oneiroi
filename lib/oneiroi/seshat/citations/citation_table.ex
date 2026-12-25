@@ -11,8 +11,7 @@ defmodule Oneiroi.Seshat.Citations.CitationTable do
   alias Oneiroi.Ref
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Kinds
-  alias Oneiroi.Seshat.Store
-
+  alias Oneiroi.Seshat.Tables
   # The character kinds (habit, seed, soul) were resolvable before they
   # were in this list, so `<slug>:habit/<n>` never parsed as a citation
   # and their resolver clauses were unreachable; found when the soul
@@ -29,7 +28,7 @@ defmodule Oneiroi.Seshat.Citations.CitationTable do
   # Her own kinds are citable as soon as they exist (seshat#51): every
   # resident's, since a citation names its slug and is read across them.
   defp user_kinds do
-    Scope.platform(fn -> Store.user_kinds() end) |> Enum.map(& &1.kind)
+    Scope.platform(fn -> Tables.user_kinds() end) |> Enum.map(& &1.kind)
   end
 
   @doc "Forgets the built pattern, so the next extract learns a kind just defined (seshat#51)."
