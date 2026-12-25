@@ -252,3 +252,12 @@ A work turn's recall carries the feedback on its task, and a task that came back
 ## kumbukumbu#252
 
 A run's turns, its later runs and every round after a review all recall by the same task text and the same earlier rounds, and each read them again from her whole history: the reads the budget exists to bound were repeated for words that had not changed. Held under a key of the words and of everything the reads depend on, a batch read once is not read again, so a later round costs the reads of its newest round alone. The held part is only what the reads found, the nearest passages and chunks; the turns they name, the doors and the room, and the bookmarks' ranking are still read on the turn, so a privacy or room change since reaches every held round at once, and only nearness is as of when it was held, which is said on each paragraph. The turn context's store was the natural home and does not fit: its rows are named by the digest of their own words and checked by it on every read, and an export carries what the events name, whereas a held batch is named by its key and is derived, worth nothing to an export and safe to lose. A change to what a batch reads moves the policy's version in the key, so no held batch outlives the reads that made it.
+
+## #2
+kumbukumbu#234 decided house units at every boundary, reads and rendering among them, which withheld the house's own material from its members. The catalogue is the house's policy for what leaves the house, the dyad's rules at house scale; inside the house there is no audience to protect. Unclassified units are handled as the dyad handles unclassified records: present for the people who own them, and unable to leave until someone classifies them.
+
+## #3
+The recall path is unchanged; only its admission stops asking an audience decision, which kumbukumbu/audience#3 retires for every read.
+
+## #4
+Unclassified records are most of an older history; leaving them unembedded made them unfindable by meaning for no protection (kumbukumbu/audience#5). Sealed and private records keep their exclusion, which is access, not policy.
