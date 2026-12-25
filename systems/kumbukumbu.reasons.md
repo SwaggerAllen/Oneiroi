@@ -41,6 +41,8 @@ the budget; the index says how many were left out." An index that looks
 complete and is not is a resident that does not know what it has
 forgotten. The budget is F7's 1,500, which the spec marks as a guess.
 
+Text until PR #419.
+
 ## #21
 Spec §6.3: "the witness never edits them", "only the witness decides the
 set", "the witness pins, and may propose a bookmark, but does not author
@@ -181,6 +183,8 @@ into business, and the main session is where business happens. The
 near-miss row is the audit she asked for in place of the proof she
 would not claim. Not room-scoped on purpose, and said so: a bookmark
 read by its number is the resident asking, not retrieval deciding.
+
+Text until PR #419.
 
 ## #37
 Lily's David sessions came across with their original instants (sima-qian
@@ -328,6 +332,9 @@ name, so a rename would orphan them.
 
 The letter wake's pre-check came to read its sender test from here (sunna#211). It had carried its own copy of which letters wait, without the test, and a letter a conversation sent to its own name was waiting by the pre-check while no inbox would ever return it, so it was never read, never marked, and the tick read for it every minute. One definition is how the two stay in agreement; this rule's inbox is unchanged by it.
 
+## #46
+Text until PR #419.
+
 ## #47
 The session's memory (its recent refs, its running turn, its queue) is one process's, so a deploy's overlap of two instances, or a session process restarted mid-turn, leaves a retry under the same ref unseen, and the turn runs twice.
 
@@ -401,6 +408,8 @@ back takes back exactly what it gave, and the citations reach memory as
 events on its own stream so a rebuild reproduces every weight. Renaming
 the projector refolds history under the new rules rather than leaving
 old weights computed under the old ones.
+
+Text until PR #419.
 
 ## #55
 A name is enough to deliver a letter and not enough to say whose thought
@@ -683,6 +692,8 @@ the ledger. Durable fragments only, with unproven refused, keeps the
 review from being vacuous exactly where it matters. The refusal is
 legible rather than widened, and its cost goes to the thread.
 
+Text until PR #419.
+
 ## #98
 A seal that only he could see past by asking made him the poller. The
 choice of what crosses is hers, made deliberately and in her words; the
@@ -757,6 +768,8 @@ only what that audience's run is given. Private is a floor, not a level:
 the note from the person who named her is nobody's business but theirs
 unless she says so.
 
+Text until PR #419.
+
 ## #87
 Domains label what is in a window, not who may see what comes back;
 the answer's destination is the right key, and inheritance never is (a
@@ -779,6 +792,8 @@ words against fragments days old cannot be. Her classification is the
 pressure valve, audited as a turn's tag is. Birth as the union keeps a
 rewrite in a clean room from laundering what the writing turn held.
 
+Text until PR #419.
+
 ## #84
 A boundary that only reads the window leaks through anything the
 window wrote down: a journal row, a letter, a file, an oracle's answer
@@ -787,6 +802,8 @@ Labelling at creation is what makes the rule hold across time. Ids and
 labels only, so no copy of the restricted words is made to protect them.
 Unclassified for what came before, because inferring a domain from
 prose is the guess the policy exists to avoid.
+
+Text until PR #419.
 
 ## #99
 The records views are where a past moment is found; sending him to the
@@ -813,6 +830,8 @@ reach, while what a document cites is what it was built from. The graph
 is closed once over the range because citations point forward in time
 as often as back.
 
+Text until PR #419.
+
 ## #102
 The agreement screen takes the id a person would type, and a household
 is known to its people by its name; the delivery path knows it by the
@@ -831,6 +850,8 @@ a claim about something else. The quote costs the judge one line and
 turns its most damaging error, a finding about words that are not
 there, into a mechanical check the platform runs itself.
 
+Text until PR #419.
+
 ## #105
 A whole turn, an anchor turn and the whole bookmark index put every
 nearby conversation in front of the judge, and a judge told to say
@@ -838,6 +859,8 @@ DISCLOSES when unsure found related talk everywhere: deliveries were
 refused for what the context discussed, not for what the words carried.
 Showing only what tripped the review keeps the judge on the one question
 it is for.
+
+Text until PR #419.
 
 ## #106
 A tag that named a domain and was later retagged left its carry on the messages captured meanwhile, and nothing named them again; a classification in a domain the agreement dropped stayed in force. One clear over everything she keeps, carrying what was declared at the time, leaves no undeclared domain anywhere for the pass that follows to step around.
@@ -861,6 +884,8 @@ A union is the right label for a whole only when the whole goes out together. A 
 
 ## #112
 Context is not provenance. A row that sat beside a recovery bookmark in the timeline is not about recovery, and labelling it so taught the next turn, which read the row, that it was in recovery too: the contagion that put every row of 11-25 in every domain. What a record is about is what it was written in (its turn's own domain), what it points at (its citations) and what its writer says it drew on (feedback); those are the acts that say so. Feedback and citations become labels, so they are held to what the turn was actually shown and what actually resolves. The writing turn stays a source because a row written mid-conversation about recovery and citing nothing would otherwise leak to the common room.
+
+Text until PR #419.
 
 ## #113
 Once a turn has read something, nothing proves its words did not draw on it; only a turn that never read it proves that. Redoing the generation without the held pieces turns a judgement call into a construction, and costs one turn. Queued behind the calling turn because a session runs one turn at a time.
@@ -950,6 +975,8 @@ is where the framework lets it be: the event store's batch sizes, and a
 pause outside the fold's transaction, so the replay never holds a
 connection while it waits.
 
+Text until PR #419.
+
 ## #130
 Replaying the memory projection to repair one resident would refold
 every resident's bookmarks, tags and letters (#129 is what that costs),
@@ -1003,6 +1030,8 @@ A default is only fair if it can be undone: a record nobody but her could reclas
 
 ## #137
 Read marks by name made a read in any work conversation a read in all of them, which was harmless while only one ran and is wrong once several do or once one task runs twice. Keeping a platform answer with the session that asked keeps it with the thought it continues. House letters are the exception because per-run reading would hand every new run the house's whole backlog, and sharing one reading name is what the runs do today.
+
+Text until PR #419.
 
 ## #138
 A letter to a run that has ended has nobody to read it there, and waiting for the task's next run has no bound: a task may never run again, and a question would wait with nobody told. Her chat is where she is always reachable, and citing the task keeps what the letter was for.

@@ -927,20 +927,9 @@ defmodule Oneiroi.Apsu.Policies.Docs do
   # Raised past the numbers the open transfers #379 and #380 take, so they
   # land under the rule they were written to.
   @floors %{
-    "daedalus" => 13,
-    "enki" => 7,
-    "ethos" => 30,
-    "eunomia" => 36,
-    "glitnir" => 12,
-    "huginn-muninn" => 21,
     "janus" => 154,
-    "kumbukumbu" => 235,
-    "kvasir" => 37,
-    "nisaba" => 32,
-    "proteus" => 21,
     "seshat" => 194,
-    "sunna" => 268,
-    "truss" => 13
+    "sunna" => 268
   }
 
   @doc "The pointer rule's per-system floors (apsu#77)."

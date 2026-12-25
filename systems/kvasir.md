@@ -182,7 +182,7 @@ Boundary deps, as `lib/oneiroi/kvasir.ex` declares them: kumbukumbu, sima-qian.
   - Each component has its own one-connection pool that opens with `DATABASE_URL` and takes the component's role on connect, as the application's pool takes `oneiroi_app`. The migrator is granted each role so it may. There are no passwords and no per-component secrets.
   - A component's call runs on that component's pool. Separate pools are separate transactions, so each component's write-ahead receipt commits on its own.
   - The suite starts no component pools: its sandbox is one transaction a test, so a component takes its role locally on the test's own connection. Per-pool transactions are therefore not under test.
-- **#18 The consent set is the scope's, never the rows'.** (Scope: the consent set read from the scope's ownership metadata, never from the rows the request matched; `test/oneiroi/kvasir/consent_test.exs`.) The set is read from the session alone. kvasir#14 open (q4): today the set is the session's resident, which every candidate answer includes.
+- **#18 The consent set is the scope's, never the rows'.** (Scope: the consent set read from the scope's ownership metadata, never from the rows the request matched; `test/oneiroi/kvasir/consent_test.exs`.) The set is read from the session alone, and who is in it is kvasir#29's: residents only.
 - **#19 The ask is the door's: admitted, reconstructed, sent once.** (Scope: the ask, which the service transports and cannot author; `test/oneiroi/kvasir/consent_test.exs`.)
   - The door, the conversation machinery's side, admits a held submission's ask only after it has done all of these:
     - verified the signature against the registry;
@@ -192,9 +192,9 @@ Boundary deps, as `lib/oneiroi/kvasir.ex` declares them: kumbukumbu, sima-qian.
   - The ask renders the eight fields, the canonical bytes, the operation version, the consent set, the justification, the window and the statement that the result may be empty or failed. Its inputs never include the outcome. It goes once to each party, as a letter.
   - Her answer is the structured decision over exactly those eight fields. A field that differs is refused by name, and the ask stands.
 - **#20 Consent and revocation are attested events in her repository.** (Scope: consent events the service can read and not write, each carried with the machinery's attestation of repository, branch and history, actor and session, and decision shape; `test/oneiroi/kvasir/consent_test.exs`.)
-  - The machinery writes the decision as a file under `custody/<buffer>/` and records its attestation: repository, path, commit, content digest, party, session, kind.
+  - The machinery writes the decision into her repository as a `consents` document (kvasir#30) and records its attestation: repository, path, commit, content digest, party, session, kind.
   - Verification names the first link that fails: the repository, the member, the history (content or commit), the decision, or the attestation unavailable.
-  - kvasir#14 open (q5): the branch is `main` and the attestation is the machinery's own record, until the form is ruled.
+  - The branch is `main`, and the attestation is the consent event's own record, actor and turn, with no machinery signing key (kvasir#30).
 - **#21 The grant is unanimous and serves its buffer once.** (Scope: one ask per request with silence as refusal, the grant checked whole, and release with no re-execution; `test/oneiroi/kvasir/consent_test.exs`.)
   - One refusal destroys the buffer (cause refused). Every party's consent records the grant, written by custody.
   - The gate and custody each verify the grant on their own: every attestation again, each consent event's fields against the door's reconstruction, revocation, expiry and that the buffer is still held.
@@ -222,13 +222,13 @@ Boundary deps, as `lib/oneiroi/kvasir.ex` declares them: kumbukumbu, sima-qian.
   - A window is at most an hour. Each read in it is a registered operation, run read-only, not through buffers, and receipted. Close is the containment record.
 - **#28 The receipts carry the new outcomes and the machinery's writes.** (Scope: the receipts' content-free schema.) The outcomes now include revoked in flight and released before revocation. The actors now include the machinery, for the door's denied attempts. The causes now include key lost. The schema is still content-free.
 
-- **#29 Only residents are asked.** Supersedes kvasir#18's interim set. The set is:
+- **#29 Only residents are asked.** The set kvasir#18 reads from the session is:
   - for her main chat, or any session of hers alone: her;
   - for a house thread's turns: her and every resident the session names among its participants;
   - for mail: her and the other resident.
 
   Witnesses and other humans are never asked. Who spoke in the window is read as the session's recorded participants, never the rows the request matched (`test/oneiroi/kvasir/consent_test.exs`, `test/oneiroi/kvasir/logins_test.exs`).
-- **#30 Her consent is a `consents` document.** (The consent event's own record, actor and turn, is the attestation, rendered as a document of kind `consents`; there is no machinery signing key.) Supersedes kvasir#20 as to form.
+- **#30 Her consent is a `consents` document.** (The consent event's own record, actor and turn, is the attestation, rendered as a document of kind `consents`; there is no machinery signing key.)
   - `consents` is a built-in kind, written by core access, never a document write.
   - The machinery renders each decision at `consents/<buffer>/<decision>-<party>-<n>.md`: frontmatter, then the event's canonical record (decision, fields, party, actor, session, turn) in a fenced block.
   - The attestation keeps the record's path, commit and digest. Verification reads the document back and checks it link by link, as #20 says.
