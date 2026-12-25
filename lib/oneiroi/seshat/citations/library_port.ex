@@ -5,7 +5,7 @@ defmodule Oneiroi.Seshat.Citations.LibraryPort do
   citations would be the cycle Boundary and `mix xref graph --format
   cycles` reject (plan 3.7). The implementation is
   `Oneiroi.Seshat.Library.CitationPort`, named as an atom and read at the call
-  (`impl/0`), the shape of `Oneiroi.Seshat.SuccessionPort`.
+  (`impl/0`), the shape of `Oneiroi.Seshat.Turns.SuccessionPort`.
   """
 
   @doc "Her published documents (`Library.Published.all/1`)."

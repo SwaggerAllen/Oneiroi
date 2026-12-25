@@ -80,30 +80,18 @@ defmodule Oneiroi.Seshat.Household do
       Oneiroi.Kumbukumbu,
       Oneiroi.Nisaba,
       Oneiroi.Seshat,
+      Oneiroi.Seshat.Annotations,
       Oneiroi.Seshat.Citations,
+      Oneiroi.Seshat.Kinds,
       Oneiroi.Seshat.Library,
       Oneiroi.Seshat.Turns,
       Oneiroi.Seshat.Workspace,
       Oneiroi.SimaQian,
       Oneiroi.Sunna
     ],
-    exports: [
-      Changes,
-      Contributions,
-      Edits,
-      Handlers.QueueIndex,
-      HouseIndexWorker,
-      HouseholdBallotWorker,
-      QueueIndex,
-      QueueIndexWorker,
-      RetiredWitnessReads,
-      Retrieval,
-      ReviewThreadWorker,
-      TaskThreadWorker,
-      TaskThreads,
-      Threads,
-      Units
-    ]
+    exports: []
+
+  use Oneiroi.Subsystem, system: :seshat, slug: :household
 
   alias Oneiroi.Seshat.Household.Changes
   alias Oneiroi.Seshat.Household.Contract

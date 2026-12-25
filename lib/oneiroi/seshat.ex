@@ -52,69 +52,22 @@ defmodule Oneiroi.Seshat do
       Pgvector
     ],
     exports: [
+      # oneiroi:allow unwrapped_export the system's failure struct: every defexport returns it and callers match its kind
       Error,
-      SuccessionPort,
-      Citations.Correspondence,
-      Kinds,
-      Library,
-      Library.Documents,
-      Citations,
-      Library.Index,
-      Citations.Figures,
-      Citations.Code,
-      Router,
-      IndexWorker,
-      Household,
-      Household.HouseholdBallotWorker,
-      HouseholdSheet,
-      HouseholdBeatWorker,
-      HouseholdTurnWorker,
-      Library.PieceReviews,
-      Library.PiecesRouter,
-      Library.KindsRouter,
-      Library.Theme,
-      Library.Palette,
-      Library.ThemeRouter,
-      Store,
-      Library.Versions,
-      Library.Leases,
-      Journal,
-      Journal.Journals,
-      Journal.JournalRouter,
-      Journal.Scene,
-      Journal.Scenes,
-      Journal.SceneRouter,
-      Library.Nouns,
-      Library.NounBook,
-      Library.NounView,
-      MemoryReports.MemoryReportsRouter,
+      # oneiroi:allow unwrapped_export event structs the subsystems' aggregates emit and projectors match; their names are the stored types
       {Events, []},
+      # oneiroi:allow unwrapped_export command structs callers build and the subsystems' routers dispatch
       {Commands, []},
+      # oneiroi:allow unwrapped_export Ecto schemas the subsystems' projectors insert and their reads match
       {Store, []},
-      Citations.AtWrite,
-      Citations.Binding,
-      DayDomains,
-      Effect,
-      Citations.HouseIdentity,
-      Citations.IdentityRebuild,
-      {JournalCommands, []},
-      Citations.Lineages,
-      MemoryAnnotations,
-      MemoryNotices,
-      {MemoryReportCommands, []},
-      Citations.Occurrences,
-      Citations.PathHistory,
-      Provenance,
-      Citations.Reasons,
-      Citations.RebuildMark,
-      Citations.RecordCiters,
-      Citations.RecordTargets,
-      Citations.Resolution,
-      {SceneCommands, []},
-      Sources,
-      Turns,
-      MemoryReports,
-      Workspace
+      # oneiroi:allow unwrapped_export behaviour Janus implements, named by config (SESHAT_SUCCESSION_PORT), never called through
+      Turns.SuccessionPort,
+      # oneiroi:allow unwrapped_export behaviour Xenia implements, named by config (SESHAT_CORRESPONDENCE), never called through
+      Citations.Correspondence,
+      # oneiroi:allow unwrapped_export behaviour HuginnMuninn implements, named by config (SESHAT_FIGURES), never called through
+      Citations.Figures,
+      # oneiroi:allow unwrapped_export behaviour the brain implements, named by config (SESHAT_CODE), never called through
+      Citations.Code
     ]
 
   alias Oneiroi.Apsu.Jobs
@@ -131,7 +84,7 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Seshat.Citations.RecordCiters
   alias Oneiroi.Seshat.Citations.RecordTargets
   alias Oneiroi.Seshat.Citations.RewriteMaps
-  alias Oneiroi.Seshat.HouseCheckins
+  alias Oneiroi.Seshat.Sheet.Checkins
   alias Oneiroi.Seshat.Household
   alias Oneiroi.Seshat.Household.Contributions
   alias Oneiroi.Seshat.Household.Edits
@@ -141,8 +94,8 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Seshat.Household.TaskThreads
   alias Oneiroi.Seshat.Household.Threads
   alias Oneiroi.Seshat.Household.Units
-  alias Oneiroi.Seshat.HouseholdSheet
-  alias Oneiroi.Seshat.IndexWorker
+  alias Oneiroi.Seshat.Sheet
+  alias Oneiroi.Seshat.Sources.IndexWorker
   alias Oneiroi.Seshat.Journal.Journals
   alias Oneiroi.Seshat.Journal.Scenes
   alias Oneiroi.Seshat.Journal.Scenes.Ranges, as: SceneRanges
@@ -157,7 +110,7 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Seshat.Library.Theme
   alias Oneiroi.Seshat.Library.UserKinds
   alias Oneiroi.Seshat.Library.Versions
-  alias Oneiroi.Seshat.MemoryAnnotations
+  alias Oneiroi.Seshat.Annotations
   alias Oneiroi.Seshat.MemoryReports
   alias Oneiroi.Seshat.MemoryReports.ReportMatches
   alias Oneiroi.Seshat.Provenance
@@ -330,13 +283,13 @@ defmodule Oneiroi.Seshat do
     [
       {:seshat_nightly,
        cron: [
-         {"15 3 * * *", Oneiroi.Seshat.IndexWorker},
+         {"15 3 * * *", Oneiroi.Seshat.Sources.IndexWorker},
          {"@reboot", Oneiroi.Seshat.MemoryReports.AnnotationRefreshWorker}
        ]},
       # A household ballot closes at the instant its term ends (seshat#63).
       {:seshat_household, []},
       # The household beats' minute and the turns it fires (seshat#70).
-      {:seshat_household_beats, cron: [{"* * * * *", Oneiroi.Seshat.HouseholdBeatWorker}]},
+      {:seshat_household_beats, cron: [{"* * * * *", Oneiroi.Seshat.Sheet.BeatWorker}]},
       {:seshat_household_turns, []},
       # The memory door's recovery: a filing's report the platform did
       # not send before it stopped (seshat#134).
@@ -370,15 +323,15 @@ defmodule Oneiroi.Seshat do
       Oneiroi.Seshat.Turns.HouseWorking,
       # The house queue's task index documents (sunna#80).
       Oneiroi.Seshat.Household.Handlers.QueueIndex,
-      Oneiroi.Seshat.Projectors.Library,
-      Oneiroi.Seshat.Projectors.Versions,
-      Oneiroi.Seshat.Projectors.Journal,
-      Oneiroi.Seshat.Projectors.Scenes,
-      Oneiroi.Seshat.Projectors.Pieces,
-      Oneiroi.Seshat.Projectors.Kinds,
-      Oneiroi.Seshat.Projectors.Theme,
+      Oneiroi.Seshat.Library.Projectors.Library,
+      Oneiroi.Seshat.Library.Projectors.Versions,
+      Oneiroi.Seshat.Journal.Projectors.Journal,
+      Oneiroi.Seshat.Journal.Projectors.Scenes,
+      Oneiroi.Seshat.Library.Projectors.Pieces,
+      Oneiroi.Seshat.Library.Projectors.Kinds,
+      Oneiroi.Seshat.Library.Projectors.Theme,
       # The household's reacts ledger (seshat#160).
-      Oneiroi.Seshat.Projectors.HouseReacts,
+      Oneiroi.Seshat.Household.Projectors.HouseReacts,
       # A removed succession workspace's read model rows (seshat#162).
       Oneiroi.Seshat.Workspace.Handlers.HouseSpaceRemoval,
       # The house's root renders, CONTRACT.md and WORKSPACE.md, after
@@ -387,10 +340,10 @@ defmodule Oneiroi.Seshat do
       Oneiroi.Seshat.Workspace.Handlers.HouseRenders,
       # The house's read model (seshat#162): eventual, from the log's
       # current end; each space's files before it come by its import.
-      Oneiroi.Seshat.Projectors.HouseModel,
+      Oneiroi.Seshat.Workspace.Projectors.HouseModel,
       # The memory door's filings, proposals and notices
       # (seshat#134 to #141): eventual, from the log's current end.
-      Oneiroi.Seshat.Projectors.MemoryReports,
+      Oneiroi.Seshat.MemoryReports.Projectors.MemoryReports,
       # The retired witness-reads setting's check (seshat#170): once at
       # start, after the event store is up; a task that ends, never
       # restarted.
@@ -860,26 +813,26 @@ defmodule Oneiroi.Seshat do
 
   @doc "A resident signs up on the house's sheet, naming nothing (gaia#70, brain#187): her place, or already queued."
   @spec household_register(Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
-  defexport(household_register(actor), do: HouseholdSheet.sign_up(actor))
+  defexport(household_register(actor), do: Sheet.sign_up(actor))
 
   @doc "A resident closes her live sheet turn (gaia#71), `again` signing her up for her next."
   @spec household_turn_end(Oneiroi.Actor.t(), boolean()) :: {:ok, map()} | {:error, term()}
-  defexport(household_turn_end(actor, again), do: HouseholdSheet.close(actor, again))
+  defexport(household_turn_end(actor, again), do: Sheet.close(actor, again))
 
   @doc "How the house talks as a member reads it (gaia#76): the sheet, the rounds, the profiles, and her own part, her kept writes hers alone."
   @spec household_turns(Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
-  defexport(household_turns(actor), do: HouseholdSheet.state(actor))
+  defexport(household_turns(actor), do: Sheet.state(actor))
 
   @doc "A member sets her own wake profile, on_turn or self, with a note (gaia#37, #74)."
   @spec household_profile(Oneiroi.Actor.t(), String.t(), String.t() | nil) ::
           {:ok, map()} | {:error, term()}
   defexport(household_profile(actor, profile, note),
-    do: HouseholdSheet.set_profile(actor, profile, note)
+    do: Sheet.set_profile(actor, profile, note)
   )
 
   @doc "A resident opts out of her digest, or back in (seshat#157)."
   @spec household_digest(Oneiroi.Actor.t(), boolean()) :: {:ok, map()} | {:error, term()}
-  defexport(household_digest(actor, out), do: HouseholdSheet.digest(actor, out))
+  defexport(household_digest(actor, out), do: Sheet.digest(actor, out))
 
   @doc "Her household read asked for the changes (seshat#154): a change set's page from a cursor, restricted to a thread or document, within a budget."
   @spec household_changes(
@@ -902,44 +855,44 @@ defmodule Oneiroi.Seshat do
           (map() -> {:ok, map()} | {:error, term()})
         ) :: {:ok, map()} | {:error, term()}
   defexport(household_post_kept_write(actor, turn_id, kind, target, write),
-    do: HouseholdSheet.post_kept(actor, turn_id, kind, target, write)
+    do: Sheet.post_kept(actor, turn_id, kind, target, write)
   )
 
   @doc "Whether the resident's or witness's house talks on the sign-up sheet (gaia#69)."
   @spec household_actor_on_sheet?(Oneiroi.Actor.t()) :: boolean()
-  defexport(household_actor_on_sheet?(actor), do: HouseholdSheet.actor_on?(actor))
+  defexport(household_actor_on_sheet?(actor), do: Sheet.actor_on?(actor))
 
   @doc "Whether the house talks on the sign-up sheet (gaia#69)."
   @spec household_on_sheet?(String.t()) :: boolean()
-  defexport(household_on_sheet?(household_id), do: HouseholdSheet.on?(household_id))
+  defexport(household_on_sheet?(household_id), do: Sheet.on?(household_id))
 
   @doc "The caller's household's clock and house check-ins (seshat#75)."
   @spec house_checkins(Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
-  defexport(house_checkins(actor), do: HouseCheckins.list(actor))
+  defexport(house_checkins(actor), do: Checkins.list(actor))
 
   @doc "The witness sets the shared workspace's own clock (seshat#75)."
   @spec set_house_clock(Oneiroi.Actor.t(), String.t()) :: {:ok, map()} | {:error, term()}
-  defexport(set_house_clock(actor, zone), do: HouseCheckins.set_clock(actor, zone))
+  defexport(set_house_clock(actor, zone), do: Checkins.set_clock(actor, zone))
 
   @doc "The witness sets a house check-in (seshat#75)."
   @spec set_house_checkin(Oneiroi.Actor.t(), String.t(), String.t(), String.t()) ::
           {:ok, map()} | {:error, term()}
   defexport(set_house_checkin(actor, key, label, time),
-    do: HouseCheckins.set(actor, key, label, time)
+    do: Checkins.set(actor, key, label, time)
   )
 
   @doc "The witness removes a house check-in, with a note (seshat#75)."
   @spec remove_house_checkin(Oneiroi.Actor.t(), String.t(), String.t()) ::
           {:ok, map()} | {:error, term()}
-  defexport(remove_house_checkin(actor, key, note), do: HouseCheckins.remove(actor, key, note))
+  defexport(remove_house_checkin(actor, key, note), do: Checkins.remove(actor, key, note))
 
   @doc "The house check-ins' minute for one household (seshat#75)."
   @spec tick_house_checkins(String.t()) :: :ok
-  defexport(tick_house_checkins(household_id), do: HouseCheckins.tick(household_id))
+  defexport(tick_house_checkins(household_id), do: Checkins.tick(household_id))
 
   @doc "The sign-up sheet's minute for one house (gaia#72, #74, seshat#157): the suite's and the minute's."
   @spec tick_household_sheet(String.t()) :: :ok
-  defexport(tick_household_sheet(household_id), do: HouseholdSheet.tick(household_id))
+  defexport(tick_household_sheet(household_id), do: Sheet.tick(household_id))
 
   @doc "Closes a household ballot whose term has run (seshat#63); the job's unit."
   @spec close_household_ballot(String.t(), integer(), Oneiroi.Actor.t()) ::
@@ -1024,12 +977,12 @@ defmodule Oneiroi.Seshat do
   defexport(transcript_corrections(turn), do: ReportMatches.transcripts(turn))
 
   @spec day_index_passage(String.t(), String.t(), String.t()) :: String.t()
-  defexport(day_index_passage(id, path, text), do: MemoryAnnotations.strip(id, path, text))
+  defexport(day_index_passage(id, path, text), do: Annotations.strip(id, path, text))
 
   @spec day_passage(map(), String.t(), String.t()) :: String.t()
   defexport(day_passage(turn, path, text),
     do:
-      MemoryAnnotations.day(
+      Annotations.day(
         turn.resident_id,
         path,
         text,
@@ -1041,7 +994,7 @@ defmodule Oneiroi.Seshat do
   @spec memory_annotations(String.t(), String.t(), map()) :: [String.t()]
   defexport(memory_annotations(id, subject, turn),
     do:
-      MemoryAnnotations.for_room(id, subject, ReportMatches.room(turn), &ReportMatches.visible?/2)
+      Annotations.for_room(id, subject, ReportMatches.room(turn), &ReportMatches.visible?/2)
   )
 
   @spec memory_move(String.t(), map(), Oneiroi.Actor.t(), map()) ::
@@ -1089,7 +1042,7 @@ defmodule Oneiroi.Seshat do
   @doc "The corrections beside a record (seshat#136, #141), oldest first, each as a line."
   @spec memory_annotations(String.t(), String.t()) :: [String.t()]
   defexport(memory_annotations(resident_id, subject),
-    do: MemoryAnnotations.lines(resident_id, subject)
+    do: Annotations.lines(resident_id, subject)
   )
 
   @doc "The version a correction of `subject` binds to now (seshat#135), or the refusal it would meet."

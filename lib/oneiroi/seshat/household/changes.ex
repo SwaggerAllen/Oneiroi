@@ -26,7 +26,7 @@ defmodule Oneiroi.Seshat.Household.Changes do
   nothing.
 
   Its public functions are reached through `Oneiroi.Seshat.Household`
-  and `Oneiroi.Seshat.HouseholdSheet`.
+  and `Oneiroi.Seshat.Sheet`.
   """
 
   alias Oneiroi.Actor

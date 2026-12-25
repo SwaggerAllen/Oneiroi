@@ -24,7 +24,7 @@ defmodule Oneiroi.Seshat.Turns.SheetTurns do
   from inside it.
 
   Its public functions are reached through `Oneiroi.Seshat.Household`
-  and `Oneiroi.Seshat.HouseholdSheet`.
+  and `Oneiroi.Seshat.Sheet`.
   """
 
   alias Oneiroi.Actor
@@ -39,7 +39,7 @@ defmodule Oneiroi.Seshat.Turns.SheetTurns do
   alias Oneiroi.Sunna
 
   # By name, as an atom: the worker calls back into the sheet's service.
-  @turn_worker :"Elixir.Oneiroi.Seshat.HouseholdTurnWorker"
+  @turn_worker :"Elixir.Oneiroi.Seshat.Sheet.TurnWorker"
   @actor Actor.new(:job, "household_sheet")
   @platform %{name: "Oneiroi", email: "oneiroi@records.invalid"}
   @sheet "SHEET.md"

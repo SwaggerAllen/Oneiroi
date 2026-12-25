@@ -63,7 +63,7 @@ The memory reports stream, `memory-reports-<resident_id>`; her filings, proposal
   - *His corrections.* A correction of his to her noun document is not a proposal under seshat#137: it is refused, naming that she records it as an observation citing what he said (kumbukumbu#211).
   - *What stands.* seshat#134's two kinds stand for every subject that is not a noun; seshat#138's refusal of a domain given as a correction's reason stands.
 
-  Built in PR #354 by `Oneiroi.Seshat.MemoryReports` and `Oneiroi.Seshat.Effect`, tested in `test/oneiroi/seshat/nouns_test.exs`.
+  Built in PR #354 by `Oneiroi.Seshat.MemoryReports` and `Oneiroi.Seshat.Annotations.Effect`, tested in `test/oneiroi/seshat/nouns_test.exs`.
 
 - **seshat#185 A filing takes its family's effect on her own retrieval, and says what it is in the preview and the answer.** (It bears on seshat#134's *Inert*, seshat#140's last sentence, seshat#141's *retrieval does not read it* and gaia#67's *Read as data*.)
   - (Built in PR #375. `MemoryReports` previews the effect that `Effect` assigns at filing. Tested by `test/oneiroi/seshat/memory_reports_test.exs`.)

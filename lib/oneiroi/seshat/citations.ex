@@ -24,38 +24,22 @@ defmodule Oneiroi.Seshat.Citations do
       Oneiroi.Gaia,
       Oneiroi.Kumbukumbu,
       Oneiroi.Seshat,
+      Oneiroi.Seshat.Annotations,
+      Oneiroi.Seshat.Kinds,
+      Oneiroi.Seshat.Tables,
       Oneiroi.SimaQian,
       Oneiroi.Sunna
     ],
     exports: [
-      AtWrite,
-      Binding,
-      Canonical,
-      CitationIdentity,
-      CitationMigration,
+      # oneiroi:allow unwrapped_export behaviour the brain implements, named by config (SESHAT_CODE), never called through
       Code,
-      CopySource,
+      # oneiroi:allow unwrapped_export behaviour Xenia implements, named by config (SESHAT_CORRESPONDENCE), never called through
       Correspondence,
-      Figures,
-      HouseIdentity,
-      HouseholdPort,
-      IdentityRebuild,
-      LibraryPort,
-      Lineage,
-      Lineages,
-      MigrationMark,
-      Occurrences,
-      PathHistory,
-      Reasons,
-      RebuildMark,
-      RecordCiters,
-      RecordRender,
-      RecordTargets,
-      Resolution,
-      RewriteMaps,
-      SourcesPort,
-      WorkspacePort
+      # oneiroi:allow unwrapped_export behaviour HuginnMuninn implements, named by config (SESHAT_FIGURES), never called through
+      Figures
     ]
+
+  use Oneiroi.Subsystem, system: :seshat, slug: :citations
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
@@ -72,7 +56,7 @@ defmodule Oneiroi.Seshat.Citations do
   alias Oneiroi.Seshat.Citations.Resolution
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Kinds
-  alias Oneiroi.Seshat.Store
+  alias Oneiroi.Seshat.Tables
   alias Oneiroi.SimaQian
 
   defp household, do: HouseholdPort.impl()
@@ -234,7 +218,7 @@ defmodule Oneiroi.Seshat.Citations do
   rules, and marks nothing: the mark is her own resolution's.
   """
   def references(resident_id, path, opts \\ []) do
-    rows = Scope.resident(resident_id, fn -> Store.references(path) end)
+    rows = Scope.resident(resident_id, fn -> Tables.references(path) end)
     resolve_rows(resident_id, rows, mark?(opts), opts[:reader])
   end
 
@@ -262,14 +246,14 @@ defmodule Oneiroi.Seshat.Citations do
 
     case identity_of(resident_id, target) do
       nil ->
-        rows = Scope.resident(resident_id, fn -> Store.cited_by(target) end)
+        rows = Scope.resident(resident_id, fn -> Tables.cited_by(target) end)
         resolve_rows(resident_id, rows, mark?, reader)
 
       match ->
         own =
           resident_id
           |> resolve_rows(
-            Scope.resident(resident_id, fn -> Store.cited_by_identity(match) end),
+            Scope.resident(resident_id, fn -> Tables.cited_by_identity(match) end),
             mark?,
             reader
           )
@@ -300,7 +284,7 @@ defmodule Oneiroi.Seshat.Citations do
   # its name.
   defp house_citers(%Actor{} = reader, match) do
     for {name, repo} <- household().citing_scopes(reader),
-        rows = Scope.platform(fn -> Store.house_cited_by([PathHistory.key(repo)], match) end),
+        rows = Scope.platform(fn -> Tables.house_cited_by([PathHistory.key(repo)], match) end),
         rows = readable_citers(reader, repo, rows),
         rows != [],
         do: {name, rows}
@@ -329,7 +313,7 @@ defmodule Oneiroi.Seshat.Citations do
          {:ok, %{slug: own}} <- AgathosDaimon.fetch(resident_id),
          true <- occ.slug == own,
          %{lineage: lineage} <-
-           Scope.resident(resident_id, fn -> Store.document(occ.identity) end) do
+           Scope.resident(resident_id, fn -> Tables.document(occ.identity) end) do
       lineage
     else
       _none -> nil
@@ -366,7 +350,7 @@ defmodule Oneiroi.Seshat.Citations do
   per such reference, nightly from the audit (huginn-muninn#15).
   """
   def drift(resident_id) do
-    rows = Scope.resident(resident_id, fn -> Store.once_resolved() end)
+    rows = Scope.resident(resident_id, fn -> Tables.once_resolved() end)
     resident_id |> resolve_rows(rows, true, nil) |> Enum.reject(& &1.resolved)
   end
 
@@ -454,7 +438,7 @@ defmodule Oneiroi.Seshat.Citations do
   # The citing document's stored occurrence of the string, when she
   # names one: its binding and moment are what the follow reads by.
   defp with_occurrence(occ, {id, from}) when is_binary(id) and is_binary(from) do
-    case Scope.resident(id, fn -> Store.references(from) end)
+    case Scope.resident(id, fn -> Tables.references(from) end)
          |> Enum.find(&(&1.target == occ.target)) do
       nil -> occ
       row -> Map.merge(occ, %{binding: row.binding, moment: row.moment})
@@ -524,7 +508,7 @@ defmodule Oneiroi.Seshat.Citations do
   defp mark(resident_id, marked, now) do
     Scope.resident(resident_id, fn ->
       Enum.each(marked, fn r ->
-        Store.mark_reference(r.from_path, r.ordinal, r.resolved, r.label, r.reason, now)
+        Tables.mark_reference(r.from_path, r.ordinal, r.resolved, r.label, r.reason, now)
       end)
     end)
   end
@@ -558,7 +542,7 @@ defmodule Oneiroi.Seshat.Citations do
   end
 
   defp registered(resident_id, path) do
-    case Scope.resident(resident_id, fn -> Store.document(path) end) do
+    case Scope.resident(resident_id, fn -> Tables.document(path) end) do
       nil ->
         {:error,
          Error.new(:seshat_no_such_document, :seshat_citations_not_registered, path: path)}

@@ -25,7 +25,7 @@ defmodule Oneiroi.Janus.Workspace.ThreadPort do
   Named in `SESHAT_SUCCESSION_PORT`; the house's code never names this
   module.
   """
-  @behaviour Oneiroi.Seshat.SuccessionPort
+  @behaviour Oneiroi.Seshat.Turns.SuccessionPort
 
   alias Oneiroi.Config
   alias Oneiroi.Gaia

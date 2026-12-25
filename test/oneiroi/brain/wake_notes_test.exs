@@ -19,9 +19,9 @@ defmodule Oneiroi.WakeNotesTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.HouseCheckins
+  alias Oneiroi.Seshat.Sheet.Checkins
   alias Oneiroi.Seshat.Household.Replies
-  alias Oneiroi.Seshat.HouseholdSheet
+  alias Oneiroi.Seshat.Sheet
   alias Oneiroi.SimaQian
   alias Oneiroi.WakeNotes.Check
   alias Oneiroi.WakeNotes.Fixtures, as: Notes
@@ -85,11 +85,11 @@ defmodule Oneiroi.WakeNotesTest do
       quoted = "I said household_reply, and meant it."
       {:ok, view} = Oneiroi.Seshat.Household.read_view(ctx.household_id)
       t = %{turn_id: "t1", expires_at: ~U[2026-12-24 14:00:00Z], resident_id: ctx.resident_id}
-      post = HouseholdSheet.turn_note(ctx.household_id, view, t, "s1", [], quoted)
+      post = Sheet.turn_note(ctx.household_id, view, t, "s1", [], quoted)
       s = %{"label" => "Morning", "day" => "2026-12-24"}
 
       prompt =
-        HouseCheckins.note(ctx.resident_id, s, %{"prompt" => quoted, "parts" => []}, "threads/c")
+        Checkins.note(ctx.resident_id, s, %{"prompt" => quoted, "parts" => []}, "threads/c")
 
       turn = %{
         turn_id: "rt1",

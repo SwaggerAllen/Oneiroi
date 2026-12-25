@@ -30,10 +30,10 @@ defmodule Oneiroi.Seshat.Sources.Externals do
   alias Oneiroi.Seshat.Commands
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Library.Documents
-  alias Oneiroi.Seshat.Router
+  alias Oneiroi.Seshat.Library.Router
   alias Oneiroi.Seshat.Sources.ExternalCopy
   alias Oneiroi.Seshat.Store
-
+  alias Oneiroi.Seshat.Tables
   @github ~r{\Ahttps://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/blob/([^/\s]+)/([^\s#?]+)}
   @raw ~r{\Ahttps://raw\.githubusercontent\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/([^/\s]+)/([^\s#?]+)}
   @url ~r/\Ahttps?:\/\/[^\s]+\z/
@@ -136,7 +136,7 @@ defmodule Oneiroi.Seshat.Sources.Externals do
              ref: x.ref,
              session_key: session_key
            }) do
-      row = Scope.resident(resident_id, fn -> Store.external_by_key(x.key) end)
+      row = Scope.resident(resident_id, fn -> Tables.external_by_key(x.key) end)
       {:ok, row.number, if(events == [], do: :known, else: :new)}
     end
   end
@@ -230,7 +230,7 @@ defmodule Oneiroi.Seshat.Sources.Externals do
   kept before the names came are named without a fetch. The moved paths.
   """
   def name_copies(resident_id, %Actor{} = actor) do
-    for x <- Scope.resident(resident_id, fn -> Store.externals([]) end),
+    for x <- Scope.resident(resident_id, fn -> Tables.externals([]) end),
         # A copy fetched with no title records its URL as the title: no name.
         x.kind == "web" and is_binary(x.path) and x.path == copy_path(x) and x.title != x.url,
         to = copy_path(x, x.title),
@@ -260,11 +260,11 @@ defmodule Oneiroi.Seshat.Sources.Externals do
 
   @doc "The external sources, newest first; `status:` narrows."
   def externals(resident_id, opts \\ []),
-    do: Scope.resident(resident_id, fn -> Store.externals(opts) end)
+    do: Scope.resident(resident_id, fn -> Tables.externals(opts) end)
 
   @doc "One external source by number, or nil."
   def external(resident_id, number) when is_integer(number),
-    do: Scope.resident(resident_id, fn -> Store.external(number) end)
+    do: Scope.resident(resident_id, fn -> Tables.external(number) end)
 
   def external(_resident_id, _number), do: nil
 

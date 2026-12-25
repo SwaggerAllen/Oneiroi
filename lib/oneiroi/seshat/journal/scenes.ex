@@ -26,9 +26,9 @@ defmodule Oneiroi.Seshat.Journal.Scenes do
   alias Oneiroi.Seshat.Journal.Scene
   alias Oneiroi.Seshat.Journal.SceneRouter, as: Router
   alias Oneiroi.Seshat.Library.RowsFiles
-  alias Oneiroi.Seshat.MemoryAnnotations
-  alias Oneiroi.Seshat.SceneCommands, as: Commands
-  alias Oneiroi.Seshat.Store
+  alias Oneiroi.Seshat.Annotations
+  alias Oneiroi.Seshat.Journal.SceneCommands, as: Commands
+  alias Oneiroi.Seshat.Tables
   alias Oneiroi.SimaQian.Repos
   alias Oneiroi.Sunna
 
@@ -292,9 +292,9 @@ defmodule Oneiroi.Seshat.Journal.Scenes do
   @spec days(String.t(), String.t() | nil, String.t() | nil) :: [map()]
   def days(resident_id, from, to) do
     Scope.resident(resident_id, fn ->
-      rows = Enum.group_by(Store.scenes_between(from, to), & &1.day)
+      rows = Enum.group_by(Tables.scenes_between(from, to), & &1.day)
 
-      for d <- Store.scene_days(from, to) do
+      for d <- Tables.scene_days(from, to) do
         %{
           day: d.day,
           complete: d.complete,
@@ -308,10 +308,10 @@ defmodule Oneiroi.Seshat.Journal.Scenes do
   @doc "How many scenes each day in `[from, to]` holds, corrections not counted."
   @spec counts(String.t(), String.t(), String.t()) :: %{String.t() => non_neg_integer()}
   def counts(resident_id, from, to),
-    do: Map.new(Scope.resident(resident_id, fn -> Store.scene_counts(from, to) end))
+    do: Map.new(Scope.resident(resident_id, fn -> Tables.scene_counts(from, to) end))
 
   defp complete?(resident_id, day) do
-    case Scope.resident(resident_id, fn -> Store.scene_day(day) end) do
+    case Scope.resident(resident_id, fn -> Tables.scene_day(day) end) do
       %{complete: complete} -> complete
       nil -> false
     end
@@ -392,7 +392,7 @@ defmodule Oneiroi.Seshat.Journal.Scenes do
   # A scene corrected through the memory door (seshat#52, #136): its
   # words unchanged, each correction annotated after it.
   defp annotated(%{annotations: [_ | _] = notes}),
-    do: "\n" <> Enum.map_join(notes, "", &"_Annotated: #{MemoryAnnotations.rendered(&1)}_\n")
+    do: "\n" <> Enum.map_join(notes, "", &"_Annotated: #{Annotations.rendered(&1)}_\n")
 
   defp annotated(_s), do: ""
 
@@ -418,10 +418,10 @@ defmodule Oneiroi.Seshat.Journal.Scenes do
 
     {rows, complete} =
       Scope.resident(resident_id, fn ->
-        {Store.scenes(day), match?(%{complete: true}, Store.scene_day(day))}
+        {Tables.scenes(day), match?(%{complete: true}, Tables.scene_day(day))}
       end)
 
-    notes = MemoryAnnotations.under(resident_id, "scenes/#{day}#")
+    notes = Annotations.under(resident_id, "scenes/#{day}#")
 
     rows =
       Enum.map(rows, fn r ->

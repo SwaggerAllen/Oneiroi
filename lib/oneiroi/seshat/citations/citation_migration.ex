@@ -54,7 +54,7 @@ defmodule Oneiroi.Seshat.Citations.CitationMigration do
   alias Oneiroi.Seshat.Citations.RewriteMaps
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Kinds
-  alias Oneiroi.Seshat.Store
+  alias Oneiroi.Seshat.Tables
   alias Oneiroi.Seshat.Store.Reference
   alias Oneiroi.SimaQian.Repos
   alias Oneiroi.Sunna
@@ -183,7 +183,7 @@ defmodule Oneiroi.Seshat.Citations.CitationMigration do
   # imported, which are reported kept. A house's: its documents and
   # threads.
   defp paths({:resident, id}, files) do
-    documents = Scope.resident(id, fn -> Store.documents() end)
+    documents = Scope.resident(id, fn -> Tables.documents() end)
 
     for d <- documents,
         Map.has_key?(files, d.path),

@@ -46,7 +46,7 @@ defmodule Oneiroi.Seshat.Turns.HouseholdRounds do
   runs the rounds (seshat#121). The rules are the same; what is the
   succession's own (who takes turns and in what order, the window,
   whether a thread takes messages, who reads it) is read through its
-  port (`Oneiroi.Seshat.SuccessionPort`, seshat#123). A succession's
+  port (`Oneiroi.Seshat.Turns.SuccessionPort`, seshat#123). A succession's
   turn wakes her main chat as a succession's wake (sunna#138), and no
   witness of the house is pushed for it.
 
@@ -69,14 +69,14 @@ defmodule Oneiroi.Seshat.Turns.HouseholdRounds do
   alias Oneiroi.Gaia.Events
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.SuccessionPort
+  alias Oneiroi.Seshat.Turns.SuccessionPort
   alias Oneiroi.Seshat.Workspace
   alias Oneiroi.Seshat.Workspace.Core
   alias Oneiroi.Seshat.Workspace.Files
   alias Oneiroi.Sunna
 
   # By name, as an atom: the worker calls back into this module.
-  @turn_worker :"Elixir.Oneiroi.Seshat.HouseholdTurnWorker"
+  @turn_worker :"Elixir.Oneiroi.Seshat.Sheet.TurnWorker"
   @actor Actor.new(:job, "household_rounds")
 
   defdelegate post_line(), to: Core

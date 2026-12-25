@@ -13,15 +13,10 @@ defmodule Oneiroi.Seshat.Sources do
       Oneiroi.Seshat,
       Oneiroi.Seshat.Citations,
       Oneiroi.Seshat.Library,
+      Oneiroi.Seshat.Tables,
       Oneiroi.SimaQian
     ],
-    exports: [
-      BookHistoryWorker,
-      Books,
-      Digests,
-      ExternalCopy,
-      Externals,
-      Oracles,
-      Researches
-    ]
+    exports: []
+
+  use Oneiroi.Subsystem, system: :seshat, slug: :sources
 end

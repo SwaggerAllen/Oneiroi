@@ -37,20 +37,12 @@ defmodule Oneiroi.Seshat.Workspace do
       Oneiroi.Kumbukumbu,
       Oneiroi.Seshat,
       Oneiroi.Seshat.Citations,
+      Oneiroi.Seshat.Kinds,
       Oneiroi.SimaQian
     ],
-    exports: [
-      Core,
-      Files,
-      FrontMatter,
-      Handlers.HouseRenders,
-      Handlers.HouseSpaceRemoval,
-      HouseCommitWorker,
-      HouseRenderWorker,
-      Model,
-      ModelImportWorker,
-      StepThreads
-    ]
+    exports: []
+
+  use Oneiroi.Subsystem, system: :seshat, slug: :workspace
 
   @enforce_keys [:kind, :id, :household_id, :repo]
   defstruct [

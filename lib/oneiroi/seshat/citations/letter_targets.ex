@@ -28,8 +28,8 @@ defmodule Oneiroi.Seshat.Citations.LetterTargets do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat.Citations.Followed
-  alias Oneiroi.Seshat.Effect
-  alias Oneiroi.Seshat.MemoryAnnotations
+  alias Oneiroi.Seshat.Annotations.Effect
+  alias Oneiroi.Seshat.Annotations
 
   @doc "A letter or a letter to her next self of `r`'s, followed by her (`:own`) or her witness (`:witness`)."
   def own(reader, r, %{kind: "letter"} = c, opts, how) do
@@ -169,7 +169,7 @@ defmodule Oneiroi.Seshat.Citations.LetterTargets do
 
   defp whole(r, c, letter, opts) do
     notes =
-      case MemoryAnnotations.for_room(
+      case Annotations.for_room(
              r.id,
              "letter/#{letter.number}",
              Keyword.get(opts, :annotation_room, []),

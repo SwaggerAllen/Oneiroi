@@ -5,7 +5,7 @@ defmodule Oneiroi.Seshat.Citations.HouseholdPort do
   citations would be the cycle Boundary and `mix xref graph --format
   cycles` reject (plan 3.7). The implementation is
   `Oneiroi.Seshat.Household.CitationPort`, named as an atom and read at the call
-  (`impl/0`), the shape of `Oneiroi.Seshat.SuccessionPort`.
+  (`impl/0`), the shape of `Oneiroi.Seshat.Turns.SuccessionPort`.
   """
 
   @doc "The citing scopes a member reads besides her own (`Household.citing_scopes/1`)."

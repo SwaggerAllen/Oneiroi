@@ -48,15 +48,15 @@ defmodule Oneiroi.Seshat.MemoryReports do
       Oneiroi.Kumbukumbu,
       Oneiroi.Nisaba,
       Oneiroi.Seshat,
+      Oneiroi.Seshat.Annotations,
       Oneiroi.Seshat.Journal,
-      Oneiroi.Seshat.Library
+      Oneiroi.Seshat.Kinds,
+      Oneiroi.Seshat.Library,
+      Oneiroi.Seshat.Provenance
     ],
-    exports: [
-      AnnotationRefreshWorker,
-      MemoryReportSweepWorker,
-      MemoryReportsRouter,
-      ReportMatches
-    ]
+    exports: []
+
+  use Oneiroi.Subsystem, system: :seshat, slug: :memory_reports
 
   import Ecto.Query, only: [from: 2]
 
@@ -67,7 +67,7 @@ defmodule Oneiroi.Seshat.MemoryReports do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Repo
   alias Oneiroi.Scope
-  alias Oneiroi.Seshat.Effect
+  alias Oneiroi.Seshat.Annotations.Effect
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Journal.Journals
   alias Oneiroi.Seshat.Journal.Scenes
@@ -75,8 +75,8 @@ defmodule Oneiroi.Seshat.MemoryReports do
   alias Oneiroi.Seshat.Library.Leases
   alias Oneiroi.Seshat.Library.NounBook
   alias Oneiroi.Seshat.Library.Versions
-  alias Oneiroi.Seshat.MemoryAnnotations
-  alias Oneiroi.Seshat.MemoryReportCommands, as: C
+  alias Oneiroi.Seshat.Annotations
+  alias Oneiroi.Seshat.MemoryReports.Commands, as: C
   alias Oneiroi.Seshat.MemoryReports.MemoryReportCheck
   alias Oneiroi.Seshat.MemoryReports.MemoryReportsRouter
   alias Oneiroi.Seshat.MemoryReports.MemorySubjects
@@ -657,7 +657,7 @@ defmodule Oneiroi.Seshat.MemoryReports do
 
   @doc "The corrections beside a record (seshat#136, #141), oldest first."
   @spec annotations(String.t(), String.t()) :: [MemoryFiling.t()]
-  def annotations(resident_id, subject), do: MemoryAnnotations.of(resident_id, subject)
+  def annotations(resident_id, subject), do: Annotations.of(resident_id, subject)
 
   # ---- the checks ----
 

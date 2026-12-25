@@ -174,7 +174,7 @@ defmodule Oneiroi.Kumbukumbu.BookmarkBleedTest do
       Seshat.write(s.id, "writing/same.md", "# The second's title\n\nOther words.", s.brain)
 
     title = fn id ->
-      Scope.resident(id, fn -> Oneiroi.Seshat.Store.document("writing/same.md").title end)
+      Scope.resident(id, fn -> Oneiroi.Seshat.Tables.document("writing/same.md").title end)
     end
 
     assert title.(lily.id) == "The first's title"

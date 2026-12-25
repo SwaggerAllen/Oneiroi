@@ -23,9 +23,10 @@ defmodule Oneiroi.Seshat.Sources.Researches do
   alias Oneiroi.Seshat.Commands
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Library.Documents
-  alias Oneiroi.Seshat.Router
+  alias Oneiroi.Seshat.Library.Router
   alias Oneiroi.Seshat.Sources.Externals
   alias Oneiroi.Seshat.Store
+  alias Oneiroi.Seshat.Tables
   alias Oneiroi.SimaQian.Repos
 
   # Notes past these are cut: a pass that read more has said enough.
@@ -118,11 +119,11 @@ defmodule Oneiroi.Seshat.Sources.Researches do
 
   @doc "The research questions, newest first; `status:` narrows."
   def researches(resident_id, opts \\ []),
-    do: Scope.resident(resident_id, fn -> Store.researches(opts) end)
+    do: Scope.resident(resident_id, fn -> Tables.researches(opts) end)
 
   @doc "One research question by number, or nil."
   def research(resident_id, number),
-    do: Scope.resident(resident_id, fn -> Store.research(number) end)
+    do: Scope.resident(resident_id, fn -> Tables.research(number) end)
 
   defp write_notes(resident_id, dir, sources, actor, provenance) do
     sources
@@ -148,7 +149,7 @@ defmodule Oneiroi.Seshat.Sources.Researches do
   defp pinned_copy(resident_id, url) do
     with {:ok, %{kind: kind, key: key}} <- Externals.locate(url),
          %{kind: ^kind, path: path} = x when is_binary(path) <-
-           Scope.resident(resident_id, fn -> Store.external_by_key(key) end),
+           Scope.resident(resident_id, fn -> Tables.external_by_key(key) end),
          {:ok, %{slug: slug}} <- AgathosDaimon.fetch(resident_id),
          {:ok, [%{sha: sha} | _]} <- Repos.log({:resident, resident_id}, nil, 1) do
       " (" <> Externals.citation(slug, x) <> "@" <> String.slice(sha, 0, 12) <> ")"

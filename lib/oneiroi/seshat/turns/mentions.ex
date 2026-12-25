@@ -22,7 +22,7 @@ defmodule Oneiroi.Seshat.Turns.Mentions do
   alias Oneiroi.Seshat.Workspace.Files
   alias Oneiroi.Seshat.Workspace.Model
 
-  @house_wake_worker :"Elixir.Oneiroi.Seshat.HouseholdTurnWorker"
+  @house_wake_worker :"Elixir.Oneiroi.Seshat.Sheet.TurnWorker"
   @task_note "A mention in a task's thread wakes nobody; ask with a queue question."
 
   # ---- mentions (seshat#86; design/workspaces.md §6) ----

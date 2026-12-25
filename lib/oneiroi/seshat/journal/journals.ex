@@ -18,12 +18,12 @@ defmodule Oneiroi.Seshat.Journal.Journals do
   alias Oneiroi.Seshat.Citations.AtWrite
   alias Oneiroi.Seshat.Citations.RecordCiters
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.Journal
+  alias Oneiroi.Seshat.Journal.Aggregate
+  alias Oneiroi.Seshat.Journal.Commands
   alias Oneiroi.Seshat.Journal.JournalRouter, as: Router
-  alias Oneiroi.Seshat.JournalCommands, as: Commands
   alias Oneiroi.Seshat.Library.RowsFiles
-  alias Oneiroi.Seshat.MemoryAnnotations
-  alias Oneiroi.Seshat.Store
+  alias Oneiroi.Seshat.Annotations
+  alias Oneiroi.Seshat.Tables
   alias Oneiroi.Sunna
 
   # A day's file is rendered from its rows (`Oneiroi.SimaQian.RowsFile`).
@@ -128,7 +128,7 @@ defmodule Oneiroi.Seshat.Journal.Journals do
 
   @doc "The entries written since an instant, oldest first."
   def entries_since(resident_id, %DateTime{} = since),
-    do: Scope.resident(resident_id, fn -> Store.journal_entries_since(since) end)
+    do: Scope.resident(resident_id, fn -> Tables.journal_entries_since(since) end)
 
   @doc "Marks a todo done; renders the day's file."
   def done(resident_id, day, number, %Actor{} = actor) do
@@ -155,7 +155,7 @@ defmodule Oneiroi.Seshat.Journal.Journals do
           Oneiroi.Kumbukumbu.with_derived(
             resident_id,
             "journal",
-            Scope.resident(resident_id, fn -> Store.journal_entries(day) end),
+            Scope.resident(resident_id, fn -> Tables.journal_entries(day) end),
             &"#{&1.day}/#{&1.number}"
           )
 
@@ -168,8 +168,8 @@ defmodule Oneiroi.Seshat.Journal.Journals do
     do:
       Scope.resident(resident_id, fn ->
         %{
-          versions: Store.written_between(from_at, to_at),
-          journal: Store.journal_written_between(from_at, to_at)
+          versions: Tables.written_between(from_at, to_at),
+          journal: Tables.journal_written_between(from_at, to_at)
         }
       end)
 
@@ -177,7 +177,7 @@ defmodule Oneiroi.Seshat.Journal.Journals do
   def days(resident_id, limit) do
     rows = Sunna.days(resident_id, limit)
     keys = Enum.map(rows, & &1.day)
-    counts = Scope.resident(resident_id, fn -> Store.journal_counts(keys) end)
+    counts = Scope.resident(resident_id, fn -> Tables.journal_counts(keys) end)
 
     Enum.map(rows, fn row ->
       %{
@@ -197,7 +197,7 @@ defmodule Oneiroi.Seshat.Journal.Journals do
 
   def marks(resident_id, days) do
     resident_id
-    |> Scope.resident(fn -> Store.journal_counts(days) end)
+    |> Scope.resident(fn -> Tables.journal_counts(days) end)
     |> Map.new(fn {day, counts} -> {day, delta_of_counts(counts)} end)
   end
 
@@ -279,7 +279,7 @@ defmodule Oneiroi.Seshat.Journal.Journals do
       Oneiroi.Kumbukumbu.with_derived(
         resident_id,
         "journal",
-        Scope.resident(resident_id, fn -> Store.journal_entries(day) end),
+        Scope.resident(resident_id, fn -> Tables.journal_entries(day) end),
         &"#{&1.day}/#{&1.number}"
       )
 
@@ -331,7 +331,7 @@ defmodule Oneiroi.Seshat.Journal.Journals do
   """
   @spec day_held_out(String.t(), String.t(), %{pos_integer() => String.t()}) :: String.t()
   def day_held_out(resident_id, day, held) do
-    entries = Scope.resident(resident_id, fn -> Store.journal_entries(day) end)
+    entries = Scope.resident(resident_id, fn -> Tables.journal_entries(day) end)
 
     render(
       day,
@@ -349,7 +349,7 @@ defmodule Oneiroi.Seshat.Journal.Journals do
   def text(resident_id) do
     day = today(resident_id)
 
-    case Scope.resident(resident_id, fn -> Store.journal_entries(day) end) do
+    case Scope.resident(resident_id, fn -> Tables.journal_entries(day) end) do
       [] -> ""
       entries -> render(day, Enum.map(entries, &viewed/1))
     end
@@ -451,7 +451,7 @@ defmodule Oneiroi.Seshat.Journal.Journals do
 
   defp layout(day, entries, tail) do
     sections =
-      Journal.kinds()
+      Aggregate.kinds()
       |> Enum.map(fn kind -> {kind, Enum.filter(entries, &(&1.kind == kind))} end)
       |> Enum.reject(fn {_kind, rows} -> rows == [] end)
       |> Enum.map(fn {kind, rows} ->
@@ -475,7 +475,7 @@ defmodule Oneiroi.Seshat.Journal.Journals do
   # A row corrected through the memory door (seshat#22, #136): the row's
   # words unchanged, each correction annotated beneath it.
   defp annotated(%{annotations: [_ | _] = notes}),
-    do: Enum.map_join(notes, "", &"\n  - _Annotated: #{MemoryAnnotations.rendered(&1)}_")
+    do: Enum.map_join(notes, "", &"\n  - _Annotated: #{Annotations.rendered(&1)}_")
 
   defp annotated(_e), do: ""
 
@@ -491,7 +491,7 @@ defmodule Oneiroi.Seshat.Journal.Journals do
   # (the journal kind is the platform's, seshat#13), registered and
   # indexed like any document.
   defp render_day(resident_id, day, actor) do
-    entries = Scope.resident(resident_id, fn -> Store.journal_entries(day) end)
+    entries = Scope.resident(resident_id, fn -> Tables.journal_entries(day) end)
     RowsFiles.write(__MODULE__, resident_id, day, annotate(resident_id, day, entries), actor)
   end
 
@@ -501,7 +501,7 @@ defmodule Oneiroi.Seshat.Journal.Journals do
     do: render(day, annotate(resident_id, day, entries))
 
   defp annotate(resident_id, day, entries) do
-    notes = MemoryAnnotations.under(resident_id, "journal/#{day}#")
+    notes = Annotations.under(resident_id, "journal/#{day}#")
 
     Enum.map(entries, fn e ->
       case Map.get(notes, "journal/#{day}##{e.number}") do
@@ -563,7 +563,7 @@ defmodule Oneiroi.Seshat.Journal.Journals do
       resident_id
       |> Oneiroi.Kumbukumbu.with_derived(
         "journal",
-        Scope.resident(resident_id, fn -> Store.journal_entries(day) end),
+        Scope.resident(resident_id, fn -> Tables.journal_entries(day) end),
         &"#{&1.day}/#{&1.number}"
       )
       |> Enum.flat_map(fn e ->

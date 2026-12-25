@@ -30,7 +30,7 @@ defmodule Oneiroi.Seshat.HouseModelFoldTest do
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.Commands
   alias Oneiroi.Seshat.Events
-  alias Oneiroi.Seshat.Projectors.HouseModel
+  alias Oneiroi.Seshat.Workspace.Projectors.HouseModel
   alias Oneiroi.Seshat.Store.HouseCommit
   alias Oneiroi.Seshat.Store.HouseFile
   alias Oneiroi.Seshat.Store.HousePost

@@ -30,7 +30,7 @@ defmodule Oneiroi.Seshat.Library.Theme do
   alias Oneiroi.Seshat.Library.Leases
   alias Oneiroi.Seshat.Library.Palette
   alias Oneiroi.Seshat.Library.ThemeRouter
-  alias Oneiroi.Seshat.Store
+  alias Oneiroi.Seshat.Tables
   alias Oneiroi.SimaQian
 
   @file_name "THEME.md"
@@ -66,7 +66,7 @@ defmodule Oneiroi.Seshat.Library.Theme do
 
   @doc "Her proposals, newest first, each with his answer once given."
   def proposals(resident_id) do
-    for p <- Scope.resident(resident_id, fn -> Store.theme_proposals() end),
+    for p <- Scope.resident(resident_id, fn -> Tables.theme_proposals() end),
         do: %{
           number: p.number,
           seeds: %{ground: p.ground, resident: p.resident, witness: p.witness},
@@ -161,7 +161,7 @@ defmodule Oneiroi.Seshat.Library.Theme do
 
   defp proposal(resident_id, number) do
     case Enum.find(
-           Scope.resident(resident_id, fn -> Store.theme_proposals() end),
+           Scope.resident(resident_id, fn -> Tables.theme_proposals() end),
            &(&1.number == number)
          ) do
       nil -> {:error, Error.new(:seshat_theme_answer_invalid, :seshat_theme_no_such_proposal)}

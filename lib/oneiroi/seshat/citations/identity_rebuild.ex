@@ -57,7 +57,7 @@ defmodule Oneiroi.Seshat.Citations.IdentityRebuild do
   alias Oneiroi.Seshat.Citations.RebuildMark
   alias Oneiroi.Seshat.Citations.RecordCiters
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.Store
+  alias Oneiroi.Seshat.Tables
   alias Oneiroi.SimaQian.Repos
 
   defp household, do: HouseholdPort.impl()
@@ -131,13 +131,13 @@ defmodule Oneiroi.Seshat.Citations.IdentityRebuild do
     inserted = PathHistory.insert_derived(resident_id, derived.rows)
 
     Scope.resident(resident_id, fn ->
-      Enum.each(derived.live, fn {path, lineage} -> Store.fill_document_lineage(path, lineage) end)
+      Enum.each(derived.live, fn {path, lineage} -> Tables.fill_document_lineage(path, lineage) end)
     end)
 
-    rows = resident_id |> Scope.resident(&Store.all_references/0) |> Enum.map(&refresh(&1, opts))
+    rows = resident_id |> Scope.resident(&Tables.all_references/0) |> Enum.map(&refresh(&1, opts))
 
     lineages =
-      resident_id |> Scope.resident(&Store.documents/0) |> Map.new(&{&1.path, &1.lineage})
+      resident_id |> Scope.resident(&Tables.documents/0) |> Map.new(&{&1.path, &1.lineage})
 
     ctx = Binding.context(repo, scopes(resident_id, rows))
 
@@ -151,7 +151,7 @@ defmodule Oneiroi.Seshat.Citations.IdentityRebuild do
       end)
 
     Scope.resident(resident_id, fn ->
-      Enum.each(bound, &Store.update_reference(&1.from_path, &1.ordinal, written(&1)))
+      Enum.each(bound, &Tables.update_reference(&1.from_path, &1.ordinal, written(&1)))
     end)
 
     # Her records nobody edits, from before this build, as citers
@@ -216,7 +216,7 @@ defmodule Oneiroi.Seshat.Citations.IdentityRebuild do
     recorded = record_head(repo, key)
 
     rows =
-      Scope.platform(fn -> Store.house_scope_references(key) end) |> Enum.map(&refresh(&1, opts))
+      Scope.platform(fn -> Tables.house_scope_references(key) end) |> Enum.map(&refresh(&1, opts))
 
     ctx = Binding.context(repo, HouseIdentity.scopes(repo, rows))
 
@@ -231,7 +231,7 @@ defmodule Oneiroi.Seshat.Citations.IdentityRebuild do
       end)
 
     Scope.platform(fn ->
-      Enum.each(bound, &Store.update_house_reference(key, &1.from_path, &1.ordinal, written(&1)))
+      Enum.each(bound, &Tables.update_house_reference(key, &1.from_path, &1.ordinal, written(&1)))
     end)
 
     figures =
@@ -253,7 +253,7 @@ defmodule Oneiroi.Seshat.Citations.IdentityRebuild do
         log
         |> Enum.reduce(MapSet.new(), &(repo |> documents_at(&1.sha) |> MapSet.union(&2)))
         |> Enum.flat_map(&path_rows(repo, key, &1))
-        |> then(&Scope.platform(fn -> Store.insert_house_path_history(&1) end))
+        |> then(&Scope.platform(fn -> Tables.insert_house_path_history(&1) end))
 
       {:error, reason} ->
         Logger.warning(
@@ -342,13 +342,13 @@ defmodule Oneiroi.Seshat.Citations.IdentityRebuild do
   end
 
   defp unrecorded?(key, path),
-    do: Scope.platform(fn -> Store.house_references(key, path) end) == []
+    do: Scope.platform(fn -> Tables.house_references(key, path) end) == []
 
   defp record_file(repo, key, files, path, head, now) do
     case Repos.at(repo, files, path) do
       words when is_binary(words) ->
         rows = HouseIdentity.occurrences(key, path, words, head, now)
-        Scope.platform(fn -> Store.replace_house_references(key, path, rows) end)
+        Scope.platform(fn -> Tables.replace_house_references(key, path, rows) end)
         rows != []
 
       nil ->
@@ -408,11 +408,11 @@ defmodule Oneiroi.Seshat.Citations.IdentityRebuild do
   """
   @spec report(tuple()) :: [map()]
   def report({:resident, id}),
-    do: id |> Scope.resident(&Store.all_references/0) |> reported()
+    do: id |> Scope.resident(&Tables.all_references/0) |> reported()
 
   def report(repo),
     do:
-      Scope.platform(fn -> Store.house_scope_references(PathHistory.key(repo)) end) |> reported()
+      Scope.platform(fn -> Tables.house_scope_references(PathHistory.key(repo)) end) |> reported()
 
   defp reported(rows) do
     for r <- rows, Binding.reported?(r.binding) do

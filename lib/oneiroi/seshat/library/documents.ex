@@ -32,8 +32,9 @@ defmodule Oneiroi.Seshat.Library.Documents do
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Library.Index
   alias Oneiroi.Seshat.Library.UserKinds
-  alias Oneiroi.Seshat.Router
+  alias Oneiroi.Seshat.Library.Router
   alias Oneiroi.Seshat.Store
+  alias Oneiroi.Seshat.Tables
   alias Oneiroi.SimaQian.Repos
 
   # Sobelow reads a `File` call on a built path as a traversal; every
@@ -302,7 +303,7 @@ defmodule Oneiroi.Seshat.Library.Documents do
   end
 
   @doc "The registered documents, by kind then path."
-  def list(resident_id), do: Scope.resident(resident_id, fn -> Store.documents() end)
+  def list(resident_id), do: Scope.resident(resident_id, fn -> Tables.documents() end)
 
   @doc """
   One document: its row and its content as on disk. The one read of a
@@ -388,7 +389,7 @@ defmodule Oneiroi.Seshat.Library.Documents do
     case Resolution.follow(%{id: resident_id, slug: r.slug}, occ, pinned: true) do
       {:ok, %{content: content, opens: opens}} when is_binary(content) ->
         row =
-          Scope.resident(resident_id, fn -> Store.document(opens.path) end) ||
+          Scope.resident(resident_id, fn -> Tables.document(opens.path) end) ||
             %Store.Document{path: opens.path, kind: opens.kind}
 
         {:ok, %{document: row, content: content, discussions: [], pinned: occ.pin}}
@@ -441,7 +442,7 @@ defmodule Oneiroi.Seshat.Library.Documents do
   defp external_path(resident_id, kind, ref) do
     key = ref |> String.split("#") |> hd()
 
-    case Scope.resident(resident_id, fn -> Store.external_by_key(key) end) do
+    case Scope.resident(resident_id, fn -> Tables.external_by_key(key) end) do
       %{kind: ^kind, path: path} when is_binary(path) -> {:ok, path}
       _none -> {:error, Error.new(:seshat_external_not_fetched, :seshat_documents_read_external)}
     end
@@ -579,7 +580,7 @@ defmodule Oneiroi.Seshat.Library.Documents do
   end
 
   def discussions(resident_id, path),
-    do: Scope.resident(resident_id, fn -> Store.discussions(path) end)
+    do: Scope.resident(resident_id, fn -> Tables.discussions(path) end)
 
   @doc """
   Its author classifies a document (seshat#102, kumbukumbu#85): whose
@@ -648,7 +649,7 @@ defmodule Oneiroi.Seshat.Library.Documents do
 
   @doc "The documents with a proposal waiting (seshat#103), oldest first."
   def classification_proposals(resident_id),
-    do: Scope.resident(resident_id, fn -> Store.classification_proposals() end)
+    do: Scope.resident(resident_id, fn -> Tables.classification_proposals() end)
 
   # Only a declared domain classifies a document (agathos-daimon#57).
   defp declared(resident_id, person, domain) do
@@ -975,7 +976,7 @@ defmodule Oneiroi.Seshat.Library.Documents do
   # The registry is read under the resident's scope alone: another
   # resident's row for the same path is not this resident's document.
   defp registered(resident_id, path, current) do
-    case Scope.resident(resident_id, fn -> Store.document(path) end) do
+    case Scope.resident(resident_id, fn -> Tables.document(path) end) do
       nil ->
         cond do
           # The tombstone an archive left is no document (seshat#45 as

@@ -31,9 +31,9 @@ defmodule Oneiroi.Seshat.Sources.Digests do
   alias Oneiroi.Seshat.Commands
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Library.RowsFiles
-  alias Oneiroi.Seshat.Router
+  alias Oneiroi.Seshat.Library.Router
   alias Oneiroi.Seshat.Store
-
+  alias Oneiroi.Seshat.Tables
   @max_items 60
   @note_chars 4_000
 
@@ -130,11 +130,11 @@ defmodule Oneiroi.Seshat.Sources.Digests do
 
   @doc "The digests, newest first; `status:` narrows."
   def digests(resident_id, opts \\ []),
-    do: Scope.resident(resident_id, fn -> Store.digests(opts) end)
+    do: Scope.resident(resident_id, fn -> Tables.digests(opts) end)
 
   @doc "One digest by number, or nil."
   def digest(resident_id, number),
-    do: Scope.resident(resident_id, fn -> Store.digest(number) end)
+    do: Scope.resident(resident_id, fn -> Tables.digest(number) end)
 
   defp open(resident_id), do: resident_id |> digests(status: "open") |> List.first()
 

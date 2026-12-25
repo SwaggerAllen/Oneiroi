@@ -47,7 +47,7 @@ defmodule Oneiroi.Seshat.Citations.CopySource do
   alias Oneiroi.Seshat.Citations.Resolution
   alias Oneiroi.Seshat.Citations.WorkspacePort
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.MemoryAnnotations
+  alias Oneiroi.Seshat.Annotations
   alias Oneiroi.Seshat.Provenance
   alias Oneiroi.SimaQian.Repos
 
@@ -194,7 +194,7 @@ defmodule Oneiroi.Seshat.Citations.CopySource do
       {_meta, body} = workspace().frontmatter(text)
 
       {:ok,
-       document(:own, from, MemoryAnnotations.strip(own.id, path, body), base(from), commit, %{
+       document(:own, from, Annotations.strip(own.id, path, body), base(from), commit, %{
          path: path,
          full_commit: full,
          labels: own_labels(own.id, path, full),

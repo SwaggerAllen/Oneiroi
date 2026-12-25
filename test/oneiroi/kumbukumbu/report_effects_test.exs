@@ -579,7 +579,7 @@ defmodule Oneiroi.Kumbukumbu.ReportEffectsTest do
 
     {:ok, _} = MemoryReportsRouter.dispatch_sited(legacy)
     [f] = Seshat.memory_filings(c.id)
-    numbered = "  - _Annotated: #{Seshat.MemoryAnnotations.line(f)}_"
+    numbered = "  - _Annotated: #{Seshat.Annotations.line(f)}_"
     old = File.read!(Path.join(c.dir, path)) <> numbered <> "\n"
 
     {:ok, _} =
@@ -590,7 +590,7 @@ defmodule Oneiroi.Kumbukumbu.ReportEffectsTest do
         SimaQian.Repos.platform()
       )
 
-    assert Seshat.MemoryAnnotations.strip(c.id, path, numbered) == ""
+    assert Seshat.Annotations.strip(c.id, path, numbered) == ""
     refute Seshat.day_passage(turn(c, "common"), path, old) =~ "Lopez"
 
     args = %{"resident_id" => c.id}

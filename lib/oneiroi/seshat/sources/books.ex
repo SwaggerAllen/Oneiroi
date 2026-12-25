@@ -23,7 +23,7 @@ defmodule Oneiroi.Seshat.Sources.Books do
   the words; a chapter that pages is marked by the page reaching its end.
 
   **The unread floor.** A chapter not read is dark to every search: the
-  index embeds it nowhere (`Store.dark_chapters/0`), so no search, recall
+  index embeds it nowhere (`Tables.dark_chapters/0`), so no search, recall
   or citation hands it to her. Reading it by its path always works and is
   recorded as exposure, which leaves it dark. `book_read` lights it: the
   read row, then the index again, run by the history's job after the
@@ -48,10 +48,9 @@ defmodule Oneiroi.Seshat.Sources.Books do
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Library.Documents
   alias Oneiroi.Seshat.Library.RowsFiles
-  alias Oneiroi.Seshat.Router
+  alias Oneiroi.Seshat.Library.Router
   alias Oneiroi.Seshat.Sources.Epub
-  alias Oneiroi.Seshat.Store
-
+  alias Oneiroi.Seshat.Tables
   require Logger
 
   @rights ~w(public-domain house-shareable purchased-drm-free)
@@ -102,7 +101,7 @@ defmodule Oneiroi.Seshat.Sources.Books do
              actor,
              "Import a book: #{epub.title}"
            ) do
-      {:ok, Scope.resident(resident_id, fn -> Store.book(slug) end)}
+      {:ok, Scope.resident(resident_id, fn -> Tables.book(slug) end)}
     end
   end
 
@@ -130,7 +129,7 @@ defmodule Oneiroi.Seshat.Sources.Books do
         slug -> slug
       end
 
-    taken = MapSet.new(Scope.resident(resident_id, fn -> Store.books() end), & &1.slug)
+    taken = MapSet.new(Scope.resident(resident_id, fn -> Tables.books() end), & &1.slug)
 
     Stream.iterate(1, &(&1 + 1))
     |> Stream.map(fn
@@ -236,7 +235,7 @@ defmodule Oneiroi.Seshat.Sources.Books do
   # ---- reading ----
 
   @doc "Her books, by title."
-  def list(resident_id), do: Scope.resident(resident_id, fn -> Store.books() end)
+  def list(resident_id), do: Scope.resident(resident_id, fn -> Tables.books() end)
 
   @doc """
   A book's contents and her place in it: each chapter with its title,
@@ -312,7 +311,7 @@ defmodule Oneiroi.Seshat.Sources.Books do
 
       book =
         if marked == :read,
-          do: Scope.resident(resident_id, fn -> Store.book(book.slug) end),
+          do: Scope.resident(resident_id, fn -> Tables.book(book.slug) end),
           else: book
 
       {:ok,
@@ -396,8 +395,8 @@ defmodule Oneiroi.Seshat.Sources.Books do
     path = chapter_path(book.slug, unit)
 
     Scope.resident(resident_id, fn ->
-      :ok = Store.replace_chunks(path, [])
-      Store.update_document(path, indexed_at: nil)
+      :ok = Tables.replace_chunks(path, [])
+      Tables.update_document(path, indexed_at: nil)
     end)
   end
 
@@ -506,14 +505,14 @@ defmodule Oneiroi.Seshat.Sources.Books do
       do: :ok,
       else:
         Scope.resident(resident_id, fn ->
-          Store.update_document(chapter_path(book.slug, unit), indexed_at: nil)
+          Tables.update_document(chapter_path(book.slug, unit), indexed_at: nil)
         end)
   end
 
   defp light(_resident_id, _book, _unit, _mode, _before), do: :ok
 
   defp render_history(resident_id, slug, actor) do
-    book = Scope.resident(resident_id, fn -> Store.book(slug) end)
+    book = Scope.resident(resident_id, fn -> Tables.book(slug) end)
     RowsFiles.write(__MODULE__, resident_id, slug, {book, reads(resident_id, slug)}, actor)
   end
 
@@ -583,7 +582,7 @@ defmodule Oneiroi.Seshat.Sources.Books do
   defp day(%DateTime{} = at), do: at |> DateTime.truncate(:second) |> DateTime.to_iso8601()
 
   defp fetch(resident_id, slug) when is_binary(slug) do
-    case Scope.resident(resident_id, fn -> Store.book(slug) end) do
+    case Scope.resident(resident_id, fn -> Tables.book(slug) end) do
       nil ->
         {:error,
          Error.new(:seshat_book_no_such, :seshat_books_fetch_absent, path: "books/#{slug}")}
@@ -596,7 +595,7 @@ defmodule Oneiroi.Seshat.Sources.Books do
   defp fetch(_resident_id, _slug),
     do: {:error, Error.new(:seshat_book_no_such, :seshat_books_fetch_slug)}
 
-  defp reads(resident_id, slug), do: Scope.resident(resident_id, fn -> Store.book_reads(slug) end)
+  defp reads(resident_id, slug), do: Scope.resident(resident_id, fn -> Tables.book_reads(slug) end)
 
   # Read when its latest read or unread row is a read (seshat#127).
   defp read?(rows, unit) do

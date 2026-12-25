@@ -2,7 +2,7 @@ defmodule Oneiroi.Seshat.Library.PortraitImport do
   @moduledoc "Convert the old census and claims in one repository commit, retaining the original blob references."
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Scope
-  alias Oneiroi.Seshat.Store
+  alias Oneiroi.Seshat.Tables
   alias Oneiroi.SimaQian.Repos
 
   @index "portraits/INDEX.md"
@@ -25,7 +25,7 @@ defmodule Oneiroi.Seshat.Library.PortraitImport do
   end
 
   defp file_labels(id, path) do
-    Scope.resident(id, fn -> List.first(Store.versions(path)) end) |> birth()
+    Scope.resident(id, fn -> List.first(Tables.versions(path)) end) |> birth()
   end
 
   defp claims(text, path, sha, labels, separator) do
@@ -116,7 +116,7 @@ defmodule Oneiroi.Seshat.Library.PortraitImport do
 
   defp journal(id, line) do
     for [_, day, n] <- Regex.scan(~r/journal[ \/](\d{4}-\d{2}-\d{2})\/(\d+)/, line) do
-      rows = Scope.resident(id, fn -> Store.journal_entries(day) end)
+      rows = Scope.resident(id, fn -> Tables.journal_entries(day) end)
 
       case Enum.find(rows, &(to_string(&1.number) == n)) do
         nil -> {nil, []}

@@ -19,10 +19,10 @@ defmodule Oneiroi.Seshat.MemoryReports.MemoryReportLedger do
   - A notice is read only by its recipient's opening, once.
   """
 
-  alias Oneiroi.Seshat.Effect
+  alias Oneiroi.Seshat.Annotations.Effect
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Events
-  alias Oneiroi.Seshat.MemoryReportCommands, as: C
+  alias Oneiroi.Seshat.MemoryReports.Commands, as: C
 
   defstruct next: 1,
             next_proposal: 1,

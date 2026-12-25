@@ -21,13 +21,13 @@ defmodule Oneiroi.Seshat.Library.UserKinds do
   alias Oneiroi.Seshat.Events
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Library.KindsRouter
-  alias Oneiroi.Seshat.Store
+  alias Oneiroi.Seshat.Tables
   alias Oneiroi.SimaQian.Repos
 
   @doc "Her kinds as both parties read them: every kind with its label and gate, which are hers, and the open and recent gate proposals."
   def list(resident_id) do
-    proposals = Scope.resident(resident_id, fn -> Store.kind_gate_proposals() end)
-    owned = Map.new(Scope.resident(resident_id, fn -> Store.user_kinds() end), &{&1.kind, &1})
+    proposals = Scope.resident(resident_id, fn -> Tables.kind_gate_proposals() end)
+    owned = Map.new(Scope.resident(resident_id, fn -> Tables.user_kinds() end), &{&1.kind, &1})
 
     kinds =
       for k <- Kinds.shelf(resident_id) do
@@ -65,7 +65,7 @@ defmodule Oneiroi.Seshat.Library.UserKinds do
 
   @doc "Defines or rewrites a kind of hers (seshat#51), either party; the descriptor is checked against the safe subset and written into its folder."
   def define(resident_id, attrs, note, %Actor{} = actor) do
-    owned = Scope.resident(resident_id, fn -> Store.user_kinds() end)
+    owned = Scope.resident(resident_id, fn -> Tables.user_kinds() end)
     name = to_string(attrs["kind"] || attrs[:kind] || "")
     taken = for k <- owned, k.kind != name, do: k.kind
 
@@ -134,7 +134,7 @@ defmodule Oneiroi.Seshat.Library.UserKinds do
     repo = {:resident, resident_id}
 
     with {:ok, files} <- Repos.snapshot(repo) do
-      owned = Map.new(Scope.resident(resident_id, fn -> Store.user_kinds() end), &{&1.kind, &1})
+      owned = Map.new(Scope.resident(resident_id, fn -> Tables.user_kinds() end), &{&1.kind, &1})
       descriptor = Kinds.descriptor_name()
 
       results =

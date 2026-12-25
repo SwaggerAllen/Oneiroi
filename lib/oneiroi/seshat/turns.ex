@@ -14,15 +14,14 @@ defmodule Oneiroi.Seshat.Turns do
       Oneiroi.Gaia,
       Oneiroi.Kumbukumbu,
       Oneiroi.Seshat,
+      Oneiroi.Seshat.Kinds,
       Oneiroi.Seshat.Workspace,
       Oneiroi.Sunna
     ],
     exports: [
-      Gate,
-      HouseWorking,
-      HouseholdRounds,
-      Mentions,
-      SheetTurns,
-      Wakes
+      # oneiroi:allow unwrapped_export behaviour Janus implements, named by config (SESHAT_SUCCESSION_PORT), never called through
+      SuccessionPort
     ]
+
+  use Oneiroi.Subsystem, system: :seshat, slug: :turns
 end

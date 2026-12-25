@@ -33,7 +33,7 @@ defmodule Oneiroi.Seshat.Household.Promotions do
   alias Oneiroi.Seshat.Household.Documents
   alias Oneiroi.Seshat.Household.Posts
   alias Oneiroi.Seshat.Library.Published
-  alias Oneiroi.Seshat.MemoryAnnotations
+  alias Oneiroi.Seshat.Annotations
   alias Oneiroi.Seshat.Workspace
   alias Oneiroi.Seshat.Workspace.Core
   alias Oneiroi.Seshat.Workspace.Files
@@ -104,7 +104,7 @@ defmodule Oneiroi.Seshat.Household.Promotions do
       snapshot = %{
         copy: copy,
         title: meta["title"] || Path.basename(path, ".md"),
-        words: MemoryAnnotations.strip(id, path, body),
+        words: Annotations.strip(id, path, body),
         source: "#{slug}:#{path}#{at}",
         audience: "#{w.audience.kind}:#{w.audience.id}",
         terms: "workspace_only"
@@ -243,7 +243,7 @@ defmodule Oneiroi.Seshat.Household.Promotions do
       {meta, body} = Files.frontmatter(text)
 
       {:ok, meta["title"] || Path.basename(path, ".md"),
-       MemoryAnnotations.strip(resident_id, path, body)}
+       Annotations.strip(resident_id, path, body)}
     else
       _absent ->
         {:error,

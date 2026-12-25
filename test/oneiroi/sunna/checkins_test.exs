@@ -10,7 +10,7 @@ defmodule Oneiroi.Sunna.CheckinsTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Nisaba.Provider.Fake
-  alias Oneiroi.Seshat.HouseholdTurnWorker
+  alias Oneiroi.Seshat.Sheet.TurnWorker
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Checkins.Steps
 
@@ -347,7 +347,7 @@ defmodule Oneiroi.Sunna.CheckinsTest do
 
   defp house_step(id) do
     r = run(%{id: id})
-    HouseholdTurnWorker.run(%{"checkin_step" => id, "run_id" => r.run_id})
+    TurnWorker.run(%{"checkin_step" => id, "run_id" => r.run_id})
   end
 
   defp page(c), do: Sunna.queue_task(c.h, hd(tasks(c)).number)
@@ -421,7 +421,7 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     Oneiroi.Seshat.tick_house_checkins(c.h)
     assert [%{status: "missed"}] = Sunna.checkin_occurrences(:house, c.h)
     assert tasks(c) == []
-    assert [] == all_enqueued(worker: Oneiroi.Seshat.HouseholdTurnWorker)
+    assert [] == all_enqueued(worker: Oneiroi.Seshat.Sheet.TurnWorker)
   end
 
   defp legacy(c) do

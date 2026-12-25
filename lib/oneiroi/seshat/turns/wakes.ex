@@ -21,7 +21,7 @@ defmodule Oneiroi.Seshat.Turns.Wakes do
 
   @platform %{name: "Oneiroi", email: "oneiroi@records.invalid"}
   @trunk "trunk.md"
-  @house_wake_worker :"Elixir.Oneiroi.Seshat.HouseholdTurnWorker"
+  @house_wake_worker :"Elixir.Oneiroi.Seshat.Sheet.TurnWorker"
 
   @doc false
   def checkin_answer?(%Actor{kind: :resident, id: id}, %{trunk: %{meta: meta}, replies: replies}),

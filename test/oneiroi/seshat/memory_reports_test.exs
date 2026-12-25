@@ -410,7 +410,7 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
       assert Enum.sort(Enum.map(effect.domains, & &1["domain"])) == ~w(duet recovery)
 
       for room <- [[], [hd(effect.domains)], [List.last(effect.domains)]] do
-        refute Seshat.Effect.visible?(%{"domains" => effect.domains}, room)
+        refute Seshat.Annotations.Effect.visible?(%{"domains" => effect.domains}, room)
       end
     end
   end

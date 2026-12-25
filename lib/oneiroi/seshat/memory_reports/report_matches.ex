@@ -10,9 +10,9 @@ defmodule Oneiroi.Seshat.MemoryReports.ReportMatches do
   alias Oneiroi.Nisaba
   alias Oneiroi.Repo
   alias Oneiroi.Scope
-  alias Oneiroi.Seshat.DayDomains
-  alias Oneiroi.Seshat.Effect
-  alias Oneiroi.Seshat.MemoryAnnotations
+  alias Oneiroi.Seshat.Annotations.DayDomains
+  alias Oneiroi.Seshat.Annotations.Effect
+  alias Oneiroi.Seshat.Annotations
   alias Oneiroi.Seshat.MemoryReports.MemorySubjects
   alias Oneiroi.Seshat.Store.Document
   alias Oneiroi.Seshat.Store.MemoryFiling
@@ -36,7 +36,7 @@ defmodule Oneiroi.Seshat.MemoryReports.ReportMatches do
         hash: f.effect["hash"],
         domains: f.effect["domains"],
         new: f.new,
-        line: MemoryAnnotations.line(f),
+        line: Annotations.line(f),
         number: f.number,
         target: f.subject
       }
@@ -187,7 +187,7 @@ defmodule Oneiroi.Seshat.MemoryReports.ReportMatches do
 
   defp for_surface(query, kinds), do: from(f in query, where: f.effect["kind"] in ^kinds)
 
-  defp words(%{kind: "correction"} = f), do: MemoryAnnotations.rendered(f)
+  defp words(%{kind: "correction"} = f), do: Annotations.rendered(f)
   defp words(f), do: f.what
 
   defp distances(rows, vector, model, actor, purpose, mode),

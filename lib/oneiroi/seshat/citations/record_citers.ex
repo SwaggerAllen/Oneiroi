@@ -29,8 +29,7 @@ defmodule Oneiroi.Seshat.Citations.RecordCiters do
   alias Oneiroi.Seshat.Citations.RebuildMark
   alias Oneiroi.Seshat.Citations.Resolution
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.Store
-
+  alias Oneiroi.Seshat.Tables
   # The records a citation may be attached to (#148's "citing ahead"):
   # each one nobody edits, by the kind the records port reads.
   @attachable ~w(bookmark journal scene letter transcript)
@@ -105,7 +104,7 @@ defmodule Oneiroi.Seshat.Citations.RecordCiters do
   def of_record(resident_id, record_kind, record_id),
     do:
       Scope.resident(resident_id, fn ->
-        Store.record_references(record_kind, to_string(record_id))
+        Tables.record_references(record_kind, to_string(record_id))
       end)
 
   @doc """
@@ -116,7 +115,7 @@ defmodule Oneiroi.Seshat.Citations.RecordCiters do
   @spec citers(String.t(), term()) :: [map()]
   def citers(resident_id, match) do
     resident_id
-    |> Scope.resident(fn -> Store.record_cited_by_identity(match) end)
+    |> Scope.resident(fn -> Tables.record_cited_by_identity(match) end)
     |> Enum.map(fn r ->
       r
       |> Map.from_struct()
@@ -150,7 +149,7 @@ defmodule Oneiroi.Seshat.Citations.RecordCiters do
 
     bound =
       Scope.resident(resident_id, fn ->
-        Store.all_record_references()
+        Tables.all_record_references()
         |> Enum.filter(&is_nil(&1.binding))
         |> Enum.map(&Map.from_struct/1)
       end)
@@ -186,7 +185,7 @@ defmodule Oneiroi.Seshat.Citations.RecordCiters do
           do: {"bookmark", to_string(b.number), words([b.line, b.summary]), b.created_at}
 
     {journal, scenes} =
-      Scope.resident(resident_id, fn -> {Store.all_journal_entries(), Store.all_scenes()} end)
+      Scope.resident(resident_id, fn -> {Tables.all_journal_entries(), Tables.all_scenes()} end)
 
     journal =
       for j <- journal,
@@ -225,12 +224,12 @@ defmodule Oneiroi.Seshat.Citations.RecordCiters do
 
   defp insert(resident_id, rows) do
     rows = Enum.map(rows, &Map.take(&1, fields()))
-    Scope.resident(resident_id, fn -> Store.insert_record_references(rows) end)
+    Scope.resident(resident_id, fn -> Tables.insert_record_references(rows) end)
   end
 
   defp update(resident_id, rows) do
     Scope.resident(resident_id, fn ->
-      Enum.each(rows, &Store.update_record_reference/1)
+      Enum.each(rows, &Tables.update_record_reference/1)
     end)
   end
 

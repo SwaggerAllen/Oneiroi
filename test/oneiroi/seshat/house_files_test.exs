@@ -21,7 +21,7 @@ defmodule Oneiroi.Seshat.HouseFilesTest do
   alias Oneiroi.Seshat.Commands
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Events
-  alias Oneiroi.Seshat.HouseFiles
+  alias Oneiroi.Seshat.Workspace.HouseFiles
   alias Oneiroi.Seshat.Workspace
   alias Oneiroi.Seshat.Workspace.Core
   alias Oneiroi.Seshat.Workspace.Files
