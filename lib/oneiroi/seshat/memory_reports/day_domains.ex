@@ -10,7 +10,10 @@ defmodule Oneiroi.Seshat.DayDomains do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Effect
-  alias Oneiroi.Seshat.Store.{Document, DocumentVersion, JournalEntry, Scene}
+  alias Oneiroi.Seshat.Store.Document
+  alias Oneiroi.Seshat.Store.DocumentVersion
+  alias Oneiroi.Seshat.Store.JournalEntry
+  alias Oneiroi.Seshat.Store.Scene
 
   def resolve(rows, id) do
     days =

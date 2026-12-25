@@ -15,9 +15,9 @@ defmodule Oneiroi.Seshat.HouseRendersTest do
   alias Oneiroi.Gaia
   alias Oneiroi.Gaia.Events, as: GaiaEvents
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.Handlers.HouseRenders
-  alias Oneiroi.Seshat.Household.Core
-  alias Oneiroi.Seshat.HouseRenderWorker
+  alias Oneiroi.Seshat.Workspace.Core
+  alias Oneiroi.Seshat.Workspace.Handlers.HouseRenders
+  alias Oneiroi.Seshat.Workspace.HouseRenderWorker
   alias Oneiroi.SimaQian
   alias Oneiroi.SimaQian.Repos
 

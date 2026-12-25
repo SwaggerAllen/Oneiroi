@@ -21,6 +21,7 @@ defmodule Oneiroi.Brain.DomainReviewTest do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Seshat
+  alias Oneiroi.Seshat.Journal.JournalRouter
 
   setup do
     witness = Fixtures.account!()
@@ -135,7 +136,7 @@ defmodule Oneiroi.Brain.DomainReviewTest do
     {:ok, _} = Seshat.journal_add(ctx.id, ctx.day, "note", "Short day.", ctx.brain)
 
     {:ok, _} =
-      Seshat.JournalRouter.dispatch_sited(%Seshat.JournalCommands.AddJournalEntry{
+      JournalRouter.dispatch_sited(%Seshat.JournalCommands.AddJournalEntry{
         actor: ctx.brain,
         at: Clock.now(),
         id: ctx.id,

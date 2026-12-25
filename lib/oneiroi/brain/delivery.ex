@@ -6,7 +6,7 @@ defmodule Oneiroi.Brain.Delivery do
   cuts them at the same grapheme boundaries as the words (kumbukumbu#219).
   """
 
-  alias Oneiroi.Seshat.Documents
+  alias Oneiroi.Seshat.Library.Documents
 
   defstruct text: "", spans: []
   @type t :: %__MODULE__{text: String.t(), spans: [tuple()]}

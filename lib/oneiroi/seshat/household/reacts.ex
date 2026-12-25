@@ -28,11 +28,11 @@ defmodule Oneiroi.Seshat.Household.Reacts do
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Commands
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.Household.Core
-  alias Oneiroi.Seshat.Household.Files
-  alias Oneiroi.Seshat.HouseReactRouter
+  alias Oneiroi.Seshat.Household.HouseReactRouter
   alias Oneiroi.Seshat.Store.HouseReact
   alias Oneiroi.Seshat.Store.HouseReactTold
+  alias Oneiroi.Seshat.Workspace.Core
+  alias Oneiroi.Seshat.Workspace.Files
 
   @sidecar "reacts.md"
   @recents 8

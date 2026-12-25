@@ -9,7 +9,7 @@ defmodule Oneiroi.Seshat.MemoryNotices do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Seshat.MemoryReportCommands, as: C
-  alias Oneiroi.Seshat.MemoryReportsRouter
+  alias Oneiroi.Seshat.MemoryReports.MemoryReportsRouter
 
   @doc "Records the notice for a write of his to `path` with `content`; `:ok` whatever the store says, as a write has landed."
   @spec witness_wrote(String.t(), String.t(), String.t(), Actor.t()) :: :ok

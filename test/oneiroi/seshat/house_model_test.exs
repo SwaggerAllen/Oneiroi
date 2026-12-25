@@ -9,7 +9,6 @@ defmodule Oneiroi.Seshat.HouseModelTest do
 
   alias Oneiroi.Repo
   alias Oneiroi.Scope
-  alias Oneiroi.Seshat.Household.Model
   alias Oneiroi.Seshat.Store.HouseCommit
   alias Oneiroi.Seshat.Store.HouseFile
   alias Oneiroi.Seshat.Store.HousePost
@@ -17,6 +16,7 @@ defmodule Oneiroi.Seshat.HouseModelTest do
   alias Oneiroi.Seshat.Store.HouseSpace
   alias Oneiroi.Seshat.Store.HouseThread
   alias Oneiroi.Seshat.Workspace
+  alias Oneiroi.Seshat.Workspace.Model
 
   @at ~U[2026-12-13 10:00:00.000000Z]
   @later ~U[2026-12-13 11:00:00.000000Z]

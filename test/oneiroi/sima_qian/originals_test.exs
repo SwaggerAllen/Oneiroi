@@ -12,6 +12,7 @@ defmodule Oneiroi.SimaQian.OriginalsTest do
   alias Oneiroi.Nisaba.Provider.Fake, as: Model
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.Events.DocumentAdopted
+  alias Oneiroi.Seshat.Library.Documents
   alias Oneiroi.SimaQian
   alias Oneiroi.SimaQian.Originals
 
@@ -218,9 +219,7 @@ defmodule Oneiroi.SimaQian.OriginalsTest do
 
     # Not even the platform's own core write.
     assert {:error, %Seshat.Error{kind: :seshat_kind_not_writable}} =
-             Seshat.Documents.write(ctx.id, "memory/2026-01-09.md", "# Mine\n", ctx.actor,
-               core: true
-             )
+             Documents.write(ctx.id, "memory/2026-01-09.md", "# Mine\n", ctx.actor, core: true)
 
     refute File.exists?(Path.join(ctx.dir, "memory/2026-01-09.md"))
 

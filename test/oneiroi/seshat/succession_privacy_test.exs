@@ -21,8 +21,8 @@ defmodule Oneiroi.Seshat.SuccessionPrivacyTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.Household.Core
-  alias Oneiroi.Seshat.Household.Files
+  alias Oneiroi.Seshat.Workspace.Core
+  alias Oneiroi.Seshat.Workspace.Files
   alias Oneiroi.SimaQian
   alias Oneiroi.SimaQian.Repos
 

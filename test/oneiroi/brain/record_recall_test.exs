@@ -14,8 +14,10 @@ defmodule Oneiroi.Brain.RecordRecallTest do
   alias Oneiroi.Kumbukumbu.{RecordChunks, Store}
   alias Oneiroi.Kumbukumbu.Store.{HouseLetter, Message, RecordChunk}
   alias Oneiroi.Nisaba.Provider.Fake
-  alias Oneiroi.Seshat.Nouns
-  alias Oneiroi.Seshat.Store.{JournalEntry, Scene, SceneDay}
+  alias Oneiroi.Seshat.Library.Nouns
+  alias Oneiroi.Seshat.Store.JournalEntry
+  alias Oneiroi.Seshat.Store.Scene
+  alias Oneiroi.Seshat.Store.SceneDay
 
   @common [%{"kind" => "common_room"}]
   @day "2020-02-01"

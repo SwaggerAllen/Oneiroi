@@ -26,6 +26,7 @@ defmodule Oneiroi.Brain.BackfillNotes do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Prompt
   alias Oneiroi.Seshat
+  alias Oneiroi.Seshat.Library.NounView
 
   # Her own runs that are machinery, not conversation: never tagged.
   @untagged ~w(housekeeping)
@@ -102,7 +103,7 @@ defmodule Oneiroi.Brain.BackfillNotes do
            people: NightPasses.people_lines(names, rows),
            journal: NightPasses.journal_lines(entries, day),
            seeds: NightPasses.planted_lines(resident_id, day),
-           days: Seshat.NounView.growth_days(),
+           days: NounView.growth_days(),
            turns: Config.fetch!(:sunna, :people_turns)
          })}
     end

@@ -1,4 +1,4 @@
-defmodule Oneiroi.Seshat.PassageSplitter do
+defmodule Oneiroi.Seshat.Library.PassageSplitter do
   @moduledoc "Paragraph boundaries and provider batches shared by both libraries."
   alias Oneiroi.Kumbukumbu.Paragraphs
 

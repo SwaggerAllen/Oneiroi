@@ -4,7 +4,9 @@ defmodule Oneiroi.Seshat.NounsTest do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.{Delivery, LabelPropagation, Recall, Tools, Uses}
   alias Oneiroi.Brain.Plugins.Index
-  alias Oneiroi.Seshat.{NounBook, Nouns, NounView}
+  alias Oneiroi.Seshat.Library.NounBook
+  alias Oneiroi.Seshat.Library.Nouns
+  alias Oneiroi.Seshat.Library.NounView
 
   setup do
     a = Fixtures.account!()

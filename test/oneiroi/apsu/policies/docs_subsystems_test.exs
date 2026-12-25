@@ -357,6 +357,20 @@ defmodule Oneiroi.Apsu.Policies.DocsSubsystemsTest do
                "#{@rows}: docs: its Boundary deps line lists []; its nested boundary's deps are [\"beta\"]"
     end
 
+    test "a nested boundary's dep on its own parent is listed, and is no dep of the system's",
+         %{dir: dir} do
+      write_tree!(dir, %{
+        "lib/oneiroi/alpha/rows.ex" => """
+        defmodule Oneiroi.Alpha.Rows do
+          use Boundary, deps: [Oneiroi.Alpha]
+        end
+        """
+      })
+
+      edit!(dir, @rows, "declares them: none.", "declares them: alpha.")
+      assert [] = check(dir)
+    end
+
     test "a line naming neither a system nor a sibling subsystem is reported", %{dir: dir} do
       edit!(dir, @rows, "declares them: none.", "declares them: alpha/rows, gamma.")
 

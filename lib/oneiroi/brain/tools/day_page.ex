@@ -9,10 +9,13 @@ defmodule Oneiroi.Brain.Tools.DayPage do
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.CommonRecall
   alias Oneiroi.Seshat
+  alias Oneiroi.Seshat.Journal.Journals
+  alias Oneiroi.Seshat.Journal.Scenes
+  alias Oneiroi.Seshat.Library.Index
 
   def journal(turn, day, entries) do
     allowed = admitted(turn, "journal", entries)
-    parts = Seshat.Journals.parts(turn.resident_id, day, allowed)
+    parts = Journals.parts(turn.resident_id, day, allowed)
     {visible(turn, "journal/#{day}.md", "journal", day, parts), allowed}
   end
 
@@ -21,8 +24,8 @@ defmodule Oneiroi.Brain.Tools.DayPage do
 
     parts =
       case kind do
-        "journal" -> Seshat.Journals.file_parts(turn.resident_id, day, path)
-        "scenes" -> Seshat.Scenes.file_parts(turn.resident_id, day)
+        "journal" -> Journals.file_parts(turn.resident_id, day, path)
+        "scenes" -> Scenes.file_parts(turn.resident_id, day)
       end
 
     with [_ | _] <- parts,
@@ -40,7 +43,13 @@ defmodule Oneiroi.Brain.Tools.DayPage do
           nil
 
         kind == "journal" ->
-          visible(scope, path, kind, day, Seshat.Journals.parts(turn.resident_id, day, allowed))
+          visible(
+            scope,
+            path,
+            kind,
+            day,
+            Journals.parts(turn.resident_id, day, allowed)
+          )
 
         true ->
           visible(scope, path, kind, day, allowed_parts(parts, allowed))
@@ -106,7 +115,7 @@ defmodule Oneiroi.Brain.Tools.DayPage do
   # Walk all earlier chunks in order so identical words in distinct rows
   # remain distinct. Never infer a row from the passage's visible syntax.
   def passage(%Delivery{} = answer, ordinal, expected) do
-    chunks = Seshat.Index.chunk(answer.text, Config.fetch!(:seshat, :chunk_chars))
+    chunks = Index.chunk(answer.text, Config.fetch!(:seshat, :chunk_chars))
 
     if Enum.at(chunks, ordinal - 1) == expected do
       {pieces, _} =

@@ -23,8 +23,8 @@ defmodule Oneiroi.Seshat.AtWriteTest do
   alias Oneiroi.Seshat.AtWrite
   alias Oneiroi.Seshat.Canonical
   alias Oneiroi.Seshat.CitationMigration
-  alias Oneiroi.Seshat.Externals
   alias Oneiroi.Seshat.IdentityRebuild
+  alias Oneiroi.Seshat.Sources.Externals
   alias Oneiroi.Seshat.Store
   alias Oneiroi.SimaQian
   alias Oneiroi.Sunna

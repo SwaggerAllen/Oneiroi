@@ -18,7 +18,8 @@ defmodule Oneiroi.Seshat.ScenesTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.Events.SceneWritten
-  alias Oneiroi.Seshat.Scenes
+  alias Oneiroi.Seshat.Journal.Scene
+  alias Oneiroi.Seshat.Journal.Scenes
 
   @day "2026-10-26"
 
@@ -159,9 +160,9 @@ defmodule Oneiroi.Seshat.ScenesTest do
              "title" => "The morning check-in",
              "to_turn" => "bbbbbbbbbbbbbbbb",
              "to_time" => "2026-10-26T08:40:00Z"
-           } = Seshat.Scene.texts(corrected.was)
+           } = Scene.texts(corrected.was)
 
-    assert %{"title" => "The first check-in"} = Seshat.Scene.texts(corrected.changes)
+    assert %{"title" => "The first check-in"} = Scene.texts(corrected.changes)
 
     assert file(ctx) =~ "## 1. The first check-in"
     assert file(ctx) =~ "Facts corrected 2026-10-29"
@@ -389,8 +390,11 @@ defmodule Oneiroi.Seshat.ScenesTest do
 
     {:ok, events} = Oneiroi.EventStore.read_stream_forward("scenes-" <> ctx.id)
     corrected = List.last(events).data
-    assert %{"people" => ["Andrew", "Grace"]} = Seshat.Scene.texts(corrected.was)
-    assert %{"people" => ["Andrew", "Grace", "Oliver"]} = Seshat.Scene.texts(corrected.changes)
+    assert %{"people" => ["Andrew", "Grace"]} = Scene.texts(corrected.was)
+
+    assert %{"people" => ["Andrew", "Grace", "Oliver"]} =
+             Scene.texts(corrected.changes)
+
     assert file(ctx) =~ "with Andrew, Grace, Oliver"
 
     assert {:ok, %{done: "unchanged"}} =
@@ -402,20 +406,20 @@ defmodule Oneiroi.Seshat.ScenesTest do
              })
 
     # The bounds, said in the refusal.
-    too_many = for n <- 1..(Seshat.Scene.people_max() + 1), do: "Person #{n}"
-    too_long = String.duplicate("a", Seshat.Scene.name_max() + 1)
+    too_many = for n <- 1..(Scene.people_max() + 1), do: "Person #{n}"
+    too_long = String.duplicate("a", Scene.name_max() + 1)
 
     for bad <- [too_many, [too_long], ["Two\nlines"], [7], "Andrew"] do
       assert {:error, %{kind: :seshat_scene_invalid, details: details}} =
                write(ctx, scene(%{"people" => bad}))
 
-      assert details[:detail] =~ "at most #{Seshat.Scene.people_max()}"
+      assert details[:detail] =~ "at most #{Scene.people_max()}"
     end
 
     # The tool says the same bounds.
     tool = Oneiroi.ToolCallFixture.action("scene_write")
-    assert tool.description =~ "at most #{Seshat.Scene.people_max()} names"
-    assert tool.description =~ "#{Seshat.Scene.name_max()} characters"
+    assert tool.description =~ "at most #{Scene.people_max()} names"
+    assert tool.description =~ "#{Scene.name_max()} characters"
     assert tool.parameters.properties.people.type == "array"
   end
 

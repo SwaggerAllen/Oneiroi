@@ -16,7 +16,7 @@ defmodule OneiroiWeb.WorkThreadsRoutesTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.TaskThreadWorker
+  alias Oneiroi.Seshat.Household.TaskThreadWorker
   alias Oneiroi.SimaQian
   alias Oneiroi.Sunna.Queues
 

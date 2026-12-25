@@ -17,33 +17,31 @@ defmodule Oneiroi.Seshat.Store do
 
   # The schemas, one file an aggregate under `store/` (the no-impact
   # brief's E5); the queries over them stay here.
-  alias Oneiroi.Seshat.Store.{
-    Book,
-    BookRead,
-    Chunk,
-    Digest,
-    Discussion,
-    Document,
-    DocumentVersion,
-    External,
-    HousePathHistory,
-    HouseReference,
-    IndexRun,
-    JournalEntry,
-    KindGate,
-    KindGateProposal,
-    Lease,
-    LineageCopy,
-    Oracle,
-    PathHistory,
-    RecordReference,
-    Reference,
-    Research,
-    Scene,
-    SceneDay,
-    ThemeProposal,
-    UserKind
-  }
+  alias Oneiroi.Seshat.Store.Book
+  alias Oneiroi.Seshat.Store.BookRead
+  alias Oneiroi.Seshat.Store.Chunk
+  alias Oneiroi.Seshat.Store.Digest
+  alias Oneiroi.Seshat.Store.Discussion
+  alias Oneiroi.Seshat.Store.Document
+  alias Oneiroi.Seshat.Store.DocumentVersion
+  alias Oneiroi.Seshat.Store.External
+  alias Oneiroi.Seshat.Store.HousePathHistory
+  alias Oneiroi.Seshat.Store.HouseReference
+  alias Oneiroi.Seshat.Store.IndexRun
+  alias Oneiroi.Seshat.Store.JournalEntry
+  alias Oneiroi.Seshat.Store.KindGate
+  alias Oneiroi.Seshat.Store.KindGateProposal
+  alias Oneiroi.Seshat.Store.Lease
+  alias Oneiroi.Seshat.Store.LineageCopy
+  alias Oneiroi.Seshat.Store.Oracle
+  alias Oneiroi.Seshat.Store.PathHistory
+  alias Oneiroi.Seshat.Store.RecordReference
+  alias Oneiroi.Seshat.Store.Reference
+  alias Oneiroi.Seshat.Store.Research
+  alias Oneiroi.Seshat.Store.Scene
+  alias Oneiroi.Seshat.Store.SceneDay
+  alias Oneiroi.Seshat.Store.ThemeProposal
+  alias Oneiroi.Seshat.Store.UserKind
 
   @doc "The external sources, newest first; `status:` narrows to asked, fetched or failed."
   def externals(opts \\ []) do

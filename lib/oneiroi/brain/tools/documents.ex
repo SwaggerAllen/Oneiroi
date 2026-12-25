@@ -12,6 +12,7 @@ defmodule Oneiroi.Brain.Tools.Documents do
   alias Oneiroi.Brain.Uses
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
+  alias Oneiroi.Seshat.Journal.Journals
 
   import Oneiroi.Brain.Tools.Args
   import Oneiroi.Brain.Tools.Common
@@ -356,7 +357,7 @@ defmodule Oneiroi.Brain.Tools.Documents do
 
       %{entries: entries} = d ->
         {answer, allowed} = DayPage.journal(turn, d.day, entries)
-        delta = Seshat.Journals.delta(allowed)
+        delta = Journals.delta(allowed)
         read_journal(turn, d.day, allowed)
 
         Delivery.join([

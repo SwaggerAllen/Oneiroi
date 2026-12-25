@@ -20,6 +20,8 @@ defmodule Oneiroi.Kumbukumbu.ReportEffectsTest do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Seshat
+  alias Oneiroi.Seshat.MemoryReports.AnnotationRefreshWorker
+  alias Oneiroi.Seshat.MemoryReports.MemoryReportsRouter
   alias Oneiroi.SimaQian
   alias Oneiroi.SimaQian.Repos.Local
 
@@ -226,7 +228,7 @@ defmodule Oneiroi.Kumbukumbu.ReportEffectsTest do
       report: %{}
     }
 
-    {:ok, _} = Seshat.MemoryReportsRouter.dispatch_sited(legacy)
+    {:ok, _} = MemoryReportsRouter.dispatch_sited(legacy)
     assert rank(c, "before").included == []
     assert read(c).state == "inactive"
     args = %{"number" => 1, "move" => "activate"}
@@ -575,7 +577,7 @@ defmodule Oneiroi.Kumbukumbu.ReportEffectsTest do
       report: %{}
     }
 
-    {:ok, _} = Seshat.MemoryReportsRouter.dispatch_sited(legacy)
+    {:ok, _} = MemoryReportsRouter.dispatch_sited(legacy)
     [f] = Seshat.memory_filings(c.id)
     numbered = "  - _Annotated: #{Seshat.MemoryAnnotations.line(f)}_"
     old = File.read!(Path.join(c.dir, path)) <> numbered <> "\n"
@@ -592,7 +594,7 @@ defmodule Oneiroi.Kumbukumbu.ReportEffectsTest do
     refute Seshat.day_passage(turn(c, "common"), path, old) =~ "Lopez"
 
     args = %{"resident_id" => c.id}
-    assert :ok = perform_job(Seshat.AnnotationRefreshWorker, args)
+    assert :ok = perform_job(AnnotationRefreshWorker, args)
     text = File.read!(Path.join(c.dir, path))
     assert text =~ "Correction [duet]"
     refute text =~ "Correction 1"
@@ -603,7 +605,7 @@ defmodule Oneiroi.Kumbukumbu.ReportEffectsTest do
     assert search(c, "library", "Lopez", "private") =~ "Lopez"
     runs = Seshat.index_runs(c.id, 10)
     assert [%{outcome: "ok", embedded: 1} | _] = runs
-    assert :ok = perform_job(Seshat.AnnotationRefreshWorker, args)
+    assert :ok = perform_job(AnnotationRefreshWorker, args)
     assert Seshat.index_runs(c.id, 10) == runs
   end
 
@@ -640,8 +642,11 @@ defmodule Oneiroi.Kumbukumbu.ReportEffectsTest do
       report: %{}
     }
 
-    {:ok, _} = Seshat.MemoryReportsRouter.dispatch_sited(legacy)
-    assert :ok = perform_job(Seshat.AnnotationRefreshWorker, %{"resident_id" => c.id})
+    {:ok, _} = MemoryReportsRouter.dispatch_sited(legacy)
+
+    assert :ok =
+             perform_job(AnnotationRefreshWorker, %{"resident_id" => c.id})
+
     text = File.read!(Path.join(c.dir, path))
     assert text =~ "Correction [duet]"
     refute Seshat.day_passage(turn(c, "common"), path, text) =~ "Martha"

@@ -18,7 +18,7 @@ defmodule OneiroiWeb.ReaderKitTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.ExternalCopy
+  alias Oneiroi.Seshat.Sources.ExternalCopy
   alias Oneiroi.Xenia
 
   @kit Path.expand("../../sdk/reader", __DIR__)

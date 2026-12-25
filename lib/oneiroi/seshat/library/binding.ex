@@ -41,10 +41,10 @@ defmodule Oneiroi.Seshat.Binding do
   """
 
   alias Oneiroi.Seshat.CitationTable
-  alias Oneiroi.Seshat.ExternalCopy
+  alias Oneiroi.Seshat.Library.Published
   alias Oneiroi.Seshat.PathHistory
-  alias Oneiroi.Seshat.Published
   alias Oneiroi.Seshat.RewriteMaps
+  alias Oneiroi.Seshat.Sources.ExternalCopy
   alias Oneiroi.SimaQian.Repos
 
   # The commits read of one repository: as `PathHistory` reads them, a

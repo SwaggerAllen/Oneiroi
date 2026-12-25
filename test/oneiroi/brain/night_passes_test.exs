@@ -20,6 +20,7 @@ defmodule Oneiroi.Brain.NightPassesTest do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Seshat
+  alias Oneiroi.Seshat.Library.Nouns
   alias Oneiroi.Sunna.FreeTimes
   alias Oneiroi.Sunna.Schedules
   alias Oneiroi.Sunna.Ticks
@@ -148,7 +149,7 @@ defmodule Oneiroi.Brain.NightPassesTest do
     "Planted seed #1." = Tools.run("seed_plant", ~s({"text":"Andrew"}), night)
 
     assert {:ok, [row | _]} =
-             Seshat.Nouns.write(
+             Nouns.write(
                ctx.id,
                %{"op" => "create", "source" => "seed/1", "kind" => "person", "text" => "Andrew"},
                ctx.brain

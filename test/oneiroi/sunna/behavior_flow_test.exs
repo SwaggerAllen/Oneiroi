@@ -25,7 +25,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
   alias Oneiroi.Gaia.Push.Fake, as: Push
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Prompt
-  alias Oneiroi.Seshat.QueueIndex
+  alias Oneiroi.Seshat.Household.QueueIndex
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.QuestionRoutes
   alias Oneiroi.Sunna.QuestionWorker

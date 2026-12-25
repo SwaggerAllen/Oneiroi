@@ -8,10 +8,10 @@ defmodule Oneiroi.Seshat.Household.Contributions do
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu.HousePolicy
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.Household.Core
-  alias Oneiroi.Seshat.Household.Files
+  alias Oneiroi.Seshat.Household.HouseIndexWorker
   alias Oneiroi.Seshat.Household.Units
-  alias Oneiroi.Seshat.HouseIndexWorker
+  alias Oneiroi.Seshat.Workspace.Core
+  alias Oneiroi.Seshat.Workspace.Files
 
   def write(actor, %{"domains" => domains} = attrs, opts, fun) when is_list(domains) do
     if Keyword.get(opts, :space, :house) == :house do

@@ -2,6 +2,7 @@
 paths:
   - lib/oneiroi/seshat/journal/**
   - lib/oneiroi/seshat/scenes/**
+  - lib/oneiroi/seshat/journal.ex
   - lib/oneiroi/seshat/projectors/journal.ex
   - lib/oneiroi/seshat/projectors/scenes.ex
   - lib/oneiroi/seshat/store/journal.ex
@@ -42,6 +43,6 @@ Decided in the build:
 
 ## Depends on
 
-Boundary deps, as `lib/oneiroi/seshat/journal.ex` declares them: agathos-daimon, kumbukumbu, sima-qian, sunna, seshat/citations, seshat/library, seshat/memory_reports.
+Boundary deps, as `lib/oneiroi/seshat/journal.ex` declares them: agathos-daimon, kumbukumbu, sima-qian, sunna, seshat, seshat/library.
 
-That nested boundary comes with the code split (plan 3.7); until then the line is what this part's code calls today, within `lib/oneiroi/seshat.ex`'s.
+A nested boundary inside `lib/oneiroi/seshat.ex`'s (plan 3.7); `seshat` is that parent, for its kernel: the store, events, commands and router, the kinds registry, citations, the memory annotations and the sheet.

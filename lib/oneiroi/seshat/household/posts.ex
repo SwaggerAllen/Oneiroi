@@ -10,15 +10,15 @@ defmodule Oneiroi.Seshat.Household.Posts do
 
   alias Oneiroi.Actor
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.Documents
-  alias Oneiroi.Seshat.Household.Files
-  alias Oneiroi.Seshat.Household.Gate
-  alias Oneiroi.Seshat.Household.Mentions
   alias Oneiroi.Seshat.Household.Replies
   alias Oneiroi.Seshat.Household.TaskThreads
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.Turns.Gate
+  alias Oneiroi.Seshat.Turns.Mentions
   alias Oneiroi.Seshat.Workspace
+  alias Oneiroi.Seshat.Workspace.Core
+  alias Oneiroi.Seshat.Workspace.Files
   alias Oneiroi.Sunna
 
   @trunk "trunk.md"

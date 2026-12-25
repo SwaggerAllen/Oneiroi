@@ -18,8 +18,8 @@ defmodule Oneiroi.Seshat.TaskThreadRoundsTest do
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
+  alias Oneiroi.Seshat.Household.TaskThreadWorker
   alias Oneiroi.Seshat.HouseholdTurnWorker
-  alias Oneiroi.Seshat.TaskThreadWorker
   alias Oneiroi.SimaQian
   alias Oneiroi.Sunna.Queues
 

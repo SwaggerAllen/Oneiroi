@@ -1,4 +1,4 @@
-defmodule Oneiroi.Seshat.Versions do
+defmodule Oneiroi.Seshat.Library.Versions do
   @moduledoc """
   A document's versions, the diff between two, and a restore (seshat
   #54, design/ui-server-work.md S4).
@@ -29,10 +29,10 @@ defmodule Oneiroi.Seshat.Versions do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Config
   alias Oneiroi.Scope
-  alias Oneiroi.Seshat.Documents
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Kinds
-  alias Oneiroi.Seshat.Leases
+  alias Oneiroi.Seshat.Library.Documents
+  alias Oneiroi.Seshat.Library.Leases
   alias Oneiroi.Seshat.Store
   alias Oneiroi.SimaQian
 

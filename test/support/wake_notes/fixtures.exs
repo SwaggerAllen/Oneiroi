@@ -15,17 +15,17 @@ defmodule Oneiroi.WakeNotes.Fixtures do
   alias Oneiroi.Kvasir.Attestation
   alias Oneiroi.Kvasir.Door
   alias Oneiroi.Seshat.CitationMigration
-  alias Oneiroi.Seshat.Digests
   alias Oneiroi.Seshat.HouseCheckins
   alias Oneiroi.Seshat.Household
   alias Oneiroi.Seshat.Household.Changes
-  alias Oneiroi.Seshat.Household.Core
-  alias Oneiroi.Seshat.Household.Mentions
   alias Oneiroi.Seshat.Household.Replies
-  alias Oneiroi.Seshat.Household.Wakes
-  alias Oneiroi.Seshat.HouseholdRounds
+  alias Oneiroi.Seshat.Household.Threads
   alias Oneiroi.Seshat.HouseholdSheet
-  alias Oneiroi.Seshat.Threads
+  alias Oneiroi.Seshat.Sources.Digests
+  alias Oneiroi.Seshat.Turns.HouseholdRounds
+  alias Oneiroi.Seshat.Turns.Mentions
+  alias Oneiroi.Seshat.Turns.Wakes
+  alias Oneiroi.Seshat.Workspace.Core
   alias Oneiroi.Sunna.LateAnswers
   alias Oneiroi.Sunna.WaitingAnswers
   alias Oneiroi.Sunna.WakeRoutes

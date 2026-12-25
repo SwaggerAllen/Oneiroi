@@ -10,8 +10,8 @@ defmodule Oneiroi.Seshat.Household.Records do
 
   alias Oneiroi.Actor
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.Household.Core
-  alias Oneiroi.Seshat.Household.Files
+  alias Oneiroi.Seshat.Workspace.Core
+  alias Oneiroi.Seshat.Workspace.Files
 
   @folders ["records/", "tasks/"]
 

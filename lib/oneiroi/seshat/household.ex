@@ -73,15 +73,42 @@ defmodule Oneiroi.Seshat.Household do
     everything above.
   """
 
+  use Boundary,
+    deps: [
+      Oneiroi.AgathosDaimon,
+      Oneiroi.Gaia,
+      Oneiroi.Kumbukumbu,
+      Oneiroi.Nisaba,
+      Oneiroi.Seshat,
+      Oneiroi.Seshat.Library,
+      Oneiroi.Seshat.Turns,
+      Oneiroi.Seshat.Workspace,
+      Oneiroi.SimaQian,
+      Oneiroi.Sunna
+    ],
+    exports: [
+      Changes,
+      Contributions,
+      Edits,
+      Handlers.QueueIndex,
+      HouseIndexWorker,
+      HouseholdBallotWorker,
+      QueueIndex,
+      QueueIndexWorker,
+      RetiredWitnessReads,
+      Retrieval,
+      ReviewThreadWorker,
+      TaskThreadWorker,
+      TaskThreads,
+      Threads,
+      Units
+    ]
+
   alias Oneiroi.Seshat.Household.Changes
   alias Oneiroi.Seshat.Household.Contract
-  alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.Documents
   alias Oneiroi.Seshat.Household.Edits
-  alias Oneiroi.Seshat.Household.Files
-  alias Oneiroi.Seshat.Household.Gate
   alias Oneiroi.Seshat.Household.Housemates
-  alias Oneiroi.Seshat.Household.Mentions
   alias Oneiroi.Seshat.Household.Posts
   alias Oneiroi.Seshat.Household.Promotions
   alias Oneiroi.Seshat.Household.Reacts
@@ -90,8 +117,12 @@ defmodule Oneiroi.Seshat.Household do
   alias Oneiroi.Seshat.Household.Rounds
   alias Oneiroi.Seshat.Household.Search
   alias Oneiroi.Seshat.Household.Shelf
-  alias Oneiroi.Seshat.Household.Wakes
   alias Oneiroi.Seshat.Household.Work
+  alias Oneiroi.Seshat.Turns.Gate
+  alias Oneiroi.Seshat.Turns.Mentions
+  alias Oneiroi.Seshat.Turns.Wakes
+  alias Oneiroi.Seshat.Workspace.Core
+  alias Oneiroi.Seshat.Workspace.Files
 
   @doc """
   The line every house wake's note ends with (seshat#93; the witness,

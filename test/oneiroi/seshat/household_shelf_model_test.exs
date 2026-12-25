@@ -16,9 +16,9 @@ defmodule Oneiroi.Seshat.HouseholdShelfModelTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.SandboxCallers
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.Household.Core
-  alias Oneiroi.Seshat.Household.Model
-  alias Oneiroi.Seshat.Household.ModelImport
+  alias Oneiroi.Seshat.Workspace.Core
+  alias Oneiroi.Seshat.Workspace.Model
+  alias Oneiroi.Seshat.Workspace.ModelImport
   alias Oneiroi.SimaQian.Repos
 
   @threads 40

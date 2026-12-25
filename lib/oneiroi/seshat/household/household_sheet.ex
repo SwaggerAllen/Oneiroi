@@ -11,7 +11,7 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
   idle sheet issues at once.
 
   **A turn's wake** (gaia#71 to #73, seshat#154). Each turn issued is a
-  wake job and an expiry job (`Household.SheetTurns`). The wake checks
+  wake job and an expiry job (`Turns.SheetTurns`). The wake checks
   the turn at its run (void, ended or past its window: nothing
   delivered), builds her index from a change set snapshotted then, and
   wakes her chat. Its manifest's read is the turn's delivery, recorded
@@ -51,10 +51,10 @@ defmodule Oneiroi.Seshat.HouseholdSheet do
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household
   alias Oneiroi.Seshat.Household.Changes
-  alias Oneiroi.Seshat.Household.Core
-  alias Oneiroi.Seshat.Household.Files
-  alias Oneiroi.Seshat.Household.SheetTurns
-  alias Oneiroi.Seshat.HouseholdRounds
+  alias Oneiroi.Seshat.Turns.HouseholdRounds
+  alias Oneiroi.Seshat.Turns.SheetTurns
+  alias Oneiroi.Seshat.Workspace.Core
+  alias Oneiroi.Seshat.Workspace.Files
   alias Oneiroi.Sunna
 
   # By name, as an atom: the worker calls back into this module.

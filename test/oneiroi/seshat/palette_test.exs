@@ -8,7 +8,7 @@ defmodule Oneiroi.Seshat.PaletteTest do
   """
   use ExUnit.Case, async: true
 
-  alias Oneiroi.Seshat.Palette
+  alias Oneiroi.Seshat.Library.Palette
 
   @fixture Path.expand("../../fixtures/theme/derive.json", __DIR__)
   @external_resource @fixture

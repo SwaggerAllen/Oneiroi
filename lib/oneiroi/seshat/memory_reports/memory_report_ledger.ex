@@ -1,4 +1,4 @@
-defmodule Oneiroi.Seshat.MemoryReportLedger do
+defmodule Oneiroi.Seshat.MemoryReports.MemoryReportLedger do
   @moduledoc """
   The memory door's aggregate (seshat#134 to #141), one stream a
   resident, `memory-reports-<resident_id>`. The service

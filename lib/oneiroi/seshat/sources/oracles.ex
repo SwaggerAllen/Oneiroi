@@ -1,4 +1,4 @@
-defmodule Oneiroi.Seshat.Oracles do
+defmodule Oneiroi.Seshat.Sources.Oracles do
   @moduledoc """
   The oracle's records (brain#49, seshat#34): questions dispatched,
   answers written under oracle/ by the platform on the resident's
@@ -11,8 +11,8 @@ defmodule Oneiroi.Seshat.Oracles do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Commands
-  alias Oneiroi.Seshat.Documents
   alias Oneiroi.Seshat.Error
+  alias Oneiroi.Seshat.Library.Documents
   alias Oneiroi.Seshat.Router
   alias Oneiroi.Seshat.Store
 

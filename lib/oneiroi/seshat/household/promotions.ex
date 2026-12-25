@@ -30,13 +30,13 @@ defmodule Oneiroi.Seshat.Household.Promotions do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.Documents
-  alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.Household.Posts
+  alias Oneiroi.Seshat.Library.Published
   alias Oneiroi.Seshat.MemoryAnnotations
-  alias Oneiroi.Seshat.Published
   alias Oneiroi.Seshat.Workspace
+  alias Oneiroi.Seshat.Workspace.Core
+  alias Oneiroi.Seshat.Workspace.Files
   alias Oneiroi.SimaQian.Repos
 
   @terms ~w(workspace_only may_reshare)

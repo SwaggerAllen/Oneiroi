@@ -1,4 +1,4 @@
-defmodule Oneiroi.Seshat.ReportMatches do
+defmodule Oneiroi.Seshat.MemoryReports.ReportMatches do
   @moduledoc "Private retrieval inputs. Only the derived vector is cached, keyed by filing and model."
 
   import Ecto.Query, only: [from: 2]
@@ -13,8 +13,9 @@ defmodule Oneiroi.Seshat.ReportMatches do
   alias Oneiroi.Seshat.DayDomains
   alias Oneiroi.Seshat.Effect
   alias Oneiroi.Seshat.MemoryAnnotations
-  alias Oneiroi.Seshat.MemorySubjects
-  alias Oneiroi.Seshat.Store.{Document, MemoryFiling}
+  alias Oneiroi.Seshat.MemoryReports.MemorySubjects
+  alias Oneiroi.Seshat.Store.Document
+  alias Oneiroi.Seshat.Store.MemoryFiling
 
   def room(%{audience: %{kind: kind}}) when kind not in ["conversation", "dyad"], do: :outside
 

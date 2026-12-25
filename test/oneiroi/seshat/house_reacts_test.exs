@@ -27,7 +27,7 @@ defmodule Oneiroi.Seshat.HouseReactsTest do
   alias Oneiroi.Scope
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.Commands
-  alias Oneiroi.Seshat.HouseReactRouter
+  alias Oneiroi.Seshat.Household.HouseReactRouter
   alias Oneiroi.Seshat.Store.HouseReact
   alias Oneiroi.Seshat.Store.HouseReactTold
   alias Oneiroi.SimaQian

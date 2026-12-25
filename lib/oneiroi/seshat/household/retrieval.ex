@@ -5,9 +5,9 @@ defmodule Oneiroi.Seshat.Household.Retrieval do
   alias Oneiroi.Kumbukumbu.Audience
   alias Oneiroi.Kumbukumbu.CommonRecall
   alias Oneiroi.Kumbukumbu.CommonRecall.Candidate
+  alias Oneiroi.Seshat.Household.HouseIndexWorker
   alias Oneiroi.Seshat.Household.PassageIndex
   alias Oneiroi.Seshat.Household.Units
-  alias Oneiroi.Seshat.HouseIndexWorker
   alias Oneiroi.SimaQian.Repos
 
   def payer(%Actor{kind: :resident, id: id}, _), do: id

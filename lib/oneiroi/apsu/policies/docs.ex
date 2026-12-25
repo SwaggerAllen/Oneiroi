@@ -1031,6 +1031,8 @@ defmodule Oneiroi.Apsu.Policies.Docs do
             {_ns, _sub, {:ok, entries}} <- read,
             entry <- entries,
             entry in Map.values(by_module),
+            # A subsystem's dep on its own parent is no dep of the system's.
+            entry != system.doc,
             do: entry
           )
       )

@@ -19,7 +19,7 @@ defmodule Oneiroi.Sunna.DelegatedSessionsTest do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.QueueIndex
+  alias Oneiroi.Seshat.Household.QueueIndex
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Events.Queue.SessionEnded

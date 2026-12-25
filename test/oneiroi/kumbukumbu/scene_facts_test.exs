@@ -18,7 +18,8 @@ defmodule Oneiroi.Kumbukumbu.SceneFactsTest do
   alias Oneiroi.Derived.{Cache, Head}
   alias Oneiroi.Kumbukumbu.{CommonRecall, Events, SceneFacts}
   alias Oneiroi.Kumbukumbu.Store.SceneFact
-  alias Oneiroi.Seshat.Store.{Scene, SceneDay}
+  alias Oneiroi.Seshat.Store.Scene
+  alias Oneiroi.Seshat.Store.SceneDay
 
   @day "2020-02-01"
 

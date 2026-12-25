@@ -1,6 +1,7 @@
 ---
 paths:
   - lib/oneiroi/seshat/memory_reports/**
+  - lib/oneiroi/seshat/memory_reports.ex
   - lib/oneiroi/seshat/projectors/memory_reports.ex
   - lib/oneiroi/seshat/store/memory_reports.ex
   - lib/oneiroi_web/controllers/memory_report_controller.ex
@@ -121,6 +122,6 @@ The memory reports stream, `memory-reports-<resident_id>`; her filings, proposal
 
 ## Depends on
 
-Boundary deps, as `lib/oneiroi/seshat/memory_reports.ex` declares them: agathos-daimon, gaia, kumbukumbu, nisaba, seshat/journal, seshat/library.
+Boundary deps, as `lib/oneiroi/seshat/memory_reports.ex` declares them: agathos-daimon, gaia, kumbukumbu, nisaba, seshat, seshat/journal, seshat/library.
 
-That nested boundary comes with the code split (plan 3.7); until then the line is what this part's code calls today, within `lib/oneiroi/seshat.ex`'s.
+A nested boundary inside `lib/oneiroi/seshat.ex`'s (plan 3.7); `seshat` is that parent, for its kernel: the store, events, commands and router, the kinds registry, citations, the memory annotations and the sheet.

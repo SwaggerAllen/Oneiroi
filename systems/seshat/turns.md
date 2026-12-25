@@ -1,18 +1,19 @@
 ---
 paths:
+  - lib/oneiroi/seshat/turns.ex
   - lib/oneiroi/seshat/household/household_sheet.ex
-  - lib/oneiroi/seshat/household/sheet_turns.ex
+  - lib/oneiroi/seshat/turns/sheet_turns.ex
   - lib/oneiroi/seshat/household/changes.ex
-  - lib/oneiroi/seshat/household/writes.ex
-  - lib/oneiroi/seshat/household/gate.ex
+  - lib/oneiroi/seshat/turns/writes.ex
+  - lib/oneiroi/seshat/turns/gate.ex
   - lib/oneiroi/seshat/household/household_beat_worker.ex
   - lib/oneiroi/seshat/household/household_turn_worker.ex
-  - lib/oneiroi/seshat/household/household_rounds.ex
+  - lib/oneiroi/seshat/turns/household_rounds.ex
   - lib/oneiroi/seshat/household/rounds.ex
   - lib/oneiroi/seshat/household/house_checkins.ex
-  - lib/oneiroi/seshat/household/house_working.ex
-  - lib/oneiroi/seshat/household/wakes.ex
-  - lib/oneiroi/seshat/household/mentions.ex
+  - lib/oneiroi/seshat/turns/house_working.ex
+  - lib/oneiroi/seshat/turns/wakes.ex
+  - lib/oneiroi/seshat/turns/mentions.ex
   - lib/oneiroi/seshat/household/succession_port.ex
   - test/oneiroi/seshat/house_turns_gate_model_test.exs
   - test/oneiroi/seshat/house_working_test.exs
@@ -102,6 +103,6 @@ The house's minute, on the `seshat_household_beats` queue, and its turns' wakes 
 
 ## Depends on
 
-Boundary deps, as `lib/oneiroi/seshat/turns.ex` declares them: agathos-daimon, gaia, kumbukumbu, sima-qian, sunna, seshat/household, seshat/library, seshat/workspace.
+Boundary deps, as `lib/oneiroi/seshat/turns.ex` declares them: agathos-daimon, gaia, kumbukumbu, sunna, seshat, seshat/workspace.
 
-That nested boundary comes with the code split (plan 3.7); until then the line is what this part's code calls today, within `lib/oneiroi/seshat.ex`'s.
+A nested boundary inside `lib/oneiroi/seshat.ex`'s (plan 3.7); `seshat` is that parent, for its kernel: the store, events, commands and router, the kinds registry, citations, the memory annotations and the sheet.

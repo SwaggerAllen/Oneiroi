@@ -13,9 +13,9 @@ defmodule Oneiroi.Seshat.HouseholdTurnWorker do
 
   alias Oneiroi.Seshat.HouseCheckins
   alias Oneiroi.Seshat.Household
-  alias Oneiroi.Seshat.HouseholdRounds
   alias Oneiroi.Seshat.HouseholdSheet
-  alias Oneiroi.Seshat.HouseWorking
+  alias Oneiroi.Seshat.Turns.HouseholdRounds
+  alias Oneiroi.Seshat.Turns.HouseWorking
   alias Oneiroi.Seshat.Workspace
 
   def run(%{"checkin_step" => _} = args),

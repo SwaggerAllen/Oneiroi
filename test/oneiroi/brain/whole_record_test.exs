@@ -22,7 +22,11 @@ defmodule Oneiroi.Brain.WholeRecordTest do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.Store.{Document, JournalEntry, Scene, SceneDay}
+  alias Oneiroi.Seshat.Library.Nouns
+  alias Oneiroi.Seshat.Store.Document
+  alias Oneiroi.Seshat.Store.JournalEntry
+  alias Oneiroi.Seshat.Store.Scene
+  alias Oneiroi.Seshat.Store.SceneDay
   alias Oneiroi.SimaQian.Repos
   alias Oneiroi.Sunna
 
@@ -757,7 +761,7 @@ defmodule Oneiroi.Brain.WholeRecordTest do
 
   test "positive 10 and 11 graduated portraits retain their structured scene citation", c do
     {:ok, [%{"id" => path} | _]} =
-      Seshat.Nouns.write(
+      Nouns.write(
         c.id,
         %{"op" => "create", "text" => "garden Jo", "source" => @scene, "kind" => "person"},
         c.actor
@@ -775,7 +779,7 @@ defmodule Oneiroi.Brain.WholeRecordTest do
     doc = Enum.find(build(c, cite(c, [path])).common, &(&1.target == path))
     assert %{origin: "authored", target: @scene, path: []} in doc.origins
     assert %{origin: "people", person: "Jo", source: @scene, path: []} in doc.origins
-    {:ok, _} = Seshat.Nouns.write(c.id, %{"op" => "retire", "noun" => path}, c.actor)
+    {:ok, _} = Nouns.write(c.id, %{"op" => "retire", "noun" => path}, c.actor)
     refute path in targets(build(c, cite(c, [path])))
   end
 

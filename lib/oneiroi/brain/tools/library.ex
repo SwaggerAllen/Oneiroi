@@ -19,6 +19,7 @@ defmodule Oneiroi.Brain.Tools.Library do
   alias Oneiroi.Kumbukumbu.CommonRecall
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.Citations
+  alias Oneiroi.Seshat.Library.Documents
 
   import Oneiroi.Brain.Tools.Args
   import Oneiroi.Brain.Tools.Common
@@ -1215,7 +1216,7 @@ defmodule Oneiroi.Brain.Tools.Library do
       Kumbukumbu.note_shown(
         turn.resident_id,
         Map.get(turn, :turn_ref),
-        "file:#{path}@#{Seshat.Documents.hash(raw)}",
+        "file:#{path}@#{Documents.hash(raw)}",
         words,
         from
       )
@@ -1613,7 +1614,7 @@ defmodule Oneiroi.Brain.Tools.Library do
         path: row.path,
         pin: read[:pinned],
         lineage: row.lineage,
-        revision: Seshat.Documents.hash(raw)
+        revision: Documents.hash(raw)
       })
     end
   end

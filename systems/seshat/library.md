@@ -7,9 +7,6 @@ paths:
   - lib/oneiroi/seshat/store.ex
   - lib/oneiroi/seshat/library/**
   - lib/oneiroi/seshat/kinds/**
-  - lib/oneiroi/seshat/theme/**
-  - lib/oneiroi/seshat/pieces/**
-  - lib/oneiroi/seshat/nouns/**
   - lib/oneiroi/seshat/projectors/library.ex
   - lib/oneiroi/seshat/projectors/kinds.ex
   - lib/oneiroi/seshat/projectors/theme.ex
@@ -112,6 +109,6 @@ The library stream, `library-<resident_id>`, one per resident: who wrote, adopte
 
 ## Depends on
 
-Boundary deps, as `lib/oneiroi/seshat/library.ex` declares them: agathos-daimon, ethos, gaia, kumbukumbu, nisaba, sima-qian, seshat/citations, seshat/journal, seshat/memory_reports, seshat/sources.
+Boundary deps, as `lib/oneiroi/seshat/library.ex` declares them: agathos-daimon, ethos, gaia, kumbukumbu, nisaba, sima-qian, seshat.
 
-That nested boundary comes with the code split (plan 3.7); until then the line is what this part's code calls today, within `lib/oneiroi/seshat.ex`'s.
+A nested boundary inside `lib/oneiroi/seshat.ex`'s (plan 3.7); `seshat` is that parent, for its kernel: the store, events, commands and router, the kinds registry, citations, the memory annotations and the sheet.

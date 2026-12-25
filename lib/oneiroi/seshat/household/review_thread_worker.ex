@@ -1,4 +1,4 @@
-defmodule Oneiroi.Seshat.ReviewThreadWorker do
+defmodule Oneiroi.Seshat.Household.ReviewThreadWorker do
   @moduledoc """
   A review's decision posted into its document's thread (seshat#110;
   design/document-threads.md §4): the activity's name, the outcome, the
@@ -22,10 +22,10 @@ defmodule Oneiroi.Seshat.ReviewThreadWorker do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Seshat.Citations
   alias Oneiroi.Seshat.Household.Documents
-  alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.Household.TaskThreads
-  alias Oneiroi.Seshat.Threads
+  alias Oneiroi.Seshat.Household.Threads
   alias Oneiroi.Seshat.Workspace
+  alias Oneiroi.Seshat.Workspace.Files
   alias Oneiroi.Sunna
 
   @actor Actor.new(:job, "review_thread")

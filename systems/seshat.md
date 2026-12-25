@@ -3,6 +3,7 @@ paths:
   - lib/oneiroi/seshat.ex
   - lib/oneiroi/seshat/error.ex
   - lib/oneiroi/seshat/errors.ex
+  - lib/oneiroi/seshat/renamed_workers.ex
   - lib/oneiroi_web/routes/seshat.ex
 legacy: 199
 ---
@@ -17,7 +18,7 @@ Seshat is the Egyptian goddess of writing and record-keeping, keeper of the Hous
 
 The library subsystem — search, shelves, and the whole of everything written — is named for the figure whose job it was. Thoth gave writing to humanity; Seshat managed what writing produced. The library was her domain.
 
-The library: everything she writes and keeps, and what the household writes together. Seshat holds her documents and the kinds they are filed under, the index and search over them, citations both ways, the journal and the day's scenes, what comes in from outside, the household's shelf and its turns, the spaces the house's code reads, and the one door for what went wrong with her memory. Spec §6.5. Each part is a subsystem below, with its own file map, Owns and decisions; this file holds the rule that binds them all. Its own code is the boundary, `lib/oneiroi/seshat.ex`, its error modules and the route mount, `lib/oneiroi_web/routes/seshat.ex`; it has no prompt files.
+The library: everything she writes and keeps, and what the household writes together. Seshat holds her documents and the kinds they are filed under, the index and search over them, citations both ways, the journal and the day's scenes, what comes in from outside, the household's shelf and its turns, the spaces the house's code reads, and the one door for what went wrong with her memory. Spec §6.5. Each part is a subsystem below, with its own file map, Owns and decisions; this file holds the rule that binds them all. Its own code is the boundary, `lib/oneiroi/seshat.ex`, its error modules, the old names of the workers its subsystems renamed (`lib/oneiroi/seshat/renamed_workers.ex`, for one release) and the route mount, `lib/oneiroi_web/routes/seshat.ex`; it has no prompt files. Each subsystem but citations is a nested Boundary inside the system's; what they share (the store, events, commands and routers, the kinds registry, citations, the memory annotations, the sheet and its workers) stays in the parent.
 
 ## Subsystems
 

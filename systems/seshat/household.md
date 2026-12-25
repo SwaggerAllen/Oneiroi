@@ -2,10 +2,10 @@
 paths:
   - lib/oneiroi/seshat/household.ex
   - lib/oneiroi/seshat/household/**
-  - lib/oneiroi/seshat/handlers/queue_index.ex
+  - lib/oneiroi/seshat/household/handlers/queue_index.ex
   - lib/oneiroi/seshat/projectors/house_reacts.ex
   - lib/oneiroi/seshat/store/house_reacts.ex
-  - lib/oneiroi/seshat/retired_witness_reads.ex
+  - lib/oneiroi/seshat/household/retired_witness_reads.ex
   - lib/oneiroi_web/controllers/household_controller.ex
   - lib/oneiroi_web/controllers/threads_controller.ex
   - lib/oneiroi_web/controllers/threads_json.ex
@@ -177,6 +177,6 @@ The shelf and the `thread` kind; ballots, closed at their term by a job on the `
 
 ## Depends on
 
-Boundary deps, as `lib/oneiroi/seshat/household.ex` declares them: agathos-daimon, gaia, kumbukumbu, nisaba, sima-qian, sunna, seshat/citations, seshat/library, seshat/memory_reports, seshat/turns, seshat/workspace.
+Boundary deps, as `lib/oneiroi/seshat/household.ex` declares them: agathos-daimon, gaia, kumbukumbu, nisaba, sima-qian, sunna, seshat, seshat/library, seshat/turns, seshat/workspace.
 
-That nested boundary comes with the code split (plan 3.7); until then the line is what this part's code calls today, within `lib/oneiroi/seshat.ex`'s.
+A nested boundary inside `lib/oneiroi/seshat.ex`'s (plan 3.7); `seshat` is that parent, for its kernel: the store, events, commands and router, the kinds registry, citations, the memory annotations and the sheet.

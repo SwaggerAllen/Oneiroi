@@ -1,4 +1,4 @@
-defmodule Oneiroi.Seshat.MemoryReportSweepWorker do
+defmodule Oneiroi.Seshat.MemoryReports.MemoryReportSweepWorker do
   @moduledoc """
   The memory door's recovery (seshat#134): every five minutes, and so
   after any restart, sends the platform report of each filing that

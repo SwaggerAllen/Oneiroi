@@ -12,13 +12,13 @@ defmodule Oneiroi.Seshat.Household.Search do
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu.Audience
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.Household.Core
-  alias Oneiroi.Seshat.Household.Files
-  alias Oneiroi.Seshat.Household.Model
+  alias Oneiroi.Seshat.Household.HouseIndexWorker
   alias Oneiroi.Seshat.Household.PassageIndex
   alias Oneiroi.Seshat.Household.Retrieval
   alias Oneiroi.Seshat.Household.Units
-  alias Oneiroi.Seshat.HouseIndexWorker
+  alias Oneiroi.Seshat.Workspace.Core
+  alias Oneiroi.Seshat.Workspace.Files
+  alias Oneiroi.Seshat.Workspace.Model
 
   alias Oneiroi.SimaQian.Repos
 

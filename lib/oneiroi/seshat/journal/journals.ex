@@ -1,4 +1,4 @@
-defmodule Oneiroi.Seshat.Journals do
+defmodule Oneiroi.Seshat.Journal.Journals do
   @moduledoc """
   The journal (spec §6.5, F29): rows as the queryable spine, the day's
   file as the narrative rendered from them, the plan-versus-actuals
@@ -18,11 +18,11 @@ defmodule Oneiroi.Seshat.Journals do
   alias Oneiroi.Seshat.AtWrite
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Journal
+  alias Oneiroi.Seshat.Journal.JournalRouter, as: Router
   alias Oneiroi.Seshat.JournalCommands, as: Commands
-  alias Oneiroi.Seshat.JournalRouter, as: Router
+  alias Oneiroi.Seshat.Library.RowsFiles
   alias Oneiroi.Seshat.MemoryAnnotations
   alias Oneiroi.Seshat.RecordCiters
-  alias Oneiroi.Seshat.RowsFiles
   alias Oneiroi.Seshat.Store
   alias Oneiroi.Sunna
 

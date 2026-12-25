@@ -25,7 +25,7 @@ defmodule Oneiroi.HouseholdCommunicationTest do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.HouseholdBallotWorker
+  alias Oneiroi.Seshat.Household.HouseholdBallotWorker
   alias Oneiroi.SimaQian
   alias Oneiroi.SimaQian.Git
   alias Oneiroi.Sunna

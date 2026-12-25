@@ -18,10 +18,10 @@ defmodule Oneiroi.Seshat.HouseholdReadModelTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.Commands
-  alias Oneiroi.Seshat.HouseFilesRouter
-  alias Oneiroi.Seshat.Household.Core
-  alias Oneiroi.Seshat.Household.Model
-  alias Oneiroi.Seshat.Household.ModelImport
+  alias Oneiroi.Seshat.Workspace.Core
+  alias Oneiroi.Seshat.Workspace.HouseFilesRouter
+  alias Oneiroi.Seshat.Workspace.Model
+  alias Oneiroi.Seshat.Workspace.ModelImport
   alias Oneiroi.SimaQian.Repos
   alias Oneiroi.SimaQian.Repos.Cache
 

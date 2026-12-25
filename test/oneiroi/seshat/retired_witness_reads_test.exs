@@ -19,7 +19,7 @@ defmodule Oneiroi.Seshat.RetiredWitnessReadsTest do
   alias Oneiroi.Gaia.HouseholdRouter
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.RetiredWitnessReads
+  alias Oneiroi.Seshat.Household.RetiredWitnessReads
   alias Oneiroi.SimaQian
 
   setup do

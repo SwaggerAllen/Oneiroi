@@ -16,8 +16,8 @@ defmodule Oneiroi.Seshat.IndexWorker do
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
-  alias Oneiroi.Seshat.Externals
-  alias Oneiroi.Seshat.Index
+  alias Oneiroi.Seshat.Library.Index
+  alias Oneiroi.Seshat.Sources.Externals
 
   @actor Actor.new(:job, "seshat_nightly")
 

@@ -14,9 +14,9 @@ defmodule Oneiroi.Seshat.WitnessParticipationTest do
   alias Oneiroi.Gaia.HouseholdRouter
   alias Oneiroi.Gaia.HouseSettings
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.Household.Mentions
-  alias Oneiroi.Seshat.HouseholdRounds
   alias Oneiroi.Seshat.HouseholdSheet
+  alias Oneiroi.Seshat.Turns.HouseholdRounds
+  alias Oneiroi.Seshat.Turns.Mentions
   alias Oneiroi.SimaQian
   alias Oneiroi.SimaQian.Repos.Local
   alias Oneiroi.Sunna

@@ -10,8 +10,8 @@ defmodule Oneiroi.Seshat.Household.Units do
   alias Oneiroi.Kumbukumbu.Audience
   alias Oneiroi.Kumbukumbu.HousePolicy
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.Household.Core
-  alias Oneiroi.Seshat.Household.Files
+  alias Oneiroi.Seshat.Workspace.Core
+  alias Oneiroi.Seshat.Workspace.Files
 
   @acts "CLASSIFICATIONS.json"
   def load(actor) do

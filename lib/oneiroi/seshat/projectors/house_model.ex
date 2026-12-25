@@ -40,7 +40,6 @@ defmodule Oneiroi.Seshat.Projectors.HouseModel do
 
   alias Ecto.Multi
   alias Oneiroi.Seshat.Events
-  alias Oneiroi.Seshat.Household.FrontMatter
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Store.HouseCommit
   alias Oneiroi.Seshat.Store.HouseFile
@@ -48,6 +47,7 @@ defmodule Oneiroi.Seshat.Projectors.HouseModel do
   alias Oneiroi.Seshat.Store.HouseReactsRev
   alias Oneiroi.Seshat.Store.HouseSpace
   alias Oneiroi.Seshat.Store.HouseThread
+  alias Oneiroi.Seshat.Workspace.FrontMatter
 
   @trunk "trunk.md"
   @reacts "reacts.md"

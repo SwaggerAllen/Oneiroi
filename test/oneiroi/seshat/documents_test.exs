@@ -11,8 +11,8 @@ defmodule Oneiroi.Seshat.DocumentsTest do
   alias Oneiroi.Nisaba.Provider.Fake, as: Model
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.Commands
-  alias Oneiroi.Seshat.Documents
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.Library.Documents
   alias Oneiroi.Seshat.Router
   alias Oneiroi.Sunna
 

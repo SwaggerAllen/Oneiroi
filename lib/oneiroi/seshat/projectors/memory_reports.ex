@@ -6,7 +6,7 @@ defmodule Oneiroi.Seshat.Projectors.MemoryReports do
   Eventual, from the log's current end (conventions §16, apsu#39): new to
   a long-lived log, it holds no dispatch and replays nothing, and no
   filing was made before it. The door's commands wait on it by name
-  (`Oneiroi.Seshat.MemoryReportsRouter`).
+  (`Oneiroi.Seshat.MemoryReports.MemoryReportsRouter`).
   """
   use Oneiroi.Projection,
     name: "seshat_memory_reports",
@@ -19,7 +19,11 @@ defmodule Oneiroi.Seshat.Projectors.MemoryReports do
   alias Oneiroi.Seshat.Effect
   alias Oneiroi.Seshat.Events
 
-  alias Oneiroi.Seshat.Store.{MemoryFiling, MemoryNotice, MemoryProposal}
+  alias Oneiroi.Seshat.Store.MemoryFiling
+
+  alias Oneiroi.Seshat.Store.MemoryNotice
+
+  alias Oneiroi.Seshat.Store.MemoryProposal
 
   fold(%Events.MemoryFiled{} = e, _metadata, fn multi ->
     multi

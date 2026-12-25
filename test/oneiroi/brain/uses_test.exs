@@ -16,6 +16,7 @@ defmodule Oneiroi.Brain.UsesTest do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Seshat
+  alias Oneiroi.Seshat.Library.Index
 
   describe "the uses, pure" do
     test "the index's ranked and listed, the near-misses considered, and each other section's refs as their kind" do
@@ -152,7 +153,7 @@ defmodule Oneiroi.Brain.UsesTest do
       rendered = Tools.DayPage.file(turn, %{kind: "journal", path: path}, day_text)
 
       ["# 2026-10-25", "## Notes", chunk] =
-        Seshat.Index.chunk(day_text, Oneiroi.Config.fetch!(:seshat, :chunk_chars))
+        Index.chunk(day_text, Oneiroi.Config.fetch!(:seshat, :chunk_chars))
 
       hit = Tools.DayPage.passage(rendered, 3, chunk)
       assert is_nil(Tools.DayPage.passage(rendered, 3, "stale"))

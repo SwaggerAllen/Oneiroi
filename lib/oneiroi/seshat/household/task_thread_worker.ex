@@ -1,4 +1,4 @@
-defmodule Oneiroi.Seshat.TaskThreadWorker do
+defmodule Oneiroi.Seshat.Household.TaskThreadWorker do
   @moduledoc """
   A house queue task's thread (seshat#128, #131), written a moment after
   the queue event that asked: `open` opens the task's one thread at its

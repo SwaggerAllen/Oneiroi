@@ -18,9 +18,10 @@ defmodule Oneiroi.Seshat.Search do
 
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Seshat.Index
-  alias Oneiroi.Seshat.{NounBook, NounView}
-  alias Oneiroi.Seshat.Scenes
+  alias Oneiroi.Seshat.Journal.Scenes
+  alias Oneiroi.Seshat.Library.Index
+  alias Oneiroi.Seshat.Library.NounBook
+  alias Oneiroi.Seshat.Library.NounView
 
   # The interleaving's order, one of each a round.
   @everything [:records, :bookmarks, :scenes, :words]

@@ -11,10 +11,10 @@ defmodule Oneiroi.Seshat.Provenance do
   """
 
   alias Oneiroi.Scope
-  alias Oneiroi.Seshat.Documents
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.Journals
+  alias Oneiroi.Seshat.Journal.Journals
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.Library.Documents
   alias Oneiroi.Seshat.Store
   alias Oneiroi.SimaQian.Repos
 

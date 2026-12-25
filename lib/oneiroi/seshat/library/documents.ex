@@ -1,4 +1,4 @@
-defmodule Oneiroi.Seshat.Documents do
+defmodule Oneiroi.Seshat.Library.Documents do
   @moduledoc """
   The command edge for documents (spec §6.5, F25, F27): a write through
   the flow, the adoption of a file made outside it, the reads, a
@@ -25,15 +25,15 @@ defmodule Oneiroi.Seshat.Documents do
   alias Oneiroi.Seshat.Citations
   alias Oneiroi.Seshat.Commands
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.Index
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.Library.Index
+  alias Oneiroi.Seshat.Library.UserKinds
   alias Oneiroi.Seshat.Occurrences
   alias Oneiroi.Seshat.PathHistory
   alias Oneiroi.Seshat.Reasons
   alias Oneiroi.Seshat.Resolution
   alias Oneiroi.Seshat.Router
   alias Oneiroi.Seshat.Store
-  alias Oneiroi.Seshat.UserKinds
   alias Oneiroi.SimaQian.Repos
 
   # Sobelow reads a `File` call on a built path as a traversal; every

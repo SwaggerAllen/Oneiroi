@@ -27,11 +27,11 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
   alias Oneiroi.Scope
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.Household.Changes
-  alias Oneiroi.Seshat.Household.Core
-  alias Oneiroi.Seshat.Household.Files
+  alias Oneiroi.Seshat.Household.HouseIndexWorker
   alias Oneiroi.Seshat.Household.Units
-  alias Oneiroi.Seshat.HouseholdRounds
-  alias Oneiroi.Seshat.HouseIndexWorker
+  alias Oneiroi.Seshat.Turns.HouseholdRounds
+  alias Oneiroi.Seshat.Workspace.Core
+  alias Oneiroi.Seshat.Workspace.Files
   alias Oneiroi.SimaQian
   alias Oneiroi.SimaQian.Export
   alias Oneiroi.SimaQian.Repos

@@ -1,4 +1,4 @@
-defmodule Oneiroi.Seshat.Externals do
+defmodule Oneiroi.Seshat.Sources.Externals do
   @moduledoc """
   External sources (seshat#46): web pages and repositories' documents,
   commissioned for citing by either party, fetched by the reader on the
@@ -28,10 +28,10 @@ defmodule Oneiroi.Seshat.Externals do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Commands
-  alias Oneiroi.Seshat.Documents
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.ExternalCopy
+  alias Oneiroi.Seshat.Library.Documents
   alias Oneiroi.Seshat.Router
+  alias Oneiroi.Seshat.Sources.ExternalCopy
   alias Oneiroi.Seshat.Store
 
   @github ~r{\Ahttps://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/blob/([^/\s]+)/([^\s#?]+)}
