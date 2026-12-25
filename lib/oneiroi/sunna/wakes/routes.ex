@@ -30,7 +30,7 @@ defmodule Oneiroi.Sunna.Wakes.Routes do
   alias Oneiroi.Sunna.Work.Loop
 
   @doc """
-  WakeLog the Oneiroi chat for the letters another of the resident's
+  Wakes the Oneiroi chat for the letters another of the resident's
   conversations sent it (sunna#24): each once, at most
   `SUNNA_LETTER_WAKES_PER_HOUR` wakes an hour, never inside quiet hours
   (the tick asks again after them). The note names each letter's number
@@ -81,7 +81,7 @@ defmodule Oneiroi.Sunna.Wakes.Routes do
   end
 
   @doc """
-  WakeLog free time for the letters addressed to it (sunna#44; the witness,
+  Wakes free time for the letters addressed to it (sunna#44; the witness,
   2026-11-09: "when you fire off something async, free time queues up
   immediately for the follow up"). The letter's own record names the
   session it answers (`to_session`, a platform answer), or, for a reply,
@@ -568,7 +568,7 @@ defmodule Oneiroi.Sunna.Wakes.Routes do
   end
 
   @doc """
-  WakeLog a resident's Oneiroi chat for her household (sunna#51): a sheet
+  Wakes a resident's Oneiroi chat for her household (sunna#51): a sheet
   turn, a mention on the sheet or the sheet's digest, with the
   household's note, billed as the chat is. Declined, with nothing called,
   for a resident who is not active or is inside her quiet hours: the
@@ -611,7 +611,7 @@ defmodule Oneiroi.Sunna.Wakes.Routes do
   defp before_read(fun) when is_function(fun, 0), do: fun.()
 
   @doc """
-  WakeLog a resident's main chat for her turn in a succession's workspace
+  Wakes a resident's main chat for her turn in a succession's workspace
   thread (sunna#138): a round's turn or a single turn on a step thread,
   billed as a succession's wake is, her context assembled for the
   workspace's `audience`. Her quiet hours do not hold it, as no
@@ -652,7 +652,7 @@ defmodule Oneiroi.Sunna.Wakes.Routes do
   end
 
   @doc """
-  WakeLog a resident's Oneiroi chat for a house check-in (sunna#65): the
+  Wakes a resident's Oneiroi chat for a house check-in (sunna#65): the
   shared workspace's, so her quiet hours, which keep what reaches her
   witness, do not hold it (the witness, 2026-11-16). Declined only for a
   resident not active, or not yet open to the house (agathos-daimon#46).

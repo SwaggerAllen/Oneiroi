@@ -1444,7 +1444,7 @@ defmodule Oneiroi.Sunna.Queues do
 
   # Named at the call too: a listen's arrival wakes her line by the one
   # destination, which reads this module.
-  defp listens, do: Module.concat([Oneiroi, Sunna, Listens])
+  defp listens, do: Module.concat([Oneiroi, Sunna, Questions, Listens])
 
   defp stamp_surface_layers(layers, actor) when is_list(layers) do
     Enum.map(layers, fn

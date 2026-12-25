@@ -151,7 +151,7 @@ defmodule Oneiroi.WakeNotes.Fixtures do
     [CitationMigration.asking(plan)]
   end
 
-  def render("lib/oneiroi/sunna/waiting_answers.ex", _ctx) do
+  def render("lib/oneiroi/sunna/work/waiting_answers.ex", _ctx) do
     one = %{
       answer: %{"kind" => "research", "number" => 3, "path" => "answers/3.md"},
       number: 57,
@@ -162,17 +162,17 @@ defmodule Oneiroi.WakeNotes.Fixtures do
     [WaitingAnswers.words([one], "Etc/UTC"), WaitingAnswers.words([one, two], "Etc/UTC")]
   end
 
-  def render("lib/oneiroi/sunna/late_answers.ex", _ctx) do
+  def render("lib/oneiroi/sunna/questions/late_answers.ex", _ctx) do
     [
       LateAnswers.read_words(%{answer: %{"path" => "answers/3.md"}, number: 57}),
       LateAnswers.read_words(%{answer: %{}, number: 58})
     ]
   end
 
-  def render("lib/oneiroi/sunna/work_loop.ex", _ctx),
+  def render("lib/oneiroi/sunna/work/loop.ex", _ctx),
     do: [Loop.cut_words("work-key", @at, @later)]
 
-  def render("lib/oneiroi/sunna/wake_routes.ex", _ctx) do
+  def render("lib/oneiroi/sunna/wakes/routes.ex", _ctx) do
     letter = %{number: 9, from_name: "Work · #27", link: %{}, from_session: "work-key"}
 
     [

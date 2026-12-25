@@ -759,13 +759,13 @@ defmodule Oneiroi.WakeNotes.Inventory do
       forwards("lib/oneiroi/sunna.ex", "wake_for_house/5", @plumbing),
 
       # oneiroi/sunna/backfill.ex
-      forwards("lib/oneiroi/sunna/backfill.ex", "run/1", @carries),
+      forwards("lib/oneiroi/sunna/checkins/backfill.ex", "run/1", @carries),
 
       # oneiroi/sunna/checkin_steps.ex
-      forwards("lib/oneiroi/sunna/checkin_steps.ex", "resident/2", @carries),
+      forwards("lib/oneiroi/sunna/checkins/steps.ex", "resident/2", @carries),
 
       # oneiroi/sunna/delegations.ex
-      forwards("lib/oneiroi/sunna/delegations.ex", "letter/2", @carries),
+      forwards("lib/oneiroi/sunna/coder/delegations.ex", "letter/2", @carries),
 
       # oneiroi/sunna/errors.ex
       note("lib/oneiroi/sunna/errors.ex", "all/0"),
@@ -778,91 +778,91 @@ defmodule Oneiroi.WakeNotes.Inventory do
       ),
 
       # oneiroi/sunna/sessions.ex
-      forwards("lib/oneiroi/sunna/sessions.ex", "deliver/3", @carries),
+      forwards("lib/oneiroi/sunna/work/sessions.ex", "deliver/3", @carries),
 
       # oneiroi/sunna/firings.ex
-      forwards("lib/oneiroi/sunna/firings.ex", "wake_main_now/4", @carries),
-      forwards("lib/oneiroi/sunna/firings.ex", "run_round/4", @carries),
+      forwards("lib/oneiroi/sunna/checkins/firings.ex", "wake_main_now/4", @carries),
+      forwards("lib/oneiroi/sunna/checkins/firings.ex", "run_round/4", @carries),
 
       # oneiroi/sunna/free_times.ex
-      forwards("lib/oneiroi/sunna/free_times.ex", "plan_free_time/3", @carries),
-      forwards("lib/oneiroi/sunna/free_times.ex", "scene_pass/5", @carries),
-      forwards("lib/oneiroi/sunna/free_times.ex", "night_pass/6", @carries),
-      forwards("lib/oneiroi/sunna/free_times.ex", "open_free_time/4", @carries),
-      forwards("lib/oneiroi/sunna/free_times.ex", "continue_free_time/5", @carries),
+      forwards("lib/oneiroi/sunna/free_time/free_times.ex", "plan_free_time/3", @carries),
+      forwards("lib/oneiroi/sunna/free_time/free_times.ex", "scene_pass/5", @carries),
+      forwards("lib/oneiroi/sunna/free_time/free_times.ex", "night_pass/6", @carries),
+      forwards("lib/oneiroi/sunna/free_time/free_times.ex", "open_free_time/4", @carries),
+      forwards("lib/oneiroi/sunna/free_time/free_times.ex", "continue_free_time/5", @carries),
 
       # oneiroi/sunna/late_answers.ex
-      forwards("lib/oneiroi/sunna/late_answers.ex", "landing/3", @carries),
-      note("lib/oneiroi/sunna/late_answers.ex", "read_words/1"),
-      forwards("lib/oneiroi/sunna/late_answers.ex", "notice/3", @carries),
+      forwards("lib/oneiroi/sunna/questions/late_answers.ex", "landing/3", @carries),
+      note("lib/oneiroi/sunna/questions/late_answers.ex", "read_words/1"),
+      forwards("lib/oneiroi/sunna/questions/late_answers.ex", "notice/3", @carries),
 
       # oneiroi/sunna/listens.ex
-      forwards("lib/oneiroi/sunna/listens.ex", "timeout_notice/2", @carries),
+      forwards("lib/oneiroi/sunna/questions/listens.ex", "timeout_notice/2", @carries),
 
       # oneiroi/sunna/question_routes.ex
-      forwards("lib/oneiroi/sunna/question_routes.ex", "asked/3", @carries),
-      forwards("lib/oneiroi/sunna/question_routes.ex", "deliver/4", @carries),
-      forwards("lib/oneiroi/sunna/question_routes.ex", "to_coder/4", @carries),
-      forwards("lib/oneiroi/sunna/question_routes.ex", "step_letter/5", @carries),
-      forwards("lib/oneiroi/sunna/question_routes.ex", "letter/3", @carries),
-      forwards("lib/oneiroi/sunna/question_routes.ex", "wake/4", @carries),
+      forwards("lib/oneiroi/sunna/questions/routes.ex", "asked/3", @carries),
+      forwards("lib/oneiroi/sunna/questions/routes.ex", "deliver/4", @carries),
+      forwards("lib/oneiroi/sunna/questions/routes.ex", "to_coder/4", @carries),
+      forwards("lib/oneiroi/sunna/questions/routes.ex", "step_letter/5", @carries),
+      forwards("lib/oneiroi/sunna/questions/routes.ex", "letter/3", @carries),
+      forwards("lib/oneiroi/sunna/questions/routes.ex", "wake/4", @carries),
 
       # oneiroi/sunna/queue_task/guards.ex
-      other("lib/oneiroi/sunna/queue_task/guards.ex", "close_waits/2", "a queue refusal (#251)"),
+      other("lib/oneiroi/sunna/queue/task/guards.ex", "close_waits/2", "a queue refusal (#251)"),
 
       # oneiroi/sunna/queue_task/layers.ex
       other(
-        "lib/oneiroi/sunna/queue_task/layers.ex",
+        "lib/oneiroi/sunna/queue/task/layers.ex",
         "removed_without_open/2",
         "a queue refusal (#251)"
       ),
 
       # oneiroi/sunna/queue_task/questions.ex
       other(
-        "lib/oneiroi/sunna/queue_task/questions.ex",
+        "lib/oneiroi/sunna/queue/task/questions.ex",
         "fits/1",
         "a question's state on the queue task read, a tool answer (#251)"
       ),
 
       # oneiroi/sunna/task_wakes.ex
-      forwards("lib/oneiroi/sunna/task_wakes.ex", "letter/3", @carries),
-      forwards("lib/oneiroi/sunna/task_wakes.ex", "chat_letter/2", @carries),
+      forwards("lib/oneiroi/sunna/wakes/task_wakes.ex", "letter/3", @carries),
+      forwards("lib/oneiroi/sunna/wakes/task_wakes.ex", "chat_letter/2", @carries),
 
       # oneiroi/sunna/waiting_answers.ex
-      note("lib/oneiroi/sunna/waiting_answers.ex", "words/2"),
+      note("lib/oneiroi/sunna/work/waiting_answers.ex", "words/2"),
 
       # oneiroi/sunna/wake_call.ex
       forwards("lib/oneiroi/sunna/wake_call.ex", "wake_main/4", @plumbing),
       forwards("lib/oneiroi/sunna/wake_call.ex", "wake/5", @plumbing),
 
       # oneiroi/sunna/wake_routes.ex
-      forwards("lib/oneiroi/sunna/wake_routes.ex", "wake_for_letters/4", @carries),
-      forwards("lib/oneiroi/sunna/wake_routes.ex", "resume_free_time/6", @carries),
+      forwards("lib/oneiroi/sunna/wakes/routes.ex", "wake_for_letters/4", @carries),
+      forwards("lib/oneiroi/sunna/wakes/routes.ex", "resume_free_time/6", @carries),
       other(
-        "lib/oneiroi/sunna/wake_routes.ex",
+        "lib/oneiroi/sunna/wakes/routes.ex",
         "rested_in_thread?/4",
         "matches recorded letter_rest calls in old transcripts"
       ),
       other(
-        "lib/oneiroi/sunna/wake_routes.ex",
+        "lib/oneiroi/sunna/wakes/routes.ex",
         "rest_call?/1",
         "matches recorded letter_rest calls in old transcripts"
       ),
-      forwards("lib/oneiroi/sunna/wake_routes.ex", "send_reply/4", @carries),
-      forwards("lib/oneiroi/sunna/wake_routes.ex", "reply_refused/5", @carries),
-      note("lib/oneiroi/sunna/wake_routes.ex", "advice/2"),
-      note("lib/oneiroi/sunna/wake_routes.ex", "reply_line/1"),
-      forwards("lib/oneiroi/sunna/wake_routes.ex", "wake_for_household/5", @carries),
-      forwards("lib/oneiroi/sunna/wake_routes.ex", "wake_for_succession/6", @carries),
-      forwards("lib/oneiroi/sunna/wake_routes.ex", "wake_for_house/5", @carries),
-      forwards("lib/oneiroi/sunna/wake_routes.ex", "wake_main_answer/4", @carries),
+      forwards("lib/oneiroi/sunna/wakes/routes.ex", "send_reply/4", @carries),
+      forwards("lib/oneiroi/sunna/wakes/routes.ex", "reply_refused/5", @carries),
+      note("lib/oneiroi/sunna/wakes/routes.ex", "advice/2"),
+      note("lib/oneiroi/sunna/wakes/routes.ex", "reply_line/1"),
+      forwards("lib/oneiroi/sunna/wakes/routes.ex", "wake_for_household/5", @carries),
+      forwards("lib/oneiroi/sunna/wakes/routes.ex", "wake_for_succession/6", @carries),
+      forwards("lib/oneiroi/sunna/wakes/routes.ex", "wake_for_house/5", @carries),
+      forwards("lib/oneiroi/sunna/wakes/routes.ex", "wake_main_answer/4", @carries),
 
       # oneiroi/sunna/work_loop.ex
-      forwards("lib/oneiroi/sunna/work_loop.ex", "turn/4", @carries),
-      forwards("lib/oneiroi/sunna/work_loop.ex", "wrap/3", @carries),
-      forwards("lib/oneiroi/sunna/work_loop.ex", "wrap_turn/3", @carries),
-      note("lib/oneiroi/sunna/work_loop.ex", "cut_words/3"),
-      forwards("lib/oneiroi/sunna/work_loop.ex", "wake/7", @carries),
+      forwards("lib/oneiroi/sunna/work/loop.ex", "turn/4", @carries),
+      forwards("lib/oneiroi/sunna/work/loop.ex", "wrap/3", @carries),
+      forwards("lib/oneiroi/sunna/work/loop.ex", "wrap_turn/3", @carries),
+      note("lib/oneiroi/sunna/work/loop.ex", "cut_words/3"),
+      forwards("lib/oneiroi/sunna/work/loop.ex", "wake/7", @carries),
 
       # oneiroi/truss/store.ex
       forwards("lib/oneiroi/truss/store.ex", "wake/1", @plumbing),
