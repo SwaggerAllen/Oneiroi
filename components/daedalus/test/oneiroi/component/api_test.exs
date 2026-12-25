@@ -34,6 +34,12 @@ defmodule Oneiroi.Component.APITest do
       {Logger.metadata(), metadata()}
     end
 
+    defexport pure(x), span: false do
+      {Logger.metadata()[:component], x}
+    end
+
+    defexport pure_error, span: false, do: {:error, :plain}
+
     def internal(x), do: x
   end
 
@@ -90,8 +96,34 @@ defmodule Oneiroi.Component.APITest do
              {:metadata, 0},
              {:fail, 0},
              {:fail_bare, 0},
-             {:nest, 0}
+             {:nest, 0},
+             {:pure, 1},
+             {:pure_error, 0}
            ]
+  end
+
+  test "an unspanned export is in the trace and emits nothing" do
+    listen(
+      [[:oneiroi, :exporting, :pure], [:oneiroi, :exporting, :pure_error]]
+      |> Enum.flat_map(&[&1 ++ [:start], &1 ++ [:stop]])
+    )
+
+    # No Logger floor: the caller's component (none here) is what it sees.
+    assert Exporting.pure(7) == {nil, 7}
+    # And no error-site rule: an unsited error passes as it is, whatever the setting.
+    assert Exporting.pure_error() == {:error, :plain}
+    refute_received {:telemetry, _, _}
+  end
+
+  test "defexport refuses an option it does not know" do
+    assert_raise ArgumentError, ~r/span: true \| false/, fn ->
+      Code.eval_string("""
+      defmodule Oneiroi.Component.APITest.BadOpt do
+        use Oneiroi.Component, slug: :bad_opt
+        defexport x, spans: false, do: :x
+      end
+      """)
+    end
   end
 
   test "a component that exports nothing still answers the question" do

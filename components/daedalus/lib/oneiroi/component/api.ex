@@ -9,6 +9,13 @@ defmodule Oneiroi.Component.API do
   Span events are `[:oneiroi, <slug>, <function>]` with start/stop/
   exception per `:telemetry.span/3`.
 
+  `defexport name(args), span: false do … end` is the same door with
+  no instruments: no span, no Logger floor, no error-site rule. It is
+  for pure functions on hot paths (a helper called inside every
+  aggregate apply, a writer called per tool call), where a span per
+  call would cost more than the call and flood the export metric. The
+  export trace still records it, so it is still the facade's surface.
+
   ## What rides the interception point (ORC-21)
 
   Three things, and the rule that arrives with them matters more than any
@@ -52,10 +59,40 @@ defmodule Oneiroi.Component.API do
 
   require Logger
 
-  defmacro defexport(head, do: body) do
+  defmacro defexport(head, opts, block), do: export(head, opts ++ block)
+
+  defmacro defexport(head, opts), do: export(head, opts)
+
+  defp export(head, opts) do
+    {body, opts} = Keyword.pop(opts, :do)
+    {span, rest} = Keyword.pop(opts, :span, true)
+
+    unless body != nil and is_boolean(span) and rest == [] do
+      raise ArgumentError,
+            "defexport takes a do block and an optional span: true | false, got: " <>
+              inspect(Keyword.keys(opts))
+    end
+
     {name, _meta, args} = head
     arity = length(List.wrap(args))
 
+    if span, do: spanned(head, name, arity, body), else: unspanned(head, name, arity, body)
+  end
+
+  # The facade's door without its instruments (systems/daedalus.md #14): a
+  # pure function on a hot path stays an export, traced in
+  # `__oneiroi_exports__/0` like any other, and pays nothing per call.
+  defp unspanned(head, name, arity, body) do
+    quote do
+      @oneiroi_exports {unquote(name), unquote(arity)}
+
+      def unquote(head) do
+        unquote(body)
+      end
+    end
+  end
+
+  defp spanned(head, name, arity, body) do
     quote do
       @oneiroi_exports {unquote(name), unquote(arity)}
 

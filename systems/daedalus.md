@@ -83,6 +83,11 @@ two words meet.
   registration may carry `concurrency:`, a positive integer, which the
   host runs the queue at in place of its default per queue; a queue
   without one runs at the default.
+- **#14 An export may go unspanned by configuration.** `defexport`
+  takes `span: false` for a pure function on a hot path: still a
+  boundary export, recorded in the export trace, but with no span, no
+  Logger floor and no error-site rule. Spanned is the default; any
+  other option is refused at compile time.
 
 ## #9 Initial vs target
 
