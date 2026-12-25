@@ -587,7 +587,7 @@ defmodule Oneiroi.Sunna.WorkCareHoldTest do
   end
 
   # A task of hers in the house, open in the backlog, so her line may run
-  # it beside the first (sunna#103).
+  # it beside the first (sunna#264).
   defp task!(ctx, slug) do
     {:ok, n} =
       Sunna.queue_open_task(

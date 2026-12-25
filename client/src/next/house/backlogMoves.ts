@@ -1,7 +1,7 @@
 import type { BacklogArranged, BacklogEntry } from '../../api/types';
 
 /**
- * The backlog's arrangement, edited in place (sunna#103): pure moves over
+ * The backlog's arrangement, edited in place (sunna#264): pure moves over
  * the entries, each answering the new list. Every change is sent whole
  * (`toArranged`), and the server keeps the top open whatever it says.
  */

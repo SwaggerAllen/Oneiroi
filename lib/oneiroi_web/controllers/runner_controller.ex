@@ -163,7 +163,10 @@ defmodule OneiroiWeb.RunnerController do
         said: said,
         stopped: stopped,
         dropped: params["dropped"],
-        usage: usage(params["usage"])
+        usage: usage(params["usage"]),
+        # The calls the kit saw Claude Code emit (brain#227); an older
+        # kit sends none, and its turns say so.
+        calls: kit_calls(params["calls"])
       }
 
       respond(conn, Brain.runner_complete(id, ref, name(conn), done))
@@ -313,4 +316,14 @@ defmodule OneiroiWeb.RunnerController do
   end
 
   defp instant(_other), do: :error
+
+  defp kit_calls(calls) when is_list(calls),
+    do:
+      for(
+        %{"name" => name} = c <- calls,
+        is_binary(name),
+        do: Map.take(c, ["id", "name", "input"])
+      )
+
+  defp kit_calls(_none), do: nil
 end

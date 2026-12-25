@@ -1475,6 +1475,17 @@ defmodule Oneiroi.Kumbukumbu.Store do
         )
       )
 
+  @doc "Whether a turn failed sealed (kumbukumbu#258): its failure keeps the seal, settled or not."
+  @spec failure_sealed?(String.t()) :: boolean()
+  def failure_sealed?(turn_ref),
+    do:
+      Repo.exists?(
+        from(f in CaptureFailure,
+          where: ^tenant(:both),
+          where: f.turn_ref == ^turn_ref and f.sealed == true
+        )
+      )
+
   # ---- memory ----
 
   @doc "The learned edges out of `froms`, as stored, which is their weight (kumbukumbu#160: no decay on read), from the table the readers read (kumbukumbu#129, #162)."

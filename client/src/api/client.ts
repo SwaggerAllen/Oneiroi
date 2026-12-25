@@ -101,6 +101,8 @@ import type {
   MemoryFilingAnswer,
   MemoryReadback,
   MemoryReports,
+  ToolCall,
+  ToolCallList,
 } from './types';
 
 // The one door to the server (spec §6.15): every screen's data comes
@@ -372,6 +374,15 @@ export interface HouseDocument {
 
 /** A hit in the house's search (seshat#80): Records opens its path. */
 export interface HouseHit {
+  citation?: string;
+  kind?: string;
+  unit?: string;
+  author?: string;
+  source?: string;
+  current?: boolean;
+  draft?: string;
+  document?: string;
+  discussion?: string[];
   type: 'thread' | 'document' | 'charter';
   path: string;
   title: string | null;
@@ -503,7 +514,11 @@ export interface HouseBallot {
   votes?: { name: string; vote: string; voted_at: string }[];
 }
 
+type HouseGrant = { kind: string; id: string };
+export type HousePolicy = { slug: string; description: string; default: string; allow: HouseGrant[]; deny: HouseGrant[] };
 export interface HouseContract {
+  catalogue?: { domains: HousePolicy[]; authority: Record<string, string[]> };
+  units?: { citation: string | null; state: string; domains: string[]; history: { actor: string; action: string; reason: string; revision: string; domains: string[]; at: string }[] }[];
   household_id: string;
   in_force: HouseVersion | null;
   versions: HouseVersion[];
@@ -1219,6 +1234,8 @@ export const api = {
   setHousePrompt: (residentId: string, key: string, prompt: string, parts?: string[]) =>
     call<void>('PUT', `/v1/residents/${residentId}/schedule/house/${encodeURIComponent(key)}`, { prompt, ...(parts ? { parts } : {}) }),
   householdRead: (path: string) => call<HouseDoc>('GET', `/v1/household/read?path=${encodeURIComponent(path)}`),
+  classifyUnit: (path: string, classification: string, domains: string[], reason: string) =>
+    call<{ state: string }>('PUT', '/v1/household/documents', { path, classification, domains, reason }),
   householdEdit: (path: string, edit: { content?: string; mode?: 'owner' | 'open' }) =>
     call<{ path: string; mode: string; commit: string }>('PUT', '/v1/household/documents', { path, ...edit }),
   householdMentions: () => call<HouseMentions>('GET', '/v1/household/mentions'),
@@ -1237,7 +1254,7 @@ export const api = {
   // charter (the household contract), its turns, and posting in it.
   householdShelf: (from = 0) => read<ShelfPage>(`/v1/household?from=${from}`),
   householdSearch: (q: string, scope: string) =>
-    call<{ q: string; scope: string; results: HouseHit[] }>('GET', `/v1/household/search?${new URLSearchParams({ q, scope }).toString()}`),
+    call<{ q: string; scope: string; meaning?: "ready" | "degraded"; results: HouseHit[] }>('GET', `/v1/household/search?${new URLSearchParams({ q, scope }).toString()}`),
   householdFiles: () => read<LibraryIndex>('/v1/household/files'),
   householdContract: () => call<HouseContract>('GET', '/v1/household/contract'),
   householdSign: () => call<HouseContract>('POST', '/v1/household/contract/signature'),
@@ -1355,6 +1372,13 @@ export const api = {
 
   turnReaches: (residentId: string, turnRef: string) =>
     call<{ record: ReachRecord | null }>('GET', `/v1/residents/${residentId}/turns/${encodeURIComponent(turnRef)}/reaches`),
+  // A turn's tool calls in order, and one call whole by its number in the
+  // turn, from 1 (kumbukumbu#258, brain#227): read when a tool line or
+  // "Tool calls" opens; a call record does not change once written.
+  toolCalls: (residentId: string, turnRef: string) =>
+    call<ToolCallList>('GET', `/v1/residents/${residentId}/turns/${encodeURIComponent(turnRef)}/calls`),
+  toolCall: (residentId: string, turnRef: string, n: number) =>
+    call<ToolCall>('GET', `/v1/residents/${residentId}/turns/${encodeURIComponent(turnRef)}/calls/${n}`),
   retrievalPatterns: (residentId: string) =>
     call<RetrievalPatterns>('GET', `/v1/residents/${residentId}/retrieval-patterns`),
   opsRetrievalPatterns: (residentId: string) =>
@@ -1611,7 +1635,7 @@ export const api = {
   convertFeedback: (n: number, c: CandidateRequest) => call<void>('POST', `/v1/platform/feedback/${n}/candidate`, c),
   stopTurn: (residentId: string, sessionKey: string) => call<void>('POST', `/v1/residents/${residentId}/sessions/${sessionKey}/stop`),
   work: (residentId: string) => call<WorkLine>('GET', `/v1/residents/${residentId}/work`),
-  /** How many runs her line may hold at once (sunna#162): the witness's alone, refused above the platform's ceiling or her household's M. */
+  /** How many runs her line may hold at once (sunna#265): the witness's alone, refused above the platform's ceiling or her household's M. */
   setWorkParallel: (residentId: string, n: number, note: string) => call<void>('PUT', `/v1/residents/${residentId}/work/parallel`, { n, note }),
   /** Her Claude Code's code and docs caps (sunna#215): the witness's alone, both at once, each a whole number from 1 with no ceiling; the note optional. */
   setClaudeCodeCaps: (residentId: string, code: number, docs: number, note: string) => call<void>('PUT', `/v1/residents/${residentId}/work/caps`, { code, docs, note: note || null }),

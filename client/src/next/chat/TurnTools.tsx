@@ -9,6 +9,7 @@ import { useAction } from '../state/useAction';
 import { TurnEvidence } from './TurnEvidence';
 import { TurnReachRecord } from '../records/RetrievalPatterns';
 import { TraversalList, TraversalRunView } from './Traversals';
+import { ToolCallList } from './ToolCall';
 
 // The index's part of the context (the index plugin's section key), which
 // carries default context's run (brain#178).
@@ -35,11 +36,14 @@ export function TurnTools({
   domain?: string | null;
   onRetag?: (turnRef: string, domain: string | null) => Promise<void>;
 }) {
-  const [open, setOpen] = useState<'given' | 'bookmark' | 'domain' | 'reaches' | null>(null);
+  const [open, setOpen] = useState<'given' | 'calls' | 'bookmark' | 'domain' | 'reaches' | null>(null);
   return (
     <span style={{ display: 'contents' }}>
       <button type="button" className={css.link} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }} aria-expanded={open === 'given'} onClick={() => setOpen(open === 'given' ? null : 'given')}>
         What she was given
+      </button>
+      <button type="button" className={css.link} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }} aria-expanded={open === 'calls'} onClick={() => setOpen(open === 'calls' ? null : 'calls')}>
+        Tool calls
       </button>
       <button type="button" className={css.link} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }} aria-expanded={open === 'reaches'} onClick={() => setOpen(open === 'reaches' ? null : 'reaches')}>
         Memory reaches
@@ -54,6 +58,11 @@ export function TurnTools({
       )}
       {open === 'reaches' && <Reaches residentId={residentId} turnRef={turnRef} />}
       {open === 'given' && <Given residentId={residentId} turnRef={turnRef} />}
+      {open === 'calls' && (
+        <div className={css.panel} style={{ flexBasis: '100%' }}>
+          <ToolCallList residentId={residentId} turnRef={turnRef} />
+        </div>
+      )}
       {open === 'domain' && onRetag && <Retag residentId={residentId} turnRef={turnRef} domain={domain ?? null} onRetag={onRetag} onDone={() => setOpen(null)} />}
       {open === 'bookmark' && <Suggest residentId={residentId} sessionKey={sessionKey} turnRef={turnRef} residentName={residentName} onDone={() => setOpen(null)} />}
     </span>

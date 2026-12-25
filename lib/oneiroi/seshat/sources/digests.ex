@@ -72,6 +72,11 @@ defmodule Oneiroi.Seshat.Digests do
 
   defp asked(other, _resident_id), do: other
 
+  @doc false
+  # The compiled digest's letter: where it is, and how to read it.
+  def compiled_words(path, count),
+    do: "compiled: #{path}, #{count} item(s). library (action: \"read\") reads it."
+
   @doc """
   Writes digest `number` (`%{summary, items: [%{source, title, link,
   notes}]}`) and records it answered; the file's path.
@@ -94,7 +99,7 @@ defmodule Oneiroi.Seshat.Digests do
       tell(
         resident_id,
         row,
-        "compiled: #{path}, #{length(items)} item(s). library_read reads it.",
+        compiled_words(path, length(items)),
         path
       )
 

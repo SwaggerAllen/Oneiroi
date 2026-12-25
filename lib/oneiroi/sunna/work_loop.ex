@@ -59,6 +59,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   alias Oneiroi.Sunna.Queues
   alias Oneiroi.Sunna.QueueState
   alias Oneiroi.Sunna.Schedules
+  alias Oneiroi.Sunna.Sessions
   alias Oneiroi.Sunna.Store
   alias Oneiroi.Sunna.Ticks
   alias Oneiroi.Sunna.WaitingAnswers
@@ -87,7 +88,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   @out_of_runs "out of runs"
 
   # The steps no work line runs (sunna#161). A question is no step at all
-  # (sunna#197), so nothing runs one (sunna#162).
+  # (sunna#197), so nothing runs one (sunna#265).
   @not_run ~w(release)
 
   # ---- the witness's levers ----
@@ -277,7 +278,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
     end
   end
 
-  @doc "Sets her N (sunna#162): the witness's, with a note; refused above the ceiling in force (her household's M when its witness set it, else the platform's default, sunna#179), naming which. The loop checks at once."
+  @doc "Sets her N (sunna#265): the witness's, with a note; refused above the ceiling in force (her household's M when its witness set it, else the platform's default, sunna#179), naming which. The loop checks at once."
   def set_parallel_by(resident_id, runs, note, %Actor{} = actor) do
     {ceiling, of} = ceiling_of(home(resident_id))
 
@@ -358,14 +359,14 @@ defmodule Oneiroi.Sunna.WorkLoop do
     end
   end
 
-  @doc "Sets her household's M (sunna#162, #179): a witness of the household's, with a note, within its bounds; nil clears it."
+  @doc "Sets her household's M (sunna#265, #179): a witness of the household's, with a note, within its bounds; nil clears it."
   def set_household_runs(household_id, runs, note, %Actor{} = actor),
     do: Queues.set_household_runs(household_id, runs, note, actor)
 
   @doc """
   Her N, the ceiling in force on it (her household's M when its witness
   set it, else the platform's default, sunna#179), the platform's default,
-  her household's M (nil when unset) and its live runs now (sunna#162).
+  her household's M (nil when unset) and its live runs now (sunna#265).
   """
   def parallel(resident_id) do
     h = home(resident_id)
@@ -386,7 +387,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   end
 
   @doc """
-  A household's M and its bounds (sunna#162, #179): M (nil when unset),
+  A household's M and its bounds (sunna#265, #179): M (nil when unset),
   the platform's default (the least M may be, and the ceiling on N while
   M is unset), its resident count (the least M may be too), the most M
   may be, and its live runs now.
@@ -422,7 +423,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
     end
   end
 
-  # The household's live runs, across its residents (sunna#162).
+  # The household's live runs, across its residents (sunna#265).
   defp household_live(nil), do: 0
 
   defp household_live(h) do
@@ -453,7 +454,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
         |> Enum.sort_by(& &1.act),
       runs_an_activity: Config.fetch!(:sunna, :work_runs_an_activity),
       budget: budget(resident_id),
-      # Each live run apart (sunna#169), and her N and M (sunna#162).
+      # Each live run apart (sunna#169), and her N and M (sunna#265).
       runs: runs(resident_id),
       parallel: parallel(resident_id),
       # Her Claude Code's caps and what it holds against each (sunna#215).
@@ -582,7 +583,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   @doc """
   The check: every live run read for its own edges first, whether or not
   her places are full (sunna#164), each one left behind ended as cut;
-  then her free places filled in the one order (sunna#162, #163), each by
+  then her free places filled in the one order (sunna#265, #163), each by
   its own claim, passing over an activity whose task has a live run; or,
   with nothing live and nothing claimed, the line rests and says why.
   Nothing while care comes first (the tick and the run's end ask again).
@@ -734,7 +735,8 @@ defmodule Oneiroi.Sunna.WorkLoop do
       quiet: quiet_words(resident_id),
       care?: care_first?(resident_id),
       house_running?: house_running?(resident_id),
-      household_full: if(is_integer(m) and household_live(h) >= m, do: m),
+      household_full:
+        if(is_integer(m) and household_live(h) + owed(h, resident_id, card) >= m, do: m),
       card: card,
       held: if(is_nil(card), do: held_back(resident_id, live, only)),
       spent: spent,
@@ -745,11 +747,11 @@ defmodule Oneiroi.Sunna.WorkLoop do
     }
   end
 
-  @doc "Her places (sunna#162): her N under the ceiling in force (sunna#179), read for her runner's slots (brain#171)."
+  @doc "Her places (sunna#265): her N under the ceiling in force (sunna#179), read for her runner's slots (brain#171)."
   def places_of(resident_id),
     do: places(resident_id, Scope.resident(resident_id, fn -> Store.work_line() end))
 
-  # Her places (sunna#162): her N, never above the ceiling in force, her
+  # Her places (sunna#265): her N, never above the ceiling in force, her
   # household's M or the platform's default (sunna#179).
   defp places(resident_id, %{parallel: n}) when is_integer(n), do: min(n, ceiling(resident_id))
   defp places(resident_id, _state), do: min(1, ceiling(resident_id))
@@ -773,13 +775,38 @@ defmodule Oneiroi.Sunna.WorkLoop do
     end)
   end
 
+  # Read as her claim would read it (sunna#265): a ready session of hers is
+  # what her line claims first, so it gives way only to sessions ready
+  # before it; with none, every owed place counts.
   defp household_full?(resident_id) do
     h = home(resident_id)
 
     case QueueState.work_runs(h) do
-      m when is_integer(m) -> household_live(h) >= m
-      nil -> false
+      m when is_integer(m) ->
+        household_live(h) + owed(h, resident_id, Sessions.first_ready(h, resident_id)) >= m
+
+      nil ->
+        false
     end
+  end
+
+  # The household's free places owed to ready sessions of other
+  # residents, each while her line could claim it (sunna#265): none for a
+  # session's own claim, none with M unset.
+  defp owed(nil, _resident_id, _card), do: 0
+
+  defp owed(h, resident_id, card),
+    do: Sessions.owed(h, resident_id, card, &place_free?/1)
+
+  # Whether her line would claim now: a place free under her own N, the
+  # house queue running, no stop, no care first and outside her quiet
+  # hours.
+  defp place_free?(resident_id) do
+    state = Scope.resident(resident_id, fn -> Store.work_line() end)
+
+    length(live_runs(resident_id)) < places(resident_id, state) and not stopped?(state) and
+      house_running?(resident_id) and not care_first?(resident_id) and
+      is_nil(quiet_words(resident_id))
   end
 
   # A row kept under the rest's earlier words reads as stopped too
@@ -927,7 +954,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
       %{id: h} ->
         # Active too: one taken for her line before this (a refusal then
         # handed it to her run) is the platform's again, unless her line
-        # is running it now. What is open, in the one order (sunna#103,
+        # is running it now. What is open, in the one order (sunna#264,
         # #143): the backlog decides what moves, a mechanical step as
         # much as any (the witness, 2026-11-25: "I don't want to promote
         # regardless of batch").
@@ -1164,7 +1191,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
           end)
 
         # Hers, and her Claude Code's waiting on her handoff (sunna#117),
-        # in the one order (sunna#143): open entries only, a step of hers
+        # in the one order (sunna#265): open entries only, a step of hers
         # already active in a closed one after them (the queue drains), a
         # step of a task waiting on another never offered (sunna#144).
         cards =
@@ -1184,6 +1211,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
           |> Enum.reject(&(&1.type in @not_run or settling?(&1)))
           |> Enum.filter(&(of_task?(&1, only) and line_runs?(resident_id, &1)))
           |> Enum.reject(&(live_task?(live, h, &1.task) or MapSet.member?(passed, &1.act)))
+          |> sessions_switched(resident_id)
           |> QueueReads.queue_order()
 
         {spent, left} =
@@ -1204,7 +1232,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
 
   # What holds her ready steps back (sunna#94, task #181): of hers and
   # her coder's steps ready in their tasks' open layers and offered to
-  # her line, those only held back, in the one order (sunna#143): a run
+  # her line, those only held back, in the one order (sunna#265): a run
   # of hers going on its task (#163), then a closed backlog entry (#143),
   # then a task's wait (#144) or a coder class's slot (#215). The first,
   # and how many more; nil when none is.
@@ -1219,6 +1247,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
           })
           |> Enum.reject(&(&1.type in @not_run or settling?(&1)))
           |> Enum.filter(&(of_task?(&1, only) and line_runs?(resident_id, &1)))
+          |> sessions_switched(resident_id)
           |> QueueReads.queue_order()
 
         running = for c <- order.scheduled, live_task?(live, h, c.task), do: {:live_run, c.act}
@@ -1239,14 +1268,34 @@ defmodule Oneiroi.Sunna.WorkLoop do
     end
   end
 
-  # Her coder's handoffs before her own steps (sunna#143, amended
+  # Her coder's handoffs before her own steps (sunna#265, amended
   # 2026-12-15): a handoff is one short turn that starts work on another
   # worker, so it never waits behind her own runs; each part keeps the
   # one order within it.
+  # A ready delegated session of hers comes before both (sunna#265).
   defp handoffs_first(cards, resident_id) do
-    {handoffs, hers} = Enum.split_with(cards, &handoff?(resident_id, &1))
-    handoffs ++ hers
+    {sessions, rest} =
+      Enum.split_with(cards, &(Map.get(&1, :session) == true and &1.view == "ready"))
+
+    {handoffs, hers} = Enum.split_with(rest, &handoff?(resident_id, &1))
+    sessions ++ handoffs ++ hers
   end
+
+  # While her agreement has delegated sessions off, no session step of
+  # hers is claimed (agathos-daimon#75, sunna#267).
+  defp sessions_switched(cards, resident_id) do
+    if Enum.any?(cards, &(Map.get(&1, :session) == true)) and not Sessions.on?(resident_id),
+      do: Enum.reject(cards, &(Map.get(&1, :session) == true)),
+      else: cards
+  end
+
+  @doc """
+  A delegated session's live run ended by the platform (sunna#267): at
+  the switch moving off, after its step was blocked; no stop, no actor,
+  her line not rested and her other runs not paused.
+  """
+  def end_session_run(resident_id, run_id, act),
+    do: activity_close(resident_id, run_id, act, {:ok, :recorded})
 
   # Every task's, or the one task's a post wakes her on (sunna#189).
   defp of_task?(_card, nil), do: true
@@ -1299,7 +1348,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   defp run_label(card),
     do: "##{card.task} #{card.task_title} · #{card.name || card.type}"
 
-  # A run's claim (sunna#162, #163): her ready activity taken, the
+  # A run's claim (sunna#265, #163): her ready activity taken, the
   # conversation it runs in found or opened, then one claim on her stream
   # naming its run id and that conversation's key. A house task runs in
   # her one session for it (sunna#188), each run a fresh run id; a
@@ -1336,7 +1385,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   end
 
   # The claim, with her household's live runs counted under its lock when
-  # its witness set its M (sunna#162, #179, D3): a transaction-scoped advisory lock
+  # its witness set its M (sunna#265, #179, D3): a transaction-scoped advisory lock
   # on the household, so two residents' claims for its last place take
   # turns, and the second counts the first's run, which the strong
   # projection has written before the first's dispatch returns. With M
@@ -1363,10 +1412,12 @@ defmodule Oneiroi.Sunna.WorkLoop do
         Scope.platform(fn ->
           :ok = Store.lock_household(h)
 
+          # The places owed to ready sessions count as taken for any
+          # other claim (sunna#265), read under the same lock.
           WorkRouter.dispatch_sited(%{
             command
             | household_max: m,
-              household_live: household_live(h)
+              household_live: household_live(h) + owed(h, resident_id, card)
           })
         end)
 
@@ -1485,6 +1536,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
          true <- still_hers?(resident_id, h, task, act) || :moved,
          {:ok, left} <- allowance(resident_id),
          true <- n <= Config.fetch!(:sunna, :work_turns),
+         :ok <- session_turn({h, task, act}, run_id, n),
          _ <- turned(resident_id, run_id, n),
          _ <- Wakes.run(resident_id, "work", [%{kind: "activity", act: act, task: task, turn: n}]),
          {note, recall} = activity_note(resident_id, {run_id, key}, {h, task, act}, n, left),
@@ -1517,9 +1569,28 @@ defmodule Oneiroi.Sunna.WorkLoop do
       {:error, _} = failed ->
         activity_close(resident_id, run_id, act, failed)
 
+      :out_of_turns ->
+        out_of_turns(resident_id, run_id, {h, task, act})
+
       _spent ->
         worker().enqueue_activity_wrap(resident_id, run_id, h, task, act)
     end
+  end
+
+  # A delegated session's turn counted against its total ceiling, its
+  # closing turn included (sunna#267); any other step's turn is no count.
+  defp session_turn({h, task, act}, run_id, n) do
+    case Sessions.count_turn(h, task, act, run_id, n) do
+      :not_session -> :ok
+      other -> other
+    end
+  end
+
+  # At the ceiling the platform blocks the step, out of turns, and ends
+  # the run with no further turn (sunna#267).
+  defp out_of_turns(resident_id, run_id, {h, task, act}) do
+    _ = Sessions.block_out_of_turns(h, task, act)
+    activity_close(resident_id, run_id, act, {:ok, :recorded})
   end
 
   # A run's turn begun, by its run id (sunna#163, brain#119).
@@ -1698,41 +1769,48 @@ defmodule Oneiroi.Sunna.WorkLoop do
   defp wrap(resident_id, {run_id, key}, {h, task, act}) do
     case hold_wait(resident_id, run_id, act) do
       nil ->
-        _ = turned(resident_id, run_id, "wrap")
-        _ = Wakes.run(resident_id, "work", [%{kind: "activity_wrap", act: act, task: task}])
-        facts = WorkGap.wrap(resident_id, run_id, act)
-        # Hers alone to end (sunna#225): a run rests its step only when
-        # its last turn ended as she ended it, never cut by its rounds,
-        # the turn cap or the platform's wait.
-        hers? = facts.cause == "other"
-        open = if hers?, do: open_questions(resident_id, h, task, act), else: []
-
-        result =
-          case wake(
-                 resident_id,
-                 key,
-                 Prompt.render!("queue_work_wrap", %{
-                   act: act,
-                   task: task,
-                   gap: WorkGap.gap_words(facts.gaps),
-                   asking: QueueGuidance.asking(task, act),
-                   waiting: WaitingAnswers.paragraph(resident_id, key),
-                   resting: resting_words(act, open)
-                 }),
-                 :planning,
-                 QueueReads.activity_surface_additions(h, act),
-                 %{task: task, act: act, space: space(resident_id, h)},
-                 activity_recall(h, task, act)
-               ) do
-            {:error, %{kind: :brain_wake_outlasted}} -> {:ok, :outlasted}
-            other -> other
-          end
-
-        activity_close(resident_id, run_id, act, result, hers? and not waits?(result))
+        case session_turn({h, task, act}, run_id, "wrap") do
+          :out_of_turns -> out_of_turns(resident_id, run_id, {h, task, act})
+          _counted -> wrap_turn(resident_id, {run_id, key}, {h, task, act})
+        end
 
       wait ->
         {:snooze, wait}
     end
+  end
+
+  defp wrap_turn(resident_id, {run_id, key}, {h, task, act}) do
+    _ = turned(resident_id, run_id, "wrap")
+    _ = Wakes.run(resident_id, "work", [%{kind: "activity_wrap", act: act, task: task}])
+    facts = WorkGap.wrap(resident_id, run_id, act)
+    # Hers alone to end (sunna#225): a run rests its step only when
+    # its last turn ended as she ended it, never cut by its rounds,
+    # the turn cap or the platform's wait.
+    hers? = facts.cause == "other"
+    open = if hers?, do: open_questions(resident_id, h, task, act), else: []
+
+    result =
+      case wake(
+             resident_id,
+             key,
+             Prompt.render!("queue_work_wrap", %{
+               act: act,
+               task: task,
+               gap: WorkGap.gap_words(facts.gaps),
+               asking: QueueGuidance.asking(task, act),
+               waiting: WaitingAnswers.paragraph(resident_id, key),
+               resting: resting_words(act, open)
+             }),
+             :planning,
+             QueueReads.activity_surface_additions(h, act),
+             %{task: task, act: act, space: space(resident_id, h)},
+             activity_recall(h, task, act)
+           ) do
+        {:error, %{kind: :brain_wake_outlasted}} -> {:ok, :outlasted}
+        other -> other
+      end
+
+    activity_close(resident_id, run_id, act, result, hers? and not waits?(result))
   end
 
   # The step's own open questions as the wrap begins (sunna#225): a
@@ -2006,9 +2084,10 @@ defmodule Oneiroi.Sunna.WorkLoop do
     end
   end
 
-  defp cut_words(key, since, at),
+  @doc false
+  def cut_words(key, since, at),
     do:
-      "\n\n**Your last run of this activity was cut off.** It ran from #{stamp(since)} until the platform ended it at #{stamp(at)} (a restart or a crash took its turn; nothing you did). What it did is in its conversation, `#{key}`: read it with transcript_read before redoing anything, and carry on from where it got to."
+      "\n\n**Your last run of this activity was cut off.** It ran from #{stamp(since)} until the platform ended it at #{stamp(at)} (a restart or a crash took its turn; nothing you did). What it did is in its conversation, `#{key}`: read it with transcript (action: \"read\") before redoing anything, and carry on from where it got to."
 
   defp instant(text) when is_binary(text) do
     case DateTime.from_iso8601(text) do

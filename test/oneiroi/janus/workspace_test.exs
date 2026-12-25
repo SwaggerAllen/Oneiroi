@@ -156,7 +156,7 @@ defmodule Oneiroi.Janus.WorkspaceTest do
       assert note =~ "This turn is for your answer"
       assert note =~ "What judging asks" and note =~ "blind"
       assert note =~ "Her packet is sealed from you"
-      assert note =~ "succession (action: workspace, operation: overview)"
+      assert note =~ ~s|succession (action: "workspace", operation: "overview"|
 
       # The later joiner's entry: the briefing and the overview, never a
       # replay of what happened.
@@ -164,7 +164,7 @@ defmodule Oneiroi.Janus.WorkspaceTest do
 
       # The briefing is the wake's note alone (janus#84: its stage the
       # steps' one reading, no reader of its own).
-      assert note =~ "succession (action: status) (resident: \"Lily\")"
+      assert note =~ ~s|succession (action: "status", resident: "Lily")|
     end
   end
 

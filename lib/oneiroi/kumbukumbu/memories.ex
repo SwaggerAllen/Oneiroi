@@ -545,15 +545,21 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   def memory_query(resident_id, text, %Actor{} = actor, opts \\ []) do
     if Keyword.get(opts, :refresh, true), do: _ = Madeleine.refresh(resident_id, actor)
 
-    query = if opts[:paragraphs], do: &Madeleine.opening/5, else: &Madeleine.query/5
+    purpose = Keyword.get(opts, :purpose, :embeddings)
+    ledger = Keyword.get(opts, :ledger) || resident_id
 
-    query.(
-      resident_id,
-      text,
-      actor,
-      Keyword.get(opts, :purpose, :embeddings),
-      Keyword.get(opts, :ledger) || resident_id
-    )
+    if opts[:paragraphs] do
+      Madeleine.opening(resident_id, text, actor, purpose, ledger)
+    else
+      Madeleine.query(
+        resident_id,
+        text,
+        actor,
+        purpose,
+        ledger,
+        Keyword.get(opts, :additional, false)
+      )
+    end
   end
 
   @doc "The madeleine for a vector already embedded, within the current domain of `session_key`, past what the index returned."
@@ -1891,6 +1897,28 @@ defmodule Oneiroi.Kumbukumbu.Memories do
 
     Enum.uniq(["house", "Free time", "Oneiroi chat" | titles])
   end
+
+  @doc """
+  Whether a letter's `to` resolves to a conversation of her coder's: an
+  adapter's conversation in a coder runtime (`Claude Code · <folder>`,
+  `Codex`), by the title a letter addresses it by (#44). Its spelling
+  alone never decides: the conversation it names does.
+  """
+  def coder_conversation?(resident_id, to) when is_binary(to) do
+    name = String.trim(to)
+
+    Scope.resident(resident_id, fn -> Store.sessions() end)
+    |> Enum.any?(&(coder_session?(&1) and Conversation.title(&1) == name))
+  end
+
+  def coder_conversation?(_resident_id, _to), do: false
+
+  defp coder_session?(%{kind: "adapter"} = s),
+    do:
+      Map.get(s, :runtime) in AgathosDaimon.coder_runtimes() or
+        AgathosDaimon.adapter_runtime(Map.get(s, :adapter)) != nil
+
+  defp coder_session?(_session), do: false
 
   @doc "Every house letter, oldest first, each with the conversations that read it."
   def letters(resident_id),

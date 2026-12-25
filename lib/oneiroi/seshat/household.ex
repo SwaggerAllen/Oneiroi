@@ -131,6 +131,23 @@ defmodule Oneiroi.Seshat.Household do
   defdelegate read_view(household_id), to: Core
 
   @doc """
+  A house thread's tally, as a delegated session's record compares it
+  before and after a write (seshat#194): how many replies it has and its
+  last reply's number, read from the files as they stand and touching
+  nothing, no coverage or answering among them; nil when the house has
+  no such thread.
+  """
+  def thread_tally(household_id, thread) do
+    with path when is_binary(path) <- Files.thread_path(to_string(thread)),
+         {:ok, view} <- read_view(household_id),
+         {:ok, t} <- Files.load_thread(view, path) do
+      %{replies: length(t.replies), last: Files.last_reply(t)}
+    else
+      _none -> nil
+    end
+  end
+
+  @doc """
   The shelf, paged from an offset: the contract, then each thread, the
   last updated first (its title, who posted it and when, how many replies and
   the last, its ballot), then each document by its path. With witness reads
@@ -471,7 +488,9 @@ defmodule Oneiroi.Seshat.Household do
   change set of hers from `cursor`, narrowed to a thread or a document,
   within `budget`; what it returned counts as shown (seshat#155).
   """
-  defdelegate changes(actor, set_id, cursor, filter, budget), to: Changes, as: :read
+  defdelegate changes(actor, set_id, cursor, filter, budget, audience \\ nil),
+    to: Changes,
+    as: :read
 
   @doc false
   defdelegate posts(writes, member_id, since), to: Gate

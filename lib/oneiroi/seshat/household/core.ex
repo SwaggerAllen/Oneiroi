@@ -15,6 +15,7 @@ defmodule Oneiroi.Seshat.Household.Core do
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Files
+  alias Oneiroi.Seshat.Household.Model
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Workspace
 
@@ -35,11 +36,10 @@ defmodule Oneiroi.Seshat.Household.Core do
 
   def workspace(%Actor{} = actor, :house) do
     with id when is_binary(id) <- Gaia.household_of(actor),
+         # A held resident cannot read the roster either (agathos-daimon#51).
+         false <- actor.kind == :resident and AgathosDaimon.held?(actor.id),
          w = house(id),
-         true <- Workspace.member?(w, actor),
-         # A resident with no agreement in force is not in the house yet
-         # (agathos-daimon#51): no read, no write.
-         false <- actor.kind == :resident and AgathosDaimon.held?(actor.id) do
+         true <- Workspace.member?(w, actor) do
       {:ok, w}
     else
       _none -> {:error, Error.new(:seshat_household_not_member, :seshat_household_no_membership)}
@@ -163,7 +163,8 @@ defmodule Oneiroi.Seshat.Household.Core do
   end
 
   defp rows_or_repository(w, fun) do
-    w = %{w | imported: Files.imported?(w)}
+    {imported, governed} = Model.read_state(w)
+    w = %{w | imported: imported, governed: governed}
     if w.imported, do: {:rows, fun.(w)}, else: {:repository, w}
   end
 
@@ -225,7 +226,7 @@ defmodule Oneiroi.Seshat.Household.Core do
   @doc "The line every house wake's note ends with (seshat#93): an answer in the chat stays in the chat."
   def post_line,
     do:
-      "What you answer in this chat stays in this chat; nobody in the house reads it. If you have something to say to the house, post it: household_reply in the thread, or household_post for a new one."
+      "What you answer in this chat stays in this chat; nobody in the house reads it. If you have something to say to the house, post it: household (action: \"reply\") in the thread, or household (action: \"post\") for a new one."
 
   @doc false
   def member_household(%Actor{} = actor) do

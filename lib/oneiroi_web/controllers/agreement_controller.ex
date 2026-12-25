@@ -343,6 +343,12 @@ defmodule OneiroiWeb.AgreementController do
   # wakes it (the witness, 2026-11-16: version 2 sat ten days with nothing
   # saying it waited). A letter that cannot be sent leaves the proposal
   # standing; her agreement section says it waits either way.
+  @doc false
+  def proposed_words(version),
+    do:
+      "Your witness proposed version #{version} of your agreement. It waits on your answer: " <>
+        "read it in your agreement section, then answer with contract (action: \"agree\") or contract (action: \"decline\"), with a note."
+
   defp tell(conn, id, version) do
     account = conn.assigns.principal.account_id
 
@@ -350,8 +356,7 @@ defmodule OneiroiWeb.AgreementController do
       Oneiroi.Kumbukumbu.letter_to_session(
         id,
         key,
-        "Your witness proposed version #{version} of your agreement. It waits on your answer: " <>
-          "read it in your agreement section, then answer with contract_agree or contract_decline, with a note.",
+        proposed_words(version),
         Oneiroi.Actor.platform()
       )
     end

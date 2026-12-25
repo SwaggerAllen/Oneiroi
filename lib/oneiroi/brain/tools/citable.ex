@@ -79,7 +79,8 @@ defmodule Oneiroi.Brain.Tools.Citable do
       citable: ~w(content),
       source: ~w(from),
       name: ~w(kept path),
-      choice: ~w(mode)
+      note: ~w(reason),
+      choice: ~w(mode classification)
     ],
     {"household", "end_turn"} => [],
     {"household", "mute"} => [name: ~w(thread)],
@@ -88,6 +89,7 @@ defmodule Oneiroi.Brain.Tools.Citable do
     {"household", "post"} => [
       citable: ~w(content),
       name: ~w(doc kept kind path resident),
+      note: ~w(reason),
       source: ~w(from),
       choice: ~w(mode space),
       statement: ~w(title)
@@ -95,7 +97,7 @@ defmodule Oneiroi.Brain.Tools.Citable do
     {"household", "profile"} => [note: ~w(note), choice: ~w(profile)],
     {"household", "promote"} => [
       name: ~w(act commit path resident),
-      note: ~w(note),
+      note: ~w(note reason),
       choice: ~w(space terms)
     ],
     {"household", "react"} => [name: ~w(glyph post thread), choice: ~w(space)],
@@ -103,6 +105,7 @@ defmodule Oneiroi.Brain.Tools.Citable do
     {"household", "reply"} => [
       composition: ~w(content),
       name: ~w(kept resident thread to),
+      note: ~w(reason),
       choice: ~w(space vote)
     ],
     {"household", "sign"} => [],
@@ -241,6 +244,7 @@ defmodule Oneiroi.Brain.Tools.Citable do
       decision: ~w(title)
     ],
     {"research", "ask"} => [question: ~w(question)],
+    {"session", "fire"} => [decision: ~w(outcome prompt)],
     {"rounds", "extend"} => [note: ~w(note)],
     {"scene", "write"} => [
       name: ~w(day from_time from_turn to_time to_turn),

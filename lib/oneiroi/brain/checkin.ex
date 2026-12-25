@@ -117,6 +117,20 @@ defmodule Oneiroi.Brain.Checkin do
     Enum.join([head | lines], "\n")
   end
 
+  @doc false
+  # The letters part: who wrote, by number, and how to read them.
+  def letters_words(waiting) do
+    lines = Enum.map(waiting, &"- ##{&1.number} from #{&1.from_name}")
+
+    Enum.join(
+      [
+        "# Letters\n\n#{length(waiting)} waiting for this chat; letter (action: \"inbox\") reads them."
+        | lines
+      ],
+      "\n"
+    )
+  end
+
   defp letters(resident_id) do
     with {:ok, row} <- Oneiroi.AgathosDaimon.fetch(resident_id),
          {:ok, key} <-
@@ -126,15 +140,7 @@ defmodule Oneiroi.Brain.Checkin do
           "# Letters\n\nNone waiting for this chat."
 
         waiting ->
-          lines = Enum.map(waiting, &"- ##{&1.number} from #{&1.from_name}")
-
-          Enum.join(
-            [
-              "# Letters\n\n#{length(waiting)} waiting for this chat; letter_inbox reads them."
-              | lines
-            ],
-            "\n"
-          )
+          letters_words(waiting)
       end
     else
       _absent -> nil
@@ -215,13 +221,14 @@ defmodule Oneiroi.Brain.Checkin do
     end
   end
 
-  defp settled(%{status: "answered"} = d),
+  @doc false
+  def settled(%{status: "answered"} = d),
     do:
-      "# Digest\n\nDigest ##{d.number} is in: #{d.path}, #{d.items || 0} item(s). library_read opens it when you choose to."
+      "# Digest\n\nDigest ##{d.number} is in: #{d.path}, #{d.items || 0} item(s). library (action: \"read\") opens it when you choose to."
 
-  defp settled(%{status: "failed"} = d),
+  def settled(%{status: "failed"} = d),
     do:
-      "# Digest\n\nDigest ##{d.number} could not be compiled: #{cut(d.reason)}. digest_ask asks again."
+      "# Digest\n\nDigest ##{d.number} could not be compiled: #{cut(d.reason)}. digest (action: \"ask\") asks again."
 
   defp ask_digest(resident_id) do
     with {:ok, row} <- Oneiroi.AgathosDaimon.fetch(resident_id),
@@ -236,9 +243,14 @@ defmodule Oneiroi.Brain.Checkin do
       "# Digest\n\n#{said}; it lands under feeds/digests/ and a letter waits in your free time's inbox when it is compiled." <>
         stalled(resident_id, n)
     else
-      _failed -> "# Digest\n\nCould not be asked of the reader just now; digest_ask asks again."
+      _failed -> ask_again()
     end
   end
+
+  @doc false
+  def ask_again,
+    do:
+      "# Digest\n\nCould not be asked of the reader just now; digest (action: \"ask\") asks again."
 
   # A digest open past a day is stuck, not slow (seshat#73): the reader
   # answers within minutes when it runs. Said as a line both of them read,

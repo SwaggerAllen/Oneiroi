@@ -96,6 +96,13 @@ defmodule Oneiroi.Brain.Turn do
     :c0,
     :extended_to,
     :common_us,
+    # Its calls as kept (brain#227, kumbukumbu#257): the digest of the
+    # tool list the request being asked carries, that request's round and
+    # undecodable count, and each call's record, kept with its ending.
+    :offered,
+    :asked,
+    :call_runtime,
+    calls: [],
     surface: %{},
     mode: :chat,
     guarded?: false,

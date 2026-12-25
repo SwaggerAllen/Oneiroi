@@ -37,8 +37,8 @@ defmodule Oneiroi.Sunna.Events.Queue do
     # template it copied, held on its own record; nil on an older event,
     # whose version the projection read as it opened.
     use Oneiroi.Event,
-      version: 4,
-      added: [:source, :template_version, :checkin],
+      version: 5,
+      added: [:source, :template_version, :checkin, :session],
       fields: [
         :id,
         :number,
@@ -54,8 +54,35 @@ defmodule Oneiroi.Sunna.Events.Queue do
         :links,
         :source,
         :template_version,
-        :checkin
+        :checkin,
+        :session
       ]
+  end
+
+  # A delegated session's call as the tool boundary recorded it
+  # (brain#225, seshat#194): keyed by the call, its `entry` the outcome
+  # (`changed`, `noop`, `letter`, `refused`) with its tool and target.
+  defmodule SessionCallRecorded do
+    use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :key, :entry]
+  end
+
+  # A turn of a session's run counted against its ceiling (sunna#267).
+  defmodule SessionTurnCounted do
+    use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :key, :count]
+  end
+
+  # A session's terminal transition (sunna#268), written in the command
+  # that made it: its step done, failed or blocked, or its task closed
+  # with the step not already ended. `how` the transition, `note` the
+  # move's words.
+  defmodule SessionEnded do
+    use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :how, :note]
+  end
+
+  # The terminal letter written for one end (sunna#268): `ended` the
+  # end's event id, `letter` its number, `to` where it went.
+  defmodule SessionLettered do
+    use Oneiroi.Event, version: 1, fields: [:id, :task, :ended, :letter, :to]
   end
 
   defmodule ActivityTaken do
@@ -531,7 +558,7 @@ defmodule Oneiroi.Sunna.Events.Queue do
   end
 
   defmodule HouseholdRunsSet do
-    # The household's M (sunna#162, #179): the most work runs live at once
+    # The household's M (sunna#265, #179): the most work runs live at once
     # across its residents, set by a witness of the household, with a note,
     # and the ceiling on each resident's N while set; nil clears it, which
     # is no household limit beyond each resident's N.
@@ -634,7 +661,7 @@ defmodule Oneiroi.Sunna.Events.Queue do
     use Oneiroi.Event, version: 1, fields: [:id, :number, :name]
   end
 
-  # The backlog as a witness arranged it (sunna#103): its entries in
+  # The backlog as a witness arranged it (sunna#264): its entries in
   # priority order, each a batch (`batch`, its `tasks` in order) or a task
   # in no batch (`task`), and whether it is `open`.
   defmodule BatchSorted do

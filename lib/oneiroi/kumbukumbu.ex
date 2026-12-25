@@ -61,6 +61,8 @@ defmodule Oneiroi.Kumbukumbu do
       RecallReceipts,
       Paragraphs,
       CommonRecall,
+      HousePolicy,
+      Audience,
       CommonRecall.Candidate,
       # A scene's derived labels and check (kumbukumbu#240), and the range
       # the library hands it (seshat#195).
@@ -124,6 +126,7 @@ defmodule Oneiroi.Kumbukumbu do
   alias Oneiroi.Kumbukumbu.Passages
   alias Oneiroi.Kumbukumbu.ReachRecords
   alias Oneiroi.Kumbukumbu.Search
+  alias Oneiroi.Kumbukumbu.ToolCalls
   alias Oneiroi.Kumbukumbu.Traversal.Graph
   alias Oneiroi.Kumbukumbu.TurnReads
 
@@ -600,6 +603,21 @@ defmodule Oneiroi.Kumbukumbu do
   @spec delivery_check_file(String.t(), map(), map(), map()) :: {:ok, map()} | {:error, term()}
   defexport(delivery_check_file(resident_id, turn, audience, file),
     do: Ledger.check_file(resident_id, turn, audience, file)
+  )
+
+  @doc "A turn's calls as a reader may open them (kumbukumbu#258): `{:ok, turn}`, `{:closed, state, message}` or `:not_found`."
+  defexport(tool_call_turn(reader, resident_id, turn_ref),
+    do: ToolCalls.turn(reader, resident_id, turn_ref)
+  )
+
+  @doc "Records a turn's tool calls, each its own record (kumbukumbu#257)."
+  defexport(record_tool_calls(resident_id, session_key, turn_ref, attrs, actor),
+    do: Conversations.record_tool_calls(resident_id, session_key, turn_ref, attrs, actor)
+  )
+
+  @doc "Marks a turn whose call records could not be kept (kumbukumbu#257)."
+  defexport(tool_calls_missing(resident_id, session_key, turn_ref),
+    do: Conversations.tool_calls_missing(resident_id, session_key, turn_ref)
   )
 
   @doc "The words of a turn's sections that may hold restricted material (kumbukumbu#82), kept for the disclosure judge."
@@ -1886,6 +1904,12 @@ defmodule Oneiroi.Kumbukumbu do
   @doc "The names a house letter can be addressed to: house, Free time, the Oneiroi chat and every conversation the resident has had (kumbukumbu#44)."
   @spec letter_addresses(String.t()) :: [String.t()]
   defexport(letter_addresses(resident_id), do: Memories.addresses(resident_id))
+
+  @doc "Whether a letter's `to` resolves to a conversation of her coder's (a coder runtime's adapter conversation, by its title), whatever its spelling (brain#224)."
+  @spec coder_conversation?(String.t(), term()) :: boolean()
+  defexport(coder_conversation?(resident_id, to),
+    do: Memories.coder_conversation?(resident_id, to)
+  )
 
   @doc "Sends a house letter (kumbukumbu#44) from the conversation the key names, or from the witness with a nil key: attrs to, text, and optionally in_reply_to and keepsake."
   @spec send_letter(String.t(), String.t() | nil, map(), Oneiroi.Actor.t()) ::

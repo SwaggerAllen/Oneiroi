@@ -125,7 +125,7 @@ defmodule Oneiroi.Sunna.WorkDecisionTest do
     refute WorkRest.stopped?(nil)
   end
 
-  # sunna#162: her household's M full claims nothing, after the pause.
+  # sunna#265: her household's M full claims nothing, after the pause.
   test "a full household rests the check, after a paused house queue" do
     assert decide(household_full: 3) == {:rest, {:household_full, 3}}
     assert decide(household_full: 3, house_running?: false) == {:rest, :paused}

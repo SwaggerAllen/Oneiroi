@@ -97,7 +97,12 @@ defmodule Oneiroi.Brain.Plugins.Index do
             label: "near-miss",
             tokens: 0,
             reason: "Common recall: #{m.reason}",
-            cites: ["#{slug}:#{m.target}"],
+            cites: [
+              if(String.starts_with?(m.target, "house/"),
+                do: m.target,
+                else: "#{slug}:#{m.target}"
+              )
+            ],
             text: m.target
           }
 

@@ -158,6 +158,10 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
         owner: e.owner,
         index_doc: e.index,
         checkin: e.checkin,
+        # A delegated session's fire, frozen, and its record to come
+        # (sunna#264, seshat#194); its entry opened open by the fire.
+        session: session_row(e.session),
+        open: not is_nil(e.session),
         template: e.template,
         links: List.wrap(e.links),
         source_task: source(e, :task),
@@ -995,6 +999,39 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
     history(multi, e, nil, "noted", nil, nil, e.note)
   end)
 
+  # A delegated session's record (seshat#194): each call's entry, its
+  # turns counted, its ends and their letters, on the task's own row.
+  fold(%E.SessionCallRecorded{} = e, _metadata, fn multi ->
+    session(multi, e, fn s ->
+      entry =
+        e.entry
+        |> stringify_spec()
+        |> Map.merge(%{"key" => e.key, "at" => DateTime.to_iso8601(e.at)})
+
+      Map.update(s, "entries", [entry], &(&1 ++ [entry]))
+    end)
+  end)
+
+  fold(%E.SessionTurnCounted{} = e, _metadata, fn multi ->
+    session(multi, e, &Map.put(&1, "turns_spent", e.count))
+  end)
+
+  fold(%E.SessionEnded{} = e, metadata, fn multi ->
+    ended = %{
+      "event" => metadata.event_id,
+      "how" => e.how,
+      "note" => e.note,
+      "at" => DateTime.to_iso8601(e.at)
+    }
+
+    session(multi, e, &Map.update(&1, "ended", [ended], fn l -> l ++ [ended] end))
+  end)
+
+  fold(%E.SessionLettered{} = e, _metadata, fn multi ->
+    letter = %{"ended" => e.ended, "letter" => e.letter, "to" => e.to}
+    session(multi, e, &Map.update(&1, "letters", [letter], fn l -> l ++ [letter] end))
+  end)
+
   fold(%E.ApprovalLapsed{} = e, _metadata, fn multi ->
     note =
       "The artifact moved from #{e.approved_pin} to #{e.head} after approval: review it again."
@@ -1312,7 +1349,7 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
     )
   end)
 
-  # The arrangement (sunna#103): each entry's rank its place; a batch's
+  # The arrangement (sunna#264): each entry's rank its place; a batch's
   # tasks ranked within it; a task left out keeps where it was.
   fold(%E.BacklogArranged{} = e, _metadata, fn multi ->
     multi = if e.revision, do: state(multi, e.id, backlog_revision: e.revision), else: multi
@@ -1376,7 +1413,7 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
     state(multi, e.id, paused: false, paused_at: nil, note: e.note)
   end)
 
-  # The household's M (sunna#162, #179), read at every claim and every N
+  # The household's M (sunna#265, #179), read at every claim and every N
   # set of its residents.
   fold(%E.HouseholdRunsSet{} = e, _metadata, fn multi ->
     state(multi, e.id, work_runs: e.runs)
@@ -1930,6 +1967,29 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
 
   defp stringify_spec(spec), do: Map.new(spec, fn {k, v} -> {to_string(k), v} end)
 
+  # A session's row as it opens (sunna#264): the fire as frozen, its
+  # firing conversation's key never shown, and an empty record.
+  defp session_row(nil), do: nil
+
+  defp session_row(session),
+    do:
+      session
+      |> stringify_spec()
+      |> Map.merge(%{"entries" => [], "turns_spent" => 0, "ended" => [], "letters" => []})
+
+  # One change to a session's row, read and written in the fold.
+  defp session(multi, e, fun) do
+    Multi.run(multi, {:session, e.task}, fn repo, _ ->
+      case repo.get_by(S.Task, household_id: e.id, number: e.task) do
+        %S.Task{session: %{} = s} = row ->
+          repo.update(Ecto.Changeset.change(row, session: fun.(s)))
+
+        _none ->
+          {:ok, nil}
+      end
+    end)
+  end
+
   defp who(actor), do: "#{kind(actor)}:#{actor_id(actor)}"
 
   defp kind(%{kind: kind}), do: to_string(kind)
@@ -1981,6 +2041,6 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
   # Her coder in its one spelling (sunna#217): an event built from an
   # aggregate's state, or a snapshot taken before the rename, may still
   # carry claude-code:<id>; the row always says coder:<id>, so a read
-  # comparing assignees finds it (sunna#226's handoffs among them).
+  # comparing assignees finds it (sunna#265's handoffs among them).
   defp coder(assignee), do: CoderAlias.upcast(assignee)
 end

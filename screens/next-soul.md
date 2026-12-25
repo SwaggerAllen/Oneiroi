@@ -248,3 +248,7 @@ Witness views follow ordinary metadata rights and exclude every
 resident-private target, count, path and delta under brain#222. Existing
 learning presentation work owns its UI. This transfer supplies its data
 and authorization contract.
+
+The Use tab lists house records beside her own, under their house
+citations at unit and revision grain (kumbukumbu#235). A read alone
+never counts as use. A withheld target reveals no title or excerpt.

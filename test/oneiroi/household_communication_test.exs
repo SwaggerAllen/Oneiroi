@@ -75,7 +75,12 @@ defmodule Oneiroi.HouseholdCommunicationTest do
   end
 
   defp turn(r),
-    do: %{resident_id: r.id, session_key: r.chat, turn_ref: "t-#{r.slug}", resident: r.actor}
+    do: %{
+      resident_id: r.id,
+      session_key: r.chat,
+      turn_ref: Map.get(r, :turn_ref, "t-#{r.slug}"),
+      resident: r.actor
+    }
 
   defp run(name, args, r), do: Tools.run(name, Jason.encode!(args), turn(r))
 
@@ -313,7 +318,18 @@ defmodule Oneiroi.HouseholdCommunicationTest do
     assert {:error, %Gaia.Error{kind: :gaia_not_a_member}} =
              Seshat.household_watch(andrew, thread, 24)
 
+    # The thread can go back to its house, but the same context cannot
+    # carry its unclassified words into a private letter (kumbukumbu#234).
+    person = Kumbukumbu.audience("person", "resident:#{iris.id}")
+
+    assert {:error, %{kind: :kumbukumbu_withheld_by_policy}} =
+             Kumbukumbu.delivery_check(lily.id, lily.chat, turn(lily).turn_ref, person)
+
     # ---- mail: the house letters, between each resident and the witness ----
+    # This later conversation has its own turn ledger.
+    lily = Map.put(lily, :turn_ref, Ecto.UUID.generate())
+    iris = Map.put(iris, :turn_ref, Ecto.UUID.generate())
+
     {:ok, %{number: to_lily}} =
       Kumbukumbu.send_letter(
         lily.id,

@@ -92,7 +92,7 @@ describe('who holds what at opening (sunna#150)', () => {
   });
 });
 
-// Her line on the house queue with two runs (sunna#162, #166, #169).
+// Her line on the house queue with two runs (sunna#265, #166, #169).
 function line(work: WorkLine, witness = true) {
   vi.spyOn(api, 'work').mockResolvedValue(work);
   render(
@@ -176,7 +176,7 @@ describe("her line's runs (sunna#169)", () => {
   });
 });
 
-// The household's M on the house's Work screen (sunna#162, #179).
+// The household's M on the house's Work screen (sunna#265, #179).
 function houseRuns(q: QueueOverview, witness = true) {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>

@@ -213,7 +213,7 @@ defmodule Oneiroi.Sunna.EndedRunLettersTest do
     assert said =~ "Not done"
     assert said =~ "“Work · #27” (task #27, activity 27.1) has ended"
     assert said =~ "no letter was sent"
-    assert said =~ "queue_task_note" and said =~ "queue_question"
+    assert said =~ ~s|queue (action: "task_note")| and said =~ ~s|queue (action: "question")|
     assert said =~ "once a run of the task is live"
     refute said =~ "Sent letter"
 
@@ -423,7 +423,10 @@ defmodule Oneiroi.Sunna.EndedRunLettersTest do
              "Your answer to letter ##{n} could not be sent as its reply: the work run it is addressed to has ended"
 
     assert head(back.text) =~ "no letter was sent (kumbukumbu#145). " <> remedy_sentence()
-    assert head(back.text) =~ "queue_task_note" and head(back.text) =~ "queue_question"
+
+    assert head(back.text) =~ ~s|queue (action: "task_note")| and
+             head(back.text) =~ ~s|queue (action: "question")|
+
     assert head(back.text) =~ "once a run of the task is live"
     refute head(back.text) =~ "in_reply_to"
     assert back.text =~ "What you said, kept here so it is not lost:\n\n" <> @answer
@@ -471,7 +474,7 @@ defmodule Oneiroi.Sunna.EndedRunLettersTest do
     assert said =~ rest
     assert head(back.text) =~ rest
 
-    for tool <- ["queue_task_note", "queue_question"] do
+    for tool <- [~s|queue (action: "task_note")|, ~s|queue (action: "question")|] do
       assert remedy() =~ tool
       assert said =~ tool and head(back.text) =~ tool
     end
@@ -496,7 +499,7 @@ defmodule Oneiroi.Sunna.EndedRunLettersTest do
 
     # Its head is the one every other kind keeps, word for word (sunna#185).
     assert head(back.text) =~ "letter (action: send) with in_reply_to: #{n} sends it yourself."
-    refute back.text =~ "queue_task_note"
+    refute back.text =~ ~s|queue (action: "task_note")|
 
     # It wakes her chat, as a refused reply always has.
     Fake.clear(for: ctx.id)

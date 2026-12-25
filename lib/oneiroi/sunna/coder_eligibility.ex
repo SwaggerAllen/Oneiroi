@@ -4,7 +4,7 @@ defmodule Oneiroi.Sunna.CoderEligibility do
   asks her line's check at once (sunna#117, task #181). Eligibility is
   never a row's view: a step already ready is still withheld by its
   class's slot (sunna#215), its task's wait (sunna#144), its backlog
-  entry's being closed (sunna#143) and a live run of hers on its task
+  entry's being closed (sunna#265) and a live run of hers on its task
   (sunna#163), so the trigger is the move and the check's own read is
   the fresh one; it decides as it always does, and a move that made
   nothing eligible costs one check that rests in sunna#94's words.
@@ -13,7 +13,7 @@ defmodule Oneiroi.Sunna.CoderEligibility do
   step done, a reopen, a task's wait released, steps returned, a task's
   layers edited or a step moved between them, a step assigned, blocked,
   failed or cancelled, and a task reset or closed. A backlog entry
-  opened (sunna#103) is asked where it is arranged, of every resident of
+  opened (sunna#264) is asked where it is arranged, of every resident of
   the house at once (`Oneiroi.Sunna.Queues.arrange/3`), the backlog's
   one move.
   For a move on a task, every resident whose coder holds a step on that

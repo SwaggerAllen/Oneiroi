@@ -9,6 +9,7 @@ defmodule Oneiroi.Brain.Turn.Loop do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.SafeWord
   alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.Turn.CallRecords
   alias Oneiroi.Brain.Turn.Live
   alias Oneiroi.Brain.Turn.Presentations
   alias Oneiroi.Brain.Uses
@@ -89,6 +90,7 @@ defmodule Oneiroi.Brain.Turn.Loop do
         # Read after the round's tools ran: a rounds_extend in it moves
         # the bound the notice counts against (brain#99).
         results = counted(results, round + 1, rounds(turn))
+        turn = CallRecords.counted(turn, results)
 
         assistant = %{
           role: :assistant,
@@ -288,7 +290,7 @@ defmodule Oneiroi.Brain.Turn.Loop do
 
         case stream(turn, request) do
           {:error, %{kind: kind}} = stop when kind in @before_provider -> {stop, turn}
-          response -> {response, recorded}
+          response -> {response, CallRecords.asked(recorded, round, response)}
         end
 
       by ->
@@ -354,7 +356,8 @@ defmodule Oneiroi.Brain.Turn.Loop do
         actor: turn.resident
       }
 
-      {results ++ [result], traced(%{turn | tools: turn.tools ++ [record]}, call, output)}
+      turn = CallRecords.ran(%{turn | tools: turn.tools ++ [record]}, call, output)
+      {results ++ [result], traced(turn, call, output)}
     end)
   end
 
@@ -387,8 +390,20 @@ defmodule Oneiroi.Brain.Turn.Loop do
 
   defp use_tool(turn, call) do
     Live.status(turn, "tool", %{name: call.name})
-    Tools.execute(call.name, call.arguments, turn, uses: :collect, run_action: &extend_rounds/2)
+
+    Tools.execute(call.name, call.arguments, turn,
+      uses: :collect,
+      run_action: &extend_rounds/2,
+      call_id: call_id(turn, call)
+    )
   end
+
+  # The call's own identity (brain#225): its round and the model's id for
+  # it, the same when the round's calls run again, apart for every call.
+  defp call_id(turn, %{id: id}) when is_binary(id) and id != "",
+    do: "r#{Map.get(turn, :tool_round, 0)}:#{id}"
+
+  defp call_id(_turn, _call), do: nil
 
   # Her own turn's rounds (brain#99; Lily's design/adaptive-rounds.md,
   # the witness's word 2026-11-14): once a turn, any time in it, `to` the

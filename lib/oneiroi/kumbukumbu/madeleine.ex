@@ -106,7 +106,14 @@ defmodule Oneiroi.Kumbukumbu.Madeleine do
   @spec query(String.t(), String.t(), Actor.t(), atom()) :: [float()] | nil
   # `ledger`: whose ledger the embedding bills, the resident's own unless
   # a trial says (a succession's runs on her fork bill to her, janus#13).
-  def query(resident_id, text, %Actor{} = actor, purpose \\ :embeddings, ledger \\ nil)
+  def query(
+        resident_id,
+        text,
+        %Actor{} = actor,
+        purpose \\ :embeddings,
+        ledger \\ nil,
+        additional \\ false
+      )
       when is_binary(text) do
     model = Config.fetch!(:kumbukumbu, :embedding_model)
 
@@ -114,9 +121,8 @@ defmodule Oneiroi.Kumbukumbu.Madeleine do
       String.trim(text) == "" ->
         nil
 
-      not Scope.resident(resident_id, fn ->
-        Store.any_vector?("bookmark")
-      end) ->
+      not Scope.resident(resident_id, fn -> Store.any_vector?("bookmark") end) and
+          not additional?(additional) ->
         nil
 
       true ->
@@ -126,6 +132,11 @@ defmodule Oneiroi.Kumbukumbu.Madeleine do
         end
     end
   end
+
+  # Only check house eligibility if the bookmarks did not already
+  # establish the need for the turn's single query vector.
+  defp additional?(check) when is_function(check, 0), do: check.()
+  defp additional?(enabled), do: enabled
 
   @doc """
   The madeleine for a vector already embedded (`query/4`), within the

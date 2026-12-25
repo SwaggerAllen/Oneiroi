@@ -10,6 +10,23 @@ defmodule Oneiroi.Sunna.Errors do
   @spec all() :: [tuple()]
   def all do
     [
+      # Delegated sessions (sunna#264 to #268, agathos-daimon#75).
+      {:sunna_session_switched_off,
+       "delegated sessions are switched off in her agreement with her witness (agathos-daimon#75)",
+       remedy: "a version both agree that turns delegated sessions on brings them back"},
+      {:sunna_session_reserved,
+       "a task opens in the sessions project, or from the delegated-session template, only by a delegated session's fire (sunna#264)",
+       remedy:
+         "fire a session with session (action: \"fire\"), or open the task in another project"},
+      {:sunna_session_refused,
+       "a delegated session's fire, or a move on one, was refused by the check it names (sunna#264, #267)",
+       remedy: "change what the refusal names and try again"},
+      {:sunna_session_end_not_yet,
+       "a session's end is not on its task's row yet, so its terminal letter waits (sunna#268)",
+       remedy:
+         "nothing to do: the letter is tried again once the queue's projection writes the end"},
+      {:sunna_session_out_of_turns, "the session reached its total turn ceiling (sunna#267)",
+       remedy: "nothing to do: the platform blocks the step, out of turns; a reopen runs it again"},
       # Her coder (sunna#217 to #219).
       {:sunna_handoff_coder_detached,
        "her primary coder is not attached, so no conversation of it can take the step (sunna#217)",
@@ -52,7 +69,8 @@ defmodule Oneiroi.Sunna.Errors do
        remedy: "name her coder as coder:<her id>"},
       {:sunna_letter_reply_failed,
        "a letter wake's answer could not be sent as the thread's reply (kumbukumbu#77): the housemate it answers is gone",
-       remedy: "the answer comes back to her chat with her words; letter_send sends it herself"},
+       remedy:
+         "the answer comes back to her chat with her words; letter (action: \"send\") sends it herself"},
       {:sunna_wake_invalid,
        "a wake's manifest names its wake, its channel (turn, mention, checkin, letter, free_time, digest, night_pass, work or question) and what it carried (sunna#71)",
        remedy: "give the wake id, a channel from the list, and its causes as a list"},
@@ -239,7 +257,7 @@ defmodule Oneiroi.Sunna.Errors do
       {:sunna_queue_promote_by_promotion,
        "a promotion to the house is finished by promoting (Scarlett's second guard): the library checks its audience then, whatever the review approved",
        remedy:
-         "promote it with household_promote naming the task and activity; the activity finishes when the copy is made"},
+         "promote it with household (action: \"promote\") naming the task and activity; the activity finishes when the copy is made"},
       {:sunna_queue_archived, "the task is archived already", remedy: "nothing to do"},
       {:sunna_queue_artifact_required,
        "an activity that acts on a document (a promote-to-house, a gated send, publish, spend or merge) names the document it acts on",
@@ -247,10 +265,10 @@ defmodule Oneiroi.Sunna.Errors do
       {:sunna_queue_promote_unresolved,
        "a promote-to-house names the document it shares by a word, and no document attached to its task answers to that word",
        remedy:
-         "attach the document to the task with that word as its role (queue_task_document), or give the activity the document's citation"},
+         "attach the document to the task with that word as its role (queue (action: \"task_document\")), or give the activity the document's citation"},
       {:sunna_queue_not_attached, "that document is not attached to the task",
        remedy:
-         "detach a document by the citation the task's documents show (queue_task reads them)"},
+         "detach a document by the citation the task's documents show (queue (action: \"task\") reads them)"},
       {:sunna_queue_edit_refused,
        "an edit keeps what has started: every activity done, skipped, active, blocked or failed stays where it is, unchanged; the layers before the open one stay as they are; only pending activities are changed, moved or removed, and new ones go in the open layer or after it",
        remedy: "leave started work in place and change only what has not begun"},
@@ -272,7 +290,7 @@ defmodule Oneiroi.Sunna.Errors do
       {:sunna_queue_listen_not_house,
        "a step listens only in her household's queue (sunna#216): a succession workspace's queue has no listening",
        remedy:
-         "block it with a reason, or ask a question beside it (queue_question); in your house queue, listen there"},
+         "block it with a reason, or ask a question beside it (queue (action: \"question\")); in your house queue, listen there"},
       {:sunna_queue_listen_not_hers,
        "only the step's holder, a resident acting herself, sets it listening (sunna#216): never her Claude Code, a witness or the task's owner for her",
        remedy:
@@ -289,28 +307,31 @@ defmodule Oneiroi.Sunna.Errors do
        remedy: "name hours from 1 to 168, or none for the house's default"},
       {:sunna_queue_listen_no_request,
        "a listen names a question or source of yours by its number (sunna#216): there is none of that number",
-       remedy: "list yours with research_list, oracle_list or external_list and name one"},
+       remedy:
+         "list yours with research (action: \"list\"), oracle (action: \"list\") or source (action: \"external_list\") and name one"},
       {:sunna_queue_listen_no_fetch,
        "an external source is fetched many times, so a listen on one needs a fetch outstanding as it starts (sunna#216)",
-       remedy: "ask for a fetch with external_fetch first, then listen for it"},
+       remedy:
+         "ask for a fetch with source (action: \"external_fetch\") first, then listen for it"},
       {:sunna_queue_listen_settled,
        "a listen could never be satisfied (sunna#216): the question is already settled, or its answer is already here",
-       remedy: "read the answer with letter_list by its number; nothing more will come for it"},
+       remedy:
+         "read the answer with letter (action: \"list\") by its number; nothing more will come for it"},
       {:sunna_queue_listen_no_letter,
        "a reply is listened for by a letter of yours (sunna#216): there is no letter of that number in your store",
-       remedy: "name the letter you sent by its number, as letter_list shows it"},
+       remedy: "name the letter you sent by its number, as letter (action: \"list\") shows it"},
       {:sunna_queue_activity_wait_retired,
        "a block no longer waits on a task (sunna#145): a task waits on whole tasks, set on the task itself (sunna#144)",
        remedy:
-         "block with a reason alone, or set the task waiting on the other task (queue_task_wait; on the task page, Waits on)"},
+         "block with a reason alone, or set the task waiting on the other task (queue (action: \"task_wait\"); on the task page, Waits on)"},
       {:sunna_queue_question_refused,
-       "a question is its own object on one step of the open layer (sunna#197): asked by that step's holder, the task's owner or a witness, naming the step, a member to answer it, the exact decision needed and a lean; answered by its answerer alone with queue_answer, withdrawn or superseded by its asker, the task's owner or a witness; never moved as an activity, placed in a layer or added by an edit",
+       "a question is its own object on one step of the open layer (sunna#197): asked by that step's holder, the task's owner or a witness, naming the step, a member to answer it, the exact decision needed and a lean; answered by its answerer alone with queue (action: \"answer\"), withdrawn or superseded by its asker, the task's owner or a witness; never moved as an activity, placed in a layer or added by an edit",
        remedy:
-         "ask with queue_question (asks, answerer, decision, lean); answer with queue_answer; withdraw with queue_question_withdraw and a note, or supersede with queue_question and supersedes"},
+         "ask with queue (action: \"question\", asks, answerer, decision, lean); answer with queue (action: \"answer\"); withdraw with queue (action: \"question_withdraw\") and a note, or supersede with queue (action: \"question\") and supersedes"},
       {:sunna_queue_question_open,
        "a step's close waits for its own open questions (sunna#197): its finish, skip, promote and every review decision on it, and a layer edit removing it, wait while one is open; its work goes on, on the lean",
        remedy:
-         "wait for the answerer's answer (queue_answer), or have the asker, the task's owner or a witness withdraw it (queue_question_withdraw) or supersede it (queue_question with supersedes); a block or a fail stays allowed"},
+         "wait for the answerer's answer (queue (action: \"answer\")), or have the asker, the task's owner or a witness withdraw it (queue (action: \"question_withdraw\")) or supersede it (queue (action: \"question\") with supersedes); a block or a fail stays allowed"},
       {:sunna_queue_release_by_platform,
        "a release step is done by the platform alone, once main contains the commit that merged its pull request into staging (sunna#161)",
        remedy:
@@ -321,7 +342,8 @@ defmodule Oneiroi.Sunna.Errors do
          "open the pull request into that branch (or change its base), or have the review name the branch it goes into"},
       {:sunna_queue_source_absent,
        "an adjacent task's source is an activity of a task in this house (sunna#156)",
-       remedy: "name the task and the activity it was found in, as queue_task reads them"},
+       remedy:
+         "name the task and the activity it was found in, as queue (action: \"task\") reads them"},
       {:sunna_queue_wait_refused,
        "a task waits on other tasks that exist, never on itself, and never closing a loop of waits at any length (sunna#144)",
        remedy: "name a different task, or leave the task unwaiting"},

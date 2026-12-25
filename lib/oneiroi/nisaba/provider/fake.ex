@@ -240,10 +240,7 @@ defmodule Oneiroi.Nisaba.Provider.Fake do
   # to be asserted rather than trusted.
   @impl Oneiroi.Nisaba.Provider
   def embed(model, texts, key) when is_binary(model) and is_list(texts) and is_binary(key) do
-    if pid = Process.get(@probe_key),
-      do: send(pid, {:nisaba_fake_embed, Oneiroi.Repo.in_transaction?()})
-
-    if pid = Process.get(@texts_probe_key), do: send(pid, {:nisaba_fake_embed_texts, texts})
+    observe(model, texts)
 
     case Process.get(@embed_key) do
       {:error, failure} ->
@@ -259,6 +256,16 @@ defmodule Oneiroi.Nisaba.Provider.Fake do
       scripted ->
         answer(model, scripted, texts)
     end
+  end
+
+  # The test's spies and probes on an embedding call.
+  defp observe(model, texts) do
+    if spy = Process.get({__MODULE__, :observe_embedding}), do: spy.(model, texts)
+
+    if pid = Process.get(@probe_key),
+      do: send(pid, {:nisaba_fake_embed, Oneiroi.Repo.in_transaction?()})
+
+    if pid = Process.get(@texts_probe_key), do: send(pid, {:nisaba_fake_embed_texts, texts})
   end
 
   defp answer(model, scripted, texts) do
@@ -454,14 +461,26 @@ defmodule Oneiroi.Nisaba.Provider.Fake do
       |> Enum.map(fn {call, i} ->
         arguments = Map.get(call, :arguments) || %{}
 
+        joined = if(is_binary(arguments), do: arguments, else: Jason.encode!(arguments))
+
+        # As a stream gives them (brain#227): its pieces, one piece unless
+        # the script names them, so a test can stage a join that differs.
         %{
           id: Map.get(call, :id) || "call_#{i}",
           name: Map.fetch!(call, :name),
-          arguments: if(is_binary(arguments), do: arguments, else: Jason.encode!(arguments))
+          arguments: joined,
+          pieces: Map.get(call, :pieces) || [joined]
         }
       end)
 
-    %{result(request, "", false) | finish_reason: "tool_calls", tool_calls: tool_calls}
+    undecodable = calls |> Enum.map(&(Map.get(&1, :undecodable) || 0)) |> Enum.sum()
+
+    %{
+      result(request, "", false)
+      | finish_reason: "tool_calls",
+        tool_calls: tool_calls,
+        undecodable: undecodable
+    }
   end
 
   defp tokens(nil), do: 0

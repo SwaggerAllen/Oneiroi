@@ -1,7 +1,7 @@
 defmodule Oneiroi.Sunna.Work do
   @moduledoc """
   The work line's aggregate, on `work-<resident_id>` (sunna#33, #86): her
-  live runs, each claimed once by its run id and ended once (sunna#162,
+  live runs, each claimed once by its run id and ended once (sunna#265,
   #163), paused by a stop on another and taken up by the resume
   (sunna#165), each with its own one hold (sunna#175, #176, #186: when
   it opened, the holds that apply now, the quiet end it waits for, and
@@ -25,7 +25,7 @@ defmodule Oneiroi.Sunna.Work do
   # and its one hold (sunna#186): its start, the holds that apply now and
   # quiet hours' end while they do (`held_since`, `holds`, `held_until`);
   # and the step a pause held for its resume to carry (`held`, sunna#165);
-  # `parallel`: her N (sunna#162); `run_day` and `day_runs`: the day's
+  # `parallel`: her N (sunna#265); `run_day` and `day_runs`: the day's
   # runs, counted at each claim (sunna#163); `sessions`: her open task
   # sessions, each `{space, task}` to its conversation's key (sunna#188).
   # `disagreed`: the day's `work_check_disagreed` refs already recorded,
@@ -44,7 +44,7 @@ defmodule Oneiroi.Sunna.Work do
 
   def execute(s, %Commands.ChangeCheckinRun{} = c), do: CheckinRun.decide(s, c)
 
-  # A run's claim (sunna#162, #163): one command, refused by name when a
+  # A run's claim (sunna#265, #163): one command, refused by name when a
   # live run of hers holds the activity or its task, when her N places
   # are full, when her household's M are, or when the day's runs are
   # spent. Her stream takes one command at a time, so of two racing
@@ -194,7 +194,7 @@ defmodule Oneiroi.Sunna.Work do
     end
   end
 
-  # Her N (sunna#162): the witness's, a whole number of runs from 1, never
+  # Her N (sunna#265): the witness's, a whole number of runs from 1, never
   # above the ceiling in force, refused by name: her household's M when
   # its witness set it, else the platform's default, and the refusal says
   # which (sunna#179). Lowering it ends no live run.
@@ -489,7 +489,7 @@ defmodule Oneiroi.Sunna.Work do
   def apply(%__MODULE__{} = s, %Events.WorkCareSkipped{}), do: %{s | rested: nil}
   def apply(%__MODULE__{} = s, %Events.WorkResumed{}), do: %{s | rested: nil}
 
-  # Her places (sunna#162): her N, never above the ceiling in force, her
+  # Her places (sunna#265): her N, never above the ceiling in force, her
   # house's runs at once or the platform's default (sunna#179).
   # The check that refuses a claim, in order, or nil.
   defp claim_refusal(s, c) do
@@ -518,7 +518,7 @@ defmodule Oneiroi.Sunna.Work do
 
   # The check that refuses her N, in order, or nil: above the house's
   # runs at once when its witness set them, else above the platform's
-  # default (sunna#162, #179), each named.
+  # default (sunna#265, #179), each named.
   defp parallel_refusal(c) do
     cond do
       not (is_integer(c.runs) and c.runs >= 1) ->

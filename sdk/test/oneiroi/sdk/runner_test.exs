@@ -207,6 +207,58 @@ defmodule Oneiroi.SDK.RunnerTest do
 
   @word String.upcase("ouroboros")
 
+  # brain#227: the kit keeps each platform call's raw input as the stream
+  # assembled it, with its tool-use id, and sends them with the turn's
+  # end; Claude Code's own tools never reach the platform and are left out.
+  test "example 8 the complete carries each platform call as emitted, with its id, and no other tool",
+       ctx do
+    path = Path.join(ctx.root, "calls.jsonl")
+
+    block = fn index, id, name, chunks ->
+      [
+        %{
+          type: "content_block_start",
+          index: index,
+          content_block: %{type: "tool_use", id: id, name: name}
+        }
+      ] ++
+        Enum.map(
+          chunks,
+          &%{
+            type: "content_block_delta",
+            index: index,
+            delta: %{type: "input_json_delta", partial_json: &1}
+          }
+        ) ++
+        [%{type: "content_block_stop", index: index}]
+    end
+
+    events =
+      [%{type: "content_block_delta", index: 0, delta: %{type: "text_delta", text: "Here."}}] ++
+        block.(1, "toolu_a", "ToolSearch", [~s({"query":"x"})]) ++
+        block.(2, "toolu_b", "mcp__oneiroi__household", [
+          ~s({"action":"re),
+          ~s(ad","turn":"tr-1"})
+        ]) ++
+        block.(3, "toolu_c", "mcp__oneiroi__bookmark", ["{}"])
+
+    lines = Enum.map(events, &[:json.encode(%{type: "stream_event", event: &1}), "\n"])
+    File.write!(path, [lines, ~s({"type":"result","subtype":"success","result":"Done."}\n)])
+
+    once(ctx, "stream_ok.jsonl", [{"FAKE_CLAUDE_STREAM", path}])
+
+    assert %{
+             "calls" => [
+               %{
+                 "id" => "toolu_b",
+                 "name" => "mcp__oneiroi__household",
+                 "input" => ~s({"action":"read","turn":"tr-1"})
+               },
+               %{"id" => "toolu_c", "name" => "mcp__oneiroi__bookmark", "input" => "{}"}
+             ]
+           } = body(ctx, base("turns/tr-1/complete"))
+  end
+
   defp stream_input(ctx, chunks, expected) do
     File.rm(ctx.log)
     finished = Path.join(ctx.out, "finished")

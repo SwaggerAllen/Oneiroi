@@ -178,7 +178,7 @@ defmodule OneiroiWeb.Routes.Sunna do
       {:witness, :put, "/residents/:id/work/parallel", :WorkController, :parallel},
       # Her Claude Code's caps (sunna#215): her witness's.
       {:witness, :put, "/residents/:id/work/caps", :WorkController, :caps},
-      # The household's M (sunna#162, #179): a witness of the household's.
+      # The household's M (sunna#265, #179): a witness of the household's.
       {:witness, :put, "/households/:id/work/parallel", :HouseParallelController, :update}
     ]
   end

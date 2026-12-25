@@ -156,6 +156,7 @@ tool_stop() {
   case "$type" in
     content_block_start)
       printf '%s' "$line" | jq -j '.event.content_block.name' > "$block.name"
+      printf '%s' "$line" | jq -j '.event.content_block.id // ""' > "$block.id"
       printf '\n\n0 0 0 0\n' > "$block.state"
       : > "$block.input"
       return 1 ;;
@@ -168,7 +169,15 @@ tool_stop() {
           '{name: $name, input: $input}' > "$dir/dropped"
         return 0
       fi
-      [ "$type" != content_block_stop ] || rm -f "$block.state" ;;
+      if [ "$type" = content_block_stop ]; then
+        # Each platform call as emitted, kept for the turn's complete
+        # (brain#227); Claude Code's own tools never reach the platform.
+        if grep -q '^mcp__oneiroi__' "$block.name"; then
+          jq -cn --rawfile name "$block.name" --rawfile id "$block.id" --rawfile input "$block.input" \
+            '{id: (if $id == "" then null else $id end), name: $name, input: $input}' >> "$dir/calls"
+        fi
+        rm -f "$block.state"
+      fi ;;
   esac
   return 1
 }
@@ -304,6 +313,7 @@ run_claude_code() {
   jq -r '[.opening[].text] | join("\n\n")' "$ctx" > "$dir/opening"
   : > "$dir/texts"
   : > "$dir/dropped"
+  : > "$dir/calls"
   mkfifo "$dir/stream"
   # The opening goes on stdin and the system prompt in a file: either
   # can be longer than a command line may be.
@@ -395,18 +405,18 @@ take() {
   if [ -f "$dir/cut" ]; then
     # Her safe word: the run is ended, and her words up to it are hers.
     body="$(jq -cn --rawfile cut "$dir/cut" --slurpfile said "$dir/texts" \
-      --slurpfile dropped "$dir/dropped" \
-      '{reply: $cut, said: $said, stopped: "ouroboros"} +
+      --slurpfile dropped "$dir/dropped" --slurpfile calls "$dir/calls" \
+      '{reply: $cut, said: $said, stopped: "ouroboros", calls: $calls} +
        (if $dropped[0] then {dropped: $dropped[0]} else {} end)')"
     status="$(post "$BASE/turns/$ref/complete" "$body")"
     say "stopped $ref at her safe word ($status)"
   elif [ -s "$dir/result" ] && jq -e '.is_error != true and .subtype == "success"' "$dir/result" > /dev/null 2>&1; then
     n="$(wc -l < "$dir/texts" | tr -d ' ')"
     texts="$(jq -cs '.' "$dir/texts")"
-    body="$(jq -cn --argjson texts "$texts" --slurpfile result "$dir/result" '
+    body="$(jq -cn --argjson texts "$texts" --slurpfile result "$dir/result" --slurpfile calls "$dir/calls" '
       ($result[0]) as $r
       | {reply: (if ($texts | length) > 0 then $texts[-1] else ($r.result // "") end),
-         said: ($texts[:-1])}
+         said: ($texts[:-1]), calls: $calls}
       + {usage: ({input_tokens: $r.usage.input_tokens, output_tokens: $r.usage.output_tokens,
                   duration_ms: $r.duration_ms} | with_entries(select(.value != null)))}')"
     status="$(post "$BASE/turns/$ref/complete" "$body")"

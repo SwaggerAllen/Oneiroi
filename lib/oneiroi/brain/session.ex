@@ -458,7 +458,11 @@ defmodule Oneiroi.Brain.Session do
           surface_kind: surface_name(item)
         )
 
-    Kumbukumbu.fail_capture(id, key, item.ref, reason, resident, surface_kind: surface_name(item))
+    Kumbukumbu.fail_capture(id, key, item.ref, reason, resident,
+      surface_kind: surface_name(item),
+      sealed: Keyword.get(item.opts, :sealed)
+    )
+
     Turn.broadcast(id, key, {:failed, item.ref, reason})
 
     Logger.error(

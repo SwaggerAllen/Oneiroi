@@ -83,6 +83,7 @@ defmodule Oneiroi.Brain do
   alias Oneiroi.Brain.Runner.Service, as: RunnerService
   alias Oneiroi.Brain.Session
   alias Oneiroi.Brain.SuccessionWake
+  alias Oneiroi.Brain.ToolCallView
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Brain.ToolUse
   alias Oneiroi.Brain.Turn
@@ -420,6 +421,19 @@ defmodule Oneiroi.Brain do
       Oneiroi.Brain.Triage
     ]
   end
+
+  @doc "A turn's tool calls in order as a reader may list them (kumbukumbu#258)."
+  @spec tool_calls(ToolCallView.reader(), String.t(), String.t()) :: {:ok, map()} | :not_found
+  defexport(tool_calls(reader, resident_id, turn_ref),
+    do: ToolCallView.list(reader, resident_id, turn_ref)
+  )
+
+  @doc "One tool call whole as a reader may open it (kumbukumbu#258, brain#227)."
+  @spec tool_call(ToolCallView.reader(), String.t(), String.t(), pos_integer()) ::
+          {:ok, map()} | {:past, non_neg_integer()} | :not_found
+  defexport(tool_call(reader, resident_id, turn_ref, number),
+    do: ToolCallView.call(reader, resident_id, turn_ref, number)
+  )
 
   @doc "Runs a failed turn again (brain#89): settled as retried, then started on the turn supervisor; `{:ok, what it does}`."
   @spec retry_failure(String.t(), String.t(), Oneiroi.Actor.t()) ::

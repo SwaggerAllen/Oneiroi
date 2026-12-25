@@ -1,7 +1,7 @@
 import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
-import { api, type BallotItem, type HouseBallot, type HouseContract, type HouseSetting, type HouseVersion } from '../../api/client';
+import { api, type BallotItem, type HouseBallot, type HouseContract, type HouseSetting, type HousePolicy, type HouseVersion } from '../../api/client';
 import { Card, Field, Said, Select, TextArea } from '../settings/common';
 import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
@@ -41,6 +41,7 @@ export function Charter() {
       {c && !c.in_force && <Found catalog={catalog} />}
       <Name />
       {c?.in_force && <InForce v={c.in_force} />}
+      {c?.in_force && c.catalogue && !contract.isError && !contract.isFetching && <Domains contract={c} add={(value) => setItems([...items.filter(d => d.kind !== 'setting' || d.setting !== 'house_domains'), {kind:'setting', setting:'house_domains', value}])} />}
       {c?.in_force && catalog.length > 0 && <Settings v={c.in_force} catalog={catalog} drafted={items} onPropose={propose} />}
       {c && <Members c={c} accountId={me.data?.account_id ?? undefined} />}
       {c && <Ballots ballots={c.ballots} />}
@@ -258,7 +259,14 @@ function BundleEditor({ items, setItems, catalog, current }: { items: Draft[]; s
   return (
     <>
       {items.map((d, i) =>
-        d.kind === 'rule' ? (
+        d.kind === 'setting' && d.setting === 'house_domains' ? (
+          <div key={i} className={css.column}>
+            <h3 className={css.subheading}>House domains and classification authority</h3>
+            <p className={css.note}>In force · {shown(current.house_domains ?? 'Common room')}</p>
+            <TextArea label="Proposed catalogue" value={d.value} onChange={e => set(i,{...d,value:e.target.value})} />
+            <Remove onClick={() => setItems(items.filter((_, j) => j !== i))} what="catalogue" />
+          </div>
+        ) : d.kind === 'rule' ? (
           <div key={i} className={css.column}>
             <Field label={`Rule ${i + 1}`} value={d.rule} onChange={(e) => set(i, { kind: 'rule', rule: e.target.value })} />
             <Remove onClick={() => setItems(items.filter((_, j) => j !== i))} what={`rule ${i + 1}`} />
@@ -450,4 +458,38 @@ function Versions({ versions }: { versions: HouseVersion[] }) {
       </ul>
     </Card>
   );
+}
+
+function Domains({contract,add}: {contract: HouseContract; add: (value: string) => void}) {
+  const act = useAct();
+  const [action,setAction] = useState('classify');
+  const [labels,setLabels] = useState('common-room');
+  const [reason,setReason] = useState('');
+  const catalogue = contract.catalogue;
+  if (!catalogue) return null;
+  const grants = (list: HousePolicy['allow']) => list.map(g => g.kind + '/' + g.id).join(', ') || 'none';
+  const domains = catalogue.domains;
+  const proposal = {domains: domains.length ? domains : [{slug:'common-room', description:'House members', default:'allow', allow:[], deny:[]}], authority: catalogue.authority, reason:''};
+  return <Card title="House domains">
+    <p className={css.note}>Contributions belong to the house. Future members and later grants can reach earlier contributions. Only an explicit grant permits an outside audience.</p>
+    {!domains.some(d=>d.slug==='common-room') && <p className={css.text}>Common room · Members only by default. No outside grants.</p>}
+    {domains.map(d=><div className={css.item} key={d.slug}>
+      <strong>{d.slug}</strong> · {d.description}
+      <p>Default {d.default} · Allow {grants(d.allow)} · Deny {grants(d.deny)}</p>
+    </div>)}
+    <p className={css.note}>Authors classify their units. Anyone may add a restriction. Corrections and disputes wait for a designated reviewer.</p>
+    {Object.entries(catalogue.authority).map(([key,roles])=><p key={key}>{key} · {roles.join(', ')}</p>)}
+    <button className={css.quiet} onClick={()=>add(JSON.stringify(proposal,null,2))}>Add catalogue to ballot</button>
+    <p className={css.note}>Edit the proposal below and give a reason. Grants take a kind and id. Use * for all ids. Authority entries for classify, correct and resolve take lists of member ids or roles (member, owner, author).</p>
+    <h3 className={css.subheading}>Unit classifications</h3>
+    <Select label="Action" value={action} onChange={setAction}>{['classify','restrict','correct','dispute','resolve'].map(v=><option key={v}>{v}</option>)}</Select>
+    <Field label="Domains, separated by commas" value={labels} onChange={e=>setLabels(e.target.value)} />
+    <Field label="Reason" value={reason} onChange={e=>setReason(e.target.value)} />
+    <Said said={act.said} />
+    {contract.units?.map(u=>u.citation && <details key={u.citation} className={css.item}>
+      <summary>{u.citation} · {u.state} · {u.domains.join(', ')}</summary>
+      {u.history.map((h,i)=><p key={i}>{h.at} · {h.actor} · {h.action} · {h.domains.join(', ')} · {h.revision} · {h.reason}</p>)}
+      <button className={css.quiet} disabled={act.busy || !reason.trim()} onClick={()=>void act.run(()=>api.classifyUnit(String(u.citation),action,labels.split(',').map(d=>d.trim()),reason).then(r=>r.state),[...HOUSE])}>Apply to this revision</button>
+    </details>)}
+  </Card>;
 }

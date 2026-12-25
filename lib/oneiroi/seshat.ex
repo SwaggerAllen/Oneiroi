@@ -112,11 +112,15 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Seshat.Externals
   alias Oneiroi.Seshat.HouseCheckins
   alias Oneiroi.Seshat.Household
+  alias Oneiroi.Seshat.Household.Contributions
   alias Oneiroi.Seshat.Household.Edits
+  alias Oneiroi.Seshat.Household.Retrieval
   alias Oneiroi.Seshat.Household.StepThreads
   alias Oneiroi.Seshat.Household.TaskThreads
+  alias Oneiroi.Seshat.Household.Units
   alias Oneiroi.Seshat.HouseholdRounds
   alias Oneiroi.Seshat.HouseholdSheet
+  alias Oneiroi.Seshat.HouseIndexWorker
   alias Oneiroi.Seshat.IdentityRebuild
   alias Oneiroi.Seshat.Index
   alias Oneiroi.Seshat.IndexWorker
@@ -195,6 +199,12 @@ defmodule Oneiroi.Seshat do
        tag: :bound,
        usage:
          "the most characters one embedding request carries, about 100,000 tokens at four bytes a token, under OpenAI's documented 300,000 tokens a request; a bound, not measured"},
+      {:house_index_parts, "SESHAT_HOUSE_INDEX_PARTS",
+       cast: :integer,
+       default: "400",
+       tag: :bound,
+       usage:
+         "how many passages one house index pass embeds (seshat#199): a house's eligible units without vectors are taken while their passages fit, the first always, so a bulk classification is worked through over several passes off the turn rather than one long one; a guess, matching the record-chunk passes' bound"},
       {:path_history_reads, "SESHAT_PATH_HISTORY_READS",
        cast: :integer,
        default: "4",
@@ -320,7 +330,11 @@ defmodule Oneiroi.Seshat do
       # at a time; the sweep queues each space with none, off the boot
       # path, a new one included.
       {:seshat_house_model,
-       concurrency: 1, cron: [{"*/5 * * * *", Oneiroi.Seshat.Household.ModelImportWorker}]}
+       concurrency: 1, cron: [{"*/5 * * * *", Oneiroi.Seshat.Household.ModelImportWorker}]},
+      # The house's passage vectors (seshat#199), one house's bounded pass
+      # at a time, off the turn.
+      {:seshat_house_index,
+       concurrency: 1, cron: [{"*/10 * * * *", Oneiroi.Seshat.HouseIndexWorker}]}
     ]
   end
 
@@ -545,7 +559,8 @@ defmodule Oneiroi.Seshat do
         {:ok, attrs, rewrites} <-
           AtWrite.check_fields(actor, stringed(attrs), ["content", "title"]),
         {:ok, attrs} <- copied(actor, attrs),
-        {:ok, answer} <- Household.post(actor, attrs, opts),
+        {:ok, answer} <-
+          Contributions.write(actor, attrs, opts, fn -> Household.post(actor, attrs, opts) end),
         do: {:ok, with_rewrites(answer, rewrites)}
       )
   )
@@ -557,7 +572,10 @@ defmodule Oneiroi.Seshat do
     do:
       with(
         {:ok, attrs} <- copied(actor, stringed(attrs)),
-        do: Household.edit(actor, path, attrs, Keyword.put(opts, :cite, &AtWrite.check/3))
+        do:
+          Contributions.write(actor, attrs, opts, fn ->
+            Household.edit(actor, path, attrs, Keyword.put(opts, :cite, &AtWrite.check/3))
+          end)
       )
   )
 
@@ -565,7 +583,10 @@ defmodule Oneiroi.Seshat do
   @spec household_promote(Oneiroi.Actor.t(), String.t(), map(), keyword()) ::
           {:ok, map()} | {:error, term()}
   defexport(household_promote(actor, from, attrs, opts \\ []),
-    do: Household.promote(actor, from, attrs, opts)
+    do:
+      Contributions.write(actor, attrs, opts, fn ->
+        Household.promote(actor, from, attrs, opts)
+      end)
   )
 
   @doc "Renders a house queue task's index document into the household repository (sunna#80): `{:ok, commit | :nothing}`."
@@ -693,6 +714,13 @@ defmodule Oneiroi.Seshat do
   @spec household_mutes(Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
   defexport(household_mutes(actor), do: Household.mutes(actor))
 
+  @doc "A house thread's replies and its last reply's number, read touching nothing, as a session's record compares it (seshat#194); nil when the house has no such thread."
+  @spec household_thread_tally(String.t(), String.t()) ::
+          %{replies: non_neg_integer(), last: non_neg_integer()} | nil
+  defexport(household_thread_tally(household_id, thread),
+    do: Household.thread_tally(household_id, thread)
+  )
+
   @doc "Every draft published in the resident's repository, oldest first (seshat#85)."
   @spec published(String.t()) :: [map()]
   defexport(published(resident_id), do: Published.all(resident_id))
@@ -720,7 +748,10 @@ defmodule Oneiroi.Seshat do
     do:
       with(
         {:ok, attrs, rewrites} <- AtWrite.check_fields(actor, stringed(attrs), ["content"]),
-        {:ok, answer} <- Household.reply(actor, thread, attrs, opts),
+        {:ok, answer} <-
+          Contributions.write(actor, attrs, opts, fn ->
+            Household.reply(actor, thread, attrs, opts)
+          end),
         do: {:ok, with_rewrites(answer, rewrites)}
       )
   )
@@ -831,7 +862,7 @@ defmodule Oneiroi.Seshat do
   @spec household_digest(Oneiroi.Actor.t(), boolean()) :: {:ok, map()} | {:error, term()}
   defexport(household_digest(actor, out), do: HouseholdSheet.digest(actor, out))
 
-  @doc "Her household read asked for the changes (seshat#154): a change set's page from a cursor, narrowed to a thread or document, within a budget."
+  @doc "Her household read asked for the changes (seshat#154): a change set's page from a cursor, restricted to a thread or document, within a budget."
   @spec household_changes(
           Oneiroi.Actor.t(),
           String.t(),
@@ -839,8 +870,8 @@ defmodule Oneiroi.Seshat do
           String.t() | nil,
           pos_integer() | nil
         ) :: {:ok, map()} | {:error, term()}
-  defexport(household_changes(actor, set_id, cursor, filter, budget),
-    do: Household.changes(actor, set_id, cursor, filter, budget)
+  defexport(household_changes(actor, set_id, cursor, filter, budget, audience \\ nil),
+    do: Household.changes(actor, set_id, cursor, filter, budget, audience)
   )
 
   @doc "Her kept item posted in her live turn as its one write to its target (seshat#158); `write` makes the write with the kept words."
@@ -2055,5 +2086,42 @@ defmodule Oneiroi.Seshat do
           :ok | {:error, term()}
   defexport(piece_published(resident_id, path, url, actor),
     do: PieceReviews.published(resident_id, path, url, actor)
+  )
+
+  @doc "Eligible house units also require the common turn vector."
+  defexport(house_memory?(id, audience), do: Retrieval.available?(id, audience))
+  @doc "House targets for a receiving audience, and whether their vectors are all there."
+  defexport(house_candidates(id, slug, audience, vector),
+    do: Retrieval.ambient(id, slug, audience, vector)
+  )
+
+  @doc """
+  The house's part of one turn, its units loaded once (seshat#199): the
+  admitted candidates, the meaning status, and what the turn's passage
+  reads, citations and recheck reuse.
+  """
+  defexport(house_turn(id, slug, audience), do: Retrieval.turn(id, slug, audience))
+  @doc "A paragraph vector's nearest admitted house passages, as recall hits."
+  defexport(house_nearest(house, vector, admitted, limit),
+    do: Retrieval.nearest(house, vector, admitted, limit)
+  )
+
+  @doc "House targets' metadata from the turn's one load."
+  defexport(house_metadata(house, targets), do: Retrieval.metadata(house, targets))
+  @doc "The turn's house load, read again only if the house has moved since."
+  defexport(house_recheck(house), do: Retrieval.recheck(house))
+
+  @doc "The live house decision id for a withheld rendering."
+  defexport(house_decision(id, audience), do: Retrieval.decision(id, audience))
+  @doc "Canonical units under the member's current access."
+  defexport(house_units(actor), do: Units.load(actor))
+  @doc "Recheck house inputs for a receiving context."
+  defexport(house_readable(id, rows, audience), do: Retrieval.readable(id, rows, audience))
+  @doc "An attributed act against the exact current unit."
+  defexport(house_classify(actor, citation, domains, action, reason),
+    do:
+      actor
+      |> Units.classify(citation, domains, action, reason)
+      |> HouseIndexWorker.after_classify(actor)
   )
 end

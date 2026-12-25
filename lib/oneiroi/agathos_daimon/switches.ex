@@ -217,6 +217,27 @@ defmodule Oneiroi.AgathosDaimon.Switches do
         "correspondence reply_list"
       ],
       enforced: ["the reader delivering mail"]
+    },
+    # A delegated session (agathos-daimon#75): off until a version both
+    # agree turns it on; off, a live session's run is ended and its step
+    # blocked, no session step is claimed or reopened, and no task opens
+    # in `sessions` (sunna#264, sunna#267).
+    %{
+      key: "delegated_sessions",
+      safe: false,
+      group: "services",
+      label: "Delegated sessions",
+      on:
+        "You may fire a delegated session: work you hand to yourself, run first in the house queue within a scope and toolset you name.",
+      off: "No delegated session is fired, claimed or reopened, and a live one is ended.",
+      default: false,
+      tools: ["session fire"],
+      enforced: [
+        "a session's every call",
+        "claiming a session step",
+        "reopening a session step",
+        "opening a task in sessions"
+      ]
     }
   ]
 

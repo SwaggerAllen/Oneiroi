@@ -534,10 +534,23 @@ defmodule Oneiroi.Kumbukumbu.Events do
     # whole, with the reason and nothing of the transcript. A turn
     # already delivered can also owe settlement; its pending retrieval
     # inputs stay in this stream so retry never needs to rerun the turn.
+    # Version 4 adds `sealed` (kumbukumbu#258): the parties of the sealed
+    # letter the failed turn answered, as `TurnCaptured` carries them, so
+    # a failed sealed turn stays sealed with no message of its own; nil
+    # on every other failure and on every earlier version.
     use Oneiroi.Event,
-      version: 3,
-      fields: [:id, :resident_id, :session_key, :turn_ref, :reason, :surface_kind, :retrieval],
-      added: [:surface_kind, :retrieval]
+      version: 4,
+      fields: [
+        :id,
+        :resident_id,
+        :session_key,
+        :turn_ref,
+        :reason,
+        :surface_kind,
+        :retrieval,
+        :sealed
+      ],
+      added: [:surface_kind, :retrieval, :sealed]
   end
 
   defmodule CaptureFailureResolved do
@@ -586,6 +599,51 @@ defmodule Oneiroi.Kumbukumbu.Events do
         :fragment_refs,
         :model
       ]
+  end
+
+  defmodule ToolCallsRecorded do
+    # A turn's tool calls, each its own record (kumbukumbu#257, brain#227):
+    # in order, each with its round, tool, action, call id, the digest of
+    # the tool list its request carried, and its texts by digest: the
+    # arguments as emitted (the pieces as streamed, or a runner's raw
+    # input), as received, the result as returned to her and what she was
+    # shown back when it differs. The texts are stored in the turn
+    # context's store (#174), written in the append's own transaction, and
+    # travel with the export beside the context texts. `runtime` is
+    # platform or runner; `outcome` how the turn ended (captured, stopped
+    # or failed). The transcript line beside each call does not change.
+    use Oneiroi.Event,
+      version: 1,
+      fields: [
+        :id,
+        :resident_id,
+        :session_key,
+        :turn_ref,
+        :runtime,
+        :model,
+        :outcome,
+        :calls
+      ]
+
+    alias Oneiroi.Kumbukumbu.ContextTexts
+
+    @doc false
+    def prepare_append(event) do
+      texts =
+        Enum.reduce(event.calls, %{}, fn call, acc ->
+          Map.merge(acc, Map.get(call, :texts) || Map.get(call, "texts") || %{})
+        end)
+
+      calls = Enum.map(event.calls, &Map.drop(&1, [:texts, "texts"]))
+
+      if map_size(texts) == 0,
+        do: {%{event | calls: calls}, nil},
+        else:
+          {%{event | calls: calls},
+           fn conn ->
+             ContextTexts.write_before_append(conn, event.resident_id, texts, event.at)
+           end}
+    end
   end
 
   defmodule ReactsTold do

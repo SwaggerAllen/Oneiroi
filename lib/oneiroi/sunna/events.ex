@@ -385,7 +385,7 @@ defmodule Oneiroi.Sunna.Events do
   end
 
   defmodule WorkParallelSet do
-    # How many of her activities her line runs at once, N (sunna#162): the
+    # How many of her activities her line runs at once, N (sunna#265): the
     # witness's, with a note; 1 until he sets it.
     use Oneiroi.Event, version: 1, decision: true, fields: [:id, :runs]
   end
