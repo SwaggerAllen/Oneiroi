@@ -37,7 +37,7 @@ defmodule Oneiroi.Seshat.Household.Replies do
     vote = attrs["vote"] |> Words.blank() |> downcase()
     to = Words.blank(attrs["to"])
 
-    with {:ok, w} <- Workspace.core_participate(actor, Keyword.get(opts, :space, :house)),
+    with {:ok, w} <- Workspace.participate(actor, Keyword.get(opts, :space, :house)),
          household_id = w.id,
          :ok <- may_reply(actor, vote, w),
          :ok <- Words.check_text(text, vote != nil),
@@ -47,13 +47,13 @@ defmodule Oneiroi.Seshat.Household.Replies do
          :ok <- if(to, do: Turns.household_rounds_direct_check(w, thread, to), else: :ok),
          :ok <- step_thread(w, thread),
          :ok <- task_thread(w, thread),
-         {:ok, view} <- Workspace.core_provision_for_write(w),
-         {:ok, t} <- Workspace.files_load_thread(view, thread),
+         {:ok, view} <- Workspace.provision_for_write(w),
+         {:ok, t} <- Workspace.load_thread(view, thread),
          :ok <- cast(w, thread, vote, actor),
-         by = Workspace.core_author(w, actor),
+         by = Workspace.commit_author(w, actor),
          reply = {text, vote, Words.positive_integer(attrs["in_reply_to"]), to},
          {:ok, written} <-
-           Workspace.files_locked(w, fn view ->
+           Workspace.under_lock(w, fn view ->
              write_reply(actor, w, view, {thread, t}, by, reply, Keyword.get(opts, :turn_ref))
            end) do
       {rounds, written} = Map.pop(written, :rounds, :none)
@@ -121,8 +121,8 @@ defmodule Oneiroi.Seshat.Household.Replies do
   # A succession's step thread is opened by its first word, when its
   # platform lines have not opened it yet (seshat#125).
   defp step_thread(%Space{kind: :succession} = w, "threads/step-" <> step) do
-    if step in Workspace.step_threads_steps(),
-      do: Workspace.step_threads_open(w.id, step),
+    if step in Workspace.steps_with_threads(),
+      do: Workspace.open_step_thread(w.id, step),
       else: :ok
   end
 
@@ -236,7 +236,7 @@ defmodule Oneiroi.Seshat.Household.Replies do
   def rounds_after(other, _w, _actor, _attrs, _opts), do: other
 
   defp append_reply(actor, view, {thread, t}, by, {text, vote, in_reply_to, to}, ref) do
-    number = Workspace.files_next_reply(view, thread)
+    number = Workspace.next_reply_number(view, thread)
 
     # Sent to one resident (seshat#124): whom, by her party.
     meta =
@@ -257,7 +257,7 @@ defmodule Oneiroi.Seshat.Household.Replies do
     path = Words.reply_path(thread, number, by.name)
 
     with {:ok, _} <-
-           Workspace.files_commit(
+           Workspace.commit(
              view,
              [{:create, path, Words.render(meta, body)}],
              "Reply ##{number} to #{t.trunk.meta["title"]}",
@@ -270,7 +270,7 @@ defmodule Oneiroi.Seshat.Household.Replies do
   # (seshat#83): an out-of-date reply says so, whether or not a
   # draft-changed line was ever written.
   defp stamp(view, %{trunk: %{meta: %{"doc" => path}}}),
-    do: Words.optional_field("doc_commit", Workspace.files_doc_commit(view, path))
+    do: Words.optional_field("doc_commit", Workspace.draft_commit(view, path))
 
   defp stamp(_view, _t), do: []
 
@@ -287,7 +287,7 @@ defmodule Oneiroi.Seshat.Household.Replies do
         {:error, Error.new(:seshat_household_witness_votes_off, :seshat_household_witnesses_vote)}
   end
 
-  defp may_reply(%Actor{kind: :witness} = actor, _vote, w), do: Workspace.core_may_post(actor, w)
+  defp may_reply(%Actor{kind: :witness} = actor, _vote, w), do: Workspace.may_post(actor, w)
 
   defp may_reply(%Actor{}, _vote, _w),
     do: {:error, Error.new(:seshat_household_residents_write, :seshat_household_actor_replies)}

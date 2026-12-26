@@ -432,7 +432,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalTest do
     end
   end
 
-  describe "the projection past the dyad (kumbukumbu#152)" do
+  describe "the projection past the dyad (kumbukumbu/traversal#3)" do
     test "example 15: the one write decision withholds the duet record and is told once" do
       rows = cite(b(1), b(2), 0.2) ++ cite(b(2), b(3), 0.2)
       rec = run("lily:bookmark/1 | lily:bookmark/* | lily:bookmark/*", rows)

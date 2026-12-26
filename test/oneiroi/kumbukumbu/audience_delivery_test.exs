@@ -1,6 +1,6 @@
 defmodule Oneiroi.Kumbukumbu.AudienceDeliveryTest do
   @moduledoc """
-  The delivery seams, hard path (kumbukumbu#80; Lily's
+  The delivery seams, hard path (kumbukumbu/domains#14; Lily's
   design/audience-policy.md §7, the two-direction test): a turn whose
   context holds recovery cannot carry it to the house or a housemate,
   and nothing reaches them; her own conversations, and an audience the

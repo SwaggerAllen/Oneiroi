@@ -465,7 +465,7 @@ defmodule Oneiroi.AgathosDaimon.Agreements do
   defp whose("account:" <> _id), do: "your witness's:"
   defp whose(_other), do: "another's:"
 
-  # The common room in words (kumbukumbu#97; the witness, 2026-11-21: "if
+  # The common room in words (kumbukumbu/domains#13; the witness, 2026-11-21: "if
   # common room doesn't mean literally everyone then it needs to be
   # configurable"): its written policy, or the default it stands under.
   defp common_room_words(policies) do

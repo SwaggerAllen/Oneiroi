@@ -349,7 +349,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   # An ordinary turn whose answer goes past the dyad (a house wake, a
   # succession's wake) is assembled whole (kumbukumbu/domains#16): nothing
   # is cut for its audience and no line names a withheld input. Her soul's
-  # note for that audience still comes (kumbukumbu#91).
+  # note for that audience still comes (kumbukumbu/domains#15).
   defp for_audience(%{audience: %{kind: _} = audience} = turn, sections, rows) do
     lines =
       if Enum.any?(sections, &(&1.label == "SOUL.md")),
@@ -362,7 +362,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   defp for_audience(_turn, sections, rows), do: {sections, rows, []}
 
   # Her soul is given whole; what her annotations keep from this audience
-  # is guidance, never a withhold (kumbukumbu#91).
+  # is guidance, never a withhold (kumbukumbu/domains#15).
   defp guidance(_audience, []), do: []
 
   defp guidance(audience, lines),
@@ -603,7 +603,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
     allowed =
       Oneiroi.Scope.batch(fn ->
         room = Kumbukumbu.domain_now(id, turn.session_key)
-        Kumbukumbu.common_recall_permitted_keys(id, metas, room, Map.get(turn, :audience))
+        Kumbukumbu.common_recall_permitted_keys(id, metas, room)
       end)
 
     sections = Enum.map(sections, &refresh_pieces(&1, metas, allowed))

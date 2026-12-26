@@ -358,13 +358,13 @@ defmodule Oneiroi.Seshat.Turns.SheetTurns do
     w = Workspace.house(household_id)
     body = text(household_id)
 
-    Workspace.files_locked(w, fn view ->
-      if Workspace.files_file(view, @sheet) == body,
+    Workspace.under_lock(w, fn view ->
+      if Workspace.file(view, @sheet) == body,
         do: {:ok, :unchanged},
         else:
-          Workspace.files_commit(
+          Workspace.commit(
             view,
-            [{:put, @sheet, body, Map.get(Workspace.files_files(view), @sheet)}],
+            [{:put, @sheet, body, Map.get(Workspace.file_shas(view), @sheet)}],
             "Sheet: the record",
             @platform
           )

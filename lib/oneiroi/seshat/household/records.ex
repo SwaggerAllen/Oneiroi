@@ -18,10 +18,10 @@ defmodule Oneiroi.Seshat.Household.Records do
   # `files`: `[{path, text}]`. Answers the commit, or `:nothing`.
   def write(household_id, files, message, %Actor{} = actor) do
     if Enum.all?(files, fn {path, text} -> allowed?(path) and is_binary(text) end) do
-      w = Workspace.core_house(household_id)
+      w = Workspace.house(household_id)
 
-      with {:ok, _view} <- Workspace.core_provision_for_write(w) do
-        Workspace.files_locked(w, &commit_changed(&1, w, files, message, actor))
+      with {:ok, _view} <- Workspace.provision_for_write(w) do
+        Workspace.under_lock(w, &commit_changed(&1, w, files, message, actor))
       end
     else
       {:error, Error.new(:seshat_household_invalid, :seshat_household_records_path)}
@@ -31,12 +31,12 @@ defmodule Oneiroi.Seshat.Household.Records do
   defp commit_changed(view, w, files, message, actor) do
     changes =
       for {path, text} <- files,
-          Workspace.files_file(view, path) != text,
-          do: {:put, path, text, Map.get(Workspace.files_files(view), path)}
+          Workspace.file(view, path) != text,
+          do: {:put, path, text, Map.get(Workspace.file_shas(view), path)}
 
     case changes do
       [] -> {:ok, :nothing}
-      changes -> Workspace.files_commit(view, changes, message, Workspace.core_author(w, actor))
+      changes -> Workspace.commit(view, changes, message, Workspace.commit_author(w, actor))
     end
   end
 
