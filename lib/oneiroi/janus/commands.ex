@@ -19,6 +19,11 @@ defmodule Oneiroi.Janus.Commands do
     exports: {:all, except: [Router, Dispatch]}
 
   alias Oneiroi.Janus.Commands.Dispatch
+  alias Oneiroi.Janus.Commands.Errors
+
+  @doc false
+  # The kinds this subsystem builds, gathered by `Oneiroi.Janus.errors/0` (apsu#93).
+  def errors, do: Errors.all()
 
   @doc "Dispatches `command` through the router's sited dispatch; once it succeeds, `follow` takes its events (janus#90). Answers the events."
   @spec dispatch(struct(), ([struct()] -> term())) :: {:ok, [struct()]} | {:error, term()}

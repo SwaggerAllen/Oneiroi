@@ -27,8 +27,13 @@ defmodule Oneiroi.Seshat.Sheet do
 
   alias Oneiroi.Seshat.Sheet.BeatWorker
   alias Oneiroi.Seshat.Sheet.Checkins
+  alias Oneiroi.Seshat.Sheet.Errors
   alias Oneiroi.Seshat.Sheet.Service
   alias Oneiroi.Seshat.Sheet.TurnWorker
+
+  @doc false
+  # The kinds this subsystem builds, gathered by `Oneiroi.Seshat.errors/0` (apsu#93).
+  def errors, do: Errors.all()
 
   @doc false
   # The system's `oban_queues` registry (apsu#93): the beats' minute and the turns it fires (seshat#70), gathered by

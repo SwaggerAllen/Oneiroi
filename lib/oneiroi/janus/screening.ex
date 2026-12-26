@@ -28,6 +28,7 @@ defmodule Oneiroi.Janus.Screening do
     ],
     exports: []
 
+  alias Oneiroi.Janus.Screening.Errors
   alias Oneiroi.Janus.Screening.Judges
   alias Oneiroi.Janus.Screening.Rules
   alias Oneiroi.Janus.Screening.Service
@@ -35,6 +36,10 @@ defmodule Oneiroi.Janus.Screening do
   alias Oneiroi.Janus.Screening.ToolUse
   alias Oneiroi.Janus.Screening.Units
   alias Oneiroi.Janus.Screening.Worker
+
+  @doc false
+  # The kinds this subsystem builds, gathered by `Oneiroi.Janus.errors/0` (apsu#93).
+  def errors, do: Errors.all()
 
   @doc "The steps this subsystem declares (janus#75), for the steps registry (apsu#93)."
   @spec own_steps() :: [{atom(), module()}]

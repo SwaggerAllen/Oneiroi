@@ -100,8 +100,10 @@ defmodule Oneiroi.Seshat do
   @impl Oneiroi.Component
   def oban_queues, do: :oban_queues |> registered() |> merge_queues()
 
+  # Read on every error built (`Oneiroi.Error.build!/6`): gathered once
+  # by the registry itself (apsu#93).
   @impl Oneiroi.Component
-  defdelegate errors, to: Oneiroi.Seshat.Errors, as: :all
+  def errors, do: Registry.gathered(__MODULE__, :errors)
 
   @impl Oneiroi.Component
   def processes, do: registered(:processes)
