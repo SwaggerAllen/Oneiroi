@@ -375,8 +375,12 @@ defmodule Oneiroi.Seshat.HouseModelUnreadSearchTest do
     assert now == was
     # Was 188 at 30 threads from the rows (each thread's files read one
     # thread at a time), then under 100 with one query a part; 14 with the
-    # read one transaction (seshat#166).
-    assert statements <= 15, "#{statements} statements"
+    # read one transaction (seshat#166). The imported threads are
+    # unclassified, which are now sources of the meaning pass
+    # (kumbukumbu/audience#5): 48 with the query's embed (no key here, so
+    # it fails and queues an index pass) and the house's recheck after it,
+    # still the same however many threads.
+    assert statements <= 50, "#{statements} statements"
 
     # Thirty threads more, written after the import: not one statement more.
     seed!(ctx, 31..60, 5)
