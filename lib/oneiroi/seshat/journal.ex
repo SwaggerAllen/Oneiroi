@@ -22,9 +22,14 @@ defmodule Oneiroi.Seshat.Journal do
 
   use Oneiroi.Subsystem, system: :seshat, slug: :journal
 
+  alias Oneiroi.Seshat.Journal.Errors
   alias Oneiroi.Seshat.Journal.Journals
   alias Oneiroi.Seshat.Journal.Scenes
   alias Oneiroi.Seshat.Journal.Scenes.Ranges
+
+  @doc false
+  # The kinds this subsystem builds, gathered by `Oneiroi.Seshat.errors/0` (apsu#93).
+  def errors, do: Errors.all()
 
   @doc false
   # The system's `children` registry (apsu#93): its projectors, gathered by

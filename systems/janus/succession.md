@@ -1,6 +1,7 @@
 ---
 paths:
   - lib/oneiroi/janus/succession.ex
+  - lib/oneiroi/janus/succession/errors.ex
 scope: The succession aggregate: what it takes from each phase, and the stream it folds.
 ---
 

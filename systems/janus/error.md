@@ -1,17 +1,16 @@
 ---
 paths:
   - lib/oneiroi/janus/error.ex
-  - lib/oneiroi/janus/error/**
-scope: The system's error kinds, one vocabulary, and the error module every subsystem builds its refusals with.
+scope: The error struct every subsystem builds its refusals with, its kinds gathered from the subsystems' facades.
 ---
 
 # janus/error
 
-The error kinds every janus refusal carries, one vocabulary for the whole system, and the error module that builds them at a named site. The paths above are its file map.
+The error struct janus's refusals are built with, at a named site. It holds no kinds of its own: each subsystem's facade declares the kinds it builds, and the system gathers them into one catalog that the struct resolves a kind's meaning and remedy through (apsu#93). The paths above are its file map.
 
 ## #1 Owns
 
-The error kinds and their words.
+The error struct and its construction. The kinds belong to the subsystems that build them, one catalog per subsystem.
 
 ## #2 Decisions
 

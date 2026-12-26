@@ -28,10 +28,15 @@ defmodule Oneiroi.Seshat.MemoryReports do
   use Oneiroi.Subsystem, system: :seshat, slug: :memory_reports
 
   alias Oneiroi.Seshat.MemoryReports.AnnotationRefreshWorker
+  alias Oneiroi.Seshat.MemoryReports.Errors
   alias Oneiroi.Seshat.MemoryReports.MemoryReportSweepWorker
   alias Oneiroi.Seshat.MemoryReports.Notices
   alias Oneiroi.Seshat.MemoryReports.ReportMatches
   alias Oneiroi.Seshat.MemoryReports.Service
+
+  @doc false
+  # The kinds this subsystem builds, gathered by `Oneiroi.Seshat.errors/0` (apsu#93).
+  def errors, do: Errors.all()
 
   @doc false
   # The system's `children` registry (apsu#93): its projector, gathered by

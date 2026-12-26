@@ -32,11 +32,16 @@ defmodule Oneiroi.Janus.Preparation do
     exports: []
 
   alias Oneiroi.Janus.Preparation.CheckWorker
+  alias Oneiroi.Janus.Preparation.Errors
   alias Oneiroi.Janus.Preparation.ForkWorker
   alias Oneiroi.Janus.Preparation.Promotion
   alias Oneiroi.Janus.Preparation.Readiness
   alias Oneiroi.Janus.Preparation.Rules
   alias Oneiroi.Janus.Preparation.Service
+
+  @doc false
+  # The kinds this subsystem builds, gathered by `Oneiroi.Janus.errors/0` (apsu#93).
+  def errors, do: Errors.all()
 
   @doc "The steps this subsystem declares (janus#75), for the steps registry (apsu#93)."
   @spec own_steps() :: [{atom(), module()}]

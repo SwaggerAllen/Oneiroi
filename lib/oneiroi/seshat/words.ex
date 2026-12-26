@@ -24,10 +24,15 @@ defmodule Oneiroi.Seshat.Words do
   use Oneiroi.Subsystem, system: :seshat, slug: :words
 
   alias Oneiroi.Seshat.Error
+  alias Oneiroi.Seshat.Words.Errors
   alias Oneiroi.Seshat.Words.FrontMatter
   alias Oneiroi.Seshat.Words.Paths
   alias Oneiroi.Seshat.Words.Threads
   alias Oneiroi.Seshat.Words.Values
+
+  @doc false
+  # The kinds this subsystem builds, gathered by `Oneiroi.Seshat.errors/0` (apsu#93).
+  def errors, do: Errors.all()
 
   @typedoc "A thread loaded whole: its trunk and replies, each a post with its front matter and body."
   @type thread :: Threads.thread()

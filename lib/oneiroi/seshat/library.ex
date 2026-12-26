@@ -28,6 +28,7 @@ defmodule Oneiroi.Seshat.Library do
   use Oneiroi.Subsystem, system: :seshat, slug: :library
 
   alias Oneiroi.Seshat.Library.Documents
+  alias Oneiroi.Seshat.Library.Errors
   alias Oneiroi.Seshat.Library.Index
   alias Oneiroi.Seshat.Library.Leases
   alias Oneiroi.Seshat.Library.NounBook
@@ -44,6 +45,10 @@ defmodule Oneiroi.Seshat.Library do
   alias Oneiroi.Seshat.Library.Theme
   alias Oneiroi.Seshat.Library.UserKinds
   alias Oneiroi.Seshat.Library.Versions
+
+  @doc false
+  # The kinds this subsystem builds, gathered by `Oneiroi.Seshat.errors/0` (apsu#93).
+  def errors, do: Errors.all()
 
   @doc false
   # The system's `config` registry (apsu#93): its settings, gathered by

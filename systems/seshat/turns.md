@@ -1,6 +1,7 @@
 ---
 paths:
   - lib/oneiroi/seshat/turns.ex
+  - lib/oneiroi/seshat/turns/errors.ex
   - lib/oneiroi/seshat/turns/sheet_turns.ex
   - lib/oneiroi/seshat/household/changes.ex
   - lib/oneiroi/seshat/turns/writes.ex
