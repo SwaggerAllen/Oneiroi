@@ -252,6 +252,21 @@ defmodule Oneiroi.Seshat.Library do
     do: Documents.write_all(resident_id, entries, actor, message)
   )
 
+  @doc "A page of her document chunks nearest a vector, with their documents (kumbukumbu/retrieval#6)."
+  defexport(index_chunk_page(id, vector, fetch, cursor),
+    do: Index.chunk_page(id, vector, fetch, cursor)
+  )
+
+  @doc "The query of her listed documents at the paths or of the lineages (kumbukumbu/retrieval#5)."
+  defexport(index_documents_recall(resident_id, paths, lineages, registry),
+    do: Index.documents_recall(resident_id, paths, lineages, registry)
+  )
+
+  @doc "The query of her listed documents' chunks at the pairs (kumbukumbu/retrieval#6)."
+  defexport(index_document_chunks_recall(resident_id, pairs, registry),
+    do: Index.document_chunks_recall(resident_id, pairs, registry)
+  )
+
   @doc "Paragraphs of admitted, current documents in the opening vector's model."
   defexport(index_admitted_chunks(id, vector, docs, limit),
     do: Index.admitted_chunks(id, vector, docs, limit)

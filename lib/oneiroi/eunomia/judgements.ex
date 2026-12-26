@@ -69,6 +69,9 @@ defmodule Oneiroi.Eunomia.Judgements do
   def held_positions(resident_id),
     do: resident_id |> positions() |> Enum.filter(&is_nil(&1.replaced_by))
 
+  @doc "The query of her positions still held among `numbers`, for recall's admission to run (kumbukumbu/retrieval#5); nil for none."
+  def positions_recall(resident_id, numbers), do: Store.positions_recall(resident_id, numbers)
+
   # ---- disputes ----
 
   @doc """

@@ -275,6 +275,29 @@ defmodule Oneiroi.Eunomia.Store do
   @spec positions() :: [Position.t()]
   def positions, do: Repo.all(from(p in Position, where: ^tenant(), order_by: p.number))
 
+  @doc """
+  The query of her positions still held among `numbers`
+  (kumbukumbu/retrieval#5), each with its citation and the turn it was
+  taken in, for recall's admission to label and check in the statement;
+  nil for none. Not run here.
+  """
+  @spec positions_recall(String.t(), [pos_integer()]) :: Ecto.Query.t() | nil
+  def positions_recall(_resident_id, []), do: nil
+
+  def positions_recall(resident_id, numbers),
+    do:
+      from(p in Position,
+        where: p.resident_id == ^resident_id and p.number in ^numbers and is_nil(p.replaced_by),
+        select: %{
+          resident_id: p.resident_id,
+          citation: fragment("'position/' || ?", p.number),
+          turn_ref: p.turn_ref,
+          number: p.number,
+          statement: p.statement,
+          taken_at: p.taken_at
+        }
+      )
+
   @spec position(pos_integer()) :: Position.t() | nil
   def position(number),
     do: Repo.one(from(p in Position, where: ^tenant(), where: p.number == ^number))

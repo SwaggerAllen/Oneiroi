@@ -65,7 +65,6 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   # turn records, the messages the model is sent. A real turn, a trial
   # and the witness's preview all come through here (brain#41).
   def build(row, turn, text) do
-    turn = with_bookmarks(turn)
     count = Config.fetch!(:brain, :transcript_messages)
     {rest, index} = turn_sections(row, turn, text)
     sections = prefix_sections(row, turn) ++ rest ++ c0_section(turn)
@@ -438,18 +437,6 @@ defmodule Oneiroi.Brain.Turn.Assembly do
     end
   end
 
-  @doc """
-  The turn with its bookmarks read once (kumbukumbu#198): the pins in
-  the prefix and the ranked index and the madeleine after it each read
-  every bookmark with its domain, and a turn's three reads were the same
-  read, so it is taken here and handed to each. A turn map that already
-  holds them keeps them.
-  """
-  def with_bookmarks(%{resident_id: resident_id} = turn) when is_binary(resident_id),
-    do: Map.put_new_lazy(turn, :bookmark_rows, fn -> Kumbukumbu.turn_bookmarks(resident_id) end)
-
-  def with_bookmarks(turn), do: turn
-
   # The always-loaded prefix (brain#12, #27): the prompt, the identity
   # files and the contract, the same for every turn of a session until a
   # file or the contract changes. An adapter's session gives it once, at
@@ -554,17 +541,11 @@ defmodule Oneiroi.Brain.Turn.Assembly do
     citation_sections(turn, sections, index)
   end
 
-  defp citation_sections(turn, sections, index) do
-    # A face is not a traversal source. With no citations in the turn's
-    # bookmark snapshot there are no endpoints or pins to check.
-    rows = Map.get(turn, :bookmark_rows)
-
-    if is_list(rows) and Enum.all?(rows, &(Map.get(&1, :authored_citations) in [nil, []])) do
-      {sections, index}
-    else
-      {with_citation_arrivals(turn, sections, Map.get(index, :reports, %{})), index}
-    end
-  end
+  # A face is not a traversal source. Only the bookmarks shown are read
+  # for their citations (kumbukumbu/retrieval#7), and with none among
+  # them there are no endpoints or pins to check.
+  defp citation_sections(turn, sections, index),
+    do: {with_citation_arrivals(turn, sections, Map.get(index, :reports, %{})), index}
 
   # A plugin may have run between selection and rendering. Drop a stale
   # allocation whole so reasons, traversal and spending cannot describe a
@@ -678,11 +659,13 @@ defmodule Oneiroi.Brain.Turn.Assembly do
             turn.resident_id,
             turn.session_key,
             if(ranked, do: opening.whole),
-            Map.get(turn, :bookmark_rows),
             # Faces work in her own context, and only a composition made
             # for a named audience is not (kumbukumbu/domains#16).
             Map.get(turn, :composed_for),
-            Map.get(turn, :mode)
+            Map.get(turn, :mode),
+            # The exploration's draw is sampled in the query by this seed
+            # (kumbukumbu/retrieval#7); a turn may name its own.
+            Map.get(turn, :recall_seed)
           )
 
         if Plugins.Index in active, do: base, else: %{base | near_misses: []}
@@ -711,7 +694,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
         sections
 
       [first | others] ->
-        carried = bookmark_refs(sections, @carried_bookmarks) ++ citation_pins(turn)
+        carried = fn -> bookmark_refs(sections, @carried_bookmarks) ++ citation_pins(turn) end
 
         sources =
           bookmark_refs(retrieved, @citation_sources)
@@ -726,8 +709,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
                turn.session_key,
                sources,
                carried,
-               audience,
-               Map.get(turn, :bookmark_rows)
+               audience
              ) do
           nil ->
             sections
@@ -760,7 +742,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   defp citation_pins(turn) do
     if Plugins.Pins in Plugins.active(Plugins.prefix(), turn) do
       turn.resident_id
-      |> Kumbukumbu.pins(turn.session_key, Map.get(turn, :bookmark_rows))
+      |> Kumbukumbu.pins(turn.session_key)
       |> Enum.map(& &1.number)
     else
       []

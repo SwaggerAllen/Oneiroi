@@ -1,50 +1,55 @@
 defmodule Oneiroi.Brain.Plugins.Recall do
   @moduledoc """
   Assemble the common allocation from the owners' current rows. The projection
-  lasts one assembly. Each paragraph queries the same admitted corpus.
+  lasts one assembly. Each paragraph finds its evidence first, and only the
+  records some evidence names are read and admitted (kumbukumbu/retrieval#5):
+  every paragraph then ranks the same set of them.
   """
 
   require Logger
 
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.Plugins.RecallRecords
   alias Oneiroi.Brain.Toolkit
 
   alias Oneiroi.Config
-  alias Oneiroi.Eunomia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Error, as: KumbukumbuError
   alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall.Candidate
   alias Oneiroi.Ref
   alias Oneiroi.Seshat
 
-  @common [%{"kind" => "common_room"}]
   @no_house %{house: nil, candidates: [], status: :ready, lookup: %{}}
-  @epoch ~U[1970-01-01 00:00:00Z]
-  # The kinds with record chunks of their own (kumbukumbu/retrieval#4); noun
-  # parts are the rest, read from the noun book.
+  # The kinds with record chunks of their own (kumbukumbu/retrieval#6), read
+  # only where some evidence names them; noun parts are the rest, read
+  # from the noun book.
   @chunked ~w(journal scenes position letter)
+  # The kinds a turn holds already or reads apart: her house's units
+  # whole, her transcript turns per paragraph, noun parts from the noun
+  # book. Her bookmarks are read like the records, where evidence names
+  # them.
+  @apart ~w(house/ transcript/ noun/ observation/ alias/)
   # Past every day: the embedding pass takes today's rows too.
   @far "9999-12-31"
 
+  # Days already have row owners. Repository internals, outside copies,
+  # feeds and correspondence keep their deliberate-only surfaces. Machine
+  # copies without source closure cannot be admitted on a folder label.
+  @separate ~w(journal scenes archive mail feeds external correspondence portraits nouns)
+
+  # The index by recency, with no vector (kumbukumbu#20): her bookmarks
+  # admitted in the room and the doors beside them, admitted in the
+  # queries that read them, never read whole (kumbukumbu/retrieval#7).
   def recency(turn, carried) do
     id = turn.resident_id
-    marks = bookmark_rows(id, Map.get(turn, :bookmark_rows) || Kumbukumbu.turn_bookmarks(id))
     room = Kumbukumbu.domain_now(id, turn.session_key)
+    locked = id |> Kumbukumbu.memory_locked_sessions() |> MapSet.to_list()
 
-    allowed =
-      Kumbukumbu.common_recall_admit(id, bookmarks(marks), room)
-      |> MapSet.new(& &1.citation)
+    admission =
+      id |> Kumbukumbu.common_recall_admission(room, carried) |> Map.put(:locked, locked)
 
-    rows =
-      for b <- marks.rows,
-          not b.private,
-          ref = "bookmark/#{b.number}",
-          ref not in carried,
-          ref in allowed or (b.domain_key != nil and b.domain_key != room),
-          do: b
-
-    index = Kumbukumbu.memory_ranked_index(id, turn.session_key, nil, rows)
+    index = Kumbukumbu.recall_recency_index(id, admission)
     lines = for n <- index.included, do: %{target: "bookmark/#{n}", paragraph: nil, pairs: []}
 
     Map.put(index, :retrieval_run, %{
@@ -108,14 +113,15 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   # reads depend on but her records: who she is, the room and audience
   # it was read for, the embedding model, the reads' own bounds and this
   # policy's version. A change in any of them reads the batch afresh.
-  @recall_policy 1
+  @recall_policy 2
 
   @doc false
   def batch_key(ctx, part, policy \\ @recall_policy) do
     term =
       {policy, ctx.id, ctx.room, ctx.audience, Config.fetch!(:kumbukumbu, :embedding_model),
        Config.fetch!(:kumbukumbu, :index_considered), Config.fetch!(:kumbukumbu, :passage_pages),
-       Config.fetch!(:kumbukumbu, :passage_overfetch), part}
+       Config.fetch!(:kumbukumbu, :passage_overfetch),
+       Config.fetch!(:kumbukumbu, :recall_chunk_pages), part}
 
     :crypto.hash(:sha256, :erlang.term_to_binary(term, [:deterministic]))
     |> Base.encode16(case: :lower)
@@ -162,7 +168,6 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   # reads are held (kumbukumbu#252) reads none of them again. The
   # selection across every paragraph is then made once, as before.
   defp retrieve(ctx, batches, mode, fallback) do
-    numbers = for %{citation: "bookmark/" <> n} <- ctx.rows, do: String.to_integer(n)
     held = held_batches(ctx, batches)
     started = System.monotonic_time(:millisecond)
 
@@ -172,19 +177,21 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     # turn and shared: read again for every paragraph, a long work
     # session's own big turns, which every review paragraph names, were
     # held once per paragraph and filled the server (2026-12-24).
-    {ranked, _turns} =
+    # `known` also holds every record a paragraph's evidence has read and
+    # admitted so far, so none is read twice (kumbukumbu/retrieval#5).
+    {ranked, known} =
       batches
       |> Enum.with_index()
       |> reading_order()
-      |> Enum.map_reduce(%{}, fn {batch, i}, turns ->
-        {result, turns} = rank_batch(ctx, batch, numbers, mode, held, started, turns)
-        {{i, result}, turns}
+      |> Enum.map_reduce(ctx.known, fn {batch, i}, known ->
+        {result, known} = rank_batch(ctx, batch, mode, held, started, known)
+        {{i, result}, known}
       end)
 
     ranked = ranked |> Enum.sort_by(&elem(&1, 0)) |> Enum.map(&elem(&1, 1))
 
     :ok = hold_batches(ctx, ranked)
-    merge(ctx, Enum.flat_map(ranked, & &1.entries), mode, fallback)
+    merge(ctx, Enum.flat_map(ranked, & &1.entries), mode, fallback, known)
   end
 
   defp reading_order([first | rest]), do: [first | Enum.reverse(rest)]
@@ -199,7 +206,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     end
   end
 
-  defp rank_batch(ctx, %{queries: queries, key: key} = batch, numbers, mode, held, started, turns) do
+  defp rank_batch(ctx, %{queries: queries, key: key} = batch, mode, held, started, turns) do
     bound = Config.fetch!(:kumbukumbu, :recall_batch_ms)
     stored = key && held[key]
 
@@ -213,7 +220,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
           Enum.map(queries, &elem(&1, 1)),
           ctx.audience,
           ctx.mode,
-          numbers
+          nil
         )
 
       # Each paragraph's own reads come before the ranking's transaction,
@@ -221,35 +228,25 @@ defmodule Oneiroi.Brain.Plugins.Recall do
       # proportion to her whole history (2026-12-21).
       {reads, read_turns} = batch_reads(ctx, queries, mode, stored, started, bound, turns)
 
-      entries =
+      # The bookmarks' own scores, in the batch's one transaction, each
+      # read admitted over her bookmarks in the database, never her
+      # bookmarks read whole; the paragraphs' lists are made after every
+      # batch, over the records their evidence named
+      # (kumbukumbu/retrieval#5).
+      bases =
         Oneiroi.Scope.batch(
           fn ->
-            for {{words, vector}, faces, read} <- Enum.zip([queries, matches, reads]) do
-              base =
-                Kumbukumbu.common_index(
-                  ctx.id,
-                  ctx.key,
-                  vector,
-                  numbers,
-                  ctx.marks.rows,
-                  {ctx.room, faces}
-                )
-
-              prepared = query(ctx, read, base)
-
-              %{
-                words: words,
-                vector: vector,
-                base: base,
-                prepared: prepared,
-                list: prepared.(ctx.docs),
-                read: read,
-                batch: batch[:number]
-              }
+            for {{_words, vector}, faces} <- Enum.zip(queries, matches) do
+              Kumbukumbu.recall_index(ctx.id, ctx.key, vector, ctx.admission, {ctx.room, faces})
             end
           end,
           timeout: bound
         )
+
+      entries =
+        for {{words, vector}, base, read} <- Enum.zip([queries, bases, reads]) do
+          %{words: words, vector: vector, base: base, read: read, batch: batch[:number]}
+        end
 
       {%{key: key, fresh: is_nil(stored), entries: entries}, read_turns}
     rescue
@@ -316,7 +313,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
        when length(paragraphs) == length(queries) do
     Enum.map_reduce(Enum.zip(queries, paragraphs), turns, fn {{words, _vector}, %{hits: hits}},
                                                              turns ->
-      {read, turns} = reads_with(ctx, words, fn -> {hits, :read} end, bound, turns)
+      {read, turns} = reads_with(ctx, words, &{hits, :read, &1}, bound, turns)
       {Map.put(read, :held_at, at), turns}
     end)
   end
@@ -333,16 +330,16 @@ defmodule Oneiroi.Brain.Plugins.Recall do
 
   # Past the recall budget: no hits, only what the words cite.
   defp unqueried(ctx, words, turns) do
-    {read, turns} = reads_with(ctx, words, fn -> chunks(ctx, nil) end, nil, turns)
+    {read, turns} = reads_with(ctx, words, &chunks(ctx, nil, &1), nil, turns)
     {Map.put(read, :budget_exhausted, true), turns}
   end
 
   # Arm A of the comparison reads no chunks (kumbukumbu#232's arms).
   defp fresh_read(ctx, words, _vector, :a, bound, turns),
-    do: reads_with(ctx, words, fn -> chunks(ctx, nil) end, bound, turns)
+    do: reads_with(ctx, words, &chunks(ctx, nil, &1), bound, turns)
 
   defp fresh_read(ctx, words, vector, _mode, bound, turns),
-    do: reads_with(ctx, words, fn -> chunks(ctx, vector) end, bound, turns)
+    do: reads_with(ctx, words, &chunks(ctx, vector, &1), bound, turns)
 
   # A batch read whole and fresh is held for the turns after it: every
   # paragraph with its vector, its transcript passages read, nothing cut
@@ -363,17 +360,17 @@ defmodule Oneiroi.Brain.Plugins.Recall do
       is_list(vector) and read.passages == :read and not Map.has_key?(read, :budget_exhausted) and
         not Map.has_key?(read, :degraded)
 
-  # The selection across every batch's paragraphs, in one transaction of
-  # its own: the paragraphs share the room in rounds (kumbukumbu#46).
-  # With every batch degraded the index is by recency, as with no vector.
-  defp merge(ctx, entries, mode, fallback) do
-    live = Enum.reject(entries, &Map.has_key?(&1.read, :degraded))
-
-    if live == [] do
+  # The selection across every batch's paragraphs: the paragraphs share
+  # the room in rounds (kumbukumbu#46), over the records their evidence
+  # named, read first; the selection itself holds no connection. With
+  # every batch degraded the index is by recency, as with no vector.
+  defp merge(ctx, entries, mode, fallback, known) do
+    if Enum.all?(entries, &Map.has_key?(&1.read, :degraded)) do
       index = fallback.()
       put_in(index.retrieval_run[:paragraphs], record_paragraphs(index, entries))
     else
-      Oneiroi.Scope.batch(fn -> rank_queries(ctx, entries, live, mode) end)
+      entries = evidenced(ctx, entries, known)
+      rank_queries(ctx, entries, Enum.reject(entries, &Map.has_key?(&1.read, :degraded)), mode)
     end
   end
 
@@ -397,10 +394,11 @@ defmodule Oneiroi.Brain.Plugins.Recall do
         house_turn: ctx.house
       })
 
-    draw =
-      if mode == :live,
-        do: Enum.shuffle(Enum.filter(elem(hd(live).list, 1), &(&1.kind == "bookmark"))),
-        else: []
+    # A sample of her admitted bookmarks, as many as the exploration
+    # could place with headroom for those the ranking takes and the
+    # budget turns away (kumbukumbu/retrieval#5); never the whole list
+    # shuffled.
+    draw = if mode == :live, do: draw(ctx, elem(hd(live).list, 1)), else: []
 
     select = fn lists ->
       Kumbukumbu.common_recall_select_many(
@@ -423,12 +421,39 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     result = put_in(result.run.paragraphs, paragraphs)
     index = build_index(base, result, slug, seeds, bases)
     doors = live |> Enum.flat_map(& &1.base.doors) |> Enum.uniq()
-    index = Kumbukumbu.append_doors(index, ctx.marks.rows, doors)
+    index = Kumbukumbu.append_doors(index, Kumbukumbu.bookmarks_numbered(ctx.id, doors), doors)
 
     with_holds(index, ctx.alternatives, fn docs ->
       result = select.(for query <- prepared, do: query.(docs))
       build_index(base, result, slug, seeds, bases)
     end)
+  end
+
+  # The draw's sample, made in the query by the turn's seed; a drawn
+  # bookmark the first paragraph's list holds is that list's entry, as
+  # the selection named it.
+  defp draw(ctx, list) do
+    listed = Map.new(list, &{&1.citation, &1})
+
+    sample =
+      Kumbukumbu.common_recall_bookmark_draw(
+        ctx.id,
+        MapSet.to_list(ctx.locked),
+        ctx.admission,
+        ctx.seed,
+        draws()
+      )
+
+    for b <- sample do
+      c = bookmark_candidate(b)
+      name = ctx.slug <> ":" <> c.citation
+      Map.get(listed, name, %{c | citation: name})
+    end
+  end
+
+  defp draws do
+    limits = Kumbukumbu.common_recall_limits()
+    limits.explored.lines * 3 + limits.ranked.lines
   end
 
   defp record_paragraph(p, %{words: words, read: read} = e) do
@@ -443,7 +468,8 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   def build(turn, slug, text, base, carried) do
     ctx = snapshot(turn, slug, carried, repository_reads(turn, slug))
     base = Map.merge(base, %{house_status: ctx.house_status, house_turn: ctx.house})
-    prepared = query(ctx, reads(ctx, text, nil), base)
+    {read, known} = reads_with(ctx, text, &chunks(ctx, nil, &1), nil, ctx.known)
+    [%{prepared: prepared}] = evidenced(ctx, [%{words: text, base: base, read: read}], known)
 
     select = fn docs ->
       {words, rows} = prepared.(docs)
@@ -475,9 +501,11 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   end
 
   # What the snapshot reads from the resident's repository rather than
-  # the database: her registered documents' words, the noun book's
-  # history and her household's units. Each database read among them is
-  # its own short transaction; none is open across a round trip.
+  # the database: her tree, the noun book's history and her household's
+  # units. Her documents' words are read later, for the documents some
+  # evidence named alone (kumbukumbu/retrieval#5). Each database read
+  # among them is its own short transaction; none is open across a
+  # round trip.
   @doc false
   def repository_reads(turn, slug) do
     id = turn.resident_id
@@ -486,15 +514,12 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     # house's copy. Nothing is cut for it (kumbukumbu/domains#16).
     audience = Map.get(turn, :audience)
 
-    # One tree read for both: her documents' words and the noun book are
-    # read by their blobs' shas, through the caches keyed by them (apsu#79).
+    # One tree read for both: the noun book now, the named documents'
+    # words later, each by its blobs' shas, through the caches keyed by
+    # them (apsu#79).
     files = Seshat.repository_files(id)
 
-    %{
-      house: house(turn, slug, audience),
-      documents: documents(id, files),
-      book: Seshat.noun_book_at(id, files)
-    }
+    %{house: house(turn, slug, audience), files: files, book: Seshat.noun_book_at(id, files)}
   end
 
   defp snapshot(turn, slug, carried, held) do
@@ -505,30 +530,79 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     # ordinary turn recalls whole (kumbukumbu/domains#16).
     audience = Map.get(turn, :composed_for)
     locked = Kumbukumbu.memory_locked_sessions(id)
-    marks = bookmark_rows(id, Map.get(turn, :bookmark_rows) || Kumbukumbu.turn_bookmarks(id))
     origins = Map.get(turn, :recall_origins, [])
     house = Map.get(held, :house, @no_house)
     units = house.candidates
 
-    sources =
-      bookmarks(marks) ++
-        journal(id, today, locked) ++
-        scenes(id, today) ++ positions(id) ++ letters(id, locked) ++ held.documents
+    # What a document needs to be one recall may admit, read once: her
+    # registered kinds and her identity files' paths.
+    {identity, kinds} =
+      Oneiroi.Scope.batch(fn -> {AgathosDaimon.identity_context(id), Seshat.kinds(id)} end)
 
-    rows =
+    reading = %{
+      id: id,
+      room: room,
+      today: today,
+      locked: locked,
+      carried: carried,
+      admission:
+        Map.put(
+          Kumbukumbu.common_recall_admission(id, room, carried),
+          :locked,
+          MapSet.to_list(locked)
+        ),
+      # The exploration's draw is made in the query by this seed
+      # (kumbukumbu/retrieval#5); a turn may name its own, so a test
+      # holds the draw.
+      seed: Map.get(turn, :recall_seed) || Base.encode16(:crypto.strong_rand_bytes(8)),
+      files: Map.get(held, :files),
+      registry: %{
+        prefix: Enum.map(identity, &elem(&1, 0)),
+        registered: Enum.map(kinds, & &1.kind),
+        separate: @separate
+      },
+      dropped: MapSet.new(),
+      details: %{}
+    }
+
+    # A unit's source document is read with the units, so which of the
+    # two represents them (seshat#192) is decided as before; every other
+    # document waits for evidence to name it.
+    sources = named_documents(reading, for(%{pair: {target, _, _}} <- units, do: target), [])
+
+    # Her house's units are held whole and admitted here, as no table
+    # holds them; the sources were read admitted, in their statement,
+    # and her bookmarks are read admitted where evidence names them.
+    admitted =
       Kumbukumbu.common_recall_admit(
         id,
-        sources ++ units,
+        units,
         room,
         Seshat.house_metadata(house, Enum.map(units, & &1.citation))
       )
+      |> Kernel.++(sources)
       |> representatives()
       |> Enum.reject(&(&1.citation in carried))
+
+    named = MapSet.new(sources, & &1.citation)
+    {kept, rows} = Enum.split_with(admitted, &MapSet.member?(named, &1.citation))
+    kept_names = MapSet.new(kept, & &1.citation)
+
+    reading = %{
+      reading
+      | dropped: MapSet.difference(named, kept_names),
+        details: for(%{detail: d} = k <- kept, is_binary(d), into: %{}, do: {k.citation, d})
+    }
 
     {docs, alternatives} =
       Seshat.noun_book_ambient(id, room, Seshat.annotation_room(turn), held.book)
 
-    {records, extra} = chunked(rows, docs, alternatives, slug, carried)
+    {shown, extra} = chunked(docs, alternatives, slug, carried)
+
+    known =
+      Enum.reduce(kept, %{}, fn k, known ->
+        known |> Map.put({:record, k.citation}, k) |> Map.put({:hash, k.citation}, k.revision)
+      end)
 
     recent =
       Kumbukumbu.latest_messages(
@@ -538,8 +612,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
       )
       |> MapSet.new(& &1.turn_ref)
 
-    %{
-      id: id,
+    Map.merge(reading, %{
       key: turn.session_key,
       mode: Map.get(turn, :mode),
       slug: slug,
@@ -548,24 +621,21 @@ defmodule Oneiroi.Brain.Plugins.Recall do
       house_status: house.status,
       docs: docs,
       alternatives: alternatives,
-      records: records,
+      shown: Map.new(shown, &{&1.ref, &1.digest}),
       extra_records: extra,
-      marks: marks,
       origins: origins,
       audience: audience,
-      room: room,
-      locked: locked,
       recent: recent,
       corrections: Seshat.transcript_corrections(turn) |> Enum.group_by(&{&1.key, &1.ref}),
-      carried: carried
-    }
+      known: known
+    })
   end
 
-  # The admitted records with chunks of their own, each at the digest of
-  # its current words, and apart from them the noun parts only a hold's
-  # alternative shows, so a held part never takes a place among the
-  # nearest the selection itself considers.
-  defp chunked(rows, docs, alternatives, slug, carried) do
+  # The noun parts the selection shows, each at the digest of its current
+  # words, and apart from them the noun parts only a hold's alternative
+  # shows, so a held part never takes a place among the nearest the
+  # selection itself considers.
+  defp chunked(docs, alternatives, slug, carried) do
     parts = fn docs -> Enum.reject(nouns(docs, slug), &(&1.citation in carried)) end
     shown = parts.(docs)
     present = MapSet.new(shown, & &1.citation)
@@ -576,7 +646,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
       |> Enum.reject(&MapSet.member?(present, &1.citation))
       |> Enum.uniq_by(& &1.citation)
 
-    {chunk_keys(Enum.filter(rows, &(&1.kind in @chunked)) ++ shown), chunk_keys(extra)}
+    {chunk_keys(shown), chunk_keys(extra)}
   end
 
   defp chunk_keys(rows) do
@@ -600,38 +670,31 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     locked = Kumbukumbu.memory_locked_sessions(id)
 
     rows =
-      journal(id, @far, locked) ++
-        scenes(id, @far) ++
-        positions(id) ++
-        letters(id, locked) ++ nouns(Seshat.noun_book_embeddable(id), "")
+      RecallRecords.journal(id, @far, locked, :all) ++
+        RecallRecords.scenes(id, @far, :all) ++
+        RecallRecords.positions(id, :all) ++
+        RecallRecords.letters(id, locked, :all) ++ nouns(Seshat.noun_book_embeddable(id), "")
 
     for r <- rows,
         Kumbukumbu.common_recall_embeddable?(r.labels),
         do: %{ref: r.citation, kind: r.kind, words: r.words}
   end
 
-  # What a paragraph reads for itself, before its ranking: the routes
-  # its citations name, read first and outside any transaction since a
-  # citation resolves through the library, which may read the
-  # repository over HTTP; then its passage and chunk hits and the
-  # transcript turns those name, sharing one (apsu#69).
-  defp reads(ctx, words, vector) do
-    {read, _turns} = reads_with(ctx, words, fn -> chunks(ctx, vector) end, nil, %{})
-    read
-  end
-
-  # A paragraph's reads with its hits found by `hits`: read now, or
+  # A paragraph's reads with its hits found by `find`: read now, or
   # taken from the store (kumbukumbu#252); in a transaction bounded by
-  # its batch's (kumbukumbu#251), or by the pool's own. `turns` holds
-  # the transcript turns earlier paragraphs of the turn already read,
-  # answered with the ones this paragraph adds.
+  # its batch's (kumbukumbu#251), or by the pool's own. The routes its
+  # citations name are read first and outside any transaction, since a
+  # citation resolves through the library, which may read the
+  # repository over HTTP. `turns` holds the transcript turns and the
+  # records earlier paragraphs of the turn already read, answered with
+  # the ones this paragraph adds.
   defp reads_with(ctx, words, find, bound, turns) do
     routes = citations(words, ctx)
     opts = if bound, do: [timeout: bound], else: []
 
     Oneiroi.Scope.batch(
       fn ->
-        {hits, read} = find.()
+        {hits, read, turns} = find.(turns)
         requested = Enum.map(ctx.origins ++ hits, & &1.target) ++ Enum.map(routes, &elem(&1, 0))
         {rows, turns} = transcripts(ctx, requested, turns)
 
@@ -641,8 +704,12 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     )
   end
 
-  defp query(ctx, %{words: words, routes: routes, hits: hits, turns: turns}, base) do
-    scored = Enum.map(ctx.rows ++ turns, &bookmark_score(&1, base))
+  # A paragraph's list: her bookmarks and units, every record some
+  # paragraph's evidence named (kumbukumbu/retrieval#5), its own
+  # transcript turns and the noun parts, with its hits and the learned
+  # connections the turn read for every paragraph at once.
+  defp query(ctx, records, %{words: words, routes: routes, hits: hits, turns: turns}, base, edges) do
+    scored = Enum.map(ctx.rows ++ records ++ turns, &bookmark_score(&1, base))
 
     # Reuse the paragraph hits and scores when checking what each hold suppressed.
     fn docs ->
@@ -657,7 +724,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
           Config.fetch!(:kumbukumbu, :index_considered)
         )
 
-      {Seshat.citation_strip(words), connect(rows, ctx.slug, routes, base, ctx.id)}
+      {Seshat.citation_strip(words), connect(rows, ctx.slug, routes, base, edges)}
     end
   end
 
@@ -684,26 +751,112 @@ defmodule Oneiroi.Brain.Plugins.Recall do
 
   defp bookmark_score(row, _), do: row
 
-  defp chunks(_, nil), do: {[], :read}
+  defp chunks(_, nil, known), do: {[], :read, known}
 
-  defp chunks(ctx, vector) do
+  defp chunks(ctx, vector, known) do
     limit = Config.fetch!(:kumbukumbu, :index_considered)
-    docs = Enum.filter(ctx.rows, & &1.path)
     {passages, read} = passages(ctx, vector, limit)
-
-    records = Kumbukumbu.record_chunks_nearest(ctx.id, vector, ctx.records, limit)
+    {records, known} = record_hits(ctx, vector, limit, known)
+    {documents, known} = document_hits(ctx, vector, limit, known)
     house = house_hits(ctx, vector, limit)
 
     nearest =
-      (house ++
-         passages ++ Seshat.admitted_chunks(ctx.id, vector, docs, limit) ++ records)
+      (house ++ passages ++ documents ++ records)
       |> Enum.filter(&is_number(&1.distance))
       |> Enum.sort_by(&{&1.distance, &1.chunk, &1.target})
       |> Enum.take(limit)
 
     # Read apart, for the holds' alternatives alone (with_chunks keeps
     # each selection to its own records).
-    {nearest ++ Kumbukumbu.record_chunks_nearest(ctx.id, vector, ctx.extra_records, limit), read}
+    {nearest ++ Kumbukumbu.record_chunks_nearest(ctx.id, vector, ctx.extra_records, limit), read,
+     known}
+  end
+
+  # A paragraph's nearest record chunks (kumbukumbu/retrieval#6): her
+  # chunks a page at a time, the records each page names read and
+  # admitted, a chunk counted only at its record's current digest, until
+  # the paragraph has as many as it considers.
+  defp record_hits(ctx, vector, limit, known) do
+    paged(limit, known, &Kumbukumbu.record_chunks_page(ctx.id, vector, &1, &2), fn page, known ->
+      targets = for %{target: t} <- page, kind(t) in @chunked, do: t
+      known = load(ctx, targets, known)
+      counted = for hit <- page, current?(ctx, known, hit), do: hit
+
+      {for(hit <- Kumbukumbu.record_chunks_texts(ctx.id, counted), do: Map.delete(hit, :digest)),
+       known}
+    end)
+  end
+
+  defp current?(ctx, known, %{target: target, digest: digest}) do
+    case known[{:record, target}] do
+      %{words: words} when is_binary(words) -> Kumbukumbu.record_chunks_digest(words) == digest
+      _ -> Map.get(ctx.shown, target) == digest
+    end
+  end
+
+  # A paragraph's nearest document chunks, the same way: each page's
+  # chunks read with their documents' registrations and admitted in one
+  # statement, their words read only once the turn's evidence is in
+  # (kumbukumbu/retrieval#5).
+  defp document_hits(ctx, vector, limit, known) do
+    paged(limit, known, &Seshat.document_chunk_page(ctx.id, vector, &1, &2), fn page, known ->
+      pairs = Enum.map(page, &{&1.path, &1.chunk})
+      query = Seshat.document_chunks_recall_query(ctx.id, pairs, ctx.registry)
+      rows = Kumbukumbu.common_recall_admitted(ctx.id, :own, query, ctx.admission)
+      {stubs, known} = documents_known(ctx, rows, known)
+      by_pair = Map.new(rows, &{{&1.path, &1.chunk}, &1})
+
+      hits =
+        for %{path: path, chunk: chunk} = hit <- page,
+            stub = stubs[path],
+            row = by_pair[{path, chunk}] do
+          %{
+            target: stub.citation,
+            chunk: chunk,
+            text: row.text,
+            distance: hit.distance,
+            version: %{
+              lineage: row.lineage,
+              path: row.indexed_path,
+              commit: row.indexed_commit,
+              digest: row.paragraph_digest
+            }
+          }
+        end
+
+      {hits, known}
+    end)
+  end
+
+  # Pages of `read`, each `KUMBUKUMBU_PASSAGE_OVERFETCH` times `limit`,
+  # at most `KUMBUKUMBU_RECALL_CHUNK_PAGES` of them, `keep` choosing
+  # what counts of each, until `limit` count.
+  defp paged(limit, known, read, keep) do
+    fetch = limit * Config.fetch!(:kumbukumbu, :passage_overfetch)
+
+    pages(
+      read,
+      keep,
+      fetch,
+      limit,
+      nil,
+      Config.fetch!(:kumbukumbu, :recall_chunk_pages),
+      [],
+      known
+    )
+  end
+
+  defp pages(_read, _keep, _fetch, limit, _cursor, 0, kept, known),
+    do: {Enum.take(kept, limit), known}
+
+  defp pages(read, keep, fetch, limit, cursor, left, kept, known) do
+    {page, next} = read.(fetch, cursor)
+    {more, known} = keep.(page, known)
+    kept = kept ++ more
+
+    if is_nil(next) or length(kept) >= limit,
+      do: {Enum.take(kept, limit), known},
+      else: pages(read, keep, fetch, limit, next, left - 1, kept, known)
   end
 
   # A paragraph's transcript passages, bounded (kumbukumbu#247): at most
@@ -735,25 +888,24 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   defp passage_pages(ctx, vector, limit, cursor, pages) do
     size = Config.fetch!(:kumbukumbu, :index_considered)
 
-    case Kumbukumbu.common_recall_passage_page(ctx.id, vector, size, cursor) do
+    case Kumbukumbu.common_recall_passage_page(
+           ctx.id,
+           vector,
+           size,
+           cursor,
+           nil,
+           {ctx.admission, ctx.recent}
+         ) do
       {:error, _} = error -> error
       {page, next} -> passage_hits(ctx, vector, limit, page, next, pages)
     end
   end
 
+  # The page's passages are of turns the doors and the admission let in,
+  # in the statement that read them (kumbukumbu/retrieval#5).
   defp passage_hits(ctx, vector, limit, page, next, pages) do
-    labels = Kumbukumbu.common_recall_labels(ctx.id, Enum.map(page, & &1.ref))
-
-    rows =
-      for p <- page,
-          is_number(p.distance),
-          eligible_turn?(ctx, p.session, p.ref),
-          do: %{citation: "transcript/#{p.session}/#{p.ref}", labels: labels[p.ref], passage: p}
-
-    allowed = Kumbukumbu.common_recall_admit(ctx.id, rows, ctx.room)
-
     hits =
-      for %{citation: target, passage: p} <- allowed do
+      for p <- page, is_number(p.distance), target = "transcript/#{p.session}/#{p.ref}" do
         %{
           target: target,
           text: p.text,
@@ -856,163 +1008,268 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     [%{origin: "authored", target: source.citation, path: []} | people]
   end
 
-  # The turn's one read of every bookmark (kumbukumbu#198) as the witness
-  # reads it, when the turn holds it.
-  defp bookmark_rows(id, held) do
-    rows = if held, do: Kumbukumbu.for_witness(id, held), else: Kumbukumbu.witness_bookmarks(id)
-    anchors = Kumbukumbu.common_recall_labels(id, Enum.map(rows, & &1.anchor_ref))
+  # The named bookmarks, read admitted in one statement
+  # (kumbukumbu/retrieval#5): none pinned, none private, none carried and
+  # none the room refuses, each labelled by its anchor turn, else its own.
+  defp bookmarks(_ctx, []), do: []
 
-    # A bookmark's own kept labels only where its anchor turn says nothing.
-    labels =
-      Kumbukumbu.bookmark_labels(
-        id,
-        for(b <- rows, is_nil(anchors[b.anchor_ref]), do: b.number)
-      )
+  defp bookmarks(ctx, names) do
+    numbers =
+      for "bookmark/" <> n <- names, {number, ""} <- [Integer.parse(n)], uniq: true, do: number
 
-    %{rows: rows, labels: labels, anchors: anchors}
+    ctx.id
+    |> Kumbukumbu.common_recall_bookmarks(numbers, MapSet.to_list(ctx.locked), ctx.admission)
+    |> Enum.map(&bookmark_candidate/1)
   end
 
-  defp bookmarks(%{rows: rows, labels: labels, anchors: anchors}) do
-    for b <- rows, not b.private, is_nil(b.pinned_at) do
-      source = Map.get(anchors, b.anchor_ref, labels[b.number])
-      candidate("bookmark", b.number, b.line, source, b.weighed_at || b.created_at)
+  # A bookmark read admitted (kumbukumbu/retrieval#5) as a candidate.
+  defp bookmark_candidate(b),
+    do: candidate("bookmark", b.number, b.line, b.labels, b.weighed_at || b.created_at)
+
+  # A listed document, read admitted, as a candidate before its words are
+  # read: its citation, labels and lineage, and its registered hash as
+  # its revision until its words say what it is.
+  defp document_stub(d) do
+    %Candidate{
+      kind: d.kind,
+      citation: d.citation,
+      excerpt: "",
+      labels: d.labels,
+      revision: d.hash,
+      lineage: d.lineage,
+      path: d.path
+    }
+  end
+
+  # The admitted documents among `rows` as stubs, none a unit represents
+  # (seshat#192), each with what promoted it.
+  defp admitted_documents(ctx, rows) do
+    for s <- rows |> Enum.uniq_by(& &1.path) |> Enum.map(&document_stub/1),
+        not MapSet.member?(ctx.dropped, s.citation) do
+      case ctx.details[s.citation] do
+        nil -> s
+        detail -> %{s | detail: detail}
+      end
     end
   end
 
-  defp journal(id, today, locked) do
-    rows =
-      Kumbukumbu.memory_with_derived(
-        id,
-        "journal",
-        Seshat.journal_entries_since(id, @epoch),
-        &"#{&1.day}/#{&1.number}"
+  # The documents cited by name or reached by lineage, read by their
+  # registrations and admitted in one statement (kumbukumbu/retrieval#5).
+  defp named_documents(_ctx, [], []), do: []
+
+  defp named_documents(ctx, citations, lineages) do
+    wanted = MapSet.new(citations)
+    lines = MapSet.new(lineages)
+
+    query =
+      Seshat.documents_recall_query(
+        ctx.id,
+        Enum.flat_map(citations, &paths/1),
+        lineages,
+        ctx.registry
       )
 
-    origins = Kumbukumbu.common_recall_labels(id, Enum.map(rows, & &1.turn_ref))
+    rows = Kumbukumbu.common_recall_admitted(ctx.id, :own, query, ctx.admission)
 
-    for r <- rows,
-        r.day < today,
-        r.kind in ~w(plan note todo wrap),
-        not MapSet.member?(locked, r.session_key) do
-      status = if r.done_at, do: "done", else: r.kind
-
-      candidate(
-        "journal",
-        "#{r.day}/#{r.number}",
-        "#{status} — #{r.text}",
-        inherited(r.labels, origins[r.turn_ref]),
-        r.done_at || r.at
-      )
-    end
+    for s <- admitted_documents(ctx, rows),
+        MapSet.member?(wanted, s.citation) or MapSet.member?(lines, s.lineage),
+        do: s
   end
 
-  defp scenes(id, today) do
-    scenes = Seshat.scenes(id, "1970-01-01", today) |> Enum.flat_map(& &1.scenes)
-    # Each scene's labels and restating check, derived (kumbukumbu#240).
-    facts = Kumbukumbu.scene_facts_for_scenes(id, scenes)
-
-    for s <- scenes,
-        f = facts[Kumbukumbu.scene_facts_owner(s)],
-        [_ | _] = labels <- [f && f.labels],
-        adds_information?(s, f) do
-      people = Enum.join(s.people || [], ", ")
-      text = "#{s.title} #{s.from_turn}–#{s.to_turn} #{people} #{s.mood} #{s.summary}"
-
-      revision =
-        Enum.max(Enum.reject([s.mood_corrected_at, s.corrected_at, s.at], &is_nil/1), DateTime)
-
-      row = candidate("scenes", "#{s.day}/#{s.number}", text, labels, revision)
-      links = for person <- s.people || [], do: %{origin: "people", person: person, path: []}
-      %{row | evidence: links}
-    end
+  # Where a document cited `kind/ref` may be registered: under its kind's
+  # folder or not, with `.md` or without.
+  defp paths(citation) do
+    rest = citation |> String.split("/", parts: 2) |> List.last()
+    Enum.uniq([citation <> ".md", citation, rest <> ".md", rest])
   end
 
-  # A structured annotation or a new summary adds information. Repeating a
-  # passage verbatim, including with different punctuation, does not: a
-  # reordered quotation or a splice across messages adds no new concepts
-  # when every term of the summary is a word of the range, which the
-  # derived check holds (kumbukumbu#240).
-  defp adds_information?(s, facts),
-    do: Kumbukumbu.scene_facts_normalize(s.summary) != "" and not facts.restated
-
-  defp positions(id) do
-    positions = Eunomia.held_positions(id)
-    labels = Kumbukumbu.common_recall_labels(id, Enum.map(positions, & &1.turn_ref))
-
-    for p <- positions,
-        do: candidate("position", p.number, p.statement, labels[p.turn_ref], p.taken_at)
-  end
-
-  defp letters(id, locked) do
-    letters = Kumbukumbu.with_derived(id, "letter", Kumbukumbu.letters(id), & &1.number)
-    origins = Kumbukumbu.common_recall_labels(id, Enum.map(letters, & &1.turn_ref))
-    kept = for l <- letters, not l.sealed, not MapSet.member?(locked, l.from_session), do: l
-    own = Kumbukumbu.letters_labels(id, kept)
-
-    for l <- kept do
-      candidate(
-        "letter",
-        l.number,
-        l.text,
-        inherited(own[l.number], origins[l.turn_ref]),
-        l.sent_at
-      )
-    end
-  end
-
-  defp inherited(nil, _), do: nil
-  defp inherited(labels, nil), do: labels
-  defp inherited(labels, origins), do: Enum.uniq(labels ++ origins)
-
-  # Days already have row owners. Repository internals, outside copies,
-  # feeds and correspondence keep their deliberate-only surfaces. Machine
-  # copies without source closure cannot be admitted on a folder label.
-  @separate ~w(journal scenes archive mail feeds external correspondence portraits nouns)
-  defp documents(id, files) do
-    # The registry's reads share one transaction; each document's words
-    # are then read from the repository with none open.
-    {identity, kinds, documents} =
-      Oneiroi.Scope.batch(fn ->
-        {Oneiroi.AgathosDaimon.identity_context(id), Seshat.kinds(id), Seshat.documents(id)}
+  # Each page's admitted documents, remembered once for the turn: by
+  # path, their stubs, and `known` with every one of them read.
+  defp documents_known(ctx, rows, known) do
+    known =
+      ctx
+      |> admitted_documents(rows)
+      |> Enum.reduce(known, &remember/2)
+      |> then(fn known ->
+        Enum.reduce(rows, known, &Map.put_new(&2, {:record, &1.citation}, nil))
       end)
 
-    prefix = MapSet.new(identity, &elem(&1, 0))
-    registered = MapSet.new(kinds, & &1.kind)
+    stubs =
+      for r <- Enum.uniq_by(rows, & &1.path),
+          %Candidate{} = s <- [known[{:record, r.citation}]],
+          into: %{},
+          do: {r.path, s}
 
-    admitted =
-      for d <- documents,
-          MapSet.member?(registered, d.kind),
-          not MapSet.member?(prefix, d.path),
-          d.kind not in @separate,
-          is_nil(d.missing_at),
-          d.status not in ~w(archive archived tombstone),
-          d.written_by_kind in ["resident", "witness"],
-          is_nil(d.source_repo),
-          not is_nil(d.classified_at),
-          do: d
+    {stubs, known}
+  end
 
-    # Their words read together by blob sha, never a document at a time.
+  defp remember(%Candidate{path: path} = s, known) when is_binary(path) do
+    known
+    |> Map.put_new({:record, s.citation}, s)
+    |> Map.put_new({:hash, s.citation}, s.revision)
+  end
+
+  defp remember(%Candidate{} = row, known), do: Map.put_new(known, {:record, row.citation}, row)
+
+  defp kind(citation), do: citation |> String.split("/", parts: 2) |> hd()
+
+  # The records `citations` name that the turn has not read yet, read a
+  # kind a statement and admitted in it (kumbukumbu/retrieval#5): journal rows,
+  # scenes, positions and letters by their keys, documents by their
+  # registrations. What the turn holds already, or reads apart, is not
+  # read here; a name that reads nothing admitted is known as none.
+  defp load(ctx, citations, known) do
+    wanted =
+      citations
+      |> Enum.uniq()
+      |> Enum.reject(&(Map.has_key?(known, {:record, &1}) or String.starts_with?(&1, @apart)))
+
+    if wanted == [] do
+      known
+    else
+      {marks, wanted_rest} = Enum.split_with(wanted, &String.starts_with?(&1, "bookmark/"))
+      {records, documents} = Enum.split_with(wanted_rest, &(kind(&1) in @chunked))
+      rows = RecallRecords.admitted(ctx, Enum.group_by(records, &kind/1)) ++ bookmarks(ctx, marks)
+      known = Enum.reduce(rows ++ named_documents(ctx, documents, []), known, &remember/2)
+      Enum.reduce(wanted, known, &Map.put_new(&2, {:record, &1}, nil))
+    end
+  end
+
+  # The named documents' words, read together by blob sha with no
+  # transaction open, never a document at a time; a document whose words
+  # are not in her tree is known as none.
+  defp words(ctx, known) do
+    stubs = for {{:record, _}, %Candidate{path: p, words: nil} = s} <- known, is_binary(p), do: s
+
     texts =
-      case files do
-        {:ok, tree} -> Seshat.document_words(id, tree, Enum.map(admitted, & &1.path))
+      case {stubs, ctx.files} do
+        {[], _} -> %{}
+        {_, {:ok, tree}} -> Seshat.document_words(ctx.id, tree, Enum.map(stubs, & &1.path))
         _unread -> %{}
       end
 
-    for d <- admitted, words = Map.get(texts, d.path), is_binary(words) do
-      labels =
-        if d.class_domain || d.class_person,
-          do: [%{"person" => d.class_person, "domain" => d.class_domain}],
-          else: @common
+    Enum.reduce(stubs, known, fn s, known ->
+      row =
+        case Map.get(texts, s.path) do
+          words when is_binary(words) ->
+            ref = String.replace_prefix(s.citation, s.kind <> "/", "")
+            row = candidate(s.kind, ref, words, s.labels, Seshat.document_hash(words))
+            %{row | lineage: s.lineage, path: s.path, detail: s.detail}
 
-      ref = d.path |> String.replace_prefix(d.kind <> "/", "") |> String.replace_suffix(".md", "")
-      row = candidate(d.kind, ref, words, labels, Seshat.document_hash(words))
-      %{row | lineage: d.lineage, path: d.path}
+          _ ->
+            nil
+        end
+
+      Map.put(known, {:record, s.citation}, row)
+    end)
+  end
+
+  # What every paragraph ranks (kumbukumbu/retrieval#5): the records its
+  # evidence and every other paragraph's named (hits, citations and
+  # supplied origins), the destinations of the learned connections out
+  # of them, read once for the turn, and the records the named documents
+  # and noun parts cite, so an authored link is explained as before. Each
+  # paragraph then has its list.
+  defp evidenced(ctx, entries, known) do
+    live = Enum.reject(entries, &Map.has_key?(&1.read, :degraded))
+
+    named =
+      Enum.flat_map(live, fn e ->
+        Enum.map(e.read.hits, & &1.target) ++
+          Enum.map(e.read.routes, &elem(&1, 0)) ++ bookmark_names(e.base)
+      end) ++ Enum.map(ctx.origins, & &1.target)
+
+    known = words(ctx, load(ctx, named, known))
+
+    parts =
+      Enum.flat_map([ctx.docs | Enum.map(ctx.alternatives, &elem(&1, 1))], &nouns(&1, ctx.slug))
+
+    edges = Kumbukumbu.common_recall_edges(ctx.id, starts(ctx, live, loaded(known) ++ parts))
+
+    {lineages, destinations} =
+      edges
+      |> Enum.map(& &1.destination)
+      |> Enum.uniq()
+      |> Enum.split_with(&String.starts_with?(&1, "lineage:"))
+
+    lineages = Enum.map(lineages, &String.replace_prefix(&1, "lineage:", ""))
+
+    known =
+      ctx
+      |> named_documents([], lineages)
+      |> Enum.reduce(load(ctx, destinations, known), &remember/2)
+      |> then(&words(ctx, &1))
+
+    cited = Enum.flat_map(loaded(known) ++ parts ++ ctx.rows, &authored_names(&1, ctx.slug))
+    records = loaded(words(ctx, load(ctx, cited, known)))
+    hits = current_hits(known)
+
+    for e <- entries do
+      if Map.has_key?(e.read, :degraded) do
+        e
+      else
+        read = Map.update!(e.read, :hits, &Enum.filter(&1, hits))
+        prepared = query(ctx, records, read, e.base, edges)
+        Map.merge(e, %{prepared: prepared, list: prepared.(ctx.docs)})
+      end
     end
   end
 
-  defp eligible_turn?(ctx, key, ref) do
-    key not in ctx.locked and ref not in ctx.recent and
-      "transcript/#{key}/#{ref}" not in ctx.carried
+  # The bookmarks a paragraph's ranked index scored, reached or drew: the
+  # ones its evidence names.
+  defp bookmark_names(base) do
+    numbers =
+      Map.keys(Map.get(base, :similarities, %{})) ++
+        Map.keys(Map.get(base, :rank_scores, %{})) ++
+        Map.get(base, :explored, []) ++ Map.get(base, :seeds, [])
+
+    Enum.map(numbers, &"bookmark/#{&1}") ++ Map.keys(Map.get(base, :paths, %{}))
+  end
+
+  defp loaded(known) do
+    for({{:record, _}, %Candidate{words: words} = row} <- known, is_binary(words), do: row)
+    |> Enum.sort_by(& &1.citation)
+  end
+
+  # A document's chunk counts only while its registered hash is the hash
+  # of its words now, as when admission was read with its words.
+  defp current_hits(known) do
+    fn hit ->
+      case {hit.version, known[{:hash, hit.target}], known[{:record, hit.target}]} do
+        {%{lineage: _}, hash, %Candidate{revision: revision}} when is_binary(hash) ->
+          hash == revision
+
+        _ ->
+          true
+      end
+    end
+  end
+
+  # The stable names the learned connections start from, for every
+  # paragraph: its seeds and the records it cites that it holds.
+  defp starts(ctx, live, rows) do
+    live
+    |> Enum.flat_map(fn e ->
+      held = ctx.rows ++ rows ++ e.read.turns
+      allowed = MapSet.new(held, & &1.citation)
+      cited = for {target, _} <- e.read.routes, MapSet.member?(allowed, target), do: target
+      seeds = for n <- e.base.seeds, MapSet.member?(allowed, "bookmark/#{n}"), do: "bookmark/#{n}"
+      Kumbukumbu.common_recall_edge_starts(ctx.slug, held, Enum.uniq(seeds ++ cited))
+    end)
+    |> Enum.uniq()
+  end
+
+  # The records a document's or a noun part's words cite, as `authored/2`
+  # links them.
+  defp authored_names(%{lineage: nil, kind: kind}, _) when kind not in ~w(noun observation alias),
+    do: []
+
+  defp authored_names(row, slug) do
+    for c <- Seshat.citation_extract(row.source || row.excerpt),
+        c.slug == slug,
+        is_nil(c[:malformed]),
+        name = Toolkit.uses_target(c.kind, Ref.anchored(c)),
+        do: name
   end
 
   # Only turns named outright: a citation in the words, a supplied origin
@@ -1034,46 +1291,36 @@ defmodule Oneiroi.Brain.Plugins.Recall do
 
   defp read_transcripts(_ctx, []), do: %{}
 
+  # The turns named, read admitted in one statement, a row a turn
+  # (kumbukumbu/retrieval#5): none of a private session, none the context
+  # already shows, none carried and none the room refuses.
   defp read_transcripts(ctx, targets) do
-    hits = Kumbukumbu.common_recall_target_turns(ctx.id, targets)
-    labels = Kumbukumbu.common_recall_labels(ctx.id, Enum.map(hits, & &1.turn_ref))
+    query = Kumbukumbu.common_recall_turns_query(ctx.id, targets, MapSet.to_list(ctx.recent))
 
     read =
-      for {{key, ref} = pair, messages} <- Enum.group_by(hits, &{&1.session_key, &1.turn_ref}),
-          eligible_turn?(ctx, key, ref) do
-        words = Enum.map_join(messages, " ", & &1.content)
-
+      for t <- Kumbukumbu.common_recall_admitted(ctx.id, :turn, query, ctx.admission) do
         notes =
-          for note <- Map.get(ctx.corrections, {key, ref}, []),
-              Enum.any?(messages, &(&1.role == note.role and &1.hash == note.hash)),
+          for note <- Map.get(ctx.corrections, {t.session_key, t.turn_ref}, []),
+              Enum.any?(t.messages, &(&1["role"] == note.role and &1["hash"] == note.hash)),
               do: note
 
         row =
           candidate(
             "transcript",
-            "#{key}/#{ref}",
-            words,
-            labels[ref],
-            Seshat.document_hash(words)
+            "#{t.session_key}/#{t.turn_ref}",
+            t.words,
+            t.labels,
+            Seshat.document_hash(t.words)
           )
 
-        {pair, %{row | corrections: notes}}
+        {{t.session_key, t.turn_ref}, %{row | corrections: notes}}
       end
 
-    rows = Enum.map(read, &elem(&1, 1))
-
-    admitted =
-      MapSet.new(
-        Kumbukumbu.common_recall_admit(ctx.id, rows, ctx.room),
-        & &1.citation
-      )
-
-    # A target that opened no turn (none of hers, ineligible, or another
-    # kind) is known as none, and read no more.
+    # A target that opened no turn (none of hers, ineligible, refused, or
+    # another kind) is known as none, and read no more.
     for {pair, row} <- read,
         into: Map.new(targets, &{&1, nil}),
-        do:
-          {row.citation, %{pair: pair, row: if(MapSet.member?(admitted, row.citation), do: row)}}
+        do: {row.citation, %{pair: pair, row: row}}
   end
 
   defp citations(text, %{slug: slug, id: id} = ctx) do
@@ -1125,7 +1372,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     }
   end
 
-  defp connect(rows, slug, routes, base, id) do
+  defp connect(rows, slug, routes, base, edges) do
     routes = Enum.group_by(routes, &elem(&1, 0), &elem(&1, 1))
     cited = MapSet.new(Map.keys(routes))
     allowed = MapSet.new(rows, & &1.citation)
@@ -1149,7 +1396,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
         }
       end)
 
-    Kumbukumbu.common_recall_connect(id, slug, rows, targets)
+    Kumbukumbu.common_recall_connect_read(slug, rows, targets, edges)
   end
 
   defp build_index(base, result, slug, seeds, bases) do

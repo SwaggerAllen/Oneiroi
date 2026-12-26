@@ -1781,6 +1781,25 @@ defmodule Oneiroi.Seshat do
     do: Journal.journals_entries_since(resident_id, since)
   )
 
+  @doc """
+  The query of her journal rows at the `{day, number}` pairs recall may
+  show before `today`, none of a `locked` session: what a turn's recall
+  reads of the rows some evidence named, for its admission to label and
+  check in the statement (kumbukumbu/retrieval#5); nil for no pair.
+  """
+  @spec journal_recall_query(String.t(), [{String.t(), integer()}], String.t(), [String.t()]) ::
+          Ecto.Query.t() | nil
+  defexport(journal_recall_query(resident_id, pairs, today, locked),
+    do: Journal.journals_recall(resident_id, pairs, today, locked)
+  )
+
+  @doc "The query of her scenes at the `{day, number}` pairs up to `today`, for recall's admission (kumbukumbu/retrieval#5); nil for no pair."
+  @spec scenes_recall_query(String.t(), [{String.t(), integer()}], String.t()) ::
+          Ecto.Query.t() | nil
+  defexport(scenes_recall_query(resident_id, pairs, today),
+    do: Journal.journals_scenes_recall(resident_id, pairs, today)
+  )
+
   @doc "Marks a todo done."
   @spec journal_done(String.t(), String.t(), pos_integer(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
@@ -1924,6 +1943,21 @@ defmodule Oneiroi.Seshat do
   )
 
   # ---- what the other systems read of the subsystems (apsu#94) ----
+
+  @doc "A page of her document chunks nearest a vector, each with its document current in the model, and the next page's cursor (kumbukumbu/retrieval#6)."
+  defexport(document_chunk_page(id, vector, fetch, cursor),
+    do: Library.index_chunk_page(id, vector, fetch, cursor)
+  )
+
+  @doc "The query of her documents at the paths or of the lineages recall may admit at all, by `registry` (its registered kinds, identity paths and separate kinds), for its admission to check in the statement (kumbukumbu/retrieval#5); nil for none named."
+  defexport(documents_recall_query(resident_id, paths, lineages, registry),
+    do: Library.index_documents_recall(resident_id, paths, lineages, registry)
+  )
+
+  @doc "The query of her listed documents' chunks at the `{path, ordinal}` pairs, with their words, for recall's admission (kumbukumbu/retrieval#6); nil for no pair."
+  defexport(document_chunks_recall_query(resident_id, pairs, registry),
+    do: Library.index_document_chunks_recall(resident_id, pairs, registry)
+  )
 
   @doc "Paragraphs of admitted, current documents in the opening vector's model."
   defexport(admitted_chunks(id, vector, docs, limit),

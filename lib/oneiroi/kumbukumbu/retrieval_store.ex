@@ -22,12 +22,44 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore do
       Oneiroi.Kumbukumbu.Error,
       Oneiroi.Kumbukumbu.MemoryStore
     ],
-    exports: {:all, except: [Queries, EdgeTables]}
+    exports: {:all, except: [Admission, Queries, EdgeTables]}
 
   use Oneiroi.Subsystem, system: :kumbukumbu, slug: :retrieval_store
 
+  alias Oneiroi.Kumbukumbu.RetrievalStore.Admission
   alias Oneiroi.Kumbukumbu.RetrievalStore.EdgeTables
   alias Oneiroi.Kumbukumbu.RetrievalStore.Queries
+
+  @doc "The rows of an owner's query recall admits in the query (kumbukumbu/retrieval#5): `Admission.all/3`."
+  defexport(recall_admitted(base, rule, admission), do: Admission.all(base, rule, admission))
+
+  defexport(recall_bookmarks_in_room(base, admission, room),
+    do: Admission.bookmarks_in_room(base, admission, room)
+  )
+
+  defexport(recall_bookmark_doors(base, admission, room),
+    do: Admission.bookmark_doors(base, admission, room)
+  )
+
+  defexport(bookmark_vectors_in(vector, set, model, limit, size),
+    do: Queries.bookmark_vectors_in(vector, set, model, limit, size)
+  )
+
+  defexport(recall_admitted_query(base, rule, admission),
+    do: Admission.admitted(base, rule, admission)
+  )
+
+  defexport(recall_count(query), do: Queries.count(query))
+  defexport(recall_top(set, n), do: Queries.top(set, n))
+  defexport(bookmarks_of_room(base, room), do: Admission.bookmarks_of_room(base, room))
+  defexport(bookmarks_beside_room(base, room), do: Admission.bookmarks_beside_room(base, room))
+  defexport(bookmark_vectors_stale(model), do: Queries.bookmark_vectors_stale(model))
+  defexport(vectors_gone(keep_limits), do: Queries.vectors_gone(keep_limits))
+  defexport(any_bookmark?(), do: Queries.any_bookmark?())
+  defexport(vector_key(kind, number), do: Queries.vector_key(kind, number))
+  defexport(recall_numbers_in(set, numbers), do: Queries.numbers_in(set, numbers))
+  defexport(recall_neighbours_in(set, seeds), do: Queries.neighbours_in(set, seeds))
+  defexport(recall_sample(set, seed, n), do: Queries.sample(set, seed, n))
 
   defexport(admitted(arg1, arg2, arg3, arg4, arg5),
     test: true,
@@ -114,6 +146,10 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore do
     do: Queries.passage_page(arg1, arg2, arg3, arg4, arg5, arg6)
   )
 
+  defexport(passage_page(arg1, arg2, arg3, arg4, arg5, arg6, arg7),
+    do: Queries.passage_page(arg1, arg2, arg3, arg4, arg5, arg6, arg7)
+  )
+
   defexport(passaged(arg1, arg2), do: Queries.passaged(arg1, arg2))
 
   defexport(put_passages(arg1), do: Queries.put_passages(arg1))
@@ -123,6 +159,14 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore do
   defexport(recall_inventory, do: Queries.recall_inventory())
 
   defexport(record_chunk_versions(arg1), do: Queries.record_chunk_versions(arg1))
+
+  defexport(record_chunk_page(arg1, arg2, arg3, arg4, arg5),
+    do: Queries.record_chunk_page(arg1, arg2, arg3, arg4, arg5)
+  )
+
+  defexport(record_chunk_texts(arg1, arg2, arg3),
+    do: Queries.record_chunk_texts(arg1, arg2, arg3)
+  )
 
   defexport(record_chunks(arg1, arg2, arg3, arg4, arg5, arg6),
     test: true,

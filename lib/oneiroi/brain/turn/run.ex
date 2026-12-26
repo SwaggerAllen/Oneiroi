@@ -674,7 +674,6 @@ defmodule Oneiroi.Brain.Turn.Run do
         coder: runtime.coder
       })
       |> Tools.open_surface()
-      |> Assembly.with_bookmarks()
 
     # The prefix is read as a platform turn reads it, each read its own
     # short transaction: the identity files' backup pins are read from

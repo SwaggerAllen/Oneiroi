@@ -55,6 +55,34 @@ defmodule Oneiroi.Kumbukumbu.MemoryStore.Queries do
         )
       )
 
+  @doc """
+  The query of her open letters among `numbers` (kumbukumbu/retrieval#5):
+  none sealed and none sent from a `locked` session, each with its
+  citation, its own labels, its link and its writing turn, for recall's
+  admission to label and check in the statement; nil for none. Not run
+  here.
+  """
+  @spec house_letters_recall(String.t(), [integer()], [String.t()]) :: Ecto.Query.t() | nil
+  def house_letters_recall(_resident_id, [], _locked), do: nil
+
+  def house_letters_recall(resident_id, numbers, locked),
+    do:
+      from(l in HouseLetter,
+        where: l.resident_id == ^resident_id and l.number in ^numbers and not l.sealed,
+        where: is_nil(l.from_session) or l.from_session not in ^locked,
+        select: %{
+          resident_id: l.resident_id,
+          citation: fragment("'letter/' || ?", l.number),
+          record_id: fragment("?::text", l.number),
+          own: l.labels,
+          link: l.link,
+          turn_ref: l.turn_ref,
+          number: l.number,
+          text: l.text,
+          sent_at: l.sent_at
+        }
+      )
+
   @doc "The writing turn of each of `resident_id`'s letters among `numbers`: `{number, turn_ref, from_session}`."
   @spec house_letter_turns(String.t(), [integer()]) :: [
           {integer(), String.t() | nil, String.t() | nil}
@@ -198,10 +226,89 @@ defmodule Oneiroi.Kumbukumbu.MemoryStore.Queries do
 
   @doc "The resident's pinned bookmarks, newest first, each with its tags."
   @spec pinned_bookmarks() :: [Bookmark.t()]
+  def pinned_numbers,
+    do:
+      Repo.all(
+        from(b in Bookmark,
+          where: ^tenant(),
+          where: not is_nil(b.pinned_at),
+          order_by: [desc: b.number],
+          select: b.number
+        )
+      )
+
   def pinned_bookmarks do
     from(b in Bookmark,
       where: ^tenant(),
       where: not is_nil(b.pinned_at),
+      order_by: [desc: b.number]
+    )
+    |> Repo.all()
+    |> with_tags()
+  end
+
+  @doc """
+  The query of her bookmarks recall may rank, draw or name as a door at
+  all (kumbukumbu/retrieval#5): none pinned, since the pins are never
+  ranked (kumbukumbu#45), and none made in a `locked` session
+  (kumbukumbu#62), each with its citation, its anchor and session, the
+  domain the index splits by (its anchor turn's, else its session's,
+  `Oneiroi.Kumbukumbu.Domains.Rooms.attach/2`'s rule), its line and its
+  instants, for recall's admission to label and check in the statement.
+  `numbers`, if given, keeps those alone. Not run here.
+  """
+  @spec bookmarks_recall(String.t(), [String.t()], [pos_integer()] | nil) :: Ecto.Query.t()
+  def bookmarks_recall(resident_id, locked, numbers \\ nil)
+
+  def bookmarks_recall(resident_id, locked, nil),
+    do:
+      from(b in Bookmark,
+        where: b.resident_id == ^resident_id and is_nil(b.pinned_at),
+        where: is_nil(b.session_key) or b.session_key not in ^locked,
+        select: %{
+          resident_id: b.resident_id,
+          citation: fragment("'bookmark/' || ?", b.number),
+          number: b.number,
+          anchor_ref: b.anchor_ref,
+          session_key: b.session_key,
+          domain_key:
+            fragment(
+              "kumbukumbu_bookmark_domain(?, ?, ?)",
+              b.resident_id,
+              b.session_key,
+              b.anchor_ref
+            ),
+          line: b.line,
+          weighed_at: b.weighed_at,
+          created_at: b.created_at
+        }
+      )
+
+  def bookmarks_recall(resident_id, locked, numbers),
+    do: from(b in bookmarks_recall(resident_id, locked, nil), where: b.number in ^numbers)
+
+  @doc "Her bookmarks among `numbers`, newest first, without their tags: one statement."
+  @spec bookmarks_among([pos_integer()]) :: [Bookmark.t()]
+  def bookmarks_among([]), do: []
+
+  def bookmarks_among(numbers),
+    do:
+      Repo.all(
+        from(b in Bookmark,
+          where: ^tenant(),
+          where: b.number in ^numbers,
+          order_by: [desc: b.number]
+        )
+      )
+
+  @doc "Her bookmarks among `numbers`, newest first, each with its tags."
+  @spec bookmarks_numbered([pos_integer()]) :: [Bookmark.t()]
+  def bookmarks_numbered([]), do: []
+
+  def bookmarks_numbered(numbers) do
+    from(b in Bookmark,
+      where: ^tenant(),
+      where: b.number in ^numbers,
       order_by: [desc: b.number]
     )
     |> Repo.all()

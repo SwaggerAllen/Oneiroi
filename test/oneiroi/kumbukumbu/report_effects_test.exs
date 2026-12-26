@@ -140,7 +140,7 @@ defmodule Oneiroi.Kumbukumbu.ReportEffectsTest do
 
   defp rank(c, ref, q \\ @face) do
     vector = Madeleine.query(c.id, q, c.me)
-    index = Kumbukumbu.ranked_index(c.id, c.key, vector, nil, c[:audience])
+    index = Kumbukumbu.ranked_index(c.id, c.key, vector, c[:audience])
 
     uses =
       Index.sections(turn(c, ref), %{index: index})
@@ -333,14 +333,14 @@ defmodule Oneiroi.Kumbukumbu.ReportEffectsTest do
     vector = Madeleine.query(c.id, @face, c.me)
 
     for mode <- [:trial, :preview] do
-      assert Kumbukumbu.ranked_index(c.id, c.key, vector, nil, nil, mode).reports == %{}
+      assert Kumbukumbu.ranked_index(c.id, c.key, vector, nil, mode).reports == %{}
     end
 
     assert [%{face_vector: nil}] = Seshat.memory_filings(c.id)
     assert rank(c, "live").reports == %{"bookmark/1" => 1}
 
     for mode <- [:trial, :preview] do
-      assert Kumbukumbu.ranked_index(c.id, c.key, vector, nil, nil, mode).reports == %{
+      assert Kumbukumbu.ranked_index(c.id, c.key, vector, nil, mode).reports == %{
                "bookmark/1" => 1
              }
     end

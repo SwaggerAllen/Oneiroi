@@ -5,9 +5,11 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
   words. It neither writes retrieval facts nor learns from them.
   """
 
+  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.ConversationStore
   alias Oneiroi.Kumbukumbu.Domains
+  alias Oneiroi.Kumbukumbu.MemoryStore
   alias Oneiroi.Kumbukumbu.Retrieval.Index
   alias Oneiroi.Kumbukumbu.RetrievalStore
   alias Oneiroi.Scope
@@ -116,13 +118,21 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
   timeout cancelled one. `approximate` defaults to whether the index is
   there to use.
   """
-  def passage_page(id, vector, limit, cursor, approximate \\ nil) do
+  def passage_page(id, vector, limit, cursor, approximate \\ nil),
+    do: passage_page(id, vector, limit, cursor, approximate, nil)
+
+  @doc """
+  `passage_page/5` past recall's admission too (kumbukumbu/retrieval#5),
+  `admitted` the turn's `{admission, recent}`: no passage of a turn the
+  room refuses, of a `recent` turn or of a carried one is read.
+  """
+  def passage_page(id, vector, limit, cursor, approximate, admitted) do
     model = Config.fetch!(:kumbukumbu, :embedding_model)
     fetch = limit * Config.fetch!(:kumbukumbu, :passage_overfetch)
 
     Scope.resident(id, fn ->
       approximate = if is_nil(approximate), do: RetrievalStore.passage_index?(), else: approximate
-      RetrievalStore.passage_page(id, vector, model, fetch, cursor, approximate)
+      RetrievalStore.passage_page(id, vector, model, fetch, cursor, approximate, admitted)
     end)
   end
 
@@ -150,6 +160,78 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
 
   def target_turns(id, targets),
     do: Scope.resident(id, fn -> ConversationStore.target_turns(id, targets) end)
+
+  @doc """
+  The query of the transcript turns named outright that recall may show,
+  one row a turn with its words, none of a private session and none of
+  the `recent` turns (kumbukumbu/retrieval#5): for `admitted/4` to label
+  by the turn and check in the statement. No turn is found by its words
+  (kumbukumbu#236).
+  """
+  def turns_query(id, targets, recent), do: ConversationStore.recall_turns(id, targets, recent)
+
+  @doc """
+  What a turn's admission in the query reads (kumbukumbu/retrieval#5):
+  the room, the citations the turn carries, and her dyad's persons and
+  declared domains, the only labels a housemate's letter keeps
+  (kumbukumbu#133). Read once for the turn.
+  """
+  def admission(id, room, carried) do
+    witness =
+      case AgathosDaimon.fetch(id) do
+        {:ok, %{account_id: account}} when is_binary(account) -> ["account:" <> account]
+        _none -> []
+      end
+
+    declared =
+      for %{person: p, domain: d} <- AgathosDaimon.declared_domains(id),
+          do: %{"person" => p, "domain" => d}
+
+    %{
+      room: room,
+      carried: Enum.to_list(carried),
+      persons: ["resident:" <> id | witness],
+      declared: declared
+    }
+  end
+
+  @doc """
+  The rows of `base`, an owner's query of her records, that the turn's
+  `admission` admits, each with its labels by `rule`: the labels are
+  composed and the room checked in the statement, so no row admission
+  refuses is read (kumbukumbu/retrieval#5). None for no query.
+  """
+  def admitted(_id, _rule, nil, _admission), do: []
+
+  def admitted(id, rule, base, admission),
+    do: Scope.resident(id, fn -> RetrievalStore.recall_admitted(base, rule, admission) end)
+
+  @doc """
+  Her bookmarks among `numbers` the turn's `admission` admits, none
+  pinned and none of a `locked` session, each with its labels
+  (kumbukumbu/retrieval#5): read admitted, in one statement, for the
+  bookmarks some evidence named.
+  """
+  def bookmarks(_id, [], _locked, _admission), do: []
+
+  def bookmarks(id, numbers, locked, admission),
+    do: admitted(id, :bookmark, MemoryStore.bookmarks_recall(id, locked, numbers), admission)
+
+  @doc """
+  A sample of `n` of her bookmarks the turn's `admission` admits, none
+  pinned and none of a `locked` session, drawn in the statement by
+  `seed` (kumbukumbu#54, kumbukumbu/retrieval#5): the exploration's
+  draw, with no list of her bookmarks read to shuffle.
+  """
+  def bookmark_draw(id, locked, admission, seed, n) do
+    base = MemoryStore.bookmarks_recall(id, locked)
+
+    Scope.resident(id, fn ->
+      base
+      |> RetrievalStore.recall_admitted_query(:bookmark, admission)
+      |> RetrievalStore.recall_sample(seed, n)
+    end)
+  end
 
   @doc """
   Her recall's admission (kumbukumbu/domains#3): the room, the current
@@ -368,17 +450,46 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
   def display(_, value), do: value
 
   @doc "Read only learned connections between admitted endpoints, after the established cutover."
-  def connect(id, slug, rows, seeds) do
-    if RetrievalStore.edge_tables_refold_swapped?() and seeds != [] do
-      keys =
-        Map.new(rows, fn row ->
-          name = String.replace_prefix(row.citation, slug <> ":", "")
-          {name, stable(name, row.lineage)}
-        end)
+  def connect(id, slug, rows, seeds),
+    do: connect_read(slug, rows, seeds, edges(id, edge_starts(slug, rows, seeds)))
 
-      starts = for name <- seeds, do: Map.fetch!(keys, name)
-      edges = Scope.resident(id, fn -> RetrievalStore.record_edges(starts) end)
-      links = Enum.group_by(edges, & &1.destination)
+  @doc """
+  The stable names learned connections start from (kumbukumbu#236):
+  each of `seeds`, a record `rows` holds, by its lineage where it has one.
+  """
+  def edge_starts(slug, rows, seeds) do
+    keys =
+      Map.new(rows, fn row ->
+        name = String.replace_prefix(row.citation, slug <> ":", "")
+        {name, stable(name, row.lineage)}
+      end)
+
+    for name <- seeds, do: Map.fetch!(keys, name)
+  end
+
+  @doc """
+  Her learned connections out of `starts`, in one read, after the
+  established cutover; none before it or from no start. A turn reads
+  them once for every paragraph's starts (kumbukumbu/retrieval#5).
+  """
+  def edges(id, starts) do
+    if RetrievalStore.edge_tables_refold_swapped?() and starts != [],
+      do: Scope.resident(id, fn -> RetrievalStore.record_edges(starts) end),
+      else: []
+  end
+
+  @doc """
+  `connect/4` over connections already read: only those out of this
+  selection's own starts link its rows.
+  """
+  def connect_read(slug, rows, seeds, edges) do
+    if RetrievalStore.edge_tables_refold_swapped?() and seeds != [] do
+      starts = MapSet.new(edge_starts(slug, rows, seeds))
+
+      links =
+        edges
+        |> Enum.filter(&MapSet.member?(starts, &1.source))
+        |> Enum.group_by(& &1.destination)
 
       Enum.map(rows, &linked(&1, slug, links))
     else
@@ -451,7 +562,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
 
   @doc "Rank separately, then spend the one allocation in message order (kumbukumbu#231)."
   def select_many(queries, draw, carried, limits) do
-    lists = Enum.with_index(queries, 1) |> Enum.map(&rank_query(&1, carried))
+    lists = Enum.with_index(queries, 1) |> Enum.map(&rank_query/1)
 
     queues =
       Enum.map(lists, fn entries ->
@@ -465,9 +576,11 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
     {placed, seen, spent} = rounds(queues, {[], carried, 0}, limits.ranked)
     ranked = placed |> Enum.reverse() |> Enum.map(&merge_record(&1, by_record))
 
+    # The draw's sample came from the query (kumbukumbu/retrieval#5);
+    # what this turn placed is no draw.
     {explored, _, cost} =
       draw
-      |> eligible(seen)
+      |> Enum.reject(&MapSet.member?(seen, &1.citation))
       |> Enum.map(&%{candidate: &1, score: nil, origins: [%{origin: "random", path: []}]})
       |> take(limits.explored)
 
@@ -500,10 +613,13 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
     }
   end
 
-  defp rank_query({{_query, candidates}, n}, carried) do
+  # A paragraph's candidates come one a record, admitted and merged by
+  # the statements that read them (kumbukumbu/retrieval#5): ranking is
+  # all that is left to do here.
+  defp rank_query({{_query, candidates}, n}) do
     candidates
-    |> eligible(carried)
     |> Enum.map(fn c ->
+      c = %{c | evidence: c.evidence |> Enum.uniq() |> Enum.sort()}
       pairs = Enum.map(c.hits, &Map.put(&1, :paragraph, n))
       score(c) |> Map.merge(%{paragraph: n, pairs: pairs})
     end)
@@ -614,25 +730,6 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
       if candidate.detail, do: " " <> String.replace(candidate.detail, ~r/\s+/u, " "), else: ""
 
     "#{candidate.kind} #{candidate.citation}#{detail} — #{excerpt}"
-  end
-
-  defp eligible(candidates, excluded) do
-    available = Enum.reject(candidates, &MapSet.member?(excluded, &1.citation))
-    by_citation = Enum.group_by(available, & &1.citation)
-
-    available
-    |> Enum.uniq_by(& &1.citation)
-    |> Enum.map(&combine(Map.fetch!(by_citation, &1.citation)))
-  end
-
-  defp combine(matches) do
-    canonical = Enum.min_by(matches, &{&1.kind, &1.revision, &1.excerpt})
-    evidence = matches |> Enum.flat_map(& &1.evidence) |> Enum.uniq() |> Enum.sort()
-
-    semantic =
-      matches |> Enum.map(& &1.semantic) |> Enum.reject(&is_nil/1) |> Enum.max(fn -> nil end)
-
-    %{canonical | evidence: evidence, semantic: semantic}
   end
 
   # Relevance is semantic evidence, a direct citation or a supplied

@@ -26,6 +26,21 @@ defmodule Oneiroi.Seshat.Tables do
     do: Service.admitted(vector, model, docs, paths, limit, approximate)
   )
 
+  @doc "A page of her document chunks nearest a vector, each with its document current in the model (kumbukumbu/retrieval#6)."
+  defexport(document_chunk_page(vector, model, fetch, cursor),
+    do: Service.document_chunk_page(vector, model, fetch, cursor)
+  )
+
+  @doc "The query of her listed documents at the paths or of the lineages, for recall's admission (kumbukumbu/retrieval#5)."
+  defexport(documents_recall(resident_id, paths, lineages, registry),
+    do: Service.documents_recall(resident_id, paths, lineages, registry)
+  )
+
+  @doc "The query of her listed documents' chunks at the `{path, ordinal}` pairs, for recall's admission (kumbukumbu/retrieval#6)."
+  defexport(document_chunks_recall(resident_id, pairs, registry),
+    do: Service.document_chunks_recall(resident_id, pairs, registry)
+  )
+
   @doc "The nearest chunks of the admitted documents to a vector, at their admitted revisions and the model, nearest first, then by chunk and citation."
   defexport(admitted_chunks(vector, model, docs, limit),
     do: Service.admitted_chunks(vector, model, docs, limit)
@@ -158,6 +173,11 @@ defmodule Oneiroi.Seshat.Tables do
     do: Service.journal_entries_at(resident_id, pairs)
   )
 
+  @doc "The query of her journal rows at the `{day, number}` pairs recall may show, for its admission (kumbukumbu/retrieval#5)."
+  defexport(journal_recall(resident_id, pairs, today, locked),
+    do: Service.journal_recall(resident_id, pairs, today, locked)
+  )
+
   @doc "The entries written since an instant, oldest first."
   defexport(journal_entries_since(since), do: Service.journal_entries_since(since))
 
@@ -268,6 +288,11 @@ defmodule Oneiroi.Seshat.Tables do
 
   @doc "The scene rows at the given `{day, number}` pairs, in one statement."
   defexport(scenes_at(resident_id, pairs), do: Service.scenes_at(resident_id, pairs))
+
+  @doc "The query of her scenes at the `{day, number}` pairs up to a day, for recall's admission (kumbukumbu/retrieval#5)."
+  defexport(scenes_recall(resident_id, pairs, today),
+    do: Service.scenes_recall(resident_id, pairs, today)
+  )
 
   @doc "The scene rows of the days in `[from, to]`, by day and number."
   defexport(scenes_between(from, to), do: Service.scenes_between(from, to))

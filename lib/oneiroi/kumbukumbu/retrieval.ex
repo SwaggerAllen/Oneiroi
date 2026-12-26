@@ -36,6 +36,14 @@ defmodule Oneiroi.Kumbukumbu.Retrieval do
 
   defexport(common_recall_admit(arg1, arg2, arg3), do: CommonRecall.admit(arg1, arg2, arg3))
 
+  defexport(common_recall_bookmarks(arg1, arg2, arg3, arg4),
+    do: CommonRecall.bookmarks(arg1, arg2, arg3, arg4)
+  )
+
+  defexport(common_recall_bookmark_draw(arg1, arg2, arg3, arg4, arg5),
+    do: CommonRecall.bookmark_draw(arg1, arg2, arg3, arg4, arg5)
+  )
+
   defexport(common_recall_admit(arg1, arg2, arg3, arg4),
     do: CommonRecall.admit(arg1, arg2, arg3, arg4)
   )
@@ -43,6 +51,32 @@ defmodule Oneiroi.Kumbukumbu.Retrieval do
   defexport(common_recall_bounded_passages(arg1, arg2, arg3),
     do: CommonRecall.bounded_passages(arg1, arg2, arg3)
   )
+
+  defexport(common_recall_connect_read(arg1, arg2, arg3, arg4),
+    do: CommonRecall.connect_read(arg1, arg2, arg3, arg4)
+  )
+
+  defexport(common_recall_admission(arg1, arg2, arg3),
+    do: CommonRecall.admission(arg1, arg2, arg3)
+  )
+
+  defexport(common_recall_admitted(arg1, arg2, arg3, arg4),
+    do: CommonRecall.admitted(arg1, arg2, arg3, arg4)
+  )
+
+  defexport(common_recall_passage_page(arg1, arg2, arg3, arg4, arg5, arg6),
+    do: CommonRecall.passage_page(arg1, arg2, arg3, arg4, arg5, arg6)
+  )
+
+  defexport(common_recall_turns_query(arg1, arg2, arg3),
+    do: CommonRecall.turns_query(arg1, arg2, arg3)
+  )
+
+  defexport(common_recall_edge_starts(arg1, arg2, arg3),
+    do: CommonRecall.edge_starts(arg1, arg2, arg3)
+  )
+
+  defexport(common_recall_edges(arg1, arg2), do: CommonRecall.edges(arg1, arg2))
 
   defexport(common_recall_connect(arg1, arg2, arg3, arg4),
     do: CommonRecall.connect(arg1, arg2, arg3, arg4)
@@ -114,6 +148,12 @@ defmodule Oneiroi.Kumbukumbu.Retrieval do
 
   defexport(index_build(arg1, arg2), span: false, do: Index.build(arg1, arg2))
   defexport(index_build(arg1, arg2, arg3), span: false, do: Index.build(arg1, arg2, arg3))
+
+  defexport(index_build(arg1, arg2, arg3, arg4),
+    span: false,
+    do: Index.build(arg1, arg2, arg3, arg4)
+  )
+
   defexport(index_footer(arg1, arg2), span: false, do: Index.footer(arg1, arg2))
   defexport(index_line(arg1), span: false, do: Index.line(arg1))
   defexport(index_line(arg1, arg2), span: false, do: Index.line(arg1, arg2))
@@ -149,10 +189,6 @@ defmodule Oneiroi.Kumbukumbu.Retrieval do
 
   defexport(madeleine_recall_near(arg1, arg2, arg3, arg4),
     do: Madeleine.recall_near(arg1, arg2, arg3, arg4)
-  )
-
-  defexport(madeleine_recall_near(arg1, arg2, arg3, arg4, arg5),
-    do: Madeleine.recall_near(arg1, arg2, arg3, arg4, arg5)
   )
 
   defexport(madeleine_refresh(arg1, arg2), do: Madeleine.refresh(arg1, arg2))
@@ -194,6 +230,12 @@ defmodule Oneiroi.Kumbukumbu.Retrieval do
   defexport(record_chunks_nearest(arg1, arg2, arg3, arg4),
     do: RecordChunks.nearest(arg1, arg2, arg3, arg4)
   )
+
+  defexport(record_chunks_page(arg1, arg2, arg3, arg4),
+    do: RecordChunks.page(arg1, arg2, arg3, arg4)
+  )
+
+  defexport(record_chunks_texts(arg1, arg2), do: RecordChunks.texts(arg1, arg2))
 
   defexport(record_chunks_refresh(arg1, arg2, arg3), do: RecordChunks.refresh(arg1, arg2, arg3))
 
@@ -289,6 +331,12 @@ defmodule Oneiroi.Kumbukumbu.Retrieval do
        tag: :bound,
        usage:
          "the token budget the exploration's draws are listed under, apart from the index's (brain#68); a guess"},
+      {:recency_considered, "KUMBUKUMBU_RECENCY_CONSIDERED",
+       cast: :integer,
+       default: "200",
+       tag: :bound,
+       usage:
+         "how many of the room's bookmarks the index by recency reads, by weight and then newest, to build within its token budget (kumbukumbu/retrieval#7): its near-misses are the ones of them it did not take, the rest only counted; 200 lines of eight tokens, the shortest a line is, outlast the 1,500-token budget"},
       {:index_considered, "KUMBUKUMBU_INDEX_CONSIDERED",
        cast: :integer,
        default: "40",
@@ -318,6 +366,12 @@ defmodule Oneiroi.Kumbukumbu.Retrieval do
        tag: :bound,
        usage:
          "how long one turn's recall reads may take in milliseconds before its remaining paragraphs query nothing further, marked budget exhausted (kumbukumbu#249); a guess"},
+      {:recall_chunk_pages, "KUMBUKUMBU_RECALL_CHUNK_PAGES",
+       cast: :integer,
+       default: "3",
+       tag: :bound,
+       usage:
+         "the most pages one paragraph's record chunk read and its document chunk read each take while admission turns their chunks away (kumbukumbu/retrieval#6); a page is KUMBUKUMBU_PASSAGE_OVERFETCH times KUMBUKUMBU_INDEX_CONSIDERED chunks; a guess"},
       {:recall_batch_ms, "KUMBUKUMBU_RECALL_BATCH_MS",
        cast: :integer,
        default: "15000",
