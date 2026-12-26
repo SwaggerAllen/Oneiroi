@@ -2330,7 +2330,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   defp visible_run?({:resident, id}, id, _run), do: true
 
   defp visible_run?(_, id, run) do
-    Retrieval.common_recall_routes_allowed?(id, run, nil, nil)
+    Retrieval.common_recall_routes_allowed?(id, run, nil)
   end
 
   defp learning_facts(scope, resident_id, turn_ref) do
@@ -2371,7 +2371,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
       learned = feedback_view(row, feedback, failure, resident_id)
 
       if match?({:account, _}, scope) and
-           not Retrieval.common_recall_routes_allowed?(resident_id, learned, nil, nil) do
+           not Retrieval.common_recall_routes_allowed?(resident_id, learned, nil) do
         absent_learning(turn_ref)
       else
         {:ok, Retrieval.common_recall_display(resident_id, Map.put(learned, :facts, facts))}

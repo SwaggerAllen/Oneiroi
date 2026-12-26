@@ -1,6 +1,6 @@
 defmodule Oneiroi.Kumbukumbu.Domains.TurnReads do
   @moduledoc """
-  What a turn read deliberately, by its resident and turn (kumbukumbu#80): a bookmark
+  What a turn read deliberately, by its resident and turn (kumbukumbu/domains#14): a bookmark
   opened, a transcript read, each with its labels, so the turn's input
   ledger knows what reached the model beyond what was assembled. In ETS,
   owned by this process: a restart forgets them, which a restart's ending

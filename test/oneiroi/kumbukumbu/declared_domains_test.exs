@@ -123,7 +123,7 @@ defmodule Oneiroi.Kumbukumbu.DeclaredDomainsTest do
     assert AgathosDaimon.contract_text(ctx.id) =~ "yours: drafts, reaches any audience by default"
   end
 
-  # kumbukumbu#97 (the witness, 2026-11-21): the common room is written
+  # kumbukumbu/domains#13 (the witness, 2026-11-21): the common room is written
   # where she reads her agreement, by its default or its own policy; no
   # policy grants the export (nothing is kept from it) or a thread (too
   # short-lived to hold a grant).

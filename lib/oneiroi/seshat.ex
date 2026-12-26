@@ -1979,9 +1979,9 @@ defmodule Oneiroi.Seshat do
   @doc "Delegates to `Library.noun_book_read/3`."
   defexport(noun_book(id, reader, room), do: Library.noun_book_read(id, reader, room))
 
-  @doc "Delegates to `Library.noun_book_ambient/5`."
-  defexport(noun_book_ambient(id, audience, room, scope, book),
-    do: Library.noun_book_ambient(id, audience, room, scope, book)
+  @doc "Delegates to `Library.noun_book_ambient/4`."
+  defexport(noun_book_ambient(id, room, scope, book),
+    do: Library.noun_book_ambient(id, room, scope, book)
   )
 
   @doc "The history as `load/1` reads it, from the head `files` names (`{:ok, %{path => blob sha}}`): its parse held under her and the blob's sha (apsu#79), so an unchanged book is neither read nor parsed again. Inside `once/1` the book this process holds at that sha is used first, and a miss reads through the cache and is held. A head without the file, or one not read, is `load/1`'s."

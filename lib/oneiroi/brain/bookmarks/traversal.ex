@@ -185,7 +185,7 @@ defmodule Oneiroi.Brain.Bookmarks.Traversal do
   defp line_records(_line, _page, _slug), do: []
 
   # What it returned joins her turn's reads, as a direct read's does
-  # (kumbukumbu#80, #84, #152).
+  # (kumbukumbu/domains#14, kumbukumbu#84, kumbukumbu/traversal#3).
   defp note_reads(turn, view) do
     slug = Kumbukumbu.traversal_slug(turn.resident_id)
     cits = returned(view)

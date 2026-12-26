@@ -246,7 +246,7 @@ defmodule Oneiroi.Kumbukumbu.DomainsTest do
     refute text =~ "ninety"
   end
 
-  # agathos-daimon#53, kumbukumbu#79: the domains' disclosure policies are
+  # agathos-daimon#53, kumbukumbu/domains#13: the domains' disclosure policies are
   # a term of the dyad's contract, in force only once both agree, and the
   # audience decision reads them.
   test "domain policies: refused malformed, in force once agreed, read by the audience decision",

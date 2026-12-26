@@ -604,7 +604,7 @@ defmodule Oneiroi.WakeNotes.Inventory do
       other(
         "lib/oneiroi/kumbukumbu/memory.ex",
         "errors/0",
-        "error kinds the system gathers; their words are checked by errors.ex's note"
+        "error kinds the system gathers; their rows answer calls as refusals, never in a wake letter (#251)"
       ),
       other(
         "lib/oneiroi/kumbukumbu/memory.ex",
@@ -616,11 +616,8 @@ defmodule Oneiroi.WakeNotes.Inventory do
       other(
         "lib/oneiroi/kumbukumbu/memory_stream.ex",
         "errors/0",
-        "error kinds the system gathers; their words are checked by errors.ex's note"
+        "error kinds the system gathers; their rows answer calls as refusals, never in a wake letter (#251)"
       ),
-
-      # oneiroi/kumbukumbu/errors.ex
-      note("lib/oneiroi/kumbukumbu/errors.ex", "all/0"),
 
       # oneiroi/kumbukumbu/index.ex
       other(

@@ -32,12 +32,10 @@ defmodule Oneiroi.Kumbukumbu.Retrieval do
   alias Oneiroi.Kumbukumbu.Retrieval.RecallReceipts
   alias Oneiroi.Kumbukumbu.Retrieval.RecordChunks
 
+  defexport(common_recall_admit(arg1, arg2, arg3), do: CommonRecall.admit(arg1, arg2, arg3))
+
   defexport(common_recall_admit(arg1, arg2, arg3, arg4),
     do: CommonRecall.admit(arg1, arg2, arg3, arg4)
-  )
-
-  defexport(common_recall_admit(arg1, arg2, arg3, arg4, arg5),
-    do: CommonRecall.admit(arg1, arg2, arg3, arg4, arg5)
   )
 
   defexport(common_recall_bounded_passages(arg1, arg2, arg3),
@@ -71,14 +69,14 @@ defmodule Oneiroi.Kumbukumbu.Retrieval do
     do: CommonRecall.passage_page(arg1, arg2, arg3, arg4, arg5)
   )
 
-  defexport(common_recall_permitted?(arg1, arg2, arg3, arg4),
+  defexport(common_recall_permitted?(arg1, arg2, arg3),
     span: false,
-    do: CommonRecall.permitted?(arg1, arg2, arg3, arg4)
+    do: CommonRecall.permitted?(arg1, arg2, arg3)
   )
 
-  defexport(common_recall_permitted_keys(arg1, arg2, arg3, arg4),
+  defexport(common_recall_permitted_keys(arg1, arg2, arg3),
     span: false,
-    do: CommonRecall.permitted_keys(arg1, arg2, arg3, arg4)
+    do: CommonRecall.permitted_keys(arg1, arg2, arg3)
   )
 
   defexport(common_recall_prepare(arg1, arg2, arg3, arg4),
@@ -87,8 +85,8 @@ defmodule Oneiroi.Kumbukumbu.Retrieval do
 
   defexport(common_recall_route_endpoints(arg1), do: CommonRecall.route_endpoints(arg1))
 
-  defexport(common_recall_routes_allowed?(arg1, arg2, arg3, arg4),
-    do: CommonRecall.routes_allowed?(arg1, arg2, arg3, arg4)
+  defexport(common_recall_routes_allowed?(arg1, arg2, arg3),
+    do: CommonRecall.routes_allowed?(arg1, arg2, arg3)
   )
 
   defexport(common_recall_scene_labels(arg1, arg2),
@@ -204,7 +202,15 @@ defmodule Oneiroi.Kumbukumbu.Retrieval do
     [
       {:kumbukumbu_recall_batch_unheld,
        "a recall batch read whole could not be held, so the next turn reading it reads it afresh (kumbukumbu#252)",
-       remedy: "the platform's; nothing is lost but the saving"}
+       remedy: "the platform's; nothing is lost but the saving"},
+      {:kumbukumbu_embedding_mismatch,
+       "the provider answered vectors that do not fit the texts sent: another count, or another width",
+       remedy:
+         "the embedding model and KUMBUKUMBU_EMBEDDING_WIDTH disagree; the refresh changed nothing and runs again on the next turn"},
+      {:kumbukumbu_recall_batch_failed,
+       "one batch of a turn's recall ran past KUMBUKUMBU_RECALL_BATCH_MS or lost its connection, so its paragraphs recalled nothing this turn, said so in the turn's record; every other batch and the turn went on (kumbukumbu#251)",
+       remedy:
+         "the platform's; the next turn reads the batch afresh. Raise KUMBUKUMBU_RECALL_BATCH_MS if batches are slow for want of an index"}
     ]
   end
 
@@ -252,7 +258,85 @@ defmodule Oneiroi.Kumbukumbu.Retrieval do
        default: "30",
        tag: :bound,
        usage:
-         "how long after a recall the same bookmark is not recalled again (P10: non-repeating); a guess"}
+         "how long after a recall the same bookmark is not recalled again (P10: non-repeating); a guess"},
+      {:index_tokens, "KUMBUKUMBU_INDEX_TOKENS",
+       cast: :integer,
+       default: "1500",
+       tag: :bound,
+       usage:
+         "the token budget the bookmark index is built under every turn (F7); the plan's guess, never measured against a model's attention"},
+      # Ranked memory (kumbukumbu#46, design/memory-weighting.md): every
+      # number below is a guess, read against the before
+      # (design/memory-weighting-baseline.md) and moved only by the two of
+      # them.
+      {:index_lines, "KUMBUKUMBU_INDEX_LINES",
+       cast: :integer,
+       default: "8",
+       tag: :bound,
+       usage:
+         "how many bookmarks the ranked index returns a turn by rank, within its token budget; the exploration's draws are its own (brain#68); a guess"},
+      {:explore_lines, "KUMBUKUMBU_EXPLORE_LINES",
+       cast: :integer,
+       default: "2",
+       tag: :bound,
+       usage:
+         "how many bookmarks the exploration plugin draws at random from outside the ranked set, fresh each turn (F11's share, against character metastasising and for spontaneity; its own slot since brain#68); a guess"},
+      {:explore_tokens, "KUMBUKUMBU_EXPLORE_TOKENS",
+       cast: :integer,
+       default: "300",
+       tag: :bound,
+       usage:
+         "the token budget the exploration's draws are listed under, apart from the index's (brain#68); a guess"},
+      {:index_considered, "KUMBUKUMBU_INDEX_CONSIDERED",
+       cast: :integer,
+       default: "40",
+       tag: :bound,
+       usage: "how many bookmarks nearest the turn's words the memory agent weighs (C); a guess"},
+      {:passage_overfetch, "KUMBUKUMBU_PASSAGE_OVERFETCH",
+       cast: :integer,
+       default: "4",
+       tag: :bound,
+       usage:
+         "how many of her nearest passages a page of recall's transcript read takes for each one it may answer, before the doors (kumbukumbu#247); a guess"},
+      {:passage_pages, "KUMBUKUMBU_PASSAGE_PAGES",
+       cast: :integer,
+       default: "5",
+       tag: :bound,
+       usage:
+         "the most pages one paragraph's transcript read takes while the doors and the room turn its passages away (kumbukumbu#247); a guess"},
+      {:passage_timeout_ms, "KUMBUKUMBU_PASSAGE_TIMEOUT_MS",
+       cast: :integer,
+       default: "4000",
+       tag: :bound,
+       usage:
+         "the statement timeout of one paragraph's transcript read in milliseconds; past it the turn recalls without transcript passages (kumbukumbu#247)"},
+      {:recall_budget_ms, "KUMBUKUMBU_RECALL_BUDGET_MS",
+       cast: :integer,
+       default: "10000",
+       tag: :bound,
+       usage:
+         "how long one turn's recall reads may take in milliseconds before its remaining paragraphs query nothing further, marked budget exhausted (kumbukumbu#249); a guess"},
+      {:recall_batch_ms, "KUMBUKUMBU_RECALL_BATCH_MS",
+       cast: :integer,
+       default: "15000",
+       tag: :bound,
+       usage:
+         "how long each transaction of one recall batch (a recall text's part: the task's own words, or one review's round) may hold its connection in milliseconds; past it that batch alone recalls nothing, said so, and the turn goes on (kumbukumbu#251); the pool's own checkout, made the batch's"},
+      {:record_chunks_enabled, "KUMBUKUMBU_RECORD_CHUNKS_ENABLED",
+       cast: :boolean,
+       default: "true",
+       usage:
+         "whether the record-chunk worker runs at all (kumbukumbu/retrieval#4): true or false. False stops its ten-minute tick from queuing a pass and makes a pass already queued end without reading, for an operator to stop its load without a deploy; the chunks already written still answer"},
+      {:embedding_model, "KUMBUKUMBU_EMBEDDING_MODEL",
+       default: "openai/text-embedding-3-small",
+       usage:
+         "the embedding model the madeleine's vectors come from (spec §6.3, P10), pinned platform-wide with the library's and one model with it in every build so far; a change re-embeds every row on the next refresh"},
+      {:embedding_width, "KUMBUKUMBU_EMBEDDING_WIDTH",
+       cast: :integer,
+       default: "1536",
+       tag: :bound,
+       usage:
+         "the width of the madeleine's vectors, the library's 1,536; the column is declared at this width, so a model answering another width fails the refresh rather than the table"}
     ]
   end
 end

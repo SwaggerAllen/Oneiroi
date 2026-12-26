@@ -515,12 +515,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     }
 
     assert [^copy] =
-             CommonRecall.admit(
-               c.id,
-               [dyad, copy],
-               nil,
-               Domains.audience("processor", PassageIndex.model())
-             )
+             CommonRecall.admit(c.id, [dyad, copy], nil)
   end
 
   test "12 reply inherits trunk", c do
@@ -784,7 +779,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     assert {:error, _} = Seshat.household_read(actor, r.path)
     assert {:error, _} = Seshat.household_search(actor, "egret", "records")
     assert {[], _} = Seshat.house_candidates(held.id, held.slug, dyad, nil)
-    assert [] == CommonRecall.admit(held.id, [cached], nil, dyad)
+    assert [] == CommonRecall.admit(held.id, [cached], nil)
     refute_received {:embed, _, _}
     Fixtures.agreed!(held.id, c.a.id)
     assert {:ok, _} = Seshat.household_read(actor, r.path)
@@ -794,7 +789,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
 
     assert_received {:embed, _, ["egret wings"]}
     assert {[_], _} = Seshat.house_candidates(held.id, held.slug, dyad, nil)
-    assert [^cached] = CommonRecall.admit(held.id, [cached], nil, dyad)
+    assert [^cached] = CommonRecall.admit(held.id, [cached], nil)
   end
 
   def vector_query(_, _, %{query: sql, params: params}, pid) do
@@ -1227,7 +1222,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     assert_received {:embed, _, ["cormorant"]}
     assert [[revision, _, 1, 0, _]] = stamps(c)
     assert revision == next.revision
-    assert [] == CommonRecall.admit(c.id, [r], nil, c.dyad)
+    assert [] == CommonRecall.admit(c.id, [r], nil)
     # A catalogue denying every processor keeps no vector from the
     # embedding provider, which is no audience (kumbukumbu/domains#5).
     kept = stamps(c)
@@ -1309,7 +1304,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     delivered = HouseDelivery.search(t, found)
     assert Delivery.text(delivered) =~ "egret"
     [cached] = ambient(c)
-    assert [^cached] = CommonRecall.admit(c.id, [cached], nil, public())
+    assert [^cached] = CommonRecall.admit(c.id, [cached], nil)
     assert {:ok, view} = Core.read_view(c.w)
     queued = [%{"k" => "doc", "p" => r.path, "s" => Files.files(view)[r.path]}]
     kept = Ledger.encode(Ledger.inputs(c.id, c.key, t.turn_ref))
@@ -1320,7 +1315,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
 
     # The revoked grant decides the delivery, and nothing she reads.
     assert {:ok, %{results: [_]}} = Seshat.household_search(c.actor, "egret", "records")
-    assert [^cached] = CommonRecall.admit(c.id, [cached], nil, public())
+    assert [^cached] = CommonRecall.admit(c.id, [cached], nil)
     refute [] == Kumbukumbu.ledger_withheld(c.id, kept, public())
     assert ^queued = Changes.authorized(queued, view, c.w.id, c.id)
     assert {:error, _} = Kumbukumbu.delivery_check(c.id, c.key, t.turn_ref, public())
@@ -1337,7 +1332,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     assert {:error, _} = Seshat.household_read(c.actor, r.path)
     assert {:error, _} = Seshat.household_search(c.actor, "egret", "records")
     assert [] == ambient(c)
-    assert [] == CommonRecall.admit(c.id, [cached], nil, c.dyad)
+    assert [] == CommonRecall.admit(c.id, [cached], nil)
     assert %{labels: []} = CommonRecall.metadata(c.id, r.citation)
     assert Enum.any?(exported_uses(c.id), &(&1["target"] == r.citation and &1["stage"] == "read"))
 

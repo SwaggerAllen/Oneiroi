@@ -1,7 +1,8 @@
 defmodule OneiroiWeb.TraversalJSON do
   @moduledoc """
-  A turn's traversal runs as the witness reads them back (kumbukumbu#152,
-  #155; brain#178), each built here beside its schema (apsu#45): already
+  A turn's traversal runs as the witness reads them back
+  (kumbukumbu/traversal#3, kumbukumbu#155; brain#178), each built here
+  beside its schema (apsu#45): already
   projected under his read rights, so the client renders it as given and
   never filters or recounts.
   """

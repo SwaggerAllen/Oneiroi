@@ -68,7 +68,6 @@ defmodule Oneiroi.Kumbukumbu do
   alias Oneiroi.Kumbukumbu.Coders
   alias Oneiroi.Kumbukumbu.Conversations
   alias Oneiroi.Kumbukumbu.Domains
-  alias Oneiroi.Kumbukumbu.Errors
   alias Oneiroi.Kumbukumbu.Letters
   alias Oneiroi.Kumbukumbu.Memory
   alias Oneiroi.Kumbukumbu.Readback
@@ -85,176 +84,17 @@ defmodule Oneiroi.Kumbukumbu do
   @impl Oneiroi.Component
   def oban_queues, do: registry(:oban_queues)
 
+  # Every setting is a subsystem's (apsu#93), in facade order.
   @impl Oneiroi.Component
-  def config do
-    [
-      {:noun_growth_days, "KUMBUKUMBU_NOUN_GROWTH_DAYS",
-       cast: :integer,
-       required: false,
-       tag: :bound,
-       usage: "distinct observed days before offering to grow a placeholder (kumbukumbu#204)"},
-      {:noun_placeholder_lines, "KUMBUKUMBU_NOUN_PLACEHOLDER_LINES",
-       cast: :integer,
-       default: "3",
-       tag: :bound,
-       usage: "dated observations beyond first seen in a placeholder (kumbukumbu#204)"},
-      {:index_tokens, "KUMBUKUMBU_INDEX_TOKENS",
-       cast: :integer,
-       default: "1500",
-       tag: :bound,
-       usage:
-         "the token budget the bookmark index is built under every turn (F7); the plan's guess, never measured against a model's attention"},
-      # Ranked memory (kumbukumbu#46, design/memory-weighting.md): every
-      # number below is a guess, read against the before
-      # (design/memory-weighting-baseline.md) and moved only by the two of
-      # them.
-      {:index_lines, "KUMBUKUMBU_INDEX_LINES",
-       cast: :integer,
-       default: "8",
-       tag: :bound,
-       usage:
-         "how many bookmarks the ranked index returns a turn by rank, within its token budget; the exploration's draws are its own (brain#68); a guess"},
-      {:explore_lines, "KUMBUKUMBU_EXPLORE_LINES",
-       cast: :integer,
-       default: "2",
-       tag: :bound,
-       usage:
-         "how many bookmarks the exploration plugin draws at random from outside the ranked set, fresh each turn (F11's share, against character metastasising and for spontaneity; its own slot since brain#68); a guess"},
-      {:explore_tokens, "KUMBUKUMBU_EXPLORE_TOKENS",
-       cast: :integer,
-       default: "300",
-       tag: :bound,
-       usage:
-         "the token budget the exploration's draws are listed under, apart from the index's (brain#68); a guess"},
-      {:index_considered, "KUMBUKUMBU_INDEX_CONSIDERED",
-       cast: :integer,
-       default: "40",
-       tag: :bound,
-       usage: "how many bookmarks nearest the turn's words the memory agent weighs (C); a guess"},
-      {:passage_overfetch, "KUMBUKUMBU_PASSAGE_OVERFETCH",
-       cast: :integer,
-       default: "4",
-       tag: :bound,
-       usage:
-         "how many of her nearest passages a page of recall's transcript read takes for each one it may answer, before the doors (kumbukumbu#247); a guess"},
-      {:passage_pages, "KUMBUKUMBU_PASSAGE_PAGES",
-       cast: :integer,
-       default: "5",
-       tag: :bound,
-       usage:
-         "the most pages one paragraph's transcript read takes while the doors and the room turn its passages away (kumbukumbu#247); a guess"},
-      {:passage_timeout_ms, "KUMBUKUMBU_PASSAGE_TIMEOUT_MS",
-       cast: :integer,
-       default: "4000",
-       tag: :bound,
-       usage:
-         "the statement timeout of one paragraph's transcript read in milliseconds; past it the turn recalls without transcript passages (kumbukumbu#247)"},
-      {:recall_budget_ms, "KUMBUKUMBU_RECALL_BUDGET_MS",
-       cast: :integer,
-       default: "10000",
-       tag: :bound,
-       usage:
-         "how long one turn's recall reads may take in milliseconds before its remaining paragraphs query nothing further, marked budget exhausted (kumbukumbu#249); a guess"},
-      {:recall_batch_ms, "KUMBUKUMBU_RECALL_BATCH_MS",
-       cast: :integer,
-       default: "15000",
-       tag: :bound,
-       usage:
-         "how long each transaction of one recall batch (a recall text's part: the task's own words, or one review's round) may hold its connection in milliseconds; past it that batch alone recalls nothing, said so, and the turn goes on (kumbukumbu#251); the pool's own checkout, made the batch's"},
-      {:edge_lambda_percent, "KUMBUKUMBU_EDGE_LAMBDA_PERCENT",
-       cast: :integer,
-       default: "30",
-       tag: :bound,
-       usage:
-         "λ in hundredths: how far the learned edges from the seed move a candidate's score beside its similarity; a guess"},
-      # The numbers learning from use reads (kumbukumbu#160), in
-      # thousandths: the witness's starting values, the ones the acceptance
-      # examples are written in; settings, so retuning is a config change.
-      {:edge_turn_permille, "KUMBUKUMBU_EDGE_TURN_PERMILLE",
-       cast: :integer,
-       default: "200",
-       tag: :bound,
-       usage:
-         "A in thousandths: the weight each of a used record's two turn connections is created at (kumbukumbu#158, #160); the witness's starting value"},
-      {:edge_paid_permille, "KUMBUKUMBU_EDGE_PAID_PERMILLE",
-       cast: :integer,
-       default: "100",
-       tag: :bound,
-       usage:
-         "B in thousandths: the step up on each walked learned connection through which something used was reached (kumbukumbu#160); the witness's starting value"},
-      {:edge_couse_permille, "KUMBUKUMBU_EDGE_COUSE_PERMILLE",
-       cast: :integer,
-       default: "100",
-       tag: :bound,
-       usage:
-         "D in thousandths: the step up on the learned connection of each ordered pair of records used in one turn, created if none exists (kumbukumbu#160); the witness's starting value"},
-      {:edge_charged_permille, "KUMBUKUMBU_EDGE_CHARGED_PERMILLE",
-       cast: :integer,
-       default: "50",
-       tag: :bound,
-       usage:
-         "E in thousandths: the step down on each walked learned connection through which nothing used and something returned and unused was reached, never under the flag or with no feedback call (kumbukumbu#160); the witness's starting value"},
-      {:edge_tick_permille, "KUMBUKUMBU_EDGE_TICK_PERMILLE",
-       cast: :integer,
-       default: "900",
-       tag: :bound,
-       usage:
-         "r in thousandths: the factor every learned connection on a recorded return path is multiplied by once a turn, before its outcome, positive and negative alike (kumbukumbu#160); the witness's starting value"},
-      {:edge_citation_permille, "KUMBUKUMBU_EDGE_CITATION_PERMILLE",
-       cast: :integer,
-       default: "100",
-       tag: :bound,
-       usage:
-         "B in thousandths: a citation's contribution to an edge (kumbukumbu#53): a bookmark citing another, B both ways; a document citing N bookmarks, B/(N-1) to each pair; never decayed; a guess"},
-      {:edge_floor_permille, "KUMBUKUMBU_EDGE_FLOOR_PERMILLE",
-       cast: :integer,
-       default: "10",
-       tag: :bound,
-       usage:
-         "ε in thousandths: a learned connection nearer neutral than this after a turn's learning is deleted, its citations untouched (kumbukumbu#160); a guess"},
-      {:records, "KUMBUKUMBU_RECORDS",
-       cast: &__MODULE__.cast_records/1,
-       default: "seshat",
-       usage:
-         "which records port implementation says whether a row a tag or a revision targets exists, for the taggable kinds memory does not own, and checks a bookmark's or a letter's citations at write (`Oneiroi.Kumbukumbu.Memory.Records`, kumbukumbu#127, seshat#148): seshat, the library, in every build so far"},
-      {:embedding_model, "KUMBUKUMBU_EMBEDDING_MODEL",
-       default: "openai/text-embedding-3-small",
-       usage:
-         "the embedding model the madeleine's vectors come from (spec §6.3, P10), pinned platform-wide with the library's and one model with it in every build so far; a change re-embeds every row on the next refresh"},
-      {:passage_chars, "KUMBUKUMBU_PASSAGE_CHARS",
-       cast: :integer,
-       default: "1500",
-       tag: :bound,
-       usage:
-         "the longest passage a message is cut into for the transcripts by meaning (kumbukumbu#49): one paragraph cut at this bound, so a hit is a place in a message and not the whole of a long one; a guess"},
-      {:record_chunks_enabled, "KUMBUKUMBU_RECORD_CHUNKS_ENABLED",
-       cast: :boolean,
-       default: "true",
-       usage:
-         "whether the record-chunk worker runs at all (kumbukumbu/retrieval#4): true or false. False stops its ten-minute tick from queuing a pass and makes a pass already queued end without reading, for an operator to stop its load without a deploy; the chunks already written still answer"},
-      {:embedding_width, "KUMBUKUMBU_EMBEDDING_WIDTH",
-       cast: :integer,
-       default: "1536",
-       tag: :bound,
-       usage:
-         "the width of the madeleine's vectors, the library's 1,536; the column is declared at this width, so a model answering another width fails the refresh rather than the table"}
-    ] ++ registry(:config)
-  end
+  def config, do: registry(:config)
 
   @impl Oneiroi.Component
   def telemetry_events, do: registry(:telemetry_events)
 
-  @doc false
-  # As the tree's: the module as an atom, since the library reads memory.
-  def cast_records("seshat"), do: {:ok, :"Elixir.Oneiroi.Seshat"}
-
-  # oneiroi:allow error_site: a config cast's contract is {:error, report_line}, printed at boot (Oneiroi.Config)
-  def cast_records(other), do: {:error, "is #{inspect(other)}, expected \"seshat\""}
-
   @impl Oneiroi.Component
-  # Read on every error built (`Oneiroi.Error.build!/6`); the registry
-  # gathers its part once.
-  def errors, do: Errors.all() ++ Registry.gathered(__MODULE__, :errors)
+  # Read on every error built (`Oneiroi.Error.build!/6`): every kind is
+  # the subsystem's that builds it (apsu#93), gathered once.
+  def errors, do: Registry.gathered(__MODULE__, :errors)
 
   @impl Oneiroi.Component
   def processes, do: registry(:processes)
@@ -291,13 +131,13 @@ defmodule Oneiroi.Kumbukumbu do
     do: Search.nearest_diagnostic_explain(resident_id, kind)
   )
 
-  @doc "A resolved audience (kumbukumbu#79): kind, id, and optionally participants, visibility and route."
+  @doc "A resolved audience (kumbukumbu/domains#13): kind, id, and optionally participants, visibility and route."
   @spec audience(String.t(), String.t(), keyword()) :: map()
   defexport(audience(kind, id, opts \\ []),
     do: Domains.audience(kind, id, opts)
   )
 
-  @doc "Whether a turn's composition may be delivered to an audience (kumbukumbu#80): `{:ok, decision}`, or withheld by policy, nothing delivered."
+  @doc "Whether a turn's composition may be delivered to an audience (kumbukumbu/domains#14): `{:ok, decision}`, or withheld by policy, nothing delivered."
   @spec delivery_check(String.t(), String.t() | nil, String.t() | nil, map()) ::
           {:ok, map()} | {:error, term()}
   defexport(delivery_check(resident_id, session_key, turn_ref, audience),
@@ -346,7 +186,7 @@ defmodule Oneiroi.Kumbukumbu do
   @doc "The section names whose words a disclosure judge may need (kumbukumbu#82)."
   defexport(restricted_sections(), do: Domains.ledger_restricted_sections())
 
-  @doc "The soul lines an audience past the dyad may not hear, as guidance for a turn whose answer goes there (kumbukumbu#91)."
+  @doc "The soul lines an audience past the dyad may not hear, as guidance for a turn whose answer goes there (kumbukumbu/domains#15)."
   @spec soul_guidance(String.t(), map()) :: [String.t()]
   defexport(soul_guidance(resident_id, audience),
     do: Domains.ledger_soul_guidance(resident_id, audience)
@@ -371,7 +211,7 @@ defmodule Oneiroi.Kumbukumbu do
     do: Domains.turn_reads_shown_of(resident_id, turn_ref)
   )
 
-  @doc "A turn read these inputs deliberately (kumbukumbu#80): its ledger counts them."
+  @doc "A turn read these inputs deliberately (kumbukumbu/domains#14): its ledger counts them."
   @spec note_read(String.t(), String.t() | nil, [map()]) :: :ok
   defexport(note_read(resident_id, turn_ref, inputs),
     do: Domains.turn_reads_note(resident_id, turn_ref, inputs)
@@ -488,7 +328,7 @@ defmodule Oneiroi.Kumbukumbu do
   @doc "Kept labels as a kept ledger, one entry each (kumbukumbu/domains#11)."
   defexport(labels_ledger(labels), do: Domains.ledger_labels_ledger(labels))
 
-  @doc "Her own request for a judge's read of her words against the soul lines an audience may not hear (kumbukumbu#91); the soul never calls the judge otherwise."
+  @doc "Her own request for a judge's read of her words against the soul lines an audience may not hear (kumbukumbu/domains#15); the soul never calls the judge otherwise."
   defexport(review_soul(resident_id, session_key, turn_ref, audience, text),
     do: Domains.ledger_review_soul(resident_id, session_key, turn_ref, audience, text)
   )
@@ -503,7 +343,7 @@ defmodule Oneiroi.Kumbukumbu do
       )
   )
 
-  @doc "A bookmark as a ledger input, labelled by its domain (kumbukumbu#80)."
+  @doc "A bookmark as a ledger input, labelled by its domain (kumbukumbu/domains#14)."
   @spec bookmark_input(String.t(), map()) :: map()
   defexport(bookmark_input(resident_id, bookmark),
     do: Domains.ledger_bookmark_input(resident_id, bookmark)
@@ -2185,10 +2025,10 @@ defmodule Oneiroi.Kumbukumbu do
   @doc "Through `Oneiroi.Kumbukumbu.Retrieval.common_recall_metadata/2`."
   defexport(common_recall_metadata(arg1, arg2), do: Retrieval.common_recall_metadata(arg1, arg2))
 
-  @doc "Through `Oneiroi.Kumbukumbu.Retrieval.common_recall_permitted?/4`."
-  defexport(common_recall_permitted?(arg1, arg2, arg3, arg4),
+  @doc "Through `Oneiroi.Kumbukumbu.Retrieval.common_recall_permitted?/3`."
+  defexport(common_recall_permitted?(arg1, arg2, arg3),
     span: false,
-    do: Retrieval.common_recall_permitted?(arg1, arg2, arg3, arg4)
+    do: Retrieval.common_recall_permitted?(arg1, arg2, arg3)
   )
 
   @doc "Through `Oneiroi.Kumbukumbu.Retrieval.common_recall_scene_labels/2`."
@@ -2197,14 +2037,14 @@ defmodule Oneiroi.Kumbukumbu do
     do: Retrieval.common_recall_scene_labels(arg1, arg2)
   )
 
+  @doc "Through `Oneiroi.Kumbukumbu.Retrieval.common_recall_admit/3`."
+  defexport(common_recall_admit(arg1, arg2, arg3),
+    do: Retrieval.common_recall_admit(arg1, arg2, arg3)
+  )
+
   @doc "Through `Oneiroi.Kumbukumbu.Retrieval.common_recall_admit/4`."
   defexport(common_recall_admit(arg1, arg2, arg3, arg4),
     do: Retrieval.common_recall_admit(arg1, arg2, arg3, arg4)
-  )
-
-  @doc "Through `Oneiroi.Kumbukumbu.Retrieval.common_recall_admit/5`."
-  defexport(common_recall_admit(arg1, arg2, arg3, arg4, arg5),
-    do: Retrieval.common_recall_admit(arg1, arg2, arg3, arg4, arg5)
   )
 
   @doc "Through `Oneiroi.Kumbukumbu.Retrieval.common_recall_limits/0`."
@@ -2278,10 +2118,10 @@ defmodule Oneiroi.Kumbukumbu do
     do: Retrieval.common_recall_metadata_many(arg1, arg2)
   )
 
-  @doc "Through `Oneiroi.Kumbukumbu.Retrieval.common_recall_permitted_keys/4`."
-  defexport(common_recall_permitted_keys(arg1, arg2, arg3, arg4),
+  @doc "Through `Oneiroi.Kumbukumbu.Retrieval.common_recall_permitted_keys/3`."
+  defexport(common_recall_permitted_keys(arg1, arg2, arg3),
     span: false,
-    do: Retrieval.common_recall_permitted_keys(arg1, arg2, arg3, arg4)
+    do: Retrieval.common_recall_permitted_keys(arg1, arg2, arg3)
   )
 
   @doc "Through `Oneiroi.Kumbukumbu.Retrieval.index_tokens/1`."

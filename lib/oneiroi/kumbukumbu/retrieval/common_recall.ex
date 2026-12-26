@@ -147,12 +147,11 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
   Her recall's admission (kumbukumbu/domains#3): the room, the current
   domain and the common room (kumbukumbu#72), with a house's units and
   unclassified records reaching every room; nothing private. No audience
-  decision: `_audience`, the turn's, decides nothing here, since what
-  she is shown is never a write. A house target is checked against its
+  decision, since what she is shown is never a write. A house target is checked against its
   current revision and labels: `house`, the turn's one load of them by
   target (seshat/household#4), or read here when none is given.
   """
-  def admit(id, rows, room, _audience, house \\ nil) do
+  def admit(id, rows, room, house \\ nil) do
     rows = Enum.reject(rows, &private?(&1.labels))
     cached = for %{citation: "house/" <> _ = ref, revision: _} <- rows, do: ref
     current = if is_map(house), do: house, else: metadata_many(id, cached)
@@ -217,10 +216,10 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
   defdelegate metadata_many(id, targets), to: Domains, as: :ledger_metadata_many
 
   @doc """
-  The keys of `metas` (target => metadata) that `permitted?/4` would allow,
-  decided in one audience decision rather than one per target.
+  The keys of `metas` (target => metadata) that `permitted?/3` would allow,
+  admitted in one pass rather than one per target.
   """
-  def permitted_keys(id, metas, room, audience) do
+  def permitted_keys(id, metas, room) do
     {labelled, open} =
       Enum.split_with(metas, fn {_key, meta} -> is_map(meta) and is_map_key(meta, :labels) end)
 
@@ -232,19 +231,19 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
     open
     |> Enum.reject(fn {_key, meta} -> match?(%{sealed: true}, meta) end)
     |> MapSet.new(&elem(&1, 0))
-    |> MapSet.union(MapSet.new(admit(id, rows, room, audience), & &1.citation))
+    |> MapSet.union(MapSet.new(admit(id, rows, room), & &1.citation))
   end
 
   @doc "The record endpoints an evidence route names, for a batched `metadata_many/2`."
   def route_endpoints(evidence), do: evidence |> endpoints() |> Enum.uniq()
 
-  def permitted?(_, %{sealed: true}, _, _), do: false
+  def permitted?(_, %{sealed: true}, _), do: false
 
-  def permitted?(id, %{labels: labels}, room, audience) do
-    admit(id, [%{citation: "target", labels: labels}], room, audience) != []
+  def permitted?(id, %{labels: labels}, room) do
+    admit(id, [%{citation: "target", labels: labels}], room) != []
   end
 
-  def permitted?(_, _, _, _), do: true
+  def permitted?(_, _, _), do: true
 
   defp reference(%{evidence: %{lineage: lineage}}) when is_binary(lineage),
     do: "lineage:" <> lineage
@@ -273,7 +272,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
     lookup = metadata_many(id, Enum.uniq(refs ++ routes))
 
     allowed =
-      permitted_keys(id, lookup, Domains.rooms_current(id, key), nil)
+      permitted_keys(id, lookup, Domains.rooms_current(id, key))
 
     for u <- uses,
         keep?(u, allowed, lookup),
@@ -312,7 +311,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
 
   def visible({:account, _}, id, rows) when is_binary(id) do
     keys = Enum.flat_map(rows, &[&1.target | route_endpoints(&1[:evidence])])
-    allowed = permitted_keys(id, metadata_many(id, keys), nil, nil)
+    allowed = permitted_keys(id, metadata_many(id, keys), nil)
 
     Enum.filter(rows, fn row ->
       MapSet.member?(allowed, row.target) and
@@ -322,13 +321,13 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
 
   def visible(_, _, rows), do: rows
 
-  def routes_allowed?(id, evidence, room, audience) do
+  def routes_allowed?(id, evidence, room) do
     case route_endpoints(evidence) do
       [] ->
         true
 
       keys ->
-        allowed = permitted_keys(id, metadata_many(id, keys), room, audience)
+        allowed = permitted_keys(id, metadata_many(id, keys), room)
         Enum.all?(keys, &MapSet.member?(allowed, &1))
     end
   end

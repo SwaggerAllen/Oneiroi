@@ -144,7 +144,10 @@ defmodule Oneiroi.Kumbukumbu.MemoryStream do
        remedy: "give the number of the soul line the moment evidences, or none"},
       {:kumbukumbu_register_invalid,
        "a bookmark's register is correction, praise, instruction or play, or none (spec §6.13, P8)",
-       remedy: "say which register the moment was in, or leave it"}
+       remedy: "say which register the moment was in, or leave it"},
+      {:kumbukumbu_no_such_bookmark, "no bookmark has that number", remedy: "read the index"},
+      {:kumbukumbu_no_such_letter, "no house letter has that number",
+       remedy: "list the letters; a reply answers one that was sent"}
     ]
   end
 

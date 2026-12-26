@@ -16,7 +16,7 @@ defmodule Oneiroi.Kumbukumbu.Readback.Service do
   alias Oneiroi.Scope
 
   @doc """
-  The runs on a turn as the witness reads them (kumbukumbu#152, #155):
+  The runs on a turn as the witness reads them (kumbukumbu/traversal#3, kumbukumbu#155):
   none when the turn itself is one he cannot open, a turn of a private
   session she has not shared or a sealed turn, resolved under his
   account's scope as the context inspector resolves it (#95), so its
@@ -38,7 +38,7 @@ defmodule Oneiroi.Kumbukumbu.Readback.Service do
   end
 
   @doc """
-  A run as the witness reads it (kumbukumbu#152, #155): under his read
+  A run as the witness reads it (kumbukumbu/traversal#3, kumbukumbu#155): under his read
   rights, a turn of a private session she has not shared and a sealed
   turn withheld, and everything recomputed without them, its notices
   among it. A bookmark made in such a session stays, marked, its words
@@ -69,7 +69,7 @@ defmodule Oneiroi.Kumbukumbu.Readback.Service do
   end
 
   @doc """
-  A run's record delivered past the dyad (kumbukumbu#152): every record
+  A run's record delivered past the dyad (kumbukumbu/traversal#3): every record
   in it, and every one its expression names, a labelled input to the
   one write decision (kumbukumbu/domains#13), the withheld ones projected out,
   and the generic notice once. A record that no longer opens carries no
@@ -184,7 +184,7 @@ defmodule Oneiroi.Kumbukumbu.Readback.Service do
     )
   end
 
-  @doc "Each record as a labelled input (kumbukumbu#79): a bookmark by its anchor's domain, a turn by its own, keyed by its citation."
+  @doc "Each record as a labelled input (kumbukumbu/domains#13): a bookmark by its anchor's domain, a turn by its own, keyed by its citation."
   @spec inputs(String.t(), String.t(), [String.t()]) :: [map()]
   def inputs(resident_id, slug, cits) do
     parsed = Enum.map(cits, &{&1, Traversal.graph_parse(slug, &1)})

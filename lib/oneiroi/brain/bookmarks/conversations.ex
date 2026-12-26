@@ -161,7 +161,7 @@ defmodule Oneiroi.Brain.Bookmarks.Conversations do
   def answered(_name, _args, turn), do: {text(:ok), turn}
 
   # The domains of a conversation read deliberately, each once, as ledger
-  # inputs (kumbukumbu#80): none named is the common room.
+  # inputs (kumbukumbu/domains#14): none named is the common room.
   # One input per domain read, with the words read in it: what the
   # disclosure judge is shown if it holds a delivery back (kumbukumbu#82).
   defp transcript_inputs(key, messages) do

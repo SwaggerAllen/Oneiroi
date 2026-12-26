@@ -143,7 +143,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.View do
   def notice_citations(%{kind: "gone"} = n), do: n.records
   def notice_citations(_notice), do: []
 
-  # A continuation's notices, projected and then written (kumbukumbu#152).
+  # A continuation's notices, projected and then written (kumbukumbu/traversal#3).
   defp notices(notices, vis, reader) do
     said = Enum.flat_map(notices, &notice(&1, vis, reader))
 
