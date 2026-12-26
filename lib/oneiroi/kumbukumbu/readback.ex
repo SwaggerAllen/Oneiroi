@@ -1,7 +1,7 @@
 defmodule Oneiroi.Kumbukumbu.Readback do
   @moduledoc """
   A run read by someone other than its caller, and what a run reads by
-  hand (kumbukumbu#152, #155): the witness's readback under his read
+  hand (kumbukumbu/traversal#3, kumbukumbu#155): the witness's readback under his read
   rights, a delivery past the dyad through the audience decision's hard
   mode, each record as a labelled input, and a `( )` term's documents as
   her direct read gives them. Kept apart from `Oneiroi.Kumbukumbu.Traversal`,

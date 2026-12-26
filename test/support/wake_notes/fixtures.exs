@@ -61,7 +61,6 @@ defmodule Oneiroi.WakeNotes.Fixtures do
     "lib/oneiroi/seshat/sources/errors.ex" => Oneiroi.Seshat.Sources.Errors,
     "lib/oneiroi/seshat/turns/errors.ex" => Oneiroi.Seshat.Turns.Errors,
     "lib/oneiroi/seshat/words/errors.ex" => Oneiroi.Seshat.Words.Errors,
-    "lib/oneiroi/kumbukumbu/errors.ex" => Oneiroi.Kumbukumbu.Errors,
     "lib/oneiroi/sunna/questions/errors.ex" => Oneiroi.Sunna.Questions.Errors,
     "lib/oneiroi/sunna/queue/errors.ex" => Oneiroi.Sunna.Queue.Errors,
     "lib/oneiroi/sunna/rules/errors.ex" => Oneiroi.Sunna.Rules.Errors,

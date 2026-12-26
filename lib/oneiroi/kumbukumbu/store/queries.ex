@@ -2169,7 +2169,7 @@ defmodule Oneiroi.Kumbukumbu.Store.Queries do
     {rows |> Enum.take(limit) |> with_tags(), length(rows) > limit}
   end
 
-  @doc "A session's last `limit` messages' domains, newest first, for its input ledger (kumbukumbu#80)."
+  @doc "A session's last `limit` messages' domains, newest first, for its input ledger (kumbukumbu/domains#14)."
   @spec recent_domains(String.t(), pos_integer()) :: [map()]
   def recent_domains(session_key, limit),
     do:
@@ -2189,7 +2189,7 @@ defmodule Oneiroi.Kumbukumbu.Store.Queries do
         )
       )
 
-  @doc "The timeline's bookmarks with their anchors, for their domains (kumbukumbu#80)."
+  @doc "The timeline's bookmarks with their anchors, for their domains (kumbukumbu/domains#14)."
   @spec timeline_anchors() :: [map()]
   def timeline_anchors,
     do:

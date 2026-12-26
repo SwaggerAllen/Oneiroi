@@ -98,7 +98,7 @@ defmodule Oneiroi.Kumbukumbu.Domains.Disclosure do
   end
 
   @doc """
-  A review she asks for (kumbukumbu#91, the witness's ruling: the soul
+  A review she asks for (kumbukumbu/domains#15, the witness's ruling: the soul
   never calls the judge unless she asks): `candidate` against the
   `fragments` she wants checked, for `audience`, recorded as every
   verdict is. `{:ok, verdict}` or the refusal when no judge is named.

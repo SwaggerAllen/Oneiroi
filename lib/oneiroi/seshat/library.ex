@@ -313,9 +313,9 @@ defmodule Oneiroi.Seshat.Library do
     do: Leases.write(resident_id, path, content, actor, opts)
   )
 
-  @doc "Delegates to `Library.NounBook.ambient/5`."
-  defexport(noun_book_ambient(id, audience, room, scope, book),
-    do: NounBook.ambient(id, audience, room, scope, book)
+  @doc "Delegates to `Library.NounBook.ambient/4`."
+  defexport(noun_book_ambient(id, room, scope, book),
+    do: NounBook.ambient(id, room, scope, book)
   )
 
   @doc "Delegates to `Library.NounBook.archive_report/2`."

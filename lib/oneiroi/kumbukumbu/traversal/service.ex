@@ -307,7 +307,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Service do
   # threshold, and each pending source's passing connections must be the
   # ones the run saw; a change is said, never silently re-ranked. Each
   # notice is kept as data naming the records behind it, and its words
-  # are written for each reader after the projection (kumbukumbu#152).
+  # are written for each reader after the projection (kumbukumbu/traversal#3).
   defp revalidate(batch, hop_ast, block, graph, n, rec, then) do
     {valid, notes} =
       Enum.reduce(batch, {[], []}, fn hb, {valid, notes} ->
@@ -542,7 +542,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Service do
 
   @doc """
   A run's row rebuilt for a reader from whom `withheld` (citations) is
-  withheld (kumbukumbu#152): a refusal as it stands, a record through
+  withheld (kumbukumbu/traversal#3): a refusal as it stands, a record through
   the one projection. `reader` is `:her` (the default) or `:other`
   (`View.view/4`).
   """

@@ -17,7 +17,7 @@ defmodule Oneiroi.Brain.Toolkit.Spec do
   - `reach`: `:succession`, in reach only while a succession needs it
     (brain#125).
   - `audience`: who the words a call carries reach, asked before it
-    acts (kumbukumbu#80): `:house`, `:letter`, `:correspondent`,
+    acts (kumbukumbu/domains#14): `:house`, `:letter`, `:correspondent`,
     `:publication` or `:researcher`; `nil` is the dyad's.
   - `needs_turn`: over MCP, refused when no turn is open
     (kumbukumbu#41).

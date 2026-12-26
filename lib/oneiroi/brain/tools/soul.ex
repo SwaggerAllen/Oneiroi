@@ -135,7 +135,7 @@ defmodule Oneiroi.Brain.Tools.Soul do
     ]
   end
 
-  # Her annotation of a soul line (agathos-daimon#55): guidance (kumbukumbu#91).
+  # Her annotation of a soul line (agathos-daimon#55): guidance (kumbukumbu/domains#15).
   @doc "Runs one of its tools for the turn's resident."
   def call("soul_annotate", args, turn) do
     domains = soul_domains(args["domains"], turn.resident_id)
