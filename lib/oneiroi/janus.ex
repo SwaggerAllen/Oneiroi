@@ -45,7 +45,6 @@ defmodule Oneiroi.Janus do
 
   @behaviour Oneiroi.Seshat.Turns.SuccessionPort
 
-  alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Preparation
   alias Oneiroi.Janus.Rites
   alias Oneiroi.Janus.Screening
@@ -159,8 +158,10 @@ defmodule Oneiroi.Janus do
         do: entry
   end
 
+  # Read on every error built (`Oneiroi.Error.build!/6`): gathered once
+  # by the registry itself (apsu#93).
   @impl Oneiroi.Component
-  def errors, do: Error.vocabulary()
+  def errors, do: Registry.gathered(__MODULE__, :errors)
 
   @impl Oneiroi.Component
   # Its subsystems' processes (apsu#93): each facade declares its own

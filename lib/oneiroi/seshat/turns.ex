@@ -26,12 +26,17 @@ defmodule Oneiroi.Seshat.Turns do
 
   use Oneiroi.Subsystem, system: :seshat, slug: :turns
 
+  alias Oneiroi.Seshat.Turns.Errors
   alias Oneiroi.Seshat.Turns.Gate
   alias Oneiroi.Seshat.Turns.HouseholdRounds
   alias Oneiroi.Seshat.Turns.HouseWorking
   alias Oneiroi.Seshat.Turns.Mentions
   alias Oneiroi.Seshat.Turns.SheetTurns
   alias Oneiroi.Seshat.Turns.Wakes
+
+  @doc false
+  # The kinds this subsystem builds, gathered by `Oneiroi.Seshat.errors/0` (apsu#93).
+  def errors, do: Errors.all()
 
   @doc false
   # The system's `config` registry (apsu#93): its settings, gathered by

@@ -33,9 +33,14 @@ defmodule Oneiroi.Janus.Rites do
 
   alias Oneiroi.Janus.Rites.Consents
   alias Oneiroi.Janus.Rites.Decision
+  alias Oneiroi.Janus.Rites.Errors
   alias Oneiroi.Janus.Rites.Seat
   alias Oneiroi.Janus.Rites.Service
   alias Oneiroi.Janus.Rites.Steps.Encounter
+
+  @doc false
+  # The kinds this subsystem builds, gathered by `Oneiroi.Janus.errors/0` (apsu#93).
+  def errors, do: Errors.all()
 
   @doc "The steps this subsystem declares (janus#75), for the steps registry (apsu#93)."
   @spec own_steps() :: [{atom(), module()}]

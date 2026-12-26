@@ -19,7 +19,12 @@ defmodule Oneiroi.Seshat.Kinds do
 
   use Oneiroi.Subsystem, system: :seshat, slug: :kinds
 
+  alias Oneiroi.Seshat.Kinds.Errors
   alias Oneiroi.Seshat.Kinds.Service
+
+  @doc false
+  # The kinds this subsystem builds, gathered by `Oneiroi.Seshat.errors/0` (apsu#93).
+  def errors, do: Errors.all()
 
   @doc "Every system kind, in the registry's order."
   defexport(all(), do: Service.all())

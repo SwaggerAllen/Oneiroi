@@ -1,6 +1,7 @@
 ---
 paths:
   - lib/oneiroi/seshat/citations.ex
+  - lib/oneiroi/seshat/citations/errors.ex
   - lib/oneiroi/seshat/citations/at_write.ex
   - lib/oneiroi/seshat/citations/binding.ex
   - lib/oneiroi/seshat/citations/binding_scopes.ex

@@ -28,6 +28,7 @@ defmodule Oneiroi.Seshat.Workspace do
 
   alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace.Core
+  alias Oneiroi.Seshat.Workspace.Errors
   alias Oneiroi.Seshat.Workspace.Files
   alias Oneiroi.Seshat.Workspace.HouseCommitWorker
   alias Oneiroi.Seshat.Workspace.HouseRenderWorker
@@ -35,6 +36,10 @@ defmodule Oneiroi.Seshat.Workspace do
   alias Oneiroi.Seshat.Workspace.ModelImportWorker
   alias Oneiroi.Seshat.Workspace.Space
   alias Oneiroi.Seshat.Workspace.StepThreads
+
+  @doc false
+  # The kinds this subsystem builds, gathered by `Oneiroi.Seshat.errors/0` (apsu#93).
+  def errors, do: Errors.all()
 
   @doc false
   # The system's `config` registry (apsu#93): its settings, gathered by

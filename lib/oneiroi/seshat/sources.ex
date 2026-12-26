@@ -23,10 +23,15 @@ defmodule Oneiroi.Seshat.Sources do
   alias Oneiroi.Seshat.Sources.BookHistoryWorker
   alias Oneiroi.Seshat.Sources.Books
   alias Oneiroi.Seshat.Sources.Digests
+  alias Oneiroi.Seshat.Sources.Errors
   alias Oneiroi.Seshat.Sources.Externals
   alias Oneiroi.Seshat.Sources.IndexWorker
   alias Oneiroi.Seshat.Sources.Oracles
   alias Oneiroi.Seshat.Sources.Researches
+
+  @doc false
+  # The kinds this subsystem builds, gathered by `Oneiroi.Seshat.errors/0` (apsu#93).
+  def errors, do: Errors.all()
 
   @doc false
   # The system's `oban_queues` registry (apsu#93): its queues and the nightly index, gathered by
