@@ -2,8 +2,9 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   @moduledoc """
   A turn's context, assembled (spec §5): the stable prefix, the turn's
   sections, the history's window, each recorded as an injection with
-  its reason, and filtered for an audience past the dyad
-  (kumbukumbu#81).
+  its reason. An ordinary turn is assembled whole whatever its answer's
+  audience; a composition made for a named audience on purpose (the
+  oracle's, the redo's) is assembled for it (kumbukumbu/audience#10).
   """
 
   import Oneiroi.Brain.Plugins, only: [section: 3, section: 4, trial_reads: 1]
@@ -249,7 +250,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
 
   defp plain(content), do: inspect(content)
 
-  # A section of pieces (kumbukumbu#111: the journal by its rows, the
+  # A section of pieces (kumbukumbu/audience#12: the journal by its rows, the
   # timeline and the bookmark lanes by their lines) is decided piece by
   # piece; one that carries its own labels (kumbukumbu#84) by them.
   defp assembled_name(%{pieces: pieces, label: label, message: %{content: text}})
@@ -304,12 +305,12 @@ defmodule Oneiroi.Brain.Turn.Assembly do
     Kumbukumbu.note_sections(turn.resident_id, Map.get(turn, :turn_ref), texts)
   end
 
-  # A turn whose answer goes past the dyad (kumbukumbu#81, the soft path):
-  # what that audience may not hear is left out of her context before she
-  # composes, and one line tells her what, by citation and domain, so she
-  # knows what she is not holding. Her own conversations, and a turn with
-  # no audience, are assembled whole.
-  defp for_audience(%{audience: %{kind: kind} = audience} = turn, sections, rows)
+  # A composition made for a named audience on purpose (kumbukumbu/audience
+  # #10, the soft path): the oracle asked with an audience, a redo of a
+  # withheld delivery. What that audience may not hear is left out of her
+  # context before she composes, and one line tells her what, by citation
+  # and domain, so she knows what she is not holding.
+  defp for_audience(%{composed_for: %{kind: kind} = audience} = turn, sections, rows)
        when kind not in ["dyad", "conversation"] do
     kept =
       Kumbukumbu.assemble_for(
@@ -340,36 +341,46 @@ defmodule Oneiroi.Brain.Turn.Assembly do
           ]
       end
 
-    # Her soul is given whole; what her annotations keep from this
-    # audience is guidance, never a withhold (kumbukumbu#91).
-    guidance =
-      case kept.soul_guidance do
-        [] ->
-          []
-
-        lines ->
-          [
-            %{
-              role: :system,
-              content:
-                Nisaba.render_prompt!("soul_guidance", %{
-                  audience: "#{audience.kind}:#{audience.id}",
-                  lines: Enum.map_join(lines, "\n", &("- " <> &1))
-                })
-            }
-          ]
-      end
-
     sections =
       for s <- sections, s.label in kept.sections, do: cut(s, Map.get(kept.cut, s.label, []))
 
-    {sections, kept.rows, note ++ guidance}
+    {sections, kept.rows, note ++ guidance(audience, kept.soul_guidance)}
+  end
+
+  # An ordinary turn whose answer goes past the dyad (a house wake, a
+  # succession's wake) is assembled whole (kumbukumbu/audience#10): nothing
+  # is cut for its audience and no line names a withheld input. Her soul's
+  # note for that audience still comes (kumbukumbu#91).
+  defp for_audience(%{audience: %{kind: kind} = audience} = turn, sections, rows)
+       when kind not in ["dyad", "conversation"] do
+    lines =
+      if Enum.any?(sections, &(&1.label == "SOUL.md")),
+        do: Kumbukumbu.soul_guidance(turn.resident_id, audience),
+        else: []
+
+    {sections, rows, guidance(audience, lines)}
   end
 
   defp for_audience(_turn, sections, rows), do: {sections, rows, []}
 
+  # Her soul is given whole; what her annotations keep from this audience
+  # is guidance, never a withhold (kumbukumbu#91).
+  defp guidance(_audience, []), do: []
+
+  defp guidance(audience, lines),
+    do: [
+      %{
+        role: :system,
+        content:
+          Nisaba.render_prompt!("soul_guidance", %{
+            audience: "#{audience.kind}:#{audience.id}",
+            lines: Enum.map_join(lines, "\n", &("- " <> &1))
+          })
+      }
+    ]
+
   # The pieces this audience may not hear, cut out of their section's
-  # words (kumbukumbu#111): the rest of the section stays.
+  # words (kumbukumbu/audience#12): the rest of the section stays.
   defp cut(section, []), do: section
 
   defp cut(%{pieces: pieces, message: %{content: text} = message} = section, refs) do
@@ -582,7 +593,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
     # repository reads with no connection held; the decision's reads
     # share one transaction (apsu#69).
     # House targets come from the turn's one load of the house, read again
-    # only if the house's head has moved since (seshat#199).
+    # only if the house's head has moved since (seshat/household#4).
     {houses, others} = Enum.split_with(keys ++ pieces, &String.starts_with?(&1, "house/"))
 
     metas =
@@ -671,7 +682,9 @@ defmodule Oneiroi.Brain.Turn.Assembly do
             turn.session_key,
             if(ranked, do: opening.whole),
             Map.get(turn, :bookmark_rows),
-            Map.get(turn, :audience),
+            # Faces work in her own context, and only a composition made
+            # for a named audience is not (kumbukumbu/audience#10).
+            Map.get(turn, :composed_for),
             Map.get(turn, :mode)
           )
 
@@ -707,7 +720,9 @@ defmodule Oneiroi.Brain.Turn.Assembly do
           bookmark_refs(retrieved, @citation_sources)
           |> Enum.reject(&Map.has_key?(reports, "bookmark/#{&1}"))
 
-        audience = Map.get(turn, :audience)
+        # Cut only for a composition made for a named audience on
+        # purpose (kumbukumbu/audience#10), never for an ordinary turn's.
+        audience = Map.get(turn, :composed_for)
 
         case Kumbukumbu.citation_arrivals(
                turn.resident_id,

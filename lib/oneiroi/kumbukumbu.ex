@@ -231,7 +231,7 @@ defmodule Oneiroi.Kumbukumbu do
        cast: :boolean,
        default: "true",
        usage:
-         "whether the record-chunk worker runs at all (kumbukumbu#246): true or false. False stops its ten-minute tick from queuing a pass and makes a pass already queued end without reading, for an operator to stop its load without a deploy; the chunks already written still answer"},
+         "whether the record-chunk worker runs at all (kumbukumbu/retrieval#4): true or false. False stops its ten-minute tick from queuing a pass and makes a pass already queued end without reading, for an operator to stop its load without a deploy; the chunks already written still answer"},
       {:embedding_width, "KUMBUKUMBU_EMBEDDING_WIDTH",
        cast: :integer,
        default: "1536",
@@ -346,7 +346,13 @@ defmodule Oneiroi.Kumbukumbu do
   @doc "The section names whose words a disclosure judge may need (kumbukumbu#82)."
   defexport(restricted_sections(), do: Audience.ledger_restricted_sections())
 
-  @doc "A turn assembled for an audience past the dyad (kumbukumbu#81): the sections and window rows kept, the citations withheld, the ledger recorded."
+  @doc "The soul lines an audience past the dyad may not hear, as guidance for a turn whose answer goes there (kumbukumbu#91)."
+  @spec soul_guidance(String.t(), map()) :: [String.t()]
+  defexport(soul_guidance(resident_id, audience),
+    do: Audience.ledger_soul_guidance(resident_id, audience)
+  )
+
+  @doc "A composition made for a named audience on purpose (kumbukumbu/audience#10): the sections and window rows kept, the citations withheld, the ledger recorded."
   @spec assemble_for(String.t(), String.t(), String.t(), map(), [String.t()], [map()]) :: map()
   defexport(assemble_for(resident_id, session_key, turn_ref, audience, names, rows),
     do: Audience.ledger_assemble(resident_id, session_key, turn_ref, audience, names, rows)
@@ -421,13 +427,13 @@ defmodule Oneiroi.Kumbukumbu do
     do: Memory.feedback_used(resident_id, turn_ref)
   )
 
-  @doc "Each numbered bookmark's labels by its anchor turn's domain (kumbukumbu#111): `%{number => labels}`."
+  @doc "Each numbered bookmark's labels by its anchor turn's domain (kumbukumbu/audience#12): `%{number => labels}`."
   @spec bookmark_labels(String.t(), [pos_integer()]) :: %{pos_integer() => [map()]}
   defexport(bookmark_labels(resident_id, numbers),
     do: Audience.ledger_bookmark_labels(resident_id, numbers)
   )
 
-  @doc "A section of pieces was in a turn's context (kumbukumbu#111): each piece joins its ledger by its own labels, with its own words for a judge."
+  @doc "A section of pieces was in a turn's context (kumbukumbu/audience#12): each piece joins its ledger by its own labels, with its own words for a judge."
   @spec note_pieces(String.t(), String.t() | nil, String.t(), [map()]) :: :ok
   defexport(note_pieces(resident_id, turn_ref, name, pieces),
     do:
@@ -468,19 +474,19 @@ defmodule Oneiroi.Kumbukumbu do
     do: Audience.ledger_label_set([%{labels: Audience.ledger_timeline_labels(resident_id)}])
   )
 
-  @doc "What of a kept ledger may not reach `audience` (kumbukumbu#87): the domains in conflict, [] when it all may; a source for a composition bound there."
+  @doc "What of a kept ledger may not reach `audience` (kumbukumbu/audience#10): the domains in conflict, [] when it all may; a source for a composition bound there."
   @spec ledger_withheld(String.t(), [map()], map()) :: [String.t()]
   defexport(ledger_withheld(resident_id, ledger, audience),
     do: Audience.ledger_withheld_domains(resident_id, ledger, audience)
   )
 
-  @doc "A turn's messages' labels as kept labels (kumbukumbu#89), or [] when no such turn is held: what a portrait claim citing it carries."
+  @doc "A turn's messages' labels as kept labels (kumbukumbu/audience#11), or [] when no such turn is held: what a portrait claim citing it carries."
   @spec turn_label_set(String.t(), String.t()) :: [map()]
   defexport(turn_label_set(resident_id, turn_ref),
     do: Audience.ledger_turn_label_set(resident_id, turn_ref)
   )
 
-  @doc "Kept labels as a kept ledger, one entry each (kumbukumbu#89)."
+  @doc "Kept labels as a kept ledger, one entry each (kumbukumbu/audience#11)."
   defexport(labels_ledger(labels), do: Audience.ledger_labels_ledger(labels))
 
   @doc "Her own request for a judge's read of her words against the soul lines an audience may not hear (kumbukumbu#91); the soul never calls the judge otherwise."
@@ -2039,7 +2045,7 @@ defmodule Oneiroi.Kumbukumbu do
     do: Letters.tell(resident_id, through, session_key)
   )
 
-  @doc "Decide reach for individual noun parts (kumbukumbu#207)."
+  @doc "Decide reach for individual noun parts (kumbukumbu/memory#3)."
   @spec noun_reach(String.t(), list(), map()) :: map()
   defexport(noun_reach(id, inputs, audience),
     do: Audience.decide_for(id, inputs, audience, :hard)

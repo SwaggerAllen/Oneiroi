@@ -61,7 +61,7 @@ defmodule Oneiroi.Seshat.Household.HouseIndexWorker do
   end
 
   @doc """
-  The resident who pays for a house's indexing (seshat#199): its first
+  The resident who pays for a house's indexing (seshat/household#4): its first
   resident member, in the order the house lists them, who is not held;
   nil when none can pay.
   """

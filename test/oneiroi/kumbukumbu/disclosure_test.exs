@@ -180,7 +180,7 @@ defmodule Oneiroi.Kumbukumbu.DisclosureTest do
         ctx.lily
       )
 
-    # The index as a real turn notes it (kumbukumbu#111): each line a
+    # The index as a real turn notes it (kumbukumbu/audience#12): each line a
     # piece, by its own bookmark's domain.
     pieces =
       Pieces.bookmarks(ctx.id, [

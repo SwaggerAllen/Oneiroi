@@ -619,9 +619,9 @@ defmodule Oneiroi.Sunna.Wakes.Routes do
 
   @doc """
   Wakes a resident's main chat for her turn in a succession's workspace
-  thread (sunna#138): a round's turn or a single turn on a step thread,
-  billed as a succession's wake is, her context assembled for the
-  workspace's `audience`. Her quiet hours do not hold it, as no
+  thread (sunna/wakes#3): a round's turn or a single turn on a step thread,
+  billed as a succession's wake is, her context assembled whole and her
+  words to the workspace's `audience` decided as written. Her quiet hours do not hold it, as no
   succession's wake was ever held by them; a resident not active or not
   open is declined by name. Answers the wake's captured turn. `opts` as
   `wake_for_household/5`'s.
@@ -705,8 +705,8 @@ defmodule Oneiroi.Sunna.Wakes.Routes do
   defp wake_main_answer(resident_id, note, actor, opts) do
     with {:ok, row} <- Wake.wake_resident(resident_id),
          {:ok, key} <- Kumbukumbu.main_session(resident_id, row.account_id, actor) do
-      # Its answer goes to the house (kumbukumbu#81): her context is
-      # assembled for the house, what it may not hear withheld.
+      # Its answer goes to the house: her context is assembled whole and
+      # her words to the house are decided as written (kumbukumbu/audience#10).
       # The brain resolves which house; this system does not know it.
       Wake.wake(resident_id, key, note, :chat, [audience: :household] ++ opts)
     end

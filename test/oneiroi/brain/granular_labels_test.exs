@@ -7,13 +7,13 @@ defmodule Oneiroi.Brain.GranularLabelsTest do
   and feedback calls", and "agents need a way to redo the generation with
   the offending entries removed".
 
-  - kumbukumbu#111: a section of pieces is decided piece by piece; for an
+  - kumbukumbu/audience#12: a section of pieces is decided piece by piece; for an
     audience, only the held pieces are cut out of it.
   - kumbukumbu#112: a record takes its writing turn's domain, what it
     cites and what its turn's feedback used; feedback names only what the
     turn was shown; the labels pass overwrites by the same sources, the
     common room where none speaks, her classification standing.
-  - kumbukumbu#113: a withheld delivery can be redone as a fresh turn
+  - kumbukumbu/audience#10: a withheld delivery can be redone as a fresh turn
     composed for its audience.
   """
   use Oneiroi.DataCase, async: false

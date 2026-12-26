@@ -43,6 +43,7 @@ Whether a report did anything is only answerable if acting means one thing. Reac
 An effect or an annotation carries words and associations from the turn it was filed in and from the record it touches, so it may reach only where both could. Taking the narrowest keeps a correction filed in a private turn from carrying those words into the common room, and a face from making a private record answer to a wider turn. In place and a revision are the record's own words, so they keep the record's domain as before, and the preview says so, so she can choose an annotation instead. Absent rather than marked, because a mark would itself say that a report exists. No filing number is rendered into a file because rendered files travel further than her context.
 
 The original turn of a legacy filing cannot be reconstructed. Activation and adding a found citation are fresh choices, so their turns supply the restriction we can establish alongside the subject’s. His route has no turn, and an annotation already shown on reads involved no new choice. The subject therefore governs those reads and his route. Distinct private rooms have no shared context in which both sets of words can be shown (Andrew, 226.8/q1).
+Text until PR #462.
 
 ## #2
 An effect's confinement to its domain is a rule of the record, and stays. The clause that withheld from her compositions pointed at the soft mode, which is retired (kumbukumbu/audience#2).

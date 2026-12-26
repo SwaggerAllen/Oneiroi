@@ -96,6 +96,7 @@ defmodule Oneiroi.Kumbukumbu.Audience do
   )
 
   defexport(ledger_bookmark_input(arg1, arg2), do: Ledger.bookmark_input(arg1, arg2))
+  defexport(ledger_soul_guidance(arg1, arg2), do: Ledger.soul_guidance(arg1, arg2))
   defexport(ledger_bookmark_labels(arg1, arg2), do: Ledger.bookmark_labels(arg1, arg2))
   defexport(ledger_check(arg1, arg2, arg3, arg4), do: Ledger.check(arg1, arg2, arg3, arg4))
 

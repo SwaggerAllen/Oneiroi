@@ -122,7 +122,7 @@ defmodule Oneiroi.Seshat.Journal do
   @doc "Today's journal as the section the brain reads; empty when the day has no entry."
   defexport(journals_text(resident_id), do: Journals.text(resident_id))
 
-  @doc "Today's journal as the brain reads it, with its rows as pieces (kumbukumbu#111): `{text, [%{ref, labels, text}]}`, each piece's words the exact line the row renders to, its labels the row's as they stand."
+  @doc "Today's journal as the brain reads it, with its rows as pieces (kumbukumbu/audience#12): `{text, [%{ref, labels, text}]}`, each piece's words the exact line the row renders to, its labels the row's as they stand."
   defexport(journals_text_pieces(resident_id), do: Journals.text_pieces(resident_id))
 
   @doc "Days before today, among the last `days` opened, that were planned and never wrapped: the delta the audit reads."

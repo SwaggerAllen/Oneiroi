@@ -119,6 +119,7 @@ The tools are where words cross from a turn into something kept, and
 back. Labelling there, once, covers every artifact without each system
 learning the policy. The research question is the one composition that
 leaves the platform on its own, so it is a delivery like a letter.
+Text until PR #462.
 
 ## brain#120
 A model that can only write whole files regenerates the whole file to change a line, which is slow, costs the whole document in one call, and risks dropping what it did not mean to touch. An exact-match edit, refused when ambiguous, changes only what was asked and leaves the rest byte for byte.
@@ -137,3 +138,7 @@ A react in a house is not a reply: riding `household_reply` would spend a token,
 
 ## #2
 The tools keep carrying their labels; the write check needs them. `delivery_redo` and the oracle's audience existed to compose for an audience, which kumbukumbu/audience#4 retires.
+Text until PR #462.
+
+## #3
+The tools are where words cross from a turn into something kept, and back; labelling there covers every artifact. The oracle's audience and the redo are her ways to choose what goes into her context and to answer a held write, so they keep their audience (kumbukumbu/audience#10).

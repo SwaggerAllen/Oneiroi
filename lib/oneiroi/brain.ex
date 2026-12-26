@@ -318,7 +318,7 @@ defmodule Oneiroi.Brain do
     do: Turn.wake(resident_id, session_key, note, purpose, [])
   )
 
-  @doc "A wake whose answer reaches an audience past the dyad (kumbukumbu#81): her context assembled for it; `late` settles an answer that outlasts the wait (brain#166)."
+  @doc "A wake whose answer reaches an audience past the dyad: her context assembled whole, the audience carried for its writes and her soul's note (kumbukumbu/audience#10); `late` settles an answer that outlasts the wait (brain#166)."
   @impl Oneiroi.Sunna.Wake
   defexport(wake_for(resident_id, session_key, note, purpose, opts),
     do:

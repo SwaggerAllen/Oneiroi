@@ -319,7 +319,7 @@ defmodule Oneiroi.HouseholdCommunicationTest do
              Seshat.household_watch(andrew, thread, 24)
 
     # The thread can go back to its house, but the same context cannot
-    # carry its unclassified words into a private letter (kumbukumbu#234).
+    # carry its unclassified words into a private letter (kumbukumbu/retrieval#2).
     person = Kumbukumbu.audience("person", "resident:#{iris.id}")
 
     assert {:error, %{kind: :kumbukumbu_withheld_by_policy}} =

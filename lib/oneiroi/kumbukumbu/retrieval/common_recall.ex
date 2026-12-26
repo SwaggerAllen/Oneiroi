@@ -256,7 +256,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
 
   # Every fact her own turn earned is kept at canonical grain: the turn
   # already passed each record's own boundary when it reached it, and every
-  # later read rechecks what it shows (`visible/3`, janus#151).
+  # later read rechecks what it shows (`visible/3`, janus/preparation#4).
   def prepare(id, key, _turn, uses) do
     refs =
       uses

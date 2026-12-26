@@ -19,7 +19,7 @@ defmodule Oneiroi.Seshat.Household.Units do
     end)
   end
 
-  @doc "`load/1` with the house's head commit it was read at (seshat#199)."
+  @doc "`load/1` with the house's head commit it was read at (seshat/household#4)."
   def load_head(actor) do
     Workspace.core_reading(actor, fn w ->
       with {:ok, view} <- Workspace.core_read_view(w),
@@ -29,7 +29,7 @@ defmodule Oneiroi.Seshat.Household.Units do
   end
 
   @doc """
-  The house's head commit alone, the cheap recheck of a load (seshat#199):
+  The house's head commit alone, the cheap recheck of a load (seshat/household#4):
   every edit, post and classification act moves it. An error once the
   member can no longer read the house.
   """

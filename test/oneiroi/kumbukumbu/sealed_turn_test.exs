@@ -94,7 +94,7 @@ defmodule Oneiroi.Kumbukumbu.SealedTurnTest do
     assert Kumbukumbu.search({:account, ctx.witness.id}, "sealed answer", 10) == []
     assert [_ | _] = Kumbukumbu.search({:resident, ctx.iris.id}, "sealed answer", 10)
 
-    # janus#151 also protects section names, lengths and digests.
+    # janus/preparation#4 also protects section names, lengths and digests.
     assert [] == Kumbukumbu.injections({:account, ctx.witness.id}, ref)
     assert [] == Kumbukumbu.fingerprints({:account, ctx.witness.id}, ref)
     assert Enum.any?(Kumbukumbu.injections({:resident, ctx.iris.id}, ref), &is_binary(&1.text))

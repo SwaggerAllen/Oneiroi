@@ -129,8 +129,10 @@ defmodule Oneiroi.Brain.Bookmarks.Nouns do
 
   defp matches(docs, q), do: Seshat.noun_matches(docs, q)
 
-  # Only in the resident's composing context. No placeholder is added to a reader's view.
-  defp hints(%{audience: %{kind: kind} = audience} = turn, asked, doc)
+  # Only in the resident's composing context, and only in a composition
+  # made for a named audience on purpose (kumbukumbu/memory#3): an
+  # ordinary turn reads every part. No placeholder is added to a reader's view.
+  defp hints(%{composed_for: %{kind: kind} = audience} = turn, asked, doc)
        when kind not in ["conversation", "dyad"] do
     {all, _} = Seshat.noun_book(turn.resident_id, :resident, :outside)
     original = Seshat.noun_find(all, asked)
@@ -164,7 +166,7 @@ defmodule Oneiroi.Brain.Bookmarks.Nouns do
     )
   end
 
-  defp book(%{audience: %{kind: kind} = audience} = turn)
+  defp book(%{composed_for: %{kind: kind} = audience} = turn)
        when kind not in ["conversation", "dyad"],
        do: Seshat.noun_book(turn.resident_id, audience, :outside)
 

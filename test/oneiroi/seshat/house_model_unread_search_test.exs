@@ -377,10 +377,13 @@ defmodule Oneiroi.Seshat.HouseModelUnreadSearchTest do
     # thread at a time), then under 100 with one query a part; 14 with the
     # read one transaction (seshat#166). The imported threads are
     # unclassified, which are now sources of the meaning pass
-    # (kumbukumbu/audience#5): 48 with the query's embed (no key here, so
-    # it fails and queues an index pass) and the house's recheck after it,
-    # still the same however many threads.
-    assert statements <= 50, "#{statements} statements"
+    # (kumbukumbu/audience#5): that was 48 with the query's embed and the
+    # house's reload after it. With no provider key there is nothing to
+    # embed the query with: no provider call and no reload, only the
+    # vectors' status read and, while units wait for theirs, the index
+    # pass queued (seshat/household#4). 33, of which 16 are the snapshot
+    # and the key check, still the same however many threads.
+    assert statements <= 33, "#{statements} statements"
 
     # Thirty threads more, written after the import: not one statement more.
     seed!(ctx, 31..60, 5)

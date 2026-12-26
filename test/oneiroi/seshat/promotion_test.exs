@@ -69,7 +69,7 @@ defmodule Oneiroi.Seshat.PromotionTest do
     model = Oneiroi.Config.fetch!(:kumbukumbu, :embedding_model)
     {:ok, %{vectors: [v]}} = Oneiroi.Nisaba.embed(ctx.id, model, ["garden"], ctx.wren)
     words = "#{ctx.slug}:design/note"
-    # The house copy's vectors are the index worker's, off the turn (seshat#199).
+    # The house copy's vectors are the index worker's, off the turn (seshat/household#4).
     assert {_, :ready} = PassageIndex.rebuild(ctx.id)
     recall = fn -> Recall.assemble(turn, ctx.slug, words, v, []).common end
     assert [%{target: "house/" <> _ = snapshot}] = recall.()

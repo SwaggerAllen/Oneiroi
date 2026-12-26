@@ -1,6 +1,6 @@
 defmodule Oneiroi.Brain.RecordRecallTest do
   # Journal rows, scenes, positions, open letters and noun parts reached
-  # by meaning (kumbukumbu#236, kumbukumbu#246).
+  # by meaning (kumbukumbu#236, kumbukumbu/retrieval#4).
   use Oneiroi.DataCase, async: true
   use Oban.Testing, repo: Oneiroi.Repo
 
@@ -49,7 +49,7 @@ defmodule Oneiroi.Brain.RecordRecallTest do
     at = Clock.now()
 
     Scope.resident(r.id, fn ->
-      # A sealed turn: a scene over it inherits the seal (janus#152).
+      # A sealed turn: a scene over it inherits the seal (janus/preparation#5).
       Repo.update_all(from(m in Message, where: m.turn_ref == "hush"), set: [sealed: true])
 
       Repo.insert!(%JournalEntry{

@@ -1,6 +1,6 @@
 defmodule Oneiroi.Seshat.MemoryReports.AnnotationRefreshWorker do
   @moduledoc """
-  At deploy, replace numbered annotations and their indexed chunks (seshat#188).
+  At deploy, replace numbered annotations and their indexed chunks (seshat/memory_reports#2).
   The successful index run is the durable receipt, keyed by resident and
   this refresh's UUID. A retry after a partial render can repeat every write.
   """

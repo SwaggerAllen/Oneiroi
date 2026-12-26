@@ -13,7 +13,7 @@ defmodule Oneiroi.Brain.Toolkit.Common do
 
   @zone_key {:brain_tools, :zone}
 
-  # The audiences a policy can filter for (kumbukumbu#92): the dyad and
+  # The audiences a policy can filter for (kumbukumbu/audience#10): the dyad and
   # her own conversations are hers, so nothing is filtered for them.
   @by_id ~w(workspace correspondent processor)
   def classified_words(path, domain),
@@ -179,7 +179,7 @@ defmodule Oneiroi.Brain.Toolkit.Common do
 
   def present(_s), do: nil
 
-  # Named and unresolved is refused, never read as hers (kumbukumbu#92).
+  # Named and unresolved is refused, never read as hers (kumbukumbu/audience#10).
   def oracle_audience(none, _to, _turn) when none in [nil, "", "none"], do: {:ok, nil}
 
   def oracle_audience(kind, to, turn) do

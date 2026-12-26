@@ -21,7 +21,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   @common [%{"kind" => "common_room"}]
   @no_house %{house: nil, candidates: [], status: :ready, lookup: %{}}
   @epoch ~U[1970-01-01 00:00:00Z]
-  # The kinds with record chunks of their own (kumbukumbu#246); noun
+  # The kinds with record chunks of their own (kumbukumbu/retrieval#4); noun
   # parts are the rest, read from the noun book.
   @chunked ~w(journal scenes position letter)
   # Past every day: the embedding pass takes today's rows too.
@@ -31,7 +31,9 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     id = turn.resident_id
     marks = bookmark_rows(id, Map.get(turn, :bookmark_rows) || Kumbukumbu.turn_bookmarks(id))
     room = Kumbukumbu.domain_now(id, turn.session_key)
-    audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
+    # The audience a composition is made for on purpose, else her dyad's:
+    # an ordinary turn recalls whole (kumbukumbu/audience#10).
+    audience = Map.get(turn, :composed_for) || Kumbukumbu.audience("dyad", id)
 
     allowed =
       Kumbukumbu.common_recall_admit(id, bookmarks(marks), room, audience)
@@ -482,6 +484,9 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   @doc false
   def repository_reads(turn, slug) do
     id = turn.resident_id
+    # The audience her answer goes to, else her dyad's: in her dyad her own
+    # promoted snapshot is represented by its source, past it by the house's
+    # copy. Nothing is cut for it (kumbukumbu/audience#10).
     audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
 
     # One tree read for both: her documents' words and the noun book are
@@ -499,7 +504,9 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     id = turn.resident_id
     room = Kumbukumbu.domain_now(id, turn.session_key)
     today = AgathosDaimon.local_day(AgathosDaimon.local_zone(id), Clock.now())
-    audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
+    # The audience a composition is made for on purpose, else her dyad's:
+    # an ordinary turn recalls whole (kumbukumbu/audience#10).
+    audience = Map.get(turn, :composed_for) || Kumbukumbu.audience("dyad", id)
     locked = Kumbukumbu.memory_locked_sessions(id)
     marks = bookmark_rows(id, Map.get(turn, :bookmark_rows) || Kumbukumbu.turn_bookmarks(id))
     origins = Map.get(turn, :recall_origins, [])
@@ -784,7 +791,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     end
   end
 
-  # Her house's units, loaded once for the turn (seshat#199), outside any
+  # Her house's units, loaded once for the turn (seshat/household#4), outside any
   # transaction; nothing is embedded for house words on the turn's path.
   # The preview reads no house.
   defp house(%{mode: :preview}, _, _), do: @no_house

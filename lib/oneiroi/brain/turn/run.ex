@@ -54,6 +54,9 @@ defmodule Oneiroi.Brain.Turn.Run do
     :resident,
     :purpose,
     :audience,
+    # The audience a composition is made for on purpose (the oracle's,
+    # a redo's): her context assembled for it (kumbukumbu/audience#10).
+    :composed_for,
     :sealed,
     :opening,
     # What its recall reads (kumbukumbu#249): nil, the opening's words
@@ -241,9 +244,10 @@ defmodule Oneiroi.Brain.Turn.Run do
       # Its own ref when the caller keeps what it read (kumbukumbu#84):
       # its deliberate reads are noted under it.
       turn_ref: turn_ref,
-      # Composed for an audience past the dyad (kumbukumbu#87): its
-      # context soft-filtered for it, as a house wake's is.
+      # Composed for an audience past the dyad on purpose
+      # (kumbukumbu/audience#10): its context soft-filtered for it.
       audience: audience,
+      composed_for: audience,
       started_at: Clock.now(),
       model: model,
       resident: Actor.new(:resident, resident_id, model),
@@ -493,9 +497,12 @@ defmodule Oneiroi.Brain.Turn.Run do
           Keyword.get(opts, :surface_additions, [])
         ),
       purpose: Keyword.get(opts, :purpose, :chat),
-      # Where the answer goes, when past the dyad (kumbukumbu#81): her
-      # context is assembled for it.
+      # Where the answer goes, when past the dyad: her context is
+      # assembled whole for it (kumbukumbu/audience#10).
       audience: audience(resident_id, Keyword.get(opts, :audience)),
+      # A composition for a named audience on purpose (a redo of a
+      # withheld delivery): her context assembled for that audience.
+      composed_for: audience(resident_id, Keyword.get(opts, :composed_for)),
       # The sealed letter's parties when this turn answers one
       # (kumbukumbu#95): captured sealed, and pushed to the witness without
       # its words.

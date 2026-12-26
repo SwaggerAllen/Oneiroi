@@ -57,6 +57,7 @@ line keeps her from mistaking a gap for forgetting, and names the domain
 only to her (§5.4). Recording the assembled set as the ledger keeps the
 two checks one rule: what reaches the house is decided once, on what she
 was actually given.
+Text until PR #462.
 
 ## kumbukumbu#82
 A union check alone refuses nearly every post from her main thread: a
@@ -116,6 +117,7 @@ must not reach the audience is the material's words, and the filter
 guarantees it by never reading them. A domain's name is her own
 metadata, and she is the only channel houseward, so the machinery does
 not proofread her compositions for it (the witness's ruling).
+Text until PR #462.
 
 ## kumbukumbu#88
 A soul is read every turn. Cutting a line for privacy would change who
@@ -132,6 +134,7 @@ every read by its most restricted claim, and keep the house from the
 rest. Its claims already cite their moments, so the citation is the
 label's source; where none resolves, the file's birth is the honest
 floor.
+Text until PR #462.
 
 ## kumbukumbu#90
 The tag is where a domain is born into the record; checking there, once,
@@ -150,6 +153,7 @@ proofreader of her character; asked for, it is a tool she holds.
 An audience is a key into her policies; any kind they can name can key
 the filter. Reading an unresolved name as "hers" would turn a typo into
 the widest read there is, so it refuses.
+Text until PR #462.
 
 ## kumbukumbu#97
 "Common room" read as everyone, and wasn't; a default nobody can see or
@@ -227,6 +231,7 @@ The search filter (kumbukumbu#109) shows the witness what is undeclared; she is 
 
 ## kumbukumbu#111
 A union is the right label for a whole only when the whole goes out together. A section in her context does not: her words draw on a line of it, and the check that held every delivery because some line somewhere was in a domain was checking the room, not the words. Deciding each piece on its own makes the tripwire fire only where a conflicting piece was actually there, and handing the judge those pieces alone keeps the review about what could have leaked, not a 75,000-character haystack a provider's filter would refuse to read.
+Text until PR #462.
 
 ## kumbukumbu#112
 Context is not provenance. A row that sat beside a recovery bookmark in the timeline is not about recovery, and labelling it so taught the next turn, which read the row, that it was in recovery too: the contagion that put every row of 11-25 in every domain. What a record is about is what it was written in (its turn's own domain), what it points at (its citations) and what its writer says it drew on (feedback); those are the acts that say so. Feedback and citations become labels, so they are held to what the turn was actually shown and what actually resolves. The writing turn stays a source because a row written mid-conversation about recovery and citing nothing would otherwise leak to the common room.
@@ -235,6 +240,7 @@ Text until PR #419.
 
 ## kumbukumbu#113
 Once a turn has read something, nothing proves its words did not draw on it; only a turn that never read it proves that. Redoing the generation without the held pieces turns a judgement call into a construction, and costs one turn. Queued behind the calling turn because a session runs one turn at a time.
+Text until PR #462.
 
 ## kumbukumbu#124
 A delivery is decided against who is in its audience at that moment; for a
@@ -268,18 +274,30 @@ A member who cannot read her own house cannot take part in it, and a resident wh
 
 ## #4
 Filtering a house wake's context against the house kept her from material she could open anyway, named what was withheld to her, and still needed the delivery check. The dyad contract's job is to decide what of hers reaches the house, and that is a decision about her words when she writes them. Composing whole and deciding on write puts the rule in one place; the cost is more judge reviews of house posts from turns that held restricted material, which is the judge's job. The oracle's audience and the redo existed only to feed the soft filter, and go with it.
+Text until PR #462.
 
 ## #5
 Every word a turn reads already goes to the model provider, so keeping words from the embedding provider protects nothing a resident could rely on. What it did cost was real: unclassified material, most of an older history and most of a house, could not be found by meaning, a blind spot in her memory she had no way to see or fix. Other processors are outside services of their own, and stay audiences.
 
 ## #6
 The reading bullet withheld claims only from a run composed for an audience, which no longer exists (#4). The labels and the whole-file promotion stay: they are what a write past the dyad is decided by.
+Text until PR #462.
 
 ## #7
 Pieces still give the judge the smallest fragments that tripped a review. Cutting a held piece's words from a section served only the assembly for an audience (#4).
+Text until PR #462.
 
 ## #8
 Another resident's records are hers and her witness's; the house sees what she chooses to share. Promotion is that choice, and a copy by reference its smaller form, so what reaches anyone of hers is always her own write under her own agreement. A house's catalogue governs the house's units, and has no say over hers.
 
 ## #9
 The note stays guidance in any turn whose answer goes past the dyad; only its decision changes, from the retired soft mode to the one decision, and the audience-composed oracle it named no longer exists (#4).
+
+## #10
+The block belongs around writes: the dyad contract's job is to decide what of hers reaches the house or a workspace, and that is a decision about her words when she writes them. Filtering an ordinary turn by its own answer's audience kept her from material she could open anyway and still needed the delivery check, so an ordinary turn is assembled whole. Composing for a named audience is different: it is her own choice of what goes into her context, the way she writes something that will pass without the judge, and the way she answers a held write. So the oracle's audience and the redo stay, and assemble for their audience exactly as before.
+
+## #11
+A claim's labels are what a write past the dyad is decided by, and the whole-file promotion keeps a portrait from misstating its completeness. Withholding claims belongs only to a composition she makes for a named audience (#10); an ordinary turn reads every claim.
+
+## #12
+Pieces give the judge the smallest fragments that tripped a review. Cutting a held piece's words from a section serves only a composition made for a named audience on purpose (#10); an ordinary turn's sections are whole.

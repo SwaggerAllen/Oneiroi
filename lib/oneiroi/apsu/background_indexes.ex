@@ -62,7 +62,7 @@ defmodule Oneiroi.Apsu.BackgroundIndexes do
       pgvector: "0.8.0",
       decision: "kumbukumbu#247"
     },
-    # A turn's record chunks, of the records admitted (kumbukumbu#246).
+    # A turn's record chunks, of the records admitted (kumbukumbu/retrieval#4).
     %{
       name: "kumbukumbu_record_chunk_hnsw",
       table: "kumbukumbu_record_chunk",
@@ -91,14 +91,14 @@ defmodule Oneiroi.Apsu.BackgroundIndexes do
       decision: "apsu#83"
     },
     # A house's passages, read by a turn's paragraphs and a house search
-    # by the stamps of the units admitted (seshat#199).
+    # by the stamps of the units admitted (seshat/household#4).
     %{
       name: "seshat_house_passage_hnsw",
       table: "seshat_house_passage",
       definition: @half,
       column: "embedding",
       pgvector: "0.8.0",
-      decision: "seshat#199"
+      decision: "seshat/household#4"
     },
     # The trigger lane's habits and seeds (ethos#16, #28): both kinds
     # are searched, so one index, filtered by kind as it is scanned.

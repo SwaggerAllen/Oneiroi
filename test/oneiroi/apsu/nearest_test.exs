@@ -54,7 +54,7 @@ defmodule Oneiroi.Apsu.NearestTest do
   defp query, do: at(0.0)
   defp uuid(id), do: Ecto.UUID.dump!(id)
 
-  ## The record chunks (kumbukumbu#246)
+  ## The record chunks (kumbukumbu/retrieval#4)
 
   defp seed_record_chunks(c) do
     chunk = fn id, ref, ordinal, digest, angle, model ->
