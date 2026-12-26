@@ -166,6 +166,37 @@ defmodule Oneiroi.SimaQian.BackupIncrementalTest do
     assert Repos.text(repo, @day1) == older
   end
 
+  # sima-qian#99: every night read every context text of the history
+  # back from the store to check the file it already had, thirteen
+  # minutes of the night that died on 2026-12-26.
+  test "a context file the repository holds is kept without its text being read", %{
+    r: r,
+    a: a,
+    actor: actor,
+    repo: repo,
+    working: working
+  } do
+    first = context!(r, a, actor, 1, false)
+    Clock.Fake.advance(120)
+    assert {:ok, %{commits: commits}} = Oneiroi.SimaQian.backup(r.id, actor)
+    assert first in changed(working, commits)
+    bytes = Repos.text(repo, first)
+
+    # Its text gone from the store: a night that read it would fail.
+    Scope.resident(r.id, fn ->
+      Repo.query!("DELETE FROM public.kumbukumbu_context_text WHERE resident_id = $1::uuid", [
+        Ecto.UUID.dump!(r.id)
+      ])
+    end)
+
+    Clock.Fake.advance(86_400)
+    second = context!(r, a, actor, 2, false)
+    Clock.Fake.advance(120)
+    assert {:ok, %{commits: commits}} = Oneiroi.SimaQian.backup(r.id, actor)
+    assert changed(working, commits) == Enum.sort([@day2, second])
+    assert Repos.text(repo, first) == bytes
+  end
+
   test "a day the repository lacks is written again", %{r: r, actor: actor, repo: repo} do
     assert {:ok, _} = Oneiroi.SimaQian.backup(r.id, actor)
     {:ok, bytes, sha} = Repos.read(repo, @day1)

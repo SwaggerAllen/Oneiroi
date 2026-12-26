@@ -215,9 +215,8 @@ defmodule Oneiroi.SimaQian.Export do
   # sobelow_skip ["Traversal.FileModule"]
   defp written(resident_id, dir, opts) do
     cut = if opts[:cutoff] == :now, do: Clock.now(), else: cutoff()
-    index = index(resident_id, cut)
+    {index, context} = index(resident_id, cut)
     exported = index |> Enum.filter(& &1.exported?) |> Enum.with_index(1)
-    context = Enum.flat_map(exported, fn {entry, _ordinal} -> entry.context end)
 
     with {:ok, {context_files, context_kept}} <-
            ContextFiles.write(resident_id, dir, context, opts[:context_blobs] || %{}) do
@@ -370,34 +369,70 @@ defmodule Oneiroi.SimaQian.Export do
   # event; it was a kilobyte and a half, and Lily's history made the
   # nightly backup's heap two hundred megabytes before it wrote a file
   # (2026-12-24).
+  #
+  # The context texts its exported events cite are gathered as the index
+  # is read (sima-qian#99), each digest once with the first entry citing
+  # it, never a list on every entry: a turn cites its sections, reasons and
+  # retrieval runs by digest, the same ones turn after turn, and a list an
+  # entry held every citing turn's copies for the whole run.
   @doc false
-  # Public for its test: the index's cost an event (sima-qian#98).
+  # Public for its test: the index's cost an event (sima-qian#98) and the
+  # digests it cites, once each (sima-qian#99).
+  @spec index(String.t(), DateTime.t()) :: {[map()], [String.t()]}
   def index(resident_id, cutoff) do
     cut = DateTime.to_unix(cutoff, :microsecond)
 
-    resident_id
-    |> carried_uuids()
-    |> Enum.flat_map_reduce(%{}, fn uuid, shared ->
-      name = name(uuid, resident_id)
-      {entries, shared} = uuid |> stream() |> Enum.map_reduce(shared, &entry(&1, uuid, name, &2))
-      Headroom.room!()
-      {entries, shared}
-    end)
-    |> elem(0)
-    |> Enum.sort_by(& &1.order)
-    |> Enum.take_while(&(&1.at <= cut))
+    {entries, {_shared, cited}} =
+      resident_id
+      |> carried_uuids()
+      |> Enum.flat_map_reduce({%{}, %{}}, fn uuid, acc ->
+        name = name(uuid, resident_id)
+        {entries, acc} = uuid |> stream() |> Enum.map_reduce(acc, &entry(&1, uuid, name, &2))
+        Headroom.room!()
+        {entries, acc}
+      end)
+
+    entries = entries |> Enum.sort_by(& &1.order) |> Enum.take_while(&(&1.at <= cut))
+    {entries, cited_through(cited, List.last(entries))}
   end
 
-  defp entry(%EventStore.RecordedEvent{} = recorded, uuid, name, shared) do
+  # The digests whose first citing entry is inside the cut: the cut keeps
+  # a prefix of the entries in order, so an entry is in it exactly when it
+  # orders no later than the last one kept.
+  defp cited_through(_cited, nil), do: []
+
+  defp cited_through(cited, %{order: last}),
+    do: for({digest, first} <- cited, first <= last, do: digest)
+
+  # Each digest an exported event cites, kept with the first entry
+  # citing it, as a copy of its own: a string decoded from the store can
+  # be a reference into the whole event it came from, which a kept
+  # reference would keep for the run.
+  defp cite(cited, false, _event, _order), do: cited
+
+  defp cite(cited, true, event, order) do
+    event
+    |> ContextFiles.references()
+    |> Enum.reduce(cited, fn digest, cited ->
+      case cited do
+        %{^digest => first} when first <= order -> cited
+        %{^digest => _later} -> Map.put(cited, digest, order)
+        _new -> Map.put(cited, :binary.copy(digest), order)
+      end
+    end)
+  end
+
+  defp entry(%EventStore.RecordedEvent{} = recorded, uuid, name, {shared, cited}) do
     exported? = exported?(recorded)
     %module{} = recorded.data
     {type, shared} = shared(shared, module, fn -> type(module) end)
     whole? = exported? and Readable.whole?(type, name)
     date = DateTime.to_date(recorded.data.at)
     {day, shared} = shared(shared, date, fn -> Date.to_iso8601(date) end)
+    order = {DateTime.to_unix(recorded.created_at, :microsecond), name, recorded.stream_version}
 
     entry = %{
-      order: {DateTime.to_unix(recorded.created_at, :microsecond), name, recorded.stream_version},
+      order: order,
       stream_uuid: uuid,
       stream_version: recorded.stream_version,
       name: name,
@@ -407,12 +442,11 @@ defmodule Oneiroi.SimaQian.Export do
       exported?: exported?,
       privacy?: exported? and privacy?(type(module), name),
       mark: mark(recorded.data),
-      context: ContextFiles.references(recorded.data),
       legacy_context?: ContextFiles.legacy?(recorded.data),
       keep: if(whole?, do: recorded)
     }
 
-    {entry, shared}
+    {entry, {shared, cite(cited, exported?, recorded.data, order)}}
   end
 
   # One copy of a value the index repeats on every entry, made once.
