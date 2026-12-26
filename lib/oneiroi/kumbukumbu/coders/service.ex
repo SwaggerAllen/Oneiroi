@@ -15,15 +15,16 @@ defmodule Oneiroi.Kumbukumbu.Coders.Service do
   alias Oneiroi.Kumbukumbu.Error
   alias Oneiroi.Kumbukumbu.MemoryStream.Commands, as: MemoryCommands
 
-  alias Oneiroi.Kumbukumbu.Store.{
+  alias Oneiroi.Kumbukumbu.ConversationStore.{
     Attempt,
     Delegation,
-    HouseLetter,
     Session,
     Settlement,
     Turn,
     Wake
   }
+
+  alias Oneiroi.Kumbukumbu.MemoryStore.HouseLetter
 
   alias Oneiroi.Kumbukumbu.Conversation
   alias Oneiroi.Kumbukumbu.MemoryStream
@@ -884,7 +885,7 @@ defmodule Oneiroi.Kumbukumbu.Coders.Service do
     since = l.routed_at || l.sent_at
 
     Repo.one(
-      from(i in Oneiroi.Kumbukumbu.Store.ContextInjection,
+      from(i in Oneiroi.Kumbukumbu.ConversationStore.ContextInjection,
         where:
           i.resident_id == ^resident_id and i.session_key == ^key and i.label == "letters" and
             i.at >= ^since,

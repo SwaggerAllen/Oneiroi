@@ -18,8 +18,8 @@ defmodule Oneiroi.Kumbukumbu.SceneFactsTest do
   alias Oneiroi.Derived.{Cache, Head}
   alias Oneiroi.Kumbukumbu.Domains.SceneFacts
   alias Oneiroi.Kumbukumbu.Events
+  alias Oneiroi.Kumbukumbu.MemoryStore.SceneFact
   alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
-  alias Oneiroi.Kumbukumbu.Store.SceneFact
   alias Oneiroi.Seshat.Store.Scene
   alias Oneiroi.Seshat.Store.SceneDay
 

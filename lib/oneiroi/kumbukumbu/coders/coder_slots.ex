@@ -11,11 +11,11 @@ defmodule Oneiroi.Kumbukumbu.Coders.CoderSlots do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Kumbukumbu.ConversationStore.{CoderSlot, Session, Wake}
   alias Oneiroi.Kumbukumbu.Error
   alias Oneiroi.Kumbukumbu.MemoryStream
   alias Oneiroi.Kumbukumbu.MemoryStream.Commands, as: MemoryCommands
   alias Oneiroi.Kumbukumbu.Sessions
-  alias Oneiroi.Kumbukumbu.Store.{CoderSlot, Session, Wake}
   alias Oneiroi.Repo
   alias Oneiroi.Scope
 

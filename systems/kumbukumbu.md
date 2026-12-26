@@ -22,6 +22,7 @@ Kumbukumbu keeps a resident's memory (spec §6.3): her conversations as they wer
 <!-- oneiroi:subsystems -->
 - **coders**: A coder's conversation: its runtime binding, turn leases, delegations, usage limits, the primary slot and its wakes. (`systems/kumbukumbu/coders.md`)
 - **conversation**: The conversation stream: its aggregate, commands, router, snapshot and the limit rule its capture applies. (`systems/kumbukumbu/conversation.md`)
+- **conversation-store**: The conversation tables' schemas and queries, at the bottom of the system. (`systems/kumbukumbu/conversation-store.md`)
 - **conversations**: Sessions, turns and their transcripts: capture, visibility, session kinds, paging, and each turn's recorded context and tool calls. (`systems/kumbukumbu/conversations.md`)
 - **domains**: Domains, labels and the one write decision every composition and delivery past the dyad passes, with the disclosure judge. (`systems/kumbukumbu/domains.md`)
 - **edges**: The learned connections and citation edges: what a turn used, what it teaches, and their rebuilds. (`systems/kumbukumbu/edges.md`)
@@ -29,12 +30,13 @@ Kumbukumbu keeps a resident's memory (spec §6.3): her conversations as they wer
 - **events**: The conversation and memory streams' events, their upcasters and the append hooks they write through. (`systems/kumbukumbu/events.md`)
 - **letters**: House letters between her conversations and her housemates, platform letters, reacts, sealed mail, and letters to work runs. (`systems/kumbukumbu/letters.md`)
 - **memory**: Her bookmarks, tags and taggings, revisions, the record kinds and her noun documents. (`systems/kumbukumbu/memory.md`)
+- **memory-store**: The memory tables' schemas and queries, at the bottom of the system. (`systems/kumbukumbu/memory-store.md`)
 - **memory-stream**: The memory stream: its aggregate, commands and router. (`systems/kumbukumbu/memory-stream.md`)
 - **readback**: Readback of traversal runs and a turn's inputs for the witness and the brain. (`systems/kumbukumbu/readback.md`)
 - **retrieval**: What default context recalls each turn: the index, pins, the madeleine, cross-kind and house recall, and the retrieval record. (`systems/kumbukumbu/retrieval.md`)
+- **retrieval-store**: The retrieval and edge tables' schemas and queries, and the edge tables' generations, at the bottom of the system. (`systems/kumbukumbu/retrieval-store.md`)
 - **search**: Search across transcripts and records, by words and by meaning, and the passage index it reads. (`systems/kumbukumbu/search.md`)
 - **sessions**: What a session is called: its kinds, an adapter's kind, its stream, its title and whether the witness may write in it. (`systems/kumbukumbu/sessions.md`)
-- **store**: The projection tables' queries, and the helpers the events and the edges write through. (`systems/kumbukumbu/store.md`)
 - **traversal**: The expression language that follows connections in her memory, its runs and their record. (`systems/kumbukumbu/traversal.md`)
 <!-- /oneiroi:subsystems -->
 

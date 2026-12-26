@@ -17,8 +17,8 @@ defmodule Oneiroi.SimaQian.BackupIncrementalTest do
   alias Oneiroi.Config.Secret
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Store.ContextRecord
-  alias Oneiroi.Kumbukumbu.Store.ContextTexts
+  alias Oneiroi.Kumbukumbu.ConversationStore.ContextRecord
+  alias Oneiroi.Kumbukumbu.ConversationStore.ContextTexts
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.SimaQian.Backup

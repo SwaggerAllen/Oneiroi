@@ -216,7 +216,7 @@ defmodule Oneiroi.Brain.ParagraphRecallTest do
     named = for n <- 1..3, do: "transcript/#{c.key}/big-#{n}"
     assert Enum.all?(named, &(&1 in Enum.map(index.common, fn e -> e.target end)))
 
-    # The read of the named turns' words (Store.target_turns/2).
+    # The read of the named turns' words (ConversationStore.target_turns/2).
     turn_reads =
       Enum.filter(
         statements,

@@ -6,7 +6,7 @@ defmodule Oneiroi.Kumbukumbu.Letters.Projectors.Reacts do
 
   alias Ecto.Multi
   alias Oneiroi.Kumbukumbu.Events
-  alias Oneiroi.Kumbukumbu.Store.React
+  alias Oneiroi.Kumbukumbu.MemoryStore.React
 
   fold(%Events.Reacted{} = e, _metadata, fn multi ->
     t = Map.new(e.target || %{}, fn {k, v} -> {to_string(k), v} end)

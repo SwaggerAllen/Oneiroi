@@ -17,10 +17,10 @@ defmodule Oneiroi.Brain.WholeRecordTest do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Conversations
   alias Oneiroi.Kumbukumbu.Domains.Ledger
+  alias Oneiroi.Kumbukumbu.MemoryStore.HouseLetter
   alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
   alias Oneiroi.Kumbukumbu.Retrieval.RecallHistory
   alias Oneiroi.Kumbukumbu.Retrieval.RecordChunks
-  alias Oneiroi.Kumbukumbu.Store.HouseLetter
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Seshat
@@ -334,7 +334,7 @@ defmodule Oneiroi.Brain.WholeRecordTest do
     # database on a turn.
     assert [["long-1", "long-40", _, _, false, nil, nil]] =
              Scope.resident(c.id, fn ->
-               Kumbukumbu.Store.scene_labels(c.id, [{"long-1", "long-40"}])
+               Kumbukumbu.ConversationStore.scene_labels(c.id, [{"long-1", "long-40"}])
              end)
 
     checks = [
@@ -482,7 +482,7 @@ defmodule Oneiroi.Brain.WholeRecordTest do
            )
 
     assert index.common == []
-    refute function_exported?(Kumbukumbu.Store, :recall_turns, 2)
+    refute function_exported?(Kumbukumbu.ConversationStore, :recall_turns, 2)
 
     cited = build(c, cite(c, ["transcript/#{c.key}/scan-7"]))
     assert targets(cited) == ["transcript/#{c.key}/scan-7"]
@@ -588,12 +588,12 @@ defmodule Oneiroi.Brain.WholeRecordTest do
     }
 
     Scope.resident(c.id, fn ->
-      :ok = Kumbukumbu.Store.put_vectors([row])
-      assert [%{number: 1}] = Kumbukumbu.Store.admitted_vectors(vector, [1], model, 1)
-      assert [] = Kumbukumbu.Store.admitted_vectors(vector, [], model, 1)
-      assert [] = Kumbukumbu.Store.admitted_vectors(vector, [1], "different", 1)
-      :ok = Kumbukumbu.Store.put_vectors([%{row | text: "old words"}])
-      assert [] = Kumbukumbu.Store.admitted_vectors(vector, [1], model, 1)
+      :ok = Kumbukumbu.RetrievalStore.put_vectors([row])
+      assert [%{number: 1}] = Kumbukumbu.RetrievalStore.admitted_vectors(vector, [1], model, 1)
+      assert [] = Kumbukumbu.RetrievalStore.admitted_vectors(vector, [], model, 1)
+      assert [] = Kumbukumbu.RetrievalStore.admitted_vectors(vector, [1], "different", 1)
+      :ok = Kumbukumbu.RetrievalStore.put_vectors([%{row | text: "old words"}])
+      assert [] = Kumbukumbu.RetrievalStore.admitted_vectors(vector, [1], model, 1)
     end)
   end
 
@@ -856,7 +856,7 @@ defmodule Oneiroi.Brain.WholeRecordTest do
     raw = Uses.from_injections(carried(c))
     assert ["carried", "carried"] == Enum.map(raw, & &1.stage)
     :ok = Kumbukumbu.record_retrieval(c.id, c.key, "carry", raw, c.actor)
-    fresh = Kumbukumbu.Store.count_uses(Enum.map(raw, &Map.put(&1, :at, Clock.now())))
+    fresh = Kumbukumbu.RetrievalStore.count_uses(Enum.map(raw, &Map.put(&1, :at, Clock.now())))
     live = Kumbukumbu.retrieval({:resident, c.id}, [])
     assert Enum.sort(live) == Enum.sort(fresh)
     assert Enum.all?(live, &match?(%{carried: 1, considered: 0, returned: 0, used: 0}, &1))

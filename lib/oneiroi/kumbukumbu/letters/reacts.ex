@@ -18,10 +18,11 @@ defmodule Oneiroi.Kumbukumbu.Letters.Reacts do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Kumbukumbu.Conversation.Commands
+  alias Oneiroi.Kumbukumbu.ConversationStore
   alias Oneiroi.Kumbukumbu.Error
   alias Oneiroi.Kumbukumbu.Letters.ReactRules
   alias Oneiroi.Kumbukumbu.Letters.ReactsRouter
-  alias Oneiroi.Kumbukumbu.Store
+  alias Oneiroi.Kumbukumbu.MemoryStore
   alias Oneiroi.Scope
 
   @doc ~s{A party reacts with `emoji` on the other's message (a target of kind "message", with its session_key and turn_ref), on a letter (kind "letter", with its number) or on a document (kind "document", with its path and the hash of its words, kumbukumbu#61).}
@@ -79,13 +80,13 @@ defmodule Oneiroi.Kumbukumbu.Letters.Reacts do
     do: {:error, Error.new(:kumbukumbu_react_invalid, :kumbukumbu_reacts_target_shape)}
 
   defp message(resident_id, key, ref, role) do
-    if Scope.resident(resident_id, fn -> Store.message?(key, ref, role) end),
+    if Scope.resident(resident_id, fn -> ConversationStore.message?(key, ref, role) end),
       do: {:ok, %{"kind" => "message", "session_key" => key, "turn_ref" => ref}},
       else: {:error, Error.new(:kumbukumbu_react_invalid, :kumbukumbu_reacts_no_reply)}
   end
 
   defp letter(resident_id, n) do
-    if Scope.resident(resident_id, fn -> Store.letter?(n) end),
+    if Scope.resident(resident_id, fn -> MemoryStore.letter?(n) end),
       do: {:ok, %{"kind" => "letter", "number" => n}},
       else: {:error, Error.new(:kumbukumbu_react_invalid, :kumbukumbu_reacts_no_letter)}
   end
@@ -131,7 +132,8 @@ defmodule Oneiroi.Kumbukumbu.Letters.Reacts do
   end
 
   @doc "The reacts, oldest first; `untold: true` for those not yet told her, `session_key:` for one conversation's."
-  def list(resident_id, opts \\ []), do: Scope.resident(resident_id, fn -> Store.reacts(opts) end)
+  def list(resident_id, opts \\ []),
+    do: Scope.resident(resident_id, fn -> MemoryStore.reacts(opts) end)
 
   @doc "The reacts through `through` were told her on a turn of `session_key`; the platform's."
   def tell(resident_id, through, session_key) do

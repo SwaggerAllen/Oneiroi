@@ -13,7 +13,8 @@ defmodule Oneiroi.Kumbukumbu.Readback do
       Oneiroi.Kumbukumbu.Domains,
       Oneiroi.Kumbukumbu.Conversations,
       Oneiroi.Kumbukumbu.Memory,
-      Oneiroi.Kumbukumbu.Store,
+      Oneiroi.Kumbukumbu.ConversationStore,
+      Oneiroi.Kumbukumbu.MemoryStore,
       Oneiroi.Kumbukumbu.Traversal,
       Oneiroi.Kumbukumbu.Error
     ]

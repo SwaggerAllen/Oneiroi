@@ -22,7 +22,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.RecordChunks do
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Error
   alias Oneiroi.Kumbukumbu.Retrieval.Paragraphs
-  alias Oneiroi.Kumbukumbu.Store
+  alias Oneiroi.Kumbukumbu.RetrievalStore
   alias Oneiroi.Nisaba
   alias Oneiroi.Scope
 
@@ -65,13 +65,18 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.RecordChunks do
           String.trim(r.words) != "",
           do: Map.put(r, :digest, digest(r.words))
 
-    existing = Scope.resident(resident_id, fn -> Store.record_chunk_versions(resident_id) end)
+    existing =
+      Scope.resident(resident_id, fn -> RetrievalStore.record_chunk_versions(resident_id) end)
+
     current = MapSet.new(existing, &{&1.ref, &1.digest, &1.model})
     keep = MapSet.new(wanted, & &1.ref)
     gone = for e <- existing, not MapSet.member?(keep, e.ref), do: e.ref
 
     if gone != [],
-      do: Scope.resident(resident_id, fn -> Store.delete_record_chunks(resident_id, gone) end)
+      do:
+        Scope.resident(resident_id, fn ->
+          RetrievalStore.delete_record_chunks(resident_id, gone)
+        end)
 
     stale = Enum.reject(wanted, &MapSet.member?(current, {&1.ref, &1.digest, model}))
     taken = within_budget(stale, Config.fetch!(:kumbukumbu, :record_chunk_parts))
@@ -140,7 +145,11 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.RecordChunks do
       fields = %{resident_id: resident_id, model: model, at: now}
       {rows, _rest} = Enum.flat_map_reduce(group, vectors, &record_rows(&1, &2, fields))
       refs = for {r, _} <- group, do: r.ref
-      Scope.resident(resident_id, fn -> Store.replace_record_chunks(resident_id, refs, rows) end)
+
+      Scope.resident(resident_id, fn ->
+        RetrievalStore.replace_record_chunks(resident_id, refs, rows)
+      end)
+
       {:ok, length(rows)}
     end
   end
@@ -181,7 +190,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.RecordChunks do
 
     Scope.resident(id, fn ->
       Nearest.bounded(
-        fn -> Store.nearest_record_chunks(id, vector, model, refs, digests, limit) end,
+        fn -> RetrievalStore.nearest_record_chunks(id, vector, model, refs, digests, limit) end,
         [],
         "recall's record chunk read"
       )

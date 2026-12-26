@@ -9,7 +9,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Projectors.Traversal do
 
   alias Ecto.Multi
   alias Oneiroi.Kumbukumbu.Events
-  alias Oneiroi.Kumbukumbu.Store.TraversalRun
+  alias Oneiroi.Kumbukumbu.MemoryStore.TraversalRun
 
   fold(%Events.TraversalRecorded{} = e, _metadata, fn multi ->
     Multi.insert(

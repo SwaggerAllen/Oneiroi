@@ -489,7 +489,9 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     record(c, t, [read, used])
 
     assert Enum.all?(
-             Scope.resident(c.id, fn -> Kumbukumbu.Store.retrieval_evidence(c.id, t.turn_ref) end),
+             Scope.resident(c.id, fn ->
+               Kumbukumbu.RetrievalStore.retrieval_evidence(c.id, t.turn_ref)
+             end),
              &(&1.evidence["revision"] == hit.revision)
            )
   end

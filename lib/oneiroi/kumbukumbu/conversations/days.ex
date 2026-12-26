@@ -13,9 +13,10 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Days do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Kumbukumbu.Conversations.Service
+  alias Oneiroi.Kumbukumbu.ConversationStore
   alias Oneiroi.Kumbukumbu.Error
+  alias Oneiroi.Kumbukumbu.MemoryStore
   alias Oneiroi.Kumbukumbu.Sessions
-  alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Scope
 
   # The longest track one density read draws: a year and a day.
@@ -87,10 +88,14 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Days do
       hi = midnight(Date.add(last, 1), zone)
 
       bookmarks =
-        Map.new(Scope.resident(resident_id, fn -> Store.bookmark_days(zone, lo, hi) end))
+        Map.new(Scope.resident(resident_id, fn -> MemoryStore.bookmark_days(zone, lo, hi) end))
 
       messages =
-        Map.new(Scope.run(scope, fn -> Store.message_days(resident_id, zone, lo, hi, key) end))
+        Map.new(
+          Scope.run(scope, fn ->
+            ConversationStore.message_days(resident_id, zone, lo, hi, key)
+          end)
+        )
 
       days =
         for date <- Date.range(first, last) do
@@ -127,8 +132,8 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Days do
 
       {rows, seen} =
         Scope.run(scope, fn ->
-          {Enum.filter(Store.sessions(), &(&1.resident_id == resident_id)),
-           Store.session_days(resident_id, zone, lo, hi)}
+          {Enum.filter(ConversationStore.sessions(), &(&1.resident_id == resident_id)),
+           ConversationStore.session_days(resident_id, zone, lo, hi)}
         end)
 
       seen = Enum.group_by(seen, &elem(&1, 0))

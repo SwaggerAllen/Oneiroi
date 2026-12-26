@@ -14,10 +14,11 @@ defmodule Oneiroi.Kumbukumbu.PassagesTest do
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Kumbukumbu.ConversationStore
+  alias Oneiroi.Kumbukumbu.ConversationStore.Message
+  alias Oneiroi.Kumbukumbu.RetrievalStore.Passage
   alias Oneiroi.Kumbukumbu.Search.Passages
   alias Oneiroi.Kumbukumbu.Search.PassageWorker
-  alias Oneiroi.Kumbukumbu.Store
-  alias Oneiroi.Kumbukumbu.Store.{Message, Passage}
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Repo
   alias Oneiroi.Scope
@@ -227,7 +228,7 @@ defmodule Oneiroi.Kumbukumbu.PassagesTest do
       ctx.say.("t-new", :assistant, "Words still waiting.")
 
       Scope.resident(ctx.id, fn ->
-        Store.mark_embedded(ctx.id, turn(ctx.id, "t-old"), Clock.now())
+        ConversationStore.mark_embedded(ctx.id, turn(ctx.id, "t-old"), Clock.now())
       end)
 
       assert [%{turn_ref: "t-new"}] = unmarked(ctx.id)
@@ -339,7 +340,8 @@ defmodule Oneiroi.Kumbukumbu.PassagesTest do
     end)
   end
 
-  defp unmarked(id), do: Scope.resident(id, fn -> Store.unembedded_messages(id, 10) end)
+  defp unmarked(id),
+    do: Scope.resident(id, fn -> ConversationStore.unembedded_messages(id, 10) end)
 
   defp turn(id, ref) do
     Scope.platform(fn ->

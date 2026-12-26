@@ -26,12 +26,13 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.Madeleine do
   alias Oneiroi.Apsu.Nearest
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Error
+  alias Oneiroi.Kumbukumbu.MemoryStore
   alias Oneiroi.Kumbukumbu.Retrieval.Paragraphs
-  alias Oneiroi.Kumbukumbu.Store
+  alias Oneiroi.Kumbukumbu.RetrievalStore
   alias Oneiroi.Nisaba
   alias Oneiroi.Scope
 
-  @type recall :: %{bookmark: Store.Bookmark.t(), distance: float(), reason: String.t()}
+  @type recall :: %{bookmark: MemoryStore.Bookmark.t(), distance: float(), reason: String.t()}
 
   @doc "Re-embeds the changed bookmarks and the limits, drops the gone; the figures, or the provider's failure."
   @spec refresh(String.t(), Actor.t()) ::
@@ -41,7 +42,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.Madeleine do
     limits = AgathosDaimon.contract_text(resident_id)
 
     {wanted, existing} =
-      Scope.resident(resident_id, fn -> {wanted(limits), Store.vector_keys()} end)
+      Scope.resident(resident_id, fn -> {wanted(limits), RetrievalStore.vector_keys()} end)
 
     current = MapSet.new(existing, &{&1.kind, &1.number, &1.hash, &1.model})
     stale = Enum.reject(wanted, &MapSet.member?(current, {&1.kind, &1.number, &1.hash, model}))
@@ -62,8 +63,8 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.Madeleine do
         end)
 
       Scope.resident(resident_id, fn ->
-        Store.delete_vectors(gone)
-        Store.put_vectors(rows)
+        RetrievalStore.delete_vectors(gone)
+        RetrievalStore.put_vectors(rows)
       end)
 
       {:ok, %{embedded: length(rows), removed: length(gone)}}
@@ -86,7 +87,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.Madeleine do
         nil
 
       not Scope.resident(resident_id, fn ->
-        Store.any_vector?("bookmark")
+        RetrievalStore.any_vector?("bookmark")
       end) ->
         nil
 
@@ -121,7 +122,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.Madeleine do
       String.trim(text) == "" ->
         nil
 
-      not Scope.resident(resident_id, fn -> Store.any_vector?("bookmark") end) and
+      not Scope.resident(resident_id, fn -> RetrievalStore.any_vector?("bookmark") end) and
           not additional?(additional) ->
         nil
 
@@ -168,15 +169,15 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.Madeleine do
     repeat = DateTime.add(now, -Config.fetch!(:kumbukumbu, :madeleine_repeat_days), :day)
 
     Scope.resident(resident_id, fn ->
-      limits = Store.vector("limits", 0)
+      limits = RetrievalStore.vector("limits", 0)
 
       rows =
-        (bookmarks || Store.bookmarks())
+        (bookmarks || MemoryStore.bookmarks())
         |> Enum.filter(&(is_nil(allowed) or MapSet.member?(allowed, &1.number)))
         |> Enum.reject(&(&1.number in exclude))
         |> Map.new(&{&1.number, &1})
 
-      fn -> Store.nearest_vectors(vector, "bookmark", 10) end
+      fn -> RetrievalStore.nearest_vectors(vector, "bookmark", 10) end
       |> Nearest.bounded([], "the madeleine's bookmark read")
       |> Enum.filter(&(&1.distance <= bound))
       |> Enum.find_value(fn near ->
@@ -246,7 +247,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.Madeleine do
   # kind "limits", number 0. No bookmarks means no refresh cost.
   # The opening still queries turn and document chunks (#230).
   defp wanted(limits) do
-    case Enum.map(Store.bookmarks(), &row("bookmark", &1.number, words(&1))) do
+    case Enum.map(MemoryStore.bookmarks(), &row("bookmark", &1.number, words(&1))) do
       [] -> []
       bookmarks when limits in [nil, ""] -> bookmarks
       bookmarks -> [row("limits", 0, limits) | bookmarks]

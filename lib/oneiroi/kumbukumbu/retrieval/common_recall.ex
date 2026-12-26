@@ -6,9 +6,10 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
   """
 
   alias Oneiroi.Config
+  alias Oneiroi.Kumbukumbu.ConversationStore
   alias Oneiroi.Kumbukumbu.Domains
   alias Oneiroi.Kumbukumbu.Retrieval.Index
-  alias Oneiroi.Kumbukumbu.Store
+  alias Oneiroi.Kumbukumbu.RetrievalStore
   alias Oneiroi.Scope
 
   defmodule Candidate do
@@ -90,7 +91,9 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
     |> Enum.reject(&is_nil/1)
     |> Enum.uniq()
     |> Enum.chunk_every(@refs_per_statement)
-    |> Enum.flat_map(fn batch -> Scope.resident(id, fn -> Store.recall_labels(batch) end) end)
+    |> Enum.flat_map(fn batch ->
+      Scope.resident(id, fn -> ConversationStore.recall_labels(batch) end)
+    end)
     |> Enum.group_by(&elem(&1, 0), &Domains.scene_facts_label/1)
     |> Map.new(fn {ref, labels} -> {ref, Enum.uniq(labels)} end)
   end
@@ -118,8 +121,8 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
     fetch = limit * Config.fetch!(:kumbukumbu, :passage_overfetch)
 
     Scope.resident(id, fn ->
-      approximate = if is_nil(approximate), do: Store.passage_index?(), else: approximate
-      Store.passage_page(id, vector, model, fetch, cursor, approximate)
+      approximate = if is_nil(approximate), do: RetrievalStore.passage_index?(), else: approximate
+      RetrievalStore.passage_page(id, vector, model, fetch, cursor, approximate)
     end)
   end
 
@@ -132,7 +135,10 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
   def bounded_passages(id, limit, fun) do
     ms = Config.fetch!(:kumbukumbu, :passage_timeout_ms)
     fetch = limit * Config.fetch!(:kumbukumbu, :passage_overfetch)
-    Scope.resident(id, fn -> Store.passage_bounded(ms, Store.passage_index?(), fetch, fun) end)
+
+    Scope.resident(id, fn ->
+      RetrievalStore.passage_bounded(ms, RetrievalStore.passage_index?(), fetch, fun)
+    end)
   end
 
   @doc """
@@ -141,7 +147,9 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
   its words (kumbukumbu#236).
   """
   def target_turns(_id, []), do: []
-  def target_turns(id, targets), do: Scope.resident(id, fn -> Store.target_turns(id, targets) end)
+
+  def target_turns(id, targets),
+    do: Scope.resident(id, fn -> ConversationStore.target_turns(id, targets) end)
 
   @doc """
   Her recall's admission (kumbukumbu/domains#3): the room, the current
@@ -207,7 +215,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
 
   def in_room?(_, _), do: false
 
-  def inventory(id), do: Scope.resident(id, &Store.recall_inventory/0)
+  def inventory(id), do: Scope.resident(id, &RetrievalStore.recall_inventory/0)
 
   @doc "A target's current retrieval identity and inherited policy: `Domains.ledger_metadata/2`."
   defdelegate metadata(id, target), to: Domains, as: :ledger_metadata
@@ -361,7 +369,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
 
   @doc "Read only learned connections between admitted endpoints, after the established cutover."
   def connect(id, slug, rows, seeds) do
-    if Store.edge_tables_refold_swapped?() and seeds != [] do
+    if RetrievalStore.edge_tables_refold_swapped?() and seeds != [] do
       keys =
         Map.new(rows, fn row ->
           name = String.replace_prefix(row.citation, slug <> ":", "")
@@ -369,7 +377,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
         end)
 
       starts = for name <- seeds, do: Map.fetch!(keys, name)
-      edges = Scope.resident(id, fn -> Store.record_edges(starts) end)
+      edges = Scope.resident(id, fn -> RetrievalStore.record_edges(starts) end)
       links = Enum.group_by(edges, & &1.destination)
 
       Enum.map(rows, &linked(&1, slug, links))

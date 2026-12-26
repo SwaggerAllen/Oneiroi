@@ -22,7 +22,7 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Store.Session
+  alias Oneiroi.Kumbukumbu.ConversationStore.Session
   alias Oneiroi.Nisaba.Prompt
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Repo

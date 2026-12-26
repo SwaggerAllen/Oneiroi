@@ -17,7 +17,7 @@ defmodule OneiroiWeb.LetterCitationsTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Store.TurnFeedback
+  alias Oneiroi.Kumbukumbu.RetrievalStore.TurnFeedback
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Seshat

@@ -16,7 +16,8 @@ defmodule Oneiroi.Kumbukumbu.Coders do
       Oneiroi.AgathosDaimon,
       Oneiroi.Kumbukumbu.Conversation,
       Oneiroi.Kumbukumbu.MemoryStream,
-      Oneiroi.Kumbukumbu.Store,
+      Oneiroi.Kumbukumbu.ConversationStore,
+      Oneiroi.Kumbukumbu.MemoryStore,
       Oneiroi.Kumbukumbu.Sessions,
       Oneiroi.Kumbukumbu.Error
     ]

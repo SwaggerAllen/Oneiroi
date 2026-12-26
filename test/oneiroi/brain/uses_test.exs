@@ -11,7 +11,7 @@ defmodule Oneiroi.Brain.UsesTest do
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Store.HouseLetter
+  alias Oneiroi.Kumbukumbu.MemoryStore.HouseLetter
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Nisaba.Provider.Request
   alias Oneiroi.Repo

@@ -17,23 +17,23 @@ defmodule Oneiroi.Kumbukumbu.Edges.Projectors.Edges do
   alias Ecto.Multi
   alias Oneiroi.Kumbukumbu.Edges.Projectors.EdgeFold
   alias Oneiroi.Kumbukumbu.Events.Memory, as: MemoryEvents
-  alias Oneiroi.Kumbukumbu.Store
+  alias Oneiroi.Kumbukumbu.RetrievalStore
 
   fold(%MemoryEvents.CitationsRecorded{} = e, _metadata, fn multi ->
     Multi.run(multi, :citations, fn repo, _changes ->
-      {:ok, EdgeFold.citations(repo, e, Store.edge_tables_of(2))}
+      {:ok, EdgeFold.citations(repo, e, RetrievalStore.edge_tables_of(2))}
     end)
   end)
 
   fold(%MemoryEvents.BookmarkAdded{} = e, _metadata, fn multi ->
     Multi.run(multi, :citations, fn repo, _changes ->
-      {:ok, EdgeFold.bookmark(repo, e, Store.edge_tables_of(2))}
+      {:ok, EdgeFold.bookmark(repo, e, RetrievalStore.edge_tables_of(2))}
     end)
   end)
 
   fold(%MemoryEvents.BookmarkCitationsChanged{} = e, _metadata, fn multi ->
     Multi.run(multi, :citations, fn repo, _changes ->
-      {:ok, EdgeFold.bookmark(repo, e, Store.edge_tables_of(2))}
+      {:ok, EdgeFold.bookmark(repo, e, RetrievalStore.edge_tables_of(2))}
     end)
   end)
 end

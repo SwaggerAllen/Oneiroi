@@ -20,9 +20,10 @@ defmodule Oneiroi.Kumbukumbu.PassageNearestTest do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.Nearest
   alias Oneiroi.Brain.Plugins.Recall
+  alias Oneiroi.Kumbukumbu.ConversationStore.{Message, Session}
   alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
-  alias Oneiroi.Kumbukumbu.Store
-  alias Oneiroi.Kumbukumbu.Store.{Message, Passage, Session}
+  alias Oneiroi.Kumbukumbu.RetrievalStore
+  alias Oneiroi.Kumbukumbu.RetrievalStore.Passage
 
   @width 1536
 
@@ -191,7 +192,7 @@ defmodule Oneiroi.Kumbukumbu.PassageNearestTest do
 
     {rows, next} =
       Scope.resident(c.id, fn ->
-        Store.passage_page(c.id, query(), c.model, fetch, from, approximate)
+        RetrievalStore.passage_page(c.id, query(), c.model, fetch, from, approximate)
       end)
 
     acc = acc ++ rows
@@ -256,7 +257,7 @@ defmodule Oneiroi.Kumbukumbu.PassageNearestTest do
     # the read stops however many passages are left.
     configure(%{{:kumbukumbu, :index_considered} => 1, {:kumbukumbu, :passage_overfetch} => 1})
     # The index check is read once a node; read it before counting.
-    Scope.platform(fn -> Store.passage_index?() end)
+    Scope.platform(fn -> RetrievalStore.passage_index?() end)
 
     {{:ok, pages}, statements} =
       statements(fn ->
@@ -280,7 +281,9 @@ defmodule Oneiroi.Kumbukumbu.PassageNearestTest do
     Scope.resident(c.id, fn ->
       assert {:error, %{kind: :kumbukumbu_passages_timed_out}} =
                CommonRecall.bounded_passages(c.id, 1, fn ->
-                 Store.canceled(fn -> Repo.query!("SELECT pg_sleep(1)", [], mode: :savepoint) end)
+                 RetrievalStore.canceled(fn ->
+                   Repo.query!("SELECT pg_sleep(1)", [], mode: :savepoint)
+                 end)
                end)
 
       assert %{rows: [["0"]]} = Repo.query!("SELECT current_setting('statement_timeout')")
@@ -300,7 +303,7 @@ defmodule Oneiroi.Kumbukumbu.PassageNearestTest do
       )
 
     refute valid
-    refute Scope.platform(fn -> Store.passage_index?() end)
+    refute Scope.platform(fn -> RetrievalStore.passage_index?() end)
 
     refute Nearest.iterative_scans?("0.7.4")
     assert Nearest.iterative_scans?("0.8.0")

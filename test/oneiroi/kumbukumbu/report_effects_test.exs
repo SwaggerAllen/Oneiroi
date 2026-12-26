@@ -16,7 +16,7 @@ defmodule Oneiroi.Kumbukumbu.ReportEffectsTest do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Edges.Projectors.EdgesRefold
   alias Oneiroi.Kumbukumbu.Retrieval.Madeleine
-  alias Oneiroi.Kumbukumbu.Store.{ReportAct, RetrievalUse}
+  alias Oneiroi.Kumbukumbu.RetrievalStore.{ReportAct, RetrievalUse}
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Seshat

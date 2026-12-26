@@ -21,8 +21,8 @@ defmodule Oneiroi.Kumbukumbu.Search.NearestDiagnostic do
   import Ecto.Query, only: [from: 2]
 
   alias Oneiroi.Config
-  alias Oneiroi.Kumbukumbu.Store
-  alias Oneiroi.Kumbukumbu.Store.Passage
+  alias Oneiroi.Kumbukumbu.RetrievalStore
+  alias Oneiroi.Kumbukumbu.RetrievalStore.Passage
   alias Oneiroi.Repo
   alias Oneiroi.Scope
 
@@ -110,10 +110,12 @@ defmodule Oneiroi.Kumbukumbu.Search.NearestDiagnostic do
       Config.fetch!(:kumbukumbu, :index_considered) *
         Config.fetch!(:kumbukumbu, :passage_overfetch)
 
-    cached = Store.passage_index?()
+    cached = RetrievalStore.passage_index?()
 
     Scope.resident(id, fn ->
-      Store.passage_bounded(@timeout_ms, cached, fetch, fn -> report(id, model, fetch, cached) end)
+      RetrievalStore.passage_bounded(@timeout_ms, cached, fetch, fn ->
+        report(id, model, fetch, cached)
+      end)
     end)
   end
 
@@ -128,7 +130,7 @@ defmodule Oneiroi.Kumbukumbu.Search.NearestDiagnostic do
       kind: "passage",
       path: if(cached, do: "approximate", else: "exact"),
       node_cache: cached,
-      index_found: Store.passage_index_status() == :usable,
+      index_found: RetrievalStore.passage_index_status() == :usable,
       fetch: fetch,
       turn_timeout_ms: Config.fetch!(:kumbukumbu, :passage_timeout_ms),
       passages: her_passages(id, model),
@@ -166,18 +168,18 @@ defmodule Oneiroi.Kumbukumbu.Search.NearestDiagnostic do
   # connection's cached generic plan would be, the next page from the
   # first one's edge, and the doors of the first page's candidates.
   defp plans(id, vector, model, fetch, approximate) do
-    first = Store.passage_candidates_query(id, vector, model, fetch, nil, approximate)
+    first = RetrievalStore.passage_candidates_query(id, vector, model, fetch, nil, approximate)
 
     {candidates, next} =
-      case Store.canceled(fn ->
-             Store.passage_candidates(id, vector, model, fetch, nil, approximate)
+      case RetrievalStore.canceled(fn ->
+             RetrievalStore.passage_candidates(id, vector, model, fetch, nil, approximate)
            end) do
-        {:ok, rows} -> Store.passage_edge(rows, fetch)
+        {:ok, rows} -> RetrievalStore.passage_edge(rows, fetch)
         {:error, _} -> {[], nil}
       end
 
     {sql, params} = Repo.to_sql(:all, first)
-    {doors, doors_params} = Store.passage_doors_statement(id, model, candidates)
+    {doors, doors_params} = RetrievalStore.passage_doors_statement(id, model, candidates)
 
     %{
       candidates: analyze(sql, params),
@@ -194,7 +196,7 @@ defmodule Oneiroi.Kumbukumbu.Search.NearestDiagnostic do
     {sql, params} =
       Repo.to_sql(
         :all,
-        Store.passage_candidates_query(id, vector, model, fetch, cursor, approximate)
+        RetrievalStore.passage_candidates_query(id, vector, model, fetch, cursor, approximate)
       )
 
     analyze(sql, params)

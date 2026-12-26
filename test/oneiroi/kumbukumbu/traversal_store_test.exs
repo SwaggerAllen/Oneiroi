@@ -17,10 +17,13 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.{Conversations, Domains, Edges, Readback, Store, Traversal}
+  alias Oneiroi.Kumbukumbu.{Conversations, Domains, Edges, Readback, Traversal}
+  alias Oneiroi.Kumbukumbu.ConversationStore
   alias Oneiroi.Kumbukumbu.Memory.Memories
+  alias Oneiroi.Kumbukumbu.MemoryStore
+  alias Oneiroi.Kumbukumbu.MemoryStore.TraversalRun
   alias Oneiroi.Kumbukumbu.Retrieval.Ranking
-  alias Oneiroi.Kumbukumbu.Store.TraversalRun
+  alias Oneiroi.Kumbukumbu.RetrievalStore
   alias Oneiroi.Kumbukumbu.Traversal.CitationArrivals
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Repo
@@ -79,7 +82,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
   defp learned(ctx, from, to, w) do
     Scope.resident(ctx.id, fn ->
       Repo.insert!(
-        %Store.Edge{
+        %RetrievalStore.Edge{
           resident_id: ctx.id,
           from_number: from,
           to_number: to,
@@ -152,7 +155,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
       returns =
         Scope.resident(ctx.id, fn ->
           Repo.all(
-            from(u in Store.RetrievalUse,
+            from(u in RetrievalStore.RetrievalUse,
               where: u.turn_ref == ^ref and u.target == ^"bookmark/#{target}",
               select: {u.stage, u.via}
             )
@@ -357,7 +360,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
     feedback = [%{target: "bookmark/#{c}", stage: "used", via: "feedback"}]
     :ok = Kumbukumbu.record_retrieval(ctx.id, ctx.key, "t9", feedback, ctx.brain)
 
-    edges = Scope.resident(ctx.id, fn -> Store.edges_from([c]) end)
+    edges = Scope.resident(ctx.id, fn -> RetrievalStore.edges_from([c]) end)
     refute Enum.any?(edges, &(&1.to_number == a))
 
     # Feedback names it by the citation it carried: the same target.
@@ -594,7 +597,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
     assert Enum.map(hd(v.hops).items, & &1.citation) == [b(ctx, a)]
 
     Scope.resident(ctx.id, fn ->
-      Repo.delete_all(from(x in Store.Bookmark, where: x.number == ^a))
+      Repo.delete_all(from(x in MemoryStore.Bookmark, where: x.number == ^a))
     end)
 
     v = Readback.audience_view(ctx.id, record, audience)
@@ -681,7 +684,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
     defp before_pull(ctx, seeds) do
       {edges, cited} =
         Scope.resident(ctx.id, fn ->
-          {Store.edges_from(seeds), Store.citation_edges_from(seeds)}
+          {RetrievalStore.edges_from(seeds), RetrievalStore.citation_edges_from(seeds)}
         end)
 
       seed_set = MapSet.new(seeds)
@@ -736,7 +739,10 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
       rows =
         Scope.resident(ctx.id, fn ->
           Repo.all(
-            from(u in Store.RetrievalUse, where: u.turn_ref == ^ref, select: {u.stage, u.via})
+            from(u in RetrievalStore.RetrievalUse,
+              where: u.turn_ref == ^ref,
+              select: {u.stage, u.via}
+            )
           )
         end)
 
@@ -795,7 +801,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
     defp uses(ctx, ref) do
       Scope.resident(ctx.id, fn ->
         Repo.all(
-          from(u in Store.RetrievalUse,
+          from(u in RetrievalStore.RetrievalUse,
             where: u.turn_ref == ^ref,
             select: {u.stage, u.via, u.target}
           )
@@ -864,7 +870,9 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
           [message.("x", base + 3905, 0), message.("x", base + 3985, 0)]
 
       Scope.resident(ctx.id, fn ->
-        rows |> Enum.chunk_every(200) |> Enum.each(&Repo.insert_all(Store.Message, &1))
+        rows
+        |> Enum.chunk_every(200)
+        |> Enum.each(&Repo.insert_all(ConversationStore.Message, &1))
       end)
 
       :ok

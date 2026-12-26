@@ -3,7 +3,7 @@ defmodule Oneiroi.Kumbukumbu.Edges.Projectors.EdgeFold do
   The citations' fold (kumbukumbu#53, #126), written once and run by
   both projections that fold it (kumbukumbu#129): `kumbukumbu_edges_2`
   into generation 2's tables and the rebuild, `kumbukumbu_edges_3`, into
-  generation 3's (`Oneiroi.Kumbukumbu.Store.EdgeTables`). The same events give
+  generation 3's (`Oneiroi.Kumbukumbu.RetrievalStore.EdgeTables`). The same events give
   the same rows in either set; only the tables differ.
 
   Neither learns any more (kumbukumbu#160): the learned connections are
@@ -19,8 +19,8 @@ defmodule Oneiroi.Kumbukumbu.Edges.Projectors.EdgeFold do
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Edges.BookmarkCitations
   alias Oneiroi.Kumbukumbu.Edges.Weights
-  alias Oneiroi.Kumbukumbu.Store.CitationEdge
-  alias Oneiroi.Kumbukumbu.Store.EdgeTables
+  alias Oneiroi.Kumbukumbu.RetrievalStore.CitationEdge
+  alias Oneiroi.Kumbukumbu.RetrievalStore.EdgeTables
   alias Oneiroi.Ref
 
   # A document's citations (kumbukumbu#53): what it contributed before is
