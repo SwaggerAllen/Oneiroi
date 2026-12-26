@@ -258,6 +258,13 @@ defmodule Oneiroi.Brain.TurnBoundTest do
     end
   end
 
+  # The statements only one size read, each cut to its start.
+  defp differing(few, many) do
+    cut = fn list -> Enum.map(list, fn {q, n} -> {String.slice(q, 0, 220), n} end) end
+
+    for {op, part} <- List.myers_difference(cut.(few), cut.(many)), op != :eq, do: {op, part}
+  end
+
   defp citations(index), do: index.common |> Enum.map(& &1.target) |> Enum.sort()
 
   test "ten times the house units, noun entries and bookmarks nothing names read the same for the whole turn",
@@ -279,7 +286,8 @@ defmodule Oneiroi.Brain.TurnBoundTest do
     assert whole == [], "read whole: #{inspect(whole)}"
 
     assert Enum.map(few, &elem(&1, 0)) == Enum.map(many, &elem(&1, 0)),
-           "#{length(few)} statements at 8 of each and #{length(many)} at 80"
+           "#{length(few)} statements at 8 of each and #{length(many)} at 80: " <>
+             inspect(differing(few, many), limit: :infinity, printable_limit: :infinity)
 
     assert few == many,
            "the same statements answered other rows: #{inspect(List.myers_difference(few, many))}"
