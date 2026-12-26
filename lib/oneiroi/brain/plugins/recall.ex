@@ -601,7 +601,18 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     # evidence names are read with what they depend on as the evidence
     # comes in.
     reach =
-      Seshat.noun_book_reach(id, reading.admission, Seshat.annotation_room(turn), held.files)
+      Seshat.noun_book_reach(
+        id,
+        reading.admission,
+        room,
+        Seshat.annotation_room(turn),
+        held.files
+      )
+
+    # Rows that are not the repository's history are mended off the turn,
+    # never from a turn that is not a real one.
+    if reach.stale and Map.get(turn, :mode) not in [:preview, :trial, :oracle],
+      do: Seshat.noun_book_queue_import(id)
 
     {docs, alternatives} = Seshat.noun_book_docs(reach)
     {shown, extra} = chunked(docs, alternatives, slug, carried)

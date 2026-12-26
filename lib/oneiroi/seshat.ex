@@ -2026,9 +2026,12 @@ defmodule Oneiroi.Seshat do
   )
 
   @doc "Her noun history as a turn's recall reaches it from her holds, read from its rows and admitted by the room (seshat/library#2)."
-  defexport(noun_book_reach(id, admission, scope, files),
-    do: Library.noun_book_reach(id, admission, scope, files)
+  defexport(noun_book_reach(id, admission, room, scope, files),
+    do: Library.noun_book_reach(id, admission, room, scope, files)
   )
+
+  @doc "Queues her noun history's import, which records or mends its rows from the repository (seshat/library#2)."
+  defexport(noun_book_queue_import(id), do: Library.noun_book_queue_import(id))
 
   @doc "The reach with the entries `names` name and what they depend on (seshat/library#2)."
   defexport(noun_book_grow(reach, names), do: Library.noun_book_grow(reach, names))

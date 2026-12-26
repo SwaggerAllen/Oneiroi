@@ -288,53 +288,48 @@ defmodule Oneiroi.Seshat.Library.NounBook do
   history: when its blob is not theirs, an import is queued to mend
   them, and the turn reads the rows as they are.
   """
-  def reach(id, admission, scope, files) do
-    head = head(id)
-    mend(id, head, files)
-    empty = is_nil(head) or head.total == 0
-
-    active =
-      if empty, do: [], else: Enum.filter(filings(id, scope), &(&1.effect["state"] == "active"))
-
-    reach = %{
-      id: id,
-      room: room(admission),
-      empty: empty,
-      active: active,
-      rows: %{},
-      asked: MapSet.new()
-    }
-
-    grow(reach, Enum.map(active, & &1.subject))
-  end
-
-  # Her history's head; a book never recorded as rows is imported first,
-  # once, as the sweep would (seshat/library#2), its portraits migrated if it
-  # has no history yet.
-  defp head(id) do
-    read = fn ->
-      Scope.resident(id, fn -> Repo.one(from(h in NounHead, where: h.resident_id == ^id)) end)
-    end
-
-    case read.() do
+  def reach(id, admission, room, scope, files) do
+    case head(id) do
       nil ->
-        _ = import_history(id)
-        read.()
+        # Rows never recorded: the book as the repository holds it, whole,
+        # as before, until its import lands.
+        %{empty: true, stale: true, whole: ambient(id, room, scope, load_at(id, files))}
 
       head ->
-        head
+        empty = head.total == 0
+
+        active =
+          if empty,
+            do: [],
+            else: Enum.filter(filings(id, scope), &(&1.effect["state"] == "active"))
+
+        reach = %{
+          id: id,
+          room: room(admission),
+          empty: empty,
+          stale: stale?(head, files),
+          whole: nil,
+          active: active,
+          rows: %{},
+          asked: MapSet.new()
+        }
+
+        grow(reach, Enum.map(active, & &1.subject))
     end
   end
+
+  # Her history's head: the rows' blob and total, nil before her import.
+  defp head(id),
+    do: Scope.resident(id, fn -> Repo.one(from(h in NounHead, where: h.resident_id == ^id)) end)
 
   defp room(nil), do: :all
   defp room(%{room: %{person: person, domain: domain}}), do: {person, domain}
   defp room(_common), do: {nil, nil}
 
-  defp mend(id, head, {:ok, %{@path => sha}}) when is_binary(sha) do
-    if is_nil(head) or head.blob_sha != sha, do: queue_import(id)
-  end
-
-  defp mend(_id, _head, _files), do: :ok
+  # Whether the tree the turn read names another blob of the history than
+  # the rows are: the caller queues the import that mends them.
+  defp stale?(head, {:ok, %{@path => sha}}) when is_binary(sha), do: head.blob_sha != sha
+  defp stale?(_head, _files), do: false
 
   @doc "Queues an import for every resident whose history's rows were never recorded (seshat/library#2); a fork's copy too, as hers is read."
   def queue_unimported do
@@ -461,6 +456,7 @@ defmodule Oneiroi.Seshat.Library.NounBook do
   What `ambient/4` gives over the entries `reach` holds (seshat/library#2):
   the docs with her active holds, and each hold's alternative without it.
   """
+  def docs(%{whole: {_docs, _alternatives} = whole}), do: whole
   def docs(%{empty: true}), do: {[], []}
 
   def docs(reach) do
@@ -487,9 +483,17 @@ defmodule Oneiroi.Seshat.Library.NounBook do
   whole book's.
   """
   def read_named(id, reader, room, names, backlinks \\ false) do
-    head = head(id)
-    empty = is_nil(head) or head.total == 0
+    case head(id) do
+      nil ->
+        # Rows never recorded: the book whole, as before, until its import.
+        read(id, reader, room)
 
+      head ->
+        named(id, reader, room, names, backlinks and head.total > 0, head.total == 0)
+    end
+  end
+
+  defp named(id, reader, room, names, backlinks, empty) do
     reach =
       grow(%{id: id, room: :all, empty: empty, active: [], rows: %{}, asked: MapSet.new()}, names)
 

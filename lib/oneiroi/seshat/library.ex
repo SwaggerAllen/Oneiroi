@@ -369,10 +369,13 @@ defmodule Oneiroi.Seshat.Library do
     do: NounBook.read_named(id, reader, room, names, backlinks)
   )
 
-  @doc "Delegates to `Library.NounBook.reach/4`: her history as a turn's recall reaches it, from her holds (seshat/library#2)."
-  defexport(noun_book_reach(id, admission, scope, files),
-    do: NounBook.reach(id, admission, scope, files)
+  @doc "Delegates to `Library.NounBook.reach/5`: her history as a turn's recall reaches it, from her holds (seshat/library#2)."
+  defexport(noun_book_reach(id, admission, room, scope, files),
+    do: NounBook.reach(id, admission, room, scope, files)
   )
+
+  @doc "Delegates to `Library.NounBook.queue_import/1`: her history's import, queued once while one waits (seshat/library#2)."
+  defexport(noun_book_queue_import(id), do: NounBook.queue_import(id))
 
   @doc "Delegates to `Library.NounBook.grow/2`: the reach with the entries `names` name (seshat/library#2)."
   defexport(noun_book_grow(reach, names), do: NounBook.grow(reach, names))

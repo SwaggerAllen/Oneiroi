@@ -12,6 +12,7 @@ paths:
   - test/oneiroi/brain/record_recall_test.exs
   - test/oneiroi/brain/timeline_test.exs
   - test/oneiroi/brain/turn_recall_bounded_test.exs
+  - test/oneiroi/brain/turn_bound_test.exs
   - test/oneiroi/brain/whole_record_test.exs
 scope: The memory slots a turn's context is assembled from: each plugin and its section, the contract's and the recall's sections, and their consent.
 ---

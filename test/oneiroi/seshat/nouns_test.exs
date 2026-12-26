@@ -319,7 +319,12 @@ defmodule Oneiroi.Seshat.NounsTest do
     assert :ok = NounBook.import_history(c.id)
     assert eventually(rows, &(&1 == history)) == history
 
-    _ = NounBook.reach(c.id, nil, [], {:ok, %{"nouns/history.json" => "0000000"}})
+    # A tree naming another blob says the rows are stale, which a real
+    # turn mends by queueing the import.
+    assert %{stale: true} =
+             NounBook.reach(c.id, nil, nil, [], {:ok, %{"nouns/history.json" => "0000000"}})
+
+    assert :ok = NounBook.queue_import(c.id)
     assert_enqueued(worker: NounHistoryImportWorker, args: %{"resident_id" => c.id})
   end
 
