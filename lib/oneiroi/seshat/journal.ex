@@ -85,6 +85,14 @@ defmodule Oneiroi.Seshat.Journal do
     do: Journals.entries_since(resident_id, since)
   )
 
+  @doc "Her journal rows at the `{day, number}` pairs, in one statement."
+  defexport(journals_entries_at(resident_id, pairs),
+    do: Journals.entries_at(resident_id, pairs)
+  )
+
+  @doc "Her scene rows at the `{day, number}` pairs, in one statement."
+  defexport(journals_scenes_at(resident_id, pairs), do: Journals.scenes_at(resident_id, pairs))
+
   @doc "Delegates to `Journal.Journals.file_parts/3`."
   defexport(journals_file_parts(resident_id, day, path),
     do: Journals.file_parts(resident_id, day, path)

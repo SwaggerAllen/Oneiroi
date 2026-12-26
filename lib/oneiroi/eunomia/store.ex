@@ -275,6 +275,17 @@ defmodule Oneiroi.Eunomia.Store do
   @spec positions() :: [Position.t()]
   def positions, do: Repo.all(from(p in Position, where: ^tenant(), order_by: p.number))
 
+  @spec positions_held([pos_integer()]) :: [Position.t()]
+  def positions_held(numbers),
+    do:
+      Repo.all(
+        from(p in Position,
+          where: ^tenant(),
+          where: p.number in ^numbers and is_nil(p.replaced_by),
+          order_by: p.number
+        )
+      )
+
   @spec position(pos_integer()) :: Position.t() | nil
   def position(number),
     do: Repo.one(from(p in Position, where: ^tenant(), where: p.number == ^number))

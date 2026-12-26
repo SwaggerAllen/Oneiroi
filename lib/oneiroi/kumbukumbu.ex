@@ -2119,6 +2119,19 @@ defmodule Oneiroi.Kumbukumbu do
     do: Retrieval.common_recall_target_turns(arg1, arg2)
   )
 
+  @doc "Through `Oneiroi.Kumbukumbu.Retrieval.common_recall_connect_read/4`."
+  defexport(common_recall_connect_read(arg1, arg2, arg3, arg4),
+    do: Retrieval.common_recall_connect_read(arg1, arg2, arg3, arg4)
+  )
+
+  @doc "Through `Oneiroi.Kumbukumbu.Retrieval.common_recall_edge_starts/3`."
+  defexport(common_recall_edge_starts(arg1, arg2, arg3),
+    do: Retrieval.common_recall_edge_starts(arg1, arg2, arg3)
+  )
+
+  @doc "Through `Oneiroi.Kumbukumbu.Retrieval.common_recall_edges/2`."
+  defexport(common_recall_edges(arg1, arg2), do: Retrieval.common_recall_edges(arg1, arg2))
+
   @doc "Through `Oneiroi.Kumbukumbu.Retrieval.common_recall_connect/4`."
   defexport(common_recall_connect(arg1, arg2, arg3, arg4),
     do: Retrieval.common_recall_connect(arg1, arg2, arg3, arg4)
@@ -2213,6 +2226,11 @@ defmodule Oneiroi.Kumbukumbu do
   @doc "Through `Oneiroi.Kumbukumbu.Retrieval.record_chunks_nearest/4`."
   defexport(record_chunks_nearest(arg1, arg2, arg3, arg4),
     do: Retrieval.record_chunks_nearest(arg1, arg2, arg3, arg4)
+  )
+
+  @doc "Through `Oneiroi.Kumbukumbu.Retrieval.record_chunks_page/4`."
+  defexport(record_chunks_page(arg1, arg2, arg3, arg4),
+    do: Retrieval.record_chunks_page(arg1, arg2, arg3, arg4)
   )
 
   @doc "Through `Oneiroi.Kumbukumbu.Retrieval.record_chunks_refresh/3`."

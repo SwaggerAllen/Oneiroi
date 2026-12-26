@@ -1,8 +1,9 @@
 defmodule Oneiroi.Brain.RepositoryReadsCostTest do
-  # The turn's repository reads (apsu#79): her registered documents'
-  # words are read together by blob sha from one tree read, so the cost
-  # does not grow with how many documents she has, and the noun book's
-  # parse is held under its blob's sha.
+  # The turn's repository reads (apsu#79): one tree read, whose cost does
+  # not grow with how many documents she has, and no document's words,
+  # which recall reads later for the documents some evidence named alone
+  # (kumbukumbu/retrieval#5); the noun book's parse is held under its
+  # blob's sha.
   use Oneiroi.DataCase, async: true
 
   import Oneiroi.StatementBudget
@@ -34,7 +35,7 @@ defmodule Oneiroi.Brain.RepositoryReadsCostTest do
   defp reads(c),
     do: count_statements(fn -> Recall.repository_reads(%{resident_id: c.id}, c.slug) end)
 
-  test "the documents' words cost the same at N documents and at 2N", c do
+  test "the reads cost the same at N documents and at 2N and read no document's words", c do
     documents(c, 1..3)
     reads(c)
     {small, n_small} = reads(c)
@@ -42,12 +43,8 @@ defmodule Oneiroi.Brain.RepositoryReadsCostTest do
     reads(c)
     {large, n_large} = reads(c)
 
-    assert length(small.documents) == 3
-    assert length(large.documents) == 6
-
-    assert Enum.sort(Enum.map(large.documents, & &1.words)) ==
-             Enum.map(1..6, &"garden page #{&1}")
-
+    refute Map.has_key?(small, :documents)
+    assert {:ok, %{"wiki/page-6.md" => _}} = large.files
     assert n_small == n_large
   end
 

@@ -1781,6 +1781,17 @@ defmodule Oneiroi.Seshat do
     do: Journal.journals_entries_since(resident_id, since)
   )
 
+  @doc "Her journal rows at the `{day, number}` pairs, in one statement: what a turn's recall reads of the rows some evidence named (kumbukumbu/retrieval#5)."
+  @spec journal_entries_at(String.t(), [{String.t(), integer()}]) :: [
+          Oneiroi.Seshat.Store.JournalEntry.t()
+        ]
+  defexport(journal_entries_at(resident_id, pairs),
+    do: Journal.journals_entries_at(resident_id, pairs)
+  )
+
+  @doc "Her scene rows at the `{day, number}` pairs, in one statement (kumbukumbu/retrieval#5)."
+  defexport(scenes_at(resident_id, pairs), do: Journal.journals_scenes_at(resident_id, pairs))
+
   @doc "Marks a todo done."
   @spec journal_done(String.t(), String.t(), pos_integer(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
@@ -1924,6 +1935,16 @@ defmodule Oneiroi.Seshat do
   )
 
   # ---- what the other systems read of the subsystems (apsu#94) ----
+
+  @doc "A page of her document chunks nearest a vector, each with its document current in the model, and the next page's cursor (kumbukumbu/retrieval#6)."
+  defexport(document_chunk_page(id, vector, fetch, cursor),
+    do: Library.index_chunk_page(id, vector, fetch, cursor)
+  )
+
+  @doc "Her registered documents at the paths or of the lineages, in one statement (kumbukumbu/retrieval#5)."
+  defexport(documents_named(id, paths, lineages),
+    do: Library.index_documents_named(id, paths, lineages)
+  )
 
   @doc "Paragraphs of admitted, current documents in the opening vector's model."
   defexport(admitted_chunks(id, vector, docs, limit),

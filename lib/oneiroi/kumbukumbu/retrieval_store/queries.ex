@@ -654,6 +654,69 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore.Queries do
     )
   end
 
+  @doc """
+  A page of her chunks of the model nearest `vector`, whatever record
+  they are of (kumbukumbu/retrieval#6): at most `fetch`, past `cursor`
+  (the last page's last `{distance, ordinal, ref}`, or nil for the
+  first), nearest first, then by chunk and record. The caller reads and
+  admits the records they name; nothing here says which may count.
+  """
+  def record_chunk_page(id, vector, model, fetch, cursor) do
+    Nearest.nearest(
+      "kumbukumbu_record_chunk_hnsw",
+      fetch,
+      &record_page(id, vector, model, fetch, cursor, &1)
+    )
+  end
+
+  defp record_page(id, vector, model, fetch, cursor, approximate) do
+    candidates =
+      from(c in RecordChunk,
+        where: c.resident_id == ^id and c.model == ^model,
+        select: %{
+          ref: c.ref,
+          digest: c.digest,
+          ordinal: c.ordinal,
+          text: c.text,
+          distance: cosine_distance(c.embedding, ^vector)
+        }
+      )
+      |> record_after(vector, cursor)
+      |> Nearest.candidates(vector, fetch, approximate)
+
+    Repo.all(
+      from(c in subquery(candidates),
+        order_by: [c.distance, c.ordinal, c.ref],
+        limit: ^fetch,
+        select: %{
+          target: c.ref,
+          chunk: c.ordinal,
+          text: c.text,
+          digest: c.digest,
+          distance: c.distance
+        }
+      ),
+      Nearest.savepoint()
+    )
+  end
+
+  defp record_after(query, _vector, nil), do: query
+
+  defp record_after(query, vector, {distance, ordinal, ref}),
+    do:
+      from(c in query,
+        where:
+          fragment(
+            "(?, ?, ?) > (?::float8, ?::integer, ?::text)",
+            cosine_distance(c.embedding, ^vector),
+            c.ordinal,
+            c.ref,
+            ^distance,
+            ^ordinal,
+            ^ref
+          )
+      )
+
   @doc "Whether the madeleine's index holds any row of `kind`, read without loading one."
   def any_vector?(kind),
     do: Repo.exists?(from(v in Vector, where: ^tenant(), where: v.kind == ^kind))

@@ -124,6 +124,10 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore do
 
   defexport(record_chunk_versions(arg1), do: Queries.record_chunk_versions(arg1))
 
+  defexport(record_chunk_page(arg1, arg2, arg3, arg4, arg5),
+    do: Queries.record_chunk_page(arg1, arg2, arg3, arg4, arg5)
+  )
+
   defexport(record_chunks(arg1, arg2, arg3, arg4, arg5, arg6),
     test: true,
     do: Queries.record_chunks(arg1, arg2, arg3, arg4, arg5, arg6)

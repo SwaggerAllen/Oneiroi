@@ -44,6 +44,16 @@ defmodule Oneiroi.Kumbukumbu.Retrieval do
     do: CommonRecall.bounded_passages(arg1, arg2, arg3)
   )
 
+  defexport(common_recall_connect_read(arg1, arg2, arg3, arg4),
+    do: CommonRecall.connect_read(arg1, arg2, arg3, arg4)
+  )
+
+  defexport(common_recall_edge_starts(arg1, arg2, arg3),
+    do: CommonRecall.edge_starts(arg1, arg2, arg3)
+  )
+
+  defexport(common_recall_edges(arg1, arg2), do: CommonRecall.edges(arg1, arg2))
+
   defexport(common_recall_connect(arg1, arg2, arg3, arg4),
     do: CommonRecall.connect(arg1, arg2, arg3, arg4)
   )
@@ -195,6 +205,10 @@ defmodule Oneiroi.Kumbukumbu.Retrieval do
     do: RecordChunks.nearest(arg1, arg2, arg3, arg4)
   )
 
+  defexport(record_chunks_page(arg1, arg2, arg3, arg4),
+    do: RecordChunks.page(arg1, arg2, arg3, arg4)
+  )
+
   defexport(record_chunks_refresh(arg1, arg2, arg3), do: RecordChunks.refresh(arg1, arg2, arg3))
 
   # A system registry (apsu#93): the error kinds this subsystem builds
@@ -318,6 +332,12 @@ defmodule Oneiroi.Kumbukumbu.Retrieval do
        tag: :bound,
        usage:
          "how long one turn's recall reads may take in milliseconds before its remaining paragraphs query nothing further, marked budget exhausted (kumbukumbu#249); a guess"},
+      {:recall_chunk_pages, "KUMBUKUMBU_RECALL_CHUNK_PAGES",
+       cast: :integer,
+       default: "3",
+       tag: :bound,
+       usage:
+         "the most pages one paragraph's record chunk read and its document chunk read each take while admission turns their chunks away (kumbukumbu/retrieval#6); a page is KUMBUKUMBU_PASSAGE_OVERFETCH times KUMBUKUMBU_INDEX_CONSIDERED chunks; a guess"},
       {:recall_batch_ms, "KUMBUKUMBU_RECALL_BATCH_MS",
        cast: :integer,
        default: "15000",

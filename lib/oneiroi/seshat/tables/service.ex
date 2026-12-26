@@ -255,6 +255,82 @@ defmodule Oneiroi.Seshat.Tables.Service do
   @spec documents() :: [Document.t()]
   def documents, do: Repo.all(from(d in Document, where: ^tenant(), order_by: [d.kind, d.path]))
 
+  @doc "Her registered documents at `paths` or of `lineages`, by kind and path, in one statement."
+  def documents_named([], []), do: []
+
+  def documents_named(paths, lineages),
+    do:
+      Repo.all(
+        from(d in Document,
+          where: ^tenant(),
+          where: d.path in ^paths or d.lineage in ^lineages,
+          order_by: [d.kind, d.path]
+        )
+      )
+
+  @doc """
+  A page of her document chunks nearest `vector`, each with its document
+  current in `model` (kumbukumbu/retrieval#6): at most `fetch`, past
+  `cursor` (the last page's last `{distance, ordinal, path}`, or nil),
+  nearest first, then by chunk and path. Which documents may count is the
+  caller's.
+  """
+  def document_chunk_page(vector, model, fetch, cursor) do
+    Nearest.nearest(
+      "seshat_chunk_hnsw",
+      fetch,
+      &document_page(vector, model, fetch, cursor, &1)
+    )
+  end
+
+  defp document_page(vector, model, fetch, cursor, approximate) do
+    candidates =
+      from(c in Chunk,
+        where: ^tenant(),
+        select: %{
+          resident_id: c.resident_id,
+          path: c.path,
+          ordinal: c.ordinal,
+          text: c.text,
+          distance: cosine_distance(c.embedding, ^vector)
+        }
+      )
+      |> document_after(vector, cursor)
+      |> Nearest.candidates(vector, fetch, approximate)
+
+    Repo.all(
+      from(d in Document,
+        join: c in subquery(candidates),
+        on: c.resident_id == d.resident_id and c.path == d.path,
+        where: ^tenant(),
+        where:
+          d.embedded_with == ^model and not is_nil(d.paragraph_digest) and
+            is_nil(d.missing_at),
+        order_by: [c.distance, c.ordinal, c.path],
+        limit: ^fetch,
+        select: %{chunk: c.ordinal, text: c.text, distance: c.distance, document: d}
+      ),
+      Nearest.savepoint()
+    )
+  end
+
+  defp document_after(query, _vector, nil), do: query
+
+  defp document_after(query, vector, {distance, ordinal, path}),
+    do:
+      from(c in query,
+        where:
+          fragment(
+            "(?, ?, ?) > (?::float8, ?::integer, ?::text)",
+            cosine_distance(c.embedding, ^vector),
+            c.ordinal,
+            c.path,
+            ^distance,
+            ^ordinal,
+            ^path
+          )
+      )
+
   @doc "The documents with a classification proposal waiting (seshat#103), oldest first."
   @spec classification_proposals() :: [Document.t()]
   def classification_proposals,

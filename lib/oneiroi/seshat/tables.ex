@@ -26,6 +26,14 @@ defmodule Oneiroi.Seshat.Tables do
     do: Service.admitted(vector, model, docs, paths, limit, approximate)
   )
 
+  @doc "A page of her document chunks nearest a vector, each with its document current in the model (kumbukumbu/retrieval#6)."
+  defexport(document_chunk_page(vector, model, fetch, cursor),
+    do: Service.document_chunk_page(vector, model, fetch, cursor)
+  )
+
+  @doc "Her registered documents at the paths or of the lineages, in one statement."
+  defexport(documents_named(paths, lineages), do: Service.documents_named(paths, lineages))
+
   @doc "The nearest chunks of the admitted documents to a vector, at their admitted revisions and the model, nearest first, then by chunk and citation."
   defexport(admitted_chunks(vector, model, docs, limit),
     do: Service.admitted_chunks(vector, model, docs, limit)

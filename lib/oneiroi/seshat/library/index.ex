@@ -167,6 +167,43 @@ defmodule Oneiroi.Seshat.Library.Index do
         "recall's document chunk read"
       )
 
+  @doc """
+  A page of her document chunks nearest `vector`, each with its document
+  current in the opening vector's model, and the cursor of the page
+  after, nil past the last (kumbukumbu/retrieval#6). Bounded as
+  `admitted_chunks/4` is: past the timeout the page is empty and last.
+  """
+  def chunk_page(id, vector, fetch, cursor) do
+    model = Config.fetch!(:seshat, :embedding_model)
+
+    rows =
+      if model == Config.fetch!(:kumbukumbu, :embedding_model),
+        do: Scope.resident(id, fn -> page_read(vector, model, fetch, cursor) end),
+        else: []
+
+    next =
+      case List.last(rows) do
+        %{distance: d, chunk: o, document: %{path: p}} when length(rows) == fetch -> {d, o, p}
+        _ -> nil
+      end
+
+    {rows, next}
+  end
+
+  defp page_read(vector, model, fetch, cursor),
+    do:
+      Nearest.bounded(
+        fn -> Tables.document_chunk_page(vector, model, fetch, cursor) end,
+        [],
+        "recall's document chunk read"
+      )
+
+  @doc "Her registered documents at the paths or of the lineages, in one statement."
+  def documents_named(_id, [], []), do: []
+
+  def documents_named(id, paths, lineages),
+    do: Scope.resident(id, fn -> Tables.documents_named(paths, lineages) end)
+
   # Force a fresh embedding of the selected files even when their bytes
   # already match. The annotation policy changed what goes into a chunk.
   defp selection(docs, nil), do: docs

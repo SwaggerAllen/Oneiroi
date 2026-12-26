@@ -206,6 +206,47 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.RecordChunks do
     end)
   end
 
+  @doc """
+  A page of her record chunks nearest `vector`, of any record
+  (kumbukumbu/retrieval#6): at most `fetch`, past `cursor`, each shaped
+  as `nearest/4`'s hits with the digest it was cut from, and the cursor
+  of the page after, nil past the last. The caller admits the records
+  they name and counts a chunk only at its record's current digest.
+  Bounded as `nearest/4` is: past the timeout the page is empty and last.
+  """
+  @spec page(String.t(), [float()], pos_integer(), term()) :: {[map()], term()}
+  def page(id, vector, fetch, cursor) do
+    model = Config.fetch!(:kumbukumbu, :embedding_model)
+
+    rows =
+      Scope.resident(id, fn ->
+        Nearest.bounded(
+          fn -> RetrievalStore.record_chunk_page(id, vector, model, fetch, cursor) end,
+          [],
+          "recall's record chunk read"
+        )
+      end)
+
+    next =
+      case List.last(rows) do
+        %{distance: d, chunk: o, target: ref} when length(rows) == fetch -> {d, o, ref}
+        _ -> nil
+      end
+
+    hits =
+      for hit <- rows,
+          do: %{
+            target: hit.target,
+            text: hit.text,
+            distance: hit.distance,
+            chunk: hit.chunk,
+            digest: hit.digest,
+            version: %{record: hit.target, digest: hit.digest}
+          }
+
+    {hits, next}
+  end
+
   defp embed(_resident_id, _model, [], _actor), do: {:ok, []}
 
   defp embed(resident_id, model, texts, actor) do

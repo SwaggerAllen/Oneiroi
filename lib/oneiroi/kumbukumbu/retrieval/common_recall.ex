@@ -368,17 +368,46 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
   def display(_, value), do: value
 
   @doc "Read only learned connections between admitted endpoints, after the established cutover."
-  def connect(id, slug, rows, seeds) do
-    if RetrievalStore.edge_tables_refold_swapped?() and seeds != [] do
-      keys =
-        Map.new(rows, fn row ->
-          name = String.replace_prefix(row.citation, slug <> ":", "")
-          {name, stable(name, row.lineage)}
-        end)
+  def connect(id, slug, rows, seeds),
+    do: connect_read(slug, rows, seeds, edges(id, edge_starts(slug, rows, seeds)))
 
-      starts = for name <- seeds, do: Map.fetch!(keys, name)
-      edges = Scope.resident(id, fn -> RetrievalStore.record_edges(starts) end)
-      links = Enum.group_by(edges, & &1.destination)
+  @doc """
+  The stable names learned connections start from (kumbukumbu#236):
+  each of `seeds`, a record `rows` holds, by its lineage where it has one.
+  """
+  def edge_starts(slug, rows, seeds) do
+    keys =
+      Map.new(rows, fn row ->
+        name = String.replace_prefix(row.citation, slug <> ":", "")
+        {name, stable(name, row.lineage)}
+      end)
+
+    for name <- seeds, do: Map.fetch!(keys, name)
+  end
+
+  @doc """
+  Her learned connections out of `starts`, in one read, after the
+  established cutover; none before it or from no start. A turn reads
+  them once for every paragraph's starts (kumbukumbu/retrieval#5).
+  """
+  def edges(id, starts) do
+    if RetrievalStore.edge_tables_refold_swapped?() and starts != [],
+      do: Scope.resident(id, fn -> RetrievalStore.record_edges(starts) end),
+      else: []
+  end
+
+  @doc """
+  `connect/4` over connections already read: only those out of this
+  selection's own starts link its rows.
+  """
+  def connect_read(slug, rows, seeds, edges) do
+    if RetrievalStore.edge_tables_refold_swapped?() and seeds != [] do
+      starts = MapSet.new(edge_starts(slug, rows, seeds))
+
+      links =
+        edges
+        |> Enum.filter(&MapSet.member?(starts, &1.source))
+        |> Enum.group_by(& &1.destination)
 
       Enum.map(rows, &linked(&1, slug, links))
     else

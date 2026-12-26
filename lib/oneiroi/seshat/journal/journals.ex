@@ -132,6 +132,18 @@ defmodule Oneiroi.Seshat.Journal.Journals do
   def entries_since(resident_id, %DateTime{} = since),
     do: Scope.resident(resident_id, fn -> Tables.journal_entries_since(since) end)
 
+  @doc "Her journal rows at the `{day, number}` pairs, in one statement."
+  def entries_at(_resident_id, []), do: []
+
+  def entries_at(resident_id, pairs),
+    do: Scope.resident(resident_id, fn -> Tables.journal_entries_at(resident_id, pairs) end)
+
+  @doc "Her scene rows at the `{day, number}` pairs, in one statement."
+  def scenes_at(_resident_id, []), do: []
+
+  def scenes_at(resident_id, pairs),
+    do: Scope.resident(resident_id, fn -> Tables.scenes_at(resident_id, pairs) end)
+
   @doc "Marks a todo done; renders the day's file."
   def done(resident_id, day, number, %Actor{} = actor) do
     with {:ok, _} <-

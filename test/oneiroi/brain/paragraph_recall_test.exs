@@ -331,7 +331,7 @@ defmodule Oneiroi.Brain.ParagraphRecallTest do
       ctx = %{id: c.id, room: nil, audience: nil}
       key = Recall.batch_key(ctx, "beta")
       assert key == Recall.batch_key(ctx, "beta")
-      refute key == Recall.batch_key(ctx, "beta", 2)
+      refute key == Recall.batch_key(ctx, "beta", 1)
       refute key == Recall.batch_key(ctx, "gamma")
       refute key == Recall.batch_key(%{ctx | room: "recovery"}, "beta")
       refute key == Recall.batch_key(%{ctx | id: Ecto.UUID.generate()}, "beta")

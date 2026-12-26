@@ -69,6 +69,12 @@ defmodule Oneiroi.Eunomia.Judgements do
   def held_positions(resident_id),
     do: resident_id |> positions() |> Enum.filter(&is_nil(&1.replaced_by))
 
+  @doc "The positions still held among `numbers`, in one statement."
+  def held_positions(_resident_id, []), do: []
+
+  def held_positions(resident_id, numbers),
+    do: Scope.resident(resident_id, fn -> Store.positions_held(numbers) end)
+
   # ---- disputes ----
 
   @doc """
