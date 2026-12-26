@@ -129,7 +129,20 @@ defmodule Oneiroi.Seshat.Library do
       Oneiroi.Seshat.Library.Projectors.Versions,
       Oneiroi.Seshat.Library.Projectors.Pieces,
       Oneiroi.Seshat.Library.Projectors.Kinds,
-      Oneiroi.Seshat.Library.Projectors.Theme
+      Oneiroi.Seshat.Library.Projectors.Theme,
+      # Her noun history's rows (seshat/library#2): eventual, from the log's
+      # current end; a book before it comes by its import.
+      Oneiroi.Seshat.Library.Projectors.NounHistory
+    ]
+
+  @doc false
+  # The system's `oban_queues` registry (apsu#93): her noun history's
+  # imports (seshat/library#2), one at a time; the sweep queues each resident
+  # with none, off the boot path.
+  def oban_queues,
+    do: [
+      {:seshat_nouns,
+       concurrency: 1, cron: [{"*/10 * * * *", Oneiroi.Seshat.Library.NounHistoryImportWorker}]}
     ]
 
   @doc false
@@ -350,6 +363,22 @@ defmodule Oneiroi.Seshat.Library do
 
   @doc "Delegates to `Library.NounBook.read/3`."
   defexport(noun_book_read(id, reader, room), do: NounBook.read(id, reader, room))
+
+  @doc "Delegates to `Library.NounBook.read_named/5`: `read/3` over the entries `names` name and what they depend on (seshat/library#2)."
+  defexport(noun_book_read_named(id, reader, room, names, backlinks),
+    do: NounBook.read_named(id, reader, room, names, backlinks)
+  )
+
+  @doc "Delegates to `Library.NounBook.reach/4`: her history as a turn's recall reaches it, from her holds (seshat/library#2)."
+  defexport(noun_book_reach(id, admission, scope, files),
+    do: NounBook.reach(id, admission, scope, files)
+  )
+
+  @doc "Delegates to `Library.NounBook.grow/2`: the reach with the entries `names` name (seshat/library#2)."
+  defexport(noun_book_grow(reach, names), do: NounBook.grow(reach, names))
+
+  @doc "Delegates to `Library.NounBook.docs/1`: the reach's docs and each hold's alternative (seshat/library#2)."
+  defexport(noun_book_docs(reach), do: NounBook.docs(reach))
 
   @doc "Delegates to `Library.NounBook.row/4`."
   defexport(noun_book_row(op, noun, actor, fields), do: NounBook.row(op, noun, actor, fields))

@@ -390,9 +390,14 @@ defmodule Oneiroi.Seshat.Household do
   @doc "House targets' metadata from the turn's one load, as `Units.metadata/2` gives it."
   defexport(retrieval_metadata(map, targets), do: Retrieval.metadata(map, targets))
 
-  @doc "The nearest passages to `vector` of the units the turn admitted (`admitted`, their citations), as recall hits: the vectors already there, read by the stamps of the turn's one load."
-  defexport(retrieval_nearest(house, vector, admitted, limit),
-    do: Retrieval.nearest(house, vector, admitted, limit)
+  @doc "The nearest passages to `vector` of the units her recall reaches past `excluded` (citations), as recall hits: the vectors already there, read by the stamps the unit rows hold (seshat/household#5)."
+  defexport(retrieval_nearest(house, vector, excluded, limit),
+    do: Retrieval.nearest(house, vector, excluded, limit)
+  )
+
+  @doc "The units her recall reaches that `targets` name, past `excluded`, as candidates with their words (seshat/household#5)."
+  defexport(retrieval_named(house, targets, excluded),
+    do: Retrieval.named(house, targets, excluded)
   )
 
   @doc "The turn's load, kept while the house's head has not moved; read again once if it has. A member who can no longer read the house keeps no lookup, so every house target answers unlabelled and is dropped."

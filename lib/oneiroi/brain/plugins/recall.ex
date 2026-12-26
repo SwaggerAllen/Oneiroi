@@ -25,11 +25,12 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   # only where some evidence names them; noun parts are the rest, read
   # from the noun book.
   @chunked ~w(journal scenes position letter)
-  # The kinds a turn holds already or reads apart: her house's units
-  # whole, her transcript turns per paragraph, noun parts from the noun
-  # book. Her bookmarks are read like the records, where evidence names
-  # them.
-  @apart ~w(house/ transcript/ noun/ observation/ alias/)
+  # The kind a turn reads apart: her transcript turns per paragraph. Her
+  # bookmarks, her house's units and her noun parts are read like the
+  # records, where evidence names them.
+  @apart ~w(transcript/)
+  # A noun part's citation, as its entry is named.
+  @noun_parts ~w(noun/ observation/ alias/)
   # Past every day: the embedding pass takes today's rows too.
   @far "9999-12-31"
 
@@ -369,7 +370,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
       index = fallback.()
       put_in(index.retrieval_run[:paragraphs], record_paragraphs(index, entries))
     else
-      entries = evidenced(ctx, entries, known)
+      {ctx, entries} = evidenced(ctx, entries, known)
       rank_queries(ctx, entries, Enum.reject(entries, &Map.has_key?(&1.read, :degraded)), mode)
     end
   end
@@ -469,7 +470,9 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     ctx = snapshot(turn, slug, carried, repository_reads(turn, slug))
     base = Map.merge(base, %{house_status: ctx.house_status, house_turn: ctx.house})
     {read, known} = reads_with(ctx, text, &chunks(ctx, nil, &1), nil, ctx.known)
-    [%{prepared: prepared}] = evidenced(ctx, [%{words: text, base: base, read: read}], known)
+
+    {ctx, [%{prepared: prepared}]} =
+      evidenced(ctx, [%{words: text, base: base, read: read}], known)
 
     select = fn docs ->
       {words, rows} = prepared.(docs)
@@ -519,7 +522,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     # them (apsu#79).
     files = Seshat.repository_files(id)
 
-    %{house: house(turn, slug, audience), files: files, book: Seshat.noun_book_at(id, files)}
+    %{house: house(turn, slug, audience), files: files}
   end
 
   defp snapshot(turn, slug, carried, held) do
@@ -570,9 +573,9 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     # document waits for evidence to name it.
     sources = named_documents(reading, for(%{pair: {target, _, _}} <- units, do: target), [])
 
-    # Her house's units are held whole and admitted here, as no table
-    # holds them; the sources were read admitted, in their statement,
-    # and her bookmarks are read admitted where evidence names them.
+    # Her own promoted snapshots are admitted here with their sources,
+    # read admitted in their statement; every other unit, and her
+    # bookmarks, are read admitted where evidence names them.
     admitted =
       Kumbukumbu.common_recall_admit(
         id,
@@ -594,13 +597,26 @@ defmodule Oneiroi.Brain.Plugins.Recall do
         details: for(%{detail: d} = k <- kept, is_binary(d), into: %{}, do: {k.citation, d})
     }
 
-    {docs, alternatives} =
-      Seshat.noun_book_ambient(id, room, Seshat.annotation_room(turn), held.book)
+    # Her noun history as her holds name it (seshat/library#2); the parts some
+    # evidence names are read with what they depend on as the evidence
+    # comes in.
+    reach =
+      Seshat.noun_book_reach(id, reading.admission, Seshat.annotation_room(turn), held.files)
 
+    {docs, alternatives} = Seshat.noun_book_docs(reach)
     {shown, extra} = chunked(docs, alternatives, slug, carried)
+    shown = Map.new(shown, &{&1.ref, &1.digest})
+
+    # A snapshot represented by its source, or carried, is never read
+    # again, nor any the turn holds already (seshat#192).
+    held_units = for %{citation: c} <- units, do: c
+    held_rows = MapSet.new(rows, & &1.citation)
+
+    house_excluded =
+      Enum.uniq(for(c <- held_units, not MapSet.member?(held_rows, c), do: c) ++ carried)
 
     known =
-      Enum.reduce(kept, %{}, fn k, known ->
+      Enum.reduce(kept, Map.new(held_units, &{{:record, &1}, nil}), fn k, known ->
         known |> Map.put({:record, k.citation}, k) |> Map.put({:hash, k.citation}, k.revision)
       end)
 
@@ -619,15 +635,20 @@ defmodule Oneiroi.Brain.Plugins.Recall do
       rows: rows,
       house: house,
       house_status: house.status,
+      house_excluded: house_excluded,
       docs: docs,
       alternatives: alternatives,
-      shown: Map.new(shown, &{&1.ref, &1.digest}),
+      shown: shown,
       extra_records: extra,
       origins: origins,
       audience: audience,
       recent: recent,
       corrections: Seshat.transcript_corrections(turn) |> Enum.group_by(&{&1.key, &1.ref}),
-      known: known
+      known:
+        known
+        |> Map.put(:nouns, reach)
+        |> Map.put(:noun_docs, {docs, alternatives})
+        |> Map.put(:noun_shown, shown)
     })
   end
 
@@ -709,7 +730,10 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   # transcript turns and the noun parts, with its hits and the learned
   # connections the turn read for every paragraph at once.
   defp query(ctx, records, %{words: words, routes: routes, hits: hits, turns: turns}, base, edges) do
-    scored = Enum.map(ctx.rows ++ records ++ turns, &bookmark_score(&1, base))
+    # Her units first, in unit order, as her house lists them.
+    {units, records} = Enum.split_with(records, &String.starts_with?(&1.citation, "house/"))
+    units = Enum.sort_by(ctx.rows ++ units, &unit_order/1)
+    scored = Enum.map(units ++ records ++ turns, &bookmark_score(&1, base))
 
     # Reuse the paragraph hits and scores when checking what each hold suppressed.
     fn docs ->
@@ -727,6 +751,14 @@ defmodule Oneiroi.Brain.Plugins.Recall do
       {Seshat.citation_strip(words), connect(rows, ctx.slug, routes, base, edges)}
     end
   end
+
+  # A unit's name in its citation, `house/<slug>:<unit>@<revision>`.
+  defp unit_order(%{citation: "house/" <> rest}) do
+    [_slug, unit] = String.split(rest, ":", parts: 2)
+    unit |> String.split("@") |> Enum.drop(-1) |> Enum.join("@")
+  end
+
+  defp unit_order(row), do: row.citation
 
   defp bookmark_score(%{citation: "bookmark/" <> n} = row, base) do
     number = String.to_integer(n)
@@ -778,7 +810,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   # the paragraph has as many as it considers.
   defp record_hits(ctx, vector, limit, known) do
     paged(limit, known, &Kumbukumbu.record_chunks_page(ctx.id, vector, &1, &2), fn page, known ->
-      targets = for %{target: t} <- page, kind(t) in @chunked, do: t
+      targets = for %{target: t} <- page, kind(t) in @chunked or noun_part?(t), do: t
       known = load(ctx, targets, known)
       counted = for hit <- page, current?(ctx, known, hit), do: hit
 
@@ -790,8 +822,33 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   defp current?(ctx, known, %{target: target, digest: digest}) do
     case known[{:record, target}] do
       %{words: words} when is_binary(words) -> Kumbukumbu.record_chunks_digest(words) == digest
-      _ -> Map.get(ctx.shown, target) == digest
+      _ -> Map.get(Map.get(known, :noun_shown, ctx.shown), target) == digest
     end
+  end
+
+  defp noun_part?(citation), do: String.starts_with?(citation, @noun_parts)
+
+  # The noun parts `names` name read with what they depend on
+  # (seshat/library#2), and the docs, alternatives and shown digests over every
+  # entry read so far.
+  defp noun_load(_ctx, [], known), do: known
+
+  defp noun_load(ctx, names, known) do
+    reach = Seshat.noun_book_grow(known.nouns, names)
+    {docs, alternatives} = Seshat.noun_book_docs(reach)
+    {shown, _extra} = chunked(docs, alternatives, ctx.slug, ctx.carried)
+
+    known
+    |> Map.put(:nouns, reach)
+    |> Map.put(:noun_docs, {docs, alternatives})
+    |> Map.put(:noun_shown, Map.new(shown, &{&1.ref, &1.digest}))
+  end
+
+  # The context with the noun docs and alternatives over every entry the
+  # turn has read.
+  defp with_nouns(ctx, known) do
+    {docs, alternatives} = known.noun_docs
+    %{ctx | docs: docs, alternatives: alternatives}
   end
 
   # A paragraph's nearest document chunks, the same way: each page's
@@ -949,13 +1006,8 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   # reads with her own (kumbukumbu#251): the vectors already there.
   defp house_hits(%{house: %{house: nil}}, _vector, _limit), do: []
 
-  defp house_hits(ctx, vector, limit) do
-    admitted = for %{citation: "house/" <> _ = c} <- ctx.rows, into: MapSet.new(), do: c
-
-    if MapSet.size(admitted) == 0,
-      do: [],
-      else: Seshat.house_nearest(ctx.house, vector, admitted, limit)
-  end
+  defp house_hits(ctx, vector, limit),
+    do: Seshat.house_nearest(ctx.house, vector, ctx.house_excluded, limit)
 
   # Her private source and its house snapshot are one candidate: the
   # receiving context keeps the copy it may see (seshat#192).
@@ -1007,6 +1059,12 @@ defmodule Oneiroi.Brain.Plugins.Recall do
 
     [%{origin: "authored", target: source.citation, path: []} | people]
   end
+
+  # The named units of her house her recall reaches, read from their
+  # rows (seshat/household#5); none represented by its source, none
+  # carried.
+  defp house_units(_ctx, []), do: []
+  defp house_units(ctx, names), do: Seshat.house_named(ctx.house, names, ctx.house_excluded)
 
   # The named bookmarks, read admitted in one statement
   # (kumbukumbu/retrieval#5): none pinned, none private, none carried and
@@ -1128,8 +1186,15 @@ defmodule Oneiroi.Brain.Plugins.Recall do
       known
     else
       {marks, wanted_rest} = Enum.split_with(wanted, &String.starts_with?(&1, "bookmark/"))
+      {houses, wanted_rest} = Enum.split_with(wanted_rest, &String.starts_with?(&1, "house/"))
+      {parts, wanted_rest} = Enum.split_with(wanted_rest, &noun_part?/1)
+      known = noun_load(ctx, parts, known)
       {records, documents} = Enum.split_with(wanted_rest, &(kind(&1) in @chunked))
-      rows = RecallRecords.admitted(ctx, Enum.group_by(records, &kind/1)) ++ bookmarks(ctx, marks)
+
+      rows =
+        RecallRecords.admitted(ctx, Enum.group_by(records, &kind/1)) ++
+          bookmarks(ctx, marks) ++ house_units(ctx, houses)
+
       known = Enum.reduce(rows ++ named_documents(ctx, documents, []), known, &remember/2)
       Enum.reduce(wanted, known, &Map.put_new(&2, {:record, &1}, nil))
     end
@@ -1180,10 +1245,8 @@ defmodule Oneiroi.Brain.Plugins.Recall do
       end) ++ Enum.map(ctx.origins, & &1.target)
 
     known = words(ctx, load(ctx, named, known))
-
-    parts =
-      Enum.flat_map([ctx.docs | Enum.map(ctx.alternatives, &elem(&1, 1))], &nouns(&1, ctx.slug))
-
+    ctx = with_nouns(ctx, known)
+    parts = noun_parts(ctx)
     edges = Kumbukumbu.common_recall_edges(ctx.id, starts(ctx, live, loaded(known) ++ parts))
 
     {lineages, destinations} =
@@ -1200,20 +1263,33 @@ defmodule Oneiroi.Brain.Plugins.Recall do
       |> Enum.reduce(load(ctx, destinations, known), &remember/2)
       |> then(&words(ctx, &1))
 
-    cited = Enum.flat_map(loaded(known) ++ parts ++ ctx.rows, &authored_names(&1, ctx.slug))
-    records = loaded(words(ctx, load(ctx, cited, known)))
+    ctx = with_nouns(ctx, known)
+
+    cited =
+      Enum.flat_map(loaded(known) ++ noun_parts(ctx) ++ ctx.rows, &authored_names(&1, ctx.slug))
+
+    read = words(ctx, load(ctx, cited, known))
+    records = loaded(read)
+    ctx = with_nouns(ctx, read)
     hits = current_hits(known)
 
-    for e <- entries do
-      if Map.has_key?(e.read, :degraded) do
-        e
-      else
-        read = Map.update!(e.read, :hits, &Enum.filter(&1, hits))
-        prepared = query(ctx, records, read, e.base, edges)
-        Map.merge(e, %{prepared: prepared, list: prepared.(ctx.docs)})
+    entries =
+      for e <- entries do
+        if Map.has_key?(e.read, :degraded) do
+          e
+        else
+          read = Map.update!(e.read, :hits, &Enum.filter(&1, hits))
+          prepared = query(ctx, records, read, e.base, edges)
+          Map.merge(e, %{prepared: prepared, list: prepared.(ctx.docs)})
+        end
       end
-    end
+
+    {ctx, entries}
   end
+
+  # Every noun part the docs and the holds' alternatives show.
+  defp noun_parts(ctx),
+    do: Enum.flat_map([ctx.docs | Enum.map(ctx.alternatives, &elem(&1, 1))], &nouns(&1, ctx.slug))
 
   # The bookmarks a paragraph's ranked index scored, reached or drew: the
   # ones its evidence names.

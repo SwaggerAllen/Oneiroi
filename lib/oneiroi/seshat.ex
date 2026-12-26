@@ -1916,19 +1916,26 @@ defmodule Oneiroi.Seshat do
   )
 
   @doc """
-  The house's part of one turn, its units loaded once (seshat/household#4): the
-  admitted candidates, the meaning status, and what the turn's passage
-  reads, citations and recheck reuse.
+  The house's part of one turn (seshat/household#4, seshat/household#5):
+  her own promoted snapshots as candidates, the meaning status, and the
+  house its passage reads, citations and recheck read from.
   """
   defexport(house_turn(id, slug, audience), do: Household.retrieval_turn(id, slug, audience))
-  @doc "A paragraph vector's nearest admitted house passages, as recall hits."
-  defexport(house_nearest(house, vector, admitted, limit),
-    do: Household.retrieval_nearest(house, vector, admitted, limit)
+
+  @doc "A paragraph vector's nearest house passages of the units her recall reaches past `excluded`, as recall hits."
+  defexport(house_nearest(house, vector, excluded, limit),
+    do: Household.retrieval_nearest(house, vector, excluded, limit)
   )
 
-  @doc "House targets' metadata from the turn's one load."
+  @doc "The house units `targets` name that her recall reaches past `excluded`, read from their rows (seshat/household#5)."
+  defexport(house_named(house, targets, excluded),
+    do: Household.retrieval_named(house, targets, excluded)
+  )
+
+  @doc "House targets' metadata, read from the rows they name."
   defexport(house_metadata(house, targets), do: Household.retrieval_metadata(house, targets))
-  @doc "The turn's house load, read again only if the house has moved since."
+
+  @doc "The turn's house, its head moved on if the house has; nothing once she can no longer read it."
   defexport(house_recheck(house), do: Household.retrieval_recheck(house))
 
   @doc "Canonical units under the member's current access."
@@ -2017,6 +2024,17 @@ defmodule Oneiroi.Seshat do
   defexport(noun_book_ambient(id, room, scope, book),
     do: Library.noun_book_ambient(id, room, scope, book)
   )
+
+  @doc "Her noun history as a turn's recall reaches it from her holds, read from its rows and admitted by the room (seshat/library#2)."
+  defexport(noun_book_reach(id, admission, scope, files),
+    do: Library.noun_book_reach(id, admission, scope, files)
+  )
+
+  @doc "The reach with the entries `names` name and what they depend on (seshat/library#2)."
+  defexport(noun_book_grow(reach, names), do: Library.noun_book_grow(reach, names))
+
+  @doc "The reach's docs with her active holds, and each hold's alternative (seshat/library#2)."
+  defexport(noun_book_docs(reach), do: Library.noun_book_docs(reach))
 
   @doc "The history as `load/1` reads it, from the head `files` names (`{:ok, %{path => blob sha}}`): its parse held under her and the blob's sha (apsu#79), so an unchanged book is neither read nor parsed again. Inside `once/1` the book this process holds at that sha is used first, and a miss reads through the cache and is held. A head without the file, or one not read, is `load/1`'s."
   defexport(noun_book_at(id, arg2), do: Library.noun_book_load_at(id, arg2))

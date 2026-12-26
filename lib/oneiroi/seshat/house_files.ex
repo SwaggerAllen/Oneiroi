@@ -86,6 +86,15 @@ defmodule Oneiroi.Seshat.HouseFiles do
       ]
   end
 
+  def execute(%__MODULE__{}, %Commands.RefoldHouseUnits{} = c),
+    do: %Events.HouseUnitsRefolded{
+      actor: c.actor,
+      at: c.at,
+      id: c.id,
+      space_kind: c.space_kind,
+      space_id: c.space_id
+    }
+
   def execute(%__MODULE__{}, %Commands.RemoveHouseSpace{} = c),
     do: %Events.HouseSpaceRemoved{
       actor: c.actor,
@@ -146,6 +155,8 @@ defmodule Oneiroi.Seshat.HouseFiles do
         head: e.sha || s.head,
         imported: true
     }
+
+  def apply(%__MODULE__{} = s, %Events.HouseUnitsRefolded{} = e), do: %{s | id: e.id}
 
   def apply(%__MODULE__{} = s, %Events.HouseSpaceRemoved{} = e),
     do: %{s | id: e.id, removed: true}

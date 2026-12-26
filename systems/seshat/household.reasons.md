@@ -252,3 +252,9 @@ The meaning half reached only classified units, so a house with a mostly unclass
 
 ## #4
 The worker no longer asks a policy before embedding, because the embedding provider is no audience (kumbukumbu/domains#5); every current unit is embedded. A delivery reads labels and policy at delivery, so a relabel needs no revalidation of reads.
+
+Text until PR #470.
+
+## #5
+
+A turn loaded the house's units whole, every document's and thread's words with them, once for admission, its nearest reads' stamps and its recheck, so a turn's reads and its heap grew with the house however little of it the turn's evidence named. A unit nothing names scores nought in recall (kumbukumbu/retrieval#8), so reading it was wasted. Kept as rows beside the files they are built from, in the transaction that records the files, the units are read by name and their stamps admitted in the statement that reads the passages. Her own promoted snapshots are read before the evidence because which of a pair stands is decided before either is read; they are bounded by her own promotions. The recheck reads the units as they stand, not the turn's snapshot, so a label changed during the turn is the one delivered (kumbukumbu/retrieval#2).

@@ -418,6 +418,23 @@ defmodule Oneiroi.Seshat.Events do
     use Oneiroi.Event, version: 1, fields: [:id, :space_kind, :space_id, :seq, :sha, :files]
   end
 
+  defmodule NounHistoryWritten do
+    # Her noun history's entries from position `from` (seshat/library#2), as
+    # JSON text, as `nouns/history.json` holds them once `blob_sha` is its blob:
+    # `total` entries in all. A save's are the entries it appended; the
+    # one-time import's are the whole history in chunks, every chunk of
+    # it naming the same `total` and blob. `id` is hers.
+    use Oneiroi.Event, version: 1, fields: [:id, :from, :rows, :total, :blob_sha]
+  end
+
+  defmodule HouseUnitsRefolded do
+    # A space's units folded again from its read model's rows
+    # (seshat/household#5): once for every space modelled before the
+    # units were, and again after the model or the chunk bound their
+    # passages are keyed by changes.
+    use Oneiroi.Event, version: 1, fields: [:id, :space_kind, :space_id]
+  end
+
   defmodule HouseSpaceRemoved do
     # A removed succession workspace (sima-qian#77): its rows go, and its
     # repository is kept.

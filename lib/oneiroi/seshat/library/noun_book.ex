@@ -4,21 +4,31 @@ defmodule Oneiroi.Seshat.Library.NounBook do
   condition for the whole edit, including both sides of a split. The
   readable copies and the history advance in one repository commit.
   """
+  require Logger
+
   import Ecto.Query, only: [from: 2]
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Apsu.Jobs
   alias Oneiroi.ContentCache
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Annotations
+  alias Oneiroi.Seshat.Commands
   alias Oneiroi.Seshat.Library.NounView
   alias Oneiroi.Seshat.Library.PortraitImport
   alias Oneiroi.Seshat.Store.MemoryFiling
+  alias Oneiroi.Seshat.Store.NounEvent
+  alias Oneiroi.Seshat.Store.NounHead
   alias Oneiroi.SimaQian
 
   @path "nouns/history.json"
   @once {__MODULE__, :once}
+
+  # The router and the worker by name: they reach back into this module.
+  @router :"Elixir.Oneiroi.Seshat.Library.NounHistoryRouter"
+  @worker :"Elixir.Oneiroi.Seshat.Library.NounHistoryImportWorker"
 
   @doc """
   Runs `fun` with each resident's book read at most once in this process
@@ -124,12 +134,74 @@ defmodule Oneiroi.Seshat.Library.NounBook do
 
     forget(id)
 
-    SimaQian.repo_write(
-      {:resident, id},
-      [log | copies],
-      "Noun history: #{hd(changes)["op"]}",
-      SimaQian.repo_author(actor)
-    )
+    with {:ok, _} = written <-
+           SimaQian.repo_write(
+             {:resident, id},
+             [log | copies],
+             "Noun history: #{hd(changes)["op"]}",
+             SimaQian.repo_author(actor)
+           ) do
+      # The history's rows follow the repository (seshat/library#2): a record
+      # that does not land is mended by the next import, which a turn
+      # queues when the blob it reads is not the rows'.
+      record(id, length(rows), changes, length(all), blob(text), actor)
+      written
+    end
+  end
+
+  # The blob sha git gives `text`: what the tree names the history by.
+  defp blob(text),
+    do: :crypto.hash(:sha, "blob #{byte_size(text)}\0" <> text) |> Base.encode16(case: :lower)
+
+  # The history's rows go as their JSON text (`Events.NounHistoryWritten`).
+  defp record(id, from, rows, total, blob_sha, actor) do
+    %Commands.RecordNounHistory{
+      actor: actor,
+      at: Clock.now(),
+      id: id,
+      from: from,
+      rows: Jason.encode!(rows),
+      total: total,
+      blob_sha: blob_sha
+    }
+    |> @router.dispatch_sited()
+    |> case do
+      {:ok, _events} ->
+        :ok
+
+      {:error, e} = error ->
+        Logger.warning(
+          "seshat: a noun history save's rows were not recorded (Oneiroi.Seshat.Library.NounBook.record/6); the next import mends them (seshat/library#2)",
+          [resident_id: id] ++ Oneiroi.Error.metadata(e)
+        )
+
+        error
+    end
+  end
+
+  # How many entries one import event carries: the history goes in
+  # chunks, so no event is the book's size. A bound, not measured.
+  @chunk 200
+
+  @doc """
+  Her noun history recorded whole as rows (seshat/library#2), from the
+  repository as it is now: the one-time import of a book written before
+  the rows were, and the mend of rows that no longer match the
+  repository's blob. Chunked, each chunk naming the history's total and
+  blob, so the rows past a shorter history go.
+  """
+  def import_history(id, actor \\ Oneiroi.Actor.platform()) do
+    {rows, sha} = fetch(id)
+    chunks = if rows == [], do: [[]], else: Enum.chunk_every(rows, @chunk)
+
+    chunks
+    |> Enum.with_index()
+    |> Enum.reduce_while(:ok, fn {chunk, i}, :ok ->
+      case record(id, i * @chunk, chunk, length(rows), sha, actor) do
+        :ok -> {:cont, :ok}
+        error -> {:halt, error}
+      end
+    end)
   end
 
   defp forget(id) do
@@ -201,6 +273,252 @@ defmodule Oneiroi.Seshat.Library.NounBook do
 
     project = fn holds -> NounView.project(events, reachable, Enum.map(holds, & &1.subject)) end
     {project.(active), for(f <- active, do: {f, project.(List.delete(active, f))})}
+  end
+
+  # ---- the entries some evidence names (seshat/library#2) ----
+
+  @doc """
+  Her noun history as a turn's recall reaches it (seshat/library#2): the
+  entries her active holds name, with what they depend on, read from the
+  history's rows and admitted in the statement that reads them by
+  `admission`'s room, the turn's carried citations aside, as `ambient/4`
+  admits the book whole. `grow/2` adds the entries some evidence names,
+  and `docs/1` projects what is held, as `ambient/4` does. `files`,
+  the tree the turn read, says whether the rows are the repository's
+  history: when its blob is not theirs, an import is queued to mend
+  them, and the turn reads the rows as they are.
+  """
+  def reach(id, admission, scope, files) do
+    head = head(id)
+    mend(id, head, files)
+    empty = is_nil(head) or head.total == 0
+
+    active =
+      if empty, do: [], else: Enum.filter(filings(id, scope), &(&1.effect["state"] == "active"))
+
+    reach = %{
+      id: id,
+      room: room(admission),
+      empty: empty,
+      active: active,
+      rows: %{},
+      asked: MapSet.new()
+    }
+
+    grow(reach, Enum.map(active, & &1.subject))
+  end
+
+  # Her history's head; a book never recorded as rows is imported first,
+  # once, as the sweep would (seshat/library#2), its portraits migrated if it
+  # has no history yet.
+  defp head(id) do
+    read = fn ->
+      Scope.resident(id, fn -> Repo.one(from(h in NounHead, where: h.resident_id == ^id)) end)
+    end
+
+    case read.() do
+      nil ->
+        _ = import_history(id)
+        read.()
+
+      head ->
+        head
+    end
+  end
+
+  defp room(nil), do: :all
+  defp room(%{room: %{person: person, domain: domain}}), do: {person, domain}
+  defp room(_common), do: {nil, nil}
+
+  defp mend(id, head, {:ok, %{@path => sha}}) when is_binary(sha) do
+    if is_nil(head) or head.blob_sha != sha, do: queue_import(id)
+  end
+
+  defp mend(_id, _head, _files), do: :ok
+
+  @doc "Queues an import for every resident whose history's rows were never recorded (seshat/library#2); a fork's copy too, as hers is read."
+  def queue_unimported do
+    done =
+      Scope.platform(fn ->
+        # oneiroi:allow tenant_predicate: the sweep reads every resident's head under the platform scope
+        Repo.all(from(h in NounHead, select: h.resident_id))
+      end)
+      |> MapSet.new()
+
+    for r <- AgathosDaimon.residents(), not MapSet.member?(done, r.id), do: queue_import(r.id)
+    :ok
+  end
+
+  @doc "Queues her history's import (`import_history/2`), one job while one waits."
+  def queue_import(id) do
+    Jobs.enqueue(@worker, %{"resident_id" => id},
+      unique: [
+        period: :infinity,
+        keys: [:resident_id],
+        states: [:available, :scheduled, :retryable]
+      ]
+    )
+
+    :ok
+  end
+
+  @doc """
+  `reach` with the entries `names` name (an entry's id, a noun's, or a
+  portrait's path) and every entry those depend on: their nouns' every
+  entry and the merges and splits joining them, their sources, what
+  they require and link, and the entries that narrow, supersede or
+  disagree with them, until nothing new is named.
+  """
+  def grow(%{empty: true} = reach, _names), do: reach
+
+  def grow(reach, names) do
+    asked = reach.asked
+    names = names |> Enum.uniq() |> Enum.reject(&MapSet.member?(asked, &1))
+    step(%{reach | asked: MapSet.union(asked, MapSet.new(names))}, names, [])
+  end
+
+  defp step(reach, [], []), do: reach
+
+  defp step(reach, ids, nouns) do
+    have = Map.keys(reach.rows)
+    portraits = for "portraits/" <> _ = p <- ids, ref <- [p, p <> ".md"], do: ref
+
+    query =
+      from(n in NounEvent,
+        where: n.resident_id == ^reach.id and n.position not in ^have,
+        where:
+          n.event_id in ^ids or n.part in ^ids or n.supersedes in ^ids or n.disagrees in ^ids or
+            n.noun in ^(ids ++ nouns) or n.other in ^(ids ++ nouns) or n.portrait in ^portraits
+      )
+
+    found = Scope.resident(reach.id, fn -> Repo.all(select(query, reach.room)) end)
+    rows = Map.merge(reach.rows, Map.new(found, &{&1.position, &1}))
+
+    asked = reach.asked
+    next = named_by(found, asked)
+
+    step(%{reach | rows: rows, asked: MapSet.union(asked, MapSet.new(next))}, next, [])
+  end
+
+  # What the entries found name that is not yet asked for.
+  defp named_by(found, asked) do
+    for n <- found,
+        name <- [n.event_id, n.noun, n.other, n.source | n.requires ++ n.links],
+        is_binary(name),
+        not MapSet.member?(asked, name),
+        uniq: true,
+        do: name
+  end
+
+  # Each entry with whether the room admits it, and its words only where
+  # it does; a narrowing entry refused keeps what the projection's
+  # reach reads of it. `:all` reads every entry whole.
+  defp select(query, :all),
+    do:
+      from(n in query,
+        select: %{
+          position: n.position,
+          event_id: n.event_id,
+          noun: n.noun,
+          other: n.other,
+          source: n.source,
+          requires: n.requires,
+          links: n.links,
+          admitted: true,
+          row: n.row
+        }
+      )
+
+  defp select(query, {person, domain}),
+    do:
+      from(n in query,
+        select: %{
+          position: n.position,
+          event_id: n.event_id,
+          noun: n.noun,
+          other: n.other,
+          source: n.source,
+          requires: n.requires,
+          links: n.links,
+          admitted: fragment("kumbukumbu_recall_in_reach(?, ?, ?)", n.labels, ^person, ^domain),
+          row:
+            fragment(
+              "CASE WHEN kumbukumbu_recall_in_reach(?, ?, ?) THEN ? ELSE jsonb_build_object('id', ?, 'op', ?, 'part', ?, 'noun', ?, 'labels', to_jsonb(?)) END",
+              n.labels,
+              ^person,
+              ^domain,
+              n.row,
+              n.event_id,
+              n.op,
+              n.part,
+              n.noun,
+              n.labels
+            )
+        }
+      )
+
+  @doc """
+  What `ambient/4` gives over the entries `reach` holds (seshat/library#2):
+  the docs with her active holds, and each hold's alternative without it.
+  """
+  def docs(%{empty: true}), do: {[], []}
+
+  def docs(reach) do
+    entries = reach.rows |> Enum.sort_by(&elem(&1, 0)) |> Enum.map(&elem(&1, 1))
+    events = Enum.map(entries, & &1.row)
+    allowed = for e <- entries, e.admitted, into: MapSet.new(), do: e.row["id"]
+    limits = for e <- events, e["op"] == "narrow", into: %{}, do: {e["part"], e["id"]}
+    protected = protected_sources(reach.id, events)
+
+    reachable = fn e ->
+      MapSet.member?(allowed, Map.get(limits, e["id"], e["id"])) and
+        not MapSet.member?(protected, e["id"])
+    end
+
+    active = reach.active
+    project = fn holds -> NounView.project(events, reachable, Enum.map(holds, & &1.subject)) end
+    {project.(active), for(f <- active, do: {f, project.(List.delete(active, f))})}
+  end
+
+  @doc """
+  `read/3` over the entries `names` name and what they depend on
+  (seshat/library#2), never the book whole; with `backlinks`, the entries
+  that link to any noun among them too, so each doc's backlinks are the
+  whole book's.
+  """
+  def read_named(id, reader, room, names, backlinks \\ false) do
+    head = head(id)
+    empty = is_nil(head) or head.total == 0
+
+    reach =
+      grow(%{id: id, room: :all, empty: empty, active: [], rows: %{}, asked: MapSet.new()}, names)
+
+    reach = if backlinks, do: linking(reach), else: reach
+    events = reach.rows |> Enum.sort_by(&elem(&1, 0)) |> Enum.map(&elem(&1, 1).row)
+    filings = if reader == :resident and events != [], do: filings(id, room), else: []
+    holds = for f <- filings, f.effect["state"] == "active", do: f.subject
+    visible = predicate(id, reader, events)
+    rows = Enum.reject(events, &(&1["op"] == "report")) ++ reports(filings, events)
+    {NounView.project(rows, visible, holds), filings}
+  end
+
+  # The entries linking to a noun `reach` holds, with what they depend on.
+  defp linking(reach) do
+    nouns = for {_, e} <- reach.rows, n <- [e.noun, e.other], is_binary(n), uniq: true, do: n
+    have = Map.keys(reach.rows)
+
+    linked =
+      Scope.resident(reach.id, fn ->
+        Repo.all(
+          from(n in NounEvent,
+            where: n.resident_id == ^reach.id and n.position not in ^have,
+            where: fragment("? && ?", n.links, ^nouns),
+            select: n.event_id
+          )
+        )
+      end)
+
+    grow(reach, Enum.filter(linked, &is_binary/1))
   end
 
   @doc """
