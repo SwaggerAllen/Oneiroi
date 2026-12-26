@@ -7,6 +7,7 @@ defmodule Oneiroi.SimaQian.Gitea.Fake do
   """
   @behaviour Oneiroi.SimaQian.Gitea
 
+  alias Oneiroi.SimaQian.Error
   alias Oneiroi.SimaQian.Git
 
   @key {__MODULE__, :state}
@@ -24,7 +25,12 @@ defmodule Oneiroi.SimaQian.Gitea.Fake do
   def ensure_user(_inst, login, _email), do: put(:users, login)
 
   @impl true
-  def protect(_inst, org, repo), do: put(:protected, "#{org}/#{repo}")
+  # As Gitea answers it: a repository not made yet is absent.
+  def protect(_inst, org, repo) do
+    if "#{org}/#{repo}" in Map.get(state(), :repos, []),
+      do: put(:protected, "#{org}/#{repo}"),
+      else: {:error, Error.new(:sima_qian_repos_absent, :sima_qian_gitea_fake_protect_absent)}
+  end
 
   @impl true
   # Gitea's fork: the parent's bare repository cloned whole.
