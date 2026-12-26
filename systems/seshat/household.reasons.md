@@ -221,11 +221,13 @@ Recall needs units small enough to rank and cite, and stable enough that a rebui
 
 ## seshat#190
 The house cannot apply its policy to words it has not classified, and a guess would turn folder names or same-named dyad domains into grants nobody made. Inheritance only adds restrictions so a reply written in a looser turn cannot launder a restricted thread. Until the contract says who corrects and resolves, the safe interim is that authors label their own words, anyone can restrict at once, and loosening waits.
+Text until PR #461.
 
 ## seshat#191
 Her own library and transcripts are searched by phrase and by meaning, so the house is searched the same way. Exact phrases still matter, so the phrase half stays and keeps working when the provider is down; an outage that read as an empty result would tell her nothing exists.
 
 A witness has no ledger of their own, and a house search spends on embeddings like any other search, so it is billed to a resident they witness there: that is the dyad the witness already pays through. A witness with no resident in the house has no one there to bill, so the search is refused rather than charged to a stranger's ledger.
+Text until PR #461.
 
 ## seshat#192
 The same words reached through her source and through the house copy are one memory, so they rank once. Which copy stands depends on who will see the result: her private source must never be what a household turn receives, and the house copy must never authorize newer private words.
@@ -236,7 +238,17 @@ Text until PR #379.
 
 ## seshat#199
 A derived index that could not be rebuilt from the canonical records would become a second source of truth. Determinism makes rebuilds checkable, revalidation keeps caches from outliving the access they were built under, and reporting counts by label state makes the real reach of ambient recall at ship visible rather than promised. Embedding inside the turn made the first turn after a bulk classification embed the whole house while every housemate's turn waited on one lock, and in an outage every turn tried every missing unit again; her own records are embedded off the turn for the same reasons (kumbukumbu#246), so the house's are too, and a turn that cannot yet search a unit by meaning says so instead of answering as if it had. Reading every post and file to rebuild every unit cost in proportion to the house's whole history, and a turn did it several times over, once inside a transaction; one load reused, with a head read to catch a change before the turn returns, costs one load and keeps revalidation. The worker's pass is held to the same shape: reloading the house before every embedding batch made a large pass read the whole house once a call. A held resident cannot read the house, so naming the first resident as payer whatever her state stopped the whole house's indexing, silently, until her hold ended; the first who can read it pays. Reading the house through the payer's own dyad as well let a domain that keeps her out, by her dyad's id or by allowing only a housemate's, go unindexed for everyone: her housemate's turns said degraded for good, each queued a pass that did nothing, and a pass with nothing waiting deleted vectors already written for units the payer could not read. A unit with no words has nothing to embed, and counted as waiting it would have kept the house degraded for good.
+Text until PR #461.
 
 ## seshat#194
 
 A session that writes directly, with no review before it, owes a record the reader can check after: what it was fired to do, what it changed, what it tried and was refused, and what it left. Rendering it from events into the task's own index document keeps it where the task is read and citable at a commit. Naming targets rather than copying their words keeps the record small and leaves each write's words where they already live, under the policy they already have. A letter is named the same way, by its citation and its recipient, since its words live in the letter under the letter policy, and is listed even when its number could not be read, since it was sent; saying held for a held letter keeps the receipt true until the batch delivers it. A run's memory feedback and journal rows are hers, as they are in any work run, so the house's record of the session does not carry them.
+
+## #2
+Classification still says what may leave the house, and still comes only by an attributed act. Keeping unclassified units out of recall and the processor withheld most of a house from its own members; they are now present inside the house and unable to leave it (kumbukumbu/retrieval#2).
+
+## #3
+The meaning half reached only classified units, so a house with a mostly unclassified history was searchable by meaning in name only. The embedding provider is no audience (kumbukumbu/domains#5).
+
+## #4
+The worker no longer asks a policy before embedding, because the embedding provider is no audience (kumbukumbu/domains#5); every current unit is embedded. A delivery reads labels and policy at delivery, so a relabel needs no revalidation of reads.

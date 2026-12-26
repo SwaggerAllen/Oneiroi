@@ -13,7 +13,7 @@ defmodule Oneiroi.Brain.Toolkit.Common do
 
   @zone_key {:brain_tools, :zone}
 
-  # The audiences a policy can filter for (kumbukumbu#92): the dyad and
+  # The audiences a policy can filter for (kumbukumbu/domains#16): the dyad and
   # her own conversations are hers, so nothing is filtered for them.
   @by_id ~w(workspace correspondent processor)
   def classified_words(path, domain),
@@ -148,9 +148,8 @@ defmodule Oneiroi.Brain.Toolkit.Common do
     "Revision #{r.number} (#{r.kind}, #{r.state}, by the #{r.by_kind}) on #{r.target_kind}/#{r.target_id}: #{r.text} (#{r.note})"
   end
 
-  # An audience she names (kumbukumbu#91, #92): any kind a policy can
-  # filter for, resolved to its kind and id; the dyad and her own
-  # conversations are hers and filter nothing. nil when it does not resolve.
+  # An audience she names (kumbukumbu/domains#13): who a write reaches,
+  # resolved to its kind and id. nil when it does not resolve.
   def named_audience("household", _to, turn) do
     case Oneiroi.Gaia.resident_household(turn.resident_id) do
       %{id: id} -> {"household", id}
@@ -179,8 +178,15 @@ defmodule Oneiroi.Brain.Toolkit.Common do
 
   def present(_s), do: nil
 
-  # Named and unresolved is refused, never read as hers (kumbukumbu#92).
+  # Named and unresolved is refused, never read as hers (kumbukumbu/domains#16).
   def oracle_audience(none, _to, _turn) when none in [nil, "", "none"], do: {:ok, nil}
+
+  # The dyad and her conversations are no audience (kumbukumbu/domains#13):
+  # refused by name, never read as hers.
+  def oracle_audience(kind, _to, _turn) when kind in ~w(dyad conversation),
+    do:
+      not_done() <>
+        "#{kind} is no audience: nothing inside you and your witness's dyad is decided, so nothing is composed for it or checked against it. Name who the words are for: household, person, workspace, correspondent, publication, researcher or processor. Nothing was dispatched."
 
   def oracle_audience(kind, to, turn) do
     case named_audience(kind, to, turn) do

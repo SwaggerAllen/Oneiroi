@@ -22,6 +22,7 @@ defmodule Oneiroi.Seshat.Household.Threads do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace
   alias Oneiroi.SimaQian
 
@@ -34,7 +35,7 @@ defmodule Oneiroi.Seshat.Household.Threads do
          {:ok, view} <- view(resident_id) do
       threads =
         view
-        |> Workspace.files_thread_ids()
+        |> Workspace.thread_ids()
         |> Enum.map(&summary(view, &1))
         |> Enum.sort_by(&(&1.last_reply_at || &1.posted_at || ""), :desc)
 
@@ -47,9 +48,9 @@ defmodule Oneiroi.Seshat.Household.Threads do
     with :ok <- party(actor, resident_id),
          {:ok, view} <- view(resident_id),
          thread when is_binary(thread) <-
-           Workspace.files_thread_path(name) || Workspace.files_no_thread(name),
-         {:ok, t} <- Workspace.files_load_thread(view, thread) do
-      doc = Workspace.files_posted_doc(view, t)
+           Words.thread_path(name) || Words.no_thread(name),
+         {:ok, t} <- Workspace.load_thread(view, thread) do
+      doc = Workspace.posted_document(view, t)
 
       read = %{
         path: thread,
@@ -57,12 +58,12 @@ defmodule Oneiroi.Seshat.Household.Threads do
         trunk: %{meta: t.trunk.meta, body: t.trunk.body},
         replies: Enum.map(t.replies, &%{meta: &1.meta, body: &1.body}),
         doc: doc && Map.take(doc, [:path, :commit, :present]),
-        text: Workspace.files_thread_text(thread, t, nil, doc)
+        text: Words.thread_text(thread, t, nil, doc)
       }
 
       # Its replies after a number (seshat#112), as the house's threads.
       case Keyword.get(opts, :since) do
-        {:reply, n} -> {:ok, Map.put(read, :new, Workspace.files_replies_after(t, doc, n))}
+        {:reply, n} -> {:ok, Map.put(read, :new, Words.replies_after(t, doc, n))}
         _none -> {:ok, read}
       end
     end
@@ -85,7 +86,7 @@ defmodule Oneiroi.Seshat.Household.Threads do
     attrs = Map.new(attrs, fn {k, v} -> {to_string(k), v} end)
 
     with :ok <- party(actor, resident_id) do
-      case Workspace.files_blank(attrs["doc"]) do
+      case Words.blank(attrs["doc"]) do
         nil -> post_thread(actor, resident_id, attrs)
         doc -> post_on_doc(actor, resident_id, doc, attrs)
       end
@@ -98,10 +99,10 @@ defmodule Oneiroi.Seshat.Household.Threads do
     text = to_string(attrs["content"] || "")
 
     with :ok <- party(actor, resident_id),
-         :ok <- Workspace.files_worded(text, false),
+         :ok <- Words.check_text(text, false),
          thread when is_binary(thread) <-
-           Workspace.files_thread_path(name) || Workspace.files_no_thread(name),
-         reply = {text, Workspace.files_integer(attrs["in_reply_to"]), attrs["written_in"]},
+           Words.thread_path(name) || Words.no_thread(name),
+         reply = {text, Words.positive_integer(attrs["in_reply_to"]), attrs["written_in"]},
          {:ok, written} <- locked(resident_id, &reply_in(&1, actor, thread, reply)) do
       poke(actor, resident_id, thread, written)
       {:ok, Map.put(written, :thread, thread)}
@@ -109,7 +110,7 @@ defmodule Oneiroi.Seshat.Household.Threads do
   end
 
   defp reply_in(view, actor, thread, {text, in_reply_to, ref}) do
-    with {:ok, t} <- Workspace.files_load_thread(view, thread),
+    with {:ok, t} <- Workspace.load_thread(view, thread),
          do: append(actor, view, {thread, t}, text, in_reply_to, ref)
   end
 
@@ -136,18 +137,18 @@ defmodule Oneiroi.Seshat.Household.Threads do
   # ---- writing ----
 
   defp post_thread(actor, resident_id, attrs) do
-    title = Workspace.files_one_line(attrs["title"])
+    title = Words.one_line(attrs["title"])
     text = to_string(attrs["content"] || "")
 
-    with :ok <- Workspace.files_titled(title),
-         :ok <- Workspace.files_worded(text, false) do
+    with :ok <- Words.check_title(title),
+         :ok <- Words.check_text(text, false) do
       locked(resident_id, fn view ->
         trunk(
           actor,
           view,
           title,
           text,
-          Workspace.files_optional("written_in", attrs["written_in"])
+          Words.optional_field("written_in", attrs["written_in"])
         )
       end)
       |> poked(actor, resident_id)
@@ -158,8 +159,8 @@ defmodule Oneiroi.Seshat.Household.Threads do
     text = to_string(attrs["content"] || "")
 
     with {:ok, path} <- document(resident_id, doc),
-         :ok <- Workspace.files_worded(text, true) do
-      title = Workspace.files_one_line(attrs["title"]) || "On #{path}"
+         :ok <- Words.check_text(text, true) do
+      title = Words.one_line(attrs["title"]) || "On #{path}"
 
       resident_id
       |> locked(&on_doc(&1, actor, path, {title, text, attrs["written_in"]}))
@@ -169,7 +170,7 @@ defmodule Oneiroi.Seshat.Household.Threads do
 
   defp on_doc(view, actor, path, {title, text, ref}) do
     cond do
-      not Workspace.files_has?(view, path) ->
+      not Workspace.has_file?(view, path) ->
         {:error, Error.new(:seshat_threads_no_document, :seshat_threads_doc_absent, path: path)}
 
       existing = thread_on(view, path) ->
@@ -181,11 +182,11 @@ defmodule Oneiroi.Seshat.Household.Threads do
   end
 
   defp open_on_doc(view, actor, path, {title, text, ref}) do
-    with :ok <- Workspace.files_titled(title) do
+    with :ok <- Words.check_title(title) do
       meta =
         [{"doc", path}] ++
-          Workspace.files_optional("doc_commit", Workspace.files_doc_commit(view, path)) ++
-          Workspace.files_optional("written_in", ref)
+          Words.optional_field("doc_commit", Workspace.draft_commit(view, path)) ++
+          Words.optional_field("written_in", ref)
 
       body = if String.trim(text) == "", do: "A thread on #{path}.", else: text
       trunk(actor, view, title, body, meta)
@@ -198,7 +199,7 @@ defmodule Oneiroi.Seshat.Household.Threads do
     if String.trim(text) == "" do
       {:ok, Map.merge(existing, %{existing: true})}
     else
-      {:ok, t} = Workspace.files_load_thread(view, existing.path)
+      {:ok, t} = Workspace.load_thread(view, existing.path)
 
       with {:ok, w} <- append(actor, view, {existing.path, t}, text, nil, ref),
            do: {:ok, Map.merge(existing, %{existing: true, reply: w.number})}
@@ -206,7 +207,7 @@ defmodule Oneiroi.Seshat.Household.Threads do
   end
 
   defp trunk(actor, view, title, text, doc_meta) do
-    thread = "threads/" <> Workspace.files_fresh_id(view, title)
+    thread = "threads/" <> Workspace.fresh_thread_id(view, title)
     by = SimaQian.repo_author(actor)
 
     meta =
@@ -215,27 +216,27 @@ defmodule Oneiroi.Seshat.Household.Threads do
         {"by", by.name},
         {"by_kind", Atom.to_string(actor.kind)},
         {"by_id", actor.id},
-        {"posted_at", Workspace.files_iso(Clock.now())}
+        {"posted_at", Words.iso(Clock.now())}
       ] ++ doc_meta
 
     changes = [
-      {:create, Path.join(thread, @trunk), Workspace.files_render(meta, text)} | descriptor(view)
+      {:create, Path.join(thread, @trunk), Words.render(meta, text)} | descriptor(view)
     ]
 
-    with {:ok, _} <- Workspace.files_commit(view, changes, "Thread: #{title}", by),
-         do: {:ok, %{path: thread, title: title, doc: Workspace.files_blank(meta_doc(doc_meta))}}
+    with {:ok, _} <- Workspace.commit(view, changes, "Thread: #{title}", by),
+         do: {:ok, %{path: thread, title: title, doc: Words.blank(meta_doc(doc_meta))}}
   end
 
   defp meta_doc(meta), do: Enum.find_value(meta, fn {k, v} -> if k == "doc", do: v end)
 
   defp append(actor, view, {thread, t}, text, in_reply_to, ref) do
-    number = Workspace.files_next_reply(view, thread)
+    number = Workspace.next_reply_number(view, thread)
     by = SimaQian.repo_author(actor)
 
     stamp =
       case t.trunk.meta["doc"] do
         nil -> []
-        path -> Workspace.files_optional("doc_commit", Workspace.files_doc_commit(view, path))
+        path -> Words.optional_field("doc_commit", Workspace.draft_commit(view, path))
       end
 
     meta =
@@ -243,18 +244,18 @@ defmodule Oneiroi.Seshat.Household.Threads do
         {"by", by.name},
         {"by_kind", Atom.to_string(actor.kind)},
         {"by_id", actor.id},
-        {"at", Workspace.files_iso(Clock.now())},
+        {"at", Words.iso(Clock.now())},
         {"reply", Integer.to_string(number)}
       ] ++
-        Workspace.files_optional("in_reply_to", in_reply_to && Integer.to_string(in_reply_to)) ++
-        Workspace.files_optional("written_in", ref) ++ stamp
+        Words.optional_field("in_reply_to", in_reply_to && Integer.to_string(in_reply_to)) ++
+        Words.optional_field("written_in", ref) ++ stamp
 
-    path = Workspace.files_reply_path(thread, number, by.name)
+    path = Words.reply_path(thread, number, by.name)
 
     with {:ok, _} <-
-           Workspace.files_commit(
+           Workspace.commit(
              view,
-             [{:create, path, Workspace.files_render(meta, text)}],
+             [{:create, path, Words.render(meta, text)}],
              "Reply ##{number} to #{t.trunk.meta["title"]}",
              by
            ),
@@ -324,12 +325,12 @@ defmodule Oneiroi.Seshat.Household.Threads do
   # The document's one thread (seshat#107): the oldest posted on it.
   def thread_on(view, path) do
     view
-    |> Workspace.files_thread_ids()
+    |> Workspace.thread_ids()
     |> Enum.sort()
     |> Enum.find_value(fn id ->
       thread = "threads/" <> id
 
-      case Workspace.files_load_thread(view, thread) do
+      case Workspace.load_thread(view, thread) do
         {:ok, %{trunk: %{meta: %{"doc" => ^path} = meta}} = t} ->
           %{path: thread, title: meta["title"], doc: path, replies: length(t.replies)}
 
@@ -341,7 +342,7 @@ defmodule Oneiroi.Seshat.Household.Threads do
 
   defp summary(view, id) do
     thread = "threads/" <> id
-    {:ok, t} = Workspace.files_load_thread(view, thread)
+    {:ok, t} = Workspace.load_thread(view, thread)
     last = List.last(t.replies)
 
     %{
@@ -363,7 +364,7 @@ defmodule Oneiroi.Seshat.Household.Threads do
     kind = Kinds.named("thread")
     path = Path.join(kind.folder, Kinds.descriptor_name())
 
-    if Workspace.files_has?(view, path) do
+    if Workspace.has_file?(view, path) do
       []
     else
       body = %{

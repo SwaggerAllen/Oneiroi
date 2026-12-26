@@ -16,10 +16,11 @@ defmodule Oneiroi.Brain.TurnRecallBoundedTest do
   alias Oneiroi.{Actor, Fixtures, Kumbukumbu, Repo, Scope, Seshat, SimaQian}
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Eunomia.Store.Position
+  alias Oneiroi.Kumbukumbu.ConversationStore
   alias Oneiroi.Kumbukumbu.Memory.Memories
+  alias Oneiroi.Kumbukumbu.MemoryStore.{Bookmark, HouseLetter}
   alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
-  alias Oneiroi.Kumbukumbu.Store
-  alias Oneiroi.Kumbukumbu.Store.{Bookmark, HouseLetter, RetrievalUse}
+  alias Oneiroi.Kumbukumbu.RetrievalStore.RetrievalUse
   alias Oneiroi.Nisaba.Provider.Fake, as: Model
   alias Oneiroi.Seshat.Library.NounBook
   alias Oneiroi.Seshat.Library.Nouns
@@ -165,7 +166,7 @@ defmodule Oneiroi.Brain.TurnRecallBoundedTest do
   end
 
   test "a turn's labels come back one row a turn, not one a message", c do
-    rows = Scope.resident(c.id, fn -> Store.recall_labels([c.ref]) end)
+    rows = Scope.resident(c.id, fn -> ConversationStore.recall_labels([c.ref]) end)
     assert length(rows) == 1
     assert %{} = CommonRecall.labels(c.id, [c.ref, c.ref, nil])
   end
@@ -217,7 +218,7 @@ defmodule Oneiroi.Brain.TurnRecallBoundedTest do
           c.id,
           nil,
           vectors ++ [nil],
-          Kumbukumbu.audience("dyad", c.id),
+          nil,
           nil,
           nil
         )

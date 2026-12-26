@@ -22,6 +22,7 @@ defmodule Oneiroi.Seshat.Household do
       Oneiroi.Seshat.Kinds,
       Oneiroi.Seshat.Library,
       Oneiroi.Seshat.Turns,
+      Oneiroi.Seshat.Words,
       Oneiroi.Seshat.Workspace,
       Oneiroi.SimaQian,
       Oneiroi.Sunna
@@ -33,6 +34,7 @@ defmodule Oneiroi.Seshat.Household do
   alias Oneiroi.Seshat.Household.Changes
   alias Oneiroi.Seshat.Household.Contributions
   alias Oneiroi.Seshat.Household.Edits
+  alias Oneiroi.Seshat.Household.Errors
   alias Oneiroi.Seshat.Household.HouseholdBallotWorker
   alias Oneiroi.Seshat.Household.HouseIndexWorker
   alias Oneiroi.Seshat.Household.QueueIndex
@@ -47,6 +49,10 @@ defmodule Oneiroi.Seshat.Household do
   alias Oneiroi.Seshat.Household.Units
 
   @doc false
+  # The kinds this subsystem builds, gathered by `Oneiroi.Seshat.errors/0` (apsu#93).
+  def errors, do: Errors.all()
+
+  @doc false
   # The system's `config` registry (apsu#93): its settings, gathered by
   # `Oneiroi.Seshat.config/0`.
   def config do
@@ -56,7 +62,7 @@ defmodule Oneiroi.Seshat.Household do
        default: "400",
        tag: :bound,
        usage:
-         "how many passages one house index pass embeds (seshat#199): a house's eligible units without vectors are taken while their passages fit, the first always, so a bulk classification is worked through over several passes off the turn rather than one long one; a guess, matching the record-chunk passes' bound"},
+         "how many passages one house index pass embeds (seshat/household#4): a house's current, citable units without vectors are taken while their passages fit, the first always, so a backlog (a bulk import, the first passes after a release) is worked through over several passes off the turn rather than one long one; a guess, matching the record-chunk passes' bound"},
       # The cap on a member's house reacts (seshat#160): the build's
       # values, guesses at a member who reacts on everything in a busy
       # house, not measured; only recorded reacts count.
@@ -100,7 +106,7 @@ defmodule Oneiroi.Seshat.Household do
     do: [
       # A household ballot closes at the instant its term ends (seshat#63).
       {:seshat_household, []},
-      # The house's passage vectors (seshat#199), one house's bounded pass
+      # The house's passage vectors (seshat/household#4), one house's bounded pass
       # at a time, off the turn.
       {:seshat_house_index,
        concurrency: 1, cron: [{"*/10 * * * *", Oneiroi.Seshat.Household.HouseIndexWorker}]}
@@ -129,11 +135,6 @@ defmodule Oneiroi.Seshat.Household do
   @doc "Her household read asked for the changes (seshat#154): the page of a change set of hers from `cursor`, narrowed to a thread or a document, within `budget`; what it returned counts as shown (seshat#155)."
   defexport(changes(actor, set_id, cursor, filter, budget),
     do: Service.changes(actor, set_id, cursor, filter, budget)
-  )
-
-  @doc "Her household read asked for the changes (seshat#154): the page of a change set of hers from `cursor`, narrowed to a thread or a document, within `budget`; what it returned counts as shown (seshat#155)."
-  defexport(changes(actor, set_id, cursor, filter, budget, audience),
-    do: Service.changes(actor, set_id, cursor, filter, budget, audience)
   )
 
   @doc "The index of a change set, without content: threads with unread replies by title, their numbers as ranges, authors and count, which mention her; new threads; a muted thread by count alone; documents changed and new; the house's open ballots."
@@ -238,6 +239,7 @@ defmodule Oneiroi.Seshat.Household do
 
   @doc "The posts and replies that named a member since an instant (seshat#86), `%{path, title, by, at}`: what her turn's note and her digest list, so a muted mention is never lost."
   defexport(mentions_of(household_id, member_id, since),
+    test: true,
     do: Service.mentions_of(household_id, member_id, since)
   )
 
@@ -251,7 +253,7 @@ defmodule Oneiroi.Seshat.Household do
   defexport(name(actor, slug), do: Service.name(actor, slug))
 
   @doc "The members a text names, `@<name>` or `@all` (seshat#86)."
-  defexport(named_in(household_id, text), do: Service.named_in(household_id, text))
+  defexport(named_in(household_id, text), test: true, do: Service.named_in(household_id, text))
 
   @doc "Opens a house check-in's thread for a day (seshat#75): written by the platform under `threads/checkin-<day>-<key>`, its trunk naming the check-in; one a day, so a second call for the day answers the same thread and writes nothing."
   defexport(open_checkin(household_id, key, label, day),
@@ -382,11 +384,8 @@ defmodule Oneiroi.Seshat.Household do
     do: Retrieval.ambient(id, slug, audience, query)
   )
 
-  @doc "Delegates to `Household.Retrieval.available?/2`."
-  defexport(retrieval_available?(id, audience), do: Retrieval.available?(id, audience))
-
-  @doc "Delegates to `Household.Retrieval.decision/2`."
-  defexport(retrieval_decision(id, audience), do: Retrieval.decision(id, audience))
+  @doc "Delegates to `Household.Retrieval.available?/1`."
+  defexport(retrieval_available?(id), do: Retrieval.available?(id))
 
   @doc "House targets' metadata from the turn's one load, as `Units.metadata/2` gives it."
   defexport(retrieval_metadata(map, targets), do: Retrieval.metadata(map, targets))
@@ -396,13 +395,10 @@ defmodule Oneiroi.Seshat.Household do
     do: Retrieval.nearest(house, vector, admitted, limit)
   )
 
-  @doc "Delegates to `Household.Retrieval.readable/3`."
-  defexport(retrieval_readable(id, rows, audience), do: Retrieval.readable(id, rows, audience))
-
   @doc "The turn's load, kept while the house's head has not moved; read again once if it has. A member who can no longer read the house keeps no lookup, so every house target answers unlabelled and is dropped."
   defexport(retrieval_recheck(house), do: Retrieval.recheck(house))
 
-  @doc "The house's part of one turn (seshat#199): its units loaded once, at the head they were read at, outside any transaction; the units admitted to `audience` as candidates; whether every one the processor may index has its vectors (`:degraded` while any waits for the worker); and the processor-eligible units and the lookup the turn's passage reads, citations and recheck reuse. No provider call and no lock."
+  @doc "The house's part of one turn (seshat/household#4): its units loaded once, at the head they were read at, outside any transaction; every current, citable unit as a candidate, classified or not, with no audience decision (kumbukumbu/retrieval#3); whether every one has its vectors (`:degraded` while any waits for the worker); and the lookup the turn's passage reads, citations and recheck reuse. No provider call and no lock."
   defexport(retrieval_turn(id, slug, audience), do: Retrieval.turn(id, slug, audience))
 
   @doc "Delegates to `Household.ReviewThreadWorker.run/1`."

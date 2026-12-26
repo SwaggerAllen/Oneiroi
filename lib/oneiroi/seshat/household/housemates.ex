@@ -12,12 +12,13 @@ defmodule Oneiroi.Seshat.Household.Housemates do
   alias Oneiroi.Ref
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Library
+  alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace
   alias Oneiroi.SimaQian
 
   @doc false
   def read_published(%Actor{} = actor, cite) do
-    with {:ok, w} <- Workspace.core_participate(actor),
+    with {:ok, w} <- Workspace.participate(actor),
          {:ok, slug, path, commit} <- housemate_cite(cite),
          {:ok, owner} <- housemate(w.members, slug, cite),
          {:ok, sha} <- public_at(owner.id, path, commit, cite),
@@ -33,7 +34,7 @@ defmodule Oneiroi.Seshat.Household.Housemates do
          latest: Library.published_latest(owner.id, path),
          title: Path.basename(path, ".md"),
          content: text,
-         cited_as: Ref.housemate(slug, path, Workspace.files_short(sha)),
+         cited_as: Ref.housemate(slug, path, Words.short_sha(sha)),
          since: nil
        }}
     end
@@ -41,7 +42,7 @@ defmodule Oneiroi.Seshat.Household.Housemates do
 
   @doc false
   def published_by_housemates(%Actor{kind: :resident, id: me} = actor, path) do
-    case Workspace.core_participate(actor) do
+    case Workspace.participate(actor) do
       {:ok, w} ->
         for %{kind: "resident", id: id} <- w.members,
             id != me,
@@ -58,7 +59,7 @@ defmodule Oneiroi.Seshat.Household.Housemates do
 
   @doc false
   def housemate(%Actor{} = actor, slug) when is_binary(slug) do
-    with {:ok, w} <- Workspace.core_participate(actor),
+    with {:ok, w} <- Workspace.participate(actor),
          {:ok, found} <- housemate(w.members, slug, slug),
          true <- actor.kind != :resident or found.id != actor.id do
       {:ok, Map.put(found, :slug, slug)}

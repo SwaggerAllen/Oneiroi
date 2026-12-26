@@ -6,17 +6,18 @@ defmodule Oneiroi.Kumbukumbu.Readback.Service do
   import Ecto.Query, only: [from: 2]
   import Oneiroi.Scope, only: [tenant: 0, tenant: 1]
 
-  alias Oneiroi.Kumbukumbu.Audience
   alias Oneiroi.Kumbukumbu.Conversations
+  alias Oneiroi.Kumbukumbu.ConversationStore.Message
+  alias Oneiroi.Kumbukumbu.Domains
   alias Oneiroi.Kumbukumbu.Memory
-  alias Oneiroi.Kumbukumbu.Store
-  alias Oneiroi.Kumbukumbu.Store.{Bookmark, Message, TraversalRun}
+  alias Oneiroi.Kumbukumbu.MemoryStore
+  alias Oneiroi.Kumbukumbu.MemoryStore.{Bookmark, TraversalRun}
   alias Oneiroi.Kumbukumbu.Traversal
   alias Oneiroi.Repo
   alias Oneiroi.Scope
 
   @doc """
-  The runs on a turn as the witness reads them (kumbukumbu#152, #155):
+  The runs on a turn as the witness reads them (kumbukumbu/traversal#3, kumbukumbu#155):
   none when the turn itself is one he cannot open, a turn of a private
   session she has not shared or a sealed turn, resolved under his
   account's scope as the context inspector resolves it (#95), so its
@@ -38,7 +39,7 @@ defmodule Oneiroi.Kumbukumbu.Readback.Service do
   end
 
   @doc """
-  A run as the witness reads it (kumbukumbu#152, #155): under his read
+  A run as the witness reads it (kumbukumbu/traversal#3, kumbukumbu#155): under his read
   rights, a turn of a private session she has not shared and a sealed
   turn withheld, and everything recomputed without them, its notices
   among it. A bookmark made in such a session stays, marked, its words
@@ -50,7 +51,7 @@ defmodule Oneiroi.Kumbukumbu.Readback.Service do
     numbers = Traversal.citation_arrivals_numbers(row.record)
 
     visible =
-      Scope.resident(resident_id, fn -> Store.readable_citation_bookmarks(numbers, nil) end)
+      Scope.resident(resident_id, fn -> MemoryStore.readable_citation_bookmarks(numbers, nil) end)
 
     result = Traversal.citation_arrivals_view(row, visible, :other)
 
@@ -69,9 +70,9 @@ defmodule Oneiroi.Kumbukumbu.Readback.Service do
   end
 
   @doc """
-  A run's record delivered past the dyad (kumbukumbu#152): every record
+  A run's record delivered past the dyad (kumbukumbu/traversal#3): every record
   in it, and every one its expression names, a labelled input to the
-  audience decision in the hard mode, the withheld ones projected out,
+  one write decision (kumbukumbu/domains#13), the withheld ones projected out,
   and the generic notice once. A record that no longer opens carries no
   label and is an unclassified input, withheld past the dyad. An
   expression naming a withheld record is withheld whole, its hops' terms
@@ -93,7 +94,7 @@ defmodule Oneiroi.Kumbukumbu.Readback.Service do
             do: %{id: c, ref: c, labels: :unclassified}
       )
 
-    decision = Audience.decide_for(resident_id, inputs, audience, :hard)
+    decision = Domains.decide_for(resident_id, inputs, audience)
     withheld = MapSet.new(decision.withheld, & &1.id)
 
     record
@@ -117,18 +118,18 @@ defmodule Oneiroi.Kumbukumbu.Readback.Service do
   end
 
   @doc """
-  A record projected by an audience decision in the hard mode: every
+  A record projected by the one write decision: every
   input it withheld absent, everything recomputed without it, and the
   generic withheld-by-policy notice with the decision's id, once, never
-  per record (kumbukumbu#79, #152).
+  per record (kumbukumbu/domains#13, kumbukumbu/traversal#3).
   """
   @spec project(map(), map(), non_neg_integer()) :: map()
-  def project(record, %{mode: :hard} = decision, shown) do
+  def project(record, decision, shown) do
     view = Traversal.view_view(record, MapSet.new(decision.withheld, & &1.id), shown, :other)
 
     case decision.withheld do
       [] -> view
-      [w | _] -> %{view | notices: view.notices ++ [Audience.told(decision, w)]}
+      [w | _] -> %{view | notices: view.notices ++ [Domains.told(decision, w)]}
     end
   end
 
@@ -184,7 +185,7 @@ defmodule Oneiroi.Kumbukumbu.Readback.Service do
     )
   end
 
-  @doc "Each record as a labelled input (kumbukumbu#79): a bookmark by its anchor's domain, a turn by its own, keyed by its citation."
+  @doc "Each record as a labelled input (kumbukumbu/domains#13): a bookmark by its anchor's domain, a turn by its own, keyed by its citation."
   @spec inputs(String.t(), String.t(), [String.t()]) :: [map()]
   def inputs(resident_id, slug, cits) do
     parsed = Enum.map(cits, &{&1, Traversal.graph_parse(slug, &1)})
@@ -204,14 +205,14 @@ defmodule Oneiroi.Kumbukumbu.Readback.Service do
 
     turn_labels =
       resident_id
-      |> Audience.domains_attach(turns)
+      |> Domains.rooms_attach(turns)
       |> Map.new(&{&1.citation, &1.domain_key})
 
     Enum.flat_map(parsed, fn
       {c, {:bookmark, n}} ->
         case bookmarks[n] do
           nil -> []
-          b -> [%{Audience.ledger_bookmark_input(resident_id, b) | id: c, ref: c}]
+          b -> [%{Domains.ledger_bookmark_input(resident_id, b) | id: c, ref: c}]
         end
 
       {c, {:turn, _k, _r}} ->

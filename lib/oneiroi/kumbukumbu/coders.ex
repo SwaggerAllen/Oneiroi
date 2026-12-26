@@ -16,7 +16,8 @@ defmodule Oneiroi.Kumbukumbu.Coders do
       Oneiroi.AgathosDaimon,
       Oneiroi.Kumbukumbu.Conversation,
       Oneiroi.Kumbukumbu.MemoryStream,
-      Oneiroi.Kumbukumbu.Store,
+      Oneiroi.Kumbukumbu.ConversationStore,
+      Oneiroi.Kumbukumbu.MemoryStore,
       Oneiroi.Kumbukumbu.Sessions,
       Oneiroi.Kumbukumbu.Error
     ]
@@ -128,7 +129,16 @@ defmodule Oneiroi.Kumbukumbu.Coders do
       {:kumbukumbu_continuation_refused,
        "no Stop continuation is issued: no letter for this conversation waits (nothing_waiting), or its hour's bound is spent (bound_exceeded) (kumbukumbu#169)",
        remedy:
-         "let the turn end; the letter is read at the next turn, or the conversation is woken for it"}
+         "let the turn end; the letter is read at the next turn, or the conversation is woken for it"},
+      # A coder's conversation (kumbukumbu#169-#171). Each refusal's
+      # short word rides in `details.refusal`.
+      {:kumbukumbu_runtime_mismatch,
+       "a coder adapter is bound to its runtime at registration, and the request named another (kumbukumbu#169)",
+       remedy:
+         "send the runtime the adapter's token is bound to, or none; a second runtime is its own adapter, registered for it"},
+      {:kumbukumbu_no_such_delegation,
+       "no delegation with that id was registered for the resident (kumbukumbu#170)",
+       remedy: "end the run under the id its registration gave back"}
     ]
   end
 

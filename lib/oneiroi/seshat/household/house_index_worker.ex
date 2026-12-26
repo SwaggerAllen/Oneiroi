@@ -1,10 +1,10 @@
 defmodule Oneiroi.Seshat.Household.HouseIndexWorker do
   @moduledoc """
   The house's passage vectors kept current and backfilled, off the turn
-  (seshat#199): every ten minutes a pass is queued for each house an
-  active resident is in, and a classification act or a turn that found
-  a unit waiting queues one at once. A pass embeds the house's eligible
-  units with no vectors at their stamp, bounded by
+  (seshat/household#4): every ten minutes a pass is queued for each house
+  an active resident is in, and a classification act or a turn that found
+  a unit waiting queues one at once. A pass embeds the house's current
+  units, classified or not, with no vectors at their stamp, bounded by
   `SESHAT_HOUSE_INDEX_PARTS` (`Oneiroi.Seshat.Household.PassageIndex`),
   and one that leaves units waiting queues the next pass for the same
   house. The queue runs one pass at a time, so no two embed the same
@@ -46,7 +46,7 @@ defmodule Oneiroi.Seshat.Household.HouseIndexWorker do
   `result` unchanged.
   """
   def after_classify({:ok, _} = result, actor) do
-    with {:ok, w} <- Workspace.core_participate(actor), do: queue_house(w)
+    with {:ok, w} <- Workspace.participate(actor), do: queue_house(w)
     result
   end
 
@@ -61,7 +61,7 @@ defmodule Oneiroi.Seshat.Household.HouseIndexWorker do
   end
 
   @doc """
-  The resident who pays for a house's indexing (seshat#199): its first
+  The resident who pays for a house's indexing (seshat/household#4): its first
   resident member, in the order the house lists them, who is not held;
   nil when none can pay.
   """

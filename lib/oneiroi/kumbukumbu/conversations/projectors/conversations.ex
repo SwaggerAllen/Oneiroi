@@ -4,24 +4,22 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Projectors.Conversations do
   # moves, in the same transaction (kumbukumbu#240).
   use Oneiroi.Projection,
     name: "kumbukumbu_conversations",
-    derives: [Oneiroi.Kumbukumbu.Audience.SceneFacts]
+    derives: [Oneiroi.Kumbukumbu.Domains.SceneFacts]
 
   import Ecto.Query, only: [from: 2]
 
   alias Ecto.Multi
+  alias Oneiroi.Kumbukumbu.ConversationStore
   alias Oneiroi.Kumbukumbu.Events
-  alias Oneiroi.Kumbukumbu.Store
+  alias Oneiroi.Kumbukumbu.RetrievalStore
 
-  alias Oneiroi.Kumbukumbu.Store.{
+  alias Oneiroi.Kumbukumbu.ConversationStore.{
     Attempt,
-    Bookmark,
     CaptureFailure,
     ContextInjection,
     Delegation,
     Message,
     ReachEvidence,
-    RetrievalCount,
-    RetrievalUse,
     Session,
     Settlement,
     ThreadReply,
@@ -30,7 +28,10 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Projectors.Conversations do
     TurnSurface
   }
 
-  alias Oneiroi.Kumbukumbu.Audience
+  alias Oneiroi.Kumbukumbu.MemoryStore.Bookmark
+  alias Oneiroi.Kumbukumbu.RetrievalStore.{RetrievalCount, RetrievalUse}
+
+  alias Oneiroi.Kumbukumbu.Domains
 
   # Undeclared domains back to the common room (kumbukumbu#106): every
   # message of hers, tagged or carried, and every conversation's current
@@ -360,7 +361,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Projectors.Conversations do
 
         {:ok,
          %{
-           key: Audience.domains_of_session(session, e.resident_id),
+           key: Domains.rooms_of_session(session, e.resident_id),
            tagged: session != nil and session.current_turn_ref == e.turn_ref
          }}
       end)
@@ -680,7 +681,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Projectors.Conversations do
     Multi.insert(
       multi,
       :feedback_record,
-      %Store.TurnFeedback{
+      %RetrievalStore.TurnFeedback{
         resident_id: e.resident_id,
         session_key: e.session_key,
         turn_ref: e.turn_ref,
@@ -716,7 +717,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Projectors.Conversations do
         }
       end
 
-    Multi.insert_all(multi, :report_acts, Store.ReportAct, rows, on_conflict: :nothing)
+    Multi.insert_all(multi, :report_acts, RetrievalStore.ReportAct, rows, on_conflict: :nothing)
   end
 
   defp report_map(map) when is_map(map),
@@ -762,7 +763,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Projectors.Conversations do
 
   defp add_counts(repo, resident_id, party, inserted) do
     rows =
-      for c <- Store.count_uses(inserted),
+      for c <- RetrievalStore.count_uses(inserted),
           do: Map.merge(c, %{resident_id: resident_id, party: party, account_id: party})
 
     {n, _} =
@@ -992,13 +993,13 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Projectors.Conversations do
   defp put_inline_context(multi, event) do
     legacy = Enum.filter(event.injections, &(field(&1, :legacy) == true))
 
-    case Store.context_record_texts(legacy) do
+    case ConversationStore.context_record_texts(legacy) do
       texts when map_size(texts) == 0 ->
         multi
 
       texts ->
         Multi.run(multi, :legacy_context_texts, fn repo, _changes ->
-          :ok = Store.context_texts_insert(repo, event.resident_id, texts, event.at)
+          :ok = ConversationStore.context_texts_insert(repo, event.resident_id, texts, event.at)
           {:ok, :stored}
         end)
     end

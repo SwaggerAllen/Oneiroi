@@ -468,7 +468,7 @@ defmodule Oneiroi.Brain.CitationInputTest do
       # The stored record changes under the copy (a fixture redacts a field).
       Oneiroi.Scope.resident(ctx.lily.id, fn ->
         Oneiroi.Repo.update_all(
-          from(m in Oneiroi.Kumbukumbu.Store.Message, where: m.turn_ref == "t-d"),
+          from(m in Oneiroi.Kumbukumbu.ConversationStore.Message, where: m.turn_ref == "t-d"),
           set: [content: "redacted"]
         )
       end)

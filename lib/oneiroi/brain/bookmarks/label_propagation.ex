@@ -497,7 +497,7 @@ defmodule Oneiroi.Brain.Bookmarks.LabelPropagation do
   defp outside({:turn, ref}, ctx),
     do: %{labels: Kumbukumbu.turn_label_set(ctx.resident_id, ref), edges: []}
 
-  # A bookmark is its anchor turn's domain (kumbukumbu#111). The read
+  # A bookmark is its anchor turn's domain (kumbukumbu/domains#12). The read
   # before matched a bare row where `bookmark/2` answers `{:ok, row,
   # messages}`, so every bookmark edge was dropped (found 2026-11-25).
   defp outside({:bookmark, n}, ctx) do

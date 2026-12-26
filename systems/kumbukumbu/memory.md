@@ -3,7 +3,6 @@ paths:
   - lib/oneiroi/kumbukumbu/memory/memories.ex
   - lib/oneiroi/kumbukumbu/memory/letter_repair.ex
   - lib/oneiroi/kumbukumbu/memory.ex
-  - lib/oneiroi/kumbukumbu/store/memory.ex
   - lib/oneiroi/kumbukumbu/memory/projectors/memory.ex
   - lib/oneiroi/kumbukumbu/memory/records.ex
   - lib/oneiroi/kumbukumbu/memory/tree.ex
@@ -26,13 +25,13 @@ scope: Her bookmarks, tags and taggings, revisions, the record kinds and her nou
 
 # kumbukumbu/memory
 
-What the resident marks, tags and corrects in her memory, and her model of the things in it. Its code is the memory aggregate, its events, router and projector, the memory store schemas, the records and tree ports, the house-letter re-fold over the memory projector, and the memory controller, as the file map lists.
+What the resident marks, tags and corrects in her memory, and her model of the things in it. Its code is the memory aggregate, its events, router and projector, the records and tree ports, the house-letter re-fold over the memory projector, and the memory controller, as the file map lists.
 
 ## #1 Owns
 
 Her bookmarks: a moment with a span of turns, its words hers, pinned, weighed and placed on her timeline by her, carrying the register it was written in, proposed by the witness and answered by her; the closed tag set the witness decides and taggings across every record kind, the tree's tags reaching a moment through a port; revisions added beside a memory and corrections beside a bookmark's, a message's or a sent letter's words; the record-kind table with C0's columns and the records port that checks another system's row; the pointers to the behaviours the character layer now holds; and her noun documents, each her model of one thing, with dated, sourced observations, corrections, merges, summaries and links by citation.
 
-Its tables: `kumbukumbu_bookmark`, `kumbukumbu_bookmark_proposal`, `kumbukumbu_revision`, `kumbukumbu_tag` and `kumbukumbu_tagging`.
+Its tables, whose schemas and queries kumbukumbu/memory-store holds: `kumbukumbu_bookmark`, `kumbukumbu_bookmark_proposal`, `kumbukumbu_revision`, `kumbukumbu_tag` and `kumbukumbu_tagging`.
 
 ## Decisions
 
@@ -91,16 +90,19 @@ Its tables: `kumbukumbu_bookmark`, `kumbukumbu_bookmark_proposal`, `kumbukumbu_r
 
   Built in PR #354 by `Oneiroi.Seshat.Nouns`, tested in `test/oneiroi/seshat/nouns_test.exs`.
 
-- **kumbukumbu#207 Privacy is carried by each part of a noun document, and a part an audience cannot reach is absent.** (Read with kumbukumbu#89 for a person noun.)
+- **kumbukumbu#207 Privacy is carried by each part of a noun document, and a part an audience cannot reach is absent.** Superseded by #3.
+- **#2 Privacy is carried by each part of a noun document, and a part an audience cannot reach is absent.** Superseded by #3.
+- **#3 Privacy is carried by each part of a noun document, and a part an audience cannot reach is absent.** Supersedes #2 and kumbukumbu#207. (Read with kumbukumbu/domains#11 for a person noun.)
   - *The parts.* Each observation, alias, name and summary line carries one domain from her agreement. So does the structure: first-seen provenance is an observation (kumbukumbu#205); each event in a noun's history (created, grown, alias added, kind changed, merged, split, retired, un-retired, corrected, report filed) carries the narrowest domain of the names, observations and sources it touches; a link is part of the observation that makes it (kumbukumbu#210); and that two names are one noun is part of the merge (kumbukumbu#208).
   - *Choosing a domain.* A new part takes the domain of the conversation or source it came from. She may set it narrower, never wider than its source allows; a wider setting is refused, naming the source's domain. Widening is publishing, which has its own route.
-  - *Who sees what.* Whoever reads a noun document, and whatever retrieval brings it into, sees only the parts whose domains reach that reader, decided part by part by the one audience decision (kumbukumbu#79). One private part does not make the document private; one public part does not expose the rest. A noun none of whose names reaches a reader does not exist for that reader: its citation resolves as a target that never existed (seshat#147).
+  - *Who sees what.* Every reader of a noun document but her, and every write that carries one past her dyad, reaches only the parts whose domains reach that reader or audience, decided part by part by the one decision (kumbukumbu/domains#13). One private part does not make the document private; one public part does not expose the rest. A noun none of whose names reaches a reader does not exist for that reader: its citation resolves as a target that never existed (seshat#147).
   - *Absent, never marked.* A part a reader cannot reach is absent. It is never shown as a gap, a count, a blank or as withheld. A history begins at the first event that reader can reach. Every reader's view of a history carries the same label, the history as this reading reaches it, so the label says nothing about what is missing. This holds on every surface that shows a noun: the document, search, retrieval, citations, and history and diffs read through the platform, as the traversal's projection does (kumbukumbu#152) and an output's citations do (kumbukumbu#186).
-  - *Her own reading.* She reads everything. In a turn of hers composed for an audience (kumbukumbu#81, kumbukumbu#87), what that audience may not hear is withheld from the composition in the soft mode and named to her alone, as today; the audience's own views of a noun document are the projection above, and nothing in them tells the audience a part was left out.
+  - *Her own reading.* She reads everything in an ordinary turn: nothing of a noun is withheld from her composition, whatever its answer's audience (kumbukumbu/domains#3, kumbukumbu/domains#16), and what her words carry past the dyad is decided when they are written. Only a composition she makes for a named audience on purpose (kumbukumbu/domains#16) leaves out the parts that audience may not hear, each named to her alone. The audience's own views of a noun document are the projection above, and nothing in them tells the audience a part was left out.
   - *Her witness* reads a noun document under the agreement in force: a part whose source his own direct read could not open (a private session she has not shared, kumbukumbu#28; a sealed record) is absent for him as for any reader, as a seed's origin is (ethos#25).
-  - *What it changes.* For a person noun, the observation's own domain replaces kumbukumbu#89's claim labels; kumbukumbu#89 still holds for a file under `portraits/` until it migrates (kumbukumbu#213).
+  - *What it changes.* For a person noun, the observation's own domain replaces kumbukumbu/domains#11's claim labels; kumbukumbu/domains#11 still holds for a file under `portraits/` until it migrates (kumbukumbu#213).
 
   Built in PR #354 by `Oneiroi.Seshat.NounView`, tested in `test/oneiroi/seshat/nouns_test.exs`.
+
 
 - **kumbukumbu#208 Two nouns found to be one are merged without losing either history, a merge widens no audience, and a merge can be split.**
   - *What a merge keeps.* Every observation from both, with its original dates, source, recorder and domain unchanged; both names, the one not chosen becoming an alias with its domain unchanged; and both identities citable (seshat#175).
@@ -148,4 +150,4 @@ Its tables: `kumbukumbu_bookmark`, `kumbukumbu_bookmark_proposal`, `kumbukumbu_r
 
 What its code calls, as its nested boundary declares it.
 
-Boundary deps, as `lib/oneiroi/kumbukumbu/memory.ex` declares them: agathos-daimon, kumbukumbu/audience, kumbukumbu/coders, kumbukumbu/conversations, kumbukumbu/edges, kumbukumbu/error, kumbukumbu/events, kumbukumbu/letters, kumbukumbu/memory-stream, kumbukumbu/retrieval, kumbukumbu/sessions, kumbukumbu/store, kumbukumbu/traversal.
+Boundary deps, as `lib/oneiroi/kumbukumbu/memory.ex` declares them: agathos-daimon, kumbukumbu/coders, kumbukumbu/conversation-store, kumbukumbu/conversations, kumbukumbu/domains, kumbukumbu/edges, kumbukumbu/error, kumbukumbu/events, kumbukumbu/letters, kumbukumbu/memory-store, kumbukumbu/memory-stream, kumbukumbu/retrieval, kumbukumbu/retrieval-store, kumbukumbu/sessions, kumbukumbu/traversal.

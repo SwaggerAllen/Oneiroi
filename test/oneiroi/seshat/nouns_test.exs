@@ -254,7 +254,13 @@ defmodule Oneiroi.Seshat.NounsTest do
 
   test "15 migration keeps portrait claims, census status and citation", c do
     for {p, s} <- [{"INDEX", "Marta 2025-02-01 active"}, {"Marta", "# Marta\nMet by the bridge"}] do
-      {:ok, _} = SimaQian.repository_put(c.id, "portraits/#{p}.md", s, "portrait", c.actor)
+      {:ok, _} =
+        SimaQian.repo_write(
+          {:resident, c.id},
+          [{:put, "portraits/#{p}.md", s, :any}],
+          "portrait",
+          SimaQian.repo_author(c.actor)
+        )
     end
 
     assert {:ok, %{content: body}} = follow(c, "portraits/Marta")
@@ -287,7 +293,7 @@ defmodule Oneiroi.Seshat.NounsTest do
     m = make(c, "M.")
     merge(c, n, m)
     write(c, "retire", %{"noun" => n})
-    body = SimaQian.repository_text(c.id, String.replace(n, "noun/", "nouns/") <> ".json")
+    body = SimaQian.repo_text({:resident, c.id}, String.replace(n, "noun/", "nouns/") <> ".json")
     for word <- ~w(Marta M. merge retire actor), do: assert(body =~ word)
   end
 
@@ -455,12 +461,26 @@ defmodule Oneiroi.Seshat.NounsTest do
     assert rank.().text =~ "bluebell"
   end
 
-  test "a composed read names conflicts only to her and never includes their words", c do
+  test "a house-bound turn reads a noun whole; a composition for the house names conflicts only to her and never includes their words",
+       c do
     n = make(c)
     observe(c, n, "something private", %{"source" => c.secret})
 
-    composed =
+    # An ordinary turn whose answer goes to the house reads every part
+    # (kumbukumbu/memory#3).
+    whole =
       Tools.run("noun_read", Jason.encode!(%{noun: n}), Map.put(turn(c), :audience, c.house))
+
+    assert whole =~ "something private"
+    refute whole =~ "withheld:"
+
+    # Composed for the house on purpose (kumbukumbu/domains#16).
+    composed =
+      Tools.run(
+        "noun_read",
+        Jason.encode!(%{noun: n}),
+        turn(c) |> Map.put(:audience, c.house) |> Map.put(:composed_for, c.house)
+      )
 
     assert composed =~ "withheld:"
     refute composed =~ "something private"

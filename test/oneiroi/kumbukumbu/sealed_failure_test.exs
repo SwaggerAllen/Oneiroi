@@ -166,7 +166,7 @@ defmodule Oneiroi.Kumbukumbu.SealedFailureTest do
     # record that could not be kept leaves it.
     Oneiroi.Scope.resident(ctx.iris.id, fn ->
       Oneiroi.Repo.delete_all(
-        from(c in Kumbukumbu.Store.ToolCall,
+        from(c in Kumbukumbu.ConversationStore.ToolCall,
           where: c.resident_id == ^ctx.iris.id and c.turn_ref == ^ref
         )
       )

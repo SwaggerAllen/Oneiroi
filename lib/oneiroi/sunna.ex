@@ -125,19 +125,9 @@ defmodule Oneiroi.Sunna do
   @impl Oneiroi.Component
   def children, do: gathered(:children)
 
-  # One of the system's registries, gathered once: `errors/0` is read on
-  # every error built, so the facades are not walked each time.
-  defp gathered(key) do
-    case :persistent_term.get({__MODULE__, key}, nil) do
-      nil ->
-        entries = for {_facade, entry} <- Registry.registry(__MODULE__, key), do: entry
-        :persistent_term.put({__MODULE__, key}, entries)
-        entries
-
-      entries ->
-        entries
-    end
-  end
+  # One of the system's registries, gathered once by the registry itself:
+  # `errors/0` is read on every error built (apsu#93).
+  defp gathered(key), do: Registry.gathered(__MODULE__, key)
 
   @doc "What a resident reports when the house checks in (sunna#65), by the house check-in's key; nil when not set."
   @spec house_prompt(String.t(), String.t()) :: String.t() | nil
@@ -1391,7 +1381,7 @@ defmodule Oneiroi.Sunna do
     do: Wakes.wake_for_household(resident_id, note, actor, wake_id, opts)
   )
 
-  @doc "Wakes a resident's main chat for her turn on a succession workspace's thread, billed as a succession's, her context for the workspace's audience, quiet hours aside (sunna#138); answers the captured turn."
+  @doc "Wakes a resident's main chat for her turn on a succession workspace's thread, billed as a succession's, her context assembled whole and her words decided for the workspace's audience, quiet hours aside (sunna/wakes#3); answers the captured turn."
   @spec wake_for_succession(
           String.t(),
           String.t(),

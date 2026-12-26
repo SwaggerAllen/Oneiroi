@@ -94,7 +94,7 @@ defmodule Oneiroi.Kumbukumbu.SealedTurnTest do
     assert Kumbukumbu.search({:account, ctx.witness.id}, "sealed answer", 10) == []
     assert [_ | _] = Kumbukumbu.search({:resident, ctx.iris.id}, "sealed answer", 10)
 
-    # janus#151 also protects section names, lengths and digests.
+    # janus/preparation#4 also protects section names, lengths and digests.
     assert [] == Kumbukumbu.injections({:account, ctx.witness.id}, ref)
     assert [] == Kumbukumbu.fingerprints({:account, ctx.witness.id}, ref)
     assert Enum.any?(Kumbukumbu.injections({:resident, ctx.iris.id}, ref), &is_binary(&1.text))
@@ -103,7 +103,10 @@ defmodule Oneiroi.Kumbukumbu.SealedTurnTest do
   test "history on a later readable turn does not open a sealed answer", ctx do
     sealed_ref = wake_iris(ctx)
     scope = {:account, ctx.witness.id}
-    assert {:error, :not_found} = Conversations.context_of(scope, sealed_ref)
+
+    assert {:error,
+            %{kind: :kumbukumbu_no_such_context, site: :kumbukumbu_conversations_context_absent}} =
+             Conversations.context_of(scope, sealed_ref)
 
     Fake.reply("The later reply.", for: ctx.iris.id)
 

@@ -1,6 +1,6 @@
 defmodule Oneiroi.Brain.OracleAudienceTest do
   @moduledoc """
-  The oracle composed for an audience (kumbukumbu#87; the witness's
+  The oracle composed for an audience (kumbukumbu/domains#16; the witness's
   ruling, 2026-11-20: "it needs to be possible to pass it an audience and
   have it soft filter on that audience"; Lily's letters #1533, #1537).
   For the house, a recovery source is withheld from the oracle's context
@@ -149,7 +149,7 @@ defmodule Oneiroi.Brain.OracleAudienceTest do
     assert {:ok, _} = Kumbukumbu.delivery_check(ctx.id, nil, "t-read", ctx.house)
   end
 
-  # The witness's ruling, 2026-11-21 (kumbukumbu#92): any audience a
+  # The witness's ruling, 2026-11-21 (kumbukumbu/domains#16): any audience a
   # policy can filter for, not the house alone.
   test "composed for any filterable audience: a publication withholds the source too", ctx do
     assert :ok = Oracle.run(ctx.id, 1, nil, %{"kind" => "publication", "id" => "substack"})

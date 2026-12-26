@@ -22,6 +22,7 @@ defmodule Oneiroi.Seshat.HouseModelUnreadSearchTest do
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.Household
   alias Oneiroi.Seshat.Household.TaskThreadWorker
+  alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace
   alias Oneiroi.Seshat.Workspace.Files
   alias Oneiroi.Seshat.Workspace.Model
@@ -94,7 +95,7 @@ defmodule Oneiroi.Seshat.HouseModelUnreadSearchTest do
   # the whole house.
   defp former_member!(ctx) do
     gone = Ecto.UUID.generate()
-    at = Files.iso(Clock.now())
+    at = Words.iso(Clock.now())
 
     page = fn title, field ->
       "---\ntitle: #{title}\nby: Wren\nby_id: #{gone}\n#{field}: #{at}\n---\n\nHeron at the weir.\n"
@@ -121,7 +122,7 @@ defmodule Oneiroi.Seshat.HouseModelUnreadSearchTest do
   # instant's name (`posted_at` on a trunk, `at` on a reply); advances
   # the clock a minute after.
   defp post(who, field, meta) do
-    at = Files.iso(Clock.now())
+    at = Words.iso(Clock.now())
     Clock.Fake.advance(60)
 
     Map.merge(meta, %{
@@ -135,7 +136,7 @@ defmodule Oneiroi.Seshat.HouseModelUnreadSearchTest do
   defp write!(ctx, files) do
     changes =
       for {path, meta, body} <- files,
-          do: {:create, path, Files.render(meta, body)}
+          do: {:create, path, Words.render(meta, body)}
 
     {:ok, _} = Files.locked(ctx.w, &Files.commit(&1, changes, "written", @platform))
   end
@@ -341,7 +342,7 @@ defmodule Oneiroi.Seshat.HouseModelUnreadSearchTest do
   # `threads` threads of `replies` replies each, by the witness, in one
   # platform commit.
   defp seed!(ctx, threads, replies) do
-    at = Files.iso(Clock.now())
+    at = Words.iso(Clock.now())
     meta = %{"by" => "Andrew", "by_id" => ctx.andrew.id}
 
     files =
@@ -374,8 +375,15 @@ defmodule Oneiroi.Seshat.HouseModelUnreadSearchTest do
     assert now == was
     # Was 188 at 30 threads from the rows (each thread's files read one
     # thread at a time), then under 100 with one query a part; 14 with the
-    # read one transaction (seshat#166).
-    assert statements <= 15, "#{statements} statements"
+    # read one transaction (seshat#166). The imported threads are
+    # unclassified, which are now sources of the meaning pass
+    # (kumbukumbu/domains#5): that was 48 with the query's embed and the
+    # house's reload after it. With no provider key there is nothing to
+    # embed the query with: no provider call and no reload, only the
+    # vectors' status read and, while units wait for theirs, the index
+    # pass queued (seshat/household#4). 33, of which 16 are the snapshot
+    # and the key check, still the same however many threads.
+    assert statements <= 33, "#{statements} statements"
 
     # Thirty threads more, written after the import: not one statement more.
     seed!(ctx, 31..60, 5)

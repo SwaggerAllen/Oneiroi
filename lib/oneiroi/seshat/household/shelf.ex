@@ -11,8 +11,6 @@ defmodule Oneiroi.Seshat.Household.Shelf do
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat.Household.Contract
-  alias Oneiroi.Seshat.Household.Retrieval
-  alias Oneiroi.Seshat.Household.Units
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Turns
   alias Oneiroi.Seshat.Workspace
@@ -29,10 +27,10 @@ defmodule Oneiroi.Seshat.Household.Shelf do
   # `{:succession, id}`, whose shelf has no ballots and whose own file is
   # WORKSPACE.md.
   def shelf(%Actor{} = actor, from \\ 0, opts \\ []) do
-    case Workspace.core_reading(
+    case Workspace.reading(
            actor,
            Keyword.get(opts, :space, :house),
-           &shelf_of(&1, from, actor, opts)
+           &shelf_of(&1, from)
          ) do
       {:error, %{kind: :seshat_household_witness_reads_off}} when from == 0 ->
         with {:ok, contract} <- Contract.contract(actor) do
@@ -45,17 +43,16 @@ defmodule Oneiroi.Seshat.Household.Shelf do
     end
   end
 
-  defp shelf_of(w, from, actor, opts) do
+  defp shelf_of(w, from) do
     household_id = w.id
 
-    with {:ok, view} <- Workspace.core_read_view(w) do
+    with {:ok, view} <- Workspace.read_view(w) do
       ballots =
         if Workspace.runs?(w, :ballots),
           do: Map.new(Gaia.household_ballots(household_id), &{&1.thread, &1}),
           else: %{}
 
       items = shelf_threads(view, w, ballots) ++ shelf_documents(view, w)
-      items = permitted(items, view, w, actor, opts)
       page = paged(view, Enum.drop(items, from))
 
       {:ok,
@@ -79,7 +76,7 @@ defmodule Oneiroi.Seshat.Household.Shelf do
   # way.
   defp shelf_threads(%{model: %Space{}}, w, ballots) do
     w
-    |> Workspace.model_threads(:house)
+    |> Workspace.thread_listing(:house)
     |> Enum.map(&(&1 |> Map.drop([:by_id, :last_reply_number, :posters]) |> with_ballot(ballots)))
     |> by_last_update()
   end
@@ -87,8 +84,8 @@ defmodule Oneiroi.Seshat.Household.Shelf do
   # The house's threads alone (seshat#128): a task's are Work's.
   defp shelf_threads(view, _w, ballots) do
     view
-    |> Workspace.files_house_thread_ids()
-    |> then(&Workspace.files_summaries(view, &1, ballots))
+    |> Workspace.house_thread_ids()
+    |> then(&Workspace.thread_summaries(view, &1, ballots))
     |> by_last_update()
   end
 
@@ -103,10 +100,10 @@ defmodule Oneiroi.Seshat.Household.Shelf do
     Map.put(t, :ballot, ballot && Map.take(ballot, [:number, :closes_at, :closed_at, :passed]))
   end
 
-  defp shelf_documents(%{model: %Space{}}, w), do: Workspace.model_documents(w)
+  defp shelf_documents(%{model: %Space{}}, w), do: Workspace.projected_documents(w)
 
   # The documents as the tree lists them, read only for the page.
-  defp shelf_documents(view, _w), do: Workspace.files_document_entries(view)
+  defp shelf_documents(view, _w), do: Workspace.document_entries(view)
 
   # The page, its documents read from the repository; an imported
   # space's are rows already.
@@ -114,42 +111,22 @@ defmodule Oneiroi.Seshat.Household.Shelf do
 
   defp paged(view, items) do
     page = Enum.take(items, @page)
-    :ok = Workspace.files_warm(view, for({_kind, path, _name} <- page, do: path))
+    :ok = Workspace.warm(view, for({_kind, path, _name} <- page, do: path))
     Enum.map(page, &listed(view, &1))
   end
 
-  defp listed(view, {_kind, _path, _name} = entry), do: Workspace.files_document(view, entry)
+  defp listed(view, {_kind, _path, _name} = entry), do: Workspace.document_row(view, entry)
   defp listed(_view, thread), do: thread
 
   @doc false
   # `space:` names the workspace (seshat#114): the house, the default, or
   # `{:succession, id}`, its own file WORKSPACE.md.
   def files(%Actor{} = actor, opts \\ []),
-    do:
-      Workspace.core_reading(actor, Keyword.get(opts, :space, :house), &files_of(&1, actor, opts))
+    do: Workspace.reading(actor, Keyword.get(opts, :space, :house), &files_of/1)
 
-  defp permitted(items, _, %{kind: :succession}, _, _), do: items
-
-  defp permitted(items, view, w, actor, opts) do
-    if Units.governed?(view) or opts[:audience] != nil do
-      id = Retrieval.payer(actor, w)
-      audience = opts[:audience] || Kumbukumbu.audience("dyad", id || actor.id)
-      rows = Units.enumerate(w, view)
-      visible = Retrieval.readable(id, rows, audience)
-      denied = MapSet.new(rows, & &1.unit) |> MapSet.difference(MapSet.new(visible, & &1.unit))
-      paths = MapSet.new(for row <- rows, MapSet.member?(denied, row.unit), do: row.path)
-      Enum.reject(items, &MapSet.member?(paths, listed_path(&1)))
-    else
-      items
-    end
-  end
-
-  defp listed_path({_, path, _}), do: path
-  defp listed_path(%{path: path}), do: path
-
-  defp files_of(w, actor, opts) do
-    with {:ok, view} <- Workspace.core_read_view(w) do
-      held = view |> Workspace.files_present(Enum.map(own_files(w), &elem(&1, 0))) |> MapSet.new()
+  defp files_of(w) do
+    with {:ok, view} <- Workspace.read_view(w) do
+      held = view |> Workspace.present_paths(Enum.map(own_files(w), &elem(&1, 0))) |> MapSet.new()
 
       own =
         for {path, title} <- own_files(w),
@@ -157,7 +134,7 @@ defmodule Oneiroi.Seshat.Household.Shelf do
             do: file_row("house", path, title, nil, nil)
 
       rows =
-        own ++ permitted(listed_threads(view) ++ listed_documents(view), view, w, actor, opts)
+        own ++ listed_threads(view) ++ listed_documents(view)
 
       present = rows |> Enum.map(& &1.kind) |> MapSet.new()
 
@@ -198,10 +175,10 @@ defmodule Oneiroi.Seshat.Household.Shelf do
     )
   end
 
-  defp thread_summaries(%{model: %Space{} = w}), do: Workspace.model_threads(w, :all)
+  defp thread_summaries(%{model: %Space{} = w}), do: Workspace.thread_listing(w, :all)
 
   defp thread_summaries(view),
-    do: view |> Workspace.files_thread_ids() |> then(&Workspace.files_summaries(view, &1, %{}))
+    do: view |> Workspace.thread_ids() |> then(&Workspace.thread_summaries(view, &1, %{}))
 
   defp listed_documents(view) do
     view
@@ -209,8 +186,8 @@ defmodule Oneiroi.Seshat.Household.Shelf do
     |> Enum.map(&file_row(&1.kind, &1.path, &1.title, &1.posted_at, &1.by))
   end
 
-  defp documents(%{model: %Space{} = w}), do: Workspace.model_documents(w)
-  defp documents(view), do: Workspace.files_documents(view)
+  defp documents(%{model: %Space{} = w}), do: Workspace.projected_documents(w)
+  defp documents(view), do: Workspace.documents(view)
 
   defp own_files(%Space{kind: :succession}),
     do: [{"WORKSPACE.md", "The succession's workspace"}]
@@ -255,7 +232,7 @@ defmodule Oneiroi.Seshat.Household.Shelf do
 
   @doc false
   def working(%Actor{} = actor) do
-    with {:ok, %{id: household_id, members: members}} <- Workspace.core_participate(actor) do
+    with {:ok, %{id: household_id, members: members}} <- Workspace.participate(actor) do
       names = Map.new(members, &{&1.id, &1.name})
 
       {:ok,
@@ -268,7 +245,7 @@ defmodule Oneiroi.Seshat.Household.Shelf do
 
   @doc false
   def activity(%Actor{} = actor, resident_id \\ nil) do
-    with {:ok, %{id: household_id, members: members}} <- Workspace.core_participate(actor) do
+    with {:ok, %{id: household_id, members: members}} <- Workspace.participate(actor) do
       names = Map.new(members, &{&1.id, &1.name})
       residents = for %{kind: "resident", id: id} <- members, do: id
       ids = filtered(members, residents, resident_id)
@@ -376,7 +353,7 @@ defmodule Oneiroi.Seshat.Household.Shelf do
 
   @doc false
   def name(%Actor{} = actor, slug) do
-    with {:ok, %{household_id: household_id}} <- Workspace.core_participate(actor),
+    with {:ok, %{household_id: household_id}} <- Workspace.participate(actor),
          :ok <- Gaia.name_household(household_id, to_string(slug || ""), actor),
          do: shelf(actor)
   end

@@ -17,4 +17,4 @@ Every event of the conversation stream and the memory stream, each version's upc
 
 What its code calls, as its nested boundary declares it.
 
-Boundary deps, as `lib/oneiroi/kumbukumbu/events.ex` declares them: kumbukumbu/sessions, kumbukumbu/store.
+Boundary deps, as `lib/oneiroi/kumbukumbu/events.ex` declares them: kumbukumbu/conversation-store, kumbukumbu/sessions.

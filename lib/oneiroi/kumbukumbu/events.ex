@@ -16,7 +16,7 @@ defmodule Oneiroi.Kumbukumbu.Events do
   # and match, and what the names of the stored types are (apsu#94).
   # oneiroi:allow unwrapped_export event structs others match; no function stands in for one
   use Boundary,
-    deps: [Oneiroi.Kumbukumbu.Sessions, Oneiroi.Kumbukumbu.Store],
+    deps: [Oneiroi.Kumbukumbu.Sessions, Oneiroi.Kumbukumbu.ConversationStore],
     exports: :all
 
   use Oneiroi.Subsystem, system: :kumbukumbu, slug: :events
@@ -403,25 +403,38 @@ defmodule Oneiroi.Kumbukumbu.Events do
       fields: [:id, :resident_id, :session_key, :turn_ref, :injections, :reach_evidence],
       added: [:reach_evidence]
 
-    alias Oneiroi.Kumbukumbu.Store
-
+    alias Oneiroi.Kumbukumbu.ConversationStore
     @doc false
     def prepare_append(event) do
-      case Store.context_record_texts(event.injections) do
+      case ConversationStore.context_record_texts(event.injections) do
         texts when map_size(texts) == 0 ->
-          {%{event | injections: Enum.map(event.injections, &Store.context_record_strip/1)}, nil}
+          {%{
+             event
+             | injections: Enum.map(event.injections, &ConversationStore.context_record_strip/1)
+           }, nil}
 
         texts ->
-          {%{event | injections: Enum.map(event.injections, &Store.context_record_strip/1)},
+          {%{
+             event
+             | injections: Enum.map(event.injections, &ConversationStore.context_record_strip/1)
+           },
            fn conn ->
-             Store.context_texts_write_before_append(conn, event.resident_id, texts, event.at)
+             ConversationStore.context_texts_write_before_append(
+               conn,
+               event.resident_id,
+               texts,
+               event.at
+             )
            end}
       end
     end
 
     defimpl Commanded.Event.Upcaster do
       def upcast(%{injections: injections} = event, _metadata) when is_list(injections),
-        do: %{event | injections: Enum.map(injections, &Store.context_record_upcast/1)}
+        do: %{
+          event
+          | injections: Enum.map(injections, &ConversationStore.context_record_upcast/1)
+        }
 
       def upcast(event, _metadata), do: event
     end
@@ -632,7 +645,7 @@ defmodule Oneiroi.Kumbukumbu.Events do
         :calls
       ]
 
-    alias Oneiroi.Kumbukumbu.Store
+    alias Oneiroi.Kumbukumbu.ConversationStore
 
     @doc false
     def prepare_append(event) do
@@ -648,7 +661,12 @@ defmodule Oneiroi.Kumbukumbu.Events do
         else:
           {%{event | calls: calls},
            fn conn ->
-             Store.context_texts_write_before_append(conn, event.resident_id, texts, event.at)
+             ConversationStore.context_texts_write_before_append(
+               conn,
+               event.resident_id,
+               texts,
+               event.at
+             )
            end}
     end
   end

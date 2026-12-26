@@ -15,9 +15,9 @@ defmodule Oneiroi.Seshat.Household.Search do
   alias Oneiroi.Seshat.Household.PassageIndex
   alias Oneiroi.Seshat.Household.Retrieval
   alias Oneiroi.Seshat.Household.Units
+  alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace
 
-  alias Oneiroi.Kumbukumbu
   alias Oneiroi.SimaQian
 
   @contract "CONTRACT.md"
@@ -32,22 +32,20 @@ defmodule Oneiroi.Seshat.Household.Search do
     terms = q |> to_string() |> String.downcase() |> String.split(~r/\s+/, trim: true)
 
     case Keyword.get(opts, :space, :house) do
-      :house -> house(actor, q, scope, terms, opts)
-      space -> Workspace.core_reading(actor, space, &search_in(&1, q, scope, terms))
+      :house -> house(actor, q, scope, terms)
+      space -> Workspace.reading(actor, space, &search_in(&1, q, scope, terms))
     end
   end
 
-  defp house(actor, q, scope, terms, opts) do
-    with {:ok, w, id, rows, charter, meaning?} <- prepare(actor, scope, terms) do
-      audience = opts[:audience] || Kumbukumbu.audience("dyad", id)
-      {visible, scores, status} = matches(actor, w, id, rows, audience, if(meaning?, do: q))
+  defp house(actor, q, scope, terms) do
+    with {:ok, w, id, rows, head, charter, meaning?} <- prepare(actor, scope, terms) do
+      {visible, scores, status} = matches(actor, w, id, {rows, head}, meaning?, q)
       status = if Enum.any?(rows, &(&1.state == "unresolved")), do: :degraded, else: status
 
       hits =
         visible |> visible_links() |> Enum.filter(&in_scope?(&1, scope)) |> hits(terms, scores)
 
-      hits = Enum.map(hits, &drift(&1, actor, audience))
-      charter = if audience.kind == "dyad", do: charter, else: []
+      hits = Enum.map(hits, &drift(&1, actor))
 
       results =
         (hits ++ charter)
@@ -62,26 +60,33 @@ defmodule Oneiroi.Seshat.Household.Search do
   # The snapshot, the payer and the charter share a read transaction.
   # Provider calls and their subsequent authorization check run outside it.
   defp prepare(actor, scope, terms) do
-    Workspace.core_reading(actor, &snapshot(&1, actor, scope, terms))
+    Workspace.reading(actor, &snapshot(&1, actor, scope, terms))
   end
 
   defp snapshot(w, actor, scope, terms) do
     with {:ok, id} <- search_payer(actor, w),
-         {:ok, view} <- Workspace.core_read_view(w) do
+         {:ok, view} <- Workspace.read_view(w),
+         {:ok, head} <- Workspace.head(view) do
       rows = Units.enumerate(w, view)
 
       charter =
         if scope in ["everything", "charter"], do: charter_hits(w, view, terms), else: []
 
       meaning? =
-        terms != [] and (Enum.any?(rows, &(&1.state == "classified")) or configured?(actor))
+        cond do
+          terms == [] or Units.reachable(rows) == [] -> nil
+          configured?(actor) -> :embed
+          true -> :phrase
+        end
 
-      {:ok, w, id, rows, charter, meaning?}
+      {:ok, w, id, rows, head, charter, meaning?}
     end
   end
 
-  # With no classified sources and no provider key there is no processor
-  # work. Check once in the snapshot instead of starting the indexer.
+  # The meaning pass embeds the query, so it runs only when there are
+  # current units to match and a provider key to embed it with. Without
+  # either the search is by phrase alone and says degraded; checked once in
+  # the snapshot, never by a provider call that would fail.
   defp configured?(%Actor{kind: :witness, id: account}), do: Gaia.key_status(account).present
 
   defp configured?(%Actor{kind: :resident, id: id}) do
@@ -91,15 +96,38 @@ defmodule Oneiroi.Seshat.Household.Search do
     end
   end
 
-  defp matches(actor, w, id, rows, audience, q) do
-    visible = Retrieval.readable(id, rows, audience)
+  # A member searches the whole house (kumbukumbu/domains#3): no label,
+  # classification state or audience hides a unit from her. A unit whose
+  # provenance does not resolve is no hit, and the search says degraded.
+  defp matches(actor, w, id, {rows, head}, meaning, q) do
+    rows = Enum.reject(rows, &(&1.state == "unresolved"))
 
-    if q do
-      {scores, status} = PassageIndex.search(id, actor, w, visible, {:text, q})
-      if status == :degraded, do: HouseIndexWorker.queue_house(w)
-      {Retrieval.current(actor, id, visible, audience), scores, status}
-    else
-      {visible, %{}, :degraded}
+    case meaning do
+      :embed ->
+        {scores, status} = PassageIndex.search(id, actor, w, rows, {:text, q})
+        if status == :degraded, do: HouseIndexWorker.queue_house(w)
+        {still_current(actor, rows, head), scores, status}
+
+      # No key to embed the query with: no provider call, and so nothing to
+      # recheck, but a unit still waiting for its vectors queues a pass.
+      :phrase ->
+        if PassageIndex.status(w, Units.reachable(rows)) == :degraded,
+          do: HouseIndexWorker.queue_house(w)
+
+        {rows, %{}, :degraded}
+
+      nil ->
+        {rows, %{}, :degraded}
+    end
+  end
+
+  # The provider call ran outside the snapshot's read, so the rows are
+  # rechecked after it: by the house's head alone while it has not moved,
+  # reloaded only when it has.
+  defp still_current(actor, rows, head) do
+    case Units.head(actor) do
+      {:ok, ^head} -> rows
+      _moved -> Retrieval.current(actor, rows)
     end
   end
 
@@ -150,11 +178,9 @@ defmodule Oneiroi.Seshat.Household.Search do
     end
   end
 
-  # Only the source owner in her private context may inspect its present state.
-  defp drift(%{kind: "shared", source: source} = hit, %Actor{kind: :resident, id: id}, %{
-         kind: "dyad",
-         id: id
-       }) do
+  # Only the source's owner inspects its present state: her own record,
+  # read whole in every turn (kumbukumbu/domains#3).
+  defp drift(%{kind: "shared", source: source} = hit, %Actor{kind: :resident, id: id}) do
     with {:ok, %{slug: slug}} <- AgathosDaimon.fetch(id),
          [^slug, rest] <- String.split(source, ":", parts: 2),
          [file, pin] <- String.split(rest, "@", parts: 2) do
@@ -174,7 +200,7 @@ defmodule Oneiroi.Seshat.Household.Search do
     end
   end
 
-  defp drift(hit, _, _), do: hit
+  defp drift(hit, _), do: hit
 
   defp visible_links(rows) do
     paths = MapSet.new(rows, & &1.path)
@@ -239,7 +265,7 @@ defmodule Oneiroi.Seshat.Household.Search do
   end
 
   defp search_in(w, q, scope, terms) do
-    with {:ok, view} <- Workspace.core_read_view(w) do
+    with {:ok, view} <- Workspace.read_view(w) do
       hits =
         w
         |> searchable(view, scope)
@@ -256,8 +282,8 @@ defmodule Oneiroi.Seshat.Household.Search do
   end
 
   defp searchable(w, view, scope) do
-    if Workspace.files_imported?(w),
-      do: Workspace.model_search_rows(w, scope),
+    if Workspace.imported?(w),
+      do: Workspace.search_rows(w, scope),
       else: file_rows(w, view, scope)
   end
 
@@ -265,15 +291,15 @@ defmodule Oneiroi.Seshat.Household.Search do
   defp file_rows(w, view, scope) do
     threads =
       if scope in ["everything", "threads"] do
-        for id <- Workspace.files_house_thread_ids(view),
-            {:ok, t} = Workspace.files_load_thread(view, "threads/" <> id) do
+        for id <- Workspace.house_thread_ids(view),
+            {:ok, t} = Workspace.load_thread(view, "threads/" <> id) do
           %{
             type: "thread",
             path: "threads/" <> id,
             title: t.trunk.meta["title"],
             at: (List.last(t.replies) || t.trunk).meta["at"] || t.trunk.meta["posted_at"],
             text: Enum.map_join([t.trunk | t.replies], "\n\n", & &1.body),
-            by_ids: Workspace.files_ids(t)
+            by_ids: Words.poster_ids(t)
           }
         end
       else
@@ -282,9 +308,9 @@ defmodule Oneiroi.Seshat.Household.Search do
 
     documents =
       if scope in ["everything", "records"] do
-        for d <- Workspace.files_documents(view) do
+        for d <- Workspace.documents(view) do
           {_meta, body} =
-            view |> Workspace.files_file(d.path) |> to_string() |> Workspace.files_frontmatter()
+            view |> Workspace.file(d.path) |> to_string() |> Words.front_matter()
 
           %{
             type: "document",
@@ -302,7 +328,7 @@ defmodule Oneiroi.Seshat.Household.Search do
     charter =
       if scope in ["everything", "charter"] do
         for {path, title} <- charter(w),
-            text = Workspace.files_file(view, path),
+            text = Workspace.file(view, path),
             is_binary(text),
             do: %{type: "charter", path: path, title: title, at: nil, text: text, by_ids: []}
       else

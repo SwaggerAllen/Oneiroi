@@ -26,7 +26,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
   projected under his read rights (a turn of a private session she has
   not shared, or a sealed turn, withheld; a bookmark of such a session
   kept, marked and without its words); a delivery past the dyad is
-  projected by the audience decision in the hard mode, record by record.
+  projected by the one write decision (kumbukumbu/domains#13), record by record.
   """
   use Boundary,
     deps: [
@@ -34,7 +34,9 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
       Oneiroi.Kumbukumbu.Conversation,
       Oneiroi.Kumbukumbu.Events,
       Oneiroi.Kumbukumbu.Retrieval,
-      Oneiroi.Kumbukumbu.Store,
+      Oneiroi.Kumbukumbu.ConversationStore,
+      Oneiroi.Kumbukumbu.MemoryStore,
+      Oneiroi.Kumbukumbu.RetrievalStore,
       Oneiroi.Kumbukumbu.Error
     ]
 

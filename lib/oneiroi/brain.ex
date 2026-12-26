@@ -102,19 +102,8 @@ defmodule Oneiroi.Brain do
     for facade <- [Turn, Runner, NeedsYou, Live, Tools], child <- facade.children(), do: child
   end
 
-  defp declared(registry) do
-    key = {__MODULE__, registry}
-
-    case :persistent_term.get(key, nil) do
-      nil ->
-        entries = for {_facade, entry} <- Registry.registry(__MODULE__, registry), do: entry
-        :persistent_term.put(key, entries)
-        entries
-
-      entries ->
-        entries
-    end
-  end
+  # Gathered once by the registry itself (apsu#93).
+  defp declared(registry), do: Registry.gathered(__MODULE__, registry)
 
   @doc "A turn's tool calls in order as a reader may list them (kumbukumbu#258)."
   @spec tool_calls(Oneiroi.Brain.Tools.ToolCallView.reader(), String.t(), String.t()) ::
@@ -235,19 +224,6 @@ defmodule Oneiroi.Brain do
     do: Runner.turn_for(resident_id, adapter, named, pinned, label)
   )
 
-  @doc "The first tools/list served for the selected runner lease (brain#216)."
-  @spec runner_listing(String.t(), String.t(), String.t() | nil, String.t() | nil) ::
-          {:ok, list()} | {:error, term()} | {:safe_word, String.t()} | nil
-  defexport(runner_listing(resident_id, adapter, named, pinned),
-    do: Runner.listing(resident_id, adapter, named, pinned)
-  )
-
-  @doc "Keeps a tool call her runner turn made through MCP, for its capture (brain#159)."
-  @spec runner_tool_called(String.t(), String.t(), map()) :: :ok
-  defexport(runner_tool_called(resident_id, ref, record),
-    do: Runner.tool_called(resident_id, ref, record)
-  )
-
   @doc "The plugin catalog with the resident's state and every proposal (brain#68)."
   @spec plugins(String.t()) :: map()
   defexport(plugins(resident_id), do: Plugins.plugins(resident_id))
@@ -342,7 +318,7 @@ defmodule Oneiroi.Brain do
     do: Turn.wake(resident_id, session_key, note, purpose, [])
   )
 
-  @doc "A wake whose answer reaches an audience past the dyad (kumbukumbu#81): her context assembled for it; `late` settles an answer that outlasts the wait (brain#166)."
+  @doc "A wake whose answer reaches an audience past the dyad: her context assembled whole, the audience carried for its writes and her soul's note (kumbukumbu/domains#16); `late` settles an answer that outlasts the wait (brain#166)."
   @impl Oneiroi.Sunna.Wake
   defexport(wake_for(resident_id, session_key, note, purpose, opts),
     do:
@@ -626,41 +602,32 @@ defmodule Oneiroi.Brain do
   @spec tool_use({:witness | :household, String.t()} | :platform) :: [map()] | nil
   defexport(tool_use(audience), do: Tools.tool_use(audience))
 
-  @doc "The tools/list an MCP client is served for a turn (brain#216): the surface's families as MCP tools."
-  @spec mcp_listing(map()) :: list()
-  defexport(mcp_listing(turn), do: Tools.mcp_listing(turn))
-
   @doc "Runs one tool call an MCP client made, as a turn's own call runs (spec §8): the answer and the turn after it."
   @spec execute_tool(String.t(), String.t(), map(), keyword()) :: {String.t(), map()}
   defexport(execute_tool(name, arguments, turn, opts),
     do: Tools.execute(name, arguments, turn, opts)
   )
 
-  @doc "The refusal a call meets before it runs (brain#215), or nil when it may run."
-  @spec refused_before_execute(map(), String.t(), term()) :: term()
-  defexport(refused_before_execute(turn, name, selector),
-    do: Tools.refused_before_execute(turn, name, selector)
+  @doc "One MCP tools/call from an adapter, from its params to its result (spec §8; kumbukumbu#41, brain#155, #172): the turn it lands on, the brake, the turn check and the one execute path."
+  @spec mcp_call(
+          Oneiroi.AgathosDaimon.AdapterPrincipal.t(),
+          String.t(),
+          map(),
+          String.t() | nil,
+          String.t() | nil
+        ) :: {:ok, map()}
+  defexport(mcp_call(adapter, name, params, call_id, pinned),
+    do: Turn.mcp_call(adapter, name, params, call_id, pinned)
   )
 
-  @doc "A tool call's label, its family and action, as the record names it."
-  @spec tool_call_label(String.t(), String.t()) :: String.t()
-  defexport(tool_call_label(family, raw), span: false, do: Tools.call_label(family, raw))
-
-  @doc "The action spec a call names, or nil."
-  @spec tool_action_spec(String.t(), String.t()) :: term()
-  defexport(tool_action_spec(family, raw), span: false, do: Tools.action_spec(family, raw))
+  @doc "The tools an adapter's MCP tools/list is served (brain#216), or the refusal in words."
+  @spec mcp_list(Oneiroi.AgathosDaimon.AdapterPrincipal.t(), map(), String.t() | nil) ::
+          {:ok, list()} | {:refused, String.t()}
+  defexport(mcp_list(adapter, params, pinned), do: Turn.mcp_list(adapter, params, pinned))
 
   @doc "A retired tool name's family and action, as the conversation reads an old call."
   @spec previous_tool_action(String.t()) :: map() | nil
   defexport(previous_tool_action(name), span: false, do: Tools.previous_action(name))
-
-  @doc "The families a turn's surface holds open."
-  @spec surface_families(map()) :: [String.t()]
-  defexport(surface_families(turn), span: false, do: Tools.surface_families(turn))
-
-  @doc "A surface kind named by a client, as the brain's own atom."
-  @spec normalize_surface_kind(term()) :: atom()
-  defexport(normalize_surface_kind(kind), span: false, do: Tools.normalize_surface_kind(kind))
 
   @doc "The surface kind of a conversation the witness or the resident speaks in."
   @spec interactive_surface(String.t(), String.t()) :: atom()
@@ -673,13 +640,14 @@ defmodule Oneiroi.Brain do
   defexport(not_runner(), do: Runner.not_runner())
 
   @doc "Every tool's definition as the model is sent it, all families offered."
-  defexport(tool_definitions(), span: false, do: Tools.definitions())
+  defexport(tool_definitions(), test: true, do: Tools.definitions())
 
   @doc "Every tool's spec, the surface's own among them."
-  defexport(tool_specs(), span: false, do: Tools.specs())
+  defexport(tool_specs(), test: true, do: Tools.specs())
 
   @doc "The definitions a turn of the resident's is offered, by its surface."
   defexport(tool_definitions_for(resident_id, turn),
+    test: true,
     do: Tools.definitions_for(resident_id, turn)
   )
 end

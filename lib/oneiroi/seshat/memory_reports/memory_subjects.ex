@@ -106,7 +106,7 @@ defmodule Oneiroi.Seshat.MemoryReports.MemorySubjects do
 
   @doc """
   A traversal she cites as where she looked (seshat#140), resolved under
-  her own read rights as her run of it would be (kumbukumbu#152): `{:ok,
+  her own read rights as her run of it would be (kumbukumbu/traversal#3): `{:ok,
   expression}`, the expression as the language writes it back,
   or a refusal naming it. Refused when it does not parse (kumbukumbu#151's
   reason), when a term names another resident, and when a record it

@@ -32,8 +32,8 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
   alias Oneiroi.Kumbukumbu.Edges.Projectors.EdgeLearn
   alias Oneiroi.Kumbukumbu.Edges.Projectors.EdgesRefold
   alias Oneiroi.Kumbukumbu.Events
-  alias Oneiroi.Kumbukumbu.Store
-  alias Oneiroi.Kumbukumbu.Store.EdgeTables
+  alias Oneiroi.Kumbukumbu.RetrievalStore
+  alias Oneiroi.Kumbukumbu.RetrievalStore.EdgeTables
   alias Oneiroi.Kumbukumbu.Traversal
   alias Oneiroi.Repo
   alias Oneiroi.Scope
@@ -95,7 +95,7 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
 
     # A citation, in the table the readers read, that nothing here may touch.
     Scope.platform(fn ->
-      Repo.insert_all({EdgeTables.of(2).citation, Store.CitationEdge}, [
+      Repo.insert_all({EdgeTables.of(2).citation, RetrievalStore.CitationEdge}, [
         %{resident_id: resident.id, source: "writing/x", from_number: @u, to_number: @r, w: 0.05}
       ])
     end)
@@ -218,7 +218,7 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
 
     pairs =
       Scope.resident(ctx.id, fn ->
-        Repo.all(from(e in Store.RecordEdge, select: {e.source, e.destination}))
+        Repo.all(from(e in RetrievalStore.RecordEdge, select: {e.source, e.destination}))
       end)
 
     assert Enum.sort(pairs) ==
@@ -253,7 +253,7 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
 
   defp put(ctx, from, to, w) do
     Scope.platform(fn ->
-      Repo.insert_all({EdgeTables.of(4).edge, Store.LearnedEdge}, [
+      Repo.insert_all({EdgeTables.of(4).edge, RetrievalStore.LearnedEdge}, [
         %{resident_id: ctx.id, from_number: from, to_number: to, w: w, touched_at: Clock.now()}
       ])
     end)
@@ -261,7 +261,7 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
 
   defp edges(ctx) do
     Scope.platform(fn ->
-      from(e in {EdgeTables.of(4).edge, Store.LearnedEdge},
+      from(e in {EdgeTables.of(4).edge, RetrievalStore.LearnedEdge},
         where: e.resident_id == ^ctx.id,
         select: {{e.from_number, e.to_number}, e.w}
       )
@@ -281,7 +281,7 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
     do:
       Scope.platform(fn ->
         Repo.all(
-          from(c in {EdgeTables.of(2).citation, Store.CitationEdge},
+          from(c in {EdgeTables.of(2).citation, RetrievalStore.CitationEdge},
             where: c.resident_id == ^ctx.id,
             select: {c.source, c.from_number, c.to_number, c.w}
           )
@@ -296,7 +296,7 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
         for g <- [2, 3],
             row <-
               Repo.all(
-                from(s in {EdgeTables.of(g).source, Store.EdgeSource},
+                from(s in {EdgeTables.of(g).source, RetrievalStore.EdgeSource},
                   where: s.resident_id == ^ctx.id,
                   select: {s.number, s.seeded}
                 )
@@ -313,7 +313,7 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
   # The turn connections (kumbukumbu#158): `{number, ref, toward} => w`.
   defp turn_edges(ctx) do
     Scope.platform(fn ->
-      from(e in {EdgeTables.of(4).turn_edge, Store.TurnEdge},
+      from(e in {EdgeTables.of(4).turn_edge, RetrievalStore.TurnEdge},
         where: e.resident_id == ^ctx.id,
         select: {{e.number, e.turn_ref, e.toward}, e.w}
       )
@@ -325,7 +325,7 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
   # The use-citations (kumbukumbu#157): `{ref, target, source}`, sorted.
   defp cited(ctx) do
     Scope.platform(fn ->
-      from(c in {EdgeTables.of(4).use_citation, Store.UseCitation},
+      from(c in {EdgeTables.of(4).use_citation, RetrievalStore.UseCitation},
         where: c.resident_id == ^ctx.id,
         order_by: [c.turn_ref, c.target],
         select: {c.turn_ref, c.target, c.source}
@@ -336,7 +336,7 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
 
   defp put_turn(ctx, n, turn, toward, w) do
     Scope.platform(fn ->
-      Repo.insert_all({EdgeTables.of(4).turn_edge, Store.TurnEdge}, [
+      Repo.insert_all({EdgeTables.of(4).turn_edge, RetrievalStore.TurnEdge}, [
         %{
           resident_id: ctx.id,
           number: n,
@@ -440,7 +440,7 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
 
     for target <- [@journal, "position/8"] do
       Scope.resident(c.id, fn ->
-        Repo.insert!(%Store.RecordEdge{
+        Repo.insert!(%RetrievalStore.RecordEdge{
           resident_id: c.id,
           source: b(@s),
           destination: target,
@@ -1498,7 +1498,7 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
 
     test "the cutover record names each weight it set aside and could not reconstruct", ctx do
       Scope.platform(fn ->
-        Repo.insert_all({EdgeTables.of(2).edge, Store.Edge}, [
+        Repo.insert_all({EdgeTables.of(2).edge, RetrievalStore.Edge}, [
           %{
             resident_id: ctx.id,
             from_number: @s,
@@ -1584,7 +1584,7 @@ defmodule Oneiroi.Kumbukumbu.LearningFromUseTest do
 
   defp snapshot(ctx) do
     Scope.platform(fn ->
-      from(t in {EdgeTables.of(4).turn, Store.TurnLearning},
+      from(t in {EdgeTables.of(4).turn, RetrievalStore.TurnLearning},
         where: t.resident_id == ^ctx.id,
         order_by: t.turn_ref
       )

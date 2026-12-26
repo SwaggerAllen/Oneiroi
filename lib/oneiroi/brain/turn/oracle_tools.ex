@@ -11,7 +11,7 @@ defmodule Oneiroi.Brain.Turn.OracleTools do
 
   import Oneiroi.Brain.Toolkit
 
-  # The audiences a policy can filter for (kumbukumbu#92): the dyad and
+  # The audiences a policy can filter for (kumbukumbu/domains#16): the dyad and
   # her own conversations are hers, so nothing is filtered for them.
   @by_id ~w(workspace correspondent processor)
 
@@ -84,7 +84,7 @@ defmodule Oneiroi.Brain.Turn.OracleTools do
          {:ok, numbers} <-
            Seshat.dispatch_oracle(turn.resident_id, turn.session_key, questions, turn.resident) do
       # Each answer inherits the asking turn's context (kumbukumbu#84),
-      # and is composed for the audience named, if any (kumbukumbu#87).
+      # and is composed for the audience named, if any (kumbukumbu/domains#16).
       asked = Kumbukumbu.turn_ledger(turn.resident_id, turn.session_key, turn.turn_ref)
       Enum.each(numbers, &oracle_worker().enqueue(turn.resident_id, &1, asked, composed_for))
       dispatched(numbers)

@@ -167,7 +167,7 @@ defmodule Oneiroi.Brain.Queue.QueueHeads do
 
   defp house(household_id, citation) do
     with {:ok, %{path: path}} <- Seshat.house_citation(citation),
-         {:ok, [%{sha: sha} | _]} <- SimaQian.household_log(household_id, path, 1) do
+         {:ok, [%{sha: sha} | _]} <- SimaQian.repo_log({:household, household_id}, path, 1) do
       sha
     else
       _ -> nil
@@ -192,7 +192,7 @@ defmodule Oneiroi.Brain.Queue.QueueHeads do
   defp resident(household_id, citation) do
     with [slug, rest] <- String.split(citation, ":", parts: 2),
          id when is_binary(id) <- resident_by_slug(household_id, slug),
-         {:ok, [%{sha: sha} | _]} <- SimaQian.repository_log(id, path(rest), 1) do
+         {:ok, [%{sha: sha} | _]} <- SimaQian.repo_log({:resident, id}, path(rest), 1) do
       sha
     else
       _ -> nil

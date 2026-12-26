@@ -3,8 +3,8 @@ defmodule Oneiroi.Kumbukumbu.Edges.BookmarkCitations do
 
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Config
-  alias Oneiroi.Kumbukumbu.Audience
-  alias Oneiroi.Kumbukumbu.Store
+  alias Oneiroi.Kumbukumbu.Domains
+  alias Oneiroi.Kumbukumbu.MemoryStore
   alias Oneiroi.Scope
 
   @doc "Captures authored occurrences and eligibility in the writing context."
@@ -19,7 +19,7 @@ defmodule Oneiroi.Kumbukumbu.Edges.BookmarkCitations do
 
   defp bind(raw_occurrences, id, writer_session_key) do
     {:ok, %{slug: slug}} = AgathosDaimon.fetch(id)
-    current = Audience.domains_current(id, writer_session_key)
+    current = Domains.rooms_current(id, writer_session_key)
     server = Config.fetch!(:apsu, :server_name)
 
     occurrences =
@@ -31,15 +31,15 @@ defmodule Oneiroi.Kumbukumbu.Edges.BookmarkCitations do
     books =
       Scope.resident(id, fn ->
         targets
-        |> Store.readable_citation_bookmarks(writer_session_key)
-        |> Enum.map(&Store.bookmark/1)
+        |> MemoryStore.readable_citation_bookmarks(writer_session_key)
+        |> Enum.map(&MemoryStore.bookmark/1)
         |> Enum.reject(&is_nil/1)
       end)
 
     readable =
       id
-      |> Audience.domains_attach(books)
-      |> Enum.filter(&Audience.domains_in_domain?(&1.domain_key, current))
+      |> Domains.rooms_attach(books)
+      |> Enum.filter(&Domains.rooms_in_domain?(&1.domain_key, current))
       |> MapSet.new(& &1.number)
 
     Enum.map(occurrences, fn occurrence ->

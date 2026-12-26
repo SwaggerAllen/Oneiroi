@@ -20,7 +20,7 @@ defmodule Oneiroi.Sunna.WorkGapTest do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Store.Session
+  alias Oneiroi.Kumbukumbu.ConversationStore.Session
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Sunna
@@ -36,6 +36,8 @@ defmodule Oneiroi.Sunna.WorkGapTest do
 
   defmodule Port do
     @moduledoc false
+    alias Oneiroi.Brain.Error
+
     # The wake port as a run meets it: each wake told to the test; what
     # the test hands it as `:during` runs while the turn is in flight;
     # `:runs_until` moves the clock to the turn's result; `:outlast` has
@@ -63,7 +65,7 @@ defmodule Oneiroi.Sunna.WorkGapTest do
 
       cond do
         Process.delete(:outlast) ->
-          {:error, %{kind: :brain_wake_outlasted, site: :brain_session_wake_outlasted}}
+          {:error, Error.new(:brain_wake_outlasted, :brain_session_wake_outlasted)}
 
         purpose == :work and Process.get(:carry, true) ->
           {:ok, %{rounds_spent: true}}

@@ -11,8 +11,8 @@ defmodule Oneiroi.Kumbukumbu.MessageCountTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia.Boots
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Store
-  alias Oneiroi.Kumbukumbu.Store.Message
+  alias Oneiroi.Kumbukumbu.ConversationStore
+  alias Oneiroi.Kumbukumbu.ConversationStore.Message
   alias Oneiroi.Repo
   alias Oneiroi.Scope
 
@@ -61,9 +61,13 @@ defmodule Oneiroi.Kumbukumbu.MessageCountTest do
     put(ctx, "long", 7)
     put(ctx, "other", 3)
 
-    assert Scope.resident(ctx.resident.id, fn -> Store.message_count("long") end) == 7
-    assert Scope.run({:account, ctx.witness.id}, fn -> Store.message_count("long") end) == 7
-    assert Scope.resident(ctx.resident.id, fn -> Store.message_count("absent") end) == 0
+    assert Scope.resident(ctx.resident.id, fn -> ConversationStore.message_count("long") end) == 7
+
+    assert Scope.run({:account, ctx.witness.id}, fn -> ConversationStore.message_count("long") end) ==
+             7
+
+    assert Scope.resident(ctx.resident.id, fn -> ConversationStore.message_count("absent") end) ==
+             0
 
     {rows, total} = Kumbukumbu.latest(ctx.resident.id, "long", 3)
     assert total == 7
@@ -80,7 +84,7 @@ defmodule Oneiroi.Kumbukumbu.MessageCountTest do
     put(ctx, "long", 4)
     stranger = Fixtures.resident!(Fixtures.account!())
 
-    assert Scope.resident(stranger.id, fn -> Store.message_count("long") end) == 0
+    assert Scope.resident(stranger.id, fn -> ConversationStore.message_count("long") end) == 0
     assert [] == Kumbukumbu.latest_messages(stranger.id, "long", 1)
   end
 

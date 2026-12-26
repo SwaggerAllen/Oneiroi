@@ -26,6 +26,7 @@ defmodule Oneiroi.Seshat.Citations do
       Oneiroi.Seshat.Annotations,
       Oneiroi.Seshat.Kinds,
       Oneiroi.Seshat.Tables,
+      Oneiroi.Seshat.Words,
       Oneiroi.SimaQian,
       Oneiroi.Sunna
     ],
@@ -58,6 +59,7 @@ defmodule Oneiroi.Seshat.Citations do
   alias Oneiroi.Seshat.Citations.CitationIdentity
   alias Oneiroi.Seshat.Citations.CitationMigration
   alias Oneiroi.Seshat.Citations.CopySource
+  alias Oneiroi.Seshat.Citations.Errors
   alias Oneiroi.Seshat.Citations.HouseIdentity
   alias Oneiroi.Seshat.Citations.IdentityRebuild
   alias Oneiroi.Seshat.Citations.Lineage
@@ -71,6 +73,10 @@ defmodule Oneiroi.Seshat.Citations do
   alias Oneiroi.Seshat.Citations.Resolution
   alias Oneiroi.Seshat.Citations.RewriteMaps
   alias Oneiroi.Seshat.Citations.Service
+
+  @doc false
+  # The kinds this subsystem builds, gathered by `Oneiroi.Seshat.errors/0` (apsu#93).
+  def errors, do: Errors.all()
 
   @doc false
   # The system's `config` registry (apsu#93): its settings, gathered by
@@ -388,7 +394,7 @@ defmodule Oneiroi.Seshat.Citations do
   )
 
   @doc "Resolves one citation for a reader now (seshat#145, #146, #147, #152): `{:ok, label}`, the label with its notices after it, or `{:unresolved, words}`, every reason in `Oneiroi.Seshat.Citations.Reasons`' words. The reader is a resident (`%{id, slug}`, her actor) or a witness's actor; `Oneiroi.Seshat.Citations.Resolution` holds the rules."
-  defexport(resolve(reader, citation), do: Service.resolve(reader, citation))
+  defexport(resolve(reader, citation), test: true, do: Service.resolve(reader, citation))
 
   @doc "Whether `<her slug>:<kind>/<ref>` resolves for her now: the records port's answer (kumbukumbu#127)."
   defexport(resolves?(resident_id, kind, ref), do: Service.resolves?(resident_id, kind, ref))

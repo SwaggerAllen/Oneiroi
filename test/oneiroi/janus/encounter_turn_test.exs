@@ -22,11 +22,15 @@ defmodule Oneiroi.Janus.EncounterTurnTest do
 
   defmodule Outlasted do
     @moduledoc "A brain whose every wake outlasts the wait (brain#97): the turn runs on."
+    alias Oneiroi.Brain.Error
+
+    # The brain port answering as the session does when the turn outlasts
+    # the wait: the brain's own sited error, never a bare map.
     def succession_wake(_resident_id, _note),
-      do: {:error, %{kind: :brain_wake_outlasted}}
+      do: {:error, Error.new(:brain_wake_outlasted, :brain_session_wake_outlasted)}
 
     def succession_wake(_resident_id, _note, _session),
-      do: {:error, %{kind: :brain_wake_outlasted}}
+      do: {:error, Error.new(:brain_wake_outlasted, :brain_session_wake_outlasted)}
   end
 
   setup do

@@ -119,6 +119,7 @@ The tools are where words cross from a turn into something kept, and
 back. Labelling there, once, covers every artifact without each system
 learning the policy. The research question is the one composition that
 leaves the platform on its own, so it is a delivery like a letter.
+Text until PR #462.
 
 ## brain#120
 A model that can only write whole files regenerates the whole file to change a line, which is slow, costs the whole document in one call, and risks dropping what it did not mean to touch. An exact-match edit, refused when ambiguous, changes only what was asked and leaves the rest byte for byte.
@@ -134,3 +135,10 @@ A resident's vocabulary is a language she keeps with her witness, and in a house
 
 ## brain#190
 A react in a house is not a reply: riding `household_reply` would spend a token, a quota or a turn it should not, so it is a tool of its own. It is a write so that a trial answers it and records nothing, which is what keeps a successor's trials from leaving reacts in the house. The inline line keeps its one meaning, a letter number, because a house wake reads letters too and a `brain#3` that meant a reply in one place and a letter in another would land on the wrong thing.
+
+## #2
+The tools keep carrying their labels; the write check needs them. `delivery_redo` and the oracle's audience existed to compose for an audience, which kumbukumbu/domains#4 retires.
+Text until PR #462.
+
+## #3
+The tools are where words cross from a turn into something kept, and back; labelling there covers every artifact. The oracle's audience and the redo are her ways to choose what goes into her context and to answer a held write, so they keep their audience (kumbukumbu/domains#16).

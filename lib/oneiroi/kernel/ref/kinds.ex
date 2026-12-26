@@ -56,7 +56,7 @@ defmodule Oneiroi.Ref.Kinds do
           raw: boolean()
         }
 
-  # Noun citations name separately labelled parts (kumbukumbu#207).
+  # Noun citations name separately labelled parts (kumbukumbu/memory#3).
   # Their repository copies cannot be promoted whole into C0 (janus#103).
   @noun_c0 :row
 

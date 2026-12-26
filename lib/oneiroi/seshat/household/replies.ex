@@ -16,6 +16,7 @@ defmodule Oneiroi.Seshat.Household.Replies do
   alias Oneiroi.Seshat.Household.Contract
   alias Oneiroi.Seshat.Household.TaskThreads
   alias Oneiroi.Seshat.Turns
+  alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace
   alias Oneiroi.Seshat.Workspace.Space
 
@@ -33,30 +34,30 @@ defmodule Oneiroi.Seshat.Household.Replies do
   def reply(%Actor{} = actor, thread_name, attrs, opts \\ []) when is_map(attrs) do
     attrs = Map.new(attrs, fn {k, v} -> {to_string(k), v} end)
     text = to_string(attrs["content"] || "")
-    vote = attrs["vote"] |> Workspace.files_blank() |> downcase()
-    to = Workspace.files_blank(attrs["to"])
+    vote = attrs["vote"] |> Words.blank() |> downcase()
+    to = Words.blank(attrs["to"])
 
-    with {:ok, w} <- Workspace.core_participate(actor, Keyword.get(opts, :space, :house)),
+    with {:ok, w} <- Workspace.participate(actor, Keyword.get(opts, :space, :house)),
          household_id = w.id,
          :ok <- may_reply(actor, vote, w),
-         :ok <- Workspace.files_worded(text, vote != nil),
+         :ok <- Words.check_text(text, vote != nil),
          thread when is_binary(thread) <-
-           Workspace.files_thread_path(thread_name) || Workspace.files_no_thread(thread_name),
+           Words.thread_path(thread_name) || Words.no_thread(thread_name),
          :ok <- Turns.household_rounds_writable(w, thread),
          :ok <- if(to, do: Turns.household_rounds_direct_check(w, thread, to), else: :ok),
          :ok <- step_thread(w, thread),
          :ok <- task_thread(w, thread),
-         {:ok, view} <- Workspace.core_provision_for_write(w),
-         {:ok, t} <- Workspace.files_load_thread(view, thread),
+         {:ok, view} <- Workspace.provision_for_write(w),
+         {:ok, t} <- Workspace.load_thread(view, thread),
          :ok <- cast(w, thread, vote, actor),
-         by = Workspace.core_author(w, actor),
-         reply = {text, vote, Workspace.files_integer(attrs["in_reply_to"]), to},
+         by = Workspace.commit_author(w, actor),
+         reply = {text, vote, Words.positive_integer(attrs["in_reply_to"]), to},
          {:ok, written} <-
-           Workspace.files_locked(w, fn view ->
+           Workspace.under_lock(w, fn view ->
              write_reply(actor, w, view, {thread, t}, by, reply, Keyword.get(opts, :turn_ref))
            end) do
       {rounds, written} = Map.pop(written, :rounds, :none)
-      house? = Workspace.files_house?(t)
+      house? = Words.house_thread?(t)
 
       _ =
         with {:write, spent} <- rounds,
@@ -85,7 +86,7 @@ defmodule Oneiroi.Seshat.Household.Replies do
            %{
              path: thread,
              title: t.trunk.meta["title"],
-             thread_kind: Workspace.files_thread_kind(t)
+             thread_kind: Words.thread_kind(t)
            }},
           w,
           actor,
@@ -120,8 +121,8 @@ defmodule Oneiroi.Seshat.Household.Replies do
   # A succession's step thread is opened by its first word, when its
   # platform lines have not opened it yet (seshat#125).
   defp step_thread(%Space{kind: :succession} = w, "threads/step-" <> step) do
-    if step in Workspace.step_threads_steps(),
-      do: Workspace.step_threads_open(w.id, step),
+    if step in Workspace.steps_with_threads(),
+      do: Workspace.open_step_thread(w.id, step),
       else: :ok
   end
 
@@ -152,10 +153,10 @@ defmodule Oneiroi.Seshat.Household.Replies do
     text = to_string(attrs["content"] || "")
 
     _ =
-      if Workspace.files_thread_kind(t) == "work_doc" and String.trim(text) != "" and
-           is_nil(Workspace.files_blank(attrs["vote"])),
+      if Words.thread_kind(t) == "work_doc" and String.trim(text) != "" and
+           is_nil(Words.blank(attrs["vote"])),
          do:
-           TaskThreads.link(w.id, Workspace.files_thread_task(t), %{
+           TaskThreads.link(w.id, Words.thread_task(t), %{
              thread: thread,
              reply: written.number,
              doc: t.trunk.meta["doc"],
@@ -166,7 +167,7 @@ defmodule Oneiroi.Seshat.Household.Replies do
     _ =
       TaskThreads.post_wakes(
         w.id,
-        Workspace.files_thread_task(t),
+        Words.thread_task(t),
         %{thread: thread, reply: written.number},
         actor,
         origin
@@ -183,7 +184,7 @@ defmodule Oneiroi.Seshat.Household.Replies do
     # A task's threads take no turn and no rounds (seshat#132, #153): no
     # window, no quota, no token.
     exempt? =
-      vote != nil or Turns.wakes_checkin_answer?(actor, t) or not Workspace.files_house?(t)
+      vote != nil or Turns.wakes_checkin_answer?(actor, t) or not Words.house_thread?(t)
 
     sheet = %{kind: "reply", words: %{content: text}, ref: ref}
 
@@ -235,7 +236,7 @@ defmodule Oneiroi.Seshat.Household.Replies do
   def rounds_after(other, _w, _actor, _attrs, _opts), do: other
 
   defp append_reply(actor, view, {thread, t}, by, {text, vote, in_reply_to, to}, ref) do
-    number = Workspace.files_next_reply(view, thread)
+    number = Workspace.next_reply_number(view, thread)
 
     # Sent to one resident (seshat#124): whom, by her party.
     meta =
@@ -243,22 +244,22 @@ defmodule Oneiroi.Seshat.Household.Replies do
         {"by", by.name},
         {"by_kind", Atom.to_string(actor.kind)},
         {"by_id", actor.id},
-        {"at", Workspace.files_iso(Clock.now())},
+        {"at", Words.iso(Clock.now())},
         {"reply", Integer.to_string(number)}
       ] ++
-        Workspace.files_optional("in_reply_to", in_reply_to && Integer.to_string(in_reply_to)) ++
-        Workspace.files_optional("vote", vote) ++
-        Workspace.files_optional("to", to && "resident:" <> to) ++
-        Workspace.files_optional("written_in", ref) ++
+        Words.optional_field("in_reply_to", in_reply_to && Integer.to_string(in_reply_to)) ++
+        Words.optional_field("vote", vote) ++
+        Words.optional_field("to", to && "resident:" <> to) ++
+        Words.optional_field("written_in", ref) ++
         stamp(view, t)
 
     body = if text == "", do: "Votes #{vote}.", else: text
-    path = Workspace.files_reply_path(thread, number, by.name)
+    path = Words.reply_path(thread, number, by.name)
 
     with {:ok, _} <-
-           Workspace.files_commit(
+           Workspace.commit(
              view,
-             [{:create, path, Workspace.files_render(meta, body)}],
+             [{:create, path, Words.render(meta, body)}],
              "Reply ##{number} to #{t.trunk.meta["title"]}",
              by
            ),
@@ -269,7 +270,7 @@ defmodule Oneiroi.Seshat.Household.Replies do
   # (seshat#83): an out-of-date reply says so, whether or not a
   # draft-changed line was ever written.
   defp stamp(view, %{trunk: %{meta: %{"doc" => path}}}),
-    do: Workspace.files_optional("doc_commit", Workspace.files_doc_commit(view, path))
+    do: Words.optional_field("doc_commit", Workspace.draft_commit(view, path))
 
   defp stamp(_view, _t), do: []
 
@@ -286,7 +287,7 @@ defmodule Oneiroi.Seshat.Household.Replies do
         {:error, Error.new(:seshat_household_witness_votes_off, :seshat_household_witnesses_vote)}
   end
 
-  defp may_reply(%Actor{kind: :witness} = actor, _vote, w), do: Workspace.core_may_post(actor, w)
+  defp may_reply(%Actor{kind: :witness} = actor, _vote, w), do: Workspace.may_post(actor, w)
 
   defp may_reply(%Actor{}, _vote, _w),
     do: {:error, Error.new(:seshat_household_residents_write, :seshat_household_actor_replies)}
@@ -364,7 +365,7 @@ defmodule Oneiroi.Seshat.Household.Replies do
     why = Map.get(error, :remedy) || Map.get(error, :meaning) || "it was refused"
 
     "Your answer in your round-robin turn #{turn.turn_id} in #{turn.thread} could not be posted there for you: #{why} " <>
-      ~s|The turn is still yours until #{Workspace.files_iso(turn.expires_at)}: household (action: "reply") posts it yourself, household (action: "skip") passes it. | <>
+      ~s|The turn is still yours until #{Words.iso(turn.expires_at)}: household (action: "reply") posts it yourself, household (action: "skip") passes it. | <>
       "What you said, kept here so it is not lost:\n\n" <> text
   end
 
@@ -391,7 +392,7 @@ defmodule Oneiroi.Seshat.Household.Replies do
   @doc false
   # The kept answer's receipt, with whose turn the thread's is now.
   def kept_words(turn, ownership, text) do
-    "Not posted: your turn #{turn.turn_id} in #{turn.thread} (round #{turn.round}) closed at its window, #{Workspace.files_iso(turn.expires_at)}, before your answer was posted. Nothing of it reached the house; the turn is recorded as closed by its window, not as a pass. " <>
+    "Not posted: your turn #{turn.turn_id} in #{turn.thread} (round #{turn.round}) closed at its window, #{Words.iso(turn.expires_at)}, before your answer was posted. Nothing of it reached the house; the turn is recorded as closed by its window, not as a pass. " <>
       ownership <>
       ~s| Your answer is kept on the turn, and nothing posts it for you: to post it as it stands, household (action: "reply", thread: "#{turn.thread}", kept: #{turn.turn_id}), in your turn there or once its rounds stop. To say something else, reply with content as always. What you said, kept:\n\n| <>
       text

@@ -5,22 +5,22 @@ defmodule Oneiroi.Kumbukumbu.Search.Service do
   """
 
   alias Oneiroi.Actor
+  alias Oneiroi.Kumbukumbu.ConversationStore
   alias Oneiroi.Kumbukumbu.Memory
-  alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Scope
 
-  @doc "One page of a resident's messages holding `text` under `scope` (kumbukumbu#67): `Store.search_page/3`'s options and answer."
+  @doc "One page of a resident's messages holding `text` under `scope` (kumbukumbu#67): `ConversationStore.search_page/3`'s options and answer."
   @spec words_page(term(), String.t(), String.t(), keyword()) ::
-          {[{Store.Message.t(), Store.Session.t()}], boolean()}
+          {[{ConversationStore.Message.t(), ConversationStore.Session.t()}], boolean()}
   def words_page(scope, resident_id, text, opts),
-    do: Scope.run(scope, fn -> Store.search_page(resident_id, text, opts) end)
+    do: Scope.run(scope, fn -> ConversationStore.search_page(resident_id, text, opts) end)
 
   @doc "One resident's messages holding `text` under `scope`, newest first, each `{message, session}`."
   @spec words(term(), String.t(), String.t(), pos_integer()) :: [
-          {Store.Message.t(), Store.Session.t()}
+          {ConversationStore.Message.t(), ConversationStore.Session.t()}
         ]
   def words(scope, resident_id, text, limit),
-    do: Scope.run(scope, fn -> Store.search_words(resident_id, text, limit) end)
+    do: Scope.run(scope, fn -> ConversationStore.search_words(resident_id, text, limit) end)
 
   @doc """
   The bookmarks whose line, summary or tags hold `text`, case aside:

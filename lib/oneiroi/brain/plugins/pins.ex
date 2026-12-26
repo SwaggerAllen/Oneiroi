@@ -44,7 +44,7 @@ defmodule Oneiroi.Brain.Plugins.Pins do
           "# Pinned\n\nThe moments you pinned: decisions, kept in front of you always and never ranked. bookmark (action: open, number) reads any.\n\n" <>
             Enum.map_join(lines, "\n", &elem(&1, 1))
 
-        # Each pin its own piece, by its bookmark's domain (kumbukumbu#111).
+        # Each pin its own piece, by its bookmark's domain (kumbukumbu/domains#12).
         "pins"
         |> section(
           text,

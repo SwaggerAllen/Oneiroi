@@ -82,9 +82,9 @@ defmodule Oneiroi.Sunna.Wake do
             ) :: {:ok, String.t()} | :skip
 
   @doc """
-  A wake whose answer goes past the dyad (kumbukumbu#81): the same as
-  `wake/4`, with the audience the answer reaches (`audience:`), so her
-  context for it is assembled for that audience; `late:`, the caller's
+  A wake whose answer goes past the dyad (kumbukumbu/domains#16): the same as
+  `wake/4`, with the audience the answer reaches (`audience:`), carried to
+  the turn for its writes, her context assembled whole (kumbukumbu/domains#16); `late:`, the caller's
   settle for an answer that outlasts the wait, and `answer_by:`, the
   window it holds (brain#166); `recall:`, the text the turn's recall reads
   in place of the note (kumbukumbu#249), a note naming none recalling
@@ -238,31 +238,26 @@ defmodule Oneiroi.Sunna.Wake do
 
   @doc "See `Call.wake/4`."
   defexport(wake(resident_id, key, note, purpose),
-    span: false,
     do: Call.wake(resident_id, key, note, purpose)
   )
 
   @doc "See `Call.wake/5`."
   defexport(wake(resident_id, key, note, purpose, opts),
-    span: false,
     do: Call.wake(resident_id, key, note, purpose, opts)
   )
 
   @doc "See `Call.wake_main/3`."
   defexport(wake_main(resident_id, note, actor),
-    span: false,
     do: Call.wake_main(resident_id, note, actor)
   )
 
   @doc "See `Call.wake_main/4`."
   defexport(wake_main(resident_id, note, actor, opts),
-    span: false,
     do: Call.wake_main(resident_id, note, actor, opts)
   )
 
   @doc "See `ClosingText.settle/2`."
   defexport(closing_settle(answer, handlers),
-    span: false,
     do: ClosingText.settle(answer, handlers)
   )
 

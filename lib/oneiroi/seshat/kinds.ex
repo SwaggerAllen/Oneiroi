@@ -19,7 +19,12 @@ defmodule Oneiroi.Seshat.Kinds do
 
   use Oneiroi.Subsystem, system: :seshat, slug: :kinds
 
+  alias Oneiroi.Seshat.Kinds.Errors
   alias Oneiroi.Seshat.Kinds.Service
+
+  @doc false
+  # The kinds this subsystem builds, gathered by `Oneiroi.Seshat.errors/0` (apsu#93).
+  def errors, do: Errors.all()
 
   @doc "Every system kind, in the registry's order."
   defexport(all(), do: Service.all())
@@ -70,7 +75,7 @@ defmodule Oneiroi.Seshat.Kinds do
   defexport(kind_of(resident_id, path), do: Service.kind_of(resident_id, path))
 
   @doc "The kinds that mint citation edges."
-  defexport(minting(), span: false, do: Service.minting())
+  defexport(minting(), test: true, do: Service.minting())
 
   @doc "A kind's definition by its name, or nil."
   defexport(named(kind), span: false, do: Service.named(kind))

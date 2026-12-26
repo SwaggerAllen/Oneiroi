@@ -53,9 +53,14 @@ defmodule Oneiroi.WakeNotes.Fixtures do
   @janus_steps ~w(cutover/steps/cutover.ex preparation/steps/c0.ex preparation/steps/invitation.ex preparation/steps/packet.ex preparation/steps/panel.ex preparation/steps/pool.ex preparation/steps/questions.ex preparation/steps/tags.ex rites/steps/consent.ex rites/steps/deciding.ex rites/steps/encounter.ex rites/steps/farewell.ex rites/steps/next.ex rites/steps/room.ex screening/steps/judging.ex screening/steps/results.ex screening/steps/screening.ex successions/steps/proposal.ex)
 
   @registries %{
-    "lib/oneiroi/seshat/errors.ex" => Oneiroi.Seshat.Errors,
     "lib/oneiroi/gaia/errors.ex" => Oneiroi.Gaia.Errors,
-    "lib/oneiroi/kumbukumbu/errors.ex" => Oneiroi.Kumbukumbu.Errors,
+    "lib/oneiroi/seshat/household/errors.ex" => Oneiroi.Seshat.Household.Errors,
+    "lib/oneiroi/seshat/library/errors.ex" => Oneiroi.Seshat.Library.Errors,
+    "lib/oneiroi/seshat/memory_reports/errors.ex" => Oneiroi.Seshat.MemoryReports.Errors,
+    "lib/oneiroi/seshat/sheet/errors.ex" => Oneiroi.Seshat.Sheet.Errors,
+    "lib/oneiroi/seshat/sources/errors.ex" => Oneiroi.Seshat.Sources.Errors,
+    "lib/oneiroi/seshat/turns/errors.ex" => Oneiroi.Seshat.Turns.Errors,
+    "lib/oneiroi/seshat/words/errors.ex" => Oneiroi.Seshat.Words.Errors,
     "lib/oneiroi/sunna/questions/errors.ex" => Oneiroi.Sunna.Questions.Errors,
     "lib/oneiroi/sunna/queue/errors.ex" => Oneiroi.Sunna.Queue.Errors,
     "lib/oneiroi/sunna/rules/errors.ex" => Oneiroi.Sunna.Rules.Errors,

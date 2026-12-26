@@ -735,3 +735,11 @@ A system's facade times every call into it, but a split system's subsystems call
 ## #94
 
 An export list of modules is a way in that skips the span, so the export metric undercounted exactly the calls the list made easy, and Boundary cannot export to a system's own children only, so a module shared inside a system was open to every other one. Making the facade the only way in closes both. Some modules cannot be functions: a struct is matched by its name, an event module is what a handler subscribes to, a worker is named in a config. The reason on the line keeps each of those deliberate and visible to the next reader. The lock is how a rule this wide lands without one pull request touching every system: it states the debt that exists, refuses new debt, and makes each pull request that pays some down delete its lines.
+
+## #95
+
+A system finds its subsystems by the macro their facades adopt (apsu#93), so a nested boundary that never adopted it is invisible: its calls go untimed and unattributed, and it contributes nothing to the system's registries, while its doc file still reads as a subsystem's. Nothing failed when one was left out, and the error struct of one split system was. Holding the struct namespaces to the rule as well costs nothing, since every one of them already adopted the macro, and an exemption would be a second shape to remember. A boundary kept apart on purpose, such as a leaf another system depends on instead of the whole system, is a real third case; the reason on its line keeps it deliberate.
+
+## #96
+
+Keeping a registry's answer is right only while its entries are fixed once the application is compiled, and nothing said which registries were not: kumbukumbu's children start the edges' rebuild and refold only while the operator has switched them on, and they stayed current only because that system's facade happened to read every registry afresh. A system that read its children through the kept read would have started without them, or kept them running after the switch went off, and nothing would have failed. Named at the facade, beside the code that reads the setting, the property travels with the entry, and the kept read refuses it outright rather than trusting each caller to choose the right function.

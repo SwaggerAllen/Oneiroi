@@ -565,7 +565,7 @@ defmodule Oneiroi.Janus.Preparation.Promotion do
   end
 
   # The file check's refusal in its own words (Lily's reading,
-  # 2026-12-01: the delivery refusal's kumbukumbu#80/#82, a turn's
+  # 2026-12-01: the delivery refusal's kumbukumbu/domains#14, kumbukumbu#82, a turn's
   # context, read as the selecting turn's, when the file is judged by its
   # own labels). The domains are named, never the words they hold.
   defp file_withheld(%{details: d}, record) do
@@ -647,7 +647,7 @@ defmodule Oneiroi.Janus.Preparation.Promotion do
   # its version's provenance. Nil when the library keeps none (as the
   # house's promotion passes over one it cannot find).
   # A journal day she has not classified is labelled by its rows, each
-  # by its own (kumbukumbu#111, janus#109): the day's file is rendered
+  # by its own (kumbukumbu/domains#12, janus#109): the day's file is rendered
   # from them and written by no turn of its own.
   defp file(resident_id, path, nil) do
     case {Seshat.file_provenance(resident_id, path, nil), journal_day(path)} do

@@ -96,7 +96,7 @@ defmodule Oneiroi.HouseholdCommunicationTest do
   end
 
   defp authors(household, path) do
-    {:ok, commits} = SimaQian.household_log(household, path, 50)
+    {:ok, commits} = SimaQian.repo_log({:household, household}, path, 50)
     Enum.map(commits, & &1.author)
   end
 
@@ -319,7 +319,7 @@ defmodule Oneiroi.HouseholdCommunicationTest do
              Seshat.household_watch(andrew, thread, 24)
 
     # The thread can go back to its house, but the same context cannot
-    # carry its unclassified words into a private letter (kumbukumbu#234).
+    # carry its unclassified words into a private letter (kumbukumbu/retrieval#2).
     person = Kumbukumbu.audience("person", "resident:#{iris.id}")
 
     assert {:error, %{kind: :kumbukumbu_withheld_by_policy}} =

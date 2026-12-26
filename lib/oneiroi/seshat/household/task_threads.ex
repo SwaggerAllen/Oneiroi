@@ -22,6 +22,7 @@ defmodule Oneiroi.Seshat.Household.TaskThreads do
 
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace
   alias Oneiroi.Seshat.Workspace.Space
   alias Oneiroi.Sunna
@@ -53,19 +54,19 @@ defmodule Oneiroi.Seshat.Household.TaskThreads do
   @spec open(String.t(), pos_integer()) :: {:ok, String.t()} | :none | {:error, term()}
   def open(household_id, n) do
     with {:ok, w, task} <- house_task(household_id, n),
-         {:ok, _view} <- Workspace.core_provision_for_write(w) do
-      Workspace.files_locked(w, &opened(&1, n, task))
+         {:ok, _view} <- Workspace.provision_for_write(w) do
+      Workspace.under_lock(w, &opened(&1, n, task))
     end
   end
 
   defp opened(view, n, task) do
     thread = path(n)
 
-    if Workspace.files_has?(view, Path.join(thread, @trunk)),
+    if Workspace.has_file?(view, Path.join(thread, @trunk)),
       do: {:ok, thread},
       else:
         committed(
-          Workspace.files_commit(view, trunk(view, n, task), "#{thread} opened", @platform),
+          Workspace.commit(view, trunk(view, n, task), "#{thread} opened", @platform),
           thread
         )
   end
@@ -77,7 +78,7 @@ defmodule Oneiroi.Seshat.Household.TaskThreads do
       {"by_kind", "platform"},
       {"thread_kind", "task"},
       {"task", Integer.to_string(n)},
-      {"posted_at", Workspace.files_iso(Clock.now())}
+      {"posted_at", Words.iso(Clock.now())}
     ]
 
     body =
@@ -85,8 +86,8 @@ defmodule Oneiroi.Seshat.Household.TaskThreads do
         "A mention here wakes nobody; ask with a queue question on the step."
 
     [
-      {:create, Path.join(path(n), @trunk), Workspace.files_render(meta, body)}
-      | Workspace.core_descriptor(view, Kinds.named("thread"))
+      {:create, Path.join(path(n), @trunk), Words.render(meta, body)}
+      | Workspace.kind_descriptor(view, Kinds.named("thread"))
     ]
   end
 
@@ -100,7 +101,7 @@ defmodule Oneiroi.Seshat.Household.TaskThreads do
           :ok | :none | {:error, term()}
   def line(household_id, n, key, text) do
     meta =
-      [{"by", @platform.name}, {"by_kind", "platform"}] ++ Workspace.files_optional("line", key)
+      [{"by", @platform.name}, {"by_kind", "platform"}] ++ Words.optional_field("line", key)
 
     append(household_id, n, key, meta, text)
   end
@@ -141,8 +142,8 @@ defmodule Oneiroi.Seshat.Household.TaskThreads do
 
   defp append(household_id, n, key, meta, text) do
     with {:ok, w, task} <- house_task(household_id, n),
-         {:ok, _view} <- Workspace.core_provision_for_write(w) do
-      Workspace.files_locked(w, &appended(&1, {n, task}, key, meta, text))
+         {:ok, _view} <- Workspace.provision_for_write(w) do
+      Workspace.under_lock(w, &appended(&1, {n, task}, key, meta, text))
     end
   end
 
@@ -150,7 +151,7 @@ defmodule Oneiroi.Seshat.Household.TaskThreads do
     thread = path(n)
 
     opening =
-      if Workspace.files_has?(view, Path.join(thread, @trunk)), do: [], else: trunk(view, n, task)
+      if Workspace.has_file?(view, Path.join(thread, @trunk)), do: [], else: trunk(view, n, task)
 
     if opening == [] and written?(view, thread, key),
       do: :ok,
@@ -158,16 +159,15 @@ defmodule Oneiroi.Seshat.Household.TaskThreads do
   end
 
   defp write_line(view, thread, opening, meta, text) do
-    number = Workspace.files_next_reply(view, thread)
+    number = Workspace.next_reply_number(view, thread)
 
     meta =
-      meta ++ [{"at", Workspace.files_iso(Clock.now())}, {"reply", Integer.to_string(number)}]
+      meta ++ [{"at", Words.iso(Clock.now())}, {"reply", Integer.to_string(number)}]
 
     change =
-      {:create, Workspace.files_reply_path(thread, number, "oneiroi"),
-       Workspace.files_render(meta, text)}
+      {:create, Words.reply_path(thread, number, "oneiroi"), Words.render(meta, text)}
 
-    case Workspace.files_commit(view, opening ++ [change], "#{thread} ##{number}", @platform) do
+    case Workspace.commit(view, opening ++ [change], "#{thread} ##{number}", @platform) do
       {:ok, _} -> :ok
       failed -> failed
     end
@@ -176,7 +176,7 @@ defmodule Oneiroi.Seshat.Household.TaskThreads do
   defp written?(_view, _thread, nil), do: false
 
   defp written?(view, thread, key) do
-    case Workspace.files_load_thread(view, thread) do
+    case Workspace.load_thread(view, thread) do
       {:ok, t} -> Enum.any?(t.replies, &(&1.meta["line"] == key))
       _none -> false
     end

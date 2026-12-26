@@ -10,9 +10,10 @@ defmodule Oneiroi.Kumbukumbu.NearestDiagnosticTest do
   use Oneiroi.DataCase, async: true
 
   alias Oneiroi.{Config, Fixtures, Kumbukumbu, Repo, Scope}
+  alias Oneiroi.Kumbukumbu.ConversationStore.{Message, Session}
   alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
-  alias Oneiroi.Kumbukumbu.Store
-  alias Oneiroi.Kumbukumbu.Store.{Message, Passage, Session}
+  alias Oneiroi.Kumbukumbu.RetrievalStore
+  alias Oneiroi.Kumbukumbu.RetrievalStore.Passage
 
   @width 1536
   # Every component of every vector seeded here carries this mark, so a
@@ -137,7 +138,7 @@ defmodule Oneiroi.Kumbukumbu.NearestDiagnosticTest do
       %{rows: [[before]]} = Repo.query!("SELECT current_setting('plan_cache_mode')")
 
       inside =
-        Store.passage_bounded(1_000, false, 10, fn ->
+        RetrievalStore.passage_bounded(1_000, false, 10, fn ->
           %{rows: [[mode]]} = Repo.query!("SELECT current_setting('plan_cache_mode')")
           mode
         end)

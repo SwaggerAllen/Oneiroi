@@ -18,7 +18,7 @@ defmodule Oneiroi.Kumbukumbu.DisclosureTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Audience.Disclosure
+  alias Oneiroi.Kumbukumbu.Domains.Disclosure
   alias Oneiroi.Kumbukumbu.Events.DisclosureJudged
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Seshat
@@ -26,7 +26,7 @@ defmodule Oneiroi.Kumbukumbu.DisclosureTest do
 
   # A judge for the test: words that name the meeting disclose it.
   defmodule FakeJudge do
-    @behaviour Oneiroi.Kumbukumbu.Audience.DisclosureJudge
+    @behaviour Oneiroi.Kumbukumbu.Domains.DisclosureJudge
 
     @impl true
     def judge_disclosure(_resident_id, request) do
@@ -180,7 +180,7 @@ defmodule Oneiroi.Kumbukumbu.DisclosureTest do
         ctx.lily
       )
 
-    # The index as a real turn notes it (kumbukumbu#111): each line a
+    # The index as a real turn notes it (kumbukumbu/domains#12): each line a
     # piece, by its own bookmark's domain.
     pieces =
       Pieces.bookmarks(ctx.id, [
@@ -338,7 +338,7 @@ defmodule Oneiroi.Kumbukumbu.DisclosureTest do
     assert verdicts(ctx) == []
   end
 
-  # The witness's ruling, 2026-11-21 (kumbukumbu#91): a soul line calls
+  # The witness's ruling, 2026-11-21 (kumbukumbu/domains#15): a soul line calls
   # the judge only when she asks, and only the lines the audience may not hear.
   test "her review of her own words against her soul: asked for, the kept lines alone, recorded",
        ctx do

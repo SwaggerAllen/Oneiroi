@@ -342,6 +342,7 @@ defmodule Oneiroi.Component do
       # fact the audit's every-export-has-a-test and permission checks
       # are both blocked on (v5 §2.14).
       Module.register_attribute(__MODULE__, :oneiroi_exports, accumulate: true)
+      Module.register_attribute(__MODULE__, :oneiroi_test_exports, accumulate: true)
       @before_compile Oneiroi.Component.API
 
       @impl Oneiroi.Component

@@ -17,8 +17,8 @@ end
 
 defmodule Oneiroi.Seshat.Household.PassageIndex do
   @moduledoc """
-  A shared, disposable vector projection of a house's eligible units
-  (seshat#199). Only the house index worker writes it, off the turn
+  A shared, disposable vector projection of a house's current units,
+  classified or not (seshat/household#4). Only the house index worker writes it, off the turn
   (`Oneiroi.Seshat.Household.HouseIndexWorker`), a bounded pass at a time that
   stops at its first failed call; a turn or a search reads only the
   vectors already there, by the stamps of the units it has just loaded
@@ -44,9 +44,6 @@ defmodule Oneiroi.Seshat.Household.PassageIndex do
   def model, do: Config.fetch!(:kumbukumbu, :embedding_model)
   def chunks(r), do: Library.passage_splitter_chunk(r.text, Config.fetch!(:seshat, :chunk_chars))
 
-  @doc "The platform's one embedding processor, as an audience."
-  def processor, do: Kumbukumbu.audience("processor", model())
-
   @doc "A unit's passages' key: its unit, revision, projection, domains, model and chunks."
   def stamp(r) do
     :crypto.hash(
@@ -58,13 +55,15 @@ defmodule Oneiroi.Seshat.Household.PassageIndex do
 
   @doc """
   One bounded pass for the house of the resident `id`, who pays it
-  (seshat#199): the eligible units with no vectors at their stamp, taken
+  (seshat/household#4): the current units with no vectors at their stamp, taken
   while their passages fit `SESHAT_HOUSE_INDEX_PARTS` (the first always),
   each rechecked and recorded before its call. The house is loaded once
   for the pass, and before each call its head alone is read, the units
   loaded again only when it has moved. A unit edited, restricted or
   withheld since the pass began is skipped with no call, and the pass
-  goes on and says more waits. `{:ok, %{house:, more:}}` where `more`
+  goes on and says more waits. No domain policy is read before a unit's
+  words are sent: the embedding provider is no audience
+  (kumbukumbu/domains#5). `{:ok, %{house:, more:}}` where `more`
   says units still wait; `{:error, :degraded}` at the first failed call,
   every vector already written kept; her refusal when she can no longer
   read the house. A pass that leaves nothing waiting drops the rows no
@@ -74,7 +73,7 @@ defmodule Oneiroi.Seshat.Household.PassageIndex do
     actor = Actor.new(:resident, id)
 
     with {:ok, w, rows, head} <- Units.load_head(actor) do
-      eligible = eligible(id, rows)
+      eligible = Units.reachable(rows)
       {batch, rest} = bounded(missing(w.id, eligible))
 
       case index_all(id, actor, batch, {head, rows}) do
@@ -104,10 +103,6 @@ defmodule Oneiroi.Seshat.Household.PassageIndex do
       _ -> {%{}, :ready}
     end
   end
-
-  # The processor's decision alone (seshat#199): the payer only pays,
-  # and her own access to a domain never limits what is indexed.
-  defp eligible(id, rows), do: Units.allowed(id, rows, processor())
 
   defp bounded(missing) do
     parts = Config.fetch!(:seshat, :house_index_parts)
@@ -140,8 +135,7 @@ defmodule Oneiroi.Seshat.Household.PassageIndex do
   end
 
   @doc """
-  Whether every one of `rows` (units already admitted to the processor)
-  has its vectors: `:ready`, or `:degraded`, a pass then queued for the
+  Whether every one of `rows` (current units) has its vectors: `:ready`, or `:degraded`, a pass then queued for the
   house by the caller. One read of the stamps present; nothing is embedded.
   """
   def status(_house, []), do: :ready
@@ -150,7 +144,7 @@ defmodule Oneiroi.Seshat.Household.PassageIndex do
 
   @doc "A deliberate search's meaning half: its query embedded once, searched against the vectors there."
   def search(id, actor, w, rows, query) do
-    eligible = Units.allowed(id, rows, processor())
+    eligible = Units.reachable(rows)
     status = status(w, eligible)
     {vector, state} = query_vector(id, actor, query, status)
     lookup(w.id, eligible, vector, state)
@@ -232,8 +226,8 @@ defmodule Oneiroi.Seshat.Household.PassageIndex do
     end)
   end
 
-  # Each batch rechecks the unit against the house as it stands and the
-  # processor's policy, and writes its processing record, before its call.
+  # Each batch rechecks the unit against the house as it stands, and
+  # writes its processing record, before its call.
   # `seen` is the pass's one load and the head it was read at.
   defp index(id, actor, row, seen) do
     Library.passage_splitter_batches(
@@ -257,7 +251,7 @@ defmodule Oneiroi.Seshat.Household.PassageIndex do
     with {:ok, {_head, current} = seen} <- recheck(actor, seen) do
       fresh = Enum.filter(current, &(&1.unit == row.unit and stamp(&1) == stamp(row)))
 
-      case Units.allowed(id, fresh, processor()) do
+      case Units.reachable(fresh) do
         [admitted] -> embedded(embed(id, actor, admitted, texts), seen)
         _changed -> {:skipped, seen}
       end
@@ -296,11 +290,10 @@ defmodule Oneiroi.Seshat.Household.PassageIndex do
       unit: row.unit,
       revision: row.revision,
       labels: row.labels,
-      decision: row.decision,
       estimated_tokens: tokens,
       estimated_nanos: if(price, do: price.input_nanos * tokens),
       retention:
-        "seshat_house_passage, platform scope. Recheck membership, participants and policy on access. No vector export. Replace on model, revision or label change. Rebuild from house files."
+        "seshat_house_passage, platform scope. Recheck membership and participants on access. No vector export. Replace on model, revision or label change. Rebuild from house files."
     }
 
     Scope.platform(fn ->

@@ -67,7 +67,7 @@ defmodule Oneiroi.Brain.Plugins.Timeline do
         "\n\n## Your life so far\n" <>
         moment_lines(lifetime, moments, "no pin and nothing weighed 3 before this month")
 
-    # Decided line by line (kumbukumbu#111): each of today's rows by its
+    # Decided line by line (kumbukumbu/domains#12): each of today's rows by its
     # own labels, each moment by its bookmark's domain.
     pieces =
       Pieces.rows(turn.resident_id, Enum.map(today, &elem(&1, 1))) ++

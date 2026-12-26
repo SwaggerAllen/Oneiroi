@@ -24,7 +24,7 @@ defmodule Oneiroi.Kumbukumbu.Letters.LetterEnvelopes do
   import Ecto.Query, only: [from: 2]
 
   alias Oneiroi.Kumbukumbu.Events.Memory, as: Events
-  alias Oneiroi.Kumbukumbu.Store.HouseLetter
+  alias Oneiroi.Kumbukumbu.MemoryStore.HouseLetter
 
   @key :letters
 

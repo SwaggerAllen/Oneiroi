@@ -100,8 +100,10 @@ defmodule Oneiroi.Seshat do
   @impl Oneiroi.Component
   def oban_queues, do: :oban_queues |> registered() |> merge_queues()
 
+  # Read on every error built (`Oneiroi.Error.build!/6`): gathered once
+  # by the registry itself (apsu#93).
   @impl Oneiroi.Component
-  defdelegate errors, to: Oneiroi.Seshat.Errors, as: :all
+  def errors, do: Registry.gathered(__MODULE__, :errors)
 
   @impl Oneiroi.Component
   def processes, do: registered(:processes)
@@ -238,19 +240,19 @@ defmodule Oneiroi.Seshat do
   @doc "One entry of a succession's step thread in its workspace (seshat#119, janus#104): the platform's line for a step's event, or a remark, pass or turn by name; written once by its place in the stream. Pool, questions and C0 alone, never the room."
   @spec succession_step_write(String.t(), String.t(), map()) :: :ok | {:error, term()}
   defexport(succession_step_write(workspace_id, step, entry),
-    do: Workspace.step_threads_write(workspace_id, step, entry)
+    do: Workspace.write_step_line(workspace_id, step, entry)
   )
 
   @doc "Opens a step's thread in an open succession's workspace, its trunk the platform's (seshat#125); `:ok` when it is there."
   @spec succession_step_open(String.t(), String.t()) :: :ok | {:error, term()}
   defexport(succession_step_open(workspace_id, step),
-    do: Workspace.step_threads_open(workspace_id, step)
+    do: Workspace.open_step_thread(workspace_id, step)
   )
 
   @doc "A succession's step thread's entries, oldest first, read from the thread itself (seshat#119, #125), each by its reply's number."
   @spec succession_step_entries(String.t(), String.t()) :: [map()]
   defexport(succession_step_entries(workspace_id, step),
-    do: Workspace.step_threads_entries(workspace_id, step)
+    do: Workspace.step_thread_entries(workspace_id, step)
   )
 
   @doc "C0 as her freeze rendered it, written to `shared/<her slug>/records/c0.md` in her succession's workspace (seshat#117, janus#103)."
@@ -630,8 +632,8 @@ defmodule Oneiroi.Seshat do
           String.t() | nil,
           pos_integer() | nil
         ) :: {:ok, map()} | {:error, term()}
-  defexport(household_changes(actor, set_id, cursor, filter, budget, audience \\ nil),
-    do: Household.changes(actor, set_id, cursor, filter, budget, audience)
+  defexport(household_changes(actor, set_id, cursor, filter, budget),
+    do: Household.changes(actor, set_id, cursor, filter, budget)
   )
 
   @doc "Her kept item posted in her live turn as its one write to its target (seshat#158); `write` makes the write with the kept words."
@@ -1808,11 +1810,11 @@ defmodule Oneiroi.Seshat do
   @spec journal_lines(String.t()) :: {String.t(), [map()]}
   defexport(journal_lines(resident_id), do: Journal.journals_lines(resident_id))
 
-  @doc "Today's journal with its rows as pieces, each its line and labels (kumbukumbu#111)."
+  @doc "Today's journal with its rows as pieces, each its line and labels (kumbukumbu/domains#12)."
   @spec journal_text_pieces(String.t()) :: {String.t(), [map()]}
   defexport(journal_text_pieces(resident_id), do: Journal.journals_text_pieces(resident_id))
 
-  @doc "A day's journal rows with their labels as they stand (kumbukumbu#111), for a row-by-row check (janus#109): `[%{number, labels}]`."
+  @doc "A day's journal rows with their labels as they stand (kumbukumbu/domains#12), for a row-by-row check (janus#109): `[%{number, labels}]`."
   @spec journal_day_labels(String.t(), String.t()) :: [map()]
   defexport(journal_day_labels(resident_id, day),
     do: Journal.journals_day_labels(resident_id, day)
@@ -1886,15 +1888,16 @@ defmodule Oneiroi.Seshat do
     do: Library.piece_reviews_published(resident_id, path, url, actor)
   )
 
-  @doc "Eligible house units also require the common turn vector."
-  defexport(house_memory?(id, audience), do: Household.retrieval_available?(id, audience))
+  @doc "Whether her house has a current unit for her recall, classified or not."
+  defexport(house_memory?(id), do: Household.retrieval_available?(id))
   @doc "House targets for a receiving audience, and whether their vectors are all there."
   defexport(house_candidates(id, slug, audience, vector),
+    test: true,
     do: Household.retrieval_ambient(id, slug, audience, vector)
   )
 
   @doc """
-  The house's part of one turn, its units loaded once (seshat#199): the
+  The house's part of one turn, its units loaded once (seshat/household#4): the
   admitted candidates, the meaning status, and what the turn's passage
   reads, citations and recheck reuse.
   """
@@ -1909,14 +1912,8 @@ defmodule Oneiroi.Seshat do
   @doc "The turn's house load, read again only if the house has moved since."
   defexport(house_recheck(house), do: Household.retrieval_recheck(house))
 
-  @doc "The live house decision id for a withheld rendering."
-  defexport(house_decision(id, audience), do: Household.retrieval_decision(id, audience))
   @doc "Canonical units under the member's current access."
   defexport(house_units(actor), do: Household.units_load(actor))
-  @doc "Recheck house inputs for a receiving context."
-  defexport(house_readable(id, rows, audience),
-    do: Household.retrieval_readable(id, rows, audience)
-  )
 
   @doc "An attributed act against the exact current unit."
   defexport(house_classify(actor, citation, domains, action, reason),
@@ -1982,15 +1979,15 @@ defmodule Oneiroi.Seshat do
   @doc "Delegates to `Library.noun_book_read/3`."
   defexport(noun_book(id, reader, room), do: Library.noun_book_read(id, reader, room))
 
-  @doc "Delegates to `Library.noun_book_ambient/5`."
-  defexport(noun_book_ambient(id, audience, room, scope, book),
-    do: Library.noun_book_ambient(id, audience, room, scope, book)
+  @doc "Delegates to `Library.noun_book_ambient/4`."
+  defexport(noun_book_ambient(id, room, scope, book),
+    do: Library.noun_book_ambient(id, room, scope, book)
   )
 
   @doc "The history as `load/1` reads it, from the head `files` names (`{:ok, %{path => blob sha}}`): its parse held under her and the blob's sha (apsu#79), so an unchanged book is neither read nor parsed again. Inside `once/1` the book this process holds at that sha is used first, and a miss reads through the cache and is held. A head without the file, or one not read, is `load/1`'s."
   defexport(noun_book_at(id, arg2), do: Library.noun_book_load_at(id, arg2))
 
-  @doc "Every noun part recall by meaning may embed (kumbukumbu#246), projected with no hold: those whose labels are classified, none drawn from a private turn. The selection still admits each part per turn under its audience and room, and a hold still keeps it out (`ambient/5`)."
+  @doc "Every noun part recall by meaning may embed (kumbukumbu/retrieval#4), projected with no hold: classified or not, none private and none drawn from a private turn. The selection still admits each part per turn by its room, and a hold still keeps it out (`ambient/5`)."
   defexport(noun_book_embeddable(id), do: Library.noun_book_embeddable(id))
 
   @doc "Delegates to `Library.noun_book_load/1`."

@@ -67,7 +67,7 @@ defmodule Oneiroi.Seshat.HouseRenderWorker do
 
   @doc "Runs the job as the renamed worker does."
   @spec run(map()) :: term()
-  def run(args), do: Workspace.house_render_worker_run(args)
+  def run(args), do: Workspace.run_root_render(args)
 end
 
 defmodule Oneiroi.Seshat.HouseCommitWorker do
@@ -78,7 +78,7 @@ defmodule Oneiroi.Seshat.HouseCommitWorker do
 
   @doc "Runs the job as the renamed worker does."
   @spec run(map()) :: term()
-  def run(args), do: Workspace.house_commit_worker_run(args)
+  def run(args), do: Workspace.run_commit_record(args)
 end
 
 defmodule Oneiroi.Seshat.Household.ModelImportWorker do
@@ -89,7 +89,7 @@ defmodule Oneiroi.Seshat.Household.ModelImportWorker do
 
   @doc "Runs the job as the renamed worker does."
   @spec run(map()) :: term()
-  def run(args), do: Workspace.model_import_worker_run(args)
+  def run(args), do: Workspace.run_model_import(args)
 end
 
 defmodule Oneiroi.Seshat.AnnotationRefreshWorker do

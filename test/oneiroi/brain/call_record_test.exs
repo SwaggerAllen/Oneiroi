@@ -56,7 +56,7 @@ defmodule Oneiroi.Brain.CallRecordTest do
   defp ran(ctx) do
     Oneiroi.Scope.resident(ctx.id, fn ->
       Oneiroi.Repo.one(
-        from(c in Oneiroi.Kumbukumbu.Store.ToolCall,
+        from(c in Oneiroi.Kumbukumbu.ConversationStore.ToolCall,
           where: c.resident_id == ^ctx.id,
           select: c.turn_ref,
           limit: 1

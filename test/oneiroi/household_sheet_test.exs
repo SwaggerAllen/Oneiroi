@@ -703,7 +703,7 @@ defmodule Oneiroi.HouseholdSheetTest do
     assert [%{content: "Mondays: Mira.", posted: nil}] = mine.you.kept
   end
 
-  # What may reach the house narrows (kumbukumbu#80): recovery, declared
+  # What may reach the house narrows (kumbukumbu/domains#14): recovery, declared
   # in her agreement, granted to the house and then not.
   defp recovery_turn!(ctx, ref) do
     Fixtures.declare_domains!(ctx.mira.id, ctx.witness.id, ~w(recovery))

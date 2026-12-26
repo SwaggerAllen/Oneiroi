@@ -16,9 +16,10 @@ defmodule Oneiroi.Kumbukumbu.Search.Passages do
   alias Oneiroi.Apsu.Nearest
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Conversations
+  alias Oneiroi.Kumbukumbu.ConversationStore
   alias Oneiroi.Kumbukumbu.Error
   alias Oneiroi.Kumbukumbu.Retrieval
-  alias Oneiroi.Kumbukumbu.Store
+  alias Oneiroi.Kumbukumbu.RetrievalStore
   alias Oneiroi.Nisaba
   alias Oneiroi.Scope
 
@@ -39,10 +40,10 @@ defmodule Oneiroi.Kumbukumbu.Search.Passages do
     # here and never embedded again.
     {read, waiting} =
       Scope.resident(resident_id, fn ->
-        unmarked = Store.unembedded_messages(resident_id, batch)
-        passaged = Store.passaged(resident_id, unmarked)
+        unmarked = ConversationStore.unembedded_messages(resident_id, batch)
+        passaged = RetrievalStore.passaged(resident_id, unmarked)
         {done, waiting} = Enum.split_with(unmarked, &MapSet.member?(passaged, key(&1)))
-        Store.mark_embedded(resident_id, done, now)
+        ConversationStore.mark_embedded(resident_id, done, now)
         {length(unmarked), waiting}
       end)
 
@@ -78,8 +79,8 @@ defmodule Oneiroi.Kumbukumbu.Search.Passages do
       # at the head of the batch again. A failed embed puts and marks
       # nothing, and they wait for the next run.
       Scope.resident(resident_id, fn ->
-        Store.replace_passages(resident_id, messages, rows)
-        Store.mark_embedded(resident_id, messages, now)
+        RetrievalStore.replace_passages(resident_id, messages, rows)
+        ConversationStore.mark_embedded(resident_id, messages, now)
       end)
 
       {:ok,
@@ -165,11 +166,13 @@ defmodule Oneiroi.Kumbukumbu.Search.Passages do
   defp exact({vector, model, within, limit}, opts),
     do:
       bounded(fn ->
-        Nearest.path(false, fn -> Store.nearest_passages(vector, model, within, limit, opts) end)
+        Nearest.path(false, fn ->
+          RetrievalStore.nearest_passages(vector, model, within, limit, opts)
+        end)
       end)
 
   defp approximate(query, opts) do
-    case Store.passage_index_status() do
+    case RetrievalStore.passage_index_status() do
       :usable -> query |> scanned(opts) |> tagged()
       status -> {:error, unusable(status)}
     end
@@ -178,7 +181,7 @@ defmodule Oneiroi.Kumbukumbu.Search.Passages do
   defp scanned({vector, model, within, limit}, opts) do
     fetch = limit * Config.fetch!(:kumbukumbu, :passage_overfetch)
     opts = [approximate: true] ++ opts
-    scan = fn -> Store.nearest_passages(vector, model, within, limit, opts) end
+    scan = fn -> RetrievalStore.nearest_passages(vector, model, within, limit, opts) end
     bounded(fn -> Nearest.scanning(fetch, scan) end)
   end
 

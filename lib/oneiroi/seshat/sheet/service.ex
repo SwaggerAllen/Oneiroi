@@ -51,6 +51,7 @@ defmodule Oneiroi.Seshat.Sheet.Service do
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household
   alias Oneiroi.Seshat.Turns
+  alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace
   alias Oneiroi.Sunna
 
@@ -68,7 +69,7 @@ defmodule Oneiroi.Seshat.Sheet.Service do
   while the house talks in round-robin threads.
   """
   def sign_up(%Actor{} = actor, via \\ "signup") do
-    with {:ok, household_id} <- Workspace.core_member_household(actor),
+    with {:ok, household_id} <- Workspace.member_household(actor),
          :ok <- may_sign_up(actor, household_id),
          {:ok, events} <-
            Gaia.sheet_sign_up(
@@ -144,7 +145,7 @@ defmodule Oneiroi.Seshat.Sheet.Service do
   sheet's skip; `again` signs her up for her next turn in the same call.
   """
   def close(%Actor{kind: :resident, id: id} = actor, again) do
-    with {:ok, household_id} <- Workspace.core_member_household(actor),
+    with {:ok, household_id} <- Workspace.member_household(actor),
          s = Gaia.sheet(household_id),
          %{} = live <- Turns.sheet_turns_live_of(s, id) || no_live_turn(),
          again = again == true and may_sign_up(actor, household_id) == :ok,
@@ -180,7 +181,7 @@ defmodule Oneiroi.Seshat.Sheet.Service do
 
   @doc "Whether the actor's house talks on the sign-up sheet."
   def actor_on?(%Actor{} = actor) do
-    case Workspace.core_member_household(actor) do
+    case Workspace.member_household(actor) do
       {:ok, household_id} -> on?(household_id)
       _none -> false
     end
@@ -188,7 +189,7 @@ defmodule Oneiroi.Seshat.Sheet.Service do
 
   @doc "A member sets her own wake profile, on_turn or self, with a note (gaia#37, #74)."
   def set_profile(%Actor{} = actor, profile, note) do
-    with {:ok, household_id} <- Workspace.core_household(actor),
+    with {:ok, household_id} <- Workspace.household_id(actor),
          :ok <-
            Gaia.set_household_wake_profile(
              household_id,
@@ -202,7 +203,7 @@ defmodule Oneiroi.Seshat.Sheet.Service do
 
   @doc "She opts out of her digest, or back in (seshat#157)."
   def digest(%Actor{kind: :resident, id: id} = actor, out) when is_boolean(out) do
-    with {:ok, household_id} <- Workspace.core_member_household(actor),
+    with {:ok, household_id} <- Workspace.member_household(actor),
          {:ok, _} <- Gaia.digest_opt(household_id, id, out, @actor),
          do: {:ok, %{digest: not out}}
   end
@@ -218,7 +219,7 @@ defmodule Oneiroi.Seshat.Sheet.Service do
   every member's wake profile, and her own part (her place, her live
   turn, her quota left, her kept writes and answers, hers alone).
   """
-  def state(%Actor{} = actor), do: Workspace.core_reading(actor, :house, &state_of(actor, &1))
+  def state(%Actor{} = actor), do: Workspace.reading(actor, :house, &state_of(actor, &1))
 
   # The workspace's members are the house's, read once with it.
   defp state_of(actor, w) do
@@ -412,7 +413,7 @@ defmodule Oneiroi.Seshat.Sheet.Service do
   applying, and the disclosure check against the turn that composed it.
   """
   def post_kept(%Actor{kind: :resident, id: id} = actor, turn_id, kind, target, write) do
-    with {:ok, household_id} <- Workspace.core_member_household(actor) do
+    with {:ok, household_id} <- Workspace.member_household(actor) do
       s = Gaia.sheet(household_id)
 
       case round_kept(household_id, s, id, to_string(turn_id), kind, target) do
@@ -454,7 +455,7 @@ defmodule Oneiroi.Seshat.Sheet.Service do
   # where the sheet has a turn of hers by that number keeping a write to
   # this thread, that one is meant. A draft never shadows it.
   defp round_kept(household_id, s, id, turn_id, "reply", target) do
-    thread = Workspace.files_thread_path(to_string(target)) || target
+    thread = Words.thread_path(to_string(target)) || target
     sheet_turn = Map.get(s.turns, turn_id)
 
     exact? =
@@ -475,7 +476,7 @@ defmodule Oneiroi.Seshat.Sheet.Service do
   defp post_round_kept(%Actor{id: id} = actor, household_id, rt, write) do
     with :ok <- round_not_posted(rt),
          :ok <- not_held(id),
-         # The composing turn, against the house's audience now (kumbukumbu#81).
+         # The composing turn, against the house's audience now (kumbukumbu/domains#16).
          {:ok, _} <- Turns.household_rounds_answer_allowed(household_id, id, rt.kept_ref, rt.kept),
          {:ok, written} <- write.(%{content: rt.kept, ref: rt.kept_ref}),
          {:ok, _} <-
@@ -550,7 +551,7 @@ defmodule Oneiroi.Seshat.Sheet.Service do
   # thread only while no live thread has its title (seshat#158).
   defp still_applies(household_id, %{kind: "edit", base: base}, "edit", target) do
     with {:ok, view} <- Household.read_view(household_id) do
-      if Map.get(Workspace.files_files(view), target) == base,
+      if Map.get(Workspace.file_shas(view), target) == base,
         do: :ok,
         else: {:error, stale("#{target} changed since your edit was kept")}
     end
@@ -558,7 +559,7 @@ defmodule Oneiroi.Seshat.Sheet.Service do
 
   defp still_applies(household_id, _k, "new_doc", target) do
     with {:ok, view} <- Household.read_view(household_id) do
-      if Workspace.files_has?(view, target),
+      if Workspace.has_file?(view, target),
         do: {:error, stale("a document now stands at #{target}")},
         else: :ok
     end
@@ -568,10 +569,10 @@ defmodule Oneiroi.Seshat.Sheet.Service do
        when is_binary(title) do
     with {:ok, view} <- Household.read_view(household_id) do
       live =
-        Enum.find(Workspace.files_house_thread_ids(view), fn id ->
+        Enum.find(Workspace.house_thread_ids(view), fn id ->
           match?(
             {:ok, %{trunk: %{meta: %{"title" => ^title}}}},
-            Workspace.files_load_thread(view, "threads/" <> id)
+            Workspace.load_thread(view, "threads/" <> id)
           )
         end)
 

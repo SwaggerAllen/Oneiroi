@@ -531,8 +531,7 @@ defmodule Oneiroi.Brain.Library.Household do
              set,
              cursor,
              blank(args["path"]),
-             budget,
-             Map.get(turn, :audience)
+             budget
            ),
          do: Bookmarks.house_changes(turn, page)
   end
@@ -807,9 +806,7 @@ defmodule Oneiroi.Brain.Library.Household do
 
   def call("household_search", args, turn) do
     with {:ok, found} <-
-           Seshat.household_search(turn.resident, to_string(args["q"] || ""), scope(args),
-             audience: Map.get(turn, :audience)
-           ),
+           Seshat.household_search(turn.resident, to_string(args["q"] || ""), scope(args)),
          do: Bookmarks.house_search(turn, found)
   end
 
@@ -1372,7 +1369,7 @@ defmodule Oneiroi.Brain.Library.Household do
 
   defp household_shelf(turn, from) do
     with {:ok, shelf} <-
-           Seshat.household_shelf(turn.resident, from, audience: Map.get(turn, :audience)) do
+           Seshat.household_shelf(turn.resident, from) do
       if from > 0 and from >= shelf.total,
         do: shelf_past_end(from, shelf.total),
         else: Bookmarks.house_shelf(turn, shelf, &shelf_page/1)
@@ -1479,27 +1476,16 @@ defmodule Oneiroi.Brain.Library.Household do
         # A succession workspace's citation (seshat#116) opens there, for
         # a reader on its roster alone, whatever space was asked.
         {{:ok, cite}, _house} ->
-          Seshat.household_read_cited(turn.resident, cite,
-            since: since,
-            audience: Map.get(turn, :audience)
-          )
+          Seshat.household_read_cited(turn.resident, cite, since: since)
 
         {:error, {:ok, cite}} ->
-          Seshat.household_read_cited(turn.resident, cite,
-            since: since,
-            audience: Map.get(turn, :audience)
-          )
+          Seshat.household_read_cited(turn.resident, cite, since: since)
 
         {:error, :error} ->
           # A housemate's published draft, by its citation (seshat#85).
           if Seshat.housemate_cite?(path),
             do: Seshat.household_read_published(turn.resident, path),
-            else:
-              Seshat.household_read(turn.resident, path,
-                at: at,
-                since: since,
-                audience: Map.get(turn, :audience)
-              )
+            else: Seshat.household_read(turn.resident, path, at: at, since: since)
       end
 
     household_read_page(read, turn, path, at, from, since)
@@ -1622,9 +1608,6 @@ defmodule Oneiroi.Brain.Library.Household do
 
   # A read that does not read, said with what was asked (brain#135):
   # the path, the commit.
-  defp household_refused(%{site: :seshat_house_read_policy, meaning: message}, _, _, _),
-    do: message
-
   defp household_refused(%{kind: kind}, path, at, _since)
        when kind in [:seshat_household_no_such_document, :seshat_household_no_such_thread],
        do:

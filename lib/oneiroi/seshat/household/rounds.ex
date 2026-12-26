@@ -14,6 +14,7 @@ defmodule Oneiroi.Seshat.Household.Rounds do
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Replies
   alias Oneiroi.Seshat.Turns
+  alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace
 
   @none %{count: 0, threads: %{}, seen: %{}}
@@ -27,10 +28,10 @@ defmodule Oneiroi.Seshat.Household.Rounds do
   def rounds(%Actor{kind: :resident} = actor, thread_name, what, opts)
       when what in [:skip, :out, :in] do
     with {:ok, %{id: household_id}} <-
-           Workspace.core_participate(actor, Keyword.get(opts, :space, :house)),
+           Workspace.participate(actor, Keyword.get(opts, :space, :house)),
          :ok <- rounds_on(household_id),
          thread when is_binary(thread) <-
-           Workspace.files_thread_path(thread_name) || Workspace.files_no_thread(thread_name),
+           Words.thread_path(thread_name) || Words.no_thread(thread_name),
          {:ok, r} <- rounds_step(actor, household_id, thread, what) do
       {:ok, %{thread: thread, rounds: r}}
     end
@@ -43,8 +44,8 @@ defmodule Oneiroi.Seshat.Household.Rounds do
   # Whom a message in the thread may be sent to (seshat#124): a member's
   # read; [] where the space runs no single turns, or it is no member's.
   def recipients(%Actor{} = actor, thread_name, opts \\ []) do
-    with {:ok, w} <- Workspace.core_participate(actor, Keyword.get(opts, :space, :house)),
-         thread when is_binary(thread) <- Workspace.files_thread_path(thread_name) do
+    with {:ok, w} <- Workspace.participate(actor, Keyword.get(opts, :space, :house)),
+         thread when is_binary(thread) <- Words.thread_path(thread_name) do
       Turns.household_rounds_recipients(w, thread)
     else
       _none -> []
@@ -60,10 +61,10 @@ defmodule Oneiroi.Seshat.Household.Rounds do
 
   def post_kept(%Actor{kind: :resident} = actor, thread_name, turn_id, attrs) do
     with :ok <- kept_alone(attrs),
-         {:ok, household_id} <- Workspace.core_member_household(actor),
+         {:ok, household_id} <- Workspace.member_household(actor),
          :ok <- rounds_on(household_id),
          thread when is_binary(thread) <-
-           Workspace.files_thread_path(thread_name) || Workspace.files_no_thread(thread_name) do
+           Words.thread_path(thread_name) || Words.no_thread(thread_name) do
       reply = fn actor, thread, words ->
         Replies.reply(actor, thread, Map.put(words, "in_reply_to", attrs["in_reply_to"]),
           turn_ref: attrs["written_in"]
@@ -84,7 +85,7 @@ defmodule Oneiroi.Seshat.Household.Rounds do
     do: Turns.household_rounds_opt(actor, household_id, thread, what == :out)
 
   defp kept_alone(attrs) do
-    if Enum.any?(["content", "vote"], &(Workspace.files_blank(attrs[&1]) != nil)),
+    if Enum.any?(["content", "vote"], &(Words.blank(attrs[&1]) != nil)),
       do:
         {:error, Error.new(:seshat_household_kept_with_words, :seshat_household_kept_with_words)},
       else: :ok
@@ -98,7 +99,7 @@ defmodule Oneiroi.Seshat.Household.Rounds do
 
   @doc false
   def pushes(%Actor{kind: :witness} = actor) do
-    with {:ok, household_id} <- Workspace.core_member_household(actor),
+    with {:ok, household_id} <- Workspace.member_household(actor),
          do: {:ok, Gaia.household_pushes(household_id, actor.id)}
   end
 
@@ -107,7 +108,7 @@ defmodule Oneiroi.Seshat.Household.Rounds do
 
   @doc false
   def set_push(%Actor{kind: :witness} = actor, kind, on) do
-    with {:ok, household_id} <- Workspace.core_member_household(actor),
+    with {:ok, household_id} <- Workspace.member_household(actor),
          :ok <- Gaia.set_household_push(household_id, to_string(kind || ""), on, actor),
          do: {:ok, Gaia.household_pushes(household_id, actor.id)}
   end
@@ -117,7 +118,7 @@ defmodule Oneiroi.Seshat.Household.Rounds do
 
   @doc false
   def clear_suspension(%Actor{kind: :witness} = actor, resident_id) do
-    with {:ok, household_id} <- Workspace.core_member_household(actor),
+    with {:ok, household_id} <- Workspace.member_household(actor),
          do: Turns.household_rounds_clear(actor, household_id, to_string(resident_id || ""))
   end
 
@@ -126,8 +127,8 @@ defmodule Oneiroi.Seshat.Household.Rounds do
 
   @doc false
   def unread(%Actor{kind: :witness} = actor) do
-    Workspace.core_reading(actor, :house, fn ws ->
-      with {:ok, view} <- Workspace.core_read_view(ws),
+    Workspace.reading(actor, :house, fn ws ->
+      with {:ok, view} <- Workspace.read_view(ws),
            do: {:ok, counted(actor, "house:" <> ws.id, Turns.gate_writes(view))}
     end)
   end
@@ -140,8 +141,8 @@ defmodule Oneiroi.Seshat.Household.Rounds do
   # of its own, `work:<household>`, so the house's and Work's are read
   # apart. The platform's lines and link lines are never unread.
   def work_unread(%Actor{kind: :witness} = actor) do
-    Workspace.core_reading(actor, :house, fn ws ->
-      with {:ok, view} <- Workspace.core_read_view(ws), do: {:ok, work_counted(actor, ws, view)}
+    Workspace.reading(actor, :house, fn ws ->
+      with {:ok, view} <- Workspace.read_view(ws), do: {:ok, work_counted(actor, ws, view)}
     end)
   end
 
@@ -159,8 +160,8 @@ defmodule Oneiroi.Seshat.Household.Rounds do
   # The house's unread and Work's together (seshat#96, #128), from one
   # read of the house's tree: the unread count reads both on every load.
   def unreads(%Actor{kind: :witness} = actor) do
-    Workspace.core_reading(actor, :house, fn ws ->
-      with {:ok, view} <- Workspace.core_read_view(ws) do
+    Workspace.reading(actor, :house, fn ws ->
+      with {:ok, view} <- Workspace.read_view(ws) do
         # Both read once: the posts of both, then the marks of both.
         {writes, work} = Turns.gate_writes_and_work(view)
         {house_subject, work_subject} = {"house:" <> ws.id, "work:" <> ws.id}
@@ -205,7 +206,7 @@ defmodule Oneiroi.Seshat.Household.Rounds do
     now = Clock.now()
 
     :ok =
-      Workspace.core_after_reading(fn ->
+      Workspace.after_reading(fn ->
         _ = Gaia.mark_seen(actor.id, subject, "*", now, actor)
       end)
 
@@ -225,14 +226,14 @@ defmodule Oneiroi.Seshat.Household.Rounds do
   def mark_seen(actor, thread, at, of \\ :house)
 
   def mark_seen(%Actor{kind: :witness} = actor, nil, %DateTime{} = at, of) do
-    with {:ok, household_id} <- Workspace.core_member_household(actor),
+    with {:ok, household_id} <- Workspace.member_household(actor),
          do: Gaia.mark_seen(actor.id, "#{of}:" <> household_id, "*", at, actor)
   end
 
   def mark_seen(%Actor{kind: :witness} = actor, thread, %DateTime{} = at, of) do
-    with {:ok, household_id} <- Workspace.core_member_household(actor),
+    with {:ok, household_id} <- Workspace.member_household(actor),
          path when is_binary(path) <-
-           Workspace.files_thread_path(thread) || Workspace.files_no_thread(thread),
+           Words.thread_path(thread) || Words.no_thread(thread),
          do: Gaia.mark_seen(actor.id, "#{of}:" <> household_id, path, at, actor)
   end
 

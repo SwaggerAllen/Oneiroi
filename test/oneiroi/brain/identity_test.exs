@@ -41,7 +41,12 @@ defmodule Oneiroi.Brain.IdentityTest do
              Enum.find(entries, &(&1.label == file))
 
     assert {:ok, bad} =
-             Oneiroi.SimaQian.repository_put(id, file, "Different words", "Mismatch", ctx.actor)
+             Oneiroi.SimaQian.repo_write(
+               {:resident, id},
+               [{:put, file, "Different words", :any}],
+               "Mismatch",
+               Oneiroi.SimaQian.repo_author(ctx.actor)
+             )
 
     Oneiroi.Scope.resident(id, fn ->
       Oneiroi.Repo.query!("UPDATE agathos_daimon_resident SET last_backup_commit = $1", [bad])

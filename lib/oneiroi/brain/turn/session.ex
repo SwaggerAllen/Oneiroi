@@ -112,7 +112,8 @@ defmodule Oneiroi.Brain.Turn.Session do
           {:ok, map()} | {:error, term()}
   def wake(resident_id, session_key, note, purpose, opts \\ []) do
     with {:ok, pid} <- ensure(resident_id, session_key) do
-      # An audience past the dyad rides to the turn (kumbukumbu#81).
+      # An audience past the dyad rides to the turn, and so does one it is
+      # composed for on purpose (kumbukumbu/domains#16).
       item = %{
         ref: nil,
         text: note,
@@ -121,6 +122,7 @@ defmodule Oneiroi.Brain.Turn.Session do
           [as: :note, purpose: purpose] ++
             Keyword.take(opts, [
               :audience,
+              :composed_for,
               :sealed,
               :answer_by,
               :surface_kind,

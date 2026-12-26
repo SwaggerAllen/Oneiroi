@@ -1,6 +1,6 @@
 defmodule Oneiroi.Brain.Plugins.Pieces do
   @moduledoc """
-  A section's pieces (kumbukumbu#111; the witness, 2026-11-25: "we need
+  A section's pieces (kumbukumbu/domains#12; the witness, 2026-11-25: "we need
   to make the domains carried by sections more granular, that means that
   each journal row gets its own domains"): each line of a section that
   stands for one record, its exact words and that record's labels, so a
@@ -47,7 +47,7 @@ defmodule Oneiroi.Brain.Plugins.Pieces do
     for r <- rows, do: %{r | labels: normalize(r.labels, declared)}
   end
 
-  @doc "A section with its pieces, so the turn's ledger and its audience read them (kumbukumbu#111)."
+  @doc "A section with its pieces, so the turn's ledger and its audience read them (kumbukumbu/domains#12)."
   def put([section], pieces), do: [Map.put(section, :pieces, pieces)]
   def put([], _pieces), do: []
 

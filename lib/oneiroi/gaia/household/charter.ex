@@ -261,7 +261,7 @@ defmodule Oneiroi.Gaia.Household.Charter do
 
   defp item?(%{"setting" => "house_domains", "value" => value} = item) do
     map_size(item) == 2 and is_binary(value) and byte_size(value) <= @prose_max and
-      not is_nil(HouseDomains.decode(value))
+      HouseDomains.proposable?(value)
   end
 
   defp item?(%{"setting" => key, "value" => value} = item) when map_size(item) == 2,

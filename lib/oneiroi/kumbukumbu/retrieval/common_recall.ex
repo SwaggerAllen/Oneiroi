@@ -1,14 +1,15 @@
 defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
   @moduledoc """
-  The shared, bounded selection over canonical records already admitted by the
-  current audience. The ranker receives no private plane or unverified source
+  The shared, bounded selection over canonical records already admitted by
+  room and currency, with no audience decision (kumbukumbu/domains#3). The ranker receives no private plane or unverified source
   words. It neither writes retrieval facts nor learns from them.
   """
 
   alias Oneiroi.Config
-  alias Oneiroi.Kumbukumbu.Audience
+  alias Oneiroi.Kumbukumbu.ConversationStore
+  alias Oneiroi.Kumbukumbu.Domains
   alias Oneiroi.Kumbukumbu.Retrieval.Index
-  alias Oneiroi.Kumbukumbu.Store
+  alias Oneiroi.Kumbukumbu.RetrievalStore
   alias Oneiroi.Scope
 
   defmodule Candidate do
@@ -90,19 +91,21 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
     |> Enum.reject(&is_nil/1)
     |> Enum.uniq()
     |> Enum.chunk_every(@refs_per_statement)
-    |> Enum.flat_map(fn batch -> Scope.resident(id, fn -> Store.recall_labels(batch) end) end)
-    |> Enum.group_by(&elem(&1, 0), &Audience.scene_facts_label/1)
+    |> Enum.flat_map(fn batch ->
+      Scope.resident(id, fn -> ConversationStore.recall_labels(batch) end)
+    end)
+    |> Enum.group_by(&elem(&1, 0), &Domains.scene_facts_label/1)
     |> Map.new(fn {ref, labels} -> {ref, Enum.uniq(labels)} end)
   end
 
-  @doc "A scene's labels by range: `Audience.scene_facts_scene_labels/2`."
-  defdelegate scene_labels(id, scenes), to: Audience, as: :scene_facts_scene_labels
+  @doc "A scene's labels by range: `Domains.scene_facts_scene_labels/2`."
+  defdelegate scene_labels(id, scenes), to: Domains, as: :scene_facts_scene_labels
 
-  @doc "Each range's bounds: `Audience.scene_facts_scene_bounds/2`."
-  defdelegate scene_bounds(id, scenes), to: Audience, as: :scene_facts_scene_bounds
+  @doc "Each range's bounds: `Domains.scene_facts_scene_bounds/2`."
+  defdelegate scene_bounds(id, scenes), to: Domains, as: :scene_facts_scene_bounds
 
-  @doc "The checks whose terms a range covers: `Audience.scene_facts_covered_terms/2`."
-  defdelegate covered_terms(id, checks), to: Audience, as: :scene_facts_covered_terms
+  @doc "The checks whose terms a range covers: `Domains.scene_facts_covered_terms/2`."
+  defdelegate covered_terms(id, checks), to: Domains, as: :scene_facts_covered_terms
 
   @doc """
   One page of her nearest transcript passages past their doors
@@ -118,8 +121,8 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
     fetch = limit * Config.fetch!(:kumbukumbu, :passage_overfetch)
 
     Scope.resident(id, fn ->
-      approximate = if is_nil(approximate), do: Store.passage_index?(), else: approximate
-      Store.passage_page(id, vector, model, fetch, cursor, approximate)
+      approximate = if is_nil(approximate), do: RetrievalStore.passage_index?(), else: approximate
+      RetrievalStore.passage_page(id, vector, model, fetch, cursor, approximate)
     end)
   end
 
@@ -132,7 +135,10 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
   def bounded_passages(id, limit, fun) do
     ms = Config.fetch!(:kumbukumbu, :passage_timeout_ms)
     fetch = limit * Config.fetch!(:kumbukumbu, :passage_overfetch)
-    Scope.resident(id, fn -> Store.passage_bounded(ms, Store.passage_index?(), fetch, fun) end)
+
+    Scope.resident(id, fn ->
+      RetrievalStore.passage_bounded(ms, RetrievalStore.passage_index?(), fetch, fun)
+    end)
   end
 
   @doc """
@@ -141,60 +147,58 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
   its words (kumbukumbu#236).
   """
   def target_turns(_id, []), do: []
-  def target_turns(id, targets), do: Scope.resident(id, fn -> Store.target_turns(id, targets) end)
+
+  def target_turns(id, targets),
+    do: Scope.resident(id, fn -> ConversationStore.target_turns(id, targets) end)
 
   @doc """
-  Reject missing labels and out-of-room words before ranking. Recheck all
-  sources against the receiving audience. A house target is checked
-  against its current revision and labels: `house`, the turn's one load
-  of them by target (seshat#199), or read here when none is given.
+  Her recall's admission (kumbukumbu/domains#3): the room, the current
+  domain and the common room (kumbukumbu#72), with a house's units and
+  unclassified records reaching every room; nothing private. No audience
+  decision, since what she is shown is never a write. A house target is checked against its
+  current revision and labels: `house`, the turn's one load of them by
+  target (seshat/household#4), or read here when none is given.
   """
-  def admit(id, rows, room, audience, house \\ nil) do
-    rows = Enum.filter(rows, &classified?(&1.labels))
+  def admit(id, rows, room, house \\ nil) do
+    rows = Enum.reject(rows, &private?(&1.labels))
     cached = for %{citation: "house/" <> _ = ref, revision: _} <- rows, do: ref
     current = if is_map(house), do: house, else: metadata_many(id, cached)
-    rows = Enum.filter(rows, &current?(&1, current))
-    inputs = for row <- rows, do: %{id: row.citation, labels: audience_labels(row.labels)}
-    authorized(rows, room, Audience.decide_for(id, inputs, audience, :hard))
+
+    Enum.filter(rows, &(current?(&1, current) and in_reach?(&1, room)))
   end
+
+  # A house unit is no room's (kumbukumbu/retrieval#3); an unclassified
+  # label names no domain to scope by, so it is never out of the room.
+  defp in_reach?(%{citation: "house/" <> _}, _room), do: true
+
+  defp in_reach?(%{labels: [_ | _] = labels}, room) do
+    Enum.all?(labels, fn
+      %{"person" => "house/" <> _} -> true
+      %{"kind" => "unclassified"} -> true
+      label -> in_room?([label], room)
+    end)
+  end
+
+  defp in_reach?(_unclassified, _room), do: true
 
   defp current?(%{citation: "house/" <> _ = ref, revision: rev, labels: labels}, current),
     do: match?(%{revision: ^rev, labels: ^labels}, current[ref])
 
   defp current?(_, _), do: true
 
-  defp classified?([_ | _] = labels) do
-    Enum.all?(labels, fn
-      %{"kind" => "common_room"} -> true
-      %{"person" => p, "domain" => d} -> is_binary(p) and is_binary(d)
-      _ -> false
-    end)
-  end
+  defp private?(labels) when is_list(labels),
+    do: Enum.any?(labels, &match?(%{"kind" => "private"}, &1))
 
-  defp classified?(_), do: false
+  defp private?(:private), do: true
+  defp private?(_labels), do: false
 
   @doc """
   Whether a record with these labels may be embedded for recall by
-  meaning (kumbukumbu#246): classified, and nothing private, sealed or
-  unlabelled among them. The query still admits each record per turn.
+  meaning (kumbukumbu/retrieval#4): classified or not, so long as none is
+  private. The embedding provider is no audience (kumbukumbu/domains#5).
+  The query still admits each record per turn.
   """
-  def embeddable?(labels), do: classified?(labels)
-
-  @doc "Keep only allowed rows whose every off-room domain has an explicit grant."
-  def authorized(rows, room, decision) do
-    allowed = MapSet.new(decision.allowed)
-
-    Enum.filter(rows, fn row ->
-      MapSet.member?(allowed, row.citation) and classified?(row.labels) and
-        Enum.all?(row.labels, fn label ->
-          match?(%{"person" => "house/" <> _}, label) or in_room?([label], room) or
-            granted?(label, decision)
-        end)
-    end)
-  end
-
-  defp granted?(%{"person" => p, "domain" => d}, decision),
-    do: Audience.explicit_grant?(decision, %{person: p, domain: d})
+  def embeddable?(labels), do: not private?(labels)
 
   def in_room?([_ | _] = labels, room) do
     Enum.all?(labels, fn
@@ -211,26 +215,19 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
 
   def in_room?(_, _), do: false
 
-  defp audience_labels(labels) do
-    Enum.map(labels, fn
-      %{"kind" => "common_room"} -> %{person: "*", domain: "common-room"}
-      %{"person" => p, "domain" => d} -> %{person: p, domain: d}
-    end)
-  end
+  def inventory(id), do: Scope.resident(id, &RetrievalStore.recall_inventory/0)
 
-  def inventory(id), do: Scope.resident(id, &Store.recall_inventory/0)
+  @doc "A target's current retrieval identity and inherited policy: `Domains.ledger_metadata/2`."
+  defdelegate metadata(id, target), to: Domains, as: :ledger_metadata
 
-  @doc "A target's current retrieval identity and inherited policy: `Audience.ledger_metadata/2`."
-  defdelegate metadata(id, target), to: Audience, as: :ledger_metadata
-
-  @doc "`metadata/2` for many targets: `Audience.ledger_metadata_many/2`."
-  defdelegate metadata_many(id, targets), to: Audience, as: :ledger_metadata_many
+  @doc "`metadata/2` for many targets: `Domains.ledger_metadata_many/2`."
+  defdelegate metadata_many(id, targets), to: Domains, as: :ledger_metadata_many
 
   @doc """
-  The keys of `metas` (target => metadata) that `permitted?/4` would allow,
-  decided in one audience decision rather than one per target.
+  The keys of `metas` (target => metadata) that `permitted?/3` would allow,
+  admitted in one pass rather than one per target.
   """
-  def permitted_keys(id, metas, room, audience) do
+  def permitted_keys(id, metas, room) do
     {labelled, open} =
       Enum.split_with(metas, fn {_key, meta} -> is_map(meta) and is_map_key(meta, :labels) end)
 
@@ -242,19 +239,19 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
     open
     |> Enum.reject(fn {_key, meta} -> match?(%{sealed: true}, meta) end)
     |> MapSet.new(&elem(&1, 0))
-    |> MapSet.union(MapSet.new(admit(id, rows, room, audience), & &1.citation))
+    |> MapSet.union(MapSet.new(admit(id, rows, room), & &1.citation))
   end
 
   @doc "The record endpoints an evidence route names, for a batched `metadata_many/2`."
   def route_endpoints(evidence), do: evidence |> endpoints() |> Enum.uniq()
 
-  def permitted?(_, %{sealed: true}, _, _), do: false
+  def permitted?(_, %{sealed: true}, _), do: false
 
-  def permitted?(id, %{labels: labels}, room, audience) do
-    admit(id, [%{citation: "target", labels: labels}], room, audience) != []
+  def permitted?(id, %{labels: labels}, room) do
+    admit(id, [%{citation: "target", labels: labels}], room) != []
   end
 
-  def permitted?(_, _, _, _), do: true
+  def permitted?(_, _, _), do: true
 
   defp reference(%{evidence: %{lineage: lineage}}) when is_binary(lineage),
     do: "lineage:" <> lineage
@@ -266,7 +263,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
 
   # Every fact her own turn earned is kept at canonical grain: the turn
   # already passed each record's own boundary when it reached it, and every
-  # later read rechecks what it shows (`visible/3`, janus#151).
+  # later read rechecks what it shows (`visible/3`, janus/preparation#4).
   def prepare(id, key, _turn, uses) do
     refs =
       uses
@@ -283,7 +280,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
     lookup = metadata_many(id, Enum.uniq(refs ++ routes))
 
     allowed =
-      permitted_keys(id, lookup, Audience.domains_current(id, key), Audience.audience("dyad", id))
+      permitted_keys(id, lookup, Domains.rooms_current(id, key))
 
     for u <- uses,
         keep?(u, allowed, lookup),
@@ -321,9 +318,8 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
   defp stable(_, lineage), do: "lineage:" <> lineage
 
   def visible({:account, _}, id, rows) when is_binary(id) do
-    audience = Audience.audience("dyad", id)
     keys = Enum.flat_map(rows, &[&1.target | route_endpoints(&1[:evidence])])
-    allowed = permitted_keys(id, metadata_many(id, keys), nil, audience)
+    allowed = permitted_keys(id, metadata_many(id, keys), nil)
 
     Enum.filter(rows, fn row ->
       MapSet.member?(allowed, row.target) and
@@ -333,13 +329,13 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
 
   def visible(_, _, rows), do: rows
 
-  def routes_allowed?(id, evidence, room, audience) do
+  def routes_allowed?(id, evidence, room) do
     case route_endpoints(evidence) do
       [] ->
         true
 
       keys ->
-        allowed = permitted_keys(id, metadata_many(id, keys), room, audience)
+        allowed = permitted_keys(id, metadata_many(id, keys), room)
         Enum.all?(keys, &MapSet.member?(allowed, &1))
     end
   end
@@ -373,7 +369,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
 
   @doc "Read only learned connections between admitted endpoints, after the established cutover."
   def connect(id, slug, rows, seeds) do
-    if Store.edge_tables_refold_swapped?() and seeds != [] do
+    if RetrievalStore.edge_tables_refold_swapped?() and seeds != [] do
       keys =
         Map.new(rows, fn row ->
           name = String.replace_prefix(row.citation, slug <> ":", "")
@@ -381,7 +377,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
         end)
 
       starts = for name <- seeds, do: Map.fetch!(keys, name)
-      edges = Scope.resident(id, fn -> Store.record_edges(starts) end)
+      edges = Scope.resident(id, fn -> RetrievalStore.record_edges(starts) end)
       links = Enum.group_by(edges, & &1.destination)
 
       Enum.map(rows, &linked(&1, slug, links))

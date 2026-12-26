@@ -181,10 +181,10 @@ defmodule Oneiroi.Seshat.Library.NounBook do
 
   # `book`, when given, is what `load/1` read: a caller inside a read
   # transaction loads it first, since the load reads the repository.
-  def ambient(id, audience, room, scope, book \\ nil) do
+  def ambient(id, room, scope, book \\ nil) do
     {events, _} = book || load(id)
     inputs = for e <- events, do: %{citation: e["id"], labels: e["labels"]}
-    admitted = Kumbukumbu.common_recall_admit(id, inputs, room, audience)
+    admitted = Kumbukumbu.common_recall_admit(id, inputs, room)
     allowed = MapSet.new(admitted, & &1.citation)
     limits = for e <- events, e["op"] == "narrow", into: %{}, do: {e["part"], e["id"]}
     protected = protected_sources(id, events)
@@ -204,10 +204,10 @@ defmodule Oneiroi.Seshat.Library.NounBook do
   end
 
   @doc """
-  Every noun part recall by meaning may embed (kumbukumbu#246), projected
-  with no hold: those whose labels are classified, none drawn from a
-  private turn. The selection still admits each part per turn under its
-  audience and room, and a hold still keeps it out (`ambient/5`).
+  Every noun part recall by meaning may embed (kumbukumbu/retrieval#4),
+  projected with no hold: classified or not, none private and none drawn
+  from a private turn. The selection still admits each part per turn by
+  its room, and a hold still keeps it out (`ambient/5`).
   """
   def embeddable(id) do
     {events, _} = load(id)

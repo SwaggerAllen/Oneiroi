@@ -271,52 +271,44 @@ defmodule Oneiroi.Brain.Library.Letters do
     id = turn.resident_id
     letters = AgathosDaimon.self_letters(id)
 
-    # Her own deliberate read in her dyad is whole (janus#152 fails
-    # closed for ambient use only).
-    if Toolkit.read_access_dyad?(turn),
-      do: letters,
-      else: admitted_self(turn, Kumbukumbu.with_derived(id, "self_letter", letters, & &1.number))
-  end
-
-  defp admitted_self(turn, letters) do
-    id = turn.resident_id
-
-    origins = Kumbukumbu.common_recall_labels(id, Enum.map(letters, & &1.turn_ref))
-    locked = Kumbukumbu.memory_locked_sessions(id)
-    key = Map.get(turn, :session_key)
-    room = if key, do: Kumbukumbu.domain_now(id, key)
-    audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
-
-    rows =
-      for letter <- letters,
-          not MapSet.member?(locked, letter.session_key) do
-        labels = List.wrap(letter.labels) ++ List.wrap(origins[letter.turn_ref])
-        %{citation: "self_letter/#{letter.number}", labels: labels, letter: letter}
-      end
-
-    for c <- Kumbukumbu.common_recall_admit(id, rows, room, audience), do: c.letter
+    # Her own deliberate read is whole in every turn
+    # (kumbukumbu/domains#3); past her dyad a letter of a private
+    # session stays unread (brain#222).
+    if Toolkit.read_access_dyad?(turn) do
+      letters
+    else
+      locked = Kumbukumbu.memory_locked_sessions(id)
+      Enum.reject(letters, &MapSet.member?(locked, &1.session_key))
+    end
   end
 
   @doc """
-  The letters this turn may read. A deliberate read in her dyad is whole,
-  a sealed one of hers included, since her own tools read her own copy
-  whole (kumbukumbu#93); an ambient section and any turn past the dyad
-  take only what the audience decision admits.
+  The letters this turn may read. A deliberate read is whole in every
+  turn (kumbukumbu/domains#3): in her dyad a sealed one of hers
+  included, since her own tools read her own copy whole (kumbukumbu#93);
+  past it, a sealed one only for its own parties and none of a private
+  session. An ambient section takes what her recall admits by room
+  (kumbukumbu#72), with no audience decision.
   """
   def authorized(turn, letters, deliberate \\ true)
 
   def authorized(_turn, [], _deliberate), do: []
 
   def authorized(turn, letters, true) do
-    if Toolkit.read_access_dyad?(turn) do
-      id = turn.resident_id
+    id = turn.resident_id
 
+    if Toolkit.read_access_dyad?(turn) do
       Enum.filter(
         letters,
         &(not &1.sealed or Kumbukumbu.letter_view(&1, {:resident, id}) == :whole)
       )
     else
-      authorized(turn, letters, false)
+      locked = Kumbukumbu.memory_locked_sessions(id)
+
+      Enum.filter(
+        letters,
+        &(permitted?(turn, &1) and not MapSet.member?(locked, &1.from_session))
+      )
     end
   end
 
@@ -324,7 +316,6 @@ defmodule Oneiroi.Brain.Library.Letters do
     id = turn.resident_id
     key = Map.get(turn, :session_key)
     room = if key, do: Kumbukumbu.domain_now(id, key)
-    audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
     locked = Kumbukumbu.memory_locked_sessions(id)
     letters = Kumbukumbu.with_derived(id, "letter", letters, & &1.number)
     origins = Kumbukumbu.common_recall_labels(id, Enum.map(letters, & &1.turn_ref))
@@ -341,7 +332,7 @@ defmodule Oneiroi.Brain.Library.Letters do
         %{citation: "letter/#{letter.number}", labels: labels, letter: letter}
       end
 
-    for c <- Kumbukumbu.common_recall_admit(id, candidates, room, audience), do: c.letter
+    for c <- Kumbukumbu.common_recall_admit(id, candidates, room), do: c.letter
   end
 
   defp permitted?(%{sealed: [_ | _] = parties, resident_id: id}, %{sealed: true} = letter) do

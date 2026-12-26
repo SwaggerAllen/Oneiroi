@@ -199,6 +199,7 @@ Text until PR #402.
 ## kumbukumbu#246
 
 Word matching was these kinds' only automatic reach, so cutting it (kumbukumbu#236) left them reached only when something named them. Chunks of their own give them the reach turns and documents have, at the same grain and through the same query and room, so a paragraph about a harbour finds a journal row about lanterns there without their sharing a word. A row is cut as a row because its rendered day file mixes rows under different labels in one paragraph, and a chunk of it could neither name one row nor carry one row's words without its neighbours'. Only what some audience could be admitted to is sent, so a sealed or private record never reaches the provider; and since the query reads only records admission already let in, a stray chunk cannot widen what a turn sees. The digest keys a record's chunks to its words, so the cost is paid once per wording and an edited record never answers for words it no longer holds. The pass runs off the turn, bounded, one job at a time, writing each group after its call returns, because a whole corpus embedded in one process ran a node out of memory (seshat#15) and a provider call made with a transaction open holds a connection for as long as the provider takes. Over the admitted records the index is read only where pgvector's iterative scans carry it past the row policy and the admitted set until enough pass: without them an index filtered after it stops returns fewer than the nearest admitted chunks on a table every resident shares (8 of 10, measured), so the read is exact there, a short answer is read again exactly, and a small admitted set is exact because its rows cost less than walking the graph past everyone else's (apsu#83). The exact distance grows with her records, which is why the index carries the large sets. The pass's reads are bounded too, since a resident's whole history read in one statement held a connection past its checkout on a long history, and a pass that fails waits before it runs again and is the resident's only one, since one failing back to back with a fresh one queued every tick held a connection and Postgres continuously, and turn starts behind it timed out. The switch lets an operator stop the load at once, without a deploy.
+Text until PR #461.
 
 ## kumbukumbu#247
 
@@ -216,9 +217,11 @@ Text until PR #411.
 
 ## kumbukumbu#233
 A house that is searched by its own pipeline drifts from her recall: two scorers, two budgets and two sets of measurements disagree about the same words, and every improvement has to be made twice. Treating house units as one more source of targets keeps one selector, one cap and one record, so a house earns a line only the way her own records do, and a change to how her own records are found reaches the house in the same change. Each opening paragraph already has a query vector. Searching the house with it costs no second embedding call. Word matching left her own recall (kumbukumbu#236), so it is not in the house's either. A switch of the house's own would let shared memory be turned off while access stays, which is not the outcome; the controls that already govern her recall govern the house's part of it.
+Text until PR #461.
 
 ## kumbukumbu#234
 The house's words are governed by the house, so the same deny-before-allow decision the dyad uses is asked with the house's catalogue in place of her agreement, and neither owner's policy leaks into the other's records. Each boundary is decided separately because being allowed into her own composition says nothing about delivery to anyone else. Unclassified words cannot be safely given to ambient recall or a processor, but blocking her own deliberate read of them in her own dyad would make the house less usable than her own records for no protection.
+Text until PR #461.
 
 ## kumbukumbu#235
 A read shows that she looked, not that it mattered; counting it as use teaches the learner from curiosity and inflates what memory credits. House targets have to be counted at the same grain and with the same stages as her own records, or the two cannot be compared and the learner sees two vocabularies. Learning only from her own acts keeps a housemate's prose or reacts from reshaping her memory.
@@ -252,3 +255,12 @@ A work turn's recall carries the feedback on its task, and a task that came back
 ## kumbukumbu#252
 
 A run's turns, its later runs and every round after a review all recall by the same task text and the same earlier rounds, and each read them again from her whole history: the reads the budget exists to bound were repeated for words that had not changed. Held under a key of the words and of everything the reads depend on, a batch read once is not read again, so a later round costs the reads of its newest round alone. The held part is only what the reads found, the nearest passages and chunks; the turns they name, the doors and the room, and the bookmarks' ranking are still read on the turn, so a privacy or room change since reaches every held round at once, and only nearness is as of when it was held, which is said on each paragraph. The turn context's store was the natural home and does not fit: its rows are named by the digest of their own words and checked by it on every read, and an export carries what the events name, whereas a held batch is named by its key and is derived, worth nothing to an export and safe to lose. A change to what a batch reads moves the policy's version in the key, so no held batch outlives the reads that made it.
+
+## #2
+kumbukumbu#234 decided house units at every boundary, reads and rendering among them, which withheld the house's own material from its members. The catalogue is the house's policy for what leaves the house, the dyad's rules at house scale; inside the house there is no audience to protect. Unclassified units are handled as the dyad handles unclassified records: present for the people who own them, and unable to leave until someone classifies them.
+
+## #3
+The recall path is unchanged; only its admission stops asking an audience decision, which kumbukumbu/domains#3 retires for every read.
+
+## #4
+Unclassified records are most of an older history; leaving them unembedded made them unfindable by meaning for no protection (kumbukumbu/domains#5). Sealed and private records keep their exclusion, which is access, not policy.

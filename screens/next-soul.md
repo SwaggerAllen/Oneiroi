@@ -158,13 +158,14 @@ turn.
   - **Propose a version**: every switch, the declared domains
     (agathos-daimon#57: the policies in force carried in; each in words,
     whose and its default, its grants and denials each removable and
-    one added by allow or deny, audience kind and id (a household picked
+    one added by allow or deny, audience kind and id (the kinds
+    kumbukumbu/domains#13 names, never the dyad or a conversation; a household picked
     by name from a dropdown, any household or hers, never typed,
     kumbukumbu#102; what it covers in a line or two, editable in place,
     at most 300 characters, agathos-daimon#62); a new one by whose
     life, its slug, what it covers and its default, "Declare the domain"; the only place
     a domain is typed; the common room's line, its default in words until
-    "Write the common room's policy" adds one to edit, kumbukumbu#97;
+    "Write the common room's policy" adds one to edit, kumbukumbu/domains#13;
     walls are retired, agathos-daimon#58;
     under agathos-daimon#74, in an agreement's first
     version `platform_reads_tool_use` appears on and can be set off

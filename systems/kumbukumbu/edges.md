@@ -34,7 +34,7 @@ What a turn used, as one fact, and the citations it leaves as history; a used re
 
 Its settings besides those its decisions name: the learned edges' pull and floor, `KUMBUKUMBU_EDGE_LAMBDA_PERCENT` (λ, kumbukumbu#46) and `KUMBUKUMBU_EDGE_FLOOR_PERMILLE` (ε, kumbukumbu#160).
 
-Its tables: `kumbukumbu_edge`, `kumbukumbu_edge_turn`, `kumbukumbu_edge_source` and `kumbukumbu_citation_edge`, their rebuild's generation 3 (`kumbukumbu_edge_3`, `kumbukumbu_edge_turn_3`, `kumbukumbu_edge_source_3` and `kumbukumbu_citation_edge_3`), and the resident-only typed edges, `kumbukumbu_record_edge`.
+Its tables, whose schemas, queries and generations kumbukumbu/retrieval-store holds: `kumbukumbu_edge`, `kumbukumbu_edge_turn`, `kumbukumbu_edge_source` and `kumbukumbu_citation_edge`, their rebuild's generation 3 (`kumbukumbu_edge_3`, `kumbukumbu_edge_turn_3`, `kumbukumbu_edge_source_3` and `kumbukumbu_citation_edge_3`), and the resident-only typed edges, `kumbukumbu_record_edge`.
 
 ## Decisions
 
@@ -124,4 +124,4 @@ Its tables: `kumbukumbu_edge`, `kumbukumbu_edge_turn`, `kumbukumbu_edge_source` 
 
 What its code calls, as its nested boundary declares it.
 
-Boundary deps, as `lib/oneiroi/kumbukumbu/edges.ex` declares them: agathos-daimon, kumbukumbu/audience, kumbukumbu/events, kumbukumbu/store.
+Boundary deps, as `lib/oneiroi/kumbukumbu/edges.ex` declares them: agathos-daimon, kumbukumbu/conversation-store, kumbukumbu/domains, kumbukumbu/events, kumbukumbu/memory-store, kumbukumbu/retrieval-store.

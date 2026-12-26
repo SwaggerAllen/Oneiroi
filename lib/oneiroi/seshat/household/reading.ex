@@ -23,10 +23,9 @@ defmodule Oneiroi.Seshat.Household.Reading do
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Changes
   alias Oneiroi.Seshat.Household.Edits
-  alias Oneiroi.Seshat.Household.Retrieval
-  alias Oneiroi.Seshat.Household.Units
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Turns
+  alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace
   alias Oneiroi.Seshat.Workspace.Space
   alias Oneiroi.SimaQian
@@ -43,23 +42,22 @@ defmodule Oneiroi.Seshat.Household.Reading do
     do: read_path(actor, Keyword.get(opts, :space, :house), name, opts)
 
   defp read_path(actor, :house, @contract, opts),
-    do: Workspace.core_reading_contract(actor, &read_at(actor, &1, @contract, opts))
+    do: Workspace.reading_contract(actor, &read_at(actor, &1, @contract, opts))
 
   defp read_path(actor, space, name, opts),
-    do: Workspace.core_reading(actor, space, &read_at(actor, &1, name, opts))
+    do: Workspace.reading(actor, space, &read_at(actor, &1, name, opts))
 
   defp read_at(actor, w, name, opts) do
-    with {:ok, now} <- Workspace.core_read_view(w),
+    with {:ok, now} <- Workspace.read_view(w),
          {:ok, current, head} <- source(now),
          {:ok, src, commit} <- pinned(current, Keyword.get(opts, :at), head),
          {:ok, doc} <- read_in(w, src, name),
-         {:ok, doc} <- authorize(actor, w, now, doc, opts),
          doc = with_reacts(doc, src, commit),
          {:ok, doc} <- after_point(current, doc, Keyword.get(opts, :since)) do
       # Reading a thread in a house wake is answering it (seshat#90).
       if w.kind == :household and actor.kind == :resident and is_binary(name) and
-           Workspace.files_thread_path(name),
-         do: Turns.house_working_reading(w.id, actor.id, Workspace.files_thread_path(name))
+           Words.thread_path(name),
+         do: Turns.house_working_reading(w.id, actor.id, Words.thread_path(name))
 
       cover(actor, w, now, doc, opts)
 
@@ -70,49 +68,6 @@ defmodule Oneiroi.Seshat.Household.Reading do
        |> Map.put(:since, since(current, doc, commit, head))}
     end
   end
-
-  defp authorize(_, %{kind: :succession}, _, doc, _), do: {:ok, doc}
-
-  defp authorize(_, _, _, %{path: p} = doc, _) when p in [@contract, @sheet, @cutover],
-    do: {:ok, doc}
-
-  defp authorize(actor, w, view, doc, opts) do
-    if Units.governed?(view) or opts[:audience] != nil do
-      id = Retrieval.payer(actor, w)
-      audience = opts[:audience] || Kumbukumbu.audience("dyad", id || actor.id)
-      check_read(id, Units.enumerate(w, view), doc, audience)
-    else
-      {:ok, doc}
-    end
-  end
-
-  defp check_read(id, rows, doc, audience) do
-    paths = [doc.path, get_in(doc, [:doc, :path])]
-    relevant = Enum.filter(rows, &(&1.path in paths))
-    visible = Retrieval.readable(id, rows, audience)
-    allowed = MapSet.new(visible, & &1.unit)
-
-    if Enum.all?(relevant, &MapSet.member?(allowed, &1.unit)) and
-         (relevant != [] or audience.kind == "dyad") do
-      {:ok, visible_links(doc, visible)}
-    else
-      decision = Units.decide(id, relevant, audience)
-
-      {:error,
-       %{
-         Error.new(:seshat_household_invalid, :seshat_house_read_policy)
-         | meaning: "withheld_by_policy (decision #{decision.id})",
-           remedy: "The current house policy withholds this read."
-       }}
-    end
-  end
-
-  defp visible_links(%{discussed: links} = doc, rows) do
-    paths = MapSet.new(rows, & &1.path)
-    %{doc | discussed: Enum.filter(links, &MapSet.member?(paths, &1.path))}
-  end
-
-  defp visible_links(doc, _), do: doc
 
   # A whole thread or document returned on one page, the house as it
   # stands, reaches her coverage while a change set of hers is open
@@ -130,7 +85,7 @@ defmodule Oneiroi.Seshat.Household.Reading do
   defp cover_reply(actor, w, now, doc, n) do
     if w.kind == :household and actor.kind == :resident,
       do:
-        Workspace.core_after_reading(fn ->
+        Workspace.after_reading(fn ->
           _ = Changes.cover_read(w.id, actor.id, now, doc, n)
         end)
 
@@ -140,8 +95,7 @@ defmodule Oneiroi.Seshat.Household.Reading do
   defp cover_whole(actor, w, now, doc, opts) do
     if w.kind == :household and actor.kind == :resident and is_nil(Keyword.get(opts, :at)) and
          is_nil(Keyword.get(opts, :since)),
-       do:
-         Workspace.core_after_reading(fn -> _ = Changes.cover_read(w.id, actor.id, now, doc) end)
+       do: Workspace.after_reading(fn -> _ = Changes.cover_read(w.id, actor.id, now, doc) end)
 
     :ok
   end
@@ -152,40 +106,40 @@ defmodule Oneiroi.Seshat.Household.Reading do
   # `model`) is read from the rows, `seq` nil at the head; any other
   # view from the repository, as before.
   defp source(%{model: w} = now) do
-    {:ok, head} = Workspace.model_head(w)
+    {:ok, head} = Workspace.projected_head(w)
     {:ok, %{model: w, now: now, seq: nil, pin: nil}, head && head.sha}
   end
 
   defp source(view) do
-    with {:ok, head} <- Workspace.files_head(view), do: {:ok, %{view: view}, head}
+    with {:ok, head} <- Workspace.head(view), do: {:ok, %{view: view}, head}
   end
 
   # A file's whole text: at the head its row; at a pin the rows know,
   # its row when no later commit wrote it, else the repository's at the
   # pin, one read (a file gone since included).
-  defp text(%{view: view}, path), do: Workspace.files_file(view, path)
+  defp text(%{view: view}, path), do: Workspace.file(view, path)
 
-  defp text(%{model: w, seq: nil}, path), do: Workspace.model_file(w, path)
+  defp text(%{model: w, seq: nil}, path), do: Workspace.projected_file(w, path)
 
   defp text(%{model: w, seq: seq, pin: pin, now: now}, path) do
-    if Workspace.model_file_changed_since?(w, path, seq),
+    if Workspace.file_changed_since?(w, path, seq),
       do: SimaQian.repo_text_at(now.repo, pin, path),
-      else: Workspace.model_file(w, path)
+      else: Workspace.projected_file(w, path)
   end
 
   # A thread whole, its posts as they stood at the pin: a thread only
   # grows.
-  defp thread(%{view: view}, thread), do: Workspace.files_load_thread(view, thread)
+  defp thread(%{view: view}, thread), do: Workspace.load_thread(view, thread)
 
   defp thread(%{model: w, seq: seq}, thread) do
-    case Workspace.model_thread(w, thread, at_seq: seq) do
+    case Workspace.projected_thread(w, thread, at_seq: seq) do
       {:ok, t} -> {:ok, t}
-      {:error, _absent} -> Workspace.files_no_thread(thread)
+      {:error, _absent} -> Words.no_thread(thread)
     end
   end
 
   # A thread's `reacts.md` as it stood at the pin (seshat#161).
-  defp reacts_text(%{model: w, seq: seq}, thread), do: Workspace.model_reacts_text(w, thread, seq)
+  defp reacts_text(%{model: w, seq: seq}, thread), do: Workspace.reacts_text(w, thread, seq)
 
   defp reacts_text(src, thread), do: text(src, Path.join(thread, "reacts.md"))
 
@@ -193,38 +147,36 @@ defmodule Oneiroi.Seshat.Household.Reading do
   # it now; at a pin those that stood then, their replies counted then.
   # At a commit the rows do not know, its tree says which stood and how
   # many replies each had, with no post read.
-  defp discussed(%{model: w, seq: nil}, path), do: Workspace.model_discussed(w, path)
+  defp discussed(%{model: w, seq: nil}, path), do: Workspace.projected_discussed(w, path)
 
   defp discussed(%{model: w, seq: seq}, path) do
-    for d <- Workspace.model_discussed(w, path),
-        {:ok, t} <- [Workspace.model_thread(w, d.path, at_seq: seq)],
+    for d <- Workspace.projected_discussed(w, path),
+        {:ok, t} <- [Workspace.projected_thread(w, d.path, at_seq: seq)],
         do: %{d | replies: length(t.replies)}
   end
 
   defp discussed(%{view: %{model: w} = view}, path) do
-    for d <- Workspace.model_discussed(w, path),
-        Workspace.files_has?(view, Path.join(d.path, "trunk.md")),
+    for d <- Workspace.projected_discussed(w, path),
+        Workspace.has_file?(view, Path.join(d.path, "trunk.md")),
         do: %{
           d
           | replies:
-              length(
-                SimaQian.repo_under(Workspace.files_files(view), Path.join(d.path, "replies"))
-              )
+              length(SimaQian.repo_under(Workspace.file_shas(view), Path.join(d.path, "replies")))
         }
   end
 
-  defp discussed(%{view: view}, path), do: Workspace.files_discussed(view, path)
+  defp discussed(%{view: view}, path), do: Workspace.discussed(view, path)
 
   # The document a document post is on (seshat#83): `Files.posted_doc/2`,
   # its words read as the read reads every file and its draft from its
   # row.
-  defp posted_doc(%{view: view}, t), do: Workspace.files_posted_doc(view, t)
+  defp posted_doc(%{view: view}, t), do: Workspace.posted_document(view, t)
 
   defp posted_doc(%{now: now} = src, %{trunk: %{meta: %{"doc" => path}}}),
     do:
-      Workspace.files_posted_document(
+      Words.posted_document(
         path,
-        Workspace.files_doc_commit(now, path),
+        Workspace.draft_commit(now, path),
         text(src, path)
       )
 
@@ -238,7 +190,7 @@ defmodule Oneiroi.Seshat.Household.Reading do
     reacts = src |> reacts_text(thread) |> Kumbukumbu.react_rules_shown()
 
     content =
-      Workspace.files_thread_text(
+      Words.thread_text(
         thread,
         %{trunk: doc.trunk, replies: doc.replies},
         doc.ballot,
@@ -263,7 +215,7 @@ defmodule Oneiroi.Seshat.Household.Reading do
   end
 
   def read_cited(%Actor{} = actor, %{house: house, path: path, at: at}, opts) do
-    with {:ok, %Space{id: mine}} <- Workspace.core_workspace(actor) do
+    with {:ok, %Space{id: mine}} <- Workspace.for_actor(actor) do
       case Gaia.household_by_slug(house) do
         ^mine ->
           read_target(actor, path, Keyword.put(opts, :at, at))
@@ -312,11 +264,11 @@ defmodule Oneiroi.Seshat.Household.Reading do
   # A house task's short form, `T<n>` (apsu#92): the reader's own house,
   # with its name for the label.
   def cited_space(%Actor{} = actor, :own_house) do
-    with {:ok, %Space{id: id} = w} <- Workspace.core_workspace(actor), do: {:ok, id, w.slug}
+    with {:ok, %Space{id: id} = w} <- Workspace.for_actor(actor), do: {:ok, id, w.slug}
   end
 
   def cited_space(%Actor{} = actor, {:house, house}) do
-    with {:ok, %Space{id: mine}} <- Workspace.core_workspace(actor) do
+    with {:ok, %Space{id: mine}} <- Workspace.for_actor(actor) do
       case Gaia.household_by_slug(house) do
         ^mine ->
           {:ok, mine}
@@ -371,18 +323,17 @@ defmodule Oneiroi.Seshat.Household.Reading do
   defp after_point(_current, doc, nil), do: {:ok, doc}
 
   defp after_point(_current, %{kind: "thread"} = doc, {:reply, n}),
-    do: {:ok, Map.put(doc, :new, Workspace.files_replies_after(doc, doc.doc, n))}
+    do: {:ok, Map.put(doc, :new, Words.replies_after(doc, doc.doc, n))}
 
   defp after_point(current, %{kind: "thread"} = doc, {:commit, at}) do
     with {:ok, then_src, _commit} <- pinned(current, at, nil) do
       n =
         case thread(then_src, doc.path) do
-          {:ok, then} -> Workspace.files_last_reply(then)
+          {:ok, then} -> Words.last_reply(then)
           _absent -> 0
         end
 
-      {:ok,
-       Map.put(doc, :new, Map.put(Workspace.files_replies_after(doc, doc.doc, n), :commit, at))}
+      {:ok, Map.put(doc, :new, Map.put(Words.replies_after(doc, doc.doc, n), :commit, at))}
     end
   end
 
@@ -393,7 +344,7 @@ defmodule Oneiroi.Seshat.Household.Reading do
   defp read_in(%Space{kind: :succession} = w, src, name) do
     cond do
       name in [@workspace, "workspace"] -> read_workspace(src)
-      thread = Workspace.files_thread_path(name) -> read_thread(w, src, thread)
+      thread = Words.thread_path(name) -> read_thread(w, src, thread)
       true -> read_document(w, src, name)
     end
   end
@@ -403,7 +354,7 @@ defmodule Oneiroi.Seshat.Household.Reading do
       name in [@contract, "contract"] -> read_contract(src)
       name in [@sheet, "sheet"] -> read_sheet(src)
       name == @cutover -> read_cutover(src)
-      thread = Workspace.files_thread_path(name) -> read_thread(w, src, thread)
+      thread = Words.thread_path(name) -> read_thread(w, src, thread)
       true -> read_document(w, src, name)
     end
   end
@@ -424,17 +375,17 @@ defmodule Oneiroi.Seshat.Household.Reading do
   defp pinned(src, nil, head), do: {:ok, src, head}
 
   defp pinned(%{model: w, now: now} = src, at, _head) do
-    case Workspace.model_commit_seq(w, at) do
+    case Workspace.commit_seq(w, at) do
       {:ok, seq} ->
         {:ok, %{src | seq: seq, pin: at}, at}
 
       :unknown ->
-        with {:ok, view} <- Workspace.files_at_commit(now, at), do: {:ok, %{view: view}, at}
+        with {:ok, view} <- Workspace.at_commit(now, at), do: {:ok, %{view: view}, at}
     end
   end
 
   defp pinned(%{view: now}, at, _head) do
-    with {:ok, view} <- Workspace.files_at_commit(now, at), do: {:ok, %{view: view}, at}
+    with {:ok, view} <- Workspace.at_commit(now, at), do: {:ok, %{view: view}, at}
   end
 
   @doc false
@@ -547,13 +498,13 @@ defmodule Oneiroi.Seshat.Household.Reading do
          kind: "thread",
          title: t.trunk.meta["title"],
          # Its kind and task (seshat#128, #129), fixed at its opening.
-         thread_kind: Workspace.files_thread_kind(t),
-         task: Workspace.files_thread_task(t),
+         thread_kind: Words.thread_kind(t),
+         task: Words.thread_task(t),
          trunk: t.trunk,
          replies: Enum.map(t.replies, &entry/1),
          ballot: ballot,
          doc: doc,
-         content: Workspace.files_thread_text(thread, t, ballot, doc)
+         content: Words.thread_text(thread, t, ballot, doc)
        }}
     end
   end
@@ -572,7 +523,7 @@ defmodule Oneiroi.Seshat.Household.Reading do
       do:
         Map.put(r, :link, %{
           thread: meta["link_thread"],
-          reply: Workspace.files_integer(int(meta["link_reply"])) || 0,
+          reply: Words.positive_integer(int(meta["link_reply"])) || 0,
           doc: meta["doc"],
           author: meta["link_author"],
           first_words: r.body |> String.split(": ", parts: 2) |> List.last() |> String.trim()
@@ -588,9 +539,9 @@ defmodule Oneiroi.Seshat.Household.Reading do
   end
 
   defp read_document(w, src, name) do
-    with {:ok, path} <- Workspace.files_household_path(name),
+    with {:ok, path} <- Words.household_path(name),
          text when is_binary(text) <- text(src, path) || :absent do
-      {meta, _body} = Workspace.files_frontmatter(text)
+      {meta, _body} = Words.front_matter(text)
       share = Edits.sharing_of(meta)
 
       {:ok,
@@ -599,7 +550,7 @@ defmodule Oneiroi.Seshat.Household.Reading do
          kind: Kinds.kind_of(path).kind,
          title: meta["title"] || path,
          content: text,
-         writing_turn: Workspace.files_writing_turn(meta),
+         writing_turn: Words.writing_turn(meta),
          sharing: Map.put(share, :owner, owner_name(w, share.owner_id)),
          discussed: discussed(src, path)
        }}
@@ -622,12 +573,14 @@ defmodule Oneiroi.Seshat.Household.Reading do
   def readable?(%Actor{} = actor, {:household, _id} = repo, path) do
     entry =
       if path == @contract,
-        do: Workspace.core_workspace(actor),
-        else: Workspace.core_participate(actor)
+        do: Workspace.for_actor(actor),
+        else: Workspace.participate(actor)
 
     with {:ok, %Space{repo: ^repo} = w} <- entry,
-         {:ok, view} <- Workspace.core_read_view(w) do
-      path == @contract or not Units.governed?(view) or visible_path?(actor, w, view, path)
+         {:ok, _view} <- Workspace.read_view(w) do
+      # A member reads the whole house (kumbukumbu/domains#3): no
+      # label or classification state hides a path from her.
+      true
     else
       _ -> false
     end
@@ -635,18 +588,10 @@ defmodule Oneiroi.Seshat.Household.Reading do
 
   def readable?(%Actor{} = actor, repo, _path), do: match?({:ok, _}, workspace_of(actor, repo))
 
-  defp visible_path?(actor, w, view, path) do
-    id = Retrieval.payer(actor, w)
-    rows = Units.enumerate(w, view)
-    relevant = Enum.filter(rows, &(&1.path == path or String.starts_with?(path, &1.path <> "/")))
-    visible = Retrieval.readable(id, relevant, Kumbukumbu.audience("dyad", id || actor.id))
-    length(visible) == length(relevant)
-  end
-
   defp workspace_of(actor, repo) do
     Enum.find_value(Gaia.workspaces_of(actor), :none, fn
       %{kind: "succession", state: state, id: id} when state != "removed" ->
-        case Workspace.core_workspace(actor, {:succession, id}) do
+        case Workspace.for_actor(actor, {:succession, id}) do
           {:ok, %Space{repo: ^repo} = w} -> {:ok, w}
           _other -> nil
         end

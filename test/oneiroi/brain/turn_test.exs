@@ -189,7 +189,7 @@ defmodule Oneiroi.Brain.TurnTest do
 
     refute_receive :running, 200
 
-    for task <- Task.Supervisor.children(:brain_turns), do: send(task, :go)
+    for task <- own_turns(), do: send(task, :go)
     assert_receive {:oneiroi, _, {^id, _, {:turn, "ref-once-00001", _}}, _}, 5_000
   end
 
@@ -540,7 +540,7 @@ defmodule Oneiroi.Brain.TurnTest do
     assert {:ok, %{state: "duplicate"}} =
              Oneiroi.Brain.submit(id, ctx.key, "second", ctx.actor, "ref-second-002")
 
-    for pid <- Task.Supervisor.children(:brain_turns), do: send(pid, :go)
+    for pid <- own_turns(), do: send(pid, :go)
 
     assert_receive {:oneiroi, _, {^id, _, {:turn, "ref-first-0001", _}}, _}, 5_000
     assert_receive {:oneiroi, _, {^id, _, {:turn, "ref-second-002", _}}, _}, 5_000
@@ -606,7 +606,7 @@ defmodule Oneiroi.Brain.TurnTest do
     assert {:ok, %{state: "duplicate"}} =
              Oneiroi.Brain.submit(id, ctx.key, "third", ctx.actor, "ref-third-0003")
 
-    for pid <- Task.Supervisor.children(:brain_turns), do: send(pid, :go)
+    for pid <- own_turns(), do: send(pid, :go)
 
     assert_receive {:oneiroi, _, {^id, _, {:turn, "ref-first-0001", _}}, _}, 5_000
     assert_receive {:oneiroi, _, {^id, _, {:turn, "ref-second-002", _}}, _}, 5_000

@@ -270,7 +270,7 @@ defmodule Oneiroi.Seshat.Library.Leases do
     )
   end
 
-  defp on_disk(resident_id, path), do: SimaQian.repository_text(resident_id, path)
+  defp on_disk(resident_id, path), do: SimaQian.repo_text({:resident, resident_id}, path)
 
   defp renew_on_write(resident_id, path, %Actor{id: holder}) do
     Scope.resident(resident_id, fn ->

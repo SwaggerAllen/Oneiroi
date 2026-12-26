@@ -106,7 +106,22 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
        remedy: "send one of the four"},
       {:kumbukumbu_permission_invalid,
        "a coder's permission prompt is recorded on its conversation as asked, answered or settled (truss#6)",
-       remedy: "record one of the three stages"}
+       remedy: "record one of the three stages"},
+      {:kumbukumbu_kind_invalid, "the session kind is not one memory captures",
+       remedy:
+         "main, free_time or hands; an adapter's and an import's are opened by their own routes, and a regression session is never captured (spec §6.4)"},
+      {:kumbukumbu_domain_invalid,
+       "a message's domain is a slug (a letter, then letters, digits or hyphens, at most 32) of a person's life, the person an account or resident by id, on a turn by its ref",
+       remedy:
+         "name the domain as a slug (recovery, business, family), or none for the common room"},
+      {:kumbukumbu_no_such_failure, "no open capture failure has that turn ref",
+       remedy: "read the open failures; one already resolved is resolved"},
+      {:kumbukumbu_command_refused,
+       "the command was refused before memory read it: an actor, an instant or a decision's note was missing",
+       remedy: "a decision carries a note; the details name what was missing"},
+      {:kumbukumbu_dispatch_failed,
+       "the command did not complete: the event store failed, or a projection did not catch up in time",
+       remedy: "the platform's; retry, and read the cause on the log line"}
     ]
   end
 

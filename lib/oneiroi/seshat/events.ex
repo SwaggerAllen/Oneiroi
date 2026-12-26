@@ -21,7 +21,7 @@ defmodule Oneiroi.Seshat.Events do
     # ref, turn and labels, never their words; nil on every earlier
     # write and on a write no turn made, which leaves its words unproven;
     # `composed_for`, the audience a composition was made for (an
-    # oracle's answer, kumbukumbu#87), or nil. Version 4 adds the
+    # oracle's answer, kumbukumbu/domains#16), or nil. Version 4 adds the
     # document's lineage (seshat#144) and `registers`, true when this
     # write gave the path a new lineage; nil on every earlier write,
     # whose lineage `Oneiroi.Seshat.Citations.Lineages` mints from the stream.

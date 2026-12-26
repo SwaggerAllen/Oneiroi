@@ -153,7 +153,7 @@ defmodule Oneiroi.Kumbukumbu.ToolCallViewTest do
   defp drop_records!(ctx, ref) do
     Oneiroi.Scope.resident(ctx.id, fn ->
       Oneiroi.Repo.delete_all(
-        from(c in Kumbukumbu.Store.ToolCall,
+        from(c in Kumbukumbu.ConversationStore.ToolCall,
           where: c.resident_id == ^ctx.id and c.turn_ref == ^ref
         )
       )
@@ -318,7 +318,7 @@ defmodule Oneiroi.Kumbukumbu.ToolCallViewTest do
     # Sealed after the fact for the test: her answer to a sealed letter.
     Oneiroi.Scope.resident(ctx.id, fn ->
       Oneiroi.Repo.update_all(
-        from(m in Kumbukumbu.Store.Message,
+        from(m in Kumbukumbu.ConversationStore.Message,
           where: m.resident_id == ^ctx.id and m.turn_ref == ^ref
         ),
         set: [sealed: true]
@@ -493,7 +493,7 @@ defmodule Oneiroi.Kumbukumbu.ToolCallViewTest do
     [ref] =
       Oneiroi.Scope.resident(ctx.id, fn ->
         Oneiroi.Repo.all(
-          from(c in Kumbukumbu.Store.ToolCall,
+          from(c in Kumbukumbu.ConversationStore.ToolCall,
             where: c.resident_id == ^ctx.id,
             select: c.turn_ref
           )

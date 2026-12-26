@@ -59,9 +59,7 @@ defmodule Oneiroi.SimaQian do
   alias Oneiroi.SimaQian.DryRun
   alias Oneiroi.SimaQian.Export
   alias Oneiroi.SimaQian.Fork
-  alias Oneiroi.SimaQian.Git
   alias Oneiroi.SimaQian.Gitea
-  alias Oneiroi.SimaQian.Household
   alias Oneiroi.SimaQian.Import
   alias Oneiroi.SimaQian.LogCopy
   alias Oneiroi.SimaQian.Originals
@@ -478,65 +476,7 @@ defmodule Oneiroi.SimaQian do
   )
 
   @doc "The resident's working repository on disk, made a repository if it is not one: where the library's files live (spec §6.5)."
-  @spec repository_dir(String.t()) :: {:ok, Path.t()} | {:error, term()}
-  defexport(repository_dir(resident_id), do: Backup.repository_dir(resident_id))
-
-  @doc "Puts a file in the resident's repository through the repositories' port (sima-qian#57): one commit under the actor's name, over whatever is there."
-  @spec repository_put(String.t(), String.t(), iodata(), String.t(), Oneiroi.Actor.t()) ::
-          {:ok, String.t() | :nothing} | {:error, term()}
-  defexport(repository_put(resident_id, path, content, message, actor),
-    do:
-      Repos.write(
-        {:resident, resident_id},
-        [{:put, path, content, :any}],
-        message,
-        Repos.author(actor)
-      )
-  )
-
-  @doc "The resident's repository at its head, `%{path => sha}` (sima-qian#57)."
-  @spec repository_files(String.t()) :: {:ok, %{String.t() => String.t()}} | {:error, term()}
-  defexport(repository_files(resident_id), do: Repos.snapshot({:resident, resident_id}))
-
-  @doc "A file of the resident's repository through the repositories' port (sima-qian#57): its bytes, or nil."
-  @spec repository_text(String.t(), String.t()) :: binary() | nil
-  defexport(repository_text(resident_id, path), do: Repos.text({:resident, resident_id}, path))
-
-  @doc "The history of the resident's repository, or of one path in it, newest first (brain#46)."
-  @spec repository_log(String.t(), String.t() | nil, pos_integer()) ::
-          {:ok, [map()]} | {:error, term()}
-  defexport(repository_log(resident_id, path, limit),
-    do: Repos.log({:resident, resident_id}, path, limit)
-  )
-
-  @doc "The commits that changed one path of the resident's repository, newest first, each with the blob the path held after it (sima-qian#49, for seshat#54)."
-  @spec repository_history(String.t(), String.t(), pos_integer()) ::
-          {:ok, [map()]} | {:error, term()}
-  defexport(repository_history(resident_id, path, limit),
-    do: Repos.history({:resident, resident_id}, path, limit)
-  )
-
-  @doc "One blob's bytes from the resident's repository, by the sha `repository_history/3` named."
-  @spec repository_blob(String.t(), String.t()) :: {:ok, binary()} | {:error, term()}
-  defexport(repository_blob(resident_id, blob), do: Repos.blob({:resident, resident_id}, blob))
-
-  @doc "The one commit of the resident's repository a short sha names (sima-qian#89): `{:ok, full_sha}`, or refused as absent or as ambiguous."
-  @spec repository_resolve(String.t(), String.t()) :: {:ok, String.t()} | {:error, term()}
-  defexport(repository_resolve(resident_id, sha),
-    do: Repos.resolve({:resident, resident_id}, sha)
-  )
-
-  @doc "A file of the resident's repository as it stood at a commit, full or short (sima-qian#61): its bytes, or nil."
-  @spec repository_text_at(String.t(), String.t(), String.t()) :: binary() | nil
-  defexport(repository_text_at(resident_id, path, commit),
-    do: Repos.text_at({:resident, resident_id}, commit, path)
-  )
-
-  @doc "Several files of the resident's repository as they stood at one commit (sima-qian#93): `%{path => bytes}`, one tree read and the blobs together; a path the commit lacks is left out."
-  @spec repository_texts_at(String.t(), [String.t()], String.t()) :: %{String.t() => binary()}
-  defexport(repository_texts_at(resident_id, paths, commit),
-    do: Repos.texts_at({:resident, resident_id}, commit, paths)
-  )
+  defexport(repository_dir(resident_id), test: true, do: Backup.repository_dir(resident_id))
 
   @doc """
   A push Gitea reports (sima-qian#59), its signature checked over the
@@ -559,20 +499,6 @@ defmodule Oneiroi.SimaQian do
     do: Gitea.set_password(account_id, email, password)
   )
 
-  @doc "The history of the household's repository, or one path in it, newest first, each commit with its author."
-  @spec household_log(String.t(), String.t() | nil, pos_integer()) ::
-          {:ok, [map()]} | {:error, term()}
-  defexport(household_log(household_id, path, limit),
-    do: Repos.log({:household, household_id}, path, limit)
-  )
-
-  @doc "The history of a succession workspace's repository (sima-qian#75), or one path in it, newest first, each commit with its author: its queue's heads (sunna#135)."
-  @spec workspace_log(String.t(), String.t() | nil, pos_integer()) ::
-          {:ok, [map()]} | {:error, term()}
-  defexport(workspace_log(workspace_id, path, limit),
-    do: Repos.workspace_log(workspace_id, path, limit)
-  )
-
   @doc "Recomputes the root over a resident's export and compares it with the last backup's."
   @spec attest(String.t(), Oneiroi.Actor.t()) ::
           {:ok, :held | :mismatch | :none} | {:error, term()}
@@ -585,60 +511,101 @@ defmodule Oneiroi.SimaQian do
     do: ChatGPTImport.run_zip(resident_id, zip, witness_account_id, actor)
   )
 
-  # The repository port (spec §6.10), one export per call other systems
-  # make on a repository named `{kind, id}`.
+  # The repository port (spec §6.10): every call other systems make on a
+  # repository, each naming it `{kind, id}` as the port itself does. A
+  # succession workspace's repository is the exception: only the library's
+  # workspace front and the port itself name one, so its log is read by
+  # the workspace's id (`workspace_log/3`).
 
-  @doc "The platform's commit author."
+  @typedoc "A repository the port reads and writes: a resident's, a household's or a succession workspace's, `{kind, id}`."
+  @type repo :: Repos.repo()
+
+  @doc "The platform's own commit author, for what no member wrote."
+  @spec repo_platform() :: Repos.author()
   defexport(repo_platform(), span: false, do: Repos.platform())
 
-  @doc "The commit author for an actor."
-  defexport(repo_author(actor), span: false, do: Repos.author(actor))
+  @doc "The commit author for an actor (sima-qian#52, #57): the resident under her name, her witness as her witness, anything else the platform."
+  @spec repo_author(Oneiroi.Actor.t() | term()) :: Repos.author()
+  defexport(repo_author(actor), do: Repos.author(actor))
 
-  @doc "A file's bytes and blob sha at the head."
+  @doc "A file's bytes and blob sha at the head, or `sima_qian_repos_absent`."
+  @spec repo_read(repo(), String.t()) :: {:ok, binary(), String.t()} | {:error, term()}
   defexport(repo_read(repo, path), do: Repos.read(repo, path))
 
-  @doc "A file's text at the head, or nil."
+  @doc "A file's bytes at the head, or nil."
+  @spec repo_text(repo(), String.t()) :: binary() | nil
   defexport(repo_text(repo, path), do: Repos.text(repo, path))
 
   @doc "Whether a file is at the head."
+  @spec repo_exists?(repo(), String.t()) :: boolean()
   defexport(repo_exists?(repo, path), do: Repos.exists?(repo, path))
 
-  @doc "The paths under `prefix` at the head."
+  @doc "The files under `prefix` at the head, `%{path, sha}` each."
+  @spec repo_list(repo(), String.t()) ::
+          {:ok, [%{path: String.t(), sha: String.t()}]} | {:error, term()}
   defexport(repo_list(repo, prefix), do: Repos.list(repo, prefix))
 
-  @doc "Writes `changes` as one commit."
+  @doc "Writes `changes` as one commit under `author` (sima-qian#57); `sima_qian_repos_conflict` when a change's condition no longer holds, `{:ok, :nothing}` for no changes."
+  @spec repo_write(repo(), [Repos.change()], String.t(), Repos.author()) ::
+          {:ok, String.t() | :nothing} | {:error, term()}
   defexport(repo_write(repo, changes, message, author),
     do: Repos.write(repo, changes, message, author)
   )
 
-  @doc "A path's commits, newest first."
+  @doc "The repository's commits, or one path's (nil for the whole), newest first, each with its author (brain#46)."
+  @spec repo_log(repo(), String.t() | nil, pos_integer()) :: {:ok, [map()]} | {:error, term()}
   defexport(repo_log(repo, path, limit), do: Repos.log(repo, path, limit))
 
-  @doc "A path's history, newest first."
+  @doc "The history of a succession workspace's repository (sima-qian#75), or one path in it, newest first, each commit with its author: its queue's heads (sunna#135). Taken by the workspace's id, never as a repository named outside the workspace front."
+  @spec workspace_log(String.t(), String.t() | nil, pos_integer()) ::
+          {:ok, [map()]} | {:error, term()}
+  defexport(workspace_log(workspace_id, path, limit),
+    do: Repos.workspace_log(workspace_id, path, limit)
+  )
+
+  @doc "The commits that changed one path, newest first, each with the blob the path held after it (sima-qian#49)."
+  @spec repo_history(repo(), String.t(), pos_integer()) :: {:ok, [map()]} | {:error, term()}
   defexport(repo_history(repo, path, limit), do: Repos.history(repo, path, limit))
 
-  @doc "A blob's bytes."
+  @doc "One blob's bytes by its sha, through the cache."
+  @spec repo_blob(repo(), String.t()) :: {:ok, binary()} | {:error, term()}
   defexport(repo_blob(repo, sha), do: Repos.blob(repo, sha))
 
-  @doc "Several blobs' bytes."
+  @doc "Several blobs' bytes, `%{sha => bytes}` (sima-qian#90); one that could not be read is left out."
+  @spec repo_blobs(repo(), [String.t()]) :: %{String.t() => binary()}
   defexport(repo_blobs(repo, shas), do: Repos.blobs(repo, shas))
 
-  @doc "The head's snapshot: path to blob sha."
+  @doc "The repository at its head, `%{path => sha}`."
+  @spec repo_snapshot(repo()) :: {:ok, %{String.t() => String.t()}} | {:error, term()}
   defexport(repo_snapshot(repo), do: Repos.snapshot(repo))
 
-  @doc "The head commit."
+  @doc "The commit `main` is at, nil before the first (sima-qian#61)."
+  @spec repo_head(repo()) :: {:ok, String.t() | nil} | {:error, term()}
   defexport(repo_head(repo), do: Repos.head(repo))
 
-  @doc "The snapshot at `commit`."
+  @doc "The one commit a short sha names (sima-qian#89): `{:ok, full_sha}`, or refused as absent or as ambiguous."
+  @spec repo_resolve(repo(), String.t()) :: {:ok, String.t()} | {:error, term()}
+  defexport(repo_resolve(repo, sha), do: Repos.resolve(repo, sha))
+
+  @doc "The repository as it stood at `commit`, full or short (sima-qian#61), `%{path => sha}`."
+  @spec repo_snapshot_at(repo(), String.t()) ::
+          {:ok, %{String.t() => String.t()}} | {:error, term()}
   defexport(repo_snapshot_at(repo, commit), do: Repos.snapshot_at(repo, commit))
 
-  @doc "A file's text at `commit`."
+  @doc "A file's bytes as it stood at `commit`, full or short (sima-qian#61), or nil."
+  @spec repo_text_at(repo(), String.t(), String.t()) :: binary() | nil
   defexport(repo_text_at(repo, commit, path), do: Repos.text_at(repo, commit, path))
 
-  @doc "A file's text in `snapshot`."
+  @doc "Several files' bytes as they stood at one `commit` (sima-qian#93), `%{path => bytes}`; a path the commit lacks is left out."
+  @spec repo_texts_at(repo(), String.t(), [String.t()]) :: %{String.t() => binary()}
+  defexport(repo_texts_at(repo, commit, paths), do: Repos.texts_at(repo, commit, paths))
+
+  @doc "A file's bytes in a snapshot `repo_snapshot/1` or `repo_snapshot_at/2` took, through the cache, or nil."
+  @spec repo_at(repo(), %{String.t() => String.t()}, String.t()) :: binary() | nil
   defexport(repo_at(repo, snapshot, path), do: Repos.at(repo, snapshot, path))
 
-  @doc "The paths of `snapshot` under `prefix`."
+  @doc "The paths of a snapshot under `prefix`, sorted."
+  @spec repo_under(%{String.t() => String.t()}, String.t()) :: [String.t()]
   defexport(repo_under(snapshot, prefix), span: false, do: Repos.under(snapshot, prefix))
 
   @doc "The files a rows renderer writes for `key` from `rows`."
@@ -656,11 +623,19 @@ defmodule Oneiroi.SimaQian do
   defexport(export_write(resident_id, dir, opts \\ []), do: Export.write(resident_id, dir, opts))
 
   @doc "Makes a bare repository at `path`."
-  defexport(git_init_bare(path), do: Git.init_bare(path))
+  # Aliased inside, as household_dir/1's is: in a build without test
+  # exports, a top-level alias would be unused.
+  defexport git_init_bare(path), test: true do
+    alias Oneiroi.SimaQian.Git
+    Git.init_bare(path)
+  end
 
   @doc "The household's working repository, whether or not it is one yet."
-  defexport(household_dir(household_id), span: false, do: Household.dir(household_id))
+  defexport household_dir(household_id), test: true do
+    alias Oneiroi.SimaQian.Household
+    Household.dir(household_id)
+  end
 
   @doc "The resident's working repository, whether or not it is one yet."
-  defexport(backup_dir(resident_id), span: false, do: Backup.dir(resident_id))
+  defexport(backup_dir(resident_id), test: true, do: Backup.dir(resident_id))
 end

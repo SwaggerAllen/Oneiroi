@@ -1,11 +1,12 @@
 defmodule Oneiroi.Brain.AudienceAssemblyTest do
   @moduledoc """
-  The soft path (kumbukumbu#81; Lily's design/audience-policy.md §5, the
-  two-direction test): a turn whose answer goes to the house is
-  assembled for the house. Recovery in her window is left out of her
-  context, one line tells her what by its domain, and what she answers
-  from what is left may be delivered; her own conversation, the same
-  window, still holds it whole.
+  Assembly and an audience (kumbukumbu/domains#16): an ordinary turn
+  whose answer goes to the house is assembled whole, and what it writes
+  to the house is decided when it is written. A composition made for the
+  house on purpose (a redo of a withheld delivery) takes the soft path:
+  recovery in her window is left out of her context, one line tells her
+  what by its domain, and what she answers from what is left may be
+  delivered.
   """
   use Oneiroi.DataCase, async: true
 
@@ -88,9 +89,9 @@ defmodule Oneiroi.Brain.AudienceAssemblyTest do
     end
   end
 
-  test "a house wake leaves recovery out, tells her so, and its answer may be delivered", ctx do
+  test "a house wake is assembled whole, and a write carrying recovery to the house is decided on write",
+       ctx do
     say(ctx, "t-1", "The meeting at noon, ninety days.", "recovery")
-    # Back in the common room: what this turn's answer is about.
     say(ctx, "t-2", "The garden wants water.", nil)
 
     {:ok, _} =
@@ -101,16 +102,47 @@ defmodule Oneiroi.Brain.AudienceAssemblyTest do
       )
 
     words = given()
+    assert words =~ "ninety days"
+    assert words =~ "The garden wants water."
+    refute words =~ "has been left out of your context"
+    refute words =~ "withheld:"
+
+    # Its words to the house are decided as they are written: the
+    # recovery message in its context holds the delivery, and with words
+    # to review it goes to the judge, none being named here.
+    assert {:error, %{kind: :kumbukumbu_withheld_by_policy, details: d}} =
+             Kumbukumbu.delivery_check(ctx.id, ctx.key, "t-house", ctx.house)
+
+    assert "recovery" in d[:conflicts]
+
+    assert {:error, _} =
+             Kumbukumbu.delivery_check(
+               ctx.id,
+               ctx.key,
+               "t-house",
+               ctx.house,
+               "Ninety days, and the meeting at noon."
+             )
+  end
+
+  test "a redo of a withheld delivery still leaves recovery out and tells her so", ctx do
+    say(ctx, "t-1", "The meeting at noon, ninety days.", "recovery")
+    # Back in the common room: what this turn's answer is about.
+    say(ctx, "t-2", "The garden wants water.", nil)
+
+    # The wake delivery_redo queues, through the same facade and options.
+    {:ok, _} =
+      Turn.session_wake(ctx.id, ctx.key, "Redo the post to the house.", :chat,
+        audience: ctx.house,
+        composed_for: ctx.house
+      )
+
+    words = given()
     refute words =~ "ninety days"
     assert words =~ "The garden wants water."
-    # Told by its ref and domain, one grammar everywhere (Lily's #1537):
-    # dyad material; only her own words could carry it further.
     assert words =~ "has been left out of your context"
     assert words =~ "withheld: transcript/"
     assert words =~ "in conflict with this audience: recovery"
-
-    # Assembled for the house, so delivered to it.
-    assert {:ok, _} = Kumbukumbu.delivery_check(ctx.id, ctx.key, "t-house", ctx.house)
   end
 
   test "her own conversation holds the same window whole, and is told nothing", ctx do
@@ -128,7 +160,7 @@ defmodule Oneiroi.Brain.AudienceAssemblyTest do
              Kumbukumbu.delivery_check(ctx.id, ctx.key, "t-dyad", ctx.house)
   end
 
-  test "today's journal is decided by its rows: a recovery row keeps the section from the house",
+  test "today's journal is decided by its rows: a house wake holds a recovery row, and its delivery is decided by it",
        ctx do
     say(ctx, "t-1", "The meeting at noon, ninety days.", "recovery")
 
@@ -148,9 +180,27 @@ defmodule Oneiroi.Brain.AudienceAssemblyTest do
       )
 
     words = given()
-    refute words =~ "Counted the days again."
-    assert words =~ "has been left out of your context"
-    assert {:ok, _} = Kumbukumbu.delivery_check(ctx.id, ctx.key, "t-house", ctx.house)
+    assert words =~ "Counted the days again."
+    refute words =~ "has been left out of your context"
+
+    assert {:error, %{details: house}} =
+             Kumbukumbu.delivery_check(ctx.id, ctx.key, "t-house", ctx.house)
+
+    assert "recovery" in house[:conflicts]
+
+    # Composed for the house on purpose, the recovery row is cut.
+    {:ok, _} =
+      Turn.Run.run(ctx.id, ctx.key, "The house asks how the day went.", Actor.platform(),
+        as: :note,
+        audience: ctx.house,
+        composed_for: ctx.house,
+        turn_ref: "t-redo"
+      )
+
+    redo = given()
+    refute redo =~ "Counted the days again."
+    assert redo =~ "has been left out of your context"
+    assert {:ok, _} = Kumbukumbu.delivery_check(ctx.id, ctx.key, "t-redo", ctx.house)
 
     # Her own conversation shows it, and the turn holds it.
     {:ok, _} = Turn.Run.run(ctx.id, ctx.key, "How was today?", ctx.andrew, turn_ref: "t-dyad")
@@ -162,7 +212,7 @@ defmodule Oneiroi.Brain.AudienceAssemblyTest do
     assert "recovery" in d[:conflicts]
   end
 
-  # The witness's ruling, 2026-11-21 (kumbukumbu#91): soul lines never
+  # The witness's ruling, 2026-11-21 (kumbukumbu/domains#15): soul lines never
   # taint and never call the judge; for an audience they are guidance.
   test "her soul is whole in every turn: a private line is guidance for the house, taints nothing, and reaches the judge only when she asks",
        ctx do

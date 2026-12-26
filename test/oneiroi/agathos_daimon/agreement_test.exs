@@ -260,7 +260,9 @@ defmodule Oneiroi.AgathosDaimon.AgreementTest do
 
     # The policy says the same as the refusal: no message of the session is the witness's.
     assert [] ==
-             Oneiroi.Scope.account(ctx.witness.id, fn -> Kumbukumbu.Store.messages(free.key) end)
+             Oneiroi.Scope.account(ctx.witness.id, fn ->
+               Kumbukumbu.ConversationStore.messages(free.key)
+             end)
 
     assert :ok = Kumbukumbu.share_session(id, free.key, "you may read this one", ctx.brain)
 

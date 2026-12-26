@@ -32,11 +32,10 @@ defmodule Oneiroi.Seshat.Household.Changes do
   alias Oneiroi.Actor
   alias Oneiroi.Config
   alias Oneiroi.Gaia
-  alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.Household.Retrieval
   alias Oneiroi.Seshat.Household.Units
   alias Oneiroi.Seshat.Turns
+  alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace
   alias Oneiroi.SimaQian
 
@@ -62,16 +61,16 @@ defmodule Oneiroi.Seshat.Household.Changes do
     me = Enum.find(Gaia.household_members(household_id), &(&1.id == resident_id))
 
     threads =
-      for id <- Workspace.files_house_thread_ids(view),
+      for id <- Workspace.house_thread_ids(view),
           thread = "threads/" <> id,
-          {:ok, t} <- [Workspace.files_load_thread(view, thread)],
+          {:ok, t} <- [Workspace.load_thread(view, thread)],
           items = thread_items(view, household_id, me, thread, t, c),
           items != [],
           do: items
 
     docs =
-      for d <- Workspace.files_documents(view),
-          sha = Map.get(Workspace.files_files(view), d.path),
+      for d <- Workspace.documents(view),
+          sha = Map.get(Workspace.file_shas(view), d.path),
           is_binary(sha),
           (d.edited_by_id || d.by_id) != resident_id,
           not Gaia.coverage_covered?(c, %{"k" => "doc", "p" => d.path, "s" => sha}),
@@ -81,27 +80,28 @@ defmodule Oneiroi.Seshat.Household.Changes do
     |> Enum.sort_by(fn [first | _] -> first["a"] || "" end)
     |> Enum.concat()
     |> Enum.concat(Enum.sort_by(docs, & &1["p"]))
-    |> authorized(view, household_id, resident_id, nil)
+    |> authorized(view, household_id, resident_id)
     |> Enum.take(@cap)
   end
 
   # A queued set carries immutable blob ids. A changed document must
   # come through a new set with its own classification.
-  def authorized(items, view, house, id, audience) do
+  # A member reads the whole house (kumbukumbu/domains#3): an item is
+  # kept while its blob is the one queued and its unit is still there,
+  # and no label or classification state drops it.
+  def authorized(items, view, house, id) do
     actor = Actor.new(:resident, id)
 
-    case Workspace.core_participate(actor) do
-      {:ok, %{id: ^house} = w} -> visible_items(items, view, w, id, audience)
+    case Workspace.participate(actor) do
+      {:ok, %{id: ^house} = w} -> visible_items(items, view, w)
       _ -> []
     end
   end
 
-  defp visible_items(items, view, w, id, audience) do
-    if Units.governed?(view) or audience != nil do
-      rows = Units.enumerate(w, view)
-      visible = Retrieval.readable(id, rows, audience || Kumbukumbu.audience("dyad", id))
-      allowed = MapSet.new(visible, & &1.unit)
-      files = Workspace.files_files(view)
+  defp visible_items(items, view, w) do
+    if Units.governed?(view) do
+      allowed = MapSet.new(Units.enumerate(w, view), & &1.unit)
+      files = Workspace.file_shas(view)
       Enum.filter(items, &(files[&1["p"]] == &1["s"] and MapSet.member?(allowed, unit(&1))))
     else
       items
@@ -133,7 +133,7 @@ defmodule Oneiroi.Seshat.Household.Changes do
             |> mark(household_id, me, r.body, muted)
 
     [trunk | Enum.sort_by(replies, & &1["n"])]
-    |> Enum.map(&Map.put(&1, "s", Map.get(Workspace.files_files(view), &1["p"])))
+    |> Enum.map(&Map.put(&1, "s", Map.get(Workspace.file_shas(view), &1["p"])))
     |> Enum.reject(
       &(is_nil(&1["s"]) or (me && &1["i"] == me.id) or Gaia.coverage_covered?(c, &1))
     )
@@ -163,7 +163,7 @@ defmodule Oneiroi.Seshat.Household.Changes do
   # A document at its revision: who changed it and when, and the size of
   # the change against the revision she was last shown.
   defp doc_item(view, c, d, sha) do
-    now = Workspace.files_file(view, d.path) |> to_string() |> body_of()
+    now = Workspace.file(view, d.path) |> to_string() |> body_of()
 
     delta =
       case Map.get(c.docs, d.path) do
@@ -191,14 +191,14 @@ defmodule Oneiroi.Seshat.Household.Changes do
     }
   end
 
-  defp body_of(text), do: text |> Workspace.files_frontmatter() |> elem(1)
+  defp body_of(text), do: text |> Words.front_matter() |> elem(1)
 
   # A file's text at a blob (seshat#154, as amended by seshat#162): an
   # imported space's from its rows, which hold a blob by its sha, the
   # repository's only for a blob no row holds (a revision since
   # replaced); a space not yet imported, the repository's by blob.
   defp blob_text(%{model: _w} = view, path, sha),
-    do: Workspace.files_file(Map.put(view, :files, %{path => sha}), path)
+    do: Workspace.file(Map.put(view, :files, %{path => sha}), path)
 
   defp blob_text(view, _path, sha) do
     case SimaQian.repo_blob(view.repo, sha) do
@@ -214,7 +214,7 @@ defmodule Oneiroi.Seshat.Household.Changes do
     blobs =
       for i <- items, is_binary(i["p"]) and is_binary(i["s"]), into: %{}, do: {i["s"], i["s"]}
 
-    Workspace.files_warm(Map.put(view, :files, blobs), Map.keys(blobs))
+    Workspace.warm(Map.put(view, :files, blobs), Map.keys(blobs))
   end
 
   defp warm_items(_view, _items), do: :ok
@@ -291,10 +291,10 @@ defmodule Oneiroi.Seshat.Household.Changes do
 
   defp ballots_line(household_id, view) do
     open =
-      for id <- Workspace.files_house_thread_ids(view),
+      for id <- Workspace.house_thread_ids(view),
           thread = "threads/" <> id,
           %{closed_at: nil} = b <- [Gaia.household_ballot_for_thread(household_id, thread)],
-          do: "- #{thread}: ballot ##{b.number}, closes #{Workspace.files_iso(b.closes_at)}"
+          do: "- #{thread}: ballot ##{b.number}, closes #{Words.iso(b.closes_at)}"
 
     section("Open ballots", open)
   end
@@ -383,13 +383,11 @@ defmodule Oneiroi.Seshat.Household.Changes do
   coverage (seshat#155). Refused for a set that is not hers or whose
   turn, digest or mention wake ended.
   """
-  def read(actor, set_id, cursor, filter, budget, audience \\ nil)
-
-  def read(%Actor{kind: :resident, id: id} = actor, set_id, cursor, filter, budget, audience) do
-    with {:ok, w} <- Workspace.core_participate(actor),
-         {:ok, view} <- Workspace.core_read_view(w),
+  def read(%Actor{kind: :resident, id: id} = actor, set_id, cursor, filter, budget) do
+    with {:ok, w} <- Workspace.participate(actor),
+         {:ok, view} <- Workspace.read_view(w),
          {:ok, set} <- open_set(w.id, id, set_id) do
-      items = set.items |> authorized(view, w.id, id, audience) |> restricted(filter)
+      items = set.items |> authorized(view, w.id, id) |> restricted(filter)
       from = max(cursor || 0, 0)
       :ok = warm_items(view, Enum.drop(items, from))
       {page, next} = take_page(view, Enum.drop(items, from), budget || budget(), [])
@@ -416,7 +414,7 @@ defmodule Oneiroi.Seshat.Household.Changes do
     end
   end
 
-  def read(%Actor{}, _set_id, _cursor, _filter, _budget, _audience),
+  def read(%Actor{}, _set_id, _cursor, _filter, _budget),
     do: {:error, Error.new(:seshat_household_invalid, :seshat_household_changes_resident)}
 
   defp open_set(household_id, resident_id, set_id) do
@@ -442,7 +440,7 @@ defmodule Oneiroi.Seshat.Household.Changes do
   defp restricted(items, ""), do: items
 
   defp restricted(items, filter) do
-    thread = Workspace.files_thread_path(filter)
+    thread = Words.thread_path(filter)
     Enum.filter(items, &(&1["t"] == thread or &1["p"] == filter))
   end
 
@@ -505,7 +503,7 @@ defmodule Oneiroi.Seshat.Household.Changes do
   def cover_read(_household_id, _resident_id, _view, _doc, _only), do: :ok
 
   defp read_items(view, resident_id, %{kind: "thread", path: thread}) do
-    case Workspace.files_load_thread(view, thread) do
+    case Workspace.load_thread(view, thread) do
       {:ok, t} ->
         trunk = %{
           "k" => "trunk",
@@ -529,7 +527,7 @@ defmodule Oneiroi.Seshat.Household.Changes do
 
         for i <- [trunk | replies],
             i["i"] != resident_id,
-            do: Map.put(i, "s", Map.get(Workspace.files_files(view), i["p"]))
+            do: Map.put(i, "s", Map.get(Workspace.file_shas(view), i["p"]))
 
       _none ->
         []
@@ -537,7 +535,7 @@ defmodule Oneiroi.Seshat.Household.Changes do
   end
 
   defp read_items(view, _resident_id, %{path: path}) when is_binary(path) do
-    case Map.get(Workspace.files_files(view), path) do
+    case Map.get(Workspace.file_shas(view), path) do
       sha when is_binary(sha) -> [%{"k" => "doc", "p" => path, "s" => sha}]
       _none -> []
     end

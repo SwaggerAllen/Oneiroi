@@ -252,7 +252,7 @@ defmodule Oneiroi.Seshat.Library.Theme do
 
   # The name is this module's constant, never a caller's.
   defp seeds_on_disk(resident_id) do
-    case SimaQian.repository_text(resident_id, @file_name) do
+    case SimaQian.repo_text({:resident, resident_id}, @file_name) do
       nil -> :none
       content -> parse(content)
     end

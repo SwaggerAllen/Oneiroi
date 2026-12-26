@@ -59,7 +59,7 @@ defmodule Oneiroi.Brain.Plugins.Madeleine do
         refs: (recall && [recall.bookmark.number]) || []
       }
     )
-    # The recalled bookmark is its own piece (kumbukumbu#111).
+    # The recalled bookmark is its own piece (kumbukumbu/domains#12).
     |> Pieces.put(recalled(turn.resident_id, recall, zone))
   end
 

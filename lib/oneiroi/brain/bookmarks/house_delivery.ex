@@ -1,5 +1,11 @@
 defmodule Oneiroi.Brain.Bookmarks.HouseDelivery do
-  @moduledoc "Attach facts and ledger inputs only to authorized, delivered house words."
+  @moduledoc """
+  Attach facts and ledger inputs to delivered house words. A member reads
+  the whole house in every turn (kumbukumbu/domains#3): nothing here
+  withholds a read, a listing or a search line. What she read enters the
+  turn's ledger with its house labels (kumbukumbu/retrieval#2), so the
+  write that carries it is decided where it leaves.
+  """
 
   alias Oneiroi.Brain.Toolkit
   alias Oneiroi.Brain.Toolkit.Delivery
@@ -8,8 +14,7 @@ defmodule Oneiroi.Brain.Bookmarks.HouseDelivery do
 
   def search(turn, found) do
     with {:ok, _, rows} <- Seshat.house_units(turn.resident) do
-      allowed = visible(turn, rows)
-      lines = for hit <- found.results, do: search_line(hit, allowed, turn)
+      lines = for hit <- found.results, line = search_line(hit, rows, turn), do: line
 
       status =
         if found.meaning == :degraded,
@@ -27,53 +32,38 @@ defmodule Oneiroi.Brain.Bookmarks.HouseDelivery do
   end
 
   defp search_line(hit, rows, turn) do
-    case Enum.find(rows, &(&1.citation == hit.citation and &1.unit == hit.unit)) do
-      nil ->
-        withheld(turn)
+    # A hit whose unit moved since the search read it is no line.
+    with %{} = row <- Enum.find(rows, &(&1.citation == hit.citation and &1.unit == hit.unit)) do
+      state = if row.current, do: "current", else: "historical"
 
-      row ->
-        state = if row.current, do: "current", else: "historical"
+      drift = if hit[:drift], do: " · source #{hit.drift}", else: ""
 
-        drift = if hit[:drift], do: " · source #{hit.drift}", else: ""
+      words =
+        "#{row.citation || row.path} · #{row.kind} · #{row.author} · #{row.at} · #{state} #{hit.source}#{drift} #{hit.document} #{hit.draft}\n#{hit.snippet}"
 
-        words =
-          "#{row.citation || row.path} · #{row.kind} · #{row.author} · #{row.at} · #{state} #{hit.source}#{drift} #{hit.document} #{hit.draft}\n#{hit.snippet}"
-
-        deliver(turn, row, words, :returned)
+      deliver(turn, row, words, :returned)
     end
   end
 
   def changes(turn, page) do
     with {:ok, _, rows} <- Seshat.house_units(turn.resident) do
-      allowed = for r <- visible(turn, rows), r.unit in page.units, do: r
-
-      if length(allowed) == length(page.units),
-        do: measured(turn, page.content, allowed, &is_map/1, :read),
-        else: withheld(turn)
+      shown = for r <- rows, r.unit in page.units, do: r
+      measured(turn, page.content, shown, &is_map/1, :read)
     end
   end
 
   def shelf(turn, shelf, render) do
     with {:ok, _, rows} <- Seshat.house_units(turn.resident) do
-      visible = visible(turn, rows)
-      listed = Enum.filter(visible, &(&1.kind != "reply"))
-      paths = MapSet.new(listed, & &1.path)
-      filter = fn items -> Enum.filter(items, &MapSet.member?(paths, &1.path)) end
-      safe = %{shelf | threads: filter.(shelf.threads), documents: filter.(shelf.documents)}
+      listed = Enum.filter(rows, &(&1.kind != "reply"))
+      words = render.(shelf)
 
-      if length(safe.threads ++ safe.documents) != length(shelf.threads ++ shelf.documents) do
-        withheld(turn)
-      else
-        words = render.(safe)
-
-        measured(
-          turn,
-          words,
-          listed,
-          fn r -> Enum.any?(safe.threads ++ safe.documents, &(&1.path == r.path)) end,
-          :returned
-        )
-      end
+      measured(
+        turn,
+        words,
+        listed,
+        fn r -> Enum.any?(shelf.threads ++ shelf.documents, &(&1.path == r.path)) end,
+        :returned
+      )
     end
   end
 
@@ -97,31 +87,22 @@ defmodule Oneiroi.Brain.Bookmarks.HouseDelivery do
     with {:ok, _, rows} <- Seshat.house_units(turn.resident) do
       paths = [doc.path, get_in(doc, [:doc, :path])]
       relevant = Enum.filter(rows, &(&1.path in paths))
-      allowed = visible(turn, relevant)
 
-      cond do
-        length(allowed) != length(relevant) ->
-          withheld(turn)
-
-        relevant == [] or historical?(doc, relevant) ->
-          historical(turn, doc, words)
-
-        true ->
-          measured(turn, words, allowed, &shown?(&1, doc, words), :read)
-      end
+      if relevant == [] or historical?(doc, relevant),
+        do: historical(turn, doc, words),
+        else: measured(turn, words, relevant, &shown?(&1, doc, words), :read)
     end
   end
 
   defp historical?(%{kind: "thread"}, _), do: false
   defp historical?(doc, [r | _]), do: not String.contains?(doc.content, r.text)
 
+  # An older revision, or a path with no unit: read whole in every turn,
+  # unlabelled on the ledger, so a write carrying it past the house is
+  # refused as unclassified (kumbukumbu/retrieval#2).
   defp historical(turn, doc, words) do
-    if audience(turn).kind == "dyad" do
-      note(turn, doc.cited_as || doc.path, [], words)
-      Toolkit.delivery_unit(words, doc.cited_as || doc.path, :read, %{revision: doc.commit})
-    else
-      withheld(turn)
-    end
+    note(turn, doc.cited_as || doc.path, [], words)
+    Toolkit.delivery_unit(words, doc.cited_as || doc.path, :read, %{revision: doc.commit})
   end
 
   defp shown?(row, %{kind: "thread"}, words),
@@ -132,32 +113,25 @@ defmodule Oneiroi.Brain.Bookmarks.HouseDelivery do
   defp shown?(_, _, words), do: not String.starts_with?(words, "Not done")
 
   defp spans(words, facts), do: %Delivery{text: words, spans: Enum.flat_map(facts, & &1.spans)}
-  defp visible(turn, rows), do: Seshat.house_readable(turn.resident_id, rows, audience(turn))
-
-  defp audience(turn),
-    do: Map.get(turn, :audience) || Kumbukumbu.audience("dyad", turn.resident_id)
-
-  defp withheld(turn),
-    do: "withheld_by_policy (decision #{Seshat.house_decision(turn.resident_id, audience(turn))})"
 
   defp deliver(turn, row, words, stage) do
     ref = row.citation || row.path
-    note(turn, row.ledger_ref, row.labels, words, row[:decision])
+    note(turn, row.ledger_ref, row.labels, words)
 
     Toolkit.delivery_unit(
       words,
       ref,
       stage,
-      Map.take(row, [:revision, :unit, :decision, :labels])
+      Map.take(row, [:revision, :unit, :labels])
     )
   end
 
-  defp note(turn, ref, labels, words, decision \\ nil),
+  defp note(turn, ref, labels, words),
     do:
       Kumbukumbu.note_read_labelled(
         turn.resident_id,
         Map.get(turn, :turn_ref),
-        "read/" <> ref <> if(decision, do: "#" <> decision, else: ""),
+        "read/" <> ref,
         ref,
         labels,
         words

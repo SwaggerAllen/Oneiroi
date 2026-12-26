@@ -142,7 +142,7 @@ defmodule Oneiroi.AgathosDaimon.Agreements do
   end
 
   @doc """
-  The domains' disclosure policies in force (agathos-daimon#53), with
+  The domains' disclosure policies in force (agathos-daimon#76), with
   the contract version they are of: each `%{domain: %{person, domain},
   default: "allow" | "deny", allow: [audience], deny: [audience]}`, an
   audience `%{kind, id}` (id `"*"` for any of that kind). The catalogue is
@@ -187,12 +187,23 @@ defmodule Oneiroi.AgathosDaimon.Agreements do
           domain: %{person: p["domain"]["person"], domain: p["domain"]["domain"]},
           description: description(p["description"]),
           default: p["default"],
-          allow: Enum.map(Map.get(p, "allow", []), &%{kind: &1["kind"], id: &1["id"]}),
-          deny: Enum.map(Map.get(p, "deny", []), &%{kind: &1["kind"], id: &1["id"]})
+          allow: audiences(Map.get(p, "allow", [])),
+          deny: audiences(Map.get(p, "deny", []))
         }
       end)
 
   def policies_of(_terms), do: []
+
+  # A grant an agreement already in force gives the dyad or a
+  # conversation names no audience (agathos-daimon#76), and is read as
+  # nothing: nothing inside the dyad is decided.
+  defp audiences(grants),
+    do:
+      for(
+        g <- grants,
+        g["kind"] not in ~w(dyad conversation),
+        do: %{kind: g["kind"], id: g["id"]}
+      )
 
   defp description(d) when is_binary(d) do
     case String.trim(d) do
@@ -454,7 +465,7 @@ defmodule Oneiroi.AgathosDaimon.Agreements do
   defp whose("account:" <> _id), do: "your witness's:"
   defp whose(_other), do: "another's:"
 
-  # The common room in words (kumbukumbu#97; the witness, 2026-11-21: "if
+  # The common room in words (kumbukumbu/domains#13; the witness, 2026-11-21: "if
   # common room doesn't mean literally everyone then it needs to be
   # configurable"): its written policy, or the default it stands under.
   defp common_room_words(policies) do

@@ -18,7 +18,8 @@ defmodule Oneiroi.Kumbukumbu.Search do
       Oneiroi.Kumbukumbu.Conversations,
       Oneiroi.Kumbukumbu.Memory,
       Oneiroi.Kumbukumbu.Retrieval,
-      Oneiroi.Kumbukumbu.Store,
+      Oneiroi.Kumbukumbu.ConversationStore,
+      Oneiroi.Kumbukumbu.RetrievalStore,
       Oneiroi.Kumbukumbu.Error
     ]
 
@@ -106,7 +107,13 @@ defmodule Oneiroi.Kumbukumbu.Search do
        default: "400",
        tag: :bound,
        usage:
-         "how many passages one run embeds for a resident (kumbukumbu#96): messages are taken while their parts fit, the first always, so a long message is embedded whole in a run of its own; bounds one run's work and memory where the old twenty-part cap dropped a long message's end; a guess"}
+         "how many passages one run embeds for a resident (kumbukumbu#96): messages are taken while their parts fit, the first always, so a long message is embedded whole in a run of its own; bounds one run's work and memory where the old twenty-part cap dropped a long message's end; a guess"},
+      {:passage_chars, "KUMBUKUMBU_PASSAGE_CHARS",
+       cast: :integer,
+       default: "1500",
+       tag: :bound,
+       usage:
+         "the longest passage a message is cut into for the transcripts by meaning (kumbukumbu#49): one paragraph cut at this bound, so a hit is a place in a message and not the whole of a long one; a guess"}
     ]
   end
 end

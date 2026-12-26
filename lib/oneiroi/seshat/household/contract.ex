@@ -14,6 +14,7 @@ defmodule Oneiroi.Seshat.Household.Contract do
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Turns
+  alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace
 
   @flip Actor.new(:job, "household_flip")
@@ -21,17 +22,17 @@ defmodule Oneiroi.Seshat.Household.Contract do
 
   @doc false
   def propose_contract(%Actor{} = actor, prose, note, bundle \\ nil) do
-    with {:ok, w} <- Workspace.core_workspace(actor),
+    with {:ok, w} <- Workspace.for_actor(actor),
          :ok <- Gaia.propose_household_contract(w.household_id, prose, note, actor, bundle),
-         do: rendered(w, "Contract: version 1 proposed", Workspace.core_author(w, actor))
+         do: rendered(w, "Contract: version 1 proposed", Workspace.commit_author(w, actor))
   end
 
   @doc false
   def sign_contract(%Actor{} = actor) do
-    with {:ok, w} <- Workspace.core_workspace(actor),
+    with {:ok, w} <- Workspace.for_actor(actor),
          %{in_force: %{version: v}} <- Gaia.household_contract(w.household_id) do
       with :ok <- Gaia.sign_household_contract(w.household_id, v, actor),
-           do: rendered(w, "Contract: signed at version #{v}", Workspace.core_author(w, actor))
+           do: rendered(w, "Contract: signed at version #{v}", Workspace.commit_author(w, actor))
     else
       %{in_force: nil} ->
         {:error, Error.new(:seshat_household_invalid, :seshat_household_sign_no_contract)}
@@ -48,14 +49,14 @@ defmodule Oneiroi.Seshat.Household.Contract do
   def contract(%Actor{} = actor),
     do:
       Scope.batch(fn ->
-        with {:ok, w} <- Workspace.core_workspace(actor),
+        with {:ok, w} <- Workspace.for_actor(actor),
              do: {:ok, Gaia.household_contract(w.household_id, w.members)}
       end)
 
   defp rendered(w, message, by) do
-    Workspace.files_locked(w, fn view ->
+    Workspace.under_lock(w, fn view ->
       with {:ok, _} <-
-             Workspace.files_commit(view, Workspace.core_render_contract(view, w), message, by),
+             Workspace.commit(view, Workspace.render_contract(view, w), message, by),
            do: {:ok, Gaia.household_contract(w.household_id)}
     end)
   end
@@ -67,15 +68,15 @@ defmodule Oneiroi.Seshat.Household.Contract do
     with {:ok, outcome} when is_map(outcome) <-
            Gaia.close_household_ballot(household_id, ballot, actor),
          :ok <- flipped(household_id, before),
-         w = Workspace.core_house(household_id),
-         {:ok, _view} <- Workspace.core_provision_for_write(w) do
+         w = Workspace.house(household_id),
+         {:ok, _view} <- Workspace.provision_for_write(w) do
       thread =
         Enum.find_value(
           Gaia.household_contract(household_id).ballots,
           &(&1.number == ballot && &1.thread)
         )
 
-      Workspace.files_locked(w, fn view ->
+      Workspace.under_lock(w, fn view ->
         write_outcome(w, view, thread, ballot, outcome)
       end)
     end
@@ -115,8 +116,8 @@ defmodule Oneiroi.Seshat.Household.Contract do
   end
 
   defp write_outcome(w, view, thread, ballot, outcome) do
-    number = Workspace.files_next_reply(view, thread)
-    path = Workspace.files_reply_path(thread, number, "oneiroi")
+    number = Workspace.next_reply_number(view, thread)
+    path = Words.reply_path(thread, number, "oneiroi")
 
     carried =
       if outcome.version,
@@ -126,18 +127,18 @@ defmodule Oneiroi.Seshat.Household.Contract do
     meta = [
       {"by", "Oneiroi"},
       {"by_kind", "platform"},
-      {"at", Workspace.files_iso(Clock.now())},
+      {"at", Words.iso(Clock.now())},
       {"reply", Integer.to_string(number)},
       {"outcome", if(outcome.passed, do: "carried", else: "failed")}
     ]
 
     changes = [
       {:create, path,
-       Workspace.files_render(meta, "Ballot ##{ballot} closed. #{outcome.outcome}" <> carried)}
-      | Workspace.core_render_contract(view, w)
+       Words.render(meta, "Ballot ##{ballot} closed. #{outcome.outcome}" <> carried)}
+      | Workspace.render_contract(view, w)
     ]
 
-    with {:ok, _} <- Workspace.files_commit(view, changes, "Ballot ##{ballot} closed", @platform),
+    with {:ok, _} <- Workspace.commit(view, changes, "Ballot ##{ballot} closed", @platform),
          do: {:ok, outcome}
   end
 end

@@ -9,50 +9,51 @@ defmodule Oneiroi.Seshat.Household.Units do
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat.Error
+  alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace
 
   @acts "CLASSIFICATIONS.json"
   def load(actor) do
-    Workspace.core_reading(actor, fn w ->
-      with {:ok, view} <- Workspace.core_read_view(w), do: {:ok, w, enumerate(w, view)}
+    Workspace.reading(actor, fn w ->
+      with {:ok, view} <- Workspace.read_view(w), do: {:ok, w, enumerate(w, view)}
     end)
   end
 
-  @doc "`load/1` with the house's head commit it was read at (seshat#199)."
+  @doc "`load/1` with the house's head commit it was read at (seshat/household#4)."
   def load_head(actor) do
-    Workspace.core_reading(actor, fn w ->
-      with {:ok, view} <- Workspace.core_read_view(w),
-           {:ok, head} <- Workspace.files_head(view),
+    Workspace.reading(actor, fn w ->
+      with {:ok, view} <- Workspace.read_view(w),
+           {:ok, head} <- Workspace.head(view),
            do: {:ok, w, enumerate(w, view), head}
     end)
   end
 
   @doc """
-  The house's head commit alone, the cheap recheck of a load (seshat#199):
+  The house's head commit alone, the cheap recheck of a load (seshat/household#4):
   every edit, post and classification act moves it. An error once the
   member can no longer read the house.
   """
   def head(actor) do
-    Workspace.core_reading(actor, fn w ->
-      with {:ok, view} <- Workspace.core_read_view(w), do: Workspace.files_head(view)
+    Workspace.reading(actor, fn w ->
+      with {:ok, view} <- Workspace.read_view(w), do: Workspace.head(view)
     end)
   end
 
   def enumerate(w, view) do
-    revisions = Workspace.files_revisions(view)
+    revisions = Workspace.revisions(view)
     # The house's acts grouped by unit once per load, in their order.
     history = view |> acts() |> Enum.filter(&(&1["house"] == w.id)) |> Enum.group_by(& &1["unit"])
 
     threads =
-      Enum.map(Workspace.files_house_thread_ids(view), fn id ->
+      Enum.map(Workspace.house_thread_ids(view), fn id ->
         path = "threads/" <> id
-        {:ok, t} = Workspace.files_load_thread(view, path)
+        {:ok, t} = Workspace.load_thread(view, path)
         {path, t}
       end)
 
     docs =
-      for d <- Workspace.files_documents(view) do
-        {meta, words} = Workspace.files_frontmatter(Workspace.files_file(view, d.path))
+      for d <- Workspace.documents(view) do
+        {meta, words} = Words.front_matter(Workspace.file(view, d.path))
         links = for {path, t} <- threads, t.trunk.meta["doc"] == d.path, do: path
 
         build(
@@ -115,10 +116,10 @@ defmodule Oneiroi.Seshat.Household.Units do
   end
 
   def governed?(%{model: %{governed: value}}) when is_boolean(value), do: value
-  def governed?(view), do: Workspace.files_present(view, [@acts]) != []
+  def governed?(view), do: Workspace.present_paths(view, [@acts]) != []
 
   defp acts(view) do
-    case Workspace.files_file(view, @acts) do
+    case Workspace.file(view, @acts) do
       nil -> []
       text -> Jason.decode!(text)
     end
@@ -176,7 +177,7 @@ defmodule Oneiroi.Seshat.Household.Units do
   end
 
   defp citation(slug, unit, rev) when is_binary(slug) and is_binary(rev),
-    do: "house/#{slug}:#{unit}@#{Workspace.files_short(rev)}"
+    do: "house/#{slug}:#{unit}@#{Words.short_sha(rev)}"
 
   defp citation(_, _, _), do: nil
 
@@ -206,32 +207,15 @@ defmodule Oneiroi.Seshat.Household.Units do
 
   defp labels(_, _, _), do: []
 
-  # No classified inputs means no policy to fetch. A deliberate dyad
-  # read still records the decision, with an empty policy snapshot.
-  def decide(_, [], audience),
-    do: Kumbukumbu.audience_decide([], audience, %{version: nil, policies: []}, :hard)
-
-  def decide(id, rows, audience) do
-    inputs =
-      for r <- rows,
-          do: %{
-            id: r.unit,
-            labels: for(l <- r.labels, do: %{person: l["person"], domain: l["domain"]})
-          }
-
-    Kumbukumbu.audience_decide_for(id, inputs, audience, :hard)
-  end
-
-  def allowed(_, [], _), do: []
-
-  def allowed(id, rows, audience) do
-    eligible =
-      Enum.filter(rows, &(&1.state == "classified" and &1.current and is_binary(&1.citation)))
-
-    decision = decide(id, eligible, audience)
-    allowed = MapSet.new(decision.allowed)
-    for r <- eligible, MapSet.member?(allowed, r.unit), do: Map.put(r, :decision, decision.id)
-  end
+  @doc """
+  The units her recall reaches and the index worker embeds: every
+  current, citable unit whose provenance resolves, classified or not
+  (seshat/household#2, seshat/household#4). No domain policy decides
+  which (kumbukumbu/domains#3, kumbukumbu/domains#5): a unit's labels
+  decide only its leaving the house (kumbukumbu/retrieval#2).
+  """
+  def reachable(rows),
+    do: Enum.filter(rows, &(&1.state != "unresolved" and &1.current and is_binary(&1.citation)))
 
   def metadata(id, targets) do
     rows =
@@ -266,8 +250,8 @@ defmodule Oneiroi.Seshat.Household.Units do
   def classify(actor, citation, domains, action, reason, turn \\ nil)
   # A batch requires its own grant on every unit. Record all acts in one commit.
   def classify(actor, [_ | _] = citations, domains, "classify", reason, turn) do
-    with {:ok, w} <- Workspace.core_participate(actor) do
-      Workspace.files_locked(w, fn view ->
+    with {:ok, w} <- Workspace.participate(actor) do
+      Workspace.under_lock(w, fn view ->
         rows = Map.new(enumerate(w, view), &{&1.citation, &1})
         catalogue = Gaia.house_domains(w.id)
 
@@ -278,8 +262,8 @@ defmodule Oneiroi.Seshat.Household.Units do
   end
 
   def classify(actor, citation, domains, action, reason, turn) do
-    with {:ok, w} <- Workspace.core_participate(actor) do
-      Workspace.files_locked(w, fn view ->
+    with {:ok, w} <- Workspace.participate(actor) do
+      Workspace.under_lock(w, fn view ->
         row = Enum.find(enumerate(w, view), &(&1.citation == citation and is_binary(citation)))
 
         row = with_turn(row, turn)
@@ -312,13 +296,13 @@ defmodule Oneiroi.Seshat.Household.Units do
     with {:ok, act} <- result,
          change =
            {:put, @acts, Jason.encode!(acts(view) ++ List.wrap(act)),
-            Workspace.files_files(view)[@acts]},
+            Workspace.file_shas(view)[@acts]},
          {:ok, _} <-
-           Workspace.files_commit(
+           Workspace.commit(
              view,
              [change],
              "Classify house unit",
-             Workspace.core_author(w, actor)
+             Workspace.commit_author(w, actor)
            ) do
       {:ok, act}
     end
@@ -417,7 +401,7 @@ defmodule Oneiroi.Seshat.Household.Units do
          "domains" => effective,
          "requested" => domains,
          "state" => state,
-         "at" => Workspace.files_iso(Clock.now())
+         "at" => Words.iso(Clock.now())
        }}
     end
   end

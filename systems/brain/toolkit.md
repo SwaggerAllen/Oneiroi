@@ -7,11 +7,11 @@ scope: The kit every tool family is written with: arguments and their checks, th
 
 # brain/toolkit
 
-The kit the tool families are written with, whichever subsystem holds a family (spec §5, §8). Its code is `lib/oneiroi/brain/toolkit.ex`, the subsystem's boundary, and under `lib/oneiroi/brain/toolkit/` the arguments, the shared phrasing, the answer and its delivery, a page and the read contract's structure, the action's receipts, the tool spec, the reach's capture and context, read access, the cut, the citable table and what retrieval did with each target, as the file map lists.
+The kit the tool families are written with, whichever subsystem holds a family (spec §5, §8). Its code is `lib/oneiroi/brain/toolkit.ex`, the subsystem's boundary, and under `lib/oneiroi/brain/toolkit/` the arguments, the shared phrasing, the answer and its delivery, a page and the read contract's structure, the action's receipts, the tool spec, the reach's capture and context, read access, the cut, the citable table, what retrieval did with each target and the ports a family reaches the turn through, as the file map lists.
 
 ## #1 Owns
 
-The helpers a family needs to say, check and answer a call as every other family does: reading and refusing arguments by name, the words the families share, the answer struct and its delivery check, paging and the bound on one answer, the tool spec struct, the reach a call carries, and the citable table of write parameters. The rules they carry out are the tool set's (`systems/brain/tools.md`): this subsystem is the code those rules share, so a family in any subsystem writes to one kit and never reaches into the tools' runtime for it.
+The helpers a family needs to say, check and answer a call as every other family does: reading and refusing arguments by name, the words the families share, the answer struct and its delivery check, paging and the bound on one answer, the tool spec struct, the reach a call carries, the citable table of write parameters, and the ports (apsu#93's brain registry) through which a family wakes a session or queues a forward without naming the turn's modules. The rules they carry out are the tool set's (`systems/brain/tools.md`): this subsystem is the code those rules share, so a family in any subsystem writes to one kit and never reaches into the tools' runtime for it.
 
 ## Decisions
 

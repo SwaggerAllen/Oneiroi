@@ -88,6 +88,7 @@ defmodule Oneiroi.Seshat.Household.Service do
   alias Oneiroi.Seshat.Household.Shelf
   alias Oneiroi.Seshat.Household.Work
   alias Oneiroi.Seshat.Turns
+  alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace
 
   @doc """
@@ -95,10 +96,10 @@ defmodule Oneiroi.Seshat.Household.Service do
   2026-11-19: both residents, woken in the house, answered in their own
   chats and posted nothing): an answer in the chat stays in the chat.
   """
-  defdelegate post_line(), to: Workspace, as: :core_post_line
+  defdelegate post_line(), to: Workspace
 
   @doc false
-  defdelegate member_household(actor), to: Workspace, as: :core_member_household
+  defdelegate member_household(actor), to: Workspace
 
   @doc """
   The citing scopes a member reads besides her own (seshat#143): her
@@ -107,7 +108,7 @@ defmodule Oneiroi.Seshat.Household.Service do
   it starts (`house/<slug>`, `succession/<her slug>-<episode>`; `house`
   while the house has no name).
   """
-  defdelegate citing_scopes(actor), to: Workspace, as: :core_citing_scopes
+  defdelegate citing_scopes(actor), to: Workspace
 
   @doc """
   Whose succession a member means (seshat#114): `{:ok, {:succession, id}}`
@@ -116,7 +117,7 @@ defmodule Oneiroi.Seshat.Household.Service do
   a resident naming nobody, or the only one a member is on. The space
   every function below takes as `space:`.
   """
-  defdelegate succession_space(actor, resident \\ nil), to: Workspace, as: :core_succession_space
+  defdelegate succession_space(actor, resident \\ nil), to: Workspace
 
   @doc """
   The household's files as they stand, for a reader: never provisioned
@@ -125,7 +126,7 @@ defmodule Oneiroi.Seshat.Household.Service do
   by its first write, and kept rendered by the handler on Gaia's
   membership and signature events, never by a read.
   """
-  defdelegate read_view(household_id), to: Workspace, as: :core_read_view
+  defdelegate read_view(household_id), to: Workspace
 
   @doc """
   A house thread's tally, as a delegated session's record compares it
@@ -135,10 +136,10 @@ defmodule Oneiroi.Seshat.Household.Service do
   no such thread.
   """
   def thread_tally(household_id, thread) do
-    with path when is_binary(path) <- Workspace.files_thread_path(to_string(thread)),
+    with path when is_binary(path) <- Words.thread_path(to_string(thread)),
          {:ok, view} <- read_view(household_id),
-         {:ok, t} <- Workspace.files_load_thread(view, path) do
-      %{replies: length(t.replies), last: Workspace.files_last_reply(t)}
+         {:ok, t} <- Workspace.load_thread(view, path) do
+      %{replies: length(t.replies), last: Words.last_reply(t)}
     else
       _none -> nil
     end
@@ -183,8 +184,8 @@ defmodule Oneiroi.Seshat.Household.Service do
 
   @doc "A household document's one thread (seshat#109), or nil, for a member."
   def doc_thread(%{} = actor, path) do
-    with {:ok, w} <- Workspace.core_participate(actor),
-         {:ok, view} <- Workspace.files_view(w),
+    with {:ok, w} <- Workspace.participate(actor),
+         {:ok, view} <- Workspace.file_view(w),
          do: {:ok, Documents.doc_thread(view, path)}
   end
 
@@ -487,7 +488,7 @@ defmodule Oneiroi.Seshat.Household.Service do
   change set of hers from `cursor`, narrowed to a thread or a document,
   within `budget`; what it returned counts as shown (seshat#155).
   """
-  defdelegate changes(actor, set_id, cursor, filter, budget, audience \\ nil),
+  defdelegate changes(actor, set_id, cursor, filter, budget),
     to: Changes,
     as: :read
 

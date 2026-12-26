@@ -179,7 +179,7 @@ defmodule Oneiroi.Kumbukumbu.TaintTest do
     assert ask(ctx, "t-ask") =~ "withheld by policy"
   end
 
-  test "a portrait is read claim by claim: each by what it cites, and a house-bound run withholds the recovery claim",
+  test "a portrait is read claim by claim: each by what it cites; a house-bound turn reads it whole, and only a composition for the house withholds the recovery claim",
        ctx do
     # Two turns with refs of the real shape, one in recovery, one in the common room.
     say(ctx, "abcdefghijklmnop", "The meeting at noon.", "recovery")
@@ -200,14 +200,33 @@ defmodule Oneiroi.Kumbukumbu.TaintTest do
     assert {:error, %{details: d}} = reading_turn(ctx, "t-read")
     assert d[:conflicts] == ["recovery"]
 
-    # A run composed for the house: that claim withheld and cited in place.
+    # An ordinary turn whose answer goes to the house reads every claim
+    # (kumbukumbu/domains#11): the recovery claim joins its ledger, and
+    # its words to the house are decided when they are written.
+    whole =
+      Tools.run("library_read", Jason.encode!(%{path: "portraits/ray.md"}), %{
+        resident_id: ctx.id,
+        session_key: ctx.key,
+        turn_ref: "t-wake",
+        resident: ctx.lily,
+        audience: ctx.house
+      })
+
+    assert whole =~ "He spoke first."
+    refute whole =~ "withheld"
+    assert {:error, %{details: d}} = reading_turn(ctx, "t-wake")
+    assert d[:conflicts] == ["recovery"]
+
+    # A composition made for the house on purpose (kumbukumbu/domains#16):
+    # that claim withheld and cited in place.
     said =
       Tools.run("library_read", Jason.encode!(%{path: "portraits/ray.md"}), %{
         resident_id: ctx.id,
         session_key: ctx.key,
         turn_ref: "t-house",
         resident: ctx.lily,
-        audience: ctx.house
+        audience: ctx.house,
+        composed_for: ctx.house
       })
 
     refute said =~ "He spoke first."

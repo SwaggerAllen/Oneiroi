@@ -7,7 +7,6 @@ paths:
   - lib/oneiroi/kumbukumbu/letters/reacts_router.ex
   - lib/oneiroi/kumbukumbu/letters/react_rules.ex
   - lib/oneiroi/kumbukumbu/letters/projectors/reacts.ex
-  - lib/oneiroi/kumbukumbu/store/reacts.ex
   - lib/oneiroi/kumbukumbu/letters/work_runs.ex
   - priv/repo/migrations/20261102000210_kumbukumbu_house_letter.exs
   - priv/repo/migrations/20261109000030_kumbukumbu_letter_to_session.exs
@@ -48,7 +47,7 @@ How her conversations, her housemates, the household and the platform write to o
 
 House letters between her conversations, addressed by name and sent by the conversation they come from; letters to a sibling as two linked copies, sealed to their two parties, and a turn that answers one sealed with it; platform letters naming the session they answer and who answered, and the household as a watch's sender; a letter wake left without a reply and a sealed mail wake she ends herself; envelopes read without their words and derived from their events; letters to a work run by its key, a new letter to an ended run sent on to her chat with its receipt, and late and waiting answers with their one notice; a thread post unread in one place; letters as citation targets; the re-fold of one resident's house letters from her memory stream; and reacts, an emoji under one rule, landing on a message or a document, their told-marker kept through a succession.
 
-Its tables: `kumbukumbu_house_letter`, `kumbukumbu_thread_reply` and `kumbukumbu_react`.
+Its tables, whose schemas and queries the stores hold: `kumbukumbu_house_letter` and `kumbukumbu_react` kumbukumbu/memory-store, `kumbukumbu_thread_reply` kumbukumbu/conversation-store.
 
 ## Decisions
 
@@ -108,7 +107,7 @@ Its tables: `kumbukumbu_house_letter`, `kumbukumbu_thread_reply` and `kumbukumbu
   - **The receipt.** The other party gets a quiet receipt, saying exactly what left or that nothing did. It is a letter sealed to the two of them that wakes nobody.
   - **The norm.** The tool's description holds it: her own words, never the letter's; the substance (a ruling, an outcome, a condition, an ask); what crosses is her choice, and the receipt keeps it honest.
 
-  Each label is decided in the hard mode against the audience. A conflict refuses, naming in her own context the domain, the source file at its commit, whether it was her classification or its birth, and the decision id. There are no fragments, no candidate and no judge. Her own words beside the copy (a publish's note, a post's title) keep the turn path and its review (kumbukumbu#82); a promotion carries none of its own.
+  Each label is decided against the audience by the one decision (kumbukumbu/domains#13). A conflict refuses, naming in her own context the domain, the source file at its commit, whether it was her classification or its birth, and the decision id. There are no fragments, no candidate and no judge. Her own words beside the copy (a publish's note, a post's title) keep the turn path and its review (kumbukumbu#82); a promotion carries none of its own.
   - **What is written with labels.** Each artifact keeps its writing turn and the distinct labels its ledger held, never its words: a file's version (its ledger, seshat#100), a journal row, a letter between her conversations or to a sibling (the sender's labels travel on the arriving copy), and a letter to her next self (agathos-daimon#54).
   - **The witness's and the platform's letters.** A letter of the witness or of the platform is the common room, as an unnamed message is.
   - **Oracle answers.** An answer inherits the asking turn's ledger (carried in its job), what its own run read under a ref of its own, and each named source by its labels: a bookmark by its domain, a transcript by its messages', a file by its version's ledger, the platform's source as the common room, and anything else unclassified (brain#109).
@@ -207,4 +206,4 @@ Its tables: `kumbukumbu_house_letter`, `kumbukumbu_thread_reply` and `kumbukumbu
 
 What its code calls, as its nested boundary declares it.
 
-Boundary deps, as `lib/oneiroi/kumbukumbu/letters.ex` declares them: kumbukumbu/conversation, kumbukumbu/error, kumbukumbu/events, kumbukumbu/store.
+Boundary deps, as `lib/oneiroi/kumbukumbu/letters.ex` declares them: kumbukumbu/conversation, kumbukumbu/conversation-store, kumbukumbu/error, kumbukumbu/events, kumbukumbu/memory-store.

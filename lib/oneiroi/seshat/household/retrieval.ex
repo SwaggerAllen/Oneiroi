@@ -16,59 +16,24 @@ defmodule Oneiroi.Seshat.Household.Retrieval do
     Enum.find(Gaia.witnessed_residents(account), &(&1 in residents))
   end
 
-  def readable(nil, rows, %{kind: "dyad"}),
-    do: Enum.filter(rows, &(&1.state in ["unclassified", "conflicting"]))
-
-  def readable(nil, _, _), do: []
-
-  def readable(id, rows, audience) do
-    {classified, others} = Enum.split_with(rows, &(&1.state == "classified"))
-    dyad = Kumbukumbu.audience("dyad", id)
-    read = Units.decide(id, classified, dyad)
-    readable = MapSet.new(read.allowed)
-    classified = Enum.filter(classified, &MapSet.member?(readable, &1.unit))
-    decision = if audience == dyad, do: read, else: Units.decide(id, classified, audience)
-    allowed = MapSet.new(decision.allowed)
-
-    visible =
-      for r <- classified, MapSet.member?(allowed, r.unit), do: Map.put(r, :decision, decision.id)
-
-    if audience.kind == "dyad" and audience.id == id do
-      visible ++ for r <- others, r.state != "unresolved", do: Map.put(r, :decision, read.id)
-    else
-      visible
-    end
-  end
-
-  def decision(id, audience) do
+  @doc """
+  Whether the house has a unit for her recall: a member's house is read
+  with no audience decision (kumbukumbu/domains#3), so any current,
+  citable unit counts, classified or not.
+  """
+  def available?(id) do
     case Units.load(Actor.new(:resident, id)) do
-      {:ok, _, rows} -> Units.decide(id, rows, audience).id
-      _ -> Units.decide(id, [], audience).id
-    end
-  end
-
-  def available?(id, audience) do
-    case Units.load(Actor.new(:resident, id)) do
-      {:ok, _, rows} -> admitted(id, rows, audience || Kumbukumbu.audience("dyad", id)) != []
+      {:ok, _, rows} -> Units.reachable(rows) != []
       _ -> false
     end
   end
 
-  defp admitted(id, rows, audience) do
-    dyad = Kumbukumbu.audience("dyad", id)
-    readable = Units.allowed(id, rows, dyad)
-    if audience == dyad, do: readable, else: Units.allowed(id, readable, audience)
-  end
-
-  def current(actor, id, rows, audience) do
+  @doc "Those of `rows` still current in the house as it stands now: the same unit, revision and labels."
+  def current(actor, rows) do
     case Units.load(actor) do
       {:ok, _, live} ->
         keys = MapSet.new(rows, &{&1.house, &1.unit, &1.revision, &1.labels})
-
-        current =
-          Enum.filter(live, &MapSet.member?(keys, {&1.house, &1.unit, &1.revision, &1.labels}))
-
-        readable(id, current, audience)
+        Enum.filter(live, &MapSet.member?(keys, {&1.house, &1.unit, &1.revision, &1.labels}))
 
       _ ->
         []
@@ -86,23 +51,23 @@ defmodule Oneiroi.Seshat.Household.Retrieval do
   }
 
   @doc """
-  The house's part of one turn (seshat#199): its units loaded once, at the
-  head they were read at, outside any transaction; the units admitted to
-  `audience` as candidates; whether every one the processor may index
-  has its vectors (`:degraded` while any waits for the worker); and the
-  processor-eligible units and the lookup the turn's passage reads,
-  citations and recheck reuse. No provider call and no lock.
+  The house's part of one turn (seshat/household#4): its units loaded
+  once, at the head they were read at, outside any transaction; every
+  current, citable unit as a candidate, classified or not, with no
+  audience decision (kumbukumbu/retrieval#3); whether every one has its
+  vectors (`:degraded` while any waits for the worker); and the units
+  and the lookup the turn's passage reads, citations and recheck reuse.
+  No provider call and no lock. `audience` is the turn's, which decides
+  nothing here but whether her own promoted snapshots pair in her dyad.
   """
   def turn(id, slug, audience) do
     actor = Actor.new(:resident, id)
-    audience = audience || Kumbukumbu.audience("dyad", id)
 
     case Units.load_head(actor) do
       {:ok, w, rows, head} ->
-        allowed = admitted(id, rows, audience)
-        eligible = Units.allowed(id, allowed, PassageIndex.processor())
+        allowed = Units.reachable(rows)
         pairs = pairs(id, slug, allowed, audience)
-        status = PassageIndex.status(w, eligible)
+        status = PassageIndex.status(w, allowed)
         if status == :degraded, do: HouseIndexWorker.queue_house(w)
 
         %{
@@ -112,7 +77,7 @@ defmodule Oneiroi.Seshat.Household.Retrieval do
             actor: actor,
             candidates: Enum.map(allowed, &candidate(&1, id, allowed, pairs)),
             status: status,
-            units: Map.new(eligible, &{&1.unit, &1}),
+            units: Map.new(allowed, &{&1.unit, &1}),
             lookup: Units.lookup(rows)
         }
 
@@ -188,7 +153,7 @@ defmodule Oneiroi.Seshat.Household.Retrieval do
       detail: "#{r.author} · #{r.at} · current",
       pair: pairs[r.unit],
       evidence:
-        [%{origin: "workspace", unit: r.unit, decision: r.decision, path: []}] ++
+        [%{origin: "workspace", unit: r.unit, path: []}] ++
           participation(r, id, allowed)
     }
   end
@@ -220,6 +185,6 @@ defmodule Oneiroi.Seshat.Household.Retrieval do
         {:ok, tree} <- [SimaQian.repo_snapshot_at({:resident, id}, pin)],
         text when is_binary(text) <- [SimaQian.repo_at({:resident, id}, tree, file)],
         into: %{},
-        do: {r.unit, {target, audience.kind == "dyad", r.source}}
+        do: {r.unit, {target, is_nil(audience), r.source}}
   end
 end

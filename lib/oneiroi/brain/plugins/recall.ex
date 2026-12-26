@@ -21,7 +21,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   @common [%{"kind" => "common_room"}]
   @no_house %{house: nil, candidates: [], status: :ready, lookup: %{}}
   @epoch ~U[1970-01-01 00:00:00Z]
-  # The kinds with record chunks of their own (kumbukumbu#246); noun
+  # The kinds with record chunks of their own (kumbukumbu/retrieval#4); noun
   # parts are the rest, read from the noun book.
   @chunked ~w(journal scenes position letter)
   # Past every day: the embedding pass takes today's rows too.
@@ -31,10 +31,9 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     id = turn.resident_id
     marks = bookmark_rows(id, Map.get(turn, :bookmark_rows) || Kumbukumbu.turn_bookmarks(id))
     room = Kumbukumbu.domain_now(id, turn.session_key)
-    audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
 
     allowed =
-      Kumbukumbu.common_recall_admit(id, bookmarks(marks), room, audience)
+      Kumbukumbu.common_recall_admit(id, bookmarks(marks), room)
       |> MapSet.new(& &1.citation)
 
     rows =
@@ -482,7 +481,10 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   @doc false
   def repository_reads(turn, slug) do
     id = turn.resident_id
-    audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
+    # The audience her answer goes to, else none (her dyad): in her dyad her
+    # own promoted snapshot is represented by its source, past it by the
+    # house's copy. Nothing is cut for it (kumbukumbu/domains#16).
+    audience = Map.get(turn, :audience)
 
     # One tree read for both: her documents' words and the noun book are
     # read by their blobs' shas, through the caches keyed by them (apsu#79).
@@ -499,7 +501,9 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     id = turn.resident_id
     room = Kumbukumbu.domain_now(id, turn.session_key)
     today = AgathosDaimon.local_day(AgathosDaimon.local_zone(id), Clock.now())
-    audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
+    # The audience a composition is made for on purpose, else none: an
+    # ordinary turn recalls whole (kumbukumbu/domains#16).
+    audience = Map.get(turn, :composed_for)
     locked = Kumbukumbu.memory_locked_sessions(id)
     marks = bookmark_rows(id, Map.get(turn, :bookmark_rows) || Kumbukumbu.turn_bookmarks(id))
     origins = Map.get(turn, :recall_origins, [])
@@ -516,14 +520,13 @@ defmodule Oneiroi.Brain.Plugins.Recall do
         id,
         sources ++ units,
         room,
-        audience,
         Seshat.house_metadata(house, Enum.map(units, & &1.citation))
       )
       |> representatives()
       |> Enum.reject(&(&1.citation in carried))
 
     {docs, alternatives} =
-      Seshat.noun_book_ambient(id, audience, room, Seshat.annotation_room(turn), held.book)
+      Seshat.noun_book_ambient(id, room, Seshat.annotation_room(turn), held.book)
 
     {records, extra} = chunked(rows, docs, alternatives, slug, carried)
 
@@ -583,14 +586,15 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   end
 
   @doc """
-  The records whose words recall by meaning may embed (kumbukumbu#246),
-  for the record-chunk worker, off the turn: every journal row, scene,
-  position and open letter the selection could admit to some audience,
-  today's journal included, and every noun part the noun book projects
-  with no hold, each with the words the selection scores, so its chunks'
-  digest is the candidate's. Nothing sealed, private or unclassified, and
-  nothing from a private session. Each turn still admits every record
-  under its own audience, room and holds before a chunk can count.
+  The records whose words recall by meaning may embed
+  (kumbukumbu/retrieval#4), for the record-chunk worker, off the turn:
+  every journal row, scene, position and open letter the selection could
+  admit, today's journal included, and every noun part the noun book
+  projects with no hold, each with the words the selection scores, so its
+  chunks' digest is the candidate's. Classified or not, since the
+  embedding provider is no audience (kumbukumbu/domains#5); nothing
+  sealed or private, and nothing from a private session. Each turn still
+  admits every record by its room and holds before a chunk can count.
   """
   def embeddable(id) do
     locked = Kumbukumbu.memory_locked_sessions(id)
@@ -746,7 +750,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
           eligible_turn?(ctx, p.session, p.ref),
           do: %{citation: "transcript/#{p.session}/#{p.ref}", labels: labels[p.ref], passage: p}
 
-    allowed = Kumbukumbu.common_recall_admit(ctx.id, rows, ctx.room, ctx.audience)
+    allowed = Kumbukumbu.common_recall_admit(ctx.id, rows, ctx.room)
 
     hits =
       for %{citation: target, passage: p} <- allowed do
@@ -783,7 +787,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     end
   end
 
-  # Her house's units, loaded once for the turn (seshat#199), outside any
+  # Her house's units, loaded once for the turn (seshat/household#4), outside any
   # transaction; nothing is embedded for house words on the turn's path.
   # The preview reads no house.
   defp house(%{mode: :preview}, _, _), do: @no_house
@@ -1060,7 +1064,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
 
     admitted =
       MapSet.new(
-        Kumbukumbu.common_recall_admit(ctx.id, rows, ctx.room, ctx.audience),
+        Kumbukumbu.common_recall_admit(ctx.id, rows, ctx.room),
         & &1.citation
       )
 
