@@ -1715,6 +1715,9 @@ Owns `lib/oneiroi/sima_qian/**`.
     repository as the writes it let through and the draft it kept; a
     lease replayed would lock a rebuilt resident's file for an editor
     nobody has open.
+  - `noun-history`: her noun history's entries as rows (seshat/library#2),
+    derived from `nouns/history.json` in her repository, which is their
+    record; a rebuilt resident's rows are imported from it again.
   <!-- /oneiroi:db-only -->
 
   Honcho is retired (proteus#20, 2026-11-18): nothing is exported from

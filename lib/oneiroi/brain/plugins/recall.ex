@@ -522,7 +522,11 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     # them (apsu#79).
     files = Seshat.repository_files(id)
 
-    %{house: house(turn, slug, audience), files: files}
+    %{
+      house: house(turn, slug, audience),
+      files: files,
+      book: Seshat.noun_book_unrecorded(turn.resident_id, files)
+    }
   end
 
   defp snapshot(turn, slug, carried, held) do
@@ -606,7 +610,8 @@ defmodule Oneiroi.Brain.Plugins.Recall do
         reading.admission,
         room,
         Seshat.annotation_room(turn),
-        held.files
+        held.files,
+        Map.get(held, :book)
       )
 
     # Rows that are not the repository's history are mended off the turn,
@@ -1007,8 +1012,10 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     end
   end
 
-  # Her house's units, loaded once for the turn (seshat/household#4), outside any
-  # transaction; nothing is embedded for house words on the turn's path.
+  # Her house's head and her own promoted snapshots, read once for the
+  # turn (seshat/household#5) outside any transaction; every other unit
+  # where evidence names it. Nothing is embedded for house words on the
+  # turn's path.
   # The preview reads no house.
   defp house(%{mode: :preview}, _, _), do: @no_house
   defp house(turn, slug, audience), do: Seshat.house_turn(turn.resident_id, slug, audience)

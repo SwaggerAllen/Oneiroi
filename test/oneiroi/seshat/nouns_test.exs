@@ -322,7 +322,7 @@ defmodule Oneiroi.Seshat.NounsTest do
     # A tree naming another blob says the rows are stale, which a real
     # turn mends by queueing the import.
     assert %{stale: true} =
-             NounBook.reach(c.id, nil, nil, [], {:ok, %{"nouns/history.json" => "0000000"}})
+             NounBook.reach(c.id, nil, nil, [], {:ok, %{"nouns/history.json" => "0000000"}}, nil)
 
     assert :ok = NounBook.queue_import(c.id)
     assert_enqueued(worker: NounHistoryImportWorker, args: %{"resident_id" => c.id})

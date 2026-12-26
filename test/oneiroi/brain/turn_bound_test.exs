@@ -11,7 +11,9 @@ defmodule Oneiroi.Brain.TurnBoundTest do
   use Oneiroi.DataCase, async: false
 
   alias Oneiroi.{Actor, Fixtures, Gaia, Kumbukumbu, Repo, Scope, Seshat, SimaQian}
+  alias Oneiroi.Apsu.BackgroundIndexes
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Apsu.Nearest
   alias Oneiroi.Brain.Turn
   alias Oneiroi.Kumbukumbu.MemoryStore.Bookmark
   alias Oneiroi.Kumbukumbu.Retrieval.Madeleine
@@ -78,6 +80,12 @@ defmodule Oneiroi.Brain.TurnBoundTest do
     # Every nearest read answers its whole limit from the records that
     # share the turn's words, so the unnamed ones are never near.
     configure(%{{:kumbukumbu, :index_considered} => 4})
+
+    # The nearest reads held to their exact path: whether a background
+    # index is there depends on which tests built one before this; the
+    # approximate path's own bounds are apsu#83's tests.
+    for i <- BackgroundIndexes.registry(), do: :persistent_term.put({Nearest, i.name}, false)
+    on_exit(fn -> Enum.each(BackgroundIndexes.registry(), &Nearest.forget(&1.name)) end)
 
     {:ok, id: r.id, slug: r.slug, actor: actor, w: w, key: key, ref: ref, side: side}
   end

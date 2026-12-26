@@ -288,12 +288,13 @@ defmodule Oneiroi.Seshat.Library.NounBook do
   history: when its blob is not theirs, an import is queued to mend
   them, and the turn reads the rows as they are.
   """
-  def reach(id, admission, room, scope, files) do
+  def reach(id, admission, room, scope, files, book \\ nil) do
     case head(id) do
       nil ->
         # Rows never recorded: the book as the repository holds it, whole,
-        # as before, until its import lands.
-        %{empty: true, stale: true, whole: ambient(id, room, scope, load_at(id, files))}
+        # as before, until its import lands; `book`, read before the
+        # turn's transaction (`unrecorded/2`).
+        %{empty: true, stale: true, whole: ambient(id, room, scope, book || load_at(id, files))}
 
       head ->
         empty = head.total == 0
@@ -317,6 +318,14 @@ defmodule Oneiroi.Seshat.Library.NounBook do
         grow(reach, Enum.map(active, & &1.subject))
     end
   end
+
+  @doc """
+  Her book read whole from the tree `files` names when its rows were
+  never recorded (seshat/library#2), for `reach/6` to read from until the
+  import lands; nil when the rows are there. A repository read, so it is
+  made before any transaction.
+  """
+  def unrecorded(id, files), do: if(is_nil(head(id)), do: load_at(id, files))
 
   # Her history's head: the rows' blob and total, nil before her import.
   defp head(id),
