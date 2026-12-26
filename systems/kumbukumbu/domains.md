@@ -183,4 +183,4 @@ Its tables, whose schemas and queries kumbukumbu/memory-store holds: `kumbukumbu
 
 What its code calls, as its nested boundary declares it.
 
-Boundary deps, as `lib/oneiroi/kumbukumbu/domains.ex` declares them: agathos-daimon, gaia, kumbukumbu/conversation, kumbukumbu/error, kumbukumbu/events, kumbukumbu/sessions, kumbukumbu/store.
+Boundary deps, as `lib/oneiroi/kumbukumbu/domains.ex` declares them: agathos-daimon, gaia, kumbukumbu/conversation, kumbukumbu/conversation-store, kumbukumbu/error, kumbukumbu/events, kumbukumbu/memory-store, kumbukumbu/sessions.

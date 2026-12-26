@@ -206,4 +206,4 @@ Its tables, whose schemas and queries the stores hold: `kumbukumbu_house_letter`
 
 What its code calls, as its nested boundary declares it.
 
-Boundary deps, as `lib/oneiroi/kumbukumbu/letters.ex` declares them: kumbukumbu/conversation, kumbukumbu/error, kumbukumbu/events, kumbukumbu/store.
+Boundary deps, as `lib/oneiroi/kumbukumbu/letters.ex` declares them: kumbukumbu/conversation, kumbukumbu/conversation-store, kumbukumbu/error, kumbukumbu/events, kumbukumbu/memory-store.

@@ -17,4 +17,4 @@ The witness's view of a turn's runs (kumbukumbu#152, kumbukumbu#155) and a turn'
 
 What its code calls, as its nested boundary declares it.
 
-Boundary deps, as `lib/oneiroi/kumbukumbu/readback.ex` declares them: kumbukumbu/domains, kumbukumbu/conversations, kumbukumbu/error, kumbukumbu/memory, kumbukumbu/store, kumbukumbu/traversal.
+Boundary deps, as `lib/oneiroi/kumbukumbu/readback.ex` declares them: kumbukumbu/conversation-store, kumbukumbu/conversations, kumbukumbu/domains, kumbukumbu/error, kumbukumbu/memory, kumbukumbu/memory-store, kumbukumbu/traversal.

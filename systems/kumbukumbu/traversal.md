@@ -88,4 +88,4 @@ The expression language and the fixed table of connections it follows, each type
 
 What its code calls, as its nested boundary declares it.
 
-Boundary deps, as `lib/oneiroi/kumbukumbu/traversal.ex` declares them: agathos-daimon, kumbukumbu/conversation, kumbukumbu/error, kumbukumbu/events, kumbukumbu/retrieval, kumbukumbu/store.
+Boundary deps, as `lib/oneiroi/kumbukumbu/traversal.ex` declares them: agathos-daimon, kumbukumbu/conversation, kumbukumbu/conversation-store, kumbukumbu/error, kumbukumbu/events, kumbukumbu/memory-store, kumbukumbu/retrieval, kumbukumbu/retrieval-store.

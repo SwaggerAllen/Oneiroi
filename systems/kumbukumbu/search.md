@@ -58,4 +58,4 @@ Its tables, whose schemas and queries kumbukumbu/retrieval-store holds: `kumbuku
 
 What its code calls, as its nested boundary declares it.
 
-Boundary deps, as `lib/oneiroi/kumbukumbu/search.ex` declares them: agathos-daimon, kumbukumbu/conversations, kumbukumbu/error, kumbukumbu/memory, kumbukumbu/retrieval, kumbukumbu/store, nisaba.
+Boundary deps, as `lib/oneiroi/kumbukumbu/search.ex` declares them: agathos-daimon, kumbukumbu/conversation-store, kumbukumbu/conversations, kumbukumbu/error, kumbukumbu/memory, kumbukumbu/retrieval, kumbukumbu/retrieval-store, nisaba.

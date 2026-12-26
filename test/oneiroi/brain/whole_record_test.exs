@@ -482,7 +482,7 @@ defmodule Oneiroi.Brain.WholeRecordTest do
            )
 
     assert index.common == []
-    refute function_exported?(Kumbukumbu.Store, :recall_turns, 2)
+    refute function_exported?(Kumbukumbu.ConversationStore, :recall_turns, 2)
 
     cited = build(c, cite(c, ["transcript/#{c.key}/scan-7"]))
     assert targets(cited) == ["transcript/#{c.key}/scan-7"]

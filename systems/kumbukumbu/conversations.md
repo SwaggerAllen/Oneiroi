@@ -171,4 +171,4 @@ Each is a named test, and its reviews check against it: call records and their r
 
 What its code calls, as its nested boundary declares it.
 
-Boundary deps, as `lib/oneiroi/kumbukumbu/conversations.ex` declares them: agathos-daimon, kumbukumbu/domains, kumbukumbu/coders, kumbukumbu/conversation, kumbukumbu/error, kumbukumbu/events, kumbukumbu/letters, kumbukumbu/retrieval, kumbukumbu/sessions, kumbukumbu/store, kumbukumbu/traversal.
+Boundary deps, as `lib/oneiroi/kumbukumbu/conversations.ex` declares them: agathos-daimon, kumbukumbu/coders, kumbukumbu/conversation, kumbukumbu/conversation-store, kumbukumbu/domains, kumbukumbu/error, kumbukumbu/events, kumbukumbu/letters, kumbukumbu/memory-store, kumbukumbu/retrieval, kumbukumbu/retrieval-store, kumbukumbu/sessions, kumbukumbu/traversal.

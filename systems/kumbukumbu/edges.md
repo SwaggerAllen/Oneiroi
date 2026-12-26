@@ -124,4 +124,4 @@ Its tables, whose schemas, queries and generations kumbukumbu/retrieval-store ho
 
 What its code calls, as its nested boundary declares it.
 
-Boundary deps, as `lib/oneiroi/kumbukumbu/edges.ex` declares them: agathos-daimon, kumbukumbu/domains, kumbukumbu/events, kumbukumbu/store.
+Boundary deps, as `lib/oneiroi/kumbukumbu/edges.ex` declares them: agathos-daimon, kumbukumbu/conversation-store, kumbukumbu/domains, kumbukumbu/events, kumbukumbu/memory-store, kumbukumbu/retrieval-store.

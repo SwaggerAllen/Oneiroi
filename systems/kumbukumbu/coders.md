@@ -82,4 +82,4 @@ Its tables, whose schemas and queries kumbukumbu/conversation-store holds: a cod
 
 What its code calls, as its nested boundary declares it.
 
-Boundary deps, as `lib/oneiroi/kumbukumbu/coders.ex` declares them: agathos-daimon, kumbukumbu/conversation, kumbukumbu/error, kumbukumbu/memory-stream, kumbukumbu/sessions, kumbukumbu/store.
+Boundary deps, as `lib/oneiroi/kumbukumbu/coders.ex` declares them: agathos-daimon, kumbukumbu/conversation, kumbukumbu/conversation-store, kumbukumbu/error, kumbukumbu/memory-store, kumbukumbu/memory-stream, kumbukumbu/sessions.
