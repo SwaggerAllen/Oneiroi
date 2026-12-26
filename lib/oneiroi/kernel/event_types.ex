@@ -51,7 +51,21 @@ defmodule Oneiroi.Event.Types do
     raise ArgumentError, "event_types.lock: #{label} listed twice: #{inspect(Enum.uniq(dup))}"
   end
 
-  @by_type Map.new(rows)
+  # Snapshot states stored under a module name that no longer exists
+  # (renamed with sunna's subsystems, PR #448): read only, never written.
+  # The queue's release process manager keeps its state across the rename,
+  # so its old name reads as the new module. A household's and a task's
+  # old snapshots were taken at a snapshot version their aggregates have
+  # since bumped, so they read as `Outdated`, which Commanded then ignores
+  # as outdated and rebuilds from the log. Without these the store raises
+  # on the old name and every tick, beat and queue load fails with it.
+  @retired_snapshots %{
+    "Elixir.Oneiroi.Sunna.QueueRelease" => :"Elixir.Oneiroi.Sunna.Queue.Release",
+    "Elixir.Oneiroi.Sunna.QueueTask" => Oneiroi.Event.Types.Outdated,
+    "Elixir.Oneiroi.Sunna.Queue" => Oneiroi.Event.Types.Outdated
+  }
+
+  @by_type Map.merge(@retired_snapshots, Map.new(rows))
   @by_module Map.new(rows, fn {type, module} -> {module, type} end)
 
   @doc "The stored type string of an event, as the log writes it."
@@ -80,7 +94,20 @@ defmodule Oneiroi.Event.Types do
   def module(type) when is_binary(type),
     do: Map.get(@by_type, type) || String.to_existing_atom(type)
 
-  @doc "The frozen table: each stored type string and its module."
+  @doc "The frozen table: each stored event type string and its module."
   @spec table() :: %{String.t() => module()}
-  def table, do: @by_type
+  def table, do: Map.drop(@by_type, Map.keys(@retired_snapshots))
+
+  @doc "Snapshot type strings whose module was renamed, and what each reads as."
+  @spec retired_snapshots() :: %{String.t() => module()}
+  def retired_snapshots, do: @retired_snapshots
+end
+
+defmodule Oneiroi.Event.Types.Outdated do
+  @moduledoc """
+  What an old snapshot under a retired module name reads as: an empty
+  state whose snapshot version never matches, so Commanded ignores it
+  and rebuilds the aggregate from its events.
+  """
+  defstruct []
 end
