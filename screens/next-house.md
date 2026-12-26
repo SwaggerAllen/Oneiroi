@@ -388,7 +388,7 @@ it, straight to the list, unless the step back is already the list.
   project. The Your move, later and Under way elsewhere sections and the
   task cards are gone. **New task** at the top; the templates and the
   witness's setup below.
-  *Proposed by T197's decision transfer, not built (sunna/queue#4,
+  *Proposed by task #197's decision transfer, not built (sunna/queue#4,
   client#40):* each card carries a **Review** entry for each review of
   the viewer's on it, ready, active, pending behind a layer, waived or
   waiting on its merge: **Review →** for one, **Review (n) ▾** for
@@ -888,7 +888,7 @@ history and edit stay theirs).
   "Waived by you · waiting for … to merge" when waived, sunna#180), so an
   approval visibly lands; a merge's review into staging the platform
   holds says why under the line (sunna#182).
-- *Proposed by T197's decision transfer, not built (sunna/queue#3,
+- *Proposed by task #197's decision transfer, not built (sunna/queue#3,
   seshat/household#5, seshat/library#2, client#41, client#42):* opened
   from a backlog entry, the address names the activity
   (`?review=<task>.<act>`) and the screen is that activity's alone,
