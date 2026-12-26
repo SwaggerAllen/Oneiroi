@@ -74,7 +74,7 @@ split honestly by the platform.
 
 ## sunna#138
 A succession's turn is the succession's cost and audience, not the house's: its words reach the workspace's roster, never the house beyond it.
-Text until PR #XXX.
+Text until PR #462.
 
 ## sunna#185
 A run's letters to her chat are usually flushed after the run has finished (sunna#168), so the wake's reply target was often a run that could no longer read the reply: the note promised her answer would be sent in the thread, and the send then went to a letter nobody would read. Deciding once at the one evaluation, from the run recorded on the letter, keeps a replay's targets the same and needs no new read. The run can still end between that evaluation and the send; the refusal is then right (kumbukumbu#145), but the copy of her own last message that sunna#74 returns would wake her chat with her own words, the outcome kumbukumbu#145 exists to prevent, so it comes back quiet, kept for her next read. Only that refusal is quiet, so every other refused reply still reaches her as it does today, and no other return loses its wake by accident.
