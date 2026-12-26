@@ -1,7 +1,7 @@
 defmodule Oneiroi.Kumbukumbu.ContextSitedTest do
   @moduledoc """
-  A turn's context read and its retrieval recording are spanned exports
-  (daedalus#14), so what they answer leaves sited (daedalus#11): a turn
+  A turn's context read and its retrieval recording are exports
+  (daedalus#15), so what they answer leaves sited (daedalus#11): a turn
   with no context the scope may read is a sited refusal, which the
   inspector's list reads as empty.
   """

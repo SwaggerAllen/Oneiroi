@@ -10,11 +10,12 @@ defmodule Oneiroi.Component.API do
   exception per `:telemetry.span/3`.
 
   `defexport name(args), span: false do … end` is the same door with
-  no instruments: no span, no Logger floor, no error-site rule. It is
-  for pure functions on hot paths (a helper called inside every
-  aggregate apply, a writer called per tool call), where a span per
-  call would cost more than the call and flood the export metric. The
-  export trace still records it, so it is still the facade's surface.
+  no span (systems/daedalus.md #15). It is for any export whose span
+  would be noise: a pure helper called inside every aggregate apply, a
+  hot read, anything else measured too noisy. Only the span goes: the
+  Logger floor and the error-site rule (`returned/3`) still apply, so
+  noise is never a way round siting an error, and the export trace still
+  records it, so it is still the facade's surface.
 
   ## What rides the interception point (ORC-21)
 
@@ -79,15 +80,18 @@ defmodule Oneiroi.Component.API do
     if span, do: spanned(head, name, arity, body), else: unspanned(head, name, arity, body)
   end
 
-  # The facade's door without its instruments (systems/daedalus.md #14): a
-  # pure function on a hot path stays an export, traced in
-  # `__oneiroi_exports__/0` like any other, and pays nothing per call.
+  # The facade's door without its span (systems/daedalus.md #15): an
+  # export whose span would be noise stays an export, traced in
+  # `__oneiroi_exports__/0` like any other, with its Logger floor and
+  # its error-site rule, and emits no telemetry per call.
   defp unspanned(head, name, arity, body) do
     quote do
       @oneiroi_exports {unquote(name), unquote(arity)}
 
       def unquote(head) do
-        unquote(body)
+        unquote(__MODULE__).entering(@oneiroi_slug, fn ->
+          unquote(__MODULE__).returned(@oneiroi_slug, unquote(name), unquote(body))
+        end)
       end
     end
   end

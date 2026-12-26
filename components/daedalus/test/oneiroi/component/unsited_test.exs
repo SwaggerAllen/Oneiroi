@@ -20,6 +20,8 @@ defmodule Oneiroi.Component.UnsitedTest do
     defexport fail_bare do
       {:error, :not_found}
     end
+
+    defexport quiet_bare, span: false, do: {:error, :not_found}
   end
 
   defmodule Exporting.Error do
@@ -42,6 +44,13 @@ defmodule Oneiroi.Component.UnsitedTest do
 
     error = assert_raise ArgumentError, fn -> Exporting.fail_bare() end
     assert error.message =~ "unsited.fail_bare returned an error with no site (:not_found)"
+  end
+
+  test "an unspanned export is held to the same rule: its span is all it drops" do
+    Application.put_env(:oneiroi_daedalus, :unsited_errors, :raise)
+
+    error = assert_raise ArgumentError, fn -> Exporting.quiet_bare() end
+    assert error.message =~ "unsited.quiet_bare returned an error with no site (:not_found)"
   end
 
   test "under :raise, a sited error passes" do

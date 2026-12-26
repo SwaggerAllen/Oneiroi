@@ -34,11 +34,9 @@ defmodule Oneiroi.Component.APITest do
       {Logger.metadata(), metadata()}
     end
 
-    defexport pure(x), span: false do
+    defexport quiet(x), span: false do
       {Logger.metadata()[:component], x}
     end
-
-    defexport pure_error, span: false, do: {:error, :plain}
 
     def internal(x), do: x
   end
@@ -97,21 +95,18 @@ defmodule Oneiroi.Component.APITest do
              {:fail, 0},
              {:fail_bare, 0},
              {:nest, 0},
-             {:pure, 1},
-             {:pure_error, 0}
+             {:quiet, 1}
            ]
   end
 
-  test "an unspanned export is in the trace and emits nothing" do
-    listen(
-      [[:oneiroi, :exporting, :pure], [:oneiroi, :exporting, :pure_error]]
-      |> Enum.flat_map(&[&1 ++ [:start], &1 ++ [:stop]])
-    )
+  test "an unspanned export is in the trace, emits no span and keeps the Logger floor" do
+    listen([[:oneiroi, :exporting, :quiet, :start], [:oneiroi, :exporting, :quiet, :stop]])
+    Logger.metadata(component: :caller)
 
-    # No Logger floor: the caller's component (none here) is what it sees.
-    assert Exporting.pure(7) == {nil, 7}
-    # And no error-site rule: an unsited error passes as it is, whatever the setting.
-    assert Exporting.pure_error() == {:error, :plain}
+    # Only the span is dropped: the export's own component is what it sees,
+    # and the caller's is restored on the way out.
+    assert Exporting.quiet(7) == {:exporting, 7}
+    assert Logger.metadata()[:component] == :caller
     refute_received {:telemetry, _, _}
   end
 

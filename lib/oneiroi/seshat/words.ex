@@ -4,7 +4,7 @@ defmodule Oneiroi.Seshat.Words do
   and written, the values it holds, the checks on a title and a text, the
   paths of a house's repository, and a loaded thread's kind, posters and
   text. Every function is pure, so the facade is the door with no
-  instruments (`span: false`, systems/daedalus.md #14): these run per
+  span (`span: false`, systems/daedalus.md #15): these run per
   file and per post, inside reads and writes that are spanned already.
 
   The subsystem's facade (apsu#93): the workspace, the household, the
