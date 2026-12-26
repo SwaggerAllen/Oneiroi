@@ -50,6 +50,13 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore do
   )
 
   defexport(recall_count(query), do: Queries.count(query))
+  defexport(recall_top(set, n), do: Queries.top(set, n))
+  defexport(bookmarks_of_room(base, room), do: Admission.bookmarks_of_room(base, room))
+  defexport(bookmarks_beside_room(base, room), do: Admission.bookmarks_beside_room(base, room))
+  defexport(bookmark_vectors_stale(model), do: Queries.bookmark_vectors_stale(model))
+  defexport(vectors_gone(keep_limits), do: Queries.vectors_gone(keep_limits))
+  defexport(any_bookmark?(), do: Queries.any_bookmark?())
+  defexport(vector_key(kind, number), do: Queries.vector_key(kind, number))
   defexport(recall_numbers_in(set, numbers), do: Queries.numbers_in(set, numbers))
   defexport(recall_neighbours_in(set, seeds), do: Queries.neighbours_in(set, seeds))
   defexport(recall_sample(set, seed, n), do: Queries.sample(set, seed, n))

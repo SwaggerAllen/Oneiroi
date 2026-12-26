@@ -106,12 +106,52 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore.Admission do
             r.domain_key,
             ^json
           ),
-      select: %{number: r.number, held: is_nil(a.number)}
+      select: %{resident_id: r.resident_id, number: r.number, held: is_nil(a.number)}
+    )
+  end
+
+  @doc """
+  Her bookmarks of `base` in `room` by their domain alone, the
+  standalone index's (kumbukumbu#46, kumbukumbu/retrieval#7): the room's
+  and the common room's, with no admission. Each `%{resident_id,
+  number, held: false}`.
+  """
+  @spec bookmarks_of_room(Ecto.Queryable.t(), map() | nil) :: Ecto.Query.t()
+  def bookmarks_of_room(base, room) do
+    json = room_json(room)
+
+    from(r in subquery(base),
+      where: fragment("? IS NULL OR ? = ?::jsonb", r.domain_key, r.domain_key, ^json),
+      select: %{resident_id: r.resident_id, number: r.number, held: false}
+    )
+  end
+
+  @doc """
+  Every bookmark of `base`, `held` where another domain's: those
+  `bookmarks_of_room/2` gives and the ones the standalone index may
+  name a door to.
+  """
+  @spec bookmarks_beside_room(Ecto.Queryable.t(), map() | nil) :: Ecto.Query.t()
+  def bookmarks_beside_room(base, room) do
+    json = room_json(room)
+
+    from(r in subquery(base),
+      select: %{
+        resident_id: r.resident_id,
+        number: r.number,
+        held:
+          fragment(
+            "? IS NOT NULL AND ? IS DISTINCT FROM ?::jsonb",
+            r.domain_key,
+            r.domain_key,
+            ^json
+          )
+      }
     )
   end
 
   defp room_json(%{person: person, domain: domain}),
-    do: Jason.encode!(%{"person" => person, "domain" => domain})
+    do: %{"person" => person, "domain" => domain}
 
   defp room_json(_common), do: nil
 

@@ -41,17 +41,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.Madeleine do
     model = Config.fetch!(:kumbukumbu, :embedding_model)
     limits = AgathosDaimon.contract_text(resident_id)
 
-    {wanted, existing} =
-      Scope.resident(resident_id, fn -> {wanted(limits), RetrievalStore.vector_keys()} end)
-
-    current = MapSet.new(existing, &{&1.kind, &1.number, &1.hash, &1.model})
-    stale = Enum.reject(wanted, &MapSet.member?(current, {&1.kind, &1.number, &1.hash, model}))
-    keep = MapSet.new(wanted, &{&1.kind, &1.number})
-
-    gone =
-      existing
-      |> Enum.reject(&MapSet.member?(keep, {&1.kind, &1.number}))
-      |> Enum.map(&{&1.kind, &1.number})
+    {stale, gone} = Scope.resident(resident_id, fn -> due(limits, model) end)
 
     with {:ok, vectors} <-
            embed(resident_id, model, Enum.map(stale, & &1.text), actor, :embeddings) do
@@ -77,7 +67,8 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.Madeleine do
   provider fails, or every near bookmark is gated out. The query's
   embedding bills under `purpose`.
   """
-  @spec recall(String.t(), String.t(), Actor.t(), MapSet.t() | nil, atom()) :: recall() | nil
+  @spec recall(String.t(), String.t(), Actor.t(), (list() -> list()) | nil, atom()) ::
+          recall() | nil
   def recall(resident_id, text, %Actor{} = actor, allowed \\ nil, purpose \\ :embeddings)
       when is_binary(text) do
     model = Config.fetch!(:kumbukumbu, :embedding_model)
@@ -93,7 +84,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.Madeleine do
 
       true ->
         case embed(resident_id, model, [text], actor, purpose) do
-          {:ok, [vector]} -> choose(resident_id, vector, allowed, [], nil)
+          {:ok, [vector]} -> choose(resident_id, vector, allowed, [])
           _failed -> nil
         end
     end
@@ -140,29 +131,26 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.Madeleine do
   defp additional?(enabled), do: enabled
 
   @doc """
-  The madeleine for a vector already embedded (`query/4`), within the
-  numbers `allowed` (its domain, kumbukumbu#72), never one of `exclude`: the ranked index is itself ranked
-  by nearness now (kumbukumbu#46), so what it returned this turn is not
-  unheard, and the madeleine reaches past it.
+  The madeleine for a vector already embedded (`query/4`), among those
+  of her nearest bookmarks `allowed` keeps (a function of the rows read,
+  its domain's, kumbukumbu#72, or nil for every one), never one of
+  `exclude`: the ranked index is itself ranked by nearness now
+  (kumbukumbu#46), so what it returned this turn is not unheard, and the
+  madeleine reaches past it.
   """
-  @spec recall_near(
-          String.t(),
-          [float()] | nil,
-          MapSet.t() | nil,
-          [pos_integer()],
-          [map()] | nil
-        ) ::
+  @spec recall_near(String.t(), [float()] | nil, (list() -> list()) | nil, [pos_integer()]) ::
           recall() | nil
-  def recall_near(resident_id, vector, allowed, exclude \\ [], bookmarks \\ nil)
-  def recall_near(_resident_id, nil, _allowed, _exclude, _bookmarks), do: nil
+  def recall_near(resident_id, vector, allowed, exclude \\ [])
+  def recall_near(_resident_id, nil, _allowed, _exclude), do: nil
 
-  def recall_near(resident_id, vector, allowed, exclude, bookmarks),
-    do: choose(resident_id, vector, allowed, exclude, bookmarks)
+  def recall_near(resident_id, vector, allowed, exclude),
+    do: choose(resident_id, vector, allowed, exclude)
 
-  # `allowed` is the bookmarks of the current domain and the common room
-  # (P23-R1 §2, kumbukumbu#72), by number, or nil for every one: the
-  # madeleine never crosses a domain line uninvited.
-  defp choose(resident_id, vector, allowed, exclude, bookmarks) do
+  # `allowed` keeps the bookmarks of the current domain and the common
+  # room (P23-R1 §2, kumbukumbu#72) among the rows read, or nil for every
+  # one: the madeleine never crosses a domain line uninvited. Only the
+  # nearest are read (kumbukumbu/retrieval#7).
+  defp choose(resident_id, vector, allowed, exclude) do
     bound = Config.fetch!(:kumbukumbu, :madeleine_distance_percent) / 100
     now = Clock.now()
     unheard = DateTime.add(now, -Config.fetch!(:kumbukumbu, :madeleine_unheard_days), :day)
@@ -171,16 +159,17 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.Madeleine do
     Scope.resident(resident_id, fn ->
       limits = RetrievalStore.vector("limits", 0)
 
-      rows =
-        (bookmarks || MemoryStore.bookmarks())
-        |> Enum.filter(&(is_nil(allowed) or MapSet.member?(allowed, &1.number)))
+      near =
+        fn -> RetrievalStore.nearest_vectors(vector, "bookmark", 10) end
+        |> Nearest.bounded([], "the madeleine's bookmark read")
+        |> Enum.filter(&(&1.distance <= bound))
         |> Enum.reject(&(&1.number in exclude))
-        |> Map.new(&{&1.number, &1})
 
-      fn -> RetrievalStore.nearest_vectors(vector, "bookmark", 10) end
-      |> Nearest.bounded([], "the madeleine's bookmark read")
-      |> Enum.filter(&(&1.distance <= bound))
-      |> Enum.find_value(fn near ->
+      read = near |> Enum.map(& &1.number) |> Enum.uniq() |> MemoryStore.bookmarks_among()
+      rows = if allowed, do: allowed.(read), else: read
+      rows = Map.new(rows, &{&1.number, &1})
+
+      Enum.find_value(near, fn near ->
         gate(near, rows[near.number], limits, bound, unheard, repeat, now)
       end)
     end)
@@ -246,15 +235,24 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.Madeleine do
   # What the index should hold: every bookmark's words, and the limits as
   # kind "limits", number 0. No bookmarks means no refresh cost.
   # The opening still queries turn and document chunks (#230).
-  defp wanted(limits) do
-    case Enum.map(MemoryStore.bookmarks(), &row("bookmark", &1.number, words(&1))) do
-      [] -> []
-      bookmarks when limits in [nil, ""] -> bookmarks
-      bookmarks -> [row("limits", 0, limits) | bookmarks]
-    end
-  end
+  # What a refresh embeds and drops, each found in the statement that
+  # compares it (kumbukumbu/retrieval#7), never by reading every bookmark
+  # and every row: the bookmarks whose words their vector does not hold,
+  # the limits where they changed, and the rows nothing wants. A
+  # bookmark's words are her line and summary, as `words/1` joins them.
+  defp due(limits, model) do
+    bookmarks =
+      for b <- RetrievalStore.bookmark_vectors_stale(model), do: row("bookmark", b.number, b.text)
 
-  defp words(b), do: Enum.join(Enum.reject([b.line, b.summary], &(&1 in [nil, ""])), " ")
+    keep_limits = limits not in [nil, ""] and (bookmarks != [] or RetrievalStore.any_bookmark?())
+
+    stale_limits =
+      for r <- if(keep_limits, do: [row("limits", 0, limits)], else: []),
+          RetrievalStore.vector_key("limits", 0) != %{hash: r.hash, model: model},
+          do: r
+
+    {stale_limits ++ bookmarks, RetrievalStore.vectors_gone(keep_limits)}
+  end
 
   defp row(kind, number, text),
     do: %{

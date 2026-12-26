@@ -148,6 +148,12 @@ defmodule Oneiroi.Kumbukumbu.Retrieval do
 
   defexport(index_build(arg1, arg2), span: false, do: Index.build(arg1, arg2))
   defexport(index_build(arg1, arg2, arg3), span: false, do: Index.build(arg1, arg2, arg3))
+
+  defexport(index_build(arg1, arg2, arg3, arg4),
+    span: false,
+    do: Index.build(arg1, arg2, arg3, arg4)
+  )
+
   defexport(index_footer(arg1, arg2), span: false, do: Index.footer(arg1, arg2))
   defexport(index_line(arg1), span: false, do: Index.line(arg1))
   defexport(index_line(arg1, arg2), span: false, do: Index.line(arg1, arg2))
@@ -183,10 +189,6 @@ defmodule Oneiroi.Kumbukumbu.Retrieval do
 
   defexport(madeleine_recall_near(arg1, arg2, arg3, arg4),
     do: Madeleine.recall_near(arg1, arg2, arg3, arg4)
-  )
-
-  defexport(madeleine_recall_near(arg1, arg2, arg3, arg4, arg5),
-    do: Madeleine.recall_near(arg1, arg2, arg3, arg4, arg5)
   )
 
   defexport(madeleine_refresh(arg1, arg2), do: Madeleine.refresh(arg1, arg2))
@@ -329,6 +331,12 @@ defmodule Oneiroi.Kumbukumbu.Retrieval do
        tag: :bound,
        usage:
          "the token budget the exploration's draws are listed under, apart from the index's (brain#68); a guess"},
+      {:recency_considered, "KUMBUKUMBU_RECENCY_CONSIDERED",
+       cast: :integer,
+       default: "200",
+       tag: :bound,
+       usage:
+         "how many of the room's bookmarks the index by recency reads, by weight and then newest, to build within its token budget (kumbukumbu/retrieval#7): its near-misses are the ones of them it did not take, the rest only counted; 200 lines of eight tokens, the shortest a line is, outlast the 1,500-token budget"},
       {:index_considered, "KUMBUKUMBU_INDEX_CONSIDERED",
        cast: :integer,
        default: "40",

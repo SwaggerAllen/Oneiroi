@@ -38,24 +38,18 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   # copies without source closure cannot be admitted on a folder label.
   @separate ~w(journal scenes archive mail feeds external correspondence portraits nouns)
 
+  # The index by recency, with no vector (kumbukumbu#20): her bookmarks
+  # admitted in the room and the doors beside them, admitted in the
+  # queries that read them, never read whole (kumbukumbu/retrieval#7).
   def recency(turn, carried) do
     id = turn.resident_id
-    marks = bookmark_rows(id, Map.get(turn, :bookmark_rows) || Kumbukumbu.turn_bookmarks(id))
     room = Kumbukumbu.domain_now(id, turn.session_key)
+    locked = id |> Kumbukumbu.memory_locked_sessions() |> MapSet.to_list()
 
-    allowed =
-      Kumbukumbu.common_recall_admit(id, held_bookmarks(marks), room)
-      |> MapSet.new(& &1.citation)
+    admission =
+      id |> Kumbukumbu.common_recall_admission(room, carried) |> Map.put(:locked, locked)
 
-    rows =
-      for b <- marks.rows,
-          not b.private,
-          ref = "bookmark/#{b.number}",
-          ref not in carried,
-          ref in allowed or (b.domain_key != nil and b.domain_key != room),
-          do: b
-
-    index = Kumbukumbu.memory_ranked_index(id, turn.session_key, nil, rows)
+    index = Kumbukumbu.recall_recency_index(id, admission)
     lines = for n <- index.included, do: %{target: "bookmark/#{n}", paragraph: nil, pairs: []}
 
     Map.put(index, :retrieval_run, %{
@@ -1012,30 +1006,6 @@ defmodule Oneiroi.Brain.Plugins.Recall do
       for %{origin: "people"} = p <- source.evidence, do: Map.put(p, :source, source.citation)
 
     [%{origin: "authored", target: source.citation, path: []} | people]
-  end
-
-  # The turn's one read of every bookmark (kumbukumbu#198) as the witness
-  # reads it, when the turn holds it.
-  defp bookmark_rows(id, held) do
-    rows = if held, do: Kumbukumbu.for_witness(id, held), else: Kumbukumbu.witness_bookmarks(id)
-    anchors = Kumbukumbu.common_recall_labels(id, Enum.map(rows, & &1.anchor_ref))
-
-    # A bookmark's own kept labels only where its anchor turn says nothing.
-    labels =
-      Kumbukumbu.bookmark_labels(
-        id,
-        for(b <- rows, is_nil(anchors[b.anchor_ref]), do: b.number)
-      )
-
-    %{rows: rows, labels: labels, anchors: anchors}
-  end
-
-  # The vectorless index's bookmarks, as the turn holds them.
-  defp held_bookmarks(%{rows: rows, labels: labels, anchors: anchors}) do
-    for b <- rows, not b.private, is_nil(b.pinned_at) do
-      source = Map.get(anchors, b.anchor_ref, labels[b.number])
-      candidate("bookmark", b.number, b.line, source, b.weighed_at || b.created_at)
-    end
   end
 
   # The named bookmarks, read admitted in one statement

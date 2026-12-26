@@ -164,10 +164,8 @@ defmodule Oneiroi.Ethos.Habits do
   def habits(resident_id) do
     pinned =
       resident_id
-      |> Kumbukumbu.bookmarks()
-      |> Enum.filter(& &1.pinned_at)
-      |> Enum.map(&Integer.to_string(&1.number))
-      |> MapSet.new()
+      |> Kumbukumbu.pinned_numbers()
+      |> MapSet.new(&Integer.to_string/1)
 
     Scope.resident(resident_id, fn ->
       now = Clock.now()

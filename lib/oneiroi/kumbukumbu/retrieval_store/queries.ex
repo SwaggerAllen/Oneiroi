@@ -755,6 +755,83 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore.Queries do
           )
       )
 
+  @doc """
+  The bookmarks whose vector at `model` does not hold their words as
+  they stand, newest first, each with its words (her line and summary)
+  (kumbukumbu/retrieval#7): what a refresh embeds, compared in the
+  statement by the words' digest, never read whole.
+  """
+  def bookmark_vectors_stale(model) do
+    Repo.all(
+      from(b in Bookmark,
+        as: :b,
+        where: ^tenant(),
+        where:
+          not exists(
+            from(v in Vector,
+              where:
+                v.resident_id == parent_as(:b).resident_id and v.kind == "bookmark" and
+                  v.number == parent_as(:b).number and v.model == ^model and
+                  v.hash ==
+                    fragment(
+                      "encode(sha256(convert_to(concat_ws(' ', nullif(?, ''), nullif(?, '')), 'UTF8')), 'hex')",
+                      parent_as(:b).line,
+                      parent_as(:b).summary
+                    ),
+              select: 1
+            )
+          ),
+        order_by: [desc: b.number],
+        select: %{
+          number: b.number,
+          text: fragment("concat_ws(' ', nullif(?, ''), nullif(?, ''))", b.line, b.summary)
+        }
+      )
+    )
+  end
+
+  @doc """
+  The madeleine's rows no bookmark or limits wants any more, by kind and
+  number: a bookmark's gone, the limits' where `keep_limits` is false,
+  and any other kind.
+  """
+  def vectors_gone(keep_limits) do
+    Repo.all(
+      from(v in Vector,
+        as: :v,
+        where: ^tenant(),
+        where:
+          (v.kind == "bookmark" and
+             not exists(
+               from(b in Bookmark,
+                 where:
+                   b.resident_id == parent_as(:v).resident_id and
+                     b.number == parent_as(:v).number,
+                 select: 1
+               )
+             )) or
+            (v.kind == "limits" and (not (^keep_limits) or v.number != 0)) or
+            v.kind not in ["bookmark", "limits"],
+        order_by: [v.kind, v.number],
+        select: {v.kind, v.number}
+      )
+    )
+  end
+
+  @doc "Whether she has any bookmark, read without loading one."
+  def any_bookmark?, do: Repo.exists?(from(b in Bookmark, where: ^tenant()))
+
+  @doc "One row of the madeleine's index as a refresh compares it, its hash and model, or nil."
+  def vector_key(kind, number),
+    do:
+      Repo.one(
+        from(v in Vector,
+          where: ^tenant(),
+          where: v.kind == ^kind and v.number == ^number,
+          select: %{hash: v.hash, model: v.model}
+        )
+      )
+
   @doc "Whether the madeleine's index holds any row of `kind`, read without loading one."
   def any_vector?(kind),
     do: Repo.exists?(from(v in Vector, where: ^tenant(), where: v.kind == ^kind))
@@ -879,6 +956,22 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore.Queries do
 
   @doc "How many rows `query` answers, counted in the database."
   def count(query), do: Repo.one(from(r in subquery(query), select: count()))
+
+  @doc """
+  The first `n` of the `set` query's bookmarks by weight, then newest:
+  the recency index's order (kumbukumbu#20), each `%{number, held}`.
+  """
+  def top(set, n),
+    do:
+      Repo.all(
+        from(s in subquery(set),
+          join: b in Bookmark,
+          on: b.resident_id == s.resident_id and b.number == s.number,
+          order_by: [desc: b.weight, desc: b.number],
+          limit: ^n,
+          select: %{number: s.number, held: s.held}
+        )
+      )
 
   @doc """
   The numbers among `numbers` the `set` query answers, in one statement.

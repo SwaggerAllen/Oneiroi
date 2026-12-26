@@ -226,6 +226,17 @@ defmodule Oneiroi.Kumbukumbu.MemoryStore.Queries do
 
   @doc "The resident's pinned bookmarks, newest first, each with its tags."
   @spec pinned_bookmarks() :: [Bookmark.t()]
+  def pinned_numbers,
+    do:
+      Repo.all(
+        from(b in Bookmark,
+          where: ^tenant(),
+          where: not is_nil(b.pinned_at),
+          order_by: [desc: b.number],
+          select: b.number
+        )
+      )
+
   def pinned_bookmarks do
     from(b in Bookmark,
       where: ^tenant(),
@@ -275,6 +286,20 @@ defmodule Oneiroi.Kumbukumbu.MemoryStore.Queries do
 
   def bookmarks_recall(resident_id, locked, numbers),
     do: from(b in bookmarks_recall(resident_id, locked, nil), where: b.number in ^numbers)
+
+  @doc "Her bookmarks among `numbers`, newest first, without their tags: one statement."
+  @spec bookmarks_among([pos_integer()]) :: [Bookmark.t()]
+  def bookmarks_among([]), do: []
+
+  def bookmarks_among(numbers),
+    do:
+      Repo.all(
+        from(b in Bookmark,
+          where: ^tenant(),
+          where: b.number in ^numbers,
+          order_by: [desc: b.number]
+        )
+      )
 
   @doc "Her bookmarks among `numbers`, newest first, each with its tags."
   @spec bookmarks_numbered([pos_integer()]) :: [Bookmark.t()]

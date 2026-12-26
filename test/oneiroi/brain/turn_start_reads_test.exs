@@ -1,8 +1,9 @@
 defmodule Oneiroi.Brain.TurnStartReadsTest do
   @moduledoc """
-  What a coder's turn-start reads (kumbukumbu#198, sima-qian#93): every
-  bookmark with its domain once, handed to the pins, the ranked index
-  and the madeleine; each anchor turn's domain off one of its messages;
+  What a coder's turn-start reads (kumbukumbu/retrieval#7, sima-qian#93):
+  never every bookmark, the pins, the ranked index, the madeleine and its
+  refresh, the citations and the habits each reading what they need;
+  each anchor turn's domain off one of its messages;
   the vector indexes compared and probed without loading an embedding;
   every budget's spend in one read. In production on 2026-12-18 the hook
   took 20 to 23 seconds and timed out its client, 760 to 870 statements
@@ -30,7 +31,10 @@ defmodule Oneiroi.Brain.TurnStartReadsTest do
   # house's part of recall (seshat/household#4): one membership and contract read
   # in a transaction of its own, the house's units then loaded from its
   # repository outside it, against 497. The bound leaves room for a read
-  # or two, not for a read per bookmark.
+  # or two, not for a read per bookmark. With no bookmark read whole
+  # (kumbukumbu/retrieval#7) the pins, the madeleine's nearest and the
+  # shown bookmarks' citations each read their own few, in place of the
+  # three whole reads.
   @budget 510
 
   setup do
@@ -74,15 +78,16 @@ defmodule Oneiroi.Brain.TurnStartReadsTest do
         runtime: "claude-code"
       )
 
-  test "the turn reads the bookmarks with their domains once, and each anchor's domain off one message",
+  test "the turn never reads every bookmark, and reads each anchor's domain off one message",
        ctx do
     {{:ok, turn}, statements} = statements(fn -> turn(ctx) end)
 
     assert turn.text =~ "# Pinned"
 
-    # Once for every bookmark (the turn's read), and once for each section
-    # whose pieces label the lines it shows: the pins, the index, the
-    # exploration and the madeleine, the last two drawn at random.
+    # Once for each part that reads bookmarks for their domains (the pins
+    # and the madeleine's nearest), and once for each section whose pieces
+    # label the lines it shows: the pins, the index, the exploration and
+    # the madeleine.
     domain_reads = Enum.filter(statements, &(&1 =~ "FROM unnest" and &1 =~ "kumbukumbu_message"))
     assert length(domain_reads) <= 5, "the bookmarks' domains read #{length(domain_reads)} times"
 
@@ -95,10 +100,10 @@ defmodule Oneiroi.Brain.TurnStartReadsTest do
         &(&1 =~ ~r/FROM "kumbukumbu_bookmark" AS k0 (WHERE \S+ = \S+ )?ORDER BY k0."number" DESC/)
       )
 
-    # The turn's read, the madeleine's refresh of what to embed, and the
-    # habits' read of the pins; six before the turn read them once
-    # (kumbukumbu#198).
-    assert length(whole) == 3, "every bookmark read #{length(whole)} times"
+    # None (kumbukumbu/retrieval#7): three before it, the turn's own, the
+    # madeleine's refresh of what to embed and the habits' read of the
+    # pins, and six before the turn read them once (kumbukumbu#198).
+    assert whole == [], "every bookmark read #{length(whole)} times"
   end
 
   test "the vector indexes are compared and probed without loading their embeddings, and the budgets are one read",

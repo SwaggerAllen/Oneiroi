@@ -16,6 +16,8 @@ rule because kumbukumbu#20 derives the row's `last_indexed_at` from the
 injection's `refs`, and a near-miss marked indexed would be the index
 lying about itself.
 
+Text until PR #470.
+
 ## kumbukumbu#34
 Spec §6.3 (P10): "gated, non-repeating associative recall chosen by
 the embedding index, adjacent but unheard, excluded from limit-adjacent
@@ -129,6 +131,8 @@ The resident can inspect the evidence from her turn, the witness can inspect wha
 
 ## kumbukumbu#198
 A coder's turn-start, which waits on the whole assembly before its runtime is given anything, took 20 to 23 seconds in production on 2026-12-18 and its client gave up at 20, so the coder got no context and no delegation lease. The pins, the madeleine and the ranked index were each three to four and a half seconds: each read every bookmark and its domain on its own, the madeleine twice, and each domain read reached every message of every anchor turn, sorted and thinned to one a turn, so it grew with the length of the turns bookmarked rather than with the bookmarks. Bookmarks do not change between a turn's prefix and its sections, so one read serves all three. One message answers for its turn because the turn's messages carry its domain together. The refresh needs only each row's hash and model, and the check before a query only whether a row exists, yet both loaded every embedding.
+
+Text until PR #470.
 
 ## kumbukumbu#217
 A live record can matter without a landmark. Its own unit lets retrieval acknowledge that influence while preserving source history and deliberate surfaces.
@@ -272,3 +276,7 @@ On 2026-12-24 and 2026-12-25 production turns held 140 to 230 MB of heap each in
 
 ## #6
 The chunk query took the admitted records' citations and current digests as its filter, so it needed every chunked record she had read and admitted on every turn, which is the load #5 removes. A page of her nearest chunks by citation and digest alone names the few records worth reading; those are read and admitted as every candidate is, so admission is the same rule on fewer rows. The pages are bounded as the transcript read's are (kumbukumbu#247), because a history whose nearest chunks are all of records the room refuses would otherwise be read to its end; a page carries its chunks' names and distances and none of their words, which are read in a second statement for the counted chunks of admitted records alone, so a refused record's words never leave the database. The library chunks are paged the same way because their filter was the admitted documents' paths and hashes, which needed every document's words read first. A document chunk still counts only while the registered hash is the hash of its words now; the words are read after the page, so a stale document's chunk takes a place in its page before it is dropped, which only an index that has not caught up with a write can cause.
+
+## #7
+One read of every bookmark a turn, shared by its parts (kumbukumbu#198), still grew with her bookmarks: its rows were all held for the turn, and with the habits' and the refresh's own reads a coder's turn start read every bookmark three times. None of the parts needed them all. The pins are a few rows of their own; the madeleine looks at ten nearest and needs the rows and domains of those; the citations follow only what a shown bookmark cites, and most shown cite nothing; the refresh needs only the rows whose words moved, which the database can find by digest; the habits need the pins' numbers. The index by recency took every bookmark of the room to list a budget's worth, and listed every one it left out as a near-miss, so its record grew with her history too: a budget of 1,500 tokens holds at most a few hundred lines, so the first 200 by weight and recency cover any line it could list, and the near-misses past those carry no reason the count does not. The standalone ranked index shuffled every bookmark of the room for a draw of two; a sample in the query by the turn's seed is the same draw, fresh unless the turn names its seed, without reading the room. A named domain's room was compared as JSON text against a JSON value until this, so every bookmark of a named domain read as another domain's; the room is now passed as the value it is compared with.
+

@@ -33,6 +33,7 @@ defmodule Oneiroi.Kumbukumbu.MemoryStore do
 
   defexport(bookmarks, do: Queries.bookmarks())
   defexport(bookmarks_numbered(arg1), do: Queries.bookmarks_numbered(arg1))
+  defexport(bookmarks_among(arg1), do: Queries.bookmarks_among(arg1))
   defexport(bookmarks_recall(arg1, arg2), do: Queries.bookmarks_recall(arg1, arg2))
   defexport(bookmarks_recall(arg1, arg2, arg3), do: Queries.bookmarks_recall(arg1, arg2, arg3))
 
@@ -71,6 +72,7 @@ defmodule Oneiroi.Kumbukumbu.MemoryStore do
   defexport(open_proposals, do: Queries.open_proposals())
 
   defexport(pinned_bookmarks, do: Queries.pinned_bookmarks())
+  defexport(pinned_numbers, do: Queries.pinned_numbers())
 
   defexport(proposals_in(arg1), do: Queries.proposals_in(arg1))
 
