@@ -10,7 +10,6 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
   alias Oneiroi.Brain.Plugins.Recall
   alias Oneiroi.Brain.Toolkit.Delivery
   alias Oneiroi.Brain.Toolkit.Uses
-  alias Oneiroi.Brain.Tools
   alias Oneiroi.Brain.Turn
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
@@ -67,13 +66,8 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
       dyad: Audience.audience("dyad", r.id)
     }
 
-    write(ctx, [
-      {"design/plan.md", "iridescent egret", %{}},
-      {"design/other.md", "legacy withheld", %{}}
-    ])
+    write(ctx, [{"design/plan.md", "iridescent egret", %{}}])
 
-    # No processor grant: the embedding processor takes each domain's
-    # default (gaia#85), the common room's included.
     unless tags[:catalogue] == false, do: ballot(ctx, [])
     {:ok, ctx}
   end
@@ -198,6 +192,30 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
   end
 
   defp ambient(c), do: elem(Seshat.house_candidates(c.id, c.slug, c.dyad, nil), 0)
+
+  # Her recall's classified candidates, apart from the fixture's
+  # unclassified plan, which is a candidate too (kumbukumbu/retrieval#3).
+  defp labelled(c), do: Enum.filter(ambient(c), &(&1.labels != []))
+
+  defp legacy(c), do: write(c, [{"design/other.md", "legacy withheld", %{}}])
+
+  # What of `rows` may leave the house for `audience`: the catalogue's
+  # decision on a write (kumbukumbu/retrieval#2); an unclassified unit
+  # never leaves.
+  defp leaves(c, rows, audience) do
+    classified = Enum.filter(rows, &(&1.state == "classified"))
+
+    inputs =
+      for r <- classified,
+          do: %{
+            id: r.unit,
+            labels: for(l <- r.labels, do: %{person: l["person"], domain: l["domain"]})
+          }
+
+    allowed = MapSet.new(Kumbukumbu.audience_decide_for(c.id, inputs, audience, :hard).allowed)
+    Enum.filter(classified, &MapSet.member?(allowed, &1.unit))
+  end
+
   defp public, do: Audience.audience("publication", "world")
   defp house(c), do: Audience.audience("household", c.w.id)
   # Default context matches no words (kumbukumbu#236): recall finds a
@@ -366,8 +384,8 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     r = row(c, "doc/" <> path)
     assert {:ok, _} = Units.classify(c.a, r.citation, ["pool"], "classify", "shared")
     observe_reads()
-    assert {[copy], _} = Seshat.house_candidates(c.id, c.slug, c.dyad, nil)
-    assert is_nil(copy.pair)
+    assert {candidates, _} = Seshat.house_candidates(c.id, c.slug, c.dyad, nil)
+    assert %{pair: nil} = Enum.find(candidates, &(&1.citation == r.citation))
 
     assert {:ok, %{results: [%{source: ^source, citation: citation}]}} =
              Seshat.household_search(c.actor, "shoal", "records")
@@ -380,7 +398,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
 
   test "5 private representative", c do
     r = promote(c, "garden flowers")
-    assert [copy] = ambient(c)
+    assert [copy] = labelled(c)
     assert {"design/note", true, source} = copy.pair
     assert source == r.source
     index = recall(c, "garden")
@@ -478,9 +496,11 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     r = classify(c)
     denied = classify(c, "doc/design/other.md", ["closed"])
     assert denied.text == r.text
-    assert [hit] = search(c, "egret")
-    assert hit.citation == r.citation
-    [copy] = ambient(c)
+    # A member reads both; only their leaving differs (kumbukumbu/retrieval#2).
+    assert Enum.sort(Enum.map(search(c, "egret"), & &1.citation)) ==
+             Enum.sort([r.citation, denied.citation])
+
+    copy = Enum.find(ambient(c), &(&1.citation == r.citation))
     assert copy.labels == [%{"person" => "house/" <> c.w.id, "domain" => "pool"}]
 
     Fixtures.declare_domains!(c.id, c.a.id, ["pool"])
@@ -519,7 +539,10 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     reply = Enum.find(rows(c), &(&1.kind == "reply"))
     assert reply.domains == ["closed", "common-room"]
     assert List.last(reply.history)["turn"] == "common-turn"
-    assert ambient(c) == []
+    # In her recall with its inherited labels: they decide only its leaving.
+    candidate = Enum.find(ambient(c), &(&1.citation == reply.citation))
+    assert Enum.any?(candidate.labels, &(&1["domain"] == "closed"))
+    assert [] == leaves(c, [reply], public())
   end
 
   test "13 attributed classification and edit", c do
@@ -536,10 +559,12 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     write(c, [{r.path, "ordinary edit", %{}}])
     next = classify(c)
     assert next.revision != r.revision and next.domains == ["pool", "closed"]
-    assert ambient(c) == []
+    assert [%{citation: citation, labels: labels}] = ambient(c)
+    assert citation == next.citation and length(labels) == 2
   end
 
   test "13a resolution and bulk authority", c do
+    legacy(c)
     refs = Enum.map(rows(c), & &1.citation)
 
     bulk = fn actor ->
@@ -556,7 +581,9 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     assert {:ok, _} = Units.classify(c.a, r.citation, ["pool"], "correct", "pending")
     assert row(c).state == "conflicting"
     assert search(c, "egret") != []
-    assert length(ambient(c)) == 1
+    # Conflicting, it is still read and recalled, and leaves nowhere.
+    assert length(ambient(c)) == 2
+    assert [] == leaves(c, [row(c)], public())
     ballot(c, ["processor"], %{"resolve" => [c.a.id]})
     assert {:ok, _} = Units.classify(c.a, r.citation, ["pool"], "resolve", "authorized")
     assert Enum.any?(ambient(c), &(&1.citation == r.citation))
@@ -587,9 +614,9 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     r = promote(c, "garden flowers")
     agreement = Oneiroi.AgathosDaimon.contract(c.id)
     source = Seshat.document(c.id, "design/note.md")
-    assert [] == Units.allowed(c.id, [r], public())
+    assert [] == leaves(c, [r], public())
     majority(c)
-    assert [_] = Units.allowed(c.id, [r], public())
+    assert [_] = leaves(c, [r], public())
     assert source == Seshat.document(c.id, "design/note.md")
     assert agreement == Oneiroi.AgathosDaimon.contract(c.id)
   end
@@ -598,46 +625,47 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     write(c, [{"design/plan.md", "Lily lives here", %{"by_id" => c.a.id}}])
     r = row(c)
     assert {:ok, _} = Units.classify(c.a, r.citation, ["pool"], "classify", "residence")
-    assert [] == Units.allowed(c.id, rows(c), public())
+    assert [] == leaves(c, rows(c), public())
     majority(c)
     write(c, [{"design/other.md", "Lily lives here too", %{}}])
     classify(c, "doc/design/other.md")
-    assert length(Units.allowed(c.id, rows(c), public())) == 2
+    assert length(leaves(c, rows(c), public())) == 2
     assert {:ok, _} = Units.classify(c.actor, r.citation, ["closed"], "dispute", "contest")
     assert row(c).state == "conflicting"
-    refute Enum.any?(ambient(c), &(&1.citation == r.citation))
+    assert Enum.any?(ambient(c), &(&1.citation == r.citation and &1.labels == []))
+    assert [_] = leaves(c, rows(c), public())
   end
 
   test "13d current policy on old words", c do
     r = classify(c)
-    spy()
-
-    assert {:ok, %{results: []}} =
-             Seshat.household_search(c.actor, "egret", "records", audience: public())
-
-    refute_received {:embed, _, ["iridescent egret"]}
+    assert [] == leaves(c, [r], public())
     ballot(c, ["publication"])
-
-    assert {:ok, %{results: [hit]}} =
-             Seshat.household_search(c.actor, "egret", "records", audience: public())
-
-    assert_received {:embed, _, ["egret"]}
-    refute_received {:embed, _, ["iridescent egret"]}
-    assert {:ok, doc} = Seshat.household_read(c.actor, r.path, audience: public())
-    assert doc.content =~ r.text and hit.revision == r.revision and row(c).history == r.history
+    # The catalogue in force decides old words' leaving, with no new act.
+    assert [_] = leaves(c, [row(c)], public())
+    assert row(c).history == r.history
   end
 
-  test "14 legacy dyad only", c do
+  test "14 an unclassified unit is read, recalled, embedded and found by meaning", c do
     spy()
     r = row(c)
     assert r.state == "unclassified" and r.labels == [] and r.domains == []
-    assert ambient(c) == []
+    assert [%{citation: citation, labels: []}] = ambient(c)
+    assert citation == r.citation
     assert {%{}, :ready} = PassageIndex.rebuild(c.id)
-    refute_received {:embed, _, _}
+    assert_received {:embed, _, ["iridescent egret"]}
+    assert [[_, _, _, 0, _]] = stamps(c)
+
+    assert {:ok, %{meaning: :ready, results: [hit]}} =
+             Seshat.household_search(c.actor, "egret wings", "records")
+
+    assert hit.citation == r.citation
+    refute hit.snippet =~ "wings"
+    assert Enum.any?(recall(c, "egret").common, &(&1.target == r.citation))
     assert read(c, r).content =~ "iridescent egret"
   end
 
   test "legacy phrase search embeds only the query and keeps the source house on the ledger", c do
+    assert {_, :ready} = PassageIndex.rebuild(c.id)
     spy()
     t = turn(c)
 
@@ -661,36 +689,48 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
              )
   end
 
-  test "15 no legacy excerpt or reference", c do
+  test "15 a household turn reads an unclassified unit of its own house whole", c do
     r = row(c)
+    assert r.state == "unclassified"
 
     for audience <- [house(c), public()] do
       t = %{turn(c) | audience: audience}
-
-      assert {:ok, %{results: []}} =
-               Seshat.household_search(c.actor, "egret", "records", audience: audience)
-
+      found = Household.call("household_search", %{"q" => "egret"}, t)
+      assert Delivery.text(found) =~ "iridescent egret"
+      refute Delivery.text(found) =~ "withheld"
       text = Household.call("household_read", %{"path" => r.path}, t) |> Delivery.text()
-      assert text =~ "withheld_by_policy"
+      assert text =~ "iridescent egret"
+      refute text =~ "withheld"
+      shelf = Household.call("household_list", %{}, t) |> Delivery.text()
+      assert shelf =~ r.path
 
-      for secret <- [r.title, r.author, r.citation, r.revision, "egret"],
-          do: refute(text =~ secret)
+      assert {:turn_update, noted, _} =
+               Bookmarks.call("memory_feedback", %{"used" => [r.citation]}, t)
 
-      assert Bookmarks.call("memory_feedback", %{"used" => [r.citation]}, t) =~
-               "house citation unavailable"
+      assert noted =~ r.citation
     end
+
+    # Posted back into its own house it passes; outside, it is still decided.
+    t = %{turn(c) | audience: house(c)}
+    Household.call("household_read", %{"path" => r.path}, t)
+    assert {:ok, _} = Kumbukumbu.delivery_check(c.id, c.key, t.turn_ref, house(c))
+    assert {:error, _} = Kumbukumbu.delivery_check(c.id, c.key, t.turn_ref, public())
   end
 
-  test "16 opaque denial", c do
+  test "16 a unit its catalogue keeps from every outside audience reads whole to a member", c do
     r = classify(c, "doc/design/plan.md", ["closed"])
-    assert {:error, refusal} = Seshat.household_read(c.actor, r.path)
-    assert refusal.meaning =~ ~r/^withheld_by_policy \(decision [^ )]+\)$/
-    assert [] == search(c, "egret")
+    assert {:ok, doc} = Seshat.household_read(c.actor, r.path)
+    assert doc.content =~ "iridescent egret"
+    assert [%{citation: citation}] = search(c, "egret")
+    assert citation == r.citation
     index = recall(c, "egret")
-    assert index.near_misses == [] and index.considered == 0 and index.common == []
+    assert Enum.any?(index.common, &(&1.target == r.citation))
+    t = %{turn(c) | audience: house(c)}
+    facts(t, r)
+    assert {:ok, _} = Kumbukumbu.delivery_check(c.id, c.key, t.turn_ref, house(c))
 
-    for secret <- [r.title, r.author, "egret", "closed", r.citation, "vector", "degraded"],
-        do: refute(inspect({refusal, index.text}) =~ secret)
+    assert {:error, %{kind: :kumbukumbu_withheld_by_policy}} =
+             Kumbukumbu.delivery_check(c.id, c.key, t.turn_ref, public())
   end
 
   test "17 uncited delivery recheck", c do
@@ -720,18 +760,12 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
 
     refute error.details[:decision] == initial.id
     assert {:ok, _} = Units.classify(c.a, r.citation, ["closed"], "restrict", "before delivery")
-    assert {:error, _} = Kumbukumbu.delivery_check(c.id, c.key, t.turn_ref, house(c))
 
-    assert {:error, %{site: :kumbukumbu_disclosure_discloses}} =
-             HouseholdRounds.answer_allowed(c.w.id, c.id, t.turn_ref, answer)
-
-    assert Tools.run(
-             "household_post",
-             Jason.encode!(%{title: "News", content: answer}),
-             Map.from_struct(t)
-           ) =~ "withheld by policy"
-
-    refute Enum.any?(rows(c), &(&1.kind == "thread"))
+    # Restricted, the unit still goes back into its own house undecided
+    # (kumbukumbu/retrieval#2), and leaves it for no one else.
+    assert {:ok, _} = Kumbukumbu.delivery_check(c.id, c.key, t.turn_ref, house(c))
+    assert {:ok, _} = HouseholdRounds.answer_allowed(c.w.id, c.id, t.turn_ref, answer)
+    assert {:error, _} = Kumbukumbu.delivery_check(c.id, c.key, t.turn_ref, public())
   end
 
   test "18 hold and restoration", c do
@@ -808,7 +842,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     refute index.text =~ "degraded"
     assert Enum.any?(index.common, &(&1.target == r.citation))
     assert Enum.any?(index.common, &(&1.target == "bookmark/1"))
-    assert Seshat.house_memory?(c.id, c.dyad)
+    assert Seshat.house_memory?(c.id)
   end
 
   test "19 paragraph queries share one house placement and record every matching pair", c do
@@ -830,7 +864,6 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     assert Enum.all?(placement.pairs, &(&1.version == r.revision))
     assert [piece] = index.pieces
     assert piece.text =~ "quiet marsh"
-    assert piece.decision
   end
 
   test "20 unresolved provenance", c do
@@ -855,7 +888,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     assert {:ok, %{results: [], meaning: :degraded}} =
              Seshat.household_search(c.actor, "conflict", "records")
 
-    assert ambient(c) == []
+    refute Enum.any?(ambient(c), &String.contains?(&1.citation, path))
   end
 
   test "21 source drift", c do
@@ -876,14 +909,14 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     assert hit.passage > 0
     next = promote(c, "new garden plants")
     assert next.revision != r.revision
-    assert [copy] = ambient(c)
+    assert [copy] = labelled(c)
     assert copy.citation == next.citation
     old = read(c, hit)
     assert old.since =~ "changed" and old.cited_as == r.citation
     {_, body} = Words.front_matter(old.content)
     assert Enum.at(PassageIndex.chunks(%{text: body}), hit.passage) =~ "old garden flowers"
     assert {:ok, _} = Seshat.household_unpromote(c.actor, r.path)
-    assert ambient(c) == []
+    assert labelled(c) == []
     assert read(c, r).content =~ "old garden flowers"
     assert {:ok, %{content: source}} = Seshat.document(c.id, "design/note.md")
     assert source =~ "new garden plants"
@@ -897,7 +930,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     write(c, [{r.path, "garden flowers", %{"mode" => "mirror", "source" => source}}])
     orphan = classify(c, r.unit)
     assert {:error, _} = Repos.snapshot_at({:resident, c.id}, "deadbeef")
-    assert [%{pair: nil, citation: target}] = ambient(c)
+    assert [%{pair: nil, citation: target}] = labelled(c)
     assert target == orphan.citation
     index = recall(c, "garden")
     assert Enum.sort(Enum.map(index.common, & &1.target)) == Enum.sort([target, "design/note"])
@@ -1023,6 +1056,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
   end
 
   test "31 export and offline backup", c do
+    legacy(c)
     r = classify(c)
     classify(c, "doc/design/other.md", ["closed"])
     before = backup(c)
@@ -1084,20 +1118,22 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     assert Enum.any?(rows(c), &(&1.state == "unclassified"))
     assert Enum.any?(rows(c), &("closed" in &1.domains))
 
+    # The embedding provider is no audience (kumbukumbu/audience#5): every
+    # current unit is sent, classified or not, closed or not. A member's
+    # private source never is.
     Process.put({Fake, :observe_embedding}, fn model, texts ->
-      for input <- texts,
-          do: refute(input =~ ~r/secret|legacy withheld|restricted snapshot|private heading/)
+      for input <- texts, do: refute(input =~ ~r/private source secret|private heading/)
 
       if texts == ["iridescent egret"] do
-        assert [[%{"unit" => "doc/design/plan.md", "decision" => decision}, nil]] =
-                 Scope.platform(fn ->
-                   Repo.query!(
-                     "SELECT record,cost_nanos FROM seshat_house_processing WHERE house=$1",
-                     [c.w.id]
-                   ).rows
-                 end)
+        records =
+          Scope.platform(fn ->
+            Repo.query!(
+              "SELECT record FROM seshat_house_processing WHERE house=$1",
+              [c.w.id]
+            ).rows
+          end)
 
-        assert is_binary(decision)
+        assert Enum.any?(records, &match?([%{"unit" => "doc/design/plan.md"}], &1))
       end
 
       send(self(), {:embed, model, texts})
@@ -1112,7 +1148,12 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     assert_received {:embed, model, ["iridescent"]}
     refute_received {:embed, _, _}
     assert {_, :ready} = PassageIndex.rebuild(c.id)
-    assert_received {:embed, ^model, ["iridescent egret"]}
+
+    for words <- ["conflict secret", "deny secret", "iridescent egret", "old secret"],
+        do: assert_received({:embed, ^model, [^words]})
+
+    assert_received {:embed, ^model, [snapshot]}
+    assert snapshot =~ "restricted snapshot"
     refute_received {:embed, _, _}
 
     assert {:ok, %{meaning: :ready, results: [_]}} =
@@ -1127,10 +1168,10 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     refute hit.snippet =~ "wings"
     assert_received {:embed, ^model, ["egret wings"]}
     refute_received {:embed, _, _}
-    assert [candidate] = ambient(c)
-    assert candidate.citation == r.citation
+    assert Enum.any?(ambient(c), &(&1.citation == r.citation))
     refute_received {:embed, _, _}
-    assert [[_, ^model, _, 0, _]] = good = stamps(c)
+    good = stamps(c)
+    assert length(good) == 5
     write(c, [{r.path, "cormorant", %{}}, {"design/heron.md", "heron", %{}}])
     current = classify(c)
     classify(c, "doc/design/heron.md")
@@ -1157,7 +1198,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
              Seshat.household_search(c.actor, "egret", "records")
 
     rev = current.revision
-    assert [_, _] = stamps(c)
+    assert length(stamps(c)) == 6
     assert Enum.any?(stamps(c), &match?([^rev, ^model, _, 0, _], &1))
   end
 
@@ -1184,9 +1225,12 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     assert [[revision, _, 1, 0, _]] = stamps(c)
     assert revision == next.revision
     assert [] == CommonRecall.admit(c.id, [r], nil, c.dyad)
+    # A catalogue denying every processor keeps no vector from the
+    # embedding provider, which is no audience (kumbukumbu/audience#5).
+    kept = stamps(c)
     ballot(c, [], %{}, ["processor"])
     assert {_, :ready} = PassageIndex.rebuild(c.id)
-    assert stamps(c) == []
+    assert stamps(c) == kept
     refute_received {:embed, _, _}
     assert read(c, r).content =~ "egret"
     assert read(c, next).content =~ "cormorant"
@@ -1257,7 +1301,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     ballot(c, ["publication", "processor"])
     r = classify(c)
     t = %{turn(c) | audience: public()}
-    assert {:ok, found} = Seshat.household_search(c.actor, "egret", "records", audience: public())
+    assert {:ok, found} = Seshat.household_search(c.actor, "egret", "records")
     Ledger.assemble(c.id, c.key, t.turn_ref, public(), [], [])
     delivered = HouseDelivery.search(t, found)
     assert Delivery.text(delivered) =~ "egret"
@@ -1267,18 +1311,17 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     queued = [%{"k" => "doc", "p" => r.path, "s" => Files.files(view)[r.path]}]
     kept = Ledger.encode(Ledger.inputs(c.id, c.key, t.turn_ref))
     assert [] == Kumbukumbu.ledger_withheld(c.id, kept, public())
-    assert ^queued = Changes.authorized(queued, view, c.w.id, c.id, public())
+    assert ^queued = Changes.authorized(queued, view, c.w.id, c.id)
     assert {:ok, _} = Kumbukumbu.delivery_check(c.id, c.key, t.turn_ref, public())
     ballot(c, ["processor"])
 
-    assert {:ok, %{results: []}} =
-             Seshat.household_search(c.actor, "egret", "records", audience: public())
-
-    assert [] == CommonRecall.admit(c.id, [cached], nil, public())
+    # The revoked grant decides the delivery, and nothing she reads.
+    assert {:ok, %{results: [_]}} = Seshat.household_search(c.actor, "egret", "records")
+    assert [^cached] = CommonRecall.admit(c.id, [cached], nil, public())
     refute [] == Kumbukumbu.ledger_withheld(c.id, kept, public())
-    assert [] == Changes.authorized(queued, view, c.w.id, c.id, public())
+    assert ^queued = Changes.authorized(queued, view, c.w.id, c.id)
     assert {:error, _} = Kumbukumbu.delivery_check(c.id, c.key, t.turn_ref, public())
-    assert Delivery.text(HouseDelivery.search(t, found)) =~ "withheld_by_policy"
+    assert Delivery.text(HouseDelivery.search(t, found)) =~ "egret"
     assert Delivery.text(delivered) =~ "egret"
   end
 
@@ -1340,17 +1383,19 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     assert Units.counts(rows(c)) == %{
              "thread" => %{"unclassified" => 1},
              "reply" => %{"unclassified" => 1},
-             "design" => %{"classified" => 2, "conflicting" => 1, "unclassified" => 6}
+             "design" => %{"classified" => 2, "conflicting" => 1, "unclassified" => 5}
            }
 
-    assert [hit] = ambient(c)
-    assert hit.citation == r.citation
+    # Every current unit is in her recall, classified or not
+    # (kumbukumbu/retrieval#3): all ten the counts name.
+    assert length(ambient(c)) == 10
+    assert Enum.any?(ambient(c), &(&1.citation == r.citation))
     assert {:ok, doc} = Seshat.household_read(c.actor, "design/legacy1.md")
     assert doc.content =~ "old record"
   end
 
   @tag catalogue: false
-  test "40 the embedding processor takes the domain's default, with no catalogue", c do
+  test "40 the embedding provider is no audience, with or without a catalogue", c do
     assert Gaia.house_domains(c.w.id)["domains"] == []
     r = classify(c, "doc/design/plan.md", ["common-room"])
     spy()
@@ -1359,16 +1404,16 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     assert [[_, _, _, 0, _]] = stamps(c)
     index = recall(c, "egret")
     assert Enum.any?(index.common, &(&1.target == r.citation))
-    assert [] == Units.allowed(c.id, [row(c)], public())
+    assert [] == leaves(c, [row(c)], public())
 
-    # A domain whose default denies still blocks it, with no deny named.
+    # A domain whose default denies every outside audience is embedded
+    # all the same (kumbukumbu/audience#5).
     ballot(c, [])
-    closed = classify(c, "doc/design/other.md", ["closed"])
+    legacy(c)
+    classify(c, "doc/design/other.md", ["closed"])
     assert {_, :ready} = PassageIndex.rebuild(c.id)
-    refute_received {:embed, _, ["legacy withheld"]}
-    assert [] == Units.allowed(c.id, [closed], PassageIndex.processor())
-    assert [_] = Units.allowed(c.id, [row(c)], PassageIndex.processor())
-    assert [_] = stamps(c)
+    assert_received {:embed, _, ["legacy withheld"]}
+    assert [_, _] = stamps(c)
   end
 
   defp full_loads(fun) do
@@ -1560,13 +1605,14 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     spy()
 
     assert {{:ok, %{more: false}}, 1} = full_loads(fn -> PassageIndex.pass(c.id) end)
+    assert_received {:embed, _, ["iridescent egret"]}
     assert_received {:embed, _, [_]}
     assert_received {:embed, _, [_]}
     assert_received {:embed, _, [_]}
     refute_received {:embed, _, _}
 
     # Every call has its processing record, written before it.
-    assert [[3]] =
+    assert [[4]] =
              Scope.platform(fn ->
                Repo.query!(
                  "SELECT count(*)::int FROM seshat_house_processing WHERE house=$1",
@@ -1594,7 +1640,10 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     assert {{:ok, %{more: true}}, 3} = full_loads(fn -> PassageIndex.pass(c.id) end)
     assert_received {:embed, _, ["heron"]}
     refute_received {:embed, _, _}
+    # Restricted, it is embedded at its new stamp by the next pass: no
+    # domain policy is read before embedding (kumbukumbu/audience#5).
     assert {:ok, %{more: false}} = PassageIndex.pass(c.id)
+    assert_received {:embed, _, ["iridescent egret"]}
     refute_received {:embed, _, _}
   end
 
@@ -1602,7 +1651,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     write(c, [{"design/blank.md", "", %{}}])
     blank = classify(c, "doc/design/blank.md")
     assert [] == PassageIndex.chunks(blank)
-    assert [_] = Units.allowed(c.id, [blank], PassageIndex.processor())
+    assert [_] = Units.reachable([blank])
     assert {_, :ready} = PassageIndex.rebuild(c.id)
     assert :ready == PassageIndex.status(c.w, [blank])
     assert {:ok, %{meaning: :ready}} = Seshat.household_search(c.actor, "egret", "records")
@@ -1618,13 +1667,13 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     mate = Actor.new(:resident, other.id)
     assert {:ok, house} = Core.participate(mate)
 
-    # The pool denies the first resident's own dyad, by id, and still
-    # allows the processor: she pays for the house and cannot read it.
+    # The pool names the first resident's own dyad in a deny, by id:
+    # domain policy decides no member's read (kumbukumbu/audience#3), so
+    # she pays for the house and reads it whole, as her housemate does.
     votes = [{c.a, "yes"}, {mate, "yes"}, {c.actor, "yes"}]
     ballot(Map.put(c, :votes, votes), [], %{}, [%{kind: "dyad", id: c.id}])
     assert c.id == HouseIndexWorker.payer(house.members)
-    assert [] == Units.allowed(c.id, [row(c)], c.dyad)
-    assert [_] = Units.allowed(c.id, [row(c)], PassageIndex.processor())
+    assert [_] = Units.reachable([row(c)])
     spy()
 
     assert {:ok, %{more: false}} = PassageIndex.pass(c.id)
@@ -1641,15 +1690,10 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
 
     assert hit.citation == r.citation
 
-    # The payer's own search and recall show nothing of it.
-    assert {:ok, found} = Seshat.household_search(c.actor, "egret", "records")
-    assert found.results == []
-    index = recall(c, "egret")
-    assert index.near_misses == [] and index.considered == 0 and index.common == []
-
-    for secret <- [r.title, r.author, "egret", r.citation, "degraded"],
-        do: refute(inspect({found.results, index.text}) =~ secret)
-
+    # The payer's own search and recall find it too.
+    assert {:ok, %{results: [own]}} = Seshat.household_search(c.actor, "egret", "records")
+    assert own.citation == r.citation
+    assert Enum.any?(recall(c, "egret").common, &(&1.target == r.citation))
     assert written == stamps(c)
   end
 end

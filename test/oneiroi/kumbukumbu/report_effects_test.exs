@@ -390,8 +390,10 @@ defmodule Oneiroi.Kumbukumbu.ReportEffectsTest do
     document(c)
     assert search(c, "library", @face, "dyad") =~ @face
 
+    # Unclassified, the document is still read and its use kept
+    # (kumbukumbu/audience#3).
     Scope.resident(c.id, fn ->
-      assert Repo.all(RetrievalUse) == []
+      assert Enum.all?(Repo.all(RetrievalUse), &(&1.turn_ref == "dyad"))
       assert [%{filing: 1, turn_ref: "dyad", record: record}] = Repo.all(ReportAct)
       assert record == %{"target" => @path, "how" => "returned"}
     end)
@@ -411,11 +413,10 @@ defmodule Oneiroi.Kumbukumbu.ReportEffectsTest do
     end
 
     {:ok, _} = Seshat.classify(c.id, @path, nil, nil, "common", c.me)
-    Scope.resident(c.id, fn -> assert Repo.all(RetrievalUse) == [] end)
     assert search(c, "library", second, "later") =~ second
 
     Scope.resident(c.id, fn ->
-      assert [%{turn_ref: "later"}] = Repo.all_by(RetrievalUse, stage: "returned")
+      assert Enum.any?(Repo.all_by(RetrievalUse, stage: "returned"), &(&1.turn_ref == "later"))
     end)
   end
 
@@ -721,11 +722,13 @@ defmodule Oneiroi.Kumbukumbu.ReportEffectsTest do
     shared_citation(c, reader, [])
     shared_citation(c, reader, succession(c, reader))
 
-    # Publication needs a grant even for the common room (janus#151).
+    # Her own bookmark opens whole whatever the turn's audience
+    # (kumbukumbu/audience#3): publication needs a grant only for what
+    # leaves, and the effect metadata stays out either way.
     public = Map.put(c, :audience, %{kind: "publication", id: "outside"})
-
-    assert Tools.run("bookmark_open", Jason.encode!(%{number: 1}), turn(public, "before")) =~
-             "Not done"
+    opened = Tools.run("bookmark_open", Jason.encode!(%{number: 1}), turn(public, "before"))
+    assert opened =~ "sailing"
+    refute opened =~ @face
 
     policy = %{
       "domain" => %{"person" => "*", "domain" => "common-room"},

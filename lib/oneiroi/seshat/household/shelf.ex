@@ -11,8 +11,6 @@ defmodule Oneiroi.Seshat.Household.Shelf do
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat.Household.Contract
-  alias Oneiroi.Seshat.Household.Retrieval
-  alias Oneiroi.Seshat.Household.Units
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Turns
   alias Oneiroi.Seshat.Workspace
@@ -32,7 +30,7 @@ defmodule Oneiroi.Seshat.Household.Shelf do
     case Workspace.core_reading(
            actor,
            Keyword.get(opts, :space, :house),
-           &shelf_of(&1, from, actor, opts)
+           &shelf_of(&1, from)
          ) do
       {:error, %{kind: :seshat_household_witness_reads_off}} when from == 0 ->
         with {:ok, contract} <- Contract.contract(actor) do
@@ -45,7 +43,7 @@ defmodule Oneiroi.Seshat.Household.Shelf do
     end
   end
 
-  defp shelf_of(w, from, actor, opts) do
+  defp shelf_of(w, from) do
     household_id = w.id
 
     with {:ok, view} <- Workspace.core_read_view(w) do
@@ -55,7 +53,6 @@ defmodule Oneiroi.Seshat.Household.Shelf do
           else: %{}
 
       items = shelf_threads(view, w, ballots) ++ shelf_documents(view, w)
-      items = permitted(items, view, w, actor, opts)
       page = paged(view, Enum.drop(items, from))
 
       {:ok,
@@ -125,29 +122,9 @@ defmodule Oneiroi.Seshat.Household.Shelf do
   # `space:` names the workspace (seshat#114): the house, the default, or
   # `{:succession, id}`, its own file WORKSPACE.md.
   def files(%Actor{} = actor, opts \\ []),
-    do:
-      Workspace.core_reading(actor, Keyword.get(opts, :space, :house), &files_of(&1, actor, opts))
+    do: Workspace.core_reading(actor, Keyword.get(opts, :space, :house), &files_of/1)
 
-  defp permitted(items, _, %{kind: :succession}, _, _), do: items
-
-  defp permitted(items, view, w, actor, opts) do
-    if Units.governed?(view) or opts[:audience] != nil do
-      id = Retrieval.payer(actor, w)
-      audience = opts[:audience] || Kumbukumbu.audience("dyad", id || actor.id)
-      rows = Units.enumerate(w, view)
-      visible = Retrieval.readable(id, rows, audience)
-      denied = MapSet.new(rows, & &1.unit) |> MapSet.difference(MapSet.new(visible, & &1.unit))
-      paths = MapSet.new(for row <- rows, MapSet.member?(denied, row.unit), do: row.path)
-      Enum.reject(items, &MapSet.member?(paths, listed_path(&1)))
-    else
-      items
-    end
-  end
-
-  defp listed_path({_, path, _}), do: path
-  defp listed_path(%{path: path}), do: path
-
-  defp files_of(w, actor, opts) do
+  defp files_of(w) do
     with {:ok, view} <- Workspace.core_read_view(w) do
       held = view |> Workspace.files_present(Enum.map(own_files(w), &elem(&1, 0))) |> MapSet.new()
 
@@ -157,7 +134,7 @@ defmodule Oneiroi.Seshat.Household.Shelf do
             do: file_row("house", path, title, nil, nil)
 
       rows =
-        own ++ permitted(listed_threads(view) ++ listed_documents(view), view, w, actor, opts)
+        own ++ listed_threads(view) ++ listed_documents(view)
 
       present = rows |> Enum.map(& &1.kind) |> MapSet.new()
 
