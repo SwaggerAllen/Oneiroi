@@ -112,8 +112,8 @@ defmodule Oneiroi.Seshat.Household.ReviewThreadWorker do
   end
 
   defp shared?(w, copy) do
-    case Workspace.files_view(w) do
-      {:ok, view} -> Workspace.files_has?(view, copy)
+    case Workspace.file_view(w) do
+      {:ok, view} -> Workspace.has_file?(view, copy)
       _none -> false
     end
   end

@@ -24,11 +24,11 @@ defmodule Oneiroi.Seshat.Household.Work do
   # tasks with something unread). With no `task`, the open tasks, and a
   # closed one only while something in its threads is unread.
   def threads(%Actor{} = actor, filter \\ %{}),
-    do: Workspace.core_reading(actor, :house, &threads_of(actor, &1, filter))
+    do: Workspace.reading(actor, :house, &threads_of(actor, &1, filter))
 
   defp threads_of(actor, w, filter) do
     with %Space{kind: :household} <- w,
-         {:ok, view} <- Workspace.core_read_view(w) do
+         {:ok, view} <- Workspace.read_view(w) do
       unread = Rounds.work_counted(actor, w, view)
 
       by_task =
@@ -59,12 +59,12 @@ defmodule Oneiroi.Seshat.Household.Work do
   # from its rows (`Model.threads/2`, one query), an unimported one's
   # from its files.
   defp work_threads(w, view) do
-    if Workspace.files_imported?(w) do
-      Workspace.model_threads(w, :work)
+    if Workspace.imported?(w) do
+      Workspace.thread_listing(w, :work)
     else
       view
-      |> Workspace.files_work_thread_ids()
-      |> then(&Workspace.files_summaries(view, &1, %{}))
+      |> Workspace.work_thread_ids()
+      |> then(&Workspace.thread_summaries(view, &1, %{}))
     end
   end
 
@@ -160,7 +160,7 @@ defmodule Oneiroi.Seshat.Household.Work do
   # kind and its task: the house document thread and each task's work
   # document thread on it, by path.
   def doc_threads(%Actor{} = actor, path),
-    do: Workspace.core_reading(actor, :house, &doc_threads_of(&1, path))
+    do: Workspace.reading(actor, :house, &doc_threads_of(&1, path))
 
   defp doc_threads_of(w, path) do
     with {:ok, rows} <- discussed(w, path) do
@@ -174,11 +174,11 @@ defmodule Oneiroi.Seshat.Household.Work do
   # An imported space's from its rows (`Model.discussed/2`), else from
   # its files.
   defp discussed(w, path) do
-    if Workspace.files_imported?(w) do
-      {:ok, Workspace.model_discussed(w, path)}
+    if Workspace.imported?(w) do
+      {:ok, Workspace.projected_discussed(w, path)}
     else
-      with {:ok, view} <- Workspace.files_view(w),
-           do: {:ok, Workspace.files_discussed(view, path)}
+      with {:ok, view} <- Workspace.file_view(w),
+           do: {:ok, Workspace.discussed(view, path)}
     end
   end
 end

@@ -240,19 +240,19 @@ defmodule Oneiroi.Seshat do
   @doc "One entry of a succession's step thread in its workspace (seshat#119, janus#104): the platform's line for a step's event, or a remark, pass or turn by name; written once by its place in the stream. Pool, questions and C0 alone, never the room."
   @spec succession_step_write(String.t(), String.t(), map()) :: :ok | {:error, term()}
   defexport(succession_step_write(workspace_id, step, entry),
-    do: Workspace.step_threads_write(workspace_id, step, entry)
+    do: Workspace.write_step_line(workspace_id, step, entry)
   )
 
   @doc "Opens a step's thread in an open succession's workspace, its trunk the platform's (seshat#125); `:ok` when it is there."
   @spec succession_step_open(String.t(), String.t()) :: :ok | {:error, term()}
   defexport(succession_step_open(workspace_id, step),
-    do: Workspace.step_threads_open(workspace_id, step)
+    do: Workspace.open_step_thread(workspace_id, step)
   )
 
   @doc "A succession's step thread's entries, oldest first, read from the thread itself (seshat#119, #125), each by its reply's number."
   @spec succession_step_entries(String.t(), String.t()) :: [map()]
   defexport(succession_step_entries(workspace_id, step),
-    do: Workspace.step_threads_entries(workspace_id, step)
+    do: Workspace.step_thread_entries(workspace_id, step)
   )
 
   @doc "C0 as her freeze rendered it, written to `shared/<her slug>/records/c0.md` in her succession's workspace (seshat#117, janus#103)."
