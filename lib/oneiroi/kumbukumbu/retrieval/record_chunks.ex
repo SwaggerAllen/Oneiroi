@@ -209,10 +209,12 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.RecordChunks do
   @doc """
   A page of her record chunks nearest `vector`, of any record
   (kumbukumbu/retrieval#6): at most `fetch`, past `cursor`, each shaped
-  as `nearest/4`'s hits with the digest it was cut from, and the cursor
-  of the page after, nil past the last. The caller admits the records
-  they name and counts a chunk only at its record's current digest.
-  Bounded as `nearest/4` is: past the timeout the page is empty and last.
+  as `nearest/4`'s hits with the digest it was cut from but no words,
+  and the cursor of the page after, nil past the last. The caller admits
+  the records they name in the query that reads them, counts a chunk
+  only at its record's current digest and reads the words of those it
+  counts (`texts/2`). Bounded as `nearest/4` is: past the timeout the
+  page is empty and last.
   """
   @spec page(String.t(), [float()], pos_integer(), term()) :: {[map()], term()}
   def page(id, vector, fetch, cursor) do
@@ -237,7 +239,6 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.RecordChunks do
       for hit <- rows,
           do: %{
             target: hit.target,
-            text: hit.text,
             distance: hit.distance,
             chunk: hit.chunk,
             digest: hit.digest,
@@ -245,6 +246,22 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.RecordChunks do
           }
 
     {hits, next}
+  end
+
+  @doc """
+  The words of the counted hits of a page (`page/4`), each hit given
+  its `text`: read once admission let their records in
+  (kumbukumbu/retrieval#6). A hit whose chunk is gone is dropped.
+  """
+  @spec texts(String.t(), [map()]) :: [map()]
+  def texts(_id, []), do: []
+
+  def texts(id, hits) do
+    model = Config.fetch!(:kumbukumbu, :embedding_model)
+    keys = for h <- hits, do: {h.target, h.digest, h.chunk}
+    words = Scope.resident(id, fn -> RetrievalStore.record_chunk_texts(id, model, keys) end)
+
+    for h <- hits, text = words[{h.target, h.digest, h.chunk}], do: Map.put(h, :text, text)
   end
 
   defp embed(_resident_id, _model, [], _actor), do: {:ok, []}

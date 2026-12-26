@@ -257,9 +257,14 @@ defmodule Oneiroi.Seshat.Library do
     do: Index.chunk_page(id, vector, fetch, cursor)
   )
 
-  @doc "Her registered documents at the paths or of the lineages."
-  defexport(index_documents_named(id, paths, lineages),
-    do: Index.documents_named(id, paths, lineages)
+  @doc "The query of her listed documents at the paths or of the lineages (kumbukumbu/retrieval#5)."
+  defexport(index_documents_recall(resident_id, paths, lineages, registry),
+    do: Index.documents_recall(resident_id, paths, lineages, registry)
+  )
+
+  @doc "The query of her listed documents' chunks at the pairs (kumbukumbu/retrieval#6)."
+  defexport(index_document_chunks_recall(resident_id, pairs, registry),
+    do: Index.document_chunks_recall(resident_id, pairs, registry)
   )
 
   @doc "Paragraphs of admitted, current documents in the opening vector's model."

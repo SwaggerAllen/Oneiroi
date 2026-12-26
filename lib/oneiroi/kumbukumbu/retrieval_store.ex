@@ -22,12 +22,16 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore do
       Oneiroi.Kumbukumbu.Error,
       Oneiroi.Kumbukumbu.MemoryStore
     ],
-    exports: {:all, except: [Queries, EdgeTables]}
+    exports: {:all, except: [Admission, Queries, EdgeTables]}
 
   use Oneiroi.Subsystem, system: :kumbukumbu, slug: :retrieval_store
 
+  alias Oneiroi.Kumbukumbu.RetrievalStore.Admission
   alias Oneiroi.Kumbukumbu.RetrievalStore.EdgeTables
   alias Oneiroi.Kumbukumbu.RetrievalStore.Queries
+
+  @doc "The rows of an owner's query recall admits in the query (kumbukumbu/retrieval#5): `Admission.all/3`."
+  defexport(recall_admitted(base, rule, admission), do: Admission.all(base, rule, admission))
 
   defexport(admitted(arg1, arg2, arg3, arg4, arg5),
     test: true,
@@ -114,6 +118,10 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore do
     do: Queries.passage_page(arg1, arg2, arg3, arg4, arg5, arg6)
   )
 
+  defexport(passage_page(arg1, arg2, arg3, arg4, arg5, arg6, arg7),
+    do: Queries.passage_page(arg1, arg2, arg3, arg4, arg5, arg6, arg7)
+  )
+
   defexport(passaged(arg1, arg2), do: Queries.passaged(arg1, arg2))
 
   defexport(put_passages(arg1), do: Queries.put_passages(arg1))
@@ -126,6 +134,10 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore do
 
   defexport(record_chunk_page(arg1, arg2, arg3, arg4, arg5),
     do: Queries.record_chunk_page(arg1, arg2, arg3, arg4, arg5)
+  )
+
+  defexport(record_chunk_texts(arg1, arg2, arg3),
+    do: Queries.record_chunk_texts(arg1, arg2, arg3)
   )
 
   defexport(record_chunks(arg1, arg2, arg3, arg4, arg5, arg6),

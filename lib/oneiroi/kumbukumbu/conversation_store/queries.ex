@@ -1311,6 +1311,58 @@ defmodule Oneiroi.Kumbukumbu.ConversationStore.Queries do
   @doc false
   def target_turns_query(id, targets), do: target_query(id, target_pairs(targets))
 
+  @doc """
+  The query of the transcript turns `targets` name that recall may show
+  (kumbukumbu/retrieval#5), one row a turn: its citation, its words (both
+  sides' messages, none sealed, in their order), the role and hash of
+  each message, none of a private session and none of the `recent`
+  turns the context already shows, for recall's admission to label by
+  the turn and check in the statement; nil for none. Not run here.
+  """
+  def recall_turns(id, targets, recent) do
+    case targets |> target_pairs() |> Enum.unzip() do
+      {[], []} -> nil
+      {keys, refs} -> recall_turns_query(id, keys, refs, recent)
+    end
+  end
+
+  defp recall_turns_query(id, keys, refs, recent) do
+    from(m in Message,
+      join: s in Session,
+      on: s.resident_id == m.resident_id and s.key == m.session_key and not s.private,
+      where: m.resident_id == ^id,
+      where:
+        fragment(
+          "(?, ?) IN (SELECT * FROM unnest(?::text[], ?::text[]))",
+          m.session_key,
+          m.turn_ref,
+          ^keys,
+          ^refs
+        ),
+      where: not m.sealed and not is_nil(m.account_id) and m.role in ["user", "assistant"],
+      where: m.turn_ref not in ^recent,
+      group_by: [m.resident_id, m.session_key, m.turn_ref],
+      select: %{
+        resident_id: m.resident_id,
+        session_key: m.session_key,
+        turn_ref: m.turn_ref,
+        citation: fragment("'transcript/' || ? || '/' || ?", m.session_key, m.turn_ref),
+        words:
+          fragment(
+            "string_agg(coalesce(?, ''), ' ' ORDER BY ?, ?)",
+            m.content,
+            m.sequence,
+            m.position
+          ),
+        messages:
+          type(
+            fragment("array_agg(jsonb_build_object('role', ?, 'hash', ?))", m.role, m.hash),
+            {:array, :map}
+          )
+      }
+    )
+  end
+
   defp target_query(id, pairs) do
     refs = pairs |> Enum.map(&elem(&1, 1)) |> Enum.uniq()
 

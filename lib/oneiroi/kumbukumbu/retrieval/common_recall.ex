@@ -5,6 +5,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
   words. It neither writes retrieval facts nor learns from them.
   """
 
+  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.ConversationStore
   alias Oneiroi.Kumbukumbu.Domains
@@ -116,13 +117,21 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
   timeout cancelled one. `approximate` defaults to whether the index is
   there to use.
   """
-  def passage_page(id, vector, limit, cursor, approximate \\ nil) do
+  def passage_page(id, vector, limit, cursor, approximate \\ nil),
+    do: passage_page(id, vector, limit, cursor, approximate, nil)
+
+  @doc """
+  `passage_page/5` past recall's admission too (kumbukumbu/retrieval#5),
+  `admitted` the turn's `{admission, recent}`: no passage of a turn the
+  room refuses, of a `recent` turn or of a carried one is read.
+  """
+  def passage_page(id, vector, limit, cursor, approximate, admitted) do
     model = Config.fetch!(:kumbukumbu, :embedding_model)
     fetch = limit * Config.fetch!(:kumbukumbu, :passage_overfetch)
 
     Scope.resident(id, fn ->
       approximate = if is_nil(approximate), do: RetrievalStore.passage_index?(), else: approximate
-      RetrievalStore.passage_page(id, vector, model, fetch, cursor, approximate)
+      RetrievalStore.passage_page(id, vector, model, fetch, cursor, approximate, admitted)
     end)
   end
 
@@ -150,6 +159,51 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
 
   def target_turns(id, targets),
     do: Scope.resident(id, fn -> ConversationStore.target_turns(id, targets) end)
+
+  @doc """
+  The query of the transcript turns named outright that recall may show,
+  one row a turn with its words, none of a private session and none of
+  the `recent` turns (kumbukumbu/retrieval#5): for `admitted/4` to label
+  by the turn and check in the statement. No turn is found by its words
+  (kumbukumbu#236).
+  """
+  def turns_query(id, targets, recent), do: ConversationStore.recall_turns(id, targets, recent)
+
+  @doc """
+  What a turn's admission in the query reads (kumbukumbu/retrieval#5):
+  the room, the citations the turn carries, and her dyad's persons and
+  declared domains, the only labels a housemate's letter keeps
+  (kumbukumbu#133). Read once for the turn.
+  """
+  def admission(id, room, carried) do
+    witness =
+      case AgathosDaimon.fetch(id) do
+        {:ok, %{account_id: account}} when is_binary(account) -> ["account:" <> account]
+        _none -> []
+      end
+
+    declared =
+      for %{person: p, domain: d} <- AgathosDaimon.declared_domains(id),
+          do: %{"person" => p, "domain" => d}
+
+    %{
+      room: room,
+      carried: Enum.to_list(carried),
+      persons: ["resident:" <> id | witness],
+      declared: declared
+    }
+  end
+
+  @doc """
+  The rows of `base`, an owner's query of her records, that the turn's
+  `admission` admits, each with its labels by `rule`: the labels are
+  composed and the room checked in the statement, so no row admission
+  refuses is read (kumbukumbu/retrieval#5). None for no query.
+  """
+  def admitted(_id, _rule, nil, _admission), do: []
+
+  def admitted(id, rule, base, admission),
+    do: Scope.resident(id, fn -> RetrievalStore.recall_admitted(base, rule, admission) end)
 
   @doc """
   Her recall's admission (kumbukumbu/domains#3): the room, the current

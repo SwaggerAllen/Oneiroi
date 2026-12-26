@@ -183,7 +183,7 @@ defmodule Oneiroi.Seshat.Library.Index do
 
     next =
       case List.last(rows) do
-        %{distance: d, chunk: o, document: %{path: p}} when length(rows) == fetch -> {d, o, p}
+        %{distance: d, chunk: o, path: p} when length(rows) == fetch -> {d, o, p}
         _ -> nil
       end
 
@@ -198,11 +198,13 @@ defmodule Oneiroi.Seshat.Library.Index do
         "recall's document chunk read"
       )
 
-  @doc "Her registered documents at the paths or of the lineages, in one statement."
-  def documents_named(_id, [], []), do: []
+  @doc "The query of her listed documents at the paths or of the lineages, for recall's admission to run (kumbukumbu/retrieval#5)."
+  def documents_recall(resident_id, paths, lineages, registry),
+    do: Tables.documents_recall(resident_id, paths, lineages, registry)
 
-  def documents_named(id, paths, lineages),
-    do: Scope.resident(id, fn -> Tables.documents_named(paths, lineages) end)
+  @doc "The query of her listed documents' chunks at the pairs, for recall's admission to run (kumbukumbu/retrieval#6)."
+  def document_chunks_recall(resident_id, pairs, registry),
+    do: Tables.document_chunks_recall(resident_id, pairs, registry)
 
   # Force a fresh embedding of the selected files even when their bytes
   # already match. The annotation policy changed what goes into a chunk.

@@ -55,6 +55,34 @@ defmodule Oneiroi.Kumbukumbu.MemoryStore.Queries do
         )
       )
 
+  @doc """
+  The query of her open letters among `numbers` (kumbukumbu/retrieval#5):
+  none sealed and none sent from a `locked` session, each with its
+  citation, its own labels, its link and its writing turn, for recall's
+  admission to label and check in the statement; nil for none. Not run
+  here.
+  """
+  @spec house_letters_recall(String.t(), [integer()], [String.t()]) :: Ecto.Query.t() | nil
+  def house_letters_recall(_resident_id, [], _locked), do: nil
+
+  def house_letters_recall(resident_id, numbers, locked),
+    do:
+      from(l in HouseLetter,
+        where: l.resident_id == ^resident_id and l.number in ^numbers and not l.sealed,
+        where: is_nil(l.from_session) or l.from_session not in ^locked,
+        select: %{
+          resident_id: l.resident_id,
+          citation: fragment("'letter/' || ?", l.number),
+          record_id: fragment("?::text", l.number),
+          own: l.labels,
+          link: l.link,
+          turn_ref: l.turn_ref,
+          number: l.number,
+          text: l.text,
+          sent_at: l.sent_at
+        }
+      )
+
   @doc "The writing turn of each of `resident_id`'s letters among `numbers`: `{number, turn_ref, from_session}`."
   @spec house_letter_turns(String.t(), [integer()]) :: [
           {integer(), String.t() | nil, String.t() | nil}

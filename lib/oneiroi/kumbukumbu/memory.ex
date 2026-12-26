@@ -33,6 +33,7 @@ defmodule Oneiroi.Kumbukumbu.Memory do
 
   alias Oneiroi.Kumbukumbu.Memory.LetterRepair
   alias Oneiroi.Kumbukumbu.Memory.Memories
+  alias Oneiroi.Kumbukumbu.MemoryStore
 
   defexport(accept_revision(arg1, arg2, arg3, arg4),
     do: Memories.accept_revision(arg1, arg2, arg3, arg4)
@@ -162,6 +163,11 @@ defmodule Oneiroi.Kumbukumbu.Memory do
   defexport(letters(arg1), do: Memories.letters(arg1))
   defexport(letters_labels(arg1, arg2), do: Memories.letters_labels(arg1, arg2))
   defexport(letters_numbered(arg1, arg2), do: Memories.letters_numbered(arg1, arg2))
+
+  defexport(letters_recall_query(arg1, arg2, arg3),
+    do: MemoryStore.house_letters_recall(arg1, arg2, arg3)
+  )
+
   defexport(locked_sessions(arg1), do: Memories.locked_sessions(arg1))
   defexport(madeleine(arg1, arg2, arg3), do: Memories.madeleine(arg1, arg2, arg3))
   defexport(madeleine(arg1, arg2, arg3, arg4), do: Memories.madeleine(arg1, arg2, arg3, arg4))

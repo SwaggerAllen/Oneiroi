@@ -85,13 +85,15 @@ defmodule Oneiroi.Seshat.Journal do
     do: Journals.entries_since(resident_id, since)
   )
 
-  @doc "Her journal rows at the `{day, number}` pairs, in one statement."
-  defexport(journals_entries_at(resident_id, pairs),
-    do: Journals.entries_at(resident_id, pairs)
+  @doc "The query of her journal rows at the `{day, number}` pairs recall may show (kumbukumbu/retrieval#5)."
+  defexport(journals_recall(resident_id, pairs, today, locked),
+    do: Journals.recall(resident_id, pairs, today, locked)
   )
 
-  @doc "Her scene rows at the `{day, number}` pairs, in one statement."
-  defexport(journals_scenes_at(resident_id, pairs), do: Journals.scenes_at(resident_id, pairs))
+  @doc "The query of her scenes at the `{day, number}` pairs up to a day (kumbukumbu/retrieval#5)."
+  defexport(journals_scenes_recall(resident_id, pairs, today),
+    do: Journals.scenes_recall(resident_id, pairs, today)
+  )
 
   @doc "Delegates to `Journal.Journals.file_parts/3`."
   defexport(journals_file_parts(resident_id, day, path),

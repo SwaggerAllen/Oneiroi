@@ -1673,6 +1673,12 @@ defmodule Oneiroi.Kumbukumbu do
     do: Memory.letters_numbered(resident_id, numbers)
   )
 
+  @doc "The query of her open letters among `numbers`, none sent from a `locked` session, for recall's admission to label and check in the statement (kumbukumbu/retrieval#5); nil for none."
+  @spec letters_recall_query(String.t(), [integer()], [String.t()]) :: Ecto.Query.t() | nil
+  defexport(letters_recall_query(resident_id, numbers, locked),
+    do: Memory.letters_recall_query(resident_id, numbers, locked)
+  )
+
   @doc "Whether a letter is a late answer at `key` not yet noticed (kumbukumbu#140, #141)."
   @spec late_answer?(map(), String.t()) :: boolean()
   defexport(late_answer?(letter, key), do: Memory.late?(letter, key))
@@ -2119,6 +2125,26 @@ defmodule Oneiroi.Kumbukumbu do
     do: Retrieval.common_recall_target_turns(arg1, arg2)
   )
 
+  @doc "Through `Oneiroi.Kumbukumbu.Retrieval.common_recall_admission/3`."
+  defexport(common_recall_admission(arg1, arg2, arg3),
+    do: Retrieval.common_recall_admission(arg1, arg2, arg3)
+  )
+
+  @doc "Through `Oneiroi.Kumbukumbu.Retrieval.common_recall_admitted/4`."
+  defexport(common_recall_admitted(arg1, arg2, arg3, arg4),
+    do: Retrieval.common_recall_admitted(arg1, arg2, arg3, arg4)
+  )
+
+  @doc "Through `Oneiroi.Kumbukumbu.Retrieval.common_recall_passage_page/6`."
+  defexport(common_recall_passage_page(arg1, arg2, arg3, arg4, arg5, arg6),
+    do: Retrieval.common_recall_passage_page(arg1, arg2, arg3, arg4, arg5, arg6)
+  )
+
+  @doc "Through `Oneiroi.Kumbukumbu.Retrieval.common_recall_turns_query/3`."
+  defexport(common_recall_turns_query(arg1, arg2, arg3),
+    do: Retrieval.common_recall_turns_query(arg1, arg2, arg3)
+  )
+
   @doc "Through `Oneiroi.Kumbukumbu.Retrieval.common_recall_connect_read/4`."
   defexport(common_recall_connect_read(arg1, arg2, arg3, arg4),
     do: Retrieval.common_recall_connect_read(arg1, arg2, arg3, arg4)
@@ -2227,6 +2253,9 @@ defmodule Oneiroi.Kumbukumbu do
   defexport(record_chunks_nearest(arg1, arg2, arg3, arg4),
     do: Retrieval.record_chunks_nearest(arg1, arg2, arg3, arg4)
   )
+
+  @doc "Through `Oneiroi.Kumbukumbu.Retrieval.record_chunks_texts/2`."
+  defexport(record_chunks_texts(arg1, arg2), do: Retrieval.record_chunks_texts(arg1, arg2))
 
   @doc "Through `Oneiroi.Kumbukumbu.Retrieval.record_chunks_page/4`."
   defexport(record_chunks_page(arg1, arg2, arg3, arg4),

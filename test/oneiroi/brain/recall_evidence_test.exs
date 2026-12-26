@@ -404,6 +404,10 @@ defmodule Oneiroi.Brain.RecallEvidenceTest do
   end
 
   test "a corpus ten times larger with the same evidence reads the same rows", c do
+    # The nearest reads check their indexes' state once and keep it
+    # (apsu#83): a first turn reads that state whatever the corpus, so
+    # one turn is run before either measure.
+    measured(c)
     small = measured(c)
     large = measured(world!(10))
 

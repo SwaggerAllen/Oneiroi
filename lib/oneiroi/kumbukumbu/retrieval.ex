@@ -48,6 +48,22 @@ defmodule Oneiroi.Kumbukumbu.Retrieval do
     do: CommonRecall.connect_read(arg1, arg2, arg3, arg4)
   )
 
+  defexport(common_recall_admission(arg1, arg2, arg3),
+    do: CommonRecall.admission(arg1, arg2, arg3)
+  )
+
+  defexport(common_recall_admitted(arg1, arg2, arg3, arg4),
+    do: CommonRecall.admitted(arg1, arg2, arg3, arg4)
+  )
+
+  defexport(common_recall_passage_page(arg1, arg2, arg3, arg4, arg5, arg6),
+    do: CommonRecall.passage_page(arg1, arg2, arg3, arg4, arg5, arg6)
+  )
+
+  defexport(common_recall_turns_query(arg1, arg2, arg3),
+    do: CommonRecall.turns_query(arg1, arg2, arg3)
+  )
+
   defexport(common_recall_edge_starts(arg1, arg2, arg3),
     do: CommonRecall.edge_starts(arg1, arg2, arg3)
   )
@@ -208,6 +224,8 @@ defmodule Oneiroi.Kumbukumbu.Retrieval do
   defexport(record_chunks_page(arg1, arg2, arg3, arg4),
     do: RecordChunks.page(arg1, arg2, arg3, arg4)
   )
+
+  defexport(record_chunks_texts(arg1, arg2), do: RecordChunks.texts(arg1, arg2))
 
   defexport(record_chunks_refresh(arg1, arg2, arg3), do: RecordChunks.refresh(arg1, arg2, arg3))
 
