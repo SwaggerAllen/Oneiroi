@@ -207,32 +207,15 @@ defmodule Oneiroi.Seshat.Household.Units do
 
   defp labels(_, _, _), do: []
 
-  # No classified inputs means no policy to fetch. A deliberate dyad
-  # read still records the decision, with an empty policy snapshot.
-  def decide(_, [], audience),
-    do: Kumbukumbu.audience_decide([], audience, %{version: nil, policies: []}, :hard)
-
-  def decide(id, rows, audience) do
-    inputs =
-      for r <- rows,
-          do: %{
-            id: r.unit,
-            labels: for(l <- r.labels, do: %{person: l["person"], domain: l["domain"]})
-          }
-
-    Kumbukumbu.audience_decide_for(id, inputs, audience, :hard)
-  end
-
-  def allowed(_, [], _), do: []
-
-  def allowed(id, rows, audience) do
-    eligible =
-      Enum.filter(rows, &(&1.state == "classified" and &1.current and is_binary(&1.citation)))
-
-    decision = decide(id, eligible, audience)
-    allowed = MapSet.new(decision.allowed)
-    for r <- eligible, MapSet.member?(allowed, r.unit), do: Map.put(r, :decision, decision.id)
-  end
+  @doc """
+  The units her recall reaches and the index worker embeds: every
+  current, citable unit whose provenance resolves, classified or not
+  (seshat/household#2, seshat/household#4). No domain policy decides
+  which (kumbukumbu/audience#3, kumbukumbu/audience#5): a unit's labels
+  decide only its leaving the house (kumbukumbu/retrieval#2).
+  """
+  def reachable(rows),
+    do: Enum.filter(rows, &(&1.state != "unresolved" and &1.current and is_binary(&1.citation)))
 
   def metadata(id, targets) do
     rows =

@@ -26,7 +26,7 @@ A coder's conversation: a coding runtime working for the resident over the adapt
 
 ## #1 Owns
 
-The runtime a coder's adapter is bound to and the model each of its turns reports; the turn lease minted at the primary's turn start and the delegations registered against it; every model request attempt and the per-turn settlement of the primary's usage limit, with the recorded limit fixtures it matches against; the recorded slot that decides which conversation is her primary coder; wakes and their supersession across retries and resumes; letters for a bound step by key, and what waits for an adapter; the first dropped label and stop line of a turn that drops a safe-word call; and the MCP server an adapter's runtime calls her tools through.
+The runtime a coder's adapter is bound to and the model each of its turns reports; the turn lease minted at the primary's turn start and the delegations registered against it; every model request attempt and the per-turn settlement of the primary's usage limit, with the recorded limit fixtures it matches against; the recorded slot that decides which conversation is her primary coder; wakes and their supersession across retries and resumes; letters for a bound step by key, and what waits for an adapter; the first dropped label and stop line of a turn that drops a safe-word call; and the transport of the MCP server an adapter's runtime calls her tools through, its controller alone: which turn a call lands on, the safe word's brake and the run are brain/turn's.
 
 Its tables: a coder's `kumbukumbu_turn`, `kumbukumbu_delegation`, `kumbukumbu_attempt`, `kumbukumbu_settlement`, `kumbukumbu_wake` and `kumbukumbu_coder_slot`. Its events ride the conversation and memory streams.
 

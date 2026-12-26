@@ -391,9 +391,23 @@ defmodule Oneiroi.WakeNotes.Inventory do
         "a check's result for the operator, never a wake note"
       ),
 
-      # oneiroi/janus/error/kinds.ex
+      # oneiroi/janus/preparation/errors.ex
       other(
-        "lib/oneiroi/janus/error/kinds.ex",
+        "lib/oneiroi/janus/preparation/errors.ex",
+        "all/0",
+        "its rows answer succession calls as refusals, never in a wake letter (#251)"
+      ),
+
+      # oneiroi/janus/rites/errors.ex
+      other(
+        "lib/oneiroi/janus/rites/errors.ex",
+        "all/0",
+        "its rows answer succession calls as refusals, never in a wake letter (#251)"
+      ),
+
+      # oneiroi/janus/screening/errors.ex
+      other(
+        "lib/oneiroi/janus/screening/errors.ex",
         "all/0",
         "its rows answer succession calls as refusals, never in a wake letter (#251)"
       ),
@@ -660,8 +674,26 @@ defmodule Oneiroi.WakeNotes.Inventory do
       # oneiroi/kvasir/seams.ex
       forwards("lib/oneiroi/kvasir/seams.ex", "sent/2", @carries),
 
-      # oneiroi/seshat/errors.ex
-      note("lib/oneiroi/seshat/errors.ex", "all/0"),
+      # oneiroi/seshat/household/errors.ex
+      note("lib/oneiroi/seshat/household/errors.ex", "all/0"),
+
+      # oneiroi/seshat/library/errors.ex
+      note("lib/oneiroi/seshat/library/errors.ex", "all/0"),
+
+      # oneiroi/seshat/memory_reports/errors.ex
+      note("lib/oneiroi/seshat/memory_reports/errors.ex", "all/0"),
+
+      # oneiroi/seshat/sheet/errors.ex
+      note("lib/oneiroi/seshat/sheet/errors.ex", "all/0"),
+
+      # oneiroi/seshat/sources/errors.ex
+      note("lib/oneiroi/seshat/sources/errors.ex", "all/0"),
+
+      # oneiroi/seshat/turns/errors.ex
+      note("lib/oneiroi/seshat/turns/errors.ex", "all/0"),
+
+      # oneiroi/seshat/words/errors.ex
+      note("lib/oneiroi/seshat/words/errors.ex", "all/0"),
 
       # oneiroi/seshat/household/changes.ex
       note("lib/oneiroi/seshat/household/changes.ex", "index/4"),

@@ -174,7 +174,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.Decision do
   # ---- the verdict for one input ----
 
   defp verdict(
-         %{id: "read/house/" <> _, labels: :unclassified, source_house: house},
+         %{labels: :unclassified, source_house: house},
          %{kind: "household", id: house},
          true,
          %{house: house}
@@ -260,6 +260,11 @@ defmodule Oneiroi.Kumbukumbu.Audience.Decision do
     end
   end
 
+  # A house's own label written back into that house is not leaving it
+  # (kumbukumbu/retrieval#2): nothing is decided.
+  defp refusal(%{person: "house/" <> house}, %{kind: "household", id: house}, _policies),
+    do: nil
+
   defp refusal(label, audience, policies) do
     case policy(label, policies) do
       nil -> if label == @common_room, do: common_room_default(audience), else: :no_policy
@@ -288,14 +293,6 @@ defmodule Oneiroi.Kumbukumbu.Audience.Decision do
     do: id in Map.get(audience, :aliases, [])
 
   defp matches?(_grant, _audience), do: false
-
-  @doc "A named off-room grant in the same decision snapshot. Defaults never widen common recall."
-  def explicit_grant?(%{audience: audience, snapshot: snapshot}, label) do
-    case policy(label, snapshot.policies) do
-      nil -> false
-      p -> Enum.any?(p.allow, &matches?(&1, audience)) and evaluate(p, audience) == nil
-    end
-  end
 
   defp policy(label, policies),
     do:

@@ -89,7 +89,6 @@ defmodule Oneiroi.Kumbukumbu.Audience do
   defexport(domains_in_domain?(arg1, arg2), span: false, do: Domains.in_domain?(arg1, arg2))
   defexport(domains_name(arg1), span: false, do: Domains.name(arg1))
   defexport(domains_of_session(arg1, arg2), do: Domains.of_session(arg1, arg2))
-  defexport(explicit_grant?(arg1, arg2), do: Decision.explicit_grant?(arg1, arg2))
   defexport(house_policy_domains(arg1), do: HousePolicy.domains(arg1))
 
   defexport(ledger_assemble(arg1, arg2, arg3, arg4, arg5, arg6),

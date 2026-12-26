@@ -28,6 +28,7 @@ defmodule Oneiroi.Seshat.Library do
   use Oneiroi.Subsystem, system: :seshat, slug: :library
 
   alias Oneiroi.Seshat.Library.Documents
+  alias Oneiroi.Seshat.Library.Errors
   alias Oneiroi.Seshat.Library.Index
   alias Oneiroi.Seshat.Library.Leases
   alias Oneiroi.Seshat.Library.NounBook
@@ -44,6 +45,10 @@ defmodule Oneiroi.Seshat.Library do
   alias Oneiroi.Seshat.Library.Theme
   alias Oneiroi.Seshat.Library.UserKinds
   alias Oneiroi.Seshat.Library.Versions
+
+  @doc false
+  # The kinds this subsystem builds, gathered by `Oneiroi.Seshat.errors/0` (apsu#93).
+  def errors, do: Errors.all()
 
   @doc false
   # The system's `config` registry (apsu#93): its settings, gathered by
@@ -316,7 +321,7 @@ defmodule Oneiroi.Seshat.Library do
   @doc "Delegates to `Library.NounBook.archive_report/2`."
   defexport(noun_book_archive_report(filing, actor), do: NounBook.archive_report(filing, actor))
 
-  @doc "Every noun part recall by meaning may embed (kumbukumbu#246), projected with no hold: those whose labels are classified, none drawn from a private turn. The selection still admits each part per turn under its audience and room, and a hold still keeps it out (`ambient/5`)."
+  @doc "Every noun part recall by meaning may embed (kumbukumbu/retrieval#4), projected with no hold: classified or not, none private and none drawn from a private turn. The selection still admits each part per turn by its room, and a hold still keeps it out (`ambient/5`)."
   defexport(noun_book_embeddable(id), do: NounBook.embeddable(id))
 
   @doc "Delegates to `Library.NounBook.load/1`."

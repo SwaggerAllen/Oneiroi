@@ -828,14 +828,11 @@ defmodule Oneiroi.Brain.Bookmarks.Bookmarks do
     meta = Kumbukumbu.common_recall_metadata(id, target) || %{}
     canonical = Map.get(meta, :target, target)
     [kind, ref] = String.split(canonical, "/", parts: 2)
-    audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
-    room = Kumbukumbu.domain_now(id, turn.session_key)
 
-    # Her own dyad's feedback names any record of hers (kumbukumbu#220);
-    # past the dyad only what that audience may hear.
+    # Her feedback names any record of hers (kumbukumbu#220), in every
+    # turn (kumbukumbu/audience#3); past the dyad a sealed one stays out.
     if (not String.contains?(ref, "@") or Map.has_key?(meta, :pin)) and
-         (Toolkit.read_access_dyad?(turn) or
-            Kumbukumbu.common_recall_permitted?(id, meta, room, audience)) and
+         (Toolkit.read_access_dyad?(turn) or not match?(%{sealed: true}, meta)) and
          Oneiroi.Seshat.exists(id, kind, ref) == :ok,
        do:
          {:ok, canonical, Map.put(Map.take(meta, [:pin, :lineage, :revision]), :requested, name)},

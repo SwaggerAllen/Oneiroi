@@ -47,7 +47,12 @@ defmodule Oneiroi.Janus.Succession do
   alias Oneiroi.Janus.Preparation
   alias Oneiroi.Janus.Rites
   alias Oneiroi.Janus.Screening
+  alias Oneiroi.Janus.Succession.Errors
   alias Oneiroi.Janus.Workspace
+
+  @doc false
+  # The kinds this subsystem builds, gathered by `Oneiroi.Janus.errors/0` (apsu#93).
+  def errors, do: Errors.all()
 
   import Oneiroi.Janus.Events.Stamp, only: [stamped: 3]
 

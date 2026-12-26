@@ -17,7 +17,6 @@ defmodule Oneiroi.Seshat.Household.Search do
   alias Oneiroi.Seshat.Household.Units
   alias Oneiroi.Seshat.Workspace
 
-  alias Oneiroi.Kumbukumbu
   alias Oneiroi.SimaQian
 
   @contract "CONTRACT.md"
@@ -32,22 +31,20 @@ defmodule Oneiroi.Seshat.Household.Search do
     terms = q |> to_string() |> String.downcase() |> String.split(~r/\s+/, trim: true)
 
     case Keyword.get(opts, :space, :house) do
-      :house -> house(actor, q, scope, terms, opts)
+      :house -> house(actor, q, scope, terms)
       space -> Workspace.core_reading(actor, space, &search_in(&1, q, scope, terms))
     end
   end
 
-  defp house(actor, q, scope, terms, opts) do
+  defp house(actor, q, scope, terms) do
     with {:ok, w, id, rows, charter, meaning?} <- prepare(actor, scope, terms) do
-      audience = opts[:audience] || Kumbukumbu.audience("dyad", id)
-      {visible, scores, status} = matches(actor, w, id, rows, audience, if(meaning?, do: q))
+      {visible, scores, status} = matches(actor, w, id, rows, if(meaning?, do: q))
       status = if Enum.any?(rows, &(&1.state == "unresolved")), do: :degraded, else: status
 
       hits =
         visible |> visible_links() |> Enum.filter(&in_scope?(&1, scope)) |> hits(terms, scores)
 
-      hits = Enum.map(hits, &drift(&1, actor, audience))
-      charter = if audience.kind == "dyad", do: charter, else: []
+      hits = Enum.map(hits, &drift(&1, actor))
 
       results =
         (hits ++ charter)
@@ -73,14 +70,13 @@ defmodule Oneiroi.Seshat.Household.Search do
       charter =
         if scope in ["everything", "charter"], do: charter_hits(w, view, terms), else: []
 
-      meaning? =
-        terms != [] and (Enum.any?(rows, &(&1.state == "classified")) or configured?(actor))
+      meaning? = terms != [] and (Units.reachable(rows) != [] or configured?(actor))
 
       {:ok, w, id, rows, charter, meaning?}
     end
   end
 
-  # With no classified sources and no provider key there is no processor
+  # With no current units and no provider key there is no processor
   # work. Check once in the snapshot instead of starting the indexer.
   defp configured?(%Actor{kind: :witness, id: account}), do: Gaia.key_status(account).present
 
@@ -91,15 +87,18 @@ defmodule Oneiroi.Seshat.Household.Search do
     end
   end
 
-  defp matches(actor, w, id, rows, audience, q) do
-    visible = Retrieval.readable(id, rows, audience)
+  # A member searches the whole house (kumbukumbu/audience#3): no label,
+  # classification state or audience hides a unit from her. A unit whose
+  # provenance does not resolve is no hit, and the search says degraded.
+  defp matches(actor, w, id, rows, q) do
+    rows = Enum.reject(rows, &(&1.state == "unresolved"))
 
     if q do
-      {scores, status} = PassageIndex.search(id, actor, w, visible, {:text, q})
+      {scores, status} = PassageIndex.search(id, actor, w, rows, {:text, q})
       if status == :degraded, do: HouseIndexWorker.queue_house(w)
-      {Retrieval.current(actor, id, visible, audience), scores, status}
+      {Retrieval.current(actor, rows), scores, status}
     else
-      {visible, %{}, :degraded}
+      {rows, %{}, :degraded}
     end
   end
 
@@ -150,11 +149,9 @@ defmodule Oneiroi.Seshat.Household.Search do
     end
   end
 
-  # Only the source owner in her private context may inspect its present state.
-  defp drift(%{kind: "shared", source: source} = hit, %Actor{kind: :resident, id: id}, %{
-         kind: "dyad",
-         id: id
-       }) do
+  # Only the source's owner inspects its present state: her own record,
+  # read whole in every turn (kumbukumbu/audience#3).
+  defp drift(%{kind: "shared", source: source} = hit, %Actor{kind: :resident, id: id}) do
     with {:ok, %{slug: slug}} <- AgathosDaimon.fetch(id),
          [^slug, rest] <- String.split(source, ":", parts: 2),
          [file, pin] <- String.split(rest, "@", parts: 2) do
@@ -174,7 +171,7 @@ defmodule Oneiroi.Seshat.Household.Search do
     end
   end
 
-  defp drift(hit, _, _), do: hit
+  defp drift(hit, _), do: hit
 
   defp visible_links(rows) do
     paths = MapSet.new(rows, & &1.path)

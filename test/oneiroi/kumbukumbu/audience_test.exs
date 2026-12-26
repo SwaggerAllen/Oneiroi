@@ -8,7 +8,6 @@ defmodule Oneiroi.Kumbukumbu.AudienceTest do
   use ExUnit.Case, async: true
 
   alias Oneiroi.Kumbukumbu.Audience
-  alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
 
   @andrew "account:00000000-0000-0000-0000-00000000000a"
   @lily "resident:00000000-0000-0000-0000-00000000000b"
@@ -204,7 +203,7 @@ defmodule Oneiroi.Kumbukumbu.AudienceTest do
 
     deliver = fn audience, policies ->
       decision = Audience.decide(rows, audience, policies, :hard)
-      CommonRecall.authorized(sources, nil, decision)
+      Enum.filter(sources, &(&1.citation in decision.allowed))
     end
 
     assert [%{excerpt: "words for journal"}] = original = deliver.(@house, snapshot)
@@ -215,8 +214,24 @@ defmodule Oneiroi.Kumbukumbu.AudienceTest do
 
     revoked = %{policy | deny: policy.allow}
     assert [] == deliver.(@house, %{snapshot | policies: [revoked]})
-    assert [] == deliver.(@house, @v1)
     assert original == deliver.(@house, snapshot)
+  end
+
+  test "an unclassified house unit recalled or read goes back into its own house and no further" do
+    snapshot = Map.put(@v1, :house, "h1")
+
+    inputs =
+      for id <- ~w(section/index/house/u read/house/u) do
+        %{id: id, ref: "house/u", labels: :unclassified, source_house: "h1"}
+      end
+
+    ids = Enum.map(inputs, & &1.id)
+    assert %{allowed: ^ids, withheld: []} = Audience.decide(inputs, @house, snapshot, :hard)
+    other = Audience.audience("household", "h2")
+
+    for audience <- [@public, @jack, other] do
+      assert %{allowed: []} = Audience.decide(inputs, audience, snapshot, :hard)
+    end
   end
 
   test "positive 38 a pinned private use grants no delivery rights" do

@@ -19,6 +19,12 @@ defmodule Oneiroi.SubsystemTest do
     def entries, do: [:b]
   end
 
+  defmodule Switched do
+    use Oneiroi.Subsystem, system: :sunna, slug: :switched_test, dynamic: [:entries]
+
+    def entries, do: [:c]
+  end
+
   test "a facade's slug is its system and subsystem, and splits back" do
     assert Facade.slug() == :"sunna/facade_test"
     assert Facade.__oneiroi_subsystem__() == {:sunna, :facade_test}
@@ -85,6 +91,34 @@ defmodule Oneiroi.SubsystemTest do
     assert Oneiroi.Kumbukumbu.errors() ==
              Errors.all() ++
                Registry.gathered(Oneiroi.Kumbukumbu, :errors)
+  end
+
+  test "a registry a facade names dynamic is refused by gathered/2 and never kept" do
+    assert Switched.__oneiroi_dynamic__() == [:entries]
+    assert Facade.__oneiroi_dynamic__() == []
+    assert Registry.gather!(Oneiroi.Sunna, [Facade, Other], :errors) == []
+
+    assert_raise ArgumentError, ~r/entries registry reads a setting in .*Switched/, fn ->
+      Registry.gather!(Oneiroi.Sunna, [Facade, Switched], :entries)
+    end
+
+    # The edges' rebuild and refold children follow a setting (kumbukumbu#129).
+    assert_raise ArgumentError, ~r/children registry reads a setting in .*Edges/, fn ->
+      Registry.gathered(Oneiroi.Kumbukumbu, :children)
+    end
+
+    assert :persistent_term.get({Registry, {Oneiroi.Kumbukumbu, :children}}, :unset) == :unset
+    assert Oneiroi.Kumbukumbu.Edges.Projectors.Edges in Oneiroi.Kumbukumbu.children()
+  end
+
+  test "a facade's dynamic: takes registry names alone" do
+    assert_raise ArgumentError, ~r/dynamic: takes a list of registry names/, fn ->
+      Code.compile_string("""
+      defmodule Oneiroi.SubsystemTest.BadDynamic do
+        use Oneiroi.Subsystem, system: :sunna, slug: :bad_dynamic_test, dynamic: :children
+      end
+      """)
+    end
   end
 
   test "the systems' subsystem facades are found under their namespace" do

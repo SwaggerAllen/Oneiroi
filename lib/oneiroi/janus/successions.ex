@@ -28,7 +28,12 @@ defmodule Oneiroi.Janus.Successions do
     ],
     exports: []
 
+  alias Oneiroi.Janus.Successions.Errors
   alias Oneiroi.Janus.Successions.Life
+
+  @doc false
+  # The kinds this subsystem builds, gathered by `Oneiroi.Janus.errors/0` (apsu#93).
+  def errors, do: Errors.all()
 
   @doc "The step this subsystem declares (janus#75), for the steps registry (apsu#93)."
   @spec own_steps() :: [{atom(), module()}]

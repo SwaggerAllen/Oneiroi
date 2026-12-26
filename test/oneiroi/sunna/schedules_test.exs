@@ -269,6 +269,9 @@ defmodule Oneiroi.Sunna.SchedulesTest do
     # The tick's wait runs out with her runner still at it.
     assert :ok = Sunna.tick(ctx.id)
     refute Enum.any?(Kumbukumbu.letters(ctx.id), &(&1.in_reply_to == first))
+    # Her turn still runs, and is found among this test's own: the check
+    # at the end is not empty for want of finding it.
+    assert own_turns() != []
 
     assert {:ok, %{turn_ref: ref}} = Oneiroi.Brain.runner_next(ctx.id, "runner", 5)
     assert {:ok, _context} = Oneiroi.Brain.runner_start(ctx.id, ref, "runner")
@@ -289,8 +292,8 @@ defmodule Oneiroi.Sunna.SchedulesTest do
     assert [%{from_name: "Oneiroi chat", to_name: "Claude Code · Oneiroi", text: text}] = replies
     assert text == "Looked: the log is clean."
 
-    assert [] ==
-             eventually(fn -> Task.Supervisor.children(:brain_turns) end, &(&1 == []))
+    # Only this test's turns: another file's may still run beside it.
+    assert [] == eventually(&own_turns/0, &(&1 == []))
   end
 
   # Work's ask on #106 (letter #1320): a refused send comes back to her

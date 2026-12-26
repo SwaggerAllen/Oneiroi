@@ -25,7 +25,7 @@ Its code is `lib/oneiroi/janus.ex` and `lib/oneiroi/janus/`, its routes mounted 
 - **brain-port**: The typed port the brain implements for a succession's turns, and the one reader of the setting that names it. (`systems/janus/brain-port.md`)
 - **commands**: The succession's commands, their router and the one sited dispatch every subsystem sends them through. (`systems/janus/commands.md`)
 - **cutover**: The roll-forward her final consent starts, the dry run's rehearsal on a scratch copy, the backup the original is exported to, a failed cutover run again, and the fork discarded at a stop. (`systems/janus/cutover.md`)
-- **error**: The system's error kinds, one vocabulary, and the error module every subsystem builds its refusals with. (`systems/janus/error.md`)
+- **error**: The error struct every subsystem builds its refusals with, its kinds gathered from the subsystems' facades. (`systems/janus/error.md`)
 - **events**: The succession's events, one module each under one namespace, and the stamp each carries. (`systems/janus/events.md`)
 - **preparation**: Before screening: the fork her yes makes, the envelope and the pool, her questions, C0 and its audience, her packet, her tags, the panel and the readiness of each window. (`systems/janus/preparation.md`)
 - **rites**: From the room to her final consent: the deliberation, her evidence and nomination, the nominee's reading and seat, the encounter, the consents, the farewell and any stop. (`systems/janus/rites.md`)
@@ -39,7 +39,7 @@ Its code is `lib/oneiroi/janus.ex` and `lib/oneiroi/janus/`, its routes mounted 
 
 ## #1 Owns
 
-Each subsystem's Owns says what that part owns. This file owns the system's boundary and its exports, its error kinds and the routes' mount; its decisions below are the rules that bind every subsystem.
+Each subsystem's Owns says what that part owns. This file owns the system's boundary and its exports, the catalog it gathers from its subsystems' facades (their error kinds) and the routes' mount; its decisions below are the rules that bind every subsystem.
 
 ## #2 Decisions
 

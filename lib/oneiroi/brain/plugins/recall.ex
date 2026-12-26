@@ -583,14 +583,15 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   end
 
   @doc """
-  The records whose words recall by meaning may embed (kumbukumbu#246),
-  for the record-chunk worker, off the turn: every journal row, scene,
-  position and open letter the selection could admit to some audience,
-  today's journal included, and every noun part the noun book projects
-  with no hold, each with the words the selection scores, so its chunks'
-  digest is the candidate's. Nothing sealed, private or unclassified, and
-  nothing from a private session. Each turn still admits every record
-  under its own audience, room and holds before a chunk can count.
+  The records whose words recall by meaning may embed
+  (kumbukumbu/retrieval#4), for the record-chunk worker, off the turn:
+  every journal row, scene, position and open letter the selection could
+  admit, today's journal included, and every noun part the noun book
+  projects with no hold, each with the words the selection scores, so its
+  chunks' digest is the candidate's. Classified or not, since the
+  embedding provider is no audience (kumbukumbu/audience#5); nothing
+  sealed or private, and nothing from a private session. Each turn still
+  admits every record by its room and holds before a chunk can count.
   """
   def embeddable(id) do
     locked = Kumbukumbu.memory_locked_sessions(id)

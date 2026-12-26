@@ -21,6 +21,16 @@ defmodule Oneiroi.Subsystem do
   is its own system's registries (`Oneiroi.Subsystem.Registry.registry/2`): the
   things every subsystem contributes and one module consumes, read at
   run time so the consumer depends on no subsystem.
+
+  A facade whose entries under a registry read a setting at run time (a
+  child started only while an operator has switched it on) names that
+  registry in `dynamic:` (apsu#96):
+
+      use Oneiroi.Subsystem, system: :kumbukumbu, slug: :edges, dynamic: [:children]
+
+  so `Oneiroi.Subsystem.Registry.gathered/2`, which keeps its answer,
+  refuses that registry rather than keep an answer the setting would
+  outdate.
   """
 
   @doc "The `system/subsystem` slug a facade's spans carry."
@@ -51,7 +61,11 @@ defmodule Oneiroi.Subsystem do
   defmacro __using__(opts) do
     system = Keyword.fetch!(opts, :system)
     subsystem = Keyword.fetch!(opts, :slug)
+    dynamic = Keyword.get(opts, :dynamic, [])
     slug = slug(system, subsystem)
+
+    unless is_list(dynamic) and Enum.all?(dynamic, &is_atom/1),
+      do: raise(ArgumentError, "dynamic: takes a list of registry names, got #{inspect(dynamic)}")
 
     quote do
       @oneiroi_slug unquote(slug)
@@ -66,6 +80,11 @@ defmodule Oneiroi.Subsystem do
 
       @doc false
       def __oneiroi_subsystem__, do: {unquote(system), unquote(subsystem)}
+
+      @doc false
+      # The registries this facade's entries read a setting for (apsu#96):
+      # never kept by `Oneiroi.Subsystem.Registry.gathered/2`.
+      def __oneiroi_dynamic__, do: unquote(dynamic)
     end
   end
 end

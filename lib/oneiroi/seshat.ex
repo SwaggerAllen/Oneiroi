@@ -100,8 +100,10 @@ defmodule Oneiroi.Seshat do
   @impl Oneiroi.Component
   def oban_queues, do: :oban_queues |> registered() |> merge_queues()
 
+  # Read on every error built (`Oneiroi.Error.build!/6`): gathered once
+  # by the registry itself (apsu#93).
   @impl Oneiroi.Component
-  defdelegate errors, to: Oneiroi.Seshat.Errors, as: :all
+  def errors, do: Registry.gathered(__MODULE__, :errors)
 
   @impl Oneiroi.Component
   def processes, do: registered(:processes)
@@ -630,8 +632,8 @@ defmodule Oneiroi.Seshat do
           String.t() | nil,
           pos_integer() | nil
         ) :: {:ok, map()} | {:error, term()}
-  defexport(household_changes(actor, set_id, cursor, filter, budget, audience \\ nil),
-    do: Household.changes(actor, set_id, cursor, filter, budget, audience)
+  defexport(household_changes(actor, set_id, cursor, filter, budget),
+    do: Household.changes(actor, set_id, cursor, filter, budget)
   )
 
   @doc "Her kept item posted in her live turn as its one write to its target (seshat#158); `write` makes the write with the kept words."
@@ -1886,8 +1888,8 @@ defmodule Oneiroi.Seshat do
     do: Library.piece_reviews_published(resident_id, path, url, actor)
   )
 
-  @doc "Eligible house units also require the common turn vector."
-  defexport(house_memory?(id, audience), do: Household.retrieval_available?(id, audience))
+  @doc "Whether her house has a current unit for her recall, classified or not."
+  defexport(house_memory?(id), do: Household.retrieval_available?(id))
   @doc "House targets for a receiving audience, and whether their vectors are all there."
   defexport(house_candidates(id, slug, audience, vector),
     test: true,
@@ -1910,14 +1912,8 @@ defmodule Oneiroi.Seshat do
   @doc "The turn's house load, read again only if the house has moved since."
   defexport(house_recheck(house), do: Household.retrieval_recheck(house))
 
-  @doc "The live house decision id for a withheld rendering."
-  defexport(house_decision(id, audience), do: Household.retrieval_decision(id, audience))
   @doc "Canonical units under the member's current access."
   defexport(house_units(actor), do: Household.units_load(actor))
-  @doc "Recheck house inputs for a receiving context."
-  defexport(house_readable(id, rows, audience),
-    do: Household.retrieval_readable(id, rows, audience)
-  )
 
   @doc "An attributed act against the exact current unit."
   defexport(house_classify(actor, citation, domains, action, reason),
@@ -1991,7 +1987,7 @@ defmodule Oneiroi.Seshat do
   @doc "The history as `load/1` reads it, from the head `files` names (`{:ok, %{path => blob sha}}`): its parse held under her and the blob's sha (apsu#79), so an unchanged book is neither read nor parsed again. Inside `once/1` the book this process holds at that sha is used first, and a miss reads through the cache and is held. A head without the file, or one not read, is `load/1`'s."
   defexport(noun_book_at(id, arg2), do: Library.noun_book_load_at(id, arg2))
 
-  @doc "Every noun part recall by meaning may embed (kumbukumbu#246), projected with no hold: those whose labels are classified, none drawn from a private turn. The selection still admits each part per turn under its audience and room, and a hold still keeps it out (`ambient/5`)."
+  @doc "Every noun part recall by meaning may embed (kumbukumbu/retrieval#4), projected with no hold: classified or not, none private and none drawn from a private turn. The selection still admits each part per turn by its room, and a hold still keeps it out (`ambient/5`)."
   defexport(noun_book_embeddable(id), do: Library.noun_book_embeddable(id))
 
   @doc "Delegates to `Library.noun_book_load/1`."
