@@ -230,15 +230,18 @@ defmodule Oneiroi.Brain.WholeRecordTest do
     refute Enum.any?(facts(c, build(c, cite(c, [today | expected(c)]))), &(&1.target == today))
   end
 
-  test "negative 33 a direct row open also checks current audience", c do
+  test "negative 33 a direct row open is whole past her dyad too", c do
     args = %{"path" => "#{c.slug}:journal/#{@day}/2"}
-    # A receiving context past her dyad: an unclassified row needs an
-    # authorized receiving context for a deliberate read (janus#152); her
-    # own dyad's deliberate reads stay whole.
+    # A receiving context past her dyad: her deliberate read of her own
+    # unclassified row is whole in every turn (kumbukumbu/audience#3), and
+    # joins the turn's ledger unclassified, so it leaves nowhere.
     house = %{c | turn: Map.put(c.turn, :audience, Kumbukumbu.audience("household", "shared"))}
-    assert {text, []} = run(house, "library_read", args)
-    assert text =~ "Not done"
-    refute text =~ "hidden-row"
+
+    assert {text, [%{stage: "read", evidence: %{labels: labels}}]} =
+             run(house, "library_read", args)
+
+    assert text =~ "hidden-row"
+    assert labels == [%{"kind" => "unclassified"}]
   end
 
   test "positive 4 opening a scene does not read the covered turn", c do
@@ -534,10 +537,12 @@ defmodule Oneiroi.Brain.WholeRecordTest do
       RecordChunks.refresh(c.id, Recall.embeddable(c.id), c.actor)
 
     index = Recall.assemble(c.turn, c.slug, "garden", opening, [])
-    assert Enum.sort(targets(index)) == Enum.sort(expected(c))
+    # The unclassified row is embedded and found by meaning like any
+    # record (kumbukumbu/audience#5); the sealed letter is not.
+    assert Enum.sort(targets(index)) == Enum.sort(["journal/#{@day}/2" | expected(c)])
     assert index.semantic
     assert index.tokens <= CommonRecall.limits().ranked.tokens
-    refute index.text =~ "hidden"
+    refute index.text =~ "hidden-letter"
     # Without the record chunks only the bookmark, the turn and the
     # document have vectors.
     assert Enum.sort(targets(without)) ==
@@ -557,8 +562,13 @@ defmodule Oneiroi.Brain.WholeRecordTest do
   test "negative 33 mixed journal rows retain independent labels", c do
     index = build(c, cite(c, ["journal/#{@day}/2" | expected(c)]))
     assert index.text =~ "garden water"
-    refute index.text =~ "hidden-row"
-    refute Jason.encode!(facts(c, index)) =~ "journal/#{@day}/2"
+    # Unclassified, the cited row is recalled too, with its own label.
+    assert index.text =~ "hidden-row"
+
+    assert %{labels: [%{"kind" => "unclassified"}]} =
+             Enum.find(index.common, &(&1.target == "journal/#{@day}/2"))
+
+    assert %{labels: @common} = Enum.find(index.common, &(&1.target == @row))
   end
 
   test "negative 36 semantic candidates require admitted numbers, unchanged words and the same model",
@@ -614,7 +624,7 @@ defmodule Oneiroi.Brain.WholeRecordTest do
     end)
 
     assert [%{returned: 1}] = Kumbukumbu.retrieval(scope, opts)
-    refute "journal/#{@day}/2" in targets(build(c, cite(c, ["journal/#{@day}/2"])))
+    assert "journal/#{@day}/2" in targets(build(c, cite(c, ["journal/#{@day}/2"])))
   end
 
   test "negative 37 denied metadata stays out of serialized evidence and counts", c do
@@ -653,11 +663,11 @@ defmodule Oneiroi.Brain.WholeRecordTest do
     all = MapSet.new(expected(c))
     assert MapSet.new(targets(build(c))) == all
     refute MapSet.new([@row]) == all
+    # Her recall takes no audience decision (kumbukumbu/audience#3): a
+    # turn whose answer goes to an ungranted publication recalls the same.
     denied = Map.put(c.turn, :audience, Kumbukumbu.audience("publication", "ungranted"))
     index = build(%{c | turn: denied})
-    assert index.common == []
-    assert index.near_misses == []
-    assert index.scored == []
+    assert MapSet.new(targets(index)) == all
 
     for target <- all do
       assert {:ok, _} = Seshat.follow(c.actor, "#{c.slug}:#{target}", [])
@@ -672,8 +682,8 @@ defmodule Oneiroi.Brain.WholeRecordTest do
             _ -> {"library_read", %{path: "#{c.slug}:#{target}"}}
           end
 
-        assert {refusal, []} = run(%{c | turn: denied}, tool, args)
-        refute refusal =~ "garden"
+        assert {whole, [_]} = run(%{c | turn: denied}, tool, args)
+        assert whole =~ "garden"
         {words, facts} = run(c, tool, args)
         assert words =~ "garden"
         assert [%{stage: "read", target: ^target} = read] = facts
@@ -1105,7 +1115,8 @@ defmodule Oneiroi.Brain.WholeRecordTest do
         assert {_, [%{stage: "read", target: ^name} = read]} =
                  run(c, "library_read", %{path: path})
 
-        assert {"Not done" <> _, []} = run(denied, "library_read", %{path: path})
+        # Her deliberate read is whole whatever the turn's audience.
+        assert {_, [%{stage: "read", target: ^name}]} = run(denied, "library_read", %{path: path})
         read
       end
 

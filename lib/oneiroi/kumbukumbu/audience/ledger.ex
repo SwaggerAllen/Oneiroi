@@ -266,12 +266,14 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
 
   defp current_key(target), do: target |> String.split("#", parts: 2) |> hd()
 
-  # Only a deliberate read of this exact, still-readable revision can
-  # return to its source. Keep its unclassified label for every other use.
-  defp refreshed(%{id: "read/house/" <> _, labels: :unclassified} = input, %{
-         state: "unclassified",
+  # A house unit read or recalled at this exact, still-readable revision
+  # can return to its own house (kumbukumbu/retrieval#2); it keeps its
+  # unclassified label for every other audience.
+  defp refreshed(%{labels: :unclassified} = input, %{
+         state: state,
          source_house: house
-       }),
+       })
+       when state in ["unclassified", "conflicting"],
        do: [Map.put(input, :source_house, house)]
 
   defp refreshed(input, meta) do

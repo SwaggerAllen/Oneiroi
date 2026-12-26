@@ -23,8 +23,6 @@ defmodule Oneiroi.Seshat.Household.Reading do
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Changes
   alias Oneiroi.Seshat.Household.Edits
-  alias Oneiroi.Seshat.Household.Retrieval
-  alias Oneiroi.Seshat.Household.Units
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Turns
   alias Oneiroi.Seshat.Workspace
@@ -53,7 +51,6 @@ defmodule Oneiroi.Seshat.Household.Reading do
          {:ok, current, head} <- source(now),
          {:ok, src, commit} <- pinned(current, Keyword.get(opts, :at), head),
          {:ok, doc} <- read_in(w, src, name),
-         {:ok, doc} <- authorize(actor, w, now, doc, opts),
          doc = with_reacts(doc, src, commit),
          {:ok, doc} <- after_point(current, doc, Keyword.get(opts, :since)) do
       # Reading a thread in a house wake is answering it (seshat#90).
@@ -70,49 +67,6 @@ defmodule Oneiroi.Seshat.Household.Reading do
        |> Map.put(:since, since(current, doc, commit, head))}
     end
   end
-
-  defp authorize(_, %{kind: :succession}, _, doc, _), do: {:ok, doc}
-
-  defp authorize(_, _, _, %{path: p} = doc, _) when p in [@contract, @sheet, @cutover],
-    do: {:ok, doc}
-
-  defp authorize(actor, w, view, doc, opts) do
-    if Units.governed?(view) or opts[:audience] != nil do
-      id = Retrieval.payer(actor, w)
-      audience = opts[:audience] || Kumbukumbu.audience("dyad", id || actor.id)
-      check_read(id, Units.enumerate(w, view), doc, audience)
-    else
-      {:ok, doc}
-    end
-  end
-
-  defp check_read(id, rows, doc, audience) do
-    paths = [doc.path, get_in(doc, [:doc, :path])]
-    relevant = Enum.filter(rows, &(&1.path in paths))
-    visible = Retrieval.readable(id, rows, audience)
-    allowed = MapSet.new(visible, & &1.unit)
-
-    if Enum.all?(relevant, &MapSet.member?(allowed, &1.unit)) and
-         (relevant != [] or audience.kind == "dyad") do
-      {:ok, visible_links(doc, visible)}
-    else
-      decision = Units.decide(id, relevant, audience)
-
-      {:error,
-       %{
-         Error.new(:seshat_household_invalid, :seshat_house_read_policy)
-         | meaning: "withheld_by_policy (decision #{decision.id})",
-           remedy: "The current house policy withholds this read."
-       }}
-    end
-  end
-
-  defp visible_links(%{discussed: links} = doc, rows) do
-    paths = MapSet.new(rows, & &1.path)
-    %{doc | discussed: Enum.filter(links, &MapSet.member?(paths, &1.path))}
-  end
-
-  defp visible_links(doc, _), do: doc
 
   # A whole thread or document returned on one page, the house as it
   # stands, reaches her coverage while a change set of hers is open
@@ -626,22 +580,16 @@ defmodule Oneiroi.Seshat.Household.Reading do
         else: Workspace.core_participate(actor)
 
     with {:ok, %Space{repo: ^repo} = w} <- entry,
-         {:ok, view} <- Workspace.core_read_view(w) do
-      path == @contract or not Units.governed?(view) or visible_path?(actor, w, view, path)
+         {:ok, _view} <- Workspace.core_read_view(w) do
+      # A member reads the whole house (kumbukumbu/audience#3): no
+      # label or classification state hides a path from her.
+      true
     else
       _ -> false
     end
   end
 
   def readable?(%Actor{} = actor, repo, _path), do: match?({:ok, _}, workspace_of(actor, repo))
-
-  defp visible_path?(actor, w, view, path) do
-    id = Retrieval.payer(actor, w)
-    rows = Units.enumerate(w, view)
-    relevant = Enum.filter(rows, &(&1.path == path or String.starts_with?(path, &1.path <> "/")))
-    visible = Retrieval.readable(id, relevant, Kumbukumbu.audience("dyad", id || actor.id))
-    length(visible) == length(relevant)
-  end
 
   defp workspace_of(actor, repo) do
     Enum.find_value(Gaia.workspaces_of(actor), :none, fn
