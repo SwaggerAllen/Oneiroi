@@ -889,6 +889,54 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore.Queries do
     do: Repo.all(from(s in subquery(set), where: s.number in ^numbers, select: s.number))
 
   @doc """
+  The numbers of the `set` query's bookmarks one hop from `seeds` by a
+  learned or a cited connection, either way, read in one statement: every
+  bookmark a one-hop pull out of the seeds could reach (kumbukumbu#154).
+  """
+  def neighbours_in(_set, []), do: []
+
+  def neighbours_in(set, seeds) do
+    tables = EdgeTables.read()
+    learned = {tables.edge, Edge}
+    cited = {tables.citation, CitationEdge}
+
+    from(s in subquery(set),
+      where:
+        s.number in subquery(
+          from(e in learned,
+            where: ^tenant(),
+            where: e.from_number in ^seeds,
+            select: e.to_number
+          )
+        ) or
+          s.number in subquery(
+            from(e in learned,
+              where: ^tenant(),
+              where: e.to_number in ^seeds,
+              select: e.from_number
+            )
+          ) or
+          s.number in subquery(
+            from(c in cited,
+              where: ^tenant(),
+              where: c.from_number in ^seeds,
+              select: c.to_number
+            )
+          ) or
+          s.number in subquery(
+            from(c in cited,
+              where: ^tenant(),
+              where: c.to_number in ^seeds,
+              select: c.from_number
+            )
+          ),
+      order_by: s.number,
+      select: s.number
+    )
+    |> Repo.all()
+  end
+
+  @doc """
   A sample of `n` of the `set` query's rows, drawn in the database by
   `seed` (kumbukumbu#54): the same seed draws the same sample, so a
   test can hold it, and no list of her bookmarks is read to shuffle.

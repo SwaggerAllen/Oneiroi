@@ -551,7 +551,12 @@ defmodule Oneiroi.Brain.Plugins.Recall do
       today: today,
       locked: locked,
       carried: carried,
-      admission: Kumbukumbu.common_recall_admission(id, room, carried),
+      admission:
+        Map.put(
+          Kumbukumbu.common_recall_admission(id, room, carried),
+          :locked,
+          MapSet.to_list(locked)
+        ),
       # The exploration's draw is made in the query by this seed
       # (kumbukumbu/retrieval#5); a turn may name its own, so a test
       # holds the draw.

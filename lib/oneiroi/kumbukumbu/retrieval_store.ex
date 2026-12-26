@@ -51,6 +51,7 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore do
 
   defexport(recall_count(query), do: Queries.count(query))
   defexport(recall_numbers_in(set, numbers), do: Queries.numbers_in(set, numbers))
+  defexport(recall_neighbours_in(set, seeds), do: Queries.neighbours_in(set, seeds))
   defexport(recall_sample(set, seed, n), do: Queries.sample(set, seed, n))
 
   defexport(admitted(arg1, arg2, arg3, arg4, arg5),

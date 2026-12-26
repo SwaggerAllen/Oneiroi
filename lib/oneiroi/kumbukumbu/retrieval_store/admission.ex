@@ -40,9 +40,12 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore.Admission do
   @typedoc """
   What a turn's admission reads: the room (nil for the common room alone),
   the citations it carries, and for a housemate's letter her dyad's
-  persons and declared domains, each `%{"person", "domain"}`.
+  persons and declared domains, each `%{"person", "domain"}`; a turn's
+  recall adds the sessions locked from her, whose bookmarks none of its
+  reads may name.
   """
   @type t :: %{
+          optional(:locked) => [String.t()],
           room: %{person: String.t(), domain: String.t()} | nil,
           carried: [String.t()],
           persons: [String.t()],

@@ -845,10 +845,9 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   `{room, faces}`); the edge pull runs from the seeds to the admitted
   bookmarks one hop from them, the only ones it can reach.
   """
-  def recall_index(resident_id, session_key, vector, admission, matches) do
-    locked = MapSet.to_list(locked_sessions(resident_id))
-    base = MemoryStore.bookmarks_recall(resident_id, locked)
-    current = Domains.rooms_current(resident_id, session_key)
+  def recall_index(resident_id, _session_key, vector, admission, matches) do
+    base = MemoryStore.bookmarks_recall(resident_id, admission.locked)
+    current = admission.room
     ranked_set = RetrievalStore.recall_bookmarks_in_room(base, admission, current)
     doors_set = RetrievalStore.recall_bookmark_doors(base, admission, current)
     model = Config.fetch!(:kumbukumbu, :embedding_model)
@@ -889,35 +888,23 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
 
     nearest_numbers = Enum.map(near, & &1.number)
     seeds = Enum.take(nearest_numbers, Config.fetch!(:kumbukumbu, :index_seeds))
-    slug = Traversal.slug(resident_id)
 
-    # The edge pull reaches only what is one hop from a seed, so the
-    # admitted bookmarks among the seeds' neighbours are every
+    # The edge pull reaches only what is one hop from a seed, so the seeds
+    # and the admitted bookmarks among their neighbours are every
     # destination it could gather (kumbukumbu#154).
     destinations =
-      if seeds == [] do
-        []
-      else
-        neighbours =
-          for c <-
-                Traversal.graph_reach_snapshot(
-                  resident_id,
-                  slug,
-                  Enum.map(seeds, &Ref.target("bookmark", &1))
-                ),
-              end_ <- [c.from, c.to],
-              "bookmark/" <> n <- [end_],
-              uniq: true,
-              do: String.to_integer(n)
+      if seeds == [],
+        do: [],
+        else:
+          Scope.resident(resident_id, fn ->
+            Enum.sort(Enum.uniq(seeds ++ RetrievalStore.recall_neighbours_in(ranked_set, seeds)))
+          end)
 
-        Scope.resident(resident_id, fn ->
-          RetrievalStore.recall_numbers_in(ranked_set, neighbours)
-        end)
-        |> Enum.sort()
-      end
-
+    # The doors' rows with their domains, which name them; the rest for
+    # their lines alone.
     books =
-      numbered(resident_id, Enum.uniq(nearest_numbers ++ admitted_faces ++ approached))
+      (rows(resident_id, Enum.uniq(nearest_numbers ++ admitted_faces) -- approached) ++
+         numbered(resident_id, approached))
       |> Map.new(&{&1.number, &1})
 
     by_number = Map.take(books, nearest_numbers ++ admitted_faces)
@@ -955,6 +942,15 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   defp recall_faces({room, matches}, room), do: matches
   defp recall_faces(_, _), do: []
 
+  defp rows(_resident_id, []), do: []
+
+  defp rows(resident_id, numbers),
+    do:
+      tree_tags(
+        resident_id,
+        Scope.resident(resident_id, fn -> MemoryStore.bookmarks_numbered(numbers) end)
+      )
+
   @doc """
   Her bookmarks among `numbers`, each with its tags and its domain
   (`with_domains/1`'s rows, kumbukumbu#198), read for those alone.
@@ -962,14 +958,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   def numbered(_resident_id, []), do: []
 
   def numbered(resident_id, numbers),
-    do:
-      Domains.rooms_attach(
-        resident_id,
-        tree_tags(
-          resident_id,
-          Scope.resident(resident_id, fn -> MemoryStore.bookmarks_numbered(numbers) end)
-        )
-      )
+    do: Domains.rooms_attach(resident_id, rows(resident_id, numbers))
 
   defp admitted_faces({:standalone, audience, mode}, id, room, vector, books),
     do: face_matches(id, room, vector, audience, mode, Map.keys(books))
