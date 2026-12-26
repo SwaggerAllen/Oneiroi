@@ -78,7 +78,7 @@ defmodule Oneiroi.Seshat.Turns.HouseholdRounds do
   @turn_worker :"Elixir.Oneiroi.Seshat.Sheet.TurnWorker"
   @actor Actor.new(:job, "household_rounds")
 
-  defdelegate post_line(), to: Workspace, as: :core_post_line
+  defdelegate post_line(), to: Workspace
 
   @doc "Whether the space talks in round-robin threads: a house by its charter, a succession's always (seshat#121)."
   def on?(household_id) do
@@ -423,7 +423,7 @@ defmodule Oneiroi.Seshat.Turns.HouseholdRounds do
 
     for kind <- kinds,
         %{kind: "witness", id: account_id} <- Gaia.household_members(household_id),
-        Workspace.core_deliver?(household_id, account_id),
+        Workspace.deliver?(household_id, account_id),
         Map.get(Gaia.household_pushes(household_id, account_id), kind, true),
         do: Gaia.notify(account_id)
   end
@@ -566,8 +566,8 @@ defmodule Oneiroi.Seshat.Turns.HouseholdRounds do
   # words, the thread's title, its post and its newest reply, never the
   # note's; none when the thread cannot be read.
   defp round_recall(household_id, turn) do
-    with {:ok, view} <- Workspace.core_read_view(household_id),
-         {:ok, t} <- Workspace.files_load_thread(view, turn.thread) do
+    with {:ok, view} <- Workspace.read_view(household_id),
+         {:ok, t} <- Workspace.load_thread(view, turn.thread) do
       newest = t.replies |> List.last() |> then(&(&1 && &1.body))
 
       [t.trunk.meta["title"], t.trunk.body, newest]

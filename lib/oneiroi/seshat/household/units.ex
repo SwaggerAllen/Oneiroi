@@ -14,16 +14,16 @@ defmodule Oneiroi.Seshat.Household.Units do
 
   @acts "CLASSIFICATIONS.json"
   def load(actor) do
-    Workspace.core_reading(actor, fn w ->
-      with {:ok, view} <- Workspace.core_read_view(w), do: {:ok, w, enumerate(w, view)}
+    Workspace.reading(actor, fn w ->
+      with {:ok, view} <- Workspace.read_view(w), do: {:ok, w, enumerate(w, view)}
     end)
   end
 
   @doc "`load/1` with the house's head commit it was read at (seshat/household#4)."
   def load_head(actor) do
-    Workspace.core_reading(actor, fn w ->
-      with {:ok, view} <- Workspace.core_read_view(w),
-           {:ok, head} <- Workspace.files_head(view),
+    Workspace.reading(actor, fn w ->
+      with {:ok, view} <- Workspace.read_view(w),
+           {:ok, head} <- Workspace.head(view),
            do: {:ok, w, enumerate(w, view), head}
     end)
   end
@@ -34,26 +34,26 @@ defmodule Oneiroi.Seshat.Household.Units do
   member can no longer read the house.
   """
   def head(actor) do
-    Workspace.core_reading(actor, fn w ->
-      with {:ok, view} <- Workspace.core_read_view(w), do: Workspace.files_head(view)
+    Workspace.reading(actor, fn w ->
+      with {:ok, view} <- Workspace.read_view(w), do: Workspace.head(view)
     end)
   end
 
   def enumerate(w, view) do
-    revisions = Workspace.files_revisions(view)
+    revisions = Workspace.revisions(view)
     # The house's acts grouped by unit once per load, in their order.
     history = view |> acts() |> Enum.filter(&(&1["house"] == w.id)) |> Enum.group_by(& &1["unit"])
 
     threads =
-      Enum.map(Workspace.files_house_thread_ids(view), fn id ->
+      Enum.map(Workspace.house_thread_ids(view), fn id ->
         path = "threads/" <> id
-        {:ok, t} = Workspace.files_load_thread(view, path)
+        {:ok, t} = Workspace.load_thread(view, path)
         {path, t}
       end)
 
     docs =
-      for d <- Workspace.files_documents(view) do
-        {meta, words} = Words.front_matter(Workspace.files_file(view, d.path))
+      for d <- Workspace.documents(view) do
+        {meta, words} = Words.front_matter(Workspace.file(view, d.path))
         links = for {path, t} <- threads, t.trunk.meta["doc"] == d.path, do: path
 
         build(
@@ -116,10 +116,10 @@ defmodule Oneiroi.Seshat.Household.Units do
   end
 
   def governed?(%{model: %{governed: value}}) when is_boolean(value), do: value
-  def governed?(view), do: Workspace.files_present(view, [@acts]) != []
+  def governed?(view), do: Workspace.present_paths(view, [@acts]) != []
 
   defp acts(view) do
-    case Workspace.files_file(view, @acts) do
+    case Workspace.file(view, @acts) do
       nil -> []
       text -> Jason.decode!(text)
     end
@@ -250,8 +250,8 @@ defmodule Oneiroi.Seshat.Household.Units do
   def classify(actor, citation, domains, action, reason, turn \\ nil)
   # A batch requires its own grant on every unit. Record all acts in one commit.
   def classify(actor, [_ | _] = citations, domains, "classify", reason, turn) do
-    with {:ok, w} <- Workspace.core_participate(actor) do
-      Workspace.files_locked(w, fn view ->
+    with {:ok, w} <- Workspace.participate(actor) do
+      Workspace.under_lock(w, fn view ->
         rows = Map.new(enumerate(w, view), &{&1.citation, &1})
         catalogue = Gaia.house_domains(w.id)
 
@@ -262,8 +262,8 @@ defmodule Oneiroi.Seshat.Household.Units do
   end
 
   def classify(actor, citation, domains, action, reason, turn) do
-    with {:ok, w} <- Workspace.core_participate(actor) do
-      Workspace.files_locked(w, fn view ->
+    with {:ok, w} <- Workspace.participate(actor) do
+      Workspace.under_lock(w, fn view ->
         row = Enum.find(enumerate(w, view), &(&1.citation == citation and is_binary(citation)))
 
         row = with_turn(row, turn)
@@ -296,13 +296,13 @@ defmodule Oneiroi.Seshat.Household.Units do
     with {:ok, act} <- result,
          change =
            {:put, @acts, Jason.encode!(acts(view) ++ List.wrap(act)),
-            Workspace.files_files(view)[@acts]},
+            Workspace.file_shas(view)[@acts]},
          {:ok, _} <-
-           Workspace.files_commit(
+           Workspace.commit(
              view,
              [change],
              "Classify house unit",
-             Workspace.core_author(w, actor)
+             Workspace.commit_author(w, actor)
            ) do
       {:ok, act}
     end

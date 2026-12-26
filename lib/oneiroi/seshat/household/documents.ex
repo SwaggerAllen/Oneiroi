@@ -42,13 +42,13 @@ defmodule Oneiroi.Seshat.Household.Documents do
 
     with {:ok, path} <- Words.household_path(attrs["doc"]),
          false <- Kinds.container?(Kinds.kind_of(path)),
-         doc when is_binary(doc) <- Workspace.files_file(view, path) || absent(path),
+         doc when is_binary(doc) <- Workspace.file(view, path) || absent(path),
          {meta, _body} = Words.front_matter(doc),
          title =
            Words.one_line(attrs["title"]) ||
              "On #{meta["title"] || Path.basename(path, ".md")}",
          :ok <- Words.check_title(title) do
-      Workspace.files_locked(w, &write_doc_thread(actor, w, &1, {path, title, text, task}, ref))
+      Workspace.under_lock(w, &write_doc_thread(actor, w, &1, {path, title, text, task}, ref))
     else
       true -> {:error, Error.new(:seshat_household_invalid, :seshat_household_doc_post_thread)}
       other -> other
@@ -56,9 +56,9 @@ defmodule Oneiroi.Seshat.Household.Documents do
   end
 
   defp write_doc_thread(actor, w, view, {path, title, text, task}, ref) do
-    thread = "threads/" <> Workspace.files_fresh_id(view, title)
-    by = Workspace.core_author(w, actor)
-    commit = Workspace.files_doc_commit(view, path)
+    thread = "threads/" <> Workspace.fresh_thread_id(view, title)
+    by = Workspace.commit_author(w, actor)
+    commit = Workspace.draft_commit(view, path)
 
     # A task's threads take no turn's writes (seshat#132, #153): no turn, no quota.
     sheet = %{kind: "new_thread", words: %{title: title, content: text}, ref: ref}
@@ -74,9 +74,9 @@ defmodule Oneiroi.Seshat.Household.Documents do
              if(String.trim(text) == "", do: "", else: "\n\n" <> text),
          changes = [
            {:create, Path.join(thread, @trunk), Words.render(meta, body)}
-           | Workspace.core_descriptor(view, Kinds.named("thread"))
+           | Workspace.kind_descriptor(view, Kinds.named("thread"))
          ],
-         {:ok, _} <- Workspace.files_commit(view, changes, "Post: #{title}", by) do
+         {:ok, _} <- Workspace.commit(view, changes, "Post: #{title}", by) do
       {:ok,
        %{
          path: thread,
@@ -106,7 +106,7 @@ defmodule Oneiroi.Seshat.Household.Documents do
     case Words.household_path(doc) do
       {:ok, path} ->
         view
-        |> Workspace.files_thread_ids()
+        |> Workspace.thread_ids()
         |> Enum.flat_map(&on_doc(view, "threads/" <> &1, path, task))
         |> Enum.min_by(&{&1.posted_at, &1.path}, fn -> nil end)
         |> then(&(&1 && Map.delete(&1, :posted_at)))
@@ -117,7 +117,7 @@ defmodule Oneiroi.Seshat.Household.Documents do
   end
 
   defp on_doc(view, thread, path, task) do
-    case Workspace.files_trunk_meta(view, thread) do
+    case Workspace.trunk_meta(view, thread) do
       %{"doc" => ^path} = meta ->
         if Words.thread_task(meta) == task and
              (task != nil or Words.thread_kind(meta) == "house"),
@@ -136,8 +136,8 @@ defmodule Oneiroi.Seshat.Household.Documents do
   # a review's decision), opening the thread under the platform's name
   # when it has none: never gated, never a member's quota.
   def platform_note(workspace, path, text) do
-    Workspace.files_locked(Workspace.core_house(workspace), fn view ->
-      commit = Workspace.files_doc_commit(view, path)
+    Workspace.under_lock(Workspace.house(workspace), fn view ->
+      commit = Workspace.draft_commit(view, path)
 
       case doc_thread(view, path) do
         nil -> platform_thread(view, path, commit, text)
@@ -147,7 +147,7 @@ defmodule Oneiroi.Seshat.Household.Documents do
   end
 
   defp platform_thread(view, path, commit, text) do
-    thread = "threads/" <> Workspace.files_fresh_id(view, "on-" <> Path.basename(path, ".md"))
+    thread = "threads/" <> Workspace.fresh_thread_id(view, "on-" <> Path.basename(path, ".md"))
 
     meta =
       [
@@ -162,15 +162,15 @@ defmodule Oneiroi.Seshat.Household.Documents do
 
     changes = [
       {:create, Path.join(thread, @trunk), Words.render(meta, body)}
-      | Workspace.core_descriptor(view, Kinds.named("thread"))
+      | Workspace.kind_descriptor(view, Kinds.named("thread"))
     ]
 
-    with {:ok, _} <- Workspace.files_commit(view, changes, "Post: on #{path}", @platform),
+    with {:ok, _} <- Workspace.commit(view, changes, "Post: on #{path}", @platform),
          do: {:ok, %{path: thread}}
   end
 
   defp platform_reply(view, {thread, path}, commit, text) do
-    number = Workspace.files_next_reply(view, thread)
+    number = Workspace.next_reply_number(view, thread)
 
     meta =
       [
@@ -184,7 +184,7 @@ defmodule Oneiroi.Seshat.Household.Documents do
       {:create, Words.reply_path(thread, number, "oneiroi"), Words.render(meta, text)}
 
     with {:ok, _} <-
-           Workspace.files_commit(view, [change], "Reply ##{number} on #{path}", @platform),
+           Workspace.commit(view, [change], "Reply ##{number} on #{path}", @platform),
          do: {:ok, %{path: thread, reply: number}}
   end
 
@@ -212,14 +212,14 @@ defmodule Oneiroi.Seshat.Household.Documents do
   # so its commit and its events keep the space's order; called from
   # inside an edit's or a promotion's step, it runs on in theirs.
   def draft_changed(%Space{} = w, path, from, to) do
-    _ = Workspace.files_locked(w, &draft_lines(&1, path, from, to))
+    _ = Workspace.under_lock(w, &draft_lines(&1, path, from, to))
     :ok
   end
 
   defp draft_lines(view, path, from, to) do
     changes =
       for thread <- doc_threads(view, path) do
-        number = Workspace.files_next_reply(view, thread)
+        number = Workspace.next_reply_number(view, thread)
 
         meta = [
           {"by", @platform.name},
@@ -237,17 +237,18 @@ defmodule Oneiroi.Seshat.Household.Documents do
          )}
       end
 
-    Workspace.files_commit(view, changes, "Draft changed: #{path}", @platform)
+    Workspace.commit(view, changes, "Draft changed: #{path}", @platform)
   end
 
   # The threads on a document (seshat#83): an imported space's from its
   # rows (seshat#162), one query; else every thread read for its trunk.
-  defp doc_threads(%{model: w}, path), do: Enum.map(Workspace.model_discussed(w, path), & &1.path)
+  defp doc_threads(%{model: w}, path),
+    do: Enum.map(Workspace.projected_discussed(w, path), & &1.path)
 
   defp doc_threads(view, path) do
-    for id <- Workspace.files_thread_ids(view),
+    for id <- Workspace.thread_ids(view),
         thread = "threads/" <> id,
-        {:ok, t} <- [Workspace.files_load_thread(view, thread)],
+        {:ok, t} <- [Workspace.load_thread(view, thread)],
         t.trunk.meta["doc"] == path,
         do: thread
   end
@@ -312,7 +313,7 @@ defmodule Oneiroi.Seshat.Household.Documents do
           "#{i}. Rule: #{r}"
 
         {%{"setting" => k, "value" => v}, i} ->
-          "#{i}. Setting: #{k} = #{Workspace.core_inspect_value(v)}"
+          "#{i}. Setting: #{k} = #{Workspace.value_text(v)}"
       end)
 
     """
@@ -347,7 +348,7 @@ defmodule Oneiroi.Seshat.Household.Documents do
          {:ok, text, source} <- words_from(actor, attrs),
          text = text || "",
          :ok <- Words.check_text(text, false) do
-      Workspace.files_locked(w, fn view ->
+      Workspace.under_lock(w, fn view ->
         write_document(actor, w, view, {path, title, text, sharing ++ source}, ref)
       end)
     else
@@ -360,14 +361,14 @@ defmodule Oneiroi.Seshat.Household.Documents do
   end
 
   defp write_document(actor, w, view, {path, title, text, sharing}, ref) do
-    by = Workspace.core_author(w, actor)
+    by = Workspace.commit_author(w, actor)
 
     meta =
       thread_meta(title || Path.basename(path, ".md"), by, actor) ++
         sharing ++
         Words.optional_field("written_in", ref)
 
-    with false <- Workspace.files_has?(view, path),
+    with false <- Workspace.has_file?(view, path),
          :ok <-
            Turns.gate_document_gate(actor, w, view, path, %{
              kind: "new_doc",
@@ -376,9 +377,9 @@ defmodule Oneiroi.Seshat.Household.Documents do
            }),
          changes = [
            {:create, path, Words.render(meta, text)}
-           | Workspace.core_descriptor(view, Kinds.kind_of(path))
+           | Workspace.kind_descriptor(view, Kinds.kind_of(path))
          ],
-         {:ok, _} <- Workspace.files_commit(view, changes, "Post: #{path}", by) do
+         {:ok, _} <- Workspace.commit(view, changes, "Post: #{path}", by) do
       {:ok, %{path: path, title: title}}
     else
       true ->
