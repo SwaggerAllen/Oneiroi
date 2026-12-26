@@ -666,7 +666,7 @@ and nothing of it is compiled into any other build:
   on `Oneiroi.Apsu.Clock`: under the suite each test's fake clock is its
   own, and a sweep run against the writer's clock dropped every other
   test's entries once one test's clock stood hours ahead
-  (`Oneiroi.Kumbukumbu.Audience.TurnReads`, 2026-12-03). An entry's lifetime in a
+  (`Oneiroi.Kumbukumbu.Domains.TurnReads`, 2026-12-03). An entry's lifetime in a
   cache is the node's, not an instant of a resident's life.
 - **A setting is changed for the test, not the store**:
   `configure/1` (or `configure_values/1` over a map built from the

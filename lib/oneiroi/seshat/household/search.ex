@@ -95,7 +95,7 @@ defmodule Oneiroi.Seshat.Household.Search do
     end
   end
 
-  # A member searches the whole house (kumbukumbu/audience#3): no label,
+  # A member searches the whole house (kumbukumbu/domains#3): no label,
   # classification state or audience hides a unit from her. A unit whose
   # provenance does not resolve is no hit, and the search says degraded.
   defp matches(actor, w, id, {rows, head}, meaning, q) do
@@ -178,7 +178,7 @@ defmodule Oneiroi.Seshat.Household.Search do
   end
 
   # Only the source's owner inspects its present state: her own record,
-  # read whole in every turn (kumbukumbu/audience#3).
+  # read whole in every turn (kumbukumbu/domains#3).
   defp drift(%{kind: "shared", source: source} = hit, %Actor{kind: :resident, id: id}) do
     with {:ok, %{slug: slug}} <- AgathosDaimon.fetch(id),
          [^slug, rest] <- String.split(source, ":", parts: 2),

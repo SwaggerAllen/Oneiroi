@@ -272,7 +272,7 @@ defmodule Oneiroi.Brain.Library.Letters do
     letters = AgathosDaimon.self_letters(id)
 
     # Her own deliberate read is whole in every turn
-    # (kumbukumbu/audience#3); past her dyad a letter of a private
+    # (kumbukumbu/domains#3); past her dyad a letter of a private
     # session stays unread (brain#222).
     if Toolkit.read_access_dyad?(turn) do
       letters
@@ -284,7 +284,7 @@ defmodule Oneiroi.Brain.Library.Letters do
 
   @doc """
   The letters this turn may read. A deliberate read is whole in every
-  turn (kumbukumbu/audience#3): in her dyad a sealed one of hers
+  turn (kumbukumbu/domains#3): in her dyad a sealed one of hers
   included, since her own tools read her own copy whole (kumbukumbu#93);
   past it, a sealed one only for its own parties and none of a private
   session. An ambient section takes what her recall admits by room
@@ -316,7 +316,7 @@ defmodule Oneiroi.Brain.Library.Letters do
     id = turn.resident_id
     key = Map.get(turn, :session_key)
     room = if key, do: Kumbukumbu.domain_now(id, key)
-    audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
+    audience = Map.get(turn, :audience)
     locked = Kumbukumbu.memory_locked_sessions(id)
     letters = Kumbukumbu.with_derived(id, "letter", letters, & &1.number)
     origins = Kumbukumbu.common_recall_labels(id, Enum.map(letters, & &1.turn_ref))

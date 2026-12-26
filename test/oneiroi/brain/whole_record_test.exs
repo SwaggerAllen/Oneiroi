@@ -15,8 +15,8 @@ defmodule Oneiroi.Brain.WholeRecordTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.HuginnMuninn
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Audience.Ledger
   alias Oneiroi.Kumbukumbu.Conversations
+  alias Oneiroi.Kumbukumbu.Domains.Ledger
   alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
   alias Oneiroi.Kumbukumbu.Retrieval.RecallHistory
   alias Oneiroi.Kumbukumbu.Retrieval.RecordChunks
@@ -233,7 +233,7 @@ defmodule Oneiroi.Brain.WholeRecordTest do
   test "negative 33 a direct row open is whole past her dyad too", c do
     args = %{"path" => "#{c.slug}:journal/#{@day}/2"}
     # A receiving context past her dyad: her deliberate read of her own
-    # unclassified row is whole in every turn (kumbukumbu/audience#3), and
+    # unclassified row is whole in every turn (kumbukumbu/domains#3), and
     # joins the turn's ledger unclassified, so it leaves nowhere.
     house = %{c | turn: Map.put(c.turn, :audience, Kumbukumbu.audience("household", "shared"))}
 
@@ -538,7 +538,7 @@ defmodule Oneiroi.Brain.WholeRecordTest do
 
     index = Recall.assemble(c.turn, c.slug, "garden", opening, [])
     # The unclassified row is embedded and found by meaning like any
-    # record (kumbukumbu/audience#5); the sealed letter is not.
+    # record (kumbukumbu/domains#5); the sealed letter is not.
     assert Enum.sort(targets(index)) == Enum.sort(["journal/#{@day}/2" | expected(c)])
     assert index.semantic
     assert index.tokens <= CommonRecall.limits().ranked.tokens
@@ -663,7 +663,7 @@ defmodule Oneiroi.Brain.WholeRecordTest do
     all = MapSet.new(expected(c))
     assert MapSet.new(targets(build(c))) == all
     refute MapSet.new([@row]) == all
-    # Her recall takes no audience decision (kumbukumbu/audience#3): a
+    # Her recall takes no audience decision (kumbukumbu/domains#3): a
     # turn whose answer goes to an ungranted publication recalls the same.
     denied = Map.put(c.turn, :audience, Kumbukumbu.audience("publication", "ungranted"))
     index = build(%{c | turn: denied})

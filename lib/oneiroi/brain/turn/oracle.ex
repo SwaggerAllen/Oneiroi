@@ -77,7 +77,7 @@ defmodule Oneiroi.Brain.Turn.Oracle do
     end
   end
 
-  # The audience the answer is composed for (kumbukumbu/audience#10), or nil: hers
+  # The audience the answer is composed for (kumbukumbu/domains#16), or nil: hers
   # and her witness's, everything read.
   defp audience(%{"kind" => kind, "id" => id}), do: Kumbukumbu.audience(kind, id)
   defp audience(_none), do: nil

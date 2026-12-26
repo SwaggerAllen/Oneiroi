@@ -391,7 +391,7 @@ defmodule Oneiroi.Kumbukumbu.ReportEffectsTest do
     assert search(c, "library", @face, "dyad") =~ @face
 
     # Unclassified, the document is still read and its use kept
-    # (kumbukumbu/audience#3).
+    # (kumbukumbu/domains#3).
     Scope.resident(c.id, fn ->
       assert Enum.all?(Repo.all(RetrievalUse), &(&1.turn_ref == "dyad"))
       assert [%{filing: 1, turn_ref: "dyad", record: record}] = Repo.all(ReportAct)
@@ -723,7 +723,7 @@ defmodule Oneiroi.Kumbukumbu.ReportEffectsTest do
     shared_citation(c, reader, succession(c, reader))
 
     # Her own bookmark opens whole whatever the turn's audience
-    # (kumbukumbu/audience#3): publication needs a grant only for what
+    # (kumbukumbu/domains#3): publication needs a grant only for what
     # leaves, and the effect metadata stays out either way.
     public = Map.put(c, :audience, %{kind: "publication", id: "outside"})
     opened = Tools.run("bookmark_open", Jason.encode!(%{number: 1}), turn(public, "before"))

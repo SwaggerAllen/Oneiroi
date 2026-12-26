@@ -1,52 +1,39 @@
-defmodule Oneiroi.Kumbukumbu.Audience do
+defmodule Oneiroi.Kumbukumbu.Domains do
   @moduledoc """
-  The audience decision (kumbukumbu#79, kumbukumbu#97; Lily's
-  `design/audience-policy.md` @41423231be51, Scarlett's pencil and the
-  witness's answers): the one service every composition and delivery asks
-  whether its inputs may reach its audience. Domains say what a memory is
-  about (`Domains`); this says where it may land.
+  The domain system's one write decision (kumbukumbu/domains#13): every
+  composition and delivery asks whether its inputs may reach the audience
+  its words are written to. Domains say what a memory is about (`Rooms`);
+  this says where it may land.
 
   **Inputs.** Every actual input is labelled before its words are used:
   its subject domains (`%{person, domain}` pairs, direct and every
   ancestor's, the caller's closure), or `:common_room` (an explicit
   classification, never an empty set), or `:unclassified` (missing,
   conflicting or failed provenance). Labels accumulate; permissions
-  narrow (§3).
+  narrow.
 
-  **Audiences.** Resolved, never named (§2.3, §2.8): a kind (`dyad`,
-  `conversation`, `person`, `household`, `workspace`, `correspondent`,
-  `publication`, `processor`, `researcher`; kumbukumbu#97: no export,
-  which carries her whole record to her, and no thread, which counts as
-  its household's or workspace's), an id, the participants at decision
-  time, its visibility and delivery route. The dyad (the resident and her
-  witness) and her own private context are always permitted: fail closed
-  governs disclosure, never memory itself (§0.2), and unclassified
-  material is never disclosed outside them (the witness's answer 3).
+  **Owners.** Each label is decided by its own owner's policy: a domain of
+  her dyad's by the dyad agreement in force (agathos-daimon#76), a house's
+  (`house/<id>`) by its catalogue in force (gaia#86), read the same way:
+  an explicit deny wins, else an explicit allow, else the domain's
+  default; a domain with no policy denies; an owner's common room with no
+  policy of its own reaches every audience but a publication or a
+  processor. The researcher is decided by a policy that names it, else by
+  `KUMBUKUMBU_RESEARCHER_DEFAULT` (kumbukumbu#86), for every owner. A
+  house's labels written back into that house are not leaving it.
 
-  **Policies.** The dyad agreement's `domain_policies` (agathos-daimon#53;
-  the witness's call: the dyad holds them). For each label, the domain's
-  policy: an explicit deny wins, else an explicit allow, else the
-  domain's default (the witness's call, 2026-11-20). A domain with no
-  policy is unresolved and denies every audience past the dyad. The
-  common room with no policy of its own reaches every audience but a
-  publication or a processor, which need one (a configuration point,
-  his to change by agreement).
+  **Audiences.** Who a write reaches, resolved, never named: a person, a
+  household, a workspace, a correspondent, a publication, a processor or
+  the researcher. The dyad and her conversations are no audience: nothing
+  inside the dyad is decided, so no caller builds one.
 
-  **Modes.** `:soft` for the resident's own composition: a withheld input
-  is named with the domains that conflict, and may be deliberately
-  unwrapped (`unwrap/3`, a new decision each time). `:hard` for delivery
-  to the audience: a withheld input is the generic `withheld_by_policy`
-  and the decision id, nothing more (§5.4).
+  **One decision.** The audience is told only that something was withheld
+  by policy, with the decision id (`told/2`); she is told in her own
+  context which input and which domains conflict (`named/2`). Nothing
+  releases a withheld input: a held write goes to the disclosure judge or
+  is written again.
 
-  **The researcher** (the witness's ruling, 2026-11-20: "let's make the
-  researcher an audience"; kumbukumbu#86): the reader's research pass,
-  where a research question's words go. A domain with a policy is
-  decided by it; one without is decided by
-  `KUMBUKUMBU_RESEARCHER_DEFAULT`, `allow` (Lily's lean, his to flip:
-  she should have broad freedom to search, and the answers carry the
-  asking turn's labels either way) or `deny`.
-
-  Pure but for `decide_for/4`, which reads the policies in force.
+  Pure but for `decide_for/3`, which reads the policies in force.
   """
   use Boundary,
     deps: [
@@ -65,14 +52,14 @@ defmodule Oneiroi.Kumbukumbu.Audience do
       SceneFacts
     ]
 
-  use Oneiroi.Subsystem, system: :kumbukumbu, slug: :audience
+  use Oneiroi.Subsystem, system: :kumbukumbu, slug: :domains
 
-  alias Oneiroi.Kumbukumbu.Audience.Decision
-  alias Oneiroi.Kumbukumbu.Audience.Domains
-  alias Oneiroi.Kumbukumbu.Audience.HousePolicy
-  alias Oneiroi.Kumbukumbu.Audience.Ledger
-  alias Oneiroi.Kumbukumbu.Audience.SceneFacts
-  alias Oneiroi.Kumbukumbu.Audience.TurnReads
+  alias Oneiroi.Kumbukumbu.Domains.Decision
+  alias Oneiroi.Kumbukumbu.Domains.HousePolicy
+  alias Oneiroi.Kumbukumbu.Domains.Ledger
+  alias Oneiroi.Kumbukumbu.Domains.Rooms
+  alias Oneiroi.Kumbukumbu.Domains.SceneFacts
+  alias Oneiroi.Kumbukumbu.Domains.TurnReads
 
   @type label :: Decision.label()
   @type input :: Decision.input()
@@ -80,15 +67,16 @@ defmodule Oneiroi.Kumbukumbu.Audience do
 
   defexport(audience(arg1, arg2), do: Decision.audience(arg1, arg2))
   defexport(audience(arg1, arg2, arg3), do: Decision.audience(arg1, arg2, arg3))
-  defexport(decide(arg1, arg2, arg3, arg4), do: Decision.decide(arg1, arg2, arg3, arg4))
-  defexport(decide_for(arg1, arg2, arg3, arg4), do: Decision.decide_for(arg1, arg2, arg3, arg4))
-  defexport(domains_attach(arg1, arg2), do: Domains.attach(arg1, arg2))
-  defexport(domains_counterpart(arg1, arg2), span: false, do: Domains.counterpart(arg1, arg2))
-  defexport(domains_current(arg1, arg2), do: Domains.current(arg1, arg2))
-  defexport(domains_door(arg1, arg2, arg3), span: false, do: Domains.door(arg1, arg2, arg3))
-  defexport(domains_in_domain?(arg1, arg2), span: false, do: Domains.in_domain?(arg1, arg2))
-  defexport(domains_name(arg1), span: false, do: Domains.name(arg1))
-  defexport(domains_of_session(arg1, arg2), do: Domains.of_session(arg1, arg2))
+  defexport(decide(arg1, arg2, arg3), do: Decision.decide(arg1, arg2, arg3))
+  defexport(kinds(), span: false, do: Decision.kinds())
+  defexport(decide_for(arg1, arg2, arg3), do: Decision.decide_for(arg1, arg2, arg3))
+  defexport(rooms_attach(arg1, arg2), do: Rooms.attach(arg1, arg2))
+  defexport(rooms_counterpart(arg1, arg2), span: false, do: Rooms.counterpart(arg1, arg2))
+  defexport(rooms_current(arg1, arg2), do: Rooms.current(arg1, arg2))
+  defexport(rooms_door(arg1, arg2, arg3), span: false, do: Rooms.door(arg1, arg2, arg3))
+  defexport(rooms_in_domain?(arg1, arg2), span: false, do: Rooms.in_domain?(arg1, arg2))
+  defexport(rooms_name(arg1), span: false, do: Rooms.name(arg1))
+  defexport(rooms_of_session(arg1, arg2), do: Rooms.of_session(arg1, arg2))
   defexport(house_policy_domains(arg1), do: HousePolicy.domains(arg1))
 
   defexport(ledger_assemble(arg1, arg2, arg3, arg4, arg5, arg6),
@@ -149,6 +137,7 @@ defmodule Oneiroi.Kumbukumbu.Audience do
   defexport(scene_facts_range(arg1, arg2), span: false, do: SceneFacts.range(arg1, arg2))
   defexport(scene_facts_scene_bounds(arg1, arg2), do: SceneFacts.scene_bounds(arg1, arg2))
   defexport(scene_facts_scene_labels(arg1, arg2), do: SceneFacts.scene_labels(arg1, arg2))
+  defexport(named(arg1, arg2), do: Decision.named(arg1, arg2))
   defexport(told(arg1, arg2), do: Decision.told(arg1, arg2))
   defexport(turn_reads_note(arg1, arg2, arg3), do: TurnReads.note(arg1, arg2, arg3))
   defexport(turn_reads_sections(arg1, arg2, arg3), do: TurnReads.sections(arg1, arg2, arg3))
@@ -158,12 +147,11 @@ defmodule Oneiroi.Kumbukumbu.Audience do
   )
 
   defexport(turn_reads_shown_of(arg1, arg2), do: TurnReads.shown_of(arg1, arg2))
-  defexport(unwrap(arg1, arg2, arg3), test: true, do: Decision.unwrap(arg1, arg2, arg3))
 
   # A system registry (apsu#93): what each turn read deliberately, for its
   # input ledger (kumbukumbu#80), gathered by `Oneiroi.Kumbukumbu`.
   @doc false
-  def children, do: [Oneiroi.Kumbukumbu.Audience.TurnReads]
+  def children, do: [Oneiroi.Kumbukumbu.Domains.TurnReads]
 
   @doc false
   def processes, do: [{:kumbukumbu_turn_reads, :local}]
@@ -174,12 +162,9 @@ defmodule Oneiroi.Kumbukumbu.Audience do
   def errors do
     [
       {:kumbukumbu_withheld_by_policy,
-       "withheld by policy: what this turn's context holds may not reach that audience, by the dyad's domain policies, and no review released it; nothing was delivered (kumbukumbu#80, #82)",
+       "withheld by policy: what this turn's context holds may not reach that audience, by the domain policies of its owners (her dyad's agreement, a house's catalogue), and no review released it; nothing was delivered (kumbukumbu/domains#13, kumbukumbu#82)",
        remedy:
-         "say it where the policies allow (in your own chat, or to an audience they grant), or let the turn's context move on; the policies are the dyad's to change by agreement"},
-      {:kumbukumbu_unwrap_refused,
-       "an unwrap releases one withheld input from her own composition by her deliberate act, with a note; delivery to an audience has no unwrap (kumbukumbu#79)",
-       remedy: "name an input the decision withheld, and say why you release it"}
+         "say it where the policies allow (in your own chat, or to an audience they grant), redo it without what held it (delivery_redo), or let the turn's context move on; the policies are their owners' to change by agreement or ballot"}
     ]
   end
 
@@ -193,7 +178,7 @@ defmodule Oneiroi.Kumbukumbu.Audience do
        cast: &__MODULE__.cast_judge/1,
        default: "eunomia",
        usage:
-         "which disclosure judge reviews a delivery her turn's ledger held back (kumbukumbu#82, `Oneiroi.Kumbukumbu.Audience.DisclosureJudge`): eunomia, her configured judge model (hers, else EUNOMIA_JUDGE_MODEL), billed under judge to the witness (the witness's ruling, 2026-11-20: every resident already has one); none refuses every review, for a deployment with no judge"},
+         "which disclosure judge reviews a delivery her turn's ledger held back (kumbukumbu#82, `Oneiroi.Kumbukumbu.Domains.DisclosureJudge`): eunomia, her configured judge model (hers, else EUNOMIA_JUDGE_MODEL), billed under judge to the witness (the witness's ruling, 2026-11-20: every resident already has one); none refuses every review, for a deployment with no judge"},
       {:researcher_default, "KUMBUKUMBU_RESEARCHER_DEFAULT",
        cast: &__MODULE__.cast_allow/1,
        default: "allow",

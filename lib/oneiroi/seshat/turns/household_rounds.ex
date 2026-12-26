@@ -528,7 +528,7 @@ defmodule Oneiroi.Seshat.Turns.HouseholdRounds do
           if outlasted?(answer), do: :ok, else: end_turn(household_id, turn.turn_id, "empty")
         end,
         # With the wake's own turn, whose delivery is checked against what
-        # it held (kumbukumbu#80, kumbukumbu/audience#10).
+        # it held (kumbukumbu#80, kumbukumbu/domains#16).
         post: &post.(turn, &1, ref),
         refused: &refused.(turn, &1, &2, ref)
       })
@@ -726,7 +726,7 @@ defmodule Oneiroi.Seshat.Turns.HouseholdRounds do
   @doc """
   Her kept answer posted, by her (brain#149): hers, kept and not posted,
   on the thread she names; checked against the turn that composed it
-  (kumbukumbu/audience#10) as the post for her would have been, then replied as
+  (kumbukumbu/domains#16) as the post for her would have been, then replied as
   any reply of hers is (her live token, or a stopped thread's free post).
   """
   def post_kept(%Actor{kind: :resident, id: id} = actor, household_id, thread, turn_id, reply) do
@@ -773,7 +773,7 @@ defmodule Oneiroi.Seshat.Turns.HouseholdRounds do
 
   @doc false
   # Her answer goes to the house: what her chat's turn saw is asked first
-  # (kumbukumbu#80): the turn was assembled whole (kumbukumbu/audience#10),
+  # (kumbukumbu#80): the turn was assembled whole (kumbukumbu/domains#16),
   # so it is asked what she was given; a refusal comes back to her with her
   # words.
   def answer_allowed(household_id, resident_id, ref, text) do

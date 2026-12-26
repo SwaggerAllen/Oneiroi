@@ -1,4 +1,4 @@
-defmodule Oneiroi.Kumbukumbu.Audience.SceneFacts do
+defmodule Oneiroi.Kumbukumbu.Domains.SceneFacts do
   @moduledoc """
   A scene's labels and its restating check, derived (kumbukumbu#240,
   apsu#79): kumbukumbu#217's scene rule evaluated once per scene when

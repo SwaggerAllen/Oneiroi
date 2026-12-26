@@ -173,7 +173,7 @@ defmodule Oneiroi.Seshat.Turns do
     do: HouseholdRounds.ownership(household_id, thread, resident_id)
   )
 
-  @doc "Her kept answer posted, by her (brain#149): hers, kept and not posted, on the thread she names; checked against the turn that composed it (kumbukumbu/audience#10) as the post for her would have been, then replied as any reply of hers is (her live token, or a stopped thread's free post)."
+  @doc "Her kept answer posted, by her (brain#149): hers, kept and not posted, on the thread she names; checked against the turn that composed it (kumbukumbu/domains#16) as the post for her would have been, then replied as any reply of hers is (her live token, or a stopped thread's free post)."
   defexport(household_rounds_post_kept(actor, household_id, thread, turn_id, reply),
     do: HouseholdRounds.post_kept(actor, household_id, thread, turn_id, reply)
   )

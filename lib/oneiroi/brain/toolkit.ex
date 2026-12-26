@@ -49,6 +49,7 @@ defmodule Oneiroi.Brain.Toolkit do
   alias Oneiroi.Brain.Toolkit.Cut
   alias Oneiroi.Brain.Toolkit.Delivery
   alias Oneiroi.Brain.Toolkit.Page
+  alias Oneiroi.Brain.Toolkit.Ports
   alias Oneiroi.Brain.Toolkit.ReachCapture
   alias Oneiroi.Brain.Toolkit.ReachContext
   alias Oneiroi.Brain.Toolkit.ReadAccess
@@ -116,6 +117,9 @@ defmodule Oneiroi.Brain.Toolkit do
 
   @doc "See `Oneiroi.Brain.Toolkit.Common.named_audience/3`."
   defexport(named_audience(arg1, to, turn), do: Common.named_audience(arg1, to, turn))
+
+  @doc "See `Oneiroi.Brain.Toolkit.Ports.impl/1`: the facade providing a port."
+  defexport(port(name), span: false, do: Ports.impl(name))
 
   @doc "See `Oneiroi.Brain.Toolkit.Common.oracle_audience/3`."
   defexport(oracle_audience(none, to, turn), do: Common.oracle_audience(none, to, turn))

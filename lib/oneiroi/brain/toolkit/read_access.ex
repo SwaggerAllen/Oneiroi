@@ -1,7 +1,7 @@
 defmodule Oneiroi.Brain.Toolkit.ReadAccess do
   @moduledoc """
   Her deliberate reads of her own records are whole in every turn,
-  whatever its audience (kumbukumbu/audience#3, janus/preparation#4): no
+  whatever its audience (kumbukumbu/domains#3, janus/preparation#4): no
   domain, label or classification state refuses or filters them, and
   they cross rooms. What stays is access, never policy: past her dyad a
   sealed record and a solo-private one (brain#222) stay unread, as
@@ -20,7 +20,7 @@ defmodule Oneiroi.Brain.Toolkit.ReadAccess do
   end
 
   @doc "Her own turn in her dyad, where seals and solo privacy are hers too."
-  def dyad?(turn), do: is_nil(Map.get(turn, :audience)) or turn.audience.kind == "dyad"
+  def dyad?(turn), do: is_nil(Map.get(turn, :audience))
 
   @doc "Whether records with these labels open in this turn: any but a solo-private one past her dyad."
   def labels?(turn, labels), do: dyad?(turn) or not private?(labels)

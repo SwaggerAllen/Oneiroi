@@ -178,8 +178,8 @@ Noun documents are memory and are held to the same check as every memory surface
 Two systems for people would split the graph exactly where duplicates are most costly. Migrating every portrait, with sources kept and citations still resolving, keeps every earlier record of a person reachable under the new kind.
 
 ## #2
-Other readers still see a noun projected part by part, which is what keeps her private observations private. Her own composition no longer withholds anything (kumbukumbu/audience#3, kumbukumbu/audience#4), so the clause that withheld parts from it goes; her words past the dyad are decided when written.
+Other readers still see a noun projected part by part, which is what keeps her private observations private. Her own composition no longer withholds anything (kumbukumbu/domains#3, kumbukumbu/domains#4), so the clause that withheld parts from it goes; her words past the dyad are decided when written.
 Text until PR #462.
 
 ## #3
-A noun's parts carry their domains so a write or another reader gets only what reaches it, part by part. Her own reading is whole in an ordinary turn, because the block is around writes (kumbukumbu/audience#10); only a composition she makes for a named audience on purpose leaves parts out, since that is her choice of what goes into her context.
+A noun's parts carry their domains so a write or another reader gets only what reaches it, part by part. Her own reading is whole in an ordinary turn, because the block is around writes (kumbukumbu/domains#16); only a composition she makes for a named audience on purpose leaves parts out, since that is her choice of what goes into her context.

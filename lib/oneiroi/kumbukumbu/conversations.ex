@@ -13,7 +13,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
     deps: [
       Oneiroi.AgathosDaimon,
       Oneiroi.Brain.SafeWord,
-      Oneiroi.Kumbukumbu.Audience,
+      Oneiroi.Kumbukumbu.Domains,
       Oneiroi.Kumbukumbu.Coders,
       Oneiroi.Kumbukumbu.Conversation,
       Oneiroi.Kumbukumbu.Events,

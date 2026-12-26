@@ -525,7 +525,7 @@ defmodule Oneiroi.Brain.TrialTest do
     # Her recategorizing (kumbukumbu#110): answered as it would be.
     {"domain_recategorize", %{from: "business", to: "none"}},
     {"record_classify", %{kind: "letter", id: "1", domain: "none"}},
-    # A redo (kumbukumbu/audience#10): answered as it would be, nothing queued.
+    # A redo (kumbukumbu/domains#16): answered as it would be, nothing queued.
     {"delivery_redo", %{audience: "workspace", to: "w-1", ask: "Finish it."}},
     # A change in place (brain#120): answered as it would be.
     {"document_edit", %{path: "design/nope.md", edits: [%{old: "a", new: "b"}]}},

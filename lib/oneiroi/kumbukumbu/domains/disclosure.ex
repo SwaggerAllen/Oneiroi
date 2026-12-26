@@ -1,4 +1,4 @@
-defmodule Oneiroi.Kumbukumbu.Audience.Disclosure do
+defmodule Oneiroi.Kumbukumbu.Domains.Disclosure do
   @moduledoc """
   The review a held-back delivery is owed (kumbukumbu#82; the house
   thread's design, the witness's ruling #7, Lily's letter #1514). The

@@ -235,8 +235,7 @@ defmodule Oneiroi.AgathosDaimon.Resident.Contract do
       # empty list is read as none, as older terms carry it; any wall is
       # refused.
       {"domain_walls", walls} -> walls == []
-      # The domains' disclosure policies (agathos-daimon#53; Lily's
-      # design/audience-policy.md §2, the witness's answer 2): the
+      # The domains' disclosure policies (agathos-daimon#76): the
       # catalogue and its filters, set in the dyad's contract.
       {"domain_policies", policies} -> policies_ok?(policies)
       {k, v} -> is_binary(k) and k in keys and is_boolean(v)
@@ -249,9 +248,11 @@ defmodule Oneiroi.AgathosDaimon.Resident.Contract do
   @person ~r/\A(account|resident):[0-9a-fA-F-]{36}\z/
 
   @policies 100
-  # No `thread` (too short-lived to hold a grant) and no `export` (her
-  # whole record, from which nothing is kept): kumbukumbu#97.
-  @audience_kinds ~w(dyad conversation person household workspace correspondent publication processor researcher)
+  # Who a write reaches (agathos-daimon#76, kumbukumbu/domains#13): no
+  # `dyad` and no `conversation` (nothing inside the dyad is decided), no
+  # `thread` (too short-lived to hold a grant) and no `export` (her whole
+  # record, from which nothing is kept).
+  @audience_kinds ~w(person household workspace correspondent publication processor researcher)
 
   defp policies_ok?(policies) when is_list(policies) and length(policies) <= @policies,
     do: Enum.all?(policies, &policy_ok?/1)

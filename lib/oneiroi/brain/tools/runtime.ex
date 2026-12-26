@@ -1173,7 +1173,7 @@ defmodule Oneiroi.Brain.Tools.Runtime do
 
       # A kept answer carries no words of this turn's: its own are checked
       # against the turn that composed them, as the post for her would
-      # have been (brain#149, kumbukumbu/audience#10).
+      # have been (brain#149, kumbukumbu/domains#16).
       name == "household_reply" and args["kept"] != nil and String.trim(words) == "" ->
         :ok
 

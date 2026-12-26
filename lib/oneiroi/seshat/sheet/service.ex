@@ -476,7 +476,7 @@ defmodule Oneiroi.Seshat.Sheet.Service do
   defp post_round_kept(%Actor{id: id} = actor, household_id, rt, write) do
     with :ok <- round_not_posted(rt),
          :ok <- not_held(id),
-         # The composing turn, against the house's audience now (kumbukumbu/audience#10).
+         # The composing turn, against the house's audience now (kumbukumbu/domains#16).
          {:ok, _} <- Turns.household_rounds_answer_allowed(household_id, id, rt.kept_ref, rt.kept),
          {:ok, written} <- write.(%{content: rt.kept, ref: rt.kept_ref}),
          {:ok, _} <-

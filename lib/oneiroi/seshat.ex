@@ -1810,11 +1810,11 @@ defmodule Oneiroi.Seshat do
   @spec journal_lines(String.t()) :: {String.t(), [map()]}
   defexport(journal_lines(resident_id), do: Journal.journals_lines(resident_id))
 
-  @doc "Today's journal with its rows as pieces, each its line and labels (kumbukumbu/audience#12)."
+  @doc "Today's journal with its rows as pieces, each its line and labels (kumbukumbu/domains#12)."
   @spec journal_text_pieces(String.t()) :: {String.t(), [map()]}
   defexport(journal_text_pieces(resident_id), do: Journal.journals_text_pieces(resident_id))
 
-  @doc "A day's journal rows with their labels as they stand (kumbukumbu/audience#12), for a row-by-row check (janus#109): `[%{number, labels}]`."
+  @doc "A day's journal rows with their labels as they stand (kumbukumbu/domains#12), for a row-by-row check (janus#109): `[%{number, labels}]`."
   @spec journal_day_labels(String.t(), String.t()) :: [map()]
   defexport(journal_day_labels(resident_id, day),
     do: Journal.journals_day_labels(resident_id, day)

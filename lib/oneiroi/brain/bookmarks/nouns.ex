@@ -132,8 +132,7 @@ defmodule Oneiroi.Brain.Bookmarks.Nouns do
   # Only in the resident's composing context, and only in a composition
   # made for a named audience on purpose (kumbukumbu/memory#3): an
   # ordinary turn reads every part. No placeholder is added to a reader's view.
-  defp hints(%{composed_for: %{kind: kind} = audience} = turn, asked, doc)
-       when kind not in ["conversation", "dyad"] do
+  defp hints(%{composed_for: %{kind: _} = audience} = turn, asked, doc) do
     {all, _} = Seshat.noun_book(turn.resident_id, :resident, :outside)
     original = Seshat.noun_find(all, asked)
     visible = MapSet.new(doc.history, & &1["id"])
@@ -166,9 +165,8 @@ defmodule Oneiroi.Brain.Bookmarks.Nouns do
     )
   end
 
-  defp book(%{composed_for: %{kind: kind} = audience} = turn)
-       when kind not in ["conversation", "dyad"],
-       do: Seshat.noun_book(turn.resident_id, audience, :outside)
+  defp book(%{composed_for: %{kind: _} = audience} = turn),
+    do: Seshat.noun_book(turn.resident_id, audience, :outside)
 
   defp book(turn) do
     room = Kumbukumbu.domain_now(turn.resident_id, Map.get(turn, :session_key))

@@ -18,7 +18,7 @@ defmodule Oneiroi.Kumbukumbu.DisclosureTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Audience.Disclosure
+  alias Oneiroi.Kumbukumbu.Domains.Disclosure
   alias Oneiroi.Kumbukumbu.Events.DisclosureJudged
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Seshat
@@ -26,7 +26,7 @@ defmodule Oneiroi.Kumbukumbu.DisclosureTest do
 
   # A judge for the test: words that name the meeting disclose it.
   defmodule FakeJudge do
-    @behaviour Oneiroi.Kumbukumbu.Audience.DisclosureJudge
+    @behaviour Oneiroi.Kumbukumbu.Domains.DisclosureJudge
 
     @impl true
     def judge_disclosure(_resident_id, request) do
@@ -180,7 +180,7 @@ defmodule Oneiroi.Kumbukumbu.DisclosureTest do
         ctx.lily
       )
 
-    # The index as a real turn notes it (kumbukumbu/audience#12): each line a
+    # The index as a real turn notes it (kumbukumbu/domains#12): each line a
     # piece, by its own bookmark's domain.
     pieces =
       Pieces.bookmarks(ctx.id, [

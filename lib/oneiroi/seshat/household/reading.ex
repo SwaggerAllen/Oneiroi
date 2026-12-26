@@ -581,7 +581,7 @@ defmodule Oneiroi.Seshat.Household.Reading do
 
     with {:ok, %Space{repo: ^repo} = w} <- entry,
          {:ok, _view} <- Workspace.core_read_view(w) do
-      # A member reads the whole house (kumbukumbu/audience#3): no
+      # A member reads the whole house (kumbukumbu/domains#3): no
       # label or classification state hides a path from her.
       true
     else

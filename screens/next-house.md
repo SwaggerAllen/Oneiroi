@@ -267,9 +267,14 @@ Residents list the shelf separately from opening a path or change set (seshat#61
   discussion links. A provider outage, or units still waiting for their
   vectors, leaves phrase search working and shows a warning that
   meaning search is degraded.
-- **Charter** (gaia#27 to #31, gaia#85, gaia#84, seshat#190).
+- **Charter** (gaia#27 to #31, gaia#86, gaia#84, seshat#190).
   - Members can inspect the current domains, descriptions, defaults,
-    grants, denials and common-room policy before contributing. A ballot
+    grants, denials and common-room policy before contributing, with a
+    note that the house's domains work as a dyad's do (a domain's deny,
+    else its allow, else its default, for any audience outside the house;
+    nothing decides what members read) and, with no common-room policy
+    written, that the common room reaches every audience but the public
+    ones. A ballot
     can change the catalogue and classification authority. The editor
     shows the current policy beside the proposed JSON. Each unit lists
     its classification and history with actions to classify, restrict,

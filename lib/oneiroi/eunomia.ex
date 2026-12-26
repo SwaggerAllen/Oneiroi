@@ -24,7 +24,7 @@ defmodule Oneiroi.Eunomia do
   """
   use Oneiroi.System, slug: :eunomia
 
-  @behaviour Oneiroi.Kumbukumbu.Audience.DisclosureJudge
+  @behaviour Oneiroi.Kumbukumbu.Domains.DisclosureJudge
 
   use Boundary,
     top_level?: true,
@@ -322,7 +322,7 @@ defmodule Oneiroi.Eunomia do
   )
 
   @doc "The disclosure review (kumbukumbu#82, eunomia#33): whether a candidate held back by her turn's ledger discloses what was held back; her judge model, billed under judge."
-  @impl Oneiroi.Kumbukumbu.Audience.DisclosureJudge
+  @impl Oneiroi.Kumbukumbu.Domains.DisclosureJudge
   defexport(judge_disclosure(resident_id, request),
     do: Judge.disclosure(resident_id, Judgements.judge_model(resident_id), request)
   )

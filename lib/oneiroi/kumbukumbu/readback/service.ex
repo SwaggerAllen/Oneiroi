@@ -6,8 +6,8 @@ defmodule Oneiroi.Kumbukumbu.Readback.Service do
   import Ecto.Query, only: [from: 2]
   import Oneiroi.Scope, only: [tenant: 0, tenant: 1]
 
-  alias Oneiroi.Kumbukumbu.Audience
   alias Oneiroi.Kumbukumbu.Conversations
+  alias Oneiroi.Kumbukumbu.Domains
   alias Oneiroi.Kumbukumbu.Memory
   alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Kumbukumbu.Store.{Bookmark, Message, TraversalRun}
@@ -71,7 +71,7 @@ defmodule Oneiroi.Kumbukumbu.Readback.Service do
   @doc """
   A run's record delivered past the dyad (kumbukumbu#152): every record
   in it, and every one its expression names, a labelled input to the
-  audience decision in the hard mode, the withheld ones projected out,
+  one write decision (kumbukumbu/domains#13), the withheld ones projected out,
   and the generic notice once. A record that no longer opens carries no
   label and is an unclassified input, withheld past the dyad. An
   expression naming a withheld record is withheld whole, its hops' terms
@@ -93,7 +93,7 @@ defmodule Oneiroi.Kumbukumbu.Readback.Service do
             do: %{id: c, ref: c, labels: :unclassified}
       )
 
-    decision = Audience.decide_for(resident_id, inputs, audience, :hard)
+    decision = Domains.decide_for(resident_id, inputs, audience)
     withheld = MapSet.new(decision.withheld, & &1.id)
 
     record
@@ -117,18 +117,18 @@ defmodule Oneiroi.Kumbukumbu.Readback.Service do
   end
 
   @doc """
-  A record projected by an audience decision in the hard mode: every
+  A record projected by the one write decision: every
   input it withheld absent, everything recomputed without it, and the
   generic withheld-by-policy notice with the decision's id, once, never
-  per record (kumbukumbu#79, #152).
+  per record (kumbukumbu/domains#13, kumbukumbu/traversal#3).
   """
   @spec project(map(), map(), non_neg_integer()) :: map()
-  def project(record, %{mode: :hard} = decision, shown) do
+  def project(record, decision, shown) do
     view = Traversal.view_view(record, MapSet.new(decision.withheld, & &1.id), shown, :other)
 
     case decision.withheld do
       [] -> view
-      [w | _] -> %{view | notices: view.notices ++ [Audience.told(decision, w)]}
+      [w | _] -> %{view | notices: view.notices ++ [Domains.told(decision, w)]}
     end
   end
 
@@ -204,14 +204,14 @@ defmodule Oneiroi.Kumbukumbu.Readback.Service do
 
     turn_labels =
       resident_id
-      |> Audience.domains_attach(turns)
+      |> Domains.rooms_attach(turns)
       |> Map.new(&{&1.citation, &1.domain_key})
 
     Enum.flat_map(parsed, fn
       {c, {:bookmark, n}} ->
         case bookmarks[n] do
           nil -> []
-          b -> [%{Audience.ledger_bookmark_input(resident_id, b) | id: c, ref: c}]
+          b -> [%{Domains.ledger_bookmark_input(resident_id, b) | id: c, ref: c}]
         end
 
       {c, {:turn, _k, _r}} ->

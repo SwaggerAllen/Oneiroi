@@ -161,7 +161,7 @@ defmodule Oneiroi.Brain.Plugins do
   @doc "See `Oneiroi.Brain.Plugins.Recall.recency/2`."
   defexport(recency(turn, carried), do: Recall.recency(turn, carried))
 
-  @doc "A section with its pieces, so the turn's ledger and its audience read them (kumbukumbu/audience#12)."
+  @doc "A section with its pieces, so the turn's ledger and its audience read them (kumbukumbu/domains#12)."
   defexport(put_pieces(arg1, pieces), span: false, do: Pieces.put(arg1, pieces))
 
   @doc "Pieces of bookmark lines: `[{number, text}]`, each labelled by its bookmark's anchor turn."

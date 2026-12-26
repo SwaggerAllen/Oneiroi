@@ -17,7 +17,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.{Audience, Conversations, Edges, Readback, Store, Traversal}
+  alias Oneiroi.Kumbukumbu.{Conversations, Domains, Edges, Readback, Store, Traversal}
   alias Oneiroi.Kumbukumbu.Memory.Memories
   alias Oneiroi.Kumbukumbu.Retrieval.Ranking
   alias Oneiroi.Kumbukumbu.Store.TraversalRun
@@ -516,7 +516,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
     capture(ctx.id, dkey, "d1", "duet words", ctx.brain)
     a = bookmark(ctx, ctx.key, "t1", "common")
     d = bookmark(ctx, dkey, "d1", "in duet")
-    audience = Audience.audience("household", "h1", participants: ["x"])
+    audience = Domains.audience("household", "h1", participants: ["x"])
 
     _ =
       call(
@@ -576,7 +576,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
     refute inspect(OneiroiWeb.TraversalJSON.runs([his])) =~ pkey
     assert Enum.any?(his.notices, &(&1 =~ "A fresh run is hers to call."))
 
-    audience = Audience.audience("household", "h1", participants: ["x"])
+    audience = Domains.audience("household", "h1", participants: ["x"])
     v = Readback.audience_view(ctx.id, Traversal.load(row.record), audience)
     refute inspect(v) =~ "bookmark/#{d}"
     assert Enum.any?(v.notices, &(&1 =~ "A fresh run is hers to call."))
@@ -588,7 +588,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
     _ = call(ctx, %{"expression" => "#{b(ctx, c)} | #{ctx.slug}:bookmark/*"}, turn(ctx))
     [row] = runs(ctx)
     record = Traversal.load(row.record)
-    audience = Audience.audience("household", "h1", participants: ["x"])
+    audience = Domains.audience("household", "h1", participants: ["x"])
 
     v = Readback.audience_view(ctx.id, record, audience)
     assert Enum.map(hd(v.hops).items, & &1.citation) == [b(ctx, a)]
@@ -632,7 +632,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
     assert Enum.any?(hers.notices, &(&1 =~ "#{b(ctx, y)} no longer passes"))
     assert Enum.any?(hers.notices, &(&1 =~ "(1 new, 1 gone)"))
 
-    audience = Audience.audience("household", "h1", participants: ["x"])
+    audience = Domains.audience("household", "h1", participants: ["x"])
     v = Readback.audience_view(ctx.id, record, audience)
 
     assert [changed, fresh, told] = v.notices

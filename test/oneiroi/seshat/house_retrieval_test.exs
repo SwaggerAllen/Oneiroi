@@ -16,8 +16,8 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
   alias Oneiroi.Gaia.Commands
   alias Oneiroi.Gaia.HouseholdRouter
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Audience
-  alias Oneiroi.Kumbukumbu.Audience.Ledger
+  alias Oneiroi.Kumbukumbu.Domains
+  alias Oneiroi.Kumbukumbu.Domains.Ledger
   alias Oneiroi.Kumbukumbu.Edges.Learning
   alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall
   alias Oneiroi.Kumbukumbu.Retrieval.Madeleine
@@ -63,7 +63,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
       slug: r.slug,
       house: house,
       key: key,
-      dyad: Audience.audience("dyad", r.id)
+      dyad: nil
     }
 
     write(ctx, [{"design/plan.md", "iridescent egret", %{}}])
@@ -73,9 +73,12 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
   end
 
   defp ballot(c, allow, authority \\ %{}, deny \\ []) do
+    # Under the dyad's rules (kumbukumbu/domains#13, gaia#86) a default
+    # that allows reaches every outside audience, so the pool denies by
+    # default and its grants name who it reaches outside the house.
     ds =
       for {slug, default, grants, denied} <- [
-            {"pool", "allow", allow, deny},
+            {"pool", "deny", allow, deny},
             {"closed", "deny", [], []}
           ] do
         %{
@@ -212,12 +215,12 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
             labels: for(l <- r.labels, do: %{person: l["person"], domain: l["domain"]})
           }
 
-    allowed = MapSet.new(Kumbukumbu.audience_decide_for(c.id, inputs, audience, :hard).allowed)
+    allowed = MapSet.new(Kumbukumbu.domains_decide_for(c.id, inputs, audience).allowed)
     Enum.filter(classified, &MapSet.member?(allowed, &1.unit))
   end
 
-  defp public, do: Audience.audience("publication", "world")
-  defp house(c), do: Audience.audience("household", c.w.id)
+  defp public, do: Domains.audience("publication", "world")
+  defp house(c), do: Domains.audience("household", c.w.id)
   # Default context matches no words (kumbukumbu#236): recall finds a
   # unit by the query's vector, the fake's bag of words.
   # The house's vectors are the worker's (seshat/household#4): a fixture that
@@ -516,7 +519,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
                c.id,
                [dyad, copy],
                nil,
-               Audience.audience("processor", PassageIndex.model())
+               Domains.audience("processor", PassageIndex.model())
              )
   end
 
@@ -605,7 +608,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
              %{
                "slug" => "pool",
                "description" => "House pool",
-               "default" => "allow",
+               "default" => "deny",
                "allow" => []
              }
              | _
@@ -685,7 +688,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
                c.id,
                c.key,
                t.turn_ref,
-               Audience.audience("household", Ecto.UUID.generate())
+               Domains.audience("household", Ecto.UUID.generate())
              )
   end
 
@@ -743,7 +746,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
              &(&1.ref == r.citation and &1.text =~ "egret")
            )
 
-    assert {:ok, initial} = Kumbukumbu.delivery_check(c.id, c.key, t.turn_ref, c.dyad)
+    assert {:ok, initial} = Kumbukumbu.delivery_check(c.id, c.key, t.turn_ref, house(c))
     answer = "An iridescent egret by the pond."
     assert [] == Uses.from_reply(answer, c.slug)
 
@@ -774,7 +777,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     held = Fixtures.resident!(%{id: c.a.id})
     on_exit(fn -> File.rm_rf!(SimaQian.Backup.dir(held.id)) end)
     actor = Actor.new(:resident, held.id)
-    dyad = Audience.audience("dyad", held.id)
+    dyad = nil
     [cached] = ambient(c)
     spy()
     assert AgathosDaimon.held?(held.id)
@@ -1118,7 +1121,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     assert Enum.any?(rows(c), &(&1.state == "unclassified"))
     assert Enum.any?(rows(c), &("closed" in &1.domains))
 
-    # The embedding provider is no audience (kumbukumbu/audience#5): every
+    # The embedding provider is no audience (kumbukumbu/domains#5): every
     # current unit is sent, classified or not, closed or not. A member's
     # private source never is.
     Process.put({Fake, :observe_embedding}, fn model, texts ->
@@ -1226,7 +1229,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     assert revision == next.revision
     assert [] == CommonRecall.admit(c.id, [r], nil, c.dyad)
     # A catalogue denying every processor keeps no vector from the
-    # embedding provider, which is no audience (kumbukumbu/audience#5).
+    # embedding provider, which is no audience (kumbukumbu/domains#5).
     kept = stamps(c)
     ballot(c, [], %{}, ["processor"])
     assert {_, :ready} = PassageIndex.rebuild(c.id)
@@ -1407,7 +1410,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     assert [] == leaves(c, [row(c)], public())
 
     # A domain whose default denies every outside audience is embedded
-    # all the same (kumbukumbu/audience#5).
+    # all the same (kumbukumbu/domains#5).
     ballot(c, [])
     legacy(c)
     classify(c, "doc/design/other.md", ["closed"])
@@ -1528,7 +1531,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
         a: a,
         w: w,
         slug: payer.slug,
-        dyad: Audience.audience("dyad", payer.id)
+        dyad: nil
     }
 
     write(house, [{"design/plan.md", "iridescent egret", %{}}])
@@ -1641,7 +1644,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     assert_received {:embed, _, ["heron"]}
     refute_received {:embed, _, _}
     # Restricted, it is embedded at its new stamp by the next pass: no
-    # domain policy is read before embedding (kumbukumbu/audience#5).
+    # domain policy is read before embedding (kumbukumbu/domains#5).
     assert {:ok, %{more: false}} = PassageIndex.pass(c.id)
     assert_received {:embed, _, ["iridescent egret"]}
     refute_received {:embed, _, _}
@@ -1667,11 +1670,11 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     mate = Actor.new(:resident, other.id)
     assert {:ok, house} = Core.participate(mate)
 
-    # The pool names the first resident's own dyad in a deny, by id:
-    # domain policy decides no member's read (kumbukumbu/audience#3), so
+    # The pool names the first resident herself in a deny, by id:
+    # domain policy decides no member's read (kumbukumbu/domains#3), so
     # she pays for the house and reads it whole, as her housemate does.
     votes = [{c.a, "yes"}, {mate, "yes"}, {c.actor, "yes"}]
-    ballot(Map.put(c, :votes, votes), [], %{}, [%{kind: "dyad", id: c.id}])
+    ballot(Map.put(c, :votes, votes), [], %{}, [%{kind: "person", id: "resident:" <> c.id}])
     assert c.id == HouseIndexWorker.payer(house.members)
     assert [_] = Units.reachable([row(c)])
     spy()

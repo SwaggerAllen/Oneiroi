@@ -31,9 +31,9 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     id = turn.resident_id
     marks = bookmark_rows(id, Map.get(turn, :bookmark_rows) || Kumbukumbu.turn_bookmarks(id))
     room = Kumbukumbu.domain_now(id, turn.session_key)
-    # The audience a composition is made for on purpose, else her dyad's:
-    # an ordinary turn recalls whole (kumbukumbu/audience#10).
-    audience = Map.get(turn, :composed_for) || Kumbukumbu.audience("dyad", id)
+    # The audience a composition is made for on purpose, else none: an
+    # ordinary turn recalls whole (kumbukumbu/domains#16).
+    audience = Map.get(turn, :composed_for)
 
     allowed =
       Kumbukumbu.common_recall_admit(id, bookmarks(marks), room, audience)
@@ -484,10 +484,10 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   @doc false
   def repository_reads(turn, slug) do
     id = turn.resident_id
-    # The audience her answer goes to, else her dyad's: in her dyad her own
-    # promoted snapshot is represented by its source, past it by the house's
-    # copy. Nothing is cut for it (kumbukumbu/audience#10).
-    audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
+    # The audience her answer goes to, else none (her dyad): in her dyad her
+    # own promoted snapshot is represented by its source, past it by the
+    # house's copy. Nothing is cut for it (kumbukumbu/domains#16).
+    audience = Map.get(turn, :audience)
 
     # One tree read for both: her documents' words and the noun book are
     # read by their blobs' shas, through the caches keyed by them (apsu#79).
@@ -504,9 +504,9 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     id = turn.resident_id
     room = Kumbukumbu.domain_now(id, turn.session_key)
     today = AgathosDaimon.local_day(AgathosDaimon.local_zone(id), Clock.now())
-    # The audience a composition is made for on purpose, else her dyad's:
-    # an ordinary turn recalls whole (kumbukumbu/audience#10).
-    audience = Map.get(turn, :composed_for) || Kumbukumbu.audience("dyad", id)
+    # The audience a composition is made for on purpose, else none: an
+    # ordinary turn recalls whole (kumbukumbu/domains#16).
+    audience = Map.get(turn, :composed_for)
     locked = Kumbukumbu.memory_locked_sessions(id)
     marks = bookmark_rows(id, Map.get(turn, :bookmark_rows) || Kumbukumbu.turn_bookmarks(id))
     origins = Map.get(turn, :recall_origins, [])
@@ -596,7 +596,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   admit, today's journal included, and every noun part the noun book
   projects with no hold, each with the words the selection scores, so its
   chunks' digest is the candidate's. Classified or not, since the
-  embedding provider is no audience (kumbukumbu/audience#5); nothing
+  embedding provider is no audience (kumbukumbu/domains#5); nothing
   sealed or private, and nothing from a private session. Each turn still
   admits every record by its room and holds before a chunk can count.
   """

@@ -55,7 +55,7 @@ defmodule Oneiroi.Brain.Turn.Run do
     :purpose,
     :audience,
     # The audience a composition is made for on purpose (the oracle's,
-    # a redo's): her context assembled for it (kumbukumbu/audience#10).
+    # a redo's): her context assembled for it (kumbukumbu/domains#16).
     :composed_for,
     :sealed,
     :opening,
@@ -245,7 +245,7 @@ defmodule Oneiroi.Brain.Turn.Run do
       # its deliberate reads are noted under it.
       turn_ref: turn_ref,
       # Composed for an audience past the dyad on purpose
-      # (kumbukumbu/audience#10): its context soft-filtered for it.
+      # (kumbukumbu/domains#16): its context soft-filtered for it.
       audience: audience,
       composed_for: audience,
       started_at: Clock.now(),
@@ -498,7 +498,7 @@ defmodule Oneiroi.Brain.Turn.Run do
         ),
       purpose: Keyword.get(opts, :purpose, :chat),
       # Where the answer goes, when past the dyad: her context is
-      # assembled whole for it (kumbukumbu/audience#10).
+      # assembled whole for it (kumbukumbu/domains#16).
       audience: audience(resident_id, Keyword.get(opts, :audience)),
       # A composition for a named audience on purpose (a redo of a
       # withheld delivery): her context assembled for that audience.

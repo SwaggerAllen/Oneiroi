@@ -471,8 +471,8 @@ function Domains({contract,add}: {contract: HouseContract; add: (value: string) 
   const domains = catalogue.domains;
   const proposal = {domains: domains.length ? domains : [{slug:'common-room', description:'House members', default:'allow', allow:[], deny:[]}], authority: catalogue.authority, reason:''};
   return <Card title="House domains">
-    <p className={css.note}>Contributions belong to the house. Future members and later grants can reach earlier contributions. Only an explicit grant permits an outside audience.</p>
-    {!domains.some(d=>d.slug==='common-room') && <p className={css.text}>Common room · Members only by default. No outside grants.</p>}
+    <p className={css.note}>Contributions belong to the house. The house's domains work as a dyad's do: each domain's deny, else its allow, else its default decides what reaches an audience outside the house, and a later ballot reaches earlier contributions. Nothing decides what members read.</p>
+    {!domains.some(d=>d.slug==='common-room') && <p className={css.text}>Common room · No policy written, so it reaches every audience but the public ones (publication, processor).</p>}
     {domains.map(d=><div className={css.item} key={d.slug}>
       <strong>{d.slug}</strong> · {d.description}
       <p>Default {d.default} · Allow {grants(d.allow)} · Deny {grants(d.deny)}</p>

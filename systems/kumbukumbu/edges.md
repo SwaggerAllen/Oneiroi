@@ -124,4 +124,4 @@ Its tables: `kumbukumbu_edge`, `kumbukumbu_edge_turn`, `kumbukumbu_edge_source` 
 
 What its code calls, as its nested boundary declares it.
 
-Boundary deps, as `lib/oneiroi/kumbukumbu/edges.ex` declares them: agathos-daimon, kumbukumbu/audience, kumbukumbu/events, kumbukumbu/store.
+Boundary deps, as `lib/oneiroi/kumbukumbu/edges.ex` declares them: agathos-daimon, kumbukumbu/domains, kumbukumbu/events, kumbukumbu/store.

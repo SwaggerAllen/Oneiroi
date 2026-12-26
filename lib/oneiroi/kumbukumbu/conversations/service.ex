@@ -10,10 +10,10 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.SafeWord
   alias Oneiroi.Config
-  alias Oneiroi.Kumbukumbu.Audience
   alias Oneiroi.Kumbukumbu.Coders
   alias Oneiroi.Kumbukumbu.Conversation
   alias Oneiroi.Kumbukumbu.Conversation.Commands
+  alias Oneiroi.Kumbukumbu.Domains
   alias Oneiroi.Kumbukumbu.Error
   alias Oneiroi.Kumbukumbu.Letters
   alias Oneiroi.Kumbukumbu.Retrieval
@@ -162,11 +162,12 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
   (`{:domain, current}`), or, with `across?`, her deliberate cross,
   every domain (`:any`). A key no session has is the common room.
   """
-  @spec within(String.t(), String.t() | nil, boolean()) :: :any | {:domain, Domains.t()}
+  @spec within(String.t(), String.t() | nil, boolean()) ::
+          :any | {:domain, %{person: String.t(), domain: String.t()} | nil}
   def within(_resident_id, _session_key, true), do: :any
 
   def within(resident_id, session_key, _across?),
-    do: {:domain, Audience.domains_current(resident_id, session_key)}
+    do: {:domain, Domains.rooms_current(resident_id, session_key)}
 
   @doc """
   Whether `domain` may be named in session `key` (kumbukumbu#90): the
@@ -200,7 +201,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
       Scope.resident(resident_id, fn ->
         case Store.session(key) do
           nil -> nil
-          session -> Audience.domains_counterpart(session, resident_id)
+          session -> Domains.rooms_counterpart(session, resident_id)
         end
       end) || "resident:" <> resident_id
   end

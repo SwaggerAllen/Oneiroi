@@ -56,18 +56,18 @@ defmodule Oneiroi.Kumbukumbu do
       # oneiroi:allow unwrapped_export a struct the brain and the library build and pass to recall
       Retrieval.CommonRecall.Candidate,
       # oneiroi:allow unwrapped_export the scene deriver the library hands to Oneiroi.Derived.step as a module
-      Audience.SceneFacts,
+      Domains.SceneFacts,
       # oneiroi:allow unwrapped_export a behaviour Ethos implements: a module, not a call
       Memory.Tree,
       # oneiroi:allow unwrapped_export a behaviour Seshat implements: a module, not a call
       Memory.Records,
       # oneiroi:allow unwrapped_export a behaviour Eunomia implements: a module, not a call
-      Audience.DisclosureJudge
+      Domains.DisclosureJudge
     ]
 
-  alias Oneiroi.Kumbukumbu.Audience
   alias Oneiroi.Kumbukumbu.Coders
   alias Oneiroi.Kumbukumbu.Conversations
+  alias Oneiroi.Kumbukumbu.Domains
   alias Oneiroi.Kumbukumbu.Errors
   alias Oneiroi.Kumbukumbu.Letters
   alias Oneiroi.Kumbukumbu.Memory
@@ -294,33 +294,33 @@ defmodule Oneiroi.Kumbukumbu do
   @doc "A resolved audience (kumbukumbu#79): kind, id, and optionally participants, visibility and route."
   @spec audience(String.t(), String.t(), keyword()) :: map()
   defexport(audience(kind, id, opts \\ []),
-    do: Audience.audience(kind, id, opts)
+    do: Domains.audience(kind, id, opts)
   )
 
   @doc "Whether a turn's composition may be delivered to an audience (kumbukumbu#80): `{:ok, decision}`, or withheld by policy, nothing delivered."
   @spec delivery_check(String.t(), String.t() | nil, String.t() | nil, map()) ::
           {:ok, map()} | {:error, term()}
   defexport(delivery_check(resident_id, session_key, turn_ref, audience),
-    do: Audience.ledger_check(resident_id, session_key, turn_ref, audience)
+    do: Domains.ledger_check(resident_id, session_key, turn_ref, audience)
   )
 
   @doc "The same check with the words to be delivered (kumbukumbu#82): held back, the disclosure judge reviews them, and a clean verdict delivers."
   @spec delivery_check(String.t(), String.t() | nil, String.t() | nil, map(), String.t() | nil) ::
           {:ok, map()} | {:error, term()}
   defexport(delivery_check(resident_id, session_key, turn_ref, audience, candidate),
-    do: Audience.ledger_check(resident_id, session_key, turn_ref, audience, candidate)
+    do: Domains.ledger_check(resident_id, session_key, turn_ref, audience, candidate)
   )
 
   @doc "A turn's input ledger as a derived artifact keeps it (kumbukumbu#83): ids, refs, turns and labels, never words."
   @spec turn_ledger(String.t(), String.t() | nil, String.t() | nil) :: [map()]
   defexport(turn_ledger(resident_id, session_key, turn_ref),
-    do: resident_id |> Audience.ledger_inputs(session_key, turn_ref) |> Audience.ledger_encode()
+    do: resident_id |> Domains.ledger_inputs(session_key, turn_ref) |> Domains.ledger_encode()
   )
 
   @doc "Whether a file's words at a commit may reach an audience (kumbukumbu#83): against the writing turn's ledger, reviewed when held back."
   @spec delivery_check_file(String.t(), map(), map(), map()) :: {:ok, map()} | {:error, term()}
   defexport(delivery_check_file(resident_id, turn, audience, file),
-    do: Audience.ledger_check_file(resident_id, turn, audience, file)
+    do: Domains.ledger_check_file(resident_id, turn, audience, file)
   )
 
   @doc "A turn's calls as a reader may open them (kumbukumbu#258): `{:ok, turn}`, `{:closed, state, message}` or `:not_found`."
@@ -340,41 +340,41 @@ defmodule Oneiroi.Kumbukumbu do
 
   @doc "The words of a turn's sections that may hold restricted material (kumbukumbu#82), kept for the disclosure judge."
   defexport(note_sections(resident_id, turn_ref, texts),
-    do: Audience.turn_reads_sections(resident_id, turn_ref, texts)
+    do: Domains.turn_reads_sections(resident_id, turn_ref, texts)
   )
 
   @doc "The section names whose words a disclosure judge may need (kumbukumbu#82)."
-  defexport(restricted_sections(), do: Audience.ledger_restricted_sections())
+  defexport(restricted_sections(), do: Domains.ledger_restricted_sections())
 
   @doc "The soul lines an audience past the dyad may not hear, as guidance for a turn whose answer goes there (kumbukumbu#91)."
   @spec soul_guidance(String.t(), map()) :: [String.t()]
   defexport(soul_guidance(resident_id, audience),
-    do: Audience.ledger_soul_guidance(resident_id, audience)
+    do: Domains.ledger_soul_guidance(resident_id, audience)
   )
 
-  @doc "A composition made for a named audience on purpose (kumbukumbu/audience#10): the sections and window rows kept, the citations withheld, the ledger recorded."
+  @doc "A composition made for a named audience on purpose (kumbukumbu/domains#16): the sections and window rows kept, the citations withheld, the ledger recorded."
   @spec assemble_for(String.t(), String.t(), String.t(), map(), [String.t()], [map()]) :: map()
   defexport(assemble_for(resident_id, session_key, turn_ref, audience, names, rows),
-    do: Audience.ledger_assemble(resident_id, session_key, turn_ref, audience, names, rows)
+    do: Domains.ledger_assemble(resident_id, session_key, turn_ref, audience, names, rows)
   )
 
   @doc "A page of a record a turn was shown (brain#177): its ref and version, the exact words and where they start; what the memory door's read check reads."
   @spec note_shown(String.t(), String.t() | nil, String.t(), String.t(), non_neg_integer()) ::
           :ok
   defexport(note_shown(resident_id, turn_ref, ref, text, from),
-    do: Audience.turn_reads_shown(resident_id, turn_ref, ref, text, from)
+    do: Domains.turn_reads_shown(resident_id, turn_ref, ref, text, from)
   )
 
   @doc "What a turn was shown (brain#177): `[{ref, text, from}]`."
   @spec turn_shown(String.t(), String.t() | nil) :: [{String.t(), String.t(), non_neg_integer()}]
   defexport(turn_shown(resident_id, turn_ref),
-    do: Audience.turn_reads_shown_of(resident_id, turn_ref)
+    do: Domains.turn_reads_shown_of(resident_id, turn_ref)
   )
 
   @doc "A turn read these inputs deliberately (kumbukumbu#80): its ledger counts them."
   @spec note_read(String.t(), String.t() | nil, [map()]) :: :ok
   defexport(note_read(resident_id, turn_ref, inputs),
-    do: Audience.turn_reads_note(resident_id, turn_ref, inputs)
+    do: Domains.turn_reads_note(resident_id, turn_ref, inputs)
   )
 
   @doc "The labels a turn's derived artifact keeps (kumbukumbu#84): every distinct label its context held, never words; [] for no turn."
@@ -384,8 +384,8 @@ defmodule Oneiroi.Kumbukumbu do
       if(is_binary(turn_ref),
         do:
           resident_id
-          |> Audience.ledger_inputs(session_key, turn_ref)
-          |> Audience.ledger_label_set(),
+          |> Domains.ledger_inputs(session_key, turn_ref)
+          |> Domains.ledger_label_set(),
         else: []
       )
   )
@@ -427,17 +427,16 @@ defmodule Oneiroi.Kumbukumbu do
     do: Memory.feedback_used(resident_id, turn_ref)
   )
 
-  @doc "Each numbered bookmark's labels by its anchor turn's domain (kumbukumbu/audience#12): `%{number => labels}`."
+  @doc "Each numbered bookmark's labels by its anchor turn's domain (kumbukumbu/domains#12): `%{number => labels}`."
   @spec bookmark_labels(String.t(), [pos_integer()]) :: %{pos_integer() => [map()]}
   defexport(bookmark_labels(resident_id, numbers),
-    do: Audience.ledger_bookmark_labels(resident_id, numbers)
+    do: Domains.ledger_bookmark_labels(resident_id, numbers)
   )
 
-  @doc "A section of pieces was in a turn's context (kumbukumbu/audience#12): each piece joins its ledger by its own labels, with its own words for a judge."
+  @doc "A section of pieces was in a turn's context (kumbukumbu/domains#12): each piece joins its ledger by its own labels, with its own words for a judge."
   @spec note_pieces(String.t(), String.t() | nil, String.t(), [map()]) :: :ok
   defexport(note_pieces(resident_id, turn_ref, name, pieces),
-    do:
-      Audience.turn_reads_note(resident_id, turn_ref, Audience.ledger_piece_inputs(name, pieces))
+    do: Domains.turn_reads_note(resident_id, turn_ref, Domains.ledger_piece_inputs(name, pieces))
   )
 
   @doc "A turn read a derived artifact (kumbukumbu#84): its kept labels join the turn's ledger, with its words for a judge; none kept is unclassified."
@@ -451,47 +450,47 @@ defmodule Oneiroi.Kumbukumbu do
         ) :: :ok
   defexport(note_read_labelled(resident_id, turn_ref, id, ref, labels, text),
     do:
-      Audience.turn_reads_note(
+      Domains.turn_reads_note(
         resident_id,
         turn_ref,
-        Audience.ledger_read_inputs(id, ref, labels, text)
+        Domains.ledger_read_inputs(id, ref, labels, text)
       )
   )
 
   @doc "Ledger inputs as a derived artifact keeps them (kumbukumbu#84): ids, refs, turns and labels."
-  defexport(encode_inputs(inputs), do: Audience.ledger_encode(inputs))
+  defexport(encode_inputs(inputs), do: Domains.ledger_encode(inputs))
 
   @doc "A whole conversation's messages as kept ledger inputs, by their domains (kumbukumbu#84), for a source read whole."
   defexport(transcript_ledger(resident_id, session_key),
     do:
       resident_id
-      |> Audience.ledger_message_inputs(session_key, 100_000)
-      |> Audience.ledger_encode()
+      |> Domains.ledger_message_inputs(session_key, 100_000)
+      |> Domains.ledger_encode()
   )
 
   @doc "The timeline's bookmarks' labels as kept labels (kumbukumbu#84): every domain they hold, or the common room."
   defexport(timeline_label_set(resident_id),
-    do: Audience.ledger_label_set([%{labels: Audience.ledger_timeline_labels(resident_id)}])
+    do: Domains.ledger_label_set([%{labels: Domains.ledger_timeline_labels(resident_id)}])
   )
 
-  @doc "What of a kept ledger may not reach `audience` (kumbukumbu/audience#10): the domains in conflict, [] when it all may; a source for a composition bound there."
+  @doc "What of a kept ledger may not reach `audience` (kumbukumbu/domains#16): the domains in conflict, [] when it all may; a source for a composition bound there."
   @spec ledger_withheld(String.t(), [map()], map()) :: [String.t()]
   defexport(ledger_withheld(resident_id, ledger, audience),
-    do: Audience.ledger_withheld_domains(resident_id, ledger, audience)
+    do: Domains.ledger_withheld_domains(resident_id, ledger, audience)
   )
 
-  @doc "A turn's messages' labels as kept labels (kumbukumbu/audience#11), or [] when no such turn is held: what a portrait claim citing it carries."
+  @doc "A turn's messages' labels as kept labels (kumbukumbu/domains#11), or [] when no such turn is held: what a portrait claim citing it carries."
   @spec turn_label_set(String.t(), String.t()) :: [map()]
   defexport(turn_label_set(resident_id, turn_ref),
-    do: Audience.ledger_turn_label_set(resident_id, turn_ref)
+    do: Domains.ledger_turn_label_set(resident_id, turn_ref)
   )
 
-  @doc "Kept labels as a kept ledger, one entry each (kumbukumbu/audience#11)."
-  defexport(labels_ledger(labels), do: Audience.ledger_labels_ledger(labels))
+  @doc "Kept labels as a kept ledger, one entry each (kumbukumbu/domains#11)."
+  defexport(labels_ledger(labels), do: Domains.ledger_labels_ledger(labels))
 
   @doc "Her own request for a judge's read of her words against the soul lines an audience may not hear (kumbukumbu#91); the soul never calls the judge otherwise."
   defexport(review_soul(resident_id, session_key, turn_ref, audience, text),
-    do: Audience.ledger_review_soul(resident_id, session_key, turn_ref, audience, text)
+    do: Domains.ledger_review_soul(resident_id, session_key, turn_ref, audience, text)
   )
 
   @doc "The union of a kept ledger's labels (kumbukumbu#84), for a file read."
@@ -499,7 +498,7 @@ defmodule Oneiroi.Kumbukumbu do
   defexport(ledger_labels(ledger),
     do:
       if(is_list(ledger),
-        do: ledger |> Audience.ledger_decode() |> Audience.ledger_label_set(),
+        do: ledger |> Domains.ledger_decode() |> Domains.ledger_label_set(),
         else: nil
       )
   )
@@ -507,7 +506,7 @@ defmodule Oneiroi.Kumbukumbu do
   @doc "A bookmark as a ledger input, labelled by its domain (kumbukumbu#80)."
   @spec bookmark_input(String.t(), map()) :: map()
   defexport(bookmark_input(resident_id, bookmark),
-    do: Audience.ledger_bookmark_input(resident_id, bookmark)
+    do: Domains.ledger_bookmark_input(resident_id, bookmark)
   )
 
   @doc "Opens a session of a kind for the resident with the accounts party to it; returns its key."
@@ -953,13 +952,13 @@ defmodule Oneiroi.Kumbukumbu do
   @doc "The current domain of a conversation (P23-R1, kumbukumbu#72): the last one named in it, as `%{person, domain}`, or nil for the common room."
   @spec domain_now(String.t(), String.t() | nil) :: map() | nil
   defexport(domain_now(resident_id, session_key),
-    do: Audience.domains_current(resident_id, session_key)
+    do: Domains.rooms_current(resident_id, session_key)
   )
 
   @doc "A session row's current domain (kumbukumbu#72), read off the row: the last one named, or its opening one, or nil."
   @spec session_domain(map()) :: map() | nil
   defexport(session_domain(session),
-    do: Audience.domains_of_session(session, session.resident_id)
+    do: Domains.rooms_of_session(session, session.resident_id)
   )
 
   @doc "What a search from a turn in `session_key` reaches (kumbukumbu#72): its domain and the common room, or every domain when `across?`."
@@ -1851,9 +1850,9 @@ defmodule Oneiroi.Kumbukumbu do
     do: Memory.tool_rows(resident_id, from_at, to_at)
   )
 
-  @doc "Inputs' labels as kept labels (kumbukumbu#101): `Audience.ledger_label_set/1`."
+  @doc "Inputs' labels as kept labels (kumbukumbu#101): `Domains.ledger_label_set/1`."
   @spec input_labels([map()]) :: [map()]
-  defexport(input_labels(inputs), do: Audience.ledger_label_set(inputs))
+  defexport(input_labels(inputs), do: Domains.ledger_label_set(inputs))
 
   @doc "Every domain her agreement does not declare back to the common room (kumbukumbu#106): messages, conversations, classifications."
   @spec clear_undeclared_domains(String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
@@ -2048,7 +2047,7 @@ defmodule Oneiroi.Kumbukumbu do
   @doc "Decide reach for individual noun parts (kumbukumbu/memory#3)."
   @spec noun_reach(String.t(), list(), map()) :: map()
   defexport(noun_reach(id, inputs, audience),
-    do: Audience.decide_for(id, inputs, audience, :hard)
+    do: Domains.decide_for(id, inputs, audience)
   )
 
   # What other systems reach in the subsystems (apsu#94): each a door on
@@ -2085,22 +2084,22 @@ defmodule Oneiroi.Kumbukumbu do
   @doc "Through `Oneiroi.Kumbukumbu.Store.context_texts_export/2`."
   defexport(context_texts_export(arg1, arg2), do: Store.context_texts_export(arg1, arg2))
 
-  @doc "Through `Oneiroi.Kumbukumbu.Audience.house_policy_domains/1`."
-  defexport(house_policy_domains(arg1), do: Audience.house_policy_domains(arg1))
+  @doc "Through `Oneiroi.Kumbukumbu.Domains.house_policy_domains/1`."
+  defexport(house_policy_domains(arg1), do: Domains.house_policy_domains(arg1))
 
-  @doc "Through `Oneiroi.Kumbukumbu.Audience.scene_facts_for_scenes/2`."
-  defexport(scene_facts_for_scenes(arg1, arg2), do: Audience.scene_facts_for_scenes(arg1, arg2))
+  @doc "Through `Oneiroi.Kumbukumbu.Domains.scene_facts_for_scenes/2`."
+  defexport(scene_facts_for_scenes(arg1, arg2), do: Domains.scene_facts_for_scenes(arg1, arg2))
 
-  @doc "Through `Oneiroi.Kumbukumbu.Audience.scene_facts_owner/1`."
-  defexport(scene_facts_owner(arg1), span: false, do: Audience.scene_facts_owner(arg1))
+  @doc "Through `Oneiroi.Kumbukumbu.Domains.scene_facts_owner/1`."
+  defexport(scene_facts_owner(arg1), span: false, do: Domains.scene_facts_owner(arg1))
 
-  @doc "Through `Oneiroi.Kumbukumbu.Audience.scene_facts_normalize/1`."
-  defexport(scene_facts_normalize(arg1), span: false, do: Audience.scene_facts_normalize(arg1))
+  @doc "Through `Oneiroi.Kumbukumbu.Domains.scene_facts_normalize/1`."
+  defexport(scene_facts_normalize(arg1), span: false, do: Domains.scene_facts_normalize(arg1))
 
-  @doc "Through `Oneiroi.Kumbukumbu.Audience.scene_facts_range/2`."
+  @doc "Through `Oneiroi.Kumbukumbu.Domains.scene_facts_range/2`."
   defexport(scene_facts_range(arg1, arg2),
     span: false,
-    do: Audience.scene_facts_range(arg1, arg2)
+    do: Domains.scene_facts_range(arg1, arg2)
   )
 
   @doc "Through `Oneiroi.Kumbukumbu.Letters.react_rules_validate/1`."
@@ -2397,11 +2396,11 @@ defmodule Oneiroi.Kumbukumbu do
   @doc "Through `Oneiroi.Kumbukumbu.Conversations.open_recorded/1`, the suite's alone (daedalus#16)."
   defexport(session_open_recorded(fields), test: true, do: Conversations.open_recorded(fields))
 
-  @doc "Through `Oneiroi.Kumbukumbu.Audience.decide/4`."
-  defexport(audience_decide(arg1, arg2, arg3, arg4), do: Audience.decide(arg1, arg2, arg3, arg4))
+  @doc "Through `Oneiroi.Kumbukumbu.Domains.decide/3`."
+  defexport(domains_decide(arg1, arg2, arg3), do: Domains.decide(arg1, arg2, arg3))
 
-  @doc "Through `Oneiroi.Kumbukumbu.Audience.decide_for/4`."
-  defexport(audience_decide_for(arg1, arg2, arg3, arg4),
-    do: Audience.decide_for(arg1, arg2, arg3, arg4)
+  @doc "Through `Oneiroi.Kumbukumbu.Domains.decide_for/3`."
+  defexport(domains_decide_for(arg1, arg2, arg3),
+    do: Domains.decide_for(arg1, arg2, arg3)
   )
 end

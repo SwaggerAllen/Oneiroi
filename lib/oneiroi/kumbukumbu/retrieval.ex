@@ -8,7 +8,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval do
     deps: [
       Oneiroi.AgathosDaimon,
       Oneiroi.Nisaba,
-      Oneiroi.Kumbukumbu.Audience,
+      Oneiroi.Kumbukumbu.Domains,
       Oneiroi.Kumbukumbu.Edges,
       Oneiroi.Kumbukumbu.Store,
       Oneiroi.Kumbukumbu.Error

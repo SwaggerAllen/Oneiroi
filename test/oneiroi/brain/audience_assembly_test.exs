@@ -1,6 +1,6 @@
 defmodule Oneiroi.Brain.AudienceAssemblyTest do
   @moduledoc """
-  Assembly and an audience (kumbukumbu/audience#10): an ordinary turn
+  Assembly and an audience (kumbukumbu/domains#16): an ordinary turn
   whose answer goes to the house is assembled whole, and what it writes
   to the house is decided when it is written. A composition made for the
   house on purpose (a redo of a withheld delivery) takes the soft path:

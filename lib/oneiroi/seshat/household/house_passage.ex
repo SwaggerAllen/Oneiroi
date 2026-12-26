@@ -63,7 +63,7 @@ defmodule Oneiroi.Seshat.Household.PassageIndex do
   withheld since the pass began is skipped with no call, and the pass
   goes on and says more waits. No domain policy is read before a unit's
   words are sent: the embedding provider is no audience
-  (kumbukumbu/audience#5). `{:ok, %{house:, more:}}` where `more`
+  (kumbukumbu/domains#5). `{:ok, %{house:, more:}}` where `more`
   says units still wait; `{:error, :degraded}` at the first failed call,
   every vector already written kept; her refusal when she can no longer
   read the house. A pass that leaves nothing waiting drops the rows no

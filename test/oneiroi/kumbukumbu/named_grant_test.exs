@@ -12,7 +12,7 @@ defmodule Oneiroi.Kumbukumbu.NamedGrantTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Audience
+  alias Oneiroi.Kumbukumbu.Domains
   alias Oneiroi.Seshat
 
   setup do
@@ -52,7 +52,7 @@ defmodule Oneiroi.Kumbukumbu.NamedGrantTest do
 
   defp decide(ctx, his) do
     input = %{id: "x", ref: "x", labels: [%{person: his, domain: "recovery"}]}
-    Audience.decide_for(ctx.id, [input], Kumbukumbu.audience("household", ctx.witness.id), :hard)
+    Domains.decide_for(ctx.id, [input], Kumbukumbu.audience("household", ctx.witness.id))
   end
 
   test "a grant naming the household by its slug reaches it by its id", ctx do

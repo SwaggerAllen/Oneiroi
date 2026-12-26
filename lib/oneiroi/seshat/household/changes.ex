@@ -86,7 +86,7 @@ defmodule Oneiroi.Seshat.Household.Changes do
 
   # A queued set carries immutable blob ids. A changed document must
   # come through a new set with its own classification.
-  # A member reads the whole house (kumbukumbu/audience#3): an item is
+  # A member reads the whole house (kumbukumbu/domains#3): an item is
   # kept while its blob is the one queued and its unit is still there,
   # and no label or classification state drops it.
   def authorized(items, view, house, id) do

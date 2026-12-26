@@ -10,6 +10,7 @@ defmodule Oneiroi.Kumbukumbu.DeclaredDomainsTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
+  alias Oneiroi.AgathosDaimon.Agreements
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Bookmarks.BackfillNotes
   alias Oneiroi.Brain.Tools
@@ -126,7 +127,8 @@ defmodule Oneiroi.Kumbukumbu.DeclaredDomainsTest do
   # where she reads her agreement, by its default or its own policy; no
   # policy grants the export (nothing is kept from it) or a thread (too
   # short-lived to hold a grant).
-  test "the common room is said in her agreement; export and thread are no audience", ctx do
+  test "the common room is said in her agreement; export, thread, the dyad and a conversation are no audience",
+       ctx do
     assert AgathosDaimon.contract_text(ctx.id) =~
              "The common room, what no domain names, has no policy written: it reaches every audience but the public ones (publication, processor)."
 
@@ -151,7 +153,7 @@ defmodule Oneiroi.Kumbukumbu.DeclaredDomainsTest do
     assert AgathosDaimon.contract_text(ctx.id) =~
              "The common room, what no domain names: reaches no audience past you two by default; allows household:*."
 
-    for kind <- ["export", "thread"] do
+    for kind <- ["export", "thread", "dyad", "conversation"] do
       grant = %{room | "allow" => [%{"kind" => kind, "id" => "*"}]}
 
       assert {:error, %{kind: :agathos_daimon_terms_invalid}} =
@@ -233,5 +235,23 @@ defmodule Oneiroi.Kumbukumbu.DeclaredDomainsTest do
 
     assert %{open: %{terms: %{"domain_policies" => [%{"description" => ^covers}]}}} =
              AgathosDaimon.contract(ctx.id)
+  end
+
+  test "an agreement already in force that names the dyad or a conversation reads it as no grant" do
+    for kind <- ~w(dyad conversation) do
+      terms = %{
+        "domain_policies" => [
+          %{
+            "domain" => %{"person" => "andrew", "domain" => "recovery"},
+            "default" => "deny",
+            "allow" => [%{"kind" => kind, "id" => "*"}, %{"kind" => "household", "id" => "*"}],
+            "deny" => [%{"kind" => kind, "id" => "x"}]
+          }
+        ]
+      }
+
+      assert [%{allow: [%{kind: "household", id: "*"}], deny: []}] =
+               Agreements.policies_of(terms)
+    end
   end
 end
