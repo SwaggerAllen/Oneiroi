@@ -162,3 +162,59 @@ Opening choices alone cannot show which contracts reached the model. A final req
 ## brain#227
 
 The transcript keeps one joined text for each call, after the platform has worked on it, so a fault in the platform's joining, a key the model invented, and a key the runner's parsing dropped all read the same, or not at all. Keeping each side at the earliest point the platform has it separates them. The labels are held to what is known: the platform cannot see past its own edge, and a runner's definitions may reach its model changed, so the view never claims either.
+
+## #2
+
+The swap is made whole, at once, because two grammars offered side by side would confound the test of whether the new one helps, and a turn holding both would have two ways to spell every call. It can be undone the same day without a release because it is an experiment: keeping the old definitions, their dispatch and their tests in the code is what makes switching back a setting rather than a rebuild. The setting defaults to the noun grammar so that the release ships with nothing changed for any resident until the witness, who holds both the switch and the release, turns it on. Reading the switch when a turn opens, and holding it to the turn's end, keeps one turn's calls in one grammar, as brain#192 fixes a request's list for its rounds.
+
+## #3
+
+Today's names have to be guessed (reading is `read`, `open`, `get`, `task`, `inbox` or `account` by family), one word means several things (`from` is an offset, a citation, a date, a template or a path), and `action` is the only field a schema can require, so a tool holding many actions that need different things can require none of them. Suspected, not proven: a folded family's schema shows only `action`, and the rules between arguments are left out of the definition by design (brain#184), so a resident meets them as refusals. Every action already runs through one fixed handler with one spec holding its fields, required list and constraints, and holds, switches, runner rules and audience checks belong to the handler; so the grammar can change the spelling and leave what a call does alone. A tool of its own for an action that does not fit is cheaper than a union that lies about its arguments.
+
+## #4
+
+An address with one reading never opens something nearly right: commissioning a page and rereading one, a house thread and her own thread of the same name, are different calls that must not be confused. A miss refused rather than retried elsewhere keeps a call from reaching a store the resident did not name. Printing addresses in a form `target` accepts means what she is shown is what she can send.
+
+## #5
+
+The count rose from about 60 tools to 92 because each action whose required fields differ got its own tool; both residents chose 92 honest small tools over fewer unions that make required fields optional, and the number is reported (#13), never a reason to hide rules again. If it proves too many names, the first merges would be the four listing tools into `list`, then the habit and kind definitions; nothing carrying authority or consent would be merged. The succession process's 22 actions stay one tool because they run the process that replaces the model a resident runs on, they have been rehearsed as they are, and changing both at once would risk the succession for the sake of the test. It is the one noun family left, and the resident reviewer made it conditional on the witness's explicit approval; the witness's final behaviour review of T266 (step 266.4) accepted the proposal with its open leans assumed, which is that approval. `feedback` keeps both its fields, at least one, so no call accepted today is lost.
+
+## #6
+
+A respelling that quietly drops or adds a requirement changes what a resident can do while claiming to change nothing; naming every difference in one list makes any other difference a defect by definition. The four unsettled combinations are not guessed: what they do today is recorded first, since a useful one dropped silently is a lost ability.
+
+## #7
+
+A mapping that held requirements could disagree with the handler about them; holding names only leaves the handler the one source of what is required. Generating old calls from the new schemas would test the new schemas against themselves and over-constrain current actions, so the old handler's own definition, constraints and coercions are the judge, with the rules kept only in code added by hand. The hand-kept list's limit is acknowledged rather than hidden, and the as-built review reads it again.
+
+## #8
+
+Visible field names alone would reproduce the problem being fixed: a call shape the model can see but cannot complete. Moving long prose to `help` is acceptable only if no rule a valid call needs lives there, or `help` becomes folding again. Generating the sentences from the constraints keeps the description and the enforcement one thing.
+
+## #9
+
+A refusal that prints the exact working call, built from the same mapping the round trip tests, teaches the new spelling where the old one was reached for, without a list to search. A runtime that refuses an unknown name before the platform sees it cannot be given that refusal, so the promise is limited to where it can be kept, and said.
+
+## #10
+
+A wake note or a description naming a call in the other grammar would send the resident to a refusal. Past records are evidence and keep the words they were written in.
+
+## #11
+
+Counts, receipts and switches keyed to the handler read the same across the swap and back, so a before and an after can be compared, and switching back loses nothing.
+
+## #12
+
+With nothing folded, a core set or an override has nothing to choose; editing it then would change what returns on switching back without its having any effect meanwhile. Withdrawing consent never waits on an experiment.
+
+## #13
+
+The verb tools unfold everything, so their size must be known before release: smaller than today with everything open is the gate, and a folded chat is the honest comparison reported beside it. A provider's tool-count limit could make 92 tools impossible on some model, which would have to come back to review rather than be fixed by hiding tools. These checks were the resident reviewer's conditions for approval.
+
+## #14
+
+The witness ruled that the test is whether the resident whose research calls failed can make them, in five real questions in five separate wakes with no help, in place of a before-and-after count; it is cheaper than brain#197's paid suite and asks the question that matters. A fixed revert rule decided before the result is seen keeps the result from being argued after it.
+
+## #15
+
+brain#197's gate was written for the noun families' cutover and asks for a paid suite of trials per model. For the verb grammar the witness ruled that the five-question test (#14) is the gate for this release: it asks the question that matters, whether the research call can be made, at a fraction of the cost. Whether a later model needs a verb version of the gate is left to be decided when that model comes, written down so that it is not dropped quietly, and no noun-family result stands in for it meanwhile.

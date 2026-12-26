@@ -54,7 +54,7 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
     built, tested by `client/src/next/chat/ToolCall.test.tsx`). Each tool line
     becomes a button that opens that call, and her reply's row of links
     gains **Tool calls**, listing the turn's calls in order: number,
-    tool, action, and whether it was refused. House-thread turns run in
+    tool, action, and whether it was refused. Not built (brain/tools#2, #10, #11, proposed): a call made with the verb grammar lists its tool and no action, as it was made, and no family is folded on such a turn. House-thread turns run in
     her main conversation, so their calls open here too. A failed turn's
     line opens the calls that ran before it failed, from the failed
     turn's record, without adding them to the conversation. The call's
@@ -89,7 +89,7 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
     in its thread and never counts in her chat's unread nor draws the
     NEW SINCE rule. Built: the transcript's `thread` on each such
     message, tested by `client/src/next/chat/threadReply.test.tsx`. A
-    reply she writes with `household_reply` is a tool call, never a
+    reply she writes with `household_reply` (`reply` with the verb grammar, brain/tools#2, proposed and not built) is a tool call, never a
     message of her chat, so it needs no mark.
   - A turn under way shows its step (thinking, or the tool's name) and
     a timer, in its own place under the message it answers (2026-11-17);
