@@ -37,7 +37,8 @@ defmodule Oneiroi.Subsystem.Registry do
   A registry's entries alone, without the facades that declared them:
   what a system's own callback (`config/0`, `children/0`) answers.
   Walked on every call, so an entry a facade reads from a setting at run
-  time (a child switched on or off) is current.
+  time (a child switched on or off) is current: the read a registry a
+  facade names in `dynamic:` (apsu#96) takes.
   """
   @spec entries(module(), atom()) :: [term()]
   def entries(system, key) when is_atom(key),
@@ -47,12 +48,37 @@ defmodule Oneiroi.Subsystem.Registry do
   A registry's entries as `entries/2` gives them, gathered once and kept
   in `:persistent_term`: for a registry read on a hot path whose entries
   are fixed once the application is compiled (`errors/0`, read on every
-  error built). A registry whose entries read a setting at run time takes
-  `entries/2` instead, since a kept answer would not see it change.
+  error built). A registry any facade names in `dynamic:` (apsu#96), its
+  entries read from a setting at run time, is refused outright and never
+  kept, naming the facades: a kept answer would not see the setting
+  change, so it is read with `entries/2`.
   """
   @spec gathered(module(), atom()) :: [term()]
   def gathered(system, key) when is_atom(key),
-    do: cached({system, key}, fn -> entries(system, key) end)
+    do: cached({system, key}, fn -> gather!(system, subsystems(system), key) end)
+
+  @doc false
+  # `gathered/2`'s gather over a given facade list, apart as `collect/3`
+  # is so a test can hand it facades the application spec does not list.
+  @spec gather!(module(), [module()], atom()) :: [term()]
+  def gather!(system, facades, key) do
+    case Enum.filter(facades, &(key in dynamic(&1))) do
+      [] ->
+        for {_facade, entry} <- collect(system, facades, key), do: entry
+
+      dynamic ->
+        raise ArgumentError,
+              "#{inspect(system)}'s #{key} registry reads a setting in " <>
+                Enum.map_join(dynamic, " and ", &inspect/1) <>
+                " (dynamic:), so it is never kept: read it with entries/2"
+    end
+  end
+
+  defp dynamic(facade) do
+    if function_exported?(facade, :__oneiroi_dynamic__, 0),
+      do: facade.__oneiroi_dynamic__(),
+      else: []
+  end
 
   @doc false
   # The registry over a given facade list: `registry/2`'s body, apart
