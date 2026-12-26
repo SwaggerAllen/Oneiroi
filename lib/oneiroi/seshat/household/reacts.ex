@@ -42,17 +42,17 @@ defmodule Oneiroi.Seshat.Household.Reacts do
   # `space:` anything but the house is refused as not a house thread.
   def react(%Actor{} = actor, thread_name, post, glyph, opts \\ []) do
     with :ok <- house_space(Keyword.get(opts, :space, :house)),
-         {:ok, w} <- Workspace.core_participate(actor, :house),
-         :ok <- Workspace.core_may_post(actor, w),
+         {:ok, w} <- Workspace.participate(actor, :house),
+         :ok <- Workspace.may_post(actor, w),
          thread when is_binary(thread) <-
            Words.thread_path(to_string(thread_name || "")) ||
              Words.no_thread(thread_name),
          {:ok, post} <- post_of(post),
          {:ok, glyph} <- Kumbukumbu.react_rules_validate(glyph),
-         {:ok, _view} <- Workspace.core_provision_for_write(w) do
-      by = Workspace.core_author(w, actor)
+         {:ok, _view} <- Workspace.provision_for_write(w) do
+      by = Workspace.commit_author(w, actor)
 
-      Workspace.files_locked(w, fn view ->
+      Workspace.under_lock(w, fn view ->
         one_step(actor, w, view, {thread, post, glyph}, by)
       end)
     end
@@ -62,7 +62,7 @@ defmodule Oneiroi.Seshat.Household.Reacts do
   # the event's append and the sidecar's commit, under the lock posts are
   # ordered by (seshat#160).
   defp one_step(actor, w, view, {thread, post, glyph}, by) do
-    with {:ok, t} <- Workspace.files_load_thread(view, thread),
+    with {:ok, t} <- Workspace.load_thread(view, thread),
          :ok <- house_thread(t),
          {:ok, author} <- post_author(t, post),
          :ok <- not_own(actor, author) do
@@ -226,12 +226,12 @@ defmodule Oneiroi.Seshat.Household.Reacts do
     body =
       Kumbukumbu.react_rules_sidecar(t.trunk.meta["title"] || thread, thread_reacts(w.id, thread))
 
-    if Workspace.files_file(view, path) == body do
+    if Workspace.file(view, path) == body do
       :ok
     else
-      case Workspace.files_commit(
+      case Workspace.commit(
              view,
-             [{:put, path, body, Map.get(Workspace.files_files(view), path)}],
+             [{:put, path, body, Map.get(Workspace.file_shas(view), path)}],
              "Reacts on #{t.trunk.meta["title"] || thread}",
              by
            ) do
@@ -274,7 +274,7 @@ defmodule Oneiroi.Seshat.Household.Reacts do
   # The house ledger's highest number, 0 before the first: a trial's
   # answer numbers after it (brain#190).
   def highest(%Actor{} = actor) do
-    with {:ok, w} <- Workspace.core_participate(actor, :house) do
+    with {:ok, w} <- Workspace.participate(actor, :house) do
       {:ok,
        Scope.platform(fn ->
          Repo.one(from(r in HouseReact, where: r.household_id == ^w.id, select: max(r.number)))
@@ -285,7 +285,7 @@ defmodule Oneiroi.Seshat.Household.Reacts do
   @doc false
   # The member's own recent distinct glyphs in the house, newest first.
   def recent(%Actor{} = actor) do
-    with {:ok, w} <- Workspace.core_participate(actor, :house) do
+    with {:ok, w} <- Workspace.participate(actor, :house) do
       glyphs =
         Scope.platform(fn ->
           Repo.all(

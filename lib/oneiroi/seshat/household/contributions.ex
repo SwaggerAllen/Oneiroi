@@ -23,10 +23,10 @@ defmodule Oneiroi.Seshat.Household.Contributions do
   def write(_, _, _, fun), do: fun.()
 
   defp contribute(actor, attrs, opts, fun, domains) do
-    with {:ok, w} <- Workspace.core_participate(actor),
+    with {:ok, w} <- Workspace.participate(actor),
          :ok <- declared(w, domains),
-         {:ok, _} <- Workspace.core_provision_for_write(w) do
-      Workspace.files_locked(w, fn _ -> classify(fun.(), actor, attrs, opts) end)
+         {:ok, _} <- Workspace.provision_for_write(w) do
+      Workspace.under_lock(w, fn _ -> classify(fun.(), actor, attrs, opts) end)
     end
   end
 

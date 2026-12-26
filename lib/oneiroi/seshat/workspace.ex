@@ -26,6 +26,7 @@ defmodule Oneiroi.Seshat.Workspace do
 
   use Oneiroi.Subsystem, system: :seshat, slug: :workspace
 
+  alias Oneiroi.Actor
   alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace.Core
   alias Oneiroi.Seshat.Workspace.Errors
@@ -92,313 +93,359 @@ defmodule Oneiroi.Seshat.Workspace do
   def ports,
     do: [{Oneiroi.Seshat.Citations.WorkspacePort, Oneiroi.Seshat.Workspace.CitationPort}]
 
-  @doc false
-  defexport(core_after_reading(write), do: Core.after_reading(write))
+  @typedoc "A space's files as a reader or a writer opens them (`file_view/1`, `read_view/1`): its repository, its `path => blob sha` map or the read model's rows."
+  @type view :: map()
 
-  @doc false
-  defexport(core_author(w, actor), do: Core.author(w, actor))
+  @typedoc "A space as a caller names it."
+  @type space :: :house | {:succession, String.t()}
 
-  @doc false
-  defexport(core_citing_scopes(actor), do: Core.citing_scopes(actor))
+  @typedoc "A refusal, named."
+  @type refusal :: {:error, term()}
 
-  @doc false
-  defexport(core_deliver?(household_id, account_id), do: Core.deliver?(household_id, account_id))
+  # ---- the member and the space (Workspace.Core) ----
 
-  @doc false
-  defexport(core_descriptor(view, kind), do: Core.descriptor(view, kind))
+  @doc "The workspace the actor works in (seshat#113, seshat#114): the house, or a succession's for a member on its roster alone."
+  @spec for_actor(Actor.t()) :: {:ok, Space.t()} | refusal()
+  defexport(for_actor(actor), do: Core.workspace(actor))
 
-  @doc false
-  defexport(core_house(workspace), do: Core.house(workspace))
-
-  @doc false
-  defexport(core_household(actor), do: Core.household(actor))
-
-  @doc false
-  defexport(core_inspect_value(v), do: Core.inspect_value(v))
-
-  @doc false
-  defexport(core_may_post(actor, w), do: Core.may_post(actor, w))
-
-  @doc false
-  defexport(core_member_household(actor), do: Core.member_household(actor))
+  @doc "The workspace the actor works in, in the space named: `:house` or `{:succession, id}`."
+  @spec for_actor(Actor.t(), space()) :: {:ok, Space.t()} | refusal()
+  defexport(for_actor(actor, space), do: Core.workspace(actor, space))
 
   @doc "Participation in a workspace (seshat#172). Only the charter paths use membership alone. Check the particular house again before delivery."
-  defexport(core_participate(actor), do: Core.participate(actor))
+  @spec participate(Actor.t()) :: {:ok, Space.t()} | refusal()
+  defexport(participate(actor), do: Core.participate(actor))
 
   @doc "Participation in a workspace (seshat#172). Only the charter paths use membership alone. Check the particular house again before delivery."
-  defexport(core_participate(actor, space), do: Core.participate(actor, space))
+  @spec participate(Actor.t(), space()) :: {:ok, Space.t()} | refusal()
+  defexport(participate(actor, space), do: Core.participate(actor, space))
+
+  @doc "Whether a witness's account participates in the house of that household now, so a delivery to it may go."
+  @spec deliver?(String.t(), String.t()) :: boolean()
+  defexport(deliver?(household_id, account_id), do: Core.deliver?(household_id, account_id))
+
+  @doc "The house's id for a member of it."
+  @spec household_id(Actor.t()) :: {:ok, String.t()} | refusal()
+  defexport(household_id(actor), do: Core.household(actor))
+
+  @doc "The house's id for a member participating in it (seshat#172)."
+  @spec member_household(Actor.t()) :: {:ok, String.t()} | refusal()
+  defexport(member_household(actor), do: Core.member_household(actor))
+
+  @doc "The citation scopes the actor reads: `{name, repository}` for the house it participates in and each succession workspace on its roster, none removed."
+  @spec citing_scopes(Actor.t()) :: [{String.t(), term()}]
+  defexport(citing_scopes(actor), do: Core.citing_scopes(actor))
+
+  @doc "Whose succession a member means (seshat#114): `{:ok, {:succession, id}}` for the newest workspace not removed on the actor's own roster rows whose succession is the named resident's, else the actor's own or the only one."
+  @spec succession_space(Actor.t(), String.t() | nil) ::
+          {:ok, {:succession, String.t()}} | refusal()
+  defexport(succession_space(actor, resident), do: Core.succession_space(actor, resident))
+
+  @doc "Whether the actor may post, reply and react in the workspace (seshat#172): `:ok`, or the refusal naming why."
+  @spec may_post(Actor.t(), Space.t()) :: :ok | refusal()
+  defexport(may_post(actor, w), do: Core.may_post(actor, w))
+
+  @doc "A commit's author for the actor (gaia#27): a resident by its name, a witness by whose witness it is, else the platform."
+  @spec commit_author(Space.t(), Actor.t()) :: %{name: String.t(), email: String.t()}
+  defexport(commit_author(w, actor), do: Core.author(w, actor))
 
   @doc "The line every house wake's note ends with (seshat#93): an answer in the chat stays in the chat."
-  defexport(core_post_line(), do: Core.post_line())
+  @spec post_line() :: String.t()
+  defexport(post_line(), do: Core.post_line())
 
-  @doc false
-  defexport(core_provision_for_write(workspace), do: Core.provision_for_write(workspace))
+  @doc "A value as text: a string as it is, anything else inspected."
+  @spec value_text(term()) :: String.t()
+  defexport(value_text(v), do: Core.inspect_value(v))
 
-  @doc false
-  defexport(core_read_view(workspace), do: Core.read_view(workspace))
+  # ---- a member's read (seshat#166) ----
 
-  @doc false
-  defexport(core_reading(actor, space), do: Core.reading(actor, space))
+  @doc "A member's read of the house as one transaction (seshat#166): `fun` on the workspace, inside the transaction when the space answers from its rows, after it otherwise."
+  @spec reading(Actor.t(), (Space.t() -> result)) :: result | refusal() when result: term()
+  defexport(reading(actor, fun), do: Core.reading(actor, fun))
 
-  @doc false
-  defexport(core_reading(actor, space, fun), do: Core.reading(actor, space, fun))
+  @doc "A member's read of a space as one transaction (seshat#166): `fun` on the workspace, inside the transaction when the space answers from its rows, after it otherwise."
+  @spec reading(Actor.t(), space(), (Space.t() -> result)) :: result | refusal()
+        when result: term()
+  defexport(reading(actor, space, fun), do: Core.reading(actor, space, fun))
 
-  @doc false
-  defexport(core_reading_contract(actor, fun), do: Core.reading_contract(actor, fun))
+  @doc "The contract's read as one transaction (seshat#166, seshat#172): by membership alone, the charter's read-off surface."
+  @spec reading_contract(Actor.t(), (Space.t() -> result)) :: result | refusal()
+        when result: term()
+  defexport(reading_contract(actor, fun), do: Core.reading_contract(actor, fun))
 
-  @doc false
-  defexport(core_render_contract(view, w), do: Core.render_contract(view, w))
+  @doc "A write a read makes: inside `reading/2,3` made once the read's transaction has ended, in order; anywhere else, now."
+  @spec after_reading((-> term())) :: :ok
+  defexport(after_reading(write), do: Core.after_reading(write))
 
-  @doc false
-  defexport(core_succession_space(actor, resident), do: Core.succession_space(actor, resident))
+  # ---- provisioning and the root renders (seshat#165) ----
 
-  @doc false
-  defexport(core_workspace(actor), do: Core.workspace(actor))
+  @doc "The space's files as they stand, for a reader, by its workspace or its household's id: never provisioned and never written (seshat#165); an imported space's path map read only when asked (seshat#166)."
+  @spec read_view(Space.t() | String.t()) :: {:ok, view()} | refusal()
+  defexport(read_view(workspace), do: Core.read_view(workspace))
 
-  @doc false
-  defexport(core_workspace(actor, space), do: Core.workspace(actor, space))
+  @doc "The space provisioned, for a writer, by its workspace or its household's id: its kind's descriptor and `CONTRACT.md` (or `WORKSPACE.md`) written when missing or changed, then its files (seshat#165)."
+  @spec provision_for_write(Space.t() | String.t()) :: {:ok, view()} | refusal()
+  defexport(provision_for_write(workspace), do: Core.provision_for_write(workspace))
 
-  @doc false
-  defexport(files_at_commit(view, commit), do: Files.at_commit(view, commit))
+  @doc "The changes that write a kind's descriptor into its folder (seshat#51's `kind.json`) when it is missing or changed; none otherwise."
+  @spec kind_descriptor(view(), map()) :: [tuple()]
+  defexport(kind_descriptor(view, kind), do: Core.descriptor(view, kind))
 
-  @doc false
-  defexport(files_commit(view, changes, message, by),
+  @doc "The changes that write the house's `CONTRACT.md` when it differs from what the rows say; none otherwise."
+  @spec render_contract(view(), Space.t()) :: [tuple()]
+  defexport(render_contract(view, w), do: Core.render_contract(view, w))
+
+  # ---- the space's files (Workspace.Files) ----
+
+  @doc "The space's files for a writer (seshat#113): an imported space's rows (seshat#162), else its repository's snapshot."
+  @spec file_view(Space.t()) :: {:ok, view()} | refusal()
+  defexport(file_view(w), do: Files.view(w))
+
+  @doc "Runs `fun` on the space's files under the house's lock, the lock taken again by its holder running on in it."
+  @spec under_lock(Space.t(), (view() -> result)) :: result | refusal() when result: term()
+  defexport(under_lock(w, fun), do: Files.locked(w, fun))
+
+  @doc "One commit under the writer's name (sima-qian#52), held to the seal (seshat#115) and the bound, recorded as events (seshat#162) and announced."
+  @spec commit(view(), [tuple()], String.t(), map()) :: {:ok, String.t() | nil} | refusal()
+  defexport(commit(view, changes, message, by),
     do: Files.commit(view, changes, message, by)
   )
 
-  @doc false
-  defexport(files_discussed(view, path), do: Files.discussed(view, path))
+  @doc "Whether the space answers from its rows (seshat#162)."
+  @spec imported?(Space.t()) :: boolean()
+  defexport(imported?(w), do: Files.imported?(w))
 
-  @doc "Delegates to `Workspace.Files.doc_commit/2`."
-  defexport(files_doc_commit(view, path), do: Files.doc_commit(view, path))
+  @doc "The view's `path => blob sha`, a lazy read view's read on its first ask."
+  @spec file_shas(view()) :: %{String.t() => String.t()}
+  defexport(file_shas(view), do: Files.files(view))
 
-  @doc false
-  defexport(files_document(view, arg), do: Files.document(view, arg))
+  @doc "A file's text in the view, nil when it has none."
+  @spec file(view(), String.t()) :: String.t() | nil
+  defexport(file(view, path), do: Files.file(view, path))
 
-  @doc false
-  defexport(files_document_entries(view), do: Files.document_entries(view))
+  @doc "Whether the view holds the path."
+  @spec has_file?(view(), String.t()) :: boolean()
+  defexport(has_file?(view, path), do: Files.has?(view, path))
 
-  @doc false
-  defexport(files_documents(view), do: Files.documents(view))
+  @doc "Which of `paths` the view holds."
+  @spec present_paths(view(), [String.t()]) :: [String.t()]
+  defexport(present_paths(view, paths), do: Files.present(view, paths))
 
-  @doc false
-  defexport(files_file(view, path), do: Files.file(view, path))
+  @doc "Reads the files together ahead of their reads, so a cold cache waits on a few batches rather than a round trip per file."
+  @spec warm(view(), [String.t()]) :: :ok
+  defexport(warm(view, paths), do: Files.warm(view, paths))
 
-  @doc false
-  defexport(files_files(map), do: Files.files(map))
+  @doc "The threads' files, trunks and replies, read together for a caller about to read them all."
+  @spec warm_threads(view(), [String.t()]) :: :ok
+  defexport(warm_threads(view, ids), do: Files.warm_threads(view, ids))
 
-  @doc false
-  defexport(files_fresh_id(view, title), do: Files.fresh_id(view, title))
+  @doc "The commit the view's space is at, nil before the first."
+  @spec head(view()) :: {:ok, String.t() | nil} | refusal()
+  defexport(head(view), do: Files.head(view))
 
-  @doc false
-  defexport(files_has?(view, path), do: Files.has?(view, path))
+  @doc "The view as it stood at a commit (seshat#164): from the rows where they know it, else the repository's tree at it."
+  @spec at_commit(view(), String.t()) :: {:ok, view()} | refusal()
+  defexport(at_commit(view, commit), do: Files.at_commit(view, commit))
 
-  @doc false
-  defexport(files_head(view), do: Files.head(view))
+  @doc "Each file's pin, `path => commit`, read with its bytes."
+  @spec revisions(view()) :: %{String.t() => String.t()}
+  defexport(revisions(view), do: Files.revisions(view))
 
-  @doc false
-  defexport(files_house_thread_ids(view), do: Files.house_thread_ids(view))
+  @doc "The commit that last changed a document: its draft (seshat#83)."
+  @spec draft_commit(view(), String.t()) :: String.t() | nil
+  defexport(draft_commit(view, path), do: Files.doc_commit(view, path))
 
-  @doc false
-  defexport(files_imported?(w), do: Files.imported?(w))
+  @doc "Every thread's id in the view."
+  @spec thread_ids(view()) :: [String.t()]
+  defexport(thread_ids(view), do: Files.thread_ids(view))
 
-  @doc false
-  defexport(files_load_thread(view, thread), do: Files.load_thread(view, thread))
+  @doc "The ids of the house's threads (seshat#128), never a task's."
+  @spec house_thread_ids(view()) :: [String.t()]
+  defexport(house_thread_ids(view), do: Files.house_thread_ids(view))
 
-  @doc false
-  defexport(files_locked(w, fun), do: Files.locked(w, fun))
+  @doc "The ids of the task threads and work document threads (seshat#128)."
+  @spec work_thread_ids(view()) :: [String.t()]
+  defexport(work_thread_ids(view), do: Files.work_thread_ids(view))
 
-  @doc false
-  defexport(files_next_reply(view, thread), do: Files.next_reply(view, thread))
+  @doc "A thread's trunk's front matter alone, `%{}` when it has no trunk."
+  @spec trunk_meta(view(), String.t()) :: map()
+  defexport(trunk_meta(view, thread), do: Files.trunk_meta(view, thread))
 
-  @doc false
-  defexport(files_posted_doc(view, arg2), do: Files.posted_doc(view, arg2))
+  @doc "A thread whole, `threads/<id>`: `{:ok, %{trunk: post, replies: [post]}}`, or the refusal naming it absent."
+  @spec load_thread(view(), String.t()) :: {:ok, Words.thread()} | refusal()
+  defexport(load_thread(view, thread), do: Files.load_thread(view, thread))
 
-  @doc false
-  defexport(files_present(view, paths), do: Files.present(view, paths))
+  @doc "The threads' listing summaries, their trunks and last replies read together first."
+  @spec thread_summaries(view(), [String.t()], term()) :: [map()]
+  defexport(thread_summaries(view, ids, ballots), do: Files.summaries(view, ids, ballots))
 
-  @doc false
-  defexport(files_read_view(w), do: Files.read_view(w))
+  @doc "The number the thread's next reply takes."
+  @spec next_reply_number(view(), String.t()) :: pos_integer()
+  defexport(next_reply_number(view, thread), do: Files.next_reply(view, thread))
 
-  @doc false
-  defexport(files_revisions(view), do: Files.revisions(view))
+  @doc "A new thread's id from its title: the day and the title's slug, numbered past any thread that has it."
+  @spec fresh_thread_id(view(), String.t()) :: String.t()
+  defexport(fresh_thread_id(view, title), do: Files.fresh_id(view, title))
 
-  @doc false
-  defexport(files_summaries(view, ids, ballots), do: Files.summaries(view, ids, ballots))
+  @doc "The document a document post is on (seshat#83), as it stands now: its path, its latest draft and its words; nil for any other thread."
+  @spec posted_document(view(), Words.thread()) :: map() | nil
+  defexport(posted_document(view, t), do: Files.posted_doc(view, t))
 
-  @doc false
-  defexport(files_thread_ids(view), do: Files.thread_ids(view))
+  @doc "The document posts on a document (seshat#83): where its feedback is."
+  @spec discussed(view(), String.t()) :: [map()]
+  defexport(discussed(view, path), do: Files.discussed(view, path))
 
-  @doc false
-  defexport(files_trunk_meta(view, thread), do: Files.trunk_meta(view, thread))
+  @doc "The documents on the shelf, each its listing row."
+  @spec documents(view()) :: [map()]
+  defexport(documents(view), do: Files.documents(view))
 
-  @doc false
-  defexport(files_view(w), do: Files.view(w))
+  @doc "The documents on the shelf as the tree lists them, `{kind, path, name}`, in the shelf's order, none of them read."
+  @spec document_entries(view()) :: [{map(), String.t(), String.t()}]
+  defexport(document_entries(view), do: Files.document_entries(view))
 
-  @doc false
-  defexport(files_warm(view, paths), do: Files.warm(view, paths))
+  @doc "One document's listing row, from its front matter."
+  @spec document_row(view(), {map(), String.t(), String.t()}) :: map()
+  defexport(document_row(view, entry), do: Files.document(view, entry))
 
-  @doc false
-  defexport(files_warm_threads(view, ids), do: Files.warm_threads(view, ids))
-
-  @doc false
-  defexport(files_work_thread_ids(view), do: Files.work_thread_ids(view))
-
-  @doc "The house's workspace by its household's id, read from Gaia as the house always was: its members, its name and its audience. A leaf, so any household module may build one without an edge up to the front."
-  defexport(house(w), do: Space.house(w))
-
-  @doc "The house's workspace: its household's repository, members, name and audience."
-  defexport(house(household_id, members, slug, audience),
-    do: Space.house(household_id, members, slug, audience)
-  )
-
-  @doc "Delegates to `Workspace.HouseCommitWorker.run/1`."
-  defexport(house_commit_worker_run(args), do: HouseCommitWorker.run(args))
-
-  @doc "Delegates to `Workspace.HouseRenderWorker.run/1`."
-  defexport(house_render_worker_run(map), do: HouseRenderWorker.run(map))
-
-  @doc "The workspace a house queue's key names (sunna#135): a succession's by its registry id, else the house's by its household's id, which is the key every house queue always had. For the queue's renders and threads, which act for the platform and check no member."
-  defexport(keyed(key), do: Space.keyed(key))
-
-  @doc "Whether the actor is one of its members, a witness or a resident."
-  defexport(member?(workspace, arg2), do: Space.member?(workspace, arg2))
-
-  @doc "The name the workspace uses for a member actor, or nil when it is not one."
-  defexport(member_name(workspace, map), do: Space.member_name(workspace, map))
+  # ---- the read model (Workspace.Model, seshat#162) ----
 
   @doc "A commit's `seq` in the space, by its full sha or a short one (7 to 40 lower-case hex characters, sima-qian#89): `{:ok, seq}` when exactly one commit the model knows matches, else `:unknown` (none, more than one, or not a sha); the caller then reads Gitea (seshat#164)."
-  defexport(model_commit_seq(w, sha), do: Model.commit_seq(w, sha))
-
-  @doc "The threads on a document (seshat#83), `Files.discussed/2`'s rows: `path, title, replies, thread_kind, task`, by path."
-  defexport(model_discussed(w, doc_path), do: Model.discussed(w, doc_path))
-
-  @doc "The documents on the shelf, in the shelf's order (the household kinds' order, then path), each `Files.document/2`'s row: `kind, path, title, by, by_id, posted_at, edited_by, edited_by_id, edited_at, source, mode, terms, unpromoted_at`, read off its front matter. No bodies."
-  defexport(model_documents(w), do: Model.documents(w))
-
-  @doc "A file's whole text at the head, a post's or any other's; nil when the head has no such file."
-  defexport(model_file(w, path), do: Model.file(w, path))
-
-  @doc "Whether a file is other at the head than at the commit numbered `seq`: written by a later commit, or gone. A pinned read of a file so changed reads Gitea for that one file (seshat#164)."
-  defexport(model_file_changed_since?(w, path, seq), do: Model.file_changed_since?(w, path, seq))
+  @spec commit_seq(Space.t(), String.t()) :: {:ok, non_neg_integer()} | :unknown
+  defexport(commit_seq(w, sha), do: Model.commit_seq(w, sha))
 
   @doc "The space's head as the model has it: `{:ok, %{sha, seq}}`, or `{:ok, nil}` when it holds none."
-  defexport(model_head(w), do: Model.head(w))
+  @spec projected_head(Space.t()) :: {:ok, %{sha: String.t(), seq: non_neg_integer()} | nil}
+  defexport(projected_head(w), do: Model.head(w))
 
-  @doc "Delegates to `Workspace.ModelImportWorker.run/1`."
-  defexport(model_import_worker_run(args), do: ModelImportWorker.run(args))
+  @doc "A file's whole text at the head, a post's or any other's, from the rows; nil when the head has no such file."
+  @spec projected_file(Space.t(), String.t()) :: String.t() | nil
+  defexport(projected_file(w, path), do: Model.file(w, path))
+
+  @doc "Whether a file is other at the head than at the commit numbered `seq`: written by a later commit, or gone. A pinned read of a file so changed reads Gitea for that one file (seshat#164)."
+  @spec file_changed_since?(Space.t(), String.t(), non_neg_integer()) :: boolean()
+  defexport(file_changed_since?(w, path, seq), do: Model.file_changed_since?(w, path, seq))
+
+  @doc "The documents on the shelf from the rows, in the shelf's order (the household kinds' order, then path), each `document_row/2`'s row: `kind, path, title, by, by_id, posted_at, edited_by, edited_by_id, edited_at, source, mode, terms, unpromoted_at`, read off its front matter. No bodies."
+  @spec projected_documents(Space.t()) :: [map()]
+  defexport(projected_documents(w), do: Model.documents(w))
+
+  @doc "The threads on a document from the rows (seshat#83), `discussed/2`'s rows: `path, title, replies, thread_kind, task`, by path."
+  @spec projected_discussed(Space.t(), String.t()) :: [map()]
+  defexport(projected_discussed(w, doc_path), do: Model.discussed(w, doc_path))
+
+  @doc "A thread whole from the rows, `threads/<id>`: `{:ok, %{trunk: post, replies: [post]}}`, `load_thread/2`'s shape, the replies in path order. A thread with no trunk is `Words.no_thread/1`'s refusal."
+  @spec projected_thread(Space.t(), String.t()) ::
+          {:ok, %{trunk: Model.post(), replies: [Model.post()]}} | refusal()
+  defexport(projected_thread(w, thread), do: Model.thread(w, thread))
+
+  @doc "A thread whole from the rows, `load_thread/2`'s shape. `at_seq: n` reads it as it stood at the commit numbered `n` (seshat#164): the posts written at or before it, since a thread only grows. A thread with no trunk (then) is `Words.no_thread/1`'s refusal."
+  @spec projected_thread(Space.t(), String.t(), keyword()) ::
+          {:ok, %{trunk: Model.post(), replies: [Model.post()]}} | refusal()
+  defexport(projected_thread(w, thread, opts), do: Model.thread(w, thread, opts))
 
   @doc "A thread's `reacts.md` text (seshat#161): at the head when `at_seq` is nil, else as it stood at that commit (the revision with the greatest `seq` at or before it). Nil when there was none."
-  defexport(model_reacts_text(w, thread, at_seq), do: Model.reacts_text(w, thread, at_seq))
+  @spec reacts_text(Space.t(), String.t(), non_neg_integer() | nil) :: String.t() | nil
+  defexport(reacts_text(w, thread, at_seq), do: Model.reacts_text(w, thread, at_seq))
+
+  @doc "The threads as a listing shows them: `which` is `:house` (house threads and house document threads, seshat#128), `:work` (a task's threads and work document threads) or `:all`. Last updated first (seshat#97), then by path. Each is a thread summary without the ballot (the caller's, from Gaia) and with `posters`, every poster's id."
+  @spec thread_listing(Space.t(), :house | :work | :all) :: [Model.thread_row()]
+  defexport(thread_listing(w, which), do: Model.threads(w, which))
+
+  @doc "Every member's write on the house's shelf, `Writes.writes/1`'s rows: each house thread's trunk and each reply by a member, each document's posting and its last edit, those with an instant. A task's threads are never among them (seshat#128). No bodies."
+  @spec writes(Space.t()) :: [Model.write()]
+  defexport(writes(w), do: Model.writes(w))
+
+  @doc "The members' writes in a task's threads and work document threads (seshat#128), `Writes.work_writes/1`'s rows: each trunk and reply with a member and an instant. No bodies."
+  @spec work_writes(Space.t()) :: [Model.write()]
+  defexport(work_writes(w), do: Model.work_writes(w))
+
+  @doc "`writes/1` and `work_writes/1` together, `{writes, work_writes}`: the posts of both read at once."
+  @spec writes_and_work_writes(Space.t()) :: {[Model.write()], [Model.write()]}
+  defexport(writes_and_work_writes(w), do: Model.writes_and_work(w))
 
   @doc """
   What the house's search reads (seshat#80), as `Search` builds it today: for `scope` `"everything"` or `"threads"` each house thread (its trunk and replies' words, `at` its last reply's instant or its posting), for `"everything"` or `"records"` each document (its words without front matter, `at` its posting), and for `"everything"` or `"charter"` the charter (`CONTRACT.md` and `SHEET.md`, or a succession's `WORKSPACE.md`), whole. `by_ids` is who wrote it. A thread's `reacts.md` is never among them (seshat#161). Unscored and unfiltered: matching stays the caller's.
   """
-  defexport(model_search_rows(w, scope), do: Model.search_rows(w, scope))
+  @spec search_rows(Space.t(), String.t()) :: [Model.search_row()]
+  defexport(search_rows(w, scope), do: Model.search_rows(w, scope))
 
-  @doc "A thread whole, `threads/<id>`: `{:ok, %{trunk: post, replies: [post]}}`, `Files.load_thread/2`'s shape, the replies in path order. `at_seq: n` reads it as it stood at the commit numbered `n` (seshat#164): the posts written at or before it, since a thread only grows. A thread with no trunk (then) is `Files.no_thread/1`'s refusal."
-  defexport(model_thread(w, thread), do: Model.thread(w, thread))
+  # ---- the jobs, for their old names (Oneiroi.Seshat.RenamedWorkers) ----
 
-  @doc "A thread whole, `threads/<id>`: `{:ok, %{trunk: post, replies: [post]}}`, `Files.load_thread/2`'s shape, the replies in path order. `at_seq: n` reads it as it stood at the commit numbered `n` (seshat#164): the posts written at or before it, since a thread only grows. A thread with no trunk (then) is `Files.no_thread/1`'s refusal."
-  defexport(model_thread(w, thread, opts), do: Model.thread(w, thread, opts))
+  @doc "Records again a house commit whose events failed to record (seshat#162): `Workspace.HouseCommitWorker`'s job."
+  @spec run_commit_record(map()) :: term()
+  defexport(run_commit_record(args), do: HouseCommitWorker.run(args))
 
-  @doc "The threads as a listing shows them: `which` is `:house` (house threads and house document threads, seshat#128), `:work` (a task's threads and work document threads) or `:all`. Last updated first (seshat#97), then by path. Each is `Files.thread_summary/3`'s map without the ballot (the caller's, from Gaia) and with `posters`, every poster's id."
-  defexport(model_threads(w, which), do: Model.threads(w, which))
+  @doc "Renders one space's root files (seshat#165): `Workspace.HouseRenderWorker`'s job."
+  @spec run_root_render(map()) :: term()
+  defexport(run_root_render(args), do: HouseRenderWorker.run(args))
 
-  @doc "The members' writes in a task's threads and work document threads (seshat#128), `Writes.work_writes/1`'s rows: each trunk and reply with a member and an instant. No bodies."
-  defexport(model_work_writes(w), do: Model.work_writes(w))
+  @doc "Imports one space's files once, or sweeps for the spaces with none (seshat#163): `Workspace.ModelImportWorker`'s job."
+  @spec run_model_import(map()) :: term()
+  defexport(run_model_import(args), do: ModelImportWorker.run(args))
 
-  @doc "Every member's write on the house's shelf, `Writes.writes/1`'s rows: each house thread's trunk and each reply by a member, each document's posting and its last edit, those with an instant. A task's threads are never among them (seshat#128). No bodies."
-  defexport(model_writes(w), do: Model.writes(w))
+  # ---- the space (Workspace.Space) ----
 
-  @doc "`writes/1` and `work_writes/1` together, `{writes, work_writes}`: the posts of both read at once."
-  defexport(model_writes_and_work(w), do: Model.writes_and_work(w))
+  @doc "The house's workspace by its household's id, read from Gaia as the house always was: its members, its name and its audience. A leaf, so any household module may build one without an edge up to the front. A workspace is itself."
+  @spec house(String.t() | Space.t()) :: Space.t()
+  defexport(house(w), do: Space.house(w))
+
+  @doc "The house's workspace: its household's repository, members, name and audience."
+  @spec house(String.t(), [map()], String.t() | nil, map()) :: Space.t()
+  defexport(house(household_id, members, slug, audience),
+    do: Space.house(household_id, members, slug, audience)
+  )
+
+  @doc "The workspace a house queue's key names (sunna#135): a succession's by its registry id, else the house's by its household's id, which is the key every house queue always had. For the queue's renders and threads, which act for the platform and check no member."
+  @spec keyed(String.t()) :: Space.t()
+  defexport(keyed(key), do: Space.keyed(key))
+
+  @doc "Whether the actor is one of its members, a witness or a resident."
+  @spec member?(Space.t(), Actor.t()) :: boolean()
+  defexport(member?(workspace, actor), do: Space.member?(workspace, actor))
+
+  @doc "The name the workspace uses for a member actor, or nil when it is not one."
+  @spec member_name(Space.t(), Actor.t()) :: String.t() | nil
+  defexport(member_name(workspace, actor), do: Space.member_name(workspace, actor))
 
   @doc "The name of a member by id alone, or nil."
+  @spec name_of(Space.t(), String.t()) :: String.t() | nil
   defexport(name_of(workspace, id), do: Space.name_of(workspace, id))
 
   @doc "Whether it runs a piece of the house's machinery (`policy`)."
+  @spec runs?(Space.t(), atom()) :: boolean()
   defexport(runs?(workspace, part), do: Space.runs?(workspace, part))
 
   @doc "The space it is, as a caller names it: `:house` or `{:succession, id}`."
+  @spec space(Space.t()) :: :house | {:succession, String.t()}
   defexport(space(workspace), do: Space.space(workspace))
 
-  @doc "The entries of a step's thread, oldest first, read from the thread itself (seshat#125): each `%{seq, number, kind, event, party, to_party, withheld, by, text, at}`, `seq` and `number` its reply's number. A platform line is `event`; an earlier remark, pass or turn its own kind (`withheld` for an old turn whose words were kept out); a reply since is a `remark`, or a `turn` when it was sent to one resident, its event `Replied`. Under no member: [] when the workspace or the thread is not there."
-  defexport(step_threads_entries(workspace_id, step), do: StepThreads.entries(workspace_id, step))
-
-  @doc "Opens a step's thread in an open succession's workspace (seshat#125), its trunk the platform's: so the first thing said there has a thread to be said in. `:ok` when it is there already."
-  defexport(step_threads_open(workspace_id, step), do: StepThreads.open(workspace_id, step))
-
-  @doc "The steps a succession's workspace holds a thread for (seshat#126)."
-  defexport(step_threads_steps(), do: StepThreads.steps())
-
-  @doc "Writes one platform line into a step's thread of a succession's workspace, opening the thread at its first: `entry` is `%{seq, kind, event, by, party, text}` and optionally `to_party`. Answers `:ok`, also when an entry with that `seq` is there already."
-  defexport(step_threads_write(workspace_id, step, entry),
-    do: StepThreads.write(workspace_id, step, entry)
-  )
-
   @doc "A succession's workspace (seshat#114) from its Gaia registry row (gaia#61): its own repository, its roster as its members, named for her and the episode, its audience the workspace's own. Nil when there is no such workspace or it is no succession's."
+  @spec succession(String.t()) :: Space.t() | nil
   defexport(succession(workspace_id), do: Space.succession(workspace_id))
 
   @doc "A succession's workspace from its row, roster, her slug and its audience."
+  @spec succession(map(), [map()], String.t() | nil, map()) :: Space.t()
   defexport(succession(row, members, her_slug, audience),
     do: Space.succession(row, members, her_slug, audience)
   )
 
-  # ---- old names for household reading and search ----
-  #
-  # The pure helpers are `Oneiroi.Seshat.Words`'s; household reading and
-  # search still call them by these names until their rewrite lands, and
-  # nothing else does.
+  # ---- a succession's step threads (Workspace.StepThreads, seshat#125) ----
 
-  @doc false
-  defexport(files_frontmatter(text), span: false, do: Words.front_matter(text))
+  @doc "The steps a succession's workspace holds a thread for (seshat#126)."
+  @spec steps_with_threads() :: [String.t()]
+  defexport(steps_with_threads(), do: StepThreads.steps())
 
-  @doc false
-  defexport(files_household_path(name), span: false, do: Words.household_path(name))
+  @doc "Opens a step's thread in an open succession's workspace (seshat#125), its trunk the platform's: so the first thing said there has a thread to be said in. `:ok` when it is there already."
+  @spec open_step_thread(String.t(), String.t()) :: :ok | {:error, term()}
+  defexport(open_step_thread(workspace_id, step), do: StepThreads.open(workspace_id, step))
 
-  @doc false
-  defexport(files_ids(t), span: false, do: Words.poster_ids(t))
-
-  @doc false
-  defexport(files_integer(n), span: false, do: Words.positive_integer(n))
-
-  @doc false
-  defexport(files_last_reply(t), span: false, do: Words.last_reply(t))
-
-  @doc false
-  defexport(files_no_thread(name), span: false, do: Words.no_thread(name))
-
-  @doc false
-  defexport(files_posted_document(path, commit, text),
-    span: false,
-    do: Words.posted_document(path, commit, text)
+  @doc "Writes one platform line into a step's thread of a succession's workspace, opening the thread at its first: `entry` is `%{seq, kind, event, by, party, text}` and optionally `to_party`. Answers `:ok`, also when an entry with that `seq` is there already."
+  @spec write_step_line(String.t(), String.t(), map()) :: :ok | {:error, term()}
+  defexport(write_step_line(workspace_id, step, entry),
+    do: StepThreads.write(workspace_id, step, entry)
   )
 
-  @doc false
-  defexport(files_replies_after(t, doc, n), span: false, do: Words.replies_after(t, doc, n))
-
-  @doc false
-  defexport(files_thread_kind(meta), span: false, do: Words.thread_kind(meta))
-
-  @doc false
-  defexport(files_thread_path(name), span: false, do: Words.thread_path(name))
-
-  @doc false
-  defexport(files_thread_task(meta), span: false, do: Words.thread_task(meta))
-
-  @doc false
-  defexport(files_thread_text(thread, t, ballot, doc),
-    span: false,
-    do: Words.thread_text(thread, t, ballot, doc)
-  )
-
-  @doc false
-  defexport(files_thread_text(thread, t, ballot, doc, reacts),
-    span: false,
-    do: Words.thread_text(thread, t, ballot, doc, reacts)
-  )
-
-  @doc false
-  defexport(files_writing_turn(meta), span: false, do: Words.writing_turn(meta))
+  @doc "The entries of a step's thread, oldest first, read from the thread itself (seshat#125): each `%{seq, number, kind, event, party, to_party, withheld, by, text, at}`, `seq` and `number` its reply's number. A platform line is `event`; an earlier remark, pass or turn its own kind (`withheld` for an old turn whose words were kept out); a reply since is a `remark`, or a `turn` when it was sent to one resident, its event `Replied`. Under no member: [] when the workspace or the thread is not there."
+  @spec step_thread_entries(String.t(), String.t()) :: [map()]
+  defexport(step_thread_entries(workspace_id, step), do: StepThreads.entries(workspace_id, step))
 end
