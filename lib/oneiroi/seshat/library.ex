@@ -316,7 +316,7 @@ defmodule Oneiroi.Seshat.Library do
   @doc "Delegates to `Library.NounBook.archive_report/2`."
   defexport(noun_book_archive_report(filing, actor), do: NounBook.archive_report(filing, actor))
 
-  @doc "Every noun part recall by meaning may embed (kumbukumbu#246), projected with no hold: those whose labels are classified, none drawn from a private turn. The selection still admits each part per turn under its audience and room, and a hold still keeps it out (`ambient/5`)."
+  @doc "Every noun part recall by meaning may embed (kumbukumbu/retrieval#4), projected with no hold: classified or not, none private and none drawn from a private turn. The selection still admits each part per turn by its room, and a hold still keeps it out (`ambient/5`)."
   defexport(noun_book_embeddable(id), do: NounBook.embeddable(id))
 
   @doc "Delegates to `Library.NounBook.load/1`."

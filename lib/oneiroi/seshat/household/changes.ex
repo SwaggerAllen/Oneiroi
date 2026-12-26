@@ -32,9 +32,7 @@ defmodule Oneiroi.Seshat.Household.Changes do
   alias Oneiroi.Actor
   alias Oneiroi.Config
   alias Oneiroi.Gaia
-  alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.Household.Retrieval
   alias Oneiroi.Seshat.Household.Units
   alias Oneiroi.Seshat.Turns
   alias Oneiroi.Seshat.Words
@@ -82,26 +80,27 @@ defmodule Oneiroi.Seshat.Household.Changes do
     |> Enum.sort_by(fn [first | _] -> first["a"] || "" end)
     |> Enum.concat()
     |> Enum.concat(Enum.sort_by(docs, & &1["p"]))
-    |> authorized(view, household_id, resident_id, nil)
+    |> authorized(view, household_id, resident_id)
     |> Enum.take(@cap)
   end
 
   # A queued set carries immutable blob ids. A changed document must
   # come through a new set with its own classification.
-  def authorized(items, view, house, id, audience) do
+  # A member reads the whole house (kumbukumbu/audience#3): an item is
+  # kept while its blob is the one queued and its unit is still there,
+  # and no label or classification state drops it.
+  def authorized(items, view, house, id) do
     actor = Actor.new(:resident, id)
 
     case Workspace.core_participate(actor) do
-      {:ok, %{id: ^house} = w} -> visible_items(items, view, w, id, audience)
+      {:ok, %{id: ^house} = w} -> visible_items(items, view, w)
       _ -> []
     end
   end
 
-  defp visible_items(items, view, w, id, audience) do
-    if Units.governed?(view) or audience != nil do
-      rows = Units.enumerate(w, view)
-      visible = Retrieval.readable(id, rows, audience || Kumbukumbu.audience("dyad", id))
-      allowed = MapSet.new(visible, & &1.unit)
+  defp visible_items(items, view, w) do
+    if Units.governed?(view) do
+      allowed = MapSet.new(Units.enumerate(w, view), & &1.unit)
       files = Workspace.files_files(view)
       Enum.filter(items, &(files[&1["p"]] == &1["s"] and MapSet.member?(allowed, unit(&1))))
     else
@@ -384,13 +383,11 @@ defmodule Oneiroi.Seshat.Household.Changes do
   coverage (seshat#155). Refused for a set that is not hers or whose
   turn, digest or mention wake ended.
   """
-  def read(actor, set_id, cursor, filter, budget, audience \\ nil)
-
-  def read(%Actor{kind: :resident, id: id} = actor, set_id, cursor, filter, budget, audience) do
+  def read(%Actor{kind: :resident, id: id} = actor, set_id, cursor, filter, budget) do
     with {:ok, w} <- Workspace.core_participate(actor),
          {:ok, view} <- Workspace.core_read_view(w),
          {:ok, set} <- open_set(w.id, id, set_id) do
-      items = set.items |> authorized(view, w.id, id, audience) |> restricted(filter)
+      items = set.items |> authorized(view, w.id, id) |> restricted(filter)
       from = max(cursor || 0, 0)
       :ok = warm_items(view, Enum.drop(items, from))
       {page, next} = take_page(view, Enum.drop(items, from), budget || budget(), [])
@@ -417,7 +414,7 @@ defmodule Oneiroi.Seshat.Household.Changes do
     end
   end
 
-  def read(%Actor{}, _set_id, _cursor, _filter, _budget, _audience),
+  def read(%Actor{}, _set_id, _cursor, _filter, _budget),
     do: {:error, Error.new(:seshat_household_invalid, :seshat_household_changes_resident)}
 
   defp open_set(household_id, resident_id, set_id) do

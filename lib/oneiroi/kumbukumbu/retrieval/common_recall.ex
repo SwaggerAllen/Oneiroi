@@ -1,7 +1,7 @@
 defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
   @moduledoc """
-  The shared, bounded selection over canonical records already admitted by the
-  current audience. The ranker receives no private plane or unverified source
+  The shared, bounded selection over canonical records already admitted by
+  room and currency, with no audience decision (kumbukumbu/audience#3). The ranker receives no private plane or unverified source
   words. It neither writes retrieval facts nor learns from them.
   """
 
@@ -144,57 +144,54 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
   def target_turns(id, targets), do: Scope.resident(id, fn -> Store.target_turns(id, targets) end)
 
   @doc """
-  Reject missing labels and out-of-room words before ranking. Recheck all
-  sources against the receiving audience. A house target is checked
-  against its current revision and labels: `house`, the turn's one load
-  of them by target (seshat#199), or read here when none is given.
+  Her recall's admission (kumbukumbu/audience#3): the room, the current
+  domain and the common room (kumbukumbu#72), with a house's units and
+  unclassified records reaching every room; nothing private. No audience
+  decision: `_audience`, the turn's, decides nothing here, since what
+  she is shown is never a write. A house target is checked against its
+  current revision and labels: `house`, the turn's one load of them by
+  target (seshat/household#4), or read here when none is given.
   """
-  def admit(id, rows, room, audience, house \\ nil) do
-    rows = Enum.filter(rows, &classified?(&1.labels))
+  def admit(id, rows, room, _audience, house \\ nil) do
+    rows = Enum.reject(rows, &private?(&1.labels))
     cached = for %{citation: "house/" <> _ = ref, revision: _} <- rows, do: ref
     current = if is_map(house), do: house, else: metadata_many(id, cached)
-    rows = Enum.filter(rows, &current?(&1, current))
-    inputs = for row <- rows, do: %{id: row.citation, labels: audience_labels(row.labels)}
-    authorized(rows, room, Audience.decide_for(id, inputs, audience, :hard))
+
+    Enum.filter(rows, &(current?(&1, current) and in_reach?(&1, room)))
   end
+
+  # A house unit is no room's (kumbukumbu/retrieval#3); an unclassified
+  # label names no domain to scope by, so it is never out of the room.
+  defp in_reach?(%{citation: "house/" <> _}, _room), do: true
+
+  defp in_reach?(%{labels: [_ | _] = labels}, room) do
+    Enum.all?(labels, fn
+      %{"person" => "house/" <> _} -> true
+      %{"kind" => "unclassified"} -> true
+      label -> in_room?([label], room)
+    end)
+  end
+
+  defp in_reach?(_unclassified, _room), do: true
 
   defp current?(%{citation: "house/" <> _ = ref, revision: rev, labels: labels}, current),
     do: match?(%{revision: ^rev, labels: ^labels}, current[ref])
 
   defp current?(_, _), do: true
 
-  defp classified?([_ | _] = labels) do
-    Enum.all?(labels, fn
-      %{"kind" => "common_room"} -> true
-      %{"person" => p, "domain" => d} -> is_binary(p) and is_binary(d)
-      _ -> false
-    end)
-  end
+  defp private?(labels) when is_list(labels),
+    do: Enum.any?(labels, &match?(%{"kind" => "private"}, &1))
 
-  defp classified?(_), do: false
+  defp private?(:private), do: true
+  defp private?(_labels), do: false
 
   @doc """
   Whether a record with these labels may be embedded for recall by
-  meaning (kumbukumbu#246): classified, and nothing private, sealed or
-  unlabelled among them. The query still admits each record per turn.
+  meaning (kumbukumbu/retrieval#4): classified or not, so long as none is
+  private. The embedding provider is no audience (kumbukumbu/audience#5).
+  The query still admits each record per turn.
   """
-  def embeddable?(labels), do: classified?(labels)
-
-  @doc "Keep only allowed rows whose every off-room domain has an explicit grant."
-  def authorized(rows, room, decision) do
-    allowed = MapSet.new(decision.allowed)
-
-    Enum.filter(rows, fn row ->
-      MapSet.member?(allowed, row.citation) and classified?(row.labels) and
-        Enum.all?(row.labels, fn label ->
-          match?(%{"person" => "house/" <> _}, label) or in_room?([label], room) or
-            granted?(label, decision)
-        end)
-    end)
-  end
-
-  defp granted?(%{"person" => p, "domain" => d}, decision),
-    do: Audience.explicit_grant?(decision, %{person: p, domain: d})
+  def embeddable?(labels), do: not private?(labels)
 
   def in_room?([_ | _] = labels, room) do
     Enum.all?(labels, fn
@@ -210,13 +207,6 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
   end
 
   def in_room?(_, _), do: false
-
-  defp audience_labels(labels) do
-    Enum.map(labels, fn
-      %{"kind" => "common_room"} -> %{person: "*", domain: "common-room"}
-      %{"person" => p, "domain" => d} -> %{person: p, domain: d}
-    end)
-  end
 
   def inventory(id), do: Scope.resident(id, &Store.recall_inventory/0)
 

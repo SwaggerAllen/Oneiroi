@@ -1,10 +1,10 @@
 defmodule Oneiroi.Seshat.Household.HouseIndexWorker do
   @moduledoc """
   The house's passage vectors kept current and backfilled, off the turn
-  (seshat#199): every ten minutes a pass is queued for each house an
-  active resident is in, and a classification act or a turn that found
-  a unit waiting queues one at once. A pass embeds the house's eligible
-  units with no vectors at their stamp, bounded by
+  (seshat/household#4): every ten minutes a pass is queued for each house
+  an active resident is in, and a classification act or a turn that found
+  a unit waiting queues one at once. A pass embeds the house's current
+  units, classified or not, with no vectors at their stamp, bounded by
   `SESHAT_HOUSE_INDEX_PARTS` (`Oneiroi.Seshat.Household.PassageIndex`),
   and one that leaves units waiting queues the next pass for the same
   house. The queue runs one pass at a time, so no two embed the same

@@ -488,7 +488,7 @@ defmodule Oneiroi.Seshat.Household.Service do
   change set of hers from `cursor`, narrowed to a thread or a document,
   within `budget`; what it returned counts as shown (seshat#155).
   """
-  defdelegate changes(actor, set_id, cursor, filter, budget, audience \\ nil),
+  defdelegate changes(actor, set_id, cursor, filter, budget),
     to: Changes,
     as: :read
 

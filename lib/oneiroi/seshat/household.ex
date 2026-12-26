@@ -132,11 +132,6 @@ defmodule Oneiroi.Seshat.Household do
     do: Service.changes(actor, set_id, cursor, filter, budget)
   )
 
-  @doc "Her household read asked for the changes (seshat#154): the page of a change set of hers from `cursor`, narrowed to a thread or a document, within `budget`; what it returned counts as shown (seshat#155)."
-  defexport(changes(actor, set_id, cursor, filter, budget, audience),
-    do: Service.changes(actor, set_id, cursor, filter, budget, audience)
-  )
-
   @doc "The index of a change set, without content: threads with unread replies by title, their numbers as ranges, authors and count, which mention her; new threads; a muted thread by count alone; documents changed and new; the house's open ballots."
   defexport(changes_index(household_id, view, set_id, items),
     do: Changes.index(household_id, view, set_id, items)
@@ -383,11 +378,8 @@ defmodule Oneiroi.Seshat.Household do
     do: Retrieval.ambient(id, slug, audience, query)
   )
 
-  @doc "Delegates to `Household.Retrieval.available?/2`."
-  defexport(retrieval_available?(id, audience), do: Retrieval.available?(id, audience))
-
-  @doc "Delegates to `Household.Retrieval.decision/2`."
-  defexport(retrieval_decision(id, audience), do: Retrieval.decision(id, audience))
+  @doc "Delegates to `Household.Retrieval.available?/1`."
+  defexport(retrieval_available?(id), do: Retrieval.available?(id))
 
   @doc "House targets' metadata from the turn's one load, as `Units.metadata/2` gives it."
   defexport(retrieval_metadata(map, targets), do: Retrieval.metadata(map, targets))
@@ -397,13 +389,10 @@ defmodule Oneiroi.Seshat.Household do
     do: Retrieval.nearest(house, vector, admitted, limit)
   )
 
-  @doc "Delegates to `Household.Retrieval.readable/3`."
-  defexport(retrieval_readable(id, rows, audience), do: Retrieval.readable(id, rows, audience))
-
   @doc "The turn's load, kept while the house's head has not moved; read again once if it has. A member who can no longer read the house keeps no lookup, so every house target answers unlabelled and is dropped."
   defexport(retrieval_recheck(house), do: Retrieval.recheck(house))
 
-  @doc "The house's part of one turn (seshat#199): its units loaded once, at the head they were read at, outside any transaction; the units admitted to `audience` as candidates; whether every one the processor may index has its vectors (`:degraded` while any waits for the worker); and the processor-eligible units and the lookup the turn's passage reads, citations and recheck reuse. No provider call and no lock."
+  @doc "The house's part of one turn (seshat/household#4): its units loaded once, at the head they were read at, outside any transaction; every current, citable unit as a candidate, classified or not, with no audience decision (kumbukumbu/retrieval#3); whether every one has its vectors (`:degraded` while any waits for the worker); and the lookup the turn's passage reads, citations and recheck reuse. No provider call and no lock."
   defexport(retrieval_turn(id, slug, audience), do: Retrieval.turn(id, slug, audience))
 
   @doc "Delegates to `Household.ReviewThreadWorker.run/1`."
