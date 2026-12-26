@@ -33,6 +33,26 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore do
   @doc "The rows of an owner's query recall admits in the query (kumbukumbu/retrieval#5): `Admission.all/3`."
   defexport(recall_admitted(base, rule, admission), do: Admission.all(base, rule, admission))
 
+  defexport(recall_bookmarks_in_room(base, admission, room),
+    do: Admission.bookmarks_in_room(base, admission, room)
+  )
+
+  defexport(recall_bookmark_doors(base, admission, room),
+    do: Admission.bookmark_doors(base, admission, room)
+  )
+
+  defexport(bookmark_vectors_in(vector, set, model, limit, size),
+    do: Queries.bookmark_vectors_in(vector, set, model, limit, size)
+  )
+
+  defexport(recall_admitted_query(base, rule, admission),
+    do: Admission.admitted(base, rule, admission)
+  )
+
+  defexport(recall_count(query), do: Queries.count(query))
+  defexport(recall_numbers_in(set, numbers), do: Queries.numbers_in(set, numbers))
+  defexport(recall_sample(set, seed, n), do: Queries.sample(set, seed, n))
+
   defexport(admitted(arg1, arg2, arg3, arg4, arg5),
     test: true,
     do: Queries.admitted(arg1, arg2, arg3, arg4, arg5)

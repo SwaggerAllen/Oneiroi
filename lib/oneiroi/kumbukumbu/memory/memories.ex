@@ -720,7 +720,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
       })
 
   def ranked_index(id, key, vector, rows, audience, mode),
-    do: common_index(id, key, vector, nil, rows, {:standalone, audience, mode})
+    do: common_index(id, key, vector, rows, {:standalone, audience, mode})
 
   def face_matches(id, room, vector, audience, mode, numbers) do
     floor = Config.fetch!(:kumbukumbu, :report_face_similarity)
@@ -750,16 +750,11 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
     end
   end
 
-  def common_index(id, key, vector, numbers, rows \\ nil, matches \\ nil)
-
-  def common_index(id, key, nil, _numbers, rows, _matches),
-    do: ranked_index(id, key, nil, rows)
-
-  def common_index(resident_id, session_key, vector, numbers, rows, matches) do
+  # The standalone ranked index, over the turn's bookmarks as it holds
+  # them (kumbukumbu#198); recall's is `recall_index/5`.
+  defp common_index(resident_id, session_key, vector, rows, matches) do
     unpinned = (rows || with_domains(resident_id)) |> Enum.reject(& &1.pinned_at)
     {current, in_room, held} = split(resident_id, session_key, unpinned)
-
-    {in_room, held} = admitted_bookmarks(in_room, held, numbers)
 
     by_number = Map.new(in_room, &{&1.number, &1})
     held_by_number = Map.new(held, &{&1.number, &1})
@@ -773,7 +768,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
       Scope.resident(resident_id, fn ->
         nearest =
           Nearest.bounded(
-            fn -> bookmark_read(numbers, vector, by_number, considered) end,
+            fn -> RetrievalStore.nearest_vectors(vector, "bookmark", considered * 3) end,
             [],
             "the ranked index's bookmark read"
           )
@@ -785,10 +780,8 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
 
         # Another domain's bookmark that would have ranked in is a door
         # (P23-R1 §2): named, never shown.
-        door_pool = door_pool(numbers, held_by_number, by_number, vector, lines, nearest)
-
         approached =
-          door_pool
+          nearest
           |> Enum.take(lines)
           |> Enum.filter(&Map.has_key?(held_by_number, &1.number))
           |> Enum.map(&held_by_number[&1.number])
@@ -805,19 +798,13 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
     # the turn's context (kumbukumbu#154): `<seeds> | {citation=all,
     # memory=all} [<candidates>]`, uncapped. The index reads today's
     # arithmetic off what the hop gathered, and nothing else of it.
-    destinations =
-      if numbers,
-        do: Enum.sort(Map.keys(by_number)),
-        else: nearest_numbers
-
-    run = Traversal.default_context(resident_id, seeds, destinations)
-    path_rows = if numbers, do: Enum.map(in_room, &%{bookmark: &1}), else: candidates
+    run = Traversal.default_context(resident_id, seeds, nearest_numbers)
 
     pull = if run, do: Retrieval.ranking_pull(run.gathered, seeds, run.slug), else: %{}
 
     # The exploration's draw, at the command edge and fresh each call;
     # what it returned is recorded on the turn, so nothing replays it.
-    draw = if numbers, do: [], else: Enum.shuffle(in_room)
+    draw = Enum.shuffle(in_room)
 
     ranking =
       Retrieval.ranking_rank(candidates, pull,
@@ -832,7 +819,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
       )
 
     scored = ranking.ranked ++ ranking.rejected
-    reports = report_origins(candidates, if(numbers, do: scored, else: ranking.ranked))
+    reports = report_origins(candidates, ranking.ranked)
 
     ranking
     |> ranked_index_built(length(in_room), AgathosDaimon.local_zone(resident_id))
@@ -843,21 +830,146 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
       :rank_scores,
       Map.new(scored, &{&1.bookmark.number, &1.score})
     )
-    |> Map.put(:paths, index_paths(return_paths(run, seeds, path_rows), numbers, reports))
+    |> Map.put(:paths, Map.drop(return_paths(run, seeds, candidates), Map.keys(reports)))
     |> Map.put(:reports, reports)
   end
 
-  # The common selector still needs the routes for an independent
-  # cited win. Its final report returns drop them in Uses.
-  defp index_paths(paths, nil, reports), do: Map.drop(paths, Map.keys(reports))
-  defp index_paths(paths, _, _), do: paths
+  @doc """
+  The ranked index of a recall turn (kumbukumbu#46, kumbukumbu/retrieval#5):
+  `common_index/6`'s, its bookmarks admitted in the queries that read
+  them by `admission` (`Oneiroi.Kumbukumbu.Retrieval.CommonRecall.admission/3`),
+  never read whole. Her nearest bookmarks of the room, the doors among
+  her nearest of the room and of other domains, and how many the room
+  has are each a statement over the admitted set; the rows read are the
+  ones those name and the faces' (`matches`, the turn's own, for
+  `{room, faces}`); the edge pull runs from the seeds to the admitted
+  bookmarks one hop from them, the only ones it can reach.
+  """
+  def recall_index(resident_id, session_key, vector, admission, matches) do
+    locked = MapSet.to_list(locked_sessions(resident_id))
+    base = MemoryStore.bookmarks_recall(resident_id, locked)
+    current = Domains.rooms_current(resident_id, session_key)
+    ranked_set = RetrievalStore.recall_bookmarks_in_room(base, admission, current)
+    doors_set = RetrievalStore.recall_bookmark_doors(base, admission, current)
+    model = Config.fetch!(:kumbukumbu, :embedding_model)
+    considered = Config.fetch!(:kumbukumbu, :index_considered)
+    lines = Config.fetch!(:kumbukumbu, :index_lines)
+    explore = Config.fetch!(:kumbukumbu, :explore_lines)
+    faces = recall_faces(matches, current)
 
-  defp admitted_bookmarks(in_room, held, nil), do: {in_room, held}
+    {in_room, near, approached, admitted_faces} =
+      Scope.resident(resident_id, fn ->
+        in_room = RetrievalStore.recall_count(ranked_set)
 
-  defp admitted_bookmarks(in_room, held, numbers) do
-    allowed = MapSet.new(numbers)
-    {Enum.filter(in_room, &MapSet.member?(allowed, &1.number)), Enum.reject(held, & &1.private)}
+        near =
+          Nearest.bounded(
+            fn ->
+              RetrievalStore.bookmark_vectors_in(vector, ranked_set, model, considered, in_room)
+            end,
+            [],
+            "the ranked index's bookmark read"
+          )
+          |> Enum.take(considered)
+
+        # Another domain's bookmark that would have ranked in is a door
+        # (P23-R1 §2): named, never shown.
+        approached =
+          Nearest.bounded(
+            fn -> RetrievalStore.bookmark_vectors_in(vector, doors_set, model, lines, nil) end,
+            [],
+            "the ranked index's door read"
+          )
+          |> Enum.take(lines)
+          |> Enum.filter(& &1.held)
+          |> Enum.map(& &1.number)
+
+        named = faces |> Enum.map(& &1.number) |> Enum.uniq()
+        {in_room, near, approached, RetrievalStore.recall_numbers_in(ranked_set, named)}
+      end)
+
+    nearest_numbers = Enum.map(near, & &1.number)
+    seeds = Enum.take(nearest_numbers, Config.fetch!(:kumbukumbu, :index_seeds))
+    slug = Traversal.slug(resident_id)
+
+    # The edge pull reaches only what is one hop from a seed, so the
+    # admitted bookmarks among the seeds' neighbours are every
+    # destination it could gather (kumbukumbu#154).
+    destinations =
+      if seeds == [] do
+        []
+      else
+        neighbours =
+          for c <-
+                Traversal.graph_reach_snapshot(
+                  resident_id,
+                  slug,
+                  Enum.map(seeds, &Ref.target("bookmark", &1))
+                ),
+              end_ <- [c.from, c.to],
+              "bookmark/" <> n <- [end_],
+              uniq: true,
+              do: String.to_integer(n)
+
+        Scope.resident(resident_id, fn ->
+          RetrievalStore.recall_numbers_in(ranked_set, neighbours)
+        end)
+        |> Enum.sort()
+      end
+
+    books =
+      numbered(resident_id, Enum.uniq(nearest_numbers ++ admitted_faces ++ approached))
+      |> Map.new(&{&1.number, &1})
+
+    by_number = Map.take(books, nearest_numbers ++ admitted_faces)
+    candidates = near |> face_candidates(faces, by_number) |> Enum.take(considered)
+    run = Traversal.default_context(resident_id, seeds, destinations)
+    path_rows = Enum.map(destinations, &%{bookmark: %{number: &1}})
+    pull = if run, do: Retrieval.ranking_pull(run.gathered, seeds, run.slug), else: %{}
+
+    ranking =
+      Retrieval.ranking_rank(candidates, pull,
+        lambda: Config.fetch!(:kumbukumbu, :edge_lambda_percent) / 100,
+        lines: lines,
+        explore: explore,
+        seeds: seeds,
+        min_score: Config.fetch!(:kumbukumbu, :index_min_similarity_percent) / 100,
+        budget: Config.fetch!(:kumbukumbu, :index_tokens),
+        explore_budget: Config.fetch!(:kumbukumbu, :explore_tokens),
+        draw: []
+      )
+
+    scored = ranking.ranked ++ ranking.rejected
+    reports = report_origins(candidates, scored)
+
+    ranking
+    |> ranked_index_built(in_room, AgathosDaimon.local_zone(resident_id))
+    |> with_doors(doors(resident_id, current, Enum.map(approached, &books[&1])))
+    |> Map.put(:similarities, Map.new(candidates, &{&1.bookmark.number, 1 - &1.distance}))
+    |> Map.put(:traversal, run && Map.take(run, [:expression, :record]))
+    |> Map.put(:rank_scores, Map.new(scored, &{&1.bookmark.number, &1.score}))
+    |> Map.put(:paths, return_paths(run, seeds, path_rows))
+    |> Map.put(:reports, reports)
   end
+
+  # The turn's own faces, for the room it was read in.
+  defp recall_faces({room, matches}, room), do: matches
+  defp recall_faces(_, _), do: []
+
+  @doc """
+  Her bookmarks among `numbers`, each with its tags and its domain
+  (`with_domains/1`'s rows, kumbukumbu#198), read for those alone.
+  """
+  def numbered(_resident_id, []), do: []
+
+  def numbered(resident_id, numbers),
+    do:
+      Domains.rooms_attach(
+        resident_id,
+        tree_tags(
+          resident_id,
+          Scope.resident(resident_id, fn -> MemoryStore.bookmarks_numbered(numbers) end)
+        )
+      )
 
   defp admitted_faces({:standalone, audience, mode}, id, room, vector, books),
     do: face_matches(id, room, vector, audience, mode, Map.keys(books))
@@ -899,39 +1011,6 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
 
   defp available_vector?(hit, admitted),
     do: is_number(hit.distance) and Map.has_key?(admitted, hit.number)
-
-  # The ranked index's nearest bookmarks: of the admitted numbers, or of
-  # every one, three times over (apsu#83).
-  defp bookmark_read(numbers, vector, _by_number, considered) when numbers in [nil, false],
-    do: RetrievalStore.nearest_vectors(vector, "bookmark", considered * 3)
-
-  defp bookmark_read(_numbers, vector, by_number, considered),
-    do:
-      RetrievalStore.admitted_vectors(
-        vector,
-        Map.keys(by_number),
-        Config.fetch!(:kumbukumbu, :embedding_model),
-        considered
-      )
-
-  defp door_pool(numbers, held, admitted, vector, lines, nearest) do
-    if numbers && map_size(held) > 0 do
-      Nearest.bounded(
-        fn ->
-          RetrievalStore.admitted_vectors(
-            vector,
-            Map.keys(admitted) ++ Map.keys(held),
-            Config.fetch!(:kumbukumbu, :embedding_model),
-            lines
-          )
-        end,
-        [],
-        "the ranked index's door read"
-      )
-    else
-      nearest
-    end
-  end
 
   @doc "Walks authored citations from the ranked and drawn bookmarks shown in this turn."
   def citation_arrivals(resident_id, session_key, numbers, carried, audience, rows \\ nil)

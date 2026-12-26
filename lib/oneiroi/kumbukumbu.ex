@@ -2031,17 +2031,22 @@ defmodule Oneiroi.Kumbukumbu do
     do: Memory.face_matches_many(arg1, arg2, arg3, arg4, arg5, arg6)
   )
 
-  @doc "Through `Oneiroi.Kumbukumbu.Memory.common_index/4`."
-  defexport(common_index(arg1, arg2, arg3, arg4), do: Memory.common_index(arg1, arg2, arg3, arg4))
-
-  @doc "Through `Oneiroi.Kumbukumbu.Memory.common_index/5`."
-  defexport(common_index(arg1, arg2, arg3, arg4, arg5),
-    do: Memory.common_index(arg1, arg2, arg3, arg4, arg5)
+  @doc "Through `Oneiroi.Kumbukumbu.Memory.recall_index/5`."
+  defexport(recall_index(arg1, arg2, arg3, arg4, arg5),
+    do: Memory.recall_index(arg1, arg2, arg3, arg4, arg5)
   )
 
-  @doc "Through `Oneiroi.Kumbukumbu.Memory.common_index/6`."
-  defexport(common_index(arg1, arg2, arg3, arg4, arg5, arg6),
-    do: Memory.common_index(arg1, arg2, arg3, arg4, arg5, arg6)
+  @doc "Through `Oneiroi.Kumbukumbu.Memory.numbered/2`."
+  defexport(bookmarks_numbered(arg1, arg2), do: Memory.bookmarks_numbered(arg1, arg2))
+
+  @doc "Through `Oneiroi.Kumbukumbu.Retrieval.CommonRecall.bookmarks/4`."
+  defexport(common_recall_bookmarks(arg1, arg2, arg3, arg4),
+    do: Retrieval.common_recall_bookmarks(arg1, arg2, arg3, arg4)
+  )
+
+  @doc "Through `Oneiroi.Kumbukumbu.Retrieval.CommonRecall.bookmark_draw/5`."
+  defexport(common_recall_bookmark_draw(arg1, arg2, arg3, arg4, arg5),
+    do: Retrieval.common_recall_bookmark_draw(arg1, arg2, arg3, arg4, arg5)
   )
 
   @doc "Through `Oneiroi.Kumbukumbu.Memory.append_doors/3`."

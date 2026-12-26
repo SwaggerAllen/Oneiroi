@@ -25,10 +25,11 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   # only where some evidence names them; noun parts are the rest, read
   # from the noun book.
   @chunked ~w(journal scenes position letter)
-  # The kinds a turn holds already or reads apart: her bookmarks and her
-  # house's units whole, her transcript turns per paragraph, noun parts
-  # from the noun book.
-  @apart ~w(bookmark/ house/ transcript/ noun/ observation/ alias/)
+  # The kinds a turn holds already or reads apart: her house's units
+  # whole, her transcript turns per paragraph, noun parts from the noun
+  # book. Her bookmarks are read like the records, where evidence names
+  # them.
+  @apart ~w(house/ transcript/ noun/ observation/ alias/)
   # Past every day: the embedding pass takes today's rows too.
   @far "9999-12-31"
 
@@ -43,7 +44,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     room = Kumbukumbu.domain_now(id, turn.session_key)
 
     allowed =
-      Kumbukumbu.common_recall_admit(id, bookmarks(marks), room)
+      Kumbukumbu.common_recall_admit(id, held_bookmarks(marks), room)
       |> MapSet.new(& &1.citation)
 
     rows =
@@ -173,7 +174,6 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   # reads are held (kumbukumbu#252) reads none of them again. The
   # selection across every paragraph is then made once, as before.
   defp retrieve(ctx, batches, mode, fallback) do
-    numbers = for %{citation: "bookmark/" <> n} <- ctx.rows, do: String.to_integer(n)
     held = held_batches(ctx, batches)
     started = System.monotonic_time(:millisecond)
 
@@ -190,7 +190,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
       |> Enum.with_index()
       |> reading_order()
       |> Enum.map_reduce(ctx.known, fn {batch, i}, known ->
-        {result, known} = rank_batch(ctx, batch, numbers, mode, held, started, known)
+        {result, known} = rank_batch(ctx, batch, mode, held, started, known)
         {{i, result}, known}
       end)
 
@@ -212,7 +212,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     end
   end
 
-  defp rank_batch(ctx, %{queries: queries, key: key} = batch, numbers, mode, held, started, turns) do
+  defp rank_batch(ctx, %{queries: queries, key: key} = batch, mode, held, started, turns) do
     bound = Config.fetch!(:kumbukumbu, :recall_batch_ms)
     stored = key && held[key]
 
@@ -226,7 +226,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
           Enum.map(queries, &elem(&1, 1)),
           ctx.audience,
           ctx.mode,
-          numbers
+          nil
         )
 
       # Each paragraph's own reads come before the ranking's transaction,
@@ -234,21 +234,16 @@ defmodule Oneiroi.Brain.Plugins.Recall do
       # proportion to her whole history (2026-12-21).
       {reads, read_turns} = batch_reads(ctx, queries, mode, stored, started, bound, turns)
 
-      # The bookmarks' own scores, in the batch's one transaction; the
-      # paragraphs' lists are made after every batch, over the records
-      # their evidence named (kumbukumbu/retrieval#5).
+      # The bookmarks' own scores, in the batch's one transaction, each
+      # read admitted over her bookmarks in the database, never her
+      # bookmarks read whole; the paragraphs' lists are made after every
+      # batch, over the records their evidence named
+      # (kumbukumbu/retrieval#5).
       bases =
         Oneiroi.Scope.batch(
           fn ->
             for {{_words, vector}, faces} <- Enum.zip(queries, matches) do
-              Kumbukumbu.common_index(
-                ctx.id,
-                ctx.key,
-                vector,
-                numbers,
-                ctx.marks.rows,
-                {ctx.room, faces}
-              )
+              Kumbukumbu.recall_index(ctx.id, ctx.key, vector, ctx.admission, {ctx.room, faces})
             end
           end,
           timeout: bound
@@ -409,13 +404,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     # could place with headroom for those the ranking takes and the
     # budget turns away (kumbukumbu/retrieval#5); never the whole list
     # shuffled.
-    draw =
-      if mode == :live,
-        do:
-          elem(hd(live).list, 1)
-          |> Enum.filter(&(&1.kind == "bookmark"))
-          |> Enum.take_random(draws()),
-        else: []
+    draw = if mode == :live, do: draw(ctx, elem(hd(live).list, 1)), else: []
 
     select = fn lists ->
       Kumbukumbu.common_recall_select_many(
@@ -438,12 +427,34 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     result = put_in(result.run.paragraphs, paragraphs)
     index = build_index(base, result, slug, seeds, bases)
     doors = live |> Enum.flat_map(& &1.base.doors) |> Enum.uniq()
-    index = Kumbukumbu.append_doors(index, ctx.marks.rows, doors)
+    index = Kumbukumbu.append_doors(index, Kumbukumbu.bookmarks_numbered(ctx.id, doors), doors)
 
     with_holds(index, ctx.alternatives, fn docs ->
       result = select.(for query <- prepared, do: query.(docs))
       build_index(base, result, slug, seeds, bases)
     end)
+  end
+
+  # The draw's sample, made in the query by the turn's seed; a drawn
+  # bookmark the first paragraph's list holds is that list's entry, as
+  # the selection named it.
+  defp draw(ctx, list) do
+    listed = Map.new(list, &{&1.citation, &1})
+
+    sample =
+      Kumbukumbu.common_recall_bookmark_draw(
+        ctx.id,
+        MapSet.to_list(ctx.locked),
+        ctx.admission,
+        ctx.seed,
+        draws()
+      )
+
+    for b <- sample do
+      c = bookmark_candidate(b)
+      name = ctx.slug <> ":" <> c.citation
+      Map.get(listed, name, %{c | citation: name})
+    end
   end
 
   defp draws do
@@ -525,7 +536,6 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     # ordinary turn recalls whole (kumbukumbu/domains#16).
     audience = Map.get(turn, :composed_for)
     locked = Kumbukumbu.memory_locked_sessions(id)
-    marks = bookmark_rows(id, Map.get(turn, :bookmark_rows) || Kumbukumbu.turn_bookmarks(id))
     origins = Map.get(turn, :recall_origins, [])
     house = Map.get(held, :house, @no_house)
     units = house.candidates
@@ -542,6 +552,10 @@ defmodule Oneiroi.Brain.Plugins.Recall do
       locked: locked,
       carried: carried,
       admission: Kumbukumbu.common_recall_admission(id, room, carried),
+      # The exploration's draw is made in the query by this seed
+      # (kumbukumbu/retrieval#5); a turn may name its own, so a test
+      # holds the draw.
+      seed: Map.get(turn, :recall_seed) || Base.encode16(:crypto.strong_rand_bytes(8)),
       files: Map.get(held, :files),
       registry: %{
         prefix: Enum.map(identity, &elem(&1, 0)),
@@ -557,12 +571,13 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     # document waits for evidence to name it.
     sources = named_documents(reading, for(%{pair: {target, _, _}} <- units, do: target), [])
 
-    # Her bookmarks and her house's units are held whole and admitted
-    # here; the sources were read admitted, in their statement.
+    # Her house's units are held whole and admitted here, as no table
+    # holds them; the sources were read admitted, in their statement,
+    # and her bookmarks are read admitted where evidence names them.
     admitted =
       Kumbukumbu.common_recall_admit(
         id,
-        bookmarks(marks) ++ units,
+        units,
         room,
         Seshat.house_metadata(house, Enum.map(units, & &1.citation))
       )
@@ -609,7 +624,6 @@ defmodule Oneiroi.Brain.Plugins.Recall do
       alternatives: alternatives,
       shown: Map.new(shown, &{&1.ref, &1.digest}),
       extra_records: extra,
-      marks: marks,
       origins: origins,
       audience: audience,
       recent: recent,
@@ -1011,12 +1025,31 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     %{rows: rows, labels: labels, anchors: anchors}
   end
 
-  defp bookmarks(%{rows: rows, labels: labels, anchors: anchors}) do
+  # The vectorless index's bookmarks, as the turn holds them.
+  defp held_bookmarks(%{rows: rows, labels: labels, anchors: anchors}) do
     for b <- rows, not b.private, is_nil(b.pinned_at) do
       source = Map.get(anchors, b.anchor_ref, labels[b.number])
       candidate("bookmark", b.number, b.line, source, b.weighed_at || b.created_at)
     end
   end
+
+  # The named bookmarks, read admitted in one statement
+  # (kumbukumbu/retrieval#5): none pinned, none private, none carried and
+  # none the room refuses, each labelled by its anchor turn, else its own.
+  defp bookmarks(_ctx, []), do: []
+
+  defp bookmarks(ctx, names) do
+    numbers =
+      for "bookmark/" <> n <- names, {number, ""} <- [Integer.parse(n)], uniq: true, do: number
+
+    ctx.id
+    |> Kumbukumbu.common_recall_bookmarks(numbers, MapSet.to_list(ctx.locked), ctx.admission)
+    |> Enum.map(&bookmark_candidate/1)
+  end
+
+  # A bookmark read admitted (kumbukumbu/retrieval#5) as a candidate.
+  defp bookmark_candidate(b),
+    do: candidate("bookmark", b.number, b.line, b.labels, b.weighed_at || b.created_at)
 
   # A listed document, read admitted, as a candidate before its words are
   # read: its citation, labels and lineage, and its registered hash as
@@ -1119,8 +1152,9 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     if wanted == [] do
       known
     else
-      {records, documents} = Enum.split_with(wanted, &(kind(&1) in @chunked))
-      rows = RecallRecords.admitted(ctx, Enum.group_by(records, &kind/1))
+      {marks, wanted_rest} = Enum.split_with(wanted, &String.starts_with?(&1, "bookmark/"))
+      {records, documents} = Enum.split_with(wanted_rest, &(kind(&1) in @chunked))
+      rows = RecallRecords.admitted(ctx, Enum.group_by(records, &kind/1)) ++ bookmarks(ctx, marks)
       known = Enum.reduce(rows ++ named_documents(ctx, documents, []), known, &remember/2)
       Enum.reduce(wanted, known, &Map.put_new(&2, {:record, &1}, nil))
     end
@@ -1166,7 +1200,8 @@ defmodule Oneiroi.Brain.Plugins.Recall do
 
     named =
       Enum.flat_map(live, fn e ->
-        Enum.map(e.read.hits, & &1.target) ++ Enum.map(e.read.routes, &elem(&1, 0))
+        Enum.map(e.read.hits, & &1.target) ++
+          Enum.map(e.read.routes, &elem(&1, 0)) ++ bookmark_names(e.base)
       end) ++ Enum.map(ctx.origins, & &1.target)
 
     known = words(ctx, load(ctx, named, known))
@@ -1203,6 +1238,17 @@ defmodule Oneiroi.Brain.Plugins.Recall do
         Map.merge(e, %{prepared: prepared, list: prepared.(ctx.docs)})
       end
     end
+  end
+
+  # The bookmarks a paragraph's ranked index scored, reached or drew: the
+  # ones its evidence names.
+  defp bookmark_names(base) do
+    numbers =
+      Map.keys(Map.get(base, :similarities, %{})) ++
+        Map.keys(Map.get(base, :rank_scores, %{})) ++
+        Map.get(base, :explored, []) ++ Map.get(base, :seeds, [])
+
+    Enum.map(numbers, &"bookmark/#{&1}") ++ Map.keys(Map.get(base, :paths, %{}))
   end
 
   defp loaded(known) do

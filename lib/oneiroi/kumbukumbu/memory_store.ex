@@ -32,6 +32,9 @@ defmodule Oneiroi.Kumbukumbu.MemoryStore do
   defexport(bookmark_identities(arg1), do: Queries.bookmark_identities(arg1))
 
   defexport(bookmarks, do: Queries.bookmarks())
+  defexport(bookmarks_numbered(arg1), do: Queries.bookmarks_numbered(arg1))
+  defexport(bookmarks_recall(arg1, arg2), do: Queries.bookmarks_recall(arg1, arg2))
+  defexport(bookmarks_recall(arg1, arg2, arg3), do: Queries.bookmarks_recall(arg1, arg2, arg3))
 
   defexport(bookmarks_page(arg1, arg2, arg3, arg4),
     do: Queries.bookmarks_page(arg1, arg2, arg3, arg4)

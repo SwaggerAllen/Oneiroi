@@ -827,6 +827,81 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore.Queries do
     )
   end
 
+  @doc """
+  Her bookmarks of the `set` query (`%{number, held}` each) nearest
+  `vector` by the model's vectors, at most `limit`, each holding its
+  bookmark's current words (apsu#83): `%{number, distance, held}`,
+  nearest first. `size`, the set's size when known, says whether the
+  index may be read. The set is a query, so no list of her bookmarks is
+  read to filter it (kumbukumbu/retrieval#5).
+  """
+  def bookmark_vectors_in(vector, set, model, limit, size) do
+    Nearest.nearest(
+      "kumbukumbu_vector_hnsw",
+      limit,
+      &bookmark_vectors_read(vector, set, model, limit, &1),
+      set: size
+    )
+  end
+
+  @doc false
+  def bookmark_vectors_read(vector, set, model, limit, approximate) do
+    candidates =
+      from(v in Vector,
+        join: s in subquery(set),
+        on: s.number == v.number,
+        where: ^tenant(),
+        where: v.kind == "bookmark" and v.model == ^model,
+        select: %{
+          resident_id: v.resident_id,
+          number: v.number,
+          held: s.held,
+          text: v.text,
+          distance: cosine_distance(v.embedding, ^vector)
+        }
+      )
+      |> Nearest.candidates(vector, limit, approximate)
+
+    Repo.all(
+      from(b in Bookmark,
+        join: c in subquery(candidates),
+        on: c.resident_id == b.resident_id and c.number == b.number,
+        where: ^tenant(),
+        where:
+          c.text == fragment("concat_ws(' ', nullif(?, ''), nullif(?, ''))", b.line, b.summary),
+        order_by: [asc: c.distance, asc: c.number],
+        limit: ^limit,
+        select: %{number: c.number, distance: c.distance, held: c.held}
+      ),
+      Nearest.savepoint()
+    )
+  end
+
+  @doc "How many rows `query` answers, counted in the database."
+  def count(query), do: Repo.one(from(r in subquery(query), select: count()))
+
+  @doc """
+  The numbers among `numbers` the `set` query answers, in one statement.
+  """
+  def numbers_in(_set, []), do: []
+
+  def numbers_in(set, numbers),
+    do: Repo.all(from(s in subquery(set), where: s.number in ^numbers, select: s.number))
+
+  @doc """
+  A sample of `n` of the `set` query's rows, drawn in the database by
+  `seed` (kumbukumbu#54): the same seed draws the same sample, so a
+  test can hold it, and no list of her bookmarks is read to shuffle.
+  """
+  def sample(set, seed, n),
+    do:
+      Repo.all(
+        from(s in subquery(set),
+          order_by: [fragment("md5(? || ?::text)", ^seed, s.number), s.number],
+          limit: ^n
+        )
+      )
+
   # The admitted numbers' vectors from the vector table alone (apsu#83);
   # whether each holds its bookmark's current words is read after, on
   # the candidates alone.

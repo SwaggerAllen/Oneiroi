@@ -36,6 +36,14 @@ defmodule Oneiroi.Kumbukumbu.Retrieval do
 
   defexport(common_recall_admit(arg1, arg2, arg3), do: CommonRecall.admit(arg1, arg2, arg3))
 
+  defexport(common_recall_bookmarks(arg1, arg2, arg3, arg4),
+    do: CommonRecall.bookmarks(arg1, arg2, arg3, arg4)
+  )
+
+  defexport(common_recall_bookmark_draw(arg1, arg2, arg3, arg4, arg5),
+    do: CommonRecall.bookmark_draw(arg1, arg2, arg3, arg4, arg5)
+  )
+
   defexport(common_recall_admit(arg1, arg2, arg3, arg4),
     do: CommonRecall.admit(arg1, arg2, arg3, arg4)
   )

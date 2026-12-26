@@ -15,6 +15,7 @@ defmodule Oneiroi.Brain.RecallEvidenceTest do
   alias Oneiroi.Kumbukumbu.MemoryStore.HouseLetter
   alias Oneiroi.Kumbukumbu.Retrieval.RecordChunks
   alias Oneiroi.Kumbukumbu.RetrievalStore.RecordEdge
+  alias Oneiroi.Kumbukumbu.RetrievalStore.Vector
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Seshat.Library.Nouns
   alias Oneiroi.Seshat.Store.Chunk
@@ -244,6 +245,52 @@ defmodule Oneiroi.Brain.RecallEvidenceTest do
     Scope.resident(c.id, fn ->
       Repo.delete_all(from(x in Chunk, where: like(x.path, "wiki/unreached-%")))
     end)
+
+    bookmarks!(c, n)
+  end
+
+  # Bookmarks nothing reaches that admission refuses: of her private
+  # session, and of another domain's turn. Their vectors are dropped, so
+  # no nearest read names them; only a read of her bookmarks whole
+  # would.
+  defp bookmarks!(c, n) do
+    at = Clock.now()
+    message = %{role: :user, content: "far away words", sent_at: at, actor: c.witness}
+    :ok = Kumbukumbu.capture(c.id, c.key, "away", at, [message], c.actor)
+
+    Scope.resident(c.id, fn ->
+      Repo.update_all(from(m in Message, where: m.turn_ref == "away"),
+        set: [domain_person: "someone", domain: "elsewhere"]
+      )
+    end)
+
+    for k <- 1..(5 * n), {session, anchor} <- [{c.private, "alone"}, {c.key, "away"}] do
+      add_bookmark!(c, session, anchor, "refused bookmark #{anchor} #{k}")
+    end
+
+    unvectored!(c)
+  end
+
+  # Bookmarks admission lets in that nothing but the draw reaches.
+  defp open_bookmarks!(c, n) do
+    for k <- 1..n, do: add_bookmark!(c, c.key, "start", "open bookmark #{k}")
+    unvectored!(c)
+  end
+
+  defp add_bookmark!(c, session, anchor, line) do
+    {:ok, _} =
+      Kumbukumbu.add_bookmark(
+        c.id,
+        %{session_key: session, anchor_ref: anchor, line: line, summary: line},
+        c.actor
+      )
+  end
+
+  # Every bookmark's vector past the four the evidence reaches.
+  defp unvectored!(c) do
+    Scope.resident(c.id, fn ->
+      Repo.delete_all(from(v in Vector, where: v.kind == "bookmark" and v.number > 4))
+    end)
   end
 
   # Learned connections out of a cited bookmark: to a row, a document
@@ -288,6 +335,9 @@ defmodule Oneiroi.Brain.RecallEvidenceTest do
       resident: c.actor,
       session_key: "receiving",
       turn_ref: "now",
+      # The draw is made in the query by the turn's seed
+      # (kumbukumbu/retrieval#5): a fixed one holds it.
+      recall_seed: "evidence",
       recall_origins: [
         %{origin: "topic", target: "scenes/#{@day}/1", score: 0.9, path: []},
         %{origin: "topic", target: "journal/#{@day}/2", score: 0.9, path: []}
@@ -357,6 +407,44 @@ defmodule Oneiroi.Brain.RecallEvidenceTest do
   defp scrub(list) when is_list(list), do: Enum.map(list, &scrub/1)
   defp scrub(value), do: value
 
+  # Every value the statements `fun` runs answer, flattened to text:
+  # what left the database for the turn.
+  defp values_read(fun) do
+    parent = self()
+    id = {__MODULE__, make_ref()}
+
+    :telemetry.attach(
+      id,
+      [:oneiroi, :apsu, :repo, :query],
+      fn _event, _measurements, metadata, _config ->
+        with true <- Oneiroi.StatementBudget.ours?(parent),
+             {:ok, %{rows: rows}} when is_list(rows) <- metadata[:result],
+             do: send(parent, {id, rows})
+      end,
+      nil
+    )
+
+    try do
+      fun.()
+      drain_values(id, [])
+    after
+      :telemetry.detach(id)
+    end
+  end
+
+  defp drain_values(id, acc) do
+    receive do
+      {^id, rows} -> drain_values(id, [texts(rows) | acc])
+    after
+      0 -> acc |> List.flatten() |> Enum.join("\n")
+    end
+  end
+
+  defp texts(value) when is_binary(value), do: [value]
+  defp texts(value) when is_list(value), do: Enum.map(value, &texts/1)
+  defp texts(%{} = value) when not is_struct(value), do: value |> Map.values() |> texts()
+  defp texts(_value), do: []
+
   # The rows the statements `fun` runs answer, summed: what the turn
   # read, whatever its statements are.
   defp rows_read(fun) do
@@ -401,6 +489,56 @@ defmodule Oneiroi.Brain.RecallEvidenceTest do
 
   test "the records some evidence names give the selection the whole corpus gave", c do
     assert measured(c).selection == @selection |> File.read!() |> Jason.decode!()
+  end
+
+  # Admission is a predicate of the statements that read the records
+  # (kumbukumbu/retrieval#5): a record it refuses never leaves the
+  # database, so no word of one is among what the turn read.
+  test "nothing admission refuses leaves the statements that read the turn", c do
+    read = values_read(fn -> assemble(c) end)
+
+    # Read admitted, the room's records do leave.
+    assert read =~ "orchard lanterns"
+    assert read =~ "garden notes for spring"
+
+    for refused <- [
+          # a journal row of her private session, and of another domain
+          "whispered confession upstairs",
+          "lanterns in another room",
+          # a sealed letter
+          "glacier expedition plans",
+          # a scene over a sealed turn, and the sealed turn
+          "midnight bells ringing",
+          "quiet words",
+          # her private session's turn and bookmark
+          "secret garden words",
+          "alone in the garden",
+          # bookmarks of her private session and of another domain
+          "refused bookmark"
+        ],
+        do: refute(read =~ refused, "#{refused} left the database")
+  end
+
+  # The draw samples her admitted bookmarks in the query by the turn's
+  # seed (kumbukumbu/retrieval#5): the same seed draws the same, and ten
+  # or twenty times the draw's sample in open bookmarks reads the same
+  # rows in the same statements.
+  test "the exploration's draw is sampled in the query", c do
+    open_bookmarks!(c, 10 * draws())
+    measured(c)
+    ten = measured(c)
+    open_bookmarks!(c, 10 * draws())
+    twenty = measured(c)
+
+    assert twenty.statements == ten.statements
+    assert twenty.rows == ten.rows
+    assert length(twenty.selection["drawn"]) == length(ten.selection["drawn"])
+    assert measured(c).selection == twenty.selection
+  end
+
+  defp draws do
+    limits = Kumbukumbu.common_recall_limits()
+    limits.explored.lines * 3 + limits.ranked.lines
   end
 
   test "a corpus ten times larger with the same evidence reads the same rows", c do

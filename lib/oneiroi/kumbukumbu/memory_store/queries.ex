@@ -236,6 +236,60 @@ defmodule Oneiroi.Kumbukumbu.MemoryStore.Queries do
     |> with_tags()
   end
 
+  @doc """
+  The query of her bookmarks recall may rank, draw or name as a door at
+  all (kumbukumbu/retrieval#5): none pinned, since the pins are never
+  ranked (kumbukumbu#45), and none made in a `locked` session
+  (kumbukumbu#62), each with its citation, its anchor and session, the
+  domain the index splits by (its anchor turn's, else its session's,
+  `Oneiroi.Kumbukumbu.Domains.Rooms.attach/2`'s rule), its line and its
+  instants, for recall's admission to label and check in the statement.
+  `numbers`, if given, keeps those alone. Not run here.
+  """
+  @spec bookmarks_recall(String.t(), [String.t()], [pos_integer()] | nil) :: Ecto.Query.t()
+  def bookmarks_recall(resident_id, locked, numbers \\ nil)
+
+  def bookmarks_recall(resident_id, locked, nil),
+    do:
+      from(b in Bookmark,
+        where: b.resident_id == ^resident_id and is_nil(b.pinned_at),
+        where: is_nil(b.session_key) or b.session_key not in ^locked,
+        select: %{
+          resident_id: b.resident_id,
+          citation: fragment("'bookmark/' || ?", b.number),
+          number: b.number,
+          anchor_ref: b.anchor_ref,
+          session_key: b.session_key,
+          domain_key:
+            fragment(
+              "kumbukumbu_bookmark_domain(?, ?, ?)",
+              b.resident_id,
+              b.session_key,
+              b.anchor_ref
+            ),
+          line: b.line,
+          weighed_at: b.weighed_at,
+          created_at: b.created_at
+        }
+      )
+
+  def bookmarks_recall(resident_id, locked, numbers),
+    do: from(b in bookmarks_recall(resident_id, locked, nil), where: b.number in ^numbers)
+
+  @doc "Her bookmarks among `numbers`, newest first, each with its tags."
+  @spec bookmarks_numbered([pos_integer()]) :: [Bookmark.t()]
+  def bookmarks_numbered([]), do: []
+
+  def bookmarks_numbered(numbers) do
+    from(b in Bookmark,
+      where: ^tenant(),
+      where: b.number in ^numbers,
+      order_by: [desc: b.number]
+    )
+    |> Repo.all()
+    |> with_tags()
+  end
+
   @doc "The resident's bookmarks, newest first, each with its tags."
   @spec bookmarks() :: [Bookmark.t()]
   def bookmarks do

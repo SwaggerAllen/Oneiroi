@@ -78,6 +78,33 @@ defmodule Oneiroi.Repo.Migrations.KumbukumbuRecallAdmission do
       "DROP FUNCTION kumbukumbu_session_label(uuid, text)"
     )
 
+    # A bookmark's domain as the bookmark index splits by it (Rooms.attach):
+    # its anchor turn's, off any one of its messages, else its session's;
+    # NULL for the common room.
+    execute(
+      """
+      CREATE FUNCTION kumbukumbu_bookmark_domain(p_resident uuid, p_key text, p_ref text)
+      RETURNS jsonb LANGUAGE sql STABLE PARALLEL SAFE AS $$
+        SELECT CASE
+          WHEN m.found THEN m.pair
+          ELSE nullif(kumbukumbu_session_label(p_resident, p_key), '{"kind": "common_room"}'::jsonb)
+        END
+        FROM (
+          SELECT count(*) > 0 AS found,
+                 (array_agg(CASE WHEN k.domain_person IS NOT NULL AND k.domain IS NOT NULL
+                   THEN jsonb_build_object('person', k.domain_person, 'domain', k.domain) END
+                   ORDER BY k.sequence))[1] AS pair
+          FROM (
+            SELECT k0.domain_person, k0.domain, k0.sequence FROM kumbukumbu_message k0
+            WHERE k0.resident_id = p_resident AND k0.session_key = p_key AND k0.turn_ref = p_ref
+            ORDER BY k0.sequence LIMIT 1
+          ) k
+        ) m
+      $$
+      """,
+      "DROP FUNCTION kumbukumbu_bookmark_domain(uuid, text, text)"
+    )
+
     execute(
       """
       CREATE FUNCTION kumbukumbu_derived_labels(p_resident uuid, p_kind text, p_record text, p_own jsonb[])

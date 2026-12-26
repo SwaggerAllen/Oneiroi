@@ -9,6 +9,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.ConversationStore
   alias Oneiroi.Kumbukumbu.Domains
+  alias Oneiroi.Kumbukumbu.MemoryStore
   alias Oneiroi.Kumbukumbu.Retrieval.Index
   alias Oneiroi.Kumbukumbu.RetrievalStore
   alias Oneiroi.Scope
@@ -204,6 +205,33 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
 
   def admitted(id, rule, base, admission),
     do: Scope.resident(id, fn -> RetrievalStore.recall_admitted(base, rule, admission) end)
+
+  @doc """
+  Her bookmarks among `numbers` the turn's `admission` admits, none
+  pinned and none of a `locked` session, each with its labels
+  (kumbukumbu/retrieval#5): read admitted, in one statement, for the
+  bookmarks some evidence named.
+  """
+  def bookmarks(_id, [], _locked, _admission), do: []
+
+  def bookmarks(id, numbers, locked, admission),
+    do: admitted(id, :bookmark, MemoryStore.bookmarks_recall(id, locked, numbers), admission)
+
+  @doc """
+  A sample of `n` of her bookmarks the turn's `admission` admits, none
+  pinned and none of a `locked` session, drawn in the statement by
+  `seed` (kumbukumbu#54, kumbukumbu/retrieval#5): the exploration's
+  draw, with no list of her bookmarks read to shuffle.
+  """
+  def bookmark_draw(id, locked, admission, seed, n) do
+    base = MemoryStore.bookmarks_recall(id, locked)
+
+    Scope.resident(id, fn ->
+      base
+      |> RetrievalStore.recall_admitted_query(:bookmark, admission)
+      |> RetrievalStore.recall_sample(seed, n)
+    end)
+  end
 
   @doc """
   Her recall's admission (kumbukumbu/domains#3): the room, the current
@@ -534,7 +562,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
 
   @doc "Rank separately, then spend the one allocation in message order (kumbukumbu#231)."
   def select_many(queries, draw, carried, limits) do
-    lists = Enum.with_index(queries, 1) |> Enum.map(&rank_query(&1, carried))
+    lists = Enum.with_index(queries, 1) |> Enum.map(&rank_query/1)
 
     queues =
       Enum.map(lists, fn entries ->
@@ -548,9 +576,11 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
     {placed, seen, spent} = rounds(queues, {[], carried, 0}, limits.ranked)
     ranked = placed |> Enum.reverse() |> Enum.map(&merge_record(&1, by_record))
 
+    # The draw's sample came from the query (kumbukumbu/retrieval#5);
+    # what this turn placed is no draw.
     {explored, _, cost} =
       draw
-      |> eligible(seen)
+      |> Enum.reject(&MapSet.member?(seen, &1.citation))
       |> Enum.map(&%{candidate: &1, score: nil, origins: [%{origin: "random", path: []}]})
       |> take(limits.explored)
 
@@ -583,10 +613,13 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
     }
   end
 
-  defp rank_query({{_query, candidates}, n}, carried) do
+  # A paragraph's candidates come one a record, admitted and merged by
+  # the statements that read them (kumbukumbu/retrieval#5): ranking is
+  # all that is left to do here.
+  defp rank_query({{_query, candidates}, n}) do
     candidates
-    |> eligible(carried)
     |> Enum.map(fn c ->
+      c = %{c | evidence: c.evidence |> Enum.uniq() |> Enum.sort()}
       pairs = Enum.map(c.hits, &Map.put(&1, :paragraph, n))
       score(c) |> Map.merge(%{paragraph: n, pairs: pairs})
     end)
@@ -697,25 +730,6 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
       if candidate.detail, do: " " <> String.replace(candidate.detail, ~r/\s+/u, " "), else: ""
 
     "#{candidate.kind} #{candidate.citation}#{detail} — #{excerpt}"
-  end
-
-  defp eligible(candidates, excluded) do
-    available = Enum.reject(candidates, &MapSet.member?(excluded, &1.citation))
-    by_citation = Enum.group_by(available, & &1.citation)
-
-    available
-    |> Enum.uniq_by(& &1.citation)
-    |> Enum.map(&combine(Map.fetch!(by_citation, &1.citation)))
-  end
-
-  defp combine(matches) do
-    canonical = Enum.min_by(matches, &{&1.kind, &1.revision, &1.excerpt})
-    evidence = matches |> Enum.flat_map(& &1.evidence) |> Enum.uniq() |> Enum.sort()
-
-    semantic =
-      matches |> Enum.map(& &1.semantic) |> Enum.reject(&is_nil/1) |> Enum.max(fn -> nil end)
-
-    %{canonical | evidence: evidence, semantic: semantic}
   end
 
   # Relevance is semantic evidence, a direct citation or a supplied

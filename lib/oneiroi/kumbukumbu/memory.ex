@@ -91,17 +91,11 @@ defmodule Oneiroi.Kumbukumbu.Memory do
   defexport(closing_message(arg1), do: Memories.closing_message(arg1))
   defexport(coder_conversation?(arg1, arg2), do: Memories.coder_conversation?(arg1, arg2))
 
-  defexport(common_index(arg1, arg2, arg3, arg4),
-    do: Memories.common_index(arg1, arg2, arg3, arg4)
+  defexport(recall_index(arg1, arg2, arg3, arg4, arg5),
+    do: Memories.recall_index(arg1, arg2, arg3, arg4, arg5)
   )
 
-  defexport(common_index(arg1, arg2, arg3, arg4, arg5),
-    do: Memories.common_index(arg1, arg2, arg3, arg4, arg5)
-  )
-
-  defexport(common_index(arg1, arg2, arg3, arg4, arg5, arg6),
-    do: Memories.common_index(arg1, arg2, arg3, arg4, arg5, arg6)
-  )
+  defexport(bookmarks_numbered(arg1, arg2), do: Memories.numbered(arg1, arg2))
 
   defexport(create_tag(arg1, arg2, arg3), do: Memories.create_tag(arg1, arg2, arg3))
   defexport(cutover_record(arg1), do: Memories.cutover_record(arg1))
