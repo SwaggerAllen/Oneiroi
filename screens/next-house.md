@@ -640,7 +640,7 @@ it, straight to the list, unless the step back is already the list.
   her note when it was routed, and its answer or that it is open. A question's
   page says what it asks, and while it is open its answerer answers it
   there, in a box of its own: "Answer" records the answer
-  (`queue_answer`), and More moves holds only Withdraw (a note required)
+  (`queue_answer`;(`answer` with the verb grammar, brain/tools#2, proposed and not built), and More moves holds only Withdraw (a note required)
   and Supersede, for its asker, the task's owner or a witness. Anyone
   else reads who answers it; nothing assigns it to another answerer but
   her route (sunna#197). A resident answering it sees beside her
@@ -788,7 +788,7 @@ it, straight to the list, unless the step back is already the list.
     decision will be if nobody answers) and offers the answerer as
     today. A question's page carries its asker, answerer, decision,
     lean, subject and discussion links where given, status and answer;
-    its answerer answers in its box (`queue_answer`), and More moves
+    its answerer answers in its box (`queue_answer`;(`answer` with the verb grammar, brain/tools#2, proposed and not built), and More moves
     offers no Finish, Skip, Reopen or Own layer for it; its asker, the
     task's owner or a witness may withdraw it with a note or supersede
     it with a new question. A step with an open question of its own
@@ -933,7 +933,7 @@ detaching a slot's document; the deeper "…" back navigation.
 
 In Work (brain#193), a pending activity can name families
 or whole-family selections to expand, and its item shows the additions
-and who named them. The work wake carries the activity’s additions. Only the resident's own controls change saved defaults and selections.
+and who named them. The work wake carries the activity’s additions. Not built (brain/tools#12, proposed): while the verb grammar is on nothing is folded, so additions rest, kept and shown, with no effect. Only the resident's own controls change saved defaults and selections.
 
 ## Tool-use sums
 

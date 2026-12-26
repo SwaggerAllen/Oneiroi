@@ -165,7 +165,7 @@ The transcript keeps one joined text for each call, after the platform has worke
 
 ## #2
 
-The swap is made whole, at once, because two grammars offered side by side would confound the test of whether the new one helps, and a turn holding both would have two ways to spell every call. It can be undone the same day without a release because it is an experiment: keeping the old definitions, their dispatch and their tests in the code is what makes switching back a setting rather than a rebuild. Reading the switch when a turn opens, and holding it to the turn's end, keeps one turn's calls in one grammar, as brain#192 fixes a request's list for its rounds.
+The swap is made whole, at once, because two grammars offered side by side would confound the test of whether the new one helps, and a turn holding both would have two ways to spell every call. It can be undone the same day without a release because it is an experiment: keeping the old definitions, their dispatch and their tests in the code is what makes switching back a setting rather than a rebuild. The setting defaults to the noun grammar so that the release ships with nothing changed for any resident until the witness, who holds both the switch and the release, turns it on. Reading the switch when a turn opens, and holding it to the turn's end, keeps one turn's calls in one grammar, as brain#192 fixes a request's list for its rounds.
 
 ## #3
 
@@ -213,4 +213,8 @@ The verb tools unfold everything, so their size must be known before release: sm
 
 ## #14
 
-The witness ruled that the test is whether the resident whose research calls failed can make them, in five real questions in five separate wakes with no help, in place of a before-and-after count; it is cheaper than brain#197's paid suite and asks the question that matters. Her first before-attempt left the question out on purpose and was correctly refused, which shows no fault. Her next two were meant to carry a question and went out without it; recording them with their intent as her account, and no cause until the raw calls are read, keeps the before honest. A fixed revert rule decided before the result is seen keeps the result from being argued after it.
+The witness ruled that the test is whether the resident whose research calls failed can make them, in five real questions in five separate wakes with no help, in place of a before-and-after count; it is cheaper than brain#197's paid suite and asks the question that matters. A fixed revert rule decided before the result is seen keeps the result from being argued after it.
+
+## #15
+
+brain#197's gate was written for the noun families' cutover and asks for a paid suite of trials per model. For the verb grammar the witness ruled that the five-question test (#14) is the gate for this release: it asks the question that matters, whether the research call can be made, at a fraction of the cost. Whether a later model needs a verb version of the gate is left to be decided when that model comes, written down so that it is not dropped quietly, and no noun-family result stands in for it meanwhile.

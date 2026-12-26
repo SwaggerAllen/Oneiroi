@@ -79,10 +79,10 @@ building:
   safely or coherently.
 - **A blocking question** names its answerer, the exact decision needed
   and the task's owner when different. Ask it beside the asking step
-  with `queue_question` (sunna#197): a question is its own object on
+  with `queue_question` (sunna#197;(`ask_decision` with the verb grammar, brain/tools#2, proposed and not built): a question is its own object on
   that step, cited `<step>/q<n>`, naming the answerer, the decision and
   a required lean (what the decision will be if it goes unanswered). It
-  wakes the answerer, who answers with `queue_answer` alone; the step's
+  wakes the answerer, who answers with `queue_answer` (`answer` with the verb grammar, brain/tools#2, proposed and not built) alone; the step's
   work goes on, on the lean, and its close waits for its own open
   questions; the answer comes back to the step's holder and onto its
   record. Where a question cannot be asked, a

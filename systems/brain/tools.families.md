@@ -1,6 +1,6 @@
 # Tool-family transfer tables
 
-These tables carry brain#192 through brain#197, brain#215's citable table, and the verb grammar's tables proposed by brain/tools#2 to brain/tools#14 (the last section).
+These tables carry brain#192 through brain#197, brain#215's citable table, and the verb grammar's tables proposed by brain/tools#2 to brain/tools#15 (the last section).
 
 ## Rename and runner rules
 
@@ -351,6 +351,8 @@ Under agreement v6 the qualifying private kinds list for `surface` `co_use_read`
 
 ## Pre-registered release suite
 
+This suite gates the noun families (brain#197, to be restated by brain/tools#15). The verb grammar's first release is gated by brain/tools#14's test instead (brain/tools#15, proposed).
+
 Pair 10 repetitions of each of the twelve rows below per exact model and per surface, for **120 scored turns on each surface per model**. Use resettable synthetic fixtures with the listed context, stable fixture references and identical seeded content, time, round ceilings, model settings, prompt bytes and tool-result fixtures on both sides. Reset before each run and capture the first outcome of every attempt. Take paired runs in prompt order, alternate which surface runs first by repetition, and retain model revision, provider, fixture revision, seeded state, settings and raw traces beside the per-model results. Score each row once per repetition. Inject explicit probes at the call boundary where specified, using a scripted model response with the same payload where both surfaces accept it. Mark each probe separately from model-originated calls. The flat positive controls use the then-current flat contract. Writes take place only in disposable fixtures or are mocked in the trial cases.
 
 | Case and context | Fixed resident prompt | Completion and required trace |
@@ -392,9 +394,9 @@ Every string parameter of a write action is citable, taking `content` or `from` 
 | `queue` `task_note`, `task_edit`, `decide`, `question`, and `move`'s note and reason | their words | No | The record of a decision in the decider's words; a document is already attached by citation. |
 | `kind` `define`, `contract`, `plugin`, `memory` `tag_*` and `report*`, `platform` (`theme_propose`, `report`, `report_file`, `tool_request`, `approval_request`), `judgement`, `commitment`, `habit`, `seed`, the rest of `succession`, `surface` | their words | No | Short structured statements whose value is that she wrote them; `surface` takes family names. None takes a document's body. |
 
-## Verb grammar (proposed, brain/tools#2 to #14)
+## Verb grammar (proposed, brain/tools#2 to #15)
 
-These tables carry the verb grammar's proposed decisions, brain/tools#2 to brain/tools#14 (T266's decision transfer, not built). They hold while the grammar switch (brain/tools#2) chooses verbs; with it on nouns, the tables above hold unchanged. A star marks a field in a tool's `required` list. The build may change the wording of descriptions within brain/tools#8, and the exact spelling of an address while brain/tools#3's one-handler rule and the address table hold; it never changes which fields exist, which are required, or the list of differences (brain/tools#6).
+These tables carry the verb grammar's proposed decisions, brain/tools#2 to brain/tools#15 (task #266's decision transfer, not built). They hold while the grammar switch (brain/tools#2) chooses verbs; with it on nouns, the tables above hold unchanged. A star marks a field in a tool's `required` list. The build may change the wording of descriptions within brain/tools#8, and the exact spelling of an address while brain/tools#3's one-handler rule and the address table hold; it never changes which fields exist, which are required, or the list of differences (brain/tools#6).
 
 ### Shared fields (brain/tools#3)
 

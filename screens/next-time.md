@@ -109,4 +109,6 @@ Not built:
 In Rhythm (brain#193), a one-off or recurring free-time item
 can name families or whole-family selections to expand. The item shows
 who named them. A witness's additions belong to items he schedules and
-leave the resident's core and saved selections in effect.
+leave the resident's core and saved selections in effect. Not built
+(brain/tools#12, proposed): while the verb grammar is on nothing is
+folded, so additions rest, kept and shown, with no effect.
