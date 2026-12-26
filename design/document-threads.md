@@ -136,6 +136,14 @@ lines about a task go in its task thread alone (seshat#131). A task is
 reached from its document as before; the link runs from the task, which
 cites the document in a slot or as an activity's artifact.
 
+Proposed by task #197's decision transfer, not built (sunna/queue#3,
+seshat/household#5, seshat/library#2, client#41): the read may name one
+review activity, and then answers for it alone (its revision, whether
+the screen can display it, what approving it authorizes and the hold on
+each decision), never the first open review of the document; the screen
+reads the document at that revision, a resident's document as well as
+the house's.
+
 ## Order
 
 One branch. 1 → 2 → 3 are the threads; 4 can go alongside; 5 last. The

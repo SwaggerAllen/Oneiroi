@@ -412,3 +412,6 @@ index is most likely empty and a charged call that can return nothing
 is the wrong first impression of the ledger.
 
 A search she asks for should find the best match there is, so it is exact by default, as the transcript search is (apsu#83, kumbukumbu#245). Exact distances grow with her library, and a search past its bound used to wait on with no answer at all; past it an approximate answer, said as such, serves her better than none, from the index recall's document chunks already use, its candidates put in order by their exact distances. The bound is the transcript search's, since she waits on both on purpose, but a setting of the library's own, so one system's searches can be tuned without the other's. A refusal names the check that fired, so the remedy is the right one: wait for the build, ask without approximate, or the platform's upgrade. The approximate read can be asked for because a search she knows to be wide need not wait out the exact one first.
+
+## #2
+A review of her document records a commit, and the screen it is made on has to show the words at that commit; her latest is another revision once she has written again. Refusing an unreadable commit rather than answering the latest keeps a screen from describing words it never displayed, and the commit selects a version without widening who reads.
