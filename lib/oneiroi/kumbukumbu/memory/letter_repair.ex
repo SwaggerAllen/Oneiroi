@@ -40,7 +40,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.LetterRepair do
   alias Oneiroi.Kumbukumbu.Events.Memory, as: Events
   alias Oneiroi.Kumbukumbu.Letters.LetterEnvelopes
   alias Oneiroi.Kumbukumbu.Memory.Projectors.Memory, as: Projector
-  alias Oneiroi.Kumbukumbu.Store.HouseLetter
+  alias Oneiroi.Kumbukumbu.MemoryStore.HouseLetter
   alias Oneiroi.Repo
   alias Oneiroi.Scope
 

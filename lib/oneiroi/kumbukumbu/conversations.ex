@@ -20,7 +20,9 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       Oneiroi.Kumbukumbu.Letters,
       Oneiroi.Kumbukumbu.Retrieval,
       Oneiroi.Kumbukumbu.Sessions,
-      Oneiroi.Kumbukumbu.Store,
+      Oneiroi.Kumbukumbu.ConversationStore,
+      Oneiroi.Kumbukumbu.MemoryStore,
+      Oneiroi.Kumbukumbu.RetrievalStore,
       Oneiroi.Kumbukumbu.Traversal,
       Oneiroi.Kumbukumbu.Error
     ]

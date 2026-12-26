@@ -4,8 +4,8 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.ReachRecords do
   import Ecto.Query
   import Oneiroi.Scope, only: [tenant: 0]
 
+  alias Oneiroi.Kumbukumbu.ConversationStore.{ReachEvidence, Session}
   alias Oneiroi.Kumbukumbu.Retrieval.ReachClassifier
-  alias Oneiroi.Kumbukumbu.Store.{ReachEvidence, Session}
   alias Oneiroi.Repo
   alias Oneiroi.Scope
 

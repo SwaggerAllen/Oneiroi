@@ -9,7 +9,6 @@ paths:
   - lib/oneiroi/kumbukumbu/domains/house_policy.ex
   - lib/oneiroi/kumbukumbu/domains/turn_reads.ex
   - lib/oneiroi/kumbukumbu/domains/scene_facts.ex
-  - lib/oneiroi/kumbukumbu/store/scene_fact.ex
   - priv/repo/migrations/20261030000140_kumbukumbu_domain.exs
   - priv/repo/migrations/20261113040000_kumbukumbu_message_domain.exs
   - priv/repo/migrations/20261121000700_kumbukumbu_derived_label.exs
@@ -41,7 +40,7 @@ What may leave whom: domains, the labels carried by what her turns read and writ
 
 Domains: a message's, named by people, carried forward, declared, and cleared everywhere at once when undeclared; the labels on what her turn writes and what reading it brings in, derived for records, scenes and copies from what they came from and cite; the one write decision, for her dyad's domains and a house's alike, and the input ledger of everything a turn read and the check before every delivery of her composition; assembling a composition she makes for a named audience on purpose (the oracle asked with one, a redo of a withheld delivery), an ordinary turn being assembled whole; the audiences (the researcher, the oracle, a succession's workspace, the common room and its grants; the dyad and a conversation are none); soul lines as guidance and a portrait read claim by claim; the disclosure judge, its findings and their proof, and a withheld delivery redone; and her classification of records, which the witness may propose and she answers.
 
-Its tables: `kumbukumbu_derived_label`, `kumbukumbu_record_proposal` and `kumbukumbu_scene_facts`.
+Its tables, whose schemas and queries kumbukumbu/memory-store holds: `kumbukumbu_derived_label`, `kumbukumbu_record_proposal` and `kumbukumbu_scene_facts`.
 
 ## Decisions
 

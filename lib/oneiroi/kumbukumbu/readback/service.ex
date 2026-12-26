@@ -7,10 +7,11 @@ defmodule Oneiroi.Kumbukumbu.Readback.Service do
   import Oneiroi.Scope, only: [tenant: 0, tenant: 1]
 
   alias Oneiroi.Kumbukumbu.Conversations
+  alias Oneiroi.Kumbukumbu.ConversationStore.Message
   alias Oneiroi.Kumbukumbu.Domains
   alias Oneiroi.Kumbukumbu.Memory
-  alias Oneiroi.Kumbukumbu.Store
-  alias Oneiroi.Kumbukumbu.Store.{Bookmark, Message, TraversalRun}
+  alias Oneiroi.Kumbukumbu.MemoryStore
+  alias Oneiroi.Kumbukumbu.MemoryStore.{Bookmark, TraversalRun}
   alias Oneiroi.Kumbukumbu.Traversal
   alias Oneiroi.Repo
   alias Oneiroi.Scope
@@ -50,7 +51,7 @@ defmodule Oneiroi.Kumbukumbu.Readback.Service do
     numbers = Traversal.citation_arrivals_numbers(row.record)
 
     visible =
-      Scope.resident(resident_id, fn -> Store.readable_citation_bookmarks(numbers, nil) end)
+      Scope.resident(resident_id, fn -> MemoryStore.readable_citation_bookmarks(numbers, nil) end)
 
     result = Traversal.citation_arrivals_view(row, visible, :other)
 

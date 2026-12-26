@@ -14,9 +14,9 @@ defmodule Oneiroi.Kumbukumbu.Conversations.ToolCalls do
 
   import Ecto.Query, only: [from: 2]
 
-  alias Oneiroi.Kumbukumbu.Store
+  alias Oneiroi.Kumbukumbu.ConversationStore
 
-  alias Oneiroi.Kumbukumbu.Store.{
+  alias Oneiroi.Kumbukumbu.ConversationStore.{
     CaptureFailure,
     Message,
     Session,
@@ -118,7 +118,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.ToolCalls do
   # with none, its calls kept, missing or never run.
   defp open_to(_witness, _session, rid, turn_ref) do
     if Scope.resident(rid, fn ->
-         Store.turn_sealed?(turn_ref) or Store.failure_sealed?(turn_ref)
+         ConversationStore.turn_sealed?(turn_ref) or ConversationStore.failure_sealed?(turn_ref)
        end),
        do: {:closed, :sealed, @sealed},
        else: :ok
@@ -135,7 +135,9 @@ defmodule Oneiroi.Kumbukumbu.Conversations.ToolCalls do
         )
 
       digests = records |> Enum.flat_map(&digests(&1.record)) |> Enum.uniq()
-      texts = if digests == [], do: %{}, else: Store.context_texts_fetch(Repo, rid, digests)
+
+      texts =
+        if digests == [], do: %{}, else: ConversationStore.context_texts_fetch(Repo, rid, digests)
 
       lines =
         Repo.all(

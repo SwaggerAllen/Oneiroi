@@ -19,8 +19,8 @@ defmodule Oneiroi.Kumbukumbu.EdgesRebuildTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Edges.Projectors.EdgesRebuild
-  alias Oneiroi.Kumbukumbu.Store
-  alias Oneiroi.Kumbukumbu.Store.EdgeTables
+  alias Oneiroi.Kumbukumbu.RetrievalStore
+  alias Oneiroi.Kumbukumbu.RetrievalStore.EdgeTables
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Repo
   alias Oneiroi.Scope
@@ -50,9 +50,9 @@ defmodule Oneiroi.Kumbukumbu.EdgesRebuildTest do
     end
 
     test "the setting takes off, on and swapped, and refuses anything else" do
-      assert Kumbukumbu.Store.cast_edges_rebuild("off") == {:ok, :off}
-      assert Kumbukumbu.Store.cast_edges_rebuild("swapped") == {:ok, :swapped}
-      assert {:error, _} = Kumbukumbu.Store.cast_edges_rebuild("yes")
+      assert Kumbukumbu.Edges.cast_edges_rebuild("off") == {:ok, :off}
+      assert Kumbukumbu.Edges.cast_edges_rebuild("swapped") == {:ok, :swapped}
+      assert {:error, _} = Kumbukumbu.Edges.cast_edges_rebuild("yes")
     end
   end
 
@@ -130,28 +130,28 @@ defmodule Oneiroi.Kumbukumbu.EdgesRebuildTest do
         %{
           edge:
             Repo.all(
-              from(x in {t.edge, Store.Edge},
+              from(x in {t.edge, RetrievalStore.Edge},
                 where: x.resident_id == ^id,
                 select: {x.from_number, x.to_number, x.w, x.touched_count}
               )
             ),
           source:
             Repo.all(
-              from(x in {t.source, Store.EdgeSource},
+              from(x in {t.source, RetrievalStore.EdgeSource},
                 where: x.resident_id == ^id,
                 select: {x.number, x.seeded}
               )
             ),
           citation:
             Repo.all(
-              from(x in {t.citation, Store.CitationEdge},
+              from(x in {t.citation, RetrievalStore.CitationEdge},
                 where: x.resident_id == ^id,
                 select: {x.source, x.from_number, x.to_number, x.w}
               )
             ),
           turn:
             Repo.all(
-              from(x in {t.turn, Store.EdgeTurn},
+              from(x in {t.turn, RetrievalStore.EdgeTurn},
                 where: x.resident_id == ^id,
                 select: {x.turn_ref, x.returned, x.used, x.indexed, x.feedback, x.learned_at}
               )
@@ -214,7 +214,7 @@ defmodule Oneiroi.Kumbukumbu.EdgesRebuildTest do
         t = EdgeTables.of(generation)
 
         Scope.platform(fn ->
-          Repo.insert_all({t.edge, Store.Edge}, [
+          Repo.insert_all({t.edge, RetrievalStore.Edge}, [
             %{
               resident_id: lily.id,
               from_number: 1,
@@ -225,7 +225,7 @@ defmodule Oneiroi.Kumbukumbu.EdgesRebuildTest do
             }
           ])
 
-          Repo.insert_all({t.citation, Store.CitationEdge}, [
+          Repo.insert_all({t.citation, RetrievalStore.CitationEdge}, [
             %{resident_id: lily.id, source: "x.md", from_number: 1, to_number: 3, w: w}
           ])
         end)
@@ -236,8 +236,8 @@ defmodule Oneiroi.Kumbukumbu.EdgesRebuildTest do
 
       read = fn ->
         Scope.resident(lily.id, fn ->
-          {Enum.map(Store.edges_from([1]), &{&1.to_number, &1.w}),
-           Enum.map(Store.citation_edges_from([1]), &{&1.to_number, &1.w})}
+          {Enum.map(RetrievalStore.edges_from([1]), &{&1.to_number, &1.w}),
+           Enum.map(RetrievalStore.citation_edges_from([1]), &{&1.to_number, &1.w})}
         end)
       end
 

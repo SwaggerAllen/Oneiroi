@@ -6,7 +6,7 @@ defmodule OneiroiWeb.RetrievalPatternsRoutesTest do
   alias Oneiroi.Brain.Bookmarks.Bookmarks
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Store
+  alias Oneiroi.Kumbukumbu.RetrievalStore
   alias Oneiroi.Scope
 
   setup do
@@ -130,7 +130,7 @@ defmodule OneiroiWeb.RetrievalPatternsRoutesTest do
       [visible]
     )
 
-    edges_before = Scope.resident(ctx.id, fn -> Store.edges_from([bookmark]) end)
+    edges_before = Scope.resident(ctx.id, fn -> RetrievalStore.edges_from([bookmark]) end)
 
     assert %{rows: rows, filing_numbers: [271], misses: 2} =
              Kumbukumbu.reach_record(ctx.id, "visible-anchor", {:resident, ctx.id}, fn _, _ ->
@@ -168,7 +168,7 @@ defmodule OneiroiWeb.RetrievalPatternsRoutesTest do
     assert %{"summary" => %{"misses" => 1}} =
              ctx.viewer |> login() |> get(counts_path(ctx)) |> json_response(200)
 
-    assert edges_before == Scope.resident(ctx.id, fn -> Store.edges_from([bookmark]) end)
+    assert edges_before == Scope.resident(ctx.id, fn -> RetrievalStore.edges_from([bookmark]) end)
 
     assert %{"record" => nil} =
              ctx.viewer

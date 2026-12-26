@@ -34,7 +34,9 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
       Oneiroi.Kumbukumbu.Conversation,
       Oneiroi.Kumbukumbu.Events,
       Oneiroi.Kumbukumbu.Retrieval,
-      Oneiroi.Kumbukumbu.Store,
+      Oneiroi.Kumbukumbu.ConversationStore,
+      Oneiroi.Kumbukumbu.MemoryStore,
+      Oneiroi.Kumbukumbu.RetrievalStore,
       Oneiroi.Kumbukumbu.Error
     ]
 

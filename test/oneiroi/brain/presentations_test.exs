@@ -10,7 +10,7 @@ defmodule Oneiroi.Brain.PresentationsTest do
   alias Oneiroi.Brain.Turn
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Store.TurnSurface
+  alias Oneiroi.Kumbukumbu.ConversationStore.TurnSurface
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Repo
   alias Oneiroi.Scope

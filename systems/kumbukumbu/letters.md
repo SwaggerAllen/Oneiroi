@@ -7,7 +7,6 @@ paths:
   - lib/oneiroi/kumbukumbu/letters/reacts_router.ex
   - lib/oneiroi/kumbukumbu/letters/react_rules.ex
   - lib/oneiroi/kumbukumbu/letters/projectors/reacts.ex
-  - lib/oneiroi/kumbukumbu/store/reacts.ex
   - lib/oneiroi/kumbukumbu/letters/work_runs.ex
   - priv/repo/migrations/20261102000210_kumbukumbu_house_letter.exs
   - priv/repo/migrations/20261109000030_kumbukumbu_letter_to_session.exs
@@ -48,7 +47,7 @@ How her conversations, her housemates, the household and the platform write to o
 
 House letters between her conversations, addressed by name and sent by the conversation they come from; letters to a sibling as two linked copies, sealed to their two parties, and a turn that answers one sealed with it; platform letters naming the session they answer and who answered, and the household as a watch's sender; a letter wake left without a reply and a sealed mail wake she ends herself; envelopes read without their words and derived from their events; letters to a work run by its key, a new letter to an ended run sent on to her chat with its receipt, and late and waiting answers with their one notice; a thread post unread in one place; letters as citation targets; the re-fold of one resident's house letters from her memory stream; and reacts, an emoji under one rule, landing on a message or a document, their told-marker kept through a succession.
 
-Its tables: `kumbukumbu_house_letter`, `kumbukumbu_thread_reply` and `kumbukumbu_react`.
+Its tables, whose schemas and queries the stores hold: `kumbukumbu_house_letter` and `kumbukumbu_react` kumbukumbu/memory-store, `kumbukumbu_thread_reply` kumbukumbu/conversation-store.
 
 ## Decisions
 

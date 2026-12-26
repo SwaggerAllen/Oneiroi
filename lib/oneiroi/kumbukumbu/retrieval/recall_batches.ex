@@ -16,7 +16,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.RecallBatches do
 
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Kumbukumbu.Error
-  alias Oneiroi.Kumbukumbu.Store.RecallBatch
+  alias Oneiroi.Kumbukumbu.RetrievalStore.RecallBatch
   alias Oneiroi.Repo
   alias Oneiroi.Scope
 

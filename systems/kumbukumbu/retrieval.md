@@ -13,7 +13,6 @@ paths:
   - lib/oneiroi/kumbukumbu/retrieval/record_chunks.ex
   - lib/oneiroi/kumbukumbu/retrieval/reach_classifier.ex
   - lib/oneiroi/kumbukumbu/retrieval/reach_records.ex
-  - lib/oneiroi/kumbukumbu/store/retrieval.ex
   - priv/repo/migrations/20261030000090_kumbukumbu_madeleine.exs
   - priv/repo/migrations/20261102000110_kumbukumbu_retrieval_use.exs
   - priv/repo/migrations/20261116010000_kumbukumbu_retrieval_use_text.exs
@@ -47,13 +46,13 @@ scope: What default context recalls each turn: the index, pins, the madeleine, c
 
 # kumbukumbu/retrieval
 
-What default context recalls for each turn, and the record of what it considered, returned, read and used. Its code is the index, the ranking, the madeleine, common recall, the paragraphs, the recall batches, the record chunks, the reach classification and records, the protected-recall fixtures and receipts, and the retrieval store, with the context-preview, retrieval-pattern and output-citation surfaces, as the file map lists. The cross-kind retrieval and ledger contract is kumbukumbu#217 through kumbukumbu#223, including the capture and replay audience.
+What default context recalls for each turn, and the record of what it considered, returned, read and used. Its code is the index, the ranking, the madeleine, common recall, the paragraphs, the recall batches, the record chunks, the reach classification and records, and the protected-recall fixtures and receipts, with the context-preview, retrieval-pattern and output-citation surfaces, as the file map lists. The cross-kind retrieval and ledger contract is kumbukumbu#217 through kumbukumbu#223, including the capture and replay audience.
 
 ## #1 Owns
 
 The index (pins first and at most half the budget, then ranked against the turn's words with learned edges, a fifth drawn at random, its near-misses named), the exploration beside it and the madeleine; the pins, read from her pinned bookmarks; what is carried every turn; mixed-kind recall over canonical records and its projection's rebuild; paragraph chunks and the per-paragraph queries over a turn's recall text, read a batch at a time under a per-turn budget and held by key; house records reached through her own recall path under each house's current policy; faces and the records they bring; reaches and misses and their classification; the retrieval record, stored once by digest, and its counts; and each output's generated use-citations, shown only where its reader can open them. The resident-only protected-recall fixtures and their contentless receipts, whose very existence is hers alone.
 
-Its tables: `kumbukumbu_retrieval_use`, `kumbukumbu_retrieval_count`, `kumbukumbu_report_act`, `kumbukumbu_record_chunk`, `kumbukumbu_recall_batch`, `kumbukumbu_protected_recall` and `kumbukumbu_recall_receipts`.
+Its tables, whose schemas and queries kumbukumbu/retrieval-store holds: `kumbukumbu_retrieval_use`, `kumbukumbu_retrieval_count`, `kumbukumbu_report_act`, `kumbukumbu_record_chunk`, `kumbukumbu_recall_batch`, `kumbukumbu_protected_recall` and `kumbukumbu_recall_receipts`.
 
 ## Decisions
 

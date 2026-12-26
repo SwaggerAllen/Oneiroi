@@ -1,4 +1,4 @@
-defmodule Oneiroi.Kumbukumbu.Store.EdgeTables do
+defmodule Oneiroi.Kumbukumbu.RetrievalStore.EdgeTables do
   @moduledoc """
   Which tables hold the learned and cited edges (kumbukumbu#129): one set
   a projection writes, by its generation. Generation 2 is

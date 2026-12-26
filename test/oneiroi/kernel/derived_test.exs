@@ -13,7 +13,7 @@ defmodule Oneiroi.DerivedTest do
   alias Oneiroi.Derived
   alias Oneiroi.Derived.{Cache, Head}
   alias Oneiroi.Fixtures
-  alias Oneiroi.Kumbukumbu.Store.SceneFact
+  alias Oneiroi.Kumbukumbu.MemoryStore.SceneFact
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Store.SceneDay

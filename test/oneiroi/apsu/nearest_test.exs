@@ -18,9 +18,11 @@ defmodule Oneiroi.Apsu.NearestTest do
   alias Oneiroi.Apsu.{BackgroundIndexes, Nearest}
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Ethos.Store, as: Ethos
+  alias Oneiroi.Kumbukumbu.ConversationStore.{Message, Session}
+  alias Oneiroi.Kumbukumbu.MemoryStore.Bookmark
   alias Oneiroi.Kumbukumbu.Retrieval.RecordChunks
-  alias Oneiroi.Kumbukumbu.Store
-  alias Oneiroi.Kumbukumbu.Store.{Bookmark, Message, Passage, RecordChunk, Session, Vector}
+  alias Oneiroi.Kumbukumbu.RetrievalStore
+  alias Oneiroi.Kumbukumbu.RetrievalStore.{Passage, RecordChunk, Vector}
   alias Oneiroi.Repo.Migrator
   alias Oneiroi.Seshat.Library.Index, as: Library
   alias Oneiroi.Seshat.Store.Chunk
@@ -133,16 +135,16 @@ defmodule Oneiroi.Apsu.NearestTest do
       want = Enum.take(old, limit)
 
       assert Scope.resident(c.id, fn ->
-               Store.record_chunks(c.id, query(), c.model, {refs, digests}, limit, false)
+               RetrievalStore.record_chunks(c.id, query(), c.model, {refs, digests}, limit, false)
              end) == want
 
       assert Scope.resident(c.id, fn ->
-               Store.nearest_record_chunks(c.id, query(), c.model, refs, digests, limit)
+               RetrievalStore.nearest_record_chunks(c.id, query(), c.model, refs, digests, limit)
              end) == want
     end
 
     assert Scope.resident(c.id, fn ->
-             Store.record_chunks(c.id, query(), c.model, {refs, digests}, 10, true)
+             RetrievalStore.record_chunks(c.id, query(), c.model, {refs, digests}, 10, true)
            end) == old
   end
 
@@ -236,12 +238,12 @@ defmodule Oneiroi.Apsu.NearestTest do
 
     for limit <- [1, 3, 4, 5, 10], approximate <- [false, true] do
       assert Scope.resident(c.id, fn ->
-               Store.vectors(query(), "bookmark", limit, approximate)
+               RetrievalStore.vectors(query(), "bookmark", limit, approximate)
              end) == Enum.take(old, limit),
              "limit #{limit}, approximate #{approximate}"
     end
 
-    assert Scope.resident(c.id, fn -> Store.nearest_vectors(query(), "bookmark", 4) end) ==
+    assert Scope.resident(c.id, fn -> RetrievalStore.nearest_vectors(query(), "bookmark", 4) end) ==
              Enum.take(old, 4)
 
     numbers = [1, 2, 3, 4, 5, 6]
@@ -252,18 +254,20 @@ defmodule Oneiroi.Apsu.NearestTest do
       want = Enum.take(admitted, limit)
 
       assert Scope.resident(c.id, fn ->
-               Store.admitted(query(), numbers, c.model, limit, false)
+               RetrievalStore.admitted(query(), numbers, c.model, limit, false)
              end) == want
 
       assert Scope.resident(c.id, fn ->
-               Store.admitted_vectors(query(), numbers, c.model, limit)
+               RetrievalStore.admitted_vectors(query(), numbers, c.model, limit)
              end) == want
     end
 
     # Through the index, the stale row among its candidates read again
     # exactly when it leaves the read short; on a small table its
     # candidates hold every row.
-    assert Scope.resident(c.id, fn -> Store.admitted(query(), numbers, c.model, 4, true) end) ==
+    assert Scope.resident(c.id, fn ->
+             RetrievalStore.admitted(query(), numbers, c.model, 4, true)
+           end) ==
              admitted
   end
 
@@ -662,7 +666,7 @@ defmodule Oneiroi.Apsu.NearestTest do
       {new, statements} =
         Oneiroi.StatementBudget.statements(fn ->
           Scope.resident(c.id, fn ->
-            Store.nearest_passages(query(), c.model, within, limit, opts)
+            RetrievalStore.nearest_passages(query(), c.model, within, limit, opts)
           end)
         end)
 
@@ -801,7 +805,7 @@ defmodule Oneiroi.Apsu.NearestTest do
       # The index holds paragraph passages alone (kumbukumbu#247).
       exact =
         Scope.resident(c.id, fn ->
-          Store.nearest_passages(query(), c.model, within, 100, opts)
+          RetrievalStore.nearest_passages(query(), c.model, within, 100, opts)
         end)
         |> Enum.filter(&String.ends_with?(&1.text, "/0"))
         |> Enum.take(limit)
@@ -809,7 +813,13 @@ defmodule Oneiroi.Apsu.NearestTest do
       approximate =
         Scope.resident(c.id, fn ->
           Nearest.scanning(10, fn ->
-            Store.nearest_passages(query(), c.model, within, limit, [approximate: true] ++ opts)
+            RetrievalStore.nearest_passages(
+              query(),
+              c.model,
+              within,
+              limit,
+              [approximate: true] ++ opts
+            )
           end)
         end)
 
@@ -1122,13 +1132,13 @@ defmodule Oneiroi.Apsu.NearestTest do
         docs = for n <- 1..600, do: %{path: "p#{n}.md", revision: "h", citation: "p#{n}"}
 
         assert plan(c.id, fn ->
-                 Store.record_chunks(c.id, query(), c.model, {refs, refs}, 5, true)
+                 RetrievalStore.record_chunks(c.id, query(), c.model, {refs, refs}, 5, true)
                end) =~ "kumbukumbu_record_chunk_hnsw"
 
-        assert plan(c.id, fn -> Store.vectors(query(), "bookmark", 5, true) end) =~
+        assert plan(c.id, fn -> RetrievalStore.vectors(query(), "bookmark", 5, true) end) =~
                  "kumbukumbu_vector_hnsw"
 
-        assert plan(c.id, fn -> Store.admitted(query(), numbers, c.model, 5, true) end) =~
+        assert plan(c.id, fn -> RetrievalStore.admitted(query(), numbers, c.model, 5, true) end) =~
                  "kumbukumbu_vector_hnsw"
 
         assert plan(c.id, fn -> Ethos.vectors(query(), "habit", 5, true) end) =~

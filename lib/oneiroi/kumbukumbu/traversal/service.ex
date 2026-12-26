@@ -12,7 +12,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Service do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Conversation.Commands
-  alias Oneiroi.Kumbukumbu.Store.TraversalRun
+  alias Oneiroi.Kumbukumbu.MemoryStore.TraversalRun
   alias Oneiroi.Kumbukumbu.Traversal.CitationArrivals
   alias Oneiroi.Kumbukumbu.Traversal.{Engine, Expression, Graph, View}
   alias Oneiroi.Kumbukumbu.Traversal.TraversalRouter

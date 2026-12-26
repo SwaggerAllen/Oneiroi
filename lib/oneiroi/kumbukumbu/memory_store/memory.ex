@@ -2,7 +2,7 @@
 # their proposals, tags and taggings, revisions, house letters, and the
 # labels derived for her records.
 
-defmodule Oneiroi.Kumbukumbu.Store.Bookmark do
+defmodule Oneiroi.Kumbukumbu.MemoryStore.Bookmark do
   @moduledoc "A moment with a span (spec §6.3): the resident's line and summary, the anchor turn, the pin and the weight."
   use Ecto.Schema
   @primary_key false
@@ -44,7 +44,7 @@ defmodule Oneiroi.Kumbukumbu.Store.Bookmark do
   @type t :: %__MODULE__{}
 end
 
-defmodule Oneiroi.Kumbukumbu.Store.BookmarkProposal do
+defmodule Oneiroi.Kumbukumbu.MemoryStore.BookmarkProposal do
   @moduledoc "The witness's proposed bookmark, open until the resident accepts or declines it."
   use Ecto.Schema
   @primary_key false
@@ -67,7 +67,7 @@ defmodule Oneiroi.Kumbukumbu.Store.BookmarkProposal do
   @type t :: %__MODULE__{}
 end
 
-defmodule Oneiroi.Kumbukumbu.Store.Tag do
+defmodule Oneiroi.Kumbukumbu.MemoryStore.Tag do
   @moduledoc "One tag of the closed set: proposed, active or retired."
   use Ecto.Schema
   @primary_key false
@@ -85,7 +85,7 @@ defmodule Oneiroi.Kumbukumbu.Store.Tag do
   @type t :: %__MODULE__{}
 end
 
-defmodule Oneiroi.Kumbukumbu.Store.Tagging do
+defmodule Oneiroi.Kumbukumbu.MemoryStore.Tagging do
   @moduledoc "A tag on a target of any record kind (spec §6.3)."
   use Ecto.Schema
   @primary_key false
@@ -102,7 +102,7 @@ defmodule Oneiroi.Kumbukumbu.Store.Tagging do
   @type t :: %__MODULE__{}
 end
 
-defmodule Oneiroi.Kumbukumbu.Store.Revision do
+defmodule Oneiroi.Kumbukumbu.MemoryStore.Revision do
   @moduledoc "A correction to memory (F13): who made it, why, to what, and whether it holds, is proposed or was declined."
   use Ecto.Schema
   @primary_key false
@@ -125,7 +125,7 @@ defmodule Oneiroi.Kumbukumbu.Store.Revision do
   @type t :: %__MODULE__{}
 end
 
-defmodule Oneiroi.Kumbukumbu.Store.HouseLetter do
+defmodule Oneiroi.Kumbukumbu.MemoryStore.HouseLetter do
   @moduledoc "A letter between conversations of the resident (kumbukumbu#44), and which conversations have read it."
   use Ecto.Schema
   @primary_key false
@@ -179,7 +179,7 @@ defmodule Oneiroi.Kumbukumbu.Store.HouseLetter do
   @type t :: %__MODULE__{}
 end
 
-defmodule Oneiroi.Kumbukumbu.Store.DerivedLabel do
+defmodule Oneiroi.Kumbukumbu.MemoryStore.DerivedLabel do
   @moduledoc "A record's labels derived again from what it came from (kumbukumbu#101): preferred over the copy kept at write time."
   use Ecto.Schema
   @primary_key false
@@ -198,7 +198,7 @@ defmodule Oneiroi.Kumbukumbu.Store.DerivedLabel do
   @type t :: %__MODULE__{}
 end
 
-defmodule Oneiroi.Kumbukumbu.Store.RecordProposal do
+defmodule Oneiroi.Kumbukumbu.MemoryStore.RecordProposal do
   @moduledoc "The witness's classification proposal on one of her records, waiting on her answer (kumbukumbu#135)."
   use Ecto.Schema
   @primary_key false

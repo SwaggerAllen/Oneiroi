@@ -7,7 +7,7 @@ defmodule Oneiroi.Kumbukumbu.BookmarkCitationsTest do
   alias Oneiroi.Brain.Toolkit.Delivery
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Store
+  alias Oneiroi.Kumbukumbu.RetrievalStore
   alias Oneiroi.Scope
 
   setup do
@@ -212,5 +212,5 @@ defmodule Oneiroi.Kumbukumbu.BookmarkCitationsTest do
   end
 
   defp edges(ctx, source),
-    do: Scope.resident(ctx.id, fn -> Store.citation_edges_from([source]) end)
+    do: Scope.resident(ctx.id, fn -> RetrievalStore.citation_edges_from([source]) end)
 end

@@ -23,7 +23,7 @@ Search: the witness's one search across kinds and the transcript searches, by wo
 
 The one search across kinds for the witness, never a private session's words, with every scope narrowing behind Filter, the workspace it is opened in, who wrote a thing and who it was sent to; transcript search, substring and unweighted, kept to a domain when given one; search by meaning over the passage index, exact within its bound and approximate past it, saying so; the passage index itself, each message cut, embedded and marked; and a correction shown beside its hits.
 
-Its tables: `kumbukumbu_passage` and `kumbukumbu_vector`.
+Its tables, whose schemas and queries kumbukumbu/retrieval-store holds: `kumbukumbu_passage` and `kumbukumbu_vector`.
 
 ## Decisions
 

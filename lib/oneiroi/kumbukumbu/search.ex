@@ -18,7 +18,8 @@ defmodule Oneiroi.Kumbukumbu.Search do
       Oneiroi.Kumbukumbu.Conversations,
       Oneiroi.Kumbukumbu.Memory,
       Oneiroi.Kumbukumbu.Retrieval,
-      Oneiroi.Kumbukumbu.Store,
+      Oneiroi.Kumbukumbu.ConversationStore,
+      Oneiroi.Kumbukumbu.RetrievalStore,
       Oneiroi.Kumbukumbu.Error
     ]
 

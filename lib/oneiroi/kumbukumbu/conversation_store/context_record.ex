@@ -1,4 +1,4 @@
-defmodule Oneiroi.Kumbukumbu.Store.ContextRecord do
+defmodule Oneiroi.Kumbukumbu.ConversationStore.ContextRecord do
   @moduledoc """
   The turn-context wire format (kumbukumbu#174, #177). A v1 record
   retains its inline texts only in memory, so its projection and export

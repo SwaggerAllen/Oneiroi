@@ -8,7 +8,8 @@ defmodule Oneiroi.Kumbukumbu.Letters do
     deps: [
       Oneiroi.Kumbukumbu.Conversation,
       Oneiroi.Kumbukumbu.Events,
-      Oneiroi.Kumbukumbu.Store,
+      Oneiroi.Kumbukumbu.ConversationStore,
+      Oneiroi.Kumbukumbu.MemoryStore,
       Oneiroi.Kumbukumbu.Error
     ]
 

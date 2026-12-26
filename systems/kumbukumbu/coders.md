@@ -3,7 +3,6 @@ paths:
   - lib/oneiroi/kumbukumbu/coders/service.ex
   - lib/oneiroi/kumbukumbu/coders.ex
   - lib/oneiroi/kumbukumbu/coders/coder_slots.ex
-  - lib/oneiroi/kumbukumbu/store/coder_slot.ex
   - priv/repo/migrations/20261213110000_kumbukumbu_coder_turns.exs
   - priv/repo/migrations/20261216231300_kumbukumbu_coder_slot.exs
   - priv/repo/migrations/20261218000000_kumbukumbu_dropped_call.exs
@@ -22,13 +21,13 @@ scope: A coder's conversation: its runtime binding, turn leases, delegations, us
 
 # kumbukumbu/coders
 
-A coder's conversation: a coding runtime working for the resident over the adapter contract, and the records that let the primary hand work to others and be held to its usage limit. Its code is the coders module, the coder slot and the limit matcher with their store schemas, and the MCP, waiting and attempt controllers, as the file map lists.
+A coder's conversation: a coding runtime working for the resident over the adapter contract, and the records that let the primary hand work to others and be held to its usage limit. Its code is the coders module, the coder slot and the limit matcher, and the MCP, waiting and attempt controllers, as the file map lists.
 
 ## #1 Owns
 
 The runtime a coder's adapter is bound to and the model each of its turns reports; the turn lease minted at the primary's turn start and the delegations registered against it; every model request attempt and the per-turn settlement of the primary's usage limit, with the recorded limit fixtures it matches against; the recorded slot that decides which conversation is her primary coder; wakes and their supersession across retries and resumes; letters for a bound step by key, and what waits for an adapter; the first dropped label and stop line of a turn that drops a safe-word call; and the transport of the MCP server an adapter's runtime calls her tools through, its controller alone: which turn a call lands on, the safe word's brake and the run are brain/turn's.
 
-Its tables: a coder's `kumbukumbu_turn`, `kumbukumbu_delegation`, `kumbukumbu_attempt`, `kumbukumbu_settlement`, `kumbukumbu_wake` and `kumbukumbu_coder_slot`. Its events ride the conversation and memory streams.
+Its tables, whose schemas and queries kumbukumbu/conversation-store holds: a coder's `kumbukumbu_turn`, `kumbukumbu_delegation`, `kumbukumbu_attempt`, `kumbukumbu_settlement`, `kumbukumbu_wake` and `kumbukumbu_coder_slot`. Its events ride the conversation and memory streams.
 
 ## Decisions
 

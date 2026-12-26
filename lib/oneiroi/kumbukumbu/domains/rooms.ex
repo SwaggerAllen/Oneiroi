@@ -25,7 +25,7 @@ defmodule Oneiroi.Kumbukumbu.Domains.Rooms do
   import Ecto.Query, only: [from: 2]
   import Oneiroi.Scope, only: [tenant: 1]
 
-  alias Oneiroi.Kumbukumbu.Store.Session
+  alias Oneiroi.Kumbukumbu.ConversationStore.Session
   alias Oneiroi.Repo
   alias Oneiroi.Scope
 

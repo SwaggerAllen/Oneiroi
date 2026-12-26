@@ -1,4 +1,4 @@
-defmodule Oneiroi.Kumbukumbu.Store.SceneFact do
+defmodule Oneiroi.Kumbukumbu.MemoryStore.SceneFact do
   @moduledoc """
   One scene's derived facts (kumbukumbu#240): its range's labels, the
   range resolved in its session, and whether its summary restates the

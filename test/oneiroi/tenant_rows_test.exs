@@ -46,7 +46,7 @@ defmodule Oneiroi.TenantRowsTest do
          }
        end,
        fn c -> Nisaba.Store.spent("chat", DateTime.add(c.at, -60), DateTime.add(c.at, 60)) end},
-      {"kumbukumbu_context_injection", Kumbukumbu.Store.ContextInjection,
+      {"kumbukumbu_context_injection", Kumbukumbu.ConversationStore.ContextInjection,
        fn r, i, c ->
          %{
            resident_id: r,
@@ -58,8 +58,8 @@ defmodule Oneiroi.TenantRowsTest do
            tokens: 1,
            at: c.at
          }
-       end, fn _c -> Kumbukumbu.Store.shown("plugin:x") end},
-      {"kumbukumbu_house_letter", Kumbukumbu.Store.HouseLetter,
+       end, fn _c -> Kumbukumbu.ConversationStore.shown("plugin:x") end},
+      {"kumbukumbu_house_letter", Kumbukumbu.MemoryStore.HouseLetter,
        fn r, i, c ->
          %{
            resident_id: r,
@@ -70,7 +70,7 @@ defmodule Oneiroi.TenantRowsTest do
            text: "words",
            sent_at: c.at
          }
-       end, fn _c -> Kumbukumbu.Store.house_letters_to("s") end},
+       end, fn _c -> Kumbukumbu.MemoryStore.house_letters_to("s") end},
       {"seshat_document", Seshat.Store.Document,
        fn r, i, c ->
          %{

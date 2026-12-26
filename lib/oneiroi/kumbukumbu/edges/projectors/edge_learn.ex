@@ -43,17 +43,19 @@ defmodule Oneiroi.Kumbukumbu.Edges.Projectors.EdgeLearn do
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Edges.Learning
   alias Oneiroi.Kumbukumbu.Events.RetrievalRecorded
-  alias Oneiroi.Kumbukumbu.Store.EdgeTables
+  alias Oneiroi.Kumbukumbu.RetrievalStore.EdgeTables
 
-  alias Oneiroi.Kumbukumbu.Store.{
-    Bookmark,
+  alias Oneiroi.Kumbukumbu.MemoryStore.Bookmark
+
+  alias Oneiroi.Kumbukumbu.RetrievalStore.{
     LearnedEdge,
-    Message,
     RecordEdge,
     TurnEdge,
     TurnLearning,
     UseCitation
   }
+
+  alias Oneiroi.Kumbukumbu.ConversationStore.Message
 
   alias Oneiroi.Kumbukumbu.Edges.Weights
   alias Oneiroi.Ref

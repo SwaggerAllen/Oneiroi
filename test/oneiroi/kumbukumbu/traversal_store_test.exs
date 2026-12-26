@@ -19,8 +19,8 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.{Conversations, Domains, Edges, Readback, Store, Traversal}
   alias Oneiroi.Kumbukumbu.Memory.Memories
+  alias Oneiroi.Kumbukumbu.MemoryStore.TraversalRun
   alias Oneiroi.Kumbukumbu.Retrieval.Ranking
-  alias Oneiroi.Kumbukumbu.Store.TraversalRun
   alias Oneiroi.Kumbukumbu.Traversal.CitationArrivals
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Repo

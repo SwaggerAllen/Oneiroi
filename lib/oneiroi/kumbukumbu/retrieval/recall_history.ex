@@ -5,7 +5,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.RecallHistory do
   resolve an old receipt by looking up the name's latest occupant.
   """
   alias Oneiroi.Config
-  alias Oneiroi.Kumbukumbu.Store
+  alias Oneiroi.Kumbukumbu.RetrievalStore
   alias Oneiroi.Scope
 
   def counts(scope, id, rows, opts) do
@@ -15,7 +15,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.RecallHistory do
       rows
     else
       names = Map.keys(intervals) ++ keys(intervals)
-      facts = Scope.run(scope, fn -> Store.historical_receipts(id, names) end)
+      facts = Scope.run(scope, fn -> RetrievalStore.historical_receipts(id, names) end)
 
       counts =
         facts
@@ -23,7 +23,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.RecallHistory do
         |> Enum.uniq_by(&{&1.session_key, &1.turn_ref, &1.stage, &1.target})
 
       kept = Enum.reject(rows, &(&1.target in names))
-      kept ++ latest(Store.count_uses(counts), counts, opts[:last_turn])
+      kept ++ latest(RetrievalStore.count_uses(counts), counts, opts[:last_turn])
     end
   end
 
