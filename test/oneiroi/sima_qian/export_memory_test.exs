@@ -49,7 +49,7 @@ defmodule Oneiroi.SimaQian.ExportMemoryTest do
   end
 
   test "the index costs a fixed few words an event, its strings shared across the run", %{r: r} do
-    index = Export.index(r.id, Clock.now())
+    {index, []} = Export.index(r.id, Clock.now())
     assert length(index) >= @events
 
     # Words, sharing counted once, as the process holds them. An entry

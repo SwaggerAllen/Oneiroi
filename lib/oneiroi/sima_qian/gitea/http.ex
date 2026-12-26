@@ -95,17 +95,27 @@ defmodule Oneiroi.SimaQian.Gitea.HTTP do
   end
 
   # A rule on main (sima-qian#64): Gitea refuses a force-push or a
-  # deletion of a protected branch, and lets those who write push.
+  # deletion of a protected branch, and lets those who write push. A
+  # repository not made yet answers both calls 404 (a resident's is made
+  # by her first write): absent, by name, never a refusal.
   @impl true
   def protect(inst, org, repo) do
     exists(get(inst, "/repos/#{org}/#{repo}/branch_protections/main"), fn ->
-      post(inst, "/repos/#{org}/#{repo}/branch_protections", %{
-        branch_name: "main",
-        rule_name: "main",
-        enable_push: true
-      })
+      case post(inst, "/repos/#{org}/#{repo}/branch_protections", %{
+             branch_name: "main",
+             rule_name: "main",
+             enable_push: true
+           }) do
+        {:ok, 404} -> absent(org, repo)
+        made -> made
+      end
     end)
   end
+
+  defp absent(org, repo),
+    do:
+      {:error,
+       Error.new(:sima_qian_repos_absent, :sima_qian_gitea_protect_absent, repo: "#{org}/#{repo}")}
 
   @impl true
   def ensure_user(inst, login, email) do

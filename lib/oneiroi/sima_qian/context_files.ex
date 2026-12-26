@@ -8,11 +8,12 @@ defmodule Oneiroi.SimaQian.ContextFiles do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.SimaQian.Error
-  alias Oneiroi.SimaQian.Repos.Local
 
   @event "Oneiroi.Kumbukumbu.Events.ContextAssembled"
   @calls "Oneiroi.Kumbukumbu.Events.ToolCallsRecorded"
   @fingerprints ~w(context withheld delegation_lease)
+  # How many texts one read of the store asks for.
+  @batch 100
 
   def references(%ContextAssembled{injections: injections}), do: references(injections)
 
@@ -84,48 +85,69 @@ defmodule Oneiroi.SimaQian.ContextFiles do
 
   def strip(event), do: event
 
+  @doc """
+  Writes under `dir` the file of each digest in `digests` that
+  `present` (the repository's paths, `path => blob`) lacks, and names
+  the rest as kept (sima-qian#92, #99): `{:ok, {written, kept}}`. A
+  file the repository holds is kept by its path alone, its text never
+  read: a night reads the store for the texts first cited since, a
+  batch of `@batch` at a time, never for every text of the history.
+  """
   # All file names come from validated SHA-256 digests.
   # sobelow_skip ["Traversal.FileModule"]
   def write(resident_id, dir, digests, present) do
+    with {:ok, {wanted, kept}} <- partition(digests, present) do
+      wanted
+      |> Stream.chunk_every(@batch)
+      |> Enum.reduce_while({:ok, {[], kept}}, &export_batch(resident_id, dir, &1, &2))
+    end
+  end
+
+  defp export_batch(resident_id, dir, digests, {:ok, paths}) do
+    texts = Kumbukumbu.context_texts_export(resident_id, digests)
+
+    case write_batch(dir, digests, texts, paths) do
+      {:ok, _paths} = next -> {:cont, next}
+      {:error, _reason} = error -> {:halt, error}
+    end
+  end
+
+  # The digests to write, in order, and the paths the repository keeps.
+  defp partition(digests, present) do
     digests
     |> Enum.uniq()
     |> Enum.sort()
-    |> Stream.chunk_every(100)
-    |> Enum.reduce_while({:ok, {[], []}}, fn digests, {:ok, paths} ->
-      texts = Kumbukumbu.context_texts_export(resident_id, digests)
-
-      case write_batch(dir, digests, texts, present, paths) do
-        {:ok, _paths} = next -> {:cont, next}
-        {:error, _reason} = error -> {:halt, error}
+    |> Enum.reduce_while({:ok, {[], []}}, fn digest, {:ok, {wanted, kept}} ->
+      case path(digest) do
+        {:ok, path} when is_map_key(present, path) -> {:cont, {:ok, {wanted, [path | kept]}}}
+        {:ok, _path} -> {:cont, {:ok, {[digest | wanted], kept}}}
+        :error -> {:halt, failed(digest, :invalid_digest)}
       end
     end)
+    |> case do
+      {:ok, {wanted, kept}} -> {:ok, {Enum.reverse(wanted), kept}}
+      failed -> failed
+    end
   end
 
-  defp write_batch(dir, digests, texts, present, paths) do
+  defp write_batch(dir, digests, texts, paths) do
     Enum.reduce_while(digests, {:ok, paths}, fn digest, {:ok, paths} ->
-      with {:ok, path} <- path(digest),
-           {:stored, words} <- Kumbukumbu.context_texts_verify(texts, digest),
-           {:ok, paths} <- place(dir, path, words, present[path], paths) do
-        {:cont, {:ok, paths}}
-      else
-        {reading, nil} -> {:halt, failed(digest, reading)}
-        :error -> {:halt, failed(digest, :invalid_digest)}
-        :differs -> {:halt, failed(digest, :differs)}
+      {:ok, path} = path(digest)
+
+      case Kumbukumbu.context_texts_verify(texts, digest) do
+        {:stored, words} -> {:cont, {:ok, place(dir, path, words, paths)}}
+        {reading, _none} -> {:halt, failed(digest, reading)}
       end
     end)
   end
 
   # The relative path comes from a validated SHA-256 digest.
   # sobelow_skip ["Traversal.FileModule"]
-  defp place(dir, path, words, nil, {written, kept}) do
+  defp place(dir, path, words, {written, kept}) do
     file = Path.join(dir, path)
     File.mkdir_p!(Path.dirname(file))
     File.write!(file, words)
-    {:ok, {[path | written], kept}}
-  end
-
-  defp place(_dir, path, words, blob, {written, kept}) do
-    if blob == Local.sha(words), do: {:ok, {written, [path | kept]}}, else: :differs
+    {[path | written], kept}
   end
 
   def restore(resident_id, dir, lines) do

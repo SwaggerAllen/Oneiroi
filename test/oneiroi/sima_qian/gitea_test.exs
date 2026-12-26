@@ -179,6 +179,17 @@ defmodule Oneiroi.SimaQian.GiteaTest do
     assert log =~ "Post: Plans" and log =~ "Post: Dinner"
   end
 
+  # Every boot logged "main not protected" for each resident with no
+  # write yet: Gitea answers 404 for a repository it does not have.
+  test "a repository not made yet is no failure to protect, and is not made by it", ctx do
+    on(ctx.values)
+    org = Gitea.org(Gaia.household_id(ctx.witness.id))
+    refute "#{org}/#{ctx.slug}" in Map.get(Fake.state(), :repos, [])
+    assert Gitea.protect_all() == []
+    refute "#{org}/#{ctx.slug}" in Map.get(Fake.state(), :protected, [])
+    refute "#{org}/#{ctx.slug}" in Map.get(Fake.state(), :repos, [])
+  end
+
   test "a resident's repository at its backup, read by its witness alone; the witness's access and password",
        ctx do
     household = Gaia.household_id(ctx.witness.id)
