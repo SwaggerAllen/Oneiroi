@@ -70,6 +70,7 @@ defmodule Oneiroi.Seshat.Sheet do
 
   @doc "A digest's note: her index, and how to sign up."
   defexport(digest_note(household_id, view, set_id, items, inline),
+    test: true,
     do: Service.digest_note(household_id, view, set_id, items, inline)
   )
 
@@ -81,6 +82,7 @@ defmodule Oneiroi.Seshat.Sheet do
 
   @doc false
   defexport(mention_note(household_id, view, thread, reply, set_id, items, post),
+    test: true,
     do: Service.mention_note(household_id, view, thread, reply, set_id, items, post)
   )
 
@@ -93,7 +95,7 @@ defmodule Oneiroi.Seshat.Sheet do
   )
 
   @doc false
-  defexport(receipt_words(turn_id), do: Service.receipt_words(turn_id))
+  defexport(receipt_words(turn_id), test: true, do: Service.receipt_words(turn_id))
 
   @doc "Renders `SHEET.md` (seshat#159); the job's."
   defexport(render(household_id), do: Service.render(household_id))
@@ -133,6 +135,7 @@ defmodule Oneiroi.Seshat.Sheet do
 
   @doc "A sheet turn's note: the turn, its window and limits, her index, and what rides inline."
   defexport(turn_note(household_id, view, t, set_id, items, inline),
+    test: true,
     do: Service.turn_note(household_id, view, t, set_id, items, inline)
   )
 

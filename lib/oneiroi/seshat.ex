@@ -1890,6 +1890,7 @@ defmodule Oneiroi.Seshat do
   defexport(house_memory?(id, audience), do: Household.retrieval_available?(id, audience))
   @doc "House targets for a receiving audience, and whether their vectors are all there."
   defexport(house_candidates(id, slug, audience, vector),
+    test: true,
     do: Household.retrieval_ambient(id, slug, audience, vector)
   )
 

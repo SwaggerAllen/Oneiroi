@@ -92,6 +92,15 @@ two words meet.
   (#11) and its place in the export trace, so noise is never a way round
   siting an error. Spanned is the default; any other option is refused
   at compile time. Supersedes daedalus#14.
+- **#16 A facade may carry exports for the suite alone.** `defexport`
+  takes `test: true` on an export that only tests and test support
+  call. It is compiled only where the host's test config sets
+  `test_exports`, read when Daedalus compiles as #12's overrides are;
+  in every other build it does not exist, so a production caller fails
+  to compile. A test-only export has no span, keeps the Logger floor and
+  the error-site rule (#15), carries no `@spec`, and is traced apart
+  from the boundary exports in every build. A span on one, or an option
+  that is not a boolean, is refused at compile time.
 
 ## #9 Initial vs target
 

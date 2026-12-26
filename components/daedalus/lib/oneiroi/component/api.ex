@@ -17,6 +17,14 @@ defmodule Oneiroi.Component.API do
   noise is never a way round siting an error, and the export trace still
   records it, so it is still the facade's surface.
 
+  `defexport name(args), test: true do … end` is an export for the
+  suite alone (systems/daedalus.md #16): compiled only when the host's
+  test config sets `config :oneiroi_daedalus, test_exports: true`, and
+  absent from every other build, so production code that calls one fails
+  to compile. It has no span (giving it `span: true` is refused), keeps
+  the Logger floor and the error-site rule, and is traced apart, in
+  `__oneiroi_test_exports__/0`, in every build.
+
   ## What rides the interception point (ORC-21)
 
   Three things, and the rule that arrives with them matters more than any
@@ -60,24 +68,67 @@ defmodule Oneiroi.Component.API do
 
   require Logger
 
+  # Read when Daedalus compiles, under the host's config, as
+  # `config_overrides` is (systems/daedalus.md #12): a build either has the
+  # test exports or has never heard of them.
+  @test_exports Application.compile_env(:oneiroi_daedalus, :test_exports, false)
+
   defmacro defexport(head, opts, block), do: export(head, opts ++ block)
 
   defmacro defexport(head, opts), do: export(head, opts)
 
   defp export(head, opts) do
-    {body, opts} = Keyword.pop(opts, :do)
-    {span, rest} = Keyword.pop(opts, :span, true)
-
-    unless body != nil and is_boolean(span) and rest == [] do
-      raise ArgumentError,
-            "defexport takes a do block and an optional span: true | false, got: " <>
-              inspect(Keyword.keys(opts))
-    end
-
+    {body, span, test} = options!(opts)
     {name, _meta, args} = head
     arity = length(List.wrap(args))
 
-    if span, do: spanned(head, name, arity, body), else: unspanned(head, name, arity, body)
+    cond do
+      test -> test_only(head, name, arity, body, @test_exports)
+      span -> spanned(head, name, arity, body)
+      true -> unspanned(head, name, arity, body)
+    end
+  end
+
+  defp options!(opts) do
+    {body, opts} = Keyword.pop(opts, :do)
+    given = opts
+    {test, opts} = Keyword.pop(opts, :test, false)
+    {span, rest} = Keyword.pop(opts, :span, test != true)
+
+    unless body != nil and is_boolean(span) and is_boolean(test) and rest == [] do
+      raise ArgumentError,
+            "defexport takes a do block, an optional span: true | false and an optional " <>
+              "test: true | false, got: " <> inspect(given)
+    end
+
+    if test and span do
+      raise ArgumentError, "defexport: a test: true export has no span, so span: true is refused"
+    end
+
+    {body, span, test}
+  end
+
+  @doc false
+  # The suite's own door (systems/daedalus.md #16). Public, and given the
+  # flag rather than reading it, so Daedalus's suite can compile both
+  # builds; the macro is its only other caller.
+  @spec test_only(Macro.t(), atom(), arity(), Macro.t(), boolean()) :: Macro.t()
+  def test_only(head, name, arity, body, compiled?) do
+    trace = quote do: @oneiroi_test_exports({unquote(name), unquote(arity)})
+
+    if compiled? == true do
+      quote do
+        unquote(trace)
+        unquote(unspanned_def(head, name, body))
+      end
+    else
+      # Its @doc would land on the next function; nothing else is left
+      # behind, which is why a test export carries no @spec.
+      quote do
+        unquote(trace)
+        Module.delete_attribute(__MODULE__, :doc)
+      end
+    end
   end
 
   # The facade's door without its span (systems/daedalus.md #15): an
@@ -87,7 +138,12 @@ defmodule Oneiroi.Component.API do
   defp unspanned(head, name, arity, body) do
     quote do
       @oneiroi_exports {unquote(name), unquote(arity)}
+      unquote(unspanned_def(head, name, body))
+    end
+  end
 
+  defp unspanned_def(head, name, body) do
+    quote do
       def unquote(head) do
         unquote(__MODULE__).entering(@oneiroi_slug, fn ->
           unquote(__MODULE__).returned(@oneiroi_slug, unquote(name), unquote(body))
@@ -201,6 +257,11 @@ defmodule Oneiroi.Component.API do
       # Accumulated attributes read back newest-first; declaration order
       # is what a report should show.
       def __oneiroi_exports__, do: Enum.reverse(@oneiroi_exports)
+
+      @doc false
+      # The test-only exports (systems/daedalus.md #16), in every build:
+      # where they are compiled out, this still names what is missing.
+      def __oneiroi_test_exports__, do: Enum.reverse(@oneiroi_test_exports)
     end
   end
 

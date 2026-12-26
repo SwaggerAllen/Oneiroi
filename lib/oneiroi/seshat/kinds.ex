@@ -70,7 +70,7 @@ defmodule Oneiroi.Seshat.Kinds do
   defexport(kind_of(resident_id, path), do: Service.kind_of(resident_id, path))
 
   @doc "The kinds that mint citation edges."
-  defexport(minting(), span: false, do: Service.minting())
+  defexport(minting(), test: true, do: Service.minting())
 
   @doc "A kind's definition by its name, or nil."
   defexport(named(kind), span: false, do: Service.named(kind))

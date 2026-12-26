@@ -58,6 +58,7 @@ defmodule Oneiroi.Subsystem do
       import Oneiroi.Component.API, only: [defexport: 2, defexport: 3]
 
       Module.register_attribute(__MODULE__, :oneiroi_exports, accumulate: true)
+      Module.register_attribute(__MODULE__, :oneiroi_test_exports, accumulate: true)
       @before_compile Oneiroi.Component.API
 
       @doc false

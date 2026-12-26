@@ -1,6 +1,8 @@
 defmodule Oneiroi.Component.APITest do
   use ExUnit.Case, async: true
 
+  alias Oneiroi.Component.API
+
   defmodule Exporting do
     use Oneiroi.Component, slug: :exporting
 
@@ -35,6 +37,10 @@ defmodule Oneiroi.Component.APITest do
     end
 
     defexport quiet(x), span: false do
+      {Logger.metadata()[:component], x}
+    end
+
+    defexport probe(x), test: true do
       {Logger.metadata()[:component], x}
     end
 
@@ -108,6 +114,57 @@ defmodule Oneiroi.Component.APITest do
     assert Exporting.quiet(7) == {:exporting, 7}
     assert Logger.metadata()[:component] == :caller
     refute_received {:telemetry, _, _}
+  end
+
+  describe "a test-only export" do
+    test "is compiled where the host's test config says so, traced apart and unspanned" do
+      listen([[:oneiroi, :exporting, :probe, :start], [:oneiroi, :exporting, :probe, :stop]])
+
+      assert Exporting.__oneiroi_test_exports__() == [{:probe, 1}]
+      refute {:probe, 1} in Exporting.__oneiroi_exports__()
+      # The Logger floor still applies; only the span is absent.
+      assert Exporting.probe(3) == {:exporting, 3}
+      refute_received {:telemetry, _, _}
+    end
+
+    test "does not exist in any other build, but the trace still names it" do
+      door =
+        API.test_only(quote(do: probe(x)), :probe, 1, quote(do: x), false)
+
+      Code.eval_quoted(
+        quote do
+          defmodule Oneiroi.Component.APITest.Elsewhere do
+            use Oneiroi.Component, slug: :elsewhere
+            unquote(door)
+          end
+        end
+      )
+
+      module = Oneiroi.Component.APITest.Elsewhere
+      refute function_exported?(module, :probe, 1)
+      assert module.__oneiroi_test_exports__() == [{:probe, 1}]
+      assert module.__oneiroi_exports__() == []
+    end
+
+    test "refuses a span and a test option that is not a boolean" do
+      assert_raise ArgumentError, ~r/span: true is refused/, fn ->
+        Code.eval_string("""
+        defmodule Oneiroi.Component.APITest.SpannedTest do
+          use Oneiroi.Component, slug: :spanned_test
+          defexport x, test: true, span: true, do: :x
+        end
+        """)
+      end
+
+      assert_raise ArgumentError, ~r/test: true \| false/, fn ->
+        Code.eval_string("""
+        defmodule Oneiroi.Component.APITest.BadTest do
+          use Oneiroi.Component, slug: :bad_test
+          defexport x, test: :yes, do: :x
+        end
+        """)
+      end
+    end
   end
 
   test "defexport refuses an option it does not know" do

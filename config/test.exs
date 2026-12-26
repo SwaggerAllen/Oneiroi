@@ -133,6 +133,11 @@ config :oneiroi_daedalus, unsited_errors: :raise
 # (`Oneiroi.DataCase.configure/1`, conventions §17), never for the tests
 # running beside it.
 config :oneiroi_daedalus, config_overrides: true
+
+# The facades' test-only exports (`defexport ..., test: true`,
+# daedalus#16) exist in this build alone; a production caller fails to
+# compile everywhere else.
+config :oneiroi_daedalus, test_exports: true
 config :phoenix, :plug_init_mode, :runtime
 
 # Snapshots every few events under the suite (sunna#123, agathos-daimon#68),
