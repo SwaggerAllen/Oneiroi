@@ -431,7 +431,7 @@ A grant is a promise about where someone's life may be spoken of; the
 contract is the one instrument both parties sign and either may move
 back, so the grant lives there and is revoked by the same two hands.
 
-Text until PR #PRNUM.
+Text until PR #463.
 
 ## #54
 A letter to the next self is read into a turn whole; without its
