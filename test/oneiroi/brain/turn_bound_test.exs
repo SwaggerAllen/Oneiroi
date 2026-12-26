@@ -79,7 +79,9 @@ defmodule Oneiroi.Brain.TurnBoundTest do
 
     # Every nearest read answers its whole limit from the records that
     # share the turn's words, so the unnamed ones are never near.
-    configure(%{{:kumbukumbu, :index_considered} => 4})
+    # A nearest read past a second is cut and its rows lost, which the
+    # comparison sees: a read that slows with what nothing names fails here.
+    configure(%{{:kumbukumbu, :index_considered} => 4, {:apsu, :nearest_timeout_ms} => 1000})
 
     # The nearest reads held to their exact path: whether a background
     # index is there depends on which tests built one before this; the

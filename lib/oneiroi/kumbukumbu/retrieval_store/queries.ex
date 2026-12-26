@@ -4,7 +4,7 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore.Queries do
   `Oneiroi.Kumbukumbu.RetrievalStore`.
   """
 
-  import Ecto.Query, only: [from: 2, dynamic: 1, dynamic: 2, subquery: 1]
+  import Ecto.Query, only: [from: 2, dynamic: 1, dynamic: 2, subquery: 1, with_cte: 3]
   import Oneiroi.Scope, only: [tenant: 0, tenant: 1]
   import Pgvector.Ecto.Query, only: [cosine_distance: 2]
 
@@ -923,9 +923,12 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore.Queries do
 
   @doc false
   def bookmark_vectors_read(vector, set, model, limit, approximate) do
+    # The set is read once, before the vectors are joined to it: inlined,
+    # its admission ran again for every vector it was joined against, and
+    # 720 bookmarks took seconds where 72 took milliseconds.
     candidates =
       from(v in Vector,
-        join: s in subquery(set),
+        join: s in "recall_set",
         on: s.number == v.number,
         where: ^tenant(),
         where: v.kind == "bookmark" and v.model == ^model,
@@ -949,7 +952,8 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore.Queries do
         order_by: [asc: c.distance, asc: c.number],
         limit: ^limit,
         select: %{number: c.number, distance: c.distance, held: c.held}
-      ),
+      )
+      |> with_cte("recall_set", as: ^set, materialized: true),
       Nearest.savepoint()
     )
   end
