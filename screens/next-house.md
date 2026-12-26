@@ -889,7 +889,7 @@ history and edit stay theirs).
   approval visibly lands; a merge's review into staging the platform
   holds says why under the line (sunna#182).
 - *Proposed by task #197's decision transfer, not built (sunna/queue#3,
-  seshat/household#5, seshat/library#2, client#41, client#42):* opened
+  seshat/household#6, seshat/library#3, client#41, client#42):* opened
   from a backlog entry, the address names the activity
   (`?review=<task>.<act>`) and the screen is that activity's alone,
   with no fallback to another review of the document; the document is
