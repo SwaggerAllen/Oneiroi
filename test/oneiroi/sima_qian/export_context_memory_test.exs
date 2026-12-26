@@ -10,8 +10,8 @@ defmodule Oneiroi.SimaQian.ExportContextMemoryTest do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Events.ContextAssembled
   alias Oneiroi.Kumbukumbu.ConversationStore.ContextRecord
+  alias Oneiroi.Kumbukumbu.Events.ContextAssembled
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.SimaQian.Backup
