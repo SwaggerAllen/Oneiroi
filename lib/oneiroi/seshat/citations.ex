@@ -394,7 +394,7 @@ defmodule Oneiroi.Seshat.Citations do
   )
 
   @doc "Resolves one citation for a reader now (seshat#145, #146, #147, #152): `{:ok, label}`, the label with its notices after it, or `{:unresolved, words}`, every reason in `Oneiroi.Seshat.Citations.Reasons`' words. The reader is a resident (`%{id, slug}`, her actor) or a witness's actor; `Oneiroi.Seshat.Citations.Resolution` holds the rules."
-  defexport(resolve(reader, citation), do: Service.resolve(reader, citation))
+  defexport(resolve(reader, citation), test: true, do: Service.resolve(reader, citation))
 
   @doc "Whether `<her slug>:<kind>/<ref>` resolves for her now: the records port's answer (kumbukumbu#127)."
   defexport(resolves?(resident_id, kind, ref), do: Service.resolves?(resident_id, kind, ref))

@@ -28,6 +28,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
   alias Oneiroi.Kumbukumbu.Store.Queries
 
   defexport(admitted(arg1, arg2, arg3, arg4, arg5),
+    test: true,
     do: Queries.admitted(arg1, arg2, arg3, arg4, arg5)
   )
 
@@ -53,7 +54,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
     do: Queries.canonical_tool_uses(arg1, arg2, arg3)
   )
 
-  defexport(citation_edges_from(arg1), do: Queries.citation_edges_from(arg1))
+  defexport(citation_edges_from(arg1), test: true, do: Queries.citation_edges_from(arg1))
   defexport(classified_labels(arg1, arg2), do: Queries.classified_labels(arg1, arg2))
   defexport(context_record_field(arg1, arg2), span: false, do: ContextRecord.field(arg1, arg2))
   defexport(context_record_hash(arg1), span: false, do: ContextRecord.hash(arg1))
@@ -103,7 +104,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
   defexport(edge_tables_rebuilding?, do: EdgeTables.rebuilding?())
   defexport(edge_tables_refold_swapped?, do: EdgeTables.refold_swapped?())
   defexport(edge_tables_refolding?, do: EdgeTables.refolding?())
-  defexport(edges_from(arg1), do: Queries.edges_from(arg1))
+  defexport(edges_from(arg1), test: true, do: Queries.edges_from(arg1))
   defexport(failure(arg1, arg2), do: Queries.failure(arg1, arg2))
   defexport(failure_sealed?(arg1), do: Queries.failure_sealed?(arg1))
   defexport(feedback_given?(arg1), do: Queries.feedback_given?(arg1))
@@ -115,7 +116,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
   defexport(house_letter_turns(arg1, arg2), do: Queries.house_letter_turns(arg1, arg2))
   defexport(house_letters(arg1), do: Queries.house_letters(arg1))
   defexport(house_letters_numbered(arg1, arg2), do: Queries.house_letters_numbered(arg1, arg2))
-  defexport(house_letters_to(arg1), do: Queries.house_letters_to(arg1))
+  defexport(house_letters_to(arg1), test: true, do: Queries.house_letters_to(arg1))
   defexport(injections(arg1), do: Queries.injections(arg1))
   defexport(latest_messages(arg1, arg2), do: Queries.latest_messages(arg1, arg2))
   defexport(learned_edges(arg1), do: Queries.learned_edges(arg1))
@@ -206,6 +207,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
   defexport(record_chunk_versions(arg1), do: Queries.record_chunk_versions(arg1))
 
   defexport(record_chunks(arg1, arg2, arg3, arg4, arg5, arg6),
+    test: true,
     do: Queries.record_chunks(arg1, arg2, arg3, arg4, arg5, arg6)
   )
 
@@ -279,7 +281,12 @@ defmodule Oneiroi.Kumbukumbu.Store do
   defexport(vector(arg1, arg2), do: Queries.vector(arg1, arg2))
   defexport(vector_keys, do: Queries.vector_keys())
   defexport(vectors, do: Queries.vectors())
-  defexport(vectors(arg1, arg2, arg3, arg4), do: Queries.vectors(arg1, arg2, arg3, arg4))
+
+  defexport(vectors(arg1, arg2, arg3, arg4),
+    test: true,
+    do: Queries.vectors(arg1, arg2, arg3, arg4)
+  )
+
   defexport(within(arg1, arg2), do: Queries.within(arg1, arg2))
 
   @doc false

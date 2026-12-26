@@ -1,6 +1,6 @@
 defmodule Oneiroi.Sunna.WakeSitedTest do
   @moduledoc """
-  The wake calls are spanned exports (daedalus#14), so what they answer
+  The wake calls are exports (daedalus#15), so what they answer
   leaves sited (daedalus#11): a sited failure from the wake port is passed
   on, and anything else, a bare atom or a map that only looks sited, is
   wrapped once at the call.

@@ -2388,8 +2388,8 @@ defmodule Oneiroi.Kumbukumbu do
     do: Conversations.coder_dropped(arg1, arg2, arg3, arg4)
   )
 
-  @doc "Through `Oneiroi.Kumbukumbu.Conversations.stream/2`."
-  defexport(session_stream(arg1, arg2), do: Conversations.stream(arg1, arg2))
+  @doc "Through `Oneiroi.Kumbukumbu.Conversations.open_recorded/1`, the suite's alone (daedalus#16)."
+  defexport(session_open_recorded(fields), test: true, do: Conversations.open_recorded(fields))
 
   @doc "Through `Oneiroi.Kumbukumbu.Audience.decide/4`."
   defexport(audience_decide(arg1, arg2, arg3, arg4), do: Audience.decide(arg1, arg2, arg3, arg4))

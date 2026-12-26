@@ -425,14 +425,14 @@ defmodule Oneiroi.Nisaba do
   defexport(purposes_witness_only(), span: false, do: Purpose.witness_only())
 
   @doc "Scripts the test provider's replies (`Provider.Fake`, the provider the suite configures)."
-  defexport(fake_script(fun, opts \\ []), span: false, do: Provider.Fake.script(fun, opts))
+  defexport(fake_script(fun, opts \\ []), test: true, do: Provider.Fake.script(fun, opts))
 
   @doc "Scripts the test provider to answer with tool `calls`, then `reply`."
   defexport(fake_calls(calls, reply, opts \\ []),
-    span: false,
+    test: true,
     do: Provider.Fake.calls(calls, reply, opts)
   )
 
   @doc "The models the test provider lists."
-  defexport(fake_models(), span: false, do: Provider.Fake.models())
+  defexport(fake_models(), test: true, do: Provider.Fake.models())
 end

@@ -59,9 +59,7 @@ defmodule Oneiroi.SimaQian do
   alias Oneiroi.SimaQian.DryRun
   alias Oneiroi.SimaQian.Export
   alias Oneiroi.SimaQian.Fork
-  alias Oneiroi.SimaQian.Git
   alias Oneiroi.SimaQian.Gitea
-  alias Oneiroi.SimaQian.Household
   alias Oneiroi.SimaQian.Import
   alias Oneiroi.SimaQian.LogCopy
   alias Oneiroi.SimaQian.Originals
@@ -478,8 +476,7 @@ defmodule Oneiroi.SimaQian do
   )
 
   @doc "The resident's working repository on disk, made a repository if it is not one: where the library's files live (spec §6.5)."
-  @spec repository_dir(String.t()) :: {:ok, Path.t()} | {:error, term()}
-  defexport(repository_dir(resident_id), do: Backup.repository_dir(resident_id))
+  defexport(repository_dir(resident_id), test: true, do: Backup.repository_dir(resident_id))
 
   @doc """
   A push Gitea reports (sima-qian#59), its signature checked over the
@@ -626,11 +623,19 @@ defmodule Oneiroi.SimaQian do
   defexport(export_write(resident_id, dir, opts \\ []), do: Export.write(resident_id, dir, opts))
 
   @doc "Makes a bare repository at `path`."
-  defexport(git_init_bare(path), do: Git.init_bare(path))
+  # Aliased inside, as household_dir/1's is: in a build without test
+  # exports, a top-level alias would be unused.
+  defexport git_init_bare(path), test: true do
+    alias Oneiroi.SimaQian.Git
+    Git.init_bare(path)
+  end
 
   @doc "The household's working repository, whether or not it is one yet."
-  defexport(household_dir(household_id), span: false, do: Household.dir(household_id))
+  defexport household_dir(household_id), test: true do
+    alias Oneiroi.SimaQian.Household
+    Household.dir(household_id)
+  end
 
   @doc "The resident's working repository, whether or not it is one yet."
-  defexport(backup_dir(resident_id), span: false, do: Backup.dir(resident_id))
+  defexport(backup_dir(resident_id), test: true, do: Backup.dir(resident_id))
 end

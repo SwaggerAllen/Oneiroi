@@ -27,7 +27,7 @@ defmodule Oneiroi.Janus.Succession do
 
   # The aggregate sits above the phases it folds: each phase's rules are
   # its subsystem's, asked through that facade (`execute/2`, `apply/2`,
-  # `fresh/0`, unspanned, daedalus#14), and nothing below calls it but
+  # `fresh/0`, unspanned, daedalus#15), and nothing below calls it but
   # Commanded, by name.
   use Boundary,
     deps: [

@@ -22,10 +22,14 @@ defmodule Oneiroi.Kumbukumbu.Readback do
 
   alias Oneiroi.Kumbukumbu.Readback.Service
 
-  defexport(audience_view(arg1, arg2, arg3), do: Service.audience_view(arg1, arg2, arg3))
+  defexport(audience_view(arg1, arg2, arg3),
+    test: true,
+    do: Service.audience_view(arg1, arg2, arg3)
+  )
+
   defexport(document(arg1, arg2, arg3), do: Service.document(arg1, arg2, arg3))
   defexport(inputs(arg1, arg2, arg3), do: Service.inputs(arg1, arg2, arg3))
-  defexport(project(arg1, arg2, arg3), do: Service.project(arg1, arg2, arg3))
+  defexport(project(arg1, arg2, arg3), test: true, do: Service.project(arg1, arg2, arg3))
   defexport(witness_runs(arg1, arg2, arg3), do: Service.witness_runs(arg1, arg2, arg3))
-  defexport(witness_view(arg1, arg2), do: Service.witness_view(arg1, arg2))
+  defexport(witness_view(arg1, arg2), test: true, do: Service.witness_view(arg1, arg2))
 end

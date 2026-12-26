@@ -157,7 +157,7 @@ defmodule Oneiroi.Kumbukumbu.Audience do
   )
 
   defexport(turn_reads_shown_of(arg1, arg2), do: TurnReads.shown_of(arg1, arg2))
-  defexport(unwrap(arg1, arg2, arg3), do: Decision.unwrap(arg1, arg2, arg3))
+  defexport(unwrap(arg1, arg2, arg3), test: true, do: Decision.unwrap(arg1, arg2, arg3))
 
   # A system registry (apsu#93): what each turn read deliberately, for its
   # input ledger (kumbukumbu#80), gathered by `Oneiroi.Kumbukumbu`.
