@@ -1,4 +1,4 @@
-defmodule Oneiroi.Kumbukumbu.Audience.DisclosureJudge do
+defmodule Oneiroi.Kumbukumbu.Domains.DisclosureJudge do
   @moduledoc """
   The disclosure judge's port (kumbukumbu#82): asked, when a turn's
   ledger holds back a delivery, whether the candidate itself discloses

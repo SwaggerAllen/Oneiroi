@@ -706,7 +706,7 @@ defmodule Oneiroi.Sunna.Wakes.Routes do
     with {:ok, row} <- Wake.wake_resident(resident_id),
          {:ok, key} <- Kumbukumbu.main_session(resident_id, row.account_id, actor) do
       # Its answer goes to the house: her context is assembled whole and
-      # her words to the house are decided as written (kumbukumbu/audience#10).
+      # her words to the house are decided as written (kumbukumbu/domains#16).
       # The brain resolves which house; this system does not know it.
       Wake.wake(resident_id, key, note, :chat, [audience: :household] ++ opts)
     end

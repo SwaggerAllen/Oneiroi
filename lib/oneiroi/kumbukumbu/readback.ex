@@ -10,7 +10,7 @@ defmodule Oneiroi.Kumbukumbu.Readback do
   """
   use Boundary,
     deps: [
-      Oneiroi.Kumbukumbu.Audience,
+      Oneiroi.Kumbukumbu.Domains,
       Oneiroi.Kumbukumbu.Conversations,
       Oneiroi.Kumbukumbu.Memory,
       Oneiroi.Kumbukumbu.Store,

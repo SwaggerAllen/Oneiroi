@@ -5,7 +5,6 @@ defmodule Oneiroi.Brain.Bookmarks.Domains do
   """
 
   alias Oneiroi.AgathosDaimon
-  alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Brain.Bookmarks.DomainReview
   alias Oneiroi.Brain.Toolkit
   alias Oneiroi.Brain.Toolkit.Spec
@@ -16,11 +15,8 @@ defmodule Oneiroi.Brain.Bookmarks.Domains do
 
   import Oneiroi.Brain.Toolkit
 
-  # The forward's worker (kumbukumbu#98), named as an atom: see forward_wake/4.
-  @forward_worker :"Elixir.Oneiroi.Brain.Turn.ForwardWorker"
-
-  # The audiences a policy can filter for (kumbukumbu/audience#10): the dyad and
-  # her own conversations are hers, so nothing is filtered for them.
+  # The audiences a write may reach (kumbukumbu/domains#13): the dyad and
+  # her own conversations are none, so nothing is filtered for them.
   @by_id ~w(workspace correspondent processor)
 
   @reviewable ~w(household person publication researcher) ++ @by_id
@@ -43,7 +39,7 @@ defmodule Oneiroi.Brain.Bookmarks.Domains do
       ),
       spec(
         "delivery_redo",
-        "Redo what a withheld delivery was for, composed without what held it (kumbukumbu#113): when a letter, a post, a queue move or any delivery past you and your witness is withheld by policy, this queues a fresh turn of this conversation whose context leaves out everything that audience may not hear (each left-out piece named to you by citation and domain), so what it writes never held it and needs no judge. audience and to name the audience as the refusal did (household; person and a housemate's name; workspace, conversation or correspondent and its id); ask is what that turn should do, in your words, since it will not see this one's reasoning whole. End this turn after calling it; the redo runs when this turn is done.",
+        "Redo what a withheld delivery was for, composed without what held it (kumbukumbu#113): when a letter, a post, a queue move or any delivery past you and your witness is withheld by policy, this queues a fresh turn of this conversation whose context leaves out everything that audience may not hear (each left-out piece named to you by citation and domain), so what it writes never held it and needs no judge. audience and to name the audience as the refusal did (household; person and a housemate's name; workspace or correspondent and its id); ask is what that turn should do, in your words, since it will not see this one's reasoning whole. End this turn after calling it; the redo runs when this turn is done.",
         %{
           audience: %{
             type: "string",
@@ -153,11 +149,11 @@ defmodule Oneiroi.Brain.Bookmarks.Domains do
   # Her own request for a judge's read (kumbukumbu#91): the only way a
   # soul line reaches the judge.
   def call("disclosure_review", args, turn) do
-    case named_audience(args["audience"], args["to"], turn) do
-      nil ->
-        not_done() <> "no such audience: #{args["audience"]} #{args["to"]}."
+    case oracle_audience(args["audience"], args["to"], turn) do
+      {:ok, nil} ->
+        not_done() <> "name the audience the words are for."
 
-      {kind, id} ->
+      {:ok, %{"kind" => kind, "id" => id}} ->
         Kumbukumbu.review_soul(
           turn.resident_id,
           turn.session_key,
@@ -166,6 +162,9 @@ defmodule Oneiroi.Brain.Bookmarks.Domains do
           to_string(args["text"] || "")
         )
         |> reviewed("#{kind}:#{id}")
+
+      refused ->
+        refused
     end
   end
 
@@ -192,7 +191,7 @@ defmodule Oneiroi.Brain.Bookmarks.Domains do
            "Tagged: turn #{ref} is in #{domain || "the common room"}, and this conversation is from here on until a message names another."
   end
 
-  # A withheld delivery redone without what held it (kumbukumbu/audience#10): a
+  # A withheld delivery redone without what held it (kumbukumbu/domains#16): a
   # fresh turn of this conversation, composed for the audience.
   def call("delivery_redo", args, turn) do
     ask = args["ask"] |> to_string() |> String.trim()
@@ -276,7 +275,7 @@ defmodule Oneiroi.Brain.Bookmarks.Domains do
 
   def answered(_name, _args, turn), do: {text(:ok), turn}
 
-  # The audience an oracle's answers are composed for (kumbukumbu/audience#10):
+  # The audience an oracle's answers are composed for (kumbukumbu/domains#16):
   # her house, resolved now; none is hers and her witness's.
   defp reviewed({:ok, :nothing}, who),
     do:
@@ -307,15 +306,15 @@ defmodule Oneiroi.Brain.Bookmarks.Domains do
 
   # Queued on the session behind this turn, from outside its process: the
   # session runs one turn at a time, and this one is still running. It
-  # goes through the Turn facade's `session_wake` export, named at the
-  # call rather than aliased: the turn reaches these tools, so a boundary
-  # dependency here would close that cycle. A trial queues nothing.
+  # goes through the `:session_wake` port the turn provides (Brain's
+  # ports registry): the turn reaches these tools, so a dependency on it
+  # here would close that cycle. A trial queues nothing.
   defp redo_wake(%{mode: :trial}, _note, _audience), do: :ok
 
   defp redo_wake(turn, note, audience) do
     {:ok, _pid} =
       Task.start(fn ->
-        turn_facade().session_wake(
+        Toolkit.port(:session_wake).session_wake(
           turn.resident_id,
           turn.session_key,
           note,
@@ -328,8 +327,6 @@ defmodule Oneiroi.Brain.Bookmarks.Domains do
 
     :ok
   end
-
-  defp turn_facade, do: Module.concat([Oneiroi, Brain, Turn])
 
   # The resident of her household `to` names, with her own name as the
   # sender; nil when a conversation of hers answers to the name first, or
@@ -389,13 +386,10 @@ defmodule Oneiroi.Brain.Bookmarks.Domains do
     note =
       "You forwarded this out of your sealed mail with #{other.name}, in your own words:\n\n#{text}\n\nThis conversation is not sealed: tell your witness what he needs from it."
 
-    # By name, not alias: the worker wakes a session, whose turn runs these
-    # tools, and a reference here would close that cycle.
-    case Jobs.enqueue(@forward_worker, %{
-           "resident_id" => turn.resident_id,
-           "session_key" => key,
-           "note" => note
-         }) do
+    # Through the `:forward_wake` port the turn provides: the worker wakes
+    # a session, whose turn runs these tools, and a dependency on it here
+    # would close that cycle.
+    case Toolkit.port(:forward_wake).forward_wake(turn.resident_id, key, note) do
       {:ok, _job} -> :ok
       _ -> not_done() <> "the forward could not be queued."
     end

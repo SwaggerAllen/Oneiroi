@@ -622,9 +622,9 @@ defmodule Oneiroi.Brain.Library.Library do
 
   # A file read brings in the labels of the turn that wrote it, and
   # answers its words. A portrait is read claim by claim
-  # (kumbukumbu/audience#11): each fragment labelled by what it cites, and
+  # (kumbukumbu/domains#11): each fragment labelled by what it cites, and
   # only in a composition made for a named audience on purpose
-  # (kumbukumbu/audience#10), the claims it may not hear withheld and
+  # (kumbukumbu/domains#16), the claims it may not hear withheld and
   # cited in place. An ordinary turn reads every claim, whatever its
   # answer's audience.
   defp read_file(turn, "portraits/" <> _ = path, content) do
@@ -715,10 +715,8 @@ defmodule Oneiroi.Brain.Library.Library do
     end
   end
 
-  defp portrait_withheld(%{composed_for: %{kind: kind} = audience} = turn, labels)
-       when kind not in ["dyad", "conversation"],
-       do:
-         Kumbukumbu.ledger_withheld(turn.resident_id, Kumbukumbu.labels_ledger(labels), audience)
+  defp portrait_withheld(%{composed_for: %{kind: _} = audience} = turn, labels),
+    do: Kumbukumbu.ledger_withheld(turn.resident_id, Kumbukumbu.labels_ledger(labels), audience)
 
   defp portrait_withheld(_turn, _labels), do: []
 
@@ -1595,7 +1593,7 @@ defmodule Oneiroi.Brain.Library.Library do
   defp document_answer(turn, %{document: row, content: raw} = read, asked) do
     identity = if row.lineage, do: "lineage:" <> row.lineage, else: document_target(row)
 
-    # A portrait is read claim by claim (kumbukumbu/audience#11): each
+    # A portrait is read claim by claim (kumbukumbu/domains#11): each
     # claim its own labels, and in a composition made for a named audience
     # the claims it may not hear withheld in place, so the whole file's
     # admission does not decide it.

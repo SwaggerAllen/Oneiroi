@@ -199,6 +199,11 @@ defmodule Oneiroi.Brain.Turn do
   def telemetry_events, do: [[:oneiroi, :brain, :turn]]
 
   @doc false
+  # The ports this subsystem provides to the ones under it (`Oneiroi.Brain.Toolkit.Ports`):
+  # a tool that wakes a session behind the running turn asks for it here.
+  def ports, do: [{:session_wake, __MODULE__}, {:forward_wake, __MODULE__}]
+
+  @doc false
   def tool_families,
     do: [
       {Oneiroi.Brain.Turn.OracleTools, 10}
@@ -215,6 +220,7 @@ defmodule Oneiroi.Brain.Turn do
   alias Oneiroi.Brain.Turn.Checkin
   alias Oneiroi.Brain.Turn.DevSeed
   alias Oneiroi.Brain.Turn.FixtureRun
+  alias Oneiroi.Brain.Turn.ForwardWorker
   alias Oneiroi.Brain.Turn.MCPCall
   alias Oneiroi.Brain.Turn.Preview
   alias Oneiroi.Brain.Turn.Run
@@ -322,5 +328,11 @@ defmodule Oneiroi.Brain.Turn do
           {:ok, map()} | {:error, term()}
   defexport(session_wake(resident_id, session_key, note, purpose, opts),
     do: Session.wake(resident_id, session_key, note, purpose, opts)
+  )
+
+  @doc "Queues the unsealed wake of `session_key` carrying a forward's note, out of a sealed mail wake (kumbukumbu#98)."
+  @spec forward_wake(String.t(), String.t(), String.t()) :: {:ok, term()} | {:error, term()}
+  defexport(forward_wake(resident_id, session_key, note),
+    do: ForwardWorker.enqueue(resident_id, session_key, note)
   )
 end

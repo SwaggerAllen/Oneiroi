@@ -260,7 +260,7 @@ A run's turns, its later runs and every round after a review all recall by the s
 kumbukumbu#234 decided house units at every boundary, reads and rendering among them, which withheld the house's own material from its members. The catalogue is the house's policy for what leaves the house, the dyad's rules at house scale; inside the house there is no audience to protect. Unclassified units are handled as the dyad handles unclassified records: present for the people who own them, and unable to leave until someone classifies them.
 
 ## #3
-The recall path is unchanged; only its admission stops asking an audience decision, which kumbukumbu/audience#3 retires for every read.
+The recall path is unchanged; only its admission stops asking an audience decision, which kumbukumbu/domains#3 retires for every read.
 
 ## #4
-Unclassified records are most of an older history; leaving them unembedded made them unfindable by meaning for no protection (kumbukumbu/audience#5). Sealed and private records keep their exclusion, which is access, not policy.
+Unclassified records are most of an older history; leaving them unembedded made them unfindable by meaning for no protection (kumbukumbu/domains#5). Sealed and private records keep their exclusion, which is access, not policy.

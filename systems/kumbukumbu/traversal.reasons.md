@@ -19,6 +19,8 @@ Every hop's citations are returned because the earlier lists are the provenance 
 ## kumbukumbu#152
 Domain policies already decide who may hear what, and the audience decision enforces them input by input; a traversal-specific exclusion would be a second rule on the same question, and would cut her off from her own memory when she reaches for it. The dyad is always permitted, so a domain decision cannot shape what the witness reads back; his row rights can, and they already say what he could open by hand. A per-record projection costs the viewer only what was withheld, where refusing the whole return would cost everything for one record. A route shown cut short, or a record that stays only through a hidden waypoint, would tell the viewer that something was there; rebuilding the return over the visible connections says nothing. The disclosure review judges words and can only refuse, so it cannot be the redactor of structure.
 
+Text until PR #463.
+
 ## kumbukumbu#153
 The only counts that matter are what was returned and what explicit feedback related. A filter or a cut is a choice about this question, not evidence about the memory, so learning from it would teach the edges her query rather than her use. Reading is not using: a traversal that wrote used rows or bumped seed counts would change the memory it reports on. Default context is left out of this rule because its move is checked as parity: its index has always written its considered and returned rows and learned from them, and a run that stopped doing so, or added returns of its own, would change the index it is meant to reproduce.
 
@@ -29,4 +31,9 @@ Moving default context onto the language without changing what it contains lets 
 A traversal run on her behalf is part of what her turn was given, so she can read it as she reads the rest. The witness reads it under the same projection as any other viewer past her, so readback never shows him what he could not open by hand. The projection reaches the record as well as the answer because a route, a revisit or a count can say that a withheld record was there as plainly as listing it would. A run with no open turn has no turn to keep its record on and none to count its returns against, so it keeps its record alone and counts nothing, as any call outside a turn does.
 
 ## #2
-The projection for other readers stands; it is how a traversal's return is shown to someone who is not its caller. Only the soft-mode clause goes, since her own composition is no longer filtered (kumbukumbu/audience#3).
+The projection for other readers stands; it is how a traversal's return is shown to someone who is not its caller. Only the soft-mode clause goes, since her own composition is no longer filtered (kumbukumbu/domains#3).
+
+Text until PR #463.
+
+## #3
+#2 restated for what was built: her run stays her own deliberate read in a composition for a named audience too, since composing for an audience is her choice of what goes into her context and only what leaves is decided, and the projection past the dyad uses the one decision with no mode.

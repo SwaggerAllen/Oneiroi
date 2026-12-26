@@ -377,7 +377,7 @@ defmodule Oneiroi.Seshat.HouseModelUnreadSearchTest do
     # thread at a time), then under 100 with one query a part; 14 with the
     # read one transaction (seshat#166). The imported threads are
     # unclassified, which are now sources of the meaning pass
-    # (kumbukumbu/audience#5): that was 48 with the query's embed and the
+    # (kumbukumbu/domains#5): that was 48 with the query's embed and the
     # house's reload after it. With no provider key there is nothing to
     # embed the query with: no provider call and no reload, only the
     # vectors' status read and, while units wait for theirs, the index

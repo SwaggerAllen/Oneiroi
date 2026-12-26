@@ -590,6 +590,13 @@ defmodule Oneiroi.WakeNotes.Inventory do
         "a recorded tool name matched as a key"
       ),
 
+      # oneiroi/kumbukumbu/domains.ex
+      other(
+        "lib/oneiroi/kumbukumbu/domains.ex",
+        "errors/0",
+        "its rows answer a withheld delivery as a refusal to the call that delivered, never in a wake letter (#251)"
+      ),
+
       # oneiroi/kumbukumbu/memory.ex
       forwards("lib/oneiroi/kumbukumbu/memory.ex", "send_letter/4", @plumbing),
       forwards("lib/oneiroi/kumbukumbu/memory.ex", "letter_to_session/4", @plumbing),

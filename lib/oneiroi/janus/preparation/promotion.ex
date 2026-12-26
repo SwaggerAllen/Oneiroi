@@ -647,7 +647,7 @@ defmodule Oneiroi.Janus.Preparation.Promotion do
   # its version's provenance. Nil when the library keeps none (as the
   # house's promotion passes over one it cannot find).
   # A journal day she has not classified is labelled by its rows, each
-  # by its own (kumbukumbu/audience#12, janus#109): the day's file is rendered
+  # by its own (kumbukumbu/domains#12, janus#109): the day's file is rendered
   # from them and written by no turn of its own.
   defp file(resident_id, path, nil) do
     case {Seshat.file_provenance(resident_id, path, nil), journal_day(path)} do

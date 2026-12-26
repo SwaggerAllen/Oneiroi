@@ -18,7 +18,7 @@ defmodule Oneiroi.Seshat.Household.Retrieval do
 
   @doc """
   Whether the house has a unit for her recall: a member's house is read
-  with no audience decision (kumbukumbu/audience#3), so any current,
+  with no audience decision (kumbukumbu/domains#3), so any current,
   citable unit counts, classified or not.
   """
   def available?(id) do
@@ -62,7 +62,6 @@ defmodule Oneiroi.Seshat.Household.Retrieval do
   """
   def turn(id, slug, audience) do
     actor = Actor.new(:resident, id)
-    audience = audience || Kumbukumbu.audience("dyad", id)
 
     case Units.load_head(actor) do
       {:ok, w, rows, head} ->
@@ -186,6 +185,6 @@ defmodule Oneiroi.Seshat.Household.Retrieval do
         {:ok, tree} <- [SimaQian.repo_snapshot_at({:resident, id}, pin)],
         text when is_binary(text) <- [SimaQian.repo_at({:resident, id}, tree, file)],
         into: %{},
-        do: {r.unit, {target, audience.kind == "dyad", r.source}}
+        do: {r.unit, {target, is_nil(audience), r.source}}
   end
 end

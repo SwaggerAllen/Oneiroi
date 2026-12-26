@@ -29,7 +29,7 @@ defmodule Oneiroi.Kumbukumbu.Edges do
   use Boundary,
     deps: [
       Oneiroi.AgathosDaimon,
-      Oneiroi.Kumbukumbu.Audience,
+      Oneiroi.Kumbukumbu.Domains,
       Oneiroi.Kumbukumbu.Events,
       Oneiroi.Kumbukumbu.Store
     ]

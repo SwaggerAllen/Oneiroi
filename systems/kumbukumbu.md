@@ -21,10 +21,10 @@ Kumbukumbu keeps a resident's memory (spec §6.3): her conversations as they wer
 ## Subsystems
 
 <!-- oneiroi:subsystems -->
-- **audience**: Domains, labels and the one audience decision every composition and delivery passes, with the disclosure judge. (`systems/kumbukumbu/audience.md`)
 - **coders**: A coder's conversation: its runtime binding, turn leases, delegations, usage limits, the primary slot and its wakes. (`systems/kumbukumbu/coders.md`)
 - **conversation**: The conversation stream: its aggregate, commands, router, snapshot and the limit rule its capture applies. (`systems/kumbukumbu/conversation.md`)
 - **conversations**: Sessions, turns and their transcripts: capture, visibility, session kinds, paging, and each turn's recorded context and tool calls. (`systems/kumbukumbu/conversations.md`)
+- **domains**: Domains, labels and the one write decision every composition and delivery past the dyad passes, with the disclosure judge. (`systems/kumbukumbu/domains.md`)
 - **edges**: The learned connections and citation edges: what a turn used, what it teaches, and their rebuilds. (`systems/kumbukumbu/edges.md`)
 - **error**: The system's failure struct and its builders, one vocabulary for every subsystem. (`systems/kumbukumbu/error.md`)
 - **events**: The conversation and memory streams' events, their upcasters and the append hooks they write through. (`systems/kumbukumbu/events.md`)

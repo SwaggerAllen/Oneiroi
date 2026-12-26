@@ -650,7 +650,7 @@ defmodule Oneiroi.Gaia.Events do
 
   # A write the window closed under, kept for her by target (seshat#158):
   # `key` the target's key, the words as she wrote them, and `ref` the
-  # turn of hers that composed them (kumbukumbu/audience#10).
+  # turn of hers that composed them (kumbukumbu/domains#16).
   defmodule SheetWriteKept do
     use Oneiroi.Event,
       version: 1,

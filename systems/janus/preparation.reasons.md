@@ -191,13 +191,13 @@ A local relevance change need not widen what a processor receives. Establishing 
 Text until PR #461.
 
 ## #4
-janus#151 made a read and a render boundaries of their own, decided against the receiving context's audience. Reads are access questions, answered by seals, privacy and membership; domain policy answers only what leaves (kumbukumbu/audience#2). The nondisclosure for a reader without access is kept, since that is access too.
+janus#151 made a read and a render boundaries of their own, decided against the receiving context's audience. Reads are access questions, answered by seals, privacy and membership; domain policy answers only what leaves (kumbukumbu/domains#13). The nondisclosure for a reader without access is kept, since that is access too.
 
 ## #5
-Partition still matters: it keeps a turn's ledger to the labels it actually read, so a write is not refused for a neighbour's labels. Failing closed for ambient and processor use is retired: unclassified material is present for its owner and embedded (kumbukumbu/audience#5), and a write carrying it past its owner is still refused.
+Partition still matters: it keeps a turn's ledger to the labels it actually read, so a write is not refused for a neighbour's labels. Failing closed for ambient and processor use is retired: unclassified material is present for its owner and embedded (kumbukumbu/domains#5), and a write carrying it past its owner is still refused.
 
 ## #6
-The processing record still states what goes to the embedding provider, who pays and what is kept. The eligibility filter goes because the provider is no audience (kumbukumbu/audience#5): a house's unclassified units were unsearchable by meaning for no protection.
+The processing record still states what goes to the embedding provider, who pays and what is kept. The eligibility filter goes because the provider is no audience (kumbukumbu/domains#5): a house's unclassified units were unsearchable by meaning for no protection.
 
 ## #7
-The embedding provider is no audience (kumbukumbu/audience#5), so the denied-processor exclusion the old text named as unbuilt is no longer a rule, and unclassified sources are embedded. Sealed and solo-private sources keep their exclusion.
+The embedding provider is no audience (kumbukumbu/domains#5), so the denied-processor exclusion the old text named as unbuilt is no longer a rule, and unclassified sources are embedded. Sealed and solo-private sources keep their exclusion.

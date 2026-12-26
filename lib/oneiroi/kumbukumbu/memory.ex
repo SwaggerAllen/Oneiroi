@@ -7,7 +7,7 @@ defmodule Oneiroi.Kumbukumbu.Memory do
   use Boundary,
     deps: [
       Oneiroi.AgathosDaimon,
-      Oneiroi.Kumbukumbu.Audience,
+      Oneiroi.Kumbukumbu.Domains,
       Oneiroi.Kumbukumbu.Coders,
       Oneiroi.Kumbukumbu.Conversations,
       Oneiroi.Kumbukumbu.Edges,

@@ -1,7 +1,7 @@
 defmodule Oneiroi.Brain.Bookmarks.HouseDelivery do
   @moduledoc """
   Attach facts and ledger inputs to delivered house words. A member reads
-  the whole house in every turn (kumbukumbu/audience#3): nothing here
+  the whole house in every turn (kumbukumbu/domains#3): nothing here
   withholds a read, a listing or a search line. What she read enters the
   turn's ledger with its house labels (kumbukumbu/retrieval#2), so the
   write that carries it is decided where it leaves.

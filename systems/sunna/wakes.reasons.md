@@ -96,4 +96,4 @@ They are brought together on the inbox's side, Scarlett's ruling at the review. 
 sunna#137 exists so that a failed tool call never costs her the words: a wake's printed closing text is its answer. A sheet turn has no single target, so that text cannot simply be posted, and leaving it in chat would bring back on the sheet exactly the loss sunna#137 closed. Keeping it as a draft with no target keeps the words without guessing where they belong; she names the target herself next turn. Nothing is guessed and nothing is lost. A mention's wake and a digest authorize no write, so their words were never an answer to post.
 
 ## #3
-A succession's wake keeps its billing and its exemption from quiet hours; its context is no longer composed for the workspace, and what she writes there is decided when written (kumbukumbu/audience#4).
+A succession's wake keeps its billing and its exemption from quiet hours; its context is no longer composed for the workspace, and what she writes there is decided when written (kumbukumbu/domains#4).

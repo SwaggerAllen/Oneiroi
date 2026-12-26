@@ -14,7 +14,7 @@ defmodule Oneiroi.Seshat.MemoryReports.ReportMatches do
   alias Oneiroi.Seshat.Store.Document
   alias Oneiroi.Seshat.Store.MemoryFiling
 
-  def room(%{audience: %{kind: kind}}) when kind not in ["conversation", "dyad"], do: :outside
+  def room(%{audience: %{kind: _}}), do: :outside
 
   def room(%{resident_id: id} = turn),
     do: Annotations.effect_room(Kumbukumbu.domain_now(id, Map.get(turn, :session_key)))

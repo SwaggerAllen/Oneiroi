@@ -20,7 +20,39 @@ defmodule Oneiroi.Gaia.HouseDomains do
   def decode(_), do: nil
 
   def catalogue(nil), do: @empty
-  def catalogue(version), do: decode(version.settings["house_domains"]) || @empty
+
+  def catalogue(version),
+    do: (decode(version.settings["house_domains"]) || @empty) |> Map.update!("domains", &read/1)
+
+  # Who a write reaches (gaia#86, kumbukumbu/domains#13): a grant a
+  # catalogue already in force gives the dyad or a conversation names no
+  # audience, and is read as nothing.
+  @no_audience ~w(dyad conversation)
+
+  @doc """
+  Whether a catalogue may be proposed: well formed, and every grant an
+  audience (gaia#86); the dyad and a conversation are none.
+  """
+  def proposable?(text) do
+    case decode(text) do
+      %{"domains" => ds} ->
+        not Enum.any?(
+          ds,
+          &Enum.any?(&1["allow"] ++ &1["deny"], fn g -> g["kind"] in @no_audience end)
+        )
+
+      nil ->
+        false
+    end
+  end
+
+  defp read(ds) do
+    for d <- ds do
+      %{d | "allow" => audiences(d["allow"]), "deny" => audiences(d["deny"])}
+    end
+  end
+
+  defp audiences(grants), do: Enum.reject(grants, &(&1["kind"] in @no_audience))
 
   defp authority?(a) when is_map(a) do
     Enum.all?(a, fn {key, roles} ->

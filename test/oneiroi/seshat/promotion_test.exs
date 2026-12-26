@@ -79,7 +79,7 @@ defmodule Oneiroi.Seshat.PromotionTest do
     wider = Recall.assemble(turn, ctx.slug, words, v, [])
     assert [%{target: ^snapshot}] = wider.common
     refute wider.text =~ "private draft"
-    private = %{turn | audience: Oneiroi.Kumbukumbu.audience("dyad", ctx.id)}
+    private = %{turn | audience: nil}
     index = Recall.assemble(private, ctx.slug, words, v, [])
     assert [%{target: "design/note"}] = index.common
     assert index.text =~ snapshot

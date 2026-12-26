@@ -8,7 +8,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalTest do
   """
   use ExUnit.Case, async: true
 
-  alias Oneiroi.Kumbukumbu.Audience
+  alias Oneiroi.Kumbukumbu.Domains
   alias Oneiroi.Kumbukumbu.Readback
   alias Oneiroi.Kumbukumbu.Retrieval.Ranking
   alias Oneiroi.Kumbukumbu.Traversal
@@ -433,7 +433,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalTest do
   end
 
   describe "the projection past the dyad (kumbukumbu#152)" do
-    test "example 15: the audience decision in the hard mode withholds the duet record and is told once" do
+    test "example 15: the one write decision withholds the duet record and is told once" do
       rows = cite(b(1), b(2), 0.2) ++ cite(b(2), b(3), 0.2)
       rec = run("lily:bookmark/1 | lily:bookmark/* | lily:bookmark/*", rows)
 
@@ -443,10 +443,10 @@ defmodule Oneiroi.Kumbukumbu.TraversalTest do
         %{id: b(3), ref: b(3), labels: :common_room}
       ]
 
-      audience = Audience.audience("household", "h1", participants: ["resident:y"])
+      audience = Domains.audience("household", "h1", participants: ["resident:y"])
 
       decision =
-        Audience.decide(inputs, audience, %{version: 1, policies: [], researcher: "allow"}, :hard)
+        Domains.decide(inputs, audience, %{version: 1, policies: [], researcher: "allow"})
 
       assert Enum.map(decision.withheld, & &1.id) == [b(2)]
 

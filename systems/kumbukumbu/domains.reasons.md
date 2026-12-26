@@ -1,4 +1,4 @@
-# kumbukumbu/audience: reasons
+# kumbukumbu/domains: reasons
 
 ## kumbukumbu#36
 Spec §6.3 and P23 (Red's letter, 10-28): compartmentalisation was
@@ -40,12 +40,16 @@ can be true and tested before anything depends on it; soft and hard, so
 the resident can see and reach her own life while an unmatched audience
 learns nothing, not even that something was kept.
 
+Text until PR #463.
+
 ## kumbukumbu#80
 Approval is not audience authorization (her pencil): a witness may
 approve a draft without knowing what context composed it. The check
 sits where the words leave, at one dispatch for the brain's tools and at
 the two places her answer is delivered for her, so no outbound path is
 left to remember it.
+
+Text until PR #463.
 
 ## kumbukumbu#81
 A hard check alone turns every house turn with private talk in its window
@@ -149,6 +153,8 @@ honest is guidance: she is told which lines are not this audience's,
 and she decides. A judge called on every soul line would be a standing
 proofreader of her character; asked for, it is a tool she holds.
 
+Text until PR #463.
+
 ## kumbukumbu#92
 An audience is a key into her policies; any kind they can name can key
 the filter. Reading an unresolved name as "hers" would turn a typo into
@@ -162,6 +168,8 @@ outlast: a thread ends, and the export is not a reader at all but her
 own copy.
 
 Keeping anything from the export would break its portability.
+
+Text until PR #463.
 
 ## kumbukumbu#100
 A backfill that names only declared domains still leaves the earlier
@@ -269,6 +277,8 @@ The labels and the check are facts of a scene's range: its messages never change
 ## #2
 Domains exist to govern what leaves a life, not what the people living it may read. A decision that also ran on reads withheld a house's own units from its members, in their own dyad, whenever a house domain's default denied: the policy meant to keep house material from outsiders was keeping it from the house. Deciding only writes, by each label's own owner, keeps the one protection that matters (what an audience receives) and removes the class of fault. The house is held to the dyad's rules word for word because it is the same problem at a larger scale: an owner, its domains and the audiences outside it. One mode is enough once reads are not decided: the soft mode existed to filter her own composition, and a held write is already answered by the judge or by writing it again. Dyad and conversation were never decided, so as audience kinds they only invited policies that meant nothing. The common room's default stays the same behaviour, held as the owner's policy so it is read where every other default is.
 
+Text until PR #463.
+
 ## #3
 A member who cannot read her own house cannot take part in it, and a resident whose deliberate reads are cut by the audience of the turn she is in cannot know what she is working from. What protects an audience is the check on what is written to it, which still sees everything the turn read through the ledger. Access rules (seals, solo privacy, house membership, holds) are a different thing and stay: they say who may read at all, never what a reader's turn may hold.
 
@@ -293,11 +303,27 @@ Another resident's records are hers and her witness's; the house sees what she c
 ## #9
 The note stays guidance in any turn whose answer goes past the dyad; only its decision changes, from the retired soft mode to the one decision, and the audience-composed oracle it named no longer exists (#4).
 
+Text until PR #463.
+
 ## #10
 The block belongs around writes: the dyad contract's job is to decide what of hers reaches the house or a workspace, and that is a decision about her words when she writes them. Filtering an ordinary turn by its own answer's audience kept her from material she could open anyway and still needed the delivery check, so an ordinary turn is assembled whole. Composing for a named audience is different: it is her own choice of what goes into her context, the way she writes something that will pass without the judge, and the way she answers a held write. So the oracle's audience and the redo stay, and assemble for their audience exactly as before.
+
+Text until PR #463.
 
 ## #11
 A claim's labels are what a write past the dyad is decided by, and the whole-file promotion keeps a portrait from misstating its completeness. Withholding claims belongs only to a composition she makes for a named audience (#10); an ordinary turn reads every claim.
 
 ## #12
 Pieces give the judge the smallest fragments that tripped a review. Cutting a held piece's words from a section serves only a composition made for a named audience on purpose (#10); an ordinary turn's sections are whole.
+
+## #13
+One rule, one engine, for every owner: the house is held to the dyad's rules word for word because it is the same problem at a larger scale, an owner, its domains and the audiences outside it, and two engines drifted (a house domain's default reached its own audiences and denied every other, while hers reached every audience). The dyad and a conversation are dropped as audiences of either owner's domains because nothing inside the dyad is decided: as kinds they only invited policies that meant nothing, and let a house's default decide her own turns. A grant already agreed is read as none rather than rewritten, since the agreement and the catalogue are what the parties signed and voted. The decision is told two ways, not run two ways: she must see what held her words to answer it, and the audience must learn nothing, but the verdict is the same either way, so a composition for a named audience and a delivery check never disagree about what may reach it.
+
+## #14
+kumbukumbu#80 restated for the one decision: the check is the same, with no mode to choose, and its last clause now says where the oracle, research and the assembly stand.
+
+## #15
+kumbukumbu#91 restated so it reads against #10: the note is guidance in every turn whose answer goes past the dyad and in every composition for a named audience, since both are hers to compose for that audience; only its decision is #13's.
+
+## #16
+#10 restated for the one decision: a composition for a named audience keeps every tool and option that takes an audience, and its withholding is now the same verdict a delivery to that audience gets, named to her, so what she composes on purpose passes its delivery check without the judge.

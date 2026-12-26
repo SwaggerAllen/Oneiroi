@@ -22,7 +22,7 @@ defmodule Oneiroi.Brain.Turn.OracleWorker do
   Enqueues question `number` with the asking turn's ledger (kumbukumbu
   #84): ids, refs, turns and labels, never words, which its answer
   inherits; and the audience it is composed for, `%{"kind", "id"}` or
-  nil (kumbukumbu/audience#10).
+  nil (kumbukumbu/domains#16).
   """
   def enqueue(resident_id, number, ledger, audience \\ nil) do
     Jobs.enqueue(

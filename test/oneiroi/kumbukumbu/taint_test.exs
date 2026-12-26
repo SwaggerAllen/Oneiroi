@@ -201,7 +201,7 @@ defmodule Oneiroi.Kumbukumbu.TaintTest do
     assert d[:conflicts] == ["recovery"]
 
     # An ordinary turn whose answer goes to the house reads every claim
-    # (kumbukumbu/audience#11): the recovery claim joins its ledger, and
+    # (kumbukumbu/domains#11): the recovery claim joins its ledger, and
     # its words to the house are decided when they are written.
     whole =
       Tools.run("library_read", Jason.encode!(%{path: "portraits/ray.md"}), %{
@@ -217,7 +217,7 @@ defmodule Oneiroi.Kumbukumbu.TaintTest do
     assert {:error, %{details: d}} = reading_turn(ctx, "t-wake")
     assert d[:conflicts] == ["recovery"]
 
-    # A composition made for the house on purpose (kumbukumbu/audience#10):
+    # A composition made for the house on purpose (kumbukumbu/domains#16):
     # that claim withheld and cited in place.
     said =
       Tools.run("library_read", Jason.encode!(%{path: "portraits/ray.md"}), %{

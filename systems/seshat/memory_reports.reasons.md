@@ -46,4 +46,4 @@ The original turn of a legacy filing cannot be reconstructed. Activation and add
 Text until PR #462.
 
 ## #2
-An effect's confinement to its domain is a rule of the record, and stays. The clause that withheld from her compositions pointed at the soft mode, which is retired (kumbukumbu/audience#2).
+An effect's confinement to its domain is a rule of the record, and stays. The clause that withheld from her compositions pointed at the soft mode, which is retired (kumbukumbu/domains#13).

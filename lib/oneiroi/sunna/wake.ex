@@ -82,9 +82,9 @@ defmodule Oneiroi.Sunna.Wake do
             ) :: {:ok, String.t()} | :skip
 
   @doc """
-  A wake whose answer goes past the dyad (kumbukumbu/audience#10): the same as
+  A wake whose answer goes past the dyad (kumbukumbu/domains#16): the same as
   `wake/4`, with the audience the answer reaches (`audience:`), carried to
-  the turn for its writes, her context assembled whole (kumbukumbu/audience#10); `late:`, the caller's
+  the turn for its writes, her context assembled whole (kumbukumbu/domains#16); `late:`, the caller's
   settle for an answer that outlasts the wait, and `answer_by:`, the
   window it holds (brain#166); `recall:`, the text the turn's recall reads
   in place of the note (kumbukumbu#249), a note naming none recalling

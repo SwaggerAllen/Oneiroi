@@ -4,7 +4,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Projectors.Conversations do
   # moves, in the same transaction (kumbukumbu#240).
   use Oneiroi.Projection,
     name: "kumbukumbu_conversations",
-    derives: [Oneiroi.Kumbukumbu.Audience.SceneFacts]
+    derives: [Oneiroi.Kumbukumbu.Domains.SceneFacts]
 
   import Ecto.Query, only: [from: 2]
 
@@ -30,7 +30,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Projectors.Conversations do
     TurnSurface
   }
 
-  alias Oneiroi.Kumbukumbu.Audience
+  alias Oneiroi.Kumbukumbu.Domains
 
   # Undeclared domains back to the common room (kumbukumbu#106): every
   # message of hers, tagged or carried, and every conversation's current
@@ -360,7 +360,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Projectors.Conversations do
 
         {:ok,
          %{
-           key: Audience.domains_of_session(session, e.resident_id),
+           key: Domains.rooms_of_session(session, e.resident_id),
            tagged: session != nil and session.current_turn_ref == e.turn_ref
          }}
       end)

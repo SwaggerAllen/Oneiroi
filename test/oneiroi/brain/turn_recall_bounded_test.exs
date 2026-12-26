@@ -217,7 +217,7 @@ defmodule Oneiroi.Brain.TurnRecallBoundedTest do
           c.id,
           nil,
           vectors ++ [nil],
-          Kumbukumbu.audience("dyad", c.id),
+          nil,
           nil,
           nil
         )

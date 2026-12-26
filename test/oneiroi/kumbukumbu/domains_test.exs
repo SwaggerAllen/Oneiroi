@@ -16,7 +16,7 @@ defmodule Oneiroi.Kumbukumbu.DomainsTest do
   alias Oneiroi.Ethos
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Audience
+  alias Oneiroi.Kumbukumbu.Domains
   alias Oneiroi.Nisaba.Provider.Fake
 
   setup do
@@ -282,10 +282,10 @@ defmodule Oneiroi.Kumbukumbu.DomainsTest do
              AgathosDaimon.domain_policies(id)
 
     recovery = %{id: "r", labels: [%{person: ctx.him, domain: "recovery"}]}
-    house = Audience.audience("household", "h1")
-    assert %{allowed: ["r"]} = Audience.decide_for(id, [recovery], house, :hard)
+    house = Domains.audience("household", "h1")
+    assert %{allowed: ["r"]} = Domains.decide_for(id, [recovery], house)
 
     assert %{allowed: []} =
-             Audience.decide_for(id, [recovery], Audience.audience("person", "jack"), :hard)
+             Domains.decide_for(id, [recovery], Domains.audience("person", "jack"))
   end
 end

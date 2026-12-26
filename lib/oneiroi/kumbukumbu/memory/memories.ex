@@ -21,9 +21,9 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.Nearest
   alias Oneiroi.Config
-  alias Oneiroi.Kumbukumbu.Audience
   alias Oneiroi.Kumbukumbu.Coders
   alias Oneiroi.Kumbukumbu.Conversations
+  alias Oneiroi.Kumbukumbu.Domains
   alias Oneiroi.Kumbukumbu.Edges
   alias Oneiroi.Kumbukumbu.Error
   alias Oneiroi.Kumbukumbu.Events.Memory, as: Events
@@ -571,36 +571,36 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   # The numbers of the bookmarks a turn in the current domain of
   # `session_key` may be put in front of (kumbukumbu#72).
   defp in_domain_numbers(resident_id, session_key, rows) do
-    current = Audience.domains_current(resident_id, session_key)
+    current = Domains.rooms_current(resident_id, session_key)
 
     rows
-    |> Enum.filter(&Audience.domains_in_domain?(&1.domain_key, current))
+    |> Enum.filter(&Domains.rooms_in_domain?(&1.domain_key, current))
     |> MapSet.new(& &1.number)
   end
 
   @doc """
-  Every bookmark with its domain (`Audience.domains_attach/2`): the one its anchor
+  Every bookmark with its domain (`Domains.rooms_attach/2`): the one its anchor
   turn carries. A turn reads it once and hands it to the pins, the ranked
   index and the madeleine (kumbukumbu#198).
   """
   @spec with_domains(String.t()) :: [map()]
-  def with_domains(resident_id), do: Audience.domains_attach(resident_id, bookmarks(resident_id))
+  def with_domains(resident_id), do: Domains.rooms_attach(resident_id, bookmarks(resident_id))
 
   # The pinned bookmarks alone, as `with_domains/1` gives each: with no
   # turn's rows to hand (the context's prefix), every bookmark's tags and
   # anchor domain were read to keep the few pinned (kumbukumbu#243).
   defp pinned_with_domains(resident_id) do
     rows = tree_tags(resident_id, Scope.resident(resident_id, fn -> Store.pinned_bookmarks() end))
-    Audience.domains_attach(resident_id, rows)
+    Domains.rooms_attach(resident_id, rows)
   end
 
   # The current domain of `session_key` and the bookmarks split by it:
   # those that may be put in front of a turn there, and the others.
   defp split(resident_id, session_key, bookmarks) do
-    current = Audience.domains_current(resident_id, session_key)
+    current = Domains.rooms_current(resident_id, session_key)
 
     {in_domain, other} =
-      Enum.split_with(bookmarks, &Audience.domains_in_domain?(&1.domain_key, current))
+      Enum.split_with(bookmarks, &Domains.rooms_in_domain?(&1.domain_key, current))
 
     {current, in_domain, other}
   end
@@ -614,7 +614,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   defp door_misses(doors),
     do:
       Enum.map(doors, fn b ->
-        door = Audience.domains_door("bookmark", b.number, b.domain_key)
+        door = Domains.rooms_door("bookmark", b.number, b.domain_key)
         %{number: b.number, line: door, reason: door}
       end)
 
@@ -630,7 +630,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   defp with_doors(built, doors) do
     line =
       "Nearby in another domain: " <>
-        Enum.map_join(doors, ", ", &"##{&1.number} (#{Audience.domains_name(&1.domain_key)})") <>
+        Enum.map_join(doors, ", ", &"##{&1.number} (#{Domains.rooms_name(&1.domain_key)})") <>
         ". bookmark (action: open, number) opens one if you want it."
 
     text = if built.text == "", do: line, else: built.text <> "\n" <> line
@@ -861,11 +861,10 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   end
 
   # Her own context: every turn of hers but a composition made for a
-  # named audience on purpose (kumbukumbu/audience#10), whose audience the
+  # named audience on purpose (kumbukumbu/domains#16), whose audience the
   # caller passes.
   defp own_context?(nil), do: true
-  defp own_context?(%{kind: kind}), do: kind in ["conversation", "dyad"]
-  defp own_context?(_), do: false
+  defp own_context?(_audience), do: false
 
   defp face_candidates(near, [], books),
     do: Enum.map(near, &%{bookmark: books[&1.number], distance: &1.distance})
@@ -927,7 +926,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
 
   def citation_arrivals(resident_id, session_key, numbers, carried, audience, rows) do
     books = (rows || with_domains(resident_id)) |> Map.new(&{&1.number, &1})
-    current = Audience.domains_current(resident_id, session_key)
+    current = Domains.rooms_current(resident_id, session_key)
     zone = AgathosDaimon.local_zone(resident_id)
     sources = for n <- numbers, source = books[n], do: source
 
@@ -981,7 +980,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
 
   defp citation_line(book, readable, current, zone) do
     if MapSet.member?(readable, book.number) and
-         Audience.domains_in_domain?(book.domain_key, current) do
+         Domains.rooms_in_domain?(book.domain_key, current) do
       {:ok, book |> Retrieval.index_line(zone) |> String.replace(~r/[\r\n]+/, " ")}
     else
       :skip
@@ -989,9 +988,8 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   end
 
   # Only a composition made for a named audience on purpose is cut here
-  # (kumbukumbu/audience#10); an ordinary turn passes none.
-  defp citation_audience(resident_id, %{kind: kind} = audience, books, numbers)
-       when kind not in ["dyad", "conversation"] do
+  # (kumbukumbu/domains#16); an ordinary turn passes none.
+  defp citation_audience(resident_id, %{kind: _} = audience, books, numbers) do
     inputs =
       for number <- Enum.uniq(numbers),
           book = books[number],
@@ -1001,7 +999,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
             labels: if(book.domain_key, do: [book.domain_key], else: :common_room)
           }
 
-    decision = Audience.decide_for(resident_id, inputs, audience, :soft)
+    decision = Domains.decide_for(resident_id, inputs, audience)
     MapSet.new(decision.allowed)
   end
 
@@ -1182,14 +1180,14 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
         }
   def page(resident_id, session_key, opts \\ []) do
     size = Config.fetch!(:kumbukumbu, :page_bookmarks)
-    current = Audience.domains_current(resident_id, session_key)
+    current = Domains.rooms_current(resident_id, session_key)
     across? = Keyword.get(opts, :across_domains) == true
 
     matching =
       resident_id
       |> with_domains()
       |> Enum.filter(
-        &((across? or Audience.domains_in_domain?(&1.domain_key, current)) and
+        &((across? or Domains.rooms_in_domain?(&1.domain_key, current)) and
             page_match?(&1, opts))
       )
       |> Enum.sort_by(& &1.number, :desc)
@@ -1620,7 +1618,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   defp written_labels(_resident_id, _key, %{labels: [_ | _] = labels}, _actor), do: labels
 
   defp written_labels(resident_id, key, _attrs, %Actor{kind: :resident}) when is_binary(key) do
-    case Audience.domains_current(resident_id, key) do
+    case Domains.rooms_current(resident_id, key) do
       %{person: person, domain: domain} when is_binary(domain) ->
         [%{"person" => person, "domain" => domain}]
 
@@ -2332,7 +2330,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   defp visible_run?({:resident, id}, id, _run), do: true
 
   defp visible_run?(_, id, run) do
-    Retrieval.common_recall_routes_allowed?(id, run, nil, Audience.audience("dyad", id))
+    Retrieval.common_recall_routes_allowed?(id, run, nil, nil)
   end
 
   defp learning_facts(scope, resident_id, turn_ref) do
@@ -2371,10 +2369,9 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
 
     if Retrieval.common_recall_visible(scope, resident_id, facts) == facts do
       learned = feedback_view(row, feedback, failure, resident_id)
-      audience = Audience.audience("dyad", resident_id)
 
       if match?({:account, _}, scope) and
-           not Retrieval.common_recall_routes_allowed?(resident_id, learned, nil, audience) do
+           not Retrieval.common_recall_routes_allowed?(resident_id, learned, nil, nil) do
         absent_learning(turn_ref)
       else
         {:ok, Retrieval.common_recall_display(resident_id, Map.put(learned, :facts, facts))}

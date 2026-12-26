@@ -474,7 +474,7 @@ defmodule Oneiroi.Seshat.NounsTest do
     assert whole =~ "something private"
     refute whole =~ "withheld:"
 
-    # Composed for the house on purpose (kumbukumbu/audience#10).
+    # Composed for the house on purpose (kumbukumbu/domains#16).
     composed =
       Tools.run(
         "noun_read",

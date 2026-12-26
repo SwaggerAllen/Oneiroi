@@ -287,7 +287,7 @@ defmodule Oneiroi.Seshat.Journal.Journals do
 
   @doc """
   Today's journal as the brain reads it, with its rows as pieces
-  (kumbukumbu/audience#12): `{text, [%{ref, labels, text}]}`, each piece's words
+  (kumbukumbu/domains#12): `{text, [%{ref, labels, text}]}`, each piece's words
   the exact line the row renders to, its labels the row's as they stand.
   """
   @spec text_pieces(String.t()) :: {String.t(), [map()]}

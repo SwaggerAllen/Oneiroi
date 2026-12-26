@@ -1,21 +1,26 @@
-defmodule Oneiroi.Kumbukumbu.Audience.Decision do
+defmodule Oneiroi.Kumbukumbu.Domains.Decision do
   @moduledoc """
   The audience subsystem's decisions behind its facade,
-  `Oneiroi.Kumbukumbu.Audience`: who a turn's composition may reach, and
+  `Oneiroi.Kumbukumbu.Domains`: who a turn's composition may reach, and
   what a reader was told.
   """
 
   alias Oneiroi.AgathosDaimon
-  alias Oneiroi.Kumbukumbu.Audience.HousePolicy
-  alias Oneiroi.Kumbukumbu.Error
+  alias Oneiroi.Kumbukumbu.Domains.HousePolicy
 
-  # The common room with no policy of its own is not public by default
-  # (her pencil, §9.8): publication and processors need a policy.
-  # The public audiences the common room does not reach unless its own
-  # policy says so (kumbukumbu#97). The export is no audience: it carries
-  # her whole record to her, and nothing is kept from it.
+  # An owner's common room with no policy of its own reaches every
+  # audience but these, which need one (kumbukumbu/domains#13). The export
+  # is no audience: it carries her whole record to her, and nothing is
+  # kept from it.
   @public ~w(publication processor)
   @common_room %{person: "*", domain: "common-room"}
+
+  # Who a write reaches (kumbukumbu/domains#13). The dyad and her
+  # conversations are none: nothing inside the dyad is decided.
+  @kinds ~w(person household workspace correspondent publication processor researcher)
+
+  @doc "The audience kinds a write may be decided against."
+  def kinds, do: @kinds
 
   @type label :: %{person: String.t(), domain: String.t()}
   @type input :: %{
@@ -31,8 +36,12 @@ defmodule Oneiroi.Kumbukumbu.Audience.Decision do
           optional(:route) => String.t()
         }
 
-  @doc "A resolved audience: its kind and id, who is in it now, its visibility and route."
-  def audience(kind, id, opts \\ []),
+  @doc """
+  A resolved audience: its kind and id, who is in it now, its visibility
+  and route. Only a kind a write may reach (`kinds/0`): the dyad and her
+  conversations are no audience, and building one is a caller's bug.
+  """
+  def audience(kind, id, opts \\ []) when kind in @kinds,
     do: %{
       kind: kind,
       id: id,
@@ -52,16 +61,18 @@ defmodule Oneiroi.Kumbukumbu.Audience.Decision do
 
   defp participants(_kind, _id), do: []
 
-  defp default_visibility(kind) when kind in ["dyad", "conversation"], do: "private"
   defp default_visibility("publication"), do: "public"
   defp default_visibility(_kind), do: "shared"
 
-  defp default_route(kind) when kind in ["dyad", "conversation"], do: "none"
   defp default_route(kind) when kind in ["household", "workspace"], do: "household"
   defp default_route(_kind), do: "external"
 
-  @doc "The decision for a resident, against the policies in force in her dyad agreement."
-  def decide_for(resident_id, inputs, audience, mode) do
+  @doc """
+  The decision for a resident's write: her dyad's labels against the
+  agreement in force, a house's against its catalogue in force, by the
+  one rule (kumbukumbu/domains#13).
+  """
+  def decide_for(resident_id, inputs, audience) do
     %{version: version, policies: policies} = AgathosDaimon.domain_policies(resident_id)
 
     {house, house_policies, audience} =
@@ -75,8 +86,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.Decision do
         house: house,
         policies: house_policies ++ policies,
         researcher: Oneiroi.Config.fetch!(:kumbukumbu, :researcher_default)
-      },
-      mode
+      }
     )
   end
 
@@ -98,13 +108,13 @@ defmodule Oneiroi.Kumbukumbu.Audience.Decision do
   defp known_as(audience), do: audience
 
   @doc """
-  The decision (§3.6): which inputs may reach the audience, which are
-  withheld and why, the labels a derived artifact carries (the union of
-  every input's), whether any input was unclassified, and the policy
-  snapshot it was made under. Re-run at every new audience and at
-  delivery; nothing here is inferred from citations.
+  The decision: which inputs may reach the audience, which are withheld
+  and why, the labels a derived artifact carries (the union of every
+  input's), whether any input was unclassified, and the policy snapshot it
+  was made under. Re-run at every new audience and at delivery; nothing
+  here is inferred from citations.
   """
-  def decide(inputs, audience, snapshot, mode) when mode in [:soft, :hard] do
+  def decide(inputs, audience, snapshot) do
     resolved? = resolved?(audience)
 
     {allowed, withheld} =
@@ -116,63 +126,31 @@ defmodule Oneiroi.Kumbukumbu.Audience.Decision do
       end)
 
     decision = %{
-      mode: mode,
       audience: audience,
       allowed: Enum.reverse(allowed),
       withheld: Enum.reverse(withheld),
       labels: labels(inputs),
       unclassified: Enum.any?(inputs, &(&1.labels == :unclassified)),
-      snapshot: %{version: snapshot.version, policies: used(inputs, snapshot.policies)},
-      unwrapped: []
+      snapshot: %{version: snapshot.version, policies: used(inputs, snapshot.policies)}
     }
 
     Map.put(decision, :id, decision_id(decision, inputs))
   end
 
-  @doc """
-  What the audience is told of a withheld input (§5.4): in `:soft` mode,
-  the resident's own context, the input named and the domains in
-  conflict; in `:hard` mode, the generic reason and the decision id.
-  """
-  def told(%{mode: :soft, id: id}, w) do
-    if Enum.any?(w.conflicts, &house?/1),
-      do: "withheld_by_policy (decision #{id})",
-      else: "withheld: #{w.ref || w.id}, #{reason_words(w.reason)}#{conflict_words(w.conflicts)}"
-  end
-
-  def told(%{mode: :hard, id: id}, _w), do: "withheld_by_policy (decision #{id})"
+  @doc "What the audience is told of a withheld input: the generic reason and the decision id."
+  def told(%{id: id}, _w), do: "withheld_by_policy (decision #{id})"
 
   @doc """
-  A deliberate unwrap (§5.2): in the resident's own composition, one
-  withheld input released by her act, recorded on the decision as a new
-  one (a new id). Never in `:hard` mode, where no unwrap exists.
+  What she is told of a withheld input in her own context: the input, why,
+  and the domains in conflict, whoever owns them (kumbukumbu/domains#13).
   """
-  def unwrap(%{mode: :soft} = decision, input_id, note) when is_binary(note) and note != "" do
-    case Enum.split_with(
-           decision.withheld,
-           &(&1.id == input_id and not Enum.any?(&1.conflicts, fn label -> house?(label) end))
-         ) do
-      {[w], rest} ->
-        unwrapped = [%{id: w.id, note: note, from: decision.id} | decision.unwrapped]
-
-        decision
-        |> Map.merge(%{allowed: decision.allowed ++ [w.id], withheld: rest, unwrapped: unwrapped})
-        |> then(&Map.put(&1, :id, decision_id(&1, [])))
-        |> then(&{:ok, &1})
-
-      {[], _} ->
-        {:error, Error.new(:kumbukumbu_unwrap_refused, :kumbukumbu_audience_unwrap_not_withheld)}
-    end
-  end
-
-  def unwrap(%{mode: :hard}, _input_id, _note),
-    do: {:error, Error.new(:kumbukumbu_unwrap_refused, :kumbukumbu_audience_unwrap_hard)}
-
-  def unwrap(_decision, _input_id, _note),
-    do: {:error, Error.new(:kumbukumbu_unwrap_refused, :kumbukumbu_audience_unwrap_no_note)}
+  def named(_decision, w),
+    do: "withheld: #{w.ref || w.id}, #{reason_words(w.reason)}#{conflict_words(w.conflicts)}"
 
   # ---- the verdict for one input ----
 
+  # An unclassified house unit read or recalled at its current revision
+  # passes back into its own house (kumbukumbu/retrieval#2).
   defp verdict(
          %{labels: :unclassified, source_house: house},
          %{kind: "household", id: house},
@@ -181,61 +159,43 @@ defmodule Oneiroi.Kumbukumbu.Audience.Decision do
        ),
        do: :allow
 
+  # One rule for every owner's labels (kumbukumbu/domains#13).
   defp verdict(input, audience, resolved?, snapshot) do
-    policies = snapshot.policies
-    # The researcher's default for a domain with no policy (kumbukumbu#86).
-    policies =
-      if audience.kind == "researcher", do: researcher(policies, input, snapshot), else: policies
-
-    if is_list(input.labels) and Enum.any?(input.labels, &house?/1) do
-      labels = if private?(audience), do: Enum.filter(input.labels, &house?/1), else: input.labels
-
-      if resolved?,
-        do: label_verdicts(labels, audience, snapshot.policies),
-        else: {:withhold, :unresolved_audience, []}
-    else
-      personal(input, audience, resolved?, policies)
-    end
-  end
-
-  defp personal(input, audience, resolved?, policies) do
     cond do
-      private?(audience) ->
-        :allow
-
       not resolved? ->
         {:withhold, :unresolved_audience, []}
 
-      # A private soul line (agathos-daimon#55): dyad-only, no grant path.
+      # A private soul line (agathos-daimon#55): no audience, no grant path.
       input.labels == :private ->
         {:withhold, :private, []}
 
-      input.labels == :unclassified ->
-        {:withhold, :unclassified, []}
-
-      input.labels == :common_room ->
-        label_verdicts([@common_room], audience, policies)
-
-      input.labels == [] ->
+      input.labels in [:unclassified, []] ->
         {:withhold, :unclassified, []}
 
       true ->
-        label_verdicts(input.labels, audience, policies)
+        labels = if input.labels == :common_room, do: [@common_room], else: input.labels
+        label_verdicts(labels, audience, policies_for(audience, input.labels, snapshot))
     end
   end
+
+  # The researcher's default for a domain whose policy does not name it
+  # (kumbukumbu#86), for every owner; the common room reaches it as its
+  # own rule says.
+  defp policies_for(%{kind: "researcher"}, labels, snapshot) when is_list(labels),
+    do: researcher(snapshot.policies, labels, snapshot)
+
+  defp policies_for(_audience, _labels, snapshot), do: snapshot.policies
 
   # Before the researcher, a domain's policy decides only where it names
   # the researcher (an explicit allow or deny); otherwise, or with no
   # policy at all, the researcher's default stands in for the policy's
   # own (kumbukumbu#86: her freedom to search, his to tighten).
-  defp researcher(policies, %{labels: labels}, snapshot) when is_list(labels) do
+  defp researcher(policies, labels, snapshot) do
     default = Map.get(snapshot, :researcher, "allow")
     for_labels = Enum.map(labels, &researcher_policy(policy(&1, policies), &1, default))
     others = Enum.reject(policies, fn p -> Enum.any?(labels, &(policy(&1, [p]) != nil)) end)
     for_labels ++ others
   end
-
-  defp researcher(policies, _input, _snapshot), do: policies
 
   defp researcher_policy(nil, label, default),
     do: %{domain: label, default: default, allow: [], deny: []}
@@ -267,7 +227,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.Decision do
 
   defp refusal(label, audience, policies) do
     case policy(label, policies) do
-      nil -> if label == @common_room, do: common_room_default(audience), else: :no_policy
+      nil -> if common_room?(label), do: common_room_default(audience), else: :no_policy
       p -> evaluate(p, audience)
     end
   end
@@ -300,12 +260,12 @@ defmodule Oneiroi.Kumbukumbu.Audience.Decision do
         p.domain.person == label.person and p.domain.domain == label.domain
       end)
 
+  # Each owner's common room: hers (`*`) and a house's (`house/<id>`).
+  defp common_room?(%{domain: "common-room"}), do: true
+  defp common_room?(_label), do: false
+
   defp house?(%{person: "house/" <> _}), do: true
   defp house?(_), do: false
-
-  defp private?(%{kind: "dyad"}), do: true
-  defp private?(%{kind: "conversation", visibility: "private"}), do: true
-  defp private?(_audience), do: false
 
   defp resolved?(%{kind: kind, id: id}) when is_binary(kind) and is_binary(id) and id != "",
     do: true
@@ -334,7 +294,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.Decision do
     term =
       {decision.audience.kind, decision.audience.id, decision.allowed,
        Enum.map(decision.withheld, & &1.id), Enum.map(inputs, & &1.id), decision.snapshot.version,
-       Enum.map(decision.unwrapped, & &1.id)}
+       []}
 
     house = Enum.filter(decision.snapshot.policies, &house?(&1.domain))
 

@@ -1,10 +1,10 @@
-defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
+defmodule Oneiroi.Kumbukumbu.Domains.Ledger do
   @moduledoc """
   A turn's input ledger (kumbukumbu#80; Lily's `design/audience-policy.md`
   §3.5: every actual input labelled before its words are used) and the
   check every delivery of a resident's composition makes against it.
 
-  **What a turn's model saw**, each labelled for `Decision.decide/4`:
+  **What a turn's model saw**, each labelled for `Decision.decide/3`:
 
   - her identity files, the common room, SOUL.md among them, never a
     taint, its annotations guidance (kumbukumbu#91); USER.md is retired (agathos-daimon#56)
@@ -14,23 +14,23 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
     is the common room);
   - the character, where and domain lanes: the conversation's current
     domain;
-  - the sections of pieces (kumbukumbu/audience#12: today's journal, the
+  - the sections of pieces (kumbukumbu/domains#12: today's journal, the
     timeline, the pins, the index, the madeleine), each piece by its own
     record's labels, noted as the turn assembles;
   - what the turn read deliberately (`TurnReads`).
 
-  A delivery checks the union of what its turn held: in `:hard` mode,
-  against the audience it would reach. What a record the turn writes
+  A delivery checks the union of what its turn held against the audience
+  it would reach (kumbukumbu/domains#14). What a record the turn writes
   keeps is narrower (kumbukumbu#112): its turn's domain, its citations,
   its feedback.
   """
 
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Config
-  alias Oneiroi.Kumbukumbu.Audience.Decision
-  alias Oneiroi.Kumbukumbu.Audience.Disclosure
-  alias Oneiroi.Kumbukumbu.Audience.Domains
-  alias Oneiroi.Kumbukumbu.Audience.TurnReads
+  alias Oneiroi.Kumbukumbu.Domains.Decision
+  alias Oneiroi.Kumbukumbu.Domains.Disclosure
+  alias Oneiroi.Kumbukumbu.Domains.Rooms
+  alias Oneiroi.Kumbukumbu.Domains.TurnReads
   alias Oneiroi.Kumbukumbu.Error
   alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Ref
@@ -42,7 +42,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
   def inputs(resident_id, session_key, turn_ref, window \\ @window) do
     seen =
       case TurnReads.assembled_of(resident_id, turn_ref) do
-        # Composed for a named audience on purpose (kumbukumbu/audience#10):
+        # Composed for a named audience on purpose (kumbukumbu/domains#16):
         # what was put in, and nothing that was withheld from it.
         inputs when is_list(inputs) -> inputs
         nil -> window_inputs(resident_id, session_key, window)
@@ -56,7 +56,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
       identity(resident_id) ++
         messages(resident_id, session_key, window) ++ lanes(resident_id, session_key)
 
-  @doc "The window's messages, labelled by their domains, one input per stored row (kumbukumbu/audience#10)."
+  @doc "The window's messages, labelled by their domains, one input per stored row (kumbukumbu/domains#16)."
   def message_inputs(resident_id, session_key, window \\ @window),
     do: messages(resident_id, session_key, window)
 
@@ -112,7 +112,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
   end
 
   @doc """
-  A section's pieces as inputs (kumbukumbu/audience#12): each piece (`%{ref,
+  A section's pieces as inputs (kumbukumbu/domains#12): each piece (`%{ref,
   labels, text}`, its words an exact span of the section) one input per
   label, its own words with it, so what a delivery is held by, and what a
   judge is shown, is that piece and never the section around it.
@@ -199,7 +199,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
         else: []
 
     inputs = read_inputs("file/" <> file.source, file.source, labels, nil) ++ inherited
-    decision = Decision.decide_for(resident_id, inputs, audience, :hard)
+    decision = Decision.decide_for(resident_id, inputs, audience)
 
     if decision.withheld == [] do
       {:ok, decision}
@@ -280,7 +280,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
     [input | read_inputs("current/" <> input.id, input.ref, meta[:labels], input[:text])]
   end
 
-  @doc "A turn's messages' labels as kept labels (kumbukumbu/audience#11), [] when the turn is not held."
+  @doc "A turn's messages' labels as kept labels (kumbukumbu/domains#11), [] when the turn is not held."
   def turn_label_set(resident_id, turn_ref) when is_binary(turn_ref) do
     case Scope.resident(resident_id, fn -> Store.turn_messages(turn_ref) end) do
       [] ->
@@ -288,13 +288,13 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
 
       messages ->
         messages
-        |> Enum.map(&%{labels: label(Domains.pair(&1.domain_person, &1.domain))})
+        |> Enum.map(&%{labels: label(Rooms.pair(&1.domain_person, &1.domain))})
         |> label_set()
     end
   end
 
   @doc """
-  Kept labels as a kept ledger, one entry each (kumbukumbu/audience#11): what
+  Kept labels as a kept ledger, one entry each (kumbukumbu/domains#11): what
   `withheld_domains/3` decides a fragment's labels with.
   """
   def labels_ledger(labels) do
@@ -309,15 +309,15 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
         }
   end
 
-  @doc "The domains of a kept ledger in conflict with `audience` (kumbukumbu/audience#10); [] when it all may reach it."
+  @doc "The domains of a kept ledger in conflict with `audience` (kumbukumbu/domains#16); [] when it all may reach it."
   def withheld_domains(resident_id, ledger, audience) do
     decision =
-      Decision.decide_for(resident_id, refresh(resident_id, decode(ledger)), audience, :hard)
+      Decision.decide_for(resident_id, refresh(resident_id, decode(ledger)), audience)
 
     conflicts(decision.withheld)
   end
 
-  @doc "The timeline lane's labels (kumbukumbu/audience#10): every domain its anchors hold, or the common room."
+  @doc "The timeline lane's labels (kumbukumbu/domains#16): every domain its anchors hold, or the common room."
   def timeline_labels(resident_id) do
     resident_id
     |> timeline()
@@ -330,7 +330,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
   end
 
   @doc "The labels of the turn's memory lanes: the session's current domain, or the common room."
-  def lane_labels(resident_id, session_key), do: label(Domains.current(resident_id, session_key))
+  def lane_labels(resident_id, session_key), do: label(Rooms.current(resident_id, session_key))
 
   @doc """
   Whether a turn's composition may be delivered to `audience`: `{:ok,
@@ -340,7 +340,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
   """
   def check(resident_id, session_key, turn_ref, audience, candidate \\ nil) do
     inputs = inputs(resident_id, session_key, turn_ref)
-    decision = Decision.decide_for(resident_id, inputs, audience, :hard)
+    decision = Decision.decide_for(resident_id, inputs, audience)
 
     refused = [
       decision: decision.id,
@@ -373,16 +373,16 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
   # (her prompt, her own files, her state, her plans) are the
   # common room.
   # Pins, the index, the madeleine, the journal and the timeline carry
-  # their pieces' own labels (kumbukumbu/audience#12): each line its bookmark's or
+  # their pieces' own labels (kumbukumbu/domains#12): each line its bookmark's or
   # its row's, never the room's.
   @lane_sections ~w(character where domain)
   @unclassified_sections ~w(summary self-conversation)
 
   @doc """
   Assembles a composition made for a named audience on purpose
-  (kumbukumbu/audience#10, the soft path: the oracle asked with an
+  (kumbukumbu/domains#16, the soft path: the oracle asked with an
   audience, a redo of a withheld delivery): each of the turn's sections (by name) and each of its window's
-  messages labelled, decided `:soft` against `audience`, and what may
+  messages labelled, decided against `audience` and named to her, and what may
   reach it recorded as the turn's ledger, so its delivery is checked
   against what she was given and not against what was held back. Returns
   the section names and window rows kept, and the citations of what was
@@ -394,7 +394,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
 
     sections =
       Enum.flat_map(Enum.uniq(names), fn
-        # A section of pieces (kumbukumbu/audience#12): each piece its own inputs.
+        # A section of pieces (kumbukumbu/domains#12): each piece its own inputs.
         {name, {:pieces, pieces}, _text} ->
           name |> piece_inputs(pieces) |> Enum.map(&Map.put(&1, :section, name))
 
@@ -424,10 +424,10 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
             id: "message/#{i}",
             ref: Ref.target("transcript", [session_key, Map.get(r, :sequence)]),
             turn_ref: Map.get(r, :turn_ref),
-            labels: label(Domains.pair(Map.get(r, :domain_person), Map.get(r, :domain)))
+            labels: label(Rooms.pair(Map.get(r, :domain_person), Map.get(r, :domain)))
           }
 
-    decision = Decision.decide_for(resident_id, sections ++ messages, audience, :soft)
+    decision = Decision.decide_for(resident_id, sections ++ messages, audience)
     kept = MapSet.new(decision.allowed)
     pieced = for {name, {:pieces, _}, _text} <- names, into: MapSet.new(), do: name
 
@@ -462,7 +462,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
       rows: for({r, i} <- numbered, "message/#{i}" in kept, do: r),
       # One citation grammar everywhere (the witness's ruling, Lily's
       # #1537): the ref, the fact, and the domain, dyad material all.
-      withheld: decision.withheld |> Enum.map(&Decision.told(decision, &1)) |> Enum.uniq(),
+      withheld: decision.withheld |> Enum.map(&Decision.named(decision, &1)) |> Enum.uniq(),
       decision: decision.id
     }
   end
@@ -475,7 +475,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
   """
   def review_soul(resident_id, session_key, turn_ref, audience, text) do
     inputs = for i <- soul_inputs(resident_id, :compose), i.labels != :common_room, do: i
-    decision = Decision.decide_for(resident_id, inputs, audience, :soft)
+    decision = Decision.decide_for(resident_id, inputs, audience)
     held = MapSet.new(decision.withheld, & &1.id)
 
     case for(i <- inputs, i.id in held, do: %{ref: i.ref, text: i.text}) do
@@ -495,8 +495,8 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
   """
   def soul_guidance(resident_id, audience) do
     inputs = for i <- soul_inputs(resident_id, :compose), i.labels != :common_room, do: i
-    decision = Decision.decide_for(resident_id, inputs, audience, :soft)
-    for w <- decision.withheld, do: Decision.told(decision, w)
+    decision = Decision.decide_for(resident_id, inputs, audience)
+    for w <- decision.withheld, do: Decision.named(decision, w)
   end
 
   defp section_label(name, _lane, _timeline) when name in @unclassified_sections,
@@ -561,7 +561,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
   defp fragment(resident_id, sections, %{id: "lanes"} = input) do
     case for(name <- @lane_sections, text = sections[name], is_binary(text), do: {name, text}) do
       # The turn's sections were kept and none of them is a lane: the
-      # lanes held nothing to show (kumbukumbu/audience#12: the bookmark lanes are
+      # lanes held nothing to show (kumbukumbu/domains#12: the bookmark lanes are
       # pieces of their own). Kept nothing at all: unproven.
       [] when map_size(sections) > 0 ->
         %{ref: "the turn's memory lanes", text: ""}
@@ -617,7 +617,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
     domains =
       Scope.resident(resident_id, fn -> numbers |> Enum.map(&Store.bookmark/1) end)
       |> Enum.reject(&is_nil/1)
-      |> then(&Domains.attach(resident_id, &1))
+      |> then(&Rooms.attach(resident_id, &1))
       |> Map.new(&{&1.number, &1.domain_key})
 
     lines
@@ -687,7 +687,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
 
   @doc """
   Each numbered bookmark's labels, by its anchor turn's domain
-  (kumbukumbu/audience#12): `%{number => [%{"person", "domain"}] | [%{"kind" =>
+  (kumbukumbu/domains#12): `%{number => [%{"person", "domain"}] | [%{"kind" =>
   "common_room"}]}`; a number not found is left out.
   """
   def bookmark_labels(_resident_id, []), do: %{}
@@ -696,7 +696,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
     anchors = Scope.resident(resident_id, fn -> Store.bookmark_anchors(Enum.uniq(numbers)) end)
 
     resident_id
-    |> Domains.attach(anchors)
+    |> Rooms.attach(anchors)
     |> Map.new(fn b ->
       labels =
         case b.domain_key do
@@ -710,7 +710,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
 
   @doc "The labels of inputs a tool read: a bookmark opened, a transcript turn read."
   def bookmark_input(resident_id, %{number: n} = bookmark) do
-    [%{domain_key: key}] = Domains.attach(resident_id, [bookmark])
+    [%{domain_key: key}] = Rooms.attach(resident_id, [bookmark])
     %{id: Ref.target("bookmark", n), ref: Ref.target("bookmark", n), labels: label(key)}
   end
 
@@ -761,7 +761,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
           id: "message/#{session_key}/#{r.sequence}/#{r.position}",
           ref: Ref.target("transcript", session_key),
           turn_ref: r.turn_ref,
-          labels: label(Domains.pair(r.person, r.domain))
+          labels: label(Rooms.pair(r.person, r.domain))
         }
   end
 
@@ -770,7 +770,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
       %{
         id: "lanes",
         ref: "the turn's memory lanes",
-        labels: label(Domains.current(resident_id, session_key))
+        labels: label(Rooms.current(resident_id, session_key))
       }
     ]
 
@@ -778,7 +778,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
     marks = Scope.resident(resident_id, fn -> Store.timeline_anchors() end)
 
     resident_id
-    |> Domains.attach(marks)
+    |> Rooms.attach(marks)
     |> Enum.map(
       &%{id: Ref.target("bookmark", &1.number), ref: "timeline", labels: label(&1.domain_key)}
     )

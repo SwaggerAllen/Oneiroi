@@ -248,7 +248,7 @@ A session that writes directly, with no review before it, owes a record the read
 Classification still says what may leave the house, and still comes only by an attributed act. Keeping unclassified units out of recall and the processor withheld most of a house from its own members; they are now present inside the house and unable to leave it (kumbukumbu/retrieval#2).
 
 ## #3
-The meaning half reached only classified units, so a house with a mostly unclassified history was searchable by meaning in name only. The embedding provider is no audience (kumbukumbu/audience#5).
+The meaning half reached only classified units, so a house with a mostly unclassified history was searchable by meaning in name only. The embedding provider is no audience (kumbukumbu/domains#5).
 
 ## #4
-The worker no longer asks a policy before embedding, because the embedding provider is no audience (kumbukumbu/audience#5); every current unit is embedded. A delivery reads labels and policy at delivery, so a relabel needs no revalidation of reads.
+The worker no longer asks a policy before embedding, because the embedding provider is no audience (kumbukumbu/domains#5); every current unit is embedded. A delivery reads labels and policy at delivery, so a relabel needs no revalidation of reads.

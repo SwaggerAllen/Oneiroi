@@ -2281,7 +2281,7 @@ defmodule Oneiroi.Kumbukumbu.Store.Queries do
         )
       )
 
-  @doc "The anchors of the bookmarks numbered (kumbukumbu/audience#12): `%{number, session_key, anchor_ref}`, for their domains."
+  @doc "The anchors of the bookmarks numbered (kumbukumbu/domains#12): `%{number, session_key, anchor_ref}`, for their domains."
   def bookmark_anchors(numbers),
     do:
       Repo.all(

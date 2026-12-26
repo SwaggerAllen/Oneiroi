@@ -1,4 +1,4 @@
-defmodule Oneiroi.Kumbukumbu.Audience.Domains do
+defmodule Oneiroi.Kumbukumbu.Domains.Rooms do
   @moduledoc """
   Domains per message (P23-R1, kumbukumbu#72): the one place that says
   which domain a conversation is in now, which a memory is in, and what

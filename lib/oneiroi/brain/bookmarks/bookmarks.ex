@@ -774,7 +774,7 @@ defmodule Oneiroi.Brain.Bookmarks.Bookmarks do
 
   defp resolve_name("house/" <> _ = name, _, turn) do
     id = turn.resident_id
-    audience = Map.get(turn, :audience) || Kumbukumbu.audience("dyad", id)
+    audience = Map.get(turn, :audience)
 
     with %{target: target} = meta <- Kumbukumbu.common_recall_metadata(id, name),
          true <- Kumbukumbu.common_recall_permitted?(id, meta, nil, audience) do
@@ -830,7 +830,7 @@ defmodule Oneiroi.Brain.Bookmarks.Bookmarks do
     [kind, ref] = String.split(canonical, "/", parts: 2)
 
     # Her feedback names any record of hers (kumbukumbu#220), in every
-    # turn (kumbukumbu/audience#3); past the dyad a sealed one stays out.
+    # turn (kumbukumbu/domains#3); past the dyad a sealed one stays out.
     if (not String.contains?(ref, "@") or Map.has_key?(meta, :pin)) and
          (Toolkit.read_access_dyad?(turn) or not match?(%{sealed: true}, meta)) and
          Oneiroi.Seshat.exists(id, kind, ref) == :ok,

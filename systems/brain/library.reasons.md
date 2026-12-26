@@ -137,8 +137,8 @@ A resident's vocabulary is a language she keeps with her witness, and in a house
 A react in a house is not a reply: riding `household_reply` would spend a token, a quota or a turn it should not, so it is a tool of its own. It is a write so that a trial answers it and records nothing, which is what keeps a successor's trials from leaving reacts in the house. The inline line keeps its one meaning, a letter number, because a house wake reads letters too and a `brain#3` that meant a reply in one place and a letter in another would land on the wrong thing.
 
 ## #2
-The tools keep carrying their labels; the write check needs them. `delivery_redo` and the oracle's audience existed to compose for an audience, which kumbukumbu/audience#4 retires.
+The tools keep carrying their labels; the write check needs them. `delivery_redo` and the oracle's audience existed to compose for an audience, which kumbukumbu/domains#4 retires.
 Text until PR #462.
 
 ## #3
-The tools are where words cross from a turn into something kept, and back; labelling there covers every artifact. The oracle's audience and the redo are her ways to choose what goes into her context and to answer a held write, so they keep their audience (kumbukumbu/audience#10).
+The tools are where words cross from a turn into something kept, and back; labelling there covers every artifact. The oracle's audience and the redo are her ways to choose what goes into her context and to answer a held write, so they keep their audience (kumbukumbu/domains#16).

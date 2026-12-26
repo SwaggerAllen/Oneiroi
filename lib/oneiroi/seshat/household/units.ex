@@ -211,7 +211,7 @@ defmodule Oneiroi.Seshat.Household.Units do
   The units her recall reaches and the index worker embeds: every
   current, citable unit whose provenance resolves, classified or not
   (seshat/household#2, seshat/household#4). No domain policy decides
-  which (kumbukumbu/audience#3, kumbukumbu/audience#5): a unit's labels
+  which (kumbukumbu/domains#3, kumbukumbu/domains#5): a unit's labels
   decide only its leaving the house (kumbukumbu/retrieval#2).
   """
   def reachable(rows),

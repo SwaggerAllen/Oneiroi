@@ -22,7 +22,7 @@ defmodule Oneiroi.Brain.QueueTaskWaitDisclosureTest do
   alias Oneiroi.Sunna
 
   defmodule FakeJudge do
-    @behaviour Oneiroi.Kumbukumbu.Audience.DisclosureJudge
+    @behaviour Oneiroi.Kumbukumbu.Domains.DisclosureJudge
 
     @impl true
     def judge_disclosure(_resident_id, request) do
