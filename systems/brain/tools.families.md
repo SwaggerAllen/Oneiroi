@@ -1,6 +1,6 @@
 # Tool-family transfer tables
 
-These tables carry brain#192 through brain#197, and brain#215's citable table.
+These tables carry brain#192 through brain#197, brain#215's citable table, and the verb grammar's tables proposed by brain/tools#2 to brain/tools#14 (the last section).
 
 ## Rename and runner rules
 
@@ -391,3 +391,340 @@ Every string parameter of a write action is citable, taking `content` or `from` 
 | `research` `ask`, `oracle` `ask`, `digest` `ask`, `source` `route_ask` | the question | No | A question leaves as its words to a reader of its own; a document is cited in it. |
 | `queue` `task_note`, `task_edit`, `decide`, `question`, and `move`'s note and reason | their words | No | The record of a decision in the decider's words; a document is already attached by citation. |
 | `kind` `define`, `contract`, `plugin`, `memory` `tag_*` and `report*`, `platform` (`theme_propose`, `report`, `report_file`, `tool_request`, `approval_request`), `judgement`, `commitment`, `habit`, `seed`, the rest of `succession`, `surface` | their words | No | Short structured statements whose value is that she wrote them; `surface` takes family names. None takes a document's body. |
+
+## Verb grammar (proposed, brain/tools#2 to #14)
+
+These tables carry the verb grammar's proposed decisions, brain/tools#2 to brain/tools#14 (T266's decision transfer, not built). They hold while the grammar switch (brain/tools#2) chooses verbs; with it on nouns, the tables above hold unchanged. A star marks a field in a tool's `required` list. The build may change the wording of descriptions within brain/tools#8, and the exact spelling of an address while brain/tools#3's one-handler rule and the address table hold; it never changes which fields exist, which are required, or the list of differences (brain/tools#6).
+
+### Shared fields (brain/tools#3)
+
+| Field | Means | Replaces |
+|---|---|---|
+| `target` | The address of the thing acted on | the address table |
+| `kind` | What sort of thing, when it has no address | the family name |
+| `text` | The words this call is for | `content`, `question`, `statement`, `claim`, `body`, `prompt`, `ask`, `concern`, `answer` to a question, `decision` when asking for one; `summary` on a bookmark or a scene |
+| `title` | A short name or line for it | `line`, `label`; a project's `name` |
+| `name` | The identifier it will be known by | `slug`, `key` or `kind`, when making a new one |
+| `summary` | The short form shown when a long journal row isn't. Journal only | stays |
+| `note` | Why, for the record | `why`; `reason`, except in `move_step` |
+| `about` | The address of something else this concerns | a question's `subject`, `doc`, `position_number`, a letter's `step`, an intention's `target_kind` with `target`, a correction's `target_kind` with `target_id` |
+| `to` | A person or conversation who receives or answers. Never anything else | `answerer`, `to` |
+| `new_path` | Where a document moves to | `to` in `document move` |
+| `turns_back`, `rounds` | How far a bookmark spans; this turn's new total | `turns_back`; `to` in `rounds extend` |
+| `copy_from` | A citation whose words are copied whole | `from`, as a citation |
+| `offset` | Where a cut page goes on | `from`, as a number |
+| `since`, `until` | First and last day, both included | `from` and `to`, as dates |
+| `after` | Only the replies after this reply or commit | `since` in `household read` |
+| `outcome` | Which way it went, from the values its description lists | `as`, `decision` on a wash flag, `vote`, `disposition`; `answer` on a mark; the pairs of accept and decline |
+| `replaces` | The address of what this supersedes | `supersedes`, the number in `position_replace` |
+| `domains` | A list of domains, each `recovery`, `witness/recovery` or `mine/duet`; `common-room` is the common room | `domain` with `whose`; `none` |
+| `domains_note` | Why those domains | `reason` beside `domains` on a house post, reply, edit or promotion |
+| `cites` | Addresses this grew from | seed numbers, observation ids |
+
+- A bare domain, with no `witness/` or `mine/`, is the same as leaving `whose` out today, and the handler's own default applies: the witness's life for a document, a record or a whole domain moved, and the conversation's counterpart for a turn.
+- Her own records take one domain at a time, as now. Two are refused.
+- House contributions pass their `domains` through unchanged.
+- `turn` is the runtime's own field (brain/tools#7). No verb tool has a field of its own by that name. Where a handler does today, it becomes an address or `moment`.
+- `space` and `resident` survive only on tools that make, list or search things, where there is no address to hold them.
+
+### Addresses (brain/tools#4)
+
+An address stands for the old identifying fields exactly. This table is the whole of that translation. Where a bare number was sent, the address holds the same number.
+
+| Address | Stands for |
+|---|---|
+| `design/x.md`, or any library path or citation of hers; `library:<path>` | `path` in the library |
+| `writing/<slug>.md`, in `list` `writing-references` and in `attach` with `conversation/this` | `slug`, which is the path without `writing/` and `.md` |
+| `repo/<path>`, `code/<path>`, `pr/<n>`, `pr/<n>/diffs` | `path` in her repository; `path` in the platform's source; `number` |
+| `threads/x`, `tasks/…`, `shared/…`, `CONTRACT.md`, `SHEET.md`, `house:<path>`, a house or housemate's citation | `thread` or `path` on the house's shelf, with `space` left out |
+| `threads/x#5`, `threads/x#trunk` | `in_reply_to: 5` when replying, `post` when reacting |
+| `mine:threads/x` | the same with `space: mine` |
+| `succession:<address>`, `succession/<name>:<address>` | the same with `space: succession`, and `resident` |
+| `succession`, `succession/<name>` | a succession's status |
+| `changes/C3` | `changes` |
+| `house/contract`, `house/sheet` | the contract she signs; the sign-up sheet and her live turn on it |
+| `task/12`, `step/12.3`, `question/12.3/q1`, `mark/12`, `batch/3` | `task`; `task` with `act`; `task` with `question`; `task`'s open mark; `batch` |
+| `letter/9`, `self_letter/2`, `inbox`, `message/4`, `mail-thread/<name>`, `draft/7` | letter `number` or `in_reply_to`; the inbox; correspondence `number` or `in_reply_to`; its archived `thread`; `supersedes` |
+| `bookmark/42`, `habit/6`, `seed/80`, `position/65`, `prediction/2`, `date/5`, `commitment/4`, `intention/3`, `figure/<key>`, `noun/<id>` | `number`, `key` or `noun` |
+| `proposed-bookmark/<ref>`, `soul-edit/<ref>`, `revision/<n>`, `correction/<n>`, `gate/<n>`, `plugin-proposal/<n>`, `classification/<record>`, `citation-migration`, `contract/<version>` | whatever names a proposal waiting on her |
+| `journal/<day>`, `journal/<day>/<n>`, `journal/today/<n>` | `day`; `day` with `number`; `number` alone |
+| `transcript/<session>`, `…/<turn>`, `…/<turn>/<call>` | `session`; with `message` (when reading) or `turn` (when tagging its domain); with `call` |
+| `turn/<ref>`, `turn/this` | `turn` alone; neither `turn` nor `session` |
+| `scenes/<day>/<n>` | a scene, by `id` |
+| `soul/9`, `identity/GOALS.md` | `number`; `file` |
+| `book/<slug>`, `…/<unit>`, `…/contents` | `slug`, `unit`, `contents: true` |
+| `external/12`, with a whole number | `number` of a source she already has |
+| a `web/` or `doc/` citation of hers | `citation` |
+| `https://…` | `url`, in `fetch` only |
+| `route/<key>`, `digest` | `key`; no argument |
+| `state/<key>`, `free-time/plan`, `budget`, `health`, `work-line`, `surface`, `surface/co-use`, `trial/account`, `presence`, `presence/<item>` | `key`, `item`, or no argument |
+| `filing/<n>` | `number`, a whole number |
+| `notice/filing:<n>`, `notice/write:<n>` | `notice`, the words `filing:<n>` or `write:<n>` |
+| `memory-use/<turn>` | `turn` in `memory use` |
+| `dispute/<ref>`, `wash/<ref>`, `custody/<buffer>`, `plugin/<key>`, `tag/<slug>` | `ref`, `buffer_id`, `key`, `slug` |
+| `domain/<slug>`, `domain/witness/<slug>`, `domain/mine/<slug>` | `from` with `from_whose` left out, `witness`, or `mine` |
+
+- **A citation's pin** says where it was cited. It opens the thing as it stands now, unless `pinned` is true, as today. `at`, a commit for a plain path, stays its own field.
+- **A miss is a refusal.** It says what was looked for and where. It never opens something that is nearly right.
+- **What she is shown is what she can send.** Every list, search hit, wake note and refusal prints addresses in a form `target` accepts.
+- **An address is never permission,** and it reaches nothing new. If a handler doesn't accept a succession's space, a succession address there is refused in its own words.
+
+#### How an address is read
+
+Every tool uses the same order. The first line that fits decides, and nothing further is tried if the thing isn't there.
+
+1. **A full citation** goes whole to the handler that reads it today: hers to her library, records, transcripts or external sources; a house's, a housemate's or a succession's to the house's reader.
+2. **A prefix.** `house:`, `mine:`, `succession:`, `succession/<name>:`, `library:`, `repo/` and `code/` say where outright.
+3. **A short form** that matches its row above in full. `external/12` is one. `external/web/x.md` isn't, so it goes on.
+4. **`threads/…`, `tasks/…`, `shared/…`, `CONTRACT.md` and `SHEET.md`** are the house's, with `space` left out, exactly as `household read` and `household reply` take them today.
+5. **Anything else** is a path in her library.
+
+- **Her own threads** always need `mine:`, in `read` and `reply` alike. `mine:threads/x` sends `space: mine`. A bare `threads/x` never reaches them, and a miss there never looks in them.
+- **A succession's threads** always need their prefix, in `read` and `reply` alike. `succession:threads/x` sends `space: succession`; `succession/<name>:threads/x` also sends `resident: <name>`. So `reply(target: "succession/scarlett:threads/x#5", to: "…", text: "…")` keeps its space, whose it is, which reply it answers and who gets it.
+- **A succession citation isn't mistaken for that prefix.** A citation has `thread/` or `doc/` after the colon and goes whole as `path`. The prefix form has a path, such as `threads/x` or `WORKSPACE.md`.
+- **`library:<path>`** always sends the path to the library exactly as written. It's needed only when lines 2 to 4 would claim it: a file under her own `threads/` folder, or a kind of hers whose folder shares a short form's name.
+- **`https://…` is an address in `fetch` alone.** `fetch` with a URL commissions a source. `fetch` with `external/12` asks for a fresh copy of one she has. `read` with a URL is refused, with the `fetch` call that would commission it, and fetches nothing.
+
+#### Addresses that fill two fields
+
+Some handlers take a kind and an id. Each form below names exactly one kind, so nothing is guessed. A form not listed for an action is refused, naming the ones that are.
+
+| Address | `classify` | `attach` a citation (`kind`, `id`) | `attach` a tag (`target_kind`, `target_id`) |
+|---|---|---|---|
+| `letter/9` | `record_classify`: `letter`, `9` | `letter`, `9` | |
+| `self_letter/2` | `record_classify`: `self_letter`, `2` | | |
+| `journal/<day>/<n>` | `record_classify`: `journal`, `<day>/<n>` | `journal`, `<day>/<n>` | `journal`, `<day>/<n>` |
+| `journal/<day>` | | | `journal`, `<day>` |
+| `scenes/<day>/<n>` | | `scene`, `<day>/<n>` | |
+| `transcript/<session>/<turn>` | `domain_tag`: `session`, `turn` | `transcript`, `<session>/<turn>` | `turn`, `<turn>` |
+| `transcript/<session>` | | | `conversation`, `<session>` |
+| `turn/<ref>`, `turn/this` | `domain_tag`: `turn`, or neither | | `turn`, the ref |
+| `bookmark/42` | | `bookmark`, `42` | `bookmark`, `42` |
+| `position/…`, `prediction/…`, `date/…`, `figure/…`, `habit/…`, `seed/…` | | | that kind, its number or key |
+| a library path, `journal/<day>.md` among them | `document_classify`: `path` | | `document`, the path |
+
+`classification/<record>` takes the first three forms as `kind` and `id`, and any library path as `path`.
+
+### The tools (brain/tools#5)
+
+A star marks a field in the schema's `required` list. **Rules** are shown in the schema (brain/tools#8). The field meanings are the shared fields', and anything else is carried from its handler unchanged (R5).
+
+#### Verbs
+
+| Verb | Fields | Rules shown |
+|---|---|---|
+| `read` | `target`*, `offset`, `pinned`, `at`, `after`, `cursor`, `within`, `files`, `advance` | `files` is needed for `pr/<n>/diffs`, and only there. `cursor` and `within` (one thread or document) are for `changes/…`. `after` and `at` are for house things. `advance` is for books. |
+| `list` | `kind`*, `offset`, `limit`, `status`, `query`, `about`, `within`, `who`, `project`, `finished`, `page`, `since`, `until`, `before`, `tag`, `pins_only`, `which`, `across_domains`, `space`, `resident` | `about` is needed for `citers` and `writing-references`. Each optional field's description names the kinds that take it, and `status` lists its values for each. |
+| `search` | `query`*, `kind`*, `offset`, `page`, `by`, `scope`, `whose`, `sort`, `since`, `until`, `within`, `approximate`, `across_domains`, `space`, `resident` | An empty `query` is allowed for `nouns` only, and lists them. Each optional field names its kinds. |
+| `traverse` | `expression`, `continue`, `run`, `offset` | Exactly one of `expression`, `continue` and `run`. `offset` needs `run`. |
+| `help` | `tool`, `kind` | With neither, one line for each tool. |
+| `write` | `target`*, `text`, `copy_from`, `mode`, `kept`, `domains`, `domains_note` | Her documents: exactly one of `text` and `copy_from`. House documents: at least one of `text`, `copy_from` and `mode`, never both of the first two. State and the free-time plan: `text`. `mode`, `kept` and both domain fields are for house documents. |
+| `edit` | `target`*, `edits`* | Her library only. Each `old` must occur exactly once. |
+| `create` | `kind`*, `text`*, `title`, `about`, `to`, `type`, `note`, `due`, `turns_back`, `register`, `day`, `summary`, `replaces`, `surface`, `trace_id` | The table below. |
+| `post` | `title`, `text`, `copy_from`, `kind`, `path`, `about`, `mode`, `owner`, `kept`, `domains`, `domains_note`, `space`, `resident` | At most one of `text` and `copy_from`. `path` makes a document, `about` a document's thread, neither a new thread. `owner: false` means nobody owns it. |
+| `reply` | `target`*, `text`*, `to`, `open`, `keepsake`, `about`, `replaces`, `domains`, `domains_note` | House threads: the two domain fields, and `to` on a succession's thread only. Letters: `to`, `open`, `keepsake`, `about`. Messages from outside: `replaces`, a draft. A mark: nothing more. |
+| `send` | `to`*, `text`*, `about`, `open`, `keepsake` | `about`, a step, is needed when `to` is `coder`, and only then. |
+| `ask` | `kind`*, `text`*, `note`, `sources`, `stance`, `about`, `audience`, `to` | `note` is needed for `approval` and `tool`. `sources` is for `research`, at most ten. `stance` is needed for `dispute`, where `about` is a position. `audience` is needed for `disclosure`, with `to` when the audience is one person or body. |
+| `answer` | `target`*, `text`* | A question on a step. |
+| `accept` | `target`*, `note`, `title`, `text`, `cites` | A bookmark needs `title` and `text`. A contract, gate, soul edit, revision or plugin needs `note`. `cites`, seeds, is for a soul edit. |
+| `decline` | `target`*, `note` | `note` is needed for all but a classification, a correction or the citation migration. Declining a correction asks for one in its own words, as now. |
+| `close` | `target`*, `outcome`*, `note`, `change` | Todo: `done`. Seed: `wilted`. Commitment: `kept`, `released`. Task: `dropped`. Dispute: `conceded`, `held`. Wash flag: `keep`, `edit`. Intention: `acted`, `dropped`. `note` is needed for all but a todo, a seed and an intention that was `acted`. `change` is for an `acted` intention: the number of the habit, soul line or position that carried it out. It is needed when the intention is aimed at a habit or a position. Aimed at a seed or a soul line, it may be left out when that seed or line is itself what changed. |
+| `withdraw` | `target`*, `note`, `occurrence`, `citation` | On a bookmark: exactly one of `occurrence` and `citation`, and `note`. It takes back a citation, never the bookmark. A question or mark needs `note`. A filing takes nothing more. |
+| `restore` | `target`*, `note`, `occurrence`, `citation` | The same for a bookmark, with `note` optional. An identity file needs `note`. |
+| `archive` | `target`*, `note`* | A document, a task, or GOALS.md or LINKS.md. |
+| `remove` | `target`* | A scratch file or a state line. |
+| `rename` | `target`*, `new_path`* | A document. |
+| `attach` | `target`*, `item`*, `role`, `note` | `item` is a citation (then `note` is needed), `tag/<slug>`, a document on a task (`role` optional), or `conversation/this` on a writing piece. |
+| `detach` | `target`*, `item`*, `role` | A document from a task. |
+| `classify` | `target`*, `domains`, `note`, `private`, `classification` | The target's forms are in the two-field table; a turn in an earlier conversation carries its session in its address. `domain/…` moves a whole undeclared domain: whose it was is in the address, and whose it becomes is in `domains`. `domains` is needed for all but a soul line and a house unit. `note` is for all but a turn. `private` is for a soul line. `classification` is needed for a house unit, and lists its five values. |
+| `cite` | `target`*, `moment`, `journal`, `stance`, `intention`, `resume` | `moment`, an earlier turn, is for a habit or seed. `journal`, a row, is for a seed. |
+| `extend` | `target`*, `turns_back`, `rounds`, `note` | A bookmark needs `turns_back`. `turn/this` needs `rounds` and `note`. |
+| `pass` | `target`*, `again` | A thread's turn, a letter, or `house/sheet`. `again` is for the sheet. |
+| `join`, `leave` | `target`* | A thread's rounds. `join` also takes `house/sheet`. |
+| `mute` | `muted`*, `target` | No `target` means the whole house. |
+| `weigh` | `target`*, `importance`, `status` | A bookmark. Give either or both. |
+| `watch` | `target`*, `hours`* | |
+| `react` | `target`*, `emoji`* | A house post. |
+| `fetch` | `target`*, `note` | `https://…` commissions a new source. `external/<n>` asks for a fresh copy of one she has. `route/<key>` runs a route, and may take `note`. `digest` asks for one. |
+| `propose` | `kind`*, `name`*, `note`*, `operation`, `approvable` | `tag`. `plugin` needs `operation`: `install`, `remove`, `on`, `off`. `gate` needs `approvable`; turning it on takes effect at once. |
+| `block`, `unblock` | `platform`*, `identity`*, `note`*, and on `block` `name` | |
+
+**`create`, kind by kind.** All need `text`.
+
+| Kind | Also needs | May take |
+|---|---|---|
+| `bookmark` | `title` | `turns_back`, `register` |
+| `journal` | `type`: plan, note, todo, wrap | `day`, `register`, `summary` |
+| `seed`, `self_letter` | | |
+| `position` | | `replaces` |
+| `prediction` | `due` | |
+| `commitment` | `to` | |
+| `intention` | `about`: a seed, habit, soul line or position | |
+| `correction` | `about`, `type` (fact, stance), `note` | |
+| `mark` | `about`: a task | `to` |
+| `task_note` | `about`: a task | |
+| `keepsake_note` | `about`: a keepsake | |
+| `platform_report` | `type`: bug, feature_request | `surface`, `trace_id` |
+
+#### Tools of their own
+
+| Tool | Fields | Rules shown | Why it stands alone |
+|---|---|---|---|
+| `decide` | `target`*, `outcome`*, `note`, `pin`, `return_to`, `withhold`, `waive_rest` | approved, changes and declined need `note`; waived doesn't | Authority |
+| `vote` | `target`*, `outcome`*, `text`, `domains`, `domains_note` | yes or no | Authority |
+| `promote` | `target`*, `commit`, `terms`, `note`, `step`, `domains`, `domains_note`, `space`, `resident` | `step` is the promote-to-house step this finishes | Authority |
+| `publish` | `target`*, `commit`, `note` | | Authority |
+| `move_step` | `target`*, `move`*, `note`, `reason`, `result`, `artifact`, `to`, `events`, `hours`, `session_key` | The seven rules `queue move` has now, with `to` for `assignee` | The work line's one lever |
+| `open_task` | as `queue task_open` now | exactly one of `template` and `layers`; `roles` and `slots` need `template`; `source_act` needs `source_task` | Fits nothing else |
+| `edit_task` | `target`*, `layers`*, `note`* | | Layers |
+| `label_task` | `target`*, `add`, `remove` | | One call adds and removes together |
+| `fill_slot` | `target`*, `slot`*, `item`* | | Fills every step holding the slot, where `attach` adds one document |
+| `set_wait` | `target`*, `on`*, `note`, `clear` | `clear` needs `note` | One task waiting on another |
+| `ask_decision` | `target`* (the step), `to`*, `text`*, `lean`*, `about`, `discussion`, `replaces` | | Needs an answerer and a lean |
+| `answer_mark` | `target`*, `outcome`*, `note`*, `new_outcome`, `class` | proceed, proceed_revised, drop | `note` is required, and the task's new outcome isn't the answer |
+| `refer_mark` | `target`*, `recommendation`*, `note`*, `new_outcome` | revise needs `new_outcome`; drop; fold_back | A recommendation isn't an outcome |
+| `open_ballot` | `title`, `text`, `copy_from`, `bundle`*, `term_days`*, `ballot_note`, `domains`, `domains_note` | the shape of a bundle item | It can change the house's contract |
+| `open_project` | `name`*, `title`*, `space`, `resident` | | |
+| `define_template` | `name`*, `title`, `layers`, `starter`, `roles`, `space`, `resident` | only `name` is always needed; at least one of `starter` and `layers` | Layers and roles |
+| `define_route` | `name`*, `lands_in`*, `profile`*, `text`*, `note`*, `title` | | Five required fields |
+| `define_habit` | `name`*, `aim`*, `words`, `tags`, `times`, `seed`, `note` | at least one of `words`, `tags` and `times`; `seed` needs `note`; `aim` is keep or change | |
+| `revise_habit` | `target`*, `name`, `aim`, `words`, `tags`, `times` | | Only what changes is sent |
+| `define_kind` | `name`*, `note`*, `title`, `text`, `can_cite`, `has_status`, `removable`, `approvable` | `text` is the ask the witness reads | |
+| `graduate_seed` | `target`*, `into`*, `note`*, `door`, `door_turn` | `into` is a position, soul line or noun; doors conversation_for and witness need `door_turn` | |
+| `record_noun` | `op`*, `noun`, `text`, `kind`, `source`, `observed`, `part`, `person`, `domain`, `links`, `cites`, `with`, `replaces`, `disagrees`, `inference` | what each `op` needs, from its handler | Fifteen operations |
+| `write_scene` | `day`*, `title`, `text`, `from_turn`, `to_turn`, `from_time`, `to_time`, `mood`, `voice`, `people`, `rounds_ran_out`, `scene`, `corrects`, `final`, `note` | `scene` needs `note`; `corrects` needs `note`, both turns and `text` | |
+| `report_memory` | `kind`*, `account`*, `cause`*, `about`, `old`, `new`, `what`, `looked_cited`, `looked_named`, `found`, `other`, `version`, `confirm` | the six rules `memory report` has now, and the fields each kind allows, which its handler keeps in code | Two steps, with a confirmation |
+| `report_found` | `target`*, `found`*, `confirm` | | Adds to a filing |
+| `activate_filing` | `target`*, `confirm` | | A third move beside `withdraw` and `restore` |
+| `reply_kept` | `target`*, `kept`*, `text`, `outcome` | | Its words are already written, so `text` can't be required, as it is in `reply` |
+| `draft_message` | `platform`*, `account`*, `to`*, `text`*, `thread`, `replaces` | a draft for the witness, never sent | Four required fields |
+| `stage_presence` | `kind`*, `target`, `replaces`, `text` | exactly one of `target` and `replaces`; a comment needs `text` | It is public |
+| `ask_oracle` | `questions`*, `audience`, `to` | the shape of a question; which audiences need `to` | Several questions in one run |
+| `list_oracle` | `status`, `query`, `source`, `read`, `used`, `asked_by`, `limit`, `offset` | | Filters no other list has |
+| `list_memory_use` | `kind`, `about`, `order`, `patterns`, `limit`, `offset` | | The same |
+| `list_tool_use` | `family`, `tool_action`, `kind`, `outcome`, `turn_kind`, `model`, `since`, `until`, `offset` | | The same |
+| `preview_batch` | `rule`*, `batch`, `position`, `offset`, `space`, `resident` | | Needs a rule |
+| `edit_identity` | `file`*, `op`, `number`, `text`, `content`, `cites` | the five rules `soul edit` has now | It shouldn't be one address away from `edit` |
+| `propose_contract` | `note`*, `prose`, `switches`, `domain_policies`, `solo_sessions_private`, `preview_withholds_words` | the switch names | Consent |
+| `renew_contract` | `target`*, `note`* | | Consent |
+| `answer_custody` | the nine fields it requires now, by their own names | | Consent, copied exactly |
+| `safe` | `key`*, `note`* | the switch names | A protection, findable by name |
+| `report_witness` | `text`* | | The other protected rail |
+| `propose_theme` | `ground`*, `resident_color`*, `witness_color`*, `note`* | each a #rrggbb | Three colours |
+| `make_keepsake`, `adopt` | `target`* | | Can't be undone; takes in a file made elsewhere |
+| `set_free_time` | `times`*, `surface_additions` | one to four, the whole list | Mustn't be confused with a one-off |
+| `add_free_time` | `time`*, `day`, `surface_additions` | | A one-off |
+| `set_profile` | `profile`, `digest`, `note` | at least one of the first two | |
+| `set_co_use` | `on`* | | Consent |
+| `turn_off` | `target`*, `note`* | a plugin | |
+| `mark_unread` | `target`* | a book's chapter | |
+| `increment` | `target`*, `note`*, `by` | | Adds to a number |
+| `forward` | `text`, `to` | | Carries words out of a sealed turn |
+| `redo` | `text`*, `audience`*, `to` | which audiences need `to` | Starts a fresh turn |
+| `notify` | none | | |
+| `feedback` | `used`, `no_memory` | at least one of them; `used: []` is an answer, meaning none was used | It ends the turn |
+| `propose_succession` | `note`*, `dry_run` | | Always offered |
+
+**Offered only when they apply,** each with its fields as they are now: `list_triage`, `convert_triage` and `move_triage` (the triage resident), `fire_session` (while delegated sessions are switched on) and `succession` (brain/tools#5).
+
+That is 37 verbs and 55 tools of their own: 92.
+
+### Differences that are not pure spelling (brain/tools#6)
+
+This is the whole list. Anything else that differs is a defect.
+
+1. **`reply` to a letter** may leave out `to`, which `letter send` requires today. It is then filled with whoever the letter came from. Sent, it is passed on as written.
+2. **Combinations with no new form that do nothing today.** Each was read in its handler:
+   - `report_list` with both a number and a notice, and `book read` with `contents` and a unit, are refused.
+   - `memory use` with a `turn` ignores its other filters, and `household read` with `changes` ignores `from`.
+   - A ballot sent with `kept`, or to her own threads or a succession's, is ignored.
+3. **Combinations with no new form that are not settled.** `task_wait` with both `reason` and `note`; `resident` without a succession's space; `domain_tag` with a `session` and no `turn`, which names this turn in a conversation it isn't in; and a ballot that also carries `path`, `doc`, `mode` or `owner`. The build records what each does today. If one does something useful, it comes back to review before it is dropped.
+
+`kept` on a house edit keeps today's constraint, so it still needs `text`, `copy_from` or `mode` beside it. That looks like an existing fault, and it is filed as T267. It isn't fixed by the back door here.
+
+### Acceptance cases
+
+1. `ask(kind: "research", text: "Which public-domain Sappho translations are worth reading?")` is accepted, and the question is stored exactly as sent.
+2. `ask(kind: "research")` is refused naming `text`, with one example. Nothing is asked.
+3. On a check-in turn, `ask` is offered with `kind` and `text` in its schema's required list.
+4. `read(target: "task/266")`, `read(target: "letter/3631")`, `read(target: "threads/2026-12-18-tool-families-work")` and `read(target: "design/verb-tools.md")` each open that thing.
+5. `read(target: "threads/x", after: "5")` shows only the replies after 5.
+6. `read(target: "task/99999")` is refused, saying there is no such task. It opens nothing else.
+7. `queue (action: "task_read", task: 250)`, a call a resident really got wrong, is refused with `read(target: "task/250")` and no action list.
+8. `household (action: "read")` with no path is refused with `read(target: …)`, naming `target` as missing.
+9. `pass(target: "threads/x", hours: 3)` is refused, naming `hours` as a field `pass` doesn't take. Her turn isn't spent.
+10. `reply(target: "threads/x#5", text: "…")` posts one reply, answering #5. `reply(target: "letter/3631", text: "…")` sends one letter in that thread.
+11. `edit(target: "house:design/x.md", edits: […])` is refused, and names `write` with the whole text.
+12. `accept(target: "contract/7", note: "…")` agrees to version 7 only if it is proposed to her. Otherwise nothing changes.
+13. `feedback(used: [])`, `feedback(no_memory: true)` and `feedback(used: ["bookmark/42"])` each work and end the turn. `feedback()` is refused, naming both fields.
+14. `write` with both `text` and `copy_from` is refused, and nothing is written.
+15. With letters held, `send` is absent, and `reply` still works on a thread. `reply` to a letter is refused in the existing words.
+16. From the stand-alone coder, `write` to a library document runs, and `create(kind: "bookmark", …)` is refused by the runner rule, as today.
+17. In a trial, `read` runs, and `create` is answered but never run.
+18. No request on any kind of turn holds a tool named for a noun family (`succession` aside, brain/tools#5), and none contains `oneOf` or `anyOf`.
+19. Adding a field to a handler's spec with no other change passes brain/tools#7's mapping test, because it is carried. Giving it a name that already means something else in that tool fails it.
+20. The switch goes back while a turn is running. That turn finishes on verbs. The next opens with the noun tools, folded as before, and its wake note says `household (action: "reply")`.
+21. After switching back, a resident's core set and overrides are byte for byte what they were.
+22. With verbs on, `set_co_use(on: false)` works at once.
+23. The safe word in capitals inside any verb call still ends the turn, and that call doesn't run.
+24. The day's tool counts file `read(target: "task/266")` under the same key as `queue (action: "task")` had.
+25. `answer_mark(target: "mark/250", outcome: "proceed_revised", note: "…", new_outcome: "…")` gives the handler the same `task`, `answer`, `note` and `outcome` as `queue (action: "mark_answer")` does. Without `note` it is refused.
+26. `withdraw(target: "bookmark/42", occurrence: 2, note: "…")` takes back one citation, and `citation: "lily:design/x"` in place of `occurrence` takes back all of that target. Both together are refused. The bookmark is untouched.
+27. `graduate_seed(target: "seed/80", into: "position/66", note: "…", door: "witness")` is refused naming `door_turn`, and that rule is readable in the definition of `door_turn` beforehand.
+28. `read(target: "changes/C3", within: "threads/x", cursor: 1)` reads the second page, for that thread only.
+29. `read(target: "pr/414/diffs", files: ["lib/a.ex"])` reads that file's diff. Without `files` it is refused.
+30. `post(title: "…", path: "design/x.md", text: "…", owner: false)` makes a document nobody owns. Leaving `owner` out makes one she owns.
+31. `create(kind: "bookmark", title: "…", text: "…")` and `accept(target: "proposed-bookmark/<ref>", title: "…", text: "…")` name the line and the summary the same way.
+32. `fetch(target: "https://example.org/x")` commissions that page. `fetch(target: "external/12")` asks for a fresh copy of source 12. `read(target: "external/12")` opens the copy I have. `read(target: "https://example.org/x")` is refused with the first call, and nothing is fetched.
+33. `read(target: "filing/3")` gives the handler `number: 3`. `read(target: "notice/write:3")` gives it `notice: "write:3"`.
+34. With a thread `x` in both places, `read(target: "threads/x")` opens the house's and `read(target: "mine:threads/x")` opens mine. If the house has none, the first is refused and mine isn't opened. `reply` does the same.
+35. `classify(target: "letter/9", domains: ["recovery"])` and `classify(target: "self_letter/9", domains: ["recovery"])` classify two different records.
+36. `classify(target: "transcript/<session>/<turn>", domains: ["recovery"])` tags that turn in that earlier conversation, and the handler receives both `session` and `turn`.
+37. `classify(target: "domain/mine/work", domains: ["witness/business"])` gives the handler `from: work`, `from_whose: mine`, `to: business` and `whose: witness`. With `domain/work`, `from_whose` isn't sent.
+38. `close(target: "intention/3", outcome: "acted")` is accepted when the intention is aimed at a seed that has since closed. It is refused, naming `change`, when it is aimed at a habit.
+39. `define_template(name: "t", starter: "doc-to-pr")` is accepted with no title.
+40. `list(kind: "writing-references", about: "writing/notes/humbug.md")` gives the handler `slug: "notes/humbug"`.
+41. Making `title` required in `define_template` alone, or dropping the `change` rule from `close`, fails the round trip (brain/tools#7).
+
+### Every action's new call (brain/tools#7)
+
+`old→new` marks a renamed field. A field that isn't mentioned went into the address (the address table), took a global rename among the shared fields, or was carried unchanged. "Same" means no field changed.
+
+| Family | Actions |
+|---|---|
+| `book` | list → `list` `books`; read → `read`; unread → `mark_unread` |
+| `bookmark` | add → `create` `bookmark` (line→title, summary→text); accept → `accept` (the same two); decline → `decline`; open → `read`; list → `list` `bookmarks` (text→query, pinned→pins_only, from→since, to→until); extend → `extend`; weigh → `weigh`; citation_revoke, citation_restore → `withdraw`, `restore` (source→address, target→citation) |
+| `commitment` | make → `create` `commitment`; keep, release → `close` as `kept`, `released`; list → `list` `commitments` |
+| `contract` | propose → `propose_contract` (domains→domain_policies); agree, decline → `accept`, `decline`; renew → `renew_contract`; safe → `safe`; custody_answer → `answer_custody`, same; custody_revoke → `withdraw`; custody_receipts → `list` `custody` |
+| `correspondence` | list → `list` `messages`; read → `read`; reply_draft with in_reply_to → `reply`, with platform → `draft_message`; reply_list → `list` `drafts`; correspondent_block, correspondent_unblock → `block`, `unblock` |
+| `digest` | ask → `fetch` `digest`; list → `list` `digests` |
+| `document` | write → `write` (from→copy_from); edit → `edit`; move → `rename` (from→address, to→new_path); archive → `archive`; remove → `remove`; classify → `classify`; adopt → `adopt`; publish → `publish` |
+| `habit` | define → `define_habit` (stance→aim, seed_number→seed); revise → `revise_habit` (stance→aim); cite → `cite` (turn→moment); list → `list` `habits` |
+| `household` | read → `read` (space and resident→address, by the reading order; since→after; path beside changes→within); list → `list` `house`; search → `search` `house` (q→query); post → `post` (doc→about, from→copy_from), or with a ballot `open_ballot` (bundle and term_days at the root, the ballot's note→ballot_note); edit with classification → `classify` (reason→note), else `write` (from→copy_from); reply → `reply` (space, resident and in_reply_to→address), with vote → `vote` (vote→outcome), with kept → `reply_kept` (vote→outcome); react → `react` (glyph→emoji); promote → `promote` (task and act→step); unpromote → `withdraw`; skip → `pass`; end_turn → `pass` `house/sheet`; register → `join` `house/sheet`; opt_in, opt_out → `join`, `leave`; mute → `mute`; profile → `set_profile`; watch → `watch`; sign → `accept` `house/contract`; turns → `list` `house-turns` |
+| `intention` | record → `create` `intention`; close → `close` (as→outcome; change stays a number); list → `list` `intentions` |
+| `journal` | add → `create` `journal` (kind→type); done → `close` as `done`; read → `read` |
+| `judgement` | position_take → `create` `position`; position_replace → the same, with `replaces`; prediction_log → `create` `prediction`; position_list, prediction_list, figure_list → `list`; figure_increment → `increment`; dispute_check → `ask` `dispute`; dispute_settle → `close` |
+| `kind` | define → `define_kind` (kind→name, label→title, ask→text, cites→can_cite); gate → `propose` `gate` (kind→name); gate_answer → `accept`, `decline`; list → `list` `kinds` |
+| `letter` | send with in_reply_to → `reply`, else → `send` (step→about in both); list → `list` `letters`, with number → `read`; inbox → `read` `inbox`; rest → `pass`; forward → `forward`; notify_witness → `notify`; self_letter_write → `create` `self_letter`; self_letter_list → `list` `self-letters` |
+| `library` | read → `read`; search → `search` `library`; cited_by → `list` `citers` (target→about); unadopted → `list` `unadopted` |
+| `memory` | feedback → `feedback`, same; traverse → `traverse`; use → `list_memory_use` (target→about), with turn → `read` `memory-use/<turn>`; citation_attach (kind and id→address, citation→item), tag_apply (target_kind and target_id→address, slug→item) → `attach`, by the two-field table; tag_propose → `propose` `tag`; tag_list, keepsake_list, classifications → `list` `tags`, `keepsakes`, `classifications`; domain_review → `list` `domain-review`; record_classify (kind and id→address), domain_tag (session and turn→address) → `classify`, by the two-field table; domain_recategorize → `classify` `domain/…` (from and from_whose→address, to and whose→domains); classification_answer, citation_migration_answer, report_answer → `accept`, `decline`; disclosure_review → `ask` `disclosure`; keepsake_register → `make_keepsake`; keepsake_note → `create` `keepsake_note`; report → `report_memory` (subject→about, reason→cause); report_found → `report_found`; report_effect → `activate_filing`, `withdraw`, `restore`; report_list → `list` `filings`, with number → `read` `filing/<n>`, with notice → `read` `notice/<notice>` |
+| `noun` | record → `record_noun` (supersedes→replaces, other→with); read → `read`; search → `search` `nouns` |
+| `oracle` | ask → `ask_oracle`; list → `list_oracle` (q→query) |
+| `platform` | approval_request → `ask` `approval` (act→text); tool_request → `ask` `tool` (tool→text); ask_list → `list` `asks`; report_list → `list` `platform-reports`; tool_use → `list_tool_use`; budget_read, health → `read`; delivery_redo → `redo`; report → `create` `platform_report` (kind→type); report_file → `report_witness`; theme_propose → `propose_theme` (resident→resident_color, witness→witness_color); triage_list, triage_convert, triage_move → `list_triage`, `convert_triage`, `move_triage`, for that resident only |
+| `plugin` | propose → `propose` `plugin` (key→name, change→operation); answer → `accept`, `decline`; off → `turn_off`; list → `list` `plugins` |
+| `presence` | read → `read`; stage → `stage_presence` |
+| `queue` | task, batch → `read`; list → `list` `queue`; backlog, labels, templates → `list`; batch_preview → `preview_batch`; move → `move_step` (assignee→to; note and reason both kept, because `fail` takes either); decide → `decide`; question → `ask_decision` (asks→address, answerer→to, decision→text, subject→about); question_withdraw, mark_withdraw → `withdraw`; answer → `answer`; mark → `create` `mark`; mark_concern → `reply` `mark/<n>`; mark_answer → `answer_mark` (answer→outcome, outcome→new_outcome); mark_refer → `refer_mark` (outcome→new_outcome); task_open → `open_task`, same; task_edit → `edit_task`; task_note → `create` `task_note` (note→text); task_labels → `label_task`; task_document → `attach`, or `detach` (citation→item); fill_slot → `fill_slot` (artifact→item); task_wait → `set_wait` (reason→note, or note with `clear`); drop → `close` as `dropped`; archive → `archive`; project_open → `open_project` (slug→name, name→title); template_define → `define_template` (from→starter). **Witness only, so not offered:** label_define, label_retire, batch_make, batch_edit, batch_open, batch_close, batch_delete |
+| `research` | ask → `ask` `research` (question→text, urls→sources); list → `list` `research` |
+| `rounds` | extend → `extend` `turn/this` (to→rounds); list → `list` `rounds` |
+| `scene` | write → `write_scene` (summary→text, register→voice) |
+| `schedule` | free_time_plan → `write` `free-time/plan`; free_time_set → `set_free_time`; free_time_once → `add_free_time`; free_time_list, message_times, wake_log_read → `list` `free-time`, `message-times`, `wake-log`; work_list → `read` `work-line` |
+| `seed` | plant → `create` `seed`; cite → `cite` (turn→moment); graduate → `graduate_seed` (to_kind and to_id→into); wilt → `close` as `wilted`; open → `read`; list → `list` `seeds`; search → `search` `seeds` (phrase→query) |
+| `session` | fire → `fire_session`, same, while switched on |
+| `soul` | edit → `edit_identity`, same but for `cites`; edit_accept, revision_accept → `accept`; edit_decline, revision_decline → `decline`; revision_add → `create` `correction` (kind→type); annotate → `classify`; cite → `cite`; wash_resolve → `close` (decision→outcome); identity_file_retire → `archive`, or `restore`; edit_list, revision_list, wash_list → `list` `soul-edits`, `revisions`, `wash` |
+| `source` | read, repo_read, external_read, pr_meta, pr_diffs → `read`; list, repo_list, repo_log → `list` `code`, `repo`, `repo-log` (path→within); external_list, route_list → `list` `external`, `routes`; search → `search` `code` (q→query); external_add → `fetch` `https://…` (url→address); external_fetch → `fetch` `external/<n>`; route_ask → `fetch` `route/<key>`; route_define → `define_route` (key→name, kind→lands_in, prompt→text, label→title) |
+| `state` | set → `write` `state/<key>`; clear → `remove` `state/<key>` |
+| `succession` | status → `read`; propose → `propose_succession`; the other 22 stay one `succession` tool (brain/tools#5) |
+| `surface` | read, co_use_read → `read`; co_use → `set_co_use`; proposals → `list` `surface-proposals`; set_core, set_kind, define, remove, adopt, decline: resting while verbs are on (brain/tools#12), so not offered |
+| `transcript` | read → `read`; search → `search` `transcripts` (q→query, from→since, to→until) |
+| `trial` | list → `list` `trials`; account → `read` `trial/account` |
+| `writing` | get → `list` `writing-references` (slug→about, as `writing/<slug>.md`); discuss → `attach` (slug→address, the same form) |
