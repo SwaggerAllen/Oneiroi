@@ -34,7 +34,7 @@ defmodule Oneiroi.Kumbukumbu.Edges do
       Oneiroi.Kumbukumbu.Store
     ]
 
-  use Oneiroi.Subsystem, system: :kumbukumbu, slug: :edges
+  use Oneiroi.Subsystem, system: :kumbukumbu, slug: :edges, dynamic: [:children]
 
   alias Oneiroi.Kumbukumbu.Edges.BookmarkCitations
   alias Oneiroi.Kumbukumbu.Edges.Learning
