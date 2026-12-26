@@ -34,7 +34,9 @@ defmodule Oneiroi.Brain.TurnStartReadsTest do
   # or two, not for a read per bookmark. With no bookmark read whole
   # (kumbukumbu/retrieval#7) the pins, the madeleine's nearest and the
   # shown bookmarks' citations each read their own few, in place of the
-  # three whole reads.
+  # three whole reads. With the house's units and her noun entries read
+  # by what the evidence names (seshat/household#5, seshat/library#2),
+  # their rows in place of the repository's whole reads.
   @budget 510
 
   setup do

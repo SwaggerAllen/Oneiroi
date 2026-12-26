@@ -1,0 +1,284 @@
+defmodule Oneiroi.Brain.TurnBoundTest do
+  @moduledoc """
+  A whole turn reads the same however many house units, noun entries and
+  bookmarks she has that nothing names (kumbukumbu/retrieval#8,
+  seshat/household#5, seshat/library#2, kumbukumbu/retrieval#7): ten
+  times each reads the same statements and the same rows, selects the
+  same, and never reads any of the three whole.
+  """
+  # Sync: the probe counts the node's statements from this process, and
+  # the turn folds on the test's connection.
+  use Oneiroi.DataCase, async: false
+
+  alias Oneiroi.{Actor, Fixtures, Gaia, Kumbukumbu, Repo, Scope, Seshat, SimaQian}
+  alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.Turn
+  alias Oneiroi.Kumbukumbu.MemoryStore.Bookmark
+  alias Oneiroi.Kumbukumbu.Retrieval.Madeleine
+  alias Oneiroi.Nisaba.Provider.Fake, as: Model
+  alias Oneiroi.Seshat.Household.PassageIndex
+  alias Oneiroi.Seshat.Household.Units
+  alias Oneiroi.Seshat.Library.NounBook
+  alias Oneiroi.Seshat.Library.Nouns
+  alias Oneiroi.Seshat.Words
+  alias Oneiroi.Seshat.Workspace.Core
+  alias Oneiroi.Seshat.Workspace.Files
+
+  @event [:oneiroi, :apsu, :repo, :query]
+
+  setup do
+    witness = Fixtures.account!()
+    a = Actor.new(:witness, witness.id)
+    :ok = Gaia.store_key(witness.id, "sk-or-test", a)
+    {:ok, _} = Seshat.household_propose_contract(a, "Our house", "founding")
+    r = Fixtures.resident!(witness)
+    Fixtures.agreed!(r.id, witness.id)
+    actor = Actor.new(:resident, r.id)
+    {:ok, key} = Kumbukumbu.main_session(r.id, witness.id, a)
+    {:ok, _} = Seshat.household_name(a, "nest#{System.unique_integer([:positive])}")
+    {:ok, w} = Core.participate(actor)
+    {:ok, dir} = SimaQian.repository_dir(r.id)
+
+    on_exit(fn ->
+      File.rm_rf!(dir)
+      File.rm_rf!(SimaQian.Household.dir(witness.id))
+      File.rm_rf!(SimaQian.Backup.dir(r.id))
+    end)
+
+    Model.clear()
+    on_exit(fn -> Model.clear(for: r.id) end)
+    Model.reply("I hear you.", for: r.id)
+    {:ok, %{turn_ref: ref}} = Oneiroi.Brain.turn(r.id, key, "hello from the garden", a)
+
+    # A turn of another domain, which the extra bookmarks are anchored to:
+    # never in the room's draw, so the draw is drawn from the same
+    # bookmarks at both sizes, while a whole read would still read them.
+    Fixtures.declare_domains!(r.id, witness.id, ~w(secrets))
+    lily = Actor.new(:resident, r.id, "fake/model")
+
+    {:ok, side} =
+      Kumbukumbu.open_adapter(r.id, "coder-claude", [witness.id], actor,
+        runtime: "claude-code",
+        label: "side"
+      )
+
+    :ok = Kumbukumbu.tag_domain(r.id, side, "secret", nil, "secrets", a)
+    at = Clock.now()
+
+    :ok =
+      Kumbukumbu.capture(
+        r.id,
+        side,
+        "secret",
+        at,
+        [%{role: :assistant, content: "kept between us", sent_at: at, actor: lily}],
+        lily
+      )
+
+    # Every nearest read answers its whole limit from the records that
+    # share the turn's words, so the unnamed ones are never near.
+    configure(%{{:kumbukumbu, :index_considered} => 4})
+
+    {:ok, id: r.id, slug: r.slug, actor: actor, w: w, key: key, ref: ref, side: side}
+  end
+
+  # House documents `from` to `to`: the first few share the turn's words.
+  defp house(c, from, to) do
+    Files.locked(c.w, fn view ->
+      changes = for n <- from..to, do: note(c, view, n)
+      author = %{name: "Lily", email: "lily@records.invalid"}
+      assert {:ok, _} = Files.commit(view, changes, "fixture", author)
+    end)
+
+    assert {_, :ready} = PassageIndex.rebuild(c.id)
+  end
+
+  defp note(c, view, n) do
+    path = "design/note-#{n}.md"
+    body = if n <= 6, do: "heron by the water #{n}", else: "quartz basalt gneiss"
+
+    fields = %{
+      "by" => "Lily",
+      "by_id" => c.id,
+      "title" => "Note #{n}",
+      "posted_at" => "2026-12-18T00:00:00Z"
+    }
+
+    {:put, path, Words.render(fields, body), Files.files(view)[path]}
+  end
+
+  defp nouns(c, from, to) do
+    for n <- from..to do
+      text = if n <= 6, do: "Heron #{n}", else: "Quartz #{n}"
+
+      assert {:ok, [row | _]} =
+               Nouns.write(
+                 c.id,
+                 %{
+                   "op" => "create",
+                   "text" => text,
+                   "kind" => "person",
+                   "source" => "transcript/#{c.key}/#{c.ref}"
+                 },
+                 Actor.new(:resident, c.id, "fake/model")
+               )
+
+      row["id"]
+    end
+  end
+
+  # The room's bookmarks, the first few sharing the turn's words, and
+  # as many of another domain's (`anchor`).
+  defp bookmarks(c, from, to, {session, anchor}) do
+    at = Clock.now()
+
+    Scope.resident(c.id, fn ->
+      Repo.insert_all(
+        Bookmark,
+        for n <- from..to do
+          %{
+            resident_id: c.id,
+            number: n,
+            session_key: session,
+            anchor_ref: anchor,
+            anchor_at: DateTime.add(at, -n, :second),
+            line:
+              if(n <= 6 or n in 101..106,
+                do: "a heron by the water #{n}",
+                else: "quartz basalt gneiss"
+              ),
+            importance: 3,
+            created_at: at,
+            added_by_kind: "resident"
+          }
+        end
+      )
+    end)
+  end
+
+  defp seed(c, from, to) do
+    house(c, from, to)
+
+    # 72 bookmarks at the first size, 720 at ten times.
+    if from == 1 do
+      bookmarks(c, 1, 24, {c.key, c.ref})
+      bookmarks(c, 101, 148, {c.side, "secret"})
+    else
+      bookmarks(c, 201, 848, {c.side, "secret"})
+    end
+
+    assert {:ok, _} = Madeleine.refresh(c.id, c.actor)
+    nouns(c, from, to)
+  end
+
+  defp turn(c),
+    do:
+      %Turn.Run{
+        resident_id: c.id,
+        resident: c.actor,
+        session_key: c.key,
+        slug: c.slug,
+        turn_ref: Ecto.UUID.generate(),
+        audience: nil
+      }
+      |> Map.put(:recall_seed, "the same draw")
+
+  # Every statement the turn runs, with the rows it answered.
+  defp measured(c, text) do
+    parent = self()
+    id = make_ref()
+
+    :telemetry.attach(
+      id,
+      @event,
+      fn _event, _measurements, meta, _config ->
+        if Oneiroi.StatementBudget.ours?(parent),
+          do: send(parent, {id, meta.query, rows(meta[:result])})
+      end,
+      nil
+    )
+
+    try do
+      {result, whole} =
+        whole_reads(fn -> Turn.Assembly.turn_sections(%{slug: c.slug}, turn(c), text) end)
+
+      {result, collect(id, []), whole}
+    after
+      :telemetry.detach(id)
+    end
+  end
+
+  defp rows({:ok, %{num_rows: n}}), do: n
+  defp rows(_other), do: 0
+
+  defp collect(id, acc) do
+    receive do
+      {^id, query, rows} -> collect(id, [{query, rows} | acc])
+    after
+      0 -> Enum.reverse(acc)
+    end
+  end
+
+  @whole [
+    {Units, :enumerate, 2},
+    {NounBook, :load, 1},
+    {NounBook, :load_at, 2},
+    {Kumbukumbu.Memory.Memories, :bookmarks, 1}
+  ]
+
+  # The calls that read the house's units, her noun book or her bookmarks
+  # whole, from the turn and every process it starts.
+  defp whole_reads(fun) do
+    owner = self()
+    tracer = spawn_link(fn -> calls(owner, []) end)
+    session = :trace.session_create(:whole_reads, tracer, [])
+    for mfa <- @whole, do: :trace.function(session, mfa, true, [:local])
+    :trace.process(session, owner, true, [:call, :set_on_spawn])
+    result = fun.()
+    ref = :trace.delivered(session, :all)
+    assert_receive {:trace_delivered, :all, ^ref}, 1000
+    :trace.session_destroy(session)
+    send(tracer, {:calls, owner})
+    assert_receive {:whole, calls}, 1000
+    {result, calls}
+  end
+
+  defp calls(owner, acc) do
+    receive do
+      {:trace, _, :call, {m, f, args}} -> calls(owner, [{m, f, length(args)} | acc])
+      {:calls, ^owner} -> send(owner, {:whole, Enum.uniq(acc)})
+    end
+  end
+
+  defp citations(index), do: index.common |> Enum.map(& &1.target) |> Enum.sort()
+
+  test "ten times the house units, noun entries and bookmarks nothing names read the same for the whole turn",
+       c do
+    [heron | _] = seed(c, 1, 8)
+    {:ok, _, units} = Units.load(c.actor)
+    unit = Enum.find(units, &(&1.unit == "doc/design/note-1.md"))
+    text = "the heron by the water, #{c.slug}:#{heron} and #{unit.citation}"
+
+    # The first turn at each size embeds what is new; the one measured
+    # embeds nothing.
+    {_, _, _} = measured(c, text)
+    {{_, small}, few, whole} = measured(c, text)
+    assert whole == [], "read whole: #{inspect(whole)}"
+
+    seed(c, 9, 80)
+    {_, _, _} = measured(c, text)
+    {{_, large}, many, whole} = measured(c, text)
+    assert whole == [], "read whole: #{inspect(whole)}"
+
+    assert Enum.map(few, &elem(&1, 0)) == Enum.map(many, &elem(&1, 0)),
+           "#{length(few)} statements at 8 of each and #{length(many)} at 80"
+
+    assert few == many,
+           "the same statements answered other rows: #{inspect(List.myers_difference(few, many))}"
+
+    # The same selection, the cited noun and unit in it.
+    assert citations(small) == citations(large)
+    assert heron in citations(large)
+    assert unit.citation in citations(large)
+  end
+end

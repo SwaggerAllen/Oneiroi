@@ -1,6 +1,8 @@
 defmodule Oneiroi.Seshat.NounsTest do
   use Oneiroi.DataCase, async: true
-  alias Oneiroi.{Actor, Fixtures, Kumbukumbu, Seshat, SimaQian}
+  use Oban.Testing, repo: Oneiroi.Repo
+  import Ecto.Query, only: [from: 2]
+  alias Oneiroi.{Actor, Fixtures, Kumbukumbu, Repo, Scope, Seshat, SimaQian}
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Bookmarks.LabelPropagation
   alias Oneiroi.Brain.Plugins.Index
@@ -9,8 +11,11 @@ defmodule Oneiroi.Seshat.NounsTest do
   alias Oneiroi.Brain.Toolkit.Uses
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Seshat.Library.NounBook
+  alias Oneiroi.Seshat.Library.NounHistoryImportWorker
   alias Oneiroi.Seshat.Library.Nouns
   alias Oneiroi.Seshat.Library.NounView
+  alias Oneiroi.Seshat.Store.NounEvent
+  alias Oneiroi.Seshat.Store.NounHead
 
   setup do
     a = Fixtures.account!()
@@ -267,6 +272,55 @@ defmodule Oneiroi.Seshat.NounsTest do
     assert body =~ "active"
     assert body =~ "bridge"
     assert NounBook.load(c.id) == NounBook.load(c.id)
+  end
+
+  test "the history's rows are her history, and the entries a noun names project it as the whole book does",
+       c do
+    n = make(c)
+    observe(c, n, "From Tuesday")
+    m = make(c, "M.")
+    merge(c, n, m)
+    t = make(c, "Tuesday group", "group")
+    observe(c, t, "Marta leads it")
+    q = make(c, "Bridge", "place")
+    write(c, "retire", %{"noun" => q})
+    observe(c, make(c, "Café", "place"), "Secret corner", %{"source" => c.secret})
+
+    {:ok, text, _sha} = SimaQian.repo_read({:resident, c.id}, "nouns/history.json")
+    history = Jason.decode!(text)
+
+    rows = fn ->
+      Scope.resident(c.id, fn ->
+        Repo.all(
+          from(e in NounEvent, where: e.resident_id == ^c.id, order_by: e.position, select: e.row)
+        )
+      end)
+    end
+
+    assert rows.() == history
+
+    # Each noun's doc read from the entries it names, with what links to
+    # them, is the whole book's (seshat/library#2).
+    whole = docs(c)
+
+    for id <- [n, m, t, q] do
+      {named, _} = NounBook.read_named(c.id, :resident, [], [id], true)
+      assert NounView.find(named, id) == NounView.find(whole, id)
+    end
+
+    # The import rewrites the rows from the repository: the one-time
+    # import of a book before them, and the mend of rows not its blob.
+    Scope.resident(c.id, fn ->
+      Repo.delete_all(from(e in NounEvent, where: e.resident_id == ^c.id))
+      Repo.delete_all(from(h in NounHead, where: h.resident_id == ^c.id))
+    end)
+
+    assert rows.() == []
+    assert :ok = NounBook.import_history(c.id)
+    assert eventually(rows, &(&1 == history)) == history
+
+    _ = NounBook.reach(c.id, nil, [], {:ok, %{"nouns/history.json" => "0000000"}})
+    assert_enqueued(worker: NounHistoryImportWorker, args: %{"resident_id" => c.id})
   end
 
   test "16 Andrew reads the group and she records his correction", c do
