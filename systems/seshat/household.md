@@ -176,6 +176,10 @@ The shelf and the `thread` kind; ballots, closed at their term by a job on the `
   - *Privacy is any task's.* The fire's fields, the notes, the block and fail reasons and the record are house writes, meeting the house's policy as any task's, note's or move's do (brain#126). No check runs on them that does not run on every task.
   - *Never edited to match.* A `finish`'s result may cite a summary the session wrote, prose beside the record and never in its place. Where the summary claims what the record cannot back, both stand, and the record is not edited.
   - *Replay.* Each entry is keyed by the event it renders, and each event by its call's own identity (brain#225), so replaying the task's and the work stream's events, or a retried call, adds no entry twice, and two deliberate calls are two entries.
+- **#5 A member's read of a house document at a commit answers at that commit, and names it.** (Proposed by task #197's decision transfer, not built.) Extends seshat#112 and seshat#164 to the members' own read, which the client uses.
+  - *At a commit.* The members' read of a household document takes a commit as the tool's read does (seshat#112): it answers the document's words at that commit, from the rows when the commit is known and from Gitea otherwise (seshat#164), and names the commit it answered and the commit that last changed the path. With no commit it answers at the head, as today.
+  - *Never the head instead.* A commit the house does not hold, or one at which the path did not exist, is refused by name, never answered at the head. Who may read is unchanged.
+  - *Acceptance.* A read at the commit a review pins returns that commit's words and names it, after a later commit changed the file; an unknown commit is refused by name.
 
 ## Depends on
 

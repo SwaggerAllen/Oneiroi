@@ -252,3 +252,6 @@ The meaning half reached only classified units, so a house with a mostly unclass
 
 ## #4
 The worker no longer asks a policy before embedding, because the embedding provider is no audience (kumbukumbu/domains#5); every current unit is embedded. A delivery reads labels and policy at delivery, so a relabel needs no revalidation of reads.
+
+## #5
+A review approves the revision it names, so the screen it is made on has to show that revision; the members' read answered only the head, so a pinned review was shown words other than the ones it would record. Refusing a commit it cannot read, rather than falling back, keeps a screen from describing a revision it never displayed.

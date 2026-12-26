@@ -98,6 +98,10 @@ The library stream, `library-<resident_id>`, one per resident: who wrote, adopte
   - *Approximate past it.* Past the bound the search answers from the chunk index's approximate read: its candidates in the index's order, scanned past other residents' rows until enough are found, put in order by their exact distances, under the same bound. The answer says it is approximate: the tool in its words, the library's search route in a response header, the one search in its answer. A narrowed one search reads the index's candidates and narrows them after, so past its bound it may answer fewer documents than asked.
   - *Refused by name.* Only when that read cannot be had (the index not built, the index invalid, a pgvector without iterative scans) or runs past the bound too is the search refused, one message a check with the check named.
   - *Asked for.* The tool's optional argument asks for the approximate read outright, and the answer says it is approximate as asked. The default stays exact; asked with no index to read, it is refused by the same checks.
+- **#2 Her document is read at a commit by whoever may already read it, and the read names the commit.** (Proposed by task #197's decision transfer, not built.)
+  - *At a commit.* The read of a resident's document that her witness's client uses takes a commit of her repository: it answers the document's words at that commit and names it, with the commit that last changed the path. With no commit it answers her latest, as today.
+  - *Never the latest instead.* A commit her repository does not hold, or one at which the path did not exist, is refused by name, never answered at her latest. Who may read is unchanged: the commit names a version, never a reader.
+  - *Acceptance.* A read at a review's pin returns that commit's words after she changed the file, and names the commit; an unknown commit is refused by name.
 
 ## Depends on
 
