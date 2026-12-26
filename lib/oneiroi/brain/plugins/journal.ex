@@ -31,7 +31,7 @@ defmodule Oneiroi.Brain.Plugins.Journal do
         {text, rows, Pieces.rows(turn.resident_id, rows)}
       end)
 
-    # Each row its own piece, by its own labels (kumbukumbu#111; Lily's
+    # Each row its own piece, by its own labels (kumbukumbu/audience#12; Lily's
     # letter #1532 for why a row keeps them at all).
     "journal"
     |> section(

@@ -14,7 +14,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
     is the common room);
   - the character, where and domain lanes: the conversation's current
     domain;
-  - the sections of pieces (kumbukumbu#111: today's journal, the
+  - the sections of pieces (kumbukumbu/audience#12: today's journal, the
     timeline, the pins, the index, the madeleine), each piece by its own
     record's labels, noted as the turn assembles;
   - what the turn read deliberately (`TurnReads`).
@@ -42,8 +42,8 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
   def inputs(resident_id, session_key, turn_ref, window \\ @window) do
     seen =
       case TurnReads.assembled_of(resident_id, turn_ref) do
-        # Assembled for an audience (kumbukumbu#81): what was put in,
-        # and nothing that was withheld from it.
+        # Composed for a named audience on purpose (kumbukumbu/audience#10):
+        # what was put in, and nothing that was withheld from it.
         inputs when is_list(inputs) -> inputs
         nil -> window_inputs(resident_id, session_key, window)
       end
@@ -56,7 +56,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
       identity(resident_id) ++
         messages(resident_id, session_key, window) ++ lanes(resident_id, session_key)
 
-  @doc "The window's messages, labelled by their domains, one input per stored row (kumbukumbu#81)."
+  @doc "The window's messages, labelled by their domains, one input per stored row (kumbukumbu/audience#10)."
   def message_inputs(resident_id, session_key, window \\ @window),
     do: messages(resident_id, session_key, window)
 
@@ -112,7 +112,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
   end
 
   @doc """
-  A section's pieces as inputs (kumbukumbu#111): each piece (`%{ref,
+  A section's pieces as inputs (kumbukumbu/audience#12): each piece (`%{ref,
   labels, text}`, its words an exact span of the section) one input per
   label, its own words with it, so what a delivery is held by, and what a
   judge is shown, is that piece and never the section around it.
@@ -280,7 +280,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
     [input | read_inputs("current/" <> input.id, input.ref, meta[:labels], input[:text])]
   end
 
-  @doc "A turn's messages' labels as kept labels (kumbukumbu#89), [] when the turn is not held."
+  @doc "A turn's messages' labels as kept labels (kumbukumbu/audience#11), [] when the turn is not held."
   def turn_label_set(resident_id, turn_ref) when is_binary(turn_ref) do
     case Scope.resident(resident_id, fn -> Store.turn_messages(turn_ref) end) do
       [] ->
@@ -294,7 +294,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
   end
 
   @doc """
-  Kept labels as a kept ledger, one entry each (kumbukumbu#89): what
+  Kept labels as a kept ledger, one entry each (kumbukumbu/audience#11): what
   `withheld_domains/3` decides a fragment's labels with.
   """
   def labels_ledger(labels) do
@@ -309,7 +309,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
         }
   end
 
-  @doc "The domains of a kept ledger in conflict with `audience` (kumbukumbu#87); [] when it all may reach it."
+  @doc "The domains of a kept ledger in conflict with `audience` (kumbukumbu/audience#10); [] when it all may reach it."
   def withheld_domains(resident_id, ledger, audience) do
     decision =
       Decision.decide_for(resident_id, refresh(resident_id, decode(ledger)), audience, :hard)
@@ -317,7 +317,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
     conflicts(decision.withheld)
   end
 
-  @doc "The timeline lane's labels (kumbukumbu#81): every domain its anchors hold, or the common room."
+  @doc "The timeline lane's labels (kumbukumbu/audience#10): every domain its anchors hold, or the common room."
   def timeline_labels(resident_id) do
     resident_id
     |> timeline()
@@ -373,14 +373,15 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
   # (her prompt, her own files, her state, her plans) are the
   # common room.
   # Pins, the index, the madeleine, the journal and the timeline carry
-  # their pieces' own labels (kumbukumbu#111): each line its bookmark's or
+  # their pieces' own labels (kumbukumbu/audience#12): each line its bookmark's or
   # its row's, never the room's.
   @lane_sections ~w(character where domain)
   @unclassified_sections ~w(summary self-conversation)
 
   @doc """
-  Assembles a turn for an audience past the dyad (kumbukumbu#81, the soft
-  path): each of the turn's sections (by name) and each of its window's
+  Assembles a composition made for a named audience on purpose
+  (kumbukumbu/audience#10, the soft path: the oracle asked with an
+  audience, a redo of a withheld delivery): each of the turn's sections (by name) and each of its window's
   messages labelled, decided `:soft` against `audience`, and what may
   reach it recorded as the turn's ledger, so its delivery is checked
   against what she was given and not against what was held back. Returns
@@ -393,7 +394,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
 
     sections =
       Enum.flat_map(Enum.uniq(names), fn
-        # A section of pieces (kumbukumbu#111): each piece its own inputs.
+        # A section of pieces (kumbukumbu/audience#12): each piece its own inputs.
         {name, {:pieces, pieces}, _text} ->
           name |> piece_inputs(pieces) |> Enum.map(&Map.put(&1, :section, name))
 
@@ -487,9 +488,12 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
     end
   end
 
-  # The annotated lines this audience may not hear, decided as guidance
-  # only: never a withhold, never a ledger input.
-  defp soul_guidance(resident_id, audience) do
+  @doc """
+  The annotated soul lines `audience` may not hear, in her words, decided
+  as guidance only (kumbukumbu#91): never a withhold, never a ledger input.
+  Every turn whose answer goes past the dyad is given them as a note.
+  """
+  def soul_guidance(resident_id, audience) do
     inputs = for i <- soul_inputs(resident_id, :compose), i.labels != :common_room, do: i
     decision = Decision.decide_for(resident_id, inputs, audience, :soft)
     for w <- decision.withheld, do: Decision.told(decision, w)
@@ -557,7 +561,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
   defp fragment(resident_id, sections, %{id: "lanes"} = input) do
     case for(name <- @lane_sections, text = sections[name], is_binary(text), do: {name, text}) do
       # The turn's sections were kept and none of them is a lane: the
-      # lanes held nothing to show (kumbukumbu#111: the bookmark lanes are
+      # lanes held nothing to show (kumbukumbu/audience#12: the bookmark lanes are
       # pieces of their own). Kept nothing at all: unproven.
       [] when map_size(sections) > 0 ->
         %{ref: "the turn's memory lanes", text: ""}
@@ -683,7 +687,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.Ledger do
 
   @doc """
   Each numbered bookmark's labels, by its anchor turn's domain
-  (kumbukumbu#111): `%{number => [%{"person", "domain"}] | [%{"kind" =>
+  (kumbukumbu/audience#12): `%{number => [%{"person", "domain"}] | [%{"kind" =>
   "common_room"}]}`; a number not found is left out.
   """
   def bookmark_labels(_resident_id, []), do: %{}

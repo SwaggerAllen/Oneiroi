@@ -73,7 +73,7 @@ defmodule Oneiroi.Brain.Plugins.Index do
         traversal: index[:traversal]
       }
     )
-    # Each line its own piece, by its bookmark's domain (kumbukumbu#111).
+    # Each line its own piece, by its bookmark's domain (kumbukumbu/audience#12).
     |> Pieces.put(Pieces.bookmarks(turn.resident_id, Pieces.numbered_lines(index.text)))
   end
 

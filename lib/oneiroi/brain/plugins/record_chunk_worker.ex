@@ -1,6 +1,6 @@
 defmodule Oneiroi.Brain.Plugins.RecordChunkWorker do
   @moduledoc """
-  The record chunks kept current and backfilled (kumbukumbu#246): every
+  The record chunks kept current and backfilled (kumbukumbu/retrieval#4): every
   ten minutes a job a resident is queued for each active resident, and
   each job refreshes that resident's journal rows, scenes, positions, open
   letters and noun parts once, bounded by `KUMBUKUMBU_RECORD_CHUNK_PARTS`

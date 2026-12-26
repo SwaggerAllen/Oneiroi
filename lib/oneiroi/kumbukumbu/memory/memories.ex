@@ -860,6 +860,9 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
         do: {Ref.target("bookmark", b.number), n}
   end
 
+  # Her own context: every turn of hers but a composition made for a
+  # named audience on purpose (kumbukumbu/audience#10), whose audience the
+  # caller passes.
   defp own_context?(nil), do: true
   defp own_context?(%{kind: kind}), do: kind in ["conversation", "dyad"]
   defp own_context?(_), do: false
@@ -985,6 +988,8 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
     end
   end
 
+  # Only a composition made for a named audience on purpose is cut here
+  # (kumbukumbu/audience#10); an ordinary turn passes none.
   defp citation_audience(resident_id, %{kind: kind} = audience, books, numbers)
        when kind not in ["dyad", "conversation"] do
     inputs =

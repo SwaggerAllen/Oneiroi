@@ -27,7 +27,7 @@ defmodule Oneiroi.Brain.TurnStartReadsTest do
   # book, the documents' words, the pins) and each paragraph's scans
   # kept out of the recall's ranking transaction: three more
   # transactions' begin, scope and commit, against 483. At 504 with the
-  # house's part of recall (seshat#199): one membership and contract read
+  # house's part of recall (seshat/household#4): one membership and contract read
   # in a transaction of its own, the house's units then loaded from its
   # repository outside it, against 497. The bound leaves room for a read
   # or two, not for a read per bookmark.

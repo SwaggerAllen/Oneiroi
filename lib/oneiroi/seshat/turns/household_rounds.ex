@@ -47,7 +47,7 @@ defmodule Oneiroi.Seshat.Turns.HouseholdRounds do
   succession's own (who takes turns and in what order, the window,
   whether a thread takes messages, who reads it) is read through its
   port (`Oneiroi.Seshat.Turns.SuccessionPort`, seshat#123). A succession's
-  turn wakes her main chat as a succession's wake (sunna#138), and no
+  turn wakes her main chat as a succession's wake (sunna/wakes#3), and no
   witness of the house is pushed for it.
 
   **Single turns** (seshat#124, gaia#65). Where the space runs
@@ -527,8 +527,8 @@ defmodule Oneiroi.Seshat.Turns.HouseholdRounds do
         pass: fn ->
           if outlasted?(answer), do: :ok, else: end_turn(household_id, turn.turn_id, "empty")
         end,
-        # With the wake's own turn, whose assembly for the space its
-        # delivery is checked against (kumbukumbu#81).
+        # With the wake's own turn, whose delivery is checked against what
+        # it held (kumbukumbu#80, kumbukumbu/audience#10).
         post: &post.(turn, &1, ref),
         refused: &refused.(turn, &1, &2, ref)
       })
@@ -538,7 +538,7 @@ defmodule Oneiroi.Seshat.Turns.HouseholdRounds do
 
   # Her wake: a house's turn her chat for the house; a succession's her
   # main chat as a succession's wake, for its workspace's audience
-  # (sunna#138). Its window is the answer-by a runner is told (brain#166).
+  # (sunna/wakes#3). Its window is the answer-by a runner is told (brain#166).
   defp wake(household_id, turn, wake_id, opts) do
     note = note(household_id, turn)
     opts = Keyword.put(opts, :answer_by, turn.expires_at)
@@ -726,7 +726,7 @@ defmodule Oneiroi.Seshat.Turns.HouseholdRounds do
   @doc """
   Her kept answer posted, by her (brain#149): hers, kept and not posted,
   on the thread she names; checked against the turn that composed it
-  (kumbukumbu#81) as the post for her would have been, then replied as
+  (kumbukumbu/audience#10) as the post for her would have been, then replied as
   any reply of hers is (her live token, or a stopped thread's free post).
   """
   def post_kept(%Actor{kind: :resident, id: id} = actor, household_id, thread, turn_id, reply) do
@@ -773,9 +773,9 @@ defmodule Oneiroi.Seshat.Turns.HouseholdRounds do
 
   @doc false
   # Her answer goes to the house: what her chat's turn saw is asked first
-  # (kumbukumbu#80), and the turn was assembled for the house
-  # (kumbukumbu#81), so it is asked what she was given; a refusal comes
-  # back to her with her words.
+  # (kumbukumbu#80): the turn was assembled whole (kumbukumbu/audience#10),
+  # so it is asked what she was given; a refusal comes back to her with her
+  # words.
   def answer_allowed(household_id, resident_id, ref, text) do
     with {:ok, %{account_id: account}} when is_binary(account) <-
            AgathosDaimon.fetch(resident_id),

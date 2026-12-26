@@ -19,7 +19,7 @@ defmodule Oneiroi.Brain.Bookmarks.Domains do
   # The forward's worker (kumbukumbu#98), named as an atom: see forward_wake/4.
   @forward_worker :"Elixir.Oneiroi.Brain.Turn.ForwardWorker"
 
-  # The audiences a policy can filter for (kumbukumbu#92): the dyad and
+  # The audiences a policy can filter for (kumbukumbu/audience#10): the dyad and
   # her own conversations are hers, so nothing is filtered for them.
   @by_id ~w(workspace correspondent processor)
 
@@ -192,7 +192,7 @@ defmodule Oneiroi.Brain.Bookmarks.Domains do
            "Tagged: turn #{ref} is in #{domain || "the common room"}, and this conversation is from here on until a message names another."
   end
 
-  # A withheld delivery redone without what held it (kumbukumbu#113): a
+  # A withheld delivery redone without what held it (kumbukumbu/audience#10): a
   # fresh turn of this conversation, composed for the audience.
   def call("delivery_redo", args, turn) do
     ask = args["ask"] |> to_string() |> String.trim()
@@ -276,7 +276,7 @@ defmodule Oneiroi.Brain.Bookmarks.Domains do
 
   def answered(_name, _args, turn), do: {text(:ok), turn}
 
-  # The audience an oracle's answers are composed for (kumbukumbu#87):
+  # The audience an oracle's answers are composed for (kumbukumbu/audience#10):
   # her house, resolved now; none is hers and her witness's.
   defp reviewed({:ok, :nothing}, who),
     do:
@@ -306,25 +306,30 @@ defmodule Oneiroi.Brain.Bookmarks.Domains do
   defp redo_ask(_ask), do: :ok
 
   # Queued on the session behind this turn, from outside its process: the
-  # session runs one turn at a time, and this one is still running. The
-  # session is named at the call, not aliased: it reaches the turn, which
-  # reaches these tools (the compile-connected rule's reason). A trial
-  # queues nothing.
+  # session runs one turn at a time, and this one is still running. It
+  # goes through the Turn facade's `session_wake` export, named at the
+  # call rather than aliased: the turn reaches these tools, so a boundary
+  # dependency here would close that cycle. A trial queues nothing.
   defp redo_wake(%{mode: :trial}, _note, _audience), do: :ok
 
   defp redo_wake(turn, note, audience) do
-    session = Module.concat([Oneiroi, Brain, Turn, Session])
-
     {:ok, _pid} =
       Task.start(fn ->
-        session.wake(turn.resident_id, turn.session_key, note, Map.get(turn, :purpose, :chat),
+        turn_facade().session_wake(
+          turn.resident_id,
+          turn.session_key,
+          note,
+          Map.get(turn, :purpose, :chat),
           audience: audience,
+          composed_for: audience,
           surface_kind: Map.get(turn, :surface_kind, :unclassified)
         )
       end)
 
     :ok
   end
+
+  defp turn_facade, do: Module.concat([Oneiroi, Brain, Turn])
 
   # The resident of her household `to` names, with her own name as the
   # sender; nil when a conversation of hers answers to the name first, or

@@ -1,6 +1,6 @@
 defmodule Oneiroi.Seshat.Annotations.DayDomains do
   @moduledoc """
-  Legacy day annotations follow their subjects (seshat#188). Read the
+  Legacy day annotations follow their subjects (seshat/memory_reports#2). Read the
   journal rows and scene files in batches, including derived labels.
   The enriched effects live only for this read.
   """

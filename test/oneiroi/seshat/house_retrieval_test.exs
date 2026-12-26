@@ -220,7 +220,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
   defp house(c), do: Audience.audience("household", c.w.id)
   # Default context matches no words (kumbukumbu#236): recall finds a
   # unit by the query's vector, the fake's bag of words.
-  # The house's vectors are the worker's (seshat#199): a fixture that
+  # The house's vectors are the worker's (seshat/household#4): a fixture that
   # recalls runs its pass first, as the worker would have.
   defp recall(c, q, t \\ nil) do
     assert {_, :ready} = PassageIndex.rebuild(c.id)

@@ -461,12 +461,26 @@ defmodule Oneiroi.Seshat.NounsTest do
     assert rank.().text =~ "bluebell"
   end
 
-  test "a composed read names conflicts only to her and never includes their words", c do
+  test "a house-bound turn reads a noun whole; a composition for the house names conflicts only to her and never includes their words",
+       c do
     n = make(c)
     observe(c, n, "something private", %{"source" => c.secret})
 
-    composed =
+    # An ordinary turn whose answer goes to the house reads every part
+    # (kumbukumbu/memory#3).
+    whole =
       Tools.run("noun_read", Jason.encode!(%{noun: n}), Map.put(turn(c), :audience, c.house))
+
+    assert whole =~ "something private"
+    refute whole =~ "withheld:"
+
+    # Composed for the house on purpose (kumbukumbu/audience#10).
+    composed =
+      Tools.run(
+        "noun_read",
+        Jason.encode!(%{noun: n}),
+        turn(c) |> Map.put(:audience, c.house) |> Map.put(:composed_for, c.house)
+      )
 
     assert composed =~ "withheld:"
     refute composed =~ "something private"

@@ -67,7 +67,7 @@ defmodule Oneiroi.Kumbukumbu.Audience.TurnReads do
 
   def shown_of(_resident_id, _turn_ref), do: []
 
-  @doc "What a resident's turn was assembled from, for an audience past the dyad (kumbukumbu#81): replaces the raw window in its ledger."
+  @doc "What a resident's turn was assembled from, when composed for a named audience on purpose (kumbukumbu/audience#10): replaces the raw window in its ledger."
   def assembled(resident_id, turn_ref, inputs) when is_binary(turn_ref) and is_list(inputs) do
     now = now()
 

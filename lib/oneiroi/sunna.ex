@@ -1381,7 +1381,7 @@ defmodule Oneiroi.Sunna do
     do: Wakes.wake_for_household(resident_id, note, actor, wake_id, opts)
   )
 
-  @doc "Wakes a resident's main chat for her turn on a succession workspace's thread, billed as a succession's, her context for the workspace's audience, quiet hours aside (sunna#138); answers the captured turn."
+  @doc "Wakes a resident's main chat for her turn on a succession workspace's thread, billed as a succession's, her context assembled whole and her words decided for the workspace's audience, quiet hours aside (sunna/wakes#3); answers the captured turn."
   @spec wake_for_succession(
           String.t(),
           String.t(),

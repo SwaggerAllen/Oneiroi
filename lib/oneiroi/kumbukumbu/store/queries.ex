@@ -1919,7 +1919,7 @@ defmodule Oneiroi.Kumbukumbu.Store.Queries do
         )
       )
 
-  # ---- record chunks (kumbukumbu#246) ----
+  # ---- record chunks (kumbukumbu/retrieval#4) ----
 
   @doc "Each chunked record's digest and model, read off its first chunk: no words, no vectors."
   def record_chunk_versions(id) do
@@ -2281,7 +2281,7 @@ defmodule Oneiroi.Kumbukumbu.Store.Queries do
         )
       )
 
-  @doc "The anchors of the bookmarks numbered (kumbukumbu#111): `%{number, session_key, anchor_ref}`, for their domains."
+  @doc "The anchors of the bookmarks numbered (kumbukumbu/audience#12): `%{number, session_key, anchor_ref}`, for their domains."
   def bookmark_anchors(numbers),
     do:
       Repo.all(
@@ -2962,7 +2962,7 @@ defmodule Oneiroi.Kumbukumbu.Store.Queries do
         Repo.all(
           from(p in Passage, where: ^tenant(), group_by: p.model, select: {p.model, count()})
         ),
-      # The record chunks by kind and model (kumbukumbu#246), never their words.
+      # The record chunks by kind and model (kumbukumbu/retrieval#4), never their words.
       record_chunks:
         Repo.all(
           from(c in RecordChunk,

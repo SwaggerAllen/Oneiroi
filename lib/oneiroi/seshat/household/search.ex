@@ -37,8 +37,8 @@ defmodule Oneiroi.Seshat.Household.Search do
   end
 
   defp house(actor, q, scope, terms) do
-    with {:ok, w, id, rows, charter, meaning?} <- prepare(actor, scope, terms) do
-      {visible, scores, status} = matches(actor, w, id, rows, if(meaning?, do: q))
+    with {:ok, w, id, rows, head, charter, meaning?} <- prepare(actor, scope, terms) do
+      {visible, scores, status} = matches(actor, w, id, {rows, head}, meaning?, q)
       status = if Enum.any?(rows, &(&1.state == "unresolved")), do: :degraded, else: status
 
       hits =
@@ -64,20 +64,28 @@ defmodule Oneiroi.Seshat.Household.Search do
 
   defp snapshot(w, actor, scope, terms) do
     with {:ok, id} <- search_payer(actor, w),
-         {:ok, view} <- Workspace.core_read_view(w) do
+         {:ok, view} <- Workspace.core_read_view(w),
+         {:ok, head} <- Workspace.files_head(view) do
       rows = Units.enumerate(w, view)
 
       charter =
         if scope in ["everything", "charter"], do: charter_hits(w, view, terms), else: []
 
-      meaning? = terms != [] and (Units.reachable(rows) != [] or configured?(actor))
+      meaning? =
+        cond do
+          terms == [] or Units.reachable(rows) == [] -> nil
+          configured?(actor) -> :embed
+          true -> :phrase
+        end
 
-      {:ok, w, id, rows, charter, meaning?}
+      {:ok, w, id, rows, head, charter, meaning?}
     end
   end
 
-  # With no current units and no provider key there is no processor
-  # work. Check once in the snapshot instead of starting the indexer.
+  # The meaning pass embeds the query, so it runs only when there are
+  # current units to match and a provider key to embed it with. Without
+  # either the search is by phrase alone and says degraded; checked once in
+  # the snapshot, never by a provider call that would fail.
   defp configured?(%Actor{kind: :witness, id: account}), do: Gaia.key_status(account).present
 
   defp configured?(%Actor{kind: :resident, id: id}) do
@@ -90,15 +98,35 @@ defmodule Oneiroi.Seshat.Household.Search do
   # A member searches the whole house (kumbukumbu/audience#3): no label,
   # classification state or audience hides a unit from her. A unit whose
   # provenance does not resolve is no hit, and the search says degraded.
-  defp matches(actor, w, id, rows, q) do
+  defp matches(actor, w, id, {rows, head}, meaning, q) do
     rows = Enum.reject(rows, &(&1.state == "unresolved"))
 
-    if q do
-      {scores, status} = PassageIndex.search(id, actor, w, rows, {:text, q})
-      if status == :degraded, do: HouseIndexWorker.queue_house(w)
-      {Retrieval.current(actor, rows), scores, status}
-    else
-      {rows, %{}, :degraded}
+    case meaning do
+      :embed ->
+        {scores, status} = PassageIndex.search(id, actor, w, rows, {:text, q})
+        if status == :degraded, do: HouseIndexWorker.queue_house(w)
+        {still_current(actor, rows, head), scores, status}
+
+      # No key to embed the query with: no provider call, and so nothing to
+      # recheck, but a unit still waiting for its vectors queues a pass.
+      :phrase ->
+        if PassageIndex.status(w, Units.reachable(rows)) == :degraded,
+          do: HouseIndexWorker.queue_house(w)
+
+        {rows, %{}, :degraded}
+
+      nil ->
+        {rows, %{}, :degraded}
+    end
+  end
+
+  # The provider call ran outside the snapshot's read, so the rows are
+  # rechecked after it: by the house's head alone while it has not moved,
+  # reloaded only when it has.
+  defp still_current(actor, rows, head) do
+    case Units.head(actor) do
+      {:ok, ^head} -> rows
+      _moved -> Retrieval.current(actor, rows)
     end
   end
 

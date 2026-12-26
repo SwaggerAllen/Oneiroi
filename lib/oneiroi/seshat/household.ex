@@ -62,7 +62,7 @@ defmodule Oneiroi.Seshat.Household do
        default: "400",
        tag: :bound,
        usage:
-         "how many passages one house index pass embeds (seshat#199): a house's eligible units without vectors are taken while their passages fit, the first always, so a bulk classification is worked through over several passes off the turn rather than one long one; a guess, matching the record-chunk passes' bound"},
+         "how many passages one house index pass embeds (seshat/household#4): a house's current, citable units without vectors are taken while their passages fit, the first always, so a backlog (a bulk import, the first passes after a release) is worked through over several passes off the turn rather than one long one; a guess, matching the record-chunk passes' bound"},
       # The cap on a member's house reacts (seshat#160): the build's
       # values, guesses at a member who reacts on everything in a busy
       # house, not measured; only recorded reacts count.
@@ -106,7 +106,7 @@ defmodule Oneiroi.Seshat.Household do
     do: [
       # A household ballot closes at the instant its term ends (seshat#63).
       {:seshat_household, []},
-      # The house's passage vectors (seshat#199), one house's bounded pass
+      # The house's passage vectors (seshat/household#4), one house's bounded pass
       # at a time, off the turn.
       {:seshat_house_index,
        concurrency: 1, cron: [{"*/10 * * * *", Oneiroi.Seshat.Household.HouseIndexWorker}]}

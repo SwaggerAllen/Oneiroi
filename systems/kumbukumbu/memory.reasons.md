@@ -151,6 +151,7 @@ A model of a person or thing is a history, not a definition: correcting by super
 ## kumbukumbu#207
 
 A document's privacy decided as a whole either hides everything for one private fact or exposes everything for one public one. The structure around the observations reveals as much as their contents: a first-seen line, a history event or a backlink can name a private source or person. A gap, a count or a withheld marker is itself a disclosure that something exists, so the only safe shape is absence with one label for every reader. A fact cannot reach an audience its source could not, so a domain narrows and never widens.
+Text until PR #XXX.
 
 ## kumbukumbu#208
 
@@ -178,3 +179,7 @@ Two systems for people would split the graph exactly where duplicates are most c
 
 ## #2
 Other readers still see a noun projected part by part, which is what keeps her private observations private. Her own composition no longer withholds anything (kumbukumbu/audience#3, kumbukumbu/audience#4), so the clause that withheld parts from it goes; her words past the dyad are decided when written.
+Text until PR #XXX.
+
+## #3
+A noun's parts carry their domains so a write or another reader gets only what reaches it, part by part. Her own reading is whole in an ordinary turn, because the block is around writes (kumbukumbu/audience#10); only a composition she makes for a named audience on purpose leaves parts out, since that is her choice of what goes into her context.

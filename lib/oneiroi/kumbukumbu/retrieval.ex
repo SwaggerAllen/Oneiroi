@@ -234,7 +234,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval do
        default: "400",
        tag: :bound,
        usage:
-         "how many chunks one record-chunk refresh embeds for a resident (kumbukumbu#246): journal rows, scenes, positions, open letters and noun parts are taken while their chunks fit, the first always, so a backlog is worked through over several runs rather than one long one; a guess, matching the passage runs' bound"},
+         "how many chunks one record-chunk refresh embeds for a resident (kumbukumbu/retrieval#4): journal rows, scenes, positions, open letters and noun parts are taken while their chunks fit, the first always, so a backlog is worked through over several runs rather than one long one; a guess, matching the passage runs' bound"},
       {:madeleine_distance_percent, "KUMBUKUMBU_MADELEINE_DISTANCE_PERCENT",
        cast: :integer,
        default: "80",
