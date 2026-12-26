@@ -1,7 +1,6 @@
 defmodule Oneiroi.SubsystemTest do
   use ExUnit.Case, async: true
 
-  alias Oneiroi.Kumbukumbu.Errors
   alias Oneiroi.Subsystem
   alias Oneiroi.Subsystem.Registry
 
@@ -88,9 +87,7 @@ defmodule Oneiroi.SubsystemTest do
       assert :persistent_term.get({Registry, {system, :errors}}) == entries
     end
 
-    assert Oneiroi.Kumbukumbu.errors() ==
-             Errors.all() ++
-               Registry.gathered(Oneiroi.Kumbukumbu, :errors)
+    assert Oneiroi.Kumbukumbu.errors() == Registry.gathered(Oneiroi.Kumbukumbu, :errors)
   end
 
   test "a registry a facade names dynamic is refused by gathered/2 and never kept" do

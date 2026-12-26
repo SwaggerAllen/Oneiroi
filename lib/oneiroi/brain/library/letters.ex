@@ -316,7 +316,6 @@ defmodule Oneiroi.Brain.Library.Letters do
     id = turn.resident_id
     key = Map.get(turn, :session_key)
     room = if key, do: Kumbukumbu.domain_now(id, key)
-    audience = Map.get(turn, :audience)
     locked = Kumbukumbu.memory_locked_sessions(id)
     letters = Kumbukumbu.with_derived(id, "letter", letters, & &1.number)
     origins = Kumbukumbu.common_recall_labels(id, Enum.map(letters, & &1.turn_ref))
@@ -333,7 +332,7 @@ defmodule Oneiroi.Brain.Library.Letters do
         %{citation: "letter/#{letter.number}", labels: labels, letter: letter}
       end
 
-    for c <- Kumbukumbu.common_recall_admit(id, candidates, room, audience), do: c.letter
+    for c <- Kumbukumbu.common_recall_admit(id, candidates, room), do: c.letter
   end
 
   defp permitted?(%{sealed: [_ | _] = parties, resident_id: id}, %{sealed: true} = letter) do

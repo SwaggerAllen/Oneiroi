@@ -149,7 +149,7 @@ defmodule Oneiroi.Kumbukumbu.Domains do
   defexport(turn_reads_shown_of(arg1, arg2), do: TurnReads.shown_of(arg1, arg2))
 
   # A system registry (apsu#93): what each turn read deliberately, for its
-  # input ledger (kumbukumbu#80), gathered by `Oneiroi.Kumbukumbu`.
+  # input ledger (kumbukumbu/domains#14), gathered by `Oneiroi.Kumbukumbu`.
   @doc false
   def children, do: [Oneiroi.Kumbukumbu.Domains.TurnReads]
 

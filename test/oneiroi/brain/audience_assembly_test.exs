@@ -212,7 +212,7 @@ defmodule Oneiroi.Brain.AudienceAssemblyTest do
     assert "recovery" in d[:conflicts]
   end
 
-  # The witness's ruling, 2026-11-21 (kumbukumbu#91): soul lines never
+  # The witness's ruling, 2026-11-21 (kumbukumbu/domains#15): soul lines never
   # taint and never call the judge; for an audience they are guidance.
   test "her soul is whole in every turn: a private line is guidance for the house, taints nothing, and reaches the judge only when she asks",
        ctx do

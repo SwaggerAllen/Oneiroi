@@ -1,7 +1,7 @@
 defmodule Oneiroi.Brain.Bookmarks.Domains do
   @moduledoc """
   The domains of her records and messages, and the deliveries a policy
-  held back (kumbukumbu#80, #110).
+  held back (kumbukumbu/domains#14, kumbukumbu#110).
   """
 
   alias Oneiroi.AgathosDaimon
@@ -146,7 +146,7 @@ defmodule Oneiroi.Brain.Bookmarks.Domains do
   def call("mail_forward", _args, _turn),
     do: not_done() <> "mail_forward ends a sealed mail wake, and this turn is not one."
 
-  # Her own request for a judge's read (kumbukumbu#91): the only way a
+  # Her own request for a judge's read (kumbukumbu/domains#15): the only way a
   # soul line reaches the judge.
   def call("disclosure_review", args, turn) do
     case oracle_audience(args["audience"], args["to"], turn) do

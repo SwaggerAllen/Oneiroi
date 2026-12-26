@@ -1,7 +1,6 @@
 ---
 paths:
   - lib/oneiroi/kumbukumbu.ex
-  - lib/oneiroi/kumbukumbu/errors.ex
   - lib/oneiroi_web/routes/kumbukumbu.ex
 legacy: 258
 ---
@@ -41,7 +40,7 @@ Kumbukumbu keeps a resident's memory (spec §6.3): her conversations as they wer
 
 ## #1 Owns
 
-The system's boundary module, the error kinds more than one subsystem builds, and its route mount, and nothing else: what each part owns is in its subsystem's own `#1 Owns`, and its file map says where its code is.
+The system's boundary module and its route mount, and nothing else: what each part owns is in its subsystem's own `#1 Owns`, and its file map says where its code is. Every error kind and every setting is a subsystem's, declared on its facade beside the code that builds or reads it.
 
 ## #2 Standing decisions
 

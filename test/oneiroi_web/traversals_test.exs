@@ -3,7 +3,7 @@ defmodule OneiroiWeb.TraversalsTest do
   The witness reads a turn's traversal runs back (kumbukumbu#155,
   brain#178, screen:next-chat "On her replies"): default context's run
   beside the index, each run she wrote in the turn, under his read
-  rights (kumbukumbu#152), a private session's turn absent.
+  rights (kumbukumbu/traversal#3), a private session's turn absent.
   """
   use OneiroiWeb.ConnCase, async: false
 

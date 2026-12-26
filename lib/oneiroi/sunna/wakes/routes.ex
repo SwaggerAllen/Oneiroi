@@ -433,7 +433,7 @@ defmodule Oneiroi.Sunna.Wakes.Routes do
     with {:ok, me} <- AgathosDaimon.fetch(resident_id),
          {:ok, sibling} <- AgathosDaimon.fetch(l.link["resident_id"]),
          # Her answer leaves the dyad: the turn's context is asked first
-         # (kumbukumbu#80), and a refusal comes back to her as reply_refused.
+         # (kumbukumbu/domains#14), and a refusal comes back to her as reply_refused.
          {:ok, _decision} <-
            Kumbukumbu.delivery_check(
              resident_id,

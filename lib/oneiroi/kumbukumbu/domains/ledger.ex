@@ -1,13 +1,13 @@
 defmodule Oneiroi.Kumbukumbu.Domains.Ledger do
   @moduledoc """
-  A turn's input ledger (kumbukumbu#80; Lily's `design/audience-policy.md`
+  A turn's input ledger (kumbukumbu/domains#14; Lily's `design/audience-policy.md`
   §3.5: every actual input labelled before its words are used) and the
   check every delivery of a resident's composition makes against it.
 
   **What a turn's model saw**, each labelled for `Decision.decide/3`:
 
   - her identity files, the common room, SOUL.md among them, never a
-    taint, its annotations guidance (kumbukumbu#91); USER.md is retired (agathos-daimon#56)
+    taint, its annotations guidance (kumbukumbu/domains#15); USER.md is retired (agathos-daimon#56)
     and in no ledger;
   - the window's last messages, each its domain, or the common room
     when it has none (the witness's answer 3: the default classification
@@ -455,7 +455,7 @@ defmodule Oneiroi.Kumbukumbu.Domains.Ledger do
           reduce: %{},
           do: (acc -> Map.update(acc, i.section, [i.piece], &Enum.uniq([i.piece | &1])))
         ),
-      # Her soul is never withheld and never taints (kumbukumbu#91, the
+      # Her soul is never withheld and never taints (kumbukumbu/domains#15, the
       # witness's ruling): the lines her annotations keep from this
       # audience are named to her as guidance, each with why.
       soul_guidance: if("SOUL.md" in names, do: soul_guidance(resident_id, audience), else: []),
@@ -490,7 +490,7 @@ defmodule Oneiroi.Kumbukumbu.Domains.Ledger do
 
   @doc """
   The annotated soul lines `audience` may not hear, in her words, decided
-  as guidance only (kumbukumbu#91): never a withhold, never a ledger input.
+  as guidance only (kumbukumbu/domains#15): never a withhold, never a ledger input.
   Every turn whose answer goes past the dyad is given them as a note.
   """
   def soul_guidance(resident_id, audience) do
@@ -726,7 +726,7 @@ defmodule Oneiroi.Kumbukumbu.Domains.Ledger do
   @doc """
   SOUL.md's annotated lines (agathos-daimon#55), each with its words and
   her annotation: its domains, else the common room; a private line
-  `:private`. Guidance only since kumbukumbu#91 (the witness's ruling,
+  `:private`. Guidance only since kumbukumbu/domains#15 (the witness's ruling,
   2026-11-21): SOUL.md enters every ledger as the common room and never
   taints, since a soul cannot be separated from what it composes; the
   annotations tell an audience-composed run which lines are not

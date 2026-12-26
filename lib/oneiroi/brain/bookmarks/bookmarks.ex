@@ -228,7 +228,7 @@ defmodule Oneiroi.Brain.Bookmarks.Bookmarks do
   def call("bookmark_open", args, turn) do
     case open_bookmark(turn, integer(args["number"])) do
       {:ok, b, messages} ->
-        # What she opened reaches the turn's input ledger (kumbukumbu#80).
+        # What she opened reaches the turn's input ledger (kumbukumbu/domains#14).
         :ok =
           Kumbukumbu.note_read(turn.resident_id, Map.get(turn, :turn_ref), [
             Kumbukumbu.bookmark_input(turn.resident_id, b)
@@ -774,10 +774,9 @@ defmodule Oneiroi.Brain.Bookmarks.Bookmarks do
 
   defp resolve_name("house/" <> _ = name, _, turn) do
     id = turn.resident_id
-    audience = Map.get(turn, :audience)
 
     with %{target: target} = meta <- Kumbukumbu.common_recall_metadata(id, name),
-         true <- Kumbukumbu.common_recall_permitted?(id, meta, nil, audience) do
+         true <- Kumbukumbu.common_recall_permitted?(id, meta, nil) do
       {:ok, target, Map.take(meta, [:revision, :unit])}
     else
       _ -> {:refused, name, "house citation unavailable for this audience"}

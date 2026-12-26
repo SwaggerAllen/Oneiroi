@@ -338,7 +338,7 @@ defmodule Oneiroi.Kumbukumbu.DisclosureTest do
     assert verdicts(ctx) == []
   end
 
-  # The witness's ruling, 2026-11-21 (kumbukumbu#91): a soul line calls
+  # The witness's ruling, 2026-11-21 (kumbukumbu/domains#15): a soul line calls
   # the judge only when she asks, and only the lines the audience may not hear.
   test "her review of her own words against her soul: asked for, the kept lines alone, recorded",
        ctx do

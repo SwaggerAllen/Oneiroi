@@ -1089,7 +1089,7 @@ defmodule Oneiroi.Brain.Tools.Runtime do
 
   defp copied_answer(result, _args), do: result
 
-  # ---- the audience check before a delivery (kumbukumbu#80) ----
+  # ---- the audience check before a delivery (kumbukumbu/domains#14) ----
   #
   # A tool that carries her composition past the dyad asks, before it
   # acts, whether what this turn's model saw may reach that audience (the

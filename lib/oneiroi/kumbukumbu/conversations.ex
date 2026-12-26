@@ -286,7 +286,9 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
          "read the turn ref off a transcript you may open; a sealed turn or an unshared private session's shows none"},
       {:kumbukumbu_failure_settled,
        "that failed turn is already settled, run again or dismissed, from the chat or the bell (brain#143)",
-       remedy: "nothing to do: one failure is settled once, wherever it is shown"}
+       remedy: "nothing to do: one failure is settled once, wherever it is shown"},
+      {:kumbukumbu_no_such_session, "no session with that key is open for the resident",
+       remedy: "open one, or read the key off the session list"}
     ]
   end
 

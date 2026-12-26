@@ -343,7 +343,20 @@ defmodule Oneiroi.Kumbukumbu.Memory do
          "answer a letter by the number it has in your letters, from the resident it came from; or send without in_reply_to"},
       {:kumbukumbu_letters_unread,
        "her memory stream, or the log past the letters projection, could not be read, so her letters were neither verified nor rebuilt; nothing was written (kumbukumbu#130)",
-       remedy: "the platform's; read the cause on the log line and run it again"}
+       remedy: "the platform's; read the cause on the log line and run it again"},
+      {:kumbukumbu_not_the_resident, "bookmarks are the resident's words (spec §6.3)",
+       remedy: "a witness proposes a bookmark and the resident writes or accepts it"},
+      {:kumbukumbu_citation_control_refused,
+       "the citation control could not change that occurrence",
+       remedy: "in your own bookmark, name an eligible occurrence or its target and give a note"},
+      {:kumbukumbu_domain_undeclared,
+       "that domain is not declared in the agreement in force: a domain is named only once the dyad has declared it with its policy (kumbukumbu#90, agathos-daimon#57)",
+       remedy:
+         "name one of the declared domains, or none for the common room; a new domain is declared in the agreement first"},
+      {:kumbukumbu_target_invalid,
+       "a tagging targets a row of a taggable kind that exists (kumbukumbu#127): a bookmark, a conversation, a turn, a position, a prediction, a date, a figure, a document, a journal day or row, a habit or a seed",
+       remedy:
+         "bookmark, position, prediction, date, habit or seed by number, conversation by session key, turn by ref, figure by key, document by path, journal by <day> or <day>/<n>"}
     ]
   end
 
@@ -404,7 +417,22 @@ defmodule Oneiroi.Kumbukumbu.Memory do
        cast: &__MODULE__.cast_work_runs/1,
        default: "sunna",
        usage:
-         "which work runs port implementation names a resident's live work runs, so a letter to a run's title reaches its key and one to an ended run her chat (`Oneiroi.Kumbukumbu.Letters.WorkRuns`, kumbukumbu#136, #138): sunna, the schedule, in every build so far"}
+         "which work runs port implementation names a resident's live work runs, so a letter to a run's title reaches its key and one to an ended run her chat (`Oneiroi.Kumbukumbu.Letters.WorkRuns`, kumbukumbu#136, #138): sunna, the schedule, in every build so far"},
+      {:noun_growth_days, "KUMBUKUMBU_NOUN_GROWTH_DAYS",
+       cast: :integer,
+       required: false,
+       tag: :bound,
+       usage: "distinct observed days before offering to grow a placeholder (kumbukumbu#204)"},
+      {:noun_placeholder_lines, "KUMBUKUMBU_NOUN_PLACEHOLDER_LINES",
+       cast: :integer,
+       default: "3",
+       tag: :bound,
+       usage: "dated observations beyond first seen in a placeholder (kumbukumbu#204)"},
+      {:records, "KUMBUKUMBU_RECORDS",
+       cast: &__MODULE__.cast_records/1,
+       default: "seshat",
+       usage:
+         "which records port implementation says whether a row a tag or a revision targets exists, for the taggable kinds memory does not own, and checks a bookmark's or a letter's citations at write (`Oneiroi.Kumbukumbu.Memory.Records`, kumbukumbu#127, seshat#148): seshat, the library, in every build so far"}
     ]
   end
 
@@ -416,6 +444,13 @@ defmodule Oneiroi.Kumbukumbu.Memory do
       _ -> {:error, "expected a cosine similarity between -1 and 1"}
     end
   end
+
+  @doc false
+  # As the tree's: the module as an atom, since the library reads memory.
+  def cast_records("seshat"), do: {:ok, :"Elixir.Oneiroi.Seshat"}
+
+  # oneiroi:allow error_site: a config cast's contract is {:error, report_line}, printed at boot (Oneiroi.Config)
+  def cast_records(other), do: {:error, "is #{inspect(other)}, expected \"seshat\""}
 
   @doc false
   def cast_tree("ethos"), do: {:ok, :"Elixir.Oneiroi.Ethos"}

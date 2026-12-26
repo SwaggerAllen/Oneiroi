@@ -31,12 +31,9 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     id = turn.resident_id
     marks = bookmark_rows(id, Map.get(turn, :bookmark_rows) || Kumbukumbu.turn_bookmarks(id))
     room = Kumbukumbu.domain_now(id, turn.session_key)
-    # The audience a composition is made for on purpose, else none: an
-    # ordinary turn recalls whole (kumbukumbu/domains#16).
-    audience = Map.get(turn, :composed_for)
 
     allowed =
-      Kumbukumbu.common_recall_admit(id, bookmarks(marks), room, audience)
+      Kumbukumbu.common_recall_admit(id, bookmarks(marks), room)
       |> MapSet.new(& &1.citation)
 
     rows =
@@ -523,14 +520,13 @@ defmodule Oneiroi.Brain.Plugins.Recall do
         id,
         sources ++ units,
         room,
-        audience,
         Seshat.house_metadata(house, Enum.map(units, & &1.citation))
       )
       |> representatives()
       |> Enum.reject(&(&1.citation in carried))
 
     {docs, alternatives} =
-      Seshat.noun_book_ambient(id, audience, room, Seshat.annotation_room(turn), held.book)
+      Seshat.noun_book_ambient(id, room, Seshat.annotation_room(turn), held.book)
 
     {records, extra} = chunked(rows, docs, alternatives, slug, carried)
 
@@ -754,7 +750,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
           eligible_turn?(ctx, p.session, p.ref),
           do: %{citation: "transcript/#{p.session}/#{p.ref}", labels: labels[p.ref], passage: p}
 
-    allowed = Kumbukumbu.common_recall_admit(ctx.id, rows, ctx.room, ctx.audience)
+    allowed = Kumbukumbu.common_recall_admit(ctx.id, rows, ctx.room)
 
     hits =
       for %{citation: target, passage: p} <- allowed do
@@ -1068,7 +1064,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
 
     admitted =
       MapSet.new(
-        Kumbukumbu.common_recall_admit(ctx.id, rows, ctx.room, ctx.audience),
+        Kumbukumbu.common_recall_admit(ctx.id, rows, ctx.room),
         & &1.citation
       )
 

@@ -97,4 +97,64 @@ defmodule Oneiroi.Kumbukumbu.Edges do
         else: []
       )
   end
+
+  # A system registry (apsu#93): the settings this subsystem reads,
+  # gathered into `Oneiroi.Kumbukumbu.config/0`; read as
+  # `Config.fetch!(:kumbukumbu, key)` as before.
+  @doc false
+  def config do
+    [
+      {:edge_lambda_percent, "KUMBUKUMBU_EDGE_LAMBDA_PERCENT",
+       cast: :integer,
+       default: "30",
+       tag: :bound,
+       usage:
+         "λ in hundredths: how far the learned edges from the seed move a candidate's score beside its similarity; a guess"},
+      # The numbers learning from use reads (kumbukumbu#160), in
+      # thousandths: the witness's starting values, the ones the acceptance
+      # examples are written in; settings, so retuning is a config change.
+      {:edge_turn_permille, "KUMBUKUMBU_EDGE_TURN_PERMILLE",
+       cast: :integer,
+       default: "200",
+       tag: :bound,
+       usage:
+         "A in thousandths: the weight each of a used record's two turn connections is created at (kumbukumbu#158, #160); the witness's starting value"},
+      {:edge_paid_permille, "KUMBUKUMBU_EDGE_PAID_PERMILLE",
+       cast: :integer,
+       default: "100",
+       tag: :bound,
+       usage:
+         "B in thousandths: the step up on each walked learned connection through which something used was reached (kumbukumbu#160); the witness's starting value"},
+      {:edge_couse_permille, "KUMBUKUMBU_EDGE_COUSE_PERMILLE",
+       cast: :integer,
+       default: "100",
+       tag: :bound,
+       usage:
+         "D in thousandths: the step up on the learned connection of each ordered pair of records used in one turn, created if none exists (kumbukumbu#160); the witness's starting value"},
+      {:edge_charged_permille, "KUMBUKUMBU_EDGE_CHARGED_PERMILLE",
+       cast: :integer,
+       default: "50",
+       tag: :bound,
+       usage:
+         "E in thousandths: the step down on each walked learned connection through which nothing used and something returned and unused was reached, never under the flag or with no feedback call (kumbukumbu#160); the witness's starting value"},
+      {:edge_tick_permille, "KUMBUKUMBU_EDGE_TICK_PERMILLE",
+       cast: :integer,
+       default: "900",
+       tag: :bound,
+       usage:
+         "r in thousandths: the factor every learned connection on a recorded return path is multiplied by once a turn, before its outcome, positive and negative alike (kumbukumbu#160); the witness's starting value"},
+      {:edge_citation_permille, "KUMBUKUMBU_EDGE_CITATION_PERMILLE",
+       cast: :integer,
+       default: "100",
+       tag: :bound,
+       usage:
+         "B in thousandths: a citation's contribution to an edge (kumbukumbu#53): a bookmark citing another, B both ways; a document citing N bookmarks, B/(N-1) to each pair; never decayed; a guess"},
+      {:edge_floor_permille, "KUMBUKUMBU_EDGE_FLOOR_PERMILLE",
+       cast: :integer,
+       default: "10",
+       tag: :bound,
+       usage:
+         "ε in thousandths: a learned connection nearer neutral than this after a turn's learning is deleted, its citations untouched (kumbukumbu#160); a guess"}
+    ]
+  end
 end
