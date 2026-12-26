@@ -640,13 +640,14 @@ defmodule Oneiroi.Brain do
   defexport(not_runner(), do: Runner.not_runner())
 
   @doc "Every tool's definition as the model is sent it, all families offered."
-  defexport(tool_definitions(), span: false, do: Tools.definitions())
+  defexport(tool_definitions(), test: true, do: Tools.definitions())
 
   @doc "Every tool's spec, the surface's own among them."
-  defexport(tool_specs(), span: false, do: Tools.specs())
+  defexport(tool_specs(), test: true, do: Tools.specs())
 
   @doc "The definitions a turn of the resident's is offered, by its surface."
   defexport(tool_definitions_for(resident_id, turn),
+    test: true,
     do: Tools.definitions_for(resident_id, turn)
   )
 end

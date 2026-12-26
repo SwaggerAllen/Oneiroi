@@ -12,3 +12,10 @@ import Config
 # composing application declares the same keys in its own config, which
 # is the split every other value already takes.
 config :logger, :default_formatter, metadata: [:component, :trace_id]
+
+# The suite's own exports (`defexport ..., test: true`,
+# systems/daedalus.md #16) are compiled in only where the host's test
+# config says so; this package's suite is such a host.
+if config_env() == :test do
+  config :oneiroi_daedalus, test_exports: true
+end

@@ -41,3 +41,10 @@ Some jobs must run one at a time whatever the host's default is: the house's rea
 
 ## #14
 A facade is the only way into a subsystem (apsu#94), and some of what crosses it is pure and hot: helpers called inside every aggregate apply or on every tool call, with hundreds of call sites. A span per call there costs more than the call and floods the export metric. Exempting them from the facade would bring back the unwrapped exports apsu#94 removes. An option on the one macro keeps the door and drops only the instruments.
+Text until PR #459.
+
+## #15
+What is too noisy to span is learned by measuring, and a non-pure export can be as hot as a pure one, so the option is about noise, not purity. The span is the part that costs per call and floods the export metric; the floor and the site check cost little beside it and are what make a log line attributable and a failure findable. An exemption that also dropped the error-site rule let bare errors leave unspanned exports unseen until PR #457 sited them, so the option drops only what makes the noise.
+
+## #16
+A facade is the only way into a subsystem (apsu#94), so what only the suite needs (the fake provider's script, a bare repository, an opening no production path writes any more) could be reached only through an export production could call too, or by naming an internal module by atom past the boundary. Compiled out of every other build, "test-only" is a fact the compiler checks rather than a word in a doc. It is traced apart so that the boundary's surface, and the span and test checks that read it, stay what production has.

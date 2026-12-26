@@ -239,6 +239,7 @@ defmodule Oneiroi.Seshat.Household do
 
   @doc "The posts and replies that named a member since an instant (seshat#86), `%{path, title, by, at}`: what her turn's note and her digest list, so a muted mention is never lost."
   defexport(mentions_of(household_id, member_id, since),
+    test: true,
     do: Service.mentions_of(household_id, member_id, since)
   )
 
@@ -252,7 +253,7 @@ defmodule Oneiroi.Seshat.Household do
   defexport(name(actor, slug), do: Service.name(actor, slug))
 
   @doc "The members a text names, `@<name>` or `@all` (seshat#86)."
-  defexport(named_in(household_id, text), do: Service.named_in(household_id, text))
+  defexport(named_in(household_id, text), test: true, do: Service.named_in(household_id, text))
 
   @doc "Opens a house check-in's thread for a day (seshat#75): written by the platform under `threads/checkin-<day>-<key>`, its trunk naming the check-in; one a day, so a second call for the day answers the same thread and writes nothing."
   defexport(open_checkin(household_id, key, label, day),

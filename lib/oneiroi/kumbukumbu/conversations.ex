@@ -185,6 +185,19 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   defexport(start_turn(arg1, arg2, arg3, arg4), do: Service.start_turn(arg1, arg2, arg3, arg4))
   defexport(stream(arg1, arg2), do: Service.stream(arg1, arg2))
 
+  @doc """
+  Opens a conversation from the opening command's fields as they are
+  given, its stream named from them: an opening as an older build
+  recorded it, which no production path writes any more. The suite's
+  alone (daedalus#16).
+  """
+  defexport open_recorded(fields), test: true do
+    alias Oneiroi.Kumbukumbu.Conversation
+
+    fields = Map.put(fields, :id, Service.stream(fields.resident_id, fields.session_key))
+    Conversation.dispatch_sited(struct!(Conversation.Commands.OpenSession, fields))
+  end
+
   defexport(tag_domain(arg1, arg2, arg3, arg4, arg5, arg6),
     do: Service.tag_domain(arg1, arg2, arg3, arg4, arg5, arg6)
   )

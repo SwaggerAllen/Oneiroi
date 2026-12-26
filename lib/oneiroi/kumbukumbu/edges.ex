@@ -34,7 +34,7 @@ defmodule Oneiroi.Kumbukumbu.Edges do
       Oneiroi.Kumbukumbu.Store
     ]
 
-  use Oneiroi.Subsystem, system: :kumbukumbu, slug: :edges
+  use Oneiroi.Subsystem, system: :kumbukumbu, slug: :edges, dynamic: [:children]
 
   alias Oneiroi.Kumbukumbu.Edges.BookmarkCitations
   alias Oneiroi.Kumbukumbu.Edges.Learning
@@ -69,14 +69,14 @@ defmodule Oneiroi.Kumbukumbu.Edges do
     do: BookmarkCitations.selector(arg1, arg2)
   )
 
-  defexport(bump(arg1, arg2), span: false, do: Weights.bump(arg1, arg2))
+  defexport(bump(arg1, arg2), test: true, do: Weights.bump(arg1, arg2))
 
   defexport(cited_by_bookmark(arg1, arg2, arg3),
-    span: false,
+    test: true,
     do: Weights.cited_by_bookmark(arg1, arg2, arg3)
   )
 
-  defexport(co_cited(arg1, arg2), span: false, do: Weights.co_cited(arg1, arg2))
+  defexport(co_cited(arg1, arg2), test: true, do: Weights.co_cited(arg1, arg2))
   defexport(combined(arg1, arg2), span: false, do: Weights.combined(arg1, arg2))
   defexport(learning_run(arg1, arg2, arg3), span: false, do: Learning.run(arg1, arg2, arg3))
   defexport(learning_steps(arg1), span: false, do: Learning.steps(arg1))

@@ -183,4 +183,28 @@ defmodule Oneiroi.DataCase do
   end
 
   defp settled?(value), do: value not in [nil, false, []]
+
+  @doc """
+  The brain's turn tasks this test started: the children of the global
+  `:brain_turns` supervisor whose `$callers` reach the test process,
+  which a session takes from its caller under the suite
+  (`Oneiroi.SandboxCallers`). A turn another test started, or one an
+  earlier file left running, is not this test's, so an assertion on the
+  supervisor's whole list races every other test's turns.
+  """
+  def own_turns do
+    me = self()
+
+    for pid <- Task.Supervisor.children(:brain_turns),
+        callers = callers_of(pid),
+        me in callers,
+        do: pid
+  end
+
+  defp callers_of(pid) do
+    case Process.info(pid, :dictionary) do
+      {:dictionary, dictionary} -> Keyword.get(dictionary, :"$callers", [])
+      nil -> []
+    end
+  end
 end
