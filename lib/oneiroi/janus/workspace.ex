@@ -24,11 +24,16 @@ defmodule Oneiroi.Janus.Workspace do
     ],
     exports: []
 
+  alias Oneiroi.Janus.Workspace.Errors
   alias Oneiroi.Janus.Workspace.Readers
   alias Oneiroi.Janus.Workspace.Roster
   alias Oneiroi.Janus.Workspace.Service
   alias Oneiroi.Janus.Workspace.ThreadPort
   alias Oneiroi.Janus.Workspace.Threads
+
+  @doc false
+  # The kinds this subsystem builds, gathered by `Oneiroi.Janus.errors/0` (apsu#93).
+  def errors, do: Errors.all()
 
   @doc "The processes this subsystem runs under the system (apsu#93): its threads' projection (janus#54), its roster pushed to Gaia (janus#102) and the step threads written into it (janus#104)."
   @spec children() :: [module()]

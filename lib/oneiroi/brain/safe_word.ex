@@ -3,6 +3,7 @@ defmodule Oneiroi.Brain.SafeWord do
   The call brake and stop line (brain#206, brain#209). A leaf boundary
   shared with memory so capture need not depend on the turn loop.
   """
+  # oneiroi:allow not_a_subsystem a top-level leaf memory depends on, so it is no part of the brain's facade
   use Boundary, top_level?: true, deps: [Jason, Oneiroi.Nisaba]
 
   alias Oneiroi.Nisaba

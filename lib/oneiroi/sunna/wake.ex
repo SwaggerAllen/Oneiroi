@@ -238,31 +238,26 @@ defmodule Oneiroi.Sunna.Wake do
 
   @doc "See `Call.wake/4`."
   defexport(wake(resident_id, key, note, purpose),
-    span: false,
     do: Call.wake(resident_id, key, note, purpose)
   )
 
   @doc "See `Call.wake/5`."
   defexport(wake(resident_id, key, note, purpose, opts),
-    span: false,
     do: Call.wake(resident_id, key, note, purpose, opts)
   )
 
   @doc "See `Call.wake_main/3`."
   defexport(wake_main(resident_id, note, actor),
-    span: false,
     do: Call.wake_main(resident_id, note, actor)
   )
 
   @doc "See `Call.wake_main/4`."
   defexport(wake_main(resident_id, note, actor, opts),
-    span: false,
     do: Call.wake_main(resident_id, note, actor, opts)
   )
 
   @doc "See `ClosingText.settle/2`."
   defexport(closing_settle(answer, handlers),
-    span: false,
     do: ClosingText.settle(answer, handlers)
   )
 

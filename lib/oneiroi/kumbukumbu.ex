@@ -252,19 +252,9 @@ defmodule Oneiroi.Kumbukumbu do
   def cast_records(other), do: {:error, "is #{inspect(other)}, expected \"seshat\""}
 
   @impl Oneiroi.Component
-  def errors do
-    # Read on every error built (`Oneiroi.Error.build!/6`), so gathered
-    # once: the registry walks the application's modules.
-    case :persistent_term.get({__MODULE__, :errors}, nil) do
-      nil ->
-        errors = Errors.all() ++ registry(:errors)
-        :persistent_term.put({__MODULE__, :errors}, errors)
-        errors
-
-      errors ->
-        errors
-    end
-  end
+  # Read on every error built (`Oneiroi.Error.build!/6`); the registry
+  # gathers its part once.
+  def errors, do: Errors.all() ++ Registry.gathered(__MODULE__, :errors)
 
   @impl Oneiroi.Component
   def processes, do: registry(:processes)
@@ -274,7 +264,7 @@ defmodule Oneiroi.Kumbukumbu do
 
   # What the subsystems declare under `key` (apsu#93), in facade order:
   # read at run time, so the system names no subsystem's internals.
-  defp registry(key), do: for({_facade, entry} <- Registry.registry(__MODULE__, key), do: entry)
+  defp registry(key), do: Registry.entries(__MODULE__, key)
 
   @doc "What a conversation is called where a person reads it (kumbukumbu#40)."
   @spec session_title(map()) :: String.t()
@@ -2391,9 +2381,7 @@ defmodule Oneiroi.Kumbukumbu do
   defexport(session_last_at(arg1), do: Conversations.last_at(arg1))
 
   @doc "Through `Oneiroi.Kumbukumbu.Conversations.context_of/2`."
-  # Unspanned: it answers a bare `{:error, :not_found}` its callers match,
-  # which a spanned export refuses as unsited (to be sited, then spanned).
-  defexport(context_of(arg1, arg2), span: false, do: Conversations.context_of(arg1, arg2))
+  defexport(context_of(arg1, arg2), do: Conversations.context_of(arg1, arg2))
 
   @doc "Through `Oneiroi.Kumbukumbu.Conversations.coder_dropped/4`."
   defexport(coder_dropped(arg1, arg2, arg3, arg4),

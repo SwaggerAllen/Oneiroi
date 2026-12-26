@@ -103,7 +103,10 @@ defmodule Oneiroi.Kumbukumbu.SealedTurnTest do
   test "history on a later readable turn does not open a sealed answer", ctx do
     sealed_ref = wake_iris(ctx)
     scope = {:account, ctx.witness.id}
-    assert {:error, :not_found} = Conversations.context_of(scope, sealed_ref)
+
+    assert {:error,
+            %{kind: :kumbukumbu_no_such_context, site: :kumbukumbu_conversations_context_absent}} =
+             Conversations.context_of(scope, sealed_ref)
 
     Fake.reply("The later reply.", for: ctx.iris.id)
 

@@ -59,6 +59,7 @@ defmodule Oneiroi.Seshat.Citations do
   alias Oneiroi.Seshat.Citations.CitationIdentity
   alias Oneiroi.Seshat.Citations.CitationMigration
   alias Oneiroi.Seshat.Citations.CopySource
+  alias Oneiroi.Seshat.Citations.Errors
   alias Oneiroi.Seshat.Citations.HouseIdentity
   alias Oneiroi.Seshat.Citations.IdentityRebuild
   alias Oneiroi.Seshat.Citations.Lineage
@@ -72,6 +73,10 @@ defmodule Oneiroi.Seshat.Citations do
   alias Oneiroi.Seshat.Citations.Resolution
   alias Oneiroi.Seshat.Citations.RewriteMaps
   alias Oneiroi.Seshat.Citations.Service
+
+  @doc false
+  # The kinds this subsystem builds, gathered by `Oneiroi.Seshat.errors/0` (apsu#93).
+  def errors, do: Errors.all()
 
   @doc false
   # The system's `config` registry (apsu#93): its settings, gathered by

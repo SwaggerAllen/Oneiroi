@@ -104,7 +104,13 @@ defmodule OneiroiWeb.RetryTest do
       feedback_record: %{present: [], outputs: [%{kind: "reply", ref: ref}]}
     ]
 
-    assert {:error, :forced_failure} =
+    # A bare failure from the injected dispatch leaves sited (daedalus#11).
+    assert {:error,
+            %{
+              kind: :kumbukumbu_dispatch_failed,
+              site: :kumbukumbu_conversations_retrieval_dispatch,
+              cause: :forced_failure
+            }} =
              Kumbukumbu.Conversations.record_retrieval(
                ctx.id,
                ctx.main,

@@ -1,6 +1,7 @@
 ---
 paths:
   - lib/oneiroi/seshat/workspace.ex
+  - lib/oneiroi/seshat/workspace/errors.ex
   - lib/oneiroi/seshat/workspace/step_threads.ex
   - lib/oneiroi/seshat/workspace/core.ex
   - lib/oneiroi/seshat/workspace/space.ex

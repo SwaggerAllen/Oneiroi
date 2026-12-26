@@ -61,9 +61,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
     do: Service.compact(arg1, arg2, arg3, arg4, arg5, arg6)
   )
 
-  # Unspanned: it answers a bare `{:error, :not_found}` its callers match,
-  # which a spanned export refuses as unsited (to be sited, then spanned).
-  defexport(context_of(arg1, arg2), span: false, do: Service.context_of(arg1, arg2))
+  defexport(context_of(arg1, arg2), do: Service.context_of(arg1, arg2))
   defexport(counts(arg1, arg2, arg3), do: Service.counts(arg1, arg2, arg3))
   defexport(day_sessions(arg1, arg2, arg3), do: Service.day_sessions(arg1, arg2, arg3))
   defexport(day_tag_points(arg1, arg2, arg3), do: Service.day_tag_points(arg1, arg2, arg3))
@@ -90,9 +88,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   defexport(fingerprints(arg1, arg2), do: Service.fingerprints(arg1, arg2))
   defexport(folder_label(arg1), do: Service.folder_label(arg1))
   defexport(hash(arg1), do: Service.hash(arg1))
-  # Unspanned: it answers a bare `{:error, :not_found}` its callers match,
-  # which a spanned export refuses as unsited (to be sited, then spanned).
-  defexport(injections(arg1, arg2), span: false, do: Service.injections(arg1, arg2))
+  defexport(injections(arg1, arg2), do: Service.injections(arg1, arg2))
   defexport(last_at(arg1), do: Service.last_at(arg1))
   defexport(latest(arg1, arg2, arg3), do: Service.latest(arg1, arg2, arg3))
   defexport(latest_messages(arg1, arg2, arg3), do: Service.latest_messages(arg1, arg2, arg3))
@@ -147,10 +143,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
     do: Service.record_retrieval(arg1, arg2, arg3, arg4, arg5, arg6)
   )
 
-  # Unspanned: it answers whatever its injected dispatch answers, which a
-  # test's stand-in gives bare.
   defexport(record_retrieval(arg1, arg2, arg3, arg4, arg5, arg6, arg7),
-    span: false,
     do: Service.record_retrieval(arg1, arg2, arg3, arg4, arg5, arg6, arg7)
   )
 
@@ -274,6 +267,10 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
        "a conversation has no domain of its own: each message carries one (P23-R1, kumbukumbu#72)",
        remedy:
          "open the session without a domain, and tag its messages: the composer's chip, or the tag route on a turn"},
+      {:kumbukumbu_no_such_context,
+       "no turn the scope may read has that ref, so there is no context to show: none was captured, or the turn is withheld from the reader (kumbukumbu#95)",
+       remedy:
+         "read the turn ref off a transcript you may open; a sealed turn or an unshared private session's shows none"},
       {:kumbukumbu_failure_settled,
        "that failed turn is already settled, run again or dismissed, from the chat or the bell (brain#143)",
        remedy: "nothing to do: one failure is settled once, wherever it is shown"}

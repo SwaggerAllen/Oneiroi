@@ -34,6 +34,7 @@ defmodule Oneiroi.Seshat.Household do
   alias Oneiroi.Seshat.Household.Changes
   alias Oneiroi.Seshat.Household.Contributions
   alias Oneiroi.Seshat.Household.Edits
+  alias Oneiroi.Seshat.Household.Errors
   alias Oneiroi.Seshat.Household.HouseholdBallotWorker
   alias Oneiroi.Seshat.Household.HouseIndexWorker
   alias Oneiroi.Seshat.Household.QueueIndex
@@ -46,6 +47,10 @@ defmodule Oneiroi.Seshat.Household do
   alias Oneiroi.Seshat.Household.TaskThreadWorker
   alias Oneiroi.Seshat.Household.Threads
   alias Oneiroi.Seshat.Household.Units
+
+  @doc false
+  # The kinds this subsystem builds, gathered by `Oneiroi.Seshat.errors/0` (apsu#93).
+  def errors, do: Errors.all()
 
   @doc false
   # The system's `config` registry (apsu#93): its settings, gathered by
