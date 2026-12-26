@@ -27,12 +27,13 @@ defmodule Oneiroi.Kumbukumbu.Domains.Ledger do
 
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Config
+  alias Oneiroi.Kumbukumbu.ConversationStore
   alias Oneiroi.Kumbukumbu.Domains.Decision
   alias Oneiroi.Kumbukumbu.Domains.Disclosure
   alias Oneiroi.Kumbukumbu.Domains.Rooms
   alias Oneiroi.Kumbukumbu.Domains.TurnReads
   alias Oneiroi.Kumbukumbu.Error
-  alias Oneiroi.Kumbukumbu.Store
+  alias Oneiroi.Kumbukumbu.MemoryStore
   alias Oneiroi.Ref
   alias Oneiroi.Scope
 
@@ -282,7 +283,7 @@ defmodule Oneiroi.Kumbukumbu.Domains.Ledger do
 
   @doc "A turn's messages' labels as kept labels (kumbukumbu/domains#11), [] when the turn is not held."
   def turn_label_set(resident_id, turn_ref) when is_binary(turn_ref) do
-    case Scope.resident(resident_id, fn -> Store.turn_messages(turn_ref) end) do
+    case Scope.resident(resident_id, fn -> ConversationStore.turn_messages(turn_ref) end) do
       [] ->
         []
 
@@ -548,7 +549,7 @@ defmodule Oneiroi.Kumbukumbu.Domains.Ledger do
   # (kumbukumbu#105).
   defp fragment(resident_id, _sections, %{id: "bookmark/" <> n}) do
     with {number, ""} <- Integer.parse(n),
-         %{} = b <- Scope.resident(resident_id, fn -> Store.bookmark(number) end) do
+         %{} = b <- Scope.resident(resident_id, fn -> MemoryStore.bookmark(number) end) do
       %{ref: Ref.target("bookmark", number), text: "#{b.line}\n#{b.summary}"}
     else
       _absent -> nil
@@ -615,7 +616,7 @@ defmodule Oneiroi.Kumbukumbu.Domains.Ledger do
       for line <- lines, [_, n] <- [Regex.run(~r/^#(\d+)\s/, line)], do: String.to_integer(n)
 
     domains =
-      Scope.resident(resident_id, fn -> numbers |> Enum.map(&Store.bookmark/1) end)
+      Scope.resident(resident_id, fn -> numbers |> Enum.map(&MemoryStore.bookmark/1) end)
       |> Enum.reject(&is_nil/1)
       |> then(&Rooms.attach(resident_id, &1))
       |> Map.new(&{&1.number, &1.domain_key})
@@ -637,7 +638,7 @@ defmodule Oneiroi.Kumbukumbu.Domains.Ledger do
 
   defp message_fragment(resident_id, id, turn_ref, input) do
     wanted = message_position(id, Map.get(input, :ref))
-    messages = Scope.resident(resident_id, fn -> Store.turn_messages(turn_ref) end)
+    messages = Scope.resident(resident_id, fn -> ConversationStore.turn_messages(turn_ref) end)
 
     case wanted && Enum.filter(messages, &wanted.(&1)) do
       [_ | _] = mine ->
@@ -673,7 +674,7 @@ defmodule Oneiroi.Kumbukumbu.Domains.Ledger do
   defp turn_fragment(_resident_id, nil), do: nil
 
   defp turn_fragment(resident_id, turn_ref) do
-    case Scope.resident(resident_id, fn -> Store.turn_messages(turn_ref) end) do
+    case Scope.resident(resident_id, fn -> ConversationStore.turn_messages(turn_ref) end) do
       [] ->
         nil
 
@@ -693,7 +694,8 @@ defmodule Oneiroi.Kumbukumbu.Domains.Ledger do
   def bookmark_labels(_resident_id, []), do: %{}
 
   def bookmark_labels(resident_id, numbers) do
-    anchors = Scope.resident(resident_id, fn -> Store.bookmark_anchors(Enum.uniq(numbers)) end)
+    anchors =
+      Scope.resident(resident_id, fn -> MemoryStore.bookmark_anchors(Enum.uniq(numbers)) end)
 
     resident_id
     |> Rooms.attach(anchors)
@@ -754,7 +756,8 @@ defmodule Oneiroi.Kumbukumbu.Domains.Ledger do
   defp messages(_resident_id, nil, _window), do: []
 
   defp messages(resident_id, session_key, window) do
-    rows = Scope.resident(resident_id, fn -> Store.recent_domains(session_key, window) end)
+    rows =
+      Scope.resident(resident_id, fn -> ConversationStore.recent_domains(session_key, window) end)
 
     for r <- rows,
         do: %{
@@ -775,7 +778,7 @@ defmodule Oneiroi.Kumbukumbu.Domains.Ledger do
     ]
 
   defp timeline(resident_id) do
-    marks = Scope.resident(resident_id, fn -> Store.timeline_anchors() end)
+    marks = Scope.resident(resident_id, fn -> MemoryStore.timeline_anchors() end)
 
     resident_id
     |> Rooms.attach(marks)

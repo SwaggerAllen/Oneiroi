@@ -24,7 +24,7 @@ defmodule Oneiroi.Sunna.WorkCareHoldTest do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Store.Session
+  alias Oneiroi.Kumbukumbu.ConversationStore.Session
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Sunna

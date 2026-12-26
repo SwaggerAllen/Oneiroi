@@ -33,7 +33,8 @@ defmodule Oneiroi.Kumbukumbu.BookmarkBleedTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Janus.Preparation.C0
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Store
+  alias Oneiroi.Kumbukumbu.MemoryStore
+  alias Oneiroi.Kumbukumbu.RetrievalStore
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Scope
   alias Oneiroi.Seshat
@@ -96,7 +97,7 @@ defmodule Oneiroi.Kumbukumbu.BookmarkBleedTest do
 
   defp citation_edges(id),
     do:
-      Scope.resident(id, fn -> Store.citation_edges_from(Enum.to_list(1..12)) end)
+      Scope.resident(id, fn -> RetrievalStore.citation_edges_from(Enum.to_list(1..12)) end)
       |> MapSet.new(&{&1.from_number, &1.to_number})
 
   test "her bookmark citing a housemate's #8 makes no edge to her own #8; her own slug still does",
@@ -150,7 +151,7 @@ defmodule Oneiroi.Kumbukumbu.BookmarkBleedTest do
   test "a scope nested in another leaves the outer one on the connection, so a write after it is hers alone",
        %{lily: lily, scarlett: s} do
     eights = fn ->
-      Repo.all(from(b in Store.Bookmark, where: b.number == 8, select: b.line))
+      Repo.all(from(b in MemoryStore.Bookmark, where: b.number == 8, select: b.line))
     end
 
     assert Scope.resident(s.id, fn ->
@@ -160,7 +161,7 @@ defmodule Oneiroi.Kumbukumbu.BookmarkBleedTest do
 
     assert Scope.resident(s.id, fn ->
              Scope.resident(lily.id, fn -> :ok end)
-             Store.bookmark(8).line
+             MemoryStore.bookmark(8).line
            end) == "#{s.slug}'s own line 8"
 
     # The case in production: the citation pattern's first build reads

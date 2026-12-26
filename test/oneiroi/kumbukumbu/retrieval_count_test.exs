@@ -14,7 +14,7 @@ defmodule Oneiroi.Kumbukumbu.RetrievalCountTest do
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Store.{RetrievalCount, RetrievalUse}
+  alias Oneiroi.Kumbukumbu.RetrievalStore.{RetrievalCount, RetrievalUse}
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.SimaQian.LogCopy

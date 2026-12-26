@@ -4,7 +4,7 @@ defmodule Oneiroi.Kumbukumbu.Edges.BookmarkCitations do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Domains
-  alias Oneiroi.Kumbukumbu.Store
+  alias Oneiroi.Kumbukumbu.MemoryStore
   alias Oneiroi.Scope
 
   @doc "Captures authored occurrences and eligibility in the writing context."
@@ -31,8 +31,8 @@ defmodule Oneiroi.Kumbukumbu.Edges.BookmarkCitations do
     books =
       Scope.resident(id, fn ->
         targets
-        |> Store.readable_citation_bookmarks(writer_session_key)
-        |> Enum.map(&Store.bookmark/1)
+        |> MemoryStore.readable_citation_bookmarks(writer_session_key)
+        |> Enum.map(&MemoryStore.bookmark/1)
         |> Enum.reject(&is_nil/1)
       end)
 

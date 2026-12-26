@@ -392,7 +392,7 @@ defmodule Oneiroi.Brain.CitationInputReachTest do
       Oneiroi.Scope.resident(lily.id, fn ->
         {1, _} =
           Oneiroi.Repo.update_all(
-            from(l in Oneiroi.Kumbukumbu.Store.HouseLetter,
+            from(l in Oneiroi.Kumbukumbu.MemoryStore.HouseLetter,
               where: l.resident_id == ^lily.id and l.number == ^n
             ),
             set: [text: "Changed."]

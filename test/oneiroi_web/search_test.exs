@@ -278,7 +278,7 @@ defmodule OneiroiWeb.SearchTest do
     # A tag left from before the agreement named its domains.
     Oneiroi.Scope.platform(fn ->
       Oneiroi.Repo.update_all(
-        from(m in Oneiroi.Kumbukumbu.Store.Message,
+        from(m in Oneiroi.Kumbukumbu.ConversationStore.Message,
           where: m.resident_id == ^ctx.id and m.turn_ref == "t-2"
         ),
         set: [domain: "business", domain_person: ctx.account.id]

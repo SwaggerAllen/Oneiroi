@@ -17,7 +17,7 @@ defmodule Oneiroi.Kumbukumbu.RankedMemoryTest do
   alias Oneiroi.Kumbukumbu.Edges
   alias Oneiroi.Kumbukumbu.Retrieval.Index
   alias Oneiroi.Kumbukumbu.Retrieval.Ranking
-  alias Oneiroi.Kumbukumbu.Store
+  alias Oneiroi.Kumbukumbu.RetrievalStore
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Scope
   alias Oneiroi.SimaQian.Export
@@ -215,7 +215,7 @@ defmodule Oneiroi.Kumbukumbu.RankedMemoryTest do
       {:ok, id: resident.id, key: key, actor: actor, brain: brain}
     end
 
-    defp edges(id), do: Scope.resident(id, fn -> Store.edges_from([1, 2, 3, 4, 5]) end)
+    defp edges(id), do: Scope.resident(id, fn -> RetrievalStore.edges_from([1, 2, 3, 4, 5]) end)
 
     test "the pins are the prefix's and never the index's", ctx do
       test = self()
@@ -272,7 +272,7 @@ defmodule Oneiroi.Kumbukumbu.RankedMemoryTest do
       assert edges(ctx.id) == []
 
       Scope.platform(fn ->
-        Oneiroi.Repo.insert_all(Store.Edge, [
+        Oneiroi.Repo.insert_all(RetrievalStore.Edge, [
           %{
             resident_id: ctx.id,
             from_number: 1,
@@ -294,7 +294,7 @@ defmodule Oneiroi.Kumbukumbu.RankedMemoryTest do
       slug = Oneiroi.AgathosDaimon.fetch(ctx.id) |> elem(1) |> Map.get(:slug)
 
       cites = fn ->
-        Scope.resident(ctx.id, fn -> Store.citation_edges_from([1, 2, 3, 4]) end)
+        Scope.resident(ctx.id, fn -> RetrievalStore.citation_edges_from([1, 2, 3, 4]) end)
         |> Map.new(&{{&1.from_number, &1.to_number}, &1.w})
       end
 
@@ -347,7 +347,7 @@ defmodule Oneiroi.Kumbukumbu.RankedMemoryTest do
         )
 
       assert %{{6, 3} => 0.1, {3, 6} => 0.1} =
-               Scope.resident(ctx.id, fn -> Store.citation_edges_from([3, 6]) end)
+               Scope.resident(ctx.id, fn -> RetrievalStore.citation_edges_from([3, 6]) end)
                |> Map.new(&{{&1.from_number, &1.to_number}, &1.w})
     end
 

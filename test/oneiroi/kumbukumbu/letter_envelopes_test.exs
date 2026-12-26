@@ -17,7 +17,7 @@ defmodule Oneiroi.Kumbukumbu.LetterEnvelopesTest do
   alias Oneiroi.Kumbukumbu.Events.Memory, as: Events
   alias Oneiroi.Kumbukumbu.Letters.LetterEnvelopes
   alias Oneiroi.Kumbukumbu.Memory.Projectors.Memory, as: Projector
-  alias Oneiroi.Kumbukumbu.Store.HouseLetter
+  alias Oneiroi.Kumbukumbu.MemoryStore.HouseLetter
 
   setup do
     a = Fixtures.account!()

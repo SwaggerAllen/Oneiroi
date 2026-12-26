@@ -30,10 +30,10 @@ defmodule Oneiroi.Kumbukumbu.Domains.SceneFacts do
 
   alias Oneiroi.AgathosDaimon.Events.EarlierSessionsRevealed
   alias Oneiroi.Config
+  alias Oneiroi.Kumbukumbu.ConversationStore
+  alias Oneiroi.Kumbukumbu.ConversationStore.Message
   alias Oneiroi.Kumbukumbu.Events
-  alias Oneiroi.Kumbukumbu.Store
-  alias Oneiroi.Kumbukumbu.Store.Message
-  alias Oneiroi.Kumbukumbu.Store.SceneFact
+  alias Oneiroi.Kumbukumbu.MemoryStore.SceneFact
   alias Oneiroi.Scope
 
   defmodule Range do
@@ -321,7 +321,9 @@ defmodule Oneiroi.Kumbukumbu.Domains.SceneFacts do
     # no statement or checkout grows with the resident's whole history.
     pairs
     |> Enum.chunk_every(@ranges_per_statement)
-    |> Enum.flat_map(fn batch -> Scope.resident(id, fn -> Store.scene_labels(id, batch) end) end)
+    |> Enum.flat_map(fn batch ->
+      Scope.resident(id, fn -> ConversationStore.scene_labels(id, batch) end)
+    end)
     |> Enum.group_by(fn [a, b | _] -> {a, b} end, fn [_, _, key, account, sealed, person, domain] ->
       label({nil, key, account, sealed, person, domain})
     end)
@@ -337,7 +339,9 @@ defmodule Oneiroi.Kumbukumbu.Domains.SceneFacts do
     for(s <- scenes, do: {s.from_turn, s.to_turn})
     |> Enum.uniq()
     |> Enum.chunk_every(@ranges_per_statement)
-    |> Enum.flat_map(fn batch -> Scope.resident(id, fn -> Store.scene_bounds(id, batch) end) end)
+    |> Enum.flat_map(fn batch ->
+      Scope.resident(id, fn -> ConversationStore.scene_bounds(id, batch) end)
+    end)
     |> Map.new(fn [a, b, key, first, last] -> {{a, b}, [key, first, last]} end)
   end
 
@@ -351,7 +355,9 @@ defmodule Oneiroi.Kumbukumbu.Domains.SceneFacts do
   def covered_terms(id, checks) do
     checks
     |> Enum.chunk_every(@ranges_per_statement)
-    |> Enum.flat_map(fn batch -> Scope.resident(id, fn -> Store.covered_terms(id, batch) end) end)
+    |> Enum.flat_map(fn batch ->
+      Scope.resident(id, fn -> ConversationStore.covered_terms(id, batch) end)
+    end)
     |> MapSet.new()
   end
 

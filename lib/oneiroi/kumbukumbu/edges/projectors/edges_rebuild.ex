@@ -25,29 +25,29 @@ defmodule Oneiroi.Kumbukumbu.Edges.Projectors.EdgesRebuild do
     consistency: :eventual,
     start_from: :origin,
     notices: false,
-    pace: {:"Elixir.Oneiroi.Kumbukumbu.Store", :edge_tables_pace_ms},
+    pace: {:"Elixir.Oneiroi.Kumbukumbu.RetrievalStore", :edge_tables_pace_ms},
     subscription_opts: [max_size: 100, checkpoint_threshold: 100, checkpoint_after: 5_000]
 
   alias Ecto.Multi
   alias Oneiroi.Kumbukumbu.Edges.Projectors.EdgeFold
   alias Oneiroi.Kumbukumbu.Events.Memory, as: MemoryEvents
-  alias Oneiroi.Kumbukumbu.Store
+  alias Oneiroi.Kumbukumbu.RetrievalStore
 
   fold(%MemoryEvents.CitationsRecorded{} = e, _metadata, fn multi ->
     Multi.run(multi, :citations, fn repo, _changes ->
-      {:ok, EdgeFold.citations(repo, e, Store.edge_tables_of(3))}
+      {:ok, EdgeFold.citations(repo, e, RetrievalStore.edge_tables_of(3))}
     end)
   end)
 
   fold(%MemoryEvents.BookmarkAdded{} = e, _metadata, fn multi ->
     Multi.run(multi, :citations, fn repo, _changes ->
-      {:ok, EdgeFold.bookmark(repo, e, Store.edge_tables_of(3))}
+      {:ok, EdgeFold.bookmark(repo, e, RetrievalStore.edge_tables_of(3))}
     end)
   end)
 
   fold(%MemoryEvents.BookmarkCitationsChanged{} = e, _metadata, fn multi ->
     Multi.run(multi, :citations, fn repo, _changes ->
-      {:ok, EdgeFold.bookmark(repo, e, Store.edge_tables_of(3))}
+      {:ok, EdgeFold.bookmark(repo, e, RetrievalStore.edge_tables_of(3))}
     end)
   end)
 end

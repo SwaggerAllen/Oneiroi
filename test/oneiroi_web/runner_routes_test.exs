@@ -28,7 +28,7 @@ defmodule OneiroiWeb.RunnerRoutesTest do
   alias Oneiroi.Brain.Tools.ToolUse
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Store.TurnSurface
+  alias Oneiroi.Kumbukumbu.ConversationStore.TurnSurface
   alias Oneiroi.Nisaba.Catalog.Row
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Nisaba.Store.Usage

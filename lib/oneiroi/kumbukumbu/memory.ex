@@ -16,7 +16,9 @@ defmodule Oneiroi.Kumbukumbu.Memory do
       Oneiroi.Kumbukumbu.MemoryStream,
       Oneiroi.Kumbukumbu.Retrieval,
       Oneiroi.Kumbukumbu.Sessions,
-      Oneiroi.Kumbukumbu.Store,
+      Oneiroi.Kumbukumbu.ConversationStore,
+      Oneiroi.Kumbukumbu.MemoryStore,
+      Oneiroi.Kumbukumbu.RetrievalStore,
       Oneiroi.Kumbukumbu.Traversal,
       Oneiroi.Kumbukumbu.Error
     ],

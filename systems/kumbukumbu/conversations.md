@@ -3,8 +3,6 @@ paths:
   - lib/oneiroi/kumbukumbu/conversations/service.ex
   - lib/oneiroi/kumbukumbu/conversations.ex
   - lib/oneiroi/kumbukumbu/conversations/days.ex
-  - lib/oneiroi/kumbukumbu/store/conversation.ex
-  - lib/oneiroi/kumbukumbu/store/tool_call.ex
   - lib/oneiroi/kumbukumbu/conversations/tool_calls.ex
   - lib/oneiroi/kumbukumbu/conversations/projectors/conversations.ex
   - priv/repo/migrations/20261029000040_kumbukumbu.exs
@@ -44,13 +42,13 @@ scope: Sessions, turns and their transcripts: capture, visibility, session kinds
 
 # kumbukumbu/conversations
 
-What a resident's sessions and turns are and how they are read: a turn claimed, started, captured and compacted, the transcript it leaves, and each turn's recorded context and tool calls. Its code is the conversation aggregate, its events and projector, the store's conversation schemas and queries, the session-kind rule, the turn-context record and its text store, the tool-call records, and the conversation and tool-call controllers, as the file map lists.
+What a resident's sessions and turns are and how they are read: a turn claimed, started, captured and compacted, the transcript it leaves, and each turn's recorded context and tool calls. Its code is the conversation aggregate, its events and projector, the session-kind rule, the tool-call records, and the conversation and tool-call controllers, as the file map lists.
 
 ## #1 Owns
 
 Every session's stream and what it records: the session's opening, its kind and label, its privacy and sharing, its turns claimed, started, captured and compacted, capture failures and how each was settled, the context each turn was assembled with (each section's words stored once per resident by digest and read back through one reader), and each tool call's own record beside the transcript line. The session and message rows, readable by the resident and by the account party to the session; a transcript's order, paging, sorting and date ranges, the window around a moment, the navigator's per-day track, a day's conversations by their shape, the counts the witness's unread reads, and a conversation's snapshot.
 
-Its tables: `kumbukumbu_session`, `kumbukumbu_message`, `kumbukumbu_capture_failure`, `kumbukumbu_context_injection`, `kumbukumbu_turn_surface`, `kumbukumbu_context_text`, `kumbukumbu_tool_call` and `kumbukumbu_tool_call_missing`.
+Its tables, whose schemas and queries kumbukumbu/conversation-store holds with the turn-context record and its text store: `kumbukumbu_session`, `kumbukumbu_message`, `kumbukumbu_capture_failure`, `kumbukumbu_context_injection`, `kumbukumbu_turn_surface`, `kumbukumbu_context_text`, `kumbukumbu_tool_call` and `kumbukumbu_tool_call_missing`.
 
 ## Decisions
 
@@ -173,4 +171,4 @@ Each is a named test, and its reviews check against it: call records and their r
 
 What its code calls, as its nested boundary declares it.
 
-Boundary deps, as `lib/oneiroi/kumbukumbu/conversations.ex` declares them: agathos-daimon, kumbukumbu/domains, kumbukumbu/coders, kumbukumbu/conversation, kumbukumbu/error, kumbukumbu/events, kumbukumbu/letters, kumbukumbu/retrieval, kumbukumbu/sessions, kumbukumbu/store, kumbukumbu/traversal.
+Boundary deps, as `lib/oneiroi/kumbukumbu/conversations.ex` declares them: agathos-daimon, kumbukumbu/coders, kumbukumbu/conversation, kumbukumbu/conversation-store, kumbukumbu/domains, kumbukumbu/error, kumbukumbu/events, kumbukumbu/letters, kumbukumbu/memory-store, kumbukumbu/retrieval, kumbukumbu/retrieval-store, kumbukumbu/sessions, kumbukumbu/traversal.

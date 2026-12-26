@@ -2,7 +2,7 @@
 # sessions, their messages, the capture failures and the context
 # injected into each turn.
 
-defmodule Oneiroi.Kumbukumbu.Store.Session do
+defmodule Oneiroi.Kumbukumbu.ConversationStore.Session do
   @moduledoc "One session: its key, kind, adapter, parties and the shape of its transcript."
   use Ecto.Schema
   @primary_key false
@@ -54,7 +54,7 @@ defmodule Oneiroi.Kumbukumbu.Store.Session do
   def last_at(s), do: s.open_turn_at || s.last_turn_at || s.opened_at
 end
 
-defmodule Oneiroi.Kumbukumbu.Store.Message do
+defmodule Oneiroi.Kumbukumbu.ConversationStore.Message do
   @moduledoc "One message of a turn, keyed by (session, sent_at, hash) as spec §3.2 carries from David."
   use Ecto.Schema
   @primary_key false
@@ -92,7 +92,7 @@ defmodule Oneiroi.Kumbukumbu.Store.Message do
   @type t :: %__MODULE__{}
 end
 
-defmodule Oneiroi.Kumbukumbu.Store.ThreadReply do
+defmodule Oneiroi.Kumbukumbu.ConversationStore.ThreadReply do
   @moduledoc "A turn whose answer is also a thread reply (kumbukumbu#146): unread in its thread alone."
   use Ecto.Schema
   @primary_key false
@@ -109,7 +109,7 @@ defmodule Oneiroi.Kumbukumbu.Store.ThreadReply do
   @type t :: %__MODULE__{}
 end
 
-defmodule Oneiroi.Kumbukumbu.Store.CaptureFailure do
+defmodule Oneiroi.Kumbukumbu.ConversationStore.CaptureFailure do
   @moduledoc "A turn an adapter could not deliver whole, until retried or marked lost."
   use Ecto.Schema
   @primary_key false
@@ -130,7 +130,7 @@ defmodule Oneiroi.Kumbukumbu.Store.CaptureFailure do
   @type t :: %__MODULE__{}
 end
 
-defmodule Oneiroi.Kumbukumbu.Store.ContextInjection do
+defmodule Oneiroi.Kumbukumbu.ConversationStore.ContextInjection do
   @moduledoc "One blob the memory agent put in front of the brain for a turn, with its reason (spec §5)."
   use Ecto.Schema
   @primary_key false
@@ -154,7 +154,7 @@ defmodule Oneiroi.Kumbukumbu.Store.ContextInjection do
   @type t :: %__MODULE__{}
 end
 
-defmodule Oneiroi.Kumbukumbu.Store.ContextText do
+defmodule Oneiroi.Kumbukumbu.ConversationStore.ContextText do
   @moduledoc "A resident's context text, stored once under its hash (kumbukumbu#174)."
   use Ecto.Schema
 
@@ -170,7 +170,7 @@ end
 # A coder's conversation (kumbukumbu#169-#171): its turns, delegations,
 # attempt lines, settlements and the wakes issued for its letters.
 
-defmodule Oneiroi.Kumbukumbu.Store.Turn do
+defmodule Oneiroi.Kumbukumbu.ConversationStore.Turn do
   @moduledoc "A started turn (kumbukumbu#169, #170): what its runtime reported, who spoke, the lease's hash, and how it ended."
   use Ecto.Schema
   @primary_key false
@@ -196,7 +196,7 @@ defmodule Oneiroi.Kumbukumbu.Store.Turn do
   @type t :: %__MODULE__{}
 end
 
-defmodule Oneiroi.Kumbukumbu.Store.Delegation do
+defmodule Oneiroi.Kumbukumbu.ConversationStore.Delegation do
   @moduledoc "A secondary run registered against a turn lease (kumbukumbu#170), and its end."
   use Ecto.Schema
   @primary_key false
@@ -228,7 +228,7 @@ defmodule Oneiroi.Kumbukumbu.Store.Delegation do
   @type t :: %__MODULE__{}
 end
 
-defmodule Oneiroi.Kumbukumbu.Store.Attempt do
+defmodule Oneiroi.Kumbukumbu.ConversationStore.Attempt do
   @moduledoc "One line of a turn's local attempt record (kumbukumbu#171)."
   use Ecto.Schema
   @primary_key false
@@ -246,7 +246,7 @@ defmodule Oneiroi.Kumbukumbu.Store.Attempt do
   @type t :: %__MODULE__{}
 end
 
-defmodule Oneiroi.Kumbukumbu.Store.Settlement do
+defmodule Oneiroi.Kumbukumbu.ConversationStore.Settlement do
   @moduledoc "A runtime turn's settlement (kumbukumbu#171): its terminal and count, and the verdict once every counted line arrived."
   use Ecto.Schema
   @primary_key false
@@ -265,7 +265,7 @@ defmodule Oneiroi.Kumbukumbu.Store.Settlement do
   @type t :: %__MODULE__{}
 end
 
-defmodule Oneiroi.Kumbukumbu.Store.Wake do
+defmodule Oneiroi.Kumbukumbu.ConversationStore.Wake do
   @moduledoc "A wake or Stop continuation issued for a letter (kumbukumbu#169), by its nonce's hash, and the turn that answered it."
   use Ecto.Schema
   @primary_key false
@@ -286,7 +286,7 @@ defmodule Oneiroi.Kumbukumbu.Store.Wake do
   @type t :: %__MODULE__{}
 end
 
-defmodule Oneiroi.Kumbukumbu.Store.TurnSurface do
+defmodule Oneiroi.Kumbukumbu.ConversationStore.TurnSurface do
   @moduledoc "A resident turn's opening kind and scheduled tool additions, fixed by its ref."
   use Ecto.Schema
   @primary_key false
@@ -303,7 +303,7 @@ defmodule Oneiroi.Kumbukumbu.Store.TurnSurface do
   end
 end
 
-defmodule Oneiroi.Kumbukumbu.Store.ReachEvidence do
+defmodule Oneiroi.Kumbukumbu.ConversationStore.ReachEvidence do
   @moduledoc "Structured reach and build facts recorded for one captured turn."
   use Ecto.Schema
   @primary_key false

@@ -7,7 +7,7 @@ defmodule Oneiroi.Kumbukumbu.ReadIndexesTest do
 
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Store.ContextInjection
+  alias Oneiroi.Kumbukumbu.ConversationStore.ContextInjection
   alias Oneiroi.Repo
   alias Oneiroi.Scope
 

@@ -9,18 +9,18 @@ defmodule Oneiroi.Kumbukumbu.Memory.Projectors.Memory do
   alias Ecto.Multi
   alias Oneiroi.Kumbukumbu.Events.Memory, as: Events
 
-  alias Oneiroi.Kumbukumbu.Store.{
+  alias Oneiroi.Kumbukumbu.MemoryStore.{
     Bookmark,
     BookmarkProposal,
-    CoderSlot,
     DerivedLabel,
     HouseLetter,
     RecordProposal,
     Revision,
     Tag,
-    Tagging,
-    Wake
+    Tagging
   }
+
+  alias Oneiroi.Kumbukumbu.ConversationStore.{CoderSlot, Wake}
 
   alias Oneiroi.Kumbukumbu.Letters
 

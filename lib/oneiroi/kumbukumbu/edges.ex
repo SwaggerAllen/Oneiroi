@@ -31,7 +31,9 @@ defmodule Oneiroi.Kumbukumbu.Edges do
       Oneiroi.AgathosDaimon,
       Oneiroi.Kumbukumbu.Domains,
       Oneiroi.Kumbukumbu.Events,
-      Oneiroi.Kumbukumbu.Store
+      Oneiroi.Kumbukumbu.ConversationStore,
+      Oneiroi.Kumbukumbu.MemoryStore,
+      Oneiroi.Kumbukumbu.RetrievalStore
     ]
 
   use Oneiroi.Subsystem, system: :kumbukumbu, slug: :edges, dynamic: [:children]
@@ -39,8 +41,7 @@ defmodule Oneiroi.Kumbukumbu.Edges do
   alias Oneiroi.Kumbukumbu.Edges.BookmarkCitations
   alias Oneiroi.Kumbukumbu.Edges.Learning
   alias Oneiroi.Kumbukumbu.Edges.Weights
-  alias Oneiroi.Kumbukumbu.Store
-
+  alias Oneiroi.Kumbukumbu.RetrievalStore
   @type change :: Weights.change()
 
   defexport(below_floor?(arg1, arg2), span: false, do: Weights.below_floor?(arg1, arg2))
@@ -88,11 +89,11 @@ defmodule Oneiroi.Kumbukumbu.Edges do
   @doc false
   def children do
     [Oneiroi.Kumbukumbu.Edges.Projectors.Edges] ++
-      if(Store.edge_tables_rebuilding?(),
+      if(RetrievalStore.edge_tables_rebuilding?(),
         do: [Oneiroi.Kumbukumbu.Edges.Projectors.EdgesRebuild],
         else: []
       ) ++
-      if(Store.edge_tables_refolding?(),
+      if(RetrievalStore.edge_tables_refolding?(),
         do: [Oneiroi.Kumbukumbu.Edges.Projectors.EdgesRefold],
         else: []
       )
@@ -154,7 +155,35 @@ defmodule Oneiroi.Kumbukumbu.Edges do
        default: "10",
        tag: :bound,
        usage:
-         "ε in thousandths: a learned connection nearer neutral than this after a turn's learning is deleted, its citations untouched (kumbukumbu#160); a guess"}
+         "ε in thousandths: a learned connection nearer neutral than this after a turn's learning is deleted, its citations untouched (kumbukumbu#160); a guess"},
+      {:edges_rebuild, "KUMBUKUMBU_EDGES_REBUILD",
+       cast: &__MODULE__.cast_edges_rebuild/1,
+       default: "off",
+       usage:
+         "the edges' rebuild from the log's first event (kumbukumbu#129): off starts no subscription (the default, so a deploy does nothing); on runs kumbukumbu_edges_3 into its own tables while the readers keep kumbukumbu_edges_2's; swapped keeps it running and moves the readers to its tables, set once GET /v1/ops/subscriptions shows it caught up, and set back to on to undo"},
+      {:edges_rebuild_pace_ms, "KUMBUKUMBU_EDGES_REBUILD_PACE_MS",
+       cast: :integer,
+       default: "10",
+       tag: :bound,
+       usage:
+         "how long the edges' rebuild pauses after each event it folds, in milliseconds (kumbukumbu#129), so its replay from the origin does not take the database from the live platform; 0 for none once it has caught up; a guess"},
+      # The cutover refold (kumbukumbu#162): off until the operator starts
+      # it, as the rebuild above.
+      {:edges_refold, "KUMBUKUMBU_EDGES_REFOLD",
+       cast: &__MODULE__.cast_edges_rebuild/1,
+       default: "off",
+       usage:
+         "the cutover refold of the learned connections from the recorded feedback (kumbukumbu#162): off starts no subscription (the default, so a deploy does nothing); on runs kumbukumbu_edges_4 from the log's first event into its own tables while the ranking keeps reading the stored weights it read before; swapped keeps it running and moves the ranking's learned weights to its table, set once GET /v1/ops/subscriptions shows it caught up, and set back to on to undo"}
     ]
+  end
+
+  @doc false
+  def cast_edges_rebuild("off"), do: {:ok, :off}
+  def cast_edges_rebuild("on"), do: {:ok, :on}
+  def cast_edges_rebuild("swapped"), do: {:ok, :swapped}
+
+  def cast_edges_rebuild(other) do
+    # oneiroi:allow error_site: a config cast's contract is {:error, report_line}, printed at boot (Oneiroi.Config)
+    {:error, "is #{inspect(other)}, expected off, on or swapped"}
   end
 end

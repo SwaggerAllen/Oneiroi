@@ -13,13 +13,15 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
   alias Oneiroi.Kumbukumbu.Coders
   alias Oneiroi.Kumbukumbu.Conversation
   alias Oneiroi.Kumbukumbu.Conversation.Commands
+  alias Oneiroi.Kumbukumbu.ConversationStore
+  alias Oneiroi.Kumbukumbu.ConversationStore.TurnSurface
   alias Oneiroi.Kumbukumbu.Domains
   alias Oneiroi.Kumbukumbu.Error
   alias Oneiroi.Kumbukumbu.Letters
+  alias Oneiroi.Kumbukumbu.MemoryStore
   alias Oneiroi.Kumbukumbu.Retrieval
+  alias Oneiroi.Kumbukumbu.RetrievalStore
   alias Oneiroi.Kumbukumbu.Sessions
-  alias Oneiroi.Kumbukumbu.Store
-  alias Oneiroi.Kumbukumbu.Store.TurnSurface
   alias Oneiroi.Kumbukumbu.Traversal
   alias Oneiroi.Repo
   alias Oneiroi.Scope
@@ -119,7 +121,9 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
   @spec runtime_attached?(String.t(), String.t()) :: boolean()
   def runtime_attached?(resident_id, runtime)
       when is_binary(resident_id) and is_binary(runtime) do
-    Scope.resident(resident_id, fn -> Store.runtime_attached?(resident_id, runtime) end)
+    Scope.resident(resident_id, fn ->
+      ConversationStore.runtime_attached?(resident_id, runtime)
+    end)
   end
 
   def runtime_attached?(_resident_id, _runtime), do: false
@@ -199,7 +203,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
   defp whose(resident_id, key, person) do
     person ||
       Scope.resident(resident_id, fn ->
-        case Store.session(key) do
+        case ConversationStore.session(key) do
           nil -> nil
           session -> Domains.rooms_counterpart(session, resident_id)
         end
@@ -262,7 +266,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
 
   @doc "The threads a session's turns are replies in (kumbukumbu#146), by turn ref, under a scope."
   def thread_replies(scope, key, turn_refs),
-    do: Scope.run(scope, fn -> Store.thread_replies(key, turn_refs) end)
+    do: Scope.run(scope, fn -> ConversationStore.thread_replies(key, turn_refs) end)
 
   defp blank_nil(d) when is_binary(d), do: if(String.trim(d) == "", do: nil, else: String.trim(d))
   defp blank_nil(_d), do: nil
@@ -278,7 +282,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
   """
   def main_session(resident_id, account_id, %Actor{} = actor) do
     existing =
-      Scope.account(account_id, fn -> Store.first_main(resident_id) end)
+      Scope.account(account_id, fn -> ConversationStore.first_main(resident_id) end)
 
     case existing do
       %{key: key} -> {:ok, key}
@@ -434,7 +438,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
       resident_id: resident_id,
       session_key: key,
       turn_ref: turn_ref,
-      injections: Enum.map(injections, &Store.context_record_injection/1),
+      injections: Enum.map(injections, &ConversationStore.context_record_injection/1),
       reach_evidence: opts[:reach_evidence]
     }
 
@@ -492,7 +496,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
   def tool_calls_missing(resident_id, key, turn_ref) do
     Scope.resident(resident_id, fn ->
       Repo.insert_all(
-        Store.ToolCallMissing,
+        ConversationStore.ToolCallMissing,
         [%{resident_id: resident_id, session_key: key, turn_ref: turn_ref, at: Clock.now()}],
         on_conflict: :nothing
       )
@@ -661,7 +665,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
     if map_size(by_return) > 0, do: by_return
   end
 
-  def report_acts(id, n), do: Scope.resident(id, fn -> Store.report_acts(id, n) end)
+  def report_acts(id, n), do: Scope.resident(id, fn -> RetrievalStore.report_acts(id, n) end)
 
   defp citation_paths(uses) do
     paths = Map.new(for %{target: target, citation_paths: paths} <- uses, do: {target, paths})
@@ -696,10 +700,10 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
     end
   end
 
-  @doc "Each target retrieval touched, with its counts by stage, under the scope (`Store.retrieval_counts/1`)."
+  @doc "Each target retrieval touched, with its counts by stage, under the scope (`RetrievalStore.retrieval_counts/1`)."
   def retrieval(scope, opts \\ []) do
     if scope == :platform do
-      Scope.platform(fn -> Store.retrieval_counts(opts) end)
+      Scope.platform(fn -> RetrievalStore.retrieval_counts(opts) end)
     else
       resident_counts(scope, opts)
     end
@@ -709,7 +713,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
     ids =
       case {scope, opts[:resident_id]} do
         {{:resident, id}, nil} -> [id]
-        {_, nil} -> Scope.run(scope, &Store.retrieval_residents/0)
+        {_, nil} -> Scope.run(scope, &RetrievalStore.retrieval_residents/0)
         {_, id} -> [id]
       end
 
@@ -718,7 +722,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
 
   defp scoped_counts(scope, id, opts) do
     query = opts |> Keyword.drop([:target, :kind]) |> Keyword.put(:resident_id, id)
-    rows = Scope.run(scope, fn -> Store.retrieval_counts(query) end)
+    rows = Scope.run(scope, fn -> RetrievalStore.retrieval_counts(query) end)
     rows = Retrieval.recall_history_counts(scope, id, rows, opts)
 
     for row <- Retrieval.common_recall_visible(scope, id, rows),
@@ -806,7 +810,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
 
   @doc "A resident's capture failure by its turn's ref, open or settled; nil when there is none."
   def failure(resident_id, turn_ref),
-    do: Scope.resident(resident_id, fn -> Store.failure(resident_id, turn_ref) end)
+    do: Scope.resident(resident_id, fn -> ConversationStore.failure(resident_id, turn_ref) end)
 
   def share_session(resident_id, key, note, %Actor{} = actor) do
     command = %Commands.ShareSession{
@@ -824,7 +828,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
   # ---- reads ----
 
   @doc "The sessions a scope sees: `{:account, id}` for a witness, `{:resident, id}` for the brain."
-  def sessions(scope), do: Scope.run(scope, fn -> Store.sessions() end)
+  def sessions(scope), do: Scope.run(scope, fn -> ConversationStore.sessions() end)
 
   # A private, unshared session is a locked row to the account party:
   # listed, never opened (spec §6.3). The messages are keyed away from
@@ -832,7 +836,9 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
   # this refusal say the same thing.
   def transcript(scope, key) do
     with {:ok, session, _} <- visible(scope, key),
-         do: {:ok, session, seen(scope, Scope.run(scope, fn -> Store.messages(key) end))}
+         do:
+           {:ok, session,
+            seen(scope, Scope.run(scope, fn -> ConversationStore.messages(key) end))}
   end
 
   @sealed_words "[sealed: her answer to a letter between residents; its words are the letter's parties' alone (kumbukumbu#95)]"
@@ -912,8 +918,8 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
   def transcript_range(scope, key, offset, limit) do
     with {:ok, session, _} <- visible(scope, key) do
       Scope.run(scope, fn ->
-        {:ok, session, seen(scope, Store.messages_range(key, offset, limit)),
-         Store.message_count(key)}
+        {:ok, session, seen(scope, ConversationStore.messages_range(key, offset, limit)),
+         ConversationStore.message_count(key)}
       end)
     end
   end
@@ -933,7 +939,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
 
   # Only infer that nothing was folded when the context fingerprint exists.
   defp surface_notice(key, ref) do
-    rows = Store.surface_injections(key, ref)
+    rows = ConversationStore.surface_injections(key, ref)
 
     case Enum.find(rows, &(&1.label == "tool_surface")) do
       nil when rows == [] -> "notice unavailable"
@@ -945,7 +951,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
   @doc "Where a turn sits in its conversation (kumbukumbu#94): `{offset, count}` or nil."
   def turn_place(scope, key, turn_ref) do
     with {:ok, _session, _} <- visible(scope, key),
-         do: Scope.run(scope, fn -> Store.turn_place(key, turn_ref) end)
+         do: Scope.run(scope, fn -> ConversationStore.turn_place(key, turn_ref) end)
   end
 
   @doc """
@@ -954,8 +960,11 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
   """
   def turn_exists?(scope, key, turn_ref) do
     case visible(scope, key) do
-      {:ok, _session, _} -> Scope.run(scope, fn -> Store.turn_exists?(key, turn_ref) end)
-      _ -> false
+      {:ok, _session, _} ->
+        Scope.run(scope, fn -> ConversationStore.turn_exists?(key, turn_ref) end)
+
+      _ ->
+        false
     end
   end
 
@@ -966,18 +975,20 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
 
   @doc "Whether a turn of hers is sealed to a letter's parties (kumbukumbu#95), read under her own scope."
   def turn_sealed?(resident_id, key, turn_ref),
-    do: Scope.resident(resident_id, fn -> Store.turn_sealed?(key, turn_ref) end)
+    do: Scope.resident(resident_id, fn -> ConversationStore.turn_sealed?(key, turn_ref) end)
 
   @doc "The turn that holds a ledger's sequence (kumbukumbu#163): its ref, or nil; refused as `transcript/2` refuses."
   def turn_of_sequence(scope, key, sequence) when is_integer(sequence) do
     with {:ok, _session, _} <- visible(scope, key),
-         do: Scope.run(scope, fn -> Store.turn_of_sequence(key, sequence) end)
+         do: Scope.run(scope, fn -> ConversationStore.turn_of_sequence(key, sequence) end)
   end
 
   @doc "A page of a session's transcript under a scope: the session, the last `limit` messages before the `{sequence, position}` cursor (nil for the newest), and whether earlier ones remain."
   def transcript_page(scope, key, before, limit) do
     with {:ok, session, _} <- visible(scope, key) do
-      {messages, more} = Scope.run(scope, fn -> Store.messages_page(key, before, limit) end)
+      {messages, more} =
+        Scope.run(scope, fn -> ConversationStore.messages_page(key, before, limit) end)
+
       {:ok, session, seen(scope, messages), more}
     end
   end
@@ -986,7 +997,9 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
   def transcript_after(scope, key, after_cursor, limit, opts \\ []) do
     with {:ok, session, _} <- visible(scope, key) do
       {messages, more} =
-        Scope.run(scope, fn -> Store.messages_after(key, after_cursor, limit, opts) end)
+        Scope.run(scope, fn ->
+          ConversationStore.messages_after(key, after_cursor, limit, opts)
+        end)
 
       {:ok, session, seen(scope, messages), more}
     end
@@ -1006,7 +1019,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
   end
 
   defp around(session, key, anchor, limit) do
-    case Store.anchor_message(key, anchor) do
+    case ConversationStore.anchor_message(key, anchor) do
       nil ->
         {:error,
          Error.new(:kumbukumbu_no_such_message, :kumbukumbu_transcript_anchor_absent, key: key)}
@@ -1020,13 +1033,13 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
   # other, so the window is `limit` long while the session holds that many.
   defp window(key, at, limit) do
     cursor = {at.sequence, at.position}
-    {earlier, more_before} = Store.messages_page(key, cursor, div(limit, 2))
+    {earlier, more_before} = ConversationStore.messages_page(key, cursor, div(limit, 2))
     room = max(limit - 1 - length(earlier), 0)
-    {later, more_after} = Store.messages_after(key, cursor, room)
+    {later, more_after} = ConversationStore.messages_after(key, cursor, room)
 
     {earlier, more_before} =
       if more_before and length(later) < room,
-        do: Store.messages_page(key, cursor, max(limit - 1 - length(later), 0)),
+        do: ConversationStore.messages_page(key, cursor, max(limit - 1 - length(later), 0)),
         else: {earlier, more_before}
 
     %{
@@ -1049,7 +1062,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
 
   defp visible(scope, key) do
     Scope.run(scope, fn ->
-      case {scope, Store.session(key)} do
+      case {scope, ConversationStore.session(key)} do
         {_scope, nil} ->
           {:error,
            Error.new(:kumbukumbu_no_such_session, :kumbukumbu_transcript_session_absent, key: key)}
@@ -1068,23 +1081,23 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
 
   @doc "Every message sent in [from, to) across the resident's sessions: the nightly pass's read."
   def messages_between(resident_id, from, to),
-    do: Scope.resident(resident_id, fn -> Store.messages_between(from, to) end)
+    do: Scope.resident(resident_id, fn -> ConversationStore.messages_between(from, to) end)
 
   @doc "The live transcript: the last `count` messages since the session's compaction."
   def recent(resident_id, key, count),
-    do: Scope.resident(resident_id, fn -> Store.recent_messages(key, count) end)
+    do: Scope.resident(resident_id, fn -> ConversationStore.recent_messages(key, count) end)
 
   @doc "How many turns the resident's conversations of `kind` captured since `at`."
   def turns_since(resident_id, kind, at),
-    do: Scope.resident(resident_id, fn -> Store.turns_since(kind, at) end)
+    do: Scope.resident(resident_id, fn -> ConversationStore.turns_since(kind, at) end)
 
   @doc "The conversations with messages in `[from, to)` (kumbukumbu#73)."
   def day_sessions(resident_id, from_at, to_at),
-    do: Scope.resident(resident_id, fn -> Store.day_sessions(from_at, to_at) end)
+    do: Scope.resident(resident_id, fn -> ConversationStore.day_sessions(from_at, to_at) end)
 
   @doc "The turns named into a domain in `[from, to)` (kumbukumbu#100)."
   def day_tag_points(resident_id, from_at, to_at),
-    do: Scope.resident(resident_id, fn -> Store.day_tag_points(from_at, to_at) end)
+    do: Scope.resident(resident_id, fn -> ConversationStore.day_tag_points(from_at, to_at) end)
 
   @doc """
   Returns to the common room every turn in `[from, to)` named into a
@@ -1112,24 +1125,24 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
   def counts(resident_id, key, at),
     do:
       Scope.resident(resident_id, fn ->
-        {Store.count_before(key, at), Store.message_count(key)}
+        {ConversationStore.count_before(key, at), ConversationStore.message_count(key)}
       end)
 
   @doc "The last `count` messages of a session whatever any compaction covered, and how many it holds in all (brain#60, truncation)."
   def latest(resident_id, key, count),
     do:
       Scope.resident(resident_id, fn ->
-        {Store.latest_messages(key, count), Store.message_count(key)}
+        {ConversationStore.latest_messages(key, count), ConversationStore.message_count(key)}
       end)
 
   @doc "The last `count` messages of a session whatever any compaction covered, without counting the session (kumbukumbu#139)."
   def latest_messages(resident_id, key, count),
-    do: Scope.resident(resident_id, fn -> Store.latest_messages(key, count) end)
+    do: Scope.resident(resident_id, fn -> ConversationStore.latest_messages(key, count) end)
 
   @doc "The session and what compaction has not covered: the count of messages after it, and those messages."
   def uncompacted(resident_id, key) do
     Scope.resident(resident_id, fn ->
-      case Store.session(key) do
+      case ConversationStore.session(key) do
         nil ->
           {:error,
            Error.new(:kumbukumbu_no_such_session, :kumbukumbu_uncompacted_session_absent,
@@ -1137,7 +1150,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
            )}
 
         s ->
-          count = Store.messages_after(key, s.compacted_through)
+          count = ConversationStore.messages_after(key, s.compacted_through)
           {:ok, s, count}
       end
     end)
@@ -1146,7 +1159,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
   @doc "The adapter's open turn: `{session_key, turn_ref}` of its latest started, uncaptured turn, or nil."
   def open_turn(resident_id, adapter) do
     Scope.resident(resident_id, fn ->
-      case Store.open_turn(adapter) do
+      case ConversationStore.open_turn(adapter) do
         nil -> nil
         s -> {s.key, s.open_turn_ref}
       end
@@ -1174,7 +1187,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
           open: non_neg_integer()
         }
   def attribute(resident_id, adapter, named) do
-    open = Scope.resident(resident_id, fn -> Store.open_turns(adapter) end)
+    open = Scope.resident(resident_id, fn -> ConversationStore.open_turns(adapter) end)
 
     attribution =
       case {Enum.find(open, &(is_binary(named) and &1.open_turn_ref == named)), open} do
@@ -1222,7 +1235,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
 
     Scope.resident(resident_id, fn ->
       kinds
-      |> Store.open_since(since, flight_since)
+      |> ConversationStore.open_since(since, flight_since)
       |> Enum.sort_by(&{DateTime.to_unix(last_at(&1), :microsecond), &1.key}, :desc)
       |> Enum.map(fn s ->
         %{
@@ -1240,31 +1253,34 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
   end
 
   @doc "When a session was last spoken in: its open turn's start, else its last captured turn, else its opening."
-  @spec last_at(Store.Session.t()) :: DateTime.t()
-  defdelegate last_at(s), to: Store.Session
+  @spec last_at(ConversationStore.Session.t()) :: DateTime.t()
+  defdelegate last_at(s), to: ConversationStore.Session
 
   @doc "How many things each turn of a session drew on, by turn ref, under a scope: the inspector's counts; of the turns in `turn_refs` when given (kumbukumbu#122)."
   def drew_on(scope, key, turn_refs \\ :all),
-    do: Scope.run(scope, fn -> Store.drew_on(key, turn_refs) end)
+    do: Scope.run(scope, fn -> ConversationStore.drew_on(key, turn_refs) end)
 
   @doc "Every message after the compaction, in order."
   def since_compaction(resident_id, key) do
     Scope.resident(resident_id, fn ->
-      case Store.session(key) do
-        nil -> []
-        s -> key |> Store.messages() |> Enum.filter(&(&1.sequence > s.compacted_through))
+      case ConversationStore.session(key) do
+        nil ->
+          []
+
+        s ->
+          key |> ConversationStore.messages() |> Enum.filter(&(&1.sequence > s.compacted_through))
       end
     end)
   end
 
   @doc "How often she called the tools named since `since`, by day and conversation kind, under a scope (kumbukumbu#71)."
   def tool_uses(scope, resident_id, names, since),
-    do: Scope.run(scope, fn -> Store.tool_uses(resident_id, names, since) end)
+    do: Scope.run(scope, fn -> ConversationStore.tool_uses(resident_id, names, since) end)
 
   def tool_uses(scope, resident_id, names, since, selectors) do
     Scope.run(scope, fn ->
-      historical = Store.tool_uses(resident_id, names, since)
-      canonical = Store.canonical_tool_uses(resident_id, selectors, since)
+      historical = ConversationStore.tool_uses(resident_id, names, since)
+      canonical = ConversationStore.canonical_tool_uses(resident_id, selectors, since)
 
       (historical ++ canonical)
       |> Enum.group_by(&Map.take(&1, [:name, :day, :kind]), & &1.count)
@@ -1276,7 +1292,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
   @doc "A session's kind, or nil when the resident holds no such session."
   def session_started?(resident_id, key) do
     Scope.resident(resident_id, fn ->
-      case Store.session(key) do
+      case ConversationStore.session(key) do
         %{turns: turns} when is_integer(turns) and turns > 0 -> true
         %{open_turn_ref: ref} when is_binary(ref) -> true
         %{last_turn_at: %DateTime{}} -> true
@@ -1287,7 +1303,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
 
   def session_started_since?(resident_id, key, %DateTime{} = since) do
     Scope.resident(resident_id, fn ->
-      case Store.session(key) do
+      case ConversationStore.session(key) do
         %{} = session ->
           since?(session.open_turn_at, since) or since?(session.last_turn_at, since)
 
@@ -1302,7 +1318,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
 
   def session_kind(resident_id, key) do
     Scope.resident(resident_id, fn ->
-      case Store.session(key) do
+      case ConversationStore.session(key) do
         %{kind: kind} -> kind
         nil -> nil
       end
@@ -1311,17 +1327,18 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
 
   # A witness's search never matches a sealed turn (kumbukumbu#95).
   def search({:account, _} = scope, text, limit),
-    do: Scope.run(scope, fn -> Store.search_unsealed(text, limit) end)
+    do: Scope.run(scope, fn -> ConversationStore.search_unsealed(text, limit) end)
 
-  def search(scope, text, limit), do: Scope.run(scope, fn -> Store.search(text, limit) end)
+  def search(scope, text, limit),
+    do: Scope.run(scope, fn -> ConversationStore.search(text, limit) end)
 
   @doc "Messages holding `text` within the current domain of `session_key` and the common room (kumbukumbu#72)."
   def search(scope, text, limit, resident_id, session_key) do
     within = within(resident_id, session_key, false)
-    Scope.run(scope, fn -> Store.search(text, limit, within) end)
+    Scope.run(scope, fn -> ConversationStore.search(text, limit, within) end)
   end
 
-  def failures(scope), do: Scope.run(scope, fn -> Store.open_failures() end)
+  def failures(scope), do: Scope.run(scope, fn -> ConversationStore.open_failures() end)
 
   # The context inspector, as a witness reads it (kumbukumbu#95; the
   # witness, 2026-11-21: "we'll need to censor the context inspector"):
@@ -1338,8 +1355,10 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
   @doc "Verifies the stored words and reason of each readable turn-context section."
   def context_of(scope, turn_ref) do
     Scope.run(scope, fn ->
-      rows = Store.injections(turn_ref)
-      key = if rows == [], do: Store.context_session(turn_ref), else: hd(rows).session_key
+      rows = ConversationStore.injections(turn_ref)
+
+      key =
+        if rows == [], do: ConversationStore.context_session(turn_ref), else: hd(rows).session_key
 
       case {key, scope} do
         {nil, _} -> context_not_found()
@@ -1378,7 +1397,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
          numbers = Traversal.citation_arrivals_numbers(record),
          visible <-
            Scope.resident(row.resident_id, fn ->
-             Store.readable_citation_bookmarks(numbers, nil)
+             MemoryStore.readable_citation_bookmarks(numbers, nil)
            end),
          %{text: text, cites: cites} when text != "" <-
            Traversal.citation_arrivals_project_text(record, row.text, visible) do
@@ -1413,7 +1432,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
           [_, ref] <- [String.split(citation, ":transcript/#{key}#", parts: 2)],
           do: ref
 
-    refs == [] or Store.sealed_context_refs(key, refs) == []
+    refs == [] or ConversationStore.sealed_context_refs(key, refs) == []
   end
 
   defp context_account_visible?(_row, _key), do: true
@@ -1437,7 +1456,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
       digests =
         sections |> Enum.flat_map(&[&1.digest, &1.reason_digest]) |> Enum.reject(&is_nil/1)
 
-      texts = Store.context_texts_fetch(Repo, resident_id, Enum.uniq(digests))
+      texts = ConversationStore.context_texts_fetch(Repo, resident_id, Enum.uniq(digests))
       Enum.map(sections, &context_section(&1, texts))
     end)
     |> Enum.sort_by(& &1.position)
@@ -1447,9 +1466,9 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
     {status, text} =
       if row.verified_only,
         do: {:verified_only, nil},
-        else: Store.context_texts_verify(texts, row.digest)
+        else: ConversationStore.context_texts_verify(texts, row.digest)
 
-    {_status, reason} = Store.context_texts_verify(texts, row.reason_digest)
+    {_status, reason} = ConversationStore.context_texts_verify(texts, row.reason_digest)
 
     row
     |> Map.from_struct()
@@ -1466,21 +1485,22 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
   def reach_turn_identities(_resident_id, []), do: []
 
   def reach_turn_identities(resident_id, refs) do
-    Scope.resident(resident_id, fn -> Store.reach_turn_identities(refs) end)
+    Scope.resident(resident_id, fn -> ConversationStore.reach_turn_identities(refs) end)
   end
 
   @doc "A turn's input, fingerprinted (kumbukumbu#120): labels, lengths and SHA-256s, never words."
   def fingerprints({:account, _} = scope, ref) do
     Scope.run(scope, fn ->
       key =
-        Store.context_session(ref) ||
-          Map.get(List.first(Store.injections(ref), %{}), :session_key)
+        ConversationStore.context_session(ref) ||
+          Map.get(List.first(ConversationStore.injections(ref), %{}), :session_key)
 
-      if turn_withheld?(scope, key, ref), do: [], else: Store.fingerprints(ref)
+      if turn_withheld?(scope, key, ref), do: [], else: ConversationStore.fingerprints(ref)
     end)
   end
 
-  def fingerprints(scope, turn_ref), do: Scope.run(scope, fn -> Store.fingerprints(turn_ref) end)
+  def fingerprints(scope, turn_ref),
+    do: Scope.run(scope, fn -> ConversationStore.fingerprints(turn_ref) end)
 
   @doc """
   Whether a turn is closed to a scope's read rights (kumbukumbu#95): a
@@ -1493,7 +1513,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
   def turn_withheld?(scope, key, turn_ref) do
     case visible(scope, key) do
       {:ok, session, _} ->
-        Scope.run(scope, fn -> Store.turn_sealed?(turn_ref) end) or
+        Scope.run(scope, fn -> ConversationStore.turn_sealed?(turn_ref) end) or
           revoked_context?(scope, session.resident_id, turn_ref)
 
       _ ->
@@ -1504,7 +1524,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
   # A stored section and its traversal may mix sources without byte
   # boundaries. Withhold the snapshot if any recorded source lost access.
   defp revoked_context?({:account, _} = scope, id, ref) do
-    raw = Scope.run(scope, fn -> Store.retrieval_evidence(id, ref) end)
+    raw = Scope.run(scope, fn -> RetrievalStore.retrieval_evidence(id, ref) end)
     facts = Retrieval.recall_history_facts(id, raw)
     length(raw) != length(facts) or Retrieval.common_recall_visible(scope, id, facts) != facts
   end

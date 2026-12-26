@@ -1,4 +1,4 @@
-defmodule Oneiroi.Kumbukumbu.Store.ToolCall do
+defmodule Oneiroi.Kumbukumbu.ConversationStore.ToolCall do
   @moduledoc "One tool call of a turn (kumbukumbu#257): its record, the texts named by digest in the turn context's store."
   use Ecto.Schema
   @primary_key false
@@ -17,7 +17,7 @@ defmodule Oneiroi.Kumbukumbu.Store.ToolCall do
   @type t :: %__MODULE__{}
 end
 
-defmodule Oneiroi.Kumbukumbu.Store.ToolCallMissing do
+defmodule Oneiroi.Kumbukumbu.ConversationStore.ToolCallMissing do
   @moduledoc "A turn whose call records could not be kept (kumbukumbu#257): the view says so."
   use Ecto.Schema
   @primary_key false

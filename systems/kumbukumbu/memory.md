@@ -3,7 +3,6 @@ paths:
   - lib/oneiroi/kumbukumbu/memory/memories.ex
   - lib/oneiroi/kumbukumbu/memory/letter_repair.ex
   - lib/oneiroi/kumbukumbu/memory.ex
-  - lib/oneiroi/kumbukumbu/store/memory.ex
   - lib/oneiroi/kumbukumbu/memory/projectors/memory.ex
   - lib/oneiroi/kumbukumbu/memory/records.ex
   - lib/oneiroi/kumbukumbu/memory/tree.ex
@@ -26,13 +25,13 @@ scope: Her bookmarks, tags and taggings, revisions, the record kinds and her nou
 
 # kumbukumbu/memory
 
-What the resident marks, tags and corrects in her memory, and her model of the things in it. Its code is the memory aggregate, its events, router and projector, the memory store schemas, the records and tree ports, the house-letter re-fold over the memory projector, and the memory controller, as the file map lists.
+What the resident marks, tags and corrects in her memory, and her model of the things in it. Its code is the memory aggregate, its events, router and projector, the records and tree ports, the house-letter re-fold over the memory projector, and the memory controller, as the file map lists.
 
 ## #1 Owns
 
 Her bookmarks: a moment with a span of turns, its words hers, pinned, weighed and placed on her timeline by her, carrying the register it was written in, proposed by the witness and answered by her; the closed tag set the witness decides and taggings across every record kind, the tree's tags reaching a moment through a port; revisions added beside a memory and corrections beside a bookmark's, a message's or a sent letter's words; the record-kind table with C0's columns and the records port that checks another system's row; the pointers to the behaviours the character layer now holds; and her noun documents, each her model of one thing, with dated, sourced observations, corrections, merges, summaries and links by citation.
 
-Its tables: `kumbukumbu_bookmark`, `kumbukumbu_bookmark_proposal`, `kumbukumbu_revision`, `kumbukumbu_tag` and `kumbukumbu_tagging`.
+Its tables, whose schemas and queries kumbukumbu/memory-store holds: `kumbukumbu_bookmark`, `kumbukumbu_bookmark_proposal`, `kumbukumbu_revision`, `kumbukumbu_tag` and `kumbukumbu_tagging`.
 
 ## Decisions
 
@@ -151,4 +150,4 @@ Its tables: `kumbukumbu_bookmark`, `kumbukumbu_bookmark_proposal`, `kumbukumbu_r
 
 What its code calls, as its nested boundary declares it.
 
-Boundary deps, as `lib/oneiroi/kumbukumbu/memory.ex` declares them: agathos-daimon, kumbukumbu/domains, kumbukumbu/coders, kumbukumbu/conversations, kumbukumbu/edges, kumbukumbu/error, kumbukumbu/events, kumbukumbu/letters, kumbukumbu/memory-stream, kumbukumbu/retrieval, kumbukumbu/sessions, kumbukumbu/store, kumbukumbu/traversal.
+Boundary deps, as `lib/oneiroi/kumbukumbu/memory.ex` declares them: agathos-daimon, kumbukumbu/coders, kumbukumbu/conversation-store, kumbukumbu/conversations, kumbukumbu/domains, kumbukumbu/edges, kumbukumbu/error, kumbukumbu/events, kumbukumbu/letters, kumbukumbu/memory-store, kumbukumbu/memory-stream, kumbukumbu/retrieval, kumbukumbu/retrieval-store, kumbukumbu/sessions, kumbukumbu/traversal.

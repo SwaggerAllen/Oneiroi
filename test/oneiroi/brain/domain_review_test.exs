@@ -17,7 +17,7 @@ defmodule Oneiroi.Brain.DomainReviewTest do
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Store.Message
+  alias Oneiroi.Kumbukumbu.ConversationStore.Message
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Seshat

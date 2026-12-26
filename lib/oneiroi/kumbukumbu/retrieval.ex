@@ -10,7 +10,9 @@ defmodule Oneiroi.Kumbukumbu.Retrieval do
       Oneiroi.Nisaba,
       Oneiroi.Kumbukumbu.Domains,
       Oneiroi.Kumbukumbu.Edges,
-      Oneiroi.Kumbukumbu.Store,
+      Oneiroi.Kumbukumbu.ConversationStore,
+      Oneiroi.Kumbukumbu.MemoryStore,
+      Oneiroi.Kumbukumbu.RetrievalStore,
       Oneiroi.Kumbukumbu.Error
     ],
     exports: [

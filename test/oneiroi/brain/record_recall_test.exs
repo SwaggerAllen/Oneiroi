@@ -13,9 +13,11 @@ defmodule Oneiroi.Brain.RecordRecallTest do
   alias Oneiroi.Brain.Plugins.Recall
   alias Oneiroi.Brain.Plugins.RecallInventory
   alias Oneiroi.Brain.Plugins.RecordChunkWorker
+  alias Oneiroi.Kumbukumbu.ConversationStore.Message
+  alias Oneiroi.Kumbukumbu.MemoryStore.HouseLetter
   alias Oneiroi.Kumbukumbu.Retrieval.RecordChunks
-  alias Oneiroi.Kumbukumbu.Store
-  alias Oneiroi.Kumbukumbu.Store.{HouseLetter, Message, RecordChunk}
+  alias Oneiroi.Kumbukumbu.RetrievalStore
+  alias Oneiroi.Kumbukumbu.RetrievalStore.RecordChunk
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Seshat.Library.Nouns
   alias Oneiroi.Seshat.Store.JournalEntry
@@ -458,8 +460,8 @@ defmodule Oneiroi.Brain.RecordRecallTest do
     # the query's own predicate keeps the other resident's passages out.
     {mine, theirs} =
       Scope.platform(fn ->
-        {elem(Store.passage_page(c.id, v, model, 50, nil, false), 0),
-         elem(Store.passage_page(other.id, v, model, 50, nil, false), 0)}
+        {elem(RetrievalStore.passage_page(c.id, v, model, 50, nil, false), 0),
+         elem(RetrievalStore.passage_page(other.id, v, model, 50, nil, false), 0)}
       end)
 
     assert mine != [] and theirs != []

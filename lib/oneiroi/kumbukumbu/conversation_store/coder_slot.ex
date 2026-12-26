@@ -1,4 +1,4 @@
-defmodule Oneiroi.Kumbukumbu.Store.CoderSlot do
+defmodule Oneiroi.Kumbukumbu.ConversationStore.CoderSlot do
   @moduledoc "A primary coder slot decision, with its sweep completion."
   use Ecto.Schema
 

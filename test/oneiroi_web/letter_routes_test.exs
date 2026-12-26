@@ -17,7 +17,7 @@ defmodule OneiroiWeb.LetterRoutesTest do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Store.HouseLetter
+  alias Oneiroi.Kumbukumbu.MemoryStore.HouseLetter
   alias Oneiroi.Repo
   alias Oneiroi.Scope
 

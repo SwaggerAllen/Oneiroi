@@ -1,10 +1,10 @@
-defmodule Oneiroi.Kumbukumbu.Store.ContextTexts do
+defmodule Oneiroi.Kumbukumbu.ConversationStore.ContextTexts do
   @moduledoc false
 
   import Ecto.Query, only: [from: 2]
 
-  alias Oneiroi.Kumbukumbu.Store.ContextRecord
-  alias Oneiroi.Kumbukumbu.Store.ContextText
+  alias Oneiroi.Kumbukumbu.ConversationStore.ContextRecord
+  alias Oneiroi.Kumbukumbu.ConversationStore.ContextText
   alias Oneiroi.Repo
   alias Oneiroi.Scope
 

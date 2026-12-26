@@ -23,17 +23,19 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Coders
   alias Oneiroi.Kumbukumbu.Conversations
+  alias Oneiroi.Kumbukumbu.ConversationStore
   alias Oneiroi.Kumbukumbu.Domains
   alias Oneiroi.Kumbukumbu.Edges
   alias Oneiroi.Kumbukumbu.Error
   alias Oneiroi.Kumbukumbu.Events.Memory, as: Events
   alias Oneiroi.Kumbukumbu.Letters
+  alias Oneiroi.Kumbukumbu.MemoryStore
   alias Oneiroi.Kumbukumbu.MemoryStream
   alias Oneiroi.Kumbukumbu.MemoryStream.Commands, as: Commands
   alias Oneiroi.Kumbukumbu.Retrieval
   alias Oneiroi.Kumbukumbu.Retrieval.Index
+  alias Oneiroi.Kumbukumbu.RetrievalStore
   alias Oneiroi.Kumbukumbu.Sessions
-  alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Kumbukumbu.Traversal
   alias Oneiroi.Ref
   alias Oneiroi.Ref.Kinds
@@ -209,13 +211,17 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
     with {:ok, _} <- MemoryStream.dispatch_sited(command), do: :ok
   end
 
-  def shown(resident_id, label), do: Scope.resident(resident_id, fn -> Store.shown(label) end)
+  def shown(resident_id, label),
+    do: Scope.resident(resident_id, fn -> ConversationStore.shown(label) end)
 
   def max_bookmark_number(resident_id),
-    do: Scope.resident(resident_id, fn -> Store.max_bookmark_number(resident_id) end)
+    do: Scope.resident(resident_id, fn -> MemoryStore.max_bookmark_number(resident_id) end)
 
   def timeline_bookmarks(resident_id, since, max),
-    do: Scope.resident(resident_id, fn -> Store.timeline_bookmarks(resident_id, since, max) end)
+    do:
+      Scope.resident(resident_id, fn ->
+        MemoryStore.timeline_bookmarks(resident_id, since, max)
+      end)
 
   def unpin_bookmark(resident_id, number, %Actor{} = actor) do
     command = %Commands.UnpinBookmark{
@@ -316,11 +322,12 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   end
 
   @doc "Every revision, newest first."
-  def revisions(resident_id), do: Scope.resident(resident_id, fn -> Store.revisions() end)
+  def revisions(resident_id), do: Scope.resident(resident_id, fn -> MemoryStore.revisions() end)
 
   @doc "The revisions on one target, applied and proposed, in order."
   def revisions_of(resident_id, kind, target_id),
-    do: Scope.resident(resident_id, fn -> Store.revisions_of(kind, to_string(target_id)) end)
+    do:
+      Scope.resident(resident_id, fn -> MemoryStore.revisions_of(kind, to_string(target_id)) end)
 
   # ---- tags ----
 
@@ -381,12 +388,12 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
 
   @doc "The resident's bookmarks, newest first, each with its closed-set tags and then the tree's (spec §6.17, P39), through the tree port."
   def bookmarks(resident_id),
-    do: tree_tags(resident_id, Scope.resident(resident_id, fn -> Store.bookmarks() end))
+    do: tree_tags(resident_id, Scope.resident(resident_id, fn -> MemoryStore.bookmarks() end))
 
   @doc "A page of the resident's bookmarks (kumbukumbu#57): newest first below `before`, in `[from, to)`, with their tags, and whether more remain."
   def bookmarks_page(resident_id, before, limit, from, to) do
     {rows, more} =
-      Scope.resident(resident_id, fn -> Store.bookmarks_page(before, limit, from, to) end)
+      Scope.resident(resident_id, fn -> MemoryStore.bookmarks_page(before, limit, from, to) end)
 
     {tree_tags(resident_id, rows), more}
   end
@@ -396,7 +403,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   def bookmark(resident_id, number) do
     read =
       Scope.resident(resident_id, fn ->
-        case Store.bookmark(number) do
+        case MemoryStore.bookmark(number) do
           nil ->
             {:error,
              Error.new(:kumbukumbu_no_such_bookmark, :kumbukumbu_memories_bookmark_absent,
@@ -423,7 +430,8 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
     Enum.map(rows, &%{&1 | tags: &1.tags ++ Map.get(tree, Integer.to_string(&1.number), [])})
   end
 
-  def proposals(resident_id), do: Scope.resident(resident_id, fn -> Store.open_proposals() end)
+  def proposals(resident_id),
+    do: Scope.resident(resident_id, fn -> MemoryStore.open_proposals() end)
 
   # Which proposals a read asks for (kumbukumbu#63): the open ones, the
   # ones she has answered, or both.
@@ -435,7 +443,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
 
   @doc "The bookmark proposals `which` names (`:open`, `:answered`, `:all`), oldest first (kumbukumbu#63)."
   def proposals(resident_id, which) when is_map_key(@proposal_states, which),
-    do: Scope.resident(resident_id, fn -> Store.proposals_in(@proposal_states[which]) end)
+    do: Scope.resident(resident_id, fn -> MemoryStore.proposals_in(@proposal_states[which]) end)
 
   # ---- the witness's reads of her bookmarks (kumbukumbu#62) ----
 
@@ -447,7 +455,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   """
   @spec locked_sessions(String.t()) :: MapSet.t(String.t())
   def locked_sessions(resident_id),
-    do: Scope.resident(resident_id, fn -> MapSet.new(Store.locked_keys()) end)
+    do: Scope.resident(resident_id, fn -> MapSet.new(ConversationStore.locked_keys()) end)
 
   @doc """
   Bookmark rows as the witness may read them (kumbukumbu#62): one made in
@@ -456,7 +464,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   number, moment, span length, pin, weight, tags and the
   session and turn it links to stay.
   """
-  @spec for_witness(String.t(), [Store.Bookmark.t()]) :: [Store.Bookmark.t()]
+  @spec for_witness(String.t(), [MemoryStore.Bookmark.t()]) :: [MemoryStore.Bookmark.t()]
   def for_witness(_resident_id, []), do: []
 
   def for_witness(resident_id, rows) do
@@ -479,9 +487,9 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
 
   def bookmark_identities(resident_id, numbers) do
     Scope.resident(resident_id, fn ->
-      locked = MapSet.new(Store.locked_keys())
+      locked = MapSet.new(ConversationStore.locked_keys())
 
-      for b <- Store.bookmark_identities(Enum.uniq(numbers)),
+      for b <- MemoryStore.bookmark_identities(Enum.uniq(numbers)),
           do: Map.put(b, :private, MapSet.member?(locked, b.session_key))
     end)
   end
@@ -506,12 +514,13 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
     end
   end
 
-  def tags(resident_id), do: Scope.resident(resident_id, fn -> Store.tags() end)
+  def tags(resident_id), do: Scope.resident(resident_id, fn -> MemoryStore.tags() end)
 
   def taggings(resident_id, kind, target_id),
-    do: Scope.resident(resident_id, fn -> Store.taggings(kind, to_string(target_id)) end)
+    do: Scope.resident(resident_id, fn -> MemoryStore.taggings(kind, to_string(target_id)) end)
 
-  def tagged(resident_id, slug), do: Scope.resident(resident_id, fn -> Store.tagged(slug) end)
+  def tagged(resident_id, slug),
+    do: Scope.resident(resident_id, fn -> MemoryStore.tagged(slug) end)
 
   @doc """
   The madeleine for a turn's words: the vectors refreshed (embedding what
@@ -590,7 +599,12 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   # turn's rows to hand (the context's prefix), every bookmark's tags and
   # anchor domain were read to keep the few pinned (kumbukumbu#243).
   defp pinned_with_domains(resident_id) do
-    rows = tree_tags(resident_id, Scope.resident(resident_id, fn -> Store.pinned_bookmarks() end))
+    rows =
+      tree_tags(
+        resident_id,
+        Scope.resident(resident_id, fn -> MemoryStore.pinned_bookmarks() end)
+      )
+
     Domains.rooms_attach(resident_id, rows)
   end
 
@@ -889,11 +903,11 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   # The ranked index's nearest bookmarks: of the admitted numbers, or of
   # every one, three times over (apsu#83).
   defp bookmark_read(numbers, vector, _by_number, considered) when numbers in [nil, false],
-    do: Store.nearest_vectors(vector, "bookmark", considered * 3)
+    do: RetrievalStore.nearest_vectors(vector, "bookmark", considered * 3)
 
   defp bookmark_read(_numbers, vector, by_number, considered),
     do:
-      Store.admitted_vectors(
+      RetrievalStore.admitted_vectors(
         vector,
         Map.keys(by_number),
         Config.fetch!(:kumbukumbu, :embedding_model),
@@ -904,7 +918,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
     if numbers && map_size(held) > 0 do
       Nearest.bounded(
         fn ->
-          Store.admitted_vectors(
+          RetrievalStore.admitted_vectors(
             vector,
             Map.keys(admitted) ++ Map.keys(held),
             Config.fetch!(:kumbukumbu, :embedding_model),
@@ -942,7 +956,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
 
     readable =
       Scope.resident(resident_id, fn ->
-        Store.readable_citation_bookmarks(endpoints, session_key)
+        MemoryStore.readable_citation_bookmarks(endpoints, session_key)
       end)
       |> MapSet.intersection(allowed)
 
@@ -1219,7 +1233,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   # those of the `turns_back - 1` turns captured before it in the
   # session, in transcript order.
   defp span(b) do
-    messages = Store.messages(b.session_key)
+    messages = ConversationStore.messages(b.session_key)
 
     turns =
       messages
@@ -1236,8 +1250,8 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   defp anchor_at(resident_id, %{session_key: key, anchor_ref: ref})
        when is_binary(key) and is_binary(ref) do
     Scope.resident(resident_id, fn ->
-      with %{} <- Store.session(key) || :no_such_session,
-           [first | _] <- Store.turn_messages(ref) do
+      with %{} <- ConversationStore.session(key) || :no_such_session,
+           [first | _] <- ConversationStore.turn_messages(ref) do
         {:ok, first.sent_at}
       else
         [] ->
@@ -1262,7 +1276,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
 
   defp target_ok(resident_id, "conversation", key) do
     Scope.resident(resident_id, fn ->
-      if Store.session(to_string(key)),
+      if ConversationStore.session(to_string(key)),
         do: :ok,
         else:
           {:error,
@@ -1275,7 +1289,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
 
   defp target_ok(resident_id, "turn", ref) do
     Scope.resident(resident_id, fn ->
-      if Store.turn_messages(to_string(ref)) != [],
+      if ConversationStore.turn_messages(to_string(ref)) != [],
         do: :ok,
         else:
           {:error,
@@ -1493,10 +1507,11 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
     |> Enum.filter(&(&1.kind == "work" and is_integer(&1.task) and Sessions.title(&1) == title))
   end
 
-  defp sessions(resident_id), do: Scope.resident(resident_id, fn -> Store.sessions() end)
+  defp sessions(resident_id),
+    do: Scope.resident(resident_id, fn -> ConversationStore.sessions() end)
 
   defp work_session(resident_id, key) do
-    case Scope.resident(resident_id, fn -> Store.session(key) end) do
+    case Scope.resident(resident_id, fn -> ConversationStore.session(key) end) do
       %{kind: "work"} = session -> session
       _other -> nil
     end
@@ -1902,7 +1917,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   """
   def addresses(resident_id) do
     titles =
-      Scope.resident(resident_id, fn -> Store.sessions() end)
+      Scope.resident(resident_id, fn -> ConversationStore.sessions() end)
       |> Enum.map(&Sessions.title/1)
 
     Enum.uniq(["house", "Free time", "Oneiroi chat" | titles])
@@ -1917,7 +1932,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   def coder_conversation?(resident_id, to) when is_binary(to) do
     name = String.trim(to)
 
-    Scope.resident(resident_id, fn -> Store.sessions() end)
+    Scope.resident(resident_id, fn -> ConversationStore.sessions() end)
     |> Enum.any?(&(coder_session?(&1) and Sessions.title(&1) == name))
   end
 
@@ -1932,7 +1947,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
 
   @doc "Every house letter, oldest first, each with the conversations that read it."
   def letters(resident_id),
-    do: noticed(Scope.resident(resident_id, fn -> Store.house_letters(resident_id) end))
+    do: noticed(Scope.resident(resident_id, fn -> MemoryStore.house_letters(resident_id) end))
 
   @doc """
   Every house letter's envelope, oldest first (kumbukumbu#241): all of
@@ -1957,7 +1972,9 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
     numbers = Enum.map(envelopes, & &1.number)
 
     rows =
-      Scope.resident(resident_id, fn -> Store.house_letters_numbered(resident_id, numbers) end)
+      Scope.resident(resident_id, fn ->
+        MemoryStore.house_letters_numbered(resident_id, numbers)
+      end)
       |> Map.new(&{&1.number, &1})
 
     for e <- envelopes, %{} = row <- [rows[e.number]], do: %{row | noticed_as: e.noticed_as}
@@ -1971,7 +1988,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   def letter_turns(_resident_id, []), do: %{}
 
   def letter_turns(resident_id, numbers) do
-    Scope.resident(resident_id, fn -> Store.house_letter_turns(resident_id, numbers) end)
+    Scope.resident(resident_id, fn -> MemoryStore.house_letter_turns(resident_id, numbers) end)
     |> Map.new(fn {n, ref, key} -> {n, {ref, key}} end)
   end
 
@@ -2004,14 +2021,17 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   def letters_numbered(_resident_id, []), do: []
 
   def letters_numbered(resident_id, numbers),
-    do: Scope.resident(resident_id, fn -> Store.house_letters_numbered(resident_id, numbers) end)
+    do:
+      Scope.resident(resident_id, fn ->
+        MemoryStore.house_letters_numbered(resident_id, numbers)
+      end)
 
   @doc """
   One of her letters by number, whole, with its notice (kumbukumbu#142),
   read by its key; nil when none.
   """
   def letter(resident_id, number) when is_integer(number) do
-    case Scope.resident(resident_id, fn -> Store.house_letter(resident_id, number) end) do
+    case Scope.resident(resident_id, fn -> MemoryStore.house_letter(resident_id, number) end) do
       nil ->
         nil
 
@@ -2053,11 +2073,14 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
 
   @doc "Her tool calls in `[from, to)` counted by model (kumbukumbu#114)."
   def tool_call_counts(resident_id, from_at, to_at, failures),
-    do: Scope.resident(resident_id, fn -> Store.tool_call_counts(from_at, to_at, failures) end)
+    do:
+      Scope.resident(resident_id, fn ->
+        ConversationStore.tool_call_counts(from_at, to_at, failures)
+      end)
 
   @doc "The tool rows in `[from, to)` (kumbukumbu#101)."
   def tool_rows(resident_id, from_at, to_at),
-    do: Scope.resident(resident_id, fn -> Store.tool_rows(from_at, to_at) end)
+    do: Scope.resident(resident_id, fn -> ConversationStore.tool_rows(from_at, to_at) end)
 
   @doc """
   Records a day's derived labels (kumbukumbu#101): `records`, each
@@ -2237,7 +2260,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
 
   @doc "The witness's proposals on her records waiting on her (kumbukumbu#135), oldest first."
   def record_proposals(resident_id),
-    do: Scope.resident(resident_id, fn -> Store.record_proposals() end)
+    do: Scope.resident(resident_id, fn -> MemoryStore.record_proposals() end)
 
   defp declared_target(_resident_id, _person, nil), do: :ok
 
@@ -2309,12 +2332,12 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
     result = learning_facts(scope, resident_id, turn_ref)
 
     with {key, recorded} when is_map(recorded) <-
-           Scope.run(scope, fn -> Store.retrieval_run(resident_id, turn_ref) end),
+           Scope.run(scope, fn -> ConversationStore.retrieval_run(resident_id, turn_ref) end),
          # The record keeps its run by reference (kumbukumbu#250): read
          # back whole, under her own scope, before anything is shown.
          run =
            Scope.resident(resident_id, fn ->
-             Store.context_texts_retrieval_run(Repo, resident_id, recorded)
+             ConversationStore.context_texts_retrieval_run(Repo, resident_id, recorded)
            end),
          :ok <- feedback_visible(scope, resident_id, key, turn_ref),
          true <- visible_run?(scope, resident_id, run) do
@@ -2336,9 +2359,13 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   defp learning_facts(scope, resident_id, turn_ref) do
     {row, feedback, failure} =
       Scope.resident(resident_id, fn ->
-        feedback = Store.settled_feedback(turn_ref)
-        failure = if is_nil(feedback), do: feedback_failure(Store.failure(resident_id, turn_ref))
-        {Store.turn_learning(turn_ref), feedback, failure}
+        feedback = RetrievalStore.settled_feedback(turn_ref)
+
+        failure =
+          if is_nil(feedback),
+            do: feedback_failure(ConversationStore.failure(resident_id, turn_ref))
+
+        {RetrievalStore.turn_learning(turn_ref), feedback, failure}
       end)
 
     case feedback || failure || row do
@@ -2352,7 +2379,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   end
 
   defp facts_only(scope, id, turn_ref) do
-    rows = Scope.run(scope, fn -> Store.retrieval_evidence(id, turn_ref) end)
+    rows = Scope.run(scope, fn -> RetrievalStore.retrieval_evidence(id, turn_ref) end)
 
     rows = Retrieval.recall_history_facts(id, rows)
 
@@ -2365,7 +2392,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   # A record any of whose evidence or routes the reader cannot see is
   # withheld whole rather than shown in part.
   defp visible_learning(row, feedback, failure, scope, resident_id, turn_ref) do
-    facts = Scope.run(scope, fn -> Store.retrieval_evidence(resident_id, turn_ref) end)
+    facts = Scope.run(scope, fn -> RetrievalStore.retrieval_evidence(resident_id, turn_ref) end)
 
     if Retrieval.common_recall_visible(scope, resident_id, facts) == facts do
       learned = feedback_view(row, feedback, failure, resident_id)
@@ -2410,7 +2437,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
 
     delivered =
       Scope.resident(resident_id, fn ->
-        Store.delivered_feedback_outputs(feedback.session_key, feedback.turn_ref)
+        MemoryStore.delivered_feedback_outputs(feedback.session_key, feedback.turn_ref)
       end)
 
     base =
@@ -2447,7 +2474,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   @spec output_targets(String.t(), String.t(), String.t() | nil) :: [String.t()]
   def output_targets(resident_id, turn_ref, key) do
     Scope.resident(resident_id, fn ->
-      case Store.settled_feedback(turn_ref, key) do
+      case RetrievalStore.settled_feedback(turn_ref, key) do
         nil -> []
         feedback -> Enum.map(used_sources(feedback), & &1.target)
       end
@@ -2467,7 +2494,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
     refs = pairs |> Enum.map(&elem(&1, 0)) |> Enum.uniq()
 
     rows =
-      Scope.resident(resident_id, fn -> Store.settled_feedbacks(resident_id, refs) end)
+      Scope.resident(resident_id, fn -> RetrievalStore.settled_feedbacks(resident_id, refs) end)
       |> Enum.group_by(& &1.turn_ref)
 
     Map.new(pairs, fn {ref, key} = pair ->
@@ -2495,7 +2522,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   # citable identity.
   defp cited(%{identity: "transcript/" <> rest}) do
     [ref | session] = rest |> String.split("/") |> Enum.reverse()
-    Store.use_citations(session |> Enum.reverse() |> Enum.join("/"), ref)
+    RetrievalStore.use_citations(session |> Enum.reverse() |> Enum.join("/"), ref)
   end
 
   defp cited(_row), do: []
@@ -2547,9 +2574,9 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   """
   def cutover_record(resident_id) do
     Scope.resident(resident_id, fn ->
-      rows = Store.turn_learnings()
-      old = Store.learned_edges(Store.edge_tables_read_generation())
-      new = MapSet.new(Store.learned_edges(4), fn {from, to, _w} -> {from, to} end)
+      rows = RetrievalStore.turn_learnings()
+      old = RetrievalStore.learned_edges(RetrievalStore.edge_tables_read_generation())
+      new = MapSet.new(RetrievalStore.learned_edges(4), fn {from, to, _w} -> {from, to} end)
       given = Enum.filter(rows, &(&1.reading != nil or &1.text_used != []))
 
       %{
@@ -2560,8 +2587,8 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
         outputs_only: Enum.count(given, &is_nil(&1.reading)),
         not_given: length(rows) - length(given),
         duplicates_skipped: rows |> Enum.map(& &1.duplicates) |> Enum.sum(),
-        use_citations: Store.count_generation_4(:use_citation),
-        turn_connections: Store.count_generation_4(:turn_edge),
+        use_citations: RetrievalStore.count_generation_4(:use_citation),
+        turn_connections: RetrievalStore.count_generation_4(:turn_edge),
         unresolved_identity:
           Enum.count(rows, fn r ->
             Enum.any?(r.missing, &(&1["kind"] == "turn_identity_unresolved"))
@@ -2583,29 +2610,31 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
 
   @doc "Whether a turn has given its feedback already (kumbukumbu#156)."
   def feedback_given?(resident_id, turn_ref),
-    do: Scope.resident(resident_id, fn -> Store.feedback_given?(turn_ref) end)
+    do: Scope.resident(resident_id, fn -> RetrievalStore.feedback_given?(turn_ref) end)
 
   @doc "The bookmarks a turn's feedback said it used (kumbukumbu#112), by number."
   def feedback_used(resident_id, turn_ref) do
     for "bookmark/" <> n <-
-          Scope.resident(resident_id, fn -> Store.feedback_targets(turn_ref) end),
+          Scope.resident(resident_id, fn -> RetrievalStore.feedback_targets(turn_ref) end),
         {number, ""} <- [Integer.parse(n)],
         do: number
   end
 
   @doc "Each domain her messages are in (kumbukumbu#110): `%{person, domain, messages, sessions, first_at, last_at}`."
-  def domain_pairs(resident_id), do: Scope.resident(resident_id, fn -> Store.domain_pairs() end)
+  def domain_pairs(resident_id),
+    do: Scope.resident(resident_id, fn -> ConversationStore.domain_pairs() end)
 
   @doc "The turns that named a domain by its tag, oldest first, at most `limit` (kumbukumbu#110)."
   def tag_points_of(resident_id, person, domain, limit),
-    do: Scope.resident(resident_id, fn -> Store.tag_points_of(person, domain, limit) end)
+    do:
+      Scope.resident(resident_id, fn -> ConversationStore.tag_points_of(person, domain, limit) end)
 
   @doc "The records of `kind` she classified herself (kumbukumbu#110): `%{record_id => labels}`; every one when `ids` is nil."
   def classified_labels(resident_id, kind, ids) do
     ids = if ids, do: Enum.map(ids, &to_string/1)
 
     resident_id
-    |> Scope.resident(fn -> Store.classified_labels(kind, ids) end)
+    |> Scope.resident(fn -> MemoryStore.classified_labels(kind, ids) end)
     |> Map.new()
   end
 
@@ -2614,7 +2643,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
     ids = Enum.map(ids, &to_string/1)
 
     resident_id
-    |> Scope.resident(fn -> Store.derived_labels(kind, ids) end)
+    |> Scope.resident(fn -> MemoryStore.derived_labels(kind, ids) end)
     |> Map.new()
   end
 
@@ -2637,14 +2666,17 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
 
   @doc "How many messages she wrote in a session after an instant (kumbukumbu#75)."
   def tool_calls_after(resident_id, session_key, name, since),
-    do: Scope.resident(resident_id, fn -> Store.tool_calls_after(session_key, name, since) end)
+    do:
+      Scope.resident(resident_id, fn ->
+        ConversationStore.tool_calls_after(session_key, name, since)
+      end)
 
   def said_after(resident_id, session_key, since),
-    do: Scope.resident(resident_id, fn -> Store.said_after(session_key, since) end)
+    do: Scope.resident(resident_id, fn -> ConversationStore.said_after(session_key, since) end)
 
   @doc "The newest letters' envelopes, never their words (kumbukumbu#74)."
   def letter_envelopes(resident_id, limit),
-    do: Scope.resident(resident_id, fn -> Store.letter_envelopes(limit) end)
+    do: Scope.resident(resident_id, fn -> MemoryStore.letter_envelopes(limit) end)
 
   @doc """
   The letters for the conversation `session_key` names, to it or to the
@@ -2696,7 +2728,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   defp reader(_resident_id, nil), do: nil
 
   defp reader(resident_id, session_key) do
-    case Scope.resident(resident_id, fn -> Store.session(session_key) end) do
+    case Scope.resident(resident_id, fn -> ConversationStore.session(session_key) end) do
       nil ->
         nil
 
@@ -2719,7 +2751,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   def name_of(_resident_id, nil), do: nil
 
   def name_of(resident_id, session_key) do
-    case Scope.resident(resident_id, fn -> Store.session(session_key) end) do
+    case Scope.resident(resident_id, fn -> ConversationStore.session(session_key) end) do
       nil -> nil
       session -> Sessions.title(session)
     end
@@ -2898,5 +2930,5 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
 
   @doc "The messages of one turn, by ref, under the resident's scope: what a habit's citation reads back (ethos)."
   def turn_messages(resident_id, turn_ref),
-    do: Scope.resident(resident_id, fn -> Store.turn_messages(turn_ref) end)
+    do: Scope.resident(resident_id, fn -> ConversationStore.turn_messages(turn_ref) end)
 end

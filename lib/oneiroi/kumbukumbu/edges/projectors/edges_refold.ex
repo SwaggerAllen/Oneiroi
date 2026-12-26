@@ -24,17 +24,17 @@ defmodule Oneiroi.Kumbukumbu.Edges.Projectors.EdgesRefold do
     consistency: :eventual,
     start_from: :origin,
     notices: false,
-    pace: {:"Elixir.Oneiroi.Kumbukumbu.Store", :edge_tables_pace_ms},
+    pace: {:"Elixir.Oneiroi.Kumbukumbu.RetrievalStore", :edge_tables_pace_ms},
     subscription_opts: [max_size: 100, checkpoint_threshold: 100, checkpoint_after: 5_000]
 
   alias Ecto.Multi
   alias Oneiroi.Kumbukumbu.Edges.Projectors.EdgeLearn
   alias Oneiroi.Kumbukumbu.Events
-  alias Oneiroi.Kumbukumbu.Store
+  alias Oneiroi.Kumbukumbu.RetrievalStore
 
   fold(%Events.RetrievalRecorded{} = e, _metadata, fn multi ->
     Multi.run(multi, :learn, fn repo, _changes ->
-      {:ok, EdgeLearn.retrieval(repo, e, Store.edge_tables_of(4))}
+      {:ok, EdgeLearn.retrieval(repo, e, RetrievalStore.edge_tables_of(4))}
     end)
   end)
 end

@@ -14,7 +14,7 @@ defmodule Oneiroi.Apsu.BackgroundIndexesTest do
   alias Oneiroi.Apsu.BackgroundIndexes
   alias Oneiroi.Apsu.IndexBuildWorker
   alias Oneiroi.Apsu.Nearest
-  alias Oneiroi.Kumbukumbu.Store
+  alias Oneiroi.Kumbukumbu.RetrievalStore
   alias Oneiroi.Repo.Migrator
   alias Oneiroi.Scope
 
@@ -98,13 +98,13 @@ defmodule Oneiroi.Apsu.BackgroundIndexesTest do
   end
 
   test "the job builds the passage index where pgvector has iterative scans, and the read then uses it" do
-    refute Scope.platform(fn -> Store.passage_index?() end)
+    refute Scope.platform(fn -> RetrievalStore.passage_index?() end)
 
     assert :ok = perform_job(IndexBuildWorker, %{})
 
     if Nearest.iterative_scans?(pgvector()) do
       assert valid(@passage)
-      assert Scope.platform(fn -> Store.passage_index?() end)
+      assert Scope.platform(fn -> RetrievalStore.passage_index?() end)
 
       # The read's ordering is the index's expression: with sequential
       # scans priced out, the planner reads the approximate order from it.
@@ -122,7 +122,7 @@ defmodule Oneiroi.Apsu.BackgroundIndexesTest do
       end)
     else
       assert valid(@passage) == nil
-      refute Scope.platform(fn -> Store.passage_index?() end)
+      refute Scope.platform(fn -> RetrievalStore.passage_index?() end)
     end
 
     # Run again, it finds the index as it left it and does nothing.
