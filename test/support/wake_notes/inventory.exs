@@ -1026,6 +1026,7 @@ defmodule Oneiroi.WakeNotes.Inventory do
       forwards("lib/oneiroi/sunna/wakes/routes.ex", "wake_for_succession/6", @carries),
       forwards("lib/oneiroi/sunna/wakes/routes.ex", "wake_for_house/5", @carries),
       forwards("lib/oneiroi/sunna/wakes/routes.ex", "wake_main_answer/4", @carries),
+      forwards("lib/oneiroi/sunna/wakes/routes.ex", "undelivered/4", @carries),
 
       # oneiroi/sunna/work_loop.ex
       forwards("lib/oneiroi/sunna/work/loop.ex", "turn/4", @carries),
