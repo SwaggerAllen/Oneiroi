@@ -51,11 +51,17 @@ defmodule Oneiroi.Kumbukumbu.MemoryStore do
 
   defexport(house_letter(arg1, arg2), do: Queries.house_letter(arg1, arg2))
 
+  defexport(house_letter_noticed(arg1, arg2), do: Queries.house_letter_noticed(arg1, arg2))
+
   defexport(house_letter_turns(arg1, arg2), do: Queries.house_letter_turns(arg1, arg2))
 
   defexport(house_letters(arg1), do: Queries.house_letters(arg1))
 
   defexport(house_letters_numbered(arg1, arg2), do: Queries.house_letters_numbered(arg1, arg2))
+
+  defexport(house_letters_unread(arg1, arg2), do: Queries.house_letters_unread(arg1, arg2))
+
+  defexport(letter_noticed, span: false, do: Queries.noticed())
 
   defexport(house_letters_recall(arg1, arg2, arg3),
     do: Queries.house_letters_recall(arg1, arg2, arg3)
