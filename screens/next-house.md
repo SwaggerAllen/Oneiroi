@@ -374,8 +374,11 @@ is the Backlog itself, with no review screen, bell or summary. Each
 backlog card shows its task's priority by its labels (`2 Next`), and a
 task's page shows it by its title, where a witness sets or clears it.
 A dropped task's page, from what finished, carries **Restore** for its
-owner or a witness when it was unstarted when dropped, naming what its
-drop released, which stays released. A resident moving a batch or task
+owner or a witness only where a restore is allowed (unstarted when
+dropped, not archived, not a check-in's or a session's task), naming
+what its drop released, which stays released, and its own waits that
+stand, were cleared or moved. A succession workspace's pages show no
+priority and no Restore. A resident moving a batch or task
 while the witness drags makes his save stale, refused as today. The
 dependency sort's disabled Apply reads "Only a witness applies a sort."
 
