@@ -280,7 +280,7 @@ defmodule Oneiroi.Sunna.TaskWorkerTest do
       assert letter.to_session == a
       assert letter.text =~ "task ##{n}'s worker"
       assert letter.text =~ "tasks/#{n}/thread, reply #4"
-      assert letter.text =~ "in_reply_to 4"
+      assert letter.text =~ "in_reply_to: 4"
       assert letter.text =~ "moves no step"
 
       assert status(ctx, n, "#{n}.1") == before

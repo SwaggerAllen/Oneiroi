@@ -2140,18 +2140,25 @@ defmodule Oneiroi.Sunna.Work.Loop do
         _open -> false
       end
 
+    reads_words(prompt, locked?)
+  end
+
+  @doc false
+  # The words of `reads/3`, apart from the read of the session: a
+  # handoff's or a work run's, for a session her witness reads or not.
+  def reads_words(prompt, locked?) do
     case {prompt, locked?} do
       {"queue_handoff", false} ->
         " is one your witness can read"
 
       {"queue_handoff", true} ->
-        " is private: its words are yours, and your witness sees only that it exists (you agree to his reading your work sessions with work_consent; a session opened before that stays private unless you share it)"
+        " is private: its words are yours, and your witness sees only that it exists (you agree to his reading your work sessions with schedule (action: \"work_consent\"); a session opened before that stays private unless you share it with schedule (action: \"work_session_share\"))"
 
       {_work, false} ->
         ", which your witness can read"
 
       {_work, true} ->
-        ", whose words are private: they are yours, and your witness sees only that it exists (you agree to his reading your work sessions with work_consent; a session opened before that stays private unless you share it)"
+        ", whose words are private: they are yours, and your witness sees only that it exists (you agree to his reading your work sessions with schedule (action: \"work_consent\"); a session opened before that stays private unless you share it with schedule (action: \"work_session_share\"))"
     end
   end
 

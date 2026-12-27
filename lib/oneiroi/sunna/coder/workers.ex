@@ -261,7 +261,8 @@ defmodule Oneiroi.Sunna.Coder.Workers do
     end) || w.act
   end
 
-  defp turn_text(task, attrs) do
+  @doc false
+  def turn_text(task, attrs) do
     thread = field(attrs, :thread)
     reply = field(attrs, :reply)
     by = field(attrs, :by) || "someone"
@@ -272,7 +273,7 @@ defmodule Oneiroi.Sunna.Coder.Workers do
     [
       "Oneiroi: you are task ##{task}'s worker, and #{by} mentions you in #{at} (sunna/coder#3, seshat/turns#3).",
       note && "What it asks: #{note}",
-      "Answer there with household_reply on that thread#{if reply, do: ", in_reply_to #{reply}", else: ""}: your post shows as her coder's. This one turn moves no step and settles nothing; a mention asks, it does not oblige, and a decision still goes by the queue (sunna/questions#4)."
+      "Answer there with household (action: \"reply\", thread: \"#{thread}\"#{if reply, do: ", in_reply_to: #{reply}", else: ""}, content: \"your answer\"): your post shows as her coder's. This one turn moves no step and settles nothing; a mention asks, it does not oblige, and a decision still goes by the queue (sunna/questions#4)."
     ]
     |> Enum.reject(&is_nil/1)
     |> Enum.join("\n\n")

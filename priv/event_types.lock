@@ -596,6 +596,9 @@ Elixir.Oneiroi.Sunna.Events.Queue.TemplateDefined Oneiroi.Sunna.Events.Queue.Tem
 Elixir.Oneiroi.Sunna.Events.Queue.WaiverStood Oneiroi.Sunna.Events.Queue.WaiverStood
 Elixir.Oneiroi.Sunna.Events.Queue.WaiverWithdrawn Oneiroi.Sunna.Events.Queue.WaiverWithdrawn
 Elixir.Oneiroi.Sunna.Events.Queue.WitnessNoticed Oneiroi.Sunna.Events.Queue.WitnessNoticed
+Elixir.Oneiroi.Sunna.Events.Queue.WorkerReleased Oneiroi.Sunna.Events.Queue.WorkerReleased
+Elixir.Oneiroi.Sunna.Events.Queue.WorkerReplaced Oneiroi.Sunna.Events.Queue.WorkerReplaced
+Elixir.Oneiroi.Sunna.Events.Queue.WorkerStarted Oneiroi.Sunna.Events.Queue.WorkerStarted
 Elixir.Oneiroi.Sunna.Events.QuietHoldClosed Oneiroi.Sunna.Events.QuietHoldClosed
 Elixir.Oneiroi.Sunna.Events.QuietHoldMoved Oneiroi.Sunna.Events.QuietHoldMoved
 Elixir.Oneiroi.Sunna.Events.QuietHoldOpened Oneiroi.Sunna.Events.QuietHoldOpened
@@ -618,6 +621,7 @@ Elixir.Oneiroi.Sunna.Events.WorkInQuietHoursSet Oneiroi.Sunna.Events.WorkInQuiet
 Elixir.Oneiroi.Sunna.Events.WorkMoved Oneiroi.Sunna.Events.WorkMoved
 Elixir.Oneiroi.Sunna.Events.WorkOrdered Oneiroi.Sunna.Events.WorkOrdered
 Elixir.Oneiroi.Sunna.Events.WorkParallelSet Oneiroi.Sunna.Events.WorkParallelSet
+Elixir.Oneiroi.Sunna.Events.WorkReadsAgreed Oneiroi.Sunna.Events.WorkReadsAgreed
 Elixir.Oneiroi.Sunna.Events.WorkRested Oneiroi.Sunna.Events.WorkRested
 Elixir.Oneiroi.Sunna.Events.WorkResumed Oneiroi.Sunna.Events.WorkResumed
 Elixir.Oneiroi.Sunna.Events.WorkRunEnded Oneiroi.Sunna.Events.WorkRunEnded

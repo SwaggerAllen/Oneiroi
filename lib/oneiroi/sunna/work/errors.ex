@@ -65,7 +65,7 @@ defmodule Oneiroi.Sunna.Work.Errors do
        remedy: "set N at or below the household's M this answer names, or raise M first"},
       {:sunna_work_reads_not_hers,
        "her yes to her witness reading her work sessions is hers alone (sunna/work#3): never her witness's, anyone else's or a default's",
-       remedy: "ask her; she gives it with work_consent"},
+       remedy: "ask her; she gives it with schedule (action: \"work_consent\")"},
       {:sunna_work_reads_citation_required,
        "the platform records a yes she already gave only with the citation of where she gave it (sunna/work#3)",
        remedy: "name where she gave it: the answer, review or proposal section"},

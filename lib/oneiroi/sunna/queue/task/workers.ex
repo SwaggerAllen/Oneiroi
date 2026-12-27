@@ -35,7 +35,8 @@ defmodule Oneiroi.Sunna.Queue.Task.Workers do
   @doc """
   A command's events with the worker's own added after each one that
   binds a coding step live or closes the task. `fold` folds an event
-  onto the state. A refusal, or no events, passes as it came.
+  onto the state. A refusal, no events, or events that add no worker
+  event pass as they came (a single event stays a single event).
   """
   @spec around(term(), map(), struct(), (map(), struct() -> map())) :: term()
   def around(result, s, _c, fold) do
@@ -48,7 +49,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Workers do
           {Enum.reduce(extra, state, &fold.(&2, &1)), out ++ [e | extra]}
         end)
 
-      out
+      if length(out) == length(events), do: result, else: out
     else
       _ -> result
     end
