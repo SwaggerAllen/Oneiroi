@@ -14,6 +14,7 @@ import { useQueueSpace } from './queueSpace';
 import { HOUSE_SPACE } from './space';
 import * as threadCss from './threads.css';
 import { ThreadView } from './Threads';
+import { SessionRows, WorkSession } from './WorkSession';
 import * as w from './work.css';
 import { useWorkNav, workHref, workPath } from './workRoutes';
 
@@ -46,7 +47,7 @@ export function WhoseFilter({ overview: q, value, onChange }: { overview: QueueO
  * thread a mention wakes nobody: the composer says to ask with a queue
  * question, linking to the step's question form.
  */
-export function WorkChat({ overview: q, thread }: { overview: QueueOverview; thread: string | null }) {
+export function WorkChat({ overview: q, thread, session = null }: { overview: QueueOverview; thread: string | null; session?: { task: number; who: string } | null }) {
   const [params, setParams] = useSearchParams();
   const nav = useWorkNav();
   const filter = {
@@ -65,6 +66,7 @@ export function WorkChat({ overview: q, thread }: { overview: QueueOverview; thr
   // The filters go with a thread opened, so its way back keeps them.
   const query = params.toString() ? `?${params.toString()}` : '';
   const open = (path: string) => nav(`${workPath.chat(path)}${query}`);
+  if (session) return <WorkSession overview={q} task={session.task} who={session.who} threads={threads.data} onBack={() => nav(`chat${query}`)} />;
   if (thread) return <OpenThread overview={q} path={thread} data={threads.data} onBack={() => nav(`chat${query}`)} onJump={open} />;
   return (
     <div className={tabCss.tab}>
@@ -105,7 +107,10 @@ export function WorkChat({ overview: q, thread }: { overview: QueueOverview; thr
                   #{t.number} · {t.title} ›
                 </a>
                 <ul className={w.docs}>
-                  {[t.thread, ...t.doc_threads].map((th) => (
+                  <ThreadRow t={t.thread} onOpen={() => open(t.thread.path)} />
+                  {/* Beside the task's thread, its sessions and its worker (client#43). */}
+                  <SessionRows household={q.household_id} task={t.number} onOpen={(who) => nav(`${workPath.session(t.number, who)}${query}`)} />
+                  {t.doc_threads.map((th) => (
                     <ThreadRow key={th.path} t={th} onOpen={() => open(th.path)} />
                   ))}
                 </ul>
