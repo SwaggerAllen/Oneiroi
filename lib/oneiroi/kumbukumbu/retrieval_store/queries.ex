@@ -5,11 +5,15 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore.Queries do
   """
 
   import Ecto.Query, only: [from: 2, dynamic: 1, dynamic: 2, subquery: 1, with_cte: 3]
+
   import Oneiroi.Scope, only: [tenant: 0, tenant: 1]
   import Pgvector.Ecto.Query, only: [cosine_distance: 2]
 
+  require Logger
+
   alias Oneiroi.Apsu.Nearest
   alias Oneiroi.Apsu.Nearest.Order
+  alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Error
   require Order
 
@@ -762,25 +766,27 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore.Queries do
   statement by the words' digest, never read whole.
   """
   def bookmark_vectors_stale(model) do
+    # Her current vectors' keys, read once and hashed, each bookmark's own
+    # checked against them (kumbukumbu/retrieval#9): as a correlated
+    # NOT EXISTS, a planner that guessed her bookmarks at one row probed
+    # every vector of hers for every bookmark, and 6,000 took seconds.
+    current =
+      from(v in Vector,
+        where: ^tenant(),
+        where: v.kind == "bookmark" and v.model == ^model,
+        select: fragment("? || ':' || ?", v.number, v.hash)
+      )
+
     Repo.all(
       from(b in Bookmark,
-        as: :b,
         where: ^tenant(),
         where:
-          not exists(
-            from(v in Vector,
-              where:
-                v.resident_id == parent_as(:b).resident_id and v.kind == "bookmark" and
-                  v.number == parent_as(:b).number and v.model == ^model and
-                  v.hash ==
-                    fragment(
-                      "encode(sha256(convert_to(concat_ws(' ', nullif(?, ''), nullif(?, '')), 'UTF8')), 'hex')",
-                      parent_as(:b).line,
-                      parent_as(:b).summary
-                    ),
-              select: 1
-            )
-          ),
+          fragment(
+            "? || ':' || encode(sha256(convert_to(concat_ws(' ', nullif(?, ''), nullif(?, '')), 'UTF8')), 'hex')",
+            b.number,
+            b.line,
+            b.summary
+          ) not in subquery(current),
         order_by: [desc: b.number],
         select: %{
           number: b.number,
@@ -796,20 +802,15 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore.Queries do
   and any other kind.
   """
   def vectors_gone(keep_limits) do
+    # Her bookmarks' numbers, read once and hashed (kumbukumbu/retrieval#9),
+    # as `bookmark_vectors_stale/1` reads her vectors' keys.
+    numbers = from(b in Bookmark, where: ^tenant(), select: b.number)
+
     Repo.all(
       from(v in Vector,
-        as: :v,
         where: ^tenant(),
         where:
-          (v.kind == "bookmark" and
-             not exists(
-               from(b in Bookmark,
-                 where:
-                   b.resident_id == parent_as(:v).resident_id and
-                     b.number == parent_as(:v).number,
-                 select: 1
-               )
-             )) or
+          (v.kind == "bookmark" and v.number not in subquery(numbers)) or
             (v.kind == "limits" and (not (^keep_limits) or v.number != 0)) or
             v.kind not in ["bookmark", "limits"],
         order_by: [v.kind, v.number],
@@ -925,57 +926,121 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore.Queries do
   def bookmark_vectors_read(vector, set, model, limit, approximate) do
     # The set is read once, before the vectors are joined to it: inlined,
     # its admission ran again for every vector it was joined against, and
-    # 720 bookmarks took seconds where 72 took milliseconds.
-    candidates =
-      from(v in Vector,
-        join: s in "recall_set",
-        on: s.number == v.number,
-        where: ^tenant(),
-        where: v.kind == "bookmark" and v.model == ^model,
-        select: %{
-          resident_id: v.resident_id,
-          number: v.number,
-          held: s.held,
-          text: v.text,
-          distance: cosine_distance(v.embedding, ^vector)
-        }
-      )
-      |> Nearest.candidates(vector, limit, approximate)
-
+    # 720 bookmarks took seconds where 72 took milliseconds. The set
+    # carries each bookmark's words, and each of its vectors is a lateral
+    # probe by her and its number (kumbukumbu/retrieval#9): joined as
+    # plain relations, a planner that guessed the set at one row matched
+    # every vector, and every bookmark, against every one of hers.
     Repo.all(
-      from(b in Bookmark,
-        join: c in subquery(candidates),
-        on: c.resident_id == b.resident_id and c.number == b.number,
-        where: ^tenant(),
-        where:
-          c.text == fragment("concat_ws(' ', nullif(?, ''), nullif(?, ''))", b.line, b.summary),
-        order_by: [asc: c.distance, asc: c.number],
-        limit: ^limit,
-        select: %{number: c.number, distance: c.distance, held: c.held}
-      )
+      bookmark_nearest(vector, model, limit, approximate)
       |> with_cte("recall_set", as: ^set, materialized: true),
       Nearest.savepoint()
     )
   end
 
+  # Exactly: each of the set's bookmarks probes its vector.
+  defp bookmark_nearest(vector, model, limit, false),
+    do:
+      from(s in "recall_set",
+        as: :set,
+        inner_lateral_join:
+          v in subquery(
+            from(v in Vector,
+              where: ^tenant(),
+              where:
+                v.resident_id == parent_as(:set).resident_id and v.kind == "bookmark" and
+                  v.number == parent_as(:set).number and v.model == ^model,
+              limit: 1,
+              select: %{text: v.text, embedding: v.embedding}
+            )
+          ),
+        on: true,
+        where:
+          v.text == fragment("concat_ws(' ', nullif(?, ''), nullif(?, ''))", s.line, s.summary),
+        # oneiroi:allow vector_index the exact path, where no index serves (apsu#83)
+        order_by: [asc: cosine_distance(v.embedding, ^vector), asc: s.number],
+        limit: ^limit,
+        select: %{number: s.number, distance: cosine_distance(v.embedding, ^vector), held: s.held}
+      )
+
+  # Through the index: her vectors in the index's order, those of the
+  # set's numbers kept (the set read once into the array the scan
+  # checks), and the candidates' words checked against the set after.
+  defp bookmark_nearest(vector, model, limit, true) do
+    candidates =
+      from(v in Vector,
+        where: ^tenant(),
+        where: v.kind == "bookmark" and v.model == ^model,
+        where: fragment("? = ANY(ARRAY(SELECT number FROM recall_set))", v.number),
+        select: %{
+          number: v.number,
+          text: v.text,
+          distance: cosine_distance(v.embedding, ^vector)
+        }
+      )
+      |> Nearest.candidates(vector, limit, true)
+
+    from(c in subquery(candidates),
+      join: s in "recall_set",
+      on: s.number == c.number,
+      where:
+        c.text == fragment("concat_ws(' ', nullif(?, ''), nullif(?, ''))", s.line, s.summary),
+      order_by: [asc: c.distance, asc: c.number],
+      limit: ^limit,
+      select: %{number: c.number, distance: c.distance, held: s.held}
+    )
+  end
+
   @doc "How many rows `query` answers, counted in the database."
-  def count(query), do: Repo.one(from(r in subquery(query), select: count()))
+  def count(query), do: Repo.one(from(r in subquery(query), select: count()), Nearest.savepoint())
 
   @doc """
   The first `n` of the `set` query's bookmarks by weight, then newest:
   the recency index's order (kumbukumbu#20), each `%{number, held}`.
+  The set carries each bookmark's weight, so no bookmark is joined back
+  to it (kumbukumbu/retrieval#9).
   """
   def top(set, n),
     do:
       Repo.all(
         from(s in subquery(set),
-          join: b in Bookmark,
-          on: b.resident_id == s.resident_id and b.number == s.number,
-          order_by: [desc: b.weight, desc: b.number],
+          order_by: [desc: s.weight, desc: s.number],
           limit: ^n,
           select: %{number: s.number, held: s.held}
-        )
+        ),
+        Nearest.savepoint()
       )
+
+  @doc """
+  `fun`'s value, a turn's read of her bookmarks (the room's count, the
+  index by recency, the draw, the named and the neighbours), under
+  `APSU_NEAREST_TIMEOUT_MS` a statement; past it `empty`, logged as a
+  warning naming `what` (`kumbukumbu_bookmarks_timed_out`), so the part
+  answers without it and the turn goes on (kumbukumbu/retrieval#9). Its
+  statements run in savepoints of their own, so the transaction is usable
+  after one is cancelled.
+  """
+  def bounded(fun, empty, what) do
+    result =
+      Nearest.timed(Config.fetch!(:apsu, :nearest_timeout_ms), fn ->
+        Nearest.canceled(fun, fn e ->
+          Error.caught(:kumbukumbu_bookmarks_timed_out, :kumbukumbu_bookmark_read_timeout, e)
+        end)
+      end)
+
+    case result do
+      {:ok, value} ->
+        value
+
+      {:error, e} ->
+        Logger.warning(
+          "kumbukumbu: #{what} ran past its statement timeout (APSU_NEAREST_TIMEOUT_MS); the turn goes on without it (kumbukumbu/retrieval#9)",
+          Oneiroi.Error.metadata(e)
+        )
+
+        empty
+    end
+  end
 
   @doc """
   The numbers among `numbers` the `set` query answers, in one statement.
@@ -983,7 +1048,11 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore.Queries do
   def numbers_in(_set, []), do: []
 
   def numbers_in(set, numbers),
-    do: Repo.all(from(s in subquery(set), where: s.number in ^numbers, select: s.number))
+    do:
+      Repo.all(
+        from(s in subquery(set), where: s.number in ^numbers, select: s.number),
+        Nearest.savepoint()
+      )
 
   @doc """
   The numbers of the `set` query's bookmarks one hop from `seeds` by a
@@ -1030,7 +1099,7 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore.Queries do
       order_by: s.number,
       select: s.number
     )
-    |> Repo.all()
+    |> Repo.all(Nearest.savepoint())
   end
 
   @doc """
@@ -1044,7 +1113,8 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore.Queries do
         from(s in subquery(set),
           order_by: [fragment("md5(? || ?::text)", ^seed, s.number), s.number],
           limit: ^n
-        )
+        ),
+        Nearest.savepoint()
       )
 
   # The admitted numbers' vectors from the vector table alone (apsu#83);

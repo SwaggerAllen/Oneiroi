@@ -29,6 +29,7 @@ paths:
   - priv/repo/migrations/20261221000100_kumbukumbu_record_chunk.exs
   - priv/repo/migrations/20261224180000_kumbukumbu_recall_batch.exs
   - priv/repo/migrations/20261226100000_kumbukumbu_recall_admission.exs
+  - priv/repo/migrations/20261227100000_kumbukumbu_bookmark_room.exs
   - lib/oneiroi_web/controllers/output_citations.ex
   - lib/oneiroi_web/controllers/retrieval_pattern_controller.ex
   - test/oneiroi_web/retrieval_patterns_routes_test.exs
@@ -203,6 +204,11 @@ Its tables, whose schemas and queries kumbukumbu/retrieval-store holds: `kumbuku
   - *The standalone ranked index* (kumbukumbu#46's earlier allocation, its rollback path, and the outside search's) reads as recall's does (#5): her nearest bookmarks of the room, the doors among her nearest of the room and of other domains, and the room's count, each a statement over her unpinned bookmarks of the room by their domain; the faces kept only where that set holds them. Its draw is a sample of those bookmarks drawn in the query by the turn's seed, as #5 draws recall's: a fresh seed each turn unless the turn names one, so the draw is fresh each call and the same seed draws the same.
   - *Domains.* A bookmark's domain is its anchor turn's, read off one message of that turn, since a turn's messages share its domain, never off every message of it.
   - *Build status.* Built in PR #470. A coder's turn start reads no bookmark whole (three times before, the turn's own read, the refresh's and the habits'), within its statement budget. The room's index in a named domain admits that domain's bookmarks and names the others as doors, in the recency index and the ranked one.
+- **#9 A turn's read of her bookmarks admits each bookmark once a statement, from one look at its anchor turn, and a read past its timeout leaves that part without it.** Extends #7 and #8, whose rules stand as they are.
+  - *One look.* A bookmark's domain and its admission labels are composed together from one read of its anchor turn's messages, its session read only for a bookmark whose anchor has none; the rule is the one #7 and #8 apply.
+  - *Once a statement.* No statement over her bookmarks admits any bookmark more than once or matches it against every other of hers, whatever the planner guesses of their number: the set a read keeps carries what the read orders and compares by (weight, line and summary), the doors are one pass over her bookmarks, each vector is found by her and its number, and the refresh's comparisons read her vectors' keys and her bookmarks' numbers once each. The room's count, the doors and every other set read cost one admission of each bookmark of hers.
+  - *Bounded.* The room's count, the index by recency, the draw, the faces kept in the room and the seeds' neighbours run under `APSU_NEAREST_TIMEOUT_MS` a statement, as the nearest reads do (apsu#83). Past it that part answers without them (a count of none, an index by recency from none, no draw, no face, no neighbour), logged as `kumbukumbu_bookmarks_timed_out`, and the turn goes on; a cancelled read never fails the turn.
+  - *Build status.* Built in PR #478. At 6,000 bookmarks, each anchored to a turn of its own across her sessions and domains, every statement of a turn runs under a second.
 - **kumbukumbu#243 The pins are read from her pinned bookmarks alone, and a batch of letters reads her dyad once.** Extends kumbukumbu#46 and kumbukumbu#133, whose rules stand as they are.
   - *Pins.* With no turn's bookmarks to hand, as when her context's prefix is built, the pins read only her pinned bookmarks, each with its tags and its anchor's domain as every bookmark is read; the pins in a domain are the ones the whole read gave.
   - *Letters.* A read of many letters' labels reads her dyad's persons once for all of them; each letter's labels are what it alone gives.

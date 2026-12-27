@@ -247,6 +247,20 @@ defmodule Oneiroi.Sunna.Schedules.Schedule do
     end
   end
 
+  # A manifested wake's failure (sunna/wake#3), recorded as it is told.
+  def execute(%__MODULE__{} = s, %Commands.FailWake{} = c) do
+    if MapSet.member?(s.wakes, c.wake_id),
+      do: %Events.WakeFailed{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        wake_id: c.wake_id,
+        kind: c.kind,
+        reason: c.reason
+      },
+      else: []
+  end
+
   def execute(%__MODULE__{} = s, %Commands.ReadWake{} = c) do
     if MapSet.member?(s.wakes, c.wake_id) and not MapSet.member?(s.wakes_read, c.wake_id),
       do: %Events.WakeRead{actor: c.actor, at: c.at, id: c.id, wake_id: c.wake_id},
@@ -624,6 +638,8 @@ defmodule Oneiroi.Sunna.Schedules.Schedule do
 
   def apply(%__MODULE__{} = s, %Events.WakeRead{} = e),
     do: %{s | wakes_read: MapSet.put(s.wakes_read, e.wake_id)}
+
+  def apply(%__MODULE__{} = s, %Events.WakeFailed{}), do: s
 
   def apply(%__MODULE__{} = s, %Events.CheckinSet{} = e),
     do: %{

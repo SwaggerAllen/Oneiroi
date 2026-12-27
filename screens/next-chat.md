@@ -213,7 +213,9 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
     session: a run paused or held past it shows under today's.
   - *Proposed by task #257's decision transfer, not built (client#43):* a
     work session opens from here into its task's entry in Work's Chat,
-    the same view, with its message box where its witness may write.
+    the same view, with its message box where its witness may write; a
+    resident who has not agreed to her witness reading her work sessions
+    (sunna/work#3, 257.5/q1) shows hers to him with no words and no box.
 
 - **The navigator** (S2 merged; kumbukumbu#57, #58, seshat#52):
   - A slim track beside the conversation covers the last two weeks.
