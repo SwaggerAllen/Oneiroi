@@ -99,7 +99,7 @@ Only the resident's account and what she deliberately cites establish influence.
 
 ## #2
 
-The citation arrivals promised that a record she cited arrives whatever the learned graph says. In the splat they are the first branch, and a learned connection can score far higher than a citation, so without a share of their own the citations would be crowded out; the share keeps that promise inside one room.
+The citation arrivals promised that a record she cited arrives whatever the learned graph says. In the splat they are the first branch, and a learned connection can score far higher than a citation, so without a share of their own the citations would be crowded out; the share keeps that promise inside one room. The per-source cap stays because the share takes kumbukumbu#181's order and limits, and with six anchors and four share lines one busy source could otherwise fill it. A citation the share does not place is not dropped, because the share only guarantees citations a first chance; past it they are reached records like any other, judged by the language's rating, under the same per-anchor limit.
 
 ## #3
 
