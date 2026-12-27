@@ -148,7 +148,7 @@ function TaskList({ overview: q, names }: { overview: QueueOverview; names: Name
           </button>
         )}
       </div>
-      <div className={w.segmented} role="group" aria-label="Whose work">
+      <div className={w.segmented} role="group" aria-label="Whose work" aria-describedby={BACKLOG_NOTE}>
         <button type="button" className={w.segment} aria-pressed={whose === 'all'} onClick={() => setWhose('all')}>
           Everyone
         </button>
@@ -162,7 +162,7 @@ function TaskList({ overview: q, names }: { overview: QueueOverview; names: Name
         ))}
       </div>
       <div className={w.filterRow} role="group" aria-label="Filters" aria-describedby={BACKLOG_NOTE}>
-        <select className={w.select} aria-label="Project" value={project} onChange={(e) => setProject(e.target.value)}>
+        <select className={w.select} aria-label="Project" aria-describedby={BACKLOG_NOTE} value={project} onChange={(e) => setProject(e.target.value)}>
           <option value="">Project: all</option>
           {q.projects.filter((p) => p.slug !== 'check-ins').map((p) => (
             <option key={p.slug} value={p.slug}>
@@ -175,7 +175,7 @@ function TaskList({ overview: q, names }: { overview: QueueOverview; names: Name
         </button>
         {labels.map((l, i) => (
           <button key={`${l}/${i}`} type="button" className={w.chip} aria-label={`Remove label ${l}`} onClick={() => removeLabel(l)}>
-            {l in (q.labels ?? {}) ? l : `label: ${l} (no such label)`} ×
+            {Object.hasOwn(q.labels ?? {}, l) ? l : `label: ${l} (no such label)`} ×
           </button>
         ))}
         <select className={w.select} aria-label="Status" aria-describedby={BACKLOG_NOTE} value={status !== null && isStatus(status) ? status : ''} onChange={(e) => setStatus(e.target.value)}>

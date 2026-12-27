@@ -471,7 +471,9 @@ it, straight to the list, unless the step back is already the list.
     or mark. While any filter is on, Whose and Project included, a
     witness still sees every arranging control, disabled with its
     reason, never hidden: the drag handles, the ⋯ menus, the batch
-    moves, the Open/Closed pills, New batch, **Sort by dependencies**,
+    moves, the Open/Closed pills (the top entry's "Open · top" excepted:
+    it stays natively disabled, since clearing the filters would not
+    unlock it), New batch, **Sort by dependencies**,
     and each batch's **Manage batch** (its rule, its preview and Delete
     batch; a reading of this transfer, the proposal naming arranging
     controls but not this one). Each is `aria-disabled="true"`, stays
@@ -529,12 +531,15 @@ it, straight to the list, unless the step back is already the list.
     row, which scrolls sideways on a narrow screen and never wraps into
     three rows. Each control has an accessible name ("Label",
     "Status"). The note line (the count, or the empty-result sentence)
-    has an `id`; the Filters row (`role="group"`) and each filter
-    control point to it with `aria-describedby`, and the note line
-    points to nothing. A filter change is announced once through one
-    polite live region (`aria-live="polite"`, `aria-atomic="true"`)
-    holding the note line's new words, never assertive and never
-    repeated on a re-render. Every control is reachable and operable by
+    has an `id`; the Filters row (`role="group"`), the Whose work
+    group, the Project select, the Label button and the Status select
+    point to it with `aria-describedby` (Whose work as its group, not
+    each of its buttons), and the note line points to nothing. A filter
+    change is announced once through one polite live region
+    (`aria-live="polite"`, `aria-atomic="true"`) holding the note
+    line's new words in a node new for each change, so a change that
+    leaves the same words is announced too; never assertive, empty on
+    first showing and unchanged by a re-render. Every control is reachable and operable by
     keyboard, its state in words as well as in colour.
   - *Where they apply.* Backlog only: Chat, Questions and Records keep
     their own filters, and the resident's queue tools are unchanged.

@@ -76,16 +76,17 @@ export function Backlog({
   // One polite announcement for each filter change, never for a re-render.
   const filterKey = JSON.stringify([whose, project, labels, status]);
   const [announced, setAnnounced] = useState(filterKey);
-  const [said, setSaid] = useState('');
+  // Each change gets a new node, so the same words after a different filter are spoken again.
+  const [said, setSaid] = useState({ words: '', change: 0 });
   if (ready && announced !== filterKey) {
     setAnnounced(filterKey);
-    setSaid(words);
+    setSaid({ words, change: said.change + 1 });
   }
   // A sort sheet open when a filter comes on is put away (sunna#244: no sort while filtered).
   if (narrowed && sorting !== null) setSorting(null);
   const live = (
     <div aria-live="polite" aria-atomic="true" style={HIDDEN}>
-      {said}
+      {said.change > 0 && <span key={said.change}>{said.words}</span>}
     </div>
   );
 

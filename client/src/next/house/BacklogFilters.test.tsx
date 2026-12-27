@@ -12,7 +12,7 @@ import { useShell } from '../state/store';
 import { startAt } from '../state/testing';
 import { Backlog } from './Backlog';
 import { BACKLOG_NOTE, REORDER_REASON, REORDER_WORDS } from './queueText';
-import { overview as storyOverview, queueApi } from './storyData';
+import { cards as storyCards, overview as storyOverview, question, queueApi } from './storyData';
 
 // The Backlog's Label and Status filters (screen:next-house, *Label and
 // Status filters*): its 22 acceptance examples, each a test named by its
@@ -343,6 +343,33 @@ describe('9. Views only, disabled with a reason', () => {
 });
 
 describe('21. The note announced, by reference', () => {
+  it('speaks again when a different filter leaves the same words: a new node for each change', async () => {
+    const tasks = [task(1), task(2)];
+    const cards = [card(1, R, 'ready'), card(2, R, 'blocked')];
+    const { rerender } = show({ tasks, cards });
+    await screen.findByText('Task 1');
+    const region = document.querySelector('[aria-live]') as HTMLElement;
+    rerender({ status: 'ready' });
+    await waitFor(() => expect(region.textContent).toBe('1 of 2 open tasks shown'));
+    const first = region.firstChild;
+    const seen: MutationRecord[] = [];
+    const watch = new MutationObserver((m) => seen.push(...m));
+    watch.observe(region, { childList: true, subtree: true, characterData: true });
+    rerender({ status: 'blocked' });
+    await waitFor(() => expect(region.firstChild).not.toBe(first));
+    expect(region.textContent).toBe('1 of 2 open tasks shown');
+    expect(region.childNodes).toHaveLength(1);
+    expect(seen.length).toBeGreaterThan(0);
+    // A re-render with no filter change touches nothing.
+    const now = region.firstChild;
+    seen.length = 0;
+    rerender({ status: 'blocked' });
+    expect(region.firstChild).toBe(now);
+    watch.takeRecords();
+    expect(seen).toHaveLength(0);
+    watch.disconnect();
+  });
+
   it('announces the new count once, politely, and nothing on a re-render or at first', async () => {
     const { rerender } = show({ tasks: three });
     await screen.findByText('Task 200');
@@ -354,9 +381,9 @@ describe('21. The note announced, by reference', () => {
     await waitFor(() => expect(region.textContent).toBe('1 of 3 open tasks shown'));
     expect(document.querySelectorAll('[aria-live]')).toHaveLength(1);
     expect(document.querySelector('[aria-live="assertive"]')).toBeNull();
-    const before = region.textContent;
+    const node = region.firstChild;
     rerender({ labels: ['bug'] });
-    expect(region.textContent).toBe(before);
+    expect(region.firstChild).toBe(node);
     expect(document.getElementById(BACKLOG_NOTE)?.hasAttribute('aria-describedby')).toBe(false);
   });
 });
@@ -416,17 +443,33 @@ describe("Work's address is the filter", () => {
     await waitFor(() => expect(window.location.hash).toBe('#/work'));
   });
 
-  it('14. Both waiting groups, and the bell, are unmoved by Label and Status', async () => {
-    mount('#/work?who=witness%3Aa1');
-    const groups = async () => (await screen.findAllByRole('region', { name: /Waiting on you|Later/i })).map((s) => s.textContent);
-    await screen.findAllByRole('link', { name: 'On rivers' });
-    const before = await groups();
-    expect(before.length).toBeGreaterThan(0);
+  it('14. Both waiting groups are unmoved by Label and Status: the counted now group with its question and activity rows, and the later group', async () => {
+    // His now: one open question and two activity rows; his later: two rows, each "after …".
+    const [ready, waiting] = [storyCards[3], storyCards[1]];
+    const now = [ready, { ...ready, act: '1.1', task: 1, task_title: 'On rivers', view: 'active' }];
+    const later = [{ ...waiting, until: "task #1's layer 2 opens" }, { ...waiting, act: '2.2', task: 2, task_title: 'The herons', until: "task #2's layer 2 opens" }];
+    const asked = question({ citation: '3.1/q1', task: 3, asks: '3.1', answerer: 'witness:a1', status: 'open', decision: 'One page or two?' });
+    mount('#/work?who=witness%3Aa1', { queueWaiting: (who: string) => ({ who, now, later, questions: [asked], ready: [], not_scheduled: [], owned: [] }) });
+    const nowGroup = () => screen.getByRole('region', { name: 'Needs my decision or action now' });
+    const laterGroup = () => screen.getByRole('region', { name: 'Will come to me later' });
+    const read = () => ({
+      now: [within(nowGroup()).getByRole('heading').textContent, ...within(nowGroup()).getAllByRole('listitem').map((li) => li.textContent)],
+      later: [within(laterGroup()).getByRole('heading').textContent, ...within(laterGroup()).getAllByRole('listitem').map((li) => li.textContent)],
+    });
+    await screen.findByRole('region', { name: 'Needs my decision or action now' });
+    await waitFor(() => expect(within(nowGroup()).getAllByRole('listitem')).toHaveLength(3));
+    const before = read();
+    expect(before.now[0]).toBe('Needs my decision or action now · 3');
+    expect(before.now[1]).toContain('a question to answer');
+    expect(before.now.slice(2).every((row) => !row?.includes('a question to answer'))).toBe(true);
+    expect(before.later).toHaveLength(3);
+    expect(before.later.slice(1).every((row) => row?.includes('after task #'))).toBe(true);
     await openLabels();
     pick('feature');
     setStatus('blocked');
     await waitFor(() => expect(query().get('status')).toBe('blocked'));
-    expect(await groups()).toEqual(before);
+    await waitFor(() => expect(query().getAll('label')).toEqual(['feature']));
+    expect(read()).toEqual(before);
   });
 
   it('15. An in-place change replaces history; Back leaves the Backlog view', async () => {
@@ -485,6 +528,11 @@ describe("Work's address is the filter", () => {
     await waitFor(() => expect(query().getAll('status')).toEqual([]));
   });
 
+  it('a label named like an inherited property is still no such label', async () => {
+    mount('#/work?label=constructor');
+    expect(await within(await screen.findByRole('group', { name: 'Filters' })).findByText('label: constructor (no such label) ×')).toBeTruthy();
+  });
+
   it('a status not among the choices says so', async () => {
     mount('#/work?status=urgent');
     expect(await within(await screen.findByRole('group', { name: 'Filters' })).findByText('status: urgent (not a status)')).toBeTruthy();
@@ -500,10 +548,12 @@ describe("Work's address is the filter", () => {
     expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
   });
 
-  it('21. Label, Status and the Filters group point to the note line', async () => {
+  it('21. Label, Status, Project, the Whose work group and the Filters group point to the note line', async () => {
     mount('#/work');
     await screen.findAllByRole('link', { name: 'On rivers' });
     expect(filters().getAttribute('aria-describedby')).toBe(BACKLOG_NOTE);
+    expect(screen.getByRole('group', { name: 'Whose work' }).getAttribute('aria-describedby')).toBe(BACKLOG_NOTE);
+    expect(screen.getByRole('combobox', { name: 'Project' }).getAttribute('aria-describedby')).toBe(BACKLOG_NOTE);
     expect(screen.getByRole('button', { name: 'Label' }).getAttribute('aria-describedby')).toBe(BACKLOG_NOTE);
     expect(screen.getByRole('combobox', { name: 'Status' }).getAttribute('aria-describedby')).toBe(BACKLOG_NOTE);
     expect(document.getElementById(BACKLOG_NOTE)).toBeTruthy();
