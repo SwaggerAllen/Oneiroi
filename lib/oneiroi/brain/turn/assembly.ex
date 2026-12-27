@@ -541,11 +541,9 @@ defmodule Oneiroi.Brain.Turn.Assembly do
     citation_sections(turn, sections, index)
   end
 
-  # A face is not a traversal source. Only the bookmarks shown are read
-  # for their citations (kumbukumbu/retrieval#7), and with none among
-  # them there are no endpoints or pins to check.
-  defp citation_sections(turn, sections, index),
-    do: {with_citation_arrivals(turn, sections, Map.get(index, :reports, %{})), index}
+  # The citation arrivals are the splat's citation share now
+  # (kumbukumbu/edges#2): no section of their own follows the index.
+  defp citation_sections(_turn, sections, index), do: {sections, index}
 
   # A plugin may have run between selection and rendering. Drop a stale
   # allocation whole so reasons, traversal and spending cannot describe a
@@ -670,74 +668,21 @@ defmodule Oneiroi.Brain.Turn.Assembly do
 
         if Plugins.Index in active, do: base, else: %{base | near_misses: []}
 
-      Enum.any?(opening.queries, &elem(&1, 1)) ->
-        Plugins.recall(turn, slug, text, opening, carried)
+      # The splat (kumbukumbu/retrieval#11): paragraphs with words are
+      # queried, a vector or none (with none, only what the words cite
+      # anchors, kumbukumbu/retrieval#13); nothing is listed by recency
+      # in their place, for any turn.
+      opening.queries != [] ->
+        Plugins.recall(turn, slug, text, opening, carried ++ splat_carried(turn))
 
       true ->
-        Oneiroi.Scope.batch(fn -> Plugins.recency(turn, carried) end)
+        Plugins.no_anchors(turn, slug, carried, :nothing_to_compare)
     end
   end
 
-  # Follow the common-memory lines that survived plugin selection.
-  @citation_sources ["index", "exploration"]
-  @carried_bookmarks ["timeline", "madeleine"]
-
-  defp with_citation_arrivals(%{mode: mode}, sections, _reports) when mode in [:trial, :oracle],
-    do: sections
-
-  defp with_citation_arrivals(turn, sections, reports) do
-    {before, rest} = Enum.split_while(sections, &(&1.label not in @citation_sources))
-    {retrieved, after_retrieval} = Enum.split_while(rest, &(&1.label in @citation_sources))
-
-    case retrieved do
-      [] ->
-        sections
-
-      [first | others] ->
-        carried = fn -> bookmark_refs(sections, @carried_bookmarks) ++ citation_pins(turn) end
-
-        sources =
-          bookmark_refs(retrieved, @citation_sources)
-          |> Enum.reject(&Map.has_key?(reports, "bookmark/#{&1}"))
-
-        # Cut only for a composition made for a named audience on
-        # purpose (kumbukumbu/domains#16), never for an ordinary turn's.
-        audience = Map.get(turn, :composed_for)
-
-        case Kumbukumbu.citation_arrivals(
-               turn.resident_id,
-               turn.session_key,
-               sources,
-               carried,
-               audience
-             ) do
-          nil ->
-            sections
-
-          arrivals ->
-            first = with_citation_evidence(first, arrivals, turn.mode)
-
-            before ++ [first | others] ++ citation_section(turn, arrivals) ++ after_retrieval
-        end
-    end
-  end
-
-  defp with_citation_evidence(first, _arrivals, :preview), do: first
-
-  defp with_citation_evidence(first, arrivals, _mode) do
-    update_in(
-      first.injection,
-      &Map.merge(&1, %{citation_run: arrivals.run, citation_paths: arrivals.citation_paths})
-    )
-  end
-
-  defp bookmark_refs(sections, labels) do
-    for %{label: label, injection: injection} <- sections,
-        label in labels,
-        number <- Map.get(injection, :refs, []),
-        uniq: true,
-        do: number
-  end
+  # What the splat never shows again and records nothing for: the
+  # timeline's carried records and her pins (kumbukumbu/retrieval#11).
+  defp splat_carried(turn), do: Enum.map(citation_pins(turn), &"bookmark/#{&1}")
 
   defp citation_pins(turn) do
     if Plugins.Pins in Plugins.active(Plugins.prefix(), turn) do
@@ -747,14 +692,6 @@ defmodule Oneiroi.Brain.Turn.Assembly do
     else
       []
     end
-  end
-
-  defp citation_section(turn, arrivals) do
-    arrivals.label
-    |> section(arrivals.text, arrivals.reason, %{refs: arrivals.refs})
-    |> Plugins.put_pieces(
-      Plugins.piece_bookmarks(turn.resident_id, Plugins.numbered_lines(arrivals.text))
-    )
   end
 
   # The domain this conversation is in now (P23-R1, kumbukumbu#72), so

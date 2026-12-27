@@ -36,8 +36,15 @@ defmodule Oneiroi.Brain.TurnStartReadsTest do
   # shown bookmarks' citations each read their own few, in place of the
   # three whole reads. With the house's units and her noun entries read
   # by what the evidence names (seshat/household#5, seshat/library#2),
-  # their rows in place of the repository's whole reads.
-  @budget 510
+  # their rows in place of the repository's whole reads. At 551 (575 with
+  # a cold face) with the splat (kumbukumbu/retrieval#11, #14): one
+  # admission read per hop it takes, each record read once a run, in one
+  # transaction a hop, in place of the citation walk's fixed set. At 599
+  # with a cold face once the graph reaches every admitted kind
+  # (kumbukumbu/traversal#5): each hop's authored links and learned
+  # connections between kinds, and the nouns citing a record read by
+  # what their entries cite, a fixed few a hop.
+  @budget 610
 
   setup do
     witness = Fixtures.account!()
@@ -89,9 +96,10 @@ defmodule Oneiroi.Brain.TurnStartReadsTest do
     # Once for each part that reads bookmarks for their domains (the pins
     # and the madeleine's nearest), and once for each section whose pieces
     # label the lines it shows: the pins, the index, the exploration and
-    # the madeleine.
+    # the madeleine; and once for each hop the splat's admission takes
+    # (kumbukumbu/retrieval#14), two on this seed, each record once.
     domain_reads = Enum.filter(statements, &(&1 =~ "FROM unnest" and &1 =~ "kumbukumbu_message"))
-    assert length(domain_reads) <= 5, "the bookmarks' domains read #{length(domain_reads)} times"
+    assert length(domain_reads) <= 8, "the bookmarks' domains read #{length(domain_reads)} times"
 
     refute Enum.any?(statements, &(&1 =~ "DISTINCT ON" and &1 =~ "kumbukumbu_message")),
            "an anchor turn's every message was read for its domain"

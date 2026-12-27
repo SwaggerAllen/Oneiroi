@@ -30,6 +30,7 @@ The only counts that matter are what was returned and what explicit feedback rel
 
 ## kumbukumbu#154
 Moving default context onto the language without changing what it contains lets the move be checked as parity: the same index from the same turn, memory and draw. Changing the arithmetic in the same step would make any difference unexplainable. The clamp per seed then the sum is today's rule, and the rating's unclamped sum stays the traversal's own.
+Text until PR #484.
 
 ## kumbukumbu#155
 A traversal run on her behalf is part of what her turn was given, so she can read it as she reads the rest. The witness reads it under the same projection as any other viewer past her, so readback never shows him what he could not open by hand. The projection reaches the record as well as the answer because a route, a revisit or a count can say that a withheld record was there as plainly as listing it would. A run with no open turn has no turn to keep its record on and none to count its returns against, so it keeps its record alone and counts nothing, as any call outside a turn does.

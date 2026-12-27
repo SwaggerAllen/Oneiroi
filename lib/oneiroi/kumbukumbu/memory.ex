@@ -70,9 +70,7 @@ defmodule Oneiroi.Kumbukumbu.Memory do
     do: Memories.change_bookmark_citation(arg1, arg2, arg3, arg4, arg5, arg6)
   )
 
-  defexport(citation_arrivals(arg1, arg2, arg3, arg4, arg5),
-    do: Memories.citation_arrivals(arg1, arg2, arg3, arg4, arg5)
-  )
+  defexport(splat(arg1, arg2, arg3, arg4), do: Memories.splat(arg1, arg2, arg3, arg4))
 
   defexport(classified_labels(arg1, arg2, arg3), do: Memories.classified_labels(arg1, arg2, arg3))
 

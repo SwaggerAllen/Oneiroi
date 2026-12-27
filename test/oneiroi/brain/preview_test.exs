@@ -173,7 +173,9 @@ defmodule Oneiroi.Brain.PreviewTest do
     end
 
     assert by["prompt"].text =~ "You are Lily"
-    assert by["index"].text =~ "bookmark number"
+    # A preview computes no embedding: the splat runs at the turn
+    # (kumbukumbu/retrieval#11), and nothing is listed by recency.
+    assert by["index"].text =~ "No anchors"
     assert by["character"].text =~ "names the birds"
     # Honcho is retired (proteus#20): no section of it.
     refute Map.has_key?(by, "honcho")
@@ -216,9 +218,10 @@ defmodule Oneiroi.Brain.PreviewTest do
     misses = Enum.filter(preview.sections, &(&1.label == "near-miss"))
     assert misses != []
 
+    # No list by recency stands in for the anchors (kumbukumbu/retrieval#11).
     for miss <- misses do
       assert miss.shown
-      assert miss.text =~ ~r|:bookmark/(\d+) — #\1 2026-10-26 bookmark number \1 |
+      refute miss.text =~ "bookmark number"
     end
 
     words = Enum.map_join(preview.sections, "\n", &(&1.text || ""))

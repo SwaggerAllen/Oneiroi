@@ -78,21 +78,25 @@ Authorship supplies an intentional connection even when the learned graph
 has yet to find it. Only following from retrieved sources keeps carried
 material from filling the section on every turn. The target's own doors
 protect it on every build.
+Text until PR #484.
 
 ## kumbukumbu#181
 A fixed walk and an independent budget keep ranking and citation arrivals
 from displacing each other. The disclosure lets her pick up a cut path
 deliberately without revealing a target the current context cannot read.
+Text until PR #484.
 
 ## kumbukumbu#182
 One return with all its actual routes preserves why the record appeared
 without counting a use twice. Keeping the authored hop distinct lets
 learning act on actual use and learned connections.
+Text until PR #484.
 
 ## kumbukumbu#183
 A turn's recorded context is evidence of what she received. Projecting
 those routes under the reader's own rights preserves that evidence without
 using it to reveal withheld records or teach the graph.
+Text until PR #484.
 
 ## kumbukumbu#220
 Only the resident's account and what she deliberately cites establish influence. Recorded walk opportunities can teach without inferring connections from an open or an accidental co-return.

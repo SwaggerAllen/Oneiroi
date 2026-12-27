@@ -123,7 +123,9 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
         tokens: Config.fetch!(:kumbukumbu, :explore_tokens)
       },
       min_score: Config.fetch!(:kumbukumbu, :common_memory_relevance_threshold) / 100,
-      kind_window: 7
+      # Six first opportunities for distinct qualifying kinds: seven
+      # cannot fit in six anchors (kumbukumbu/retrieval#12).
+      kind_window: 6
     }
   end
 

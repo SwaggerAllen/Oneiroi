@@ -1488,10 +1488,10 @@ defmodule Oneiroi.Kumbukumbu do
     do: Memory.ranked_index(resident_id, session_key, vector, audience, mode, seed)
   )
 
-  @doc "The cited bookmark lines and saved routes from the index and draw actually shown, the shown and the cited alone read (kumbukumbu/retrieval#7); `carried` a list, or a function giving it when a shown bookmark cites one."
+  @doc "Default context's splat out of its anchors (kumbukumbu/retrieval#11): `Oneiroi.Kumbukumbu.Memory.Memories.splat/4`."
   defexport(
-    citation_arrivals(resident_id, session_key, sources, carried, audience \\ nil),
-    do: Memory.citation_arrivals(resident_id, session_key, sources, carried, audience)
+    memory_splat(resident_id, session_key, anchors, opts \\ []),
+    do: Memory.splat(resident_id, session_key, anchors, opts)
   )
 
   @doc "The pins within the current domain of `session_key`, oldest first: the stable prefix's, never the ranked index's (kumbukumbu#45), read from her pinned bookmarks alone (kumbukumbu#243)."
