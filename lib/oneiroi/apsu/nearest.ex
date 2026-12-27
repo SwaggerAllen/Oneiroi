@@ -273,23 +273,29 @@ defmodule Oneiroi.Apsu.Nearest do
       end)
 
     %{rows: rows} =
-      settings!(
-        "SELECT w.was, set_config(w.n, w.v, true) FROM (SELECT s.n, s.v, s.o, " <>
-          "coalesce(nullif(current_setting(s.n, true), ''), s.d) AS was " <>
-          "FROM unnest($1::text[], $2::text[], $3::text[]) WITH ORDINALITY AS s(n, v, d, o) OFFSET 0) w " <>
-          "ORDER BY w.o",
-        [names, values, defaults]
-      )
+      settings!(fn ->
+        Repo.query!(
+          "SELECT w.was, set_config(w.n, w.v, true) FROM (SELECT s.n, s.v, s.o, " <>
+            "coalesce(nullif(current_setting(s.n, true), ''), s.d) AS was " <>
+            "FROM unnest($1::text[], $2::text[], $3::text[]) WITH ORDINALITY AS s(n, v, d, o) OFFSET 0) w " <>
+            "ORDER BY w.o",
+          [names, values, defaults],
+          savepoint()
+        )
+      end)
 
     was = Enum.map(rows, &hd/1)
 
     try do
       fun.()
     after
-      settings!(
-        "SELECT set_config(s.n, s.v, true) FROM unnest($1::text[], $2::text[]) AS s(n, v)",
-        [names, was]
-      )
+      settings!(fn ->
+        Repo.query!(
+          "SELECT set_config(s.n, s.v, true) FROM unnest($1::text[], $2::text[]) AS s(n, v)",
+          [names, was],
+          savepoint()
+        )
+      end)
     end
   end
 
@@ -303,12 +309,12 @@ defmodule Oneiroi.Apsu.Nearest do
   # single slow statement would.
   @settings_tries 50
 
-  defp settings!(sql, params, tries \\ @settings_tries) do
-    Repo.query!(sql, params, savepoint())
+  defp settings!(statement, tries \\ @settings_tries) do
+    statement.()
   rescue
     e in Postgrex.Error ->
       if tries > 1 and match?(%{postgres: %{code: :query_canceled}}, e),
-        do: settings!(sql, params, tries - 1),
+        do: settings!(statement, tries - 1),
         else: reraise(e, __STACKTRACE__)
   end
 
