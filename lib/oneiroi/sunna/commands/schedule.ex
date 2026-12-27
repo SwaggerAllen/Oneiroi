@@ -180,6 +180,12 @@ defmodule Oneiroi.Sunna.Commands.ReleaseWorkSession do
   use Oneiroi.Command, fields: [:id, :session_key, :space, :task, :reason]
 end
 
+# Her yes to her witness reading her work sessions (sunna/work#3): hers,
+# or the platform's record of a yes she gave, with its citation.
+defmodule Oneiroi.Sunna.Commands.AgreeWorkReads do
+  use Oneiroi.Command, fields: [:id, :citation]
+end
+
 # A run's end, by its run id (sunna#163); by its activity (and queue)
 # where the caller holds no run id, as a review's decision does (sunna#170).
 defmodule Oneiroi.Sunna.Commands.EndActivityRun do

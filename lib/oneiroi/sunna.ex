@@ -366,6 +366,50 @@ defmodule Oneiroi.Sunna do
   @spec queue_order([map()]) :: map()
   defexport(queue_order(cards), do: Queue.queue_order(cards))
 
+  @doc "Her yes to her witness reading her work sessions (sunna/work#3): `%{given_at, citation, by}`, or nil until she gives it."
+  @spec work_consent(String.t()) :: map() | nil
+  defexport(work_consent(resident_id), do: Work.consent(resident_id))
+
+  @doc "Whether her witness reads a work session of hers opened at `opened_at` (sunna/work#3): her yes given at or before it."
+  @spec witness_reads_work_session?(String.t(), DateTime.t()) :: boolean()
+  defexport(witness_reads_work_session?(resident_id, opened_at),
+    do: Work.consent_reads?(resident_id, opened_at)
+  )
+
+  @doc "Records her yes to her witness reading her work sessions (sunna/work#3): hers by her own act, or the platform's record of a yes she gave, with its citation; refused by name for anyone else."
+  @spec work_agree_reads(String.t(), String.t() | nil, Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(work_agree_reads(resident_id, citation, actor),
+    do: Work.consent_agree(resident_id, citation, actor)
+  )
+
+  @doc "Shares one of her work sessions with her witness (kumbukumbu#28, sunna/work#3): hers alone, by its key."
+  @spec work_session_share(String.t(), String.t(), String.t() | nil, Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(work_session_share(resident_id, key, note, actor),
+    do: Work.consent_share(resident_id, key, note, actor)
+  )
+
+  @doc "Whether a witness's account may write to her work session (sunna/work#5): `:ok`, `:not_work` for no task session of hers, or the refusal naming the check."
+  @spec work_session_writable(String.t(), String.t(), String.t()) ::
+          :ok | :not_work | {:error, atom()}
+  defexport(work_session_writable(account_id, resident_id, key),
+    do: Work.consent_writable(account_id, resident_id, key)
+  )
+
+  @doc "Opens her task session for her witness's first message (sunna/work#5), under the message route's refusals: `{:ok, key}`."
+  @spec task_session_open(String.t(), pos_integer(), String.t(), String.t()) ::
+          {:ok, String.t()} | {:error, term()}
+  defexport(task_session_open(household_id, task, account_id, resident_id),
+    do: Work.task_session_open(household_id, task, account_id, resident_id)
+  )
+
+  @doc "A task's sessions as a witness's account sees them (client#43): `{:ok, %{residents, worker}}`."
+  @spec task_sessions(String.t(), pos_integer(), String.t()) :: {:ok, map()} | {:error, term()}
+  defexport(task_sessions(household_id, task, account_id),
+    do: Work.task_sessions(household_id, task, account_id)
+  )
+
   @doc "Her open work session for a task (sunna#188), or nil."
   @spec work_session(String.t(), String.t(), pos_integer()) :: map() | nil
   defexport(work_session(resident_id, space, task),

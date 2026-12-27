@@ -59,7 +59,11 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
     delegations: %{},
     # The permission records already written, by their `record` key
     # (truss#6), so a redelivery writes none twice.
-    permissions: MapSet.new()
+    permissions: MapSet.new(),
+    # Private to her witness (kumbukumbu#28), and shared since: a lock
+    # after the open (sunna/work#3) is once, and never of a shared one.
+    private: false,
+    shared: false
   ]
 
   # An adapter's session kind (`Sessions.adapter/0`), as a literal so a
@@ -593,6 +597,19 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
     end
   end
 
+  # Locked once (sunna/work#3): nothing when it is private already or
+  # she has shared it, so a second run and a replay add nothing.
+  def execute(%__MODULE__{private: false, shared: false}, %Commands.MakeSessionPrivate{} = c),
+    do: %Events.SessionMadePrivate{
+      actor: c.actor,
+      at: c.at,
+      id: c.id,
+      resident_id: c.resident_id,
+      session_key: c.session_key
+    }
+
+  def execute(%__MODULE__{}, %Commands.MakeSessionPrivate{}), do: []
+
   def execute(%__MODULE__{}, %Commands.ShareSession{} = c),
     do: %Events.SessionShared{
       actor: c.actor,
@@ -802,10 +819,12 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
   def apply(%__MODULE__{} = s, %Events.CaptureFailureResolved{} = e),
     do: %{s | failures: Map.delete(s.failures, e.turn_ref)}
 
-  def apply(%__MODULE__{} = s, %Events.SessionShared{}), do: s
+  def apply(%__MODULE__{} = s, %Events.SessionShared{}), do: %{s | shared: true}
   def apply(%__MODULE__{} = s, %Events.MessageDomainTagged{}), do: s
   def apply(%__MODULE__{} = s, %Events.MessageThreaded{}), do: s
-  def apply(%__MODULE__{} = s, %Events.SessionMadePrivate{}), do: s
+
+  def apply(%__MODULE__{} = s, %Events.SessionMadePrivate{}),
+    do: %{s | private: true, shared: false}
 
   # ---- a coder's turns (kumbukumbu#169-#171) ----
 
