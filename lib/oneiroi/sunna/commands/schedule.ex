@@ -100,6 +100,11 @@ defmodule Oneiroi.Sunna.Commands.ReadWake do
   use Oneiroi.Command, fields: [:id, :wake_id]
 end
 
+# A wake whose turn failed (sunna/wake#3): its error's kind and meaning.
+defmodule Oneiroi.Sunna.Commands.FailWake do
+  use Oneiroi.Command, fields: [:id, :wake_id, :kind, :reason]
+end
+
 defmodule Oneiroi.Sunna.Commands.WakeForLetters do
   # `capped` false for a wake that carries no letter from another of her
   # conversations (sunna#72): only those can wake each other in a loop.

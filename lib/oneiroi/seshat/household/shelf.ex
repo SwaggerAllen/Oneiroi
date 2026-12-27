@@ -294,6 +294,9 @@ defmodule Oneiroi.Seshat.Household.Shelf do
           causes: w.causes,
           delivered: w.delivered,
           read_at: w.read_at,
+          # Its turn failed (sunna/wake#3): when, and the error's kind.
+          failed_at: Map.get(w, :failed_at),
+          failure: Map.get(w, :failure),
           wake_id: w.wake_id
         }
   end
