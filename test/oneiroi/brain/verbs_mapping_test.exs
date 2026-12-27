@@ -298,6 +298,20 @@ defmodule Oneiroi.Brain.VerbsMappingTest do
 
   # A part the address carries (a thread in correspondence/<n>/<thread>) is
   # read off the target's form, which the definition lists.
+  # brain/tools#6's first difference: a reply to a letter may leave out
+  # `to`, which the platform fills with whoever the letter came from.
+  defp verdict(
+         %{key: "letter_send", tool: "reply"},
+         _label,
+         old,
+         _args,
+         _chosen,
+         {:refused, _, _},
+         {:ok, _}
+       )
+       when not is_map_key(old, "to"),
+       do: nil
+
   defp verdict(e, label, old, args, chosen, {:refused, _, _}, {:ok, _}) do
     unless address_part_missing?(chosen, args),
       do: {e.key, label, "the old definition refuses #{inspect(old)}; the verb takes it"}

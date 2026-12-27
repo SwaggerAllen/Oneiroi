@@ -36,7 +36,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   # runtime note carries the delegation paragraph, which a turn with a
   # lease (her primary's) acts on.
   def adapter_sections(row, %{note: note, coder: coder?}),
-    do: identity_section(row, coder?) ++ runtime_section(row, note)
+    do: in_grammar(identity_section(row, coder?) ++ runtime_section(row, note), %{})
 
   defp identity_section(row, true),
     do:
@@ -67,7 +67,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   def build(row, turn, text) do
     count = Config.fetch!(:brain, :transcript_messages)
     {rest, index} = turn_sections(row, turn, text)
-    sections = (prefix_sections(row, turn) ++ rest ++ c0_section(turn)) |> in_grammar(turn)
+    sections = prefix_sections(row, turn) ++ rest ++ c0_section(turn)
     keep_sections(turn, sections)
 
     # The inline stamps (brain#58) only under BRAIN_HISTORY_STAMPS (#59).
@@ -185,12 +185,17 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   defp feedback_invitation(_turn, _injections), do: []
 
   # The platform's words name calls in the turn's grammar (brain/tools#10):
-  # under verbs each noun call is written as its verb call. Past
-  # transcripts and every record keep the words they were written in.
+  # under verbs each noun call in the sections the platform writes (its
+  # prompt, the build-owned AGENTS file, a runtime's notes) is written as
+  # its verb call. Her identity files, past transcripts and every record
+  # keep the words they were written in.
+  @platform_words ["prompt", "AGENTS.md", "coder_identity", "runtime"]
+
   defp in_grammar(sections, turn) do
     if Tools.grammar(turn) == :verbs do
       Enum.map(sections, fn
-        %{message: %{content: c} = m} = s when is_binary(c) ->
+        %{label: label, message: %{content: c} = m} = s
+        when label in @platform_words and is_binary(c) ->
           %{s | message: %{m | content: Tools.respell(c)}}
 
         s ->
@@ -487,24 +492,25 @@ defmodule Oneiroi.Brain.Turn.Assembly do
 
     provenance = Bookmarks.identity_citations(row, turn, files)
 
-    section(
-      "prompt",
-      prompt.content,
-      "the brain's prompt file with the resident's name, estimated at four bytes a token"
-    ) ++
-      Enum.flat_map(files, fn {name, content} ->
-        section(
-          name,
-          "# " <> name <> "\n\n" <> content,
-          "the identity file as last written (spec §6.2), estimated at four bytes a token",
-          %{cites: Map.get(provenance, name, [])}
-        )
-      end) ++
-      section(
-        "contract",
-        contract,
-        "the dyad contract and its limits (spec §6.12, §5 P2): in the always-loaded prefix, never scored, budgeted, decayed or compacted, read fresh on this turn so a renegotiation lands on the next turn"
-      ) ++ plugins
+    (section(
+       "prompt",
+       prompt.content,
+       "the brain's prompt file with the resident's name, estimated at four bytes a token"
+     ) ++
+       Enum.flat_map(files, fn {name, content} ->
+         section(
+           name,
+           "# " <> name <> "\n\n" <> content,
+           "the identity file as last written (spec §6.2), estimated at four bytes a token",
+           %{cites: Map.get(provenance, name, [])}
+         )
+       end) ++
+       section(
+         "contract",
+         contract,
+         "the dyad contract and its limits (spec §6.12, §5 P2): in the always-loaded prefix, never scored, budgeted, decayed or compacted, read fresh on this turn so a renegotiation lands on the next turn"
+       ) ++ plugins)
+    |> in_grammar(turn)
   end
 
   # What is assembled against this turn's words in this session's room:

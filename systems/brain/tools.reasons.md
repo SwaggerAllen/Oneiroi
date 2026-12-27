@@ -140,6 +140,8 @@ Her actor and the place of the call decide who can change her defaults and expos
 
 A pre-registered comparison prevents changes to prompts or scoring after results are seen. Comparing per exact model prevents an aggregate gain from hiding damage to a resident on another model. The release requires both performance evidence and the residents' approval.
 
+Text until PR #471.
+
 ## brain#211
 A count that holds only a closed identity, a kind, an outcome, a turn kind, a model and a day answers the planning questions (which tools go unused, how reads compare with writes, which families a kind of turn needs) without holding anything she wrote or when she wrote it. Taking the identity from the dispatcher's resolution rather than reading arguments keeps her words out by construction. A model guessed from her settings would put a wrong model's name on a count, since her runtime may run a model the platform did not choose; a closed `unrecorded` is honest about what the turn did not say. Counting at the one path every caller takes means no caller can be missed, and a new path that skips it shows up as a defect rather than a silent gap. Keeping the counter out of the call's way means a measurement can never change what it measures. A repository copy would preserve daily detail beyond its retention period and bypass later withdrawals of consent.
 

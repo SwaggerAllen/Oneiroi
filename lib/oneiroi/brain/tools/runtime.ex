@@ -700,7 +700,7 @@ defmodule Oneiroi.Brain.Tools.Runtime do
     {operation, rest} = Map.pop(args, "action")
 
     call =
-      case Toolkit.action_resolve(name, to_string(operation)) do
+      case closest_action(name, to_string(operation)) do
         %{key: key} -> Verbs.spell(key, Map.drop(rest, ["turn"])) || verb_template(key)
         nil -> nil
       end
@@ -708,6 +708,27 @@ defmodule Oneiroi.Brain.Tools.Runtime do
     Toolkit.not_done() <>
       "the tools are now spelled by verb, and #{name} is no tool on this turn." <>
       if(call, do: " The call that works: #{call}", else: " Call help for one line on each tool.")
+  end
+
+  # The action a noun call meant: its own name, or the one its name was
+  # built on (`task_read` for `task`), when only one fits.
+  defp closest_action(family, operation),
+    do: Toolkit.action_resolve(family, operation) || built_on(family, operation)
+
+  defp built_on(family, operation) do
+    fits =
+      for a <- Toolkit.action_all(),
+          a.family == family,
+          String.starts_with?(operation, a.action <> "_") or
+            String.ends_with?(operation, "_" <> a.action),
+          do: a
+
+    case fits
+         |> Enum.group_by(&String.length(&1.action))
+         |> Enum.max_by(&elem(&1, 0), fn -> nil end) do
+      {_length, [one]} -> one
+      _none_or_several -> nil
+    end
   end
 
   defp verb_template(key),

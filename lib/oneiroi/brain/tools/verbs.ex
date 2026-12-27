@@ -222,6 +222,10 @@ defmodule Oneiroi.Brain.Tools.Verbs do
          shape_required(e))
       |> Enum.uniq()
 
+    # brain/tools#6: a reply to a letter may leave out `to`.
+    required =
+      if {e.key, e.tool} == {"letter_send", "reply"}, do: required -- ["to"], else: required
+
     constraints =
       for c <- spec.constraints,
           renamed = rename_constraint(c, e, back),
