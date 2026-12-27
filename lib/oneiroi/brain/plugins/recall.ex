@@ -1594,6 +1594,31 @@ defmodule Oneiroi.Brain.Plugins.Recall do
 
   defp anchor_why(_anchor), do: "similar"
 
+  defp reached_piece(p, target, metas),
+    do: %{
+      ref: target,
+      lineage: nil,
+      decision: nil,
+      labels: get_in(metas, [target, :labels]) || [],
+      text: p.line <> " — " <> p.why
+    }
+
+  # A reached record's return (kumbukumbu#159): every route it came by.
+  defp reached_entry(p, target, metas, reached),
+    do: %{
+      target: target,
+      origins: reached.(p.routes),
+      revision: get_in(metas, [target, :revision]),
+      labels: get_in(metas, [target, :labels]) || [],
+      score: p.rating,
+      budget: %{outcome: :reached},
+      lineage: nil,
+      deduplicated: length(p.routes) > 1,
+      paragraph: nil,
+      pairs: [],
+      projection: "common-2"
+    }
+
   # The index as the splat leaves it: the anchors with their why-lines,
   # then the reached room, its cut line, the doors and the footer; each
   # placed record one return of the turn with every route it came by
@@ -1615,24 +1640,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     common =
       Enum.map(index.common, fn e ->
         %{e | origins: Enum.uniq(e.origins ++ reached.(routes_of.(full(slug, e.target))))}
-      end) ++
-        Enum.map(result.placed, fn p ->
-          target = local.(p.citation)
-
-          %{
-            target: target,
-            origins: reached.(p.routes),
-            revision: get_in(metas, [target, :revision]),
-            labels: get_in(metas, [target, :labels]) || [],
-            score: p.rating,
-            budget: %{outcome: :reached},
-            lineage: nil,
-            deduplicated: length(p.routes) > 1,
-            paragraph: nil,
-            pairs: [],
-            projection: "common-2"
-          }
-        end)
+      end) ++ Enum.map(result.placed, &reached_entry(&1, local.(&1.citation), metas, reached))
 
     draws =
       Enum.map(index.draws, fn e ->
@@ -1644,18 +1652,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     anchor_pieces =
       Enum.map(index.pieces, &%{&1 | text: &1.text <> " — " <> (whys[&1.ref] || "similar")})
 
-    reached_pieces =
-      for p <- result.placed do
-        target = local.(p.citation)
-
-        %{
-          ref: target,
-          lineage: nil,
-          decision: nil,
-          labels: get_in(metas, [target, :labels]) || [],
-          text: p.line <> " — " <> p.why
-        }
-      end
+    reached_pieces = Enum.map(result.placed, &reached_piece(&1, local.(&1.citation), metas))
 
     {_head, tail} = split_footer(index.text)
     room = if result.placed == [], do: [result.text], else: ["Reached from them:", result.text]

@@ -9,11 +9,14 @@ defmodule Oneiroi.Kumbukumbu.SplatStoreTest do
 
   import Ecto.Query, only: [from: 2]
 
+  alias Commanded.Event.Upcaster
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.{Conversations, Readback, Traversal}
+  alias Oneiroi.Kumbukumbu.Edges.Learning
+  alias Oneiroi.Kumbukumbu.Events.RetrievalRecorded
   alias Oneiroi.Kumbukumbu.MemoryStore.TraversalRun
   alias Oneiroi.Kumbukumbu.RetrievalStore
   alias Oneiroi.Nisaba.Provider.Fake
@@ -114,10 +117,11 @@ defmodule Oneiroi.Kumbukumbu.SplatStoreTest do
   end
 
   defp recorded(ctx, ref) do
+    id = ctx.id
+
     Oneiroi.EventStore.stream_all_forward()
-    |> Enum.map(&Commanded.Event.Upcaster.upcast(&1.data, %{}))
-    |> Enum.filter(&match?(%Oneiroi.Kumbukumbu.Events.RetrievalRecorded{turn_ref: ^ref}, &1))
-    |> Enum.filter(&(&1.resident_id == ctx.id))
+    |> Enum.map(&Upcaster.upcast(&1.data, %{}))
+    |> Enum.filter(&match?(%RetrievalRecorded{turn_ref: ^ref, resident_id: ^id}, &1))
   end
 
   defp anchor(ctx, n), do: %{citation: b(ctx, n), why: "similar", similarity: 0.7, paragraph: 1}
@@ -242,7 +246,7 @@ defmodule Oneiroi.Kumbukumbu.SplatStoreTest do
     # Her list leaves it out: the learner ticks and charges that
     # connection, and nothing else (kumbukumbu#160, kumbukumbu/edges#3).
     steps =
-      Oneiroi.Kumbukumbu.Edges.Learning.steps(%{
+      Learning.steps(%{
         returned: %{"bookmark/#{anchor}" => "similar", "bookmark/#{reached}" => "reached"},
         paths: %{"bookmark/#{reached}" => [[Map.new(hop, fn {k, v} -> {k, v} end)]]},
         indexed: true,

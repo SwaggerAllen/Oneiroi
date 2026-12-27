@@ -998,40 +998,24 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
         # A paragraph with no vector (kumbukumbu/retrieval#13) reads no
         # nearest bookmark and no door: only what its words cite anchors.
         near =
-          if vector,
-            do:
-              Nearest.bounded(
-                fn ->
-                  RetrievalStore.bookmark_vectors_in(
-                    vector,
-                    ranked_set,
-                    model,
-                    considered,
-                    in_room
-                  )
-                end,
-                [],
-                "the ranked index's bookmark read"
-              )
-              |> Enum.take(considered),
-            else: []
+          vector
+          |> nearest_in(
+            ranked_set,
+            model,
+            considered,
+            in_room,
+            "the ranked index's bookmark read"
+          )
+          |> Enum.take(considered)
 
         # Another domain's bookmark that would have ranked in is a door
         # (P23-R1 §2): named, never shown.
         approached =
-          if vector,
-            do:
-              Nearest.bounded(
-                fn ->
-                  RetrievalStore.bookmark_vectors_in(vector, doors_set, model, lines, nil)
-                end,
-                [],
-                "the ranked index's door read"
-              )
-              |> Enum.take(lines)
-              |> Enum.filter(& &1.held)
-              |> Enum.map(& &1.number),
-            else: []
+          vector
+          |> nearest_in(doors_set, model, lines, nil, "the ranked index's door read")
+          |> Enum.take(lines)
+          |> Enum.filter(& &1.held)
+          |> Enum.map(& &1.number)
 
         named = faces |> Enum.map(& &1.number) |> Enum.uniq()
         {in_room, near, approached, faces_in(ranked_set, named)}
@@ -1090,6 +1074,16 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
       tree_tags(
         resident_id,
         Scope.resident(resident_id, fn -> MemoryStore.bookmarks_numbered(numbers) end)
+      )
+
+  defp nearest_in(nil, _set, _model, _limit, _count, _site), do: []
+
+  defp nearest_in(vector, set, model, limit, count, site),
+    do:
+      Nearest.bounded(
+        fn -> RetrievalStore.bookmark_vectors_in(vector, set, model, limit, count) end,
+        [],
+        site
       )
 
   @doc """
@@ -1215,17 +1209,17 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   # decision allows.
   defp splat_admit(memo, room, audience) do
     fn citations ->
-      memo
-      |> memoized(:admit, citations, fn missing ->
-        # One transaction for the hop's admission reads.
-        admitted =
-          Scope.resident(elem(room, 0), fn -> splat_admitted(memo, room, audience, missing) end)
-
-        Map.new(missing, &{&1, MapSet.member?(admitted, &1)})
-      end)
-      |> Enum.flat_map(fn {c, ok} -> if ok, do: [c], else: [] end)
-      |> MapSet.new()
+      admitted = memoized(memo, :admit, citations, &admit_missing(memo, room, audience, &1))
+      for {c, true} <- admitted, into: MapSet.new(), do: c
     end
+  end
+
+  # One transaction for the hop's admission reads.
+  defp admit_missing(memo, room, audience, missing) do
+    admitted =
+      Scope.resident(elem(room, 0), fn -> splat_admitted(memo, room, audience, missing) end)
+
+    Map.new(missing, &{&1, MapSet.member?(admitted, &1)})
   end
 
   defp splat_admitted(memo, {resident_id, session_key, slug, current}, audience, citations) do

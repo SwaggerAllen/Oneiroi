@@ -265,18 +265,22 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
   and counts are rendered from the visible projection. The read-back
   changes no record. Open Citation routes beneath the part to see the
   server's projected paths. Tested by `client/src/next/chat/Traversals.test.tsx`.
+  *As built (kumbukumbu/retrieval#11, kumbukumbu/edges#2, PR #484).*
+  The index part is the splat's one recall part: its anchors, each with
+  its similarity, its citation in the turn or the report that brought
+  it, then "Reached from them:" and the reached records, each with the
+  route that brought it and how many others, the cut line, and the
+  reason when there were no anchors. A new turn has no Cited memories
+  part; an older turn's still reads back as above. The splat's run reads
+  back as every run does, its hops rendered from the server's
+  projection, a reader who cannot open a waypoint seeing no anchor,
+  route or count through it.
   *Proposed by task #60's decision transfer, not built
-  (kumbukumbu/retrieval#11, kumbukumbu/traversal#6, kumbukumbu/edges#2).*
-  The index part and the Cited memories part become one recall part,
-  the splat's: its anchors, each with its similarity, its citation in
-  the turn or the report that brought it, then the reached records,
-  each with the route that brought it and how many others, the cut line,
-  and the reason when there were no anchors. Its run reads back under
-  "Why each line came" with the expression, whose it is, and the
-  audience when a tool splat named one, projected as every run is. A
-  run's withheld line never shows to the witness, and nothing says a
-  line was left out. Each splat she ran with the tool in the turn reads
-  back below the parts, as her traversals do.
+  (kumbukumbu/traversal#6, brain/bookmarks#2).* The run's
+  expression, whose it is, and the audience when a tool splat named
+  one, shown under "Why each line came"; the withheld line; each splat
+  she ran with the tool in the turn read back below the parts, as her
+  traversals do.
 
 - **Memory reaches** (kumbukumbu#195 through kumbukumbu#197).
   The authorized turn reader can open its reach record from the reply, beside

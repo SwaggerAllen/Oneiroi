@@ -22,6 +22,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalKindsTest do
   alias Oneiroi.Kumbukumbu.Traversal.{Engine, Expression, Graph}
   alias Oneiroi.Repo
   alias Oneiroi.Scope
+  alias Oneiroi.Seshat.Library.NounBook
   alias Oneiroi.Seshat.Library.Nouns
   alias Oneiroi.Seshat.Store.{JournalEntry, RecordReference, Scene}
   alias Oneiroi.SimaQian
@@ -380,9 +381,9 @@ defmodule Oneiroi.Kumbukumbu.TraversalKindsTest do
 
       # Inward, the nouns citing a record are found by what their entries
       # cite, never by reading the book whole (kumbukumbu/retrieval#7).
-      assert {:ok, [ray]} = Oneiroi.Seshat.Library.NounBook.citing(ctx.id, [b(ctx, ctx.first)])
+      assert {:ok, [ray]} = NounBook.citing(ctx.id, [b(ctx, ctx.first)])
       assert ray == ctx.ray
-      assert {:ok, []} = Oneiroi.Seshat.Library.NounBook.citing(ctx.id, ["#{ctx.slug}:letter/9"])
+      assert {:ok, []} = NounBook.citing(ctx.id, ["#{ctx.slug}:letter/9"])
     end
 
     test "examples 9 and 41: an observation not admitted is not followed; the noun still arrives by the admitted one",

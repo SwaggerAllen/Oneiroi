@@ -90,6 +90,7 @@ conversation, never a silent reweighting.
 
 ## kumbukumbu#46
 Text until PR #419.
+Text until PR #484.
 
 ## kumbukumbu#52
 A miss is something offered that was not taken. A promise in front of
@@ -175,6 +176,7 @@ The record is the evidence the fixtures read, and what she and her witness read 
 
 ## kumbukumbu#236
 A large corpus can crowd out precise recall and a plausible-looking guess can hide missing evidence. Bounded opportunities, explicit rejection and recorded routes make those outcomes measurable against the established budget. Word matching is gone because it no longer earned its cost. Since each paragraph's query reaches turn and document chunks (kumbukumbu#229 to kumbukumbu#231), matching the opening's words finds no turn or document the vectors cannot, and its candidate set had no bound: every word of two letters or more in each paragraph became a substring pattern over every message of hers, on every turn, which no index can serve under the row policy. On a seeded transcript the size of a long-lived resident's, 67,000 turns, it returned about 211 MB of words per paragraph per turn. Coverage of the turn's words as a score is a tokenizer's signal rather than a judgement of relevance, and default context does not take one. Journal rows, scenes, positions, open letters and noun parts had no vectors, and word matching had been their only automatic reach; they take one from chunks of their own (kumbukumbu#238), so cutting it leaves no family reached only when something names it.
+Text until PR #484.
 
 ## kumbukumbu#237
 A derived cache can be lost, and an ambiguous historic count cannot recover precision it never recorded. A replay and a reversible cutover protect source records and evidence as coverage grows. The rule is kumbukumbu#221's with its shipping clause naming the evidence common recall now takes (kumbukumbu#236), which no longer includes word matching.
@@ -256,6 +258,7 @@ rewrite, which locks the table.
 ## kumbukumbu#251
 
 A work turn's recall carries the feedback on its task, and a task that came back from review three times carried three long rounds of it. Every paragraph of every round was read and then ranked in one transaction, which held its pooled connection past the pool's fifteen-second checkout; the connection was dropped, the transaction rolled back and the turn crashed at its start, four times in a row, with no turn of the run getting through. A cap on the paragraphs would have recalled from a cut text and said nothing of which part was cut. Reading each part as its own batch, each transaction bounded by the batch's own fifteen seconds, means no single checkout spans them all, and a part that still runs long fails alone and is said so in the record while the rest of the turn's memory arrives. Earlier rounds were left out before, since a return writes the newest review's note over the step's; they are the same task's feedback, and they come back on every later round, which is what makes them worth holding (kumbukumbu#252) rather than costly. The turn's budget stays the one ceiling on fresh reads: it bounds when reads start across every batch together, a held batch spends none of it, and the batch bound bounds how long any one batch holds a connection, so the two never stand in for each other. The task's own words are read first and the rounds newest first, so when the budget runs out on a cold first turn it is the oldest round that goes without passages, and that round, not being whole, is read again on the next turn until it is.
+Text until PR #484.
 
 ## kumbukumbu#252
 

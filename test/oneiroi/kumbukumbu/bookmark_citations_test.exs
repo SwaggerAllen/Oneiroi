@@ -8,6 +8,7 @@ defmodule Oneiroi.Kumbukumbu.BookmarkCitationsTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.RetrievalStore
+  alias Oneiroi.Kumbukumbu.Traversal
   alias Oneiroi.Scope
 
   setup do
@@ -184,7 +185,7 @@ defmodule Oneiroi.Kumbukumbu.BookmarkCitationsTest do
   # What default context's splat out of `source` alone places
   # (kumbukumbu/retrieval#11, kumbukumbu/edges#2).
   defp splat_refs(ctx, key, source) do
-    slug = Oneiroi.Kumbukumbu.Traversal.slug(ctx.id)
+    slug = Traversal.slug(ctx.id)
     anchor = %{citation: "#{slug}:bookmark/#{source}", why: "similar", similarity: 0.5}
 
     for %{citation: c} <- Kumbukumbu.memory_splat(ctx.id, key, [anchor]).placed do

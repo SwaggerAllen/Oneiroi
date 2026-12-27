@@ -35,7 +35,10 @@ defmodule Oneiroi.Brain.RecallEvidenceTest do
     # in 1,100 tokens (kumbukumbu/retrieval#12).
     configure(%{
       {:kumbukumbu, :common_memory_lines} => 8,
-      {:kumbukumbu, :common_memory_tokens} => 1500
+      {:kumbukumbu, :common_memory_tokens} => 1500,
+      # The statements compared are the whole spread's: a loaded machine
+      # must not cut it short by time (kumbukumbu/retrieval#11).
+      {:kumbukumbu, :splat_traversal_ms} => 60_000
     })
 
     {:ok, world!(1)}

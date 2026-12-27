@@ -126,11 +126,8 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Splat do
   @spec spread([anchor()], keyword()) :: map()
   def spread(anchors, opts) do
     slug = Keyword.fetch!(opts, :slug)
-    graph = Keyword.fetch!(opts, :graph)
     draws = Keyword.get(opts, :draws, [])
-    carried = MapSet.new(Keyword.get(opts, :carried, []))
     limits = Keyword.get_lazy(opts, :limits, &limits/0)
-    name = Keyword.get(opts, :name, &short(slug, &1))
     branches = Keyword.get(opts, :branches, @anchor_branches)
     whose = Keyword.get(opts, :whose, "platform")
 
@@ -148,59 +145,49 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Splat do
     expression =
       expression_text(starts, if(ran == [], do: branches, else: Enum.map(ran, &elem(&1, 0))))
 
-    case run(plans, graph, limits.ms) do
-      :timeout ->
-        result = %{
-          placed: [],
-          cuts: [],
-          routes: %{},
-          time_cut: true,
-          text: time_line()
-        }
+    {result, records} =
+      case run(plans, Keyword.fetch!(opts, :graph), limits.ms) do
+        :timeout ->
+          {%{placed: [], cuts: [], routes: %{}, time_cut: true, text: time_line()}, []}
 
-        Map.merge(result, %{
-          expression: expression,
-          record: record(anchors, draws, result, [], whose, expression)
-        })
+        records ->
+          {placed(records, anchors, draws, branches, limits, slug, opts), records}
+      end
 
-      records ->
-        candidates = gather(records)
-        excluded = MapSet.union(MapSet.new(starts ++ draws), carried)
+    Map.merge(result, %{
+      expression: expression,
+      record: record(anchors, draws, result, records, whose, expression)
+    })
+  end
 
-        own =
-          for {c, cand} <- candidates, c in starts or c in draws, into: %{}, do: {c, cand.routes}
+  # The reached room out of what the run's records reached.
+  defp placed(records, anchors, draws, branches, limits, slug, opts) do
+    name = Keyword.get(opts, :name, &short(slug, &1))
+    carried = MapSet.new(Keyword.get(opts, :carried, []))
+    starts = Enum.map(anchors, & &1.citation)
+    sources = starts ++ draws
+    candidates = gather(records)
+    excluded = MapSet.union(MapSet.new(sources), carried)
 
-        pool =
-          for {c, cand} <- candidates, not MapSet.member?(excluded, c), into: %{}, do: {c, cand}
+    own = for {c, cand} <- candidates, c in sources, into: %{}, do: {c, cand.routes}
 
-        lines = if pool == %{}, do: %{}, else: Keyword.fetch!(opts, :lines).(Map.keys(pool))
-        sources = starts ++ draws
-        order = Map.new(Enum.with_index(sources))
+    pool = for {c, cand} <- candidates, not MapSet.member?(excluded, c), into: %{}, do: {c, cand}
+    lines = if pool == %{}, do: %{}, else: Keyword.fetch!(opts, :lines).(Map.keys(pool))
+    order = Map.new(Enum.with_index(sources))
 
-        pool =
-          for {c, cand} <- pool,
-              line = lines[c],
-              is_binary(line),
-              why = why(cand, order, name),
-              why != nil,
-              into: %{},
-              do: {c, Map.merge(cand, %{line: line, why: why, anchor: anchor_of(cand, order)})}
+    pool =
+      for {c, cand} <- pool,
+          line = lines[c],
+          is_binary(line),
+          why = why(cand, order, name),
+          why != nil,
+          into: %{},
+          do: {c, Map.merge(cand, %{line: line, why: why, anchor: anchor_of(cand, order)})}
 
-        word_order = Keyword.get(opts, :word_order, fn _ -> [] end)
-        result = place(pool, sources, word_order, limits)
+    word_order = Keyword.get(opts, :word_order, fn _ -> [] end)
+    result = place(pool, sources, word_order, limits)
 
-        result =
-          Map.merge(result, %{
-            routes: own,
-            time_cut: false,
-            text: text(result, anchors, branches, name)
-          })
-
-        Map.merge(result, %{
-          expression: expression,
-          record: record(anchors, draws, result, records, whose, expression)
-        })
-    end
+    Map.merge(result, %{routes: own, time_cut: false, text: text(result, anchors, branches, name)})
   end
 
   # A literal the language reaches as a start: today bookmarks and turns
@@ -245,43 +232,43 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Splat do
   # every route the run recorded to it: a hop's routes are its source's
   # routes, each extended by the connection.
   defp gather(records) do
-    Enum.reduce(records, %{}, fn rec, acc ->
-      starts = Map.new(rec.start, &{&1.citation, [%{start: &1.citation, steps: []}]})
-
-      {acc, _routes} =
-        Enum.reduce(rec.hops, {acc, starts}, fn hop, {acc, routes} ->
-          hop_routes =
-            Map.new(hop.items, fn item ->
-              {item.citation,
-               for(c <- item.conns, r <- Map.get(routes, c.from, []), do: extend(r, c))}
-            end)
-
-          acc =
-            Enum.reduce(hop.items, acc, fn item, acc ->
-              new = hop_routes[item.citation]
-
-              Map.update(
-                acc,
-                item.citation,
-                %{
-                  citation: item.citation,
-                  kind: item.kind,
-                  time: item.time,
-                  conns: item.conns,
-                  routes: new
-                },
-                &%{&1 | conns: &1.conns ++ item.conns, routes: Enum.uniq(&1.routes ++ new)}
-              )
-            end)
-
-          {acc, Map.merge(routes, hop_routes, fn _k, a, b -> Enum.uniq(a ++ b) end)}
-        end)
-
-      acc
-    end)
+    records
+    |> Enum.reduce(%{}, &gather_record/2)
     |> Map.new(fn {c, cand} ->
       {c, Map.merge(cand, %{rating: View.rating(cand.conns), length: shortest(cand.routes)})}
     end)
+  end
+
+  defp gather_record(rec, acc) do
+    starts = Map.new(rec.start, &{&1.citation, [%{start: &1.citation, steps: []}]})
+    {acc, _routes} = Enum.reduce(rec.hops, {acc, starts}, &gather_hop/2)
+    acc
+  end
+
+  defp gather_hop(hop, {acc, routes}) do
+    hop_routes = Map.new(hop.items, &{&1.citation, item_routes(&1, routes)})
+    acc = Enum.reduce(hop.items, acc, &gather_item(&1, &2, hop_routes[&1.citation]))
+    {acc, Map.merge(routes, hop_routes, fn _k, a, b -> Enum.uniq(a ++ b) end)}
+  end
+
+  defp item_routes(item, routes),
+    do: for(c <- item.conns, r <- Map.get(routes, c.from, []), do: extend(r, c))
+
+  defp gather_item(item, acc, new) do
+    fresh = %{
+      citation: item.citation,
+      kind: item.kind,
+      time: item.time,
+      conns: item.conns,
+      routes: new
+    }
+
+    Map.update(
+      acc,
+      item.citation,
+      fresh,
+      &%{&1 | conns: &1.conns ++ item.conns, routes: Enum.uniq(&1.routes ++ new)}
+    )
   end
 
   defp extend(%{start: s, steps: steps}, c),
@@ -326,14 +313,12 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Splat do
     via = if s.via, do: name.(s.via), else: ""
     to = if i == last, do: "", else: name.(s.to)
 
-    cond do
-      via == nil or to == nil ->
-        nil
-
-      true ->
-        [s.label, via, to, weight(s)]
-        |> Enum.reject(&(&1 == ""))
-        |> Enum.join(" ")
+    if via == nil or to == nil do
+      nil
+    else
+      [s.label, via, to, weight(s)]
+      |> Enum.reject(&(&1 == ""))
+      |> Enum.join(" ")
     end
   end
 
@@ -364,30 +349,31 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Splat do
       |> Map.values()
       |> Enum.sort_by(&{-&1.rating, &1.length, &1.time, &1.citation})
 
-    {state, cuts} =
-      Enum.reduce(ranked, {state, []}, fn cand, {st, cuts} ->
-        if placed?(st, cand.citation) do
-          {st, cuts}
-        else
-          cost = cost(cand, st)
-
-          cond do
-            st.lines >= limits.lines ->
-              {st, cuts ++ [cut(cand, "lines")]}
-
-            Map.get(st.per_anchor, cand.anchor, 0) >= limits.per_anchor ->
-              {st, cuts ++ [cut(cand, "per_anchor")]}
-
-            st.tokens + cost > limits.tokens ->
-              {st, cuts ++ [cut(cand, "tokens")]}
-
-            true ->
-              {put(st, cand, cand.anchor, "rating", cost), cuts}
-          end
-        end
-      end)
-
+    {state, cuts} = Enum.reduce(ranked, {state, []}, &rest(&1, &2, limits))
     %{placed: Enum.reverse(state.placed), cuts: cuts}
+  end
+
+  # The rest of the room, by rating: a candidate placed already stays
+  # where it is; one a limit stops is cut, naming the limit.
+  defp rest(cand, {st, cuts}, limits) do
+    cost = cost(cand, st)
+
+    cond do
+      placed?(st, cand.citation) ->
+        {st, cuts}
+
+      st.lines >= limits.lines ->
+        {st, cuts ++ [cut(cand, "lines")]}
+
+      Map.get(st.per_anchor, cand.anchor, 0) >= limits.per_anchor ->
+        {st, cuts ++ [cut(cand, "per_anchor")]}
+
+      st.tokens + cost > limits.tokens ->
+        {st, cuts ++ [cut(cand, "tokens")]}
+
+      true ->
+        {put(st, cand, cand.anchor, "rating", cost), cuts}
+    end
   end
 
   # The citation share (kumbukumbu/edges#2): each source's authored
@@ -404,23 +390,24 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Splat do
         |> Enum.filter(&cites?(pool[&1], source))
 
       {st, share_tokens, _k} =
-        Enum.reduce(targets, {st, share_tokens, 0}, fn t, {st, used, k} ->
-          cand = pool[t]
-          cost = cost(cand, st)
-
-          cond do
-            placed?(st, t) -> {st, used, k}
-            k >= limits.per_source -> {st, used, k}
-            share_count(st) >= limits.share_lines -> {st, used, k}
-            st.lines >= limits.lines -> {st, used, k}
-            Map.get(st.per_anchor, source, 0) >= limits.per_anchor -> {st, used, k}
-            used + cost > limits.share_tokens or st.tokens + cost > limits.tokens -> {st, used, k}
-            true -> {put(st, cand, source, "share", cost), used + cost, k + 1}
-          end
-        end)
+        Enum.reduce(targets, {st, share_tokens, 0}, &share_one(pool[&1], source, &2, limits))
 
       {st, share_tokens}
     end)
+  end
+
+  defp share_one(cand, source, {st, used, k}, limits) do
+    cost = cost(cand, st)
+
+    cond do
+      placed?(st, cand.citation) -> {st, used, k}
+      k >= limits.per_source -> {st, used, k}
+      share_count(st) >= limits.share_lines -> {st, used, k}
+      st.lines >= limits.lines -> {st, used, k}
+      Map.get(st.per_anchor, source, 0) >= limits.per_anchor -> {st, used, k}
+      used + cost > limits.share_tokens or st.tokens + cost > limits.tokens -> {st, used, k}
+      true -> {put(st, cand, source, "share", cost), used + cost, k + 1}
+    end
   end
 
   defp cited_from(pool, source) do
@@ -578,35 +565,16 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Splat do
         })
       end
 
-    cuts =
-      s["cuts"]
-      |> Enum.filter(&(vis.(&1["citation"]) and Map.has_key?(items, &1["citation"])))
-      |> Enum.group_by(&{&1["limit"], &1["anchor"]})
-      |> Enum.map(fn {{limit, anchor}, cs} ->
-        %{kind: limit, hop: 1, held_back: length(cs), source: anchor}
-      end)
-
-    doors = Enum.filter(s["doors"] || [], &(reader == :her or vis.(&1["citation"])))
-    kept = Enum.filter(s["withheld"] || [], &(reader == :her or vis.(&1["citation"])))
+    cuts = view_cuts(s["cuts"], vis, items)
+    shows? = &(reader == :her or vis.(&1["citation"]))
+    doors = Enum.filter(s["doors"] || [], shows?)
+    kept = Enum.filter(s["withheld"] || [], shows?)
 
     %{
       expression: projected_expression(s["expression"], anchors, withheld),
       whose: s["whose"],
       audience: s["audience"],
-      start:
-        Enum.map(anchors, fn a ->
-          %{
-            citation: a["citation"],
-            kind: kind(a["citation"]),
-            rating: nil,
-            route: %{start: a["citation"], steps: []},
-            route_count: 1,
-            routes: [],
-            why: a["why"],
-            similarity: a["similarity"],
-            paragraph: a["paragraph"]
-          }
-        end),
+      start: Enum.map(anchors, &view_anchor/1),
       hops: [%{hop: 1, term: "reached", docs: false, items: placed}],
       documents: [],
       cuts: cuts,
@@ -616,14 +584,39 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Splat do
       doors: doors,
       withheld: kept,
       time_cut: s["time_cut"] == true,
-      notices:
-        if(s["time_cut"] == true, do: [time_line()], else: []) ++
-          Enum.map(doors, &"#{&1["citation"]} is in #{&1["domain"]}: a door, opened by hand.") ++
-          Enum.map(
-            kept,
-            &"Withheld: #{&1["citation"]} (#{Enum.join(List.wrap(&1["domains"]), ", ")}; #{&1["decision"]})."
-          )
+      notices: view_notices(s["time_cut"] == true, doors, kept)
     }
+  end
+
+  defp view_cuts(cuts, vis, items) do
+    cuts
+    |> Enum.filter(&(vis.(&1["citation"]) and Map.has_key?(items, &1["citation"])))
+    |> Enum.group_by(&{&1["limit"], &1["anchor"]})
+    |> Enum.map(fn {{limit, anchor}, cs} ->
+      %{kind: limit, hop: 1, held_back: length(cs), source: anchor}
+    end)
+  end
+
+  defp view_anchor(a),
+    do: %{
+      citation: a["citation"],
+      kind: kind(a["citation"]),
+      rating: nil,
+      route: %{start: a["citation"], steps: []},
+      route_count: 1,
+      routes: [],
+      why: a["why"],
+      similarity: a["similarity"],
+      paragraph: a["paragraph"]
+    }
+
+  defp view_notices(time_cut, doors, kept) do
+    if(time_cut, do: [time_line()], else: []) ++
+      Enum.map(doors, &"#{&1["citation"]} is in #{&1["domain"]}: a door, opened by hand.") ++
+      Enum.map(
+        kept,
+        &"Withheld: #{&1["citation"]} (#{Enum.join(List.wrap(&1["domains"]), ", ")}; #{&1["decision"]})."
+      )
   end
 
   # The expression as this reader may read it: its start names only the
@@ -634,14 +627,16 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Splat do
 
       text
       |> String.split("\n")
-      |> Enum.map_join("\n", fn line ->
-        case String.split(line, " | ", parts: 2) do
-          [_start, rest] -> start <> " | " <> rest
-          [only] -> only
-        end
-      end)
+      |> Enum.map_join("\n", &restart(&1, start))
     else
       text
+    end
+  end
+
+  defp restart(line, start) do
+    case String.split(line, " | ", parts: 2) do
+      [_start, rest] -> start <> " | " <> rest
+      [only] -> only
     end
   end
 
