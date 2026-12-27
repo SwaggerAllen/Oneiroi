@@ -140,6 +140,12 @@ defmodule Oneiroi.Apsu do
        tag: :bound,
        usage:
          "the statement timeout of a nearest read on a turn's path (the record and document chunks, the ranked index's and the madeleine's bookmarks, the trigger lane) in milliseconds; past it the turn goes on without what it would have found (apsu#83), as the transcript read's KUMBUKUMBU_PASSAGE_TIMEOUT_MS"},
+      {:nearest_checkout_ms, "APSU_NEAREST_CHECKOUT_MS",
+       cast: :integer,
+       default: "8000",
+       tag: :bound,
+       usage:
+         "how long after its checkout began a bounded read may still run, in milliseconds (apsu#97): every bounded read of one transaction ends by then, so the reads of a turn's checkout together never hold its connection to the pool's fifteen-second limit; a read starting later runs under a millisecond's timeout and answers nothing"},
       {:nearest_exact_set, "APSU_NEAREST_EXACT_SET",
        cast: :integer,
        default: "500",
