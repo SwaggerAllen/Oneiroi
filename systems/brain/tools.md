@@ -17,6 +17,7 @@ paths:
   - test/oneiroi/brain/tool_use_test.exs
   - test/oneiroi/brain/tools_test.exs
   - test/oneiroi/brain/verbs_acceptance_test.exs
+  - test/oneiroi/brain/verbs_house_pages_test.exs
   - test/oneiroi/brain/verbs_mapping_test.exs
   - priv/brain/verb_code_rules.json
   - systems/brain/tools.families.md
