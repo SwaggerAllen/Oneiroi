@@ -21,6 +21,10 @@ defmodule Oneiroi.Seshat.Workspace.Projectors.HouseModel do
     is folded again; the import's commit is the head, and the space is
     imported.
   - `HouseSpaceRemoved`: every row of the space goes.
+  - A house's units (`Store.HouseUnit`, seshat/household#5) follow the
+    rows each commit, import or `HouseUnitsRefolded` leaves, in the same
+    transaction: those of the documents and threads a commit touched,
+    or every one.
 
   Every fold is the same rows for the same events, so a space folded
   commit by commit and the same files imported at once read the same.
@@ -47,7 +51,9 @@ defmodule Oneiroi.Seshat.Workspace.Projectors.HouseModel do
   alias Oneiroi.Seshat.Store.HouseReactsRev
   alias Oneiroi.Seshat.Store.HouseSpace
   alias Oneiroi.Seshat.Store.HouseThread
+  alias Oneiroi.Seshat.Store.HouseUnit
   alias Oneiroi.Seshat.Words
+  alias Oneiroi.Seshat.Workspace.HouseUnits
 
   @trunk "trunk.md"
   @reacts "reacts.md"
@@ -90,9 +96,13 @@ defmodule Oneiroi.Seshat.Workspace.Projectors.HouseModel do
   fold(%Events.HouseCommitRecorded{} = e, _metadata, fn multi ->
     multi = Multi.insert(multi, :commit, commit_row(e, e.paths || []), commit_upsert())
 
-    if e.head == true,
-      do: Multi.insert(multi, :space, space_row(e, nil), head_upsert(e)),
-      else: multi
+    multi =
+      if e.head == true,
+        do: Multi.insert(multi, :space, space_row(e, nil), head_upsert(e)),
+        else: multi
+
+    # The commit's files are folded: the units they touch follow them.
+    units(multi, e, e.paths || :all)
   end)
 
   fold(%Events.HouseImported{} = e, _metadata, fn multi ->
@@ -133,10 +143,21 @@ defmodule Oneiroi.Seshat.Workspace.Projectors.HouseModel do
         do: Multi.insert(multi, :commit, commit_row(e, []), commit_upsert()),
         else: multi
 
-    Multi.insert(multi, :space, space_row(e, usec(e.at)),
+    multi
+    |> Multi.insert(:space, space_row(e, usec(e.at)),
       on_conflict: [
-        set: [head_sha: e.sha, head_seq: e.seq, imported_at: usec(e.at)]
+        set: [head_sha: e.sha, head_seq: e.seq, imported_at: usec(e.at), units_at: usec(e.at)]
       ],
+      conflict_target: [:space_kind, :space_id]
+    )
+    |> units(e, :all)
+  end)
+
+  fold(%Events.HouseUnitsRefolded{} = e, _metadata, fn multi ->
+    multi
+    |> units(e, :all)
+    |> Multi.insert(:space, %{space_row(e, nil) | units_at: usec(e.at)},
+      on_conflict: [set: [units_at: usec(e.at)]],
       conflict_target: [:space_kind, :space_id]
     )
   end)
@@ -149,8 +170,14 @@ defmodule Oneiroi.Seshat.Workspace.Projectors.HouseModel do
     |> Multi.delete_all(:revs, space(HouseReactsRev, e))
     |> Multi.delete_all(:threads, space(HouseThread, e))
     |> Multi.delete_all(:commits, space(HouseCommit, e))
+    |> Multi.delete_all(:units, space(HouseUnit, e))
     |> Multi.delete_all(:space, space(HouseSpace, e))
   end)
+
+  # A house's units, folded again from the rows this transaction wrote
+  # (seshat/household#5): those of what `paths` touch, or all.
+  defp units(multi, e, paths),
+    do: Multi.run(multi, :units, fn repo, _changes -> HouseUnits.refold(repo, key(e), paths) end)
 
   # ---- where a file goes ----
 
@@ -285,9 +312,10 @@ defmodule Oneiroi.Seshat.Workspace.Projectors.HouseModel do
     %HouseSpace{
       space_kind: kind,
       space_id: id,
-      head_sha: e.sha,
-      head_seq: e.seq,
-      imported_at: imported_at
+      head_sha: Map.get(e, :sha),
+      head_seq: Map.get(e, :seq, 0),
+      imported_at: imported_at,
+      units_at: imported_at
     }
   end
 

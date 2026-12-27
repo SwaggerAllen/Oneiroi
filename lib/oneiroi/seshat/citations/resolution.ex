@@ -248,10 +248,11 @@ defmodule Oneiroi.Seshat.Citations.Resolution do
   # ---- her own scope (and her witness's reading of it) ----
 
   defp noun(r, c, view, room) do
-    {docs, _} =
-      library().noun_book(r.id, view, room)
-
     ref = c.kind <> "/" <> c.ref
+
+    # The entries the citation names, with what they depend on and what
+    # links to them, so the doc reads as the whole book gives it (seshat/library#2).
+    {docs, _} = library().noun_book_named(r.id, view, room, [ref], true)
 
     doc =
       Enum.find(docs, fn d ->

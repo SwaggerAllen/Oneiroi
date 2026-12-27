@@ -28,11 +28,7 @@ defmodule Oneiroi.Brain.Plugins.Pins do
   # ranked index. They change rarely; an adapter's session sees a new one
   # at its next prefix.
   defp pins_section(turn) do
-    case Kumbukumbu.pins(
-           turn.resident_id,
-           Map.get(turn, :session_key),
-           Map.get(turn, :bookmark_rows)
-         ) do
+    case Kumbukumbu.pins(turn.resident_id, Map.get(turn, :session_key)) do
       [] ->
         []
 

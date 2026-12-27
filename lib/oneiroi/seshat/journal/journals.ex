@@ -132,6 +132,17 @@ defmodule Oneiroi.Seshat.Journal.Journals do
   def entries_since(resident_id, %DateTime{} = since),
     do: Scope.resident(resident_id, fn -> Tables.journal_entries_since(since) end)
 
+  @doc """
+  The query of her journal rows at the `{day, number}` pairs recall may
+  show (kumbukumbu/retrieval#5), for its admission to run; nil for none.
+  """
+  def recall(resident_id, pairs, today, locked),
+    do: Tables.journal_recall(resident_id, pairs, today, locked)
+
+  @doc "The query of her scenes at the `{day, number}` pairs up to `today`, for recall's admission to run; nil for none."
+  def scenes_recall(resident_id, pairs, today),
+    do: Tables.scenes_recall(resident_id, pairs, today)
+
   @doc "Marks a todo done; renders the day's file."
   def done(resident_id, day, number, %Actor{} = actor) do
     with {:ok, _} <-

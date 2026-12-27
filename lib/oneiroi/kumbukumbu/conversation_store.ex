@@ -180,6 +180,8 @@ defmodule Oneiroi.Kumbukumbu.ConversationStore do
 
   defexport(target_turns_query(arg1, arg2), do: Queries.target_turns_query(arg1, arg2))
 
+  defexport(recall_turns(arg1, arg2, arg3), do: Queries.recall_turns(arg1, arg2, arg3))
+
   defexport(thread_replies(arg1, arg2), do: Queries.thread_replies(arg1, arg2))
 
   defexport(tool_call_counts(arg1, arg2, arg3), do: Queries.tool_call_counts(arg1, arg2, arg3))

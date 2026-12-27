@@ -5,7 +5,7 @@ defmodule Oneiroi.Seshat.Workspace.HouseFilesRouter do
     aggregate: "Oneiroi.Seshat.HouseFiles",
     prefix: "house-files-",
     commands: "Oneiroi.Seshat.Commands",
-    dispatching: ~w(RecordHouseCommit ImportHouse RemoveHouseSpace),
+    dispatching: ~w(RecordHouseCommit ImportHouse RefoldHouseUnits RemoveHouseSpace),
     # The writer and a page refetching on its notice read the rows the
     # commit made: the dispatch waits on the eventual projection by name
     # (apsu#41), before `Files.commit/4` announces. The removal's caller

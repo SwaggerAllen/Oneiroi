@@ -20,12 +20,19 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.Index do
           included: [pos_integer()],
           left_out: non_neg_integer(),
           near_misses: [%{number: pos_integer(), line: String.t(), reason: String.t()}],
+          further: non_neg_integer(),
           tokens: non_neg_integer()
         }
 
-  @doc "The index over `bookmarks` (each with `tags` loaded) within `budget` tokens."
-  @spec build([map()], pos_integer(), String.t()) :: built()
-  def build(bookmarks, budget, zone \\ "Etc/UTC")
+  @doc """
+  The index over `bookmarks` (each with `tags` loaded) within `budget`
+  tokens. `total:` is how many the bookmarks were taken from, when they
+  are the first of more (kumbukumbu/retrieval#7): the index says how many
+  of all of them it left out, and its near-misses are those of the given
+  it did not take, the rest counted (`further`).
+  """
+  @spec build([map()], pos_integer(), String.t(), keyword()) :: built()
+  def build(bookmarks, budget, zone \\ "Etc/UTC", opts \\ [])
       when is_list(bookmarks) and is_integer(budget) and budget > 0 do
     {pinned, rest} = Enum.split_with(bookmarks, &pinned?/1)
     pinned = Enum.sort_by(pinned, & &1.number, :desc)
@@ -35,7 +42,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.Index do
     {rest_lines, _rest_tokens, rest_out} = take(rest, budget - pinned_tokens, zone)
 
     included = Enum.map(pinned_lines ++ rest_lines, &elem(&1, 0))
-    left_out = length(bookmarks) - length(included)
+    left_out = Keyword.get(opts, :total, length(bookmarks)) - length(included)
     lines = Enum.map(pinned_lines ++ rest_lines, &elem(&1, 1))
 
     # The near-miss record (spec §5, P6): every bookmark ranked and not
@@ -67,6 +74,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.Index do
       included: included,
       left_out: left_out,
       near_misses: near_misses,
+      further: max(left_out - length(near_misses), 0),
       tokens: tokens(text)
     }
   end

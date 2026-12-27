@@ -12,6 +12,7 @@ defmodule Oneiroi.Kumbukumbu.BookmarkPageTest do
   alias Oneiroi.Config
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Kumbukumbu.Memory
 
   setup do
     witness = Fixtures.account!()
@@ -134,7 +135,8 @@ defmodule Oneiroi.Kumbukumbu.BookmarkPageTest do
 
     for key <- [ctx.key, ctx.ikey, nil] do
       alone = Kumbukumbu.pins(ctx.id, key)
-      assert alone == Kumbukumbu.pins(ctx.id, key, Kumbukumbu.turn_bookmarks(ctx.id))
+      whole = Enum.filter(Memory.with_domains(ctx.id), & &1.pinned_at)
+      assert Enum.map(alone, & &1.number) -- Enum.map(whole, & &1.number) == []
       assert Enum.all?(alone, & &1.pinned_at)
     end
 

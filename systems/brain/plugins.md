@@ -2,14 +2,17 @@
 paths:
   - lib/oneiroi/brain/plugins.ex
   - lib/oneiroi/brain/plugins/**
+  - test/fixtures/recall_evidence/**
   - test/oneiroi/brain/granular_labels_test.exs
   - test/oneiroi/brain/installable_plugin_test.exs
   - test/oneiroi/brain/paragraph_recall_test.exs
   - test/oneiroi/brain/plugin_consent_test.exs
   - test/oneiroi/brain/private_recall_test.exs
+  - test/oneiroi/brain/recall_evidence_test.exs
   - test/oneiroi/brain/record_recall_test.exs
   - test/oneiroi/brain/timeline_test.exs
   - test/oneiroi/brain/turn_recall_bounded_test.exs
+  - test/oneiroi/brain/turn_bound_test.exs
   - test/oneiroi/brain/whole_record_test.exs
 scope: The memory slots a turn's context is assembled from: each plugin and its section, the contract's and the recall's sections, and their consent.
 ---
