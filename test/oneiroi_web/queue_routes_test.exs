@@ -292,7 +292,7 @@ defmodule OneiroiWeb.QueueRoutesTest do
     :ok = Oneiroi.Sunna.queue_open_project(h, %{slug: "o", name: "O"}, ctx.lily_actor)
 
     {:ok, n} =
-      Oneiroi.Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         h,
         %{
           project: "o",
@@ -329,7 +329,7 @@ defmodule OneiroiWeb.QueueRoutesTest do
     :ok = Oneiroi.Sunna.queue_open_project(h, %{slug: "r", name: "R"}, ctx.lily_actor)
 
     {:ok, n} =
-      Oneiroi.Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         h,
         %{
           project: "r",
@@ -402,7 +402,7 @@ defmodule OneiroiWeb.QueueRoutesTest do
     :ok = Oneiroi.Sunna.queue_open_project(h, %{slug: "a", name: "A"}, ctx.lily_actor)
 
     {:ok, n} =
-      Oneiroi.Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         h,
         %{
           project: "a",
@@ -568,7 +568,7 @@ defmodule OneiroiWeb.QueueRoutesTest do
 
     open = fn slug ->
       {:ok, n} =
-        Oneiroi.Sunna.queue_open_task(
+        Oneiroi.Fixtures.queue_open_task(
           h,
           %{
             project: "s",
@@ -708,7 +708,7 @@ defmodule OneiroiWeb.QueueRoutesTest do
     # one's tasks (sunna#149): their own queue has no such task, and the
     # answer carries no details.
     {:ok, n} =
-      Oneiroi.Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.account.id,
         %{
           project: "p",
@@ -886,7 +886,7 @@ defmodule OneiroiWeb.QueueRoutesTest do
     :ok = Oneiroi.Sunna.queue_open_project(h, %{slug: "nb", name: "NB"}, ctx.lily_actor)
 
     {:ok, n} =
-      Oneiroi.Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         h,
         %{
           project: "nb",
@@ -934,7 +934,7 @@ defmodule OneiroiWeb.QueueRoutesTest do
     :ok = Oneiroi.Sunna.queue_open_project(h, %{slug: "w", name: "W"}, ctx.lily_actor)
 
     {:ok, n} =
-      Oneiroi.Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         h,
         %{
           project: "w",
@@ -1113,7 +1113,7 @@ defmodule OneiroiWeb.QueueRoutesTest do
 
     for i <- 1..count do
       {:ok, n} =
-        Oneiroi.Sunna.queue_open_task(
+        Oneiroi.Fixtures.queue_open_task(
           h,
           %{
             project: "p",
@@ -1144,7 +1144,7 @@ defmodule OneiroiWeb.QueueRoutesTest do
     [held, n] =
       for slug <- ["held", "waits"] do
         {:ok, n} =
-          Oneiroi.Sunna.queue_open_task(
+          Oneiroi.Fixtures.queue_open_task(
             h,
             %{
               project: "c",

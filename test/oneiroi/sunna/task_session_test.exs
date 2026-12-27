@@ -87,7 +87,7 @@ defmodule Oneiroi.Sunna.TaskSessionTest do
 
   defp task!(h, me, resident_id, witness_id, slug) do
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         h,
         %{
           project: "p",

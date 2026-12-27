@@ -168,6 +168,12 @@ defmodule Oneiroi.Sunna.Backlog.Board do
     end
   end
 
+  @doc "The batch a task would join on this board, hand or rule, and the rule: `{n, rule}` or `{nil, nil}`."
+  def claim_on(board, t) do
+    hands = MapSet.new(for %{batch_kind: "hand", number: n} <- board.rows, do: n)
+    claim(t, hands, rules(board.rows))
+  end
+
   def claim(t, hands, rules) do
     if MapSet.member?(hands, t.batch) do
       {t.batch, nil}

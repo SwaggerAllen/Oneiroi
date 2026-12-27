@@ -101,7 +101,7 @@ defmodule Oneiroi.Brain.AutoMergeTest do
     :ok = Service.open_project(ctx.h, %{slug: "q", name: "Q"}, ctx.andrew)
 
     {:ok, n} =
-      Service.open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "q",
@@ -243,7 +243,7 @@ defmodule Oneiroi.Brain.AutoMergeTest do
     layers = if docs?, do: [transfer, implement, review], else: [implement, review]
 
     {:ok, n} =
-      Service.open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "q",
@@ -436,7 +436,7 @@ defmodule Oneiroi.Brain.AutoMergeTest do
       :ok = Service.open_project(ctx.h, %{slug: "q", name: "Q"}, ctx.andrew)
 
       {:ok, n} =
-        Service.open_task(
+        Oneiroi.Fixtures.queue_open_task(
           ctx.h,
           %{
             project: "q",

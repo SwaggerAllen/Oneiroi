@@ -1,0 +1,854 @@
+defmodule Oneiroi.Sunna.Queue.TriageDesk do
+  @moduledoc """
+  Triage's moves across streams (sunna/queue#5 to #13, sunna/backlog#3):
+  a filing's record and hold as it opens, and each decision (accept,
+  fold, drop) as one transition under the household's lock, its parts
+  written in order, the filing's decision last but the hold's release.
+  A transition the platform stopped partway is completed by
+  `reconcile/1`, idempotently, on restart.
+
+  Who decides (sunna/queue#12) is checked here, server-side, from the
+  conversation the call came from: a witness anywhere; a resident from
+  her main conversation, or a delegated session (its scope checked at
+  the tool boundary, sunna/work#6); never the conversation the filing
+  records, nor a session fired from it.
+  """
+
+  alias Oneiroi.Actor
+  alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Repo
+  alias Oneiroi.Scope
+  alias Oneiroi.Sunna.Backlog
+  alias Oneiroi.Sunna.Commands
+  alias Oneiroi.Sunna.Commands.Queue, as: C
+  alias Oneiroi.Sunna.Error
+  alias Oneiroi.Sunna.Queue.Moves, as: TaskMoves
+  alias Oneiroi.Sunna.Queue.Reads
+  alias Oneiroi.Sunna.Queue.Space
+  alias Oneiroi.Sunna.Queue.Task.Triage
+  alias Oneiroi.Sunna.Rules
+  alias Oneiroi.Sunna.Store.Queue, as: S
+
+  import Ecto.Query, only: [from: 2]
+
+  # Surfaces that decide (sunna/queue#12): her main conversation, and a
+  # delegated session within its scope. Every other files but never
+  # decides.
+  @deciding ~w(main session)
+
+  # ---- filing ----
+
+  @doc """
+  The filing record a task opens with (sunna/queue#6, #7), or nil for
+  what triage does not cover. `attrs[:filing]` carries the conversation
+  and surface it came from and whether its source waits on it.
+  """
+  def filing(h, attrs, %Actor{} = actor, source) do
+    # A succession workspace's own queue, a check-in's task and a
+    # delegated session's fire are not triage's (sunna/queue#6).
+    if Space.workspace?(h) or is_map(attrs[:checkin]) or is_map(attrs[:session]),
+      do: nil,
+      else: filed(h, attrs, actor, source)
+  end
+
+  defp filed(h, attrs, actor, source) do
+    given = attrs[:filing] || %{}
+    proposed = proposals(attrs)
+
+    base = %{
+      conversation: given[:conversation],
+      surface: given[:surface] || surface_of(actor),
+      filer: Rules.assignee_of_actor(actor) || "#{actor.kind}:#{actor.id}",
+      batch: proposed.batch,
+      labels: proposed.labels,
+      source_waits: given[:source_waits] == true and is_map(source)
+    }
+
+    {attached, named} = attachment(h, source)
+    state = if witness_complete?(actor, proposed), do: "accepted", else: "open"
+    Map.merge(base, %{state: state, attached: attached, named: named})
+  end
+
+  defp surface_of(%Actor{kind: :witness}), do: "witness"
+  defp surface_of(%Actor{kind: kind}) when kind in [:platform, :job], do: "platform"
+  defp surface_of(_actor), do: nil
+
+  defp proposals(attrs) do
+    %{
+      batch: if(is_integer(attrs[:batch]), do: attrs[:batch]),
+      labels: Enum.filter(List.wrap(attrs[:labels]), &is_binary/1),
+      layers: attrs[:layers] || attrs[:template]
+    }
+  end
+
+  # A witness's own filing with a batch, populated layers and a label
+  # goes straight to the backlog, accepted at filing (sunna/queue#6).
+  defp witness_complete?(%Actor{kind: :witness}, p),
+    do: is_integer(p.batch) and p.labels != [] and not is_nil(p.layers)
+
+  defp witness_complete?(_actor, _p), do: false
+
+  # Attached when its source names a step of that task's open layer that
+  # is not done or skipped (sunna/queue#7); otherwise unattached, saying
+  # in words what it named.
+  defp attachment(_h, nil), do: {nil, nil}
+  defp attachment(_h, %{act: nil}), do: {nil, nil}
+
+  defp attachment(h, %{task: n, act: act}) do
+    case Reads.task(h, n) do
+      %{task: task, layers: layers} ->
+        row = Enum.find(List.flatten(layers), &(&1.act_id == act))
+        attach(task, row, act)
+
+      _ ->
+        {nil, "filed naming #{act}; not attached"}
+    end
+  end
+
+  defp attach(%{status: "open", open_layer: open}, %{layer: layer, status: status}, act)
+       when status not in ["done", "skipped", "withdrawn"] and layer == open,
+       do: {%{task: String.to_integer(hd(String.split(act, "."))), act: act}, nil}
+
+  defp attach(_task, %{status: status, updated_at: at}, act) when status in ["done", "skipped"],
+    do: {nil, "filed naming #{act}, #{status} at #{at && DateTime.to_iso8601(at)}; not attached"}
+
+  defp attach(_task, _row, act), do: {nil, "filed naming #{act}; not attached"}
+
+  @doc """
+  After the opening: the hold on an attached filing's step, landing with
+  it (if the step finished first, the filing reads unattached); the
+  source's spin-off wait when the filer said it needs it
+  (sunna/queue#11); a witness's complete filing joins its batch.
+  """
+  def after_open(h, n, %{} = filing, actor) do
+    with :ok <- hold(h, n, filing),
+         :ok <- filer_wait(h, n, filing, actor) do
+      if filing.state == "accepted", do: place(h, n, filing.batch, actor), else: :ok
+    end
+  end
+
+  def after_open(_h, _n, _filing, _actor), do: :ok
+
+  defp hold(h, n, %{state: "open", attached: %{task: source, act: act}}) do
+    case dispatch(h, %C.HoldStep{
+           actor: Actor.platform(),
+           at: nil,
+           task: source,
+           act: act,
+           filing: n
+         }) do
+      {:ok, _} ->
+        :ok
+
+      {:error, _} ->
+        note = "filed naming #{act}, which closed before the hold landed; not attached"
+        ok(dispatch(h, %C.UnattachFiling{actor: Actor.platform(), at: nil, task: n, note: note}))
+    end
+  end
+
+  defp hold(_h, _n, _filing), do: :ok
+
+  defp filer_wait(h, n, %{source_waits: true, attached: %{task: source}}, actor) do
+    ok(
+      dispatch(h, %C.SetTaskWait{
+        at: nil,
+        actor: actor,
+        task: source,
+        on: n,
+        reason: "its spin-off ##{n} is needed (said at filing)",
+        spin_off: "filer",
+        waits: Reads.waits(h)
+      })
+    )
+  end
+
+  defp filer_wait(_h, _n, _filing, _actor), do: :ok
+
+  # ---- decisions ----
+
+  @doc """
+  Accepts a task from triage (sunna/backlog#3): `attrs` batch, labels,
+  source_waits (true, false, or nil to leave the source's wait as it is)
+  and note. Its parts land in one transition: labels, its place at the
+  end of its batch, the source's wait, the decision, the hold's release.
+  """
+  def accept(h, n, attrs, %Actor{} = actor, ctx) do
+    TaskMoves.locked(h, fn ->
+      with {:ok, page} <- in_triage(h, n),
+           :ok <- decider(page, actor, ctx),
+           :ok <- unmarked(page, "accepted"),
+           {:ok, labels} <- labels(h, page, attrs),
+           {:ok, batch} <- batch(h, page, attrs, labels),
+           :ok <- set_labels(h, page, labels, actor),
+           :ok <- place(h, n, batch, actor),
+           {:ok, waits} <- source_wait(h, page, attrs, actor),
+           {:ok, _} <-
+             dispatch(h, %C.DecideTriage{
+               at: nil,
+               actor: actor,
+               task: n,
+               what: "accepted",
+               conversation: ctx[:conversation],
+               surface: ctx[:surface],
+               batch: batch,
+               labels: labels,
+               source_waits: waits,
+               note: attrs[:note]
+             }) do
+        release(h, page, "accepted", actor, attrs[:note])
+      end
+    end)
+  end
+
+  @doc "Accepts several at once (sunna/backlog#3): each checked on its own, one refusal stopping no other."
+  def accept_many(h, numbers, attrs, actor, ctx),
+    do: for(n <- numbers, do: {n, accept(h, n, attrs, actor, ctx)})
+
+  @doc """
+  Records a task in triage as accepted where it stands, by the platform,
+  with no batch or label asked of it: the release sort's record of a
+  task that stays in the backlog (sunna/queue#14), `why` its words.
+  """
+  def accept_standing(h, n, why) do
+    TaskMoves.locked(h, fn ->
+      with {:ok, page} <- in_triage(h, n),
+           {:ok, _} <-
+             dispatch(h, %C.DecideTriage{
+               at: nil,
+               actor: Actor.platform(),
+               task: n,
+               what: "accepted",
+               labels: page.task.labels || [],
+               note: why
+             }) do
+        release(h, page, "accepted", Actor.platform(), why)
+      end
+    end)
+  end
+
+  @doc "Drops a task from triage, with its reason stored word for word (sunna/queue#6)."
+  def drop(h, n, note, %Actor{} = actor, ctx) do
+    TaskMoves.locked(h, fn ->
+      with {:ok, page} <- in_triage(h, n),
+           :ok <- decider(page, actor, ctx),
+           {:ok, _} <-
+             dispatch(h, %C.DecideTriage{
+               at: nil,
+               actor: actor,
+               task: n,
+               what: "dropped",
+               conversation: ctx[:conversation],
+               surface: ctx[:surface],
+               note: note
+             }) do
+        release(h, page, "dropped", actor, note)
+      end
+    end)
+  end
+
+  @doc """
+  Folds an attached filing back into its source (sunna/queue#9):
+  `attrs` owing (the earlier work step a review's fold goes to, when
+  it has no work throwback), read (the source's outcome as the decider
+  read it) and note.
+  """
+  def fold(h, n, attrs, %Actor{} = actor, ctx) do
+    TaskMoves.locked(h, fn ->
+      with {:ok, page} <- in_triage(h, n),
+           :ok <- decider(page, actor, ctx),
+           :ok <- unmarked(page, "folded"),
+           {:ok, %{task: source, act: act}} <- attached(page),
+           :ok <- folder(h, source, actor),
+           {:ok, _} <-
+             dispatch(h, %C.FoldIn{
+               at: nil,
+               actor: actor,
+               task: source,
+               filing: n,
+               act: act,
+               owing: attrs[:owing],
+               line: fold_line(page, actor),
+               read: attrs[:read],
+               waits: fold_waits(h, n),
+               waits_in: Reads.waits(h),
+               note: attrs[:note] || "folded"
+             }),
+           :ok <- move_waiters(h, n, source, actor),
+           {:ok, _} <-
+             dispatch(h, %C.DecideTriage{
+               at: nil,
+               actor: actor,
+               task: n,
+               what: "folded",
+               conversation: ctx[:conversation],
+               surface: ctx[:surface],
+               fold: %{source: source, act: act},
+               note: attrs[:note]
+             }) do
+        release(h, page, "folded", actor, attrs[:note])
+      end
+    end)
+  end
+
+  defp fold_line(page, actor) do
+    who = Rules.assignee_of_actor(actor) || "#{actor.kind}:#{actor.id}"
+
+    "Folded from ##{page.task.number} (#{page.task.title}) by #{who} at " <>
+      "#{DateTime.to_iso8601(Clock.now())}: #{String.trim(page.task.outcome || "")}"
+  end
+
+  # The filing's own open waits become the source's (sunna/queue#8).
+  defp fold_waits(h, n) do
+    for w <- Map.get(Reads.task_waits(h, [n]), n, []),
+        do: %{on: w.number, reason: "from folded ##{n}: #{w.reason}", spin_off: false}
+  end
+
+  # Every open task waiting on the folded filing now waits on the source
+  # (sunna/queue#8).
+  defp move_waiters(h, n, source, actor) do
+    waiters =
+      Scope.platform(fn ->
+        Repo.all(
+          from(w in S.TaskWait,
+            join: t in S.Task,
+            on: t.household_id == w.household_id and t.number == w.task,
+            where:
+              w.household_id == ^h and w.waits_on == ^n and t.status == "open" and
+                t.number != ^source,
+            select: w.task
+          )
+        )
+      end)
+
+    Enum.reduce_while(waiters, :ok, fn waiter, :ok ->
+      with {:ok, _} <-
+             dispatch(h, %C.SetTaskWait{
+               at: nil,
+               actor: Actor.platform(),
+               task: waiter,
+               on: source,
+               reason: "##{n}, which it waited on, was folded into ##{source}",
+               spin_off: "filer",
+               waits: Reads.waits(h)
+             }),
+           {:ok, _} <-
+             dispatch(h, %C.ClearTaskWait{
+               at: nil,
+               actor: actor,
+               task: waiter,
+               on: n,
+               how: "folded",
+               note: nil
+             }) do
+        {:cont, :ok}
+      else
+        error -> {:halt, error}
+      end
+    end)
+  end
+
+  # The hold's release (sunna/queue#7), and the held close taken up or
+  # returned in the same command.
+  defp release(h, page, how, actor, note) do
+    case page.task.filing do
+      %{"attached" => %{"task" => source, "act" => act}} ->
+        head = current_head(h, source, act)
+
+        ok(
+          dispatch(h, %C.ReleaseHold{
+            at: nil,
+            actor: actor,
+            task: source,
+            act: act,
+            filing: page.task.number,
+            how: how,
+            head: head,
+            note: "##{page.task.number} #{how}" <> if(note, do: ": " <> note, else: "")
+          })
+        )
+        |> then(fn :ok -> {:ok, page.task.number} end)
+
+      _ ->
+        {:ok, page.task.number}
+    end
+  end
+
+  defp current_head(_h, _source, _act), do: nil
+
+  # ---- checks ----
+
+  defp in_triage(h, n) do
+    case Reads.task(h, n) do
+      %{task: %{triage: "open"}} = page ->
+        {:ok, page}
+
+      %{task: %{triage: state, triage_decision: %{} = d, triage_decided_at: at}}
+      when is_binary(state) ->
+        {:error,
+         Error.new(:sunna_queue_triage_decided, :sunna_desk_decided,
+           named: "task ##{n} was #{state} by #{d["by"]} at #{DateTime.to_iso8601(at)}"
+         )}
+
+      %{} ->
+        {:error,
+         Error.new(:sunna_queue_triage_refused, :sunna_desk_not_in_triage,
+           named: "task ##{n} is not in triage"
+         )}
+
+      nil ->
+        {:error, Error.new(:sunna_queue_no_such_task, :sunna_desk_no_task)}
+    end
+  end
+
+  @doc """
+  Whether this conversation may decide this filing (sunna/queue#12): a
+  witness anywhere; a resident from her main conversation or a delegated
+  session; never from the filing conversation, nor a session fired from
+  it; never a work run, round, free time, check-in or coder.
+  """
+  def decider(page, %Actor{kind: :witness}, ctx), do: not_filing_conversation(page, ctx)
+
+  def decider(page, %Actor{kind: :resident}, ctx) do
+    if ctx[:surface] in @deciding,
+      do: not_filing_conversation(page, ctx),
+      else:
+        {:error,
+         Error.new(:sunna_queue_triage_refused, :sunna_desk_surface,
+           named:
+             "triage is decided by a witness, or by a resident from her main conversation or a delegated session; not from #{surface_words(ctx[:surface])}"
+         )}
+  end
+
+  def decider(_page, _actor, _ctx),
+    do:
+      {:error,
+       Error.new(:sunna_queue_triage_refused, :sunna_desk_actor,
+         named: "triage is decided by a witness, or by a resident from her main conversation"
+       )}
+
+  defp not_filing_conversation(page, ctx) do
+    filed = (page.task.filing || %{})["conversation"]
+
+    if is_binary(filed) and
+         filed in Enum.reject([ctx[:conversation], ctx[:fired_from]], &is_nil/1),
+       do:
+         {:error,
+          Error.new(:sunna_queue_triage_refused, :sunna_desk_filing_conversation,
+            named:
+              "task ##{page.task.number} was filed from this conversation#{if ctx[:fired_from] == filed, do: " (the one that fired this session)", else: ""}: a witness, another resident, or a session fired from elsewhere decides it"
+          )},
+       else: :ok
+  end
+
+  defp surface_words(nil), do: "here"
+  defp surface_words("work"), do: "a work run"
+  defp surface_words("round"), do: "a round"
+  defp surface_words("free_time"), do: "free time"
+  defp surface_words("coder"), do: "a coder's conversation"
+  defp surface_words(other), do: "a #{String.replace(other, "_", " ")} conversation"
+
+  defp unmarked(%{task: %{mark: %{} = m, number: n}}, what),
+    do:
+      {:error,
+       Error.new(:sunna_queue_invalid, :sunna_desk_questionable,
+         named:
+           "task ##{n} is questionable (#{m["marker"]} asked #{m["question"]}): it cannot be #{what} until the mark ends"
+       )}
+
+  defp unmarked(_page, _what), do: :ok
+
+  defp attached(%{task: %{filing: %{"attached" => %{"task" => t, "act" => a}}}}),
+    do: {:ok, %{task: t, act: a}}
+
+  defp attached(%{task: %{number: n}}),
+    do:
+      {:error,
+       Error.new(:sunna_queue_fold_refused, :sunna_desk_unattached,
+         named: "task ##{n} is not attached to a step, so it cannot be folded"
+       )}
+
+  # A resident folds only into a source she owns (sunna/queue#12).
+  defp folder(_h, _source, %Actor{kind: :witness}), do: :ok
+
+  defp folder(h, source, actor) do
+    me = Rules.assignee_of_actor(actor)
+
+    case Reads.task(h, source) do
+      %{task: %{owner: ^me}} ->
+        :ok
+
+      %{task: %{owner: owner}} ->
+        {:error,
+         Error.new(:sunna_queue_fold_refused, :sunna_desk_not_owner,
+           named:
+             "##{source} is #{owner}'s, and only its owner or a witness changes its outcome: accept or drop instead"
+         )}
+
+      nil ->
+        {:error, Error.new(:sunna_queue_no_such_task, :sunna_desk_no_source)}
+    end
+  end
+
+  # A label is required, known and not retired (sunna/backlog#3): the
+  # given ones, or else the filing's proposals.
+  defp labels(h, page, attrs) do
+    given = Enum.filter(List.wrap(attrs[:labels]), &is_binary/1)
+    labels = if given == [], do: page.task.labels || [], else: given
+    known = Backlog.board_labels(Scope.platform(fn -> Repo.get(S.State, h) end))
+
+    cond do
+      labels == [] ->
+        {:error,
+         Error.new(:sunna_queue_invalid, :sunna_desk_no_label,
+           named: "an accept needs a label (sunna/backlog#3)"
+         )}
+
+      bad = Enum.find(labels, &(Map.get(known, &1, true) == true)) ->
+        {:error,
+         Error.new(:sunna_queue_invalid, :sunna_desk_label,
+           named: "#{bad} is no live label of this house"
+         )}
+
+      true ->
+        {:ok, labels}
+    end
+  end
+
+  # A batch: the one given, else the one proposed, else a rule batch the
+  # labels match (sunna/backlog#3).
+  defp batch(h, page, attrs, labels) do
+    board = Scope.platform(fn -> Backlog.board_load(Repo, h, :live) end)
+    hands = for %{batch_kind: "hand", number: n} <- board.rows, do: n
+    wanted = attrs[:batch] || (page.task.filing || %{})["batch"]
+
+    cond do
+      is_integer(wanted) and wanted in hands ->
+        {:ok, wanted}
+
+      is_integer(wanted) ->
+        {:error,
+         Error.new(:sunna_queue_invalid, :sunna_desk_batch,
+           named: "batch #{wanted} is no hand batch of this house"
+         )}
+
+      true ->
+        by_rule(board, page, labels)
+    end
+  end
+
+  defp by_rule(board, page, labels) do
+    case Backlog.board_claim_on(board, Map.put(page.task, :labels, labels)) do
+      {n, rule} when is_integer(n) and is_binary(rule) ->
+        {:ok, nil}
+
+      _ ->
+        {:error,
+         Error.new(:sunna_queue_invalid, :sunna_desk_no_batch,
+           named: "an accept needs a batch, or labels a rule batch claims (sunna/backlog#3)"
+         )}
+    end
+  end
+
+  # The decider's labels on the accepted task: her authority over its
+  # labels is the accept's (sunna/backlog#3).
+  defp set_labels(h, page, labels, actor) do
+    add = labels -- (page.task.labels || [])
+    remove = (page.task.labels || []) -- labels
+
+    if add ++ remove == [] do
+      :ok
+    else
+      me = Rules.assignee_of_actor(actor)
+
+      case Commands.queue_dispatch(%C.ChangeBoard{
+             id: h,
+             actor: actor,
+             at: Clock.now(),
+             data: %{"task" => page.task.number, "add" => add, "remove" => remove},
+             action: "task_labels",
+             revision: Ecto.UUID.generate(),
+             expected_revision: board_revision(h),
+             owner: me,
+             holders: [me],
+             witness: nil
+           }) do
+        {:ok, _} -> :ok
+        error -> error
+      end
+    end
+  end
+
+  defp board_revision(h),
+    do: Scope.platform(fn -> Backlog.board_load(Repo, h, :live) end).revision
+
+  defp place(_h, _n, nil, _actor), do: :ok
+
+  defp place(h, n, batch, actor) do
+    case Commands.queue_dispatch(%C.PlaceTask{
+           id: h,
+           actor: actor,
+           at: Clock.now(),
+           task: n,
+           batch: batch,
+           revision: Ecto.UUID.generate()
+         }) do
+      {:ok, _} -> :ok
+      error -> error
+    end
+  end
+
+  # The source's spin-off wait at the accept (sunna/queue#11): set or
+  # cleared by the source's owner or a witness; anyone else leaves it.
+  defp source_wait(h, page, attrs, actor) do
+    with %{"task" => source} <- (page.task.filing || %{})["attached"] || source_named(page),
+         want when is_boolean(want) <- attrs[:source_waits],
+         true <- may_change_wait?(h, source, actor) do
+      waits = Map.get(Reads.task_waits(h, [source]), source, [])
+      has = Enum.any?(waits, &(&1.number == page.task.number))
+      change_wait(h, source, page.task.number, want, has, attrs[:note], actor)
+    else
+      _ -> {:ok, nil}
+    end
+  end
+
+  defp source_named(%{task: %{source_task: s}}) when is_integer(s), do: %{"task" => s}
+  defp source_named(_page), do: nil
+
+  defp may_change_wait?(_h, _source, %Actor{kind: :witness}), do: true
+
+  defp may_change_wait?(h, source, actor) do
+    me = Rules.assignee_of_actor(actor)
+    match?(%{task: %{owner: ^me}}, Reads.task(h, source))
+  end
+
+  defp change_wait(_h, _source, _n, same, same, _note, _actor), do: {:ok, same}
+
+  defp change_wait(h, source, n, true, false, _note, actor) do
+    with {:ok, _} <-
+           dispatch(h, %C.SetTaskWait{
+             at: nil,
+             actor: actor,
+             task: source,
+             on: n,
+             reason: "its spin-off ##{n} is needed (set at the accept)",
+             spin_off: true,
+             waits: Reads.waits(h)
+           }),
+         do: {:ok, true}
+  end
+
+  defp change_wait(h, source, n, false, true, note, actor) do
+    if Rules.words?(note, Rules.words()) do
+      with {:ok, _} <-
+             dispatch(h, %C.ClearTaskWait{
+               at: nil,
+               actor: actor,
+               task: source,
+               on: n,
+               how: "removed",
+               note: note
+             }),
+           do: {:ok, false}
+    else
+      {:error,
+       Error.new(:sunna_queue_invalid, :sunna_desk_clear_note,
+         named: "clearing the source's wait on its spin-off needs a note"
+       )}
+    end
+  end
+
+  # ---- restart ----
+
+  @doc """
+  Completes what a transition left partway (sunna/queue#7, #9): a filing
+  in triage attached to an open step that holds nothing gets its hold; a
+  decided filing whose step still reads held by it is released.
+  """
+  def reconcile(h) do
+    rows =
+      Scope.platform(fn ->
+        Repo.all(from(t in S.Task, where: t.household_id == ^h and not is_nil(t.triage)))
+      end)
+
+    for %{filing: %{"attached" => %{"task" => source, "act" => act}}} = t <- rows do
+      held = held_by(h, act)
+
+      cond do
+        t.triage == "open" and t.number not in held ->
+          dispatch(h, %C.HoldStep{
+            actor: Actor.platform(),
+            at: nil,
+            task: source,
+            act: act,
+            filing: t.number
+          })
+
+        t.triage != "open" and t.number in held ->
+          dispatch(h, %C.ReleaseHold{
+            at: nil,
+            actor: Actor.platform(),
+            task: source,
+            act: act,
+            filing: t.number,
+            how: t.triage,
+            note: "completed on restart"
+          })
+
+        true ->
+          :ok
+      end
+    end
+
+    :ok
+  end
+
+  defp held_by(h, act) do
+    Scope.platform(fn ->
+      Repo.one(
+        from(a in S.Activity,
+          where: a.household_id == ^h and a.act_id == ^act,
+          select: a.held_by
+        )
+      )
+    end) || []
+  end
+
+  # ---- reads ----
+
+  @doc """
+  The triage list (sunna/queue#13): attached filings first, then the
+  rest, oldest first in each; `decided` the last seven days' decisions,
+  or all of them with `all: true`.
+  """
+  def list(h, opts \\ []) do
+    rows =
+      Scope.platform(fn ->
+        Repo.all(
+          from(t in S.Task,
+            where: t.household_id == ^h and not is_nil(t.triage) and is_nil(t.archived_at),
+            order_by: [t.opened_at, t.number]
+          )
+        )
+      end)
+
+    since = DateTime.add(Clock.now(), -7 * 86_400, :second)
+    open = Enum.filter(rows, &(&1.triage == "open"))
+
+    decided =
+      rows
+      |> Enum.filter(&recent?(&1, since, opts[:all] == true))
+      |> Enum.sort_by(& &1.triage_decided_at, {:desc, DateTime})
+
+    {attached, loose} = Enum.split_with(open, &match?(%{"attached" => %{}}, &1.filing || %{}))
+
+    %{
+      open: Enum.map(attached ++ loose, &entry(h, &1)),
+      decided: Enum.map(decided, &decided_entry/1),
+      count: length(open),
+      holding: length(attached)
+    }
+  end
+
+  defp recent?(t, since, all?) do
+    t.triage != "open" and not is_nil(t.triage_decided_at) and
+      (all? or DateTime.compare(t.triage_decided_at, since) != :lt)
+  end
+
+  @doc "How many tasks are in triage, and how many of them hold a step (the Work header's count)."
+  def count(h) do
+    Scope.platform(fn ->
+      Repo.all(
+        from(t in S.Task,
+          where: t.household_id == ^h and t.triage == "open" and is_nil(t.archived_at),
+          select: t.filing
+        )
+      )
+    end)
+    |> then(
+      &%{
+        count: length(&1),
+        holding: Enum.count(&1, fn f -> match?(%{"attached" => %{}}, f || %{}) end)
+      }
+    )
+  end
+
+  defp entry(h, t) do
+    filing = t.filing || %{}
+    attached = filing["attached"]
+
+    %{
+      number: t.number,
+      title: t.title,
+      outcome: t.outcome,
+      owner: t.owner,
+      filer: filing["filer"],
+      filed_at: t.opened_at,
+      conversation: filing["conversation"],
+      surface: filing["surface"],
+      attached: attached,
+      named: filing["named"],
+      holds: attached && holds(h, attached),
+      waits_on: Map.get(Reads.task_waits(h, [t.number]), t.number, []),
+      source_waits: filing["source_waits"] == true,
+      requirements: %{
+        batch: requirement(t.batch || filing["batch"], filing["batch"]),
+        labels:
+          requirement(t.labels != [] && t.labels, filing["labels"] != [] && filing["labels"]),
+        layers: "filled"
+      },
+      fold: if(attached, do: "open", else: "not attached to a step"),
+      template: t.template,
+      mark: t.mark
+    }
+  end
+
+  defp holds(h, %{"act" => act}) do
+    row = Scope.platform(fn -> Repo.get_by(S.Activity, household_id: h, act_id: act) end)
+
+    row &&
+      %{
+        act: act,
+        holder: row.assignee,
+        close_waiting: not is_nil(row.held_close),
+        type: row.type,
+        takes_work: row.type in Triage.work_types() or row.type == "review"
+      }
+  end
+
+  defp requirement(v, _proposed) when v not in [nil, false, []], do: "filled"
+  defp requirement(_v, p) when p not in [nil, false, []], do: "proposed"
+  defp requirement(_v, _p), do: "missing"
+
+  defp decided_entry(t) do
+    d = t.triage_decision || %{}
+
+    %{
+      number: t.number,
+      title: t.title,
+      what: t.triage,
+      by: d["by"],
+      at: t.triage_decided_at,
+      conversation: d["conversation"],
+      note: d["note"],
+      batch: d["batch"],
+      labels: d["labels"],
+      source: d["source"]
+    }
+  end
+
+  # ---- dispatch ----
+
+  defp dispatch(h, command) do
+    command =
+      command
+      |> Map.put(:id, h)
+      |> Map.put(:at, Clock.now())
+      |> Map.update!(:actor, &(&1 || Actor.platform()))
+
+    TaskMoves.dispatch_move(command)
+  end
+
+  defp ok({:ok, _}), do: :ok
+  defp ok(:ok), do: :ok
+  defp ok(error), do: error
+end

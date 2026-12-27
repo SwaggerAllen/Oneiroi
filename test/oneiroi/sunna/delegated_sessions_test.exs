@@ -68,7 +68,7 @@ defmodule Oneiroi.Sunna.DelegatedSessionsTest do
     me = Actor.new(:resident, who, "fake/model")
 
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "p",
@@ -190,7 +190,7 @@ defmodule Oneiroi.Sunna.DelegatedSessionsTest do
 
   test "01 a task opens in sessions only by a fire (sunna#264)", ctx do
     assert {:error, %{site: :sunna_session_reserved}} =
-             Sunna.queue_open_task(
+             Oneiroi.Fixtures.queue_open_task(
                ctx.h,
                %{
                  project: "sessions",

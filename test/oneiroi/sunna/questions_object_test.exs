@@ -62,7 +62,7 @@ defmodule Oneiroi.Sunna.QuestionsObjectTest do
     end
 
     {:ok, n} =
-      Service.open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "q",
@@ -464,7 +464,7 @@ defmodule Oneiroi.Sunna.QuestionsObjectTest do
     {_n, _i, _next, _notes} = build_task(ctx)
 
     assert {:error, %{kind: :sunna_queue_question_refused, site: :sunna_queue_task_question}} =
-             Service.open_task(
+             Oneiroi.Fixtures.queue_open_task(
                ctx.h,
                %{
                  project: "q",

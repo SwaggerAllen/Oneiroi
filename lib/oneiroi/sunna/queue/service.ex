@@ -27,6 +27,7 @@ defmodule Oneiroi.Sunna.Queue.Service do
   alias Oneiroi.Sunna.Queue.Sessions
   alias Oneiroi.Sunna.Queue.Space
   alias Oneiroi.Sunna.Queue.Templates, as: QueueTemplates
+  alias Oneiroi.Sunna.Queue.TriageDesk
   alias Oneiroi.Sunna.Rules
   alias Oneiroi.Sunna.Rules.Assignee
 
@@ -207,7 +208,12 @@ defmodule Oneiroi.Sunna.Queue.Service do
          :ok <- Restream.ensure(household_id),
          {:ok, source} <- source(household_id, attrs[:source]),
          {:ok, layers} <- QueueTemplates.layers_for(household_id, attrs, owner) do
+      # Every task an agent files opens in triage (sunna/queue#6), its
+      # filing recorded with its opening.
+      filing = TriageDesk.filing(household_id, attrs, actor, source)
+
       command = %C.OpenTask{
+        filing: filing,
         actor: actor,
         at: Clock.now(),
         id: household_id,
@@ -229,8 +235,15 @@ defmodule Oneiroi.Sunna.Queue.Service do
       # Numbered by the household, then opened on its own stream
       # (sunna#124): the household checked it as the task will, so a
       # number is given only to a task that opens.
-      TaskMoves.locked(household_id, fn -> number_and_open(command) end)
+      TaskMoves.locked(household_id, fn -> filed_and_open(command, filing, actor) end)
     end
+  end
+
+  # Its hold and its spin-off wait land with it (sunna/queue#7, #11).
+  defp filed_and_open(command, filing, actor) do
+    with {:ok, n} <- number_and_open(command),
+         :ok <- TriageDesk.after_open(command.id, n, filing, actor),
+         do: {:ok, n}
   end
 
   defp number_and_open(command) do
