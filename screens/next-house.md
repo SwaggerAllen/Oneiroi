@@ -751,6 +751,20 @@ it, straight to the list, unless the step back is already the list.
     to the question form on the step (seshat#133): the open layer's first
     ready or active step's page, else the task's. A reply there that
     mentions someone says the server's note under the box.
+    *Proposed by task #257's decision transfer, not built (client#43,
+    seshat/turns#2, seshat/turns#3, sunna/wakes#4, sunna/work#3 to #5,
+    sunna/coder#3):* under an open task, beside its thread, one entry for
+    each resident on the task and one for its worker, `Thread · <resident>
+    · <resident>`; a resident's entry opens her task session as a
+    conversation, drawn as Work's other chats are, with a message box
+    reading "Talk here. Decide on the step." and links to the steps and
+    questions waiting on the viewer; another witness's resident's session
+    shows without its words or a box; a closed task's sessions read
+    without a box; the worker's entry shows its state and posts, with no
+    box. A person's post in the task's thread or a work document thread
+    starts a round for the residents on the task, ending at its first
+    quiet pass, and `@T<n>`, `@T<n>-<resident>`, `@T<n>-<resident>-coder`
+    and a resident's plain name reach the task's sessions there.
   - **Questions** (client#34; built at `#/work/questions`): every queue question, filtered by
     answerer, task and open or answered; each row the decision asked, who
     answers it, its task and step and how long it has been open, opening

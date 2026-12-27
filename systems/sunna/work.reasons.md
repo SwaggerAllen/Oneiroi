@@ -303,3 +303,12 @@ Every way a session can end is one the queue already has, so the task page, the 
 ## sunna#268
 
 A session has someone waiting on it, the way the oracle's asker waits, so its end is owed to the conversation that fired it, where a queued step's end is not (sunna#167: the move is the record). Writing the letter from recorded events, keyed by the transition, makes it exactly one whatever replays; the end it answers is written by a projection apart from the handler asking for it, so an end not there yet is tried again, since a job completed on it would stop the only one that could write the letter. It lets a stop, the ceiling or the switch tell the asker without a model turn. A conversation that has ended can be woken by nothing, so the letter goes where she will read it and says so. Every other run keeps sunna#167's rule and its reasons, restated here whole with this one exception.
+
+## #3
+The session per task stands for the reasons sunna#188 gives. What changes is who reaches it: rounds, mentions and direct talk need somewhere on the task to land other than her main chat, and her task session is where she knows the task. Her witness cannot talk in a conversation he cannot read, and the records disagreed about whether these sessions were open to him; making it open to her own witness, for sessions opened after the change and only with her agreement, keeps anything she said under the old understanding as private as she took it to be, and opens nothing to anyone else.
+
+## #4
+A session woken for a task saw the task's state but not what had moved since it last ran, so it had to work out the difference itself or miss it. A net summary built at the wake says what changed without going stale while the session waits, and an event that wakes nobody on its own keeps facts moving without turns that have nothing to do. Decisions and pins are kept first because they are what the next move rests on.
+
+## #5
+The witness wanted to ask a resident about her work on a task where she does it, without a round in the thread or a letter to her main chat. Answering in that conversation keeps the talk out of the places it would be read twice. It is paid and timed as her main chat is because it is the same kind of conversation, held by nothing he did not choose; rounds and mentions are work and are held as work is, and none of them spends a step's runs because they are not the step's work.

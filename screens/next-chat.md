@@ -211,6 +211,9 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
     runs live at once are two sessions running now, each its own
     conversation and row (sunna#169), by the same ten-minute rule as any
     session: a run paused or held past it shows under today's.
+  - *Proposed by task #257's decision transfer, not built (client#43):* a
+    work session opens from here into its task's entry in Work's Chat,
+    the same view, with its message box where its witness may write.
 
 - **The navigator** (S2 merged; kumbukumbu#57, #58, seshat#52):
   - A slim track beside the conversation covers the last two weeks.

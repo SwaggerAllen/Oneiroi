@@ -97,3 +97,9 @@ sunna#137 exists so that a failed tool call never costs her the words: a wake's 
 
 ## #3
 A succession's wake keeps its billing and its exemption from quiet hours; its context is no longer composed for the workspace, and what she writes there is decided when written (kumbukumbu/domains#4).
+
+## #4
+sunna#189 kept a task's threads to whoever could act now because a post's turns said nothing new. A person who posts, though, is asking the people on the task, later reviewers among them, and with a round that stops at its first quiet pass they can answer without the noise sunna#189 removed. Posts from sessions and the worker, and platform lines, keep the old rule because they are work and facts, not someone asking. One destination still holds, so no one answers the same post twice.
+
+## #5
+A wake that carried several pieces of work at once had one memory lookup cover all of them, and a review's context crowded out another's. One assignment a wake keeps each piece's context its own, and posts in one thread may still be read together because they are one conversation.
