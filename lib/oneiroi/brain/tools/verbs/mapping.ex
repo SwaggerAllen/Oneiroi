@@ -21,7 +21,8 @@ defmodule Oneiroi.Brain.Tools.Verbs.Mapping do
     `item`) and the handler fields its forms fill.
   - `fixed:` handler fields with a fixed value.
   - `shape:` a named transformation a table row needs (`:domains`,
-    `:domain_list`, `:feedback`, `:ballot`, `:writing_slug`, `:record`).
+    `:domain_list`, `:feedback`, `:ballot`, `:writing_slug`, `:record`,
+    `:report_subject`).
   """
 
   @house_forms [:house_path, :citation_house]
@@ -64,13 +65,9 @@ defmodule Oneiroi.Brain.Tools.Verbs.Mapping do
     position: %{"target_kind" => {:value, "position"}, "target" => "n"}
   ]
 
-  @correction_about [
-    seed: %{"target_kind" => {:value, "seed"}, "target_id" => "n"},
-    habit: %{"target_kind" => {:value, "habit"}, "target_id" => "n"},
-    soul: %{"target_kind" => {:value, "soul"}, "target_id" => "n"},
-    position: %{"target_kind" => {:value, "position"}, "target_id" => "n"},
-    identity: %{"target_kind" => {:value, "identity"}, "target_id" => "file"}
-  ]
+  # A correction is about any record a revision takes: the taggable
+  # kinds, as a tag's target names them.
+  @correction_about @attach_tag
 
   @task [task: %{"task" => "n"}]
   @step [step: %{"task" => {:task_of, "step"}, "act" => "step"}]
@@ -297,7 +294,7 @@ defmodule Oneiroi.Brain.Tools.Verbs.Mapping do
      kind: "keepsake_note", rename: %{"about" => "name", "text" => "why"}},
     {"keepsake_register", "make_keepsake", at: [library: %{"name" => "path"}]},
     {"record_classify", "classify", at: @record_forms, shape: {:domains, "domain", "whose"}},
-    {"memory_report", "report_memory", rename: %{"about" => "subject", "cause" => "reason"}},
+    {"memory_report", "report_memory", shape: :report_subject, rename: %{"cause" => "reason"}},
     {"memory_report_answer", "accept",
      at: [correction: %{"number" => "n"}], fixed: %{"accept" => true}},
     {"memory_report_answer", "decline",
@@ -378,7 +375,14 @@ defmodule Oneiroi.Brain.Tools.Verbs.Mapping do
     {"queue_drop", "close", at: @task, match: %{"outcome" => "dropped"}},
     {"queue_fill_slot", "fill_slot", at: @task, rename: %{"item" => "artifact"}},
     {"queue_list", "list", kind: "queue"},
-    {"queue_move", "move_step", at: @step, rename: %{"to" => "assignee"}},
+    # A route names the question it passes on (sunna#178); any other move
+    # on a question is the handler's to refuse.
+    {"queue_move", "move_step",
+     at: [
+       step: %{"task" => {:task_of, "step"}, "act" => "step"},
+       question: %{"task" => {:task_of, "question"}, "act" => "question"}
+     ],
+     rename: %{"to" => "assignee"}},
     {"queue_project_open", "open_project", rename: %{"name" => "slug", "title" => "name"}},
     {"queue_question", "ask_decision",
      at: [step: %{"task" => {:task_of, "step"}, "asks" => "step"}],
@@ -428,7 +432,9 @@ defmodule Oneiroi.Brain.Tools.Verbs.Mapping do
        "into" => [
          position: %{"to_kind" => {:value, "position"}, "to_id" => "n"},
          soul: %{"to_kind" => {:value, "soul"}, "to_id" => "n"},
-         noun: %{"to_kind" => {:value, "portrait"}, "to_id" => "id"}
+         noun: %{"to_kind" => {:value, "portrait"}, "to_id" => "id"},
+         # Her citation of the noun, as the handler takes it.
+         citation_own: %{"to_kind" => {:value, "portrait"}, "to_id" => "citation"}
        ]
      }},
     {"seed_list", "list", kind: "seeds"},

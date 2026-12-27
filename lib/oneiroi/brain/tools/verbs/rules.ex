@@ -118,8 +118,8 @@ defmodule Oneiroi.Brain.Tools.Verbs.Rules do
       text = "For " <> e.selector <> ": " <> text
 
       case fields do
-        [] -> %{rule: r, key: e.key, field: home, text: text}
-        fs -> Enum.map(fs, &%{rule: r, key: e.key, field: &1, text: text})
+        [] -> %{rule: r, key: e.key, id: e.id, field: home, text: text}
+        fs -> Enum.map(fs, &%{rule: r, key: e.key, id: e.id, field: &1, text: text})
       end
     end
     |> List.flatten()

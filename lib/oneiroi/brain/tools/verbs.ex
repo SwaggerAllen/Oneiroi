@@ -170,6 +170,7 @@ defmodule Oneiroi.Brain.Tools.Verbs do
   defp shape_fills(%{shape: :domain_list}), do: ["domains"]
   defp shape_fills(%{shape: :ballot}), do: ["ballot"]
   defp shape_fills(%{shape: :writing_slug}), do: ["slug"]
+  defp shape_fills(%{shape: :report_subject}), do: ["subject"]
   defp shape_fills(%{shape: :record}), do: ["kind", "id", "path"]
   defp shape_fills(%{item: :tag}), do: ["slug"]
   defp shape_fills(_e), do: []
@@ -318,6 +319,7 @@ defmodule Oneiroi.Brain.Tools.Verbs do
   end
 
   defp shape_params(%{shape: :writing_slug, at: []}, _old), do: %{"about" => %{type: "string"}}
+  defp shape_params(%{shape: :report_subject}, _old), do: %{"about" => %{type: "string"}}
   defp shape_params(%{shape: :writing_slug}, _old), do: %{"item" => %{type: "string"}}
   defp shape_params(%{item: item}, _old) when item != nil, do: %{"item" => %{type: "string"}}
   defp shape_params(_e, _old), do: %{}
@@ -423,7 +425,7 @@ defmodule Oneiroi.Brain.Tools.Verbs do
         |> whole_or_part()
 
       old in shape_fills(e) ->
-        :part
+        shape_carried(e)
 
       Map.get(back, old, old) == old ->
         :same
@@ -433,6 +435,10 @@ defmodule Oneiroi.Brain.Tools.Verbs do
     end
   end
 
+  # The memory door's subject is her ordinary address, respelled whole.
+  defp shape_carried(%{shape: :report_subject}), do: :renamed
+  defp shape_carried(_e), do: :part
+
   defp whole_or_part(forms),
     do: if(Enum.all?(forms, &(&1 in @whole_forms)), do: :whole, else: :part)
 
@@ -441,6 +447,7 @@ defmodule Oneiroi.Brain.Tools.Verbs do
   defp shape_carrier(%{shape: :feedback}), do: "used"
   defp shape_carrier(%{shape: :ballot}), do: "bundle"
   defp shape_carrier(%{shape: :writing_slug, at: []}), do: "about"
+  defp shape_carrier(%{shape: :report_subject}), do: "about"
   defp shape_carrier(%{shape: :writing_slug}), do: "target"
   defp shape_carrier(%{shape: :record}), do: "target"
   defp shape_carrier(%{item: _}), do: "item"
@@ -545,8 +552,31 @@ defmodule Oneiroi.Brain.Tools.Verbs do
     )
   end
 
-  defp first_description([e | _]),
-    do: Toolkit.action_operational_names(e.spec.description) |> respell()
+  defp first_description([e | _]) do
+    e.spec.description
+    |> Toolkit.action_operational_names()
+    |> respell()
+    |> verb_words(e.tool)
+  end
+
+  # Where a handler's description names its fields or addresses in its
+  # own spelling, the verb's (brain/tools#4).
+  @verb_words %{
+    "report_memory" => [
+      {"in subject and a reason", "in about and a cause"},
+      {"subject is the record", "about is the record"},
+      {"transcript/<key>#<turn>, journal/<day>#<n>, scenes/<day>#<n>",
+       "transcript/<session>/<turn>, journal/<day>/<n>, scenes/<day>/<n>"},
+      {"reason is one of", "cause is one of"},
+      {"when the reason is other", "when the cause is other"}
+    ]
+  }
+
+  defp verb_words(text, tool) do
+    Enum.reduce(Map.get(@verb_words, tool, []), text, fn {from, to}, t ->
+      String.replace(t, from, to)
+    end)
+  end
 
   defp field_schema(tool, f, entries, required) do
     a = String.to_existing_atom(f)
@@ -665,7 +695,7 @@ defmodule Oneiroi.Brain.Tools.Verbs do
 
   defp forms_sentence(entries) do
     forms =
-      for e <- entries, {form, _} <- e.at, uniq: true, do: form_words(form)
+      for e <- entries, {form, _} <- e.at, uniq: true, do: form_words(form, e)
 
     "One of: " <> Enum.join(forms, ", ") <> "."
   end
@@ -674,8 +704,7 @@ defmodule Oneiroi.Brain.Tools.Verbs do
   def form_words(:library), do: "a path in your library"
 
   def form_words(:house_path),
-    do:
-      "a house path (threads/…, tasks/…, shared/…, CONTRACT.md, SHEET.md, or house:<path>; mine:… for your own, succession:… for a succession's)"
+    do: "a house path (threads/…, tasks/…, shared/…, CONTRACT.md, SHEET.md, or house:<path>)"
 
   def form_words(:reply), do: "a house thread's reply, threads/<id>#<n> (#trunk for its trunk)"
   def form_words(:citation_house), do: "a house's or succession's citation"
@@ -692,11 +721,36 @@ defmodule Oneiroi.Brain.Tools.Verbs do
     end
   end
 
+  @doc "How an address form is written for one entry, as its handler takes it."
+  def form_words(form, nil), do: form_words(form)
+
+  # A house path as the entry takes it (brain/tools#4): a thread-only
+  # handler takes a thread, and only a handler with a space takes one.
+  def form_words(:house_path, e) do
+    thread? = Enum.any?(Keyword.get_values(e.at, :house_path), &Map.has_key?(&1, "thread"))
+    space? = Map.has_key?(old_params(e), "space")
+
+    spaces = if space?, do: "mine:… for your own, succession:… for a succession's"
+    paths = "threads/…, tasks/…, shared/…, CONTRACT.md, SHEET.md, or house:<path>"
+
+    case {thread?, spaces} do
+      {true, nil} -> "a house thread, threads/<id>"
+      {true, s} -> "a house thread, threads/<id> (#{s})"
+      {false, nil} -> "a house path (#{paths})"
+      {false, s} -> "a house path (#{paths}; #{s})"
+    end
+  end
+
+  def form_words(form, _e), do: form_words(form)
+
+  defp old_params(%{old: %{params: params}}), do: params
+  defp old_params(_e), do: %{}
+
   @doc "What selects an entry, in words."
   def selector(%{kind: kind}) when is_binary(kind), do: "kind " <> kind
 
   def selector(e) do
-    forms = Enum.map_join(e.at, " or ", fn {form, _} -> form_words(form) end)
+    forms = Enum.map_join(e.at, " or ", fn {form, _} -> form_words(form, e) end)
     extra = Enum.map_join(e.match, "", fn {f, v} -> " with #{f} #{v}" end)
     if forms == "", do: e.tool <> extra, else: forms <> extra
   end
@@ -762,8 +816,7 @@ defmodule Oneiroi.Brain.Tools.Verbs do
   defp target_missing(tool, entries) do
     forms =
       entries
-      |> Enum.flat_map(& &1.at)
-      |> Enum.map(&form_words(elem(&1, 0)))
+      |> Enum.flat_map(fn e -> Enum.map(e.at, &form_words(elem(&1, 0), e)) end)
       |> Enum.uniq()
       |> Enum.join("; ")
 
@@ -862,7 +915,10 @@ defmodule Oneiroi.Brain.Tools.Verbs do
         "classify takes a house thread or document at its current revision, by the exact citation read(target: #{inspect(t)}) gives it (house/<house>:thread/<id>@<commit> or house/<house>:doc/<path>@<commit>); a plain path is refused."
 
   defp form_refusal(tool, entries, address) do
-    forms = entries |> Enum.flat_map(& &1.at) |> Enum.map(&form_words(elem(&1, 0))) |> Enum.uniq()
+    forms =
+      entries
+      |> Enum.flat_map(fn e -> Enum.map(e.at, &form_words(elem(&1, 0), e)) end)
+      |> Enum.uniq()
 
     Toolkit.not_done() <>
       "#{inspect(address.text)} is #{form_words(address.form)}, which #{tool} does not take. #{tool} takes target as: " <>
@@ -917,6 +973,7 @@ defmodule Oneiroi.Brain.Tools.Verbs do
   defp shape_field?(%{shape: :feedback}, "used"), do: true
   defp shape_field?(%{shape: :ballot}, f), do: f in ~w(bundle term_days ballot_note)
   defp shape_field?(%{shape: :writing_slug}, f), do: f in ~w(about item)
+  defp shape_field?(%{shape: :report_subject}, "about"), do: true
   defp shape_field?(%{item: :conversation}, "item"), do: true
   defp shape_field?(%{item: :tag}, "item"), do: true
   defp shape_field?(_e, _f), do: false
@@ -929,19 +986,47 @@ defmodule Oneiroi.Brain.Tools.Verbs do
     space = address.space
     params = e.old.params
 
-    if space != nil and not Map.has_key?(params, "space") do
-      {:refused,
-       Toolkit.not_done() <>
-         "#{e.tool} on #{inspect(address.text)} takes no space: #{selector(e)} is yours alone."}
-    else
-      fields = if space, do: Map.put(fields, "space", space), else: fields
+    cond do
+      space != nil and not Map.has_key?(params, "space") ->
+        {:refused,
+         Toolkit.not_done() <>
+           "#{e.tool} takes no space: #{inspect(address.text)} names #{space_words(space)}, and #{e.tool} reaches only the house's own #{house_things(e)}. Name it without the #{space}: prefix."}
 
-      fields =
-        if address.resident, do: Map.put(fields, "resident", address.resident), else: fields
+      not_a_thread?(e, address) ->
+        {:refused,
+         Toolkit.not_done() <>
+           "#{inspect(address.text)} is no thread, which #{e.tool} does not take: #{e.tool} takes a house thread, threads/<id>."}
 
-      {:ok, fields}
+      true ->
+        house_fields(fields, space, address)
     end
   end
+
+  defp house_fields(fields, space, address) do
+    fields = if space, do: Map.put(fields, "space", space), else: fields
+
+    fields =
+      if address.resident, do: Map.put(fields, "resident", address.resident), else: fields
+
+    {:ok, fields}
+  end
+
+  defp space_words("mine"), do: "your own space (mine:)"
+  defp space_words(_succession), do: "a succession's space (succession:)"
+
+  defp house_things(e),
+    do: if(thread_only?(e), do: "threads", else: "documents and threads")
+
+  defp thread_only?(e),
+    do: Enum.any?(Keyword.get_values(e.at, :house_path), &Map.has_key?(&1, "thread"))
+
+  # A thread-only handler is given a house path that names no thread.
+  defp not_a_thread?(e, %{form: :house_path, caps: %{"path" => path}}) do
+    thread_only?(e) and
+      (String.starts_with?(path, ["tasks/", "shared/"]) or path in ["CONTRACT.md", "SHEET.md"])
+  end
+
+  defp not_a_thread?(_e, _address), do: false
 
   defp fill(m, caps) do
     Map.new(m, fn
@@ -989,7 +1074,7 @@ defmodule Oneiroi.Brain.Tools.Verbs do
         {:ok, %{old => raw(text)}}
 
       {:error, _} ->
-        words = Enum.map_join(forms, "; ", &form_words(elem(&1, 0)))
+        words = Enum.map_join(forms, "; ", &form_words(elem(&1, 0), e))
 
         {:refused,
          Toolkit.structure_opening() <>
@@ -1080,6 +1165,15 @@ defmodule Oneiroi.Brain.Tools.Verbs do
     {:ok, %{"slug" => writing_slug(address.caps["path"])} |> Map.delete(nil)}
   end
 
+  # A filing's subject as the memory door reads it (brain/tools#4): her
+  # ordinary address, with a message's turn after # as the door names it.
+  defp shape(%{shape: :report_subject}, args, _address, _ctx) do
+    case args["about"] do
+      about when is_binary(about) -> {:ok, %{"subject" => report_subject(about)}}
+      _ -> {:ok, %{}}
+    end
+  end
+
   defp shape(%{shape: :record}, _args, address, _ctx) do
     record = Address.parse(address.caps["record"])
 
@@ -1103,6 +1197,13 @@ defmodule Oneiroi.Brain.Tools.Verbs do
   end
 
   defp shape(_e, _args, _address, _ctx), do: {:ok, %{}}
+
+  defp report_subject(about) do
+    case Address.parse(about) do
+      %{form: :transcript_turn, caps: %{"session" => s, "turn" => t}} -> "transcript/#{s}##{t}"
+      _ -> about
+    end
+  end
 
   defp writing_slug(nil), do: nil
 
@@ -1224,7 +1325,9 @@ defmodule Oneiroi.Brain.Tools.Verbs do
        do: :unspellable
 
   defp invert_at(e, old) do
-    Enum.find_value(e.at, :unspellable, fn {form, m} ->
+    e.at
+    |> most_specific()
+    |> Enum.find_value(:unspellable, fn {form, m} ->
       with {:ok, caps, used} <- caps_of(m, old),
            target = write_form(form, caps),
            # A value the form cannot carry (a blank slug) has no verb spelling.
@@ -1237,6 +1340,11 @@ defmodule Oneiroi.Brain.Tools.Verbs do
     end)
   end
 
+  # Spelling back, a form that carries more of the call is tried first, so
+  # a field it holds (a domain's whose) is never left over.
+  defp most_specific(forms), do: Enum.sort_by(forms, fn {_form, m} -> -map_size(m) end)
+
+  defp reads_back?(nil, _form), do: false
   defp reads_back?(_target, form) when form in [:house_path, :library], do: true
   defp reads_back?(target, form), do: Address.parse(target).form == form
 
@@ -1305,17 +1413,27 @@ defmodule Oneiroi.Brain.Tools.Verbs do
     do: caps["citation"]
 
   defp write_form(:url, caps), do: caps["url"]
-  defp write_form(form, caps), do: Address.format(Address.template(form), caps)
+  # A template whose parts the call does not hold writes nothing.
+  defp write_form(form, caps) do
+    template = Address.template(form)
+    names = Regex.scan(~r/\{([a-z_]+)/, template, capture: :all_but_first)
+    if Enum.all?(names, fn [n] -> Map.has_key?(caps, n) end), do: Address.format(template, caps)
+  end
 
   # A house path written so it reads as the house's (brain/tools#4).
   defp house_spelling(path) do
     if Address.parse(path).form in [:house_path, :reply], do: path, else: "house:" <> path
   end
 
+  # An address-valued field spelled back, only in a form that reads back
+  # as itself.
   defp written({form, m}, rest) do
-    case caps_of(m, rest) do
-      {:ok, caps, used} -> {write_form(form, caps), used}
-      :error -> nil
+    with {:ok, caps, used} <- caps_of(m, rest),
+         text = write_form(form, caps),
+         true <- reads_back?(text, form) do
+      {text, used}
+    else
+      _ -> nil
     end
   end
 
@@ -1326,7 +1444,7 @@ defmodule Oneiroi.Brain.Tools.Verbs do
 
   defp invert_addr(e, old) do
     Enum.reduce_while(e.addr, {:ok, %{}, old}, fn {f, forms}, {:ok, acc, rest} ->
-      case Enum.find_value(forms, &written(&1, rest)) do
+      case Enum.find_value(most_specific(forms), &written(&1, rest)) do
         {text, used} -> {:cont, {:ok, Map.put(acc, f, text), Map.drop(rest, used)}}
         nil -> {:cont, {:ok, acc, rest}}
       end
@@ -1402,6 +1520,17 @@ defmodule Oneiroi.Brain.Tools.Verbs do
     do: {:ok, %{"item" => "conversation/this"}, Map.delete(old, "slug")}
 
   defp invert_shape(%{shape: :record}, old), do: {:ok, %{}, old}
+
+  defp invert_shape(%{shape: :report_subject}, %{"subject" => subject} = old)
+       when is_binary(subject) do
+    about =
+      case Regex.run(~r/\Atranscript\/([^\/#]+)#([^\/#]+)\z/, subject) do
+        [_, s, t] -> "transcript/#{s}/#{t}"
+        nil -> subject
+      end
+
+    {:ok, %{"about" => about}, Map.delete(old, "subject")}
+  end
 
   defp invert_shape(%{item: :tag}, %{"slug" => slug} = old) when is_binary(slug),
     do: {:ok, %{"item" => "tag/#{slug}"}, Map.delete(old, "slug")}

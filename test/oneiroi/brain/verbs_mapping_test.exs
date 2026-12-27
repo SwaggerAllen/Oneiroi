@@ -140,6 +140,14 @@ defmodule Oneiroi.Brain.VerbsMappingTest do
 
   # ---- the round trip ----
 
+  # brain/tools#6's named combinations with no verb form, by handler and
+  # the fields that make each (the list in tools.families.md).
+  @named_combinations [
+    {"memory_feedback", ["used", "no_memory"]},
+    {"queue_task_wait", ["reason", "note"]},
+    {"domain_tag", ["session"]}
+  ]
+
   # Optional address fields the generated cases never leave out, each
   # with why: the call the old definition takes without it is no call
   # the verbs spell.
@@ -218,10 +226,34 @@ defmodule Oneiroi.Brain.VerbsMappingTest do
         do: [],
         else: [{r.key, r.rule, which, call, back}]
     else
+      nil when which == :valid -> unspelled(r, call)
       nil -> []
       _refused when which == :refused -> []
       other -> [{r.key, r.rule, which, call, other |> inspect() |> String.slice(0, 300)}]
     end
+  end
+
+  # A valid call no verb spells is a defect (brain/tools#6), unless it is
+  # one of the combinations #6 names: those are listed here with the
+  # field that makes them.
+  # brain/tools#7: her citation of a record names the record its short
+  # form names; tag_apply's cited target is spelled by that form (B3).
+  defp unspelled(%{key: "tag_apply"} = r, %{"target_id" => id} = call) when is_binary(id) do
+    with [_slug, kind_ref] <- String.split(id, ":", parts: 2),
+         [_kind, ref] <- String.split(kind_ref, "/", parts: 2),
+         {_tool, _args} <- Verbs.verb_args(r.key, %{call | "target_id" => ref}) do
+      []
+    else
+      _ -> [{r.key, r.rule, :valid, call, "no verb call spells it"}]
+    end
+  end
+
+  defp unspelled(r, call) do
+    if Enum.any?(@named_combinations, fn {key, fields} ->
+         key == r.key and Enum.all?(fields, &Map.has_key?(call, &1))
+       end),
+       do: [],
+       else: [{r.key, r.rule, :valid, call, "no verb call spells it"}]
   end
 
   defp spellable?(key), do: Enum.any?(Verbs.entries(), &(&1.key == key))
@@ -661,7 +693,7 @@ defmodule Oneiroi.Brain.VerbsMappingTest do
       for {tool, es} <- by_tool,
           fields = es |> Enum.flat_map(&Map.keys(&1.verb.params)) |> Enum.uniq(),
           p <- Rules.placements(es),
-          e = Enum.find(es, &(&1.key == p.key)),
+          e = Enum.find(es, &(&1.id == p.id)),
           f <- fields,
           f not in Map.keys(e.verb.params),
           to_string(f) not in @ordinary_words,
@@ -743,5 +775,269 @@ defmodule Oneiroi.Brain.VerbsMappingTest do
     offered = Verbs.definitions(Map.new(Toolkit.action_all(), &{&1.key, :offered})) |> elem(0)
     assert said(defs(), "fire_session", "tools") =~ "the session name help gives it"
     assert Verbs.help("move_step", nil, offered) =~ "(session tool: queue move)"
+  end
+
+  # ---- the third 266.10 review (A to D) ----
+
+  @witness "witness:0b7d4e21-0000-4000-8000-000000000002"
+
+  test "a question is routed with move_step, as the noun call routes it (sunna#178)" do
+    noun = %{
+      "task" => 12,
+      "act" => "12.3/q1",
+      "move" => "route",
+      "assignee" => @witness,
+      "note" => "His call."
+    }
+
+    assert {"move_step", verb} = Verbs.verb_args("queue_move", noun)
+    assert verb["target"] == "question/12.3/q1"
+    assert {:ok, %{key: "queue_move"}, back} = with_entry(Verbs.translate("move_step", verb))
+    assert back == noun
+
+    assert Verbs.respell(~s{queue (action: "move", task: 12, act: "12.3/q1", move: "route")}) =~
+             ~s{move_step(target: "question/12.3/q1"}
+
+    assert said(defs(), "move_step", "target") =~ "question/<step>/q<n>"
+  end
+
+  # brain/tools#4: what a definition names, she can send. Every address
+  # form named on an address field (its rules included), filled with an
+  # example, is taken by the tool's own reading of it.
+  @examples %{
+    "n" => "3",
+    "id" => "x1",
+    "step" => "12.3",
+    "question" => "12.3/q1",
+    "task" => "12",
+    "act" => "3",
+    "day" => "2026-12-01",
+    "session" => "s1",
+    "turn" => "t1",
+    "key" => "k1",
+    "slug" => "lily",
+    "your slug" => "lily",
+    "you" => "lily",
+    "kind" => "bookmark",
+    "ref" => "3",
+    "path" => "threads/x1",
+    "name" => "n1",
+    "file" => "SOUL.md",
+    "record" => "bookmark/3",
+    "notice" => "filing:3",
+    "version" => "3",
+    "house" => "strut",
+    "commit" => "abc123",
+    "item" => "x1",
+    "unit" => "u1",
+    "buffer" => "b1",
+    "uuid" => "0b7d4e21-0000-4000-8000-000000000002"
+  }
+
+  test "every address form a definition names is one its tool takes" do
+    d = defs()
+
+    failures =
+      for {tool, _f} <- d,
+          es = Verbs.entries_of(tool),
+          es != [],
+          field <- address_fields(es),
+          text = said(d, tool, field),
+          form <- named_forms(text),
+          failure = taken(tool, es, field, form),
+          failure != nil,
+          uniq: true,
+          do: failure
+
+    assert failures == []
+  end
+
+  defp address_fields(es) do
+    addr = for e <- es, {f, _} <- e.addr, do: f
+    shaped = for %{shape: :report_subject} <- es, do: "about"
+    Enum.uniq(["target" | addr ++ shaped])
+  end
+
+  defp named_forms(text) do
+    patterns = [
+      ~r/(?<![\w<>])(?:[a-z]+\/)?<[a-z ]+>:(?:[a-z_-]+|<[a-z ]+>)\/<[a-z_ ]+>(?:@<[a-z]+>)?/,
+      ~r/(?<![\w:<>\/.-])(?:[a-z][a-z_-]*\/)+(?:<[a-z_ ]+>|…)(?:[\/#](?:[a-z]*<[a-z_ ]+>|[a-z]+))*/,
+      ~r/\b(?:mine|succession):…|house:<path>|CONTRACT\.md|SHEET\.md/
+    ]
+
+    patterns |> Enum.flat_map(&Regex.scan(&1, text)) |> Enum.map(&hd/1) |> Enum.uniq()
+  end
+
+  defp fill_form(form) do
+    form
+    |> String.replace("mine:…", "mine:threads/x1")
+    |> String.replace("succession:…", "succession:threads/x1")
+    |> String.replace("tasks/…", "tasks/12/notes.md")
+    |> String.replace("shared/…", "shared/notes.md")
+    |> String.replace("…", "x1")
+    |> then(&Regex.replace(~r/<([a-z_ ]+)>/, &1, fn whole, p -> Map.get(@examples, p, whole) end))
+  end
+
+  defp taken(tool, es, field, form) do
+    filled = fill_form(form)
+
+    cond do
+      filled =~ "<" ->
+        {tool, field, form, "no example"}
+
+      Enum.any?(es, &takes?(tool, &1, field, filled)) ->
+        nil
+
+      true ->
+        {tool, field, form, filled}
+    end
+  end
+
+  defp takes?(tool, e, field, filled) do
+    base =
+      Map.new(e.match)
+      |> then(&if(e.kind, do: Map.put(&1, "kind", e.kind), else: &1))
+      |> Map.merge(Map.new(e.given, &{&1, value(&1, e.verb.params[String.to_atom(&1)] || %{})}))
+
+    args =
+      if field == "target",
+        do: Map.put(base, "target", filled),
+        else: base |> Map.put(field, filled) |> Map.merge(target_example(e))
+
+    case Verbs.translate(tool, args) do
+      {:ok, _e, _old} -> true
+      {:refused, words} -> not address_refusal?(words, tool, field)
+      {:refused, words, _e} -> not address_refusal?(words, tool, field)
+    end
+  end
+
+  defp address_refusal?(words, tool, field) do
+    String.contains?(words, [
+      "which #{tool} does not take",
+      "takes no space",
+      "takes #{field} as",
+      "it is an address"
+    ])
+  end
+
+  defp target_example(%{at: []}), do: %{}
+
+  defp target_example(%{at: [{form, _} | _]}) do
+    text =
+      case Address.template(form) do
+        nil ->
+          %{library: "notes/a.md", house_path: "threads/x1"}[form] || "lily:bookmark/3"
+
+        t ->
+          Regex.replace(~r/\{([a-z_]+)(?::[a-z]+)?\*?\}/, t, fn _, p -> @examples[p] || "x1" end)
+      end
+
+    %{"target" => text}
+  end
+
+  test "a thread is named threads/<id>; a thread-only tool offers no other house path, and a space only where its handler takes one" do
+    d = defs()
+
+    for {tool, _} <- d, do: refute(whole(d, tool) =~ "a thread id or threads/<id>", tool)
+
+    for tool <- ~w(mute watch join leave pass) do
+      refute said(d, tool, "target") =~ "tasks/…", tool
+      refute said(d, tool, "target") =~ "CONTRACT.md", tool
+    end
+
+    refute said(d, "mute", "target") =~ "mine:"
+
+    assert {:refused, words, _} =
+             with_entry(
+               Verbs.translate("mute", %{"target" => "tasks/12/notes.md", "muted" => true})
+             )
+
+    assert words =~ "a house thread"
+
+    assert {:refused, words, _} =
+             with_entry(
+               Verbs.translate("mute", %{"target" => "mine:threads/x1", "muted" => true})
+             )
+
+    assert words =~ "only the house's own threads"
+  end
+
+  test "graduate_seed takes your citation of a noun in into, as the handler does" do
+    assert {:ok, %{key: "seed_graduate"}, old} =
+             with_entry(
+               Verbs.translate("graduate_seed", %{
+                 "target" => "seed/3",
+                 "into" => "lily:noun/x1",
+                 "note" => "a person"
+               })
+             )
+
+    assert old["to_kind"] == "portrait" and old["to_id"] == "lily:noun/x1"
+  end
+
+  test "a correction is about any record a revision takes" do
+    for {kind, id, about} <- [
+          {"bookmark", "4", "bookmark/4"},
+          {"journal", "2026-12-01/3", "journal/2026-12-01/3"},
+          {"document", "notes/a.md", "notes/a.md"},
+          {"turn", "t1", "turn/t1"}
+        ] do
+      noun = %{
+        "target_kind" => kind,
+        "target_id" => id,
+        "kind" => "fact",
+        "text" => "x",
+        "note" => "y"
+      }
+
+      assert {"create", verb} = Verbs.verb_args("revision_add", noun), kind
+      assert verb["about"] == about
+    end
+
+    refute said(defs(), "create", "about") =~ "identity/<file>"
+  end
+
+  test "reply_kept and open_ballot carry no rule of another entry" do
+    d = defs()
+    refute whole(d, "reply_kept") =~ "must not be blank"
+    refute whole(d, "open_ballot") =~ "A document's text"
+  end
+
+  test "report_memory's about is the ordinary address of a message, a journal row or a scene" do
+    base = %{
+      "kind" => "correction",
+      "old" => "a",
+      "new" => "b",
+      "cause" => "date",
+      "account" => "a date"
+    }
+
+    for {about, subject} <- [
+          {"transcript/s1/t1", "transcript/s1#t1"},
+          {"journal/2026-12-01/3", "journal/2026-12-01/3"},
+          {"scenes/2026-12-01/2", "scenes/2026-12-01/2"},
+          {"bookmark/12", "bookmark/12"},
+          {"design/notes.md", "design/notes.md"}
+        ] do
+      assert {:ok, %{key: "memory_report"}, old} =
+               with_entry(Verbs.translate("report_memory", Map.put(base, "about", about)))
+
+      assert old["subject"] == subject
+    end
+
+    assert {"report_memory", %{"about" => "transcript/s1/t1"}} =
+             Verbs.verb_args(
+               "memory_report",
+               %{
+                 "kind" => "correction",
+                 "old" => "a",
+                 "new" => "b",
+                 "reason" => "date",
+                 "account" => "a date",
+                 "subject" => "transcript/s1#t1"
+               }
+             )
+
+    refute whole(defs(), "report_memory") =~ "#<turn>"
   end
 end
