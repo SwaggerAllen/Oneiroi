@@ -197,7 +197,7 @@ Each of status, withdrawal, his list and her retirement answers a different ques
 The nouns are her model and stay hers to write, with his statement on a goal or project the one part that is his testimony rather than her model. A refusal that names the proposal route keeps her able to bring a fix to him without changing his words.
 
 ## #8
-A merge decides that two names are one thing, not which of his words stand, so it keeps every statement and candidate as it was and leaves choosing to him. Two nouns that both carry his statement join his testimony, so the act is his. A statement written after a merge belongs where he says, as an observation written after one belongs where she says.
+A merge decides that two names are one thing, not which of his words stand, so it keeps every statement and candidate as it was and leaves choosing to him. Two nouns that both carry his statement join his testimony, so the act is his. A statement part written after a merge has no side of its own to return to, so she, who knows the two nouns as her model, proposes where it goes, and it goes only when he signs off, since the words are his.
 
 ## #9
 His words are his to share more or less widely, inside what the agreement already routes, while her parts stay no wider than their sources. Widening his words never carries a quoted turn, a candidate or an observation with them. A statement part with an unreachable citation is hidden whole for the reason an observation is: a redacted sentence still tells the reader something was there.
