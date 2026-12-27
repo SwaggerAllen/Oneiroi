@@ -10,6 +10,21 @@ export const pageTitle = style({ margin: 0, fontFamily: font.voice, fontWeight: 
 export const section = style({ margin: '8px 0 0', font: `500 11px ${font.mono}`, letterSpacing: '0.06em', textTransform: 'uppercase', color: vars.color.textFaint });
 
 export const segmented = style({ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' });
+/** The Backlog's Filters row: one line that scrolls sideways on a narrow screen, never wrapping (screen:next-house). */
+export const filterRow = style({ display: 'flex', flexWrap: 'nowrap', gap: 6, alignItems: 'center', overflowX: 'auto', whiteSpace: 'nowrap', paddingBlock: 2 });
+/** A chosen filter value, removable where it can be. */
+export const chip = style({
+  minHeight: 30,
+  padding: '0 10px',
+  borderRadius: radius.pill,
+  border: `1px solid ${vars.color.borderStrong}`,
+  background: 'none',
+  color: vars.color.text,
+  font: `13px ${font.ui}`,
+  flexShrink: 0,
+  display: 'inline-flex',
+  alignItems: 'center',
+});
 export const segment = style({
   minHeight: 34,
   padding: '0 12px',
