@@ -530,3 +530,15 @@ A session writes in her name across the house queue and her library, so whether 
 
 ## #76
 Dyad and conversation were never decided: nothing inside the dyad is. Listing them as audience kinds let a policy name them to no effect. A stored policy that names one keeps meaning what it always meant, which is nothing.
+
+## #78
+His goals are his testimony and are now kept as his statement parts, so the file becomes a view of them: the prefix keeps his considered words every turn, what she observes comes back by retrieval, and an edit to the file is refused rather than guessed into statement parts, which could rewrite his words in a way neither chose. A rendering per audience keeps a hidden part hidden on every surface. Readers by heading keep working.
+
+## #79
+The proposal flow put her between him and his own goals, which the goal and project nouns now hold as his words. The other identity files are hers and keep the flow.
+
+## #80
+Taking the goals out of her prefix stays her choice; after the cutover the thing in the prefix is the rendering, and the documents behind it stay hers to recall.
+
+## #81
+The export and the backup carry what the prefix reads, which for GOALS.md after the cutover is the rendering.

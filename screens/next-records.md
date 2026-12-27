@@ -255,6 +255,21 @@ reader sees. The witness's view shows only the parts his reads reach,
 with nothing marking what is absent, and offers no control that writes a
 noun. The witness decides proposed kinds in the list.
 
+**Proposed by task #64's decision transfer, not built
+(kumbukumbu/memory#4 to kumbukumbu/memory#11, agathos-daimon#78).** Goal
+is a kind beside project. A goal or project document shows three kinds
+of words, each labelled as what it is: the witness's statement (what it
+is, why it matters, its done-looks-like line and its status, each part
+his, dated, with its history), her observations, and quoted candidates
+(his words quoted from a cited turn, not confirmed by him). On a goal or
+project the witness's view offers the controls for his own statement
+and nothing else: write, change or withdraw a part, set its status and
+its domain, answer her proposed wording, confirm, rewrite or dismiss a
+candidate, keep his GOALS.md list and its order, and merge or split two
+nouns that both carry his statement. The migration's summary lists the
+lines she wrote, each offered to him to adopt. Where these controls sit
+is the build's.
+
 ## Tool-use counts
 
 Open **Tool-use counts** in the Records tree (brain#214, agathos-daimon#73). While

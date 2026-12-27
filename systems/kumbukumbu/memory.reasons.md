@@ -183,3 +183,27 @@ Text until PR #462.
 
 ## #3
 A noun's parts carry their domains so a write or another reader gets only what reaches it, part by part. Her own reading is whole in an ordinary turn, because the block is around writes (kumbukumbu/domains#16); only a composition she makes for a named audience on purpose leaves parts out, since that is her choice of what goes into her context.
+
+## #4
+The witness's goals and projects are things that matter in her life as much as a person or a place does, and what is said about them needs somewhere to accrue, be found and be cited. Goals had been held out of the kinds as a task of their own, so the kind arrives directly rather than through her proposal and his decision. Leaving the layout to the build costs nothing so long as the export and the citations show what a reader needs.
+
+## #5
+His goals are his testimony, so his words are his to write and change at once, with no gate of hers between him and what he wants; she keeps her prefix choice, her observations and every disagreement on the record. A verbatim quote with its turn is his words without being his statement, so a small goal can be captured where it was said without her writing his goal for him. A deadline in a quote is not a schedule, since events are their own task. The placeholder bound keeps her dated lines cheap, and his words and a quote are not hers to ration.
+
+## #6
+Each of status, withdrawal, his list and her retirement answers a different question for a different person, so joining any two would let one actor's act be read as the other's.
+
+## #7
+The nouns are her model and stay hers to write, with his statement on a goal or project the one part that is his testimony rather than her model. A refusal that names the proposal route keeps her able to bring a fix to him without changing his words.
+
+## #8
+A merge decides that two names are one thing, not which of his words stand, so it keeps every statement and candidate as it was and leaves choosing to him. Two nouns that both carry his statement join his testimony, so the act is his. A statement written after a merge belongs where he says, as an observation written after one belongs where she says.
+
+## #9
+His words are his to share more or less widely, inside what the agreement already routes, while her parts stay no wider than their sources. Widening his words never carries a quoted turn, a candidate or an observation with them. A statement part with an unreachable citation is hidden whole for the reason an observation is: a redacted sentence still tells the reader something was there.
+
+## #10
+The memory-surface check is what lets her trust what retrieval did, and with three kinds of words in one document she needs to know which kind matched. A report or correction about a goal is about her memory or the system's handling, never a licence to change his testimony.
+
+## #11
+Migration has to carry his words verbatim, attribute lines she wrote as hers, and never guess which noun a section is, or the move would rewrite his voice or merge things neither of them chose. An all-or-nothing cutover keeps today's file working until the new form is whole. A new resident's files are drafted and written before first contact as they always were, so the migration runs where the proposal flow would otherwise begin.
