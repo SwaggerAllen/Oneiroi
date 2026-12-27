@@ -366,7 +366,7 @@ Its tables besides those: `apsu_span` and `apsu_span_policy` (#26), `apsu_health
 - **#97 The bounded reads of one checkout end together: each by its own bound, and every one by `APSU_NEAREST_CHECKOUT_MS` after its checkout began.** Extends apsu#83 and kumbukumbu#247, whose rules stand as they are.
   - *The checkout's bound.* A bounded read (a nearest read on a turn's path, a turn's read of her bookmarks or of her admitted records, recall's transcript read) runs in the transaction its caller holds. Its statements are cut at its own bound or at `APSU_NEAREST_CHECKOUT_MS` (`:bound`, 8,000) after that transaction began, whichever comes first, and a read inside another bounded read never outlasts the outer one. A read that starts past the checkout's bound runs under a millisecond's timeout and answers what it answers past its own (nothing, a warning naming it), and the turn goes on. Outside a transaction a read keeps its own bound alone.
   - *A short answer's exact read.* The exact read after a read through the index came back short runs under what is left of the same bound, never a whole one again.
-  - *Build status.* Built in the hotfix after PR #478. Five bounded reads in one checkout, each past its own bound, end with the checkout's; a turn whose every bookmark and admission read runs past its bound holds no checkout past a second.
+  - *Build status.* Built in PR #482. Five bounded reads in one checkout, each past its own bound, end with the checkout's; a turn whose every bookmark and admission read runs past its bound holds no checkout past a second.
 
 ## #10 Initial vs target
 

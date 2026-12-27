@@ -211,7 +211,7 @@ Its tables, whose schemas and queries kumbukumbu/retrieval-store holds: `kumbuku
   - *Build status.* Built in PR #478. At 6,000 bookmarks, each anchored to a turn of its own across her sessions and domains, every statement of a turn runs under a second.
 - **#10 Recall's admitted read of each kind of her records is bounded as her bookmarks' reads are, and past its timeout the turn recalls none of that kind.** Extends #8 and #9, whose rules stand as they are.
   - *Bounded.* Each admitted read of a turn's recall (journal rows, scenes, positions, letters, transcript turns, documents and their chunks) runs under `APSU_NEAREST_TIMEOUT_MS` a statement and within its checkout's bound (apsu#97), in a savepoint of its own. Past it that read admits none of its rows, logged as `kumbukumbu_recall_admission_timed_out` naming the kind, and the turn goes on with every other kind; a cancelled read never fails the turn and never admits a row unchecked.
-  - *Build status.* Built in the hotfix after PR #478. At 6,000 bookmarks every checkout of a turn ends under a second.
+  - *Build status.* Built in PR #482. At 6,000 bookmarks every checkout of a turn ends under a second.
 - **kumbukumbu#243 The pins are read from her pinned bookmarks alone, and a batch of letters reads her dyad once.** Extends kumbukumbu#46 and kumbukumbu#133, whose rules stand as they are.
   - *Pins.* With no turn's bookmarks to hand, as when her context's prefix is built, the pins read only her pinned bookmarks, each with its tags and its anchor's domain as every bookmark is read; the pins in a domain are the ones the whole read gave.
   - *Letters.* A read of many letters' labels reads her dyad's persons once for all of them; each letter's labels are what it alone gives.
