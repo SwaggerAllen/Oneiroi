@@ -15,6 +15,8 @@ defmodule Oneiroi.Ethos.Lane do
   provider under the `embeddings` purpose. A refresh runs before each
   read, so the lane is as fresh as the rows and a turn that changed
   nothing calls no model for it; the query itself is one embedding.
+  What changed is found in the statements (ethos#33): a turn that
+  changed nothing reads no row for its refresh.
   """
 
   alias Oneiroi.Actor
@@ -31,15 +33,7 @@ defmodule Oneiroi.Ethos.Lane do
           {:ok, %{embedded: non_neg_integer(), removed: non_neg_integer()}} | {:error, term()}
   def refresh(resident_id, %Actor{} = actor) do
     model = Config.fetch!(:ethos, :embedding_model)
-    {wanted, existing} = Scope.resident(resident_id, fn -> {wanted(), Store.vector_keys()} end)
-    current = MapSet.new(existing, &{&1.kind, &1.number, &1.hash, &1.model})
-    stale = Enum.reject(wanted, &MapSet.member?(current, {&1.kind, &1.number, &1.hash, model}))
-    keep = MapSet.new(wanted, &{&1.kind, &1.number})
-
-    gone =
-      existing
-      |> Enum.reject(&MapSet.member?(keep, {&1.kind, &1.number}))
-      |> Enum.map(&{&1.kind, &1.number})
+    {stale, gone} = Scope.resident(resident_id, fn -> Store.lane_changes(model) end)
 
     with {:ok, vectors} <-
            embed(resident_id, model, Enum.map(stale, & &1.text), actor, :embeddings) do
@@ -158,31 +152,6 @@ defmodule Oneiroi.Ethos.Lane do
       fn -> Store.nearest_vectors(vector, kind, limit) end
       |> Nearest.bounded([], what)
       |> Enum.filter(&(&1.distance <= bound))
-
-  # What the lane should hold now: every habit and every open seed, each
-  # with the text embedded and its hash. Under the caller's scope.
-  defp wanted do
-    habits =
-      Enum.map(Store.habits(), fn h ->
-        row("habit", h.number, Enum.join([h.name | trigger_words(h.trigger)], " "))
-      end)
-
-    seeds = for s <- Store.seeds(), s.state == "open", do: row("seed", s.number, s.text)
-    habits ++ seeds
-  end
-
-  defp row(kind, number, text),
-    do: %{
-      kind: kind,
-      number: number,
-      text: text,
-      hash: :sha256 |> :crypto.hash(text) |> Base.encode16(case: :lower)
-    }
-
-  defp trigger_words(trigger) when is_map(trigger),
-    do: Enum.flat_map(~w(words tags times), &Map.get(trigger, &1, []))
-
-  defp trigger_words(_other), do: []
 
   defp embed(_resident_id, _model, [], _actor, _purpose), do: {:ok, []}
 

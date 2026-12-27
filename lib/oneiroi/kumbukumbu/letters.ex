@@ -34,12 +34,18 @@ defmodule Oneiroi.Kumbukumbu.Letters do
     do: LetterEnvelopes.fold(arg1, arg2, arg3)
   )
 
-  @doc "Her letters' envelopes for `keys` as the derived cache holds them (kumbukumbu#241), else `fallback`'s."
+  @doc "Her letters' envelopes for `keys` as the derived cache holds them (kumbukumbu/letters#2), else `fallback`'s."
   defexport(letter_envelopes_fetch(resident_id, keys, fallback),
     do: Derived.fetch(LetterEnvelopes, resident_id, keys, fallback)
   )
 
   defexport(letter_envelopes_key, span: false, do: LetterEnvelopes.key())
+
+  @doc "The envelopes of the answers waiting at a work run's key, read in one statement (kumbukumbu/letters#2)."
+  defexport(letter_envelopes_waiting(resident_id, key, kinds, repo),
+    do: LetterEnvelopes.waiting(resident_id, key, kinds, repo)
+  )
+
   defexport(letter_envelopes_read_sessions(arg1), do: LetterEnvelopes.read_sessions(arg1))
   defexport(letter_envelopes_routed(arg1), span: false, do: LetterEnvelopes.routed(arg1))
   defexport(lift(arg1, arg2, arg3), do: Reacts.lift(arg1, arg2, arg3))

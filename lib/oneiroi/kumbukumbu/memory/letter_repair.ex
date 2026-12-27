@@ -83,7 +83,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.LetterRepair do
     case Repo.transaction(fn -> settle(id, mode) end, timeout: @timeout) do
       {:ok, report} ->
         # Her rows were written outside the projection's fold, so her
-        # letters' envelopes read from them again (kumbukumbu#241).
+        # letters' envelopes read from them again (kumbukumbu/letters#2).
         Oneiroi.Derived.dirty(LetterEnvelopes, id)
         {:ok, timed(report, started)}
 
