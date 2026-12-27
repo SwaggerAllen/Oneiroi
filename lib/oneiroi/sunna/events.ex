@@ -189,6 +189,13 @@ defmodule Oneiroi.Sunna.Events do
     use Oneiroi.Event, version: 1, fields: [:id, :wake_id]
   end
 
+  # The wake's turn failed after its read mark, or never ran past it
+  # (sunna/wake#3): `kind` the error's kind, `reason` its meaning,
+  # never what the turn said.
+  defmodule WakeFailed do
+    use Oneiroi.Event, version: 1, fields: [:id, :wake_id, :kind, :reason]
+  end
+
   defmodule LettersWoke do
     # A letter's wake (sunna#24): the Oneiroi chat woken for these
     # letters, each once, before the wake runs. Version 2 adds `batch`

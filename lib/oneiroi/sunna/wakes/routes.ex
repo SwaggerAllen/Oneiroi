@@ -46,7 +46,7 @@ defmodule Oneiroi.Sunna.Wakes.Routes do
          # What was delivered, held work letters that joined included and
          # any the fallback left held excluded (sunna#168): the note, the
          # reply target and the seal are read over it alone.
-         _ <- Wake.log_run(resident_id, "letter", letter_causes(numbers)),
+         logged <- Wake.log_run(resident_id, "letter", letter_causes(numbers)),
          # Decided once, here (sunna#185): a replay of the same sends,
          # ends and ticks gives the same target.
          answerable = answerable(resident_id, letters, numbers),
@@ -54,17 +54,22 @@ defmodule Oneiroi.Sunna.Wakes.Routes do
          since = Clock.now(),
          # An answer that outlasts the wait answers the letter when its
          # turn ends (brain#166), by the same rule.
+         # A turn that failed is recorded failed on the log (sunna/wake#3).
          {:ok, answer} <-
-           Wake.wake(
+           Wake.log_fail(
              resident_id,
-             key,
-             letters_note(letters, numbers, answerable, target),
-             :chat,
-             surface_kind: :letters,
-             wake_refs: if(target, do: %{letter: target.letter.number}, else: %{}),
-             sealed: sealed_parties(letters, numbers),
-             recall: letters_recall(letters, numbers),
-             late: &answer_letters(resident_id, key, target, &1, since)
+             logged_id(logged),
+             Wake.wake(
+               resident_id,
+               key,
+               letters_note(letters, numbers, answerable, target),
+               :chat,
+               surface_kind: :letters,
+               wake_refs: if(target, do: %{letter: target.letter.number}, else: %{}),
+               sealed: sealed_parties(letters, numbers),
+               recall: letters_recall(letters, numbers),
+               late: &answer_letters(resident_id, key, target, &1, since)
+             )
            ) do
       _ = answer_letters(resident_id, key, target, {:ok, answer}, since)
       :ok
@@ -594,7 +599,9 @@ defmodule Oneiroi.Sunna.Wakes.Routes do
          :ok <- before_read(before_read),
          # Its note goes into her turn now: the wake's read mark (sunna#71).
          _ <- Wake.log_read(resident_id, wake_id),
-         {:ok, answer} <- wake_main_answer(resident_id, note, actor, opts) do
+         # Failed past the read mark: recorded failed (sunna/wake#3).
+         {:ok, answer} <-
+           Wake.log_fail(resident_id, wake_id, wake_main_answer(resident_id, note, actor, opts)) do
       {:ok, answer}
     else
       {:error, _} = failed ->
@@ -639,12 +646,16 @@ defmodule Oneiroi.Sunna.Wakes.Routes do
          _ <- Wake.log_read(resident_id, wake_id),
          {:ok, row} <- Wake.wake_resident(resident_id),
          {:ok, key} <- Kumbukumbu.main_session(resident_id, row.account_id, actor) do
-      Wake.wake(
+      Wake.log_fail(
         resident_id,
-        key,
-        note,
-        :succession,
-        [audience: audience, surface_kind: :succession] ++ opts
+        wake_id,
+        Wake.wake(
+          resident_id,
+          key,
+          note,
+          :succession,
+          [audience: audience, surface_kind: :succession] ++ opts
+        )
       )
     else
       {:error, _} = failed ->
@@ -670,12 +681,17 @@ defmodule Oneiroi.Sunna.Wakes.Routes do
            Wake.wake_resident(resident_id),
          :ok <- before_read(Keyword.get(opts, :before_read)),
          _ <- Wake.log_read(resident_id, wake_id),
+         # Failed past the read mark: recorded failed (sunna/wake#3).
          :ok <-
-           Wake.wake_main(
+           Wake.log_fail(
              resident_id,
-             note,
-             actor,
-             [surface_kind: :checkin] ++ Keyword.take(opts, [:wake_refs, :recall])
+             wake_id,
+             Wake.wake_main(
+               resident_id,
+               note,
+               actor,
+               [surface_kind: :checkin] ++ Keyword.take(opts, [:wake_refs, :recall])
+             )
            ) do
       {:ok, :woken}
     else
@@ -689,6 +705,9 @@ defmodule Oneiroi.Sunna.Wakes.Routes do
          )}
     end
   end
+
+  defp logged_id({:ok, wake_id}), do: wake_id
+  defp logged_id(_unlogged), do: nil
 
   defp household_quiet(resident_id) do
     case Schedules.settings(resident_id) do

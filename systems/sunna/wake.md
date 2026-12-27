@@ -16,7 +16,9 @@ The wake port's behaviour and its call, the wake log, the closing-text rule and 
 
 ## Decisions
 
-None of its own: the system-wide rules it carries are the top file's.
+- **#3 A wake whose turn failed is recorded failed on the wake log, and never reads as delivered.** (Adds to sunna#71.) A manifested wake whose turn then answered with an error other than outlasting the wait (brain#97) is recorded failed, once: when, and the error's kind and meaning, never what the turn said. Its read mark stays as it was, since read says only that its note went into her turn (gaia#78), so a wake can be read and failed; every read of the log (the house's activity, `wake_log_read`) says a failed wake failed and was not delivered. It holds for every wake the house's, the household's, a succession's and the letters' routes run. A failure whose turn crashed or never ran (its process stopped, the provider failed it, its session was busy or could not start, or the port or the log failed under it) is one a caller may try again; a decline, a wait outlasted and a spent budget are not, since another try would only repeat them. Whether a channel tries again is that channel's rule (sunna/questions#3).
+
+Its other rules are the top file's.
 
 ## #2 Depends on
 

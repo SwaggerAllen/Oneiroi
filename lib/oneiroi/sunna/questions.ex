@@ -51,7 +51,13 @@ defmodule Oneiroi.Sunna.Questions do
        default: "24",
        tag: :bound,
        usage:
-         "how long a listen waits when it names no deadline (sunna#216): a step of hers listening for named arrivals blocks at its deadline, saying what never came. A day by default; a listen may name an hour to a week, and this setting is held to the same bounds"}
+         "how long a listen waits when it names no deadline (sunna#216): a step of hers listening for named arrivals blocks at its deadline, saying what never came. A day by default; a listen may name an hour to a week, and this setting is held to the same bounds"},
+      {:question_wake_retries, "SUNNA_QUESTION_WAKE_RETRIES",
+       cast: :integer,
+       default: "3",
+       tag: :bound,
+       usage:
+         "how many times a question's wake, or its answer's delivery, is tried again after its turn crashed or never ran (sunna/questions#3), a minute, two and four apart: three, as a work run's (sunna#172); one failure more is the last, and a question's wake then tells the asking step's holder it never reached its answerer"}
     ]
   end
 
@@ -85,7 +91,7 @@ defmodule Oneiroi.Sunna.Questions do
   defexport(run_listen_worker(args), do: ListenWorker.run(args))
 
   @doc "Runs a job queued under `Oneiroi.Sunna.QuestionWorker`, the old name of `QuestionWorker` (one release)."
-  defexport(run_question_worker(args), do: QuestionWorker.run(args))
+  defexport(run_question_worker(args, job), do: QuestionWorker.run(args, job))
 
   @doc "Runs a job queued under `Oneiroi.Sunna.LateAnswerWorker`, the old name of `LateAnswerWorker` (one release)."
   defexport(run_late_answer_worker(args), do: LateAnswerWorker.run(args))

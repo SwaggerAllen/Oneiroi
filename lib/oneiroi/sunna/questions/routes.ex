@@ -27,6 +27,7 @@ defmodule Oneiroi.Sunna.Questions.Routes do
   require Logger
 
   alias Oneiroi.Actor
+  alias Oneiroi.Config
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
@@ -87,6 +88,56 @@ defmodule Oneiroi.Sunna.Questions.Routes do
       end
     end
   end
+
+  @doc """
+  Tells the asking step's holder a question's wake never reached its
+  answerer (sunna/questions#3): its last attempt's turn crashed or never
+  ran too. Named by the question, its answerer and the failure, by the
+  channel an answer takes. Only a question's wake (`asked`, `routed`)
+  tells anyone; a question closed meanwhile tells nobody.
+  """
+  @spec undelivered(String.t(), pos_integer(), String.t(), String.t(), term()) ::
+          {:ok, atom()} | {:error, term()}
+  def undelivered(household_id, task, question, direction, reason)
+      when direction in ["asked", "routed"] do
+    with {:ok, page, q} <- question(household_id, task, question),
+         "open" <- q.status,
+         %{} = asking <- act(page, q.asks) do
+      names = names(household_id)
+
+      text =
+        Nisaba.render_prompt!("queue_question_undelivered", %{
+          question: q.citation,
+          task: task,
+          title: page.task.title,
+          asks: q.asks,
+          answerer: name_of(q.answerer, names),
+          decision: q.decision,
+          lean: q.lean || "not recorded",
+          tries: Config.fetch!(:sunna, :question_wake_retries) + 1,
+          failure: failure_words(reason)
+        })
+
+      deliver(household_id, asking.assignee, text, %{
+        kind: "question_undelivered",
+        task: task,
+        act: q.citation,
+        asks: q.asks,
+        recall: recall([page.task.title, q.decision])
+      })
+    else
+      {:error, _} = failed -> failed
+      _closed_or_nobody -> {:ok, :nobody}
+    end
+  end
+
+  def undelivered(_household_id, _task, _question, _direction, _reason), do: {:ok, :nobody}
+
+  defp failure_words(%{kind: kind, meaning: meaning}) when is_binary(meaning),
+    do: "#{meaning} (#{kind})"
+
+  defp failure_words(%{kind: kind}), do: to_string(kind)
+  defp failure_words(other), do: inspect(other, limit: 5, printable_limit: 200)
 
   @doc "Carries a question's answer to its asking step's holder (sunna#157, #197): `{:ok, how}` or the reason it could not."
   @spec answered(String.t(), pos_integer(), String.t()) :: {:ok, atom()} | {:error, term()}
