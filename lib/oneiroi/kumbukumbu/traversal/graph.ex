@@ -45,11 +45,51 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
 
   @doc "The resident's graph, under her slug."
   @spec for_resident(String.t(), String.t()) :: Oneiroi.Kumbukumbu.Traversal.Engine.graph()
-  def for_resident(resident_id, slug) do
-    %{
+  def for_resident(resident_id, slug), do: for_resident(resident_id, slug, [])
+
+  @doc """
+  The resident's graph under an admission (kumbukumbu/retrieval#14):
+  `admit:` takes citations and answers the MapSet of those the caller's
+  room lets in. A record it keeps out is absent from `nodes` and from what
+  a start selector resolves, so no hop reaches, counts or routes through
+  it, never filtered from a result afterwards.
+  """
+  @spec for_resident(String.t(), String.t(), keyword()) ::
+          Oneiroi.Kumbukumbu.Traversal.Engine.graph()
+  def for_resident(resident_id, slug, opts) do
+    graph = %{
       nodes: &nodes(resident_id, slug, &1),
       conns: &conns(resident_id, slug, &1, &2),
       resolve: &resolve(resident_id, slug, &1, &2)
+    }
+
+    case Keyword.get(opts, :admit) do
+      nil -> graph
+      admit -> admitted(graph, admit)
+    end
+  end
+
+  defp admitted(graph, admit) do
+    %{
+      graph
+      | nodes: fn citations ->
+          nodes = graph.nodes.(citations)
+          allowed = if nodes == %{}, do: MapSet.new(), else: admit.(Map.keys(nodes))
+          Map.filter(nodes, fn {c, _node} -> MapSet.member?(allowed, c) end)
+        end,
+        resolve: fn els, limit ->
+          case graph.resolve.(els, nil) do
+            [] ->
+              []
+
+            found ->
+              allowed = admit.(found)
+
+              found
+              |> Enum.filter(&MapSet.member?(allowed, &1))
+              |> then(&if(limit, do: Enum.take(&1, limit), else: &1))
+          end
+        end
     }
   end
 

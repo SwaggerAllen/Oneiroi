@@ -955,19 +955,6 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
     )
   end
 
-  defp destinations(_resident_id, _set, []), do: []
-
-  defp destinations(resident_id, set, seeds) do
-    Scope.resident(resident_id, fn ->
-      RetrievalStore.recall_bounded(
-        fn -> RetrievalStore.recall_neighbours_in(set, seeds) end,
-        [],
-        "the seeds' neighbours read"
-      )
-    end)
-    |> then(&Enum.sort(Enum.uniq(seeds ++ &1)))
-  end
-
   defp faces_in(_set, []), do: []
 
   defp faces_in(set, named),
@@ -1008,27 +995,43 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
       Scope.resident(resident_id, fn ->
         in_room = room_count(ranked_set)
 
+        # A paragraph with no vector (kumbukumbu/retrieval#13) reads no
+        # nearest bookmark and no door: only what its words cite anchors.
         near =
-          Nearest.bounded(
-            fn ->
-              RetrievalStore.bookmark_vectors_in(vector, ranked_set, model, considered, in_room)
-            end,
-            [],
-            "the ranked index's bookmark read"
-          )
-          |> Enum.take(considered)
+          if vector,
+            do:
+              Nearest.bounded(
+                fn ->
+                  RetrievalStore.bookmark_vectors_in(
+                    vector,
+                    ranked_set,
+                    model,
+                    considered,
+                    in_room
+                  )
+                end,
+                [],
+                "the ranked index's bookmark read"
+              )
+              |> Enum.take(considered),
+            else: []
 
         # Another domain's bookmark that would have ranked in is a door
         # (P23-R1 §2): named, never shown.
         approached =
-          Nearest.bounded(
-            fn -> RetrievalStore.bookmark_vectors_in(vector, doors_set, model, lines, nil) end,
-            [],
-            "the ranked index's door read"
-          )
-          |> Enum.take(lines)
-          |> Enum.filter(& &1.held)
-          |> Enum.map(& &1.number)
+          if vector,
+            do:
+              Nearest.bounded(
+                fn ->
+                  RetrievalStore.bookmark_vectors_in(vector, doors_set, model, lines, nil)
+                end,
+                [],
+                "the ranked index's door read"
+              )
+              |> Enum.take(lines)
+              |> Enum.filter(& &1.held)
+              |> Enum.map(& &1.number),
+            else: []
 
         named = faces |> Enum.map(& &1.number) |> Enum.uniq()
         {in_room, near, approached, faces_in(ranked_set, named)}
@@ -1037,10 +1040,9 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
     nearest_numbers = Enum.map(near, & &1.number)
     seeds = Enum.take(nearest_numbers, Config.fetch!(:kumbukumbu, :index_seeds))
 
-    # The edge pull reaches only what is one hop from a seed, so the seeds
-    # and the admitted bookmarks among their neighbours are every
-    # destination it could gather (kumbukumbu#154).
-    destinations = destinations(resident_id, ranked_set, seeds)
+    # Learned connections no longer move an anchor's place
+    # (kumbukumbu/retrieval#12): no edge pull is read here; the splat
+    # follows them from the anchors (kumbukumbu/retrieval#11).
 
     # The doors' rows with their domains, which name them; the rest for
     # their lines alone.
@@ -1051,12 +1053,9 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
 
     by_number = Map.take(books, nearest_numbers ++ admitted_faces)
     candidates = near |> face_candidates(faces, by_number) |> Enum.take(considered)
-    run = Traversal.default_context(resident_id, seeds, destinations)
-    path_rows = Enum.map(destinations, &%{bookmark: %{number: &1}})
-    pull = if run, do: Retrieval.ranking_pull(run.gathered, seeds, run.slug), else: %{}
 
     ranking =
-      Retrieval.ranking_rank(candidates, pull,
+      Retrieval.ranking_rank(candidates, %{},
         lambda: Config.fetch!(:kumbukumbu, :edge_lambda_percent) / 100,
         lines: lines,
         explore: explore,
@@ -1074,9 +1073,9 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
     |> ranked_index_built(in_room, AgathosDaimon.local_zone(resident_id))
     |> with_doors(doors(resident_id, current, Enum.map(approached, &books[&1])))
     |> Map.put(:similarities, Map.new(candidates, &{&1.bookmark.number, 1 - &1.distance}))
-    |> Map.put(:traversal, run && Map.take(run, [:expression, :record]))
+    |> Map.put(:traversal, nil)
     |> Map.put(:rank_scores, Map.new(scored, &{&1.bookmark.number, &1.score}))
-    |> Map.put(:paths, return_paths(run, seeds, path_rows))
+    |> Map.put(:paths, %{})
     |> Map.put(:reports, reports)
   end
 
@@ -1135,97 +1134,94 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   end
 
   @doc """
-  Walks authored citations from the ranked and drawn bookmarks shown in
-  this turn: the shown bookmarks read, and the ones they cite, never
-  every bookmark (kumbukumbu/retrieval#7). `carried` may be a function
-  giving them, called only when a shown bookmark cites one.
+  Default context's splat (kumbukumbu/retrieval#11): the spread out of
+  `anchors` (`Oneiroi.Kumbukumbu.Traversal.Splat.spread/2`'s anchors, in
+  placement order) over her graph as the room of `session_key` admits it
+  before anything expands and at every hop (kumbukumbu/retrieval#14): a
+  bookmark another domain holds, one sealed or of a private session she
+  has not shared, and a turn the room keeps out are absent, never
+  filtered afterwards. Options: `draws` and `carried` (citations),
+  `audience` (a composition made for a named audience on purpose,
+  kumbukumbu/domains#16, whose decision admits only what it allows),
+  `branches` and `whose` (her own expression), `limits`, and `graph`
+  (a test's). The reached bookmarks are read for their lines alone, and
+  the anchors' own words for their citations' word order, never every
+  bookmark (kumbukumbu/retrieval#7).
   """
-  def citation_arrivals(resident_id, session_key, numbers, carried, audience \\ nil)
-
-  def citation_arrivals(_resident_id, _session_key, [], _carried, _audience), do: nil
-
-  def citation_arrivals(resident_id, session_key, numbers, carried, audience) do
-    # The shown alone, for their citations: their tags and domains are
-    # read only once one cites something.
-    by_number =
-      Scope.resident(resident_id, fn -> MemoryStore.bookmarks_among(Enum.uniq(numbers)) end)
-      |> Map.new(&{&1.number, &1})
-
-    sources = for n <- numbers, source = by_number[n], do: source
-
-    targets =
-      for source <- sources,
-          cite <- Map.get(source, :authored_citations) || [],
-          is_integer(cite["target"]),
-          uniq: true,
-          do: cite["target"]
-
-    # With no citation in any shown bookmark there is nothing to walk.
-    if Enum.all?(sources, &(Map.get(&1, :authored_citations) in [nil, []])),
-      do: nil,
-      else: arrivals(resident_id, session_key, {numbers, targets}, carried, audience)
-  end
-
-  defp arrivals(resident_id, session_key, {numbers, targets}, carried, audience) do
-    carried = if is_function(carried, 0), do: carried.(), else: carried
-    books = resident_id |> numbered(Enum.uniq(numbers ++ targets)) |> Map.new(&{&1.number, &1})
-    sources = for n <- numbers, source = books[n], do: source
-
-    current = Domains.rooms_current(resident_id, session_key)
+  @spec splat(String.t(), String.t() | nil, [map()], keyword()) :: map()
+  def splat(resident_id, session_key, anchors, opts \\ []) do
+    slug = Traversal.slug(resident_id)
     zone = AgathosDaimon.local_zone(resident_id)
-    endpoints = Enum.uniq(numbers ++ targets)
-    allowed = citation_audience(resident_id, audience, books, endpoints)
+    admit = splat_admit(resident_id, session_key, slug, Keyword.get(opts, :audience))
+    sources = Enum.map(anchors, & &1.citation) ++ Keyword.get(opts, :draws, [])
 
-    readable =
-      Scope.resident(resident_id, fn ->
-        MemoryStore.readable_citation_bookmarks(endpoints, session_key)
+    graph =
+      Keyword.get_lazy(opts, :graph, fn ->
+        Traversal.graph_for_resident(resident_id, slug, admit: admit)
       end)
-      |> MapSet.intersection(allowed)
 
-    sources = Enum.filter(sources, &MapSet.member?(readable, &1.number))
-    resolve = &citation_line(books[&1], readable, current, zone)
-
-    result =
-      Traversal.citation_arrivals_walk(
-        sources,
-        MapSet.new(numbers),
-        MapSet.new(carried),
-        resolve,
-        %{
-          lines: Config.fetch!(:kumbukumbu, :citation_lines),
-          tokens: Config.fetch!(:kumbukumbu, :citation_tokens),
-          per_source: Config.fetch!(:kumbukumbu, :citation_per_source)
-        }
-      )
-
-    unless result == %{arrivals: [], routes: [], cuts: [], diagnostics: []} do
-      run = Traversal.citation_arrivals_record(result, Traversal.slug(resident_id))
-
-      %{
-        text: Traversal.citation_arrivals_text(result),
-        refs: Enum.map(result.arrivals, & &1.target),
-        label: Traversal.citation_arrivals_label(),
-        reason: Traversal.citation_arrivals_reason(),
-        run: run,
-        citation_paths: Traversal.citation_arrivals_return_paths(run.record)
-      }
-    end
+    Traversal.splat_spread(
+      anchors,
+      [
+        slug: slug,
+        graph: graph,
+        lines: &splat_lines(resident_id, slug, zone, &1),
+        word_order: splat_word_order(resident_id, slug, sources)
+      ] ++ Keyword.take(opts, [:draws, :carried, :branches, :whose, :limits])
+    )
   end
 
-  defp citation_line(nil, _readable, _current, _zone), do: {:diagnostic, "no such bookmark"}
+  # The room's admission as a set function over citations: her bookmarks
+  # readable here (no sealed anchor, no unshared private session) and in
+  # this conversation's domain; her turns by the recall's own policy
+  # (sealed and private absent); with an audience, only what its one
+  # decision allows.
+  defp splat_admit(resident_id, session_key, slug, audience) do
+    fn citations ->
+      current = Domains.rooms_current(resident_id, session_key)
+      prefix = slug <> ":"
+      numbers = for c <- citations, {:bookmark, n} <- [Traversal.graph_parse(slug, c)], do: n
+      books = resident_id |> numbered(numbers) |> Map.new(&{&1.number, &1})
 
-  defp citation_line(book, readable, current, zone) do
-    if MapSet.member?(readable, book.number) and
-         Domains.rooms_in_domain?(book.domain_key, current) do
-      {:ok, book |> Retrieval.index_line(zone) |> String.replace(~r/[\r\n]+/, " ")}
-    else
-      :skip
+      readable =
+        Scope.resident(resident_id, fn ->
+          MemoryStore.readable_citation_bookmarks(numbers, session_key)
+        end)
+        |> MapSet.intersection(splat_audience(resident_id, audience, books, numbers))
+
+      bookmarks =
+        for n <- readable,
+            b = books[n],
+            b != nil and Domains.rooms_in_domain?(b.domain_key, current),
+            do: Traversal.graph_bookmark(slug, n)
+
+      others =
+        for c <- citations, not match?({:bookmark, _}, Traversal.graph_parse(slug, c)), do: c
+
+      allowed_others =
+        case others do
+          [] ->
+            MapSet.new()
+
+          _ ->
+            keys = Enum.map(others, &String.replace_prefix(&1, prefix, ""))
+            metas = Retrieval.common_recall_metadata_many(resident_id, keys)
+
+            permitted =
+              if is_nil(audience),
+                do: Retrieval.common_recall_permitted_keys(resident_id, metas, current),
+                else: MapSet.new()
+
+            for k <- permitted, do: prefix <> k
+        end
+
+      MapSet.union(MapSet.new(bookmarks), MapSet.new(allowed_others))
     end
   end
 
   # Only a composition made for a named audience on purpose is cut here
   # (kumbukumbu/domains#16); an ordinary turn passes none.
-  defp citation_audience(resident_id, %{kind: _} = audience, books, numbers) do
+  defp splat_audience(resident_id, %{kind: _} = audience, books, numbers) do
     inputs =
       for number <- Enum.uniq(numbers),
           book = books[number],
@@ -1239,7 +1235,54 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
     MapSet.new(decision.allowed)
   end
 
-  defp citation_audience(_resident_id, _audience, _books, numbers), do: MapSet.new(numbers)
+  defp splat_audience(_resident_id, _audience, _books, numbers), do: MapSet.new(numbers)
+
+  # Each reached record's single-line projection: a bookmark's index
+  # line; another kind its citation.
+  defp splat_lines(resident_id, slug, zone, citations) do
+    numbers = for c <- citations, {:bookmark, n} <- [Traversal.graph_parse(slug, c)], do: n
+    books = resident_id |> numbered(numbers) |> Map.new(&{&1.number, &1})
+
+    Map.new(citations, fn c ->
+      case Traversal.graph_parse(slug, c) do
+        {:bookmark, n} ->
+          {c,
+           books[n] &&
+             books[n] |> Retrieval.index_line(zone) |> String.replace(~r/[\r\n]+/, " ")}
+
+        _other ->
+          {c, "#{Traversal.graph_parse(slug, c) |> elem(0)} #{c}"}
+      end
+    end)
+  end
+
+  # The share's walk (kumbukumbu/edges#2): each source bookmark's
+  # authored citations to bookmarks, active and bound, in word order,
+  # each target once, read for the sources alone.
+  defp splat_word_order(resident_id, slug, sources) do
+    numbers = for c <- sources, {:bookmark, n} <- [Traversal.graph_parse(slug, c)], do: n
+
+    by_number =
+      if numbers == [],
+        do: %{},
+        else:
+          Scope.resident(resident_id, fn -> MemoryStore.bookmarks_among(Enum.uniq(numbers)) end)
+          |> Map.new(&{&1.number, &1})
+
+    fn source ->
+      with {:bookmark, n} <- Traversal.graph_parse(slug, source),
+           %{} = b <- by_number[n] do
+        (Map.get(b, :authored_citations) || [])
+        |> Enum.reject(&(&1["revoked"] || &1["bound"] == false))
+        |> Enum.filter(&(&1["kind"] in [nil, "bookmark"] and is_integer(&1["target"])))
+        |> Enum.sort_by(& &1["ordinal"])
+        |> Enum.map(&Traversal.graph_bookmark(slug, &1["target"]))
+        |> Enum.uniq()
+      else
+        _ -> []
+      end
+    end
+  end
 
   # The path each ranked return came along (kumbukumbu#159): every
   # connection default context's hop followed into it out of a seed, a

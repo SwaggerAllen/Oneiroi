@@ -45,6 +45,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
   alias Oneiroi.Kumbukumbu.Traversal.CitationArrivals
   alias Oneiroi.Kumbukumbu.Traversal.Graph
   alias Oneiroi.Kumbukumbu.Traversal.Service
+  alias Oneiroi.Kumbukumbu.Traversal.Splat
   alias Oneiroi.Kumbukumbu.Traversal.View
 
   @type ctx :: Service.ctx()
@@ -75,6 +76,13 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
   defexport(get(arg1, arg2), do: Service.get(arg1, arg2))
   defexport(graph_bookmark(arg1, arg2), do: Graph.bookmark(arg1, arg2))
   defexport(graph_for_resident(arg1, arg2), do: Graph.for_resident(arg1, arg2))
+  defexport(graph_for_resident(arg1, arg2, arg3), do: Graph.for_resident(arg1, arg2, arg3))
+  defexport(splat_spread(arg1, arg2), do: Splat.spread(arg1, arg2))
+  defexport(splat_limits, do: Splat.limits())
+  defexport(splat_short(arg1, arg2), do: Splat.short(arg1, arg2))
+  defexport(splat_nothing_line, do: Splat.nothing_line())
+  defexport(splat_time_line, do: Splat.time_line())
+  defexport(splat_default_branches, do: Splat.default_branches())
   defexport(graph_parse(arg1, arg2), do: Graph.parse(arg1, arg2))
   defexport(graph_reach_snapshot(arg1, arg2, arg3), do: Graph.reach_snapshot(arg1, arg2, arg3))
   defexport(her_view(arg1), do: Service.her_view(arg1))
@@ -126,6 +134,32 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
        tag: :bound,
        usage:
          "T: how many records one traversal run keeps across its start and every hop; the rest held back, named and continued (kumbukumbu#150); a guess"},
+      # The splat's reached room and time bound (kumbukumbu/retrieval#11):
+      # guesses, measured by the build before and after.
+      {:splat_reached_lines, "KUMBUKUMBU_SPLAT_REACHED_LINES",
+       cast: :integer,
+       default: "8",
+       tag: :bound,
+       usage:
+         "how many lines the splat's reached room holds in default context, its citation share among them (kumbukumbu/retrieval#11); a guess"},
+      {:splat_reached_tokens, "KUMBUKUMBU_SPLAT_REACHED_TOKENS",
+       cast: :integer,
+       default: "600",
+       tag: :bound,
+       usage:
+         "the estimated tokens the splat's reached room holds in default context (kumbukumbu/retrieval#11); a guess"},
+      {:splat_reached_per_anchor, "KUMBUKUMBU_SPLAT_REACHED_PER_ANCHOR",
+       cast: :integer,
+       default: "3",
+       tag: :bound,
+       usage:
+         "at most how many of the reached room's lines come from any one anchor, the citation share and the rest together (kumbukumbu/retrieval#11); a guess"},
+      {:splat_traversal_ms, "KUMBUKUMBU_SPLAT_TRAVERSAL_MS",
+       cast: :integer,
+       default: "2000",
+       tag: :bound,
+       usage:
+         "how long the splat's traversal may run before the anchors stand alone and the room says the spread was cut short by time (kumbukumbu/retrieval#11); a guess"},
       {:traversal_routes, "KUMBUKUMBU_TRAVERSAL_ROUTES",
        cast: :integer,
        default: "3",

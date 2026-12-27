@@ -14,7 +14,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Service do
   alias Oneiroi.Kumbukumbu.Conversation.Commands
   alias Oneiroi.Kumbukumbu.MemoryStore.TraversalRun
   alias Oneiroi.Kumbukumbu.Traversal.CitationArrivals
-  alias Oneiroi.Kumbukumbu.Traversal.{Engine, Expression, Graph, View}
+  alias Oneiroi.Kumbukumbu.Traversal.{Engine, Expression, Graph, Splat, View}
   alias Oneiroi.Kumbukumbu.Traversal.TraversalRouter
   alias Oneiroi.Repo
   alias Oneiroi.Scope
@@ -555,16 +555,34 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Service do
   def row_view(%{origin: "citation_arrivals"} = row, _withheld, :her),
     do: CitationArrivals.view(row, nil, :her)
 
-  def row_view(row, withheld, reader),
-    do:
+  def row_view(row, withheld, reader) do
+    if Splat.splat?(row.record) do
+      row.record
+      |> load_splat()
+      |> Splat.view(withheld, shown(), reader)
+      |> Map.merge(%{number: row.number, refused: nil, row: row})
+    else
       row.record
       |> load()
       |> View.view(withheld, shown(), reader)
       |> Map.merge(%{number: row.number, refused: nil, row: row})
+    end
+  end
+
+  @doc "A splat run's record with its branches read back with the engine's keys."
+  @spec load_splat(map()) :: map()
+  def load_splat(rec),
+    do: %{
+      "splat" => rec["splat"] || rec[:splat],
+      "branches" => Enum.map(Splat.branches(rec), &load/1)
+    }
 
   @doc "Every record a run's record names."
   @spec citations(map()) :: [String.t()]
   def citations(nil), do: []
+
+  def citations(%{"splat" => _} = rec),
+    do: Enum.uniq(Splat.citations(rec) ++ Enum.flat_map(Splat.branches(load(rec)), &citations/1))
 
   def citations(rec) do
     hops = rec.hops
@@ -668,6 +686,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Service do
   @doc "A record as stored (string keys) read back with the engine's keys."
   @spec load(map() | nil) :: map() | nil
   def load(nil), do: nil
+  def load(%{"splat" => _} = rec), do: load_splat(rec)
   def load(rec), do: atomize(rec)
 
   defp atomize(%{} = m) do
