@@ -58,6 +58,11 @@ defmodule Oneiroi.Brain.QueueToolsTest do
 
   defp run(name, args, turn), do: Tools.run(name, Jason.encode!(args), turn)
 
+  # A task she files opens in triage (sunna/queue#6); these tests work its
+  # steps, so it is recorded accepted where it stands.
+  defp accepted!(ctx, n),
+    do: {:ok, _} = Sunna.queue_triage_accept_standing(ctx.h, n, "for the test")
+
   # sunna#135 (the witness, 2026-12-01): blocking her own activity is
   # always hers, ready or taken, with a reason.
   test "she blocks her own activity, ready or taken, with a reason", ctx do
@@ -75,6 +80,7 @@ defmodule Oneiroi.Brain.QueueToolsTest do
       ctx.turn
     )
 
+    accepted!(ctx, 1)
     block = %{task: 1, act: "1.1", move: "block", reason: "waiting on a source"}
     assert run("queue_move", block, ctx.turn) =~ "block recorded"
 
@@ -105,6 +111,8 @@ defmodule Oneiroi.Brain.QueueToolsTest do
       },
       ctx.turn
     )
+
+    accepted!(ctx, 1)
 
     assert run("queue_move", %{task: 1, act: "1.2", move: "own_layer"}, ctx.turn) =~
              "own_layer takes a note"
@@ -144,6 +152,7 @@ defmodule Oneiroi.Brain.QueueToolsTest do
     assert opened =~ "Layer 1 (open): 1.1 Draft the design (draft) on lily:design/queue-ia"
     assert opened =~ "from doc-to-pr"
     assert opened =~ "Documents: design lily:design/queue-ia; pr (not yet filled)"
+    accepted!(ctx, 1)
 
     listed = run("queue_list", %{}, ctx.turn)
     assert listed =~ "Waiting on you:\n1.1 draft"

@@ -233,6 +233,9 @@ defmodule Oneiroi.Brain.Tools do
     do: SurfaceKind.put_consent(turn, token)
   )
 
+  @doc "See `Oneiroi.Brain.Tools.Sessions.session_of/1`."
+  defexport(session_of(turn), span: false, do: Sessions.session_of(turn))
+
   @doc "See `Oneiroi.Brain.Tools.SurfaceKind.kind_of/1`."
   defexport(surface_kind_of(arg1), span: false, do: SurfaceKind.kind_of(arg1))
 

@@ -863,7 +863,16 @@ defmodule Oneiroi.Sunna.Queue.Task.Triage do
       end)
 
   def apply(%{} = s, %E.CloseHeld{} = e) do
-    held = %{why: e.why, command: e.command, by: e.by, folds: e.folds, at: e.at}
+    # As written in a snapshot (sunna#123): the command as its JSON, the
+    # instant as text.
+    held = %{
+      why: e.why,
+      command: Jason.encode!(e.command),
+      by: e.by,
+      folds: e.folds,
+      at: DateTime.to_iso8601(e.at)
+    }
+
     put_task(s, e.task, &Map.put(&1, :held_closes, Map.put(held_closes(&1), e.act, held)))
   end
 
@@ -873,7 +882,13 @@ defmodule Oneiroi.Sunna.Queue.Task.Triage do
   def apply(%{} = s, %E.TriageDecided{} = e) do
     s =
       put_task(s, e.task, fn t ->
-        decided = %{what: e.what, by: Acts.me(e.actor), at: e.at, conversation: e.conversation}
+        decided = %{
+          what: e.what,
+          by: Acts.me(e.actor),
+          at: DateTime.to_iso8601(e.at),
+          conversation: e.conversation
+        }
+
         triage = Map.get(t, :triage) || %{attached: nil}
         t = Map.put(t, :triage, Map.merge(triage, %{state: e.what, decided: decided}))
         if e.what == "folded", do: %{t | status: "folded"}, else: t
@@ -997,7 +1012,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Triage do
       %{triage: %{decided: %{} = d}} ->
         {:error,
          Error.new(:sunna_queue_triage_decided, :sunna_triage_triage_decided,
-           named: "task ##{n} was #{d.what} by #{d.by} at #{DateTime.to_iso8601(d.at)}"
+           named: "task ##{n} was #{d.what} by #{d.by} at #{d.at}"
          )}
 
       %{} ->
@@ -1174,6 +1189,8 @@ defmodule Oneiroi.Sunna.Queue.Task.Triage do
 
     %{"type" => name, "actor" => Map.from_struct(c.actor), "fields" => fields}
   end
+
+  defp decode(command, c) when is_binary(command), do: decode(Jason.decode!(command), c)
 
   defp decode(command, c) do
     command = Map.new(command, fn {k, v} -> {to_string(k), v} end)

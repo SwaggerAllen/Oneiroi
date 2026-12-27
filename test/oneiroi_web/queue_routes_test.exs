@@ -17,6 +17,11 @@ defmodule OneiroiWeb.QueueRoutesTest do
   alias Oneiroi.Fixtures.LegacyDocToPr
   alias Oneiroi.Sunna.Work.Loop
 
+  # A task filed opens in triage (sunna/queue#6); these tests work its
+  # steps, so it is recorded accepted where it stands.
+  defp accepted!(ctx, n),
+    do: {:ok, _} = Oneiroi.Sunna.queue_triage_accept_standing(ctx.account.id, n, "for the test")
+
   setup do
     account = Fixtures.account!()
     lily = Fixtures.resident!(account)
@@ -103,6 +108,8 @@ defmodule OneiroiWeb.QueueRoutesTest do
         slots: %{"design" => citation}
       })
       |> json_response(200)
+
+    accepted!(ctx, n)
 
     assert %{
              "tasks" => [%{"number" => ^n, "title" => "The plan"}],
@@ -202,6 +209,8 @@ defmodule OneiroiWeb.QueueRoutesTest do
                slots: %{"design" => "#{ctx.lily.slug}:design/x.md"}
              })
              |> json_response(200)
+
+    accepted!(ctx, n)
 
     move = fn act, what, body ->
       conn
@@ -498,6 +507,8 @@ defmodule OneiroiWeb.QueueRoutesTest do
              })
              |> json_response(200)
 
+    accepted!(ctx, n)
+
     # She drafts it; then the review waits on him.
     :ok = Oneiroi.Sunna.queue_finish(ctx.account.id, n, "#{n}.1", %{}, ctx.lily_actor)
 
@@ -754,6 +765,8 @@ defmodule OneiroiWeb.QueueRoutesTest do
         slots: %{"design" => "#{ctx.lily.slug}:design/#{slug}.md"}
       })
       |> json_response(200)
+
+    accepted!(ctx, n)
 
     move = fn act, what, body ->
       r = post(conn, "/v1/household/queue/tasks/#{n}/activities/#{act}/#{what}", body)
@@ -1209,6 +1222,8 @@ defmodule OneiroiWeb.QueueRoutesTest do
         layers: [[%{name: "Draft", type: "draft", assignee: "resident:#{ctx.lily.id}"}]]
       })
       |> json_response(200)
+
+    accepted!(ctx, n)
 
     reset = fn body ->
       post(conn, "/v1/household/queue/tasks/#{n}/reset/template", body)

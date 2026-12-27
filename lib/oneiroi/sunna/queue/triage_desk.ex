@@ -193,7 +193,7 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
                batch: batch,
                labels: labels,
                source_waits: waits,
-               note: attrs[:note]
+               note: attrs[:note] || "accepted"
              }) do
         release(h, page, "accepted", actor, attrs[:note])
       end
@@ -283,7 +283,7 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
                conversation: ctx[:conversation],
                surface: ctx[:surface],
                fold: %{source: source, act: act},
-               note: attrs[:note]
+               note: attrs[:note] || "folded into ##{source}"
              }) do
         release(h, page, "folded", actor, attrs[:note])
       end
@@ -503,7 +503,7 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
            named: "an accept needs a label (sunna/backlog#3)"
          )}
 
-      bad = Enum.find(labels, &(Map.get(known, &1, true) == true)) ->
+      bad = Enum.find(labels, &(not match?(%{"retired" => false}, known[&1]))) ->
         {:error,
          Error.new(:sunna_queue_invalid, :sunna_desk_label,
            named: "#{bad} is no live label of this house"
@@ -590,7 +590,10 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
            at: Clock.now(),
            task: n,
            batch: batch,
-           revision: Ecto.UUID.generate()
+           # The board's revision is the arrangement's; a placement
+           # changes membership only, so an arrangement read before it
+           # still holds (sunna/backlog#3).
+           revision: nil
          }) do
       {:ok, _} -> :ok
       error -> error

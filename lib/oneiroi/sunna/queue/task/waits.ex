@@ -36,7 +36,8 @@ defmodule Oneiroi.Sunna.Queue.Task.Waits do
     with {:ok, task} <- open_task(s, c.task),
          :ok <- setter(task, c),
          :ok <- reason_ok(c.reason),
-         :ok <- verdict(task, c.on, c.waits) do
+         :ok <- verdict(task, c.on, c.waits),
+         :ok <- on_triage(task, c) do
       if c.on in waits_of(task) do
         []
       else
@@ -118,6 +119,39 @@ defmodule Oneiroi.Sunna.Queue.Task.Waits do
       filings -> "Folded work for #{Enum.map_join(filings, ", ", &"##{&1}")} needed this wait. "
     end
   end
+
+  # A task in triage is waited on only by a sibling (attached to the same
+  # step) or by its own source (sunna/queue#8, #11); a wait the platform
+  # moves by a fold is checked there.
+  defp on_triage(_task, %{spin_off: "filer"}), do: :ok
+
+  defp on_triage(task, %{on: on, waits: %{triage: triage}}) when is_map_key(triage, on) do
+    {source, act} = attached_to(triage[on])
+    mine = Map.get(Map.get(task, :triage) || %{}, :attached)
+
+    cond do
+      source == task.number ->
+        :ok
+
+      sibling?(mine, act) ->
+        :ok
+
+      true ->
+        {:error,
+         Error.new(:sunna_queue_wait_refused, :sunna_queue_wait_on_triage,
+           named:
+             "task ##{on} is in triage: only its siblings or its source wait on it there; wait on it once it is accepted"
+         )}
+    end
+  end
+
+  defp on_triage(_task, _c), do: :ok
+
+  defp attached_to(%{} = a), do: {a["task"] || a[:task], a["act"] || a[:act]}
+  defp attached_to(_none), do: {nil, nil}
+
+  defp sibling?(%{act: mine}, act) when is_binary(act), do: mine == act
+  defp sibling?(_mine, _act), do: false
 
   # The task's owner or a witness sets a wait; the filer of an attached
   # filing may set its source waiting on it as she files, whether or not

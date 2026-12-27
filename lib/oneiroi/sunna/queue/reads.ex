@@ -85,9 +85,21 @@ defmodule Oneiroi.Sunna.Queue.Reads do
           )
         )
 
+      # The tasks in triage, each with the step it is attached to, for
+      # the waits on them (sunna/queue#8).
+      triage =
+        Repo.all(
+          from(t in S.Task,
+            where: t.household_id == ^household_id and t.triage == "open",
+            select: {t.number, t.filing}
+          )
+        )
+        |> Map.new(fn {n, f} -> {n, (f || %{})["attached"]} end)
+
       %{
         known: known,
-        waits: Enum.group_by(task_waits, &elem(&1, 0), &elem(&1, 1))
+        waits: Enum.group_by(task_waits, &elem(&1, 0), &elem(&1, 1)),
+        triage: triage
       }
     end)
   end

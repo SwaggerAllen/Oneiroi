@@ -28,6 +28,7 @@ paths:
   - test/oneiroi/sunna/task_moves_test.exs
   - test/oneiroi/sunna/queue_waiver_test.exs
   - test/oneiroi/sunna/queue_triage_test.exs
+  - test/oneiroi/sunna/queue_triage_desk_test.exs
   - test/oneiroi/sunna/waiver_notes_test.exs
   - test/oneiroi_web/queue_routes_test.exs
   - test/oneiroi_web/succession_queue_routes_test.exs

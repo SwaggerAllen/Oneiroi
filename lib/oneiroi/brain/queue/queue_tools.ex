@@ -17,6 +17,7 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
   alias Oneiroi.Brain.Queue.Pulls
   alias Oneiroi.Brain.Queue.QueueDocs
   alias Oneiroi.Brain.Toolkit
+  alias Oneiroi.Brain.Tools
 
   alias Oneiroi.Gaia
   alias Oneiroi.Seshat
@@ -281,7 +282,7 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
       ),
       spec(
         "queue_task_open",
-        "Open a task in a project: slug, title, outcome (what done looks like), and template (a name from queue_templates; roles become members as the task opens: author you unless owner says, witness the household's first, peer a resident other than the author, the one other resident unless roles names another, builder your coder, while your primary coder is attached) or layers given whole (an array of layers, each an array of {type, assignee, artifact, destination, action, optional, throwback}). slots fills a template's artifact slots, as {\"design\": \"lily:design/x\"}. Work already under way: start_layer (1-based) where it stands, every earlier layer imported done, links its citations; an import carries no approvals, so it cannot start at a gated layer. Never for what a review or other feedback on a task asks, or for work its outcome needs: that is done in the task (sunna#220). An unasked find that would enlarge a task's approved outcome is a task of its own (sunna#156): source_task and source_act name the task and activity it was found in; it needs no permission, waits closed in the backlog until a witness opens it, authorizes nothing, and moves nothing in the task it came from. Activity ids are <task>.<k>.",
+        "Open a task in a project: slug, title, outcome (what done looks like), and template (a name from queue_templates; roles become members as the task opens: author you unless owner says, witness the household's first, peer a resident other than the author, the one other resident unless roles names another, builder your coder, while your primary coder is attached) or layers given whole (an array of layers, each an array of {type, assignee, artifact, destination, action, optional, throwback}). slots fills a template's artifact slots, as {\"design\": \"lily:design/x\"}. Work already under way: start_layer (1-based) where it stands, every earlier layer imported done, links its citations; an import carries no approvals, so it cannot start at a gated layer. Never for what a review or other feedback on a task asks, or for work its outcome needs: that is done in the task (sunna#220). An unasked find that would enlarge a task's approved outcome is a task of its own (sunna/queue#5): source_task and source_act name the task and activity it was found in; it needs no permission and opens in triage, not the backlog, authorizing nothing; filed from a step of the open layer it holds that step's close until it is accepted, folded or dropped (sunna/queue#7), by someone other than this conversation; batch, labels and layers are proposals for the decider; source_waits true says its source cannot finish without it, pausing the source until it is done (sunna/queue#11). Activity ids are <task>.<k>.",
         %{
           project: %{type: "string"},
           slug: %{type: "string"},
@@ -295,7 +296,10 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
           start_layer: %{type: "integer", minimum: 1},
           links: %{type: "array", items: %{type: "string"}},
           source_task: %{type: "integer"},
-          source_act: %{type: "string"}
+          source_act: %{type: "string"},
+          batch: %{type: "integer"},
+          labels: %{type: "array", items: %{type: "string"}},
+          source_waits: %{type: "boolean"}
         },
         [:project, :slug, :title, :outcome],
         kind: :write,
@@ -305,9 +309,37 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
           %{exactly_one: ~w(template layers)},
           %{when: {"roles", :any}, all: ~w(template)},
           %{when: {"slots", :any}, all: ~w(template)},
-          %{when: {"source_act", :any}, all: ~w(source_task)}
+          %{when: {"source_act", :any}, all: ~w(source_task)},
+          %{when: {"source_waits", :any}, all: ~w(source_task)}
         ],
-        coerce: %{"links" => :wrap, "source_task" => :hash, "start_layer" => :hash}
+        coerce: %{
+          "links" => :wrap,
+          "labels" => :wrap,
+          "source_task" => :hash,
+          "start_layer" => :hash,
+          "batch" => :hash
+        }
+      ),
+      spec(
+        "queue_triage",
+        "Triage (sunna/queue#6, #12): action list reads the tasks in triage, attached first, and the decided (all: true for every decision, not the last seven days). accept (task, or tasks for several, each checked on its own; batch, a hand batch it joins at the end, or none when its labels match a rule batch; labels, at least one; source_waits true or false to set or clear its source's wait on it, as the source's owner or a witness, clearing needing a note), fold (task: an attached filing back into its source, which you own; owing the earlier work step when the held step is a review with no work throwback; read the source's outcome as you read it), drop (task, note the reason). Decided by a witness, or by you from your main conversation or a delegated session within its scope; never from the conversation that filed it, and not from a work run, a round, free time or a coder's conversation.",
+        %{
+          action: %{type: "string", enum: ~w(list accept fold drop)},
+          task: %{type: "integer"},
+          tasks: %{type: "array", items: %{type: "integer"}},
+          batch: %{type: "integer"},
+          labels: %{type: "array", items: %{type: "string"}},
+          source_waits: %{type: "boolean"},
+          owing: %{type: "string"},
+          read: %{type: "string"},
+          note: %{type: "string"},
+          all: %{type: "boolean"}
+        },
+        [:action],
+        kind: :write,
+        holds: :house,
+        audience: :house,
+        coerce: %{"task" => :hash, "batch" => :hash, "labels" => :wrap}
       ),
       spec(
         "queue_task_edit",
@@ -561,10 +593,36 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
 
   defp from_session(args, _turn), do: args
 
+  # The conversation a call came from, for triage (sunna/queue#7, #12):
+  # its key, its surface, and for a delegated session the conversation
+  # that fired it.
+  defp triage_ctx(turn) do
+    session = Tools.session_of(turn)
+
+    %{
+      conversation: Map.get(turn, :coder_session) || Map.get(turn, :session_key),
+      surface: triage_surface(turn, session),
+      fired_from: session && session.session["key"]
+    }
+  end
+
+  defp triage_surface(%{coder_session: key}, _session) when is_binary(key), do: "coder"
+  defp triage_surface(_turn, %{session: _}), do: "session"
+
+  defp triage_surface(turn, _session) do
+    case Tools.surface_kind_of(turn) do
+      kind when kind in [:chat, :triage] -> "main"
+      :work_run -> "work"
+      :rounds -> "round"
+      kind -> to_string(kind)
+    end
+  end
+
   defp housed(name, args, turn) do
     case Gaia.resident_household(turn.resident_id) do
       %{id: h} ->
-        run(name, from_session(args, turn), h, turn.resident, "resident:#{turn.resident_id}")
+        args = args |> from_session(turn) |> Map.put(:triage_ctx, triage_ctx(turn))
+        run(name, args, h, turn.resident, "resident:#{turn.resident_id}")
 
       nil ->
         not_done() <> "you are in no household, so there is no house queue."
@@ -579,7 +637,7 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
     case Sunna.queue_action(
            h,
            action,
-           Map.drop(args, ["space", "resident", :from_session]),
+           Map.drop(args, ["space", "resident", :from_session, :triage_ctx]),
            actor,
            head: &HouseQueue.review_head/2
          ) do
@@ -671,13 +729,40 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
       slots: args["slots"],
       start_layer: numbered(args["start_layer"]),
       links: args["links"],
-      source: source(args)
+      source: source(args),
+      batch: numbered(args["batch"]),
+      labels: args["labels"],
+      filing: Map.put(args[:triage_ctx] || %{}, :source_waits, args["source_waits"] == true)
     }
 
     # Every document it names is one that exists (sunna#95).
     with :ok <- checked(h, QueueDocs.of_opening(attrs)),
          {:ok, n} <- Sunna.queue_open_task(h, attrs, actor) do
       "Opened task ##{n}.\n\n" <> page_text(h, n)
+    end
+  end
+
+  defp run("queue_triage", %{"action" => "list"} = args, h, _actor, _me) do
+    Jason.encode!(Sunna.queue_triage_list(h, all: args["all"] == true))
+  end
+
+  defp run("queue_triage", %{"action" => action} = args, h, actor, _me)
+       when action in ~w(accept fold drop) do
+    ctx = args[:triage_ctx] || %{}
+    attrs = triage_attrs(args)
+
+    case {action, List.wrap(args["tasks"])} do
+      {"accept", [_ | _] = many} ->
+        many
+        |> Enum.map(&numbered/1)
+        |> then(&Sunna.queue_triage_accept_many(h, &1, attrs, actor, ctx))
+        |> Enum.map_join("\n", fn
+          {n, {:ok, _}} -> "##{n} accepted."
+          {n, {:error, e}} -> "##{n} not accepted: " <> (e.details[:named] || e.meaning)
+        end)
+
+      _one ->
+        triage_one(action, numbered(args["task"]), attrs, h, actor, ctx)
     end
   end
 
@@ -854,6 +939,34 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
     do: %{task: numbered(task), act: trimmed(args["source_act"])}
 
   defp source(_args), do: nil
+
+  defp triage_attrs(args),
+    do: %{
+      batch: numbered(args["batch"]),
+      labels: args["labels"],
+      source_waits: args["source_waits"],
+      owing: trimmed(args["owing"]),
+      read: args["read"],
+      note: trimmed(args["note"])
+    }
+
+  defp triage_one(action, n, attrs, h, actor, ctx) do
+    result =
+      case action do
+        "accept" -> Sunna.queue_triage_accept(h, n, attrs, actor, ctx)
+        "fold" -> Sunna.queue_triage_fold(h, n, attrs, actor, ctx)
+        "drop" -> Sunna.queue_triage_drop(h, n, attrs.note, actor, ctx)
+      end
+
+    case result do
+      {:ok, _} -> "##{n} #{triage_past(action)}.\n\n" <> page_text(h, n)
+      {:error, e} -> not_done() <> (e.details[:named] || e.meaning)
+    end
+  end
+
+  defp triage_past("accept"), do: "accepted"
+  defp triage_past("fold"), do: "folded into its source"
+  defp triage_past("drop"), do: "dropped"
 
   # How many layers the edit gave, said in words (sunna#121): an edit of
   # one inner array is one layer, however many activities it holds.
