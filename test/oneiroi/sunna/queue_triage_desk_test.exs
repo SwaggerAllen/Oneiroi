@@ -202,6 +202,44 @@ defmodule Oneiroi.Sunna.QueueTriageDeskTest do
              )
   end
 
+  test "39: another template picked at the accept rebuilds the task on it", ctx do
+    :ok =
+      Service.define_template(
+        ctx.h,
+        "spot-fix",
+        %{
+          title: "Spot fix",
+          layers: [
+            [%{name: "Fix it", type: "draft", assignee: ctx.a_lily, artifact: "lily:design/x"}]
+          ]
+        },
+        ctx.andrew
+      )
+
+    {:ok, f} = file(ctx, "f", %{filing: @work})
+    attrs = %{batch: ctx.batch, labels: ["bug"], template: "spot-fix"}
+
+    # A resident picks one only on a task she owns.
+    assert {:error, %{site: :sunna_queue_reset_not_owner}} =
+             Sunna.queue_triage_accept(ctx.h, f, attrs, ctx.scarlett, @main)
+
+    assert %{triage: "open"} = row(ctx, f)
+
+    # An unknown template is refused, and nothing is written.
+    assert {:error, %{site: :sunna_queue_reset_template_absent}} =
+             Sunna.queue_triage_accept(ctx.h, f, %{attrs | template: "nope"}, ctx.andrew, %{})
+
+    assert %{triage: "open", labels: []} = row(ctx, f)
+
+    assert {:ok, ^f} = Sunna.queue_triage_accept(ctx.h, f, attrs, ctx.lily, @main)
+    assert %{triage: "accepted", template: "spot-fix"} = row(ctx, f)
+
+    assert [[%{type: "draft"}]] =
+             Enum.map(Reads.task(ctx.h, f).layers, fn l -> Enum.map(l, &Map.take(&1, [:type])) end)
+
+    assert %{"template" => "spot-fix"} = row(ctx, f).triage_decision
+  end
+
   test "44, 45, 46, 47: who decides", ctx do
     {:ok, f} = file(ctx, "f", %{filing: @main})
     attrs = %{batch: ctx.batch, labels: ["bug"]}

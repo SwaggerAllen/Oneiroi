@@ -43,6 +43,10 @@ defmodule Oneiroi.Sunna.Rules.WorkDecision do
       when view in ["ready", "active"],
       do: {:questions, open}
 
+  def step_hold(%{view: view, rest: %{spin_off: [task | _]}, act: act})
+      when view in ["ready", "active"],
+      do: {:task_waits, act, task}
+
   def step_hold(%{view: "ready", task_waits: [%{number: task} | _], act: act}),
     do: {:task_waits, act, task}
 

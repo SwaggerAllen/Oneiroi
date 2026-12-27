@@ -1135,26 +1135,41 @@ defmodule Oneiroi.Sunna.Queue.Service do
   waits on it; then it leaves the backlog, what finished and the task
   lists, its page still read by its number.
   """
-  def archive(household_id, task, note, %Actor{} = actor),
-    do:
-      on_task(household_id, actor, %C.ArchiveTask{
-        actor: actor,
-        at: Clock.now(),
-        id: household_id,
-        task: task,
-        note: note
-      })
+  def archive(household_id, task, note, %Actor{} = actor) do
+    note = TriageDesk.closing_words(household_id, task, note)
 
-  @doc "Drops a task, with a note: it counts as complete, releasing what waits on it (§1)."
-  def drop(household_id, task, note, %Actor{} = actor),
-    do:
-      on_task(household_id, actor, %C.DropTask{
-        actor: actor,
-        at: Clock.now(),
-        id: household_id,
-        task: task,
-        note: note
-      })
+    with :ok <-
+           on_task(household_id, actor, %C.ArchiveTask{
+             actor: actor,
+             at: Clock.now(),
+             id: household_id,
+             task: task,
+             note: note
+           }) do
+      TriageDesk.source_closed(household_id, task, "archived")
+    end
+  end
+
+  @doc """
+  Drops a task, with a note: it counts as complete, releasing what waits
+  on it (§1). Owing folded work, the note first names that work and the
+  tasks waiting on it (sunna/queue#10); its filings in triage stay there,
+  unattached (sunna/queue#7).
+  """
+  def drop(household_id, task, note, %Actor{} = actor) do
+    note = TriageDesk.closing_words(household_id, task, note)
+
+    with :ok <-
+           on_task(household_id, actor, %C.DropTask{
+             actor: actor,
+             at: Clock.now(),
+             id: household_id,
+             task: task,
+             note: note
+           }) do
+      TriageDesk.source_closed(household_id, task, "dropped")
+    end
+  end
 
   @doc "Makes a numbered batch of the backlog (sunna#264), a witness's; answers its number."
   def make_batch(household_id, name, %Actor{} = actor) do

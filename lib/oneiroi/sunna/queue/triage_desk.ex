@@ -26,6 +26,7 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
   alias Oneiroi.Sunna.Queue.Reads
   alias Oneiroi.Sunna.Queue.Space
   alias Oneiroi.Sunna.Queue.Task.Triage
+  alias Oneiroi.Sunna.Queue.Templates, as: QueueTemplates
   alias Oneiroi.Sunna.Rules
   alias Oneiroi.Sunna.Store.Queue, as: S
 
@@ -164,6 +165,57 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
 
   defp filer_wait(_h, _n, _filing, _actor), do: :ok
 
+  # ---- a source closed ----
+
+  @doc """
+  A drop's or an archive's note, first naming the folded work it owes and
+  the tasks waiting on it (sunna/queue#10); the note as given otherwise.
+  """
+  def closing_words(h, n, note) do
+    owed =
+      case Reads.task(h, n) do
+        %{task: %{owes: %{} = owes}} -> owes |> Map.values() |> List.flatten() |> Enum.uniq()
+        _ -> []
+      end
+
+    waiters =
+      for {t, ws} <- Reads.task_waits(h), Enum.any?(ws, &(&1.number == n)), do: t
+
+    if owed == [],
+      do: note,
+      else:
+        "Owes #{Enum.map_join(owed, ", ", &"##{&1}'s folded work")}, which goes with it" <>
+          waiter_words(waiters) <> ". " <> (note || "")
+  end
+
+  defp waiter_words([]), do: ""
+
+  defp waiter_words(waiters),
+    do: "; released, waiting on it: #{Enum.map_join(waiters, ", ", &"##{&1}")}"
+
+  @doc """
+  A source dropped or archived: each of its filings still in triage
+  stays there, unattached, holding nothing (sunna/queue#7).
+  """
+  def source_closed(h, n, how) do
+    filings =
+      Scope.platform(fn ->
+        Repo.all(
+          from(t in S.Task,
+            where: t.household_id == ^h and t.triage == "open" and t.source_task == ^n,
+            select: {t.number, t.filing}
+          )
+        )
+      end)
+
+    for {f, %{"attached" => %{}}} <- filings do
+      note = "its source ##{n} was #{how}; not attached"
+      dispatch(h, %C.UnattachFiling{actor: Actor.platform(), at: nil, task: f, note: note})
+    end
+
+    :ok
+  end
+
   # ---- decisions ----
 
   @doc """
@@ -179,9 +231,10 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
            :ok <- unmarked(page, "accepted"),
            {:ok, labels} <- labels(h, page, attrs),
            {:ok, batch} <- batch(h, page, attrs, labels),
+           :ok <- picked_template(h, page, attrs[:template], actor),
            :ok <- set_labels(h, page, labels, actor),
            :ok <- place(h, n, batch, actor),
-           {:ok, waits} <- source_wait(h, page, attrs, actor),
+           {:ok, waits} <- source_wait(h, page, attrs, actor, ctx),
            {:ok, _} <-
              dispatch(h, %C.DecideTriage{
                at: nil,
@@ -192,6 +245,7 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
                surface: ctx[:surface],
                batch: batch,
                labels: labels,
+               template: blank_nil(attrs[:template]),
                source_waits: waits,
                note: attrs[:note] || "accepted"
              }) do
@@ -259,6 +313,8 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
            :ok <- unmarked(page, "folded"),
            {:ok, %{task: source, act: act}} <- attached(page),
            :ok <- folder(h, source, actor),
+           waits = fold_waits(h, n, source),
+           :ok <- fold_loop(h, n, source, waits),
            {:ok, _} <-
              dispatch(h, %C.FoldIn{
                at: nil,
@@ -269,7 +325,7 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
                owing: attrs[:owing],
                line: fold_line(page, actor),
                read: attrs[:read],
-               waits: fold_waits(h, n),
+               waits: waits,
                waits_in: Reads.waits(h),
                note: attrs[:note] || "folded"
              }),
@@ -290,6 +346,48 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
     end)
   end
 
+  # Another template picked at the accept (sunna/backlog#3): the task is
+  # rebuilt on it as the template reset does (sunna#205), meeting that
+  # reset's refusals, before anything else of the accept is written; a
+  # resident picks one only on a task she owns.
+  defp picked_template(h, page, name, actor) do
+    case blank_nil(name) do
+      nil ->
+        :ok
+
+      name ->
+        n = page.task.number
+        {layers, version} = template_layers(h, name, page.task.owner)
+
+        ok(
+          dispatch(h, %C.ResetTask{
+            at: nil,
+            actor: actor,
+            task: n,
+            kind: "template",
+            template: name,
+            layers: layers,
+            version: version,
+            documents: [],
+            reason: "picked at its accept from triage",
+            builders: Reads.builders(h)
+          })
+        )
+    end
+  end
+
+  defp template_layers(h, name, owner) do
+    with %{version: version} <- Reads.template(h, name),
+         {:ok, layers} <- QueueTemplates.layers_for(h, %{template: name}, owner) do
+      {layers, version}
+    else
+      _none -> {nil, nil}
+    end
+  end
+
+  defp blank_nil(value) when is_binary(value), do: Rules.blank_nil(value)
+  defp blank_nil(_value), do: nil
+
   defp fold_line(page, actor) do
     who = Rules.assignee_of_actor(actor) || "#{actor.kind}:#{actor.id}"
 
@@ -298,9 +396,66 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
   end
 
   # The filing's own open waits become the source's (sunna/queue#8).
-  defp fold_waits(h, n) do
-    for w <- Map.get(Reads.task_waits(h, [n]), n, []),
-        do: %{on: w.number, reason: "from folded ##{n}: #{w.reason}", spin_off: false}
+  # A wait the source already has keeps its reason and gains this one
+  # (`again`), keeping its kind (sunna/queue#10).
+  defp fold_waits(h, n, source) do
+    had = Map.new(Map.get(Reads.task_waits(h, [source]), source, []), &{&1.number, &1})
+
+    for w <- Map.get(Reads.task_waits(h, [n]), n, []) do
+      reason = "from folded ##{n}: #{w.reason}"
+
+      case had[w.number] do
+        %{} = old ->
+          %{
+            on: w.number,
+            reason: "#{old.reason}; #{reason}",
+            spin_off: Map.get(old, :spin_off) == true,
+            again: true
+          }
+
+        nil ->
+          %{on: w.number, reason: reason, spin_off: false}
+      end
+    end
+  end
+
+  # The fold's moved waits checked together before anything is written
+  # (sunna/queue#8): the source gains the filing's waits, and each task
+  # waiting on the filing waits on the source instead. Every loop they
+  # could close passes through the source.
+  defp fold_loop(h, n, source, waits) do
+    house = Reads.waits(h).waits
+    waiters = for {t, ons} <- house, n in ons, t not in [n, source], do: t
+    gained = for w <- waits, w.on != source, do: w.on
+
+    graph =
+      house
+      |> Map.delete(n)
+      |> Map.new(fn {t, ons} -> {t, List.delete(ons, n)} end)
+      |> then(fn g ->
+        Enum.reduce(waiters, g, &Map.update(&2, &1, [source], fn o -> [source | o] end))
+      end)
+      |> Map.update(source, gained, &(&1 ++ gained))
+
+    case Enum.find(Map.get(graph, source, []), &reaches?(graph, &1, source, MapSet.new())) do
+      nil ->
+        :ok
+
+      on ->
+        {:error,
+         Error.new(:sunna_queue_wait_refused, :sunna_desk_fold_loop,
+           named:
+             "folding ##{n} would make ##{source} wait on ##{on}, which already waits on ##{source}: accept it instead, or remove a wait first"
+         )}
+    end
+  end
+
+  defp reaches?(_graph, to, to, _seen), do: true
+
+  defp reaches?(graph, from, to, seen) do
+    if MapSet.member?(seen, from),
+      do: false,
+      else: Enum.any?(Map.get(graph, from, []), &reaches?(graph, &1, to, MapSet.put(seen, from)))
   end
 
   # Every open task waiting on the folded filing now waits on the source
@@ -338,7 +493,7 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
                task: waiter,
                on: n,
                how: "folded",
-               note: nil
+               note: Rules.graph_wait_cleared_words(n, waiter, "folded")
              }) do
         {:cont, :ok}
       else
@@ -500,7 +655,14 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
   # given ones, or else the filing's proposals.
   defp labels(h, page, attrs) do
     given = Enum.filter(List.wrap(attrs[:labels]), &is_binary/1)
-    labels = if given == [], do: page.task.labels || [], else: given
+
+    labels =
+      cond do
+        given != [] -> given
+        (page.task.labels || []) != [] -> page.task.labels
+        true -> Enum.filter(List.wrap((page.task.filing || %{})["labels"]), &is_binary/1)
+      end
+
     known = Backlog.board_labels(Scope.platform(fn -> Repo.get(S.State, h) end))
 
     cond do
@@ -609,10 +771,13 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
 
   # The source's spin-off wait at the accept (sunna/queue#11): set or
   # cleared by the source's owner or a witness; anyone else leaves it.
-  defp source_wait(h, page, attrs, actor) do
+  # From a delegated session, the wait is the source's, so changing it
+  # needs the source on the session's scope list too (sunna/work#6).
+  defp source_wait(h, page, attrs, actor, ctx) do
     with %{"task" => source} <- (page.task.filing || %{})["attached"] || source_named(page),
          want when is_boolean(want) <- attrs[:source_waits],
-         true <- may_change_wait?(h, source, actor) do
+         true <- may_change_wait?(h, source, actor),
+         true <- listed?(ctx, source) do
       waits = Map.get(Reads.task_waits(h, [source]), source, [])
       has = Enum.any?(waits, &(&1.number == page.task.number))
       change_wait(h, source, page.task.number, want, has, attrs[:note], actor)
@@ -620,6 +785,9 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
       _ -> {:ok, nil}
     end
   end
+
+  defp listed?(%{scope: scope}, source) when is_list(scope), do: source in scope
+  defp listed?(_ctx, _source), do: true
 
   defp source_named(%{task: %{source_task: s}}) when is_integer(s), do: %{"task" => s}
   defp source_named(_page), do: nil

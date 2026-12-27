@@ -66,7 +66,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Waits do
     case s.tasks[c.task] do
       %{} = task ->
         if c.on in waits_of(task),
-          do: cleared(c, Rules.graph_wait_cleared_words(c.on, c.task, how)),
+          do: cleared(c, c.note || Rules.graph_wait_cleared_words(c.on, c.task, how)),
           else: []
 
       _none ->

@@ -262,6 +262,8 @@ function AcceptForm({ entries, overview: q, tasks, batches, onResults }: { entri
   const source = one ? sourceOf(one, tasks.get(one.number)?.source_task) : null;
   const [waits, setWaits] = useState(one?.source_waits ?? false);
   const [note, setNote] = useState('');
+  const [template, setTemplate] = useState('');
+  const pickedTemplate = q.templates.find((t) => t.name === template) ?? null;
   const sourceOwner = source !== null ? tasks.get(source)?.owner : undefined;
   // The source's owner or a witness ticks or clears it; anyone else sees it and leaves it (sunna/queue#11).
   const mayChange = isWitness(q) || (sourceOwner !== undefined && sourceOwner === q.me);
@@ -277,6 +279,7 @@ function AcceptForm({ entries, overview: q, tasks, batches, onResults }: { entri
         tasks: entries.map((x) => x.number),
         batch: chosen ? chosen.number : null,
         labels,
+        ...(pickedTemplate ? { template: pickedTemplate.name } : {}),
         ...(one && source !== null && mayChange ? { source_waits: waits, ...(clearing ? { note: note.trim() } : {}) } : {}),
       });
       onResults(r);
@@ -303,6 +306,16 @@ function AcceptForm({ entries, overview: q, tasks, batches, onResults }: { entri
         ))}
       </div>
       {one && <span className={w.meta}>Layers: {one.template ? `template ${one.template}` : 'written by hand'}, confirmed by accepting.</span>}
+      <Select label="Layers" value={template} onChange={setTemplate}>
+        <option value="">Keep its layers</option>
+        {q.templates.map((t) => (
+          <option key={t.name} value={t.name}>
+            {t.name}
+            {t.title ? ` · ${t.title}` : ''}
+          </option>
+        ))}
+      </Select>
+      {pickedTemplate && <span className={w.meta}>{one ? 'The task is' : 'Each task is'} rebuilt on the {pickedTemplate.name} template as {one ? 'it is' : 'they are'} accepted.</span>}
       {one && source !== null && (
         <label className={css.check}>
           <input type="checkbox" checked={waits} disabled={!mayChange} onChange={(x) => setWaits(x.target.checked)} />#{source} waits on it

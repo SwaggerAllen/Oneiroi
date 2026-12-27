@@ -847,7 +847,7 @@ draft · closing: waits for triage`) or `holds nothing`; its waits and
 whether its source waits on it; the batch, layers and label, each
 filled, proposed or missing; and **Accept**, **Fold back** and **Drop**,
 a disabled one saying why. Accept takes the batch, the layers
-(shown and confirmed by accepting; no other template can be picked yet)
+(shown and confirmed by accepting, or another template picked, which rebuilds the task on it)
 and the labels, with the source's wait
 as a box only the source's owner or a witness may tick or clear, and
 says before the decision when an open batch schedules it at once or a

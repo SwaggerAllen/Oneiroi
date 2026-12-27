@@ -91,10 +91,10 @@ defmodule Oneiroi.Sunna.Queue.Reads do
         Repo.all(
           from(t in S.Task,
             where: t.household_id == ^household_id and t.triage == "open",
-            select: {t.number, t.filing}
+            select: {t.number, t.filing, t.source_task}
           )
         )
-        |> Map.new(fn {n, f} -> {n, (f || %{})["attached"]} end)
+        |> Map.new(fn {n, f, source} -> {n, (f || %{})["attached"] || named_source(source)} end)
 
       %{
         known: known,
@@ -103,6 +103,11 @@ defmodule Oneiroi.Sunna.Queue.Reads do
       }
     end)
   end
+
+  # An unattached filing that named a source task: that task may still
+  # wait on it (sunna/queue#8, #11), though no step is held.
+  defp named_source(n) when is_integer(n), do: %{"task" => n, "act" => nil}
+  defp named_source(_n), do: nil
 
   @doc """
   What each task waits on (sunna#144): task number → `[%{number, title,
@@ -123,7 +128,8 @@ defmodule Oneiroi.Sunna.Queue.Reads do
                title: t.title,
                reason: w.reason,
                set_by: w.set_by,
-               set_at: w.set_at
+               set_at: w.set_at,
+               spin_off: w.spin_off
              }}
         )
 
@@ -1150,16 +1156,41 @@ defmodule Oneiroi.Sunna.Queue.Reads do
     else
       acts = Map.keys(resting)
 
+      asked =
+        Repo.all(
+          from(q in S.Question,
+            where: q.household_id == ^household_id and q.asks in ^acts and q.status == "open",
+            order_by: [q.asks, q.n],
+            select: {q.asks, q.citation}
+          )
+        )
+        |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+        |> Map.new(fn {act, open} -> {act, %{since: resting[act], questions: open}} end)
+
+      Map.merge(spun_rests(household_id, rows, resting), asked)
+    end
+  end
+
+  # A step resting on its task's wait on its own spin-off
+  # (sunna/queue#11), no question of its open: until the wait clears.
+  defp spun_rests(household_id, rows, resting) do
+    tasks = for {a, _t} <- rows, Map.has_key?(resting, a.act_id), uniq: true, do: a.task
+
+    spun =
       Repo.all(
-        from(q in S.Question,
-          where: q.household_id == ^household_id and q.asks in ^acts and q.status == "open",
-          order_by: [q.asks, q.n],
-          select: {q.asks, q.citation}
+        from(w in S.TaskWait,
+          where: w.household_id == ^household_id and w.task in ^tasks and w.spin_off == true,
+          order_by: w.waits_on,
+          select: {w.task, w.waits_on}
         )
       )
       |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
-      |> Map.new(fn {act, open} -> {act, %{since: resting[act], questions: open}} end)
-    end
+
+    for {a, _t} <- rows,
+        Map.has_key?(resting, a.act_id),
+        [_ | _] = on <- [Map.get(spun, a.task, [])],
+        into: %{},
+        do: {a.act_id, %{since: resting[a.act_id], questions: [], spin_off: on}}
   end
 
   # Each listening step's open listen (sunna#216): what it waits for, when
@@ -1285,6 +1316,7 @@ defmodule Oneiroi.Sunna.Queue.Reads do
 
   @doc "Whether a card rests on its own open questions (sunna#225): offered to no line, ready or active."
   def resting?(%{rest: %{questions: [_ | _]}}), do: true
+  def resting?(%{rest: %{spin_off: [_ | _]}}), do: true
   def resting?(_card), do: false
 
   @doc "`queue_order/1` of the activities a filter gives (`activities/2`)."
@@ -1462,6 +1494,7 @@ defmodule Oneiroi.Sunna.Queue.Reads do
   def now?(%{awaiting_merge: true}), do: false
   def now?(%{awaiting_release: true}), do: false
   def now?(%{rest: %{questions: [_ | _]}}), do: false
+  def now?(%{rest: %{spin_off: [_ | _]}}), do: false
   def now?(%{view: "ready", task_waits: [_ | _]}), do: false
   def now?(%{view: "ready", slot_wait: %{}}), do: false
   def now?(%{view: view}), do: view in ["ready", "active"]
@@ -1482,6 +1515,12 @@ defmodule Oneiroi.Sunna.Queue.Reads do
     do:
       Enum.join(open, " and ") <>
         " is answered or withdrawn, or something else arrives for it (sunna#225)"
+
+  # Its task's wait on its own spin-off (sunna/queue#11): until it clears.
+  defp until(%{view: view, rest: %{spin_off: [_ | _] = on}}) when view in ["ready", "active"],
+    do:
+      Enum.map_join(on, " and ", &"task ##{&1}") <>
+        " is done, its spin-off, or something else arrives for it (sunna/queue#11)"
 
   defp until(%{view: "waiting", task: n, layer: l}), do: "task ##{n}'s layer #{l + 1} opens"
   defp until(%{awaiting_merge: true}), do: "its pull request merges"

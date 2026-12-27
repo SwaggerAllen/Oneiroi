@@ -354,7 +354,7 @@ defmodule OneiroiWeb.QueueController do
 
   operation(:triage_accept,
     summary:
-      "Accepts tasks from triage (sunna/backlog#3): `tasks` (or `task`), `batch` (a hand batch, or none when the labels match a rule batch), `labels`, `source_waits` (true or false to set or clear the source's wait, its owner's or a witness's; a clear needs `note`); each task checked on its own",
+      "Accepts tasks from triage (sunna/backlog#3): `tasks` (or `task`), `batch` (a hand batch, or none when the labels match a rule batch), `labels`, `template` (another of the house's templates to rebuild it on as it is accepted, a resident's only on a task she owns), `source_waits` (true or false to set or clear the source's wait, its owner's or a witness's; a clear needs `note`); each task checked on its own",
     request_body: {"the accept", "application/json", %Schema{type: :object}},
     responses: [ok: {"each task's result", "application/json", %Schema{type: :object}}]
   )
@@ -365,6 +365,7 @@ defmodule OneiroiWeb.QueueController do
     attrs = %{
       batch: int(p["batch"]),
       labels: p["labels"],
+      template: blank(p["template"]),
       source_waits: p["source_waits"],
       note: blank(p["note"])
     }

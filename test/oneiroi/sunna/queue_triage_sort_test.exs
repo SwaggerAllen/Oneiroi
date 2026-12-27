@@ -142,4 +142,34 @@ defmodule Oneiroi.Sunna.QueueTriageSortTest do
     assert {:ok, []} = TriageSort.sort(ctx.h)
     assert %{triage: "accepted"} = row(ctx, loose)
   end
+
+  test "68: a wait between two swept tasks stands through the accept, and a drop releases it; neither folds",
+       ctx do
+    waiter = before_triage(ctx, "waiter")
+    on = before_triage(ctx, "on")
+    :ok = Service.set_task_wait(ctx.h, waiter, on, "after on", ctx.lily)
+    {:ok, _} = TriageSort.sort(ctx.h)
+    assert %{triage: "open", filing: %{"attached" => nil}} = row(ctx, waiter)
+    assert %{triage: "open", filing: %{"attached" => nil}} = row(ctx, on)
+
+    for n <- [waiter, on] do
+      assert {:error, %{kind: :sunna_queue_fold_refused}} =
+               Sunna.queue_triage_fold(ctx.h, n, %{read: row(ctx, n).outcome}, ctx.andrew, %{})
+    end
+
+    assert {:ok, ^waiter} =
+             Sunna.queue_triage_accept(
+               ctx.h,
+               waiter,
+               %{batch: ctx.batch, labels: ["bug"]},
+               ctx.andrew,
+               %{}
+             )
+
+    assert [%{number: ^on}] = Map.get(Reads.task_waits(ctx.h, [waiter]), waiter)
+    assert {:ok, ^on} = Sunna.queue_triage_drop(ctx.h, on, "not needed", ctx.andrew, %{})
+
+    assert nil ==
+             eventually(fn -> Map.get(Reads.task_waits(ctx.h, [waiter]), waiter) end, &is_nil/1)
+  end
 end

@@ -121,6 +121,21 @@ describe('Triage (client#44)', () => {
     expect(await within(c).findByText('#207 is accepted into the backlog.')).toBeTruthy();
   });
 
+  it('example 39: another template picked at the accept is sent with it, and the card says the task is rebuilt on it', async () => {
+    const accept = vi.fn((_a: TriageAccept) => ({ results: [{ task: 207, ok: true }] }));
+    mount('#/work/triage', { queueTriageAccept: accept });
+    const c = await card(207);
+    fireEvent.click(decide(c, 'Accept'));
+    const form = within(c).getByRole('group', { name: 'Accept #207' });
+    const layers = within(form).getByRole<HTMLSelectElement>('combobox', { name: 'Layers' });
+    expect(layers.value).toBe('');
+    expect(within(layers).getByRole('option', { name: 'Keep its layers' })).toBeTruthy();
+    fireEvent.change(layers, { target: { value: 'essay' } });
+    expect(form.textContent).toContain('The task is rebuilt on the essay template as it is accepted.');
+    fireEvent.click(within(form).getByRole('button', { name: 'Accept #207' }));
+    await waitFor(() => expect(accept).toHaveBeenCalledWith({ tasks: [207], batch: null, labels: ['bug'], template: 'essay', source_waits: false }));
+  });
+
   it('example 41 (several): selected and accepted with one batch and labels, each refusal on its own task', async () => {
     const accept = vi.fn((_a: TriageAccept) => ({ results: [{ task: 207, ok: true }, { task: 208, ok: false, error: '#208 is marked questionable: its mark ends first' }] }));
     mount('#/work/triage', { queueTriageAccept: accept });

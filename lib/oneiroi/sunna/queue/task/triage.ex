@@ -659,7 +659,13 @@ defmodule Oneiroi.Sunna.Queue.Task.Triage do
   defp touched?(%C.ReleaseHold{act: act}, _events, act), do: true
   defp touched?(_c, events, _act), do: Enum.any?(events, &match?(%E.TaskWaitCleared{}, &1))
 
-  defp free?(task, act, %{why: _}), do: held_by(task, act) == [] and spin_waits(task) == []
+  # A close held by triage is free once its filings are decided; taken
+  # up, it is held again if it still completes the task under a spin-off
+  # wait. One held by a spin-off wait is free once that wait clears too.
+  defp free?(task, act, hc) do
+    held_by(task, act) == [] and
+      (Rules.get(hc, :why) != "spin_off" or spin_waits(task) == [])
+  end
 
   @doc """
   A held close taken up (sunna/queue#7, #11, `TakeHeldClose`): `exec`
@@ -856,7 +862,11 @@ defmodule Oneiroi.Sunna.Queue.Task.Triage do
     current = List.wrap(Map.get(task, :waits_on))
 
     new_waits =
-      for w <- waits, on = get(w, :on), on != task.number, on not in current, uniq: true do
+      for w <- waits,
+          on = get(w, :on),
+          on != task.number,
+          on not in current or get(w, :again) == true,
+          uniq: true do
         reason = String.slice(String.trim(get(w, :reason) || "from folded ##{c.filing}"), 0, 500)
 
         %E.TaskWaitSet{

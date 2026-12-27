@@ -2016,6 +2016,11 @@ defmodule Oneiroi.Sunna.Queue.Projector do
       "listening for #{Rules.listen_words(events)} until " <>
         Calendar.strftime(deadline_at, "%Y-%m-%d %H:%M UTC")
 
+  defp rest_note([]),
+    do:
+      "its run ended while its task waits on its own spin-off: no line offers it again until " <>
+        "that wait clears, or something else arrives for it"
+
   defp rest_note(questions),
     do:
       "its run ended with #{Enum.join(List.wrap(questions), " and ")} open: no line offers it again until " <>

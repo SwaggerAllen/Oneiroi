@@ -1194,4 +1194,143 @@ defmodule Oneiroi.Sunna.DelegatedSessionsTest do
     Oneiroi.ToolCallFixture.script(fn _ -> {:ok, "on it"} end, for: scarlett.id)
     scarlett
   end
+
+  # sunna/queue#12, sunna/work#6, #15 examples 46 and 87 to 91: triage
+  # from a delegated session, within the scope frozen at its fire.
+  @triage_tools ["default", "queue triage_accept", "queue triage_fold"]
+
+  defp filed!(ctx, slug, extra \\ %{}) do
+    {:ok, n} =
+      Sunna.queue_open_task(
+        ctx.h,
+        Map.merge(
+          %{
+            project: "p",
+            slug: slug,
+            title: "Task #{slug}",
+            outcome: "found",
+            layers: [[%{type: "draft", assignee: "resident:#{ctx.id}"}]],
+            filing: %{conversation: "k-work-run", surface: "work"}
+          },
+          extra
+        ),
+        ctx.me
+      )
+
+    n
+  end
+
+  defp waits_of(ctx, n),
+    do: Enum.map(Sunna.queue_task(ctx.h, n).waits_on, & &1.number)
+
+  test "8: a fired session's task never enters triage", ctx do
+    a = task!(ctx, "a")
+    n = fired!(ctx, ["#{a}"])
+    assert is_nil(Sunna.queue_task(ctx.h, n).task.triage)
+  end
+
+  test "46: a filing from her main conversation is not accepted by a session it fires", ctx do
+    {:ok, batch} = Sunna.queue_make_batch(ctx.h, "twelve", ctx.andrew)
+    t208 = filed!(ctx, "t208", %{filing: %{conversation: ctx.chat, surface: "main"}})
+    n = fired!(ctx, ["#{t208}"], %{tools: @triage_tools})
+    assert {:started, _} = claimed!(ctx)
+
+    said =
+      call(run_turn(ctx, n), "queue_triage_accept", %{task: t208, batch: batch, labels: ["bug"]})
+
+    assert said =~ "filed from"
+    assert %{triage: "open"} = Sunna.queue_task(ctx.h, t208).task
+  end
+
+  test "87, 88: an accept of a listed task goes through with all three; an unlisted one is refused, nothing written",
+       ctx do
+    {:ok, batch} = Sunna.queue_make_batch(ctx.h, "twelve", ctx.andrew)
+
+    :ok =
+      Sunna.queue_define_template(
+        ctx.h,
+        "spot-fix",
+        %{
+          title: "Spot fix",
+          layers: [[%{name: "Fix", type: "draft", assignee: "resident:#{ctx.id}"}]]
+        },
+        ctx.andrew
+      )
+
+    t208 = filed!(ctx, "t208")
+    t211 = filed!(ctx, "t211")
+    n = fired!(ctx, ["#{t208}"], %{tools: @triage_tools})
+    assert {:started, _} = claimed!(ctx)
+    turn = run_turn(ctx, n)
+
+    all = %{batch: batch, labels: ["bug"], template: "spot-fix"}
+    assert call(turn, "queue_triage_accept", Map.put(all, :task, t208)) =~ "##{t208} accepted"
+    assert %{triage: "accepted", template: "spot-fix"} = Sunna.queue_task(ctx.h, t208).task
+
+    assert call(turn, "queue_triage_accept", Map.put(all, :task, t211)) =~
+             "task ##{t211} is not on this session's scope list"
+
+    assert %{triage: "open", labels: []} = Sunna.queue_task(ctx.h, t211).task
+  end
+
+  defp fold_case(ctx) do
+    s = task!(ctx, "t196")
+    :ok = Sunna.queue_take(ctx.h, s, "#{s}.1", ctx.me)
+    source = %{source: %{task: s, act: "#{s}.1"}}
+    t207 = filed!(ctx, "t207", source)
+    t211 = filed!(ctx, "t211", source)
+    :ok = Sunna.queue_task_wait(ctx.h, t211, t207, "after 207", ctx.me) |> ok!()
+    {s, t207, t211, Sunna.queue_task(ctx.h, s).task.outcome}
+  end
+
+  test "89: a fold whose source is unlisted is refused, naming it", ctx do
+    {s, t207, _t211, read} = fold_case(ctx)
+    n = fired!(ctx, ["#{t207}"], %{tools: @triage_tools})
+    assert {:started, _} = claimed!(ctx)
+
+    assert call(run_turn(ctx, n), "queue_triage_fold", %{task: t207, read: read}) =~
+             "task ##{s} is not on this session's scope list"
+
+    assert %{triage: "open"} = Sunna.queue_task(ctx.h, t207).task
+  end
+
+  test "90: with both listed, the fold moves an unlisted waiter's wait to the source", ctx do
+    {s, t207, t211, read} = fold_case(ctx)
+    n = fired!(ctx, ["#{t207}", "#{s}"], %{tools: @triage_tools})
+    assert {:started, _} = claimed!(ctx)
+
+    assert call(run_turn(ctx, n), "queue_triage_fold", %{task: t207, read: read}) =~
+             "##{t207} folded"
+
+    assert waits_of(ctx, t211) == [s]
+  end
+
+  test "91: an accept clearing an unlisted source's wait goes through, and the wait stands",
+       ctx do
+    {:ok, batch} = Sunna.queue_make_batch(ctx.h, "twelve", ctx.andrew)
+    s = task!(ctx, "t196")
+    :ok = Sunna.queue_take(ctx.h, s, "#{s}.1", ctx.me)
+
+    t207 =
+      filed!(ctx, "t207", %{
+        source: %{task: s, act: "#{s}.1"},
+        filing: %{conversation: "k-work-run", surface: "work", source_waits: true}
+      })
+
+    assert waits_of(ctx, s) == [t207]
+    n = fired!(ctx, ["#{t207}"], %{tools: @triage_tools})
+    assert {:started, _} = claimed!(ctx)
+
+    said =
+      call(run_turn(ctx, n), "queue_triage_accept", %{
+        task: t207,
+        batch: batch,
+        labels: ["bug"],
+        source_waits: false,
+        note: "it can follow"
+      })
+
+    assert said =~ "##{t207} accepted"
+    assert waits_of(ctx, s) == [t207]
+  end
 end

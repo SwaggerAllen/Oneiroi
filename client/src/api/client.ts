@@ -933,6 +933,8 @@ export interface TriageAccept {
   labels: string[];
   source_waits?: boolean;
   note?: string;
+  /** A template of the house: the task is rebuilt on it as it is accepted. */
+  template?: string | null;
 }
 
 /** Each task's own result of an accept, a refusal in the server's words. */
