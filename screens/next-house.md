@@ -838,8 +838,7 @@ it, straight to the list, unless the step back is already the list.
     questions close or anything else arrives for it. No client change:
     the card's `rest` is carried for a later use and read by nothing yet.
 
-**Proposed by task #153's decision transfer, not built (client#44,
-sunna/queue#5 to #15, sunna/backlog#3).** **Triage**, its own view
+**Built (client#44, sunna/queue#5 to #15, sunna/backlog#3).** **Triage**, its own view
 inside Work's Backlog at `#/work/triage`: every task an agent filed and
 nobody has decided yet, the attached filings first,
 then the rest, oldest first in each. Each card names its title, outcome,
@@ -848,7 +847,8 @@ draft · closing: waits for triage`) or `holds nothing`; its waits and
 whether its source waits on it; the batch, layers and label, each
 filled, proposed or missing; and **Accept**, **Fold back** and **Drop**,
 a disabled one saying why. Accept takes the batch, the layers
-(confirmed, or a template picked) and the labels, with the source's wait
+(shown and confirmed by accepting; no other template can be picked yet)
+and the labels, with the source's wait
 as a box only the source's owner or a witness may tick or clear, and
 says before the decision when an open batch schedules it at once or a
 closed one leaves its source paused; several may be accepted together.
@@ -856,7 +856,8 @@ Fold back lists the waits it would move and, on a review with no
 throwback, asks which earlier work step takes the work. Drop needs a
 reason and warns when the source waits on it. **Decided** lists the last
 seven days, with show all, each naming who decided. Work's header shows
-the in-triage count and how many hold a step, and opens the view. Until
+the in-triage count and how many hold a step, and opens the view; the
+count and the link are a witness's, the triage routes being his. Until
 T204's backlog tabs ship, the Backlog keeps its list and gains one link
 to Triage with the count, and Triage has a plain way back to the
 Backlog with its query; it is no fifth Work tab, and its cards never sit

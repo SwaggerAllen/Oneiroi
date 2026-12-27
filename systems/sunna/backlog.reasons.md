@@ -17,6 +17,8 @@ Text until PR #380.
 ## sunna#232
 Batches placed by hand went stale as tasks were opened and relabelled, and the witness had to sort each new task himself. A rule makes membership follow the facts, and a batch that is a real scheduled entry is what an ordering and an automatic sort mean anything on. Precedence keeps a task in exactly one place; a closed rule batch still claims what it matches so that closing it never releases its members into a lower batch to start running. A finished task keeps the batch it finished in so the finished list does not rewrite itself when a rule changes. The order inside is kept apart from membership so that rearranging a batch never changes who is in it.
 
+Text until PR #480.
+
 ## sunna#233
 A rule must be read the same way by everyone who sees it, so the grammar is small and mixing AND with OR without brackets is refused rather than given a precedence nobody remembers. Unknown names are refused because a misspelt label would silently match nothing. A retired label keeps its meaning in a saved rule so retiring a label never moves tasks by side effect. A save that binds to every input of its preview means the membership the witness saw is the one saved, or nothing is. A label added and removed again can move a competing claim in between. The input revision shows that movement even when the values agree again. A fresh preview costs one read and lets the witness see what they are saving.
 

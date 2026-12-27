@@ -195,7 +195,7 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
                source_waits: waits,
                note: attrs[:note] || "accepted"
              }) do
-        release(h, page, "accepted", actor, attrs[:note])
+        release(h, page, "accepted", actor, attrs[:note], ctx)
       end
     end)
   end
@@ -221,7 +221,7 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
                labels: page.task.labels || [],
                note: why
              }) do
-        release(h, page, "accepted", Actor.platform(), why)
+        release(h, page, "accepted", Actor.platform(), why, %{})
       end
     end)
   end
@@ -241,7 +241,7 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
                surface: ctx[:surface],
                note: note
              }) do
-        release(h, page, "dropped", actor, note)
+        release(h, page, "dropped", actor, note, ctx)
       end
     end)
   end
@@ -285,7 +285,7 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
                fold: %{source: source, act: act},
                note: attrs[:note] || "folded into ##{source}"
              }) do
-        release(h, page, "folded", actor, attrs[:note])
+        release(h, page, "folded", actor, attrs[:note], ctx)
       end
     end)
   end
@@ -349,10 +349,10 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
 
   # The hold's release (sunna/queue#7), and the held close taken up or
   # returned in the same command.
-  defp release(h, page, how, actor, note) do
+  defp release(h, page, how, actor, note, ctx) do
     case page.task.filing do
       %{"attached" => %{"task" => source, "act" => act}} ->
-        head = current_head(h, source, act)
+        head = current_head(ctx, source, act)
 
         ok(
           dispatch(h, %C.ReleaseHold{
@@ -373,7 +373,14 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
     end
   end
 
-  defp current_head(_h, _source, _act), do: nil
+  # The held step's artifact head as the caller read it now, so a held
+  # approval takes effect only at a pin that is still the head
+  # (sunna/queue#7, example 21): the caller reads it, since the head is
+  # read where the pull requests are.
+  defp current_head(%{head_of: head_of}, source, act) when is_function(head_of, 2),
+    do: head_of.(source, act)
+
+  defp current_head(_ctx, _source, _act), do: nil
 
   # ---- checks ----
 

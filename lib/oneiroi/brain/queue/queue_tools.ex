@@ -16,6 +16,7 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
   alias Oneiroi.Brain.Queue.HouseQueue
   alias Oneiroi.Brain.Queue.Pulls
   alias Oneiroi.Brain.Queue.QueueDocs
+  alias Oneiroi.Brain.Queue.QueueHeads
   alias Oneiroi.Brain.Toolkit
   alias Oneiroi.Brain.Tools
 
@@ -779,7 +780,7 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
 
   defp run("queue_triage_" <> action, args, h, actor, _me)
        when action in ~w(accept fold drop) do
-    ctx = args[:triage_ctx] || %{}
+    ctx = Map.put(args[:triage_ctx] || %{}, :head_of, &held_head(h, &1, &2))
     attrs = triage_attrs(args)
 
     case {action, List.wrap(args["tasks"])} do
@@ -992,6 +993,17 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
     case result do
       {:ok, _} -> "##{n} #{triage_past(action)}.\n\n" <> page_text(h, n)
       {:error, e} -> not_done() <> (e.details[:named] || e.meaning)
+    end
+  end
+
+  # The held step's artifact head now (sunna/queue#7): a held approval
+  # takes effect only at a pin that is still it.
+  defp held_head(h, source, act) do
+    with %{layers: layers} <- Sunna.queue_task(h, source),
+         %{artifact: artifact} <- Enum.find(List.flatten(layers), &(&1.act_id == act)) do
+      QueueHeads.head(h, artifact)
+    else
+      _none -> nil
     end
   end
 

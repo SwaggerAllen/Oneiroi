@@ -324,6 +324,25 @@ defmodule Oneiroi.Sunna.Queue.Task.Triage do
     end
   end
 
+  # An edit never removes a step a filing holds or one that owes folded
+  # work (sunna/queue#7, #10, example 54), saying what holds it.
+  defp held_refusals(s, %C.EditLayers{layers: layers} = c) when is_list(layers) do
+    task = s.tasks[c.task] || %{}
+    kept = for l <- layers, is_list(l), a <- l, is_map(a), id = get(a, :id), do: id
+    holding = Map.merge(Map.new(all_holds(task)), owes(task), fn _k, a, b -> a ++ b end)
+
+    case Enum.find(holding, fn {act, fs} -> fs != [] and act not in kept end) do
+      nil ->
+        :ok
+
+      {act, [f | _]} ->
+        {:error,
+         Error.new(:sunna_queue_step_held, :sunna_triage_step_held_3,
+           named: "#{act} is held by, or owes the work of, ##{f}, so an edit cannot remove it"
+         )}
+    end
+  end
+
   defp held_refusals(_s, _c), do: :ok
 
   defp held_refusal(s, n, act, how) do
@@ -693,11 +712,29 @@ defmodule Oneiroi.Sunna.Queue.Task.Triage do
           )
         ]
 
+      moved?(original, head) ->
+        [
+          ended(
+            c,
+            act,
+            "returned",
+            "close returned: its approval at #{original.pin} lapsed, the head having moved to #{head} while it was held"
+          )
+        ]
+
       true ->
         original = if is_binary(head), do: put_head(original, head), else: original
         retry(s, c, act, original, "took", "Taken up: what held it was decided.", fold, exec)
     end
   end
+
+  # A held approval whose pin is no longer the head lapses at once
+  # (sunna/queue#7, example 29); the head is the one read at the decision.
+  defp moved?(%C.DecideReview{outcome: "approved", pin: pin}, head)
+       when is_binary(pin) and is_binary(head),
+       do: pin != head
+
+  defp moved?(_original, _head), do: false
 
   # The close decided again after its end is folded; refused, only its
   # return is written.

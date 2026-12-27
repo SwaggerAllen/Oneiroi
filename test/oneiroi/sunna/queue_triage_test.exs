@@ -209,6 +209,20 @@ defmodule Oneiroi.Sunna.QueueTriageTest do
       run(s, cmd(C.ResetTask, %{task: 196, kind: "documents", reason: "again", note: "again"}))
 
     assert {:error, %{kind: :sunna_queue_step_held}} = result
+
+    # An edit leaving the held step out is refused, naming its filing.
+    kept = [[%{id: "196.2", name: "Review", type: "review", assignee: "witness:#{@h}"}]]
+    {_s, result} = run(s, cmd(C.EditLayers, %{task: 196, layers: kept, note: "trim"}))
+    assert {:error, %{kind: :sunna_queue_step_held}} = result
+    assert error_named(result) =~ "196.1 is held by, or owes the work of, #207"
+  end
+
+  test "54: an edit removing the owing step is refused, saying what it owes" do
+    s = fold_210(review_folded())
+    kept = [[%{id: "196.2", name: "Review", type: "review", assignee: "witness:#{@h}"}]]
+    {_s, result} = run(s, cmd(C.EditLayers, %{task: 196, layers: kept, note: "trim"}))
+    assert {:error, %{kind: :sunna_queue_step_held}} = result
+    assert error_named(result) =~ "#210"
   end
 
   test "43: her own drop of her filing is a withdrawal" do
@@ -294,6 +308,21 @@ defmodule Oneiroi.Sunna.QueueTriageTest do
         C.DecideReview,
         Map.merge(%{task: 196, act: "196.2", outcome: outcome, note: "her note"}, attrs)
       )
+
+  test "29, 21: a held approval takes effect when accepted, or lapses if the head has moved" do
+    s = review_folded()
+    {s, [%E.CloseHeld{}]} = run!(s, review("approved", %{pin: "abc1234", head: "abc1234"}))
+
+    accepted = %{release(210, "accepted", "196.2") | head: "abc1234"}
+    {_s, events} = run!(s, accepted)
+    assert %E.HeldCloseEnded{how: "took"} = Enum.find(events, &match?(%E.HeldCloseEnded{}, &1))
+
+    moved = %{release(210, "accepted", "196.2") | head: "def5678"}
+    {s2, events} = run!(s, moved)
+    assert %E.HeldCloseEnded{how: how} = Enum.find(events, &match?(%E.HeldCloseEnded{}, &1))
+    assert how != "took"
+    assert s2.acts["196.2"].status == "active"
+  end
 
   test "28: an approval held over a fold is thrown back as changes" do
     s = review_folded()

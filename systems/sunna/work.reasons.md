@@ -296,6 +296,8 @@ Some work is too long for a chat turn and is no activity anyone queued: bulk que
 
 The session is her own run and holds no authority she lacks, but it works under its task's name: a session taking, finishing or blocking another task's step would be a second run working that task, which sunna#163 forbids, under the wrong task's name. The owner's own moves on a task in scope are the bulk operations the session exists for. Questions and finds keep their existing routes so nothing a session meets widens what it was fired to do. Stopping on an issue, without improvising and without rollback, leaves the reader the record of what ran and the choice of whether to reverse it.
 
+Text until PR #480.
+
 ## sunna#267
 
 Every way a session can end is one the queue already has, so the task page, the bell and the record read it as they read any step. A ceiling on turns across runs bounds a session that keeps running out of turns and resuming, which per-run bounds alone never stop. The switch ends a live run at its event because a switch moved off must take its effect at once (agathos-daimon#38), and it is no stop because nobody stopped it: resting her line or pausing her other runs would punish work the switch does not govern.

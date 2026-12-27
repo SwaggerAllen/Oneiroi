@@ -192,6 +192,8 @@ The throwback is the template's answer to "back to where", and a review without 
 ## sunna#144
 A dependency means the whole task cannot start: one step blocked on another task while its siblings ran was never what waiting meant (sunna#81's reason already called it one bit). The wait is information for the order and the selection, not a lock: the people and agents working the queue know things the wait does not, and a move refused because of a wait would turn a priority into a gate nobody chose.
 
+Text until PR #480.
+
 ## sunna#145
 A block waiting on a task was the old shape of sunna#144. Making a task wait out of an activity's block would widen one step's stop into the whole task's, so nothing is converted. The witness counted the live ones in production before the build (0 live at cutover, counted 2026-12-04), so the cutover is hard: keeping a release path, a screen and a second cycle input for rows that do not exist would be code nobody can test against the real thing.
 
@@ -227,6 +229,8 @@ The transfer diff is written before anything exists, so it is a plan; only the d
 
 ## sunna#156
 Asking permission to write down a discovery costs a round trip and usually loses the discovery. A filed task authorizes nothing because the backlog's closed entry and the task's own reviews still stand between it and any build; enlarging the open outcome instead would change what the approval covered.
+
+Text until PR #480.
 
 ## sunna#159
 Each class has a different safe move: work already building would be harmed by a new gate, approved work needs only the transfer, and work still in design can adopt the form cheaply. One note naming the class makes the choice visible without rewriting anyone's work; the owner makes it because she knows where her task stands. An unchanged layer edit would record the note but mark the task forked, which says its layers left its template when they did not, so the note gets a move of its own.
