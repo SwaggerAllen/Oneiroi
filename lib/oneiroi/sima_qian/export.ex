@@ -106,6 +106,9 @@ defmodule Oneiroi.SimaQian.Export do
     "house-files" =>
       {:stream,
        "a house's or a succession workspace's files as events (seshat#162), every member's and no one resident's; the files themselves are in the house's or the workspace's repository, which is their record"},
+    "noun-history" =>
+      {:stream,
+       "her noun history's entries as rows (seshat/library#2), derived from nouns/history.json in her repository, which is their record; a rebuilt resident's rows are imported from it again"},
     "workspace" =>
       {:stream,
        "a succession's workspace and its roster (gaia#61): sealed with the succession, every member's and never the resident's; what it holds that travels is in its own repository"},

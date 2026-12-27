@@ -15,6 +15,8 @@ defmodule Oneiroi.Seshat.Store.HouseSpace do
     field(:head_sha, :string)
     field(:head_seq, :integer, default: 0)
     field(:imported_at, :utc_datetime_usec)
+    # When its units were last folded whole (seshat/household#5).
+    field(:units_at, :utc_datetime_usec)
   end
 
   @type t :: %__MODULE__{}
@@ -140,6 +142,41 @@ defmodule Oneiroi.Seshat.Store.HouseReactsRev do
     field(:thread, :string, primary_key: true)
     field(:seq, :integer, primary_key: true)
     field(:text, :string)
+  end
+
+  @type t :: %__MODULE__{}
+end
+
+defmodule Oneiroi.Seshat.Store.HouseUnit do
+  @moduledoc """
+  A house's unit as its shelf has it now (seshat/household#5): a shelf
+  document, a house thread's trunk or one of its replies, at the revision
+  the read model holds, with its classification's state, domains and
+  labels. Folded by `Projectors.HouseModel` with the rows it is derived
+  from, in the same transaction. `fields` is the unit's row as
+  `Household.Units` builds it, its words apart in `text`; `cite_key`
+  is what follows `house/<slug>:` in its citation, `stamp` its
+  passages' key under the model and chunk bound `basis` names.
+  """
+  use Ecto.Schema
+  @primary_key false
+  schema "seshat_house_unit" do
+    field(:space_kind, :string, primary_key: true)
+    field(:space_id, :binary_id, primary_key: true)
+    field(:unit, :string, primary_key: true)
+    field(:path, :string)
+    field(:kind, :string)
+    field(:revision, :string)
+    field(:cite_key, :string)
+    field(:author_id, :string)
+    field(:state, :string)
+    field(:current, :boolean)
+    field(:labels, {:array, :map}, default: [])
+    field(:text, :string, default: "")
+    field(:fields, :map, default: %{})
+    field(:stamp, :string)
+    field(:basis, :string)
+    field(:chunked, :boolean)
   end
 
   @type t :: %__MODULE__{}

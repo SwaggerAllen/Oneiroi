@@ -1781,6 +1781,25 @@ defmodule Oneiroi.Seshat do
     do: Journal.journals_entries_since(resident_id, since)
   )
 
+  @doc """
+  The query of her journal rows at the `{day, number}` pairs recall may
+  show before `today`, none of a `locked` session: what a turn's recall
+  reads of the rows some evidence named, for its admission to label and
+  check in the statement (kumbukumbu/retrieval#5); nil for no pair.
+  """
+  @spec journal_recall_query(String.t(), [{String.t(), integer()}], String.t(), [String.t()]) ::
+          Ecto.Query.t() | nil
+  defexport(journal_recall_query(resident_id, pairs, today, locked),
+    do: Journal.journals_recall(resident_id, pairs, today, locked)
+  )
+
+  @doc "The query of her scenes at the `{day, number}` pairs up to `today`, for recall's admission (kumbukumbu/retrieval#5); nil for no pair."
+  @spec scenes_recall_query(String.t(), [{String.t(), integer()}], String.t()) ::
+          Ecto.Query.t() | nil
+  defexport(scenes_recall_query(resident_id, pairs, today),
+    do: Journal.journals_scenes_recall(resident_id, pairs, today)
+  )
+
   @doc "Marks a todo done."
   @spec journal_done(String.t(), String.t(), pos_integer(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
@@ -1897,19 +1916,26 @@ defmodule Oneiroi.Seshat do
   )
 
   @doc """
-  The house's part of one turn, its units loaded once (seshat/household#4): the
-  admitted candidates, the meaning status, and what the turn's passage
-  reads, citations and recheck reuse.
+  The house's part of one turn (seshat/household#4, seshat/household#5):
+  her own promoted snapshots as candidates, the meaning status, and the
+  house its passage reads, citations and recheck read from.
   """
   defexport(house_turn(id, slug, audience), do: Household.retrieval_turn(id, slug, audience))
-  @doc "A paragraph vector's nearest admitted house passages, as recall hits."
-  defexport(house_nearest(house, vector, admitted, limit),
-    do: Household.retrieval_nearest(house, vector, admitted, limit)
+
+  @doc "A paragraph vector's nearest house passages of the units her recall reaches past `excluded`, as recall hits."
+  defexport(house_nearest(house, vector, excluded, limit),
+    do: Household.retrieval_nearest(house, vector, excluded, limit)
   )
 
-  @doc "House targets' metadata from the turn's one load."
+  @doc "The house units `targets` name that her recall reaches past `excluded`, read from their rows (seshat/household#5)."
+  defexport(house_named(house, targets, excluded),
+    do: Household.retrieval_named(house, targets, excluded)
+  )
+
+  @doc "House targets' metadata, read from the rows they name."
   defexport(house_metadata(house, targets), do: Household.retrieval_metadata(house, targets))
-  @doc "The turn's house load, read again only if the house has moved since."
+
+  @doc "The turn's house, its head moved on if the house has; nothing once she can no longer read it."
   defexport(house_recheck(house), do: Household.retrieval_recheck(house))
 
   @doc "Canonical units under the member's current access."
@@ -1924,6 +1950,21 @@ defmodule Oneiroi.Seshat do
   )
 
   # ---- what the other systems read of the subsystems (apsu#94) ----
+
+  @doc "A page of her document chunks nearest a vector, each with its document current in the model, and the next page's cursor (kumbukumbu/retrieval#6)."
+  defexport(document_chunk_page(id, vector, fetch, cursor),
+    do: Library.index_chunk_page(id, vector, fetch, cursor)
+  )
+
+  @doc "The query of her documents at the paths or of the lineages recall may admit at all, by `registry` (its registered kinds, identity paths and separate kinds), for its admission to check in the statement (kumbukumbu/retrieval#5); nil for none named."
+  defexport(documents_recall_query(resident_id, paths, lineages, registry),
+    do: Library.index_documents_recall(resident_id, paths, lineages, registry)
+  )
+
+  @doc "The query of her listed documents' chunks at the `{path, ordinal}` pairs, with their words, for recall's admission (kumbukumbu/retrieval#6); nil for no pair."
+  defexport(document_chunks_recall_query(resident_id, pairs, registry),
+    do: Library.index_document_chunks_recall(resident_id, pairs, registry)
+  )
 
   @doc "Paragraphs of admitted, current documents in the opening vector's model."
   defexport(admitted_chunks(id, vector, docs, limit),
@@ -1983,6 +2024,23 @@ defmodule Oneiroi.Seshat do
   defexport(noun_book_ambient(id, room, scope, book),
     do: Library.noun_book_ambient(id, room, scope, book)
   )
+
+  @doc "Her noun history as a turn's recall reaches it from her holds, read from its rows and admitted by the room (seshat/library#2)."
+  defexport(noun_book_reach(id, admission, room, scope, files, book),
+    do: Library.noun_book_reach(id, admission, room, scope, files, book)
+  )
+
+  @doc "Her noun book read whole from the tree `files` names while its rows were never recorded, else nil (seshat/library#2): a repository read, made before any transaction."
+  defexport(noun_book_unrecorded(id, files), do: Library.noun_book_unrecorded(id, files))
+
+  @doc "Queues her noun history's import, which records or mends its rows from the repository (seshat/library#2)."
+  defexport(noun_book_queue_import(id), do: Library.noun_book_queue_import(id))
+
+  @doc "The reach with the entries `names` name and what they depend on (seshat/library#2)."
+  defexport(noun_book_grow(reach, names), do: Library.noun_book_grow(reach, names))
+
+  @doc "The reach's docs with her active holds, and each hold's alternative (seshat/library#2)."
+  defexport(noun_book_docs(reach), do: Library.noun_book_docs(reach))
 
   @doc "The history as `load/1` reads it, from the head `files` names (`{:ok, %{path => blob sha}}`): its parse held under her and the blob's sha (apsu#79), so an unchanged book is neither read nor parsed again. Inside `once/1` the book this process holds at that sha is used first, and a miss reads through the cache and is held. A head without the file, or one not read, is `load/1`'s."
   defexport(noun_book_at(id, arg2), do: Library.noun_book_load_at(id, arg2))

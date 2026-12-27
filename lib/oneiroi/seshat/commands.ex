@@ -225,6 +225,16 @@ defmodule Oneiroi.Seshat.Commands do
     use Oneiroi.Command, fields: [:id, :space_kind, :space_id, :sha, :files]
   end
 
+  defmodule RecordNounHistory do
+    # Her noun history's entries from `from`, as `NounHistoryWritten` (seshat/library#2).
+    use Oneiroi.Command, fields: [:id, :from, :rows, :total, :blob_sha]
+  end
+
+  defmodule RefoldHouseUnits do
+    # A space's units folded again from its rows (seshat/household#5).
+    use Oneiroi.Command, fields: [:id, :space_kind, :space_id]
+  end
+
   defmodule RemoveHouseSpace do
     # A removed succession workspace's rows dropped (sima-qian#77 as
     # seshat#162 amends it); its repository is kept.

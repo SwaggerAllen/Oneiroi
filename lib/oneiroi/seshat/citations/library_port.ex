@@ -17,6 +17,15 @@ defmodule Oneiroi.Seshat.Citations.LibraryPort do
   @callback noun_book(resident_id :: String.t(), reader :: term(), room :: term()) ::
               {list(), term()}
 
+  @doc "The noun book as a reader sees it, over the entries `names` name and what they depend on (`Library.NounBook.read_named/5`, seshat/library#2)."
+  @callback noun_book_named(
+              resident_id :: String.t(),
+              reader :: term(),
+              room :: term(),
+              names :: [String.t()],
+              backlinks :: boolean()
+            ) :: {list(), term()}
+
   @doc "Her library aggregate's state, read from its stream."
   @callback state(resident_id :: String.t()) :: map()
 

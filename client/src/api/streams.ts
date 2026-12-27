@@ -21,6 +21,7 @@ export const STREAMS = [
   'library',
   'memory',
   'memory-reports',
+  'noun-history',
   'pieces',
   'platform',
   'plugins',

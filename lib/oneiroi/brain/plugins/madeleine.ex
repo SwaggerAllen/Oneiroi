@@ -71,14 +71,7 @@ defmodule Oneiroi.Brain.Plugins.Madeleine do
   defp madeleine(%{mode: :preview}, _vector, _indexed), do: nil
 
   defp madeleine(turn, vector, indexed),
-    do:
-      Kumbukumbu.madeleine_near(
-        turn.resident_id,
-        vector,
-        turn.session_key,
-        indexed,
-        Map.get(turn, :bookmark_rows)
-      )
+    do: Kumbukumbu.madeleine_near(turn.resident_id, vector, turn.session_key, indexed)
 
   defp madeleine_text(nil, _zone), do: ""
 
