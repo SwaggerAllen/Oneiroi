@@ -101,6 +101,15 @@ defmodule Oneiroi.Sunna.Wake.Log do
   def retry?(%{kind: kind}), do: kind in @retried
   def retry?(_other), do: false
 
+  @doc """
+  How long after its `failures`th failure a retried wake waits
+  (sunna/questions#3, sunna/wakes#4): a minute, then two, then four, so
+  a crashed turn's cause (a query cancelled, a session restarting) is
+  given time to clear.
+  """
+  def retry_seconds(failures) when is_integer(failures),
+    do: 60 * Integer.pow(2, max(failures - 1, 0))
+
   defp failure_kind(%{kind: kind}) when is_atom(kind), do: Atom.to_string(kind)
   defp failure_kind(_other), do: "unknown"
 

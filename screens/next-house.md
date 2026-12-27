@@ -752,7 +752,7 @@ it, straight to the list, unless the step back is already the list.
     ready or active step's page, else the task's. A reply there that
     mentions someone says the server's note under the box.
     *Proposed by task #257's decision transfer, not built (client#43,
-    seshat/turns#2, seshat/turns#3, sunna/wakes#4, sunna/work#3 to #5,
+    seshat/turns#2, seshat/turns#3, sunna/wakes#5, sunna/work#3 to #5,
     sunna/coder#3):* under an open task, beside its thread, one entry for
     each resident on the task and one for its worker, `Thread · <resident>
     · <resident>`; a resident's entry opens her task session as a
