@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { api, type NounDocument } from '../../api/client';
+import { api, type EventPage, type NounDocument } from '../../api/client';
 import { ScrollArea } from '../shell/ScrollArea';
 import { BackBar } from './BackBar';
 import { recordsKey } from './keys';
@@ -42,6 +42,7 @@ export function NounPage({ doc, docs, open }: { doc: NounDocument; docs: NounDoc
     <div className={css.meta}>{doc.kind} · {doc.retired ? 'retired' : doc.full ? 'full document' : 'placeholder'}</div>
     <h1 className={css.title}>{doc.name}</h1>
     {doc.aliases.map(a => <p key={a.id}>Also known as {a.text} · {a.observed} · {a.source}</p>)}
+    {doc.event_page && <EventSection page={doc.event_page} />}
     {doc.summary && <section className={css.card}><h2 className={css.cardHeading}>Her current reading</h2><p>{doc.summary.text}</p>{doc.summary.cites?.map(link)}</section>}
     {doc.observations.map(o => <article className={css.card} key={o.id} id={o.id}>
       <div className={css.meta}>{o.observed} · {o.actor}{o.inference && ' · inference'}{o.superseded_by && ' · superseded'}{(o.disagrees || o.disagreement) && ' · disagreement'}</div>
@@ -53,4 +54,22 @@ export function NounPage({ doc, docs, open }: { doc: NounDocument; docs: NounDoc
     <h2 className={css.cardHeading}>{doc.history_label}</h2>
     {doc.history.map(e => <p key={e.id}>{e.recorded} · {e.actor} · {e.op.replaceAll('_', ' ')} {e.reason} {e.state}</p>)}
   </>;
+}
+
+const FORMS = { one_off: 'one-off', recurring: 'recurring', irregular: 'irregular' } as const;
+
+// An event's time or pattern in plain words with each version's validity,
+// and its occurrences with their derived time, status and what was said
+// about each in before, during and after order (screen:next-records).
+// Read only: no control here writes an event.
+export function EventSection({ page }: { page: EventPage }) {
+  return <section className={css.card} aria-label="Event">
+    <h2 className={css.cardHeading}>{page.form ? FORMS[page.form] : 'event'} · {page.zone}{page.quiet && ' · notice quieted'}</h2>
+    {page.versions.map(v => <p key={v.id}>{v.words} · from {v.from ?? 'unknown'}{v.to ? ` to ${v.to}` : ''}{v.superseded_by && ' · corrected'}{v.proposed && ' · proposed'}</p>)}
+    {page.times.map(t => <p key={t.id}>{t.words}{t.superseded_by && ' · corrected'}{t.proposed && ' · proposed'}</p>)}
+    {page.occurrences.map(o => <article key={o.citation} id={o.citation} className={css.card}>
+      <div className={css.meta}>{o.time} · {o.due}{o.moved_from && ` · moved from ${o.moved_from}`}{o.joined && ' · joined'}{o.retired && ' · retired'}</div>
+      {o.observations.map(x => <p key={x.id}>{x.position} · {x.text}{x.how === 'placed' && ' · placed'}{x.set && ' · one of several'}</p>)}
+    </article>)}
+  </section>;
 }

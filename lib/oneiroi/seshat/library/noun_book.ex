@@ -244,7 +244,7 @@ defmodule Oneiroi.Seshat.Library.NounBook do
   def read(id, reader, room \\ []) do
     {events, _} = load(id)
     filings = if reader == :resident and events != [], do: filings(id, room), else: []
-    holds = for f <- filings, f.effect["state"] == "active", do: f.subject
+    holds = for f <- filings, f.effect["state"] == "active", do: hold(f)
     visible = predicate(id, reader, events)
     # The shared ledger decides the current state and room on every read.
     rows = Enum.reject(events, &(&1["op"] == "report")) ++ reports(filings, events)
@@ -271,7 +271,7 @@ defmodule Oneiroi.Seshat.Library.NounBook do
         do: [],
         else: Enum.filter(filings(id, scope), &(&1.effect["state"] == "active"))
 
-    project = fn holds -> NounView.project(events, reachable, Enum.map(holds, & &1.subject)) end
+    project = fn holds -> NounView.project(events, reachable, Enum.map(holds, &hold/1)) end
     {project.(active), for(f <- active, do: {f, project.(List.delete(active, f))})}
   end
 
@@ -481,8 +481,34 @@ defmodule Oneiroi.Seshat.Library.NounBook do
     end
 
     active = reach.active
-    project = fn holds -> NounView.project(events, reachable, Enum.map(holds, & &1.subject)) end
+    project = fn holds -> NounView.project(events, reachable, Enum.map(holds, &hold/1)) end
     {project.(active), for(f <- active, do: {f, project.(List.delete(active, f))})}
+  end
+
+  @doc """
+  Her event nouns' ids, read from the recorded entries alone, never the
+  book whole (kumbukumbu/memory#20): a noun created as an event or given
+  the kind since. `:unrecorded` before her import lands.
+  """
+  def event_nouns(id) do
+    case head(id) do
+      nil ->
+        :unrecorded
+
+      %{total: 0} ->
+        []
+
+      _ ->
+        query =
+          from(n in NounEvent,
+            where: n.resident_id == ^id and n.op in ["create", "kind"],
+            where: fragment("?->>'kind'", n.row) == "event",
+            distinct: true,
+            select: n.noun
+          )
+
+        Scope.resident(id, fn -> Repo.all(query) end)
+    end
   end
 
   @doc """
@@ -509,7 +535,7 @@ defmodule Oneiroi.Seshat.Library.NounBook do
     reach = if backlinks, do: linking(reach), else: reach
     events = reach.rows |> Enum.sort_by(&elem(&1, 0)) |> Enum.map(&elem(&1, 1).row)
     filings = if reader == :resident and events != [], do: filings(id, room), else: []
-    holds = for f <- filings, f.effect["state"] == "active", do: f.subject
+    holds = for f <- filings, f.effect["state"] == "active", do: hold(f)
     visible = predicate(id, reader, events)
     rows = Enum.reject(events, &(&1["op"] == "report")) ++ reports(filings, events)
     {NounView.project(rows, visible, holds), filings}
@@ -599,6 +625,15 @@ defmodule Oneiroi.Seshat.Library.NounBook do
     end
   end
 
+  @event_reasons ~w(occurrence_miscomputed observation_misplaced)
+
+  # What a filing's effect holds out: a part by its id, or for an event's
+  # reason what its own fold holds (seshat/memory_reports#5).
+  defp hold(%{reason: reason, effect: e, number: n}) when reason in @event_reasons,
+    do: %{reason: reason, target: e["target"], number: n}
+
+  defp hold(f), do: f.subject
+
   defp predicate(_, :resident, _), do: fn _ -> true end
   defp predicate(id, {:witness, account}, _), do: fn e -> witness?(id, account, e) end
 
@@ -608,7 +643,9 @@ defmodule Oneiroi.Seshat.Library.NounBook do
     fn e ->
       input = %{id: e["id"], labels: labels(e["labels"])}
 
-      not MapSet.member?(protected, e["id"]) and
+      # A link to her witness's dates reaches her and him alone
+      # (kumbukumbu/memory#21): a date carries no domain of its own.
+      not MapSet.member?(protected, e["id"]) and e["dates"] in [nil, []] and
         Kumbukumbu.noun_reach(id, [input], audience).allowed != []
     end
   end

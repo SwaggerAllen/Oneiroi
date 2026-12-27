@@ -2230,4 +2230,19 @@ export type NounDocument = {
   noun: string; sides: string[]; name: string; kind: string; full: boolean; retired: boolean;
   observations: NounPart[]; aliases: NounPart[]; history: NounPart[]; history_label: string;
   summary: NounPart | null; backlinks: { noun: string; observation: string }[];
+  event_page?: EventPage;
+};
+
+// An event's page as the reader's view reaches it (kumbukumbu/memory#12 to #19).
+export type EventPage = {
+  form: 'one_off' | 'recurring' | 'irregular' | null; zone: string; quiet: boolean;
+  versions: { id: string; words: string; from: string | null; to: string | null; superseded_by: string | null; in_force: boolean; proposed: boolean }[];
+  times: { id: string; words: string; superseded_by: string | null; proposed: boolean }[];
+  occurrences: EventOccurrence[];
+};
+
+export type EventOccurrence = {
+  citation: string; time: string; due: string; moved_from: string | null; not_generated_since: boolean;
+  joined: { with: string } | null; retired: boolean;
+  observations: { id: string; text: string; position: 'before' | 'during' | 'after'; how: 'explicit' | 'placed'; placement: string | null; set: boolean }[];
 };

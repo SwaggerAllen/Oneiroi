@@ -1,0 +1,609 @@
+defmodule Oneiroi.Seshat.Library.EventView do
+  @moduledoc """
+  An event's record as a reading reaches it (kumbukumbu/memory#12 to
+  #20): its pattern versions and one-off times, its minted occurrences
+  with their identities, statuses, remaps and joins, and where each
+  observation sits, folded from the rows this reader can read and no
+  others, so what a reader cannot reach is absent and never marked
+  (kumbukumbu/memory#19). Times are as said; the reads below turn them
+  into instants in a zone and count nothing that is not reached.
+  """
+  alias Oneiroi.Seshat.Library.EventTime, as: T
+
+  @ops ~w(pattern time accept end zone mint extra status attach place candidate confirm remap propose_remap decline_remap join propose_join decline_join quiet unquiet)
+  @observations ~w(first observe)
+  # How far back a last-time link or a next occurrence is looked for.
+  @back 400
+  @ahead 400
+
+  @doc "The rows only an event takes."
+  def ops, do: @ops
+
+  @doc """
+  The event's record from the rows this reading reaches (already
+  filtered and closed), and the event effects active on them (each
+  `%{reason, target, number}`, seshat/memory_reports#5).
+  """
+  def fold(rows, retired_at, holds) do
+    proposals = for r <- rows, r["proposed"] == true, do: r["id"]
+    accepted = MapSet.new(for %{"op" => "accept", "part" => p} <- rows, do: p)
+    in_force = fn r -> r["proposed"] != true or MapSet.member?(accepted, r["id"]) end
+
+    superseded =
+      for r <- rows,
+          r["op"] in ~w(pattern time status),
+          is_binary(r["supersedes"]),
+          in_force.(r),
+          into: %{},
+          do: {r["supersedes"], r["id"]}
+
+    versions = versions(rows, in_force, superseded)
+    times = for r <- rows, r["op"] == "time", do: time(r, in_force, superseded)
+    occurrences = occurrences(rows, superseded)
+    visible = MapSet.new(Map.keys(occurrences))
+    held_places = for %{reason: "observation_misplaced", target: t} <- holds, do: t
+
+    %{
+      form: form(rows, in_force),
+      zone: Enum.reduce(rows, nil, &zone/2),
+      quiet: Enum.reduce(rows, false, &quiet/2),
+      retired_at: retired_at,
+      versions: versions,
+      times: times,
+      occurrences: occurrences |> Map.values() |> Enum.sort_by(& &1.order),
+      attachments: attachments(rows, visible, held_places),
+      candidates: candidates(rows),
+      proposals: pending(rows, proposals, accepted, visible),
+      held: for(%{reason: "occurrence_miscomputed", target: t} <- holds, do: t)
+    }
+  end
+
+  defp zone(%{"op" => "zone", "zone" => zone}, _), do: zone
+  defp zone(_, zone), do: zone
+
+  defp quiet(%{"op" => "quiet"}, _), do: true
+  defp quiet(%{"op" => "unquiet"}, _), do: false
+  defp quiet(_, quiet), do: quiet
+
+  defp candidates(rows) do
+    for %{"op" => "candidate"} = r <- rows, not settled?(rows, r["part"], r) do
+      %{id: r["id"], part: r["part"], considered: r["considered"], actor: r["actor"]}
+    end
+  end
+
+  defp time(r, in_force, superseded) do
+    %{
+      id: r["id"],
+      when: r["when"],
+      words: T.once_words(r["when"]),
+      superseded_by: superseded[r["id"]],
+      proposed: not in_force.(r),
+      labels: r["labels"]
+    }
+  end
+
+  # Each version with its validity: a change ends the one it changes at
+  # the instant it takes effect from, an end at its own instant, a
+  # correction supersedes over the whole validity of what it corrects.
+  defp versions(rows, in_force, superseded) do
+    patterns = for r <- rows, r["op"] == "pattern", into: %{}, do: {r["id"], r}
+    cut = Enum.reduce(rows, %{}, &cut(&1, &2, in_force))
+
+    for %{"op" => "pattern"} = r <- rows do
+      {from, to} = validity(patterns, cut, r["id"])
+
+      %{
+        id: r["id"],
+        rule: r["rule"],
+        words: T.words(r["rule"]),
+        from: from,
+        to: to,
+        superseded_by: superseded[r["id"]],
+        supersedes: r["supersedes"],
+        changes: r["changes"],
+        proposed: not in_force.(r),
+        in_force: in_force.(r) and is_nil(superseded[r["id"]]),
+        labels: r["labels"]
+      }
+    end
+  end
+
+  defp cut(%{"op" => "pattern", "changes" => old, "from" => from} = r, acc, in_force)
+       when is_binary(old) do
+    if in_force.(r), do: Map.update(acc, old, [from], &[from | &1]), else: acc
+  end
+
+  defp cut(%{"op" => "end", "part" => old, "at" => at}, acc, _),
+    do: Map.update(acc, old, [at], &[at | &1])
+
+  defp cut(_, acc, _), do: acc
+
+  defp validity(patterns, cut, id) do
+    r = patterns[id]
+
+    case r["supersedes"] do
+      old when is_binary(old) and is_map_key(patterns, old) ->
+        validity(patterns, cut, old)
+
+      _ ->
+        to =
+          [r["until"] | Map.get(cut, id, [])]
+          |> Enum.reject(&is_nil/1)
+          |> Enum.map(&T.bound/1)
+          |> Enum.reject(&is_nil/1)
+          |> Enum.min(NaiveDateTime, fn -> nil end)
+
+        {r["from"], to && NaiveDateTime.to_iso8601(to)}
+    end
+  end
+
+  # One-off, recurring or irregular, by the last act that says which.
+  defp form(rows, in_force), do: Enum.reduce(rows, nil, &form_step(&1, &2, in_force))
+
+  defp form_step(%{"op" => "end"}, _, _), do: "irregular"
+  defp form_step(%{"op" => "extra"}, nil, _), do: "irregular"
+
+  defp form_step(%{"op" => "pattern"} = r, form, in_force),
+    do: if(first_in_force?(r, in_force), do: "recurring", else: form)
+
+  defp form_step(%{"op" => "time"} = r, form, in_force),
+    do: if(first_in_force?(r, in_force), do: "one_off", else: form)
+
+  defp form_step(_, form, _), do: form
+
+  defp first_in_force?(r, in_force), do: in_force.(r) and is_nil(r["supersedes"])
+
+  defp occurrences(rows, superseded) do
+    rows
+    |> Enum.with_index()
+    |> Enum.reduce(%{}, fn {r, i}, acc -> occurrence_row(r, i, acc, superseded) end)
+  end
+
+  defp occurrence_row(%{"op" => "mint", "occurrence" => o} = r, i, acc, _),
+    do: Map.put(acc, o, minted(r, i, r["slot"], nil))
+
+  defp occurrence_row(%{"op" => "extra", "occurrence" => o} = r, i, acc, _),
+    do: Map.put(acc, o, minted(r, i, nil, r["when"]))
+
+  defp occurrence_row(%{"op" => "remap", "occurrence" => o} = r, _, acc, _)
+       when is_map_key(acc, o) do
+    Map.update!(acc, o, fn occ ->
+      remap = %{id: r["id"], slot: r["slot"], at: r["recorded"]}
+      %{occ | slot: r["slot"], remaps: occ.remaps ++ [remap]}
+    end)
+  end
+
+  defp occurrence_row(%{"op" => "status", "occurrence" => o} = r, _, acc, superseded)
+       when is_map_key(acc, o) do
+    if superseded[r["id"]] do
+      acc
+    else
+      status = Map.take(r, ~w(id status when recorded source observed))
+      Map.update!(acc, o, &%{&1 | statuses: &1.statuses ++ [status]})
+    end
+  end
+
+  defp occurrence_row(%{"op" => "join", "occurrence" => a, "with" => b} = r, _, acc, _)
+       when is_map_key(acc, a) and is_map_key(acc, b) do
+    joined = %{by: r["actor"], at: r["recorded"], id: r["id"]}
+
+    acc
+    |> Map.update!(a, &%{&1 | joined: Map.put(joined, :with, b)})
+    |> Map.update!(b, &%{&1 | joined: Map.put(joined, :with, a)})
+  end
+
+  defp occurrence_row(_, _, acc, _), do: acc
+
+  defp minted(r, i, slot, explicit) do
+    %{
+      id: r["occurrence"],
+      citation: r["noun"] <> "#" <> r["occurrence"],
+      row: r["id"],
+      order: i,
+      slot: slot,
+      explicit: explicit,
+      minted_by: r["actor"],
+      statuses: [],
+      remaps: [],
+      joined: nil
+    }
+  end
+
+  # Where each observation sits: her explicit attachment, a placement
+  # only while nothing later settles it and no report holds it out, and
+  # otherwise the event as a whole (kumbukumbu/memory#16). Only reached
+  # occurrences count; an attachment to none reached reads as one of
+  # the event as a whole (kumbukumbu/memory#19).
+  defp attachments(rows, visible, held_places) do
+    places = for %{"op" => "place"} = r <- rows, into: %{}, do: {r["id"], r}
+
+    rows
+    |> Enum.reduce(%{}, &attachment(&1, &2, places, held_places))
+    |> Enum.map(fn {part, a} ->
+      {part, %{a | occurrences: Enum.filter(a.occurrences, &MapSet.member?(visible, &1))}}
+    end)
+    |> Enum.reject(fn {_, a} -> a.occurrences == [] end)
+    |> Map.new()
+  end
+
+  defp attachment(%{"op" => op, "about" => [_ | _] = about} = r, acc, _, _)
+       when op in @observations,
+       do: Map.put(acc, r["id"], %{occurrences: about, how: "explicit", by: r["id"]})
+
+  defp attachment(%{"op" => "attach", "part" => p} = r, acc, _, _),
+    do: Map.put(acc, p, %{occurrences: r["occurrences"] || [], how: "explicit", by: r["id"]})
+
+  defp attachment(%{"op" => "place", "part" => p} = r, acc, _, held_places) do
+    if r["id"] in held_places, do: acc, else: Map.put(acc, p, placed(r))
+  end
+
+  defp attachment(%{"op" => "confirm", "part" => place} = r, acc, places, _)
+       when is_map_key(places, place) do
+    p = places[place]
+    Map.put(acc, p["part"], %{occurrences: p["occurrences"], how: "explicit", by: r["id"]})
+  end
+
+  defp attachment(_, acc, _, _), do: acc
+
+  defp placed(r) do
+    %{
+      occurrences: r["occurrences"],
+      how: "placed",
+      by: r["id"],
+      placement: r["id"],
+      reason: r["reason"],
+      actor: r["actor"]
+    }
+  end
+
+  defp settled?(rows, part, candidate) do
+    later = Enum.drop_while(rows, &(&1["id"] != candidate["id"]))
+    Enum.any?(later, &(&1["op"] in ~w(attach place) and &1["part"] == part))
+  end
+
+  defp pending(rows, proposals, accepted, visible) do
+    declined = MapSet.new(for r <- rows, r["op"] in ~w(decline_remap decline_join), do: r["part"])
+
+    remaps =
+      for %{"op" => "propose_remap"} = r <- rows,
+          MapSet.member?(visible, r["occurrence"]),
+          not MapSet.member?(declined, r["id"]),
+          not remapped_after?(rows, r),
+          do: %{
+            id: r["id"],
+            kind: "remap",
+            occurrence: r["occurrence"],
+            slot: r["slot"],
+            actor: r["actor"]
+          }
+
+    joins =
+      for %{"op" => "propose_join"} = r <- rows,
+          MapSet.member?(visible, r["occurrence"]) and MapSet.member?(visible, r["with"]),
+          not MapSet.member?(declined, r["id"]),
+          do: %{
+            id: r["id"],
+            kind: "join",
+            occurrence: r["occurrence"],
+            with: r["with"],
+            actor: r["actor"]
+          }
+
+    inferred =
+      for r <- rows,
+          r["id"] in proposals,
+          not MapSet.member?(accepted, r["id"]),
+          do: %{
+            id: r["id"],
+            kind: r["op"],
+            actor: r["actor"],
+            evidence: r["evidence"] || [],
+            inference: true
+          }
+
+    remaps ++ joins ++ inferred
+  end
+
+  defp remapped_after?(rows, proposal) do
+    rows
+    |> Enum.drop_while(&(&1["id"] != proposal["id"]))
+    |> Enum.any?(&(&1["op"] == "remap" and &1["occurrence"] == proposal["occurrence"]))
+  end
+
+  @doc """
+  The rows rewritten so an attachment names only occurrences this
+  reading reaches: an identity it cannot reach is not shown, not even
+  as a blank (kumbukumbu/memory#19).
+  """
+  def scrub(rows) do
+    visible =
+      MapSet.new(for r <- rows, r["op"] in ~w(mint extra), do: r["occurrence"])
+
+    Enum.map(rows, fn r -> Enum.reduce(~w(about occurrences), r, &scrub_key(&1, &2, visible)) end)
+  end
+
+  defp scrub_key(key, r, visible) do
+    case r[key] do
+      list when is_list(list) -> Map.put(r, key, Enum.filter(list, &MapSet.member?(visible, &1)))
+      _ -> r
+    end
+  end
+
+  # ---- reads, in a zone ----
+
+  @doc "A version by its id."
+  def version(event, id), do: Enum.find(event.versions, &(&1.id == id))
+
+  @doc "The one-off's current time."
+  def current_time(event),
+    do: Enum.find(Enum.reverse(event.times), &(is_nil(&1.superseded_by) and not &1.proposed))
+
+  @doc "The occurrence by its identity, or nil."
+  def occurrence(event, id), do: Enum.find(event.occurrences, &(&1.id == id))
+
+  @doc """
+  Where a minted occurrence's time comes from now, and what it is: its
+  slot's version and nominal start, the one-off's time, or its own
+  explicit time; then any move, postponement or cancellation on it
+  (kumbukumbu/memory#14). `source` names the row its time derives from.
+  """
+  def derive(event, occ, zone) do
+    base = base(event, occ, zone)
+
+    case List.last(occ.statuses) do
+      nil ->
+        base
+
+      %{"status" => "cancelled"} = s ->
+        Map.merge(base, %{status: "cancelled", status_row: s["id"]})
+
+      %{"status" => status} = s when status in ~w(moved postponed time) ->
+        interval = if s["when"], do: T.once_interval(s["when"], zone)
+
+        Map.merge(base, %{
+          status: status,
+          status_row: s["id"],
+          moved_from: base.interval,
+          interval: interval,
+          start: s["when"] && T.once_start(s["when"]),
+          source: s["id"],
+          approximate: match?(%{"approx" => _}, s["when"])
+        })
+    end
+  end
+
+  defp base(_event, %{explicit: w} = occ, zone) when is_map(w) do
+    %{
+      occurrence: occ.id,
+      source: occ.row,
+      interval: T.once_interval(w, zone),
+      start: T.once_start(w),
+      generated: true,
+      approximate: match?(%{"approx" => _}, w),
+      status: nil
+    }
+  end
+
+  defp base(event, %{slot: %{"once" => true}} = occ, zone) do
+    case current_time(event) do
+      nil ->
+        %{
+          occurrence: occ.id,
+          source: nil,
+          interval: nil,
+          start: nil,
+          generated: true,
+          status: nil,
+          approximate: false
+        }
+
+      t ->
+        %{
+          occurrence: occ.id,
+          source: t.id,
+          interval: T.once_interval(t.when, zone),
+          start: T.once_start(t.when),
+          generated: true,
+          approximate: match?(%{"approx" => _}, t.when),
+          status: nil
+        }
+    end
+  end
+
+  defp base(event, %{slot: %{"version" => vid, "start" => start}} = occ, zone) do
+    v = version(event, vid)
+    {:ok, s} = T.local(start)
+
+    generated =
+      v != nil and v.in_force and T.valid?(s, T.bound(v.from), T.bound(v.to)) and
+        T.slot?(v.rule, s, T.bound(v.from))
+
+    rule = if v, do: v.rule, else: %{"times" => ["00:00"]}
+
+    %{
+      occurrence: occ.id,
+      source: vid,
+      interval: T.slot_interval(rule, s, zone),
+      start: s,
+      generated: generated,
+      approximate: false,
+      status: nil
+    }
+  end
+
+  @doc """
+  The occurrences whose time meets `[a, b)` (instants), each once
+  (kumbukumbu/memory#17): generated slots, minted or not, the one-off,
+  and minted occurrences no slot generates now; cancelled ones marked,
+  held ones (seshat/memory_reports#5) and those after a retirement
+  absent, a joined pair once.
+  """
+  def within(event, zone, a, b, opts \\ []) do
+    minted = Map.new(event.occurrences, &{bound_to(&1), &1})
+    held = MapSet.new(event.held)
+
+    generated =
+      for v <- event.versions,
+          v.in_force,
+          from = T.bound(v.from),
+          from != nil,
+          s <- T.slots(v.rule, from, T.bound(v.to), zone, a, b) do
+        key = "#{v.id}@#{NaiveDateTime.to_iso8601(s.start)}"
+
+        case minted[key] do
+          nil ->
+            %{
+              occurrence: nil,
+              source: v.id,
+              interval: s.interval,
+              start: s.start,
+              generated: true,
+              approximate: false,
+              status: nil,
+              key: key
+            }
+
+          occ ->
+            derive(event, occ, zone) |> Map.put(:key, key)
+        end
+      end
+
+    once =
+      case {event.form, current_time(event), minted["once"]} do
+        {"one_off", %{} = t, nil} ->
+          [
+            %{
+              occurrence: nil,
+              source: t.id,
+              interval: T.once_interval(t.when, zone),
+              start: T.once_start(t.when),
+              generated: true,
+              approximate: match?(%{"approx" => _}, t.when),
+              status: nil,
+              key: "once"
+            }
+          ]
+
+        _ ->
+          []
+      end
+
+    covered = MapSet.new(generated, & &1.key)
+
+    others =
+      for occ <- event.occurrences,
+          not MapSet.member?(covered, bound_to(occ)),
+          d = derive(event, occ, zone),
+          do: Map.put(d, :key, bound_to(occ))
+
+    (generated ++ once ++ others)
+    |> Enum.uniq_by(& &1.key)
+    |> Enum.reject(&(is_nil(&1.interval) or MapSet.member?(held, &1.occurrence)))
+    |> Enum.filter(&T.meets?(&1.interval, a, b))
+    |> Enum.reject(&after_retirement?(event, &1))
+    |> one_per_join(event)
+    |> Enum.reject(&(Keyword.get(opts, :uncancelled, false) and &1.status == "cancelled"))
+    |> Enum.sort_by(&DateTime.to_unix(&1.interval.from))
+  end
+
+  defp bound_to(%{explicit: w} = occ) when is_map(w), do: "x:" <> occ.id
+  defp bound_to(%{slot: %{"once" => true}}), do: "once"
+  defp bound_to(%{slot: %{"version" => v, "start" => s}}), do: "#{v}@#{s}"
+
+  defp after_retirement?(%{retired_at: nil}, _), do: false
+
+  defp after_retirement?(%{retired_at: at}, o) do
+    {:ok, retired, _} = DateTime.from_iso8601(at)
+    DateTime.compare(o.interval.from, retired) != :lt
+  end
+
+  defp one_per_join(list, event) do
+    {kept, _} =
+      Enum.reduce(list, {[], MapSet.new()}, fn o, {kept, seen} ->
+        occ = o.occurrence && occurrence(event, o.occurrence)
+        other = occ && occ.joined && occ.joined.with
+
+        if o.occurrence && MapSet.member?(seen, o.occurrence),
+          do: {kept, seen},
+          else: {kept ++ [o], if(other, do: MapSet.put(seen, other), else: seen)}
+      end)
+
+    kept
+  end
+
+  @doc "The last occurrence before an instant, not cancelled, among what this reading reaches; or nil."
+  def last_before(event, zone, at) do
+    event
+    |> within(zone, DateTime.add(at, -@back, :day), at, uncancelled: true)
+    |> Enum.filter(&(DateTime.compare(&1.interval.from, at) == :lt))
+    |> List.last()
+  end
+
+  @doc "The next occurrence from an instant on, among what this reading reaches; or nil."
+  def next_from(event, zone, at) do
+    event
+    |> within(zone, at, DateTime.add(at, @ahead, :day))
+    |> Enum.find(&(DateTime.compare(&1.interval.from, at) != :lt))
+  end
+
+  @doc """
+  Before, during or after (kumbukumbu/memory#16), derived on the read
+  from the observation's source time and the occurrence's current time,
+  never written: before when it precedes the earliest possible start,
+  after when it follows the latest possible end, during otherwise.
+  """
+  def position(observed, %{from: s, to: e}) do
+    case source_instant(observed) do
+      nil ->
+        nil
+
+      t ->
+        cond do
+          DateTime.compare(t, s) == :lt -> "before"
+          DateTime.compare(s, e) == :eq -> "after"
+          DateTime.compare(t, e) != :lt -> "after"
+          true -> "during"
+        end
+    end
+  end
+
+  @doc "An observation's source time as an instant (a day is its start, UTC)."
+  def source_instant(observed) when is_binary(observed) do
+    case DateTime.from_iso8601(observed) do
+      {:ok, t, _} ->
+        t
+
+      _ ->
+        case Date.from_iso8601(observed) do
+          {:ok, d} -> DateTime.new!(d, ~T[00:00:00], "Etc/UTC")
+          _ -> nil
+        end
+    end
+  end
+
+  def source_instant(_), do: nil
+
+  @doc "The observations attached to an occurrence, each with its position, in order of it."
+  def observations_of(event, observations, occurrence_id, interval) do
+    for o <- observations,
+        a = event.attachments[o["id"]],
+        a != nil,
+        occurrence_id in a.occurrences do
+      %{
+        observation: o,
+        how: a.how,
+        placement: Map.get(a, :placement),
+        set: length(a.occurrences) > 1,
+        position: interval && position(o["observed"], interval)
+      }
+    end
+    |> Enum.sort_by(fn x -> source_instant(x.observation["observed"]) |> sort_key() end)
+  end
+
+  defp sort_key(nil), do: 0
+  defp sort_key(t), do: DateTime.to_unix(t)
+
+  @doc "The observations of the event as a whole: those attached to no occurrence this reading reaches."
+  def of_the_whole(event, observations),
+    do: Enum.reject(observations, &Map.has_key?(event.attachments, &1["id"]))
+end

@@ -4758,7 +4758,7 @@
     },
     {
       "function": {
-        "description": "noun actions:\n- read: Read a noun by its noun or observation id, including its current reading and history.\n- record: Create a placeholder with text (name), kind (person, place, group, project, idea or other), source. For observe or alias give noun, text and source (transcript/session/turn, journal/day/number, seed/number or a citation). Optional observed date, narrower domain and person, inference, supersedes or disagrees observation id, links to noun ids. Grow at will. Summary takes text and cites observation ids. Merge into noun from other, propose_merge with text explaining why, or decline_merge. After merge write using the side's noun id for a later split. Narrow a part by id. Propose_kind takes kind. Ephemeral takes text.\n- search: Find names, aliases, observations and cited nouns by phrase. An empty phrase lists active nouns and growth offers.",
+        "description": "noun actions:\n- read: Read a noun by its noun or observation id, including its current reading and history. An event's occurrence citation (noun/<id>#<occurrence>) reads that occurrence: its time, whether it is due, and what was said about it.\n- record: Create a placeholder with text (name), kind (person, place, group, project, idea, event or other), source. For observe or alias give noun, text and source (transcript/session/turn, journal/day/number, seed/number or a citation). Optional observed date, narrower domain and person, inference, supersedes or disagrees observation id, links to noun ids. Grow at will. Summary takes text and cites observation ids. Merge into noun from other, propose_merge with text explaining why, or decline_merge. After merge write using the side's noun id for a later split. Narrow a part by id. Propose_kind takes kind. Ephemeral takes text. Events: pattern takes rule (every day, week, month or year; interval, weekdays, day, last_day, nth with weekday, month, times HH:MM, minutes), from and until local days, and supersedes for a correction or changes for a change from a day; time takes when (at YYYY-MM-DDTHH:MM, day, from and to, or approx from and to); cite takes occurrence or at and returns the occurrence's citation; status takes occurrence, status (moved, postponed or cancelled) and when; extra takes when; attach takes part (an observation) and occurrences; confirm takes part (a placement); remap takes occurrence and slot; join takes occurrence and with; accept or decline take proposal; end takes part (a version) and at; zone takes an IANA zone; quiet and unquiet. Observe takes about (occurrence citations or days) or refers (the words it is about, as next thursday or the last three).\n- search: Find names, aliases, observations and cited nouns by phrase. An empty phrase lists active nouns and growth offers. For events: day, or from and to (YYYY-MM-DD, your days), lists each occurrence meeting them once; linked (a noun id) lists the events citing it, retired true includes retired ones.",
         "name": "noun",
         "parameters": {
           "oneOf": [
@@ -4800,8 +4800,20 @@
             },
             {
               "properties": {
+                "about": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
                 "action": {
                   "const": "record",
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string"
+                },
+                "changes": {
                   "type": "string"
                 },
                 "cites": {
@@ -4814,6 +4826,9 @@
                   "type": "string"
                 },
                 "domain": {
+                  "type": "string"
+                },
+                "from": {
                   "type": "string"
                 },
                 "inference": {
@@ -4834,6 +4849,15 @@
                 "observed": {
                   "type": "string"
                 },
+                "occurrence": {
+                  "type": "string"
+                },
+                "occurrences": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
                 "op": {
                   "enum": [
                     "create",
@@ -4850,7 +4874,22 @@
                     "decline_merge",
                     "summary",
                     "narrow",
-                    "propose_kind"
+                    "propose_kind",
+                    "pattern",
+                    "time",
+                    "cite",
+                    "status",
+                    "extra",
+                    "attach",
+                    "confirm",
+                    "remap",
+                    "join",
+                    "accept",
+                    "decline",
+                    "end",
+                    "zone",
+                    "quiet",
+                    "unquiet"
                   ],
                   "type": "string"
                 },
@@ -4863,13 +4902,45 @@
                 "person": {
                   "type": "string"
                 },
+                "proposal": {
+                  "type": "string"
+                },
+                "refers": {
+                  "type": "string"
+                },
+                "rule": {
+                  "type": "object"
+                },
+                "slot": {
+                  "type": "object"
+                },
                 "source": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "moved",
+                    "postponed",
+                    "cancelled"
+                  ],
                   "type": "string"
                 },
                 "supersedes": {
                   "type": "string"
                 },
                 "text": {
+                  "type": "string"
+                },
+                "until": {
+                  "type": "string"
+                },
+                "when": {
+                  "type": "object"
+                },
+                "with": {
+                  "type": "string"
+                },
+                "zone": {
                   "type": "string"
                 }
               },
@@ -4885,11 +4956,22 @@
                   "const": "search",
                   "type": "string"
                 },
+                "day": {
+                  "type": "string"
+                },
                 "from": {
-                  "minimum": 0,
-                  "type": "integer"
+                  "type": "string"
+                },
+                "linked": {
+                  "type": "string"
                 },
                 "q": {
+                  "type": "string"
+                },
+                "retired": {
+                  "type": "boolean"
+                },
+                "to": {
                   "type": "string"
                 }
               },
@@ -4900,33 +4982,19 @@
             }
           ],
           "properties": {
-            "action": {
-              "type": "string"
-            },
-            "cites": {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
             "disagrees": {
               "type": "string"
             },
-            "domain": {
+            "at": {
               "type": "string"
             },
-            "for_action": {
-              "description": "The action to explain, if any.",
+            "text": {
               "type": "string"
             },
-            "from": {
-              "minimum": 0,
-              "type": "integer"
+            "other": {
+              "type": "string"
             },
-            "inference": {
-              "type": "boolean"
-            },
-            "kind": {
+            "action": {
               "type": "string"
             },
             "links": {
@@ -4935,10 +5003,13 @@
               },
               "type": "array"
             },
-            "noun": {
+            "kind": {
               "type": "string"
             },
-            "observed": {
+            "linked": {
+              "type": "string"
+            },
+            "supersedes": {
               "type": "string"
             },
             "op": {
@@ -4957,30 +5028,128 @@
                 "decline_merge",
                 "summary",
                 "narrow",
-                "propose_kind"
+                "propose_kind",
+                "pattern",
+                "time",
+                "cite",
+                "status",
+                "extra",
+                "attach",
+                "confirm",
+                "remap",
+                "join",
+                "accept",
+                "decline",
+                "end",
+                "zone",
+                "quiet",
+                "unquiet"
               ],
-              "type": "string"
-            },
-            "other": {
-              "type": "string"
-            },
-            "part": {
-              "type": "string"
-            },
-            "person": {
-              "type": "string"
-            },
-            "q": {
               "type": "string"
             },
             "source": {
               "type": "string"
             },
-            "supersedes": {
+            "for_action": {
+              "description": "The action to explain, if any.",
               "type": "string"
             },
-            "text": {
+            "inference": {
+              "type": "boolean"
+            },
+            "cites": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "from": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "status": {
+              "enum": [
+                "moved",
+                "postponed",
+                "cancelled"
+              ],
               "type": "string"
+            },
+            "part": {
+              "type": "string"
+            },
+            "until": {
+              "type": "string"
+            },
+            "zone": {
+              "type": "string"
+            },
+            "to": {
+              "type": "string"
+            },
+            "noun": {
+              "type": "string"
+            },
+            "day": {
+              "type": "string"
+            },
+            "proposal": {
+              "type": "string"
+            },
+            "slot": {
+              "type": "object"
+            },
+            "person": {
+              "type": "string"
+            },
+            "about": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "q": {
+              "type": "string"
+            },
+            "with": {
+              "type": "string"
+            },
+            "changes": {
+              "type": "string"
+            },
+            "occurrences": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "refers": {
+              "type": "string"
+            },
+            "domain": {
+              "type": "string"
+            },
+            "retired": {
+              "type": "boolean"
+            },
+            "rule": {
+              "type": "object"
+            },
+            "observed": {
+              "type": "string"
+            },
+            "occurrence": {
+              "type": "string"
+            },
+            "when": {
+              "type": "object"
             }
           },
           "required": [

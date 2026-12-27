@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
-import { NounPage } from './Nouns';
+import { EventSection, NounPage } from './Nouns';
 
 it('opens the projected history with cited links and no noun write controls', () => {
   const open = vi.fn();
@@ -11,4 +11,23 @@ it('opens the projected history with cited links and no noun write controls', ()
   expect(screen.getByText(doc.history_label)).toBeTruthy();
   fireEvent.click(screen.getByRole('button'));
   expect(open).toHaveBeenCalledWith('noun/2');
+});
+
+it('shows an event as records: its pattern in words, each occurrence due with what was said in order, and no write control', () => {
+  const page = {
+    form: 'recurring' as const, zone: 'Europe/London', quiet: false, times: [],
+    versions: [{ id: 'pattern/1', words: 'Every Thursday, at 19:00', from: '2026-11-01', to: null, superseded_by: null, in_force: true, proposed: false }],
+    occurrences: [{ citation: 'noun/1#a', time: 'Thu 2026-12-10 19:00', due: 'due', moved_from: null, not_generated_since: false, joined: null, retired: false,
+      observations: [
+        { id: 'observation/1', text: 'Dreading it', position: 'before' as const, how: 'explicit' as const, placement: null, set: false },
+        { id: 'observation/2', text: 'Went, glad I did', position: 'after' as const, how: 'placed' as const, placement: 'place/1', set: false },
+      ] }],
+  };
+  const { container } = render(<EventSection page={page} />);
+  expect(screen.getByText(/Every Thursday, at 19:00 · from 2026-11-01/)).toBeTruthy();
+  expect(screen.getByText(/Thu 2026-12-10 19:00 · due/)).toBeTruthy();
+  const said = screen.getAllByText(/^(before|after) ·/).map(p => p.textContent);
+  expect(said).toEqual(['before · Dreading it', 'after · Went, glad I did · placed']);
+  expect(container.querySelector('button')).toBeNull();
+  expect(container.textContent).not.toMatch(/happened|attended/);
 });

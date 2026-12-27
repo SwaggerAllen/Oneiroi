@@ -7,19 +7,29 @@ defmodule Oneiroi.Seshat.Library.Nouns do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat.Citations
   alias Oneiroi.Seshat.Error
+  alias Oneiroi.Seshat.Library.EventCommands
   alias Oneiroi.Seshat.Library.NounBook
   alias Oneiroi.Seshat.Library.NounView
 
-  @kinds ~w(person place group project idea other)
+  # Event is a starting kind for every resident (kumbukumbu/memory#12).
+  @kinds ~w(person place group project idea event other)
   @common [%{"kind" => "common_room"}]
+  @event_ops ~w(pattern time place candidate propose_remap propose_join accept decline end zone status extra attach confirm remap join quiet unquiet)
   @unknown [%{"kind" => "unclassified"}]
 
   def write(id, attrs, actor, pass \\ nil) do
     with {:ok, by} <- recorder(id, actor, pass, attrs["op"]),
          {rows, _} = book <- NounBook.load(id),
-         {:ok, changes} <- change(id, rows, attrs, by),
-         {:ok, _} <- NounBook.save(id, book, changes, actor) do
-      {:ok, changes}
+         {:ok, changes} <- change(id, rows, attrs, by) do
+      save(id, book, changes, actor)
+    end
+  end
+
+  defp save(id, book, changes, actor) do
+    case Enum.split_with(changes, &(&1["written"] == false)) do
+      # A held occurrence's citation asked again: nothing is written.
+      {said, []} -> {:ok, said}
+      {_, rows} -> with {:ok, _} <- NounBook.save(id, book, rows, actor), do: {:ok, rows}
     end
   end
 
@@ -41,8 +51,11 @@ defmodule Oneiroi.Seshat.Library.Nouns do
   defp recorder(id, %Actor{kind: :resident, id: id}, nil, op)
        when op not in ~w(approve_kind refuse_kind), do: {:ok, "resident:" <> id}
 
-  defp recorder(id, %Actor{kind: :resident, id: id}, pass, op)
-       when is_binary(pass) and op in ~w(create observe propose_merge), do: {:ok, "pass:" <> pass}
+  defp recorder(id, %Actor{kind: :resident, id: id}, pass, op) when is_binary(pass) do
+    if op in ~w(create observe propose_merge) or op in EventCommands.pass_ops(),
+      do: {:ok, "pass:" <> pass},
+      else: recorder(nil, nil, nil, op)
+  end
 
   defp recorder(id, %Actor{kind: :witness, id: account}, nil, op)
        when op in ~w(approve_kind refuse_kind) do
@@ -98,19 +111,37 @@ defmodule Oneiroi.Seshat.Library.Nouns do
 
   defp change(_, _, _, _), do: refuse("Name the noun and the operation.")
 
-  def kinds(rows), do: @kinds ++ for(e <- rows, e["op"] == "approve_kind", do: e["kind"])
+  # A kind approved before it became a starting one (an `event` kind,
+  # kumbukumbu/memory#12) folds into the starting name: one kind, its
+  # nouns carried over.
+  def kinds(rows),
+    do: Enum.uniq(@kinds ++ for(e <- rows, e["op"] == "approve_kind", do: e["kind"]))
 
   defp edit(%{doc: %{retired: true}}, op, _) when op not in ~w(restore narrow),
     do: refuse("Restore this retired noun first.")
+
+  defp edit(c, op, a) when op in ["cite" | @event_ops],
+    do: EventCommands.edit(c, op, a, &sourced(c.id, &1))
 
   defp edit(c, op, %{"text" => text} = a) when op in ~w(alias observe) and is_binary(text) do
     with :ok <- space(c.doc, op, text),
          {:ok, fields} <- sourced(c.id, a),
          {:ok, refs} <- dependencies(c, a),
-         {:ok, links} <- links(c, Map.put(a, "source", fields["source"])) do
+         {:ok, links} <- links(c, Map.put(a, "source", fields["source"])),
+         {:ok, dates} <- dates(c, text),
+         {:ok, about, mints} <- about(c, op, a) do
       fields = Map.merge(fields, Map.take(a, ~w(text inference supersedes disagrees)))
       fields = if op == "alias", do: Map.put(fields, "kind", c.doc.kind), else: fields
-      add(c, op, Map.put(fields, "links", links), refs ++ active_merge(c.doc))
+
+      fields =
+        fields
+        |> Map.merge(about)
+        |> then(&if(dates == [], do: &1, else: Map.put(&1, "dates", dates)))
+
+      with {:ok, [row]} <-
+             add(c, op, Map.put(fields, "links", links), refs ++ active_merge(c.doc)) do
+        {:ok, mints ++ [row] ++ placed(c, row)}
+      end
     end
   end
 
@@ -157,6 +188,39 @@ defmodule Oneiroi.Seshat.Library.Nouns do
 
   defp edit(c, op, _) when op in ~w(grow retire restore), do: add(c, op, %{}, c.doc.names)
   defp edit(_, _, _), do: refuse("Missing or invalid noun fields.")
+
+  # An observation of an event: her explicit attachment, or a stated
+  # reference the platform places only where it resolves cleanly
+  # (kumbukumbu/memory#16).
+  defp about(%{doc: %{kind: "event"}} = c, "observe", a), do: EventCommands.observed(c, a)
+  defp about(_c, _op, _a), do: {:ok, %{}, []}
+
+  defp placed(%{doc: %{kind: "event"}}, %{"op" => "observe", "about" => [_ | _]}), do: []
+
+  defp placed(%{doc: %{kind: "event"}} = c, %{"op" => "observe"} = row),
+    do: EventCommands.place_written(c, row)
+
+  defp placed(_c, _row), do: []
+
+  # Her witness's dates an observation cites (kumbukumbu/memory#21): each
+  # resolves now, and the link converts neither into the other.
+  defp dates(c, text) do
+    case for(%{kind: "date", ref: ref} <- Citations.extract(text), uniq: true, do: "date/" <> ref) do
+      [] ->
+        {:ok, []}
+
+      refs ->
+        {:ok, r} = AgathosDaimon.fetch(c.id)
+        scope = %{id: r.id, slug: r.slug}
+
+        if Enum.all?(
+             refs,
+             &match?({:ok, _}, Citations.follow(scope, r.slug <> ":" <> &1, write: true))
+           ),
+           do: {:ok, refs},
+           else: refuse("Unresolved date citation.")
+    end
+  end
 
   defp decision?("propose_merge", _, _, a),
     do: is_binary(a["text"]) and String.trim(a["text"]) != ""
@@ -226,7 +290,8 @@ defmodule Oneiroi.Seshat.Library.Nouns do
     {:ok, [row]}
   end
 
-  defp sourced(id, %{"source" => source} = a) when is_binary(source) and source != "" do
+  @doc false
+  def sourced(id, %{"source" => source} = a) when is_binary(source) and source != "" do
     with {:ok, r} <- AgathosDaimon.fetch(id),
          {:ok, ref, meta} <- resolve(r, source),
          {:ok, labels} <- narrow(id, meta.labels || @unknown, a),
@@ -245,7 +310,7 @@ defmodule Oneiroi.Seshat.Library.Nouns do
     end
   end
 
-  defp sourced(_, _), do: refuse("An observation must cite its source.")
+  def sourced(_, _), do: refuse("An observation must cite its source.")
 
   defp resolve(r, source) do
     ref = String.replace_prefix(source, r.slug <> ":", "")

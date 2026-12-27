@@ -413,6 +413,12 @@ defmodule Oneiroi.Kumbukumbu.Memory do
        default: "sunna",
        usage:
          "which work runs port implementation names a resident's live work runs, so a letter to a run's title reaches its key and one to an ended run her chat (`Oneiroi.Kumbukumbu.Letters.WorkRuns`, kumbukumbu#136, #138): sunna, the schedule, in every build so far"},
+      {:event_notice_days, "KUMBUKUMBU_EVENT_NOTICE_DAYS",
+       cast: :integer,
+       default: "7",
+       tag: :bound,
+       usage:
+         "how many days ahead her context's come-round notice names a one-off event (kumbukumbu/memory#20); a reading of how far ahead is worth a line, never measured"},
       {:noun_growth_days, "KUMBUKUMBU_NOUN_GROWTH_DAYS",
        cast: :integer,
        required: false,

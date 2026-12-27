@@ -118,5 +118,4 @@ above (apsu#66). The transfer adds each entry, and the
 build that declares the setting takes it off.
 
 ```oneiroi:proposed-settings
-KUMBUKUMBU_EVENT_NOTICE_DAYS kumbukumbu/memory#20
 ```

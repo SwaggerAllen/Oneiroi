@@ -255,18 +255,22 @@ reader sees. The witness's view shows only the parts his reads reach,
 with nothing marking what is absent, and offers no control that writes a
 noun. The witness decides proposed kinds in the list.
 
-**Proposed by task #65's decision transfer, not built
-(kumbukumbu/memory#12 to kumbukumbu/memory#24, seshat/memory_reports#5).**
-Event is a kind. An event's document shows whether it is one-off or
-recurring, its time or its pattern in plain words with each version and
-its validity, and its occurrences, each with its derived time projected
-into the reader's zone (the event's own beside it when they differ),
-its status (moved, cancelled, not generated since, joined, under
-report) and its observations in before, during and after order, a
-placement marked apart from an explicit attachment. A past occurrence
-reads as due unless an observation says more. A retired event is marked
-retired. The witness's view shows only the parts his reads reach and
-offers no control that writes an event. Where these sit is the build's.
+**Events** (kumbukumbu/memory#12 to kumbukumbu/memory#24,
+seshat/memory_reports#5; built in PR #486). Event is a kind. An event's
+page carries an Event card above her current reading: whether it is
+one-off, recurring or irregular, its zone and whether its notice is
+quieted; its time or its pattern in plain words with each version and
+its validity, a corrected or proposed one marked; and its occurrences,
+each with its derived time projected into the dyad's zone (the event's
+own beside it when they differ), its status (due, moved with the time
+it moved from, cancelled, not generated since, joined, retired) and its
+observations in before, during and after order, a placement marked
+apart from an explicit attachment and an observation about several
+occurrences marked as one of a set. A past occurrence reads as due
+unless an observation says more. A retired event is marked retired.
+The witness's view shows only the parts his reads reach, an occurrence
+he cannot reach being absent, and the card offers no control that
+writes an event.
 
 ## Tool-use counts
 

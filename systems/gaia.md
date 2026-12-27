@@ -269,7 +269,7 @@ contribution rule under it (#84, #85).
   - *Current rules only.* Only the catalogue in force decides what leaves the house, for units contributed before a change and after it. The contract's versioned history (#27) is kept for audit; no registry of past domain rules is kept to be consulted, and no unit is decided by the rule in force when it was posted.
   - *Seen before speaking.* The catalogue in force, with its descriptions and policies, is readable to every member wherever the contract is read, before she contributes.
 
-- **#87 A memory report about an event's handling carries its reason and the noun document as its subject's kind, and nothing of the occurrence.** (Proposed by task #65's decision transfer, not built. Adds to gaia#82.) A memory report's content may be a noun's handling with the reason occurrence miscomputed or observation misplaced (seshat/memory_reports#5); its subject's kind is the noun document. It carries no occurrence identity, time, pattern, zone or placement, since it carries the filer's account alone. Everything else in #67, #68 and #82 holds for it.
+- **#87 A memory report about an event's handling carries its reason and the noun document as its subject's kind, and nothing of the occurrence.** (Adds to gaia#82.) A memory report's content may be a noun's handling with the reason occurrence miscomputed or observation misplaced (seshat/memory_reports#5); its subject's kind is the noun document. It carries no occurrence identity, time, pattern, zone or placement, since it carries the filer's account alone. Everything else in #67, #68 and #82 holds for it.
 ## #10 Initial vs target
 
 Initial (P0.4): everything in #1 for one account kind, the witness, with

@@ -5,27 +5,33 @@ defmodule Oneiroi.Seshat.Library.NounView do
   Dependencies are checked after projection, including both ends of links.
   """
   alias Oneiroi.Config
+  alias Oneiroi.Seshat.Library.EventView
 
   @label "The history as this reading reaches it"
   @names ~w(create alias)
   @observations ~w(first observe)
 
+  # `holds` are the parts a report holds out, by id, and an event
+  # effect's hold (`%{reason, target, number}`, seshat/memory_reports#5),
+  # which the event's own fold reads.
   def project(events, reachable, holds \\ []) do
     limits = for %{"op" => "narrow"} = e <- events, into: %{}, do: {e["part"], e["labels"]}
+    {ids, event_holds} = Enum.split_with(holds, &is_binary/1)
 
     visible =
       events
-      |> Enum.reject(&(&1["id"] in holds))
+      |> Enum.reject(&(&1["id"] in ids))
       |> Enum.map(&Map.put(&1, "labels", Map.get(limits, &1["id"], &1["labels"])))
       |> Enum.filter(reachable)
       |> close()
+      |> EventView.scrub()
 
     groups = groups(visible)
 
     docs =
       for {key, sides} <- groups, into: %{} do
         rows = Enum.filter(visible, &(&1["noun"] in sides))
-        {key, document(key, sides, rows)}
+        {key, document(key, sides, rows, event_holds)}
       end
 
     Enum.map(docs, fn {_, doc} -> Map.put(doc, :backlinks, backlinks(doc, docs)) end)
@@ -68,7 +74,7 @@ defmodule Oneiroi.Seshat.Library.NounView do
     end)
   end
 
-  defp document(key, sides, rows) do
+  defp document(key, sides, rows, event_holds) do
     names = Enum.filter(rows, &(&1["op"] in @names))
     main = Enum.find(names, &(&1["noun"] == key))
     observations = for e <- rows, e["op"] in @observations, do: mark(e, rows)
@@ -104,7 +110,19 @@ defmodule Oneiroi.Seshat.Library.NounView do
         not (full or retired) and
           days(observations) >= growth_days()
     }
+    |> event(kind, rows, retired, event_holds)
   end
+
+  # An event's record beside its document (kumbukumbu/memory#12 to #20).
+  defp event(doc, "event", rows, retired, holds) do
+    retired_at =
+      if retired,
+        do: rows |> Enum.filter(&(&1["op"] == "retire")) |> List.last() |> Map.get("recorded")
+
+    Map.put(doc, :event, EventView.fold(rows, retired_at, holds))
+  end
+
+  defp event(doc, _kind, _rows, _retired, _holds), do: doc
 
   defp mark(e, rows) do
     Enum.reduce(rows, e, fn row, acc ->
