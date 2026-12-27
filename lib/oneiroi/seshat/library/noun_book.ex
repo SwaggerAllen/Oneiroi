@@ -320,6 +320,38 @@ defmodule Oneiroi.Seshat.Library.NounBook do
   end
 
   @doc """
+  The nouns whose history entries' words cite any of `citations`
+  (`<slug>:<kind>/<ref>`), read by what the entries cite and never the
+  book whole (kumbukumbu/retrieval#7), as `{:ok, names}`, each a name
+  `read_named/5` reads; `:unfolded` while her rows do not yet keep what
+  they cite (never recorded, or recorded before they did).
+  """
+  @spec citing(String.t(), [String.t()]) :: {:ok, [String.t()]} | :unfolded
+  def citing(_id, []), do: {:ok, []}
+
+  def citing(id, citations) do
+    case head(id) do
+      %{cites_folded: true} ->
+        nouns =
+          Scope.resident(id, fn ->
+            Repo.all(
+              from(n in NounEvent,
+                where: n.resident_id == ^id and fragment("? && ?", n.cites, ^citations),
+                where: not is_nil(n.noun),
+                distinct: true,
+                select: n.noun
+              )
+            )
+          end)
+
+        {:ok, nouns}
+
+      _unfolded ->
+        :unfolded
+    end
+  end
+
+  @doc """
   Her book read whole from the tree `files` names when its rows were
   never recorded (seshat/library#2), for `reach/6` to read from until the
   import lands; nil when the rows are there. A repository read, so it is
@@ -340,12 +372,12 @@ defmodule Oneiroi.Seshat.Library.NounBook do
   defp stale?(head, {:ok, %{@path => sha}}) when is_binary(sha), do: head.blob_sha != sha
   defp stale?(_head, _files), do: false
 
-  @doc "Queues an import for every resident whose history's rows were never recorded (seshat/library#2); a fork's copy too, as hers is read."
+  @doc "Queues an import for every resident whose history's rows were never recorded (seshat/library#2), or were recorded before the rows kept what their words cite; a fork's copy too, as hers is read."
   def queue_unimported do
     done =
       Scope.platform(fn ->
         # oneiroi:allow tenant_predicate: the sweep reads every resident's head under the platform scope
-        Repo.all(from(h in NounHead, select: h.resident_id))
+        Repo.all(from(h in NounHead, where: h.cites_folded, select: h.resident_id))
       end)
       |> MapSet.new()
 

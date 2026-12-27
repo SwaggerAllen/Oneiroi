@@ -1165,7 +1165,12 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
       graph =
         Keyword.get_lazy(opts, :graph, fn ->
           resident_id
-          |> Traversal.graph_for_resident(slug, admit: admit)
+          |> Traversal.graph_for_resident(slug,
+            admit: admit,
+            # The default follows no connection scored 0 (kumbukumbu/retrieval#11):
+            # they are left unread; an expression of her own may follow them.
+            scored_zero: Keyword.has_key?(opts, :branches)
+          )
           |> bound_citations(memo, resident_id, slug)
         end)
 

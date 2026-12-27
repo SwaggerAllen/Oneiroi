@@ -296,6 +296,14 @@ defmodule Oneiroi.SimaQian.WholeTest do
   @tag :export_recall
   test "positive 40 fresh custody rebuild preserves mixed facts, counts and source histories",
        ctx do
+    # Seven records cited, in the room they had before the splat set its
+    # anchors to six (kumbukumbu/retrieval#12): this rebuild measures the
+    # facts, not K.
+    configure(%{
+      {:kumbukumbu, :common_memory_lines} => 8,
+      {:kumbukumbu, :common_memory_tokens} => 1500
+    })
+
     id = ctx.r.id
     {:ok, key} = Kumbukumbu.main_session(id, ctx.a.id, ctx.actor)
     at = Clock.now()

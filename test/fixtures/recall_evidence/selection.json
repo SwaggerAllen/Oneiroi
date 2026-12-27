@@ -447,6 +447,64 @@
       "projection": "common-2",
       "score": 1.0,
       "target": "position/1"
+    },
+    {
+      "budget": {
+        "outcome": "reached"
+      },
+      "deduplicated": false,
+      "labels": [
+        {
+          "kind": "common_room"
+        }
+      ],
+      "origins": [
+        {
+          "origin": "reached",
+          "path": [
+            {
+              "from": "bookmark/1",
+              "label": "learned",
+              "to": "journal/2019-01-01/1",
+              "type": "memory"
+            }
+          ]
+        }
+      ],
+      "pairs": [],
+      "paragraph": null,
+      "projection": "common-2",
+      "score": 0.5,
+      "target": "journal/2019-01-01/1"
+    },
+    {
+      "budget": {
+        "outcome": "reached"
+      },
+      "deduplicated": false,
+      "labels": [
+        {
+          "kind": "common_room"
+        }
+      ],
+      "origins": [
+        {
+          "origin": "reached",
+          "path": [
+            {
+              "from": "bookmark/1",
+              "label": "learned",
+              "to": "letter/3",
+              "type": "memory"
+            }
+          ]
+        }
+      ],
+      "pairs": [],
+      "paragraph": null,
+      "projection": "common-2",
+      "score": 0.4,
+      "target": "letter/3"
     }
   ],
   "considered": 11,
@@ -640,7 +698,9 @@
     "journal/2020-02-01/1",
     "OBSERVATION",
     "bookmark/1",
-    "position/1"
+    "position/1",
+    "journal/2019-01-01/1",
+    "letter/3"
   ],
   "run": {
     "candidates": [

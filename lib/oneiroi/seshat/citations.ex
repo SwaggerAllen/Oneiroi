@@ -249,6 +249,9 @@ defmodule Oneiroi.Seshat.Citations do
   @doc "Every citation in a text, in order of first appearance, each distinct string once with its count (apsu#63): slug, kind, ref, pin, anchor and the target as written."
   defexport(extract(text), span: false, do: Service.extract(text))
 
+  @doc "Every appearance of a citation in `text`, ungrouped, with its byte offset (`Canonical.spans/1`)."
+  defexport(spans(text), span: false, do: Canonical.spans(text))
+
   @doc "Follows one citation string for a reader (seshat#146, #147): the string read through the grammar, with the stored occurrence's binding and moment when `from: {resident_id, path}` names the citing document that holds it. `pinned: true` is the explicit read at the pin, the only read that gives old bytes (`content`). `Resolution.follow/3`'s answer, or `{:unresolved, %{reason: nil, words}}` for a string that is not one citation."
   defexport(follow(reader, text), do: Service.follow(reader, text))
 

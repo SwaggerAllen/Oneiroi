@@ -67,16 +67,21 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
   function given citations that answers the set of them the caller
   admits: a record outside it is absent from `nodes` (never reached,
   followed or counted), and a noun's observation is followed only where
-  the observation's own citation is in it.
+  the observation's own citation is in it. `scored_zero: false` leaves
+  out the connections scored 0 (a bookmark's span, a turn's use), unread,
+  for a caller whose expression never follows them (the splat's default,
+  kumbukumbu/retrieval#11), so what a hop reads does not grow with the
+  records spanning a turn (kumbukumbu/retrieval#7).
   """
   @spec for_resident(String.t(), String.t(), keyword()) ::
           Oneiroi.Kumbukumbu.Traversal.Engine.graph()
   def for_resident(resident_id, slug, opts \\ []) do
     admit = Keyword.get(opts, :admit)
+    zero = Keyword.get(opts, :scored_zero, true)
 
     %{
       nodes: &nodes(resident_id, slug, &1, admit),
-      conns: &conns(resident_id, slug, &1, &2, admit),
+      conns: &conns(resident_id, slug, &1, &2, admit, zero),
       resolve: &resolve(resident_id, slug, &1, &2, admit)
     }
   end
@@ -259,7 +264,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
 
   # ---- connections ----
 
-  defp conns(resident_id, slug, sources, dir, admit) do
+  defp conns(resident_id, slug, sources, dir, admit, zero \\ true) do
     parsed = Enum.map(sources, &parse(slug, &1))
     numbers = for {:bookmark, n} <- parsed, do: n
     turns = for {:turn, k, r} <- parsed, do: {k, r}
@@ -270,7 +275,10 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
         learned(numbers, dir, slug) ++
           turn_learned(numbers, turns, dir, slug) ++
           (numbers |> citations(dir, slug) |> in_word_order(slug)) ++
-          spans(numbers, turns, dir, slug) ++ used(numbers, turns, records, dir, slug)
+          if(zero,
+            do: spans(numbers, turns, dir, slug) ++ used(numbers, turns, records, dir, slug),
+            else: []
+          )
       end)
 
     targets = parsed |> Enum.map(&target_of/1) |> Enum.reject(&is_nil/1)

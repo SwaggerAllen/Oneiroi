@@ -39,8 +39,12 @@ defmodule Oneiroi.Brain.TurnStartReadsTest do
   # their rows in place of the repository's whole reads. At 551 (575 with
   # a cold face) with the splat (kumbukumbu/retrieval#11, #14): one
   # admission read per hop it takes, each record read once a run, in one
-  # transaction a hop, in place of the citation walk's fixed set.
-  @budget 580
+  # transaction a hop, in place of the citation walk's fixed set. At 599
+  # with a cold face once the graph reaches every admitted kind
+  # (kumbukumbu/traversal#5): each hop's authored links and learned
+  # connections between kinds, and the nouns citing a record read by
+  # what their entries cite, a fixed few a hop.
+  @budget 610
 
   setup do
     witness = Fixtures.account!()

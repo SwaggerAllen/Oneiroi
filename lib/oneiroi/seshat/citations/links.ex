@@ -176,7 +176,7 @@ defmodule Oneiroi.Seshat.Citations.Links do
   defp nouns(_resident_id, _slug, [], _side), do: []
 
   defp nouns(resident_id, slug, targets, side) do
-    {docs, _filings} = LibraryPort.impl().noun_book(resident_id, :resident, [])
+    docs = noun_docs(resident_id, slug, targets, side)
     wanted = MapSet.new(targets)
 
     for doc <- docs,
@@ -192,6 +192,30 @@ defmodule Oneiroi.Seshat.Citations.Links do
           record: nil
         }
   end
+
+  # The noun documents a side reads, never the book whole
+  # (kumbukumbu/retrieval#7): out of nouns, those nouns with what they
+  # depend on; into records, the nouns whose entries cite one of them,
+  # found by what the entries cite, then read the same way and their
+  # citations checked whole. Before her rows keep what they cite, the
+  # book as before.
+  defp noun_docs(resident_id, _slug, nouns, :from), do: named(resident_id, nouns)
+
+  defp noun_docs(resident_id, slug, targets, :to) do
+    case LibraryPort.impl().noun_book_citing(resident_id, Enum.map(targets, &"#{slug}:#{&1}")) do
+      {:ok, []} ->
+        []
+
+      {:ok, nouns} ->
+        named(resident_id, nouns)
+
+      :unfolded ->
+        resident_id |> LibraryPort.impl().noun_book(:resident, []) |> elem(0)
+    end
+  end
+
+  defp named(resident_id, names),
+    do: resident_id |> LibraryPort.impl().noun_book_named(:resident, [], names, false) |> elem(0)
 
   # Every citation of hers a noun's observations make, in their order.
   defp said(doc, slug) do

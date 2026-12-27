@@ -377,6 +377,12 @@ defmodule Oneiroi.Kumbukumbu.TraversalKindsTest do
       assert [%{label: "cites", from: ^noun} = c] = conns_to(rec, 2, b(ctx, ctx.second))
       assert c.ordinal == 2
       assert [[2, noun, b(ctx, ctx.first)]] == rec.revisits
+
+      # Inward, the nouns citing a record are found by what their entries
+      # cite, never by reading the book whole (kumbukumbu/retrieval#7).
+      assert {:ok, [ray]} = Oneiroi.Seshat.Library.NounBook.citing(ctx.id, [b(ctx, ctx.first)])
+      assert ray == ctx.ray
+      assert {:ok, []} = Oneiroi.Seshat.Library.NounBook.citing(ctx.id, ["#{ctx.slug}:letter/9"])
     end
 
     test "examples 9 and 41: an observation not admitted is not followed; the noun still arrives by the admitted one",
