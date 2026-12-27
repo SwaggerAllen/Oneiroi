@@ -118,5 +118,4 @@ above (apsu#66). The transfer adds each entry, and the
 build that declares the setting takes it off.
 
 ```oneiroi:proposed-settings
-BRAIN_TOOL_GRAMMAR brain/tools#2
 ```

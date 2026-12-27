@@ -67,7 +67,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   def build(row, turn, text) do
     count = Config.fetch!(:brain, :transcript_messages)
     {rest, index} = turn_sections(row, turn, text)
-    sections = prefix_sections(row, turn) ++ rest ++ c0_section(turn)
+    sections = (prefix_sections(row, turn) ++ rest ++ c0_section(turn)) |> in_grammar(turn)
     keep_sections(turn, sections)
 
     # The inline stamps (brain#58) only under BRAIN_HISTORY_STAMPS (#59).
@@ -112,9 +112,13 @@ defmodule Oneiroi.Brain.Turn.Assembly do
         do: %{},
         else: %{sent_at: Map.get(turn, :started_at) || Clock.now()}
 
+    role = opening_role(Map.get(turn, :as, :user))
+
+    # A wake's note is the platform's own words (brain/tools#10); her
+    # witness's message is his, and goes as he wrote it.
     opening = %{
-      role: opening_role(Map.get(turn, :as, :user)),
-      content: History.stamp(said, zone) <> text
+      role: role,
+      content: History.stamp(said, zone) <> if(role == :system, do: words(turn, text), else: text)
     }
 
     # The turn's notices (a lapse, a model change, the letters from the
@@ -122,7 +126,8 @@ defmodule Oneiroi.Brain.Turn.Assembly do
     # shown to the model on this same turn, after the history: a letter
     # to the incoming instance read a turn late is read by the instance
     # after the one it was for.
-    notices = Enum.map(Map.get(turn, :notices, []), &%{role: :system, content: &1.content})
+    notices =
+      Enum.map(Map.get(turn, :notices, []), &%{role: :system, content: words(turn, &1.content)})
 
     notices =
       case surface_notice(turn) do
@@ -169,15 +174,37 @@ defmodule Oneiroi.Brain.Turn.Assembly do
        do: Toolkit.reach_context_build(row.id, row.slug, injections, index)
   end
 
-  defp feedback_invitation(%{mode: mode, resident_id: resident_id}, injections)
+  defp feedback_invitation(%{mode: mode, resident_id: resident_id} = turn, injections)
        when mode in [:chat, :housekeeping] do
     if Toolkit.uses_memory?(injections) and
          Oneiroi.AgathosDaimon.switch_on?(resident_id, "memory_learning"),
-       do: [%{role: :system, content: Nisaba.render_prompt!("turn_memory_feedback")}],
+       do: [%{role: :system, content: words(turn, Nisaba.render_prompt!("turn_memory_feedback"))}],
        else: []
   end
 
   defp feedback_invitation(_turn, _injections), do: []
+
+  # The platform's words name calls in the turn's grammar (brain/tools#10):
+  # under verbs each noun call is written as its verb call. Past
+  # transcripts and every record keep the words they were written in.
+  defp in_grammar(sections, turn) do
+    if Tools.grammar(turn) == :verbs do
+      Enum.map(sections, fn
+        %{message: %{content: c} = m} = s when is_binary(c) ->
+          %{s | message: %{m | content: Tools.respell(c)}}
+
+        s ->
+          s
+      end)
+    else
+      sections
+    end
+  end
+
+  defp words(turn, text) when is_binary(text),
+    do: if(Tools.grammar(turn) == :verbs, do: Tools.respell(text), else: text)
+
+  defp words(_turn, text), do: text
 
   @doc false
   def surface_notice(turn) do

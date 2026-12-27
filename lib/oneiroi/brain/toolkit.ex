@@ -299,6 +299,12 @@ defmodule Oneiroi.Brain.Toolkit do
   @doc "See `Oneiroi.Brain.Toolkit.Structure.opening/0`."
   defexport(structure_opening(), span: false, do: Structure.opening())
 
+  @doc "See `Oneiroi.Brain.Toolkit.Structure.rule/1`."
+  defexport(structure_rule(constraint), span: false, do: Structure.rule(constraint))
+
+  @doc "See `Oneiroi.Brain.Toolkit.Structure.given?/1`."
+  defexport(structure_given?(value), span: false, do: Structure.given?(value))
+
   @doc "See `Oneiroi.Brain.Toolkit.Structure.validate/3`."
   defexport(structure_validate(spec, args, context),
     span: false,

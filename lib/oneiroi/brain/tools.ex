@@ -62,12 +62,26 @@ defmodule Oneiroi.Brain.Tools do
        default: "8",
        tag: :bound,
        usage: "rolling ISO weeks of private co-use rows, including the current week (brain#195)"},
+      {:tool_grammar, "BRAIN_TOOL_GRAMMAR",
+       cast: &__MODULE__.cast_grammar/1,
+       default: "nouns",
+       usage:
+         "the tool grammar a turn opens with (brain/tools#2): nouns, the noun families, or verbs, the verb tools; read when a turn opens and kept for that turn"},
       {:tool_use_daily_retention_days, "BRAIN_TOOL_USE_DAILY_RETENTION_DAYS",
        cast: :integer,
        default: "180",
        tag: :bound,
        usage: "UTC days of tool-use counts retained before folding them into months (brain#211)"}
     ]
+
+  @doc false
+  def cast_grammar("nouns"), do: {:ok, :nouns}
+  def cast_grammar("verbs"), do: {:ok, :verbs}
+
+  def cast_grammar(other) do
+    # oneiroi:allow error_site: Oneiroi.Config's cast contract, a report line at boot
+    {:error, "is #{inspect(other)}, expected nouns or verbs"}
+  end
 
   @doc false
   def errors,
@@ -122,6 +136,7 @@ defmodule Oneiroi.Brain.Tools do
   alias Oneiroi.Brain.Tools.ToolCallView
   alias Oneiroi.Brain.Tools.ToolFamilyGate
   alias Oneiroi.Brain.Tools.ToolUse
+  alias Oneiroi.Brain.Tools.Verbs
 
   @doc "See `Oneiroi.Brain.Tools.Runtime.execute/3`."
   defexport(execute(name, arguments, turn), do: Runtime.execute(name, arguments, turn))
@@ -130,6 +145,12 @@ defmodule Oneiroi.Brain.Tools do
   defexport(execute(name, arguments, turn, opts),
     do: Runtime.execute(name, arguments, turn, opts)
   )
+
+  @doc "See `Oneiroi.Brain.Tools.Runtime.grammar/1`."
+  defexport(grammar(turn), span: false, do: Runtime.grammar(turn))
+
+  @doc "See `Oneiroi.Brain.Tools.Verbs.respell/1`."
+  defexport(respell(text), span: false, do: Verbs.respell(text))
 
   @doc "See `Oneiroi.Brain.Tools.Runtime.trial/3`."
   defexport(trial(name, arguments, turn), do: Runtime.trial(name, arguments, turn))

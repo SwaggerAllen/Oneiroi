@@ -1,0 +1,1342 @@
+defmodule Oneiroi.Brain.Tools.Verbs do
+  @moduledoc """
+  The verb grammar (brain/tools#2 to #12): the tool is the verb, the thing
+  is an address, every field means one thing. Built from the mapping
+  (`Oneiroi.Brain.Tools.Verbs.Mapping`) and the handlers' own specs, so
+  nothing a handler does changes: a verb call is translated to the one
+  handler it names and runs the same path a noun call runs
+  (`Oneiroi.Brain.Tools.Runtime.execute/4`).
+
+  - `definitions/1`: the verb tools a turn is offered, flat, nothing folded.
+  - `translate/3`: a verb call to its handler and the handler's arguments.
+  - `spell/2`: a handler's arguments as the verb call that makes them
+    (brain/tools#9's refusal; brain/tools#10's words).
+  - `noun_spell/2`: the same as the noun call.
+  - `respell/1`: the platform's words, noun calls written as verb calls.
+  """
+
+  alias Oneiroi.Brain.Toolkit
+  alias Oneiroi.Brain.Toolkit.Spec
+  alias Oneiroi.Brain.Tools.Verbs.Address
+  alias Oneiroi.Brain.Tools.Verbs.Mapping
+  alias Oneiroi.Brain.Tools.Verbs.Rules
+
+  @cache {__MODULE__, :compiled}
+
+  # The order the request carries the tools in, the verbs first.
+  @verbs ~w(read list search traverse help write edit create post reply send ask answer accept decline close withdraw restore archive remove rename attach detach classify cite extend pass join leave mute weigh watch react fetch propose block unblock)
+  @own ~w(decide vote promote publish move_step open_task edit_task label_task fill_slot set_wait ask_decision answer_mark refer_mark open_ballot open_project define_template define_route define_habit revise_habit define_kind graduate_seed record_noun write_scene report_memory report_found activate_filing reply_kept draft_message stage_presence ask_oracle list_oracle list_memory_use list_tool_use preview_batch edit_identity propose_contract renew_contract answer_custody safe report_witness propose_theme make_keepsake adopt set_free_time add_free_time set_profile set_co_use turn_off mark_unread increment forward redo notify feedback propose_succession)
+  @conditional ~w(list_triage convert_triage move_triage fire_session)
+
+  @descriptions %{
+    "read" => "Read one thing by its address in target.",
+    "list" => "List things of one kind.",
+    "search" => "Search one kind of thing by words.",
+    "traverse" => "Walk your memory's graph by an expression, or go on with a run.",
+    "help" =>
+      "Background on a tool or a kind; with neither, one line for each tool. Never needed to form a valid call.",
+    "write" => "Write a document whole, a state line or the free-time plan.",
+    "edit" => "Change parts of a document in your library by exact replacement.",
+    "create" => "Make a new thing of one kind.",
+    "post" => "Post to the house: a new thread, a document, or a document's thread.",
+    "reply" => "Reply to a thread, a letter, a message from outside or a mark.",
+    "send" => "Send a new letter.",
+    "ask" =>
+      "Ask for something: research, approval, a tool, a dispute check or a disclosure review.",
+    "answer" => "Answer a question asked of you on a step.",
+    "accept" => "Accept what is proposed to you.",
+    "decline" => "Decline what is proposed to you.",
+    "close" => "Close a thing, with how it went.",
+    "withdraw" => "Take back something you gave.",
+    "restore" => "Bring back something taken back.",
+    "archive" => "Archive a document, a task, or GOALS.md or LINKS.md.",
+    "remove" => "Remove a scratch file or a state line.",
+    "rename" => "Move a document to a new path.",
+    "attach" => "Attach an item to a thing.",
+    "detach" => "Detach a document from a task.",
+    "classify" => "Classify a thing's domain.",
+    "cite" => "Cite a habit, seed or soul line as acted on.",
+    "extend" => "Extend a bookmark's span or this turn's rounds.",
+    "pass" => "Pass your turn on a thread, a letter or the sign-up sheet.",
+    "join" => "Join a thread's rounds or the sign-up sheet.",
+    "leave" => "Leave a thread's rounds.",
+    "mute" => "Mute or unmute a thread or the whole house.",
+    "weigh" => "Set a bookmark's importance or status.",
+    "watch" => "Watch a thread for some hours.",
+    "react" => "React to a house post.",
+    "fetch" =>
+      "Fetch from outside: commission a page, refresh a source, run a route, ask for a digest.",
+    "propose" => "Propose a tag, a plugin change or a gate.",
+    "block" => "Block a correspondent.",
+    "unblock" => "Unblock a correspondent.",
+    "feedback" => "Say what of your memory this turn used. It ends the turn."
+  }
+
+  @runtime_fields ~w(action for_action turn source_turn)
+
+  @doc "Every verb tool's name, in the order a request carries them."
+  def names, do: @verbs ++ @own ++ @conditional
+
+  @doc "True when `name` is a verb tool."
+  def tool?(name), do: name in names() or name == "help"
+
+  @doc "The fields the runtime adds to a call and the round trip leaves out (brain/tools#7)."
+  def runtime_fields, do: @runtime_fields
+
+  # ---- compiled: entries with their handler specs ----
+
+  @doc false
+  def compiled do
+    case :persistent_term.get(@cache, nil) do
+      nil ->
+        built = compile()
+        :persistent_term.put(@cache, built)
+        built
+
+      built ->
+        built
+    end
+  end
+
+  @doc """
+  The entries built from handler specs (the live ones by default): the
+  mapping test builds them from changed specs (brain/tools#7).
+  """
+  def compile(spec_list \\ live_specs()) do
+    specs = Map.new(spec_list, &{&1.name, &1})
+
+    entries =
+      for e <- Mapping.entries() do
+        spec = Map.fetch!(specs, e.key)
+        old = offered(spec)
+        e = Map.merge(e, %{spec: spec, old: old, verb: verb_spec(e, spec, old)})
+        # What the hand-kept rules are placed by (Rules reads them here).
+        Map.merge(e, %{
+          selector: selector(e),
+          carriers: Map.new(Map.keys(old.params), &{&1, carrier(e, &1)})
+        })
+      end
+
+    %{entries: entries, by_tool: Enum.group_by(entries, & &1.tool), specs: specs}
+  end
+
+  # The runtime by its atom: an alias would close Runtime -> Verbs ->
+  # Runtime into a cycle; the runtime owns the specs, Verbs reads them.
+  defp live_specs, do: runtime().specs()
+
+  defp runtime, do: :"Elixir.Oneiroi.Brain.Tools.Runtime"
+
+  @doc false
+  def reset, do: :persistent_term.erase(@cache)
+
+  @doc "The entries reaching a tool."
+  def entries_of(tool), do: Map.get(compiled().by_tool, tool, [])
+
+  @doc "Every entry."
+  def entries, do: compiled().entries
+
+  # The definition the handler is offered under now, its page `from` with
+  # it (brain#139): the judge's source (brain/tools#7).
+  defp offered(spec) do
+    p = Toolkit.spec_definition(spec).function.parameters
+    %{params: stringify(p.properties), required: Enum.map(p.required, &to_string/1)}
+  end
+
+  defp stringify(map), do: Map.new(map, fn {k, v} -> {to_string(k), v} end)
+
+  @doc "The handler fields an entry fills from its address, its address-valued fields, fixed values and shapes."
+  def filled(e) do
+    from_at = for {_form, m} <- e.at, {old, _src} <- m, do: old
+    from_addr = for {_f, forms} <- e.addr, {_form, m} <- forms, {old, _} <- m, do: old
+    (from_at ++ from_addr ++ Map.keys(e.fixed) ++ shape_fills(e)) |> Enum.uniq()
+  end
+
+  defp shape_fills(%{shape: {:domains, d, w}}), do: [d, w]
+  defp shape_fills(%{shape: :feedback}), do: ["used", "no_memory"]
+  defp shape_fills(%{shape: :ballot}), do: ["ballot"]
+  defp shape_fills(%{shape: :writing_slug}), do: ["slug"]
+  defp shape_fills(%{shape: :record}), do: ["kind", "id", "path"]
+  defp shape_fills(%{item: :tag}), do: ["slug"]
+  defp shape_fills(_e), do: []
+
+  @omitted %{
+    {"reply_draft", "reply"} => ~w(platform account thread),
+    {"reply_draft", "draft_message"} => ~w(in_reply_to),
+    {"letter_send", "send"} => ~w(in_reply_to),
+    {"household_reply", "reply"} => ~w(vote kept),
+    {"household_reply", "vote"} => ~w(kept to),
+    {"household_reply", "reply_kept"} => ~w(to domains reason),
+    {"household_post", "post"} => ~w(ballot),
+    {"household_post", "open_ballot"} => ~w(owner mode path doc kind kept space resident),
+    {"household_edit", "classify"} => ~w(mode from kept content),
+    {"household_edit", "write"} => ~w(classification),
+    {"memory_report_list", "list"} => ~w(number notice),
+    {"letter_list", "list"} => ~w(number),
+    {"memory_use", "list_memory_use"} => ~w(turn),
+    {"memory_use", "read"} => ~w(target kind limit order patterns)
+  }
+
+  @doc "Fields an entry never offers: those another entry of its handler owns."
+  def omitted(%{key: "household_read", tool: "read"} = e),
+    do: if(has_form?(e, :changes), do: ~w(at pinned), else: ~w(changes cursor))
+
+  def omitted(%{key: "memory_report_effect", tool: "activate_filing"}), do: []
+  def omitted(%{key: "memory_report_effect"}), do: ~w(confirm)
+
+  def omitted(%{key: "queue_task_wait", tool: "set_wait"} = e),
+    do: ~w(reason note) -- if(e.given == ["clear"], do: ["note"], else: ["reason"])
+
+  def omitted(e), do: Map.get(@omitted, {e.key, e.tool}, [])
+
+  defp has_form?(e, form), do: Keyword.has_key?(e.at, form)
+
+  # ---- one entry's spec in the new names ----
+
+  # The field names are the mapping's and the handlers' specs', fixed in
+  # code and built once: no name a call sends becomes an atom.
+  # sobelow_skip ["DOS.StringToAtom"]
+  defp verb_spec(e, spec, old) do
+    # An address holds the space and whose it is (brain/tools#3's shared fields).
+    gone = filled(e) ++ omitted(e) ++ if(e.at != [], do: ["space", "resident"], else: [])
+    back = Map.new(e.rename, fn {new, o} -> {o, new} end)
+
+    carried =
+      for {o, schema} <- old.params, o not in gone, into: %{}, do: {Map.get(back, o, o), schema}
+
+    selector =
+      %{}
+      |> put_if(e.at != [], "target", %{type: "string"})
+      |> put_if(e.kind != nil, "kind", %{type: "string"})
+      |> Map.merge(Map.new(e.match, fn {f, v} -> {f, %{type: "string", enum: [v]}} end))
+      |> Map.merge(Map.new(e.addr, fn {f, _} -> {f, %{type: "string"}} end))
+      |> Map.merge(shape_params(e, old))
+
+    params = Map.merge(carried, selector)
+
+    required =
+      (for(o <- old.required, o not in gone, do: Map.get(back, o, o)) ++
+         if(e.at != [], do: ["target"], else: []) ++
+         if(e.kind, do: ["kind"], else: []) ++
+         Map.keys(e.match) ++
+         for({f, forms} <- e.addr, addr_required?(forms, old.required), do: f) ++
+         shape_required(e))
+      |> Enum.uniq()
+
+    constraints =
+      for c <- spec.constraints,
+          renamed = rename_constraint(c, e, back),
+          renamed != nil,
+          uniq: true,
+          do: renamed
+
+    coerce = Map.new(spec.coerce, fn {path, how} -> {rename_path(path, back), how} end)
+
+    %Spec{
+      name: e.tool,
+      description: Map.get(@descriptions, e.tool, ""),
+      params: Map.new(params, fn {k, v} -> {String.to_atom(k), v} end),
+      required: Enum.map(required, &String.to_atom/1),
+      kind: :write,
+      constraints: constraints,
+      coerce: coerce
+    }
+  end
+
+  defp put_if(map, true, k, v), do: Map.put(map, k, v)
+  defp put_if(map, false, _k, _v), do: map
+
+  defp addr_required?(forms, required),
+    do: Enum.any?(forms, fn {_form, m} -> Enum.any?(Map.keys(m), &(&1 in required)) end)
+
+  defp shape_params(%{shape: {:domains, _, _}}, _old),
+    do: %{"domains" => %{type: "array", items: %{type: "string"}}}
+
+  defp shape_params(%{shape: :feedback}, old),
+    do: %{"used" => Map.get(old.params, "used", %{type: "array", items: %{type: "string"}})}
+
+  defp shape_params(%{shape: :ballot}, old) do
+    ballot = old.params["ballot"][:properties] || %{}
+
+    %{
+      "bundle" => Map.get(ballot, :bundle, %{type: "array"}),
+      "term_days" => Map.get(ballot, :term_days, %{type: "integer", minimum: 1}),
+      "ballot_note" => Map.get(ballot, :note, %{type: "string"})
+    }
+  end
+
+  defp shape_params(%{shape: :writing_slug, at: []}, _old), do: %{"about" => %{type: "string"}}
+  defp shape_params(%{shape: :writing_slug}, _old), do: %{"item" => %{type: "string"}}
+  defp shape_params(%{item: item}, _old) when item != nil, do: %{"item" => %{type: "string"}}
+  defp shape_params(_e, _old), do: %{}
+
+  defp shape_required(%{shape: :feedback}), do: ["used"]
+  defp shape_required(%{shape: :ballot}), do: ["bundle", "term_days"]
+  defp shape_required(%{shape: :writing_slug}), do: ["about"] |> then(fn _ -> [] end)
+  defp shape_required(%{item: item}) when item != nil, do: ["item"]
+  defp shape_required(_e), do: []
+
+  # A handler's constraint in the verb's names (brain/tools#8): a field the
+  # address, an address-valued field or a shape fills is read on the verb
+  # field that carries it, a fixed field is decided already, and a field
+  # the entry never offers drops out.
+  defp rename_constraint(c, e, back) do
+    fixed = e.fixed
+    never = omitted(e) ++ if(e.at != [], do: ["space", "resident"], else: [])
+
+    case c[:when] do
+      {param, how} when is_map_key(fixed, param) ->
+        if trigger_holds?(how, fixed[param]), do: rename_constraint(Map.delete(c, :when), e, back)
+
+      {param, _} ->
+        if param in never, do: nil, else: renamed_constraint(c, e, back, fixed, never)
+
+      nil ->
+        renamed_constraint(c, e, back, fixed, never)
+    end
+  end
+
+  defp renamed_constraint(c, e, back, fixed, never) do
+    [{kind, names}] = for {k, v} <- c, k != :when, do: {k, v}
+    present = Enum.filter(names, &Map.has_key?(fixed, &1))
+    names = Enum.reject(names, &(&1 in never or Map.has_key?(fixed, &1)))
+    carriers = names |> Enum.map(&carrier(e, &1, back)) |> Enum.uniq()
+
+    unless settled?(kind, carriers, present) do
+      renamed = %{kind => carriers}
+
+      case c[:when] do
+        {param, how} -> Map.put(renamed, :when, {carrier(e, param, back), how})
+        nil -> renamed
+      end
+    end
+  end
+
+  # A constraint the entry has decided already, or one left with nothing
+  # to say once its fields are carried.
+  defp settled?(_kind, [], _present), do: true
+  defp settled?(:at_least_one, _carriers, [_ | _]), do: true
+  defp settled?(kind, [_], []) when kind in [:at_most_one, :together], do: true
+  defp settled?(_kind, _carriers, _present), do: false
+
+  defp trigger_holds?(:any, value), do: value != nil
+  defp trigger_holds?(values, value) when is_list(values), do: value in values
+
+  @doc "The verb field a handler field arrives on, in one entry."
+  def carrier(e, old), do: carrier(e, old, e.rename |> Map.new(fn {n, o} -> {o, n} end))
+
+  defp carrier(e, old, back) do
+    at = for {_form, m} <- e.at, {o, _} <- m, do: o
+    addr = for {f, forms} <- e.addr, {_form, m} <- forms, {o, _} <- m, do: {o, f}
+
+    cond do
+      old in at -> "target"
+      List.keymember?(addr, old, 0) -> addr |> List.keyfind(old, 0) |> elem(1)
+      old in shape_fills(e) -> shape_carrier(e)
+      true -> Map.get(back, old, old)
+    end
+  end
+
+  defp shape_carrier(%{shape: {:domains, _, _}}), do: "domains"
+  defp shape_carrier(%{shape: :feedback}), do: "used"
+  defp shape_carrier(%{shape: :ballot}), do: "bundle"
+  defp shape_carrier(%{shape: :writing_slug, at: []}), do: "about"
+  defp shape_carrier(%{shape: :writing_slug}), do: "target"
+  defp shape_carrier(%{shape: :record}), do: "target"
+  defp shape_carrier(%{item: _}), do: "item"
+  defp shape_carrier(_e), do: "target"
+
+  defp rename_path(path, back) do
+    [head | rest] = String.split(path, "[]", parts: 2)
+    Enum.join([Map.get(back, head, head) | rest], "[]")
+  end
+
+  # ---- the tools offered ----
+
+  @doc """
+  The verb tools for the handlers offered: `offered` maps a handler key to
+  its status as the noun surface reads it (`:offered`, a hold's words, or
+  a context refusal). A tool none of whose handlers is offered is absent,
+  and its hold named in the notice (brain/tools#3).
+  """
+  def definitions(offered, transport \\ :native) do
+    by_tool = compiled().by_tool
+
+    {defs, held} =
+      names()
+      |> Enum.reduce({[], []}, fn tool, {defs, held} ->
+        entries = Map.get(by_tool, tool, [])
+        statuses = Enum.map(entries, &Map.get(offered, &1.key))
+
+        live =
+          for {e, s} <- Enum.zip(entries, statuses),
+              s not in [nil, :hidden],
+              not is_binary(s),
+              do: e
+
+        cond do
+          tool == "help" ->
+            {[help_definition() | defs], held}
+
+          live == [] and Enum.any?(statuses, &is_binary/1) ->
+            {defs, [tool <> " — " <> Enum.find(statuses, &is_binary/1) | held]}
+
+          live == [] ->
+            {defs, held}
+
+          true ->
+            {[definition(tool, live, transport) | defs], held}
+        end
+      end)
+
+    {Enum.reverse(defs), held |> Enum.reverse() |> Enum.join("\n")}
+  end
+
+  defp help_definition do
+    %{
+      type: "function",
+      function: %{
+        name: "help",
+        description: @descriptions["help"],
+        parameters: %{
+          type: "object",
+          properties: %{
+            tool: %{type: "string", description: "A tool's name."},
+            kind: %{type: "string", description: "A kind the tool takes."}
+          },
+          required: []
+        }
+      }
+    }
+  end
+
+  @doc "One verb tool's definition from the entries offered on this turn."
+  def definition(tool, entries, _transport \\ :native) do
+    specs = Enum.map(entries, & &1.verb)
+    fields = specs |> Enum.flat_map(&Map.keys(&1.params)) |> Enum.uniq() |> Enum.map(&to_string/1)
+
+    required =
+      specs
+      |> Enum.map(&MapSet.new(&1.required, fn a -> to_string(a) end))
+      |> Enum.reduce(&MapSet.intersection/2)
+      |> MapSet.to_list()
+
+    properties =
+      Map.new(fields, fn f ->
+        {f, field_schema(tool, f, entries, MapSet.new(required))}
+      end)
+
+    %{
+      type: "function",
+      function: %{
+        name: tool,
+        description: tool_description(tool, entries),
+        parameters: %{type: "object", properties: properties, required: Enum.sort(required)}
+      }
+    }
+  end
+
+  defp tool_description(tool, entries) do
+    base = Map.get(@descriptions, tool) || first_description(entries)
+
+    Enum.join(
+      Enum.reject([base | Map.get(Rules.lines(entries), :tool, [])], &(&1 in [nil, ""])),
+      " "
+    )
+  end
+
+  defp first_description([e | _]),
+    do: Toolkit.action_operational_names(e.spec.description) |> respell()
+
+  defp field_schema(tool, f, entries, required) do
+    a = String.to_existing_atom(f)
+    taking = Enum.filter(entries, &Map.has_key?(&1.verb.params, a))
+
+    schemas =
+      taking |> Enum.map(& &1.verb.params[a]) |> Enum.uniq_by(&Map.delete(&1, :description))
+
+    base = schemas |> hd() |> Map.delete(:description)
+
+    base =
+      case f do
+        "target" -> %{type: "string"}
+        "kind" -> %{type: "string", enum: taking |> Enum.map(& &1.kind) |> Enum.uniq()}
+        _ when length(schemas) > 1 -> merged_enum(schemas, base)
+        _ -> base
+      end
+
+    sentences = field_sentences(tool, f, taking, entries, required)
+    if sentences == "", do: base, else: Map.put(base, :description, sentences)
+  end
+
+  defp merged_enum(schemas, base) do
+    values = schemas |> Enum.flat_map(&Map.get(&1, :enum, [])) |> Enum.uniq()
+    if values == [], do: base, else: Map.put(base, :enum, values)
+  end
+
+  # brain/tools#8: every rule a valid call needs, on the field it concerns.
+  defp field_sentences(_tool, f, taking, all, required) do
+    own =
+      taking
+      |> Enum.map(& &1.verb.params[String.to_existing_atom(f)][:description])
+      |> Enum.reject(&is_nil/1)
+      |> Enum.uniq()
+      |> Enum.map(&(Toolkit.action_operational_names(&1) |> respell()))
+
+    which =
+      cond do
+        f == "target" -> [forms_sentence(taking)]
+        f == "kind" -> []
+        length(taking) < length(all) -> ["For " <> selectors(taking) <> "."]
+        true -> []
+      end
+
+    needed =
+      if MapSet.member?(required, f) do
+        []
+      else
+        needing = Enum.filter(taking, &(String.to_existing_atom(f) in &1.verb.required))
+        if needing == [], do: [], else: ["Needed for " <> selectors(needing) <> "."]
+      end
+
+    rules =
+      for e <- taking,
+          c <- e.verb.constraints,
+          concerns?(c, f),
+          uniq: true,
+          do: "For " <> selector(e) <> ": " <> Toolkit.structure_rule(c) <> "."
+
+    code = Map.get(Rules.lines(all), f, [])
+    Enum.map_join(own ++ which ++ needed ++ rules ++ code, " ", &sentence/1)
+  end
+
+  defp sentence(s) do
+    s = String.trim(s)
+    if String.ends_with?(s, [".", "?", "!", ")"]), do: s, else: s <> "."
+  end
+
+  defp concerns?(c, f) do
+    Enum.any?(c, fn
+      {:when, {param, _}} -> param == f
+      {_k, names} when is_list(names) -> f in names
+    end)
+  end
+
+  defp forms_sentence(entries) do
+    forms =
+      for e <- entries, {form, _} <- e.at, uniq: true, do: form_words(form)
+
+    "One of: " <> Enum.join(forms, ", ") <> "."
+  end
+
+  @doc "How an address form is written, for definitions and refusals."
+  def form_words(:library), do: "a path or citation in your library"
+
+  def form_words(:house_path),
+    do:
+      "a house path (threads/…, tasks/…, shared/…, CONTRACT.md, SHEET.md, or house:<path>; mine:… for your own, succession:… for a succession's)"
+
+  def form_words(:reply), do: "a house thread's reply, threads/<id>#<n> (#trunk for its trunk)"
+  def form_words(:citation_house), do: "a house's or succession's citation"
+  def form_words(:citation_own), do: "a citation of yours"
+  def form_words(:citation_source), do: "a web/ or doc/ citation of yours"
+  def form_words(:repo), do: "repo/<path>"
+  def form_words(:code), do: "code/<path>"
+  def form_words(:url), do: "https://…"
+
+  def form_words(form) do
+    case Address.template(form) do
+      nil -> to_string(form)
+      t -> Regex.replace(~r/\{([a-z_]+)(?::[a-z]+)?\*?\}/, t, "<\\1>")
+    end
+  end
+
+  @doc "What selects an entry, in words."
+  def selector(%{kind: kind}) when is_binary(kind), do: "kind " <> kind
+
+  def selector(e) do
+    forms = Enum.map_join(e.at, " or ", fn {form, _} -> form_words(form) end)
+    extra = Enum.map_join(e.match, "", fn {f, v} -> " with #{f} #{v}" end)
+    if forms == "", do: e.tool <> extra, else: forms <> extra
+  end
+
+  defp selectors(entries), do: entries |> Enum.map(&selector/1) |> Enum.uniq() |> Enum.join("; ")
+
+  # ---- translate a verb call ----
+
+  @doc """
+  A verb call's handler and its arguments in the handler's own names, or a
+  refusal in words (with the entry, once one was chosen). Checked first against the entry's spec in the new
+  names, so a refusal names what she sent.
+  """
+  def translate(tool, args, context \\ %{}) do
+    entries = entries_of(tool)
+
+    with {:ok, address} <- address(tool, entries, args),
+         {:ok, e} <- choose(tool, entries, address, args) do
+      # Once the handler is chosen, a refusal is that handler's
+      # (brain/tools#11): it is counted against it.
+      with {:ok, normalized} <- check(e, args, context),
+           {:ok, old} <- build(e, address, normalized, context) do
+        {:ok, e, old}
+      else
+        {:refused, words} -> {:refused, words, e}
+        {:refused, words, _} -> {:refused, words, e}
+      end
+    end
+  end
+
+  defp address(tool, entries, args) do
+    takes = Enum.any?(entries, &(&1.at != []))
+
+    case args["target"] do
+      t when is_binary(t) and takes ->
+        {:ok, Address.parse(t)}
+
+      nil ->
+        {:ok, nil}
+
+      t when is_binary(t) ->
+        {:ok, nil}
+
+      _other ->
+        {:refused,
+         Toolkit.structure_opening() <> "\ntarget is an address, written as text, in #{tool}."}
+    end
+  end
+
+  defp choose(tool, entries, address, args) do
+    by_form =
+      if address == nil,
+        do: Enum.filter(entries, &(&1.at == [])),
+        else: Enum.filter(entries, &Keyword.has_key?(&1.at, address.form))
+
+    cond do
+      address != nil and by_form == [] -> {:refused, form_refusal(tool, entries, address)}
+      by_form == [] -> {:refused, target_missing(tool, entries)}
+      true -> by_form |> by_kind(tool, args) |> by_values(tool, args)
+    end
+  end
+
+  defp target_missing(tool, entries) do
+    forms =
+      entries
+      |> Enum.flat_map(& &1.at)
+      |> Enum.map(&form_words(elem(&1, 0)))
+      |> Enum.uniq()
+      |> Enum.join("; ")
+
+    Toolkit.structure_opening() <>
+      "\n- target is required and was not given.\n#{tool} takes target as #{forms}."
+  end
+
+  defp by_kind(entries, tool, args) do
+    cond do
+      not Enum.any?(entries, & &1.kind) -> {:ok, entries}
+      (some = Enum.filter(entries, &(&1.kind == args["kind"]))) != [] -> {:ok, some}
+      true -> {:refused, kind_refusal(entries, tool, args)}
+    end
+  end
+
+  defp kind_refusal(entries, tool, args) do
+    kinds = entries |> Enum.map(& &1.kind) |> Enum.uniq() |> Enum.join(", ")
+
+    given =
+      if args["kind"],
+        do: "#{inspect(args["kind"])} is no kind #{tool} takes",
+        else: "kind is required and was not given"
+
+    Toolkit.structure_opening() <> "\n- #{given}.\n#{tool} takes kind as one of: #{kinds}."
+  end
+
+  defp by_values({:refused, _} = r, _tool, _args), do: r
+
+  defp by_values({:ok, entries}, tool, args) do
+    case Enum.filter(entries, &selects?(&1, args)) do
+      [one] ->
+        {:ok, one}
+
+      [] ->
+        no_match(entries, tool, args)
+
+      several ->
+        {:refused,
+         Toolkit.not_done() <>
+           "this call could reach more than one action (#{Enum.map_join(several, ", ", & &1.key)}); nothing ran."}
+    end
+  end
+
+  defp selects?(e, args) do
+    Enum.all?(e.match, fn {f, v} -> args[f] == v end) and
+      Enum.all?(e.given, &Toolkit.structure_given?(args[&1])) and
+      not Enum.any?(e.absent, &Toolkit.structure_given?(args[&1])) and
+      item_fits?(e, args)
+  end
+
+  defp no_match(entries, tool, args) do
+    case for(e <- entries, {f, v} <- e.match, do: {f, v}) do
+      [] ->
+        {:ok, hd(entries)}
+
+      [{f, _} | _] = values ->
+        allowed = for {^f, v} <- values, uniq: true, do: v
+        sent = if args[f], do: "is " <> inspect(args[f]), else: "was not given"
+
+        {:refused,
+         Toolkit.structure_opening() <>
+           "\n- #{f} #{sent}; for this target #{tool} takes #{f} as one of: #{Enum.join(allowed, ", ")}."}
+    end
+  end
+
+  defp item_fits?(%{item: nil}, _args), do: true
+  defp item_fits?(%{item: :tag}, args), do: String.starts_with?(to_string(args["item"]), "tag/")
+  defp item_fits?(%{item: :conversation}, args), do: args["item"] == "conversation/this"
+
+  defp item_fits?(%{item: kind}, args) when kind in [:citation, :document] do
+    item = to_string(args["item"])
+    not String.starts_with?(item, "tag/") and item != "conversation/this"
+  end
+
+  defp form_refusal("read", _entries, %{form: :url, text: url}),
+    do:
+      Toolkit.not_done() <>
+        "read opens what you have and fetches nothing. To commission that page: fetch(target: #{inspect(url)})."
+
+  defp form_refusal("edit", _entries, %{form: form, text: t})
+       when form in [:house_path, :citation_house],
+       do:
+         Toolkit.not_done() <>
+           "edit changes documents in your library only. A house document is written whole: write(target: #{inspect(t)}, text: \"…\")."
+
+  defp form_refusal(tool, entries, address) do
+    forms = entries |> Enum.flat_map(& &1.at) |> Enum.map(&form_words(elem(&1, 0))) |> Enum.uniq()
+
+    Toolkit.not_done() <>
+      "#{inspect(address.text)} is #{form_words(address.form)}, which #{tool} does not take. #{tool} takes target as: " <>
+      Enum.join(forms, "; ") <> "."
+  end
+
+  defp check(e, args, context) do
+    case Toolkit.structure_validate(e.verb, args, context) do
+      {:ok, normalized} ->
+        {:ok, normalized}
+
+      {:refused, words, _normalized} ->
+        {:refused, words <> "\n" <> Toolkit.structure_details(e.verb)}
+    end
+  end
+
+  # The handler's arguments: the address's parts, fixed values, renamed and
+  # carried fields, the shapes a row needs.
+  defp build(e, address, args, context) do
+    with {:ok, from_address} <- from_address(e, address) do
+      back = e.rename
+      # kind selects the entry only where it is the selector; a handler
+      # whose own field is kind keeps it.
+      selectors =
+        ["target" | if(e.kind, do: ["kind"], else: [])] ++ Map.keys(e.match) ++ Map.keys(e.addr)
+
+      carried =
+        for {k, v} <- args,
+            k not in selectors,
+            not shape_field?(e, k),
+            into: %{},
+            do: {Map.get(back, k, k), v}
+
+      with {:ok, addressed} <- addr_fields(e, args),
+           {:ok, shaped} <- shape(e, args, address, context) do
+        old =
+          from_address
+          |> Map.merge(e.fixed)
+          |> Map.merge(addressed)
+          |> Map.merge(shaped)
+          |> Map.merge(carried)
+
+        # An address part read only to make a shape is no field of the handler's.
+        old = Map.drop(old, Enum.reject(Map.keys(from_address), &Map.has_key?(e.old.params, &1)))
+        {:ok, fill_to(e, old, context)}
+      end
+    end
+  end
+
+  defp shape_field?(%{shape: {:domains, _, _}}, "domains"), do: true
+  defp shape_field?(%{shape: :feedback}, "used"), do: true
+  defp shape_field?(%{shape: :ballot}, f), do: f in ~w(bundle term_days ballot_note)
+  defp shape_field?(%{shape: :writing_slug}, f), do: f in ~w(about item)
+  defp shape_field?(%{item: :conversation}, "item"), do: true
+  defp shape_field?(%{item: :tag}, "item"), do: true
+  defp shape_field?(_e, _f), do: false
+
+  defp from_address(_e, nil), do: {:ok, %{}}
+
+  defp from_address(e, address) do
+    m = Keyword.fetch!(e.at, address.form)
+    fields = fill(m, address.caps)
+    space = address.space
+    params = e.old.params
+
+    if space != nil and not Map.has_key?(params, "space") do
+      {:refused,
+       Toolkit.not_done() <>
+         "#{e.tool} on #{inspect(address.text)} takes no space: #{selector(e)} is yours alone."}
+    else
+      fields = if space, do: Map.put(fields, "space", space), else: fields
+
+      fields =
+        if address.resident, do: Map.put(fields, "resident", address.resident), else: fields
+
+      {:ok, fields}
+    end
+  end
+
+  defp fill(m, caps) do
+    Map.new(m, fn
+      {old, {:value, v}} -> {old, v}
+      {old, {:task_of, part}} -> {old, task_of(caps[part])}
+      {old, {:join, parts}} -> {old, Enum.map_join(parts, "/", &to_string(caps[&1]))}
+      {old, part} -> {old, int_post(old, caps[part])}
+    end)
+  end
+
+  # A reply's anchor: a number, or the trunk.
+  defp int_post("in_reply_to", v) when is_binary(v) do
+    case Integer.parse(v) do
+      {n, ""} -> n
+      _ -> v
+    end
+  end
+
+  defp int_post(_old, v), do: v
+
+  defp task_of(ref) when is_binary(ref),
+    do: ref |> String.split(".") |> hd() |> String.to_integer()
+
+  defp addr_fields(e, args) do
+    Enum.reduce_while(e.addr, {:ok, %{}}, fn {f, forms}, {:ok, acc} ->
+      case addr_field(e, f, forms, args[f]) do
+        {:ok, fields} -> {:cont, {:ok, Map.merge(acc, fields)}}
+        refused -> {:halt, refused}
+      end
+    end)
+  end
+
+  defp addr_field(_e, _f, _forms, nil), do: {:ok, %{}}
+
+  defp addr_field(e, f, forms, text) when is_binary(text) do
+    address = Address.parse(text)
+
+    case {Keyword.fetch(forms, address.form), forms} do
+      {{:ok, m}, _} ->
+        {:ok, fill(m, address.caps)}
+
+      # A raw value where the handler took one (a presence item's number).
+      {:error, [{_form, m}]} when map_size(m) == 1 and f in ["replaces"] ->
+        [{old, _}] = Map.to_list(m)
+        {:ok, %{old => raw(text)}}
+
+      {:error, _} ->
+        words = Enum.map_join(forms, "; ", &form_words(elem(&1, 0)))
+
+        {:refused,
+         Toolkit.structure_opening() <>
+           "\n- #{f} is #{inspect(text)}; #{e.tool} takes #{f} as: #{words}."}
+    end
+  end
+
+  defp addr_field(_e, f, _forms, other) do
+    {:refused,
+     Toolkit.structure_opening() <>
+       "\n- #{f} is #{inspect(other)}; it is an address, written as text."}
+  end
+
+  defp raw(text) do
+    case Integer.parse(text) do
+      {n, ""} -> n
+      _ -> text
+    end
+  end
+
+  defp shape(%{shape: {:domains, d, w}} = e, args, _address, _ctx) do
+    case args["domains"] do
+      nil ->
+        {:ok, %{}}
+
+      [one] when is_binary(one) ->
+        {:ok, domain_fields(one, d, w)}
+
+      [] ->
+        {:ok, %{}}
+
+      list when is_list(list) ->
+        {:refused,
+         Toolkit.not_done() <>
+           "#{e.tool} takes one domain at a time here, as before; #{length(list)} were given."}
+
+      one when is_binary(one) ->
+        {:ok, domain_fields(one, d, w)}
+    end
+  end
+
+  defp shape(%{shape: :feedback}, args, _address, _ctx) do
+    case args["used"] do
+      ["not needed"] -> {:ok, %{"no_memory" => true}}
+      used -> {:ok, %{"used" => used}}
+    end
+  end
+
+  defp shape(%{shape: :ballot}, args, _address, _ctx) do
+    ballot =
+      %{
+        "bundle" => args["bundle"],
+        "term_days" => args["term_days"],
+        "note" => args["ballot_note"]
+      }
+      |> Enum.reject(fn {_, v} -> v == nil end)
+      |> Map.new()
+
+    {:ok, %{"ballot" => ballot}}
+  end
+
+  defp shape(%{shape: :writing_slug, at: []}, args, _address, _ctx) do
+    {:ok, %{"slug" => writing_slug(args["about"])}}
+  end
+
+  defp shape(%{shape: :writing_slug}, _args, address, _ctx) do
+    {:ok, %{"slug" => writing_slug(address.caps["path"])} |> Map.delete(nil)}
+  end
+
+  defp shape(%{shape: :record}, _args, address, _ctx) do
+    record = Address.parse(address.caps["record"])
+
+    case {record.form, record.caps} do
+      {:letter, %{"n" => n}} ->
+        {:ok, %{"kind" => "letter", "id" => to_string(n)}}
+
+      {:self_letter, %{"n" => n}} ->
+        {:ok, %{"kind" => "self_letter", "id" => to_string(n)}}
+
+      {:journal_row, %{"day" => d, "n" => n}} ->
+        {:ok, %{"kind" => "journal", "id" => "#{d}/#{n}"}}
+
+      {_form, _} ->
+        {:ok, %{"path" => record.text}}
+    end
+  end
+
+  defp shape(%{item: :tag}, args, _address, _ctx) do
+    {:ok, %{"slug" => String.replace_prefix(to_string(args["item"]), "tag/", "")}}
+  end
+
+  defp shape(_e, _args, _address, _ctx), do: {:ok, %{}}
+
+  defp writing_slug(nil), do: nil
+
+  defp writing_slug(path) do
+    path |> String.replace_prefix("writing/", "") |> String.replace_suffix(".md", "")
+  end
+
+  defp domain_fields(value, d, w) do
+    case String.split(value, "/", parts: 2) do
+      [whose, slug] when whose in ["witness", "mine"] -> %{d => slug, w => whose}
+      _ -> %{d => value}
+    end
+  end
+
+  # brain/tools#6, the first difference: a reply to a letter may leave out
+  # `to`, filled with whoever the letter came from.
+  defp fill_to(%{key: "letter_send", tool: "reply"}, %{"in_reply_to" => n} = old, context) do
+    if Toolkit.structure_given?(old["to"]) do
+      old
+    else
+      case context[:letter_from] && context[:letter_from].(n) do
+        from when is_binary(from) -> Map.put(old, "to", from)
+        _ -> old
+      end
+    end
+  end
+
+  defp fill_to(_e, old, _context), do: old
+
+  # ---- spelling a handler's call ----
+
+  @doc "The verb call that gives the handler these arguments, as text; nil when none does."
+  def spell(key, old_args) do
+    case verb_args(key, old_args) do
+      {tool, args} -> call_text(tool, args)
+      nil -> nil
+    end
+  end
+
+  @doc "The verb tool and its arguments that give the handler `old_args` (brain/tools#7's inverse)."
+  def verb_args(key, old_args) do
+    compiled().entries
+    |> Enum.filter(&(&1.key == key))
+    |> Enum.find_value(&invert(&1, Map.drop(old_args, @runtime_fields -- filled(&1))))
+  end
+
+  defp invert(e, old) do
+    old = record_in(e, old)
+
+    with true <- Enum.all?(e.fixed, fn {k, v} -> Map.get(old, k, default_fixed(v)) == v end),
+         {:ok, target, rest} <- invert_at(e, old),
+         {:ok, addr, rest} <- invert_addr(e, rest),
+         {:ok, shaped, rest} <- invert_shape(e, rest),
+         true <- conditions_hold?(e, rest, addr, shaped),
+         {:ok, renamed} <- carried_back(e, rest, target) do
+      args =
+        renamed
+        |> Map.merge(addr)
+        |> Map.merge(shaped)
+        |> Map.merge(e.match)
+        |> put_given("target", target)
+        |> put_given("kind", e.kind)
+
+      {e.tool, record_target(args)}
+    else
+      _ -> nil
+    end
+  end
+
+  # The handler's remaining fields in the verb's names; a field the verb
+  # has no field for has no verb spelling.
+  defp carried_back(e, rest, target) do
+    back = Map.new(e.rename, fn {new, o} -> {o, new} end)
+
+    rest =
+      Map.drop(rest, Map.keys(e.fixed) ++ (["space", "resident"] -- carried_space(e, target)))
+
+    renamed = Map.new(rest, fn {k, v} -> {Map.get(back, k, k), v} end)
+    verb_fields = e.verb.params |> Map.keys() |> Enum.map(&to_string/1)
+    if Enum.all?(Map.keys(renamed), &(&1 in verb_fields)), do: {:ok, renamed}, else: :unspellable
+  end
+
+  defp put_given(args, _field, nil), do: args
+  defp put_given(args, field, value), do: Map.put(args, field, value)
+
+  defp default_fixed(false), do: false
+  defp default_fixed(_v), do: nil
+
+  defp carried_space(%{at: []}, _target), do: ["space", "resident"]
+  defp carried_space(_e, _target), do: []
+
+  defp conditions_hold?(e, rest, addr, shaped) do
+    back = Map.new(e.rename, fn {new, o} -> {o, new} end)
+
+    present =
+      MapSet.new(
+        Map.keys(rest)
+        |> Enum.map(&Map.get(back, &1, &1))
+        |> Kernel.++(Map.keys(addr))
+        |> Kernel.++(Map.keys(shaped))
+      )
+
+    Enum.all?(e.given, &MapSet.member?(present, &1)) and
+      not Enum.any?(e.absent, &MapSet.member?(present, &1)) and
+      Enum.all?(omitted(e), &(not Map.has_key?(rest, &1)))
+  end
+
+  defp invert_at(%{at: []}, old), do: {:ok, nil, old}
+
+  # A housemate is named only inside a succession's space; anywhere else
+  # the address has nowhere to carry her.
+  defp invert_at(_e, %{"resident" => r} = old)
+       when is_binary(r) and r != "" and :erlang.map_get("space", old) != "succession",
+       do: :unspellable
+
+  defp invert_at(e, old) do
+    Enum.find_value(e.at, :unspellable, fn {form, m} ->
+      with {:ok, caps, used} <- caps_of(m, old),
+           target = write_form(form, caps),
+           # A value the form cannot carry (a blank slug) has no verb spelling.
+           true <- reads_back?(target, form) do
+        shared = Enum.filter(["space", "resident"], &Map.has_key?(e.old.params, &1))
+        {:ok, prefix(target, form, old), old |> Map.drop(used) |> Map.drop(shared)}
+      else
+        _ -> nil
+      end
+    end)
+  end
+
+  defp reads_back?(_target, form) when form in [:house_path, :library], do: true
+  defp reads_back?(target, form), do: Address.parse(target).form == form
+
+  defp prefix(target, form, old) when form not in [:citation_house] do
+    bare = String.replace_prefix(target, "house:", "")
+
+    case {old["space"], old["resident"]} do
+      {"mine", _} -> "mine:" <> bare
+      {"succession", r} when is_binary(r) and r != "" -> "succession/#{r}:" <> bare
+      {"succession", _} -> "succession:" <> bare
+      _ -> target
+    end
+  end
+
+  defp prefix(target, _form, _old), do: target
+
+  defp caps_of(m, old) do
+    Enum.reduce_while(m, {:ok, %{}, []}, fn
+      {o, {:value, v}}, {:ok, caps, used} ->
+        if Map.get(old, o) == v, do: {:cont, {:ok, caps, [o | used]}}, else: {:halt, :error}
+
+      {_o, {:task_of, _}}, {:ok, caps, used} ->
+        {:cont, {:ok, caps, used}}
+
+      {o, {:join, parts}}, {:ok, caps, used} ->
+        case old[o] && String.split(to_string(old[o]), "/", parts: length(parts)) do
+          values when is_list(values) and length(values) == length(parts) ->
+            {:cont, {:ok, Map.merge(caps, Map.new(Enum.zip(parts, values))), [o | used]}}
+
+          _ ->
+            {:halt, :error}
+        end
+
+      {o, part}, {:ok, caps, used} ->
+        if Map.has_key?(old, o) and old[o] != nil,
+          do: {:cont, {:ok, Map.put(caps, part, old[o]), [o | used]}},
+          else: {:halt, :error}
+    end)
+    |> then(fn
+      {:ok, caps, used} -> {:ok, caps, task_used(m, used)}
+      :error -> :error
+    end)
+  end
+
+  defp task_used(m, used) do
+    if Enum.any?(m, fn {_o, src} -> match?({:task_of, _}, src) end),
+      do: ["task" | used],
+      else: used
+  end
+
+  defp write_form(form, caps) when form in [:library, :house_path, :repo, :code] do
+    base = caps["path"] || caps["name"] || ""
+
+    case form do
+      :repo -> "repo/" <> base
+      :code -> "code/" <> base
+      :house_path -> house_spelling(base)
+      _ -> library_spelling(base)
+    end
+  end
+
+  defp write_form(:reply, caps),
+    do: house_spelling(caps["thread"]) <> "#" <> to_string(caps["post"])
+
+  defp write_form(form, caps) when form in [:citation_house, :citation_own, :citation_source],
+    do: caps["citation"]
+
+  defp write_form(:url, caps), do: caps["url"]
+  defp write_form(form, caps), do: Address.format(Address.template(form), caps)
+
+  # A house path written so it reads as the house's (brain/tools#4).
+  defp house_spelling(path) do
+    if Address.parse(path).form in [:house_path, :reply], do: path, else: "house:" <> path
+  end
+
+  defp written({form, m}, rest) do
+    case caps_of(m, rest) do
+      {:ok, caps, used} -> {write_form(form, caps), used}
+      :error -> nil
+    end
+  end
+
+  # A library path written so it reads as hers.
+  defp library_spelling(path) do
+    if Address.parse(path).form == :library, do: path, else: "library:" <> path
+  end
+
+  defp invert_addr(e, old) do
+    Enum.reduce_while(e.addr, {:ok, %{}, old}, fn {f, forms}, {:ok, acc, rest} ->
+      case Enum.find_value(forms, &written(&1, rest)) do
+        {text, used} -> {:cont, {:ok, Map.put(acc, f, text), Map.drop(rest, used)}}
+        nil -> {:cont, {:ok, acc, rest}}
+      end
+    end)
+  end
+
+  defp invert_shape(%{shape: {:domains, d, w}}, old) do
+    case old[d] do
+      nil ->
+        {:ok, %{}, Map.drop(old, [w])}
+
+      domain ->
+        value = if old[w] in ["witness", "mine"], do: old[w] <> "/" <> domain, else: domain
+        {:ok, %{"domains" => [value]}, Map.drop(old, [d, w])}
+    end
+  end
+
+  defp invert_shape(%{shape: :feedback}, old) do
+    cond do
+      old["no_memory"] == true and old["used"] == nil ->
+        {:ok, %{"used" => ["not needed"]}, Map.drop(old, ["no_memory"])}
+
+      Map.has_key?(old, "used") and old["no_memory"] in [nil, false] ->
+        {:ok, %{"used" => old["used"]}, Map.drop(old, ["used", "no_memory"])}
+
+      true ->
+        :error
+    end
+  end
+
+  defp invert_shape(%{shape: :ballot}, old) do
+    case old["ballot"] do
+      %{} = b ->
+        shaped =
+          %{"bundle" => b["bundle"], "term_days" => b["term_days"], "ballot_note" => b["note"]}
+          |> Enum.reject(fn {_, v} -> v == nil end)
+          |> Map.new()
+
+        {:ok, shaped, Map.delete(old, "ballot")}
+
+      _ ->
+        :error
+    end
+  end
+
+  defp invert_shape(%{shape: :writing_slug, at: []}, old),
+    do: {:ok, %{"about" => "writing/#{old["slug"]}.md"}, Map.delete(old, "slug")}
+
+  defp invert_shape(%{shape: :writing_slug}, old),
+    do: {:ok, %{"item" => "conversation/this"}, Map.delete(old, "slug")}
+
+  defp invert_shape(%{shape: :record}, old), do: {:ok, %{}, old}
+
+  defp invert_shape(%{item: :tag}, %{"slug" => slug} = old) when is_binary(slug),
+    do: {:ok, %{"item" => "tag/#{slug}"}, Map.delete(old, "slug")}
+
+  defp invert_shape(_e, old), do: {:ok, %{}, old}
+
+  # A record's kind and id, or a document's path, written as the one
+  # address the classification target holds.
+  defp record_in(%{shape: :record}, %{"path" => _, "kind" => _}), do: %{"__unspellable" => true}
+
+  defp record_in(%{shape: :writing_slug, at: [_ | _]}, %{"slug" => slug} = old)
+       when is_binary(slug),
+       do: old |> Map.delete("slug") |> Map.put("path", "writing/" <> slug <> ".md")
+
+  defp record_in(%{shape: :record}, old) do
+    record =
+      case old do
+        %{"kind" => "letter", "id" => id} -> "letter/#{id}"
+        %{"kind" => "self_letter", "id" => id} -> "self_letter/#{id}"
+        %{"kind" => "journal", "id" => id} -> "journal/#{id}"
+        %{"path" => p} -> p
+        _ -> nil
+      end
+
+    old = Map.drop(old, ["kind", "id", "path"])
+    if record, do: Map.put(old, "record", record), else: old
+  end
+
+  defp record_in(_e, old), do: old
+
+  @doc "A call as text: `read(target: \"task/266\")`."
+  def call_text(tool, args) do
+    args = record_target(args)
+
+    ordered =
+      args
+      |> Enum.reject(fn {_k, v} -> v == nil end)
+      |> Enum.sort_by(fn {k, _} -> {order(k), k} end)
+      |> Enum.map_join(", ", fn {k, v} -> "#{k}: #{Jason.encode!(v)}" end)
+
+    "#{tool}(#{ordered})"
+  end
+
+  defp record_target(%{"__record" => record} = args) do
+    args
+    |> Map.delete("__record")
+    |> Map.update("target", record, fn t -> String.replace(t, "{record}", to_string(record)) end)
+  end
+
+  defp record_target(args), do: args
+
+  defp order("target"), do: 0
+  defp order("kind"), do: 1
+  defp order(_), do: 2
+
+  @doc "The noun call that gives the handler these arguments, as text."
+  def noun_spell(key, old_args) do
+    action = Toolkit.action_handler(key)
+    old_args = Map.drop(old_args, @runtime_fields)
+
+    pairs =
+      old_args
+      |> Enum.reject(fn {_k, v} -> v == nil end)
+      |> Enum.sort()
+      |> Enum.map_join("", fn {k, v} -> ", #{k}: #{Jason.encode!(v)}" end)
+
+    "#{action.family} (action: #{inspect(action.action)}#{pairs})"
+  end
+
+  # ---- the platform's words ----
+
+  @call ~r/\b([a-z_]+) \(action: "([a-z_0-9]+)"((?:, [a-z_]+: (?:"(?:[^"\\]|\\.)*"|-?[0-9]+|true|false|\[[^\]]*\]))*)\)/
+
+  @doc """
+  Text in the verb grammar (brain/tools#10): each noun call written as the
+  verb call that reaches the same handler, with the arguments it names.
+  A call no verb reaches (the succession process's) keeps its words.
+  """
+  def respell(text) when is_binary(text) do
+    Regex.replace(@call, text, fn whole, family, action, rest ->
+      case Toolkit.action_resolve(family, action) do
+        %{key: key} -> spell(key, pairs(rest)) || template_call(key) || whole
+        nil -> whole
+      end
+    end)
+  end
+
+  def respell(other), do: other
+
+  defp pairs(""), do: %{}
+
+  defp pairs(rest) do
+    keyed =
+      Regex.replace(~r/(?:\A|, )([a-z_]+): /, rest, fn whole, key ->
+        sep = if String.starts_with?(whole, ","), do: ", ", else: ""
+        sep <> inspect(key) <> ": "
+      end)
+
+    case Jason.decode("{" <> String.trim_leading(keyed, ", ") <> "}") do
+      {:ok, map} -> map
+      _ -> %{}
+    end
+  end
+
+  # A call named without its arguments: the tool, and the address form or
+  # kind that reaches the handler.
+  defp template_call(key) do
+    case Enum.find(compiled().entries, &(&1.key == key)) do
+      nil -> nil
+      %{kind: kind, tool: tool} when is_binary(kind) -> "#{tool}(kind: #{inspect(kind)}, …)"
+      %{at: [{form, _} | _], tool: tool} -> "#{tool}(target: #{inspect(form_words(form))}, …)"
+      %{tool: tool} -> tool
+    end
+  end
+
+  # ---- help ----
+
+  @doc "help: one line for each tool, or a tool's kinds and fields."
+  def help(nil, _kind, offered_tools) do
+    offered_tools
+    |> Enum.map_join("\n", fn %{function: f} -> "- #{f.name}: #{f.description}" end)
+  end
+
+  def help(tool, kind, offered_tools) do
+    case Enum.find(offered_tools, &(&1.function.name == tool)) do
+      nil ->
+        Toolkit.not_done() <> "there is no tool named #{inspect(tool)} on this turn."
+
+      %{function: f} ->
+        entries = entries_of(tool) |> Enum.filter(&(kind == nil or &1.kind == kind))
+
+        lines =
+          for e <- entries do
+            "- #{selector(e)}: " <> Toolkit.structure_details(e.verb) <> background(e)
+          end
+
+        Enum.join(["#{f.name}: #{f.description}" | lines], "\n")
+    end
+  end
+
+  defp background(e), do: "\n  " <> respell(Toolkit.action_operational_names(e.spec.description))
+end
