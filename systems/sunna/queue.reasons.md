@@ -286,6 +286,24 @@ Filing what a reviewer or the witness asked for as a new task put it at the back
 ## sunna#223
 Task, activity and question ids are written into notes, results and letters constantly and followed by nobody. The queue already gives each one once and never again (sunna#85's numbering on from the highest, the resets' too), so the id is a sound identity and the layer a step sits in is not, since an edit or an own-layer move changes it. A removed id is said as removed, from the edit's or the reset's own record, because "no such step" for a step a reader saw yesterday reads as data loss, and the reset's inventory exists precisely so a later reader can see what stood. A reset is its own case because it removes every step at once, cancelling or replacing each, and folding it into a layer edit would lose how. A question takes its task page's read rather than its answerer's filter because the filter only chooses which list a question appears on; making it the reader rule would hide a question from members who can read it on the page already, and a citation that showed more than the page would be a credential (seshat#147). The tools' arguments stay as they are because accepting a citation there is its own design, with its own checks.
 
+## #16
+About a hundred tasks needed ordering, and placing each one by hand is the work this removes: five buckets that rule batches read put each task in its place by one value. Its own field, rather than a label, makes it exactly one value per task and lets "none" mean nobody has looked, which labels cannot say. The levels are defined by the cost of leaving a task alone so that two people placing the same task land on the same level. It moves nothing by itself so that classifying and scheduling stay separate acts, joined only by a rule someone saved.
+
+## #17
+Triage means labelling tasks one does not own or hold, and keeping that to owners and holders left the witness as the only one who could classify the rest. A label still grants nothing, so widening who adds one widens no authority; a resident's change that would close open work through a rule batch is refused as any of her unscheduling is. The rest stands for sunna#229's reasons.
+
+## #18
+Residents can change an unstarted task's template on the same rules as the witness's button, so that triage can move a task onto the flow it needs without his doing it by hand. Keeping it to a task she owns keeps the choice of how another's task runs with that task's owner or a witness. One check decides whether a task has started, for the reset, a bulk drop and a restore alike, so that started means one thing. The rest stands for sunna#205's reasons.
+
+## #19
+Nothing brought a dropped task back, so a drop made in triage by mistake could only be undone by opening a new task under a new number, losing the old one's thread and history. Restoring only a task that never started keeps the act safe: no work, approval or pull request comes back half done. Released tasks stay released because their owners may have acted on the release. It comes back loose and closed at the bottom so that a restore schedules nothing by itself.
+
+## #20
+Sorting a hundred tasks one call at a time meets every turn's limits, so one call carries many; answering each task and each change on its own lets a resident see exactly what landed and repeat the call safely. One set of checks means the call can do nothing the single acts and the screen could not. A bulk drop is kept to unstarted tasks because a drop in bulk is easy to make by mistake and only an unstarted drop can be restored. The witness asked that triage apply at once and that his review be looking at the backlog itself, correcting what he likes; adding a review pass or summary would put him back in the relay this removes.
+
+## #21
+The examples are the proposal's acceptance cases, carried as tests so the build is checked against what was approved rather than against a reading of the prose.
+
 ## sunna#229
 The house had one way to classify a task, its project, and no way to say what kind of work it is across projects. A short set read by everyone keeps the words shared, and a retired label that stays on its tasks keeps the history true. Labelling is given to the people already working the task, because the witness alone would make him the bottleneck for classification; it stays attributed on the history because a label can move a task in the order. A label grants nothing so that classifying a task never becomes a way to change who may act or which gate applies.
 
