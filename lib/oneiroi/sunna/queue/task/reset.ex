@@ -40,6 +40,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Reset do
       activity_from: 3,
       asking: 1,
       get: 2,
+      me: 1,
       open_task: 2,
       optional_words: 1,
       resolves_conflicts?: 2
@@ -68,7 +69,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Reset do
     reason = Rules.blank_nil(c.reason)
 
     with {:ok, task} <- open_task(s, c.task),
-         :ok <- witness(c.actor),
+         :ok <- resetter(task, c),
          :ok <- optional_words(reason) do
       acts = for layer <- task.layers, id <- layer, do: s.acts[id]
       ids = MapSet.new(acts, & &1.id)
@@ -138,7 +139,8 @@ defmodule Oneiroi.Sunna.Queue.Task.Reset do
   # rule lists them (sunna#205): an approval, an answer, a filled slot, a
   # finished activity, a taken step, an open question. A question is
   # named by its citation (sunna#197).
-  defp not_started(acts, questions) do
+  @doc "The first fact that shows a task has started, refused in the reset's words, or :ok (sunna/queue#18)."
+  def not_started(acts, questions) do
     checks = [
       {"approved", acts, &(&1.type == "review" and is_binary(&1.approved_pin))},
       {"waived", acts, &is_binary(Map.get(&1, :waived_by))},
@@ -454,9 +456,22 @@ defmodule Oneiroi.Sunna.Queue.Task.Reset do
     |> Kernel.+(1)
   end
 
-  defp witness(%{kind: :witness}), do: :ok
+  defp resetter(_task, %{actor: %{kind: :witness}}), do: :ok
 
-  defp witness(_actor),
+  # A resident resets a task she owns onto a template (sunna/queue#18),
+  # on the house queue; another's is refused, naming its owner.
+  defp resetter(task, %{kind: "template", house: true, actor: %{kind: :resident} = actor}) do
+    if me(actor) == task.owner,
+      do: :ok,
+      else:
+        {:error,
+         Error.new(:sunna_queue_not_yours, :sunna_queue_reset_not_owner,
+           named:
+             "task ##{task.number} is #{task.owner}'s, and only its owner or a witness resets it"
+         )}
+  end
+
+  defp resetter(_task, _c),
     do:
       {:error,
        Error.new(:sunna_queue_not_yours, :sunna_queue_reset_not_witness,

@@ -8,7 +8,7 @@ defmodule Oneiroi.Sunna.Backlog.BatchOrder do
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
 
-  def fold(s, %E.BacklogArranged{} = e) do
+  def fold(s, %type{} = e) when type in [E.BacklogArranged, E.BacklogMoved] do
     changes = Enum.flat_map(e.entries, &placements/1)
     batches = for entry <- e.entries, b = entry[:batch] || entry["batch"], do: b
     update(s, batches, changes, e, "arranged")

@@ -114,6 +114,23 @@ defmodule Oneiroi.Sunna.Backlog.BoardProjection do
     end
   end
 
+  defp write(repo, %E.TaskPriorityChanged{} = e) do
+    case repo.get_by(S.Task, household_id: e.id, number: e.task) do
+      %{priority: old} = t when old != e.priority ->
+        update_task(repo, e.id, e.task, priority: e.priority)
+        cause = priority_words(old, e.priority)
+        history(repo, e, e.task, cause, nil)
+
+        if t.status == "open" and is_nil(t.archived_at) do
+          bump(repo, e.id, "priority")
+          refresh_task(repo, e, e.task, cause)
+        end
+
+      _ ->
+        :ok
+    end
+  end
+
   defp write(repo, %E.BatchCreated{} = e) do
     repo.insert!(%S.Batch{
       household_id: e.id,
@@ -180,6 +197,78 @@ defmodule Oneiroi.Sunna.Backlog.BoardProjection do
     i = Enum.find_index(board.rows, &(&1.kind == "batch" and &1.number == e.number))
     if i, do: delete(repo, e, board, i)
   end
+
+  @doc "A priority change in words, for the task's history (sunna/queue#16)."
+  def priority_words(nil, new), do: "priority none → #{new}"
+  def priority_words(old, nil), do: "priority #{old} → none"
+  def priority_words(old, new), do: "priority #{old} → #{new}"
+
+  @doc """
+  A resident's own scheduling kept, and let go (sunna/backlog#5): the
+  tasks her move opened are recorded hers, from the batch they are in;
+  a record goes once its task is no longer open in that batch, or that
+  batch is opened, closed or deleted by anyone's act.
+  """
+  def scheduled(multi, e) do
+    Multi.run(multi, :scheduled, fn repo, _ ->
+      state = repo.get(S.State, e.id) || %S.State{household_id: e.id}
+      kept = keep(state.scheduled || %{}, e)
+      records = Map.merge(kept, new_records(e))
+
+      if records != (state.scheduled || %{}),
+        do:
+          repo.update_all(from(s in S.State, where: s.household_id == ^e.id),
+            set: [scheduled: records]
+          )
+
+      {:ok, records}
+    end)
+  end
+
+  defp keep(records, %type{entries: entries}) when type in [E.BacklogArranged, E.BacklogMoved] do
+    places =
+      for entry <- entries,
+          entry = Map.new(entry, fn {k, v} -> {to_string(k), v} end),
+          n <- entry["tasks"] || List.wrap(entry["task"]),
+          into: %{},
+          do: {to_string(n), {entry["batch"], entry["open"] == true}}
+
+    Map.filter(records, fn {n, r} ->
+      Map.get(places, n, {r["batch"], true}) == {r["batch"], true}
+    end)
+  end
+
+  defp keep(records, %{number: b}), do: Map.reject(records, fn {_, r} -> r["batch"] == b end)
+  defp keep(records, _), do: records
+
+  defp new_records(%E.BacklogMoved{actor: %{kind: :resident} = a, scheduled: [_ | _] = tasks} = e) do
+    batches =
+      for entry <- e.entries,
+          entry = Map.new(entry, fn {k, v} -> {to_string(k), v} end),
+          n <- entry["tasks"] || [],
+          into: %{},
+          do: {n, entry["batch"]}
+
+    Map.new(tasks, &{to_string(&1), %{"by" => "resident:#{a.id}", "batch" => batches[&1]}})
+  end
+
+  defp new_records(_), do: %{}
+
+  @doc "Each explicit move of a resident's or a witness's move, on its task's or batch's history."
+  def moves(multi, e) do
+    Multi.run(multi, :moves, fn repo, _ -> {:ok, move_lines(repo, e)} end)
+  end
+
+  defp move_lines(repo, e) do
+    for m <- e.moves || [], do: move_line(repo, e, Map.new(m, fn {k, v} -> {to_string(k), v} end))
+    :moved
+  end
+
+  defp move_line(repo, e, %{"kind" => "batch"} = m),
+    do: log(repo, e, m["number"], "moved: #{m["from"]} → #{m["to"]}", m)
+
+  defp move_line(repo, e, m),
+    do: history(repo, e, m["number"], "moved: #{m["from"]} → #{m["to"]}", nil)
 
   defp labels(repo, e, t) do
     labels = Enum.uniq(t.labels ++ e.add) -- e.remove

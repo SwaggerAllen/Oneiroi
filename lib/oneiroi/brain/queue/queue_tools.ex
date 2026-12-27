@@ -24,7 +24,7 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
 
   import Oneiroi.Brain.Toolkit
 
-  @board ~w(queue_labels queue_label_define queue_label_retire queue_task_labels queue_mark queue_mark_concern queue_mark_answer queue_mark_refer queue_mark_withdraw queue_batch queue_batch_make queue_batch_edit queue_batch_open queue_batch_close queue_batch_delete queue_batch_preview queue_backlog)
+  @board ~w(queue_labels queue_label_define queue_label_retire queue_task_labels queue_mark queue_mark_concern queue_mark_answer queue_mark_refer queue_mark_withdraw queue_batch queue_batch_make queue_batch_edit queue_batch_open queue_batch_close queue_batch_delete queue_batch_preview queue_backlog queue_task_priority queue_task_list queue_batch_place queue_batch_unplace queue_backlog_move queue_bulk queue_restore queue_task_reset)
 
   @doc "The words a call carries, for the house audience's check."
   def candidate(args),
@@ -43,6 +43,7 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
         args["decision"],
         args["lean"],
         args["answer"]
+        | for(%{"drop" => note} <- List.wrap(args["groups"]), do: note)
       ]
       |> Enum.filter(&(is_binary(&1) and String.trim(&1) != ""))
       |> Enum.join("\n\n")
@@ -76,7 +77,7 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
       ),
       spec(
         "queue_task_labels",
-        "As owner, activity holder or witness, add or remove label names.",
+        "Add or remove label names on a task: its owner, a holder of one of its activities, a witness, or on the house queue any resident on a live task, never closing a task that is open (sunna/backlog#5).",
         %{
           task: %{type: "integer"},
           add: %{type: "array", items: %{type: "string"}},
@@ -153,7 +154,7 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
       ),
       spec(
         "queue_batch_make",
-        "Witness only. Make a hand batch, or supply rule and preview for computed membership. Position top or bottom, default bottom, closed.",
+        "Make a hand batch, or supply rule and preview for computed membership. Position top or bottom, default bottom, closed. A witness's, or on the house queue a resident's, whose rule may never close a task that is open (sunna/backlog#5).",
         %{
           name: %{type: "string"},
           rule: %{type: "string"},
@@ -168,7 +169,7 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
       ),
       spec(
         "queue_batch_edit",
-        "Witness only. Rename or save a rule against its preview.",
+        "Rename or save a rule against its preview: a witness's, or on the house queue a resident's, never closing a task that is open.",
         %{
           batch: %{type: "integer"},
           name: %{type: "string"},
@@ -182,7 +183,7 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
       ),
       spec(
         "queue_batch_open",
-        "Witness only. Schedule a batch.",
+        "Schedule a batch: a witness's, or on the house queue a resident's.",
         %{batch: %{type: "integer"}},
         [:batch],
         kind: :write,
@@ -191,7 +192,7 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
       ),
       spec(
         "queue_batch_close",
-        "Witness only. Close a batch without releasing its members.",
+        "Close a batch without releasing its members: a witness's, or on the house queue a resident's only when it closes nothing open but her own scheduling nobody has touched since (sunna/backlog#5).",
         %{batch: %{type: "integer"}},
         [:batch],
         kind: :write,
@@ -200,7 +201,7 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
       ),
       spec(
         "queue_batch_delete",
-        "Witness only. Delete a batch with a note.",
+        "Delete a batch with a note: a witness's, or on the house queue a resident's when it holds no live task (sunna/backlog#8).",
         %{batch: %{type: "integer"}, note: %{type: "string"}},
         [:batch, :note],
         kind: :write,
@@ -222,6 +223,98 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
         [],
         kind: :read,
         holds: :house
+      ),
+      spec(
+        "queue_task_priority",
+        "House queue only. Set a live task's priority, 1 (Now), 2 (Next), 3 (Soon), 4 (Later) or 5 (Maybe never), or none to clear it (sunna/queue#16).",
+        %{task: %{type: "integer"}, priority: %{type: "string"}},
+        [:task, :priority],
+        kind: :write,
+        holds: :house,
+        audience: :house
+      ),
+      spec(
+        "queue_task_list",
+        "House queue only. Every live task of the backlog in backlog order, one row each, a page at a time (page from 1), filtered by project, owner (resident:<id>, witness:<id>), template, label (all named), priority (1 to 5 or none), batch (a number or none), open and started (sunna/backlog#9).",
+        %{
+          page: %{type: "integer"},
+          project: %{type: "string"},
+          owner: %{type: "string"},
+          template: %{type: "string"},
+          label: %{type: "array", items: %{type: "string"}},
+          priority: %{type: "string"},
+          batch: %{type: "string"},
+          open: %{type: "boolean"},
+          started: %{type: "boolean"}
+        },
+        [],
+        kind: :read,
+        holds: :house
+      ),
+      spec(
+        "queue_batch_place",
+        "House queue only. Place live tasks in a hand batch, at its top or bottom (at) or after a task in it (after), in the order given; nothing else moves, and a task that is open is never closed (sunna/backlog#5).",
+        %{
+          batch: %{type: "integer"},
+          tasks: %{type: "array", items: %{type: "integer"}},
+          at: %{type: "string"},
+          after: %{type: "integer"}
+        },
+        [:batch, :tasks],
+        kind: :write,
+        holds: :house,
+        audience: :house
+      ),
+      spec(
+        "queue_batch_unplace",
+        "House queue only. Take tasks out of their hand batch: each becomes a loose entry, closed, just after the batch; a resident only takes back a task she placed in an open batch that nobody has touched since (sunna/backlog#5).",
+        %{tasks: %{type: "array", items: %{type: "integer"}}},
+        [:tasks],
+        kind: :write,
+        holds: :house,
+        audience: :house
+      ),
+      spec(
+        "queue_backlog_move",
+        "House queue only. Move one entry, a batch (batch) or a loose task (task), to the top or bottom (to), or before or after another entry (before or after, as {batch: n} or {task: n}); nothing else moves, and a task that is open is never closed (sunna/backlog#5).",
+        %{
+          batch: %{type: "integer"},
+          task: %{type: "integer"},
+          to: %{type: "string"},
+          before: %{type: "object"},
+          after: %{type: "object"}
+        },
+        [],
+        kind: :write,
+        holds: :house,
+        audience: :house
+      ),
+      spec(
+        "queue_bulk",
+        "House queue only. One call, many tasks (at most 50): groups, each {tasks: [numbers], and its changes: priority (1 to 5 or none), add and remove (label names), template (reset onto it), batch (a hand batch to place in, with at or after), out (true: take out of its batch), or drop (the note; alone in its group)}. Each task and change lands or is refused on its own rule, answered one line each (sunna/queue#20).",
+        %{groups: %{type: "array", items: %{type: "object"}}},
+        [:groups],
+        kind: :write,
+        holds: :house,
+        audience: :house
+      ),
+      spec(
+        "queue_restore",
+        "House queue only. Restore a dropped task that had not started, its owner's or a witness's: it comes back loose at the bottom with its layers, labels and priority; its waits stand or clear as their targets now are (sunna/queue#19).",
+        %{task: %{type: "integer"}},
+        [:task],
+        kind: :write,
+        holds: :house,
+        audience: :house
+      ),
+      spec(
+        "queue_task_reset",
+        "House queue only. Reset an unstarted task you own onto a template's current version, its own template unless template names another; its local layer edits are replaced (sunna/queue#18).",
+        %{task: %{type: "integer"}, template: %{type: "string"}, reason: %{type: "string"}},
+        [:task],
+        kind: :write,
+        holds: :house,
+        audience: :house
       ),
       spec(
         "queue_list",
@@ -534,10 +627,10 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
   def call(name, %{"space" => "succession"} = args, turn) do
     with {:ok, {:succession, id}} <-
            Seshat.succession_space(turn.resident, trimmed(args["resident"])),
-         do: run(name, args, id, turn.resident, "resident:#{turn.resident_id}")
+         do: run(name, coder(args, turn), id, turn.resident, "resident:#{turn.resident_id}")
   end
 
-  def call(name, args, turn) when name in @board, do: housed(name, args, turn)
+  def call(name, args, turn) when name in @board, do: housed(name, coder(args, turn), turn)
 
   def call(name, args, turn) do
     # sunna#217's window: claude-code:<id> read as coder:<id>, with a line.
@@ -561,6 +654,10 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
 
   defp from_session(args, _turn), do: args
 
+  # Whether her coder is calling (brain/queue#2), under an atom key no
+  # decoded argument can carry.
+  defp coder(args, turn), do: Map.put(args, :coder, Map.get(turn, :coder, false) == true)
+
   defp housed(name, args, turn) do
     case Gaia.resident_household(turn.resident_id) do
       %{id: h} ->
@@ -579,9 +676,10 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
     case Sunna.queue_action(
            h,
            action,
-           Map.drop(args, ["space", "resident", :from_session]),
+           Map.drop(args, ["space", "resident", :from_session, :coder]),
            actor,
-           head: &HouseQueue.review_head/2
+           head: &HouseQueue.review_head/2,
+           coder: args[:coder] == true
          ) do
       {:ok, result} -> Jason.encode!(result)
       {:error, e} -> not_done() <> (e.details[:named] || e.meaning)

@@ -291,6 +291,11 @@ defmodule OneiroiWeb.QueueJSON do
         },
         retired_labels: %Schema{type: :array, items: %Schema{type: :string}},
         labels: %Schema{type: :array, items: %Schema{type: :string}},
+        priority: %Schema{
+          type: :integer,
+          nullable: true,
+          description: "1 (Now) to 5 (Maybe never), or null for no priority (sunna/queue#16)."
+        },
         mark: mark(),
         batch: %Schema{type: :integer, nullable: true},
         batch_rule: %Schema{type: :string, nullable: true},
@@ -500,6 +505,12 @@ defmodule OneiroiWeb.QueueJSON do
               title: %Schema{type: :string},
               owner: %Schema{type: :string},
               labels: %Schema{type: :array, items: %Schema{type: :string}},
+              priority: %Schema{
+                type: :integer,
+                nullable: true,
+                description:
+                  "1 (Now) to 5 (Maybe never), or null for no priority (sunna/queue#16)."
+              },
               mark: mark(),
               may_move: %Schema{type: :boolean},
               earlier: history_lines(),
@@ -584,6 +595,11 @@ defmodule OneiroiWeb.QueueJSON do
            source_act resolve_conflicts bounces escalated)a,
       properties: %{
         labels: %Schema{type: :array, items: %Schema{type: :string}},
+        priority: %Schema{
+          type: :integer,
+          nullable: true,
+          description: "1 (Now) to 5 (Maybe never), or null for no priority (sunna/queue#16)."
+        },
         mark: mark(),
         batch: %Schema{type: :integer, nullable: true},
         batch_rule: %Schema{type: :string, nullable: true},
@@ -1393,6 +1409,11 @@ defmodule OneiroiWeb.QueueJSON do
     props =
       Map.merge(question_fields(), %{
         labels: %Schema{type: :array, items: %Schema{type: :string}},
+        priority: %Schema{
+          type: :integer,
+          nullable: true,
+          description: "1 (Now) to 5 (Maybe never), or null for no priority (sunna/queue#16)."
+        },
         mark: mark(),
         title: %Schema{type: :string, description: "Its task's title."},
         open_for: %Schema{
@@ -1438,6 +1459,11 @@ defmodule OneiroiWeb.QueueJSON do
       required: [:number, :title, :project, :status],
       properties: %{
         labels: %Schema{type: :array, items: %Schema{type: :string}},
+        priority: %Schema{
+          type: :integer,
+          nullable: true,
+          description: "1 (Now) to 5 (Maybe never), or null for no priority (sunna/queue#16)."
+        },
         mark: mark(),
         number: %Schema{type: :integer},
         title: %Schema{type: :string},

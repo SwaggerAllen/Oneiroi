@@ -833,7 +833,7 @@ defmodule OneiroiWeb.QueueController do
 
   operation(:board,
     summary:
-      "Read or change labels, questionable marks and batches, or page through the backlog (brain#219)",
+      "Read or change labels, priorities, questionable marks and batches, page through the backlog or its flat list, triage in bulk, restore a dropped task or reset one onto its template (brain/queue#2)",
     request_body: {"action and arguments", "application/json", %Schema{type: :object}},
     responses: [ok: {"action result", "application/json", %Schema{type: :object}}]
   )

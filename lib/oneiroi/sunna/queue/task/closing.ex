@@ -23,23 +23,84 @@ defmodule Oneiroi.Sunna.Queue.Task.Closing do
   alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
+  alias Oneiroi.Sunna.Queue.Task.Reset
   alias Oneiroi.Sunna.Rules
 
   @doc "The commands this part decides."
   @spec handles() :: [module()]
-  def handles, do: [C.DropTask, C.ArchiveTask, C.NoteTask, C.NoticeWitness]
+  def handles, do: [C.DropTask, C.RestoreTask, C.ArchiveTask, C.NoteTask, C.NoticeWitness]
 
   @doc "The events this part folds."
   @spec folds() :: [module()]
-  def folds, do: [E.TaskCompleted, E.TaskDropped, E.TaskArchived, E.TaskNoted, E.WitnessNoticed]
+  def folds,
+    do: [
+      E.TaskCompleted,
+      E.TaskDropped,
+      E.TaskRestored,
+      E.TaskArchived,
+      E.TaskNoted,
+      E.WitnessNoticed
+    ]
 
   # ---- execute ----
 
   def execute(%{} = s, %C.DropTask{} = c) do
     with {:ok, task} <- open_task(s, c.task),
-         :ok <- owner_or_witness(task, c.actor) do
+         :ok <- owner_or_witness(task, c.actor),
+         :ok <- if(c.unstarted == true, do: unstarted(s, task, []), else: :ok) do
       dropped = %E.TaskDropped{actor: c.actor, at: c.at, id: c.id, task: c.task, note: c.note}
       withdrawn(s, c, "dropped") ++ [dropped]
+    end
+  end
+
+  # A dropped task restored (sunna/queue#19): its owner's or a witness's,
+  # on the house queue only; refused, naming which reason applied, when
+  # it is not dropped, is archived by any route, had started when it was
+  # dropped (the template reset's check, its record as it stood at the
+  # drop), or is a check-in's or a delegated session's. Its own waits
+  # come back as the service read their targets: a cleared one is
+  # cleared here, with why.
+  def execute(%{} = s, %C.RestoreTask{} = c) do
+    with {:ok, task} <- restorable(s, c) do
+      waits = c.waits || %{}
+      own = Map.get(task, :dropped_waits) || waits_of(task)
+
+      stood =
+        for on <- own,
+            match?({"stands", _}, waits[on]),
+            do: %{"on" => on, "reason" => elem(waits[on], 1)}
+
+      cleared =
+        for on <- own,
+            match?({"cleared", _}, waits[on]),
+            do: %{"on" => on, "why" => elem(waits[on], 1)}
+
+      clearing =
+        for %{"on" => on, "why" => why} <- cleared,
+            on in waits_of(task),
+            do: %E.TaskWaitCleared{
+              actor: c.actor,
+              at: c.at,
+              id: c.id,
+              task: c.task,
+              on: on,
+              how: "restored",
+              note: why
+            }
+
+      [
+        %E.TaskRestored{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          task: c.task,
+          note: nil,
+          stood: stood,
+          cleared: cleared,
+          released: c.released || []
+        }
+        | clearing
+      ]
     end
   end
 
@@ -103,8 +164,21 @@ defmodule Oneiroi.Sunna.Queue.Task.Closing do
 
   def apply(%{} = s, %E.TaskCompleted{}), do: s
 
+  # Its own waits as they stood at the drop (sunna/queue#19), kept for a
+  # restore: a release clears a wait on a closed task meanwhile.
   def apply(%{} = s, %E.TaskDropped{} = e),
-    do: %{s | tasks: Map.update!(s.tasks, e.task, &%{&1 | status: "dropped"})}
+    do: %{
+      s
+      | tasks:
+          Map.update!(
+            s.tasks,
+            e.task,
+            &(&1 |> Map.put(:status, "dropped") |> Map.put(:dropped_waits, waits_of(&1)))
+          )
+    }
+
+  def apply(%{} = s, %E.TaskRestored{} = e),
+    do: %{s | tasks: Map.update!(s.tasks, e.task, &Map.put(&1, :status, "open"))}
 
   def apply(%{} = s, %E.TaskArchived{} = e),
     do: %{s | tasks: Map.update!(s.tasks, e.task, &Map.put(&1, :archived, true))}
@@ -148,6 +222,99 @@ defmodule Oneiroi.Sunna.Queue.Task.Closing do
            named: "a note on task ##{task.number} is its owner's or a witness's"
          )}
   end
+
+  # The template reset's check of whether a task has started (sunna/queue#18),
+  # its words; `withdrawn` the questions its drop withdrew, counted open as
+  # its record stood then.
+  defp unstarted(s, task, withdrawn) do
+    acts = for layer <- task.layers, id <- layer, do: s.acts[id]
+    ids = MapSet.new(acts, & &1.id)
+
+    questions =
+      s
+      |> Map.get(:questions, %{})
+      |> Map.values()
+      |> Enum.filter(&(MapSet.member?(ids, &1.asks) and not &1.removed))
+      |> Enum.map(&if(&1.citation in withdrawn, do: %{&1 | status: "open"}, else: &1))
+      |> Enum.sort_by(&{&1.asks, &1.n})
+
+    Reset.not_started(acts, questions)
+  end
+
+  defp waits_of(task), do: List.wrap(Map.get(task, :waits_on))
+
+  defp restorable(s, c) do
+    task = s.tasks[c.task]
+
+    with :ok <- restorer(task, c),
+         :ok <- restorable_kind(task, c) do
+      case unstarted(s, task, c.withdrawn || []) do
+        :ok ->
+          {:ok, task}
+
+        {:error, e} ->
+          restore_refused(
+            :started,
+            "task ##{c.task} had started when it was dropped (#{e.details[:named]}), so it is not restored"
+          )
+      end
+    end
+  end
+
+  defp restorer(task, c) do
+    cond do
+      is_nil(task) ->
+        {:error, Error.new(:sunna_queue_no_such_task, :sunna_queue_restore_absent)}
+
+      c.house != true ->
+        restore_refused(:house, "restore is for the house queue only (sunna/queue#20)")
+
+      c.actor.kind != :witness and me(c.actor) != task.owner ->
+        restore_refused(
+          :owner,
+          "only task ##{c.task}'s owner, #{task.owner}, or a witness restores it"
+        )
+
+      true ->
+        :ok
+    end
+  end
+
+  defp restorable_kind(task, c) do
+    cond do
+      task.status != "dropped" ->
+        restore_refused(
+          :not_dropped,
+          "task ##{c.task} is not dropped, so there is nothing to restore"
+        )
+
+      Map.get(task, :archived) == true ->
+        restore_refused(
+          :archived,
+          "task ##{c.task} is archived, put away for good, and an archived task is never restored"
+        )
+
+      Map.get(task, :scheduled) == true ->
+        restore_refused(:kind, "task ##{c.task} is a check-in's task, which is never restored")
+
+      not is_nil(Map.get(task, :session)) ->
+        restore_refused(
+          :kind,
+          "task ##{c.task} is a delegated session's task, which is never restored"
+        )
+
+      true ->
+        :ok
+    end
+  end
+
+  defp restore_refused(check, named),
+    do:
+      {:error,
+       Error.new(:sunna_queue_restore_refused, :sunna_queue_restore_refused,
+         check: check,
+         named: named
+       )}
 
   defp owner_or_witness(%{scheduled: true}, %{kind: :job, id: "checkins"}), do: :ok
 

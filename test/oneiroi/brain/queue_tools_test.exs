@@ -51,7 +51,11 @@ defmodule Oneiroi.Brain.QueueToolsTest do
     assert call.(%{action: "labels", resident: "who"}) =~ "resident"
     assert call.(%{action: "batch_preview", rule: "label = bug"}) =~ "preview"
     assert call.(%{action: "batch", number: 1}) =~ "number"
-    assert call.(%{action: "batch_delete", batch: 1, note: "empty"}) =~ "witness"
+    # A resident deletes a batch with no live task (sunna/backlog#8).
+    assert call.(%{action: "batch_delete", batch: 1, note: "empty"}) =~
+             "Unknown or deleted batch 1"
+
+    assert call.(%{action: "task_priority", task: 1, priority: "6"}) =~ "Priority is 1 (Now)"
     assert call.(%{action: "batch_preview", rule: "label = My_Label"}) =~ "my-label"
     assert is_nil(Action.previous("queue_mark"))
   end

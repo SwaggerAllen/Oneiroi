@@ -61,6 +61,7 @@ defmodule Oneiroi.Sunna.Queue.Records do
           title: t.title,
           owner: t.owner,
           labels: t.labels,
+          priority: t.priority,
           mark: t.mark,
           earlier: earlier(Map.get(history, t.number, [])),
           may_move: may_move?(t, Map.get(acts, t.number, []), viewer),

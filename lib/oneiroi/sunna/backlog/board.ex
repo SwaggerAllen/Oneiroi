@@ -139,6 +139,7 @@ defmodule Oneiroi.Sunna.Backlog.Board do
         :project,
         :labels,
         :retired_labels,
+        :priority,
         :mark,
         :batch,
         :batch_rule,

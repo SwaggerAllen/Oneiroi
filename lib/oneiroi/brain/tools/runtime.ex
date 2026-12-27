@@ -96,6 +96,7 @@ defmodule Oneiroi.Brain.Tools.Runtime do
     queue_task_document queue_drop queue_archive queue_task_wait queue_question queue_answer
     queue_question_withdraw queue_task_note
     queue_labels queue_label_define queue_label_retire queue_task_labels queue_mark queue_mark_concern queue_mark_answer queue_mark_refer queue_mark_withdraw queue_batch queue_batch_make queue_batch_edit queue_batch_open queue_batch_close queue_batch_delete queue_batch_preview queue_backlog
+    queue_task_priority queue_task_list queue_batch_place queue_batch_unplace queue_backlog_move queue_bulk queue_restore queue_task_reset
     succession_status
     succession_propose
     succession_open succession_decline succession_stop succession_catalog succession_pool
@@ -301,11 +302,16 @@ defmodule Oneiroi.Brain.Tools.Runtime do
     |> Enum.sort_by(&elem(&1, 0))
   end
 
+  # Triage is the resident's own (brain/queue#2): her coder is offered
+  # none of its acts, nor the batch writes, and keeps its backlog read.
+  @coder_triage ~w(queue_task_priority queue_task_list queue_batch_place queue_batch_unplace queue_backlog_move queue_bulk queue_restore queue_task_reset queue_batch_make queue_batch_edit queue_batch_open queue_batch_close queue_batch_delete)
+
   @doc "Existing coder exclusions for listing and direct calls (dioscuri#21)."
   def coder_excluded?(action, spec) do
     (action.family == "succession" and spec.kind != :read) or
       String.starts_with?(action.key, "contract_") or
-      action.key in ~w(identity_file_retire soul_annotate soul_edit soul_edit_accept soul_edit_decline wash_resolve)
+      action.key in ~w(identity_file_retire soul_annotate soul_edit soul_edit_accept soul_edit_decline wash_resolve) or
+      action.key in @coder_triage
   end
 
   defp triage_refused?(spec, triage?),
@@ -636,6 +642,10 @@ defmodule Oneiroi.Brain.Tools.Runtime do
 
   defp runner_refusal(action, spec, turn) do
     cond do
+      coder_refused?(action, spec, turn) and action.key == "queue_task_list" ->
+        Toolkit.not_done() <>
+          "the triage list is the resident's own; read the backlog with queue (action: \"backlog\"), which you have."
+
       coder_refused?(action, spec, turn) ->
         Toolkit.not_done() <>
           "the runner rule reserves this action for the resident's own workflow."

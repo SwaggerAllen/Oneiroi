@@ -1,17 +1,20 @@
 defmodule Oneiroi.Sunna.Queue.Actions do
-  @moduledoc "The shared HTTP and tool arguments, reads and board writes (brain#219)."
+  @moduledoc "The shared HTTP and tool arguments, reads and board writes (brain/queue#2)."
   import Ecto.Query
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Sunna.Backlog
   alias Oneiroi.Sunna.Commands
+  alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Commands.Queue.ChangeBoard
   alias Oneiroi.Sunna.Error
+  alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Queue.Moves
   alias Oneiroi.Sunna.Queue.Reads
   alias Oneiroi.Sunna.Queue.Space
   alias Oneiroi.Sunna.Queue.State
+  alias Oneiroi.Sunna.Queue.Triage
   alias Oneiroi.Sunna.Rules
   alias Oneiroi.Sunna.Store.Queue.History
 
@@ -32,12 +35,24 @@ defmodule Oneiroi.Sunna.Queue.Actions do
     "batch_close" => {~w(batch), []},
     "batch_delete" => {~w(batch note), []},
     "batch_preview" => {~w(rule), ~w(batch position)},
-    "backlog" => {[], ~w(page finished)}
+    "backlog" => {[], ~w(page finished)},
+    # Residents' triage, the house queue's alone (sunna/queue#16 to #20,
+    # sunna/backlog#5 to #9).
+    "task_priority" => {~w(task priority), []},
+    "task_list" => {[], ~w(page project owner template label priority batch open started)},
+    "batch_place" => {~w(batch tasks), ~w(at after)},
+    "batch_unplace" => {~w(tasks), []},
+    "backlog_move" => {[], ~w(batch task to before after)},
+    "bulk" => {~w(groups), []},
+    "restore" => {~w(task), []},
+    "task_reset" => {~w(task), ~w(template reason)}
   }
-  def run(h, action, args, actor, mark) do
+  def run(h, action, args, actor, mark, opts \\ []) do
+    args = levels(args)
+
     with true <- Space.member?(h, actor),
          :ok <- validate(action, args) do
-      handle(h, action, args, actor, mark)
+      handle(h, action, args, actor, mark, opts)
     else
       false -> {:error, Error.new(:sunna_queue_not_a_member, :sunna_actions_member)}
       error -> error
@@ -73,13 +88,88 @@ defmodule Oneiroi.Sunna.Queue.Actions do
     end
   end
 
+  defp check_values(%{"after" => a} = args, "backlog_move" = action) do
+    if ref?(a), do: check_values(Map.delete(args, "after"), action), else: bad("after", action)
+  end
+
+  defp check_values(%{"before" => b} = args, "backlog_move" = action) do
+    if ref?(b), do: check_values(Map.delete(args, "before"), action), else: bad("before", action)
+  end
+
+  defp check_values(%{"batch" => "none"} = args, "task_list" = action),
+    do: check_values(Map.delete(args, "batch"), action)
+
+  defp check_values(%{"groups" => g} = args, "bulk" = action) do
+    if is_list(g),
+      do: check_values(Map.delete(args, "groups"), action),
+      else: bad("groups", action)
+  end
+
+  defp check_values(%{"label" => l} = args, "task_list" = action) do
+    if is_binary(l) or (is_list(l) and Enum.all?(l, &is_binary/1)),
+      do: check_values(Map.delete(args, "label"), action),
+      else: bad("label", action)
+  end
+
+  defp check_values(%{"template" => t} = args, "task_reset" = action) when is_nil(t),
+    do: check_values(Map.delete(args, "template"), action)
+
   defp check_values(args, action) do
     Enum.find_value(args, :ok, fn {k, v} ->
-      unless valid?(k, v), do: refuse(:argument, "Invalid #{k} for #{action}")
+      unless valid?(k, v), do: bad(k, action)
     end)
   end
 
-  defp valid?(k, v) when k in ["batch", "page", "task"], do: is_integer(v) and v > 0
+  # A priority given as text ("2", from a tool's string), and a batch
+  # filter's number, read as the numbers they name.
+  defp levels(args) do
+    args
+    |> level("priority")
+    |> level("batch")
+    |> Map.update("groups", nil, fn
+      groups when is_list(groups) ->
+        Enum.map(groups, &if(is_map(&1), do: level(&1, "priority"), else: &1))
+
+      other ->
+        other
+    end)
+    |> then(&if(Map.has_key?(args, "groups"), do: &1, else: Map.delete(&1, "groups")))
+  end
+
+  defp level(%{} = map, key) do
+    case map do
+      %{^key => v} when is_binary(v) ->
+        case Integer.parse(v) do
+          {n, ""} -> Map.put(map, key, n)
+          _ -> map
+        end
+
+      _ ->
+        map
+    end
+  end
+
+  defp bad("priority", action),
+    do:
+      refuse(
+        :priority,
+        "Invalid priority for #{action}: Priority is 1 (Now), 2 (Next), 3 (Soon), 4 (Later) or 5 (Maybe never), or none to clear it"
+      )
+
+  defp bad(k, action), do: refuse(:argument, "Invalid #{k} for #{action}")
+
+  defp ref?(%{"batch" => n} = r) when map_size(r) == 1, do: is_integer(n) and n > 0
+  defp ref?(%{"task" => n} = r) when map_size(r) == 1, do: is_integer(n) and n > 0
+  defp ref?(_), do: false
+
+  defp valid?(k, v) when k in ["batch", "page", "task", "after"], do: is_integer(v) and v > 0
+  defp valid?("priority", v), do: v in 1..5 or v == "none"
+
+  defp valid?("tasks", v),
+    do: is_list(v) and v != [] and Enum.all?(v, &(is_integer(&1) and &1 > 0))
+
+  defp valid?(k, v) when k in ["at", "to"], do: v in ["top", "bottom"]
+  defp valid?("started", v), do: is_boolean(v)
   defp valid?(k, v) when k in ["open", "finished"], do: is_boolean(v)
   defp valid?(k, v) when k in ["add", "remove"], do: is_list(v) and Enum.all?(v, &is_binary/1)
   defp valid?("position", v), do: v in ["top", "bottom"]
@@ -89,17 +179,132 @@ defmodule Oneiroi.Sunna.Queue.Actions do
 
   defp valid?(_, v), do: Rules.words?(v, Rules.words())
 
-  defp handle(h, "mark" <> _ = action, args, actor, mark), do: mark.(h, action, args, actor)
+  defp handle(h, "mark" <> _ = action, args, actor, mark, _opts),
+    do: mark.(h, action, args, actor)
 
-  defp handle(h, action, args, actor, _) do
-    case action do
-      "labels" -> {:ok, Backlog.board_labels(State.get(h))}
-      "batch" -> batch(load(h), args["batch"])
-      "backlog" -> page(load(h), args)
-      "batch_preview" -> preview(load(h), args, h)
-      _ -> Moves.locked(h, fn -> save(write_inputs(h, args), args, action, h, actor) end)
+  defp handle(h, action, args, actor, _mark, opts) do
+    ctx = Triage.context(h, opts)
+
+    cond do
+      action in Triage.house_acts() and not ctx.house ->
+        Backlog.board_decisions_house_only(action)
+
+      action in Triage.house_acts() and ctx.coder ->
+        coder_refused(action)
+
+      true ->
+        route(h, action, args, actor, ctx, opts)
     end
   end
+
+  defp route(h, action, args, actor, ctx, opts) do
+    cond do
+      action in ~w(labels batch backlog batch_preview task_list) ->
+        read(h, action, args)
+
+      action in ~w(task_priority bulk restore task_reset) ->
+        triage(h, action, args, actor, ctx, opts[:acts])
+
+      action in ~w(batch_place batch_unplace backlog_move) ->
+        Triage.move(h, action, args, actor, ctx)
+
+      action in ~w(batch_open batch_close) and actor.kind == :resident and ctx.house ->
+        Triage.move(h, action, args, actor, ctx)
+
+      true ->
+        Moves.locked(h, fn -> write(h, action, args, actor, ctx) end)
+    end
+  end
+
+  defp read(h, "labels", _args), do: {:ok, Backlog.board_labels(State.get(h))}
+  defp read(h, "batch", args), do: batch(load(h), args["batch"])
+  defp read(h, "backlog", args), do: page(load(h), args)
+  defp read(h, "batch_preview", args), do: preview(load(h), args, h)
+  defp read(h, "task_list", args), do: Triage.list(h, args)
+
+  defp triage(h, "task_priority", args, actor, ctx, _acts),
+    do: Triage.priority(h, args, actor, ctx)
+
+  defp triage(h, "bulk", args, actor, ctx, acts),
+    do: Triage.bulk(h, args, actor, ctx, bulk_acts(h, actor, ctx, acts))
+
+  defp triage(h, "restore", args, actor, ctx, acts),
+    do: restore(h, args["task"], actor, ctx, acts)
+
+  defp triage(_h, "task_reset", args, actor, ctx, acts), do: reset(args, actor, ctx, acts)
+
+  # A board write as before, a resident's held to never unscheduling
+  # first (sunna/backlog#5), and told what the decision needs.
+  defp write(h, action, args, actor, ctx) do
+    with :ok <- Triage.guard(h, action, args, actor, ctx) do
+      context = Map.merge(ctx, Triage.extra(h, action, args))
+      save(write_inputs(h, args), args, action, h, actor, context)
+    end
+  end
+
+  # The coder is offered none of the triage acts (brain/queue#2,
+  # sunna/backlog#9); its backlog read stands.
+  defp coder_refused("task_list"),
+    do:
+      refuse(
+        :coder,
+        "A coder is not offered the triage list; read the backlog with backlog, which it has"
+      )
+
+  defp coder_refused(action),
+    do: refuse(:coder, "A coder is not offered #{action}: triage is the resident's own")
+
+  defp bulk_acts(h, actor, ctx, acts) do
+    Map.merge(acts, %{
+      labels: fn args ->
+        route(h, "task_labels", args, actor, ctx, [])
+      end
+    })
+  end
+
+  defp reset(args, actor, ctx, acts) do
+    case acts.reset.(args["task"], args["template"], ctx, actor) do
+      :ok -> {:ok, %{ok: true, task: args["task"]}}
+      other -> other
+    end
+  end
+
+  # A restore (sunna/queue#19): its inputs read at the click under the
+  # household lock, its loop check, then the task's own decision.
+  defp restore(h, n, actor, ctx, acts) do
+    Moves.locked(h, fn ->
+      inputs = Triage.restore_inputs(h, n)
+
+      command = %C.RestoreTask{
+        actor: actor,
+        at: Clock.now(),
+        id: h,
+        task: n,
+        house: ctx.house,
+        waits: inputs.waits,
+        withdrawn: inputs.withdrawn,
+        released: inputs.released
+      }
+
+      with :ok <- Triage.restore_loop(h, n, inputs.waits),
+           :ok <- Triage.restore_guard(h, n, actor),
+           {:ok, events} <- acts.restore.(command) do
+        {:ok, restored(n, Enum.find(events, &match?(%E.TaskRestored{}, &1)))}
+      end
+    end)
+  end
+
+  defp restored(n, nil), do: %{ok: true, task: n}
+
+  defp restored(n, e),
+    do: %{
+      ok: true,
+      task: n,
+      released: e.released,
+      waits_stand: e.stood,
+      waits_cleared: e.cleared,
+      waits_moved: []
+    }
 
   defp write_inputs(h, %{"rule" => _}),
     do: Scope.platform(fn -> Backlog.board_load(Repo, h, :live) end)
@@ -195,7 +400,7 @@ defmodule Oneiroi.Sunna.Queue.Actions do
     end
   end
 
-  defp save(board, args, action, h, actor) do
+  defp save(board, args, action, h, actor, context) do
     page = if action == "task_labels", do: Reads.task(h, args["task"])
     witness = Enum.find(Space.members(h), &(to_string(&1.kind) == "witness"))
 
@@ -210,7 +415,8 @@ defmodule Oneiroi.Sunna.Queue.Actions do
       inputs: if(args["rule"], do: Backlog.board_revisions(board)),
       owner: page && page.task.owner,
       holders: page && Enum.map(List.flatten(page.layers), & &1.assignee),
-      witness: witness && "#{witness.name} (witness:#{witness.id})"
+      witness: witness && "#{witness.name} (witness:#{witness.id})",
+      context: context
     }
 
     with {:ok, [e | _]} <- Commands.queue_dispatch(command),

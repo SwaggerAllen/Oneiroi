@@ -216,6 +216,7 @@ defmodule Oneiroi.Sunna.Queue.Reads do
             project: t.project,
             status: t.status,
             labels: t.labels,
+            priority: t.priority,
             mark: t.mark
           }
         )
@@ -728,7 +729,7 @@ defmodule Oneiroi.Sunna.Queue.Reads do
           join: t in S.Task,
           on: t.household_id == q.household_id and t.number == q.task,
           where: q.household_id == ^household_id,
-          select: {q, t.title, t.labels, t.mark}
+          select: {q, t.title, t.labels, t.mark, t.priority}
         )
 
       query =
@@ -741,10 +742,16 @@ defmodule Oneiroi.Sunna.Queue.Reads do
 
       query
       |> Repo.all()
-      |> Enum.map(fn {q, title, labels, mark} ->
+      |> Enum.map(fn {q, title, labels, mark, priority} ->
         q
         |> question_view()
-        |> Map.merge(%{title: title, labels: labels, mark: mark, open_for: open_for(q, now)})
+        |> Map.merge(%{
+          title: title,
+          labels: labels,
+          priority: priority,
+          mark: mark,
+          open_for: open_for(q, now)
+        })
       end)
       |> Enum.sort_by(&question_order/1)
     end)
@@ -764,7 +771,7 @@ defmodule Oneiroi.Sunna.Queue.Reads do
           where:
             q.household_id == ^household_id and q.task == ^task and
               (q.citation == ^ref or q.alias == ^ref),
-          select: {q, t.title, t.labels, t.mark}
+          select: {q, t.title, t.labels, t.mark, t.priority}
         )
       )
     end)
@@ -772,12 +779,13 @@ defmodule Oneiroi.Sunna.Queue.Reads do
       nil ->
         nil
 
-      {q, title, labels, mark} ->
+      {q, title, labels, mark, priority} ->
         q
         |> question_view()
         |> Map.merge(%{
           title: title,
           labels: labels,
+          priority: priority,
           mark: mark,
           open_for: open_for(q, Clock.now())
         })
@@ -1589,7 +1597,7 @@ defmodule Oneiroi.Sunna.Queue.Reads do
   def marks(h, who) do
     for t <- tasks(h),
         t.mark && t.mark["answerer"] == who,
-        do: Map.take(t, [:number, :mark, :title, :owner, :labels, :project])
+        do: Map.take(t, [:number, :mark, :title, :owner, :labels, :priority, :project])
   end
 
   defp card(a, t, waits, taken_at) do
@@ -1634,6 +1642,7 @@ defmodule Oneiroi.Sunna.Queue.Reads do
       task_title: t.title,
       labels: t.labels,
       retired_labels: t.retired_labels,
+      priority: t.priority,
       mark: t.mark,
       batch_rule: t.batch_rule,
       batch: t.batch,

@@ -1173,6 +1173,32 @@ defmodule Oneiroi.Sunna.Queue.Projector do
     |> history(e, nil, "dropped", nil, nil, e.note)
   end)
 
+  # A dropped task restored (sunna/queue#19): live again, loose at the
+  # bottom, closed, never arranged, a rule batch free to claim it; its
+  # history names what its drop released and its own waits.
+  fold(%E.TaskRestored{} = e, _metadata, fn multi ->
+    multi
+    |> Multi.update_all(
+      :reopened_task,
+      # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+      from(t in S.Task,
+        where: t.household_id == ^e.id and t.number == ^e.task and t.status == "dropped"
+      ),
+      set: [
+        status: "open",
+        completed_at: nil,
+        note: nil,
+        batch: nil,
+        batch_rule: nil,
+        rank: nil,
+        open: false
+      ]
+    )
+    |> history(e, nil, "restored", nil, nil, restored_note(e))
+    |> refresh(e.id, e.task, e.at)
+    |> Backlog.board_projection_refresh(e, "task restored")
+  end)
+
   fold(%E.TaskArchived{} = e, _metadata, fn multi ->
     multi
     |> Multi.update_all(
@@ -1314,6 +1340,10 @@ defmodule Oneiroi.Sunna.Queue.Projector do
     multi |> state(e.id, backlog_revision: e.revision) |> Backlog.board_projection_change(e)
   end)
 
+  fold(%E.TaskPriorityChanged{} = e, _metadata, fn multi ->
+    multi |> state(e.id, backlog_revision: e.revision) |> Backlog.board_projection_change(e)
+  end)
+
   fold(%E.BatchCreated{} = e, _metadata, fn multi ->
     multi |> state(e.id, backlog_revision: e.revision) |> Backlog.board_projection_change(e)
   end)
@@ -1327,15 +1357,24 @@ defmodule Oneiroi.Sunna.Queue.Projector do
   end)
 
   fold(%E.BatchOpened{} = e, _metadata, fn multi ->
-    multi |> state(e.id, backlog_revision: e.revision) |> Backlog.board_projection_change(e)
+    multi
+    |> state(e.id, backlog_revision: e.revision)
+    |> Backlog.board_projection_change(e)
+    |> Backlog.board_projection_scheduled(e)
   end)
 
   fold(%E.BatchClosed{} = e, _metadata, fn multi ->
-    multi |> state(e.id, backlog_revision: e.revision) |> Backlog.board_projection_change(e)
+    multi
+    |> state(e.id, backlog_revision: e.revision)
+    |> Backlog.board_projection_change(e)
+    |> Backlog.board_projection_scheduled(e)
   end)
 
   fold(%E.BatchDeleted{} = e, _metadata, fn multi ->
-    multi |> state(e.id, backlog_revision: e.revision) |> Backlog.board_projection_change(e)
+    multi
+    |> state(e.id, backlog_revision: e.revision)
+    |> Backlog.board_projection_change(e)
+    |> Backlog.board_projection_scheduled(e)
   end)
 
   fold(%E.BatchOrderMigrated{} = e, _metadata, fn multi ->
@@ -1364,6 +1403,23 @@ defmodule Oneiroi.Sunna.Queue.Projector do
     |> Enum.with_index()
     |> Enum.reduce(multi, fn {entry, i}, multi -> arrange(multi, e.id, entry, i) end)
     |> Backlog.board_projection_arranged(e)
+    |> Backlog.board_projection_scheduled(e)
+  end)
+
+  # A move that names only what moves (sunna/backlog#5): the order after
+  # it, as an arrangement's, each explicit move on its history, and a
+  # resident's own scheduling recorded hers.
+  fold(%E.BacklogMoved{} = e, _metadata, fn multi ->
+    multi = state(multi, e.id, backlog_revision: e.revision)
+    multi = Backlog.board_projection_before_arrangement(multi, e.id)
+
+    e.entries
+    |> Enum.map(&plain/1)
+    |> Enum.with_index()
+    |> Enum.reduce(multi, fn {entry, i}, multi -> arrange(multi, e.id, entry, i) end)
+    |> Backlog.board_projection_arranged(e)
+    |> Backlog.board_projection_moves(e)
+    |> Backlog.board_projection_scheduled(e)
   end)
 
   fold(%E.BatchSorted{} = e, _metadata, fn multi ->
@@ -1943,6 +1999,29 @@ defmodule Oneiroi.Sunna.Queue.Projector do
         on_conflict: [set: set],
         conflict_target: [:household_id]
       )
+
+  # What a restore says (sunna/queue#19): what its drop released, which
+  # stays released, and its own waits that stand and were cleared.
+  defp restored_note(e) do
+    stood =
+      for w <- e.stood || [], w = plain(w), do: "still waits on T#{w["on"]} (#{w["reason"]})"
+
+    cleared =
+      for w <- e.cleared || [], w = plain(w), do: "no longer waits on T#{w["on"]}: #{w["why"]}"
+
+    Enum.join(
+      Enum.reject([released_words(e.released), waits_words(stood ++ cleared)], &is_nil/1),
+      " "
+    )
+  end
+
+  defp released_words(none) when none in [nil, []], do: nil
+
+  defp released_words(ns),
+    do: "Its drop released #{Enum.map_join(ns, ", ", &"T#{&1}")}, which stay released."
+
+  defp waits_words([]), do: nil
+  defp waits_words(lines), do: "It " <> Enum.join(lines, "; it ") <> "."
 
   defp imported_note(0), do: nil
   defp imported_note(start), do: "Imported with layers 1–#{start} done, carrying no approvals."
