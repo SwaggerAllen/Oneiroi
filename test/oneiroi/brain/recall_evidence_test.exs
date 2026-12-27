@@ -31,6 +31,13 @@ defmodule Oneiroi.Brain.RecallEvidenceTest do
   @selection "test/fixtures/recall_evidence/selection.json"
 
   setup do
+    # The selection as measured before the splat set its anchors to six
+    # in 1,100 tokens (kumbukumbu/retrieval#12).
+    configure(%{
+      {:kumbukumbu, :common_memory_lines} => 8,
+      {:kumbukumbu, :common_memory_tokens} => 1500
+    })
+
     {:ok, world!(1)}
   end
 

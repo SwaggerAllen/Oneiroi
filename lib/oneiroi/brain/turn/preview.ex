@@ -188,7 +188,7 @@ defmodule Oneiroi.Brain.Turn.Preview do
 
   defp in_full("index", _name),
     do:
-      "The preview lists bookmarks by recency. When the turn runs, it can use embeddings to search memory for each paragraph of your draft."
+      "The preview computes no embedding, so it places no anchors. When the turn runs, the splat queries memory for each paragraph of your draft, anchors on what is close, and spreads from there along the connections memory holds (kumbukumbu/retrieval#11)."
 
   defp in_full("character", name),
     do:

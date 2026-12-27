@@ -81,7 +81,7 @@ defmodule Oneiroi.Kumbukumbu.BookmarkCitationsTest do
              )
 
     assert edges(ctx, source) == before
-    assert %{refs: [^target]} = Kumbukumbu.citation_arrivals(ctx.id, ctx.key, [source], [])
+    assert splat_refs(ctx, ctx.key, source) == [target]
     assert {:ok, after_revoke, _span} = Kumbukumbu.bookmark(ctx.id, source)
     assert after_revoke.line == row.line
 
@@ -105,13 +105,14 @@ defmodule Oneiroi.Kumbukumbu.BookmarkCitationsTest do
              )
 
     assert edges(ctx, source) == []
-    assert nil == Kumbukumbu.citation_arrivals(ctx.id, ctx.key, [source], [])
+    # Example 21 (kumbukumbu/retrieval#16): a revoked citation is not followed.
+    assert splat_refs(ctx, ctx.key, source) == []
 
     assert :ok =
              Kumbukumbu.change_bookmark_citation(ctx.id, source, citation, false, nil, ctx.author)
 
     assert edges(ctx, source) == before
-    assert %{refs: [^target]} = Kumbukumbu.citation_arrivals(ctx.id, ctx.key, [source], [])
+    assert splat_refs(ctx, ctx.key, source) == [target]
     assert {:ok, restored, _span} = Kumbukumbu.bookmark(ctx.id, source)
 
     assert [
@@ -177,8 +178,18 @@ defmodule Oneiroi.Kumbukumbu.BookmarkCitationsTest do
 
     assert original == edges(ctx, source)
 
-    assert %{refs: [], run: %{record: %{"routes" => [], "diagnostics" => [_]}}} =
-             Kumbukumbu.citation_arrivals(ctx.id, private_key, [source], [])
+    assert splat_refs(ctx, private_key, source) == []
+  end
+
+  # What default context's splat out of `source` alone places
+  # (kumbukumbu/retrieval#11, kumbukumbu/edges#2).
+  defp splat_refs(ctx, key, source) do
+    slug = Oneiroi.Kumbukumbu.Traversal.slug(ctx.id)
+    anchor = %{citation: "#{slug}:bookmark/#{source}", why: "similar", similarity: 0.5}
+
+    for %{citation: c} <- Kumbukumbu.memory_splat(ctx.id, key, [anchor]).placed do
+      c |> String.split("/") |> List.last() |> String.to_integer()
+    end
   end
 
   test "a source contributes no citation score to itself", ctx do

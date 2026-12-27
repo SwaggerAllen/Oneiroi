@@ -1152,23 +1152,55 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   def splat(resident_id, session_key, anchors, opts \\ []) do
     slug = Traversal.slug(resident_id)
     zone = AgathosDaimon.local_zone(resident_id)
-    admit = splat_admit(resident_id, session_key, slug, Keyword.get(opts, :audience))
-    sources = Enum.map(anchors, & &1.citation) ++ Keyword.get(opts, :draws, [])
+    # What one splat has read, each record once however many hops and
+    # branches reach it (conventions §9): the run's own, gone with it.
+    {:ok, memo} = Agent.start_link(fn -> %{} end)
 
-    graph =
-      Keyword.get_lazy(opts, :graph, fn ->
-        Traversal.graph_for_resident(resident_id, slug, admit: admit)
-      end)
+    try do
+      current = Domains.rooms_current(resident_id, session_key)
+      audience = Keyword.get(opts, :audience)
+      admit = splat_admit(memo, {resident_id, session_key, slug, current}, audience)
+      sources = Enum.map(anchors, & &1.citation) ++ Keyword.get(opts, :draws, [])
 
-    Traversal.splat_spread(
-      anchors,
-      [
-        slug: slug,
-        graph: graph,
-        lines: &splat_lines(resident_id, slug, zone, &1),
-        word_order: splat_word_order(resident_id, slug, sources)
-      ] ++ Keyword.take(opts, [:draws, :carried, :branches, :whose, :limits])
-    )
+      graph =
+        Keyword.get_lazy(opts, :graph, fn ->
+          resident_id
+          |> Traversal.graph_for_resident(slug, admit: admit)
+          |> bound_citations(memo, resident_id, slug)
+        end)
+
+      Traversal.splat_spread(
+        anchors,
+        [
+          slug: slug,
+          graph: graph,
+          lines: &splat_lines(memo, resident_id, slug, zone, &1),
+          word_order: splat_word_order(resident_id, slug, sources)
+        ] ++ Keyword.take(opts, [:draws, :carried, :branches, :whose, :limits])
+      )
+    after
+      Agent.stop(memo)
+    end
+  end
+
+  # The values of `keys` in one of the run's spaces, reading only the
+  # keys not read before: `read` takes the missing keys and returns a map
+  # (a key it leaves out reads as nil).
+  defp memoized(memo, space, keys, read) do
+    keys = Enum.uniq(keys)
+    have = Agent.get(memo, &Map.get(&1, space, %{}))
+    missing = Enum.reject(keys, &Map.has_key?(have, &1))
+    got = if missing == [], do: %{}, else: read.(missing)
+    fresh = Map.new(missing, &{&1, Map.get(got, &1)})
+    Agent.update(memo, &Map.update(&1, space, fresh, fn m -> Map.merge(m, fresh) end))
+    Map.take(Map.merge(have, fresh), keys)
+  end
+
+  defp splat_books(memo, resident_id, numbers) do
+    memoized(memo, :books, numbers, fn ns ->
+      resident_id |> numbered(ns) |> Map.new(&{&1.number, &1})
+    end)
+    |> Map.reject(fn {_n, b} -> is_nil(b) end)
   end
 
   # The room's admission as a set function over citations: her bookmarks
@@ -1176,48 +1208,116 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   # this conversation's domain; her turns by the recall's own policy
   # (sealed and private absent); with an audience, only what its one
   # decision allows.
-  defp splat_admit(resident_id, session_key, slug, audience) do
+  defp splat_admit(memo, room, audience) do
     fn citations ->
-      current = Domains.rooms_current(resident_id, session_key)
-      prefix = slug <> ":"
-      numbers = for c <- citations, {:bookmark, n} <- [Traversal.graph_parse(slug, c)], do: n
-      books = resident_id |> numbered(numbers) |> Map.new(&{&1.number, &1})
+      memo
+      |> memoized(:admit, citations, fn missing ->
+        # One transaction for the hop's admission reads.
+        admitted =
+          Scope.resident(elem(room, 0), fn -> splat_admitted(memo, room, audience, missing) end)
 
-      readable =
-        Scope.resident(resident_id, fn ->
-          MemoryStore.readable_citation_bookmarks(numbers, session_key)
-        end)
-        |> MapSet.intersection(splat_audience(resident_id, audience, books, numbers))
-
-      bookmarks =
-        for n <- readable,
-            b = books[n],
-            b != nil and Domains.rooms_in_domain?(b.domain_key, current),
-            do: Traversal.graph_bookmark(slug, n)
-
-      others =
-        for c <- citations, not match?({:bookmark, _}, Traversal.graph_parse(slug, c)), do: c
-
-      allowed_others =
-        case others do
-          [] ->
-            MapSet.new()
-
-          _ ->
-            keys = Enum.map(others, &String.replace_prefix(&1, prefix, ""))
-            metas = Retrieval.common_recall_metadata_many(resident_id, keys)
-
-            permitted =
-              if is_nil(audience),
-                do: Retrieval.common_recall_permitted_keys(resident_id, metas, current),
-                else: MapSet.new()
-
-            for k <- permitted, do: prefix <> k
-        end
-
-      MapSet.union(MapSet.new(bookmarks), MapSet.new(allowed_others))
+        Map.new(missing, &{&1, MapSet.member?(admitted, &1)})
+      end)
+      |> Enum.flat_map(fn {c, ok} -> if ok, do: [c], else: [] end)
+      |> MapSet.new()
     end
   end
+
+  defp splat_admitted(memo, {resident_id, session_key, slug, current}, audience, citations) do
+    prefix = slug <> ":"
+    numbers = for c <- citations, {:bookmark, n} <- [Traversal.graph_parse(slug, c)], do: n
+    books = splat_books(memo, resident_id, numbers)
+
+    readable =
+      Scope.resident(resident_id, fn ->
+        MemoryStore.readable_citation_bookmarks(numbers, session_key)
+      end)
+      |> MapSet.intersection(splat_audience(resident_id, audience, books, numbers))
+
+    bookmarks =
+      for n <- readable,
+          b = books[n],
+          b != nil and Domains.rooms_in_domain?(b.domain_key, current),
+          do: Traversal.graph_bookmark(slug, n)
+
+    others =
+      for c <- citations, not match?({:bookmark, _}, Traversal.graph_parse(slug, c)), do: c
+
+    allowed_others =
+      case others do
+        [] ->
+          MapSet.new()
+
+        _ ->
+          keys = Enum.map(others, &String.replace_prefix(&1, prefix, ""))
+          metas = Retrieval.common_recall_metadata_many(resident_id, keys)
+
+          permitted =
+            if is_nil(audience),
+              do: Retrieval.common_recall_permitted_keys(resident_id, metas, current),
+              else: MapSet.new()
+
+          for k <- permitted, do: prefix <> k
+      end
+
+    MapSet.union(MapSet.new(bookmarks), MapSet.new(allowed_others))
+  end
+
+  # An authored citation is followed only where its occurrence is bound
+  # for following (kumbukumbu/edges#2, seshat#173): one its writer could
+  # not open when it was written keeps its score and is never a route.
+  # The citing bookmarks are read for their occurrences alone.
+  defp bound_citations(graph, memo, resident_id, slug) do
+    %{
+      graph
+      | conns: fn sources, dir ->
+          conns = graph.conns.(sources, dir)
+
+          authored =
+            for c <- conns, c.type == "citation", c.label in ["cites", "cited by"], do: c
+
+          case authored do
+            [] ->
+              conns
+
+            _ ->
+              pairs = unbound_pairs(memo, resident_id, slug, authored)
+              Enum.reject(conns, &unbound?(&1, pairs))
+          end
+        end
+    }
+  end
+
+  defp unbound_pairs(memo, resident_id, slug, conns) do
+    numbers =
+      for c <- conns,
+          citing = if(c.label == "cites", do: c.from, else: c.to),
+          {:bookmark, n} <- [Traversal.graph_parse(slug, citing)],
+          uniq: true,
+          do: n
+
+    memo
+    |> memoized(:occurrences, numbers, fn ns ->
+      Scope.resident(resident_id, fn -> MemoryStore.bookmarks_among(ns) end)
+      |> Map.new(&{&1.number, Map.get(&1, :authored_citations) || []})
+    end)
+    |> Enum.flat_map(fn {number, occurrences} ->
+      for o <- occurrences || [],
+          o["bound"] == false,
+          is_integer(o["target"]),
+          do:
+            {Traversal.graph_bookmark(slug, number), Traversal.graph_bookmark(slug, o["target"])}
+    end)
+    |> MapSet.new()
+  end
+
+  defp unbound?(%{type: "citation", label: "cites"} = c, pairs),
+    do: MapSet.member?(pairs, {c.from, c.to})
+
+  defp unbound?(%{type: "citation", label: "cited by"} = c, pairs),
+    do: MapSet.member?(pairs, {c.to, c.from})
+
+  defp unbound?(_conn, _pairs), do: false
 
   # Only a composition made for a named audience on purpose is cut here
   # (kumbukumbu/domains#16); an ordinary turn passes none.
@@ -1239,9 +1339,9 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
 
   # Each reached record's single-line projection: a bookmark's index
   # line; another kind its citation.
-  defp splat_lines(resident_id, slug, zone, citations) do
+  defp splat_lines(memo, resident_id, slug, zone, citations) do
     numbers = for c <- citations, {:bookmark, n} <- [Traversal.graph_parse(slug, c)], do: n
-    books = resident_id |> numbered(numbers) |> Map.new(&{&1.number, &1})
+    books = splat_books(memo, resident_id, numbers)
 
     Map.new(citations, fn c ->
       case Traversal.graph_parse(slug, c) do
