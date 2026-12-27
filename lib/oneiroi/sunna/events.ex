@@ -196,6 +196,15 @@ defmodule Oneiroi.Sunna.Events do
     use Oneiroi.Event, version: 1, fields: [:id, :wake_id, :kind, :reason]
   end
 
+  defmodule LettersWakeFailed do
+    # A letter wake whose turn crashed or never ran (sunna/wakes#4):
+    # `numbers` the letters it carried, each counted a failure;
+    # `retried` those no longer counted woken, due again `delay`
+    # seconds after `at`; the rest have had their last try and stay
+    # woken. A successful wake has none, so its letters wake once.
+    use Oneiroi.Event, version: 1, fields: [:id, :wake_id, :numbers, :retried, :delay]
+  end
+
   defmodule LettersWoke do
     # A letter's wake (sunna#24): the Oneiroi chat woken for these
     # letters, each once, before the wake runs. Version 2 adds `batch`

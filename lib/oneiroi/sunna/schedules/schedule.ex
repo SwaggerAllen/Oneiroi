@@ -28,6 +28,11 @@ defmodule Oneiroi.Sunna.Schedules.Schedule do
     hours: MapSet.new(),
     letters_woken: MapSet.new(),
     batches_woken: MapSet.new(),
+    # A letter wake's failures (sunna/wakes#4): each letter's count, the
+    # instant a retried one is due again, and the failed wakes recorded.
+    letter_failures: %{},
+    letters_due: %{},
+    letter_wakes_failed: MapSet.new(),
     wakes: MapSet.new(),
     wakes_read: MapSet.new(),
     letter_wakes: [],
@@ -247,6 +252,41 @@ defmodule Oneiroi.Sunna.Schedules.Schedule do
     end
   end
 
+  # A letter wake whose turn crashed or never ran (sunna/wakes#4), once a
+  # wake: each letter it took counts a failure; one with a retry left is
+  # no longer woken, due again after its wait, and the rest stay woken.
+  def execute(%__MODULE__{} = s, %Commands.FailLettersWake{} = c) do
+    numbers =
+      c.numbers |> List.wrap() |> Enum.filter(&MapSet.member?(s.letters_woken, &1)) |> Enum.sort()
+
+    delays = List.wrap(c.delays)
+
+    cond do
+      numbers == [] ->
+        []
+
+      is_binary(c.wake_id) and MapSet.member?(s.letter_wakes_failed, c.wake_id) ->
+        []
+
+      true ->
+        failures = Map.new(numbers, &{&1, Map.get(s.letter_failures, &1, 0) + 1})
+        retried = Enum.filter(numbers, &(failures[&1] <= length(delays)))
+
+        delay =
+          retried |> Enum.map(&Enum.at(delays, failures[&1] - 1)) |> Enum.max(fn -> 0 end)
+
+        %Events.LettersWakeFailed{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          wake_id: c.wake_id,
+          numbers: numbers,
+          retried: retried,
+          delay: delay
+        }
+    end
+  end
+
   # A manifested wake's failure (sunna/wake#3), recorded as it is told.
   def execute(%__MODULE__{} = s, %Commands.FailWake{} = c) do
     if MapSet.member?(s.wakes, c.wake_id),
@@ -274,7 +314,7 @@ defmodule Oneiroi.Sunna.Schedules.Schedule do
   # bound to it as capped once a held letter is in it, since a work run
   # is another of her conversations. A deferral reserves nothing.
   def execute(%__MODULE__{} = s, %Commands.WakeForLetters{} = c) do
-    fresh = c.numbers |> Enum.reject(&MapSet.member?(s.letters_woken, &1)) |> Enum.sort()
+    fresh = c.numbers |> Enum.reject(&taken?(s, &1, c.at)) |> Enum.sort()
     batch = batch(s, c, fresh)
     numbers = Enum.sort(fresh ++ batch)
     capped = c.capped != false or batch != []
@@ -590,6 +630,15 @@ defmodule Oneiroi.Sunna.Schedules.Schedule do
     spacing > 0 and Enum.any?(s.letter_wakes, &(DateTime.compare(&1, since) == :gt))
   end
 
+  # A letter already woken, or retried and not yet due again (sunna/wakes#4).
+  defp taken?(s, number, at) do
+    MapSet.member?(s.letters_woken, number) or
+      case Map.get(s.letters_due, number) do
+        %DateTime{} = due -> DateTime.compare(due, at) == :gt
+        nil -> false
+      end
+  end
+
   # The held work letters that join this tick's set (sunna#168): every
   # one not yet woken, up to the highest held now, when the batch is due
   # (the line quiet, or the oldest held past the bound) or the set
@@ -598,7 +647,7 @@ defmodule Oneiroi.Sunna.Schedules.Schedule do
     held =
       c.held
       |> List.wrap()
-      |> Enum.reject(&MapSet.member?(s.letters_woken, &1.number))
+      |> Enum.reject(&taken?(s, &1.number, c.at))
       |> Enum.sort_by(& &1.number)
 
     oldest = held |> Enum.map(& &1.at) |> Enum.min(DateTime, fn -> nil end)
@@ -707,6 +756,28 @@ defmodule Oneiroi.Sunna.Schedules.Schedule do
         letter_wakes: [
           e.at | Enum.filter(s.letter_wakes, &(DateTime.compare(&1, hour_ago) == :gt))
         ]
+    }
+  end
+
+  # Its retried letters wait out their delay and then wake as any
+  # waiting letter does, a held batch among them due again with them.
+  def apply(%__MODULE__{} = s, %Events.LettersWakeFailed{} = e) do
+    retried = MapSet.new(e.retried)
+    due = DateTime.add(e.at, e.delay || 0, :second)
+
+    %{
+      s
+      | id: e.id,
+        letters_woken: MapSet.difference(s.letters_woken, retried),
+        batches_woken: MapSet.difference(s.batches_woken, retried),
+        letter_failures:
+          Enum.reduce(e.numbers, s.letter_failures, &Map.update(&2, &1, 1, fn n -> n + 1 end)),
+        letters_due: Map.merge(s.letters_due, Map.new(e.retried, &{&1, due})),
+        letter_wakes_failed:
+          if(is_binary(e.wake_id),
+            do: MapSet.put(s.letter_wakes_failed, e.wake_id),
+            else: s.letter_wakes_failed
+          )
     }
   end
 
