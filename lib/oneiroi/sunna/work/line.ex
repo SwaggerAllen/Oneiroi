@@ -90,6 +90,26 @@ defmodule Oneiroi.Sunna.Work.Line do
     end
   end
 
+  # A turn ended in her open task session (sunna/work#4); a session
+  # not open, or released, records nothing.
+  def execute(%__MODULE__{sessions: sessions}, %Commands.EndWorkSessionTurn{} = c) do
+    case Map.get(sessions, {c.space, c.task}) do
+      key when key == c.session_key ->
+        %Events.WorkSessionTurnEnded{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          session_key: key,
+          space: c.space,
+          task: c.task,
+          pins: c.pins || %{}
+        }
+
+      _other ->
+        []
+    end
+  end
+
   # Released once, at the task's close (sunna#188): a session not open,
   # or already released, releases nothing.
   def execute(%__MODULE__{sessions: sessions}, %Commands.ReleaseWorkSession{} = c) do
@@ -466,6 +486,8 @@ defmodule Oneiroi.Sunna.Work.Line do
 
   def apply(%__MODULE__{} = s, %Events.WorkSessionOpened{} = e),
     do: %{s | sessions: Map.put(s.sessions, {e.space, e.task}, e.session_key)}
+
+  def apply(%__MODULE__{} = s, %Events.WorkSessionTurnEnded{}), do: s
 
   def apply(%__MODULE__{} = s, %Events.WorkSessionReleased{} = e),
     do: %{s | sessions: Map.delete(s.sessions, {e.space, e.task})}

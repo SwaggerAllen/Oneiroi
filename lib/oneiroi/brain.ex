@@ -480,6 +480,27 @@ defmodule Oneiroi.Brain do
     do: Succession.wake(resident_id, note, session, opts)
   )
 
+  @doc "The current pin of what a task step's artifact cites (sunna/work#4), or nil."
+  @spec task_artifact_head(String.t(), String.t()) :: String.t() | nil
+  @impl Oneiroi.Sunna.Wake
+  defexport(task_artifact_head(household_id, citation),
+    do: Queue.queue_head(household_id, citation)
+  )
+
+  @doc "A task's threads with posts after an instant (sunna/work#4)."
+  @spec task_posts_since(String.t(), pos_integer(), DateTime.t()) :: [map()]
+  @impl Oneiroi.Sunna.Wake
+  defexport(task_posts_since(household_id, task, since),
+    do: Oneiroi.Seshat.household_task_posts_since(household_id, task, since)
+  )
+
+  @doc "Whether a member posted in a house thread after an instant (seshat/turns#2)."
+  @spec task_posted_since?(String.t(), String.t(), String.t(), DateTime.t()) :: boolean()
+  @impl Oneiroi.Sunna.Wake
+  defexport(task_posted_since?(household_id, thread, member, since),
+    do: Oneiroi.Seshat.household_posted_since?(household_id, thread, member, since)
+  )
+
   @doc "Whether a turn runs or waits in a session now (sunna#193): a work turn's next waits for one that outlasted its wait."
   @spec session_working?(String.t(), String.t()) :: boolean()
   @impl Oneiroi.Sunna.Wake

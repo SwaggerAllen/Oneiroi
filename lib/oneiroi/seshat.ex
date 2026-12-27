@@ -463,6 +463,18 @@ defmodule Oneiroi.Seshat do
           {:ok, [map()]} | {:error, term()}
   defexport(household_doc_threads(actor, path), do: Household.doc_threads(actor, path))
 
+  @doc "A house task's threads with posts after an instant, `[%{thread, count}]` (sunna/work#4): a task session's summary counts them."
+  @spec household_task_posts_since(String.t(), pos_integer(), DateTime.t()) :: [map()]
+  defexport(household_task_posts_since(household_id, task, since),
+    do: Workspace.task_posts_since(household_id, task, since)
+  )
+
+  @doc "Whether a member posted in a house thread after an instant (seshat/turns#2): a round's turn ended posted or passed."
+  @spec household_posted_since?(String.t(), String.t(), String.t(), DateTime.t()) :: boolean()
+  defexport(household_posted_since?(household_id, thread, member, since),
+    do: Workspace.task_posted_since?(household_id, thread, member, since)
+  )
+
   @doc "A house queue task's one thread's path (seshat#128)."
   @spec task_thread_path(pos_integer()) :: String.t()
   defexport(task_thread_path(n), do: Household.task_threads_path(n))

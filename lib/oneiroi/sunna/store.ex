@@ -334,6 +334,10 @@ defmodule Oneiroi.Sunna.Store do
       field(:opened_at, :utc_datetime_usec)
       field(:released_at, :utc_datetime_usec)
       field(:released_reason, :string)
+      # When a turn in it last ended, and the artifact pins it saw then
+      # (sunna/work#4): the next turn's summary is of what changed since.
+      field(:last_turn_ended_at, :utc_datetime_usec)
+      field(:pins_seen, :map)
     end
 
     @type t :: %__MODULE__{}

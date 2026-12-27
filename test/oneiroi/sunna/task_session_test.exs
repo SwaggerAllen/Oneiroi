@@ -332,7 +332,13 @@ defmodule Oneiroi.Sunna.TaskSessionTest do
     key = "wS3ss10nK3yFixtur3_x1Q"
     assert Sunna.work_session(other.id, ctx.h, 7) == nil
 
-    assert %{released_reason: "complete", act: "7.1"} =
+    # Its turn's end and the pins it saw (sunna/work#4), kept on the row.
+    assert %{
+             released_reason: "complete",
+             act: "7.1",
+             last_turn_ended_at: ~U[2026-12-08 12:30:00.000000Z],
+             pins_seen: %{"house/home:doc/brief.md" => "0123456789abcdef"}
+           } =
              Oneiroi.Scope.resident(other.id, fn ->
                Store.work_session_by_key(key)
              end)

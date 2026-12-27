@@ -56,6 +56,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
   alias Oneiroi.Sunna.Events
   alias Oneiroi.Sunna.Rules.Assignee
   alias Oneiroi.Sunna.Store
+  alias Oneiroi.Sunna.Work.Brief
   alias Oneiroi.Sunna.Work.Gap
   alias Oneiroi.Sunna.Work.QueueGuidance
   alias Oneiroi.Sunna.Work.Rest
@@ -1465,6 +1466,53 @@ defmodule Oneiroi.Sunna.Work.Loop do
 
   defp session_opened(failed, _key), do: failed
 
+  @doc """
+  Her work session for a task she is on with no step of hers to open it
+  at (sunna/work#3, "One session"): a round, a mention or her witness's
+  message first reaching her there. Her open one if she has one, else
+  opened now: `{:ok, key}`. Two racing opens keep one session.
+  """
+  def task_session_for(resident_id, h, task, title) do
+    with {:ok, row} <- resident(resident_id) do
+      card = %{
+        household: h,
+        task: task,
+        act: nil,
+        task_title: title,
+        name: "conversation",
+        type: "conversation"
+      }
+
+      task_session(resident_id, row, card)
+    end
+  end
+
+  @doc """
+  What holds a conversation turn of her task session (a round's or a
+  mention's, sunna/work#5) as work is held: the witness's stop resting
+  her line, her quiet hours, her free time, and her work line spent.
+  Nil when nothing does; else the seconds to wait, the job waiting and
+  nothing lost.
+  """
+  def conversation_hold(resident_id) do
+    state = Scope.resident(resident_id, fn -> Store.work_line() end)
+    quiet = Schedules.quiet_hold_until(resident_id)
+
+    cond do
+      stopped?(state) -> @care_wait
+      quiet -> wait(quiet)
+      care_first?(resident_id) -> @care_wait
+      allowance(resident_id) == :spent -> @care_wait
+      true -> nil
+    end
+  end
+
+  @doc """
+  The seconds a turn in her session waits while a turn runs or waits
+  there (sunna#193), or nil when it is free.
+  """
+  def session_busy(resident_id, key), do: busy_wait(resident_id, key)
+
   @doc "Her open work session for a task (sunna#188), or nil."
   def open_session(resident_id, space, task),
     do: Scope.resident(resident_id, fn -> Store.work_session(space, task) end)
@@ -2012,7 +2060,11 @@ defmodule Oneiroi.Sunna.Work.Loop do
   end
 
   defp render_first(prompt, resident_id, key, {h, task, act}, page, a, left) do
+    {brief, authority} = brief_parts(resident_id, key)
+
     Nisaba.render_prompt!(prompt, %{
+      brief: brief,
+      authority: authority,
       name: name(resident_id),
       # Her primary coder's runtime by name (sunna#217): the handoff binds
       # the step to one of its conversations (sunna#219).
@@ -2035,6 +2087,16 @@ defmodule Oneiroi.Sunna.Work.Loop do
       turns: Config.fetch!(:sunna, :work_turns),
       left: left
     })
+  end
+
+  # A house task's run opens in her task session (sunna/work#4,
+  # sunna/questions#4): its first note leads with the brief and carries
+  # the rule that talk decides nothing. Any other queue's run has none.
+  defp brief_parts(resident_id, key) do
+    case Brief.of_session(resident_id, key) do
+      brief when is_binary(brief) -> {brief <> "\n\n", "\n\n" <> Brief.authority()}
+      nil -> {"", ""}
+    end
   end
 
   # Her primary's open conversations, for her handoff to name one when

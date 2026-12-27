@@ -39,6 +39,17 @@ defmodule Oneiroi.Seshat.Workspace do
   alias Oneiroi.Seshat.Workspace.ModelImportWorker
   alias Oneiroi.Seshat.Workspace.Space
   alias Oneiroi.Seshat.Workspace.StepThreads
+  alias Oneiroi.Seshat.Workspace.TaskPosts
+
+  @doc "See `TaskPosts.since/3`."
+  defexport(task_posts_since(household_id, task, since),
+    do: TaskPosts.since(household_id, task, since)
+  )
+
+  @doc "See `TaskPosts.posted?/4`."
+  defexport(task_posted_since?(household_id, thread, member, since),
+    do: TaskPosts.posted?(household_id, thread, member, since)
+  )
 
   @doc false
   # The kinds this subsystem builds, gathered by `Oneiroi.Seshat.errors/0` (apsu#93).

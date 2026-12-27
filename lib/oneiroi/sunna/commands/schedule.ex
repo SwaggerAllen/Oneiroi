@@ -176,6 +176,11 @@ defmodule Oneiroi.Sunna.Commands.OpenWorkSession do
   use Oneiroi.Command, fields: [:id, :session_key, :space, :task, :act]
 end
 
+# A turn in her task session ended (sunna/work#4).
+defmodule Oneiroi.Sunna.Commands.EndWorkSessionTurn do
+  use Oneiroi.Command, fields: [:id, :session_key, :space, :task, :pins]
+end
+
 defmodule Oneiroi.Sunna.Commands.ReleaseWorkSession do
   use Oneiroi.Command, fields: [:id, :session_key, :space, :task, :reason]
 end

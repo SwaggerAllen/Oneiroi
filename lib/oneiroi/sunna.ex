@@ -366,6 +366,27 @@ defmodule Oneiroi.Sunna do
   @spec queue_order([map()]) :: map()
   defexport(queue_order(cards), do: Queue.queue_order(cards))
 
+  @doc "One turn (one assignment) of a resident's task session for a round or a mention (sunna/work#3, sunna/wakes#6): enqueued, held as work is held, opening her session if she is on the task and has none; a round's turn tells `Oneiroi.Sunna.Wakes.TaskRounds.turn_ended/4` when it ends."
+  @spec task_turn(map()) :: :ok | {:error, Oneiroi.Error.t()}
+  defexport(task_turn(attrs), do: Work.task_turn(attrs))
+
+  @doc "The state of a task now and, with `since`, the net summary since it (sunna/work#4), for one resident: what heads every turn in her task session."
+  @spec task_brief(String.t(), pos_integer(), String.t(), DateTime.t() | nil) :: String.t()
+  defexport(task_brief(household_id, task, resident_id, since),
+    do: Work.task_brief(household_id, task, resident_id, since)
+  )
+
+  @doc "Her task session for a task she is on, opened now when she has none (sunna/work#3, sunna/work#5): `{:ok, session_key}`, refused for a closed task or one she is not on."
+  @spec open_task_session_for(String.t(), pos_integer(), String.t()) ::
+          {:ok, String.t()} | {:error, term()}
+  defexport(open_task_session_for(household_id, task, resident_id),
+    do: Work.open_task_session_for(household_id, task, resident_id)
+  )
+
+  @doc "What heads her witness's message's turn in her task session (sunna/work#5, sunna/questions#4): the brief, the direct-talk frame and the authority rule; nil for any other conversation."
+  @spec task_direct_notice(String.t(), String.t()) :: String.t() | nil
+  defexport(task_direct_notice(resident_id, key), do: Work.task_direct_notice(resident_id, key))
+
   @doc "Her open work session for a task (sunna#188), or nil."
   @spec work_session(String.t(), String.t(), pos_integer()) :: map() | nil
   defexport(work_session(resident_id, space, task),

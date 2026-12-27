@@ -592,8 +592,14 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
     for {name, hash} <- @before do
       text = File.read!(Prompt.path(name))
       assert length(String.split(text, "{{waiting}}")) == 2, name
-      # The wrap's `{{resting}}` slot is sunna#225's, taken out too.
-      stripped = text |> String.replace("{{waiting}}", "") |> String.replace("{{resting}}", "")
+      # The wrap's `{{resting}}` slot is sunna#225's, taken out too, and
+      # the first notes' `{{brief}}` and `{{authority}}` slots are
+      # sunna/work#4's and sunna/questions#4's.
+      stripped =
+        Enum.reduce(~w({{waiting}} {{resting}} {{brief}} {{authority}}), text, fn slot, t ->
+          String.replace(t, slot, "")
+        end)
+
       assert Base.encode16(:crypto.hash(:sha256, stripped), case: :lower) == hash, name
     end
 

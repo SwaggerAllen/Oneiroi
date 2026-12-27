@@ -182,7 +182,32 @@ defmodule Oneiroi.Sunna.Wake do
   """
   @callback session_working?(resident_id :: String.t(), session_key :: String.t()) :: boolean()
 
-  @optional_callbacks wake_for: 5,
+  @doc """
+  The head an artifact's citation names now (sunna/work#4), its current
+  pin, or nil when it cannot be read: a task session's brief shows it.
+  """
+  @callback task_artifact_head(household_id :: String.t(), citation :: String.t()) ::
+              String.t() | nil
+
+  @doc "A task's threads with posts after `since` (sunna/work#4): `[%{thread, count}]`."
+  @callback task_posts_since(
+              household_id :: String.t(),
+              task :: pos_integer(),
+              since :: DateTime.t()
+            ) :: [%{thread: String.t(), count: pos_integer()}]
+
+  @doc "Whether a member posted in a thread after `since` (seshat/turns#2): a round's turn posted or passed."
+  @callback task_posted_since?(
+              household_id :: String.t(),
+              thread :: String.t(),
+              member :: String.t(),
+              since :: DateTime.t()
+            ) :: boolean()
+
+  @optional_callbacks task_artifact_head: 2,
+                      task_posts_since: 3,
+                      task_posted_since?: 4,
+                      wake_for: 5,
                       session_working?: 2,
                       written_labels: 4,
                       promote_activity: 4,

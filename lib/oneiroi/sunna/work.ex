@@ -25,12 +25,14 @@ defmodule Oneiroi.Sunna.Work do
 
   use Oneiroi.Subsystem, system: :sunna, slug: :work
 
+  alias Oneiroi.Sunna.Work.Brief
   alias Oneiroi.Sunna.Work.CheckinRun
   alias Oneiroi.Sunna.Work.Errors
   alias Oneiroi.Sunna.Work.Letters
   alias Oneiroi.Sunna.Work.Loop
   alias Oneiroi.Sunna.Work.Sessions
   alias Oneiroi.Sunna.Work.SessionWorker
+  alias Oneiroi.Sunna.Work.TaskTurns
 
   alias Oneiroi.Sunna.Work.Worker
 
@@ -112,7 +114,8 @@ defmodule Oneiroi.Sunna.Work do
   def children,
     do: [
       Oneiroi.Sunna.Work.Projector,
-      Oneiroi.Sunna.Work.SessionEnds
+      Oneiroi.Sunna.Work.SessionEnds,
+      Oneiroi.Sunna.Work.SessionTurns
     ]
 
   @doc "Runs a job queued under `Oneiroi.Sunna.WorkWorker`, the old name of `Worker` (one release)."
@@ -238,6 +241,22 @@ defmodule Oneiroi.Sunna.Work do
 
   @doc "See `Sessions.turns/1`."
   defexport(sessions_turns(n), do: Sessions.turns(n))
+
+  @doc "See `TaskTurns.enqueue/1`."
+  defexport(task_turn(attrs), do: TaskTurns.enqueue(attrs))
+
+  @doc "See `TaskTurns.open_for/3`."
+  defexport(open_task_session_for(household_id, task, resident_id),
+    do: TaskTurns.open_for(household_id, task, resident_id)
+  )
+
+  @doc "See `TaskTurns.direct_notice/2`."
+  defexport(task_direct_notice(resident_id, key), do: TaskTurns.direct_notice(resident_id, key))
+
+  @doc "See `Brief.for_resident/4`."
+  defexport(task_brief(household_id, task, resident_id, since),
+    do: Brief.for_resident(household_id, task, resident_id, since)
+  )
 
   @doc "See `Worker.enqueue_check/2`."
   defexport(enqueue_check(resident_id, seconds), do: Worker.enqueue_check(resident_id, seconds))

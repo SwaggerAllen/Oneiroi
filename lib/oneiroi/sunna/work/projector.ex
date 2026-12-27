@@ -115,6 +115,21 @@ defmodule Oneiroi.Sunna.Work.Projector do
     |> session_receipt(e, e.act, "session claimed", nil)
   end)
 
+  # A turn in the session ended (sunna/work#4): its instant, the latest
+  # kept, and the pins it saw, for the next turn's summary.
+  fold(%Events.WorkSessionTurnEnded{} = e, _metadata, fn multi ->
+    Multi.update_all(
+      multi,
+      :work_session_turn,
+      from(s in WorkSession,
+        where:
+          s.resident_id == ^e.id and s.session_key == ^e.session_key and
+            (is_nil(s.last_turn_ended_at) or s.last_turn_ended_at <= ^e.at)
+      ),
+      set: [last_turn_ended_at: e.at, pins_seen: e.pins]
+    )
+  end)
+
   # Released at the task's close (sunna#188): the row kept, ended, and the
   # release's receipt in the task's history.
   fold(%Events.WorkSessionReleased{} = e, _metadata, fn multi ->

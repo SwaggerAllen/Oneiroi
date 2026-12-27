@@ -690,6 +690,8 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
     rendered =
       for prompt <- ["queue_work", "queue_handoff", "queue_work_wrap"] do
         Prompt.render!(prompt, %{
+          brief: "",
+          authority: "",
           name: "Lily",
           coder: "Claude Code",
           act: transfer.act_id,

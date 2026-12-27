@@ -69,6 +69,10 @@ defmodule Oneiroi.Brain.Turn.Notices do
   defp notice_reason(:restart),
     do: "the platform's restarts since this conversation last spoke, told once (brain#63)"
 
+  defp notice_reason(:task_session),
+    do:
+      "her task session's brief and the rule that talk decides nothing, ahead of her witness's message (sunna/work#4, #5)"
+
   defp notice_reason(:batch),
     do: "the witness's messages that queued during the last turn, answered together (brain#66)"
 
@@ -78,6 +82,24 @@ defmodule Oneiroi.Brain.Turn.Notices do
   def quiet(notices, true),
     do:
       Enum.map(notices, fn {kind, n} -> {kind, if(kind in [:batch, :reacts], do: n, else: [])} end)
+
+  @doc """
+  Her witness's message to her task session (sunna/work#5): the
+  session's brief, the direct-talk frame and the authority rule ahead of
+  it (sunna/work#4, sunna/questions#4). None for a platform-written
+  turn, whose own note carries them, or in any other conversation.
+  """
+  def task_session_notice(resident_id, session_key, :user) do
+    case Oneiroi.Sunna.task_direct_notice(resident_id, session_key) do
+      text when is_binary(text) ->
+        [%{role: :system, content: text, sent_at: Clock.now(), actor: Actor.platform()}]
+
+      nil ->
+        []
+    end
+  end
+
+  def task_session_notice(_resident_id, _session_key, _as), do: []
 
   def batch_notice([], _each), do: []
 

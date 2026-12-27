@@ -624,6 +624,7 @@ Elixir.Oneiroi.Sunna.Events.WorkRunEnded Oneiroi.Sunna.Events.WorkRunEnded
 Elixir.Oneiroi.Sunna.Events.WorkRunsReset Oneiroi.Sunna.Events.WorkRunsReset
 Elixir.Oneiroi.Sunna.Events.WorkSessionOpened Oneiroi.Sunna.Events.WorkSessionOpened
 Elixir.Oneiroi.Sunna.Events.WorkSessionReleased Oneiroi.Sunna.Events.WorkSessionReleased
+Elixir.Oneiroi.Sunna.Events.WorkSessionTurnEnded Oneiroi.Sunna.Events.WorkSessionTurnEnded
 Elixir.Oneiroi.Sunna.Events.WorkStarted Oneiroi.Sunna.Events.WorkStarted
 Elixir.Oneiroi.Sunna.Events.WorkWrapped Oneiroi.Sunna.Events.WorkWrapped
 Elixir.Oneiroi.Truss.Events.PermissionAnswered Oneiroi.Truss.Events.PermissionAnswered

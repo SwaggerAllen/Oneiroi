@@ -647,6 +647,8 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
         Prompt.render!(
           "queue_handoff",
           %{
+            brief: "",
+            authority: "",
             name: "Lily",
             coder: "Codex",
             act: "1.1",
