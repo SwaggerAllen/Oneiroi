@@ -30,6 +30,7 @@ paths:
   - test/oneiroi/sunna/queue_waiver_test.exs
   - test/oneiroi/sunna/queue_triage_test.exs
   - test/oneiroi/sunna/queue_triage_desk_test.exs
+  - test/oneiroi/sunna/queue_triage_examples_test.exs
   - test/oneiroi/sunna/queue_triage_sort_test.exs
   - test/oneiroi/sunna/waiver_notes_test.exs
   - test/oneiroi_web/queue_routes_test.exs
