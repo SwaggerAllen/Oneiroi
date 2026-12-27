@@ -43,3 +43,9 @@ Sending the whole arrangement read at preview time would overwrite every batch r
 ## sunna#265
 
 Ad-hoc work that waited its turn behind the planned queue would be no faster than a task, so a session goes first; that it skips the line is visible on the task, and the pause still holds it. First place preempts nothing, so a live run is never cut for it, and no new budget or limit is made, so the house's caps and ledger keep their meaning. Fire order is the only tiebreak that needs no judgment, and a reopen taking its place by its reopen time keeps a reopened session from jumping sessions fired since. The same order decides between two residents' sessions under M: were every session's claim owed nothing, a session fired later could take the last place before one fired earlier, and were the tick to read her household's fullness with no claim in view, two sessions each counting the other as owed would leave the last place to neither. Session-first changes the one order, the order between her coder's handoffs and her own steps, and the household's next free place, so those three rules are restated whole here; the rest of each stands for sunna#143's, sunna#226's and sunna#162's reasons.
+
+## #3
+The witness asked that leaving triage require a batch, layers and a label, so that what enters the backlog can be scheduled, run and classified. Populated layers count whether a template made them or a person did, since a task's layers are its own copy either way. Landing everything in one transition means no task is ever half accepted, scheduled without a label or released from a hold before it is in the backlog. The requirements are checked only at the door, because undoing a decision when a batch is deleted would let a delete undo triage.
+
+## #4
+A rule batch claiming a task in triage would schedule work nobody accepted, which is what triage exists to prevent. Everything else about rule batches stands.

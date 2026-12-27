@@ -86,6 +86,16 @@ Carried from spec §6.15; the reason for each is there.
   - *Tested by* `client/src/next/chat/ChatTab.test.tsx` ("client#37's chat case"), rendering her conversation and, apart, her peek's markdown, with a message citing each form: it asserts each chip's address, that a plain click on her own document chip opens the peek and leaves the address unchanged, that a plain click on a house task chip goes to the task's Work address and opens no peek, and that no house task, step or question chip links to a house records document; and by `client/src/next/shell/paths.test.ts`, which gains the dispatch cases (a house task, a question, a malformed step and a succession step from her screen).
   - *What it changes.* Amends client#37 (its chat difference closes: her chat links through `citationHref`; a question links to its asking step's Work address) and client#38 (a chip's link is chosen by its parsed kind, a queue target passed as a task; her own document chips are links that still peek).
 
+- **#44 The Backlog page has a Triage tab, and Work's header counts what is in triage.** (Proposed by task #153's decision transfer, not built. Reads sunna/queue#13; screen:next-house.)
+  - *Where.* A Triage tab on the Backlog page, in the place T204's backlog tabs leave for it. Attached filings come first, then the rest, oldest first in each, as the server orders them.
+  - *The card.* Its title, outcome, filer, date and conversation; what it holds (`holds 196.1, <holder>'s draft · closing: waits for triage`) or `holds nothing`; its waits, and whether its source waits on it; the three requirements, each filled, proposed or missing; and Accept, Fold back and Drop, a disabled one saying why in the server's words.
+  - *Accept.* The batch, the layers (shown, a holder still unknown said so, and confirmed by accepting, or a template picked), and the labels, each prefilled from the filer's proposals and changeable; the source's wait as a box, which only the source's owner or a witness ticks or clears, clearing needing a note, and which any other decider sees and cannot change; before the decision, that an open batch schedules it at once, and that a closed batch leaves a waiting source paused. Several may be selected and accepted with one batch and labels, each refusal shown on its own task.
+  - *Fold back.* The source step that takes the work, picked when the review has no throwback; each wait the fold would move, and what changes where the source already waits, before the decision.
+  - *Drop.* A reason, required; before the decision, that the source waits on it and that dropping lets the source go on.
+  - *Decided.* The last seven days, with show all, each naming who decided.
+  - *Work's header.* The in-triage count, with how many hold a step.
+  - *Its examples.* Those of sunna/queue#15 the card shows (32, 33, 36, 40, 49, 58, 62, 69, 72, 76, 83 and 84) are held on the screen too.
+
 ## #6 Initial vs target
 
 Initial: the skeleton (P0.3), then the shell with Chat, Memory and Ledger

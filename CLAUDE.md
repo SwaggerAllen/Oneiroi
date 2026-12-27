@@ -74,7 +74,12 @@ building:
 - **Adjacent work** nobody asked for that would enlarge the outcome is
   filed at once as a linked task carrying where it was found; it needs
   no permission and authorizes nothing, and the approved work goes on
-  (sunna#156). Stop only when a
+  (sunna#156). (Proposed by task #153's decision transfer, not built:
+  the linked task opens in triage, not in the backlog; filed from an
+  open step it holds that step's close until a witness, or a resident
+  from her main conversation or a delegated session, accepts, folds or
+  drops it, never from the conversation that filed it; the filer may say the source needs it,
+  which pauses the source; sunna/queue#5 to #12.) Stop only when a
   defect or ambiguity keeps the approved outcome from being completed
   safely or coherently.
 - **A blocking question** names its answerer, the exact decision needed
