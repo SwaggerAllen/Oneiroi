@@ -1,21 +1,27 @@
 defmodule Oneiroi.Brain.TurnBoundTest do
   @moduledoc """
-  A whole turn reads the same however many house units, noun entries and
-  bookmarks she has that nothing names (kumbukumbu/retrieval#8,
-  seshat/household#5, seshat/library#2, kumbukumbu/retrieval#7): ten
-  times each reads the same statements and the same rows, selects the
-  same, and never reads any of the three whole.
+  A whole turn reads the same however many house units, noun entries,
+  bookmarks, letters and open seeds she has that nothing names
+  (kumbukumbu/retrieval#8, seshat/household#5, seshat/library#2,
+  kumbukumbu/retrieval#7, kumbukumbu/letters#2, ethos#33): ten times each
+  reads the same statements and the same rows, selects the same, shows
+  the same waiting letters, and never reads any of them whole.
   """
   # Sync: the probe counts the node's statements from this process, and
   # the turn folds on the test's connection.
   use Oneiroi.DataCase, async: false
 
+  import ExUnit.CaptureLog
+
   alias Oneiroi.{Actor, Fixtures, Gaia, Kumbukumbu, Repo, Scope, Seshat, SimaQian}
   alias Oneiroi.Apsu.BackgroundIndexes
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.Nearest
+  alias Oneiroi.Brain.NeedsYou.WaitingOnHer
   alias Oneiroi.Brain.Turn
+  alias Oneiroi.Ethos.Store, as: Character
   alias Oneiroi.Kumbukumbu.MemoryStore.Bookmark
+  alias Oneiroi.Kumbukumbu.MemoryStore.HouseLetter
   alias Oneiroi.Kumbukumbu.Retrieval.Madeleine
   alias Oneiroi.Nisaba.Provider.Fake, as: Model
   alias Oneiroi.Seshat.Household.PassageIndex
@@ -166,8 +172,56 @@ defmodule Oneiroi.Brain.TurnBoundTest do
     end)
   end
 
+  # Letters she has had, none for this conversation, and at the first
+  # size three to the house it has not read, which its letters section
+  # names at both sizes.
+  defp letters(c, from, to) do
+    at = Clock.now()
+
+    Scope.resident(c.id, fn ->
+      Repo.insert_all(
+        HouseLetter,
+        for n <- from..to do
+          %{
+            resident_id: c.id,
+            number: n,
+            from_name: "Free time",
+            to_name: if(n <= 3, do: "house", else: "Free time"),
+            text: "a letter #{n}",
+            sent_at: DateTime.add(at, -n, :second),
+            by_kind: "resident",
+            read_by: []
+          }
+        end
+      )
+    end)
+  end
+
+  # Open seeds, each a row of the trigger lane (ethos#16) once a turn has
+  # refreshed it.
+  defp seeds(c, from, to) do
+    at = Clock.now()
+
+    Scope.resident(c.id, fn ->
+      Repo.insert_all(
+        Character.Seed,
+        for n <- from..to do
+          %{
+            resident_id: c.id,
+            number: n,
+            text: "I might be becoming quartz basalt gneiss #{n}",
+            state: "open",
+            planted_at: at
+          }
+        end
+      )
+    end)
+  end
+
   defp seed(c, from, to) do
     house(c, from, to)
+    letters(c, from, to)
+    seeds(c, from, to)
 
     # 72 bookmarks at the first size, 720 at ten times.
     if from == 1 do
@@ -194,16 +248,22 @@ defmodule Oneiroi.Brain.TurnBoundTest do
       |> Map.put(:recall_seed, "the same draw")
 
   # Every statement the turn runs, with the rows it answered.
-  defp measured(c, text) do
+  defp measured(c, text), do: measured(c, text, fn query, meta, _ms -> {query, rows(meta)} end)
+
+  # Every statement the turn runs, as `entry` gives it from its text,
+  # its metadata and its time in milliseconds.
+  defp measured(c, text, entry) do
     parent = self()
     id = make_ref()
 
     :telemetry.attach(
       id,
       @event,
-      fn _event, _measurements, meta, _config ->
-        if Oneiroi.StatementBudget.ours?(parent),
-          do: send(parent, {id, meta.query, rows(meta[:result])})
+      fn _event, measurements, meta, _config ->
+        if Oneiroi.StatementBudget.ours?(parent) do
+          ms = System.convert_time_unit(measurements[:total_time] || 0, :native, :millisecond)
+          send(parent, {id, entry.(meta.query, meta[:result], ms)})
+        end
       end,
       nil
     )
@@ -223,7 +283,7 @@ defmodule Oneiroi.Brain.TurnBoundTest do
 
   defp collect(id, acc) do
     receive do
-      {^id, query, rows} -> collect(id, [{query, rows} | acc])
+      {^id, entry} -> collect(id, [entry | acc])
     after
       0 -> Enum.reverse(acc)
     end
@@ -233,11 +293,18 @@ defmodule Oneiroi.Brain.TurnBoundTest do
     {Units, :enumerate, 2},
     {NounBook, :load, 1},
     {NounBook, :load_at, 2},
-    {Kumbukumbu.Memory.Memories, :bookmarks, 1}
+    {Kumbukumbu.Memory.Memories, :bookmarks, 1},
+    {Kumbukumbu.Memory.Memories, :envelopes, 1},
+    {Kumbukumbu.Memory.Memories, :letters, 1},
+    {Character, :seeds, 0},
+    {Character, :intentions, 0},
+    {Character, :affirmations, 0},
+    {Character, :citations, 1}
   ]
 
-  # The calls that read the house's units, her noun book or her bookmarks
-  # whole, from the turn and every process it starts.
+  # The calls that read the house's units, her noun book, her bookmarks,
+  # her letters or her character's seeds and evidence whole, from the
+  # turn and every process it starts.
   defp whole_reads(fun) do
     owner = self()
     tracer = spawn_link(fn -> calls(owner, []) end)
@@ -269,7 +336,9 @@ defmodule Oneiroi.Brain.TurnBoundTest do
 
   defp citations(index), do: index.common |> Enum.map(& &1.target) |> Enum.sort()
 
-  test "ten times the house units, noun entries and bookmarks nothing names read the same for the whole turn",
+  defp waiting(sections), do: Enum.find(sections, &(&1.label == "letters"))
+
+  test "ten times the house units, noun entries, bookmarks, letters and open seeds nothing names read the same for the whole turn",
        c do
     [heron | _] = seed(c, 1, 8)
     {:ok, _, units} = Units.load(c.actor)
@@ -279,13 +348,15 @@ defmodule Oneiroi.Brain.TurnBoundTest do
     # The first turn at each size embeds what is new; the one measured
     # embeds nothing.
     {_, _, _} = measured(c, text)
-    {{_, small}, few, whole} = measured(c, text)
+    {{shown, small}, few, whole} = measured(c, text)
     assert whole == [], "read whole: #{inspect(whole)}"
+    assert {_, []} = whole_reads(fn -> WaitingOnHer.untold(c.id, nil) end)
 
     seed(c, 9, 80)
     {_, _, _} = measured(c, text)
-    {{_, large}, many, whole} = measured(c, text)
+    {{again, large}, many, whole} = measured(c, text)
     assert whole == [], "read whole: #{inspect(whole)}"
+    assert {_, []} = whole_reads(fn -> WaitingOnHer.untold(c.id, nil) end)
 
     assert Enum.map(few, &elem(&1, 0)) == Enum.map(many, &elem(&1, 0)),
            "#{length(few)} statements at 8 of each and #{length(many)} at 80: " <>
@@ -294,9 +365,118 @@ defmodule Oneiroi.Brain.TurnBoundTest do
     assert few == many,
            "the same statements answered other rows: #{inspect(List.myers_difference(few, many))}"
 
+    # The same three letters wait for this conversation at both sizes.
+    assert %{message: %{content: "3 house letters wait" <> _}} = waiting(shown)
+    assert waiting(shown) == waiting(again)
+
     # The same selection, the cited noun and unit in it.
     assert citations(small) == citations(large)
     assert heron in citations(large)
     assert unit.citation in citations(large)
+  end
+
+  # Her bookmarks at production's scale (kumbukumbu/retrieval#9): each
+  # anchored to a turn of its own, in the room's session or another
+  # domain's, so every bookmark's admission reads its turn's labels.
+  defp anchored(c, from, to) do
+    Scope.resident(c.id, fn ->
+      Repo.query!(
+        """
+        INSERT INTO kumbukumbu_message (session_key, sent_at, hash, turn_ref, sequence, position,
+          role, content, resident_id, account_id, domain_person, domain, domain_tagged, sealed,
+          embedded_at, packed_at)
+        SELECT m.session_key, m.sent_at - make_interval(secs => g), md5(m.hash || g), 'bt' || g,
+          m.sequence, m.position, m.role, m.content, m.resident_id, m.account_id,
+          m.domain_person, m.domain, m.domain_tagged, m.sealed OR g % 97 = 0, m.sent_at, m.sent_at
+        FROM generate_series($2::int, $3::int) g
+        JOIN kumbukumbu_message m
+          ON m.resident_id = $1 AND m.turn_ref = CASE WHEN g % 3 = 0 THEN $5 ELSE $4 END
+        """,
+        [Ecto.UUID.dump!(c.id), from, to, c.ref, "secret"]
+      )
+    end)
+
+    at = Clock.now()
+
+    for chunk <- Enum.chunk_every(from..to, 1000) do
+      rows = Enum.map(chunk, &anchored_bookmark(c, &1, at))
+      Scope.resident(c.id, fn -> Repo.insert_all(Bookmark, rows) end)
+    end
+  end
+
+  defp anchored_bookmark(c, n, at),
+    do: %{
+      resident_id: c.id,
+      number: n,
+      session_key: if(rem(n, 3) == 0, do: c.side, else: c.key),
+      anchor_ref: if(rem(n, 11) == 0, do: "gone#{n}", else: "bt#{n}"),
+      anchor_at: DateTime.add(at, -n, :second),
+      line: "quartz basalt gneiss #{n}",
+      importance: 3,
+      weight: rem(n, 7) / 7,
+      created_at: at,
+      added_by_kind: "resident"
+    }
+
+  # Every statement `fun` runs, each `{ms, its start}`.
+  defp timed_statements(fun) do
+    parent = self()
+    id = make_ref()
+
+    :telemetry.attach(
+      id,
+      @event,
+      fn _event, measurements, meta, _config ->
+        if Oneiroi.StatementBudget.ours?(parent) do
+          ms = System.convert_time_unit(measurements[:total_time] || 0, :native, :millisecond)
+          send(parent, {id, {ms, String.slice(meta.query, 0, 300)}})
+        end
+      end,
+      nil
+    )
+
+    try do
+      fun.()
+      collect(id, [])
+    after
+      :telemetry.detach(id)
+    end
+  end
+
+  test "a turn at six thousand bookmarks runs every statement under a second", c do
+    [heron | _] = seed(c, 1, 8)
+    anchored(c, 1001, 7000)
+    assert {:ok, _} = Madeleine.refresh(c.id, c.actor)
+    text = "the heron by the water, #{c.slug}:#{heron}"
+
+    timed = fn query, _result, ms -> {ms, String.slice(query, 0, 300)} end
+    {_, _, _} = measured(c, text, timed)
+    {{shown, _index}, statements, whole} = measured(c, text, timed)
+    assert whole == [], "read whole: #{inspect(whole)}"
+
+    # The index by recency, a recall turn's with no vector and the
+    # standalone one, over the same bookmarks.
+    admission = c.id |> Kumbukumbu.common_recall_admission(nil, []) |> Map.put(:locked, [])
+    recency = timed_statements(fn -> Kumbukumbu.recall_recency_index(c.id, admission) end)
+    standalone = timed_statements(fn -> Kumbukumbu.index(c.id, c.key) end)
+
+    slow = for {ms, query} <- statements ++ recency ++ standalone, ms >= 1000, do: {ms, query}
+
+    assert slow == [],
+           "statements past a second at 6,000 bookmarks: #{inspect(slow, limit: :infinity, printable_limit: :infinity)}"
+
+    assert %{message: %{content: "3 house letters wait" <> _}} = waiting(shown)
+
+    # Past its timeout a read of her bookmarks is cut and the part answers
+    # without it; the turn goes on (kumbukumbu/retrieval#9).
+    configure(%{{:apsu, :nearest_timeout_ms} => 1})
+
+    log =
+      capture_log(fn ->
+        assert %{included: []} = Kumbukumbu.recall_recency_index(c.id, admission)
+        assert {{_shown, _index}, _, []} = measured(c, text)
+      end)
+
+    assert log =~ "the index by recency's bookmark read ran past its statement timeout"
   end
 end

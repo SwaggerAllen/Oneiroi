@@ -1,6 +1,6 @@
 defmodule Oneiroi.Ethos.Store do
   @moduledoc "The character layer's projections and queries, under the resident's scope."
-  import Ecto.Query, only: [from: 2, subquery: 1]
+  import Ecto.Query, only: [from: 2, subquery: 1, union_all: 2]
   import Oneiroi.Scope, only: [tenant: 0]
   import Pgvector.Ecto.Query, only: [cosine_distance: 2]
 
@@ -96,6 +96,11 @@ defmodule Oneiroi.Ethos.Store do
   @spec seeds() :: [Seed.t()]
   def seeds, do: Repo.all(from(s in Seed, where: ^tenant(), order_by: s.number))
 
+  @doc "How many open seeds she has, counted in the statement (ethos#9)."
+  @spec open_seeds() :: non_neg_integer()
+  def open_seeds,
+    do: Repo.aggregate(from(s in Seed, where: ^tenant(), where: s.state == "open"), :count)
+
   @doc "The seeds whose words hold the phrase, as text and case aside (ethos#27), by number."
   @spec search_seeds(String.t()) :: [Seed.t()]
   def search_seeds(phrase) do
@@ -141,6 +146,30 @@ defmodule Oneiroi.Ethos.Store do
     @type t :: %__MODULE__{}
   end
 
+  @doc "The open change intentions aimed at any of `targets` (`{kind, id}`), by number (ethos#26)."
+  @spec open_intentions_on([{String.t(), String.t()}]) :: [Intention.t()]
+  def open_intentions_on([]), do: []
+
+  def open_intentions_on(targets) do
+    {kinds, ids} = Enum.unzip(targets)
+
+    Repo.all(
+      from(i in Intention,
+        where: ^tenant(),
+        where: i.state == "open",
+        where:
+          fragment(
+            "(?, ?) IN (SELECT * FROM unnest(?::text[], ?::text[]))",
+            i.target_kind,
+            i.target_id,
+            ^kinds,
+            ^ids
+          ),
+        order_by: i.number
+      )
+    )
+  end
+
   @doc "Every change intention, by number."
   @spec intentions() :: [Intention.t()]
   def intentions, do: Repo.all(from(i in Intention, where: ^tenant(), order_by: i.number))
@@ -159,6 +188,20 @@ defmodule Oneiroi.Ethos.Store do
         from(c in Citation,
           where: ^tenant(),
           where: c.kind == ^kind,
+          order_by: [desc: c.at, asc: c.target_kind, asc: c.target_id]
+        )
+      )
+
+  @doc "The citations of the habits among `numbers`, newest first, ties broken as `citations/1` breaks them."
+  @spec habit_citations([integer()]) :: [Citation.t()]
+  def habit_citations([]), do: []
+
+  def habit_citations(numbers),
+    do:
+      Repo.all(
+        from(c in Citation,
+          where: ^tenant(),
+          where: c.kind == "habit" and c.number in ^numbers,
           order_by: [desc: c.at, asc: c.target_kind, asc: c.target_id]
         )
       )
@@ -212,16 +255,101 @@ defmodule Oneiroi.Ethos.Store do
   @spec vectors() :: [Vector.t()]
   def vectors, do: Repo.all(from(v in Vector, where: ^tenant(), order_by: [v.kind, v.number]))
 
-  @doc "Each row of the lane without its embedding: what a refresh compares (kind, number, hash, model)."
-  def vector_keys,
-    do:
+  @doc """
+  What a refresh must change in the lane (ethos#16, ethos#33), compared in
+  the statements: the habits and open seeds whose text's hash or whose
+  model the lane does not hold, each with its text and hash, and the
+  kind and number of every lane row with no habit or open seed behind
+  it. A lane as fresh as its rows reads no row.
+  """
+  @spec lane_changes(String.t()) ::
+          {[%{kind: String.t(), number: integer(), text: String.t(), hash: String.t()}],
+           [{String.t(), integer()}]}
+  def lane_changes(model) do
+    stale =
       Repo.all(
-        from(v in Vector,
-          where: ^tenant(),
-          order_by: [v.kind, v.number],
-          select: %{kind: v.kind, number: v.number, hash: v.hash, model: v.model}
+        from(w in subquery(lane_wanted()),
+          left_join: v in Vector,
+          on: v.resident_id == w.resident_id and v.kind == w.kind and v.number == w.number,
+          where:
+            is_nil(v.number) or is_nil(v.hash) or is_nil(v.model) or v.hash != w.hash or
+              v.model != ^model,
+          order_by: [w.kind, w.number],
+          select: %{kind: w.kind, number: w.number, text: w.text, hash: w.hash}
         )
       )
+
+    gone =
+      Repo.all(
+        from(v in Vector,
+          left_join: w in subquery(lane_texts()),
+          on: w.resident_id == v.resident_id and w.kind == v.kind and w.number == v.number,
+          where: ^tenant(),
+          where: is_nil(w.number),
+          order_by: [v.kind, v.number],
+          select: {v.kind, v.number}
+        )
+      )
+
+    {stale, gone}
+  end
+
+  # Each lane row's text and its hash, as the lane embeds it.
+  defp lane_wanted,
+    do:
+      from(t in subquery(lane_texts()),
+        select: %{
+          resident_id: t.resident_id,
+          kind: t.kind,
+          number: t.number,
+          text: t.text,
+          hash: fragment("encode(sha256(convert_to(?, 'UTF8')), 'hex')", t.text)
+        }
+      )
+
+  # What the lane should hold (ethos#16): a habit's name and its trigger's
+  # words, tags and times, in that order, one space between (a null
+  # element an empty word); an open seed's words.
+  defp lane_texts do
+    seeds =
+      from(s in Seed,
+        where: ^tenant(),
+        where: s.state == "open",
+        select: %{
+          resident_id: s.resident_id,
+          kind: type(^"seed", :string),
+          number: s.number,
+          text: fragment("coalesce(?, '')", s.text)
+        }
+      )
+
+    from(h in Habit,
+      where: ^tenant(),
+      select: %{
+        resident_id: h.resident_id,
+        kind: type(^"habit", :string),
+        number: h.number,
+        text:
+          fragment(
+            """
+            array_to_string(ARRAY[coalesce(?, '')]
+              || ARRAY(SELECT w.e FROM jsonb_array_elements_text(CASE WHEN jsonb_typeof(?) = 'object' THEN coalesce(? -> 'words', '[]') ELSE '[]' END) WITH ORDINALITY AS w(e, i) ORDER BY w.i)
+              || ARRAY(SELECT w.e FROM jsonb_array_elements_text(CASE WHEN jsonb_typeof(?) = 'object' THEN coalesce(? -> 'tags', '[]') ELSE '[]' END) WITH ORDINALITY AS w(e, i) ORDER BY w.i)
+              || ARRAY(SELECT w.e FROM jsonb_array_elements_text(CASE WHEN jsonb_typeof(?) = 'object' THEN coalesce(? -> 'times', '[]') ELSE '[]' END) WITH ORDINALITY AS w(e, i) ORDER BY w.i),
+              ' ', '')
+            """,
+            h.name,
+            h.trigger,
+            h.trigger,
+            h.trigger,
+            h.trigger,
+            h.trigger,
+            h.trigger
+          )
+      }
+    )
+    |> union_all(^seeds)
+  end
 
   @doc "Whether the lane holds any row, read without loading one."
   def any_vectors?, do: Repo.exists?(from(x in Vector, where: ^tenant()))
@@ -302,4 +430,18 @@ defmodule Oneiroi.Ethos.Store do
   @doc "Every affirmation, newest first."
   @spec affirmations() :: [Affirmation.t()]
   def affirmations, do: Repo.all(from(a in Affirmation, where: ^tenant(), order_by: [desc: a.at]))
+
+  @doc "The affirmations of the habits among `numbers`, newest first."
+  @spec affirmations_of([integer()]) :: [Affirmation.t()]
+  def affirmations_of([]), do: []
+
+  def affirmations_of(numbers),
+    do:
+      Repo.all(
+        from(a in Affirmation,
+          where: ^tenant(),
+          where: a.number in ^numbers,
+          order_by: [desc: a.at]
+        )
+      )
 end

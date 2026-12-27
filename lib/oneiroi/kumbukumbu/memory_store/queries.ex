@@ -4,7 +4,7 @@ defmodule Oneiroi.Kumbukumbu.MemoryStore.Queries do
   `Oneiroi.Kumbukumbu.MemoryStore`.
   """
 
-  import Ecto.Query, only: [from: 2]
+  import Ecto.Query, only: [from: 2, dynamic: 2]
   import Oneiroi.Scope, only: [tenant: 0]
 
   alias Oneiroi.Kumbukumbu.ConversationStore
@@ -27,6 +27,10 @@ defmodule Oneiroi.Kumbukumbu.MemoryStore.Queries do
   }
 
   alias Oneiroi.Repo
+
+  # The name the work runs share the house's letters under (kumbukumbu#137).
+  @work "Work"
+
   @doc "The highest bookmark number she has, 0 before her first: one indexed read."
   @spec max_bookmark_number(String.t()) :: non_neg_integer()
   def max_bookmark_number(resident_id),
@@ -42,7 +46,7 @@ defmodule Oneiroi.Kumbukumbu.MemoryStore.Queries do
   def house_letters(resident_id),
     do: Repo.all(from(l in HouseLetter, where: l.resident_id == ^resident_id, order_by: l.number))
 
-  @doc "`resident_id`'s house letters among `numbers`, whole, oldest first (kumbukumbu#241)."
+  @doc "`resident_id`'s house letters among `numbers`, whole, oldest first (kumbukumbu/letters#2)."
   @spec house_letters_numbered(String.t(), [integer()]) :: [HouseLetter.t()]
   def house_letters_numbered(_resident_id, []), do: []
 
@@ -53,6 +57,114 @@ defmodule Oneiroi.Kumbukumbu.MemoryStore.Queries do
           where: l.resident_id == ^resident_id and l.number in ^numbers,
           order_by: l.number
         )
+      )
+
+  @doc """
+  The letters a conversation has not read (kumbukumbu/letters#2), whole,
+  oldest first, each late answer with the notice that reported it: the
+  inbox's membership (kumbukumbu#44, #137, #169) as a predicate of the
+  statement. `reader` is a work run's `{:work, key, title}`, her
+  coder's `{:coder, key, title}`, or a conversation's name.
+  """
+  @spec house_letters_unread(String.t(), term()) :: [HouseLetter.t()]
+  def house_letters_unread(resident_id, reader),
+    do:
+      Repo.all(
+        from(l in HouseLetter,
+          where: l.resident_id == ^resident_id,
+          where: ^unread(reader),
+          order_by: l.number,
+          select_merge: ^%{noticed_as: noticed()}
+        )
+      )
+
+  @doc "One of her letters by number, whole, with the notice that reported it (kumbukumbu#142), or nil: one statement."
+  @spec house_letter_noticed(String.t(), integer()) :: HouseLetter.t() | nil
+  def house_letter_noticed(resident_id, number),
+    do:
+      Repo.one(
+        from(l in HouseLetter,
+          where: l.resident_id == ^resident_id and l.number == ^number,
+          select_merge: ^%{noticed_as: noticed()}
+        )
+      )
+
+  @doc """
+  The notice that reported a letter (kumbukumbu#142), the latest when
+  there are several, as a dynamic over the letter: what the envelopes'
+  fold gives every letter, read for the rows a statement returns alone.
+  """
+  @spec noticed() :: Ecto.Query.DynamicExpr.t()
+  def noticed,
+    do:
+      dynamic(
+        [l],
+        fragment(
+          "(SELECT max(n.number) FROM kumbukumbu_house_letter AS n WHERE n.resident_id = ? AND n.notice_of = ?)",
+          l.resident_id,
+          l.number
+        )
+      )
+
+  # A work run's (kumbukumbu#137): a letter to its key, unread for that
+  # key, and the house's letters as the runs share them, unread under
+  # `Work`; never one it sent.
+  defp unread({:work, key, _title}) do
+    to_key = dynamic([l], fragment("coalesce(? = ?, false)", l.to_session, ^key))
+
+    dynamic(
+      [l],
+      not fragment("coalesce(? = ?, false)", l.from_session, ^key) and
+        ((^to_key and ^unread_at(key)) or
+           (not (^to_key) and ^work_house() and ^unread_by_name(@work)))
+    )
+  end
+
+  # Her coder's (kumbukumbu#169): a letter to `coder` by its key alone,
+  # every other by the conversation's name.
+  defp unread({:coder, key, title}) do
+    dynamic(
+      [l],
+      (fragment("coalesce(? = 'coder', false)", l.to_name) and
+         fragment("coalesce(? = ?, false)", l.to_session, ^key) and
+         not fragment("coalesce(? = ?, false)", l.from_session, ^key) and ^unread_at(key)) or
+        ^unread(title)
+    )
+  end
+
+  # A conversation's (kumbukumbu#44): to its name or the house, not
+  # `coder`, not sent by it (Memory's `sent_by?/2`), unread by its name.
+  defp unread(name) when is_binary(name) do
+    dynamic(
+      [l],
+      (l.to_name == ^name or l.to_name == "house") and l.to_name != "coder" and
+        not fragment("coalesce(? = ?, false)", l.from_name, ^name) and ^unread_by_name(name)
+    )
+  end
+
+  # A conversation with no name: the house's letters, as the filter read
+  # them, from any named sender.
+  defp unread(nil),
+    do:
+      dynamic(
+        [l],
+        (is_nil(l.to_name) or l.to_name == "house") and not is_nil(l.from_name)
+      )
+
+  defp unread_at(key),
+    do: dynamic([l], not fragment("? = ANY(coalesce(?, '{}'))", ^key, l.read_sessions))
+
+  defp unread_by_name(name),
+    do: dynamic([l], not fragment("? = ANY(coalesce(?, '{}'))", ^name, l.read_by))
+
+  # The house's letters as the work runs share them: to the house, or to
+  # the name `Work` before runs were titled, and from no work run.
+  defp work_house,
+    do:
+      dynamic(
+        [l],
+        (l.to_name == "house" or (l.to_name == @work and is_nil(l.to_session))) and
+          not fragment("coalesce(? = ?, false)", l.from_name, @work) and is_nil(l.run)
       )
 
   @doc """
@@ -104,7 +216,7 @@ defmodule Oneiroi.Kumbukumbu.MemoryStore.Queries do
         from(l in HouseLetter, where: ^tenant(), where: l.to_session == ^key, order_by: l.number)
       )
 
-  @doc "One of `resident_id`'s house letters by its key (kumbukumbu#241), or nil."
+  @doc "One of `resident_id`'s house letters by its key (kumbukumbu/letters#2), or nil."
   @spec house_letter(String.t(), integer()) :: HouseLetter.t() | nil
   def house_letter(resident_id, number),
     do:
@@ -253,9 +365,12 @@ defmodule Oneiroi.Kumbukumbu.MemoryStore.Queries do
   ranked (kumbukumbu#45), and none made in a `locked` session
   (kumbukumbu#62), each with its citation, its anchor and session, the
   domain the index splits by (its anchor turn's, else its session's,
-  `Oneiroi.Kumbukumbu.Domains.Rooms.attach/2`'s rule), its line and its
-  instants, for recall's admission to label and check in the statement.
-  `numbers`, if given, keeps those alone. Not run here.
+  `Oneiroi.Kumbukumbu.Domains.Rooms.attach/2`'s rule), the labels
+  recall's admission checks (its anchor turn's, else its session's), its
+  line, weight and instants. The domain and the labels are one look at
+  the anchor turn a bookmark, a lateral join the planner inlines
+  (kumbukumbu/retrieval#9). `numbers`, if given, keeps those alone. Not
+  run here.
   """
   @spec bookmarks_recall(String.t(), [String.t()], [pos_integer()] | nil) :: Ecto.Query.t()
   def bookmarks_recall(resident_id, locked, numbers \\ nil)
@@ -263,6 +378,14 @@ defmodule Oneiroi.Kumbukumbu.MemoryStore.Queries do
   def bookmarks_recall(resident_id, locked, nil),
     do:
       from(b in Bookmark,
+        left_lateral_join:
+          r in fragment(
+            "SELECT domain_key, labels FROM kumbukumbu_bookmark_room(?, ?, ?)",
+            b.resident_id,
+            b.session_key,
+            b.anchor_ref
+          ),
+        on: true,
         where: b.resident_id == ^resident_id and is_nil(b.pinned_at),
         where: is_nil(b.session_key) or b.session_key not in ^locked,
         select: %{
@@ -271,14 +394,11 @@ defmodule Oneiroi.Kumbukumbu.MemoryStore.Queries do
           number: b.number,
           anchor_ref: b.anchor_ref,
           session_key: b.session_key,
-          domain_key:
-            fragment(
-              "kumbukumbu_bookmark_domain(?, ?, ?)",
-              b.resident_id,
-              b.session_key,
-              b.anchor_ref
-            ),
+          domain_key: r.domain_key,
+          labels: type(r.labels, {:array, :map}),
           line: b.line,
+          summary: b.summary,
+          weight: b.weight,
           weighed_at: b.weighed_at,
           created_at: b.created_at
         }

@@ -1,5 +1,5 @@
 defmodule Oneiroi.Sunna.Wakes.Projector do
-  @moduledoc "Folds the wake log (sunna#71) into a row a wake: what it carried and when it was read."
+  @moduledoc "Folds the wake log (sunna#71) into a row a wake: what it carried, when it was read, and when its turn failed (sunna/wake#3)."
   use Oneiroi.Projection, name: "sunna_wakes"
 
   import Ecto.Query, only: [from: 2]
@@ -32,6 +32,16 @@ defmodule Oneiroi.Sunna.Wakes.Projector do
       :read,
       from(w in Wake, where: w.resident_id == ^e.id and w.wake_id == ^e.wake_id),
       set: [read_at: e.at]
+    )
+  end)
+
+  # Its turn failed (sunna/wake#3): the row reads failed, never delivered.
+  fold(%Events.WakeFailed{} = e, _metadata, fn multi ->
+    Multi.update_all(
+      multi,
+      :failed,
+      from(w in Wake, where: w.resident_id == ^e.id and w.wake_id == ^e.wake_id),
+      set: [failed_at: e.at, failure: %{"kind" => e.kind, "reason" => e.reason}]
     )
   end)
 end

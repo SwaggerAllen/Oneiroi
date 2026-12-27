@@ -27,11 +27,13 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore.Admission do
     * `:range`: every turn of its scene's range, and only a scene whose
       range resolves (kumbukumbu#240);
     * `:bookmark`: its anchor turn's, else its session's domain
-      (kumbukumbu/domains#12);
+      (kumbukumbu/domains#12), which its owner's query already selects
+      as `labels` (`Oneiroi.Kumbukumbu.MemoryStore.bookmarks_recall/2`,
+      kumbukumbu/retrieval#9);
     * `:own`: the labels the owner selected (a document's registration).
   """
 
-  import Ecto.Query, only: [from: 2, subquery: 1]
+  import Ecto.Query, only: [dynamic: 2, from: 2, subquery: 1]
 
   alias Oneiroi.Repo
 
@@ -88,25 +90,51 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore.Admission do
   Her bookmarks of `base` the ranked index may name a door to, beside
   the ones it may rank (P23-R1 §2): those of another domain, `held`,
   never shown, and those `bookmarks_in_room/3` admits. Each `%{number,
-  held}`.
+  held}` with its line, summary and weight. One pass over `base` (kumbukumbu/retrieval#9): joined
+  to the ranked set, every bookmark's admission ran again for each of
+  hers it was matched against.
   """
   @spec bookmark_doors(Ecto.Queryable.t(), t(), map() | nil) :: Ecto.Query.t()
   def bookmark_doors(base, admission, room) do
     json = room_json(room)
-    ranked = bookmarks_in_room(base, admission, room)
+    {person, domain} = room(admission.room)
+    carried = admission.carried
+
+    held =
+      dynamic(
+        [r],
+        fragment(
+          "(? IS NOT NULL AND ? IS DISTINCT FROM ?::jsonb)",
+          r.domain_key,
+          r.domain_key,
+          ^json
+        )
+      )
+
+    ranked =
+      dynamic(
+        [r],
+        fragment("(? IS NULL OR ? = ?::jsonb)", r.domain_key, r.domain_key, ^json) and
+          fragment("kumbukumbu_recall_in_reach(?, ?, ?)", r.labels, ^person, ^domain) and
+          r.citation not in ^carried
+      )
 
     from(r in subquery(base),
-      left_join: a in subquery(ranked),
-      on: a.number == r.number,
-      where:
-        not is_nil(a.number) or
+      where: ^dynamic([r], ^held or ^ranked),
+      select: %{
+        resident_id: r.resident_id,
+        number: r.number,
+        line: r.line,
+        summary: r.summary,
+        weight: r.weight,
+        held:
           fragment(
-            "? IS NOT NULL AND ? IS DISTINCT FROM ?::jsonb",
+            "(? IS NOT NULL AND ? IS DISTINCT FROM ?::jsonb)",
             r.domain_key,
             r.domain_key,
             ^json
-          ),
-      select: %{resident_id: r.resident_id, number: r.number, held: is_nil(a.number)}
+          )
+      }
     )
   end
 
@@ -114,7 +142,7 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore.Admission do
   Her bookmarks of `base` in `room` by their domain alone, the
   standalone index's (kumbukumbu#46, kumbukumbu/retrieval#7): the room's
   and the common room's, with no admission. Each `%{resident_id,
-  number, held: false}`.
+  number, held: false}` with its line, summary and weight.
   """
   @spec bookmarks_of_room(Ecto.Queryable.t(), map() | nil) :: Ecto.Query.t()
   def bookmarks_of_room(base, room) do
@@ -122,7 +150,14 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore.Admission do
 
     from(r in subquery(base),
       where: fragment("? IS NULL OR ? = ?::jsonb", r.domain_key, r.domain_key, ^json),
-      select: %{resident_id: r.resident_id, number: r.number, held: false}
+      select: %{
+        resident_id: r.resident_id,
+        number: r.number,
+        line: r.line,
+        summary: r.summary,
+        weight: r.weight,
+        held: false
+      }
     )
   end
 
@@ -139,6 +174,9 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore.Admission do
       select: %{
         resident_id: r.resident_id,
         number: r.number,
+        line: r.line,
+        summary: r.summary,
+        weight: r.weight,
         held:
           fragment(
             "? IS NOT NULL AND ? IS DISTINCT FROM ?::jsonb",
@@ -232,23 +270,7 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore.Admission do
         }
       )
 
-  defp labelled(base, :bookmark, _admission),
-    do:
-      from(r in subquery(base),
-        select_merge: %{
-          labels:
-            type(
-              fragment(
-                "coalesce(kumbukumbu_turn_labels(?, ?), ARRAY[kumbukumbu_session_label(?, ?)])",
-                r.resident_id,
-                r.anchor_ref,
-                r.resident_id,
-                r.session_key
-              ),
-              {:array, :map}
-            )
-        }
-      )
+  defp labelled(base, :bookmark, _admission), do: base
 
   defp labelled(base, :own, _admission),
     do: from(r in subquery(base), select_merge: %{labels: r.own})
