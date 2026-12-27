@@ -1535,4 +1535,14 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore.Queries do
       )
     )
   end
+
+  def record_edges_into(destinations) do
+    Repo.all(
+      from(e in Oneiroi.Kumbukumbu.RetrievalStore.RecordEdge,
+        where: ^tenant(),
+        where: e.destination in ^destinations,
+        order_by: [e.source, e.destination]
+      )
+    )
+  end
 end

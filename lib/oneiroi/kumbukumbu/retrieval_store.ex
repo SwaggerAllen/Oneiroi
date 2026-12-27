@@ -182,6 +182,7 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore do
   )
 
   defexport(record_edges(arg1), do: Queries.record_edges(arg1))
+  defexport(record_edges_into(arg1), do: Queries.record_edges_into(arg1))
 
   defexport(replace_passages(arg1, arg2, arg3), do: Queries.replace_passages(arg1, arg2, arg3))
 

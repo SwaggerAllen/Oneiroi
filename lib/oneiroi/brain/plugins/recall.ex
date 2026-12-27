@@ -21,23 +21,12 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   alias Oneiroi.Seshat
 
   @no_house %{house: nil, candidates: [], status: :ready, lookup: %{}}
-  # The kinds with record chunks of their own (kumbukumbu/retrieval#6), read
-  # only where some evidence names them; noun parts are the rest, read
-  # from the noun book.
-  @chunked ~w(journal scenes position letter)
   # The kind a turn reads apart: her transcript turns per paragraph. Her
   # bookmarks, her house's units and her noun parts are read like the
   # records, where evidence names them.
   @apart ~w(transcript/)
-  # A noun part's citation, as its entry is named.
-  @noun_parts ~w(noun/ observation/ alias/)
   # Past every day: the embedding pass takes today's rows too.
   @far "9999-12-31"
-
-  # Days already have row owners. Repository internals, outside copies,
-  # feeds and correspondence keep their deliberate-only surfaces. Machine
-  # copies without source closure cannot be admitted on a folder label.
-  @separate ~w(journal scenes archive mail feeds external correspondence portraits nouns)
 
   # The index by recency, with no vector (kumbukumbu#20): her bookmarks
   # admitted in the room and the doors beside them, admitted in the
@@ -566,7 +555,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
       registry: %{
         prefix: Enum.map(identity, &elem(&1, 0)),
         registered: Enum.map(kinds, & &1.kind),
-        separate: @separate
+        separate: Kumbukumbu.common_recall_separate_folders()
       },
       dropped: MapSet.new(),
       details: %{}
@@ -826,7 +815,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   # the paragraph has as many as it considers.
   defp record_hits(ctx, vector, limit, known) do
     paged(limit, known, &Kumbukumbu.record_chunks_page(ctx.id, vector, &1, &2), fn page, known ->
-      targets = for %{target: t} <- page, kind(t) in @chunked or noun_part?(t), do: t
+      targets = for %{target: t} <- page, chunked?(t) or noun_part?(t), do: t
       known = load(ctx, targets, known)
       counted = for hit <- page, current?(ctx, known, hit), do: hit
 
@@ -842,7 +831,19 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     end
   end
 
-  defp noun_part?(citation), do: String.starts_with?(citation, @noun_parts)
+  # The kinds common recall admits are memory's one rule (kumbukumbu#217):
+  # the records with chunks of their own (kumbukumbu/retrieval#6), read
+  # only where some evidence names them; noun parts are the rest, read
+  # from the noun book; days already have row owners, and the folders
+  # kept to their deliberate surfaces are named there.
+  defp chunked?(citation), do: kind(citation) in Kumbukumbu.common_recall_chunked_kinds()
+
+  defp noun_part?(citation),
+    do:
+      String.starts_with?(
+        citation,
+        Enum.map(Kumbukumbu.common_recall_noun_part_kinds(), &(&1 <> "/"))
+      )
 
   # The noun parts `names` name read with what they depend on
   # (seshat/library#2), and the docs, alternatives and shown digests over every
@@ -1207,7 +1208,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
       {houses, wanted_rest} = Enum.split_with(wanted_rest, &String.starts_with?(&1, "house/"))
       {parts, wanted_rest} = Enum.split_with(wanted_rest, &noun_part?/1)
       known = noun_load(ctx, parts, known)
-      {records, documents} = Enum.split_with(wanted_rest, &(kind(&1) in @chunked))
+      {records, documents} = Enum.split_with(wanted_rest, &chunked?/1)
 
       rows =
         RecallRecords.admitted(ctx, Enum.group_by(records, &kind/1)) ++

@@ -2080,6 +2080,27 @@ defmodule Oneiroi.Kumbukumbu do
     do: Retrieval.common_recall_scene_labels(arg1, arg2)
   )
 
+  @doc "Through `Oneiroi.Kumbukumbu.Retrieval.common_recall_admits_kind?/1`."
+  defexport(common_recall_admits_kind?(arg1),
+    span: false,
+    do: Retrieval.common_recall_admits_kind?(arg1)
+  )
+
+  @doc "Through `Oneiroi.Kumbukumbu.Retrieval.common_recall_chunked_kinds/0`."
+  defexport(common_recall_chunked_kinds, span: false, do: Retrieval.common_recall_chunked_kinds())
+
+  @doc "Through `Oneiroi.Kumbukumbu.Retrieval.common_recall_noun_part_kinds/0`."
+  defexport(common_recall_noun_part_kinds,
+    span: false,
+    do: Retrieval.common_recall_noun_part_kinds()
+  )
+
+  @doc "Through `Oneiroi.Kumbukumbu.Retrieval.common_recall_separate_folders/0`."
+  defexport(common_recall_separate_folders,
+    span: false,
+    do: Retrieval.common_recall_separate_folders()
+  )
+
   @doc "Through `Oneiroi.Kumbukumbu.Retrieval.common_recall_admit/3`."
   defexport(common_recall_admit(arg1, arg2, arg3),
     do: Retrieval.common_recall_admit(arg1, arg2, arg3)

@@ -15,12 +15,14 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Expression do
   unknown key, a value that is neither a number nor one of `positive`,
   `all`, `off`, `in`, `out` and `both` (or one that is, under a key it
   does not fit), more than five hops, a hop with no term, and a selector
-  naming a kind the language does not reach yet (bookmarks and turns
-  alone until citation identity covers the rest).
+  naming a kind the language does not reach: it reaches exactly the
+  kinds common recall admits (kumbukumbu/traversal#4, kumbukumbu#217),
+  read from common recall's own rule, never listed here.
   """
 
+  alias Oneiroi.Kumbukumbu.Retrieval
+
   @max_hops 5
-  @reached ~w(bookmark transcript)
   @keys ~w(citation memory dir results)
   @keywords ~w(positive all off in out both)
 
@@ -311,8 +313,8 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Expression do
 
   defp hop_count(_hops), do: :ok
 
-  # A selector naming a kind the language does not reach yet is refused
-  # by name (kumbukumbu#148), never answered empty; so is a literal
+  # A selector naming a kind common recall does not admit is refused by
+  # name (kumbukumbu/traversal#4), never answered empty; so is a literal
   # naming a conversation rather than a turn.
   defp kinds(terms) do
     terms
@@ -325,13 +327,19 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Expression do
 
   defp kind_refusal(%{elements: [_owner, kind | _segs]}) when kind in ["*", "**"], do: nil
 
-  defp kind_refusal(%{elements: [_owner, kind | _segs], text: t}) when kind not in @reached,
-    do:
-      {:refused,
-       "a selector naming a kind a traversal does not reach yet: #{t} names #{kind}, and only bookmarks and turns are reached until citation identity covers the rest"}
+  defp kind_refusal(%{elements: [_owner, kind | segs], text: t} = term) do
+    cond do
+      not Retrieval.common_recall_admits_kind?(kind) ->
+        {:refused,
+         "a selector naming a kind a traversal does not reach: #{t} names #{kind}, a kind common recall does not admit"}
 
-  defp kind_refusal(%{elements: [_owner, kind | segs], text: t, literal: true}),
-    do: literal_refusal(kind, segs, t)
+      term.literal ->
+        literal_refusal(kind, segs, t)
+
+      true ->
+        nil
+    end
+  end
 
   defp kind_refusal(%{elements: [_one], text: t, literal: true}),
     do: {:refused, "a citation is <slug>:<kind>/<ref>: #{t} names no record"}
@@ -348,6 +356,9 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Expression do
       do: nil,
       else: {:refused, "a bookmark is cited as <slug>:bookmark/<number>: #{t} names no bookmark"}
   end
+
+  defp literal_refusal(kind, [], t),
+    do: {:refused, "a citation is <slug>:#{kind}/<id>: #{t} names no record"}
 
   defp literal_refusal(_kind, _segs, _t), do: nil
 

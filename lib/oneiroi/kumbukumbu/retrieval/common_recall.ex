@@ -12,6 +12,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
   alias Oneiroi.Kumbukumbu.MemoryStore
   alias Oneiroi.Kumbukumbu.Retrieval.Index
   alias Oneiroi.Kumbukumbu.RetrievalStore
+  alias Oneiroi.Ref.Kinds
   alias Oneiroi.Scope
 
   defmodule Candidate do
@@ -45,6 +46,49 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
             semantic: float() | nil
           }
   end
+
+  # The kinds common recall admits (kumbukumbu#217), as a citation's
+  # kind names them: the one rule its admission reads its candidates by
+  # (`Oneiroi.Brain.Plugins.Recall`) and the traversal language reaches
+  # by (kumbukumbu/traversal#4). Her bookmarks and turns; the records with
+  # chunks of their own; noun documents and their parts; her houses'
+  # current records; and her documents, every kind the kind table does
+  # not name as something else, in no folder kept to its deliberate
+  # surfaces. Repository internals, outside copies, feeds and
+  # correspondence keep those surfaces; machine copies without source
+  # closure cannot be admitted on a folder label.
+  @own ~w(bookmark transcript)
+  @chunked ~w(journal scenes position letter)
+  @noun_parts ~w(noun observation alias)
+  @house "house"
+  @separate ~w(journal scenes archive mail feeds external correspondence portraits nouns)
+
+  @doc "The kinds with record chunks of their own (kumbukumbu/retrieval#6)."
+  @spec chunked_kinds() :: [String.t()]
+  def chunked_kinds, do: @chunked
+
+  @doc "A noun document's kinds: the noun and its parts."
+  @spec noun_part_kinds() :: [String.t()]
+  def noun_part_kinds, do: @noun_parts
+
+  @doc "The folders whose documents keep their deliberate surfaces alone."
+  @spec separate_folders() :: [String.t()]
+  def separate_folders, do: @separate
+
+  @doc """
+  Whether common recall admits records of `kind` (kumbukumbu#217), as a
+  citation names it (`journal` for `<slug>:journal/<day>/<n>`).
+  """
+  @spec admits_kind?(String.t()) :: boolean()
+  def admits_kind?(kind) when kind in @own or kind in @chunked or kind in @noun_parts, do: true
+  def admits_kind?(@house), do: true
+
+  def admits_kind?(kind) when is_binary(kind),
+    do: kind != "" and kind not in @separate and kind not in named_kinds()
+
+  def admits_kind?(_kind), do: false
+
+  defp named_kinds, do: Enum.map(Kinds.all(), & &1.kind)
 
   @doc "Join owner-resolved aliases and topic evidence only onto currently admitted canonical rows."
   def supplied(rows, origins) do

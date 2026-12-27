@@ -1,0 +1,219 @@
+defmodule Oneiroi.Seshat.Citations.Links do
+  @moduledoc """
+  The authored citations a traversal follows (kumbukumbu/traversal#5),
+  answered for memory's records port: each occurrence in a source's own
+  words that names one of her records, as a link from the citing record
+  to the cited, both named as a target (`<kind>/<id>`, no slug), with its
+  ordinal in the source's words and the string as written.
+
+  Three sources: the records nobody edits (seshat#145), each occurrence
+  of its words, none attached afterwards (seshat#148) and, but for a
+  bookmark's, only those bound for following (seshat#173; a bookmark's
+  eligibility and revocation are kept on the bookmark, seshat#174, and
+  memory reads them there); her documents' references, bound; and her
+  noun documents, a citation one of its observations makes being the
+  noun's, the observation named beside it (`via`), its ordinal running
+  over the observations in their order. A match or an alias makes none
+  (seshat#176), and a part a report holds is not read (the noun book's
+  own read applies the holds).
+  """
+
+  alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Config
+  alias Oneiroi.Ref
+  alias Oneiroi.Scope
+  alias Oneiroi.Seshat.Citations.Canonical
+  alias Oneiroi.Seshat.Citations.LibraryPort
+  alias Oneiroi.Seshat.Tables
+
+  @type link :: %{
+          from: String.t(),
+          to: String.t(),
+          ordinal: integer(),
+          string: String.t() | nil,
+          via: String.t() | nil,
+          record: {String.t(), String.t()} | nil
+        }
+
+  # A record's kind as the record-reference rows name it, by the kind
+  # its citation names.
+  @record_kinds %{"scenes" => "scene"}
+  @citation_kinds %{"scene" => "scenes"}
+  @nouns ~w(noun observation alias)
+
+  @doc """
+  Her links out of `targets` (`:from`, they cite) or into them (`:to`,
+  they are cited), each `t:link/0`.
+  """
+  @spec links(String.t(), [String.t()], :from | :to) :: [link()]
+  def links(_resident_id, [], _side), do: []
+
+  def links(resident_id, targets, side) do
+    {:ok, %{slug: slug}} = AgathosDaimon.fetch(resident_id)
+    targets = Enum.uniq(targets)
+    {nouns, rest} = Enum.split_with(targets, &noun?/1)
+
+    # A noun cites through its observations alone; any record may be cited.
+    rest = if side == :from, do: rest, else: targets
+
+    rows =
+      Scope.resident(resident_id, fn ->
+        records(slug, rest, side) ++ documents(slug, rest, side)
+      end)
+
+    rows ++ nouns(resident_id, slug, if(side == :from, do: nouns, else: targets), side)
+  end
+
+  # ---- the records nobody edits ----
+
+  defp records(_slug, targets, :from) do
+    pairs = for t <- targets, p = record_pair(t), into: MapSet.new(), do: p
+    {kinds, ids} = unzip(pairs)
+
+    for r <- Tables.record_references_in(kinds, ids),
+        MapSet.member?(pairs, {r.record_kind, r.record_id}),
+        eligible?(r),
+        to = cited(r),
+        do: link(source(r), to, r)
+  end
+
+  defp records(slug, targets, :to) do
+    {kinds, identities} = targets |> Enum.map(&split/1) |> Enum.reject(&is_nil/1) |> unzip()
+    wanted = MapSet.new(targets)
+
+    for r <- Tables.record_references_naming(slug, kinds, identities),
+        eligible?(r),
+        to = cited(r),
+        MapSet.member?(wanted, to),
+        do: link(source(r), to, r)
+  end
+
+  defp eligible?(%{record_kind: "bookmark"}), do: true
+  defp eligible?(r), do: not is_nil(r.binding)
+
+  defp link(from, to, r),
+    do: %{
+      from: from,
+      to: to,
+      ordinal: r.ordinal,
+      string: r.target,
+      via: nil,
+      record: {r.record_kind, r.record_id}
+    }
+
+  defp doc_link(from, to, r),
+    do: %{from: from, to: to, ordinal: r.ordinal, string: r.target, via: nil, record: nil}
+
+  defp source(r), do: "#{Map.get(@citation_kinds, r.record_kind, r.record_kind)}/#{r.record_id}"
+
+  defp record_pair(target) do
+    case split(target) do
+      {kind, id} -> {Map.get(@record_kinds, kind, kind), id}
+      nil -> nil
+    end
+  end
+
+  # ---- her documents ----
+
+  defp documents(_slug, targets, :from) do
+    paths = for t <- targets, p = document_path(t), into: %{}, do: {p, t}
+
+    for r <- Tables.references_in(Map.keys(paths)),
+        not is_nil(r.binding),
+        to = cited(r),
+        do: doc_link(paths[r.from_path], to, r)
+  end
+
+  defp documents(slug, targets, :to) do
+    {kinds, identities} = targets |> Enum.map(&split/1) |> Enum.reject(&is_nil/1) |> unzip()
+    paths = targets |> Enum.map(&document_path/1) |> Enum.reject(&is_nil/1)
+    wanted = MapSet.new(targets)
+
+    for r <- Tables.references_naming(slug, kinds, identities, paths),
+        not is_nil(r.binding),
+        to = cited(r),
+        MapSet.member?(wanted, to),
+        from = document_target(r.from_kind, r.from_path),
+        do: doc_link(from, to, r)
+  end
+
+  defp document_path(target) do
+    case String.split(target, "/", parts: 2) do
+      [kind, name] when kind not in ["bookmark", "transcript", "house" | @nouns] ->
+        if kind in Ref.record_kinds() or kind in ~w(journal scenes),
+          do: nil,
+          else: Ref.document_path(kind, name)
+
+      _other ->
+        nil
+    end
+  end
+
+  defp document_target(kind, path) when is_binary(kind) and is_binary(path),
+    do:
+      kind <>
+        "/" <>
+        (path |> String.replace_prefix(kind <> "/", "") |> String.replace_suffix(".md", ""))
+
+  defp document_target(_kind, _path), do: nil
+
+  # What an occurrence row names, as a target: a document by its path,
+  # any other record by its identity.
+  defp cited(%{identity: identity, kind: kind}) when is_binary(identity) and is_binary(kind),
+    do: kind <> "/" <> identity
+
+  # A day's row has no identity of its own: its day and number name it.
+  defp cited(%{kind: kind, ref: ref}) when kind in ~w(journal scenes) and is_binary(ref),
+    do: kind <> "/" <> (ref |> String.split("#") |> hd())
+
+  defp cited(%{path: path, kind: kind}) when is_binary(path) and is_binary(kind),
+    do: document_target(kind, path)
+
+  defp cited(_row), do: nil
+
+  # ---- her noun documents ----
+
+  defp nouns(_resident_id, _slug, [], _side), do: []
+
+  defp nouns(resident_id, slug, targets, side) do
+    {docs, _filings} = LibraryPort.impl().noun_book(resident_id, :resident, [])
+    wanted = MapSet.new(targets)
+
+    for doc <- docs,
+        side == :to or MapSet.member?(wanted, doc.noun),
+        {occ, ordinal} <- doc |> said(slug) |> Enum.with_index(1),
+        side == :from or MapSet.member?(wanted, occ.to),
+        do: %{
+          from: doc.noun,
+          to: occ.to,
+          ordinal: ordinal,
+          string: occ.string,
+          via: occ.via,
+          record: nil
+        }
+  end
+
+  # Every citation of hers a noun's observations make, in their order.
+  defp said(doc, slug) do
+    for obs <- doc.observations,
+        is_binary(obs["text"]),
+        occ <- Canonical.spans(obs["text"]),
+        occ.scope == slug and is_nil(occ[:malformed]) and local?(occ[:server]),
+        do: %{to: "#{occ.kind}/#{occ.ref}", string: occ.string, via: obs["id"]}
+  end
+
+  defp local?(nil), do: true
+  defp local?(server), do: server == Config.fetch!(:apsu, :server_name)
+
+  defp noun?(target),
+    do: match?([kind, _] when kind in @nouns, String.split(target, "/", parts: 2))
+
+  defp split(target) do
+    case String.split(target, "/", parts: 2) do
+      [kind, id] when id != "" -> {kind, id}
+      _other -> nil
+    end
+  end
+
+  defp unzip(pairs), do: pairs |> Enum.to_list() |> Enum.unzip()
+end
