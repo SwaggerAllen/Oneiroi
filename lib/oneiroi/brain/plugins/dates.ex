@@ -15,8 +15,7 @@ defmodule Oneiroi.Brain.Plugins.Dates do
     do: %{
       key: "dates",
       name: "Important dates",
-      about:
-        "the important dates, each countdown derived on the read, and her events that come round today or soon",
+      about: "the important dates, each countdown derived on the read",
       place: :turn,
       reads: ~w(dates nouns)
     }
