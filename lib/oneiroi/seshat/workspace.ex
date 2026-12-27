@@ -16,6 +16,7 @@ defmodule Oneiroi.Seshat.Workspace do
       Oneiroi.Seshat,
       Oneiroi.Seshat.Citations,
       Oneiroi.Seshat.Kinds,
+      Oneiroi.Seshat.Library,
       Oneiroi.Seshat.Words,
       Oneiroi.SimaQian
     ],
@@ -33,6 +34,7 @@ defmodule Oneiroi.Seshat.Workspace do
   alias Oneiroi.Seshat.Workspace.Files
   alias Oneiroi.Seshat.Workspace.HouseCommitWorker
   alias Oneiroi.Seshat.Workspace.HouseRenderWorker
+  alias Oneiroi.Seshat.Workspace.HouseUnits
   alias Oneiroi.Seshat.Workspace.Model
   alias Oneiroi.Seshat.Workspace.ModelImportWorker
   alias Oneiroi.Seshat.Workspace.Space
@@ -448,4 +450,54 @@ defmodule Oneiroi.Seshat.Workspace do
   @doc "The entries of a step's thread, oldest first, read from the thread itself (seshat#125): each `%{seq, number, kind, event, party, to_party, withheld, by, text, at}`, `seq` and `number` its reply's number. A platform line is `event`; an earlier remark, pass or turn its own kind (`withheld` for an old turn whose words were kept out); a reply since is a `remark`, or a `turn` when it was sent to one resident, its event `Replied`. Under no member: [] when the workspace or the thread is not there."
   @spec step_thread_entries(String.t(), String.t()) :: [map()]
   defexport(step_thread_entries(workspace_id, step), do: StepThreads.entries(workspace_id, step))
+
+  # ---- a house's units (Workspace.HouseUnits, seshat/household#5) ----
+
+  @doc "The units of a house from its classification acts, shelf documents and house threads, in unit order, uncited."
+  @spec house_units_build(String.t(), [map()], [map()], [map()]) :: [map()]
+  defexport(house_units_build(house, acts, docs, threads),
+    do: HouseUnits.units(house, acts, docs, threads)
+  )
+
+  @doc "A unit with its citation under the house's name and its ledger reference."
+  @spec house_unit_cite(map(), String.t() | nil) :: map()
+  defexport(house_unit_cite(row, slug), span: false, do: HouseUnits.cite(row, slug))
+
+  @doc "A unit's passages' key under the model and chunk bound in force."
+  @spec house_unit_stamp(map()) :: String.t()
+  defexport(house_unit_stamp(row), span: false, do: HouseUnits.stamp(row))
+
+  @doc "A unit's words as its passages are cut."
+  @spec house_unit_chunks(map()) :: [String.t()]
+  defexport(house_unit_chunks(row), span: false, do: HouseUnits.chunks(row))
+
+  @doc "The house's current units the targets name, as `Household.Units` builds them."
+  @spec house_units_named(Space.t(), [String.t()]) :: [map()]
+  defexport(house_units_named(w, targets), do: HouseUnits.named(w, targets))
+
+  @doc "Her units of `kind` her recall reaches."
+  @spec house_units_authored(String.t(), String.t(), String.t()) :: [map()]
+  defexport(house_units_authored(house, id, kind), do: HouseUnits.authored(house, id, kind))
+
+  @doc "The units her recall reaches at `paths` that she wrote, by path."
+  @spec house_units_authored_at(String.t(), String.t(), [String.t()]) :: %{String.t() => [map()]}
+  defexport(house_units_authored_at(house, id, paths),
+    do: HouseUnits.authored_at(house, id, paths)
+  )
+
+  @doc "The stamps of the units her recall reaches past `excluded`: a query for the stored ones, and the computed ones."
+  @spec house_units_stamps(String.t(), [String.t()]) :: {Ecto.Query.t(), [String.t()]}
+  defexport(house_units_stamps(house, excluded), do: HouseUnits.stamps(house, excluded))
+
+  @doc "How many units with words her recall reaches past `excluded`."
+  @spec house_units_count(String.t(), [String.t()]) :: non_neg_integer()
+  defexport(house_units_count(house, excluded), do: HouseUnits.count(house, excluded))
+
+  @doc "The house's units by name."
+  @spec house_units_by_unit(String.t(), [String.t()]) :: %{String.t() => map()}
+  defexport(house_units_by_unit(house, units), do: HouseUnits.by_unit(house, units))
+
+  @doc "Whether a unit her recall reaches waits for its passages; `waiting` answers for units stored under another basis."
+  @spec house_units_waiting?(String.t(), ([map()] -> [map()])) :: boolean()
+  defexport(house_units_waiting?(house, waiting), do: HouseUnits.waiting?(house, waiting))
 end

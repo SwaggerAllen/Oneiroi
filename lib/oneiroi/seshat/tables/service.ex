@@ -169,6 +169,47 @@ defmodule Oneiroi.Seshat.Tables.Service do
     )
   end
 
+  @doc """
+  The query of her scenes at the `{day, number}` pairs up to `today`
+  (kumbukumbu/retrieval#5), each with its citation and range, for recall's
+  admission to label by its range and check in the statement; nil for no
+  pair. Not run here.
+  """
+  def scenes_recall(_resident_id, [], _today), do: nil
+
+  def scenes_recall(resident_id, pairs, today) do
+    {days, numbers} = Enum.unzip(pairs)
+
+    from(s in Scene,
+      where:
+        s.resident_id == ^resident_id and
+          fragment(
+            "(?, ?) IN (SELECT * FROM unnest(?::text[], ?::bigint[]))",
+            s.day,
+            s.number,
+            ^days,
+            ^numbers
+          ),
+      where: s.day <= ^today,
+      select: %{
+        resident_id: s.resident_id,
+        citation: fragment("'scenes/' || ? || '/' || ?", s.day, s.number),
+        day: s.day,
+        number: s.number,
+        title: s.title,
+        from_turn: s.from_turn,
+        to_turn: s.to_turn,
+        people: s.people,
+        mood: s.mood,
+        summary: s.summary,
+        corrects: s.corrects,
+        mood_corrected_at: s.mood_corrected_at,
+        corrected_at: s.corrected_at,
+        at: s.at
+      }
+    )
+  end
+
   @doc "The scene rows at the given `{day, number}` pairs, in one statement."
   def scenes_at(_resident_id, []), do: []
 
@@ -212,6 +253,46 @@ defmodule Oneiroi.Seshat.Tables.Service do
         from(j in JournalEntry, where: ^tenant(), where: j.day == ^day, order_by: j.number)
       )
 
+  @doc """
+  The query of her journal rows at the `{day, number}` pairs that recall
+  may show (kumbukumbu/retrieval#5): a plan, note, todo or wrap before
+  `today`, none of a `locked` session, each with its citation, its own
+  labels and its writing turn, for recall's admission to label and check
+  in the statement; nil for no pair. Not run here.
+  """
+  def journal_recall(_resident_id, [], _today, _locked), do: nil
+
+  def journal_recall(resident_id, pairs, today, locked) do
+    {days, numbers} = Enum.unzip(pairs)
+
+    from(j in JournalEntry,
+      where:
+        j.resident_id == ^resident_id and
+          fragment(
+            "(?, ?) IN (SELECT * FROM unnest(?::text[], ?::bigint[]))",
+            j.day,
+            j.number,
+            ^days,
+            ^numbers
+          ),
+      where: j.day < ^today and j.kind in ~w(plan note todo wrap),
+      where: is_nil(j.session_key) or j.session_key not in ^locked,
+      select: %{
+        resident_id: j.resident_id,
+        citation: fragment("'journal/' || ? || '/' || ?", j.day, j.number),
+        record_id: fragment("? || '/' || ?", j.day, j.number),
+        own: j.labels,
+        turn_ref: j.turn_ref,
+        day: j.day,
+        number: j.number,
+        kind: j.kind,
+        text: j.text,
+        done_at: j.done_at,
+        at: j.at
+      }
+    )
+  end
+
   @doc "The journal rows at the given `{day, number}` pairs, in one statement."
   def journal_entries_at(_resident_id, []), do: []
 
@@ -254,6 +335,156 @@ defmodule Oneiroi.Seshat.Tables.Service do
 
   @spec documents() :: [Document.t()]
   def documents, do: Repo.all(from(d in Document, where: ^tenant(), order_by: [d.kind, d.path]))
+
+  @doc """
+  The query of her registered documents at `paths` or of `lineages` that
+  recall may admit at all (kumbukumbu/retrieval#5), by `registry`: of a
+  registered kind, none of her identity files, none of a separate kind,
+  present, not archived, written by her or her witness from no outside
+  repository, and classified. Each with its citation and its
+  classification as its labels, for recall's admission to check in the
+  statement; nil for none named. Not run here.
+  """
+  def documents_recall(_resident_id, [], [], _registry), do: nil
+
+  def documents_recall(resident_id, paths, lineages, registry),
+    do:
+      from(d in listed(resident_id, registry), where: d.path in ^paths or d.lineage in ^lineages)
+
+  @doc """
+  The query of the chunks at the `{path, ordinal}` pairs of her documents
+  recall may admit at all, as `documents_recall/4` lists them, each with
+  its words and its document's citation, labels and index stamps
+  (kumbukumbu/retrieval#6); nil for no pair. Not run here.
+  """
+  def document_chunks_recall(_resident_id, [], _registry), do: nil
+
+  def document_chunks_recall(resident_id, pairs, registry) do
+    {paths, ordinals} = Enum.unzip(pairs)
+
+    from(d in listed(resident_id, registry),
+      join: c in Chunk,
+      on: c.resident_id == d.resident_id and c.path == d.path,
+      where:
+        fragment(
+          "(?, ?) IN (SELECT * FROM unnest(?::text[], ?::integer[]))",
+          c.path,
+          c.ordinal,
+          ^paths,
+          ^ordinals
+        ),
+      select_merge: %{chunk: c.ordinal, text: c.text}
+    )
+  end
+
+  # Her documents recall may admit at all, before their room: read off
+  # the registration alone, as each row's citation, labels and stamps.
+  defp listed(resident_id, registry) do
+    registered = registry.registered
+    prefix = registry.prefix
+    separate = registry.separate
+
+    from(d in Document,
+      where: d.resident_id == ^resident_id,
+      where: d.kind in ^registered and d.path not in ^prefix and d.kind not in ^separate,
+      where: is_nil(d.missing_at) and is_nil(d.source_repo) and not is_nil(d.classified_at),
+      where: is_nil(d.status) or d.status not in ~w(archive archived tombstone),
+      where: d.written_by_kind in ["resident", "witness"],
+      select: %{
+        resident_id: d.resident_id,
+        citation:
+          fragment(
+            "? || '/' || regexp_replace(CASE WHEN starts_with(?, ? || '/') THEN substr(?, length(?) + 2) ELSE ? END, '[.]md$', '')",
+            d.kind,
+            d.path,
+            d.kind,
+            d.path,
+            d.kind,
+            d.path
+          ),
+        own:
+          type(
+            fragment(
+              "CASE WHEN ? IS NOT NULL OR ? IS NOT NULL THEN ARRAY[jsonb_build_object('person', ?, 'domain', ?)] ELSE ARRAY[jsonb_build_object('kind', 'common_room')] END",
+              d.class_domain,
+              d.class_person,
+              d.class_person,
+              d.class_domain
+            ),
+            {:array, :map}
+          ),
+        kind: d.kind,
+        path: d.path,
+        hash: d.hash,
+        lineage: d.lineage,
+        indexed_path: d.indexed_path,
+        indexed_commit: d.indexed_commit,
+        paragraph_digest: d.paragraph_digest
+      }
+    )
+  end
+
+  @doc """
+  A page of her document chunks nearest `vector`, each with its document
+  current in `model` (kumbukumbu/retrieval#6): at most `fetch`, past
+  `cursor` (the last page's last `{distance, ordinal, path}`, or nil),
+  nearest first, then by chunk and path. Which documents may count is the
+  caller's.
+  """
+  def document_chunk_page(vector, model, fetch, cursor) do
+    Nearest.nearest(
+      "seshat_chunk_hnsw",
+      fetch,
+      &document_page(vector, model, fetch, cursor, &1)
+    )
+  end
+
+  defp document_page(vector, model, fetch, cursor, approximate) do
+    candidates =
+      from(c in Chunk,
+        where: ^tenant(),
+        select: %{
+          resident_id: c.resident_id,
+          path: c.path,
+          ordinal: c.ordinal,
+          distance: cosine_distance(c.embedding, ^vector)
+        }
+      )
+      |> document_after(vector, cursor)
+      |> Nearest.candidates(vector, fetch, approximate)
+
+    Repo.all(
+      from(d in Document,
+        join: c in subquery(candidates),
+        on: c.resident_id == d.resident_id and c.path == d.path,
+        where: ^tenant(),
+        where:
+          d.embedded_with == ^model and not is_nil(d.paragraph_digest) and
+            is_nil(d.missing_at),
+        order_by: [c.distance, c.ordinal, c.path],
+        limit: ^fetch,
+        select: %{chunk: c.ordinal, path: c.path, distance: c.distance}
+      ),
+      Nearest.savepoint()
+    )
+  end
+
+  defp document_after(query, _vector, nil), do: query
+
+  defp document_after(query, vector, {distance, ordinal, path}),
+    do:
+      from(c in query,
+        where:
+          fragment(
+            "(?, ?, ?) > (?::float8, ?::integer, ?::text)",
+            cosine_distance(c.embedding, ^vector),
+            c.ordinal,
+            c.path,
+            ^distance,
+            ^ordinal,
+            ^path
+          )
+      )
 
   @doc "The documents with a classification proposal waiting (seshat#103), oldest first."
   @spec classification_proposals() :: [Document.t()]

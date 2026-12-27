@@ -13,7 +13,9 @@ defmodule Oneiroi.Seshat.Workspace.ModelImport do
     last changed it, one history read per unit at the import, so a
     document thread's draft (seshat#83) is never the import's head.
   - `enqueue_unimported/0` queues an import for every house and every
-    succession workspace not removed that has none. An import runs once
+    succession workspace not removed that has none, and a refold of the
+    units of every house whose units were never folded whole
+    (`refold_units/1`, seshat/household#5). An import runs once
     per space, ever: the rows persist, and a space imported is never
     queued again. The queue's sweep runs it (`ModelImportWorker`).
 
@@ -250,16 +252,63 @@ defmodule Oneiroi.Seshat.Workspace.ModelImport do
 
     spaces
     |> Enum.reject(&MapSet.member?(imported, &1))
-    |> Enum.reduce_while(:ok, fn space, :ok ->
-      case enqueue(space) do
+    |> Enum.map(&{:import, &1})
+    |> Kernel.++(Enum.map(unfolded(), &{:refold, &1}))
+    |> Enum.reduce_while(:ok, fn job, :ok ->
+      case enqueue(job) do
         {:ok, _job} -> {:cont, :ok}
         {:error, _} = refused -> {:halt, refused}
       end
     end)
   end
 
+  # The houses the model holds whose units were never folded whole
+  # (seshat/household#5): those modelled before the units were.
+  defp unfolded do
+    Scope.platform(fn ->
+      Repo.all(
+        from(s in HouseSpace,
+          where: s.space_kind == "household" and is_nil(s.units_at),
+          select: s.space_id
+        )
+      )
+    end)
+  end
+
+  @doc """
+  A house's units folded again from its read model's rows, recorded as
+  `HouseUnitsRefolded` on its stream (seshat/household#5); it waits on
+  no projection, as the import does not.
+  """
+  @spec refold_units(String.t()) :: :ok | {:error, term()}
+  def refold_units(id) do
+    %Commands.RefoldHouseUnits{
+      actor: Actor.platform(),
+      at: Clock.now(),
+      id: "household-#{id}",
+      space_kind: "household",
+      space_id: id
+    }
+    |> @router.dispatch_sited()
+    |> case do
+      {:ok, _events} -> :ok
+      {:error, %Error{kind: :seshat_house_files_removed}} -> :ok
+      {:error, _} = refused -> refused
+    end
+  end
+
   # One job a space while one waits or runs.
-  defp enqueue({kind, id}),
+  defp enqueue({:refold, id}),
+    do:
+      Jobs.enqueue(@worker, %{"refold" => id},
+        unique: [
+          period: :infinity,
+          keys: [:refold],
+          states: [:available, :scheduled, :executing, :retryable]
+        ]
+      )
+
+  defp enqueue({:import, {kind, id}}),
     do:
       Jobs.enqueue(@worker, %{"space_kind" => kind, "space_id" => id},
         unique: [

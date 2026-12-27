@@ -1,5 +1,6 @@
 defmodule Oneiroi.Seshat.HouseRetrievalTest do
   use Oneiroi.DataCase, async: false
+  import Ecto.Query, only: [from: 2]
   alias Ecto.Migration.Runner
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
@@ -33,6 +34,8 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
   alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace.Core
   alias Oneiroi.Seshat.Workspace.Files
+  alias Oneiroi.Seshat.Workspace.HouseUnits
+  alias Oneiroi.Seshat.Workspace.ModelImport
   alias Oneiroi.SimaQian
   alias Oneiroi.SimaQian.Export
   alias Oneiroi.SimaQian.Repos
@@ -1438,7 +1441,51 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     end
   end
 
-  test "41 a turn loads the house once and rechecks it before it returns", c do
+  # Every unit as the house's rows hold it (seshat/household#5), cited
+  # under the house's name: the derivation the view's load gives.
+  defp unit_rows(c) do
+    Scope.platform(fn ->
+      Repo.all(
+        from(u in Oneiroi.Seshat.Store.HouseUnit,
+          where: u.space_kind == "household" and u.space_id == ^c.w.id,
+          order_by: u.unit
+        )
+      )
+    end)
+    |> Enum.map(&HouseUnits.row/1)
+  end
+
+  test "the unit rows are the units the house's view builds, through every write and a refold",
+       c do
+    view = fn ->
+      {:ok, _, rows} = Units.load(c.actor)
+      Enum.map(rows, &Map.drop(&1, [:citation, :ledger_ref, :discussion]))
+    end
+
+    classify(c)
+    {_trunk, _reply} = discussion(c)
+    legacy(c)
+    classify(c, "doc/design/other.md", ["closed"])
+    assert {:ok, _} = Units.classify(c.a, row(c).citation, ["closed"], "restrict", "moved")
+    write(c, [{"design/plan.md", "iridescent egret, again", %{}}])
+
+    assert length(view.()) >= 4
+    assert unit_rows(c) == view.()
+
+    # A house modelled before its units were is folded whole by its
+    # refold, recorded on its stream (seshat/household#5).
+    Scope.platform(fn ->
+      Repo.delete_all(from(u in Oneiroi.Seshat.Store.HouseUnit, where: u.space_id == ^c.w.id))
+    end)
+
+    assert unit_rows(c) == []
+    assert :ok = ModelImport.refold_units(c.w.id)
+    expected = view.()
+    assert eventually(fn -> unit_rows(c) end, &(&1 == expected)) == expected
+  end
+
+  test "41 a turn never loads the house whole, and its recheck reads the units as they stand",
+       c do
     r = classify(c)
     {trunk, reply} = discussion(c)
     assert {_, :ready} = PassageIndex.rebuild(c.id)
@@ -1447,20 +1494,23 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     {{_, index}, loads} =
       full_loads(fn -> Turn.Assembly.turn_sections(%{slug: c.slug}, turn(c), text) end)
 
-    assert loads == 1
+    # The units its evidence names are read from their rows
+    # (seshat/household#5); the house is never loaded whole.
+    assert loads == 0
     targets = Enum.map(index.common, & &1.target)
     assert r.citation in targets and reply.citation in targets
     refute Map.has_key?(index, :house_turn)
 
-    # A unit changed between the selection and the return is caught by
-    # the cheap head recheck, which loads the house again only then.
+    # A unit changed between the selection and the return is caught at
+    # the return: its labels are read from its row as it stands then,
+    # and nothing is loaded whole.
     house = Seshat.house_turn(c.id, c.slug, c.dyad)
     assert {_, 0} = full_loads(fn -> Seshat.house_recheck(house) end)
     assert {:ok, _} = Units.classify(c.a, trunk.citation, ["closed"], "restrict", "moved")
-    assert {moved, 1} = full_loads(fn -> Seshat.house_recheck(house) end)
+    assert {moved, 0} = full_loads(fn -> Seshat.house_recheck(house) end)
     labels = fn h -> Seshat.house_metadata(h, [reply.citation])[reply.citation].labels end
     assert Enum.any?(labels.(moved), &(&1["domain"] == "closed"))
-    refute Enum.any?(labels.(house), &(&1["domain"] == "closed"))
+    assert Enum.any?(labels.(house), &(&1["domain"] == "closed"))
   end
 
   test "9.25/q1 witness search billing", c do

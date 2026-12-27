@@ -1309,6 +1309,10 @@ defmodule Oneiroi.Kumbukumbu do
   @spec bookmarks(String.t()) :: [Oneiroi.Kumbukumbu.MemoryStore.Bookmark.t()]
   defexport(bookmarks(resident_id), do: Memory.bookmarks(resident_id))
 
+  @doc "Her pinned bookmarks' numbers, newest first, read alone, never every bookmark (kumbukumbu/retrieval#7)."
+  @spec pinned_numbers(String.t()) :: [pos_integer()]
+  defexport(pinned_numbers(resident_id), do: Memory.pinned_numbers(resident_id))
+
   @doc "A page of the resident's bookmarks (kumbukumbu#57): newest first below `before` (nil for the newest), whose moment falls in `[from, to)`, with their tags, and whether more remain."
   @spec bookmarks_page(
           String.t(),
@@ -1463,40 +1467,40 @@ defmodule Oneiroi.Kumbukumbu do
     do: Memory.memory_query(resident_id, text, actor, opts)
   )
 
-  @doc "Every bookmark with its domain, read once for a turn: the pins, the ranked index and the madeleine are each handed it rather than reading it again (kumbukumbu#198)."
-  @spec turn_bookmarks(String.t()) :: [map()]
-  defexport(turn_bookmarks(resident_id), do: Memory.with_domains(resident_id))
-
-  @doc "The madeleine for a vector already embedded, within the current domain of `session_key` (kumbukumbu#46); `rows` the turn's `turn_bookmarks/1`, or nil to read them."
-  @spec madeleine_near(
-          String.t(),
-          [float()] | nil,
-          String.t() | nil,
-          [pos_integer()],
-          [map()] | nil
-        ) ::
+  @doc "The madeleine for a vector already embedded, within the current domain of `session_key` (kumbukumbu#46), its nearest bookmarks alone read (kumbukumbu/retrieval#7)."
+  @spec madeleine_near(String.t(), [float()] | nil, String.t() | nil, [pos_integer()]) ::
           map() | nil
-  defexport(madeleine_near(resident_id, vector, session_key, exclude, rows \\ nil),
-    do: Memory.madeleine_near(resident_id, vector, session_key, exclude, rows)
+  defexport(madeleine_near(resident_id, vector, session_key, exclude),
+    do: Memory.madeleine_near(resident_id, vector, session_key, exclude)
   )
 
-  @doc "The ranked index for this turn's vector within the current domain of `session_key` (kumbukumbu#46); by recency without one; `rows` the turn's `turn_bookmarks/1`, or nil to read them."
-  @spec ranked_index(String.t(), String.t() | nil, [float()] | nil, [map()] | nil) :: map()
+  @doc "The ranked index for this turn's vector within the current domain of `session_key` (kumbukumbu#46), its draw sampled by `seed` (a fresh one when nil); by recency without one; never reading her bookmarks whole (kumbukumbu/retrieval#7)."
+  @spec ranked_index(
+          String.t(),
+          String.t() | nil,
+          [float()] | nil,
+          map() | atom() | nil,
+          atom(),
+          String.t() | nil
+        ) :: map()
   defexport(
-    ranked_index(resident_id, session_key, vector, rows \\ nil, audience \\ nil, mode \\ nil),
-    do: Memory.ranked_index(resident_id, session_key, vector, rows, audience, mode)
+    ranked_index(resident_id, session_key, vector, audience \\ nil, mode \\ nil, seed \\ nil),
+    do: Memory.ranked_index(resident_id, session_key, vector, audience, mode, seed)
   )
 
-  @doc "The cited bookmark lines and saved routes from the index and draw actually shown; `rows` the turn's `turn_bookmarks/1`, or nil to read them."
+  @doc "The cited bookmark lines and saved routes from the index and draw actually shown, the shown and the cited alone read (kumbukumbu/retrieval#7); `carried` a list, or a function giving it when a shown bookmark cites one."
   defexport(
-    citation_arrivals(resident_id, session_key, sources, carried, audience \\ nil, rows \\ nil),
-    do: Memory.citation_arrivals(resident_id, session_key, sources, carried, audience, rows)
+    citation_arrivals(resident_id, session_key, sources, carried, audience \\ nil),
+    do: Memory.citation_arrivals(resident_id, session_key, sources, carried, audience)
   )
 
-  @doc "The pins within the current domain of `session_key`, oldest first: the stable prefix's, never the ranked index's (kumbukumbu#45); `rows` the turn's `turn_bookmarks/1`, or nil to read them."
-  @spec pins(String.t(), String.t() | nil, [map()] | nil) :: [map()]
-  defexport(pins(resident_id, session_key, rows \\ nil),
-    do: Memory.pins(resident_id, session_key, rows)
+  @doc "The pins within the current domain of `session_key`, oldest first: the stable prefix's, never the ranked index's (kumbukumbu#45), read from her pinned bookmarks alone (kumbukumbu#243)."
+  @spec pins(String.t(), String.t() | nil) :: [map()]
+  defexport(pins(resident_id, session_key), do: Memory.pins(resident_id, session_key))
+
+  @doc "The recall's index by recency, with no vector (kumbukumbu#20), over her bookmarks `admission` admits in the room and the doors beside them (kumbukumbu/retrieval#7)."
+  defexport(recall_recency_index(resident_id, admission),
+    do: Memory.recall_recency_index(resident_id, admission)
   )
 
   @doc "What the index holds now in the common room, for the Memory screen (kumbukumbu#38): the numbers listed in order, those of them made in a private, unshared session (kumbukumbu#62), the left-out count, the count in named rooms, the budget and a sentence saying it."
@@ -1671,6 +1675,12 @@ defmodule Oneiroi.Kumbukumbu do
         ]
   defexport(letters_numbered(resident_id, numbers),
     do: Memory.letters_numbered(resident_id, numbers)
+  )
+
+  @doc "The query of her open letters among `numbers`, none sent from a `locked` session, for recall's admission to label and check in the statement (kumbukumbu/retrieval#5); nil for none."
+  @spec letters_recall_query(String.t(), [integer()], [String.t()]) :: Ecto.Query.t() | nil
+  defexport(letters_recall_query(resident_id, numbers, locked),
+    do: Memory.letters_recall_query(resident_id, numbers, locked)
   )
 
   @doc "Whether a letter is a late answer at `key` not yet noticed (kumbukumbu#140, #141)."
@@ -2025,17 +2035,22 @@ defmodule Oneiroi.Kumbukumbu do
     do: Memory.face_matches_many(arg1, arg2, arg3, arg4, arg5, arg6)
   )
 
-  @doc "Through `Oneiroi.Kumbukumbu.Memory.common_index/4`."
-  defexport(common_index(arg1, arg2, arg3, arg4), do: Memory.common_index(arg1, arg2, arg3, arg4))
-
-  @doc "Through `Oneiroi.Kumbukumbu.Memory.common_index/5`."
-  defexport(common_index(arg1, arg2, arg3, arg4, arg5),
-    do: Memory.common_index(arg1, arg2, arg3, arg4, arg5)
+  @doc "Through `Oneiroi.Kumbukumbu.Memory.recall_index/5`."
+  defexport(recall_index(arg1, arg2, arg3, arg4, arg5),
+    do: Memory.recall_index(arg1, arg2, arg3, arg4, arg5)
   )
 
-  @doc "Through `Oneiroi.Kumbukumbu.Memory.common_index/6`."
-  defexport(common_index(arg1, arg2, arg3, arg4, arg5, arg6),
-    do: Memory.common_index(arg1, arg2, arg3, arg4, arg5, arg6)
+  @doc "Through `Oneiroi.Kumbukumbu.Memory.numbered/2`."
+  defexport(bookmarks_numbered(arg1, arg2), do: Memory.bookmarks_numbered(arg1, arg2))
+
+  @doc "Through `Oneiroi.Kumbukumbu.Retrieval.CommonRecall.bookmarks/4`."
+  defexport(common_recall_bookmarks(arg1, arg2, arg3, arg4),
+    do: Retrieval.common_recall_bookmarks(arg1, arg2, arg3, arg4)
+  )
+
+  @doc "Through `Oneiroi.Kumbukumbu.Retrieval.CommonRecall.bookmark_draw/5`."
+  defexport(common_recall_bookmark_draw(arg1, arg2, arg3, arg4, arg5),
+    do: Retrieval.common_recall_bookmark_draw(arg1, arg2, arg3, arg4, arg5)
   )
 
   @doc "Through `Oneiroi.Kumbukumbu.Memory.append_doors/3`."
@@ -2118,6 +2133,39 @@ defmodule Oneiroi.Kumbukumbu do
   defexport(common_recall_target_turns(arg1, arg2),
     do: Retrieval.common_recall_target_turns(arg1, arg2)
   )
+
+  @doc "Through `Oneiroi.Kumbukumbu.Retrieval.common_recall_admission/3`."
+  defexport(common_recall_admission(arg1, arg2, arg3),
+    do: Retrieval.common_recall_admission(arg1, arg2, arg3)
+  )
+
+  @doc "Through `Oneiroi.Kumbukumbu.Retrieval.common_recall_admitted/4`."
+  defexport(common_recall_admitted(arg1, arg2, arg3, arg4),
+    do: Retrieval.common_recall_admitted(arg1, arg2, arg3, arg4)
+  )
+
+  @doc "Through `Oneiroi.Kumbukumbu.Retrieval.common_recall_passage_page/6`."
+  defexport(common_recall_passage_page(arg1, arg2, arg3, arg4, arg5, arg6),
+    do: Retrieval.common_recall_passage_page(arg1, arg2, arg3, arg4, arg5, arg6)
+  )
+
+  @doc "Through `Oneiroi.Kumbukumbu.Retrieval.common_recall_turns_query/3`."
+  defexport(common_recall_turns_query(arg1, arg2, arg3),
+    do: Retrieval.common_recall_turns_query(arg1, arg2, arg3)
+  )
+
+  @doc "Through `Oneiroi.Kumbukumbu.Retrieval.common_recall_connect_read/4`."
+  defexport(common_recall_connect_read(arg1, arg2, arg3, arg4),
+    do: Retrieval.common_recall_connect_read(arg1, arg2, arg3, arg4)
+  )
+
+  @doc "Through `Oneiroi.Kumbukumbu.Retrieval.common_recall_edge_starts/3`."
+  defexport(common_recall_edge_starts(arg1, arg2, arg3),
+    do: Retrieval.common_recall_edge_starts(arg1, arg2, arg3)
+  )
+
+  @doc "Through `Oneiroi.Kumbukumbu.Retrieval.common_recall_edges/2`."
+  defexport(common_recall_edges(arg1, arg2), do: Retrieval.common_recall_edges(arg1, arg2))
 
   @doc "Through `Oneiroi.Kumbukumbu.Retrieval.common_recall_connect/4`."
   defexport(common_recall_connect(arg1, arg2, arg3, arg4),
@@ -2213,6 +2261,14 @@ defmodule Oneiroi.Kumbukumbu do
   @doc "Through `Oneiroi.Kumbukumbu.Retrieval.record_chunks_nearest/4`."
   defexport(record_chunks_nearest(arg1, arg2, arg3, arg4),
     do: Retrieval.record_chunks_nearest(arg1, arg2, arg3, arg4)
+  )
+
+  @doc "Through `Oneiroi.Kumbukumbu.Retrieval.record_chunks_texts/2`."
+  defexport(record_chunks_texts(arg1, arg2), do: Retrieval.record_chunks_texts(arg1, arg2))
+
+  @doc "Through `Oneiroi.Kumbukumbu.Retrieval.record_chunks_page/4`."
+  defexport(record_chunks_page(arg1, arg2, arg3, arg4),
+    do: Retrieval.record_chunks_page(arg1, arg2, arg3, arg4)
   )
 
   @doc "Through `Oneiroi.Kumbukumbu.Retrieval.record_chunks_refresh/3`."

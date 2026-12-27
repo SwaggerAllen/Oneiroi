@@ -119,14 +119,17 @@ defmodule Oneiroi.Kumbukumbu.CommonRecallTest do
              select(transcripts).ranked
   end
 
-  test "positive 15: honest empty without semantic evidence and carried deduplication" do
+  # A carried record never reaches the selection: the statements that
+  # read the candidates leave it out (kumbukumbu/retrieval#5), so the
+  # selection is given none and ranks what it is given.
+  test "positive 15: honest empty without semantic evidence" do
     carry = candidate("bookmark", "1")
     distant = candidate("journal", "2026-01-04/3", "garden flowers today", nil)
 
     result =
       CommonRecall.select(
         "garden flowers today",
-        [carry, distant],
+        [distant],
         [],
         MapSet.new([carry.citation]),
         @limits

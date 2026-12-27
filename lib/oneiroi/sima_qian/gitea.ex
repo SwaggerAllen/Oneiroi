@@ -269,7 +269,9 @@ defmodule Oneiroi.SimaQian.Gitea do
   Protects every repository already on the server (sima-qian#64): each
   household's and each housed resident's. Safe to repeat; run at boot,
   so the repositories made before protection existed get it too.
-  Answers the repositories it could not protect.
+  Answers the repositories it could not protect; one not made yet (a
+  resident with no write so far) is not on the server, and the write
+  that makes it protects it then.
   """
   def protect_all do
     residents = for r <- AgathosDaimon.residents(), do: {:resident, r.id}
@@ -285,6 +287,7 @@ defmodule Oneiroi.SimaQian.Gitea do
         {:ok, {inst, org, name}} <- [locate(repo)],
         result = client().protect(inst, org, name),
         result != :ok,
+        not match?({:error, %{kind: :sima_qian_repos_absent}}, result),
         do: {repo, result}
   end
 

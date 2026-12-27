@@ -445,6 +445,7 @@ Elixir.Oneiroi.Seshat.Events.HouseImported Oneiroi.Seshat.Events.HouseImported
 Elixir.Oneiroi.Seshat.Events.HouseReacted Oneiroi.Seshat.Events.HouseReacted
 Elixir.Oneiroi.Seshat.Events.HouseReactsTold Oneiroi.Seshat.Events.HouseReactsTold
 Elixir.Oneiroi.Seshat.Events.HouseSpaceRemoved Oneiroi.Seshat.Events.HouseSpaceRemoved
+Elixir.Oneiroi.Seshat.Events.HouseUnitsRefolded Oneiroi.Seshat.Events.HouseUnitsRefolded
 Elixir.Oneiroi.Seshat.Events.JournalEntryAdded Oneiroi.Seshat.Events.JournalEntryAdded
 Elixir.Oneiroi.Seshat.Events.JournalTodoDone Oneiroi.Seshat.Events.JournalTodoDone
 Elixir.Oneiroi.Seshat.Events.KeepsakeNoted Oneiroi.Seshat.Events.KeepsakeNoted
@@ -459,6 +460,7 @@ Elixir.Oneiroi.Seshat.Events.MemoryEffectMoved Oneiroi.Seshat.Events.MemoryEffec
 Elixir.Oneiroi.Seshat.Events.MemoryFiled Oneiroi.Seshat.Events.MemoryFiled
 Elixir.Oneiroi.Seshat.Events.MemoryNoticeOpened Oneiroi.Seshat.Events.MemoryNoticeOpened
 Elixir.Oneiroi.Seshat.Events.MemoryProposalDeclined Oneiroi.Seshat.Events.MemoryProposalDeclined
+Elixir.Oneiroi.Seshat.Events.NounHistoryWritten Oneiroi.Seshat.Events.NounHistoryWritten
 Elixir.Oneiroi.Seshat.Events.OracleAnswered Oneiroi.Seshat.Events.OracleAnswered
 Elixir.Oneiroi.Seshat.Events.OracleDispatched Oneiroi.Seshat.Events.OracleDispatched
 Elixir.Oneiroi.Seshat.Events.OracleFailed Oneiroi.Seshat.Events.OracleFailed

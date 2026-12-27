@@ -83,11 +83,17 @@ defmodule Oneiroi.Brain.Plugins.Index do
   # indexed. Max: "the near-misses are where a character quietly bends."
   defp index_reason(%{considered: nil} = index),
     do:
-      "the bookmark index by recency, no vector this turn: #{length(index.included)} listed, #{index.left_out} left out"
+      "the bookmark index by recency, no vector this turn: #{length(index.included)} listed, #{index.left_out} left out" <>
+        further(Map.get(index, :further, 0))
 
   defp index_reason(index),
     do:
       "the ranked index (kumbukumbu#46): #{index.considered} considered, #{length(index.included) - length(index.explored)} returned by rank, #{length(index.near_misses)} considered and not returned"
+
+  # The left-out past its near-misses, counted and never listed
+  # (kumbukumbu/retrieval#7).
+  defp further(0), do: ""
+  defp further(n), do: ", #{n} of them past the near-misses and only counted"
 
   @doc "The near-misses as injection rows: considered, never injected."
   def near_misses(%{common: common} = index, slug) do

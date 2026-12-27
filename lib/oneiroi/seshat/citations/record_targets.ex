@@ -68,10 +68,7 @@ defmodule Oneiroi.Seshat.Citations.RecordTargets do
     {pinned, repository} = Enum.split_with(repository, &pinned?/1)
     placed = pinned_lineages(id, pinned)
 
-    nouns =
-      if Enum.any?(repository, &noun?/1),
-        do: elem(library().noun_book(id, :resident, :outside), 0)
-
+    nouns = named_nouns(id, repository)
     outside = Map.new(repository, &{&1, repository_metadata(id, &1, nouns)})
 
     # Journal rows, scenes, letters and positions are read a kind a
@@ -264,6 +261,14 @@ defmodule Oneiroi.Seshat.Citations.RecordTargets do
   defp noun?(target),
     do: match?([kind, _] when kind in @nouns, String.split(target, "/", parts: 2))
 
+  # The noun parts named, read with what they depend on (seshat/library#2).
+  defp named_nouns(id, repository) do
+    case Enum.filter(repository, &noun?/1) do
+      [] -> nil
+      named -> elem(library().noun_book_named(id, :resident, :outside, named, false), 0)
+    end
+  end
+
   defp repository_metadata(id, target, nouns) do
     case String.split(target, "/", parts: 2) do
       [kind, ref] when kind in @nouns -> noun_metadata(nouns, kind, ref)
@@ -321,7 +326,7 @@ defmodule Oneiroi.Seshat.Citations.RecordTargets do
   end
 
   defp metadata(id, kind, ref) when kind in @nouns do
-    {docs, _} = library().noun_book(id, :resident, :outside)
+    {docs, _} = library().noun_book_named(id, :resident, :outside, [kind <> "/" <> ref], false)
     noun_metadata(docs, kind, ref)
   end
 

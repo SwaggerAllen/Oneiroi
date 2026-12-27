@@ -1,0 +1,1832 @@
+{
+  "common": [
+    {
+      "budget": {
+        "lines": 8,
+        "outcome": "returned",
+        "spent": 160,
+        "tokens": 1500
+      },
+      "deduplicated": true,
+      "labels": [
+        {
+          "kind": "common_room"
+        }
+      ],
+      "origins": [
+        {
+          "origin": "similarity",
+          "path": []
+        },
+        {
+          "origin": "people",
+          "path": [],
+          "person": "Jo"
+        },
+        {
+          "origin": "topic",
+          "path": [],
+          "score": 0.9
+        }
+      ],
+      "pairs": [
+        {
+          "chunk": 0,
+          "paragraph": 1,
+          "similarity": 0.0,
+          "version": {
+            "record": "scenes/2020-02-01/1"
+          }
+        },
+        {
+          "chunk": 0,
+          "paragraph": 2,
+          "similarity": 0.0,
+          "version": {
+            "record": "scenes/2020-02-01/1"
+          }
+        },
+        {
+          "chunk": 0,
+          "paragraph": 3,
+          "similarity": 0.0,
+          "version": {
+            "record": "scenes/2020-02-01/1"
+          }
+        },
+        {
+          "chunk": 0,
+          "paragraph": 4,
+          "similarity": 0.0,
+          "version": {
+            "record": "scenes/2020-02-01/1"
+          }
+        }
+      ],
+      "paragraph": 1,
+      "projection": "common-2",
+      "score": 0.9,
+      "target": "scenes/2020-02-01/1"
+    },
+    {
+      "budget": {
+        "lines": 8,
+        "outcome": "returned",
+        "spent": 160,
+        "tokens": 1500
+      },
+      "deduplicated": true,
+      "labels": [
+        {
+          "kind": "common_room"
+        }
+      ],
+      "origins": [
+        {
+          "origin": "similarity",
+          "path": []
+        },
+        {
+          "origin": "authored",
+          "path": [],
+          "target": "journal/2020-02-01/4"
+        },
+        {
+          "origin": "authored",
+          "path": [],
+          "target": "letter/3"
+        },
+        {
+          "anchor": null,
+          "origin": "cited",
+          "path": [],
+          "pin": null,
+          "target": "SLUG:wiki/cites"
+        }
+      ],
+      "pairs": [
+        {
+          "chunk": 1,
+          "paragraph": 1,
+          "similarity": 0.12126781407796794,
+          "version": {
+            "path": "wiki/cites.md"
+          }
+        },
+        {
+          "chunk": 1,
+          "paragraph": 2,
+          "similarity": 0.0,
+          "version": {
+            "path": "wiki/cites.md"
+          }
+        },
+        {
+          "chunk": 1,
+          "paragraph": 3,
+          "similarity": 0.14002800822424932,
+          "version": {
+            "path": "wiki/cites.md"
+          }
+        },
+        {
+          "chunk": 1,
+          "paragraph": 4,
+          "similarity": 0.0,
+          "version": {
+            "path": "wiki/cites.md"
+          }
+        }
+      ],
+      "paragraph": 2,
+      "projection": "common-2",
+      "score": 1.3,
+      "target": "wiki/cites"
+    },
+    {
+      "budget": {
+        "lines": 8,
+        "outcome": "returned",
+        "spent": 160,
+        "tokens": 1500
+      },
+      "deduplicated": false,
+      "labels": [
+        {
+          "kind": "common_room"
+        }
+      ],
+      "origins": [
+        {
+          "origin": "similarity",
+          "path": []
+        }
+      ],
+      "pairs": [
+        {
+          "chunk": 1,
+          "paragraph": 1,
+          "similarity": 0.28867513801679445,
+          "version": {
+            "turn": "transcript/KEY/start"
+          }
+        },
+        {
+          "chunk": 1,
+          "paragraph": 2,
+          "similarity": 0.0,
+          "version": {
+            "turn": "transcript/KEY/start"
+          }
+        },
+        {
+          "chunk": 1,
+          "paragraph": 3,
+          "similarity": 1.0,
+          "version": {
+            "turn": "transcript/KEY/start"
+          }
+        },
+        {
+          "chunk": 1,
+          "paragraph": 4,
+          "similarity": 0.0,
+          "version": {
+            "turn": "transcript/KEY/start"
+          }
+        }
+      ],
+      "paragraph": 3,
+      "projection": "common-2",
+      "score": 1.0,
+      "target": "transcript/KEY/start"
+    },
+    {
+      "budget": {
+        "lines": 8,
+        "outcome": "returned",
+        "spent": 160,
+        "tokens": 1500
+      },
+      "deduplicated": false,
+      "labels": [
+        {
+          "kind": "common_room"
+        }
+      ],
+      "origins": [
+        {
+          "origin": "similarity",
+          "path": []
+        }
+      ],
+      "pairs": [
+        {
+          "chunk": 1,
+          "paragraph": 1,
+          "similarity": 0.22360680173655767,
+          "version": {
+            "path": "wiki/garden.md"
+          }
+        },
+        {
+          "chunk": 1,
+          "paragraph": 2,
+          "similarity": 0.0,
+          "version": {
+            "path": "wiki/garden.md"
+          }
+        },
+        {
+          "chunk": 1,
+          "paragraph": 3,
+          "similarity": 0.0,
+          "version": {
+            "path": "wiki/garden.md"
+          }
+        },
+        {
+          "chunk": 1,
+          "paragraph": 4,
+          "similarity": 1.0,
+          "version": {
+            "path": "wiki/garden.md"
+          }
+        }
+      ],
+      "paragraph": 4,
+      "projection": "common-2",
+      "score": 1.0,
+      "target": "wiki/garden"
+    },
+    {
+      "budget": {
+        "lines": 8,
+        "outcome": "returned",
+        "spent": 160,
+        "tokens": 1500
+      },
+      "deduplicated": false,
+      "labels": [
+        {
+          "kind": "common_room"
+        }
+      ],
+      "origins": [
+        {
+          "origin": "similarity",
+          "path": []
+        }
+      ],
+      "pairs": [
+        {
+          "chunk": 0,
+          "paragraph": 1,
+          "similarity": 0.8944272069462306,
+          "version": {
+            "record": "journal/2020-02-01/1"
+          }
+        },
+        {
+          "chunk": 0,
+          "paragraph": 2,
+          "similarity": 0.0,
+          "version": {
+            "record": "journal/2020-02-01/1"
+          }
+        },
+        {
+          "chunk": 0,
+          "paragraph": 3,
+          "similarity": 0.2581989024996103,
+          "version": {
+            "record": "journal/2020-02-01/1"
+          }
+        },
+        {
+          "chunk": 0,
+          "paragraph": 4,
+          "similarity": 0.19999999999999996,
+          "version": {
+            "record": "journal/2020-02-01/1"
+          }
+        }
+      ],
+      "paragraph": 1,
+      "projection": "common-2",
+      "score": 0.8944272069462306,
+      "target": "journal/2020-02-01/1"
+    },
+    {
+      "budget": {
+        "lines": 8,
+        "outcome": "returned",
+        "spent": 160,
+        "tokens": 1500
+      },
+      "deduplicated": true,
+      "labels": [
+        {
+          "kind": "common_room"
+        }
+      ],
+      "origins": [
+        {
+          "origin": "authored",
+          "path": [],
+          "target": "transcript/KEY/start"
+        },
+        {
+          "origin": "observe",
+          "path": [],
+          "target": "OBSERVATION"
+        },
+        {
+          "anchor": null,
+          "origin": "cited",
+          "path": [],
+          "pin": null,
+          "target": "SLUG:OBSERVATION"
+        }
+      ],
+      "pairs": [],
+      "paragraph": 2,
+      "projection": "common-2",
+      "score": 1.3,
+      "target": "OBSERVATION"
+    },
+    {
+      "budget": {
+        "lines": 8,
+        "outcome": "returned",
+        "spent": 160,
+        "tokens": 1500
+      },
+      "deduplicated": false,
+      "labels": [
+        {
+          "kind": "common_room"
+        }
+      ],
+      "origins": [
+        {
+          "anchor": null,
+          "origin": "cited",
+          "path": [],
+          "pin": null,
+          "target": "SLUG:bookmark/1"
+        }
+      ],
+      "pairs": [],
+      "paragraph": 4,
+      "projection": "common-2",
+      "score": 1.0,
+      "target": "bookmark/1"
+    },
+    {
+      "budget": {
+        "lines": 8,
+        "outcome": "returned",
+        "spent": 160,
+        "tokens": 1500
+      },
+      "deduplicated": true,
+      "labels": [
+        {
+          "kind": "common_room"
+        }
+      ],
+      "origins": [
+        {
+          "origin": "similarity",
+          "path": []
+        },
+        {
+          "anchor": null,
+          "origin": "cited",
+          "path": [],
+          "pin": null,
+          "target": "SLUG:position/1"
+        }
+      ],
+      "pairs": [
+        {
+          "chunk": 0,
+          "paragraph": 1,
+          "similarity": 0.0,
+          "version": {
+            "record": "position/1"
+          }
+        },
+        {
+          "chunk": 0,
+          "paragraph": 2,
+          "similarity": 0.0,
+          "version": {
+            "record": "position/1"
+          }
+        },
+        {
+          "chunk": 0,
+          "paragraph": 3,
+          "similarity": 0.0,
+          "version": {
+            "record": "position/1"
+          }
+        },
+        {
+          "chunk": 0,
+          "paragraph": 4,
+          "similarity": 0.0,
+          "version": {
+            "record": "position/1"
+          }
+        }
+      ],
+      "paragraph": 2,
+      "projection": "common-2",
+      "score": 1.0,
+      "target": "position/1"
+    }
+  ],
+  "considered": 13,
+  "drawn": [
+    "bookmark/2"
+  ],
+  "near_misses": [
+    {
+      "budget": {
+        "lines": 8,
+        "outcome": "budget",
+        "spent": 160,
+        "tokens": 1500
+      },
+      "deduplicated": false,
+      "labels": [
+        {
+          "kind": "common_room"
+        }
+      ],
+      "origins": [
+        {
+          "origin": "similarity",
+          "path": []
+        }
+      ],
+      "pairs": [
+        {
+          "chunk": 1,
+          "paragraph": 1,
+          "similarity": 0.25,
+          "version": {
+            "turn": "transcript/KEY/garden"
+          }
+        },
+        {
+          "chunk": 1,
+          "paragraph": 2,
+          "similarity": 0.0,
+          "version": {
+            "turn": "transcript/KEY/garden"
+          }
+        },
+        {
+          "chunk": 1,
+          "paragraph": 3,
+          "similarity": 0.28867513801679445,
+          "version": {
+            "turn": "transcript/KEY/garden"
+          }
+        },
+        {
+          "chunk": 1,
+          "paragraph": 4,
+          "similarity": 0.44721360347311534,
+          "version": {
+            "turn": "transcript/KEY/garden"
+          }
+        }
+      ],
+      "paragraph": 4,
+      "projection": "common-2",
+      "reason": "budget",
+      "score": 0.44721360347311534,
+      "target": "transcript/KEY/garden"
+    },
+    {
+      "budget": {
+        "lines": 8,
+        "outcome": "budget",
+        "spent": 160,
+        "tokens": 1500
+      },
+      "deduplicated": true,
+      "labels": [
+        {
+          "kind": "common_room"
+        }
+      ],
+      "origins": [
+        {
+          "origin": "similarity",
+          "path": []
+        },
+        {
+          "origin": "learned",
+          "path": [
+            {
+              "from": "bookmark/1",
+              "label": "learned",
+              "to": "letter/3",
+              "type": "memory"
+            }
+          ],
+          "weight": 0.4
+        }
+      ],
+      "pairs": [
+        {
+          "chunk": 0,
+          "paragraph": 1,
+          "similarity": 0.0,
+          "version": {
+            "record": "letter/3"
+          }
+        },
+        {
+          "chunk": 0,
+          "paragraph": 2,
+          "similarity": 0.0,
+          "version": {
+            "record": "letter/3"
+          }
+        },
+        {
+          "chunk": 0,
+          "paragraph": 3,
+          "similarity": 0.0,
+          "version": {
+            "record": "letter/3"
+          }
+        },
+        {
+          "chunk": 0,
+          "paragraph": 4,
+          "similarity": 0.2581989024996103,
+          "version": {
+            "record": "letter/3"
+          }
+        }
+      ],
+      "paragraph": 4,
+      "projection": "common-2",
+      "reason": "budget",
+      "score": 0.3781989024996103,
+      "target": "letter/3"
+    },
+    {
+      "budget": {
+        "lines": 8,
+        "outcome": "below_threshold",
+        "spent": 160,
+        "tokens": 1500
+      },
+      "deduplicated": false,
+      "labels": [
+        {
+          "kind": "common_room"
+        }
+      ],
+      "origins": [
+        {
+          "origin": "similarity",
+          "path": []
+        }
+      ],
+      "pairs": [
+        {
+          "chunk": 0,
+          "paragraph": 1,
+          "similarity": 0.0,
+          "version": {
+            "record": "journal/2020-02-01/4"
+          }
+        },
+        {
+          "chunk": 0,
+          "paragraph": 2,
+          "similarity": 0.0,
+          "version": {
+            "record": "journal/2020-02-01/4"
+          }
+        },
+        {
+          "chunk": 0,
+          "paragraph": 3,
+          "similarity": 0.0,
+          "version": {
+            "record": "journal/2020-02-01/4"
+          }
+        },
+        {
+          "chunk": 0,
+          "paragraph": 4,
+          "similarity": 0.19999999999999996,
+          "version": {
+            "record": "journal/2020-02-01/4"
+          }
+        }
+      ],
+      "paragraph": 4,
+      "projection": "common-2",
+      "reason": "below_threshold",
+      "score": 0.19999999999999996,
+      "target": "journal/2020-02-01/4"
+    },
+    {
+      "budget": {
+        "lines": 8,
+        "outcome": "below_threshold",
+        "spent": 160,
+        "tokens": 1500
+      },
+      "deduplicated": false,
+      "labels": [
+        {
+          "kind": "common_room"
+        }
+      ],
+      "origins": [
+        {
+          "origin": "learned",
+          "path": [
+            {
+              "from": "bookmark/1",
+              "label": "learned",
+              "to": "lineage:LINEAGE",
+              "type": "memory"
+            }
+          ],
+          "weight": 0.6
+        }
+      ],
+      "pairs": [],
+      "paragraph": 4,
+      "projection": "common-2",
+      "reason": "below_threshold",
+      "score": 0.18,
+      "target": "wiki/unreached-1"
+    },
+    {
+      "budget": {
+        "lines": 8,
+        "outcome": "below_threshold",
+        "spent": 160,
+        "tokens": 1500
+      },
+      "deduplicated": false,
+      "labels": [
+        {
+          "kind": "common_room"
+        }
+      ],
+      "origins": [
+        {
+          "origin": "learned",
+          "path": [
+            {
+              "from": "bookmark/1",
+              "label": "learned",
+              "to": "journal/2019-01-01/1",
+              "type": "memory"
+            }
+          ],
+          "weight": 0.5
+        }
+      ],
+      "pairs": [],
+      "paragraph": 4,
+      "projection": "common-2",
+      "reason": "below_threshold",
+      "score": 0.15,
+      "target": "journal/2019-01-01/1"
+    }
+  ],
+  "ranked": [
+    "scenes/2020-02-01/1",
+    "wiki/cites",
+    "transcript/KEY/start",
+    "wiki/garden",
+    "journal/2020-02-01/1",
+    "OBSERVATION",
+    "bookmark/1",
+    "position/1"
+  ],
+  "run": {
+    "candidates": [
+      {
+        "pairs": [
+          {
+            "chunk": 1,
+            "paragraph": 1,
+            "similarity": 0.12126781407796794,
+            "version": {
+              "path": "wiki/cites.md"
+            }
+          },
+          {
+            "chunk": 1,
+            "paragraph": 2,
+            "similarity": 0.0,
+            "version": {
+              "path": "wiki/cites.md"
+            }
+          },
+          {
+            "chunk": 1,
+            "paragraph": 3,
+            "similarity": 0.14002800822424932,
+            "version": {
+              "path": "wiki/cites.md"
+            }
+          },
+          {
+            "chunk": 1,
+            "paragraph": 4,
+            "similarity": 0.0,
+            "version": {
+              "path": "wiki/cites.md"
+            }
+          }
+        ],
+        "scores": [
+          {
+            "paragraph": 1,
+            "score": 0.1576481583013583
+          },
+          {
+            "paragraph": 2,
+            "score": 1.3
+          },
+          {
+            "paragraph": 3,
+            "score": 0.18203641069152413
+          },
+          {
+            "paragraph": 4,
+            "score": 0.0
+          }
+        ],
+        "target": "wiki/cites"
+      },
+      {
+        "pairs": [],
+        "scores": [
+          {
+            "paragraph": 1,
+            "score": 0.0
+          },
+          {
+            "paragraph": 2,
+            "score": 1.3
+          },
+          {
+            "paragraph": 3,
+            "score": 0.0
+          },
+          {
+            "paragraph": 4,
+            "score": 0.0
+          }
+        ],
+        "target": "OBSERVATION"
+      },
+      {
+        "pairs": [
+          {
+            "chunk": 0,
+            "paragraph": 1,
+            "similarity": 0.0,
+            "version": {
+              "record": "position/1"
+            }
+          },
+          {
+            "chunk": 0,
+            "paragraph": 2,
+            "similarity": 0.0,
+            "version": {
+              "record": "position/1"
+            }
+          },
+          {
+            "chunk": 0,
+            "paragraph": 3,
+            "similarity": 0.0,
+            "version": {
+              "record": "position/1"
+            }
+          },
+          {
+            "chunk": 0,
+            "paragraph": 4,
+            "similarity": 0.0,
+            "version": {
+              "record": "position/1"
+            }
+          }
+        ],
+        "scores": [
+          {
+            "paragraph": 1,
+            "score": 0.0
+          },
+          {
+            "paragraph": 2,
+            "score": 1.0
+          },
+          {
+            "paragraph": 3,
+            "score": 0.0
+          },
+          {
+            "paragraph": 4,
+            "score": 0.0
+          }
+        ],
+        "target": "position/1"
+      },
+      {
+        "pairs": [
+          {
+            "chunk": 1,
+            "paragraph": 1,
+            "similarity": 0.28867513801679445,
+            "version": {
+              "turn": "transcript/KEY/start"
+            }
+          },
+          {
+            "chunk": 1,
+            "paragraph": 2,
+            "similarity": 0.0,
+            "version": {
+              "turn": "transcript/KEY/start"
+            }
+          },
+          {
+            "chunk": 1,
+            "paragraph": 3,
+            "similarity": 1.0,
+            "version": {
+              "turn": "transcript/KEY/start"
+            }
+          },
+          {
+            "chunk": 1,
+            "paragraph": 4,
+            "similarity": 0.0,
+            "version": {
+              "turn": "transcript/KEY/start"
+            }
+          }
+        ],
+        "scores": [
+          {
+            "paragraph": 1,
+            "score": 0.28867513801679445
+          },
+          {
+            "paragraph": 2,
+            "score": 0.0
+          },
+          {
+            "paragraph": 3,
+            "score": 1.0
+          },
+          {
+            "paragraph": 4,
+            "score": 0.0
+          }
+        ],
+        "target": "transcript/KEY/start"
+      },
+      {
+        "pairs": [
+          {
+            "chunk": 1,
+            "paragraph": 1,
+            "similarity": 0.22360680173655767,
+            "version": {
+              "path": "wiki/garden.md"
+            }
+          },
+          {
+            "chunk": 1,
+            "paragraph": 2,
+            "similarity": 0.0,
+            "version": {
+              "path": "wiki/garden.md"
+            }
+          },
+          {
+            "chunk": 1,
+            "paragraph": 3,
+            "similarity": 0.0,
+            "version": {
+              "path": "wiki/garden.md"
+            }
+          },
+          {
+            "chunk": 1,
+            "paragraph": 4,
+            "similarity": 1.0,
+            "version": {
+              "path": "wiki/garden.md"
+            }
+          }
+        ],
+        "scores": [
+          {
+            "paragraph": 1,
+            "score": 0.22360680173655767
+          },
+          {
+            "paragraph": 2,
+            "score": 0.0
+          },
+          {
+            "paragraph": 3,
+            "score": 0.0
+          },
+          {
+            "paragraph": 4,
+            "score": 1.0
+          }
+        ],
+        "target": "wiki/garden"
+      },
+      {
+        "pairs": [],
+        "scores": [
+          {
+            "paragraph": 1,
+            "score": 0.0
+          },
+          {
+            "paragraph": 2,
+            "score": 0.0
+          },
+          {
+            "paragraph": 3,
+            "score": 0.0
+          },
+          {
+            "paragraph": 4,
+            "score": 1.0
+          }
+        ],
+        "target": "bookmark/1"
+      },
+      {
+        "pairs": [
+          {
+            "chunk": 0,
+            "paragraph": 1,
+            "similarity": 0.0,
+            "version": {
+              "record": "scenes/2020-02-01/1"
+            }
+          },
+          {
+            "chunk": 0,
+            "paragraph": 2,
+            "similarity": 0.0,
+            "version": {
+              "record": "scenes/2020-02-01/1"
+            }
+          },
+          {
+            "chunk": 0,
+            "paragraph": 3,
+            "similarity": 0.0,
+            "version": {
+              "record": "scenes/2020-02-01/1"
+            }
+          },
+          {
+            "chunk": 0,
+            "paragraph": 4,
+            "similarity": 0.0,
+            "version": {
+              "record": "scenes/2020-02-01/1"
+            }
+          }
+        ],
+        "scores": [
+          {
+            "paragraph": 1,
+            "score": 0.9
+          },
+          {
+            "paragraph": 2,
+            "score": 0.9
+          },
+          {
+            "paragraph": 3,
+            "score": 0.9
+          },
+          {
+            "paragraph": 4,
+            "score": 0.9
+          }
+        ],
+        "target": "scenes/2020-02-01/1"
+      },
+      {
+        "pairs": [
+          {
+            "chunk": 0,
+            "paragraph": 1,
+            "similarity": 0.8944272069462306,
+            "version": {
+              "record": "journal/2020-02-01/1"
+            }
+          },
+          {
+            "chunk": 0,
+            "paragraph": 2,
+            "similarity": 0.0,
+            "version": {
+              "record": "journal/2020-02-01/1"
+            }
+          },
+          {
+            "chunk": 0,
+            "paragraph": 3,
+            "similarity": 0.2581989024996103,
+            "version": {
+              "record": "journal/2020-02-01/1"
+            }
+          },
+          {
+            "chunk": 0,
+            "paragraph": 4,
+            "similarity": 0.19999999999999996,
+            "version": {
+              "record": "journal/2020-02-01/1"
+            }
+          }
+        ],
+        "scores": [
+          {
+            "paragraph": 1,
+            "score": 0.8944272069462306
+          },
+          {
+            "paragraph": 2,
+            "score": 0.0
+          },
+          {
+            "paragraph": 3,
+            "score": 0.2581989024996103
+          },
+          {
+            "paragraph": 4,
+            "score": 0.19999999999999996
+          }
+        ],
+        "target": "journal/2020-02-01/1"
+      },
+      {
+        "pairs": [
+          {
+            "chunk": 1,
+            "paragraph": 1,
+            "similarity": 0.25,
+            "version": {
+              "turn": "transcript/KEY/garden"
+            }
+          },
+          {
+            "chunk": 1,
+            "paragraph": 2,
+            "similarity": 0.0,
+            "version": {
+              "turn": "transcript/KEY/garden"
+            }
+          },
+          {
+            "chunk": 1,
+            "paragraph": 3,
+            "similarity": 0.28867513801679445,
+            "version": {
+              "turn": "transcript/KEY/garden"
+            }
+          },
+          {
+            "chunk": 1,
+            "paragraph": 4,
+            "similarity": 0.44721360347311534,
+            "version": {
+              "turn": "transcript/KEY/garden"
+            }
+          }
+        ],
+        "scores": [
+          {
+            "paragraph": 1,
+            "score": 0.25
+          },
+          {
+            "paragraph": 2,
+            "score": 0.0
+          },
+          {
+            "paragraph": 3,
+            "score": 0.28867513801679445
+          },
+          {
+            "paragraph": 4,
+            "score": 0.44721360347311534
+          }
+        ],
+        "target": "transcript/KEY/garden"
+      },
+      {
+        "pairs": [
+          {
+            "chunk": 0,
+            "paragraph": 1,
+            "similarity": 0.0,
+            "version": {
+              "record": "letter/3"
+            }
+          },
+          {
+            "chunk": 0,
+            "paragraph": 2,
+            "similarity": 0.0,
+            "version": {
+              "record": "letter/3"
+            }
+          },
+          {
+            "chunk": 0,
+            "paragraph": 3,
+            "similarity": 0.0,
+            "version": {
+              "record": "letter/3"
+            }
+          },
+          {
+            "chunk": 0,
+            "paragraph": 4,
+            "similarity": 0.2581989024996103,
+            "version": {
+              "record": "letter/3"
+            }
+          }
+        ],
+        "scores": [
+          {
+            "paragraph": 1,
+            "score": 0.0
+          },
+          {
+            "paragraph": 2,
+            "score": 0.0
+          },
+          {
+            "paragraph": 3,
+            "score": 0.0
+          },
+          {
+            "paragraph": 4,
+            "score": 0.3781989024996103
+          }
+        ],
+        "target": "letter/3"
+      },
+      {
+        "pairs": [
+          {
+            "chunk": 0,
+            "paragraph": 1,
+            "similarity": 0.0,
+            "version": {
+              "record": "journal/2020-02-01/4"
+            }
+          },
+          {
+            "chunk": 0,
+            "paragraph": 2,
+            "similarity": 0.0,
+            "version": {
+              "record": "journal/2020-02-01/4"
+            }
+          },
+          {
+            "chunk": 0,
+            "paragraph": 3,
+            "similarity": 0.0,
+            "version": {
+              "record": "journal/2020-02-01/4"
+            }
+          },
+          {
+            "chunk": 0,
+            "paragraph": 4,
+            "similarity": 0.19999999999999996,
+            "version": {
+              "record": "journal/2020-02-01/4"
+            }
+          }
+        ],
+        "scores": [
+          {
+            "paragraph": 1,
+            "score": 0.0
+          },
+          {
+            "paragraph": 2,
+            "score": 0.0
+          },
+          {
+            "paragraph": 3,
+            "score": 0.0
+          },
+          {
+            "paragraph": 4,
+            "score": 0.19999999999999996
+          }
+        ],
+        "target": "journal/2020-02-01/4"
+      },
+      {
+        "pairs": [],
+        "scores": [
+          {
+            "paragraph": 1,
+            "score": 0.0
+          },
+          {
+            "paragraph": 2,
+            "score": 0.0
+          },
+          {
+            "paragraph": 3,
+            "score": 0.0
+          },
+          {
+            "paragraph": 4,
+            "score": 0.18
+          }
+        ],
+        "target": "wiki/unreached-1"
+      },
+      {
+        "pairs": [],
+        "scores": [
+          {
+            "paragraph": 1,
+            "score": 0.0
+          },
+          {
+            "paragraph": 2,
+            "score": 0.0
+          },
+          {
+            "paragraph": 3,
+            "score": 0.0
+          },
+          {
+            "paragraph": 4,
+            "score": 0.15
+          }
+        ],
+        "target": "journal/2019-01-01/1"
+      }
+    ],
+    "fallback": false,
+    "paragraphs": [
+      {
+        "paragraph": 1,
+        "placed": 2,
+        "text": "lanterns"
+      },
+      {
+        "paragraph": 2,
+        "placed": 3,
+        "text": "SLUG:position/1 SLUG:wiki/cites SLUG:letter/2 SLUG:OBSERVATION"
+      },
+      {
+        "paragraph": 3,
+        "placed": 1,
+        "text": "hello"
+      },
+      {
+        "paragraph": 4,
+        "placed": 2,
+        "text": "SLUG:bookmark/1 SLUG:bookmark/4"
+      }
+    ],
+    "placed": [
+      {
+        "pairs": [
+          {
+            "chunk": 0,
+            "paragraph": 1,
+            "similarity": 0.0,
+            "version": {
+              "record": "scenes/2020-02-01/1"
+            }
+          },
+          {
+            "chunk": 0,
+            "paragraph": 2,
+            "similarity": 0.0,
+            "version": {
+              "record": "scenes/2020-02-01/1"
+            }
+          },
+          {
+            "chunk": 0,
+            "paragraph": 3,
+            "similarity": 0.0,
+            "version": {
+              "record": "scenes/2020-02-01/1"
+            }
+          },
+          {
+            "chunk": 0,
+            "paragraph": 4,
+            "similarity": 0.0,
+            "version": {
+              "record": "scenes/2020-02-01/1"
+            }
+          }
+        ],
+        "paragraph": 1,
+        "target": "scenes/2020-02-01/1"
+      },
+      {
+        "pairs": [
+          {
+            "chunk": 1,
+            "paragraph": 1,
+            "similarity": 0.12126781407796794,
+            "version": {
+              "path": "wiki/cites.md"
+            }
+          },
+          {
+            "chunk": 1,
+            "paragraph": 2,
+            "similarity": 0.0,
+            "version": {
+              "path": "wiki/cites.md"
+            }
+          },
+          {
+            "chunk": 1,
+            "paragraph": 3,
+            "similarity": 0.14002800822424932,
+            "version": {
+              "path": "wiki/cites.md"
+            }
+          },
+          {
+            "chunk": 1,
+            "paragraph": 4,
+            "similarity": 0.0,
+            "version": {
+              "path": "wiki/cites.md"
+            }
+          }
+        ],
+        "paragraph": 2,
+        "target": "wiki/cites"
+      },
+      {
+        "pairs": [
+          {
+            "chunk": 1,
+            "paragraph": 1,
+            "similarity": 0.28867513801679445,
+            "version": {
+              "turn": "transcript/KEY/start"
+            }
+          },
+          {
+            "chunk": 1,
+            "paragraph": 2,
+            "similarity": 0.0,
+            "version": {
+              "turn": "transcript/KEY/start"
+            }
+          },
+          {
+            "chunk": 1,
+            "paragraph": 3,
+            "similarity": 1.0,
+            "version": {
+              "turn": "transcript/KEY/start"
+            }
+          },
+          {
+            "chunk": 1,
+            "paragraph": 4,
+            "similarity": 0.0,
+            "version": {
+              "turn": "transcript/KEY/start"
+            }
+          }
+        ],
+        "paragraph": 3,
+        "target": "transcript/KEY/start"
+      },
+      {
+        "pairs": [
+          {
+            "chunk": 1,
+            "paragraph": 1,
+            "similarity": 0.22360680173655767,
+            "version": {
+              "path": "wiki/garden.md"
+            }
+          },
+          {
+            "chunk": 1,
+            "paragraph": 2,
+            "similarity": 0.0,
+            "version": {
+              "path": "wiki/garden.md"
+            }
+          },
+          {
+            "chunk": 1,
+            "paragraph": 3,
+            "similarity": 0.0,
+            "version": {
+              "path": "wiki/garden.md"
+            }
+          },
+          {
+            "chunk": 1,
+            "paragraph": 4,
+            "similarity": 1.0,
+            "version": {
+              "path": "wiki/garden.md"
+            }
+          }
+        ],
+        "paragraph": 4,
+        "target": "wiki/garden"
+      },
+      {
+        "pairs": [
+          {
+            "chunk": 0,
+            "paragraph": 1,
+            "similarity": 0.8944272069462306,
+            "version": {
+              "record": "journal/2020-02-01/1"
+            }
+          },
+          {
+            "chunk": 0,
+            "paragraph": 2,
+            "similarity": 0.0,
+            "version": {
+              "record": "journal/2020-02-01/1"
+            }
+          },
+          {
+            "chunk": 0,
+            "paragraph": 3,
+            "similarity": 0.2581989024996103,
+            "version": {
+              "record": "journal/2020-02-01/1"
+            }
+          },
+          {
+            "chunk": 0,
+            "paragraph": 4,
+            "similarity": 0.19999999999999996,
+            "version": {
+              "record": "journal/2020-02-01/1"
+            }
+          }
+        ],
+        "paragraph": 1,
+        "target": "journal/2020-02-01/1"
+      },
+      {
+        "pairs": [],
+        "paragraph": 2,
+        "target": "OBSERVATION"
+      },
+      {
+        "pairs": [],
+        "paragraph": 4,
+        "target": "bookmark/1"
+      },
+      {
+        "pairs": [
+          {
+            "chunk": 0,
+            "paragraph": 1,
+            "similarity": 0.0,
+            "version": {
+              "record": "position/1"
+            }
+          },
+          {
+            "chunk": 0,
+            "paragraph": 2,
+            "similarity": 0.0,
+            "version": {
+              "record": "position/1"
+            }
+          },
+          {
+            "chunk": 0,
+            "paragraph": 3,
+            "similarity": 0.0,
+            "version": {
+              "record": "position/1"
+            }
+          },
+          {
+            "chunk": 0,
+            "paragraph": 4,
+            "similarity": 0.0,
+            "version": {
+              "record": "position/1"
+            }
+          }
+        ],
+        "paragraph": 2,
+        "target": "position/1"
+      }
+    ],
+    "query_count": 4,
+    "unplaced": []
+  },
+  "scored": [
+    {
+      "budget": {
+        "lines": 8,
+        "outcome": "budget",
+        "spent": 160,
+        "tokens": 1500
+      },
+      "deduplicated": false,
+      "labels": [
+        {
+          "kind": "common_room"
+        }
+      ],
+      "origins": [
+        {
+          "origin": "similarity",
+          "path": []
+        }
+      ],
+      "pairs": [
+        {
+          "chunk": 1,
+          "paragraph": 1,
+          "similarity": 0.25,
+          "version": {
+            "turn": "transcript/KEY/garden"
+          }
+        },
+        {
+          "chunk": 1,
+          "paragraph": 2,
+          "similarity": 0.0,
+          "version": {
+            "turn": "transcript/KEY/garden"
+          }
+        },
+        {
+          "chunk": 1,
+          "paragraph": 3,
+          "similarity": 0.28867513801679445,
+          "version": {
+            "turn": "transcript/KEY/garden"
+          }
+        },
+        {
+          "chunk": 1,
+          "paragraph": 4,
+          "similarity": 0.44721360347311534,
+          "version": {
+            "turn": "transcript/KEY/garden"
+          }
+        }
+      ],
+      "paragraph": 4,
+      "projection": "common-2",
+      "score": 0.44721360347311534,
+      "target": "transcript/KEY/garden"
+    },
+    {
+      "budget": {
+        "lines": 8,
+        "outcome": "budget",
+        "spent": 160,
+        "tokens": 1500
+      },
+      "deduplicated": true,
+      "labels": [
+        {
+          "kind": "common_room"
+        }
+      ],
+      "origins": [
+        {
+          "origin": "similarity",
+          "path": []
+        },
+        {
+          "origin": "learned",
+          "path": [
+            {
+              "from": "bookmark/1",
+              "label": "learned",
+              "to": "letter/3",
+              "type": "memory"
+            }
+          ],
+          "weight": 0.4
+        }
+      ],
+      "pairs": [
+        {
+          "chunk": 0,
+          "paragraph": 1,
+          "similarity": 0.0,
+          "version": {
+            "record": "letter/3"
+          }
+        },
+        {
+          "chunk": 0,
+          "paragraph": 2,
+          "similarity": 0.0,
+          "version": {
+            "record": "letter/3"
+          }
+        },
+        {
+          "chunk": 0,
+          "paragraph": 3,
+          "similarity": 0.0,
+          "version": {
+            "record": "letter/3"
+          }
+        },
+        {
+          "chunk": 0,
+          "paragraph": 4,
+          "similarity": 0.2581989024996103,
+          "version": {
+            "record": "letter/3"
+          }
+        }
+      ],
+      "paragraph": 4,
+      "projection": "common-2",
+      "score": 0.3781989024996103,
+      "target": "letter/3"
+    },
+    {
+      "budget": {
+        "lines": 8,
+        "outcome": "below_threshold",
+        "spent": 160,
+        "tokens": 1500
+      },
+      "deduplicated": false,
+      "labels": [
+        {
+          "kind": "common_room"
+        }
+      ],
+      "origins": [
+        {
+          "origin": "similarity",
+          "path": []
+        }
+      ],
+      "pairs": [
+        {
+          "chunk": 0,
+          "paragraph": 1,
+          "similarity": 0.0,
+          "version": {
+            "record": "journal/2020-02-01/4"
+          }
+        },
+        {
+          "chunk": 0,
+          "paragraph": 2,
+          "similarity": 0.0,
+          "version": {
+            "record": "journal/2020-02-01/4"
+          }
+        },
+        {
+          "chunk": 0,
+          "paragraph": 3,
+          "similarity": 0.0,
+          "version": {
+            "record": "journal/2020-02-01/4"
+          }
+        },
+        {
+          "chunk": 0,
+          "paragraph": 4,
+          "similarity": 0.19999999999999996,
+          "version": {
+            "record": "journal/2020-02-01/4"
+          }
+        }
+      ],
+      "paragraph": 4,
+      "projection": "common-2",
+      "score": 0.19999999999999996,
+      "target": "journal/2020-02-01/4"
+    },
+    {
+      "budget": {
+        "lines": 8,
+        "outcome": "below_threshold",
+        "spent": 160,
+        "tokens": 1500
+      },
+      "deduplicated": false,
+      "labels": [
+        {
+          "kind": "common_room"
+        }
+      ],
+      "origins": [
+        {
+          "origin": "learned",
+          "path": [
+            {
+              "from": "bookmark/1",
+              "label": "learned",
+              "to": "lineage:LINEAGE",
+              "type": "memory"
+            }
+          ],
+          "weight": 0.6
+        }
+      ],
+      "pairs": [],
+      "paragraph": 4,
+      "projection": "common-2",
+      "score": 0.18,
+      "target": "wiki/unreached-1"
+    },
+    {
+      "budget": {
+        "lines": 8,
+        "outcome": "below_threshold",
+        "spent": 160,
+        "tokens": 1500
+      },
+      "deduplicated": false,
+      "labels": [
+        {
+          "kind": "common_room"
+        }
+      ],
+      "origins": [
+        {
+          "origin": "learned",
+          "path": [
+            {
+              "from": "bookmark/1",
+              "label": "learned",
+              "to": "journal/2019-01-01/1",
+              "type": "memory"
+            }
+          ],
+          "weight": 0.5
+        }
+      ],
+      "pairs": [],
+      "paragraph": 4,
+      "projection": "common-2",
+      "score": 0.15,
+      "target": "journal/2019-01-01/1"
+    }
+  ],
+  "semantic": true
+}
