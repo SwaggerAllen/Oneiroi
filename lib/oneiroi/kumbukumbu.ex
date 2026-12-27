@@ -1651,7 +1651,7 @@ defmodule Oneiroi.Kumbukumbu do
   @spec letters(String.t()) :: [Oneiroi.Kumbukumbu.MemoryStore.HouseLetter.t()]
   defexport(letters(resident_id), do: Memory.letters(resident_id))
 
-  @doc "Every house letter's envelope, oldest first (kumbukumbu#241): all of it but its words, labels and keepsake, with its notice; what every read that shows no words takes."
+  @doc "Every house letter's envelope, oldest first (kumbukumbu/letters#2): all of it but its words, labels and keepsake, with its notice; what the reads that show no words take, the turn's own reads apart."
   @spec envelopes(String.t()) :: [Oneiroi.Kumbukumbu.Letters.LetterEnvelopes.t()]
   defexport(envelopes(resident_id), do: Memory.envelopes(resident_id))
 
