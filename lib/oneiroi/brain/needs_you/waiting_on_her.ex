@@ -65,7 +65,7 @@ defmodule Oneiroi.Brain.NeedsYou.WaitingOnHer do
   @spec untold(String.t(), DateTime.t() | nil) :: {String.t(), DateTime.t()} | nil
   def untold(resident_id, told_through) do
     case for(
-           e <- list(resident_id),
+           e <- entries(resident_id, proposals()),
            Map.has_key?(@answers, e.kind),
            after?(e.since, told_through),
            do: e
@@ -75,8 +75,8 @@ defmodule Oneiroi.Brain.NeedsYou.WaitingOnHer do
 
       fresh ->
         {"Your witness proposed, since you were last told (nothing here is answered for you; each waits until you answer it): " <>
-           Enum.map_join(fresh, "; ", &"#{&1.title} (#{@answers[&1.kind]})") <> ".",
-         fresh |> Enum.map(& &1.since) |> Enum.max(DateTime)}
+           Enum.map_join(fresh, "; ", &"#{&1.title} (#{@answers[&1.kind]})") <>
+           ".", fresh |> Enum.map(& &1.since) |> Enum.max(DateTime)}
     end
   end
 
@@ -85,21 +85,41 @@ defmodule Oneiroi.Brain.NeedsYou.WaitingOnHer do
 
   @doc "Everything waiting on the resident, oldest first."
   @spec list(String.t()) :: [map()]
-  def list(resident_id) do
-    now = Clock.now()
+  def list(resident_id),
+    do:
+      entries(resident_id, [
+        &contracts/1,
+        &soul_edits/1,
+        &bookmarks/1,
+        &revisions/1,
+        &plugins/1,
+        &classifications/1,
+        &letters/1,
+        &leases/1,
+        &memory_proposals/1,
+        &memory_notices/1
+      ])
 
-    [
+  # The witness's proposals' sources, each a kind @answers answers, in
+  # the list's order.
+  defp proposals,
+    do: [
       &contracts/1,
       &soul_edits/1,
       &bookmarks/1,
       &revisions/1,
       &plugins/1,
       &classifications/1,
-      &letters/1,
-      &leases/1,
-      &memory_proposals/1,
-      &memory_notices/1
+      &memory_proposals/1
     ]
+
+  # The sources of what waits, oldest first. The once-told line reads the
+  # proposals' sources alone (kumbukumbu/letters#2): his letters, the
+  # leases and the notices are never told there, so it reads none of them.
+  defp entries(resident_id, sources) do
+    now = Clock.now()
+
+    sources
     |> Enum.flat_map(& &1.(resident_id))
     |> Enum.sort_by(& &1.since, DateTime)
     |> Enum.map(

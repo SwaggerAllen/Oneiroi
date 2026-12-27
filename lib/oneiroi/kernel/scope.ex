@@ -28,6 +28,10 @@ defmodule Oneiroi.Scope do
   # before its first scope, moved by every `set_on_connection/2` on the
   # Repo, and gone when that transaction ends (apsu#69).
   @held :oneiroi_scope_held
+  # When the transaction this module opened in this process began, in
+  # monotonic milliseconds, kept while it is open: a bounded read counts
+  # its checkout's time from it (apsu#97).
+  @since :oneiroi_scope_since
 
   @type t :: {:resident, String.t()} | {:account, String.t()} | :platform
 
@@ -101,11 +105,16 @@ defmodule Oneiroi.Scope do
     repo = Oneiroi.Repo.get_dynamic_repo()
     outer = Process.get(@held)
     joined = match?({^repo, _}, outer)
+    began = Process.get(@since)
 
     try do
       Oneiroi.Repo.transaction(
         fn ->
-          unless joined, do: Process.put(@held, {repo, :unset})
+          unless joined do
+            Process.put(@held, {repo, :unset})
+            Process.put(@since, System.monotonic_time(:millisecond))
+          end
+
           fun.()
         end,
         opts
@@ -115,12 +124,23 @@ defmodule Oneiroi.Scope do
         {:error, reason} -> raise "scoped transaction failed: #{inspect(reason)}"
       end
     after
-      unless joined, do: put_back(outer)
+      unless joined do
+        put_back(@held, outer)
+        put_back(@since, began)
+      end
     end
   end
 
-  defp put_back(nil), do: Process.delete(@held)
-  defp put_back(outer), do: Process.put(@held, outer)
+  @doc """
+  When the transaction this module opened in this process began, in
+  `System.monotonic_time(:millisecond)`, or nil outside one: its
+  checkout's start, from which a bounded read counts (apsu#97).
+  """
+  @spec since() :: integer() | nil
+  def since, do: Process.get(@since)
+
+  defp put_back(key, nil), do: Process.delete(key)
+  defp put_back(key, outer), do: Process.put(key, outer)
 
   # The scope set on the connection unless the transaction this module
   # opened already holds it there.

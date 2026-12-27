@@ -1,10 +1,12 @@
 defmodule Oneiroi.Kumbukumbu.Letters.LetterEnvelopes do
   @moduledoc """
-  Every house letter of a resident without its words (kumbukumbu#241),
+  Every house letter of a resident without its words (kumbukumbu/letters#2),
   a derived model (apsu#79) on the memory projection: a letter's
-  envelope is what the inbox, the waiting and late answers, the tick's
-  wake checks and every thread or existence lookup read, and nothing
-  of its text, labels or keepsake.
+  envelope is what the late answers, the tick's wake checks and every
+  thread or existence lookup read, and nothing of its text, labels or
+  keepsake. A turn's reads (the inbox, a work run's waiting answers, a
+  letter by number) are predicates of their own statements instead
+  (`waiting/4` here, the memory store's unread read).
 
   Its durable values are the projection's own `kumbukumbu_house_letter`
   rows, read without text, so the model has no table of its own: a fold
@@ -21,9 +23,10 @@ defmodule Oneiroi.Kumbukumbu.Letters.LetterEnvelopes do
 
   @behaviour Oneiroi.Derived
 
-  import Ecto.Query, only: [from: 2]
+  import Ecto.Query, only: [from: 2, select_merge: 3]
 
   alias Oneiroi.Kumbukumbu.Events.Memory, as: Events
+  alias Oneiroi.Kumbukumbu.MemoryStore
   alias Oneiroi.Kumbukumbu.MemoryStore.HouseLetter
 
   @key :letters
@@ -116,6 +119,28 @@ defmodule Oneiroi.Kumbukumbu.Letters.LetterEnvelopes do
   def load(resident, repo) do
     [{@key, envelopes}] = compute(resident, [@key], repo)
     envelopes
+  end
+
+  @doc """
+  The envelopes of the answers waiting at the work run key `key`
+  (kumbukumbu#143, kumbukumbu/letters#2), oldest first, each with the
+  notice that reported it: letters to exactly that key, from no
+  conversation, recording one of `kinds`, unread for that key; the
+  membership a predicate of the one statement, never a filter over her
+  envelopes. Runs under the caller's scope.
+  """
+  @spec waiting(String.t(), String.t(), [String.t()], module()) :: [t()]
+  def waiting(resident, key, kinds, repo) do
+    from(l in HouseLetter,
+      where: l.resident_id == ^resident and l.to_session == ^key and is_nil(l.from_session),
+      where: fragment("?->>'kind'", l.answer) in ^kinds,
+      where: not fragment("? = ANY(coalesce(?, '{}'))", ^key, l.read_sessions),
+      order_by: l.number,
+      select: map(l, ^@columns)
+    )
+    |> select_merge([l], ^%{noticed_as: MemoryStore.letter_noticed()})
+    |> repo.all()
+    |> Enum.map(&slim/1)
   end
 
   @doc "Envelopes by number as a list, oldest first, each late answer with its notice."

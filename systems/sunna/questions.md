@@ -6,6 +6,7 @@ paths:
   - test/oneiroi/sunna/listening_test.exs
   - test/oneiroi/sunna/question_rest_test.exs
   - test/oneiroi/sunna/question_route_test.exs
+  - test/oneiroi/sunna/question_wake_retry_test.exs
   - test/oneiroi/sunna/questions_migration_test.exs
   - test/oneiroi/sunna/questions_object_test.exs
   - test/oneiroi/sunna/waiting_answers_test.exs
@@ -14,7 +15,7 @@ scope: Questions on a step, their routing, answers and rests, listens, late and 
 
 # sunna/questions
 
-Questions on a step and what answers them: a question as its own object attached to one step, routed to a resident first and to a witness when it is his, waking its answerer and carrying the answer back to the step's holder; a step resting on its own open questions; a step listening for named arrivals, and the answers nobody listens for; a work run's late answers and the answers waiting at its key; and the questionable mark a member puts on a task by asking about it. Its prompts are `queue_asking`, `queue_question`, `queue_answer` and `queue_withdrawn`.
+Questions on a step and what answers them: a question as its own object attached to one step, routed to a resident first and to a witness when it is his, waking its answerer and carrying the answer back to the step's holder; a step resting on its own open questions; a step listening for named arrivals, and the answers nobody listens for; a work run's late answers and the answers waiting at its key; and the questionable mark a member puts on a task by asking about it. Its prompts are `queue_asking`, `queue_question`, `queue_answer`, `queue_withdrawn` and `queue_question_undelivered`.
 
 ## #1 Owns
 
@@ -117,6 +118,7 @@ Every question on its asking step, cited `<step>/q<n>`, its answer and withdrawa
   - *A contested class.* A reviewer who finds that a clarification changed the behaviour sends the work back as any review does, citing the answer.
   - *After.* Proceed, a clarification or a withdrawal releases the hold where it stood: the work line fires the held steps again and their closes are allowed. A merge or a release recorded while the mark stood (sunna#230) settles at once on what was recorded, as the merge watch would have settled it then (done at the approved head, blocked otherwise, sunna#118); a task dropped instead keeps the recorded merge on its history and settles nothing.
   - *What it changes.* sunna#85 and sunna#206 state its effect on each. sunna#120 states its effect.
+- **#3 A question's wake, or its answer's delivery, whose turn crashed or never ran is tried again; after the last try the asking step's holder is told.** (Adds to sunna#197.) When a question's wake to its answerer (asked of her, or passed to her, sunna#178), or the delivery of its answer, its withdrawal or a reset's notice (sunna#206, sunna#225), fails because the turn crashed or never ran (sunna/wake#3), it is tried again `SUNNA_QUESTION_WAKE_RETRIES` (3) times, one, two and four minutes after each failure, as a work run gets three retries (sunna#172). Each try is a wake of its own on the log, the failed ones recorded failed, and finds the question as it stands: one answered, withdrawn or closed meanwhile wakes nobody. When the try after the last retry fails too, nothing more is tried, and a question's wake tells the asking step's holder, by the channel an answer takes (her Claude Code's letter, her chat's wake, a witness's bell), that the question never reached its answerer: the question, its answerer, how many tries, the last failure, its decision and lean, and that it is still open with its step's close waiting on it. A delivery of an answer, a withdrawal or a notice that fails its last try tells nobody more: the answer is on the asking step's record already. A decline (not active, not open to the house), a wait outlasted and a spent budget are not tried again, as before.
 
 ## #2 Depends on
 

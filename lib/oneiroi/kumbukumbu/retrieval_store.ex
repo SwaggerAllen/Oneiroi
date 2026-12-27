@@ -30,8 +30,14 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore do
   alias Oneiroi.Kumbukumbu.RetrievalStore.EdgeTables
   alias Oneiroi.Kumbukumbu.RetrievalStore.Queries
 
-  @doc "The rows of an owner's query recall admits in the query (kumbukumbu/retrieval#5): `Admission.all/3`."
-  defexport(recall_admitted(base, rule, admission), do: Admission.all(base, rule, admission))
+  @doc """
+  The rows of an owner's query recall admits in the query
+  (kumbukumbu/retrieval#5): `Admission.all/3`, bounded, none past its
+  timeout (kumbukumbu/retrieval#10).
+  """
+  defexport(recall_admitted(base, rule, admission),
+    do: Queries.admitted_bounded(fn -> Admission.all(base, rule, admission) end, rule)
+  )
 
   defexport(recall_bookmarks_in_room(base, admission, room),
     do: Admission.bookmarks_in_room(base, admission, room)
@@ -51,6 +57,8 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore do
 
   defexport(recall_count(query), do: Queries.count(query))
   defexport(recall_top(set, n), do: Queries.top(set, n))
+
+  defexport(recall_bounded(fun, empty, what), do: Queries.bounded(fun, empty, what))
   defexport(bookmarks_of_room(base, room), do: Admission.bookmarks_of_room(base, room))
   defexport(bookmarks_beside_room(base, room), do: Admission.bookmarks_beside_room(base, room))
   defexport(bookmark_vectors_stale(model), do: Queries.bookmark_vectors_stale(model))
@@ -225,6 +233,14 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore do
   @doc false
   def errors do
     [
+      {:kumbukumbu_bookmarks_timed_out,
+       "a turn's read of her bookmarks (the room's count, the index by recency, the draw, the named or the neighbours) ran past its statement timeout, so that part answered without it; the turn went on (kumbukumbu/retrieval#9)",
+       remedy:
+         "the platform's; read the statement's plan at her bookmarks' count, or raise APSU_NEAREST_TIMEOUT_MS if the read is slow for want of an index"},
+      {:kumbukumbu_recall_admission_timed_out,
+       "recall's admitted read of one kind of her records (journal rows, scenes, positions, letters, transcript turns or documents) ran past its statement timeout, so the turn recalled none of that kind; the turn went on (kumbukumbu/retrieval#10)",
+       remedy:
+         "the platform's; read the statement's plan for that kind at her records' count, or raise APSU_NEAREST_TIMEOUT_MS"},
       {:kumbukumbu_passages_timed_out,
        "recall's transcript read ran past its statement timeout, so the paragraph recalled without transcript passages; the turn went on (kumbukumbu#247)",
        remedy:

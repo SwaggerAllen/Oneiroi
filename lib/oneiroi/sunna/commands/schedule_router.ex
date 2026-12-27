@@ -5,7 +5,7 @@ defmodule Oneiroi.Sunna.Commands.ScheduleRouter do
     prefix: "schedule-",
     commands: "Oneiroi.Sunna.Commands",
     dispatching:
-      ~w(CutOverCheckins SetCheckin DeleteCheckin FireCheckin MissCheckin DeferWake OpenDay SetFreeTime AddFreeTimeOnce RecordFreeTime RestFreeTime StartRound RecordRound SetRounds PlanFreeTime RecordPlanningTurn SetQuietHours SetWorkInQuietHours SetDate RemoveDate MarkHour WakeForLetters SetHousePrompt ManifestWake ReadWake)
+      ~w(CutOverCheckins SetCheckin DeleteCheckin FireCheckin MissCheckin DeferWake OpenDay SetFreeTime AddFreeTimeOnce RecordFreeTime RestFreeTime StartRound RecordRound SetRounds PlanFreeTime RecordPlanningTurn SetQuietHours SetWorkInQuietHours SetDate RemoveDate MarkHour WakeForLetters SetHousePrompt ManifestWake ReadWake FailWake FailLettersWake)
 
   alias Oneiroi.Sunna.Error
 

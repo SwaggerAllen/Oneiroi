@@ -243,3 +243,7 @@ The aggregate's state after a restart is rebuilt from the log, whose decoder han
 ## #32
 
 The command middleware checks the bound before the aggregate's own clearer refusal can run, and the edge wrapped its answer as a store fault telling her to retry, so a name that could never pass lost her calls to it. Naming the length and the limit says what to change. Keeping the dispatch failure when another fault is present keeps a platform fault from being read as a fault in her name.
+
+## #33
+
+The refresh read every lane row's key and every habit and seed whole on each turn to find what had changed, which was usually nothing, and the section read every seed to count the open ones and every affirmation, habit citation and intention to show a few: reads that grow with her history on every turn, the shape PR #470 removed from recall after the 12-24 and 12-25 turn heaps. The comparison is the same hash of the same text, so it can be made where the rows are; a test holds the statements' text and hash to #16's over the inputs where text conversion could differ. The trigger match stays in memory over every trigger: it folds case by the language's Unicode rules, the database's lowercasing depends on its collation, and moving it would change which triggers match. Her habits are her own definitions, grown by her acts rather than by her history, while their citations, affirmations and intentions are what grows.

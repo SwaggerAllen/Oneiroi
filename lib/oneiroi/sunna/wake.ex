@@ -280,6 +280,15 @@ defmodule Oneiroi.Sunna.Wake do
   @doc "See `Log.read/2`."
   defexport(log_read(resident_id, wake_id), do: Log.read(resident_id, wake_id))
 
+  @doc "See `Log.fail/3`."
+  defexport(log_fail(resident_id, wake_id, result), do: Log.fail(resident_id, wake_id, result))
+
+  @doc "See `Log.retry?/1`."
+  defexport(retry?(reason), span: false, do: Log.retry?(reason))
+
+  @doc "See `Log.retry_seconds/1`."
+  defexport(retry_seconds(failures), span: false, do: Log.retry_seconds(failures))
+
   @doc "See `Log.read?/2`."
   defexport(log_read?(resident_id, wake_id), do: Log.read?(resident_id, wake_id))
 

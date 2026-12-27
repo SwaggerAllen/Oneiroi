@@ -162,33 +162,52 @@ defmodule Oneiroi.Ethos.Habits do
   @doc "The habits with their scores, ranked by the product of the two, then habit, then number."
   @spec habits(String.t()) :: [Store.Habit.t()]
   def habits(resident_id) do
-    pinned =
-      resident_id
-      |> Kumbukumbu.pinned_numbers()
-      |> MapSet.new(&Integer.to_string/1)
+    pinned = pinned(resident_id)
 
     Scope.resident(resident_id, fn ->
-      now = Clock.now()
-      half_life = Config.fetch!(:ethos, :half_life_days)
-      citations = Enum.group_by(Store.citations("habit"), & &1.number)
-      affirmations = Enum.group_by(Store.affirmations(), & &1.number)
-
-      Store.habits()
-      |> Enum.map(fn h ->
-        mine = Map.get(citations, h.number, [])
-        affirmed = Map.get(affirmations, h.number, [])
-
-        %{
-          h
-          | habit: habit(mine, now, half_life),
-            connection: connection(mine, affirmed, pinned, now, half_life),
-            citations: length(mine),
-            days: mine |> Enum.map(&DateTime.to_date(&1.at)) |> Enum.uniq() |> length(),
-            affirmations: length(affirmed)
-        }
-      end)
-      |> Enum.sort_by(&{-&1.habit * &1.connection, -&1.habit, &1.number})
+      scored(Store.habits(), Store.citations("habit"), Store.affirmations(), pinned)
     end)
+  end
+
+  # Only `rows`, each scored from its own citations and affirmations
+  # (ethos#33): the habits a turn's section shows, ranked as `habits/1`
+  # ranks them.
+  defp habits(_resident_id, []), do: []
+
+  defp habits(resident_id, rows) do
+    pinned = pinned(resident_id)
+    numbers = Enum.map(rows, & &1.number)
+
+    Scope.resident(resident_id, fn ->
+      scored(rows, Store.habit_citations(numbers), Store.affirmations_of(numbers), pinned)
+    end)
+  end
+
+  defp pinned(resident_id),
+    do: resident_id |> Kumbukumbu.pinned_numbers() |> MapSet.new(&Integer.to_string/1)
+
+  # Under the caller's scope.
+  defp scored(rows, citations, affirmations, pinned) do
+    now = Clock.now()
+    half_life = Config.fetch!(:ethos, :half_life_days)
+    citations = Enum.group_by(citations, & &1.number)
+    affirmations = Enum.group_by(affirmations, & &1.number)
+
+    rows
+    |> Enum.map(fn h ->
+      mine = Map.get(citations, h.number, [])
+      affirmed = Map.get(affirmations, h.number, [])
+
+      %{
+        h
+        | habit: habit(mine, now, half_life),
+          connection: connection(mine, affirmed, pinned, now, half_life),
+          citations: length(mine),
+          days: mine |> Enum.map(&DateTime.to_date(&1.at)) |> Enum.uniq() |> length(),
+          affirmations: length(affirmed)
+      }
+    end)
+    |> Enum.sort_by(&{-&1.habit * &1.connection, -&1.habit, &1.number})
   end
 
   @doc "The citations of one habit, newest first."
@@ -222,18 +241,27 @@ defmodule Oneiroi.Ethos.Habits do
           near_seeds: [pos_integer()]
         }
   def how_i_act(resident_id, situation) do
-    all = habits(resident_id)
-    matched = Enum.filter(all, &matches?(&1.trigger, situation))
+    # Every trigger is matched (ethos#9); only the habits the section
+    # shows are scored, and only what it names is read beside them (ethos#33).
+    rows = Scope.resident(resident_id, fn -> Store.habits() end)
+    matching = for h <- rows, matches?(h.trigger, situation), do: h.number
     lane = lane(resident_id, situation)
-    near = Enum.reject(lane.habits, fn n -> Enum.any?(matched, &(&1.number == n)) end)
-    matches = matched ++ Enum.filter(all, &(&1.number in near))
+    near = Enum.reject(lane.habits, &(&1 in matching))
+    shown = habits(resident_id, Enum.filter(rows, &(&1.number in matching or &1.number in near)))
+    matched = Enum.filter(shown, &(&1.number in matching))
+    matches = matched ++ Enum.filter(shown, &(&1.number in near))
     limit = Config.fetch!(:ethos, :exemplars)
+    numbers = Enum.map(matches, & &1.number)
+
+    targets =
+      Enum.map(numbers, &{"habit", to_string(&1)}) ++
+        Enum.map(lane.seeds, &{"seed", to_string(elem(&1, 0))})
 
     {sections, open, intentions} =
       Scope.resident(resident_id, fn ->
-        affirmations = Enum.group_by(Store.affirmations(), & &1.number)
-        citations = Enum.group_by(Store.citations("habit"), & &1.number)
-        intentions = Store.intentions()
+        affirmations = Enum.group_by(Store.affirmations_of(numbers), & &1.number)
+        citations = Enum.group_by(Store.habit_citations(numbers), & &1.number)
+        intentions = Store.open_intentions_on(targets)
 
         {Enum.map(
            matches,
@@ -244,7 +272,7 @@ defmodule Oneiroi.Ethos.Habits do
              limit,
              Intentions.open_on(intentions, "habit", &1.number)
            )
-         ), Enum.count(Store.seeds(), &(&1.state == "open")), intentions}
+         ), Store.open_seeds(), intentions}
       end)
 
     room = room_keys(resident_id, situation)
