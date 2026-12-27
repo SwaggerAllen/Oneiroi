@@ -1907,8 +1907,7 @@ defmodule Oneiroi.Brain.Library.Household do
         [turn_ref: Map.get(turn, :turn_ref)] ++
         if(Map.get(turn, :coder) == true, do: [coder: true], else: [])
 
-  # A mention in a task's thread wakes nobody (seshat#133): the answer says
-  # how to ask.
+  # What a mention in a post could not reach, and why (seshat/turns#3).
   defp note(%{note: note}) when is_binary(note), do: " " <> note
   defp note(_posted), do: ""
 

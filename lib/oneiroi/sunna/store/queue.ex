@@ -274,6 +274,42 @@ defmodule Oneiroi.Sunna.Store.Queue do
     @type t :: %__MODULE__{}
   end
 
+  defmodule TaskRound do
+    @moduledoc """
+    A thread's round in a task's threads and its mention chain
+    (seshat/turns#2, seshat/turns#3), one row a thread: the round running
+    there, or the last one, ended; its pass, its order and the turns still
+    to come in the pass, the turn out now, whether anyone posted in the
+    pass; and `chain`, the turns sessions have traded there by mentions
+    since a person last posted.
+    """
+    use Ecto.Schema
+    @primary_key false
+    schema "sunna_task_round" do
+      field(:household_id, :binary_id, primary_key: true)
+      field(:thread, :string, primary_key: true)
+      field(:task, :integer)
+      field(:round_id, :string)
+      field(:pass, :integer, default: 0)
+      field(:order, {:array, :string}, default: [])
+      field(:queue, {:array, :string}, default: [])
+      field(:current, :string)
+      field(:posted, :boolean, default: false)
+      field(:by, :string)
+      field(:reply, :integer)
+      field(:replies, {:array, :integer}, default: [])
+      field(:doc, :string)
+      field(:written_against, :string)
+      field(:started_at, :utc_datetime_usec)
+      field(:ended_at, :utc_datetime_usec)
+      field(:ended_reason, :string)
+      field(:chain, :integer, default: 0)
+      field(:updated_at, :utc_datetime_usec)
+    end
+
+    @type t :: %__MODULE__{}
+  end
+
   defmodule Notice do
     @moduledoc "A wake for a witness on a task (sunna#189, #190; brain#174): a pushed notice on his bell, never counted, naming the post or platform line."
     use Ecto.Schema

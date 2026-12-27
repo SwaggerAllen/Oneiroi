@@ -17,6 +17,7 @@ defmodule Oneiroi.Sunna.Wakes do
       Oneiroi.Sunna.Wake,
       Oneiroi.Sunna.Queue,
       Oneiroi.Sunna.FreeTime,
+      Oneiroi.Sunna.Coder,
       Oneiroi.Sunna.Work
     ],
     exports: []
@@ -26,6 +27,7 @@ defmodule Oneiroi.Sunna.Wakes do
   alias Oneiroi.Sunna.Wakes.Errors
   alias Oneiroi.Sunna.Wakes.Routes
   alias Oneiroi.Sunna.Wakes.TaskPostWorker
+  alias Oneiroi.Sunna.Wakes.TaskRounds
   alias Oneiroi.Sunna.Wakes.TaskSessionWorker
   alias Oneiroi.Sunna.Wakes.TaskWakes
 
@@ -60,7 +62,13 @@ defmodule Oneiroi.Sunna.Wakes do
        default: "600",
        tag: :bound,
        usage:
-         "how long a work run's held letter to her Oneiroi chat waits, at most, before its batch is due while her runs still have turns running (sunna#168): twice the brain's five-minute turn timeout, so the bound outlasts one turn; a chain of turns longer than it is flushed mid-burst by design"}
+         "how long a work run's held letter to her Oneiroi chat waits, at most, before its batch is due while her runs still have turns running (sunna#168): twice the brain's five-minute turn timeout, so the bound outlasts one turn; a chain of turns longer than it is flushed mid-burst by design"},
+      {:task_mention_chain, "SUNNA_TASK_MENTION_CHAIN",
+       cast: :integer,
+       default: "4",
+       tag: :bound,
+       usage:
+         "how many turns task sessions may trade by mentions in one thread before the chain stops (seshat/turns#3): each @T<n>-<resident> or -coder a session writes gives one turn and counts one; at the limit a session's mention wakes nobody and its writer is told so, until a person posts in that thread. Between 2 and 6 by the decision"}
     ]
   end
 
@@ -157,6 +165,17 @@ defmodule Oneiroi.Sunna.Wakes do
 
   @doc "See `TaskWakes.post/3`."
   defexport(task_post(household_id, task, post), do: TaskWakes.post(household_id, task, post))
+
+  @doc "See `TaskWakes.mentions/2`."
+  defexport(task_mentions(household_id, post), do: TaskWakes.mentions(household_id, post))
+
+  @doc "See `TaskRounds.stop/3`."
+  defexport(task_round_stop(household_id, task, thread),
+    do: TaskRounds.stop(household_id, task, thread)
+  )
+
+  @doc "See `TaskRounds.rounds/2`."
+  defexport(task_rounds(household_id, task), do: TaskRounds.rounds(household_id, task))
 
   @doc "See `TaskWakes.witness_notices/2`."
   defexport(task_witness_notices(household_id, account_id),

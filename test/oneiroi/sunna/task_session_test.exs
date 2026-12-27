@@ -264,8 +264,14 @@ defmodule Oneiroi.Sunna.TaskSessionTest do
     rows = Sunna.queue_task(ctx.h, n).history
     letters = chat_letters(ctx)
 
-    {:ok, [_]} =
-      TaskWakes.post(ctx.h, n, %{poster: ctx.andrew, thread: "threads/work-task-#{n}", reply: 3})
+    # Another session's post outside a round wakes her (sunna/wakes#5).
+    {:ok, %{woken: [_]}} =
+      TaskWakes.post(ctx.h, n, %{
+        poster: "resident:#{Ecto.UUID.generate()}",
+        thread: "threads/work-task-#{n}",
+        reply: 3,
+        origin: "session"
+      })
 
     args = %{"recipient" => "resident:#{ctx.id}", "kind" => "post"}
     assert_enqueued([worker: TaskPostWorker, args: args], 1_000)

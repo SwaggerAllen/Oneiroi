@@ -475,6 +475,10 @@ defmodule Oneiroi.Seshat do
     do: Workspace.task_posted_since?(household_id, thread, member, since)
   )
 
+  @doc "A house document's draft now, its pin (seshat/turns#2), or nil: a round's turn in its work document thread names it."
+  @spec household_doc_pin(String.t(), String.t()) :: String.t() | nil
+  defexport(household_doc_pin(household_id, path), do: Workspace.doc_pin(household_id, path))
+
   @doc "A house queue task's one thread's path (seshat#128)."
   @spec task_thread_path(pos_integer()) :: String.t()
   defexport(task_thread_path(n), do: Household.task_threads_path(n))
