@@ -18,7 +18,7 @@ export type WorkRoute =
   | { page: 'template-activity'; name: string; at: string }
   | { page: 'doc'; citation: string }
   // Work's tabs (client#33): Chat (a thread open in it, or none), Questions and Records; their filters are the query's.
-  | { page: 'chat'; thread: string | null }
+  | { page: 'chat'; thread: string | null; session?: { task: number; who: string } | null }
   | { page: 'questions' }
   | { page: 'records' };
 
@@ -58,6 +58,8 @@ export const workPath = {
   doc: (citation: string) => `doc/${citation}`,
   /** Work's Chat, a thread open in it, filtered (client#34). */
   chat: (thread?: string | null, filters: { task?: number | null } = {}) => withQuery(thread ? `chat/${thread}` : 'chat', filters),
+  /** A task's session in Work's Chat (client#43): a resident's by her id, or `worker`. */
+  session: (task: number, who: string) => `chat/session/${task}/${who}`,
   /** Work's Questions, filtered to a task and a status (client#34, sunna#197): open, answered, withdrawn or superseded. */
   questions: (filters: { task?: number | null; who?: string | null; state?: 'open' | 'answered' | 'withdrawn' | 'superseded' | null } = {}) => withQuery('questions', filters),
   /** Work's Records, filtered to a task (client#35, #36). */
@@ -106,6 +108,7 @@ export function parseWorkPath(path: string): WorkRoute {
     return { page: 'template', name: parts[1] };
   }
   if (parts[0] === 'doc' && parts.length > 1) return { page: 'doc', citation: parts.slice(1).join('/') };
+  if (parts[0] === 'chat' && parts[1] === 'session' && Number(parts[2]) > 0 && parts[3]) return { page: 'chat', thread: null, session: { task: Number(parts[2]), who: parts.slice(3).join('/') } };
   if (parts[0] === 'chat') return { page: 'chat', thread: parts.length > 1 ? parts.slice(1).join('/') : null };
   if (parts[0] === 'questions') return { page: 'questions' };
   if (parts[0] === 'records') return { page: 'records' };

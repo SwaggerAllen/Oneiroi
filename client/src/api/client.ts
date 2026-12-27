@@ -842,6 +842,37 @@ export interface ThreadLink {
 /** Work's Chat and a document's threads (seshat#128, #129), as the server's schemas generate them. */
 export type { WorkThreads, WorkThreadSummary, WorkThreadTask, DocThreadKind } from './types';
 
+/**
+ * A task's sessions as the viewer may reach them (client#43, sunna/work#3,
+ * sunna/coder#3): `GET /v1/households/:household/tasks/:task/sessions`.
+ * Hand-written to task #257's plan (interface 5) until the server's schema
+ * is generated. Readable and writable are the server's; the screen's hiding
+ * is never the guard.
+ */
+export interface TaskSessionEntry {
+  resident_id: string;
+  name: string;
+  session_key: string | null;
+  state: 'open' | 'none' | 'closed';
+  readable: boolean;
+  writable: boolean;
+  locked_reason: null | 'not_agreed' | 'opened_before_consent' | 'other_witness';
+}
+
+/** The task's worker under her coder (sunna/coder#3): its state, never a box. */
+export interface TaskWorkerEntry {
+  resident_id: string;
+  /** `<resident>'s coder`, the name it posts under in the task's threads. */
+  name: string;
+  state: 'working' | 'released' | 'lost';
+  started_at: string | null;
+}
+
+export interface TaskSessions {
+  residents: TaskSessionEntry[];
+  worker: TaskWorkerEntry | null;
+}
+
 export interface WorkThreadsFilter {
   task?: number | null;
   project?: string | null;
@@ -1242,6 +1273,8 @@ export const api = {
   householdMute: (thread: string | null, muted: boolean) => call<HouseMentions>('PUT', '/v1/household/mentions', { thread, muted }),
   householdReply: (thread: string, content: string) => call<ReplyAnswer>('POST', '/v1/household/replies', { thread, content }),
   /** Work's Chat (client#34): each task's threads under it, narrowed by task, project, whose and unread only. */
+  // A task's sessions for the viewer (client#43): one entry per resident on the task, and its worker.
+  householdTaskSessions: (household: string, task: number) => call<TaskSessions>('GET', `/v1/households/${household}/tasks/${task}/sessions`),
   householdWorkThreads: (filter: WorkThreadsFilter = {}) => {
     const q = new URLSearchParams();
     if (filter.task) q.set('task', String(filter.task));
