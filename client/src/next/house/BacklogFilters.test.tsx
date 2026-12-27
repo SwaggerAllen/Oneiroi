@@ -446,7 +446,7 @@ describe("Work's address is the filter", () => {
   it('14. Both waiting groups are unmoved by Label and Status: the counted now group with its question and activity rows, and the later group', async () => {
     // His now: one open question and two activity rows; his later: two rows, each "after …".
     const [ready, waiting] = [storyCards[3], storyCards[1]];
-    const now = [ready, { ...ready, act: '1.1', task: 1, task_title: 'On rivers', view: 'active' }];
+    const now = [ready, { ...ready, act: '1.1', task: 1, task_title: 'On rivers', view: 'active' as const }];
     const later = [{ ...waiting, until: "task #1's layer 2 opens" }, { ...waiting, act: '2.2', task: 2, task_title: 'The herons', until: "task #2's layer 2 opens" }];
     const asked = question({ citation: '3.1/q1', task: 3, asks: '3.1', answerer: 'witness:a1', status: 'open', decision: 'One page or two?' });
     mount('#/work?who=witness%3Aa1', { queueWaiting: (who: string) => ({ who, now, later, questions: [asked], ready: [], not_scheduled: [], owned: [] }) });
