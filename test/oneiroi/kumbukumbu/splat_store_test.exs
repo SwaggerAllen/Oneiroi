@@ -229,7 +229,11 @@ defmodule Oneiroi.Kumbukumbu.SplatStoreTest do
     learned(ctx, anchor, reached, 0.7)
 
     {ref, sections} = turn!(ctx, "A black heron crossed the water.")
-    assert index(sections).text =~ "##{reached} "
+    # Reached, never an anchor: a learned connection scores no anchor
+    # (kumbukumbu/retrieval#12); the splat follows it out of one.
+    [anchors, reached_room] = String.split(index(sections).text, "Reached from them:")
+    refute anchors =~ "bookmark/#{reached} "
+    assert reached_room =~ "##{reached} "
     assert [%{paths: paths}] = recorded(ctx, ref)
     [[hop]] = paths["bookmark/#{reached}"] || paths[:"bookmark/#{reached}"]
     hop = Map.new(hop, fn {k, v} -> {to_string(k), v} end)
