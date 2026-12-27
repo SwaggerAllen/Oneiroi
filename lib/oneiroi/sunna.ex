@@ -464,6 +464,27 @@ defmodule Oneiroi.Sunna do
     do: Coder.attempt_id(household, act, since)
   )
 
+  @doc """
+  A task's worker under her coder (sunna/coder#3): `%{resident_id,
+  session_key, title, state: "working" | "lost" | "released", started_at,
+  act, replaced}`, or nil when the task never had one.
+  """
+  @spec task_worker(String.t(), pos_integer()) :: map() | nil
+  defexport(task_worker(household_id, task), do: Coder.task_worker(household_id, task))
+
+  @doc """
+  One mention's turn to a task's worker (sunna/coder#3, seshat/turns#3):
+  a letter to the conversation holding it, naming the thread and reply
+  (`attrs`: `thread`, `reply`, `by`, `note`) and asking it to answer
+  there; it moves no step. Refused, naming the check, with no worker,
+  another resident's, or one lost or released.
+  """
+  @spec worker_turn(String.t(), pos_integer(), String.t(), map()) ::
+          {:ok, :sent} | {:error, term()}
+  defexport(worker_turn(household_id, task, resident_id, attrs),
+    do: Coder.worker_turn(household_id, task, resident_id, attrs)
+  )
+
   @spec coder_pending_bindings(String.t()) :: [map()]
   defexport(coder_pending_bindings(resident_id), do: Coder.pending_for(resident_id))
 

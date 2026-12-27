@@ -25,6 +25,7 @@ defmodule Oneiroi.Sunna.Coder do
   alias Oneiroi.Sunna.Coder.Errors
   alias Oneiroi.Sunna.Coder.Sweeps
   alias Oneiroi.Sunna.Coder.Worker
+  alias Oneiroi.Sunna.Coder.Workers
 
   alias Oneiroi.Sunna.Coder.Bindings
 
@@ -93,6 +94,24 @@ defmodule Oneiroi.Sunna.Coder do
 
   @doc "See `Bindings.choices/1`."
   defexport(choices(resident_id), do: Bindings.choices(resident_id))
+
+  @doc "See `Bindings.choices/3`."
+  defexport(choices(resident_id, household_id, task),
+    do: Bindings.choices(resident_id, household_id, task)
+  )
+
+  @doc "See `Workers.task_worker/2`."
+  defexport(task_worker(household_id, task), do: Workers.task_worker(household_id, task))
+
+  @doc "See `Workers.worker_turn/4`."
+  defexport(worker_turn(household_id, task, resident_id, attrs),
+    do: Workers.worker_turn(household_id, task, resident_id, attrs)
+  )
+
+  @doc "See `Workers.brief/4`."
+  defexport(worker_brief(household_id, task, act, resident_id),
+    do: Workers.brief(household_id, task, act, resident_id)
+  )
 
   @doc "See `Bindings.coder_letter_route/2`."
   defexport(coder_letter_route(resident_id, step),

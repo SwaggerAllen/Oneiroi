@@ -2031,7 +2031,8 @@ defmodule Oneiroi.Sunna.Work.Loop do
       guidance: QueueGuidance.guidance(page, a),
       questions: QueueGuidance.questions(page, a),
       asking: QueueGuidance.asking(task, act),
-      conversations: conversations(prompt, resident_id),
+      conversations: conversations(prompt, resident_id, h, task),
+      brief: brief(prompt, resident_id, h, task, act),
       turns: Config.fetch!(:sunna, :work_turns),
       left: left
     })
@@ -2039,19 +2040,24 @@ defmodule Oneiroi.Sunna.Work.Loop do
 
   # Her primary's open conversations, for her handoff to name one when
   # several are open (sunna#219, task #181); a work run names none.
-  defp conversations("queue_handoff", resident_id) do
-    case Coder.choices(resident_id) do
-      "" ->
-        ""
-
-      listed ->
-        "\n\n" <>
-          listed <>
-          " Name the one you choose by its `session_key` in the handoff, and say in its note which you chose and why."
+  # With the task's worker in one of them, that one first and why: the
+  # handoff goes to it (sunna/coder#3).
+  defp conversations("queue_handoff", resident_id, h, task) do
+    case Coder.choices(resident_id, h, task) do
+      "" -> ""
+      listed -> "\n\n" <> listed
     end
   end
 
-  defp conversations(_prompt, _resident_id), do: ""
+  defp conversations(_prompt, _resident_id, _h, _task), do: ""
+
+  # The brief her letter writes the task's worker (sunna/coder#3): full
+  # for a new or replaced worker, short for the worker that did the
+  # task's earlier coding steps, the pin named either way.
+  defp brief("queue_handoff", resident_id, h, task, act),
+    do: Coder.worker_brief(h, task, act, resident_id)
+
+  defp brief(_prompt, _resident_id, _h, _task, _act), do: ""
 
   defp cut(%{cut_act: act, cut_key: key} = state) when is_binary(act),
     do: %{act: act, key: key, since: state.cut_since, at: state.cut_at}

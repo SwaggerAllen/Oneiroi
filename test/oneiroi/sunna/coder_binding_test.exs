@@ -664,6 +664,7 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
             questions: "",
             asking: "",
             conversations: "\n\n" <> listed,
+            brief: "",
             turns: 4,
             left: "4 left"
           }

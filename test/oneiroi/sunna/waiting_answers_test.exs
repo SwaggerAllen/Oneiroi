@@ -593,7 +593,13 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
       text = File.read!(Prompt.path(name))
       assert length(String.split(text, "{{waiting}}")) == 2, name
       # The wrap's `{{resting}}` slot is sunna#225's, taken out too.
-      stripped = text |> String.replace("{{waiting}}", "") |> String.replace("{{resting}}", "")
+      # The brief slot (sunna/coder#3) is filled only for a handoff.
+      stripped =
+        text
+        |> String.replace("{{waiting}}", "")
+        |> String.replace("{{resting}}", "")
+        |> String.replace("{{brief}}", "")
+
       assert Base.encode16(:crypto.hash(:sha256, stripped), case: :lower) == hash, name
     end
 
@@ -668,6 +674,9 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
     bare = told!(key)
     assert bare =~ "held by your coder"
     refute bare =~ @told
+    # The task's first coding step: its brief is full (sunna/coder#3).
+    assert bare =~ "**The brief: full**"
+    assert bare =~ "read the document at that pin before it changes anything"
 
     n = answer!(ctx, key, "oracle", 8)
     assert :ok = Loop.activity_turn(ctx.id, key, ctx.h, ctx.n, build, 1)
