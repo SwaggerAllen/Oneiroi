@@ -714,10 +714,18 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
     considered = Config.fetch!(:kumbukumbu, :recency_considered)
     zone = AgathosDaimon.local_zone(resident_id)
 
+    # Bounded (kumbukumbu/retrieval#9): past the timeout the index is
+    # built from nothing and the turn goes on.
     {count, top, around} =
       Scope.resident(resident_id, fn ->
-        {RetrievalStore.recall_count(ranked), RetrievalStore.recall_top(ranked, considered),
-         RetrievalStore.recall_top(beside, considered)}
+        RetrievalStore.recall_bounded(
+          fn ->
+            {RetrievalStore.recall_count(ranked), RetrievalStore.recall_top(ranked, considered),
+             RetrievalStore.recall_top(beside, considered)}
+          end,
+          {0, [], []},
+          "the index by recency's bookmark read"
+        )
       end)
 
     held = for %{number: n, held: true} <- around, do: n
@@ -846,7 +854,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
 
     {in_room, near, approached, admitted_faces, drawn} =
       Scope.resident(resident_id, fn ->
-        in_room = RetrievalStore.recall_count(ranked_set)
+        in_room = room_count(ranked_set)
 
         near =
           Nearest.bounded(
@@ -875,11 +883,9 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
         # The exploration's draw, sampled in the query by the turn's seed
         # (kumbukumbu/retrieval#7); what it returned is recorded on the
         # turn, so nothing replays it.
-        drawn =
-          for d <- RetrievalStore.recall_sample(ranked_set, seed, draws(lines, explore)),
-              do: d.number
+        drawn = drawn(ranked_set, seed, draws(lines, explore))
 
-        {in_room, near, approached, RetrievalStore.recall_numbers_in(ranked_set, named), drawn}
+        {in_room, near, approached, faces_in(ranked_set, named), drawn}
       end)
 
     # A face may rank a return, never choose either end of the traversal.
@@ -930,6 +936,48 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
     |> Map.put(:reports, reports)
   end
 
+  # The room's count and the faces among its set, each bounded
+  # (kumbukumbu/retrieval#9): past the timeout the index counts none and
+  # keeps no face, and the turn goes on.
+  defp room_count(set),
+    do:
+      RetrievalStore.recall_bounded(
+        fn -> RetrievalStore.recall_count(set) end,
+        0,
+        "the room's bookmark count"
+      )
+
+  defp drawn(set, seed, n) do
+    RetrievalStore.recall_bounded(
+      fn -> Enum.map(RetrievalStore.recall_sample(set, seed, n), & &1.number) end,
+      [],
+      "the ranked index's draw"
+    )
+  end
+
+  defp destinations(_resident_id, _set, []), do: []
+
+  defp destinations(resident_id, set, seeds) do
+    Scope.resident(resident_id, fn ->
+      RetrievalStore.recall_bounded(
+        fn -> RetrievalStore.recall_neighbours_in(set, seeds) end,
+        [],
+        "the seeds' neighbours read"
+      )
+    end)
+    |> then(&Enum.sort(Enum.uniq(seeds ++ &1)))
+  end
+
+  defp faces_in(_set, []), do: []
+
+  defp faces_in(set, named),
+    do:
+      RetrievalStore.recall_bounded(
+        fn -> RetrievalStore.recall_numbers_in(set, named) end,
+        [],
+        "the faces' bookmark read"
+      )
+
   # How many the draw samples: enough that the ranked lines it may hold
   # never leave the explored short.
   defp draws(lines, explore), do: explore * 3 + lines
@@ -958,7 +1006,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
 
     {in_room, near, approached, admitted_faces} =
       Scope.resident(resident_id, fn ->
-        in_room = RetrievalStore.recall_count(ranked_set)
+        in_room = room_count(ranked_set)
 
         near =
           Nearest.bounded(
@@ -983,7 +1031,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
           |> Enum.map(& &1.number)
 
         named = faces |> Enum.map(& &1.number) |> Enum.uniq()
-        {in_room, near, approached, RetrievalStore.recall_numbers_in(ranked_set, named)}
+        {in_room, near, approached, faces_in(ranked_set, named)}
       end)
 
     nearest_numbers = Enum.map(near, & &1.number)
@@ -992,13 +1040,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
     # The edge pull reaches only what is one hop from a seed, so the seeds
     # and the admitted bookmarks among their neighbours are every
     # destination it could gather (kumbukumbu#154).
-    destinations =
-      if seeds == [],
-        do: [],
-        else:
-          Scope.resident(resident_id, fn ->
-            Enum.sort(Enum.uniq(seeds ++ RetrievalStore.recall_neighbours_in(ranked_set, seeds)))
-          end)
+    destinations = destinations(resident_id, ranked_set, seeds)
 
     # The doors' rows with their domains, which name them; the rest for
     # their lines alone.

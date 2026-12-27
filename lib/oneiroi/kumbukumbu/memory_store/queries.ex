@@ -365,9 +365,12 @@ defmodule Oneiroi.Kumbukumbu.MemoryStore.Queries do
   ranked (kumbukumbu#45), and none made in a `locked` session
   (kumbukumbu#62), each with its citation, its anchor and session, the
   domain the index splits by (its anchor turn's, else its session's,
-  `Oneiroi.Kumbukumbu.Domains.Rooms.attach/2`'s rule), its line and its
-  instants, for recall's admission to label and check in the statement.
-  `numbers`, if given, keeps those alone. Not run here.
+  `Oneiroi.Kumbukumbu.Domains.Rooms.attach/2`'s rule), the labels
+  recall's admission checks (its anchor turn's, else its session's), its
+  line, weight and instants. The domain and the labels are one look at
+  the anchor turn a bookmark, a lateral join the planner inlines
+  (kumbukumbu/retrieval#9). `numbers`, if given, keeps those alone. Not
+  run here.
   """
   @spec bookmarks_recall(String.t(), [String.t()], [pos_integer()] | nil) :: Ecto.Query.t()
   def bookmarks_recall(resident_id, locked, numbers \\ nil)
@@ -375,6 +378,14 @@ defmodule Oneiroi.Kumbukumbu.MemoryStore.Queries do
   def bookmarks_recall(resident_id, locked, nil),
     do:
       from(b in Bookmark,
+        left_lateral_join:
+          r in fragment(
+            "SELECT domain_key, labels FROM kumbukumbu_bookmark_room(?, ?, ?)",
+            b.resident_id,
+            b.session_key,
+            b.anchor_ref
+          ),
+        on: true,
         where: b.resident_id == ^resident_id and is_nil(b.pinned_at),
         where: is_nil(b.session_key) or b.session_key not in ^locked,
         select: %{
@@ -383,14 +394,11 @@ defmodule Oneiroi.Kumbukumbu.MemoryStore.Queries do
           number: b.number,
           anchor_ref: b.anchor_ref,
           session_key: b.session_key,
-          domain_key:
-            fragment(
-              "kumbukumbu_bookmark_domain(?, ?, ?)",
-              b.resident_id,
-              b.session_key,
-              b.anchor_ref
-            ),
+          domain_key: r.domain_key,
+          labels: type(r.labels, {:array, :map}),
           line: b.line,
+          summary: b.summary,
+          weight: b.weight,
           weighed_at: b.weighed_at,
           created_at: b.created_at
         }

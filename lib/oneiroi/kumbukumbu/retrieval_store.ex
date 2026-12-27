@@ -51,6 +51,8 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore do
 
   defexport(recall_count(query), do: Queries.count(query))
   defexport(recall_top(set, n), do: Queries.top(set, n))
+
+  defexport(recall_bounded(fun, empty, what), do: Queries.bounded(fun, empty, what))
   defexport(bookmarks_of_room(base, room), do: Admission.bookmarks_of_room(base, room))
   defexport(bookmarks_beside_room(base, room), do: Admission.bookmarks_beside_room(base, room))
   defexport(bookmark_vectors_stale(model), do: Queries.bookmark_vectors_stale(model))
@@ -225,6 +227,10 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore do
   @doc false
   def errors do
     [
+      {:kumbukumbu_bookmarks_timed_out,
+       "a turn's read of her bookmarks (the room's count, the index by recency, the draw, the named or the neighbours) ran past its statement timeout, so that part answered without it; the turn went on (kumbukumbu/retrieval#9)",
+       remedy:
+         "the platform's; read the statement's plan at her bookmarks' count, or raise APSU_NEAREST_TIMEOUT_MS if the read is slow for want of an index"},
       {:kumbukumbu_passages_timed_out,
        "recall's transcript read ran past its statement timeout, so the paragraph recalled without transcript passages; the turn went on (kumbukumbu#247)",
        remedy:
