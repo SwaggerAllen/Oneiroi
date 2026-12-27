@@ -273,9 +273,9 @@ defmodule Oneiroi.Apsu.Nearest do
       end)
 
     %{rows: rows} =
-      Repo.query!(
+      settings!(
         "SELECT w.was, set_config(w.n, w.v, true) FROM (SELECT s.n, s.v, s.o, " <>
-          "coalesce(current_setting(s.n, true), s.d) AS was " <>
+          "coalesce(nullif(current_setting(s.n, true), ''), s.d) AS was " <>
           "FROM unnest($1::text[], $2::text[], $3::text[]) WITH ORDINALITY AS s(n, v, d, o) OFFSET 0) w " <>
           "ORDER BY w.o",
         [names, values, defaults]
@@ -286,11 +286,30 @@ defmodule Oneiroi.Apsu.Nearest do
     try do
       fun.()
     after
-      Repo.query!(
+      settings!(
         "SELECT set_config(s.n, s.v, true) FROM unnest($1::text[], $2::text[]) AS s(n, v)",
         [names, was]
       )
     end
+  end
+
+  # A settings statement runs under whatever statement timeout is in
+  # force, a bound's millisecond past its checkout included (apsu#97),
+  # and a busy machine can cancel even one that cheap. Each runs in a
+  # savepoint of its own, so a cancelled one leaves the transaction
+  # usable, and is run again until it lands: a settings statement given
+  # up on would leave the timeout set on everything after it. Each try
+  # is a millisecond's statement at most, so the tries cost what a
+  # single slow statement would.
+  @settings_tries 50
+
+  defp settings!(sql, params, tries \\ @settings_tries) do
+    Repo.query!(sql, params, savepoint())
+  rescue
+    e in Postgrex.Error ->
+      if tries > 1 and match?(%{postgres: %{code: :query_canceled}}, e),
+        do: settings!(sql, params, tries - 1),
+        else: reraise(e, __STACKTRACE__)
   end
 
   @doc """
