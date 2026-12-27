@@ -1771,7 +1771,15 @@ defmodule Oneiroi.Brain.Library.Household do
 
   defp activity_line(r),
     do:
-      "#{local_stamp(r.at)} wake (#{r.channel}) for #{r.name}: #{causes_text(r.causes)}; #{if r.read_at, do: "read #{local_stamp(r.read_at)}", else: "not read"}"
+      "#{local_stamp(r.at)} wake (#{r.channel}) for #{r.name}: #{causes_text(r.causes)}; #{if r.read_at, do: "read #{local_stamp(r.read_at)}", else: "not read"}#{failed_words(r)}"
+
+  # Its turn failed after it was read, or never ran (sunna/wake#3): never
+  # delivered, whatever its read mark says.
+  defp failed_words(%{failed_at: %DateTime{} = at} = r),
+    do:
+      ", failed #{local_stamp(at)}, not delivered (#{get_in(r, [:failure, "kind"]) || "unknown"})"
+
+  defp failed_words(_r), do: ""
 
   defp causes_text(causes), do: Enum.map_join(causes, ", ", &cause_text/1)
 

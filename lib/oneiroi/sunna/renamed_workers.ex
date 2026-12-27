@@ -65,9 +65,9 @@ defmodule Oneiroi.Sunna.QuestionWorker do
 
   alias Oneiroi.Sunna.Questions
 
-  @doc "Runs the job as the renamed worker does."
-  @spec run(map()) :: term()
-  def run(args), do: Questions.run_question_worker(args)
+  @doc "Runs the job as the renamed worker does, its attempt read the same (sunna/questions#3)."
+  @spec run(map(), Oban.Job.t()) :: term()
+  def run(args, job), do: Questions.run_question_worker(args, job)
 end
 
 defmodule Oneiroi.Sunna.LateAnswerWorker do

@@ -91,6 +91,9 @@ defmodule Oneiroi.Sunna.Store do
       field(:delivered, :boolean)
       field(:manifested_at, :utc_datetime_usec)
       field(:read_at, :utc_datetime_usec)
+      # Its turn failed (sunna/wake#3): when, and the error's kind and meaning.
+      field(:failed_at, :utc_datetime_usec)
+      field(:failure, :map)
     end
 
     @type t :: %__MODULE__{}
