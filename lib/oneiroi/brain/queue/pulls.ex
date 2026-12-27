@@ -131,7 +131,8 @@ defmodule Oneiroi.Brain.Queue.Pulls do
         call: [{"number", n}]
       }
 
-      Toolkit.page_header(paged) <> "\n" <> page <> Toolkit.page_cut(paged)
+      Toolkit.page_header(paged) <>
+        "\n" <> Toolkit.delivery_stored(page) <> Toolkit.page_cut(paged)
     end
   end
 
@@ -669,7 +670,8 @@ defmodule Oneiroi.Brain.Queue.Pulls do
 
       "## #{name} (#{f["status"]}, +#{f["additions"]} −#{f["deletions"]})\n" <>
         said <>
-        Toolkit.page_header(paged) <> "\n\n```diff\n#{page}\n```" <> Toolkit.page_cut(paged)
+        Toolkit.page_header(paged) <>
+        "\n\n```diff\n#{Toolkit.delivery_stored(page)}\n```" <> Toolkit.page_cut(paged)
     end
   end
 

@@ -118,7 +118,9 @@ defmodule Oneiroi.Brain.Turn.Assembly do
     # witness's message is his, and goes as he wrote it.
     opening = %{
       role: role,
-      content: History.stamp(said, zone) <> if(role == :system, do: words(turn, text), else: text)
+      content:
+        History.stamp(said, zone) <>
+          if(role == :system, do: words(turn, text, recalled(turn)), else: text)
     }
 
     # The turn's notices (a lapse, a model change, the letters from the
@@ -127,7 +129,10 @@ defmodule Oneiroi.Brain.Turn.Assembly do
     # to the incoming instance read a turn late is read by the instance
     # after the one it was for.
     notices =
-      Enum.map(Map.get(turn, :notices, []), &%{role: :system, content: words(turn, &1.content)})
+      Enum.map(
+        Map.get(turn, :notices, []),
+        &%{role: :system, content: words(turn, &1.content, Map.get(&1, :stored, []))}
+      )
 
     notices =
       case surface_notice(turn) do
@@ -190,6 +195,10 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   # its verb call. Her identity files, past transcripts and every record
   # keep the words they were written in.
   @platform_words ["prompt", "AGENTS.md", "coder_identity", "runtime"]
+  # Sections whose head is the platform's and whose lines are hers (the
+  # pins, the index, the state store): the head respelled, each of her
+  # lines kept as written.
+  @platform_led ["pins", "index", "state"]
 
   defp in_grammar(sections, turn) do
     if Tools.grammar(turn) == :verbs do
@@ -197,6 +206,10 @@ defmodule Oneiroi.Brain.Turn.Assembly do
         %{label: label, message: %{content: c} = m} = s
         when label in @platform_words and is_binary(c) ->
           %{s | message: %{m | content: Tools.respell(c)}}
+
+        %{label: label, message: %{content: c} = m} = s
+        when label in @platform_led and is_binary(c) ->
+          %{s | message: %{m | content: Tools.respell(c, section_records(s))}}
 
         s ->
           s
@@ -206,10 +219,28 @@ defmodule Oneiroi.Brain.Turn.Assembly do
     end
   end
 
-  defp words(turn, text) when is_binary(text),
-    do: if(Tools.grammar(turn) == :verbs, do: Tools.respell(text), else: text)
+  defp section_records(s) do
+    pieces = for %{text: t} <- Map.get(s, :pieces) || [], is_binary(t), do: t
+    pieces ++ Map.get(s, :stored, [])
+  end
 
-  defp words(_turn, text), do: text
+  # A record the words carry (a letter, a question, a post the wake
+  # forwards, her letters to her next self) is left as it was written.
+  defp words(turn, text, kept \\ [])
+
+  defp words(turn, text, kept) when is_binary(text),
+    do: if(Tools.grammar(turn) == :verbs, do: Tools.respell(text, kept), else: text)
+
+  defp words(_turn, text, _kept), do: text
+
+  # The others' words a platform-written opening carries are its recall
+  # text (kumbukumbu#249), each line of them kept as written.
+  defp recalled(turn) do
+    case Map.get(turn, :recall) do
+      text when is_binary(text) -> String.split(text, "\n")
+      _none -> []
+    end
+  end
 
   @doc false
   def surface_notice(turn) do
@@ -570,6 +601,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
          do: us
 
     {sections, index} = recheck(turn, sections, index)
+    sections = in_grammar(sections, turn)
     index = Map.put(index, :common_us, timing)
     citation_sections(turn, sections, index)
   end

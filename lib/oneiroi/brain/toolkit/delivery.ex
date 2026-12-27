@@ -66,6 +66,50 @@ defmodule Oneiroi.Brain.Toolkit.Delivery do
     %__MODULE__{text: words, spans: spans}
   end
 
+  # The records an answer carries, written by someone other than the
+  # platform (brain/tools#10): while a call runs under the verb grammar
+  # its answer is respelled around them, never inside them. Nothing is
+  # kept under nouns, where no answer is respelled.
+  @kept :oneiroi_brain_kept_words
+
+  @doc "Starts keeping the records the call's answer carries; the value to restore after."
+  def keep_open, do: Process.put(@kept, [])
+
+  @doc "The records kept since `keep_open/0`, and the keeping stopped (or put back as it was)."
+  def keep_take(previous) do
+    kept = Process.get(@kept, [])
+    if previous, do: Process.put(@kept, previous), else: Process.delete(@kept)
+    kept
+  end
+
+  @doc "`text`, marked as a record the platform did not write while an answer is kept; the same text always."
+  def stored(text) when is_binary(text) do
+    case Process.get(@kept) do
+      nil ->
+        text
+
+      kept ->
+        Process.put(@kept, [text | kept])
+        text
+    end
+  end
+
+  def stored(text), do: text
+
+  @doc "An answer's evidence spans, each kept as a record (`stored/1`); the same answer always."
+  def keep_spans(%__MODULE__{text: text, spans: spans} = answer) do
+    if Process.get(@kept) do
+      for {a, b, _t, stage, _e} <- spans,
+          stage != :held,
+          b > a,
+          do: stored(binary_part(text, a, b - a))
+    end
+
+    answer
+  end
+
+  def keep_spans(answer), do: answer
+
   def held(answer, []), do: answer
   def held(answer, reports) when is_binary(answer), do: held(%__MODULE__{text: answer}, reports)
 

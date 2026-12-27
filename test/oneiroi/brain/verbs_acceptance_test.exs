@@ -496,4 +496,224 @@ defmodule Oneiroi.Brain.VerbsAcceptanceTest do
     assert key =~ "contract" or key =~ "agreement"
     assert 7 in Map.values(old)
   end
+
+  # ---- the as-built review's cases (brain/tools#4, #6, #8, #10) ----
+
+  @noun ~s{household (action: "read", path: "threads/x")}
+
+  test "a document, a transcript and a letter carrying a noun call come back byte for byte, and an edit copied from one applies",
+       ctx do
+    doc = "Notes.\n\nTo read it: #{@noun} opens the thread.\n"
+
+    assert exec(ctx, "write", %{"target" => "design/calls.md", "text" => doc}) =~
+             "design/calls.md"
+
+    read = exec(ctx, "read", %{"target" => "design/calls.md"})
+    assert read =~ doc
+
+    edited =
+      exec(ctx, "edit", %{
+        "target" => "design/calls.md",
+        "edits" => [%{"old" => "#{@noun} opens", "new" => "the thread opens"}]
+      })
+
+    refute edited =~ "Not done", edited
+    assert exec(ctx, "read", %{"target" => "design/calls.md"}) =~ "the thread opens"
+
+    said = "I wrote #{@noun} for you."
+    brain = Oneiroi.Actor.new(:resident, ctx.id, "fake/model")
+    message = %{role: :assistant, content: said, sent_at: Clock.now(), actor: brain}
+    :ok = Kumbukumbu.capture(ctx.id, ctx.key, "t-rec", message.sent_at, [message], brain)
+    assert exec(ctx, "read", %{"target" => "transcript/#{ctx.key}/t-rec"}) =~ said
+
+    letter = "Next time use #{@noun} first."
+    sent = exec(ctx, "send", %{"to" => "house", "text" => letter})
+    [_, n] = Regex.run(~r/letter #?(\d+)/i, sent)
+    assert exec(ctx, "read", %{"target" => "letter/#{n}"}) =~ letter
+
+    # The platform's own words around them are still respelled.
+    assert Verbs.respell("#{@noun} reads it.", [doc]) =~ ~s{read(target: "threads/x")}
+  end
+
+  test "her letters to her next self ride the swap notice as written, and a wake's forwarded words as they came",
+       ctx do
+    test = self()
+
+    Fake.script(
+      fn %{messages: messages} ->
+        send(test, {:request, messages})
+        {:ok, "Read."}
+      end,
+      for: ctx.id
+    )
+
+    assert {:ok, _} = Brain.turn(ctx.id, ctx.key, "hello", ctx.witness)
+    assert_received {:request, _first}
+    letter = "Remember: #{@noun} is how the house reads."
+    {:ok, _} = Oneiroi.AgathosDaimon.write_self_letter(ctx.id, letter, ctx.turn.resident)
+    :ok = Oneiroi.AgathosDaimon.pin_model(ctx.id, "fake/second", "witness", ctx.witness)
+    assert {:ok, _} = Brain.turn(ctx.id, ctx.key, "who are you now?", ctx.witness)
+    assert_received {:request, messages}
+    assert Enum.any?(messages, &(&1.role == :system and &1.content =~ letter))
+
+    forwarded = "Scarlett wrote: try #{@noun} before you post."
+
+    note =
+      "A letter came; letter (action: \"inbox\") reads it whole.\n\n#{forwarded}"
+
+    assert {:ok, _} = Brain.wake_for(ctx.id, ctx.key, note, :chat, recall: forwarded)
+    assert_received {:request, messages}
+    opening = messages |> Enum.filter(&(&1.role == :system)) |> List.last()
+    assert opening.content =~ forwarded
+    refute opening.content =~ ~s{letter (action: "inbox")}
+  end
+
+  test "the call at a cut page's foot is a verb call that opens the next page", ctx do
+    configure(%{{:brain, :tool_grammar} => :verbs, {:brain, :tool_result_chars} => 1_200})
+    long = Enum.map_join(1..80, "\n", &"line #{&1} of a long note, #{@noun}")
+    exec(ctx, "write", %{"target" => "design/long.md", "text" => long})
+    first = exec(ctx, "read", %{"target" => "design/long.md"})
+
+    assert [_, next] =
+             Regex.run(
+               ~r/The next page: read\(target: "design\/long\.md", offset: (\d+)\)\.\)/,
+               first
+             ),
+           first
+
+    second =
+      exec(ctx, "read", %{"target" => "design/long.md", "offset" => String.to_integer(next)})
+
+    refute second =~ "Not done", second
+    assert second =~ "from: #{next}"
+
+    # The transcript's own hints, the same way.
+    hint =
+      ~s{[cut: 3 more characters; transcript with action: read, session: "s1", message: "t1" reads it whole]}
+
+    assert Verbs.respell(hint) =~ ~s{read(target: "transcript/s1/t1")}
+  end
+
+  test "offset is the verbs' paging field on every paged read, and read offers no from" do
+    assert {"queue_task", %{"task" => 266, "from" => 15_800}} =
+             handler("read", %{"target" => "task/266", "offset" => 15_800})
+
+    assert {"letter_list", %{"number" => 3, "from" => 40}} =
+             handler("read", %{"target" => "letter/3", "offset" => 40})
+
+    props = definition("read").function.parameters.properties
+    assert Map.has_key?(props, "offset")
+    refute Map.has_key?(props, "from")
+
+    for e <- Verbs.entries(),
+        Map.has_key?(e.old.params, "from"),
+        e.spec.kind == :read,
+        not Map.has_key?(e.spec.params, :from) do
+      assert e.rename["offset"] == "from", "#{e.key} pages without offset"
+    end
+  end
+
+  test "mute with no target mutes the whole house; with one, its thread" do
+    assert {"household_mute", %{"muted" => true} = whole} = handler("mute", %{"muted" => true})
+    refute Map.has_key?(whole, "thread")
+
+    assert {"household_mute", %{"thread" => "threads/x", "muted" => true}} =
+             handler("mute", %{"target" => "threads/x", "muted" => true})
+  end
+
+  test "common-room classifies a resident's own records into the common room" do
+    room = %{"domains" => ["common-room"]}
+
+    assert {"domain_tag", %{"domain" => "none"}} =
+             handler("classify", Map.put(room, "target", "transcript/s1/t1"))
+
+    assert {"record_classify", %{"domain" => "none"}} =
+             handler("classify", Map.put(room, "target", "letter/3"))
+
+    assert {"document_classify", %{"domain" => "none"}} =
+             handler("classify", Map.put(room, "target", "notes/x.md"))
+
+    assert {"domain_recategorize", %{"to" => "none"}} =
+             handler("classify", Map.put(room, "target", "domain/work"))
+  end
+
+  test "classify names domains as needed, refuses without it in that name, and writing references need about" do
+    target = definition("classify").function.parameters.properties["target"]
+    domains = definition("classify").function.parameters.properties["domains"]
+
+    assert domains.description =~ "Needed for" or
+             "domains" in definition("classify").function.parameters.required
+
+    assert is_binary(target.description)
+
+    words = refused("classify", %{"target" => "letter/3"})
+    assert words =~ "domains"
+    refute words =~ ~r/\bdomain\b/
+
+    words = refused("list", %{"kind" => "writing-references"})
+    assert words =~ "about"
+    list = definition("list").function.parameters.properties["about"]
+    assert list.description =~ "Needed for"
+  end
+
+  test "a bare noun call names its handler's ordinary verb" do
+    assert Verbs.respell(~s{household (action: "edit")}) =~ ~r/\Awrite\(/
+
+    several =
+      Verbs.entries() |> Enum.frequencies_by(& &1.key) |> Enum.filter(fn {_k, n} -> n > 1 end)
+
+    for {key, _n} <- several do
+      assert tools = Map.get(Verbs.ordinary_table(), key), "#{key} has no ordinary verb"
+      action = Toolkit.action_handler(key)
+      words = Verbs.respell(~s{#{action.family} (action: "#{action.action}")})
+
+      for tool <- tools,
+          do: assert(words =~ ~r/\b#{tool}(\(|\b)/, "#{key}: #{words} names no #{tool}")
+
+      assert Verbs.ordinary(key) == tools
+    end
+  end
+
+  test "library targets are described as paths; classify on a whole conversation gives the call that works" do
+    assert Verbs.form_words(:library) == "a path in your library"
+    words = refused("classify", %{"target" => "transcript/s1", "domains" => ["duet"]})
+    assert words =~ ~s{classify(target: "transcript/s1/<turn>"}
+  end
+
+  test "no rule sentence a resident reads carries a build note" do
+    text = Jason.encode!(definitions())
+
+    for note <- [
+          "structure check",
+          "schema minimum",
+          "middleware",
+          "dispatch failure",
+          "types only as string"
+        ],
+        do: refute(text =~ note, note)
+  end
+
+  test "the heads of her state, pins and index name verb calls; her lines in them stay as written",
+       ctx do
+    test = self()
+
+    Fake.script(
+      fn %{messages: messages} ->
+        send(test, {:request, messages})
+        {:ok, "Read."}
+      end,
+      for: ctx.id
+    )
+
+    line = "I keep #{@noun} in mind."
+    :ok = Oneiroi.AgathosDaimon.set_state_line(ctx.id, "noticing", line, ctx.turn.resident)
+    assert {:ok, _} = Brain.turn(ctx.id, ctx.key, "hello", ctx.witness)
+    assert_received {:request, messages}
+    system = messages |> Enum.filter(&(&1.role == :system)) |> Enum.map_join("\n", & &1.content)
+    state = Enum.find(messages, &(&1.role == :system and &1.content =~ "# Where things stand"))
+    assert state.content =~ line
+    refute state.content =~ "state (action:"
+    refute system =~ "bookmark (action:"
+    refute system =~ "no_memory"
+  end
 end

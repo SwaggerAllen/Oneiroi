@@ -1569,7 +1569,8 @@ defmodule Oneiroi.Brain.Library.Household do
         "\n#{doc.path} (#{doc.kind})#{what}." <>
         cite_line(doc) <>
         review_line(doc, turn) <>
-        discussed_line(doc) <> "\n" <> String.slice(chunk, 0, size) <> Toolkit.page_cut(page)
+        discussed_line(doc) <>
+        "\n" <> Toolkit.delivery_stored(String.slice(chunk, 0, size)) <> Toolkit.page_cut(page)
     end
   end
 
@@ -1725,7 +1726,7 @@ defmodule Oneiroi.Brain.Library.Household do
         }
 
         Toolkit.page_header(page) <>
-          "\n" <> String.slice(chunk, 0, size) <> Toolkit.page_cut(page)
+          "\n" <> Toolkit.delivery_stored(String.slice(chunk, 0, size)) <> Toolkit.page_cut(page)
     end
   end
 

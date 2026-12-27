@@ -494,23 +494,32 @@ defmodule Oneiroi.Brain.Tools.Runtime do
 
     previous = Process.put(@measurement, {fallback(name), :malformed})
     turn = with_call_id(turn, opts[:call_id])
+    # Under verbs the records an answer carries are kept, to be left as
+    # they were written when its words are respelled (brain/tools#10).
+    keeping = if grammar(turn) == :verbs, do: {:kept, Toolkit.delivery_keep_open()}
 
     try do
-      answer = execute_call(name, arguments, turn, mode, opts) |> in_grammar(turn)
+      answer = execute_call(name, arguments, turn, mode, opts)
+      answer = in_grammar(answer, turn, kept(keeping))
       {identity, outcome} = Process.get(@measurement)
       ToolUse.count(turn, mode, identity, outcome)
       without_call_id(answer)
     after
       if previous, do: Process.put(@measurement, previous), else: Process.delete(@measurement)
+      kept(keeping)
     end
   end
 
-  # An answer's words name calls as the turn's grammar spells them (brain/tools#10).
-  defp in_grammar({words, turn} = answer, opened) when is_binary(words) do
-    if grammar(opened) == :verbs, do: {Verbs.respell(words), turn}, else: answer
+  # An answer's words name calls as the turn's grammar spells them
+  # (brain/tools#10): the platform's words, never a record it carries.
+  defp in_grammar({words, turn} = answer, opened, kept) when is_binary(words) do
+    if grammar(opened) == :verbs, do: {Verbs.respell(words, kept || []), turn}, else: answer
   end
 
-  defp in_grammar(answer, _opened), do: answer
+  defp in_grammar(answer, _opened, _kept), do: answer
+
+  defp kept({:kept, previous}), do: Toolkit.delivery_keep_take(previous)
+  defp kept(nil), do: []
 
   defp with_call_id(turn, id) when is_binary(id) and id != "", do: Map.put(turn, :call_id, id)
   defp with_call_id(turn, _none), do: Map.delete(turn, :call_id)
@@ -1828,7 +1837,7 @@ defmodule Oneiroi.Brain.Tools.Runtime do
     case call(name, args, turn) do
       %Delivery{} = answer ->
         handler_answer(Toolkit.delivery_text(answer))
-        answer
+        Toolkit.delivery_keep_spans(answer)
 
       {:turn_update, words, _turn} = update ->
         handler_answer(words)

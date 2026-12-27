@@ -152,6 +152,9 @@ defmodule Oneiroi.Brain.Tools do
   @doc "See `Oneiroi.Brain.Tools.Verbs.respell/1`."
   defexport(respell(text), span: false, do: Verbs.respell(text))
 
+  @doc "See `Oneiroi.Brain.Tools.Verbs.respell/2`."
+  defexport(respell(text, kept), span: false, do: Verbs.respell(text, kept))
+
   @doc "See `Oneiroi.Brain.Tools.Runtime.trial/3`."
   defexport(trial(name, arguments, turn), do: Runtime.trial(name, arguments, turn))
 

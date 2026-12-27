@@ -279,7 +279,8 @@
   },
   {
    "key": "bookmark_accept",
-   "rule": "The accepted bookmark's line is at most 120 characters (checked when the bookmark is added, after the proposal ref resolves).",
+   "rule": "The accepted bookmark's line is at most 120 characters.",
+   "build_note": "checked when the bookmark is added, after the proposal ref resolves",
    "source": "lib/oneiroi/kumbukumbu/memory_stream.ex:162",
    "words": "a bookmark's line is at most 120 characters and not blank",
    "call": {
@@ -297,7 +298,8 @@
   },
   {
    "key": "bookmark_add",
-   "rule": "The bookmark's line is at most 120 characters (blank is already refused as a missing required field).",
+   "rule": "The bookmark's line is at most 120 characters.",
+   "build_note": "blank is already refused as a missing required field",
    "source": "lib/oneiroi/kumbukumbu/memory_stream.ex:162",
    "words": "a bookmark's line is at most 120 characters and not blank",
    "call": {
@@ -313,7 +315,8 @@
   },
   {
    "key": "bookmark_add",
-   "rule": "turns_back is at least 1 (the spec schema says minimum 1, but the structure check does not enforce minimum; the aggregate refuses 0 or less).",
+   "rule": "turns_back is at least 1.",
+   "build_note": "the spec schema says minimum 1, but the structure check does not enforce minimum; the aggregate refuses 0 or less",
    "source": "lib/oneiroi/kumbukumbu/memory_stream.ex:168",
    "words": "a span is at least one turn and only ever grows",
    "call": {
@@ -376,7 +379,8 @@
   },
   {
    "key": "bookmark_weigh",
-   "rule": "importance is 0 to 3 (the spec schema says minimum 0 and maximum 3, but the structure check does not enforce them; the aggregate refuses).",
+   "rule": "importance is 0 to 3.",
+   "build_note": "the spec schema says minimum 0 and maximum 3, but the structure check does not enforce them; the aggregate refuses",
    "source": "lib/oneiroi/kumbukumbu/memory_stream.ex:317",
    "words": "a bookmark's importance is 0 to 3 and its status one line of at most 160 characters",
    "call": {
@@ -485,7 +489,8 @@
   },
   {
    "key": "citation_restore",
-   "rule": "source is a bookmark number of at least 1 (schema minimum not enforced by the structure check).",
+   "rule": "source is a bookmark number of at least 1.",
+   "build_note": "schema minimum not enforced by the structure check",
    "source": "lib/oneiroi/kumbukumbu/memory/memories.ex:136",
    "words": "the citation control could not change that occurrence",
    "call": {
@@ -501,7 +506,8 @@
   },
   {
    "key": "citation_restore",
-   "rule": "occurrence is at least 1 (schema minimum not enforced by the structure check).",
+   "rule": "occurrence is at least 1.",
+   "build_note": "schema minimum not enforced by the structure check",
    "source": "lib/oneiroi/kumbukumbu/edges/bookmark_citations.ex:51",
    "words": "the citation control could not change that occurrence",
    "call": {
@@ -534,7 +540,8 @@
   },
   {
    "key": "citation_revoke",
-   "rule": "source is a bookmark number of at least 1 (schema minimum not enforced by the structure check; the service refuses 0 or less).",
+   "rule": "source is a bookmark number of at least 1.",
+   "build_note": "schema minimum not enforced by the structure check; the service refuses 0 or less",
    "source": "lib/oneiroi/kumbukumbu/memory/memories.ex:136",
    "words": "the citation control could not change that occurrence",
    "call": {
@@ -552,7 +559,8 @@
   },
   {
    "key": "citation_revoke",
-   "rule": "occurrence is at least 1 (schema minimum not enforced by the structure check; a selector of 0 or less is unknown and refused).",
+   "rule": "occurrence is at least 1.",
+   "build_note": "schema minimum not enforced by the structure check; a selector of 0 or less is unknown and refused",
    "source": "lib/oneiroi/kumbukumbu/edges/bookmark_citations.ex:51",
    "words": "the citation control could not change that occurrence",
    "call": {
@@ -2391,7 +2399,8 @@
   },
   {
    "key": "domain_review",
-   "rule": "from is a whole number from 0 (schema minimum 0 not enforced by the structure check; a negative from is refused by name).",
+   "rule": "from is a whole number from 0.",
+   "build_note": "schema minimum 0 not enforced by the structure check; a negative from is refused by name",
    "source": "lib/oneiroi/brain/toolkit/page.ex:122",
    "words": "from -1 is not an offset: from counts characters from 0, a whole number, as a page's next_from says.",
    "call": {
@@ -3946,7 +3955,8 @@
   },
   {
    "key": "identity_file_retire",
-   "rule": "note is not blank: the command middleware refuses a whitespace-only note, and the refusal reads as a dispatch failure.",
+   "rule": "note is not blank.",
+   "build_note": "the command middleware refuses a whitespace-only note, and the refusal reads as a dispatch failure",
    "source": "lib/oneiroi/kernel/middleware.ex:134",
    "words": "the command was not recorded: the command bus refused it or failed before the resident decided",
    "call": {
@@ -6071,7 +6081,8 @@
   },
   {
    "key": "queue_batch_preview",
-   "rule": "position is top or bottom (an enum the spec types only as string).",
+   "rule": "position is top or bottom.",
+   "build_note": "an enum the spec types only as string",
    "source": "lib/oneiroi/sunna/queue/actions.ex:85",
    "words": "Invalid position for batch_preview",
    "call": {
@@ -6179,7 +6190,8 @@
   },
   {
    "key": "queue_decide",
-   "rule": "approved on a review naming an artifact: pin is non-blank and at most 64 characters. (a pin that is not the head may be refused first as changed while read)",
+   "rule": "approved on a review naming an artifact: pin is non-blank and at most 64 characters.",
+   "build_note": "a pin that is not the head may be refused first as changed while read",
    "source": "lib/oneiroi/sunna/queue/task/review.ex:579",
    "words": "an approval names the revision approved, its pin",
    "call": {
@@ -6263,7 +6275,8 @@
   },
   {
    "key": "queue_fill_slot",
-   "rule": "artifact is at most 300 characters and never itself a slot:<name>. (the citation check before it may refuse first, with its own words)",
+   "rule": "artifact is at most 300 characters and never itself a slot:<name>.",
+   "build_note": "the citation check before it may refuse first, with its own words",
    "source": "lib/oneiroi/sunna/queue/task/documents.ex:103",
    "words": "a queue entry is well formed: a slug of lowercase letters, digits and hyphens; a name, t",
    "call": {
@@ -6449,7 +6462,8 @@
   },
   {
    "key": "queue_mark_answer",
-   "rule": "answer is proceed, proceed_revised or drop (an enum the spec types only as string).",
+   "rule": "answer is proceed, proceed_revised or drop.",
+   "build_note": "an enum the spec types only as string",
    "source": "lib/oneiroi/sunna/queue/task/marks.ex:233",
    "words": "answer must be proceed, proceed_revised or drop",
    "call": {
@@ -6644,7 +6658,8 @@
   },
   {
    "key": "queue_mark_refer",
-   "rule": "recommendation is revise, drop or fold_back (an enum the spec types only as string).",
+   "rule": "recommendation is revise, drop or fold_back.",
+   "build_note": "an enum the spec types only as string",
    "source": "lib/oneiroi/sunna/queue/task/marks.ex:202",
    "words": "recommendation must be revise, drop or fold_back",
    "call": {
@@ -7421,7 +7436,8 @@
   },
   {
    "key": "queue_task_document",
-   "rule": "citation is at most 300 characters and never a slot:<name>. (the citation check before it may refuse first, with its own words)",
+   "rule": "citation is at most 300 characters and never a slot:<name>.",
+   "build_note": "the citation check before it may refuse first, with its own words",
    "source": "lib/oneiroi/sunna/queue/task/documents.ex:41",
    "words": "a queue entry is well formed: a slug of lowercase letters, digits and hyphens; a name, t",
    "call": {
@@ -8998,7 +9014,8 @@
   },
   {
    "key": "revision_add",
-   "rule": "target_kind is one of the taggable kinds: bookmark, conversation, turn, position, prediction, date, figure, document, journal, habit or seed (the spec types it only as string).",
+   "rule": "target_kind is one of the taggable kinds: bookmark, conversation, turn, position, prediction, date, figure, document, journal, habit or seed.",
+   "build_note": "the spec types it only as string",
    "source": "lib/oneiroi/kumbukumbu/memory_stream.ex:528",
    "words": "a tagging targets a row of a taggable kind that exists (kumbukumbu#127): a bookmark, a conversation, a",
    "call": {
@@ -9538,7 +9555,8 @@
   },
   {
    "key": "seed_graduate",
-   "rule": "note is not blank: graduation is a decision, so the command middleware refuses a whitespace-only note, and the refusal reads as a dispatch failure.",
+   "rule": "note is not blank.",
+   "build_note": "graduation is a decision, so the command middleware refuses a whitespace-only note, and the refusal reads as a dispatch failure",
    "source": "lib/oneiroi/kernel/middleware.ex:134",
    "words": "the command did not reach the character aggregate: the command middleware or the event store refused it",
    "call": {
@@ -10021,7 +10039,8 @@
   },
   {
    "key": "soul_edit_accept",
-   "rule": "note is not blank: the command middleware refuses a whitespace-only note, and the refusal reads as a dispatch failure.",
+   "rule": "note is not blank.",
+   "build_note": "the command middleware refuses a whitespace-only note, and the refusal reads as a dispatch failure",
    "source": "lib/oneiroi/kernel/middleware.ex:134",
    "words": "the command was not recorded: the command bus refused it or failed before the resident decided",
    "call": {
@@ -10052,7 +10071,8 @@
   },
   {
    "key": "soul_edit_decline",
-   "rule": "note is not blank: the command middleware refuses a whitespace-only note, and the refusal reads as a dispatch failure.",
+   "rule": "note is not blank.",
+   "build_note": "the command middleware refuses a whitespace-only note, and the refusal reads as a dispatch failure",
    "source": "lib/oneiroi/kernel/middleware.ex:134",
    "words": "the command was not recorded: the command bus refused it or failed before the resident decided",
    "call": {
@@ -10110,7 +10130,8 @@
   },
   {
    "key": "state_clear",
-   "rule": "key is at most 64 characters (refused by the command bound before the key is looked up).",
+   "rule": "key is at most 64 characters.",
+   "build_note": "refused by the command bound before the key is looked up",
    "source": "lib/oneiroi/kernel/middleware.ex:137",
    "words": "the command was not recorded: the command bus refused it or failed before the resident decided",
    "call": {
@@ -10468,7 +10489,8 @@
   },
   {
    "key": "triage_move",
-   "rule": "status is new, in_work, resolved or closed (an enum the spec types only as string; number must exist first, STATE).",
+   "rule": "status is new, in_work, resolved or closed.",
+   "build_note": "an enum the spec types only as string; number must exist first, STATE",
    "source": "lib/oneiroi/gaia/feedback.ex:98",
    "words": "a report is a bug or a feature request, in words (at most 8,000 characters), from",
    "call": {
@@ -10486,7 +10508,8 @@
   },
   {
    "key": "wash_resolve",
-   "rule": "note is not blank: the command middleware refuses a whitespace-only note, and the refusal reads as a dispatch failure that says to try again.",
+   "rule": "note is not blank.",
+   "build_note": "the command middleware refuses a whitespace-only note, and the refusal reads as a dispatch failure that says to try again",
    "source": "lib/oneiroi/kernel/middleware.ex:134",
    "words": "a judgement or regression command was not recorded on its stream",
    "call": {

@@ -103,17 +103,20 @@ defmodule Oneiroi.Brain.VerbsMappingTest do
 
   # ---- the round trip ----
 
+  # Optional address fields the generated cases never leave out, each
+  # with why: the call the old definition takes without it is no call
+  # the verbs spell.
+  @together %{
+    # The handler's own code refuses a call without its turn
+    # ("`call` names a call within a turn").
+    {"transcript_read", "message"} => "call is read within its turn",
+    # Under verbs a conversation is classified one turn at a time; a
+    # session alone is refused with the working call (266.8/q1).
+    {"domain_tag", "turn"} => "a whole conversation is no classify target"
+  }
+
   test "every generated call reaches its handler as the old definition takes it" do
-    failures = roundtrip(Verbs.entries())
-
-    if failures != [],
-      do:
-        File.write!(
-          "/tmp/claude-1000/s/403138545840/rt_fail.txt",
-          Enum.map_join(failures, "\n", &inspect(&1, limit: :infinity, printable_limit: 400))
-        )
-
-    assert failures == []
+    assert roundtrip(Verbs.entries()) == []
   end
 
   test "requiring title in define_template alone fails the round trip" do
@@ -157,13 +160,6 @@ defmodule Oneiroi.Brain.VerbsMappingTest do
 
     failures =
       for r <- Rules.all(), spellable?(r.key), failure <- rule_calls(r), do: failure
-
-    if failures != [],
-      do:
-        File.write!(
-          "/tmp/claude-1000/s/403138545840/rule_fail.txt",
-          Enum.map_join(failures, "\n", &inspect(&1, limit: :infinity, printable_limit: 400))
-        )
 
     assert failures == []
   end
@@ -256,7 +252,7 @@ defmodule Oneiroi.Brain.VerbsMappingTest do
 
     case Verbs.verb_args(e.key, old) do
       nil ->
-        if match?({:ok, _}, expected) and label == :valid,
+        if match?({:ok, _}, expected) and spelled?(label),
           do: {e.key, label, "no verb call spells #{inspect(old)}"}
 
       {tool, args} when tool == e.tool ->
@@ -276,6 +272,10 @@ defmodule Oneiroi.Brain.VerbsMappingTest do
         nil
     end
   end
+
+  defp spelled?(:valid), do: true
+  defp spelled?({:without_address, _}), do: true
+  defp spelled?(_label), do: false
 
   defp verdict(e, label, old, args, _chosen, {:ok, _}, {:ok, _}) do
     case Verbs.translate(e.tool, args) do
@@ -340,14 +340,25 @@ defmodule Oneiroi.Brain.VerbsMappingTest do
           f not in Verbs.runtime_fields(),
           f not in Verbs.omitted(e),
           f not in Verbs.filled(e),
-          f not in ["from", "space", "resident"],
+          f not in ["space", "resident"],
           do: {{:with, f}, Map.put(base, f, value(f, schema))}
 
+    # A required field a shape fills is dropped too: the verb must
+    # refuse it in its own names (brain/tools#8).
     dropped =
       for f <- e.old.required,
           Map.has_key?(base, f),
-          f not in Verbs.filled(e),
+          f not in Verbs.filled(e) or f in shape_filled(e),
           do: {{:without, f}, Map.delete(base, f)}
+
+    # Each optional field an address carries, left out: a call the old
+    # definition takes without it has a verb spelling too.
+    unaddressed =
+      for f <- address_filled(e),
+          f not in e.old.required,
+          Map.has_key?(base, f),
+          not Map.has_key?(@together, {e.key, f}),
+          do: {{:without_address, f}, Map.delete(base, f)}
 
     broken =
       for c <- Enum.find(Runtime.specs(), &(&1.name == e.key)).constraints,
@@ -355,7 +366,24 @@ defmodule Oneiroi.Brain.VerbsMappingTest do
           b != nil,
           do: {{:broken, c}, b}
 
-    [{:valid, base} | optional ++ dropped ++ broken]
+    [{:valid, base} | optional ++ dropped ++ unaddressed ++ broken]
+  end
+
+  # The address fields read off a part of the address the call writes
+  # (a capture, not a fixed value or one derived from another part).
+  defp address_filled(e) do
+    from_at = for {_form, m} <- Enum.take(e.at, 1), {old, src} <- m, is_binary(src), do: old
+
+    from_addr =
+      for {_f, forms} <- e.addr, {_form, m} <- forms, {old, src} <- m, is_binary(src), do: old
+
+    Enum.uniq(from_at ++ from_addr)
+  end
+
+  defp shape_filled(e) do
+    from_at = for {_form, m} <- e.at, {old, _src} <- m, do: old
+    from_addr = for {_f, forms} <- e.addr, {_form, m} <- forms, {old, _} <- m, do: old
+    Verbs.filled(e) -- (from_at ++ from_addr ++ Map.keys(e.fixed))
   end
 
   defp valid_base(e) do

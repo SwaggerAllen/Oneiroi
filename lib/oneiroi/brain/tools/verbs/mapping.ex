@@ -172,6 +172,8 @@ defmodule Oneiroi.Brain.Tools.Verbs.Mapping do
      rename: %{"copy_from" => "from", "text" => "content", "domains_note" => "reason"}},
     {"turn_end", "pass", at: [house_sheet: %{}]},
     {"household_mute", "mute", at: @house_thread},
+    # No target: the whole house (brain/tools#3's table).
+    {"household_mute", "mute", []},
     {"household_opt_in", "join", at: @house_thread},
     {"household_opt_out", "leave", at: @house_thread},
     {"household_post", "post",

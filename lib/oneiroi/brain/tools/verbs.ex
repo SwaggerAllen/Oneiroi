@@ -109,6 +109,7 @@ defmodule Oneiroi.Brain.Tools.Verbs do
       for e <- Mapping.entries() do
         spec = Map.fetch!(specs, e.key)
         old = offered(spec)
+        e = paged(e, spec, old)
         e = Map.merge(e, %{spec: spec, old: old, verb: verb_spec(e, spec, old)})
         # What the hand-kept rules are placed by (Rules reads them here).
         Map.merge(e, %{
@@ -119,6 +120,18 @@ defmodule Oneiroi.Brain.Tools.Verbs do
 
     %{entries: entries, by_tool: Enum.group_by(entries, & &1.tool), specs: specs}
   end
+
+  # A read the runtime pages is given a `from` (brain#139); the verb's
+  # name for it is `offset`, on every entry that reaches such a read
+  # (brain/tools#3's shared fields).
+  defp paged(e, %Spec{kind: :read, params: params}, old) do
+    if Map.has_key?(old.params, "from") and not Map.has_key?(params, :from) and
+         "from" not in Map.values(e.rename),
+       do: %{e | rename: Map.put(e.rename, "offset", "from")},
+       else: e
+  end
+
+  defp paged(e, _spec, _old), do: e
 
   # The runtime by its atom: an alias would close Runtime -> Verbs ->
   # Runtime into a cycle; the runtime owns the specs, Verbs reads them.
@@ -159,6 +172,35 @@ defmodule Oneiroi.Brain.Tools.Verbs do
   defp shape_fills(%{item: :tag}), do: ["slug"]
   defp shape_fills(_e), do: []
 
+  # A handler several entries reach is named by its ordinary one, or by
+  # each of a choice that has none (accept or decline).
+  @ordinary %{
+    "reply_draft" => ["reply"],
+    "household_edit" => ["write"],
+    "household_mute" => ["mute"],
+    "household_post" => ["post"],
+    "household_read" => ["read"],
+    "household_reply" => ["reply"],
+    "letter_list" => ["list"],
+    "letter_send" => ["send"],
+    "memory_report_list" => ["list"],
+    "memory_use" => ["list_memory_use"],
+    "queue_task_wait" => ["set_wait"],
+    "identity_file_retire" => ["archive"],
+    "memory_report_effect" => ["activate_filing", "withdraw", "restore"],
+    "queue_task_document" => ["attach", "detach"],
+    "kind_gate_answer" => ["accept", "decline"],
+    "citation_migration_answer" => ["accept", "decline"],
+    "classification_answer" => ["accept", "decline"],
+    "memory_report_answer" => ["accept", "decline"],
+    "plugin_answer" => ["accept", "decline"]
+  }
+
+  # The common room is `common-room` in the verbs (brain/tools#3's
+  # shared fields); a resident's own records name it `none`, as before.
+  # A house contribution takes `common-room` itself.
+  @common_room_none ~w(domain_tag record_classify document_classify domain_recategorize)
+
   @omitted %{
     {"reply_draft", "reply"} => ~w(platform account thread),
     {"reply_draft", "draft_message"} => ~w(in_reply_to),
@@ -185,6 +227,8 @@ defmodule Oneiroi.Brain.Tools.Verbs do
 
   def omitted(%{key: "queue_task_wait", tool: "set_wait"} = e),
     do: ~w(reason note) -- if(e.given == ["clear"], do: ["note"], else: ["reason"])
+
+  def omitted(%{key: "household_mute", at: []}), do: ~w(thread)
 
   def omitted(e), do: Map.get(@omitted, {e.key, e.tool}, [])
 
@@ -219,7 +263,7 @@ defmodule Oneiroi.Brain.Tools.Verbs do
          if(e.kind, do: ["kind"], else: []) ++
          Map.keys(e.match) ++
          for({f, forms} <- e.addr, addr_required?(forms, old.required), do: f) ++
-         shape_required(e))
+         shape_required(e, old))
       |> Enum.uniq()
 
     # brain/tools#6: a reply to a letter may leave out `to`.
@@ -273,11 +317,19 @@ defmodule Oneiroi.Brain.Tools.Verbs do
   defp shape_params(%{item: item}, _old) when item != nil, do: %{"item" => %{type: "string"}}
   defp shape_params(_e, _old), do: %{}
 
-  defp shape_required(%{shape: :feedback}), do: ["used"]
-  defp shape_required(%{shape: :ballot}), do: ["bundle", "term_days"]
-  defp shape_required(%{shape: :writing_slug}), do: ["about"] |> then(fn _ -> [] end)
-  defp shape_required(%{item: item}) when item != nil, do: ["item"]
-  defp shape_required(_e), do: []
+  # A field a shape fills is required on the verb when the handler
+  # requires what it fills (brain/tools#8).
+  defp shape_required(%{shape: {:domains, d, _w}}, old),
+    do: if(d in old.required, do: ["domains"], else: [])
+
+  defp shape_required(%{shape: :feedback}, _old), do: ["used"]
+  defp shape_required(%{shape: :ballot}, _old), do: ["bundle", "term_days"]
+
+  defp shape_required(%{shape: :writing_slug, at: []}, old),
+    do: if("slug" in old.required, do: ["about"], else: [])
+
+  defp shape_required(%{item: item}, _old) when item != nil, do: ["item"]
+  defp shape_required(_e, _old), do: []
 
   # A handler's constraint in the verb's names (brain/tools#8): a field the
   # address, an address-valued field or a shape fills is read on the verb
@@ -533,7 +585,7 @@ defmodule Oneiroi.Brain.Tools.Verbs do
   end
 
   @doc "How an address form is written, for definitions and refusals."
-  def form_words(:library), do: "a path or citation in your library"
+  def form_words(:library), do: "a path in your library"
 
   def form_words(:house_path),
     do:
@@ -711,6 +763,13 @@ defmodule Oneiroi.Brain.Tools.Verbs do
          Toolkit.not_done() <>
            "edit changes documents in your library only. A house document is written whole: write(target: #{inspect(t)}, text: \"…\")."
 
+  # A conversation is classified a turn at a time: the refusal gives the
+  # call that works, naming the turn.
+  defp form_refusal("classify", _entries, %{form: :transcript, text: t}),
+    do:
+      Toolkit.not_done() <>
+        "classify takes one turn of a conversation, not the whole of it: classify(target: #{inspect(t <> "/<turn>")}, domains: [\"…\"]), the turn's ref as read(target: #{inspect(t)}) shows it."
+
   defp form_refusal(tool, entries, address) do
     forms = entries |> Enum.flat_map(& &1.at) |> Enum.map(&form_words(elem(&1, 0))) |> Enum.uniq()
 
@@ -865,7 +924,7 @@ defmodule Oneiroi.Brain.Tools.Verbs do
         {:ok, %{}}
 
       [one] when is_binary(one) ->
-        {:ok, domain_fields(one, d, w)}
+        {:ok, domain_fields(e.key, one, d, w)}
 
       [] ->
         {:ok, %{}}
@@ -876,7 +935,7 @@ defmodule Oneiroi.Brain.Tools.Verbs do
            "#{e.tool} takes one domain at a time here, as before; #{length(list)} were given."}
 
       one when is_binary(one) ->
-        {:ok, domain_fields(one, d, w)}
+        {:ok, domain_fields(e.key, one, d, w)}
     end
   end
 
@@ -937,6 +996,9 @@ defmodule Oneiroi.Brain.Tools.Verbs do
   defp writing_slug(path) do
     path |> String.replace_prefix("writing/", "") |> String.replace_suffix(".md", "")
   end
+
+  defp domain_fields(key, "common-room", d, _w) when key in @common_room_none, do: %{d => "none"}
+  defp domain_fields(_key, value, d, w), do: domain_fields(value, d, w)
 
   defp domain_fields(value, d, w) do
     case String.split(value, "/", parts: 2) do
@@ -1156,10 +1218,13 @@ defmodule Oneiroi.Brain.Tools.Verbs do
     end)
   end
 
-  defp invert_shape(%{shape: {:domains, d, w}}, old) do
+  defp invert_shape(%{shape: {:domains, d, w}} = e, old) do
     case old[d] do
       nil ->
         {:ok, %{}, Map.drop(old, [w])}
+
+      "none" when e.key in @common_room_none ->
+        {:ok, %{"domains" => ["common-room"]}, Map.drop(old, [d, w])}
 
       domain ->
         value = if old[w] in ["witness", "mine"], do: old[w] <> "/" <> domain, else: domain
@@ -1195,8 +1260,11 @@ defmodule Oneiroi.Brain.Tools.Verbs do
     end
   end
 
-  defp invert_shape(%{shape: :writing_slug, at: []}, old),
-    do: {:ok, %{"about" => "writing/#{old["slug"]}.md"}, Map.delete(old, "slug")}
+  defp invert_shape(%{shape: :writing_slug, at: []}, %{"slug" => slug} = old)
+       when is_binary(slug),
+       do: {:ok, %{"about" => "writing/#{slug}.md"}, Map.delete(old, "slug")}
+
+  defp invert_shape(%{shape: :writing_slug, at: []}, old), do: {:ok, %{}, old}
 
   defp invert_shape(%{shape: :writing_slug}, old),
     do: {:ok, %{"item" => "conversation/this"}, Map.delete(old, "slug")}
@@ -1275,21 +1343,117 @@ defmodule Oneiroi.Brain.Tools.Verbs do
 
   @call ~r/\b([a-z_]+) \(action: "([a-z_0-9]+)"((?:, [a-z_]+: (?:"(?:[^"\\]|\\.)*"|-?[0-9]+|true|false|\[[^\]]*\]))*)\)/
 
+  # A call named by its fields alone, `bookmark (action: open, number)`:
+  # written as the verb call that reaches it, its arguments left to the
+  # definition.
+  @bare_call ~r/\b([a-z_]+) \(action: ([a-z_0-9]+)(?:, [a-z_]+(?:: [^,()]+)?)*\)/
+
+  # The feedback line's field in the verbs (266.5/q1): `used: ["not needed"]`
+  # replaces the no_memory flag.
+  @prose [
+    {"Give no_memory: true alone", ~s{Give used: ["not needed"] alone}},
+    {"Use the no_memory flag", ~s{Give used: ["not needed"]}}
+  ]
+
+  # A page's next call and the transcript's hints (brain/tools#10):
+  # `household with action: "read", path: "x", from: 15800`.
+  @with_call ~r/\b([a-z_]+) with action: "?([a-z_0-9]+)"?((?:, [a-z_]+: (?:"(?:[^"\\]|\\.)*"|-?[0-9]+|true|false|\[[^\]]*\]|\{[^}]*\}))*)/
+
   @doc """
   Text in the verb grammar (brain/tools#10): each noun call written as the
   verb call that reaches the same handler, with the arguments it names.
   A call no verb reaches (the succession process's) keeps its words.
   """
   def respell(text) when is_binary(text) do
-    Regex.replace(@call, text, fn whole, family, action, rest ->
-      case Toolkit.action_resolve(family, action) do
-        %{key: key} -> spell(key, pairs(rest)) || template_call(key) || whole
-        nil -> whole
-      end
+    text
+    |> then(&Regex.replace(@call, &1, fn whole, f, a, rest -> respelled(whole, f, a, rest) end))
+    |> then(
+      &Regex.replace(@with_call, &1, fn whole, f, a, rest -> respelled(whole, f, a, rest) end)
+    )
+    |> then(&Regex.replace(@bare_call, &1, fn whole, f, a -> bare(whole, f, a) end))
+    |> then(fn t ->
+      Enum.reduce(@prose, t, fn {noun, verb}, t -> String.replace(t, noun, verb) end)
     end)
   end
 
   def respell(other), do: other
+
+  @doc """
+  `respell/1` on the platform's words alone: each line of a `kept` text
+  (a record the words carry: a document, a transcript, a letter, a diff)
+  that names a call is left byte for byte wherever it stands
+  (brain/tools#10).
+  """
+  def respell(text, []), do: respell(text)
+
+  def respell(text, kept) when is_binary(text) do
+    case kept_spans(text, kept) do
+      [] -> respell(text)
+      spans -> respell_around(text, spans, 0, [])
+    end
+  end
+
+  def respell(other, _kept), do: other
+
+  defp bare(whole, family, action) do
+    case Toolkit.action_resolve(family, action) do
+      %{key: key} -> template_call(key) || whole
+      nil -> whole
+    end
+  end
+
+  defp respelled(whole, family, action, rest) do
+    case Toolkit.action_resolve(family, action) do
+      # A bare call to a handler several entries reach names its ordinary one.
+      %{key: key} when rest == "" and is_map_key(@ordinary, key) -> template_call(key) || whole
+      %{key: key} -> spell(key, noun_pairs(rest)) || template_call(key) || whole
+      nil -> whole
+    end
+  end
+
+  # A handler's own `action` is written `operation` in a noun call.
+  defp noun_pairs(rest) do
+    case pairs(rest) do
+      %{"operation" => op} = args -> args |> Map.delete("operation") |> Map.put("action", op)
+      args -> args
+    end
+  end
+
+  # Only a line that names a call can be respelled, so only such a line
+  # need be kept.
+  defp kept_spans(text, kept) do
+    lines =
+      for k <- kept,
+          is_binary(k),
+          line <- String.split(k, "\n"),
+          line != "",
+          Regex.match?(@call, line) or Regex.match?(@with_call, line) or
+            Regex.match?(@bare_call, line) or String.contains?(line, "no_memory"),
+          uniq: true,
+          do: line
+
+    lines
+    |> Enum.flat_map(fn line ->
+      for {at, len} <- :binary.matches(text, line), do: {at, at + len}
+    end)
+    |> Enum.sort()
+    |> Enum.reduce([], fn
+      {a, b}, [{pa, pb} | rest] when a <= pb -> [{pa, max(b, pb)} | rest]
+      span, acc -> [span | acc]
+    end)
+    |> Enum.reverse()
+  end
+
+  defp respell_around(text, [], at, acc),
+    do:
+      IO.iodata_to_binary(
+        Enum.reverse([respell(binary_part(text, at, byte_size(text) - at)) | acc])
+      )
+
+  defp respell_around(text, [{a, b} | rest], at, acc) do
+    acc = [binary_part(text, a, b - a), respell(binary_part(text, at, a - at)) | acc]
+    respell_around(text, rest, b, acc)
+  end
 
   defp pairs(""), do: %{}
 
@@ -1309,13 +1473,37 @@ defmodule Oneiroi.Brain.Tools.Verbs do
   # A call named without its arguments: the tool, and the address form or
   # kind that reaches the handler.
   defp template_call(key) do
-    case Enum.find(compiled().entries, &(&1.key == key)) do
-      nil -> nil
-      %{kind: kind, tool: tool} when is_binary(kind) -> "#{tool}(kind: #{inspect(kind)}, …)"
-      %{at: [{form, _} | _], tool: tool} -> "#{tool}(target: #{inspect(form_words(form))}, …)"
-      %{tool: tool} -> tool
+    case ordinary_entries(key) do
+      [] -> nil
+      entries -> Enum.map_join(entries, " or ", &template_of/1)
     end
   end
+
+  @doc "The verb tools a handler's bare call is written as: its ordinary entry's, or each of a choice's."
+  def ordinary(key), do: key |> ordinary_entries() |> Enum.map(& &1.tool)
+
+  @doc "The handlers several entries reach, with the tools their bare call is written as."
+  def ordinary_table, do: @ordinary
+
+  defp ordinary_entries(key) do
+    entries = Enum.filter(compiled().entries, &(&1.key == key))
+
+    case Map.get(@ordinary, key) do
+      nil ->
+        Enum.take(entries, 1)
+
+      tools ->
+        for tool <- tools, e = Enum.find(entries, &(&1.tool == tool)), e != nil, do: e
+    end
+  end
+
+  defp template_of(%{kind: kind, tool: tool}) when is_binary(kind),
+    do: "#{tool}(kind: #{inspect(kind)}, …)"
+
+  defp template_of(%{at: [{form, _} | _], tool: tool}),
+    do: "#{tool}(target: #{inspect(form_words(form))}, …)"
+
+  defp template_of(%{tool: tool}), do: tool
 
   # ---- help ----
 
