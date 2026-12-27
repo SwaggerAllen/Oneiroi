@@ -10,13 +10,10 @@ defmodule Oneiroi.Kumbukumbu.TraversalKindsTest do
   """
   use Oneiroi.DataCase, async: false
 
-  import Ecto.Query, only: [from: 2]
-
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.MemoryStore.Bookmark
   alias Oneiroi.Kumbukumbu.RetrievalStore
   alias Oneiroi.Kumbukumbu.Traversal
   alias Oneiroi.Kumbukumbu.Traversal.{Engine, Expression, Graph}
@@ -71,7 +68,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalKindsTest do
 
   defp insert!(ctx, row), do: Scope.resident(ctx.id, fn -> Repo.insert!(row) end)
 
-  defp journal(ctx, day, n, text) do
+  defp journal(ctx, day, n, text, labels \\ []) do
     insert!(ctx, %JournalEntry{
       resident_id: ctx.id,
       day: day,
@@ -79,7 +76,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalKindsTest do
       kind: "note",
       text: text,
       at: Clock.now(),
-      labels: []
+      labels: labels
     })
 
     "#{ctx.slug}:journal/#{day}/#{n}"
@@ -181,6 +178,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalKindsTest do
   end
 
   defp hop(record, n), do: Enum.at(record.hops, n - 1)
+  defp records(record), do: Enum.reject(reached(record, 1), &String.contains?(&1, ":transcript/"))
   defp reached(record, n), do: Enum.map(hop(record, n).items, & &1.citation)
   defp conns_to(record, n, c), do: Enum.find(hop(record, n).items, &(&1.citation == c)).conns
 
@@ -203,50 +201,103 @@ defmodule Oneiroi.Kumbukumbu.TraversalKindsTest do
   end
 
   describe "example 21: a revoked citation is not followed" do
-    test "after she revokes the bookmark's citation of a journal row, the row is not reached",
+    test "after she revokes the bookmark's citation of a journal row, the row is not reached; restored, it is again",
          ctx do
       row = journal(ctx, "2026-12-01", 1, "a plan")
       first = bookmark(ctx, "first")
       source = bookmark(ctx, "see #{b(ctx, first)}, then #{row}")
 
-      assert reached(run(ctx, "#{b(ctx, source)} | #{ctx.slug}:journal/**"), 1) == []
-
-      # A bookmark records a citation of a row as unbound for following
-      # (seshat#173's first release evidences bookmarks alone); here she
-      # could open the row when she wrote it.
-      Scope.resident(ctx.id, fn ->
-        [occs] =
-          Repo.all(from(m in Bookmark, where: m.number == ^source, select: m.authored_citations))
-
-        bound = Enum.map(occs, &Map.put(&1, "bound", true))
-
-        Repo.update_all(from(m in Bookmark, where: m.number == ^source),
-          set: [authored_citations: bound]
-        )
-      end)
-
+      # She could open the row when she wrote it: bound for following
+      # (seshat#173).
       assert row in reached(run(ctx, "#{b(ctx, source)} | #{ctx.slug}:journal/**"), 1)
       assert [%{ordinal: 2}] = conns_to(run(ctx, "#{b(ctx, source)} | #{ctx.slug}:**"), 1, row)
       assert reached(run(ctx, "#{row} | {dir=in} #{ctx.slug}:bookmark/*"), 1) == [b(ctx, source)]
 
-      # Revoked, as seshat#174's control leaves the bookmark's occurrences
-      # (the control itself refuses an occurrence unbound in her stream).
-      Scope.resident(ctx.id, fn ->
-        [occs] =
-          Repo.all(from(m in Bookmark, where: m.number == ^source, select: m.authored_citations))
+      # Revoked through seshat#174's control: by its place, then every
+      # occurrence of the row by its citation.
+      assert :ok =
+               Kumbukumbu.change_bookmark_citation(ctx.id, source, 2, true, "Wrong", ctx.brain)
 
-        revoked = Enum.map(occs, &Map.put(&1, "revoked", &1["kind"] == "journal"))
+      assert row in reached(run(ctx, "#{b(ctx, source)} | #{ctx.slug}:journal/**"), 1)
 
-        Repo.update_all(from(m in Bookmark, where: m.number == ^source),
-          set: [authored_citations: revoked]
-        )
-      end)
+      assert :ok =
+               Kumbukumbu.change_bookmark_citation(ctx.id, source, row, true, "Wrong", ctx.brain)
 
       assert reached(run(ctx, "#{b(ctx, source)} | #{ctx.slug}:journal/**"), 1) == []
       assert reached(run(ctx, "#{b(ctx, source)} | {dir=both} #{ctx.slug}:journal/**"), 1) == []
       assert reached(run(ctx, "#{row} | {dir=in} #{ctx.slug}:bookmark/*"), 1) == []
       # Its citation of the other bookmark stands.
       assert b(ctx, first) in reached(run(ctx, "#{b(ctx, source)} | #{ctx.slug}:**"), 1)
+
+      # Restored, it is followed again, at its place.
+      assert :ok = Kumbukumbu.change_bookmark_citation(ctx.id, source, row, false, nil, ctx.brain)
+      assert [%{ordinal: 2}] = conns_to(run(ctx, "#{b(ctx, source)} | #{ctx.slug}:**"), 1, row)
+      assert reached(run(ctx, "#{row} | {dir=in} #{ctx.slug}:bookmark/*"), 1) == [b(ctx, source)]
+    end
+  end
+
+  describe "seshat#173: a bookmark's citations of her other records, bound at its write" do
+    test "a bookmark citing a scene, a journal row and a document is followed out and in once written",
+         ctx do
+      row = journal(ctx, "2026-12-04", 1, "a plan")
+      scene = scene(ctx, "2026-12-04", 1)
+      {:ok, _} = Oneiroi.Seshat.write(ctx.id, "writing/rye.md", "# Rye\n\nSlow.", ctx.brain)
+      doc = "#{ctx.slug}:writing/rye"
+      source = bookmark(ctx, "see #{row}, #{scene} and #{doc}")
+
+      assert {:ok, %{authored_citations: occs}, _span} = Kumbukumbu.bookmark(ctx.id, source)
+      assert Enum.all?(occs, &(&1["bound"] == true))
+
+      rec = run(ctx, "#{b(ctx, source)} | #{ctx.slug}:**")
+      # Beside the turn it spans.
+      assert Enum.sort(records(rec)) == Enum.sort([row, scene, doc])
+
+      for {cited, ordinal} <- [{row, 1}, {scene, 2}, {doc, 3}] do
+        assert [%{label: "cites", type: "citation", ordinal: ^ordinal, occurrence: ^cited}] =
+                 conns_to(rec, 1, cited)
+
+        back = run(ctx, "#{cited} | {dir=in} #{ctx.slug}:bookmark/*")
+        assert reached(back, 1) == [b(ctx, source)]
+        assert [%{label: "cited by"}] = conns_to(back, 1, b(ctx, source))
+      end
+    end
+
+    test "a record she could not open at writing is unbound and never followed, even once it is there",
+         ctx do
+      elsewhere =
+        journal(ctx, "2026-12-05", 1, "work things", [
+          %{"person" => "resident:#{ctx.id}", "domain" => "work"}
+        ])
+
+      missing = "#{ctx.slug}:journal/2026-12-05/2"
+      open = journal(ctx, "2026-12-05", 3, "an open note")
+      source = bookmark(ctx, "see #{elsewhere}, #{missing} and #{open}")
+
+      assert {:ok, %{authored_citations: occs}, _span} = Kumbukumbu.bookmark(ctx.id, source)
+
+      assert [
+               %{"citation" => ^elsewhere, "bound" => false},
+               %{"citation" => ^missing, "bound" => false},
+               %{"citation" => ^open, "bound" => true} | _summary
+             ] = occs
+
+      # The missing row is written after the bookmark.
+      ^missing = journal(ctx, "2026-12-05", 2, "written later")
+
+      rec = run(ctx, "#{b(ctx, source)} | {dir=both} #{ctx.slug}:**")
+      assert records(rec) == [open]
+
+      for cited <- [elsewhere, missing] do
+        assert reached(run(ctx, "#{cited} | {dir=in} #{ctx.slug}:bookmark/*"), 1) == []
+      end
+
+      # Restoring never binds an unbound occurrence (seshat#174): the
+      # control refuses it.
+      assert {:error, %{kind: :kumbukumbu_citation_control_refused}} =
+               Kumbukumbu.change_bookmark_citation(ctx.id, source, missing, false, nil, ctx.brain)
+
+      assert {:error, %{kind: :kumbukumbu_citation_control_refused}} =
+               Kumbukumbu.change_bookmark_citation(ctx.id, source, 1, true, "No", ctx.brain)
     end
   end
 

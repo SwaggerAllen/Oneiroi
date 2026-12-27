@@ -200,6 +200,56 @@ defmodule Oneiroi.Kumbukumbu.BookmarkCitationsTest do
     assert edges(ctx, source) == []
   end
 
+  test "a citation of another record she could open binds, and the control acts on it by any spelling of it",
+       ctx do
+    configure(%{{:apsu, :server_name} => "home.example"})
+
+    Scope.resident(ctx.id, fn ->
+      Oneiroi.Repo.insert!(%Oneiroi.Seshat.Store.JournalEntry{
+        resident_id: ctx.id,
+        day: "2026-12-01",
+        number: 1,
+        kind: "note",
+        text: "a plan",
+        at: Clock.now(),
+        labels: []
+      })
+    end)
+
+    citation = "#{ctx.slug}:journal/2026-12-01/1"
+    canonical = "#{ctx.slug}@home.example:journal/2026-12-01/1"
+    source = add(ctx, "See #{citation}", "Again #{canonical}")
+
+    assert {:ok, row, _span} = Kumbukumbu.bookmark(ctx.id, source)
+
+    assert [
+             %{"record" => "journal/2026-12-01/1", "target" => nil, "bound" => true},
+             %{"record" => "journal/2026-12-01/1", "bound" => true}
+           ] = row.authored_citations
+
+    # No bookmark score: a citation of another kind adds no bookmark edge.
+    assert edges(ctx, source) == []
+
+    assert :ok =
+             Kumbukumbu.change_bookmark_citation(
+               ctx.id,
+               source,
+               canonical,
+               true,
+               "Off",
+               ctx.author
+             )
+
+    assert {:ok, %{authored_citations: [%{"revoked" => true}, %{"revoked" => true}]}, _} =
+             Kumbukumbu.bookmark(ctx.id, source)
+
+    assert :ok =
+             Kumbukumbu.change_bookmark_citation(ctx.id, source, citation, false, nil, ctx.author)
+
+    assert {:ok, %{authored_citations: [%{"revoked" => false}, %{"revoked" => false}]}, _} =
+             Kumbukumbu.bookmark(ctx.id, source)
+  end
+
   defp add(ctx, line, summary \\ "") do
     {:ok, number} =
       Kumbukumbu.add_bookmark(

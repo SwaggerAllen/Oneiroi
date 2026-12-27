@@ -92,12 +92,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
         summary: attrs[:summary],
         proposal_ref: attrs[:proposal_ref],
         register: attrs[:register],
-        authored_citations:
-          Edges.bookmark_citations_authored(
-            resident_id,
-            attrs,
-            Keyword.get(opts, :writer_session_key, attrs[:session_key])
-          )
+        authored_citations: authored_citations(resident_id, attrs, opts)
       }
 
       with {:ok, _} <- MemoryStream.dispatch_sited(command) do
@@ -114,6 +109,37 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
 
         added(number, rewrites, opts)
       end
+    end
+  end
+
+  # Her occurrences bound for following where she could open each target
+  # in the writing context (seshat#173): a bookmark through its own door,
+  # any other record common recall admits by recall's own admission in
+  # that context's room (kumbukumbu#180), which needs the record to exist.
+  defp authored_citations(resident_id, attrs, opts) do
+    key = Keyword.get(opts, :writer_session_key, attrs[:session_key])
+
+    Edges.bookmark_citations_authored(resident_id, attrs, key, fn targets ->
+      admitted = Enum.filter(targets, &admitted_record?/1)
+
+      metas =
+        for {target, meta} <- Retrieval.common_recall_metadata_many(resident_id, admitted),
+            is_map(meta),
+            into: %{},
+            do: {target, meta}
+
+      Retrieval.common_recall_permitted_keys(
+        resident_id,
+        metas,
+        Domains.rooms_current(resident_id, key)
+      )
+    end)
+  end
+
+  defp admitted_record?(target) do
+    case String.split(target, "/", parts: 2) do
+      [kind, id] when id != "" -> Retrieval.common_recall_admits_kind?(kind)
+      _other -> false
     end
   end
 
