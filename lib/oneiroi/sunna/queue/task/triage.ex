@@ -74,6 +74,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Triage do
       C.WithdrawHeldClose,
       C.TakeHeldClose,
       C.DecideTriage,
+      C.SortTask,
       C.FoldIn
     ]
 
@@ -192,6 +193,22 @@ defmodule Oneiroi.Sunna.Queue.Task.Triage do
     end
   end
 
+  # The release's sort (sunna/queue#14): once, and a repeat leaves what
+  # it sorted. An accepted task is filed accepted and decided at once, so
+  # it reads accepted, by the platform, with why.
+  def execute(%{} = s, %C.SortTask{} = c) do
+    case s.tasks[c.task] do
+      %{triage: %{}} ->
+        []
+
+      %{} = t ->
+        sorted(t, c)
+
+      nil ->
+        {:error, Error.new(:sunna_queue_no_such_task, :sunna_triage_sort_no_task)}
+    end
+  end
+
   def execute(%{} = s, %C.FoldIn{} = c) do
     with {:ok, task} <- Acts.open_task(s, c.task),
          :ok <- source_unmarked(task),
@@ -201,6 +218,44 @@ defmodule Oneiroi.Sunna.Queue.Task.Triage do
          {:ok, owing} <- owing_step(s, task, act, c.owing),
          :ok <- no_loop(task, c.waits, c.waits_in) do
       folded(s, task, act, owing, c)
+    end
+  end
+
+  defp sorted(t, c) do
+    filed = %E.TaskFiled{
+      actor: c.actor,
+      at: c.at,
+      id: c.id,
+      task: c.task,
+      state: "open",
+      conversation: nil,
+      surface: "release",
+      filer: "platform",
+      attached: nil,
+      named: c.why,
+      batch: nil,
+      labels: List.wrap(Map.get(t, :labels)),
+      source_waits: false
+    }
+
+    case c.into do
+      "triage" ->
+        [filed]
+
+      "accepted" ->
+        [
+          %{filed | state: "accepted"},
+          %E.TriageDecided{
+            actor: c.actor,
+            at: c.at,
+            id: c.id,
+            task: c.task,
+            what: "accepted",
+            labels: List.wrap(Map.get(t, :labels)),
+            source_waits: false,
+            note: c.why
+          }
+        ]
     end
   end
 

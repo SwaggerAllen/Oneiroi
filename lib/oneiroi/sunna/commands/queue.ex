@@ -543,6 +543,13 @@ defmodule Oneiroi.Sunna.Commands.Queue do
   # `template` what an accept landed with; `source_waits` whether its
   # source waits on it after an accept; `fold` what a fold wrote on its
   # source.
+  # The release's one sort of a task triage now covers (sunna/queue#14):
+  # `into` triage (an unstarted task in no batch) or accepted (started,
+  # or in a batch), `why` its words; a task already sorted is left.
+  defmodule SortTask do
+    use Oneiroi.Command, fields: [:id, :task, :into, :why], bounds: [into: 16]
+  end
+
   defmodule DecideTriage do
     use Oneiroi.Command,
       fields: [

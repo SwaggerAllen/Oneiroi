@@ -63,6 +63,56 @@ defmodule Oneiroi.Brain.QueueToolsTest do
   defp accepted!(ctx, n),
     do: {:ok, _} = Sunna.queue_triage_accept_standing(ctx.h, n, "for the test")
 
+  # sunna/queue#12, #15 examples 44 and 45: the conversation that filed a
+  # task never decides it, over the tool as over the service; her main
+  # conversation decides another conversation's filing, the record naming
+  # her and that conversation.
+  test "44, 45: triage over the tools, refused from the filing conversation", ctx do
+    ctx = %{ctx | turn: Map.put(ctx.turn, :surface_kind, :chat)}
+    run("queue_project_open", %{slug: "tr", name: "Tr"}, ctx.turn)
+    {:ok, batch} = Sunna.queue_make_batch(ctx.h, "twelve", ctx.andrew)
+    draft = [[%{name: "Draft", type: "draft", assignee: "resident:#{ctx.lily.id}"}]]
+    task = %{project: "tr", title: "Found", outcome: "the find", layers: draft}
+
+    "Opened task #" <> rest = run("queue_task_open", Map.put(task, :slug, "a"), ctx.turn)
+    {n, _} = Integer.parse(rest)
+    assert %{triage: "open"} = Sunna.queue_task(ctx.h, n).task
+
+    said =
+      run("queue_triage_accept", %{task: n, batch: batch, labels: ["bug"]}, ctx.turn)
+
+    assert said =~ "was filed from this conversation"
+    assert %{triage: "open"} = Sunna.queue_task(ctx.h, n).task
+
+    # Bulk accept is refused the same way, task by task.
+    said =
+      run("queue_triage_accept", %{tasks: [n], batch: batch, labels: ["bug"]}, ctx.turn)
+
+    assert said =~ "##{n} not accepted"
+
+    # Another conversation's filing (her work run's), accepted here.
+    {:ok, m} =
+      Sunna.queue_open_task(
+        ctx.h,
+        Map.merge(task, %{slug: "b", filing: %{conversation: "k-work-run", surface: "work"}}),
+        Actor.new(:resident, ctx.lily.id)
+      )
+
+    said =
+      run("queue_triage_accept", %{task: m, batch: batch, labels: ["bug"]}, ctx.turn)
+
+    assert said =~ "##{m} accepted"
+
+    assert %{triage: "accepted", triage_decision: %{"by" => by, "conversation" => conv}} =
+             Sunna.queue_task(ctx.h, m).task
+
+    assert by == "resident:#{ctx.lily.id}"
+    assert conv == ctx.turn.session_key
+
+    list = run("queue_triage", %{}, ctx.turn)
+    assert list =~ ~s("number":#{n})
+  end
+
   # sunna#135 (the witness, 2026-12-01): blocking her own activity is
   # always hers, ready or taken, with a reason.
   test "she blocks her own activity, ready or taken, with a reason", ctx do

@@ -1204,6 +1204,8 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
       "#{closed}##{t.number} #{t.title} · #{t.project} · #{t.status}#{classification(t)} · owner #{name_of(t.owner, names)}#{from}\nOutcome: #{t.outcome}\nIndex: #{t.index_doc}" <>
         docs_line(docs) <>
         waits_on_line(Map.get(page, :waits_on, [])) <>
+        triage_line(t) <>
+        held_lines(layers) <>
         Enum.map_join(Sunna.queue_lineage(page), "", &("\n" <> &1))
 
     questions = Map.get(page, :questions, [])
@@ -1232,6 +1234,47 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
 
     "#{head}\n#{layer_lines}#{removed_lines}#{waiting_line}\nHistory:\n#{history_lines}"
   end
+
+  # In triage (sunna/queue#6): nothing works it until it is accepted.
+  defp triage_line(%{triage: "open"} = t) do
+    holds =
+      case t.filing do
+        %{"attached" => %{"act" => act}} -> "it holds #{act}'s close"
+        _ -> "it holds nothing"
+      end
+
+    "\nIn triage: nothing is worked until a witness, or a resident from another conversation, accepts, folds or drops it; #{holds}."
+  end
+
+  defp triage_line(%{triage: what, triage_decision: %{"by" => by}}) when is_binary(what),
+    do: "\nTriage: #{what} by #{by}."
+
+  defp triage_line(_t), do: ""
+
+  # A step a filing holds, and a close recorded and waiting (sunna/queue#7, #11).
+  defp held_lines(layers) do
+    layers
+    |> List.flatten()
+    |> Enum.flat_map(fn a ->
+      held = Map.get(a, :held_by) || []
+      close = Map.get(a, :held_close)
+
+      cond do
+        is_map(close) and close != %{} ->
+          ["\n#{a.act_id}: its close waits (#{close["why"]}); held by #{filings(held)}."]
+
+        held != [] ->
+          ["\n#{a.act_id}: held by #{filings(held)} in triage; its close will wait."]
+
+        true ->
+          []
+      end
+    end)
+    |> Enum.join()
+  end
+
+  defp filings([]), do: "its spin-off wait"
+  defp filings(ns), do: Enum.map_join(ns, ", ", &"##{&1}")
 
   defp checked(h, citations) do
     case QueueDocs.check_all(h, citations) do

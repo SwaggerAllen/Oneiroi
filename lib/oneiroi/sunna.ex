@@ -535,6 +535,12 @@ defmodule Oneiroi.Sunna do
     do: Queue.triage_accept_standing(household_id, n, why)
   )
 
+  @doc "What the release's sort into triage would do, per house queue, writing nothing (sunna/queue#14)."
+  defexport(queue_triage_sort_preview(), do: Queue.triage_sort_preview())
+
+  @doc "Sorts one house queue into triage once (sunna/queue#14); `{:ok, plan}`."
+  defexport(queue_triage_sort(household_id), do: Queue.triage_sort(household_id))
+
   @doc "Completes triage transitions a stop left partway (sunna/queue#7, #9)."
   defexport(queue_triage_reconcile(household_id), do: Queue.triage_reconcile(household_id))
 

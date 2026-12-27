@@ -790,28 +790,33 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
       surface: filing["surface"],
       attached: attached,
       named: filing["named"],
+      # The filer's proposals, as filed (sunna/backlog#3), and the source's
+      # outcome as it reads now, which a fold carries back as `read`.
+      proposed: %{batch: filing["batch"], labels: filing["labels"] || []},
+      source_outcome: attached && source_outcome(h, attached),
       holds: attached && holds(h, attached),
       waits_on: Map.get(Reads.task_waits(h, [t.number]), t.number, []),
       # Whether its source waits on it now (sunna/queue#11), read off the
       # waits rather than what the filing said.
       source_waits: spun_on?(h, t.number),
-      requirements: %{
-        batch: requirement(t.batch || filing["batch"], filing["batch"]),
-        labels:
-          requirement(t.labels != [] && t.labels, filing["labels"] != [] && filing["labels"]),
-        layers: "filled"
-      },
+      requirements: requirements(t, filing),
       fold: if(attached, do: "open", else: "not attached to a step"),
       # Whether each decision is open now and, when not, why (sunna/queue#13).
-      actions: %{
-        accept: if(t.mark, do: "marked questionable: its mark ends first", else: nil),
-        fold: fold_closed(h, attached, t),
-        drop: nil
-      },
+      actions: %{accept: accept_closed(t), fold: fold_closed(h, attached, t), drop: nil},
       template: t.template,
       mark: t.mark
     }
   end
+
+  defp requirements(t, filing),
+    do: %{
+      batch: requirement(t.batch || filing["batch"], filing["batch"]),
+      labels: requirement(t.labels != [] && t.labels, filing["labels"] != [] && filing["labels"]),
+      layers: "filled"
+    }
+
+  defp accept_closed(%{mark: m}) when is_map(m), do: "marked questionable: its mark ends first"
+  defp accept_closed(_t), do: nil
 
   defp fold_closed(_h, nil, _t), do: "fold back: not attached to a step"
 
@@ -822,19 +827,51 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
     row = Scope.platform(fn -> Repo.get_by(S.Activity, household_id: h, act_id: act) end)
     src = Scope.platform(fn -> Repo.get_by(S.Task, household_id: h, number: source) end)
 
-    cond do
-      is_map(src) and is_map(src.mark) ->
-        "its source ##{source} is marked: folding waits for its mark to end"
-
-      is_map(row) and row.type not in Triage.work_types() and row.type != "review" ->
-        "fold back: #{act} takes no work"
-
-      true ->
-        nil
-    end
+    if is_map(src) and is_map(src.mark),
+      do: "its source ##{source} is marked: folding waits for its mark to end",
+      else: step_closed(h, row, act)
   end
 
   defp fold_closed(_h, _attached, _t), do: nil
+
+  defp step_closed(_h, nil, _act), do: nil
+
+  defp step_closed(h, %{type: "review", throwback: nil} = row, act) do
+    if earlier_work?(h, row), do: nil, else: "fold back: no work step before #{act} can take it"
+  end
+
+  defp step_closed(_h, %{type: "review"}, _act), do: nil
+
+  defp step_closed(_h, row, act) do
+    if row.type in Triage.work_types(), do: nil, else: "fold back: #{act} takes no work"
+  end
+
+  defp earlier_work?(h, row) do
+    work = Triage.work_types()
+
+    Scope.platform(fn ->
+      Repo.exists?(
+        from(a in S.Activity,
+          where:
+            a.household_id == ^h and a.task == ^row.task and a.layer < ^row.layer and
+              a.type in ^work
+        )
+      )
+    end)
+  end
+
+  defp source_outcome(h, %{"task" => source}) do
+    Scope.platform(fn ->
+      Repo.one(
+        from(t in S.Task,
+          where: t.household_id == ^h and t.number == ^source,
+          select: t.outcome
+        )
+      )
+    end)
+  end
+
+  defp source_outcome(_h, _attached), do: nil
 
   defp spun_on?(h, n) do
     Scope.platform(fn ->

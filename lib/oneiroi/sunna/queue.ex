@@ -31,6 +31,7 @@ defmodule Oneiroi.Sunna.Queue do
   alias Oneiroi.Sunna.Queue.Task.Listening
   alias Oneiroi.Sunna.Queue.Templates
   alias Oneiroi.Sunna.Queue.TriageDesk
+  alias Oneiroi.Sunna.Queue.TriageSort
 
   @doc false
   # The kinds this subsystem builds, gathered by `Oneiroi.Sunna.errors/0` (apsu#93).
@@ -67,7 +68,10 @@ defmodule Oneiroi.Sunna.Queue do
   # This subsystem's cron, `{queue, schedule, worker}`, gathered by `Oneiroi.Sunna.oban_queues/0` (apsu#93).
   def cron,
     do: [
-      {:sunna_work, "@reboot", Oneiroi.Sunna.Queue.BatchMigration}
+      {:sunna_work, "@reboot", Oneiroi.Sunna.Queue.BatchMigration},
+      # The release's one sort into triage (sunna/queue#14); a repeat
+      # leaves what it sorted.
+      {:sunna_work, "@reboot", Oneiroi.Sunna.Queue.TriageSort}
     ]
 
   @doc "Runs a job queued under `Oneiroi.Sunna.BatchMigration`, the old name of `BatchMigration` (one release)."
@@ -431,6 +435,12 @@ defmodule Oneiroi.Sunna.Queue do
 
   @doc "See `TriageDesk.reconcile/1`."
   defexport(triage_reconcile(household_id), do: TriageDesk.reconcile(household_id))
+
+  @doc "See `TriageSort.preview/0`."
+  defexport(triage_sort_preview(), do: TriageSort.preview())
+
+  @doc "See `TriageSort.sort/1`."
+  defexport(triage_sort(household_id), do: TriageSort.sort(household_id))
 
   @doc "See `Service.open_task/3`."
   defexport(open_task(household_id, attrs, actor),

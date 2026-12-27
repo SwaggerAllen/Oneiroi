@@ -175,6 +175,50 @@ defmodule Oneiroi.Brain.AutoMergeTest do
 
   defp merge_review(ctx, n), do: act(ctx, n, "PR review")
 
+  # sunna/merge_pass#3, sunna/queue#15 example 78: a source waiting on
+  # its spin-off is merged by neither route, and an ordinary wait holds
+  # no merge.
+  test "78: a spin-off wait holds the merge; an ordinary wait does not", ctx do
+    n = all_approved(ctx)
+    id = merge_review(ctx, n).act_id
+    assert {:ok, _} = Oneiroi.Sunna.queue_auto_merge_gate(ctx.h, n, id)
+
+    {:ok, other} =
+      Oneiroi.Fixtures.queue_open_task(
+        ctx.h,
+        %{
+          project: "q",
+          slug: "other",
+          title: "Other",
+          outcome: "o",
+          layers: [[%{name: "D", type: "draft", assignee: ctx.a_lily}]]
+        },
+        ctx.lily
+      )
+
+    :ok = Oneiroi.Sunna.queue_task_wait(ctx.h, n, other, "an ordinary wait", ctx.andrew)
+    assert {:ok, _} = Oneiroi.Sunna.queue_auto_merge_gate(ctx.h, n, id)
+
+    {:ok, spun} =
+      Oneiroi.Sunna.queue_open_task(
+        ctx.h,
+        %{
+          project: "q",
+          slug: "spun",
+          title: "Spun",
+          outcome: "s",
+          layers: [[%{name: "D", type: "draft", assignee: ctx.a_lily}]],
+          source: %{task: n, act: id},
+          filing: %{surface: "work", conversation: "k-run", source_waits: true}
+        },
+        ctx.lily
+      )
+
+    assert [^spun] = QueueAutoMerge.spin_offs(ctx.h, n)
+    assert {:held, "spin_off", line} = Oneiroi.Sunna.queue_auto_merge_gate(ctx.h, n, id)
+    assert line =~ "##{spun}"
+  end
+
   test "a questionable task leaves the merge candidates", ctx do
     n = all_approved(ctx)
     id = merge_review(ctx, n).act_id

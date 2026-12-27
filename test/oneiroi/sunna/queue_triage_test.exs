@@ -131,6 +131,55 @@ defmodule Oneiroi.Sunna.QueueTriageTest do
     assert s.acts["196.1"].status == "done"
   end
 
+  @answerer "resident:0b5f0c2e-6a52-4d8e-9a43-3f1d4f3c9e10"
+  defp ask(act),
+    do:
+      cmd(C.AddQuestion, %{
+        task: 196,
+        asks: act,
+        answerer: @answerer,
+        decision: "which way",
+        lean: "this way",
+        members: [@answerer]
+      })
+
+  test "19: an open question refuses the finish first, and nothing is recorded as held" do
+    s = held_source()
+    {s, _} = run!(s, ask("196.1"))
+    {s, result} = run(s, finish(196, "196.1"))
+    assert {:error, _} = result
+    assert error_named(result) =~ "196.1/q1"
+    assert s.acts["196.1"].status == "active"
+    assert Map.get(s, :held_closes, %{}) |> Map.get("196.1") |> is_nil()
+
+    {s, _} =
+      run!(
+        s,
+        cmd(C.AnswerQuestion, %{
+          task: 196,
+          question: "196.1/q1",
+          answer: "that way",
+          actor: Actor.new(:resident, "0b5f0c2e-6a52-4d8e-9a43-3f1d4f3c9e10")
+        })
+      )
+
+    {_s, events} = run!(s, finish(196, "196.1"))
+    assert [%E.CloseHeld{act: "196.1", why: "triage"}] = events
+  end
+
+  test "20: a question asked after the hold returns the close when it is taken up" do
+    s = held_source()
+    {s, [%E.CloseHeld{}]} = run!(s, finish(196, "196.1"))
+    {s, _} = run!(s, ask("196.1"))
+    {s, events} = run!(s, release(207, "accepted"))
+
+    assert %E.HeldCloseEnded{how: "returned"} =
+             Enum.find(events, &match?(%E.HeldCloseEnded{}, &1))
+
+    refute E.ActivityDone in kinds(events)
+    assert s.acts["196.1"].status == "active"
+  end
+
   test "17: accepted before her finish, the finish closes at once" do
     s = held_source()
     {s, _} = run!(s, release(207, "accepted"))

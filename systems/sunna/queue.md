@@ -2,6 +2,7 @@
 paths:
   - lib/oneiroi/sunna/queue.ex
   - lib/oneiroi/sunna/queue/**
+  - lib/mix/tasks/oneiroi.triage.preview.ex
   - lib/oneiroi_web/controllers/queue_controller.ex
   - lib/oneiroi_web/controllers/queue_json.ex
   - lib/oneiroi_web/channels/house_channel.ex
@@ -29,6 +30,7 @@ paths:
   - test/oneiroi/sunna/queue_waiver_test.exs
   - test/oneiroi/sunna/queue_triage_test.exs
   - test/oneiroi/sunna/queue_triage_desk_test.exs
+  - test/oneiroi/sunna/queue_triage_sort_test.exs
   - test/oneiroi/sunna/waiver_notes_test.exs
   - test/oneiroi_web/queue_routes_test.exs
   - test/oneiroi_web/succession_queue_routes_test.exs
