@@ -419,6 +419,61 @@ defmodule Oneiroi.Brain.TurnBoundTest do
     }
 
   # Every statement `fun` runs, each `{ms, its start}`.
+  # Every checkout the turn's processes hold, its whole time in
+  # milliseconds from its first statement's start to its last's end: a
+  # transaction's statements together (begin to commit or rollback), a
+  # statement outside one alone. The pool's limit is a checkout's.
+  defp checkouts(fun) do
+    parent = self()
+    id = make_ref()
+
+    :telemetry.attach(
+      id,
+      @event,
+      fn _event, measurements, meta, _config ->
+        if Oneiroi.StatementBudget.ours?(parent) do
+          ended = System.monotonic_time(:microsecond)
+          took = System.convert_time_unit(measurements[:total_time] || 0, :native, :microsecond)
+          send(parent, {id, {self(), meta.query, ended - took, ended}})
+        end
+      end,
+      nil
+    )
+
+    try do
+      result = fun.()
+      {result, id |> collect([]) |> held()}
+    after
+      :telemetry.detach(id)
+    end
+  end
+
+  defp held(entries) do
+    {done, _open} =
+      Enum.reduce(entries, {[], %{}}, fn {pid, query, from, to}, {done, open} ->
+        case {query, open[pid]} do
+          {"begin", nil} ->
+            {done, Map.put(open, pid, {from, []})}
+
+          {end_, {start, queries}} when end_ in ["commit", "rollback"] ->
+            {[{div(to - start, 1000), queries} | done], Map.delete(open, pid)}
+
+          {_query, {start, queries}} ->
+            {done,
+             Map.put(
+               open,
+               pid,
+               {start, [{div(to - from, 1000), String.slice(query, 0, 200)} | queries]}
+             )}
+
+          {_query, nil} ->
+            {[{div(to - from, 1000), [String.slice(query, 0, 200)]} | done], open}
+        end
+      end)
+
+    done
+  end
+
   defp timed_statements(fun) do
     parent = self()
     id = make_ref()
@@ -443,7 +498,8 @@ defmodule Oneiroi.Brain.TurnBoundTest do
     end
   end
 
-  test "a turn at six thousand bookmarks runs every statement under a second", c do
+  test "a turn at six thousand bookmarks runs every statement and every checkout under a second",
+       c do
     [heron | _] = seed(c, 1, 8)
     anchored(c, 1001, 7000)
     assert {:ok, _} = Madeleine.refresh(c.id, c.actor)
@@ -451,8 +507,12 @@ defmodule Oneiroi.Brain.TurnBoundTest do
 
     timed = fn query, _result, ms -> {ms, String.slice(query, 0, 300)} end
     {_, _, _} = measured(c, text, timed)
-    {{shown, _index}, statements, whole} = measured(c, text, timed)
+    {{{shown, _index}, statements, whole}, held} = checkouts(fn -> measured(c, text, timed) end)
     assert whole == [], "read whole: #{inspect(whole)}"
+
+    # The pool's limit is a checkout's: a transaction's statements together.
+    assert long(held) == [],
+           "checkouts past a second at 6,000 bookmarks: #{inspect(long(held), limit: :infinity, printable_limit: :infinity)}"
 
     # The index by recency, a recall turn's with no vector and the
     # standalone one, over the same bookmarks.
@@ -479,4 +539,80 @@ defmodule Oneiroi.Brain.TurnBoundTest do
 
     assert log =~ "the index by recency's bookmark read ran past its statement timeout"
   end
+
+  # Her reads' functions made slow in the test's transaction: every
+  # bookmark's room and every admission check sleeps, so each statement
+  # over them runs past its bound.
+  defp slowed do
+    Repo.query!("RESET ROLE")
+
+    for sql <- [
+          "ALTER FUNCTION kumbukumbu_bookmark_room(uuid, text, text) RENAME TO kumbukumbu_bookmark_room_fast",
+          """
+          CREATE FUNCTION kumbukumbu_bookmark_room(p_resident uuid, p_key text, p_ref text)
+          RETURNS TABLE (domain_key jsonb, labels jsonb[]) LANGUAGE sql VOLATILE AS $$
+            SELECT r.domain_key, r.labels
+            FROM kumbukumbu_bookmark_room_fast(p_resident, p_key, p_ref) r, pg_sleep(0.05)
+          $$
+          """,
+          "ALTER FUNCTION kumbukumbu_recall_in_reach(jsonb[], text, text) RENAME TO kumbukumbu_recall_in_reach_fast",
+          """
+          CREATE FUNCTION kumbukumbu_recall_in_reach(p_labels jsonb[], p_person text, p_domain text)
+          RETURNS boolean LANGUAGE sql VOLATILE AS $$
+            SELECT f FROM kumbukumbu_recall_in_reach_fast(p_labels, p_person, p_domain) f, pg_sleep(0.05)
+          $$
+          """
+        ],
+        do: Repo.query!(sql)
+
+    Repo.query!("SET ROLE oneiroi_app")
+  end
+
+  # A checkout of the turn's held past a second, with its slowest
+  # statements, for the failure's message.
+  defp long(held),
+    do:
+      for(
+        {ms, queries} <- held,
+        ms >= 1000,
+        do: {ms, queries |> Enum.sort_by(&elem(&1, 0), :desc) |> Enum.take(3)}
+      )
+
+  test "a turn over slow reads holds no checkout past a second (apsu#97)", c do
+    [heron | _] = seed(c, 1, 8)
+    text = "the heron by the water, #{c.slug}:#{heron}"
+    {_, _, []} = measured(c, text)
+
+    # Every bounded read of a checkout runs past its own bound, and
+    # together they would hold the checkout for seconds.
+    configure(%{{:apsu, :nearest_timeout_ms} => 400, {:apsu, :nearest_checkout_ms} => 500})
+    slowed()
+
+    log =
+      capture_log(fn ->
+        {{{_shown, _index}, _, []}, held} = checkouts(fn -> measured(c, text) end)
+
+        assert long(held) == [],
+               "checkouts past a second: #{inspect(long(held), limit: :infinity, printable_limit: :infinity)}"
+      end)
+
+    assert log =~ "the ranked index's bookmark read ran past its statement timeout"
+  end
+
+  test "recall's admitted read past its timeout admits none and the turn goes on (kumbukumbu/retrieval#10)",
+       c do
+    admission = c.id |> Kumbukumbu.common_recall_admission(nil, []) |> Map.put(:locked, [])
+    read = fn -> Kumbukumbu.common_recall_admitted(c.id, :turn, turns_query(c), admission) end
+    assert [_ | _] = read.()
+
+    configure(%{{:apsu, :nearest_timeout_ms} => 20})
+    slowed()
+
+    log = capture_log(fn -> assert [] == read.() end)
+    assert log =~ "recall's admitted read of its turn records ran past its statement timeout"
+    assert log =~ "kumbukumbu_recall_admission_timed_out"
+  end
+
+  defp turns_query(c),
+    do: Kumbukumbu.common_recall_turns_query(c.id, ["transcript/#{c.key}/#{c.ref}"], [])
 end

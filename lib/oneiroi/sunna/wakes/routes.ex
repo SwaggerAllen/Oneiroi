@@ -7,6 +7,8 @@ defmodule Oneiroi.Sunna.Wakes.Routes do
   beats and for a house check-in.
   """
 
+  require Logger
+
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
@@ -54,10 +56,11 @@ defmodule Oneiroi.Sunna.Wakes.Routes do
          since = Clock.now(),
          # An answer that outlasts the wait answers the letter when its
          # turn ends (brain#166), by the same rule.
-         # A turn that failed is recorded failed on the log (sunna/wake#3).
+         # A turn that failed is recorded failed on the log (sunna/wake#3),
+         # and one that crashed or never ran wakes her again (sunna/wakes#4).
          {:ok, answer} <-
-           Wake.log_fail(
-             resident_id,
+           resident_id
+           |> Wake.log_fail(
              logged_id(logged),
              Wake.wake(
                resident_id,
@@ -70,7 +73,8 @@ defmodule Oneiroi.Sunna.Wakes.Routes do
                recall: letters_recall(letters, numbers),
                late: &answer_letters(resident_id, key, target, &1, since)
              )
-           ) do
+           )
+           |> retry_letters(resident_id, logged_id(logged), letters, numbers, actor) do
       _ = answer_letters(resident_id, key, target, {:ok, answer}, since)
       :ok
     else
@@ -705,6 +709,92 @@ defmodule Oneiroi.Sunna.Wakes.Routes do
          )}
     end
   end
+
+  # A letter wake whose turn crashed or never ran (sunna/wakes#4): its
+  # letters with a retry left wake her again once their wait is out; one
+  # whose last try this was stays woken, and the conversation that sent
+  # it is told. Answers the wake's result as it was given.
+  defp retry_letters({:error, reason} = failed, resident_id, wake_id, letters, numbers, actor) do
+    if Wake.retry?(reason) do
+      retries = Config.fetch!(:sunna, :letter_wake_retries)
+
+      command = %Commands.FailLettersWake{
+        actor: actor,
+        at: Clock.now(),
+        id: resident_id,
+        wake_id: wake_id,
+        numbers: numbers,
+        delays: for(n <- 1..retries//1, do: Wake.retry_seconds(n))
+      }
+
+      case Commands.schedule_dispatch_sited(command) do
+        {:ok, [%Events.LettersWakeFailed{numbers: all, retried: retried} | _]} ->
+          given_up = Enum.filter(letters, &(&1.number in all and &1.number not in retried))
+          _ = undelivered(resident_id, given_up, retries + 1, reason)
+          failed
+
+        _nothing ->
+          failed
+      end
+    else
+      failed
+    end
+  end
+
+  defp retry_letters(woken, _resident_id, _wake_id, _letters, _numbers, _actor), do: woken
+
+  # Each conversation that sent a letter whose last try failed is told
+  # (sunna/wakes#4), once for its letters, by a platform letter: one of
+  # hers, or a housemate's under her own numbers. The platform's, the
+  # household watch's and her threads' letters have no conversation to
+  # tell; the failed wakes on the log are their record.
+  defp undelivered(_resident_id, [], _tries, _reason), do: :ok
+
+  defp undelivered(resident_id, letters, tries, reason) do
+    letters
+    |> Enum.map(&sender(resident_id, &1))
+    |> Enum.reject(&is_nil/1)
+    |> Enum.group_by(fn {to, key, _number, _whose} -> {to, key} end)
+    |> Enum.each(fn {{to, key}, sent} ->
+      {_, _, _, whose} = hd(sent)
+
+      text =
+        Nisaba.render_prompt!("letters_wake_undelivered", %{
+          letters: Enum.map_join(sent, ", ", fn {_, _, n, _} -> "##{n}" end),
+          chat: whose,
+          tries: tries,
+          failure: failure_words(reason)
+        })
+
+      case Kumbukumbu.letter_to_session(to, key, text, Actor.platform()) do
+        {:ok, _} -> :ok
+        {:error, e} -> Logger.warning("letter wake's sender not told: #{inspect(e)}")
+      end
+    end)
+  end
+
+  # Who sent a letter, as the conversation to tell: her own, or a
+  # housemate's, by the number her copy of it carries.
+  defp sender(resident_id, %{from_session: key} = l) when is_binary(key),
+    do: {resident_id, key, l.number, "your Oneiroi chat"}
+
+  defp sender(resident_id, %{link: %{"direction" => "from", "resident_id" => from, "number" => n}})
+       when is_binary(from) and is_integer(n) do
+    with %{from_session: key} when is_binary(key) <- Kumbukumbu.letter(from, n),
+         {:ok, %{name: name}} <- AgathosDaimon.fetch(resident_id) do
+      {from, key, n, "#{name}'s Oneiroi chat"}
+    else
+      _no_conversation -> nil
+    end
+  end
+
+  defp sender(_resident_id, _letter), do: nil
+
+  defp failure_words(%{kind: kind, meaning: meaning}) when is_binary(meaning),
+    do: "#{meaning} (#{kind})"
+
+  defp failure_words(%{kind: kind}), do: to_string(kind)
+  defp failure_words(other), do: inspect(other, limit: 5, printable_limit: 200)
 
   defp logged_id({:ok, wake_id}), do: wake_id
   defp logged_id(_unlogged), do: nil

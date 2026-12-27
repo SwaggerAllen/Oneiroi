@@ -35,6 +35,7 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore.Admission do
 
   import Ecto.Query, only: [dynamic: 2, from: 2, subquery: 1]
 
+  alias Oneiroi.Apsu.Nearest
   alias Oneiroi.Repo
 
   @type rule :: :journal | :letter | :turn | :range | :bookmark | :own
@@ -195,7 +196,8 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore.Admission do
 
   @doc "The rows of `admitted/3`, read."
   @spec all(Ecto.Queryable.t(), rule(), t()) :: [map()]
-  def all(base, rule, admission), do: Repo.all(admitted(base, rule, admission))
+  def all(base, rule, admission),
+    do: Repo.all(admitted(base, rule, admission), Nearest.savepoint())
 
   defp room(%{person: person, domain: domain}), do: {person, domain}
   defp room(_common), do: {nil, nil}

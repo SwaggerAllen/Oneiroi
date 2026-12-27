@@ -152,7 +152,10 @@ defmodule Oneiroi.Sunna.QuestionWakeRetryTest do
     assert :ok = attempt(ctx, 2)
     assert_received {:woken, ^lily, _note}
 
-    assert [_failed, second] = eventually(fn -> question_wakes(ctx) end, &(length(&1) == 2))
+    # Both may carry the same instant, so the retry is the wake that is
+    # not the first, never the later of the two by `at`.
+    wakes = eventually(fn -> question_wakes(ctx) end, &(length(&1) == 2))
+    assert [second] = Enum.reject(wakes, &(&1.wake_id == first.wake_id))
     assert second.read_at
     refute second.failed_at
 
