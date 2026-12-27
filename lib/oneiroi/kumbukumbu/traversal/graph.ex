@@ -34,8 +34,10 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
 
   import Ecto.Query, only: [from: 2]
   import Oneiroi.Scope, only: [tenant: 0, tenant: 1]
+  alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.ConversationStore.Message
   alias Oneiroi.Kumbukumbu.MemoryStore.Bookmark
+  alias Oneiroi.Kumbukumbu.Retrieval
   alias Oneiroi.Kumbukumbu.RetrievalStore
   alias Oneiroi.Kumbukumbu.RetrievalStore.{CitationEdge, Edge, TurnEdge, UseCitation}
   alias Oneiroi.Kumbukumbu.Traversal.Expression
@@ -43,13 +45,22 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
 
-  @doc "The resident's graph, under her slug."
-  @spec for_resident(String.t(), String.t()) :: Oneiroi.Kumbukumbu.Traversal.Engine.graph()
-  def for_resident(resident_id, slug) do
+  @doc """
+  The resident's graph, under her slug. `opts` may hold `admit`, a
+  function given citations that answers the set of them the caller
+  admits: a record outside it is absent from `nodes` (never reached,
+  followed or counted), and a noun's observation is followed only where
+  the observation's own citation is in it.
+  """
+  @spec for_resident(String.t(), String.t(), keyword()) ::
+          Oneiroi.Kumbukumbu.Traversal.Engine.graph()
+  def for_resident(resident_id, slug, opts \\ []) do
+    admit = Keyword.get(opts, :admit)
+
     %{
-      nodes: &nodes(resident_id, slug, &1),
-      conns: &conns(resident_id, slug, &1, &2),
-      resolve: &resolve(resident_id, slug, &1, &2)
+      nodes: &nodes(resident_id, slug, &1, admit),
+      conns: &conns(resident_id, slug, &1, &2, admit),
+      resolve: &resolve(resident_id, slug, &1, &2, admit)
     }
   end
 
@@ -59,7 +70,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
     sources = anchors |> Enum.uniq() |> Enum.map(&(prefix <> &1))
 
     resident_id
-    |> conns(slug, sources, :both)
+    |> conns(slug, sources, :both, nil)
     |> Enum.map(fn conn ->
       %{
         from: String.replace_prefix(conn.from, prefix, ""),
@@ -87,9 +98,16 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
   @spec turn(String.t(), String.t(), String.t()) :: String.t()
   def turn(slug, key, ref), do: "#{slug}:transcript/#{key}/#{ref}"
 
-  @doc "What a citation names: `{:bookmark, n}`, `{:turn, key, ref}` or `:none`, under `slug`."
+  @doc """
+  What a citation names under `slug`: `{:bookmark, n}`, `{:turn, key,
+  ref}`, `{:record, kind, target}` for a record of any other kind common
+  recall admits (`target` its `<kind>/<id>`, no slug), or `:none`.
+  """
   @spec parse(String.t(), String.t()) ::
-          {:bookmark, pos_integer()} | {:turn, String.t(), String.t()} | :none
+          {:bookmark, pos_integer()}
+          | {:turn, String.t(), String.t()}
+          | {:record, String.t(), String.t()}
+          | :none
   def parse(slug, citation) do
     case Expression.elements(citation) do
       [^slug, "bookmark", n] ->
@@ -101,6 +119,11 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
       [^slug, "transcript", key, ref] ->
         {:turn, key, ref}
 
+      [^slug, kind | [_ | _] = segs] when kind not in ["bookmark", "transcript"] ->
+        if Retrieval.common_recall_admits_kind?(kind) and "" not in segs,
+          do: {:record, kind, Enum.join([kind | segs], "/")},
+          else: :none
+
       _other ->
         :none
     end
@@ -108,8 +131,56 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
 
   # ---- nodes ----
 
-  defp nodes(resident_id, slug, citations) do
+  defp nodes(resident_id, slug, citations, admit) do
     parsed = Enum.map(citations, &{&1, parse(slug, &1)})
+    records = for {c, {:record, kind, t}} <- parsed, do: {c, kind, t}
+
+    resident_id
+    |> own_nodes(parsed)
+    |> Map.merge(record_nodes(resident_id, records))
+    |> admitted(admit)
+  end
+
+  # Only what the caller admits is there at all.
+  defp admitted(nodes, nil), do: nodes
+  defp admitted(nodes, _admit) when map_size(nodes) == 0, do: nodes
+
+  defp admitted(nodes, admit),
+    do: Map.take(nodes, nodes |> Map.keys() |> admit.() |> Enum.to_list())
+
+  # Her records of the other admitted kinds, each there when its owner
+  # answers for it as recall reads it, at the time its revision names
+  # (a document's revision is its words' hash, and sorts first).
+  defp record_nodes(_resident_id, []), do: %{}
+
+  defp record_nodes(resident_id, records) do
+    meta =
+      records_port().recall_metadata_many(
+        resident_id,
+        records |> Enum.map(&elem(&1, 2)) |> Enum.uniq()
+      )
+
+    for {c, kind, t} <- records, is_map(meta[t]), into: %{} do
+      {c, %{kind: node_kind(kind), time: [revision_micros(meta[t][:revision]), 0]}}
+    end
+  end
+
+  @named ~w(journal scenes position letter noun observation alias house)
+  defp node_kind(kind) when kind in @named, do: kind
+  defp node_kind(_document), do: "document"
+
+  defp revision_micros(revision) when is_binary(revision) do
+    case DateTime.from_iso8601(revision) do
+      {:ok, at, _offset} -> micros(at)
+      _hash -> 0
+    end
+  end
+
+  defp revision_micros(_revision), do: 0
+
+  defp records_port, do: Config.fetch!(:kumbukumbu, :records)
+
+  defp own_nodes(resident_id, parsed) do
     numbers = for {_c, {:bookmark, n}} <- parsed, do: n
     turns = for {_c, {:turn, k, r}} <- parsed, do: {k, r}
 
@@ -148,7 +219,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
     end
   end
 
-  defp node(:none, _bookmarks, _turns), do: nil
+  defp node(_other, _bookmarks, _turns), do: nil
 
   defp turn_times([]), do: %{}
 
@@ -171,17 +242,224 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
 
   # ---- connections ----
 
-  defp conns(resident_id, slug, sources, dir) do
+  defp conns(resident_id, slug, sources, dir, admit) do
     parsed = Enum.map(sources, &parse(slug, &1))
     numbers = for {:bookmark, n} <- parsed, do: n
     turns = for {:turn, k, r} <- parsed, do: {k, r}
+    records = for {:record, _kind, t} <- parsed, do: t
 
-    Scope.resident(resident_id, fn ->
-      learned(numbers, dir, slug) ++
-        turn_learned(numbers, turns, dir, slug) ++
-        citations(numbers, dir, slug) ++
-        spans(numbers, turns, dir, slug) ++ used(numbers, turns, dir, slug)
+    own =
+      Scope.resident(resident_id, fn ->
+        learned(numbers, dir, slug) ++
+          turn_learned(numbers, turns, dir, slug) ++
+          (numbers |> citations(dir, slug) |> in_word_order(slug)) ++
+          spans(numbers, turns, dir, slug) ++ used(numbers, turns, records, dir, slug)
+      end)
+
+    targets = parsed |> Enum.map(&target_of/1) |> Enum.reject(&is_nil/1)
+
+    (own ++
+       authored(resident_id, slug, targets, dir, admit) ++
+       record_learned(resident_id, slug, targets, dir))
+    |> Enum.map(&Map.merge(%{ordinal: nil, occurrence: nil}, &1))
+  end
+
+  defp target_of({:bookmark, n}), do: Ref.target("bookmark", n)
+  defp target_of({:turn, k, r}), do: "transcript/#{k}/#{r}"
+  defp target_of({:record, _kind, t}), do: t
+  defp target_of(:none), do: nil
+
+  defp cited(slug, target), do: slug <> ":" <> target
+
+  # A bookmark's own citation of a bookmark carries its place in the
+  # citing bookmark's words (its line, then its summary) and the record
+  # it names, as every authored citation does: `ordinal` and
+  # `occurrence`. A co-citation is no one record's words.
+  defp in_word_order([], _slug), do: []
+
+  defp in_word_order(conns, slug) do
+    citing =
+      for c <- conns, c.label in ["cites", "cited by"], uniq: true do
+        {:bookmark, n} = parse(slug, if(c.label == "cites", do: c.from, else: c.to))
+        n
+      end
+
+    ordinals = authored_of(citing)
+
+    Enum.map(conns, fn
+      %{label: label} = c when label in ["cites", "cited by"] ->
+        {source, target} = if label == "cites", do: {c.from, c.to}, else: {c.to, c.from}
+        {:bookmark, s} = parse(slug, source)
+        {:bookmark, t} = parse(slug, target)
+        ordinal = ordinals |> Map.get(s, []) |> first_ordinal(&(&1["target"] == t))
+        Map.merge(c, %{ordinal: ordinal, occurrence: target})
+
+      c ->
+        c
     end)
+  end
+
+  # Each bookmark's authored occurrences (seshat#173, seshat#174), as kept on it.
+  defp authored_of([]), do: %{}
+
+  defp authored_of(numbers) do
+    from(b in Bookmark,
+      where: ^tenant(),
+      where: b.number in ^numbers,
+      select: {b.number, b.authored_citations}
+    )
+    |> Repo.all()
+    |> Map.new(fn {n, occs} -> {n, occs |> List.wrap() |> Enum.map(&stringed/1)} end)
+  end
+
+  defp stringed(occ), do: Map.new(occ, fn {k, v} -> {to_string(k), v} end)
+
+  # The first active occurrence's place, among those `wanted` picks.
+  defp first_ordinal(occs, wanted) do
+    occs
+    |> Enum.filter(&(wanted.(&1) and &1["revoked"] != true))
+    |> Enum.map(& &1["ordinal"])
+    |> Enum.filter(&is_integer/1)
+    |> Enum.min(fn -> nil end)
+  end
+
+  # ---- authored citations between the other admitted kinds ----
+
+  # Any admitted record citing an admitted record by an authored
+  # citation (kumbukumbu/traversal#5): stored from the citing to the
+  # cited, *cites* out and *cited by* in, scored as a bookmark's own
+  # citation is (kumbukumbu#53), never decayed. A bookmark citing a
+  # bookmark is the edges' fold's, above. A bookmark's occurrence counts
+  # only while bound for following and not revoked (seshat#173,
+  # seshat#174); a noun's, only where the observation that makes it is
+  # admitted. A source citing one record twice is one connection, at its
+  # first place.
+  defp authored(_resident_id, _slug, [], _dir, _admit), do: []
+
+  defp authored(resident_id, slug, targets, dir, admit) do
+    out =
+      if dir in [:out, :both],
+        do: records_port().citation_links(resident_id, targets, :from),
+        else: []
+
+    back =
+      if dir in [:in, :both],
+        do: records_port().citation_links(resident_id, targets, :to),
+        else: []
+
+    {keep, place} = followable(resident_id, slug, out ++ back, admit)
+    b = Config.fetch!(:kumbukumbu, :edge_citation_permille) / 1000
+
+    (for(l <- out, keep.(l), do: authored_conn(slug, place.(l), "cites", "out", b)) ++
+       for(l <- back, keep.(l), do: authored_conn(slug, place.(l), "cited by", "in", b)))
+    |> Enum.group_by(&{&1.from, &1.to, &1.dir})
+    |> Enum.sort()
+    |> Enum.map(fn {_pair, cs} -> Enum.min_by(cs, & &1.ordinal) end)
+  end
+
+  defp authored_conn(slug, l, label, dir, b) do
+    {from, to} = if dir == "out", do: {l.from, l.to}, else: {l.to, l.from}
+
+    %{
+      from: cited(slug, from),
+      to: cited(slug, to),
+      type: "citation",
+      label: label,
+      via: nil,
+      score: b,
+      dir: dir,
+      ordinal: l.ordinal,
+      occurrence: cited(slug, l.to)
+    }
+  end
+
+  defp followable(resident_id, slug, links, admit) do
+    admitted? = fn l ->
+      parse(slug, cited(slug, l.from)) != :none and parse(slug, cited(slug, l.to)) != :none and
+        not (String.starts_with?(l.from, "bookmark/") and String.starts_with?(l.to, "bookmark/"))
+    end
+
+    links = Enum.filter(links, admitted?)
+
+    marks =
+      for %{record: {"bookmark", n}} <- links,
+          {number, ""} <- [Integer.parse(n)],
+          uniq: true,
+          do: number
+
+    occs = Scope.resident(resident_id, fn -> authored_of(marks) end)
+    vias = for %{via: v} when is_binary(v) <- links, uniq: true, do: cited(slug, v)
+    open = if admit && vias != [], do: MapSet.new(admit.(vias)), else: MapSet.new(vias)
+
+    keep = fn l ->
+      admitted?.(l) and bookmark_active?(l, occs) and
+        (is_nil(l.via) or MapSet.member?(open, cited(slug, l.via)))
+    end
+
+    place = fn
+      %{record: {"bookmark", _n}} = l -> %{l | ordinal: bookmark_ordinal(l, occs)}
+      l -> l
+    end
+
+    {keep, place}
+  end
+
+  # A bookmark's occurrence follows only while bound and not revoked, as
+  # kept on the bookmark; its place is the one kept there.
+  defp bookmark_active?(%{record: {"bookmark", _n}} = l, occs),
+    do: bookmark_ordinal(l, occs) != nil
+
+  defp bookmark_active?(_link, _occs), do: true
+
+  defp bookmark_ordinal(%{record: {"bookmark", n}, string: string}, occs) do
+    case Integer.parse(n) do
+      {number, ""} ->
+        occs
+        |> Map.get(number, [])
+        |> first_ordinal(&(&1["citation"] == string and &1["bound"] == true))
+
+      _other ->
+        nil
+    end
+  end
+
+  # ---- learned connections between records of different kinds ----
+
+  # A learned connection between records of different kinds
+  # (kumbukumbu#220): `memory`, as a learned edge, read once the refold
+  # is swapped in. One whose end names a document by its lineage alone
+  # is not read here.
+  defp record_learned(_resident_id, _slug, [], _dir), do: []
+
+  defp record_learned(resident_id, slug, targets, dir) do
+    if RetrievalStore.edge_tables_refold_swapped?() do
+      out =
+        if dir in [:out, :both],
+          do:
+            for(
+              e <- Scope.resident(resident_id, fn -> RetrievalStore.record_edges(targets) end),
+              do: {e.source, e.destination, e.w, "learned", "out"}
+            ),
+          else: []
+
+      back =
+        if dir in [:in, :both],
+          do:
+            for(
+              e <-
+                Scope.resident(resident_id, fn -> RetrievalStore.record_edges_into(targets) end),
+              do: {e.destination, e.source, e.w, "learned (in)", "in"}
+            ),
+          else: []
+
+      for {from, to, w, label, d} <- out ++ back,
+          parse(slug, cited(slug, from)) != :none,
+          parse(slug, cited(slug, to)) != :none,
+          not (String.starts_with?(from, "bookmark/") and String.starts_with?(to, "bookmark/")),
+          do: link(cited(slug, from), cited(slug, to), label, w, d)
+    else
+      []
+    end
   end
 
   # A used bookmark's two turn connections (kumbukumbu#158), learned, read
@@ -254,10 +532,10 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
   # turn to the record, scored 0, *used* out of the turn and *used in*
   # back from the record; a bookmark or a turn alone, the kinds a
   # traversal reaches.
-  defp used([], [], _dir, _slug), do: []
+  defp used([], [], [], _dir, _slug), do: []
 
-  defp used(numbers, turns, dir, slug) do
-    targets = Enum.map(numbers, &Ref.target("bookmark", &1))
+  defp used(numbers, turns, records, dir, slug) do
+    targets = Enum.map(numbers, &Ref.target("bookmark", &1)) ++ records
     wanted = MapSet.new(turns)
     keys = turns |> Enum.map(&elem(&1, 0)) |> Enum.uniq()
     refs = turns |> Enum.map(&elem(&1, 1)) |> Enum.uniq()
@@ -292,7 +570,8 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
   defp used_target(slug, "transcript/" <> _ = t),
     do: if(parse(slug, "#{slug}:#{t}") == :none, do: nil, else: "#{slug}:#{t}")
 
-  defp used_target(_slug, _other), do: nil
+  defp used_target(slug, other),
+    do: if(parse(slug, "#{slug}:#{other}") == :none, do: nil, else: "#{slug}:#{other}")
 
   defp cite(from, to, label, dir),
     do: %{from: from, to: to, type: "citation", label: label, via: nil, score: 0.0, dir: dir}
@@ -571,6 +850,22 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
     }
 
   # ---- a start selector ----
+
+  defp resolve(resident_id, slug, els, limit, admit) do
+    resident_id
+    |> resolve(slug, els, limit)
+    |> then(fn
+      [] ->
+        []
+
+      found when is_nil(admit) ->
+        found
+
+      found ->
+        open = MapSet.new(admit.(found))
+        Enum.filter(found, &MapSet.member?(open, &1))
+    end)
+  end
 
   defp resolve(resident_id, slug, els, limit) do
     candidates =

@@ -663,7 +663,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Service do
 
   # ---- a record read back from its row ----
 
-  @keys ~w(expression start start_docs held_start hops revisits reached filtered notices citation kind time term docs items held conns from to type label via score dir member hop source target base continued_hop carry returned rating steps origin then targets run connection block added removed records)
+  @keys ~w(expression start start_docs held_start hops revisits reached filtered notices citation kind time term docs items held conns from to type label via score dir member hop source target base continued_hop carry returned rating steps origin then targets run connection block added removed records ordinal occurrence)
 
   @doc "A record as stored (string keys) read back with the engine's keys."
   @spec load(map() | nil) :: map() | nil

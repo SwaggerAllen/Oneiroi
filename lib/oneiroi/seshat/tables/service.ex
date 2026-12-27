@@ -1074,6 +1074,66 @@ defmodule Oneiroi.Seshat.Tables.Service do
       |> where_identity(match)
       |> Repo.all()
 
+  @doc """
+  The occurrences in the words of the records `kinds` and `ids` name
+  (seshat#145), none attached afterwards: the citing side of a traversal's
+  authored connections (kumbukumbu/traversal#5). The caller pairs them.
+  """
+  def record_references_in(kinds, ids),
+    do:
+      Repo.all(
+        from(r in RecordReference,
+          where: ^tenant(),
+          where: r.record_kind in ^kinds and r.record_id in ^ids and is_nil(r.attached_by),
+          order_by: [r.record_kind, r.record_id, r.ordinal]
+        )
+      )
+
+  @doc """
+  The occurrences in records' words naming one of `identities` of
+  `kinds` under `slug`, none attached afterwards: the cited side of a
+  traversal's authored connections (kumbukumbu/traversal#5).
+  """
+  def record_references_naming(slug, kinds, identities),
+    do:
+      Repo.all(
+        from(r in RecordReference,
+          where: ^tenant(),
+          where:
+            r.slug == ^slug and r.kind in ^kinds and r.identity in ^identities and
+              is_nil(r.attached_by),
+          order_by: [r.record_kind, r.record_id, r.ordinal]
+        )
+      )
+
+  @doc "The references of the documents at `paths`, in their order."
+  def references_in(paths),
+    do:
+      Repo.all(
+        from(r in Reference,
+          where: ^tenant(),
+          where: r.from_path in ^paths,
+          order_by: [r.from_path, r.ordinal]
+        )
+      )
+
+  @doc """
+  The documents' references naming one of `identities` of `kinds`, or
+  one of the documents at `paths`, under `slug`.
+  """
+  def references_naming(slug, kinds, identities, paths),
+    do:
+      Repo.all(
+        from(r in Reference,
+          where: ^tenant(),
+          where:
+            r.slug == ^slug and
+              ((r.kind in ^kinds and r.identity in ^identities) or
+                 (is_nil(r.identity) and r.path in ^paths)),
+          order_by: [r.from_path, r.ordinal]
+        )
+      )
+
   @doc "One record's occurrences, its words' first and then each attached, in order."
   def record_references(record_kind, record_id),
     do:

@@ -1699,6 +1699,12 @@ defmodule Oneiroi.Seshat do
     do: Citations.at_write_check_fields(writer, fields, keys)
   )
 
+  @doc "Memory's records port: her authored citations out of `targets` or into them, for a traversal (kumbukumbu/traversal#5)."
+  @impl Oneiroi.Kumbukumbu.Memory.Records
+  defexport(citation_links(resident_id, targets, side),
+    do: Citations.links(resident_id, targets, side)
+  )
+
   @doc "Every written citation in order, each with its own position."
   @spec citation_occurrences(String.t()) :: [map()]
   @impl Oneiroi.Kumbukumbu.Memory.Records

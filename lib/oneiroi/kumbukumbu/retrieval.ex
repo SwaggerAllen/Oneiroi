@@ -35,6 +35,10 @@ defmodule Oneiroi.Kumbukumbu.Retrieval do
   alias Oneiroi.Kumbukumbu.Retrieval.RecordChunks
 
   defexport(common_recall_admit(arg1, arg2, arg3), do: CommonRecall.admit(arg1, arg2, arg3))
+  defexport(common_recall_admits_kind?(arg1), span: false, do: CommonRecall.admits_kind?(arg1))
+  defexport(common_recall_chunked_kinds, span: false, do: CommonRecall.chunked_kinds())
+  defexport(common_recall_noun_part_kinds, span: false, do: CommonRecall.noun_part_kinds())
+  defexport(common_recall_separate_folders, span: false, do: CommonRecall.separate_folders())
 
   defexport(common_recall_bookmarks(arg1, arg2, arg3, arg4),
     do: CommonRecall.bookmarks(arg1, arg2, arg3, arg4)
