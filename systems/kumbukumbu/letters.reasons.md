@@ -222,7 +222,7 @@ A letter number belongs to its holder, and a letter between residents is two cop
 ## kumbukumbu#241
 
 Every unread count, every tick and every inbox loaded every letter she had ever had, words included, and filtered them in memory, several times a minute per resident. Their answers depend on three events and on no word of any letter, and an envelope is a few hundred bytes where a letter can be thousands. The rows already hold every envelope, written in the projection's own commit, so a second durable copy would be one more thing to keep in step; the model is the memory in front of them and the version that says when it is stale. The read's fold keeps its one statement because rewriting it as a read and a write per letter would change its cost and its locks for the sake of a two-line append; the property test makes any drift between the statement and the transform a red build. The words are read only where they are shown.
-Text until PR #PRNUM.
+Text until PR #473.
 
 ## #2
 
