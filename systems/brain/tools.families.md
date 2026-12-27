@@ -396,7 +396,7 @@ Every string parameter of a write action is citable, taking `content` or `from` 
 
 ## Verb grammar (brain/tools#2 to #15)
 
-These tables carry the verb grammar's decisions, brain/tools#2 to brain/tools#15. They hold while the grammar switch (brain/tools#2) chooses verbs; with it on nouns, the tables above hold unchanged. A star marks a field in a tool's `required` list. The build may change the wording of descriptions within brain/tools#8, and the exact spelling of an address while brain/tools#3's one-handler rule and the address table hold; it never changes which fields exist, which are required, or the list of differences (brain/tools#6).
+These tables carry the verb grammar's decisions, brain/tools#2 to brain/tools#15. They hold while the grammar switch (brain/tools#2) chooses verbs; with it on nouns, the tables above hold unchanged. A star marks a field in a tool's `required` list. A description's wording may change within brain/tools#8, and an address's exact spelling while brain/tools#3's one-handler rule and the address table hold; neither ever changes which fields exist, which are required, or the list of differences (brain/tools#6).
 
 ### Shared fields (brain/tools#3)
 
@@ -644,7 +644,7 @@ This is the whole list. Anything else that differs is a defect.
 4. **Combinations with no new form that are not settled.** `task_wait` with both `reason` and `note`; `resident` without a succession's space; `domain_tag` with a `session` and no `turn`, which names this turn in a conversation it isn't in; and a ballot that also carries `path`, `doc`, `mode` or `owner`. What each does today, read in its handler:
    - `task_wait` with both: one of the two is dropped (`note` without `clear`, `reason` with it). Under verbs it has no form: `set_wait` has one `note`, the wait's reason without `clear` and the clearing note with it.
    - `resident` without a succession's space: refused on the queue's board actions, ignored by the other queue and household actions. Two calls use it to name a housemate and are kept under verbs: the wake log's read filters to her, and succession's status reads her succession as one of its judges.
-   - `domain_tag` with a `session` and no `turn`: tags no message, but sets that other conversation's current domain, so its later turns land there, and its reply names this turn. It comes back to review; the verb `classify` of a `transcript/<session>` address without a turn is refused meanwhile.
+   - `domain_tag` with a `session` and no `turn`: tags no message, but sets that other conversation's current domain, so its later turns land there, and its reply names this turn. Under verbs, `classify` of a `transcript/<session>` address without a turn is refused.
    - A ballot with `path`, `doc`, `mode` or `owner`: one value is dropped each time (the ballot beside a document, the path, mode or owner beside a thread).
 
 `kept` on a house edit keeps today's constraint, so it still needs `text`, `copy_from` or `mode` beside it. That looks like an existing fault, and it is filed as T267. It isn't fixed by the back door here.
