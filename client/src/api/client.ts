@@ -873,6 +873,25 @@ export interface TaskSessions {
   worker: TaskWorkerEntry | null;
 }
 
+/**
+ * A round running in one of a task's threads (seshat/turns#2):
+ * `GET /v1/household/queue/tasks/:number/rounds`, the witness's. The
+ * server's schema is a bare object, so these are hand-written. `thread`
+ * is the thread's path, `current` the resident whose turn is out now.
+ */
+export interface TaskRound {
+  thread: string;
+  round_id: string;
+  pass: number;
+  current: string | null;
+  started_at: string;
+  by: string | null;
+}
+
+export interface TaskRounds {
+  rounds: TaskRound[];
+}
+
 export interface WorkThreadsFilter {
   task?: number | null;
   project?: string | null;
@@ -1275,6 +1294,9 @@ export const api = {
   /** Work's Chat (client#34): each task's threads under it, narrowed by task, project, whose and unread only. */
   // A task's sessions for the viewer (client#43): one entry per resident on the task, and its worker.
   householdTaskSessions: (household: string, task: number) => call<TaskSessions>('GET', `/v1/households/${household}/tasks/${task}/sessions`),
+  // The rounds running in a task's threads, and the witness's stop of one (seshat/turns#2): refused sunna_task_round_none when none runs there.
+  householdTaskRounds: (task: number) => call<TaskRounds>('GET', `/v1/household/queue/tasks/${task}/rounds`),
+  householdTaskRoundStop: (task: number, thread: string) => call<{ ok: true }>('POST', `/v1/household/queue/tasks/${task}/rounds/stop`, { thread }),
   householdWorkThreads: (filter: WorkThreadsFilter = {}) => {
     const q = new URLSearchParams();
     if (filter.task) q.set('task', String(filter.task));

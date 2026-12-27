@@ -12,6 +12,8 @@ export const thread = (path: string) => [...HOUSE, 'thread', path];
 export const WORK_THREADS = [...HOUSE, 'work', 'threads'];
 /** A task's sessions (client#43), under the house's root too. */
 export const taskSessions = (task: number) => [...HOUSE, 'work', 'sessions', task];
+/** The rounds running in a task's threads (seshat/turns#2): a thread written reads them again. */
+export const taskRounds = (task: number) => [...HOUSE, 'work', 'rounds', task];
 
 
 export function when(iso: string | null | undefined): string {

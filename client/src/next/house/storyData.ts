@@ -1,4 +1,4 @@
-import type { Agreement, BackfillStatus, HouseCheckins, HouseContract, HouseDoc, HouseShelf, HouseTurns, TaskSessions, WorkThreads } from '../../api/client';
+import type { Agreement, BackfillStatus, HouseCheckins, HouseContract, HouseDoc, HouseShelf, HouseTurns, TaskRounds, TaskSessions, WorkThreads } from '../../api/client';
 import type { Message, Transcript } from '../../api/types';
 import type { DocumentContext, LibraryIndex, NeedsYouEntry, QueueActivity, QueueBacklog, QueueCard, QueueMergeFact, QueueOverview, QueueQuestionListed, QueueRecords, QueueReset, QueueTask, QueueTaskPage, WorkLine, WorkLineRun } from '../../api/types';
 import { LONG, me } from '../../stories/data';
@@ -505,6 +505,11 @@ export const taskSessions: TaskSessions = {
 };
 
 /** The same task closed: Lily's session reads, with no box. */
+/** A round in task #1's thread, in its second pass, Lily's turn out (seshat/turns#2). */
+export const taskThreadRound: TaskRounds = {
+  rounds: [{ thread: 'threads/work-task-1', round_id: 'b1f0c2d4-0000-4000-8000-000000000001', pass: 2, current: 'r1', started_at: '2026-11-29T10:05:00Z', by: 'witness:a1' }],
+};
+
 export const closedTaskSessions: TaskSessions = {
   residents: taskSessions.residents.map((r) => ({ ...r, state: 'closed', writable: false })),
   worker: { ...(taskSessions.worker as NonNullable<TaskSessions['worker']>), state: 'released' },
@@ -640,6 +645,9 @@ export const queueApi: ApiMocks = {
   queueRecords: (filter) => (filter?.task && filter.task !== 1 ? { tasks: [] } : records),
   // A task's sessions (client#43): task #1's for Andrew, none elsewhere; Lily's work session's transcript.
   householdTaskSessions: (_household: string, task: number) => (task === 1 ? taskSessions : { residents: [], worker: null }),
+  // No round running in a task's threads (seshat/turns#2), and a stop that goes through.
+  householdTaskRounds: { rounds: [] },
+  householdTaskRoundStop: { ok: true },
   transcriptPage: workTranscript,
   householdWorkThreads: (filter) => ({ tasks: workThreads.tasks.filter((t) => (!filter?.task || t.number === filter.task) && (!filter?.unread || t.thread.unread + t.doc_threads.reduce((n, d) => n + d.unread, 0) > 0)) }),
   householdRead: (path: string) => (path === 'threads/work-task-1' ? taskThread : weekDoc),

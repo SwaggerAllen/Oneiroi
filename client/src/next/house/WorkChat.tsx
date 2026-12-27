@@ -1,14 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 import { draftKey } from '../state/drafts';
-import { api, type WorkThreadSummary, type WorkThreads } from '../../api/client';
+import { api, RequestFailed, type WorkThreadSummary, type WorkThreads } from '../../api/client';
 import type { QueueOverview } from '../../api/types';
 import * as chat from '../chat/chat.css';
 import * as tabCss from '../chat/chatTab.css';
 import { ScrollArea } from '../shell/ScrollArea';
 import * as css from '../settings/settings.css';
 import { Composer } from './Composer';
-import { HOUSE, when, WORK_THREADS } from './keys';
+import { PUSHED_FALLBACK_MS } from '../live/notices';
+import { useAction } from '../state/useAction';
+import { HOUSE, taskRounds, when, WORK_THREADS } from './keys';
 import { threadOf } from './queueText';
 import { useQueueSpace } from './queueSpace';
 import { HOUSE_SPACE } from './space';
@@ -160,6 +162,7 @@ function OpenThread({ overview: q, path, data, onBack, onJump }: { overview: Que
             <ThreadView space={HOUSE_SPACE} path={path} work={{ household: q.household_id }} onJump={onJump} />
           </div>
         </ScrollArea>
+        {at.task && q.me.startsWith('witness:') && <RoundLine task={at.task} thread={path} />}
         <Composer
           label="Reply in the thread"
           wordsLabel="Your reply"
@@ -172,6 +175,41 @@ function OpenThread({ overview: q, path, data, onBack, onJump }: { overview: Que
           aside={at.kind === 'task' && at.task ? <AskWithQuestion task={at.task} /> : undefined}
         />
       </div>
+    </div>
+  );
+}
+
+/**
+ * The round running in this thread, a quiet line over the composer, and
+ * the witness's stop (seshat/turns#2): the turn already out still runs,
+ * and nothing follows it. The witness's alone, as the route is. Read again
+ * on the household's notices (a thread written), as Work's Chat is; a
+ * round that ends on a quiet pass writes nothing, so the slow poll is its
+ * fallback. Stopped already, the refusal only reads the rounds again.
+ */
+export function RoundLine({ task, thread }: { task: number; thread: string }) {
+  const key = taskRounds(task);
+  const rounds = useQuery({ queryKey: key, queryFn: () => api.householdTaskRounds(task), refetchInterval: PUSHED_FALLBACK_MS });
+  const act = useAction(key);
+  const round = rounds.data?.rounds.find((r) => r.thread === thread);
+  if (!round) return null;
+  const stop = () =>
+    void act.run(() =>
+      api.householdTaskRoundStop(task, thread).then(
+        () => undefined,
+        (e: unknown) => {
+          if (e instanceof RequestFailed && e.status === 422 && e.error?.kind === 'sunna_task_round_none') return;
+          throw e;
+        },
+      ),
+    );
+  return (
+    <div className={chat.system} style={{ display: 'flex', gap: 12, justifyContent: 'center', padding: '0 16px' }} role="group" aria-label="The round">
+      <span>A round is running (pass {round.pass}).</span>
+      <button type="button" className={chat.linkButton} onClick={stop} disabled={act.busy}>
+        Stop the round
+      </button>
+      {act.said?.refused && <span role="status">{act.said.text}</span>}
     </div>
   );
 }

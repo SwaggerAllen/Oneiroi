@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { env, HOUSE } from '../../stories/env';
 import { PENDING, fail } from '../../stories/mockApi';
-import { closedTaskSessions, otherWitnessSessions, taskThreadWithWorker, escalatedTaskPage, householdRunsSet, oldServer, overview, pausedHere, prReviewDocContext, queueApi, rangeDiffTaskPage, records, resetTaskPage, resolveTaskPage, taskPageQuestions, taskPageRunning, twoRuns } from './storyData';
+import { closedTaskSessions, otherWitnessSessions, taskThreadRound, taskThreadWithWorker, escalatedTaskPage, householdRunsSet, oldServer, overview, pausedHere, prReviewDocContext, queueApi, rangeDiffTaskPage, records, resetTaskPage, resolveTaskPage, taskPageQuestions, taskPageRunning, twoRuns } from './storyData';
 import { HouseWork } from './Work';
 
 // Work, the house queue (#/work/…, client#30): each page is a path under
@@ -73,6 +73,8 @@ export const Chat: Story = { parameters: at('chat') };
 export const ChatOneTask: Story = { parameters: at('chat?task=1') };
 export const ChatUnreadOnly: Story = { parameters: at('chat?unread=1') };
 export const ChatATaskThread: Story = { parameters: at('chat/threads/work-task-1') };
+// A round running in the task's thread (seshat/turns#2): the line over the composer, and the witness's stop.
+export const ChatATaskThreadRound: Story = { parameters: at('chat/threads/work-task-1', { ...queueApi, householdTaskRounds: taskThreadRound }) };
 export const ChatNarrow: Story = { parameters: at('chat', queueApi, 'narrow') };
 // A task's sessions (client#43): Lily's open to Andrew with the box, Scarlett's locked, and Lily's coder's worker.
 export const ChatAResidentSession: Story = { parameters: at('chat/session/1/r1') };
