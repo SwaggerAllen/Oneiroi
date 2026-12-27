@@ -10,7 +10,7 @@ import { useAct } from '../settings/useAct';
 import { DocumentScreen } from './DocumentScreen';
 import { BackfillPanel } from './BackfillPanel';
 import { Backlog } from './Backlog';
-import { chosenRoles, defaultHolders, differsFromStarter, liveRuns, nameOf, openingChoices, runLine, since, slugify, templateRoles, type Names, type OpeningRole } from './queueText';
+import { BACKLOG_NOTE, chosenRoles, defaultHolders, differsFromStarter, liveRuns, nameOf, openingChoices, runLine, since, slugify, STATUSES, templateRoles, type Names, type OpeningRole } from './queueText';
 import { ActivityPage, NewActivityPage, TaskPage } from './TaskPage';
 import { TemplateActivity, TemplateEditor } from './TemplateEditor';
 import { WorkChat } from './WorkChat';
@@ -106,16 +106,37 @@ function TaskList({ overview: q, names }: { overview: QueueOverview; names: Name
   const cards = useQuery({ queryKey: [...QUEUE, 'activities', 'anyone'], queryFn: () => qa.queueActivities({ who: 'anyone' }) });
   // Its filters are the query's, as Work's other tabs' are (client#33), so Backlog left and come back to keeps them (the witness, 2026-12-11).
   const [params, setParams] = useSearchParams();
+  const [labelsOpen, setLabelsOpen] = useState(false);
   const whose = params.get('who') || 'all';
   const project = params.get('project') || '';
-  const set = (k: string, v: string | null) => {
+  // Label and Status (screen:next-house): `label` repeated, one per label; `status` once, any later one shown as ignored.
+  const labels = params.getAll('label');
+  const statuses = params.getAll('status');
+  const status = statuses[0] ?? null;
+  // Every update builds from the whole address, so no key is lost and the history entry is replaced.
+  const update = (change: (next: URLSearchParams) => void) => {
     const next = new URLSearchParams(params);
-    if (v) next.set(k, v);
-    else next.delete(k);
+    change(next);
     setParams(next, { replace: true });
   };
+  const set = (k: string, v: string | null) => update((next) => (v ? next.set(k, v) : next.delete(k)));
   const setWhose = (who: string) => set('who', who === 'all' ? null : who);
   const setProject = (slug: string) => set('project', slug || null);
+  const addLabel = (label: string) => update((next) => next.append('label', label));
+  const removeLabel = (label: string) =>
+    update((next) => {
+      const kept = next.getAll('label');
+      kept.splice(kept.indexOf(label), 1);
+      next.delete('label');
+      kept.forEach((l) => next.append('label', l));
+    });
+  const setStatus = (v: string) =>
+    update((next) => {
+      next.delete('status');
+      if (v) next.set('status', v);
+    });
+  const clear = () => update((next) => FILTER_KEYS.forEach((k) => next.delete(k)));
+  const filtered = FILTER_KEYS.some((k) => params.has(k));
   const members = q.members.filter((m) => m.assignee !== q.me);
   return (
     <>
@@ -140,7 +161,7 @@ function TaskList({ overview: q, names }: { overview: QueueOverview; names: Name
           </button>
         ))}
       </div>
-      <div className={w.segmented} role="group" aria-label="Filters">
+      <div className={w.filterRow} role="group" aria-label="Filters" aria-describedby={BACKLOG_NOTE}>
         <select className={w.select} aria-label="Project" value={project} onChange={(e) => setProject(e.target.value)}>
           <option value="">Project: all</option>
           {q.projects.filter((p) => p.slug !== 'check-ins').map((p) => (
@@ -149,18 +170,75 @@ function TaskList({ overview: q, names }: { overview: QueueOverview; names: Name
             </option>
           ))}
         </select>
+        <button type="button" className={w.select} aria-label="Label" aria-expanded={labelsOpen} aria-controls="backlog-labels" aria-describedby={BACKLOG_NOTE} onClick={() => setLabelsOpen(!labelsOpen)}>
+          Label ▾
+        </button>
+        {labels.map((l, i) => (
+          <button key={`${l}/${i}`} type="button" className={w.chip} aria-label={`Remove label ${l}`} onClick={() => removeLabel(l)}>
+            {l in (q.labels ?? {}) ? l : `label: ${l} (no such label)`} ×
+          </button>
+        ))}
+        <select className={w.select} aria-label="Status" aria-describedby={BACKLOG_NOTE} value={status !== null && isStatus(status) ? status : ''} onChange={(e) => setStatus(e.target.value)}>
+          <option value="">Status: any</option>
+          {STATUSES.map((v) => (
+            <option key={v} value={v}>
+              {v}
+            </option>
+          ))}
+        </select>
+        {status !== null && !isStatus(status) && <span className={w.chip}>{`status: ${status} (not a status)`}</span>}
+        {statuses.slice(1).map((v, i) => (
+          <span key={`${v}/${i}`} className={w.chip}>
+            {`status: ${v} (second status ignored)`}
+          </span>
+        ))}
+        {filtered && (
+          <button type="button" className={css.secondary} onClick={clear}>
+            Clear filters
+          </button>
+        )}
       </div>
+      {labelsOpen && <LabelChoices labels={q.labels ?? {}} chosen={labels} onAdd={addLabel} onRemove={removeLabel} />}
       <QueueSwitch overview={q} />
       {space.kind === 'house' && q.parallel && <HouseholdRuns key={String(q.parallel.m)} householdId={q.household_id} parallel={q.parallel} witness={q.me.startsWith('witness:')} />}
       {whose.startsWith('resident:') && <LineStatus residentId={whose.slice('resident:'.length)} name={nameOf(names, whose)} witness={q.me.startsWith('witness:')} />}
       {/* Work's waiting view (sunna#191) for one member, in Backlog by its whose-work filter: a reading (PR #224). */}
       {space.kind === 'house' && whose !== 'all' && <WorkWaiting overview={q} names={names} who={whose} />}
       {cards.isPending && <p className={css.note}>Reading…</p>}
-      {cards.data && <Backlog overview={q} names={names} cards={cards.data} whose={whose} project={project} />}
+      {cards.data && <Backlog overview={q} names={names} cards={cards.data} whose={whose} project={project} labels={labels} status={status} />}
       <Templates overview={q} />
       <BackfillPanel overview={q} />
       <Setup overview={q} />
     </>
+  );
+}
+
+/** The Backlog's four filters, every one in the address. */
+const FILTER_KEYS = ['who', 'project', 'label', 'status'];
+const isStatus = (v: string) => (STATUSES as readonly string[]).includes(v);
+
+/**
+ * Label's list (screen:next-house): the house's live labels by name, then
+ * its retired ones under "Retired", since a task keeps a retired label and
+ * is still found by it. Each chosen one ANDs with the rest.
+ */
+function LabelChoices({ labels, chosen, onAdd, onRemove }: { labels: NonNullable<QueueOverview['labels']>; chosen: string[]; onAdd: (l: string) => void; onRemove: (l: string) => void }) {
+  const names = Object.keys(labels).sort((a, b) => a.localeCompare(b));
+  const live = names.filter((l) => !labels[l]?.retired);
+  const retired = names.filter((l) => labels[l]?.retired);
+  const box = (l: string) => (
+    <label key={l} className={css.check} title={labels[l]?.meaning}>
+      <input type="checkbox" checked={chosen.includes(l)} onChange={(e) => (e.target.checked ? onAdd(l) : onRemove(l))} />
+      {l}
+    </label>
+  );
+  return (
+    <div id="backlog-labels" role="group" aria-label="Labels" className={w.segmented}>
+      {names.length === 0 && <span className={css.note}>The house has no labels.</span>}
+      {live.map(box)}
+      {retired.length > 0 && <span className={css.note}>Retired</span>}
+      {retired.map(box)}
+    </div>
   );
 }
 
