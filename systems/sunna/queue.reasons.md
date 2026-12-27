@@ -319,7 +319,7 @@ Triage is a second look, so the conversation that filed cannot give it, and a se
 An attached filing holds a step's close, so someone has to be told, as a question's answerer is. An unattached one holds nothing and only counts, unless its source waits on it, when a whole task is paused for it and waiting for the witness to look would leave it paused unseen.
 
 ## #14
-Triage must start from a backlog where everything was looked at, or the old spin-offs it exists for stay where they are. A started task has been looked at by being worked; a task in a batch has been placed by a witness, which the witness counts as triage. Only loose, unstarted tasks were never looked at. Keeping every wait and label means the sort decides only where a task sits.
+Triage must start from a backlog where everything was looked at, or the old spin-offs it exists for stay where they are. A started task has been looked at by being worked; a task in a batch has been placed by a witness, which the witness counts as triage. Only loose, unstarted tasks were never looked at. Keeping every wait and label means the sort decides only where a task sits. Check-ins and delegated sessions are exempt at filing for a reason that holds at the release too: swept into triage they would stop, since nothing in triage can be worked, and someone would have to give a check-in a batch and a label. Stating the exemption once keeps filing and the sort from drifting apart.
 
 ## #15
 The examples are where the rules meet each other: the hold with a question, a fold with a wait, a spin-off wait with the merge. Holding the build to all of them is what makes the transfer something the build can be checked against without reading the proposal again.
