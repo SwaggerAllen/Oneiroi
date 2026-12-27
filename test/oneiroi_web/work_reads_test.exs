@@ -470,4 +470,107 @@ defmodule OneiroiWeb.WorkReadsTest do
       assert {:ok, _, [_]} = Kumbukumbu.transcript({:account, ctx.witness.id}, key)
     end
   end
+
+  describe "the yes already given" do
+    alias Oneiroi.Sunna.Work.GivenConsents
+
+    defp agreed_events(id) do
+      case Oneiroi.EventStore.read_stream_forward("work-#{id}", 0, 1_000) do
+        {:ok, events} -> Enum.count(events, &(&1.event_type =~ "WorkReadsAgreed"))
+        {:error, :stream_not_found} -> 0
+      end
+    end
+
+    defp task_for!(ctx, slug, id) do
+      {:ok, n} =
+        Sunna.queue_open_task(
+          ctx.h,
+          %{
+            project: "p",
+            slug: slug,
+            title: "The #{slug}",
+            outcome: "drafted for his read",
+            layers: [
+              [%{type: "draft", assignee: "resident:#{id}"}],
+              [%{type: "review", assignee: "witness:#{ctx.witness.id}"}]
+            ]
+          },
+          ctx.me
+        )
+
+      n
+    end
+
+    test "names Lily's and Scarlett's yes by their ids, each citing where she gave it" do
+      assert [
+               {"64553570-99ac-4176-a201-0cb62aa65f75", lily},
+               {"77a3503c-eff8-4065-ad0d-3a762505406b", scarlett}
+             ] = GivenConsents.given()
+
+      assert lily =~ "ebf6cdf" and lily =~ "8.3" and lily =~ "257.5/q1"
+      assert scarlett =~ "257.3"
+    end
+
+    test "records each as hers, cited, once; her sessions opened after it read by her witness, an unagreed resident's refused",
+         ctx do
+      scarlett = Fixtures.resident!(ctx.witness).id
+      third = Fixtures.resident!(ctx.witness)
+      before = opened_open!(ctx, task!(ctx, "before"))
+      # The release comes after it.
+      Oneiroi.Apsu.Clock.Fake.advance(60)
+
+      given = [{ctx.id, "Lily: ebf6cdf §8.3, 257.5/q1"}, {scarlett, "Scarlett: T257 257.3"}]
+
+      # An id absent from this deployment is skipped, not created.
+      ghost = Ecto.UUID.generate()
+      assert :ok = GivenConsents.record(given ++ [{ghost, "nobody"}])
+      assert agreed_events(ghost) == 0
+
+      assert %{by: "platform", citation: "Lily: ebf6cdf §8.3, 257.5/q1"} =
+               Sunna.work_consent(ctx.id)
+
+      assert %{by: "platform", citation: "Scarlett: T257 257.3"} = Sunna.work_consent(scarlett)
+      assert Sunna.work_consent(third.id) == nil
+
+      # Twice: nothing more.
+      assert :ok = GivenConsents.record(given)
+      assert agreed_events(ctx.id) == 1
+      assert agreed_events(scarlett) == 1
+
+      # The release's lock after it: the session opened before stays locked.
+      assert :ok = perform_job(LockWorker, %{})
+
+      assert {:error, %{kind: :kumbukumbu_session_private}} =
+               Kumbukumbu.transcript({:account, ctx.witness.id}, before)
+
+      # Each one's task session opened after it, by his first message,
+      # reads for her witness.
+      for {id, slug} <- [{ctx.id, "after"}, {scarlett, "hers"}] do
+        n = task_for!(ctx, slug, id)
+
+        assert %{"key" => key} =
+                 ctx.conn
+                 |> post("/v1/household/queue/tasks/#{n}/sessions/#{id}")
+                 |> json_response(201)
+
+        assert ctx.conn |> get("/v1/residents/#{id}/sessions/#{key}") |> json_response(200)
+      end
+
+      # The unagreed third's: refused.
+      m = task_for!(ctx, "third", third.id)
+
+      assert ctx.conn
+             |> post("/v1/household/queue/tasks/#{m}/sessions/#{third.id}")
+             |> kind() == "sunna_work_session_not_agreed"
+
+      refute Sunna.witness_reads_work_session?(third.id, Clock.now())
+    end
+
+    test "the release worker records nothing for a resident the list does not name", ctx do
+      assert :ok = perform_job(LockWorker, %{})
+      assert Sunna.work_consent(ctx.id) == nil
+      key = drafted!(ctx, task!(ctx, "unnamed"))
+      assert ctx |> read(key) |> kind() == "kumbukumbu_session_private"
+    end
+  end
 end
