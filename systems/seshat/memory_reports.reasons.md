@@ -49,4 +49,4 @@ Text until PR #462.
 An effect's confinement to its domain is a rule of the record, and stays. The clause that withheld from her compositions pointed at the soft mode, which is retired (kumbukumbu/domains#13).
 
 ## #4
-The memory-surface check reaches goals only if she can report a wrong match on whatever matched, and his words now match too. A report is about the system's handling, so its hold reaches what the system does with his words and never the words, nor what he shares.
+The memory-surface check reaches goals only if she can report a wrong match on whatever matched, and his words now match too. A report is about the system's handling, so its hold reaches what the system does with his words and never the words, nor what he shares. Example 14 of the goals proposal, a wrong match reported on his statement, cannot be filed without it: the door as built names only her parts. Closing that here replaces the proposal's plan of an implement waiting on another task to close it. Holding his part out of her own read is the hold seshat#176 already gives every part, so she is told it before she files, and his list keeps the rendering whole.
