@@ -10,16 +10,34 @@ defmodule Oneiroi.Brain.Tools.Verbs.Rules do
   every handler's refusals, the files read named in its `handlers_read`.
   A rule nobody put there is not caught: the author's as-built review
   reads the list again (sunna#155).
+
+  A rule's sentence marks every field it names: `{path}` is the
+  handler's field, written on each verb entry in the name the entry
+  gives it, all marks at once (a renamed field by its new name, a field
+  an address holds whole by the address's field); `{=term_days}` is a
+  verb field by its own name; `{call:noun_record}` is the handler's
+  verb tool. Words that are not marked are never changed. A rule about a
+  field an address or a shape holds only in part is written for the
+  verb surface by hand (`verb`), or not shown there (`verb: false`)
+  where the address form already guarantees it. A rule is placed on an
+  entry only when the entry offers every field it marks, and only on
+  the tools `tools` names when it names any.
   """
+
+  alias Oneiroi.Brain.Tools.Verbs.Mapping
 
   @source Path.expand("../../../../../priv/brain/verb_code_rules.json", __DIR__)
   @external_resource @source
   @list @source |> File.read!() |> Jason.decode!()
 
+  @mark ~r/\{(=|call:)?([a-z][a-z0-9_]*)\}/
+
   @rules Enum.map(@list["rules"], fn r ->
            %{
              key: r["key"],
-             rule: r["rule"],
+             text: r["rule"],
+             verb: Map.get(r, "verb", r["rule"]),
+             tools: r["tools"],
              source: r["source"],
              words: r["words"],
              call: r["call"],
@@ -28,20 +46,26 @@ defmodule Oneiroi.Brain.Tools.Verbs.Rules do
            }
          end)
 
-  @doc "Every hand-kept rule: its handler key, rule, source line, a refused call and a valid one (noun arguments)."
-  def all, do: Enum.map(@rules, &expand_calls/1)
+  @tool_of Mapping.entries() |> Enum.reverse() |> Map.new(&{&1.key, &1.tool})
+
+  @doc """
+  Every hand-kept rule: its handler key, rule (in the handler's names, its
+  marks read as plain words), its verb text, source line, a refused call
+  and a valid one (noun arguments).
+  """
+  def all, do: Enum.map(@rules, &(&1 |> Map.put(:rule, plain(&1.text)) |> expand_calls()))
 
   @doc "The handler files read to make the list."
   def handlers_read, do: @list["handlers_read"]
 
   @doc """
   The rule sentences one verb tool shows, by field: `entries` are the
-  tool's compiled mapping entries; a rule goes on each field whose old
-  name it names, in the verb's name for it, and a rule naming none goes
-  on `target`, else on the first field every entry needs, else on the
-  tool's description (`:tool`), so none sits past a description's cut. A rule about the state
-  of the world (`STATE:`) is no rule of the call's shape, and shows
-  nowhere.
+  tool's compiled mapping entries; a rule goes on each field it marks,
+  in the verb's name for it, and a rule marking none goes on `target`,
+  else on the first field every entry needs, else on the tool's
+  description (`:tool`), so none sits past a description's cut. A rule
+  about the state of the world (`STATE:`) is no rule of the call's
+  shape, and shows nowhere.
   """
   def lines(entries) do
     entries
@@ -50,7 +74,7 @@ defmodule Oneiroi.Brain.Tools.Verbs.Rules do
     |> Map.new(fn {f, ls} -> {f, Enum.uniq(ls)} end)
   end
 
-  @doc "Each rule's place in a tool's definition: the rule, the field (or `:tool`) and the sentence."
+  @doc "Each rule's place in a tool's definition: the rule, the entry's key, the field (or `:tool`) and the sentence."
   def placements(entries) do
     cache =
       {__MODULE__,
@@ -67,16 +91,42 @@ defmodule Oneiroi.Brain.Tools.Verbs.Rules do
     end
   end
 
+  @doc """
+  The rules a verb entry would show whose sentence names a field an
+  address or a shape holds only in part, and which have no sentence
+  written for the verb surface: each `{rule, entry key, tool, field}`.
+  The list is kept empty (the mapping test).
+  """
+  def unwritten(entries) do
+    for e <- entries,
+        r <- @rules,
+        r.key == e.key,
+        shown?(r, e),
+        {:part, field} <- [render(r.verb, e)],
+        uniq: true,
+        do: {r.text, e.key, e.tool, field}
+  end
+
   defp place_all(entries) do
     home = home(entries)
 
     for e <- entries,
         r <- @rules,
         r.key == e.key,
-        not r.state?,
-        {field, text} <- placed(r, e, home),
-        do: %{rule: r, field: field, text: text}
+        shown?(r, e),
+        {:ok, text, fields} <- [render(r.verb, e)] do
+      text = "For " <> e.selector <> ": " <> text
+
+      case fields do
+        [] -> %{rule: r, key: e.key, field: home, text: text}
+        fs -> Enum.map(fs, &%{rule: r, key: e.key, field: &1, text: text})
+      end
+    end
+    |> List.flatten()
   end
+
+  defp shown?(r, e),
+    do: not r.state? and is_binary(r.verb) and (r.tools == nil or e.tool in r.tools)
 
   # Where a rule naming no field goes: target, else the first field every
   # entry needs, else the tool's description.
@@ -95,45 +145,67 @@ defmodule Oneiroi.Brain.Tools.Verbs.Rules do
     end
   end
 
-  defp placed(r, e, home) do
-    named =
-      e.old.params
-      |> Map.keys()
-      |> Enum.filter(&Regex.match?(~r/(?<![\w.])#{Regex.escape(&1)}(?!\w)/, r.rule))
+  # The sentence on one entry, every mark replaced at once, and the verb
+  # fields it names; `:skip` when the entry does not offer a field it
+  # marks, `{:part, field}` when an address holds one only in part.
+  defp render(text, e) do
+    offered = e.verb.params |> Map.keys() |> MapSet.new(&to_string/1)
+    marks = Regex.scan(@mark, text)
 
-    carriers = Map.take(e.carriers, named)
-    text = "For " <> e.selector <> ": " <> respelled(r.rule, carriers)
+    with :ok <- check_marks(marks, e, offered) do
+      fields =
+        for [_, how, name] <- marks, f = verb_field(how, name, e), f != nil, uniq: true, do: f
 
-    fields =
-      carriers
-      |> Map.values()
-      |> Enum.filter(&(&1 in Enum.map(Map.keys(e.verb.params), fn k -> to_string(k) end)))
-      |> Enum.uniq()
-
-    case fields do
-      [] -> [{home, text}]
-      fs -> Enum.map(fs, &{&1, text})
+      {:ok, Regex.replace(@mark, text, fn whole, how, name -> spelled(whole, how, name, e) end),
+       fields}
     end
   end
 
-  # The rule in the verb's own names: a renamed field by its new name; a
-  # field an address carries named with the field that carries it.
-  defp respelled(rule, carriers) do
-    Enum.reduce(carriers, rule, fn
-      {same, same}, acc ->
-        acc
-
-      {old, carrier}, acc ->
-        Regex.replace(~r/(?<![\w.])#{Regex.escape(old)}(?!\w)/, acc, fn _ ->
-          spelled(old, carrier)
-        end)
+  defp check_marks(marks, e, offered) do
+    Enum.reduce_while(marks, :ok, fn [_, how, name], :ok ->
+      case mark_state(how, name, e, offered) do
+        :ok -> {:cont, :ok}
+        other -> {:halt, other}
+      end
     end)
   end
 
-  defp spelled(old, carrier) when carrier in ~w(target item into about),
-    do: "#{old} (in #{carrier})"
+  defp mark_state("=", name, _e, offered),
+    do: if(MapSet.member?(offered, name), do: :ok, else: :skip)
 
-  defp spelled(_old, carrier), do: carrier
+  defp mark_state("call:", _name, _e, _offered), do: :ok
+
+  defp mark_state("", name, e, offered) do
+    cond do
+      not Map.has_key?(e.carriers, name) -> :ok
+      not MapSet.member?(offered, e.carriers[name]) -> :skip
+      e.carried[name] == :part and e.carriers[name] != name -> {:part, name}
+      true -> :ok
+    end
+  end
+
+  defp verb_field("=", name, _e), do: name
+  defp verb_field("", name, e), do: Map.get(e.carriers, name)
+  defp verb_field(_how, _name, _e), do: nil
+
+  defp spelled(_whole, "=", name, _e), do: name
+  defp spelled(_whole, "call:", key, _e), do: Map.get(@tool_of, key, key)
+
+  defp spelled(whole, "", name, e) do
+    case e.carriers do
+      %{^name => carrier} -> carrier
+      _ -> whole
+    end
+  end
+
+  # A rule in the handler's own names: its marks read as plain words.
+  defp plain(text) do
+    Regex.replace(@mark, text, fn whole, how, name ->
+      if how == "" and not field_like?(name), do: whole, else: name
+    end)
+  end
+
+  defp field_like?(name), do: String.match?(name, ~r/^[a-z][a-z0-9_]*$/)
 
   # A long value is kept in the list as {"$repeat": c, "n": n}.
   defp expand_calls(r), do: %{r | call: expand(r.call), valid: expand(r.valid)}

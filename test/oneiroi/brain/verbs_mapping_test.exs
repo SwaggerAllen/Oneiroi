@@ -81,25 +81,62 @@ defmodule Oneiroi.Brain.VerbsMappingTest do
         do: {tool, name, "the handler field #{old} of #{e.key} lands on a selector"}
   end
 
+  # Every field one type, and one shape of item, across a tool's entries;
+  # where their value lists or bounds differ, the definition offers the
+  # loosest (values only when every entry has a list, no bound tighter
+  # than some entry allows) and names each entry's own on the field
+  # (brain/tools#8).
   defp type_clashes(tool, es) do
+    props = Verbs.definition(tool, es).function.parameters.properties
+
     es
     |> Enum.flat_map(fn e ->
-      Enum.map(e.verb.params, fn {f, s} -> {to_string(f), s[:type], e.key} end)
+      Enum.map(e.verb.params, fn {f, s} -> {to_string(f), Map.delete(s, :description), e} end)
     end)
     |> Enum.group_by(&elem(&1, 0))
     |> Enum.flat_map(fn {f, uses} ->
-      case uses |> Enum.map(&elem(&1, 1)) |> Enum.uniq() do
-        [_] ->
-          []
-
-        types ->
-          [
-            {tool, f,
-             "types #{inspect(types)} across #{uses |> Enum.map(&elem(&1, 2)) |> Enum.uniq() |> Enum.join(", ")}"}
-          ]
-      end
+      shape_clashes(tool, f, uses) ++ value_clashes(tool, f, uses, props[f])
     end)
   end
+
+  defp shape_clashes(tool, f, uses) do
+    for part <- [:type, :items],
+        values = uses |> Enum.map(&elem(&1, 1)[part]) |> Enum.uniq(),
+        length(values) > 1,
+        do:
+          {tool, f,
+           "#{part} #{inspect(values)} across #{uses |> Enum.map(&elem(&1, 2).key) |> Enum.uniq() |> Enum.join(", ")}"}
+  end
+
+  defp value_clashes(_tool, f, _uses, _offered) when f in ["target", "kind"], do: []
+
+  defp value_clashes(tool, f, uses, offered) do
+    schemas = Enum.map(uses, &elem(&1, 1))
+    said = offered[:description] || ""
+
+    loose =
+      for {part, wider} <- [enum: &enum_wider?/2, minimum: &<=/2, maximum: &>=/2],
+          s <- schemas,
+          not (offered[part] == nil or (s[part] != nil and wider.(offered[part], s[part]))),
+          uniq: true,
+          do:
+            {tool, f,
+             "offers #{part} #{inspect(offered[part])}, tighter than #{inspect(s[part])}"}
+
+    named =
+      for part <- [:enum, :minimum, :maximum],
+          schemas |> Enum.map(& &1[part]) |> Enum.uniq() |> length() > 1,
+          {_f, s, e} <- uses,
+          s[part] != nil and s[part] != offered[part],
+          not Map.has_key?(e.match, f),
+          not (said =~ Verbs.selector(e) and
+                 Enum.all?(List.wrap(s[part]), &(said =~ to_string(&1)))),
+          do: {tool, f, "#{e.key}'s own #{part} #{inspect(s[part])} is not named on the field"}
+
+    loose ++ named
+  end
+
+  defp enum_wider?(offered, own), do: own -- offered == []
 
   # ---- the round trip ----
 
@@ -549,4 +586,162 @@ defmodule Oneiroi.Brain.VerbsMappingTest do
   defp value(_f, %{type: "array"}), do: []
   defp value(_f, %{type: "object"}), do: %{}
   defp value(_f, _s), do: "x"
+
+  # ---- rule sentences (brain/tools#8): marked fields, placed by entry ----
+
+  defp defs do
+    offered = Map.new(Toolkit.action_all(), &{&1.key, :offered})
+    {defs, _} = Verbs.definitions(offered)
+    Map.new(defs, &{&1.function.name, &1.function})
+  end
+
+  defp said(defs, tool, field \\ nil)
+  defp said(defs, tool, nil), do: defs[tool].description
+
+  defp said(defs, tool, field),
+    do: get_in(defs[tool], [:parameters, :properties, field, :description]) || ""
+
+  defp whole(defs, tool), do: Jason.encode!(defs[tool])
+
+  test "a rule's fields are renamed all at once, its other words never: checked against sentences written by hand" do
+    d = defs()
+
+    assert said(d, "answer_mark", "new_outcome") =~
+             "For mark/<n>: outcome proceed_revised needs new_outcome (the revised outcome)."
+
+    assert said(d, "answer_mark", "class") =~
+             "For mark/<n>: new_outcome and class are allowed only with outcome proceed_revised."
+
+    refute whole(d, "answer_mark") =~ "new_outcome proceed_revised"
+
+    assert said(d, "record_noun", "kind") =~
+             "For record_noun: op create needs text and kind; kind is one of person, place, group, project, idea, other (or a kind the witness approved), and text not blank."
+
+    assert said(d, "record_noun", "noun") =~
+             "For record_noun: Every op other than create, ephemeral and propose_kind needs noun; and ephemeral needs text, propose_kind needs kind."
+
+    assert said(d, "record_noun", "with") =~
+             "For record_noun: op merge refuses with equal to noun."
+
+    assert said(d, "feedback", "used") =~
+             ~s{For feedback: "not needed" goes alone: used is ["not needed"], or the names used, never both.}
+
+    refute whole(d, "feedback") =~ "used: true"
+
+    assert said(d, "list", "offset") =~ "For kind domain-review: offset is a whole number from 0."
+    refute whole(d, "list") =~ "number offset"
+
+    assert said(d, "open_ballot", "term_days") =~
+             "For open_ballot: term_days is needed (no default): a whole number from 1 to 3,650."
+
+    refute whole(d, "open_ballot") =~ "copy_from 1"
+    refute whole(d, "post") =~ "copy_from 1"
+  end
+
+  test "a rule about a field an address holds in part is written for the address, or not shown" do
+    assert Enum.flat_map(Map.values(Verbs.compiled().by_tool), &Rules.unwritten/1) == []
+
+    d = defs()
+    # The old way named the field with the address that carries it.
+    for {tool, _} <- d,
+        do: refute(whole(d, tool) =~ ~r/\(in (target|into|item|about|replaces)\)/, tool)
+
+    refute said(d, "graduate_seed", "into") =~ "written as digits"
+    refute whole(d, "create") =~ "number written as digits"
+    assert said(d, "graduate_seed", "into") =~ "into is noun/<id>"
+  end
+
+  # Ordinary words a rule may use that are also some other entry's field.
+  @ordinary_words ~w(at citation text to within)
+
+  test "a rule is placed on the entries it applies to: none names a field its entry does not offer" do
+    by_tool = Verbs.compiled().by_tool
+
+    named =
+      for {tool, es} <- by_tool,
+          fields = es |> Enum.flat_map(&Map.keys(&1.verb.params)) |> Enum.uniq(),
+          p <- Rules.placements(es),
+          e = Enum.find(es, &(&1.key == p.key)),
+          f <- fields,
+          f not in Map.keys(e.verb.params),
+          to_string(f) not in @ordinary_words,
+          [_, body] = String.split(p.text, ": ", parts: 2),
+          body =~ ~r/(?<![\w\/:.-])#{f}(?![\w-])/,
+          do: {tool, e.selector, f, p.text}
+
+    assert named == []
+
+    d = defs()
+    # A house unit is classified, never edited: no edit rule on classify.
+    house = "a house's or succession's citation: "
+    refute said(d, "classify", "target") =~ house <> "A thread is never edited"
+    refute whole(d, "classify") =~ "64,000 characters"
+    # A write is no classification.
+    refute whole(d, "write") =~ "With classification"
+    # A post carries no ballot.
+    refute whole(d, "post") =~ "term_days"
+    refute whole(d, "post") =~ "bundle"
+    # A filing's withdraw and restore take no confirm.
+    for tool <- ["withdraw", "restore"], do: refute(whole(d, tool) =~ "filing/<n>: confirm")
+  end
+
+  test "a rule she needs to form the call is shown though it reads the state" do
+    d = defs()
+
+    assert said(d, "close", "change") =~
+             "For intention/<n>: outcome acted on an intention aimed at a seed may leave out change; if given it must be that seed's own number."
+
+    assert said(d, "close", "change") =~
+             "outcome acted on an intention aimed at a soul line needs change, the line written or reworded since, unless that line was itself retired."
+
+    assert said(d, "list", "offset") =~
+             "For kind house: offset counts the shelf's items, and one past the shelf's item count is refused."
+
+    # A house unit is classified by its exact citation; the plain path is
+    # no form of classify, and is refused saying so.
+    refute said(d, "classify", "target") =~ "a house path"
+
+    assert {:refused, words, _} =
+             with_entry(
+               Verbs.translate("classify", %{"target" => "threads/x", "domains" => ["duet"]})
+             )
+
+    assert words =~ "exact citation"
+    assert words =~ "a plain path is refused"
+  end
+
+  defp with_entry({:refused, words}), do: {:refused, words, nil}
+  defp with_entry(other), do: other
+
+  test "no definition holds a handler's key or a noun call" do
+    keys =
+      for e <- Verbs.entries(),
+          e.key not in Verbs.names(),
+          String.contains?(e.key, "_"),
+          uniq: true,
+          do: e.key
+
+    d = defs()
+    # A kind some tool takes may be spelled like a key, and named anywhere.
+    kinds =
+      for {_, f} <- d, k <- get_in(f, [:parameters, :properties, "kind", :enum]) || [], do: k
+
+    for {tool, f} <- d do
+      text = Jason.encode!(f)
+      held = Enum.filter(keys, &(text =~ ~r/(?<![\w])#{&1}(?![\w])/))
+      # A field's name may be spelled like a key.
+      named = Enum.map(Map.keys(f.parameters.properties), &to_string/1) ++ kinds
+
+      assert held -- named == [], "#{tool} names #{inspect(held -- named)}"
+      assert Verbs.respell(text) == text, tool
+    end
+
+    assert said(d, "write", "target") =~ "a person is recorded with record_noun"
+  end
+
+  test "a fire's tools are named as help names each action" do
+    offered = Verbs.definitions(Map.new(Toolkit.action_all(), &{&1.key, :offered})) |> elem(0)
+    assert said(defs(), "fire_session", "tools") =~ "the session name help gives it"
+    assert Verbs.help("move_step", nil, offered) =~ "(session tool: queue move)"
+  end
 end

@@ -21,7 +21,7 @@ defmodule Oneiroi.Brain.Tools.Verbs.Mapping do
     `item`) and the handler fields its forms fill.
   - `fixed:` handler fields with a fixed value.
   - `shape:` a named transformation a table row needs (`:domains`,
-    `:feedback`, `:ballot`, `:writing_slug`, `:record`).
+    `:domain_list`, `:feedback`, `:ballot`, `:writing_slug`, `:record`).
   """
 
   @house_forms [:house_path, :citation_house]
@@ -164,9 +164,10 @@ defmodule Oneiroi.Brain.Tools.Verbs.Mapping do
     {"habit_revise", "revise_habit",
      at: [habit: %{"number" => "n"}], rename: %{"aim" => "stance"}},
     # household
+    # A house unit is classified at its current revision's exact citation;
+    # a plain house path is refused by the handler, so no such form.
     {"household_edit", "classify",
-     at: [house_path: %{"path" => "path"}, citation_house: %{"path" => "citation"}],
-     rename: %{"note" => "reason"}},
+     at: [citation_house: %{"path" => "citation"}], rename: %{"note" => "reason"}},
     {"household_edit", "write",
      at: [house_path: %{"path" => "path"}, citation_house: %{"path" => "citation"}],
      rename: %{"copy_from" => "from", "text" => "content", "domains_note" => "reason"}},
@@ -436,7 +437,7 @@ defmodule Oneiroi.Brain.Tools.Verbs.Mapping do
     {"seed_search", "search", kind: "seeds", rename: %{"query" => "phrase"}},
     {"seed_wilt", "close", at: [seed: %{"number" => "n"}], match: %{"outcome" => "wilted"}},
     # soul
-    {"soul_annotate", "classify", at: [soul: %{"number" => "n"}]},
+    {"soul_annotate", "classify", at: [soul: %{"number" => "n"}], shape: :domain_list},
     {"soul_cite", "cite", at: [soul: %{"number" => "n"}]},
     {"soul_edit", "edit_identity", []},
     {"soul_edit_accept", "accept", at: [soul_edit: %{"ref" => "ref"}]},

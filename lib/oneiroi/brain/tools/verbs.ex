@@ -114,7 +114,8 @@ defmodule Oneiroi.Brain.Tools.Verbs do
         # What the hand-kept rules are placed by (Rules reads them here).
         Map.merge(e, %{
           selector: selector(e),
-          carriers: Map.new(Map.keys(old.params), &{&1, carrier(e, &1)})
+          carriers: Map.new(Map.keys(old.params), &{&1, carrier(e, &1)}),
+          carried: Map.new(Map.keys(old.params), &{&1, carried(e, &1)})
         })
       end
 
@@ -166,6 +167,7 @@ defmodule Oneiroi.Brain.Tools.Verbs do
 
   defp shape_fills(%{shape: {:domains, d, w}}), do: [d, w]
   defp shape_fills(%{shape: :feedback}), do: ["used", "no_memory"]
+  defp shape_fills(%{shape: :domain_list}), do: ["domains"]
   defp shape_fills(%{shape: :ballot}), do: ["ballot"]
   defp shape_fills(%{shape: :writing_slug}), do: ["slug"]
   defp shape_fills(%{shape: :record}), do: ["kind", "id", "path"]
@@ -299,6 +301,9 @@ defmodule Oneiroi.Brain.Tools.Verbs do
   defp shape_params(%{shape: {:domains, _, _}}, _old),
     do: %{"domains" => %{type: "array", items: %{type: "string"}}}
 
+  defp shape_params(%{shape: :domain_list}, _old),
+    do: %{"domains" => %{type: "array", items: %{type: "string"}}}
+
   defp shape_params(%{shape: :feedback}, old),
     do: %{"used" => Map.get(old.params, "used", %{type: "array", items: %{type: "string"}})}
 
@@ -321,6 +326,9 @@ defmodule Oneiroi.Brain.Tools.Verbs do
   # requires what it fills (brain/tools#8).
   defp shape_required(%{shape: {:domains, d, _w}}, old),
     do: if(d in old.required, do: ["domains"], else: [])
+
+  defp shape_required(%{shape: :domain_list}, old),
+    do: if("domains" in old.required, do: ["domains"], else: [])
 
   defp shape_required(%{shape: :feedback}, _old), do: ["used"]
   defp shape_required(%{shape: :ballot}, _old), do: ["bundle", "term_days"]
@@ -392,7 +400,44 @@ defmodule Oneiroi.Brain.Tools.Verbs do
     end
   end
 
+  # How a handler field reaches the verb (brain/tools#8's rule sentences
+  # name it so): under its own name, renamed, as a whole address (the
+  # address is the field's value), or as a part of an address or shape,
+  # which a rule must say in the address's own terms.
+  @whole_forms ~w(library house_path citation_house citation_own citation_source url)a
+
+  defp carried(e, old) do
+    back = e.rename |> Map.new(fn {n, o} -> {o, n} end)
+    at = for {_form, m} <- e.at, {o, _} <- m, do: o
+    addr = for {f, forms} <- e.addr, {_form, m} <- forms, {o, _} <- m, do: {o, f}
+
+    cond do
+      old in at ->
+        whole_or_part(Keyword.keys(e.at))
+
+      List.keymember?(addr, old, 0) ->
+        e.addr
+        |> Map.new()
+        |> Map.fetch!(elem(List.keyfind(addr, old, 0), 1))
+        |> Keyword.keys()
+        |> whole_or_part()
+
+      old in shape_fills(e) ->
+        :part
+
+      Map.get(back, old, old) == old ->
+        :same
+
+      true ->
+        :renamed
+    end
+  end
+
+  defp whole_or_part(forms),
+    do: if(Enum.all?(forms, &(&1 in @whole_forms)), do: :whole, else: :part)
+
   defp shape_carrier(%{shape: {:domains, _, _}}), do: "domains"
+  defp shape_carrier(%{shape: :domain_list}), do: "domains"
   defp shape_carrier(%{shape: :feedback}), do: "used"
   defp shape_carrier(%{shape: :ballot}), do: "bundle"
   defp shape_carrier(%{shape: :writing_slug, at: []}), do: "about"
@@ -516,18 +561,59 @@ defmodule Oneiroi.Brain.Tools.Verbs do
       case f do
         "target" -> %{type: "string"}
         "kind" -> %{type: "string", enum: taking |> Enum.map(& &1.kind) |> Enum.uniq()}
-        _ when length(schemas) > 1 -> merged_enum(schemas, base)
+        _ when length(schemas) > 1 -> merged(schemas, base)
         _ -> base
       end
 
-    sentences = field_sentences(tool, f, taking, entries, required)
+    sentences =
+      Enum.join(
+        Enum.reject(
+          [field_sentences(tool, f, taking, entries, required), own_values(f, taking, base)],
+          &(&1 == "")
+        ),
+        " "
+      )
+
     if sentences == "", do: base, else: Map.put(base, :description, sentences)
   end
 
-  defp merged_enum(schemas, base) do
-    values = schemas |> Enum.flat_map(&Map.get(&1, :enum, [])) |> Enum.uniq()
-    if values == [], do: base, else: Map.put(base, :enum, values)
+  # brain/tools#8: a field several entries take offers what every one of
+  # them accepts: a value list only when each has one (their union), and
+  # a bound only when each has one (the loosest).
+  defp merged(schemas, base) do
+    base
+    |> Map.drop([:enum, :minimum, :maximum])
+    |> put_merged(:enum, schemas, &(&1 |> Enum.concat() |> Enum.uniq()))
+    |> put_merged(:minimum, schemas, &Enum.min/1)
+    |> put_merged(:maximum, schemas, &Enum.max/1)
   end
+
+  defp put_merged(base, part, schemas, join) do
+    values = Enum.map(schemas, &Map.get(&1, part))
+    if nil in values, do: base, else: Map.put(base, part, join.(values))
+  end
+
+  # Where the entries' values or bounds differ, each entry's own, on the
+  # field (a selecting value is its entry's selector, said already).
+  defp own_values(f, taking, offered) do
+    a = String.to_existing_atom(f)
+    schemas = Enum.map(taking, & &1.verb.params[a])
+
+    for part <- [:enum, :minimum, :maximum],
+        schemas |> Enum.map(&Map.get(&1, part)) |> Enum.uniq() |> length() > 1,
+        e <- taking,
+        not Map.has_key?(e.match, f),
+        own = Map.get(e.verb.params[a], part),
+        own != nil and own != Map.get(offered, part) do
+      {selector(e), own_words(part, own)}
+    end
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+    |> Enum.map_join(" ", fn {who, words} -> "For #{who}: #{Enum.join(words, "; ")}." end)
+  end
+
+  defp own_words(:enum, values), do: "one of " <> Enum.join(values, ", ")
+  defp own_words(:minimum, n), do: "at least #{n}"
+  defp own_words(:maximum, n), do: "at most #{n}"
 
   # brain/tools#8: every rule a valid call needs, on the field it concerns.
   defp field_sentences(_tool, f, taking, all, required) do
@@ -770,6 +856,11 @@ defmodule Oneiroi.Brain.Tools.Verbs do
       Toolkit.not_done() <>
         "classify takes one turn of a conversation, not the whole of it: classify(target: #{inspect(t <> "/<turn>")}, domains: [\"…\"]), the turn's ref as read(target: #{inspect(t)}) shows it."
 
+  defp form_refusal("classify", _entries, %{form: :house_path, text: t}),
+    do:
+      Toolkit.not_done() <>
+        "classify takes a house thread or document at its current revision, by the exact citation read(target: #{inspect(t)}) gives it (house/<house>:thread/<id>@<commit> or house/<house>:doc/<path>@<commit>); a plain path is refused."
+
   defp form_refusal(tool, entries, address) do
     forms = entries |> Enum.flat_map(& &1.at) |> Enum.map(&form_words(elem(&1, 0))) |> Enum.uniq()
 
@@ -822,6 +913,7 @@ defmodule Oneiroi.Brain.Tools.Verbs do
   end
 
   defp shape_field?(%{shape: {:domains, _, _}}, "domains"), do: true
+  defp shape_field?(%{shape: :domain_list}, "domains"), do: true
   defp shape_field?(%{shape: :feedback}, "used"), do: true
   defp shape_field?(%{shape: :ballot}, f), do: f in ~w(bundle term_days ballot_note)
   defp shape_field?(%{shape: :writing_slug}, f), do: f in ~w(about item)
@@ -939,6 +1031,27 @@ defmodule Oneiroi.Brain.Tools.Verbs do
     end
   end
 
+  # Several domains, each written as on every other classify kind
+  # (`witness/<slug>`, `mine/<slug>`, a bare slug), to the handler's
+  # {domain, whose} pairs.
+  defp shape(%{shape: :domain_list} = e, args, _address, _ctx) do
+    case args["domains"] do
+      nil ->
+        {:ok, %{}}
+
+      list when is_list(list) ->
+        if Enum.all?(list, &is_binary/1),
+          do: {:ok, %{"domains" => Enum.map(list, &domain_pair(e.key, &1))}},
+          else:
+            {:refused,
+             Toolkit.not_done() <>
+               "#{e.tool} takes domains as a list of names (a slug, witness/<slug> or mine/<slug>)."}
+
+      one when is_binary(one) ->
+        {:ok, %{"domains" => [domain_pair(e.key, one)]}}
+    end
+  end
+
   defp shape(%{shape: :feedback}, args, _address, _ctx) do
     case args["used"] do
       ["not needed"] -> {:ok, %{"no_memory" => true}}
@@ -999,6 +1112,8 @@ defmodule Oneiroi.Brain.Tools.Verbs do
 
   defp domain_fields(key, "common-room", d, _w) when key in @common_room_none, do: %{d => "none"}
   defp domain_fields(_key, value, d, w), do: domain_fields(value, d, w)
+
+  defp domain_pair(key, value), do: domain_fields(key, value, "domain", "whose")
 
   defp domain_fields(value, d, w) do
     case String.split(value, "/", parts: 2) do
@@ -1232,6 +1347,23 @@ defmodule Oneiroi.Brain.Tools.Verbs do
     end
   end
 
+  defp invert_shape(%{shape: :domain_list}, old) do
+    case old["domains"] do
+      nil ->
+        {:ok, %{}, old}
+
+      list when is_list(list) ->
+        names = for %{"domain" => _} = p <- list, do: domain_name(p)
+
+        if length(names) == length(list),
+          do: {:ok, %{"domains" => names}, Map.delete(old, "domains")},
+          else: :error
+
+      _ ->
+        :error
+    end
+  end
+
   defp invert_shape(%{shape: :feedback}, old) do
     cond do
       old["no_memory"] == true and old["used"] == nil ->
@@ -1275,6 +1407,11 @@ defmodule Oneiroi.Brain.Tools.Verbs do
     do: {:ok, %{"item" => "tag/#{slug}"}, Map.delete(old, "slug")}
 
   defp invert_shape(_e, old), do: {:ok, %{}, old}
+
+  defp domain_name(%{"domain" => d, "whose" => w}) when w in ["witness", "mine"],
+    do: w <> "/" <> d
+
+  defp domain_name(%{"domain" => d}), do: d
 
   # A record's kind and id, or a document's path, written as the one
   # address the classification target holds.
@@ -1523,10 +1660,20 @@ defmodule Oneiroi.Brain.Tools.Verbs do
 
         lines =
           for e <- entries do
-            "- #{selector(e)}: " <> Toolkit.structure_details(e.verb) <> background(e)
+            "- #{selector(e)}#{session_name(e)}: " <>
+              Toolkit.structure_details(e.verb) <> background(e)
           end
 
         Enum.join(["#{f.name}: #{f.description}" | lines], "\n")
+    end
+  end
+
+  # The name a fire's tools list takes for the action (brain#224): the
+  # session tool name, its family and action.
+  defp session_name(e) do
+    case Toolkit.action_handler(e.key) do
+      %{family: f, action: a} -> " (session tool: #{f} #{a})"
+      _ -> ""
     end
   end
 

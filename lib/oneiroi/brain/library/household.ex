@@ -1388,7 +1388,10 @@ defmodule Oneiroi.Brain.Library.Household do
   defp shelf_page(shelf) do
     lines =
       case Enum.map(shelf.threads, &thread_line/1) ++
-             Enum.map(shelf.documents, &"#{&1.path} (#{&1.kind}): #{&1.title}, by #{&1.by}") do
+             Enum.map(
+               shelf.documents,
+               &"#{&1.path} (#{&1.kind}): #{Toolkit.delivery_stored(&1.title)}, by #{&1.by}"
+             ) do
         [] -> ["Nothing posted yet."]
         lines -> lines
       end
@@ -1410,7 +1413,7 @@ defmodule Oneiroi.Brain.Library.Household do
 
   defp thread_line(t),
     do:
-      "#{t.path}: #{t.title}, by #{t.by} at #{t.posted_at}; #{t.replies} replies#{ballot_word(t.ballot)}"
+      "#{t.path}: #{Toolkit.delivery_stored(t.title)}, by #{t.by} at #{t.posted_at}; #{t.replies} replies#{ballot_word(t.ballot)}"
 
   defp ballot_word(nil), do: ""
 

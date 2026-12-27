@@ -96,11 +96,19 @@ defmodule Oneiroi.Brain.Toolkit.Delivery do
 
   def stored(text), do: text
 
-  @doc "An answer's evidence spans, each kept as a record (`stored/1`); the same answer always."
+  @doc """
+  An answer's evidence spans, each kept as a record (`stored/1`); the
+  same answer always. A span over a whole rendered page (`page: true` in
+  its evidence: the house's reads and shelf, whose units are measured on
+  the page they were shown on) is the platform's words around a record,
+  so it is not kept: the page's producer marks its record with
+  `stored/1` itself.
+  """
   def keep_spans(%__MODULE__{text: text, spans: spans} = answer) do
     if Process.get(@kept) do
-      for {a, b, _t, stage, _e} <- spans,
+      for {a, b, _t, stage, e} <- spans,
           stage != :held,
+          not Map.get(e, :page, false),
           b > a,
           do: stored(binary_part(text, a, b - a))
     end
@@ -134,7 +142,8 @@ defmodule Oneiroi.Brain.Toolkit.Delivery do
     do: %{target: target, stage: "held", via: via, reports: [evidence.report]}
 
   defp fact(target, s, via, evidence) do
-    %{target: target, stage: s, via: via, evidence: Map.put(evidence, :route, via)}
+    evidence = evidence |> Map.delete(:page) |> Map.put(:route, via)
+    %{target: target, stage: s, via: via, evidence: evidence}
   end
 
   defp stages(:hit), do: ["considered", "returned"]
