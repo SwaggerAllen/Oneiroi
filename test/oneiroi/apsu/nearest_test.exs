@@ -997,6 +997,48 @@ defmodule Oneiroi.Apsu.NearestTest do
     end)
   end
 
+  test "a checkout's bounded reads end by APSU_NEAREST_CHECKOUT_MS from its start (apsu#97)" do
+    configure(%{{:apsu, :nearest_timeout_ms} => 300, {:apsu, :nearest_checkout_ms} => 500})
+    slow = fn -> Repo.query!("SELECT pg_sleep(1)", [], Nearest.savepoint()) end
+
+    {us, answers} =
+      :timer.tc(fn ->
+        Scope.platform(fn -> for _ <- 1..5, do: Nearest.bounded(slow) end)
+      end)
+
+    # Each alone would run its 300 ms: five, a second and a half.
+    assert Enum.all?(answers, &match?({:error, %{kind: :apsu_nearest_timed_out}}, &1))
+    assert div(us, 1000) < 900, "the checkout ran #{div(us, 1000)} ms"
+
+    # A new checkout counts from its own start.
+    assert {:ok, [:read]} == Scope.platform(fn -> Nearest.bounded(fn -> [:read] end) end)
+  end
+
+  test "a short answer's exact read runs under what is left of its bound (apsu#97)" do
+    name = "apsu_nearest_test_short_index"
+    configure(%{{:apsu, :nearest_timeout_ms} => 2000, {:apsu, :nearest_checkout_ms} => 400})
+
+    read = fn
+      true -> Repo.query!("SELECT pg_sleep(0.3)", [], Nearest.savepoint()) && []
+      false -> Repo.query!("SELECT pg_sleep(2)", [], Nearest.savepoint()) && [:exact]
+    end
+
+    try do
+      :persistent_term.put({Nearest, name}, true)
+
+      {us, answer} =
+        :timer.tc(fn ->
+          Scope.platform(fn -> Nearest.bounded(fn -> Nearest.nearest(name, 1, read) end) end)
+        end)
+
+      assert {:error, %{kind: :apsu_nearest_timed_out}} = answer
+      # The exact read given a whole timeout again would end past 700 ms.
+      assert div(us, 1000) < 600, "the read ran #{div(us, 1000)} ms"
+    after
+      Nearest.forget(name)
+    end
+  end
+
   test "through the index only where usable and the set is large; a short answer is read again exactly" do
     name = "apsu_nearest_test_index"
     read = fn approximate -> if approximate, do: [:near], else: [:exact, :exact] end
