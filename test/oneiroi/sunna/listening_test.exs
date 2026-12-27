@@ -947,19 +947,20 @@ defmodule Oneiroi.Sunna.ListeningTest do
     refute_enqueued(worker: TaskPostWorker)
   end
 
-  # ---- a post while it listens (sunna#189) ----
+  # ---- a post while it listens (sunna/wakes#5) ----
 
-  test "a person's post does not wake a listening step's holder; it waits in her task session, waking nothing",
+  test "a session's post outside a round does not wake a listening step's holder; it waits in her task session, waking nothing; a round's turn still reaches her and leaves the listen",
        ctx do
     n = task!(ctx)
     l = listening!(ctx, n, &research!(ctx, &1))
     in_session = Enum.filter(Kumbukumbu.letters(ctx.id), &(&1.to_session == l.key))
 
-    assert {:ok, []} =
+    assert {:ok, %{woken: []}} =
              TaskWakes.post(ctx.h, n, %{
-               poster: ctx.andrew,
+               poster: "resident:#{Ecto.UUID.generate()}",
                thread: "threads/work-task-#{n}",
-               reply: 4
+               reply: 4,
+               origin: "session"
              })
 
     assert [{%{"kind" => "listening", "recipient" => her}, :ok}] = run_jobs(TaskPostWorker)
@@ -968,6 +969,25 @@ defmodule Oneiroi.Sunna.ListeningTest do
 
     assert [_post | _] =
              Enum.filter(Kumbukumbu.letters(ctx.id), &(&1.to_session == l.key)) -- in_session
+
+    assert %{view: "listening"} = card(ctx, l.act)
+
+    # A person's post: the round's turn reaches her (sunna/wakes#5), and
+    # the listen stands.
+    assert {:ok, %{round: round}} =
+             TaskWakes.post(ctx.h, n, %{
+               poster: ctx.andrew,
+               thread: "threads/work-task-#{n}",
+               reply: 5,
+               origin: "composer"
+             })
+
+    assert is_binary(round)
+
+    assert_enqueued(
+      worker: Oneiroi.Sunna.Work.TaskTurnWorker,
+      args: %{"resident_id" => ctx.id, "kind" => "round"}
+    )
 
     assert %{view: "listening"} = card(ctx, l.act)
   end

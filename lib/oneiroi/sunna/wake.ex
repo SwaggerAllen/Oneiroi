@@ -204,7 +204,11 @@ defmodule Oneiroi.Sunna.Wake do
               since :: DateTime.t()
             ) :: boolean()
 
+  @doc "A house document's draft now, its pin (seshat/turns#2): a round's turn in its work document thread names it; nil when it cannot be read."
+  @callback task_doc_pin(household_id :: String.t(), path :: String.t()) :: String.t() | nil
+
   @optional_callbacks task_artifact_head: 2,
+                      task_doc_pin: 2,
                       task_posts_since: 3,
                       task_posted_since?: 4,
                       wake_for: 5,

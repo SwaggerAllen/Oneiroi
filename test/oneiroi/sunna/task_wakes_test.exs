@@ -1,7 +1,7 @@
 defmodule Oneiroi.Sunna.TaskWakesTest do
   @moduledoc """
   Who a task's posts and platform lines wake, and where (sunna#188,
-  #189, #190), and the witness's bell holding the first group alone with
+  sunna/wakes#5, sunna#190), and the witness's bell holding the first group alone with
   a task's notice uncounted (brain#174; the witness's answers to 50.15
   and 50.18).
   """
@@ -82,14 +82,18 @@ defmodule Oneiroi.Sunna.TaskWakesTest do
   defp step(who, type \\ "draft", extra \\ %{}),
     do: Map.merge(%{type: type, assignee: who}, extra)
 
-  defp post(ctx, n, poster, reply, origin \\ "session"),
-    do:
+  # A post in the task's thread, answering whom it woke.
+  defp post(ctx, n, poster, reply, origin \\ "session") do
+    {:ok, %{woken: woken}} =
       TaskWakes.post(ctx.h, n, %{
         poster: poster,
         thread: "threads/work-task-#{n}",
         reply: reply,
         origin: origin
       })
+
+    {:ok, woken}
+  end
 
   # The jobs of a worker not yet run, each run once and marked so.
   defp run_jobs(worker) do
@@ -127,8 +131,8 @@ defmodule Oneiroi.Sunna.TaskWakesTest do
   defp finish!(ctx, n, act, actor \\ nil),
     do: :ok = Sunna.queue_finish(ctx.h, n, act, %{note: "done"}, actor || ctx.me)
 
-  describe "a person's post (sunna#189)" do
-    test "wakes the first layer's holder once, never the poster or a later layer's reviewer; his post wakes the same session once",
+  describe "a session's post outside a round (sunna/wakes#5)" do
+    test "wakes the first layer's holder once, never the poster or a later layer's reviewer; another's post wakes the same session once",
          ctx do
       n = open(ctx, [[step(ctx.her)], [step(ctx.his, "review")]])
 
@@ -136,10 +140,10 @@ defmodule Oneiroi.Sunna.TaskWakesTest do
       assert {:ok, []} = post(ctx, n, Actor.new(:resident, ctx.id), 1)
       assert post_jobs(n) == []
 
-      # His, twice over the same reply: her session woken once.
-      assert {:ok, [her]} = post(ctx, n, ctx.andrew, 2)
+      # Another session's, twice over the same reply: her session woken once.
+      assert {:ok, [her]} = post(ctx, n, ctx.wren_m, 2)
       assert her == ctx.her
-      assert {:ok, [_]} = post(ctx, n, ctx.andrew, 2)
+      assert {:ok, [_]} = post(ctx, n, ctx.wren_m, 2)
       assert [%{"recipient" => ^her, "kind" => "post"}] = post_jobs(n)
 
       # No live run, no session yet: the letter goes into her task session,
@@ -158,14 +162,14 @@ defmodule Oneiroi.Sunna.TaskWakesTest do
     test "a run it starts is counted like any run: the day's runs and her places", ctx do
       n = open(ctx, [[step(ctx.her)], [step(ctx.his, "review")]])
       before = Sunna.work_line(ctx.id).runs_today
-      {:ok, _} = post(ctx, n, ctx.andrew, 1)
+      {:ok, _} = post(ctx, n, ctx.wren_m, 1)
       run_jobs(TaskPostWorker)
       assert Sunna.work_line(ctx.id).runs_today == before + 1
 
       # Her one place is taken: a post on another task waits in that task's
       # session, no second run.
       m = open(ctx, [[step(ctx.her)], [step(ctx.his, "review")]])
-      {:ok, _} = post(ctx, m, ctx.andrew, 1)
+      {:ok, _} = post(ctx, m, ctx.wren_m, 1)
       [{_, :ok}] = run_jobs(TaskPostWorker)
       assert [%{task: ^n}] = Sunna.work_runs(ctx.id)
       assert %{session_key: waiting} = Sunna.work_session(ctx.id, ctx.h, m)
@@ -179,7 +183,7 @@ defmodule Oneiroi.Sunna.TaskWakesTest do
       [%{key: key}] = Sunna.work_runs(ctx.id)
       before = chat_letters(ctx)
 
-      {:ok, _} = post(ctx, n, ctx.andrew, 4)
+      {:ok, _} = post(ctx, n, ctx.wren_m, 4)
       run_jobs(TaskPostWorker)
 
       assert [_one] = Sunna.work_runs(ctx.id)
@@ -187,7 +191,7 @@ defmodule Oneiroi.Sunna.TaskWakesTest do
       assert chat_letters(ctx) == before
     end
 
-    test "her post from her main chat wakes another resident's live session once and reaches her own as context",
+    test "her post from her main chat wakes nobody: it starts the round, her own session's turn last, and no context letter",
          ctx do
       n = open(ctx, [[step(ctx.her), step(ctx.wren_m)], [step(ctx.his, "review")]])
 
@@ -197,16 +201,17 @@ defmodule Oneiroi.Sunna.TaskWakesTest do
       [%{key: her_key}] = Sunna.work_runs(ctx.id)
       [%{key: wren_key}] = Sunna.work_runs(ctx.wren)
       her_before = to_session(ctx.id, her_key)
+      wren_before = to_session(ctx.wren, wren_key)
 
-      assert {:ok, [wren]} = post(ctx, n, Actor.new(:resident, ctx.id), 5, "chat")
-      assert wren == ctx.wren_m
+      assert {:ok, []} = post(ctx, n, Actor.new(:resident, ctx.id), 5, "chat")
+      assert post_jobs(n) == []
       run_jobs(TaskPostWorker)
 
-      # Hers is context, woken nothing; his session has the post.
-      assert [_letter] = to_session(ctx.wren, wren_key)
-      assert [_context] = to_session(ctx.id, her_key) -- her_before
-      assert [_one] = Sunna.work_runs(ctx.id)
-      assert [_one] = Sunna.work_runs(ctx.wren)
+      # The round: his session's turn first, hers last (seshat/turns#2).
+      wren = ctx.wren
+      assert [%{current: ^wren, pass: 1}] = Sunna.task_rounds(ctx.h, n)
+      assert to_session(ctx.id, her_key) == her_before
+      assert to_session(ctx.wren, wren_key) == wren_before
     end
 
     test "an active step and an open question of hers on one task: one post wakes her once, nothing to her chat or bell",
@@ -225,7 +230,7 @@ defmodule Oneiroi.Sunna.TaskWakesTest do
       before = chat_letters(ctx)
       bell_before = Oneiroi.Brain.needs_you(ctx.id)
 
-      assert {:ok, [_her]} = post(ctx, n, ctx.andrew, 6)
+      assert {:ok, [_her]} = post(ctx, n, ctx.wren_m, 6)
       assert [_one] = post_jobs(n)
       run_jobs(TaskPostWorker)
       assert chat_letters(ctx) == before
@@ -244,7 +249,7 @@ defmodule Oneiroi.Sunna.TaskWakesTest do
       assert :ok = Loop.activity_turn(ctx.id, run_id, ctx.h, n, act, 1)
       assert [] = Sunna.work_runs(ctx.id)
 
-      assert {:ok, [her]} = post(ctx, n, ctx.andrew, 7)
+      assert {:ok, [her]} = post(ctx, n, ctx.wren_m, 7)
       assert her == ctx.her
       [{_, :ok}] = run_jobs(TaskPostWorker)
       assert [_letter] = to_session(ctx.id, key)

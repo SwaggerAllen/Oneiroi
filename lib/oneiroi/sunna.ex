@@ -326,25 +326,44 @@ defmodule Oneiroi.Sunna do
   )
 
   @doc """
-  A person's post in a task's thread or one of its work document threads
-  (sunna#189): wakes the task's actionable members, each once, the poster
-  never, by the one destination (a live task session's letter; else a run
-  of her task session started now; the witness's uncounted bell notice);
-  a resident's post from her main chat (`origin: "chat"`) reaches her own
-  task session as context that wakes nothing. Never for a link or
-  platform line. `poster` is the post's actor; `thread` its thread's
-  path; `reply` its number; `origin` `chat`, `session` or `composer`.
-  Returns the members woken.
+  A post in a task's thread or one of its work document threads
+  (sunna/wakes#5, seshat/turns#2, seshat/turns#3): a person's (the
+  witness's, or a resident's from her main chat, `origin` `composer` or
+  `chat`) starts the thread's round or joins it, or gives the single
+  sessions it names one turn each; a session's (`session`) or the
+  worker's (`worker`) wakes the task's actionable members outside a
+  round, each once, the poster never, a session it names given one turn
+  instead. Never for a link or platform line. `text` the post's words;
+  in a work document thread `doc` and `doc_commit` (the draft it was
+  written against). Answers `%{woken, note, round}`: `note` what the
+  writer is told about a mention that woke nobody, or nil.
   """
   @spec task_post_wake(String.t(), pos_integer(), %{
           required(:poster) => Oneiroi.Actor.t() | String.t(),
           required(:thread) => String.t(),
           required(:reply) => non_neg_integer(),
-          optional(:origin) => String.t()
-        }) :: {:ok, [String.t()]}
+          optional(:origin) => String.t(),
+          optional(:text) => String.t(),
+          optional(:doc) => String.t() | nil,
+          optional(:doc_commit) => String.t() | nil
+        }) :: {:ok, map()}
   defexport(task_post_wake(household_id, task, post),
     do: Wakes.task_post(household_id, task, post)
   )
+
+  @doc "The task mentions (`@T<n>`, `@T<n>-<resident>`, `-coder`) a post in a house thread, or in another task's thread, carries (seshat/turns#3): each a turn of the session named, there; `{:ok, note}`, the note nil unless a mention woke nobody. `post` as `task_post_wake/3`'s."
+  @spec task_mentions(String.t(), map()) :: {:ok, String.t() | nil}
+  defexport(task_mentions(household_id, post), do: Wakes.task_mentions(household_id, post))
+
+  @doc "The witness stops the round running in a thread of a task (seshat/turns#2): `:ok`, or refused `sunna_task_round_none` when none runs there."
+  @spec task_round_stop(String.t(), pos_integer(), String.t()) :: :ok | {:error, term()}
+  defexport(task_round_stop(household_id, task, thread),
+    do: Wakes.task_round_stop(household_id, task, thread)
+  )
+
+  @doc "The rounds running in a task's threads (seshat/turns#2): `%{thread, round_id, pass, current, started_at, by}` each."
+  @spec task_rounds(String.t(), pos_integer()) :: [map()]
+  defexport(task_rounds(household_id, task), do: Wakes.task_rounds(household_id, task))
 
   @doc "A document's draft changed or its pin moved, as its platform line says in a task's thread (sunna#190): the task's ready or active, undecided reviews of it are notified once each, naming the pin."
   @spec task_draft_changed(String.t(), pos_integer(), String.t(), String.t() | nil) :: :ok

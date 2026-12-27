@@ -4,7 +4,8 @@ defmodule Oneiroi.Seshat.TaskThreadRoundsTest do
   have no rounds (seshat#132), under round-robin threads (seshat#89): a
   witness's new house thread and a resident's reply from her main chat
   start them; her reply from a work session starts none; a post in a
-  task's thread issues no token and lists no round. The in-memory
+  task's thread issues no house token and lists no house round, its
+  round the task's own (seshat/turns#2). The in-memory
   provider; no network.
   """
   use Oneiroi.DataCase, async: false
@@ -118,7 +119,8 @@ defmodule Oneiroi.Seshat.TaskThreadRoundsTest do
     assert live(ctx, thread)
   end
 
-  test "a post in a task's thread issues no token and lists no round", ctx do
+  test "a post in a task's thread issues no house token and lists no house round: its round is the task's",
+       ctx do
     :ok = Service.open_project(ctx.h, %{slug: "p", name: "P"}, ctx.andrew)
 
     {:ok, n} =
@@ -143,5 +145,9 @@ defmodule Oneiroi.Seshat.TaskThreadRoundsTest do
     assert Gaia.round_thread(ctx.h, thread) == nil
     refute Enum.any?(Gaia.round_turns(ctx.h), &(&1.thread == thread))
     assert all_enqueued(worker: TurnWorker) == []
+
+    # The house's round_robin setting does not apply: the task's own round
+    # runs (seshat/turns#2), in her task session.
+    assert [%{thread: ^thread}] = Oneiroi.Sunna.task_rounds(ctx.h, n)
   end
 end

@@ -40,7 +40,8 @@ defmodule OneiroiWeb.QueueController do
            :activities,
            :records,
            :task_page,
-           :task_sessions
+           :task_sessions,
+           :task_rounds
          ]
   )
 
@@ -734,6 +735,44 @@ defmodule OneiroiWeb.QueueController do
 
   def drop(conn, %{"number" => number} = p) do
     done(conn, Sunna.queue_drop(conn.assigns.household_id, int(number), p["note"], actor(conn)))
+  end
+
+  operation(:task_rounds,
+    summary:
+      "The rounds running in a task's threads (seshat/turns#2): each with its thread, its round id, its pass, the resident whose turn is out now, when it started and who started it. The witness stops one with the stop route",
+    parameters: [number: [in: :path, type: :integer]],
+    responses: [ok: {"the rounds", "application/json", %Schema{type: :object}}]
+  )
+
+  def task_rounds(conn, %{"number" => number}) do
+    h = conn.assigns.household_id
+    n = int(number)
+
+    case Sunna.queue_task(h, n) do
+      nil ->
+        error(
+          conn,
+          404,
+          SunnaError.new(:sunna_queue_no_such_task, :sunna_web_queue_rounds_task_absent)
+        )
+
+      _task ->
+        json(conn, %{rounds: Sunna.task_rounds(h, n)})
+    end
+  end
+
+  operation(:stop_task_round,
+    summary:
+      "The witness stops the round running in a task's thread or one of its work document threads (seshat/turns#2): `thread` its path, the task's own thread when none; no turn after the one out now. Refused `sunna_task_round_none` when no round runs there",
+    parameters: [number: [in: :path, type: :integer]],
+    request_body: {"the thread", "application/json", %Schema{type: :object}},
+    responses: [ok: {"done", "application/json", %Schema{type: :object}}]
+  )
+
+  def stop_task_round(conn, %{"number" => number} = p) do
+    n = int(number)
+    thread = if is_binary(p["thread"]), do: p["thread"], else: Seshat.task_thread_path(n)
+    done(conn, Sunna.task_round_stop(conn.assigns.household_id, n, thread))
   end
 
   operation(:task_wait,

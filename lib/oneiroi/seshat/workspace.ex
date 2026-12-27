@@ -46,6 +46,18 @@ defmodule Oneiroi.Seshat.Workspace do
     do: TaskPosts.since(household_id, task, since)
   )
 
+  @doc "A house document's draft now, its pin (seshat/turns#2): what a round's turn in its work document thread names; nil when it cannot be read."
+  @spec doc_pin(String.t(), String.t()) :: String.t() | nil
+  defexport(doc_pin(household_id, path),
+    do:
+      with %Space{} = w <- Space.keyed(household_id),
+           {:ok, view} <- Core.read_view(w) do
+        Files.doc_commit(view, path)
+      else
+        _unread -> nil
+      end
+  )
+
   @doc "See `TaskPosts.posted?/4`."
   defexport(task_posted_since?(household_id, thread, member, since),
     do: TaskPosts.posted?(household_id, thread, member, since)

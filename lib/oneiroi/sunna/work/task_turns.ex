@@ -213,10 +213,14 @@ defmodule Oneiroi.Sunna.Work.TaskTurns do
   defdelegate authority, to: Brief
 
   defp why(%{"kind" => "round"} = a, page),
-    do: "#{writer(a, page)} started a round in the task's thread, and this is your turn in it."
+    do: "#{writer(a, page)} started a round in #{where(a)}, and this is your turn in it."
 
   defp why(%{"kind" => "mention"} = a, page),
-    do: "#{writer(a, page)} named you in the task's thread."
+    do: "#{writer(a, page)} named you in #{where(a)}."
+
+  defp where(%{"thread" => "threads/work-task-" <> _}), do: "the task's thread"
+  defp where(%{"thread" => thread}) when is_binary(thread), do: "`#{thread}`"
+  defp where(_a), do: "the task's thread"
 
   defp assignment(a) do
     at = if a["reply"], do: " (reply #{a["reply"]})", else: ""

@@ -501,6 +501,13 @@ defmodule Oneiroi.Brain do
     do: Oneiroi.Seshat.household_posted_since?(household_id, thread, member, since)
   )
 
+  @doc "A house document's draft now (seshat/turns#2): a round's turn in its work document thread names it."
+  @spec task_doc_pin(String.t(), String.t()) :: String.t() | nil
+  @impl Oneiroi.Sunna.Wake
+  defexport(task_doc_pin(household_id, path),
+    do: Oneiroi.Seshat.household_doc_pin(household_id, path)
+  )
+
   @doc "Whether a turn runs or waits in a session now (sunna#193): a work turn's next waits for one that outlasted its wait."
   @spec session_working?(String.t(), String.t()) :: boolean()
   @impl Oneiroi.Sunna.Wake
