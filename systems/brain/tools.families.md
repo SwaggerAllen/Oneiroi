@@ -624,7 +624,7 @@ A star marks a field in the schema's `required` list. **Rules** are shown in the
 | `forward` | `text`, `to` | | Carries words out of a sealed turn |
 | `redo` | `text`*, `audience`*, `to` | which audiences need `to` | Starts a fresh turn |
 | `notify` | none | | |
-| `feedback` | `used`, `no_memory` | at least one of them; `used: []` is an answer, meaning none was used | It ends the turn |
+| `feedback` | `used`* | a list of what was used; `[]` means memory was present and none was used; `["not needed"]` means the turn needed no memory, and stands for `no_memory: true` | It ends the turn |
 | `propose_succession` | `note`*, `dry_run` | | Always offered |
 
 **Offered only when they apply,** each with its fields as they are now: `list_triage`, `convert_triage` and `move_triage` (the triage resident), `fire_session` (while delegated sessions are switched on) and `succession` (brain/tools#5).
@@ -636,11 +636,12 @@ That is 37 verbs and 55 tools of their own: 92.
 This is the whole list. Anything else that differs is a defect.
 
 1. **`reply` to a letter** may leave out `to`, which `letter send` requires today. It is then filled with whoever the letter came from. Sent, it is passed on as written.
-2. **Combinations with no new form that do nothing today.** Each was read in its handler:
+2. **`feedback`'s sentinel.** `used: ["not needed"]` stands for `no_memory: true`; `used` is required and `no_memory` is no field of the new tool. Every call that sends only `no_memory: true` has that form. The one call lost is `used` and `no_memory` together, which contradicts itself.
+3. **Combinations with no new form that do nothing today.** Each was read in its handler:
    - `report_list` with both a number and a notice, and `book read` with `contents` and a unit, are refused.
    - `memory use` with a `turn` ignores its other filters, and `household read` with `changes` ignores `from`.
    - A ballot sent with `kept`, or to her own threads or a succession's, is ignored.
-3. **Combinations with no new form that are not settled.** `task_wait` with both `reason` and `note`; `resident` without a succession's space; `domain_tag` with a `session` and no `turn`, which names this turn in a conversation it isn't in; and a ballot that also carries `path`, `doc`, `mode` or `owner`. The build records what each does today. If one does something useful, it comes back to review before it is dropped.
+4. **Combinations with no new form that are not settled.** `task_wait` with both `reason` and `note`; `resident` without a succession's space; `domain_tag` with a `session` and no `turn`, which names this turn in a conversation it isn't in; and a ballot that also carries `path`, `doc`, `mode` or `owner`. The build records what each does today. If one does something useful, it comes back to review before it is dropped.
 
 `kept` on a house edit keeps today's constraint, so it still needs `text`, `copy_from` or `mode` beside it. That looks like an existing fault, and it is filed as T267. It isn't fixed by the back door here.
 
@@ -658,7 +659,7 @@ This is the whole list. Anything else that differs is a defect.
 10. `reply(target: "threads/x#5", text: "…")` posts one reply, answering #5. `reply(target: "letter/3631", text: "…")` sends one letter in that thread.
 11. `edit(target: "house:design/x.md", edits: […])` is refused, and names `write` with the whole text.
 12. `accept(target: "contract/7", note: "…")` agrees to version 7 only if it is proposed to her. Otherwise nothing changes.
-13. `feedback(used: [])`, `feedback(no_memory: true)` and `feedback(used: ["bookmark/42"])` each work and end the turn. `feedback()` is refused, naming both fields.
+13. `feedback(used: [])`, `feedback(used: ["not needed"])` and `feedback(used: ["bookmark/42"])` each work and end the turn; the second gives the handler `no_memory: true`. `feedback()` is refused, naming `used`, and `feedback(no_memory: true)` is refused, naming `no_memory` as a field `feedback` doesn't take and giving `feedback(used: ["not needed"])`.
 14. `write` with both `text` and `copy_from` is refused, and nothing is written.
 15. With letters held, `send` is absent, and `reply` still works on a thread. `reply` to a letter is refused in the existing words.
 16. From the stand-alone coder, `write` to a library document runs, and `create(kind: "bookmark", …)` is refused by the runner rule, as today.
@@ -709,7 +710,7 @@ This is the whole list. Anything else that differs is a defect.
 | `kind` | define → `define_kind` (kind→name, label→title, ask→text, cites→can_cite); gate → `propose` `gate` (kind→name); gate_answer → `accept`, `decline`; list → `list` `kinds` |
 | `letter` | send with in_reply_to → `reply`, else → `send` (step→about in both); list → `list` `letters`, with number → `read`; inbox → `read` `inbox`; rest → `pass`; forward → `forward`; notify_witness → `notify`; self_letter_write → `create` `self_letter`; self_letter_list → `list` `self-letters` |
 | `library` | read → `read`; search → `search` `library`; cited_by → `list` `citers` (target→about); unadopted → `list` `unadopted` |
-| `memory` | feedback → `feedback`, same; traverse → `traverse`; use → `list_memory_use` (target→about), with turn → `read` `memory-use/<turn>`; citation_attach (kind and id→address, citation→item), tag_apply (target_kind and target_id→address, slug→item) → `attach`, by the two-field table; tag_propose → `propose` `tag`; tag_list, keepsake_list, classifications → `list` `tags`, `keepsakes`, `classifications`; domain_review → `list` `domain-review`; record_classify (kind and id→address), domain_tag (session and turn→address) → `classify`, by the two-field table; domain_recategorize → `classify` `domain/…` (from and from_whose→address, to and whose→domains); classification_answer, citation_migration_answer, report_answer → `accept`, `decline`; disclosure_review → `ask` `disclosure`; keepsake_register → `make_keepsake`; keepsake_note → `create` `keepsake_note`; report → `report_memory` (subject→about, reason→cause); report_found → `report_found`; report_effect → `activate_filing`, `withdraw`, `restore`; report_list → `list` `filings`, with number → `read` `filing/<n>`, with notice → `read` `notice/<notice>` |
+| `memory` | feedback → `feedback` (no_memory: true→used: ["not needed"]; `used` required); traverse → `traverse`; use → `list_memory_use` (target→about), with turn → `read` `memory-use/<turn>`; citation_attach (kind and id→address, citation→item), tag_apply (target_kind and target_id→address, slug→item) → `attach`, by the two-field table; tag_propose → `propose` `tag`; tag_list, keepsake_list, classifications → `list` `tags`, `keepsakes`, `classifications`; domain_review → `list` `domain-review`; record_classify (kind and id→address), domain_tag (session and turn→address) → `classify`, by the two-field table; domain_recategorize → `classify` `domain/…` (from and from_whose→address, to and whose→domains); classification_answer, citation_migration_answer, report_answer → `accept`, `decline`; disclosure_review → `ask` `disclosure`; keepsake_register → `make_keepsake`; keepsake_note → `create` `keepsake_note`; report → `report_memory` (subject→about, reason→cause); report_found → `report_found`; report_effect → `activate_filing`, `withdraw`, `restore`; report_list → `list` `filings`, with number → `read` `filing/<n>`, with notice → `read` `notice/<notice>` |
 | `noun` | record → `record_noun` (supersedes→replaces, other→with); read → `read`; search → `search` `nouns` |
 | `oracle` | ask → `ask_oracle`; list → `list_oracle` (q→query) |
 | `platform` | approval_request → `ask` `approval` (act→text); tool_request → `ask` `tool` (tool→text); ask_list → `list` `asks`; report_list → `list` `platform-reports`; tool_use → `list_tool_use`; budget_read, health → `read`; delivery_redo → `redo`; report → `create` `platform_report` (kind→type); report_file → `report_witness`; theme_propose → `propose_theme` (resident→resident_color, witness→witness_color); triage_list, triage_convert, triage_move → `list_triage`, `convert_triage`, `move_triage`, for that resident only |
