@@ -200,6 +200,8 @@ defmodule OneiroiWeb.QueueController do
           waivers: page.waivers,
           resets: page.resets,
           merge: page.merge,
+          restore:
+            Sunna.queue_restore_offer(conn.assigns.household_id, page.task.number, actor(conn)),
           counts: %{
             # The viewer's unread in the task's threads (seshat#128, #129)
             # is Seshat's, read here since Sunna cannot call Seshat.
@@ -1076,6 +1078,7 @@ defmodule OneiroiWeb.QueueController do
         :slug,
         :mark,
         :labels,
+        :priority,
         :batch,
         :batch_rule,
         :title,

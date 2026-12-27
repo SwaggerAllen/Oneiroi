@@ -256,6 +256,8 @@ Many tasks ran on older doc-to-pr versions, and bringing one up to date meant ha
 
 Onto another template: a task opened from no template, or from the wrong one, had no way into a template's flow but to be archived and opened again under a new number, losing its thread and its waits. Naming the template at the reset brings it in on the same terms as the reset onto its own, the same not-started check guarding it. The roles resolve from the task's owner because that is how the reset onto its own template already resolves them, and the owner is the one fact every task has, template or not.
 
+Text until PR #483.
+
 ## sunna#206
 A task that has started can only reach the current flow by setting its generated work aside. Everything is kept, nothing is deleted, active work is cancelled openly so no holder loses a step without being told, and the reset event is the inventory a later reader rebuilds from.
 
@@ -312,3 +314,5 @@ The examples are the proposal's acceptance cases, carried as tests so the build 
 The house had one way to classify a task, its project, and no way to say what kind of work it is across projects. A short set read by everyone keeps the words shared, and a retired label that stays on its tasks keeps the history true. Labelling is given to the people already working the task, because the witness alone would make him the bottleneck for classification; it stays attributed on the history because a label can move a task in the order. A label grants nothing so that classifying a task never becomes a way to change who may act or which gate applies.
 
 A label's name takes the slug rule the queue already holds projects to, so a rule's terms read alike whichever they name. A name in another form is refused rather than rewritten because a rule batch's membership must follow from the rule's text as saved; a silent rewrite would let the text and what it matches differ. A retired name is never defined again because a saved rule keeps a retired label's meaning: a new label under the old name would change what old rules match without anyone editing them.
+
+Text until PR #483.

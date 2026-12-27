@@ -339,6 +339,14 @@ defmodule Oneiroi.Sunna.ResidentTriageTest do
     assert refused(c, "restore", %{task: begun}) =~ "had started"
   end
 
+  test "a bulk call names at most 50 tasks, and one naming more is refused whole", c do
+    assert refused(c, "bulk", %{groups: [%{tasks: Enum.to_list(1..51), priority: 1}]}) =~
+             "at most 50"
+
+    _top = open(c, "top")
+    assert [%{result: "done"}] = lines(c, [%{tasks: [1], priority: 1}])
+  end
+
   test "example 15: her coder's bulk call is refused, and nothing changes", c do
     _top = open(c, "top")
     n = open(c, "a")
@@ -746,6 +754,39 @@ defmodule Oneiroi.Sunna.ResidentTriageTest do
   end
 
   # ---- The coder's labels (brain/queue#2, an addition) ----
+
+  test "a label her coder may give as a step's holder is refused when it would close an open task",
+       c do
+    {:ok, _code} =
+      Oneiroi.Kumbukumbu.open_adapter(c.id, "laptop", [c.h], Actor.new(:resident, c.id),
+        runtime: "claude-code",
+        label: "Oneiroi"
+      )
+
+    {:ok, n} =
+      Sunna.queue_open_task(
+        c.h,
+        %{
+          project: "p",
+          slug: "coded",
+          title: "Coded",
+          outcome: "done",
+          owner: "witness:#{c.h}",
+          layers: [[%{type: "implement", assignee: "coder:#{c.id}", artifact: "pr"}]]
+        },
+        c.andrew
+      )
+
+    top = open(c, "top")
+    _ = rule(c, "label = bug", c.andrew)
+    arrange(c, [%{task: top, open: true}, %{task: n, open: true}])
+    assert open?(c, n)
+    coder = [coder: true]
+    assert {:ok, _} = action(c, "task_labels", %{task: n, add: ["feature"]}, c.me, coder)
+    assert {:error, e} = action(c, "task_labels", %{task: n, add: ["bug"]}, c.me, coder)
+    assert e.details[:named] =~ "T#{n}"
+    assert task(c, n).task.labels == ["feature"]
+  end
 
   test "her coder gains no labelling by her wider right", c do
     _top = open(c, "top")

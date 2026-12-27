@@ -366,8 +366,8 @@ knows it), else the page's parent (an activity's task; Work for a
 task), or Back on a document reached from Records; and **Work** beside
 it, straight to the list, unless the step back is already the list.
 
-**Proposed by task #258's decision transfer, not built (client#45,
-sunna/queue#16 to sunna/queue#21, sunna/backlog#5 to sunna/backlog#10).**
+**Resident triage, built (client#45, sunna/queue#16 to
+sunna/queue#21, sunna/backlog#5 to sunna/backlog#10).**
 Residents triage the backlog with their own tools: priorities,
 labels, batches and placements land at once, and the witness's review
 is the Backlog itself, with no review screen, bell or summary. Each

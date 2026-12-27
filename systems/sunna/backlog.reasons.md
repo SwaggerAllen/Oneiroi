@@ -17,11 +17,17 @@ Text until PR #380.
 ## sunna#232
 Batches placed by hand went stale as tasks were opened and relabelled, and the witness had to sort each new task himself. A rule makes membership follow the facts, and a batch that is a real scheduled entry is what an ordering and an automatic sort mean anything on. Precedence keeps a task in exactly one place; a closed rule batch still claims what it matches so that closing it never releases its members into a lower batch to start running. A finished task keeps the batch it finished in so the finished list does not rewrite itself when a rule changes. The order inside is kept apart from membership so that rearranging a batch never changes who is in it.
 
+Text until PR #483.
+
 ## sunna#233
 A rule must be read the same way by everyone who sees it, so the grammar is small and mixing AND with OR without brackets is refused rather than given a precedence nobody remembers. Unknown names are refused because a misspelt label would silently match nothing. A retired label keeps its meaning in a saved rule so retiring a label never moves tasks by side effect. A save that binds to every input of its preview means the membership the witness saw is the one saved, or nothing is. A label added and removed again can move a competing claim in between. The input revision shows that movement even when the values agree again. A fresh preview costs one read and lets the witness see what they are saving.
 
+Text until PR #483.
+
 ## sunna#234
 A batch that disappeared once its last task finished took its name, rank and place with it, so a batch meant for future work could not be kept ready, and a rule batch that emptied for a month could not catch the next matching task. Keeping every batch until it is deleted makes the witness's act the only thing that removes one. The top's hold moves to the first entry with a live task so an empty batch never stalls the work line. Deleting a hand batch removes its claim. Saved rules then apply as usual and the remaining loose tasks keep their relative order.
+
+Text until PR #483.
 
 ## sunna#235
 Only the Work screen read the backlog, so a resident or her coder could not see the order her work line follows or what a batch holds. A paged read keeps a long backlog within one call's reach, and reading exactly the order the line sees keeps the tool from becoming a second order.
@@ -30,6 +36,8 @@ Only the Work screen read the backlog, so a resident or her coder could not see 
 The sort needs only one point settled about order inside a rule batch. Under sunna#232 each member has a stored place that an automatic sort may set. Changing those places leaves membership to the rule, so a populated rule batch can offer the same sort as a hand batch. An empty batch has nothing to order.
 
 A batch filled at once with many tasks needs a first order that follows their dependencies, and tracing the waits by hand is slow; a button that writes, not another view, is what was missing. The preview comes first because an order is stored state that every line reads, so nobody should change it without seeing the change. The sort is the arrangement's own act narrowed to one batch, so it takes the arrangement's authority and no more, and a resident who thinks a batch needs sorting asks the witness, as she would for a hand reorder. It is one-shot because the stored order stays the owner's priority: enforcing waits on every later change would take hand ordering away, and a re-sort on every wait change would move work nobody asked to move. The control is disabled while any backlog filter is set because the sort orders the batch's shown members, a set no view filter changes: a filtered view would preview members missing from the list beside it, and Apply could move tasks the witness cannot see. It turns on whether a filter is set, not on what the filter hides in this batch, because a control that comes and goes with a batch's contents is harder to explain; the filtered views are read-only for arranging already.
+
+Text until PR #483.
 
 ## sunna#245
 A dependency order is rarely unique, so the rule has to say what happens where the waits leave room, and say plainly what it costs. The walk reads the stored order as the owner's priority: the work a top task needs comes up with it, rather than the top task sinking below its prerequisites. The other candidate, a stable topological sort taking the earliest ready task each time, keeps every task above those it was above unless a wait forces otherwise, but lets a top task sink to the bottom of a chain it heads; neither minimises moves, so no such claim is made. Paths through outside tasks count because a wait through another batch still orders the two members; outside tasks never move because the sort writes one batch. A wait whose prerequisite was dropped, completed or reached its release would have been cleared by the release manager, so counting it because a clearing failed would order the batch by a wait the queue already treats as gone; listing it lets its owner remove it, and leaving it in place keeps the sort from changing waits.

@@ -263,8 +263,11 @@ defmodule Oneiroi.Sunna.Queue.Actions do
   end
 
   defp reset(args, actor, ctx, acts) do
-    case acts.reset.(args["task"], args["template"], ctx, actor) do
-      :ok -> {:ok, %{ok: true, task: args["task"]}}
+    n = args["task"]
+    edited = acts.edited.(n)
+
+    case acts.reset.(n, args["template"], ctx, actor) do
+      :ok -> {:ok, Map.merge(%{ok: true, task: n}, Triage.edited_words(edited))}
       other -> other
     end
   end

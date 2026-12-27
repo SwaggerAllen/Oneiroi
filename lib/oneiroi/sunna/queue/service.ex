@@ -27,6 +27,7 @@ defmodule Oneiroi.Sunna.Queue.Service do
   alias Oneiroi.Sunna.Queue.Sessions
   alias Oneiroi.Sunna.Queue.Space
   alias Oneiroi.Sunna.Queue.Templates, as: QueueTemplates
+  alias Oneiroi.Sunna.Queue.Triage
   alias Oneiroi.Sunna.Rules
   alias Oneiroi.Sunna.Rules.Assignee
 
@@ -92,6 +93,7 @@ defmodule Oneiroi.Sunna.Queue.Service do
       reset: fn n, onto, ctx, actor ->
         reset_template(h, n, nil, onto, actor, house: ctx.house)
       end,
+      edited: fn n -> match?(%{task: %{forked: true}}, Reads.task(h, n)) end,
       version: fn name ->
         case Reads.template(h, name) do
           %{version: v} -> v
@@ -108,6 +110,9 @@ defmodule Oneiroi.Sunna.Queue.Service do
       end
     }
   end
+
+  @doc "See `Triage.restore_offer/3`."
+  def restore_offer(h, n, actor), do: Triage.restore_offer(h, n, actor)
 
   defp mark(h, action, args, actor, opts) do
     members = Reads.members(h)

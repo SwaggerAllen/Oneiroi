@@ -399,7 +399,9 @@ defmodule OneiroiWeb.QueueJSON do
         "An activity as a card: its own fields plus its task's, its place in the one order (sunna#143), what its task waits on (sunna#144), when it was taken (sunna#148), when a question was answered, and its holder's work line.",
       type: :object,
       additionalProperties: false,
-      required: Map.keys(card_fields()) -- [:retired_labels, :labels, :mark, :batch, :batch_rule],
+      required:
+        Map.keys(card_fields()) --
+          [:retired_labels, :labels, :priority, :mark, :batch, :batch_rule],
       properties: card_fields()
     }
   end
@@ -418,7 +420,8 @@ defmodule OneiroiWeb.QueueJSON do
         "A card that will come to the member later (sunna#191's second group), never counted, with what opens it.",
       type: :object,
       additionalProperties: false,
-      required: Map.keys(props) -- [:retired_labels, :labels, :mark, :batch, :batch_rule],
+      required:
+        Map.keys(props) -- [:retired_labels, :labels, :priority, :mark, :batch, :batch_rule],
       properties: props
     }
   end
@@ -1044,6 +1047,18 @@ defmodule OneiroiWeb.QueueJSON do
       ],
       properties: %{
         task: ref("QueueTask"),
+        restore: %Schema{
+          type: :object,
+          nullable: true,
+          additionalProperties: false,
+          required: [:offered, :reason],
+          description:
+            "Whether a dropped task's page offers Restore to the viewer (client#45, sunna/queue#19), and why not; null for a task not dropped and on a succession's queue.",
+          properties: %{
+            offered: %Schema{type: :boolean},
+            reason: %Schema{type: :string, nullable: true}
+          }
+        },
         resets: %Schema{
           type: :array,
           items: ref("QueueReset"),
@@ -1429,7 +1444,7 @@ defmodule OneiroiWeb.QueueJSON do
         "A question as a list or one read carries it (sunna#197), with its task's title.",
       type: :object,
       additionalProperties: false,
-      required: Map.keys(props) -- [:labels, :mark],
+      required: Map.keys(props) -- [:labels, :priority, :mark],
       properties: props
     }
   end

@@ -1253,7 +1253,7 @@ export interface QueueCard {
   pin: string | null;
   position: number;
   /** 1 (Now) to 5 (Maybe never), or null for no priority (sunna/queue#16). */
-  priority: number | null;
+  priority?: number | null;
   project: string;
   ready_at: string | null;
   reason: string | null;
@@ -1339,7 +1339,7 @@ export interface QueueLaterCard {
   pin: string | null;
   position: number;
   /** 1 (Now) to 5 (Maybe never), or null for no priority (sunna/queue#16). */
-  priority: number | null;
+  priority?: number | null;
   project: string;
   ready_at: string | null;
   reason: string | null;
@@ -1525,7 +1525,7 @@ export interface QueueQuestionListed {
   /** The task's owner when the answerer is someone else; null otherwise. */
   owner: string | null;
   /** 1 (Now) to 5 (Maybe never), or null for no priority (sunna/queue#16). */
-  priority: number | null;
+  priority?: number | null;
   /** Its asking step was removed by a layer edit or a reset (sunna#205, #206); it stays citable. */
   removed: boolean;
   /** Passed by its resident answerer to a witness (sunna#178): who passed it and her note. */
@@ -1661,6 +1661,8 @@ export interface QueueTaskPage {
   questions: QueueQuestion[];
   /** Its resets by a witness, oldest first (sunna#205, #206). */
   resets: QueueReset[];
+  /** Whether a dropped task's page offers Restore to the viewer (client#45, sunna/queue#19), and why not; null for a task not dropped and on a succession's queue. */
+  restore?: { offered: boolean; reason: string | null; } | null;
   /** Its decision transfer's successor documents (sunna#152): the transfer's finish note naming them and its pull request; null until the transfer is done. */
   successors: { act: string; note: string | null; pr: string | null; } | null;
   task: QueueTask;

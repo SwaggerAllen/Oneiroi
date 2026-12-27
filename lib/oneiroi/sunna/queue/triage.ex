@@ -704,6 +704,38 @@ defmodule Oneiroi.Sunna.Queue.Triage do
   defp closed_words("dropped"), do: "was dropped"
 
   @doc """
+  Whether the task page offers Restore (client#45, sunna/queue#19): nil
+  for a task not dropped or a succession's; otherwise its task's own
+  decision, asked without dispatching, offered or refused with its words.
+  """
+  def restore_offer(h, n, actor) do
+    with false <- Space.workspace?(h),
+         %{status: "dropped"} <-
+           Scope.platform(fn -> Repo.get_by(S.Task, household_id: h, number: n) end) do
+      state =
+        Commanded.aggregate_state(Oneiroi.Commanded, Oneiroi.Sunna.Queue.Task, "task-#{h}-#{n}")
+
+      command = %C.RestoreTask{
+        actor: actor,
+        at: Clock.now(),
+        id: h,
+        task: n,
+        house: true,
+        waits: %{},
+        withdrawn: restore_inputs(h, n).withdrawn,
+        released: []
+      }
+
+      case Oneiroi.Sunna.Queue.Task.execute(state, command) do
+        {:error, e} -> %{offered: false, reason: reason(e)}
+        _events -> %{offered: true, reason: nil}
+      end
+    else
+      _ -> nil
+    end
+  end
+
+  @doc """
   A resident's restore held to never unscheduling (sunna/backlog#5): the
   task back loose at the bottom, where a closed rule batch may claim it
   and so take the top from the entry open only because it was first.
@@ -905,9 +937,11 @@ defmodule Oneiroi.Sunna.Queue.Triage do
   defp run(h, n, {"template", onto}, actor, ctx, acts) do
     t = Scope.platform(fn -> Repo.get_by(S.Task, household_id: h, number: n) end)
 
-    if t && t.template == onto && not t.forked && t.template_version == acts.version.(onto),
-      do: :unchanged,
-      else: plain(acts.reset.(n, onto, ctx, actor))
+    if t && t.template == onto && not t.forked && t.template_version == acts.version.(onto) do
+      :unchanged
+    else
+      with :ok <- plain(acts.reset.(n, onto, ctx, actor)), do: {:ok, edited_words(t && t.forked)}
+    end
   end
 
   defp run(h, n, {"batch", {b, at}}, actor, ctx, _acts) do
@@ -947,6 +981,12 @@ defmodule Oneiroi.Sunna.Queue.Triage do
              do: {:ok, %{released: restore_inputs(h, n).released}}
     end
   end
+
+  @doc "What a reset says of layers edited by hand: that it replaced them (sunna/queue#18)."
+  def edited_words(true),
+    do: %{edited: "its layers were edited by hand, and the reset replaced them"}
+
+  def edited_words(_), do: %{}
 
   defp at_arg({:after, _}), do: nil
   defp at_arg(at), do: at

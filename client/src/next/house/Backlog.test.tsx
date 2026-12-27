@@ -119,7 +119,7 @@ describe('Sort by dependencies (sunna#244)', () => {
     show('resident:l', 'all', '', [1, 2], rule);
     await open();
     expect((await apply()).hasAttribute('disabled')).toBe(true);
-    expect(screen.getByText('Only a witness arranges the backlog.')).toBeTruthy();
+    expect(screen.getByText('Only a witness applies a sort.')).toBeTruthy();
     expect(screen.getByText('#1 waits on #3, which waits on #2')).toBeTruthy();
   });
 

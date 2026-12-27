@@ -198,6 +198,20 @@ defmodule Oneiroi.Apsu.Docs.GraphTest do
       assert Graph.status(g, {"gamma", 3}) == :retired
     end
 
+    test "a pointer to a subsystem's decision reads its qualified target" do
+      g =
+        Graph.build(
+          %{
+            "gamma" => "# Gamma\n\n- **#1 Old rule.** Superseded by gamma/part#2.\n",
+            "gamma/part" => "# Part\n\n- **#2 New rule.** Supersedes gamma#1. The rule.\n"
+          },
+          %{"gamma" => "", "gamma/part" => ""}
+        )
+
+      assert %{status: :superseded, to: [{"gamma/part", 2}], extra: ""} =
+               Graph.pointer(g, {"gamma", 1})
+    end
+
     test "a pointer with more text says what it says beyond its line" do
       g = gamma()
 
