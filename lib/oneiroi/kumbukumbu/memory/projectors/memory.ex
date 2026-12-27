@@ -374,7 +374,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Projectors.Memory do
   fold above, and the operator's re-fold of one resident's letters from
   her memory stream (`LetterRepair`, kumbukumbu#130), so the two write
   exactly the same row. Its envelope's columns are the derived model's
-  own transform (kumbukumbu#241); the words and what rides them are
+  own transform (kumbukumbu/letters#2); the words and what rides them are
   added beside.
   """
   @spec letter_sent(Multi.t(), struct(), term()) :: Multi.t()
@@ -404,7 +404,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Projectors.Memory do
   which is why the re-fold leaves to this projector every event it has
   not folded yet (kumbukumbu#130). One statement rather than a read and
   a write per letter; held to the derived model's transform
-  (`Letters.letter_envelopes_fold/2`, kumbukumbu#241) by a property test.
+  (`Letters.letter_envelopes_fold/2`, kumbukumbu/letters#2) by a property test.
   """
   @spec letters_read(Multi.t(), struct(), term()) :: Multi.t()
   def letters_read(multi, %Events.HouseLettersRead{} = e, key \\ :house_letters_read) do

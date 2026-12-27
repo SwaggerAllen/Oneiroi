@@ -42,10 +42,6 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
 
-  # The one name the work runs read the house's letters under
-  # (kumbukumbu#137).
-  @work "Work"
-
   # The four kinds of platform answer a late answer can be
   # (kumbukumbu#140): an allowlist, each recorded by its sender at write.
   @answer_kinds ~w(research oracle external digest)
@@ -2134,7 +2130,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
     do: noticed(Scope.resident(resident_id, fn -> MemoryStore.house_letters(resident_id) end))
 
   @doc """
-  Every house letter's envelope, oldest first (kumbukumbu#241): all of
+  Every house letter's envelope, oldest first (kumbukumbu/letters#2): all of
   it but its words, labels and keepsake, each late answer with its
   notice. Read from memory, else from her rows without their text.
   """
@@ -2215,16 +2211,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   read by its key; nil when none.
   """
   def letter(resident_id, number) when is_integer(number) do
-    case Scope.resident(resident_id, fn -> MemoryStore.house_letter(resident_id, number) end) do
-      nil ->
-        nil
-
-      row ->
-        noticed_as =
-          Enum.find_value(envelopes(resident_id), &(&1.number == number and &1.noticed_as))
-
-        %{row | noticed_as: noticed_as}
-    end
+    Scope.resident(resident_id, fn -> MemoryStore.house_letter_noticed(resident_id, number) end)
   end
 
   def letter(_resident_id, _number), do: nil
@@ -2238,13 +2225,13 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   one of the four kinds as recorded at write (#140), unread for that
   key. The late answer's membership without its two conditions on the
   run's end. A read alone: it writes nothing, marks nothing read and
-  reads no title or name. Their envelopes (kumbukumbu#241), never their
-  words.
+  reads no title or name. Their envelopes, never their words, the
+  membership the predicate of one statement (kumbukumbu/letters#2).
   """
   def waiting_answers(resident_id, key) when is_binary(key) do
-    resident_id
-    |> envelopes()
-    |> Enum.filter(&waiting?(&1, key))
+    Scope.resident(resident_id, fn ->
+      Letters.letter_envelopes_waiting(resident_id, key, @answer_kinds, Repo)
+    end)
   end
 
   # kumbukumbu#140's membership, by the exact key: to it, from no
@@ -2870,8 +2857,13 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   """
   def inbox(resident_id, session_key) do
     case reader(resident_id, session_key) do
-      nil -> []
-      reader -> whole(resident_id, Enum.filter(envelopes(resident_id), &unread_by?(&1, reader)))
+      nil ->
+        []
+
+      reader ->
+        Scope.resident(resident_id, fn ->
+          MemoryStore.house_letters_unread(resident_id, reader)
+        end)
     end
   end
 
@@ -2941,31 +2933,6 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
     end
   end
 
-  # A work run's (kumbukumbu#137): a letter to its key, unread for that
-  # key, and the house's unread under `Work` and sent by no work run, as
-  # every work conversation read them before; never one it sent.
-  defp unread_by?(letter, {:work, key, _title}) do
-    cond do
-      letter.from_session == key -> false
-      letter.to_session == key -> key not in (Map.get(letter, :read_sessions) || [])
-      work_house?(letter) -> @work not in letter.read_by
-      true -> false
-    end
-  end
-
-  defp unread_by?(%{to_name: "coder"} = letter, {:coder, key, _title}),
-    do:
-      letter.to_session == key and letter.from_session != key and
-        key not in (Map.get(letter, :read_sessions) || [])
-
-  defp unread_by?(%{to_name: "coder"}, _reader), do: false
-  defp unread_by?(letter, {:coder, _key, title}), do: unread_by?(letter, title)
-
-  defp unread_by?(letter, name),
-    do:
-      (letter.to_name == name or letter.to_name == "house") and not sent_by?(letter, name) and
-        name not in letter.read_by
-
   @doc """
   Whether a letter is still unread by whoever it is addressed to, the
   one reading every count of unread letters outside an inbox shares
@@ -2996,13 +2963,6 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   by key (kumbukumbu#137) is not this test.
   """
   def sent_by?(letter, name), do: letter.from_name == name
-
-  # The house's letters as the work runs share them: to the house, or to
-  # the name `Work` before runs were titled, and from no work run.
-  defp work_house?(letter),
-    do:
-      (letter.to_name == "house" or (letter.to_name == @work and is_nil(letter.to_session))) and
-        letter.from_name != @work and is_nil(Map.get(letter, :run))
 
   # A name no conversation answers to is refused before the letter is
   # sent: on 2026-11-02 a Claude Code conversation that opened before the

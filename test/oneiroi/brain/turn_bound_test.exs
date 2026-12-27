@@ -1,10 +1,11 @@
 defmodule Oneiroi.Brain.TurnBoundTest do
   @moduledoc """
-  A whole turn reads the same however many house units, noun entries and
-  bookmarks she has that nothing names (kumbukumbu/retrieval#8,
-  seshat/household#5, seshat/library#2, kumbukumbu/retrieval#7): ten
-  times each reads the same statements and the same rows, selects the
-  same, and never reads any of the three whole.
+  A whole turn reads the same however many house units, noun entries,
+  bookmarks, letters and open seeds she has that nothing names
+  (kumbukumbu/retrieval#8, seshat/household#5, seshat/library#2,
+  kumbukumbu/retrieval#7, kumbukumbu/letters#2, ethos#33): ten times each
+  reads the same statements and the same rows, selects the same, shows
+  the same waiting letters, and never reads any of them whole.
   """
   # Sync: the probe counts the node's statements from this process, and
   # the turn folds on the test's connection.
@@ -14,8 +15,11 @@ defmodule Oneiroi.Brain.TurnBoundTest do
   alias Oneiroi.Apsu.BackgroundIndexes
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.Nearest
+  alias Oneiroi.Brain.NeedsYou.WaitingOnHer
   alias Oneiroi.Brain.Turn
+  alias Oneiroi.Ethos.Store, as: Character
   alias Oneiroi.Kumbukumbu.MemoryStore.Bookmark
+  alias Oneiroi.Kumbukumbu.MemoryStore.HouseLetter
   alias Oneiroi.Kumbukumbu.Retrieval.Madeleine
   alias Oneiroi.Nisaba.Provider.Fake, as: Model
   alias Oneiroi.Seshat.Household.PassageIndex
@@ -166,8 +170,56 @@ defmodule Oneiroi.Brain.TurnBoundTest do
     end)
   end
 
+  # Letters she has had, none for this conversation, and at the first
+  # size three to the house it has not read, which its letters section
+  # names at both sizes.
+  defp letters(c, from, to) do
+    at = Clock.now()
+
+    Scope.resident(c.id, fn ->
+      Repo.insert_all(
+        HouseLetter,
+        for n <- from..to do
+          %{
+            resident_id: c.id,
+            number: n,
+            from_name: "Free time",
+            to_name: if(n <= 3, do: "house", else: "Free time"),
+            text: "a letter #{n}",
+            sent_at: DateTime.add(at, -n, :second),
+            by_kind: "resident",
+            read_by: []
+          }
+        end
+      )
+    end)
+  end
+
+  # Open seeds, each a row of the trigger lane (ethos#16) once a turn has
+  # refreshed it.
+  defp seeds(c, from, to) do
+    at = Clock.now()
+
+    Scope.resident(c.id, fn ->
+      Repo.insert_all(
+        Character.Seed,
+        for n <- from..to do
+          %{
+            resident_id: c.id,
+            number: n,
+            text: "I might be becoming quartz basalt gneiss #{n}",
+            state: "open",
+            planted_at: at
+          }
+        end
+      )
+    end)
+  end
+
   defp seed(c, from, to) do
     house(c, from, to)
+    letters(c, from, to)
+    seeds(c, from, to)
 
     # 72 bookmarks at the first size, 720 at ten times.
     if from == 1 do
@@ -233,11 +285,18 @@ defmodule Oneiroi.Brain.TurnBoundTest do
     {Units, :enumerate, 2},
     {NounBook, :load, 1},
     {NounBook, :load_at, 2},
-    {Kumbukumbu.Memory.Memories, :bookmarks, 1}
+    {Kumbukumbu.Memory.Memories, :bookmarks, 1},
+    {Kumbukumbu.Memory.Memories, :envelopes, 1},
+    {Kumbukumbu.Memory.Memories, :letters, 1},
+    {Character, :seeds, 0},
+    {Character, :intentions, 0},
+    {Character, :affirmations, 0},
+    {Character, :citations, 1}
   ]
 
-  # The calls that read the house's units, her noun book or her bookmarks
-  # whole, from the turn and every process it starts.
+  # The calls that read the house's units, her noun book, her bookmarks,
+  # her letters or her character's seeds and evidence whole, from the
+  # turn and every process it starts.
   defp whole_reads(fun) do
     owner = self()
     tracer = spawn_link(fn -> calls(owner, []) end)
@@ -269,7 +328,9 @@ defmodule Oneiroi.Brain.TurnBoundTest do
 
   defp citations(index), do: index.common |> Enum.map(& &1.target) |> Enum.sort()
 
-  test "ten times the house units, noun entries and bookmarks nothing names read the same for the whole turn",
+  defp waiting(sections), do: Enum.find(sections, &(&1.label == "letters"))
+
+  test "ten times the house units, noun entries, bookmarks, letters and open seeds nothing names read the same for the whole turn",
        c do
     [heron | _] = seed(c, 1, 8)
     {:ok, _, units} = Units.load(c.actor)
@@ -279,13 +340,15 @@ defmodule Oneiroi.Brain.TurnBoundTest do
     # The first turn at each size embeds what is new; the one measured
     # embeds nothing.
     {_, _, _} = measured(c, text)
-    {{_, small}, few, whole} = measured(c, text)
+    {{shown, small}, few, whole} = measured(c, text)
     assert whole == [], "read whole: #{inspect(whole)}"
+    assert {_, []} = whole_reads(fn -> WaitingOnHer.untold(c.id, nil) end)
 
     seed(c, 9, 80)
     {_, _, _} = measured(c, text)
-    {{_, large}, many, whole} = measured(c, text)
+    {{again, large}, many, whole} = measured(c, text)
     assert whole == [], "read whole: #{inspect(whole)}"
+    assert {_, []} = whole_reads(fn -> WaitingOnHer.untold(c.id, nil) end)
 
     assert Enum.map(few, &elem(&1, 0)) == Enum.map(many, &elem(&1, 0)),
            "#{length(few)} statements at 8 of each and #{length(many)} at 80: " <>
@@ -293,6 +356,10 @@ defmodule Oneiroi.Brain.TurnBoundTest do
 
     assert few == many,
            "the same statements answered other rows: #{inspect(List.myers_difference(few, many))}"
+
+    # The same three letters wait for this conversation at both sizes.
+    assert %{message: %{content: "3 house letters wait" <> _}} = waiting(shown)
+    assert waiting(shown) == waiting(again)
 
     # The same selection, the cited noun and unit in it.
     assert citations(small) == citations(large)
