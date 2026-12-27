@@ -69,6 +69,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
 
   defexport(citations(arg1), do: Service.citations(arg1))
   defexport(cited(arg1, arg2), do: Service.cited(arg1, arg2))
+  defexport(run_cited(arg1, arg2, arg3, arg4), do: Service.run_cited(arg1, arg2, arg3, arg4))
   defexport(continue(arg1, arg2, arg3), do: Service.continue(arg1, arg2, arg3))
   defexport(default_context(arg1, arg2, arg3), do: Service.default_context(arg1, arg2, arg3))
   defexport(expression_citations(arg1, arg2), do: Service.expression_citations(arg1, arg2))

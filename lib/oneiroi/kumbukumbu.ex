@@ -2294,6 +2294,11 @@ defmodule Oneiroi.Kumbukumbu do
   @doc "Through `Oneiroi.Kumbukumbu.Traversal.cited/2`."
   defexport(traversal_cited(arg1, arg2), do: Traversal.cited(arg1, arg2))
 
+  @doc "Through `Oneiroi.Kumbukumbu.Traversal.run_cited/4`."
+  defexport(traversal_run_cited(arg1, arg2, arg3, arg4),
+    do: Traversal.run_cited(arg1, arg2, arg3, arg4)
+  )
+
   @doc "Through `Oneiroi.Kumbukumbu.Readback.inputs/3`."
   defexport(readback_inputs(arg1, arg2, arg3), do: Readback.inputs(arg1, arg2, arg3))
 
