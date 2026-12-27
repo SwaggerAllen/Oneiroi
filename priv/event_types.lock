@@ -507,6 +507,7 @@ Elixir.Oneiroi.Sunna.Events.FreeTimeRested Oneiroi.Sunna.Events.FreeTimeRested
 Elixir.Oneiroi.Sunna.Events.FreeTimeScheduled Oneiroi.Sunna.Events.FreeTimeScheduled
 Elixir.Oneiroi.Sunna.Events.HourMarked Oneiroi.Sunna.Events.HourMarked
 Elixir.Oneiroi.Sunna.Events.HousePromptSet Oneiroi.Sunna.Events.HousePromptSet
+Elixir.Oneiroi.Sunna.Events.LettersWakeFailed Oneiroi.Sunna.Events.LettersWakeFailed
 Elixir.Oneiroi.Sunna.Events.LettersWoke Oneiroi.Sunna.Events.LettersWoke
 Elixir.Oneiroi.Sunna.Events.PlanningTurnRan Oneiroi.Sunna.Events.PlanningTurnRan
 Elixir.Oneiroi.Sunna.Events.Queue.ActivitiesReturned Oneiroi.Sunna.Events.Queue.ActivitiesReturned

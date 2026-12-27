@@ -58,10 +58,9 @@ defmodule Oneiroi.Sunna.Questions.QuestionWorker do
     end
   end
 
-  # A minute, then two, then four: a crashed turn's cause (a query
-  # cancelled, a session restarting) is given time to clear.
+  # A minute, then two, then four, as a letter's wake waits (sunna/wakes#4).
   @impl Oban.Worker
-  def backoff(%Oban.Job{attempt: attempt}), do: 60 * Integer.pow(2, max(attempt - 1, 0))
+  def backoff(%Oban.Job{attempt: attempt}), do: Wake.retry_seconds(attempt)
 
   defp route(
          %{"direction" => direction, "household_id" => h, "task" => task, "act" => act} = args
