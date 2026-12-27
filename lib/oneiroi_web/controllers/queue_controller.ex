@@ -320,7 +320,11 @@ defmodule OneiroiWeb.QueueController do
       slots: params["slots"],
       start_layer: int(params["start_layer"]),
       links: params["links"],
-      source: source(params)
+      source: source(params),
+      # Proposals for triage, or a witness's complete filing (sunna/queue#6).
+      batch: int(params["batch"]),
+      labels: params["labels"],
+      filing: %{surface: "witness", source_waits: params["source_waits"] == true}
     }
 
     h = conn.assigns.household_id
@@ -333,6 +337,90 @@ defmodule OneiroiWeb.QueueController do
       {:error, _} = refused -> done(conn, refused)
     end
   end
+
+  operation(:triage,
+    summary:
+      "Triage (sunna/queue#13): `open`, the tasks in triage, attached first, each with what it holds, its waits and its three requirements (filled, proposed or missing); `decided`, the last seven days' decisions, or all with `all=true`; `count` and `holding`",
+    parameters: [all: [in: :query, type: :boolean]],
+    responses: [ok: {"the list", "application/json", %Schema{type: :object}}]
+  )
+
+  def triage(conn, params),
+    do:
+      json(
+        conn,
+        Sunna.queue_triage_list(conn.assigns.household_id, all: params["all"] in [true, "true"])
+      )
+
+  operation(:triage_accept,
+    summary:
+      "Accepts tasks from triage (sunna/backlog#3): `tasks` (or `task`), `batch` (a hand batch, or none when the labels match a rule batch), `labels`, `source_waits` (true or false to set or clear the source's wait, its owner's or a witness's; a clear needs `note`); each task checked on its own",
+    request_body: {"the accept", "application/json", %Schema{type: :object}},
+    responses: [ok: {"each task's result", "application/json", %Schema{type: :object}}]
+  )
+
+  def triage_accept(conn, p) do
+    numbers = Enum.map(List.wrap(p["tasks"] || p["task"]), &int/1)
+
+    attrs = %{
+      batch: int(p["batch"]),
+      labels: p["labels"],
+      source_waits: p["source_waits"],
+      note: blank(p["note"])
+    }
+
+    results =
+      Sunna.queue_triage_accept_many(
+        conn.assigns.household_id,
+        numbers,
+        attrs,
+        actor(conn),
+        triage_ctx(conn)
+      )
+
+    json(conn, %{
+      results:
+        Enum.map(results, fn
+          {n, {:ok, _}} -> %{task: n, ok: true}
+          {n, {:error, e}} -> %{task: n, ok: false, error: e.details[:named] || e.meaning}
+        end)
+    })
+  end
+
+  operation(:triage_fold,
+    summary:
+      "Folds an attached filing back into its source (sunna/queue#9): `owing` the earlier work step a review's fold goes to when it has no work throwback, `read` the source's outcome as the page showed it, `note`",
+    parameters: [number: [in: :path, type: :integer]],
+    request_body: {"the fold", "application/json", %Schema{type: :object}},
+    responses: [ok: {"done", "application/json", %Schema{type: :object}}]
+  )
+
+  def triage_fold(conn, %{"number" => number} = p) do
+    attrs = %{owing: blank(p["owing"]), read: p["read"], note: blank(p["note"])}
+
+    conn.assigns.household_id
+    |> Sunna.queue_triage_fold(int(number), attrs, actor(conn), triage_ctx(conn))
+    |> then(&done(conn, triaged(&1)))
+  end
+
+  operation(:triage_drop,
+    summary: "Drops a task from triage (sunna/queue#6): `note`, the reason, stored word for word",
+    parameters: [number: [in: :path, type: :integer]],
+    request_body: {"the drop", "application/json", %Schema{type: :object}},
+    responses: [ok: {"done", "application/json", %Schema{type: :object}}]
+  )
+
+  def triage_drop(conn, %{"number" => number} = p) do
+    conn.assigns.household_id
+    |> Sunna.queue_triage_drop(int(number), p["note"], actor(conn), triage_ctx(conn))
+    |> then(&done(conn, triaged(&1)))
+  end
+
+  # A witness's page decides from his own surface (sunna/queue#12).
+  defp triage_ctx(_conn), do: %{surface: "witness"}
+
+  defp triaged({:ok, _}), do: :ok
+  defp triaged(other), do: other
 
   operation(:move,
     summary:
@@ -1097,7 +1185,12 @@ defmodule OneiroiWeb.QueueController do
         :source_act,
         :resolve_conflicts,
         :bounces,
-        :escalated
+        :escalated,
+        :triage,
+        :filing,
+        :triage_decision,
+        :triage_decided_at,
+        :owes
       ])
       |> Map.put(:closed, Map.get(lines, t.number))
 
@@ -1141,7 +1234,10 @@ defmodule OneiroiWeb.QueueController do
         :result,
         :note,
         :ready_at,
-        :updated_at
+        :updated_at,
+        :held_by,
+        :held_close,
+        :fold_lines
       ])
       |> Map.put(:gated, a.type in Sunna.queue_gated_types())
       |> Map.put(:routed, Sunna.queue_routed(a))

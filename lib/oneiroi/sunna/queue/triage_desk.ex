@@ -792,7 +792,9 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
       named: filing["named"],
       holds: attached && holds(h, attached),
       waits_on: Map.get(Reads.task_waits(h, [t.number]), t.number, []),
-      source_waits: filing["source_waits"] == true,
+      # Whether its source waits on it now (sunna/queue#11), read off the
+      # waits rather than what the filing said.
+      source_waits: spun_on?(h, t.number),
       requirements: %{
         batch: requirement(t.batch || filing["batch"], filing["batch"]),
         labels:
@@ -803,6 +805,16 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
       template: t.template,
       mark: t.mark
     }
+  end
+
+  defp spun_on?(h, n) do
+    Scope.platform(fn ->
+      Repo.exists?(
+        from(w in S.TaskWait,
+          where: w.household_id == ^h and w.waits_on == ^n and w.spin_off == true
+        )
+      )
+    end)
   end
 
   defp holds(h, %{"act" => act}) do

@@ -1344,19 +1344,20 @@ defmodule Oneiroi.Sunna.Queue.Reads do
       {:task_waits, _, _} ->
         "waits on " <> Enum.map_join(card.task_waits, ", ", &"task ##{&1.number}")
 
-      {:slot, words, _} ->
-        words
-
-      {:closed, _} ->
-        "not scheduled — its backlog entry is closed"
-
       nil ->
         position_words(order)
 
-      :not_ready ->
-        nil
+      held ->
+        triage_words(held)
     end
   end
+
+  defp triage_words({:slot, words, _}), do: words
+  defp triage_words({:closed, _}), do: "not scheduled — its backlog entry is closed"
+  defp triage_words(:not_ready), do: nil
+  defp triage_words({:triage, _}), do: "in triage: accepted first"
+  defp triage_words({:held_close, _, "spin_off"}), do: "its close waits on the spin-off"
+  defp triage_words({:held_close, _, _}), do: "its close waits for triage"
 
   defp position_words(%{entry: i} = o) do
     entry = if is_integer(i), do: "backlog ##{i + 1}", else: "not in the backlog"
@@ -1636,6 +1637,10 @@ defmodule Oneiroi.Sunna.Queue.Reads do
       waived_by: a.waived_by,
       waived_from: a.waived_from,
       merge_gate: a.merge_gate,
+      # Its close held for triage or a spin-off (sunna/queue#7, #11), and
+      # its task's triage (sunna/queue#6): both hold it from every line.
+      held_close: a.held_close,
+      triage: t.triage,
       asks: a.asks,
       decision: a.decision,
       routed: routed(a),
