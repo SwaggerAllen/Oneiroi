@@ -47,3 +47,9 @@ Text until PR #462.
 
 ## #2
 An effect's confinement to its domain is a rule of the record, and stays. The clause that withheld from her compositions pointed at the soft mode, which is retired (kumbukumbu/domains#13).
+
+## #5
+A miscomputed occurrence and a misplaced observation hold out different things, and a named reason is what lets an effect act; folded into other they would hold nothing and the fourth check would go unmet. The occurrence stays citable because a citation must always resolve; only the surfaces that would show a wrong time are held.
+
+## #6
+Two paths can address the same error: correcting the time (a fact) and reporting the computation (handling). When the fact path overtakes what was filed, the effect would otherwise keep acting on something that no longer exists or fall silent; ending it as lapsed and saying so keeps both paths honest. A fix by the platform ends an effect its filer never moved, so these two ends are the only moves not hers. An ended effect is not restored, since what it held out is gone; a new filing is the way back.

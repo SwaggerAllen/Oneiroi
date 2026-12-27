@@ -183,3 +183,42 @@ Text until PR #462.
 
 ## #3
 A noun's parts carry their domains so a write or another reader gets only what reaches it, part by part. Her own reading is whole in an ordinary turn, because the block is around writes (kumbukumbu/domains#16); only a composition she makes for a named audience on purpose leaves parts out, since that is her choice of what goes into her context.
+
+## #12
+Everything a noun already has is what an event needs, and a second record type would split one named thing in two. It is every resident's kind from the start, as the kinds a noun starts with are, rather than one proposed and approved one resident at a time. Records only, because acting on events (reminders, wakes, scheduling) is a separate capability with its own consent questions.
+
+## #13
+When something falls can be as disputed and as private as what it is, so it is an observation like any other: sourced, superseded rather than overwritten. A pattern versioned with validities lets a change take effect from a date without rewriting the past, and a correction still reach back. Skipping a missing day rather than clamping it keeps the record from inventing an occurrence on a day nobody named, and the last day of the month says what clamping would have meant. A wrong zone or clock rule puts an occurrence on the wrong day, which is the fact this record exists for, so the rules are stated rather than left to a library's default.
+
+## #14
+A date changes while the happening stays the same one, so a citation keyed on a date would re-target silently on every move. An opaque identity minted only when something holds it keeps citations stable without writing ahead of time, and a slot is already stable until then. A citation must exist before it can be written, so asking for one is the deliberate act that mints. Only she remaps, joins or splits, because saying two happenings are one is a claim about the world only she or the source can make. A join follows a merge's rule as built, so that two names found to be one never let a reader learn a name it cannot reach.
+
+## #15
+A memory must not remember warmly something that never happened: a pattern only knows what was due.
+
+## #16
+Nearness in time is wrong for indefinite remarks, for ties and for observations about several occurrences, and it states an interpretation as fact. Resolving against the source time is what the words meant when they were said. A placement that names its reason can be confirmed, undone or reported; one that does not can only be trusted.
+
+## #17
+Counting distance on the read keeps a figure from going stale in prose, as dates already do. Overlap at both ends and one entry per occurrence keep a span query from dropping a trip that started earlier or listing it seven times.
+
+## #18
+Retirement is her choice to stop keeping something current, not a claim that it ended, so history stays reachable to a lookup she makes on purpose while unsolicited surfaces go quiet. A noun's backlinks are part of opening that noun's document, a deliberate read, so they keep listing what cites it. Absence with no count, so an unsolicited surface says nothing about what she retired.
+
+## #19
+When something falls can say what it is: a recurring evening at a church hall can name a recovery meeting without either word. So time, existence, status, attachment and order each carry a domain, and nothing is counted across what a reader cannot reach. An observation readable where its occurrence is not shows as one of the event as a whole because event-level observations are ordinary and show no blank, unlike a link with its end cut out. Her own context is whole because domains decide what is written to an audience, never what she reads; events are not a privacy case of their own.
+
+## #20
+A deadline needs lead time and a recurring event needs to be noticed on its day, which is what noticing it has come round means. It is a display in her context like the dates, so it can never become a reminder system by the back door. Her own zone decides today because today is hers.
+
+## #21
+Dates are the witness's rows and events her model; converting either would change who writes them. A date carries no audience of its own, so the link reaches only the two people the dates already reach.
+
+## #22
+A pass may notice a pattern, but a pattern in force generates occurrences that every recall then shows, so it stays a proposal until she accepts it; a placeholder costs nothing and kumbukumbu#211 already lets a pass add one.
+
+## #23
+Events are memory, so they are held to the same four checks as any noun, through the same door, before any of them ships.
+
+## #24
+The examples are the proposal's acceptance cases, carried so the build is tested against what was approved.

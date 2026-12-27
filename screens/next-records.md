@@ -255,6 +255,19 @@ reader sees. The witness's view shows only the parts his reads reach,
 with nothing marking what is absent, and offers no control that writes a
 noun. The witness decides proposed kinds in the list.
 
+**Proposed by task #65's decision transfer, not built
+(kumbukumbu/memory#12 to kumbukumbu/memory#24, seshat/memory_reports#5).**
+Event is a kind. An event's document shows whether it is one-off or
+recurring, its time or its pattern in plain words with each version and
+its validity, and its occurrences, each with its derived time projected
+into the reader's zone (the event's own beside it when they differ),
+its status (moved, cancelled, not generated since, joined, under
+report) and its observations in before, during and after order, a
+placement marked apart from an explicit attachment. A past occurrence
+reads as due unless an observation says more. A retired event is marked
+retired. The witness's view shows only the parts his reads reach and
+offers no control that writes an event. Where these sit is the build's.
+
 ## Tool-use counts
 
 Open **Tool-use counts** in the Records tree (brain#214, agathos-daimon#73). While
