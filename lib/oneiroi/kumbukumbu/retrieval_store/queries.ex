@@ -1020,12 +1020,40 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore.Queries do
   statements run in savepoints of their own, so the transaction is usable
   after one is cancelled.
   """
-  def bounded(fun, empty, what) do
+  def bounded(fun, empty, what),
+    do:
+      bounded_as(
+        fun,
+        empty,
+        what,
+        &Error.caught(:kumbukumbu_bookmarks_timed_out, :kumbukumbu_bookmark_read_timeout, &1),
+        "kumbukumbu/retrieval#9"
+      )
+
+  @doc """
+  The rows `fun` reads admitted (`Admission.all/3` of `rule`), bounded
+  as `bounded/3` is: past the timeout none, logged as a warning
+  (`kumbukumbu_recall_admission_timed_out`) naming the rule, so recall
+  goes on without those records (kumbukumbu/retrieval#10).
+  """
+  def admitted_bounded(fun, rule),
+    do:
+      bounded_as(
+        fun,
+        [],
+        "recall's admitted read of its #{rule} records",
+        &Error.caught(
+          :kumbukumbu_recall_admission_timed_out,
+          :kumbukumbu_recall_admission_timeout,
+          &1
+        ),
+        "kumbukumbu/retrieval#10"
+      )
+
+  defp bounded_as(fun, empty, what, error, decision) do
     result =
       Nearest.timed(Config.fetch!(:apsu, :nearest_timeout_ms), fn ->
-        Nearest.canceled(fun, fn e ->
-          Error.caught(:kumbukumbu_bookmarks_timed_out, :kumbukumbu_bookmark_read_timeout, e)
-        end)
+        Nearest.canceled(fun, error)
       end)
 
     case result do
@@ -1034,7 +1062,7 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore.Queries do
 
       {:error, e} ->
         Logger.warning(
-          "kumbukumbu: #{what} ran past its statement timeout (APSU_NEAREST_TIMEOUT_MS); the turn goes on without it (kumbukumbu/retrieval#9)",
+          "kumbukumbu: #{what} ran past its statement timeout (APSU_NEAREST_TIMEOUT_MS); the turn goes on without it (#{decision})",
           Oneiroi.Error.metadata(e)
         )
 
