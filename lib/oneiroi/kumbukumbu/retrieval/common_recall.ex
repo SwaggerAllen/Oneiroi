@@ -227,9 +227,15 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
     base = MemoryStore.bookmarks_recall(id, locked)
 
     Scope.resident(id, fn ->
-      base
-      |> RetrievalStore.recall_admitted_query(:bookmark, admission)
-      |> RetrievalStore.recall_sample(seed, n)
+      RetrievalStore.recall_bounded(
+        fn ->
+          base
+          |> RetrievalStore.recall_admitted_query(:bookmark, admission)
+          |> RetrievalStore.recall_sample(seed, n)
+        end,
+        [],
+        "recall's bookmark draw"
+      )
     end)
   end
 

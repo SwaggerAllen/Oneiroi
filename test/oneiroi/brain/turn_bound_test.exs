@@ -11,6 +11,8 @@ defmodule Oneiroi.Brain.TurnBoundTest do
   # the turn folds on the test's connection.
   use Oneiroi.DataCase, async: false
 
+  import ExUnit.CaptureLog
+
   alias Oneiroi.{Actor, Fixtures, Gaia, Kumbukumbu, Repo, Scope, Seshat, SimaQian}
   alias Oneiroi.Apsu.BackgroundIndexes
   alias Oneiroi.Apsu.Clock
@@ -246,16 +248,22 @@ defmodule Oneiroi.Brain.TurnBoundTest do
       |> Map.put(:recall_seed, "the same draw")
 
   # Every statement the turn runs, with the rows it answered.
-  defp measured(c, text) do
+  defp measured(c, text), do: measured(c, text, fn query, meta, _ms -> {query, rows(meta)} end)
+
+  # Every statement the turn runs, as `entry` gives it from its text,
+  # its metadata and its time in milliseconds.
+  defp measured(c, text, entry) do
     parent = self()
     id = make_ref()
 
     :telemetry.attach(
       id,
       @event,
-      fn _event, _measurements, meta, _config ->
-        if Oneiroi.StatementBudget.ours?(parent),
-          do: send(parent, {id, meta.query, rows(meta[:result])})
+      fn _event, measurements, meta, _config ->
+        if Oneiroi.StatementBudget.ours?(parent) do
+          ms = System.convert_time_unit(measurements[:total_time] || 0, :native, :millisecond)
+          send(parent, {id, entry.(meta.query, meta[:result], ms)})
+        end
       end,
       nil
     )
@@ -275,7 +283,7 @@ defmodule Oneiroi.Brain.TurnBoundTest do
 
   defp collect(id, acc) do
     receive do
-      {^id, query, rows} -> collect(id, [{query, rows} | acc])
+      {^id, entry} -> collect(id, [entry | acc])
     after
       0 -> Enum.reverse(acc)
     end
@@ -365,5 +373,110 @@ defmodule Oneiroi.Brain.TurnBoundTest do
     assert citations(small) == citations(large)
     assert heron in citations(large)
     assert unit.citation in citations(large)
+  end
+
+  # Her bookmarks at production's scale (kumbukumbu/retrieval#9): each
+  # anchored to a turn of its own, in the room's session or another
+  # domain's, so every bookmark's admission reads its turn's labels.
+  defp anchored(c, from, to) do
+    Scope.resident(c.id, fn ->
+      Repo.query!(
+        """
+        INSERT INTO kumbukumbu_message (session_key, sent_at, hash, turn_ref, sequence, position,
+          role, content, resident_id, account_id, domain_person, domain, domain_tagged, sealed,
+          embedded_at, packed_at)
+        SELECT m.session_key, m.sent_at - make_interval(secs => g), md5(m.hash || g), 'bt' || g,
+          m.sequence, m.position, m.role, m.content, m.resident_id, m.account_id,
+          m.domain_person, m.domain, m.domain_tagged, m.sealed OR g % 97 = 0, m.sent_at, m.sent_at
+        FROM generate_series($2::int, $3::int) g
+        JOIN kumbukumbu_message m
+          ON m.resident_id = $1 AND m.turn_ref = CASE WHEN g % 3 = 0 THEN $5 ELSE $4 END
+        """,
+        [Ecto.UUID.dump!(c.id), from, to, c.ref, "secret"]
+      )
+    end)
+
+    at = Clock.now()
+
+    for chunk <- Enum.chunk_every(from..to, 1000) do
+      rows = Enum.map(chunk, &anchored_bookmark(c, &1, at))
+      Scope.resident(c.id, fn -> Repo.insert_all(Bookmark, rows) end)
+    end
+  end
+
+  defp anchored_bookmark(c, n, at),
+    do: %{
+      resident_id: c.id,
+      number: n,
+      session_key: if(rem(n, 3) == 0, do: c.side, else: c.key),
+      anchor_ref: if(rem(n, 11) == 0, do: "gone#{n}", else: "bt#{n}"),
+      anchor_at: DateTime.add(at, -n, :second),
+      line: "quartz basalt gneiss #{n}",
+      importance: 3,
+      weight: rem(n, 7) / 7,
+      created_at: at,
+      added_by_kind: "resident"
+    }
+
+  # Every statement `fun` runs, each `{ms, its start}`.
+  defp timed_statements(fun) do
+    parent = self()
+    id = make_ref()
+
+    :telemetry.attach(
+      id,
+      @event,
+      fn _event, measurements, meta, _config ->
+        if Oneiroi.StatementBudget.ours?(parent) do
+          ms = System.convert_time_unit(measurements[:total_time] || 0, :native, :millisecond)
+          send(parent, {id, {ms, String.slice(meta.query, 0, 300)}})
+        end
+      end,
+      nil
+    )
+
+    try do
+      fun.()
+      collect(id, [])
+    after
+      :telemetry.detach(id)
+    end
+  end
+
+  test "a turn at six thousand bookmarks runs every statement under a second", c do
+    [heron | _] = seed(c, 1, 8)
+    anchored(c, 1001, 7000)
+    assert {:ok, _} = Madeleine.refresh(c.id, c.actor)
+    text = "the heron by the water, #{c.slug}:#{heron}"
+
+    timed = fn query, _result, ms -> {ms, String.slice(query, 0, 300)} end
+    {_, _, _} = measured(c, text, timed)
+    {{shown, _index}, statements, whole} = measured(c, text, timed)
+    assert whole == [], "read whole: #{inspect(whole)}"
+
+    # The index by recency, a recall turn's with no vector and the
+    # standalone one, over the same bookmarks.
+    admission = c.id |> Kumbukumbu.common_recall_admission(nil, []) |> Map.put(:locked, [])
+    recency = timed_statements(fn -> Kumbukumbu.recall_recency_index(c.id, admission) end)
+    standalone = timed_statements(fn -> Kumbukumbu.index(c.id, c.key) end)
+
+    slow = for {ms, query} <- statements ++ recency ++ standalone, ms >= 1000, do: {ms, query}
+
+    assert slow == [],
+           "statements past a second at 6,000 bookmarks: #{inspect(slow, limit: :infinity, printable_limit: :infinity)}"
+
+    assert %{message: %{content: "3 house letters wait" <> _}} = waiting(shown)
+
+    # Past its timeout a read of her bookmarks is cut and the part answers
+    # without it; the turn goes on (kumbukumbu/retrieval#9).
+    configure(%{{:apsu, :nearest_timeout_ms} => 1})
+
+    log =
+      capture_log(fn ->
+        assert %{included: []} = Kumbukumbu.recall_recency_index(c.id, admission)
+        assert {{_shown, _index}, _, []} = measured(c, text)
+      end)
+
+    assert log =~ "the index by recency's bookmark read ran past its statement timeout"
   end
 end
