@@ -84,6 +84,8 @@ A run's letters to her chat are usually flushed after the run has finished (sunn
 ## sunna#189
 Waking everyone on a task's thread produced turns that said nothing new. Who can act on a task now is known from the queue, so only they are woken; the rest see the post as unread when they come to it. One destination per wake keeps a resident from answering the same post in her session and her chat, and keeps the witness, who has no sessions, on his bell. The witness's post and a resident's main-chat post wake alike so that where someone happens to be writing from never changes who hears it.
 
+Text until PR #476.
+
 ## sunna#190
 A platform line is a fact about the task, not a request. Treating it as a post woke rounds of residents with nothing to do; telling only the step it concerns, once, keeps the fact moving without the noise, and a reviewer whose step is not open learns of a revision when it is.
 

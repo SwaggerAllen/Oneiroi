@@ -18,6 +18,7 @@ paths:
   - test/oneiroi/seshat/household_shelf_model_test.exs
   - test/oneiroi/seshat/house_model_unread_search_test.exs
   - test/oneiroi/seshat/own_threads_test.exs
+  - test/oneiroi/seshat/coder_reply_author_test.exs
   - test/oneiroi/seshat/promotion_test.exs
   - test/oneiroi/seshat/queue_index_test.exs
   - test/oneiroi/seshat/retired_witness_reads_test.exs

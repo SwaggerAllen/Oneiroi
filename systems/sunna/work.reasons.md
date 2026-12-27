@@ -270,6 +270,8 @@ A run waiting on her free time is doing what the rules tell it to, and its job i
 ## sunna#188
 A run per conversation meant every step of a resident on one task started cold, and status had to be carried between them in notes that repeated an unchanged state. One session per task keeps what she knows of the task where she works on it. Its receipts are history lines rather than a panel or a letter because the session is hers, the witness needs only to see that it ran, and a letter to her main chat was one more thing read twice.
 
+Text until PR #476.
+
 ## sunna#192
 Status notes that repeat an unchanged state were the largest share of the noise. A note is worth a reader's attention only when something changed.
 
