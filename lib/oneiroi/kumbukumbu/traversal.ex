@@ -42,6 +42,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
 
   use Oneiroi.Subsystem, system: :kumbukumbu, slug: :traversal
 
+  alias Oneiroi.Kumbukumbu.Retrieval
   alias Oneiroi.Kumbukumbu.Traversal.CitationArrivals
   alias Oneiroi.Kumbukumbu.Traversal.Graph
   alias Oneiroi.Kumbukumbu.Traversal.Service
@@ -75,6 +76,11 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
   defexport(get(arg1, arg2), do: Service.get(arg1, arg2))
   defexport(graph_bookmark(arg1, arg2), do: Graph.bookmark(arg1, arg2))
   defexport(graph_for_resident(arg1, arg2), do: Graph.for_resident(arg1, arg2))
+
+  defexport(graph_for_resident(arg1, arg2, arg3), do: Graph.for_resident(arg1, arg2, arg3))
+
+  @doc "Whether an expression reaches records of `kind`: exactly the kinds common recall admits (kumbukumbu/traversal#4)."
+  defexport(reaches_kind?(arg1), span: false, do: Retrieval.common_recall_admits_kind?(arg1))
   defexport(graph_parse(arg1, arg2), do: Graph.parse(arg1, arg2))
   defexport(graph_reach_snapshot(arg1, arg2, arg3), do: Graph.reach_snapshot(arg1, arg2, arg3))
   defexport(her_view(arg1), do: Service.her_view(arg1))

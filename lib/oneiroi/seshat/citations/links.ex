@@ -162,6 +162,10 @@ defmodule Oneiroi.Seshat.Citations.Links do
   defp cited(%{identity: identity, kind: kind}) when is_binary(identity) and is_binary(kind),
     do: kind <> "/" <> identity
 
+  # A day's row has no identity of its own: its day and number name it.
+  defp cited(%{kind: kind, ref: ref}) when kind in ~w(journal scenes) and is_binary(ref),
+    do: kind <> "/" <> (ref |> String.split("#") |> hd())
+
   defp cited(%{path: path, kind: kind}) when is_binary(path) and is_binary(kind),
     do: document_target(kind, path)
 

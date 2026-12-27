@@ -1091,8 +1091,9 @@ defmodule Oneiroi.Seshat.Tables.Service do
 
   @doc """
   The occurrences in records' words naming one of `identities` of
-  `kinds` under `slug`, none attached afterwards: the cited side of a
-  traversal's authored connections (kumbukumbu/traversal#5).
+  `kinds` under `slug` (a day's row, which has no identity, by its
+  ref), none attached afterwards: the cited side of a traversal's
+  authored connections (kumbukumbu/traversal#5).
   """
   def record_references_naming(slug, kinds, identities),
     do:
@@ -1100,8 +1101,8 @@ defmodule Oneiroi.Seshat.Tables.Service do
         from(r in RecordReference,
           where: ^tenant(),
           where:
-            r.slug == ^slug and r.kind in ^kinds and r.identity in ^identities and
-              is_nil(r.attached_by),
+            r.slug == ^slug and r.kind in ^kinds and is_nil(r.attached_by) and
+              (r.identity in ^identities or (is_nil(r.identity) and r.ref in ^identities)),
           order_by: [r.record_kind, r.record_id, r.ordinal]
         )
       )
@@ -1128,7 +1129,8 @@ defmodule Oneiroi.Seshat.Tables.Service do
           where: ^tenant(),
           where:
             r.slug == ^slug and
-              ((r.kind in ^kinds and r.identity in ^identities) or
+              ((r.kind in ^kinds and
+                  (r.identity in ^identities or (is_nil(r.identity) and r.ref in ^identities))) or
                  (is_nil(r.identity) and r.path in ^paths)),
           order_by: [r.from_path, r.ordinal]
         )

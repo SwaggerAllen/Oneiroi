@@ -1,9 +1,13 @@
 defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
   @moduledoc """
   The connections a traversal follows, read off the resident's tables as
-  they stand at run time (kumbukumbu#149): the engine's graph
-  (`Oneiroi.Kumbukumbu.Traversal.Engine`) over her bookmarks and the
-  turns of her transcripts, read with her own rights.
+  they stand at run time (kumbukumbu/traversal#5): the engine's graph
+  (`Oneiroi.Kumbukumbu.Traversal.Engine`) over every kind common recall
+  admits (kumbukumbu/traversal#4, read from common recall's own rule):
+  her bookmarks, the turns of her transcripts, and her other records,
+  each there when its owner answers for it through memory's records port
+  (`Oneiroi.Kumbukumbu.Memory.Records`), read with her own rights and,
+  where the caller gives one, only what its `admit` function admits.
 
   The table, and nothing else:
 
@@ -21,7 +25,20 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
     connections, one each way, read once the refold is swapped in;
   - a learned edge: `memory`, from its from-end to its to-end, its
     weight as stored (kumbukumbu#160: no decay on read), *learned* out and
-    *learned (in)* followed backwards.
+    *learned (in)* followed backwards;
+  - any other admitted record citing an admitted record by an authored
+    citation in its own words: `citation`, from the citing to the cited
+    only, the citation contribution a bookmark's own citation gives,
+    never decayed, *cites* out and *cited by* in; a bookmark's only while
+    bound and not revoked, a noun's through its observations, each only
+    where the observation is admitted;
+  - a learned connection between records of different kinds
+    (kumbukumbu#220): `memory`, as a learned edge.
+
+  Every connection carries `ordinal` and `occurrence`: for an authored
+  citation (a bookmark's of a bookmark included), its place in the
+  citing record's words and the cited record's citation, so a caller
+  visits a source's citations in word order; nil on every other.
 
   Under `both`, a citation stored both ways is followed once, through
   its out entry; a span either way it points; a learned edge each way
@@ -374,25 +391,12 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
   end
 
   defp followable(resident_id, slug, links, admit) do
-    admitted? = fn l ->
-      parse(slug, cited(slug, l.from)) != :none and parse(slug, cited(slug, l.to)) != :none and
-        not (String.starts_with?(l.from, "bookmark/") and String.starts_with?(l.to, "bookmark/"))
-    end
-
-    links = Enum.filter(links, admitted?)
-
-    marks =
-      for %{record: {"bookmark", n}} <- links,
-          {number, ""} <- [Integer.parse(n)],
-          uniq: true,
-          do: number
-
-    occs = Scope.resident(resident_id, fn -> authored_of(marks) end)
-    vias = for %{via: v} when is_binary(v) <- links, uniq: true, do: cited(slug, v)
-    open = if admit && vias != [], do: MapSet.new(admit.(vias)), else: MapSet.new(vias)
+    links = Enum.filter(links, &between_admitted?(slug, &1.from, &1.to))
+    occs = Scope.resident(resident_id, fn -> authored_of(citing_bookmarks(links)) end)
+    open = open_observations(slug, links, admit)
 
     keep = fn l ->
-      admitted?.(l) and bookmark_active?(l, occs) and
+      between_admitted?(slug, l.from, l.to) and bookmark_active?(l, occs) and
         (is_nil(l.via) or MapSet.member?(open, cited(slug, l.via)))
     end
 
@@ -402,6 +406,26 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
     end
 
     {keep, place}
+  end
+
+  # Both ends of an admitted kind, and not a bookmark's citation of a
+  # bookmark, which the edges' fold keeps.
+  defp between_admitted?(slug, from, to) do
+    parse(slug, cited(slug, from)) != :none and parse(slug, cited(slug, to)) != :none and
+      not (String.starts_with?(from, "bookmark/") and String.starts_with?(to, "bookmark/"))
+  end
+
+  defp citing_bookmarks(links) do
+    for %{record: {"bookmark", n}} <- links,
+        {number, ""} <- [Integer.parse(n)],
+        uniq: true,
+        do: number
+  end
+
+  # The observations behind a noun's links that the caller admits.
+  defp open_observations(slug, links, admit) do
+    vias = for %{via: v} when is_binary(v) <- links, uniq: true, do: cited(slug, v)
+    if admit && vias != [], do: MapSet.new(admit.(vias)), else: MapSet.new(vias)
   end
 
   # A bookmark's occurrence follows only while bound and not revoked, as
@@ -433,33 +457,27 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
 
   defp record_learned(resident_id, slug, targets, dir) do
     if RetrievalStore.edge_tables_refold_swapped?() do
-      out =
-        if dir in [:out, :both],
-          do:
-            for(
-              e <- Scope.resident(resident_id, fn -> RetrievalStore.record_edges(targets) end),
-              do: {e.source, e.destination, e.w, "learned", "out"}
-            ),
-          else: []
-
-      back =
-        if dir in [:in, :both],
-          do:
-            for(
-              e <-
-                Scope.resident(resident_id, fn -> RetrievalStore.record_edges_into(targets) end),
-              do: {e.destination, e.source, e.w, "learned (in)", "in"}
-            ),
-          else: []
-
-      for {from, to, w, label, d} <- out ++ back,
-          parse(slug, cited(slug, from)) != :none,
-          parse(slug, cited(slug, to)) != :none,
-          not (String.starts_with?(from, "bookmark/") and String.starts_with?(to, "bookmark/")),
+      for {from, to, w, label, d} <- record_edges(resident_id, targets, dir),
+          between_admitted?(slug, from, to),
           do: link(cited(slug, from), cited(slug, to), label, w, d)
     else
       []
     end
+  end
+
+  defp record_edges(resident_id, targets, dir) do
+    out =
+      if dir in [:out, :both],
+        do: Scope.resident(resident_id, fn -> RetrievalStore.record_edges(targets) end),
+        else: []
+
+    back =
+      if dir in [:in, :both],
+        do: Scope.resident(resident_id, fn -> RetrievalStore.record_edges_into(targets) end),
+        else: []
+
+    Enum.map(out, &{&1.source, &1.destination, &1.w, "learned", "out"}) ++
+      Enum.map(back, &{&1.destination, &1.source, &1.w, "learned (in)", "in"})
   end
 
   # A used bookmark's two turn connections (kumbukumbu#158), learned, read

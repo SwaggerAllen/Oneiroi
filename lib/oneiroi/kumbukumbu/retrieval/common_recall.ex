@@ -12,6 +12,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
   alias Oneiroi.Kumbukumbu.MemoryStore
   alias Oneiroi.Kumbukumbu.Retrieval.Index
   alias Oneiroi.Kumbukumbu.RetrievalStore
+  alias Oneiroi.Ref.Kinds
   alias Oneiroi.Scope
 
   defmodule Candidate do
@@ -87,7 +88,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
 
   def admits_kind?(_kind), do: false
 
-  defp named_kinds, do: Enum.map(Oneiroi.Ref.Kinds.all(), & &1.kind)
+  defp named_kinds, do: Enum.map(Kinds.all(), & &1.kind)
 
   @doc "Join owner-resolved aliases and topic evidence only onto currently admitted canonical rows."
   def supplied(rows, origins) do

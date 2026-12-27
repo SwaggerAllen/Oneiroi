@@ -16,6 +16,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalKindsTest do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Kumbukumbu.MemoryStore.Bookmark
   alias Oneiroi.Kumbukumbu.RetrievalStore
   alias Oneiroi.Kumbukumbu.Traversal
   alias Oneiroi.Kumbukumbu.Traversal.{Engine, Expression, Graph}
@@ -205,24 +206,22 @@ defmodule Oneiroi.Kumbukumbu.TraversalKindsTest do
     test "after she revokes the bookmark's citation of a journal row, the row is not reached",
          ctx do
       row = journal(ctx, "2026-12-01", 1, "a plan")
-      source = bookmark(ctx, "see #{b(ctx, bookmark(ctx, "first"))}")
+      first = bookmark(ctx, "first")
+      source = bookmark(ctx, "see #{b(ctx, first)}, then #{row}")
 
-      occurrence(ctx, {"bookmark", to_string(source)}, 9, "journal", "2026-12-01/1")
+      assert reached(run(ctx, "#{b(ctx, source)} | #{ctx.slug}:journal/**"), 1) == []
 
-      # Her bookmark's own record of the occurrence, bound (seshat#173).
+      # A bookmark records a citation of a row as unbound for following
+      # (seshat#173's first release evidences bookmarks alone); here she
+      # could open the row when she wrote it.
       Scope.resident(ctx.id, fn ->
-        Repo.update_all(
-          from(m in Oneiroi.Kumbukumbu.MemoryStore.Bookmark, where: m.number == ^source),
-          push: [
-            authored_citations: %{
-              "ordinal" => 2,
-              "kind" => "journal",
-              "citation" => "#{ctx.slug}:journal/2026-12-01/1",
-              "target" => nil,
-              "bound" => true,
-              "revoked" => false
-            }
-          ]
+        [occs] =
+          Repo.all(from(m in Bookmark, where: m.number == ^source, select: m.authored_citations))
+
+        bound = Enum.map(occs, &Map.put(&1, "bound", true))
+
+        Repo.update_all(from(m in Bookmark, where: m.number == ^source),
+          set: [authored_citations: bound]
         )
       end)
 
@@ -230,12 +229,24 @@ defmodule Oneiroi.Kumbukumbu.TraversalKindsTest do
       assert [%{ordinal: 2}] = conns_to(run(ctx, "#{b(ctx, source)} | #{ctx.slug}:**"), 1, row)
       assert reached(run(ctx, "#{row} | {dir=in} #{ctx.slug}:bookmark/*"), 1) == [b(ctx, source)]
 
-      assert :ok =
-               Kumbukumbu.change_bookmark_citation(ctx.id, source, 2, true, "not this", ctx.brain)
+      # Revoked, as seshat#174's control leaves the bookmark's occurrences
+      # (the control itself refuses an occurrence unbound in her stream).
+      Scope.resident(ctx.id, fn ->
+        [occs] =
+          Repo.all(from(m in Bookmark, where: m.number == ^source, select: m.authored_citations))
+
+        revoked = Enum.map(occs, &Map.put(&1, "revoked", &1["kind"] == "journal"))
+
+        Repo.update_all(from(m in Bookmark, where: m.number == ^source),
+          set: [authored_citations: revoked]
+        )
+      end)
 
       assert reached(run(ctx, "#{b(ctx, source)} | #{ctx.slug}:journal/**"), 1) == []
       assert reached(run(ctx, "#{b(ctx, source)} | {dir=both} #{ctx.slug}:journal/**"), 1) == []
       assert reached(run(ctx, "#{row} | {dir=in} #{ctx.slug}:bookmark/*"), 1) == []
+      # Its citation of the other bookmark stands.
+      assert b(ctx, first) in reached(run(ctx, "#{b(ctx, source)} | #{ctx.slug}:**"), 1)
     end
   end
 
