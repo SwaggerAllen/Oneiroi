@@ -42,6 +42,21 @@ defmodule OneiroiWeb.SessionChannel do
 
     kind = Oneiroi.Brain.interactive_surface(resident_id, key)
 
+    # Her work session takes his message under the turn route's checks
+    # (sunna/work#5): a closed task's reads and takes none.
+    case Oneiroi.Sunna.work_session_writable(principal.account_id, resident_id, key) do
+      {:error, %{kind: refused, meaning: meaning}} ->
+        {:reply, {:error, %{reason: meaning, kind: Atom.to_string(refused)}}, socket}
+
+      _ok_or_not_work ->
+        submit(socket, resident_id, key, text, actor, ref, kind)
+    end
+  end
+
+  def handle_in("send", _params, socket),
+    do: {:reply, {:error, %{reason: "text is required"}}, socket}
+
+  defp submit(socket, resident_id, key, text, actor, ref, kind) do
     case Oneiroi.Brain.submit(resident_id, key, text, actor, ref, surface_kind: kind) do
       {:ok, taken} ->
         {:reply, {:ok, taken}, socket}
@@ -53,9 +68,6 @@ defmodule OneiroiWeb.SessionChannel do
         {:reply, {:error, %{reason: "the session could not take it"}}, socket}
     end
   end
-
-  def handle_in("send", _params, socket),
-    do: {:reply, {:error, %{reason: "text is required"}}, socket}
 
   @impl Phoenix.Channel
   def handle_info({:oneiroi, _topic, _payload, _trace} = envelope, socket) do

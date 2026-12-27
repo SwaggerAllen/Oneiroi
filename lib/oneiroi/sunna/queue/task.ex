@@ -76,6 +76,9 @@ defmodule Oneiroi.Sunna.Queue.Task do
     a listening step goes through `Listening.around/4`: it first ends the
     listen (cause move, or close when the task closes), then applies as it
     would to an active step.
+  - `QueueTask.Workers`: the task's worker under her coder, started,
+    replaced and released by the events a binding or a closing writes,
+    in the same command (sunna/coder#3).
   - `QueueTask.Rests`: a step whose run ended with one of its questions
     open rests, and is lifted (sunna#225). Every other command goes
     through `Rests.around/4`: the resting steps its events touch are
@@ -109,6 +112,7 @@ defmodule Oneiroi.Sunna.Queue.Task do
   alias Oneiroi.Sunna.Queue.Task.Session
   alias Oneiroi.Sunna.Queue.Task.Waits
   alias Oneiroi.Sunna.Queue.Task.Work
+  alias Oneiroi.Sunna.Queue.Task.Workers
   alias Oneiroi.Sunna.Rules
 
   defstruct tasks: %{}, acts: %{}, questions: %{}, aliases: %{}
@@ -130,7 +134,8 @@ defmodule Oneiroi.Sunna.Queue.Task do
     Listening,
     Binding,
     Rests,
-    Session
+    Session,
+    Workers
   ]
 
   @doc "The parts the aggregate's clauses are split into (sunna#136)."
@@ -186,6 +191,9 @@ defmodule Oneiroi.Sunna.Queue.Task do
       # A delegated session's terminal transition, in the same command
       # (sunna#268).
       |> Session.ended(s, c, &apply/2)
+      # The task's worker started, replaced or released by the binding or
+      # the closing this command made (sunna/coder#3), in the same command.
+      |> Workers.around(s, c, &apply/2)
     end
   end
 

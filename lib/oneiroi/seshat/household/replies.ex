@@ -50,7 +50,7 @@ defmodule Oneiroi.Seshat.Household.Replies do
          {:ok, view} <- Workspace.provision_for_write(w),
          {:ok, t} <- Workspace.load_thread(view, thread),
          :ok <- cast(w, thread, vote, actor),
-         by = Workspace.commit_author(w, actor),
+         by = coder_author(Workspace.commit_author(w, actor), actor, opts),
          reply = {text, vote, Words.positive_integer(attrs["in_reply_to"]), to},
          {:ok, written} <-
            Workspace.under_lock(w, fn view ->
@@ -273,6 +273,18 @@ defmodule Oneiroi.Seshat.Household.Replies do
     do: Words.optional_field("doc_commit", Workspace.draft_commit(view, path))
 
   defp stamp(_view, _t), do: []
+
+  # A reply her coder writes (`coder: true`, from a turn of her coder's
+  # conversation) is hers by its actor and shows under her coder's name,
+  # `<resident>'s coder` (sunna#217, sunna/coder#3): a task's worker
+  # answering a mention in the thread reads as her coder, never as her.
+  defp coder_author(by, %Actor{kind: :resident}, opts) do
+    if Keyword.get(opts, :coder) == true,
+      do: %{by | name: "#{by.name}'s coder"},
+      else: by
+  end
+
+  defp coder_author(by, _actor, _opts), do: by
 
   defp downcase(nil), do: nil
 

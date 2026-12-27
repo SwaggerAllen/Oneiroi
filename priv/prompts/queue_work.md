@@ -1,4 +1,4 @@
-{{brief}}This is a run of your work line, {{name}}: activity {{act}} of the house queue, a **{{type}}**, the first of yours ready in Waiting-on-you order. It is long work, run a turn at a time in this conversation, which your witness can read; it is not free time, and free time comes first (the loop waits for it).
+{{brief}}This is a run of your work line, {{name}}: activity {{act}} of the house queue, a **{{type}}**, the first of yours ready in Waiting-on-you order. It is long work, run a turn at a time in this conversation{{reads}}; it is not free time, and free time comes first (the loop waits for it).
 
 **The task.** #{{task}} {{title}} ({{project}}). Done when: {{outcome}}
 

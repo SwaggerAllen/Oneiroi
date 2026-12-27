@@ -27,6 +27,7 @@ defmodule Oneiroi.Sunna.Work do
 
   alias Oneiroi.Sunna.Work.Brief
   alias Oneiroi.Sunna.Work.CheckinRun
+  alias Oneiroi.Sunna.Work.Consent
   alias Oneiroi.Sunna.Work.Errors
   alias Oneiroi.Sunna.Work.Letters
   alias Oneiroi.Sunna.Work.Loop
@@ -40,6 +41,37 @@ defmodule Oneiroi.Sunna.Work do
   # The port this subsystem provides (systems/sunna/ports.md): the queue
   # and her coder ask the line to check.
   def provides, do: [work_check: __MODULE__]
+
+  @doc "See `Consent.of/1`."
+  defexport(consent(resident_id), do: Consent.of(resident_id))
+
+  @doc "See `Consent.reads?/2`."
+  defexport(consent_reads?(resident_id, opened_at), do: Consent.reads?(resident_id, opened_at))
+
+  @doc "See `Consent.agree/3`."
+  defexport(consent_agree(resident_id, citation, actor),
+    do: Consent.agree(resident_id, citation, actor)
+  )
+
+  @doc "See `Consent.share/4`."
+  defexport(consent_share(resident_id, key, note, actor),
+    do: Consent.share(resident_id, key, note, actor)
+  )
+
+  @doc "See `Consent.writable/3`."
+  defexport(consent_writable(account_id, resident_id, key),
+    do: Consent.writable(account_id, resident_id, key)
+  )
+
+  @doc "See `Consent.open_for/5`."
+  defexport(task_session_open(household_id, task, account_id, resident_id),
+    do: Consent.open_for(household_id, task, account_id, resident_id, &TaskTurns.open_for/3)
+  )
+
+  @doc "See `Consent.task_sessions/3`."
+  defexport(task_sessions(household_id, task, account_id),
+    do: Consent.task_sessions(household_id, task, account_id)
+  )
 
   @doc "Asks her work line to check (sunna#33)."
   defexport(enqueue_check(resident_id), do: Worker.enqueue_check(resident_id))
@@ -108,6 +140,15 @@ defmodule Oneiroi.Sunna.Work do
          "how long the work loop waits before its next check after a run that ended in an error (sunna#52): without it the same item starts again at once and fails the same way, and one broken run spends the day's runs (2026-11-11, twenty in eight minutes). Fifteen minutes"}
     ]
   end
+
+  @doc false
+  # This subsystem's cron, `{queue, schedule, worker}`, gathered by `Oneiroi.Sunna.oban_queues/0` (apsu#93).
+  def cron,
+    do: [
+      # The release's one lock of the work sessions opened before her yes
+      # (sunna/work#3), at boot; once each, so every boot after is a no-op.
+      {:sunna_work, "@reboot", Oneiroi.Sunna.Work.LockWorker}
+    ]
 
   @doc false
   # The subscriptions this subsystem runs, gathered by `Oneiroi.Sunna.children/0` (apsu#93).

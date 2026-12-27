@@ -32,7 +32,16 @@ defmodule OneiroiWeb.ConversationJSON do
   whether it takes a message here.
   """
   @spec session(map()) :: map()
-  def session(s) do
+  # A private session she has not shared (kumbukumbu#28; her work
+  # sessions before her yes, sunna/work#3) is a locked row to the account:
+  # listed, with no words of it (its compaction summary withheld) and no
+  # message box.
+  def session(%{private: true, shared: shared} = s) when shared != true,
+    do: %{open_session(s) | writable: false, summary: nil}
+
+  def session(s), do: open_session(s)
+
+  defp open_session(s) do
     %{
       key: s.key,
       resident_id: s.resident_id,

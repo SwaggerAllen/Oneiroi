@@ -181,7 +181,7 @@
   [
     "work_list",
     {},
-    "Your line has not run yet. Runs today: 0 of 1000. Work in quiet hours: held (set by your witness): your line is held inside your quiet hours. Your Claude Code's caps (set by your witness; a step past its class's cap waits for a slot): code: 0 of 4; docs: 0 of 4."
+    "Your line has not run yet. Runs today: 0 of 1000. Work in quiet hours: held (set by your witness): your line is held inside your quiet hours. Your Claude Code's caps (set by your witness; a step past its class's cap waits for a slot): code: 0 of 4; docs: 0 of 4. Your work sessions' words are yours: your witness sees only that each exists, until you agree to his reading them (work_consent)."
   ],
   [
     "seed_list",

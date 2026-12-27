@@ -68,7 +68,7 @@ function WorkPages({ path: given }: { path?: string }) {
   const tabs = space.kind === 'house';
   switch (route.page) {
     case 'chat':
-      return tabs ? <WorkChat overview={q} thread={route.thread} /> : <TaskList overview={q} names={names} />;
+      return tabs ? <WorkChat overview={q} thread={route.thread} session={route.session ?? null} /> : <TaskList overview={q} names={names} />;
     case 'questions':
       return tabs ? <WorkQuestions overview={q} names={names} /> : <TaskList overview={q} names={names} />;
     case 'records':

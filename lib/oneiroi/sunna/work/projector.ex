@@ -175,6 +175,17 @@ defmodule Oneiroi.Sunna.Work.Projector do
     |> running(e.id)
   end)
 
+  # Her yes to her witness reading her work sessions (sunna/work#3): when,
+  # by whose hand (hers, or the platform recording a yes she gave), and
+  # where she gave it.
+  fold(%Events.WorkReadsAgreed{} = e, _metadata, fn multi ->
+    queue(multi, e.id,
+      reads_agreed_at: e.at,
+      reads_agreed_by: to_string(e.actor.kind),
+      reads_citation: e.citation
+    )
+  end)
+
   # Her N (sunna#265).
   fold(%Events.WorkParallelSet{} = e, _metadata, fn multi ->
     queue(multi, e.id, parallel: e.runs)

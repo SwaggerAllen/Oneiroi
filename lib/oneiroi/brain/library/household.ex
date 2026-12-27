@@ -1900,7 +1900,12 @@ defmodule Oneiroi.Brain.Library.Household do
 
   defp contributing(turn, _), do: written_by(turn)
 
-  defp written_by(turn), do: origin(turn) ++ [turn_ref: Map.get(turn, :turn_ref)]
+  # A turn of her coder's conversation writes as her coder (sunna/coder#3).
+  defp written_by(turn),
+    do:
+      origin(turn) ++
+        [turn_ref: Map.get(turn, :turn_ref)] ++
+        if(Map.get(turn, :coder) == true, do: [coder: true], else: [])
 
   # A mention in a task's thread wakes nobody (seshat#133): the answer says
   # how to ask.

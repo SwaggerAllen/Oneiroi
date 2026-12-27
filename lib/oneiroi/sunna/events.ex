@@ -419,6 +419,14 @@ defmodule Oneiroi.Sunna.Events do
     use Oneiroi.Event, version: 1, fields: [:id, :session_key, :space, :task, :reason]
   end
 
+  defmodule WorkReadsAgreed do
+    # Her yes to her witness reading her work sessions (sunna/work#3): hers
+    # alone, by her own act, or her yes already given recorded for her by
+    # the platform with `citation` naming where she gave it. Once; no
+    # event takes it back.
+    use Oneiroi.Event, version: 1, fields: [:id, :citation]
+  end
+
   defmodule WorkParallelSet do
     # How many of her activities her line runs at once, N (sunna#265): the
     # witness's, with a note; 1 until he sets it.

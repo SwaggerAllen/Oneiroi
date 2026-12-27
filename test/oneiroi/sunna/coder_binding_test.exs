@@ -666,6 +666,8 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
             questions: "",
             asking: "",
             conversations: "\n\n" <> listed,
+            worker_brief: "",
+            reads: " is one your witness can read",
             turns: 4,
             left: "4 left"
           }

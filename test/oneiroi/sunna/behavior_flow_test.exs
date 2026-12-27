@@ -712,7 +712,9 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
           guidance: QueueGuidance.guidance(page, transfer),
           questions: "",
           asking: QueueGuidance.asking(n, transfer.act_id),
-          conversations: ""
+          conversations: "",
+          worker_brief: "",
+          reads: ""
         })
       end
 

@@ -70,6 +70,17 @@ defmodule Oneiroi.Sunna.Store.Queue do
       field(:bounces, :integer, default: 0)
       field(:escalated, :boolean, default: false)
       field(:escalation_act, :string)
+      # Its worker under her coder (sunna/coder#3): the coder's resident,
+      # the conversation holding it, its state (working, lost, released),
+      # when it started, the step that started it, and how many times it
+      # was replaced.
+      field(:worker_resident_id, :string)
+      field(:worker_session_key, :string)
+      field(:worker_title, :string)
+      field(:worker_state, :string)
+      field(:worker_started_at, :utc_datetime_usec)
+      field(:worker_act, :string)
+      field(:worker_replaced, :integer, default: 0)
     end
 
     @type t :: %__MODULE__{}

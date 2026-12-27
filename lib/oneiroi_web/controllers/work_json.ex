@@ -193,7 +193,7 @@ defmodule OneiroiWeb.WorkJSON do
     object(
       ~w(running_since running_act running_task running_key progress rested rested_at runs_today
          runs_a_day activity_runs runs_an_activity cut budget runs parallel caps money
-         work_in_quiet_hours held)a,
+         work_in_quiet_hours held consent)a,
       %{
         running_since: %Schema{
           type: :string,
@@ -253,6 +253,18 @@ defmodule OneiroiWeb.WorkJSON do
         },
         parallel: %Reference{"$ref": "#/components/schemas/WorkParallel"},
         caps: %Reference{"$ref": "#/components/schemas/ClaudeCodeCaps"},
+        consent:
+          object(
+            [:given_at, :citation, :by],
+            %{
+              given_at: %Schema{type: :string, format: :"date-time"},
+              citation: nullable_string(),
+              by: %Schema{type: :string, enum: ~w(resident platform)}
+            },
+            nullable: true,
+            description:
+              "Her yes to her witness reading her work sessions (sunna/work#3): when, where she gave it and by whose hand, hers or the platform's record of a yes she gave; null until she gives it. Only the sessions opened at or after it are his to read."
+          ),
         money:
           object(
             [:overrun_nanos],

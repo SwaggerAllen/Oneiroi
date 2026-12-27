@@ -38,7 +38,69 @@ defmodule OneiroiWeb.QueueJSON do
       "QueueRangeDiff" => range_diff(),
       "QueueReset" => reset(),
       "QueueQuestion" => question(),
-      "QueueQuestionListed" => question_listed()
+      "QueueQuestionListed" => question_listed(),
+      "TaskSessions" => task_sessions(),
+      "TaskSessionEntry" => task_session_entry(),
+      "TaskWorkerEntry" => task_worker_entry()
+    }
+  end
+
+  defp task_sessions do
+    %Schema{
+      title: "TaskSessions",
+      description:
+        "A task's sessions as the caller sees them on Work's Chat (client#43): an entry for each resident on the task, then the task's worker, or null.",
+      type: :object,
+      required: [:residents, :worker],
+      properties: %{
+        residents: %Schema{
+          type: :array,
+          items: %Reference{"$ref": "#/components/schemas/TaskSessionEntry"}
+        },
+        worker: %Schema{
+          allOf: [%Reference{"$ref": "#/components/schemas/TaskWorkerEntry"}],
+          nullable: true
+        }
+      }
+    }
+  end
+
+  defp task_session_entry do
+    %Schema{
+      title: "TaskSessionEntry",
+      description:
+        "One resident's task session (sunna/work#3, sunna/work#5), decided on the server: `readable` when its words are the caller's to read, `writable` when readable, the task open and she his own resident (with no session yet: when her yes would open hers to him); `locked_reason` the check that says no, null when none does.",
+      type: :object,
+      required: [:resident_id, :name, :session_key, :state, :readable, :writable, :locked_reason],
+      properties: %{
+        resident_id: %Schema{type: :string},
+        name: %Schema{type: :string, nullable: true},
+        session_key: %Schema{type: :string, nullable: true},
+        state: %Schema{type: :string, enum: ~w(open none closed)},
+        readable: %Schema{type: :boolean},
+        writable: %Schema{type: :boolean},
+        locked_reason: %Schema{
+          type: :string,
+          nullable: true,
+          enum: ["not_agreed", "opened_before_consent", "other_witness", nil]
+        }
+      }
+    }
+  end
+
+  defp task_worker_entry do
+    %Schema{
+      title: "TaskWorkerEntry",
+      description:
+        "The task's worker (sunna/coder#3): whose coder, its state and since when. No words and no message box; it is reached by a mention in the thread.",
+      type: :object,
+      required: [:resident_id, :name, :state, :started_at],
+      properties: %{
+        resident_id: %Schema{type: :string},
+        name: %Schema{type: :string},
+        state: %Schema{type: :string, enum: ~w(working released lost)},
+        started_at: %Schema{type: :string, format: :"date-time", nullable: true}
+      }
     }
   end
 

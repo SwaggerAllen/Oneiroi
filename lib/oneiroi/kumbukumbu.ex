@@ -782,6 +782,12 @@ defmodule Oneiroi.Kumbukumbu do
     do: Conversations.share_session(resident_id, key, note, actor)
   )
 
+  @doc "Locks a session opened open (sunna/work#3): private to her witness from now, what it captured keyed to her; once, never a shared one. The platform's."
+  @spec make_session_private(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
+  defexport(make_session_private(resident_id, key, actor),
+    do: Conversations.make_private(resident_id, key, actor)
+  )
+
   @doc "Every message sent in [from, to) across the resident's sessions, in order, under the resident's scope: what the nightly pass reads."
   @spec messages_between(String.t(), DateTime.t(), DateTime.t()) ::
           [Oneiroi.Kumbukumbu.ConversationStore.Message.t()]

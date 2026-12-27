@@ -592,13 +592,16 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
     for {name, hash} <- @before do
       text = File.read!(Prompt.path(name))
       assert length(String.split(text, "{{waiting}}")) == 2, name
-      # The wrap's `{{resting}}` slot is sunna#225's, taken out too, and
-      # the first notes' `{{brief}}` and `{{authority}}` slots are
-      # sunna/work#4's and sunna/questions#4's.
+      # The wrap's `{{resting}}` slot is sunna#225's, taken out too; the
+      # first notes' `{{brief}}` and `{{authority}}` slots are
+      # sunna/work#4's and sunna/questions#4's, and the handoff's
+      # `{{worker_brief}}` slot (sunna/coder#3) is filled only for a
+      # handoff. `{{reads}}` (sunna/work#3) is put back as the words it
+      # replaced, those of a session her witness reads.
       stripped =
-        Enum.reduce(~w({{waiting}} {{resting}} {{brief}} {{authority}}), text, fn slot, t ->
-          String.replace(t, slot, "")
-        end)
+        ~w({{waiting}} {{resting}} {{brief}} {{authority}} {{worker_brief}})
+        |> Enum.reduce(text, fn slot, t -> String.replace(t, slot, "") end)
+        |> String.replace("{{reads}}", readable(name))
 
       assert Base.encode16(:crypto.hash(:sha256, stripped), case: :lower) == hash, name
     end
@@ -674,6 +677,9 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
     bare = told!(key)
     assert bare =~ "held by your coder"
     refute bare =~ @told
+    # The task's first coding step: its brief is full (sunna/coder#3).
+    assert bare =~ "**The brief: full**"
+    assert bare =~ "read the document at that pin before it changes anything"
 
     n = answer!(ctx, key, "oracle", 8)
     assert :ok = Loop.activity_turn(ctx.id, key, ctx.h, ctx.n, build, 1)
@@ -747,4 +753,9 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
     assert length(String.split(note, ~s|letter (action: "inbox")` reads|)) == 2
     refute note =~ "secret words"
   end
+
+  # The words `{{reads}}` replaced in each prompt (sunna/work#3).
+  defp readable("queue_handoff"), do: " is one your witness can read"
+  defp readable("queue_work"), do: ", which your witness can read"
+  defp readable(_prompt), do: ""
 end
