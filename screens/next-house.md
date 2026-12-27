@@ -164,8 +164,10 @@ Residents list the shelf separately from opening a path or change set (seshat#61
     client: the server leaves them out of the shelf and the house's
     unread, and the list drops any it is sent all the same; Work's unread
     is a count of its own. Not built in the client, being the server's: a
-    round starts only from the witness or from a resident posting from
-    her main chat, never from a resident's work session (seshat#132).
+    house round starts only from the witness or from a resident posting
+    from her main chat, never from a resident's work session; a task's
+    threads have rounds of their own, in the residents' task sessions
+    (seshat/turns#2).
 - **Time, laid out as a resident's Rhythm** (the witness, 2026-11-16).
   - "Every time here is the house's, in <zone>."
   - **House check-ins** (gaia#41, seshat#75): "Next: …", then each with
@@ -746,25 +748,30 @@ it, straight to the list, unless the step back is already the list.
     merges; seshat#131) and one link line for each person's post in its
     work document threads (author, document, first words, a jump to the
     post), never unread. A house document thread on a linked document adds
-    none. The thread has no rounds. In it the witness's
-    composer offers no `@` and says "Ask with a queue question", linking
-    to the question form on the step (seshat#133): the open layer's first
-    ready or active step's page, else the task's. A reply there that
-    mentions someone says the server's note under the box.
-    *Proposed by task #257's decision transfer, not built (client#43,
-    seshat/turns#2, seshat/turns#3, sunna/wakes#5, sunna/work#3 to #5,
-    sunna/coder#3):* under an open task, beside its thread, one entry for
-    each resident on the task and one for its worker, `Thread · <resident>
-    · <resident>`; a resident's entry opens her task session as a
-    conversation, drawn as Work's other chats are, with a message box
-    reading "Talk here. Decide on the step." and links to the steps and
-    questions waiting on the viewer; another witness's resident's session
-    shows without its words or a box; a closed task's sessions read
-    without a box; the worker's entry shows its state and posts, with no
-    box. A person's post in the task's thread or a work document thread
-    starts a round for the residents on the task, ending at its first
-    quiet pass, and `@T<n>`, `@T<n>-<resident>`, `@T<n>-<resident>-coder`
-    and a resident's plain name reach the task's sessions there.
+    none. In it the witness's composer offers no `@` completion and
+    says "Ask with a queue question", linking to the question form on the
+    step (client#34, seshat/turns#3): the open layer's first ready or
+    active step's page, else the task's. A person's post there, or in a
+    work document thread, starts or joins that thread's round for the
+    residents on the task, in their task sessions, ending at its first
+    quiet pass (seshat/turns#2); while one runs the thread says so above
+    the box, with "Stop the round" for the witness. `@T<n>`,
+    `@T<n>-<resident>`, `@T<n>-<resident>-coder` and a resident's plain
+    name reach the task's sessions (seshat/turns#3); a mention that wakes
+    nobody says the server's note, and why, under the box.
+    Under each task, after its thread, one entry for each resident on the
+    task, then its worker's where it has one, then its work document
+    threads (client#43, built at `#/work/chat/session/<task>/<resident or
+    worker>`): a resident's entry opens her task session in Work's chat
+    view, with a box reading "Talk here. Decide on the step." and links to
+    the steps and questions waiting on the viewer, where the server says
+    he may read and write it; a session locked to him (she has not agreed,
+    it opened before her yes, or she is another witness's resident) shows
+    that it exists, with no words and no box, and its words are never
+    asked for; a closed task's sessions read without a box; a resident
+    with no session yet gets one on his first message, where the server
+    allows it; the worker's entry shows its state and her coder's posts in
+    the task's threads, with no box, naming `@T<n>-<resident>-coder`.
   - **Questions** (client#34; built at `#/work/questions`): every queue question, filtered by
     answerer, task and open or answered; each row the decision asked, who
     answers it, its task and step and how long it has been open, opening

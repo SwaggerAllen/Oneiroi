@@ -46,8 +46,10 @@ export function WhoseFilter({ overview: q, value, onChange }: { overview: QueueO
  * project, whose and unread only (the query holds them). A thread opens
  * at `#/work/chat/<its path>` in the house's thread view, with the house's
  * composer replying in it; its unread marks are Work's own. In a task's
- * thread a mention wakes nobody: the composer says to ask with a queue
- * question, linking to the step's question form.
+ * thread a person's post starts or joins its round and `@T` mentions reach
+ * the task's sessions (seshat/turns#2, #3); the composer still points to
+ * the step's question form for a decision, and shows the server's note
+ * when a mention woke nobody.
  */
 export function WorkChat({ overview: q, thread, session = null }: { overview: QueueOverview; thread: string | null; session?: { task: number; who: string } | null }) {
   const [params, setParams] = useSearchParams();
@@ -168,7 +170,7 @@ function OpenThread({ overview: q, path, data, onBack, onJump }: { overview: Que
           wordsLabel="Your reply"
           placeholder={`Reply in “${at.title}”`}
           sendLabel="Reply"
-          // The first reply to a task's thread not yet opened opens it (seshat#128); a mention there wakes nobody, and the server says so.
+          // The first reply to a task's thread not yet opened opens it (seshat#128); a mention there that woke nobody comes back with the server's note.
           send={(words) => api.householdReply(path, words).then((r) => r.note)}
           keys={[[...HOUSE]]}
           draft={draftKey('work', 'thread', path)}

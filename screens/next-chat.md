@@ -211,11 +211,11 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
     runs live at once are two sessions running now, each its own
     conversation and row (sunna#169), by the same ten-minute rule as any
     session: a run paused or held past it shows under today's.
-  - *Proposed by task #257's decision transfer, not built (client#43):* a
-    work session opens from here into its task's entry in Work's Chat,
-    the same view, with its message box where its witness may write; a
-    resident who has not agreed to her witness reading her work sessions
-    (sunna/work#3, 257.5/q1) shows hers to him with no words and no box.
+  - A work session links from here into its task's entry in Work's Chat
+    (client#43), the same view, with its message box where its witness
+    may write; a session locked to him (sunna/work#3) shows there with no
+    words and no box. The task is read from the session's title,
+    `Work · #<n>`; a succession workspace's run stays unlinked.
 
 - **The navigator** (S2 merged; kumbukumbu#57, #58, seshat#52):
   - A slim track beside the conversation covers the last two weeks.

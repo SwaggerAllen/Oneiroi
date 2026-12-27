@@ -180,9 +180,10 @@ The shelf and the `thread` kind; ballots, closed at their term by a job on the `
   - *Privacy is any task's.* The fire's fields, the notes, the block and fail reasons and the record are house writes, meeting the house's policy as any task's, note's or move's do (brain#126). No check runs on them that does not run on every task.
   - *Never edited to match.* A `finish`'s result may cite a summary the session wrote, prose beside the record and never in its place. Where the summary claims what the record cannot back, both stand, and the record is not edited.
   - *Replay.* Each entry is keyed by the event it renders, and each event by its call's own identity (brain#225), so replaying the task's and the work stream's events, or a retried call, adds no entry twice, and two deliberate calls are two entries.
-- **#7 Every post in a work document thread adds its link line to the task's thread, a task session's and the worker's as a person's.** (Proposed by task #257's decision transfer, not built.) Adds to seshat#130, which stands.
+- **#7 Every post in a work document thread adds its link line to the task's thread, a task session's and the worker's as a person's.** Adds to seshat#130, which stands.
   - Each post in one of a task's work document threads, whether a person, a resident's task session or the task's worker (sunna/coder#3) wrote it, adds one link line to the task's thread, as seshat#130 has it. A link line is not a post: it starts no round (seshat/turns#2), wakes nobody and is never unread; the post is unread in the document thread alone.
   - A work document thread is read by the same people as its task's thread: the house, under Work's Chat, and never in the house's Chat (seshat#128).
+  - *As built.* The link line was already written for every author; a post written from a coder turn is the worker's. Tested by `test/oneiroi/seshat/task_round_threads_test.exs`.
   - *Acceptance.* (25) The witness posts in the work document thread on a task's promoted proposal and each resident's task session answers there: the task's thread gets one link line for each of those posts and no round. (27) A resident posts there from her task session: a link line appears in the task's thread and no round starts in either.
 
 ## Depends on

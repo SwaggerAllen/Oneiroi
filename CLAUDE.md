@@ -535,11 +535,12 @@ pull request like anything else.
   asks for it builds (sunna#220). A task
   may take more than one: a feature with both a server and a client side
   splits, contract first, then a subagent per side.
-  *Proposed by task #257's decision transfer, not built (sunna/coder#3):*
-  a task's coding steps go to one lasting worker under the coder, kept
-  from the task's first coding step until it closes, its later briefs
-  short and naming the exact pin; a lost worker is replaced with a full
-  brief, and the task's history says so.
+  A task's coding steps go to one lasting worker under the coder
+  (sunna/coder#3), kept from the task's first coding step until it
+  closes, its later briefs short and naming the exact pin; a lost worker
+  is replaced with a full brief, and the task's history says so. With
+  several coder conversations open, a step's handoff goes to the one
+  holding the task's worker.
 - **CI runs the suite in eight partitions,** a job and a Postgres each
   (`MIX_TEST_PARTITION`, `MIX_TEST_PARTITIONS=8`), the other gates once,
   on the first; one job named `ci` is green only when all are. Locally
