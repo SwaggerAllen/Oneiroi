@@ -5,7 +5,7 @@ defmodule Oneiroi.Kumbukumbu.Conversation.Router do
     prefix: "conversation-",
     commands: "Oneiroi.Kumbukumbu.Conversation.Commands",
     dispatching:
-      ~w(OpenSession StartTurn OpenTurnSurface CaptureTurn RecordContext RecordDisclosureVerdict RecordToolCalls RecordRetrieval ClaimTurn CompactSession FailCapture ResolveCaptureFailure ShareSession TagDomain ThreadMessage CloseTurn EndSession ResumeSession StartDelegation EndDelegation RecordAttempts RecordPermission)
+      ~w(OpenSession StartTurn OpenTurnSurface CaptureTurn RecordContext RecordDisclosureVerdict RecordToolCalls RecordRetrieval ClaimTurn CompactSession FailCapture ResolveCaptureFailure ShareSession MakeSessionPrivate TagDomain ThreadMessage CloseTurn EndSession ResumeSession StartDelegation EndDelegation RecordAttempts RecordPermission)
 
   alias Oneiroi.Kumbukumbu.Error
 

@@ -33,7 +33,15 @@ defmodule OneiroiWeb.QueueController do
   # last day it is refused, naming the new spelling.
   plug(
     :coder_alias
-    when action not in [:show, :board, :waiting, :activities, :records, :task_page]
+    when action not in [
+           :show,
+           :board,
+           :waiting,
+           :activities,
+           :records,
+           :task_page,
+           :task_sessions
+         ]
   )
 
   operation(:show,
@@ -651,6 +659,74 @@ defmodule OneiroiWeb.QueueController do
           actor(conn)
         )
       )
+
+  operation(:task_sessions,
+    summary:
+      "A task's sessions as the caller sees them (client#43, sunna/work#3, sunna/work#5): one entry for each resident on the task, whether the caller reads and writes to her session and, when not, the check that says no; and the task's worker, or null. The transcript is read with the conversation routes, which refuse a locked session; a message is sent with the turn route, which refuses each check by its own kind",
+    parameters: [number: [in: :path, type: :integer]],
+    responses: [
+      ok:
+        {"the sessions", "application/json",
+         %Reference{"$ref": "#/components/schemas/TaskSessions"}}
+    ]
+  )
+
+  def task_sessions(%{assigns: %{principal: p}} = conn, %{"number" => number}) do
+    case Sunna.task_sessions(conn.assigns.household_id, int(number), p.account_id) do
+      {:ok, sessions} -> json(conn, sessions)
+      {:error, e} -> error(conn, 404, e)
+    end
+  end
+
+  operation(:open_task_session,
+    summary:
+      "Opens a resident's task session for the caller's first message to her (sunna/work#5), or answers her open one's key: refused, each by its own kind, where she has not agreed to her witness reading her work sessions, she is another witness's resident, the task is closed or she is not on it",
+    parameters: [
+      number: [in: :path, type: :integer],
+      resident_id: [in: :path, type: :string]
+    ],
+    responses: [
+      created:
+        {"its key", "application/json",
+         %Schema{type: :object, properties: %{key: %Schema{type: :string}}}}
+    ]
+  )
+
+  def open_task_session(%{assigns: %{principal: p}} = conn, %{
+        "number" => number,
+        "resident_id" => resident_id
+      }) do
+    case Sunna.task_session_open(
+           conn.assigns.household_id,
+           int(number),
+           p.account_id,
+           resident_id
+         ) do
+      {:ok, key} ->
+        conn |> put_status(201) |> json(%{key: key})
+
+      {:error, %{kind: :sunna_queue_no_such_task} = e} ->
+        error(conn, 404, e)
+
+      {:error, %{kind: :sunna_work_session_not_on_task} = e} ->
+        error(conn, 404, e)
+
+      {:error, %{kind: :sunna_work_session_open_unbuilt} = e} ->
+        error(conn, 501, e)
+
+      {:error, %{kind: kind} = e}
+      when kind in [
+             :sunna_work_session_not_agreed,
+             :sunna_work_session_opened_before_consent,
+             :sunna_work_session_other_witness,
+             :sunna_work_session_closed
+           ] ->
+        error(conn, 403, e)
+
+      {:error, e} ->
+        error(conn, 422, e)
+    end
+  end
 
   operation(:drop,
     summary: "Drops a task, with a note; what waits on it is released",

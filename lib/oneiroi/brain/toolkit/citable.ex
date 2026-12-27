@@ -255,6 +255,8 @@ defmodule Oneiroi.Brain.Toolkit.Citable do
     {"schedule", "free_time_once"} => [name: ~w(day time)],
     {"schedule", "free_time_plan"} => [statement: ~w(text)],
     {"schedule", "free_time_set"} => [],
+    {"schedule", "work_consent"} => [name: ~w(citation)],
+    {"schedule", "work_session_share"} => [name: ~w(session_key), note: ~w(note)],
     {"noun", "record"} => [
       statement: ~w(text),
       choice: ~w(op kind),

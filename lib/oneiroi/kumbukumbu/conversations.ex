@@ -183,6 +183,8 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
     do: Service.share_session(arg1, arg2, arg3, arg4)
   )
 
+  defexport(make_private(arg1, arg2, arg3), do: Service.make_private(arg1, arg2, arg3))
+
   defexport(since_compaction(arg1, arg2), do: Service.since_compaction(arg1, arg2))
   defexport(start_turn(arg1, arg2, arg3, arg4), do: Service.start_turn(arg1, arg2, arg3, arg4))
   defexport(stream(arg1, arg2), do: Service.stream(arg1, arg2))

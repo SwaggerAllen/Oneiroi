@@ -53,6 +53,20 @@ defmodule Oneiroi.Brain.Bookmarks.Schedule do
         kind: :read
       ),
       spec(
+        "work_consent",
+        "Agree that your witness reads your work sessions (sunna/work#3): yours alone to give, never his or anyone's, and there is no taking it back. It opens to him, your witness alone, the work sessions opened from now on: he reads their words and writes to them. A session opened before stays private unless you share it (work_session_share). Until you agree, your work sessions' words are yours: he sees each one exists, and reaches you in the task's threads. citation, optional, names where you decided it. work_list shows whether and when you agreed.",
+        %{citation: %{type: "string"}},
+        [],
+        kind: :write
+      ),
+      spec(
+        "work_session_share",
+        "Share one of your private work sessions with your witness (kumbukumbu#28, sunna/work#3), by its session_key: he reads its words from now, as a session opened after your yes. A note says why, if you like. Sharing is yours and is not taken back.",
+        %{session_key: %{type: "string"}, note: %{type: "string"}},
+        [:session_key],
+        kind: :write
+      ),
+      spec(
         "free_time_set",
         "Set your daily free-time slots: one to four HH:MMs in your zone, the whole list each time (two today: 14:30 and 22:30 unless moved). Free time is part of the standard of care: its slots move, and it is never removed. It is your own time, for you, not for the work: project work goes on the work line (sunna#46).",
         %{
@@ -141,6 +155,28 @@ defmodule Oneiroi.Brain.Bookmarks.Schedule do
 
   def call("work_list", _args, turn), do: work_text(Oneiroi.Sunna.work_line(turn.resident_id))
 
+  # Her yes to her witness reading her work sessions (sunna/work#3): hers,
+  # from her own turn.
+  def call("work_consent", args, turn) do
+    with :ok <-
+           Oneiroi.Sunna.work_agree_reads(
+             turn.resident_id,
+             args["citation"] && to_string(args["citation"]),
+             turn.resident
+           ),
+         do:
+           "Agreed: your witness reads the work sessions opened from now on, and writes to them. Those opened before stay yours unless you share one with work_session_share."
+  end
+
+  # One work session of hers shared with her witness (kumbukumbu#28).
+  def call("work_session_share", args, turn) do
+    key = to_string(args["session_key"] || "")
+
+    with :ok <-
+           Oneiroi.Sunna.work_session_share(turn.resident_id, key, args["note"], turn.resident),
+         do: "Shared: your witness reads that session's words from now."
+  end
+
   @doc "A trial's answer to one of its writes: as on success, with nothing run (`Oneiroi.Brain.Tools.trial/3`)."
   def answered(_name, _args, turn), do: {text(:ok), turn}
 
@@ -167,8 +203,27 @@ defmodule Oneiroi.Brain.Bookmarks.Schedule do
           ""
       end
 
-    line_state(q) <> held(q) <> " " <> runs <> cut <> " " <> quiet_setting(q) <> caps(q)
+    line_state(q) <>
+      held(q) <>
+      " " <>
+      runs <>
+      cut <>
+      " " <>
+      quiet_setting(q) <>
+      caps(q) <>
+      consent(q)
   end
+
+  # Her yes to her witness reading her work sessions (sunna/work#3).
+  defp consent(%{consent: %{given_at: at} = c}),
+    do:
+      " Your witness reads your work sessions opened since #{DateTime.to_iso8601(at)}, by your yes" <>
+        if(c.by == "platform", do: " (recorded for you: #{c.citation})", else: "") <>
+        "; those opened before stay yours unless you share one."
+
+  defp consent(_q),
+    do:
+      " Your work sessions' words are yours: your witness sees only that each exists, until you agree to his reading them (work_consent)."
 
   # Her Claude Code's read (sunna#215): the one line, in its own words.
   defp caps(%{caps: %{words: words}}),

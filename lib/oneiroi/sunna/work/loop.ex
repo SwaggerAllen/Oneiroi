@@ -56,6 +56,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
   alias Oneiroi.Sunna.Events
   alias Oneiroi.Sunna.Rules.Assignee
   alias Oneiroi.Sunna.Store
+  alias Oneiroi.Sunna.Work.Consent
   alias Oneiroi.Sunna.Work.Gap
   alias Oneiroi.Sunna.Work.QueueGuidance
   alias Oneiroi.Sunna.Work.Rest
@@ -452,7 +453,9 @@ defmodule Oneiroi.Sunna.Work.Loop do
       # Her Claude Code's caps and what it holds against each (sunna#215).
       caps: caps(resident_id),
       # The overrun past the cap, as recorded (sunna#166).
-      money: %{overrun_nanos: overrun(budget(resident_id))}
+      money: %{overrun_nanos: overrun(budget(resident_id))},
+      # Her yes to her witness reading her work sessions (sunna/work#3).
+      consent: Consent.of(resident_id)
     }
     |> Map.merge(line_state(state))
   end
@@ -1441,7 +1444,10 @@ defmodule Oneiroi.Sunna.Work.Loop do
         {:ok, key}
 
       nil ->
-        with {:ok, key} <- open_conversation(resident_id, row, card) do
+        # Private to her witness unless her yes came first (sunna/work#3).
+        private = not Consent.reads?(resident_id, Clock.now())
+
+        with {:ok, key} <- open_conversation(resident_id, row, card, private: private) do
           command = %Commands.OpenWorkSession{
             actor: @actor,
             at: Clock.now(),
@@ -1469,8 +1475,9 @@ defmodule Oneiroi.Sunna.Work.Loop do
   def open_session(resident_id, space, task),
     do: Scope.resident(resident_id, fn -> Store.work_session(space, task) end)
 
-  # Her work conversation, titled for its task (kumbukumbu#136).
-  defp open_conversation(resident_id, row, card),
+  # Her work conversation, titled for its task (kumbukumbu#136); a house
+  # task's private to her witness until her yes (sunna/work#3).
+  defp open_conversation(resident_id, row, card, opts \\ []),
     do:
       Kumbukumbu.open_session(
         resident_id,
@@ -1479,7 +1486,8 @@ defmodule Oneiroi.Sunna.Work.Loop do
         List.wrap(row.account_id),
         @actor,
         label: run_label(card),
-        work: Title.session_work(card)
+        work: Title.session_work(card),
+        private: Keyword.get(opts, :private, false)
       )
 
   # A ready activity is hers once her run starts; an active one already is.
@@ -2032,6 +2040,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
       questions: QueueGuidance.questions(page, a),
       asking: QueueGuidance.asking(task, act),
       conversations: conversations(prompt, resident_id),
+      reads: reads(prompt, resident_id, key),
       turns: Config.fetch!(:sunna, :work_turns),
       left: left
     })
@@ -2052,6 +2061,30 @@ defmodule Oneiroi.Sunna.Work.Loop do
   end
 
   defp conversations(_prompt, _resident_id), do: ""
+
+  # Whether her witness reads this conversation (sunna/work#3), said only
+  # where it is true: a session locked to him is said to be private.
+  defp reads(prompt, resident_id, key) do
+    locked? =
+      case Kumbukumbu.visible_session({:resident, resident_id}, key) do
+        {:ok, %{private: true, shared: shared}} -> shared != true
+        _open -> false
+      end
+
+    case {prompt, locked?} do
+      {"queue_handoff", false} ->
+        " is one your witness can read"
+
+      {"queue_handoff", true} ->
+        " is private: its words are yours, and your witness sees only that it exists (you agree to his reading your work sessions with work_consent; a session opened before that stays private unless you share it)"
+
+      {_work, false} ->
+        ", which your witness can read"
+
+      {_work, true} ->
+        ", whose words are private: they are yours, and your witness sees only that it exists (you agree to his reading your work sessions with work_consent; a session opened before that stays private unless you share it)"
+    end
+  end
 
   defp cut(%{cut_act: act, cut_key: key} = state) when is_binary(act),
     do: %{act: act, key: key, since: state.cut_since, at: state.cut_at}
