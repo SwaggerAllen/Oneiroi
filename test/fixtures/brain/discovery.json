@@ -244,5 +244,10 @@
     "book_list",
     {},
     "No books in your library yet; your witness imports one."
+  ],
+  [
+    "queue_task_list",
+    {},
+    "{\"count\":0,\"total\":0,\"last\":true,\"next\":null,\"page\":1,\"tasks\":[]}"
   ]
 ]

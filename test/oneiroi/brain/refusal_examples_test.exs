@@ -240,6 +240,15 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
     # Task #148 (brain#223) adds the delegated session's fire, denied to runners.
     additions = additions ++ [["session", "fire", "session_fire", "deny"]]
 
+    # Task #258 (brain/queue#2) adds resident triage: the flat list denied
+    # to runners, the writes allowed as task #146's are.
+    triage = ~w(task_priority batch_place batch_unplace backlog_move bulk restore task_reset)
+
+    additions =
+      additions ++
+        [["queue", "task_list", "queue_task_list", "deny"]] ++
+        for(op <- triage, do: ["queue", op, "queue_" <> op, "allow"])
+
     assert Enum.sort(before ++ additions) ==
              Enum.sort(
                for a <- Action.all(), do: [a.family, a.action, a.key, to_string(a.runner)]
@@ -256,9 +265,9 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
       assert Enum.any?(defn.function.parameters.oneOf, &(&1.properties.action.const == "list"))
     end
 
-    # Exclude task #146's new actions to compare the rebuilt queue exactly.
-    # definitions_golden covers the full current queue.
-    rows = registry(Enum.map(reads ++ writes, &("queue_" <> &1)))
+    # Exclude task #146's and task #258's new actions to compare the rebuilt
+    # queue exactly. definitions_golden covers the full current queue.
+    rows = registry(Enum.map(reads ++ writes ++ ["task_list" | triage], &("queue_" <> &1)))
 
     for {style, expanded} <- [{"expanded", :all}, {"folded", []}] do
       {defs, _} = Family.render(rows, expanded, :chat)
