@@ -327,3 +327,7 @@ kumbukumbu#91 restated so it reads against #10: the note is guidance in every tu
 
 ## #16
 #10 restated for the one decision: a composition for a named audience keeps every tool and option that takes an audience, and its withholding is now the same verdict a delivery to that audience gets, named to her, so what she composes on purpose passes its delivery check without the judge.
+
+## #17
+
+A filtered splat must neither launder nor taint. Recording a returned record under the audience's label would let restricted labels disappear; recording the withheld line as an input would hold writes for words she never read. Recording the tool's result as the turn's assembled inputs would replace the raw window and clear what the turn already held, so it is added beside.

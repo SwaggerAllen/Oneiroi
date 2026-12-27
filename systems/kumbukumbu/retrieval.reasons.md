@@ -292,3 +292,27 @@ The house's units and the noun book were the last parts of a turn's recall read 
 ## #10
 
 The admitted reads were the one part of a paragraph's reads with no bound of their own: each ran in the paragraph's transaction beside the bounded nearest reads, so a slow one held the checkout until the pool dropped it, and production dropped one there after PR #478. Bounded like her bookmarks' reads, a slow kind costs the turn that kind's records and says so, while the checkout ends in time for the rest. Admitting none is the safe direction: the read is the admission, so cutting it can only leave records out, never let in one the room would refuse.
+
+## #11
+
+Default context was several separate mechanisms: the ranked recall, the one-hop citation arrivals and the random draw, each answering part of what around a turn is worth having in front of her. A memory two connections from the best match never arrived however strong the connections, and a noun document gathering everything about a person was found only if its own words matched. Finding a few anchors by similarity and spreading from them along the connections memory already holds makes it one mechanism, and the same mechanism as a tool lets her spread around any string. Learned connections stop moving an anchor's place because in the splat they bring records in by being followed; pulling a similar record up and also following it would count the same connection twice. The anchors take 1,100 tokens so that anchors and reached records together stay at the 1,700 the ranked recall and citation arrivals take now: the token ceiling does not rise. The recency list goes because it answered a different question (what is new) under the name of recall; the turns with no recall text are where she chooses her own direction, her bookmark list shows the recent ones, and the tool splats around whatever she picks. The numbers are guesses the build measures.
+
+## #12
+
+The anchors are what common recall's selection was, with the learned pull taken out (the splat follows learned connections instead of adding them to a score) and the first-chance window cut to six, since seven distinct kinds cannot fit in six anchors. The rest of the rule, its evidence, its refusal to match words and its ceilings, stands for kumbukumbu#236's reasons.
+
+## #13
+
+The paragraph queries stand as kumbukumbu#251 has them, for its reasons; what changes is what they feed (anchors, not a ranked room) and the fallback. The recency list ran whenever there was no vector, which since kumbukumbu#251 includes every turn with no recall text; with the splat there is nothing it stands in for, and an honest line saying why no anchor was found tells her more than a list of whatever was newest.
+
+## #14
+
+Filtering before expanding keeps a withheld record from shaping what arrives: a route through a door would show the door's shape even with its words hidden. Only a near-anchor becomes a door, because that is the one place today's room already names another domain's memory, and naming a record met only by a connection would disclose a route.
+
+## #15
+
+The audience lets her shape a splat for what she means to write, so nothing the audience may not hear enters her context through it. It is not permission, because what she writes is decided with everything else the turn read; the withheld line is hers so she knows what was held back and can open it on purpose.
+
+## #16
+
+The examples are the approved proposal's, restated in this file's voice, so the build is checked against the same cases the reviews approved.

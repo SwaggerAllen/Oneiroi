@@ -37,3 +37,15 @@ Text until PR #463.
 
 ## #3
 #2 restated for what was built: her run stays her own deliberate read in a composition for a named audience too, since composing for an audience is her choice of what goes into her context and only what leaves is decided, and the projection past the dyad uses the one decision with no mode.
+
+## #4
+
+The splat's default expression anchors on every kind common recall admits and reaches noun documents through their observations; a language that reached only bookmarks and turns would anchor on a journal row and go nowhere. Tying the language's kinds to common recall's admission keeps one rule for what memory may reach, with no list to drift.
+
+## #5
+
+The connections were always there as citations and learned connections; the table refused them only until citation identity covered every kind. A noun's observations are one stop with the noun because a citation an observation makes is the noun's connection (kumbukumbu#210), and an observation not admitted must not carry a route.
+
+## #6
+
+A splat is a traversal run, so it keeps the record every run keeps and the one projection every other reader sees. The withheld line is left out of his view without notice because even a count or a notice would tell him that something in a domain he may not read met this search.

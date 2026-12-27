@@ -96,3 +96,11 @@ using it to reveal withheld records or teach the graph.
 
 ## kumbukumbu#220
 Only the resident's account and what she deliberately cites establish influence. Recorded walk opportunities can teach without inferring connections from an open or an accidental co-return.
+
+## #2
+
+The citation arrivals promised that a record she cited arrives whatever the learned graph says. In the splat they are the first branch, and a learned connection can score far higher than a citation, so without a share of their own the citations would be crowded out; the share keeps that promise inside one room.
+
+## #3
+
+One learning rule for both doors: a tool splat's finds are as much evidence of what connects as default context's, and a second rule would mean two ways a connection could be judged. The downward half follows because a connection that brought only unused results has been tried and found wanting, from either door; it is taken once a turn and only when she gave a list, as in default context.

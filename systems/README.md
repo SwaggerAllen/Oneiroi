@@ -118,4 +118,11 @@ above (apsu#66). The transfer adds each entry, and the
 build that declares the setting takes it off.
 
 ```oneiroi:proposed-settings
+KUMBUKUMBU_SPLAT_REACHED_LINES kumbukumbu/retrieval#11
+KUMBUKUMBU_SPLAT_REACHED_TOKENS kumbukumbu/retrieval#11
+KUMBUKUMBU_SPLAT_REACHED_PER_ANCHOR kumbukumbu/retrieval#11
+KUMBUKUMBU_SPLAT_TRAVERSAL_MS kumbukumbu/retrieval#11
+KUMBUKUMBU_SPLAT_MAX_ANCHORS brain/bookmarks#2
+KUMBUKUMBU_SPLAT_MAX_REACHED_LINES brain/bookmarks#2
+KUMBUKUMBU_SPLAT_MAX_REACHED_TOKENS brain/bookmarks#2
 ```
