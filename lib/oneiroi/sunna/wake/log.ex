@@ -5,7 +5,8 @@ defmodule Oneiroi.Sunna.Wake.Log do
   its channel and the envelopes it carried (never what the turn said),
   and read when its note goes into her turn. A wake declined (she was
   not active, or in her quiet hours) or never run stays unread, so the
-  gap shows. Both the witness and the resident read the same rows.
+  gap shows; one whose turn then failed is recorded failed, with the
+  error's kind and meaning, so it never reads as delivered (sunna/wake#3). Both the witness and the resident read the same rows.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -55,6 +56,58 @@ defmodule Oneiroi.Sunna.Wake.Log do
   end
 
   @doc """
+  Records a wake's turn failed (sunna/wake#3): the error's kind and
+  meaning, never what the turn said. Nothing for nil, or for a wake that
+  outlasted the wait (brain#97), which is still her turn running.
+  Answers what it was given, so a caller passes its wake's result through.
+  """
+  def fail(_resident_id, nil, result), do: result
+  def fail(_resident_id, _wake_id, {:error, %{kind: :brain_wake_outlasted}} = result), do: result
+
+  def fail(resident_id, wake_id, {:error, reason} = result) do
+    command = %Commands.FailWake{
+      actor: Actor.platform(),
+      at: Clock.now(),
+      id: resident_id,
+      wake_id: wake_id,
+      kind: failure_kind(reason),
+      reason: failure_reason(reason)
+    }
+
+    _ = dispatch(command)
+    result
+  end
+
+  def fail(_resident_id, _wake_id, result), do: result
+
+  # A turn that crashed or never ran (sunna/wake#3): its own process
+  # stopped, the provider failed it, its session was busy or could not
+  # start, or the port or the log failed under it. Never a decline, a
+  # wait outlasted (still her turn running) or a budget spent.
+  @retried [
+    :brain_turn_crashed,
+    :brain_turn_failed,
+    :brain_session_busy,
+    :brain_session_unavailable,
+    :sunna_wake_failed,
+    :sunna_dispatch_failed
+  ]
+
+  @doc """
+  Whether a wake's failure is one its caller tries again (sunna/wake#3):
+  its turn crashed or never ran, as opposed to a decline, a wait
+  outlasted or a budget spent, which another try would only repeat.
+  """
+  def retry?(%{kind: kind}), do: kind in @retried
+  def retry?(_other), do: false
+
+  defp failure_kind(%{kind: kind}) when is_atom(kind), do: Atom.to_string(kind)
+  defp failure_kind(_other), do: "unknown"
+
+  defp failure_reason(%{meaning: meaning}) when is_binary(meaning), do: meaning
+  defp failure_reason(other), do: inspect(other, limit: 5, printable_limit: 200)
+
+  @doc """
   Whether a wake was marked read (gaia#78): its note went into her turn,
   so delivery was attempted. False for nil and for a wake never read, so
   a turn's stage agrees with this log's read or not read.
@@ -101,7 +154,9 @@ defmodule Oneiroi.Sunna.Wake.Log do
       causes: Map.get(w.causes || %{}, "list", []),
       delivered: w.delivered,
       at: w.manifested_at,
-      read_at: w.read_at
+      read_at: w.read_at,
+      failed_at: w.failed_at,
+      failure: w.failure
     }
 
   defp stringify(%{} = cause), do: Map.new(cause, fn {k, v} -> {to_string(k), v} end)
