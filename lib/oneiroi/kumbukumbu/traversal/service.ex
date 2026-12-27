@@ -662,6 +662,85 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Service do
     end
   end
 
+  @doc """
+  A splat's run cited as a place she looked (seshat/memory_reports#3),
+  resolved under her own read rights and nothing run or recorded: the
+  turn's citation (`<slug>:transcript/<conversation>/<turn>`, or nil for
+  a run made with no turn open), the run's number and the expression it
+  ran. `{:ok, %{turn, number, expression}}` as the run holds them, or
+  the check that fired: `{:args, why}` for a turn that is not one
+  turn's citation; `{:not_hers, turn}` for a turn of another owner;
+  `{:unopened, turn}` for a turn she cannot open; `{:no_run, number}`;
+  `{:not_splat, number}` for a run neither default context's nor the
+  tool's; `{:other_turn, number}` when the run is not on that turn (or
+  was made on one when none is named, or on none when one is); and
+  `{:other_expression, number}` when the expression is not the one it
+  ran.
+  """
+  # A splat's run is default context's or the tool's (kumbukumbu/traversal#6).
+  @splat_origins ~w(default_context tool)
+
+  @spec run_cited(String.t(), String.t() | nil, pos_integer(), String.t()) ::
+          {:ok, %{turn: String.t() | nil, number: pos_integer(), expression: String.t()}}
+          | {:args, String.t()}
+          | {:not_hers, String.t()}
+          | {:unopened, String.t()}
+          | {:no_run, pos_integer()}
+          | {:not_splat, pos_integer()}
+          | {:other_turn, pos_integer()}
+          | {:other_expression, pos_integer()}
+  def run_cited(resident_id, turn, number, expression) do
+    slug = slug(resident_id)
+
+    with {:ok, on} <- cited_turn(resident_id, slug, turn),
+         %TraversalRun{} = row <- get(resident_id, number) || {:no_run, number},
+         true <- row.origin in @splat_origins || {:not_splat, number},
+         true <- on_turn?(row, on) || {:other_turn, number},
+         true <- same_expression?(row.expression, expression) || {:other_expression, number} do
+      {:ok, %{turn: turn && String.trim(turn), number: number, expression: row.expression}}
+    end
+  end
+
+  defp cited_turn(_resident_id, _slug, nil), do: {:ok, nil}
+
+  defp cited_turn(resident_id, slug, turn) do
+    text = String.trim(turn)
+
+    case Expression.elements(text) do
+      [owner, "transcript", key, ref] when owner != slug ->
+        if String.contains?(key <> ref, "*"), do: turn_args(text), else: {:not_hers, text}
+
+      [^slug, "transcript", key, ref] ->
+        cond do
+          String.contains?(key <> ref, "*") -> turn_args(text)
+          Map.has_key?(opened(resident_id, slug, [text]), text) -> {:ok, {key, ref}}
+          true -> {:unopened, text}
+        end
+
+      _other ->
+        turn_args(text)
+    end
+  end
+
+  defp turn_args(text),
+    do:
+      {:args,
+       "a turn is cited as <slug>:transcript/<conversation>/<turn>: #{text} names no single turn"}
+
+  defp on_turn?(row, nil), do: is_nil(row.turn_ref)
+  defp on_turn?(row, {key, ref}), do: row.session_key == key and row.turn_ref == ref
+
+  # The expression as she wrote it, or as the language writes it back.
+  defp same_expression?(ran, cited) do
+    text = String.trim(cited)
+
+    text == ran or
+      case Expression.parse(text) do
+        {:ok, ast} -> ast.text == ran
+        _refused -> false
+      end
+  end
+
   defp atoms(%{kind: :atom} = a), do: [a]
   defp atoms(%{kind: :array, members: ms}), do: Enum.flat_map(ms, &atoms(&1.term))
 
@@ -681,7 +760,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Service do
 
   # ---- a record read back from its row ----
 
-  @keys ~w(expression start start_docs held_start hops revisits reached filtered notices citation kind time term docs items held conns from to type label via score dir member hop source target base continued_hop carry returned rating steps origin then targets run connection block added removed records)
+  @keys ~w(expression start start_docs held_start hops revisits reached filtered notices citation kind time term docs items held conns from to type label via score dir member hop source target base continued_hop carry returned rating steps origin then targets run connection block added removed records ordinal occurrence)
 
   @doc "A record as stored (string keys) read back with the engine's keys."
   @spec load(map() | nil) :: map() | nil

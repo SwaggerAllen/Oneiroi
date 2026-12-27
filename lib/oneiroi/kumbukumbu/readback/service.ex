@@ -219,7 +219,10 @@ defmodule Oneiroi.Kumbukumbu.Readback.Service do
         labels = if pair = turn_labels[c], do: [pair], else: :common_room
         [%{id: c, ref: c, labels: labels}]
 
-      {c, :none} ->
+      # A record of another admitted kind is unclassified here, and so
+      # withheld past the dyad, until its labels are read for this
+      # projection.
+      {c, _none_or_record} ->
         [%{id: c, ref: c, labels: :unclassified}]
     end)
   end
@@ -257,7 +260,7 @@ defmodule Oneiroi.Kumbukumbu.Readback.Service do
     end
   end
 
-  defp read(_resident_id, :none), do: nil
+  defp read(_resident_id, _none_or_record), do: nil
 
   defp said(messages), do: Enum.map(messages, &"#{&1.role}: #{&1.content}")
 end

@@ -64,6 +64,7 @@ defmodule Oneiroi.Seshat.Citations do
   alias Oneiroi.Seshat.Citations.IdentityRebuild
   alias Oneiroi.Seshat.Citations.Lineage
   alias Oneiroi.Seshat.Citations.Lineages
+  alias Oneiroi.Seshat.Citations.Links
   alias Oneiroi.Seshat.Citations.Occurrences
   alias Oneiroi.Seshat.Citations.PathHistory
   alias Oneiroi.Seshat.Citations.Reasons
@@ -150,6 +151,9 @@ defmodule Oneiroi.Seshat.Citations do
   defexport(binding_resident_segments(ctx, lineage, path),
     do: Binding.resident_segments(ctx, lineage, path)
   )
+
+  @doc "Her authored links out of `targets` (`:from`) or into them (`:to`), for a traversal (kumbukumbu/traversal#5; `Links.links/3`)."
+  defexport(links(resident_id, targets, side), do: Links.links(resident_id, targets, side))
 
   @doc "Every appearance of a citation in `text`, ungrouped, each with its byte offset (`Ref.spans/3`)."
   defexport(canonical_spans(text), do: Canonical.spans(text))

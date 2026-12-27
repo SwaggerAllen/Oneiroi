@@ -243,6 +243,22 @@ defmodule Oneiroi.Seshat.Tables do
   @doc "Her records' occurrences whose identity matches (seshat#145, #148), in citing order."
   defexport(record_cited_by_identity(match), do: Service.record_cited_by_identity(match))
 
+  @doc "Delegates to `Tables.Service.record_references_in/2`."
+  defexport(record_references_in(kinds, ids), do: Service.record_references_in(kinds, ids))
+
+  @doc "Delegates to `Tables.Service.record_references_naming/3`."
+  defexport(record_references_naming(slug, kinds, identities),
+    do: Service.record_references_naming(slug, kinds, identities)
+  )
+
+  @doc "Delegates to `Tables.Service.references_in/1`."
+  defexport(references_in(paths), do: Service.references_in(paths))
+
+  @doc "Delegates to `Tables.Service.references_naming/4`."
+  defexport(references_naming(slug, kinds, identities, paths),
+    do: Service.references_naming(slug, kinds, identities, paths)
+  )
+
   @doc "One record's occurrences, its words' first and then each attached, in order."
   defexport(record_references(record_kind, record_id),
     do: Service.record_references(record_kind, record_id)

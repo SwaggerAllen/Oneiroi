@@ -23,6 +23,7 @@ paths:
   - lib/oneiroi/seshat/citations/library_port.ex
   - lib/oneiroi/seshat/citations/lineage.ex
   - lib/oneiroi/seshat/citations/lineages.ex
+  - lib/oneiroi/seshat/citations/links.ex
   - lib/oneiroi/seshat/citations/migration_mark.ex
   - lib/oneiroi/seshat/citations/occurrences.ex
   - lib/oneiroi/seshat/citations/path_history.ex
@@ -64,7 +65,7 @@ Citations both ways: what a citation may name and how each kind of target resolv
 
 ## #1 Owns
 
-The citation edges (`seshat_reference`) and records as citers (`seshat_record_reference`); identity: lineages, her path history and the house's (`seshat_path_history`, `seshat_house_path_history`, `seshat_lineage_copy`), the house's references (`seshat_house_reference`), the identity rebuild and its rewrite maps (`seshat_identity_rebuild`, `seshat_rewrite_map`) and the citation migration (`seshat_citation_migration`). Resolution reads the other systems, and the audits' figures, the brain's code and outside correspondence only through their ports, since those read this system.
+The citation edges (`seshat_reference`) and records as citers (`seshat_record_reference`); identity: lineages, her path history and the house's (`seshat_path_history`, `seshat_house_path_history`, `seshat_lineage_copy`), the house's references (`seshat_house_reference`), the identity rebuild and its rewrite maps (`seshat_identity_rebuild`, `seshat_rewrite_map`) and the citation migration (`seshat_citation_migration`). The authored links a traversal follows (kumbukumbu/traversal#5), answered for memory's records port from those rows and her noun book. Resolution reads the other systems, and the audits' figures, the brain's code and outside correspondence only through their ports, since those read this system.
 
 ## Decisions
 

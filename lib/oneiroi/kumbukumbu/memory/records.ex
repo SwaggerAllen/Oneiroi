@@ -64,6 +64,21 @@ defmodule Oneiroi.Kumbukumbu.Memory.Records do
   @callback check_citations(writer :: term(), fields :: map(), keys :: [term()]) ::
               {:ok, map(), [map()]} | {:error, term()}
 
+  @doc """
+  Her authored citations for a traversal (kumbukumbu/traversal#5): each
+  occurrence in a source's own words naming one of her records, out of
+  `targets` (`:from`) or into them (`:to`), targets written
+  `<kind>/<id>` with no slug. Each link is `%{from, to, ordinal, string,
+  via, record}`: `via` the noun observation that made it, `record` the
+  citing record's `{kind, id}` where a record nobody edits holds it.
+  """
+  @callback citation_links(
+              resident_id :: String.t(),
+              targets :: [String.t()],
+              side :: :from | :to
+            ) ::
+              [map()]
+
   @doc "Authored citation occurrences from the library's canonical grammar, in word order."
   @callback citation_occurrences(String.t()) :: [map()]
 

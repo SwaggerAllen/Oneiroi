@@ -1398,6 +1398,179 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
     end
   end
 
+  describe "a splat run as where she looked (seshat/memory_reports#3)" do
+    setup ctx do
+      slug = Traversal.slug(ctx.id)
+
+      bookmark = fn ref, line ->
+        {:ok, n} =
+          Kumbukumbu.add_bookmark(
+            ctx.id,
+            %{
+              session_key: ctx.key,
+              anchor_ref: ref,
+              line: line,
+              summary: line,
+              turns_back: 1,
+              anchor_at: Clock.now()
+            },
+            ctx.lily
+          )
+
+        n
+      end
+
+      seed = bookmark.("t0", "the tea was Assam")
+      expected = bookmark.("t0", "the cafe by the lake")
+      say(ctx, ctx.key, "s1", "the splat turn's words")
+
+      # Default context's splat on turn s1, written as the splat writes it.
+      run = Traversal.default_context(ctx.id, [seed], [expected])
+      :ok = Traversal.record_default(ctx.id, ctx.key, "s1", run, ctx.lily)
+      [%{number: number, expression: expression}] = Traversal.on_turn(ctx.id, "s1")
+
+      {:ok,
+       slug: slug,
+       turn: "#{slug}:transcript/#{ctx.key}/s1",
+       number: number,
+       expression: expression,
+       expected: expected}
+    end
+
+    defp splat_args(ctx, place),
+      do: %{
+        kind: "not_found",
+        what: "the cafe by the lake, bookmark #{ctx.expected}",
+        looked_run: [place],
+        reason: "never_found",
+        account: "A memory I expected was not in front of me."
+      }
+
+    defp traversal_events(ctx) do
+      case Oneiroi.EventStore.read_stream_forward("traversal-" <> ctx.id) do
+        {:ok, rows} -> length(rows)
+        {:error, :stream_not_found} -> 0
+      end
+    end
+
+    test "example 22: a not-found naming the turn's splat run resolves under her rights, runs nothing, lists with status; he reads the place, never its results",
+         ctx do
+      place = %{turn: ctx.turn, run: ctx.number, expression: ctx.expression}
+      runs_before = traversal_events(ctx)
+      ledger_before = Kumbukumbu.turn_ledger(ctx.id, ctx.key, "tt22")
+      used_before = Kumbukumbu.feedback_used(ctx.id, "tt22")
+
+      assert file(ctx, splat_args(ctx, place), "tt22") =~ "Filed as memory report 1"
+
+      written = "#{ctx.turn}, run #{ctx.number}: #{ctx.expression}"
+      cited = %{"turn" => ctx.turn, "number" => ctx.number, "expression" => ctx.expression}
+
+      assert [f] = Seshat.memory_filings(ctx.id)
+      assert f.looked == [%{"cited" => written, "run" => cited}]
+
+      # Filing runs nothing again and records no run, return, use or weight.
+      assert traversal_events(ctx) == runs_before
+      assert Traversal.get(ctx.id, ctx.number + 1) == nil
+      assert Kumbukumbu.turn_ledger(ctx.id, ctx.key, "tt22") == ledger_before
+      assert Kumbukumbu.feedback_used(ctx.id, "tt22") == used_before
+
+      # The report carries none of the place.
+      assert [r] = reports(ctx)
+      text = Gaia.memory_report_text(r)
+      refute text =~ "transcript"
+      refute text =~ "run #{ctx.number}"
+      refute text =~ "bookmark"
+
+      # report_list shows the filing, and its status.
+      list = run(ctx, "memory_report_list", %{}, "tt23")
+      assert list =~ "#1 not-found (never_found): the cafe by the lake"
+      one = run(ctx, "memory_report_list", %{number: 1}, "tt23")
+      assert one =~ "Its status: "
+
+      # The witness reads the place as she cited it, never the run's results.
+      assert {:ok, his} = Seshat.memory_filing(ctx.id, 1, ctx.witness)
+      assert his.filing.looked == [%{"cited" => written, "run" => cited}]
+      refute inspect(his) =~ "the tea was Assam"
+      refute inspect(his) =~ "the splat turn's words"
+
+      json = OneiroiWeb.MemoryReportJSON.filing(his.filing)
+      assert json.looked == [%{cited: written, named: nil}]
+
+      assert {:ok, %{filing: hers}} = Seshat.memory_filing(ctx.id, 1, ctx.lily)
+      assert hers.looked == his.filing.looked
+    end
+
+    test "a run made with no turn open is named by its number and expression", ctx do
+      {:ok, %{number: n}} =
+        Kumbukumbu.traversal_run(
+          ctx.id,
+          "#{ctx.slug}:bookmark/#{ctx.expected} | #{ctx.slug}:bookmark/*",
+          %{session_key: nil, turn_ref: nil, actor: ctx.lily}
+        )
+
+      %{expression: e} = Traversal.get(ctx.id, n)
+
+      assert file(ctx, splat_args(ctx, %{run: n, expression: e}), "tt24") =~ "Filed"
+
+      written = "run #{n}: #{e}"
+      cited = %{"turn" => nil, "number" => n, "expression" => e}
+
+      assert [%{looked: [%{"cited" => ^written, "run" => ^cited}]}] =
+               Seshat.memory_filings(ctx.id)
+    end
+
+    test "each run that does not resolve, or is not hers, is refused by name, nothing filed",
+         ctx do
+      ok = %{"turn" => ctx.turn, "run" => ctx.number, "expression" => ctx.expression}
+      refused = &run(ctx, "memory_report", splat_args(ctx, &1), "tt25")
+
+      {:ok, %{number: none}} =
+        Kumbukumbu.traversal_run(
+          ctx.id,
+          "#{ctx.slug}:bookmark/#{ctx.expected} | #{ctx.slug}:bookmark/*",
+          %{session_key: nil, turn_ref: nil, actor: ctx.lily}
+        )
+
+      :ok =
+        Traversal.record_citation_arrivals(
+          ctx.id,
+          ctx.key,
+          "s1",
+          %{expression: "arrivals", record: nil},
+          ctx.lily
+        )
+
+      arrivals = Enum.find(Traversal.on_turn(ctx.id, "s1"), &(&1.origin != "default_context"))
+
+      cases = [
+        {"another resident's turn", %{ok | "turn" => "marta:transcript/#{ctx.key}/s1"},
+         "is not a turn of hers"},
+        {"a turn that is no single turn", %{ok | "turn" => "#{ctx.slug}:transcript/#{ctx.key}/*"},
+         "names no single turn"},
+        {"a turn she cannot open", %{ok | "turn" => "#{ctx.slug}:transcript/#{ctx.key}/nope"},
+         "turn #{ctx.slug}:transcript/#{ctx.key}/nope does not resolve"},
+        {"no such number", %{ok | "run" => 9999}, "run of yours has the number 9999"},
+        {"a run that is not a splat's",
+         %{ok | "run" => arrivals.number, "expression" => arrivals.expression},
+         "is not a splat's run"},
+        {"the number's run on another turn", %{ok | "run" => none}, "was not made on that turn"},
+        {"a turnless run named with no turn, but this one ran on a turn", Map.delete(ok, "turn"),
+         "was not made on that turn"},
+        {"an expression that differs", %{ok | "expression" => "#{ctx.slug}:bookmark/1"},
+         "ran another expression"},
+        {"a run that is no number", %{ok | "run" => "one"}, "Not done"}
+      ]
+
+      for {what, place, named} <- cases do
+        out = refused.(place)
+        assert out =~ "Not done", what <> ": " <> out
+        assert out =~ named, what <> ": " <> out
+      end
+
+      nothing_landed(ctx)
+    end
+  end
+
   describe "the privacy rules" do
     test "the boundary check finds a traversal, a citation, a path and the private words" do
       private = [{"the old words", "Lunch with Marta at noon"}, {"a number", "4417"}]
