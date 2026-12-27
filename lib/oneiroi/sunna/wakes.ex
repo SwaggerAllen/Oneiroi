@@ -49,6 +49,12 @@ defmodule Oneiroi.Sunna.Wakes do
        tag: :bound,
        usage:
          "the least time between two wakes of the Oneiroi chat for letters (sunna#73): the first letter after a quiet spell wakes it at once, and letters landing within this of the last wake wait for it to pass and go in one wake (the witness, 2026-11-19)"},
+      {:letter_wake_retries, "SUNNA_LETTER_WAKE_RETRIES",
+       cast: :integer,
+       default: "3",
+       tag: :bound,
+       usage:
+         "how many times a letter whose Oneiroi chat wake crashed or never ran is woken again (sunna/wakes#4), a minute, two and four after each failure, as a question's wake is (sunna/questions#3); one failure more is the last, and the conversation that sent it is then told it never reached her chat"},
       {:work_letter_batch_seconds, "SUNNA_WORK_LETTER_BATCH_SECONDS",
        cast: :integer,
        default: "600",

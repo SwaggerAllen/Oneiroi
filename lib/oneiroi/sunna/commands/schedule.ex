@@ -105,6 +105,13 @@ defmodule Oneiroi.Sunna.Commands.FailWake do
   use Oneiroi.Command, fields: [:id, :wake_id, :kind, :reason]
 end
 
+# A letter wake whose turn crashed or never ran (sunna/wakes#4): the
+# failed wake, the letters it carried, and the wait before each retry,
+# in seconds, one a retry a letter gets.
+defmodule Oneiroi.Sunna.Commands.FailLettersWake do
+  use Oneiroi.Command, fields: [:id, :wake_id, :numbers, :delays]
+end
+
 defmodule Oneiroi.Sunna.Commands.WakeForLetters do
   # `capped` false for a wake that carries no letter from another of her
   # conversations (sunna#72): only those can wake each other in a loop.
