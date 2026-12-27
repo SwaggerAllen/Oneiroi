@@ -673,6 +673,7 @@ export const workRun = (task: number, act: string, extra: Partial<WorkLineRun> =
 
 /** Lily's line holding two runs: task 1's running, task 2's paused long enough to be stale. */
 export const twoRuns: WorkLine = {
+  consent: null,
   activity_runs: [{ act: '1.2', runs: 2 }],
   budget: { cap: 5e9, left: 1e9, period: 'day', spent: 4e9 },
   cut: null,
