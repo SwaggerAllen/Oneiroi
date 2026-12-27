@@ -322,24 +322,55 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
       ),
       spec(
         "queue_triage",
-        "Triage (sunna/queue#6, #12): action list reads the tasks in triage, attached first, and the decided (all: true for every decision, not the last seven days). accept (task, or tasks for several, each checked on its own; batch, a hand batch it joins at the end, or none when its labels match a rule batch; labels, at least one; source_waits true or false to set or clear its source's wait on it, as the source's owner or a witness, clearing needing a note), fold (task: an attached filing back into its source, which you own; owing the earlier work step when the held step is a review with no work throwback; read the source's outcome as you read it), drop (task, note the reason). Decided by a witness, or by you from your main conversation or a delegated session within its scope; never from the conversation that filed it, and not from a work run, a round, free time or a coder's conversation.",
+        "The tasks in triage (sunna/queue#6, #13): attached filings first, each with what it holds, its waits and its three requirements (filled, proposed or missing); then the decided of the last seven days, or every one with all: true.",
+        %{all: %{type: "boolean"}},
+        [],
+        kind: :read,
+        holds: :house,
+        audience: :house
+      ),
+      spec(
+        "queue_triage_accept",
+        "Accept tasks from triage into the backlog (sunna/backlog#3): task, or tasks for several, each checked on its own; batch, a hand batch it joins at the end, or none when its labels match a rule batch; labels, at least one; source_waits true or false to set or clear its source's wait on it, as the source's owner or a witness, a clear needing note. Decided by a witness, or by you from your main conversation or a delegated session within its scope; never from the conversation that filed it, nor from a work run, a round, free time or a coder's conversation.",
         %{
-          action: %{type: "string", enum: ~w(list accept fold drop)},
           task: %{type: "integer"},
           tasks: %{type: "array", items: %{type: "integer"}},
           batch: %{type: "integer"},
           labels: %{type: "array", items: %{type: "string"}},
           source_waits: %{type: "boolean"},
-          owing: %{type: "string"},
-          read: %{type: "string"},
-          note: %{type: "string"},
-          all: %{type: "boolean"}
+          note: %{type: "string"}
         },
-        [:action],
+        [],
         kind: :write,
         holds: :house,
         audience: :house,
+        constraints: [%{exactly_one: ~w(task tasks)}],
         coerce: %{"task" => :hash, "batch" => :hash, "labels" => :wrap}
+      ),
+      spec(
+        "queue_triage_fold",
+        "Fold an attached filing back into its source, which you own (sunna/queue#9): task; owing, the earlier work step its work goes to when the held step is a review with no work throwback; read, the source's outcome as you read it; note. The same deciders as queue_triage_accept.",
+        %{
+          task: %{type: "integer"},
+          owing: %{type: "string"},
+          read: %{type: "string"},
+          note: %{type: "string"}
+        },
+        [:task],
+        kind: :write,
+        holds: :house,
+        audience: :house,
+        coerce: %{"task" => :hash}
+      ),
+      spec(
+        "queue_triage_drop",
+        "Drop a task from triage (sunna/queue#6): task, note the reason, kept word for word. The same deciders as queue_triage_accept.",
+        %{task: %{type: "integer"}, note: %{type: "string"}},
+        [:task, :note],
+        kind: :write,
+        holds: :house,
+        audience: :house,
+        coerce: %{"task" => :hash}
       ),
       spec(
         "queue_task_edit",
@@ -742,11 +773,11 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
     end
   end
 
-  defp run("queue_triage", %{"action" => "list"} = args, h, _actor, _me) do
+  defp run("queue_triage", args, h, _actor, _me) do
     Jason.encode!(Sunna.queue_triage_list(h, all: args["all"] == true))
   end
 
-  defp run("queue_triage", %{"action" => action} = args, h, actor, _me)
+  defp run("queue_triage_" <> action, args, h, actor, _me)
        when action in ~w(accept fold drop) do
     ctx = args[:triage_ctx] || %{}
     attrs = triage_attrs(args)

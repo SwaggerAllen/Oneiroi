@@ -94,7 +94,7 @@ defmodule Oneiroi.Brain.Tools.Runtime do
     revision_decline report_file queue_list queue_task queue_templates queue_template_define
     queue_project_open queue_task_open queue_task_edit queue_move queue_decide queue_fill_slot
     queue_task_document queue_drop queue_archive queue_task_wait queue_question queue_answer
-    queue_question_withdraw queue_task_note
+    queue_question_withdraw queue_task_note queue_triage queue_triage_accept queue_triage_fold queue_triage_drop
     queue_labels queue_label_define queue_label_retire queue_task_labels queue_mark queue_mark_concern queue_mark_answer queue_mark_refer queue_mark_withdraw queue_batch queue_batch_make queue_batch_edit queue_batch_open queue_batch_close queue_batch_delete queue_batch_preview queue_backlog
     succession_status
     succession_propose

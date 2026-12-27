@@ -802,10 +802,39 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
         layers: "filled"
       },
       fold: if(attached, do: "open", else: "not attached to a step"),
+      # Whether each decision is open now and, when not, why (sunna/queue#13).
+      actions: %{
+        accept: if(t.mark, do: "marked questionable: its mark ends first", else: nil),
+        fold: fold_closed(h, attached, t),
+        drop: nil
+      },
       template: t.template,
       mark: t.mark
     }
   end
+
+  defp fold_closed(_h, nil, _t), do: "fold back: not attached to a step"
+
+  defp fold_closed(_h, _attached, %{mark: m}) when is_map(m),
+    do: "marked questionable: its mark ends first"
+
+  defp fold_closed(h, %{"act" => act, "task" => source}, _t) do
+    row = Scope.platform(fn -> Repo.get_by(S.Activity, household_id: h, act_id: act) end)
+    src = Scope.platform(fn -> Repo.get_by(S.Task, household_id: h, number: source) end)
+
+    cond do
+      is_map(src) and is_map(src.mark) ->
+        "its source ##{source} is marked: folding waits for its mark to end"
+
+      is_map(row) and row.type not in Triage.work_types() and row.type != "review" ->
+        "fold back: #{act} takes no work"
+
+      true ->
+        nil
+    end
+  end
+
+  defp fold_closed(_h, _attached, _t), do: nil
 
   defp spun_on?(h, n) do
     Scope.platform(fn ->
