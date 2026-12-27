@@ -1,0 +1,367 @@
+defmodule Oneiroi.Sunna.QueueTriageTest do
+  @moduledoc """
+  Triage on the task's aggregate alone (sunna/queue#5 to #11): the hold a
+  filing in triage puts on its source step, the close it holds, a fold's
+  owed work, and the spin-off wait. Each test names the sunna/queue#15
+  examples it runs, by number.
+  """
+  use ExUnit.Case, async: true
+
+  alias Oneiroi.Actor
+  alias Oneiroi.Sunna.Commands.Queue, as: C
+  alias Oneiroi.Sunna.Events.Queue, as: E
+  alias Oneiroi.Sunna.Queue.Task, as: QueueTask
+  @h "household"
+  @at ~U[2026-12-27 12:00:00.000000Z]
+
+  defp witness, do: Actor.new(:witness, @h)
+
+  defp fold(s \\ %QueueTask{}, events),
+    do: Enum.reduce(List.wrap(events), s, &QueueTask.apply(&2, &1))
+
+  # Task 196: 196.1 a draft, 196.2 its review (throwback 196.1), 196.3 a
+  # second review.
+  defp opened(n, opts \\ []) do
+    layers =
+      opts[:layers] ||
+        [
+          [%{id: "#{n}.1", name: "Draft", type: "implement", assignee: "witness:#{@h}"}],
+          [
+            %{
+              id: "#{n}.2",
+              name: "Review",
+              type: "review",
+              assignee: "witness:#{@h}",
+              throwback: "#{n}.1"
+            }
+          ],
+          [%{id: "#{n}.3", name: "Last review", type: "review", assignee: "witness:#{@h}"}]
+        ]
+
+    %E.TaskOpened{
+      actor: witness(),
+      at: @at,
+      id: @h,
+      number: n,
+      project: "p",
+      slug: "t#{n}",
+      title: "task #{n}",
+      outcome: opts[:outcome] || "the outcome",
+      owner: opts[:owner] || "witness:#{@h}",
+      index: nil,
+      template: nil,
+      layers: layers,
+      start_layer: 0,
+      links: []
+    }
+  end
+
+  defp filed(n, attached),
+    do: %E.TaskFiled{
+      actor: witness(),
+      at: @at,
+      id: @h,
+      task: n,
+      state: "open",
+      filer: "witness:#{@h}",
+      attached: attached,
+      labels: [],
+      source_waits: false
+    }
+
+  defp cmd(mod, attrs), do: struct(mod, Map.merge(%{actor: witness(), at: @at, id: @h}, attrs))
+
+  defp run(s, command) do
+    case QueueTask.execute(s, command) do
+      {:error, _} = error -> {s, error}
+      events -> {fold(s, events), List.wrap(events)}
+    end
+  end
+
+  defp run!(s, command) do
+    {s, events} = run(s, command)
+    if match?({:error, _}, events), do: flunk("refused: #{inspect(events)}")
+    {s, events}
+  end
+
+  # 196 open, 196.1 taken, held by 207 in triage.
+  defp held_source do
+    s = fold([opened(196), opened(207), filed(207, %{task: 196, act: "196.1"})])
+    {s, _} = run!(s, cmd(C.TakeActivity, %{task: 196, act: "196.1"}))
+    {s, _} = run!(s, cmd(C.HoldStep, %{task: 196, act: "196.1", filing: 207}))
+    s
+  end
+
+  defp finish(n, act, note \\ "done"),
+    do: cmd(C.FinishActivity, %{task: n, act: act, note: note, result: "r"})
+
+  defp release(filing, how, act \\ "196.1"),
+    do:
+      cmd(C.ReleaseHold, %{
+        task: 196,
+        act: act,
+        filing: filing,
+        how: how,
+        note: "##{filing} #{how}"
+      })
+
+  defp kinds(events), do: Enum.map(events, & &1.__struct__)
+
+  defp error_named({:error, %{details: %{named: named}}}), do: named
+  defp error_named(other), do: inspect(other)
+
+  test "9: a task in triage is worked by no one" do
+    s = held_source()
+    {_s, result} = run(s, cmd(C.TakeActivity, %{task: 207, act: "207.1"}))
+    assert {:error, %{kind: :sunna_queue_in_triage}} = result
+    assert error_named(result) =~ "task #207 is in triage"
+  end
+
+  test "15, 16: the close waits for triage, and takes effect when the filing is accepted" do
+    s = held_source()
+    {s, events} = run!(s, finish(196, "196.1"))
+    assert [%E.CloseHeld{act: "196.1", why: "triage"}] = events
+    assert s.acts["196.1"].status == "active"
+    assert s.acts["196.2"].status == "pending"
+
+    {s, events} = run!(s, release(207, "accepted"))
+    assert E.StepReleased in kinds(events)
+    assert %E.HeldCloseEnded{how: "took"} = Enum.find(events, &match?(%E.HeldCloseEnded{}, &1))
+    assert E.ActivityDone in kinds(events)
+    assert s.acts["196.1"].status == "done"
+  end
+
+  test "17: accepted before her finish, the finish closes at once" do
+    s = held_source()
+    {s, _} = run!(s, release(207, "accepted"))
+    {s, events} = run!(s, finish(196, "196.1"))
+    assert E.ActivityDone in kinds(events)
+    assert s.acts["196.1"].status == "done"
+  end
+
+  test "18: several filings hold until the last is decided" do
+    s = fold(held_source(), [opened(211), filed(211, %{task: 196, act: "196.1"})])
+    {s, _} = run!(s, cmd(C.HoldStep, %{task: 196, act: "196.1", filing: 211}))
+    {s, [%E.CloseHeld{}]} = run!(s, finish(196, "196.1"))
+    {s, events} = run!(s, release(207, "accepted"))
+    refute E.ActivityDone in kinds(events)
+    {s, events} = run!(s, release(211, "dropped"))
+    assert E.ActivityDone in kinds(events)
+    assert s.acts["196.1"].status == "done"
+  end
+
+  test "22: a held step is neither skipped nor reset under its filing" do
+    s = held_source()
+    {_s, result} = run(s, cmd(C.SkipActivity, %{task: 196, act: "196.1", note: "skip"}))
+    assert {:error, %{kind: :sunna_queue_step_held}} = result
+    assert error_named(result) =~ "196.1 is held by #207"
+
+    {_s, result} =
+      run(s, cmd(C.ResetTask, %{task: 196, kind: "documents", reason: "again", note: "again"}))
+
+    assert {:error, %{kind: :sunna_queue_step_held}} = result
+  end
+
+  test "43: her own drop of her filing is a withdrawal" do
+    s = held_source()
+    {s, events} = run!(s, cmd(C.DropTask, %{task: 207, note: "a duplicate"}))
+    assert %E.TriageDecided{what: "withdrawn", source: 196} = List.last(events)
+    assert s.tasks[207].triage.state == "withdrawn"
+  end
+
+  test "24: a fold returns the held finish and gives the outcome its line" do
+    s = held_source()
+    {s, [%E.CloseHeld{}]} = run!(s, finish(196, "196.1"))
+
+    {s, events} =
+      run!(
+        s,
+        cmd(C.FoldIn, %{
+          task: 196,
+          filing: 207,
+          act: "196.1",
+          line: "Also: the fold's work.",
+          read: "the outcome",
+          note: "fold it"
+        })
+      )
+
+    assert [%E.TaskFolded{owing: "196.1"}] = events
+    assert s.tasks[196].outcome == "the outcome\n\nAlso: the fold's work."
+
+    {s, events} = run!(s, release(207, "folded"))
+
+    assert %E.HeldCloseEnded{how: "returned"} =
+             Enum.find(events, &match?(%E.HeldCloseEnded{}, &1))
+
+    refute E.ActivityDone in kinds(events)
+    assert s.acts["196.1"].status == "active"
+  end
+
+  test "36: a fold on an outcome read before it changed is refused" do
+    s = held_source()
+
+    {_s, result} =
+      run(
+        s,
+        cmd(C.FoldIn, %{task: 196, filing: 207, act: "196.1", line: "x", read: "old", note: "n"})
+      )
+
+    assert {:error, %{kind: :sunna_queue_fold_refused}} = result
+    assert error_named(result) =~ "has changed since it was read"
+  end
+
+  # 196.1 done, 196.2 active, held by 210; 210 folded into it, so 196.1 owes.
+  defp review_folded do
+    s = fold([opened(196), opened(210), filed(210, %{task: 196, act: "196.2"})])
+    {s, _} = run!(s, cmd(C.TakeActivity, %{task: 196, act: "196.1"}))
+    {s, _} = run!(s, finish(196, "196.1"))
+    {s, _} = run!(s, cmd(C.TakeActivity, %{task: 196, act: "196.2"}))
+    {s, _} = run!(s, cmd(C.HoldStep, %{task: 196, act: "196.2", filing: 210}))
+    s
+  end
+
+  defp fold_210(s) do
+    {s, _} =
+      run!(
+        s,
+        cmd(C.FoldIn, %{
+          task: 196,
+          filing: 210,
+          act: "196.2",
+          line: "Also: 210's work.",
+          read: "the outcome",
+          note: "fold"
+        })
+      )
+
+    {s, _} = run!(s, release(210, "folded", "196.2"))
+    s
+  end
+
+  defp review(outcome, attrs \\ %{}),
+    do:
+      cmd(
+        C.DecideReview,
+        Map.merge(%{task: 196, act: "196.2", outcome: outcome, note: "her note"}, attrs)
+      )
+
+  test "28: an approval held over a fold is thrown back as changes" do
+    s = review_folded()
+    {s, [%E.CloseHeld{}]} = run!(s, review("approved", %{pin: "abc1234"}))
+
+    {s, _} =
+      run!(
+        s,
+        cmd(C.FoldIn, %{
+          task: 196,
+          filing: 210,
+          act: "196.2",
+          line: "Also: 210.",
+          read: "the outcome",
+          note: "f"
+        })
+      )
+
+    {s, events} = run!(s, release(210, "folded", "196.2"))
+
+    assert %E.HeldCloseEnded{how: "thrown_back"} =
+             Enum.find(events, &match?(%E.HeldCloseEnded{}, &1))
+
+    assert %E.ReviewDecided{outcome: "changes", note: note} =
+             Enum.find(events, &match?(%E.ReviewDecided{}, &1))
+
+    assert note =~ "approved at abc1234 was submitted"
+    assert s.acts["196.1"].status in ["pending", "active"]
+    refute s.acts["196.2"].status == "done"
+  end
+
+  test "51, 54: owed work refuses an approval, a waiver and a skip of the review after it" do
+    s = fold_210(review_folded())
+    {_s, result} = run(s, review("approved", %{pin: "abc"}))
+    assert {:error, %{kind: :sunna_queue_owed_work}} = result
+    assert error_named(result) =~ "196.1 owes #210"
+    {_s, result} = run(s, cmd(C.SkipActivity, %{task: 196, act: "196.2", note: "skip"}))
+    assert {:error, %{kind: :sunna_queue_owed_work}} = result
+  end
+
+  test "52: the send-back goes to the owing step" do
+    s = fold_210(review_folded())
+    {s, events} = run!(s, review("changes"))
+
+    assert %E.ReviewDecided{outcome: "changes", return_to: "196.1"} =
+             Enum.find(events, &match?(%E.ReviewDecided{}, &1))
+
+    assert s.acts["196.1"].status == "pending"
+  end
+
+  test "53: the owing step's next finish ends what it owes, and the review then approves" do
+    s = fold_210(review_folded())
+    {s, _} = run!(s, review("changes"))
+    {s, _} = run!(s, cmd(C.TakeActivity, %{task: 196, act: "196.1"}))
+    {s, events} = run!(s, finish(196, "196.1", "did 210's work"))
+    assert %E.OwedWorkDone{act: "196.1", filings: [210]} = List.last(events)
+    assert s.tasks[196].owes == %{}
+    {s, _} = run!(s, cmd(C.TakeActivity, %{task: 196, act: "196.2"}))
+    {_s, events} = run!(s, review("approved", %{pin: "def"}))
+    assert E.ReviewDecided in kinds(events)
+  end
+
+  test "63, 70: owed work waiting on a task refuses the owing step's finish until the wait goes" do
+    s = fold([opened(150), opened(196), opened(207), filed(207, %{task: 196, act: "196.1"})])
+    {s, _} = run!(s, cmd(C.TakeActivity, %{task: 196, act: "196.1"}))
+    {s, _} = run!(s, cmd(C.HoldStep, %{task: 196, act: "196.1", filing: 207}))
+
+    {s, events} =
+      run!(
+        s,
+        cmd(C.FoldIn, %{
+          task: 196,
+          filing: 207,
+          act: "196.1",
+          line: "Also: 207.",
+          read: "the outcome",
+          waits: [%{on: 150, reason: "207 needs 150"}],
+          note: "fold"
+        })
+      )
+
+    assert %E.TaskWaitSet{on: 150} = Enum.find(events, &match?(%E.TaskWaitSet{}, &1))
+    {s, _} = run!(s, release(207, "folded"))
+    {_s, result} = run(s, finish(196, "196.1"))
+    assert {:error, %{kind: :sunna_queue_owed_work}} = result
+    assert error_named(result) =~ "waits on task #150"
+
+    {s, events} =
+      run!(s, cmd(C.ClearTaskWait, %{task: 196, on: 150, how: "removed", note: "not needed"}))
+
+    assert %E.TaskWaitCleared{note: note} = hd(events)
+    assert note =~ "Folded work for #207 needed this wait."
+    {_s, events} = run!(s, finish(196, "196.1"))
+    assert E.ActivityDone in kinds(events)
+  end
+
+  test "80: a last close waits on the source's spin-off, and completes when the wait clears" do
+    layers = [[%{id: "196.1", name: "Review", type: "review", assignee: "witness:#{@h}"}]]
+    s = fold([opened(196, layers: layers), opened(207)])
+
+    {s, _} =
+      run!(
+        s,
+        cmd(C.SetTaskWait, %{
+          task: 196,
+          on: 207,
+          reason: "196 needs 207",
+          spin_off: true,
+          waits: %{known: [196, 207], waits: %{}}
+        })
+      )
+
+    {s, _} = run!(s, cmd(C.TakeActivity, %{task: 196, act: "196.1"}))
+    {s, events} = run!(s, review("approved", %{act: "196.1", pin: "p"}))
+    assert [%E.CloseHeld{why: "spin_off"}] = events
+    {s, events} = run!(s, cmd(C.ClearTaskWait, %{task: 196, on: 207, how: "done", note: nil}))
+    assert E.TaskCompleted in kinds(events)
+    assert s.acts["196.1"].status == "done"
+  end
+end

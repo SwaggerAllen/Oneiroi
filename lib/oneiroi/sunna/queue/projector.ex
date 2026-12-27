@@ -703,6 +703,215 @@ defmodule Oneiroi.Sunna.Queue.Projector do
     |> refresh(e.id, e.task, e.at)
   end)
 
+  # ---- triage (sunna/queue#5 to #14) ----
+
+  # A filing's record (sunna/queue#6): in triage, out of the backlog and
+  # every batch until it is accepted, or accepted at filing.
+  fold(%E.TaskFiled{} = e, _metadata, fn multi ->
+    filing = %{
+      "conversation" => e.conversation,
+      "surface" => e.surface,
+      "filer" => e.filer,
+      "attached" => plain_map(e.attached),
+      "named" => e.named,
+      "batch" => e.batch,
+      "labels" => List.wrap(e.labels),
+      "source_waits" => e.source_waits == true
+    }
+
+    set =
+      if e.state == "open",
+        do: [triage: "open", filing: filing, batch: nil, batch_rule: nil, rank: nil, open: false],
+        else: [triage: e.state, filing: filing]
+
+    multi
+    |> Multi.update_all(
+      :triage_filed,
+      # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+      from(t in S.Task, where: t.household_id == ^e.id and t.number == ^e.task),
+      set: set
+    )
+    |> history(e, nil, "filed", e.state, nil, filed_note(e))
+  end)
+
+  fold(%E.StepHeld{} = e, _metadata, fn multi ->
+    multi
+    |> Multi.update_all(
+      {:held, e.act},
+      # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+      from(a in S.Activity,
+        where:
+          a.household_id == ^e.id and a.act_id == ^e.act and
+            not fragment("? = ANY(?)", ^e.filing, a.held_by)
+      ),
+      push: [held_by: e.filing]
+    )
+    |> history(e, e.act, "held", to_string(e.filing), nil, "Held by ##{e.filing} in triage.")
+  end)
+
+  fold(%E.StepReleased{} = e, _metadata, fn multi ->
+    multi
+    |> Multi.update_all(
+      {:released, e.act},
+      # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+      from(a in S.Activity, where: a.household_id == ^e.id and a.act_id == ^e.act),
+      pull: [held_by: e.filing]
+    )
+    |> history(e, e.act, "released", e.how, nil, e.note || "##{e.filing} #{e.how}.")
+  end)
+
+  fold(%E.FilingUnattached{} = e, _metadata, fn multi ->
+    Multi.run(multi, :unattached, fn repo, _ ->
+      # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+      query = from(t in S.Task, where: t.household_id == ^e.id and t.number == ^e.task)
+
+      case repo.one(query) do
+        %{filing: %{} = f} ->
+          filing = Map.merge(f, %{"attached" => nil, "named" => e.note})
+          {:ok, repo.update_all(query, set: [filing: filing])}
+
+        _ ->
+          {:ok, nil}
+      end
+    end)
+    |> history(e, nil, "unattached", nil, nil, e.note)
+  end)
+
+  fold(%E.CloseHeld{} = e, _metadata, fn multi ->
+    held = %{
+      "why" => e.why,
+      "by" => e.by,
+      "at" => DateTime.to_iso8601(e.at),
+      "kind" => (plain_map(e.command) || %{})["type"],
+      "note" => e.note
+    }
+
+    multi
+    |> act(e, held_close: held)
+    |> history(e, e.act, "close held", e.why, nil, e.note)
+  end)
+
+  fold(%E.HeldCloseEnded{} = e, _metadata, fn multi ->
+    multi
+    |> act(e, held_close: nil)
+    |> history(e, e.act, "held close " <> e.how, e.how, nil, e.note)
+    |> refresh(e.id, e.task, e.at)
+  end)
+
+  fold(%E.TriageDecided{} = e, _metadata, fn multi ->
+    decision = %{
+      "what" => e.what,
+      "by" => who(e.actor),
+      "conversation" => e.conversation,
+      "surface" => e.surface,
+      "batch" => e.batch,
+      "labels" => List.wrap(e.labels),
+      "template" => e.template,
+      "source_waits" => e.source_waits,
+      "source" => e.source,
+      "fold" => plain_map(e.fold),
+      "note" => e.note
+    }
+
+    set = [triage: e.what, triage_decision: decision, triage_decided_at: e.at]
+    set = if e.what == "folded", do: set ++ [status: "folded", completed_at: e.at], else: set
+
+    multi
+    |> Multi.update_all(
+      :triage_decided,
+      # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+      from(t in S.Task, where: t.household_id == ^e.id and t.number == ^e.task),
+      set: set
+    )
+    |> then(fn multi ->
+      if e.what == "folded",
+        do:
+          Multi.update_all(
+            multi,
+            :withdrawn_acts,
+            # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+            from(a in S.Activity, where: a.household_id == ^e.id and a.task == ^e.task),
+            set: [status: "withdrawn", view: "withdrawn", updated_at: e.at]
+          ),
+        else: multi
+    end)
+    |> history(e, nil, "triage " <> e.what, e.what, nil, e.note)
+    |> refresh(e.id, e.task, e.at)
+    |> Backlog.board_projection_refresh(e, "accepted from triage")
+  end)
+
+  fold(%E.TaskFolded{} = e, _metadata, fn multi ->
+    multi
+    |> Multi.run(:folded_owes, fn repo, _ ->
+      # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+      query = from(t in S.Task, where: t.household_id == ^e.id and t.number == ^e.task)
+      owes = (repo.one(query) || %{owes: nil}).owes || %{}
+      owes = Map.update(owes, e.owing, [e.filing], &Enum.uniq(&1 ++ [e.filing]))
+      {:ok, repo.update_all(query, set: [outcome: e.outcome, owes: owes])}
+    end)
+    |> Multi.update_all(
+      {:fold_line, e.act},
+      # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+      from(a in S.Activity, where: a.household_id == ^e.id and a.act_id == ^e.act),
+      push: [fold_lines: e.line]
+    )
+    |> history(e, e.act, "folded", to_string(e.filing), nil, e.line)
+    |> history(e, e.owing, "owes", to_string(e.filing), nil, "#{e.owing} owes ##{e.filing}")
+  end)
+
+  fold(%E.OwedWorkDone{} = e, _metadata, fn multi ->
+    multi
+    |> Multi.run(:owed_done, fn repo, _ ->
+      # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+      query = from(t in S.Task, where: t.household_id == ^e.id and t.number == ^e.task)
+      owes = (repo.one(query) || %{owes: nil}).owes || %{}
+      owes = if e.act, do: Map.delete(owes, e.act), else: %{}
+      {:ok, repo.update_all(query, set: [owes: owes])}
+    end)
+    |> history(e, e.act, "owed work done", nil, nil, e.note)
+  end)
+
+  # An accepted task at the end of its hand batch (sunna/backlog#3).
+  fold(%E.TaskPlaced{} = e, _metadata, fn multi ->
+    Multi.run(multi, :placed, fn repo, _ ->
+      last =
+        repo.one(
+          # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+          from(t in S.Task,
+            where:
+              t.household_id == ^e.id and t.batch == ^e.batch and t.status == "open" and
+                is_nil(t.archived_at) and t.number != ^e.task,
+            select: max(t.rank)
+          )
+        )
+
+      {:ok,
+       repo.update_all(
+         # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+         from(t in S.Task, where: t.household_id == ^e.id and t.number == ^e.task),
+         set: [batch: e.batch, batch_rule: nil, rank: (last || -1) + 1, open: false]
+       )}
+    end)
+    |> history(e, nil, "joined batch #{e.batch}", nil, nil, "accepted from triage")
+  end)
+
+  defp plain_map(nil), do: nil
+
+  defp plain_map(%{} = m),
+    do: Map.new(m, fn {k, v} -> {to_string(k), if(is_map(v), do: plain_map(v), else: v)} end)
+
+  defp filed_note(%{state: "accepted"}), do: "Accepted at filing by its witness."
+
+  defp filed_note(e) do
+    held =
+      case e.attached do
+        %{} = a -> "holds #{a[:act] || a["act"]}"
+        _ -> "holds nothing" <> if(e.named, do: " (#{e.named})", else: "")
+      end
+
+    "In triage; #{held}."
+  end
+
   # An old question activity's events (sunna#197): a move on one folds
   # onto its question, never onto an activity row. Only an event from
   # before sunna#197 can name one, since every move naming a question is
@@ -1198,9 +1407,10 @@ defmodule Oneiroi.Sunna.Queue.Projector do
         waits_on: e.on,
         reason: e.reason,
         set_by: who(e.actor),
-        set_at: e.at
+        set_at: e.at,
+        spin_off: e.spin_off == true
       },
-      on_conflict: {:replace, [:reason, :set_by, :set_at]},
+      on_conflict: {:replace, [:reason, :set_by, :set_at, :spin_off]},
       conflict_target: [:household_id, :task, :waits_on]
     )
     |> history(e, nil, "waits on", to_string(e.on), nil, e.reason)

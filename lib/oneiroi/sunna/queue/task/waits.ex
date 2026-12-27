@@ -34,7 +34,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Waits do
 
   def execute(%{} = s, %C.SetTaskWait{} = c) do
     with {:ok, task} <- open_task(s, c.task),
-         :ok <- owner_or_witness(task, c.actor),
+         :ok <- setter(task, c),
          :ok <- reason_ok(c.reason),
          :ok <- verdict(task, c.on, c.waits) do
       if c.on in waits_of(task) do
@@ -49,6 +49,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Waits do
           task: c.task,
           on: c.on,
           reason: reason,
+          spin_off: c.spin_off in [true, "filer"],
           note: reason
         }
       end
@@ -60,7 +61,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Waits do
   # a clearing asked twice, or for a task closed meanwhile, writes
   # nothing rather than failing.
   def execute(%{} = s, %C.ClearTaskWait{how: how} = c)
-      when how in ["done", "dropped", "release"] do
+      when how in ["done", "dropped", "release", "folded"] do
     case s.tasks[c.task] do
       %{} = task ->
         if c.on in waits_of(task),
@@ -76,17 +77,53 @@ defmodule Oneiroi.Sunna.Queue.Task.Waits do
     with {:ok, task} <- open_task(s, c.task),
          :ok <- owner_or_witness(task, c.actor),
          :ok <- waiting_on(task, c.on) do
-      cleared(%{c | how: "removed"}, c.note)
+      cleared(%{c | how: "removed"}, needed_words(task, c.on) <> (c.note || ""))
     end
   end
 
   # ---- apply ----
 
-  def apply(%{} = s, %E.TaskWaitSet{} = e),
-    do: put_waits(s, e.task, &Enum.uniq(&1 ++ [e.on]))
+  def apply(%{} = s, %E.TaskWaitSet{} = e) do
+    s = put_waits(s, e.task, &Enum.uniq(&1 ++ [e.on]))
 
-  def apply(%{} = s, %E.TaskWaitCleared{} = e),
-    do: put_waits(s, e.task, &List.delete(&1, e.on))
+    # A source's wait on its own spin-off (sunna/queue#11).
+    if e.spin_off == true,
+      do:
+        put_task(
+          s,
+          e.task,
+          &Map.put(&1, :spin_waits, Enum.uniq(List.wrap(Map.get(&1, :spin_waits)) ++ [e.on]))
+        ),
+      else: s
+  end
+
+  # One wait, so its removal ends it for the owed work that needed it too
+  # (sunna/queue#10).
+  def apply(%{} = s, %E.TaskWaitCleared{} = e) do
+    s
+    |> put_waits(e.task, &List.delete(&1, e.on))
+    |> put_task(e.task, fn t ->
+      t
+      |> Map.put(:spin_waits, List.delete(List.wrap(Map.get(t, :spin_waits)), e.on))
+      |> Map.put(:needs, Map.delete(Map.get(t, :needs) || %{}, e.on))
+    end)
+  end
+
+  defp put_task(s, n, fun), do: %{s | tasks: Map.update!(s.tasks, n, fun)}
+
+  # A removal first names the owed work that needed the wait (sunna/queue#10).
+  defp needed_words(task, on) do
+    case Map.get(Map.get(task, :needs) || %{}, on, []) do
+      [] -> ""
+      filings -> "Folded work for #{Enum.map_join(filings, ", ", &"##{&1}")} needed this wait. "
+    end
+  end
+
+  # The task's owner or a witness sets a wait; the filer of an attached
+  # filing may set its source waiting on it as she files, whether or not
+  # she owns the source (sunna/queue#11), checked by the caller.
+  defp setter(_task, %{spin_off: "filer"}), do: :ok
+  defp setter(task, c), do: owner_or_witness(task, c.actor)
 
   # ---- the checks ----
 

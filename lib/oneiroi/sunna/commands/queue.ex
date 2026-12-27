@@ -51,7 +51,8 @@ defmodule Oneiroi.Sunna.Commands.Queue do
         :source,
         :template_version,
         :checkin,
-        :session
+        :session,
+        :filing
       ],
       bounds: [slug: 64, title: 200, template: 64]
   end
@@ -211,7 +212,7 @@ defmodule Oneiroi.Sunna.Commands.Queue do
   # witness's, with a reason; `waits` the house's waits as the caller
   # read them, for the cycle check (sunna#127).
   defmodule SetTaskWait do
-    use Oneiroi.Command, fields: [:id, :task, :on, :reason, :waits]
+    use Oneiroi.Command, fields: [:id, :task, :on, :reason, :waits, :spin_off]
   end
 
   # A task's wait cleared: by a person (`how` "removed", with a note), or
@@ -495,5 +496,80 @@ defmodule Oneiroi.Sunna.Commands.Queue do
   # platform's, once.
   defmodule RestreamQueue do
     use Oneiroi.Command, fields: [:id]
+  end
+
+  # ---- triage (sunna/queue#5 to #14) ----
+
+  # A task accepted from triage joins the end of a hand batch
+  # (sunna/backlog#3), on the household's stream.
+  defmodule PlaceTask do
+    use Oneiroi.Command, fields: [:id, :task, :batch, :revision]
+  end
+
+  # A filing's step held (sunna/queue#7): `act` the source step on this
+  # task's stream, `filing` the task filed from it.
+  defmodule HoldStep do
+    use Oneiroi.Command, fields: [:id, :task, :act, :filing]
+  end
+
+  # A filing's hold released (sunna/queue#7): `how` accepted, dropped,
+  # folded, withdrawn or source (the filing's own unattachment); `head`
+  # the held review's artifact head read now, for a held close taking
+  # effect.
+  defmodule ReleaseHold do
+    use Oneiroi.Command, fields: [:id, :task, :act, :filing, :how, :head, :note]
+  end
+
+  # An attached filing whose hold could not land (its step finished
+  # first): it reads unattached from then (sunna/queue#7).
+  defmodule UnattachFiling do
+    use Oneiroi.Command, fields: [:id, :task, :note]
+  end
+
+  # A held close withdrawn by the step's holder (sunna/queue#7).
+  defmodule WithdrawHeldClose do
+    use Oneiroi.Command, fields: [:id, :task, :act], decision: true
+  end
+
+  # A held close taken up again when what held it has gone, the platform's
+  # (sunna/queue#7, #11): `head` the held review's artifact head now.
+  defmodule TakeHeldClose do
+    use Oneiroi.Command, fields: [:id, :task, :act, :head]
+  end
+
+  # A triage decision on a task in triage (sunna/queue#6): `what`
+  # accepted, dropped or folded; `conversation` the deciding
+  # conversation's key and `surface` its kind; `batch`, `labels` and
+  # `template` what an accept landed with; `source_waits` whether its
+  # source waits on it after an accept; `fold` what a fold wrote on its
+  # source.
+  defmodule DecideTriage do
+    use Oneiroi.Command,
+      fields: [
+        :id,
+        :task,
+        :what,
+        :conversation,
+        :surface,
+        :batch,
+        :labels,
+        :template,
+        :source_waits,
+        :fold
+      ],
+      decision: true,
+      bounds: [what: 16]
+  end
+
+  # A fold's write on its source (sunna/queue#9): `filing` the task
+  # folded, `act` the step it held, `owing` the work step that owes it,
+  # `line` the outcome's new line, `read` the outcome as the decider
+  # read it, `waits` the filing's open waits that become the source's
+  # (`[%{on, reason}]`), `waits_in` the house's waits for the loop
+  # check.
+  defmodule FoldIn do
+    use Oneiroi.Command,
+      fields: [:id, :task, :filing, :act, :owing, :line, :read, :waits, :waits_in],
+      decision: true
   end
 end

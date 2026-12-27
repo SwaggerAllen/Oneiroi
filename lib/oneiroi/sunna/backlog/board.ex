@@ -24,7 +24,14 @@ defmodule Oneiroi.Sunna.Backlog.Board do
       repo.one(from(s in S.State, where: s.household_id == ^h, lock: "FOR SHARE")) || %S.State{}
 
     query =
-      from(t in S.Task, where: t.household_id == ^h and is_nil(t.checkin), order_by: t.number)
+      from(t in S.Task,
+        # A task in triage is no part of the backlog until it is accepted
+        # (sunna/queue#6, sunna/backlog#4).
+        where:
+          t.household_id == ^h and is_nil(t.checkin) and
+            (is_nil(t.triage) or t.triage != "open"),
+        order_by: t.number
+      )
 
     tasks =
       repo.all(

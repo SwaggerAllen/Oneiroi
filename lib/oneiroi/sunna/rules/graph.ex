@@ -56,12 +56,15 @@ defmodule Oneiroi.Sunna.Rules.Graph do
 
   @doc "Whether a task is complete: dropped, or every layer done or skipped."
   def complete?(%{status: "dropped"}, _acts), do: true
+  # Folded into its source (sunna/queue#9): closed, its work there now.
+  def complete?(%{status: "folded"}, _acts), do: true
 
   def complete?(%{layers: layers} = task, acts),
     do: Enum.all?(layers, &closed?(&1, task, acts))
 
   @doc "The index of a task's open layer, or nil when it is complete or dropped."
   def open_layer(%{status: "dropped"}, _acts), do: nil
+  def open_layer(%{status: "folded"}, _acts), do: nil
 
   def open_layer(%{layers: layers} = task, acts),
     do: Enum.find_index(layers, &(not closed?(&1, task, acts)))
@@ -157,6 +160,9 @@ defmodule Oneiroi.Sunna.Rules.Graph do
 
   def wait_cleared_words(on, task, "release"),
     do: "Task ##{on} has reached its release, so task ##{task} no longer waits on it."
+
+  def wait_cleared_words(on, task, "folded"),
+    do: "Task ##{on} was folded, so task ##{task} no longer waits on it."
 
   def wait_cleared_words(on, task, _removed),
     do: "Task ##{task} no longer waits on task ##{on}."
