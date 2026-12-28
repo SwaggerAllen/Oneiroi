@@ -75,6 +75,10 @@ defmodule Oneiroi.Seshat.Household.Promotions do
     do: {:error, Error.new(:seshat_household_invalid, :seshat_household_promote_witness)}
 
   @doc false
+  def reach(_resident_id, paths) when is_list(paths),
+    do: {:ok, Enum.map(paths, &%{path: &1, commit: nil, reach: "held"})}
+
+  @doc false
   # A record of hers promoted into a succession's workspace as her act
   # (janus#103, seshat#117): the file at `path` in her repository as its
   # head stands, copied whole to `shared/<her slug>/<path>` with its

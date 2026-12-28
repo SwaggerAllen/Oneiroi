@@ -340,6 +340,10 @@ defmodule Oneiroi.Seshat do
       )
   )
 
+  @doc "Whether her documents could reach her house (seshat/household#8): for up to 50 of her paths, each one's current committed version and its reach, `open`, `promotable` or `held`, by her promotion's own checks; nothing is written, and `held` never says why."
+  @spec household_reach(String.t(), term()) :: {:ok, [map()]} | {:error, term()}
+  defexport(household_reach(resident_id, paths), do: Household.reach(resident_id, paths))
+
   @doc "A resident promotes a file of hers to the house (seshat#99): published at a commit, mirrored read-only at shared/<slug>/<path>, with its audience and terms."
   @spec household_promote(Oneiroi.Actor.t(), String.t(), map(), keyword()) ::
           {:ok, map()} | {:error, term()}

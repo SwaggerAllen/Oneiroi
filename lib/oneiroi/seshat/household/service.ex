@@ -307,6 +307,9 @@ defmodule Oneiroi.Seshat.Household.Service do
   @doc "A resident unpromotes a copy (seshat#99): no longer current, never refreshed until promoted again; its words and provenance stay."
   defdelegate unpromote(actor, name), to: Promotions
 
+  @doc false
+  defdelegate reach(resident_id, paths), to: Promotions
+
   @doc "A record of hers promoted into a succession's workspace for C0 (seshat#117): `{:ok, %{path, source, meta, citation}}`, the citation pinned."
   defdelegate promote_record(actor, space, path, words \\ nil), to: Promotions
 

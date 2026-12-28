@@ -288,6 +288,9 @@ defmodule Oneiroi.Seshat.Household do
   @doc "A resident promotes a file of hers to the house (seshat#99): published at a commit (`commit`, else her latest draft) and mirrored read-only at `shared/<her slug>/<her path>`, with its source, the audience resolved (the household) and `terms` (`workspace_only`, the default, or `may_reshare`); the first promotion opens its document post, a later one refreshes the copy and says so there."
   defexport(promote(actor, from, attrs, opts), do: Service.promote(actor, from, attrs, opts))
 
+  @doc "Whether her documents could reach her house (seshat/household#8): each path's current committed version and its reach (`open`, `promotable` or `held`), by her promotion's own checks; nothing is written."
+  defexport(reach(resident_id, paths), do: Service.reach(resident_id, paths))
+
   @doc "A record of hers promoted into a succession's workspace for C0 (seshat#117): `{:ok, %{path, source, meta, citation}}`, the citation pinned."
   defexport(promote_record(actor, space, path), do: Service.promote_record(actor, space, path))
 
