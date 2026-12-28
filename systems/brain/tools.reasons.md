@@ -181,6 +181,8 @@ An address with one reading never opens something nearly right: commissioning a 
 
 The count rose from about 60 tools to 92 because each action whose required fields differ got its own tool; both residents chose 92 honest small tools over fewer unions that make required fields optional, and the number is reported (#13), never a reason to hide rules again. If it proves too many names, the first merges would be the four listing tools into `list`, then the habit and kind definitions; nothing carrying authority or consent would be merged. The succession process's 22 actions stay one tool because they run the process that replaces the model a resident runs on, they have been rehearsed as they are, and changing both at once would risk the succession for the sake of the test. It is the one noun family left, and the resident reviewer made it conditional on the witness's explicit approval; the witness's final behaviour review of T266 (step 266.4) accepted the proposal with its open leans assumed, which is that approval. `feedback` has one required field because a choice between two optional fields is the shape the swap is meant to remove: every call that sends only `no_memory: true` keeps a form, `["not needed"]`, and the only call lost, `used` with `no_memory`, contradicts itself. The resident reviewer, who had asked for the at-least-one rule, withdrew it once the sentinel was shown to express every call she makes; the witness chose this shape over the one at the approved pin in his answer to T266's question 266.5/q1.
 
+Text until PR #476.
+
 ## #6
 
 A respelling that quietly drops or adds a requirement changes what a resident can do while claiming to change nothing; naming every difference in one list makes any other difference a defect by definition. The four unsettled combinations are not guessed: what they do today is recorded first, since a useful one dropped silently is a lost ability.
@@ -220,3 +222,6 @@ The witness ruled that the test is whether the resident whose research calls fai
 ## #15
 
 brain#197's gate was written for the noun families' cutover and asks for a paid suite of trials per model. For the verb grammar the witness ruled that the five-question test (#14) is the gate for this release: it asks the question that matters, whether the research call can be made, at a fraction of the cost. Whether a later model needs a verb version of the gate is left to be decided when that model comes, as the witness agreed in his answer to T266's question 266.5/q2, written down so that it is not dropped quietly, and no noun-family result stands in for it meanwhile.
+
+## #16
+Sharing a work session opened before her yes gives her witness her own words, so it is consent and stands alone, as `set_co_use` and `renew_contract` do; `publish` would read as sending it to the house, which it never does. Her yes itself answers a standing offer, so it is `accept` on its own address, as the contract's agreement is. The rest stands for brain/tools#5's reasons.

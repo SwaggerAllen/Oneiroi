@@ -2500,6 +2500,46 @@ export interface TagDefinition {
   tag_id: string;
 }
 
+/** One round running in a task's thread (seshat/turns#2): `thread` the thread's path, `pass` its pass, `current` the resident whose turn is out now (null between turns), `by` who started it. */
+export interface TaskRound {
+  by: string | null;
+  current: string | null;
+  pass: number;
+  round_id: string;
+  started_at: string;
+  thread: string;
+}
+
+/** The rounds running in a task's threads (seshat/turns#2), the oldest first; none when nothing runs. */
+export interface TaskRounds {
+  rounds: TaskRound[];
+}
+
+/** One resident's task session (sunna/work#3, sunna/work#5), decided on the server: `readable` when its words are the caller's to read, `writable` when readable, the task open and she his own resident (with no session yet: when her yes would open hers to him); `locked_reason` the check that says no, null when none does. */
+export interface TaskSessionEntry {
+  locked_reason: 'not_agreed' | 'opened_before_consent' | 'other_witness' | '' | null;
+  name: string | null;
+  readable: boolean;
+  resident_id: string;
+  session_key: string | null;
+  state: 'open' | 'none' | 'closed';
+  writable: boolean;
+}
+
+/** A task's sessions as the caller sees them on Work's Chat (client#43): an entry for each resident on the task, then the task's worker, or null. */
+export interface TaskSessions {
+  residents: TaskSessionEntry[];
+  worker: TaskWorkerEntry | null;
+}
+
+/** The task's worker (sunna/coder#3): whose coder, its state and since when. No words and no message box; it is reached by a mention in the thread. */
+export interface TaskWorkerEntry {
+  name: string;
+  resident_id: string;
+  started_at: string | null;
+  state: 'working' | 'released' | 'lost';
+}
+
 /** One entry of a workspace thread (janus#54, #129): `seq` its place in the thread as read; a `turn` a message sent to one resident (`to`), or one given before (an old private one only says who gave whom a turn). */
 export interface ThreadEntry {
   at: string;
@@ -2803,6 +2843,8 @@ export interface WorkQueue {
   /** The work purpose's budget, in nanos, when it has a cap. */
   budget: { cap: number; left: number; period: string; spent: number; } | null;
   caps: ClaudeCodeCaps;
+  /** Her yes to her witness reading her work sessions (sunna/work#3): when, where she gave it and by whose hand, hers or the platform's record of a yes she gave; null until she gives it. Only the sessions opened at or after it are his to read. */
+  consent: { by: 'resident' | 'platform'; citation: string | null; given_at: string; } | null;
   /** The last run the platform ended rather than she (sunna#100). */
   cut: { act: string; at: string | null; key: string | null; since: string | null; } | null;
   /** While a step of a live run is held (sunna#175): every hold that applies, named as a rest names them. */
