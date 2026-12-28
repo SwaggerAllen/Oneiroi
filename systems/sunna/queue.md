@@ -28,6 +28,8 @@ paths:
   - test/oneiroi/sunna/resident_triage_succession_test.exs
   - test/oneiroi/sunna/resident_triage_test.exs
   - test/oneiroi/sunna/resident_triage_join_test.exs
+  - test/oneiroi/sunna/resident_triage_bulk_test.exs
+  - test/oneiroi/sunna/resident_triage_scheduling_test.exs
   - test/oneiroi/sunna/reopened_review_test.exs
   - test/oneiroi/sunna/surface_additions_test.exs
   - test/oneiroi/sunna/task_moves_test.exs
