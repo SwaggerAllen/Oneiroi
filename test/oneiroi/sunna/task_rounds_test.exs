@@ -16,12 +16,17 @@ defmodule Oneiroi.Sunna.TaskRoundsTest do
   use Oneiroi.DataCase, async: true
   use Oban.Testing, repo: Oneiroi.Repo
 
+  import Ecto.Query, only: [from: 2]
+
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Scope
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Queue.Reads
+  alias Oneiroi.Sunna.Store.Queue.TaskRound
   alias Oneiroi.Sunna.Wakes.TaskPostWorker
   alias Oneiroi.Sunna.Wakes.TaskRounds
   alias Oneiroi.Sunna.Wakes.TaskWakes
@@ -67,7 +72,7 @@ defmodule Oneiroi.Sunna.TaskRoundsTest do
         ]
 
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "p",
@@ -479,6 +484,113 @@ defmodule Oneiroi.Sunna.TaskRoundsTest do
       assert %{pass: 2} = round(ctx, n)
     end
   end
+
+  # ---- a restart's stranded turn (seshat/turns#2: a restart loses none) ----
+
+  describe "a turn a restart stranded is found and the round moves on (seshat/turns#2)" do
+    test "the turn's job discarded by Lifeline, failed/1 never run: the sweep moves the round on, once",
+         ctx do
+      n = task(ctx)
+      his(ctx, n, 1, "Go.")
+      job = turn_job(ctx.lily)
+      # Left executing by a stopped node, then discarded at its one attempt.
+      set_job(job, state: "discarded", attempted_at: ago(10))
+      age_round(ctx, n, 5)
+
+      assert TaskRounds.recover() == 1
+      assert %{current: wren, pass: 1} = round(ctx, n)
+      assert wren == ctx.wren.id
+      assert [_] = turns_for(ctx.wren, "round")
+
+      # Told twice, or swept again, it moves once.
+      assert TaskRounds.recover() == 0
+      assert [_] = turns_for(ctx.wren, "round")
+    end
+
+    test "the node stopped between take and the job's insert: no job, the sweep moves the round on",
+         ctx do
+      n = task(ctx)
+      his(ctx, n, 1, "Go.")
+      delete_job(turn_job(ctx.lily))
+
+      # Inside the grace a missing job may still be on its way: left alone.
+      age_round(ctx, n, 1)
+      assert TaskRounds.recover() == 0
+      assert %{current: lily} = round(ctx, n)
+      assert lily == ctx.lily.id
+
+      age_round(ctx, n, 5)
+      assert TaskRounds.recover() == 1
+      assert %{current: wren} = round(ctx, n)
+      assert wren == ctx.wren.id
+      assert [_] = turns_for(ctx.wren, "round")
+    end
+
+    test "a held turn snoozing is live: never skipped", ctx do
+      n = task(ctx)
+      his(ctx, n, 1, "Go.")
+      job = turn_job(ctx.lily)
+      # Held by her quiet hours: snoozed, the same job scheduled for later.
+      set_job(job, state: "scheduled", scheduled_at: ahead(30), attempted_at: ago(10))
+      age_round(ctx, n, 60)
+
+      assert TaskRounds.recover() == 0
+      assert %{current: lily} = round(ctx, n)
+      assert lily == ctx.lily.id
+      assert turns_for(ctx.wren, "round") == []
+    end
+
+    test "a job left executing by a stopped node: live while it may still wake her, then moved on",
+         ctx do
+      n = task(ctx)
+      his(ctx, n, 1, "Go.")
+      job = turn_job(ctx.lily)
+      age_round(ctx, n, 60)
+
+      set_job(job, state: "executing", attempted_at: ago(2))
+      assert TaskRounds.recover() == 0
+      assert %{current: lily} = round(ctx, n)
+      assert lily == ctx.lily.id
+
+      # Past any wake's wait, with no turn in her session: its node is gone.
+      set_job(job, state: "executing", attempted_at: ago(30))
+      assert TaskRounds.recover() == 1
+      assert %{current: wren} = round(ctx, n)
+      assert wren == ctx.wren.id
+    end
+  end
+
+  defp turn_job(who) do
+    [job] =
+      for j <- all_enqueued(worker: TaskTurnWorker),
+          j.args["kind"] == "round" and j.args["resident_id"] == who.id,
+          do: j
+
+    job
+  end
+
+  defp set_job(job, fields),
+    do:
+      Scope.platform(fn ->
+        Repo.update_all(from(j in Oban.Job, where: j.id == ^job.id), set: fields)
+      end)
+
+  defp delete_job(job),
+    do: Scope.platform(fn -> Repo.delete_all(from(j in Oban.Job, where: j.id == ^job.id)) end)
+
+  defp age_round(ctx, n, minutes) do
+    t = thread(n)
+
+    Scope.platform(fn ->
+      Repo.update_all(
+        from(r in TaskRound, where: r.household_id == ^ctx.h and r.thread == ^t),
+        set: [updated_at: ago(minutes)]
+      )
+    end)
+  end
+
+  defp ago(minutes), do: DateTime.add(Clock.now(), -minutes * 60, :second)
+  defp ahead(minutes), do: DateTime.add(Clock.now(), minutes * 60, :second)
 
   # ---- the worker ----
 

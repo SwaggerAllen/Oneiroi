@@ -22,6 +22,7 @@ defmodule Oneiroi.Sunna.TaskSessionTurnsTest do
   alias Oneiroi.Scope
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Store
+  alias Oneiroi.Sunna.Wakes.TaskRounds
   alias Oneiroi.Sunna.Work.Brief
   alias Oneiroi.Sunna.Work.Loop
   alias Oneiroi.Sunna.Work.SessionTurns
@@ -50,6 +51,24 @@ defmodule Oneiroi.Sunna.TaskSessionTurnsTest do
 
     def task_posted_since?(household_id, thread, member, _since),
       do: :persistent_term.get({__MODULE__, household_id, thread, member}, false)
+  end
+
+  defmodule Outlasted do
+    @moduledoc false
+    # A wake that outlasts the wait (brain#97): her turn runs on in the
+    # session, its answer handed to `late` when it ends (brain#166).
+    alias Oneiroi.Brain.Error
+
+    def wake(resident_id, key, note, purpose), do: wake_for(resident_id, key, note, purpose, [])
+
+    def wake_for(_resident_id, _key, _note, _purpose, opts) do
+      send(self(), {:late, opts[:late]})
+      {:error, Error.new(:brain_wake_outlasted, :brain_session_wake_outlasted)}
+    end
+
+    defdelegate task_artifact_head(household_id, citation), to: Port
+    defdelegate task_posts_since(household_id, task, since), to: Port
+    defdelegate task_posted_since?(household_id, thread, member, since), to: Port
   end
 
   setup do
@@ -93,7 +112,7 @@ defmodule Oneiroi.Sunna.TaskSessionTurnsTest do
 
   defp open(ctx, layers, extra \\ %{}) do
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         Map.merge(
           %{
@@ -569,5 +588,66 @@ defmodule Oneiroi.Sunna.TaskSessionTurnsTest do
       assert a.status == "blocked"
       assert a.reason == reason
     end
+  end
+
+  # ---- a round's turn that outlasts the wake's wait (seshat/turns#2) ----
+
+  describe "a round's turn and its round (seshat/turns#2, brain#97)" do
+    test "a turn that outlasts the wait is still hers: the round waits for her answer, then counts her post",
+         ctx do
+      n = open(ctx, [[step(ctx.her)], [step(ctx.wren_m, "review")]])
+      thread = "threads/work-task-#{n}"
+      {:started, id} = start_round(ctx, n)
+      assert %{current: lily} = round(ctx, n)
+      assert lily == ctx.id
+
+      configure(%{{:sunna, :wake} => Outlasted})
+      assert :ok = TaskTurns.run(turn(ctx, ctx.id, n, "round", %{"round_id" => "#{id}/1"}))
+
+      # Still her turn: the round neither moved on nor ended quiet.
+      assert %{current: ^lily, pass: 1} = round(ctx, n)
+      assert_received {:late, late} when is_function(late, 1)
+
+      # Her answer lands in the thread, and her turn ends with it.
+      :persistent_term.put({Port, ctx.h, thread, ctx.her}, true)
+      late.({:ok, %{}})
+      assert %{current: wren, pass: 1} = round(ctx, n)
+      assert wren == ctx.wren
+
+      # Her post counted: a quiet turn from the reviewer gives another pass.
+      :ok = TaskRounds.turn_ended(ctx.h, "#{id}/1", ctx.wren, false)
+      assert %{pass: 2} = round(ctx, n)
+    end
+
+    test "a round's turn whose round has moved on wakes nobody: a stale job never runs a turn twice",
+         ctx do
+      n = open(ctx, [[step(ctx.her)], [step(ctx.wren_m, "review")]])
+      {:started, id} = start_round(ctx, n)
+      # Moved on without it (the sweep, or the witness's stop).
+      :ok = TaskRounds.turn_ended(ctx.h, "#{id}/1", ctx.id, false)
+
+      assert :ok = TaskTurns.run(turn(ctx, ctx.id, n, "round", %{"round_id" => "#{id}/1"}))
+      refute_received {:woke, _, _, _, _}
+    end
+  end
+
+  # The round's rows keep microseconds: the fake clock is given them.
+  defp start_round(ctx, n) do
+    Clock.Fake.put(~U[2026-10-26 10:00:00.000000Z])
+
+    TaskRounds.person_post(ctx.h, %{
+      task: n,
+      thread: "threads/work-task-#{n}",
+      reply: 1,
+      by: ctx.his,
+      starter: nil,
+      named: [],
+      worker: false
+    })
+  end
+
+  defp round(ctx, n) do
+    t = "threads/work-task-#{n}"
+    Enum.find(Sunna.task_rounds(ctx.h, n), &(&1.thread == t))
   end
 end

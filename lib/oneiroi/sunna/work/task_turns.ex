@@ -120,7 +120,8 @@ defmodule Oneiroi.Sunna.Work.TaskTurns do
   """
   @spec run(map()) :: :ok | {:snooze, pos_integer()}
   def run(%{"household_id" => h, "task" => task, "resident_id" => id} = a) do
-    with {:ok, page} <- open_task(h, task),
+    with true <- out_now?(a) || :moved_on,
+         {:ok, page} <- open_task(h, task),
          true <- on_task?(page, id) || :not_on_task,
          nil <- Loop.conversation_hold(id),
          {:ok, key} <- open_for(h, task, id),
@@ -146,24 +147,37 @@ defmodule Oneiroi.Sunna.Work.TaskTurns do
 
     note = note(a, page, brief)
 
+    # A wake that outlasts the wait is still her turn, running on in her
+    # session (brain#97): its end is told when its answer comes (brain#166),
+    # never now, so the round does not move on or end quiet under her.
+    late = fn _answer -> ended(a, posted?(a, id, started)) end
+
     result =
       Wake.wake(id, key, note, :work,
         surface_kind: :work_run,
         wake_refs: %{task: a["task"], space: a["household_id"], kind: a["kind"]},
-        recall: recall(a, page)
+        recall: recall(a, page),
+        late: late
       )
 
     case result do
       {:ok, _} ->
+        ended(a, posted?(a, id, started))
+
+      {:error, %{kind: :brain_wake_outlasted}} ->
+        Logger.info(
+          "task ##{a["task"]}'s #{a["kind"]} turn for #{id} outlasted the wait: it runs on, and ends when it answers"
+        )
+
         :ok
 
       failed ->
         Logger.warning(
           "task ##{a["task"]}'s #{a["kind"]} turn for #{id} failed: #{inspect(failed)}"
         )
-    end
 
-    ended(a, posted?(a, id, started))
+        ended(a, posted?(a, id, started))
+    end
   end
 
   @doc "The note a conversation turn opens with: the brief, the assignment, the authority rule."
@@ -245,6 +259,84 @@ defmodule Oneiroi.Sunna.Work.TaskTurns do
 
   @doc "A turn that raised: its round told it ended, unposted."
   def failed(a), do: ended(a, false)
+
+  # A round's turn runs only while it is the turn out now in its thread's
+  # round: a job the round moved past (recovered after a restart,
+  # stopped, ended, or a new round there) wakes nobody, so no turn runs
+  # twice. A mention's turn, or a thread with no round row, always runs.
+  defp out_now?(%{"kind" => "round", "round_id" => round} = a) when is_binary(round) do
+    rounds = rounds()
+
+    if Code.ensure_loaded?(rounds) and function_exported?(rounds, :turn_out_now?, 4),
+      do:
+        Function.capture(rounds, :turn_out_now?, 4).(
+          a["household_id"],
+          a["thread"],
+          round,
+          a["resident_id"]
+        ),
+      else: true
+  end
+
+  defp out_now?(_a), do: true
+
+  @doc """
+  Whether a round's turn (`round`, `<id>/<pass>`) for her is still live
+  (seshat/turns#2: a restart loses none): `:live` while its job waits,
+  snoozes or runs, or a turn runs or waits in her task session (one
+  that outlasted the wake's wait, brain#97); else `{:gone, since}`, with
+  when its job last started (nil when there is no job at all): discarded
+  by Lifeline, its node stopped mid-run, or never inserted. A job still
+  marked executing past `@executing_for` with nothing running in her
+  session is gone: its node stopped under it.
+  """
+  @spec round_turn_state(String.t(), pos_integer(), String.t(), String.t()) ::
+          :live | {:gone, DateTime.t() | nil}
+  def round_turn_state(household_id, task, resident_id, round) do
+    jobs =
+      Scope.platform(fn ->
+        Jobs.attempts(worker(), %{
+          "household_id" => household_id,
+          "task" => task,
+          "resident_id" => resident_id,
+          "kind" => "round",
+          "round_id" => round
+        })
+      end)
+
+    cond do
+      Enum.any?(jobs, &live_job?/1) -> :live
+      session_working?(household_id, task, resident_id) -> :live
+      true -> {:gone, jobs |> Enum.map(&elem(&1, 1)) |> Enum.reject(&is_nil/1) |> Enum.at(0)}
+    end
+  end
+
+  # A job's node can stop with it executing, which Lifeline only rescues
+  # after `APSU_LIFELINE_RESCUE_AFTER_MINUTES` (hours). A turn's job runs
+  # its wake, and the wake leaves after the brain's turn wait (five
+  # minutes) at most; past three times that, with nothing in her session,
+  # nothing is running it.
+  @executing_for 15 * 60
+
+  defp live_job?({state, _at}) when state in ["available", "scheduled", "retryable"], do: true
+  defp live_job?({"executing", nil}), do: true
+
+  defp live_job?({"executing", %DateTime{} = at}),
+    do: DateTime.diff(Clock.now(), at) < @executing_for
+
+  defp live_job?(_finished), do: false
+
+  defp session_working?(household_id, task, resident_id) do
+    case Loop.open_session(resident_id, household_id, task) do
+      %{session_key: key} -> Loop.session_busy(resident_id, key) != nil
+      nil -> false
+    end
+  end
+
+  @doc "Whether she posted in `thread` since `since`, as the wake port reads the house; false when it cannot."
+  @spec posted_since?(String.t(), String.t(), String.t(), DateTime.t()) :: boolean()
+  def posted_since?(household_id, thread, resident_id, since),
+    do: posted?(%{"thread" => thread, "household_id" => household_id}, resident_id, since)
 
   defp ended(%{"kind" => "round", "round_id" => round} = a, posted?) when is_binary(round) do
     rounds = rounds()

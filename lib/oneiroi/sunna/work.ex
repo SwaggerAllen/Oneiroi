@@ -286,6 +286,16 @@ defmodule Oneiroi.Sunna.Work do
   @doc "See `TaskTurns.enqueue/1`."
   defexport(task_turn(attrs), do: TaskTurns.enqueue(attrs))
 
+  @doc "See `TaskTurns.round_turn_state/4`."
+  defexport(task_round_turn_state(household_id, task, resident_id, round),
+    do: TaskTurns.round_turn_state(household_id, task, resident_id, round)
+  )
+
+  @doc "See `TaskTurns.posted_since?/4`."
+  defexport(task_posted_since?(household_id, thread, resident_id, since),
+    do: TaskTurns.posted_since?(household_id, thread, resident_id, since)
+  )
+
   @doc "See `TaskTurns.open_for/3`."
   defexport(open_task_session_for(household_id, task, resident_id),
     do: TaskTurns.open_for(household_id, task, resident_id)
