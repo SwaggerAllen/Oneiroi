@@ -878,6 +878,23 @@ defmodule Oneiroi.Sunna.PluginsCheckinsTest do
   end
 
   # Her review's run as her line starts it: its run and its first note.
+  test "150.8/q2: a review added to house-checkin runs in her task session for the evening's task",
+       c do
+    b = house(c, :agreed)
+    add_review(c, b)
+    t = evening(c, b)
+    review = page(c, t.number).layers |> List.last() |> hd()
+    r = StepRuns.latest(b, c.h, review.act_id)
+    assert r, "her review's run was not claimed"
+
+    if r.state == "claimed",
+      do: :ok = StepRuns.perform(%{"step_run" => b, "run_id" => r.run_id, "turn" => 1})
+
+    session = Loop.open_session(b, c.h, t.number)
+    assert session, "no task session was opened for her review"
+    assert StepRuns.latest(b, c.h, review.act_id).session_key == session.session_key
+  end
+
   defp review_note(c, b, n, review) do
     r = StepRuns.latest(b, c.h, review.act_id)
     assert r, "her review's run was not claimed"

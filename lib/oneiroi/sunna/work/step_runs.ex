@@ -496,6 +496,7 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
 
     with {:ok, r} <- setup(r, m, resident),
          {:ok, r} <- opening(r, page, a, m, resident),
+         {:ok, r} <- task_session(r, page, a, m),
          {:ok, note, recall} <- note(r, page, a, m, resident) do
       deliver(r, page, a, m, 1, note, recall)
     else
@@ -638,6 +639,36 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
 
   defp turns_to(%Manifest{run: run}), do: Map.get(run, :turns_to, :line)
   defp turns_to(_builtin), do: :line
+
+  # A resident's step runs in her work session for its task (sunna/work#3),
+  # whoever started it, a schedule outside her line among them
+  # (sunna/work#9): opened at her first step on the task, recorded on the
+  # run before its first note so the note leads with the task's brief.
+  # A step whose turns go to her main chat, or the platform's, has none.
+  defp task_session(%{session_key: key} = r, _page, _a, _m) when is_binary(key), do: {:ok, r}
+
+  defp task_session(r, page, a, m) do
+    with :line <- turns_to(m),
+         {:resident, id} <- holder(page.task.household_id, a, m) do
+      card = %{
+        household: page.task.household_id,
+        task: page.task.number,
+        act: a.act_id,
+        task_title: page.task.title,
+        name: a.name || a.type,
+        type: a.type
+      }
+
+      with {:ok, row} <- Wake.wake_resident(id),
+           {:ok, key} <- Loop.task_session(id, row, card) do
+        record(r, "session", %{}, session_key: key)
+      else
+        failed -> {:cut, "her task session could not be opened: #{words(failed)}"}
+      end
+    else
+      _none -> {:ok, r}
+    end
+  end
 
   # The run's own conversation, opened at turn 1 and recorded on it, so
   # its later turns continue there.

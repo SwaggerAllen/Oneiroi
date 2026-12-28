@@ -532,6 +532,13 @@ defmodule Oneiroi.Sunna.StepRunsTest do
     assert_received {:prompt, request}
     words = inspect(request, limit: :infinity, printable_limit: :infinity)
     assert words =~ "writing/x.md"
+    # It runs in her task session for the task, as a step her line starts
+    # does (sunna/work#3, 150.8/q2): opened at this step, its first note
+    # leading with the task's brief.
+    session = Loop.open_session(c.id, c.h, n)
+    assert session, "no task session was opened for her step"
+    assert run(c, n).session_key == session.session_key
+    assert words =~ "Talk decides nothing"
     # Her decision ends the step, not the turn's end.
     :ok = after_job(c, run(c, n))
     assert run(c, n).state == "completed"
