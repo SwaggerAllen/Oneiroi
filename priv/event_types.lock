@@ -528,6 +528,7 @@ Elixir.Oneiroi.Sunna.Events.Queue.ArtifactRepointed Oneiroi.Sunna.Events.Queue.A
 Elixir.Oneiroi.Sunna.Events.Queue.ArtifactsRespelled Oneiroi.Sunna.Events.Queue.ArtifactsRespelled
 Elixir.Oneiroi.Sunna.Events.Queue.AutoMergeHeld Oneiroi.Sunna.Events.Queue.AutoMergeHeld
 Elixir.Oneiroi.Sunna.Events.Queue.BacklogArranged Oneiroi.Sunna.Events.Queue.BacklogArranged
+Elixir.Oneiroi.Sunna.Events.Queue.BacklogMoved Oneiroi.Sunna.Events.Queue.BacklogMoved
 Elixir.Oneiroi.Sunna.Events.Queue.BatchClosed Oneiroi.Sunna.Events.Queue.BatchClosed
 Elixir.Oneiroi.Sunna.Events.Queue.BatchCreated Oneiroi.Sunna.Events.Queue.BatchCreated
 Elixir.Oneiroi.Sunna.Events.Queue.BatchDeleted Oneiroi.Sunna.Events.Queue.BatchDeleted
@@ -599,7 +600,9 @@ Elixir.Oneiroi.Sunna.Events.Queue.TaskNoted Oneiroi.Sunna.Events.Queue.TaskNoted
 Elixir.Oneiroi.Sunna.Events.Queue.TaskNumbered Oneiroi.Sunna.Events.Queue.TaskNumbered
 Elixir.Oneiroi.Sunna.Events.Queue.TaskOpened Oneiroi.Sunna.Events.Queue.TaskOpened
 Elixir.Oneiroi.Sunna.Events.Queue.TaskPlaced Oneiroi.Sunna.Events.Queue.TaskPlaced
+Elixir.Oneiroi.Sunna.Events.Queue.TaskPriorityChanged Oneiroi.Sunna.Events.Queue.TaskPriorityChanged
 Elixir.Oneiroi.Sunna.Events.Queue.TaskReset Oneiroi.Sunna.Events.Queue.TaskReset
+Elixir.Oneiroi.Sunna.Events.Queue.TaskRestored Oneiroi.Sunna.Events.Queue.TaskRestored
 Elixir.Oneiroi.Sunna.Events.Queue.TaskWaitCleared Oneiroi.Sunna.Events.Queue.TaskWaitCleared
 Elixir.Oneiroi.Sunna.Events.Queue.TaskWaitSet Oneiroi.Sunna.Events.Queue.TaskWaitSet
 Elixir.Oneiroi.Sunna.Events.Queue.TemplateDefined Oneiroi.Sunna.Events.Queue.TemplateDefined
