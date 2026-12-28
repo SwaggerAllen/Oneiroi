@@ -2121,5 +2121,304 @@ defmodule Oneiroi.Seshat.EventMemoryTest do
     assert inspect(refused) =~ "declined"
   end
 
+  # ---- 65.10, fourth round: every row rests on what it rests on ----
+
+  defp narrow(c, n, part),
+    do: write(c, "narrow", %{"noun" => n, "part" => part, "domain" => "recovery"})
+
+  defp proposal(c, n, op, fields) do
+    c
+    |> write(op, Map.merge(%{"noun" => n, "evidence" => [c.source]}, fields), "people")
+    |> row(op)
+  end
+
+  defp accept(c, n, p), do: c |> write("accept", %{"noun" => n, "proposal" => p}) |> id("accept")
+
+  defp ops(seen), do: Enum.map(seen.history, & &1["op"])
+
+  test "65.10r4 2a: a private one-off time ends a common pattern only where the time is reached, recorded or accepted",
+       c do
+    {n, _} = group(c)
+
+    t =
+      write(c, "time", %{
+        "noun" => n,
+        "when" => %{"at" => "2026-12-20T15:00"},
+        "source" => c.private
+      })
+      |> id("time")
+
+    assert doc(c, n).event.form == "one_off"
+    assert on(c, "2026-12-10") == []
+    seen = doc(c, n, c.house)
+    assert seen.event.form == "recurring"
+    refute "end" in ops(seen)
+    refute Jason.encode!(seen) =~ t
+    assert [_] = on(c, "2026-12-10", c.house)
+
+    {m, _} = group(c)
+
+    p =
+      proposal(c, m, "time", %{
+        "when" => %{"at" => "2026-12-20T15:00"},
+        "source" => c.private,
+        "evidence" => [c.private]
+      })
+
+    accept(c, m, p["id"])
+    assert doc(c, m).event.form == "one_off"
+    seen = doc(c, m, c.house)
+    assert seen.event.form == "recurring"
+    refute "end" in ops(seen)
+    assert [_] = on(c, "2026-12-10", c.house) |> Enum.filter(&(&1.doc.noun == m))
+  end
+
+  test "65.10r4 2b: a remap proposal rests on the accept that stopped the occurrence, so a narrowed accept hides it",
+       c do
+    {n, _} = group(c)
+    held = cite(c, n, "2026-12-17T19:00")
+    fri = %{"every" => "week", "weekdays" => ["fri"], "times" => ["19:00"]}
+    p = proposal(c, n, "pattern", %{"rule" => fri, "from" => "2026-12-16"})
+    a = accept(c, n, p["id"])
+    pid = p["id"]
+
+    assert %{slot: %{"version" => ^pid, "start" => "2026-12-18T19:00:00"}} =
+             read(c, n, held).remap_proposed
+
+    narrow(c, n, a)
+    assert %{slot: %{"version" => ^pid}} = read(c, n, held).remap_proposed
+    assert read(c, n, held, c.sponsor).remap_proposed
+    seen = doc(c, n, c.house)
+    refute "propose_remap" in ops(seen)
+    assert read(c, n, held, c.house).remap_proposed == nil
+    assert read(c, n, held, c.house).due == "due"
+  end
+
+  test "65.10r4 2c: a remap is proposed only to a slot from where the change takes effect, else nothing",
+       c do
+    {n, _} = group(c)
+    held = cite(c, n, "2026-12-17T19:00")
+    write(c, "status", %{"noun" => n, "occurrence" => held, "status" => "cancelled"})
+
+    write(c, "pattern", %{
+      "noun" => n,
+      "rule" => %{"every" => "month", "day" => 28, "times" => ["19:00"]},
+      "from" => "2026-12-16",
+      "source" => c.private
+    })
+
+    assert read(c, n, held).remap_proposed == nil
+    assert read(c, n, held, c.house).remap_proposed == nil
+    refute "propose_remap" in ops(doc(c, n))
+    refute "propose_remap" in ops(doc(c, n, c.house))
+    assert read(c, n, held, c.house).due == "cancelled"
+
+    {m, _} = group(c)
+    moved = cite(c, m, "2026-12-17T19:00")
+    weekly(c, m, ["fri"], ["19:00"], "2026-12-16")
+
+    assert %{slot: %{"start" => "2026-12-18T19:00:00"}} = read(c, m, moved).remap_proposed
+    refute proposed_text(c, m) =~ "now in force"
+  end
+
+  defp proposed_text(c, n),
+    do: Enum.find(doc(c, n).history, &(&1["op"] == "propose_remap"))["text"]
+
+  test "65.10r4 2: binding a one-off's occurrence on accepting rests on the accept, so a narrowed accept hides the remap",
+       c do
+    n = event(c, "Launch review")
+    write(c, "time", %{"noun" => n, "when" => %{"at" => "2026-12-03T10:00"}})
+    held = cite(c, n, "2026-12-03T10:00")
+    thu = %{"every" => "week", "weekdays" => ["thu"], "times" => ["10:00"]}
+    p = proposal(c, n, "pattern", %{"rule" => thu, "from" => "2026-12-03"})
+    a = accept(c, n, p["id"])
+    pid = p["id"]
+    assert %{slot: %{"version" => ^pid}} = EventView.occurrence(doc(c, n).event, occ_id(held))
+
+    narrow(c, n, a)
+    assert %{slot: %{"version" => ^pid}} = EventView.occurrence(doc(c, n).event, occ_id(held))
+    seen = doc(c, n, c.house)
+    assert seen.event.form == "one_off"
+    refute "remap" in ops(seen)
+    assert %{slot: %{"once" => true}} = EventView.occurrence(seen.event, occ_id(held))
+  end
+
+  test "65.10r4 2: a mint, a candidate and a remap on an accepted proposal's slot rest on its accept",
+       c do
+    n = event(c, "Thursday group")
+    thu = %{"every" => "week", "weekdays" => ["thu"], "times" => ["19:00"]}
+    p = proposal(c, n, "pattern", %{"rule" => thu, "from" => "2026-11-01"})
+    a = accept(c, n, p["id"])
+    narrow(c, n, a)
+
+    write(c, "status", %{"noun" => n, "at" => "2026-12-17T19:00", "status" => "cancelled"})
+    assert [%{line: line}] = on(c, "2026-12-17")
+    assert line =~ "cancelled"
+    seen = doc(c, n, c.house)
+    refute Enum.any?(ops(seen), &(&1 in ~w(mint status)))
+    assert on(c, "2026-12-17", c.house) == []
+
+    obs =
+      observe(c, n, "Rough, the one before the holiday", %{
+        "refers" => "the one before the holiday",
+        "observed" => "2026-12-28T10:00:00Z"
+      })
+      |> id("observe")
+
+    write(
+      c,
+      "candidate",
+      %{"noun" => n, "part" => obs, "considered" => ["2026-12-10T19:00", "2026-12-24T19:00"]},
+      "people"
+    )
+
+    assert [%{part: ^obs}] = doc(c, n).event.candidates
+    refute "candidate" in ops(doc(c, n, c.house))
+
+    {m, _} = group(c)
+    early = cite(c, m, "2026-12-10T19:00")
+    fri = %{"every" => "week", "weekdays" => ["fri"], "times" => ["19:00"]}
+    q = proposal(c, m, "pattern", %{"rule" => fri, "from" => "2027-01-01"})
+    narrow(c, m, accept(c, m, q["id"]))
+
+    write(c, "remap", %{
+      "noun" => m,
+      "occurrence" => early,
+      "slot" => %{"version" => q["id"], "start" => "2027-01-01T19:00:00"}
+    })
+
+    assert read(c, m, early).time =~ "2027-01-01"
+    refute "remap" in ops(doc(c, m, c.house))
+    assert read(c, m, early, c.house).time =~ "2026-12-10"
+  end
+
+  test "65.10r4 2: a remap made by accepting rests on the proposal, and no row names one the reader cannot reach",
+       c do
+    {n, _} = group(c)
+    held = cite(c, n, "2027-01-14T19:00")
+    weekly(c, n, ["tue"], ["19:00"], "2027-01-05")
+    %{id: proposal} = read(c, n, held).remap_proposed
+    narrow(c, n, proposal)
+    accept(c, n, proposal)
+    assert read(c, n, held).time =~ "Tue 2027-01-12"
+    seen = doc(c, n, c.house)
+    refute "remap" in ops(seen)
+    refute Jason.encode!(seen) =~ proposal
+
+    t = event(c, "Interview")
+
+    t1 =
+      write(c, "time", %{
+        "noun" => t,
+        "when" => %{"at" => "2027-02-01T10:00"},
+        "source" => c.private
+      })
+      |> id("time")
+
+    write(c, "time", %{"noun" => t, "when" => %{"at" => "2027-02-03T10:00"}, "supersedes" => t1})
+    seen = doc(c, t, c.house)
+    refute Jason.encode!(seen) =~ t1
+    assert [%{superseded_by: nil}] = seen.event.times
+
+    {g, v} = group(c, %{"source" => c.private})
+    weekly(c, g, ["wed"], ["19:00"], "2026-11-01", %{"supersedes" => v})
+    seen = doc(c, g, c.house)
+    refute Jason.encode!(seen) =~ v
+    assert [%{in_force: true, supersedes: nil}] = seen.event.versions
+  end
+
+  test "65.10r4 3: a candidate that considered an occurrence held only by something private stays, naming no hidden mint",
+       c do
+    {n, _} = group(c)
+
+    write(c, "status", %{
+      "noun" => n,
+      "at" => "2026-12-17T19:00",
+      "status" => "cancelled",
+      "source" => c.private
+    })
+
+    [mint] = minted(c)
+
+    obs =
+      observe(c, n, "Rough, the one before the holiday", %{
+        "refers" => "the one before the holiday",
+        "observed" => "2026-12-28T10:00:00Z"
+      })
+      |> id("observe")
+
+    write(
+      c,
+      "candidate",
+      %{"noun" => n, "part" => obs, "considered" => ["2026-12-17T19:00", "2026-12-24T19:00"]},
+      "people"
+    )
+
+    assert [%{part: ^obs}] = doc(c, n).event.candidates
+    assert mint["id"] in row(doc(c, n).history, "candidate")["requires"]
+    seen = doc(c, n, c.house)
+    assert [%{part: ^obs}] = seen.event.candidates
+    refute "mint" in ops(seen)
+    refute Jason.encode!(seen) =~ mint["id"]
+    refute Jason.encode!(seen) =~ mint["occurrence"]
+  end
+
+  defp running(c, n, reader \\ :resident) do
+    for day <- ~w(2026-12-10 2026-12-14 2026-12-15 2026-12-17 2026-12-21 2026-12-22 2026-12-24),
+        do: {day, length(Enum.filter(on(c, day, reader), &(&1.doc.noun == n)))}
+  end
+
+  @mondays [
+    {"2026-12-10", 0},
+    {"2026-12-14", 1},
+    {"2026-12-15", 0},
+    {"2026-12-17", 0},
+    {"2026-12-21", 1},
+    {"2026-12-22", 0},
+    {"2026-12-24", 0}
+  ]
+
+  test "65.10r4 4: a change from a day ends every version in force then or after, accepted or recorded, named or not",
+       c do
+    mon = %{"every" => "week", "weekdays" => ["mon"], "times" => ["19:00"]}
+    {n, _} = group(c)
+    p = proposal(c, n, "pattern", %{"rule" => mon, "from" => "2026-12-08"})
+    weekly(c, n, ["tue"], ["19:00"], "2026-12-15")
+    accept(c, n, p["id"])
+    assert running(c, n) == @mondays
+
+    {m, _} = group(c)
+    weekly(c, m, ["tue"], ["19:00"], "2026-12-15")
+    weekly(c, m, ["mon"], ["19:00"], "2026-12-08")
+    assert running(c, m) == @mondays
+
+    {g, v1} = group(c)
+    weekly(c, g, ["tue"], ["19:00"], "2026-12-15")
+    weekly(c, g, ["mon"], ["19:00"], "2026-12-08", %{"changes" => v1})
+    assert running(c, g) == @mondays
+  end
+
+  test "65.10r4 4: a common change ending a private version names it to nobody, and each reader has one pattern at a time",
+       c do
+    mon = %{"every" => "week", "weekdays" => ["mon"], "times" => ["19:00"]}
+    {n, _} = group(c)
+    p = proposal(c, n, "pattern", %{"rule" => mon, "from" => "2026-12-08"})
+
+    v2 =
+      weekly(c, n, ["tue"], ["19:00"], "2026-12-15", %{"source" => c.private})
+
+    accept(c, n, p["id"])
+    assert running(c, n) == @mondays
+    assert running(c, n, c.house) == @mondays
+    refute Jason.encode!(doc(c, n, c.house)) =~ v2
+
+    {m, _} = group(c)
+    w2 = weekly(c, m, ["tue"], ["19:00"], "2026-12-15", %{"source" => c.private})
+    weekly(c, m, ["mon"], ["19:00"], "2026-12-08")
+    assert running(c, m) == @mondays
+    assert running(c, m, c.house) == @mondays
+    refute Jason.encode!(doc(c, m, c.house)) =~ w2
+  end
+
   defp filing(c, number), do: Enum.find(Seshat.memory_filings(c.id), &(&1.number == number))
 end

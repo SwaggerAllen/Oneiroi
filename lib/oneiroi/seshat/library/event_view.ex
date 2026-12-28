@@ -100,12 +100,19 @@ defmodule Oneiroi.Seshat.Library.EventView do
     }
   end
 
-  # Each version with its validity: a change ends the one it changes at
-  # the instant it takes effect from, an end at its own instant, a
+  # Each version with its validity: a change ends, at the instant it
+  # takes effect from, every version that took force before it (so every
+  # one still in force then or after), an end at its own instant, a
   # correction supersedes over the whole validity of what it corrects.
+  # Only the versions this reading reaches are ended, so each reader has
+  # one version in force at a time and none is named (kumbukumbu/memory#13).
   defp versions(rows, in_force, superseded) do
     patterns = for r <- rows, r["op"] == "pattern", into: %{}, do: {r["id"], r}
-    cut = Enum.reduce(rows, %{}, &cut(&1, &2, in_force))
+
+    cut =
+      rows
+      |> Enum.reduce(%{}, &cut(&1, &2, in_force))
+      |> changes(rows, patterns)
 
     for %{"op" => "pattern"} = r <- rows do
       {from, to} = validity(patterns, cut, r["id"])
@@ -136,6 +143,40 @@ defmodule Oneiroi.Seshat.Library.EventView do
     do: Map.update(acc, old, [at], &[at | &1])
 
   defp cut(_, acc, _), do: acc
+
+  # In the order each base version took force (its own row, or its
+  # accept for a proposal), a change cuts every one before it at its
+  # start; a correction stands to what it corrects.
+  defp changes(cut, rows, patterns) do
+    {cut, _} =
+      Enum.reduce(rows, {cut, []}, fn r, {cut, before} ->
+        case took_force(r, patterns) do
+          nil ->
+            {cut, before}
+
+          %{"id" => id, "from" => from} ->
+            cut = Enum.reduce(before, cut, &Map.update(&2, &1, [from], fn l -> [from | l] end))
+            {cut, before ++ [id]}
+        end
+      end)
+
+    cut
+  end
+
+  defp took_force(%{"op" => "pattern", "proposed" => true}, _), do: nil
+
+  defp took_force(%{"op" => "pattern", "from" => from} = r, _)
+       when is_binary(from) and not is_map_key(r, "supersedes"),
+       do: r
+
+  defp took_force(%{"op" => "accept", "part" => p}, patterns) do
+    case patterns[p] do
+      %{"from" => from} = r when is_binary(from) and not is_map_key(r, "supersedes") -> r
+      _ -> nil
+    end
+  end
+
+  defp took_force(_, _), do: nil
 
   defp validity(patterns, cut, id) do
     r = patterns[id]
@@ -370,16 +411,30 @@ defmodule Oneiroi.Seshat.Library.EventView do
           into: MapSet.new(),
           do: o
 
-    Enum.flat_map(rows, fn r ->
-      hidden = r["op"] == "mint" and is_binary(r["for"]) and not MapSet.member?(ids, r["for"])
+    kept =
+      Enum.flat_map(rows, fn r ->
+        hidden = r["op"] == "mint" and is_binary(r["for"]) and not MapSet.member?(ids, r["for"])
 
-      cond do
-        not hidden -> [r]
-        MapSet.member?(named, r["occurrence"]) -> [Map.delete(r, "for")]
-        true -> []
-      end
-    end)
+        cond do
+          not hidden -> [r]
+          MapSet.member?(named, r["occurrence"]) -> [Map.delete(r, "for")]
+          true -> []
+        end
+      end)
+
+    # A row that stays, a candidate that considered the occurrence, names
+    # no mint dropped here, not even in what it requires.
+    dropped = MapSet.difference(ids, MapSet.new(kept, & &1["id"]))
+
+    if MapSet.size(dropped) == 0,
+      do: kept,
+      else: Enum.map(kept, &unrequire(&1, dropped))
   end
+
+  defp unrequire(%{"requires" => [_ | _] = requires} = r, dropped),
+    do: %{r | "requires" => Enum.reject(requires, &MapSet.member?(dropped, &1))}
+
+  defp unrequire(r, _), do: r
 
   @doc """
   The rows rewritten so an attachment names only occurrences this
@@ -390,10 +445,25 @@ defmodule Oneiroi.Seshat.Library.EventView do
     visible =
       MapSet.new(for r <- rows, r["op"] in ~w(mint extra), do: r["occurrence"])
 
+    ids = MapSet.new(rows, & &1["id"])
+
     rows
     |> Enum.map(fn r -> Enum.reduce(~w(about occurrences), r, &scrub_key(&1, &2, visible)) end)
+    |> Enum.map(&unpoint(&1, ids))
     |> Enum.reject(&(&1["op"] in ~w(attach place) and &1["occurrences"] == []))
   end
+
+  # A version, a time or an accept that names a row this reading does
+  # not reach, the version it changes or the one it corrects, names
+  # nothing: the pointer is dropped and the fold reads it as it stands
+  # (kumbukumbu/memory#19).
+  defp unpoint(%{"op" => op} = r, ids) when op in ~w(pattern time accept remap) do
+    Enum.reduce(~w(changes supersedes proposal), r, fn key, r ->
+      if is_binary(r[key]) and not MapSet.member?(ids, r[key]), do: Map.delete(r, key), else: r
+    end)
+  end
+
+  defp unpoint(r, _), do: r
 
   # An observation's attachment to nothing reached is no key at all, so it
   # reads as any observation of the event as a whole.
