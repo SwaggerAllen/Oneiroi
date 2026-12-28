@@ -64,7 +64,7 @@ defmodule Oneiroi.Sunna.TaskWakesTest do
 
   defp open(ctx, layers) do
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "p",

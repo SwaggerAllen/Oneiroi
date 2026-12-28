@@ -69,7 +69,7 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
 
   defp step(ctx) do
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "p",

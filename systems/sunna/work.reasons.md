@@ -298,6 +298,8 @@ Some work is too long for a chat turn and is no activity anyone queued: bulk que
 
 The session is her own run and holds no authority she lacks, but it works under its task's name: a session taking, finishing or blocking another task's step would be a second run working that task, which sunna#163 forbids, under the wrong task's name. The owner's own moves on a task in scope are the bulk operations the session exists for. Questions and finds keep their existing routes so nothing a session meets widens what it was fired to do. Stopping on an issue, without improvising and without rollback, leaves the reader the record of what ran and the choice of whether to reverse it.
 
+Text until PR #480.
+
 ## sunna#267
 
 Every way a session can end is one the queue already has, so the task page, the bell and the record read it as they read any step. A ceiling on turns across runs bounds a session that keeps running out of turns and resuming, which per-run bounds alone never stop. The switch ends a live run at its event because a switch moved off must take its effect at once (agathos-daimon#38), and it is no stop because nobody stopped it: resting her line or pausing her other runs would punish work the switch does not govern.
@@ -316,3 +318,6 @@ A session woken for a task saw the task's state but not what had moved since it 
 
 ## #5
 The witness wanted to ask a resident about her work on a task where she does it, without a round in the thread or a letter to her main chat. Answering in that conversation keeps the talk out of the places it would be read twice. It is paid and timed as her main chat is because it is the same kind of conversation, held by nothing he did not choose; rounds and mentions are work and are held as work is, and none of them spends a step's runs because they are not the step's work. A resident who has not agreed takes no message there, because a conversation her witness writes into but cannot read would open her words to him by another way; the task's threads still reach her.
+
+## #6
+A session's find is a find like any other, so it lands in triage and holds the session's own step. A session within its scope is planned work of hers, so it may decide triage there; it may not decide what its firing conversation filed, or firing a session would be a way round the second look. A fold writes the source, so the source must be in scope too. A session's scope is the list of objects it may write, frozen at fire; a fold writes the source's outcome and its owing step, so the source is a target, while the waits it moves and the batch an accept joins are consequences of deciding the task, not writes of their own. A frozen list naming tasks by number is what makes the scope checkable at the tool boundary.

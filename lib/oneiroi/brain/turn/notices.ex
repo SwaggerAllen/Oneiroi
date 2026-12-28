@@ -162,6 +162,8 @@ defmodule Oneiroi.Brain.Turn.Notices do
                 letters: letters_text(letters, AgathosDaimon.local_zone(resident_id))
               }),
             self_letter_refs: Enum.map(letters, & &1.number),
+            # Her own words, left as written under either grammar (brain/tools#10).
+            stored: Enum.map(letters, &to_string(&1.text)),
             sent_at: Clock.now(),
             actor: Actor.platform()
           }

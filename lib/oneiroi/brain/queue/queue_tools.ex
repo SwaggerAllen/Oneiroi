@@ -17,6 +17,7 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
   alias Oneiroi.Brain.Queue.Pulls
   alias Oneiroi.Brain.Queue.QueueDocs
   alias Oneiroi.Brain.Toolkit
+  alias Oneiroi.Brain.Tools
 
   alias Oneiroi.Gaia
   alias Oneiroi.Seshat
@@ -281,7 +282,7 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
       ),
       spec(
         "queue_task_open",
-        "Open a task in a project: slug, title, outcome (what done looks like), and template (a name from queue_templates; roles become members as the task opens: author you unless owner says, witness the household's first, peer a resident other than the author, the one other resident unless roles names another, builder your coder, while your primary coder is attached) or layers given whole (an array of layers, each an array of {type, assignee, artifact, destination, action, optional, throwback}). slots fills a template's artifact slots, as {\"design\": \"lily:design/x\"}. Work already under way: start_layer (1-based) where it stands, every earlier layer imported done, links its citations; an import carries no approvals, so it cannot start at a gated layer. Never for what a review or other feedback on a task asks, or for work its outcome needs: that is done in the task (sunna#220). An unasked find that would enlarge a task's approved outcome is a task of its own (sunna#156): source_task and source_act name the task and activity it was found in; it needs no permission, waits closed in the backlog until a witness opens it, authorizes nothing, and moves nothing in the task it came from. Activity ids are <task>.<k>.",
+        "Open a task in a project: slug, title, outcome (what done looks like), and template (a name from queue_templates; roles become members as the task opens: author you unless owner says, witness the household's first, peer a resident other than the author, the one other resident unless roles names another, builder your coder, while your primary coder is attached) or layers given whole (an array of layers, each an array of {type, assignee, artifact, destination, action, optional, throwback}). slots fills a template's artifact slots, as {\"design\": \"lily:design/x\"}. Work already under way: start_layer (1-based) where it stands, every earlier layer imported done, links its citations; an import carries no approvals, so it cannot start at a gated layer. Never for what a review or other feedback on a task asks, or for work its outcome needs: that is done in the task (sunna#220). An unasked find that would enlarge a task's approved outcome is a task of its own (sunna/queue#5): source_task and source_act name the task and activity it was found in; it needs no permission and opens in triage, not the backlog, authorizing nothing; filed from a step of the open layer it holds that step's close until it is accepted, folded or dropped (sunna/queue#7), by someone other than this conversation; batch, labels and layers are proposals for the decider; source_waits true says its source cannot finish without it, pausing the source until it is done (sunna/queue#11). Activity ids are <task>.<k>.",
         %{
           project: %{type: "string"},
           slug: %{type: "string"},
@@ -295,7 +296,10 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
           start_layer: %{type: "integer", minimum: 1},
           links: %{type: "array", items: %{type: "string"}},
           source_task: %{type: "integer"},
-          source_act: %{type: "string"}
+          source_act: %{type: "string"},
+          batch: %{type: "integer"},
+          labels: %{type: "array", items: %{type: "string"}},
+          source_waits: %{type: "boolean"}
         },
         [:project, :slug, :title, :outcome],
         kind: :write,
@@ -305,9 +309,69 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
           %{exactly_one: ~w(template layers)},
           %{when: {"roles", :any}, all: ~w(template)},
           %{when: {"slots", :any}, all: ~w(template)},
-          %{when: {"source_act", :any}, all: ~w(source_task)}
+          %{when: {"source_act", :any}, all: ~w(source_task)},
+          %{when: {"source_waits", :any}, all: ~w(source_task)}
         ],
-        coerce: %{"links" => :wrap, "source_task" => :hash, "start_layer" => :hash}
+        coerce: %{
+          "links" => :wrap,
+          "labels" => :wrap,
+          "source_task" => :hash,
+          "start_layer" => :hash,
+          "batch" => :hash
+        }
+      ),
+      spec(
+        "queue_triage",
+        "The tasks in triage (sunna/queue#6, #13): attached filings first, each with what it holds, its waits and its three requirements (filled, proposed or missing); then the decided of the last seven days, or every one with all: true.",
+        %{all: %{type: "boolean"}},
+        [],
+        kind: :read,
+        holds: :house,
+        audience: :house
+      ),
+      spec(
+        "queue_triage_accept",
+        "Accept tasks from triage into the backlog (sunna/backlog#3): task, or tasks for several, each checked on its own; batch, a hand batch it joins at the end, or none when its labels match a rule batch; labels, at least one; template, another template of the house's to rebuild it on as it is accepted, only on a task you own; source_waits true or false to set or clear its source's wait on it, as the source's owner or a witness, a clear needing note. Decided by a witness, or by you from your main conversation or a delegated session within its scope; never from the conversation that filed it, nor from a work run, a round, free time or a coder's conversation.",
+        %{
+          task: %{type: "integer"},
+          tasks: %{type: "array", items: %{type: "integer"}},
+          batch: %{type: "integer"},
+          labels: %{type: "array", items: %{type: "string"}},
+          template: %{type: "string"},
+          source_waits: %{type: "boolean"},
+          note: %{type: "string"}
+        },
+        [],
+        kind: :write,
+        holds: :house,
+        audience: :house,
+        constraints: [%{exactly_one: ~w(task tasks)}],
+        coerce: %{"task" => :hash, "batch" => :hash, "labels" => :wrap}
+      ),
+      spec(
+        "queue_triage_fold",
+        "Fold an attached filing back into its source, which you own (sunna/queue#9): task; owing, the earlier work step its work goes to when the held step is a review with no work throwback; read, the source's outcome as you read it; note. The same deciders as queue_triage_accept.",
+        %{
+          task: %{type: "integer"},
+          owing: %{type: "string"},
+          read: %{type: "string"},
+          note: %{type: "string"}
+        },
+        [:task],
+        kind: :write,
+        holds: :house,
+        audience: :house,
+        coerce: %{"task" => :hash}
+      ),
+      spec(
+        "queue_triage_drop",
+        "Drop a task from triage (sunna/queue#6): task, note the reason, kept word for word. The same deciders as queue_triage_accept.",
+        %{task: %{type: "integer"}, note: %{type: "string"}},
+        [:task, :note],
+        kind: :write,
+        holds: :house,
+        audience: :house,
+        coerce: %{"task" => :hash}
       ),
       spec(
         "queue_task_edit",
@@ -325,7 +389,7 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
       ),
       spec(
         "queue_move",
-        "Move an activity of the house queue (task and act, as 12 and \"12.3\"): take (you are on it), finish (with note; result a citation of what it made: an implement's pull request, github/<owner>/<repo>:pr/<n>, its address or github:pr/<n>, stored in the first form, is attached to the merge review after it that names none, sunna#141, and a decision transfer's fills the task's PR slot, sunna#153; a step's finish waits while a question on it is open, sunna#197; a release is the platform's, never finished by hand, sunna#161), skip (explicitly, with note: an optional activity, or any in a task you own; never a review in front of a gated activity still to run), block (reason: a stuck step, cleared by a reopen; a task waiting on another task is queue_task_wait, never a block, sunna#145), reopen (a blocked or failed one, or a done or skipped one while nothing in a later layer has finished or been decided, with note: what was taken, blocked or failed after it goes back to waiting, sunna#132), own_layer (in a task you own: the activity out of its layer into a new layer of its own directly after it, the later layers shifting down, while it is not done and nothing after it has finished or been decided; what was taken, blocked or failed after it goes back to waiting, its runs starting over, and the activity itself, skipped, failed, blocked or taken, opens again; note required, sunna#131), hand_off (your coder's activity, once you have written it what it needs: a letter to coder with step the activity's id, citing the task and its document; note says what you handed, sunna#117; the step is bound to one of your primary coder's open conversations, the one session_key names, or your only one; with none open it waits for the one the daemon starts, and with several open name one, sunna#219), fail (reason says what failed; it keeps its place; a block's or a fail's reason meets the house's policies as any write does, and one the house may not hear refuses the move as withheld: say it in words the house may read, or in your Oneiroi chat, brain#126), attach_pr (artifact: a pull request's citation, github/<owner>/<repo>:pr/<n>, its address or github:pr/<n>, stored in the first form, onto a review whose approval lets a merge, in place of whatever it named; one approved and waiting on a merge it cannot see settles once its pull request has merged, sunna#139), route (act a question you answer, by its citation, whose decision is your witness's, not yours: assignee the witness, witness:<id>, and note saying why it is his decision and what you recommend; he is its answerer then, sunna#178) or assign (assignee: a member, a resident's coder as coder:<her id>, or unknown; an implement goes only to the coder of a resident whose primary coder is attached), or listen (your own active step that cannot go on without an answer, sunna#216: events, each research 12, oracle 3, external 4 with a fetch you have asked for outstanding, or reply 57 to your letter 57, and hours to its deadline, 1 to 168, the house's default when none; your run ends with it, it holds no place and counts no runs, the first arrival makes it active again and wakes it, and at the deadline it is blocked saying what never came; any other move on it ends the listen first; a question already settled or answered, an external with no fetch out, or a digest is refused). A promote-to-house activity finishes by household_promote with its task and act, never here. Reviews are decided with queue_decide. A question is no activity (sunna#197): any other move naming one, by its citation or an old id, is refused; it is answered with queue_answer, withdrawn with queue_question_withdraw, or superseded with queue_question.",
+        "Move an activity of the house queue (task and act, as 12 and \"12.3\"): take (you are on it), finish (with note; result a citation of what it made: an implement's pull request, github/<owner>/<repo>:pr/<n>, its address or github:pr/<n>, stored in the first form, is attached to the merge review after it that names none, sunna#141, and a decision transfer's fills the task's PR slot, sunna#153; a step's finish waits while a question on it is open, sunna#197; a release is the platform's, never finished by hand, sunna#161), skip (explicitly, with note: an optional activity, or any in a task you own; never a review in front of a gated activity still to run), block (reason: a stuck step, cleared by a reopen; a task waiting on another task is queue_task_wait, never a block, sunna#145), reopen (a blocked or failed one, or a done or skipped one while nothing in a later layer has finished or been decided, with note: what was taken, blocked or failed after it goes back to waiting, sunna#132), own_layer (in a task you own: the activity out of its layer into a new layer of its own directly after it, the later layers shifting down, while it is not done and nothing after it has finished or been decided; what was taken, blocked or failed after it goes back to waiting, its runs starting over, and the activity itself, skipped, failed, blocked or taken, opens again; note required, sunna#131), withdraw_close (your step whose finish waits on a spin-off still in triage: the waiting finish withdrawn, the step staying as it was; note required, sunna/queue#7), hand_off (your coder's activity, once you have written it what it needs: a letter to coder with step the activity's id, citing the task and its document; note says what you handed, sunna#117; the step is bound to one of your primary coder's open conversations, the one session_key names, or your only one; with none open it waits for the one the daemon starts, and with several open name one, sunna#219), fail (reason says what failed; it keeps its place; a block's or a fail's reason meets the house's policies as any write does, and one the house may not hear refuses the move as withheld: say it in words the house may read, or in your Oneiroi chat, brain#126), attach_pr (artifact: a pull request's citation, github/<owner>/<repo>:pr/<n>, its address or github:pr/<n>, stored in the first form, onto a review whose approval lets a merge, in place of whatever it named; one approved and waiting on a merge it cannot see settles once its pull request has merged, sunna#139), route (act a question you answer, by its citation, whose decision is your witness's, not yours: assignee the witness, witness:<id>, and note saying why it is his decision and what you recommend; he is its answerer then, sunna#178) or assign (assignee: a member, a resident's coder as coder:<her id>, or unknown; an implement goes only to the coder of a resident whose primary coder is attached), or listen (your own active step that cannot go on without an answer, sunna#216: events, each research 12, oracle 3, external 4 with a fetch you have asked for outstanding, or reply 57 to your letter 57, and hours to its deadline, 1 to 168, the house's default when none; your run ends with it, it holds no place and counts no runs, the first arrival makes it active again and wakes it, and at the deadline it is blocked saying what never came; any other move on it ends the listen first; a question already settled or answered, an external with no fetch out, or a digest is refused). A promote-to-house activity finishes by household_promote with its task and act, never here. Reviews are decided with queue_decide. A question is no activity (sunna#197): any other move naming one, by its citation or an old id, is refused; it is answered with queue_answer, withdrawn with queue_question_withdraw, or superseded with queue_question.",
         Map.merge(act, %{
           move: %{
             type: "string",
@@ -336,6 +400,7 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
               "block",
               "reopen",
               "own_layer",
+              "withdraw_close",
               "hand_off",
               "fail",
               "attach_pr",
@@ -371,7 +436,7 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
         holds: :house,
         audience: :house,
         constraints: [
-          %{when: {"move", ~w(skip reopen own_layer hand_off)}, all: ~w(note)},
+          %{when: {"move", ~w(skip reopen own_layer withdraw_close hand_off)}, all: ~w(note)},
           %{when: {"move", ~w(block)}, all: ~w(reason)},
           %{when: {"move", ~w(fail)}, at_least_one: ~w(reason note)},
           %{when: {"move", ~w(attach_pr)}, at_least_one: ~w(artifact result)},
@@ -561,10 +626,41 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
 
   defp from_session(args, _turn), do: args
 
+  # The conversation a call came from, for triage (sunna/queue#7, #12):
+  # its key, its surface, and for a delegated session the conversation
+  # that fired it.
+  defp triage_ctx(turn) do
+    session = Tools.session_of(turn)
+
+    %{
+      conversation: Map.get(turn, :coder_session) || Map.get(turn, :session_key),
+      surface: triage_surface(turn, session),
+      fired_from: session && session.session["key"],
+      scope: session && scope_tasks(session.session)
+    }
+  end
+
+  # The task numbers a delegated session's frozen scope lists (sunna/work#6).
+  defp scope_tasks(session),
+    do: for(%{"kind" => "task", "ref" => n} <- session["scope"] || [], is_integer(n), do: n)
+
+  defp triage_surface(%{coder_session: key}, _session) when is_binary(key), do: "coder"
+  defp triage_surface(_turn, %{session: _}), do: "session"
+
+  defp triage_surface(turn, _session) do
+    case Tools.surface_kind_of(turn) do
+      kind when kind in [:chat, :triage] -> "main"
+      :work_run -> "work"
+      :rounds -> "round"
+      kind -> to_string(kind)
+    end
+  end
+
   defp housed(name, args, turn) do
     case Gaia.resident_household(turn.resident_id) do
       %{id: h} ->
-        run(name, from_session(args, turn), h, turn.resident, "resident:#{turn.resident_id}")
+        args = args |> from_session(turn) |> Map.put(:triage_ctx, triage_ctx(turn))
+        run(name, args, h, turn.resident, "resident:#{turn.resident_id}")
 
       nil ->
         not_done() <> "you are in no household, so there is no house queue."
@@ -579,7 +675,7 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
     case Sunna.queue_action(
            h,
            action,
-           Map.drop(args, ["space", "resident", :from_session]),
+           Map.drop(args, ["space", "resident", :from_session, :triage_ctx]),
            actor,
            head: &HouseQueue.review_head/2
          ) do
@@ -601,8 +697,11 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
       }
 
       case Sunna.queue_activities(h, filter) do
-        [] -> "Nothing matches."
-        cards -> Enum.map_join(cards, "\n", &card_line(&1, names(h), h))
+        [] ->
+          "Nothing matches."
+
+        cards ->
+          Enum.map_join(cards, "\n", &card_line(&1, names(h), h)) |> Toolkit.delivery_stored()
       end
     end
   end
@@ -613,12 +712,14 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
         not_done() <> "no task ##{args["task"]}."
 
       page ->
+        # A task's page is its records' words (brain/tools#10).
         task_text(
           page,
           names(h),
           Map.get(Sunna.queue_documents(h, [page.task.number]), page.task.number, []),
           h
         )
+        |> Toolkit.delivery_stored()
     end
   end
 
@@ -671,13 +772,40 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
       slots: args["slots"],
       start_layer: numbered(args["start_layer"]),
       links: args["links"],
-      source: source(args)
+      source: source(args),
+      batch: numbered(args["batch"]),
+      labels: args["labels"],
+      filing: Map.put(args[:triage_ctx] || %{}, :source_waits, args["source_waits"] == true)
     }
 
     # Every document it names is one that exists (sunna#95).
     with :ok <- checked(h, QueueDocs.of_opening(attrs)),
          {:ok, n} <- Sunna.queue_open_task(h, attrs, actor) do
       "Opened task ##{n}.\n\n" <> page_text(h, n)
+    end
+  end
+
+  defp run("queue_triage", args, h, _actor, _me) do
+    Jason.encode!(Sunna.queue_triage_list(h, all: args["all"] == true))
+  end
+
+  defp run("queue_triage_" <> action, args, h, actor, _me)
+       when action in ~w(accept fold drop) do
+    ctx = args[:triage_ctx] || %{}
+    attrs = triage_attrs(args)
+
+    case {action, List.wrap(args["tasks"])} do
+      {"accept", [_ | _] = many} ->
+        many
+        |> Enum.map(&numbered/1)
+        |> then(&Sunna.queue_triage_accept_many(h, &1, attrs, actor, ctx))
+        |> Enum.map_join("\n", fn
+          {n, {:ok, _}} -> "##{n} accepted."
+          {n, {:error, e}} -> "##{n} not accepted: " <> (e.details[:named] || e.meaning)
+        end)
+
+      _one ->
+        triage_one(action, numbered(args["task"]), attrs, h, actor, ctx)
     end
   end
 
@@ -855,6 +983,35 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
 
   defp source(_args), do: nil
 
+  defp triage_attrs(args),
+    do: %{
+      batch: numbered(args["batch"]),
+      labels: args["labels"],
+      template: trimmed(args["template"]),
+      source_waits: args["source_waits"],
+      owing: trimmed(args["owing"]),
+      read: args["read"],
+      note: trimmed(args["note"])
+    }
+
+  defp triage_one(action, n, attrs, h, actor, ctx) do
+    result =
+      case action do
+        "accept" -> Sunna.queue_triage_accept(h, n, attrs, actor, ctx)
+        "fold" -> Sunna.queue_triage_fold(h, n, attrs, actor, ctx)
+        "drop" -> Sunna.queue_triage_drop(h, n, attrs.note, actor, ctx)
+      end
+
+    case result do
+      {:ok, _} -> "##{n} #{triage_past(action)}.\n\n" <> page_text(h, n)
+      {:error, e} -> not_done() <> (e.details[:named] || e.meaning)
+    end
+  end
+
+  defp triage_past("accept"), do: "accepted"
+  defp triage_past("fold"), do: "folded into its source"
+  defp triage_past("drop"), do: "dropped"
+
   # How many layers the edit gave, said in words (sunna#121): an edit of
   # one inner array is one layer, however many activities it holds.
   defp layer_count(layers) when is_list(layers) do
@@ -976,6 +1133,16 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
     end
   end
 
+  defp move("withdraw_close", args, {h, task, act}, actor) do
+    case trimmed(args["note"]) do
+      nil ->
+        not_done() <> "withdraw_close takes a note: say why #{act}'s waiting finish is withdrawn."
+
+      note ->
+        Sunna.queue_withdraw_held_close(h, task, act, note, actor)
+    end
+  end
+
   defp move("hand_off", args, {h, task, act}, actor),
     do:
       Sunna.queue_hand_off(h, task, act, trimmed(args["note"]), actor,
@@ -1060,6 +1227,8 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
       "#{closed}##{t.number} #{t.title} · #{t.project} · #{t.status}#{classification(t)} · owner #{name_of(t.owner, names)}#{from}\nOutcome: #{t.outcome}\nIndex: #{t.index_doc}" <>
         docs_line(docs) <>
         waits_on_line(Map.get(page, :waits_on, [])) <>
+        triage_line(t) <>
+        held_lines(layers) <>
         Enum.map_join(Sunna.queue_lineage(page), "", &("\n" <> &1))
 
     questions = Map.get(page, :questions, [])
@@ -1088,6 +1257,47 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
 
     "#{head}\n#{layer_lines}#{removed_lines}#{waiting_line}\nHistory:\n#{history_lines}"
   end
+
+  # In triage (sunna/queue#6): nothing works it until it is accepted.
+  defp triage_line(%{triage: "open"} = t) do
+    holds =
+      case t.filing do
+        %{"attached" => %{"act" => act}} -> "it holds #{act}'s close"
+        _ -> "it holds nothing"
+      end
+
+    "\nIn triage: nothing is worked until a witness, or a resident from another conversation, accepts, folds or drops it; #{holds}."
+  end
+
+  defp triage_line(%{triage: what, triage_decision: %{"by" => by}}) when is_binary(what),
+    do: "\nTriage: #{what} by #{by}."
+
+  defp triage_line(_t), do: ""
+
+  # A step a filing holds, and a close recorded and waiting (sunna/queue#7, #11).
+  defp held_lines(layers) do
+    layers
+    |> List.flatten()
+    |> Enum.flat_map(fn a ->
+      held = Map.get(a, :held_by) || []
+      close = Map.get(a, :held_close)
+
+      cond do
+        is_map(close) and close != %{} ->
+          ["\n#{a.act_id}: its close waits (#{close["why"]}); held by #{filings(held)}."]
+
+        held != [] ->
+          ["\n#{a.act_id}: held by #{filings(held)} in triage; its close will wait."]
+
+        true ->
+          []
+      end
+    end)
+    |> Enum.join()
+  end
+
+  defp filings([]), do: "its spin-off wait"
+  defp filings(ns), do: Enum.map_join(ns, ", ", &"##{&1}")
 
   defp checked(h, citations) do
     case QueueDocs.check_all(h, citations) do

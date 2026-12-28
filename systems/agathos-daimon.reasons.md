@@ -530,3 +530,6 @@ A session writes in her name across the house queue and her library, so whether 
 
 ## #76
 Dyad and conversation were never decided: nothing inside the dyad is. Listing them as audience kinds let a policy name them to no effect. A stored policy that names one keeps meaning what it always meant, which is nothing.
+
+## #77
+A builder who files a find needs to know at that moment that her own close may wait on it and that she may say the source needs it; the template is read every turn.

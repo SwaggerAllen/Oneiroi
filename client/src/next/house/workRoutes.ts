@@ -20,7 +20,9 @@ export type WorkRoute =
   // Work's tabs (client#33): Chat (a thread open in it, or none), Questions and Records; their filters are the query's.
   | { page: 'chat'; thread: string | null; session?: { task: number; who: string } | null }
   | { page: 'questions' }
-  | { page: 'records' };
+  | { page: 'records' }
+  // Triage (client#44): inside Backlog at its own address, no fifth tab; `?all=true` the whole decided list.
+  | { page: 'triage' };
 
 /** Work's four tabs (client#33): Backlog is the task list, its root. */
 export const WORK_TABS = ['backlog', 'chat', 'questions', 'records'] as const;
@@ -64,6 +66,8 @@ export const workPath = {
   questions: (filters: { task?: number | null; who?: string | null; state?: 'open' | 'answered' | 'withdrawn' | 'superseded' | null } = {}) => withQuery('questions', filters),
   /** Work's Records, filtered to a task (client#35, #36). */
   records: (filters: { task?: number | null } = {}) => withQuery('records', filters),
+  /** Triage (client#44), under Backlog: with `all`, every decision, not the last seven days'. */
+  triage: (all = false) => withQuery('triage', { all: all ? 'true' : null }),
 };
 
 /** A queue page's name, as a back link says it. */
@@ -90,6 +94,8 @@ export function workPageName(route: WorkRoute): string {
       return 'Questions';
     case 'records':
       return 'Records';
+    case 'triage':
+      return 'Triage';
   }
 }
 
@@ -112,6 +118,7 @@ export function parseWorkPath(path: string): WorkRoute {
   if (parts[0] === 'chat') return { page: 'chat', thread: parts.length > 1 ? parts.slice(1).join('/') : null };
   if (parts[0] === 'questions') return { page: 'questions' };
   if (parts[0] === 'records') return { page: 'records' };
+  if (parts[0] === 'triage') return { page: 'triage' };
   return { page: 'list' };
 }
 

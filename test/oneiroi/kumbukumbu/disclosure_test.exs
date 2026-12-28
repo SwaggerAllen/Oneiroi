@@ -415,7 +415,7 @@ defmodule Oneiroi.Kumbukumbu.DisclosureTest do
     :ok = Oneiroi.Sunna.queue_open_project(ctx.household, %{slug: "p", name: "P"}, ctx.lily)
 
     {:ok, n} =
-      Oneiroi.Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.household,
         %{
           project: "p",
@@ -461,7 +461,7 @@ defmodule Oneiroi.Kumbukumbu.DisclosureTest do
     :ok = Oneiroi.Sunna.queue_open_project(ctx.household, %{slug: "p", name: "P"}, ctx.lily)
 
     {:ok, n} =
-      Oneiroi.Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.household,
         %{
           project: "p",

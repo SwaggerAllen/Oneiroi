@@ -81,6 +81,17 @@ defmodule Oneiroi.Sunna.Store.Queue do
       field(:worker_started_at, :utc_datetime_usec)
       field(:worker_act, :string)
       field(:worker_replaced, :integer, default: 0)
+      # Triage (sunna/queue#6): `triage` open (in triage), accepted,
+      # dropped, folded or withdrawn, nil for a task no agent filed or one
+      # opened before triage; `filing` what its filing recorded (the
+      # conversation, filer, attached step, proposals, source waits);
+      # `triage_decision` its one decision; `owes` the work folds left
+      # owed on it, owing step to filings (sunna/queue#10).
+      field(:triage, :string)
+      field(:filing, :map)
+      field(:triage_decision, :map)
+      field(:triage_decided_at, :utc_datetime_usec)
+      field(:owes, :map)
     end
 
     @type t :: %__MODULE__{}
@@ -159,6 +170,12 @@ defmodule Oneiroi.Sunna.Store.Queue do
       field(:note, :string)
       field(:ready_at, :utc_datetime_usec)
       field(:updated_at, :utc_datetime_usec)
+      # The filings in triage holding its close (sunna/queue#7), its close
+      # recorded and waiting, and the fold lines a fold gave it
+      # (sunna/queue#9).
+      field(:held_by, {:array, :integer}, default: [])
+      field(:held_close, :map)
+      field(:fold_lines, {:array, :string}, default: [])
     end
 
     @type t :: %__MODULE__{}
@@ -416,6 +433,8 @@ defmodule Oneiroi.Sunna.Store.Queue do
       field(:reason, :string)
       field(:set_by, :string)
       field(:set_at, :utc_datetime_usec)
+      # A source's wait on its own spin-off (sunna/queue#11).
+      field(:spin_off, :boolean, default: false)
     end
 
     @type t :: %__MODULE__{}

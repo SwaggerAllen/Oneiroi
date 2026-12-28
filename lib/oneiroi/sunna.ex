@@ -607,6 +607,48 @@ defmodule Oneiroi.Sunna do
     do: Queue.define_template(household_id, name, attrs, actor)
   )
 
+  @doc "The triage list (sunna/queue#13): open filings, attached first, and the decided."
+  defexport(queue_triage_list(household_id, opts \\ []),
+    do: Queue.triage_list(household_id, opts)
+  )
+
+  @doc "How many tasks are in triage, and how many hold a step."
+  defexport(queue_triage_count(household_id), do: Queue.triage_count(household_id))
+
+  @doc "Accepts a task from triage (sunna/backlog#3); `ctx` the conversation it came from."
+  defexport(queue_triage_accept(household_id, n, attrs, actor, ctx),
+    do: Queue.triage_accept(household_id, n, attrs, actor, ctx)
+  )
+
+  @doc "Accepts several from triage, each checked on its own (sunna/backlog#3)."
+  defexport(queue_triage_accept_many(household_id, numbers, attrs, actor, ctx),
+    do: Queue.triage_accept_many(household_id, numbers, attrs, actor, ctx)
+  )
+
+  @doc "Folds an attached filing back into its source (sunna/queue#9)."
+  defexport(queue_triage_fold(household_id, n, attrs, actor, ctx),
+    do: Queue.triage_fold(household_id, n, attrs, actor, ctx)
+  )
+
+  @doc "Drops a task from triage with its reason (sunna/queue#6)."
+  defexport(queue_triage_drop(household_id, n, note, actor, ctx),
+    do: Queue.triage_drop(household_id, n, note, actor, ctx)
+  )
+
+  @doc "Records a task in triage as accepted where it stands, by the platform (sunna/queue#14)."
+  defexport(queue_triage_accept_standing(household_id, n, why),
+    do: Queue.triage_accept_standing(household_id, n, why)
+  )
+
+  @doc "What the release's sort into triage would do, per house queue, writing nothing (sunna/queue#14)."
+  defexport(queue_triage_sort_preview(), do: Queue.triage_sort_preview())
+
+  @doc "Sorts one house queue into triage once (sunna/queue#14); `{:ok, plan}`."
+  defexport(queue_triage_sort(household_id), do: Queue.triage_sort(household_id))
+
+  @doc "Completes triage transitions a stop left partway (sunna/queue#7, #9)."
+  defexport(queue_triage_reconcile(household_id), do: Queue.triage_reconcile(household_id))
+
   @doc "Opens a task from a template or layers, answering its number (`Queues.open_task/3`)."
   @spec queue_open_task(String.t(), map(), Oneiroi.Actor.t()) ::
           {:ok, pos_integer()} | {:error, term()}
@@ -676,6 +718,19 @@ defmodule Oneiroi.Sunna do
           :ok | {:error, term()}
   defexport(queue_task_unwait(household_id, task, on, note, actor),
     do: Queue.clear_task_wait(household_id, task, on, note, actor)
+  )
+
+  @doc "Withdraws a step's close waiting on its filing in triage (sunna/queue#7): the step's holder's, her coder's or a witness's, with a note."
+  @spec queue_withdraw_held_close(
+          String.t(),
+          pos_integer(),
+          String.t(),
+          String.t(),
+          Oneiroi.Actor.t()
+        ) ::
+          :ok | {:error, term()}
+  defexport(queue_withdraw_held_close(household_id, task, act, note, actor),
+    do: Queue.withdraw_held_close(household_id, task, act, note, actor)
   )
 
   @doc "Moves an activity out of its layer into a new layer of its own, directly after it (sunna#131): the owner's or a witness's, with a note."

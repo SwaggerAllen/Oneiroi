@@ -854,7 +854,7 @@ it, straight to the list, unless the step back is already the list.
   her note when it was routed, and its answer or that it is open. A question's
   page says what it asks, and while it is open its answerer answers it
   there, in a box of its own: "Answer" records the answer
-  (`queue_answer`), and More moves holds only Withdraw (a note required)
+  (`queue_answer`; `answer` with the verb grammar, brain/tools#2), and More moves holds only Withdraw (a note required)
   and Supersede, for its asker, the task's owner or a witness. Anyone
   else reads who answers it; nothing assigns it to another answerer but
   her route (sunna#197). A resident answering it sees beside her
@@ -1021,7 +1021,7 @@ it, straight to the list, unless the step back is already the list.
     decision will be if nobody answers) and offers the answerer as
     today. A question's page carries its asker, answerer, decision,
     lean, subject and discussion links where given, status and answer;
-    its answerer answers in its box (`queue_answer`), and More moves
+    its answerer answers in its box (`queue_answer`; `answer` with the verb grammar, brain/tools#2), and More moves
     offers no Finish, Skip, Reopen or Own layer for it; its asker, the
     task's owner or a witness may withdraw it with a note or supersede
     it with a new question. A step with an open question of its own
@@ -1070,6 +1070,35 @@ it, straight to the list, unless the step back is already the list.
     its place reads `waits on 163.1/q1`), and moves back when its
     questions close or anything else arrives for it. No client change:
     the card's `rest` is carried for a later use and read by nothing yet.
+
+**Built (client#44, sunna/queue#5 to #15, sunna/backlog#3).** **Triage**, its own view
+inside Work's Backlog at `#/work/triage`: every task an agent filed and
+nobody has decided yet, the attached filings first,
+then the rest, oldest first in each. Each card names its title, outcome,
+filer, date and conversation; what it holds (`holds 196.1, <holder>'s
+draft · closing: waits for triage`) or `holds nothing`; its waits and
+whether its source waits on it; the batch, layers and label, each
+filled, proposed or missing; and **Accept**, **Fold back** and **Drop**,
+a disabled one saying why. Accept takes the batch, the layers
+(shown and confirmed by accepting, or another template picked, which rebuilds the task on it)
+and the labels, with the source's wait
+as a box only the source's owner or a witness may tick or clear, and
+says before the decision when an open batch schedules it at once or a
+closed one leaves its source paused; several may be accepted together.
+Fold back lists the waits it would move and, on a review with no
+throwback, asks which earlier work step takes the work. Drop needs a
+reason and warns when the source waits on it. **Decided** lists the last
+seven days, with show all, each naming who decided. Work's header shows
+the in-triage count and how many hold a step, and opens the view; the
+count and the link are a witness's, the triage routes being his. Until
+T204's backlog tabs ship, the Backlog keeps its list and gains one link
+to Triage with the count, and Triage has a plain way back to the
+Backlog with its query; it is no fifth Work tab, and its cards never sit
+in the backlog's rows. Once that tab row exists, Triage is an entry in
+it at the same address and the link goes; whichever ships second joins
+them. A succession workspace's queue has neither. A held step's page and
+card read `held by <filing>`, and a close submitted on it reads as
+recorded and waiting for triage.
 
 **Built (sunna#227).** A step's delivery line follows
 the live binding when another conversation takes the primary coder's slot.
@@ -1166,7 +1195,7 @@ detaching a slot's document; the deeper "…" back navigation.
 
 In Work (brain#193), a pending activity can name families
 or whole-family selections to expand, and its item shows the additions
-and who named them. The work wake carries the activity’s additions. Only the resident's own controls change saved defaults and selections.
+and who named them. The work wake carries the activity’s additions. While the verb grammar is on (brain/tools#12) nothing is folded, so additions rest, kept and shown, with no effect. Only the resident's own controls change saved defaults and selections.
 
 ## Tool-use sums
 

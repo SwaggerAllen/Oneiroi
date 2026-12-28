@@ -79,7 +79,7 @@ defmodule Oneiroi.Seshat.TaskThreadsTest do
   # A task whose first step reviews `doc`, ready from its opening.
   defp task!(ctx, slug, doc) do
     {:ok, n} =
-      Service.open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "p",
@@ -582,7 +582,7 @@ defmodule Oneiroi.Seshat.TaskThreadsTest do
   # apart; her own main-chat post joins the one running.
   test "a person's post in a task's thread or a work document thread starts its round", ctx do
     {:ok, n} =
-      Service.open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "p",

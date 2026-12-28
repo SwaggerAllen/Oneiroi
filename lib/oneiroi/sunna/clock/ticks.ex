@@ -10,11 +10,18 @@ defmodule Oneiroi.Sunna.Clock.Ticks do
   def local_day(%DateTime{} = local), do: local |> DateTime.to_date() |> Date.to_iso8601()
 
   @doc "The instant a `HH:MM` falls on `day` in the local zone."
-  def at_time(%DateTime{} = local, "" <> time) do
-    [h, m] = time |> String.split(":") |> Enum.map(&String.to_integer/1)
-    {:ok, naive} = NaiveDateTime.new(DateTime.to_date(local), Time.new!(h, m, 0))
+  def at_time(%DateTime{} = local, "" <> time),
+    do: on_day(DateTime.to_date(local), local.time_zone, time)
 
-    case DateTime.from_naive(naive, local.time_zone) do
+  @doc "The instant a `HH:MM` falls on the ISO `day` in the local zone, as `at_time/2` reads it."
+  def at_time(%DateTime{} = local, "" <> day, "" <> time),
+    do: on_day(Date.from_iso8601!(day), local.time_zone, time)
+
+  defp on_day(%Date{} = date, zone, time) do
+    [h, m] = time |> String.split(":") |> Enum.map(&String.to_integer/1)
+    {:ok, naive} = NaiveDateTime.new(date, Time.new!(h, m, 0))
+
+    case DateTime.from_naive(naive, zone) do
       {:ok, at} -> at
       {:ambiguous, first, _second} -> first
       {:gap, _before, after_gap} -> after_gap
@@ -42,13 +49,15 @@ defmodule Oneiroi.Sunna.Clock.Ticks do
     if from <= to, do: t >= from and t < to, else: t >= from or t < to
   end
 
-  @doc "When quiet hours end, from a local instant inside them."
+  @doc "When quiet hours end, from a local instant inside them: on the next local day, by the calendar, when they cross midnight."
   def quiet_end(%DateTime{} = local, %{from: from, to: to}) do
     today_end = at_time(local, to)
 
+    # The next calendar day, never 24 hours on: across a clock change the
+    # two differ, and 23:20 plus a day of seconds lands two days on.
     if from <= to or DateTime.compare(local, today_end) == :lt,
       do: today_end,
-      else: local |> DateTime.add(1, :day) |> at_time(to)
+      else: on_day(Date.add(DateTime.to_date(local), 1), local.time_zone, to)
   end
 
   @doc "Quiet hours off a settings row, `%{from, to}`, or nil when unset."

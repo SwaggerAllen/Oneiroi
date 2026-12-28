@@ -124,7 +124,7 @@ defmodule Oneiroi.Seshat.TaskThreadRoundsTest do
     :ok = Service.open_project(ctx.h, %{slug: "p", name: "P"}, ctx.andrew)
 
     {:ok, n} =
-      Service.open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "p",
