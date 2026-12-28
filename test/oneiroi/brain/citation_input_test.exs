@@ -201,6 +201,29 @@ defmodule Oneiroi.Brain.CitationInputTest do
       assert file(ctx, "design/m.md") == nil
     end
 
+    test "a journal row is refused by what it is, never as no such document; a missing document still is",
+         ctx do
+      {:ok, %{day: day, number: n}} =
+        Seshat.journal_add(ctx.lily.id, nil, "note", "A row of the day.", ctx.lily.actor)
+
+      cited = "#{ctx.lily.slug}:journal/#{day}/#{n}"
+      answer = run(ctx, "document_write", %{path: "design/row.md", from: cited})
+      assert answer =~ "a journal row is one entry of a day, not a file"
+      assert answer =~ "nothing was written"
+      refute answer =~ "no such document"
+      assert file(ctx, "design/row.md") == nil
+
+      missing =
+        run(ctx, "document_write", %{
+          path: "design/row.md",
+          from: "#{ctx.lily.slug}:design/nothing.md"
+        })
+
+      assert missing =~ "no document holds this path"
+      refute missing =~ "a journal row"
+      assert file(ctx, "design/row.md") == nil
+    end
+
     # Examples 11, 12 and 13.
     test "a kind with no rendering, a thread and a book are refused by name", ctx do
       for {cited, words} <- [
