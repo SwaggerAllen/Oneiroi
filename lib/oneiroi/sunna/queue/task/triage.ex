@@ -29,6 +29,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Triage do
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Queue.Task.Acts
+  alias Oneiroi.Sunna.Queue.Task.Guards
   alias Oneiroi.Sunna.Rules
 
   # The queue's maintained list of work steps (sunna/queue#9): a step of
@@ -799,9 +800,10 @@ defmodule Oneiroi.Sunna.Queue.Task.Triage do
 
   # A held approval whose pin is no longer the head lapses at once
   # (sunna/queue#7, example 29); the head is the one read at the decision.
+  # A short sha and the full one are one revision (Guards.same_pin?/2).
   defp moved?(%C.DecideReview{outcome: "approved", pin: pin}, head)
        when is_binary(pin) and is_binary(head),
-       do: pin != head
+       do: not Guards.same_pin?(pin, head)
 
   defp moved?(_original, _head), do: false
 

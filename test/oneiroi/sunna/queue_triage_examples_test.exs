@@ -947,6 +947,124 @@ defmodule Oneiroi.Sunna.QueueTriageExamplesTest do
     assert_returned(ctx, s, "the head having moved to bbbb2222")
   end
 
+  test "21, 29 (sunna/queue#7): a held approval given with a short pin is the same revision as the full head; it takes effect unmoved and is returned moved",
+       ctx do
+    on_exit(fn -> Pulls.clear() end)
+    full = "aaaa1111cccc2222dddd3333eeee4444ffff5555"
+
+    for {tag, pr, moved_to} <- [{"short-still", 911, nil}, {"short-moved", 912, "bbbb2222"}] do
+      pull_head(pr, full)
+      s = pr_source(ctx, "src-" <> tag, pr)
+      {:ok, f} = file(ctx, "f-" <> tag, %{source: %{task: s, act: "#{s}.2"}, filing: @work})
+
+      :ok =
+        Service.decide(
+          ctx.h,
+          s,
+          "#{s}.2",
+          %{outcome: "approved", pin: "aaaa111", head: full, note: "fine"},
+          ctx.andrew
+        )
+
+      assert %{held_close: %{"why" => "triage"}} = act(ctx, s, "#{s}.2")
+      if moved_to, do: pull_head(pr, moved_to)
+      {:ok, ^f} = accept(ctx, f)
+
+      case moved_to do
+        nil ->
+          assert %{held_close: nil, status: "done"} = act(ctx, s, "#{s}.2")
+          refute returned_note(ctx, s)
+
+        sha ->
+          assert_returned(ctx, s, "the head having moved to #{sha}")
+      end
+    end
+  end
+
+  test "80, 29 (sunna/queue#7, #11): a close taken up that completes its task frees the next held close in the same move",
+       ctx do
+    on_exit(fn -> Pulls.clear() end)
+    pull_head(921, "aaaa1111")
+    pull_head(922, "aaaa1111")
+    pull = "https://github.com/SwaggerAllen/Oneiroi/pull/922"
+
+    # c waits on its spin-off a; a waits on its own spin-off b.
+    c = pr_source(ctx, "src-chain", 921)
+
+    {:ok, a} =
+      file(ctx, "a-chain", %{
+        source: %{task: c, act: "#{c}.1"},
+        filing: @work,
+        layers: [
+          [%{name: "Draft it", type: "draft", assignee: ctx.a_lily, artifact: "lily:design/x"}],
+          [%{name: "Review it", type: "review", assignee: ctx.a_andrew, artifact: pull}]
+        ]
+      })
+
+    {:ok, ^a} = accept(ctx, a)
+    :ok = Service.take(ctx.h, a, "#{a}.1", ctx.lily)
+    :ok = finish(ctx, a, "drafted")
+    :ok = Service.take(ctx.h, a, "#{a}.2", ctx.andrew)
+    {:ok, b} = file(ctx, "b-chain", %{source: %{task: a, act: "#{a}.1"}, filing: @work})
+    {:ok, ^b} = accept(ctx, b)
+    :ok = Service.set_task_wait(ctx.h, a, b, "needs it", ctx.lily)
+    :ok = Service.set_task_wait(ctx.h, c, a, "needs it", ctx.lily)
+    approve_at(ctx, c, "aaaa1111")
+    approve_at(ctx, a, "aaaa1111")
+    assert %{held_close: %{"why" => "spin_off"}} = act(ctx, c, "#{c}.2")
+    assert %{held_close: %{"why" => "spin_off"}} = act(ctx, a, "#{a}.2")
+
+    # b completes: a's close is taken up and a completes, which frees c's.
+    complete(ctx, b)
+
+    assert %{status: "done"} =
+             eventually(fn -> act(ctx, a, "#{a}.2") end, &(&1.status == "done"))
+
+    assert [] = eventually(fn -> waits(ctx, c) end, &(&1 == []))
+
+    assert %{held_close: nil, status: "done"} =
+             eventually(fn -> act(ctx, c, "#{c}.2") end, &(&1.status == "done"))
+  end
+
+  # ---- a filing that is a source itself (sunna/queue#7, #9) ----
+
+  # f filed from s's draft and in triage; g filed from f's draft,
+  # attached to f; h filed from f's draft and left mid-fold into f.
+  defp nested(ctx, tag) do
+    s = source(ctx, "src-" <> tag)
+    f = found(ctx, s, "f-" <> tag)
+    g = found(ctx, f, "g-" <> tag)
+    k = found(ctx, f, "k-" <> tag)
+    assert %{triage: "open", filing: %{"attached" => %{"task" => ^f}}} = row(ctx, g)
+    fold_in(ctx, f, k)
+    {s, f, g, k}
+  end
+
+  defp assert_released_children(ctx, f, g, k) do
+    assert %{triage: "open", filing: %{"attached" => nil} = filing} =
+             eventually(fn -> row(ctx, g) end, &(&1.filing["attached"] == nil))
+
+    assert filing["named"] =~ "its source ##{f} was"
+    assert %{triage: "folded"} = row(ctx, k)
+    assert folded_lines(ctx, f, k) == 1
+  end
+
+  test "23, 5 (sunna/queue#7, #9): a filing dropped from triage unattaches its own filings and finishes a fold into it first",
+       ctx do
+    {_s, f, g, k} = nested(ctx, "drop")
+    assert {:ok, ^f} = Sunna.queue_triage_drop(ctx.h, f, "not needed", ctx.andrew, %{})
+    assert %{triage: "dropped"} = row(ctx, f)
+    assert_released_children(ctx, f, g, k)
+  end
+
+  test "23, 5 (sunna/queue#7, #9): a filing folded into its source unattaches its own filings and finishes a fold into it first",
+       ctx do
+    {s, f, g, k} = nested(ctx, "fold")
+    assert {:ok, ^f} = fold(ctx, f, s)
+    assert %{triage: "folded"} = row(ctx, f)
+    assert_released_children(ctx, f, g, k)
+  end
+
   # ---- a fold stopped partway, its source then closed (sunna/queue#9) ----
 
   test "5 (sunna/queue#9): a fold stopped after its first write is finished as its source is dropped, archived or dropped by a mark's answer",

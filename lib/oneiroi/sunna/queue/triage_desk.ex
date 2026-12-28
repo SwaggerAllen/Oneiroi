@@ -293,6 +293,9 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
       with {:ok, page} <- in_triage(h, n),
            :ok <- not_folding(h, page),
            :ok <- decider(page, actor, ctx),
+           # A filing may be a source itself (sunna/queue#7, #9): a fold
+           # into it stopped partway is finished before it closes.
+           :ok <- finish_folds_into(h, n),
            {:ok, _} <-
              dispatch(h, %C.DecideTriage{
                at: nil,
@@ -302,8 +305,11 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
                conversation: ctx[:conversation],
                surface: ctx[:surface],
                note: note
-             }) do
-        release(h, page, "dropped", actor, note)
+             }),
+           {:ok, _} = done <- release(h, page, "dropped", actor, note) do
+        # Its own filings still in triage stay there, unattached.
+        source_closed(h, n, "dropped")
+        done
       end
     end)
   end
@@ -322,6 +328,7 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
            :ok <- unmarked(page, "folded"),
            {:ok, %{task: source, act: act}} <- attached(page),
            :ok <- folder(h, source, actor),
+           :ok <- finish_folds_into(h, n),
            waits = fold_waits(h, n, source),
            :ok <- fold_loop(h, n, source, waits),
            {:ok, _} <-
@@ -349,8 +356,12 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
                surface: ctx[:surface],
                fold: %{source: source, act: act},
                note: attrs[:note] || "folded into ##{source}"
-             }) do
-        release(h, page, "folded", actor, attrs[:note])
+             }),
+           {:ok, _} = done <- release(h, page, "folded", actor, attrs[:note]) do
+        # Its own filings still in triage stay there, unattached
+        # (sunna/queue#7): the task they were filed from is closed.
+        source_closed(h, n, "folded into ##{source}")
+        done
       end
     end)
   end
@@ -1120,9 +1131,32 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
   release manager cleared), and at every boot. Usually none.
   """
   @spec take_all_free(String.t()) :: :ok
-  def take_all_free(h) do
+  def take_all_free(h), do: take_free_passes(h, free_count(h))
+
+  # Pass after pass while one takes something up: a close taken up may
+  # complete its task and so free another's, tried earlier in the pass
+  # while its wait still stood. A pass that leaves as many held as it
+  # found (a close still waiting, or one read no head) ends it.
+  defp take_free_passes(_h, 0), do: :ok
+
+  defp take_free_passes(h, count) do
     for task <- free_held(h), do: take_free(h, task)
-    :ok
+
+    case free_count(h) do
+      fewer when fewer < count -> take_free_passes(h, fewer)
+      _same -> :ok
+    end
+  end
+
+  defp free_count(h) do
+    Scope.platform(fn ->
+      Repo.aggregate(
+        from(a in S.Activity,
+          where: a.household_id == ^h and not is_nil(a.held_close) and a.held_by == ^[]
+        ),
+        :count
+      )
+    end)
   end
 
   defp free_held(h) do
