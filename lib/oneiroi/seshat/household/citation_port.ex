@@ -26,5 +26,11 @@ defmodule Oneiroi.Seshat.Household.CitationPort do
   def unit_metadata(resident_id, targets), do: Units.metadata(resident_id, targets)
 
   @impl true
+  def unit_metadata_named(resident_id, targets), do: Units.metadata_named(resident_id, targets)
+
+  @impl true
+  def unit_texts(resident_id, targets), do: Units.texts(resident_id, targets)
+
+  @impl true
   def thread(actor, resident_id, name), do: Threads.read(actor, resident_id, name)
 end

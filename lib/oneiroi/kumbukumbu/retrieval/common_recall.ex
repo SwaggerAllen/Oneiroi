@@ -12,6 +12,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
   alias Oneiroi.Kumbukumbu.MemoryStore
   alias Oneiroi.Kumbukumbu.Retrieval.Index
   alias Oneiroi.Kumbukumbu.RetrievalStore
+  alias Oneiroi.Ref.Kinds
   alias Oneiroi.Scope
 
   defmodule Candidate do
@@ -46,6 +47,49 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
           }
   end
 
+  # The kinds common recall admits (kumbukumbu#217), as a citation's
+  # kind names them: the one rule its admission reads its candidates by
+  # (`Oneiroi.Brain.Plugins.Recall`) and the traversal language reaches
+  # by (kumbukumbu/traversal#4). Her bookmarks and turns; the records with
+  # chunks of their own; noun documents and their parts; her houses'
+  # current records; and her documents, every kind the kind table does
+  # not name as something else, in no folder kept to its deliberate
+  # surfaces. Repository internals, outside copies, feeds and
+  # correspondence keep those surfaces; machine copies without source
+  # closure cannot be admitted on a folder label.
+  @own ~w(bookmark transcript)
+  @chunked ~w(journal scenes position letter)
+  @noun_parts ~w(noun observation alias)
+  @house "house"
+  @separate ~w(journal scenes archive mail feeds external correspondence portraits nouns)
+
+  @doc "The kinds with record chunks of their own (kumbukumbu/retrieval#6)."
+  @spec chunked_kinds() :: [String.t()]
+  def chunked_kinds, do: @chunked
+
+  @doc "A noun document's kinds: the noun and its parts."
+  @spec noun_part_kinds() :: [String.t()]
+  def noun_part_kinds, do: @noun_parts
+
+  @doc "The folders whose documents keep their deliberate surfaces alone."
+  @spec separate_folders() :: [String.t()]
+  def separate_folders, do: @separate
+
+  @doc """
+  Whether common recall admits records of `kind` (kumbukumbu#217), as a
+  citation names it (`journal` for `<slug>:journal/<day>/<n>`).
+  """
+  @spec admits_kind?(String.t()) :: boolean()
+  def admits_kind?(kind) when kind in @own or kind in @chunked or kind in @noun_parts, do: true
+  def admits_kind?(@house), do: true
+
+  def admits_kind?(kind) when is_binary(kind),
+    do: kind != "" and kind not in @separate and kind not in named_kinds()
+
+  def admits_kind?(_kind), do: false
+
+  defp named_kinds, do: Enum.map(Kinds.all(), & &1.kind)
+
   @doc "Join owner-resolved aliases and topic evidence only onto currently admitted canonical rows."
   def supplied(rows, origins) do
     Enum.map(rows, fn row ->
@@ -79,7 +123,9 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
         tokens: Config.fetch!(:kumbukumbu, :explore_tokens)
       },
       min_score: Config.fetch!(:kumbukumbu, :common_memory_relevance_threshold) / 100,
-      kind_window: 7
+      # Six first opportunities for distinct qualifying kinds: seven
+      # cannot fit in six anchors (kumbukumbu/retrieval#12).
+      kind_window: 6
     }
   end
 
@@ -294,7 +340,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
         true
 
       %{"person" => p, "domain" => d} when is_binary(p) and is_binary(d) ->
-        room == %{person: p, domain: d}
+        room == :all or room == %{person: p, domain: d}
 
       _ ->
         false
@@ -370,9 +416,19 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
     allowed =
       permitted_keys(id, lookup, Domains.rooms_current(id, key))
 
+    # What the splat tool brought from any domain of hers is kept and
+    # teaches: memories in different domains may be connected, and their
+    # domains move only to the turn, through its ledger
+    # (kumbukumbu/edges#3, kumbukumbu/domains#17).
+    everywhere =
+      if Enum.any?(uses, &(&1[:via] == "splat")),
+        do: permitted_keys(id, lookup, :all),
+        else: allowed
+
     for u <- uses,
-        keep?(u, allowed, lookup),
-        own_account?(u) or Enum.all?(route_endpoints(u[:evidence]), &MapSet.member?(allowed, &1)),
+        reach = if(u[:via] == "splat", do: everywhere, else: allowed),
+        keep?(u, reach, lookup),
+        own_account?(u) or Enum.all?(route_endpoints(u[:evidence]), &MapSet.member?(reach, &1)),
         meta = Map.get(lookup, reference(u)) || %{} do
       evidence = Map.merge(Map.delete(meta, :target), Map.get(u, :evidence) || %{})
       current = Map.get(meta, :target, u.target)

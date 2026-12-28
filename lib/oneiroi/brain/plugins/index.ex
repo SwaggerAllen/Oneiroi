@@ -1,6 +1,8 @@
 defmodule Oneiroi.Brain.Plugins.Index do
   @moduledoc """
-  The ranked index (kumbukumbu#46). A first-party plugin (brain#68): code that entered by review,
+  Default context's recall part: the splat's anchors, its reached room
+  and its cut line (kumbukumbu/retrieval#11), or the reason there were
+  no anchors. A first-party plugin (brain#68): code that entered by review,
   under the same manifest as every plugin.
   """
   @behaviour Oneiroi.Brain.Plugins.Plugin
@@ -35,7 +37,16 @@ defmodule Oneiroi.Brain.Plugins.Index do
         else: "direct only, semantic unavailable"
 
     reason =
-      "Common recall (#{semantic}): #{index.considered} considered, #{length(common)} returned, #{index.tokens} tokens"
+      case index[:splat] do
+        %{reason: why} when not is_nil(why) ->
+          "The splat (kumbukumbu/retrieval#11): no anchors (#{why}), #{index.considered} considered, #{index.tokens} tokens"
+
+        %{placed: placed} = splat ->
+          "The splat (kumbukumbu/retrieval#11, #{semantic}): #{index.considered} considered, #{length(common) - placed} anchors, #{placed} reached, #{splat.cut} left out#{if splat.time_cut, do: ", cut short by time", else: ""}, #{index.tokens} tokens"
+
+        nil ->
+          "Common recall (#{semantic}): #{index.considered} considered, #{length(common)} returned, #{index.tokens} tokens"
+      end
 
     "index"
     |> section(index.text, reason, %{
@@ -149,7 +160,8 @@ defmodule Oneiroi.Brain.Plugins.Index do
   # What the preview says of the turn's recall text (kumbukumbu#249,
   # brain#41): whose words it is and how many paragraphs it queries.
   defp preview_reason(:none, _count),
-    do: "Recall text: none, the opening is the platform's own wording; recalled by recency"
+    do:
+      "Recall text: none, the opening is the platform's own wording; no anchors, nothing to compare (kumbukumbu/retrieval#11)"
 
   defp preview_reason(recall, count) do
     words =
@@ -158,6 +170,7 @@ defmodule Oneiroi.Brain.Plugins.Index do
         else: "the opening's words, whole"
 
     unit = if count == 1, do: "paragraph", else: "paragraphs"
-    "Recall text: #{words}; #{count} #{unit}, queried at the turn"
+
+    "Recall text: #{words}; #{count} #{unit}, queried at the turn, where the splat runs (kumbukumbu/retrieval#11)"
   end
 end

@@ -447,9 +447,67 @@
       "projection": "common-2",
       "score": 1.0,
       "target": "position/1"
+    },
+    {
+      "budget": {
+        "outcome": "reached"
+      },
+      "deduplicated": false,
+      "labels": [
+        {
+          "kind": "common_room"
+        }
+      ],
+      "origins": [
+        {
+          "origin": "reached",
+          "path": [
+            {
+              "from": "bookmark/1",
+              "label": "learned",
+              "to": "journal/2019-01-01/1",
+              "type": "memory"
+            }
+          ]
+        }
+      ],
+      "pairs": [],
+      "paragraph": null,
+      "projection": "common-2",
+      "score": 0.5,
+      "target": "journal/2019-01-01/1"
+    },
+    {
+      "budget": {
+        "outcome": "reached"
+      },
+      "deduplicated": false,
+      "labels": [
+        {
+          "kind": "common_room"
+        }
+      ],
+      "origins": [
+        {
+          "origin": "reached",
+          "path": [
+            {
+              "from": "bookmark/1",
+              "label": "learned",
+              "to": "letter/3",
+              "type": "memory"
+            }
+          ]
+        }
+      ],
+      "pairs": [],
+      "paragraph": null,
+      "projection": "common-2",
+      "score": 0.4,
+      "target": "letter/3"
     }
   ],
-  "considered": 13,
+  "considered": 11,
   "drawn": [
     "bookmark/2"
   ],
@@ -516,11 +574,11 @@
     {
       "budget": {
         "lines": 8,
-        "outcome": "budget",
+        "outcome": "below_threshold",
         "spent": 160,
         "tokens": 1500
       },
-      "deduplicated": true,
+      "deduplicated": false,
       "labels": [
         {
           "kind": "common_room"
@@ -530,18 +588,6 @@
         {
           "origin": "similarity",
           "path": []
-        },
-        {
-          "origin": "learned",
-          "path": [
-            {
-              "from": "bookmark/1",
-              "label": "learned",
-              "to": "letter/3",
-              "type": "memory"
-            }
-          ],
-          "weight": 0.4
         }
       ],
       "pairs": [
@@ -580,8 +626,8 @@
       ],
       "paragraph": 4,
       "projection": "common-2",
-      "reason": "budget",
-      "score": 0.3781989024996103,
+      "reason": "below_threshold",
+      "score": 0.2581989024996103,
       "target": "letter/3"
     },
     {
@@ -642,74 +688,6 @@
       "reason": "below_threshold",
       "score": 0.19999999999999996,
       "target": "journal/2020-02-01/4"
-    },
-    {
-      "budget": {
-        "lines": 8,
-        "outcome": "below_threshold",
-        "spent": 160,
-        "tokens": 1500
-      },
-      "deduplicated": false,
-      "labels": [
-        {
-          "kind": "common_room"
-        }
-      ],
-      "origins": [
-        {
-          "origin": "learned",
-          "path": [
-            {
-              "from": "bookmark/1",
-              "label": "learned",
-              "to": "lineage:LINEAGE",
-              "type": "memory"
-            }
-          ],
-          "weight": 0.6
-        }
-      ],
-      "pairs": [],
-      "paragraph": 4,
-      "projection": "common-2",
-      "reason": "below_threshold",
-      "score": 0.18,
-      "target": "wiki/unreached-1"
-    },
-    {
-      "budget": {
-        "lines": 8,
-        "outcome": "below_threshold",
-        "spent": 160,
-        "tokens": 1500
-      },
-      "deduplicated": false,
-      "labels": [
-        {
-          "kind": "common_room"
-        }
-      ],
-      "origins": [
-        {
-          "origin": "learned",
-          "path": [
-            {
-              "from": "bookmark/1",
-              "label": "learned",
-              "to": "journal/2019-01-01/1",
-              "type": "memory"
-            }
-          ],
-          "weight": 0.5
-        }
-      ],
-      "pairs": [],
-      "paragraph": 4,
-      "projection": "common-2",
-      "reason": "below_threshold",
-      "score": 0.15,
-      "target": "journal/2019-01-01/1"
     }
   ],
   "ranked": [
@@ -720,7 +698,9 @@
     "journal/2020-02-01/1",
     "OBSERVATION",
     "bookmark/1",
-    "position/1"
+    "position/1",
+    "journal/2019-01-01/1",
+    "letter/3"
   ],
   "run": {
     "candidates": [
@@ -1203,7 +1183,7 @@
           },
           {
             "paragraph": 4,
-            "score": 0.3781989024996103
+            "score": 0.2581989024996103
           }
         ],
         "target": "letter/3"
@@ -1262,50 +1242,6 @@
           }
         ],
         "target": "journal/2020-02-01/4"
-      },
-      {
-        "pairs": [],
-        "scores": [
-          {
-            "paragraph": 1,
-            "score": 0.0
-          },
-          {
-            "paragraph": 2,
-            "score": 0.0
-          },
-          {
-            "paragraph": 3,
-            "score": 0.0
-          },
-          {
-            "paragraph": 4,
-            "score": 0.18
-          }
-        ],
-        "target": "wiki/unreached-1"
-      },
-      {
-        "pairs": [],
-        "scores": [
-          {
-            "paragraph": 1,
-            "score": 0.0
-          },
-          {
-            "paragraph": 2,
-            "score": 0.0
-          },
-          {
-            "paragraph": 3,
-            "score": 0.0
-          },
-          {
-            "paragraph": 4,
-            "score": 0.15
-          }
-        ],
-        "target": "journal/2019-01-01/1"
       }
     ],
     "fallback": false,
@@ -1636,11 +1572,11 @@
     {
       "budget": {
         "lines": 8,
-        "outcome": "budget",
+        "outcome": "below_threshold",
         "spent": 160,
         "tokens": 1500
       },
-      "deduplicated": true,
+      "deduplicated": false,
       "labels": [
         {
           "kind": "common_room"
@@ -1650,18 +1586,6 @@
         {
           "origin": "similarity",
           "path": []
-        },
-        {
-          "origin": "learned",
-          "path": [
-            {
-              "from": "bookmark/1",
-              "label": "learned",
-              "to": "letter/3",
-              "type": "memory"
-            }
-          ],
-          "weight": 0.4
         }
       ],
       "pairs": [
@@ -1700,7 +1624,7 @@
       ],
       "paragraph": 4,
       "projection": "common-2",
-      "score": 0.3781989024996103,
+      "score": 0.2581989024996103,
       "target": "letter/3"
     },
     {
@@ -1760,72 +1684,6 @@
       "projection": "common-2",
       "score": 0.19999999999999996,
       "target": "journal/2020-02-01/4"
-    },
-    {
-      "budget": {
-        "lines": 8,
-        "outcome": "below_threshold",
-        "spent": 160,
-        "tokens": 1500
-      },
-      "deduplicated": false,
-      "labels": [
-        {
-          "kind": "common_room"
-        }
-      ],
-      "origins": [
-        {
-          "origin": "learned",
-          "path": [
-            {
-              "from": "bookmark/1",
-              "label": "learned",
-              "to": "lineage:LINEAGE",
-              "type": "memory"
-            }
-          ],
-          "weight": 0.6
-        }
-      ],
-      "pairs": [],
-      "paragraph": 4,
-      "projection": "common-2",
-      "score": 0.18,
-      "target": "wiki/unreached-1"
-    },
-    {
-      "budget": {
-        "lines": 8,
-        "outcome": "below_threshold",
-        "spent": 160,
-        "tokens": 1500
-      },
-      "deduplicated": false,
-      "labels": [
-        {
-          "kind": "common_room"
-        }
-      ],
-      "origins": [
-        {
-          "origin": "learned",
-          "path": [
-            {
-              "from": "bookmark/1",
-              "label": "learned",
-              "to": "journal/2019-01-01/1",
-              "type": "memory"
-            }
-          ],
-          "weight": 0.5
-        }
-      ],
-      "pairs": [],
-      "paragraph": 4,
-      "projection": "common-2",
-      "score": 0.15,
-      "target": "journal/2019-01-01/1"
     }
   ],
   "semantic": true

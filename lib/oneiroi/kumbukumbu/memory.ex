@@ -70,9 +70,9 @@ defmodule Oneiroi.Kumbukumbu.Memory do
     do: Memories.change_bookmark_citation(arg1, arg2, arg3, arg4, arg5, arg6)
   )
 
-  defexport(citation_arrivals(arg1, arg2, arg3, arg4, arg5),
-    do: Memories.citation_arrivals(arg1, arg2, arg3, arg4, arg5)
-  )
+  defexport(splat(arg1, arg2, arg3, arg4), do: Memories.splat(arg1, arg2, arg3, arg4))
+  defexport(splat_record_lines(arg1, arg2), do: Memories.splat_record_lines(arg1, arg2))
+  defexport(splat_decide(arg1, arg2, arg3), do: Memories.splat_decide(arg1, arg2, arg3))
 
   defexport(classified_labels(arg1, arg2, arg3), do: Memories.classified_labels(arg1, arg2, arg3))
 
@@ -306,6 +306,9 @@ defmodule Oneiroi.Kumbukumbu.Memory do
   @doc false
   def errors do
     [
+      {:kumbukumbu_splat_failed,
+       "a read of the splat's spread raised or exited: the anchors stood and the room said the spread failed (kumbukumbu/retrieval#11)",
+       remedy: "nothing to do in the turn; the next turn's splat reads again"},
       {:kumbukumbu_no_such_turn, "no captured turn in the session has that ref",
        remedy: "anchor on a captured turn, or pass anchor_at for one still in flight"},
       {:kumbukumbu_not_the_witness, "the tag set is the witness's to decide (spec §6.3)",

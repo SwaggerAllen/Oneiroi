@@ -192,6 +192,21 @@ defmodule Oneiroi.Brain.Toolkit.Uses do
   # Plain text has no proof of which units were delivered. Only renderers
   # may supply the intervals. An output citation still comes from the
   # successful write's submitted words.
+  # The splat tool's returns are returned items of the turn's retrieval
+  # record, each with every path it came by, and teach by default
+  # context's one rule (kumbukumbu/edges#3).
+  def from_call("memory_splat", _args, %Delivery{} = delivery, _slug) do
+    for fact <- Delivery.facts(delivery, "splat") do
+      case fact do
+        %{evidence: %{paths: paths} = evidence} ->
+          fact |> Map.put(:paths, paths) |> Map.put(:evidence, Map.delete(evidence, :paths))
+
+        _other ->
+          fact
+      end
+    end
+  end
+
   def from_call(name, _args, %Delivery{} = delivery, _slug), do: Delivery.facts(delivery, name)
 
   # What a document written through the flow cites is used by writing it.

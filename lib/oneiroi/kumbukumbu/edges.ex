@@ -46,8 +46,8 @@ defmodule Oneiroi.Kumbukumbu.Edges do
 
   defexport(below_floor?(arg1, arg2), span: false, do: Weights.below_floor?(arg1, arg2))
 
-  defexport(bookmark_citations_authored(arg1, arg2, arg3),
-    do: BookmarkCitations.authored(arg1, arg2, arg3)
+  defexport(bookmark_citations_authored(arg1, arg2, arg3, arg4),
+    do: BookmarkCitations.authored(arg1, arg2, arg3, arg4)
   )
 
   defexport(bookmark_citations_change(arg1, arg2, arg3, arg4, arg5),

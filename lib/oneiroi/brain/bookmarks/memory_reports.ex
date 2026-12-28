@@ -19,7 +19,7 @@ defmodule Oneiroi.Brain.Bookmarks.MemoryReports do
     [
       spec(
         "memory_report",
-        "The memory door (seshat#134): one door for what went wrong with your memory. kind handling names a noun part id in subject and a reason (wrong_match, wrong_alias, should_have_merged for a merge or proposal, wrong_domain or other). Withdraw to release a hold. She corrects a noun fact with a superseding observation. kind correction fixes a fact in a record (a date, a name, a number, a citation, an attribution, a quotation) that you read whole this turn: subject is the record (a library path, or your own record as bookmark/12, letter/4, transcript/<key>#<turn>, journal/<day>#<n>, scenes/<day>#<n>), old is the exact words as you read them, new what they should read. kind not_found says you looked for something and could not find it: what you looked for, where you looked (looked_cited, citations, or a memory_traverse expression you ran, as you wrote it; looked_named, each search as you would describe it), and with found_later where it turned up (found). reason is one of #{Enum.join(reasons["correction"], ", ")} for a correction, #{Enum.join(reasons["not_found"], ", ")} for a not-found; other is your words when the reason is other. account is your short account for the platform, which reads it without your record's words: never quote them, a path, a citation or a chain of moves in it. Check the effect and its domain before confirming. The first filing call files nothing: it answers the report exactly as the platform will read it and a confirm code; call again with confirm to file. Corrections never erase: the old words stay in the record's history beside the correction. Not this door: report_file (your witness, a protected rail), platform_report (the machinery), memory_feedback (retrieval's ranking); a stance, a tag, a domain or a classification each has its own tool, and the door names it.",
+        "The memory door (seshat#134): one door for what went wrong with your memory. kind handling names a noun part id in subject and a reason (wrong_match, wrong_alias, should_have_merged for a merge or proposal, wrong_domain or other). Withdraw to release a hold. She corrects a noun fact with a superseding observation. kind correction fixes a fact in a record (a date, a name, a number, a citation, an attribution, a quotation) that you read whole this turn: subject is the record (a library path, or your own record as bookmark/12, letter/4, transcript/<key>#<turn>, journal/<day>#<n>, scenes/<day>#<n>), old is the exact words as you read them, new what they should read. kind not_found says you looked for something and could not find it: what you looked for, where you looked (looked_cited, citations, or a memory_traverse expression you ran, as you wrote it; looked_run, a splat run you looked in: its run number, the expression it ran and, when it ran in a turn, that turn as <slug>:transcript/<conversation>/<turn>; looked_named, each search as you would describe it), and with found_later where it turned up (found). reason is one of #{Enum.join(reasons["correction"], ", ")} for a correction, #{Enum.join(reasons["not_found"], ", ")} for a not-found; other is your words when the reason is other. account is your short account for the platform, which reads it without your record's words: never quote them, a path, a citation or a chain of moves in it. Check the effect and its domain before confirming. The first filing call files nothing: it answers the report exactly as the platform will read it and a confirm code; call again with confirm to file. Corrections never erase: the old words stay in the record's history beside the correction. Not this door: report_file (your witness, a protected rail), platform_report (the machinery), memory_feedback (retrieval's ranking); a stance, a tag, a domain or a classification each has its own tool, and the door names it.",
         %{
           kind: %{type: "string", enum: ~w(correction not_found handling)},
           subject: %{type: "string"},
@@ -31,6 +31,18 @@ defmodule Oneiroi.Brain.Bookmarks.MemoryReports do
           account: %{type: "string"},
           what: %{type: "string"},
           looked_cited: %{type: "array", items: %{type: "string"}},
+          looked_run: %{
+            type: "array",
+            items: %{
+              type: "object",
+              properties: %{
+                turn: %{type: "string"},
+                run: %{type: "integer"},
+                expression: %{type: "string"}
+              },
+              required: [:run, :expression]
+            }
+          },
           looked_named: %{type: "array", items: %{type: "string"}},
           found: %{type: "string"},
           confirm: %{type: "string"}
@@ -41,7 +53,10 @@ defmodule Oneiroi.Brain.Bookmarks.MemoryReports do
           %{when: {"kind", ~w(handling)}, all: ~w(subject)},
           %{when: {"kind", ~w(correction)}, all: ~w(subject old new)},
           %{when: {"kind", ~w(not_found)}, all: ~w(what)},
-          %{when: {"kind", ~w(not_found)}, at_least_one: ~w(looked_cited looked_named)},
+          %{
+            when: {"kind", ~w(not_found)},
+            at_least_one: ~w(looked_cited looked_run looked_named)
+          },
           %{when: {"reason", ~w(other)}, all: ~w(other)},
           %{when: {"reason", ~w(found_later)}, all: ~w(found)}
         ]
@@ -127,10 +142,17 @@ defmodule Oneiroi.Brain.Bookmarks.MemoryReports do
   def call("memory_report", args, turn) do
     allowed =
       case args["kind"] do
-        "handling" -> ~w(kind subject reason other account confirm)
-        "correction" -> ~w(kind subject old new version reason other account confirm)
-        "not_found" -> ~w(kind reason other account what looked_cited looked_named found confirm)
-        _ -> Map.keys(args)
+        "handling" ->
+          ~w(kind subject reason other account confirm)
+
+        "correction" ->
+          ~w(kind subject old new version reason other account confirm)
+
+        "not_found" ->
+          ~w(kind reason other account what looked_cited looked_run looked_named found confirm)
+
+        _ ->
+          Map.keys(args)
       end
 
     case Map.keys(args) -- allowed do

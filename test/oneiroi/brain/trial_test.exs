@@ -549,7 +549,9 @@ defmodule Oneiroi.Brain.TrialTest do
     # Her react on a house post (brain#190): answered, numbered, nothing kept.
     {"household_react", %{thread: "2026-10-26-herons", post: "trunk", glyph: "🌿"}},
     # A delegated session's fire (brain#223): answered as it would be, nothing opened.
-    {"session_fire", %{outcome: "A note.", scope: ["scratch/a.md"], prompt: "Write it."}}
+    {"session_fire", %{outcome: "A note.", scope: ["scratch/a.md"], prompt: "Write it."}},
+    # Her default expression (brain/bookmarks#2): answered, nothing set.
+    {"memory_splat_default", %{clear: true}}
   ]
 
   defp calls(tools) do

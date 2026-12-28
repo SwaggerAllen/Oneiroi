@@ -318,6 +318,8 @@ defmodule Oneiroi.Brain.Tools.Verbs.Mapping do
     {"tag_list", "list", kind: "tags"},
     {"tag_propose", "propose", kind: "tag", rename: %{"name" => "slug"}},
     {"memory_traverse", "traverse", rename: %{"offset" => "from"}},
+    {"memory_splat", "splat", []},
+    {"memory_splat_default", "set_splat_default", []},
     {"memory_use", "list_memory_use", rename: %{"about" => "target", "offset" => "from"}},
     {"memory_use", "read", at: [memory_use: %{"turn" => "turn"}], rename: %{"offset" => "from"}},
     # noun

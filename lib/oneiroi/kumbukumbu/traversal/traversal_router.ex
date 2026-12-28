@@ -4,11 +4,14 @@ defmodule Oneiroi.Kumbukumbu.Traversal.TraversalRouter do
     aggregate: "Oneiroi.Kumbukumbu.TraversalLog",
     prefix: "traversal-",
     commands: "Oneiroi.Kumbukumbu.Conversation.Commands",
-    dispatching: ~w(RecordTraversal),
+    dispatching: ~w(RecordTraversal SetSplatDefault),
     # A continuation reads the run it picks up, and readback the turn's
     # runs, as soon as the call has answered: the dispatch waits on the
     # eventual projection by name (apsu#41).
-    awaiting: [{"RecordTraversal", ["kumbukumbu_traversal"]}]
+    awaiting: [
+      {"RecordTraversal", ["kumbukumbu_traversal"]},
+      {"SetSplatDefault", ["kumbukumbu_traversal"]}
+    ]
 
   alias Oneiroi.Kumbukumbu.Error
 

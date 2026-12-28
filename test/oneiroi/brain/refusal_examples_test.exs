@@ -243,6 +243,14 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
     # Task #148 (brain#223) adds the delegated session's fire, denied to runners.
     additions = additions ++ [["session", "fire", "session_fire", "deny"]]
 
+    # Task #60 (brain/bookmarks#2) adds the splat and her default expression.
+    additions =
+      additions ++
+        [
+          ["memory", "splat", "memory_splat", "deny"],
+          ["memory", "splat_default", "memory_splat_default", "deny"]
+        ]
+
     # Task #257 (sunna/work#3) adds her yes and her share, denied to runners.
     additions =
       additions ++
