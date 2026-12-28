@@ -76,6 +76,7 @@ defmodule Oneiroi.Brain.Tools.Verbs.Mapping do
     question_alias: %{"task" => {:task_of, "alias"}, "question" => "alias"}
   ]
   @mark [mark: %{"task" => "n"}]
+  @batch [batch: %{"batch" => "n"}]
   @house_thread [house_path: %{"thread" => "path"}]
   @house_reply [
     reply: %{"thread" => "thread", "in_reply_to" => "post"},
@@ -369,9 +370,27 @@ defmodule Oneiroi.Brain.Tools.Verbs.Mapping do
      at: @mark, rename: %{"outcome" => "answer", "new_outcome" => "outcome"}},
     {"queue_mark_refer", "refer_mark", at: @mark, rename: %{"new_outcome" => "outcome"}},
     {"queue_mark_withdraw", "withdraw", at: @mark, rename: %{"note" => "reason"}},
-    {"queue_batch", "read", at: [batch: %{"batch" => "n"}]},
+    {"queue_batch", "read", at: @batch},
     {"queue_batch_preview", "preview_batch", rename: %{"offset" => "from"}},
     {"queue_backlog", "list", kind: "backlog"},
+    # The batch writes, a resident's on the house queue too (sunna/backlog#5, #8).
+    {"queue_batch_make", "make_batch", []},
+    {"queue_batch_edit", "edit_batch", at: @batch},
+    {"queue_batch_open", "open_batch", at: @batch},
+    {"queue_batch_close", "close_batch", at: @batch},
+    {"queue_batch_delete", "delete_batch", at: @batch},
+    # Residents' triage of the backlog (sunna/queue#16 to #20, sunna/backlog#5 to #9).
+    {"queue_task_priority", "set_priority", at: @task},
+    {"queue_task_list", "list_tasks", []},
+    {"queue_batch_place", "place_tasks", at: @batch},
+    {"queue_batch_unplace", "unplace_tasks", []},
+    # The entry moved is its address; top or bottom is position, as a new
+    # batch's is, since to names a person (brain/tools#3's shared fields).
+    {"queue_backlog_move", "move_entry",
+     at: [batch: %{"batch" => "n"}, task: %{"task" => "n"}], rename: %{"position" => "to"}},
+    {"queue_bulk", "change_tasks", []},
+    {"queue_restore", "restore", at: @task},
+    {"queue_task_reset", "reset_task", at: @task, rename: %{"note" => "reason"}},
     {"queue_answer", "answer", at: @question, rename: %{"text" => "answer"}},
     {"queue_archive", "archive", at: @task},
     {"queue_decide", "decide", at: @step},
@@ -434,7 +453,7 @@ defmodule Oneiroi.Brain.Tools.Verbs.Mapping do
     # standing offer she accepts, as she agrees to a contract.
     {"work_consent", "accept", at: [work_reads: %{}]},
     # One earlier work session shared with him: consent, so a tool of its
-    # own (brain/tools#16); publish is the house's, never his.
+    # own (brain/tools#17); publish is the house's, never his.
     {"work_session_share", "share_session", at: [transcript: %{"session_key" => "session"}]},
     # noun-family seeds
     {"seed_cite", "cite", at: [seed: %{"number" => "n"}], rename: %{"moment" => "turn"}},
@@ -522,10 +541,10 @@ defmodule Oneiroi.Brain.Tools.Verbs.Mapping do
     {"surface_proposals", "list", kind: "surface-proposals"}
   ]
 
-  @doc "Handlers with no new call, each named with why (brain/tools#16, brain/tools#12)."
+  @doc "Handlers with no new call, each named with why (brain/tools#17, brain/tools#12)."
   def excluded do
     witness =
-      ~w(queue_label_define queue_label_retire queue_batch_make queue_batch_edit queue_batch_open queue_batch_close queue_batch_delete)
+      ~w(queue_label_define queue_label_retire)
 
     resting =
       ~w(surface_set_core surface_set_kind surface_define surface_remove surface_adopt surface_decline)
@@ -534,7 +553,7 @@ defmodule Oneiroi.Brain.Tools.Verbs.Mapping do
     |> Map.merge(Map.new(resting, &{&1, :resting}))
   end
 
-  @doc "The succession process's actions that stay one noun tool (brain/tools#16)."
+  @doc "The succession process's actions that stay one noun tool (brain/tools#17)."
   def succession_kept do
     ~w(succession_open succession_decline succession_stop succession_catalog succession_pool succession_question succession_tag succession_c0 succession_workspace succession_packet succession_panel succession_screen succession_judge succession_results succession_room succession_evidence succession_nominate succession_nominee succession_encounter succession_consent succession_farewell succession_next)
   end

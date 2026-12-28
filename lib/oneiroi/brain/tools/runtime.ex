@@ -652,7 +652,7 @@ defmodule Oneiroi.Brain.Tools.Runtime do
   end
 
   # The succession process's actions are one noun tool still
-  # (brain/tools#16); its status and proposal have verbs of their own.
+  # (brain/tools#17); its status and proposal have verbs of their own.
   defp succession_call(name, args, turn, mode) do
     if args["action"] in ["status", "propose"],
       do: {:refused, noun_refusal(name, args, her_slug(turn))},
