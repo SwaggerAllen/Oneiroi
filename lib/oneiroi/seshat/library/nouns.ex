@@ -159,25 +159,30 @@ defmodule Oneiroi.Seshat.Library.Nouns do
   end
 
   defp change(id, rows, %{"op" => "framing", "text" => text} = a, by) when is_binary(text) do
+    docs = NounView.project(rows, fn _ -> true end)
+
     with :ok <- words(text),
-         {:ok, labels} <- his_labels(id, by, a) do
-      case a["revises"] do
+         {:ok, prior} <- framing_prior(rows, a["revises"]),
+         {:ok, labels} <- his_labels(id, by, a, prior),
+         {:ok, links} <- links(%{docs: docs}, %{"text" => text, "links" => named(prior, a)}) do
+      fields = %{"text" => text, "labels" => labels, "links" => links}
+
+      case prior do
         nil ->
           fid = NounBook.new_id("framing")
 
           {:ok,
            [
-             NounBook.row("framing", nil, by, %{
-               "id" => fid,
-               "statement" => fid,
-               "text" => text,
-               "group" => a["group"] == true,
-               "labels" => labels
-             })
+             NounBook.row(
+               "framing",
+               nil,
+               by,
+               Map.merge(fields, %{"id" => fid, "statement" => fid, "group" => a["group"] == true})
+             )
            ]}
 
-        root ->
-          revise_framing(rows, root, %{"text" => text, "labels" => labels}, by)
+        v ->
+          {:ok, revise(v, fields, by)}
       end
     end
   end
@@ -380,20 +385,18 @@ defmodule Oneiroi.Seshat.Library.Nouns do
   defp statement(c, "state", a) do
     with :ok <- goal(c.doc),
          {:ok, fields} <- part_fields(a),
-         {:ok, labels} <- his_labels(c.id, c.by, a),
+         {:ok, prior} <- part_prior(c.doc, a["revises"]),
+         {:ok, labels} <- his_labels(c.id, c.by, a, prior),
          {:ok, links} <-
            links(c, %{
              "text" => fields["text"],
-             "links" => List.wrap(a["links"]) ++ List.wrap(fields["replaced_by"])
+             "links" => named(prior, a) ++ List.wrap(fields["replaced_by"])
            }) do
       fields = Map.merge(fields, %{"labels" => labels, "links" => links})
 
-      case a["revises"] do
-        nil ->
-          {:ok, [new_part(c, fields)]}
-
-        root ->
-          revise_part(c, root, fields)
+      case prior do
+        nil -> {:ok, [new_part(c, fields)]}
+        v -> {:ok, revise(v, fields, c.by)}
       end
     end
   end
@@ -417,13 +420,15 @@ defmodule Oneiroi.Seshat.Library.Nouns do
 
   defp statement(c, "propose_wording", a) do
     with :ok <- words(a["text"]),
-         %{} = v <- current(c.doc, a["part"]) do
+         %{} = v <- current(c.doc, a["part"]),
+         {:ok, links} <- links(c, %{"text" => a["text"]}) do
       {:ok,
        [
          NounBook.row("propose_wording", v["noun"], c.by, %{
            "part" => v["statement"],
            "statement" => v["statement"],
            "text" => a["text"],
+           "links" => links,
            "labels" => v["labels"],
            "requires" => [v["id"]]
          })
@@ -473,7 +478,7 @@ defmodule Oneiroi.Seshat.Library.Nouns do
   defp statement(c, op, a) when op in ~w(adopt decline_offer) do
     case Enum.find(c.doc.offers, &(&1["id"] == a["part"] and &1["state"] == "offered")) do
       nil -> refuse("No line offered to him with that id.")
-      o -> {:ok, adoption(c, op, o)}
+      o -> adoption(c, op, o)
     end
   end
 
@@ -506,19 +511,33 @@ defmodule Oneiroi.Seshat.Library.Nouns do
     end
   end
 
-  defp revise_part(c, root, fields) do
-    case current(c.doc, root) do
+  defp part_prior(_doc, nil), do: {:ok, nil}
+
+  defp part_prior(doc, root) do
+    case current(doc, root) do
       nil -> refuse("No current part of his statement with that id.")
-      v -> {:ok, revise(v, fields, c.by)}
+      v -> {:ok, v}
     end
   end
 
-  defp revise_framing(rows, root, fields, by) do
+  defp framing_prior(_rows, nil), do: {:ok, nil}
+
+  defp framing_prior(rows, root) do
     case Enum.find(Goals.framing(rows), &(&1["statement"] == root)) do
       nil -> refuse("No current framing part with that id.")
-      current -> {:ok, revise(current, fields, by)}
+      v -> {:ok, v}
     end
   end
+
+  # The noun links he names apart from the text: those he gives now, or
+  # else those the version he revises carried apart from its own text
+  # (kumbukumbu/memory#9).
+  defp named(_prior, %{"links" => links}), do: List.wrap(links)
+  defp named(nil, _), do: []
+  defp named(v, _), do: carried(v)
+
+  defp carried(v),
+    do: (v["links"] || []) -- (NounView.cited(v["text"]) ++ List.wrap(v["replaced_by"]))
 
   defp answer(c, "dismiss", candidate, _) do
     {:ok,
@@ -535,15 +554,17 @@ defmodule Oneiroi.Seshat.Library.Nouns do
   # that moment (kumbukumbu/memory#9); the part cites nothing of the
   # candidate, so his widening it carries no quote with it.
   defp answer(c, "confirm", candidate, _) do
-    part =
-      new_part(%{c | noun: candidate["noun"]}, %{
-        "part" => "what",
-        "text" => candidate["text"],
-        "labels" => candidate["labels"],
-        "links" => []
-      })
+    with {:ok, links} <- links(c, %{"text" => candidate["text"]}) do
+      part =
+        new_part(%{c | noun: candidate["noun"]}, %{
+          "part" => "what",
+          "text" => candidate["text"],
+          "labels" => candidate["labels"],
+          "links" => links
+        })
 
-    {:ok, [made(c, "confirm", candidate, part, candidate["labels"]), part]}
+      {:ok, [made(c, "confirm", candidate, part, candidate["labels"]), part]}
+    end
   end
 
   defp answer(c, "rewrite", candidate, a) do
@@ -551,13 +572,14 @@ defmodule Oneiroi.Seshat.Library.Nouns do
 
     with :ok <- words(a["text"]),
          true <- kind in (@statement_parts -- ["status"]),
-         {:ok, labels} <- his_labels(c.id, c.by, a) do
+         {:ok, labels} <- his_labels(c.id, c.by, a),
+         {:ok, links} <- links(c, %{"text" => a["text"]}) do
       part =
         new_part(%{c | noun: candidate["noun"]}, %{
           "part" => kind,
           "text" => a["text"],
           "labels" => labels,
-          "links" => []
+          "links" => links
         })
 
       {:ok, [made(c, "rewrite", candidate, part, narrowest([candidate["labels"], labels])), part]}
@@ -584,19 +606,21 @@ defmodule Oneiroi.Seshat.Library.Nouns do
         "requires" => [o["id"]]
       })
 
-    if op == "adopt" do
+    with "adopt" <- op,
+         {:ok, links} <- links(c, %{"text" => o["text"]}) do
       part =
         new_part(%{c | noun: o["noun"]}, %{
           "part" => o["line_part"] || "what",
           "text" => o["text"],
           "labels" => o["labels"],
-          "links" => [],
+          "links" => links,
           "adopted" => o["id"]
         })
 
-      [answer, if(o["order"], do: Map.put(part, "order", o["order"]), else: part)]
+      {:ok, [answer, if(o["order"], do: Map.put(part, "order", o["order"]), else: part)]}
     else
-      [answer]
+      "decline_offer" -> {:ok, [answer]}
+      e -> e
     end
   end
 
@@ -624,8 +648,15 @@ defmodule Oneiroi.Seshat.Library.Nouns do
   # A new version of a statement or framing part: a marker in the old
   # version's domain says it is no longer current, so a reader who
   # reaches the old one and not the new reads the part as absent, never
-  # as its earlier words (kumbukumbu/memory#9).
+  # as its earlier words (kumbukumbu/memory#9). Unless the caller gives
+  # them, its links are its own text's and those the old one carried
+  # apart from its text.
   def revise(v, fields, by) do
+    fields =
+      Map.put_new_lazy(fields, "links", fn ->
+        Enum.uniq(NounView.cited(fields["text"] || v["text"]) ++ carried(v))
+      end)
+
     marker =
       NounBook.row("revised", v["noun"], by, %{
         "part" => v["id"],
@@ -739,6 +770,14 @@ defmodule Oneiroi.Seshat.Library.Nouns do
 
   defp his_labels(_, _, _), do: {:ok, @common}
 
+  # A new version keeps the domain of the version it replaces unless he
+  # names another (kumbukumbu/memory#9).
+  defp his_labels(id, by, a, prior) do
+    if is_nil(prior) or is_binary(a["domain"]),
+      do: his_labels(id, by, a),
+      else: {:ok, prior["labels"]}
+  end
+
   # A quoted candidate: his whole sentence, verbatim, citing the turn
   # (kumbukumbu/memory#5), in the turn's domain or narrower.
   defp quoted(id, %{"quote" => quote} = a, kind, by) when is_binary(quote) do
@@ -828,7 +867,7 @@ defmodule Oneiroi.Seshat.Library.Nouns do
   end
 
   defp links(c, a) do
-    embedded = for %{kind: "noun", ref: ref} <- Citations.extract(a["text"]), do: "noun/" <> ref
+    embedded = NounView.cited(a["text"])
 
     sources =
       case a["source"] do

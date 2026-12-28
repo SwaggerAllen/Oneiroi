@@ -127,11 +127,15 @@ defmodule Oneiroi.Seshat.Library.Goals do
   @doc "The rendering of `rows` as `reachable` admits them."
   def render_rows(rows, reachable) do
     docs = NounView.project(rows, reachable)
+    nouns = MapSet.new(Enum.flat_map(docs, & &1.sides))
 
+    # A framing part citing a noun the reader cannot reach is absent
+    # whole, as a statement part is (kumbukumbu/memory#9).
     framing =
       rows
       |> Enum.filter(
-        &(is_nil(&1["noun"]) and &1["op"] in ~w(framing revised withdraw adopt) and reachable.(&1))
+        &(is_nil(&1["noun"]) and &1["op"] in ~w(framing revised withdraw adopt) and reachable.(&1) and
+            Enum.all?((&1["links"] || []) ++ NounView.cited(&1["text"]), fn n -> n in nouns end))
       )
       |> framing()
       |> Map.new(&{&1["statement"], &1})

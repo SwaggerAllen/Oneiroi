@@ -747,7 +747,8 @@ defmodule Oneiroi.Seshat.GoalsTest do
       "noun" => lantern.noun,
       "part" => "done",
       "text" => "Done looks like: …and enough to cover a year's costs.\n\n",
-      "revises" => rehab["id"]
+      "revises" => rehab["id"],
+      "domain" => "common_room"
     })
 
     house = named(c, "Lantern", c.house)

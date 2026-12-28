@@ -2230,6 +2230,7 @@ export type NounPart = {
   // quoted candidate, a proposed wording or side, an offered line.
   noun?: string | null; part?: string; status?: string; label?: string; written_by?: string; written_at?: string;
   statement?: string; side?: string; signed_side?: string; answered?: string; offer?: boolean;
+  labels?: { kind?: string; domain?: string; person?: string }[];
 };
 export type NounDocument = {
   noun: string; sides: string[]; name: string; kind: string; full: boolean; retired: boolean;

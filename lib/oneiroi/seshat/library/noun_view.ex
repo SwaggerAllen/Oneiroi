@@ -14,6 +14,7 @@ defmodule Oneiroi.Seshat.Library.NounView do
   after a split (kumbukumbu/memory#8).
   """
   alias Oneiroi.Config
+  alias Oneiroi.Seshat.Citations
 
   @label "The history as this reading reaches it"
   @names ~w(create alias)
@@ -266,6 +267,12 @@ defmodule Oneiroi.Seshat.Library.NounView do
         Enum.any?(row["links"] || [], &(&1 in doc.sides)),
         do: %{noun: key, observation: row["id"]}
   end
+
+  @doc "The nouns a text cites (kumbukumbu#210)."
+  def cited(text) when is_binary(text),
+    do: for(%{kind: "noun", ref: ref} <- Citations.extract(text), do: "noun/" <> ref)
+
+  def cited(_), do: []
 
   def find(docs, "portraits/" <> _ = ref) do
     Enum.find(docs, fn d ->
