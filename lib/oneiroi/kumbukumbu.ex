@@ -92,6 +92,9 @@ defmodule Oneiroi.Kumbukumbu do
   def telemetry_events, do: registry(:telemetry_events)
 
   @impl Oneiroi.Component
+  def pubsub_topics, do: registry(:pubsub_topics)
+
+  @impl Oneiroi.Component
   # Read on every error built (`Oneiroi.Error.build!/6`): every kind is
   # the subsystem's that builds it (apsu#93), gathered once.
   def errors, do: Registry.gathered(__MODULE__, :errors)
