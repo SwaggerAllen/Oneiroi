@@ -4,7 +4,7 @@
 
 /** An activity plugin's enable unit as the house lists it (sunna/queue#34). */
 export interface ActivityPluginListed {
-  activities: ({ gated: boolean; holders: string[]; key: string; verbs: string[]; })[];
+  activities: ({ gated: boolean; holders: string[]; key: string; settings: ({ bound: number | null; key: string; kind: string; witness_only: boolean; })[]; verbs: string[]; })[];
   asks: ({ key: string; kind: string; label: string; })[];
   builtin: boolean;
   enabled: { at: string | null; by: string | null; note: string | null; } | null;
@@ -2226,6 +2226,8 @@ export interface ScheduleBody {
   holds?: { digest: boolean; quiet_hours: boolean; };
   label: string;
   project: string;
+  /** Its steps' settings, whole; left out keeps what it gave. */
+  settings?: ScheduleSetting[];
   template: string;
   time: string;
 }
@@ -2261,6 +2263,15 @@ export interface ScheduleFiring {
   key: string;
   outcome: string;
   until: string | null;
+}
+
+/** A setting a schedule gives a step of its template (sunna/queue#36). */
+export interface ScheduleSetting {
+  key: string;
+  /** The template step it is given to: its position, `2.1`, or `2.1/<assignee>` for one resident's step held by each resident. */
+  step: string;
+  /** The value: text, a number, true or false, or a list of the catalog's parts. */
+  value: unknown;
 }
 
 /** The schedule route's today (sunna, spec §6.7): every time is HH:MM in the resident's zone. */
@@ -2600,6 +2611,7 @@ export interface TemplateSchedule {
   last_day: string | null;
   last_outcome: string | null;
   project: string | null;
+  settings: ScheduleSetting[];
   template: string;
   time: string;
 }

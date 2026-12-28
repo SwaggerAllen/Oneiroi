@@ -118,6 +118,12 @@ export const pluggedOverview: QueueOverview = {
       defined_at: '2026-12-01T10:00:00Z',
       layers: [[{ name: 'Draft', type: 'draft', role: 'author' }], [{ name: 'Transfer', type: 'decision-transfer', role: 'builder' }]],
     },
+    {
+      name: 'house-checkin',
+      title: "The house's check-in",
+      defined_at: '2026-12-01T10:00:00Z',
+      layers: [[{ name: 'Open the check-in thread', type: 'checkin-thread' }], [{ name: 'Check in', type: 'checkin-reply', role: 'each-resident', artifact: 'thread' }]],
+    },
   ],
 };
 
@@ -132,6 +138,7 @@ export const schedules: TemplateSchedules = {
       template: 'influencer-day',
       project: 'community',
       holders: {},
+      settings: [],
       holds: { quiet_hours: true, digest: false },
       last_day: '2026-12-28',
       last_outcome: 'happened',
@@ -144,6 +151,7 @@ export const schedules: TemplateSchedules = {
       template: 'house-checkin',
       project: 'check-ins',
       holders: {},
+      settings: [{ step: '2.1/resident:r1', key: 'words', value: 'How did the call go?' }],
       holds: { quiet_hours: false, digest: false },
       last_day: null,
       last_outcome: null,

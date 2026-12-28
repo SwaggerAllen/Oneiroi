@@ -1,10 +1,13 @@
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { api } from '../../api/client';
 import { create } from 'zustand';
 import type { QueueOverview, QueueSpec } from '../../api/types';
 import { Field, Said, Select } from '../settings/common';
 import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
-import { differsFromStarter, GATED, glyph, holderChoices, holderWords, LETS, position, slugify, templateProblems, TYPES, type DrawnLayer, type Names, type TemplateSpec } from './queueText';
+import { differsFromStarter, GATED, glyph, holderChoices, holderWords, LETS, position, ROLE_WORDS, slugify, TEMPLATE_ROLES, templateProblems, TYPES, type DrawnLayer, type Names, type StepSettings, type TemplateSpec } from './queueText';
+import { declaredFor, type DeclaredSetting } from './scheduleText';
 import { LayersDrawn } from './TaskPage';
 import { TemplateGates } from './Gates';
 import { REVIEWS_BY_GATE, reviewsDiffer } from './gateText';
@@ -38,6 +41,9 @@ const draftsOf = (layers: QueueSpec[][]): TemplateDraft[][] => {
       action: s.action ?? null,
       optional: s.optional === true,
       throwback: at(s.throwback),
+      // Its plugin and settings ride along, so a save keeps them (sunna/queue#27, #36).
+      plugin: s.plugin ?? null,
+      settings: (s.settings as StepSettings | null | undefined) ?? null,
     })),
   );
 };
@@ -47,8 +53,10 @@ const positioned = (layers: TemplateDraft[][]): TemplateSpec[][] => {
   const where = new Map<string, string>();
   layers.forEach((l, i) => l.forEach((d, j) => where.set(d.key, position(i, j))));
   return layers.map((l) =>
-    l.map(({ key: _key, ...s }) => ({
+    l.map(({ key: _key, plugin, settings, ...s }) => ({
       ...s,
+      ...(plugin ? { plugin } : {}),
+      ...(settings && Object.keys(settings).length > 0 ? { settings } : {}),
       // A member chosen is the holder; the old role goes (sunna#93).
       role: s.assignee ? null : s.role,
       name: s.name.trim(),
@@ -314,16 +322,19 @@ type Fields = Omit<TemplateDraft, 'key'> & { layer: number };
  * One activity of a template (the queue mocks' Template · one activity):
  * its name (every task made from the template shows it), type, the role
  * holding it, its layer, the slot it works on, what approving lets
- * happen and where a refusal goes, and whether it is optional. Saved into
+ * happen and where a refusal goes, whether it is optional, and the values
+ * it gives its plugin's settings (sunna/queue#36). Saved into
  * the template's draft; the template is saved whole from its page.
  */
 export function TemplateActivity({ name, at, overview: q }: { name: string; at: string; overview: QueueOverview }) {
   const nav = useWorkNav();
+  const { key: QUEUE, space } = useQueueSpace();
+  const plugins = useQuery({ queryKey: [...QUEUE, 'plugins'], queryFn: api.activityPlugins, enabled: space.kind === 'house' });
   const [d, put] = useDraft(name, q);
   const [i, j] = at.split('.').map((x) => Number(x) - 1);
   const s = at === 'new' ? null : (d.layers[i]?.[j] ?? null);
   const [f, setF] = useState<Fields>(() =>
-    s ? { ...s, layer: i } : { name: '', type: '', assignee: 'unknown', role: null, artifact: null, destination: null, action: null, optional: false, throwback: null, layer: Math.max(d.layers.length - 1, 0) },
+    s ? { ...s, layer: i } : { name: '', type: '', assignee: 'unknown', role: null, artifact: null, destination: null, action: null, optional: false, throwback: null, plugin: null, settings: null, layer: Math.max(d.layers.length - 1, 0) },
   );
   if (at !== 'new' && !s) return <p className={css.refused}>{name} has no activity {at}.</p>;
   const set = (patch: Partial<Fields>) => setF({ ...f, ...patch });
@@ -365,14 +376,20 @@ export function TemplateActivity({ name, at, overview: q }: { name: string; at: 
           ))}
         </Select>
         {/* Fixed in the template, whoever opens the task (sunna#93). */}
-        <Select label="Held by" value={f.assignee ?? ''} onChange={(v) => set({ assignee: v, role: null })}>
-          {!f.assignee && <option value="">{holderWords(f, namesOf(q))}</option>}
+        {/* A member, a role the task resolves as it opens, or each resident (sunna/queue#36). */}
+        <Select label="Held by" value={f.assignee ?? (f.role && f.role !== 'unknown' ? `role:${f.role}` : 'unknown')} onChange={(v) => set(v.startsWith('role:') ? { assignee: null, role: v.slice('role:'.length) } : { assignee: v, role: null })}>
           {holderChoices(q.members, f.type).map((h) => (
             <option key={h.value} value={h.value}>
               {h.value === q.me ? `${h.label} (you)` : h.label}
             </option>
           ))}
+          {TEMPLATE_ROLES.map((r) => (
+            <option key={r} value={`role:${r}`}>
+              {r === 'each-resident' ? ROLE_WORDS[r] : `by role: ${ROLE_WORDS[r]}`}
+            </option>
+          ))}
         </Select>
+        <StepSettingsFields declared={declaredFor(f, plugins.data?.plugins ?? [])} f={f} overview={q} onChange={(settings) => set({ settings })} />
         <Select label="Layer" value={String(f.layer)} onChange={(v) => set({ layer: Number(v) })}>
           {Array.from({ length: d.layers.length + 1 }, (_, k) => (
             <option key={k} value={String(k)}>
@@ -428,5 +445,77 @@ export function TemplateActivity({ name, at, overview: q }: { name: string; at: 
         <span className={css.meta}>Saved into the template here; the template itself is saved from its page.</span>
       </section>
     </>
+  );
+}
+
+const shown = (v: unknown) => (v === undefined || v === null ? '' : Array.isArray(v) ? v.join(', ') : String(v));
+
+/** A field's text made its value by the setting's kind; blank is not given. */
+function valueOf(d: DeclaredSetting, text: string): unknown {
+  const t = text.trim();
+  if (!t) return undefined;
+  if (d.kind === 'integer') return Number(t);
+  if (d.kind === 'parts') return t.split(',').map((p) => p.trim()).filter(Boolean);
+  return t;
+}
+
+function put(values: Record<string, unknown>, key: string, v: unknown): Record<string, unknown> {
+  const { [key]: _old, ...rest } = values;
+  return v === undefined ? rest : { ...rest, [key]: v };
+}
+
+/**
+ * The values a template step gives its plugin's settings (sunna/queue#36):
+ * one field each, and on a step held by each resident, each resident's
+ * own beside them. A setting only the witness gives is his here too: the
+ * server refuses it from anyone else, and the field says so.
+ */
+function StepSettingsFields({ declared, f, overview: q, onChange }: { declared: DeclaredSetting[]; f: { role?: string | null; assignee?: string | null; settings?: StepSettings | null }; overview: QueueOverview; onChange: (s: StepSettings | null) => void }) {
+  // The text as typed, so a list's comma stays while it is written.
+  const [texts, setTexts] = useState<Record<string, string>>({});
+  if (declared.length === 0) return null;
+  const witness = q.me.startsWith('witness:');
+  const settings: StepSettings = f.settings ?? {};
+  const each = !f.assignee && f.role === 'each-resident';
+  const residents = q.members.filter((m) => m.kind === 'resident');
+  const save = (next: StepSettings) => onChange(Object.keys(next).length > 0 ? next : null);
+  const field = (d: DeclaredSetting, label: string, value: unknown, change: (v: unknown) => void) => (
+    <div key={label} className={css.column}>
+      {d.kind === 'boolean' ? (
+        <label className={css.check}>
+          <input type="checkbox" disabled={d.witness_only && !witness} checked={value === true} onChange={(e) => change(e.target.checked ? true : undefined)} /> {label}
+        </label>
+      ) : (
+        <Field
+          label={label}
+          value={texts[label] ?? shown(value)}
+          disabled={d.witness_only && !witness}
+          maxLength={d.bound ?? undefined}
+          onChange={(e) => {
+            setTexts({ ...texts, [label]: e.target.value });
+            change(valueOf(d, e.target.value));
+          }}
+        />
+      )}
+      {d.witness_only && <span className={css.meta}>{witness ? 'Only a witness gives this one.' : "The witness's to give."}</span>}
+    </div>
+  );
+  return (
+    <section className={css.column} aria-label="Its settings">
+      <span className={css.meta}>Its settings: a blank one is not given, and the opener or the schedule may give it; the later wins.</span>
+      {declared.map((d) => field(d, `Setting ${d.key}${d.kind === 'parts' ? ' (comma separated)' : ''}`, settings[d.key], (v) => save(put(settings, d.key, v) as StepSettings)))}
+      {each &&
+        residents.flatMap((r) =>
+          declared.map((d) =>
+            field(d, `Setting ${d.key} for ${r.name}`, settings.each?.[r.assignee]?.[d.key], (v) => {
+              const mine = put(settings.each?.[r.assignee] ?? {}, d.key, v);
+              const { [r.assignee]: _old, ...others } = settings.each ?? {};
+              const nextEach = Object.keys(mine).length > 0 ? { ...others, [r.assignee]: mine } : others;
+              const { each: _e, ...base } = settings;
+              save((Object.keys(nextEach).length > 0 ? { ...base, each: nextEach } : base) as StepSettings);
+            }),
+          ),
+        )}
+    </section>
   );
 }
