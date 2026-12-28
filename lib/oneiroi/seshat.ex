@@ -75,6 +75,7 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Seshat.Annotations
   alias Oneiroi.Seshat.Citations
+  alias Oneiroi.Seshat.Error, as: SeshatError
   alias Oneiroi.Seshat.Household
   alias Oneiroi.Seshat.Journal
   alias Oneiroi.Seshat.Kinds
@@ -195,6 +196,16 @@ defmodule Oneiroi.Seshat do
           {:ok, {:succession, String.t()}} | {:error, term()}
   defexport(succession_space(actor, resident \\ nil),
     do: Household.succession_space(actor, resident)
+  )
+
+  @doc """
+  The refusal of a members' read at a commit the house's repository does
+  not hold (seshat/household#6), for a caller that says it by name.
+  """
+  @spec household_commit_unknown(String.t()) :: map()
+  defexport(household_commit_unknown(at),
+    span: false,
+    do: SeshatError.new(:seshat_commit_unknown, :seshat_household_read_at_unknown, commit: at)
   )
 
   @doc """

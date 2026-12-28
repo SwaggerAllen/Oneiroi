@@ -401,19 +401,11 @@ defmodule Oneiroi.Seshat.Household.Reading do
 
   defp pinned(%{view: now}, at, _head), do: at_commit(now, at)
 
-  # A commit the house does not hold is refused by name, never read at
-  # the head instead (seshat/household#6).
+  # A commit the house does not hold comes back as the repository's own
+  # refusal, which each caller says in its own words (her tool, the
+  # citation resolver, the members' route: seshat/household#6).
   defp at_commit(now, at) do
-    case Workspace.at_commit(now, at) do
-      {:ok, view} ->
-        {:ok, %{view: view}, at}
-
-      {:error, %{kind: :sima_qian_repos_absent}} ->
-        {:error, Error.new(:seshat_commit_unknown, :seshat_household_read_at_unknown, commit: at)}
-
-      {:error, _} = refused ->
-        refused
-    end
+    with {:ok, view} <- Workspace.at_commit(now, at), do: {:ok, %{view: view}, at}
   end
 
   @doc false

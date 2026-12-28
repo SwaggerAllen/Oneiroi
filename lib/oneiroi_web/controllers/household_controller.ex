@@ -64,6 +64,10 @@ defmodule OneiroiWeb.HouseholdController do
         doc = Map.put(doc, :head, Seshat.household_last_changed(actor(conn), doc.path))
         json(conn, OneiroiWeb.OutputCitations.household(actor(conn), doc))
 
+      # A commit the house does not hold, named as such (seshat/household#6).
+      {:error, %{kind: :sima_qian_repos_absent}} when opts != [] ->
+        error(conn, 404, Seshat.household_commit_unknown(opts[:at]))
+
       {:error, e} ->
         error(conn, 404, e)
     end
