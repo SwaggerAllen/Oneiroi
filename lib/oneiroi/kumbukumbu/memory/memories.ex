@@ -27,6 +27,8 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   alias Oneiroi.Kumbukumbu.Domains
   alias Oneiroi.Kumbukumbu.Edges
   alias Oneiroi.Kumbukumbu.Error
+
+  require Logger
   alias Oneiroi.Kumbukumbu.Events.Memory, as: Events
   alias Oneiroi.Kumbukumbu.Letters
   alias Oneiroi.Kumbukumbu.MemoryStore
@@ -1215,12 +1217,31 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
     rescue
       # A turn never fails for a splat (kumbukumbu/retrieval#11): a read
       # around the spread that fails leaves the anchors standing.
-      _error -> splat_failed(anchors, opts)
+      error ->
+        splat_failed(
+          anchors,
+          opts,
+          Error.caught(:kumbukumbu_splat_failed, :kumbukumbu_splat_spread, error)
+        )
     catch
-      :exit, _reason -> splat_failed(anchors, opts)
+      :exit, reason ->
+        splat_failed(
+          anchors,
+          opts,
+          Error.caught(:kumbukumbu_splat_failed, :kumbukumbu_splat_spread_exit, reason)
+        )
     after
       Agent.stop(memo)
     end
+  end
+
+  defp splat_failed(anchors, opts, failure) do
+    Logger.warning(
+      "kumbukumbu: the splat's spread failed; the anchors stand (kumbukumbu/retrieval#11)",
+      Oneiroi.Error.metadata(failure)
+    )
+
+    splat_failed(anchors, opts)
   end
 
   defp splat_failed(anchors, opts),

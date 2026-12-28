@@ -1742,32 +1742,10 @@ defmodule Oneiroi.Brain.Plugins.Recall do
           "bookmark/" <> n <- [local.(c)],
           do: String.to_integer(n)
 
-    record = put_in(result.record, ["splat", "doors"], doors(index, slug))
-
-    # Each anchor with its own labels, as it was returned
-    # (kumbukumbu/traversal#6).
-    piece_labels = Map.new(index.pieces, &{&1.ref, &1.labels})
-
     record =
-      update_in(record, ["splat", "anchors"], fn anchors ->
-        Enum.map(anchors, &Map.put(&1, "labels", piece_labels[local.(&1["citation"])] || []))
-      end)
-
-    record =
-      update_in(record, ["splat", "placed"], fn placed ->
-        Enum.map(
-          placed,
-          &Map.put(&1, "labels", get_in(metas, [local.(&1["citation"]), :labels]) || [])
-        )
-      end)
-
-    record =
-      update_in(record, ["splat", "waypoints"], fn ws ->
-        Enum.map(
-          ws || [],
-          &Map.put(&1, "labels", get_in(metas, [local.(&1["citation"]), :labels]) || [])
-        )
-      end)
+      result.record
+      |> put_in(["splat", "doors"], doors(index, slug))
+      |> labelled_record(index, local, metas)
 
     Map.merge(index, %{
       text: text,
@@ -1785,6 +1763,24 @@ defmodule Oneiroi.Brain.Plugins.Recall do
         cut: length(result.cuts)
       }
     })
+  end
+
+  # Each anchor with its own labels, as it was returned, and each reached
+  # record and waypoint with its own (kumbukumbu/traversal#6).
+  defp labelled_record(record, index, local, metas) do
+    piece_labels = Map.new(index.pieces, &{&1.ref, &1.labels})
+    meta_labels = &(get_in(metas, [local.(&1["citation"]), :labels]) || [])
+
+    record
+    |> update_in(["splat", "anchors"], fn anchors ->
+      Enum.map(anchors, &Map.put(&1, "labels", piece_labels[local.(&1["citation"])] || []))
+    end)
+    |> update_in(["splat", "placed"], fn placed ->
+      Enum.map(placed, &Map.put(&1, "labels", meta_labels.(&1)))
+    end)
+    |> update_in(["splat", "waypoints"], fn ws ->
+      Enum.map(ws || [], &Map.put(&1, "labels", meta_labels.(&1)))
+    end)
   end
 
   # The metadata of the reached records and waypoints: hers in one batch,

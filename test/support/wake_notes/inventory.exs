@@ -23,6 +23,9 @@ defmodule Oneiroi.WakeNotes.Inventory do
   @doc "Every entry, as a map with file, unit, kind and reason."
   def entries do
     [
+      # oneiroi/kumbukumbu/traversal/service.ex
+      other("lib/oneiroi/kumbukumbu/traversal/service.ex", "fetch/2", @tools),
+
       # oneiroi/agathos_daimon/agreements.ex
       other(
         "lib/oneiroi/agathos_daimon/agreements.ex",

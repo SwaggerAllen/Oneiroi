@@ -34,6 +34,10 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Splat do
   anchor had left out and the call that continues them.
   """
 
+  require Logger
+
+  alias Oneiroi.Kumbukumbu.Error
+
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Retrieval
   alias Oneiroi.Kumbukumbu.Traversal.{Engine, Expression, View}
@@ -159,11 +163,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Splat do
 
         records ->
           texts = Enum.map(plans, &elem(&1, 0))
-
-          case guarded(fn -> placed(records, texts, anchors, draws, limits, opts) end) do
-            {:ok, result} -> {result, records}
-            :failed -> {empty(false, true), []}
-          end
+          placed_or_failed(records, texts, anchors, draws, limits, opts)
       end
 
     Map.merge(result, %{
@@ -204,13 +204,30 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Splat do
     }
   end
 
+  defp placed_or_failed(records, texts, anchors, draws, limits, opts) do
+    case guarded(fn -> placed(records, texts, anchors, draws, limits, opts) end) do
+      {:ok, result} -> {result, records}
+      :failed -> {empty(false, true), []}
+    end
+  end
+
   # A read that raises or exits answers :failed, never the caller's exit.
   defp guarded(fun) do
     {:ok, fun.()}
   rescue
-    _error -> :failed
+    error -> failed(Error.caught(:kumbukumbu_splat_failed, :kumbukumbu_splat_read, error))
   catch
-    :exit, _reason -> :failed
+    :exit, reason ->
+      failed(Error.caught(:kumbukumbu_splat_failed, :kumbukumbu_splat_read_exit, reason))
+  end
+
+  defp failed(failure) do
+    Logger.warning(
+      "kumbukumbu: a read of the splat's spread failed; the anchors stand (kumbukumbu/retrieval#11)",
+      Oneiroi.Error.metadata(failure)
+    )
+
+    :failed
   end
 
   # The reached room out of what the run's records reached.
@@ -299,15 +316,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Splat do
   # The task's own failure is its answer, so a read that raises inside
   # it never exits the turn's process through the link.
   defp run(plans, graph, ms) do
-    task =
-      Task.async(fn ->
-        guarded(fn ->
-          Enum.map(plans, fn ast ->
-            %{record: rec} = Engine.run(ast, graph, %{fanout: nil, total: nil})
-            rec
-          end)
-        end)
-      end)
+    task = Task.async(fn -> guarded(fn -> Enum.map(plans, &run_one(&1, graph)) end) end)
 
     case Task.yield(task, ms) || Task.shutdown(task, :brutal_kill) do
       {:ok, {:ok, records}} -> records
@@ -315,6 +324,11 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Splat do
       {:exit, _reason} -> :failed
       _late -> :timeout
     end
+  end
+
+  defp run_one(ast, graph) do
+    %{record: rec} = Engine.run(ast, graph, %{fanout: nil, total: nil})
+    rec
   end
 
   # Every record any branch reached, with every connection into it and
@@ -525,19 +539,19 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Splat do
         {st, cuts ++ [cut(cand, "per_anchor")]}
 
       true ->
-        case line_of(st, cand.citation) do
-          {st, nil} ->
-            {st, cuts}
-
-          {st, line} ->
-            cand = Map.put(cand, :line, line)
-            cost = cost(cand, st)
-
-            if st.tokens + cost > limits.tokens,
-              do: {st, cuts ++ [cut(cand, "tokens")]},
-              else: {put(st, cand, cand.anchor, "rating", cost), cuts}
-        end
+        rest_line(line_of(st, cand.citation), cand, cuts, limits)
     end
+  end
+
+  defp rest_line({st, nil}, _cand, cuts, _limits), do: {st, cuts}
+
+  defp rest_line({st, line}, cand, cuts, limits) do
+    cand = Map.put(cand, :line, line)
+    cost = cost(cand, st)
+
+    if st.tokens + cost > limits.tokens,
+      do: {st, cuts ++ [cut(cand, "tokens")]},
+      else: {put(st, cand, cand.anchor, "rating", cost), cuts}
   end
 
   # The citation share (kumbukumbu/edges#2): each source's authored
@@ -783,27 +797,13 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Splat do
       Map.new(Enum.with_index(Enum.map(s["anchors"], & &1["citation"]) ++ (s["draws"] || [])))
 
     placed =
-      for p <- s["placed"], vis.(p["citation"]), [first | rest] <- [items[p["citation"]] || []] do
-        all =
-          case routes_of.(p["citation"]) do
-            [] -> Enum.filter([first.route | first.routes], &is_map/1)
-            all -> all
-          end
-
-        Map.merge(first, %{
-          route_count: max(length(all), Enum.sum(Enum.map([first | rest], & &1.route_count))),
-          all_routes: all,
-          why: why_line(all, order, &short(owner(p["citation"]), &1)),
-          anchor: first.route.start,
-          by: p["by"],
-          labels: p["labels"] || []
-        })
-      end
+      for p <- s["placed"],
+          vis.(p["citation"]),
+          [first | rest] <- [items[p["citation"]] || []],
+          do: view_placed(p, first, rest, routes_of.(p["citation"]), order)
 
     cuts = view_cuts(s["cuts"], vis, items)
-    shows? = &(reader == :her or vis.(&1["citation"]))
-    doors = Enum.filter(s["doors"] || [], shows?)
-    kept = Enum.filter(s["withheld"] || [], shows?)
+    {doors, kept} = view_kept(s, reader, vis)
     failed = s["failed"] == true
 
     %{
@@ -825,6 +825,26 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Splat do
       failed: failed,
       notices: view_notices(s["time_cut"] == true, failed, doors, kept)
     }
+  end
+
+  # The doors and the withheld line: hers whole, the witness's less what
+  # is sealed from him (kumbukumbu/retrieval#15).
+  defp view_kept(s, reader, vis) do
+    shows? = &(reader == :her or vis.(&1["citation"]))
+    {Enum.filter(s["doors"] || [], shows?), Enum.filter(s["withheld"] || [], shows?)}
+  end
+
+  defp view_placed(p, first, rest, routes, order) do
+    all = if routes == [], do: Enum.filter([first.route | first.routes], &is_map/1), else: routes
+
+    Map.merge(first, %{
+      route_count: max(length(all), Enum.sum(Enum.map([first | rest], & &1.route_count))),
+      all_routes: all,
+      why: why_line(all, order, &short(owner(p["citation"]), &1)),
+      anchor: first.route.start,
+      by: p["by"],
+      labels: p["labels"] || []
+    })
   end
 
   defp owner(citation), do: citation |> Expression.elements() |> hd()
