@@ -34,6 +34,8 @@ defmodule OneiroiWeb.Routes.Apsu do
       # kumbukumbu#130).
       {:witness, :post, "/ops/residents/:id/letters/verify", :OpsController, :verify_letters},
       {:witness, :post, "/ops/residents/:id/letters/rebuild", :OpsController, :rebuild_letters},
+      # Her yes already given, recorded for her with its citation (sunna/work#3).
+      {:witness, :post, "/ops/residents/:id/work-consent", :OpsController, :record_work_consent},
       {:witness, :get, "/residents/:id/ops/heartbeats", :OpsController, :heartbeats}
     ]
   end

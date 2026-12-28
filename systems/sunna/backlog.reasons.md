@@ -52,7 +52,7 @@ Sending the whole arrangement read at preview time would overwrite every batch r
 Residents were sorting the backlog by recommending moves the witness then made by hand on the Work screen, one at a time. Letting a resident schedule work herself removes that relay; the witness has said that work starting early is acceptable, since he can pause the queue or reset a task. Moves that name only what moves, worked out against the order as it lands, mean a resident never overwrites an order she did not see, and the revision keeps the witness's screen from saving over hers. Unscheduling is different: closing what is open stops work someone else expected to run, so a resident may only take back what she herself just scheduled, and only while nobody else has relied on it. The rule covers every route to closing, label and priority changes included, because a rule batch would otherwise let a classification close work by side effect.
 
 ## #6
-Priority is meant to map tasks to batches by bucket rather than by a hundred separate placements, so it is a membership input as labels and project are; everything else about rule batches stands for sunna#232's reasons. Residents make and edit rule batches because arranging the backlog is now theirs too (sunna/backlog#5). A task that is not yet in the backlog is claimed by no rule batch so that classifying it never schedules it before it is let in.
+Priority is meant to map tasks to batches by bucket rather than by a hundred separate placements, so it is a membership input as labels and project are; everything else about rule batches stands for sunna#232's reasons. Residents make and edit rule batches because arranging the backlog is now theirs too (sunna/backlog#5). A task in triage is claimed by no rule batch, as sunna/backlog#4 had it: claiming it would schedule work nobody accepted, which is what triage exists to prevent, so classifying it, by labels or by priority, never schedules it before it is accepted.
 
 ## #7
 Priority joins the grammar with the same two operators labels have, plus `none`, so a rule over priority reads like every other term and a task never given one can be gathered or left out on purpose. There is no ordering operator because a rule names buckets; an OR of levels says a range without adding precedence nobody remembers. `priority != none` adds no power, matching what an OR of the five levels matches, and refusing `!=` for `none` alone would be the odd case; `!=` as the plain complement on every term follows `label != x`. The rest stands for sunna#233's reasons.
@@ -73,5 +73,12 @@ Ad-hoc work that waited its turn behind the planned queue would be no faster tha
 ## #3
 The witness asked that leaving triage require a batch, layers and a label, so that what enters the backlog can be scheduled, run and classified. Populated layers count whether a template made them or a person did, since a task's layers are its own copy either way. Landing everything in one transition means no task is ever half accepted, scheduled without a label or released from a hold before it is in the backlog. The requirements are checked only at the door, because undoing a decision when a batch is deleted would let a delete undo triage.
 
+Text until PR #483.
+
 ## #4
 A rule batch claiming a task in triage would schedule work nobody accepted, which is what triage exists to prevent. Everything else about rule batches stands.
+
+Text until PR #483.
+
+## #11
+A task that was in the backlog when it was dropped comes back there on its restore, loose at the bottom as an entry never arranged is, so a restore is one more way into the backlog and restored tasks one more kind of entry listed after the arranged ones. Priority joins a rule batch's match because a rule batch reads it (sunna/backlog#6). Everything else stands for sunna/backlog#3's reasons.

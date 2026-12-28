@@ -458,36 +458,34 @@ defmodule Oneiroi.Sunna.Queue.Task.Reset do
 
   defp resetter(_task, %{actor: %{kind: :witness}}), do: :ok
 
-  # A resident picks a template at her accept of a task in triage that
-  # she owns (sunna/backlog#3).
-  defp resetter(%{triage: %{state: "open"}} = task, %{actor: %{kind: :resident} = actor}) do
-    if Rules.assignee_of_actor(actor) == Map.get(task, :owner),
-      do: :ok,
-      else:
-        {:error,
-         Error.new(:sunna_queue_not_yours, :sunna_queue_reset_not_owner,
-           named:
-             "task ##{task.number} is #{Map.get(task, :owner)}'s, and a resident picks a template only on a task she owns"
-         )}
+  # A resident resets a task she owns: onto a template on the house queue
+  # (sunna/queue#18), or by picking a template at her accept of a task in
+  # triage (sunna/backlog#3); another's is refused, naming its owner.
+  defp resetter(task, %{actor: %{kind: :resident} = actor} = c) do
+    if resident_reset?(task, c), do: owner(task, actor), else: not_witness()
   end
 
-  # A resident resets a task she owns onto a template (sunna/queue#18),
-  # on the house queue; another's is refused, naming its owner.
-  defp resetter(task, %{kind: "template", house: true, actor: %{kind: :resident} = actor}) do
-    if me(actor) == task.owner,
-      do: :ok,
-      else:
-        {:error,
-         Error.new(:sunna_queue_not_yours, :sunna_queue_reset_not_owner,
-           named:
-             "task ##{task.number} is #{task.owner}'s, and only its owner or a witness resets it"
-         )}
-  end
+  defp resetter(_task, _c), do: not_witness()
 
-  defp resetter(_task, _c),
+  defp not_witness,
     do:
       {:error,
        Error.new(:sunna_queue_not_yours, :sunna_queue_reset_not_witness,
          named: "only a witness of the house resets a task"
        )}
+
+  defp resident_reset?(%{triage: %{state: "open"}}, _c), do: true
+  defp resident_reset?(_task, %{kind: "template", house: true}), do: true
+  defp resident_reset?(_task, _c), do: false
+
+  defp owner(task, actor) do
+    if me(actor) == Map.get(task, :owner),
+      do: :ok,
+      else:
+        {:error,
+         Error.new(:sunna_queue_not_yours, :sunna_queue_reset_not_owner,
+           named:
+             "task ##{task.number} is #{Map.get(task, :owner)}'s, and only its owner or a witness resets it"
+         )}
+  end
 end

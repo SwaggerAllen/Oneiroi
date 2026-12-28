@@ -10,8 +10,9 @@ defmodule Oneiroi.Seshat.Household.TaskThreads do
 
   Written here: the platform's lines about the task (seshat#131), each
   under a key it is never written twice under, so a replayed handler or a
-  retried job writes nothing twice; and the link line each person's post
-  in one of the task's work document threads adds (seshat#130). Neither
+  retried job writes nothing twice; and the link line every post in one
+  of the task's work document threads adds, a person's, a task session's
+  or the worker's alike (seshat#130, seshat/household#7). Neither
   is a person's post: no `by_id`, so neither is ever unread, and neither
   starts a round or wakes anyone. What members say here is an ordinary
   reply (`Household.Replies`).
@@ -83,7 +84,8 @@ defmodule Oneiroi.Seshat.Household.TaskThreads do
 
     body =
       "Task ##{n}'s thread: the task's conversation, and the platform's lines about it. " <>
-        "A mention here wakes nobody; ask with a queue question on the step."
+        "A post here starts a round in the task's sessions; @T#{n}-<resident> asks one session alone. " <>
+        "A decision still goes by a queue question on the step."
 
     [
       {:create, Path.join(path(n), @trunk), Words.render(meta, body)}
@@ -107,8 +109,8 @@ defmodule Oneiroi.Seshat.Household.TaskThreads do
   end
 
   @doc """
-  The link line a person's post in a work document thread adds to its
-  task's thread (seshat#130): its author, the document, its first words
+  The link line a post in a work document thread adds to its task's
+  thread (seshat#130, seshat/household#7), whoever wrote it: its author, the document, its first words
   and a jump to the post (`thread`, `reply`, 0 for the thread's own
   trunk). Written once for each post.
   """
@@ -183,29 +185,64 @@ defmodule Oneiroi.Seshat.Household.TaskThreads do
   end
 
   @doc """
-  Who a person's post in a task's thread or a work document thread
-  wakes (sunna#189): Sunna's, handed the post. `origin` is where it was
-  written: `:work` a resident's task session, any other resident's post
-  her main chat, a person's the composer. `:none` for a thread no task
-  owns.
+  Who a post in a task's thread or a work document thread reaches
+  (sunna/wakes#5, seshat/turns#2, seshat/turns#3): Sunna's, handed the
+  post. `post` names `thread`, `reply`, its words (`text`) and, in a
+  work document thread, `doc` and `doc_commit`. `origin` is where it
+  was written: `:work` a resident's task session, `:coder` her coder's
+  conversation (the task's worker), any other resident's post her main
+  chat, a person's the composer. Answers what the writer is told (a
+  mention that woke nobody, and why), or nil; `:none` for a thread no
+  task owns.
   """
   @spec post_wakes(String.t(), pos_integer() | nil, map(), Oneiroi.Actor.t(), atom() | nil) ::
-          :ok | :none
-  def post_wakes(household_id, task, %{thread: thread, reply: reply}, actor, origin)
+          String.t() | nil | :none
+  def post_wakes(household_id, task, %{thread: thread, reply: reply} = post, actor, origin)
       when is_integer(task) do
-    {:ok, _woken} =
+    {:ok, %{note: note}} =
       Sunna.task_post_wake(household_id, task, %{
         poster: actor,
         thread: thread,
         reply: reply,
-        origin: origin_of(actor, origin)
+        origin: origin_of(actor, origin),
+        text: Map.get(post, :text, ""),
+        doc: Map.get(post, :doc),
+        doc_commit: Map.get(post, :doc_commit)
       })
 
-    :ok
+    note
   end
 
   def post_wakes(_household_id, _task, _post, _actor, _origin), do: :none
 
+  @doc """
+  The task mentions a post in a house thread carries (seshat/turns#3),
+  served by Sunna: each a turn of the session named, answered there.
+  Answers what the writer is told, or nil. A succession's workspace has
+  no task mentions.
+  """
+  @spec house_mentions(Space.t(), map(), Oneiroi.Actor.t(), atom() | nil) :: String.t() | nil
+  def house_mentions(
+        %Space{kind: :household} = w,
+        %{thread: thread, reply: reply, text: text},
+        actor,
+        origin
+      ) do
+    {:ok, note} =
+      Sunna.task_mentions(w.id, %{
+        poster: actor,
+        thread: thread,
+        reply: reply,
+        origin: origin_of(actor, origin),
+        text: text
+      })
+
+    note
+  end
+
+  def house_mentions(_w, _post, _actor, _origin), do: nil
+
+  defp origin_of(%{kind: :resident}, :coder), do: "worker"
   defp origin_of(%{kind: :resident}, :work), do: "session"
   defp origin_of(%{kind: :resident}, _origin), do: "chat"
   defp origin_of(_actor, _origin), do: "composer"

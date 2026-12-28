@@ -60,7 +60,7 @@ config :oneiroi, Oneiroi.Commanded,
     Oneiroi.Nisaba.Ledger => [snapshot_every: 200, snapshot_version: 1],
     Oneiroi.AgathosDaimon.Resident => [snapshot_every: 100, snapshot_version: 1],
     Oneiroi.Seshat.HouseFiles => [snapshot_every: 100, snapshot_version: 2],
-    Oneiroi.Kumbukumbu.Conversation => [snapshot_every: 50, snapshot_version: 1],
+    Oneiroi.Kumbukumbu.Conversation => [snapshot_every: 50, snapshot_version: 2],
     Oneiroi.Kumbukumbu.TraversalLog => [snapshot_every: 50, snapshot_version: 1]
   }
 

@@ -66,7 +66,13 @@ defmodule Oneiroi.Kumbukumbu.Domains.SceneFacts do
 
   @impl Oneiroi.Derived
   def inputs,
-    do: [Range, Events.TurnCaptured, Events.MessageDomainTagged, Events.SessionShared | @all]
+    do: [
+      Range,
+      Events.TurnCaptured,
+      Events.MessageDomainTagged,
+      Events.SessionShared,
+      Events.SessionMadePrivate | @all
+    ]
 
   @impl Oneiroi.Derived
   def table, do: SceneFact
@@ -134,6 +140,11 @@ defmodule Oneiroi.Kumbukumbu.Domains.SceneFacts do
   end
 
   def keys(%Events.SessionShared{} = e, repo),
+    do: bounded(e.resident_id, session_owners(repo, e, nil))
+
+  # A session made private (kumbukumbu#28) rekeys its messages to her
+  # alone: every scene in it refolds, as on a share.
+  def keys(%Events.SessionMadePrivate{} = e, repo),
     do: bounded(e.resident_id, session_owners(repo, e, nil))
 
   def keys(%{__struct__: s, id: id}, _repo) when s in @all, do: {id, :all}

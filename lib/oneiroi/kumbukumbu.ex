@@ -92,6 +92,9 @@ defmodule Oneiroi.Kumbukumbu do
   def telemetry_events, do: registry(:telemetry_events)
 
   @impl Oneiroi.Component
+  def pubsub_topics, do: registry(:pubsub_topics)
+
+  @impl Oneiroi.Component
   # Read on every error built (`Oneiroi.Error.build!/6`): every kind is
   # the subsystem's that builds it (apsu#93), gathered once.
   def errors, do: Registry.gathered(__MODULE__, :errors)
@@ -780,6 +783,12 @@ defmodule Oneiroi.Kumbukumbu do
           :ok | {:error, term()}
   defexport(share_session(resident_id, key, note, actor),
     do: Conversations.share_session(resident_id, key, note, actor)
+  )
+
+  @doc "Locks a session opened open (sunna/work#3): private to her witness from now, what it captured keyed to her; once, never a shared one. The platform's."
+  @spec make_session_private(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
+  defexport(make_session_private(resident_id, key, actor),
+    do: Conversations.make_private(resident_id, key, actor)
   )
 
   @doc "Every message sent in [from, to) across the resident's sessions, in order, under the resident's scope: what the nightly pass reads."
