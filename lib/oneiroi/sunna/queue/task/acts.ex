@@ -156,6 +156,9 @@ defmodule Oneiroi.Sunna.Queue.Task.Acts do
       name: get(spec, :name),
       slot: get(spec, :slot),
       type: get(spec, :type),
+      # The plugin it is dispatched by, `<key>@<version>`, or nil
+      # (sunna/queue#27).
+      plugin: get(spec, :plugin),
       assignee: get(spec, :assignee),
       artifact: get(spec, :artifact),
       destination: get(spec, :destination),

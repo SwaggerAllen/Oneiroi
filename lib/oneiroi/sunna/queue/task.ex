@@ -51,6 +51,9 @@ defmodule Oneiroi.Sunna.Queue.Task do
     awaited and settled, a release awaited and settled (sunna#161);
   - `QueueTask.Layers`: the layers edited, an activity moved to a layer
     of its own;
+  - `QueueTask.Gates`: the gate act, a review added or dropped, and the
+    drops it records (sunna/queue#29, #30), carried from a template as
+    the task opens;
   - `QueueTask.Documents`: documents attached and detached, a slot filled;
   - `QueueTask.Closing`: the task dropped, archived, completed or
     noted (sunna#159);
@@ -97,6 +100,7 @@ defmodule Oneiroi.Sunna.Queue.Task do
   alias Oneiroi.Sunna.Queue.Task.Binding
   alias Oneiroi.Sunna.Queue.Task.Closing
   alias Oneiroi.Sunna.Queue.Task.Documents
+  alias Oneiroi.Sunna.Queue.Task.Gates
   alias Oneiroi.Sunna.Queue.Task.Holders
   alias Oneiroi.Sunna.Queue.Task.Layers
   alias Oneiroi.Sunna.Queue.Task.Listening
@@ -120,6 +124,7 @@ defmodule Oneiroi.Sunna.Queue.Task do
     Holders,
     Review,
     Layers,
+    Gates,
     Documents,
     Closing,
     Waits,
@@ -146,7 +151,7 @@ defmodule Oneiroi.Sunna.Queue.Task do
 
     with true <- Rules.task_head_valid?(c) || Rules.task_head_invalid(),
          {:ok, layers} <- Rules.opening(c, n) do
-      %E.TaskOpened{
+      opened = %E.TaskOpened{
         actor: c.actor,
         at: c.at,
         id: c.id,
@@ -166,6 +171,9 @@ defmodule Oneiroi.Sunna.Queue.Task do
         template_version: c.template_version,
         session: c.session
       }
+
+      # Its template's drops come with its layers (sunna/queue#30).
+      [opened | Gates.carried(%{c | task: n}, layers)]
     end
   end
 

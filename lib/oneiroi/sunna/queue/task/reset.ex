@@ -97,6 +97,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Reset do
     with :ok <- has_template(task, onto),
          :ok <- template_read(onto, c.layers),
          :ok <- not_started(acts, questions),
+         :ok <- reviews_kept(task, s_layers(task, acts), c.layers),
          {:ok, layers} <- numbered(task, c.layers),
          :ok <- Rules.task_shape_ok(layers, 0),
          :ok <- Rules.task_builders(List.flatten(layers), c.builders, onto) do
@@ -113,6 +114,26 @@ defmodule Oneiroi.Sunna.Queue.Task.Reset do
         )
       ]
     end
+  end
+
+  # A reset whose result would change the task's reviews is refused,
+  # naming the gate act (sunna/queue#29).
+  defp reviews_kept(task, now, layers) do
+    if Rules.gates_loose_reviews(now) == Rules.gates_loose_reviews(layers),
+      do: :ok,
+      else:
+        {:error,
+         Error.new(:sunna_queue_gate_act_required, :sunna_queue_reset_gates,
+           named:
+             Rules.gates_gate_act_words(
+               "the reset would change task ##{task.number}'s reviews from its template's"
+             )
+         )}
+  end
+
+  defp s_layers(task, acts) do
+    by_id = Map.new(acts, &{&1.id, &1})
+    Enum.map(task.layers, fn layer -> Enum.map(layer, &by_id[&1]) end)
   end
 
   defp has_template(_task, onto) when is_binary(onto), do: :ok

@@ -41,6 +41,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Layers do
   alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
+  alias Oneiroi.Sunna.Queue.Task.Gates
   alias Oneiroi.Sunna.Rules
 
   @doc "The commands this part decides."
@@ -60,7 +61,8 @@ defmodule Oneiroi.Sunna.Queue.Task.Layers do
          {:ok, layers, removed} <- edited_layers(s, task, c.layers),
          :ok <- no_question_added(layers),
          :ok <- removed_without_open(s, removed),
-         :ok <- edited_shape_ok(layers),
+         :ok <- reviews_kept(s, task, layers),
+         :ok <- edited_shape_ok(layers, Gates.excused(task)),
          :ok <- edit_builders(changed_holders(s, layers), c.builders) do
       edited = %E.LayersEdited{
         actor: c.actor,
@@ -269,8 +271,26 @@ defmodule Oneiroi.Sunna.Queue.Task.Layers do
     end)
   end
 
-  defp edited_shape_ok(layers) do
-    case Rules.shape_fault(layers) do
+  # No edit changes the set of reviews (sunna/queue#31): that is the gate
+  # act's alone (sunna/queue#29); a review's holder still changes here.
+  defp reviews_kept(s, task, layers) do
+    case Rules.gates_review_change(s.acts, List.flatten(task.layers), layers) do
+      nil ->
+        :ok
+
+      what ->
+        {:error,
+         Error.new(:sunna_queue_gate_act_required, :sunna_queue_edit_gates,
+           named:
+             Rules.gates_gate_act_words(
+               "the edit changes task ##{task.number}'s reviews: #{what}"
+             )
+         )}
+    end
+  end
+
+  defp edited_shape_ok(layers, excused) do
+    case Rules.shape_fault(layers, excused) do
       nil -> :ok
       fault -> edit_shape_refusal(fault)
     end
@@ -422,6 +442,8 @@ defmodule Oneiroi.Sunna.Queue.Task.Layers do
   # The task's layers with the activity out of its own and in a new layer
   # directly after it, held to the shape rule (sunna#82) as an edit is.
   defp own_layers(s, task, act) do
+    excused = Gates.excused(task)
+
     i = Rules.graph_layer_of(task, act.id)
 
     layers =
@@ -431,10 +453,10 @@ defmodule Oneiroi.Sunna.Queue.Task.Layers do
 
     specs =
       Enum.map(layers, fn layer ->
-        Enum.map(layer, &(s.acts[&1] |> Map.take(spec_fields()) |> Map.put(:id, &1)))
+        Enum.map(layer, &(s.acts[&1] |> Map.take([:plugin | spec_fields()]) |> Map.put(:id, &1)))
       end)
 
-    case Rules.shape_fault(specs) do
+    case Rules.shape_fault(specs, excused) do
       nil ->
         {:ok, layers}
 
