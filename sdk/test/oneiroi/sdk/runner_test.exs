@@ -606,6 +606,7 @@ defmodule Oneiroi.SDK.RunnerTest do
 
     assert settings["enabledPlugins"] == %{"oneiroi@oneiroi" => false}
     assert settings["disableAllHooks"] == true
+    assert settings["env"] == %{"ENABLE_TOOL_SEARCH" => "false"}
     assert "Read" in settings["permissions"]["deny"]
   end
 

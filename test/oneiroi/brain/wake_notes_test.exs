@@ -16,6 +16,9 @@ defmodule Oneiroi.WakeNotesTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.Toolkit
+  alias Oneiroi.Brain.Tools.Verbs
+  alias Oneiroi.Brain.Tools.Verbs.Mapping
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Seshat
@@ -79,6 +82,34 @@ defmodule Oneiroi.WakeNotesTest do
             do: "#{e.file} #{e.unit}: #{inspect(String.slice(piece, 0, 80))}"
 
       assert unrendered == []
+    end
+
+    # brain/tools#10: under verbs each note and prompt is respelled. No
+    # noun call is left but the succession process's own, and each target
+    # it prints is a form its tool takes, placeholders filled.
+    test "under verbs every note and prompt names only calls she can send", ctx do
+      files = for e <- Inventory.entries(), e.kind == :note, uniq: true, do: e.file
+      prompts = for p <- Path.wildcard("priv/prompts/**/*"), File.regular?(p), do: File.read!(p)
+      texts = Enum.flat_map(files, &Notes.render(&1, ctx)) ++ prompts
+
+      faults =
+        for text <- texts,
+            words = Verbs.respell(text),
+            fault <- verb_faults(words),
+            uniq: true,
+            do: fault
+
+      assert faults == []
+
+      # The succession note's reply keeps its space, whose succession and
+      # thread in the address, and the words she writes in text.
+      words =
+        "lib/oneiroi/seshat/turns/household_rounds.ex"
+        |> Notes.render(ctx)
+        |> Enum.map_join("\n", &Verbs.respell/1)
+
+      assert words =~ ~s|reply(target: "succession/Mira:threads/|
+      assert words =~ ~r/reply\(target: "succession\/Mira:threads\/[a-z0-9-]+", text: "…"\)/
     end
 
     test "quoted words come through byte for byte", ctx do
@@ -313,5 +344,61 @@ defmodule Oneiroi.WakeNotesTest do
     }
 
     {:ok, household_id: household_id, resident_id: resident.id, row: row}
+  end
+
+  # A noun call left in verbs words, or a printed target its tool refuses.
+  @noun_call ~r/\b([a-z_]+) (?:\(action: "?|with action: "?)([a-z_0-9]+)/
+  @printed ~r/\b([a-z_]+)\(target: "((?:[^"\\]|\\.)*)"/
+  @examples %{
+    "n" => "3",
+    "id" => "x1",
+    "step" => "12.3",
+    "question" => "12.3/q1",
+    "day" => "2026-12-01",
+    "session" => "s1",
+    "turn" => "t1",
+    "key" => "k1",
+    "slug" => "lily",
+    "ref" => "3",
+    "path" => "notes/a.md",
+    "name" => "n1",
+    "file" => "SOUL.md",
+    "record" => "bookmark/3",
+    "notice" => "filing:3",
+    "item" => "x1",
+    "unit" => "u1",
+    "buffer" => "b1"
+  }
+
+  defp verb_faults(words) do
+    kept = Mapping.succession_kept()
+
+    left =
+      for [{at, _}, _, _] <- Regex.scan(@noun_call, words, return: :index),
+          [_, family, action] =
+            Regex.run(@noun_call, binary_part(words, at, byte_size(words) - at)),
+          %{key: key} <- [Toolkit.action_resolve(family, action)],
+          key not in kept,
+          do:
+            "noun call left: " <>
+              String.slice(binary_part(words, at, byte_size(words) - at), 0, 160)
+
+    tools = MapSet.new(Map.keys(Verbs.compiled().by_tool))
+
+    printed =
+      for [_whole, tool, target] <- Regex.scan(@printed, words),
+          MapSet.member?(tools, tool),
+          filled = fill(target),
+          refusal = Verbs.address_refusal(tool, "target", filled),
+          refusal != nil,
+          do: "#{tool}(target: #{inspect(target)}) is refused: #{String.slice(refusal, 0, 160)}"
+
+    left ++ printed
+  end
+
+  defp fill(target) do
+    target
+    |> String.replace("…", "x1")
+    |> then(&Regex.replace(~r/<([a-z_ ]+)>/, &1, fn whole, p -> Map.get(@examples, p, whole) end))
   end
 end
