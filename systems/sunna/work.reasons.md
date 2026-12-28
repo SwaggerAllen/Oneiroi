@@ -303,3 +303,11 @@ Every way a session can end is one the queue already has, so the task page, the 
 ## sunna#268
 
 A session has someone waiting on it, the way the oracle's asker waits, so its end is owed to the conversation that fired it, where a queued step's end is not (sunna#167: the move is the record). Writing the letter from recorded events, keyed by the transition, makes it exactly one whatever replays; the end it answers is written by a projection apart from the handler asking for it, so an end not there yet is tried again, since a job completed on it would stop the only one that could write the letter. It lets a stop, the ceiling or the switch tell the asker without a model turn. A conversation that has ended can be woken by nothing, so the letter goes where she will read it and says so. Every other run keeps sunna#167's rule and its reasons, restated here whole with this one exception.
+
+## #9
+
+A task with no backlog place has no line to start it, and starting steps by what they are would teach the scheduler the kinds of activity. Starting by who holds them keeps the scheduler blind to plugins.
+
+## #10
+
+One order for every run means setup, the opening and the prompt never depend on whether a schedule or a line started it. Extending the start fence by turn keeps the guarantee that a replayed wake starts nothing, now for runs that need several turns.

@@ -123,3 +123,7 @@ Nouns come up in every kind of turn and the night passes already tend people for
 ## brain#228
 
 She diagnoses her own calls as much as her witness does, and her transcript read already opens any conversation of hers unscoped; naming a call within the turn it already names gives her the same record he reads, without a second tool.
+
+## #3
+
+The night pass's note becomes the plugin's guidance, and the tools name their pass because tasks can overlap and the latest pass may belong to another day.

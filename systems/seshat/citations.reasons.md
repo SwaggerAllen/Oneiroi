@@ -97,3 +97,7 @@ A path, rendered day or search hit is how a reader arrived. Stable identity at t
 ## seshat#197
 
 Each mirror of a house's shared folder was placed alone: the whole repository log, the path's history and her kinds for every one, one after another, each a round trip to Gitea. A house with over a hundred mirrors spent about 140 seconds of a 166-second turn on them, and the turn failed; a house with fewer passed, so the cost grew with what the house had shared. The log is the same for every pin in the batch, and a path's history the same for every pin of that path. A lineage at a commit is fixed once found, so it is content-addressed in the sense apsu#79 means and is held without a fold. Whether a short pin is ambiguous is not fixed, so the log is still read once; a cached answer that skipped it would keep resolving a pin that seshat#145 says is now ambiguous.
+
+## #2
+
+A run that writes many documents needs one citable thing, and a listing at a commit gives a later step exactly the files that were finished.

@@ -118,4 +118,5 @@ above (apsu#66). The transfer adds each entry, and the
 build that declares the setting takes it off.
 
 ```oneiroi:proposed-settings
+XENIA_PRESENCE_UNCERTAIN_MINUTES xenia#27
 ```

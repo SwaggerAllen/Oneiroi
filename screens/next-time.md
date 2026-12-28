@@ -88,6 +88,19 @@ Every action the current client's ScheduleContainer offers is here
 against Mira through the worktree's Vite server: Rhythm reads, a
 check-in added and deleted.
 
+- **Schedules that name a template.** *Proposed by task #150's
+  decision transfer, not built (sunna/checkins#3, #6, #9):* the Rhythm's
+  check-in form and the house's Time tab stay as they are, each saving one
+  schedule; a check-in of hers is saved with the quiet-hours hold on, and
+  checking its digest part sets the digest hold. Beside them a witness
+  sets and reads a schedule that names any of the house's templates: its
+  key, label, time, clock, template and project, the holders of the roles
+  the template leaves open, its steps' settings and its two holds, never
+  a plugin. Its sheet says that each task ends when the next one opens,
+  so on a daily schedule unfinished work is dropped with its task, and
+  for a template with an `influencer.pass` it advises a time well clear
+  of midnight (xenia#30). A template that cannot resolve every holder is
+  refused, naming the step.
 - **Important dates** (Rhythm, spec §6.7): each with its kind (a
   deadline, an anniversary, a window, every year) and its countdown;
   added, changed and removed (remove asks twice). A date is a day, kept

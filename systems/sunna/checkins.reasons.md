@@ -163,3 +163,35 @@ The resident's contract is the rules she already has, written as one template be
 ## sunna#263
 
 The old receipts were written before the wake and never learned its result, so reading them as happened would claim a wake nobody saw. Citing each event, rewriting none and refusing to retry them keeps history as it was, and one cutover per scope with the cutover-day guard means no day fires twice across the line.
+
+## #3
+
+A schedule that picks its template by the kind of check-in can never open anything else. Naming the template keeps the occurrence, claim, snapshot, expiry and retry rules of sunna#259 to sunna#263 while letting any template be scheduled, and leaving the schedule no field for a plugin keeps it from learning what its steps do.
+
+## #4
+
+A crash between the claim and the opening must open what was claimed, so the snapshot has to hold the template and its gates as they stood, not as they are when the opening happens.
+
+## #5
+
+Restated from sunna#261 for every task a schedule opens: what was true of a check-in task (the start, the fence, the retry, the expiry) is now true of any, and the rules only a check-in step held move to its plugins. Expiry runs settlements before the drop because a drop must never hide work an outside ledger has not closed.
+
+## #6
+
+Quiet hours and the digest's wait were the check-in code's to decide, and it learned of the digest by looking among a check-in's parts; as holds on the schedule they work for any template without the scheduler asking what it is running. An occurrence held past midnight belongs to the day it was due because the hold delays it and should not cancel it.
+
+## #7
+
+The resident's check-in keeps every behavior seen from outside; its rules move into a plugin any template can use. The thread slot is optional so the same reply works in her chat and in a house's room.
+
+## #8
+
+The house check-in keeps its shape: the room first, then everyone at once. The thread is a result passed by slot, so the two steps need no state of their own.
+
+## #9
+
+The test of no special case is that nothing branches on one, so the list of what changes is closed and the conversion carries each schedule over without a day firing twice or not at all.
+
+## #10
+
+The presence pass leaves the night chain because it is now a step of a task its own schedule opens; the chain is as it was before it joined.

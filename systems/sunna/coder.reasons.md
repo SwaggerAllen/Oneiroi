@@ -51,3 +51,7 @@ Text until PR #380.
 
 ## sunna#227
 A queue prompt, a refusal and a successful hand-off must agree about which conversation can take the work. Ending an old conversation normally ends its bindings, which would strand any step that must move to the new holder. Bindings and letters therefore move before the sweep ends the conversation. The records live in separate streams, so a retry starts at the first operation, and its completion record lets a later turn finish the sweep even if all traffic has already moved. The witness can see which conversation took over and which steps followed it. The slot and completion records may live beside the wakes or on the conversation streams. The slot holder and unfinished sweeps can be projected or rebuilt from those records as long as every addressing edge sees the same result.
+
+## #4
+
+A scheduled task has a time and expires at the next one, so its coder work goes ahead of the queue's open-ended work; it interrupts nothing in progress, since cutting a live run to make room would lose more than it saves.

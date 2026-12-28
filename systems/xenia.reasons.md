@@ -144,3 +144,27 @@ The runs named no model, so they ran on the account's default, which moved under
 
 ## #25
 Her outside messages and her drafts are cited in her notes and in her talk with her witness, and a declined draft's note is worth pointing back to, but nothing followed them. A citation is never a credential, so each reader's follow is the read that reader already has, and nothing about who may read changes. The blocked number and the never-given one share an answer because her read already gives them one, and a citation that told them apart would say what the block exists to keep from her. Her witness's read already lists blocked messages as rows without their words, so his follow shows that row rather than inventing a second answer for him. The sender's words are an outsider's, so nothing in them is allowed to mint an edge into her memory.
+
+## #26
+
+The presence logic is kept whole and wrapped, its tuning unchanged, so the move onto the queue changes how safely it runs and not what it does. Binding each task to one resident, never to whoever holds a step, keeps the ledger's parties exactly as it requires them.
+
+## #27
+
+Exactly once cannot be promised across a site that may not accept an idempotency key, so delivery promises at most once on its own and puts the one unsettleable case in front of a person. Thirty minutes is several of the reader's polls, long past a send that worked.
+
+## #28
+
+The review was never one approval of one pin; it is one decision per interaction. Recording the queue's approval as the platform's reading of his decisions, and closing the day by a ledger record, keeps the queue from claiming an approval he never gave and keeps anything staged afterwards out.
+
+## #29
+
+Dropping the review removes a wait, not his endorsement: the name an interaction goes out under is his, so each still needs his approval. Showing the consequence before the drop saves is what makes the drop an informed act.
+
+## #30
+
+The pass finds its own day so that no caller, schedule or person, can tell it which; writing the day and pass to the task's state file lets the later steps find their pass without asking the queue. A done pass or review cannot be redone, so an added review that cannot approve blocks and leaves the choice to the witness.
+
+## #31
+
+A day nobody finished must not send tomorrow what was approved for today, and the settlement is the platform's own so it never reads as his decision.

@@ -823,6 +823,24 @@ it, straight to the list, unless the step back is already the list.
   under her name before it starts (sunna#89 clears the undeclared ones
   first). The same calls as her Settings Work card. A running backfill's
   status is read again every 30 seconds, the one poll on these pages.
+- **Gates and activity plugins.** *Proposed by task #150's decision
+  transfer, not built (sunna/queue#26 to #36, brain/queue#3):* a task's
+  page and the template editor gain **Change gates…**, a sheet listing
+  each review with its state, the actor and note behind it and the one
+  action valid now (sunna/queue#29's rows), a **Dropped** list with
+  **Add a gate here**, and a required note on every add or drop; a drop
+  is offered to a witness alone, and dropping influencer's review shows
+  its endorsement consequence before Save is enabled (xenia#29). An
+  activity shows its plugin (`<key>@<version>`) and, as advice with a
+  link to the gate act, any review its plugin suggests. The template
+  editor offers a step's holder as a member, a role or each resident, and
+  its plugin's settings, a witness-only setting shown only to a witness
+  and the step's holder (sunna/queue#36). **Setting up** lists the
+  activity plugins, each enabled, available or conditional with what it
+  still needs, with Enable and Disable for a witness and each refusal
+  in words (sunna/queue#34). A scheduled task's page shows the schedule
+  that opened it, its timing and its expiry; the two check-in buttons go
+  for the ordinary moves (sunna/checkins#9).
 - **Live:** every page here, the document screen and the house's Chat
   join the household's channel (one channel shared, left when the last
   page leaves), and so does the app shell, for the bell, which lists the

@@ -290,3 +290,67 @@ Task, activity and question ids are written into notes, results and letters cons
 The house had one way to classify a task, its project, and no way to say what kind of work it is across projects. A short set read by everyone keeps the words shared, and a retired label that stays on its tasks keeps the history true. Labelling is given to the people already working the task, because the witness alone would make him the bottleneck for classification; it stays attributed on the history because a label can move a task in the order. A label grants nothing so that classifying a task never becomes a way to change who may act or which gate applies.
 
 A label's name takes the slug rule the queue already holds projects to, so a rule's terms read alike whichever they name. A name in another form is refused rather than rewritten because a rule batch's membership must follow from the rule's text as saved; a silent rewrite would let the text and what it matches differ. A retired name is never defined again because a saved rule keeps a retired label's meaning: a new label under the old name would change what old rules match without anyone editing them.
+
+## #26
+
+The rules for each kind of activity were scattered across the graph, the guidance, the templates, the projector and the merge pass, and the first activity that is not a queue verb, influencer mode, lived outside the queue entirely with gates of its own. One unit per behavior, declared in one manifest, puts each kind's rules in one place and lets a new kind join without new branches. Keeping activities blind to how their task was opened is what lets the same activity serve a hand-opened task and a scheduled one. Leaving the manifest no field that touches a gate makes the side effect the ruling forbids impossible to express rather than merely forbidden. The memory-slot plugins already own the word plugin and a contract ledger, so these are named apart.
+
+## #27
+
+A verb says where a step sits, not what it does: send is a gated queue verb, and influencer's delivery and correspondence's send are other things. Dispatching by key keeps one verb from carrying two behaviors. The fixed table keeps every recorded activity working exactly as it did, and matching nothing by pattern keeps an unnamed type from acquiring someone else's rules. The list of what each built-in keeps is written out because parity is the whole promise of the change, and a behavior missed there would be a silent regression.
+
+## #28
+
+The shape rule is unchanged in force: a review still stands in front of every irreversible act unless the user has recorded, by his own act, that it should not. What makes an act irreversible is the external action it declares, so the rule reads that, and every existing review keeps matching because each built-in declares its own verb. The rest of sunna#82 and sunna#105 is restated whole so the one live text carries the rule.
+
+## #29
+
+The ruling is that gates are the user's to add or drop, code included, and the narrower commitment beside it is that changing one is always its own visible act. One act with an actor and a note, shown where the people it affects look, is what makes the change visible; refusing every other path that would change a review is what makes it the only way. Dropping is the witness's because the gates are his; adding is open to the owner too because adding a review can only make work safer. The sheet's offers come from the same check the act refuses by, so what is shown is what will be allowed.
+
+## #30
+
+A drop has to leave evidence where an approval would have: the pin the activity actually ran on, beside the id of the act that let it run unreviewed. Freezing a head at the drop would be a review in all but name. Naming the activity rather than a run keeps a rerun under the same decision, and making the add the only way back keeps the history as two acts rather than one rewritten.
+
+## #31
+
+Restated so that the edit, the oldest door through which a review could leave a task unrecorded, routes to the gate act; the rest of sunna#85 is unchanged.
+
+## #32
+
+A done pass cannot draw again and a done reply cannot run again, so a return that would put either back to waiting promises work that can never happen. Refusing it, and letting the reviewer block with her reason, puts the decision with the people who can make it instead of with a reopen that does nothing. The rest of sunna#142 is unchanged.
+
+## #33
+
+The check-in's refusal of a reopen was the one rule a single kind of step held alone; stated as a plugin's return rule it serves any step whose work cannot be done twice. The rest of sunna#116 is unchanged.
+
+## #34
+
+Enabling makes something possible and does nothing else, so a household can turn a plugin on without its gates, templates or schedules moving under it. Preconditions are shown rather than hidden so the witness sees what is missing. Disabling refuses while anything depends on the plugin because a task or a schedule left pointing at a disabled plugin would have no rules at all.
+
+## #35
+
+A day with nothing to send should end without anyone approving nothing. The plugin knows whether it has work; the queue needs only the answer. Skipping the gated step before its review keeps the rule that a review in front of a live gated step is never skipped, and recording a skip rather than an approval keeps the record from claiming a decision nobody made.
+
+## #36
+
+A schedule needs a template it can open with nobody there to choose, so roles must be fillable by the schedule and a step can belong to every resident at once, as a house check-in's does. Timing and settings are the only things a task hands down because anything more would let an activity learn how its task was opened. Settings carry no decision or gate so that filling one can never change who may act.
+
+## #37
+
+A drop withdraws questions and ends listens already; what it could not do was leave an outside ledger settled. Settling first, safely repeatable, means no drop ever hides an interaction approved and never sent.
+
+## #38
+
+A prompt that discovers its inputs at run time cannot be checked before it ships or rebuilt after it ran. A closed list of sources, each read as the holder and recorded by pin, keeps templating from widening what a holder sees and lets anyone reconstruct what a run was told. Marking data as data keeps a state file or a result from speaking as the platform.
+
+## #39
+
+Plugins need memory between runs, and the resident's repository is where her memory already lives, portable and diffable. Keeping state out of every decision a ledger guards stops a note from becoming permission, and writing over a named base stops two runs from silently overwriting each other.
+
+## #40
+
+A run that writes many documents needs one thing to cite. A folder at a commit is that thing, and taking the pin in the same command that closes the run to writes means a later step reads exactly what was finished, never what changed afterwards.
+
+## #41
+
+The examples sit with the rules so the build is tested against the cases the proposal named, in the docs' terms rather than a paraphrase of them.
