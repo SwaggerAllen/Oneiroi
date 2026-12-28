@@ -52,6 +52,7 @@ defmodule Oneiroi.Seshat.EventMemoryTest do
 
     {:ok,
      id: r.id,
+     account: a,
      slug: r.slug,
      actor: lily,
      w: w,
@@ -3748,6 +3749,19 @@ defmodule Oneiroi.Seshat.EventMemoryTest do
     assert inspect(e) =~ "version in force"
     assert length(doc(c, n).history) == before
     refute "remap" in ops(doc(c, n))
+
+    # Through the page's own route, as her witness opens it.
+    page =
+      c.account
+      |> OneiroiWeb.ConnCase.login()
+      |> Phoenix.ConnTest.dispatch(OneiroiWeb.Endpoint, :get, "/v1/residents/#{c.id}/nouns")
+      |> Phoenix.ConnTest.json_response(200)
+      |> Map.fetch!("documents")
+      |> Enum.find(&(&1["noun"] == n))
+      |> Map.fetch!("event_page")
+
+    assert %{"never_in_force" => true} = Enum.find(page["versions"], &(&1["id"] == tue))
+    assert %{"never_in_force" => false} = Enum.find(page["versions"], &(&1["id"] == thu))
   end
 
   test "65.10r8 lapse: a private one-off lapses the proposal for her alone; the household still reads it open",

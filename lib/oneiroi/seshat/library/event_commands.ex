@@ -108,16 +108,8 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
       match?(%{"proposed" => true}, p) ->
         accept_proposal(c, p)
 
-      match?(%{"op" => "propose_remap"}, p) and lapsed?(c, p) ->
-        refuse(@lapsed)
-
       match?(%{"op" => "propose_remap"}, p) ->
-        run(
-          c,
-          "remap",
-          %{"occurrence" => p["occurrence"], "slot" => p["slot"], "proposal" => part},
-          nil
-        )
+        answer_remap(c, "accept", p)
 
       match?(%{"op" => "propose_join"}, p) ->
         if joined?(c, p["occurrence"], p["with"]),
@@ -141,11 +133,8 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
           do: refuse("Already accepted: it is yours now; end or correct it instead."),
           else: {:ok, [row(c, "decline", with_side(%{"part" => part}, p), [p])]}
 
-      match?(%{"op" => "propose_remap"}, p) and lapsed?(c, p) ->
-        refuse(@lapsed)
-
       match?(%{"op" => "propose_remap"}, p) ->
-        {:ok, [row(c, "decline_remap", with_side(%{"part" => part}, p), [p])]}
+        answer_remap(c, "decline", p)
 
       match?(%{"op" => "propose_join"}, p) ->
         {:ok, [row(c, "decline_join", with_side(%{"part" => part}, p), [p])]}
@@ -996,6 +985,20 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
     do: Enum.any?(c.doc.history, &(&1["op"] == "accept" and &1["part"] == part))
 
   defp lapsed?(c, p), do: not EventView.generated?(c.doc.event.versions, p["slot"])
+
+  defp answer_remap(c, op, p) do
+    cond do
+      lapsed?(c, p) ->
+        refuse(@lapsed)
+
+      op == "accept" ->
+        fields = %{"occurrence" => p["occurrence"], "slot" => p["slot"], "proposal" => p["id"]}
+        run(c, "remap", fields, nil)
+
+      true ->
+        {:ok, [row(c, "decline_remap", with_side(%{"part" => p["id"]}, p), [p])]}
+    end
+  end
 
   defp declined?(c, part),
     do:
