@@ -6,6 +6,8 @@ import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
 import { differsFromStarter, GATED, glyph, holderChoices, holderWords, LETS, position, slugify, templateProblems, TYPES, type DrawnLayer, type Names, type TemplateSpec } from './queueText';
 import { LayersDrawn } from './TaskPage';
+import { TemplateGates } from './Gates';
+import { REVIEWS_BY_GATE, reviewsDiffer } from './gateText';
 import * as w from './work.css';
 import { useQueueSpace } from './queueSpace';
 import { useWorkNav, workPath } from './workRoutes';
@@ -134,7 +136,9 @@ export function TemplateEditor({ name, overview: q }: { name: string; overview: 
   const inHouse = q.templates.some((t) => t.name === name);
   const users = q.tasks.filter((t) => t.status === 'open' && t.template === name).length;
   const slug = slugify(d.name);
-  const problems = templateProblems(positioned(d.layers));
+  const house = q.templates.find((t) => t.name === name);
+  // A house template's reviews change only by the gate act (sunna/queue#29): a save that would change them is said here, the server's refusal the floor.
+  const problems = [...templateProblems(positioned(d.layers)), ...(house && slug === name && reviewsDiffer(house.layers, positioned(d.layers)) ? [REVIEWS_BY_GATE] : [])];
   const where = new Map<string, string>();
   d.layers.forEach((l, i) => l.forEach((s, j) => where.set(s.key, position(i, j))));
   const byPos = new Map(d.layers.flatMap((l, i) => l.map((s, j) => [position(i, j), s] as const)));
@@ -229,6 +233,7 @@ export function TemplateEditor({ name, overview: q }: { name: string; overview: 
         </button>
       </div>
       <span className={css.meta}>Tasks already open keep the layers they started with.</span>
+      {inHouse && <TemplateGates name={name} names={namesOf(q)} overview={q} />}
       {inHouse && <ResetToStarter name={name} overview={q} act={act} onReset={drop} />}
       <Said said={act.said} />
     </>

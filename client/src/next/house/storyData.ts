@@ -1,5 +1,5 @@
 import type { Agreement, BackfillStatus, HouseCheckins, HouseContract, HouseDoc, HouseShelf, HouseTurns, WorkThreads } from '../../api/client';
-import type { DocumentContext, LibraryIndex, NeedsYouEntry, QueueActivity, QueueBacklog, QueueCard, QueueMergeFact, QueueOverview, QueueQuestionListed, QueueRecords, QueueReset, QueueTask, QueueTaskPage, WorkLine, WorkLineRun } from '../../api/types';
+import type { ActivityPluginListed, DocumentContext, LibraryIndex, NeedsYouEntry, QueueActivity, QueueBacklog, QueueCard, QueueMergeFact, QueueOverview, QueueQuestionListed, QueueRecords, QueueReset, QueueTask, QueueTaskPage, WorkLine, WorkLineRun } from '../../api/types';
 import { LONG, me } from '../../stories/data';
 import type { ApiMocks } from '../../stories/mockApi';
 
@@ -538,9 +538,51 @@ export const taskPageCounted: QueueTaskPage = { ...taskPage, counts: { chat_unre
 export const taskPageQuestions: QueueTaskPage = { ...taskPageCounted, counts: { chat_unread: 1, open_questions: 1 }, questions: questions.filter((q) => q.task === 1) };
 
 /** The queue's api, for the Work pages. */
+/** The household's activity plugins (sunna/queue#34): the queue's built in, influencer conditional with what it still needs. */
+export const housePlugins: { plugins: ActivityPluginListed[] } = {
+  plugins: [
+    {
+      key: 'queue',
+      version: 1,
+      title: "The queue's own",
+      about: 'Draft, review, promote, transfer, implement, resolve conflicts, release, session, and the four gated verbs.',
+      builtin: true,
+      state: 'enabled',
+      needs: [],
+      activities: [
+        { key: 'queue.draft@1', verbs: ['draft'], holders: 'a member', gated: false },
+        { key: 'queue.review@1', verbs: ['review'], holders: 'a member', gated: false },
+        { key: 'queue.merge@1', verbs: ['merge'], holders: 'the platform', gated: true },
+      ],
+      asks: [],
+      enabled: null,
+    },
+    {
+      key: 'influencer',
+      version: 1,
+      title: 'Influencer mode',
+      about: "Presence on Substack: a day's pass reads like a resident and stages interactions; each is sent only with your approval.",
+      builtin: false,
+      state: 'conditional',
+      needs: [
+        { key: 'subscription', words: 'your attested subscription to the community list', met: false },
+        { key: 'mask', words: 'the mask attested', met: false },
+      ],
+      activities: [
+        { key: 'influencer.pass@1', verbs: ['pass'], holders: 'the bound resident', gated: false },
+        { key: 'influencer.review@1', verbs: ['review'], holders: 'the witness', gated: false },
+        { key: 'influencer.deliver@1', verbs: ['deliver'], holders: 'the reader', gated: true },
+      ],
+      asks: [{ key: 'bound_resident', label: 'Its resident', kind: 'resident' }],
+      enabled: null,
+    },
+  ],
+};
+
 export const queueApi: ApiMocks = {
   me,
   queue: overview,
+  activityPlugins: housePlugins,
   queueActivities: cards,
   // Questions as their own object (sunna#197): the list read and the one-question read.
   queueQuestions: questionsRead(questions),

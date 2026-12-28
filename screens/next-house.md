@@ -174,6 +174,9 @@ Residents list the shelf separately from opening a path or change set (seshat#61
     confirmed once in place, as a resident's own check-in is; **Add a
     check-in** (label and time). What each resident's note carries, your
     words for her and her parts, is on her Rhythm (screen:next-time).
+  - **Schedules**, a witness's, beside them: each schedule that names a
+    house template, with its sheet (screen:next-time's "Schedules that
+    name a template").
   - **How the house talks**, always (Lily's design/wake-mail-visibility.md
     §2 Gap 5), branching on `sheet` or `round_robin` alone (gaia#69), a
     house read as `beats` shown as the sheet: "On the sign-up sheet:
@@ -823,24 +826,33 @@ it, straight to the list, unless the step back is already the list.
   under her name before it starts (sunna#89 clears the undeclared ones
   first). The same calls as her Settings Work card. A running backfill's
   status is read again every 30 seconds, the one poll on these pages.
-- **Gates and activity plugins.** *Proposed by task #150's decision
-  transfer, not built (sunna/queue#26 to #36, brain/queue#3):* a task's
-  page and the template editor gain **Change gates…**, a sheet listing
-  each review with its state, the actor and note behind it and the one
-  action valid now (sunna/queue#29's rows), a **Dropped** list with
-  **Add a gate here**, and a required note on every add or drop; a drop
-  is offered to a witness alone, and dropping influencer's review shows
-  its endorsement consequence before Save is enabled (xenia#29). An
-  activity shows its plugin (`<key>@<version>`) and, as advice with a
-  link to the gate act, any review its plugin suggests. The template
-  editor offers a step's holder as a member, a role or each resident, and
-  its plugin's settings, a witness-only setting shown only to a witness
-  and the step's holder (sunna/queue#36). **Setting up** lists the
-  activity plugins, each enabled, available or conditional with what it
-  still needs, with Enable and Disable for a witness and each refusal
-  in words (sunna/queue#34). A scheduled task's page shows the schedule
-  that opened it, its timing and its expiry; the two check-in buttons go
-  for the ordinary moves (sunna/checkins#9).
+- **Gates and activity plugins** (sunna/queue#27, #29, #30, #34,
+  #36; xenia#29). A task's page and the template editor have **Change
+  gates…**, a sheet listing each review with its state, the actor and
+  note behind it and the one action valid now, offered, refused in the
+  server's words or left out as the gate act's own check decides it
+  (sunna/queue#29's rows), a **Dropped** list with **Add a gate here**,
+  which ends the drop, and a required note on every add or drop; Drop is
+  shown to a witness alone, anyone else seeing its refusal, and where the
+  guarded plugin words what a drop means (influencer's endorsement
+  consequence) the drop sheet shows those words and keeps Save disabled
+  until they have been shown. A house template's editor refuses a save
+  that would change its reviews, naming Change gates…. An activity's page
+  shows its plugin (`<key>@<version>`) and, as advice whose link opens
+  the gate sheet, any review its plugin suggests, and its settings: their
+  values to its holder and the witnesses, `set` to anyone else.
+  **Setting up** lists the activity plugins, each enabled, available or
+  conditional with what it still needs, with Enable (asking what the
+  plugin's enable asks) and Disable for a witness on all but the built-in
+  ones, each refusal said as the server words it. A scheduled task's page
+  shows the schedule that opened it and the day, its timing and its
+  expiry, read from what opened it, never from its project; a check-in's
+  steps take the ordinary moves, with no buttons of their own
+  (sunna/checkins#9). *Proposed by task #150's decision transfer, not
+  built (sunna/queue#36):* the template editor offering a step's holder
+  as a member, a role or each resident, and its plugin's settings, a
+  witness-only setting shown only to a witness and the step's holder.
+
 - **Live:** every page here, the document screen and the house's Chat
   join the household's channel (one channel shared, left when the last
   page leaves), and so does the app shell, for the bell, which lists the

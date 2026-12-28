@@ -8,6 +8,7 @@ import * as css from '../time/time.css';
 import { ACTIVITY, CHECKINS, HOUSE, TURNS, when } from './keys';
 import { PUSHED_FALLBACK_MS } from '../live/notices';
 import { useMyHouseLive } from './workRoutes';
+import { TemplateSchedules } from './Schedules';
 
 /**
  * The house's Time (screen:next-house), laid out as a resident's Rhythm
@@ -32,6 +33,7 @@ export function HouseTime() {
           <>
             <p className={css.note}>Every time here is the house's, in {zone}.</p>
             <Checkins checkins={checkins.data.checkins} zone={zone} />
+            <TemplateSchedules />
           </>
         )}
         {t && <Mode b={t} />}
