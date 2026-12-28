@@ -1052,3 +1052,93 @@ describe('no "+" beside an input that is disabled (client#47)', () => {
     expect(screen.queryByRole('dialog', { name: 'Add a citation' })).toBeNull();
   });
 });
+
+describe('properties (CLAUDE.md: an audience rule tested as a property)', () => {
+  // A small seeded generator, so a failing round can be replayed.
+  const gen = (seed: number) => (n: number) => {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return seed % n;
+  };
+  const rejectWith = (status: number) => Promise.reject(new RequestFailed(status, { kind: 'test', meaning: `refused ${status}`, request_id: 't' }));
+  const OUTCOMES = ['ok', 'ok', 403, 404, 410, 401, 408, 429, 500, 'unresolved'] as const;
+  type Outcome = (typeof OUTCOMES)[number];
+  const isGone = (o: Outcome) => o === 403 || o === 404 || o === 410 || o === 'unresolved';
+
+  async function recentView(plan: { ref: number; out: Outcome }[]) {
+    cleanup();
+    localStorage.clear();
+    for (const p of [...plan].reverse()) remember('a1', SRV, { citation: `lily@${SRV}:bookmark/${p.ref}`, title: `Stored ${p.ref}`, scope: 'resident:lily' });
+    mount(
+      base({
+        citationFollow: ((_id: string, c: string) => {
+          const p = plan.find((x) => c.endsWith(`:bookmark/${x.ref}`));
+          if (!p) return rejectWith(404);
+          if (p.out === 'ok') return followOk(c, { label: `Bookmark ${p.ref}`, content: null, opens: opensOf({ kind: 'bookmark', ref: String(p.ref), scope: 'lily' }) });
+          if (p.out === 'unresolved') return followNo('private_to_her', 'private to her', c);
+          return rejectWith(p.out);
+        }) as never,
+      }),
+      HER,
+    );
+    openPicker();
+    // Settled once every entry is accounted for: shown, counted gone or counted unchecked.
+    const gone = plan.filter((p) => isGone(p.out)).length;
+    const unchecked = plan.filter((p) => p.out !== 'ok' && !isGone(p.out)).length;
+    await waitFor(() => {
+      const t = document.body.textContent ?? '';
+      expect(screen.queryByText('Checking your recent citations…')).toBeNull();
+      expect(screen.queryAllByRole('option')).toHaveLength(plan.filter((p) => p.out === 'ok').length);
+      if (gone > 0) expect(t).toContain(`${gone} recent ${gone === 1 ? 'citation is' : 'citations are'} no longer available`);
+      if (unchecked > 0) expect(t).toContain(`${unchecked} recent ${unchecked === 1 ? "citation couldn't" : "citations couldn't"} be checked`);
+    });
+    const text = document.body.textContent ?? '';
+    return {
+      rows: screen.queryAllByRole('option').map((o) => o.textContent),
+      stored: loadRecent('a1', SRV).map((e) => e.citation),
+      leaked: plan.filter((p) => p.out !== 'ok' && text.includes(`Stored ${p.ref}`)).map((p) => p.ref),
+      text,
+    };
+  }
+
+  it('Recent: what it shows equals what it shows with every entry it may not read removed; it deletes only the gone and never shows their titles', async () => {
+    const rand = gen(195);
+    for (let round = 0; round < 10; round += 1) {
+      const plan = Array.from({ length: 1 + rand(5) }, (_, i) => ({ ref: i + 1, out: OUTCOMES[rand(OUTCOMES.length)] }));
+      const full = await recentView(plan);
+      const reachable = await recentView(plan.filter((p) => p.out === 'ok'));
+      expect(full.rows, `round ${round}: ${JSON.stringify(plan)}`).toEqual(reachable.rows);
+      expect(full.leaked).toEqual([]);
+      expect(full.stored.sort()).toEqual(plan.filter((p) => !isGone(p.out)).map((p) => `lily@${SRV}:bookmark/${p.ref}`).sort());
+    }
+  });
+
+  it("the reach filter: a housemate's documents listed equal those not held, in the same view as with the held removed; held ones only counted", async () => {
+    const rand = gen(4887);
+    const REACH = ['open', 'promotable', 'held'] as const;
+    async function view(docs: { path: string; reach: (typeof REACH)[number] }[]) {
+      cleanup();
+      mount(
+        base({
+          search: ((id: string, q: string, scope: string) => ({ q, scope, results: id === 'r2' ? docs.map((d) => ({ type: 'document', ref: { path: d.path }, title: `Doc ${d.path}`, snippet: '', at: null, score: 1 })) : [] })) as never,
+          householdReach: ((_id: string, paths: string[]) => ({ documents: paths.map((p) => { const d = docs.find((x) => x.path === p)!; return { path: p, commit: d.reach === 'held' ? null : C2, reach: d.reach }; }) })) as never,
+        }),
+        HER,
+      );
+      openPicker();
+      fireEvent.click(screen.getByRole('button', { name: 'This workspace' }));
+      typeIn('doc');
+      await waitFor(() => expect(screen.queryByText('Searching…')).toBeNull());
+      await new Promise((r) => setTimeout(r, 10));
+      return { rows: screen.queryAllByRole('option').map((o) => o.textContent), text: document.body.textContent ?? '' };
+    }
+    for (let round = 0; round < 8; round += 1) {
+      const docs = Array.from({ length: 1 + rand(5) }, (_, i) => ({ path: `design/d${i}.md`, reach: REACH[rand(3)] }));
+      const full = await view(docs);
+      const shareable = await view(docs.filter((d) => d.reach !== 'held'));
+      expect(full.rows, `round ${round}: ${JSON.stringify(docs)}`).toEqual(shareable.rows);
+      for (const d of docs.filter((x) => x.reach === 'held')) expect(full.text).not.toContain(`Doc ${d.path}`);
+      const held = docs.filter((d) => d.reach === 'held').length;
+      if (held > 0) expect(full.text).toContain(`${held} ${held === 1 ? "document can't" : "documents can't"} be shared here`);
+    }
+  });
+});
