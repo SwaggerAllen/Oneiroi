@@ -150,25 +150,21 @@ defmodule Oneiroi.Seshat.Library.EventView do
   # merge, both sides after it, each side its own again after a split.
   # A correction stands to what it corrects.
   defp changes(cut, rows, patterns) do
-    {cut, _, _} =
-      Enum.reduce(rows, {cut, [], %{}}, fn r, {cut, before, sides} ->
-        case took_force(r, patterns) do
-          nil ->
-            {cut, before, joined(r, sides)}
-
-          %{"id" => id, "from" => from, "noun" => noun} ->
-            same = side(sides, r["noun"] || noun)
-
-            cut =
-              for {old, of} <- before, of in same, reduce: cut do
-                cut -> Map.update(cut, old, [from], &[from | &1])
-              end
-
-            {cut, before ++ [{id, noun}], sides}
-        end
-      end)
-
+    {cut, _, _} = Enum.reduce(rows, {cut, [], %{}}, &took_force_at(&1, &2, patterns))
     cut
+  end
+
+  defp took_force_at(r, {cut, before, sides}, patterns) do
+    case took_force(r, patterns) do
+      nil ->
+        {cut, before, joined(r, sides)}
+
+      %{"id" => id, "from" => from, "noun" => noun} ->
+        same = side(sides, r["noun"] || noun)
+        ended = for {old, of} <- before, of in same, do: old
+        cut = Enum.reduce(ended, cut, &Map.update(&2, &1, [from], fn l -> [from | l] end))
+        {cut, before ++ [{id, noun}], sides}
+    end
   end
 
   defp side(sides, noun), do: Map.get(sides, noun, [noun])

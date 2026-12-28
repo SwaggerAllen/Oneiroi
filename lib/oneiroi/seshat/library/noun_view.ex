@@ -83,33 +83,11 @@ defmodule Oneiroi.Seshat.Library.NounView do
   end
 
   defp placement_seen(place, earlier, dropped) do
-    sides =
-      earlier
-      |> groups()
-      |> Map.values()
-      |> Enum.find([place["noun"]], &(place["noun"] in &1))
-
-    # The rows before the placement as the reader's own page reads them:
-    # not the mints the placement itself wrote, and a pointer to a row
-    # they cannot reach dropped before the fold (kumbukumbu/memory#19).
-    {own, rows} =
-      earlier
-      |> Enum.filter(&(&1["noun"] in sides))
-      |> Enum.split_with(&(&1["op"] == "mint" and &1["for"] == place["id"]))
-
-    rows = EventView.scrub(rows)
+    {rows, own} = seen_rows(place, earlier)
     event = EventView.fold(rows, retired_at(rows), [])
     obs = Enum.find(rows, &(&1["id"] == place["part"])) || %{}
     zone = event.zone || place["local_zone"] || "Etc/UTC"
-    own = Map.new(own, &{&1["occurrence"], &1})
-
-    placed =
-      Enum.map(place["occurrences"] || [], fn id ->
-        case EventView.occurrence(event, id) do
-          nil -> own[id] && slot_key(own[id]["slot"])
-          occ -> EventView.key(occ)
-        end
-      end)
+    placed = Enum.map(place["occurrences"] || [], &placed_key(event, own, &1))
 
     case EventPlace.resolve(event, zone, place["reason"]["words"], obs["observed"]) do
       {:ok, entries, version} ->
@@ -120,6 +98,33 @@ defmodule Oneiroi.Seshat.Library.NounView do
 
       _ ->
         {place, [place["id"] | dropped]}
+    end
+  end
+
+  # The rows before the placement as the reader's own page reads them:
+  # not the mints the placement itself wrote, and a pointer to a row
+  # they cannot reach dropped before the fold (kumbukumbu/memory#19).
+  defp seen_rows(place, earlier) do
+    sides =
+      earlier
+      |> groups()
+      |> Map.values()
+      |> Enum.find([place["noun"]], &(place["noun"] in &1))
+
+    {own, rows} =
+      earlier
+      |> Enum.filter(&(&1["noun"] in sides))
+      |> Enum.split_with(&(&1["op"] == "mint" and &1["for"] == place["id"]))
+
+    {EventView.scrub(rows), Map.new(own, &{&1["occurrence"], &1})}
+  end
+
+  # What a placed occurrence is bound to, its own mint's slot when the
+  # placement minted it.
+  defp placed_key(event, own, id) do
+    case EventView.occurrence(event, id) do
+      nil -> own[id] && slot_key(own[id]["slot"])
+      occ -> EventView.key(occ)
     end
   end
 
