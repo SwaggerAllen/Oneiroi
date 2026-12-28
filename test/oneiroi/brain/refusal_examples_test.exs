@@ -195,7 +195,10 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
       a = Action.handler(key)
       raw = Jason.encode!(Map.put(args, "action", a.action))
       {actual, _} = Tools.execute(a.family, raw, turn)
-      assert actual == expected, key <> ": " <> actual
+      # A JSON answer is compared by value: a small map's atom keys encode in
+      # atom-table order (OTP 26+), which differs with module load order, so
+      # its bytes vary between runs while what it says does not.
+      assert same_answer?(actual, expected), key <> ": " <> actual
     end
   end
 
@@ -393,5 +396,12 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
     Path.expand("../../fixtures/brain/staging_bookmark.json", __DIR__)
     |> File.read!()
     |> Jason.decode!()
+  end
+
+  defp same_answer?(actual, expected) do
+    case {Jason.decode(actual), Jason.decode(expected)} do
+      {{:ok, a}, {:ok, e}} when is_map(e) -> a == e
+      _ -> actual == expected
+    end
   end
 end
