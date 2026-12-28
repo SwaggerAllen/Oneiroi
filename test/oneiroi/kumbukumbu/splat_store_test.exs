@@ -15,10 +15,13 @@ defmodule Oneiroi.Kumbukumbu.SplatStoreTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.{Conversations, Readback, Traversal}
+  alias Oneiroi.Apsu.Notices
   alias Oneiroi.Kumbukumbu.Edges.Learning
+  alias Oneiroi.Kumbukumbu.Edges.Projectors.EdgesRefold
   alias Oneiroi.Kumbukumbu.Events.RetrievalRecorded
   alias Oneiroi.Kumbukumbu.MemoryStore.TraversalRun
   alias Oneiroi.Kumbukumbu.RetrievalStore
+  alias Oneiroi.Kumbukumbu.RetrievalStore.EdgeTables
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Repo
   alias Oneiroi.Scope
@@ -269,6 +272,86 @@ defmodule Oneiroi.Kumbukumbu.SplatStoreTest do
     assert text =~ "bookmark #{b(ctx, cited)}"
     assert text =~ "— cited in this turn"
     assert text =~ "##{target} "
+  end
+
+  # The refold fed as its subscription would feed it (kumbukumbu#162):
+  # every event since `head`, upcast, through its handler.
+  defp replay(head) do
+    (head + 1)
+    |> Oneiroi.EventStore.stream_all_forward()
+    |> Enum.each(fn r ->
+      meta = %{
+        handler_name: "kumbukumbu_edges_4",
+        event_number: r.event_number,
+        stream_id: r.stream_uuid,
+        stream_version: r.stream_version
+      }
+
+      :ok = EdgesRefold.handle(Upcaster.upcast(r.data, meta), meta)
+    end)
+
+    Process.delete(:oneiroi_scope)
+  end
+
+  # A learned connection in the table the learner writes and, swapped
+  # in, the graph reads (kumbukumbu#162).
+  defp learned4(ctx, from, to, w) do
+    Scope.platform(fn ->
+      Repo.insert_all({EdgeTables.of(4).edge, RetrievalStore.LearnedEdge}, [
+        %{resident_id: ctx.id, from_number: from, to_number: to, w: w, touched_at: Clock.now()}
+      ])
+    end)
+  end
+
+  defp feedback(ctx, ref, args),
+    do:
+      Oneiroi.ToolCallFixture.execute("memory_feedback", Jason.encode!(args), %{
+        resident_id: ctx.id,
+        session_key: ctx.key,
+        turn_ref: ref,
+        started_at: Clock.now(),
+        resident: ctx.brain
+      })
+
+  defp change(ctx, ref, from, to) do
+    {:ok, record} = Kumbukumbu.turn_learning({:resident, ctx.id}, ctx.id, ref)
+    for c <- record.changes, c["from"] == from, c["to"] == to, do: c
+  end
+
+  test "example 23: feedback took effect: the learning record shows the connection before and after, and the next splat's record shows the new rating",
+       ctx do
+    configure(%{
+      {:kumbukumbu, :edges_refold} => :swapped,
+      {:kumbukumbu, :edges_rebuild_pace_ms} => 0
+    })
+
+    head = Notices.head()
+    anchor = bookmark(ctx, ctx.key, "t1", "A black heron crossed the water.")
+    far = bookmark(ctx, ctx.key, "t2", "the far orchard")
+    other = bookmark(ctx, ctx.key, "t3", "a page she did use")
+    learned4(ctx, anchor, far, 0.7)
+
+    {ref, sections} = turn!(ctx, "A black heron crossed the water.")
+    assert index(sections).text =~ "##{far} "
+    assert index(sections).text =~ "learned 0.70"
+
+    # Her list leaves #far out.
+    _ = feedback(ctx, ref, %{used: [to_string(other)]})
+    replay(head)
+
+    steps = change(ctx, ref, anchor, far)
+    assert Enum.map(steps, & &1["step"]) == ["tick", "charge"]
+    assert_in_delta hd(steps)["before"], 0.7, 1.0e-9
+    after_ = List.last(steps)["after"]
+    assert after_ < 0.7
+
+    # The next splat follows it at its new weight, and its record says so.
+    {next, _sections} = turn!(ctx, "A black heron crossed the water.")
+    assert [run] = runs(ctx, next)
+    assert [%{items: items}] = Traversal.her_view(run).hops
+    assert [%{route: %{steps: [step]}}] = Enum.filter(items, &(&1.citation == b(ctx, far)))
+    assert step.label == "learned"
+    assert_in_delta step.score, after_, 1.0e-9
   end
 
   test "example 12 and 32: nothing close enough: the room says so and nothing is listed by recency",

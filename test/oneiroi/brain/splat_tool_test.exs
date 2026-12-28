@@ -14,7 +14,9 @@ defmodule Oneiroi.Brain.SplatToolTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
+  alias Commanded.Event.Upcaster
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Apsu.Notices
   alias Oneiroi.Brain
   alias Oneiroi.Brain.Bookmarks.Traversal, as: BookmarksTraversal
   alias Oneiroi.Brain.Plugins.SplatTool
@@ -27,8 +29,10 @@ defmodule Oneiroi.Brain.SplatToolTest do
   alias Oneiroi.Kumbukumbu.{Conversations, Readback, Traversal}
   alias Oneiroi.Kumbukumbu.ConversationStore.ToolCall
   alias Oneiroi.Kumbukumbu.Edges.Learning
+  alias Oneiroi.Kumbukumbu.Edges.Projectors.EdgesRefold
   alias Oneiroi.Kumbukumbu.MemoryStore.TraversalRun
   alias Oneiroi.Kumbukumbu.RetrievalStore
+  alias Oneiroi.Kumbukumbu.RetrievalStore.EdgeTables
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Repo
   alias Oneiroi.Scope
@@ -347,6 +351,69 @@ defmodule Oneiroi.Brain.SplatToolTest do
            )
   end
 
+  test "example 18 end to end: she splats, names the reached record in her feedback, and the learning record shows the walked connection strengthened",
+       ctx do
+    configure(%{
+      {:kumbukumbu, :edges_refold} => :swapped,
+      {:kumbukumbu, :edges_rebuild_pace_ms} => 0
+    })
+
+    head = Notices.head()
+    anchor = bookmark(ctx, "c-2", "A black heron crossed the water.")
+    reached = bookmark(ctx, "c-1", "the far orchard")
+
+    Scope.platform(fn ->
+      Repo.insert_all({EdgeTables.of(4).edge, RetrievalStore.LearnedEdge}, [
+        %{
+          resident_id: ctx.id,
+          from_number: anchor,
+          to_number: reached,
+          w: 0.5,
+          touched_at: Clock.now()
+        }
+      ])
+    end)
+
+    out = splat(ctx, %{"words" => "A black heron crossed the water."}, turn(ctx, "t-18e"))
+    assert reached(out) =~ "learned 0.50"
+    :ok = Tools.Runtime.record_uses("memory_splat", "{}", out, turn(ctx, "t-18e"))
+
+    _ =
+      Oneiroi.ToolCallFixture.execute(
+        "memory_feedback",
+        Jason.encode!(%{used: [to_string(reached)]}),
+        Map.put(turn(ctx, "t-18e"), :started_at, Clock.now())
+      )
+
+    (head + 1)
+    |> Oneiroi.EventStore.stream_all_forward()
+    |> Enum.each(fn r ->
+      meta = %{
+        handler_name: "kumbukumbu_edges_4",
+        event_number: r.event_number,
+        stream_id: r.stream_uuid,
+        stream_version: r.stream_version
+      }
+
+      :ok = EdgesRefold.handle(Upcaster.upcast(r.data, meta), meta)
+    end)
+
+    Process.delete(:oneiroi_scope)
+
+    {:ok, record} = Kumbukumbu.turn_learning({:resident, ctx.id}, ctx.id, "t-18e")
+    steps = for c <- record.changes, c["from"] == anchor, c["to"] == reached, do: c
+    assert Enum.map(steps, & &1["step"]) == ["tick", "bonus"]
+    assert List.last(steps)["after"] > 0.5
+
+    # The tool ran no default context for the turn.
+    refute Enum.any?(
+             Scope.resident(ctx.id, fn ->
+               Repo.all(from(r in TraversalRun, where: r.turn_ref == "t-18e"))
+             end),
+             &(&1.origin == "default_context")
+           )
+  end
+
   test "examples 24 and 51: she reads a run back whole, the withheld line and labels included; read back later it joins that turn's ledger, the withheld line adding nothing",
        ctx do
     m = ostrom(ctx)
@@ -425,6 +492,93 @@ defmodule Oneiroi.Brain.SplatToolTest do
     {:ok, hers} = Brain.tool_call({:resident, ctx.id}, ctx.id, ref, 1)
     assert hers.result.text =~ "#{b(ctx, m.duet)} (duet; decision "
     assert his.result.text == hers.result.text
+  end
+
+  test "example 52, sealed from him: a withheld entry whose record is sealed from the witness is absent from his raw view and his projection, with nothing saying so",
+       ctx do
+    m = ostrom(ctx)
+
+    # A turn of another conversation of hers, in the duet, that the words
+    # cite outright: withheld for the household and named to her.
+    {:ok, other} =
+      Kumbukumbu.open_session(ctx.id, "free_time", "brain", [ctx.account], ctx.brain)
+
+    :ok = Kumbukumbu.tag_domain(ctx.id, other, "p-1", nil, "duet", ctx.actor)
+    at = Clock.now()
+    Clock.Fake.advance(1)
+
+    :ok =
+      Kumbukumbu.capture(
+        ctx.id,
+        other,
+        "p-1",
+        at,
+        [%{role: :assistant, content: "a duet turn elsewhere", sent_at: at, actor: ctx.brain}],
+        ctx.brain
+      )
+
+    turn_cite = "#{ctx.slug}:transcript/#{other}/p-1"
+    words = @ostrom <> ", and " <> turn_cite
+
+    Fake.script(fn _request ->
+      case Process.get(:splat_script, :call) do
+        :call ->
+          Process.put(:splat_script, :done)
+
+          {:calls,
+           [
+             %{
+               name: "memory",
+               arguments: Jason.encode!(%{action: "splat", words: words, audience: "household"})
+             }
+           ]}
+
+        :done ->
+          {:ok, "done"}
+      end
+    end)
+
+    {:ok, _} = Run.run(ctx.id, ctx.key, Kumbukumbu.turn_ref(), ctx.actor, surface_kind: :chat)
+
+    ref =
+      Scope.resident(ctx.id, fn ->
+        Repo.one(
+          from(c in ToolCall, where: c.resident_id == ^ctx.id, select: c.turn_ref, limit: 1)
+        )
+      end)
+
+    {:ok, hers} = Brain.tool_call({:resident, ctx.id}, ctx.id, ref, 1)
+    assert hers.result.text =~ "#{turn_cite} (duet; decision "
+    assert hers.result.text =~ "#{b(ctx, m.duet)} (duet; decision "
+
+    # Before the conversation is private, he sees both entries.
+    {:ok, open} = Brain.tool_call({:account, ctx.account}, ctx.id, ref, 1)
+    assert open.result.text =~ turn_cite
+
+    # The conversation becomes private and unshared: sealed from him.
+    Scope.platform(fn ->
+      Repo.update_all(
+        from(s in Oneiroi.Kumbukumbu.ConversationStore.Session,
+          where: s.resident_id == ^ctx.id and s.key == ^other
+        ),
+        set: [private: true, shared: false]
+      )
+    end)
+
+    {:ok, his} = Brain.tool_call({:account, ctx.account}, ctx.id, ref, 1)
+    refute his.result.text =~ turn_cite
+    refute his.result.text =~ other
+    assert his.result.text =~ "#{b(ctx, m.duet)} (duet; decision "
+
+    # His projection of the stored run, by the same rule.
+    [stored] = runs(ctx)
+    run = Readback.witness_view(ctx.id, stored)
+    refute inspect(run) =~ other
+    assert [%{"citation" => w}] = run.withheld
+    assert w == b(ctx, m.duet)
+
+    # She still reads hers whole.
+    assert Enum.any?(Traversal.her_view(stored).withheld, &(&1["citation"] == turn_cite))
   end
 
   test "example 27: her own default runs from her next turn and every readback names it as hers; the witness writes none",
