@@ -147,8 +147,9 @@ describe("the citation picker in her chat's message box", () => {
           me: { account_id: 'a1', email: 'w@x', residents: ['r1'], server: SRV },
           residents: [{ id: 'r1', slug: 'lily', name: 'Lily' }] as never,
           householdShelf: { slug: 'strut', contract: '', total: 0, from: 0, next: null, threads: [], documents: [] } as never,
-          search: { q: 'dear', scope: 'everything', results: [{ type: 'letter', ref: { number: 3 }, title: 'From Lily', snippet: 'Dear you', at: null, score: null }] },
-          citationFollow: ((_id: string, c: string) => ({ citation: c, content: 'Dear you', label: null, notices: [], opens: null, reason: null, resolved: true, words: null })) as never,
+          // As the server answers: her letters only from the letters scope; a letter's follow its head line, then its words.
+          search: ((_id: string, q: string, scope: string) => ({ q, scope, results: scope === 'letters' ? [{ type: 'letter', ref: { number: 3 }, title: '#3 · Lily → Andrew', snippet: 'Dear you', at: '2026-12-01T10:00:00Z', score: null }] : [] })) as never,
+          citationFollow: ((_id: string, c: string) => ({ citation: c, content: '#3 from Lily, to Andrew, 2026-12-01 10:00 UTC:\nDear you', label: 'letter #3 (lily) from Lily, to Andrew, 2026-12-01 10:00 UTC', notices: [], opens: { act: null, commit: null, key: null, kind: 'letter', number: 3, path: null, question: null, ref: null, reply: null, respell: null, scope: 'lily', section: null, session: null, turn: null }, reason: null, resolved: true, words: null })) as never,
         }),
       );
       render(<ChatTab residentId="r1" residentName="Lily" path="" />, { wrapper: Frame });
@@ -164,7 +165,7 @@ describe("the citation picker in her chat's message box", () => {
       fireEvent.pointerDown(plus);
       fireEvent.click(plus);
       fireEvent.change(screen.getByRole('combobox', { name: 'Search for a citation' }), { target: { value: 'dear' } });
-      fireEvent.click(await screen.findByRole('option', { name: /From Lily/ }));
+      fireEvent.click(await screen.findByRole('option', { name: /#3 · Lily → Andrew/ }));
       await screen.findByTestId('citation-preview');
       fireEvent.click(screen.getByRole('button', { name: 'Insert' }));
       expect(puts).toHaveBeenCalledTimes(1);

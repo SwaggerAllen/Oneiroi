@@ -252,7 +252,10 @@ export function CitationPicker({
       const housePart = scope.kind !== 'resident' || reaching;
       const [houseHits, ownHits] = await Promise.all([
         housePart ? api.householdSearch(term, 'everything').then((r) => r.results) : Promise.resolve([] as HouseHit[]),
-        scope.kind === 'resident' ? api.search(scope.who.id, term, 'everything').then((r) => r.results) : Promise.resolve([] as SearchResult[]),
+        // Her letters are their own scope: everything answers her documents, bookmarks, scenes and words, never her letters.
+        scope.kind === 'resident'
+          ? Promise.all([api.search(scope.who.id, term, 'everything'), api.search(scope.who.id, term, 'letters')]).then(([all, letters]) => [...all.results, ...letters.results])
+          : Promise.resolve([] as SearchResult[]),
       ]);
       rows.push(...houseHits.map(houseRow));
       if (scope.kind === 'resident') for (const r of ownHits) {

@@ -34,20 +34,35 @@ window.matchMedia = ((media: string) =>
 
 const setter = vi.fn();
 
+// A house read as the server answers it: a thread's content is the whole rendered thread, its opening post its trunk.
 const houseDoc = (path: string, title: string, commit = A, extra: object = {}) => ({
   path,
   kind: path.startsWith('threads/') ? 'thread' : 'document',
   title,
-  content: `The words of ${title}.`,
+  ...(path.startsWith('threads/')
+    ? {
+        content: `# ${title}\n${path}, posted by Lily's witness at 2026-10-26T12:00:00Z\n\nThe words of ${title}.\n`,
+        trunk: { body: `The words of ${title}.\n`, meta: { by: "Lily's witness", by_kind: 'witness', posted_at: '2026-10-26T12:00:00Z', title }, path: `${path}/trunk.md`, use_citations: [] },
+        thread_kind: 'house',
+        reacts: [],
+      }
+    : { content: `The words of ${title}.` }),
   commit,
   cited_as: `house/strut:${path.startsWith('threads/') ? `thread/${path.slice(8)}` : `doc/${path}`}@${commit.slice(0, 12)}`,
   ...extra,
 });
 
-const reply = (n: number, by = 'Scarlett', body = `Reply ${n} words.`) => ({ path: `threads/plans/replies/${String(n).padStart(4, '0')}-x.md`, meta: { reply: String(n), by }, body });
+const reply = (n: number, by = 'Scarlett', body = `Reply ${n} words.`) => ({
+  path: `threads/plans/replies/${String(n).padStart(4, '0')}-x.md`,
+  meta: { at: '2026-10-26T12:00:00Z', by, by_id: 'p1', by_kind: 'resident', reply: String(n) },
+  body: `${body}\n`,
+  by_kind: 'resident',
+  use_citations: [],
+});
 
-const followOk = (citation: string, extra: object = {}) => ({ citation, content: 'Followed words.', label: null, notices: [], opens: null, reason: null, resolved: true, words: null, ...extra });
-const followNo = (reason: string, words: string) => ({ citation: '', content: null, label: null, notices: [], opens: null, reason, resolved: false, words });
+// A resolved follow always answers its whole `opens`; an unresolved one echoes the citation asked.
+const followOk = (citation: string, extra: object = {}) => ({ citation, content: 'Followed words.', label: null, notices: [], opens: opensOf(), reason: null, resolved: true, words: null, ...extra });
+const followNo = (reason: string, words: string, citation = '') => ({ citation, content: null, label: null, notices: [], opens: null, reason, resolved: false, words });
 
 // The follow's answers as the server gives them (test/oneiroi_web/citation_picker_follow_routes_test.exs pins each shape).
 const opensOf = (over: object = {}) => ({ act: null, commit: null, key: null, kind: 'document', number: null, path: null, question: null, ref: null, reply: null, respell: null, scope: null, section: null, session: null, turn: null, ...over });
@@ -61,9 +76,27 @@ const letterFollow = (n: number, words: string, at = '2026-12-01 10:00 UTC') => 
   content: `#${n} from Lily, to Andrew, ${at}:\n${words}`,
   opens: opensOf({ kind: 'letter', number: n, scope: 'lily' }),
 });
-const docVersions = (path: string, commit: string | null) => ({ path, current: 'v2', versions: [{ version: 'v2', current: true, commit }] });
+/** A document's versions as the server answers them: versions are content hashes, and the current one carries its commit. */
+/** Her search as the server answers it: a letter only from the letters scope, everything else from the scope asked. */
+const bySearchScope = (answer: { q: string; scope: string; results: ({ type: string } & Record<string, unknown>)[] }) =>
+  ((_id: string, q: string, scope: string) => ({ ...answer, q, scope, results: answer.results.filter((r) => (scope === 'letters') === (r.type === 'letter')) })) as never;
+const docVersions = (path: string, commit: string | null) => ({
+  path,
+  current: '9'.repeat(64),
+  published: null,
+  versions: [{ act: 'written', actor: { id: 'r1', kind: 'resident' }, at: '2026-10-26T12:00:00Z', bytes: 26, commit, committed_at: commit ? '2026-10-26T12:00:01Z' : null, current: true, note: null, restorable: true, version: '9'.repeat(64) }],
+});
 
-const hit = (type: 'thread' | 'document' | 'charter', path: string, title: string, citation?: string) => ({ type, path, title, at: null, snippet: `about ${title}`, ...(citation ? { citation } : {}) });
+// A house hit as search answers it: a thread's carries its citation pinned at the search index's revision, never the read's commit.
+const hit = (type: 'thread' | 'document' | 'charter', path: string, title: string, citation?: string) => ({
+  type,
+  kind: type,
+  path,
+  title,
+  at: null,
+  snippet: `about ${title}`,
+  ...(citation ? { citation } : type === 'thread' ? { citation: `house/strut:thread/${path.slice(8)}@${'e'.repeat(12)}`, revision: 'e'.repeat(40) } : {}),
+});
 
 function base(over: ApiMocks = {}): ApiMocks {
   return {
@@ -71,8 +104,8 @@ function base(over: ApiMocks = {}): ApiMocks {
     residents: [LILY, SCARLETT] as never,
     householdShelf: { slug: 'strut', contract: '', total: 0, from: 0, next: null, threads: [], documents: [] } as never,
     householdSearch: { q: '', scope: 'everything', results: [] },
-    search: { q: '', scope: 'everything', results: [] },
-    queue: { tasks: [{ number: 195, title: 'The picker' }, { number: 55, title: 'Old work' }] } as never,
+    search: bySearchScope({ q: '', scope: 'everything', results: [] }),
+    queue: { tasks: [{ number: 195, title: 'The picker', status: 'open' }, { number: 55, title: 'Old work', status: 'open' }] } as never,
     ...over,
   } as ApiMocks;
 }
@@ -146,8 +179,8 @@ describe('screen:next-shell, the citation picker', () => {
     const follow = vi.fn((_id: string, c: string, pinned?: boolean) => herDocFollow(c, pinned));
     mount(
       base({
-        search: { q: 'rivers', scope: 'everything', results: [{ type: 'document', ref: { path: 'design/rivers.md' }, title: 'rivers', snippet: 'a hit', at: null, score: null }] },
-        versions: { path: 'design/rivers.md', current: 'v2', versions: [{ version: 'v2', current: true, commit: A }] } as never,
+        search: bySearchScope({ q: 'rivers', scope: 'everything', results: [{ type: 'document', ref: { path: 'design/rivers.md' }, title: 'rivers', snippet: 'a hit', at: null, score: null }] }),
+        versions: docVersions('design/rivers.md', A) as never,
         citationFollow: follow as never,
       }),
       HER,
@@ -166,8 +199,8 @@ describe('screen:next-shell, the citation picker', () => {
   it('example 3: uncommitted, Insert disabled', async () => {
     mount(
       base({
-        search: { q: 'rivers', scope: 'everything', results: [{ type: 'document', ref: { path: 'design/rivers.md' }, title: 'rivers', snippet: '', at: null, score: null }] },
-        versions: { path: 'design/rivers.md', current: 'v2', versions: [{ version: 'v2', current: true, commit: null }] } as never,
+        search: bySearchScope({ q: 'rivers', scope: 'everything', results: [{ type: 'document', ref: { path: 'design/rivers.md' }, title: 'rivers', snippet: '', at: null, score: null }] }),
+        versions: docVersions('design/rivers.md', null) as never,
       }),
       HER,
     );
@@ -207,19 +240,20 @@ describe('screen:next-shell, the citation picker', () => {
   it('example 5: a letter, followed and resolved, has no pin', async () => {
     mount(
       base({
-        search: { q: 'dear', scope: 'everything', results: [{ type: 'letter', ref: { number: 3 }, title: 'From Lily', snippet: 'Dear you', at: '2026-12-01T10:00:00Z', score: null }] },
+        // Her letters come only from the letters scope; everything answers documents, bookmarks and transcript turns.
+        search: ((_id: string, q: string, scope: string) => ({ q, scope, results: scope === 'letters' ? [{ type: 'letter', ref: { number: 3 }, title: '#3 · Lily → Andrew', snippet: 'Dear you', at: '2026-12-01T10:00:00Z', score: null }] : [] })) as never,
         citationFollow: ((_id: string, c: string) => followOk(c, letterFollow(3, 'Dear you,\nthe river.'))) as never,
       }),
       HER,
     );
     openPicker();
     typeIn('dear');
-    fireEvent.click(await option(/From Lily/));
+    fireEvent.click(await option(/#3 · Lily → Andrew/));
     expect((await preview()).textContent).toBe(`lily@${SRV}:letter/3`);
   });
 
   it("example 6: a step by number, no notices, its row its number, verb and task's title", async () => {
-    mount(base({ citationFollow: ((_id: string, c: string) => followOk(c, { label: 'step 195.1 build of task #195 (house), open', opens: { number: 195, act: '195.1' } })) as never }));
+    mount(base({ citationFollow: ((_id: string, c: string) => followOk(c, { label: 'step 195.1 build of task #195 (house/strut), ready', opens: queueOpens('step', 195, { act: '195.1' }), content: 'Step 195.1 build of task #195 The picker\nHolder: Lily · ready' })) as never }));
     openPicker();
     typeIn('195.1');
     const row = await option(/195\.1 build · The picker/);
@@ -231,7 +265,7 @@ describe('screen:next-shell, the citation picker', () => {
   });
 
   it('example 7: unknown numbers, nothing insertable', async () => {
-    mount(base({ citationFollow: ((_id: string, c: string) => (c.includes('task/') ? followNo('no_such_task', 'no such task') : followNo('no_such_step', 'no such step'))) as never }));
+    mount(base({ citationFollow: ((_id: string, c: string) => (c.includes('task/') ? followNo('no_such_task', 'no such task', c) : followNo('no_such_step', 'no such step', c))) as never }));
     openPicker();
     typeIn('#9999');
     fireEvent.click(await option(/task 9999/));
@@ -246,7 +280,7 @@ describe('screen:next-shell, the citation picker', () => {
   it('example 8: a question a person withdrew shows "withdrawn" above the string, and inserts', async () => {
     mount(
       base({
-        citationFollow: ((_id: string, c: string) => followOk(c, { label: 'question 50.8/q1 of task #50 (house), withdrawn', opens: { number: 50, question: '50.8/q1' } })) as never,
+        citationFollow: ((_id: string, c: string) => followOk(c, { label: 'question 50.8/q1 of task #50 (house/strut), withdrawn', opens: queueOpens('question', 50, { question: '50.8/q1' }), content: 'Question 50.8/q1 on step 50.8 of task #50 Fifty\nAsked by Lily · to Andrew · withdrawn\nDecision: Which way\nLean: left' })) as never,
         queueQuestion: { question: { status: 'withdrawn', decision: 'Which way', title: 'Fifty' } } as never,
       }),
     );
@@ -259,7 +293,7 @@ describe('screen:next-shell, the citation picker', () => {
   });
 
   it("example 9: a scene is listed dimmed and can't be inserted", async () => {
-    mount(base({ search: { q: 'walk', scope: 'everything', results: [{ type: 'scene', ref: { day: '2026-12-01', id: null, path: 'scenes/x.md' }, title: 'The walk', snippet: '', at: null, score: null }] } }), HER);
+    mount(base({ search: bySearchScope({ q: 'walk', scope: 'everything', results: [{ type: 'scene', ref: { day: '2026-12-01', id: null, path: 'scenes/x.md' }, title: 'The walk', snippet: '', at: null, score: null }] }) }), HER);
     openPicker();
     typeIn('walk');
     const row = await option(/The walk/);
@@ -458,8 +492,8 @@ describe('screen:next-shell, the citation picker', () => {
       base({
         citationFollow: ((_id: string, c: string) =>
           c.endsWith('/55')
-            ? followOk(c, { label: 'task #55 Old work (house), dropped', notices: [{ reason: 'task_archived', to: null, words: 'archived on 2026-12-01 by Andrew' }], opens: { number: 55 } })
-            : followOk(c, { label: 'task #195 The picker (house), complete', opens: { number: 195 } })) as never,
+            ? followOk(c, { label: 'task #55 Old work (house/strut), dropped', notices: [{ reason: 'task_archived', to: null, words: 'archived on 2026-12-01 by Andrew' }], opens: queueOpens('task', 55) })
+            : followOk(c, { label: 'task #195 The picker (house/strut), complete', opens: queueOpens('task', 195) })) as never,
       }),
     );
     openPicker();
@@ -475,7 +509,7 @@ describe('screen:next-shell, the citation picker', () => {
   });
 
   it('example 24: a removed step follows with its removal notice, is not "no such step", and inserts', async () => {
-    mount(base({ citationFollow: ((_id: string, c: string) => followOk(c, { label: 'step 55.3 of task #55 (house), removed', notices: [{ reason: 'step_removed_by_reset', to: null, words: 'removed by the template reset on 2026-12-02 by Andrew, replaced' }], opens: { number: 55, act: '55.3' } })) as never }));
+    mount(base({ citationFollow: ((_id: string, c: string) => followOk(c, { label: 'step 55.3 of task #55 (house/strut), removed', notices: [{ reason: 'step_removed_by_reset', to: null, words: 'removed by the template reset on 2026-12-02 by Andrew, replaced' }], opens: queueOpens('step', 55, { act: '55.3' }), content: 'removed by the template reset on 2026-12-02 by Andrew, replaced' })) as never }));
     openPicker();
     typeIn('55.3');
     fireEvent.click(await option(/55\.3/));
@@ -488,7 +522,7 @@ describe('screen:next-shell, the citation picker', () => {
   it('example 25: an old question alias is respelled, said so, inserted and kept respelled', async () => {
     mount(
       base({
-        citationFollow: ((_id: string, c: string) => followOk(c, { label: 'old question alias 50.15, question 50.8/q1 of task #50 (house), open', opens: { number: 50, question: '50.8/q1', respell: '50.8/q1' } })) as never,
+        citationFollow: ((_id: string, c: string) => followOk(c, { label: 'old question alias 50.15, question 50.8/q1 of task #50 (house/strut), open', opens: queueOpens('question', 50, { question: '50.8/q1', respell: '50.8/q1' }), content: 'Question 50.8/q1 on step 50.8 of task #50 Fifty\nAsked by Lily · to Andrew · open\nDecision: Which way\nLean: left' })) as never,
         queueQuestion: { question: { status: 'open', decision: 'Which way', title: 'Fifty' } } as never,
       }),
     );
@@ -560,8 +594,8 @@ describe('screen:next-shell, the citation picker', () => {
             : [],
       })) as never,
       householdReach: ((id: string) => reachOf(id)) as never,
-      versions: { path: 'design/week.md', current: 'v1', versions: [{ version: 'v1', current: true, commit: C2 }] } as never,
-      citationFollow: ((_id: string, c: string) => followOk(c, { label: 'Her week', opens: { commit: C2, path: 'design/week.md' } })) as never,
+      versions: docVersions('design/week.md', C2) as never,
+      citationFollow: ((_id: string, c: string, pinned?: boolean) => herDocFollow(c, pinned, C2, 'design/week.md', 'Her week', 'Her week words.')) as never,
       letterAddresses: ['The house conversation', 'andrew@example.com'],
       sendLetter: { number: 12 },
     });
@@ -624,8 +658,8 @@ describe('screen:next-shell, the citation picker', () => {
           c.includes('letter/')
             ? followOk(c, letterFollow(3, 'Dear Andrew,\nthe river.'))
             : c.includes('step/')
-              ? followOk(c, { label: 'step 195.1 build of task #195 (house), open', opens: queueOpens('step', 195, { act: '195.1' }), content: 'Step 195.1 build of task #195 The picker\nHolder: Lily · open' })
-              : followOk(c, { label: null, content: 'turn words' })) as never,
+              ? followOk(c, { label: 'step 195.1 build of task #195 (house/strut), ready', opens: queueOpens('step', 195, { act: '195.1' }), content: 'Step 195.1 build of task #195 The picker\nHolder: Lily · ready' })
+              : followOk(c, { label: 'session main s1, turn t4', content: null, opens: opensOf({ kind: 'transcript', scope: 'lily', session: 's1', turn: 't4' }) })) as never,
       }),
       HER,
     );
@@ -640,22 +674,18 @@ describe('screen:next-shell, the citation picker', () => {
     mount(
       base({
         householdSearch: { q: 'river', scope: 'everything', results: [hit('thread', 'threads/river', 'River thread')] },
-        search: ((id: string) => ({
-          q: 'river',
-          scope: 'everything',
-          results:
-            id === 'r1'
-              ? [
-                  { type: 'bookmark', ref: { number: 1 }, title: 'Lily bookmark', snippet: '', at: null, score: null },
-                  { type: 'letter', ref: { number: 2 }, title: 'Lily letter', snippet: '', at: null, score: null },
-                  { type: 'document', ref: { path: 'design/river.md' }, title: 'Lily doc', snippet: '', at: null, score: null },
-                ]
-              : [
-                  { type: 'bookmark', ref: { number: 1 }, title: 'Scarlett bookmark', snippet: '', at: null, score: null },
-                  { type: 'letter', ref: { number: 2 }, title: 'Scarlett letter', snippet: '', at: null, score: null },
-                  { type: 'document', ref: { path: 'design/sea.md' }, title: 'Scarlett doc', snippet: '', at: null, score: null },
-                ],
-        })) as never,
+        // By scope, as the server answers: everything her documents and bookmarks, letters her letters, records her documents.
+        search: ((id: string, q: string, scope: string) => {
+          const who = id === 'r1' ? 'Lily' : 'Scarlett';
+          const doc = { type: 'document', ref: { path: id === 'r1' ? 'design/river.md' : 'design/sea.md' }, title: `${who} doc`, snippet: '', at: '2026-10-26T12:00:00Z', score: 1 };
+          const results =
+            scope === 'letters'
+              ? [{ type: 'letter', ref: { number: 2 }, title: `${who} letter`, snippet: '', at: '2026-10-26T12:00:00Z', score: null }]
+              : scope === 'records'
+                ? [doc]
+                : [{ type: 'bookmark', ref: { number: 1 }, title: `${who} bookmark`, snippet: '', at: '2026-10-26T12:00:00Z', score: 1 }, doc];
+          return { q, scope, read: 'exact', results };
+        }) as never,
         householdReach: { documents: [{ path: 'design/sea.md', commit: C2, reach: 'promotable' }] },
       }),
       HER,
@@ -663,7 +693,7 @@ describe('screen:next-shell, the citation picker', () => {
     openPicker();
     typeIn('river');
     await option(/Lily doc/);
-    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Lily bookmark', 'Lily letter', 'Lily doc']);
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Lily bookmark', 'Lily doc', 'Lily letter']);
     fireEvent.click(screen.getByRole('button', { name: 'This workspace' }));
     await option(/Scarlett doc/);
     const names = screen.getAllByRole('option').map((o) => o.textContent ?? '');
@@ -766,7 +796,7 @@ describe('round 2 (195.10): what the server answers, and failures said', () => {
     const follow = vi.fn((_id: string, c: string, pinned?: boolean) => herDocFollow(c, pinned));
     mount(
       base({
-        search: { q: 'rivers', scope: 'everything', results: [{ type: 'document', ref: { path: 'design/rivers.md' }, title: 'rivers', snippet: 'a hit', at: null, score: null }] },
+        search: bySearchScope({ q: 'rivers', scope: 'everything', results: [{ type: 'document', ref: { path: 'design/rivers.md' }, title: 'rivers', snippet: 'a hit', at: null, score: null }] }),
         versions: docVersions('design/rivers.md', A) as never,
         citationFollow: follow as never,
       }),
@@ -935,7 +965,7 @@ describe('round 2 (195.10): what the server answers, and failures said', () => {
       base({
         queue: (() => reject(500)) as never,
         citationFollow: ((_id: string, c: string) =>
-          followOk(c, { label: 'step 195.1 build of task #195 (house), open', opens: queueOpens('step', 195, { act: '195.1' }), content: 'Step 195.1 build of task #195 The picker\nHolder: Lily · open' })) as never,
+          followOk(c, { label: 'step 195.1 build of task #195 (house/strut), ready', opens: queueOpens('step', 195, { act: '195.1' }), content: 'Step 195.1 build of task #195 The picker\nHolder: Lily · ready' })) as never,
       }),
     );
     openPicker();
@@ -950,7 +980,7 @@ describe('round 2 (195.10): what the server answers, and failures said', () => {
       base({
         queue: (() => reject(500)) as never,
         citationFollow: ((_id: string, c: string) =>
-          followOk(c, { label: 'step 195.9 of task #195 (house), removed', opens: queueOpens('step', 195, { act: '195.9' }), notices: [{ reason: 'step_removed_by_edit', to: null, words: 'removed by a layer edit' }], content: 'removed by a layer edit' })) as never,
+          followOk(c, { label: 'step 195.9 of task #195 (house/strut), removed', opens: queueOpens('step', 195, { act: '195.9' }), notices: [{ reason: 'step_removed_by_edit', to: null, words: 'removed by a layer edit' }], content: 'removed by a layer edit' })) as never,
       }),
     );
     openPicker();
@@ -967,7 +997,7 @@ describe('round 2 (195.10): what the server answers, and failures said', () => {
         queueQuestion: (() => reject(500)) as never,
         citationFollow: ((_id: string, c: string) =>
           followOk(c, {
-            label: 'question 50.8/q1 of task #50 (house), open',
+            label: 'question 50.8/q1 of task #50 (house/strut), open',
             opens: queueOpens('question', 50, { question: '50.8/q1' }),
             content: 'Question 50.8/q1 on step 50.8 of task #50 Fifty\nAsked by Lily · to Andrew · open\nDecision: Which way\nLean: left',
           })) as never,
