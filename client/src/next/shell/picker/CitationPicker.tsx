@@ -1,14 +1,15 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Dialog, Heading, Modal, ModalOverlay } from 'react-aria-components';
-import { api, RequestFailed, type HouseHit, type SearchResult } from '../../../api/client';
+import { api, RequestFailed, whyFailed, type HouseHit, type SearchResult } from '../../../api/client';
+import { parse, STORED } from '../citation';
 import { residentsKey } from '../../state/keys';
 import { useMe, useServerName } from '../serverName';
 import { useWide } from '../useWide';
 import { OVERLAP_WORDS } from './insert';
 import { ProposePromotion } from './ProposePromotion';
 import { forget, forgetOtherServers, loadRecent, remember } from './recent';
-import { checkHouseRead, reachWords, readTarget, repliesOf, replyTitle, targetOf, typedQueue, type Confirmed, type Reach, type Read, type ReadContext, type Target, type Who } from './reads';
+import { checkHouseRead, isGone, reachWords, readTarget, repliesOf, replyTitle, targetOf, typedQueue, type Confirmed, type Reach, type Read, type ReadContext, type Target, type Who } from './reads';
 import { scopeName, SUCCESSION_WORDS, type CiteScope } from './scope';
 import * as css from './picker.css';
 
@@ -67,8 +68,23 @@ function residentRow(who: Who, r: SearchResult): Row | null {
 
 const chipHas = (chip: Chip, kind: RowKind) => chip === 'any' || chip === kind || (chip === 'records' && kind === 'scene');
 
-/** A 404 from the reach read is no answer: nothing of her documents is shown (seshat/household#8). */
-const noAnswer = () => null;
+/** A 404 from another resident's search or reach read is no answer: nothing of her documents is shown, and nothing said (seshat/household#8, example 35). Any other failure is said. */
+const noAnswer = (e: unknown): null => {
+  if (e instanceof RequestFailed && e.status === 404) return null;
+  throw e;
+};
+
+/** A read that failed, in whyFailed's words, with Retry: never shown as no results (client#48). */
+function Failed({ what, error, onRetry }: { what: string; error: unknown; onRetry: () => unknown }) {
+  return (
+    <p role="alert" className={css.reason}>
+      {what} could not be read: {whyFailed(error)}.{' '}
+      <button type="button" className={css.repliesButton} onClick={() => void onRetry()}>
+        Retry
+      </button>
+    </p>
+  );
+}
 
 /**
  * The citation picker (client#47 to client#51): search, read, preview the
@@ -115,6 +131,7 @@ export function CitationPicker({
   const local = { gcTime: 0, staleTime: Infinity, retry: false, refetchOnWindowFocus: false } as const;
 
   const residentsQuery = useQuery({ queryKey: residentsKey(), queryFn: api.residents });
+  const residentsOk = residentsQuery.isSuccess;
   const residents: Who[] = useMemo(() => (residentsQuery.data ?? []).map((r) => ({ id: r.id, slug: r.slug, name: r.name })), [residentsQuery.data]);
   const shelf = useQuery({ queryKey: ['citation-picker', opening, 'shelf'], queryFn: () => api.householdShelf(0), ...local });
   const house = shelf.data && 'slug' in shelf.data ? (shelf.data.slug ?? null) : null;
@@ -124,21 +141,22 @@ export function CitationPicker({
       server,
       house,
       followAs,
+      houseFailed: shelf.isError ? shelf.error : undefined,
       taskTitle: async (n: number) => {
         const overview = await qc.fetchQuery({ queryKey: ['citation-picker', opening, 'queue'], queryFn: api.queue, staleTime: Infinity, gcTime: 0 });
         return overview.tasks.find((t) => t.number === n)?.title ?? null;
       },
     }),
-    [server, house, followAs, qc, opening],
+    [server, house, followAs, shelf.isError, shelf.error, qc, opening],
   );
   const ready = shelf.isFetched && residentsQuery.isFetched;
 
   // ---- Recent (client#49) ----
-  const recentOff = !server ? "Recent is off: this server's name isn't set" : !account ? "Recent is off: your account isn't known" : null;
+  const recentOff = me.isError ? null : !server ? "Recent is off: this server's name isn't set" : !account ? "Recent is off: your account isn't known" : null;
   const showRecent = term === '' && (chip === 'any' || chip === 'recent') && !replies;
   const recent = useQuery({
     queryKey: ['citation-picker', opening, 'recent', reaching],
-    enabled: showRecent && !recentOff && ready,
+    enabled: showRecent && !recentOff && !me.isError && ready,
     ...local,
     queryFn: async () => {
       const acct = account as string;
@@ -149,12 +167,24 @@ export function CitationPicker({
       let unchecked = 0;
       const rows = await Promise.all(
         entries.map(async (entry): Promise<Row | null> => {
+          // Without a successful residents read, a resident's entry can't be told from one gone: unchecked, never deleted.
+          if (!residentsOk && parse(entry.citation, STORED)?.form === 'resident') {
+            unchecked += 1;
+            return null;
+          }
           const t = targetOf(entry.citation, residents);
           if (!t) {
             gone.push(entry.citation);
             return null;
           }
-          const shown = await visible(t);
+          let shown: boolean | Reach;
+          try {
+            shown = await visible(t);
+          } catch {
+            // Its reach read failed: unchecked, with Retry (client#49).
+            unchecked += 1;
+            return null;
+          }
           if (!shown) return null;
           let row: Row | null;
           try {
@@ -170,7 +200,7 @@ export function CitationPicker({
           }
           if (row.read.ok) return row;
           if (row.read.gone) gone.push(entry.citation);
-          else if (row.read.network) unchecked += 1;
+          else if (row.read.unchecked) unchecked += 1;
           return null;
         }),
       );
@@ -178,8 +208,6 @@ export function CitationPicker({
       return { rows: rows.filter((r): r is Row => r !== null), gone: gone.length, unchecked };
     },
   });
-
-  const isGone = (e: unknown) => e instanceof RequestFailed && e.status < 500;
 
   /** Whether an entry is shown for this input: its workspace's, or, with the filter on, one that could be shared here; a reach to check names it. */
   async function visible(t: NonNullable<ReturnType<typeof targetOf>>): Promise<boolean | Reach> {
@@ -219,6 +247,7 @@ export function CitationPicker({
     ...local,
     queryFn: async () => {
       const rows: Row[] = [];
+      const failures: { who: Who; error: unknown }[] = [];
       let held = 0;
       const housePart = scope.kind !== 'resident' || reaching;
       const [houseHits, ownHits] = await Promise.all([
@@ -234,13 +263,18 @@ export function CitationPicker({
         const others = residents.filter((r) => scope.kind !== 'resident' || r.id !== scope.who.id);
         const found = await Promise.all(
           others.map(async (who) => {
-            const hits = await api.search(who.id, term, 'records').then((r) => r.results.filter((h) => h.type === 'document')).catch(() => []);
-            const docs = hits.flatMap((h) => (h.type === 'document' ? [h] : []));
-            if (docs.length === 0) return { who, docs, reach: null };
-            const reach = await api.householdReach(who.id, docs.slice(0, 50).map((d) => d.ref.path)).catch(noAnswer);
-            return { who, docs, reach };
+            try {
+              const hits = await api.search(who.id, term, 'records').then((r) => r.results.filter((h) => h.type === 'document'), noAnswer);
+              const docs = (hits ?? []).flatMap((h) => (h.type === 'document' ? [h] : []));
+              if (docs.length === 0) return { who, docs, reach: null, error: undefined };
+              const reach = await api.householdReach(who.id, docs.slice(0, 50).map((d) => d.ref.path)).catch(noAnswer);
+              return { who, docs, reach, error: undefined };
+            } catch (error) {
+              return { who, docs: [], reach: null, error: error as unknown };
+            }
           }),
         );
+        for (const { who, error } of found) if (error !== undefined) failures.push({ who, error });
         for (const { who, docs, reach } of found) {
           if (!reach) continue;
           for (const d of reach.documents) {
@@ -253,7 +287,7 @@ export function CitationPicker({
           }
         }
       }
-      return { rows, held };
+      return { rows, held, failures };
     },
   });
 
@@ -326,12 +360,17 @@ export function CitationPicker({
     onInsert(confirmed, selected.row);
   };
 
-  const openReplies = (row: Row) => {
+  // Clearing the selection also drops a read in flight, so its late answer can't bring the old selection back.
+  const deselect = () => {
+    reading.current += 1;
     setSelected(null);
+  };
+  const openReplies = (row: Row) => {
+    deselect();
     setReplies(row);
   };
   const back = () => {
-    setSelected(null);
+    deselect();
     setReplies(null);
   };
 
@@ -421,7 +460,7 @@ export function CitationPicker({
                 aria-pressed={filterOn}
                 onClick={() => {
                   setFilterOn((v) => !v);
-                  setSelected(null);
+                  deselect();
                 }}
               >
                 {filterOn ? 'Anything we could share here' : 'This workspace'}
@@ -457,8 +496,17 @@ export function CitationPicker({
             </p>
           )}
           {replies && thread.data?.error && <p className={css.reason}>{thread.data.error}</p>}
+          {me.isError && showRecent && <Failed what="Your account" error={me.error} onRetry={() => me.refetch()} />}
+          {shelf.isError && <Failed what="The house" error={shelf.error} onRetry={() => shelf.refetch()} />}
+          {residentsQuery.isError && <Failed what="Your residents" error={residentsQuery.error} onRetry={() => residentsQuery.refetch()} />}
+          {searching && results.isError && <Failed what="The search" error={results.error} onRetry={() => results.refetch()} />}
+          {searching &&
+            !results.isFetching &&
+            (results.data?.failures ?? []).map((f) => <Failed key={f.who.id} what={`${f.who.name}'s documents`} error={f.error} onRetry={() => results.refetch()} />)}
+          {replies && thread.isError && <Failed what="The replies" error={thread.error} onRetry={() => thread.refetch()} />}
+          {chip === 'tasks' && !typed && !replies && tasks.isError && <Failed what="The queue" error={tasks.error} onRetry={() => tasks.refetch()} />}
           {loading && <p className={css.note}>Searching…</p>}
-          {!loading && (searching || replies) && rows.length === 0 && !thread.data?.error && <p className={css.note}>Nothing found.</p>}
+          {!loading && (searching || replies) && rows.length === 0 && !thread.data?.error && !(searching && results.isError) && !(replies && thread.isError) && <p className={css.note}>Nothing found.</p>}
           <ul id={listId} role="listbox" aria-label="Results" className={css.list} tabIndex={rows.length > 0 ? 0 : -1} onKeyDown={onListKey}>
             {rows.map((row, i) => {
               const dim = row.kind === 'scene';

@@ -1617,8 +1617,9 @@ export const api = {
       discussions: Array<{ session_key: string; opened_at: string }>;
     }>('GET', `/v1/residents/${residentId}/library/documents/${path}`),
   // A citation followed for the reader (seshat#146, #152, client#38): the server's resolution with its notices, or its reason.
-  citationFollow: (residentId: string, citation: string) =>
-    call<CitationFollow>('GET', `/v1/residents/${residentId}/library/follow?citation=${encodeURIComponent(citation)}`),
+  // `pinned` reads it as it stood at its pin: only then does a document's answer carry the commit it opens and its words (seshat#147).
+  citationFollow: (residentId: string, citation: string, pinned = false) =>
+    call<CitationFollow>('GET', `/v1/residents/${residentId}/library/follow?citation=${encodeURIComponent(citation)}${pinned ? '&pinned=true' : ''}`),
   // Her documents' reach to the house (seshat/household#8, client#50): one answer per path asked, in order; 404 for anyone not her witness.
   householdReach: (residentId: string, paths: string[]) => call<HouseholdReach>('POST', `/v1/residents/${residentId}/household/reach`, { paths }),
   citedBy: (residentId: string, target: string) =>

@@ -146,6 +146,7 @@ describe("the citation picker's reads reach the server's routes", () => {
     await api.householdRead('threads/plans');
     await api.householdSearch('week', 'everything');
     await api.citationFollow('r1', 'lily:letter/3');
+    await api.citationFollow('r1', `lily:design/x.md@${'a'.repeat(40)}`, true);
     const asked = fetch.mock.calls.map(([path, init]) => ({ method: init?.method ?? 'GET', path, body: init?.body ?? null }));
     expect(asked.map(({ method, path }) => ({ method, path }))).toEqual([
       { method: 'GET', path: '/v1/me' },
@@ -153,6 +154,7 @@ describe("the citation picker's reads reach the server's routes", () => {
       { method: 'GET', path: '/v1/household/read?path=threads%2Fplans' },
       { method: 'GET', path: '/v1/household/search?q=week&scope=everything' },
       { method: 'GET', path: '/v1/residents/r1/library/follow?citation=lily%3Aletter%2F3' },
+      { method: 'GET', path: `/v1/residents/r1/library/follow?citation=lily%3Adesign%2Fx.md%40${'a'.repeat(40)}&pinned=true` },
     ]);
     expect(JSON.parse(String(asked[1].body))).toEqual({ paths: ['design/x.md'] });
     for (const a of asked) expect(routed(a.method, a.path), `${a.method} ${a.path} has no route`).toBe(true);

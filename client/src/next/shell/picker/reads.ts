@@ -1,4 +1,4 @@
-import { api, RequestFailed, type HouseDoc, type HousePost } from '../../../api/client';
+import { api, RequestFailed, whyFailed, type HouseDoc, type HousePost } from '../../../api/client';
 import { canonical, parse, ROOT_KINDS, STORED, type Occurrence } from '../citation';
 
 // The picker's one read (client#48): selecting a result reads its target
@@ -38,7 +38,7 @@ export interface Confirmed {
   promote?: { owner: Who; path: string; title: string; commit: string };
 }
 
-/** No citation: the reason in words; `gone` when the read refused it for access or absence (Recent deletes it), `network` when it failed for a network or server reason. */
+/** No citation: the reason in words; `gone` when the read refused it for access or absence (Recent deletes it), `unchecked` when the read itself failed, for any other reason (Recent counts it, with Retry). */
 export interface Refused {
   ok: false;
   reason: string;
@@ -46,7 +46,7 @@ export interface Refused {
   notices?: string[];
   excerpt?: string | null;
   gone?: boolean;
-  network?: boolean;
+  unchecked?: boolean;
 }
 
 export type Read = Confirmed | Refused;
@@ -57,8 +57,10 @@ export interface ReadContext {
   house: string | null;
   /** The resident whose follow route reads a house queue target (the routes have no house follow). */
   followAs: string | null;
-  /** A task's title by its number, from the queue read made in this opening. */
+  /** A task's title by its number, from the queue read made in this opening; null when it isn't there or the read failed. */
   taskTitle?: (n: number) => Promise<string | null>;
+  /** The house's read failed: a queue target can't be named, and says why. */
+  houseFailed?: unknown;
 }
 
 /** A result's reach in words, repeated in the preview (client#50). */
@@ -75,14 +77,18 @@ export const WORDS = {
 
 const COMMIT = /^[0-9a-f]{7,40}$/;
 
-/** Whether a failure is a network or server one (unchecked), rather than a refusal for access or absence (gone). */
-export function isNetwork(e: unknown): boolean {
-  return !(e instanceof RequestFailed) || e.status >= 500;
+/** The statuses that refuse a read for access or absence (client#49): only these delete a Recent entry. */
+const GONE = new Set([403, 404, 410]);
+
+/** Whether a failed read refused its target for access or absence (gone), rather than failing for any other reason (unchecked: 401, 408, 429, a 5xx, the network). */
+export function isGone(e: unknown): boolean {
+  return e instanceof RequestFailed && GONE.has(e.status);
 }
 
-function failed(e: unknown): Refused {
-  if (isNetwork(e)) return { ok: false, reason: "Couldn't read it: try again", network: true };
-  return { ok: false, reason: (e as RequestFailed).error?.meaning ?? 'Not found', gone: true };
+/** A failed read as a refusal: its reason in whyFailed's words. */
+export function failed(e: unknown): Refused {
+  if (isGone(e)) return { ok: false, reason: (e as RequestFailed).error?.meaning ?? whyFailed(e), gone: true };
+  return { ok: false, reason: `Couldn't read it: ${whyFailed(e)}`, unchecked: true };
 }
 
 /** One citation from its parts: the grammar's canonical form, pinned at `pin`, with this server's name; or why not. */
@@ -198,7 +204,7 @@ async function readDocument(t: Extract<Target, { kind: 'doc' }>, ctx: ReadContex
   const commit = current.commit;
   if (!COMMIT.test(commit)) return { ok: false, reason: WORDS.unconfirmed, title: shown };
   const short = docShort(t.owner.slug, t.path);
-  const f = await api.citationFollow(t.owner.id, `${short}@${commit}`);
+  const f = await api.citationFollow(t.owner.id, `${short}@${commit}`, true);
   if (!f.resolved) return { ok: false, reason: f.words ?? WORDS.unconfirmed, title: shown, gone: true };
   const opened = f.opens?.commit ?? '';
   if (!opened || !(opened.startsWith(commit) || commit.startsWith(opened))) return { ok: false, reason: WORDS.unconfirmed, title: shown };
@@ -214,20 +220,25 @@ async function readRecord(t: Extract<Target, { kind: 'record' }>, ctx: ReadConte
   if (!f.resolved) return { ok: false, reason: f.words ?? 'Not found', title: t.title ?? undefined, gone: true };
   let title: string;
   if (t.type === 'letter') {
-    // The first line of its words, its sender and date.
-    const when = t.at ? t.at.slice(0, 10) : null;
-    title = [firstLine(f.content) || null, f.label || t.title || null, when].filter(Boolean).join(' · ');
+    // The first line of its words, its sender and date: the follow's content is its head line, then its words.
+    const letter = letterOf(f.content);
+    const when = letter.date ?? (t.at ? t.at.slice(0, 10) : null);
+    title = [firstLine(letter.words) || null, letter.from ? `from ${letter.from}` : null, when].filter(Boolean).join(' · ');
   } else if (t.type === 'transcript') {
     // The search hit's title and the start of its snippet; in Recent, the title kept.
     title = [t.title || f.label, t.snippet ? oneLine(t.snippet, 60) : null].filter(Boolean).join(' · ');
   } else {
     title = f.label || t.title || '';
   }
-  return titled(short, null, ctx, { title: title || `${t.type} ${t.ref}`, notices: f.notices.map((n) => n.words), excerpt: excerptOf(f.content) });
+  const words = t.type === 'letter' ? letterOf(f.content).words : f.content;
+  return titled(short, null, ctx, { title: title || `${t.type} ${t.ref}`, notices: f.notices.map((n) => n.words), excerpt: excerptOf(words) });
 }
 
 // A task, step or question by number: one follow, its target the follow's own; a question's status from its read too.
+// A step's or question's task title comes from the follow's content where it carries it, else the queue read's;
+// neither a missing title nor a failed queue read blocks Insert.
 async function readQueue(t: Extract<Target, { kind: 'queue' }>, ctx: ReadContext): Promise<Read> {
+  if (ctx.houseFailed !== undefined) return { ok: false, reason: `Couldn't read the house: ${whyFailed(ctx.houseFailed)}`, unchecked: true };
   if (!ctx.house) return { ok: false, reason: WORDS.unnamed };
   if (!ctx.followAs) return { ok: false, reason: WORDS.unsupported };
   const typed = `house/${ctx.house}:${t.type}/${t.ref}`;
@@ -243,22 +254,42 @@ async function readQueue(t: Extract<Target, { kind: 'queue' }>, ctx: ReadContext
     type = 'question';
     ref = f.opens.respell;
   }
+  const lines = (f.content ?? '').split('\n');
+  const after = (prefix: string) => (lines[0]?.startsWith(prefix) ? lines[0].slice(prefix.length).trim() || null : null);
+  const taskTitle = async () => (ctx.taskTitle ? ctx.taskTitle(task).catch(() => null) : null);
   let title = f.label ?? `${type} ${ref}`;
   if (type === 'task') {
-    const m = /^task #\d+ (.*) \([^)]*\), [a-z]+$/.exec(f.label ?? '');
+    const m = /^task #\d+ (.*) \([^)]*\), [a-z_]+$/.exec(f.label ?? '');
     title = `#${task} ${m ? m[1] : ''}`.trim();
+  } else if (type === 'step') {
+    const verb = /^step \S+ (.*?) of task #/.exec(f.label ?? '')?.[1] ?? '';
+    // A present step's content opens "Step <id> <verb> of task #<n> <title>"; a removed step's carries no title.
+    const of = (verb && after(`Step ${ref} ${verb} of task #${task} `)) || (await taskTitle());
+    title = [`${ref} ${verb}`.trim(), of].filter(Boolean).join(' · ');
   } else {
-    const taskTitle = (await ctx.taskTitle?.(task)) ?? null;
-    if (type === 'step') {
-      const verb = /^step \S+ (.*?) of task #/.exec(f.label ?? '')?.[1] ?? '';
-      title = [`${ref} ${verb}`.trim(), taskTitle].filter(Boolean).join(' · ');
-    } else {
-      const q = (await api.queueQuestion(task, ref)).question;
-      if (q.status === 'withdrawn' && !notices.some((n) => n.includes('withdrawn'))) notices.unshift('withdrawn');
-      title = [`${ref} ${q.decision ?? ''}`.trim(), taskTitle ?? q.title].filter(Boolean).join(' · ');
-    }
+    // Its content opens "Question <ref> on step <id> of task #<n> <title>", and names its decision.
+    const q = await api
+      .queueQuestion(task, ref)
+      .then((r) => r.question)
+      .catch(() => null);
+    const status = q?.status ?? /, ([a-z_]+)$/.exec(f.label ?? '')?.[1] ?? null;
+    if (status === 'withdrawn' && !notices.some((n) => n.includes('withdrawn'))) notices.unshift('withdrawn');
+    const said = lines.find((l) => l.startsWith('Decision: '))?.slice('Decision: '.length);
+    const decision = said && said !== 'decision not recorded' ? said : (q?.decision ?? '');
+    const of = lines[0]?.startsWith(`Question ${ref} on step `) ? (/ of task #\d+ (.+)$/.exec(lines[0])?.[1] ?? null) : null;
+    title = [`${ref} ${decision}`.trim(), of ?? (await taskTitle()) ?? q?.title ?? null].filter(Boolean).join(' · ');
   }
   return titled(`house/${ctx.house}:${type}/${ref}`, null, ctx, { title, notices, excerpt: excerptOf(f.content) });
+}
+
+/** A letter's follow content: its head line (`#3 from Lily, to Andrew, 2026-12-01 10:00 UTC:`), then its words; a sealed letter's head alone. */
+export function letterOf(content: string | null | undefined): { from: string | null; date: string | null; words: string } {
+  const text = content ?? '';
+  const nl = text.indexOf('\n');
+  const head = nl < 0 ? text : text.slice(0, nl);
+  const m = /^#\d+ from (.+?), to .+?, (\d{4}-\d{2}-\d{2}) \d{2}:\d{2} UTC/.exec(head);
+  if (!m) return { from: null, date: null, words: text };
+  return { from: m[1], date: m[2], words: nl < 0 || !head.endsWith(':') ? '' : text.slice(nl + 1) };
 }
 
 /** What a typed query names in the queue: `#n`, `T<n>` or `n` a task, `n.m` a step, `n.m/qk` a question; null for words. */
