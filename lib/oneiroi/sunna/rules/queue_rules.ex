@@ -17,7 +17,9 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   @name 80
   @words 4_000
   @verb 40
-  @roles ~w(author witness peer builder unknown)
+  # `each-resident`: one step for every resident as the task opens
+  # (sunna/queue#36).
+  @roles ~w(author witness peer builder unknown each-resident)
 
   @doc "The longest note or outcome, in characters."
   def words, do: @words
@@ -411,6 +413,8 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
       # written before, resolved as it was.
       assignee: assignee,
       role: if(assignee, do: nil, else: get(spec, :role) || "unknown"),
+      # Its plugin's settings as the template gives them (sunna/queue#36).
+      settings: get(spec, :settings),
       artifact: blank_nil(get(spec, :artifact)),
       destination: blank_nil(get(spec, :destination)),
       action: blank_nil(get(spec, :action)),
@@ -496,6 +500,100 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   defp opening_holders(_, layers), do: layers
 
   # ---- what a task hands its steps (sunna/queue#36) ----
+
+  @doc """
+  The first setting given that its step's plugin does not let `source`
+  give it, named (sunna/queue#36): one its manifest does not declare, one
+  out of its bound, or one it gives only to the witness from anyone else.
+  `source` is `:template`, `:opener` or `:schedule`; `witness?` whether
+  the one giving it is a witness, who may give any. Nil when every
+  setting is fine. Each spec's `settings` is name → value, or, on a step
+  held by each resident, may carry `each`: assignee → name → value.
+  """
+  def settings_fault(specs, source, witness?) do
+    Enum.find_value(specs, fn spec ->
+      given = get(spec, :settings) || %{}
+
+      per =
+        [Map.drop(given, [:each, "each"])] ++
+          Map.values(get(given, :each) || %{})
+
+      Enum.find_value(per, &setting_fault(spec, &1, source, witness?))
+    end)
+  end
+
+  defp setting_fault(_spec, given, _source, _witness?) when given == %{}, do: nil
+
+  defp setting_fault(spec, given, source, witness?) when is_map(given) do
+    declared = Map.new(Plugins.settings(spec), &{to_string(&1.name), &1})
+
+    Enum.find_value(given, fn {name, value} ->
+      d = declared[to_string(name)]
+
+      cond do
+        is_nil(d) ->
+          "#{step(spec)} has no setting #{name}#{settings_words(declared)}"
+
+        not (witness? or (source in d.set_by and d.set_by != [:witness])) ->
+          "#{step(spec)}: #{name} is the witness's to set"
+
+        not setting_value_ok?(d, value) ->
+          "#{step(spec)}: #{name} is #{d.kind}#{if d[:bound], do: ", at most #{d.bound}", else: ""}"
+
+        true ->
+          nil
+      end
+    end)
+  end
+
+  defp setting_fault(spec, _given, _source, _witness?),
+    do: "#{step(spec)}: its settings are a map of name to value"
+
+  defp settings_words(declared) when declared == %{}, do: ": its plugin declares none"
+
+  defp settings_words(declared),
+    do: ": its plugin's are #{declared |> Map.keys() |> Enum.join(", ")}"
+
+  defp setting_value_ok?(%{kind: :text} = d, v),
+    do: is_binary(v) and (is_nil(d[:bound]) or String.length(v) <= d.bound)
+
+  defp setting_value_ok?(%{kind: :integer} = d, v),
+    do: is_integer(v) and (is_nil(d[:bound]) or v <= d.bound)
+
+  defp setting_value_ok?(%{kind: :boolean}, v), do: is_boolean(v)
+  defp setting_value_ok?(_d, v), do: not is_nil(v)
+
+  @doc "Steps' settings checked (`settings_fault/3`), refused at `site`; `:ok` when each is fine."
+  def settings_ok(specs, source, witness?, site) do
+    case settings_fault(specs, source, witness?) do
+      nil -> :ok
+      named -> {:error, Error.new(:sunna_queue_setting_refused, site, named: named)}
+    end
+  end
+
+  @doc """
+  A step's settings as a viewer reads them (sunna/queue#36): the values
+  for its holder (her coder's step hers too) and the witnesses; for any
+  other member each name, `"set"`; nil when it has none.
+  """
+  def settings_seen(nil, _holder, _viewer), do: nil
+  def settings_seen(settings, _holder, _viewer) when settings == %{}, do: nil
+
+  def settings_seen(settings, holder, viewer) do
+    who =
+      case Assignee.parse(viewer) do
+        {:ok, a} -> a
+        :error -> nil
+      end
+
+    mine = Assignee.resident_id(holder)
+
+    reads? =
+      match?(%Assignee{kind: :witness}, who) or viewer == holder or
+        (match?(%Assignee{kind: :resident}, who) and not is_nil(mine) and who.id == mine)
+
+    if reads?, do: settings, else: Map.new(settings, fn {name, _v} -> {name, "set"} end)
+  end
 
   @timing ~w(scheduled_for time_zone closes_at)
 

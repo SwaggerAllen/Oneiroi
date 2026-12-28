@@ -166,7 +166,7 @@ defmodule Oneiroi.Sunna.Queue.Task do
         template_version: c.template_version,
         session: c.session,
         timing: c.timing,
-        settings: c.settings,
+        settings: c.settings || frozen_settings(c.layers, layers),
         opened_by: c.opened_by
       }
     end
@@ -289,4 +289,20 @@ defmodule Oneiroi.Sunna.Queue.Task do
   end
 
   defp setting_of(settings, id), do: Rules.step_settings(settings, id)
+
+  # Each step's settings as the opening gave them (sunna/queue#36),
+  # frozen into the task by activity id; nil when none has any.
+  defp frozen_settings(given, numbered) when is_list(given) do
+    pairs =
+      for {raw, step} <- Enum.zip(List.flatten(given), List.flatten(numbered)),
+          is_map(raw),
+          %{} = s <- [Rules.get(raw, :settings)],
+          s != %{},
+          into: %{},
+          do: {step.id, Map.new(s, fn {k, v} -> {to_string(k), v} end)}
+
+    if pairs == %{}, do: nil, else: pairs
+  end
+
+  defp frozen_settings(_given, _numbered), do: nil
 end

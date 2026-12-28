@@ -197,7 +197,7 @@ defmodule Oneiroi.Sunna.Queue.Templates do
 
           t ->
             household_id
-            |> resolve(t.layers["layers"], owner, attrs[:roles] || %{}, attrs[:slots] || %{})
+            |> resolve(t.layers["layers"], owner, attrs)
             |> then(&{:ok, &1})
         end
 
@@ -206,42 +206,122 @@ defmodule Oneiroi.Sunna.Queue.Templates do
     end
   end
 
-  # Roles made members and slots made citations (§7).
-  defp resolve(household_id, layers, owner, roles, slots) do
+  # Roles made members and slots made citations (§7); a step held by
+  # each resident made one step for each resident there now, a layer
+  # that would hold none left out (sunna/queue#36); each step's settings
+  # its template's with the opener's (or the schedule's) over them.
+  defp resolve(household_id, layers, owner, attrs) do
     members = Reads.members(household_id)
+    scheduled = is_map(attrs[:opened_by])
 
     defaults = %{
-      "author" => owner,
+      # A task a schedule opens is the first witness's: a role resolved
+      # from its owner resolves to nobody until the schedule names it
+      # (sunna/queue#36).
+      "author" => if(scheduled, do: @unknown, else: owner),
       "witness" => first(members, "witness"),
       "peer" => peer(members, owner),
-      "builder" => claude_code(owner, Reads.builders(household_id)),
+      "builder" =>
+        if(scheduled, do: @unknown, else: claude_code(owner, Reads.builders(household_id))),
       "unknown" => @unknown
     }
 
-    roles = Map.merge(defaults, Map.new(roles, fn {k, v} -> {to_string(k), v} end))
-    slots = Map.new(slots, fn {k, v} -> {to_string(k), v} end)
+    roles = Map.merge(defaults, Map.new(attrs[:roles] || %{}, fn {k, v} -> {to_string(k), v} end))
+    slots = Map.new(attrs[:slots] || %{}, fn {k, v} -> {to_string(k), v} end)
+    given = Map.new(attrs[:settings] || %{}, fn {k, v} -> {to_string(k), v} end)
+    residents = for m <- members, to_string(m.kind) == "resident", do: m.assignee
+
+    layers
+    |> Enum.with_index(1)
+    |> Enum.map(fn {layer, i} ->
+      layer
+      |> Enum.with_index(1)
+      |> Enum.flat_map(fn {spec, j} ->
+        holders(spec, roles, residents)
+        |> Enum.map(&step(spec, &1, slots, settings(spec, "#{i}.#{j}", &1, given)))
+        |> Enum.map(&Map.put(&1, :position, "#{i}.#{j}"))
+      end)
+    end)
+    |> renumber_throwbacks()
+  end
+
+  # Who holds a template step as a task opens: each resident's own step,
+  # or its one holder.
+  defp holders(spec, roles, residents) do
+    case {Household.get(spec, :assignee), Household.get(spec, :role)} do
+      {nil, "each-resident"} -> residents
+      {nil, role} -> [roles[role] || @unknown]
+      {named, _role} -> [named]
+    end
+  end
+
+  # A step's settings (sunna/queue#36): the template's, then what the
+  # opener or the schedule gave for its position, and for a step held by
+  # each resident, for her (`<position>/<assignee>`), later winning.
+  defp settings(spec, position, assignee, given) do
+    template = Household.get(spec, :settings) || %{}
+
+    each =
+      case Household.get(template, :each) do
+        %{} = per -> Map.get(per, assignee) || %{}
+        _none -> %{}
+      end
+
+    merged =
+      [
+        Map.drop(template, [:each, "each"]),
+        each,
+        given[position] || %{},
+        given["#{position}/#{assignee}"] || %{}
+      ]
+      |> Enum.reduce(%{}, fn m, acc ->
+        Map.merge(acc, Map.new(m, fn {k, v} -> {to_string(k), v} end))
+      end)
+
+    if merged == %{}, do: nil, else: merged
+  end
+
+  # The template's positions made the task's (`"2.1"`, its throwbacks'
+  # grammar): each step held by each resident takes as many places as
+  # residents, and a layer left with none drops out, so a throwback is
+  # read again onto the step it named (its first, for each resident's),
+  # or nobody when that step opened none.
+  defp renumber_throwbacks(layers) do
+    layers = Enum.reject(layers, &(&1 == []))
+
+    places =
+      for {layer, i} <- Enum.with_index(layers, 1),
+          {spec, j} <- Enum.with_index(layer, 1),
+          reduce: %{} do
+        acc -> Map.put_new(acc, spec.position, "#{i}.#{j}")
+      end
 
     for layer <- layers do
       for spec <- layer do
-        slot = Household.get(spec, :artifact)
-
-        %{
-          name: Household.get(spec, :name),
-          slot: slot,
-          type: Household.get(spec, :type),
-          plugin: Household.get(spec, :plugin),
-          # A holder the template names is the holder (sunna#93).
-          assignee:
-            Household.get(spec, :assignee) || roles[Household.get(spec, :role)] || @unknown,
-          artifact: slot && (slots[slot] || "slot:#{slot}"),
-          destination: Household.get(spec, :destination),
-          surface_additions: Household.get(spec, :surface_additions) || [],
-          action: Household.get(spec, :action),
-          optional: Household.get(spec, :optional) == true,
-          throwback: Household.get(spec, :throwback)
-        }
+        back = spec.throwback && Map.get(places, spec.throwback)
+        spec |> Map.delete(:position) |> Map.put(:throwback, back)
       end
     end
+  end
+
+  defp step(spec, assignee, slots, settings) do
+    slot = Household.get(spec, :artifact)
+
+    %{
+      name: Household.get(spec, :name),
+      slot: slot,
+      type: Household.get(spec, :type),
+      plugin: Household.get(spec, :plugin),
+      # A holder the template names is the holder (sunna#93).
+      assignee: assignee,
+      artifact: slot && (slots[slot] || "slot:#{slot}"),
+      destination: Household.get(spec, :destination),
+      surface_additions: Household.get(spec, :surface_additions) || [],
+      action: Household.get(spec, :action),
+      optional: Household.get(spec, :optional) == true,
+      throwback: Household.get(spec, :throwback),
+      settings: settings
+    }
   end
 
   defp first(members, kind),

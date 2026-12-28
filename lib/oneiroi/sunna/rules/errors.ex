@@ -25,6 +25,10 @@ defmodule Oneiroi.Sunna.Rules.Errors do
       {:sunna_queue_holder_refused,
        "the step's activity plugin does not name that holder among its eligible holders (sunna/queue#26): the refusal names who may hold it",
        remedy: "give the step to a holder of the kind the refusal names, or to not known yet"},
+      {:sunna_queue_setting_refused,
+       "a setting given for a step is not one its plugin lets that giver set (sunna/queue#36): one it does not declare, one out of its bound, or one it gives only to the witness",
+       remedy:
+         "give only the settings the step's plugin declares, within their bounds; a witness's setting is his to give"},
       {:sunna_queue_plugin_refused,
        "the step names an activity plugin no manifest has, one that does not serve its verb, or one the household has not enabled (sunna/queue#27, #34)",
        remedy:

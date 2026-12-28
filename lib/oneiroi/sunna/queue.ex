@@ -106,6 +106,17 @@ defmodule Oneiroi.Sunna.Queue do
   )
 
   @doc """
+  A step's settings as `viewer` (an assignee string) reads them
+  (sunna/queue#36): the values for its holder and the witnesses, `"set"`
+  for each to any other member; nil when it has none.
+  """
+  @spec settings_seen(map(), String.t()) :: map() | nil
+  defexport(settings_seen(act, viewer),
+    span: false,
+    do: Rules.settings_seen(Map.get(act, :settings), Map.get(act, :assignee), viewer)
+  )
+
+  @doc """
   Whether a task has a backlog place (sunna/queue#36, sunna/work#9):
   false only for one a schedule opened. A task as any read gives it.
   """

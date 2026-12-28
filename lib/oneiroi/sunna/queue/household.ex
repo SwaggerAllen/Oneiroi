@@ -151,6 +151,17 @@ defmodule Oneiroi.Sunna.Queue.Household do
             {:error,
              Error.new(:sunna_queue_plugin_refused, :sunna_queue_template_plugin, named: named)}
 
+          # Its settings each one its plugin lets the template give, a
+          # witness's only from a witness (sunna/queue#36).
+          named =
+              Rules.settings_fault(
+                Rules.template_holders(layers),
+                :template,
+                c.actor.kind == :witness
+              ) ->
+            {:error,
+             Error.new(:sunna_queue_setting_refused, :sunna_queue_template_setting, named: named)}
+
           # A fixed holder its plugin's manifest does not name (sunna/queue#26).
           named = Rules.holder_fault(Rules.template_holders(layers)) ->
             {:error,

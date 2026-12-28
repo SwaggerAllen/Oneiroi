@@ -275,6 +275,15 @@ defmodule Oneiroi.Sunna.Rules.Plugins do
     end
   end
 
+  @doc "An activity's plugin's declared settings (sunna/queue#36), `[]` for none or no plugin."
+  @spec settings(map()) :: [map()]
+  def settings(act) do
+    case resolve(act) do
+      nil -> []
+      m -> m.settings
+    end
+  end
+
   @doc "The coder slot class an activity counts against (sunna#215): its manifest's, else code."
   @spec slot_class(map()) :: :code | :docs
   def slot_class(act) do

@@ -160,6 +160,27 @@ defmodule Oneiroi.Sunna.Rules do
     do: QueueRules.enabled_ok(specs, units, site)
   )
 
+  @doc "See `QueueRules.settings_fault/3`."
+  defexport(settings_fault(specs, source, witness?),
+    span: false,
+    do: QueueRules.settings_fault(specs, source, witness?)
+  )
+
+  @doc "See `QueueRules.settings_ok/4`."
+  defexport(settings_ok(specs, source, witness?, site),
+    span: false,
+    do: QueueRules.settings_ok(specs, source, witness?, site)
+  )
+
+  @doc "See `QueueRules.settings_seen/3`."
+  defexport(settings_seen(settings, holder, viewer),
+    span: false,
+    do: QueueRules.settings_seen(settings, holder, viewer)
+  )
+
+  @doc "See `Plugins.settings/1`."
+  defexport(plugins_settings(act), span: false, do: Plugins.settings(act))
+
   @doc "See `QueueRules.plugin_fault/1`."
   defexport(plugin_fault(specs), span: false, do: QueueRules.plugin_fault(specs))
 

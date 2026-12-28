@@ -209,7 +209,8 @@ defmodule Oneiroi.Sunna.Queue.Service do
          {:ok, source} <- source(household_id, attrs[:source]),
          {:ok, layers} <- QueueTemplates.layers_for(household_id, attrs, owner),
          {:ok, timing} <- opening_timing(attrs[:timing]),
-         {:ok, opened_by} <- opened_by(attrs[:opened_by], actor) do
+         {:ok, opened_by} <- opened_by(attrs[:opened_by], actor),
+         :ok <- given_settings_ok(household_id, attrs, layers, opened_by, actor) do
       command = %C.OpenTask{
         actor: actor,
         at: Clock.now(),
@@ -244,6 +245,49 @@ defmodule Oneiroi.Sunna.Queue.Service do
            Enum.find_value(events, &(match?(%E.TaskNumbered{}, &1) && &1.number)),
          {:ok, _opened} <- TaskMoves.dispatch_move(%{command | task: n}) do
       {:ok, n}
+    end
+  end
+
+  # The settings the opener gives, or the schedule (sunna/queue#36): each
+  # one its step's plugin lets that giver set, a witness's only from a
+  # witness. A template's own were checked as it was defined.
+  defp given_settings_ok(household_id, attrs, layers, opened_by, actor) do
+    source = if is_map(opened_by), do: :schedule, else: :opener
+    witness? = actor.kind == :witness
+
+    specs =
+      case {attrs[:layers], attrs[:template] && Reads.template(household_id, attrs[:template])} do
+        {given, _} when is_list(given) -> List.flatten(layers)
+        {nil, %{layers: %{"layers" => t}}} -> given_steps(t, attrs[:settings] || %{})
+        _none -> []
+      end
+
+    Rules.settings_ok(specs, source, witness?, :sunna_queue_task_setting)
+  end
+
+  # Each setting given at opening on the template step it names by
+  # position (`"2.1"`, or `"2.1/<assignee>"` for one resident's step).
+  defp given_steps(template, given) do
+    for {position, values} <- given do
+      [at | _] = String.split(to_string(position), "/", parts: 2)
+
+      spec =
+        with [i, j] <- String.split(at, "."),
+             {i, ""} <- Integer.parse(i),
+             {j, ""} <- Integer.parse(j),
+             %{} = spec <- template |> Enum.at(i - 1, []) |> Enum.at(j - 1) do
+          spec
+        else
+          _ -> %{}
+        end
+
+      %{
+        id: "step #{at}",
+        name: Rules.get(spec, :name),
+        type: Rules.get(spec, :type),
+        plugin: Rules.get(spec, :plugin),
+        settings: values
+      }
     end
   end
 
