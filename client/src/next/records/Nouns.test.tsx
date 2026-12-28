@@ -114,5 +114,5 @@ it('starts a goal or project of his with a name, a kind and a first part', () =>
   fireEvent.change(screen.getByLabelText('First part'), { target: { value: 'why' } });
   fireEvent.change(screen.getByLabelText('Its words'), { target: { value: 'Out by June.' } });
   fireEvent.click(screen.getByText('Start'));
-  expect(act).toHaveBeenCalledWith({ op: 'create', name: 'Learn to sail', kind: 'project', part: 'why', text: 'Out by June.' });
+  expect(act).toHaveBeenCalledWith({ op: 'create', name: 'Learn to sail', kind: 'project', part: 'why', text: 'Out by June.', domain: 'common_room' });
 });

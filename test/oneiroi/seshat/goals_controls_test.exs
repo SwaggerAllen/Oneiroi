@@ -59,6 +59,7 @@ defmodule Oneiroi.Seshat.GoalsControlsTest do
      w: w,
      her: her,
      account: a.id,
+     key: key,
      house: Kumbukumbu.audience("household", a.id),
      turn: "transcript/#{key}/start"}
   end
@@ -308,5 +309,110 @@ defmodule Oneiroi.Seshat.GoalsControlsTest do
     no!(c, %{op: "create", name: "Sail", kind: "goal", part: "what", text: " "})
     no!(c, %{op: "create", text: "Sail", kind: "goal", source: c.turn})
     assert page(c) == before
+  end
+
+  # ---- third round, 3: the domain choice on Start and Rewrite ----
+
+  test "3 Start's preset payload puts the name and first part in the common room", c do
+    migrate!(c)
+
+    ok!(c, %{
+      op: "create",
+      name: "Learn to sail",
+      kind: "goal",
+      part: "what",
+      text: "Out by June.",
+      domain: "common_room"
+    })
+
+    assert [p] = doc(c, "Learn to sail")["statement"]
+    assert p["labels"] == [%{"kind" => "common_room"}]
+    assert Goals.render(c.id, c.house) =~ "Out by June."
+  end
+
+  test "3 Rewrite's preset payload keeps a candidate's own domain and person", c do
+    migrate!(c)
+    said = "I want to stay sober at the fair."
+    :ok = Kumbukumbu.tag_domain(c.id, c.key, "quiet", nil, "recovery", c.w)
+    at = Clock.now()
+
+    :ok =
+      Kumbukumbu.capture(
+        c.id,
+        c.key,
+        "quiet",
+        at,
+        [
+          %{role: :user, content: said, sent_at: at, actor: c.w},
+          %{role: :assistant, content: "Heard.", sent_at: at, actor: c.her}
+        ],
+        c.her
+      )
+
+    lantern = doc(c, "Lantern")
+
+    her(c, "candidate", %{
+      "noun" => lantern["noun"],
+      "text" => said,
+      "source" => "transcript/#{c.key}/quiet"
+    })
+
+    [cand] = doc(c, "Lantern")["candidates"]
+    [%{"domain" => "recovery", "person" => person}] = cand["labels"]
+
+    # The payload the page builds from the candidate's label.
+    %{"rows" => [_made, part]} =
+      ok!(c, %{
+        op: "rewrite",
+        noun: lantern["noun"],
+        part: cand["id"],
+        text: "I want to stay sober at the fair, and after.",
+        statement_part: "what",
+        domain: "recovery",
+        person: person
+      })
+
+    assert part["labels"] == cand["labels"]
+    refute Goals.render(c.id, c.house) =~ "sober"
+    assert rendered(c) =~ "and after."
+  end
+
+  # ---- third round, small: a withdrawn framing part comes off his list ----
+
+  test "a withdrawn framing part is taken off his list with the page's payload", c do
+    migrate!(c)
+    [first | _] = Enum.filter(page(c)["goals"]["framing"], &(&1["state"] == "current"))
+    ok!(c, %{op: "withdraw", part: first["id"]})
+    list = page(c)["goals"]["list"]
+    i = Enum.find_index(list, &(&1["framing"] == first["statement"]))
+    ok!(c, %{op: "list", entries: List.delete_at(list, i)})
+    refute Enum.any?(page(c)["goals"]["list"], &(&1["framing"] == first["statement"]))
+  end
+
+  # ---- third round, 5: what he lists before the cutover stays listed ----
+
+  test "a goal and a framing part he writes before the cutover stay on his list after it", c do
+    :ok = AgathosDaimon.write_file(c.id, "GOALS.md", @sam, %{origin: "authored"}, c.w)
+
+    %{"rows" => [kiln | _]} =
+      ok!(c, %{op: "create", name: "Kiln", kind: "goal", part: "what", text: "A kiln of my own."})
+
+    # One the migration also finds: on his list once, where the file has it.
+    %{"rows" => [lantern | _]} =
+      ok!(c, %{op: "create", name: "Lantern", kind: "project", part: "why", text: "Light sells."})
+
+    %{"rows" => [f, _]} = ok!(c, %{op: "framing", text: "Mornings are slow.\n"})
+    assert :ok = Goals.migrate(c.id)
+
+    list = page(c)["goals"]["list"]
+    assert Enum.take(list, -2) == [%{"noun" => kiln["noun"]}, %{"framing" => f["statement"]}]
+    assert Enum.count(list, &(&1["noun"] == lantern["noun"])) == 1
+    assert Enum.find(list, &(&1["noun"] == lantern["noun"]))["heading"] == "## Lantern\n\n"
+    assert Enum.count(list, &(&1["noun"] == kiln["noun"])) == 1
+
+    text = rendered(c)
+    assert text =~ "A kiln of my own."
+    assert text =~ "Mornings are slow."
+    assert text =~ "A lamp for the night market."
   end
 end

@@ -392,4 +392,119 @@ defmodule Oneiroi.Seshat.GoalsPrivacyTest do
     refute Goals.render(c.id, c.house) =~ "Meetings"
     assert Goals.render(c.id) =~ "Thursdays"
   end
+
+  # ---- third round, 1: his narrowing is where every framing act starts ----
+
+  test "a migrated framing part he narrowed stays narrowed through a change; widening it is a new version",
+       c do
+    migrate!(c)
+    {rows, _} = NounBook.load(c.id)
+    [f] = Enum.filter(Goals.framing(rows), &(&1["text"] =~ "Family first"))
+    assert f["labels"] == [%{"kind" => "common_room"}]
+
+    assert [%{"op" => "narrow"}] = his(c, "domain", %{"part" => f["id"], "domain" => "recovery"})
+    refute Goals.render(c.id, c.house) =~ "Family first"
+
+    # A typo fixed with Change, naming no domain.
+    [_, v] =
+      his(c, "framing", %{"text" => "Family first, then the boat.\n", "revises" => f["statement"]})
+
+    assert v["labels"] == c.recovery
+    refute Goals.render(c.id, c.house) =~ "Family first"
+    assert Goals.render(c.id) =~ "Family first, then the boat."
+
+    # Every framing read gives the version his narrowing left it.
+    {rows, _} = NounBook.load(c.id)
+    assert Enum.find(Goals.framing_all(rows), &(&1["id"] == f["id"]))["labels"] == c.recovery
+
+    # Narrowing the new version, then widening it: the widening is a new
+    # version, never a narrowing in place.
+    assert [%{"op" => "narrow"}] =
+             his(c, "domain", %{"part" => v["id"], "domain" => "recovery"})
+
+    [marker, wide] = his(c, "domain", %{"part" => v["id"], "domain" => "common_room"})
+    assert marker["op"] == "revised" and marker["labels"] == c.recovery
+    assert wide["op"] == "framing" and wide["id"] != v["id"] and wide["widened"] == true
+    assert wide["labels"] == [%{"kind" => "common_room"}]
+    assert Goals.render(c.id, c.house) =~ "Family first, then the boat."
+  end
+
+  test "a narrowed migrated framing part widened at once is a new version", c do
+    migrate!(c)
+    {rows, _} = NounBook.load(c.id)
+    [f] = Enum.filter(Goals.framing(rows), &(&1["text"] =~ "Family first"))
+    his(c, "domain", %{"part" => f["id"], "domain" => "recovery"})
+
+    assert [%{"op" => "revised"}, %{"op" => "framing"} = wide] =
+             his(c, "domain", %{"part" => f["id"], "domain" => "common_room"})
+
+    assert wide["id"] != f["id"]
+    assert Goals.render(c.id, c.house) =~ "Family first"
+  end
+
+  # ---- third round, 4: the migration's links come from the text ----
+
+  test "migrated lines citing an existing noun link it; a citation of a missing noun links nothing",
+       c do
+    sober = sober!(c)
+    ghost = cite(c, "noun/" <> Ecto.UUID.generate())
+
+    his_file = """
+    Sam's goals, around #{cite(c, sober)}.
+
+    # Projects
+
+    ## Harbor
+
+    A boat shed that pays for everything else.
+    Done looks like: the shed earns its rent, past #{cite(c, sober)}.
+
+    ## Lantern
+
+    A lamp, as #{ghost} said.
+
+    # Life outside the projects
+
+    Family first, then the sea, says #{ghost}.
+    """
+
+    :ok = AgathosDaimon.write_file(c.id, "GOALS.md", his_file, %{origin: "authored"}, c.w)
+
+    hers =
+      String.replace(
+        his_file,
+        "past #{cite(c, sober)}.\n",
+        "past #{cite(c, sober)}.\n\nAsk around #{cite(c, sober)} about the roof.\n[Added by the resident at Sam's request.]\n"
+      )
+
+    :ok = AgathosDaimon.write_file(c.id, "GOALS.md", hers, %{}, c.her)
+    assert :ok = Goals.migrate(c.id)
+
+    {rows, _} = NounBook.load(c.id)
+
+    by_text = fn words ->
+      Enum.find(rows, &(&1["migration"] && is_binary(&1["text"]) && &1["text"] =~ words))
+    end
+
+    assert by_text.("earns its rent")["links"] == [sober]
+    assert %{"op" => "observe", "offer" => true, "links" => [^sober]} = by_text.("about the roof")
+    assert by_text.("Sam's goals")["links"] == [sober]
+    assert by_text.("A lamp, as")["links"] == []
+    assert by_text.("Family first")["links"] == []
+
+    house = Goals.render(c.id, c.house)
+    refute house =~ "earns its rent"
+    refute house =~ "Sam's goals"
+    assert house =~ "A boat shed"
+    assert house =~ "A lamp, as"
+    assert house =~ "Family first"
+
+    dyad = Goals.render(c.id)
+    assert dyad =~ "earns its rent"
+    assert dyad =~ "Sam's goals"
+    assert dyad =~ "A lamp, as"
+    assert dyad =~ "Family first"
+
+    assert cited_back?(c, sober, named(c, "Harbor").noun)
+  end
 end

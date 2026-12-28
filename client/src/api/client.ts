@@ -2326,5 +2326,5 @@ export type NounStatementAct = {
   op: 'create' | 'state' | 'withdraw' | 'domain' | 'answer_wording' | 'confirm' | 'rewrite' | 'dismiss' | 'adopt' | 'decline_offer' | 'list' | 'framing' | 'sign_side' | 'merge' | 'split';
   noun?: string; part?: string; text?: string; status?: string; revises?: string; domain?: string;
   accept?: boolean; statement_part?: string; side?: string; entries?: GoalsEntry[]; other?: string;
-  name?: string; kind?: string; replaced_by?: string;
+  name?: string; kind?: string; replaced_by?: string; person?: string;
 };

@@ -248,7 +248,7 @@ defmodule Oneiroi.Seshat.Library.Nouns do
     answered = for e <- rows, e["op"] in ~w(adopt decline_offer), do: e["part"]
 
     case Enum.find(
-           rows,
+           Goals.limited(rows),
            &(&1["op"] == "framing" and &1["offer"] == true and &1["id"] == part and
                part not in answered)
          ) do
@@ -269,12 +269,11 @@ defmodule Oneiroi.Seshat.Library.Nouns do
 
   defp change(id, rows, %{"op" => "domain", "part" => part} = a, by)
        when not is_map_key(a, "noun") do
-    versions = for e <- rows, e["op"] == "framing", do: e
-    current = Goals.framing(rows)
-
-    with %{} = version <- Enum.find(versions, &(&1["id"] == part)),
+    # Each version in the domain his narrowing left it, so a widening of a
+    # narrowed part is a new version (kumbukumbu/memory#9).
+    with %{} = version <- Enum.find(Goals.framing_all(rows), &(&1["id"] == part)),
          {:ok, labels} <- his_labels(id, by, a) do
-      his_domain(version, labels, version in current, by)
+      his_domain(Map.delete(version, "state"), labels, version["state"] == "current", by)
     else
       nil -> refuse("No framing part with that id.")
       e -> e
@@ -293,8 +292,8 @@ defmodule Oneiroi.Seshat.Library.Nouns do
   defp change(_, _, _, _), do: refuse("Name the noun and the operation.")
 
   # What he starts, a goal, a project or a framing part, joins the end of
-  # his GOALS.md list at once (64.8/q3, built on its lean and still open
-  # to the witness; a no takes this out). The order stays his to change.
+  # his GOALS.md list at once (64.8/q3, answered: agree with lean). The
+  # order stays his to change.
   defp joins_list(rows, entry, by),
     do: NounBook.row("list", nil, by, %{"entries" => Goals.list(rows) ++ [entry], "labels" => []})
 

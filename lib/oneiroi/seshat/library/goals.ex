@@ -64,8 +64,33 @@ defmodule Oneiroi.Seshat.Library.Goals do
 
   # ---- reading ----
 
-  @doc "His current framing parts among `rows`: the latest version of each, not withdrawn, not waiting for his adoption."
+  @doc """
+  `rows` with his narrowing of each framing version applied in place, as
+  a statement part's is in the projection (kumbukumbu/memory#9): the one
+  place every framing read and act takes a version's labels from, so a
+  change, a withdrawal or a widening starts from the domain he set.
+  """
+  def limited(rows) do
+    limits =
+      for %{"op" => "narrow"} = e <- rows,
+          is_nil(e["noun"]),
+          into: %{},
+          do: {e["part"], e["labels"]}
+
+    if limits == %{}, do: rows, else: Enum.map(rows, &limit(&1, limits))
+  end
+
+  defp limit(e, limits) do
+    case Map.fetch(limits, e["id"]) do
+      {:ok, labels} -> Map.put(e, "labels", labels)
+      :error -> e
+    end
+  end
+
+  @doc "His current framing parts among `rows`: the latest version of each, not withdrawn, not waiting for his adoption, each in the domain his narrowing left it."
   def framing(rows) do
+    rows = limited(rows)
+
     replaced =
       for e <- rows,
           e["op"] in ~w(revised withdraw),
@@ -90,8 +115,10 @@ defmodule Oneiroi.Seshat.Library.Goals do
     end)
   end
 
-  @doc "Every framing version, each marked current, offered (a line of hers waiting for him) or past."
+  @doc "Every framing version, each marked current, offered (a line of hers waiting for him) or past, in the domain his narrowing left it."
   def framing_all(rows) do
+    rows = limited(rows)
+
     current = MapSet.new(framing(rows), & &1["id"])
 
     adopted =
@@ -137,22 +164,15 @@ defmodule Oneiroi.Seshat.Library.Goals do
     docs = NounView.project(rows, reachable)
     nouns = MapSet.new(Enum.flat_map(docs, & &1.sides))
 
-    # His narrowing of a framing part applies in place, as a statement
-    # part's does in the projection (kumbukumbu/memory#9).
-    limits =
-      for %{"op" => "narrow"} = e <- rows,
-          is_nil(e["noun"]),
-          into: %{},
-          do: {e["part"], e["labels"]}
-
     # A framing part citing a noun the reader cannot reach is absent
-    # whole, as a statement part is (kumbukumbu/memory#9).
+    # whole, as a statement part is (kumbukumbu/memory#9); its links are
+    # computed from its text on every path, the migration's included.
     framing =
       rows
-      |> Enum.map(&Map.put(&1, "labels", Map.get(limits, &1["id"], &1["labels"])))
+      |> limited()
       |> Enum.filter(
         &(is_nil(&1["noun"]) and &1["op"] in ~w(framing revised withdraw adopt) and reachable.(&1) and
-            Enum.all?((&1["links"] || []) ++ NounView.cited(&1["text"]), fn n -> n in nouns end))
+            Enum.all?(&1["links"] || [], fn n -> n in nouns end))
       )
       |> framing()
       |> Map.new(&{&1["statement"], &1})
@@ -265,7 +285,12 @@ defmodule Oneiroi.Seshat.Library.Goals do
   defp cut_over(id, migration, content, events, made) do
     live = NounBook.live_as(Enum.uniq_by(events ++ made, & &1["id"]), migration)
     rendered = render_rows(live, fn _ -> true end)
-    sections = for e <- list(made), e["noun"], do: %{"heading" => e["name"], "noun" => e["noun"]}
+    # The sections it made: an entry of his kept from before has no name.
+    sections =
+      for e <- list(made),
+          e["noun"],
+          e["name"],
+          do: %{"heading" => e["name"], "noun" => e["noun"]}
 
     AgathosDaimon.cut_over_goals(
       id,
@@ -319,6 +344,7 @@ defmodule Oneiroi.Seshat.Library.Goals do
     hers = hers(r, lines, authors, blocks(lines))
     blocks = blocks(lines, &{MapSet.member?(hers, &1), Map.get(authors, &1, %{})[:by]})
     docs = NounView.project(existing, fn _ -> true end)
+    nouns = MapSet.new(Enum.flat_map(docs, & &1.sides))
     mint = minter(migration)
 
     {rows, entries, summary} =
@@ -327,6 +353,7 @@ defmodule Oneiroi.Seshat.Library.Goals do
           hers: hers,
           authors: authors,
           docs: docs,
+          nouns: nouns,
           mint: mint,
           migration: migration,
           history: history
@@ -336,7 +363,7 @@ defmodule Oneiroi.Seshat.Library.Goals do
     list =
       NounBook.row("list", nil, "platform", %{
         "id" => mint.("list", 0),
-        "entries" => Enum.reverse(entries),
+        "entries" => kept(Enum.reverse(entries), list(existing)),
         "labels" => [],
         "migration" => migration
       })
@@ -352,6 +379,20 @@ defmodule Oneiroi.Seshat.Library.Goals do
 
     Enum.reverse(rows) ++ [summary, list]
   end
+
+  # What he put on his list before the cutover stays on it, after the
+  # migrated entries, each once (kumbukumbu/memory#11).
+  defp kept(migrated, before) do
+    key = &(&1["noun"] || {:framing, &1["framing"]})
+    seen = MapSet.new(migrated, key)
+    migrated ++ Enum.uniq_by(Enum.reject(before, &MapSet.member?(seen, key.(&1))), key)
+  end
+
+  # The nouns a migrated line cites, from its text, only those that exist:
+  # a link to a missing noun would hide his words from every reader
+  # (kumbukumbu/memory#9, #11).
+  defp cites(text, ctx),
+    do: Enum.filter(Enum.uniq(NounView.cited(text)), &MapSet.member?(ctx.nouns, &1))
 
   defp minter(migration) do
     fn prefix, n ->
@@ -402,7 +443,7 @@ defmodule Oneiroi.Seshat.Library.Goals do
               "source" => "GOALS.md",
               "observed" => at(Map.get(ctx.authors, c.line, %{})[:at]) || "1970-01-01",
               "sources" => [],
-              "links" => []
+              "links" => cites(c.text, ctx)
             })
           )
         else
@@ -416,7 +457,7 @@ defmodule Oneiroi.Seshat.Library.Goals do
               "id" => sid,
               "statement" => sid,
               "part" => part(c.text),
-              "links" => []
+              "links" => cites(c.text, ctx)
             })
           )
         end
@@ -457,6 +498,7 @@ defmodule Oneiroi.Seshat.Library.Goals do
       "order" => c.line,
       "offer" => hers?,
       "labels" => @common,
+      "links" => cites(c.text, ctx),
       "migration" => ctx.migration,
       "written_by" => Map.get(ctx.authors, c.line, %{})[:by],
       "written_at" => at(Map.get(ctx.authors, c.line, %{})[:at])

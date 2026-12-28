@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { api, type GoalsEntry, type GoalsState, type NounDocument, type NounPart, type NounStatementAct } from '../../api/client';
 import { ScrollArea } from '../shell/ScrollArea';
+import { declaredDomains } from '../chat/domains';
+import { soulKey } from '../soul/keys';
 import { BackBar } from './BackBar';
 import { recordsKey } from './keys';
 import * as css from './records.css';
@@ -11,6 +13,7 @@ type Act = (act: NounStatementAct) => void;
 
 const PARTS: Record<string, string> = { what: 'What it is', why: 'Why it matters', done: 'Done looks like', status: 'Status' };
 const STATUSES = ['open', 'met', 'set_aside', 'replaced'];
+const COMMON = 'common_room';
 const his = (kind: string) => kind === 'goal' || kind === 'project';
 // Each part's domain, as its labels carry it (kumbukumbu/memory#9).
 const domainOf = (p: NounPart) => {
@@ -25,6 +28,9 @@ export function Nouns({ residentId, target, onOpen, onBack }: Props) {
     onSuccess: () => query.refetch(),
   });
   const write = useMutation({ mutationFn: (act: NounStatementAct) => api.nounStatement(residentId, act), onSuccess: () => query.refetch() });
+  // The declared domains, the only ones a domain choice offers beside the common room (agathos-daimon#53).
+  const agreement = useQuery({ queryKey: soulKey(residentId, 'agreement'), queryFn: () => api.agreement(residentId) });
+  const domains = declaredDomains(agreement.data?.domains, null);
   const docs = query.data?.documents ?? [];
   const ref = target.split(/[@#]/)[0];
   const doc = docs.find(d => d.sides.includes(ref) || d.history.some(o => o.id === ref || o.portrait === ref || o.portrait === ref + '.md'));
@@ -34,7 +40,7 @@ export function Nouns({ residentId, target, onOpen, onBack }: Props) {
     <div className={css.viewer}>
       <BackBar onBack={onBack} />
       {query.isPending ? <p>Reading…</p> : query.isError ? <p>Unable to read these documents.</p> : target ?
-        doc ? <>{refused}<NounPage doc={doc} docs={docs} open={open} act={write.mutate} busy={write.isPending} /></> : <p>No such noun.</p> :
+        doc ? <>{refused}<NounPage doc={doc} docs={docs} open={open} act={write.mutate} busy={write.isPending} domains={domains} /></> : <p>No such noun.</p> :
         <>
           <h1 className={css.title}>Noun documents</h1>
           {query.data.proposals.map(kind => <section key={kind} className={css.card}>
@@ -43,7 +49,7 @@ export function Nouns({ residentId, target, onOpen, onBack }: Props) {
           </section>)}
           {decide.isError && <p>The decision could not be recorded.</p>}
           {refused}
-          {query.data.goals && <GoalsList goals={query.data.goals} docs={docs} act={write.mutate} busy={write.isPending} />}
+          {query.data.goals && <GoalsList goals={query.data.goals} docs={docs} act={write.mutate} busy={write.isPending} domains={domains} />}
           {docs.length === 0 && <p>No noun documents yet.</p>}
           {docs.map(d => <button type="button" className={css.folder} key={d.noun} onClick={() => open(d.noun)}>{d.name} · {d.kind}{d.retired && ' · retired'}</button>)}
         </>}
@@ -53,7 +59,7 @@ export function Nouns({ residentId, target, onOpen, onBack }: Props) {
 
 // His GOALS.md list and framing (agathos-daimon#78): the order he keeps, the
 // goals and projects on it, and the lines a migration offered him.
-export function GoalsList({ goals, docs, act, busy }: { goals: GoalsState; docs: NounDocument[]; act: Act; busy: boolean }) {
+export function GoalsList({ goals, docs, act, busy, domains = [] }: { goals: GoalsState; docs: NounDocument[]; act: Act; busy: boolean; domains?: string[] }) {
   const entries = goals.list;
   const name = (e: GoalsEntry) => e.noun ? docs.find(d => d.sides.includes(e.noun ?? ''))?.name ?? e.name ?? e.noun : 'Framing';
   const move = (i: number, by: number) => {
@@ -69,27 +75,31 @@ export function GoalsList({ goals, docs, act, busy }: { goals: GoalsState; docs:
     ...docs.flatMap(d => (d.offers ?? []).filter(o => o.state === 'offered').map(part => ({ part, noun: d.noun, on: d.name }))),
   ];
   const current = (e: GoalsEntry) => goals.framing.find(f => f.statement === e.framing && f.state === 'current');
+  // A framing part he withdrew: no version current, none on offer.
+  const withdrawn = (e: GoalsEntry) => !!e.framing && !goals.framing.some(f => f.statement === e.framing && (f.state === 'current' || f.state === 'offered'));
   return <section className={css.card}>
     <h2 className={css.cardHeading}>Your GOALS.md list{goals.cut_over ? '' : ' · not cut over yet'}</h2>
     {entries.map((e, i) => <div key={(e.noun ?? e.framing ?? '') + i}>
-      {name(e)}
+      {name(e)}{withdrawn(e) && ' · withdrawn'}
       <button className={css.quiet} disabled={busy || i === 0} onClick={() => move(i, -1)}>Up</button>
       <button className={css.quiet} disabled={busy || i === entries.length - 1} onClick={() => move(i, 1)}>Down</button>
-      {e.noun && <button className={css.quiet} disabled={busy} onClick={() => act({ op: 'list', entries: entries.filter((_, j) => j !== i) })}>Take off the list</button>}
+      {(e.noun || withdrawn(e)) && <button className={css.quiet} disabled={busy} onClick={() => act({ op: 'list', entries: entries.filter((_, j) => j !== i) })}>Take off the list</button>}
       {e.framing && (() => { const f = current(e); return f && <Framing part={f} act={act} busy={busy} />; })()}
     </div>)}
     <Words label="Write framing" busy={busy} onSave={text => act({ op: 'framing', text })} />
     {docs.filter(d => his(d.kind) && (d.statement ?? []).length > 0 && !d.sides.some(s => listed.has(s))).map(d =>
       <button key={d.noun} className={css.quiet} disabled={busy} onClick={() => act({ op: 'list', entries: [...entries, { noun: d.noun }] })}>Add {d.name}</button>)}
-    <Start act={act} busy={busy} />
+    <Start act={act} busy={busy} domains={domains} />
     {offered.length > 0 && <h3 className={css.cardHeading}>Lines she wrote, offered to you</h3>}
     {offered.map(o => <Offer key={o.part.id} part={o.part} noun={o.noun} on={o.on} act={act} busy={busy} />)}
   </section>;
 }
 
-// His framing text (agathos-daimon#78): his to change, withdraw and set the domain of.
+// His framing text (agathos-daimon#78): his to change, withdraw and set the domain of,
+// its domain shown from the labels his narrowing left it (kumbukumbu/memory#9).
 function Framing({ part, act, busy }: { part: NounPart; act: Act; busy: boolean }) {
   return <article id={part.id}>
+    <div className={css.meta}>Framing · his · {domainOf(part)}</div>
     <p>{part.text}</p>
     <Words label="Change" initial={part.text} busy={busy} onSave={text => act({ op: 'framing', text, revises: part.statement ?? part.id })} />
     <button className={css.quiet} disabled={busy} onClick={() => act({ op: 'withdraw', part: part.id })}>Withdraw</button>
@@ -97,18 +107,21 @@ function Framing({ part, act, busy }: { part: NounPart; act: Act; busy: boolean 
   </article>;
 }
 
-// A goal or project he starts himself (kumbukumbu/memory#7): a name, its kind, a first part.
-function Start({ act, busy }: { act: Act; busy: boolean }) {
+// A goal or project he starts himself (kumbukumbu/memory#7): a name, its kind, a first part,
+// and the domain both go to, shown and preset to the common room (kumbukumbu/memory#9).
+function Start({ act, busy, domains }: { act: Act; busy: boolean; domains: string[] }) {
   const [name, setName] = useState<string | null>(null);
+  const [domain, setDomain] = useState(COMMON);
   const [kind, setKind] = useState('goal');
   const [part, setPart] = useState('what');
   const [text, setText] = useState('');
   if (name === null) return <button className={css.quiet} disabled={busy} onClick={() => setName('')}>Start a goal or project</button>;
-  return <form onSubmit={e => { e.preventDefault(); act({ op: 'create', name: name.trim(), kind, part, text }); setName(null); setText(''); }}>
+  return <form onSubmit={e => { e.preventDefault(); act({ op: 'create', name: name.trim(), kind, part, text, domain }); setName(null); setText(''); setDomain(COMMON); }}>
     <input aria-label="Name" value={name} onChange={e => setName(e.target.value)} />
     <select aria-label="Kind" value={kind} onChange={e => setKind(e.target.value)}><option value="goal">goal</option><option value="project">project</option></select>
     <select aria-label="First part" value={part} onChange={e => setPart(e.target.value)}>{Object.entries(PARTS).filter(([k]) => k !== 'status').map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
     <textarea aria-label="Its words" value={text} onChange={e => setText(e.target.value)} />
+    <DomainChoice label="Its domain, name and first part" value={domain} onChange={setDomain} domains={domains} />
     <button type="submit" className={css.quiet} disabled={busy || name.trim() === '' || text.trim() === ''}>Start</button>
     <button type="button" className={css.quiet} onClick={() => setName(null)}>Cancel</button>
   </form>;
@@ -123,6 +136,30 @@ function Offer({ part, noun, on, act, busy }: { part: NounPart; noun?: string; o
       <button className={css.quiet} disabled={busy} onClick={() => act({ op: 'decline_offer', noun, part: part.id })}>Decline</button>
     </>}
   </article>;
+}
+
+// A rewrite of a quoted candidate starts preset to the candidate's own domain, with its
+// person where the label has one, and he sees it before he saves (kumbukumbu/memory#9).
+function Rewrite({ candidate, noun, act, busy, domains }: { candidate: NounPart; noun: string; act: Act; busy: boolean; domains: string[] }) {
+  const own = (candidate.labels ?? []).find(l => l.domain);
+  const [text, setText] = useState<string | null>(null);
+  const [domain, setDomain] = useState(own?.domain ?? COMMON);
+  if (text === null) return <button className={css.quiet} disabled={busy} onClick={() => setText(candidate.text ?? '')}>Rewrite</button>;
+  const send = () => act({ op: 'rewrite', noun, part: candidate.id, text, statement_part: 'what', domain, ...(own?.person && domain === own.domain ? { person: own.person } : {}) });
+  return <form onSubmit={e => { e.preventDefault(); send(); setText(null); }}>
+    <textarea aria-label="Rewrite" value={text} onChange={e => setText(e.target.value)} />
+    <DomainChoice label="Its domain" value={domain} onChange={setDomain} domains={own?.domain && !domains.includes(own.domain) ? [own.domain, ...domains] : domains} />
+    <button type="submit" className={css.quiet} disabled={busy || text.trim() === ''}>Save</button>
+    <button type="button" className={css.quiet} onClick={() => setText(null)}>Cancel</button>
+  </form>;
+}
+
+// Where new words of his go: the common room or a declared domain, shown before he saves.
+function DomainChoice({ label, value, onChange, domains }: { label: string; value: string; onChange: (domain: string) => void; domains: string[] }) {
+  return <label>{label} <select aria-label={label} value={value} onChange={e => onChange(e.target.value)}>
+    <option value={COMMON}>the common room</option>
+    {domains.filter(d => d !== COMMON).map(d => <option key={d} value={d}>{d}</option>)}
+  </select></label>;
 }
 
 function Words({ label, onSave, busy, initial = '' }: { label: string; onSave: (text: string) => void; busy: boolean; initial?: string }) {
@@ -182,20 +219,20 @@ function Statement({ doc, docs, act, busy }: { doc: NounDocument; docs: NounDocu
   </section>;
 }
 
-function Candidates({ doc, act, busy }: { doc: NounDocument; act?: Act; busy: boolean }) {
+function Candidates({ doc, act, busy, domains }: { doc: NounDocument; act?: Act; busy: boolean; domains: string[] }) {
   return <>{(doc.candidates ?? []).map(c => <article className={css.card} key={c.id} id={c.id}>
     <div className={css.meta}>{c.label} · {c.recorded} · {domainOf(c)}</div>
     <p>“{c.text}”</p>
     <div className={css.note}>{c.source}</div>
     {act && c.state === 'live' && <>
       <button className={css.quiet} disabled={busy} onClick={() => act({ op: 'confirm', noun: doc.noun, part: c.id })}>Confirm</button>
-      <Words label="Rewrite" initial={c.text} busy={busy} onSave={text => act({ op: 'rewrite', noun: doc.noun, part: c.id, text, statement_part: 'what' })} />
+      <Rewrite candidate={c} noun={doc.noun} act={act} busy={busy} domains={domains} />
       <button className={css.quiet} disabled={busy} onClick={() => act({ op: 'dismiss', noun: doc.noun, part: c.id })}>Dismiss</button>
     </>}
   </article>)}</>;
 }
 
-export function NounPage({ doc, docs, open, act, busy = false }: { doc: NounDocument; docs: NounDocument[]; open: (id: string) => void; act?: Act; busy?: boolean }) {
+export function NounPage({ doc, docs, open, act, busy = false, domains = [] }: { doc: NounDocument; docs: NounDocument[]; open: (id: string) => void; act?: Act; busy?: boolean; domains?: string[] }) {
   const link = (id: string) => <button key={id} className={css.quiet} onClick={() => open(id)}>{docs.find(d => d.sides.includes(id))?.name ?? id}</button>;
   const goal = his(doc.kind);
   return <>
@@ -205,7 +242,7 @@ export function NounPage({ doc, docs, open, act, busy = false }: { doc: NounDocu
     {goal && (act ? <Statement doc={doc} docs={docs} act={act} busy={busy} /> : (doc.statement ?? []).map(p => <article className={css.card} key={p.id}>
       <div className={css.meta}>{PARTS[p.part ?? ''] ?? p.part} · his statement · {p.written_at ?? p.recorded} · {domainOf(p)}</div><p>{p.text}</p>
     </article>))}
-    {goal && <Candidates doc={doc} act={act} busy={busy} />}
+    {goal && <Candidates doc={doc} act={act} busy={busy} domains={domains} />}
     {doc.summary && <section className={css.card}><h2 className={css.cardHeading}>Her current reading</h2><p>{doc.summary.text}</p>{doc.summary.cites?.map(link)}</section>}
     {goal && doc.observations.length > 0 && <h2 className={css.cardHeading}>Her observations</h2>}
     {doc.observations.map(o => <article className={css.card} key={o.id} id={o.id}>

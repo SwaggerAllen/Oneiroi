@@ -267,7 +267,10 @@ There the witness's view offers the controls for his own statement and
 nothing else: **Change**, **Withdraw** and **Set its domain** on each
 current part, a part picker with **Write this part** (or a status picker
 with **Set status**), **Accept** or **Decline** on her proposed wording,
-**Confirm**, **Rewrite** or **Dismiss** on a live candidate, **Adopt as
+**Confirm**, **Rewrite** (the candidate's words to edit, and a domain
+choice of the common room and the declared domains, preset to the
+candidate's own domain and whose life it is, sent with the rewrite) or
+**Dismiss** on a live candidate, **Adopt as
 yours** or **Decline** on a line she wrote that the migration offered
 him, **Sign off** on the side she proposes for a part of his on a split,
 **Merge with** another goal or project that carries his statement, and
@@ -275,11 +278,15 @@ him, **Sign off** on the side she proposes for a part of his on a split,
 it changes only through the status picker, which asks what replaces it
 when he sets it replaced. The noun list opens with **Your GOALS.md
 list**: his goals and projects and his framing in the order he keeps,
-with **Up**, **Down**, **Take off the list**, **Add** for each goal or
-project with a statement not on it, each framing part's words with
-**Change**, **Withdraw** and **Set its domain**, **Write framing** for a
-new framing part, and **Start a goal or project** (a name, goal or
-project, and its first part), each new one joining the end of the list.
+with **Up**, **Down**, **Take off the list** on a goal or project and on
+a framing part he withdrew (shown as withdrawn), **Add** for each goal or
+project with a statement not on it, each framing part's words with its
+domain (the one his narrowing left it) and **Change**, **Withdraw** and
+**Set its domain**, **Write framing** for a new framing part, and
+**Start a goal or project** (a name, goal or project, its first part,
+and a domain choice for the name and first part together, the common
+room or a declared domain, preset to the common room), each new one
+joining the end of the list.
 Under **Lines she wrote, offered to you** it gathers every line of hers
 the migration offered him and he has not answered, framing lines and
 lines on each goal or project alike (each naming the goal or project it
