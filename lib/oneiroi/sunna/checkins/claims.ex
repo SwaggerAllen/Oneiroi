@@ -104,7 +104,7 @@ defmodule Oneiroi.Sunna.Checkins.Claims do
   def resident(id, c, day, actor, action) do
     h = household(id)
     local = Schedules.local_now(id)
-    s = snapshot("resident", id, h, c, local)
+    s = snapshot("resident", id, h, c, local, day)
     data = Jason.encode!(Map.merge(s, %{prompt: c.prompt, parts: c.parts}))
     type = if action == :fire, do: Commands.FireCheckin, else: Commands.MissCheckin
 
@@ -121,10 +121,14 @@ defmodule Oneiroi.Sunna.Checkins.Claims do
     end)
   end
 
-  def snapshot(kind, id, h, c, local) do
+  # The occurrence's own day (sunna#13): one held past midnight is
+  # claimed on the next local day for the day it was due.
+  def snapshot(kind, id, h, c, local, day \\ nil) do
+    day = day || Oneiroi.Sunna.Clock.local_day(local)
+
     instant =
       local
-      |> Oneiroi.Sunna.Clock.at_time(c.time)
+      |> Oneiroi.Sunna.Clock.at_time(day, c.time)
       |> DateTime.shift_zone!("Etc/UTC")
       |> DateTime.to_iso8601()
 
@@ -133,7 +137,7 @@ defmodule Oneiroi.Sunna.Checkins.Claims do
       scope: id,
       household: h,
       key: c.key,
-      day: Oneiroi.Sunna.Clock.local_day(local),
+      day: day,
       time: c.time,
       zone: local.time_zone,
       instant: instant,
