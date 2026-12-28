@@ -243,6 +243,7 @@ describe("the household's M (sunna#179)", () => {
 // a held run or a rest; "Start work now" only while her free time alone holds.
 describe("a resident's line", () => {
   const line = (over: Partial<WorkLine>): WorkLine => ({
+    consent: null,
     running_since: null,
     running_act: null,
     running_task: null,

@@ -1605,6 +1605,8 @@ defmodule Oneiroi.Sunna.WorkLineTest do
 
   defp prompt_fields,
     do: %{
+      brief: "",
+      authority: "",
       name: "Lily",
       act: "1.1",
       type: "draft",
@@ -1620,6 +1622,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
       guidance: "",
       questions: "",
       asking: "",
+      reads: ", which your witness can read",
       resting: "",
       turns: 3,
       turn: 2,

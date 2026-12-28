@@ -203,7 +203,36 @@ defmodule Oneiroi.Sunna.Wake do
   @callback queue_head_read(household_id :: String.t(), citation :: String.t() | nil) ::
               {:ok, String.t()} | :none | {:unreadable, String.t()}
 
-  @optional_callbacks work_files: 3,
+  @doc """
+  The head an artifact's citation names now (sunna/work#4), its current
+  pin, or nil when it cannot be read: a task session's brief shows it.
+  """
+  @callback task_artifact_head(household_id :: String.t(), citation :: String.t()) ::
+              String.t() | nil
+
+  @doc "A task's threads with posts after `since` (sunna/work#4): `[%{thread, count}]`."
+  @callback task_posts_since(
+              household_id :: String.t(),
+              task :: pos_integer(),
+              since :: DateTime.t()
+            ) :: [%{thread: String.t(), count: pos_integer()}]
+
+  @doc "Whether a member posted in a thread after `since` (seshat/turns#2): a round's turn posted or passed."
+  @callback task_posted_since?(
+              household_id :: String.t(),
+              thread :: String.t(),
+              member :: String.t(),
+              since :: DateTime.t()
+            ) :: boolean()
+
+  @doc "A house document's draft now, its pin (seshat/turns#2): a round's turn in its work document thread names it; nil when it cannot be read."
+  @callback task_doc_pin(household_id :: String.t(), path :: String.t()) :: String.t() | nil
+
+  @optional_callbacks task_artifact_head: 2,
+                      task_doc_pin: 2,
+                      task_posts_since: 3,
+                      task_posted_since?: 4,
+                      work_files: 3,
                       wake_for: 5,
                       queue_head_read: 2,
                       session_working?: 2,

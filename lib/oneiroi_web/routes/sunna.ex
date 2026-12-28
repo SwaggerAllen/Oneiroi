@@ -21,6 +21,15 @@ defmodule OneiroiWeb.Routes.Sunna do
       {:witness, :get, "/household/queue/activities", :QueueController, :activities},
       {:witness, :get, "/household/queue/records", :QueueController, :records},
       {:witness, :get, "/household/queue/tasks/:number", :QueueController, :task_page},
+      # A task's sessions on Work's Chat (client#43, sunna/work#3, #5).
+      {:witness, :get, "/household/queue/tasks/:number/sessions", :QueueController,
+       :task_sessions},
+      {:witness, :post, "/household/queue/tasks/:number/sessions/:resident_id", :QueueController,
+       :open_task_session},
+      # A task's rounds, and the witness's stop (seshat/turns#2).
+      {:witness, :get, "/household/queue/tasks/:number/rounds", :QueueController, :task_rounds},
+      {:witness, :post, "/household/queue/tasks/:number/rounds/stop", :QueueController,
+       :stop_task_round},
       {:witness, :post, "/household/queue/projects", :QueueController, :open_project},
       {:witness, :put, "/household/queue/projects/:slug/close", :QueueController, :close_project},
       {:witness, :post, "/household/queue/templates", :QueueController, :define_template},

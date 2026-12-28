@@ -494,7 +494,11 @@ defmodule Oneiroi.Brain.TrialTest do
     {"household_opt_in", %{thread: "threads/2026-10-26-herons"}},
     {"household_promote", %{path: "writing/herons.md"}},
     {"household_unpromote", %{path: "writing/herons.md"}},
-    {"domain_tag", %{domain: "business"}}
+    {"domain_tag", %{domain: "business"}},
+    # Her yes to her witness reading her work sessions, and her sharing
+    # one (sunna/work#3): answered, nothing recorded.
+    {"work_consent", %{citation: "x:writing/yes.md"}},
+    {"work_session_share", %{session_key: "k-1", note: "for him"}}
   ]
 
   @other [

@@ -488,10 +488,26 @@ defmodule Oneiroi.Sunna.Events do
     use Oneiroi.Event, version: 1, fields: [:id, :session_key, :space, :task, :act]
   end
 
+  defmodule WorkSessionTurnEnded do
+    # A turn in her task session ended (sunna/work#4), whatever it was: a
+    # step run's, a round's, a mention's or her witness's message's.
+    # `pins` is the task's artifact pins as they stood then (citation =>
+    # pin), what the next turn's summary compares against.
+    use Oneiroi.Event, version: 1, fields: [:id, :session_key, :space, :task, :pins]
+  end
+
   defmodule WorkSessionReleased do
     # Her task session ended at the task's close (sunna#188): `reason` is
     # how the task closed, `complete`, `dropped` or `archived`.
     use Oneiroi.Event, version: 1, fields: [:id, :session_key, :space, :task, :reason]
+  end
+
+  defmodule WorkReadsAgreed do
+    # Her yes to her witness reading her work sessions (sunna/work#3): hers
+    # alone, by her own act, or her yes already given recorded for her by
+    # the platform with `citation` naming where she gave it. Once; no
+    # event takes it back.
+    use Oneiroi.Event, version: 1, fields: [:id, :citation]
   end
 
   defmodule WorkParallelSet do

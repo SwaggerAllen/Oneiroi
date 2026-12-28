@@ -245,7 +245,9 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
       additions ++
         [
           ["queue", "activity_plugins", "activity_plugin_list", "deny"],
-          ["queue", "gate", "queue_gate", "allow"]
+          ["queue", "gate", "queue_gate", "allow"],
+          ["schedule", "work_consent", "work_consent", "deny"],
+          ["schedule", "work_session_share", "work_session_share", "deny"]
         ]
 
     # Task #153 (sunna/queue#12) adds triage's read and its three decisions.
@@ -273,9 +275,11 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
     # Exclude task #146's new actions, and task #150's activity plugins'
     # read and gate act (brain/queue#3), to compare the rebuilt queue
     # exactly. definitions_golden covers the full current queue.
+    # Task #257's schedule actions (sunna/work#3) likewise.
     rows =
       registry(
-        Enum.map(reads ++ writes, &("queue_" <> &1)) ++ ["activity_plugin_list", "queue_gate"]
+        Enum.map(reads ++ writes, &("queue_" <> &1)) ++
+          ["activity_plugin_list", "queue_gate", "work_consent", "work_session_share"]
       )
 
     for {style, expanded} <- [{"expanded", :all}, {"folded", []}] do

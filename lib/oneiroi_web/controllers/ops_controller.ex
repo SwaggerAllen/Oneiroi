@@ -36,7 +36,8 @@ defmodule OneiroiWeb.OpsController do
            :storage,
            :queue,
            :raise_item,
-           :close_item
+           :close_item,
+           :record_work_consent
          ]
   )
 
@@ -49,6 +50,9 @@ defmodule OneiroiWeb.OpsController do
 
   # Closing is the operator's own act: an ops token raises, never closes.
   plug(:by_hand when action in [:close_item])
+
+  # Recording a yes she gave is the operator's own act too (sunna/work#3).
+  plug(:by_hand when action in [:record_work_consent])
 
   plug(
     OneiroiWeb.Plugs.Witnessed,
@@ -400,6 +404,40 @@ defmodule OneiroiWeb.OpsController do
          {:ok, v} <- Oneiroi.Kumbukumbu.verify_letters(id) do
       json(conn, OneiroiWeb.OpsJSON.letters(v))
     else
+      refused -> letters_refused(conn, refused)
+    end
+  end
+
+  operation(:record_work_consent,
+    summary:
+      "Record a resident's yes, already given, to her witness reading her work sessions (sunna/work#3): recorded as hers, by the platform, with `citation` naming where she gave it (an answer, a review, a proposal section), which is required; an ops line records who, whom and the citation. Once: a yes already recorded records nothing. The operator's own act, never an ops token's. Refusals: ops_not_operator, ops_no_such_resident, sunna_work_reads_citation_required",
+    parameters: [id: [in: :path, type: :string]],
+    request_body:
+      {"where she gave it", "application/json",
+       %Schema{
+         type: :object,
+         required: [:citation],
+         properties: %{citation: %Schema{type: :string}}
+       }},
+    responses: [no_content: "recorded"]
+  )
+
+  def record_work_consent(%{assigns: %{principal: p}} = conn, %{"id" => id} = params) do
+    citation = params["citation"]
+
+    with :ok <- letters_resident(id),
+         :ok <- Oneiroi.Sunna.work_agree_reads(id, citation, Oneiroi.Actor.platform()) do
+      :ok =
+        Oneiroi.Apsu.record_ops_action(
+          "work_consent_recorded",
+          id,
+          %{citation: citation},
+          p.account_id
+        )
+
+      send_resp(conn, 204, "")
+    else
+      {:error, e} -> error(conn, 422, e)
       refused -> letters_refused(conn, refused)
     end
   end

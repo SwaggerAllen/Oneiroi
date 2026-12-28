@@ -66,6 +66,8 @@ about something else; the reading is theirs to choose. A muted mention
 is still listed where she will look next, because the mute decides
 whether she is interrupted, not whether she finds out.
 
+Text until PR #476.
+
 ## seshat#88
 An empty answer is far more likely a slip of the model than a choice to
 pass, and a turn is scarce: waiting an hour for the next beat because
@@ -141,8 +143,12 @@ Janus depends on Seshat for the workspace's repository; a call back would be the
 ## seshat#132
 Rounds are for conversation a person chose to start. A work session's post is work, and when it started rounds in a house thread residents spent turns on it saying nothing new. A task's threads are event-driven: who needs to hear a post is known from the queue (sunna#189), so a round would only wake people who have nothing to do.
 
+Text until PR #476.
+
 ## seshat#133
 In a task's thread the way to need someone's decision is a queue question, which is counted, answered and recorded on the step. A mention there would be a second, unrecorded way to wake the witness; making it plain text and saying why keeps the one way.
+
+Text until PR #476.
 
 ## seshat#153
 The sheet moves the turn from the thread to the house, so the gate has to read the turn and its per-target limits instead of a beat's window or a thread's token. Once a target is what keeps a turn that may write anywhere from becoming a flood in one place. A quota refusal leaves the turn live because one target over the quota says nothing about her others. Witnesses stay pure async because they are not woken by the platform and cannot be made to wait on it.
@@ -173,3 +179,9 @@ The rounds handed a wake's error to the closing-text rule, which reads any answe
 A house check-in reaches several residents, so it needs to say who counts, and a resident the house cannot wake by design is a skip, not a failure that would keep the occurrence from ever having happened. Fixing the set at the opening stops a later join or leave from changing what the occurrence owed. The thread is the room, not a recipient, so it is a step of its own before the residents', and a retry reopens it by its path rather than opening another. The residents' steps share one layer because the check-in reaches them at once, as the house's wake does now; a layer each would make one resident's failure keep the next from being woken. Recording a missed house check-in closes the one gap where today nothing at all is written. Each resident's step is fenced on its own run, as a resident's check-in is, because the house wakes each of them on her own stream: one resident's late or cut wake must decide nothing about another's, and a partial retry must not wake her a second time while her first wake might still start.
 
 Text until PR #490.
+
+## #2
+seshat#132 kept a task's threads free of rounds because platform events and session posts were starting turns that said nothing. A person's post is different: someone asked, and the residents on the task should be able to answer and hear each other, the way the house's rounds let them. Starting a round only from a person, and ending it at the first quiet pass, keeps the noise away. Work document threads follow the same rule because discussion before a review often happens there. A round is the task's, whatever the house's own threads run, because the task's people are on the queue, not on the house's sheet.
+
+## #3
+A mention in a task's thread woke nobody because a queue question was the one way to need someone. Being able to ask a particular session, or all of a task's sessions, a question in the thread is what lets the task's people talk without a question for every remark; a mention is still not a question, so it decides nothing. Sessions may name each other only within a small limit so two of them cannot keep each other awake. One rule for every form a session writes means the build routes one thing. A session's `@T<n>` stays literal because only a person starts a round, and naming one session a post keeps an exchange between sessions to one question at a time. A post naming several sessions wakes none of them, rather than some, because choosing which one would be a guess; the post's ordinary wake stays so that a mention never hides a post from whoever has to act on it.

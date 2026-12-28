@@ -56,6 +56,8 @@ defmodule Oneiroi.Sunna.Work.Loop do
   alias Oneiroi.Sunna.Events
   alias Oneiroi.Sunna.Rules.Assignee
   alias Oneiroi.Sunna.Store
+  alias Oneiroi.Sunna.Work.Brief
+  alias Oneiroi.Sunna.Work.Consent
   alias Oneiroi.Sunna.Work.Gap
   alias Oneiroi.Sunna.Work.QueueGuidance
   alias Oneiroi.Sunna.Work.Rest
@@ -464,7 +466,9 @@ defmodule Oneiroi.Sunna.Work.Loop do
       # Her Claude Code's caps and what it holds against each (sunna#215).
       caps: caps(resident_id),
       # The overrun past the cap, as recorded (sunna#166).
-      money: %{overrun_nanos: overrun(budget(resident_id))}
+      money: %{overrun_nanos: overrun(budget(resident_id))},
+      # Her yes to her witness reading her work sessions (sunna/work#3).
+      consent: Consent.of(resident_id)
     }
     |> Map.merge(line_state(state))
   end
@@ -1526,7 +1530,10 @@ defmodule Oneiroi.Sunna.Work.Loop do
         {:ok, key}
 
       nil ->
-        with {:ok, key} <- open_conversation(resident_id, row, card) do
+        # Private to her witness unless her yes came first (sunna/work#3).
+        private = not Consent.reads?(resident_id, Clock.now())
+
+        with {:ok, key} <- open_conversation(resident_id, row, card, private: private) do
           command = %Commands.OpenWorkSession{
             actor: @actor,
             at: Clock.now(),
@@ -1550,12 +1557,60 @@ defmodule Oneiroi.Sunna.Work.Loop do
 
   defp session_opened(failed, _key), do: failed
 
+  @doc """
+  Her work session for a task she is on with no step of hers to open it
+  at (sunna/work#3, "One session"): a round, a mention or her witness's
+  message first reaching her there. Her open one if she has one, else
+  opened now: `{:ok, key}`. Two racing opens keep one session.
+  """
+  def task_session_for(resident_id, h, task, title) do
+    with {:ok, row} <- resident(resident_id) do
+      card = %{
+        household: h,
+        task: task,
+        act: nil,
+        task_title: title,
+        name: "conversation",
+        type: "conversation"
+      }
+
+      task_session(resident_id, row, card)
+    end
+  end
+
+  @doc """
+  What holds a conversation turn of her task session (a round's or a
+  mention's, sunna/work#5) as work is held: the witness's stop resting
+  her line, her quiet hours, her free time, and her work line spent.
+  Nil when nothing does; else the seconds to wait, the job waiting and
+  nothing lost.
+  """
+  def conversation_hold(resident_id) do
+    state = Scope.resident(resident_id, fn -> Store.work_line() end)
+    quiet = Schedules.quiet_hold_until(resident_id)
+
+    cond do
+      stopped?(state) -> @care_wait
+      quiet -> wait(quiet)
+      care_first?(resident_id) -> @care_wait
+      allowance(resident_id) == :spent -> @care_wait
+      true -> nil
+    end
+  end
+
+  @doc """
+  The seconds a turn in her session waits while a turn runs or waits
+  there (sunna#193), or nil when it is free.
+  """
+  def session_busy(resident_id, key), do: busy_wait(resident_id, key)
+
   @doc "Her open work session for a task (sunna#188), or nil."
   def open_session(resident_id, space, task),
     do: Scope.resident(resident_id, fn -> Store.work_session(space, task) end)
 
-  # Her work conversation, titled for its task (kumbukumbu#136).
-  defp open_conversation(resident_id, row, card),
+  # Her work conversation, titled for its task (kumbukumbu#136); a house
+  # task's private to her witness until her yes (sunna/work#3).
+  defp open_conversation(resident_id, row, card, opts \\ []),
     do:
       Kumbukumbu.open_session(
         resident_id,
@@ -1564,7 +1619,8 @@ defmodule Oneiroi.Sunna.Work.Loop do
         List.wrap(row.account_id),
         @actor,
         label: run_label(card),
-        work: Title.session_work(card)
+        work: Title.session_work(card),
+        private: Keyword.get(opts, :private, false)
       )
 
   # A ready activity is hers once her run starts; an active one already is.
@@ -2124,7 +2180,11 @@ defmodule Oneiroi.Sunna.Work.Loop do
   end
 
   defp render_first(prompt, resident_id, key, {h, task, act}, page, a, left) do
+    {brief, authority} = brief_parts(resident_id, key)
+
     Nisaba.render_prompt!(prompt, %{
+      brief: brief,
+      authority: authority,
       name: name(resident_id),
       # Her primary coder's runtime by name (sunna#217): the handoff binds
       # the step to one of its conversations (sunna#219).
@@ -2143,27 +2203,76 @@ defmodule Oneiroi.Sunna.Work.Loop do
       guidance: QueueGuidance.guidance(page, a),
       questions: QueueGuidance.questions(page, a),
       asking: QueueGuidance.asking(task, act),
-      conversations: conversations(prompt, resident_id),
+      conversations: conversations(prompt, resident_id, h, task),
+      worker_brief: worker_brief(prompt, resident_id, h, task, act),
+      reads: reads(prompt, resident_id, key),
       turns: Config.fetch!(:sunna, :work_turns),
       left: left
     })
   end
 
-  # Her primary's open conversations, for her handoff to name one when
-  # several are open (sunna#219, task #181); a work run names none.
-  defp conversations("queue_handoff", resident_id) do
-    case Coder.choices(resident_id) do
-      "" ->
-        ""
-
-      listed ->
-        "\n\n" <>
-          listed <>
-          " Name the one you choose by its `session_key` in the handoff, and say in its note which you chose and why."
+  # A house task's run opens in her task session (sunna/work#4,
+  # sunna/questions#4): its first note leads with the brief and carries
+  # the rule that talk decides nothing. Any other queue's run has none.
+  defp brief_parts(resident_id, key) do
+    case Brief.of_session(resident_id, key) do
+      brief when is_binary(brief) -> {brief <> "\n\n", "\n\n" <> Brief.authority()}
+      nil -> {"", ""}
     end
   end
 
-  defp conversations(_prompt, _resident_id), do: ""
+  # Her primary's open conversations, for her handoff to name one when
+  # several are open (sunna#219, task #181); a work run names none.
+  # With the task's worker in one of them, that one first and why: the
+  # handoff goes to it (sunna/coder#3).
+  defp conversations("queue_handoff", resident_id, h, task) do
+    case Coder.choices(resident_id, h, task) do
+      "" -> ""
+      listed -> "\n\n" <> listed
+    end
+  end
+
+  defp conversations(_prompt, _resident_id, _h, _task), do: ""
+
+  # The brief her letter writes the task's worker (sunna/coder#3): full
+  # for a new or replaced worker, short for the worker that did the
+  # task's earlier coding steps, the pin named either way; what changed
+  # since its last step is the task brief (sunna/work#4).
+  defp worker_brief("queue_handoff", resident_id, h, task, act),
+    do: Coder.worker_brief(h, task, act, resident_id, &Brief.brief(h, task, resident_id, &1))
+
+  defp worker_brief(_prompt, _resident_id, _h, _task, _act), do: ""
+
+  # Whether her witness reads this conversation (sunna/work#3), said only
+  # where it is true: a session locked to him is said to be private.
+  defp reads(prompt, resident_id, key) do
+    locked? =
+      case Kumbukumbu.visible_session({:resident, resident_id}, key) do
+        {:ok, %{private: true, shared: shared}} -> shared != true
+        _open -> false
+      end
+
+    reads_words(prompt, locked?)
+  end
+
+  @doc false
+  # The words of `reads/3`, apart from the read of the session: a
+  # handoff's or a work run's, for a session her witness reads or not.
+  def reads_words(prompt, locked?) do
+    case {prompt, locked?} do
+      {"queue_handoff", false} ->
+        " is one your witness can read"
+
+      {"queue_handoff", true} ->
+        " is private: its words are yours, and your witness sees only that it exists (you agree to his reading your work sessions with schedule (action: \"work_consent\"); a session opened before that stays private unless you share it with schedule (action: \"work_session_share\"))"
+
+      {_work, false} ->
+        ", which your witness can read"
+
+      {_work, true} ->
+        ", whose words are private: they are yours, and your witness sees only that it exists (you agree to his reading your work sessions with schedule (action: \"work_consent\"); a session opened before that stays private unless you share it with schedule (action: \"work_session_share\"))"
+    end
+  end
 
   defp cut(%{cut_act: act, cut_key: key} = state) when is_binary(act),
     do: %{act: act, key: key, since: state.cut_since, at: state.cut_at}

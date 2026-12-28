@@ -25,13 +25,16 @@ defmodule Oneiroi.Sunna.Work do
 
   use Oneiroi.Subsystem, system: :sunna, slug: :work
 
+  alias Oneiroi.Sunna.Work.Brief
   alias Oneiroi.Sunna.Work.CheckinRun
+  alias Oneiroi.Sunna.Work.Consent
   alias Oneiroi.Sunna.Work.Errors
   alias Oneiroi.Sunna.Work.Letters
   alias Oneiroi.Sunna.Work.Loop
   alias Oneiroi.Sunna.Work.Sessions
   alias Oneiroi.Sunna.Work.SessionWorker
   alias Oneiroi.Sunna.Work.StepRuns
+  alias Oneiroi.Sunna.Work.TaskTurns
 
   alias Oneiroi.Sunna.Work.Worker
 
@@ -72,6 +75,37 @@ defmodule Oneiroi.Sunna.Work do
 
   @doc "The tick's pass over a holder's plugin runs and her household's tasks with no backlog place."
   defexport(tick_steps(id), do: StepRuns.tick(id))
+
+  @doc "See `Consent.of/1`."
+  defexport(consent(resident_id), do: Consent.of(resident_id))
+
+  @doc "See `Consent.reads?/2`."
+  defexport(consent_reads?(resident_id, opened_at), do: Consent.reads?(resident_id, opened_at))
+
+  @doc "See `Consent.agree/3`."
+  defexport(consent_agree(resident_id, citation, actor),
+    do: Consent.agree(resident_id, citation, actor)
+  )
+
+  @doc "See `Consent.share/4`."
+  defexport(consent_share(resident_id, key, note, actor),
+    do: Consent.share(resident_id, key, note, actor)
+  )
+
+  @doc "See `Consent.writable/3`."
+  defexport(consent_writable(account_id, resident_id, key),
+    do: Consent.writable(account_id, resident_id, key)
+  )
+
+  @doc "See `Consent.open_for/5`."
+  defexport(task_session_open(household_id, task, account_id, resident_id),
+    do: Consent.open_for(household_id, task, account_id, resident_id, &TaskTurns.open_for/3)
+  )
+
+  @doc "See `Consent.task_sessions/3`."
+  defexport(task_sessions(household_id, task, account_id),
+    do: Consent.task_sessions(household_id, task, account_id)
+  )
 
   @doc "Asks her work line to check (sunna#33)."
   defexport(enqueue_check(resident_id), do: Worker.enqueue_check(resident_id))
@@ -142,11 +176,21 @@ defmodule Oneiroi.Sunna.Work do
   end
 
   @doc false
+  # This subsystem's cron, `{queue, schedule, worker}`, gathered by `Oneiroi.Sunna.oban_queues/0` (apsu#93).
+  def cron,
+    do: [
+      # The release's one lock of the work sessions opened before her yes
+      # (sunna/work#3), at boot; once each, so every boot after is a no-op.
+      {:sunna_work, "@reboot", Oneiroi.Sunna.Work.LockWorker}
+    ]
+
+  @doc false
   # The subscriptions this subsystem runs, gathered by `Oneiroi.Sunna.children/0` (apsu#93).
   def children,
     do: [
       Oneiroi.Sunna.Work.Projector,
-      Oneiroi.Sunna.Work.SessionEnds
+      Oneiroi.Sunna.Work.SessionEnds,
+      Oneiroi.Sunna.Work.SessionTurns
     ]
 
   @doc "Runs a job queued under `Oneiroi.Sunna.WorkWorker`, the old name of `Worker` (one release)."
@@ -272,6 +316,32 @@ defmodule Oneiroi.Sunna.Work do
 
   @doc "See `Sessions.turns/1`."
   defexport(sessions_turns(n), do: Sessions.turns(n))
+
+  @doc "See `TaskTurns.enqueue/1`."
+  defexport(task_turn(attrs), do: TaskTurns.enqueue(attrs))
+
+  @doc "See `TaskTurns.round_turn_state/4`."
+  defexport(task_round_turn_state(household_id, task, resident_id, round),
+    do: TaskTurns.round_turn_state(household_id, task, resident_id, round)
+  )
+
+  @doc "See `TaskTurns.posted_since?/4`."
+  defexport(task_posted_since?(household_id, thread, resident_id, since),
+    do: TaskTurns.posted_since?(household_id, thread, resident_id, since)
+  )
+
+  @doc "See `TaskTurns.open_for/3`."
+  defexport(open_task_session_for(household_id, task, resident_id),
+    do: TaskTurns.open_for(household_id, task, resident_id)
+  )
+
+  @doc "See `TaskTurns.direct_notice/2`."
+  defexport(task_direct_notice(resident_id, key), do: TaskTurns.direct_notice(resident_id, key))
+
+  @doc "See `Brief.for_resident/4`."
+  defexport(task_brief(household_id, task, resident_id, since),
+    do: Brief.for_resident(household_id, task, resident_id, since)
+  )
 
   @doc "See `Worker.enqueue_check/2`."
   defexport(enqueue_check(resident_id, seconds), do: Worker.enqueue_check(resident_id, seconds))

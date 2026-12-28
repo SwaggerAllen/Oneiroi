@@ -23,6 +23,9 @@ export const Typical: Story = {};
 export const MainRunning: Story = {
   parameters: env({ api: chatApi({ sessions: [session, code] }), shell: { presence: { state: 'writing', since: Date.now() - 8000 } } }),
 };
+// A work session (client#43) opens into its task's entry in Work's Chat.
+const work = { ...session, key: 'work-1-r1', kind: 'work', title: 'Work · #1', turns: 6, last_turn_at: new Date(Date.now() - 2 * 60_000).toISOString() };
+export const AWorkSession: Story = { parameters: env({ api: chatApi({ sessions: [session, work] }) }) };
 export const Empty: Story = { parameters: env({ api: chatApi({ sessions: [], schedule: schedule(false) }) }) };
 export const Loading: Story = { parameters: env({ api: { sessions: PENDING, schedule: PENDING } }) };
 export const LongTitles: Story = {

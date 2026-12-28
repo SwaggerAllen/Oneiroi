@@ -219,8 +219,19 @@ defmodule Oneiroi.Sunna.Commands.OpenWorkSession do
   use Oneiroi.Command, fields: [:id, :session_key, :space, :task, :act]
 end
 
+# A turn in her task session ended (sunna/work#4).
+defmodule Oneiroi.Sunna.Commands.EndWorkSessionTurn do
+  use Oneiroi.Command, fields: [:id, :session_key, :space, :task, :pins]
+end
+
 defmodule Oneiroi.Sunna.Commands.ReleaseWorkSession do
   use Oneiroi.Command, fields: [:id, :session_key, :space, :task, :reason]
+end
+
+# Her yes to her witness reading her work sessions (sunna/work#3): hers,
+# or the platform's record of a yes she gave, with its citation.
+defmodule Oneiroi.Sunna.Commands.AgreeWorkReads do
+  use Oneiroi.Command, fields: [:id, :citation]
 end
 
 # A run's end, by its run id (sunna#163); by its activity (and queue)

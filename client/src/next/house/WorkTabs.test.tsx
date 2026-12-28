@@ -323,12 +323,12 @@ describe("Work's Chat (client#34)", () => {
   });
 
   it("says the server's note when a reply in a task's thread mentions someone", async () => {
-    const householdReply = vi.fn(async () => ({ number: 4, note: "A mention in a task's thread wakes nobody; ask with a queue question." }));
+    const householdReply = vi.fn(async () => ({ number: 4, note: "Nobody was woken by @T90: task #90 does not exist." }));
     mount('#/work/chat/threads/work-task-1', { householdReply });
     const box = await screen.findByLabelText('Your reply');
     fireEvent.change(box, { target: { value: '@Lily is the middle right?' } });
     fireEvent.click(screen.getByRole('button', { name: 'Reply' }));
-    expect(await screen.findByText("A mention in a task's thread wakes nobody; ask with a queue question.")).toBeTruthy();
+    expect(await screen.findByText("Nobody was woken by @T90: task #90 does not exist.")).toBeTruthy();
     expect(householdReply).toHaveBeenCalledWith('threads/work-task-1', '@Lily is the middle right?');
   });
 });
