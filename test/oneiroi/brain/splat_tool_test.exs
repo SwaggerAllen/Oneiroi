@@ -15,13 +15,17 @@ defmodule Oneiroi.Brain.SplatToolTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain
+  alias Oneiroi.Brain.Bookmarks.Traversal, as: BookmarksTraversal
   alias Oneiroi.Brain.Plugins.SplatTool
   alias Oneiroi.Brain.Toolkit
   alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.Turn.Run
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.{Conversations, Readback, Traversal}
+  alias Oneiroi.Kumbukumbu.ConversationStore.ToolCall
   alias Oneiroi.Kumbukumbu.Edges.Learning
   alias Oneiroi.Kumbukumbu.MemoryStore.TraversalRun
   alias Oneiroi.Kumbukumbu.RetrievalStore
@@ -326,7 +330,7 @@ defmodule Oneiroi.Brain.SplatToolTest do
     # 46: a written traversal's returns go through its own via, never one
     # the learner reads.
     traverse =
-      Oneiroi.Brain.Bookmarks.Traversal.deliver(
+      BookmarksTraversal.deliver(
         %{"expression" => "#{b(ctx, anchor)} | **"},
         turn(ctx, "t-46")
       )
@@ -344,7 +348,7 @@ defmodule Oneiroi.Brain.SplatToolTest do
     [run] = runs(ctx)
 
     back =
-      text(Oneiroi.Brain.Bookmarks.Traversal.deliver(%{"run" => run.number}, turn(ctx, "t-51")))
+      text(BookmarksTraversal.deliver(%{"run" => run.number}, turn(ctx, "t-51")))
 
     assert back =~ "Audience: household"
     assert back =~ "Expression (the platform's): "
@@ -398,12 +402,12 @@ defmodule Oneiroi.Brain.SplatToolTest do
     ref = Kumbukumbu.turn_ref()
 
     {:ok, _} =
-      Oneiroi.Brain.Turn.Run.run(ctx.id, ctx.key, ref, ctx.actor, surface_kind: :chat)
+      Run.run(ctx.id, ctx.key, ref, ctx.actor, surface_kind: :chat)
 
     ref =
       Scope.resident(ctx.id, fn ->
         Repo.one(
-          from(c in Oneiroi.Kumbukumbu.ConversationStore.ToolCall,
+          from(c in ToolCall,
             where: c.resident_id == ^ctx.id,
             select: c.turn_ref,
             limit: 1
@@ -411,8 +415,8 @@ defmodule Oneiroi.Brain.SplatToolTest do
         )
       end)
 
-    {:ok, his} = Oneiroi.Brain.tool_call({:account, ctx.account}, ctx.id, ref, 1)
-    {:ok, hers} = Oneiroi.Brain.tool_call({:resident, ctx.id}, ctx.id, ref, 1)
+    {:ok, his} = Brain.tool_call({:account, ctx.account}, ctx.id, ref, 1)
+    {:ok, hers} = Brain.tool_call({:resident, ctx.id}, ctx.id, ref, 1)
     assert hers.result.text =~ "#{b(ctx, m.duet)} (duet; decision "
     assert his.result.text == hers.result.text
   end

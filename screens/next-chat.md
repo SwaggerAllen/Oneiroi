@@ -275,12 +275,14 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
   back as every run does, its hops rendered from the server's
   projection, a reader who cannot open a waypoint seeing no anchor,
   route or count through it.
-  *Proposed by task #60's decision transfer, not built
-  (kumbukumbu/traversal#6, brain/bookmarks#2).* The run's
-  expression, whose it is, and the audience when a tool splat named
-  one, shown under "Why each line came"; the withheld line; each splat
-  she ran with the tool in the turn read back below the parts, as her
-  traversals do.
+  *Not built in the client (kumbukumbu/traversal#6, brain/bookmarks#2).*
+  The run's expression, whose it is, and the audience when a tool splat
+  named one, shown under "Why each line came"; the withheld line, less
+  each entry sealed from the reader; each splat she ran with the tool in
+  the turn read back below the parts, as her traversals do. The server's
+  splat view holds them, and the traversals endpoint does not carry them
+  yet. A tool splat's call opened raw shows its answer, the withheld line
+  included, less each entry sealed from the witness.
 
 - **Memory reaches** (kumbukumbu#195 through kumbukumbu#197).
   The authorized turn reader can open its reach record from the reply, beside

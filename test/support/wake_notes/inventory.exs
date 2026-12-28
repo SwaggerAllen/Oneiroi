@@ -288,6 +288,13 @@ defmodule Oneiroi.WakeNotes.Inventory do
       forwards("lib/oneiroi/brain/succession/succession_wake.ex", "wake/4", @plumbing),
       forwards("lib/oneiroi/brain/succession/succession_wake.ex", "admitted/4", @plumbing),
 
+      # oneiroi/kumbukumbu/conversations/tool_calls.ex
+      other(
+        "lib/oneiroi/kumbukumbu/conversations/tool_calls.ex",
+        "splat_call?/1",
+        "matches a recorded call by its tool's name, for the witness's raw view; no words of its own"
+      ),
+
       # oneiroi/brain/tool_call_view.ex
       other(
         "lib/oneiroi/brain/tools/tool_call_view.ex",
@@ -1144,7 +1151,8 @@ defmodule Oneiroi.WakeNotes.Inventory do
       whole_file("lib/oneiroi/brain/tools/soul.ex"),
       whole_file("lib/oneiroi/brain/library/source.ex"),
       whole_file("lib/oneiroi/brain/toolkit/structure.ex"),
-      whole_file("lib/oneiroi/brain/bookmarks/traversal.ex")
+      whole_file("lib/oneiroi/brain/bookmarks/traversal.ex"),
+      whole_file("lib/oneiroi/brain/plugins/splat_tool.ex")
     ]
   end
 
@@ -1183,6 +1191,7 @@ defmodule Oneiroi.WakeNotes.Inventory do
       "lib/oneiroi/brain/library/source.ex",
       "lib/oneiroi/brain/plugins/contract.ex",
       "lib/oneiroi/brain/plugins/plugins.ex",
+      "lib/oneiroi/brain/plugins/splat_tool.ex",
       "lib/oneiroi/brain/queue/sessions.ex",
       "lib/oneiroi/brain/turn/oracle_tools.ex"
     ]

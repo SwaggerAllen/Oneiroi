@@ -53,4 +53,4 @@ The connections were always there as citations and learned connections; the tabl
 
 ## #6
 
-A splat is a traversal run, so it keeps the record every run keeps and the one projection every other reader sees. The withheld line is left out of his view without notice because even a count or a notice would tell him that something in a domain he may not read met this search.
+A splat is a traversal run, so it keeps the record every run keeps and the one projection every other reader sees. The withheld line names records he may open by hand as much as she may, so it is his to read; only an entry for a record sealed from him is left out, and without notice, because even a count or a notice would tell him that something he may not read met this search.

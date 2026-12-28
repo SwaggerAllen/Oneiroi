@@ -12,6 +12,7 @@ paths:
   - test/oneiroi/brain/label_propagation_test.exs
   - test/oneiroi/brain/night_passes_test.exs
   - test/oneiroi/brain/reach_capture_test.exs
+  - test/oneiroi/brain/splat_tool_test.exs
   - test/oneiroi/brain/reach_tool_coverage_test.exs
   - test/oneiroi/brain/tag_apply_kinds_test.exs
   - test/oneiroi/brain/uses_test.exs
@@ -118,12 +119,13 @@ Her bookmarks and their revisions, her positions, disputes, predictions and tria
   - *The portrait gate.* Once portraits migrate (kumbukumbu#213), a person is written through the noun tools, and brain#91's refusal of a `portraits/` path no seed graduated toward gives way to them.
 
 - **brain#228 Her `transcript` read names one call of a turn and returns its record whole.** Extends brain#53 and brain#104; the record is kumbukumbu#257, given as kumbukumbu#258 gives it to her. `transcript` `read`, with `message` naming the turn, takes `call`, the call's number in that turn in order from 1, and answers with that call's record: the arguments as emitted and as received with their comparison, the keys the schema does not have, what she was shown back, the schema and its digest, and the result or refusal as returned to her, whole. Any call of hers opens, sealed turns, private sessions and every domain included, unscoped; another's never does. A call number the turn does not have is refused by name, saying how many calls it has. A record past the answer's bound pages by brain#135's contract, never cut short. It is a read.
-- **#2 The splat is one tool of hers: a string, and optionally an expression, an audience, K and the room's limit; she may also set her own default expression.** (Proposed by task #60's decision transfer, not built.) Read with brain#178, which stands, and kumbukumbu/retrieval#11.
+- **#2 The splat is one tool of hers: a string, and optionally an expression, an audience, K and the room's limit; she may also set her own default expression.** Read with brain#178, which stands, and kumbukumbu/retrieval#11.
   - *The call.* She calls it with any string, and optionally her own expression in place of the default (kumbukumbu/traversal#4), an audience (kumbukumbu/retrieval#15), K, and the reached room's limit, each within the house maximum (`KUMBUKUMBU_SPLAT_MAX_ANCHORS`, `KUMBUKUMBU_SPLAT_MAX_REACHED_LINES`, `KUMBUKUMBU_SPLAT_MAX_REACHED_TOKENS`, the build's guesses) and the language's own limits. A malformed expression is refused with the language's reason and nothing else (kumbukumbu#151); a refused audience is refused by name, and nothing is embedded or run.
   - *Its answer* has default context's shape, why-lines, cut line and withheld line included (kumbukumbu/retrieval#11), keeps the read contract every read tool keeps (brain#135, brain#139), and is kept as a run she and her witness read back (kumbukumbu/traversal#6). It changes nothing in this turn's default context. It runs on the one path every tool runs through (brain#137), in her turns and over an adapter's MCP alike. Its name, arguments and family are the build's.
   - *What it records* is kumbukumbu/edges#3's and kumbukumbu/domains#17's: its returns join the turn's retrieval record and teach, and they join the turn's ledger beside what is there.
   - *Her default expression.* A write of hers sets her default expression, or clears it back to the platform's, within the house maximum; a malformed expression is refused with the language's reason. It is recorded with who set it and when, runs from her next turn, and every readback names it as hers (kumbukumbu/retrieval#11).
   - *The witness* writes no expression and sets no default in this version; he reads runs back (kumbukumbu/traversal#6).
+  - *As built.* The memory family's `splat` and `splat_default` actions (`Oneiroi.Brain.Plugins.SplatTool`). Her expression is one branch a line, each the hops after the anchors, checked by the language from a stand-in anchor. The tool runs default context's recall over its words with no random draw, under the conversation's room (kumbukumbu/retrieval#14), and keeps its run with origin `tool`; with no turn open it answers and keeps the run without a turn. Her default is `SplatDefaultSet` on the traversal stream (kumbukumbu/traversal#6); a call with no expression runs it too. A long answer is read on with `memory_traverse`'s run and from.
 
 ## Depends on
 
