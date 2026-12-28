@@ -85,7 +85,7 @@ defmodule Oneiroi.Sunna.ListeningTest do
 
   defp open(ctx, layers) do
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "p",
@@ -915,7 +915,7 @@ defmodule Oneiroi.Sunna.ListeningTest do
     :ok = Sunna.queue_open_project(other_witness.id, %{slug: "w", name: "W"}, andrew2)
 
     {:ok, w} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         other_witness.id,
         %{project: "w", slug: "w1", title: "W", outcome: "x", layers: [[step(ctx.her)]]},
         andrew2

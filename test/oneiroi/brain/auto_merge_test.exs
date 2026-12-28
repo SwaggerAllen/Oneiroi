@@ -101,7 +101,7 @@ defmodule Oneiroi.Brain.AutoMergeTest do
     :ok = Service.open_project(ctx.h, %{slug: "q", name: "Q"}, ctx.andrew)
 
     {:ok, n} =
-      Service.open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "q",
@@ -175,6 +175,132 @@ defmodule Oneiroi.Brain.AutoMergeTest do
 
   defp merge_review(ctx, n), do: act(ctx, n, "PR review")
 
+  # sunna/merge_pass#3, sunna/queue#15 example 78: a source waiting on
+  # its spin-off is merged by neither route, and an ordinary wait holds
+  # no merge.
+  test "78: a spin-off wait holds the merge; an ordinary wait does not", ctx do
+    n = all_approved(ctx)
+    id = merge_review(ctx, n).act_id
+    assert {:ok, _} = Oneiroi.Sunna.queue_auto_merge_gate(ctx.h, n, id)
+
+    {:ok, other} =
+      Oneiroi.Fixtures.queue_open_task(
+        ctx.h,
+        %{
+          project: "q",
+          slug: "other",
+          title: "Other",
+          outcome: "o",
+          layers: [[%{name: "D", type: "draft", assignee: ctx.a_lily}]]
+        },
+        ctx.lily
+      )
+
+    :ok = Oneiroi.Sunna.queue_task_wait(ctx.h, n, other, "an ordinary wait", ctx.andrew)
+    assert {:ok, _} = Oneiroi.Sunna.queue_auto_merge_gate(ctx.h, n, id)
+
+    {:ok, spun} =
+      Oneiroi.Sunna.queue_open_task(
+        ctx.h,
+        %{
+          project: "q",
+          slug: "spun",
+          title: "Spun",
+          outcome: "s",
+          layers: [[%{name: "D", type: "draft", assignee: ctx.a_lily}]],
+          source: %{task: n, act: id},
+          filing: %{surface: "work", conversation: "k-run", source_waits: true}
+        },
+        ctx.lily
+      )
+
+    assert [^spun] = QueueAutoMerge.spin_offs(ctx.h, n)
+    assert {:held, "spin_off", line} = Oneiroi.Sunna.queue_auto_merge_gate(ctx.h, n, id)
+    assert line =~ "##{spun}"
+  end
+
+  # sunna/merge_pass#3, sunna/queue#15 example 79: merged by hand while
+  # its spin-off is open, the merge is recorded, and the release step
+  # waits until the spin-off wait clears.
+  test "79: a merge by hand while a spin-off waits is recorded; the release waits for the wait to clear",
+       ctx do
+    n = all_approved(ctx)
+    id = merge_review(ctx, n).act_id
+
+    {:ok, spun} =
+      Oneiroi.Sunna.queue_open_task(
+        ctx.h,
+        %{
+          project: "q",
+          slug: "spun",
+          title: "Spun",
+          outcome: "s",
+          layers: [[%{name: "D", type: "draft", assignee: ctx.a_lily}]],
+          source: %{task: n, act: id},
+          filing: %{surface: "work", conversation: "k-run", source_waits: true}
+        },
+        ctx.lily
+      )
+
+    assert :ok = Service.settle_merge(ctx.h, n, id, @head, Oneiroi.Actor.platform(), "staging")
+    page = Reads.task(ctx.h, n)
+    assert Enum.any?(page.history, &(&1.act_id == id))
+    assert %{status: "pending", view: "waiting"} = act(ctx, n, "Release")
+    assert %{held_close: %{"why" => "spin_off"}} = merge_review(ctx, n)
+
+    {:ok, ^spun} = Oneiroi.Sunna.queue_triage_drop(ctx.h, spun, "not needed", ctx.andrew, %{})
+
+    assert %{status: "active"} =
+             eventually(fn -> act(ctx, n, "Release") end, &(&1.status == "active"))
+
+    assert merge_review(ctx, n).status == "done"
+  end
+
+  # sunna/queue#15 example 55: beside a merge. A fold into a review open
+  # beside an approved merge review holds the merge, and the send-back
+  # takes the approval with it.
+  test "55: a fold beside an approved merge holds the merge, and its send-back undoes the approval",
+       ctx do
+    n = open(ctx)
+    :ok = decide(ctx, n, "Peer PR review", "approved", ctx.scarlett)
+    :ok = decide(ctx, n, "PR review", "approved", ctx.andrew)
+    id = merge_review(ctx, n).act_id
+    as_built = act(ctx, n, "As-built").act_id
+    build = act(ctx, n, "Build it").act_id
+
+    {:ok, f} =
+      Oneiroi.Sunna.queue_open_task(
+        ctx.h,
+        %{
+          project: "q",
+          slug: "found",
+          title: "Found",
+          outcome: "f",
+          layers: [[%{name: "D", type: "draft", assignee: ctx.a_lily}]],
+          source: %{task: n, act: as_built},
+          filing: %{surface: "work", conversation: "k-run"}
+        },
+        ctx.lily
+      )
+
+    assert {:ok, ^f} =
+             Oneiroi.Sunna.queue_triage_fold(
+               ctx.h,
+               f,
+               %{read: "merged", owing: build},
+               ctx.andrew,
+               %{}
+             )
+
+    assert Reads.task(ctx.h, n).task.owes == %{build => [f]}
+    refute match?({:ok, _}, Oneiroi.Sunna.queue_auto_merge_gate(ctx.h, n, id))
+    assert [] == Enum.filter(Pulls.writes(), &match?({:merge, _, _, _}, &1))
+
+    :ok = decide(ctx, n, "As-built", "changes", ctx.lily, %{note: "do the folded work"})
+    assert act(ctx, n, "Build it").status in ["ready", "pending"]
+    assert %{status: "pending", approved_pin: nil} = merge_review(ctx, n)
+  end
+
   test "a questionable task leaves the merge candidates", ctx do
     n = all_approved(ctx)
     id = merge_review(ctx, n).act_id
@@ -243,7 +369,7 @@ defmodule Oneiroi.Brain.AutoMergeTest do
     layers = if docs?, do: [transfer, implement, review], else: [implement, review]
 
     {:ok, n} =
-      Service.open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "q",
@@ -436,7 +562,7 @@ defmodule Oneiroi.Brain.AutoMergeTest do
       :ok = Service.open_project(ctx.h, %{slug: "q", name: "Q"}, ctx.andrew)
 
       {:ok, n} =
-        Service.open_task(
+        Oneiroi.Fixtures.queue_open_task(
           ctx.h,
           %{
             project: "q",

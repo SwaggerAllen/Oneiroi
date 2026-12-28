@@ -34,10 +34,14 @@ defmodule Oneiroi.Sunna.Queue.Task.Waits do
 
   def execute(%{} = s, %C.SetTaskWait{} = c) do
     with {:ok, task} <- open_task(s, c.task),
-         :ok <- owner_or_witness(task, c.actor),
+         :ok <- setter(task, c),
          :ok <- reason_ok(c.reason),
-         :ok <- verdict(task, c.on, c.waits) do
-      if c.on in waits_of(task) do
+         :ok <- verdict(task, c.on, c.waits),
+         :ok <- on_triage(task, c) do
+      # Already waiting: the same wait, unless its kind is now a spin-off
+      # wait it was not (sunna/queue#11, #14).
+      if c.on in waits_of(task) and
+           (c.spin_off != true or c.on in List.wrap(Map.get(task, :spin_waits))) do
         []
       else
         reason = String.trim(c.reason)
@@ -49,6 +53,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Waits do
           task: c.task,
           on: c.on,
           reason: reason,
+          spin_off: c.spin_off == true,
           note: reason
         }
       end
@@ -60,11 +65,11 @@ defmodule Oneiroi.Sunna.Queue.Task.Waits do
   # a clearing asked twice, or for a task closed meanwhile, writes
   # nothing rather than failing.
   def execute(%{} = s, %C.ClearTaskWait{how: how} = c)
-      when how in ["done", "dropped", "release"] do
+      when how in ["done", "dropped", "release", "folded"] do
     case s.tasks[c.task] do
       %{} = task ->
         if c.on in waits_of(task),
-          do: cleared(c, Rules.graph_wait_cleared_words(c.on, c.task, how)),
+          do: cleared(c, c.note || Rules.graph_wait_cleared_words(c.on, c.task, how)),
           else: []
 
       _none ->
@@ -76,17 +81,88 @@ defmodule Oneiroi.Sunna.Queue.Task.Waits do
     with {:ok, task} <- open_task(s, c.task),
          :ok <- owner_or_witness(task, c.actor),
          :ok <- waiting_on(task, c.on) do
-      cleared(%{c | how: "removed"}, c.note)
+      cleared(%{c | how: "removed"}, needed_words(task, c.on) <> (c.note || ""))
     end
   end
 
   # ---- apply ----
 
-  def apply(%{} = s, %E.TaskWaitSet{} = e),
-    do: put_waits(s, e.task, &Enum.uniq(&1 ++ [e.on]))
+  def apply(%{} = s, %E.TaskWaitSet{} = e) do
+    s = put_waits(s, e.task, &Enum.uniq(&1 ++ [e.on]))
 
-  def apply(%{} = s, %E.TaskWaitCleared{} = e),
-    do: put_waits(s, e.task, &List.delete(&1, e.on))
+    # A source's wait on its own spin-off (sunna/queue#11).
+    if e.spin_off == true,
+      do:
+        put_task(
+          s,
+          e.task,
+          &Map.put(&1, :spin_waits, Enum.uniq(List.wrap(Map.get(&1, :spin_waits)) ++ [e.on]))
+        ),
+      else: s
+  end
+
+  # One wait, so its removal ends it for the owed work that needed it too
+  # (sunna/queue#10).
+  def apply(%{} = s, %E.TaskWaitCleared{} = e) do
+    s
+    |> put_waits(e.task, &List.delete(&1, e.on))
+    |> put_task(e.task, fn t ->
+      t
+      |> Map.put(:spin_waits, List.delete(List.wrap(Map.get(t, :spin_waits)), e.on))
+      |> Map.put(:needs, Map.delete(Map.get(t, :needs) || %{}, e.on))
+    end)
+  end
+
+  defp put_task(s, n, fun), do: %{s | tasks: Map.update!(s.tasks, n, fun)}
+
+  # A removal first names the owed work that needed the wait (sunna/queue#10).
+  defp needed_words(task, on) do
+    case Map.get(Map.get(task, :needs) || %{}, on, []) do
+      [] -> ""
+      filings -> "Folded work for #{Enum.map_join(filings, ", ", &"##{&1}")} needed this wait. "
+    end
+  end
+
+  # A task in triage is waited on only by a sibling (attached to the same
+  # step) or by its own source (sunna/queue#8, #11); a wait the platform
+  # moves by a fold is checked there.
+  defp on_triage(_task, %{by: by}) when by in ["filer", "platform"], do: :ok
+
+  defp on_triage(task, %{on: on, waits: %{triage: triage}}) when is_map_key(triage, on) do
+    {source, act} = attached_to(triage[on])
+    mine = Map.get(Map.get(task, :triage) || %{}, :attached)
+
+    cond do
+      source == task.number ->
+        :ok
+
+      sibling?(mine, act) ->
+        :ok
+
+      true ->
+        {:error,
+         Error.new(:sunna_queue_wait_refused, :sunna_queue_wait_on_triage,
+           named:
+             "task ##{on} is in triage: only its siblings or its source wait on it there; wait on it once it is accepted"
+         )}
+    end
+  end
+
+  defp on_triage(_task, _c), do: :ok
+
+  defp attached_to(%{} = a), do: {a["task"] || a[:task], a["act"] || a[:act]}
+  defp attached_to(_none), do: {nil, nil}
+
+  defp sibling?(%{act: mine}, act) when is_binary(act), do: mine == act
+  defp sibling?(_mine, _act), do: false
+
+  # The task's owner or a witness sets a wait; the filer of an attached
+  # filing may set its source waiting on it as she files, whether or not
+  # she owns the source (sunna/queue#11), and a fold moves the waits on
+  # its filing (sunna/queue#8), each checked by its caller. Permission is
+  # never the wait's kind.
+  defp setter(_task, %{by: by}) when by in ["filer", "platform"], do: :ok
+  defp setter(task, c), do: owner_or_witness(task, c.actor)
 
   # ---- the checks ----
 

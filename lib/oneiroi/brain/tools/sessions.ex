@@ -355,6 +355,33 @@ defmodule Oneiroi.Brain.Tools.Sessions do
           "new task"}
   end
 
+  # Triage within the frozen scope (sunna/work#6): an accept or a drop
+  # names a listed task; a fold, the task and its source both; reading
+  # the list is no write.
+  defp scope_check(_session, "queue_triage", _args), do: :ok
+
+  defp scope_check(session, "queue_triage_" <> action, args) do
+    tasks =
+      Enum.map([args["task"] | List.wrap(args["tasks"])], &numbered/1) |> Enum.reject(&is_nil/1)
+
+    tasks = if action == "fold", do: tasks ++ fold_sources(session, tasks), else: tasks
+
+    case Enum.reject(tasks, &in_scope?(session, "task", &1)) do
+      [] when tasks != [] ->
+        :ok
+
+      [] ->
+        {:refused,
+         "out of scope: queue_triage_#{action} names no task on this session's scope list.",
+         "triage"}
+
+      [n | _] ->
+        {:refused,
+         "out of scope: task ##{n} is not on this session's scope list, as frozen at its fire (sunna/work#6).",
+         "task ##{n}"}
+    end
+  end
+
   defp scope_check(session, "queue_move", args) do
     task = numbered(args["task"])
     move_rule(session, task, to_string(args["act"] || ""), to_string(args["move"] || ""))
@@ -442,6 +469,20 @@ defmodule Oneiroi.Brain.Tools.Sessions do
         {:refused,
          "a session moves a step of a task in its scope only to skip, reopen, assign or own a layer, never to #{move} (sunna#266).",
          "task ##{task}"}
+    end
+  end
+
+  # A fold writes its source (sunna/work#6): the source of each task named.
+  defp fold_sources(session, tasks) do
+    case Oneiroi.Gaia.resident_household(resident(session)) do
+      %{id: h} ->
+        for n <- tasks,
+            %{task: %{source_task: s}} <- [Sunna.queue_task(h, n)],
+            is_integer(s),
+            do: s
+
+      _ ->
+        []
     end
   end
 

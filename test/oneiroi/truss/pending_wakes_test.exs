@@ -103,7 +103,7 @@ defmodule Oneiroi.Truss.PendingWakesTest do
   # with no key.
   defp hand_off(ctx) do
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "p",
@@ -466,7 +466,7 @@ defmodule Oneiroi.Truss.PendingWakesTest do
       bound = open_by_hand(ctx)
 
       {:ok, n} =
-        Sunna.queue_open_task(
+        Oneiroi.Fixtures.queue_open_task(
           ctx.h,
           %{
             project: "p",

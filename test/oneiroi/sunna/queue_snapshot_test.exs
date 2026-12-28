@@ -29,7 +29,7 @@ defmodule Oneiroi.Sunna.QueueSnapshotTest do
     :ok = Service.open_project(h, %{slug: "queue", name: "The house queue"}, l)
 
     open = fn slug ->
-      Service.open_task(
+      Oneiroi.Fixtures.queue_open_task(
         h,
         %{
           project: "queue",

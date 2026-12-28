@@ -27,6 +27,7 @@ defmodule Oneiroi.Sunna.Queue.Service do
   alias Oneiroi.Sunna.Queue.Sessions
   alias Oneiroi.Sunna.Queue.Space
   alias Oneiroi.Sunna.Queue.Templates, as: QueueTemplates
+  alias Oneiroi.Sunna.Queue.TriageDesk
   alias Oneiroi.Sunna.Rules
   alias Oneiroi.Sunna.Rules.Assignee
 
@@ -93,9 +94,39 @@ defmodule Oneiroi.Sunna.Queue.Service do
           merged: merged(page)
         }
 
-        with :ok <- moved(h, command), do: {:ok, %{ok: true}}
+        filing = if args["answer"] == "drop", do: filing_page(h, args["task"])
+
+        with :ok <- mark_not_folding(h, action, args),
+             :ok <- mark_finish_folds(h, action, args),
+             :ok <- moved(h, command) do
+          TriageDesk.closed_in_triage(h, filing, actor, args["note"])
+          mark_dropped(h, action, args)
+          {:ok, %{ok: true}}
+        end
     end
   end
+
+  # A mark answered with drop on a filing mid-fold is refused (sunna/queue#9).
+  defp mark_not_folding(h, "mark_answer", %{"answer" => "drop", "task" => task}),
+    do: TriageDesk.not_folding(h, task)
+
+  defp mark_not_folding(_h, _action, _args), do: :ok
+
+  # A mark answered with drop closes its task as a drop does: a fold into
+  # it stopped partway is finished first (sunna/queue#9), and its filings
+  # in triage stay there, unattached (sunna/queue#7).
+  defp mark_finish_folds(h, "mark_answer", %{"answer" => "drop", "task" => task}),
+    do: TriageDesk.finish_folds_into(h, task)
+
+  defp mark_finish_folds(_h, _action, _args), do: :ok
+
+  defp mark_dropped(h, "mark_answer", %{"answer" => "drop", "task" => task}) do
+    if match?(%{task: %{status: "dropped"}}, Reads.task(h, task)),
+      do: TriageDesk.source_closed(h, task, "dropped"),
+      else: :ok
+  end
+
+  defp mark_dropped(_h, _action, _args), do: :ok
 
   # Capture unapproved heads as well as earlier decisions. A review must
   # see a new revision even when the old head was never approved.
@@ -207,7 +238,12 @@ defmodule Oneiroi.Sunna.Queue.Service do
          :ok <- Restream.ensure(household_id),
          {:ok, source} <- source(household_id, attrs[:source]),
          {:ok, layers} <- QueueTemplates.layers_for(household_id, attrs, owner) do
+      # Every task an agent files opens in triage (sunna/queue#6), its
+      # filing recorded with its opening.
+      filing = TriageDesk.filing(household_id, attrs, actor, source)
+
       command = %C.OpenTask{
+        filing: filing,
         actor: actor,
         at: Clock.now(),
         id: household_id,
@@ -229,8 +265,15 @@ defmodule Oneiroi.Sunna.Queue.Service do
       # Numbered by the household, then opened on its own stream
       # (sunna#124): the household checked it as the task will, so a
       # number is given only to a task that opens.
-      TaskMoves.locked(household_id, fn -> number_and_open(command) end)
+      TaskMoves.locked(household_id, fn -> filed_and_open(command, filing, actor) end)
     end
+  end
+
+  # Its hold and its spin-off wait land with it (sunna/queue#7, #11).
+  defp filed_and_open(command, filing, actor) do
+    with {:ok, n} <- number_and_open(command),
+         :ok <- TriageDesk.after_open(command.id, n, filing, actor),
+         do: {:ok, n}
   end
 
   defp number_and_open(command) do
@@ -429,12 +472,18 @@ defmodule Oneiroi.Sunna.Queue.Service do
         task: task,
         on: on,
         reason: reason,
+        # Its kind read from the relation, never the caller (sunna/queue#11).
+        spin_off: TriageDesk.spin_kind?(household_id, task, on),
         waits: Reads.waits(household_id)
       })
     end)
   end
 
-  @doc "Removes a task's wait on another task (sunna#144), its owner's or a witness's, with a note."
+  @doc """
+  Removes a task's wait on another task (sunna#144), its owner's or a
+  witness's, with a note. A held approval it frees is checked against
+  its head read now (sunna/queue#7).
+  """
   def clear_task_wait(household_id, task, on, note, %Actor{} = actor),
     do:
       on_task(household_id, actor, %C.ClearTaskWait{
@@ -444,6 +493,7 @@ defmodule Oneiroi.Sunna.Queue.Service do
         task: task,
         on: on,
         how: "removed",
+        heads: TriageDesk.held_heads(household_id, task),
         note: note
       })
 
@@ -469,6 +519,22 @@ defmodule Oneiroi.Sunna.Queue.Service do
   def own_layer(household_id, task, act, note, %Actor{} = actor),
     do:
       on_task(household_id, actor, %C.MoveToOwnLayer{
+        actor: actor,
+        at: Clock.now(),
+        id: household_id,
+        task: task,
+        act: act,
+        note: note
+      })
+
+  @doc """
+  Withdraws a step's waiting close (sunna/queue#7): the close held while
+  a filing from the step is in triage is ended, the step's holder's, her
+  coder's or a witness's, with a note; the step stays as it was.
+  """
+  def withdraw_held_close(household_id, task, act, note, %Actor{} = actor),
+    do:
+      on_task(household_id, actor, %C.WithdrawHeldClose{
         actor: actor,
         at: Clock.now(),
         id: household_id,
@@ -1122,26 +1188,60 @@ defmodule Oneiroi.Sunna.Queue.Service do
   waits on it; then it leaves the backlog, what finished and the task
   lists, its page still read by its number.
   """
-  def archive(household_id, task, note, %Actor{} = actor),
-    do:
-      on_task(household_id, actor, %C.ArchiveTask{
-        actor: actor,
-        at: Clock.now(),
-        id: household_id,
-        task: task,
-        note: note
-      })
+  def archive(household_id, task, note, %Actor{} = actor) do
+    # A fold into it stopped partway is finished first (sunna/queue#9).
+    with :ok <- TriageDesk.not_folding(household_id, task),
+         :ok <- TriageDesk.finish_folds_into(household_id, task),
+         note = TriageDesk.closing_words(household_id, task, note),
+         filing = filing_page(household_id, task),
+         :ok <-
+           on_task(household_id, actor, %C.ArchiveTask{
+             actor: actor,
+             at: Clock.now(),
+             id: household_id,
+             task: task,
+             note: note
+           }) do
+      TriageDesk.closed_in_triage(household_id, filing, actor, note)
+      TriageDesk.source_closed(household_id, task, "archived")
+    end
+  end
 
-  @doc "Drops a task, with a note: it counts as complete, releasing what waits on it (§1)."
-  def drop(household_id, task, note, %Actor{} = actor),
-    do:
-      on_task(household_id, actor, %C.DropTask{
-        actor: actor,
-        at: Clock.now(),
-        id: household_id,
-        task: task,
-        note: note
-      })
+  @doc """
+  Drops a task, with a note: it counts as complete, releasing what waits
+  on it (§1). Owing folded work, the note first names that work and the
+  tasks waiting on it (sunna/queue#10); its filings in triage stay there,
+  unattached (sunna/queue#7).
+  """
+  def drop(household_id, task, note, %Actor{} = actor) do
+    # A fold into it stopped partway is finished first (sunna/queue#9).
+    with :ok <- TriageDesk.not_folding(household_id, task),
+         :ok <- TriageDesk.finish_folds_into(household_id, task),
+         note = TriageDesk.closing_words(household_id, task, note),
+         filing = filing_page(household_id, task),
+         :ok <-
+           on_task(household_id, actor, %C.DropTask{
+             actor: actor,
+             at: Clock.now(),
+             id: household_id,
+             task: task,
+             note: note
+           }) do
+      TriageDesk.closed_in_triage(household_id, filing, actor, note)
+      TriageDesk.source_closed(household_id, task, "dropped")
+    end
+  end
+
+  # A task in triage read before it closes, so its hold on its source is
+  # released after (sunna/queue#6, #7); nil for any other task.
+  defp filing_page(h, task) when is_integer(task) do
+    case Reads.task(h, task) do
+      %{task: %{triage: "open"}} = page -> page
+      _ -> nil
+    end
+  end
+
+  defp filing_page(_h, _task), do: nil
 
   @doc "Makes a numbered batch of the backlog (sunna#264), a witness's; answers its number."
   def make_batch(household_id, name, %Actor{} = actor) do
@@ -1327,9 +1427,22 @@ defmodule Oneiroi.Sunna.Queue.Service do
       renew_runs(household_id, events, holders)
       end_decided_runs(events, holders)
       lifted_check(household_id, events)
+      freed_closes(household_id, events)
       outcome(events)
     end
   end
+
+  # A completion, a drop or a release reached clears the waits on it in
+  # the release manager, which reads no heads; a held approval that freed
+  # is taken up here with its head read now (sunna/queue#7, #11).
+  defp freed_closes(household_id, events) do
+    if Enum.any?(events, &freeing?/1), do: TriageDesk.take_all_free(household_id), else: :ok
+  end
+
+  defp freeing?(%type{}) when type in [E.TaskCompleted, E.TaskDropped, E.ReleaseAwaited],
+    do: true
+
+  defp freeing?(_event), do: false
 
   # A new round of an activity starts its holder's count over (sunna#135;
   # task #21, 2026-12-01: 21.1, thrown back by a review, blocked out of

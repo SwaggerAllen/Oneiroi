@@ -65,7 +65,7 @@ defmodule Oneiroi.Sunna.QuestionRestTest do
   # Her draft, alone in its task, the task's entry open.
   defp open_draft(ctx, assignee \\ nil) do
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "p",

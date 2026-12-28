@@ -69,7 +69,7 @@ defmodule Oneiroi.Sunna.ReopenedReviewTest do
 
     # His review lets the promotion; hers reads the house's copy after it.
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         h,
         %{
           project: "p",
@@ -202,7 +202,7 @@ defmodule Oneiroi.Sunna.ReopenedReviewTest do
       Service.define_template(ctx.h, "doc-to-pr", %{from: "doc-to-pr"}, ctx.andrew)
 
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "p",
