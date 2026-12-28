@@ -10,6 +10,8 @@ paths:
   - test/oneiroi/sunna/assignee_test.exs
   - test/oneiroi/sunna/behavior_flow_test.exs
   - test/oneiroi/sunna/mechanical_test.exs
+  - test/oneiroi/sunna/plugins_gates_service_test.exs
+  - test/oneiroi/sunna/plugins_gates_test.exs
   - test/oneiroi/sunna/promote_branches_test.exs
   - test/oneiroi/sunna/promote_copy_test.exs
   - test/oneiroi/sunna/queue_as_built_test.exs
