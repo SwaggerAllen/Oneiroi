@@ -321,8 +321,10 @@ defmodule Oneiroi.Brain.Tools.Verbs.Mapping do
     {"memory_use", "read", at: [memory_use: %{"turn" => "turn"}], rename: %{"offset" => "from"}},
     # noun
     {"noun_read", "read", at: [noun: %{"noun" => "id"}]},
-    {"noun_record", "record_noun", rename: %{"replaces" => "supersedes", "with" => "other"}},
-    {"noun_search", "search", kind: "nouns", rename: %{"query" => "q"}},
+    {"noun_record", "record_noun",
+     rename: %{"replaces" => "supersedes", "with" => "other", "partner" => "with"}},
+    {"noun_search", "search",
+     kind: "nouns", rename: %{"query" => "q", "since" => "from", "until" => "to"}},
     # oracle
     {"oracle_ask", "ask_oracle", []},
     {"oracle_list", "list_oracle", rename: %{"query" => "q"}},
