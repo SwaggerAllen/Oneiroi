@@ -40,7 +40,7 @@ defmodule Oneiroi.Sunna.ResidentTriageTest do
     who = Keyword.get(opts, :who, c.id)
 
     {:ok, n} =
-      Sunna.queue_open_task(
+      Fixtures.queue_open_task(
         c.h,
         %{
           project: Keyword.get(opts, :project, "p"),
@@ -244,7 +244,7 @@ defmodule Oneiroi.Sunna.ResidentTriageTest do
 
       from = fn who ->
         {:ok, n} =
-          Sunna.queue_open_task(
+          Fixtures.queue_open_task(
             c.h,
             %{project: "p", slug: "t-#{who}", title: "T", outcome: "done", template: "doc-to-pr"},
             Actor.new(:resident, who, "fake/model")
@@ -764,7 +764,7 @@ defmodule Oneiroi.Sunna.ResidentTriageTest do
       )
 
     {:ok, n} =
-      Sunna.queue_open_task(
+      Fixtures.queue_open_task(
         c.h,
         %{
           project: "p",

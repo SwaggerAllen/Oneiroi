@@ -54,7 +54,7 @@ defmodule Oneiroi.Sunna.ResidentTriageSuccessionTest do
       :ok = Sunna.queue_open_project(h, %{slug: "c0", name: "C0"}, me)
 
       {:ok, n} =
-        Sunna.queue_open_task(
+        Fixtures.queue_open_task(
           h,
           %{
             project: "c0",
