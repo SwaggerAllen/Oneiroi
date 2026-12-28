@@ -538,8 +538,7 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
   defp release(h, page, how, actor, note) do
     case page.task.filing do
       %{"attached" => %{"task" => source, "act" => act}} ->
-        # Read only when a close waits there to take effect.
-        head = if held_close?(h, source, act), do: head_now(h, source, act)
+        head = held_head(h, source, act)
 
         ok(
           dispatch(h, %C.ReleaseHold{
@@ -613,7 +612,10 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
     :ok
   end
 
-  defp held_close?(h, task, act), do: match?(%{held_close: %{}}, activity(h, task, act))
+  # Read only when a close waits there to take effect.
+  defp held_head(h, task, act) do
+    if match?(%{held_close: %{}}, activity(h, task, act)), do: head_now(h, task, act)
+  end
 
   defp held_acts(h, task) do
     Scope.platform(fn ->
@@ -1147,7 +1149,7 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
           act: act,
           filing: t.number,
           how: t.triage,
-          head: if(held_close?(h, source, act), do: head_now(h, source, act)),
+          head: held_head(h, source, act),
           note: "completed on restart"
         })
 

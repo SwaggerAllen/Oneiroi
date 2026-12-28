@@ -744,12 +744,22 @@ defmodule Oneiroi.Sunna.Queue.Task.Triage do
           )
         ]
 
+      true ->
+        take_at_head(s, c, act, original, head, fold, exec)
+    end
+  end
+
+  # Checked against the head read as it is taken up (sunna/queue#7).
+  defp take_at_head(s, c, act, original, head, fold, exec) do
+    checked? = needs_head?(s, act, original)
+
+    cond do
       # Its head never read here: it stays held, free, until a head is
       # read for it (`TakeHeldClose`), never taken as unmoved.
-      needs_head?(s, act, original) and is_nil(head) ->
+      checked? and is_nil(head) ->
         []
 
-      needs_head?(s, act, original) and match?({:unreadable, _}, head) ->
+      checked? and match?({:unreadable, _}, head) ->
         {:unreadable, why} = head
 
         [
