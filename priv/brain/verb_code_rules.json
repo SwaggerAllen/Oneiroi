@@ -10999,7 +10999,7 @@
   {
    "key": "queue_bulk",
    "rule": "{groups} is a non-empty list; each group names its tasks (a non-empty list of task numbers) and at least one change among template, add, remove, priority, batch (with at or after), out and drop; a drop is alone in its group, its value the note; at most 50 tasks in all.",
-   "source": "lib/oneiroi/sunna/queue/triage.ex:808",
+   "source": "lib/oneiroi/sunna/queue/triage.ex:849",
    "words": "Supply groups, a list of {tasks, changes}",
    "call": {
     "action": "bulk",
