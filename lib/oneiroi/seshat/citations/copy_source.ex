@@ -185,7 +185,29 @@ defmodule Oneiroi.Seshat.Citations.CopySource do
   defp own(_reader, _own, %{kind: kind}, from) when kind in @unrendered,
     do: unrendered(kind, from)
 
-  defp own(reader, own, occ, from) do
+  # A journal or scene row (`journal/<day>/<n>`) exists in her record but is
+  # a row, not a file: there is no rendering a copy can be made from, and
+  # the day's file is not the row. Refused naming that, never "no such
+  # document" for what exists (a ref that is not a row still reads as a
+  # file below).
+  defp own(reader, own, %{kind: kind, ref: ref} = occ, from)
+       when kind in ["journal", "scenes"] and is_binary(ref) do
+    if String.contains?(ref, "/"),
+      do: refuse(from, row_words(kind)),
+      else: own_file(reader, own, occ, from)
+  end
+
+  defp own(reader, own, occ, from), do: own_file(reader, own, occ, from)
+
+  defp row_words("journal"),
+    do:
+      "a journal row is one entry of a day, not a file, and has no rendering a copy can be made from; copy the day's file, or cite the row in the words"
+
+  defp row_words("scenes"),
+    do:
+      "a scene is one row of a day, not a file, and has no rendering a copy can be made from; copy the day's file, or cite the scene in the words"
+
+  defp own_file(reader, own, occ, from) do
     path = Ref.document_path(occ.kind, occ.ref)
 
     with {:ok, followed} <- followed(reader, occ, from, pinned: true, write: true),
