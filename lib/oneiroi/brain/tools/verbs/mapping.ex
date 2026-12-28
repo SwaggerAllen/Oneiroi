@@ -430,6 +430,12 @@ defmodule Oneiroi.Brain.Tools.Verbs.Mapping do
     {"message_times", "list", kind: "message-times"},
     {"wake_log_read", "list", kind: "wake-log"},
     {"work_list", "read", at: [work_line: %{}]},
+    # Her yes to her witness reading her work sessions (sunna/work#3): a
+    # standing offer she accepts, as she agrees to a contract.
+    {"work_consent", "accept", at: [work_reads: %{}]},
+    # One earlier work session shared with him: consent, so a tool of its
+    # own (brain/tools#5); publish is the house's, never his.
+    {"work_session_share", "share_session", at: [transcript: %{"session_key" => "session"}]},
     # noun-family seeds
     {"seed_cite", "cite", at: [seed: %{"number" => "n"}], rename: %{"moment" => "turn"}},
     {"session_fire", "fire_session", []},
