@@ -419,7 +419,7 @@ defmodule Oneiroi.Sunna.Commands.Queue do
   # activity by `id` (with any fields to change while it is pending) or a
   # new activity's spec.
   defmodule EditLayers do
-    use Oneiroi.Command, fields: [:id, :task, :layers, :builders], decision: true
+    use Oneiroi.Command, fields: [:id, :task, :layers, :builders, :enabled], decision: true
   end
 
   # A document beside the task's activities' (sunna#91): a source, or a
@@ -454,6 +454,28 @@ defmodule Oneiroi.Sunna.Commands.Queue do
   # held to its bounds, read at the edge: never below `floor`
   # (SUNNA_WORK_PARALLEL_RUNS) nor `residents` (its resident count), never
   # above `max` (SUNNA_WORK_PARALLEL_RUNS_HOUSE_MAX).
+  # An activity plugin enabled by a witness (sunna/queue#34): `key` its
+  # enable unit, `asks` what its enable asks, `preconditions` each
+  # requirement as its plugin reads it now (`%{key, words, met}`), read
+  # at the edge.
+  defmodule EnablePlugin do
+    use Oneiroi.Command,
+      fields: [:id, :key, :asks, :preconditions],
+      decision: true,
+      bounds: [key: 64]
+  end
+
+  # An activity plugin disabled by a witness (sunna/queue#34): `holding`
+  # the open tasks holding one of its activities, `schedules` each
+  # schedule and the template it names (`%{schedule, template}`), read
+  # at the edge.
+  defmodule DisablePlugin do
+    use Oneiroi.Command,
+      fields: [:id, :key, :holding, :schedules],
+      decision: true,
+      bounds: [key: 64]
+  end
+
   defmodule SetHouseholdRuns do
     use Oneiroi.Command, fields: [:id, :runs, :floor, :residents, :max], decision: true
   end

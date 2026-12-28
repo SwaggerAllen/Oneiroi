@@ -22,6 +22,7 @@ defmodule Oneiroi.Sunna.Queue.Service do
   alias Oneiroi.Sunna.Queue.BatchSort
   alias Oneiroi.Sunna.Queue.Household
   alias Oneiroi.Sunna.Queue.Moves, as: TaskMoves
+  alias Oneiroi.Sunna.Queue.Plugins, as: QueuePlugins
   alias Oneiroi.Sunna.Queue.Reads
   alias Oneiroi.Sunna.Queue.Restream
   alias Oneiroi.Sunna.Queue.Sessions
@@ -1119,7 +1120,8 @@ defmodule Oneiroi.Sunna.Queue.Service do
         task: task,
         layers: stamp_surface_layers(layers, actor),
         note: note,
-        builders: Reads.builders(household_id)
+        builders: Reads.builders(household_id),
+        enabled: QueuePlugins.enabled_units(household_id)
       })
 
   @doc "Attaches a document to a task (sunna#91): `role` a slot name or `source` (the default)."

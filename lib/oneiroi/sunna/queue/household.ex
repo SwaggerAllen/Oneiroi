@@ -44,7 +44,10 @@ defmodule Oneiroi.Sunna.Queue.Household do
             backlog_revision: "",
             opened_here: [],
             restreamed: false,
-            work_runs: nil
+            work_runs: nil,
+            # The activity plugins enabled here (sunna/queue#34): unit →
+            # version; the built-ins are enabled without an entry.
+            plugins: %{}
 
   # A task's events, on this stream from before the split (sunna#124):
   # folded by the task's own aggregate now, passed through here.
@@ -125,7 +128,7 @@ defmodule Oneiroi.Sunna.Queue.Household do
     end
   end
 
-  def execute(%__MODULE__{}, %C.DefineTemplate{} = c) do
+  def execute(%__MODULE__{} = s, %C.DefineTemplate{} = c) do
     case Rules.template_layers(c.layers) do
       {:ok, layers} ->
         cond do
@@ -140,6 +143,11 @@ defmodule Oneiroi.Sunna.Queue.Household do
 
           # A plugin it names is one, serving its verb (sunna/queue#27).
           named = Rules.plugin_fault(Rules.template_holders(layers)) ->
+            {:error,
+             Error.new(:sunna_queue_plugin_refused, :sunna_queue_template_plugin, named: named)}
+
+          # A plugin it names is one enabled here (sunna/queue#34).
+          named = Rules.enabled_fault(Rules.template_holders(layers), enabled(s)) ->
             {:error,
              Error.new(:sunna_queue_plugin_refused, :sunna_queue_template_plugin, named: named)}
 
@@ -183,7 +191,8 @@ defmodule Oneiroi.Sunna.Queue.Household do
     n = s.next_task
 
     with :ok <- task_head_ok(s, c),
-         {:ok, _layers} <- Rules.opening(c, n) do
+         {:ok, layers} <- Rules.opening(c, n),
+         :ok <- enabled_ok(s, List.flatten(layers), :sunna_queue_task_plugin) do
       %E.TaskNumbered{
         actor: c.actor,
         at: c.at,
@@ -194,6 +203,61 @@ defmodule Oneiroi.Sunna.Queue.Household do
       }
     end
   end
+
+  # ---- activity plugins (sunna/queue#34) ----
+
+  # A witness's act alone, enabling a unit the registry knows whose every
+  # precondition is met; the same version again is nothing. It changes
+  # nothing else: no task, template, schedule, name or file.
+  def execute(%__MODULE__{} = s, %C.EnablePlugin{actor: %{kind: :witness}} = c) do
+    with :ok <- not_builtin_enable(c.key),
+         {:ok, version} <- unit_version(c.key),
+         :ok <- preconditions_met(c.key, c.preconditions) do
+      if s.plugins[c.key] == version,
+        do: [],
+        else: %E.ActivityPluginEnabled{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          key: c.key,
+          version: version,
+          asks: c.asks || %{},
+          note: c.note
+        }
+    end
+  end
+
+  # Refused while an open task holds one of its activities or a schedule
+  # names a template holding one, each named with the way out; never
+  # editing a schedule, a template or a task.
+  def execute(%__MODULE__{} = s, %C.DisablePlugin{actor: %{kind: :witness}} = c) do
+    with :ok <- not_builtin_disable(c.key),
+         {:ok, _version} <- unit_version(c.key),
+         :ok <- no_task_holds(c.key, c.holding),
+         :ok <- no_schedule_names(s, c.key, c.schedules) do
+      case s.plugins[c.key] do
+        nil ->
+          []
+
+        version ->
+          %E.ActivityPluginDisabled{
+            actor: c.actor,
+            at: c.at,
+            id: c.id,
+            key: c.key,
+            version: version,
+            note: c.note
+          }
+      end
+    end
+  end
+
+  def execute(%__MODULE__{}, %mod{}) when mod in [C.EnablePlugin, C.DisablePlugin],
+    do:
+      {:error,
+       Error.new(:sunna_queue_plugin_witness_only, :sunna_queue_plugin_witness_only,
+         named: "enabling or disabling an activity plugin is a witness's act, on the app"
+       )}
 
   # ---- the move to a stream per task (sunna#126) ----
 
@@ -377,6 +441,12 @@ defmodule Oneiroi.Sunna.Queue.Household do
   def apply(%__MODULE__{} = s, %E.QueueResumed{}), do: %{s | paused: false}
   def apply(%__MODULE__{} = s, %E.HouseholdRunsSet{runs: runs}), do: %{s | work_runs: runs}
 
+  def apply(%__MODULE__{} = s, %E.ActivityPluginEnabled{key: k, version: v}),
+    do: %{s | plugins: Map.put(s.plugins || %{}, k, v)}
+
+  def apply(%__MODULE__{} = s, %E.ActivityPluginDisabled{key: k}),
+    do: %{s | plugins: Map.delete(s.plugins || %{}, k)}
+
   # The check that refuses a household's M, in order, or nil: nil clears
   # it; a value is a whole number, at most the platform's bound, at least
   # the platform's default and the household's resident count, each named
@@ -418,6 +488,101 @@ defmodule Oneiroi.Sunna.Queue.Household do
       | next_task: n + 1,
         tasks: Map.put(s.tasks, n, %{number: n, project: project, slug: slug})
     }
+
+  # ---- activity plugins' checks (sunna/queue#34) ----
+
+  @doc "Whether an enable unit is enabled in a household's state: a built-in always (sunna/queue#34)."
+  def enabled?(s, unit), do: Rules.plugins_builtin?(unit) or Map.has_key?(s.plugins || %{}, unit)
+
+  @doc "The enable units enabled in a household's state, the built-ins first."
+  def enabled(s), do: Rules.plugins_builtin_units() ++ Map.keys(s.plugins || %{})
+
+  # Every step's plugin is of a unit enabled here (sunna/queue#34); a step
+  # with none opens its verb's own, a built-in.
+  defp enabled_ok(s, specs, site), do: Rules.enabled_ok(specs, enabled(s), site)
+
+  defp unit_version(key) do
+    case Rules.plugins_of_unit(key) do
+      [] ->
+        {:error,
+         Error.new(:sunna_queue_plugin_refused, :sunna_queue_plugin_unknown,
+           named: "no activity plugin is #{key}"
+         )}
+
+      manifests ->
+        {:ok, manifests |> Enum.map(& &1.version) |> Enum.max()}
+    end
+  end
+
+  defp not_builtin_enable(key) do
+    if Rules.plugins_builtin?(key),
+      do:
+        {:error,
+         Error.new(:sunna_queue_plugin_builtin, :sunna_queue_plugin_builtin_enable,
+           named: "#{key} is built in: it is enabled in every household"
+         )},
+      else: :ok
+  end
+
+  defp not_builtin_disable(key) do
+    if Rules.plugins_builtin?(key),
+      do:
+        {:error,
+         Error.new(:sunna_queue_plugin_builtin, :sunna_queue_plugin_builtin_disable,
+           named:
+             "#{key} is built in and cannot be disabled; a check-in stops when its schedule is removed"
+         )},
+      else: :ok
+  end
+
+  defp preconditions_met(key, preconditions) do
+    case Enum.reject(List.wrap(preconditions), &get(&1, :met)) do
+      [] ->
+        :ok
+
+      [missing | _] ->
+        {:error,
+         Error.new(:sunna_queue_plugin_conditional, :sunna_queue_plugin_precondition,
+           named: "#{key} cannot be enabled until #{get(missing, :words)} is met",
+           missing: get(missing, :key)
+         )}
+    end
+  end
+
+  defp no_task_holds(_key, holding) when holding in [nil, []], do: :ok
+
+  defp no_task_holds(key, holding) do
+    tasks = holding |> Enum.sort() |> Enum.map_join(", ", &"##{&1}")
+
+    {:error,
+     Error.new(:sunna_queue_plugin_in_use, :sunna_queue_plugin_disable_tasks,
+       named:
+         "#{key} is held by open tasks #{tasks}; finish or drop each (a task whose schedule was removed never expires) before disabling it",
+       tasks: holding
+     )}
+  end
+
+  defp no_schedule_names(s, key, schedules) do
+    named =
+      for sched <- List.wrap(schedules),
+          template = get(sched, :template),
+          layers = s.templates[template],
+          is_list(layers),
+          Enum.any?(List.flatten(layers), &(Rules.plugins_unit(get(&1, :plugin) || "") == key)),
+          do: {get(sched, :schedule), template}
+
+    case named do
+      [] ->
+        :ok
+
+      [{schedule, template} | _] ->
+        {:error,
+         Error.new(:sunna_queue_plugin_in_use, :sunna_queue_plugin_disable_schedule,
+           named:
+             "the schedule #{schedule} names the template #{template}, which holds a step of #{key}; remove the schedule or point it at another template first"
+         )}
+    end
+  end
 
   # ---- shared readers ----
 

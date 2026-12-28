@@ -51,4 +51,15 @@ defmodule Oneiroi.Sunna.PluginsFixtureTest do
              closes_at: "2026-12-29T23:00:00Z"
            }
   end
+
+  test "the household's enable and disable fold into its enabled plugins" do
+    [_, _, enabled, disabled] = events()
+    assert %E.ActivityPluginEnabled{key: "influencer", version: 1} = enabled
+    s = Oneiroi.Sunna.Queue.Household.apply(%Oneiroi.Sunna.Queue.Household{}, enabled)
+    assert s.plugins == %{"influencer" => 1}
+    assert Oneiroi.Sunna.Queue.Household.enabled?(s, "influencer")
+    s = Oneiroi.Sunna.Queue.Household.apply(s, disabled)
+    refute Oneiroi.Sunna.Queue.Household.enabled?(s, "influencer")
+    assert Oneiroi.Sunna.Queue.Household.enabled?(s, "queue")
+  end
 end

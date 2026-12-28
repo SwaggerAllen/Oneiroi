@@ -21,6 +21,19 @@ defmodule Oneiroi.Sunna.Events.Queue do
     use Oneiroi.Event, version: 1, fields: [:id, :name, :title, :layers]
   end
 
+  # An activity plugin enabled in the household (sunna/queue#34): `key`
+  # its enable unit (`influencer`), `version` the unit's, `asks` what its
+  # enable asked (influencer's bound resident, xenia#26). It changes
+  # nothing else.
+  defmodule ActivityPluginEnabled do
+    use Oneiroi.Event, version: 1, decision: true, fields: [:id, :key, :version, :asks]
+  end
+
+  # An activity plugin disabled in the household (sunna/queue#34).
+  defmodule ActivityPluginDisabled do
+    use Oneiroi.Event, version: 1, decision: true, fields: [:id, :key, :version]
+  end
+
   # A task's number given by the household (sunna#124), with the project
   # and slug it keeps unique there; the task's own stream opens it.
   defmodule TaskNumbered do

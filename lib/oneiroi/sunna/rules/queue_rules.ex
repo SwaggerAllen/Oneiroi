@@ -329,6 +329,31 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
     end)
   end
 
+  @doc """
+  The first step whose plugin is of an enable unit not among `units`,
+  the ones enabled in the household (sunna/queue#34), named; nil when
+  none is. A step with no plugin opens its verb's own, a built-in.
+  """
+  def enabled_fault(specs, units) do
+    Enum.find_value(specs, fn spec ->
+      with ref when is_binary(ref) <- get(spec, :plugin),
+           unit when is_binary(unit) <- Plugins.unit(ref),
+           false <- unit in List.wrap(units) do
+        "#{step(spec)}: #{ref} is not enabled in this household; a witness enables #{unit} on the app first"
+      else
+        _fine -> nil
+      end
+    end)
+  end
+
+  @doc "Steps' plugins held to the household's enabled units (`enabled_fault/2`), refused at `site`."
+  def enabled_ok(specs, units, site) do
+    case enabled_fault(specs, units) do
+      nil -> :ok
+      named -> {:error, Error.new(:sunna_queue_plugin_refused, site, named: named)}
+    end
+  end
+
   @doc "Steps' plugins checked (`plugin_fault/1`), refused at `site`; `:ok` when each is one."
   def plugins_ok(specs, site) do
     case plugin_fault(specs) do

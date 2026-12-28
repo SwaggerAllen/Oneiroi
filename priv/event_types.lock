@@ -518,6 +518,8 @@ Elixir.Oneiroi.Sunna.Events.Queue.ActivityFailed Oneiroi.Sunna.Events.Queue.Acti
 Elixir.Oneiroi.Sunna.Events.Queue.ActivityHandedOff Oneiroi.Sunna.Events.Queue.ActivityHandedOff
 Elixir.Oneiroi.Sunna.Events.Queue.ActivityLayerMoved Oneiroi.Sunna.Events.Queue.ActivityLayerMoved
 Elixir.Oneiroi.Sunna.Events.Queue.ActivityListening Oneiroi.Sunna.Events.Queue.ActivityListening
+Elixir.Oneiroi.Sunna.Events.Queue.ActivityPluginDisabled Oneiroi.Sunna.Events.Queue.ActivityPluginDisabled
+Elixir.Oneiroi.Sunna.Events.Queue.ActivityPluginEnabled Oneiroi.Sunna.Events.Queue.ActivityPluginEnabled
 Elixir.Oneiroi.Sunna.Events.Queue.ActivityReopened Oneiroi.Sunna.Events.Queue.ActivityReopened
 Elixir.Oneiroi.Sunna.Events.Queue.ActivitySkipped Oneiroi.Sunna.Events.Queue.ActivitySkipped
 Elixir.Oneiroi.Sunna.Events.Queue.ActivityTaken Oneiroi.Sunna.Events.Queue.ActivityTaken

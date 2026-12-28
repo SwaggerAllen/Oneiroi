@@ -315,6 +315,9 @@ defmodule Oneiroi.Sunna.Schedules.Service do
   # ---- reads ----
 
   def checkins(resident_id), do: Scope.resident(resident_id, fn -> Store.checkins() end)
+
+  @doc "A household's schedules naming a template (sunna/queue#34): none in today's projection."
+  def templates_named(_household_id), do: []
   def dates(resident_id), do: Scope.resident(resident_id, fn -> Store.dates() end)
   def days(resident_id, limit), do: Scope.resident(resident_id, fn -> Store.days(limit) end)
   def settings(resident_id), do: Scope.resident(resident_id, fn -> Store.settings() end)

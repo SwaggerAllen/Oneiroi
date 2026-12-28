@@ -11,6 +11,7 @@ defmodule Oneiroi.Sunna.Queue do
       Oneiroi.Sunna.Events,
       Oneiroi.Sunna.Commands,
       Oneiroi.Sunna.Rules,
+      Oneiroi.Sunna.Schedules,
       Oneiroi.Sunna.Backlog
     ],
     exports: []
@@ -21,6 +22,7 @@ defmodule Oneiroi.Sunna.Queue do
   alias Oneiroi.Sunna.Queue.Errors
   alias Oneiroi.Sunna.Queue.Household
   alias Oneiroi.Sunna.Queue.Moves
+  alias Oneiroi.Sunna.Queue.Plugins, as: QueuePlugins
   alias Oneiroi.Sunna.Queue.Reads
   alias Oneiroi.Sunna.Queue.Records
   alias Oneiroi.Sunna.Queue.Restream
@@ -79,6 +81,29 @@ defmodule Oneiroi.Sunna.Queue do
 
   @doc "See `Household.me/1`."
   defexport(me(actor), do: Household.me(actor))
+
+  @doc """
+  The household's activity plugins (sunna/queue#26, #34, brain/queue#3):
+  each manifest's `key`, `version`, `plugin` (its enable unit), a
+  `manifest` summary, `enabled`, `builtin` and `conditional` (the words
+  of each requirement still unmet).
+  """
+  @spec plugins(String.t()) :: [map()]
+  defexport(plugins(household_id), do: QueuePlugins.list(household_id))
+
+  @doc "Enables an activity plugin's unit in the household (sunna/queue#34): a witness's act."
+  @spec enable_plugin(String.t(), String.t(), map(), String.t() | nil, Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(enable_plugin(household_id, key, asks, note, actor),
+    do: QueuePlugins.enable(household_id, key, asks, note, actor)
+  )
+
+  @doc "Disables an activity plugin's unit in the household (sunna/queue#34): a witness's act."
+  @spec disable_plugin(String.t(), String.t(), String.t() | nil, Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(disable_plugin(household_id, key, note, actor),
+    do: QueuePlugins.disable(household_id, key, note, actor)
+  )
 
   @doc """
   Whether a task has a backlog place (sunna/queue#36, sunna/work#9):

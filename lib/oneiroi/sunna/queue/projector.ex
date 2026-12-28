@@ -1427,6 +1427,26 @@ defmodule Oneiroi.Sunna.Queue.Projector do
     state(multi, e.id, work_runs: e.runs)
   end)
 
+  # ---- activity plugins (sunna/queue#34) ----
+
+  # The household's enabled plugins, unit → its version, who enabled it,
+  # when, and what its enable asked; a disable takes the unit off.
+  fold(%E.ActivityPluginEnabled{} = e, _metadata, fn multi ->
+    entry = %{
+      "version" => e.version,
+      "by" => who(e.actor),
+      "at" => DateTime.to_iso8601(e.at),
+      "asks" => e.asks || %{},
+      "note" => e.note
+    }
+
+    plugins(multi, e.id, &Map.put(&1, e.key, entry))
+  end)
+
+  fold(%E.ActivityPluginDisabled{} = e, _metadata, fn multi ->
+    plugins(multi, e.id, &Map.delete(&1, e.key))
+  end)
+
   # ---- the merge pass (sunna#199 to #204) ----
 
   # A return (sunna#202): resolve-conflicts open again, the reviews after
@@ -1951,6 +1971,21 @@ defmodule Oneiroi.Sunna.Queue.Projector do
         on_conflict: [set: set],
         conflict_target: [:household_id]
       )
+
+  defp plugins(multi, household_id, change) do
+    Multi.run(multi, :plugins, fn repo, _ ->
+      # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+      current =
+        repo.one(from(s in S.State, where: s.household_id == ^household_id, select: s.plugins))
+
+      {:ok,
+       repo.insert(
+         %S.State{household_id: household_id, plugins: change.(current || %{})},
+         on_conflict: [set: [plugins: change.(current || %{})]],
+         conflict_target: [:household_id]
+       )}
+    end)
+  end
 
   defp imported_note(0), do: nil
   defp imported_note(start), do: "Imported with layers 1–#{start} done, carrying no approvals."
