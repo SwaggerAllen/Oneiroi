@@ -28,6 +28,7 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
   alias Oneiroi.Sunna.Queue.Space
   alias Oneiroi.Sunna.Queue.Task.Triage
   alias Oneiroi.Sunna.Queue.Templates, as: QueueTemplates
+  alias Oneiroi.Sunna.Queue.Triage, as: ResidentTriage
   alias Oneiroi.Sunna.Rules
   alias Oneiroi.Sunna.Store.Queue, as: S
 
@@ -237,6 +238,7 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
            :ok <- unmarked(page, "accepted"),
            {:ok, labels} <- labels(h, page, attrs),
            {:ok, batch} <- batch(h, page, attrs, labels),
+           :ok <- ResidentTriage.accept_guard(h, n, batch, labels, actor),
            {:ok, change} <- source_wait(h, page, attrs, actor, ctx),
            :ok <- picked_template(h, page, attrs[:template], actor),
            {:ok, waits} <- change_wait(h, change, actor),

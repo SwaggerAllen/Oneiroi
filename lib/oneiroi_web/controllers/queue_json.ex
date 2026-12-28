@@ -407,6 +407,11 @@ defmodule OneiroiWeb.QueueJSON do
         },
         retired_labels: %Schema{type: :array, items: %Schema{type: :string}},
         labels: %Schema{type: :array, items: %Schema{type: :string}},
+        priority: %Schema{
+          type: :integer,
+          nullable: true,
+          description: "1 (Now) to 5 (Maybe never), or null for no priority (sunna/queue#16)."
+        },
         mark: mark(),
         batch: %Schema{type: :integer, nullable: true},
         batch_rule: %Schema{type: :string, nullable: true},
@@ -515,6 +520,7 @@ defmodule OneiroiWeb.QueueJSON do
           [
             :retired_labels,
             :labels,
+            :priority,
             :mark,
             :batch,
             :batch_rule,
@@ -545,6 +551,7 @@ defmodule OneiroiWeb.QueueJSON do
           [
             :retired_labels,
             :labels,
+            :priority,
             :mark,
             :batch,
             :batch_rule,
@@ -638,6 +645,12 @@ defmodule OneiroiWeb.QueueJSON do
               title: %Schema{type: :string},
               owner: %Schema{type: :string},
               labels: %Schema{type: :array, items: %Schema{type: :string}},
+              priority: %Schema{
+                type: :integer,
+                nullable: true,
+                description:
+                  "1 (Now) to 5 (Maybe never), or null for no priority (sunna/queue#16)."
+              },
               mark: mark(),
               may_move: %Schema{type: :boolean},
               earlier: history_lines(),
@@ -722,6 +735,11 @@ defmodule OneiroiWeb.QueueJSON do
            source_act resolve_conflicts bounces escalated)a,
       properties: %{
         labels: %Schema{type: :array, items: %Schema{type: :string}},
+        priority: %Schema{
+          type: :integer,
+          nullable: true,
+          description: "1 (Now) to 5 (Maybe never), or null for no priority (sunna/queue#16)."
+        },
         mark: mark(),
         batch: %Schema{type: :integer, nullable: true},
         batch_rule: %Schema{type: :string, nullable: true},
@@ -1191,6 +1209,18 @@ defmodule OneiroiWeb.QueueJSON do
       ],
       properties: %{
         task: ref("QueueTask"),
+        restore: %Schema{
+          type: :object,
+          nullable: true,
+          additionalProperties: false,
+          required: [:offered, :reason],
+          description:
+            "Whether a dropped task's page offers Restore to the viewer (client#45, sunna/queue#19), and why not; null for a task not dropped and on a succession's queue.",
+          properties: %{
+            offered: %Schema{type: :boolean},
+            reason: %Schema{type: :string, nullable: true}
+          }
+        },
         resets: %Schema{
           type: :array,
           items: ref("QueueReset"),
@@ -1556,6 +1586,11 @@ defmodule OneiroiWeb.QueueJSON do
     props =
       Map.merge(question_fields(), %{
         labels: %Schema{type: :array, items: %Schema{type: :string}},
+        priority: %Schema{
+          type: :integer,
+          nullable: true,
+          description: "1 (Now) to 5 (Maybe never), or null for no priority (sunna/queue#16)."
+        },
         mark: mark(),
         title: %Schema{type: :string, description: "Its task's title."},
         open_for: %Schema{
@@ -1571,7 +1606,7 @@ defmodule OneiroiWeb.QueueJSON do
         "A question as a list or one read carries it (sunna#197), with its task's title.",
       type: :object,
       additionalProperties: false,
-      required: Map.keys(props) -- [:labels, :mark],
+      required: Map.keys(props) -- [:labels, :priority, :mark],
       properties: props
     }
   end
@@ -1601,6 +1636,11 @@ defmodule OneiroiWeb.QueueJSON do
       required: [:number, :title, :project, :status],
       properties: %{
         labels: %Schema{type: :array, items: %Schema{type: :string}},
+        priority: %Schema{
+          type: :integer,
+          nullable: true,
+          description: "1 (Now) to 5 (Maybe never), or null for no priority (sunna/queue#16)."
+        },
         mark: mark(),
         number: %Schema{type: :integer},
         title: %Schema{type: :string},

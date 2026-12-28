@@ -124,7 +124,7 @@ defmodule Oneiroi.Sunna.BatchSortTest do
     assert {:ok, %{members: [^a, ^b]} = p} = Sunna.queue_sort_preview(c.h, n)
     before = unchanged_by_sort(c, a, b)
 
-    assert {:error, %{site: :sunna_queue_backlog_witness_only}} =
+    assert {:error, %{site: :sunna_queue_sort_witness_only}} =
              Sunna.queue_apply_sort(c.h, n, body(p), c.me)
 
     assert :ok = Sunna.queue_apply_sort(c.h, n, body(p), c.w)
@@ -358,7 +358,7 @@ defmodule Oneiroi.Sunna.BatchSortTest do
     p = preview(c)
     before = record(c)
 
-    assert {:error, %{site: :sunna_queue_backlog_witness_only}} =
+    assert {:error, %{site: :sunna_queue_sort_witness_only}} =
              Sunna.queue_apply_sort(c.h, 1, body(p), c.me)
 
     assert record(c) == before
