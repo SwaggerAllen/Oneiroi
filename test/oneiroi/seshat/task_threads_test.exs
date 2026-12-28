@@ -4,8 +4,8 @@ defmodule Oneiroi.Seshat.TaskThreadsTest do
   thread, opened with it and listed under Work, never on the house's
   shelf or in its unread; work document threads, a kind fixed at their
   opening; the link line a person's post in one adds to its task's
-  thread; the platform's lines in the task's thread alone; a mention
-  there plain text. The in-memory provider; no network.
+  thread; the platform's lines in the task's thread alone; a name there
+  a session's, never a main chat's. The in-memory provider; no network.
   """
   use Oneiroi.DataCase, async: true
   use Oban.Testing, repo: Oneiroi.Repo
@@ -394,8 +394,10 @@ defmodule Oneiroi.Seshat.TaskThreadsTest do
     assert replies(ctx, house_thread) == []
   end
 
-  # seshat#133
-  test "a mention in a task's thread wakes nobody and points to a queue question", ctx do
+  # seshat/turns#3: a plain name in a task's thread is a session's, never
+  # a main chat's; one not on the task wakes nobody, and the writer is told.
+  test "a name in a task's thread reaches no main chat; one not on the task is named back",
+       ctx do
     n = task!(ctx, "ask", @plan)
     thread = opened!(ctx, n)
 
@@ -407,13 +409,13 @@ defmodule Oneiroi.Seshat.TaskThreadsTest do
       )
 
     assert said =~ "Replied in #{thread}"
-    assert said =~ "A mention in a task's thread wakes nobody; ask with a queue question."
+    assert said =~ "Scarlett is not on task ##{n}, so naming her woke nobody."
 
     assert [%{body: "@Andrew @Scarlett is this right?\n"}] = replies(ctx, thread)
     assert all_enqueued(worker: TurnWorker) == []
 
     # The witness's reply there carries the note too.
-    assert {:ok, %{note: "A mention" <> _}} =
+    assert {:ok, %{note: "Scarlett is not on task" <> _}} =
              Seshat.household_reply(ctx.andrew, thread, %{"content" => "@Scarlett, see above."})
 
     assert all_enqueued(worker: TurnWorker) == []
@@ -575,9 +577,10 @@ defmodule Oneiroi.Seshat.TaskThreadsTest do
            ]
   end
 
-  # sunna#189 through seshat#128: a person's post in a task's thread or a
-  # work document thread wakes the step's holder there, never the poster.
-  test "a post in a task's thread or a work document thread wakes the step's holder", ctx do
+  # sunna/wakes#5 through seshat#128: a person's post in a task's thread
+  # or a work document thread starts that thread's round, each counted
+  # apart; her own main-chat post joins the one running.
+  test "a person's post in a task's thread or a work document thread starts its round", ctx do
     {:ok, n} =
       Oneiroi.Fixtures.queue_open_task(
         ctx.h,
@@ -592,35 +595,45 @@ defmodule Oneiroi.Seshat.TaskThreadsTest do
       )
 
     thread = opened!(ctx, n)
-    lily = "resident:#{ctx.lily.id}"
-    worker = Oneiroi.Sunna.Wakes.TaskPostWorker
+    turns = Oneiroi.Sunna.Work.TaskTurnWorker
+    posts = Oneiroi.Sunna.Wakes.TaskPostWorker
 
     {:ok, %{number: reply}} =
       Seshat.household_reply(ctx.andrew, thread, %{"content" => "Start with the intro."})
 
     assert_enqueued(
-      worker: worker,
-      args: %{"task" => n, "recipient" => lily, "ref" => "post:#{thread}##{reply}"}
+      worker: turns,
+      args: %{
+        "task" => n,
+        "resident_id" => ctx.lily.id,
+        "kind" => "round",
+        "thread" => thread,
+        "reply" => reply
+      }
     )
 
     {:ok, %{path: doc_thread}} =
       Seshat.household_post(ctx.andrew, %{"doc" => @plan, "task" => n, "content" => "See here."})
 
     assert_enqueued(
-      worker: worker,
-      args: %{"task" => n, "recipient" => lily, "ref" => "post:#{doc_thread}#0"}
+      worker: turns,
+      args: %{
+        "task" => n,
+        "resident_id" => ctx.lily.id,
+        "kind" => "round",
+        "thread" => doc_thread
+      }
     )
 
-    # Her own post, from her main chat, wakes nobody: it reaches her own
-    # task session as context alone.
+    # Her own post, from her main chat, joins the round running there: no
+    # second round, no wake, no context letter.
     {:ok, %{number: hers}} =
       Seshat.household_reply(ctx.lily.actor, thread, %{"content" => "On it."})
 
-    refute_enqueued(worker: worker, args: %{"ref" => "post:#{thread}##{hers}", "kind" => "post"})
+    assert [%{thread: ^thread, pass: 1}, %{thread: ^doc_thread}] =
+             Enum.sort_by(Oneiroi.Sunna.task_rounds(ctx.h, n), &(&1.thread != thread))
 
-    assert_enqueued(
-      worker: worker,
-      args: %{"ref" => "post:#{thread}##{hers}", "recipient" => lily, "kind" => "context"}
-    )
+    refute_enqueued(worker: posts, args: %{"ref" => "post:#{thread}##{hers}"})
+    refute_enqueued(worker: posts, args: %{"ref" => "post:#{thread}##{reply}"})
   end
 end

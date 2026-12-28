@@ -459,7 +459,7 @@ An address stands for the old identifying fields exactly. This table is the whol
 | a `web/` or `doc/` citation of hers | `citation` |
 | `https://…` | `url`, in `fetch` only |
 | `route/<key>`, `digest` | `key`; no argument |
-| `state/<key>`, `free-time/plan`, `budget`, `health`, `work-line`, `surface`, `surface/co-use`, `trial/account`, `presence`, `presence/<item>` | `key`, `item`, or no argument |
+| `state/<key>`, `free-time/plan`, `budget`, `health`, `work-line`, `work-reads`, `surface`, `surface/co-use`, `trial/account`, `presence`, `presence/<item>` | `key`, `item`, or no argument |
 | `filing/<n>` | `number`, a whole number |
 | `notice/filing:<n>`, `notice/write:<n>` | `notice`, the words `filing:<n>` or `write:<n>` |
 | `memory-use/<turn>` | `turn` in `memory use` |
@@ -507,7 +507,7 @@ Some handlers take a kind and an id. Each form below names exactly one kind, so 
 
 `classification/<record>` takes the first three forms as `kind` and `id`, and any library path as `path`.
 
-### The tools (brain/tools#5)
+### The tools (brain/tools#16)
 
 A star marks a field in the schema's `required` list. **Rules** are shown in the schema (brain/tools#8). The field meanings are the shared fields', and anything else is carried from its handler unchanged (R5).
 
@@ -618,6 +618,7 @@ A star marks a field in the schema's `required` list. **Rules** are shown in the
 | `add_free_time` | `time`*, `day`, `surface_additions` | | A one-off |
 | `set_profile` | `profile`, `digest`, `note` | at least one of the first two | |
 | `set_co_use` | `on`* | | Consent |
+| `share_session` | `target`*, `note` | `target` is `transcript/<session>`, a work session opened before her yes (sunna/work#3) | Consent |
 | `turn_off` | `target`*, `note`* | a plugin | |
 | `mark_unread` | `target`* | a book's chapter | |
 | `increment` | `target`*, `note`*, `by` | | Adds to a number |
@@ -629,7 +630,7 @@ A star marks a field in the schema's `required` list. **Rules** are shown in the
 
 **Offered only when they apply,** each with its fields as they are now: `list_triage`, `convert_triage` and `move_triage` (the triage resident), `fire_session` (while delegated sessions are switched on) and `succession` (brain/tools#5).
 
-That is 37 verbs and 55 tools of their own: 92.
+That is 37 verbs and 56 tools of their own: 93.
 
 ### Differences that are not pure spelling (brain/tools#6)
 
@@ -668,7 +669,7 @@ This is the whole list. Anything else that differs is a defect.
 15. With letters held, `send` is absent, and `reply` still works on a thread. `reply` to a letter is refused in the existing words.
 16. From the stand-alone coder, `write` to a library document runs, and `create(kind: "bookmark", …)` is refused by the runner rule, as today.
 17. In a trial, `read` runs, and `create` is answered but never run.
-18. No request on any kind of turn holds a tool named for a noun family (`succession` aside, brain/tools#5), and none contains `oneOf` or `anyOf`.
+18. No request on any kind of turn holds a tool named for a noun family (`succession` aside, brain/tools#16), and none contains `oneOf` or `anyOf`.
 19. Adding a field to a handler's spec with no other change passes brain/tools#7's mapping test, because it is carried. Giving it a name that already means something else in that tool fails it.
 20. The switch goes back while a turn is running. That turn finishes on verbs. The next opens with the noun tools, folded as before, and its wake note says `household (action: "reply")`.
 21. After switching back, a resident's core set and overrides are byte for byte what they were.
@@ -724,13 +725,13 @@ This is the whole list. Anything else that differs is a defect.
 | `research` | ask → `ask` `research` (question→text, urls→sources); list → `list` `research` |
 | `rounds` | extend → `extend` `turn/this` (to→rounds); list → `list` `rounds` |
 | `scene` | write → `write_scene` (summary→text, register→voice) |
-| `schedule` | free_time_plan → `write` `free-time/plan`; free_time_set → `set_free_time`; free_time_once → `add_free_time`; free_time_list, message_times, wake_log_read → `list` `free-time`, `message-times`, `wake-log`; work_list → `read` `work-line` |
+| `schedule` | free_time_plan → `write` `free-time/plan`; free_time_set → `set_free_time`; free_time_once → `add_free_time`; free_time_list, message_times, wake_log_read → `list` `free-time`, `message-times`, `wake-log`; work_list → `read` `work-line`; work_consent → `accept` `work-reads` (citation kept); work_session_share → `share_session` `transcript/<session>` (session_key→target) |
 | `seed` | plant → `create` `seed`; cite → `cite` (turn→moment); graduate → `graduate_seed` (to_kind and to_id→into); wilt → `close` as `wilted`; open → `read`; list → `list` `seeds`; search → `search` `seeds` (phrase→query) |
 | `session` | fire → `fire_session`, same, while switched on |
 | `soul` | edit → `edit_identity`, same but for `cites`; edit_accept, revision_accept → `accept`; edit_decline, revision_decline → `decline`; revision_add → `create` `correction` (kind→type); annotate → `classify`; cite → `cite`; wash_resolve → `close` (decision→outcome); identity_file_retire → `archive`, or `restore`; edit_list, revision_list, wash_list → `list` `soul-edits`, `revisions`, `wash` |
 | `source` | read, repo_read, external_read, pr_meta, pr_diffs → `read`; list, repo_list, repo_log → `list` `code`, `repo`, `repo-log` (path→within); external_list, route_list → `list` `external`, `routes`; search → `search` `code` (q→query); external_add → `fetch` `https://…` (url→address); external_fetch → `fetch` `external/<n>`; route_ask → `fetch` `route/<key>`; route_define → `define_route` (key→name, kind→lands_in, prompt→text, label→title) |
 | `state` | set → `write` `state/<key>`; clear → `remove` `state/<key>` |
-| `succession` | status → `read`; propose → `propose_succession`; the other 22 stay one `succession` tool (brain/tools#5) |
+| `succession` | status → `read`; propose → `propose_succession`; the other 22 stay one `succession` tool (brain/tools#16) |
 | `surface` | read, co_use_read → `read`; co_use → `set_co_use`; proposals → `list` `surface-proposals`; set_core, set_kind, define, remove, adopt, decline: resting while verbs are on (brain/tools#12), so not offered |
 | `transcript` | read → `read`; search → `search` `transcripts` (q→query, from→since, to→until) |
 | `trial` | list → `list` `trials`; account → `read` `trial/account` |
