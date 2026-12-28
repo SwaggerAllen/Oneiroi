@@ -213,99 +213,94 @@ defmodule Oneiroi.Seshat.GoalsNonInterferenceTest do
   # candidate from a recovery turn and his answer to it; framing in
   # recovery.
   defp public(s) do
-    private_goal = fn g -> s.goals[g] && s.goals[g].private end
-    ends_private = fn slot -> s.slots[slot] && s.slots[slot].private end
-    widened = for {:widen, slot} <- s.out, into: MapSet.new(), do: slot
-    private_cand = fn c -> s.cands[c].private end
+    k = %{
+      s: s,
+      widened: for({:widen, slot} <- s.out, into: MapSet.new(), do: slot)
+    }
 
-    # A part written private and widened later waits, as the words it has,
-    # until the widening writes it.
-    pend = fn acc, slot, g, words -> Map.put(acc, slot, {g, words}) end
-
-    {out, _} =
-      Enum.flat_map_reduce(s.out, %{}, fn
-        {:start, g, slot, _p} = a, acc ->
-          cond do
-            private_goal.(g) -> {[], acc}
-            # He cannot start a goal without a part: written, then withdrawn.
-            ends_private.(slot) -> {[a, {:withdraw, slot}], acc}
-            true -> {[a], acc}
-          end
-
-        {:state, g, slot, p, cite, cited} = a, acc ->
-          cond do
-            private_goal.(g) or ends_private.(slot) ->
-              {[], acc}
-
-            p and MapSet.member?(widened, slot) ->
-              {[], pend.(acc, slot, g, {:slot, slot, cite, cited})}
-
-            true ->
-              {[a], acc}
-          end
-
-        {:rewrite, slot, n, cited} = a, acc ->
-          cond do
-            ends_private.(slot) ->
-              {[], acc}
-
-            Map.has_key?(acc, slot) ->
-              {[],
-               pend.(
-                 acc,
-                 slot,
-                 elem(acc[slot], 0),
-                 {:slot, n, if(cited, do: :goal, else: :none), cited}
-               )}
-
-            true ->
-              {[a], acc}
-          end
-
-        # A narrowing he later undid is as if never made.
-        {:narrow, _slot}, acc ->
-          {[], acc}
-
-        {:widen, slot}, acc ->
-          case Map.pop(acc, slot) do
-            {nil, acc} -> {[], acc}
-            {{g, words}, acc} -> {[{:state_words, g, slot, words}], acc}
-          end
-
-        {:withdraw, slot} = a, acc ->
-          cond do
-            ends_private.(slot) or private_goal.(s.slots[slot].goal) -> {[], acc}
-            Map.has_key?(acc, slot) -> {[], Map.delete(acc, slot)}
-            true -> {[a], acc}
-          end
-
-        {:framing, _slot, true}, acc ->
-          {[], acc}
-
-        {:framing, _, false} = a, acc ->
-          {[a], acc}
-
-        {:candidate, _g, c, _t, _p} = a, acc ->
-          if private_cand.(c), do: {[], acc}, else: {[a], acc}
-
-        {:answer, c, how, slot} = a, acc ->
-          cond do
-            # His confirmed part he then narrowed: confirmed, then withdrawn.
-            not private_cand.(c) and how == :confirm and ends_private.(slot) ->
-              {[a, {:withdraw, slot}], acc}
-
-            not private_cand.(c) ->
-              {[a], acc}
-
-            how == :confirm and MapSet.member?(widened, slot) and not ends_private.(slot) ->
-              {[], pend.(acc, slot, s.cands[c].goal, {:quote, s.cands[c].turn})}
-
-            true ->
-              {[], acc}
-          end
-      end)
-
+    {out, _} = Enum.flat_map_reduce(s.out, %{}, &keep(&1, &2, k))
     out
+  end
+
+  defp private_goal?(k, g), do: k.s.goals[g] != nil and k.s.goals[g].private
+  defp ends_private?(k, slot), do: k.s.slots[slot] != nil and k.s.slots[slot].private
+  defp private_cand?(k, c), do: k.s.cands[c].private
+  defp widened?(k, slot), do: MapSet.member?(k.widened, slot)
+
+  # A part written private and widened later waits, as the words it has,
+  # until the widening writes it.
+  defp pend(acc, slot, g, words), do: Map.put(acc, slot, {g, words})
+
+  defp keep({:start, g, slot, _p} = a, acc, k) do
+    cond do
+      private_goal?(k, g) -> {[], acc}
+      # He cannot start a goal without a part: written, then withdrawn.
+      ends_private?(k, slot) -> {[a, {:withdraw, slot}], acc}
+      true -> {[a], acc}
+    end
+  end
+
+  defp keep({:state, g, slot, p, cite, cited} = a, acc, k) do
+    cond do
+      private_goal?(k, g) or ends_private?(k, slot) -> {[], acc}
+      p and widened?(k, slot) -> {[], pend(acc, slot, g, {:slot, slot, cite, cited})}
+      true -> {[a], acc}
+    end
+  end
+
+  defp keep({:rewrite, slot, n, cited} = a, acc, k) do
+    cond do
+      ends_private?(k, slot) ->
+        {[], acc}
+
+      Map.has_key?(acc, slot) ->
+        {[],
+         pend(acc, slot, elem(acc[slot], 0), {:slot, n, if(cited, do: :goal, else: :none), cited})}
+
+      true ->
+        {[a], acc}
+    end
+  end
+
+  # A narrowing he later undid is as if never made; one he kept removed the part.
+  defp keep({:narrow, _slot}, acc, _k), do: {[], acc}
+
+  defp keep({:widen, slot}, acc, _k) do
+    case Map.pop(acc, slot) do
+      {nil, acc} -> {[], acc}
+      {{g, words}, acc} -> {[{:state_words, g, slot, words}], acc}
+    end
+  end
+
+  defp keep({:withdraw, slot} = a, acc, k) do
+    cond do
+      ends_private?(k, slot) or private_goal?(k, k.s.slots[slot].goal) -> {[], acc}
+      Map.has_key?(acc, slot) -> {[], Map.delete(acc, slot)}
+      true -> {[a], acc}
+    end
+  end
+
+  defp keep({:framing, _slot, private} = a, acc, _k),
+    do: if(private, do: {[], acc}, else: {[a], acc})
+
+  defp keep({:candidate, _g, c, _t, _p} = a, acc, k),
+    do: if(private_cand?(k, c), do: {[], acc}, else: {[a], acc})
+
+  defp keep({:answer, c, how, slot} = a, acc, k) do
+    cond do
+      # His confirmed part he then narrowed: confirmed, then withdrawn.
+      not private_cand?(k, c) and how == :confirm and ends_private?(k, slot) ->
+        {[a, {:withdraw, slot}], acc}
+
+      not private_cand?(k, c) ->
+        {[a], acc}
+
+      how == :confirm and widened?(k, slot) and not ends_private?(k, slot) ->
+        {[], pend(acc, slot, k.s.cands[c].goal, {:quote, k.s.cands[c].turn})}
+
+      true ->
+        {[], acc}
+    end
   end
 
   # ---- running them ----
