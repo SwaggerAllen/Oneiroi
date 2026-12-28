@@ -1,7 +1,7 @@
 defmodule Oneiroi.Sunna.Rules.Plugins.TestFixtures do
   @moduledoc """
-  Activity plugins only a test build has (`:test_plugin_sources` in
-  config/test.exs), named inside the rules' namespace so it is theirs to
+  Activity plugins only a test build has (`Oneiroi.Sunna.Rules.Plugins`'
+  `:sources` in config/test.exs), named inside the rules' namespace so it is theirs to
   build. So the queue's rules read off a manifest are tested
   without a real plugin's code: a step whose work cannot be done twice
   (its return rule refuses a reopen, sunna/queue#32, #33), a gated step

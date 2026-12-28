@@ -16,6 +16,7 @@ defmodule Oneiroi.Sunna.Schedules.Service do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
+  alias Oneiroi.Gaia
   alias Oneiroi.Scope
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Error
@@ -322,6 +323,28 @@ defmodule Oneiroi.Sunna.Schedules.Service do
   # ---- reads ----
 
   def checkins(resident_id), do: Scope.resident(resident_id, fn -> Store.checkins() end)
+
+  @doc """
+  A household's schedules naming a template (sunna/queue#34), read off
+  the schedules' projections: the house's check-ins, then each resident
+  member's, `%{schedule, template}`; a check-in not yet converted names
+  none (sunna/checkins#9).
+  """
+  def templates_named(household_id) do
+    house =
+      for %{template: t} = c <- Gaia.house_checkins(household_id).checkins,
+          is_binary(t),
+          do: %{schedule: c.key, template: t}
+
+    residents =
+      for %{kind: "resident", id: id} <- Gaia.household_members(household_id),
+          %{template: t} = c <- checkins(id),
+          is_binary(t),
+          do: %{schedule: c.key, template: t}
+
+    house ++ residents
+  end
+
   def dates(resident_id), do: Scope.resident(resident_id, fn -> Store.dates() end)
   def days(resident_id, limit), do: Scope.resident(resident_id, fn -> Store.days(limit) end)
   def settings(resident_id), do: Scope.resident(resident_id, fn -> Store.settings() end)

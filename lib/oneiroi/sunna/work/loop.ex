@@ -81,7 +81,6 @@ defmodule Oneiroi.Sunna.Work.Loop do
 
   # The steps no work line runs (sunna#161). A question is no step at all
   # (sunna#197), so nothing runs one (sunna#265).
-  @not_run ~w(release)
 
   # ---- the witness's levers ----
 
@@ -952,7 +951,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
         # regardless of batch").
         h
         |> Queue.activities(%{who: her(resident_id), views: ["ready", "active"]})
-        |> Enum.filter(&(&1.type == "promote-to-house"))
+        |> Enum.filter(&(Rules.plugins_close(&1) == :promotion))
         |> Enum.reject(&(slot?(&1.artifact) or &1.act in running_acts(resident_id, h)))
         |> Queue.queue_order()
         |> Map.fetch!(:scheduled)
@@ -1040,18 +1039,20 @@ defmodule Oneiroi.Sunna.Work.Loop do
     end
   end
 
-  defp start_or_pass(resident_id, %{type: "promote-to-house"} = card) do
-    case decided(resident_id, card) do
-      :ok ->
-        worker().enqueue_check(resident_id)
-        {:passed, card.act}
-
-      _own_or_not_hers ->
-        start_activity(resident_id, card)
+  # A step its plugin closes by the promotion (sunna/queue#27).
+  defp start_or_pass(resident_id, card) do
+    with :promotion <- Rules.plugins_close(card),
+         :ok <- decided(resident_id, card) do
+      worker().enqueue_check(resident_id)
+      {:passed, card.act}
+    else
+      _own_or_not_hers -> start_activity(resident_id, card)
     end
   end
 
-  defp start_or_pass(resident_id, card), do: start_activity(resident_id, card)
+  # A step the platform settles is not run (sunna#161): its plugin's close
+  # rule says so (sunna/queue#27).
+  defp not_run?(card), do: Rules.plugins_close(card) == :platform
 
   # sunna#214's one decision, asked through the wake port as the holder,
   # and done: `:own` for her own document (each door's own path), `:ok`
@@ -1199,7 +1200,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
         # the rest's words.
         order =
           cards
-          |> Enum.reject(&(&1.type in @not_run or settling?(&1)))
+          |> Enum.reject(&(not_run?(&1) or settling?(&1)))
           |> Enum.filter(&(of_task?(&1, only) and line_runs?(resident_id, &1)))
           |> Enum.reject(&(live_task?(live, h, &1.task) or MapSet.member?(passed, &1.act)))
           |> sessions_switched(resident_id)
@@ -1247,7 +1248,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
             who: [her(resident_id), Rules.assignee_print(Rules.assignee_coder(resident_id))],
             views: ["ready"]
           })
-          |> Enum.reject(&(&1.type in @not_run or settling?(&1)))
+          |> Enum.reject(&(not_run?(&1) or settling?(&1)))
           |> Enum.filter(&(of_task?(&1, only) and line_runs?(resident_id, &1)))
           |> sessions_switched(resident_id)
           |> Queue.queue_order()

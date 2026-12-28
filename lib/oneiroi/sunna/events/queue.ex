@@ -29,6 +29,19 @@ defmodule Oneiroi.Sunna.Events.Queue do
       fields: [:id, :name, :title, :layers, :drops, :gate]
   end
 
+  # An activity plugin enabled in the household (sunna/queue#34): `key`
+  # its enable unit (`influencer`), `version` the unit's, `asks` what its
+  # enable asked (influencer's bound resident, xenia#26). It changes
+  # nothing else.
+  defmodule ActivityPluginEnabled do
+    use Oneiroi.Event, version: 1, decision: true, fields: [:id, :key, :version, :asks]
+  end
+
+  # An activity plugin disabled in the household (sunna/queue#34).
+  defmodule ActivityPluginDisabled do
+    use Oneiroi.Event, version: 1, decision: true, fields: [:id, :key, :version]
+  end
+
   # A task's number given by the household (sunna#124), with the project
   # and slug it keeps unique there; the task's own stream opens it.
   defmodule TaskNumbered do
@@ -49,10 +62,18 @@ defmodule Oneiroi.Sunna.Events.Queue do
     # in, `%{task, act}`, or nil, as every version 1 task was. Version 3
     # adds `template_version` (sunna#90, #205): the version of its
     # template it copied, held on its own record; nil on an older event,
-    # whose version the projection read as it opened.
+    # whose version the projection read as it opened. Version 6 adds
+    # activity plugins (sunna/queue#26, #27, #36): each layer's activity
+    # may name its `plugin`, `key@version` (one with none resolves by
+    # its type); `timing`, `%{scheduled_for, time_zone, closes_at}` as
+    # plain strings, each optional, or nil; `settings`, activity id → its
+    # plugin's settings frozen as it opened, or nil; and `opened_by`, nil
+    # for a task a person opened, or what opened it otherwise
+    # (`%{"kind" => "schedule", "schedule", "occurrence"}`). An older
+    # event reads each as nil.
     use Oneiroi.Event,
-      version: 5,
-      added: [:source, :template_version, :checkin, :session],
+      version: 6,
+      added: [:source, :template_version, :checkin, :session, :timing, :settings, :opened_by],
       fields: [
         :id,
         :number,
@@ -69,7 +90,10 @@ defmodule Oneiroi.Sunna.Events.Queue do
         :source,
         :template_version,
         :checkin,
-        :session
+        :session,
+        :timing,
+        :settings,
+        :opened_by
       ]
   end
 

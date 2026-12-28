@@ -61,7 +61,7 @@ workflow `influencer.ex` (its manifests are sunna's,
 `substack/fake.ex`), the tables `xenia_presence`, `xenia_presence_account`,
 `xenia_presence_pass`, `xenia_presence_read` and
 `xenia_presence_interaction` (migrations `20261115010000` and
-`20261227200000`),
+`20261227210000`),
 `OneiroiWeb.PresenceController`, the reader's `presence` runner and
 `lib/presence_send.cjs`, and her tools `presence_read` and
 `presence_stage`. Settings: `XENIA_SUBSTACK_CLIENT`,

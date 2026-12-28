@@ -16,9 +16,18 @@ rehearse_model =
     model -> model
   end
 
-# Activity plugins only the suite has (`Oneiroi.Sunna.Rules.Plugins.TestFixtures`),
-# read by `Oneiroi.Sunna.Rules.Plugins` at compile time.
-config :oneiroi, :test_plugin_sources, [Oneiroi.Sunna.Rules.Plugins.TestFixtures]
+# Activity plugins only the suite has, read by `Oneiroi.Sunna.Rules.Plugins`
+# at compile time; production names none (sunna/queue#26): the gates'
+# fixtures (`Oneiroi.Sunna.Rules.Plugins.TestFixtures`), a unit with
+# preconditions, settings and holders the built-ins have none of
+# (`Oneiroi.Test.ActivityPlugins`), and the runs' plugin, its manifests
+# resolving by their own verbs (sunna/work#9, #10; sunna/queue#35 to #40).
+config :oneiroi, Oneiroi.Sunna.Rules.Plugins,
+  sources: [
+    Oneiroi.Sunna.Rules.Plugins.TestFixtures,
+    Oneiroi.Test.ActivityPlugins,
+    Oneiroi.Test.RunsPlugin
+  ]
 
 config :oneiroi,
        :config_source,
@@ -142,14 +151,15 @@ config :oneiroi_daedalus, config_overrides: true
 # daedalus#16) exist in this build alone; a production caller fails to
 # compile everywhere else.
 config :oneiroi_daedalus, test_exports: true
+
 config :phoenix, :plug_init_mode, :runtime
 
 # Snapshots every few events under the suite (sunna#123, agathos-daimon#68),
 # so every queue, resident and conversation test writes them and an aggregate restarted mid-test loads through one.
 config :oneiroi, Oneiroi.Commanded,
   snapshotting: %{
-    Oneiroi.Sunna.Queue.Household => [snapshot_every: 3, snapshot_version: 9],
-    Oneiroi.Sunna.Queue.Task => [snapshot_every: 3, snapshot_version: 3],
+    Oneiroi.Sunna.Queue.Household => [snapshot_every: 3, snapshot_version: 10],
+    Oneiroi.Sunna.Queue.Task => [snapshot_every: 3, snapshot_version: 4],
     Oneiroi.Nisaba.Ledger => [snapshot_every: 3, snapshot_version: 1],
     Oneiroi.AgathosDaimon.Resident => [snapshot_every: 3, snapshot_version: 1],
     Oneiroi.Seshat.HouseFiles => [snapshot_every: 3, snapshot_version: 2],
@@ -188,7 +198,3 @@ config :oneiroi, kvasir_inline_prefetch: true
 # transaction a test, so a component takes its role on the test's own
 # connection instead.
 config :oneiroi, kvasir_pools: false
-
-# The suite's activity plugin (sunna/work#9, #10; sunna/queue#35 to #40):
-# its manifests resolve by their own verbs; production names none.
-config :oneiroi, Oneiroi.Sunna.Rules.Plugins, sources: [Oneiroi.Test.RunsPlugin]

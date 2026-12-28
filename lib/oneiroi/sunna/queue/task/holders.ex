@@ -157,8 +157,15 @@ defmodule Oneiroi.Sunna.Queue.Task.Holders do
       not Rules.assignee_valid?(assignee) ->
         {:error, Error.new(:sunna_queue_invalid, :sunna_queue_assign_assignee)}
 
-      not Rules.builder_ok?(act.type, assignee, builders) ->
+      not Rules.builder_ok?(act, assignee, builders) ->
         {:error, Error.new(:sunna_queue_builder_required, :sunna_queue_assign_builder)}
+
+      # Who its plugin names among its eligible holders (sunna/queue#26).
+      Rules.holder_fault([Map.put(act, :assignee, assignee)]) ->
+        Rules.fault_ok(
+          Rules.holder_fault([Map.put(act, :assignee, assignee)]),
+          &Error.new(:sunna_queue_holder_refused, :sunna_queue_assign_holder, named: &1)
+        )
 
       true ->
         :ok

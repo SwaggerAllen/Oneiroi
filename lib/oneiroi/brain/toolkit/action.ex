@@ -181,6 +181,7 @@ defmodule Oneiroi.Brain.Toolkit.Action do
     {"queue", "task_wait", "queue_task_wait", :allow},
     {"queue", "template_define", "queue_template_define", :allow},
     {"queue", "templates", "queue_templates", :deny},
+    {"queue", "activity_plugins", "activity_plugin_list", :deny},
     {"research", "ask", "research_ask", :deny},
     {"research", "list", "research_list", :deny},
     {"rounds", "extend", "rounds_extend", :deny},

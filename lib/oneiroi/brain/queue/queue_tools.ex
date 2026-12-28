@@ -253,6 +253,14 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
         holds: :house
       ),
       spec(
+        "activity_plugin_list",
+        "The house's activity plugins (sunna/queue#26, #34): each one's key and version, its manifest (the verbs it serves, its artifact, who may hold it, its settings and who sets each, its close rule, its external action, its guidance), and whether it is enabled here, or conditional and what it still needs. Enabling and disabling one is the witness's act on the app, never a tool's.",
+        %{},
+        [],
+        kind: :read,
+        holds: :house
+      ),
+      spec(
         "queue_template_define",
         "Write a house template (sunna#88): name (lowercase, hyphens; the same name replaces it), title, and layers, an array of layers each an array of activities {name, type, assignee, artifact, destination, action, optional, throwback}. name is what every task made from the template calls the activity, as \"Witness review\" (sunna#90); every activity has one. assignee is who holds it in every task made from the template, whoever opens the task (sunna#93): a member as queue_templates lists them (resident:<id>, witness:<id>), a resident's coder (coder:<id>, sunna#217) or unknown. With from (a starter), roles names its holders: {\"author\": \"resident:<id>\", \"witness\": ..., \"peer\": ...}, the author's coder building unless builder is named. artifact is a slot name (design, pr) filled when the task opens. A gated step (send, publish, spend, merge) sits right after a review of the same slot whose destination matches and whose action is that step; a promote-to-house needs no review in front of it, and one that is there governs it (sunna#105); throwback names an earlier activity by position (\"1.1\"). Or from: a starter's name, to copy it.",
         %{
@@ -657,6 +665,13 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
     members = Enum.map_join(Sunna.queue_members(h), ", ", &"#{&1.name} (#{&1.assignee})")
 
     "Templates in the house:\n#{templates}\n\nStarters the platform ships:\n#{starters}\n\nMembers: #{members}. A resident's coder is coder:<her id> (sunna#217; claude-code:<her id> is read as it until #{Sunna.coder_alias_until()}); an implement is held only by the coder of a resident whose primary coder is attached, and she hands it to it in a turn of her own when it opens (sunna#117)."
+  end
+
+  defp run("activity_plugin_list", _args, h, _actor, _me) do
+    case Sunna.queue_plugins(h) do
+      [] -> "No activity plugins are known."
+      plugins -> Enum.map_join(plugins, "\n\n", &plugin_text/1)
+    end
   end
 
   defp run("queue_template_define", args, h, actor, _me) do
@@ -1343,4 +1358,28 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
       hers -> "#{hers}'s coder"
     end
   end
+
+  # One activity plugin as her tools read it (brain/queue#3).
+  defp plugin_text(p) do
+    m = p.manifest
+
+    "#{p.key}@#{p.version} (#{p.plugin}): #{plugin_state(p)}. Verbs #{Enum.join(m.verbs, ", ")}; artifact #{m.artifact}; held by #{Enum.join(m.holders, ", ")}; close #{m.close}; external action #{action_words(m.external_action)}; settings #{settings_words(m.settings)}."
+  end
+
+  defp plugin_state(%{builtin: true}), do: "enabled (built in)"
+  defp plugin_state(%{enabled: true}), do: "enabled"
+
+  defp plugin_state(%{conditional: [_ | _] = needs}),
+    do: "conditional: still needs #{Enum.join(needs, "; ")}"
+
+  defp plugin_state(_p), do: "not enabled"
+
+  defp settings_words([]), do: "none"
+
+  defp settings_words(ss),
+    do: Enum.map_join(ss, ", ", &"#{&1.name} (set by #{Enum.join(&1.set_by, ", ")})")
+
+  defp action_words(%{action: a, destination: nil}), do: a
+  defp action_words(%{action: a, destination: d}), do: "#{a} to #{d}"
+  defp action_words(_none), do: "none"
 end

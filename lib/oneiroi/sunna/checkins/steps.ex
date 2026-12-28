@@ -139,10 +139,7 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
   # A step whose run is its holder's line's (a draft, a review) is started
   # there, by who holds it (sunna/work#9).
   defp start_on_line(t, %{view: "ready"} = a) do
-    case provided(Work, :start_step, 3) do
-      nil -> :ok
-      work -> work.start_step(t.household_id, t.number, a.act_id)
-    end
+    Work.start_step(t.household_id, t.number, a.act_id)
   end
 
   defp start_on_line(_, _), do: :ok
@@ -178,8 +175,11 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
         with :ok <- move(t, a, C.FinishActivity, note: note),
              do: advance(Queue.task(t.household_id, t.number))
 
+      # Finished, the next layer's steps start by who holds them
+      # (sunna/work#9).
       _ ->
-        move(t, a, C.FinishActivity, note: note)
+        with :ok <- move(t, a, C.FinishActivity, note: note),
+             do: advance(Queue.task(t.household_id, t.number))
     end
   end
 
@@ -256,23 +256,8 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
     with :ok <- stop_unstarted(page, "cut", why), do: drop(h, t.number, why)
   end
 
-  # Settlement then drop (sunna/queue#37), the runs part's; the plain drop
-  # until it is there.
-  defp drop(h, n, why) do
-    if queue = provided(Queue, :drop_settled, 4) do
-      with {:ok, _} <- queue.drop_settled(h, n, @job, why), do: :ok
-    else
-      with {:ok, _} <-
-             Queue.dispatch_move(%C.DropTask{
-               id: h,
-               actor: @job,
-               at: Clock.now(),
-               task: n,
-               note: why
-             }),
-           do: :ok
-    end
-  end
+  # Settlement then drop (sunna/queue#37).
+  defp drop(h, n, why), do: Queue.drop_settled(h, n, @job, why)
 
   defp stop_unstarted(page, action, why) do
     Enum.reduce_while(List.flatten(page.layers), :ok, fn a, _ ->
@@ -500,9 +485,6 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
 
   # A function another part provides, named through a variable until it is
   # there (sunna/checkins#5): the runs part's start and settled drop.
-  defp provided(mod, fun, arity) do
-    if Code.ensure_loaded?(mod) and function_exported?(mod, fun, arity), do: mod
-  end
 
   defp answer(_, {:error, %{site: :sunna_checkin_run_fence}} = refusal), do: refusal
   defp answer(_, {:error, %{kind: :brain_session_busy}}), do: {:snooze, 60}
@@ -545,7 +527,7 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
   def ctx(r, a, page) do
     task = page.task
     s = task.checkin || %{}
-    timing = Map.get(task, :timing) || timing(s)
+    timing = Queue.task_timing(task) || timing(s)
 
     %{
       household_id: task.household_id,

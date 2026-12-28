@@ -83,6 +83,16 @@ defmodule Oneiroi.Sunna.Schedules do
   @doc "See `Service.checkins/1`."
   defexport(checkins(resident_id), do: Service.checkins(resident_id))
 
+  @doc """
+  Each schedule of a household that names a template, and the template
+  (`%{schedule, template}`), as the queue's disable reads them
+  (sunna/queue#34): the house's check-ins and each resident member's,
+  every one converted to a schedule naming its template
+  (sunna/checkins#3, #9); one not yet converted names none.
+  """
+  @spec templates_named(String.t()) :: [%{schedule: String.t(), template: String.t()}]
+  defexport(templates_named(household_id), do: Service.templates_named(household_id))
+
   @doc "See `Service.dates_text/1`."
   defexport(dates_text(resident_id), do: Service.dates_text(resident_id))
 

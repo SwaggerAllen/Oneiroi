@@ -131,6 +131,8 @@ defmodule Oneiroi.Sunna.Queue.Projector do
           name: Household.get(spec, :name),
           slot: Household.get(spec, :slot),
           type: Household.get(spec, :type),
+          plugin: Household.get(spec, :plugin),
+          settings: Rules.step_settings(e.settings, Household.get(spec, :id)),
           assignee: coder(Household.get(spec, :assignee)),
           status: if(imported, do: "done", else: "pending"),
           view: if(imported, do: "done", else: "waiting"),
@@ -159,6 +161,9 @@ defmodule Oneiroi.Sunna.Queue.Projector do
         owner: e.owner,
         index_doc: e.index,
         checkin: e.checkin,
+        # Its timing and what opened it when no person did (sunna/queue#36).
+        timing: e.timing,
+        opened_from: e.opened_by,
         # A delegated session's fire, frozen, and its record to come
         # (sunna#264, seshat#194); its entry opened open by the fire.
         session: session_row(e.session),
@@ -1479,6 +1484,26 @@ defmodule Oneiroi.Sunna.Queue.Projector do
     state(multi, e.id, work_runs: e.runs)
   end)
 
+  # ---- activity plugins (sunna/queue#34) ----
+
+  # The household's enabled plugins, unit → its version, who enabled it,
+  # when, and what its enable asked; a disable takes the unit off.
+  fold(%E.ActivityPluginEnabled{} = e, _metadata, fn multi ->
+    entry = %{
+      "version" => e.version,
+      "by" => who(e.actor),
+      "at" => DateTime.to_iso8601(e.at),
+      "asks" => e.asks || %{},
+      "note" => e.note
+    }
+
+    plugins(multi, e.id, &Map.put(&1, e.key, entry))
+  end)
+
+  fold(%E.ActivityPluginDisabled{} = e, _metadata, fn multi ->
+    plugins(multi, e.id, &Map.delete(&1, e.key))
+  end)
+
   # ---- the merge pass (sunna#199 to #204) ----
 
   # A return (sunna#202): resolve-conflicts open again, the reviews after
@@ -1642,6 +1667,8 @@ defmodule Oneiroi.Sunna.Queue.Projector do
           name: Household.get(spec, :name),
           slot: Household.get(spec, :slot),
           type: Household.get(spec, :type),
+          plugin: Household.get(spec, :plugin),
+          settings: Household.get(spec, :settings),
           assignee: coder(Household.get(spec, :assignee)),
           status: "pending",
           view: "waiting",
@@ -1827,6 +1854,7 @@ defmodule Oneiroi.Sunna.Queue.Projector do
       name: Household.get(spec, :name),
       slot: Household.get(spec, :slot),
       type: Household.get(spec, :type),
+      plugin: Household.get(spec, :plugin),
       assignee: coder(Household.get(spec, :assignee)),
       artifact: Household.get(spec, :artifact),
       destination: Household.get(spec, :destination),
@@ -2016,6 +2044,21 @@ defmodule Oneiroi.Sunna.Queue.Projector do
         on_conflict: [set: set],
         conflict_target: [:household_id]
       )
+
+  defp plugins(multi, household_id, change) do
+    Multi.run(multi, :plugins, fn repo, _ ->
+      # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+      current =
+        repo.one(from(s in S.State, where: s.household_id == ^household_id, select: s.plugins))
+
+      {:ok,
+       repo.insert(
+         %S.State{household_id: household_id, plugins: change.(current || %{})},
+         on_conflict: [set: [plugins: change.(current || %{})]],
+         conflict_target: [:household_id]
+       )}
+    end)
+  end
 
   defp imported_note(0), do: nil
   defp imported_note(start), do: "Imported with layers 1–#{start} done, carrying no approvals."

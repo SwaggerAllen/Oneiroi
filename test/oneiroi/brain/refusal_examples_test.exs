@@ -240,6 +240,14 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
     # Task #148 (brain#223) adds the delegated session's fire, denied to runners.
     additions = additions ++ [["session", "fire", "session_fire", "deny"]]
 
+    # Task #150: the activity plugins' read and the gate act (brain/queue#3).
+    additions =
+      additions ++
+        [
+          ["queue", "activity_plugins", "activity_plugin_list", "deny"],
+          ["queue", "gate", "queue_gate", "allow"]
+        ]
+
     assert Enum.sort(before ++ additions) ==
              Enum.sort(
                for a <- Action.all(), do: [a.family, a.action, a.key, to_string(a.runner)]
@@ -256,9 +264,13 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
       assert Enum.any?(defn.function.parameters.oneOf, &(&1.properties.action.const == "list"))
     end
 
-    # Exclude task #146's new actions to compare the rebuilt queue exactly.
-    # definitions_golden covers the full current queue.
-    rows = registry(Enum.map(reads ++ writes, &("queue_" <> &1)))
+    # Exclude task #146's new actions, and task #150's activity plugins'
+    # read and gate act (brain/queue#3), to compare the rebuilt queue
+    # exactly. definitions_golden covers the full current queue.
+    rows =
+      registry(
+        Enum.map(reads ++ writes, &("queue_" <> &1)) ++ ["activity_plugin_list", "queue_gate"]
+      )
 
     for {style, expanded} <- [{"expanded", :all}, {"folded", []}] do
       {defs, _} = Family.render(rows, expanded, :chat)
@@ -269,10 +281,12 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
       # changed definitions after the rebuilt release, and kumbukumbu#245
       # the transcript search's (its approximate argument), seshat#198 the
       # library search's, and task #150 presence's (brain/bookmarks#3: both
-      # actions name their pass). definitions_golden pins their current bytes.
+      # actions name their pass) and the queue's (its edit cites
+      # sunna/queue#31, its opening and templates the plugins' fields).
+      # definitions_golden pins their current bytes.
       for original <- rebuilt[style],
           name = original["function"]["name"],
-          name not in ~w(contract platform document household transcript library presence),
+          name not in ~w(contract platform document household transcript library presence queue),
           style == "folded" or name not in ~w(book household memory seed) do
         old =
           if style == "expanded" and name == "bookmark", do: staging_bookmark(), else: original

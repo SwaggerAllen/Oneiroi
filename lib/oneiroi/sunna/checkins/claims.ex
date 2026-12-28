@@ -226,7 +226,13 @@ defmodule Oneiroi.Sunna.Checkins.Claims do
     case is_binary(name) && Queue.template(h, name) do
       t when is_map(t) ->
         layers = t.layers["layers"]
-        resolved = Queue.templates_resolve(h, layers, owner(h), roles || %{}, %{}, residents)
+
+        resolved =
+          Queue.templates_resolve(h, layers, owner(h), %{
+            roles: roles || %{},
+            residents: residents,
+            opened_by: %{kind: "schedule"}
+          })
 
         case unresolved(resolved) do
           nil -> {:ok, layers}
@@ -296,14 +302,13 @@ defmodule Oneiroi.Sunna.Checkins.Claims do
         end
 
     layers =
-      Queue.templates_resolve(
-        h,
-        frozen,
-        owner(h),
-        s["roles"] || %{},
-        %{},
-        if(s["recipients"], do: holders)
-      )
+      Queue.templates_resolve(h, frozen, owner(h), %{
+        roles: s["roles"] || %{},
+        residents: if(s["recipients"], do: holders),
+        # Opened by its schedule (sunna/queue#36): a role resolved from the
+        # owner resolves to nobody until the schedule names it.
+        opened_by: %{kind: "schedule", schedule: s["key"], occurrence: s["day"]}
+      })
 
     open_task(q, h, s, slug, layers)
   end

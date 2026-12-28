@@ -22,6 +22,7 @@ defmodule Oneiroi.Sunna.Queue.Service do
   alias Oneiroi.Sunna.Queue.BatchSort
   alias Oneiroi.Sunna.Queue.Household
   alias Oneiroi.Sunna.Queue.Moves, as: TaskMoves
+  alias Oneiroi.Sunna.Queue.Plugins, as: QueuePlugins
   alias Oneiroi.Sunna.Queue.Reads
   alias Oneiroi.Sunna.Queue.Restream
   alias Oneiroi.Sunna.Queue.Sessions
@@ -208,7 +209,10 @@ defmodule Oneiroi.Sunna.Queue.Service do
          :ok <- Restream.ensure(household_id),
          {:ok, source} <- source(household_id, attrs[:source]),
          {:ok, layers} <- QueueTemplates.layers_for(household_id, attrs, owner),
-         {:ok, drops} <- template_gates(household_id, attrs, layers) do
+         {:ok, drops} <- template_gates(household_id, attrs, layers),
+         {:ok, timing} <- opening_timing(attrs[:timing]),
+         {:ok, opened_by} <- opened_by(attrs[:opened_by], actor),
+         :ok <- given_settings_ok(household_id, attrs, layers, opened_by, actor) do
       command = %C.OpenTask{
         actor: actor,
         at: Clock.now(),
@@ -226,7 +230,9 @@ defmodule Oneiroi.Sunna.Queue.Service do
         builders: Reads.builders(household_id),
         source: source,
         template_version: template_version(household_id, attrs),
-        drops: drops
+        drops: drops,
+        timing: timing,
+        opened_by: opened_by
       }
 
       # Numbered by the household, then opened on its own stream
@@ -271,6 +277,71 @@ defmodule Oneiroi.Sunna.Queue.Service do
   end
 
   defp template_gates(_household_id, _attrs, _layers), do: {:ok, []}
+
+  # The settings the opener gives, or the schedule (sunna/queue#36): each
+  # one its step's plugin lets that giver set, a witness's only from a
+  # witness. A template's own were checked as it was defined.
+  defp given_settings_ok(household_id, attrs, layers, opened_by, actor) do
+    source = if is_map(opened_by), do: :schedule, else: :opener
+    witness? = actor.kind == :witness
+
+    specs =
+      case {attrs[:layers], attrs[:template] && Reads.template(household_id, attrs[:template])} do
+        {given, _} when is_list(given) -> List.flatten(layers)
+        {nil, %{layers: %{"layers" => t}}} -> given_steps(t, attrs[:settings] || %{})
+        _none -> []
+      end
+
+    Rules.fault_ok(
+      Rules.settings_fault(specs, source, witness?),
+      &Error.new(:sunna_queue_setting_refused, :sunna_queue_task_setting, named: &1)
+    )
+  end
+
+  # Each setting given at opening on the template step it names by
+  # position (`"2.1"`, or `"2.1/<assignee>"` for one resident's step).
+  defp given_steps(template, given) do
+    for {position, values} <- given do
+      [at | _] = String.split(to_string(position), "/", parts: 2)
+
+      spec =
+        with [i, j] <- String.split(at, "."),
+             {i, ""} <- Integer.parse(i),
+             {j, ""} <- Integer.parse(j),
+             %{} = spec <- template |> Enum.at(i - 1, []) |> Enum.at(j - 1) do
+          spec
+        else
+          _ -> %{}
+        end
+
+      %{
+        id: "step #{at}",
+        name: Rules.get(spec, :name),
+        type: Rules.get(spec, :type),
+        plugin: Rules.get(spec, :plugin),
+        settings: values
+      }
+    end
+  end
+
+  # A task's timing (sunna/queue#36): plain values, each optional.
+  defp opening_timing(given) do
+    Rules.timing(given)
+  end
+
+  # What opened a task when no person did (sunna/queue#36): given by the
+  # platform's own jobs alone (a schedule's opening), never by a member.
+  defp opened_by(nil, _actor), do: {:ok, nil}
+
+  defp opened_by(%{} = given, %Actor{kind: kind}) when kind in [:job, :platform],
+    do: {:ok, Map.new(given, fn {k, v} -> {to_string(k), v} end)}
+
+  defp opened_by(_given, _actor),
+    do:
+      {:error,
+       Error.new(:sunna_queue_not_yours, :sunna_queue_task_opened_by,
+         named: "only the platform says what opened a task; a member's opening is her own"
+       )}
 
   # The version of its template a task copies (sunna#90, #205), held on
   # its own record; none for layers given whole.
@@ -1028,7 +1099,8 @@ defmodule Oneiroi.Sunna.Queue.Service do
           :ok
 
         {:error, words} ->
-          {:error, Error.new(:sunna_queue_plugin_refused, :sunna_queue_review_plugin, why: words)}
+          {:error,
+           Error.new(:sunna_queue_plugin_check_refused, :sunna_queue_review_plugin, why: words)}
       end
     else
       _not_a_plugin_review -> :ok
@@ -1179,7 +1251,8 @@ defmodule Oneiroi.Sunna.Queue.Service do
         task: task,
         layers: stamp_surface_layers(layers, actor),
         note: note,
-        builders: Reads.builders(household_id)
+        builders: Reads.builders(household_id),
+        enabled: QueuePlugins.enabled_units(household_id)
       })
 
   @doc """

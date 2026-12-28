@@ -91,7 +91,7 @@ defmodule Oneiroi.Brain.Tools.Runtime do
     keepsake_register keepsake_note document_adopt document_unadopted journal_add journal_done
     journal_read scene_write contract_propose contract_agree contract_decline contract_renew
     contract_safe trial_list trial_account revision_add revision_list revision_accept
-    revision_decline report_file queue_list queue_task queue_templates queue_template_define
+    revision_decline report_file queue_list queue_task queue_templates activity_plugin_list queue_template_define
     queue_project_open queue_task_open queue_task_edit queue_gate queue_move queue_decide queue_fill_slot
     queue_task_document queue_drop queue_archive queue_task_wait queue_question queue_answer
     queue_question_withdraw queue_task_note

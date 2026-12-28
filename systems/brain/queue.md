@@ -10,6 +10,7 @@ paths:
   - test/oneiroi/brain/queue_docs_test.exs
   - test/oneiroi/brain/queue_task_wait_disclosure_test.exs
   - test/oneiroi/brain/queue_tools_test.exs
+  - test/oneiroi/brain/activity_plugins_tool_test.exs
   - test/oneiroi_web/delegated_sessions_mcp_test.exs
 scope: The house queue from her side: the queue tools, the merge watch and merge pass, the pull-requests port, and delegated sessions.
 ---

@@ -142,6 +142,45 @@ defmodule Oneiroi.Sunna.Rules do
   @doc "See `QueueRules.spec_of/2`."
   defexport(spec_of(spec, id), span: false, do: QueueRules.spec_of(spec, id))
 
+  @doc "See `QueueRules.step_settings/2`."
+  defexport(step_settings(settings, id), span: false, do: QueueRules.step_settings(settings, id))
+
+  @doc "See `QueueRules.backlog_place?/1`."
+  defexport(backlog_place?(task), span: false, do: QueueRules.backlog_place?(task))
+
+  @doc "See `QueueRules.task_timing/1`."
+  defexport(task_timing(task), span: false, do: QueueRules.task_timing(task))
+
+  @doc "See `QueueRules.timing/1`."
+  defexport(timing(given), span: false, do: QueueRules.timing(given))
+
+  @doc "See `QueueRules.holder_fault/1`."
+  defexport(holder_fault(specs), span: false, do: QueueRules.holder_fault(specs))
+
+  @doc "See `QueueRules.fault_ok/2`."
+  defexport(fault_ok(named, refuse), span: false, do: QueueRules.fault_ok(named, refuse))
+
+  @doc "See `QueueRules.enabled_fault/2`."
+  defexport(enabled_fault(specs, units), span: false, do: QueueRules.enabled_fault(specs, units))
+
+  @doc "See `QueueRules.settings_fault/3`."
+  defexport(settings_fault(specs, source, witness?),
+    span: false,
+    do: QueueRules.settings_fault(specs, source, witness?)
+  )
+
+  @doc "See `QueueRules.settings_seen/3`."
+  defexport(settings_seen(settings, holder, viewer),
+    span: false,
+    do: QueueRules.settings_seen(settings, holder, viewer)
+  )
+
+  @doc "See `Plugins.settings/1`."
+  defexport(plugins_settings(act), span: false, do: Plugins.settings(act))
+
+  @doc "See `QueueRules.plugin_fault/1`."
+  defexport(plugin_fault(specs), span: false, do: QueueRules.plugin_fault(specs))
+
   @doc "See `QueueRules.task_builders/3`."
   defexport(task_builders(specs, builders, template),
     span: false,
@@ -327,6 +366,54 @@ defmodule Oneiroi.Sunna.Rules do
     span: false,
     do: PluginRender.bounded(text, budget, continue)
   )
+
+  @doc "See `Plugins.current_ref/2`."
+  defexport(plugins_current_ref(ref, type), span: false, do: Plugins.current_ref(ref, type))
+
+  @doc "See `Plugins.latest/1`."
+  defexport(plugins_latest(key), span: false, do: Plugins.latest(key))
+
+  @doc "See `Plugins.ref_fault/2`."
+  defexport(plugins_ref_fault(ref, type), span: false, do: Plugins.ref_fault(ref, type))
+
+  @doc "See `Plugins.unit/1`."
+  defexport(plugins_unit(ref), span: false, do: Plugins.unit(ref))
+
+  @doc "See `Plugins.builtin_units/0`."
+  defexport(plugins_builtin_units(), span: false, do: Plugins.builtin_units())
+
+  @doc "See `Plugins.builtin?/1`."
+  defexport(plugins_builtin?(unit), span: false, do: Plugins.builtin?(unit))
+
+  @doc "See `Plugins.of_unit/1`."
+  defexport(plugins_of_unit(unit), span: false, do: Plugins.of_unit(unit))
+
+  @doc "See `Plugins.units/0`."
+  defexport(plugins_units(), span: false, do: Plugins.units())
+
+  @doc "See `Plugins.holders/1`."
+  defexport(plugins_holders(act), span: false, do: Plugins.holders(act))
+
+  @doc "See `Plugins.coder_only?/1`."
+  defexport(plugins_coder_only?(act), span: false, do: Plugins.coder_only?(act))
+
+  @doc "See `Plugins.holder_kind_ok?/2`."
+  defexport(plugins_holder_kind_ok?(act, kind),
+    span: false,
+    do: Plugins.holder_kind_ok?(act, kind)
+  )
+
+  @doc "See `Plugins.holder_words/1`."
+  defexport(plugins_holder_words(act), span: false, do: Plugins.holder_words(act))
+
+  @doc "See `Plugins.close/1`."
+  defexport(plugins_close(act), span: false, do: Plugins.close(act))
+
+  @doc "See `Plugins.action/1`."
+  defexport(plugins_action(act), span: false, do: Plugins.action(act))
+
+  @doc "See `Plugins.slot_class/1`."
+  defexport(plugins_slot_class(act), span: false, do: Plugins.slot_class(act))
 
   @doc "See `WorkDecision.decide/1`."
   defexport(work_decision_decide(facts), span: false, do: WorkDecision.decide(facts))

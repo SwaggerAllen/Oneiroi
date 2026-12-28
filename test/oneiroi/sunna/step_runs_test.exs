@@ -58,8 +58,8 @@ defmodule Oneiroi.Sunna.StepRunsTest do
     {:ok, id: r.id, slug: r.slug, h: w.id, a: a}
   end
 
-  # A task with no backlog place: one a schedule opened, which until the
-  # task records who opened it is a check-in-shaped one (sunna/work#9).
+  # A task with no backlog place: one a schedule opened, as its
+  # `opened_by` records (sunna/queue#36, sunna/work#9).
   defp open(c, title, layers, opts \\ []) do
     cmd = %C.OpenTask{
       id: c.h,
@@ -71,7 +71,11 @@ defmodule Oneiroi.Sunna.StepRunsTest do
       outcome: "The test's outcome",
       owner: "witness:" <> c.h,
       layers: layers,
-      checkin: if(Keyword.get(opts, :backlog, false), do: nil, else: %{"kind" => "test"}),
+      opened_by:
+        if(Keyword.get(opts, :backlog, false),
+          do: nil,
+          else: %{"kind" => "schedule", "schedule" => "test", "occurrence" => "2026-12-10"}
+        ),
       start_layer: 0,
       builders: Keyword.get(opts, :builders, [])
     }

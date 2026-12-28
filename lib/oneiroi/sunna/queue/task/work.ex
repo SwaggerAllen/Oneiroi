@@ -84,7 +84,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
     with {:ok, task, act} <- activity(s, c.task, c.act),
          :ok <- live(s, task, act),
          :ok <- not_review(act),
-         :ok <- not_release(act),
+         :ok <- not_release(act, c.actor),
          :ok <- promoted(act, c.promoted),
          :ok <- may_work(task, act, c.actor),
          :ok <- close_waits(s, act),
@@ -299,14 +299,18 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
   defp taken(act, c) do
     assignee =
       cond do
-        c.actor.kind == :job and Rules.platform_run?(act) -> "platform"
+        c.actor.kind == :job and Rules.platform_run?(act) ->
+          "platform"
 
         # A platform plugin's step its own job runs (sunna/work#9).
         match?(%{kind: :job, id: "plugins"}, c.actor) and Rules.assignee_unknown?(act.assignee) ->
           "platform"
 
-        Rules.assignee_unknown?(act.assignee) -> me(c.actor)
-        true -> act.assignee
+        Rules.assignee_unknown?(act.assignee) ->
+          me(c.actor)
+
+        true ->
+          act.assignee
       end
 
     %E.ActivityTaken{
@@ -520,33 +524,44 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
       else: {:error, Error.new(:sunna_queue_not_ready, :sunna_queue_block_not_live)}
   end
 
-  defp not_review(%{type: "review"}),
-    do: {:error, Error.new(:sunna_queue_review_decides, :sunna_queue_finish_review)}
+  # Its close rule is its plugin's (sunna/queue#27): a review's is the
+  # decision (sunna#170).
+  defp not_review(act) do
+    if Rules.plugins_close(act) == :decision,
+      do: {:error, Error.new(:sunna_queue_review_decides, :sunna_queue_finish_review)},
+      else: :ok
+  end
 
-  defp not_review(_act), do: :ok
+  # A step whose plugin closes it as the platform (sunna/queue#26) is
+  # finished by the platform's own jobs alone: a release once main
+  # contains the commit that merged its pull request into staging
+  # (sunna#161), a check-in's or an influencer's step by its run
+  # (sunna/checkins#3, xenia#27). A person skips it with a note, never
+  # finishes it.
+  defp not_release(act, actor) do
+    if Rules.plugins_close(act) == :platform and actor.kind not in [:job, :platform],
+      do:
+        {:error,
+         Error.new(:sunna_queue_release_by_platform, :sunna_queue_finish_release,
+           named: platform_words(act)
+         )},
+      else: :ok
+  end
 
-  # A release is done by the platform alone, when main contains the
-  # commit that merged its pull request into staging (sunna#161); a
-  # person skips it with a note, never finishes it.
-  defp not_release(%{type: "release"} = act),
-    do:
-      {:error,
-       Error.new(:sunna_queue_release_by_platform, :sunna_queue_finish_release,
-         named:
-           "#{act.id} is a release: the platform settles it once main contains the commit that merged its pull request; skip it with a note instead"
-       )}
-
-  defp not_release(_act), do: :ok
+  defp platform_words(act) do
+    if Rules.plugins_key(act) == "queue.release",
+      do:
+        "#{act.id} is a release: the platform settles it once main contains the commit that merged its pull request; skip it with a note instead",
+      else: "#{act.id} is finished by the platform as its run ends; skip it with a note instead"
+  end
 
   # Scarlett's second guard: a promotion to the house is finished only by
   # the promotion, which runs the library's audience check on its own.
-  defp promoted(%{type: "promote-to-house"}, copy) do
-    if Rules.words?(copy, 300),
+  defp promoted(act, copy) do
+    if Rules.plugins_close(act) != :promotion or Rules.words?(copy, 300),
       do: :ok,
       else: {:error, Error.new(:sunna_queue_promote_by_promotion, :sunna_queue_finish_promote)}
   end
-
-  defp promoted(_act, _copy), do: :ok
 
   defp may_work(task, act, actor) do
     mine = me(actor)

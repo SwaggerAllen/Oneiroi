@@ -33,6 +33,11 @@ defmodule Oneiroi.Sunna.Store.Queue do
       field(:owner, :string)
       field(:index_doc, :string)
       field(:checkin, :map)
+      # Its timing (sunna/queue#36): `scheduled_for`, `time_zone`,
+      # `closes_at`, each optional; and what opened it when no person did
+      # (`%{"kind" => "schedule", ...}`), nil otherwise.
+      field(:timing, :map)
+      field(:opened_from, :map)
       # A delegated session's fire, frozen, and its record (sunna#264,
       # seshat#194): `entries`, `turns`, `ended`, `letters`.
       field(:session, :map)
@@ -90,6 +95,11 @@ defmodule Oneiroi.Sunna.Store.Queue do
       field(:layer, :integer)
       field(:position, :integer)
       field(:type, :string)
+      # Its activity plugin, `key@version` (sunna/queue#27); nil on one
+      # recorded before, which resolves by its type.
+      field(:plugin, :string)
+      # Its plugin's settings, frozen as its task opened (sunna/queue#36).
+      field(:settings, :map)
       # Its template's name for it, and the template slot it works on
       # (sunna#90): the name every task made from it shows.
       field(:name, :string)
@@ -389,6 +399,9 @@ defmodule Oneiroi.Sunna.Store.Queue do
       field(:input_revisions, :map, default: %{})
       # The household's M (sunna#265, #179): its witness's; nil is unset.
       field(:work_runs, :integer)
+      # Its activity plugins enabled (sunna/queue#34): key → %{version,
+      # by, at, asks}; the built-ins are enabled without a row.
+      field(:plugins, :map)
       field(:cut_at, :utc_datetime_usec)
       field(:commit, :string)
       field(:note, :string)

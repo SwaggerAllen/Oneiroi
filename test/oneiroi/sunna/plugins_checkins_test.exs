@@ -563,10 +563,8 @@ defmodule Oneiroi.Sunna.PluginsCheckinsTest do
              page(c, t.number).layers
 
     assert holder == "resident:" <> c.id
-    # Its layer is open; the start is RUNS' Work.start_step/3, active once it is there.
-    if function_exported?(Oneiroi.Sunna.Work, :start_step, 3),
-      do: assert(draft.status == "active"),
-      else: assert(draft.status == "pending")
+    # Its layer is open, and Work.start_step/3 started it by who holds it.
+    assert draft.status == "active"
 
     # No one-turn run is claimed for it: its line starts it (sunna/work#9).
     refute Enum.any?(runs(c.id), &(&1.act == draft.act_id))

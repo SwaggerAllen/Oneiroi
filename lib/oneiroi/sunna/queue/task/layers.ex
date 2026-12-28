@@ -63,7 +63,25 @@ defmodule Oneiroi.Sunna.Queue.Task.Layers do
          :ok <- removed_without_open(s, removed),
          :ok <- reviews_kept(s, task, layers),
          :ok <- edited_shape_ok(layers, Gates.excused(task)),
-         :ok <- edit_builders(changed_holders(s, layers), c.builders) do
+         :ok <-
+           Rules.fault_ok(
+             Rules.plugin_fault(List.flatten(layers)),
+             &Error.new(:sunna_queue_plugin_refused, :sunna_queue_edit_plugin, named: &1)
+           ),
+         :ok <-
+           Rules.fault_ok(
+             Rules.enabled_fault(
+               List.flatten(layers),
+               c.enabled || Rules.plugins_builtin_units()
+             ),
+             &Error.new(:sunna_queue_plugin_refused, :sunna_queue_edit_enabled, named: &1)
+           ),
+         :ok <- edit_builders(changed_holders(s, layers), c.builders),
+         :ok <-
+           Rules.fault_ok(
+             Rules.holder_fault(changed_holders(s, layers)),
+             &Error.new(:sunna_queue_holder_refused, :sunna_queue_edit_holder, named: &1)
+           ) do
       edited = %E.LayersEdited{
         actor: c.actor,
         at: c.at,
@@ -229,7 +247,16 @@ defmodule Oneiroi.Sunna.Queue.Task.Layers do
   defp changed(%{status: "pending"} = old, entry) do
     fields = spec_fields()
     given = Map.take(entry, fields ++ Enum.map(fields, &Atom.to_string/1))
-    merged = Map.merge(Map.take(old, fields), Map.new(given, fn {k, v} -> {to_key(k), v} end))
+    asked = Map.new(given, fn {k, v} -> {to_key(k), v} end)
+    merged = Map.merge(Map.take(old, fields), asked)
+
+    # A new verb without a plugin named opens as the new verb's own
+    # (sunna/queue#27), never keeping the old verb's plugin.
+    merged =
+      if Map.get(asked, :type, old.type) != old.type and not Map.has_key?(asked, :plugin),
+        do: Map.put(merged, :plugin, nil),
+        else: merged
+
     Rules.spec_of(merged, old.id)
   end
 

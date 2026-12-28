@@ -95,7 +95,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Guards do
   @spec pin_ok(map(), map(), map(), term()) :: :ok | {:error, Error.t()}
   def pin_ok(s, task, act, pin) do
     cond do
-      Rules.plugins_gated?(act) ->
+      Rules.plugins_close(act) == :approved_pin or Rules.plugins_gated?(act) ->
         case {review_of(s, task, act), drop_of(task, act.id)} do
           {nil, %{} = _drop} -> dropped_pin_ok(act, pin)
           {review, _drop} -> approved_pin_ok(review, pin)

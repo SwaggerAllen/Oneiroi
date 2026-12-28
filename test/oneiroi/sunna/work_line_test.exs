@@ -432,9 +432,12 @@ defmodule Oneiroi.Sunna.WorkLineTest do
       Sunna.queue_edit_layers(
         ctx.h,
         m,
+        # The review stays: an edit never changes a task's reviews
+        # (sunna/queue#31); the build goes in before it.
         [
           [%{id: ctx.act}],
-          [%{name: "Build", type: "implement", assignee: "coder:#{ctx.id}"}]
+          [%{name: "Build", type: "implement", assignee: "coder:#{ctx.id}"}],
+          [%{id: "#{m}.2"}]
         ],
         "her Claude Code builds it",
         ctx.andrew
@@ -446,8 +449,9 @@ defmodule Oneiroi.Sunna.WorkLineTest do
 
     # Started for her handoff, the activity stays untaken: taking it is
     # her Claude Code's.
-    assert %{layers: [_draft, [%{status: "pending", view: "ready", handed_off: false}]]} =
-             Sunna.queue_task(ctx.h, m)
+    assert %{
+             layers: [_draft, [%{status: "pending", view: "ready", handed_off: false}], _review]
+           } = Sunna.queue_task(ctx.h, m)
 
     key = key(ctx.id)
     flush()

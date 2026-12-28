@@ -197,7 +197,7 @@ defmodule Oneiroi.Sunna.Queue.Templates do
 
           t ->
             household_id
-            |> resolve(t.layers["layers"], owner, attrs[:roles] || %{}, attrs[:slots] || %{})
+            |> resolve(t.layers["layers"], owner, attrs)
             |> then(&{:ok, &1})
         end
 
@@ -207,69 +207,131 @@ defmodule Oneiroi.Sunna.Queue.Templates do
   end
 
   @doc """
-  A template's layers made a task's (§7), as `layers_for/3` makes them,
-  for a caller that holds the layers already (a schedule's snapshot,
-  sunna/checkins#4): roles made members, `each-resident` made one step
-  for each of `residents` (every resident member when nil), a layer
-  left with no step left out (sunna/queue#36), and slots made
-  citations.
+  A template's layers made a task's (§7): roles made members and slots
+  made citations; a step held by each resident made one step for each
+  resident (`attrs[:residents]`, a schedule's recipients, else every
+  resident member now), a layer that would hold none left out
+  (sunna/queue#36); each step's settings its template's with the
+  opener's (or the schedule's) over them. `layers_for/3` calls it with
+  the opener's attrs; a schedule (sunna/checkins#4) with the layers it
+  holds already and its `opened_by`.
   """
-  def resolve(household_id, layers, owner, roles, slots, residents \\ nil) do
+  def resolve(household_id, layers, owner, attrs) do
     members = Reads.members(household_id)
-
-    residents =
-      residents || for(%{kind: "resident", assignee: a} <- members, do: a)
+    scheduled = is_map(attrs[:opened_by])
 
     defaults = %{
+      # A task a schedule opens is the first witness's, its author; a role
+      # resolved from its owner (the builder, her Claude Code) resolves to
+      # nobody until the schedule names it (sunna/queue#36, A58).
       "author" => owner,
       "witness" => first(members, "witness"),
       "peer" => peer(members, owner),
-      "builder" => claude_code(owner, Reads.builders(household_id)),
+      "builder" =>
+        if(scheduled, do: @unknown, else: claude_code(owner, Reads.builders(household_id))),
       "unknown" => @unknown,
+      # An open role the opener or the schedule fills (sunna/queue#36).
       "resident" => @unknown
     }
 
-    roles = Map.merge(defaults, Map.new(roles, fn {k, v} -> {to_string(k), v} end))
-    slots = Map.new(slots, fn {k, v} -> {to_string(k), v} end)
+    roles = Map.merge(defaults, Map.new(attrs[:roles] || %{}, fn {k, v} -> {to_string(k), v} end))
+    slots = Map.new(attrs[:slots] || %{}, fn {k, v} -> {to_string(k), v} end)
+    given = Map.new(attrs[:settings] || %{}, fn {k, v} -> {to_string(k), v} end)
+
+    residents =
+      attrs[:residents] || for(m <- members, to_string(m.kind) == "resident", do: m.assignee)
 
     layers
-    |> Enum.map(fn layer -> Enum.flat_map(layer, &each(&1, residents)) end)
-    |> Enum.reject(&(&1 == []))
-    |> Enum.map(fn layer ->
-      for spec <- layer do
-        slot = Household.get(spec, :artifact)
+    |> Enum.with_index(1)
+    |> Enum.map(fn {layer, i} ->
+      layer
+      |> Enum.with_index(1)
+      |> Enum.flat_map(fn {spec, j} ->
+        holders(spec, roles, residents)
+        |> Enum.map(&step(spec, &1, slots, settings(spec, "#{i}.#{j}", &1, given)))
+        |> Enum.map(&Map.put(&1, :position, "#{i}.#{j}"))
+      end)
+    end)
+    |> renumber_throwbacks()
+  end
 
-        %{
-          name: Household.get(spec, :name),
-          slot: slot,
-          type: Household.get(spec, :type),
-          # A holder the template names is the holder (sunna#93).
-          assignee:
-            Household.get(spec, :assignee) || roles[Household.get(spec, :role)] || @unknown,
-          artifact: slot && (slots[slot] || "slot:#{slot}"),
-          destination: Household.get(spec, :destination),
-          surface_additions: Household.get(spec, :surface_additions) || [],
-          action: Household.get(spec, :action),
-          optional: Household.get(spec, :optional) == true,
-          throwback: Household.get(spec, :throwback)
-        }
+  # Who holds a template step as a task opens: each resident's own step,
+  # or its one holder.
+  defp holders(spec, roles, residents) do
+    case {Household.get(spec, :assignee), Household.get(spec, :role)} do
+      {nil, "each-resident"} -> residents
+      {nil, role} -> [roles[role] || @unknown]
+      {named, _role} -> [named]
+    end
+  end
+
+  # A step's settings (sunna/queue#36): the template's, then what the
+  # opener or the schedule gave for its position, and for a step held by
+  # each resident, for her (`<position>/<assignee>`), later winning.
+  defp settings(spec, position, assignee, given) do
+    template = Household.get(spec, :settings) || %{}
+
+    each =
+      case Household.get(template, :each) do
+        %{} = per -> Map.get(per, assignee) || %{}
+        _none -> %{}
+      end
+
+    merged =
+      [
+        Map.drop(template, [:each, "each"]),
+        each,
+        given[position] || %{},
+        given["#{position}/#{assignee}"] || %{}
+      ]
+      |> Enum.reduce(%{}, fn m, acc ->
+        Map.merge(acc, Map.new(m, fn {k, v} -> {to_string(k), v} end))
+      end)
+
+    if merged == %{}, do: nil, else: merged
+  end
+
+  # The template's positions made the task's (`"2.1"`, its throwbacks'
+  # grammar): each step held by each resident takes as many places as
+  # residents, and a layer left with none drops out, so a throwback is
+  # read again onto the step it named (its first, for each resident's),
+  # or nobody when that step opened none.
+  defp renumber_throwbacks(layers) do
+    layers = Enum.reject(layers, &(&1 == []))
+
+    places =
+      for {layer, i} <- Enum.with_index(layers, 1),
+          {spec, j} <- Enum.with_index(layer, 1),
+          reduce: %{} do
+        acc -> Map.put_new(acc, spec.position, "#{i}.#{j}")
+      end
+
+    Enum.map(layers, fn layer ->
+      for spec <- layer do
+        back = spec.throwback && Map.get(places, spec.throwback)
+        spec |> Map.delete(:position) |> Map.put(:throwback, back)
       end
     end)
   end
 
-  # A step held by each resident: one step for every resident, each hers
-  # (sunna/queue#36).
-  defp each(spec, residents) do
-    if to_string(Household.get(spec, :role)) == "each-resident",
-      do: Enum.map(residents, &held_by(spec, &1)),
-      else: [spec]
-  end
+  defp step(spec, assignee, slots, settings) do
+    slot = Household.get(spec, :artifact)
 
-  defp held_by(spec, who) do
-    spec
-    |> Map.new(fn {k, v} -> {to_string(k), v} end)
-    |> Map.delete("role")
-    |> Map.put("assignee", who)
+    %{
+      name: Household.get(spec, :name),
+      slot: slot,
+      type: Household.get(spec, :type),
+      plugin: Household.get(spec, :plugin),
+      # A holder the template names is the holder (sunna#93).
+      assignee: assignee,
+      artifact: slot && (slots[slot] || "slot:#{slot}"),
+      destination: Household.get(spec, :destination),
+      surface_additions: Household.get(spec, :surface_additions) || [],
+      action: Household.get(spec, :action),
+      optional: Household.get(spec, :optional) == true,
+      throwback: Household.get(spec, :throwback),
+      settings: settings
+    }
   end
 
   defp first(members, kind),
