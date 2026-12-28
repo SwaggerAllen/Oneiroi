@@ -15,6 +15,7 @@ defmodule Oneiroi.Seshat.Citations.Service do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Gaia
   alias Oneiroi.Ref
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Citations.Canonical
@@ -49,6 +50,22 @@ defmodule Oneiroi.Seshat.Citations.Service do
   @spec extract(String.t()) :: [map()]
   def extract(text) when is_binary(text),
     do: Ref.extract(text, citation(), pulls_repo: Canonical.pulls_repo())
+
+  @doc """
+  Every citation in a resident's own file (seshat/citations#3): as `extract/1`,
+  a house task's short form under her house's name, and with no scope
+  while she has no named house.
+  """
+  @spec extract_hers(String.t(), String.t()) :: [map()]
+  def extract_hers(text, resident_id) when is_binary(text),
+    do: CitationTable.extract(text, fn -> house_name(resident_id) end)
+
+  defp house_name(resident_id) do
+    case Gaia.resident_household(resident_id) do
+      %{id: id} -> Gaia.household_slug(id)
+      _none -> nil
+    end
+  end
 
   @doc """
   A house citation's parts (gaia#44, sima-qian#61):
