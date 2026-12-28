@@ -64,7 +64,7 @@
   "lib/oneiroi/kvasir.ex, lib/oneiroi/kvasir/grants.ex, lib/oneiroi/kvasir/door.ex, lib/oneiroi/kvasir/revocation.ex, lib/oneiroi/kvasir/errors.ex — custody_answer, custody_revoke",
   "lib/oneiroi/brain/queue/sessions.ex — session_fire",
   "lib/oneiroi/brain/tools/sessions.ex (toolset/2, scope/2), lib/oneiroi/sunna/work/sessions.ex (turns, open) — session_fire",
-  "lib/oneiroi/brain/queue/queue_tools.ex — all queue_* handlers (board: queue_labels, queue_task_labels, queue_mark, queue_mark_concern, queue_mark_answer, queue_mark_refer, queue_mark_withdraw, queue_batch, queue_batch_preview, queue_backlog; others: queue_list, queue_task, queue_templates, queue_template_define, queue_project_open, queue_task_open, queue_move, queue_decide, queue_task_document, queue_fill_slot, queue_task_edit, queue_archive, queue_task_wait, queue_question, queue_answer, queue_question_withdraw, queue_task_note, queue_drop)",
+  "lib/oneiroi/brain/queue/queue_tools.ex — all queue_* handlers (board: queue_labels, queue_task_labels, queue_mark, queue_mark_concern, queue_mark_answer, queue_mark_refer, queue_mark_withdraw, queue_batch, queue_batch_preview, queue_backlog; others: queue_list, queue_task, queue_templates, queue_template_define, queue_project_open, queue_task_open, queue_move, queue_decide, queue_task_document, queue_fill_slot, queue_task_edit, queue_archive, queue_task_wait, queue_question, queue_answer, queue_question_withdraw, queue_task_note, queue_drop, queue_gate, activity_plugin_list)",
   "lib/oneiroi/brain/queue/house_queue.ex — queue_move take/finish/attach_pr, queue_fill_slot, queue_decide",
   "lib/oneiroi/brain/toolkit/structure.ex — what the spec check already refuses (blank required, given?, [] counts as given)",
   "lib/oneiroi/sunna.ex (facade) — mapping of every queue_* call",
@@ -80,13 +80,14 @@
   "lib/oneiroi/sunna/queue/task/holders.ex — queue_move assign, hand_off",
   "lib/oneiroi/sunna/queue/task/review.ex — queue_decide, queue_move attach_pr",
   "lib/oneiroi/sunna/queue/task/layers.ex — queue_task_edit, queue_move own_layer",
+  "lib/oneiroi/sunna/queue/task/gates.ex — queue_gate (drop: review named; add: guards or position, spec; note; who)",
   "lib/oneiroi/sunna/queue/task/listening.ex, lib/oneiroi/sunna/questions/listens.ex — queue_move listen",
   "lib/oneiroi/sunna/queue/task/questions.ex — queue_question, queue_answer, queue_question_withdraw, queue_move route",
   "lib/oneiroi/sunna/queue/task/waits.ex — queue_task_wait",
   "lib/oneiroi/sunna/queue/task/documents.ex — queue_task_document, queue_fill_slot",
   "lib/oneiroi/sunna/queue/task/closing.ex — queue_drop, queue_archive, queue_task_note (no shape rules)",
   "lib/oneiroi/sunna/queue/errors.ex, lib/oneiroi/sunna/events/errors.ex, lib/oneiroi/sunna/events/coder_alias.ex — meanings; claude-code alias retirement (all non-board queue keys)",
-  "Handlers read with no rows: platform_health, platform_report_list, triage_list, custody_revoke, custody_receipts, queue_list, queue_task, queue_templates, queue_archive, queue_task_note, queue_drop.",
+  "Handlers read with no rows: platform_health, platform_report_list, triage_list, custody_revoke, custody_receipts, queue_list, queue_task, queue_templates, queue_archive, queue_task_note, queue_drop, activity_plugin_list.",
   "Not covered (skipped by brief): queue_label_define, queue_label_retire, queue_batch_make, queue_batch_edit, queue_batch_open, queue_batch_close, queue_batch_delete.",
   "Notes: session_fire turns>=1 is refused in code (sunna/work/sessions.ex:139) but the spec declares minimum:1 in its schema (the summary dump omits it), so no row. The claude-code alias row (queue_move) applies to every non-board queue key; listed once.",
   "Files read (handler keys covered):",
@@ -8629,6 +8630,58 @@
     "on": 9,
     "reason": "r"
    }
+  },
+  {
+   "key": "queue_gate",
+   "rule": "drop: {review} names the review dropped, by its id.",
+   "source": "lib/oneiroi/sunna/queue/task/gates.ex:542",
+   "words": "that task has no activity with that id",
+   "call": {
+    "action": "gate",
+    "task": 12,
+    "change": "drop",
+    "note": "Trivial change."
+   },
+   "valid": {
+    "action": "gate",
+    "task": 12,
+    "change": "drop",
+    "review": "12.3",
+    "note": "Trivial change."
+   }
+  },
+  {
+   "key": "queue_gate",
+   "rule": "add: names where the review goes, {guards} (the activity it goes in front of) or {position} (1-based, the layer it makes; {spec} names the review there).",
+   "source": "lib/oneiroi/sunna/queue/task/gates.ex:590",
+   "words": "an added gate names where it goes: guards, the activity it goes in front of, or position",
+   "call": {
+    "action": "gate",
+    "task": 12,
+    "change": "add",
+    "note": "Needs a review."
+   },
+   "valid": {
+    "action": "gate",
+    "task": 12,
+    "change": "add",
+    "guards": "12.4",
+    "note": "Needs a review."
+   }
+  },
+  {
+   "key": "queue_gate",
+   "rule": "STATE: dropping a gate is a witness's alone; a resident's drop is refused, and she asks him with a queue question.",
+   "source": "lib/oneiroi/sunna/queue/task/gates.ex:321",
+   "words": "dropping a gate is the witness's alone",
+   "call": {
+    "action": "gate",
+    "task": 12,
+    "change": "drop",
+    "review": "12.3",
+    "note": "Trivial change."
+   },
+   "valid": null
   },
   {
    "key": "queue_template_define",

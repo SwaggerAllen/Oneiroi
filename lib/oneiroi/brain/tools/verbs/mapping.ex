@@ -377,6 +377,8 @@ defmodule Oneiroi.Brain.Tools.Verbs.Mapping do
     {"queue_decide", "decide", at: @step},
     {"queue_drop", "close", at: @task, match: %{"outcome" => "dropped"}},
     {"queue_fill_slot", "fill_slot", at: @task, rename: %{"item" => "artifact"}},
+    # The gate act (sunna/queue#29, brain/queue#3): authority, so a tool of its own.
+    {"queue_gate", "change_gate", at: @task},
     {"queue_list", "list", kind: "queue"},
     # A route names the question it passes on (sunna#178); any other move
     # on a question is the handler's to refuse.
@@ -409,6 +411,7 @@ defmodule Oneiroi.Brain.Tools.Verbs.Mapping do
     {"queue_task_wait", "set_wait", at: @task, absent: ["clear"], rename: %{"note" => "reason"}},
     {"queue_template_define", "define_template", rename: %{"starter" => "from"}},
     {"queue_templates", "list", kind: "templates"},
+    {"activity_plugin_list", "list", kind: "activity-plugins"},
     # research
     {"research_ask", "ask",
      kind: "research", rename: %{"text" => "question", "sources" => "urls"}},

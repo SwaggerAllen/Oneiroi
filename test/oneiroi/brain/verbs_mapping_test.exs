@@ -24,7 +24,7 @@ defmodule Oneiroi.Brain.VerbsMappingTest do
     excluded = Map.keys(Mapping.excluded())
     kept = Mapping.succession_kept()
 
-    assert length(keys) == 267
+    assert length(keys) == 269
     assert Enum.reject(keys, &(&1 in mapped or &1 in excluded or &1 in kept)) == []
     assert Enum.reject(MapSet.to_list(mapped), &(&1 in keys)) == []
     assert length(kept) == 22

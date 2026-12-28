@@ -11,6 +11,7 @@ defmodule Oneiroi.Brain.ActivityPluginsToolTest do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Toolkit.Action
   alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.Tools.Verbs
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
 
@@ -53,5 +54,29 @@ defmodule Oneiroi.Brain.ActivityPluginsToolTest do
              Action.all(),
              &(&1.action in ~w(plugin_enable plugin_disable activity_plugin_enable))
            )
+  end
+
+  test "under verbs the read is list activity-plugins and the gate act change_gate (brain/queue#3)" do
+    assert {:ok, %{key: "activity_plugin_list"}, %{}} =
+             Verbs.translate("list", %{"kind" => "activity-plugins"})
+
+    assert {:ok, %{key: "queue_gate"}, old} =
+             Verbs.translate("change_gate", %{
+               "target" => "task/12",
+               "change" => "drop",
+               "review" => "12.3",
+               "note" => "trivial"
+             })
+
+    assert old == %{"task" => 12, "change" => "drop", "review" => "12.3", "note" => "trivial"}
+
+    assert Verbs.spell("queue_gate", %{
+             "task" => 12,
+             "change" => "add",
+             "guards" => "12.4",
+             "note" => "n"
+           }) =~ "change_gate("
+
+    assert Verbs.spell("activity_plugin_list", %{}) =~ ~s(list(kind: "activity-plugins")
   end
 end
