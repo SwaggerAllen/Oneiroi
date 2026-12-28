@@ -100,6 +100,18 @@ defmodule Oneiroi.Brain.Library.Letters do
   # Paging back past the index (kumbukumbu#39): within the turn's room,
   # as the index is, and the closing line says how many lie further back
   # and how to ask for them, as the index's footer does.
+  @doc """
+  Whom a house letter of hers came from, named as `letter_send`'s `to`
+  takes it: the verb grammar's `reply` to a letter fills `to` with it
+  when it is left out (brain/tools#6).
+  """
+  def letter_from(resident_id, number) do
+    case Kumbukumbu.letter(resident_id, integer(number)) do
+      %{} = letter -> letter |> Kumbukumbu.letter_origin() |> elem(1)
+      _none -> nil
+    end
+  end
+
   # House letters (kumbukumbu#44): the sender is the conversation this
   # turn is in, named by the server; a keepsake given must be one.
   @doc "Runs one of its tools for the turn's resident."

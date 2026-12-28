@@ -1151,6 +1151,9 @@ defmodule Oneiroi.WakeNotes.Inventory do
       whole_file("lib/oneiroi/brain/tools/soul.ex"),
       whole_file("lib/oneiroi/brain/library/source.ex"),
       whole_file("lib/oneiroi/brain/toolkit/structure.ex"),
+      # The verb grammar's mapping and its spelling of calls (brain/tools#7, #9).
+      whole_file("lib/oneiroi/brain/tools/verbs.ex"),
+      whole_file("lib/oneiroi/brain/tools/verbs/mapping.ex"),
       whole_file("lib/oneiroi/brain/bookmarks/traversal.ex"),
       whole_file("lib/oneiroi/brain/plugins/splat_tool.ex")
     ]

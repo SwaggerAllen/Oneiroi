@@ -298,8 +298,9 @@ defmodule Oneiroi.Apsu.Docs.Graph do
 
   ## Pointers
 
-  # A subsystem's ref (`kumbukumbu/retrieval#11`, apsu#91) is a ref too.
-  @pointer_ref "(?:system:)?(?:[a-z][a-z0-9-]*[a-z0-9](?:/[a-z][a-z0-9-]*[a-z0-9])?)?#\\d+"
+  # A subsystem's decision is cited `<system>/<subsystem>#<n>` (apsu#91),
+  # so a legacy id living in a subsystem file can point to its successor.
+  @pointer_ref "(?:system:)?(?:[a-z][a-z0-9-]*[a-z0-9](?:/[a-z][a-z0-9_-]*[a-z0-9])?)?#\\d+"
   @superseded Regex.compile!(
                 "\\A[(*]*Superseded by #{@pointer_ref}(?:(?:\\s*,\\s*(?:and\\s+)?|\\s+and\\s+)#{@pointer_ref})*(?=[.:)*]|\\s*\\z)"
               )
