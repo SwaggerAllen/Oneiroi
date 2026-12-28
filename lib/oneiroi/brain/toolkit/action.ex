@@ -167,6 +167,7 @@ defmodule Oneiroi.Brain.Toolkit.Action do
     {"queue", "decide", "queue_decide", :allow},
     {"queue", "drop", "queue_drop", :allow},
     {"queue", "fill_slot", "queue_fill_slot", :allow},
+    {"queue", "gate", "queue_gate", :allow},
     {"queue", "list", "queue_list", :deny},
     {"queue", "move", "queue_move", :allow},
     {"queue", "project_open", "queue_project_open", :allow},

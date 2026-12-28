@@ -53,6 +53,29 @@ defmodule Oneiroi.Sunna.Wakes.TaskSessions do
     do: line(e, metadata, "merged", %{"sha" => e.sha})
 
   def handle(%E.ActivityDone{} = e, metadata), do: line(e, metadata, "done", %{"pin" => e.pin})
+
+  # The gate act (sunna/queue#29): on the bell of everyone whose step it
+  # changes, the review's holder and the holders of what it guards.
+  def handle(%E.GateDropped{} = e, metadata) do
+    rid = Rules.get(e.review, :id)
+
+    line(Map.put(e, :act, rid), metadata, "gate", %{
+      "words" => Rules.gates_act_words(e.actor, "drop", rid, e.note),
+      "holders" => [Rules.get(e.review, :assignee)],
+      "acts" => List.wrap(e.gated),
+      "by" => Rules.assignee_of_actor(e.actor)
+    })
+  end
+
+  def handle(%E.GateAdded{} = e, metadata) do
+    line(e, metadata, "gate", %{
+      "words" => Rules.gates_act_words(e.actor, "add", e.act, e.note),
+      "holders" => [Rules.get(e.spec, :assignee)],
+      "acts" => List.flatten(Enum.drop(e.layers, e.position + 1) |> Enum.take(1)),
+      "by" => Rules.assignee_of_actor(e.actor)
+    })
+  end
+
   def handle(_event, _metadata), do: :ok
 
   # One job an event: its id, since two moves can share an instant.

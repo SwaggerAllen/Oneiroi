@@ -324,6 +324,21 @@ defmodule Oneiroi.Sunna.Queue do
     do: Service.edit_layers(household_id, task, layers, note, actor)
   )
 
+  @doc "See `Service.change_gate/4`."
+  defexport(change_gate(household_id, task, attrs, actor),
+    do: Service.change_gate(household_id, task, attrs, actor)
+  )
+
+  @doc "See `Service.template_gate/4`."
+  defexport(template_gate(household_id, name, attrs, actor),
+    do: Service.template_gate(household_id, name, attrs, actor)
+  )
+
+  @doc "See `Service.gate_sheet/3`."
+  defexport(gate_sheet(household_id, task, viewer),
+    do: Service.gate_sheet(household_id, task, viewer)
+  )
+
   @doc "See `Service.fail/5`."
   defexport(fail(household_id, task, act, what, actor),
     do: Service.fail(household_id, task, act, what, actor)

@@ -311,13 +311,31 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
       ),
       spec(
         "queue_task_edit",
-        "Edit an open task's layers (sunna#85): layers is the whole new arrangement, an array of layers, each an array of entries. Each inner array is ONE layer, and the activities inside one layer run in parallel: four steps that must run in order are four inner arrays, [[a], [b], [c], [d]], never [[a, b, c, d]]. An entry is an existing activity as {\"id\": \"12.3\"} (keep its id, or it is removed and a new activity made in its place) (with any of type, assignee, artifact, destination, action, optional, throwback to change it while it is pending) or a new activity's spec, with its name (the task then runs its own copy of its template). What has started (done, skipped, active, blocked, failed) stays in its layer unchanged; the layers before the open one stay as they are; a pending activity left out is removed. Yours when you own the task; note says why.",
+        "Edit an open task's layers (sunna/queue#31): layers is the whole new arrangement, an array of layers, each an array of entries. Each inner array is ONE layer, and the activities inside one layer run in parallel: four steps that must run in order are four inner arrays, [[a], [b], [c], [d]], never [[a, b, c, d]]. An entry is an existing activity as {\"id\": \"12.3\"} (keep its id, or it is removed and a new activity made in its place) (with any of type, assignee, artifact, destination, action, optional, throwback to change it while it is pending) or a new activity's spec, with its name (the task then runs its own copy of its template). What has started (done, skipped, active, blocked, failed) stays in its layer unchanged; the layers before the open one stay as they are; a pending activity left out is removed. Yours when you own the task; note says why.",
         %{
           task: %{type: "integer"},
           layers: %{type: "array", items: %{type: "array", items: %{type: "object"}}},
           note: %{type: "string"}
         },
         [:task, :layers, :note],
+        kind: :write,
+        holds: :house,
+        audience: :house,
+        coerce: %{"task" => :hash}
+      ),
+      spec(
+        "queue_gate",
+        "Add or drop a gate on a task (sunna/queue#29): the one way a task's reviews change. change: add or drop; note (required) says why. Drop: review, the review's id (\"12.3\"); dropping is the witness's alone, so a resident's drop is refused: ask him with queue_question on your step instead. A decided review is refused (reopen it to change it), and so is one in front of a gated step that already ran; a waived or skipped one is out of force already. The drop is recorded on the task, and the gated step it stood in front of runs on the pin its finish names. Add (yours when you own the task, or a witness's): guards, the gated step it goes in front of (its artifact, destination and action are copied), or position, the 1-based layer the review makes, with spec's artifact, destination and action; spec's name and assignee name the review. An add in front of a gated step that already ran is refused; one in front of a step a drop names ends the drop. Shown in the task's history and on the bell of whoever's step it changes.",
+        %{
+          task: %{type: "integer"},
+          change: %{type: "string", enum: ["add", "drop"]},
+          review: %{type: "string"},
+          guards: %{type: "string"},
+          position: %{type: "integer"},
+          spec: %{type: "object"},
+          note: %{type: "string"}
+        },
+        [:task, :change, :note],
         kind: :write,
         holds: :house,
         audience: :house,
@@ -771,6 +789,24 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
          :ok <-
            Sunna.queue_edit_layers(h, task, args["layers"], to_string(args["note"] || ""), actor) do
       "Task ##{task}'s layers edited: #{layer_count(args["layers"])}.\n\n" <> page_text(h, task)
+    end
+  end
+
+  defp run("queue_gate", args, h, actor, _me) do
+    task = numbered(args["task"])
+
+    attrs = %{
+      change: args["change"],
+      review: trimmed(args["review"]),
+      guards: trimmed(args["guards"]),
+      position: args["position"],
+      spec: args["spec"],
+      note: to_string(args["note"] || "")
+    }
+
+    with :ok <- Sunna.queue_change_gate(h, task, attrs, actor) do
+      verb = if args["change"] == "drop", do: "dropped", else: "added"
+      "Task ##{task}: gate #{verb}.\n\n" <> page_text(h, task)
     end
   end
 

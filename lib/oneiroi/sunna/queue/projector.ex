@@ -76,7 +76,9 @@ defmodule Oneiroi.Sunna.Queue.Projector do
   fold(%E.TemplateDefined{} = e, _metadata, fn multi ->
     set = [
       title: e.title,
-      layers: %{"layers" => stringify(e.layers)},
+      # Its drops beside its layers (sunna/queue#30), carried onto each
+      # task opened from it.
+      layers: %{"layers" => stringify(e.layers), "drops" => stringify_keys(e.drops || [])},
       defined_by: who(e.actor),
       defined_at: e.at
     ]
@@ -355,6 +357,61 @@ defmodule Oneiroi.Sunna.Queue.Projector do
     end)
     |> history(e, e.act, "moved to its own layer", nil, nil, e.note)
     |> refresh(e.id, e.task, e.at)
+  end)
+
+  # The gate act (sunna/queue#29): a review dropped, its row gone and the
+  # rest at their new layers; one line on the history naming the act.
+  fold(%E.GateDropped{} = e, _metadata, fn multi ->
+    rid = Household.get(e.review, :id)
+
+    multi
+    |> Multi.delete_all(
+      :gate_dropped,
+      # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+      from(a in S.Activity, where: a.household_id == ^e.id and a.act_id == ^rid)
+    )
+    |> relayer(e)
+    |> history(
+      e,
+      rid,
+      "gate dropped",
+      e.drop,
+      nil,
+      Rules.gates_act_words(e.actor, "drop", rid, e.note)
+    )
+    |> refresh(e.id, e.task, e.at)
+  end)
+
+  # A review added by the gate act: its row, the rest at their new layers.
+  fold(%E.GateAdded{} = e, _metadata, fn multi ->
+    multi
+    |> Multi.run(:gate_added, fn repo, _ -> place(repo, e, e.spec, e.position, 0) end)
+    |> relayer(e)
+    |> history(
+      e,
+      e.act,
+      "gate added",
+      e.ends,
+      nil,
+      Rules.gates_act_words(e.actor, "add", e.act, e.note)
+    )
+    |> refresh(e.id, e.task, e.at)
+  end)
+
+  # A template's drops carried onto the task as it opened (sunna/queue#30).
+  fold(%E.DropsCarried{} = e, _metadata, fn multi ->
+    words =
+      Enum.map_join(List.wrap(e.drops), "; ", fn d ->
+        "#{Household.get(d, :id)}: #{Household.get(d, :note)}"
+      end)
+
+    history(multi, e, nil, "drops carried", nil, nil, "from its template: " <> words)
+  end)
+
+  # A gated activity finished under a drop (sunna/queue#30): its pin and
+  # the drop's id, the evidence of what ran.
+  fold(%E.DropFinishRecorded{} = e, _metadata, fn multi ->
+    history(multi, e, e.act, "finished under drop", e.drop, e.pin, nil)
   end)
 
   # Later work back to waiting (sunna#131, #132), each with what sent it.
@@ -1817,6 +1874,22 @@ defmodule Oneiroi.Sunna.Queue.Projector do
   defp bound_note(nil, _title), do: "pending: no conversation open"
   defp bound_note(key, nil), do: key
   defp bound_note(key, title), do: "#{title} (#{key})"
+
+  # Every row of a task at its layer and place after a gate act.
+  defp relayer(multi, e) do
+    for {layer, i} <- Enum.with_index(e.layers), {id, j} <- Enum.with_index(layer) do
+      {id, i, j}
+    end
+    |> Enum.reduce(multi, fn {id, i, j}, multi ->
+      Multi.update_all(
+        multi,
+        {:relayered, id},
+        # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+        from(a in S.Activity, where: a.household_id == ^e.id and a.act_id == ^id),
+        set: [layer: i, position: j, updated_at: e.at]
+      )
+    end)
+  end
 
   defp act(multi, e, set) do
     set = if set[:handed_off] == false, do: set ++ @unbound, else: set

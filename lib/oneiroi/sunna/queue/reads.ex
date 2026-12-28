@@ -494,7 +494,17 @@ defmodule Oneiroi.Sunna.Queue.Reads do
             # Its questions, each on its asking step, in asking order
             # (sunna#197), and how many are open (client#36).
             questions: Enum.map(questions, &question_view/1),
-            open_questions: Enum.count(questions, &(&1.status == "open"))
+            open_questions: Enum.count(questions, &(&1.status == "open")),
+            # What each activity's plugin suggests after it, advice only:
+            # applying one is the gate act (sunna/queue#29).
+            suggested_reviews:
+              for(
+                a <- acts,
+                s = Rules.gates_suggested(a),
+                s != [],
+                into: %{},
+                do: {a.act_id, s}
+              )
           }
       end
     end)
