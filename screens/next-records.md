@@ -270,11 +270,19 @@ with **Set status**), **Accept** or **Decline** on her proposed wording,
 yours** or **Decline** on a line she wrote that the migration offered
 him, **Sign off** on the side she proposes for a part of his on a split,
 **Merge with** another goal or project that carries his statement, and
-**Split this merge** on a merged one. The noun list opens with **Your
-GOALS.md list**: his goals and projects and his framing in the order he
-keeps, with **Up**, **Down**, **Take off the list**, **Add** for each goal
-or project with a statement not on it, and the framing lines she wrote
-offered to him. A refusal shows its own words above the page.
+**Split this merge** on a merged one. A status part offers no **Change**:
+it changes only through the status picker, which asks what replaces it
+when he sets it replaced. The noun list opens with **Your GOALS.md
+list**: his goals and projects and his framing in the order he keeps,
+with **Up**, **Down**, **Take off the list**, **Add** for each goal or
+project with a statement not on it, each framing part's words with
+**Change**, **Withdraw** and **Set its domain**, **Write framing** for a
+new framing part, and **Start a goal or project** (a name, goal or
+project, and its first part), each new one joining the end of the list.
+Under **Lines she wrote, offered to you** it gathers every line of hers
+the migration offered him and he has not answered, framing lines and
+lines on each goal or project alike (each naming the goal or project it
+is on), with **Adopt as yours** or **Decline**. A refusal shows its own words above the page.
 
 ## Tool-use counts
 

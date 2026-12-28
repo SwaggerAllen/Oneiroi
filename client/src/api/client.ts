@@ -2241,7 +2241,8 @@ export type NounDocument = {
 export type GoalsEntry = { noun?: string; framing?: string; heading?: string | null; name?: string; tail?: string };
 export type GoalsState = { cut_over: boolean; list: GoalsEntry[]; framing: NounPart[]; migrated: NounPart | null };
 export type NounStatementAct = {
-  op: 'state' | 'withdraw' | 'domain' | 'answer_wording' | 'confirm' | 'rewrite' | 'dismiss' | 'adopt' | 'decline_offer' | 'list' | 'framing' | 'sign_side' | 'merge' | 'split';
+  op: 'create' | 'state' | 'withdraw' | 'domain' | 'answer_wording' | 'confirm' | 'rewrite' | 'dismiss' | 'adopt' | 'decline_offer' | 'list' | 'framing' | 'sign_side' | 'merge' | 'split';
   noun?: string; part?: string; text?: string; status?: string; revises?: string; domain?: string;
   accept?: boolean; statement_part?: string; side?: string; entries?: GoalsEntry[]; other?: string;
+  name?: string; kind?: string; replaced_by?: string;
 };

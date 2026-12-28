@@ -53,11 +53,11 @@ defmodule OneiroiWeb.LibraryController do
     }
   end
 
-  # His own acts on a goal or project (kumbukumbu/memory#7): his
-  # statement, its domains, his answers, his list and framing, and
+  # His own acts on a goal or project (kumbukumbu/memory#7): starting
+  # one, his statement, its domains, his answers, his list and framing, and
   # merging or splitting two nouns that both carry his statement.
-  @statement_ops ~w(state withdraw domain answer_wording confirm rewrite dismiss adopt decline_offer list framing sign_side merge split)
-  @statement_fields ~w(op noun part text status replaced_by revises domain person accept statement_part side entries group other links)
+  @statement_ops ~w(create state withdraw domain answer_wording confirm rewrite dismiss adopt decline_offer list framing sign_side merge split)
+  @statement_fields ~w(op noun name kind part text status replaced_by revises domain person accept statement_part side entries group other links)
 
   operation(:statement,
     summary:

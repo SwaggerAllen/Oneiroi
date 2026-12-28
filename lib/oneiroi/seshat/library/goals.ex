@@ -128,8 +128,17 @@ defmodule Oneiroi.Seshat.Library.Goals do
   def render_rows(rows, reachable) do
     docs = NounView.project(rows, reachable)
 
+    # His narrowing of a framing part applies in place, as a statement
+    # part's does in the projection (kumbukumbu/memory#9).
+    limits =
+      for %{"op" => "narrow"} = e <- rows,
+          is_nil(e["noun"]),
+          into: %{},
+          do: {e["part"], e["labels"]}
+
     framing =
       rows
+      |> Enum.map(&Map.put(&1, "labels", Map.get(limits, &1["id"], &1["labels"])))
       |> Enum.filter(
         &(is_nil(&1["noun"]) and &1["op"] in ~w(framing revised withdraw adopt) and reachable.(&1))
       )

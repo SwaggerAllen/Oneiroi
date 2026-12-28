@@ -58,7 +58,12 @@ export function GoalsList({ goals, docs, act, busy }: { goals: GoalsState; docs:
     act({ op: 'list', entries: next });
   };
   const listed = new Set(entries.map(e => e.noun));
-  const offered = goals.framing.filter(f => f.offer && f.state !== 'adopted');
+  // Every line of hers waiting for him, framing and goal or project alike.
+  const offered: { part: NounPart; noun?: string; on?: string }[] = [
+    ...goals.framing.filter(f => f.offer && f.state === 'offered').map(part => ({ part })),
+    ...docs.flatMap(d => (d.offers ?? []).filter(o => o.state === 'offered').map(part => ({ part, noun: d.noun, on: d.name }))),
+  ];
+  const current = (e: GoalsEntry) => goals.framing.find(f => f.statement === e.framing && f.state === 'current');
   return <section className={css.card}>
     <h2 className={css.cardHeading}>Your GOALS.md list{goals.cut_over ? '' : ' · not cut over yet'}</h2>
     {entries.map((e, i) => <div key={(e.noun ?? e.framing ?? '') + i}>
@@ -66,16 +71,47 @@ export function GoalsList({ goals, docs, act, busy }: { goals: GoalsState; docs:
       <button className={css.quiet} disabled={busy || i === 0} onClick={() => move(i, -1)}>Up</button>
       <button className={css.quiet} disabled={busy || i === entries.length - 1} onClick={() => move(i, 1)}>Down</button>
       {e.noun && <button className={css.quiet} disabled={busy} onClick={() => act({ op: 'list', entries: entries.filter((_, j) => j !== i) })}>Take off the list</button>}
+      {e.framing && (() => { const f = current(e); return f && <Framing part={f} act={act} busy={busy} />; })()}
     </div>)}
+    <Words label="Write framing" busy={busy} onSave={text => act({ op: 'framing', text })} />
     {docs.filter(d => his(d.kind) && (d.statement ?? []).length > 0 && !d.sides.some(s => listed.has(s))).map(d =>
       <button key={d.noun} className={css.quiet} disabled={busy} onClick={() => act({ op: 'list', entries: [...entries, { noun: d.noun }] })}>Add {d.name}</button>)}
-    {offered.map(f => <Offer key={f.id} part={f} act={act} busy={busy} />)}
+    <Start act={act} busy={busy} />
+    {offered.length > 0 && <h3 className={css.cardHeading}>Lines she wrote, offered to you</h3>}
+    {offered.map(o => <Offer key={o.part.id} part={o.part} noun={o.noun} on={o.on} act={act} busy={busy} />)}
   </section>;
 }
 
-function Offer({ part, noun, act, busy }: { part: NounPart; noun?: string; act: Act; busy: boolean }) {
+// His framing text (agathos-daimon#78): his to change, withdraw and set the domain of.
+function Framing({ part, act, busy }: { part: NounPart; act: Act; busy: boolean }) {
+  return <article id={part.id}>
+    <p>{part.text}</p>
+    <Words label="Change" initial={part.text} busy={busy} onSave={text => act({ op: 'framing', text, revises: part.statement ?? part.id })} />
+    <button className={css.quiet} disabled={busy} onClick={() => act({ op: 'withdraw', part: part.id })}>Withdraw</button>
+    <Words label="Set its domain" busy={busy} onSave={domain => act({ op: 'domain', part: part.id, domain: domain.trim() })} />
+  </article>;
+}
+
+// A goal or project he starts himself (kumbukumbu/memory#7): a name, its kind, a first part.
+function Start({ act, busy }: { act: Act; busy: boolean }) {
+  const [name, setName] = useState<string | null>(null);
+  const [kind, setKind] = useState('goal');
+  const [part, setPart] = useState('what');
+  const [text, setText] = useState('');
+  if (name === null) return <button className={css.quiet} disabled={busy} onClick={() => setName('')}>Start a goal or project</button>;
+  return <form onSubmit={e => { e.preventDefault(); act({ op: 'create', name: name.trim(), kind, part, text }); setName(null); setText(''); }}>
+    <input aria-label="Name" value={name} onChange={e => setName(e.target.value)} />
+    <select aria-label="Kind" value={kind} onChange={e => setKind(e.target.value)}><option value="goal">goal</option><option value="project">project</option></select>
+    <select aria-label="First part" value={part} onChange={e => setPart(e.target.value)}>{Object.entries(PARTS).filter(([k]) => k !== 'status').map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+    <textarea aria-label="Its words" value={text} onChange={e => setText(e.target.value)} />
+    <button type="submit" className={css.quiet} disabled={busy || name.trim() === '' || text.trim() === ''}>Start</button>
+    <button type="button" className={css.quiet} onClick={() => setName(null)}>Cancel</button>
+  </form>;
+}
+
+function Offer({ part, noun, on, act, busy }: { part: NounPart; noun?: string; on?: string; act: Act; busy: boolean }) {
   return <article className={css.card} id={part.id}>
-    <div className={css.meta}>Written by her · offered to you · {part.state}</div>
+    <div className={css.meta}>Written by her · offered to you{on && ` · on ${on}`} · {part.state}</div>
     <p>{part.text}</p>
     {part.state === 'offered' && <>
       <button className={css.quiet} disabled={busy} onClick={() => act({ op: 'adopt', noun, part: part.id })}>Adopt as yours</button>
@@ -99,6 +135,7 @@ function Words({ label, onSave, busy, initial = '' }: { label: string; onSave: (
 function Statement({ doc, docs, act, busy }: { doc: NounDocument; docs: NounDocument[]; act: Act; busy: boolean }) {
   const [part, setPart] = useState('what');
   const [status, setStatus] = useState('open');
+  const [replacedBy, setReplacedBy] = useState('');
   const noun = doc.noun;
   const parts = doc.statement ?? [];
   const others = docs.filter(d => d.noun !== noun && his(d.kind) && (d.statement ?? []).length > 0);
@@ -108,16 +145,20 @@ function Statement({ doc, docs, act, busy }: { doc: NounDocument; docs: NounDocu
     {parts.map(p => <article key={p.id} id={p.id}>
       <div className={css.meta}>{PARTS[p.part ?? ''] ?? p.part} · his · {p.written_at ?? p.recorded}{p.status && ` · ${p.status.replaceAll('_', ' ')}`}</div>
       <p>{p.text}</p>
-      <Words label="Change" initial={p.text} busy={busy} onSave={text => act({ op: 'state', noun, part: p.part, text, revises: p.statement ?? p.id })} />
+      {p.part !== 'status' && <Words label="Change" initial={p.text} busy={busy} onSave={text => act({ op: 'state', noun, part: p.part, text, revises: p.statement ?? p.id })} />}
       <button className={css.quiet} disabled={busy} onClick={() => act({ op: 'withdraw', noun, part: p.id })}>Withdraw</button>
       <Words label="Set its domain" busy={busy} onSave={domain => act({ op: 'domain', noun, part: p.id, domain: domain.trim() })} />
     </article>)}
     <label>Part <select value={part} onChange={e => setPart(e.target.value)}>{Object.entries(PARTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
     {part === 'status' ? <>
       <select aria-label="Status" value={status} onChange={e => setStatus(e.target.value)}>{STATUSES.map(s => <option key={s} value={s}>{s.replaceAll('_', ' ')}</option>)}</select>
-      <button className={css.quiet} disabled={busy} onClick={() => {
+      {status === 'replaced' && <select aria-label="Replaced by" value={replacedBy} onChange={e => setReplacedBy(e.target.value)}>
+        <option value="">Choose what replaces it</option>
+        {others.map(d => <option key={d.noun} value={d.noun}>{d.name}</option>)}
+      </select>}
+      <button className={css.quiet} disabled={busy || (status === 'replaced' && replacedBy === '')} onClick={() => {
         const current = parts.find(p => p.part === 'status');
-        act({ op: 'state', noun, part: 'status', status, revises: current ? current.statement ?? current.id : undefined });
+        act({ op: 'state', noun, part: 'status', status, replaced_by: status === 'replaced' ? replacedBy : undefined, revises: current ? current.statement ?? current.id : undefined });
       }}>Set status</button>
     </> : <Words label="Write this part" busy={busy} onSave={text => act({ op: 'state', noun, part, text })} />}
     {(doc.wordings ?? []).filter(w => w.state === 'open').map(w => <article key={w.id} className={css.card}>
@@ -128,7 +169,7 @@ function Statement({ doc, docs, act, busy }: { doc: NounDocument; docs: NounDocu
     </article>)}
     {(doc.placements ?? []).filter(s => s.state === 'open').map(s => <article key={s.id} className={css.card}>
       <div className={css.meta}>Where a part of yours goes on a split · she proposes {docs.find(d => d.sides.includes(s.side ?? ''))?.name ?? s.side}</div>
-      {doc.sides.map(side => <button key={side} className={css.quiet} disabled={busy} onClick={() => act({ op: 'sign_side', noun, part: s.part, side })}>Sign off: {side}</button>)}
+      {doc.sides.map(side => <button key={side} className={css.quiet} disabled={busy} onClick={() => act({ op: 'sign_side', noun, part: s.statement, side })}>Sign off: {side}</button>)}
     </article>)}
     {(doc.offers ?? []).map(o => <Offer key={o.id} part={o} noun={noun} act={act} busy={busy} />)}
     {doc.sides.length > 1 && <button className={css.quiet} disabled={busy} onClick={() => act({ op: 'split', noun })}>Split this merge</button>}
