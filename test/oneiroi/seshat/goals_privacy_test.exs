@@ -507,4 +507,105 @@ defmodule Oneiroi.Seshat.GoalsPrivacyTest do
 
     assert cited_back?(c, sober, named(c, "Harbor").noun)
   end
+
+  # ---- fourth round, 1: widening carries the version's own links ----
+
+  defp ghost_file(c, cited) do
+    """
+    Sam's goals.
+
+    # Projects
+
+    ## Harbor
+
+    A boat shed that pays for everything else.
+    Done looks like: the shed earns its rent, says #{cited}.
+
+    # Life outside the projects
+
+    Family first, then the sea, says #{cited}.
+    """
+    |> then(&AgathosDaimon.write_file(c.id, "GOALS.md", &1, %{origin: "authored"}, c.w))
+  end
+
+  defp rent(c, reader \\ :resident),
+    do: Enum.find(named(c, "Harbor", reader).statement, &(&1["text"] =~ "earns its rent"))
+
+  defp family(c) do
+    {rows, _} = NounBook.load(c.id)
+    Enum.find(Goals.framing(rows), &(&1["text"] =~ "Family first"))
+  end
+
+  test "a migrated part citing a missing noun, narrowed then widened, is still read by the two of them and the household",
+       c do
+    ghost = cite(c, "noun/" <> Ecto.UUID.generate())
+    :ok = ghost_file(c, ghost)
+    assert :ok = Goals.migrate(c.id)
+    harbor = named(c, "Harbor").noun
+
+    # His statement part.
+    part = rent(c)
+    assert part["links"] == []
+
+    assert [%{"op" => "narrow"}] =
+             his(c, "domain", %{"noun" => harbor, "part" => part["id"], "domain" => "recovery"})
+
+    refute Goals.render(c.id, c.house) =~ "earns its rent"
+
+    [_, wide] =
+      his(c, "domain", %{"noun" => harbor, "part" => part["id"], "domain" => "common_room"})
+
+    assert wide["links"] == []
+
+    # His framing part.
+    f = family(c)
+    assert f["links"] == []
+    assert [%{"op" => "narrow"}] = his(c, "domain", %{"part" => f["id"], "domain" => "recovery"})
+    refute Goals.render(c.id, c.house) =~ "Family first"
+    [_, fwide] = his(c, "domain", %{"part" => f["id"], "domain" => "common_room"})
+    assert fwide["links"] == []
+
+    for reader <- [nil, c.house] do
+      rendered = if reader, do: Goals.render(c.id, reader), else: Goals.render(c.id)
+      assert rendered =~ "earns its rent"
+      assert rendered =~ "Family first"
+    end
+
+    # Still on the page, with its controls, for him and her.
+    assert rent(c)["id"] == wide["id"]
+    assert rent(c, c.house)["id"] == wide["id"]
+    assert family(c)["id"] == fwide["id"]
+  end
+
+  test "a migrated part citing an existing recovery goal, narrowed then widened, stays absent from the household, with its backlink",
+       c do
+    sober = sober!(c)
+    :ok = ghost_file(c, cite(c, sober))
+    assert :ok = Goals.migrate(c.id)
+    harbor = named(c, "Harbor").noun
+
+    part = rent(c)
+    assert part["links"] == [sober]
+    his(c, "domain", %{"noun" => harbor, "part" => part["id"], "domain" => "recovery"})
+
+    [_, wide] =
+      his(c, "domain", %{"noun" => harbor, "part" => part["id"], "domain" => "common_room"})
+
+    assert wide["links"] == [sober]
+
+    f = family(c)
+    assert f["links"] == [sober]
+    his(c, "domain", %{"part" => f["id"], "domain" => "recovery"})
+    [_, fwide] = his(c, "domain", %{"part" => f["id"], "domain" => "common_room"})
+    assert fwide["links"] == [sober]
+
+    house = Goals.render(c.id, c.house)
+    refute house =~ "earns its rent"
+    refute house =~ "Family first"
+    refute Jason.encode!(named(c, "Harbor", c.house)) =~ "earns its rent"
+    dyad = Goals.render(c.id)
+    assert dyad =~ "earns its rent"
+    assert dyad =~ "Family first"
+    assert cited_back?(c, sober, harbor)
+  end
 end

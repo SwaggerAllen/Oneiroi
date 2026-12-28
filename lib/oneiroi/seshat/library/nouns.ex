@@ -506,7 +506,7 @@ defmodule Oneiroi.Seshat.Library.Nouns do
         })
 
       if accept,
-        do: {:ok, [answer | revise(v, %{"text" => p["text"], "labels" => v["labels"]}, c.by)]},
+        do: {:ok, [answer | revise(v, accepted(p, v), c.by)]},
         else: {:ok, [answer]}
     else
       nil -> refuse("No open proposed wording with that id on a current part.")
@@ -587,6 +587,16 @@ defmodule Oneiroi.Seshat.Library.Nouns do
   defp named(_prior, %{"links" => links}), do: List.wrap(links)
   defp named(nil, _), do: []
   defp named(v, _), do: carried(v)
+
+  # An accepted wording links what the proposal's text cites, which
+  # propose_wording checked exist, and the links the version it replaces
+  # named apart from its text.
+  defp accepted(p, v),
+    do: %{
+      "text" => p["text"],
+      "labels" => v["labels"],
+      "links" => Enum.uniq((p["links"] || []) ++ carried(v))
+    }
 
   defp carried(v),
     do: (v["links"] || []) -- (NounView.cited(v["text"]) ++ List.wrap(v["replaced_by"]))
@@ -700,15 +710,11 @@ defmodule Oneiroi.Seshat.Library.Nouns do
   # A new version of a statement or framing part: a marker in the old
   # version's domain says it is no longer current, so a reader who
   # reaches the old one and not the new reads the part as absent, never
-  # as its earlier words (kumbukumbu/memory#9). Unless the caller gives
-  # them, its links are its own text's and those the old one carried
-  # apart from its text.
-  def revise(v, fields, by) do
-    fields =
-      Map.put_new_lazy(fields, "links", fn ->
-        Enum.uniq(NounView.cited(fields["text"] || v["text"]) ++ carried(v))
-      end)
-
+  # as its earlier words (kumbukumbu/memory#9). Every caller names its
+  # links: there is no default, so a revision never links a noun that
+  # does not exist (a missing noun's citation would hide the part from
+  # every reader, kumbukumbu/memory#11).
+  def revise(v, %{"links" => links} = fields, by) when is_list(links) do
     marker =
       NounBook.row("revised", v["noun"], by, %{
         "part" => v["id"],
@@ -758,7 +764,19 @@ defmodule Oneiroi.Seshat.Library.Nouns do
          ]}
 
       current? ->
-        {:ok, revise(v, %{"text" => v["text"], "labels" => labels, "widened" => true}, by)}
+        # Widening changes no words, so it carries the version's own
+        # links unchanged (kumbukumbu/memory#9, #11).
+        {:ok,
+         revise(
+           v,
+           %{
+             "text" => v["text"],
+             "labels" => labels,
+             "links" => v["links"] || [],
+             "widened" => true
+           },
+           by
+         )}
 
       true ->
         refuse("Widen his current wording, not an earlier one.")
