@@ -8,19 +8,25 @@ defmodule Oneiroi.Seshat.Library.Goals do
   ## What a section is
 
   The file is read by its ATX headings. Text before the first heading is
-  his framing. A heading with no words of its own over deeper headings,
+  his framing, and so is the file's title ("# GOALS" and its comment): a
+  top heading at the file's start with words of its own over deeper
+  headings. A heading with no words of its own over deeper headings,
   or over bare bullets alone, only groups: it is kept as a framing part
   marked as a group, rendered while anything it groups is. Each bare
   bullet under a grouping heading is a goal or project of its own, named
   by its words without the marker, rendered under no heading. Any other
   heading with words is a noun section, the heading line kept on his
   list as the line it renders under. A heading naming what lies outside
-  ("Life outside the projects") is framing, verbatim. A section is a goal
-  when its heading, or the grouping heading over it, says goal, and a
-  project otherwise. Each line of a section becomes a part of its own,
-  verbatim with the blank lines after it, so the rendering is the file
-  again; a line that begins "Done looks like", "Status" or "Why" is that
-  part, any other line what the goal or project is.
+  ("Life outside the projects") is framing, verbatim. The nearest heading
+  that says goal or project decides a section's kind: its own, then each
+  grouping heading over it, then the title; a project when none does. A
+  bullet goal is named by its whole item, unwrapped. Each whole
+  paragraph or list item of a section becomes a part, verbatim with the
+  blank lines after it, so the rendering is the file again; a part is
+  split only where the author changes or a line opens with a part's
+  label. A part that opens "Done looks like", "Status" or "Why" is that
+  part, any other what the goal or project is; a wrapped line inside it
+  decides nothing.
 
   ## Whose a line is
 
@@ -28,9 +34,9 @@ defmodule Oneiroi.Seshat.Library.Goals do
   edits, his accepted proposals). A line seeded by an upload carries no
   author of its own. A line the text itself marks as hers ("[Entry added
   by <her name> ...]", "[Added by the resident ...]") is hers, whoever's
-  version wrote it, and the mark reaches the entry it closes (the list
-  item or paragraph it ends): each line of it written by the same
-  version as the mark, or by an upload. A line the history shows another
+  version wrote it, and the mark reaches the whole entry it closes, back
+  to the mark before it in the section or to the section's heading: each
+  line of it written by the same version as the mark, or by an upload. A line the history shows another
   version of his wrote stays his. Her
   lines are offered to him as observations and never made his words.
 
@@ -52,6 +58,8 @@ defmodule Oneiroi.Seshat.Library.Goals do
   @common [%{"kind" => "common_room"}]
   @heading ~r/\A([#]{1,6})[ \t]+(.*?)[ \t#]*\n?\z/
   @bullet ~r/\A[-*+][ \t]+/
+  @item ~r/\A[ \t]*(?:[-*+]|\d+[.)])[ \t]+/
+  @label ~r/\A[*_]*(?:Done looks like|Status|Why)[*_]*[ \t]*:/
   @near 0.85
 
   # ---- reading ----
@@ -163,18 +171,20 @@ defmodule Oneiroi.Seshat.Library.Goals do
   end
 
   # Each entry's text; a group only while something after it, up to the
-  # next framing part, is rendered; a merged noun once.
+  # next framing part, is rendered, every group still open over it kept
+  # (a deeper group closes none above it); a merged noun once.
   defp sections(entries) do
     {out, _seen, pending} =
-      Enum.reduce(entries, {[], MapSet.new(), nil}, fn
+      Enum.reduce(entries, {[], MapSet.new(), []}, fn
         {:framing, nil}, acc ->
           acc
 
-        {:framing, %{"group" => true} = f}, {out, seen, _} ->
-          {out, seen, f["text"]}
+        {:framing, %{"group" => true} = f}, {out, seen, pending} ->
+          level = level(f["text"])
+          {out, seen, Enum.reject(pending, &(level(&1) >= level)) ++ [f["text"]]}
 
         {:framing, f}, {out, seen, _} ->
-          {[joined(out, f["text"]) | out], seen, nil}
+          {[joined(out, f["text"]) | out], seen, []}
 
         {:noun, nil, _, _}, acc ->
           acc
@@ -182,7 +192,7 @@ defmodule Oneiroi.Seshat.Library.Goals do
         {:noun, doc, heading, tail}, {out, seen, pending} ->
           if doc.statement == [] or MapSet.member?(seen, doc.noun),
             do: {out, seen, pending},
-            else: {section(out, pending, doc, heading, tail), MapSet.put(seen, doc.noun), nil}
+            else: {section(out, pending, doc, heading, tail), MapSet.put(seen, doc.noun), []}
       end)
 
     _ = pending
@@ -193,8 +203,15 @@ defmodule Oneiroi.Seshat.Library.Goals do
     head = if is_nil(heading), do: "## #{doc.name}\n\n", else: heading
     body = Enum.reduce(doc.statement, head, &(&2 <> joined([&2], &1["text"])))
     body = if tail == "", do: body, else: body <> joined([body], tail)
-    out = if pending, do: [joined(out, pending) | out], else: out
+    out = Enum.reduce(pending, out, &[joined(&2, &1) | &2])
     [joined(out, body) | out]
+  end
+
+  defp level(text) do
+    case Regex.run(~r/\A#+/, text) do
+      [hashes] -> String.length(hashes)
+      _ -> 7
+    end
   end
 
   # Text after text that does not end its line starts on a line of its own.
@@ -299,8 +316,8 @@ defmodule Oneiroi.Seshat.Library.Goals do
   def rows(id, r, content, migration, existing) do
     {authors, history} = blame(id, content || "")
     lines = String.split(content || "", ~r/(?<=\n)/, trim: true)
-    blocks = blocks(lines)
-    hers = hers(r, lines, authors, blocks)
+    hers = hers(r, lines, authors, blocks(lines))
+    blocks = blocks(lines, &{MapSet.member?(hers, &1), Map.get(authors, &1, %{})[:by]})
     docs = NounView.project(existing, fn _ -> true end)
     mint = minter(migration)
 
@@ -551,13 +568,36 @@ defmodule Oneiroi.Seshat.Library.Goals do
   # The file's blocks in order: framing and sections, each with its
   # chunks (a line and the blank lines after it), the line numbers
   # counting from 0.
-  def blocks(lines) do
+  # `owner` gives each line's author, a part never spanning two.
+  def blocks(lines, owner \\ fn _ -> nil end) do
     indexed = Enum.with_index(lines)
     {pre, rest} = Enum.split_while(indexed, fn {l, _} -> not heading?(l) end)
-    heads = split_heads(rest)
-    pre_block = if pre == [], do: [], else: [%{type: :framing, group: false, chunks: chunks(pre)}]
-    pre_block ++ classify(heads, [])
+    {title, heads, groups} = title(pre, split_heads(rest), owner)
+
+    pre_block =
+      if pre == [], do: [], else: [%{type: :framing, group: false, chunks: chunks(pre, owner)}]
+
+    pre_block ++ title ++ classify(heads, groups, owner)
   end
+
+  # The file's title ("# GOALS" and its comment): a top heading at its
+  # start with words of its own over deeper headings is his framing, and
+  # gives a kind only where no nearer heading does.
+  defp title(pre, [s | rest] = heads, owner) do
+    {_lead, after_lead} = Enum.split_while(s.body, &blank?/1)
+
+    if Enum.all?(pre, &blank?/1) and s.level == 1 and after_lead != [] and
+         not bullets?(after_lead) and match?([%{level: l} | _] when l > 1, rest) do
+      {[%{type: :framing, group: false, chunks: chunks([{s.head, s.line} | s.body], owner)}],
+       rest, [s]}
+    else
+      {[], heads, []}
+    end
+  end
+
+  defp title(_pre, heads, _owner), do: {[], heads, []}
+
+  defp blank?({l, _}), do: String.trim(l) == ""
 
   defp heading?(line), do: Regex.match?(@heading, line)
 
@@ -573,9 +613,9 @@ defmodule Oneiroi.Seshat.Library.Goals do
     ]
   end
 
-  defp classify([], _groups), do: []
+  defp classify([], _groups, _owner), do: []
 
-  defp classify([s | rest], groups) do
+  defp classify([s | rest], groups, owner) do
     groups = Enum.reject(groups, &(&1.level >= s.level))
     words = Enum.reject(s.body, fn {l, _} -> String.trim(l) == "" end)
     deeper = match?([%{level: l} | _] when l > s.level, rest)
@@ -586,26 +626,26 @@ defmodule Oneiroi.Seshat.Library.Goals do
     cond do
       Regex.match?(~r/outside/i, s.title) ->
         [
-          %{type: :framing, group: false, chunks: chunks([{s.head, s.line} | s.body])}
-          | classify(rest, groups)
+          %{type: :framing, group: false, chunks: chunks([{s.head, s.line} | s.body], owner)}
+          | classify(rest, groups, owner)
         ]
 
       words == [] and deeper ->
         [
           %{type: :framing, group: true, chunks: [%{line: s.line, text: head_text}]}
-          | classify(rest, [s | groups])
+          | classify(rest, [s | groups], owner)
         ]
 
       words == [] ->
         [
           %{type: :framing, group: false, chunks: [%{line: s.line, text: head_text}]}
-          | classify(rest, groups)
+          | classify(rest, groups, owner)
         ]
 
       bullets?(after_lead) ->
         group = %{type: :framing, group: true, chunks: [%{line: s.line, text: head_text}]}
-        items = for item <- items(after_lead), do: bullet(item, kind)
-        [group | items] ++ classify(rest, groups)
+        items = for item <- items(after_lead), do: bullet(item, kind, owner)
+        [group | items] ++ classify(rest, groups, owner)
 
       true ->
         section = %{
@@ -614,27 +654,38 @@ defmodule Oneiroi.Seshat.Library.Goals do
           name: s.title,
           heading: head_text,
           line: s.line,
-          chunks: chunks(after_lead)
+          chunks: chunks(after_lead, owner)
         }
 
-        [section | classify(rest, groups)]
+        [section | classify(rest, groups, owner)]
     end
   end
 
+  # The nearest heading saying project or goal decides: its own, then
+  # each group over it, the title last; a project when none does.
   defp kind(title, groups) do
-    if Enum.any?([title | Enum.map(groups, & &1.title)], &Regex.match?(~r/goal/i, &1)) and
-         not Regex.match?(~r/project/i, title),
-       do: "goal",
-       else: "project"
+    Enum.find_value([title | Enum.map(groups, & &1.title)], "project", fn t ->
+      cond do
+        Regex.match?(~r/project/i, t) -> "project"
+        Regex.match?(~r/goal/i, t) -> "goal"
+        true -> nil
+      end
+    end)
   end
 
-  defp bullets?(lines) do
-    match?([{first, _} | _] when is_binary(first), lines) and
-      Regex.match?(@bullet, elem(hd(lines), 0)) and
-      Enum.all?(lines, fn {l, _} ->
-        String.trim(l) == "" or Regex.match?(@bullet, l) or Regex.match?(~r/\A[ \t]+\S/, l)
+  # Bullets alone: each line blank, an item, indented, or a wrapped
+  # line straight after another line.
+  defp bullets?([{first, _} | _] = lines) do
+    texts = Enum.map(lines, &elem(&1, 0))
+
+    Regex.match?(@bullet, first) and
+      Enum.all?(Enum.zip(["" | texts], texts), fn {prev, l} ->
+        String.trim(l) == "" or Regex.match?(@item, l) or Regex.match?(~r/\A[ \t]+\S/, l) or
+          String.trim(prev) != ""
       end)
   end
+
+  defp bullets?(_), do: false
 
   defp items(lines) do
     lines
@@ -649,23 +700,44 @@ defmodule Oneiroi.Seshat.Library.Goals do
     )
   end
 
-  defp bullet([{first, i} | _] = item, kind) do
-    name = first |> String.replace(@bullet, "") |> String.trim()
-    %{type: :section, kind: kind, name: name, heading: "", line: i, chunks: chunks(item)}
+  # A bullet goal is named by its whole item, unwrapped, up to a blank
+  # line or a nested item.
+  defp bullet([{first, i} | more] = item, kind, owner) do
+    wrapped =
+      more
+      |> Enum.map(&elem(&1, 0))
+      |> Enum.take_while(&(String.trim(&1) != "" and not Regex.match?(@item, &1)))
+
+    name = Enum.map_join([String.replace(first, @bullet, "") | wrapped], " ", &String.trim/1)
+    %{type: :section, kind: kind, name: name, heading: "", line: i, chunks: chunks(item, owner)}
   end
 
-  defp chunks(lines) do
+  # Parts: each whole paragraph or list item with the blank lines after
+  # it, a heading on its own, a new one begun by a line opening with a
+  # part's label ("Done looks like:", "Status:", "Why:") or where the
+  # author changes, never by a wrapped line.
+  defp chunks(lines, owner) do
     lines
     |> Enum.chunk_while(
-      [],
-      fn {l, _} = x, acc ->
-        if String.trim(l) != "" and acc != [],
-          do: {:cont, Enum.reverse(acc), [x]},
-          else: {:cont, [x | acc]}
+      {[], nil},
+      fn {l, _} = x, {acc, last} ->
+        cond do
+          String.trim(l) == "" -> {:cont, {[x | acc], last}}
+          acc != [] and begins?(x, hd(acc), last, owner) -> {:cont, Enum.reverse(acc), {[x], x}}
+          true -> {:cont, {[x | acc], x}}
+        end
       end,
-      fn acc -> {:cont, Enum.reverse(acc), []} end
+      fn
+        {[], _} -> {:cont, {[], nil}}
+        {acc, _} -> {:cont, Enum.reverse(acc), {[], nil}}
+      end
     )
     |> Enum.map(fn [{_, i} | _] = c -> %{line: i, text: Enum.map_join(c, &elem(&1, 0))} end)
+  end
+
+  defp begins?({l, i}, {prev, _}, last, owner) do
+    String.trim(prev) == "" or is_nil(last) or heading?(elem(last, 0)) or heading?(l) or
+      Regex.match?(@item, l) or Regex.match?(@label, l) or owner.(i) != owner.(elem(last, 1))
   end
 
   # ---- whose each line is ----
@@ -735,8 +807,9 @@ defmodule Oneiroi.Seshat.Library.Goals do
   end
 
   # Her lines: those her own edits wrote, and the lines of the entry her
-  # mark closes that the history gives no other author: written by the
-  # same version as the mark, or by one that names no author (an upload).
+  # mark closes (back to the mark before it or the section's heading)
+  # that the history gives no other author: written by the same version
+  # as the mark, or by one that names no author (an upload).
   defp hers(r, lines, authors, blocks) do
     own = "resident:" <> r.id
 
@@ -746,9 +819,9 @@ defmodule Oneiroi.Seshat.Library.Goals do
     marked =
       for b <- blocks,
           range = block_range(b),
-          i <- range,
-          mark?(r, Enum.at(lines, i)),
-          j <- entry(lines, i, range),
+          marks = Enum.filter(range, &mark?(r, Enum.at(lines, &1))),
+          i <- marks,
+          j <- entry(lines, i, range, marks),
           unknown?(authors[j]) or authors[j] == authors[i],
           into: MapSet.new(),
           do: j
@@ -788,28 +861,18 @@ defmodule Oneiroi.Seshat.Library.Goals do
     first..last
   end
 
-  # The entry a mark closes: its own line's list item or paragraph, or,
-  # when the mark stands alone, the one just before it.
-  defp entry(lines, i, range) do
-    alone = Regex.match?(~r/\A\s*(?:[-*+]\s+)?\[[^\]]*\]\s*\z/, Enum.at(lines, i))
-    start = if alone, do: skip_blank(lines, i - 1, range.first), else: i
-    first = back(lines, start, range.first)
-    if first <= i, do: Enum.to_list(first..i), else: [i]
-  end
+  # The entry a mark closes: every line back to the mark before it in
+  # the same section, or to the section's heading.
+  defp entry(lines, i, range, marks) do
+    first = if heading?(Enum.at(lines, range.first)), do: range.first + 1, else: range.first
 
-  defp skip_blank(lines, j, lo) do
-    if j > lo and String.trim(Enum.at(lines, j)) == "", do: skip_blank(lines, j - 1, lo), else: j
-  end
+    start =
+      case Enum.filter(marks, &(&1 < i)) do
+        [] -> first
+        before -> List.last(before) + 1
+      end
 
-  defp back(lines, j, lo) do
-    line = Enum.at(lines, j)
-
-    cond do
-      j <= lo -> max(j, lo)
-      Regex.match?(@bullet, line) or heading?(line) -> j
-      String.trim(Enum.at(lines, j - 1)) == "" or heading?(Enum.at(lines, j - 1)) -> j
-      true -> back(lines, j - 1, lo)
-    end
+    Enum.to_list(min(start, i)..i)
   end
 
   # A chunk is hers when its own line is.
