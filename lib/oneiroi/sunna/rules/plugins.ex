@@ -11,11 +11,12 @@ defmodule Oneiroi.Sunna.Rules.Plugins do
   """
 
   alias Oneiroi.Sunna.Rules.Plugins.Builtin
+  alias Oneiroi.Sunna.Rules.Plugins.Checkin
   alias Oneiroi.Sunna.Rules.Plugins.Manifest
 
   # The manifest sources, each a module with `manifests/0`. A plugin's
   # own file adds itself here (checkin, influencer).
-  @sources [Builtin]
+  @sources [Builtin, Checkin]
 
   @table %{
     "draft" => "queue.draft",

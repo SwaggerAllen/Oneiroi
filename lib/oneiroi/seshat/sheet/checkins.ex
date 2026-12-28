@@ -35,24 +35,50 @@ defmodule Oneiroi.Seshat.Sheet.Checkins do
     Sunna.house_checkin_tick(household_id, local, checkins)
   end
 
-  def step(%{id: h, household: h}, s),
-    do: Household.open_checkin(h, s["key"], s["label"], s["day"])
+  # ---- the plugins' callbacks (sunna/checkins#7, #8), named by their manifests ----
 
-  def step(r, s) do
-    thread = "threads/checkin-#{s["day"]}-#{s["key"]}"
-    prefs = Enum.find(s["recipients"], %{}, &(&1["id"] == r.id))
-    note = note(r.id, s, prefs, thread)
+  @doc """
+  `checkin.thread`'s run (sunna/checkins#8): the household thread
+  `threads/checkin-<day>-<name>` opened with the check-in's words,
+  idempotently by its path, its result the thread. The day is the local
+  day of the task's `scheduled_for`; with no timing, the household's
+  local day now.
+  """
+  def run_step(%{household_id: h, act: %{settings: s}, task: %{timing: t}}) do
+    Household.open_checkin(h, s["name"], s["label"], day(h, t))
+  end
+
+  defp day(h, t) do
+    case Sunna.scheduled_local(t) do
+      %{day: day} when is_binary(day) ->
+        day
+
+      _ ->
+        %{zone: zone} = Gaia.house_checkins(h)
+        Clock.now() |> DateTime.shift_zone!(zone) |> DateTime.to_date() |> Date.to_iso8601()
+    end
+  end
+
+  @doc """
+  `checkin.reply` in a house's thread (sunna/checkins#8): the house's
+  wake of her with the thread's path, her words and her parts, her note
+  built before her wake's manifest; quiet hours do not hold it.
+  """
+  def reply(%{resident_id: id, household_id: h, act: %{settings: s}, run: run} = ctx, thread) do
+    at = Sunna.scheduled_local(ctx.task.timing)
+    words = %{"prompt" => s["words"], "parts" => s["parts"]}
+    note = note(id, %{"label" => s["label"], "day" => at.day}, words, thread)
 
     note =
-      if r.number > 1,
-        do: "Retry of #{s["key"]} #{s["day"]} #{s["time"]} #{s["zone"]}.\n" <> note,
+      if run.number > 1,
+        do: "Retry of #{s["name"]} #{at.day} #{at.time} #{at.zone}.\n" <> note,
         else: note
 
-    Turns.house_working_during(r.household, r.id, thread, fn ->
-      Sunna.wake_for_house(r.id, note, @actor, nil,
-        wake_refs: %{thread: thread, checkin_run: r.run_id},
+    Turns.house_working_during(h, id, thread, fn ->
+      Sunna.wake_for_house(id, note, @actor, nil,
+        wake_refs: %{thread: thread, checkin_run: run.id},
         # Her part as the house wrote it, never the frame (kumbukumbu#249).
-        recall: if(prefs["prompt"] in [nil, ""], do: :none, else: prefs["prompt"])
+        recall: if(s["words"] in [nil, ""], do: :none, else: s["words"])
       )
     end)
   end
@@ -91,7 +117,7 @@ defmodule Oneiroi.Seshat.Sheet.Checkins do
   @doc "The witness sets a house check-in."
   def set(%Actor{} = actor, key, label, time) do
     with {:ok, id} <- Household.member_household(actor),
-         :ok <- Gaia.set_house_checkin(id, key, label, time, actor),
+         :ok <- Sunna.set_house_schedule(id, key, label, time, actor, []),
          do: list(actor)
   end
 

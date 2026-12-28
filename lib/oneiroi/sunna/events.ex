@@ -23,8 +23,27 @@ defmodule Oneiroi.Sunna.Events do
     # time today is not missed today, it waits for tomorrow. Version 2
     # adds what the note carries (sunna#28): `parts`, the catalog's keys
     # checked, and `prompt`, the witness's own words; a version 1 event
-    # reads as the note it always was, the dates and no words.
-    use Oneiroi.Event, version: 2, fields: [:id, :key, :label, :time, :day, :parts, :prompt]
+    # reads as the note it always was, the dates and no words. Version 3
+    # makes it a schedule (sunna/checkins#3): `template`, `project`,
+    # `roles` (the holder of each role the template leaves open) and
+    # `holds` (sunna/checkins#6); nil on an older event, filled once by
+    # the conversion (`CheckinsConverted`, sunna/checkins#9).
+    use Oneiroi.Event,
+      version: 3,
+      added: [:template, :project, :roles, :holds],
+      fields: [
+        :id,
+        :key,
+        :label,
+        :time,
+        :day,
+        :parts,
+        :prompt,
+        :template,
+        :project,
+        :roles,
+        :holds
+      ]
   end
 
   defimpl Commanded.Event.Upcaster, for: CheckinSet do
@@ -34,8 +53,23 @@ defmodule Oneiroi.Sunna.Events do
 
   defmodule CheckinChanged do
     # Carries the day it was changed on, so one changed after its time
-    # today waits for tomorrow (spec §6.7). Version 2 as CheckinSet's.
-    use Oneiroi.Event, version: 2, fields: [:id, :key, :label, :time, :day, :parts, :prompt]
+    # today waits for tomorrow (spec §6.7). Versions 2 and 3 as CheckinSet's.
+    use Oneiroi.Event,
+      version: 3,
+      added: [:template, :project, :roles, :holds],
+      fields: [
+        :id,
+        :key,
+        :label,
+        :time,
+        :day,
+        :parts,
+        :prompt,
+        :template,
+        :project,
+        :roles,
+        :holds
+      ]
   end
 
   defimpl Commanded.Event.Upcaster, for: CheckinChanged do
@@ -49,6 +83,15 @@ defmodule Oneiroi.Sunna.Events do
 
   defmodule CheckinsCutOver do
     use Oneiroi.Event, version: 1, fields: [:id]
+  end
+
+  defmodule CheckinsConverted do
+    # Each check-in recorded before it named a template, made a schedule
+    # once (sunna/checkins#9): `schedules`, one map per key converted,
+    # its `template`, `project`, `roles` and `holds`. Recorded once per
+    # resident's schedule stream; key, label, time, words, parts and the
+    # day's guard are untouched.
+    use Oneiroi.Event, version: 1, fields: [:id, :schedules]
   end
 
   defmodule CheckinRunChanged do

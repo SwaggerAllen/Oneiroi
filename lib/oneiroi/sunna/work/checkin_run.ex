@@ -1,6 +1,8 @@
 defmodule Oneiroi.Sunna.Work.CheckinRun do
   @moduledoc """
-  The one-turn runs on Work (sunna#261). A claim compares its predecessor,
+  The one-turn runs of a scheduled task's steps on Work (sunna/checkins#5;
+  the module keeps its first name, as its events do). A run with no turn
+  ends `done` with its result (`thread` on one recorded before). A claim compares its predecessor,
   including the initial nil. Keep ended runs so a delayed duplicate gets
   the original turn and outcome even after a successful retry.
   """
@@ -48,7 +50,7 @@ defmodule Oneiroi.Sunna.Work.CheckinRun do
        when is_binary(turn), do: event(c, r.number)
 
   defp transition(%{action: a} = c, %{state: "claimed"} = r)
-       when a in ["cut", "blocked", "skipped", "thread"], do: event(c, r.number)
+       when a in ["cut", "blocked", "skipped", "done", "thread"], do: event(c, r.number)
 
   defp transition(%{action: a, turn: t} = c, %{state: "running", turn: t} = r)
        when a in ["completed", "failed"], do: event(c, r.number)

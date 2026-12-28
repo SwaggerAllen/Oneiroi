@@ -257,7 +257,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
   defp taken(act, c) do
     assignee =
       cond do
-        act.type == "checkin-thread" and c.actor.kind == :job -> "platform"
+        c.actor.kind == :job and Rules.platform_run?(act) -> "platform"
         Rules.assignee_unknown?(act.assignee) -> me(c.actor)
         true -> act.assignee
       end
@@ -493,7 +493,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
 
   # Her work line's own job (sunna#109): it fails the activity a stop
   # ended, on her behalf, its actor saying it was the line, not she.
-  defp work_line?(%{kind: :job, id: "checkins"}), do: true
+  defp work_line?(%{kind: :job, id: "schedule"}), do: true
   defp work_line?(%{kind: :job, id: "sunna_work"}), do: true
   defp work_line?(_actor), do: false
 
@@ -508,7 +508,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
   # could work an activity but never skip one), or an optional
   # activity's assignee. A review guarding the next layer stays unskipped
   # whoever asks (sunna#82).
-  defp may_skip(%{scheduled: true}, _, %{kind: :job, id: "checkins"}), do: :ok
+  defp may_skip(%{scheduled: true}, _, %{kind: :job, id: "schedule"}), do: :ok
 
   defp may_skip(task, act, actor) do
     mine = me(actor)

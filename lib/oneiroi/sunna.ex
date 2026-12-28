@@ -169,7 +169,7 @@ defmodule Oneiroi.Sunna do
   @spec set_checkin(String.t(), String.t() | nil, String.t(), String.t(), Oneiroi.Actor.t()) ::
           {:ok, String.t()} | {:error, term()}
   defexport(set_checkin(resident_id, key, label, time, actor),
-    do: Schedules.set_checkin(resident_id, key, label, time, actor)
+    do: Checkins.set_resident_schedule(resident_id, key, label, time, actor, [])
   )
 
   @doc "Sets a check-in with what its note carries (sunna#28): `parts:` from `CheckinParts.keys/0`, `prompt:` the witness's words; either left out keeps what it had."
@@ -183,8 +183,26 @@ defmodule Oneiroi.Sunna do
         ) ::
           {:ok, String.t()} | {:error, term()}
   defexport(set_checkin(resident_id, key, label, time, actor, opts),
-    do: Schedules.set_checkin(resident_id, key, label, time, actor, opts)
+    do: Checkins.set_resident_schedule(resident_id, key, label, time, actor, opts)
   )
+
+  @doc "Sets a house check-in's schedule on the household's clock (sunna/checkins#3): `template:`, `project:`, `roles:`; a template that would leave a step with nobody is refused, naming the step."
+  @spec set_house_schedule(
+          String.t(),
+          String.t(),
+          String.t(),
+          String.t(),
+          Oneiroi.Actor.t(),
+          keyword()
+        ) ::
+          :ok | {:error, term()}
+  defexport(set_house_schedule(h, key, label, time, actor, opts),
+    do: Checkins.set_house_schedule(h, key, label, time, actor, opts)
+  )
+
+  @doc "A task's local day, HH:MM and zone from its timing (sunna/queue#36), nils with none."
+  @spec scheduled_local(map() | nil) :: map()
+  defexport(scheduled_local(timing), span: false, do: Checkins.local(timing))
 
   @doc "Deletes a check-in."
   @spec delete_checkin(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
@@ -224,9 +242,9 @@ defmodule Oneiroi.Sunna do
     do: Checkins.house_tick(h, local, checkins)
   )
 
-  @doc "Runs a scheduled house step through its run fence."
-  @spec house_checkin_step(map(), function()) :: term()
-  defexport(house_checkin_step(args, house), do: Checkins.step_perform(args, house))
+  @doc "Runs a scheduled task's step through its run fence (sunna/checkins#5)."
+  @spec scheduled_step(map()) :: term()
+  defexport(scheduled_step(args), do: Checkins.step_perform(args))
   @doc "Records the sole turn start under a check-in run."
   @spec checkin_start(String.t(), String.t(), String.t()) :: term()
   defexport(checkin_start(id, run, turn), do: Checkins.step_start(id, run, turn))

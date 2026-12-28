@@ -12,11 +12,14 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Rules.Assignee
   alias Oneiroi.Sunna.Rules.Graph, as: G
+  alias Oneiroi.Sunna.Rules.Plugins
 
   @name 80
   @words 4_000
   @verb 40
-  @roles ~w(author witness peer builder unknown)
+  # `resident` is an open role the opener or the schedule fills;
+  # `each-resident` opens one step for every resident (sunna/queue#36).
+  @roles ~w(author witness peer builder unknown resident each-resident)
 
   @doc "The longest note or outcome, in characters."
   def words, do: @words
@@ -400,15 +403,15 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
          do: {:ok, opening_holders(c, layers)}
   end
 
-  # The job holds the thread from TaskOpened, even before ActivityTaken.
-  # "platform" stays outside the choices a member can assign.
-  defp opening_holders(
-         %{actor: %{kind: :job, id: "checkins"}, checkin: %{"kind" => "house"}},
-         [[%{type: "checkin-thread"} = thread] | rest]
-       ),
-       do: [[%{thread | assignee: "platform"}] | rest]
+  # A step whose plugin's run is the platform's (sunna/queue#26) is held
+  # by the platform from TaskOpened, even before ActivityTaken. "platform"
+  # stays outside the choices a member can assign.
+  defp opening_holders(_c, layers), do: Enum.map(layers, &Enum.map(&1, fn act -> held(act) end))
 
-  defp opening_holders(_, layers), do: layers
+  defp held(act), do: if(platform_run?(act), do: Map.put(act, :assignee, "platform"), else: act)
+
+  @doc "Whether an activity's plugin runs it as the platform, with no turn (sunna/queue#26)."
+  def platform_run?(act), do: match?(%{run: %{turns_to: :platform}}, Plugins.resolve(act))
 
   @doc """
   The first step that is a question, named; nil when none is. A question

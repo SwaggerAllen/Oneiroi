@@ -91,6 +91,9 @@ defmodule Oneiroi.Sunna.Rules do
     do: Graph.wait_cleared_words(on, task, removed)
   )
 
+  @doc "See `QueueRules.platform_run?/1`."
+  defexport(platform_run?(act), span: false, do: QueueRules.platform_run?(act))
+
   @doc "See `QueueRules.blank_nil/1`."
   defexport(blank_nil(v), span: false, do: QueueRules.blank_nil(v))
 
@@ -213,6 +216,21 @@ defmodule Oneiroi.Sunna.Rules do
 
   @doc "See `Plugins.guarded?/1`."
   defexport(plugins_guarded?(act), span: false, do: Plugins.guarded?(act))
+
+  @doc "See `Plugins.Checkin.templates/0`."
+  defexport(checkin_templates(), span: false, do: Plugins.Checkin.templates())
+
+  @doc "See `Plugins.Checkin.project/0`."
+  defexport(checkin_project(), span: false, do: Plugins.Checkin.project())
+
+  @doc "See `Plugins.Checkin.resident_schedule/2`."
+  defexport(checkin_resident_schedule(resident_id, parts),
+    span: false,
+    do: Plugins.Checkin.resident_schedule(resident_id, parts)
+  )
+
+  @doc "See `Plugins.Checkin.house_schedule/0`."
+  defexport(checkin_house_schedule(), span: false, do: Plugins.Checkin.house_schedule())
 
   @doc "See `WorkDecision.decide/1`."
   defexport(work_decision_decide(facts), span: false, do: WorkDecision.decide(facts))

@@ -30,7 +30,6 @@ defmodule Oneiroi.Sunna.Queue.Household do
   alias Oneiroi.Sunna.Rules
 
   defstruct projects: %{},
-            checkin_names: [],
             templates: %{},
             next_task: 1,
             tasks: %{},
@@ -71,18 +70,6 @@ defmodule Oneiroi.Sunna.Queue.Household do
   ]
 
   # ---- projects and templates ----
-
-  @checkins ~w(resident-checkin house-checkin)
-  def execute(_, %C.DefineTemplate{name: name, actor: a})
-      when name in @checkins and (a.kind != :job or a.id != "checkins"), do: reserved()
-
-  def execute(_, %C.CloseProject{slug: "check-ins"}), do: reserved()
-
-  def execute(_, %C.OpenProject{slug: "check-ins", actor: a})
-      when a.kind != :job or a.id != "checkins", do: reserved()
-
-  def execute(_, %C.OpenTask{project: p, template: t, checkin: nil})
-      when p == "check-ins" or t in @checkins, do: reserved()
 
   # A delegated session's project and template are the fire's alone
   # (sunna#264): a task opens in `sessions` only by a fire, and a fire
@@ -180,7 +167,9 @@ defmodule Oneiroi.Sunna.Queue.Household do
         id: c.id,
         number: n,
         project: c.project,
-        slug: c.slug
+        slug: c.slug,
+        # A task a schedule opens has no backlog place (sunna/checkins#5).
+        placed: is_nil(c.checkin)
       }
     end
   end
@@ -304,7 +293,6 @@ defmodule Oneiroi.Sunna.Queue.Household do
   # ---- apply ----
 
   def apply(%__MODULE__{} = s, %E.ProjectOpened{} = e) do
-    s = if e.slug == "check-ins", do: record_checkin_name(s, e.slug, e.actor), else: s
     %{s | projects: Map.put(s.projects, e.slug, %{status: "open", owner: e.owner})}
   end
 
@@ -312,17 +300,19 @@ defmodule Oneiroi.Sunna.Queue.Household do
     do: %{s | projects: Map.update!(s.projects, e.slug, &%{&1 | status: "closed"})}
 
   def apply(%__MODULE__{} = s, %E.TemplateDefined{} = e) do
-    s = if e.name in @checkins, do: record_checkin_name(s, e.name, e.actor), else: s
     %{s | templates: Map.put(s.templates, e.name, e.layers)}
   end
 
   # A task numbered here, or opened here before the split: its number,
   # project and slug.
   def apply(%__MODULE__{} = s, %E.TaskNumbered{} = e),
-    do: numbered(s, e.number, e.project, e.slug)
+    do: numbered(s, e.number, e.project, e.slug, e.placed != false)
 
   def apply(%__MODULE__{} = s, %E.TaskOpened{} = e),
-    do: %{numbered(s, e.number, e.project, e.slug) | opened_here: [e.number | s.opened_here]}
+    do: %{
+      numbered(s, e.number, e.project, e.slug, is_nil(e.checkin))
+      | opened_here: [e.number | s.opened_here]
+    }
 
   def apply(%__MODULE__{} = s, %E.QueueRestreamed{}), do: %{s | restreamed: true}
 
@@ -402,11 +392,11 @@ defmodule Oneiroi.Sunna.Queue.Household do
     end
   end
 
-  defp numbered(s, n, project, slug),
+  defp numbered(s, n, project, slug, placed),
     do: %{
       s
       | next_task: n + 1,
-        tasks: Map.put(s.tasks, n, %{number: n, project: project, slug: slug})
+        tasks: Map.put(s.tasks, n, %{number: n, project: project, slug: slug, placed: placed})
     }
 
   # ---- shared readers ----
@@ -438,20 +428,6 @@ defmodule Oneiroi.Sunna.Queue.Household do
   end
 
   # ---- checks ----
-
-  # Replay establishes provenance even for names taken before cutover.
-  defp record_checkin_name(s, name, %{kind: :job, id: "checkins"}),
-    do: %{s | checkin_names: [name | List.delete(s.checkin_names, name)]}
-
-  defp record_checkin_name(s, name, _),
-    do: %{s | checkin_names: List.delete(s.checkin_names, name)}
-
-  defp reserved,
-    do:
-      {:error,
-       Error.new(:sunna_queue_not_yours, :sunna_checkin_reserved,
-         named: "Check-ins are opened only by the schedule"
-       )}
 
   defp sessions_only,
     do:
@@ -524,7 +500,9 @@ defmodule Oneiroi.Sunna.Queue.Household do
 
   defp entry(_s, _e), do: nil
 
-  defp rankable?(s, n), do: match?(%{project: p} when p != "check-ins", s.tasks[n])
+  # Only a task with a backlog place is ranked (sunna/checkins#5).
+  # A task numbered before the flag (an older event or snapshot) reads as placed.
+  defp rankable?(s, n), do: is_map(s.tasks[n]) and Map.get(s.tasks[n], :placed) != false
 
   defp batch_entry(s, batch, tasks, open) do
     tasks = List.wrap(tasks)

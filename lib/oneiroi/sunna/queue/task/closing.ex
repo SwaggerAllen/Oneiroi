@@ -149,7 +149,8 @@ defmodule Oneiroi.Sunna.Queue.Task.Closing do
          )}
   end
 
-  defp owner_or_witness(%{scheduled: true}, %{kind: :job, id: "checkins"}), do: :ok
+  # Expiry: the platform drops a task its schedule opened (sunna/checkins#5).
+  defp owner_or_witness(%{scheduled: true}, %{kind: :job, id: "schedule"}), do: :ok
 
   defp owner_or_witness(task, actor) do
     if actor.kind == :witness or me(actor) == task.owner,

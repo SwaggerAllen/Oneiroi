@@ -189,23 +189,32 @@ defmodule Oneiroi.Sunna.Queue.Task do
     end
   end
 
+  # A task a schedule opened (sunna/checkins#5): a step whose plugin's
+  # close is the platform's (sunna/queue#26) is moved by the schedule
+  # alone, apart from the queue's ordinary skip, block and drop; a retry
+  # is a reopen, which goes through the schedule. Every other step moves
+  # by the queue's ordinary rules.
   defp scheduled_move(s, c) do
-    case s.tasks[Map.get(c, :task)] do
-      %{scheduled: true} -> checkin_move(c)
+    with %{scheduled: true} <- s.tasks[Map.get(c, :task)],
+         %{} = act <- s.acts[Map.get(c, :act)],
+         %{close: :platform} <- Rules.plugins_resolve(act) do
+      platform_move(c)
+    else
       _ -> :ok
     end
   end
 
-  defp checkin_move(%{actor: %{kind: :job, id: "checkins"}}), do: :ok
+  defp platform_move(%{actor: %{kind: :job, id: "schedule"}}), do: :ok
 
-  defp checkin_move(%type{})
+  defp platform_move(%type{})
        when type in [C.NoteTask, C.DropTask, C.SkipActivity, C.BlockActivity], do: :ok
 
-  defp checkin_move(_),
+  defp platform_move(_),
     do:
       {:error,
-       Error.new(:sunna_queue_not_ready, :sunna_checkin_schedule_only,
-         named: "The schedule runs this check-in. Retry a failed or blocked step."
+       Error.new(:sunna_queue_not_ready, :sunna_queue_schedule_runs_step,
+         named:
+           "The schedule runs this step and the platform ends it. Retry a failed or blocked step."
        )}
 
   defp dispatch_part(Rests, s, c), do: Rests.execute(s, c)

@@ -111,8 +111,11 @@ defmodule Oneiroi.Sunna.Queue do
   @doc "See `Reads.backlog/1`."
   defexport(backlog(household_id), do: Reads.backlog(household_id))
 
-  @doc "See `Reads.checkin/2`."
-  defexport(checkin(h, slug), do: Reads.checkin(h, slug))
+  @doc "See `Reads.scheduled_task/3`."
+  defexport(scheduled_task(h, project, slug), do: Reads.scheduled_task(h, project, slug))
+
+  @doc "See `Reads.template/2`."
+  defexport(template(household_id, name), do: Reads.template(household_id, name))
 
   @doc "See `Reads.closed_lines/2`."
   defexport(closed_lines(household_id, tasks), do: Reads.closed_lines(household_id, tasks))
@@ -144,8 +147,8 @@ defmodule Oneiroi.Sunna.Queue do
   @doc "See `Reads.now?/1`."
   defexport(now?(card), do: Reads.now?(card))
 
-  @doc "See `Reads.open_checkins/2`."
-  defexport(open_checkins(h, s), do: Reads.open_checkins(h, s))
+  @doc "See `Reads.open_scheduled/2`."
+  defexport(open_scheduled(h, s), do: Reads.open_scheduled(h, s))
 
   @doc "See `Reads.open_questions/2`."
   defexport(open_questions(household_id, answerer),
@@ -539,6 +542,11 @@ defmodule Oneiroi.Sunna.Queue do
   @doc "See `Templates.layers_for/3`."
   defexport(templates_layers_for(household_id, attrs, owner),
     do: Templates.layers_for(household_id, attrs, owner)
+  )
+
+  @doc "See `Templates.resolve/6`."
+  defexport(templates_resolve(household_id, layers, owner, roles, slots, residents),
+    do: Templates.resolve(household_id, layers, owner, roles, slots, residents)
   )
 
   @doc "See `Templates.starters/0`."

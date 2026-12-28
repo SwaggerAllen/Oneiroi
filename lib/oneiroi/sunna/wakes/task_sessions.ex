@@ -30,7 +30,10 @@ defmodule Oneiroi.Sunna.Wakes.TaskSessions do
   end
 
   @impl Commanded.Event.Handler
-  def handle(%{actor: %{kind: :job, id: "checkins"}}, _metadata), do: :ok
+  # A schedule's own moves notify nobody ("checkins" before the rename).
+  def handle(%{actor: %{kind: :job, id: id}}, _metadata) when id in ["schedule", "checkins"],
+    do: :ok
+
   def handle(%E.TaskCompleted{} = e, _metadata), do: release(e, "complete")
   def handle(%E.TaskDropped{} = e, _metadata), do: release(e, "dropped")
   def handle(%E.TaskArchived{} = e, _metadata), do: release(e, "archived")

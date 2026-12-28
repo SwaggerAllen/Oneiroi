@@ -24,7 +24,13 @@ defmodule Oneiroi.Sunna.Events.Queue do
   # A task's number given by the household (sunna#124), with the project
   # and slug it keeps unique there; the task's own stream opens it.
   defmodule TaskNumbered do
-    use Oneiroi.Event, version: 1, fields: [:id, :number, :project, :slug]
+    # Version 2 adds `placed`: false for a task a schedule opened, which
+    # has no backlog place (sunna/checkins#5); nil on version 1, read as
+    # placed.
+    use Oneiroi.Event,
+      version: 2,
+      added: [:placed],
+      fields: [:id, :number, :project, :slug, :placed]
   end
 
   defmodule TaskOpened do

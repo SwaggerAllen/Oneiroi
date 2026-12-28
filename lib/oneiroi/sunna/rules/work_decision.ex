@@ -26,7 +26,7 @@ defmodule Oneiroi.Sunna.Rules.WorkDecision do
   alias Oneiroi.Sunna.Work.Rest
 
   @doc "The queue facts that hold a step back before its work line's limits apply."
-  def step_hold(%{scheduled_checkin: true}), do: {:closed, :checkin}
+  def step_hold(%{scheduled_checkin: true}), do: {:closed, :schedule}
 
   def step_hold(%{mark: m}) when is_map(m),
     do: {:questionable, "Questionable — #{m["marker"]} asked #{m["question"]}"}

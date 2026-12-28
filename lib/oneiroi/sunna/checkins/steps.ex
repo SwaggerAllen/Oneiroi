@@ -1,8 +1,18 @@
 defmodule Oneiroi.Sunna.Checkins.Steps do
   @moduledoc """
-  Schedule-driven task moves (sunna#261). Line serializes the decision.
-  Task moves reflect that decision and are repairable from it on a tick.
-  The household lock orders opening, expiry and repair with task moves.
+  The steps of a task a schedule opened (sunna/checkins#5): started by
+  who holds each, in place of the lines. A step whose plugin's run is one
+  turn of her chat or the platform's own (sunna/queue#26) is run here,
+  under the run fence: each run its id on the holder's work stream, one
+  live run a step, one turn a run, a cut only before any turn, a retry
+  reading the previous run first. Its delivery is its plugin's (the
+  manifest's `impl`, called by name); any other step is started on its
+  holder's line (`Oneiroi.Sunna.Work.start_step/3`).
+
+  Line serializes the decision. Task moves reflect that decision and are
+  repairable from it on a tick. The household lock orders opening,
+  expiry and repair with task moves. Nothing here names a plugin, a
+  step's type, a template or a project.
   """
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
@@ -20,18 +30,43 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
   alias Oneiroi.Sunna.Work
   alias Oneiroi.Sunna.Work.Line
 
-  @job Actor.new(:job, "checkins")
-  @house :"Elixir.Oneiroi.Seshat.Sheet.TurnWorker"
-  @resident :"Elixir.Oneiroi.Sunna.Work.Worker"
+  @job Actor.new(:job, "schedule")
+  @worker :"Elixir.Oneiroi.Sunna.Work.Worker"
+  # A step queued before the one worker took every step (one release).
+  @older :"Elixir.Oneiroi.Seshat.Sheet.TurnWorker"
 
   def work(id), do: Commanded.aggregate_state(Oneiroi.Commanded, Line, "work-#{id}")
 
-  defp holder(h, %{type: "checkin-thread"}), do: h
-  defp holder(_, %{assignee: "resident:" <> id}), do: id
+  defp manifest(a), do: Rules.plugins_resolve(a)
+  defp platform?(a), do: Rules.platform_run?(a)
+
+  # Run here: a plugin whose run is one turn or the platform's, with its
+  # callbacks named.
+  defp one_turn?(a) do
+    case manifest(a) do
+      %{impl: impl, run: %{turns_to: to}} when is_atom(impl) and not is_nil(impl) ->
+        to in [:main_chat, :platform]
+
+      _ ->
+        false
+    end
+  end
+
+  # Whose work stream a step's runs live on: the household's for a step
+  # the platform runs, else its holder's.
+  defp holder(h, a) do
+    if platform?(a), do: h, else: Rules.assignee_resident_id(a.assignee)
+  end
 
   defp latest(h, a) do
-    s = work(holder(h, a))
-    s.checkin_runs[s.checkin_steps[{h, a.act_id}]]
+    case holder(h, a) do
+      nil ->
+        nil
+
+      id ->
+        s = work(id)
+        s.checkin_runs[s.checkin_steps[{h, a.act_id}]]
+    end
   end
 
   defp change(r, action, turn, reason, actor \\ @job) do
@@ -59,19 +94,21 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
   defp start_turn(r, turn) do
     with {:ok, [_]} <- change(r, "start", turn, nil) do
       # Only the winning turn delivered the note (sunna#71, #261).
-      s = Queue.task(r.household, r.task).task.checkin
-      _ = record_wake(r, s)
+      _ = record_wake(r, ctx_of(r))
       :ok
     end
   end
 
-  defp record_wake(r, %{"kind" => "house"} = s) do
-    thread = "threads/checkin-#{s["day"]}-#{s["key"]}"
-    Wake.log_run(r.id, "checkin", [%{kind: "post", thread: thread}], household_id: r.household)
-  end
+  defp record_wake(r, %{slots: %{"thread" => thread}} = ctx) when is_binary(thread),
+    do:
+      Wake.log_run(r.id, "checkin", [%{kind: "post", thread: thread}],
+        household_id: ctx.household_id
+      )
 
-  defp record_wake(r, s),
-    do: Wake.log_run(r.id, "checkin", [%{kind: "checkin", key: s["key"], day: s["day"]}])
+  defp record_wake(r, %{act: %{settings: s}, task: %{timing: t}}),
+    do: Wake.log_run(r.id, "checkin", [%{kind: "checkin", key: s["name"], day: local(t).day}])
+
+  defp record_wake(_, _), do: :ok
 
   def ended(id, run_id, turn, result) do
     state = if match?({:ok, _}, result), do: "completed", else: "failed"
@@ -79,6 +116,7 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
   end
 
   defp failure({:error, %{kind: k}}), do: to_string(k)
+  defp failure({:error, why}) when is_binary(why), do: why
   defp failure({:error, _}), do: "wake failed"
   defp failure(_), do: nil
 
@@ -90,7 +128,7 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
 
   def advance(%{task: %{status: "open", household_id: h} = task, layers: layers}) do
     for a <- List.flatten(layers), a.view in ["ready", "active", "blocked", "failed"] do
-      reconcile(task, a, latest(h, a))
+      if one_turn?(a), do: reconcile(task, a, latest(h, a)), else: start_on_line(task, a)
     end
 
     :ok
@@ -98,12 +136,23 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
 
   def advance(_), do: :ok
 
-  defp reconcile(t, %{view: "ready"} = a, nil), do: claim(t, a, nil, @job, "Scheduled check-in")
+  # A step whose run is its holder's line's (a draft, a review) is started
+  # there, by who holds it (sunna/work#9).
+  defp start_on_line(t, %{view: "ready"} = a) do
+    case provided(Work, :start_step, 3) do
+      nil -> :ok
+      work -> work.start_step(t.household_id, t.number, a.act_id)
+    end
+  end
+
+  defp start_on_line(_, _), do: :ok
+
+  defp reconcile(t, %{view: "ready"} = a, nil), do: claim(t, a, nil, @job, "Scheduled step")
   defp reconcile(_, _, nil), do: :ok
 
   defp reconcile(t, a, %{state: "claimed"} = r) do
     activate(t, a, r.reason)
-    if abandoned?(t, r), do: cut(r, "job left behind")
+    if abandoned?(r), do: cut(r, "job left behind")
   end
 
   defp reconcile(_, _, %{state: "running"}), do: :ok
@@ -123,7 +172,9 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
       "skipped" ->
         move(t, a, C.SkipActivity, note: note)
 
-      "thread" ->
+      # A run with no turn that ended with its result ("thread" on a run
+      # recorded before the generic name).
+      done when done in ["done", "thread"] ->
         with :ok <- move(t, a, C.FinishActivity, note: note),
              do: advance(Queue.task(t.household_id, t.number))
 
@@ -132,13 +183,12 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
     end
   end
 
-  defp worker(%{checkin: %{"kind" => "house"}}), do: @house
-  defp worker(_), do: @resident
-
-  defp abandoned?(t, r) do
+  defp abandoned?(r) do
     DateTime.diff(Clock.now(), r.at) > 120 and
       not Scope.platform(fn ->
-        Enum.any?(Jobs.attempts(worker(t), %{"run_id" => r.run_id}), &carrying?/1)
+        Enum.any?([@worker, @older], fn w ->
+          Enum.any?(Jobs.attempts(w, %{"run_id" => r.run_id}), &carrying?/1)
+        end)
       end)
   end
 
@@ -170,7 +220,7 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
 
     with {:ok, [r]} <- change(ref, "claim", nil, note, actor),
          :ok <- activate(t, a, note),
-         {:ok, _} <- Jobs.enqueue(worker(t), %{"checkin_step" => r.id, "run_id" => r.run_id}) do
+         {:ok, _} <- Jobs.enqueue(@worker, %{"checkin_step" => r.id, "run_id" => r.run_id}) do
       :ok
     end
   end
@@ -193,20 +243,35 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
     with {:ok, _} <- Queue.dispatch_move(c), do: :ok
   end
 
+  @doc """
+  Expiry (sunna/checkins#5): each run still live with no turn started is
+  cut, then the task is settled and dropped as the platform, the drop's
+  note naming the occurrence whose claim expired it. Each part can run
+  again.
+  """
   def expire(t, why) do
     h = t.household_id
     page = Queue.task(h, t.number)
 
-    with :ok <- stop_unstarted(page, "cut", why),
-         {:ok, _} <-
-           Queue.dispatch_move(%C.DropTask{
-             id: h,
-             actor: @job,
-             at: Clock.now(),
-             task: t.number,
-             note: why
-           }),
-         do: :ok
+    with :ok <- stop_unstarted(page, "cut", why), do: drop(h, t.number, why)
+  end
+
+  # Settlement then drop (sunna/queue#37), the runs part's; the plain drop
+  # until it is there.
+  defp drop(h, n, why) do
+    if queue = provided(Queue, :drop_settled, 4) do
+      with {:ok, _} <- queue.drop_settled(h, n, @job, why), do: :ok
+    else
+      with {:ok, _} <-
+             Queue.dispatch_move(%C.DropTask{
+               id: h,
+               actor: @job,
+               at: Clock.now(),
+               task: n,
+               note: why
+             }),
+           do: :ok
+    end
   end
 
   defp stop_unstarted(page, action, why) do
@@ -226,6 +291,11 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
     end
   end
 
+  @doc """
+  A skip, block or drop on a task a schedule opened, by the queue's
+  ordinary rules (sunna/checkins#9): the step's live run is ended first,
+  which its fence refuses once a turn has started under it.
+  """
   def manual(h, c) do
     if Oneiroi.Commanded.Middleware.Actor.problems(c) == [] do
       Queue.locked(h, fn -> manual_move(Queue.task(h, c.task), c) end)
@@ -234,11 +304,8 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
     end
   end
 
-  defp manual_move(_, %{actor: %{kind: k}}) when k != :witness,
-    do: refused("Only a witness may change this check-in")
-
   defp manual_move(%{task: %{status: status}}, _) when status != "open",
-    do: refused("Check-in task is closed")
+    do: refused("The task is closed")
 
   defp manual_move(page, %C.DropTask{} = c) do
     with :ok <- stop_unstarted(page, "blocked", c.note),
@@ -247,19 +314,19 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
   end
 
   defp manual_move(page, c) do
-    a = Enum.find(List.flatten(page.layers), &(&1.act_id == c.act))
+    case Enum.find(List.flatten(page.layers), &(&1.act_id == c.act)) do
+      nil ->
+        refused("Name a step of this task")
 
-    cond do
-      is_nil(a) or a.type == "checkin-thread" ->
-        refused("Name a resident's check-in step")
-
-      is_struct(c, C.BlockActivity) and
-          (not is_nil(c.waits_on) or not Rules.words?(c.reason, 500)) ->
-        refused("Block with a reason and no task wait")
-
-      true ->
-        manual_step(latest(c.id, a), c)
+      a ->
+        manual_then_advance(a, c)
     end
+  end
+
+  # A skip can open the next layer, whose steps the schedule starts.
+  defp manual_then_advance(a, c) do
+    with :ok <- manual_step(if(one_turn?(a), do: latest(c.id, a)), c),
+         do: advance(Queue.task(c.id, c.task))
   end
 
   defp manual_step(%{state: state} = r, c) when state in ["running", "claimed"] do
@@ -270,11 +337,18 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
          do: :ok
   end
 
-  defp manual_step(%{state: state}, _) when state in ["completed", "thread", "skipped"],
+  defp manual_step(%{state: state}, _) when state in ["completed", "done", "thread", "skipped"],
     do: refused("This step has finished")
 
   defp manual_step(_, c), do: with({:ok, _} <- Queue.dispatch_move(c), do: :ok)
 
+  @doc """
+  A retry (sunna/checkins#5): a reopen of a failed or blocked step of the
+  occurrence's own task, reading its last run first, in the one path that
+  claims its next run. By the task's owner or a witness, or the step's
+  holder where her plugin gives her one (`returns.retry`) or the bell
+  names her failed run (`expected`, brain#89).
+  """
   def retry(h, n, act, note, actor, expected \\ nil) do
     Queue.locked(h, fn ->
       page = Queue.task(h, n)
@@ -290,25 +364,32 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
   end
 
   defp retry_step(%{status: "dropped"} = t, _, _, _, _),
-    do: refused(t.note || "Check-in task dropped")
+    do: refused(t.note || "The task was dropped")
 
-  defp retry_step(_, nil, _, _, _), do: refused("Unknown check-in step")
+  defp retry_step(_, nil, _, _, _), do: refused("Unknown step")
 
   defp retry_step(t, a, note, actor, expected) do
-    r = latest(t.household_id, a)
+    if one_turn?(a),
+      do: retry_run(t, a, latest(t.household_id, a), note, actor, expected),
+      else: reopen_on_line(t, a, note, actor)
+  end
 
+  defp retry_run(_t, a, nil, _note, _actor, expected), do: unreadable(expected || a.act_id)
+
+  defp retry_run(_t, _a, r, _note, _actor, expected)
+       when is_binary(expected) and expected != r.run_id,
+       do: Work.checkin_run_refuse(r)
+
+  defp retry_run(t, a, r, note, actor, expected) do
     cond do
-      is_nil(r) ->
-        unreadable(expected || a.act_id)
-
-      expected && expected != r.run_id ->
-        Work.checkin_run_refuse(r)
-
-      not authorized?(actor, r, expected) ->
-        refused("Only a witness or the failed turn's resident may retry")
+      not authorized?(actor, t, a, r, expected) ->
+        refused("Only the task's owner, a witness or the step's holder may retry")
 
       not retry_note?(note) ->
         refused("A retry needs a note")
+
+      a.status in ["done", "skipped"] ->
+        reopen_refused(a, r)
 
       a.status not in ["failed", "blocked"] ->
         Work.checkin_run_refuse(r)
@@ -318,48 +399,116 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
     end
   end
 
+  # A done or skipped step whose plugin refuses a reopen refuses it,
+  # naming the run that finished it (sunna/checkins#5).
+  defp reopen_refused(a, r) do
+    case manifest(a) do
+      %{returns: %{reopen: {:refused, words}}} ->
+        {:error,
+         Error.new(:sunna_queue_not_ready, :sunna_checkin_reopen_refused,
+           named: "#{String.capitalize(words)}: #{Work.checkin_run_describe(r)}"
+         )}
+
+      _ ->
+        Work.checkin_run_refuse(r)
+    end
+  end
+
+  # A line's step reopens as the queue reopens it, then its line starts it.
+  defp reopen_on_line(t, a, note, actor) do
+    c = %C.ReopenActivity{
+      id: t.household_id,
+      actor: actor,
+      at: Clock.now(),
+      task: t.number,
+      act: a.act_id,
+      note: note
+    }
+
+    with {:ok, _} <- Queue.dispatch_move(c),
+         do: advance(Queue.task(t.household_id, t.number))
+  end
+
   defp retry_note?(note), do: is_binary(note) and String.trim(note) != ""
 
-  defp authorized?(%{kind: :witness}, _, _), do: true
+  defp authorized?(%{kind: :witness}, _, _, _, _), do: true
 
-  defp authorized?(%{kind: :resident, id: id}, %{id: id}, expected) when is_binary(expected),
-    do: true
+  defp authorized?(actor, t, a, r, expected) do
+    mine = Rules.assignee_of_actor(actor)
 
-  defp authorized?(_, _, _), do: false
+    cond do
+      is_nil(mine) -> false
+      mine == t.owner -> true
+      mine != a.assignee -> false
+      is_binary(expected) and actor.id == r.id -> true
+      true -> match?(%{returns: %{retry: :holder}}, manifest(a))
+    end
+  end
 
   defp refused(words),
     do: {:error, Error.new(:sunna_queue_not_ready, :sunna_checkin_retry, named: words)}
 
   defp unreadable(id), do: refused("Run #{id} could not be read")
 
-  def perform(%{"checkin_step" => id, "run_id" => run_id}, house \\ nil) do
+  # ---- the run's delivery: its plugin's ----
+
+  def perform(%{"checkin_step" => id, "run_id" => run_id}, _older \\ nil) do
     with %{state: "claimed"} = r <- work(id).checkin_runs[run_id],
-         %{task: %{status: "open"} = task, layers: layers} <- Queue.task(r.household, r.task),
+         %{task: %{status: "open"}, layers: layers} = page <- Queue.task(r.household, r.task),
          %{status: "active"} = a <- Enum.find(List.flatten(layers), &(&1.act_id == r.act)) do
-      deliver(r, a, task.checkin, house)
+      deliver(r, a, ctx(r, a, page))
     else
       _ -> :ok
     end
   end
 
-  defp deliver(r, %{type: "checkin-thread"}, s, house) do
-    case house.(r, s) do
-      {:ok, path} -> finish(r, "thread", nil, path)
-      error -> cut(r, failure(error))
+  defp deliver(r, a, ctx) do
+    m = manifest(a)
+
+    with nil <- unwakeable(m, r),
+         nil <- nothing_to_do(m, ctx) do
+      run(r, a, m, ctx)
+    else
+      reason -> finish(r, "skipped", nil, reason)
     end
   end
 
-  defp deliver(r, _, s, house) do
-    case decline(r.id) do
-      nil -> answer(r, if(house, do: house.(r, s), else: resident(r, s)))
-      reason -> finish(r, "skipped", nil, reason)
+  # A plugin that skips a step its holder cannot be woken for
+  # (sunna/checkins#5): held, not open or inactive, named.
+  defp unwakeable(%{run: %{unwakeable: :skip}}, r), do: decline(r.id)
+  defp unwakeable(_, _), do: nil
+
+  defp nothing_to_do(%{nothing_to_do: true, impl: impl}, ctx) do
+    case impl.nothing_to_do(ctx) do
+      {:yes, words} -> words
+      :no -> nil
     end
+  end
+
+  defp nothing_to_do(_, _), do: nil
+
+  defp run(r, a, %{impl: impl}, ctx) do
+    if platform?(a) do
+      case impl.run_step(ctx) do
+        {:ok, result} -> finish(r, "done", nil, result)
+        error -> cut(r, failure(error))
+      end
+    else
+      answer(r, impl.run_step(ctx))
+    end
+  end
+
+  # A function another part provides, named through a variable until it is
+  # there (sunna/checkins#5): the runs part's start and settled drop.
+  defp provided(mod, fun, arity) do
+    if Code.ensure_loaded?(mod) and function_exported?(mod, fun, arity), do: mod
   end
 
   defp answer(_, {:error, %{site: :sunna_checkin_run_fence}} = refusal), do: refusal
   defp answer(_, {:error, %{kind: :brain_session_busy}}), do: {:snooze, 60}
   defp answer(_, :ok), do: :ok
   defp answer(_, {:ok, _}), do: :ok
+  defp answer(r, {:skip, reason}), do: finish(r, "skipped", nil, reason)
 
   defp answer(r, {:error, %{site: :sunna_house_wake_inactive}}),
     do: finish(r, "skipped", nil, "inactive")
@@ -384,21 +533,107 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
     end
   end
 
-  defp resident(r, s) do
-    c = %{label: s["label"], time: s["time"], prompt: s["prompt"], parts: s["parts"]}
-    note = Wake.checkin_note(r.id, c)
+  # ---- what a plugin is handed (the Plugin behaviour's ctx) ----
 
-    Wake.wake_main(r.id, retry_note(r, s, note), @job,
-      surface_kind: :checkin,
-      wake_refs: %{checkin_run: r.run_id},
-      # The witness's own words, when he wrote any, are her recall's; the
-      # frame and the parts never are (kumbukumbu#249).
-      recall: if(s["prompt"] in [nil, ""], do: :none, else: s["prompt"])
-    )
+  defp ctx_of(r) do
+    page = Queue.task(r.household, r.task)
+    a = Enum.find(List.flatten(page.layers), &(&1.act_id == r.act))
+    if a, do: ctx(r, a, page)
   end
 
-  def retry_note(%{number: 1}, _, note), do: note
+  @doc false
+  def ctx(r, a, page) do
+    task = page.task
+    s = task.checkin || %{}
+    timing = Map.get(task, :timing) || timing(s)
 
-  def retry_note(_, s, note),
-    do: "Retry of #{s["key"]} on #{s["day"]} at #{s["time"]} #{s["zone"]}.\n" <> note
+    %{
+      household_id: task.household_id,
+      task: %{number: task.number, title: task.title, timing: timing, owner: task.owner},
+      act: %{
+        id: a.act_id,
+        plugin: Rules.plugins_key(a),
+        holder: a.assignee,
+        slot: Map.get(a, :slot),
+        artifact: Map.get(a, :artifact),
+        settings: settings(task, a, s)
+      },
+      run: %{id: r.run_id, number: r.number, holder: r.id},
+      resident_id: Rules.assignee_resident_id(a.assignee),
+      state: %{},
+      slots: slots(page, a)
+    }
+  end
+
+  # The task's timing (sunna/queue#36), read off the snapshot of a task
+  # opened before the task carried it.
+  defp timing(%{"instant" => i, "zone" => z}),
+    do: %{scheduled_for: i, time_zone: z, closes_at: nil}
+
+  defp timing(_), do: nil
+
+  @doc "A task's local day and HH:MM from its timing, or nils with none."
+  def local(%{scheduled_for: i, time_zone: z}) when is_binary(i) and is_binary(z) do
+    {:ok, at, _} = DateTime.from_iso8601(i)
+    local = DateTime.shift_zone!(at, z)
+
+    %{
+      day: Date.to_iso8601(DateTime.to_date(local)),
+      time: local |> DateTime.to_time() |> Calendar.strftime("%H:%M"),
+      zone: z
+    }
+  end
+
+  def local(%{"scheduled_for" => i, "time_zone" => z}),
+    do: local(%{scheduled_for: i, time_zone: z})
+
+  def local(_), do: %{day: nil, time: nil, zone: nil}
+
+  # A step's settings (sunna/queue#36): the task's own where it carries
+  # them, else the snapshot's (the schedule's, then the holder's own).
+  defp settings(task, a, s) do
+    case Map.get(task, :settings) do
+      %{} = by_step when is_map_key(by_step, a.act_id) ->
+        by_step[a.act_id]
+
+      _ ->
+        base =
+          Map.merge(
+            %{"name" => s["key"], "label" => s["label"]},
+            Map.reject(%{"words" => s["prompt"], "parts" => s["parts"]}, fn {_, v} ->
+              is_nil(v)
+            end)
+          )
+
+        id = Rules.assignee_resident_id(a.assignee)
+
+        case Enum.find(s["recipients"] || [], &(&1["id"] == id)) do
+          nil -> base
+          mine -> Map.merge(base, %{"words" => mine["prompt"], "parts" => mine["parts"]})
+        end
+    end
+  end
+
+  # What earlier steps left for this one (sunna/checkins#8): each done step
+  # with no turn gives its result under its artifact's name; a step given
+  # a citation in its slot has it.
+  defp slots(page, a) do
+    h = page.task.household_id
+
+    earlier =
+      for b <- List.flatten(page.layers),
+          b.act_id != a.act_id,
+          b.status == "done",
+          platform?(b),
+          %{artifact: kind} when is_atom(kind) and kind != :none <- [manifest(b)],
+          %{reason: result} when is_binary(result) <- [latest(h, b)],
+          into: %{},
+          do: {Atom.to_string(kind), result}
+
+    case {Map.get(a, :slot), Map.get(a, :artifact)} do
+      {slot, "slot:" <> _} when is_binary(slot) -> earlier
+      {slot, cited} when is_binary(slot) and is_binary(cited) -> Map.put(earlier, slot, cited)
+      _ -> earlier
+    end
+  end
 end

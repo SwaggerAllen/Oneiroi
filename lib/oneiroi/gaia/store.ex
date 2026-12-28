@@ -179,6 +179,10 @@ defmodule Oneiroi.Gaia.Store do
       field(:key, :string, primary_key: true)
       field(:label, :string)
       field(:time, :string)
+      # The schedule it is (sunna/checkins#3); nil until converted.
+      field(:template, :string)
+      field(:project, :string)
+      field(:roles, :map)
       field(:last_day, :string)
       field(:last_thread, :string)
       field(:last_fired_at, :utc_datetime_usec)

@@ -37,6 +37,11 @@ defmodule Oneiroi.Sunna.Store do
       field(:time, :string)
       field(:parts, {:array, :string}, default: ["dates"])
       field(:prompt, :string)
+      # The schedule it is (sunna/checkins#3, #6); nil until converted.
+      field(:template, :string)
+      field(:project, :string)
+      field(:roles, :map)
+      field(:holds, {:array, :string})
       field(:changed_day, :string)
       field(:last_day, :string)
       field(:last_outcome, :string)

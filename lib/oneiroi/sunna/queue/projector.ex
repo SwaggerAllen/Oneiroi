@@ -43,7 +43,7 @@ defmodule Oneiroi.Sunna.Queue.Projector do
         ", "
       )
 
-    history(multi, %{e | id: e.household}, e.act, "check-in " <> e.action, nil, nil, words)
+    history(multi, %{e | id: e.household}, e.act, "run " <> e.action, nil, nil, words)
   end)
 
   fold(%E.ProjectOpened{} = e, _metadata, fn multi ->
