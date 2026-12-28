@@ -3,7 +3,7 @@ import type { QueueOverview, QueueTask, QueueTaskPage } from '../../api/types';
 import { Field, Said } from '../settings/common';
 import * as css from '../settings/settings.css';
 import { useAction } from '../state/useAction';
-import { holdersOf, nameOf, type Names } from './queueText';
+import { holdersOf, nameOf, REORDER_REASON, type Names } from './queueText';
 import { useQueueSpace } from './queueSpace';
 
 export function Classification({ task, labels, names }: { task: QueueTask; labels: QueueOverview['labels']; names: Names }) {
@@ -87,13 +87,15 @@ export function TaskClassification({ page, overview: q, names }: { page: QueueTa
 }
 
 type Preview = {preview: string; add: QueueTask[]; remove: QueueTask[]; held: QueueTask[]};
-export function BatchControls({batch,rule='',name,top,open,done}: {batch?: number;rule?: string;name?: string;top?: boolean;open?: boolean;done?: () => void}) {
+export function BatchControls({batch,rule='',name,top,open,done,locked=false}: {batch?: number;rule?: string;name?: string;top?: boolean;open?: boolean;done?: () => void;locked?: boolean}) {
   const {api,key} = useQueueSpace();
   const act = useAction(key);
   const [text,setText] = useState(rule);
   const [note,setNote] = useState('');
   const [preview,setPreview] = useState<Preview>();
   const args = batch ? {batch} : {position: top ? 'top' : 'bottom'};
+  // Under a Backlog filter a batch's Manage batch stays, disabled with the reason, and opens nothing (screen:next-house).
+  if (locked) return <details open={false}><summary aria-disabled="true" aria-describedby={REORDER_REASON} onClick={e => e.preventDefault()}>Manage batch</summary></details>;
   const read = async () => setPreview(await api.queueAction<Preview>({action:'batch_preview',rule:text,...args}));
   const save = () => void act.run(async () => {
     try {
