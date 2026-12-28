@@ -269,7 +269,7 @@ defmodule OneiroiWeb.CitationPickerFollowRoutesTest do
     letters = search.("letters", "search_letters")
     results = everything["results"] ++ letters["results"]
 
-    # The picker searches "everything"; a letter is found only in "letters".
+    # A letter is found only in "letters", so the picker asks it beside "everything".
     assert ~w(document bookmark transcript) == Enum.map(everything["results"], & &1["type"])
     assert [%{"type" => "letter", "title" => "#1 · witness → house"}] = letters["results"]
 
