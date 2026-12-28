@@ -5,7 +5,8 @@ defmodule Oneiroi.Sunna.Rules.Plugins.Checks do
   list of sources, with a budget, and a timing variable has the words
   for its absence; every state file it declares has starting contents,
   its fields name nothing a ledger or the queue guards, and the opening's
-  own fields are among them. Pure: the guidance's text is the caller's.
+  own fields are among them; no setting is named for what a ledger or
+  the queue guards, or for a holder (sunna/queue#36). Pure: the guidance's text is the caller's.
   A plugin with any problem does not ship; the registry's test holds
   every shipped manifest to none.
   """
@@ -21,6 +22,10 @@ defmodule Oneiroi.Sunna.Rules.Plugins.Checks do
   # may be named for one, since nothing is decided on a file's word.
   @guarded ~w(decision decisions approval approvals approved approve gate gates send sends sent
               claim claims claimed cursor)
+
+  # A setting is held to the same words, and to the holder the queue
+  # guards too (sunna/queue#36).
+  @guarded_settings @guarded ++ ~w(holder holders assignee assignees)
 
   @doc "The words that name what a ledger or the queue guards (sunna/queue#39)."
   @spec guarded() :: [String.t()]
@@ -39,7 +44,25 @@ defmodule Oneiroi.Sunna.Rules.Plugins.Checks do
     declared = Map.new(m.variables, &{to_string(&1.name), &1})
 
     undeclared(text, declared) ++
-      Enum.flat_map(m.variables, &variable(&1, m)) ++ Enum.flat_map(m.state_files, &state_file/1)
+      Enum.flat_map(m.variables, &variable(&1, m)) ++
+      Enum.flat_map(m.state_files, &state_file/1) ++ Enum.flat_map(m.settings, &setting/1)
+  end
+
+  # A setting carries no decision, approval, gate or holder (sunna/queue#36):
+  # one named for what a ledger or the queue guards fails, as a state
+  # field does (#39).
+  defp setting(s) do
+    name = to_string(Map.get(s, :name))
+
+    if String.downcase(name) in @guarded_settings,
+      do: [
+        problem(
+          :setting_guarded,
+          name,
+          "setting #{name} names what a ledger or the queue guards; a setting carries no decision, approval, gate or holder"
+        )
+      ],
+      else: []
   end
 
   @doc "The `{{name}}` placeholders a text names, each once, in order."

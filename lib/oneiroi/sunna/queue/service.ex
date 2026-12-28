@@ -260,19 +260,20 @@ defmodule Oneiroi.Sunna.Queue.Service do
         {:ok, []}
 
       t ->
-        given? = is_list(attrs[:layers])
+        changed =
+          is_list(attrs[:layers]) &&
+            Rules.gates_given_review_change(t.layers["layers"], layers, attrs[:slots])
 
-        if given? and
-             Rules.gates_loose_reviews(layers) != Rules.gates_loose_reviews(t.layers["layers"]),
-           do:
-             {:error,
-              Error.new(:sunna_queue_gate_act_required, :sunna_queue_open_gates,
-                named:
-                  Rules.gates_gate_act_words(
-                    "the layers given change the reviews of the template #{name}"
-                  )
-              )},
-           else: {:ok, t.layers["drops"] || []}
+        if changed,
+          do:
+            {:error,
+             Error.new(:sunna_queue_gate_act_required, :sunna_queue_open_gates,
+               named:
+                 Rules.gates_gate_act_words(
+                   "the layers given change the reviews of the template #{name}: #{changed}"
+                 )
+             )},
+          else: {:ok, t.layers["drops"] || []}
     end
   end
 
@@ -1310,6 +1311,26 @@ defmodule Oneiroi.Sunna.Queue.Service do
 
         {:refused, words} ->
           {:error, Error.new(:sunna_queue_invalid, :sunna_queue_template_gate, named: words)}
+      end
+    end
+  end
+
+  @doc """
+  A template's gate sheet (sunna/queue#29), as `viewer` may act on it:
+  each review by position with the action valid now, decided by the check
+  `template_gate/4` refuses by, and the Dropped list. Nil for a template
+  the house has not.
+  """
+  def template_gate_sheet(household_id, name, %Actor{} = viewer) do
+    with :ok <- member(household_id, viewer) do
+      case Reads.template(household_id, name) do
+        nil ->
+          nil
+
+        t ->
+          t.layers["layers"]
+          |> Rules.gates_template_sheet(t.layers["drops"] || [], viewer.kind)
+          |> Map.put(:template, name)
       end
     end
   end

@@ -333,9 +333,10 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
       ),
       spec(
         "queue_gate",
-        "Add or drop a gate on a task (sunna/queue#29): the one way a task's reviews change. change: add or drop; note (required) says why. Drop: review, the review's id (\"12.3\"); dropping is the witness's alone, so a resident's drop is refused: ask him with queue_question on your step instead. A decided review is refused (reopen it to change it), and so is one in front of a gated step that already ran; a waived or skipped one is out of force already. The drop is recorded on the task, and the gated step it stood in front of runs on the pin its finish names. Add (yours when you own the task, or a witness's): guards, the gated step it goes in front of (its artifact, destination and action are copied), or position, the 1-based layer the review makes, with spec's artifact, destination and action; spec's name and assignee name the review. An add in front of a gated step that already ran is refused; one in front of a step a drop names ends the drop. Shown in the task's history and on the bell of whoever's step it changes.",
+        "Add or drop a gate on a task (sunna/queue#29): the one way a task's reviews change. change: add or drop; note (required) says why. Drop: review, the review's id (\"12.3\"); dropping is the witness's alone, so a resident's drop is refused: ask him with queue_question on your step instead. A decided review is refused (reopen it to change it), and so is one in front of a gated step that already ran; a waived or skipped one is out of force already. The drop is recorded on the task, and the gated step it stood in front of runs on the pin its finish names. Add (yours when you own the task, or a witness's): guards, the gated step it goes in front of (its artifact, destination and action are copied), or position, the 1-based layer the review makes, with spec's artifact, destination and action; spec's name and assignee name the review. An add in front of a gated step that already ran is refused; one in front of a step a drop names ends the drop. Shown in the task's history and thread and on the bell of whoever's step it changes. On a template instead of a task: template, its name, and review, guards and position by position (\"2.1\", layer 2's first step); any member who may write it adds, the witness alone drops; the change applies to tasks opened after, an open task keeping its gates.",
         %{
           task: %{type: "integer"},
+          template: %{type: "string"},
           change: %{type: "string", enum: ["add", "drop"]},
           review: %{type: "string"},
           guards: %{type: "string"},
@@ -343,7 +344,7 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
           spec: %{type: "object"},
           note: %{type: "string"}
         },
-        [:task, :change, :note],
+        [:change, :note],
         kind: :write,
         holds: :house,
         audience: :house,
@@ -807,19 +808,18 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
     end
   end
 
+  defp run("queue_gate", %{"template" => name} = args, h, actor, _me)
+       when is_binary(name) and name != "" do
+    with :ok <- Sunna.queue_template_gate(h, String.trim(name), gate_attrs(args), actor) do
+      verb = if args["change"] == "drop", do: "dropped", else: "added"
+      "Template #{String.trim(name)}: gate #{verb}; tasks opened from it after carry the change."
+    end
+  end
+
   defp run("queue_gate", args, h, actor, _me) do
     task = numbered(args["task"])
 
-    attrs = %{
-      change: args["change"],
-      review: trimmed(args["review"]),
-      guards: trimmed(args["guards"]),
-      position: args["position"],
-      spec: args["spec"],
-      note: to_string(args["note"] || "")
-    }
-
-    with :ok <- Sunna.queue_change_gate(h, task, attrs, actor) do
+    with :ok <- Sunna.queue_change_gate(h, task, gate_attrs(args), actor) do
       verb = if args["change"] == "drop", do: "dropped", else: "added"
       "Task ##{task}: gate #{verb}.\n\n" <> page_text(h, task)
     end
@@ -1382,4 +1382,15 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
   defp action_words(%{action: a, destination: nil}), do: a
   defp action_words(%{action: a, destination: d}), do: "#{a} to #{d}"
   defp action_words(_none), do: "none"
+
+  defp gate_attrs(args) do
+    %{
+      change: args["change"],
+      review: trimmed(args["review"]),
+      guards: trimmed(args["guards"]),
+      position: args["position"],
+      spec: args["spec"],
+      note: to_string(args["note"] || "")
+    }
+  end
 end

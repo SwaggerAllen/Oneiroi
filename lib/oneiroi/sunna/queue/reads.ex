@@ -562,6 +562,67 @@ defmodule Oneiroi.Sunna.Queue.Reads do
     Enum.reverse(lines)
   end
 
+  @doc """
+  A task's page with the folders its steps name (sunna/queue#40,
+  seshat/citations#2): `folders`, activity id → `%{citation, pin, files}`
+  for each activity whose artifact is a folder's citation at a commit,
+  `files` its listing at that pin (each file's path, title and bytes),
+  what a review of it is shown; read through the wake port, an activity
+  whose folder cannot be read left out. Nil stays nil.
+  """
+  def with_folders(nil, _household_id), do: nil
+
+  def with_folders(%{layers: layers} = page, household_id) do
+    folders =
+      for a <- List.flatten(layers),
+          {slug, path, pin} <- List.wrap(folder_citation(a.artifact)),
+          id = resident_slugged(household_id, slug),
+          is_binary(id),
+          {:ok, rows} <- [work_files(id, :listing, %{folder: path <> "/", at: pin})],
+          into: %{} do
+        {a.act_id,
+         %{
+           citation: a.artifact,
+           pin: pin,
+           files: Enum.map(rows, &Map.take(&1, [:path, :title, :bytes]))
+         }}
+      end
+
+    Map.put(page, :folders, folders)
+  end
+
+  defp folder_citation(c) when is_binary(c) do
+    case Regex.run(~r/\A([^:\/]+):folder\/(.+?)\/?@([0-9A-Za-z]+)\z/, c) do
+      [_all, slug, path, pin] -> {slug, path, pin}
+      nil -> nil
+    end
+  end
+
+  defp folder_citation(_none), do: nil
+
+  defp resident_slugged(household_id, slug) do
+    Enum.find_value(members(household_id), fn
+      %{kind: kind, id: id} when kind in [:resident, "resident"] ->
+        case AgathosDaimon.fetch(id) do
+          {:ok, %{slug: ^slug}} -> id
+          _other -> nil
+        end
+
+      _witness ->
+        nil
+    end)
+  end
+
+  # Her work/ files through the wake port (`Oneiroi.Sunna.Wake`'s
+  # `work_files/3`), named at the call so no compiler sees the edge.
+  defp work_files(resident_id, op, args) do
+    port = Oneiroi.Config.fetch!(:sunna, :wake)
+
+    if Code.ensure_loaded?(port) and function_exported?(port, :work_files, 3),
+      do: port.work_files(resident_id, op, args),
+      else: {:unread, "no port gives her files"}
+  end
+
   # Use the same cards and capacity snapshot the scheduler reads.
   defp slot_waits(nil, _household_id), do: nil
 

@@ -153,6 +153,46 @@ defmodule Oneiroi.Sunna.Rules.Gates do
   def loose_reviews(layers), do: Enum.map(reviews(layers), fn {_a, d, x} -> {d, x} end)
 
   @doc """
+  Whether layers given whole beside a template keep its reviews
+  (sunna/queue#29, #31): the same reviews in order, each its artifact,
+  destination and action. A template's artifact is a slot, so a given
+  artifact matches it when it is the slot's name, `slot:<name>`, or the
+  citation `slots` fills it with; a pin on either side is no difference.
+  Nil when kept, else the first difference, named.
+  """
+  @spec given_review_change([[map()]], [[map()]], map()) :: String.t() | nil
+  def given_review_change(template_layers, given_layers, slots) do
+    slots = Map.new(slots || %{}, fn {k, v} -> {to_string(k), v} end)
+    want = reviews(template_layers)
+    got = reviews(given_layers)
+
+    if length(want) != length(got),
+      do: "the template has #{length(want)} reviews and the layers given #{length(got)}",
+      else:
+        want |> Enum.zip(got) |> Enum.with_index(1) |> Enum.find_value(&review_differs(&1, slots))
+  end
+
+  defp review_differs({{{wa, wd, wx}, {ga, gd, gx}}, k}, slots) do
+    cond do
+      not artifact_matches?(wa, ga, slots) -> "review #{k}'s artifact differs"
+      {wd, wx} != {gd, gx} -> "review #{k}'s destination or action differs"
+      true -> nil
+    end
+  end
+
+  defp artifact_matches?(slot, given, slots) do
+    forms =
+      if is_binary(slot),
+        do: [slot, "slot:" <> slot, slots[slot]] |> Enum.reject(&is_nil/1) |> Enum.map(&bare/1),
+        else: [slot]
+
+    (is_nil(slot) and is_nil(given)) or bare(given) in forms
+  end
+
+  defp bare(v) when is_binary(v), do: v |> String.split("@", parts: 2) |> hd() |> String.trim()
+  defp bare(v), do: v
+
+  @doc """
   The first change a task's new arrangement makes to its set of reviews
   (sunna/queue#31), named, or nil: a review taken out, one added, one
   whose artifact, destination or action changed, or a step made a review
@@ -360,6 +400,101 @@ defmodule Oneiroi.Sunna.Rules.Gates do
   end
 
   defp at_position(_layers, _pos), do: {:refused, "name the step by its position, as 2.1"}
+
+  @doc """
+  A template's gate sheet (sunna/queue#29), as `viewer` may act on it:
+  each review by position, its name, holder and layer, the gated steps it
+  guards, and the action valid now, each decided by `template_change/5`,
+  the check the template's gate act refuses by, with a drop the witness's
+  alone; and the Dropped list, each offering the add that ends it. A
+  template has no history, so every review reads pending and a drop's
+  actor and note are its record's.
+  """
+  @spec template_sheet([[map()]], [map()], atom()) :: map()
+  def template_sheet(layers, drops, viewer_kind) do
+    layers = List.wrap(layers)
+    drops = List.wrap(drops)
+    try = fn attrs -> template_offer(layers, drops, Map.put(attrs, :note, "sheet")) end
+
+    reviews =
+      for {layer, i} <- Enum.with_index(layers),
+          {a, j} <- Enum.with_index(layer),
+          get(a, :type) == "review" do
+        pos = "#{i + 1}.#{j + 1}"
+
+        %{
+          id: pos,
+          name: get(a, :name),
+          holder: get(a, :assignee) || get(a, :role),
+          layer: i + 1,
+          state: "pending",
+          guards: guarded_positions(layers, i, a),
+          drop:
+            if(viewer_kind == :witness,
+              do: try.(%{change: "drop", review: pos}),
+              else:
+                {:refused,
+                 "dropping a gate is the witness's alone; ask him with a queue question"}
+            ),
+          add: try.(%{change: "add", position: i + 1, spec: %{}})
+        }
+      end
+
+    dropped =
+      for d <- drops do
+        add =
+          cond do
+            is_map(get(d, :ended)) ->
+              {:refused, "ended by #{get(get(d, :ended), :actor)}"}
+
+            pos = signed_position(layers, get(d, :gated_signature)) ->
+              try.(%{change: "add", guards: pos, spec: %{}})
+
+            true ->
+              {:refused, "what it named is gone"}
+          end
+
+        %{
+          id: get(d, :id),
+          review: get(d, :review),
+          actor: get(d, :actor),
+          note: get(d, :note),
+          at: get(d, :at),
+          ended: get(d, :ended),
+          add: add
+        }
+      end
+
+    %{reviews: reviews, dropped: dropped}
+  end
+
+  defp template_offer(layers, drops, attrs) do
+    case template_change(layers, drops, attrs, nil, nil) do
+      {:ok, _layers, _drops, _gate} -> :offered
+      {:refused, words} -> {:refused, words}
+    end
+  end
+
+  defp guarded_positions(layers, i, review) do
+    for {a, j} <- Enum.with_index(Enum.at(layers, i + 1) || []),
+        Plugins.gated?(a),
+        guards?(review, a),
+        do: "#{i + 2}.#{j + 1}"
+  end
+
+  # The position of the template step a drop's signature names, or nil.
+  defp signed_position(_layers, sig) when not is_map(sig), do: nil
+
+  defp signed_position(layers, sig) do
+    sig = stringify(sig)
+
+    Enum.find_value(
+      for({layer, i} <- Enum.with_index(layers), {a, j} <- Enum.with_index(layer), do: {a, i, j}),
+      fn {a, i, j} ->
+        if Plugins.gated?(a) and signature(a) == sig, do: "#{i + 1}.#{j + 1}"
+      end
+    )
+  end
 
   # ---- plugin return rules (sunna/queue#32, #33) ----
 
