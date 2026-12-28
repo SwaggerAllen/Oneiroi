@@ -187,17 +187,18 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
       with %{task: %{status: "open"}} = page <- Queue.task(h, n),
            %{view: view} = a when view in ["ready", "active"] <- find(page, act_id) do
         before = line_run(h, a)
-
-        _ =
-          if String.starts_with?(a.type, "checkin-"),
-            do: checkin_steps().advance(page),
-            else: start_held(page, a, manifest(a), h)
-
+        _ = start_line_step(page, a, h)
         started(h, n, a, before)
       else
         _gone_or_taken -> :not_started
       end
     end)
+  end
+
+  defp start_line_step(page, a, h) do
+    if String.starts_with?(a.type, "checkin-"),
+      do: checkin_steps().advance(page),
+      else: start_held(page, a, manifest(a), h)
   end
 
   # Her latest run of a plugin step, or nil.

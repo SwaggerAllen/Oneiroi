@@ -20,6 +20,8 @@ defmodule Oneiroi.Xenia.InfluencerQueueTest do
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Checkins.Steps
   alias Oneiroi.Sunna.Queue
+  alias Oneiroi.Sunna.Queue.Reads
+  alias Oneiroi.Sunna.Queue.Templates
   alias Oneiroi.Sunna.Work.Loop
   alias Oneiroi.Sunna.Work.StepRuns
   alias Oneiroi.Xenia
@@ -408,7 +410,7 @@ defmodule Oneiroi.Xenia.InfluencerQueueTest do
     # The template holds it from his gate act alone: defined from the
     # starter without it, then the gate act's definition.
     assert %{version: 2, layers: %{"layers" => [_, _, [added], _]}} =
-             Oneiroi.Sunna.Queue.Reads.template(c.h, "influencer-day")
+             Reads.template(c.h, "influencer-day")
 
     assert added["assignee"] == "resident:" <> b
     refute Enum.any?(history(c, n), &(&1.what == "gate added"))
@@ -586,7 +588,7 @@ defmodule Oneiroi.Xenia.InfluencerQueueTest do
        c do
     on!(c)
     enabled!(c)
-    [first | _] = Oneiroi.Sunna.Queue.Templates.starters()["influencer-day"].layers
+    [first | _] = Templates.starters()["influencer-day"].layers
 
     :ok =
       Sunna.queue_define_template(
@@ -596,7 +598,7 @@ defmodule Oneiroi.Xenia.InfluencerQueueTest do
           title: "A drafted day",
           layers:
             [[%{name: "Draft", type: "draft", role: "resident", artifact: "notes"}]] ++
-              Oneiroi.Sunna.Queue.Templates.starters()["influencer-day"].layers
+              Templates.starters()["influencer-day"].layers
         },
         c.a
       )

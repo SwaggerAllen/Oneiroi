@@ -460,7 +460,7 @@ defmodule Oneiroi.Xenia.Influencer do
     case delivery_live(resident_id, interaction_pass(resident_id, number), %{}) do
       {false, _} ->
         {:error,
-         Error.new(:xenia_presence_delivery_closed, :xenia_presence_claim_no_delivery,
+         Error.new(:xenia_presence_delivery_closed, :xenia_presence_claim_delivery_not_taken,
            number: number
          )}
 
