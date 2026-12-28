@@ -18,6 +18,7 @@ defmodule Oneiroi.Sunna.Work.Line do
   alias Oneiroi.Sunna.Events
   alias Oneiroi.Sunna.Work.CheckinRun
   alias Oneiroi.Sunna.Work.Rest
+  alias Oneiroi.Sunna.Work.StepRun
 
   # `runs`: her live runs by run id (sunna#163, #169), each its queue's
   # key, task, activity and state (`:running` or `:paused`, sunna#165),
@@ -30,8 +31,12 @@ defmodule Oneiroi.Sunna.Work.Line do
   # `disagreed`: the day's `work_check_disagreed` refs already recorded,
   # `{day, refs}`, only her latest day's kept (sunna#224: once a step a
   # day, so a check resting every minute records one notice, not one a tick).
+  # `step_runs` and `step_latest`: every step run on this stream by its
+  # id, and the latest of each step, `{household, act}` (sunna/work#9, #10).
   defstruct checkin_runs: %{},
             checkin_steps: %{},
+            step_runs: %{},
+            step_latest: %{},
             rested: nil,
             runs: %{},
             parallel: 1,
@@ -42,6 +47,7 @@ defmodule Oneiroi.Sunna.Work.Line do
             disagreed: {nil, MapSet.new()}
 
   def execute(s, %Commands.ChangeCheckinRun{} = c), do: CheckinRun.decide(s, c)
+  def execute(s, %Commands.ChangeStepRun{} = c), do: StepRun.decide(s, c)
 
   # A run's claim (sunna#265, #163): one command, refused by name when a
   # live run of hers holds the activity or its task, when her N places
@@ -383,6 +389,7 @@ defmodule Oneiroi.Sunna.Work.Line do
   ]
 
   def apply(s, %Events.CheckinRunChanged{} = e), do: CheckinRun.fold(s, e)
+  def apply(s, %Events.StepRunChanged{} = e), do: StepRun.fold(s, e)
 
   def apply(%__MODULE__{} = s, %event{}) when event in @retired, do: s
 
