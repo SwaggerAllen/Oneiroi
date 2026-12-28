@@ -26,9 +26,12 @@ defmodule Oneiroi.Seshat.Library.Goals do
 
   Each line takes its author from GOALS.md's history (the seed, her own
   edits, his accepted proposals). A line seeded by an upload carries no
-  author of its own; one the text itself marks as hers ("[Entry added by
-  <her name> ...]", "[Added by the resident ...]") is hers, and the mark
-  reaches the entry it closes: the list item or paragraph it ends. Her
+  author of its own. A line the text itself marks as hers ("[Entry added
+  by <her name> ...]", "[Added by the resident ...]") is hers, whoever's
+  version wrote it, and the mark reaches the entry it closes (the list
+  item or paragraph it ends): each line of it written by the same
+  version as the mark, or by an upload. A line the history shows another
+  version of his wrote stays his. Her
   lines are offered to him as observations and never made his words.
 
   ## One cutover
@@ -709,8 +712,9 @@ defmodule Oneiroi.Seshat.Library.Goals do
     end
   end
 
-  # Her lines: those her own edits wrote, and, where the history gives a
-  # line no author of its own (an upload), the entries her mark closes.
+  # Her lines: those her own edits wrote, and the lines of the entry her
+  # mark closes that the history gives no other author: written by the
+  # same version as the mark, or by one that names no author (an upload).
   defp hers(r, lines, authors, blocks) do
     own = "resident:" <> r.id
 
@@ -722,8 +726,8 @@ defmodule Oneiroi.Seshat.Library.Goals do
           range = block_range(b),
           i <- range,
           mark?(r, Enum.at(lines, i)),
-          unknown?(authors[i]),
           j <- entry(lines, i, range),
+          unknown?(authors[j]) or authors[j] == authors[i],
           into: MapSet.new(),
           do: j
 
