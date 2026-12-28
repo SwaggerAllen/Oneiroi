@@ -491,10 +491,10 @@ defmodule Oneiroi.Sunna.Rules.Gates do
   end
 
   defp template_drop_words(layers, i, review) do
-    drop_words(review) ||
-      Enum.find_value(Enum.at(layers, i + 1) || [], fn a ->
-        if Plugins.gated?(a) and guards?(review, a), do: drop_words(a)
-      end)
+    guarded =
+      for a <- Enum.at(layers, i + 1) || [], Plugins.gated?(a), guards?(review, a), do: a
+
+    review_drop_words(review, guarded)
   end
 
   # The position of the template step a drop's signature names, or nil.
@@ -542,6 +542,28 @@ defmodule Oneiroi.Sunna.Rules.Gates do
   def drop_words(act) do
     case Plugins.resolve(act) do
       %{drop_words: words} when is_binary(words) -> words
+      _none -> nil
+    end
+  end
+
+  @doc """
+  The words a review's drop sheet shows before Save, given the gated
+  activities it guards: its own plugin's (xenia#29), else those of an
+  activity it guards; else, for a review that is the merge (its action
+  merge and nothing gated after it, sunna#118), its plugin's words for
+  dropping the merge (sunna/queue#30). Nil when none has any.
+  """
+  @spec review_drop_words(map(), [map()]) :: String.t() | nil
+  def review_drop_words(review, guarded) do
+    drop_words(review) || Enum.find_value(guarded, &drop_words/1) ||
+      if(guarded == [], do: merge_drop_words(review))
+  end
+
+  defp merge_drop_words(review) do
+    with "merge" <- get(review, :action),
+         %{merge_drop_words: words} when is_binary(words) <- Plugins.resolve(review) do
+      words
+    else
       _none -> nil
     end
   end

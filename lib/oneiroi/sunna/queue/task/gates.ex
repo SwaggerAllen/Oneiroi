@@ -448,10 +448,9 @@ defmodule Oneiroi.Sunna.Queue.Task.Gates do
       drop: offer(drop),
       add: offer(add),
       # The words are the dropped review's own plugin's (influencer.review),
-      # else those of the activity it guards.
-      drop_words:
-        Rules.gates_drop_words(a) ||
-          Enum.find_value(guards, fn g -> Rules.gates_drop_words(s.acts[g]) end)
+      # else those of the activity it guards, else, for the merge's own
+      # review, its plugin's words for dropping the merge (sunna/queue#30).
+      drop_words: Rules.gates_review_drop_words(a, Enum.map(guards, &s.acts[&1]))
     }
   end
 

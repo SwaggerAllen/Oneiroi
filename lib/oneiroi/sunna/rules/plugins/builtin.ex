@@ -24,6 +24,13 @@ defmodule Oneiroi.Sunna.Rules.Plugins.Builtin do
 
   @members [:resident, :witness, :coder]
 
+  # The drop sheet's words for a review that is the merge (sunna#118,
+  # sunna/queue#30): the platform merges only a live merge's review.
+  @merge_drop_words "This review is the pull request's merge. Dropping it means the platform " <>
+                      "will not merge this pull request, and nothing on the task waits for it " <>
+                      "to merge: the witness merges it himself on GitHub. A release step after " <>
+                      "it still waits for main to contain that merge."
+
   @doc "The built-in manifests."
   @spec manifests() :: [Manifest.t()]
   def manifests do
@@ -36,6 +43,7 @@ defmodule Oneiroi.Sunna.Rules.Plugins.Builtin do
         close: :decision,
         guidance: ["queue_transfer_review", "queue_as_built", "queue_range_diff"],
         returns: %{reopen: :allowed, retry: :decide_again},
+        merge_drop_words: @merge_drop_words,
         slot_class: :code
       ),
       m("queue.promote-to-house", "promote-to-house", :document, @members,

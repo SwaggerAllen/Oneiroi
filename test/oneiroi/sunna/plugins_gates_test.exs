@@ -416,6 +416,19 @@ defmodule Oneiroi.Sunna.PluginsGatesTest do
              run(s, gate(32, witness(), change: "drop", review: "32.2", note: "n"))
   end
 
+  test "a review that is the merge carries the words for dropping the merge; one guarding a merge step or naming another action does not" do
+    merge = %{type: "review", artifact: @pr, destination: "staging", action: "merge"}
+    assert Rules.gates_review_drop_words(merge, []) =~ "will not merge this pull request"
+
+    # On an older task the merge step after it is the merge, not the review.
+    step = %{type: "merge", artifact: @pr, destination: "staging"}
+    assert Rules.gates_review_drop_words(merge, [step]) == nil
+
+    send = %{merge | action: "send", destination: "outside"}
+    assert Rules.gates_review_drop_words(send, []) == nil
+    assert Rules.gates_review_drop_words(%{type: "review", artifact: @pr}, []) == nil
+  end
+
   test "A9: a plugin's suggested review is advice: no layer appears until the gate act applies it" do
     act = %{
       id: "9.1",

@@ -358,6 +358,8 @@ The ruling is that gates are the user's to add or drop, code included, and the n
 
 A drop has to leave evidence where an approval would have: the pin the activity actually ran on, beside the id of the act that let it run unreviewed. Freezing a head at the drop would be a review in all but name. Naming the activity rather than a run keeps a rerun under the same decision, and making the add the only way back keeps the history as two acts rather than one rewritten.
 
+Dropping the review that is the merge silently stops the platform's merge, and with it the release behind it, until a person merges by hand; the sheet says so because nothing else on the task would. A merge without a review would be a new rule, so the drop stays allowed and the cost is shown instead.
+
 ## #31
 
 Restated so that the edit, the oldest door through which a review could leave a task unrecorded, routes to the gate act; the rest of sunna#85 is unchanged.

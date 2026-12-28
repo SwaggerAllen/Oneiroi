@@ -337,6 +337,12 @@ defmodule Oneiroi.Sunna.Rules do
   @doc "See `Gates.drop_words/1`."
   defexport(gates_drop_words(act), span: false, do: Gates.drop_words(act))
 
+  @doc "See `Gates.review_drop_words/2`."
+  defexport(gates_review_drop_words(review, guarded),
+    span: false,
+    do: Gates.review_drop_words(review, guarded)
+  )
+
   @doc "See `Gates.suggested/1`."
   defexport(gates_suggested(act), span: false, do: Gates.suggested(act))
 

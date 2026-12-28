@@ -41,6 +41,11 @@ defmodule Oneiroi.Sunna.Rules.Plugins.Manifest do
     # added by the gates part (xenia#29): plain words the drop sheet shows
     # before Save when a review guarding this activity is dropped, or nil
     drop_words: nil,
+    # added by the merge-drop part (sunna/queue#30): plain words the drop
+    # sheet shows before Save when this review is itself the merge (its
+    # action merge, no gated activity after it, sunna#118) and is dropped,
+    # or nil
+    merge_drop_words: nil,
     # [%{key, words}] (sunna/queue#34)
     preconditions: [],
     # [%{name, scope: :root | :task, fields, initial, opening_fields}] (sunna/queue#39)
