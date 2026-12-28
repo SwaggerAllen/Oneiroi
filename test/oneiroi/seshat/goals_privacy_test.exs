@@ -295,7 +295,7 @@ defmodule Oneiroi.Seshat.GoalsPrivacyTest do
   test "his framing citing an unreachable goal is absent from an audience's rendering", c do
     migrate!(c)
     sober = sober!(c)
-    [f] = his(c, "framing", %{"text" => "Days around #{cite(c, sober)}.\n"})
+    [f, %{"op" => "list"}] = his(c, "framing", %{"text" => "Days around #{cite(c, sober)}.\n"})
     assert f["links"] == [sober]
     listed!(c, %{"framing" => f["statement"]})
     refute Goals.render(c.id, c.house) =~ "Days around"
@@ -306,7 +306,10 @@ defmodule Oneiroi.Seshat.GoalsPrivacyTest do
   test "his framing keeps a link he named apart from its text through a revision", c do
     migrate!(c)
     sober = sober!(c)
-    [f] = his(c, "framing", %{"text" => "Days around it.\n", "links" => [sober]})
+
+    [f, %{"op" => "list"}] =
+      his(c, "framing", %{"text" => "Days around it.\n", "links" => [sober]})
+
     listed!(c, %{"framing" => f["statement"]})
 
     [_, v] = his(c, "framing", %{"text" => "Days around it all.\n", "revises" => f["statement"]})
@@ -376,7 +379,10 @@ defmodule Oneiroi.Seshat.GoalsPrivacyTest do
 
   test "his change to a recovery framing part keeps it in recovery", c do
     migrate!(c)
-    [f] = his(c, "framing", %{"text" => "Meetings on Tuesdays.\n", "domain" => "recovery"})
+
+    [f, %{"op" => "list"}] =
+      his(c, "framing", %{"text" => "Meetings on Tuesdays.\n", "domain" => "recovery"})
+
     listed!(c, %{"framing" => f["statement"]})
 
     [_, v] =
