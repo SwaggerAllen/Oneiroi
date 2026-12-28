@@ -26,6 +26,7 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore.Queries do
   alias Oneiroi.Kumbukumbu.RetrievalStore.EdgeTables
 
   alias Oneiroi.Kumbukumbu.RetrievalStore.{
+    Admission,
     CitationEdge,
     Edge,
     Passage,
@@ -1466,6 +1467,7 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore.Queries do
     {person, domain} =
       case admission.room do
         %{person: person, domain: domain} -> {person, domain}
+        :all -> Admission.every_domain()
         _common -> {nil, nil}
       end
 

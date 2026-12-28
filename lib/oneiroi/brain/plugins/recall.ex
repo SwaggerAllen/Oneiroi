@@ -532,7 +532,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
 
   defp snapshot(turn, slug, carried, held) do
     id = turn.resident_id
-    room = Kumbukumbu.domain_now(id, turn.session_key)
+    room = room(turn)
     today = AgathosDaimon.local_day(AgathosDaimon.local_zone(id), Clock.now())
     # The audience a composition is made for on purpose, else none: an
     # ordinary turn recalls whole (kumbukumbu/domains#16).
@@ -1515,7 +1515,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   @spec no_anchors(map(), String.t(), [String.t()], atom()) :: map()
   def no_anchors(turn, slug, carried, reason) do
     id = turn.resident_id
-    room = Kumbukumbu.domain_now(id, turn.session_key)
+    room = room(turn)
     locked = Kumbukumbu.memory_locked_sessions(id)
 
     ctx = %{
@@ -1587,7 +1587,8 @@ defmodule Oneiroi.Brain.Plugins.Recall do
           draws: Enum.map(index.draws, &full.(&1.target)),
           carried: Enum.map(carried, full),
           audience: Map.get(turn, :composed_for),
-          withheld: Map.get(index, :withheld, [])
+          withheld: Map.get(index, :withheld, []),
+          room: room(turn)
         ] ++ expression_opts(turn)
       )
 
@@ -1617,6 +1618,13 @@ defmodule Oneiroi.Brain.Plugins.Recall do
         end
     end
   end
+
+  # The room the turn's recall is read in (kumbukumbu/retrieval#14):
+  # default context's, the conversation's current domain and the common
+  # room; the splat tool's, every domain of hers (`recall_room: :all`),
+  # as a traversal she writes reads.
+  defp room(%{recall_room: :all}), do: :all
+  defp room(turn), do: Kumbukumbu.domain_now(turn.resident_id, turn.session_key)
 
   defp full(_slug, "house/" <> _ = target), do: target
   defp full(slug, target), do: slug <> ":" <> target

@@ -1177,7 +1177,9 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
     {:ok, memo} = Agent.start_link(fn -> %{} end)
 
     try do
-      current = Domains.rooms_current(resident_id, session_key)
+      current =
+        Keyword.get_lazy(opts, :room, fn -> Domains.rooms_current(resident_id, session_key) end)
+
       audience = Keyword.get(opts, :audience)
       admit = splat_admit(memo, {resident_id, session_key, slug, current}, audience)
       # The anchors the recall withheld for the audience before they could
@@ -1364,11 +1366,31 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
       %{kind: _} ->
         records = for c <- kept, do: {c, get_in(metas, [unprefix(c, prefix), :labels])}
         {allowed, withheld} = splat_decide(resident_id, records, audience)
+        # A noun is decided part by part (kumbukumbu/memory#3,
+        # kumbukumbu/retrieval#14): it is there for the audience where any
+        # of its names reaches it, whatever its first part's labels; its
+        # observations are decided each on its own, as the graph's links.
+        {allowed, withheld} = nouns_for(resident_id, prefix, kept, audience, {allowed, withheld})
         note_withheld(memo, withheld)
         allowed
 
       _none ->
         kept
+    end
+  end
+
+  defp nouns_for(resident_id, prefix, kept, audience, {allowed, withheld}) do
+    nouns = for c <- kept, "noun/" <> _ = t <- [unprefix(c, prefix)], do: t
+    owner = Config.fetch!(:kumbukumbu, :records)
+
+    if nouns != [] and Code.ensure_loaded?(owner) and
+         function_exported?(owner, :nouns_reaching, 3) do
+      reaching = MapSet.new(owner.nouns_reaching(resident_id, nouns, audience), &(prefix <> &1))
+      named = MapSet.new(nouns, &(prefix <> &1))
+      allowed = allowed |> MapSet.difference(named) |> MapSet.union(reaching)
+      {allowed, Enum.reject(withheld, &MapSet.member?(reaching, &1["citation"]))}
+    else
+      {allowed, withheld}
     end
   end
 

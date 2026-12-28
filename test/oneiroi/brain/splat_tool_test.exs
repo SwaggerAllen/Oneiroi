@@ -33,6 +33,7 @@ defmodule Oneiroi.Brain.SplatToolTest do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Seshat
+  alias Oneiroi.Seshat.Library.Nouns
   alias Oneiroi.SimaQian
 
   setup do
@@ -140,7 +141,12 @@ defmodule Oneiroi.Brain.SplatToolTest do
   end
 
   defp reached(out) do
-    out |> text() |> String.split("Reached from them:") |> Enum.at(1, "")
+    out
+    |> text()
+    |> String.split("Reached from them:")
+    |> Enum.at(1, "")
+    |> String.split("\nWithheld")
+    |> hd()
   end
 
   defp house_check(ctx, ref), do: Kumbukumbu.delivery_check(ctx.id, nil, ref, ctx.house)
@@ -459,6 +465,112 @@ defmodule Oneiroi.Brain.SplatToolTest do
     assert SplatTool.call("memory_splat_default", %{"clear" => true}, turn(ctx)) =~ "cleared"
     assert Kumbukumbu.splat_default(ctx.id) == nil
     _ = Conversations
+  end
+
+  defp noun(ctx, name, ref) do
+    {:ok, [row | _]} =
+      Nouns.write(
+        ctx.id,
+        %{
+          "op" => "create",
+          "text" => name,
+          "kind" => "person",
+          "source" => "transcript/#{ctx.key}/#{ref}"
+        },
+        ctx.brain
+      )
+
+    row["id"]
+  end
+
+  defp observe(ctx, noun, text, ref) do
+    {:ok, [row | _]} =
+      Nouns.write(
+        ctx.id,
+        %{
+          "op" => "observe",
+          "noun" => noun,
+          "text" => text,
+          "source" => "transcript/#{ctx.key}/#{ref}"
+        },
+        ctx.brain
+      )
+
+    row["id"]
+  end
+
+  test "example 41: for an audience a noun is decided part by part: it arrives with its admitted observations, and a withheld observation's link is not followed",
+       ctx do
+    configure(%{{:kumbukumbu, :splat_reached_per_anchor} => 8})
+    m = ostrom(ctx)
+    beside = bookmark(ctx, "c-1", "two hundred one beside it")
+    private = bookmark(ctx, "c-1", "seventy seven, said in the duet")
+    ray = noun(ctx, "Ray", "c-1")
+    _common = observe(ctx, ray, "Ray first said #{b(ctx, m.anchor)} and #{b(ctx, beside)}", "c-1")
+    duet = observe(ctx, ray, "later, #{b(ctx, private)}", "d-1")
+    noun = "#{ctx.slug}:#{ray}"
+
+    whole = splat(ctx, %{"words" => @ostrom})
+    assert reached(whole) =~ noun
+    assert reached(whole) =~ b(ctx, private)
+
+    out = splat(ctx, %{"words" => @ostrom, "audience" => "household"})
+    assert reached(out) =~ noun
+    assert reached(out) =~ b(ctx, beside)
+    refute reached(out) =~ b(ctx, private)
+
+    # The run keeps the noun with its own labels; the duet part's
+    # domain is in none of them.
+    [_whole, run] = runs(ctx)
+    assert [placed] = Enum.filter(run.record["splat"]["placed"], &(&1["citation"] == noun))
+    refute inspect(placed["labels"]) =~ "duet"
+    _ = duet
+
+    # A noun first named in the duet and named again in the common room
+    # is there for the audience by its common-room name.
+    first_duet = noun(ctx, "Rosa", "d-1")
+
+    {:ok, _} =
+      Nouns.write(
+        ctx.id,
+        %{
+          "op" => "alias",
+          "noun" => first_duet,
+          "text" => "Rosie",
+          "source" => "transcript/#{ctx.key}/c-1"
+        },
+        ctx.brain
+      )
+
+    _ = observe(ctx, first_duet, "Rosa read #{b(ctx, m.anchor)}", "c-1")
+    rosa = "#{ctx.slug}:#{first_duet}"
+    assert reached(splat(ctx, %{"words" => @ostrom, "audience" => "household"})) =~ rosa
+  end
+
+  test "example 20: with no audience, in a common-room conversation, duet records she can open by hand anchor and arrive; default context keeps the door",
+       ctx do
+    # Written in the duet, so its citation is bound for following
+    # (seshat#173); then the conversation goes back to the common room.
+    into_duet(ctx)
+    reached_duet = bookmark(ctx, "d-1", "a page of the duet")
+    duet = bookmark(ctx, "d-1", "Ostrom on the commons, our duet. Cites #{b(ctx, reached_duet)}")
+    :ok = Kumbukumbu.tag_domain(ctx.id, ctx.key, "c-3", nil, nil, ctx.actor)
+    assert Kumbukumbu.domain_now(ctx.id, ctx.key) == nil
+
+    out = splat(ctx, %{"words" => @ostrom})
+    words = text(out)
+    assert words =~ "#{b(ctx, duet)} — similar"
+    assert reached(out) =~ b(ctx, reached_duet)
+    refute words =~ "another domain"
+
+    # Default context in the same conversation keeps the room's door:
+    # nothing arrives from the duet record.
+    room =
+      Kumbukumbu.memory_splat(ctx.id, ctx.key, [
+        %{citation: b(ctx, duet), why: "similar", similarity: 0.7, paragraph: 1}
+      ])
+
+    assert room.placed == []
   end
 
   test "example 43: the dyad, a conversation and an audience that does not resolve are refused by name, nothing embedded or run",

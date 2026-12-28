@@ -365,6 +365,8 @@ defmodule Oneiroi.Seshat.Library.NounBook do
 
   defp room(nil), do: :all
   defp room(%{room: %{person: person, domain: domain}}), do: {person, domain}
+  # Every domain of hers (kumbukumbu/retrieval#14), as the database's check names it.
+  defp room(%{room: :all}), do: {"*", "*"}
   defp room(_common), do: {nil, nil}
 
   # Whether the tree the turn read names another blob of the history than

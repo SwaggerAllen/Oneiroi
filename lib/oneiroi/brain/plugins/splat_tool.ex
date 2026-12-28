@@ -118,6 +118,9 @@ defmodule Oneiroi.Brain.Plugins.SplatTool do
     tool_turn =
       turn
       |> Map.put(:composed_for, splat.audience)
+      # Her deliberate reach, every domain of hers; the room's door is
+      # default context's alone (kumbukumbu/retrieval#14).
+      |> Map.put(:recall_room, :all)
       |> Map.put(:splat, Map.delete(splat, :audience))
       |> Map.delete(:recall)
 

@@ -340,7 +340,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
         true
 
       %{"person" => p, "domain" => d} when is_binary(p) and is_binary(d) ->
-        room == %{person: p, domain: d}
+        room == :all or room == %{person: p, domain: d}
 
       _ ->
         false

@@ -31,7 +31,16 @@ defmodule Oneiroi.Kumbukumbu.Memory.Records do
   @doc "`recall_metadata/2` for many targets in one batch, keyed by target."
   @callback recall_metadata_many(String.t(), [String.t()]) :: map()
   @callback recall_history(String.t(), [String.t()]) :: map()
+
+  @doc """
+  Of the noun documents `nouns` (`noun/<id>`, no slug), those that exist
+  for `audience` (kumbukumbu/memory#3): some name of theirs reaches it,
+  decided part by part by the one decision. A noun none of whose names
+  reaches it is left out.
+  """
+  @callback nouns_reaching(String.t(), [String.t()], map()) :: [String.t()]
   @optional_callbacks recall_metadata: 2,
+                      nouns_reaching: 3,
                       recall_metadata_many: 2,
                       recall_history: 2,
                       bookmark_faces_many: 6

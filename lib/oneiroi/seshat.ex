@@ -752,7 +752,7 @@ defmodule Oneiroi.Seshat do
     do: MemoryReports.report_matches_bookmarks_many(id, current, vectors, floor, mode, numbers)
   )
 
-  @spec annotation_room(map()) :: list() | :outside
+  @spec annotation_room(map()) :: list() | :all | :outside
   defexport(annotation_room(turn), do: MemoryReports.report_matches_room(turn))
 
   @spec transcript_corrections(map()) :: [map()]
@@ -1660,6 +1660,18 @@ defmodule Oneiroi.Seshat do
   @doc "Current identity, revision and labels for retrieval and its inspection."
   @impl Oneiroi.Kumbukumbu.Memory.Records
   defexport(recall_metadata(id, target), do: Citations.record_targets_metadata(id, target))
+
+  @doc "Memory's records port: the nouns of `nouns` some name of which reaches `audience` (kumbukumbu/memory#3), read part by part."
+  @impl Oneiroi.Kumbukumbu.Memory.Records
+  @spec nouns_reaching(String.t(), [String.t()], map()) :: [String.t()]
+  defexport(nouns_reaching(id, nouns, audience),
+    do:
+      id
+      |> Library.noun_book_read_named(audience, :outside, nouns, false)
+      |> elem(0)
+      |> Enum.map(& &1.noun)
+      |> Enum.filter(&(&1 in nouns))
+  )
 
   @doc "`recall_metadata/2` for many targets in one batch, keyed by target."
   @impl Oneiroi.Kumbukumbu.Memory.Records
