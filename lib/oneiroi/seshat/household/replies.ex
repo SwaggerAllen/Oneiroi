@@ -394,7 +394,7 @@ defmodule Oneiroi.Seshat.Household.Replies do
   def kept_words(turn, ownership, text) do
     "Not posted: your turn #{turn.turn_id} in #{turn.thread} (round #{turn.round}) closed at its window, #{Words.iso(turn.expires_at)}, before your answer was posted. Nothing of it reached the house; the turn is recorded as closed by its window, not as a pass. " <>
       ownership <>
-      ~s| Your answer is kept on the turn, and nothing posts it for you: to post it as it stands, household (action: "reply", thread: "#{turn.thread}", kept: #{turn.turn_id}), in your turn there or once its rounds stop. To say something else, reply with content as always. What you said, kept:\n\n| <>
+      ~s| Your answer is kept on the turn, and nothing posts it for you: to post it as it stands, household (action: "reply", thread: "#{turn.thread}", kept: "#{turn.turn_id}"), in your turn there or once its rounds stop. To say something else, reply with content as always. What you said, kept:\n\n| <>
       text
   end
 end

@@ -47,6 +47,8 @@ defmodule Oneiroi.Brain.Tools.Verbs.Address do
     {:task, "task/{n:int}"},
     {:step, "step/{step:step}"},
     {:question, "question/{question:question}"},
+    # An old question's id (sunna#197), a permanent alias of its citation.
+    {:question_alias, "question/{alias:step}"},
     {:mark, "mark/{n:int}"},
     {:batch, "batch/{n:int}"},
     {:letter, "letter/{n:int}"},
@@ -182,7 +184,8 @@ defmodule Oneiroi.Brain.Tools.Verbs.Address do
   defp prefixed("code/" <> rest), do: at(:code, %{"path" => rest})
 
   defp prefixed("succession/" <> rest) do
-    case Regex.run(~r{\A([a-z][a-z0-9-]*):(.+)\z}s, rest) do
+    # Whose succession, by her slug or her name as the roster gives it.
+    case Regex.run(~r{\A([A-Za-z][A-Za-z0-9-]*):(.+)\z}s, rest) do
       [_, name, inner] -> within(inner, "succession", name)
       nil -> nil
     end

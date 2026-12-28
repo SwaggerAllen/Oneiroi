@@ -3894,7 +3894,7 @@
   {
    "key": "household_reply",
    "rule": "{thread} is a thread id or threads/<id>[/...], the id lower case letters, digits and '-', starting with a letter or digit, at most 100 characters (not CONTRACT.md, contract, beats or sheet).",
-   "verb": "The thread in {=target} (threads/<id>, or threads/<id>#<n> for a reply in it) has an id of lower case letters, digits and '-', starting with a letter or digit, at most 100 characters (not CONTRACT.md, contract, beats or sheet).",
+   "verb": "The thread in {=target} (threads/<id>, or threads/<id>#<n> for a reply in it) has an id of lower case letters, digits and '-', starting with a letter or digit, at most 100 characters (never contract, beats or sheet).",
    "source": "lib/oneiroi/seshat/words/paths.ex:63",
    "words": "the household has no thread at that path",
    "call": {

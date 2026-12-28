@@ -71,7 +71,10 @@ defmodule Oneiroi.Brain.Tools.Verbs.Mapping do
 
   @task [task: %{"task" => "n"}]
   @step [step: %{"task" => {:task_of, "step"}, "act" => "step"}]
-  @question [question: %{"task" => {:task_of, "question"}, "question" => "question"}]
+  @question [
+    question: %{"task" => {:task_of, "question"}, "question" => "question"},
+    question_alias: %{"task" => {:task_of, "alias"}, "question" => "alias"}
+  ]
   @mark [mark: %{"task" => "n"}]
   @house_thread [house_path: %{"thread" => "path"}]
   @house_reply [

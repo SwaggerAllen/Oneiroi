@@ -439,13 +439,13 @@ An address stands for the old identifying fields exactly. This table is the whol
 | `writing/<slug>.md`, in `list` `writing-references` and in `attach` with `conversation/this` | `slug`, which is the path without `writing/` and `.md` |
 | `repo/<path>`, `code/<path>`, `pr/<n>`, `pr/<n>/diffs` | `path` in her repository; `path` in the platform's source; `number` |
 | `threads/x`, `tasks/…`, `shared/…`, `CONTRACT.md`, `SHEET.md`, `house:<path>`, a house or housemate's citation | `thread` or `path` on the house's shelf, with `space` left out |
-| `threads/x#5`, `threads/x#trunk` | `in_reply_to: 5` when replying, `post` when reacting |
+| `threads/x#5`, `threads/x#trunk` | `in_reply_to: 5` when replying, `post` when reacting; `#trunk` is a reaction's alone, and a reply, a vote or a kept reply names the thread itself as `threads/x` |
 | `mine:threads/x` | the same with `space: mine` |
 | `succession:<address>`, `succession/<name>:<address>` | the same with `space: succession`, and `resident` |
 | `succession`, `succession/<name>` | a succession's status |
 | `changes/C3` | `changes` |
 | `house/contract`, `house/sheet` | the contract she signs; the sign-up sheet and her live turn on it |
-| `task/12`, `step/12.3`, `question/12.3/q1`, `mark/12`, `batch/3` | `task`; `task` with `act`; `task` with `question` (`task` with `act` in `move_step`, whose `route` passes a question on); `task`'s open mark; `batch` |
+| `task/12`, `step/12.3`, `question/12.3/q1`, `question/50.15`, `mark/12`, `batch/3` | `task`; `task` with `act`; `task` with `question` (`task` with `act` in `move_step`, whose `route` passes a question on); `task` with `question` as an old question's id, its permanent alias (`answer` and `withdraw`); `task`'s open mark; `batch` |
 | `letter/9`, `self_letter/2`, `inbox`, `message/4`, `mail-thread/<name>`, `draft/7` | letter `number` or `in_reply_to`; the inbox; correspondence `number` or `in_reply_to`; its archived `thread`; `supersedes` |
 | `bookmark/42`, `habit/6`, `seed/80`, `position/65`, `prediction/2`, `date/5`, `commitment/4`, `intention/3`, `figure/<key>`, `noun/<id>` | `number`, `key` or `noun` |
 | `proposed-bookmark/<ref>`, `soul-edit/<ref>`, `revision/<n>`, `correction/<n>`, `gate/<n>`, `plugin-proposal/<n>`, `classification/<record>`, `citation-migration`, `contract/<version>` | whatever names a proposal waiting on her |
@@ -641,10 +641,10 @@ This is the whole list. Anything else that differs is a defect.
    - `report_list` with both a number and a notice, and `book read` with `contents` and a unit, are refused.
    - `memory use` with a `turn` ignores its other filters, and `household read` with `changes` ignores `from`.
    - A ballot sent with `kept`, or to her own threads or a succession's, is ignored.
-4. **Combinations with no new form that are not settled.** `task_wait` with both `reason` and `note`; `resident` without a succession's space; `domain_tag` with a `session` and no `turn`, which names this turn in a conversation it isn't in; and a ballot that also carries `path`, `doc`, `mode` or `owner`. What each does today, read in its handler:
+4. **Combinations with no new form that had no settled reading.** `task_wait` with both `reason` and `note`; `resident` without a succession's space; `domain_tag` with a `session` and no `turn`, which names this turn in a conversation it isn't in; and a ballot that also carries `path`, `doc`, `mode` or `owner`. What each does today, read in its handler:
    - `task_wait` with both: one of the two is dropped (`note` without `clear`, `reason` with it). Under verbs it has no form: `set_wait` has one `note`, the wait's reason without `clear` and the clearing note with it.
    - `resident` without a succession's space: refused on the queue's board actions, ignored by the other queue and household actions. Two calls use it to name a housemate and are kept under verbs: the wake log's read filters to her, and succession's status reads her succession as one of its judges.
-   - `domain_tag` with a `session` and no `turn`: tags no message, but sets that other conversation's current domain, so its later turns land there, and its reply names this turn. Under verbs, `classify` of a `transcript/<session>` address without a turn is refused.
+   - `domain_tag` with a `session` and no `turn`: tags no message, but sets that other conversation's current domain, so its later turns land there, and its reply names this turn. Decided: the effect is unintended, so under verbs `classify` of a `transcript/<session>` address without a turn is refused with the call that works, and under nouns the call keeps today's behaviour until the switch.
    - A ballot with `path`, `doc`, `mode` or `owner`: one value is dropped each time (the ballot beside a document, the path, mode or owner beside a thread).
 
 `kept` on a house edit keeps today's constraint, so it still needs `text`, `copy_from` or `mode` beside it. That looks like an existing fault, and it is filed as T267. It isn't fixed by the back door here.

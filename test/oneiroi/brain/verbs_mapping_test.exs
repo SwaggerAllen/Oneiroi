@@ -142,10 +142,13 @@ defmodule Oneiroi.Brain.VerbsMappingTest do
 
   # brain/tools#6's named combinations with no verb form, by handler and
   # the fields that make each (the list in tools.families.md).
+  # Her slug in the hand-kept rules' calls.
+  @own "<your-slug>"
+
   @named_combinations [
-    {"memory_feedback", ["used", "no_memory"]},
-    {"queue_task_wait", ["reason", "note"]},
-    {"domain_tag", ["session"]}
+    {"memory_feedback", ["used", "no_memory"], []},
+    {"queue_task_wait", ["reason", "note"], []},
+    {"domain_tag", ["session"], ["turn"]}
   ]
 
   # Optional address fields the generated cases never leave out, each
@@ -220,9 +223,9 @@ defmodule Oneiroi.Brain.VerbsMappingTest do
   defp sent_through(r, which, call) do
     call = Map.drop(call, ["action"])
 
-    with {tool, args} <- Verbs.verb_args(r.key, call),
+    with {tool, args} <- Verbs.verb_args(r.key, call, own: @own),
          {:ok, %{key: key}, back} when key == r.key <- Verbs.translate(tool, args) do
-      if normalized(r.key, back) == normalized(r.key, call),
+      if normalized(r.key, back) == normalized(r.key, as_record(r.key, call)),
         do: [],
         else: [{r.key, r.rule, which, call, back}]
     else
@@ -233,24 +236,26 @@ defmodule Oneiroi.Brain.VerbsMappingTest do
     end
   end
 
-  # A valid call no verb spells is a defect (brain/tools#6), unless it is
-  # one of the combinations #6 names: those are listed here with the
-  # field that makes them.
-  # brain/tools#7: her citation of a record names the record its short
-  # form names; tag_apply's cited target is spelled by that form (B3).
-  defp unspelled(%{key: "tag_apply"} = r, %{"target_id" => id} = call) when is_binary(id) do
-    with [_slug, kind_ref] <- String.split(id, ":", parts: 2),
-         [_kind, ref] <- String.split(kind_ref, "/", parts: 2),
-         {_tool, _args} <- Verbs.verb_args(r.key, %{call | "target_id" => ref}) do
-      []
-    else
-      _ -> [{r.key, r.rule, :valid, call, "no verb call spells it"}]
+  # The handler reads her own citation of a record as the record it
+  # names (bookmarks' cited/3): the verb call sends that record's short
+  # form, and it reaches the handler as the record (brain/tools#7).
+  defp as_record("tag_apply", %{"target_kind" => kind, "target_id" => @own <> ":" <> rest} = call) do
+    case String.split(rest, "/", parts: 2) do
+      [^kind, ref] -> Map.put(call, "target_id", ref)
+      ["writing", ref] when kind == "document" -> Map.put(call, "target_id", "writing/#{ref}.md")
+      _ -> call
     end
   end
 
+  defp as_record(_key, call), do: call
+
+  # A valid call no verb spells is a defect (brain/tools#6), unless it is
+  # one of the combinations #6 names: those are listed here with the
+  # field that makes them.
   defp unspelled(r, call) do
-    if Enum.any?(@named_combinations, fn {key, fields} ->
-         key == r.key and Enum.all?(fields, &Map.has_key?(call, &1))
+    if Enum.any?(@named_combinations, fn {key, given, absent} ->
+         key == r.key and Enum.all?(given, &Map.has_key?(call, &1)) and
+           not Enum.any?(absent, &Map.has_key?(call, &1))
        end),
        do: [],
        else: [{r.key, r.rule, :valid, call, "no verb call spells it"}]
@@ -844,12 +849,18 @@ defmodule Oneiroi.Brain.VerbsMappingTest do
           field <- address_fields(es),
           text = said(d, tool, field),
           form <- named_forms(text),
-          failure = taken(tool, es, field, form),
+          failure = taken(tool, es, selector_field(field, text, form), form),
           failure != nil,
           uniq: true,
           do: failure
 
     assert failures == []
+  end
+
+  # A form named as an entry's selector ("For seed/<n>: …") is the
+  # target's, wherever the sentence stands.
+  defp selector_field(field, text, form) do
+    if String.contains?(text, "For " <> form), do: "target", else: field
   end
 
   defp address_fields(es) do
@@ -865,7 +876,8 @@ defmodule Oneiroi.Brain.VerbsMappingTest do
       ~r/\b(?:mine|succession):…|house:<path>|CONTRACT\.md|SHEET\.md/
     ]
 
-    patterns |> Enum.flat_map(&Regex.scan(&1, text)) |> Enum.map(&hd/1) |> Enum.uniq()
+    trunk = if text =~ "#trunk", do: ["threads/<id>#trunk"], else: []
+    Enum.uniq((patterns |> Enum.flat_map(&Regex.scan(&1, text)) |> Enum.map(&hd/1)) ++ trunk)
   end
 
   defp fill_form(form) do
@@ -878,61 +890,20 @@ defmodule Oneiroi.Brain.VerbsMappingTest do
     |> then(&Regex.replace(~r/<([a-z_ ]+)>/, &1, fn whole, p -> Map.get(@examples, p, whole) end))
   end
 
-  defp taken(tool, es, field, form) do
+  defp taken(tool, _es, field, form) do
     filled = fill_form(form)
 
     cond do
       filled =~ "<" ->
         {tool, field, form, "no example"}
 
-      Enum.any?(es, &takes?(tool, &1, field, filled)) ->
+      # Any refusal of the address counts (brain/tools#4).
+      Verbs.address_refusal(tool, field, filled) == nil ->
         nil
 
       true ->
         {tool, field, form, filled}
     end
-  end
-
-  defp takes?(tool, e, field, filled) do
-    base =
-      Map.new(e.match)
-      |> then(&if(e.kind, do: Map.put(&1, "kind", e.kind), else: &1))
-      |> Map.merge(Map.new(e.given, &{&1, value(&1, e.verb.params[String.to_atom(&1)] || %{})}))
-
-    args =
-      if field == "target",
-        do: Map.put(base, "target", filled),
-        else: base |> Map.put(field, filled) |> Map.merge(target_example(e))
-
-    case Verbs.translate(tool, args) do
-      {:ok, _e, _old} -> true
-      {:refused, words} -> not address_refusal?(words, tool, field)
-      {:refused, words, _e} -> not address_refusal?(words, tool, field)
-    end
-  end
-
-  defp address_refusal?(words, tool, field) do
-    String.contains?(words, [
-      "which #{tool} does not take",
-      "takes no space",
-      "takes #{field} as",
-      "it is an address"
-    ])
-  end
-
-  defp target_example(%{at: []}), do: %{}
-
-  defp target_example(%{at: [{form, _} | _]}) do
-    text =
-      case Address.template(form) do
-        nil ->
-          %{library: "notes/a.md", house_path: "threads/x1"}[form] || "lily:bookmark/3"
-
-        t ->
-          Regex.replace(~r/\{([a-z_]+)(?::[a-z]+)?\*?\}/, t, fn _, p -> @examples[p] || "x1" end)
-      end
-
-    %{"target" => text}
   end
 
   test "a thread is named threads/<id>; a thread-only tool offers no other house path, and a space only where its handler takes one" do
@@ -1039,5 +1010,87 @@ defmodule Oneiroi.Brain.VerbsMappingTest do
              )
 
     refute whole(defs(), "report_memory") =~ "#<turn>"
+  end
+
+  # ---- the fourth 266.10 review ----
+
+  test "a reply's #trunk is offered on react alone; reply, vote and reply_kept refuse it plainly" do
+    d = defs()
+    assert said(d, "react", "target") =~ "#trunk"
+    for tool <- ~w(reply vote reply_kept), do: refute(said(d, tool, "target") =~ "#trunk", tool)
+
+    for tool <- ~w(reply vote reply_kept) do
+      words = Verbs.address_refusal(tool, "target", "threads/x1#trunk")
+      assert words =~ "threads/<id>", tool
+    end
+
+    assert Verbs.address_refusal("react", "target", "threads/x1#trunk") == nil
+  end
+
+  test "a noun tag_apply on her own citation is spelled by the record's short form" do
+    assert {"attach", %{"target" => "position/1", "item" => "tag/work"}} =
+             Verbs.verb_args(
+               "tag_apply",
+               %{
+                 "slug" => "work",
+                 "target_kind" => "position",
+                 "target_id" => "lily:position/1"
+               },
+               own: "lily"
+             )
+
+    assert {"attach", %{"target" => "writing/bread.md"}} =
+             Verbs.verb_args(
+               "tag_apply",
+               %{
+                 "slug" => "work",
+                 "target_kind" => "document",
+                 "target_id" => "lily:writing/bread"
+               },
+               own: "lily"
+             )
+
+    # A citation of another kind than the one named has no spelling.
+    assert nil ==
+             Verbs.verb_args(
+               "tag_apply",
+               %{
+                 "slug" => "work",
+                 "target_kind" => "seed",
+                 "target_id" => "lily:position/1"
+               },
+               own: "lily"
+             )
+
+    # Another resident's citation is not hers: the handler refuses it.
+    assert nil ==
+             Verbs.verb_args(
+               "tag_apply",
+               %{"slug" => "work", "target_kind" => "position", "target_id" => "mira:position/1"},
+               own: "lily"
+             )
+  end
+
+  test "an old question's id is a question's address in answer and withdraw (sunna#197)" do
+    assert {:ok, %{key: "queue_answer"}, old} =
+             with_entry(
+               Verbs.translate("answer", %{"target" => "question/50.15", "text" => "Yes."})
+             )
+
+    assert old == %{"task" => 50, "question" => "50.15", "answer" => "Yes."}
+
+    assert {:ok, %{key: "queue_question_withdraw"}, old} =
+             with_entry(
+               Verbs.translate("withdraw", %{"target" => "question/50.15", "note" => "Moot."})
+             )
+
+    assert old["question"] == "50.15" and old["task"] == 50
+
+    assert {"answer", %{"target" => "question/50.15"}} =
+             Verbs.verb_args("queue_answer", %{
+               "task" => 50,
+               "question" => "50.15",
+               "answer" => "Yes."
+             })
   end
 end

@@ -20,6 +20,8 @@ defmodule Oneiroi.Brain.Tools.Verbs do
   alias Oneiroi.Brain.Tools.Verbs.Address
   alias Oneiroi.Brain.Tools.Verbs.Mapping
   alias Oneiroi.Brain.Tools.Verbs.Rules
+  alias Oneiroi.Ref
+  alias Oneiroi.Ref.Kinds
 
   @cache {__MODULE__, :compiled}
 
@@ -706,7 +708,8 @@ defmodule Oneiroi.Brain.Tools.Verbs do
   def form_words(:house_path),
     do: "a house path (threads/…, tasks/…, shared/…, CONTRACT.md, SHEET.md, or house:<path>)"
 
-  def form_words(:reply), do: "a house thread's reply, threads/<id>#<n> (#trunk for its trunk)"
+  def form_words(:reply), do: "a house thread's reply, threads/<id>#<n>"
+  def form_words(:question_alias), do: "an old question's id, question/<step>"
   def form_words(:citation_house), do: "a house's or succession's citation"
   def form_words(:citation_own), do: "a citation of yours"
   def form_words(:citation_source), do: "a web/ or doc/ citation of yours"
@@ -741,7 +744,17 @@ defmodule Oneiroi.Brain.Tools.Verbs do
     end
   end
 
+  # #trunk names the trunk where the handler takes a reply as text
+  # (react's post); a reply number is a whole number from 1 elsewhere.
+  def form_words(:reply, e) do
+    if trunk?(e),
+      do: "a house thread's reply, threads/<id>#<n> (#trunk for its trunk)",
+      else: form_words(:reply)
+  end
+
   def form_words(form, _e), do: form_words(form)
+
+  defp trunk?(e), do: Enum.any?(Keyword.get_values(e.at, :reply), &Map.has_key?(&1, "post"))
 
   defp old_params(%{old: %{params: params}}), do: params
   defp old_params(_e), do: %{}
@@ -780,6 +793,41 @@ defmodule Oneiroi.Brain.Tools.Verbs do
       end
     end
   end
+
+  @doc """
+  Why `tool` refuses `text` as the address in `field`, in the words of
+  its own refusal; nil when one of its entries takes it (brain/tools#4).
+  """
+  def address_refusal(tool, "target", text) do
+    entries = entries_of(tool)
+    address = Address.parse(text)
+
+    case Enum.filter(entries, &Keyword.has_key?(&1.at, address.form)) do
+      [] ->
+        form_refusal(tool, entries, address)
+
+      taking ->
+        results = Enum.map(taking, &from_address(&1, address))
+
+        if Enum.any?(results, &match?({:ok, _}, &1)),
+          do: nil,
+          else: results |> hd() |> elem(1)
+    end
+  end
+
+  def address_refusal(tool, field, text) do
+    entries = entries_of(tool)
+    taking = Enum.filter(entries, &Map.has_key?(&1.addr, field))
+    results = Enum.map(taking, &addr_field(&1, field, Map.fetch!(&1.addr, field), text))
+    # An entry that carries the field as written takes any text in it.
+    whole? = Enum.any?(entries, &(not Map.has_key?(&1.addr, field) and has_param?(&1, field)))
+
+    if taking == [] or whole? or Enum.any?(results, &match?({:ok, _}, &1)),
+      do: nil,
+      else: results |> hd() |> elem(1)
+  end
+
+  defp has_param?(e, field), do: Enum.any?(Map.keys(e.verb.params), &(to_string(&1) == field))
 
   defp address(tool, entries, args) do
     takes = Enum.any?(entries, &(&1.at != []))
@@ -991,6 +1039,11 @@ defmodule Oneiroi.Brain.Tools.Verbs do
         {:refused,
          Toolkit.not_done() <>
            "#{e.tool} takes no space: #{inspect(address.text)} names #{space_words(space)}, and #{e.tool} reaches only the house's own #{house_things(e)}. Name it without the #{space}: prefix."}
+
+      address.form == :reply and address.caps["post"] == "trunk" and not trunk?(e) ->
+        {:refused,
+         Toolkit.not_done() <>
+           "#{inspect(address.text)} names the thread's trunk, which #{e.tool} does not take: #{e.tool} answers a reply by its number, threads/<id>#<n>; to answer the thread itself, target threads/<id>."}
 
       not_a_thread?(e, address) ->
         {:refused,
@@ -1240,23 +1293,30 @@ defmodule Oneiroi.Brain.Tools.Verbs do
 
   # ---- spelling a handler's call ----
 
-  @doc "The verb call that gives the handler these arguments, as text; nil when none does."
-  def spell(key, old_args) do
-    case verb_args(key, old_args) do
+  @doc """
+  The verb call that gives the handler these arguments, as text; nil when
+  none does. `own:` is her slug, for her own citations (`verb_args/3`).
+  """
+  def spell(key, old_args, opts \\ []) do
+    case verb_args(key, old_args, opts) do
       {tool, args} -> call_text(tool, args)
       nil -> nil
     end
   end
 
-  @doc "The verb tool and its arguments that give the handler `old_args` (brain/tools#7's inverse)."
-  def verb_args(key, old_args) do
+  @doc """
+  The verb tool and its arguments that give the handler `old_args`
+  (brain/tools#7's inverse). With `own:` her slug, her own citation of
+  the record a noun call names is the record's short form.
+  """
+  def verb_args(key, old_args, opts \\ []) do
     compiled().entries
     |> Enum.filter(&(&1.key == key))
-    |> Enum.find_value(&invert(&1, Map.drop(old_args, @runtime_fields -- filled(&1))))
+    |> Enum.find_value(&invert(&1, Map.drop(old_args, @runtime_fields -- filled(&1)), opts[:own]))
   end
 
-  defp invert(e, old) do
-    old = record_in(e, old)
+  defp invert(e, old, own) do
+    old = own_record_in(e, old, own)
 
     with true <- Enum.all?(e.fixed, fn {k, v} -> Map.get(old, k, default_fixed(v)) == v end),
          {:ok, target, rest} <- invert_at(e, old),
@@ -1566,6 +1626,35 @@ defmodule Oneiroi.Brain.Tools.Verbs do
 
   defp record_in(_e, old), do: old
 
+  # Her own citation of a record named by target_kind is the record her
+  # short form names (brain/tools#7): `lily:position/1` is position/1,
+  # `lily:writing/bread` the document writing/bread.md.
+  defp own_record_in(%{key: "tag_apply"}, %{"target_kind" => kind, "target_id" => id} = old, own)
+       when is_binary(id) and is_binary(own) do
+    case own_cited(kind, id, own) do
+      nil -> old
+      short -> Map.put(old, "target_id", short)
+    end
+  end
+
+  defp own_record_in(e, old, _own), do: record_in(e, old)
+
+  defp own_cited(kind, id, own) do
+    with [^own, rest] <- String.split(id, ":", parts: 2),
+         {:ok, cited, ref} <- Ref.parse_target(rest) do
+      cond do
+        cited == kind -> ref
+        kind == "document" and document_kind?(cited) -> Ref.document_path(cited, ref)
+        true -> nil
+      end
+    else
+      _ -> nil
+    end
+  end
+
+  defp document_kind?(kind),
+    do: kind not in Kinds.taggable() and kind not in Kinds.citable()
+
   @doc "A call as text: `read(target: \"task/266\")`."
   def call_text(tool, args) do
     args = record_target(args)
@@ -1607,7 +1696,9 @@ defmodule Oneiroi.Brain.Tools.Verbs do
 
   # ---- the platform's words ----
 
-  @call ~r/\b([a-z_]+) \(action: "([a-z_0-9]+)"((?:, [a-z_]+: (?:"(?:[^"\\]|\\.)*"|-?[0-9]+|true|false|\[[^\]]*\]))*)\)/
+  # A field may be named bare, its value left to her: `content` in
+  # `household (action: "reply", thread: "x", content)`.
+  @call ~r/\b([a-z_]+) \(action: "([a-z_0-9]+)"((?:, [a-z_]+(?:: (?:"(?:[^"\\]|\\.)*"|-?[0-9]+|true|false|\[[^\]]*\]))?)*)\)/
 
   # A call named by its fields alone, `bookmark (action: open, number)`:
   # written as the verb call that reaches it, its arguments left to the
@@ -1724,6 +1815,8 @@ defmodule Oneiroi.Brain.Tools.Verbs do
   defp pairs(""), do: %{}
 
   defp pairs(rest) do
+    rest = Regex.replace(~r/, ([a-z_]+)(?=, |\z)/, rest, ~s(, \\1: "…"))
+
     keyed =
       Regex.replace(~r/(?:\A|, )([a-z_]+): /, rest, fn whole, key ->
         sep = if String.starts_with?(whole, ","), do: ", ", else: ""
@@ -1766,10 +1859,30 @@ defmodule Oneiroi.Brain.Tools.Verbs do
   defp template_of(%{kind: kind, tool: tool}) when is_binary(kind),
     do: "#{tool}(kind: #{inspect(kind)}, …)"
 
-  defp template_of(%{at: [{form, _} | _], tool: tool}),
-    do: "#{tool}(target: #{inspect(form_words(form))}, …)"
+  # A thread's own address before a reply's in it: a call answers the
+  # thread unless it names the reply it answers.
+  defp template_of(%{at: [{first, _} | _] = at, tool: tool} = e) do
+    form = if Keyword.has_key?(at, :house_path), do: :house_path, else: first
+    "#{tool}(target: #{inspect(placeholder(form, e))}, …)"
+  end
 
   defp template_of(%{tool: tool}), do: tool
+
+  # A target written as a call would hold it (brain/tools#4, #10): a short
+  # placeholder in the form's own shape, as the entry takes it.
+  defp placeholder(:house_path, e),
+    do: if(thread_only?(e), do: "threads/<id>", else: "house:<path>")
+
+  defp placeholder(:reply, _e), do: "threads/<id>#<n>"
+  defp placeholder(:library, _e), do: "<path>"
+  defp placeholder(:citation_house, _e), do: "house/<house>:thread/<id>@<commit>"
+  defp placeholder(:citation_own, _e), do: "<your slug>:<kind>/<ref>"
+  defp placeholder(:citation_source, _e), do: "<your slug>:web/<key>"
+  defp placeholder(:repo, _e), do: "repo/<path>"
+  defp placeholder(:code, _e), do: "code/<path>"
+  defp placeholder(:url, _e), do: "https://<page>"
+  defp placeholder(:question_alias, _e), do: "question/<step>"
+  defp placeholder(form, _e), do: form_words(form)
 
   # ---- help ----
 
