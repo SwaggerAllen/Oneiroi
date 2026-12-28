@@ -390,9 +390,9 @@ defmodule Oneiroi.Brain.TrialTest do
     {"free_time_plan", %{text: "watch the herons"}},
     # A trial's rounds are its own (brain#99): the extension is answered, never run.
     {"rounds_extend", %{to: 12, note: "the herons run deep"}},
-    # Presence (xenia#20): a trial reads nothing from Substack and stages nothing.
-    {"presence_read", %{item: "p-1"}},
-    {"presence_stage", %{item: "p-1", kind: "like"}},
+    # Presence (brain/bookmarks#3): a trial reads nothing from Substack and stages nothing.
+    {"presence_read", %{pass: 1, item: "p-1"}},
+    {"presence_stage", %{pass: 1, item: "p-1", kind: "like"}},
     {"platform_report", %{kind: "bug", body: "the herons tool froze"}},
     {"triage_move", %{number: 1, status: "resolved", note: "fixed"}},
     {"triage_convert", %{number: 1, disposition: "needs_investigation", note: "looking"}},

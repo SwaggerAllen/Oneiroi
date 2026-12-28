@@ -268,10 +268,11 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
       # (document and household from), #146 (queue) and #226 (memory reports)
       # changed definitions after the rebuilt release, and kumbukumbu#245
       # the transcript search's (its approximate argument), seshat#198 the
-      # library search's. definitions_golden pins their current bytes.
+      # library search's, and task #150 presence's (brain/bookmarks#3: both
+      # actions name their pass). definitions_golden pins their current bytes.
       for original <- rebuilt[style],
           name = original["function"]["name"],
-          name not in ~w(contract platform document household transcript library),
+          name not in ~w(contract platform document household transcript library presence),
           style == "folded" or name not in ~w(book household memory seed) do
         old =
           if style == "expanded" and name == "bookmark", do: staging_bookmark(), else: original

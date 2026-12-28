@@ -5834,7 +5834,7 @@
     },
     {
       "function": {
-        "description": "presence actions:\n- read: Read an item of today's presence pass whole (xenia#20): a post or a note from the community, by its key (p-<id> or c-<id>) as the pass lists it. Reading is what earns an interaction: only an item read this pass may be staged.\n- stage: Stage one interaction for an item you read this pass: a like, a restack, or a comment with its words. It goes to your witness for approve, revise or pass before anything is sent, under the Allen Strut name. At most one per account a day, the strongest one the read earned, and at most the pass's cap, which may go unmet: none is a fine answer. To revise one he sent back, give `supersedes` its number, and the new kind and words.",
+        "description": "presence actions:\n- read: Read an item of a presence pass whole (brain/bookmarks#3): a post or a note from the community, by the pass's number and the item's key (p-<id> or c-<id>) as the pass lists them. Reading is what earns an interaction: only an item read in that pass may be staged. Name the pass your task's state file names, never another task's.\n- stage: Stage one interaction for an item you read in the named pass: a like, a restack, or a comment with its words. It goes to your witness for approve, revise or pass before anything is sent, under the Allen Strut name. At most one per account a day, the strongest one the read earned, and at most the pass's cap, which may go unmet: none is a fine answer. To revise one he sent back, give `supersedes` its number, and the new kind and words; it keeps its own pass. A pass drawn for another task, or one whose day is closed, refuses it.",
         "name": "presence",
         "parameters": {
           "oneOf": [
@@ -5862,10 +5862,15 @@
                 },
                 "item": {
                   "type": "string"
+                },
+                "pass": {
+                  "minimum": 1,
+                  "type": "integer"
                 }
               },
               "required": [
                 "action",
+                "pass",
                 "item"
               ],
               "type": "object"
@@ -5887,6 +5892,10 @@
                   ],
                   "type": "string"
                 },
+                "pass": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
                 "supersedes": {
                   "type": "integer"
                 },
@@ -5896,6 +5905,7 @@
               },
               "required": [
                 "action",
+                "pass",
                 "kind"
               ],
               "type": "object"
@@ -5919,6 +5929,10 @@
                 "restack"
               ],
               "type": "string"
+            },
+            "pass": {
+              "minimum": 1,
+              "type": "integer"
             },
             "supersedes": {
               "type": "integer"
