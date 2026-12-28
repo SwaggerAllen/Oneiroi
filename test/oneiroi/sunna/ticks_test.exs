@@ -48,6 +48,23 @@ defmodule Oneiroi.Sunna.TicksTest do
     assert Ticks.quiet_end(local(~U[2026-10-27 18:00:00Z]), afternoon).hour == 15
   end
 
+  test "quiet hours crossing midnight end on the next calendar day across a clock change" do
+    night = %{from: "23:00", to: "07:00"}
+    # 23:20 EST on 2026-03-07; the clocks go forward at 02:00 on the 8th.
+    spring = local(~U[2026-03-08 04:20:00Z])
+    assert Ticks.quiet_end(spring, night) == local(~U[2026-03-08 11:00:00Z])
+    # 23:20 EDT on 2026-10-31; the clocks go back at 02:00 on 11-01.
+    fall = local(~U[2026-11-01 03:20:00Z])
+    assert Ticks.quiet_end(fall, night) == local(~U[2026-11-01 12:00:00Z])
+  end
+
+  test "a time of day falls on a named day in the local zone" do
+    late = local(~U[2026-10-27 03:00:00Z])
+    assert Ticks.at_time(late, "2026-10-26", "23:20") == local(~U[2026-10-27 03:20:00Z])
+    assert Ticks.at_time(late, "2026-10-26", "23:20") == Ticks.at_time(late, "23:20")
+    assert Ticks.at_time(late, "2026-10-25", "23:20") == local(~U[2026-10-26 03:20:00Z])
+  end
+
   test "quiet hours read off a settings row only when both ends are set" do
     assert Ticks.quiet_of(%{quiet_from: "22:00", quiet_to: "06:00"}) == %{
              from: "22:00",
