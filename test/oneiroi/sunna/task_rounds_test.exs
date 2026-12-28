@@ -67,7 +67,7 @@ defmodule Oneiroi.Sunna.TaskRoundsTest do
         ]
 
     {:ok, n} =
-      Sunna.queue_open_task(
+      Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "p",
@@ -307,6 +307,26 @@ defmodule Oneiroi.Sunna.TaskRoundsTest do
                Enum.sort([ctx.lily.id, ctx.wren.id])
     end
 
+    test "@T<n> during a running round joins it and gives the worker one turn (addressed again)",
+         ctx do
+      key = worker!(ctx)
+      n = coder_task(ctx)
+      :ok = Sunna.queue_hand_off(ctx.h, n, "#{n}.1", "go", ctx.lily.actor)
+
+      assert %{round: id} = his(ctx, n, 1, "Thoughts?")
+      assert worker_letters(ctx, key) == []
+
+      # A plain post joins and does not address the worker.
+      assert %{round: ^id} = his(ctx, n, 2, "And this.")
+      assert worker_letters(ctx, key) == []
+
+      # @T<n> joins too, and addresses it: one turn, the round not waiting on it.
+      assert %{round: ^id} = his(ctx, n, 3, "@T#{n} and the worker?")
+      assert [letter] = worker_letters(ctx, key)
+      assert letter.text =~ "#{thread(n)}, reply #3"
+      assert [%{round_id: ^id}] = Sunna.task_rounds(ctx.h, n)
+    end
+
     test "(12) @T<n>-<drafter>-coder: the worker is asked in the thread, and no step changes",
          ctx do
       key = worker!(ctx)
@@ -377,18 +397,35 @@ defmodule Oneiroi.Sunna.TaskRoundsTest do
       assert Sunna.task_rounds(ctx.h, n) == []
     end
 
-    test "@T<n> in another task's thread starts no round on task n; its own round runs there",
+    test "@T<n>-<resident> in another task's thread starts no round on task n, nor on that task",
          ctx do
       n = task(ctx)
       m = task(ctx, [[%{type: "draft", assignee: ctx.lily.m}]])
-      assert %{round: own} = post(ctx, m, ctx.andrew, 1, "@T#{n}-Wren see this", "composer")
+      assert %{round: nil} = post(ctx, m, ctx.andrew, 1, "@T#{n}-Wren see this", "composer")
 
-      # Naming a single session of another task: no round on that one;
-      # the post's own thread has its round, task m's.
-      assert own == nil or is_binary(own)
+      # Naming a single session of another task: her one turn on task n,
+      # and no round on either task, even in task m's thread (seshat/turns#3).
       assert [%{"task" => ^n, "thread" => t}] = turns("mention")
       assert t == thread(m)
       assert Sunna.task_rounds(ctx.h, n) == []
+      assert Sunna.task_rounds(ctx.h, m) == []
+      assert turns("round") == []
+    end
+
+    test "@T<n>-<resident> of another task while task m's round runs: her one turn, the round not joined",
+         ctx do
+      n = task(ctx)
+      m = task(ctx, [[%{type: "draft", assignee: ctx.lily.m}]])
+      assert %{round: id} = post(ctx, m, ctx.andrew, 1, "Go.", "composer")
+      assert is_binary(id)
+
+      assert %{round: nil} = post(ctx, m, ctx.andrew, 2, "@T#{n}-Wren see this", "composer")
+      assert [%{"task" => ^n}] = turns("mention")
+      assert [%{round_id: ^id}] = Sunna.task_rounds(ctx.h, m)
+
+      # Not joined: the round's next turn carries only its own post.
+      end_turn(ctx, m, false)
+      assert Sunna.task_rounds(ctx.h, m) == []
     end
   end
 

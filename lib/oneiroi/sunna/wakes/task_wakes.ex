@@ -169,7 +169,7 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
           {%{woken: [], round: nil}, [closed_note(task, own)]}
 
         person?(post) ->
-          person(household_id, task, Map.merge(post, %{by: by}), own)
+          person(household_id, task, Map.merge(post, %{by: by}), own, others)
 
         true ->
           session(household_id, task, Map.merge(post, %{by: by}), own, others)
@@ -249,7 +249,7 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
 
   # ---- a person's post ----
 
-  defp person(household_id, task, post, own) do
+  defp person(household_id, task, post, own, others) do
     TaskRounds.person_posted(household_id, post.thread)
     on = TaskRounds.on_task(household_id, task)
     {singles, notes} = known(household_id, task, own.sessions ++ own.plain, on)
@@ -271,6 +271,12 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
 
         {%{woken: Enum.map(Enum.uniq(singles), &("resident:" <> &1)), round: nil},
          notes ++ coder_notes ++ worker_notes}
+
+      # Only another task's single sessions named: theirs is the one turn
+      # each (served as elsewhere), and this thread gets no round, started
+      # or joined (seshat/turns#3).
+      others.sessions != [] or others.coders != [] ->
+        {%{woken: [], round: nil}, notes ++ coder_notes}
 
       true ->
         {%{woken: [], round: start(household_id, task, post, [], false)}, notes ++ coder_notes}
