@@ -1546,4 +1546,57 @@ defmodule Oneiroi.Brain.SplatToolTest do
     assert splat(ctx, %{"words" => "heron", "k" => 99}) =~ "k is at most 12, the house maximum"
     assert runs(ctx) == []
   end
+
+  # ---- #485 after #484: his goal words through a splat ----
+
+  test "a goal's statement part he narrowed reaches the household through no splat, and its citation makes no route",
+       ctx do
+    configure(%{{:kumbukumbu, :splat_reached_per_anchor} => 8})
+    m = ostrom(ctx)
+
+    {:ok, [goal | _]} =
+      Nouns.write(
+        ctx.id,
+        %{
+          "op" => "create",
+          "text" => "Haven",
+          "kind" => "goal",
+          "source" => "transcript/#{ctx.key}/c-1"
+        },
+        ctx.brain
+      )
+
+    haven = goal["noun"]
+
+    {:ok, [part]} =
+      Nouns.write(
+        ctx.id,
+        %{
+          "op" => "state",
+          "noun" => haven,
+          "part" => "why",
+          "text" => "Haven keeps me steady, as #{b(ctx, m.anchor)} says"
+        },
+        ctx.actor
+      )
+
+    assert part["links"] == []
+
+    assert {:ok, [%{"op" => "narrow"}]} =
+             Nouns.write(
+               ctx.id,
+               %{"op" => "domain", "noun" => haven, "part" => part["id"], "domain" => "duet"},
+               ctx.actor
+             )
+
+    out = splat(ctx, %{"words" => @ostrom, "audience" => "household"})
+    refute reached(out) =~ "keeps me steady"
+    refute reached(out) =~ "#{ctx.slug}:#{part["id"]}"
+    refute reached(out) =~ "#{ctx.slug}:#{haven}"
+
+    [run] = runs(ctx)
+    refute inspect(run.record) =~ "keeps me steady"
+    refute inspect(run.record) =~ part["id"]
+    refute inspect(run.record) =~ haven
+  end
 end
