@@ -290,3 +290,19 @@ Task, activity and question ids are written into notes, results and letters cons
 The house had one way to classify a task, its project, and no way to say what kind of work it is across projects. A short set read by everyone keeps the words shared, and a retired label that stays on its tasks keeps the history true. Labelling is given to the people already working the task, because the witness alone would make him the bottleneck for classification; it stays attributed on the history because a label can move a task in the order. A label grants nothing so that classifying a task never becomes a way to change who may act or which gate applies.
 
 A label's name takes the slug rule the queue already holds projects to, so a rule's terms read alike whichever they name. A name in another form is refused rather than rewritten because a rule batch's membership must follow from the rule's text as saved; a silent rewrite would let the text and what it matches differ. A retired name is never defined again because a saved rule keeps a retired label's meaning: a new label under the old name would change what old rules match without anyone editing them.
+
+## #22
+
+The client kept a second set of rules about who may act and when, written apart from the server's, and the two drifted both ways: it offered moves to every viewer that the server then refused, and hid moves the server allows on purpose. A rule held in two places is two rules. One check that the command runs and the read reports makes the buttons and the refusals the same rule by construction, and keeps the server the authority: the list is a view, so a press is checked again and a stale page is refused rather than trusted. Leaving out what the caller can never do, while showing disabled what she cannot do yet, separates what is not hers from what is waiting on something she can see. The test over every fixture, action and viewer is what holds the two together, since reading both sides can miss a disagreement that a table of cases will not.
+
+## #23
+
+A review's end is its decision (approve, ask for changes, decline, waive), and each of those says what happens to the work; a failed review says none of that and was reachable only because the fail move lacked the exclusion the finish move has. Block covers a review that cannot be decided now. The work line's fail is kept because a stopped run must end its activity whatever it is (sunna#109).
+
+## #24
+
+An assign to the present holder changed nothing a person meant to change, yet it recorded a move and cleared a Claude Code step's hand-off and its conversation, so a slip undid a resident's hand-off.
+
+## #25
+
+Waive all with no review held set a standing waiver that waived nothing now and might waive a review assigned later without her having seen the task as a reviewer. Refusing it keeps the standing waiver something a reviewer sets.

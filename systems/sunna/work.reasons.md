@@ -303,3 +303,11 @@ Every way a session can end is one the queue already has, so the task page, the 
 ## sunna#268
 
 A session has someone waiting on it, the way the oracle's asker waits, so its end is owed to the conversation that fired it, where a queued step's end is not (sunna#167: the move is the record). Writing the letter from recorded events, keyed by the transition, makes it exactly one whatever replays; the end it answers is written by a projection apart from the handler asking for it, so an end not there yet is tried again, since a job completed on it would stop the only one that could write the letter. It lets a stop, the ceiling or the switch tell the asker without a model turn. A conversation that has ended can be woken by nothing, so the letter goes where she will read it and says so. Every other run keeps sunna#167's rule and its reasons, restated here whole with this one exception.
+
+## #7
+
+A spent activity passed by silently looked, from the queue, like an activity that was fine and a line that had stopped: the reason lived on a settings page nobody opened, and the give-back with it. A block is what the queue already says when a step cannot go on, and it says why where the step is shown; the give-back belongs on the same screen, next to the step it frees. Blocking also lets the line go on to the next thing, where a held line stopped everything for one activity. A reopen starts the run count over (sunna#134), so a reopen of a step blocked for running out did what the give-back is for, and the resident who spent the runs could give them back to herself; refusing the reopen there leaves the give-back the only way, the witness's, as the cap intends.
+
+## #8
+
+A give-back with nothing to give back records a decision that changed nothing, and a screen offering it says there is something to undo when there is not.
