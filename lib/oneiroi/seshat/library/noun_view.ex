@@ -59,10 +59,17 @@ defmodule Oneiroi.Seshat.Library.NounView do
 
   # The page a reading reads from the rows it reaches: a row whose name,
   # source or requirement is gone goes too, a mint whose holder it cannot
-  # reach goes, and a pointer to a row it cannot reach is dropped. The
-  # placement check reads the rows before a placement through this same
-  # page, so the two never read different records (kumbukumbu/memory#19).
-  defp page(rows), do: rows |> close() |> EventView.unheld() |> EventView.scrub()
+  # reach goes with the remaps, joins and proposals resting on it, then
+  # what rests on those, until nothing more goes; and a pointer to a row
+  # it cannot reach is dropped. The placement check reads the rows before
+  # a placement through this same page, so the two never read different
+  # records (kumbukumbu/memory#19).
+  defp page(rows), do: rows |> close() |> settle() |> EventView.scrub()
+
+  defp settle(rows) do
+    next = rows |> EventView.unheld() |> close()
+    if length(next) == length(rows), do: next, else: settle(next)
+  end
 
   # In row order, a reader sees a placement only where the rows before it,
   # as their page read them then, resolve its words to the same

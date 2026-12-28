@@ -2895,6 +2895,183 @@ defmodule Oneiroi.Seshat.EventMemoryTest do
     refute due =~ "ancel"
   end
 
+  # ---- 65.10r7 1: a remap, a join or a proposal of either never holds an occurrence ----
+
+  # Common Thursdays; a private cancellation of 12-17, which mints M;
+  # then a common change to Tuesdays from 12-15.
+  defp privately_cancelled(c) do
+    {n, _} = group(c)
+
+    m =
+      write(c, "status", %{
+        "noun" => n,
+        "at" => "2026-12-17T19:00",
+        "status" => "cancelled",
+        "source" => c.private
+      })
+      |> row("mint")
+      |> Map.fetch!("occurrence")
+
+    tue = weekly(c, n, ["tue"], ["19:00"], "2026-12-15")
+    {n, m, tue}
+  end
+
+  defp citation_of(n, m), do: n <> "#" <> m
+
+  defp nowhere?(c, n, m, reader) do
+    seen = doc(c, n, reader)
+
+    not Enum.any?(
+      seen.history,
+      &(&1["op"] in ~w(mint remap join propose_remap propose_join decline_remap decline_join))
+    ) and
+      not (Jason.encode!(seen) =~ m)
+  end
+
+  test "65.10r7 1A: a remap the platform proposes for an occurrence only a private cancellation held is not shown to the household, nor its mint",
+       c do
+    {n, m, tue} = privately_cancelled(c)
+
+    assert %{slot: %{"version" => ^tue, "start" => "2026-12-15T19:00:00"}} =
+             read(c, n, citation_of(n, m)).remap_proposed
+
+    assert "propose_remap" in ops(doc(c, n))
+    assert read(c, n, citation_of(n, m)).not_generated_since
+
+    assert nowhere?(c, n, m, c.house)
+    assert read(c, n, citation_of(n, m), c.house) == nil
+    assert doc(c, n, c.house).event.proposals == []
+    assert on(c, "2026-12-17", c.house) == []
+    assert [%{line: due}] = on(c, "2026-12-15", c.house)
+    assert due =~ "due"
+  end
+
+  test "65.10r7 1B: the remap binding a one-off writes for an occurrence only a private observation held is not shown to the household, and the slot reads due and unheld",
+       c do
+    n = event(c, "Launch review")
+    write(c, "time", %{"noun" => n, "when" => %{"at" => "2026-12-21T10:00"}})
+
+    rows =
+      observe(c, n, "Nervous about it", %{"about" => ["2026-12-21T10:00"], "source" => c.private})
+
+    m = row(rows, "mint")["occurrence"]
+    v = weekly(c, n, ["mon"], ["10:00"], "2026-12-14")
+
+    assert %{slot: %{"version" => ^v, "start" => "2026-12-21T10:00:00"}} =
+             EventView.occurrence(doc(c, n).event, m)
+
+    assert "remap" in ops(doc(c, n))
+
+    assert nowhere?(c, n, m, c.house)
+    assert [%{line: due, occurrence: occ}] = on(c, "2026-12-21", c.house)
+    assert due =~ "due"
+    refute Jason.encode!(occ) =~ m
+    assert doc(c, n, c.house).event.occurrences == []
+  end
+
+  test "65.10r7 1: her own remap of an occurrence only a private cancellation held is not shown to the household; the slot it moves to reads due",
+       c do
+    {n, m, tue} = privately_cancelled(c)
+
+    write(c, "remap", %{
+      "noun" => n,
+      "occurrence" => m,
+      "slot" => %{"version" => tue, "start" => "2026-12-15T19:00:00"}
+    })
+
+    assert read(c, n, citation_of(n, m)).due == "cancelled"
+    assert [_] = on(c, "2026-12-15")
+
+    assert nowhere?(c, n, m, c.house)
+    assert [%{line: due}] = on(c, "2026-12-15", c.house)
+    assert due =~ "due"
+    refute due =~ "ancel"
+  end
+
+  test "65.10r7 1: accepting the proposal, or declining it, is not shown to the household either",
+       c do
+    {n, m, _} = privately_cancelled(c)
+    p = read(c, n, citation_of(n, m)).remap_proposed
+    write(c, "decline", %{"noun" => n, "part" => p.id})
+    assert "decline_remap" in ops(doc(c, n))
+    assert nowhere?(c, n, m, c.house)
+
+    {x, y, _} = privately_cancelled(c)
+    q = read(c, x, citation_of(x, y)).remap_proposed
+    accept(c, x, q.id)
+    assert "remap" in ops(doc(c, x))
+    assert nowhere?(c, x, y, c.house)
+    assert [%{line: due}] = on(c, "2026-12-15", c.house) |> Enum.filter(&(&1.line =~ x))
+    assert due =~ "due"
+  end
+
+  test "65.10r7 1: a join of an occurrence only a private cancellation held with one something common holds goes with the first; the second reads not joined",
+       c do
+    {n, _} = group(c)
+
+    m =
+      write(c, "status", %{
+        "noun" => n,
+        "at" => "2026-12-17T19:00",
+        "status" => "cancelled",
+        "source" => c.private
+      })
+      |> row("mint")
+      |> Map.fetch!("occurrence")
+
+    other = cite(c, n, "2026-12-24T19:00")
+    write(c, "join", %{"noun" => n, "occurrence" => m, "with" => other})
+    assert read(c, n, other).joined.with == m
+
+    seen = doc(c, n, c.house)
+    refute "join" in ops(seen)
+    refute Jason.encode!(seen) =~ m
+    assert [%{"op" => "mint"}] = Enum.filter(seen.history, &(&1["op"] == "mint"))
+    assert %{joined: nil, due: "due"} = read(c, n, other, c.house)
+    assert [%{line: due}] = on(c, "2026-12-17", c.house)
+    refute due =~ "ancel"
+  end
+
+  test "65.10r7 1: a proposed join of two occurrences only private acts held is not shown to the household, nor either mint",
+       c do
+    {n, _} = group(c)
+
+    [m1, m2] =
+      for day <- ~w(2026-12-17 2026-12-24) do
+        write(c, "status", %{
+          "noun" => n,
+          "at" => day <> "T19:00",
+          "status" => "cancelled",
+          "source" => c.private
+        })
+        |> row("mint")
+        |> Map.fetch!("occurrence")
+      end
+
+    write(c, "propose_join", %{
+      "noun" => n,
+      "occurrence" => m1,
+      "with" => m2,
+      "text" => "Same evening?"
+    })
+
+    assert "propose_join" in ops(doc(c, n))
+    assert nowhere?(c, n, m1, c.house)
+    assert nowhere?(c, n, m2, c.house)
+  end
+
+  test "65.10r7 1 guard: once a common status holds the occurrence, the household sees it and the remap proposed for it",
+       c do
+    {n, m, _} = privately_cancelled(c)
+    write(c, "status", %{"noun" => n, "occurrence" => m, "status" => "postponed"})
+
+    seen = doc(c, n, c.house)
+    assert Enum.any?(seen.history, &(&1["op"] == "mint" and &1["occurrence"] == m))
+    assert "propose_remap" in ops(seen)
+    assert read(c, n, citation_of(n, m), c.house).remap_proposed
+    assert read(c, n, citation_of(n, m), c.house).due =~ "postponed"
+  end
+
   defp filing(c, number), do: Enum.find(Seshat.memory_filings(c.id), &(&1.number == number))
 
   # ---- 65.10r6 2: after a split, rows go with their thing's side ----

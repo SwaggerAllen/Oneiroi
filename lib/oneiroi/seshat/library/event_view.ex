@@ -17,6 +17,10 @@ defmodule Oneiroi.Seshat.Library.EventView do
   @ahead 400
 
   @doc "The rows only an event takes."
+  # The rows that rest on an occurrence and never hold it
+  # (kumbukumbu/memory#19).
+  @rests_on ~w(remap join propose_remap propose_join)
+
   def ops, do: @ops
 
   @doc """
@@ -413,37 +417,47 @@ defmodule Oneiroi.Seshat.Library.EventView do
   @doc """
   The rows without a mint whose holder this reading does not reach: a
   mint written for an observation, a placement, an attachment or a
-  status shows only where that row, or another naming the occurrence,
-  reaches, so nobody learns an occurrence was picked out by something
-  they cannot read (kumbukumbu/memory#19). The mint's own domain is not
-  narrowed: something they can read may hold it later.
+  status shows only where that holder, or another row holding the
+  occurrence, reaches, so nobody learns an occurrence was picked out by
+  something they cannot read (kumbukumbu/memory#19). A remap, a join and
+  a proposal of either rest on an occurrence and never hold it: where
+  nothing else the reading reaches holds it, they go with the mint, and
+  what rests on them goes with them when the page closes again. The
+  mint's own domain is not narrowed: something they can read may hold it
+  later.
   """
   def unheld(rows) do
     ids = MapSet.new(rows, & &1["id"])
 
-    named =
+    held =
       for r <- rows,
-          r["op"] != "mint",
-          key <- ~w(occurrence with occurrences about),
+          r["op"] not in ["mint" | @rests_on],
+          key <- ~w(occurrence occurrences about),
           o <- List.wrap(r[key]),
           is_binary(o),
           into: MapSet.new(),
           do: o
 
-    kept =
-      Enum.flat_map(rows, fn r ->
-        hidden = r["op"] == "mint" and is_binary(r["for"]) and not MapSet.member?(ids, r["for"])
+    gone =
+      for r <- rows,
+          r["op"] == "mint",
+          is_binary(r["for"]) and not MapSet.member?(ids, r["for"]),
+          not MapSet.member?(held, r["occurrence"]),
+          into: MapSet.new(),
+          do: r
 
-        cond do
-          not hidden -> [r]
-          MapSet.member?(named, r["occurrence"]) -> [Map.delete(r, "for")]
-          true -> []
-        end
+    occurrences = MapSet.new(gone, & &1["occurrence"])
+
+    kept =
+      Enum.reject(rows, fn r ->
+        MapSet.member?(gone, r) or
+          (r["op"] in @rests_on and
+             Enum.any?([r["occurrence"], r["with"]], &MapSet.member?(occurrences, &1)))
       end)
 
     # A row that stays, a candidate that considered the occurrence, names
     # no mint dropped here, not even in what it requires.
-    dropped = MapSet.difference(ids, MapSet.new(kept, & &1["id"]))
+    dropped = MapSet.new(gone, & &1["id"])
 
     if MapSet.size(dropped) == 0,
       do: kept,
@@ -480,6 +494,12 @@ defmodule Oneiroi.Seshat.Library.EventView do
     Enum.reduce(~w(changes supersedes proposal), r, fn key, r ->
       if is_binary(r[key]) and not MapSet.member?(ids, r[key]), do: Map.delete(r, key), else: r
     end)
+  end
+
+  # A mint kept because something else holds it names no holder this
+  # reading does not reach.
+  defp unpoint(%{"op" => "mint", "for" => holder} = r, ids) when is_binary(holder) do
+    if MapSet.member?(ids, holder), do: r, else: Map.delete(r, "for")
   end
 
   defp unpoint(r, _), do: r
