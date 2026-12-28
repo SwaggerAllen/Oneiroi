@@ -104,6 +104,6 @@ The library stream, `library-<resident_id>`, one per resident: who wrote, adopte
 
 ## Depends on
 
-Boundary deps, as `lib/oneiroi/seshat/library.ex` declares them: agathos-daimon, ethos, gaia, kumbukumbu, nisaba, sima-qian, seshat, seshat/annotations, seshat/citations, seshat/kinds, seshat/tables.
+Boundary deps, as `lib/oneiroi/seshat/library.ex` declares them: agathos-daimon, ethos, gaia, kumbukumbu, nisaba, sima-qian, seshat, seshat/annotations, seshat/citations, seshat/kinds, seshat/tables, sunna.
 
 A nested boundary inside `lib/oneiroi/seshat.ex`'s (plan 3.7); `seshat` is that parent, for what every subsystem shares and no one owns: the events, the commands and the store's schemas. Each `seshat/<name>` named here is called through its facade. `seshat/citations` is called here at its writes and reads, and this part implements citations' `LibraryPort` for what citations reads of it.

@@ -31,13 +31,44 @@ defmodule Oneiroi.Sunna.Work do
   alias Oneiroi.Sunna.Work.Loop
   alias Oneiroi.Sunna.Work.Sessions
   alias Oneiroi.Sunna.Work.SessionWorker
+  alias Oneiroi.Sunna.Work.StepRuns
 
   alias Oneiroi.Sunna.Work.Worker
 
   @doc false
   # The port this subsystem provides (systems/sunna/ports.md): the queue
   # and her coder ask the line to check.
-  def provides, do: [work_check: __MODULE__]
+  def provides, do: [work_check: __MODULE__, settlement: __MODULE__]
+
+  @doc "Starts one step of a task with no backlog place by who holds it (sunna/work#9)."
+  defexport(start_step(household_id, task, act), do: StepRuns.start_step(household_id, task, act))
+
+  @doc "Brings a task with no backlog place up to date: nothing-to-do skips, then its ready steps started (sunna/work#9, sunna/queue#35)."
+  defexport(advance_steps(household_id, task), do: StepRuns.advance(household_id, task))
+
+  @doc "Settles each activity of the task whose plugin declares a settlement (sunna/queue#37); `:ok` once all have."
+  defexport(settle_task(household_id, task), do: StepRuns.settle(household_id, task))
+
+  @doc "Records a plugin run's turn start under its fence (sunna/work#10)."
+  defexport(step_run_start(id, run_id, turn, turn_ref),
+    do: StepRuns.turn_started(id, run_id, turn, turn_ref)
+  )
+
+  @doc "Records a plugin run's turn end; what follows is queued (sunna/work#10)."
+  defexport(step_run_end(id, run_id, turn, result),
+    do: StepRuns.turn_ended(id, run_id, turn, result)
+  )
+
+  @doc "The live plugin run a conversation of hers holds, for the library's write rule (sunna/queue#39), or nil."
+  defexport(step_run_for_session(resident_id, session_key),
+    do: StepRuns.for_session(resident_id, session_key)
+  )
+
+  @doc "A plugin step's run by id on its holder's stream, or nil."
+  defexport(step_run(id, run_id), do: StepRuns.run(id, run_id))
+
+  @doc "The tick's pass over a holder's plugin runs and her household's tasks with no backlog place."
+  defexport(tick_steps(id), do: StepRuns.tick(id))
 
   @doc "Asks her work line to check (sunna#33)."
   defexport(enqueue_check(resident_id), do: Worker.enqueue_check(resident_id))

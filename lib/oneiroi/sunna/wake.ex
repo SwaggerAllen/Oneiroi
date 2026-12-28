@@ -182,7 +182,18 @@ defmodule Oneiroi.Sunna.Wake do
   """
   @callback session_working?(resident_id :: String.t(), session_key :: String.t()) :: boolean()
 
-  @optional_callbacks wake_for: 5,
+  @doc """
+  One operation on a resident's `work/` files (seshat/kinds#2,
+  sunna/queue#39, #40), for a plugin step's run: `:setup`, `:read`,
+  `:put_fields`, `:pin`, `:listing` or `:slug`, as the library's
+  `work_files/3` takes them. The files are the library's, which the
+  brain reads and this system does not.
+  """
+  @callback work_files(resident_id :: String.t(), op :: atom(), args :: map()) ::
+              {:ok, term()} | {:error, term()}
+
+  @optional_callbacks work_files: 3,
+                      wake_for: 5,
                       session_working?: 2,
                       written_labels: 4,
                       promote_activity: 4,

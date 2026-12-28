@@ -20,6 +20,8 @@ defmodule Oneiroi.Sunna.Rules do
   alias Oneiroi.Sunna.Rules.Gates
   alias Oneiroi.Sunna.Rules.Graph
   alias Oneiroi.Sunna.Rules.Plugins
+  alias Oneiroi.Sunna.Rules.Plugins.Checks, as: PluginChecks
+  alias Oneiroi.Sunna.Rules.Plugins.Render, as: PluginRender
   alias Oneiroi.Sunna.Rules.QueueRules
   alias Oneiroi.Sunna.Rules.Slots
   alias Oneiroi.Sunna.Rules.WorkDecision
@@ -298,6 +300,33 @@ defmodule Oneiroi.Sunna.Rules do
 
   @doc "See `Plugins.Checkin.house_schedule/0`."
   defexport(checkin_house_schedule(), span: false, do: Plugins.Checkin.house_schedule())
+
+  @doc "See `Plugins.Checks.problems/2`."
+  defexport(plugins_problems(manifest, text),
+    span: false,
+    do: PluginChecks.problems(manifest, text)
+  )
+
+  @doc "See `Plugins.Checks.placeholders/1`."
+  defexport(plugins_placeholders(text), span: false, do: PluginChecks.placeholders(text))
+
+  @doc "See `Plugins.Checks.timing/0`."
+  defexport(plugins_timing(), span: false, do: PluginChecks.timing())
+
+  @doc "See `Plugins.Render.fill/2`."
+  defexport(plugins_fill(text, values), span: false, do: PluginRender.fill(text, values))
+
+  @doc "See `Plugins.Render.block/3`."
+  defexport(plugins_block(text, citation, pin),
+    span: false,
+    do: PluginRender.block(text, citation, pin)
+  )
+
+  @doc "See `Plugins.Render.bounded/3`."
+  defexport(plugins_bounded(text, budget, continue),
+    span: false,
+    do: PluginRender.bounded(text, budget, continue)
+  )
 
   @doc "See `WorkDecision.decide/1`."
   defexport(work_decision_decide(facts), span: false, do: WorkDecision.decide(facts))

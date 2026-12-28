@@ -1287,6 +1287,18 @@ defmodule Oneiroi.Sunna.Queue.Reads do
     }
   end
 
+  @doc """
+  Whether a task has a backlog place (sunna/work#9): every task but one a
+  schedule opened. Until the task records who opened it, a scheduled
+  check-in task is the one that has none.
+  """
+  def backlog_place?(task) do
+    opened = Map.get(task, :opened_by)
+
+    not (Map.get(task, :scheduled) == true or is_map(Map.get(task, :checkin)) or
+           (is_map(opened) and (opened[:kind] || opened["kind"]) == "schedule"))
+  end
+
   @doc "Whether a card rests on its own open questions (sunna#225): offered to no line, ready or active."
   def resting?(%{rest: %{questions: [_ | _]}}), do: true
   def resting?(_card), do: false

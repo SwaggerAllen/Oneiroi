@@ -170,6 +170,14 @@ defmodule Oneiroi.Sunna.Queue do
   @doc "See `Reads.questions/2`."
   defexport(questions(household_id, filter), do: Reads.questions(household_id, filter))
 
+  @doc "See `Reads.backlog_place?/1`."
+  defexport(backlog_place?(task), span: false, do: Reads.backlog_place?(task))
+
+  @doc "See `Service.drop_settled/4`."
+  defexport(drop_settled(household_id, task, actor, note),
+    do: Service.drop_settled(household_id, task, actor, note)
+  )
+
   @doc "See `Reads.queue_order/1`."
   defexport(queue_order(cards), do: Reads.queue_order(cards))
 

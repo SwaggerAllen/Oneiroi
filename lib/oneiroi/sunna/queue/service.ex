@@ -1330,26 +1330,71 @@ defmodule Oneiroi.Sunna.Queue.Service do
   waits on it; then it leaves the backlog, what finished and the task
   lists, its page still read by its number.
   """
-  def archive(household_id, task, note, %Actor{} = actor),
-    do:
-      on_task(household_id, actor, %C.ArchiveTask{
-        actor: actor,
-        at: Clock.now(),
-        id: household_id,
-        task: task,
-        note: note
-      })
+  def archive(household_id, task, note, %Actor{} = actor) do
+    with :ok <- settled(household_id, task, actor),
+         do:
+           on_task(household_id, actor, %C.ArchiveTask{
+             actor: actor,
+             at: Clock.now(),
+             id: household_id,
+             task: task,
+             note: note
+           })
+  end
 
-  @doc "Drops a task, with a note: it counts as complete, releasing what waits on it (§1)."
-  def drop(household_id, task, note, %Actor{} = actor),
-    do:
-      on_task(household_id, actor, %C.DropTask{
-        actor: actor,
-        at: Clock.now(),
-        id: household_id,
-        task: task,
-        note: note
-      })
+  @doc """
+  Drops a task, with a note: it counts as complete, releasing what waits
+  on it (§1). Each activity whose plugin declares a settlement is settled
+  first, and the drop waits for all of them (sunna/queue#37).
+  """
+  def drop(household_id, task, note, %Actor{} = actor) do
+    with :ok <- settled(household_id, task, actor),
+         do:
+           on_task(household_id, actor, %C.DropTask{
+             actor: actor,
+             at: Clock.now(),
+             id: household_id,
+             task: task,
+             note: note
+           })
+  end
+
+  @doc """
+  Settlement, then the drop (sunna/queue#37): whatever drops the task (a
+  person's drop, an expiry), each activity whose plugin declares a
+  settlement settled first with its own reasons, the drop only once all
+  have finished. Safe to run again: a crash before the drop is finished
+  by the next attempt, and a task already closed drops nothing.
+  """
+  def drop_settled(household_id, task, %Actor{} = actor, note) do
+    case Reads.task(household_id, task) do
+      %{task: %{status: "open"}} ->
+        with :ok <- Ports.impl!(:settlement).settle_task(household_id, task),
+             {:ok, _} <-
+               TaskMoves.dispatch_move(%C.DropTask{
+                 actor: actor,
+                 at: Clock.now(),
+                 id: household_id,
+                 task: task,
+                 note: note
+               }),
+             do: :ok
+
+      _closed_or_none ->
+        :ok
+    end
+  end
+
+  # The settlement a drop waits for (sunna/queue#37), for a member's drop:
+  # a member who may not drop it is refused by the drop itself.
+  defp settled(household_id, task, actor) do
+    with :ok <- member(household_id, actor) do
+      case Reads.task(household_id, task) do
+        %{task: %{status: "open"}} -> Ports.impl!(:settlement).settle_task(household_id, task)
+        _closed -> :ok
+      end
+    end
+  end
 
   @doc "Makes a numbered batch of the backlog (sunna#264), a witness's; answers its number."
   def make_batch(household_id, name, %Actor{} = actor) do

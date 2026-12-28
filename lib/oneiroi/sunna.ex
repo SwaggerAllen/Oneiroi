@@ -42,6 +42,8 @@ defmodule Oneiroi.Sunna do
       Error,
       # oneiroi:allow unwrapped_export the wake port's behaviour, which the brain implements by name
       Wake,
+      # oneiroi:allow unwrapped_export the activity plugins' behaviour, which a plugin's code implements by name
+      Plugin,
       # oneiroi:allow unwrapped_export an event seshat's QueueIndex or truss's LetterWakes matches
       Events.WorkSessionOpened,
       # oneiroi:allow unwrapped_export an event seshat's QueueIndex or truss's LetterWakes matches
@@ -441,6 +443,29 @@ defmodule Oneiroi.Sunna do
   @doc "The work line: what runs, why it rests, and its runs (sunna#33, #102); both parties' read."
   @spec work_line(String.t()) :: map()
   defexport(work_line(resident_id), do: Work.line(resident_id))
+
+  @doc "Starts one step of a task with no backlog place by who holds it (sunna/work#9)."
+  defexport(start_step(household_id, task, act), do: Work.start_step(household_id, task, act))
+
+  @doc "Settlement, then the drop (sunna/queue#37): the task dropped once every settlement has finished."
+  defexport(drop_settled(household_id, task, actor, note),
+    do: Queue.drop_settled(household_id, task, actor, note)
+  )
+
+  @doc "Records a plugin run's turn start under its fence (sunna/work#10): `:ok`, or the fence's refusal."
+  defexport(step_run_start(id, run_id, turn, turn_ref),
+    do: Work.step_run_start(id, run_id, turn, turn_ref)
+  )
+
+  @doc "Records a plugin run's turn end (sunna/work#10)."
+  defexport(step_run_end(id, run_id, turn, result),
+    do: Work.step_run_end(id, run_id, turn, result)
+  )
+
+  @doc "The live plugin run a conversation of hers holds (sunna/queue#39), or nil."
+  defexport(step_run_for_session(resident_id, session_key),
+    do: Work.step_run_for_session(resident_id, session_key)
+  )
 
   # ---- the house queue (sunna#80) ----
 

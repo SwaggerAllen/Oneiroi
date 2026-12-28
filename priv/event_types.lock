@@ -605,6 +605,7 @@ Elixir.Oneiroi.Sunna.Events.RoundFailed Oneiroi.Sunna.Events.RoundFailed
 Elixir.Oneiroi.Sunna.Events.RoundRan Oneiroi.Sunna.Events.RoundRan
 Elixir.Oneiroi.Sunna.Events.RoundStarted Oneiroi.Sunna.Events.RoundStarted
 Elixir.Oneiroi.Sunna.Events.RoundsSet Oneiroi.Sunna.Events.RoundsSet
+Elixir.Oneiroi.Sunna.Events.StepRunChanged Oneiroi.Sunna.Events.StepRunChanged
 Elixir.Oneiroi.Sunna.Events.WakeDeferred Oneiroi.Sunna.Events.WakeDeferred
 Elixir.Oneiroi.Sunna.Events.WakeFailed Oneiroi.Sunna.Events.WakeFailed
 Elixir.Oneiroi.Sunna.Events.WakeManifested Oneiroi.Sunna.Events.WakeManifested

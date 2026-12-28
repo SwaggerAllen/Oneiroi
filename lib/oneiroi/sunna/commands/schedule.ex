@@ -25,6 +25,29 @@ defmodule Oneiroi.Sunna.Commands.ChangeCheckinRun do
   use Oneiroi.Command, fields: [:id, :household, :task, :act, :run_id, :action, :turn, :reason]
 end
 
+defmodule Oneiroi.Sunna.Commands.ChangeStepRun do
+  # A step's run on the holder's work stream (sunna/work#10); `run_id`
+  # on a claim is the run it follows, nil for the first.
+  use Oneiroi.Command,
+    fields: [
+      :id,
+      :household,
+      :task,
+      :act,
+      :run_id,
+      :action,
+      :turn,
+      :turn_ref,
+      :cause,
+      :reason,
+      :plugin,
+      :bound,
+      :folder,
+      :session_key,
+      :data
+    ]
+end
+
 defmodule Oneiroi.Sunna.Commands.FireCheckin do
   use Oneiroi.Command, fields: [:id, :key, :day, :snapshot]
 end

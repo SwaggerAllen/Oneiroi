@@ -213,6 +213,8 @@ defmodule Oneiroi.Sunna.Queue.Task do
   end
 
   defp platform_move(%{actor: %{kind: :job, id: "schedule"}}), do: :ok
+  # A step started by its holder (sunna/work#9), its run's moves.
+  defp platform_move(%{actor: %{kind: :job, id: "plugins"}}), do: :ok
 
   defp platform_move(%type{})
        when type in [C.NoteTask, C.DropTask, C.SkipActivity, C.BlockActivity], do: :ok

@@ -100,6 +100,35 @@ defmodule Oneiroi.Sunna.Events do
       fields: [:id, :household, :task, :act, :run_id, :action, :turn, :reason, :number]
   end
 
+  # A step's run on the holder's work stream (sunna/work#9, #10): its
+  # claim, setup, opening, rendering, each turn's start and end, and its
+  # close. `data` carries what the action records, string keys only, so
+  # a fold reads it the same before and after the store: the setup's
+  # commit, the opening's record, the prompt's hash and pins, the pin and
+  # files a close takes (sunna/queue#38, #40).
+  defmodule StepRunChanged do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [
+        :id,
+        :household,
+        :task,
+        :act,
+        :run_id,
+        :action,
+        :turn,
+        :turn_ref,
+        :cause,
+        :reason,
+        :plugin,
+        :bound,
+        :folder,
+        :session_key,
+        :data,
+        :number
+      ]
+  end
+
   defmodule CheckinFired do
     # Recorded before the wake: the firing row the spec asks for.
     use Oneiroi.Event, version: 2, added: [:snapshot], fields: [:id, :key, :day, :snapshot]
