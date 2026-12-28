@@ -371,8 +371,10 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
   defp manual_move(%{task: %{status: status}}, _) when status != "open",
     do: refused("The task is closed")
 
+  # The move's own refusal comes before any run is ended (sunna/queue#42).
   defp manual_move(page, %C.DropTask{} = c) do
-    with :ok <- stop_unstarted(page, "blocked", c.note),
+    with :ok <- Commands.task_refusal(c),
+         :ok <- stop_unstarted(page, "blocked", c.note),
          {:ok, _} <- Queue.dispatch_move(c),
          do: :ok
   end
@@ -393,10 +395,12 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
          do: advance(Queue.task(c.id, c.task))
   end
 
+  # The move's own refusal comes before its run is ended (sunna/queue#42).
   defp manual_step(%{state: state} = r, c) when state in ["running", "claimed"] do
     action = if is_struct(c, C.BlockActivity), do: "blocked", else: "skipped"
 
-    with {:ok, [_]} <- change(r, action, nil, Map.get(c, :note) || Map.get(c, :reason), c.actor),
+    with :ok <- Commands.task_refusal(c),
+         {:ok, [_]} <- change(r, action, nil, Map.get(c, :note) || Map.get(c, :reason), c.actor),
          {:ok, _} <- Queue.dispatch_move(c),
          do: :ok
   end

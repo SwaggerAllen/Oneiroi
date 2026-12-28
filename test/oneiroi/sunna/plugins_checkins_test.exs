@@ -19,6 +19,7 @@ defmodule Oneiroi.Sunna.PluginsCheckinsTest do
   alias Oneiroi.Sunna.Checkins.Claims
   alias Oneiroi.Sunna.Checkins.Steps
   alias Oneiroi.Sunna.Commands.ChangeCheckinRun
+  alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Commands.ScheduleRouter
   alias Oneiroi.Sunna.Commands.WorkRouter
   alias Oneiroi.Sunna.FreeTime.FreeTimes
@@ -91,6 +92,41 @@ defmodule Oneiroi.Sunna.PluginsCheckinsTest do
   end
 
   defp reply_step(role), do: [%{name: "Say hello", type: "checkin-reply", role: role}]
+
+  test "B12 (check-ins): another resident's skip, block or drop is refused before any run ends: her claimed run, the step and the task unchanged",
+       c do
+    at(c, ~U[2026-12-10 07:04:00.000000Z])
+    assert [%{number: n}] = tasks(c)
+    [step] = List.flatten(page(c, n).layers)
+    claimed = run(c.id)
+    assert claimed.state == "claimed"
+    b = resident(c)
+    them = Actor.new(:resident, b, "fake/model")
+
+    seen = fn ->
+      {page(c, n).task.status, Enum.map(List.flatten(page(c, n).layers), &{&1.act_id, &1.status}),
+       run(c.id)}
+    end
+
+    before = seen.()
+
+    assert {:error, %{kind: :sunna_queue_not_yours}} =
+             Sunna.queue_skip(c.h, n, step.act_id, "not mine to skip", them)
+
+    assert seen.() == before
+    assert {:error, _} = Sunna.queue_block(c.h, n, step.act_id, "not mine", nil, them)
+    assert seen.() == before
+
+    assert {:error, %{kind: :sunna_queue_not_yours}} =
+             Sunna.queue_drop(c.h, n, "not mine to drop", them)
+
+    assert seen.() == before
+
+    # The schedule's own path refuses it the same way, before its runs.
+    drop = %C.DropTask{actor: them, at: Clock.now(), id: c.h, task: n, note: "not mine"}
+    assert {:error, %{kind: :sunna_queue_not_yours}} = Steps.manual(c.h, drop)
+    assert seen.() == before
+  end
 
   test "A35: a schedule names any template and project, and its occurrence opens one task from it, owned by the witness",
        c do

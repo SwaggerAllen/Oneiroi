@@ -956,6 +956,51 @@ defmodule Oneiroi.Xenia.InfluencerQueueTest do
     assert done.pin == act(c, n, "influencer.review").approved_pin
   end
 
+  # ---- B12: a refused close changes nothing ----
+
+  test "B12 (queue): another resident's drop or archive is refused before the day is settled: the ledger, its runs and the task unchanged; the witness's drop still settles first",
+       c do
+    b = resident!(c)
+    on!(c)
+    items!()
+    enabled!(c)
+    n = by_hand!(c, "refused")
+    assert {:started, _} = Loop.check(c.id)
+    pass!(c, n, 1)
+    pass = Presence.pass_of_task(c.id, n)
+    staged = interactions(c, pass.number)
+    assert [_] = staged
+    them = Actor.new(:resident, b, "fake/model")
+
+    seen = fn ->
+      {page(c, n).task.status, Enum.map(acts(c, n), &{&1.act_id, &1.status}),
+       run_of(c.h, c, n, "influencer.review"), run_of(c.h, c, n, "influencer.deliver"),
+       Presence.pass(c.id, pass.number).settled_at, interactions(c, pass.number)}
+    end
+
+    before = seen.()
+    assert elem(before, 4) == nil
+
+    assert {:error, %{kind: :sunna_queue_not_yours}} =
+             Sunna.queue_drop(c.h, n, "not mine to drop", them)
+
+    assert seen.() == before
+
+    assert {:error, %{kind: :sunna_queue_not_yours}} =
+             Sunna.queue_archive(c.h, n, "not mine to archive", them)
+
+    assert seen.() == before
+
+    assert {:error, %{kind: :sunna_queue_not_yours}} =
+             Sunna.drop_settled(c.h, n, them, "not mine to drop")
+
+    assert seen.() == before
+
+    :ok = Sunna.queue_drop(c.h, n, "done with the day", c.a)
+    assert page(c, n).task.status == "dropped"
+    refute is_nil(Presence.pass(c.id, pass.number).settled_at)
+  end
+
   # ---- sunna/work#9: a plugin step her line starts counts as any ----
 
   test "work#9: her line's start of a backlog task's plugin step counts against her places, her household's and the day's runs",

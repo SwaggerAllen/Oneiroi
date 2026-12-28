@@ -388,6 +388,10 @@ A schedule needs a template it can open with nobody there to choose, so roles mu
 
 A drop withdraws questions and ends listens already; what it could not do was leave an outside ledger settled. Settling first, safely repeatable, means no drop ever hides an interaction approved and never sent.
 
+## #42
+
+A drop settled the day and closed its pass before it learnt the person dropping could not drop it, and a scheduled step's skip ended its run before the skip was refused, so a refusal left the task open over a ledger and runs that had already acted as if it closed. Deciding the refusal first, by the move's own check rather than a copy, means whatever can refuse it, now or later, refuses before anything moves.
+
 ## #38
 
 A prompt that discovers its inputs at run time cannot be checked before it ships or rebuilt after it ran. A closed list of sources, each read as the holder and recorded by pin, keeps templating from widening what a holder sees and lets anyone reconstruct what a run was told. Marking data as data keeps a state file or a result from speaking as the platform.
