@@ -21,9 +21,13 @@ defmodule Oneiroi.Sunna.Commands.Queue do
   # A template as data (§7): a name, a title, and its layers, each an
   # array of activity specs (type, role, artifact slot, destination,
   # action, optional, throwback).
+  # `gate` is set by the gate act alone (sunna/queue#29): the one change
+  # to the template's reviews it makes, `%{change: "add" | "drop",
+  # review, drop, note}`; any other definition leaves its reviews as
+  # they are. `drops`, the template's drops after (sunna/queue#30).
   defmodule DefineTemplate do
     use Oneiroi.Command,
-      fields: [:id, :name, :title, :layers, :builders],
+      fields: [:id, :name, :title, :layers, :builders, :gate, :drops],
       bounds: [name: 64, title: 120]
   end
 
@@ -51,7 +55,9 @@ defmodule Oneiroi.Sunna.Commands.Queue do
         :source,
         :template_version,
         :checkin,
-        :session
+        :session,
+        # its template's recorded drops, carried (sunna/queue#30)
+        :drops
       ],
       bounds: [slug: 64, title: 200, template: 64]
   end
@@ -414,6 +420,17 @@ defmodule Oneiroi.Sunna.Commands.Queue do
   # `layers` is the whole new arrangement, each entry an existing
   # activity by `id` (with any fields to change while it is pending) or a
   # new activity's spec.
+  # The gate act on a task (sunna/queue#29): `change` "add" or "drop";
+  # for a drop, `review` the review's id; for an add, `guards` the
+  # activity it goes in front of, or `position` (1-based, the layer it
+  # makes) with `spec` (its holder, name, artifact, destination and
+  # action); `note` required.
+  defmodule ChangeGate do
+    use Oneiroi.Command,
+      fields: [:id, :task, :change, :review, :guards, :position, :spec, :builders],
+      decision: true
+  end
+
   defmodule EditLayers do
     use Oneiroi.Command, fields: [:id, :task, :layers, :builders], decision: true
   end

@@ -18,7 +18,15 @@ defmodule Oneiroi.Sunna.Events.Queue do
 
   defmodule TemplateDefined do
     # A template's whole definition; a later one of the same name replaces it.
-    use Oneiroi.Event, version: 1, fields: [:id, :name, :title, :layers]
+    # Version 2 adds `drops` (sunna/queue#30): the template's recorded
+    # drops, each `%{id, review, gated_signature, actor, note, at, ended}`,
+    # carried onto every task opened from it; and `gate`, when the
+    # definition is a gate act on it (sunna/queue#29), `%{change, review,
+    # drop, note}`; both nil on an older event, which had neither.
+    use Oneiroi.Event,
+      version: 2,
+      added: [:drops, :gate],
+      fields: [:id, :name, :title, :layers, :drops, :gate]
   end
 
   # A task's number given by the household (sunna#124), with the project
@@ -345,6 +353,44 @@ defmodule Oneiroi.Sunna.Events.Queue do
 
   defmodule DocumentDetached do
     use Oneiroi.Event, version: 1, fields: [:id, :task, :citation]
+  end
+
+  # ---- the gate act (sunna/queue#29, #30) ----
+
+  # A review dropped from a task by the gate act: `drop` the record's id
+  # (`<task>/drop<n>`); `review` the review removed, `%{id, artifact,
+  # destination, action, assignee, status}`; `gated` the gated
+  # activities it stood in front of, which the drop names; `layers` the
+  # task's layers after, as ids (an emptied layer gone).
+  defmodule GateDropped do
+    use Oneiroi.Event,
+      version: 1,
+      decision: true,
+      fields: [:id, :task, :drop, :review, :gated, :layers]
+  end
+
+  # A review added to a task by the gate act: `act` its id, `spec` the
+  # review whole, `position` the 0-based index of the layer it makes,
+  # `layers` the task's layers after, as ids; `ends` the drop it ends,
+  # when it guards the activity a standing drop names, or nil.
+  defmodule GateAdded do
+    use Oneiroi.Event,
+      version: 1,
+      decision: true,
+      fields: [:id, :task, :act, :spec, :position, :layers, :ends]
+  end
+
+  # A template's drops carried onto a task as it opens (sunna/queue#30):
+  # `drops` each `%{id, from, review, gated, actor, note, at}`, `from` the
+  # template's drop and `gated` the task's activities it names.
+  defmodule DropsCarried do
+    use Oneiroi.Event, version: 1, fields: [:id, :task, :drops]
+  end
+
+  # A gated activity finished under a recorded drop (sunna/queue#30): the
+  # pin it ran on, kept with the drop's id, the evidence of what ran.
+  defmodule DropFinishRecorded do
+    use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :drop, :pin]
   end
 
   defmodule LayersEdited do

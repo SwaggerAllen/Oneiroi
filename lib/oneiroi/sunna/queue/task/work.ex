@@ -40,6 +40,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Queue.Task.Binding
+  alias Oneiroi.Sunna.Queue.Task.Gates
   alias Oneiroi.Sunna.Rules
 
   @doc "The commands this part decides."
@@ -167,6 +168,10 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
 
   # ---- apply ----
 
+  # A finish under a drop, folded here for the completion read after it;
+  # its part is the gates' (sunna/queue#30).
+  def apply(%{} = s, %E.DropFinishRecorded{} = e), do: Gates.apply(s, e)
+
   def apply(%{} = s, %E.ActivityTaken{} = e),
     do: put_act(s, e.act, status: "active", assignee: e.assignee)
 
@@ -288,7 +293,8 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
 
       completing(
         s,
-        [done | repointed(s, task, act, c) ++ redrafted(s, task, act, c)],
+        [done | Gates.finish_under_drop(s, task, act, c)] ++
+          repointed(s, task, act, c) ++ redrafted(s, task, act, c),
         c,
         &apply/2
       )
@@ -424,10 +430,27 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
         may_work(task, act, actor)
 
       act.status in ~w(done skipped) ->
-        with :ok <- may_edit(task, actor), do: nothing_past(s, task, act)
+        with :ok <- may_edit(task, actor),
+             :ok <- plugin_reopens(act),
+             do: nothing_past(s, task, act)
 
       true ->
         {:error, Error.new(:sunna_queue_not_ready, :sunna_queue_reopen_not_stuck)}
+    end
+  end
+
+  # A done activity whose plugin refuses a reopen, or one skipped for
+  # having nothing to do, refuses it, saying why (sunna/queue#33).
+  defp plugin_reopens(act) do
+    case Rules.gates_reopen_refused(act) do
+      nil ->
+        :ok
+
+      why ->
+        {:error,
+         Error.new(:sunna_queue_reopen_refused, :sunna_queue_reopen_plugin_refused,
+           named: "#{act.id} cannot be reopened: #{why}"
+         )}
     end
   end
 

@@ -387,6 +387,7 @@ defmodule Oneiroi.Brain.TrialTest do
     {"succession_next", %{choice: "stop", note: "enough"}},
     {"queue_template_define", %{name: "t", from: "doc-to-pr"}},
     {"queue_task_edit", %{task: 1, layers: [[%{id: "1.1"}]], note: "tidy"}},
+    {"queue_gate", %{task: 1, change: "drop", review: "1.2", note: "trivial"}},
     {"free_time_plan", %{text: "watch the herons"}},
     # A trial's rounds are its own (brain#99): the extension is answered, never run.
     {"rounds_extend", %{to: 12, note: "the herons run deep"}},

@@ -11,7 +11,9 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
 
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Rules.Assignee
+  alias Oneiroi.Sunna.Rules.Gates
   alias Oneiroi.Sunna.Rules.Graph, as: G
+  alias Oneiroi.Sunna.Rules.Plugins
 
   @name 80
   @words 4_000
@@ -163,14 +165,14 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   defp surface_labels?(_names), do: false
 
   @doc "Whether a task's numbered layers and start hold the shape rule (§6.1) and Scarlett's third guard."
-  def task_shape_ok(layers, start) do
+  def task_shape_ok(layers, start, excused \\ []) do
     start = start || 0
 
     cond do
       not start_ok?(start, layers) ->
         {:error, Error.new(:sunna_queue_invalid, :sunna_queue_task_start)}
 
-      fault = shape_fault(layers) ->
+      fault = shape_fault(layers, excused) ->
         task_shape_refusal(fault)
 
       import_gated?(layers, start) ->
@@ -188,22 +190,23 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   The first activity that breaks the shape, named (sunna#121; the
   witness, 2026-11-29: a refusal that led with the review rule sent
   Lily reordering layers when her promote only lacked its artifact):
-  nil when the shape holds.
+  nil when the shape holds. `excused`, the gated activities a recorded
+  drop names (sunna/queue#30).
   """
-  def shape_fault(layers) do
+  def shape_fault(layers, excused \\ []) do
     specs = for layer <- layers, a <- layer, into: %{}, do: {a.id, a}
     ids = Enum.map(layers, fn layer -> Enum.map(layer, & &1.id) end)
     flat = List.flatten(layers)
 
-    case Enum.find(flat, &(&1.type in G.artifact_types() and is_nil(&1.artifact))) do
+    case Enum.find(flat, &(Plugins.guarded?(&1) and is_nil(&1.artifact))) do
       %{} = a ->
         {:artifact, "#{step(a)} names no artifact"}
 
       nil ->
-        case G.shape_errors(ids, specs) do
+        case G.shape_errors(ids, specs, excused) do
           [id | _] ->
             {:review,
-             "#{step(specs[id])} has no review of the same artifact, destination and action in the layer directly before it"}
+             "#{step(specs[id])} has no review of the same artifact, destination and action in the layer directly before it, and no recorded drop names it"}
 
           [] ->
             nil
@@ -228,7 +231,7 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   # Scarlett's third guard: an import carries no approvals, so a task
   # cannot start where a gated activity's review would be imported.
   defp import_gated?(layers, start),
-    do: start > 0 and Enum.any?(Enum.at(layers, start), &(&1.type in G.gated_types()))
+    do: start > 0 and Enum.any?(Enum.at(layers, start), &Plugins.gated?/1)
 
   # ---- who builds (sunna#117, #121) ----
 
@@ -291,7 +294,9 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   checked with the slots standing in for artifacts. `{:ok, layers}`,
   `:shape` or `:error`.
   """
-  def template_layers(layers) when is_list(layers) and layers != [] do
+  def template_layers(layers, drops \\ [])
+
+  def template_layers(layers, drops) when is_list(layers) and layers != [] do
     specs = for {layer, i} <- Enum.with_index(layers), do: template_layer(layer, i)
 
     flat = List.flatten(specs)
@@ -300,7 +305,7 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
       Enum.any?(flat, &is_nil/1) ->
         :error
 
-      template_shape?(specs) ->
+      template_shape?(specs, drops) ->
         {:ok, Enum.map(specs, fn layer -> Enum.map(layer, &Map.delete(&1, :pos)) end)}
 
       true ->
@@ -308,7 +313,7 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
     end
   end
 
-  def template_layers(_layers), do: :error
+  def template_layers(_layers, _drops), do: :error
 
   defp template_layer(layer, i) when is_list(layer) and layer != [],
     do: layer |> Enum.with_index(1) |> Enum.map(fn {s, j} -> template_spec(s, i, j) end)
@@ -353,7 +358,7 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   defp holder_ok?(%{assignee: a}) when is_binary(a), do: Assignee.valid?(a)
   defp holder_ok?(%{role: role}), do: role in @roles
 
-  defp template_shape?(specs) do
+  defp template_shape?(specs, drops) do
     keyed =
       for {layer, i} <- Enum.with_index(specs), t <- layer, into: %{} do
         {"#{i + 1}.#{t.pos}", t}
@@ -361,9 +366,16 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
 
     ids = for {layer, i} <- Enum.with_index(specs), do: Enum.map(layer, &"#{i + 1}.#{&1.pos}")
 
-    G.shape_errors(ids, keyed) == [] and
+    # A template's drops name its gated activities by what they are, so
+    # its positions may move (sunna/queue#30).
+    excused =
+      Gates.carried_excused(
+        Gates.carried(drops, [Enum.map(keyed, fn {k, t} -> Map.put(t, :id, k) end)])
+      )
+
+    G.shape_errors(ids, keyed, excused) == [] and
       Enum.all?(keyed, fn {_k, t} ->
-        t.type not in G.artifact_types() or not is_nil(t.artifact)
+        not Plugins.guarded?(t) or not is_nil(t.artifact)
       end) and
       Enum.all?(keyed, fn {k, t} -> throwback_earlier?(k, t.throwback, keyed) end)
   end
@@ -395,7 +407,8 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   def opening(c, n) do
     with {:ok, layers} <- task_layers(n, c.layers),
          :ok <- no_questions(layers),
-         :ok <- task_shape_ok(layers, c.start_layer),
+         excused = Gates.carried_excused(Gates.carried(Map.get(c, :drops), layers)),
+         :ok <- task_shape_ok(layers, c.start_layer, excused),
          :ok <- task_builders(List.flatten(layers), c.builders, c.template),
          do: {:ok, opening_holders(c, layers)}
   end

@@ -15,7 +15,10 @@ defmodule Oneiroi.Sunna.Rules.Plugins do
 
   # The manifest sources, each a module with `manifests/0`. A plugin's
   # own file adds itself here (checkin, influencer).
+  # A test build adds its fixture plugins (config/test.exs), so a rule
+  # read off a manifest is tested without a real plugin's code.
   @sources [Builtin]
+  @test_sources Application.compile_env(:oneiroi, :test_plugin_sources, [])
 
   @table %{
     "draft" => "queue.draft",
@@ -36,7 +39,7 @@ defmodule Oneiroi.Sunna.Rules.Plugins do
 
   @doc "Every manifest, latest version of each key."
   @spec all() :: [Manifest.t()]
-  def all, do: Enum.flat_map(@sources, & &1.manifests())
+  def all, do: Enum.flat_map(@sources ++ @test_sources, & &1.manifests())
 
   @doc "The fixed table an activity with no plugin resolves by (sunna/queue#27)."
   @spec table() :: %{String.t() => String.t()}

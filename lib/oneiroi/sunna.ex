@@ -1075,6 +1075,27 @@ defmodule Oneiroi.Sunna do
     do: Queue.edit_layers(household_id, task, layers, note, actor)
   )
 
+  @doc "The gate act on a task (sunna/queue#29): a review added or dropped, with a note."
+  @spec queue_change_gate(String.t(), pos_integer(), map(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(queue_change_gate(household_id, task, attrs, actor),
+    do: Queue.change_gate(household_id, task, attrs, actor)
+  )
+
+  @doc "The gate act on a template (sunna/queue#29): a review added or dropped, with a note."
+  @spec queue_template_gate(String.t(), String.t(), map(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(queue_template_gate(household_id, name, attrs, actor),
+    do: Queue.template_gate(household_id, name, attrs, actor)
+  )
+
+  @doc "A task's gate sheet (sunna/queue#29), as the viewer may act on it."
+  @spec queue_gate_sheet(String.t(), pos_integer(), Oneiroi.Actor.t()) ::
+          map() | nil | {:error, term()}
+  defexport(queue_gate_sheet(household_id, task, viewer),
+    do: Queue.gate_sheet(household_id, task, viewer)
+  )
+
   @doc "Drops a task, with a note; it counts as complete for what waits on it."
   @spec queue_drop(String.t(), pos_integer(), String.t(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}

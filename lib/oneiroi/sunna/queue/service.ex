@@ -26,6 +26,7 @@ defmodule Oneiroi.Sunna.Queue.Service do
   alias Oneiroi.Sunna.Queue.Restream
   alias Oneiroi.Sunna.Queue.Sessions
   alias Oneiroi.Sunna.Queue.Space
+  alias Oneiroi.Sunna.Queue.Task, as: QueueTask
   alias Oneiroi.Sunna.Queue.Templates, as: QueueTemplates
   alias Oneiroi.Sunna.Rules
   alias Oneiroi.Sunna.Rules.Assignee
@@ -206,7 +207,8 @@ defmodule Oneiroi.Sunna.Queue.Service do
     with :ok <- member(household_id, actor),
          :ok <- Restream.ensure(household_id),
          {:ok, source} <- source(household_id, attrs[:source]),
-         {:ok, layers} <- QueueTemplates.layers_for(household_id, attrs, owner) do
+         {:ok, layers} <- QueueTemplates.layers_for(household_id, attrs, owner),
+         {:ok, drops} <- template_gates(household_id, attrs, layers) do
       command = %C.OpenTask{
         actor: actor,
         at: Clock.now(),
@@ -223,7 +225,8 @@ defmodule Oneiroi.Sunna.Queue.Service do
         links: List.wrap(attrs[:links]),
         builders: Reads.builders(household_id),
         source: source,
-        template_version: template_version(household_id, attrs)
+        template_version: template_version(household_id, attrs),
+        drops: drops
       }
 
       # Numbered by the household, then opened on its own stream
@@ -241,6 +244,33 @@ defmodule Oneiroi.Sunna.Queue.Service do
       {:ok, n}
     end
   end
+
+  # A template's drops, carried with its layers (sunna/queue#30); layers
+  # given whole beside a template keep its reviews, or the opening is
+  # refused, naming the gate act (sunna/queue#29).
+  defp template_gates(household_id, %{template: name} = attrs, layers) when is_binary(name) do
+    case Reads.template(household_id, name) do
+      nil ->
+        {:ok, []}
+
+      t ->
+        given? = is_list(attrs[:layers])
+
+        if given? and
+             Rules.gates_loose_reviews(layers) != Rules.gates_loose_reviews(t.layers["layers"]),
+           do:
+             {:error,
+              Error.new(:sunna_queue_gate_act_required, :sunna_queue_open_gates,
+                named:
+                  Rules.gates_gate_act_words(
+                    "the layers given change the reviews of the template #{name}"
+                  )
+              )},
+           else: {:ok, t.layers["drops"] || []}
+    end
+  end
+
+  defp template_gates(_household_id, _attrs, _layers), do: {:ok, []}
 
   # The version of its template a task copies (sunna#90, #205), held on
   # its own record; none for layers given whole.
@@ -1092,6 +1122,125 @@ defmodule Oneiroi.Sunna.Queue.Service do
         note: note,
         builders: Reads.builders(household_id)
       })
+
+  @doc """
+  The gate act on a task (sunna/queue#29): `attrs` its `change` ("add" or
+  "drop") and `note`; for a drop `review`, the review's id; for an add
+  `guards`, the activity it goes in front of, or `position` (1-based, the
+  layer it makes) with `spec` (its name, holder and, at a position, its
+  artifact, destination and action).
+  """
+  def change_gate(household_id, task, attrs, %Actor{} = actor),
+    do:
+      on_task(household_id, actor, %C.ChangeGate{
+        actor: actor,
+        at: Clock.now(),
+        id: household_id,
+        task: task,
+        change: attrs[:change],
+        review: attrs[:review],
+        guards: attrs[:guards],
+        position: attrs[:position],
+        spec: attrs[:spec],
+        note: attrs[:note],
+        builders: Reads.builders(household_id)
+      })
+
+  @doc """
+  The gate act on a template (sunna/queue#29): as `change_gate/4`, steps
+  named by position (`"2.1"`). A change applies to tasks opened after;
+  an open task keeps the gates it was opened with.
+  """
+  def template_gate(household_id, name, attrs, %Actor{} = actor) do
+    with :ok <- member(household_id, actor),
+         %{} = t <- Reads.template(household_id, name) || no_template() do
+      at = DateTime.to_iso8601(Clock.now())
+
+      case Rules.gates_template_change(
+             t.layers["layers"],
+             t.layers["drops"] || [],
+             attrs,
+             Household.me(actor),
+             at
+           ) do
+        {:ok, layers, drops, gate} ->
+          dispatch(household_id, actor, %C.DefineTemplate{
+            actor: actor,
+            at: Clock.now(),
+            id: household_id,
+            name: name,
+            title: t.title,
+            layers: layers,
+            builders: Reads.builders(household_id),
+            gate: gate,
+            drops: drops
+          })
+
+        {:refused, words} ->
+          {:error, Error.new(:sunna_queue_invalid, :sunna_queue_template_gate, named: words)}
+      end
+    end
+  end
+
+  defp no_template,
+    do: {:error, Error.new(:sunna_queue_no_such_template, :sunna_queue_template_gate_absent)}
+
+  @doc """
+  A task's gate sheet (sunna/queue#29), as `viewer` may act on it: each
+  review's state, holder and layer, the person and note behind its state,
+  the one action valid now (decided by the checks the gate act refuses
+  by), the words a plugin asks shown before a drop saves; and the
+  Dropped list. Nil for a task the house has not.
+  """
+  def gate_sheet(household_id, task, %Actor{} = viewer) do
+    with :ok <- member(household_id, viewer) do
+      state =
+        Commanded.aggregate_state(
+          Oneiroi.Commanded,
+          QueueTask,
+          "task-#{household_id}-#{task}"
+        )
+
+      case QueueTask.Gates.sheet(state, task, viewer) do
+        nil -> nil
+        sheet -> with_history(sheet, Reads.task(household_id, task))
+      end
+    end
+  end
+
+  # The person and note behind each review's state, read off its history
+  # (sunna/queue#29): its decision, waiver or skip; a review decided with
+  # changes and open again reads reopened, its decision kept.
+  defp with_history(sheet, %{history: history}) do
+    reviews =
+      Enum.map(sheet.reviews, fn r ->
+        rows =
+          Enum.filter(history, &(&1.act_id == r.id and &1.what in ~w(decided waived skipped)))
+
+        case {r.state, List.last(rows)} do
+          {_state, nil} ->
+            Map.merge(r, %{by: nil, note: nil, at: nil})
+
+          {"pending", %{what: "decided"} = row} ->
+            Map.merge(r, %{
+              state: "reopened",
+              earlier: row.outcome,
+              by: who(row),
+              note: row.note,
+              at: row.at
+            })
+
+          {_state, row} ->
+            Map.merge(r, %{by: who(row), note: row.note, at: row.at, outcome: row.outcome})
+        end
+      end)
+
+    %{sheet | reviews: reviews}
+  end
+
+  defp with_history(sheet, _none), do: sheet
+
+  defp who(row), do: "#{row.actor_kind}:#{row.actor_id}"
 
   @doc "Attaches a document to a task (sunna#91): `role` a slot name or `source` (the default)."
   def attach_document(household_id, task, citation, role, %Actor{} = actor),

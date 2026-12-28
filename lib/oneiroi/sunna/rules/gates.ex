@@ -1,0 +1,413 @@
+defmodule Oneiroi.Sunna.Rules.Gates do
+  @moduledoc """
+  A gate's rules, pure (sunna/queue#28 to #31): which review guards which
+  activity, the shape rule read with a task's recorded drops, a drop's
+  record and the activity it names, and whether an arrangement changes
+  the set of reviews, which only the gate act may do.
+
+  A review guards an activity when its artifact, its destination and the
+  activity's declared action all match (sunna/queue#28): the action is
+  the external action its plugin declares (`Plugins.external_action/1`),
+  so a review naming a built-in's verb matches it as before; a
+  `queue.promote-to-house`, guarded but declaring none, is matched by its
+  type. The destination is the activity's own, else its plugin's.
+  """
+
+  alias Oneiroi.Sunna.Rules.Plugins
+
+  @doc "The action a review in front of an activity must name: its plugin's external action, else its type."
+  @spec action(map()) :: String.t() | nil
+  def action(act) do
+    case Plugins.external_action(act) do
+      %{action: a} -> a
+      _none -> get(act, :type)
+    end
+  end
+
+  @doc "The destination a review in front of an activity must name: its own, else its plugin's."
+  @spec destination(map()) :: String.t() | nil
+  def destination(act) do
+    case {get(act, :destination), Plugins.external_action(act)} do
+      {d, _} when is_binary(d) -> d
+      {_, %{destination: d}} -> d
+      _none -> nil
+    end
+  end
+
+  @doc """
+  Whether `review` guards `act` (sunna/queue#28): a review, in front of
+  a guarded activity, of its artifact, its destination and its action.
+  """
+  @spec guards?(map(), map()) :: boolean()
+  def guards?(review, act) do
+    get(review, :type) == "review" and is_map(act) and Plugins.guarded?(act) and
+      get(review, :artifact) == get(act, :artifact) and
+      get(review, :destination) == destination(act) and get(review, :action) == action(act)
+  end
+
+  @doc """
+  The shape rule (sunna/queue#28) over layers of ids and their specs: the
+  ids of the gated activities that sit neither directly after a review
+  guarding them nor under a recorded drop naming them (`excused`).
+  """
+  @spec shape_errors([[String.t()]], map(), [String.t()]) :: [String.t()]
+  def shape_errors(layers, specs, excused \\ []) do
+    layers
+    |> Enum.with_index()
+    |> Enum.flat_map(fn {layer, i} ->
+      for id <- layer,
+          Plugins.gated?(specs[id]),
+          id not in excused,
+          not reviewed?(layers, specs, i, specs[id]),
+          do: id
+    end)
+  end
+
+  defp reviewed?(_layers, _specs, 0, _gated), do: false
+
+  defp reviewed?(layers, specs, i, gated),
+    do: layers |> Enum.at(i - 1) |> Enum.any?(&guards?(specs[&1], gated))
+
+  # ---- drops (sunna/queue#30) ----
+
+  @doc "The activities a task's standing drops name: what the shape rule excuses."
+  @spec excused(map() | nil) :: [String.t()]
+  def excused(drops) do
+    for {_id, d} <- drops || %{}, is_nil(get(d, :ended)), g <- List.wrap(get(d, :gated)), do: g
+  end
+
+  @doc "The standing drop naming an activity, or nil."
+  @spec standing(map() | nil, String.t()) :: map() | nil
+  def standing(drops, act_id) do
+    Enum.find_value(drops || %{}, fn {_id, d} ->
+      if is_nil(get(d, :ended)) and act_id in List.wrap(get(d, :gated)), do: d
+    end)
+  end
+
+  @doc """
+  What names a gated activity on a template, where positions move: its
+  type, its artifact slot and its destination. A task opened from it
+  finds its own activities by the same.
+  """
+  @spec signature(map()) :: map()
+  def signature(spec),
+    do: %{
+      "type" => get(spec, :type),
+      "slot" => get(spec, :slot) || get(spec, :artifact),
+      "destination" => get(spec, :destination)
+    }
+
+  @doc """
+  A template's drops carried onto a task's numbered layers (sunna/queue#30):
+  each names the task's activities its signature matches.
+  """
+  @spec carried([map()] | nil, [[map()]]) :: [map()]
+  def carried(drops, layers) do
+    flat = List.flatten(layers)
+
+    for d <- List.wrap(drops), is_nil(get(d, :ended)) do
+      sig = get(d, :gated_signature)
+
+      gated =
+        for a <- flat, is_map(sig), Plugins.gated?(a), signature(a) == stringify(sig), do: a.id
+
+      %{
+        "from" => get(d, :id),
+        "review" => get(d, :review),
+        "gated" => gated,
+        "actor" => get(d, :actor),
+        "note" => get(d, :note),
+        "at" => get(d, :at)
+      }
+    end
+  end
+
+  @doc "The task activities a carried set of drops excuses, for the opening's shape check."
+  @spec carried_excused([map()]) :: [String.t()]
+  def carried_excused(carried), do: Enum.flat_map(carried, &List.wrap(get(&1, :gated)))
+
+  # ---- the set of reviews (sunna/queue#29, #31) ----
+
+  @doc """
+  The reviews of an arrangement as the gate act sees them: in order, each
+  its artifact, destination and action. Two arrangements whose lists
+  differ have a different set of reviews.
+  """
+  @spec reviews([[map()]]) :: [{term(), term(), term()}]
+  def reviews(layers) do
+    for a <- List.flatten(List.wrap(layers)),
+        is_map(a),
+        get(a, :type) == "review",
+        do: {blank(get(a, :artifact)), blank(get(a, :destination)), blank(get(a, :action))}
+  end
+
+  defp blank(v) when is_binary(v), do: if(String.trim(v) == "", do: nil, else: String.trim(v))
+  defp blank(v), do: v
+
+  @doc """
+  The reviews compared across a template and what it was made into
+  (layers given whole, or a reset's result): by destination and action,
+  since a template's artifacts are slots and a task's are citations.
+  """
+  @spec loose_reviews([[map()]]) :: [{term(), term()}]
+  def loose_reviews(layers), do: Enum.map(reviews(layers), fn {_a, d, x} -> {d, x} end)
+
+  @doc """
+  The first change a task's new arrangement makes to its set of reviews
+  (sunna/queue#31), named, or nil: a review taken out, one added, one
+  whose artifact, destination or action changed, or a step made a review
+  or made something else. `old` the task's activities by id.
+  """
+  @spec review_change(map(), [String.t()], [[map()]]) :: String.t() | nil
+  def review_change(old, before_ids, layers) do
+    new = for a <- List.flatten(layers), into: %{}, do: {get(a, :id), a}
+
+    removed =
+      Enum.find(before_ids, fn id ->
+        old[id] && get(old[id], :type) == "review" && not Map.has_key?(new, id)
+      end)
+
+    changed = Enum.find_value(new, fn {id, a} -> changed_review(id, old[id], a) end)
+
+    cond do
+      removed -> "it takes out the review #{removed}"
+      changed -> changed
+      true -> nil
+    end
+  end
+
+  defp changed_review(id, nil, a),
+    do: if(get(a, :type) == "review", do: "it adds a review (#{id})")
+
+  defp changed_review(id, o, a) do
+    case {get(o, :type) == "review", get(a, :type) == "review"} do
+      {true, false} ->
+        "#{id} stops being a review"
+
+      {false, true} ->
+        "#{id} becomes a review"
+
+      {true, true} ->
+        if guarded_by(o) != guarded_by(a), do: "#{id}'s artifact, destination or action changes"
+
+      {false, false} ->
+        nil
+    end
+  end
+
+  defp guarded_by(a), do: {get(a, :artifact), get(a, :destination), get(a, :action)}
+
+  @doc "The words every path but the gate act is refused with (sunna/queue#29)."
+  @spec gate_act_words(String.t()) :: String.t()
+  def gate_act_words(what),
+    do:
+      "#{what}: a gate is added or dropped only by the gate act (Change gates… on the task or template, or queue_gate), never by an edit"
+
+  @doc """
+  The one line a gate act shows in the task's history, its thread and
+  the bell (sunna/queue#29): `<actor> dropped gate <id>: <note>`, or added.
+  """
+  @spec act_words(map(), String.t(), String.t(), String.t() | nil) :: String.t()
+  def act_words(actor, change, id, note) do
+    who =
+      case actor do
+        %{kind: :witness} -> "the witness"
+        %{kind: kind, id: id} -> "#{kind}:#{id}"
+        _ -> "someone"
+      end
+
+    verb = if change == "drop", do: "dropped", else: "added"
+    "#{who} #{verb} gate #{id}: #{note}"
+  end
+
+  # ---- the gate act on a template (sunna/queue#29, #30) ----
+
+  @doc """
+  A template's layers and drops after one gate act (sunna/queue#29): `attrs`
+  its `change` ("add" or "drop"), `note`, and for a drop `review`, the
+  review's position (`"2.1"`, layer 2's first); for an add `guards`, the
+  position of the activity it goes in front of, or `position` (1-based,
+  the layer it makes) with `spec`. `actor` and `at` are the act's.
+  `{:ok, layers, drops, gate}`, or `{:refused, words}`.
+  """
+  @spec template_change([[map()]], [map()], map(), String.t(), term()) ::
+          {:ok, [[map()]], [map()], map()} | {:refused, String.t()}
+  def template_change(layers, drops, attrs, actor, at) do
+    note = get(attrs, :note)
+
+    if is_binary(note) and String.trim(note) != "",
+      do:
+        change_template(get(attrs, :change), layers, List.wrap(drops), attrs, {actor, at, note}),
+      else: {:refused, "a gate change carries a note saying why"}
+  end
+
+  defp change_template("drop", layers, drops, attrs, {actor, at, note}) do
+    with {:ok, i, j, review} <- at_position(layers, get(attrs, :review)),
+         true <-
+           get(review, :type) == "review" ||
+             {:refused, "#{get(attrs, :review)} is not a review: only a review is a gate"} do
+      gated =
+        Enum.find(Enum.at(layers, i + 1) || [], &(Plugins.gated?(&1) and guards?(review, &1)))
+
+      layers =
+        layers
+        |> List.update_at(i, &List.delete_at(&1, j))
+        |> Enum.reject(&(&1 == []))
+
+      drop = %{
+        "id" => "drop#{length(drops) + 1}",
+        "review" => stringify(review),
+        "gated_signature" => gated && signature(gated),
+        "actor" => actor,
+        "note" => String.trim(note),
+        "at" => at,
+        "ended" => nil
+      }
+
+      {:ok, layers, drops ++ [drop],
+       %{
+         "change" => "drop",
+         "review" => get(attrs, :review),
+         "drop" => drop["id"],
+         "note" => drop["note"]
+       }}
+    end
+  end
+
+  defp change_template("add", layers, drops, attrs, {actor, at, note}) do
+    with {:ok, position, review} <- template_add(layers, attrs) do
+      gated =
+        Enum.filter(
+          Enum.at(layers, position) || [],
+          &(Plugins.gated?(&1) and guards?(review, &1))
+        )
+
+      sigs = Enum.map(gated, &signature/1)
+
+      ending = %{"actor" => actor, "note" => String.trim(note), "at" => at}
+      {drops, ended} = Enum.map_reduce(drops, nil, &end_drop(&1, &2, sigs, ending))
+
+      {:ok, List.insert_at(layers, position, [review]), drops,
+       %{
+         "change" => "add",
+         "position" => position + 1,
+         "ends" => ended,
+         "note" => String.trim(note)
+       }}
+    end
+  end
+
+  defp change_template(_other, _layers, _drops, _attrs, _act),
+    do: {:refused, "a gate change is add or drop"}
+
+  defp end_drop(d, nil, sigs, ending) do
+    if is_nil(get(d, :ended)) and stringify(get(d, :gated_signature) || %{}) in sigs,
+      do: {Map.put(stringify(d), "ended", ending), get(d, :id)},
+      else: {d, nil}
+  end
+
+  defp end_drop(d, ended, _sigs, _ending), do: {d, ended}
+
+  defp guarding(i, pos, act, spec) do
+    if Plugins.guarded?(act),
+      do:
+        {:ok, i,
+         Map.merge(
+           %{
+             "name" => "Review before #{get(act, :name) || pos}",
+             "role" => "witness",
+             "optional" => false,
+             "throwback" => nil
+           },
+           Map.take(spec, ~w(name role assignee throwback))
+         )
+         |> Map.merge(%{
+           "type" => "review",
+           "artifact" => get(act, :artifact),
+           "destination" => destination(act),
+           "action" => action(act)
+         })},
+      else:
+        {:refused,
+         "#{pos} declares no external action, so a gate has nothing to guard in front of it; name a position instead"}
+  end
+
+  defp template_add(layers, attrs) do
+    spec = stringify(get(attrs, :spec) || %{})
+
+    case {get(attrs, :guards), get(attrs, :position)} do
+      {pos, _} when is_binary(pos) ->
+        with {:ok, i, _j, act} <- at_position(layers, pos), do: guarding(i, pos, act, spec)
+
+      {_, p} when is_integer(p) and p >= 1 and p <= length(layers) + 1 ->
+        {:ok, p - 1, Map.put(spec, "type", "review")}
+
+      _ ->
+        {:refused,
+         "an added gate names where it goes: guards, the step it goes in front of, or position, the layer it makes"}
+    end
+  end
+
+  defp at_position(layers, pos) when is_binary(pos) do
+    with [li, si] <- String.split(pos, "."),
+         {i, ""} <- Integer.parse(li),
+         {j, ""} <- Integer.parse(si),
+         %{} = spec <- Enum.at(Enum.at(layers, i - 1) || [], j - 1) do
+      {:ok, i - 1, j - 1, spec}
+    else
+      _ -> {:refused, "the template has no step at #{pos}"}
+    end
+  end
+
+  defp at_position(_layers, _pos), do: {:refused, "name the step by its position, as 2.1"}
+
+  # ---- plugin return rules (sunna/queue#32, #33) ----
+
+  @doc """
+  Why a done activity may not be put back to waiting (sunna/queue#32,
+  #33): its plugin's return rule refuses a reopen, or it was skipped
+  because it had nothing to do (sunna/queue#35). Nil when it may.
+  """
+  @spec reopen_refused(map()) :: String.t() | nil
+  def reopen_refused(act) do
+    cond do
+      get(act, :status) == "done" ->
+        case Plugins.resolve(act) do
+          %{returns: %{reopen: {:refused, words}}} -> words
+          _allowed -> nil
+        end
+
+      get(act, :status) == "skipped" and is_binary(get(act, :nothing_to_do)) ->
+        "it was skipped because it had nothing to do (#{get(act, :nothing_to_do)})"
+
+      true ->
+        nil
+    end
+  end
+
+  @doc "The words a plugin asks the drop sheet to show before Save (xenia#29), or nil."
+  @spec drop_words(map() | nil) :: String.t() | nil
+  def drop_words(nil), do: nil
+
+  def drop_words(act) do
+    case Plugins.resolve(act) do
+      %{drop_words: words} when is_binary(words) -> words
+      _none -> nil
+    end
+  end
+
+  @doc "The reviews an activity's plugin suggests after it, advice only (sunna/queue#29)."
+  @spec suggested(map()) :: list()
+  def suggested(act) do
+    case Plugins.resolve(act) do
+      %{suggested_reviews: s} -> List.wrap(s)
+      _none -> []
+    end
+  end
+
+  defp stringify(map), do: Map.new(map, fn {k, v} -> {to_string(k), v} end)
+
+  # A field read with an atom or a string key, as a fresh event and a decoded one differ.
+  defp get(map, key) when is_map(map), do: Map.get(map, key, Map.get(map, Atom.to_string(key)))
+  defp get(_other, _key), do: nil
+end

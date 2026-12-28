@@ -298,7 +298,7 @@ defmodule Oneiroi.Apsu.Docs.Graph do
 
   ## Pointers
 
-  @pointer_ref "(?:system:)?(?:[a-z][a-z0-9-]*[a-z0-9])?#\\d+"
+  @pointer_ref "(?:system:)?(?:[a-z][a-z0-9-]*[a-z0-9](?:/[a-z][a-z0-9-]*[a-z0-9])?)?#\\d+"
   @superseded Regex.compile!(
                 "\\A[(*]*Superseded by #{@pointer_ref}(?:(?:\\s*,\\s*(?:and\\s+)?|\\s+and\\s+)#{@pointer_ref})*(?=[.:)*]|\\s*\\z)"
               )

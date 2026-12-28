@@ -25,6 +25,8 @@ so it needs a new approval. The promotion keeps its own audience check
 because a person approving a document is not the policy approving its
 audience. An import carries no approval because nobody gave one.
 
+Text until PR #490.
+
 ## sunna#83
 Templates are how the house says what its work looks like; as data they
 can be reviewed and changed like anything else. Claude Code acts outside
@@ -49,6 +51,8 @@ Work changes shape as it goes: a review asks for a fact-check, a step
 turns out unneeded. Keeping started work where it was is what keeps the
 history true; the shape and routing rules hold after an edit for the
 same reason they hold at the start.
+
+Text until PR #490.
 
 ## sunna#87
 A page that polls spends the server on reads that find nothing, and is
@@ -100,6 +104,8 @@ A promotion is one call with nothing to decide: the document, the revision its r
 ## sunna#105
 Sharing a document into the house is not an act on the world the way a send, a spend or a merge is: the house is the household's own room, a promoted copy is read-only and says where it came from, and the author can unpromote it. A required review in front of every promotion made a witness's approval the gate on a resident sharing her own work with her own house. Where a household wants the review, its template still puts one there, and that review still governs the revision that goes.
 
+Text until PR #490.
+
 ## sunna#107
 A step with no judgement in it has no reason to queue behind the one resident whose name it carries: her line, her free time and the backlog's open entries all order the work that needs her, and a promotion needs only the platform. Handing a failed one to her run turned a library refusal into an agent's afternoon; a block says what failed where it can be fixed.
 
@@ -127,6 +133,8 @@ The witness can take, finish, block and reassign any activity; refusing him the 
 
 ## sunna#116
 Finish sits one tap from Assign, and a slip had no way back: the step stayed done under the wrong hands. Rewinding past work that has already moved would leave that work standing on a step that no longer holds, so the reopen stops where the next layer starts moving, and a refusal remains the way to send work back.
+
+Text until PR #490.
 
 ## sunna#120
 A drop says the work was considered and let go, and it stays in what finished as part of the house's history; a task opened by mistake was never work, and keeping it in sight keeps a false entry in every list the house reads. Archiving hides it without erasing it: the events, the page by number and the index document still say what happened, so the mistake stays accountable. Dropping first keeps the one rule for what waits on a task that will not run.
@@ -188,6 +196,8 @@ At 1,574 lines, with 20 `execute` clauses over 19 commands and 25 `apply` clause
 
 ## sunna#142
 The throwback is the template's answer to "back to where", and a review without one still has an answer the reviewer knows; asking for it by name, and naming the choices when it is missing, turns a refusal that recited the rule into one that says what to send. A screen that sends a refusal it knows will be refused teaches the reviewer that refusing is broken, so the screen never sends one.
+
+Text until PR #490.
 
 ## sunna#144
 A dependency means the whole task cannot start: one step blocked on another task while its siblings ran was never what waiting meant (sunna#81's reason already called it one bit). The wait is information for the order and the selection, not a lock: the people and agents working the queue know things the wait does not, and a move refused because of a wait would turn a priority into a gate nobody chose.

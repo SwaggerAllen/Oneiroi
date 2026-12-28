@@ -1235,14 +1235,30 @@ defmodule OneiroiWeb.QueueRoutesTest do
              }
            } = reset.(%{template: "nowhere"}) |> json_response(422)
 
+    # Onto a template whose reviews differ from the task's: refused, naming
+    # the gate act (sunna/queue#29).
+    assert %{
+             "error" => %{
+               "kind" => "sunna_queue_gate_act_required",
+               "site" => "sunna_queue_reset_gates"
+             }
+           } =
+             reset.(%{template: "doc-to-pr", reason: "into the flow"}) |> json_response(422)
+
+    post(conn, "/v1/household/queue/templates", %{
+      name: "one-step",
+      title: "One step",
+      layers: [[%{name: "Draft", type: "draft", role: "author"}]]
+    })
+
     assert %{"ok" => true} =
-             reset.(%{template: "doc-to-pr", reason: "into the flow"}) |> json_response(200)
+             reset.(%{template: "one-step", reason: "into the flow"}) |> json_response(200)
 
     page = conn |> get("/v1/household/queue/tasks/#{n}") |> json_response(200)
     assert_schema(page, "QueueTaskPage", OneiroiWeb.ApiSpec.spec())
-    assert %{"template" => "doc-to-pr", "template_version" => 1} = page["task"]
+    assert %{"template" => "one-step", "template_version" => 1} = page["task"]
 
-    assert [%{"template" => "doc-to-pr", "template_before" => nil, "reason" => "into the flow"}] =
+    assert [%{"template" => "one-step", "template_before" => nil, "reason" => "into the flow"}] =
              page["resets"]
   end
 end

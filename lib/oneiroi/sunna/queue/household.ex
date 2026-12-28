@@ -32,6 +32,8 @@ defmodule Oneiroi.Sunna.Queue.Household do
   defstruct projects: %{},
             checkin_names: [],
             templates: %{},
+            # each template's recorded drops (sunna/queue#30)
+            template_drops: %{},
             next_task: 1,
             tasks: %{},
             cut_over: false,
@@ -125,43 +127,10 @@ defmodule Oneiroi.Sunna.Queue.Household do
     end
   end
 
-  def execute(%__MODULE__{}, %C.DefineTemplate{} = c) do
-    case Rules.template_layers(c.layers) do
-      {:ok, layers} ->
-        cond do
-          not (Rules.slug?(c.name) and Rules.words?(c.title, 120)) ->
-            {:error, Error.new(:sunna_queue_invalid, :sunna_queue_template_invalid)}
-
-          # A template is held to who builds as a task is (sunna#121, after
-          # #117): an implement fixed to a member could never open.
-          named = Rules.builder_fault(Rules.template_holders(layers), c.builders, nil) ->
-            {:error,
-             Error.new(:sunna_queue_builder_required, :sunna_queue_template_builder, named: named)}
-
-          # A question is asked beside a step of a task, never written into
-          # a template (sunna#157).
-          named = Rules.question_fault(Rules.template_holders(layers)) ->
-            {:error,
-             Error.new(:sunna_queue_question_refused, :sunna_queue_template_question,
-               named: named
-             )}
-
-          true ->
-            %E.TemplateDefined{
-              actor: c.actor,
-              at: c.at,
-              id: c.id,
-              name: c.name,
-              title: String.trim(c.title),
-              layers: layers
-            }
-        end
-
-      :shape ->
-        {:error, Error.new(:sunna_queue_shape, :sunna_queue_template_shape)}
-
-      :error ->
-        {:error, Error.new(:sunna_queue_invalid, :sunna_queue_template_layers)}
+  def execute(%__MODULE__{} = s, %C.DefineTemplate{} = c) do
+    case gate_refusal(s, c, c.layers) do
+      nil -> define_template(s, c)
+      refusal -> refusal
     end
   end
 
@@ -313,7 +282,12 @@ defmodule Oneiroi.Sunna.Queue.Household do
 
   def apply(%__MODULE__{} = s, %E.TemplateDefined{} = e) do
     s = if e.name in @checkins, do: record_checkin_name(s, e.name, e.actor), else: s
-    %{s | templates: Map.put(s.templates, e.name, e.layers)}
+
+    %{
+      s
+      | templates: Map.put(s.templates, e.name, e.layers),
+        template_drops: Map.put(s.template_drops, e.name, List.wrap(e.drops))
+    }
   end
 
   # A task numbered here, or opened here before the split: its number,
@@ -445,6 +419,88 @@ defmodule Oneiroi.Sunna.Queue.Household do
 
   defp record_checkin_name(s, name, _),
     do: %{s | checkin_names: List.delete(s.checkin_names, name)}
+
+  # The template's drops after this definition: the gate act's, else the
+  # ones it holds (sunna/queue#30).
+  defp template_drops(_s, %{gate: %{}, drops: drops}), do: List.wrap(drops)
+  defp template_drops(s, c), do: Map.get(s.template_drops, c.name) || []
+
+  defp gate_refusal(s, c, layers) do
+    old = s.templates[c.name]
+    change = Rules.gates_reviews(layers) != Rules.gates_reviews(old || [])
+
+    cond do
+      is_nil(old) ->
+        nil
+
+      is_nil(c.gate) and change ->
+        {:error,
+         Error.new(:sunna_queue_gate_act_required, :sunna_queue_template_gates,
+           named:
+             Rules.gates_gate_act_words(
+               "the definition changes the reviews of the template #{c.name}"
+             )
+         )}
+
+      is_map(c.gate) and get(c.gate, :change) == "drop" and c.actor.kind != :witness ->
+        {:error,
+         Error.new(:sunna_queue_not_yours, :sunna_queue_template_gate_witness_only,
+           named:
+             "dropping a gate on the template #{c.name} is the witness's alone; ask him with a queue question"
+         )}
+
+      true ->
+        nil
+    end
+  end
+
+  # A template's gates change only by the gate act (sunna/queue#29): a
+  # redefinition, a reset to its starter included, that changes its
+  # reviews is refused (`gate_refusal/3`, first); a new template is no
+  # change.
+  defp define_template(s, c) do
+    drops = template_drops(s, c)
+
+    case Rules.template_layers(c.layers, drops) do
+      {:ok, layers} ->
+        cond do
+          not (Rules.slug?(c.name) and Rules.words?(c.title, 120)) ->
+            {:error, Error.new(:sunna_queue_invalid, :sunna_queue_template_invalid)}
+
+          # A template is held to who builds as a task is (sunna#121, after
+          # #117): an implement fixed to a member could never open.
+          named = Rules.builder_fault(Rules.template_holders(layers), c.builders, nil) ->
+            {:error,
+             Error.new(:sunna_queue_builder_required, :sunna_queue_template_builder, named: named)}
+
+          # A question is asked beside a step of a task, never written into
+          # a template (sunna#157).
+          named = Rules.question_fault(Rules.template_holders(layers)) ->
+            {:error,
+             Error.new(:sunna_queue_question_refused, :sunna_queue_template_question,
+               named: named
+             )}
+
+          true ->
+            %E.TemplateDefined{
+              actor: c.actor,
+              at: c.at,
+              id: c.id,
+              name: c.name,
+              title: String.trim(c.title),
+              layers: layers,
+              drops: drops,
+              gate: c.gate
+            }
+        end
+
+      :shape ->
+        {:error, Error.new(:sunna_queue_shape, :sunna_queue_template_shape)}
+
+      :error ->
+        {:error, Error.new(:sunna_queue_invalid, :sunna_queue_template_layers)}
+    end
+  end
 
   defp reserved,
     do:
