@@ -12,6 +12,8 @@ defmodule Oneiroi.Sunna.QueueTriageExamplesTest do
   alias Commanded.Aggregates.Aggregate
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.NeedsYou
+  alias Oneiroi.Brain.Queue.Pulls.Fake, as: Pulls
   alias Oneiroi.Fixtures
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Commands.Queue, as: C
@@ -36,6 +38,7 @@ defmodule Oneiroi.Sunna.QueueTriageExamplesTest do
       h: h,
       andrew: andrew,
       lily: Actor.new(:resident, lily.id),
+      lily_id: lily.id,
       scarlett: Actor.new(:resident, scarlett.id),
       a_lily: "resident:#{lily.id}",
       a_andrew: "witness:#{witness.id}",
@@ -763,6 +766,268 @@ defmodule Oneiroi.Sunna.QueueTriageExamplesTest do
       assert owed(ctx, s) == [a]
       assert folded_lines(ctx, s, a) == 1
     end
+  end
+
+  # ---- a held approval checked against its head on every path (sunna/queue#7) ----
+
+  # A source whose review names a pull request, its draft done and its
+  # review taken: 196 with its review held for a filing from it.
+  defp pr_source(ctx, slug, pr) do
+    pull = "https://github.com/SwaggerAllen/Oneiroi/pull/#{pr}"
+
+    {:ok, n} =
+      Fixtures.queue_open_task(
+        ctx.h,
+        %{
+          project: "q",
+          slug: slug,
+          title: slug,
+          outcome: "the #{slug}",
+          layers: [
+            [%{name: "Draft it", type: "draft", assignee: ctx.a_lily, artifact: "lily:design/x"}],
+            [%{name: "Review it", type: "review", assignee: ctx.a_andrew, artifact: pull}]
+          ]
+        },
+        ctx.lily
+      )
+
+    :ok = Service.take(ctx.h, n, "#{n}.1", ctx.lily)
+    :ok = finish(ctx, n, "drafted")
+    :ok = Service.take(ctx.h, n, "#{n}.2", ctx.andrew)
+    n
+  end
+
+  defp pull_head(pr, sha),
+    do: Pulls.put(pr, %{"number" => pr, "head" => %{"sha" => sha}}, [])
+
+  defp approve_at(ctx, n, sha),
+    do:
+      :ok =
+        Service.decide(
+          ctx.h,
+          n,
+          "#{n}.2",
+          %{outcome: "approved", pin: sha, head: sha, note: "fine"},
+          ctx.andrew
+        )
+
+  # Approved at aaaa1111 while a filing from it holds it, the head then
+  # moved to bbbb2222.
+  defp held_then_moved(ctx, slug, pr) do
+    pull_head(pr, "aaaa1111")
+    s = pr_source(ctx, "src-" <> slug, pr)
+    {:ok, f} = file(ctx, "f-" <> slug, %{source: %{task: s, act: "#{s}.2"}, filing: @work})
+    approve_at(ctx, s, "aaaa1111")
+    assert %{held_close: %{"why" => "triage"}} = act(ctx, s, "#{s}.2")
+    pull_head(pr, "bbbb2222")
+    {s, f}
+  end
+
+  defp returned_note(ctx, s) do
+    Enum.find_value(Reads.task(ctx.h, s).history, fn
+      %{what: "held close returned", note: note} -> note
+      _ -> nil
+    end)
+  end
+
+  defp assert_returned(ctx, s, words) do
+    assert %{held_close: nil} = act(ctx, s, "#{s}.2")
+    refute act(ctx, s, "#{s}.2").status == "done"
+    assert %{status: "open"} = row(ctx, s)
+    assert returned_note(ctx, s) =~ words
+  end
+
+  test "29, 21 (sunna/queue#7): an ordinary drop and a mark answered drop check the held approval against the head now",
+       ctx do
+    on_exit(fn -> Pulls.clear() end)
+
+    {s, f} = held_then_moved(ctx, "drop", 901)
+    :ok = Service.drop(ctx.h, f, "not needed", ctx.andrew)
+    assert %{triage: "dropped"} = row(ctx, f)
+    assert_returned(ctx, s, "the head having moved to bbbb2222")
+
+    {s, f} = held_then_moved(ctx, "mark", 902)
+    {:ok, _} = action(ctx, "mark", task: f, question: "Is this needed at all?")
+    {:ok, _} = action(ctx, "mark_answer", task: f, answer: "drop", note: "not needed")
+    assert %{triage: "dropped"} = row(ctx, f)
+    assert_returned(ctx, s, "the head having moved to bbbb2222")
+
+    # Unmoved, the approval takes effect as it was decided.
+    pull_head(903, "cccc3333")
+    s = pr_source(ctx, "src-still", 903)
+    {:ok, f} = file(ctx, "f-still", %{source: %{task: s, act: "#{s}.2"}, filing: @work})
+    approve_at(ctx, s, "cccc3333")
+    :ok = Service.drop(ctx.h, f, "not needed", ctx.andrew)
+    assert %{held_close: nil, status: "done"} = act(ctx, s, "#{s}.2")
+  end
+
+  test "29 (sunna/queue#7): the boot's release of a decided filing checks the held approval against the head",
+       ctx do
+    on_exit(fn -> Pulls.clear() end)
+    {s, f} = held_then_moved(ctx, "boot", 904)
+
+    # Decided, and stopped before its release.
+    {:ok, _} =
+      Moves.dispatch_move(%C.DecideTriage{
+        id: ctx.h,
+        at: Clock.now(),
+        actor: ctx.andrew,
+        task: f,
+        what: "dropped",
+        note: "not needed"
+      })
+
+    assert act(ctx, s, "#{s}.2").held_by == [f]
+    :ok = TriageSort.run(%{})
+    assert act(ctx, s, "#{s}.2").held_by == []
+    assert_returned(ctx, s, "the head having moved to bbbb2222")
+  end
+
+  test "80, 29 (sunna/queue#7, #11): a spin-off wait cleared on a task's last review, by the release or by hand, checks the approval against the head; the task does not complete",
+       ctx do
+    on_exit(fn -> Pulls.clear() end)
+
+    for {how, pr} <- [{:done, 905}, {:removed, 906}] do
+      tag = to_string(how)
+      pull_head(pr, "aaaa1111")
+      s = pr_source(ctx, "src-" <> tag, pr)
+      {:ok, f} = file(ctx, "f-" <> tag, %{source: %{task: s, act: "#{s}.1"}, filing: @work})
+      {:ok, ^f} = accept(ctx, f)
+      :ok = Service.set_task_wait(ctx.h, s, f, "needs it", ctx.lily)
+      assert kind(ctx, s, f) == true
+      approve_at(ctx, s, "aaaa1111")
+      assert %{held_close: %{"why" => "spin_off"}} = act(ctx, s, "#{s}.2")
+      pull_head(pr, "bbbb2222")
+
+      case how do
+        :done -> complete(ctx, f)
+        :removed -> :ok = Service.clear_task_wait(ctx.h, s, f, "not needed", ctx.lily)
+      end
+
+      assert [] = eventually(fn -> waits(ctx, s) end, &(&1 == []))
+      assert_returned(ctx, s, "the head having moved to bbbb2222")
+    end
+  end
+
+  test "29 (sunna/queue#7): a head that can't be read returns the held approval, saying why",
+       ctx do
+    on_exit(fn -> Pulls.clear() end)
+    {s, f} = held_then_moved(ctx, "unread", 907)
+    Pulls.fail(907, :timeout)
+    :ok = Service.drop(ctx.h, f, "not needed", ctx.andrew)
+    assert_returned(ctx, s, "could not be checked")
+    assert returned_note(ctx, s) =~ "not being readable"
+  end
+
+  test "29 (sunna/queue#7): a clearing that read no head leaves the approval held; the boot reads it and returns it",
+       ctx do
+    on_exit(fn -> Pulls.clear() end)
+    pull_head(908, "aaaa1111")
+    s = pr_source(ctx, "src-noread", 908)
+    {:ok, f} = file(ctx, "f-noread", %{source: %{task: s, act: "#{s}.1"}, filing: @work})
+    {:ok, ^f} = accept(ctx, f)
+    :ok = Service.set_task_wait(ctx.h, s, f, "needs it", ctx.lily)
+    approve_at(ctx, s, "aaaa1111")
+    pull_head(908, "bbbb2222")
+
+    {:ok, _} =
+      Moves.dispatch_move(%C.ClearTaskWait{
+        id: ctx.h,
+        at: Clock.now(),
+        actor: ctx.andrew,
+        task: s,
+        on: f,
+        how: "removed",
+        note: "no head read"
+      })
+
+    assert %{held_close: %{}} = act(ctx, s, "#{s}.2")
+    assert %{status: "open"} = row(ctx, s)
+    :ok = TriageSort.run(%{})
+    assert_returned(ctx, s, "the head having moved to bbbb2222")
+  end
+
+  # ---- a fold stopped partway, its source then closed (sunna/queue#9) ----
+
+  test "5 (sunna/queue#9): a fold stopped after its first write is finished as its source is dropped, archived or dropped by a mark's answer",
+       ctx do
+    for close <- [:drop, :archive, :mark] do
+      tag = to_string(close)
+      s = source(ctx, "src-" <> tag)
+      a = found(ctx, s, "a-" <> tag)
+      fold_in(ctx, s, a)
+
+      case close do
+        :drop ->
+          :ok = Service.drop(ctx.h, s, "not now", ctx.andrew)
+
+        :archive ->
+          :ok = Service.archive(ctx.h, s, "not now", ctx.andrew)
+
+        :mark ->
+          {:ok, _} = action(ctx, "mark", task: s, question: "Still wanted?")
+          {:ok, _} = action(ctx, "mark_answer", task: s, answer: "drop", note: "not now")
+      end
+
+      assert %{status: "dropped"} = row(ctx, s)
+      assert %{triage: "folded"} = row(ctx, a)
+      assert folded_lines(ctx, s, a) == 1
+
+      # The boot's job finds nothing left.
+      :ok = TriageSort.run(%{})
+      assert %{triage: "folded"} = row(ctx, a)
+      assert folded_lines(ctx, s, a) == 1
+    end
+  end
+
+  test "5 (sunna/queue#9): a filing left folding into a source closed before this build is finished at boot",
+       ctx do
+    s = source(ctx)
+    a = found(ctx, s, "a")
+    fold_in(ctx, s, a)
+
+    # Closed as before: the source dropped, its filing unattached.
+    {:ok, _} =
+      Moves.dispatch_move(%C.DropTask{
+        id: ctx.h,
+        at: Clock.now(),
+        actor: ctx.andrew,
+        task: s,
+        note: "not now"
+      })
+
+    {:ok, _} =
+      Moves.dispatch_move(%C.UnattachFiling{
+        id: ctx.h,
+        at: Clock.now(),
+        actor: ctx.andrew,
+        task: a,
+        note: "its source was dropped"
+      })
+
+    assert %{triage: "open", filing: %{"attached" => nil}} = row(ctx, a)
+    assert {:error, %{site: :sunna_desk_folding}} = accept(ctx, a)
+    :ok = TriageSort.run(%{})
+    assert %{triage: "folded"} = row(ctx, a)
+  end
+
+  # ---- the bell (sunna/queue#13) ----
+
+  test "82, 3 (sunna/queue#13): the bell rings once for an unattached filing its source waits on, and never for one no source waits on",
+       ctx do
+    s = source(ctx)
+    :ok = finish(ctx, s, "drafted")
+    {:ok, waited} = file(ctx, "waited", %{source: %{task: s, act: "#{s}.1"}, filing: @work})
+    {:ok, loose} = file(ctx, "loose", %{source: %{task: s, act: "#{s}.1"}, filing: @work})
+    assert %{filing: %{"attached" => nil}} = row(ctx, waited)
+    :ok = Service.set_task_wait(ctx.h, s, waited, "needs it", ctx.lily)
+
+    bell = NeedsYou.Queue.entries(ctx.lily_id)
+    assert [entry] = Enum.filter(bell, &(&1.ref == "#{waited}/triage"))
+    assert entry.about.type == "triage"
+    assert entry.about.rings == true
+    assert entry.about.subject =~ "its source waits on it"
+    assert [] = Enum.filter(bell, &(&1.ref == "#{loose}/triage"))
   end
 
   # ---- marks ----

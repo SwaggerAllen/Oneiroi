@@ -185,12 +185,13 @@ defmodule Oneiroi.Sunna.Queue.Task do
   # step ends the listen first (sunna#216). A rest's own commands are its
   # part's; every other command lifts the resting steps it touches after
   # its own events (sunna#225).
-  # A held close taken up when what held it has gone (sunna/queue#7,
-  # #11): decided again through every guard here.
+  # A held close taken up when what held it has gone, with the head read
+  # for it now (sunna/queue#7, #11): decided again through every guard
+  # here. One still held, or none, is left as it is.
   def execute(%__MODULE__{} = s, %C.TakeHeldClose{} = c) do
     task = s.tasks[c.task]
 
-    if task && Triage.held_by(task, c.act) == [] && Triage.spin_waits(task) == [],
+    if task && Triage.free?(task, c.act),
       do: Triage.take(s, c, c.act, c.head, &apply/2, &execute/2),
       else: []
   end

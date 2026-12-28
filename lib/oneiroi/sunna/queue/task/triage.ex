@@ -660,12 +660,18 @@ defmodule Oneiroi.Sunna.Queue.Task.Triage do
 
   defp take_one({act, hc}, {state, acc}, c, events, fold, exec) do
     if free?(state.tasks[c.task], act, hc) and touched?(c, events, act) do
-      extra = take(state, c, act, Map.get(c, :head), fold, exec)
+      extra = take(state, c, act, head_for(c, act), fold, exec)
       {Enum.reduce(extra, state, &fold.(&2, &1)), acc ++ extra}
     else
       {state, acc}
     end
   end
+
+  # The head the freeing command read for the step (sunna/queue#7): a
+  # release's own, or a clearing's by step; nil when none was read.
+  defp head_for(%C.ReleaseHold{head: head}, _act), do: head
+  defp head_for(%C.ClearTaskWait{heads: %{} = heads}, act), do: Map.get(heads, act)
+  defp head_for(_c, _act), do: nil
 
   # Only what this command freed is taken up here.
   defp touched?(%C.ReleaseHold{act: act}, _events, act), do: true
@@ -674,6 +680,14 @@ defmodule Oneiroi.Sunna.Queue.Task.Triage do
   # A close held by triage is free once its filings are decided; taken
   # up, it is held again if it still completes the task under a spin-off
   # wait. One held by a spin-off wait is free once that wait clears too.
+  @doc "Whether a step's held close is free to be taken up: nothing holds it now (sunna/queue#7, #11)."
+  def free?(task, act) do
+    case held_close(task, act) do
+      nil -> false
+      hc -> free?(task, act, hc)
+    end
+  end
+
   defp free?(task, act, hc) do
     held_by(task, act) == [] and
       (Rules.get(hc, :why) != "spin_off" or spin_waits(task) == [])
@@ -730,6 +744,23 @@ defmodule Oneiroi.Sunna.Queue.Task.Triage do
           )
         ]
 
+      # Its head never read here: it stays held, free, until a head is
+      # read for it (`TakeHeldClose`), never taken as unmoved.
+      needs_head?(s, act, original) and is_nil(head) ->
+        []
+
+      needs_head?(s, act, original) and match?({:unreadable, _}, head) ->
+        {:unreadable, why} = head
+
+        [
+          ended(
+            c,
+            act,
+            "returned",
+            "close returned: its approval at #{original.pin} could not be checked, the head of #{artifact_of(s, act)} not being readable (#{why}), so it is decided again"
+          )
+        ]
+
       moved?(original, head) ->
         [
           ended(
@@ -745,6 +776,16 @@ defmodule Oneiroi.Sunna.Queue.Task.Triage do
         retry(s, c, act, original, "took", "Taken up: what held it was decided.", fold, exec)
     end
   end
+
+  # A held approval with a pin, on a step with an artifact, is checked
+  # against the head read as it is taken up (sunna/queue#7); one with no
+  # artifact has no head to read and goes on as before.
+  defp needs_head?(s, act, %C.DecideReview{outcome: "approved", pin: pin}) when is_binary(pin),
+    do: is_binary(artifact_of(s, act))
+
+  defp needs_head?(_s, _act, _original), do: false
+
+  defp artifact_of(s, act), do: get(Map.get(s.acts, act) || %{}, :artifact)
 
   # A held approval whose pin is no longer the head lapses at once
   # (sunna/queue#7, example 29); the head is the one read at the decision.

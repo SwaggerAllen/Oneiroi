@@ -417,22 +417,10 @@ defmodule OneiroiWeb.QueueController do
     |> then(&done(conn, triaged(&1)))
   end
 
-  # A witness's page decides from his own surface (sunna/queue#12).
-  # The held step's artifact head is read now, so a held approval takes
-  # effect only at a pin that is still the head (sunna/queue#7).
-  defp triage_ctx(conn) do
-    h = conn.assigns.household_id
-    %{surface: "witness", head_of: &held_head(h, &1, &2)}
-  end
-
-  defp held_head(h, source, act) do
-    with %{layers: layers} <- Sunna.queue_task(h, source),
-         %{artifact: artifact} <- Enum.find(List.flatten(layers), &(&1.act_id == act)) do
-      Brain.queue_head(h, artifact)
-    else
-      _none -> nil
-    end
-  end
+  # A witness's page decides from his own surface (sunna/queue#12); a
+  # held approval's head is read by the queue as it is taken up
+  # (sunna/queue#7).
+  defp triage_ctx(_conn), do: %{surface: "witness"}
 
   defp triaged({:ok, _}), do: :ok
   defp triaged(other), do: other

@@ -182,7 +182,19 @@ defmodule Oneiroi.Sunna.Wake do
   """
   @callback session_working?(resident_id :: String.t(), session_key :: String.t()) :: boolean()
 
+  @doc """
+  The head a held approval is checked against as it is taken up
+  (sunna/queue#7), read where the repositories are: `{:ok, sha}`;
+  `:none` where no head is read for what the citation names, so the pin
+  stands alone; `{:unreadable, why}` where the read failed. An
+  implementation without it reads no head, and a held approval with an
+  artifact is then returned rather than taken as unmoved.
+  """
+  @callback queue_head_read(household_id :: String.t(), citation :: String.t() | nil) ::
+              {:ok, String.t()} | :none | {:unreadable, String.t()}
+
   @optional_callbacks wake_for: 5,
+                      queue_head_read: 2,
                       session_working?: 2,
                       written_labels: 4,
                       promote_activity: 4,

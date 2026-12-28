@@ -222,9 +222,12 @@ defmodule Oneiroi.Sunna.Commands.Queue do
 
   # A task's wait cleared: by a person (`how` "removed", with a note), or
   # by the release manager when the task waited on completes or is
-  # dropped (`how` "done" or "dropped").
+  # dropped (`how` "done" or "dropped"). `heads` the task's held
+  # approvals' artifact heads read now, by step (sunna/queue#7), for a
+  # held close the clearing frees; a close it frees with no head read
+  # stays held until one is (`TakeHeldClose`).
   defmodule ClearTaskWait do
-    use Oneiroi.Command, fields: [:id, :task, :on, :how], decision: true
+    use Oneiroi.Command, fields: [:id, :task, :on, :how, :heads], decision: true
   end
 
   defmodule ReopenActivity do
@@ -519,8 +522,9 @@ defmodule Oneiroi.Sunna.Commands.Queue do
 
   # A filing's hold released (sunna/queue#7): `how` accepted, dropped,
   # folded, withdrawn or source (the filing's own unattachment); `head`
-  # the held review's artifact head read now, for a held close taking
-  # effect.
+  # the held step's artifact head read now, for a held close taking
+  # effect: a sha, `:none` where none is read, `{:unreadable, why}`, or
+  # nil when not read, which leaves a held approval held.
   defmodule ReleaseHold do
     use Oneiroi.Command, fields: [:id, :task, :act, :filing, :how, :head, :note]
   end
@@ -537,7 +541,9 @@ defmodule Oneiroi.Sunna.Commands.Queue do
   end
 
   # A held close taken up again when what held it has gone, the platform's
-  # (sunna/queue#7, #11): `head` the held review's artifact head now.
+  # (sunna/queue#7, #11): `head` the held step's artifact head read now,
+  # as `ReleaseHold`'s. Sent where a release or a clearing freed a held
+  # approval with no head read, and at every boot.
   defmodule TakeHeldClose do
     use Oneiroi.Command, fields: [:id, :task, :act, :head]
   end

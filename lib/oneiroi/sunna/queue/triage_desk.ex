@@ -16,6 +16,7 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Config
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Sunna.Backlog
@@ -255,7 +256,7 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
                source_waits: waits,
                note: attrs[:note] || "accepted"
              }) do
-        release(h, page, "accepted", actor, attrs[:note], ctx)
+        release(h, page, "accepted", actor, attrs[:note])
       end
     end)
   end
@@ -281,7 +282,7 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
                labels: page.task.labels || [],
                note: why
              }) do
-        release(h, page, "accepted", Actor.platform(), why, %{})
+        release(h, page, "accepted", Actor.platform(), why)
       end
     end)
   end
@@ -302,7 +303,7 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
                surface: ctx[:surface],
                note: note
              }) do
-        release(h, page, "dropped", actor, note, ctx)
+        release(h, page, "dropped", actor, note)
       end
     end)
   end
@@ -349,7 +350,7 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
                fold: %{source: source, act: act},
                note: attrs[:note] || "folded into ##{source}"
              }) do
-        release(h, page, "folded", actor, attrs[:note], ctx)
+        release(h, page, "folded", actor, attrs[:note])
       end
     end)
   end
@@ -522,6 +523,7 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
                task: waiter,
                on: n,
                how: "folded",
+               heads: held_heads(h, waiter),
                note: Rules.graph_wait_cleared_words(n, waiter, "folded")
              }) do
         {:cont, :ok}
@@ -533,10 +535,11 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
 
   # The hold's release (sunna/queue#7), and the held close taken up or
   # returned in the same command.
-  defp release(h, page, how, actor, note, ctx) do
+  defp release(h, page, how, actor, note) do
     case page.task.filing do
       %{"attached" => %{"task" => source, "act" => act}} ->
-        head = current_head(ctx, source, act)
+        # Read only when a close waits there to take effect.
+        head = if held_close?(h, source, act), do: head_now(h, source, act)
 
         ok(
           dispatch(h, %C.ReleaseHold{
@@ -550,21 +553,101 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
             note: "##{page.task.number} #{how}" <> if(note, do: ": " <> note, else: "")
           })
         )
-        |> then(fn :ok -> {:ok, page.task.number} end)
+        |> then(fn :ok ->
+          # Anything else the decision freed on the source (a spin-off
+          # wait it ended, on another step) is taken up with its head.
+          take_free(h, source)
+          {:ok, page.task.number}
+        end)
 
       _ ->
         {:ok, page.task.number}
     end
   end
 
-  # The held step's artifact head as the caller read it now, so a held
-  # approval takes effect only at a pin that is still the head
-  # (sunna/queue#7, example 21): the caller reads it, since the head is
-  # read where the pull requests are.
-  defp current_head(%{head_of: head_of}, source, act) when is_function(head_of, 2),
-    do: head_of.(source, act)
+  # ---- a held approval's head (sunna/queue#7) ----
 
-  defp current_head(_ctx, _source, _act), do: nil
+  @doc """
+  A held step's artifact head read now, for a held approval taken up on
+  any path (sunna/queue#7, example 21): a sha; `:none` where the step has
+  no artifact or none whose head the platform reads, so the pin stands
+  alone; `{:unreadable, why}` where the read failed, which returns the
+  approval. Read through the wake port, since heads are read where the
+  repositories are.
+  """
+  @spec head_now(String.t(), pos_integer(), String.t()) ::
+          String.t() | :none | {:unreadable, String.t()}
+  def head_now(h, task, act) do
+    case activity(h, task, act) do
+      %{artifact: artifact} when is_binary(artifact) -> read_head(h, artifact)
+      _no_artifact -> :none
+    end
+  end
+
+  @doc "The task's held reviews' heads read now, by step, for a clearing that may free them (sunna/queue#7, #11)."
+  @spec held_heads(String.t(), pos_integer()) :: %{String.t() => term()}
+  def held_heads(h, task) do
+    for %{type: "review", artifact: artifact} = a <- held_acts(h, task),
+        is_binary(artifact),
+        into: %{},
+        do: {a.act_id, read_head(h, artifact)}
+  end
+
+  @doc """
+  Takes up every held close of a task that nothing holds now, each with
+  its head read now (sunna/queue#7, #11): what a release or a clearing
+  freed with no head read, and at every boot. One still held is left.
+  """
+  @spec take_free(String.t(), pos_integer()) :: :ok
+  def take_free(h, task) do
+    for %{held_by: []} = a <- held_acts(h, task) do
+      dispatch(h, %C.TakeHeldClose{
+        actor: Actor.platform(),
+        at: nil,
+        task: task,
+        act: a.act_id,
+        head: head_now(h, task, a.act_id)
+      })
+    end
+
+    :ok
+  end
+
+  defp held_close?(h, task, act), do: match?(%{held_close: %{}}, activity(h, task, act))
+
+  defp held_acts(h, task) do
+    Scope.platform(fn ->
+      Repo.all(
+        from(a in S.Activity,
+          where: a.household_id == ^h and a.task == ^task and not is_nil(a.held_close)
+        )
+      )
+    end)
+  end
+
+  defp activity(h, task, act) do
+    Scope.platform(fn ->
+      Repo.one(
+        from(a in S.Activity,
+          where: a.household_id == ^h and a.task == ^task and a.act_id == ^act
+        )
+      )
+    end)
+  end
+
+  defp read_head(h, artifact) do
+    port = Config.fetch!(:sunna, :wake)
+
+    if Code.ensure_loaded?(port) and function_exported?(port, :queue_head_read, 2) do
+      case port.queue_head_read(h, artifact) do
+        {:ok, sha} when is_binary(sha) -> sha
+        :none -> :none
+        {:unreadable, why} -> {:unreadable, to_string(why)}
+      end
+    else
+      {:unreadable, "no head reader is wired"}
+    end
+  end
 
   # ---- checks ----
 
@@ -575,7 +658,11 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
   `reconcile/1` finishes the fold.
   """
   @spec folding_into(String.t(), pos_integer()) :: pos_integer() | nil
-  def folding_into(h, n) do
+  def folding_into(h, n), do: h |> fold_of(n) |> elem(0)
+
+  # The source and step a filing still in triage is folding into, read
+  # off the source's history; `{nil, nil}` for none.
+  defp fold_of(h, n) do
     Scope.platform(fn ->
       Repo.one(
         from(t in S.Task,
@@ -585,11 +672,45 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
             t.household_id == ^h and t.number == ^n and t.triage == "open" and
               x.what == "folded" and x.outcome == ^to_string(n),
           limit: 1,
-          select: t.source_task
+          select: {t.source_task, x.act_id}
         )
       )
+    end) || {nil, nil}
+  end
+
+  @doc """
+  Finishes every fold into `source` that stopped partway, before the
+  source closes (sunna/queue#9): its drop, its archive and a mark
+  answered with drop. The filing ends folded, so nothing is left folding
+  into a closed task; the source's close then names the work it owes.
+  """
+  @spec finish_folds_into(String.t(), pos_integer()) :: :ok | {:error, Error.t()}
+  def finish_folds_into(h, source) when is_integer(source) do
+    rows =
+      Scope.platform(fn ->
+        Repo.all(
+          from(t in S.Task,
+            where: t.household_id == ^h and t.triage == "open" and t.source_task == ^source
+          )
+        )
+      end)
+
+    Enum.reduce_while(rows, :ok, fn t, :ok ->
+      case fold_of(h, t.number) do
+        {^source, act} ->
+          continue(finish_fold(h, t, source, act, "completed as its source closed"))
+
+        _not_folding ->
+          {:cont, :ok}
+      end
     end)
   end
+
+  def finish_folds_into(_h, _source), do: :ok
+
+  defp continue(:ok), do: {:cont, :ok}
+  defp continue({:ok, _}), do: {:cont, :ok}
+  defp continue(error), do: {:halt, error}
 
   @doc "Refuses a decision on a filing that is folding into its source (sunna/queue#9)."
   @spec not_folding(String.t(), pos_integer() | map()) :: :ok | {:error, Error.t()}
@@ -624,7 +745,7 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
     TaskMoves.locked(h, fn ->
       case Reads.task(h, page.task.number) do
         %{task: %{triage: state}} when state not in [nil, "open"] ->
-          release(h, page, state, actor, note, %{})
+          release(h, page, state, actor, note)
 
         _still_open ->
           :ok
@@ -951,6 +1072,7 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
              task: source,
              on: n,
              how: "removed",
+             heads: held_heads(h, source),
              note: note
            }),
          do: {:ok, false}
@@ -975,7 +1097,28 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
     for %{filing: %{"attached" => %{"task" => source, "act" => act}}} = t <- rows,
         do: reconcile_one(h, t, source, act)
 
+    # A fold stopped partway on a filing its source's close unattached.
+    for %{triage: "open", filing: %{"attached" => nil}} = t <- rows,
+        {source, act} <- [fold_of(h, t.number)],
+        is_integer(source),
+        do: finish_fold(h, t, source, act)
+
+    # A held close freed with no head read, taken up with its head now.
+    for task <- free_held(h), do: take_free(h, task)
+
     :ok
+  end
+
+  defp free_held(h) do
+    Scope.platform(fn ->
+      Repo.all(
+        from(a in S.Activity,
+          where: a.household_id == ^h and not is_nil(a.held_close) and a.held_by == ^[],
+          distinct: true,
+          select: a.task
+        )
+      )
+    end)
   end
 
   defp reconcile_one(h, t, source, act) do
@@ -1004,6 +1147,7 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
           act: act,
           filing: t.number,
           how: t.triage,
+          head: if(held_close?(h, source, act), do: head_now(h, source, act)),
           note: "completed on restart"
         })
 
@@ -1015,7 +1159,7 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
   # A fold stopped after its first write (sunna/queue#9): the waiters
   # moved, the filing closed as folded and the hold released, each write
   # safe to repeat.
-  defp finish_fold(h, t, source, act) do
+  defp finish_fold(h, t, source, act, why \\ "completed on restart") do
     TaskMoves.locked(h, fn ->
       platform = Actor.platform()
 
@@ -1027,10 +1171,10 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
                task: t.number,
                what: "folded",
                fold: %{source: source, act: act},
-               note: "folded into ##{source} (completed on restart)"
+               note: "folded into ##{source} (#{why})"
              }),
            {:ok, page} <- page(h, t.number) do
-        release(h, page, "folded", platform, "completed on restart", %{})
+        release(h, page, "folded", platform, why)
       end
     end)
   end
