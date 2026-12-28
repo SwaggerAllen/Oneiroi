@@ -55,17 +55,19 @@ defmodule Oneiroi.Sunna.Queue.ReviewHolds do
     |> Enum.filter(&(&1.assignee == me and carried?(&1)))
     |> Enum.map(& &1.task)
     |> Enum.uniq()
-    |> Enum.flat_map(fn n ->
-      case Reads.task(household_id, n) do
-        nil ->
-          []
+    |> Enum.flat_map(&task_entries(household_id, &1, me))
+  end
 
-        page ->
-          for a <- List.flatten(page.layers),
-              a.type == "review" and a.assignee == me and carried?(a),
-              do: of(page, a, me)
-      end
-    end)
+  defp task_entries(household_id, n, me) do
+    case Reads.task(household_id, n) do
+      nil ->
+        []
+
+      page ->
+        for a <- List.flatten(page.layers),
+            a.type == "review" and a.assignee == me and carried?(a),
+            do: of(page, a, me)
+    end
   end
 
   defp carried?(a) do
@@ -223,7 +225,10 @@ defmodule Oneiroi.Sunna.Queue.ReviewHolds do
   # ---- the holds ----
 
   # What its state holds, every move but the waiver's own reading of it.
-  defp state_hold(page, a, me) do
+  defp state_hold(page, a, me), do: settled_hold(page, a, me) || open_hold(page, a)
+
+  # A closed task's, or a review past its decision.
+  defp settled_hold(page, a, me) do
     t = page.task
 
     cond do
@@ -243,11 +248,16 @@ defmodule Oneiroi.Sunna.Queue.ReviewHolds do
       a.status == "skipped" ->
         hold("skipped", "skipped")
 
-      a.view == "blocked" ->
-        hold("blocked", "blocked: #{a.reason || "no reason given"}", reason: a.reason)
+      true ->
+        nil
+    end
+  end
 
-      a.view == "failed" ->
-        hold("failed", "failed: #{a.reason || "no reason given"}", reason: a.reason)
+  # An undecided review's: stopped, waiting on another task, or on its layer.
+  defp open_hold(page, a) do
+    cond do
+      a.view in ~w(blocked failed) ->
+        hold(a.view, "#{a.view}: #{reason_words(a.reason)}", reason: a.reason)
 
       # A task waiting on another task offers none of its steps not yet
       # started (sunna#144).
@@ -262,6 +272,9 @@ defmodule Oneiroi.Sunna.Queue.ReviewHolds do
         nil
     end
   end
+
+  defp reason_words(nil), do: "no reason given"
+  defp reason_words(reason), do: reason
 
   defp layer_hold(page, a) do
     before =
@@ -348,7 +361,9 @@ defmodule Oneiroi.Sunna.Queue.ReviewHolds do
   # A waiver (sunna#180, #184): never twice, never of a decided review,
   # never in front of a gated activity still to run; ahead while pending,
   # and under her standing waiver only Unwaive is offered.
-  defp waive_hold(%{act: a} = r, asked) do
+  defp waive_hold(r, asked), do: waive_state_hold(r) || waive_run_hold(r, asked)
+
+  defp waive_state_hold(%{act: a} = r) do
     cond do
       is_binary(a.waived_by) or a.awaiting_merge == true or a.status in ~w(done skipped) ->
         r.state_hold
@@ -359,6 +374,13 @@ defmodule Oneiroi.Sunna.Queue.ReviewHolds do
       r.state_hold && r.state_hold.kind in ~w(task_closed blocked failed) ->
         r.state_hold
 
+      true ->
+        nil
+    end
+  end
+
+  defp waive_run_hold(%{act: a} = r, asked) do
+    cond do
       r.gated != [] ->
         ids = Enum.map(r.gated, & &1.act)
 
