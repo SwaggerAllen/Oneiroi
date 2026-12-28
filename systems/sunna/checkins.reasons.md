@@ -85,6 +85,8 @@ library's, and the library depends on this system; the port keeps the
 edge one way. Chaining rather than scheduling each pass keeps the night
 one thing to move when scheduled work goes to the client.
 
+Text until PR #490.
+
 ## sunna#59
 
 The work is hers, as each night's is, and the night's own machinery does
@@ -113,12 +115,16 @@ fires at the bound rather than never, and the bound keeps a silent
 reader from holding the morning hostage: thirty minutes is many waits of
 a reader that runs every five, a guess.
 
+Text until PR #490.
+
 ## sunna#63
 
 The pass needs the day's quiet end and a turn of its own, which is what
 the chain already gives every night pass; putting it before free time
 keeps her own hours last, and skipping when presence is off means the
 chain costs nothing to a resident who does not use it.
+
+Text until PR #490.
 
 ## sunna#65
 
@@ -148,6 +154,8 @@ A domains turn that ended early, with rounds to spare, was taken as the day name
 
 Check-ins needed one record of whether a scheduled wake actually reached anyone: the firing row says a wake was about to go, and the house's manifest says one was planned, and neither says what became of it. The house queue already records exactly that for its own work: a task, its steps, who held each, how each run ended and every move on it. Opening a task from a template for each occurrence gives a check-in that record without building a second queue beside the first, with its own states, attempts and fences; the schedule only takes the place of the backlog and the line in deciding when the task opens and starts. The two kinds stay two templates because a resident's check-in and a house's mean different things by happened. The examples sit with the rule so the build is tested against the cases the proposal named, in the task's terms, not a paraphrase of them.
 
+Text until PR #490.
+
 ## sunna#260
 
 Once a day by key is the guard both kinds already keep, so the scheduled time stays out of the identity and an edit can never make a second occurrence. Claiming before opening, and opening only from a claim, keeps a second node, a restart or a re-run job from opening a second task, and a claim left without its task is finished rather than claimed again, so no occurrence is lost or doubled. Freezing the snapshot at the claim gives a retry, a delete and a zone change one thing to refer to: what the occurrence was, not what the schedule says now.
@@ -156,9 +164,13 @@ Once a day by key is the guard both kinds already keep, so the scheduled time st
 
 A check-in is due at a time, so waiting in the backlog's order or for a free place on her line would make it late for reasons that have nothing to do with it; the schedule starting the steps is what firing a template on a schedule instead of by the queue means. Claiming the run as every run is claimed keeps one live run per step, the queue's own guard against running a step twice, so a check-in needs no guard of its own. A step done when its turn ran, whatever she said, is what keeps an empty room counting. Reopening the occurrence's own step, never opening another task, is what makes a retry part of the same occurrence; refusing it after the step is done keeps a retry from being a second check-in, a fresh wake being a different act. Binding the retry to the task's snapshot keeps an edit made after a failure from rewriting what is being retried, and it is why a retry stays possible after a delete. The witness owning the tasks keeps a resident from skipping her own check-in into a happened one. A task the schedule opens is not in the queue's order, so it has no priority to place it by and no place on the backlog; it is read where tasks are read and where its steps' holders see their steps. A schedule's next firing is the occurrence that replaces an unfinished one, so the unfinished one expires there rather than piling up behind a stopped line; it is dropped, not deleted, so its record stays, and expiring only at a claim means a down platform or a deleted schedule never ends a task nobody replaced. A run and a turn are different facts: a run cut, failed or left behind says nothing about a wake it handed over that may still be queued in her session or arrive late, so one live run per step alone cannot keep a retry from waking her twice. A check-in's turn goes to her main chat or the house's wake, not to the run's own conversation, so the run id has to travel with the wake and be recorded at the turn's start to bind the two. Committing the start and the cut against the same run record, on the one stream that takes one command at a time, makes them exclusive: whichever lands first decides, and a wake that loses starts nothing whenever it arrives. A run whose turn has started is still live, neither cut nor ended nor followed by a later run, so being live alone would let a duplicate or replayed wake of it start a second turn; the start also needs no turn start recorded under the run, so the first start records the one turn and every later start under that run is refused, whatever became of that turn, and a turn run again is always a new run. Telling a refused caller the turn already started, by its id and state, answers a duplicate as a duplicate is answered elsewhere, without making the answer a reason to retry. That fence reads only the record, never whether a job or process is alive, so it needs no lease and no ledger beside the queue. A retry that reads the last run first, and is refused while that run's turn is running or its state cannot be read, treats an unknown attempt as possibly live rather than presumed absent; a turn that never records its end costs that one occurrence its retry until the next claim expires its task, which is the price of never guessing. Putting the schedule's starts, the platform's retries and every reopen through the one path keeps any of them from being the exception.
 
+Text until PR #490.
+
 ## sunna#262
 
 The resident's contract is the rules she already has, written as one template beside the house's so the difference between the two is visible in one place. Her check-in has always been a wake of her main chat, read there by her witness; one turn there, finished when it ends, keeps that, and keeps a daily task from opening a session of its own every day.
+
+Text until PR #490.
 
 ## sunna#263
 
