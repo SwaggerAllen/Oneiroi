@@ -45,6 +45,7 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
   alias Oneiroi.Scope
+  alias Oneiroi.Sunna.Clock, as: SunnaClock
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Commands.ChangeStepRun
   alias Oneiroi.Sunna.Commands.Queue, as: C
@@ -54,6 +55,7 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
   alias Oneiroi.Sunna.Rules
   alias Oneiroi.Sunna.Rules.Assignee
   alias Oneiroi.Sunna.Rules.Plugins.Manifest
+  alias Oneiroi.Sunna.Schedules
   alias Oneiroi.Sunna.Wake
   alias Oneiroi.Sunna.Work.Line
   alias Oneiroi.Sunna.Work.Loop
@@ -399,7 +401,7 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
     if Queue.backlog_place?(t),
       do: %{
         "counted" => true,
-        "day" => id |> Oneiroi.Sunna.Schedules.local_now() |> Oneiroi.Sunna.Clock.local_day()
+        "day" => id |> Schedules.local_now() |> SunnaClock.local_day()
       }
   end
 
@@ -1113,7 +1115,10 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
   defp enable_bound(_h, nil), do: nil
 
   defp enable_bound(h, %Manifest{plugin: unit}) do
-    with "resident:" <> id <- Queue.plugins_bound(h)[unit], do: id, else: (_ -> nil)
+    case Queue.plugins_bound(h)[unit] do
+      "resident:" <> id -> id
+      _none -> nil
+    end
   end
 
   defp held_resident(page, a, m, _run) do

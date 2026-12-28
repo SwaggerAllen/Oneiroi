@@ -1122,9 +1122,8 @@ defmodule Oneiroi.Sunna.Queue.Service do
   # An influencer task's bound resident is the one its enable names
   # (xenia#26), its pass's holder for a household enabled before.
   defp bound_resident(h, acts) do
-    with "resident:" <> id <- QueuePlugins.bound(h)["influencer"] do
-      id
-    else
+    case QueuePlugins.bound(h)["influencer"] do
+      "resident:" <> id -> id
       _none -> pass_holder(acts)
     end
   end
