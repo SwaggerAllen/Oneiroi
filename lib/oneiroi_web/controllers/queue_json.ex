@@ -41,7 +41,9 @@ defmodule OneiroiWeb.QueueJSON do
       "QueueQuestionListed" => question_listed(),
       "TaskSessions" => task_sessions(),
       "TaskSessionEntry" => task_session_entry(),
-      "TaskWorkerEntry" => task_worker_entry()
+      "TaskWorkerEntry" => task_worker_entry(),
+      "TaskRounds" => task_rounds(),
+      "TaskRound" => task_round()
     }
   end
 
@@ -100,6 +102,37 @@ defmodule OneiroiWeb.QueueJSON do
         name: %Schema{type: :string},
         state: %Schema{type: :string, enum: ~w(working released lost)},
         started_at: %Schema{type: :string, format: :"date-time", nullable: true}
+      }
+    }
+  end
+
+  defp task_rounds do
+    %Schema{
+      title: "TaskRounds",
+      description:
+        "The rounds running in a task's threads (seshat/turns#2), the oldest first; none when nothing runs.",
+      type: :object,
+      required: [:rounds],
+      properties: %{
+        rounds: %Schema{type: :array, items: %Reference{"$ref": "#/components/schemas/TaskRound"}}
+      }
+    }
+  end
+
+  defp task_round do
+    %Schema{
+      title: "TaskRound",
+      description:
+        "One round running in a task's thread (seshat/turns#2): `thread` the thread's path, `pass` its pass, `current` the resident whose turn is out now (null between turns), `by` who started it.",
+      type: :object,
+      required: [:thread, :round_id, :pass, :current, :started_at, :by],
+      properties: %{
+        thread: %Schema{type: :string},
+        round_id: %Schema{type: :string},
+        pass: %Schema{type: :integer},
+        current: %Schema{type: :string, nullable: true},
+        started_at: %Schema{type: :string, format: :"date-time"},
+        by: %Schema{type: :string, nullable: true}
       }
     }
   end

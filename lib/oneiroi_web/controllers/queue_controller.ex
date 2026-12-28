@@ -832,7 +832,10 @@ defmodule OneiroiWeb.QueueController do
     summary:
       "The rounds running in a task's threads (seshat/turns#2): each with its thread, its round id, its pass, the resident whose turn is out now, when it started and who started it. The witness stops one with the stop route",
     parameters: [number: [in: :path, type: :integer]],
-    responses: [ok: {"the rounds", "application/json", %Schema{type: :object}}]
+    responses: [
+      ok:
+        {"the rounds", "application/json", %Reference{"$ref": "#/components/schemas/TaskRounds"}}
+    ]
   )
 
   def task_rounds(conn, %{"number" => number}) do

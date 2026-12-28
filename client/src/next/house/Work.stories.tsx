@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { env, HOUSE } from '../../stories/env';
 import { PENDING, fail } from '../../stories/mockApi';
-import { closedTaskSessions, otherWitnessSessions, taskThreadRound, taskThreadWithWorker, escalatedTaskPage, householdRunsSet, oldServer, overview, pausedHere, prReviewDocContext, queueApi, rangeDiffTaskPage, records, resetTaskPage, resolveTaskPage, taskPageQuestions, taskPageRunning, twoRuns } from './storyData';
+import { closedTaskSessions, noSessionYetSessions, otherWitnessSessions, taskThreadRound, taskThreadWithWorker, escalatedTaskPage, householdRunsSet, oldServer, overview, pausedHere, prReviewDocContext, queueApi, rangeDiffTaskPage, records, resetTaskPage, resolveTaskPage, taskPageQuestions, taskPageRunning, twoRuns } from './storyData';
 import { HouseWork } from './Work';
 
 // Work, the house queue (#/work/…, client#30): each page is a path under
@@ -82,6 +82,10 @@ export const ChatAResidentSessionNarrow: Story = { parameters: at('chat/session/
 export const ChatALockedSession: Story = { parameters: at('chat/session/1/r2') };
 export const ChatAClosedTaskSession: Story = { parameters: at('chat/session/1/r1', { ...queueApi, householdTaskSessions: closedTaskSessions }) };
 export const ChatAnotherWitnessSession: Story = { parameters: at('chat/session/1/r1', { ...queueApi, householdTaskSessions: otherWitnessSessions }) };
+/** Her yes given and no session yet (sunna/work#5): "no session yet" with the box; his first message opens hers. */
+export const ChatNoSessionYet: Story = { parameters: at('chat/session/1/r1', { ...queueApi, householdTaskSessions: noSessionYetSessions, householdTaskSessionOpen: { key: 'work-1-r1' } }) };
+/** No yes and no session: "no session yet", and no box. */
+export const ChatNoSessionNotAgreed: Story = { parameters: at('chat/session/1/r2', { ...queueApi, householdTaskSessions: noSessionYetSessions }) };
 export const ChatTheWorker: Story = { parameters: at('chat/session/1/worker', { ...queueApi, householdRead: (path: string) => (path === 'threads/work-task-1' ? taskThreadWithWorker : { ...taskThreadWithWorker, path, replies: [] }) }) };
 export const Questions: Story = { parameters: at('questions') };
 export const QuestionsAnswered: Story = { parameters: at('questions?state=answered') };

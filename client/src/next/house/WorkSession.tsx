@@ -1,5 +1,5 @@
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { api, type HousePost, type TaskSessionEntry, type TaskWorkerEntry, type WorkThreads } from '../../api/client';
 import type { QueueOverview } from '../../api/types';
 import { MessageView } from '../chat/Chat';
@@ -19,12 +19,32 @@ import { useQueueSpace } from './queueSpace';
 import * as w from './work.css';
 import { workHref, workPath } from './workRoutes';
 
+type Lock = 'not_agreed' | 'opened_before_consent' | 'other_witness';
+
 /** What a locked entry says in its message box's place (client#43): that the session exists, never its words. */
-const LOCKED: Record<NonNullable<TaskSessionEntry['locked_reason']>, string> = {
+const LOCKED: Record<Lock, string> = {
   not_agreed: 'She has not agreed to her witness reading her work sessions. It exists; its words are hers.',
   opened_before_consent: 'This session opened before she agreed to her witness reading her work sessions. It exists; its words are hers.',
   other_witness: 'Another witness looks after her. The session exists; its words are not shown here.',
 };
+
+/**
+ * What an entry with no session says (client#43, sunna/work#5): there is
+ * none, so nothing says one exists; where his message may open it, that
+ * his first message does, and where it may not, the check that says no.
+ */
+const NONE: Record<Lock | 'writable' | 'closed', string> = {
+  writable: 'No session yet. Your first message opens it.',
+  not_agreed: 'No session yet. She has not agreed to her witness reading her work sessions, so one opened now would be hers alone: no message to her goes from here.',
+  opened_before_consent: 'No session yet.',
+  other_witness: 'No session yet. Another witness looks after her: no message to her goes from here.',
+  closed: 'No session yet. The task is closed: it takes no message.',
+};
+
+const lockOf = (e: TaskSessionEntry): Lock | null => (e.locked_reason ? e.locked_reason : null);
+
+/** Whether the server lets the viewer write to her (sunna/work#5): to her open session he reads, or, with none yet, a first message that opens it. */
+const boxFor = (e: TaskSessionEntry) => e.writable && (e.state === 'none' || (e.state === 'open' && e.readable && !!e.session_key));
 
 /** The line every task session's message box carries (client#43): what it is not. */
 const TALK_HERE = 'Talk here. Decide on the step.';
@@ -38,8 +58,8 @@ const coderMention = (task: number, worker: TaskWorkerEntry, residents: TaskSess
 };
 
 function entryMeta(e: TaskSessionEntry): string {
-  if (!e.readable) return 'words private';
   if (e.state === 'none') return 'no session yet';
+  if (!e.readable) return 'words private';
   if (e.state === 'closed' || !e.writable) return 'read only';
   return 'open';
 }
@@ -50,8 +70,8 @@ function entryMeta(e: TaskSessionEntry): string {
  * from the task's sessions route. A locked entry is listed too: that the
  * session exists is no secret, its words are.
  */
-export function SessionRows({ household, task, onOpen }: { household: string; task: number; onOpen: (who: string) => void }) {
-  const read = useQuery({ queryKey: taskSessions(task), queryFn: () => api.householdTaskSessions(household, task) });
+export function SessionRows({ task, onOpen }: { task: number; onOpen: (who: string) => void }) {
+  const read = useQuery({ queryKey: taskSessions(task), queryFn: () => api.householdTaskSessions(task) });
   if (!read.data) return null;
   const { residents, worker } = read.data;
   return (
@@ -86,12 +106,12 @@ export function SessionRows({ household, task, onOpen }: { household: string; ta
  * write, the composer. `who` is a resident's id or `worker`.
  */
 export function WorkSession({ overview: q, task, who, threads, onBack }: { overview: QueueOverview; task: number; who: string; threads?: WorkThreads; onBack: () => void }) {
-  const read = useQuery({ queryKey: taskSessions(task), queryFn: () => api.householdTaskSessions(q.household_id, task) });
+  const read = useQuery({ queryKey: taskSessions(task), queryFn: () => api.householdTaskSessions(task) });
   const title = threads?.tasks.find((t) => t.number === task)?.title ?? q.tasks.find((t) => t.number === task)?.title ?? null;
   const entry = who === 'worker' ? null : (read.data?.residents.find((r) => r.resident_id === who) ?? null);
   const worker = who === 'worker' ? (read.data?.worker ?? null) : null;
   const name = entry?.name ?? worker?.name ?? '';
-  const writable = !!entry && entry.readable && entry.writable && entry.state === 'open' && !!entry.session_key;
+  const writable = !!entry && boxFor(entry);
   return (
     <div className={tabCss.tab}>
       <div className={chat.column}>
@@ -114,16 +134,19 @@ export function WorkSession({ overview: q, task, who, threads, onBack }: { overv
             {worker && read.data && <WorkerView task={task} worker={worker} residents={read.data.residents} threads={threads} />}
           </div>
         </ScrollArea>
-        {entry && writable && entry.session_key && <SessionBox overview={q} task={task} entry={entry} sessionKey={entry.session_key} />}
+        {entry && writable && <SessionBox overview={q} task={task} entry={entry} />}
       </div>
     </div>
   );
 }
 
-/** Her session's words where the server lets the viewer read them; otherwise only that it exists, and no read is asked for. */
+/** Her session's words where the server lets the viewer read them; otherwise only that it exists, or, with none yet, that there is none; no read is asked for. */
 function ResidentSession({ entry }: { entry: TaskSessionEntry }) {
-  if (!entry.readable) return <p className={chat.system}>{entry.locked_reason ? LOCKED[entry.locked_reason] : 'This session exists; its words are not shown here.'}</p>;
-  if (entry.state === 'none' || !entry.session_key) return <p className={chat.system}>She has no session on this task yet.</p>;
+  const lock = lockOf(entry);
+  const none = <p className={chat.system}>{NONE[entry.writable ? 'writable' : (lock ?? 'closed')]}</p>;
+  if (entry.state === 'none') return none;
+  if (!entry.readable) return <p className={chat.system}>{lock ? LOCKED[lock] : 'This session exists; its words are not shown here.'}</p>;
+  if (!entry.session_key) return none;
   return (
     <>
       <Transcript residentId={entry.resident_id} sessionKey={entry.session_key} />
@@ -169,16 +192,37 @@ function Transcript({ residentId, sessionKey }: { residentId: string; sessionKey
   );
 }
 
-/** The composer under a session the viewer may write in (client#43, sunna/work#5): the conversation's message route, and the line saying what it is not. */
-function SessionBox({ overview: q, task, entry, sessionKey }: { overview: QueueOverview; task: number; entry: TaskSessionEntry; sessionKey: string }) {
+/**
+ * The composer under a session the viewer may write to (client#43,
+ * sunna/work#5): the conversation's message route, and the line saying
+ * what it is not. With no session yet, the first send opens hers on the
+ * task, then sends; the key the open gave is kept, so a send that fails
+ * after it leaves his words in the box and the next goes to that session
+ * without opening another. It stays mounted as the entry turns open, so
+ * what the box holds and what it said stay with it.
+ */
+function SessionBox({ overview: q, task, entry }: { overview: QueueOverview; task: number; entry: TaskSessionEntry }) {
+  const opened = useRef<string | null>(null);
+  const keyOf = async (): Promise<string> => {
+    if (entry.session_key) return entry.session_key;
+    if (opened.current) return opened.current;
+    const { key } = await api.householdTaskSessionOpen(task, entry.resident_id);
+    opened.current = key;
+    return key;
+  };
+  const sessionKey = entry.session_key ?? opened.current;
   return (
     <Composer
       label={`Talk with ${entry.name}`}
       wordsLabel="Your message"
       placeholder={`Talk with ${entry.name} about #${task}`}
       sendLabel="Send"
-      send={(words) => api.submit(entry.resident_id, sessionKey, words, newRef()).then(() => undefined)}
-      keys={[sessionsKey(entry.resident_id, 'work', sessionKey)]}
+      send={async (words) => {
+        const key = await keyOf();
+        await api.submit(entry.resident_id, key, words, newRef());
+      }}
+      // The task's sessions read again: an entry that had none turns open.
+      keys={sessionKey ? [taskSessions(task), sessionsKey(entry.resident_id, 'work', sessionKey)] : [taskSessions(task)]}
       draft={draftKey('work', 'session', `${task}/${entry.resident_id}`)}
       aside={<Waiting overview={q} task={task} />}
     />

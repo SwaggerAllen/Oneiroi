@@ -520,6 +520,25 @@ export const closedTaskSessions: TaskSessions = {
   worker: { ...(taskSessions.worker as NonNullable<TaskSessions['worker']>), state: 'released' },
 };
 
+/**
+ * Task #1 before anyone wrote to its residents (sunna/work#5): Lily has
+ * agreed and has no session, so his first message would open hers to him;
+ * Scarlett has not agreed and has none, so he has no box for her.
+ */
+export const noSessionYetSessions: TaskSessions = {
+  residents: [
+    { resident_id: 'r1', name: 'Lily', session_key: null, state: 'none', readable: false, writable: true, locked_reason: null },
+    { resident_id: 'r2', name: 'Scarlett', session_key: null, state: 'none', readable: false, writable: false, locked_reason: 'not_agreed' },
+  ],
+  worker: null,
+};
+
+/** The same task once his first message opened Lily's (sunna/work#5). */
+export const firstOpenedSessions: TaskSessions = {
+  residents: [{ ...noSessionYetSessions.residents[0], session_key: 'work-1-r1', state: 'open', readable: true }, noSessionYetSessions.residents[1]],
+  worker: null,
+};
+
 /** Lily looked after by another witness: her session exists, without words or box. */
 export const otherWitnessSessions: TaskSessions = {
   residents: [{ resident_id: 'r1', name: 'Lily', session_key: 'work-1-r1', state: 'open', readable: false, writable: false, locked_reason: 'other_witness' }],
@@ -651,7 +670,9 @@ export const queueApi: ApiMocks = {
   queueResetDocuments: { ok: true },
   queueRecords: (filter) => (filter?.task && filter.task !== 1 ? { tasks: [] } : records),
   // A task's sessions (client#43): task #1's for Andrew, none elsewhere; Lily's work session's transcript.
-  householdTaskSessions: (_household: string, task: number) => (task === 1 ? taskSessions : { residents: [], worker: null }),
+  householdTaskSessions: (task: number) => (task === 1 ? taskSessions : { residents: [], worker: null }),
+  // His first message to her on a task opens her session there (sunna/work#5).
+  householdTaskSessionOpen: (task: number, resident: string) => ({ key: `work-${task}-${resident}` }),
   // No round running in a task's threads (seshat/turns#2), and a stop that goes through.
   householdTaskRounds: { rounds: [] },
   householdTaskRoundStop: { ok: true },
