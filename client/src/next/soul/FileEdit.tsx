@@ -1,3 +1,4 @@
+import { WithCite } from '../shell/picker/CitePlus';
 import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../api/client';
@@ -55,7 +56,9 @@ export function FileEdit({ file, onDone }: { file: string; onDone: () => void })
               onChange={(e) => setText(e.target.value)}
               aria-label={`${file}, as you propose it`}
             />
-            <textarea className={css.noteBox} rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder={`What you changed, and why, for ${name} to read`} aria-label="Note" />
+            <WithCite value={note} onChange={setNote}>
+              <textarea className={css.noteBox} rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder={`What you changed, and why, for ${name} to read`} aria-label="Note" />
+            </WithCite>
             <div className={css.buttons}>
               <button
                 type="button"

@@ -1,3 +1,4 @@
+import { WithCite } from '../shell/picker/CitePlus';
 import { draftKey, useDrafts } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
 import { api, RequestFailed, type HouseDoc as HouseDocument } from '../../api/client';
@@ -185,7 +186,9 @@ function Sharing({ path, doc }: { path: string; doc: HouseDocument }) {
         </>
       ) : (
         <>
-          <textarea className={css.editor} value={draft} onChange={(e) => setDraft(e.target.value)} aria-label="The document" />
+          <WithCite value={draft} onChange={setDraft}>
+            <textarea className={css.editor} value={draft} onChange={(e) => setDraft(e.target.value)} aria-label="The document" />
+          </WithCite>
           <div className={css.restore}>
             <button type="button" className={css.action} disabled={!draft.trim() || save.busy} onClick={() => saveIt({ content: draft })}>
               Save

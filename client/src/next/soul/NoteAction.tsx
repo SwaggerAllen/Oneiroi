@@ -1,3 +1,4 @@
+import { WithCite } from '../shell/picker/CitePlus';
 import { draftKey, useDraft } from '../state/drafts';
 import { useState } from 'react';
 import { useSubject } from '../state/resident';
@@ -52,7 +53,9 @@ export function NoteAction({
     );
   return (
     <div className={css.decision}>
-      <textarea className={css.noteBox} value={note} onChange={(e) => setNote(e.target.value)} placeholder={placeholder} aria-label={`Note: ${label}`} rows={2} />
+      <WithCite value={note} onChange={setNote}>
+        <textarea className={css.noteBox} value={note} onChange={(e) => setNote(e.target.value)} placeholder={placeholder} aria-label={`Note: ${label}`} rows={2} />
+      </WithCite>
       <div className={css.buttons}>
         <button type="button" className={css.primary} disabled={(!optional && !note.trim()) || act.busy} onClick={go}>
           {confirm}

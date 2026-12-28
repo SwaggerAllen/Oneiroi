@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ToggleButton, ToggleButtonGroup } from 'react-aria-components';
 import { citationHref } from '../shell/paths';
+import { useServerName } from '../shell/serverName';
 import { useSubject } from '../state/resident';
 import { useNav } from '../state/nav';
 import { chatPath, chatView, type ChatView } from '../state/sections';
@@ -24,6 +25,7 @@ export function ChatTab({ residentId, residentName, path }: { residentId: string
   const [peek, setPeek] = useState<Citation | null>(null);
   const { go, open } = useNav();
   const subject = useSubject();
+  const server = useServerName();
   const setView = (v: ChatView) => go({ tab: 'chat', path: chatPath(v) });
   // `turn/<session>/<turn>` (from search): the conversation, at that turn.
   const [, session, turn] = path.startsWith('turn/') ? path.split('/') : [];
@@ -32,7 +34,7 @@ export function ChatTab({ residentId, residentName, path }: { residentId: string
   const openFully = (c: Citation) => {
     setPeek(null);
     if (documentPath(c)) {
-      const href = citationHref(screenOf(subject), { doc: citationString(c) });
+      const href = citationHref(screenOf(subject), { doc: citationString(c) }, server);
       if (href) open(href.slice(1));
     } else {
       go({ tab: 'records', path: `cite/${c.kind}/${c.ref}` });

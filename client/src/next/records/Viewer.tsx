@@ -1,3 +1,4 @@
+import { ProposeFromReach } from '../shell/picker/ProposePromotion';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button, Menu, MenuItem, MenuTrigger, Popover } from 'react-aria-components';
@@ -78,6 +79,8 @@ export function Viewer({
         {/* The one document screen's task line and thread (screen:next-house, sunna#91, seshat#107). */}
         <DocumentTasks citation={`${slug}:${path}`} />
         <h1 className={css.title}>{doc?.title ?? path.split('/').pop()?.replace(/\.md$/, '')}</h1>
+        {/* Her witness asks her to promote it, while it reads promotable (client#51). */}
+        <ProposeFromReach owner={{ id: residentId, slug, name }} path={path} />
         <div className={css.tools}>
           <button type="button" className={css.quiet} onClick={() => onOpen(`history/${path}`)}>
             History

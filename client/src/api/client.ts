@@ -3,6 +3,7 @@ import type { Gift } from '../next/onboarding/gift';
 import type {
   CatalogModel,
   CitationFollow,
+  HouseholdReach,
   Category,
   DisclosureEntry,
   Judging,
@@ -423,6 +424,9 @@ export interface HouseDoc {
   kind?: string;
   title: string;
   content: string;
+  /** The commit the read was made at, in full, and the house's own citation of what it read, pinned at it (seshat#79); null while the house is unnamed. */
+  commit?: string | null;
+  cited_as?: string | null;
   trunk?: HousePost;
   replies?: HousePost[];
   ballot?: HouseBallot | null;
@@ -1104,7 +1108,7 @@ export const api = {
   signUp: (email: string, password: string, code: string | null) =>
     call<{ account_id: string; email: string }>('POST', '/v1/door/sign-up', { email, password, ...(code ? { code } : {}) }),
   me: () =>
-    call<{ account_id?: string; email: string; name?: string | null; folder?: string | null; residents: string[]; roles?: string[]; key?: { present: boolean }; github?: { present: boolean; stored_at: string | null } }>('GET', '/v1/me'),
+    call<{ account_id?: string; email: string; name?: string | null; folder?: string | null; residents: string[]; /** This server's name as citations spell it (gaia#88), null while unset; absent on a server from before it. */ server?: string | null; roles?: string[]; key?: { present: boolean }; github?: { present: boolean; stored_at: string | null } }>('GET', '/v1/me'),
   nameWitness: (name: string) => call<{ name: string; folder: string }>('PUT', '/v1/me/name', { name }),
   storeGithubToken: (token: string) => call<void>('PUT', '/v1/me/github-token', { token }),
   // The repositories' server (sima-qian#55): where you reach it, and your password there.
@@ -1615,6 +1619,8 @@ export const api = {
   // A citation followed for the reader (seshat#146, #152, client#38): the server's resolution with its notices, or its reason.
   citationFollow: (residentId: string, citation: string) =>
     call<CitationFollow>('GET', `/v1/residents/${residentId}/library/follow?citation=${encodeURIComponent(citation)}`),
+  // Her documents' reach to the house (seshat/household#8, client#50): one answer per path asked, in order; 404 for anyone not her witness.
+  householdReach: (residentId: string, paths: string[]) => call<HouseholdReach>('POST', `/v1/residents/${residentId}/household/reach`, { paths }),
   citedBy: (residentId: string, target: string) =>
     call<Array<{ from_path: string; target: string; resolved: boolean; label: string | null }>>(
       'GET',

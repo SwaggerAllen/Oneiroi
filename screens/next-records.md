@@ -268,8 +268,8 @@ resident's. Filter the snapshot by any displayed field or refresh it to read aga
 
 ## The citation picker's inputs
 
-*Proposed by task #195's decision transfer, not built.* The picker itself is screen:next-shell's (client#47 to client#51).
+Built. The picker itself is screen:next-shell's (client#47 to client#51).
 
 - **"+" in the records editor and in Add a document** (client#47, client#50), her workspace.
-- **Propose promotion on the viewer** (client#51): when a citation opens one of her documents here and it reads `promotable`, her witness sees **Propose promotion** under the citation.
+- **Propose promotion on the viewer** (client#51): when a citation opens one of her documents here and it reads `promotable`, her witness sees **Propose promotion** under the document's title; the page's address carries no pin, so the letter names the commit the reach read answers.
 - **Chips naming this server** link as their short form does (client#46).

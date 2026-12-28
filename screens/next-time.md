@@ -115,6 +115,6 @@ rest, kept and shown, with no effect.
 
 ## The citation picker's inputs
 
-*Proposed by task #195's decision transfer, not built.* The picker itself is screen:next-shell's (client#47 to client#51).
+Built. The picker itself is screen:next-shell's (client#47 to client#51).
 
-- **"+" beside a check-in's words** in Rhythm, her workspace (client#47, client#50).
+- **"+" beside a check-in's words** in Rhythm, and beside a report's words, her workspace (client#47, client#50).

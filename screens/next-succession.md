@@ -594,6 +594,6 @@ open once the turn settles (kumbukumbu#185, kumbukumbu#186).
 
 ## The citation picker's inputs
 
-*Proposed by task #195's decision transfer, not built.* The picker itself is screen:next-shell's (client#47 to client#51).
+Built. The picker itself is screen:next-shell's (client#47 to client#51).
 
 - **"+" on a succession's inputs**: its workspace thread's composer, and on its pages the notes, the questions, the judges' arguments and evidence, deliberation's claims, evidence, consequences, words and bases, and later answers (client#47). Its files are not searched and its readers are its roster, so the picker searches the house, shows no filter and says "Not everyone here may be able to open this" (client#50). So on Judging's "Evidence (records, citations)", the input most made for citations, a judge cannot pick the resident's own records; they can still be typed. Searching her records from a succession's input is not part of this.
