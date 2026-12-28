@@ -235,20 +235,21 @@ defmodule Oneiroi.Seshat.GoalsTest do
     assert texts(named(c, "Learn to sail")) == ["- Learn to sail"]
   end
 
-  test "02c a line his own write marks as hers is hers, the paragraph it closes with it", c do
+  test "02c a line his own write marks as hers is hers, the whole entry back to its heading",
+       c do
     file =
       "# Projects\n\n## Lantern\n\nA lamp for the night market.\n\nDone looks like: twenty lamps.\n[Entry added by #{c.name} at Sam's request; amend freely.]\n"
 
     goals!(c, file)
     assert :ok = Goals.migrate(c.id)
     lantern = named(c, "Lantern")
-    assert texts(lantern) == ["A lamp for the night market."]
+    assert texts(lantern) == []
     offered = Enum.map_join(lantern.offers, & &1["text"])
 
     assert offered ==
-             "Done looks like: twenty lamps.\n[Entry added by #{c.name} at Sam's request; amend freely.]\n"
+             "A lamp for the night market.\n\nDone looks like: twenty lamps.\n[Entry added by #{c.name} at Sam's request; amend freely.]\n"
 
-    assert rendered(c) == "# Projects\n\n## Lantern\n\nA lamp for the night market.\n\n"
+    assert rendered(c) == ""
   end
 
   test "03 his words are refused to her; her proposed fix changes them as his act", c do
