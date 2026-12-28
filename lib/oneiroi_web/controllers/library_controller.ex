@@ -76,8 +76,7 @@ defmodule OneiroiWeb.LibraryController do
   def statement(conn, %{"id" => id, "op" => op} = params) when op in @statement_ops do
     case Seshat.noun_write(id, Map.take(params, @statement_fields), actor(conn)) do
       {:ok, rows} -> json(conn, %{rows: rows})
-      {:error, why} when is_binary(why) -> conn |> put_status(422) |> json(%{error: why})
-      other -> respond(conn, other)
+      other -> refused(conn, other)
     end
   end
 
@@ -105,8 +104,7 @@ defmodule OneiroiWeb.LibraryController do
 
     case Seshat.noun_write(id, %{"op" => op, "kind" => kind}, actor(conn)) do
       {:ok, _} -> json(conn, %{agreed: agree})
-      {:error, why} when is_binary(why) -> conn |> put_status(422) |> json(%{error: why})
-      other -> respond(conn, other)
+      other -> refused(conn, other)
     end
   end
 
@@ -804,4 +802,12 @@ defmodule OneiroiWeb.LibraryController do
       by: r.by_kind
     }
   end
+
+  # A refusal of one of his acts says which check fired, the words the
+  # page shows him (seshat_noun_invalid names the part, source or
+  # recorder it refused).
+  defp refused(conn, {:error, %{kind: :seshat_noun_invalid, details: details} = e}),
+    do: error(conn, 422, %{e | meaning: Keyword.get(details, :named, e.meaning)})
+
+  defp refused(conn, other), do: respond(conn, other)
 end

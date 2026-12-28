@@ -311,6 +311,18 @@ defmodule Oneiroi.Seshat.GoalsControlsTest do
     assert page(c) == before
   end
 
+  test "a refusal of his act names the check that fired, the words the page shows", c do
+    migrate!(c)
+
+    assert %{"error" => %{"kind" => "seshat_noun_invalid", "meaning" => meaning}} =
+             no!(c, %{op: "create", name: "Sail", kind: "goal", text: "Out past the harbour."})
+
+    assert meaning =~ "A statement part is what, why or done"
+
+    assert %{"error" => %{"meaning" => "Give the words."}} =
+             no!(c, %{op: "create", name: "Sail", kind: "goal", part: "what", text: " "})
+  end
+
   # ---- third round, 3: the domain choice on Start and Rewrite ----
 
   test "3 Start's preset payload puts the name and first part in the common room", c do
