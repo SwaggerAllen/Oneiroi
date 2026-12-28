@@ -144,6 +144,18 @@ defmodule Oneiroi.Sunna.Rules.Plugins do
   @spec gated?(map()) :: boolean()
   def gated?(act), do: not is_nil(external_action(act))
 
+  @doc """
+  The key of the review plugin that alone guards an activity, as its
+  plugin declares (sunna/queue#28, xenia#29), or nil.
+  """
+  @spec guarded_by(map()) :: String.t() | nil
+  def guarded_by(act) do
+    case resolve(act) do
+      %Manifest{guarded_by: key} when is_binary(key) -> key
+      _ -> nil
+    end
+  end
+
   @doc "Whether an activity is guarded: gated, or a `queue.promote-to-house` (sunna/queue#28)."
   @spec guarded?(map()) :: boolean()
   def guarded?(act), do: gated?(act) or key(act) == "queue.promote-to-house"

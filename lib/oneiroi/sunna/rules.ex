@@ -280,6 +280,27 @@ defmodule Oneiroi.Sunna.Rules do
   @doc "See `Plugins.guarded?/1`."
   defexport(plugins_guarded?(act), span: false, do: Plugins.guarded?(act))
 
+  @doc "See `Plugins.guarded_by/1`."
+  defexport(plugins_guarded_by(act), span: false, do: Plugins.guarded_by(act))
+
+  @doc "See `Gates.guard_layer/3`."
+  defexport(gates_guard_layer(layers, i, act), span: false, do: Gates.guard_layer(layers, i, act))
+
+  @doc "See `Gates.guarded_after/3`."
+  defexport(gates_guarded_after(layers, i, review),
+    span: false,
+    do: Gates.guarded_after(layers, i, review)
+  )
+
+  @doc "See `Gates.gated_after/3`."
+  defexport(gates_gated_after(layers, i, review),
+    span: false,
+    do: Gates.gated_after(layers, i, review)
+  )
+
+  @doc "See `Gates.restored/3`."
+  defexport(gates_restored(layers, i, act), span: false, do: Gates.restored(layers, i, act))
+
   @doc "See `Gates.action/1`."
   defexport(gates_action(act), span: false, do: Gates.action(act))
 

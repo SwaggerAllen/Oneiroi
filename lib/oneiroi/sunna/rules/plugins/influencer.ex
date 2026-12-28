@@ -109,6 +109,7 @@ defmodule Oneiroi.Sunna.Rules.Plugins.Influencer do
         holders: [:witness],
         close: :settled,
         external_action: %{destination: "substack", action: "send"},
+        guarded_by: "influencer.review",
         opening: true,
         nothing_to_do: true,
         run: %{turns_to: :platform, turn_bound: 0, owes_finish: false, unwakeable: :wait}

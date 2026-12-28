@@ -727,7 +727,7 @@ defmodule Oneiroi.Xenia.InfluencerQueueTest do
     assert Enum.any?(Sunna.queue_tasks(c.h), &(&1.checkin && &1.checkin["key"] == "evening"))
   end
 
-  test "A17 (queue): influencer's review dropped, the delivery taken; a gate added in front of it returns it to waiting, ends the drop, claims nothing, and its finish names the new review's approved pin",
+  test "A17 (queue): influencer's review dropped, the delivery taken; a gate added in front of it restores influencer.review, returns the delivery to waiting, ends the drop, claims nothing, and its finish names the restored review's approved pin",
        c do
     on!(c)
     items!()
@@ -781,20 +781,14 @@ defmodule Oneiroi.Xenia.InfluencerQueueTest do
     assert {:error, %{kind: :xenia_presence_delivery_closed}} =
              Xenia.claim_interaction(c.id, one.number, "t1", hands)
 
-    added =
-      Enum.find(
-        acts(c, n),
-        &(&1.type == "review" and &1.status == "pending" and key(&1) == "queue.review")
-      )
-
-    :ok =
-      Sunna.queue_decide(
-        c.h,
-        n,
-        added.act_id,
-        %{outcome: "approved", pin: "his-read", note: "go"},
-        c.a
-      )
+    # Its guard restored (xenia#29): an influencer.review, never a plain
+    # queue.review; the day's decisions already closed, it closes at once.
+    added = act(c, n, "influencer.review")
+    refute added.act_id == review.act_id
+    refute Enum.any?(acts(c, n), &(key(&1) == "queue.review"))
+    tick!(c)
+    platform!(c, n, "influencer.review")
+    assert status(c, n, "influencer.review") == "done"
 
     tick!(c)
     platform!(c, n, "influencer.deliver")
@@ -804,7 +798,162 @@ defmodule Oneiroi.Xenia.InfluencerQueueTest do
     assert status(c, n, "influencer.deliver") == "done"
 
     done = Enum.find(history(c, n), &(&1.what == "done" and &1.act_id == delivery.act_id))
-    assert done.pin == "his-read"
+    assert done.pin == act(c, n, "influencer.review").approved_pin
+    assert done.pin == "presence:#{c.id}/pass-1"
+  end
+
+  test "B9a (queue): another review between influencer.review and the delivery guards nothing; a drop of influencer.review still names the delivery, and adding it back restores it, the delivery waiting for his decisions and finishing on its pin",
+       c do
+    on!(c)
+    items!()
+    enabled!(c)
+    n = by_hand!(c, "between")
+    assert {:started, _} = Loop.check(c.id)
+    pass!(c, n, 1)
+    review = act(c, n, "influencer.review")
+    delivery = act(c, n, "influencer.deliver")
+
+    :ok =
+      Sunna.queue_change_gate(
+        c.h,
+        n,
+        %{
+          change: "add",
+          guards: delivery.act_id,
+          spec: %{assignee: "witness:" <> c.h},
+          note: "a second read"
+        },
+        c.a
+      )
+
+    # His influencer.review stands: the added one is a plain review, and
+    # guards nothing there.
+    other = act(c, n, "queue.review")
+    sheet = Sunna.queue_gate_sheet(c.h, n, c.a)
+    assert Enum.find(sheet.reviews, &(&1.id == review.act_id)).guards == [delivery.act_id]
+    assert Enum.find(sheet.reviews, &(&1.id == other.act_id)).guards == []
+
+    :ok =
+      Sunna.queue_change_gate(
+        c.h,
+        n,
+        %{change: "drop", review: review.act_id, note: "trusted"},
+        c.a
+      )
+
+    assert [%{gated: [gated], ended: nil}] = Sunna.queue_gate_sheet(c.h, n, c.a).dropped
+    assert gated == delivery.act_id
+
+    :ok =
+      Sunna.queue_change_gate(
+        c.h,
+        n,
+        %{
+          change: "add",
+          guards: delivery.act_id,
+          spec: %{assignee: "witness:" <> c.h},
+          note: "after all"
+        },
+        c.a
+      )
+
+    restored = act(c, n, "influencer.review")
+    refute restored.act_id == review.act_id
+    assert [%{ended: %{}}] = Sunna.queue_gate_sheet(c.h, n, c.a).dropped
+    assert Enum.any?(history(c, n), &(&1.what == "gate added" and &1.outcome == "#{n}/drop1"))
+
+    # The other review approved by hand: the delivery still waits for his
+    # decisions, on the restored review.
+    :ok =
+      Sunna.queue_decide(
+        c.h,
+        n,
+        other.act_id,
+        %{outcome: "approved", pin: "his-read", note: "go"},
+        c.a
+      )
+
+    tick!(c)
+    platform!(c, n, "influencer.review")
+    assert status(c, n, "influencer.review") == "active"
+    assert status(c, n, "influencer.deliver") == "pending"
+
+    assert {:error, _} =
+             Sunna.queue_decide(
+               c.h,
+               n,
+               restored.act_id,
+               %{outcome: "approved", pin: "his-read", note: "by hand"},
+               c.a
+             )
+
+    [one] = interactions(c, Presence.pass_of_task(c.id, n).number)
+    :ok = Xenia.decide_interaction(c.id, one.number, "approve", nil, c.a)
+    assert status(c, n, "influencer.review") == "done"
+    tick!(c)
+    platform!(c, n, "influencer.deliver")
+    assert status(c, n, "influencer.deliver") == "active"
+    Clock.Fake.put(DateTime.add(Clock.now(), 360 * 60 + 1))
+    hands = Actor.new(:hands, "reader")
+    :ok = Xenia.claim_interaction(c.id, one.number, "t1", hands)
+    :ok = Xenia.interaction_sent(c.id, one.number, nil, "t1", hands)
+    assert status(c, n, "influencer.deliver") == "done"
+
+    done = Enum.find(history(c, n), &(&1.what == "done" and &1.act_id == delivery.act_id))
+    assert done.pin == "presence:#{c.id}/pass-1"
+    refute done.pin == "his-read"
+  end
+
+  test "B9a (queue): a review added between influencer.review and the delivery, approved by hand, never stands in for his decisions: the delivery finishes on influencer.review's pin",
+       c do
+    on!(c)
+    items!()
+    enabled!(c)
+    n = by_hand!(c, "second-read")
+    assert {:started, _} = Loop.check(c.id)
+    pass!(c, n, 1)
+    delivery = act(c, n, "influencer.deliver")
+
+    :ok =
+      Sunna.queue_change_gate(
+        c.h,
+        n,
+        %{
+          change: "add",
+          guards: delivery.act_id,
+          spec: %{assignee: "witness:" <> c.h},
+          note: "a second read"
+        },
+        c.a
+      )
+
+    other = act(c, n, "queue.review")
+    tick!(c)
+    platform!(c, n, "influencer.review")
+    [one] = interactions(c, Presence.pass_of_task(c.id, n).number)
+    :ok = Xenia.decide_interaction(c.id, one.number, "approve", nil, c.a)
+    assert status(c, n, "influencer.review") == "done"
+
+    :ok =
+      Sunna.queue_decide(
+        c.h,
+        n,
+        other.act_id,
+        %{outcome: "approved", pin: "his-read", note: "go"},
+        c.a
+      )
+
+    tick!(c)
+    platform!(c, n, "influencer.deliver")
+    assert status(c, n, "influencer.deliver") == "active"
+    Clock.Fake.put(DateTime.add(Clock.now(), 360 * 60 + 1))
+    hands = Actor.new(:hands, "reader")
+    :ok = Xenia.claim_interaction(c.id, one.number, "t1", hands)
+    :ok = Xenia.interaction_sent(c.id, one.number, nil, "t1", hands)
+    assert status(c, n, "influencer.deliver") == "done"
+
+    done = Enum.find(history(c, n), &(&1.what == "done" and &1.act_id == delivery.act_id))
+    assert done.pin == act(c, n, "influencer.review").approved_pin
   end
 
   # ---- sunna/work#9: a plugin step her line starts counts as any ----

@@ -10,7 +10,10 @@ defmodule Oneiroi.Sunna.Rules.Gates do
   the external action its plugin declares (`Plugins.external_action/1`),
   so a review naming a built-in's verb matches it as before; a
   `queue.promote-to-house`, guarded but declaring none, is matched by its
-  type. The destination is the activity's own, else its plugin's.
+  type. The destination is the activity's own, else its plugin's. Where
+  the activity's plugin names the review plugin that alone guards it
+  (`Plugins.guarded_by/1`, xenia#29), only a review of that plugin does,
+  found past reviews standing between them (`guard_layer/3`).
   """
 
   alias Oneiroi.Sunna.Rules.Plugins
@@ -42,7 +45,59 @@ defmodule Oneiroi.Sunna.Rules.Gates do
   def guards?(review, act) do
     get(review, :type) == "review" and is_map(act) and Plugins.guarded?(act) and
       get(review, :artifact) == get(act, :artifact) and
-      get(review, :destination) == destination(act) and get(review, :action) == action(act)
+      get(review, :destination) == destination(act) and get(review, :action) == action(act) and
+      guard_plugin?(review, act)
+  end
+
+  # Where the activity's plugin names the review plugin that alone guards
+  # it (xenia#29), a review of any other plugin guards nothing there.
+  defp guard_plugin?(review, act) do
+    case Plugins.guarded_by(act) do
+      nil -> true
+      key -> Plugins.key(review) == key
+    end
+  end
+
+  @doc """
+  The index of the layer holding the review that guards the activity
+  `act` at layer `i` (`layers` of specs), or nil: the layer directly
+  before it; where its plugin names its guard (`Plugins.guarded_by/1`),
+  the nearest earlier one past layers holding only reviews, since another
+  review standing between guards nothing there (sunna/queue#28, xenia#29).
+  """
+  @spec guard_layer([[map()]], non_neg_integer(), map()) :: non_neg_integer() | nil
+  def guard_layer(_layers, 0, _act), do: nil
+
+  def guard_layer(layers, i, act) when is_integer(i) and i > 0 do
+    named? = is_binary(Plugins.guarded_by(act))
+
+    Enum.reduce_while((i - 1)..0//-1, nil, fn j, nil ->
+      layer = Enum.at(layers, j) || []
+
+      cond do
+        Enum.any?(layer, &guards?(&1, act)) -> {:halt, j}
+        named? and Enum.all?(layer, &(get(&1, :type) == "review")) -> {:cont, nil}
+        true -> {:halt, nil}
+      end
+    end)
+  end
+
+  def guard_layer(_layers, _i, _act), do: nil
+
+  @doc """
+  The guarded activities the review at layer `i` (`layers` of specs)
+  stands guard for, each `{spec, layer, index}`: those after it whose
+  guard it is (`guard_layer/3`).
+  """
+  @spec guarded_after([[map()]], non_neg_integer(), map()) :: [
+          {map(), non_neg_integer(), non_neg_integer()}
+        ]
+  def guarded_after(layers, i, review) do
+    for {layer, k} <- layers |> Enum.with_index() |> Enum.drop(i + 1),
+        {a, j} <- Enum.with_index(layer),
+        guards?(review, a),
+        guard_layer(layers, k, a) == i,
+        do: {a, k, j}
   end
 
   @doc """
@@ -65,8 +120,10 @@ defmodule Oneiroi.Sunna.Rules.Gates do
 
   defp reviewed?(_layers, _specs, 0, _gated), do: false
 
-  defp reviewed?(layers, specs, i, gated),
-    do: layers |> Enum.at(i - 1) |> Enum.any?(&guards?(specs[&1], gated))
+  defp reviewed?(layers, specs, i, gated) do
+    spec_layers = Enum.map(layers, fn layer -> Enum.map(layer, &specs[&1]) end)
+    is_integer(guard_layer(spec_layers, i, gated))
+  end
 
   # ---- drops (sunna/queue#30) ----
 
@@ -287,7 +344,10 @@ defmodule Oneiroi.Sunna.Rules.Gates do
            get(review, :type) == "review" ||
              {:refused, "#{get(attrs, :review)} is not a review: only a review is a gate"} do
       gated =
-        Enum.find(Enum.at(layers, i + 1) || [], &(Plugins.gated?(&1) and guards?(review, &1)))
+        case gated_after(layers, i, review) do
+          [{a, _k, _j} | _] -> a
+          [] -> nil
+        end
 
       layers =
         layers
@@ -317,10 +377,9 @@ defmodule Oneiroi.Sunna.Rules.Gates do
   defp change_template("add", layers, drops, attrs, {actor, at, note}) do
     with {:ok, position, review} <- template_add(layers, attrs) do
       gated =
-        Enum.filter(
-          Enum.at(layers, position) || [],
-          &(Plugins.gated?(&1) and guards?(review, &1))
-        )
+        for {a, _k, _j} <-
+              gated_after(List.insert_at(layers, position, [review]), position, review),
+            do: a
 
       sigs = Enum.map(gated, &signature/1)
 
@@ -348,28 +407,53 @@ defmodule Oneiroi.Sunna.Rules.Gates do
 
   defp end_drop(d, ended, _sigs, _ending), do: {d, ended}
 
-  defp guarding(i, pos, act, spec) do
+  defp guarding(layers, i, pos, act, spec) do
     if Plugins.guarded?(act),
       do:
         {:ok, i,
-         Map.merge(
-           %{
-             "name" => "Review before #{get(act, :name) || pos}",
-             "role" => "witness",
-             "optional" => false,
-             "throwback" => nil
-           },
-           Map.take(spec, ~w(name role assignee throwback))
-         )
+         %{
+           "name" => "Review before #{get(act, :name) || pos}",
+           "role" => "witness",
+           "optional" => false,
+           "throwback" => nil
+         }
+         |> Map.merge(Map.take(spec, ~w(name role assignee throwback)))
          |> Map.merge(%{
            "type" => "review",
            "artifact" => get(act, :artifact),
            "destination" => destination(act),
            "action" => action(act)
-         })},
+         })
+         |> Map.merge(restored(layers, i, act))},
       else:
         {:refused,
          "#{pos} declares no external action, so a gate has nothing to guard in front of it; name a position instead"}
+  end
+
+  @doc "`guarded_after/3`'s gated activities alone (sunna/queue#28)."
+  @spec gated_after([[map()]], non_neg_integer(), map()) :: [
+          {map(), non_neg_integer(), non_neg_integer()}
+        ]
+  def gated_after(layers, i, review),
+    do: Enum.filter(guarded_after(layers, i, review), fn {a, _k, _j} -> Plugins.gated?(a) end)
+
+  @doc """
+  What a review added in front of `act` (at layer `i` of `layers`,
+  specs) carries besides its fields (xenia#29): where the activity's
+  plugin names the review plugin that alone guards it and none guards
+  it there now, that plugin (`%{"plugin" => ref}`), so the add restores
+  its guard; else nothing, the add a plain review that guards nothing
+  there when its plugin names another.
+  """
+  @spec restored([[map()]], non_neg_integer(), map()) :: map()
+  def restored(layers, i, act) do
+    with key when is_binary(key) <- Plugins.guarded_by(act),
+         nil <- guard_layer(layers, i, act),
+         %{} = m <- Plugins.latest(key) do
+      %{"plugin" => Plugins.ref(m)}
+    else
+      _ -> %{}
+    end
   end
 
   defp template_add(layers, attrs) do
@@ -377,7 +461,8 @@ defmodule Oneiroi.Sunna.Rules.Gates do
 
     case {get(attrs, :guards), get(attrs, :position)} do
       {pos, _} when is_binary(pos) ->
-        with {:ok, i, _j, act} <- at_position(layers, pos), do: guarding(i, pos, act, spec)
+        with {:ok, i, _j, act} <- at_position(layers, pos),
+             do: guarding(layers, i, pos, act, spec)
 
       {_, p} when is_integer(p) and p >= 1 and p <= length(layers) + 1 ->
         {:ok, p - 1, Map.put(spec, "type", "review")}
@@ -483,16 +568,11 @@ defmodule Oneiroi.Sunna.Rules.Gates do
     end
   end
 
-  defp guarded_positions(layers, i, review) do
-    for {a, j} <- Enum.with_index(Enum.at(layers, i + 1) || []),
-        Plugins.gated?(a),
-        guards?(review, a),
-        do: "#{i + 2}.#{j + 1}"
-  end
+  defp guarded_positions(layers, i, review),
+    do: for({_a, k, j} <- gated_after(layers, i, review), do: "#{k + 1}.#{j + 1}")
 
   defp template_drop_words(layers, i, review) do
-    guarded =
-      for a <- Enum.at(layers, i + 1) || [], Plugins.gated?(a), guards?(review, a), do: a
+    guarded = for {a, _k, _j} <- gated_after(layers, i, review), do: a
 
     review_drop_words(review, guarded)
   end

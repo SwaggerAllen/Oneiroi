@@ -348,7 +348,7 @@ A verb says where a step sits, not what it does: send is a gated queue verb, and
 
 ## #28
 
-The shape rule is unchanged in force: a review still stands in front of every irreversible act unless the user has recorded, by his own act, that it should not. What makes an act irreversible is the external action it declares, so the rule reads that, and every existing review keeps matching because each built-in declares its own verb. The rest of sunna#82 and sunna#105 is restated whole so the one live text carries the rule.
+The shape rule is unchanged in force: a review still stands in front of every irreversible act unless the user has recorded, by his own act, that it should not. What makes an act irreversible is the external action it declares, so the rule reads that, and every existing review keeps matching because each built-in declares its own verb. The rest of sunna#82 and sunna#105 is restated whole so the one live text carries the rule. A plugin may name the one review that guards its activity because some reviews carry decisions no other review can stand in for: matching by artifact, destination and action alone let any added review take the guard's place, approvable by hand while those decisions were still open. Such a guard is found past reviews standing between it and its activity, so adding a review there neither breaks the shape nor takes the guard's place.
 
 ## #29
 

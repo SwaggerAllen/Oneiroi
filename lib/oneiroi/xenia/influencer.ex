@@ -566,16 +566,20 @@ defmodule Oneiroi.Xenia.Influencer do
     end
   end
 
-  # The pin the review directly in front of the delivery approved, a
-  # review a person added included (sunna/queue#28); nil when none did.
+  # The pin the delivery's guard approved: the influencer.review before
+  # it, the only review that guards it (xenia#29), never another a person
+  # added; nil when none did.
   defp approved_pin(h, task, act) do
     with %{layers: layers} <- Oneiroi.Sunna.queue_task(h, task),
          i when is_integer(i) <-
            Enum.find_index(layers, fn l -> Enum.any?(l, &(&1.act_id == act)) end),
          true <- i > 0 do
       layers
-      |> Enum.at(i - 1)
-      |> Enum.find_value(&(&1.type == "review" && &1.status == "done" && &1.approved_pin))
+      |> Enum.take(i)
+      |> List.flatten()
+      |> Enum.find_value(
+        &(key(&1) == "influencer.review" && &1.status == "done" && &1.approved_pin)
+      )
     else
       _none -> nil
     end

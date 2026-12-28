@@ -633,4 +633,106 @@ defmodule Oneiroi.Sunna.PluginsGatesTest do
 
     assert named =~ "cannot be reopened: its work cannot be done twice"
   end
+
+  # ---- only its own review guards a step whose plugin names it (xenia#29) ----
+
+  @pass %{
+    "id" => "p",
+    "type" => "influencer-pass",
+    "plugin" => "influencer.pass@1",
+    "artifact" => "day"
+  }
+  @deliver %{
+    "id" => "d",
+    "name" => "Send",
+    "type" => "influencer-deliver",
+    "plugin" => "influencer.deliver@1",
+    "artifact" => "day",
+    "destination" => "substack"
+  }
+  @his %{
+    "id" => "r",
+    "type" => "review",
+    "plugin" => "influencer.review@1",
+    "artifact" => "day",
+    "destination" => "substack",
+    "action" => "send"
+  }
+  @plain %{
+    "id" => "x",
+    "type" => "review",
+    "artifact" => "day",
+    "destination" => "substack",
+    "action" => "send"
+  }
+
+  defp shape(layers, excused \\ []),
+    do:
+      Rules.shape_fault(
+        Enum.map(layers, fn l ->
+          Enum.map(l, &Map.new(&1, fn {k, v} -> {String.to_atom(k), v} end))
+        end),
+        excused
+      )
+
+  test "B9a: only influencer.review guards influencer.deliver; another review, wherever it sits, guards nothing there" do
+    assert Rules.gates_guards?(@his, @deliver)
+    refute Rules.gates_guards?(@plain, @deliver)
+    # A review naming no guard still guards a step whose plugin names none.
+    assert Rules.gates_guards?(%{@plain | "action" => "send"}, %{
+             "type" => "send",
+             "artifact" => "day",
+             "destination" => "substack"
+           })
+
+    assert shape([[@pass], [@his], [@plain], [@deliver]]) == nil
+    assert {:review, _} = shape([[@pass], [@plain], [@deliver]])
+
+    assert {:review, _} =
+             shape([[@pass], [@his], [%{"id" => "n", "type" => "draft"}], [@deliver]])
+
+    assert shape([[@pass], [@plain], [@deliver]], ["d"]) == nil
+  end
+
+  test "B9a: the template's add in front of the delivery restores influencer.review only where none guards it; the drop names the delivery past another review" do
+    stand = [[@pass], [@his], [@deliver]]
+
+    {:ok, layers, [], _gate} =
+      Rules.gates_template_change(
+        stand,
+        [],
+        %{change: "add", guards: "3.1", note: "B", spec: %{}},
+        "w",
+        nil
+      )
+
+    assert [[_], [@his], [added], [@deliver]] = layers
+    refute Map.has_key?(added, "plugin")
+    refute Rules.gates_guards?(added, @deliver)
+
+    {:ok, dropped, [drop], _gate} =
+      Rules.gates_template_change(
+        layers,
+        [],
+        %{change: "drop", review: "2.1", note: "t"},
+        "w",
+        nil
+      )
+
+    assert drop["gated_signature"] == Rules.gates_signature(@deliver)
+
+    {:ok, back, [ended], _gate} =
+      Rules.gates_template_change(
+        dropped,
+        [drop],
+        %{change: "add", guards: "3.1", note: "b", spec: %{}},
+        "w",
+        nil
+      )
+
+    assert [[_], [^added], [restored], [@deliver]] = back
+    assert restored["plugin"] == "influencer.review@1"
+    assert Rules.gates_guards?(restored, @deliver)
+    assert is_map(ended["ended"])
+  end
 end

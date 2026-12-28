@@ -15,19 +15,22 @@ defmodule Oneiroi.Sunna.Queue.Task.Guards do
   alias Oneiroi.Sunna.Rules
 
   @doc """
-  The gated activities a review authorizes (§6.1): in the layer after
-  it, of its artifact, destination and action, still standing.
+  The gated activities a review authorizes (§6.1): after it, whose guard
+  it is (`Rules.gates_guarded_after/3`), still standing.
   """
   @spec authorized(map(), map(), map()) :: [String.t()]
   def authorized(s, task, review) do
     i = Rules.graph_layer_of(task, review.id)
 
-    for id <- Enum.at(task.layers, i + 1) || [],
-        a = s.acts[id],
+    for {a, _k, _j} <- Rules.gates_guarded_after(spec_layers(s, task), i, review),
         a.status not in ~w(done skipped),
-        guards?(review, a),
-        do: id
+        do: a.id
   end
+
+  @doc "A task's layers as its activities, for the guard rules over layers of specs."
+  @spec spec_layers(map(), map()) :: [[map()]]
+  def spec_layers(s, task),
+    do: Enum.map(task.layers, fn layer -> for id <- layer, a = s.acts[id], do: a end)
 
   @doc """
   Whether a review guards an activity (sunna/queue#28): its artifact,
@@ -41,17 +44,19 @@ defmodule Oneiroi.Sunna.Queue.Task.Guards do
   @spec drop_of(map(), String.t()) :: map() | nil
   def drop_of(task, act_id), do: Rules.gates_standing(Map.get(task, :drops), act_id)
 
-  # The approving review in front of a gated activity, or nil.
-  defp review_of(s, task, act) do
-    case Rules.graph_layer_of(task, act.id) do
-      i when is_integer(i) and i > 0 ->
-        task.layers
-        |> Enum.at(i - 1)
-        |> Enum.map(&s.acts[&1])
-        |> Enum.find(&guards?(&1, act))
+  @doc """
+  The review guarding a gated activity, or nil: in the layer its guard
+  sits in (`Rules.gates_guard_layer/3`).
+  """
+  @spec review_of(map(), map(), map()) :: map() | nil
+  def review_of(s, task, act) do
+    layers = spec_layers(s, task)
 
-      _first ->
-        nil
+    with i when is_integer(i) <- Rules.graph_layer_of(task, act.id),
+         j when is_integer(j) <- Rules.gates_guard_layer(layers, i, act) do
+      layers |> Enum.at(j) |> Enum.find(&guards?(&1, act))
+    else
+      _none -> nil
     end
   end
 

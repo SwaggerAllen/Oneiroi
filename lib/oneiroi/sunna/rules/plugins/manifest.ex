@@ -34,6 +34,10 @@ defmodule Oneiroi.Sunna.Rules.Plugins.Manifest do
     close: :finish,
     # nil, or %{destination: d, action: a} (sunna/queue#28)
     external_action: nil,
+    # the key of the review plugin that alone guards it (sunna/queue#28,
+    # xenia#29), or nil, any review of its artifact, destination and
+    # action; where named, another review guards nothing there
+    guarded_by: nil,
     # %{reopen: :allowed | {:refused, words}, retry: atom}
     returns: %{reopen: :allowed},
     # advice only (sunna/queue#29): [%{after: true, name: words}]

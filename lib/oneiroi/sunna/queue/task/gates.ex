@@ -380,16 +380,16 @@ defmodule Oneiroi.Sunna.Queue.Task.Gates do
          )}
   end
 
-  @doc "The gated activities a review stands in front of: in the layer after it, guarded by it."
+  @doc """
+  The gated activities a review stands guard for: after it, whose guard
+  it is (`Rules.gates_gated_after/3`).
+  """
   @spec guarded(map(), map(), map()) :: [String.t()]
   def guarded(s, task, review) do
     i = Rules.graph_layer_of(task, review.id)
 
-    for id <- Enum.at(task.layers, i + 1) || [],
-        a = s.acts[id],
-        Rules.plugins_gated?(a),
-        Guards.guards?(review, a),
-        do: id
+    for {a, _k, _j} <- Rules.gates_gated_after(Guards.spec_layers(s, task), i, review),
+        do: a.id
   end
 
   # ---- the gate sheet (sunna/queue#29) ----
@@ -523,15 +523,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Gates do
       is_binary(Map.get(a, :approved_pin)) or Map.get(a, :awaiting_merge) == true or
         a.status == "done"
 
-  defp in_front(s, task, act) do
-    case Rules.graph_layer_of(task, act.id) do
-      i when is_integer(i) and i > 0 ->
-        task.layers |> Enum.at(i - 1) |> Enum.find(&Guards.guards?(s.acts[&1], act))
-
-      _ ->
-        nil
-    end
-  end
+  defp in_front(s, task, act), do: Guards.review_of(s, task, act)
 
   defp open(s, n) do
     case s.tasks[n] do
@@ -586,7 +578,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Gates do
   defp add_target(s, task, %{guards: guards} = c) when is_binary(guards) do
     case s.acts[guards] do
       %{task: n} = act when n == task.number ->
-        review_in_front(task, act, c)
+        review_in_front(s, task, act, c)
 
       _none ->
         {:error, Error.new(:sunna_queue_no_such_activity, :sunna_queue_gate_guards_absent)}
@@ -613,8 +605,10 @@ defmodule Oneiroi.Sunna.Queue.Task.Gates do
            "an added gate names where it goes: guards, the activity it goes in front of, or position, the layer it makes"
        )}
 
-  defp review_in_front(task, act, c) do
+  defp review_in_front(s, task, act, c) do
     if Rules.plugins_guarded?(act) do
+      i = Rules.graph_layer_of(task, act.id)
+
       spec =
         review_spec(c.spec, %{
           artifact: act.artifact,
@@ -623,7 +617,11 @@ defmodule Oneiroi.Sunna.Queue.Task.Gates do
           name: "Review before #{act.name || act.id}"
         })
 
-      with {:ok, spec} <- spec, do: {:ok, Rules.graph_layer_of(task, act.id), spec}
+      # Its guard restored where its plugin names one none stands as now
+      # (xenia#29); else a plain review.
+      plugin = Rules.gates_restored(Guards.spec_layers(s, task), i, act)["plugin"]
+
+      with {:ok, spec} <- spec, do: {:ok, i, with_plugin(spec, plugin)}
     else
       {:error,
        Error.new(:sunna_queue_gate_add_unguarded, :sunna_queue_gate_add_unguarded,
@@ -632,6 +630,9 @@ defmodule Oneiroi.Sunna.Queue.Task.Gates do
        )}
     end
   end
+
+  defp with_plugin(spec, nil), do: spec
+  defp with_plugin(spec, plugin), do: Map.put(spec, :plugin, plugin)
 
   defp review_spec(given, defaults) do
     given = Map.new(given || %{}, fn {k, v} -> {to_string(k), v} end)
@@ -657,12 +658,10 @@ defmodule Oneiroi.Sunna.Queue.Task.Gates do
     end
   end
 
+  # The gated activities the review would guard once in at `position`.
   defp guarded_at(s, task, position, spec) do
-    for id <- Enum.at(task.layers, position) || [],
-        a = s.acts[id],
-        Rules.plugins_gated?(a),
-        Guards.guards?(spec, a),
-        do: id
+    layers = List.insert_at(Guards.spec_layers(s, task), position, [spec])
+    for {a, _k, _j} <- Rules.gates_gated_after(layers, position, spec), do: a.id
   end
 
   # Work in the layer the gate goes in front of that was taken, blocked
