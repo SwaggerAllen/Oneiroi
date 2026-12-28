@@ -330,4 +330,4 @@ kumbukumbu#91 restated so it reads against #10: the note is guidance in every tu
 
 ## #17
 
-A filtered splat must neither launder nor taint. Recording a returned record under the audience's label would let restricted labels disappear; recording the withheld line as an input would hold writes for words she never read. Recording the tool's result as the turn's assembled inputs would replace the raw window and clear what the turn already held, so it is added beside.
+A filtered splat must neither launder nor taint. Recording a returned record under the audience's label would let restricted labels disappear; recording the withheld line as an input would hold writes for words she never read. Recording the tool's result as the turn's assembled inputs would replace the raw window and clear what the turn already held, so it is added beside. A drawn record a route starts from is named by that route as much as a waypoint is; in the turn that drew it its own line carries it, but a continuation or a readback shows the route without that line, so the draw joins from the route, under the labels the run kept.

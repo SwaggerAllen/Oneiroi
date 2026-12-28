@@ -736,6 +736,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Splat do
           ),
         "waypoints" =>
           Enum.map(Map.get(result, :waypoints, []), &%{"citation" => &1, "labels" => []}),
+        "draw_labels" => Enum.map(draws, &%{"citation" => &1, "labels" => []}),
         "time_cut" => result.time_cut,
         "failed" => Map.get(result, :failed, false),
         "doors" => [],
@@ -805,12 +806,13 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Splat do
     cuts = view_cuts(s["cuts"], vis, items)
     {doors, kept} = view_kept(s, reader, vis)
     failed = s["failed"] == true
+    start = Enum.map(anchors, &view_anchor(&1, routes_of.(&1["citation"])))
 
     %{
       expression: projected_expression(s["expression"], anchors, withheld),
       whose: s["whose"],
       audience: s["audience"],
-      start: Enum.map(anchors, &view_anchor(&1, routes_of.(&1["citation"]))),
+      start: start,
       hops: [%{hop: 1, term: "reached", docs: false, items: placed}],
       documents: [],
       cuts: cuts,
@@ -820,11 +822,32 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Splat do
       doors: doors,
       withheld: kept,
       waypoints: Enum.filter(s["waypoints"] || [], &vis.(&1["citation"])),
+      draws: named_draws(s, start ++ placed, vis),
       continues: s["continues"],
       time_cut: s["time_cut"] == true,
       failed: failed,
       notices: view_notices(s["time_cut"] == true, failed, doors, kept)
     }
+  end
+
+  # Each drawn record a shown route names, as its start or on the way,
+  # that is not itself shown, with the labels the run kept for it: it
+  # joins the reader's ledger as a waypoint does (kumbukumbu/domains#17).
+  defp named_draws(s, items, vis) do
+    labels = Map.new(s["draw_labels"] || [], &{&1["citation"], &1["labels"] || []})
+    shown = MapSet.new(items, & &1.citation)
+
+    named =
+      items
+      |> Enum.flat_map(& &1.all_routes)
+      |> Enum.flat_map(&[&1.start | route_names(&1)])
+      |> MapSet.new()
+
+    for d <- Enum.uniq(s["draws"] || []),
+        vis.(d),
+        MapSet.member?(named, d),
+        not MapSet.member?(shown, d),
+        do: %{"citation" => d, "labels" => Map.get(labels, d, [])}
   end
 
   # The doors and the withheld line: hers whole, the witness's less what

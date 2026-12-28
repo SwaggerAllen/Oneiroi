@@ -191,11 +191,13 @@ defmodule Oneiroi.Brain.Bookmarks.Traversal do
     page.text
   end
 
-  # Each anchor, reached record and waypoint a route names joins the
-  # turn's ledger under its own labels (kumbukumbu/domains#17).
+  # Each anchor, reached record, waypoint a route names and drawn record a
+  # shown route starts from or passes joins the turn's ledger under its own
+  # labels (kumbukumbu/domains#17).
   defp note_splat(turn, view, slug) do
     waypoints =
-      for w <- Map.get(view, :waypoints, []), do: %{citation: w["citation"], labels: w["labels"]}
+      for w <- Map.get(view, :waypoints, []) ++ Map.get(view, :draws, []),
+          do: %{citation: w["citation"], labels: w["labels"]}
 
     for item <- view.start ++ Enum.flat_map(view.hops, & &1.items) ++ waypoints do
       target = String.replace_prefix(item.citation, slug <> ":", "")

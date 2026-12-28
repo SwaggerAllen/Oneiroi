@@ -1630,7 +1630,8 @@ defmodule Oneiroi.Brain.Plugins.Recall do
       local = &unslug(slug, &1)
 
       keys =
-        Enum.map(s["anchors"] ++ s["placed"] ++ (s["waypoints"] || []), &local.(&1["citation"]))
+        Enum.map(s["anchors"] ++ s["placed"] ++ (s["waypoints"] || []), &local.(&1["citation"])) ++
+          Enum.map(s["draws"], local)
 
       metas = splat_metas(turn.resident_id, keys)
       labels = &(get_in(metas, [local.(&1["citation"]), :labels]) || [])
@@ -1645,6 +1646,9 @@ defmodule Oneiroi.Brain.Plugins.Recall do
         end)
         |> update_in(["splat", "waypoints"], fn ws ->
           Enum.map(ws || [], &Map.put(&1, "labels", labels.(&1)))
+        end)
+        |> update_in(["splat", "draw_labels"], fn ds ->
+          Enum.map(ds || [], &Map.put(&1, "labels", labels.(&1)))
         end)
 
       %{expression: result.expression, record: record}
@@ -1821,10 +1825,11 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     })
   end
 
-  # Each anchor with its own labels, as it was returned, and each reached
-  # record and waypoint with its own (kumbukumbu/traversal#6).
+  # Each anchor and draw with its own labels, as it was returned, and each
+  # reached record and waypoint with its own (kumbukumbu/traversal#6).
   defp labelled_record(record, index, local, metas) do
     piece_labels = Map.new(index.pieces, &{&1.ref, &1.labels})
+    draw_labels = Map.new(index.draws, &{&1.target, &1.labels || []})
     meta_labels = &(get_in(metas, [local.(&1["citation"]), :labels]) || [])
 
     record
@@ -1836,6 +1841,9 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     end)
     |> update_in(["splat", "waypoints"], fn ws ->
       Enum.map(ws || [], &Map.put(&1, "labels", meta_labels.(&1)))
+    end)
+    |> update_in(["splat", "draw_labels"], fn ds ->
+      Enum.map(ds || [], &Map.put(&1, "labels", draw_labels[local.(&1["citation"])] || []))
     end)
   end
 

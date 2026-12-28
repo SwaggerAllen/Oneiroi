@@ -634,6 +634,55 @@ defmodule Oneiroi.Brain.SplatToolTest do
     refute reached(more) =~ b(ctx, first)
   end
 
+  test "a drawn record a continued or read-back run's route starts from joins that turn's ledger under its own labels (kumbukumbu/domains#17)",
+       ctx do
+    first = bookmark(ctx, "c-1", "the far orchard")
+    rest = bookmark(ctx, "c-1", "the old mill by the weir")
+    anchor = bookmark(ctx, "c-2", "A black heron crossed the water.")
+    drawn = bookmark(ctx, "d-1", "a drawn page. See #{b(ctx, first)} and #{b(ctx, rest)}")
+
+    room =
+      Kumbukumbu.memory_splat(
+        ctx.id,
+        ctx.key,
+        [%{citation: b(ctx, anchor), why: "similar", similarity: 0.7, paragraph: 1}],
+        draws: [b(ctx, drawn)],
+        room: :all,
+        limits: %{lines: 1}
+      )
+
+    assert b(ctx, rest) in Enum.map(room.cuts, & &1.citation)
+
+    {:ok, n} =
+      Kumbukumbu.traversal_record_splat(
+        ctx.id,
+        %{session_key: ctx.key, turn_ref: "t-draw", actor: ctx.brain, record: true},
+        room.expression,
+        room.record
+      )
+
+    duet_draw? = fn ref ->
+      Enum.any?(
+        Kumbukumbu.turn_ledger(ctx.id, nil, ref),
+        &(&1["ref"] == "bookmark/#{drawn}" and String.starts_with?(&1["id"], "read/") and
+            inspect(&1) =~ "duet")
+      )
+    end
+
+    more = splat(ctx, %{"continue" => n}, turn(ctx, "t-later"))
+    assert reached(more) =~ ~r{#{b(ctx, rest)} — [^\n]* — from ##{drawn}}
+    assert duet_draw?.("t-later")
+
+    continued = runs(ctx) |> Enum.filter(&(&1.number != n)) |> List.last()
+    assert [%{"citation" => c, "labels" => labels}] = continued.record["splat"]["draw_labels"]
+    assert c == b(ctx, drawn)
+    assert inspect(labels) =~ "duet"
+
+    refute duet_draw?.("t-read")
+    _ = BookmarksTraversal.deliver(%{"run" => continued.number}, turn(ctx, "t-read"))
+    assert duet_draw?.("t-read")
+  end
+
   test "a continuation never brings what its run carried: a pin an anchor cites stays out of default context's rest (kumbukumbu/retrieval#11)",
        ctx do
     configure(%{{:kumbukumbu, :splat_reached_lines} => 1})
