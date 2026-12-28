@@ -805,7 +805,7 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
         now = EventView.derive(changed.event, occ, zone),
         was.generated and not now.generated,
         not Enum.any?(new, &(&1["op"] == "remap" and &1["occurrence"] == occ.id)),
-        {:ok, nearest} <- [nearest(changed.event, zone, now.interval.from, effective)] do
+        {:ok, nearest} <- [nearest(changed.event, zone, from_where(now), effective)] do
       refs = [find_in(rows, occ.row), cause | in_force_refs(rows, nearest["version"])]
 
       NounBook.row("propose_remap", c.noun, "platform", %{
@@ -818,6 +818,12 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
     end
   end
 
+  # Where nearness is measured from: the occurrence's time now, or, for
+  # one postponed with no new time, the time it was postponed from.
+  defp from_where(%{interval: %{from: at}}), do: at
+  defp from_where(%{moved_from: %{from: at}}), do: at
+  defp from_where(_), do: nil
+
   # The instant a change takes effect: the new version's start.
   defp effective(event, pattern, zone) do
     case EventView.version(event, pattern["id"]) do
@@ -827,6 +833,7 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
   end
 
   defp nearest(_event, _zone, _at, nil), do: :none
+  defp nearest(_event, _zone, nil, _effective), do: :none
 
   defp nearest(event, zone, at, effective) do
     found =

@@ -518,6 +518,8 @@ defmodule Oneiroi.Seshat.EventMemoryTest do
     b = cite(c, other, "2026-02-06T10:00")
     write(c, "merge", %{"noun" => one, "other" => other})
     assert length(doc(c, one).event.versions) == 2
+    refute read(c, one, a).not_generated_since
+    refute read(c, other, b).not_generated_since
     write(c, "join", %{"noun" => one, "occurrence" => a, "with" => b})
 
     for citation <- [a, b] do
@@ -2613,6 +2615,197 @@ defmodule Oneiroi.Seshat.EventMemoryTest do
     assert running(c, m) == @mondays
     assert running(c, m, c.house) == @mondays
     refute Jason.encode!(doc(c, m, c.house)) =~ w2
+  end
+
+  # ---- 65.10, fifth round ----
+
+  defp count(c, n, day, reader \\ :resident),
+    do: length(Enum.filter(on(c, day, reader), &(&1.doc.noun == n)))
+
+  defp week(c, n, reader \\ :resident) do
+    for day <- ~w(2026-12-15 2026-12-17 2026-12-21 2026-12-22 2026-12-24 2026-12-29),
+        do: {day, count(c, n, day, reader)}
+  end
+
+  test "65.10r5 1: merged events keep both patterns, a change after the merge ends both, and a split gives each its own back",
+       c do
+    {a, _} = group(c)
+    held = cite(c, a, "2026-12-24T19:00")
+    b = event(c, "Tuesday group")
+    weekly(c, b, ["tue"], ["19:00"], "2026-12-08")
+    write(c, "merge", %{"noun" => a, "other" => b})
+
+    assert week(c, a) == [
+             {"2026-12-15", 1},
+             {"2026-12-17", 1},
+             {"2026-12-21", 0},
+             {"2026-12-22", 1},
+             {"2026-12-24", 1},
+             {"2026-12-29", 1}
+           ]
+
+    refute read(c, a, held).not_generated_since
+    assert for(v <- doc(c, a).event.versions, do: v.to) == [nil, nil]
+
+    weekly(c, a, ["mon"], ["19:00"], "2026-12-20")
+
+    assert week(c, a) == [
+             {"2026-12-15", 1},
+             {"2026-12-17", 1},
+             {"2026-12-21", 1},
+             {"2026-12-22", 0},
+             {"2026-12-24", 1},
+             {"2026-12-29", 0}
+           ]
+
+    assert read(c, a, held).not_generated_since
+    ended = [{"2026-12-22", 0}, {"2026-12-24", 1}, {"2026-12-29", 0}]
+
+    write(c, "split", %{"noun" => a})
+
+    assert week(c, a) == [
+             {"2026-12-15", 0},
+             {"2026-12-17", 1},
+             {"2026-12-21", 1},
+             {"2026-12-22", 0},
+             {"2026-12-24", 1},
+             {"2026-12-29", 0}
+           ]
+
+    assert week(c, b) == [
+             {"2026-12-15", 1},
+             {"2026-12-17", 0},
+             {"2026-12-21", 0},
+             {"2026-12-22", 1},
+             {"2026-12-24", 0},
+             {"2026-12-29", 1}
+           ]
+
+    # A change recorded while they were apart ends its own side alone,
+    # even read after they are merged again: B's Fridays leave A's Mondays.
+    weekly(c, b, ["fri"], ["19:00"], "2026-12-26")
+    write(c, "merge", %{"noun" => a, "other" => b})
+    assert week(c, a) == [{"2026-12-15", 1}, {"2026-12-17", 1}, {"2026-12-21", 1}] ++ ended
+
+    assert count(c, a, "2027-01-01") == 1
+    assert count(c, a, "2027-01-04") == 1
+  end
+
+  test "65.10r5 1: a proposal made before a merge and accepted after it ends both sides; a reader who cannot reach the merge reads each event alone",
+       c do
+    mon = %{"every" => "week", "weekdays" => ["mon"], "times" => ["19:00"]}
+    {a, _} = group(c)
+    b = event(c, "Tuesday group")
+    weekly(c, b, ["tue"], ["19:00"], "2026-12-08")
+    p = proposal(c, b, "pattern", %{"rule" => mon, "from" => "2026-12-20"})
+    write(c, "merge", %{"noun" => a, "other" => b})
+    accept(c, b, p["id"])
+
+    assert week(c, a) == [
+             {"2026-12-15", 1},
+             {"2026-12-17", 1},
+             {"2026-12-21", 1},
+             {"2026-12-22", 0},
+             {"2026-12-24", 0},
+             {"2026-12-29", 0}
+           ]
+
+    {x, _} = group(c)
+    y = event(c, "Tuesday group")
+    weekly(c, y, ["tue"], ["19:00"], "2026-12-08")
+    merge = c |> write("merge", %{"noun" => x, "other" => y}) |> id("merge")
+    narrow(c, x, merge)
+
+    assert week(c, x) == [
+             {"2026-12-15", 1},
+             {"2026-12-17", 1},
+             {"2026-12-21", 0},
+             {"2026-12-22", 1},
+             {"2026-12-24", 1},
+             {"2026-12-29", 1}
+           ]
+
+    assert doc(c, x, c.house).sides == [x]
+    assert [{_, 0}, {_, 1}, {_, 0}, {_, 0}, {_, 1}, {_, 0}] = week(c, x, c.house)
+    assert [{_, 1}, {_, 0}, {_, 0}, {_, 1}, {_, 0}, {_, 1}] = week(c, y, c.house)
+  end
+
+  test "65.10r5 2: a pattern change over an occurrence postponed with no new time is recorded, reads postponed and not generated since, and its remap is measured from where it was",
+       c do
+    {n, _} = group(c)
+    held = cite(c, n, "2026-12-17T19:00")
+    write(c, "status", %{"noun" => n, "occurrence" => held, "status" => "postponed"})
+    weekly(c, n, ["tue"], ["19:00"], "2026-12-15")
+
+    read = read(c, n, held)
+    assert read.not_generated_since
+    assert read.due =~ "postponed, new time not known"
+
+    assert %{slot: %{"start" => "2026-12-15T19:00:00"}, id: remap} = read.remap_proposed
+    accept(c, n, remap)
+    remapped = read(c, n, held)
+    refute remapped.not_generated_since
+    assert remapped.due =~ "postponed, new time not known"
+
+    {m, _} = group(c)
+    later = cite(c, m, "2026-12-17T19:00")
+    write(c, "status", %{"noun" => m, "occurrence" => later, "status" => "postponed"})
+    fri = %{"every" => "week", "weekdays" => ["fri"], "times" => ["19:00"]}
+    p = proposal(c, m, "pattern", %{"rule" => fri, "from" => "2026-12-16"})
+    accept(c, m, p["id"])
+    read = read(c, m, later)
+    assert read.not_generated_since
+    assert read.due =~ "postponed, new time not known"
+    assert %{slot: %{"start" => "2026-12-18T19:00:00"}} = read.remap_proposed
+  end
+
+  defp corrected_privately(c, from, correction_from) do
+    {n, _} = group(c)
+    tue = weekly(c, n, ["tue"], ["19:00"], from, %{"source" => c.private})
+    wed = %{"every" => "week", "weekdays" => ["wed"], "times" => ["19:00"]}
+
+    write(c, "pattern", %{
+      "noun" => n,
+      "rule" => wed,
+      "from" => correction_from,
+      "supersedes" => tue
+    })
+
+    n
+  end
+
+  test "65.10r5 3: a common correction of a private change cuts in the placement check as on the household's page, so a placement it ends is not shown",
+       c do
+    n = corrected_privately(c, "2026-12-29", "2026-12-01")
+
+    rows =
+      observe(c, n, "Good one today", %{"refers" => "today", "observed" => "2026-12-17T21:00:00Z"})
+
+    obs = id(rows, "observe")
+    assert row(rows, "mint")["slot"]["start"] == "2026-12-17T19:00:00"
+    assert %{how: "placed", occurrences: [_]} = placed(c, n, obs)
+    assert [_] = on(c, "2026-12-17")
+    assert hidden_placement?(c, n, obs)
+    assert on(c, "2026-12-17", c.house) == []
+    refute Enum.any?(doc(c, n, c.house).history, &(&1["op"] == "mint"))
+  end
+
+  test "65.10r5 3: a common correction of a private change cuts in the placement check as on the household's page, so a placement it agrees with is shown",
+       c do
+    n = corrected_privately(c, "2026-12-15", "2026-12-15")
+
+    rows =
+      observe(c, n, "Better than the week before", %{
+        "refers" => "last time",
+        "observed" => "2026-12-18T10:00:00Z"
+      })
+
+    obs = id(rows, "observe")
+    assert row(rows, "mint")["slot"]["start"] == "2026-12-16T19:00:00"
+    occ = row(rows, "mint")["occurrence"]
+    assert %{how: "placed", occurrences: [^occ]} = placed(c, n, obs)
+    assert %{how: "placed", occurrences: [^occ]} = placed(c, n, obs, c.house)
+    assert count(c, n, "2026-12-17", c.house) == 0
   end
 
   defp filing(c, number), do: Enum.find(Seshat.memory_filings(c.id), &(&1.number == number))

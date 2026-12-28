@@ -146,22 +146,45 @@ defmodule Oneiroi.Seshat.Library.EventView do
 
   # In the order each base version took force (its own row, or its
   # accept for a proposal), a change cuts every one before it at its
-  # start; a correction stands to what it corrects.
+  # start that belonged to the same event then: its own side before a
+  # merge, both sides after it, each side its own again after a split.
+  # A correction stands to what it corrects.
   defp changes(cut, rows, patterns) do
-    {cut, _} =
-      Enum.reduce(rows, {cut, []}, fn r, {cut, before} ->
+    {cut, _, _} =
+      Enum.reduce(rows, {cut, [], %{}}, fn r, {cut, before, sides} ->
         case took_force(r, patterns) do
           nil ->
-            {cut, before}
+            {cut, before, joined(r, sides)}
 
-          %{"id" => id, "from" => from} ->
-            cut = Enum.reduce(before, cut, &Map.update(&2, &1, [from], fn l -> [from | l] end))
-            {cut, before ++ [id]}
+          %{"id" => id, "from" => from, "noun" => noun} ->
+            same = side(sides, r["noun"] || noun)
+
+            cut =
+              for {old, of} <- before, of in same, reduce: cut do
+                cut -> Map.update(cut, old, [from], &[from | &1])
+              end
+
+            {cut, before ++ [{id, noun}], sides}
         end
       end)
 
     cut
   end
+
+  defp side(sides, noun), do: Map.get(sides, noun, [noun])
+
+  defp joined(%{"op" => "merge", "noun" => a, "other" => b}, sides) do
+    both = Enum.uniq(side(sides, a) ++ side(sides, b))
+    Enum.reduce(both, sides, &Map.put(&2, &1, both))
+  end
+
+  defp joined(%{"op" => "split", "noun" => a, "other" => b}, sides) do
+    rest = side(sides, a) -- [b]
+    sides = Enum.reduce(rest, sides, &Map.put(&2, &1, rest))
+    Map.put(sides, b, [b])
+  end
+
+  defp joined(_, sides), do: sides
 
   defp took_force(%{"op" => "pattern", "proposed" => true}, _), do: nil
 

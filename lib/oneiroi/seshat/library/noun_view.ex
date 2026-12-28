@@ -89,15 +89,26 @@ defmodule Oneiroi.Seshat.Library.NounView do
       |> Map.values()
       |> Enum.find([place["noun"]], &(place["noun"] in &1))
 
-    rows = Enum.filter(earlier, &(&1["noun"] in sides))
+    # The rows before the placement as the reader's own page reads them:
+    # not the mints the placement itself wrote, and a pointer to a row
+    # they cannot reach dropped before the fold (kumbukumbu/memory#19).
+    {own, rows} =
+      earlier
+      |> Enum.filter(&(&1["noun"] in sides))
+      |> Enum.split_with(&(&1["op"] == "mint" and &1["for"] == place["id"]))
+
+    rows = EventView.scrub(rows)
     event = EventView.fold(rows, retired_at(rows), [])
     obs = Enum.find(rows, &(&1["id"] == place["part"])) || %{}
     zone = event.zone || place["local_zone"] || "Etc/UTC"
+    own = Map.new(own, &{&1["occurrence"], &1})
 
     placed =
       Enum.map(place["occurrences"] || [], fn id ->
-        occ = EventView.occurrence(event, id)
-        occ && EventView.key(occ)
+        case EventView.occurrence(event, id) do
+          nil -> own[id] && slot_key(own[id]["slot"])
+          occ -> EventView.key(occ)
+        end
       end)
 
     case EventPlace.resolve(event, zone, place["reason"]["words"], obs["observed"]) do
@@ -111,6 +122,10 @@ defmodule Oneiroi.Seshat.Library.NounView do
         {place, [place["id"] | dropped]}
     end
   end
+
+  defp slot_key(%{"once" => true}), do: "once"
+  defp slot_key(%{"version" => v, "start" => s}), do: "#{v}@#{s}"
+  defp slot_key(_), do: nil
 
   defp retired_at(rows) do
     case Enum.reduce(rows, nil, &retire/2) do
