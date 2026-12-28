@@ -329,6 +329,8 @@ defmodule Oneiroi.Xenia.InfluencerQueueTest do
     drawn = Presence.pass_of_task(c.id, first)
 
     Clock.Fake.put(~U[2026-12-10 14:00:00.000000Z])
+    # A schedule's task never enters triage (sunna/queue#6).
+    assert is_nil(page(c, first).task.triage)
     n = by_hand!(c, "second")
     assert Queue.backlog_place?(page(c, n).task)
     assert {:started, _} = Loop.check(c.id)
@@ -344,6 +346,48 @@ defmodule Oneiroi.Xenia.InfluencerQueueTest do
     assert page(c, n).task.status == "complete"
     assert is_nil(Presence.pass_of_task(c.id, n))
     assert length(Xenia.presence_passes(c.id, 10)) == 1
+  end
+
+  test "T150 (sunna/queue#6, #35): filed by hand by a resident, an influencer day opens in triage, and nothing of it is skipped or started until it is accepted",
+       c do
+    on!(c)
+    items!()
+    enabled!(c)
+
+    {:ok, n} =
+      Sunna.queue_open_task(
+        c.h,
+        %{
+          project: "outreach",
+          slug: "filed",
+          title: "A day",
+          outcome: "Presence for a day",
+          template: "influencer-day",
+          roles: %{"resident" => "resident:" <> c.id}
+        },
+        c.her
+      )
+
+    assert page(c, n).task.triage == "open"
+    pass = act(c, n, "influencer.pass").act_id
+
+    tick!(c)
+    :ok = StepRuns.advance(c.h, n)
+    :ok = Sunna.start_step(c.h, n, pass)
+    assert :not_started = StepRuns.start_from_line(c.h, n, pass)
+
+    for type <- ~w(influencer.pass influencer.review influencer.deliver) do
+      assert status(c, n, type) == "pending", type
+      assert is_nil(run_of(c.id, c, n, type)), type
+      assert is_nil(run_of(c.h, c, n, type)), type
+    end
+
+    # Accepted, it is the line's like any task by hand.
+    {:ok, _} = Sunna.queue_triage_accept_standing(c.h, n, "accepted for the test")
+    assert Queue.backlog_place?(page(c, n).task)
+    open_backlog!(c, [n])
+    assert {:started, _} = Loop.check(c.id)
+    assert %{state: "claimed"} = run_of(c.id, c, n, "influencer.pass")
   end
 
   defp gate_b!(c, b) do

@@ -1590,15 +1590,23 @@ defmodule Oneiroi.Sunna.Queue.Service do
   Settlement, then the drop (sunna/queue#37): whatever drops the task (a
   person's drop, an expiry), each activity whose plugin declares a
   settlement settled first with its own reasons, the drop only once all
-  have finished. Safe to run again: a crash before the drop is finished
-  by the next attempt, and a task already closed drops nothing.
+  have finished. As `drop/4` does, a fold into it stopped partway is
+  finished first (sunna/queue#9), the note names folded work it owes
+  (sunna/queue#10), and its filings in triage are left there, unattached
+  (sunna/queue#7). Safe to run again: a crash before the drop is
+  finished by the next attempt, a task already dropped only has its
+  filings unattached again, and a closed task drops nothing.
   """
   def drop_settled(household_id, task, %Actor{} = actor, note) do
     case Reads.task(household_id, task) do
       %{task: %{status: "open"}} ->
         port = Ports.impl!(:settlement)
 
-        with :ok <- port.settle_task(household_id, task),
+        with :ok <- TriageDesk.not_folding(household_id, task),
+             :ok <- TriageDesk.finish_folds_into(household_id, task),
+             note = TriageDesk.closing_words(household_id, task, note),
+             filing = filing_page(household_id, task),
+             :ok <- port.settle_task(household_id, task),
              {:ok, _} <-
                TaskMoves.dispatch_move(%C.DropTask{
                  actor: actor,
@@ -1606,8 +1614,14 @@ defmodule Oneiroi.Sunna.Queue.Service do
                  id: household_id,
                  task: task,
                  note: with_never_ran(note, port.never_ran(household_id, task))
-               }),
-             do: :ok
+               }) do
+          TriageDesk.closed_in_triage(household_id, filing, actor, note)
+          TriageDesk.source_closed(household_id, task, "dropped")
+        end
+
+      # A crash after the drop and before its filings were unattached.
+      %{task: %{status: "dropped"}} ->
+        TriageDesk.source_closed(household_id, task, "dropped")
 
       _closed_or_none ->
         :ok

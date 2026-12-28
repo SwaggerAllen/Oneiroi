@@ -224,7 +224,8 @@ defmodule Oneiroi.Sunna.Queue.Task do
 
   # A task a schedule opened (sunna/checkins#5): a step whose plugin's
   # close is the platform's (sunna/queue#26) is moved by the schedule
-  # alone, apart from the queue's ordinary skip, block and drop; a retry
+  # alone, apart from the queue's ordinary skip, block and drop and
+  # triage's hold on it; a retry
   # is a reopen, which goes through the schedule. Every other step moves
   # by the queue's ordinary rules.
   defp scheduled_move(s, c) do
@@ -243,6 +244,13 @@ defmodule Oneiroi.Sunna.Queue.Task do
 
   defp platform_move(%type{})
        when type in [C.NoteTask, C.DropTask, C.SkipActivity, C.BlockActivity], do: :ok
+
+  # Triage's hold on the step a filing names, and its held close taken up
+  # or returned (sunna/queue#7): a filing from a step the schedule runs
+  # holds its close as from any other.
+  defp platform_move(%type{})
+       when type in [C.HoldStep, C.ReleaseHold, C.TakeHeldClose, C.WithdrawHeldClose],
+       do: :ok
 
   defp platform_move(_),
     do:

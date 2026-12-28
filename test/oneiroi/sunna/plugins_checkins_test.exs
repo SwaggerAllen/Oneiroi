@@ -205,6 +205,53 @@ defmodule Oneiroi.Sunna.PluginsCheckinsTest do
     assert [_, _] = tasks(c)
   end
 
+  test "A53 (triage, sunna/queue#7): a filing attached to a step of the expiring task stays in triage, unattached, once the next claim drops it",
+       c do
+    at(c, ~U[2026-12-10 07:00:00.000000Z])
+    assert [%{status: "open"} = monday] = tasks(c)
+    step = page(c, monday.number).layers |> List.flatten() |> hd()
+
+    {:ok, f} =
+      Sunna.queue_open_task(
+        c.h,
+        %{
+          project: "check-ins",
+          slug: "found",
+          title: "Found on Monday",
+          outcome: "the found work",
+          layers: [
+            [%{name: "Do it", type: "draft", assignee: "resident:" <> c.id, artifact: "notes"}]
+          ],
+          source: %{task: monday.number, act: step.act_id},
+          filing: %{conversation: "k-work", surface: "work"}
+        },
+        Actor.new(:resident, c.id)
+      )
+
+    assert %{triage: "open", filing: %{"attached" => %{"act" => act}}} = page(c, f).task
+    assert act == step.act_id
+    assert [^f] = page(c, monday.number).layers |> List.flatten() |> hd() |> Map.get(:held_by)
+
+    # The platform's finish of the step is recorded and waits for triage
+    # (sunna/queue#7), as any close of a held step does.
+    {:ok, _} =
+      Queue.dispatch_move(%Sunna.Commands.Queue.FinishActivity{
+        id: c.h,
+        actor: StepRuns.actor(),
+        at: Clock.now(),
+        task: monday.number,
+        act: step.act_id,
+        note: "replied"
+      })
+
+    assert %{status: "active", held_close: %{"why" => "triage"}} =
+             page(c, monday.number).layers |> List.flatten() |> hd()
+
+    at(c, ~U[2026-12-11 07:00:00.000000Z])
+    assert %{status: "dropped", note: "Expired at claim" <> _} = page(c, monday.number).task
+    assert %{triage: "open", filing: %{"attached" => nil}} = page(c, f).task
+  end
+
   defp claim_only(c, day) do
     [checkin] = Enum.filter(ScheduleService.checkins(c.id), &(&1.key == "morning"))
     s = Claims.snapshot("resident", c.id, c.h, checkin, Sunna.Schedules.local_now(c.id), day)

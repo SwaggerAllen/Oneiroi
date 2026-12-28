@@ -41,6 +41,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Gates do
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Queue.Task.Guards
+  alias Oneiroi.Sunna.Queue.Task.Triage
   alias Oneiroi.Sunna.Rules
 
   @doc "The commands this part decides."
@@ -297,7 +298,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Gates do
              "#{review.id} was skipped; its skip stays its record, and there is nothing to drop"
          )}
 
-      decided?(review) ->
+      decided?(review) or held_decision?(task, review) ->
         {:error,
          Error.new(:sunna_queue_gate_drop_decided, :sunna_queue_gate_drop_decided,
            named: "#{review.id} already approved; reopen it to change it"
@@ -512,6 +513,11 @@ defmodule Oneiroi.Sunna.Queue.Task.Gates do
   end
 
   # ---- helpers ----
+
+  # A review decided and its close held for triage (sunna/queue#7) is
+  # decided all the same: its held decision never disappears through a
+  # drop.
+  defp held_decision?(task, review), do: is_map(Triage.held_close(task, review.id))
 
   defp decided?(a),
     do:

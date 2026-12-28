@@ -151,8 +151,14 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
   def advance(h, n) do
     Queue.locked(h, fn ->
       case Queue.task(h, n) do
-        %{task: %{status: "open"}} = page -> advance_open(h, n, page)
-        _closed -> :ok
+        %{task: %{status: "open"} = t} = page
+        when not is_map_key(t, :triage) or t.triage != "open" ->
+          advance_open(h, n, page)
+
+        # A task in triage is worked by no one, the platform included,
+        # until it is accepted (sunna/queue#6): nothing skipped or started.
+        _closed_or_in_triage ->
+          :ok
       end
     end)
   end
@@ -173,8 +179,12 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
   def start_step(h, n, act_id) do
     Queue.locked(h, fn ->
       case Queue.task(h, n) do
-        %{task: %{status: "open"}} = page -> start_found(h, page, find(page, act_id), act_id)
-        _closed -> :ok
+        %{task: %{status: "open"} = t} = page
+        when not is_map_key(t, :triage) or t.triage != "open" ->
+          start_found(h, page, find(page, act_id), act_id)
+
+        _closed_or_in_triage ->
+          :ok
       end
     end)
   end
@@ -187,7 +197,9 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
   """
   def start_from_line(h, n, act_id) do
     Queue.locked(h, fn ->
-      with %{task: %{status: "open"}} = page <- Queue.task(h, n),
+      with %{task: %{status: "open"} = t} = page
+           when not is_map_key(t, :triage) or t.triage != "open" <-
+             Queue.task(h, n),
            %{view: view} = a when view in ["ready", "active"] <- find(page, act_id) do
         before = line_run(h, a)
         _ = start_line_step(page, a, h)
@@ -939,8 +951,12 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
   def skip_nothing(page) do
     t = page.task
 
+    # A step a filing in triage holds is never skipped (sunna/queue#7).
     open =
-      Enum.filter(List.flatten(page.layers), &(&1.view == "ready" and &1.status == "pending"))
+      Enum.filter(
+        List.flatten(page.layers),
+        &(&1.view == "ready" and &1.status == "pending" and unheld?(&1))
+      )
 
     # The gated steps the open layer's reviews guard are asked with them,
     # though their layer is still waiting: the delivery and then the
@@ -949,6 +965,7 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
       for r <- open,
           g <- later_of_plugin(page, r),
           g.status == "pending",
+          unheld?(g),
           g not in open,
           uniq: true,
           do: g
@@ -966,6 +983,8 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
       })
     end
   end
+
+  defp unheld?(a), do: Map.get(a, :held_by) in [nil, []]
 
   defp nothing(page, a) do
     case manifest(a) do
