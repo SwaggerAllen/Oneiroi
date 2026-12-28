@@ -240,6 +240,14 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
     # Task #148 (brain#223) adds the delegated session's fire, denied to runners.
     additions = additions ++ [["session", "fire", "session_fire", "deny"]]
 
+    # Task #60 (brain/bookmarks#2) adds the splat and her default expression.
+    additions =
+      additions ++
+        [
+          ["memory", "splat", "memory_splat", "deny"],
+          ["memory", "splat_default", "memory_splat_default", "deny"]
+        ]
+
     assert Enum.sort(before ++ additions) ==
              Enum.sort(
                for a <- Action.all(), do: [a.family, a.action, a.key, to_string(a.runner)]
