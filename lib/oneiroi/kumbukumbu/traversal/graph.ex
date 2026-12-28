@@ -141,6 +141,11 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
       [^slug, "transcript", key, ref] ->
         {:turn, key, ref}
 
+      # A unit of a house she reads, by its house citation whole
+      # (kumbukumbu/retrieval#14): her access is decided where it is read.
+      ["house/" <> house, kind | [_ | _] = segs] when house != "" ->
+        if kind != "" and "" not in segs, do: {:record, "house", citation}, else: :none
+
       [^slug, kind | [_ | _] = segs] when kind not in ["bookmark", "transcript"] ->
         if Retrieval.common_recall_admits_kind?(kind) and "" not in segs,
           do: {:record, kind, Enum.join([kind | segs], "/")},
@@ -182,7 +187,10 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
         records |> Enum.map(&elem(&1, 2)) |> Enum.uniq()
       )
 
-    for {c, kind, t} <- records, is_map(meta[t]), into: %{} do
+    for {c, kind, t} <- records,
+        is_map(meta[t]),
+        kind != "house" or is_binary(meta[t][:target]),
+        into: %{} do
       {c, %{kind: node_kind(kind), time: [revision_micros(meta[t][:revision]), 0]}}
     end
   end
@@ -294,6 +302,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
   defp target_of({:record, _kind, t}), do: t
   defp target_of(:none), do: nil
 
+  defp cited(_slug, "house/" <> _ = target), do: target
   defp cited(slug, target), do: slug <> ":" <> target
 
   # A bookmark's own citation of a bookmark carries its place in the

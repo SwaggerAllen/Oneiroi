@@ -125,6 +125,27 @@ defmodule Oneiroi.Seshat.Household.Units do
     metadata_from(lookup(rows), targets)
   end
 
+  @doc """
+  Her house's current units' words, for the citations a traversal
+  follows out of them (kumbukumbu/traversal#5): `names`, every name a
+  target may give a current unit, to its citation; `texts`, each current
+  unit's words by its citation. Nothing once she cannot read the house.
+  """
+  def texts(id) do
+    case load(Actor.new(:resident, id)) do
+      {:ok, _, rows} ->
+        current = for r <- rows, r.current, is_binary(r.citation), do: r
+
+        names =
+          for {name, r} <- lookup(current), is_binary(name), into: %{}, do: {name, r.citation}
+
+        %{names: names, texts: Map.new(current, &{&1.citation, &1.text || ""})}
+
+      _none ->
+        %{names: %{}, texts: %{}}
+    end
+  end
+
   @doc "The current units by every name a target may give them."
   def lookup(rows), do: for(row <- rows, row.current, key <- keys(row), into: %{}, do: {key, row})
 

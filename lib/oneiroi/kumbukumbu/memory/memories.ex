@@ -1160,7 +1160,9 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   before anything expands and at every hop (kumbukumbu/retrieval#14): a
   bookmark another domain holds, one sealed or of a private session she
   has not shared, and a turn the room keeps out are absent, never
-  filtered afterwards. Options: `draws` and `carried` (citations),
+  filtered afterwards. Options: `room` (the room to admit by in place
+  of the conversation's, `:all` for every domain of hers, as the splat
+  tool reads, kumbukumbu/retrieval#14), `draws` and `carried` (citations),
   `audience` (a composition made for a named audience on purpose,
   kumbukumbu/domains#16, whose decision admits only what it allows),
   `branches` and `whose` (her own expression), `limits`, and `graph`
@@ -1360,7 +1362,8 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
     keys = Enum.map(others, &String.replace_prefix(&1, prefix, ""))
     metas = Retrieval.common_recall_metadata_many(resident_id, keys)
     permitted = Retrieval.common_recall_permitted_keys(resident_id, metas, current)
-    kept = for k <- permitted, do: prefix <> k
+    # A house unit is named by its house citation whole (kumbukumbu/retrieval#14).
+    kept = for k <- permitted, do: if(String.starts_with?(k, "house/"), do: k, else: prefix <> k)
 
     case audience do
       %{kind: _} ->

@@ -29,6 +29,7 @@ paths:
   - priv/repo/migrations/20261221000100_kumbukumbu_record_chunk.exs
   - priv/repo/migrations/20261224180000_kumbukumbu_recall_batch.exs
   - priv/repo/migrations/20261226100000_kumbukumbu_recall_admission.exs
+  - priv/repo/migrations/20261227400000_kumbukumbu_recall_every_domain.exs
   - priv/repo/migrations/20261227100000_kumbukumbu_bookmark_room.exs
   - lib/oneiroi_web/controllers/output_citations.ex
   - lib/oneiroi_web/controllers/retrieval_pattern_controller.ex
@@ -38,6 +39,7 @@ paths:
   - test/oneiroi/kumbukumbu/common_recall_test.exs
   - test/oneiroi/kumbukumbu/splat_test.exs
   - test/oneiroi/kumbukumbu/splat_store_test.exs
+  - test/oneiroi/kumbukumbu/splat_examples_test.exs
   - test/oneiroi/kumbukumbu/index_test.exs
   - test/oneiroi/kumbukumbu/madeleine_test.exs
   - test/oneiroi/kumbukumbu/ranked_memory_test.exs
@@ -456,7 +458,7 @@ processor, and no prose claim replaces a case.
   - *A noun document* is decided part by part (kumbukumbu/memory#3): a link is followed only where the observation making it is admitted, and a match or alias a report holds is not followed (seshat#176).
   - *A house record:* her access to the house is checked at each hop, and a hold or a departure closes it (#2, #3).
   - *Nothing counts the filtered.* No route, count or why-line names a withheld waypoint, and no count anywhere totals what was filtered.
-  - *The tool.* With no audience named, the splat tool runs under her read rights across every domain of hers and every house she can read, as a traversal she writes does (kumbukumbu/traversal#3); the room's door is default context's alone. With an audience, #15 holds. (Proposed by task #60's decision transfer, not built: the tool runs under the conversation's room, as default context does, so another domain's near-anchor is a door; the room is decided inside recall's own reads, and opening it to every domain is a change to those reads.)
+  - *The tool.* With no audience named, the splat tool runs under her read rights across every domain of hers and every house she can read, as a traversal she writes does (kumbukumbu/traversal#3); the room's door is default context's alone. With an audience, #15 holds, over the same every-domain reach. *As built:* the tool's recall reads with the room every domain of hers, which admits every labelled record of hers and nothing sealed or from a private session she has not shared, at the anchors and at every hop; no door is named. A house unit is a record under its house citation whole: a unit citing another unit of the same house in its words is a *cites* connection between them, read only while she can read the house, so once a hold or a departure closes it neither anchors nor arrives.
   - *A composition for a named audience* she makes on purpose (a redo, or the oracle asked with one, kumbukumbu/domains#16) builds its splat for that audience, by #15's filter.
 - **#15 A splat for a named audience filters for it before anything anchors and at every hop, and tells her what it withheld.** Read with #14, kumbukumbu/domains#13, kumbukumbu/domains#16 and kumbukumbu/domains#17.
   - *The audience.* Named as the oracle takes one: a household, a person, a correspondent, a publication, the researcher, a workspace or a processor (kumbukumbu/domains#16). The dyad and a conversation are refused by name, and so is an audience that does not resolve; a refused call embeds nothing, runs nothing and records no result.
@@ -464,8 +466,8 @@ processor, and no prose claim replaces a case.
   - *The withheld line.* One line names each withheld record the splat met, by citation, with the domains in conflict and the decision id, never its words and never a route; past the room's limit it gives a count. She may open any of them herself. It is provenance and nothing more (kumbukumbu/domains#17). The witness's views of the run show it less each entry for a record sealed from him, with nothing saying so (kumbukumbu/traversal#6).
   - *Not permission to send.* So nothing the audience may not hear enters the turn through the splat. What she then writes is still decided whole at the write, with everything else the turn read (kumbukumbu/domains#14).
   - *Repeatable.* The audience is among the inputs that make a splat repeatable (#11): changing it alone may change the anchors and reached lines.
-  - *As built.* The candidates are decided in one decision for the audience before the anchors are chosen, by the labels recall holds for them; every hop's admit decides the records it meets the same way, bookmarks by their own labels and other kinds by recall's. A record withheld before anchoring is named only when it would have anchored. A noun's observations are not decided one by one for the audience: a noun arrives or is withheld as one record. With no anchor left, the answer gives the reason and the withheld line and keeps no run. Tested by `test/oneiroi/brain/splat_tool_test.exs`.
-- **#16 The splat's acceptance examples.** (Proposed by task #60's decision transfer, not built.) Each holds of the build of #11 to #15, kumbukumbu/traversal#4 to kumbukumbu/traversal#6, kumbukumbu/edges#2, kumbukumbu/edges#3, kumbukumbu/domains#17, seshat/memory_reports#3 and brain/bookmarks#2, with the numbers of #11 unless an example says otherwise. Bookmarks are written `#n` and a noun document `noun:<name>`.
+  - *As built.* The candidates are decided in one decision for the audience before the anchors are chosen, by the labels recall holds for them; every hop's admit decides the records it meets the same way, bookmarks by their own labels and other kinds by recall's. A record withheld before anchoring is named only when it would have anchored. A noun is decided part by part: it is there for the audience when any of its names reaches it, and a link through one of its observations is followed only when that observation is decided for the audience; a part withheld is named in the withheld line. With no anchor left, the answer gives the reason and the withheld line and keeps no run. Tested by `test/oneiroi/brain/splat_tool_test.exs`.
+- **#16 The splat's acceptance examples.** Each holds of the build of #11 to #15, kumbukumbu/traversal#4 to kumbukumbu/traversal#6, kumbukumbu/edges#2, kumbukumbu/edges#3, kumbukumbu/domains#17, seshat/memory_reports#3 and brain/bookmarks#2, with the numbers of #11 unless an example says otherwise. Bookmarks are written `#n` and a noun document `noun:<name>`.
   1. *Anchors and a hop.* A turn on the Ostrom book finds #300 (0.74) and #212 (0.61); #300 cites #150. Both anchor with their similarity, and #150 is reached from #300 by *cites*.
   2. *No learned edge needed.* With a negative learned weight from #300 to #150, #150 still arrives by the citation.
   3. *A learned connection.* #212 has a positive learned connection to #98 and no citation; #98 arrives from #212 by *learned* with its weight.

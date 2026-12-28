@@ -10,12 +10,13 @@ defmodule Oneiroi.Seshat.Citations.Links do
   of its words, none attached afterwards (seshat#148) and, but for a
   bookmark's, only those bound for following (seshat#173; a bookmark's
   eligibility and revocation are kept on the bookmark, seshat#174, and
-  memory reads them there); her documents' references, bound; and her
+  memory reads them there); her documents' references, bound; her
   noun documents, a citation one of its observations makes being the
   noun's, the observation named beside it (`via`), its ordinal running
   over the observations in their order. A match or an alias makes none
   (seshat#176), and a part a report holds is not read (the noun book's
-  own read applies the holds).
+  own read applies the holds). And the units of the house she reads, a
+  unit citing another of it in its words, named by house citation.
   """
 
   alias Oneiroi.AgathosDaimon
@@ -23,6 +24,7 @@ defmodule Oneiroi.Seshat.Citations.Links do
   alias Oneiroi.Ref
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Citations.Canonical
+  alias Oneiroi.Seshat.Citations.HouseholdPort
   alias Oneiroi.Seshat.Citations.LibraryPort
   alias Oneiroi.Seshat.Tables
 
@@ -51,6 +53,7 @@ defmodule Oneiroi.Seshat.Citations.Links do
   def links(resident_id, targets, side) do
     {:ok, %{slug: slug}} = AgathosDaimon.fetch(resident_id)
     targets = Enum.uniq(targets)
+    {houses, targets} = Enum.split_with(targets, &String.starts_with?(&1, "house/"))
     {nouns, rest} = Enum.split_with(targets, &noun?/1)
 
     # A noun cites through its observations alone; any record may be cited.
@@ -61,7 +64,33 @@ defmodule Oneiroi.Seshat.Citations.Links do
         records(slug, rest, side) ++ documents(slug, rest, side)
       end)
 
-    rows ++ nouns(resident_id, slug, if(side == :from, do: nouns, else: targets), side)
+    rows ++
+      nouns(resident_id, slug, if(side == :from, do: nouns, else: targets), side) ++
+      houses(resident_id, houses, side)
+  end
+
+  # ---- her house's units ----
+
+  # A unit of the house she reads citing another unit of it in its own
+  # words (kumbukumbu/traversal#5, kumbukumbu/retrieval#14): both named
+  # by their current house citations, a name without its revision
+  # reaching the unit as it now stands. Nothing once she cannot read the
+  # house: a hold or a departure closes it (kumbukumbu/retrieval#2).
+  defp houses(_resident_id, [], _side), do: []
+
+  defp houses(resident_id, targets, side) do
+    %{names: names, texts: texts} = HouseholdPort.impl().unit_texts(resident_id)
+    named = for t <- targets, c = names[t], c != nil, uniq: true, do: c
+    wanted = MapSet.new(named)
+    sources = if side == :from, do: Map.take(texts, named), else: texts
+
+    for {from, text} <- sources,
+        {occ, ordinal} <- text |> Canonical.spans() |> Enum.with_index(1),
+        is_nil(occ[:malformed]) and local?(occ[:server]),
+        to = names[occ.string],
+        to != nil and to != from,
+        side == :from or MapSet.member?(wanted, to),
+        do: %{from: from, to: to, ordinal: ordinal, string: occ.string, via: nil, record: nil}
   end
 
   # ---- the records nobody edits ----

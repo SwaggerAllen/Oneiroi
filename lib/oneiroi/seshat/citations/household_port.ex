@@ -28,6 +28,17 @@ defmodule Oneiroi.Seshat.Citations.HouseholdPort do
   @doc "The house units' metadata by target (`Household.Units.metadata/2`)."
   @callback unit_metadata(resident_id :: String.t(), targets :: [String.t()]) :: map()
 
+  @doc """
+  Her house's current units' words and the names that reach them
+  (`Household.Units.texts/1`): `names` maps every name a citation may
+  give a unit to its current citation, `texts` each current citation to
+  its words. Both empty once she can no longer read the house.
+  """
+  @callback unit_texts(resident_id :: String.t()) :: %{
+              names: %{String.t() => String.t()},
+              texts: %{String.t() => String.t()}
+            }
+
   @doc "A house thread, read for her (`Household.Threads.read/3`)."
   @callback thread(actor :: Oneiroi.Actor.t(), resident_id :: String.t(), name :: String.t()) ::
               term()

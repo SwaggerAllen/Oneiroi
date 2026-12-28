@@ -327,6 +327,11 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Expression do
 
   defp kind_refusal(%{elements: [_owner, kind | _segs]}) when kind in ["*", "**"], do: nil
 
+  # A house unit is one kind common recall admits whatever the unit's
+  # own kind (kumbukumbu/retrieval#3, #14); her access is decided where
+  # the graph reads it.
+  defp kind_refusal(%{elements: ["house/" <> house, _kind | _segs]}) when house != "", do: nil
+
   defp kind_refusal(%{elements: [_owner, kind | segs], text: t} = term) do
     cond do
       not Retrieval.common_recall_admits_kind?(kind) ->

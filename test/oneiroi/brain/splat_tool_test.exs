@@ -580,7 +580,8 @@ defmodule Oneiroi.Brain.SplatToolTest do
     # The witness's endpoint carries it as projected: the expression,
     # whose it is, the audience and the withheld line, once.
     [json] = OneiroiWeb.TraversalJSON.runs([run]).runs
-    assert json.splat.whose == "hers"
+    # She named no expression: the tool ran the platform's default.
+    assert json.splat.whose == "platform"
     assert json.splat.audience == "household"
     assert [%{citation: ^w, domains: ["duet"]}] = json.splat.withheld
     refute inspect(json) =~ other
