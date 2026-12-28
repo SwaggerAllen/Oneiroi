@@ -88,7 +88,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
       {:error, %{kind: :sunna_queue_project_exists}} -> :ok
     end
 
-    Service.open_task(
+    Oneiroi.Fixtures.queue_open_task(
       ctx.h,
       Map.merge(
         %{
@@ -588,7 +588,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
     before = acts(ctx, origin)
 
     {:ok, n} =
-      Service.open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "q",
@@ -612,7 +612,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
     assert acts(ctx, origin) == before
 
     assert {:error, %{kind: :sunna_queue_source_absent}} =
-             Service.open_task(
+             Oneiroi.Fixtures.queue_open_task(
                ctx.h,
                %{
                  project: "q",
@@ -730,7 +730,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
 
     # A task with no transfer: no behavior-proposal text on its draft.
     {:ok, plain} =
-      Service.open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "q",

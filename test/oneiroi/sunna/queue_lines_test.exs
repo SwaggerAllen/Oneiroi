@@ -32,7 +32,7 @@ defmodule Oneiroi.Sunna.QueueLinesTest do
 
   defp open(ctx, slug, layers \\ nil) do
     {:ok, n} =
-      Service.open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "p",

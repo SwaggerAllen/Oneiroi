@@ -48,7 +48,7 @@ defmodule Oneiroi.Sunna.PromoteBranchesTest do
 
     open = fn path ->
       {:ok, n} =
-        Sunna.queue_open_task(
+        Oneiroi.Fixtures.queue_open_task(
           h,
           %{
             project: "p",
@@ -93,7 +93,7 @@ defmodule Oneiroi.Sunna.PromoteBranchesTest do
   # A promote alone, naming its document as given.
   defp promote(ctx, artifact) do
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "p",
@@ -201,7 +201,7 @@ defmodule Oneiroi.Sunna.PromoteBranchesTest do
       )
 
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{project: "p", slug: "slot", title: "Slot", outcome: "x", template: "share"},
         ctx.wren

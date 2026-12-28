@@ -44,7 +44,7 @@ defmodule OneiroiWeb.WorkThreadsRoutesTest do
     :ok = Service.open_project(h, %{slug: "p", name: "P"}, andrew)
 
     {:ok, n} =
-      Service.open_task(
+      Oneiroi.Fixtures.queue_open_task(
         h,
         %{
           project: "p",

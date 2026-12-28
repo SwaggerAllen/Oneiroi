@@ -49,7 +49,7 @@ defmodule Oneiroi.Sunna.MechanicalTest do
 
     open = fn path ->
       {:ok, n} =
-        Sunna.queue_open_task(
+        Oneiroi.Fixtures.queue_open_task(
           h,
           %{
             project: "p",
@@ -220,7 +220,7 @@ defmodule Oneiroi.Sunna.MechanicalTest do
       )
 
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "p",
@@ -252,7 +252,7 @@ defmodule Oneiroi.Sunna.MechanicalTest do
     # A promotion still names what it promotes, and the refusal says so
     # (sunna#121).
     assert {:error, %{kind: :sunna_queue_artifact_required}} =
-             Sunna.queue_open_task(
+             Oneiroi.Fixtures.queue_open_task(
                ctx.h,
                %{
                  project: "p",
@@ -274,7 +274,7 @@ defmodule Oneiroi.Sunna.MechanicalTest do
         Seshat.write(ctx.id, "design/note.md", "---\ntitle: A note\n---\n\nWords.\n", ctx.wren)
 
       {:ok, n} =
-        Sunna.queue_open_task(
+        Oneiroi.Fixtures.queue_open_task(
           ctx.h,
           %{
             project: "p",
@@ -363,7 +363,7 @@ defmodule Oneiroi.Sunna.MechanicalTest do
     his = "witness:#{ctx.andrew.id}"
 
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "p",
@@ -441,7 +441,7 @@ defmodule Oneiroi.Sunna.MechanicalTest do
     his = "witness:#{ctx.andrew.id}"
 
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "p",

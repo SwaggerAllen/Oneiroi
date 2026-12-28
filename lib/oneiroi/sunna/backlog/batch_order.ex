@@ -19,6 +19,13 @@ defmodule Oneiroi.Sunna.Backlog.BatchOrder do
     update(s, [e.batch], changes, e, "sorted by dependencies")
   end
 
+  # Accepted from triage (sunna/backlog#3): at the end of its batch.
+  def fold(s, %E.TaskPlaced{} = e) do
+    ranks = (s.orders[e.batch] || %{ranks: []}).ranks
+    last = ranks |> Enum.map(&List.last/1) |> Enum.max(fn -> -1 end)
+    update(s, [e.batch], [{e.task, e.batch, last + 1}], e, "accepted from triage")
+  end
+
   defp placements(entry) do
     case Map.new(entry, fn {k, v} -> {to_string(k), v} end) do
       %{"batch" => b, "tasks" => tasks} -> for {n, r} <- Enum.with_index(tasks), do: {n, b, r}

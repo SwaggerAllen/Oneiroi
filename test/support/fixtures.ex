@@ -219,4 +219,21 @@ defmodule Oneiroi.Fixtures do
     {:ok, _} = Janus.set_backup(resident_id, bare, nil, witness)
     bare
   end
+
+  @doc """
+  Opens a task and records it accepted where it stands (sunna/queue#14's
+  record), for the tests whose subject is not triage: every task an
+  agent files opens in triage (sunna/queue#6), and a test working its
+  steps needs it out. Triage's own tests open through the export.
+  """
+  def queue_open_task(h, attrs, actor) do
+    with {:ok, n} <- Oneiroi.Sunna.queue_open_task(h, attrs, actor) do
+      case Oneiroi.Sunna.queue_triage_accept_standing(h, n, "accepted for the test") do
+        {:ok, _} -> {:ok, n}
+        {:error, %{kind: :sunna_queue_triage_refused}} -> {:ok, n}
+        {:error, %{kind: :sunna_queue_triage_decided}} -> {:ok, n}
+        error -> error
+      end
+    end
+  end
 end

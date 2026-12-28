@@ -3,7 +3,8 @@ defmodule Oneiroi.Sunna.Queue.Task.Rests do
   A step resting on its own open questions, a part of a task's aggregate
   (`Oneiroi.Sunna.Queue.Task`, sunna#136, sunna#225).
 
-  A run of the step ends while one of its questions is open: the
+  A run of the step ends while one of its questions is open, or while
+  its task waits on its own spin-off (sunna/queue#11): the
   platform's `RestStep` rests it (`rested` on its activity), so no line
   offers or wakes it again. Nothing when no question of its is open, when
   it is not pending or active, or when it already rests. Its status, its
@@ -27,6 +28,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Rests do
 
   alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Events.Queue, as: E
+  alias Oneiroi.Sunna.Queue.Task.Triage
   alias Oneiroi.Sunna.Rules
 
   # Events naming a resting step that lift nothing (sunna#225): another
@@ -56,10 +58,10 @@ defmodule Oneiroi.Sunna.Queue.Task.Rests do
 
   # A run of it ended: it rests while a question of its own is open.
   def execute(%{} = s, %C.RestStep{} = c) do
-    with {:ok, _task, act} <- activity(s, c.task, c.act),
+    with {:ok, task, act} <- activity(s, c.task, c.act),
          true <- act.status in ["pending", "active"],
          nil <- Map.get(act, :rested),
-         [_ | _] = open <- open_on(s, act.id) do
+         {:ok, open} <- rests_on(s, task, act) do
       %E.StepRested{
         actor: c.actor,
         at: c.at,
@@ -81,6 +83,19 @@ defmodule Oneiroi.Sunna.Queue.Task.Rests do
         %{rested: true} = act <- [s.acts[id]],
         act.task == c.task,
         do: lifted(c, act.task, id, c.cause)
+  end
+
+  # Its own open questions (sunna#225), or else its task's wait on its
+  # own spin-off (sunna/queue#11): a step that can't go on without the
+  # spin-off rests until the wait clears, its questions none.
+  defp rests_on(s, task, act) do
+    case open_on(s, act.id) do
+      [_ | _] = open ->
+        {:ok, open}
+
+      [] ->
+        if Triage.spin_waits(task) == [], do: :none, else: {:ok, []}
+    end
   end
 
   # ---- apply ----
@@ -135,14 +150,38 @@ defmodule Oneiroi.Sunna.Queue.Task.Rests do
   defp cause(before, later, id, events) do
     cond do
       moved?(before, later, id) -> "move"
-      named?(events, id) -> "move"
-      open_on(later, id) == [] -> "questions closed"
+      named?(events, id, later) -> "move"
+      open_on(later, id) == [] -> unasked(before, later, id)
       true -> nil
     end
   end
 
-  defp named?(events, id),
-    do: Enum.any?(events, &(&1.__struct__ not in @keeps and Map.get(&1, :act) == id))
+  # No question open on it now: a rest on its questions is lifted by
+  # their closing; a rest on its task's spin-off wait (none open before
+  # either) only by the wait clearing (sunna/queue#11).
+  defp unasked(before, later, id) do
+    cond do
+      open_on(before, id) != [] -> "questions closed"
+      Triage.spin_waits(later.tasks[later.acts[id].task]) == [] -> "wait cleared"
+      true -> nil
+    end
+  end
+
+  # A hold released from a step resting on its task's spin-off wait lifts
+  # nothing while that wait stands (sunna/queue#11): its rest is on the
+  # wait, not the hold.
+  defp named?(events, id, later) do
+    Enum.any?(
+      events,
+      &(&1.__struct__ not in @keeps and Map.get(&1, :act) == id and
+          not spin_rest_kept?(&1, later, id))
+    )
+  end
+
+  defp spin_rest_kept?(%E.StepReleased{}, later, id),
+    do: open_on(later, id) == [] and Triage.spin_waits(later.tasks[later.acts[id].task]) != []
+
+  defp spin_rest_kept?(_event, _later, _id), do: false
 
   defp moved?(before, later, id) do
     case {before.acts[id], later.acts[id]} do

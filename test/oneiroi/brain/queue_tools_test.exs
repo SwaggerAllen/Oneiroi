@@ -58,6 +58,182 @@ defmodule Oneiroi.Brain.QueueToolsTest do
 
   defp run(name, args, turn), do: Tools.run(name, Jason.encode!(args), turn)
 
+  # A task she files opens in triage (sunna/queue#6); these tests work its
+  # steps, so it is recorded accepted where it stands.
+  defp accepted!(ctx, n),
+    do: {:ok, _} = Sunna.queue_triage_accept_standing(ctx.h, n, "for the test")
+
+  # sunna/queue#12, #15 examples 44 and 45: the conversation that filed a
+  # task never decides it, over the tool as over the service; her main
+  # conversation decides another conversation's filing, the record naming
+  # her and that conversation.
+  test "44, 45: triage over the tools, refused from the filing conversation", ctx do
+    ctx = %{ctx | turn: Map.put(ctx.turn, :surface_kind, :chat)}
+    run("queue_project_open", %{slug: "tr", name: "Tr"}, ctx.turn)
+    {:ok, batch} = Sunna.queue_make_batch(ctx.h, "twelve", ctx.andrew)
+    draft = [[%{name: "Draft", type: "draft", assignee: "resident:#{ctx.lily.id}"}]]
+    task = %{project: "tr", title: "Found", outcome: "the find", layers: draft}
+
+    "Opened task #" <> rest = run("queue_task_open", Map.put(task, :slug, "a"), ctx.turn)
+    {n, _} = Integer.parse(rest)
+    assert %{triage: "open"} = Sunna.queue_task(ctx.h, n).task
+
+    said =
+      run("queue_triage_accept", %{task: n, batch: batch, labels: ["bug"]}, ctx.turn)
+
+    assert said =~ "was filed from this conversation"
+    assert %{triage: "open"} = Sunna.queue_task(ctx.h, n).task
+
+    # Bulk accept is refused the same way, task by task.
+    said =
+      run("queue_triage_accept", %{tasks: [n], batch: batch, labels: ["bug"]}, ctx.turn)
+
+    assert said =~ "##{n} not accepted"
+
+    # Another conversation's filing (her work run's), accepted here.
+    {:ok, m} =
+      Sunna.queue_open_task(
+        ctx.h,
+        Map.merge(task, %{slug: "b", filing: %{conversation: "k-work-run", surface: "work"}}),
+        Actor.new(:resident, ctx.lily.id)
+      )
+
+    said =
+      run("queue_triage_accept", %{task: m, batch: batch, labels: ["bug"]}, ctx.turn)
+
+    assert said =~ "##{m} accepted"
+
+    assert %{triage: "accepted", triage_decision: %{"by" => by, "conversation" => conv}} =
+             Sunna.queue_task(ctx.h, m).task
+
+    assert by == "resident:#{ctx.lily.id}"
+    assert conv == ctx.turn.session_key
+
+    list = run("queue_triage", %{}, ctx.turn)
+    assert list =~ ~s("number":#{n})
+  end
+
+  # sunna/queue#12, #15 examples 46 to 48: no way round by firing, not
+  # from a work run, and a fold only into a source she owns.
+  test "47: a work run is not offered the triage decisions, and a call from one is refused",
+       ctx do
+    chat = Map.put(ctx.turn, :surface_kind, :chat)
+    work = Map.put(ctx.turn, :surface_kind, :work_run)
+    assert "queue_triage_accept" in Tools.offered_keys(chat)
+    assert "queue_triage" in Tools.offered_keys(work)
+
+    for key <- ~w(queue_triage_accept queue_triage_fold queue_triage_drop),
+        do: refute(key in Tools.offered_keys(work))
+
+    run("queue_project_open", %{slug: "tr", name: "Tr"}, chat)
+    {:ok, batch} = Sunna.queue_make_batch(ctx.h, "twelve", ctx.andrew)
+    draft = [[%{name: "Draft", type: "draft", assignee: "resident:#{ctx.lily.id}"}]]
+
+    {:ok, n} =
+      Sunna.queue_open_task(
+        ctx.h,
+        %{
+          project: "tr",
+          slug: "f",
+          title: "Found",
+          outcome: "the find",
+          layers: draft,
+          filing: %{conversation: "k-other", surface: "work"}
+        },
+        Actor.new(:resident, ctx.lily.id)
+      )
+
+    said = run("queue_triage_accept", %{task: n, batch: batch, labels: ["bug"]}, work)
+    assert said =~ "Not done"
+    assert %{triage: "open"} = Sunna.queue_task(ctx.h, n).task
+  end
+
+  test "7 (sunna/queue#7): she withdraws her step's waiting finish with queue_move", ctx do
+    chat = Map.put(ctx.turn, :surface_kind, :chat)
+    run("queue_project_open", %{slug: "wc", name: "Wc"}, chat)
+    lily = Actor.new(:resident, ctx.lily.id)
+    draft = [[%{name: "Draft", type: "draft", assignee: "resident:#{ctx.lily.id}"}]]
+
+    {:ok, s} =
+      Fixtures.queue_open_task(
+        ctx.h,
+        %{project: "wc", slug: "src", title: "Source", outcome: "hers", layers: draft},
+        lily
+      )
+
+    :ok = Sunna.queue_take(ctx.h, s, "#{s}.1", lily)
+
+    {:ok, _f} =
+      Sunna.queue_open_task(
+        ctx.h,
+        %{
+          project: "wc",
+          slug: "f",
+          title: "Found",
+          outcome: "the find",
+          layers: draft,
+          source: %{task: s, act: "#{s}.1"},
+          filing: %{conversation: "k-run", surface: "work"}
+        },
+        lily
+      )
+
+    :ok = Sunna.queue_finish(ctx.h, s, "#{s}.1", %{note: "drafted"}, lily)
+    move = %{task: s, act: "#{s}.1", move: "withdraw_close"}
+    assert run("queue_move", move, chat) =~ "note"
+    refute run("queue_move", Map.put(move, :note, "more to do"), chat) =~ "Not done"
+
+    step = Enum.find(List.flatten(Sunna.queue_task(ctx.h, s).layers), &(&1.act_id == "#{s}.1"))
+    assert %{held_close: nil, status: "active"} = step
+  end
+
+  test "48: she folds only into a source she owns; she may still accept or drop", ctx do
+    chat = Map.put(ctx.turn, :surface_kind, :chat)
+    run("queue_project_open", %{slug: "tr", name: "Tr"}, chat)
+    {:ok, batch} = Sunna.queue_make_batch(ctx.h, "twelve", ctx.andrew)
+    scarlett = Actor.new(:resident, ctx.scarlett.id)
+    draft = [[%{name: "Draft", type: "draft", assignee: "resident:#{ctx.scarlett.id}"}]]
+
+    {:ok, s} =
+      Fixtures.queue_open_task(
+        ctx.h,
+        %{project: "tr", slug: "src", title: "Source", outcome: "hers", layers: draft},
+        scarlett
+      )
+
+    :ok = Sunna.queue_take(ctx.h, s, "#{s}.1", scarlett)
+
+    filing = fn slug ->
+      {:ok, f} =
+        Sunna.queue_open_task(
+          ctx.h,
+          %{
+            project: "tr",
+            slug: slug,
+            title: "Found",
+            outcome: "the find",
+            layers: draft,
+            source: %{task: s, act: "#{s}.1"},
+            filing: %{conversation: "k-scarlett-run", surface: "work"}
+          },
+          scarlett
+        )
+
+      f
+    end
+
+    f = filing.("f")
+    said = run("queue_triage_fold", %{task: f, read: "hers"}, chat)
+    assert said =~ "Not done"
+    assert %{triage: "open"} = Sunna.queue_task(ctx.h, f).task
+
+    assert run("queue_triage_accept", %{task: f, batch: batch, labels: ["bug"]}, chat) =~
+             "##{f} accepted"
+
+    g = filing.("g")
+    assert run("queue_triage_drop", %{task: g, note: "a duplicate"}, chat) =~ "##{g} dropped"
+  end
+
   # sunna#135 (the witness, 2026-12-01): blocking her own activity is
   # always hers, ready or taken, with a reason.
   test "she blocks her own activity, ready or taken, with a reason", ctx do
@@ -75,6 +251,7 @@ defmodule Oneiroi.Brain.QueueToolsTest do
       ctx.turn
     )
 
+    accepted!(ctx, 1)
     block = %{task: 1, act: "1.1", move: "block", reason: "waiting on a source"}
     assert run("queue_move", block, ctx.turn) =~ "block recorded"
 
@@ -105,6 +282,8 @@ defmodule Oneiroi.Brain.QueueToolsTest do
       },
       ctx.turn
     )
+
+    accepted!(ctx, 1)
 
     assert run("queue_move", %{task: 1, act: "1.2", move: "own_layer"}, ctx.turn) =~
              "own_layer takes a note"
@@ -144,6 +323,7 @@ defmodule Oneiroi.Brain.QueueToolsTest do
     assert opened =~ "Layer 1 (open): 1.1 Draft the design (draft) on lily:design/queue-ia"
     assert opened =~ "from doc-to-pr"
     assert opened =~ "Documents: design lily:design/queue-ia; pr (not yet filled)"
+    accepted!(ctx, 1)
 
     listed = run("queue_list", %{}, ctx.turn)
     assert listed =~ "Waiting on you:\n1.1 draft"

@@ -47,7 +47,7 @@ defmodule Oneiroi.Sunna.QueueMovesTest do
   # witness's, then a step of Lily's.
   defp task(ctx, layers \\ nil) do
     {:ok, n} =
-      Service.open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "p",

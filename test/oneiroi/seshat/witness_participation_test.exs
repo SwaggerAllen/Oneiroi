@@ -570,7 +570,7 @@ defmodule Oneiroi.Seshat.WitnessParticipationTest do
     ]
 
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         h,
         %{project: "p", slug: "read", title: "Read", outcome: "Read it", layers: [layer]},
         a
