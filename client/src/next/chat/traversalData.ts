@@ -48,6 +48,7 @@ export const indexRun: TraversalRun = {
   reached: 4,
   filtered: 1,
   notices: [],
+  splat: null,
 };
 
 /** A traversal she wrote, two hops, with a cut that bit. */
@@ -84,6 +85,7 @@ export const toolRun: TraversalRun = {
   reached: 5,
   filtered: 0,
   notices: ['lily:bookmark/9 was left out: it is no longer one you can open.'],
+  splat: null,
 };
 
 /** A traversal refused before it ran (kumbukumbu#151). */
@@ -102,6 +104,54 @@ export const refusedRun: TraversalRun = {
   reached: 0,
   filtered: 0,
   notices: [],
+  splat: null,
+};
+
+/** A splat she ran with the tool for an audience (kumbukumbu/traversal#6, brain/bookmarks#2): its expression, whose it is, the audience and the withheld line, each entry sealed from the reader already left out. */
+export const splatRun: TraversalRun = {
+  id: 'run-4',
+  origin: 'tool',
+  expression: '[lily:bookmark/12] | {citation=positive, memory=positive, dir=out} **',
+  at,
+  turn_ref: 't-2',
+  refused: null,
+  continues: null,
+  hops: [
+    {
+      hop: 1,
+      term: '**',
+      items: [
+        {
+          citation: 'lily:bookmark/3',
+          kind: 'bookmark',
+          rating: 0.5,
+          route: { start: 'lily:bookmark/12', steps: [{ from: 'lily:bookmark/12', to: 'lily:bookmark/3', type: 'citation', label: 'cites', via: null, score: 0.5 }] },
+          route_count: 1,
+          routes: [],
+          line: 'The morning the river froze.',
+          private: false,
+        },
+      ],
+    },
+  ],
+  documents: [],
+  cuts: [],
+  revisits: 0,
+  reached: 1,
+  filtered: 0,
+  notices: [],
+  splat: {
+    whose: 'hers',
+    audience: 'household',
+    withheld: [{ citation: 'lily:bookmark/40', domains: ['duet'], decision: 'dec-7' }],
+  },
+};
+
+/** Default context's splat for the index: the platform's expression, no audience, nothing withheld. */
+export const indexSplatRun: TraversalRun = {
+  ...indexRun,
+  id: 'run-5',
+  splat: { whose: 'platform', audience: null, withheld: [] },
 };
 
 export const traversals: TraversalRuns = { runs: [indexRun, toolRun, refusedRun] };

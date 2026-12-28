@@ -577,6 +577,16 @@ defmodule Oneiroi.Brain.SplatToolTest do
     assert [%{"citation" => w}] = run.withheld
     assert w == b(ctx, m.duet)
 
+    # The witness's endpoint carries it as projected: the expression,
+    # whose it is, the audience and the withheld line, once.
+    [json] = OneiroiWeb.TraversalJSON.runs([run]).runs
+    assert json.splat.whose == "hers"
+    assert json.splat.audience == "household"
+    assert [%{citation: ^w, domains: ["duet"]}] = json.splat.withheld
+    refute inspect(json) =~ other
+    refute Enum.any?(json.notices, &String.starts_with?(&1, "Withheld: "))
+    assert json.expression =~ "**"
+
     # She still reads hers whole.
     assert Enum.any?(Traversal.her_view(stored).withheld, &(&1["citation"] == turn_cite))
   end

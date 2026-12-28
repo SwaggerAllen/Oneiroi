@@ -275,14 +275,17 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
   back as every run does, its hops rendered from the server's
   projection, a reader who cannot open a waypoint seeing no anchor,
   route or count through it.
-  *Not built in the client (kumbukumbu/traversal#6, brain/bookmarks#2).*
-  The run's expression, whose it is, and the audience when a tool splat
-  named one, shown under "Why each line came"; the withheld line, less
-  each entry sealed from the reader; each splat she ran with the tool in
-  the turn read back below the parts, as her traversals do. The server's
-  splat view holds them, and the traversals endpoint does not carry them
-  yet. A tool splat's call opened raw shows its answer, the withheld line
-  included, less each entry sealed from the witness.
+  *As built (kumbukumbu/traversal#6, brain/bookmarks#2, PR #484).*
+  A splat's run shows its expression, then whose it is (hers or the
+  platform's) and the audience when a tool splat named one, then the
+  withheld line: each withheld record's citation, its domains and the
+  decision, never its words or a route, less each entry sealed from
+  the reader, as the server projected it. Default context's splat
+  shows under "Why each line came"; each splat she ran with the tool in
+  the turn reads back below the parts, as her traversals do. A tool
+  splat's call opened raw shows its answer, the withheld line included,
+  less each entry sealed from the witness. Tested by
+  `client/src/next/chat/Traversals.test.tsx`.
 
 - **Memory reaches** (kumbukumbu#195 through kumbukumbu#197).
   The authorized turn reader can open its reach record from the reply, beside
