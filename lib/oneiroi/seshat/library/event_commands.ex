@@ -66,7 +66,7 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
         |> Map.merge(old)
         |> proposed(c, a)
 
-      row = row(c, "pattern", corrects(c, fields), [])
+      row = row(c, "pattern", corrects(c, fields), zoned(c, a["from"]))
       {:ok, pattern_rows(c, row, [row])}
     end
   end
@@ -83,7 +83,7 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
         |> proposed(c, a)
 
       row = row(c, "time", corrects(c, fields), [])
-      {:ok, if(pass?(c), do: [row], else: time_rows(c, row, [row]))}
+      {:ok, if(pass?(c), do: [row], else: time_rows(c, [row]))}
     end
   end
 
@@ -150,7 +150,8 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
     with %{in_force: true} = v <- EventView.version(c.doc.event, part),
          {:ok, at} <- from(c, a["at"]) do
       version = find(c, v.id)
-      {:ok, [row(c, "end", with_side(%{"part" => part, "at" => at}, version), [version])]}
+      refs = [version | zoned(c, a["at"])]
+      {:ok, [row(c, "end", with_side(%{"part" => part, "at" => at}, version), refs)]}
     else
       {:error, _} = e -> e
       _ -> refuse("Name a version in force.")
@@ -612,29 +613,39 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
     )
   end
 
-  # Recurring to one-off: the open versions end at the change. Each end
-  # rests on the time, or the accept, that caused it, so a reader who
-  # cannot reach that never sees the pattern stop (kumbukumbu/memory#19).
-  defp ends(%{doc: %{event: %{form: "recurring"} = event}} = c, cause) do
+  # Recurring to one-off: the time, or the accept that put it in force,
+  # keeps the instant it took force, the local minute she recorded or
+  # accepted it, and the fold ends there every version of the same event
+  # that took force before it, each where a reader reaches both
+  # (kumbukumbu/memory#13, EventView). No end row is written, so what
+  # her view holds decides nothing another reader reads. The instant is
+  # in her zone, so it rests on the zone row it was read in
+  # (kumbukumbu/memory#19).
+  defp stamped(c, row) do
     now =
       Clock.now()
       |> DateTime.shift_zone!(zone(c))
       |> DateTime.to_naive()
       |> NaiveDateTime.truncate(:second)
 
-    at = NaiveDateTime.to_iso8601(%{now | second: 0})
+    zone = Enum.map(zoned(c, nil), & &1["id"])
 
-    for v <- event.versions,
-        v.in_force,
-        is_nil(v.to) or NaiveDateTime.compare(T.bound(v.to), now) == :gt do
-      row(c, "end", %{"part" => v.id, "at" => at, "noun" => cause["noun"] || c.noun}, [
-        find(c, v.id),
-        cause
-      ])
+    row
+    |> Map.put("ends_at", NaiveDateTime.to_iso8601(%{now | second: 0}))
+    |> Map.update("requires", zone, &Enum.uniq(&1 ++ zone))
+  end
+
+  # The event's zone row, when a day or instant left to the platform is
+  # read in it: what is written rests on it, so a reader who cannot reach
+  # the zone never reads a time worked out in it (kumbukumbu/memory#19).
+  defp zoned(c, nil) do
+    case Enum.filter(c.doc.history, &(&1["op"] == "zone")) do
+      [] -> []
+      rows -> [List.last(rows)]
     end
   end
 
-  defp ends(_, _), do: []
+  defp zoned(_c, _given), do: []
 
   # One-off to recurring: its held occurrence binds to the first
   # version's slot at that time if one falls there, else stays explicit.
@@ -685,11 +696,11 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
     rows ++ remap_proposals(c, rows, pattern, cause)
   end
 
-  # What recording a one-off time does beside its own row: a recurring
-  # event's open versions end at the change (kumbukumbu/memory#13).
-  defp time_rows(c, time, rows) do
-    if time["supersedes"], do: rows, else: ends(c, hd(rows)) ++ rows
-  end
+  # What recording a one-off time does: its row, or the accept that puts
+  # it in force, keeps the instant it took force, a correction's too, so
+  # a reader whose rows drop the time it corrects reads it ending the
+  # pattern there (kumbukumbu/memory#13).
+  defp time_rows(c, [cause | rest]), do: [stamped(c, cause) | rest]
 
   # Accepting works out again what the proposal changes from what is in
   # force now, so the result is what her recording it now would give; a
@@ -753,7 +764,7 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
   # Accepting a pass's proposal records it as hers (kumbukumbu/memory#22),
   # so it does what her recording it does, by the same code.
   defp accepting(c, %{"op" => "pattern"} = p, accept), do: pattern_rows(c, p, [accept], true)
-  defp accepting(c, %{"op" => "time"} = p, accept), do: time_rows(c, p, [accept])
+  defp accepting(c, %{"op" => "time"}, accept), do: time_rows(c, [accept])
   defp accepting(_c, _p, accept), do: [accept]
 
   # A pass proposes a pattern or a time only naming its evidence
@@ -829,8 +840,12 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
         now = EventView.derive(changed.event, occ, zone),
         was.generated and not now.generated,
         not Enum.any?(new, &(&1["op"] == "remap" and &1["occurrence"] == occ.id)),
-        {:ok, nearest} <- [nearest(changed.event, zone, from_where(now), effective)] do
-      refs = [find_in(rows, occ.row), cause | in_force_refs(rows, nearest["version"])]
+        {:ok, nearest} <- [
+          nearest(changed.event, zone, slot_from(changed.event, occ, zone), effective)
+        ] do
+      refs =
+        [find_in(rows, occ.row), cause | in_force_refs(rows, nearest["version"])] ++
+          remapped_by(rows, occ)
 
       NounBook.row("propose_remap", find_in(rows, occ.row)["noun"] || c.noun, "platform", %{
         "occurrence" => occ.id,
@@ -842,11 +857,21 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
     end
   end
 
-  # Where nearness is measured from: the occurrence's time now, or, for
-  # one postponed with no new time, the time it was postponed from.
-  defp from_where(%{interval: %{from: at}}), do: at
-  defp from_where(%{moved_from: %{from: at}}), do: at
-  defp from_where(_), do: nil
+  # Where nearness is measured from: the time the occurrence's slot gives
+  # it, before any status on it, so no move, postponement or
+  # reinstatement a reader cannot reach changes what is proposed
+  # (kumbukumbu/memory#14, #19).
+  defp slot_from(event, occ, zone) do
+    case EventView.derive(event, %{occ | statuses: []}, zone) do
+      %{interval: %{from: at}} -> at
+      _ -> nil
+    end
+  end
+
+  # The remap that gave the occurrence the slot measured from, which the
+  # proposal rests on beside the mint.
+  defp remapped_by(rows, %{remaps: [_ | _] = remaps}), do: [find_in(rows, List.last(remaps).id)]
+  defp remapped_by(_rows, _occ), do: []
 
   # The instant a change takes effect: the new version's start.
   defp effective(event, pattern, zone) do
@@ -859,25 +884,44 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
   defp nearest(_event, _zone, _at, nil), do: :none
   defp nearest(_event, _zone, nil, _effective), do: :none
 
+  # The nearest slot of a version in force, by the times slots give,
+  # whether or not something holds it: a held one is proposed nothing,
+  # never passed over for the next, so a hold a reader cannot reach
+  # never moves the proposal (kumbukumbu/memory#14).
   defp nearest(event, zone, at, effective) do
+    held = MapSet.new(event.occurrences, &EventView.key/1)
+
     found =
-      event
-      |> EventView.within(zone, DateTime.add(at, -7, :day), DateTime.add(at, 7, :day))
-      |> Enum.filter(
-        &(&1.occurrence == nil and String.contains?(&1.key, "@") and
-            DateTime.compare(&1.interval.from, effective) != :lt)
-      )
-      |> Enum.map(&{abs(DateTime.diff(&1.interval.from, at)), &1})
+      for v <- event.versions,
+          v.in_force,
+          from = T.bound(v.from),
+          from != nil,
+          s <-
+            T.slots(
+              v.rule,
+              from,
+              T.bound(v.to),
+              zone,
+              DateTime.add(at, -7, :day),
+              DateTime.add(at, 7, :day)
+            ),
+          DateTime.compare(s.interval.from, effective) != :lt do
+        {abs(DateTime.diff(s.interval.from, at)), "#{v.id}@#{NaiveDateTime.to_iso8601(s.start)}"}
+      end
       |> Enum.sort_by(&elem(&1, 0))
 
     case found do
-      [{d, e} | rest] when rest == [] or elem(hd(rest), 0) > d ->
-        [vid, start] = String.split(e.key, "@", parts: 2)
-        {:ok, %{"version" => vid, "start" => start}}
+      [{d, key} | rest] when rest == [] or elem(hd(rest), 0) > d ->
+        if MapSet.member?(held, key), do: :none, else: {:ok, slot_of(key)}
 
       _ ->
         :none
     end
+  end
+
+  defp slot_of(key) do
+    [vid, start] = String.split(key, "@", parts: 2)
+    %{"version" => vid, "start" => start}
   end
 
   # ---- shared ----

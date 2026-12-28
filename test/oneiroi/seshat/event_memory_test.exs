@@ -3156,8 +3156,8 @@ defmodule Oneiroi.Seshat.EventMemoryTest do
     {x, y, _} = merged(c)
     write(c, "merge", %{"noun" => x, "other" => y})
     rows = write(c, "time", %{"noun" => x, "when" => %{"at" => "2026-12-20T15:00"}})
-    assert [_, _] = ends = Enum.filter(rows, &(&1["op"] == "end"))
-    assert Enum.all?(ends, &(&1["noun"] == x))
+    assert Enum.filter(rows, &(&1["op"] == "end")) == []
+    assert %{"noun" => ^x, "ends_at" => "2026-12-01T12:00:00"} = row(rows, "time")
     assert week(c, x) |> Enum.map(&elem(&1, 1)) |> Enum.sum() == 0
     write(c, "split", %{"noun" => x})
     assert [{_, 1}, {_, 0}, {_, 0}, {_, 1}, {_, 0}, {_, 1}] = week(c, y)
@@ -3327,5 +3327,294 @@ defmodule Oneiroi.Seshat.EventMemoryTest do
 
     write(c, "split", %{"noun" => a})
     assert %{how: "placed", occurrences: [^occ]} = placed(c, b, obs, c.house)
+  end
+
+  # ---- 65.10, eighth round ----
+
+  defp tue_change(c, n, fields \\ %{}), do: weekly(c, n, ["tue"], ["19:00"], "2026-12-15", fields)
+
+  defp proposed_start(c, n, citation, reader) do
+    case read(c, n, citation, reader).remap_proposed do
+      %{slot: %{"start" => start}} -> start
+      nil -> nil
+    end
+  end
+
+  test "65.10r8 1: a private move of a held occurrence does not move the remap proposed; both readers get the slot nearest its own",
+       c do
+    {n, _} = group(c)
+    held = cite(c, n, "2026-12-17T19:00")
+
+    write(c, "status", %{
+      "noun" => n,
+      "occurrence" => held,
+      "status" => "moved",
+      "when" => %{"at" => "2026-12-21T19:00"},
+      "source" => c.private
+    })
+
+    tue_change(c, n)
+    assert proposed_start(c, n, held, :resident) == "2026-12-15T19:00:00"
+    assert proposed_start(c, n, held, c.house) == "2026-12-15T19:00:00"
+    refute read(c, n, held, c.house).due =~ "moved"
+  end
+
+  test "65.10r8 1: a private reinstatement of a common move: both readers get the slot nearest the occurrence's own",
+       c do
+    {n, _} = group(c)
+    held = cite(c, n, "2026-12-17T19:00")
+
+    moved =
+      write(c, "status", %{
+        "noun" => n,
+        "occurrence" => held,
+        "status" => "moved",
+        "when" => %{"at" => "2026-12-21T19:00"}
+      })
+      |> id("status")
+
+    write(c, "status", %{
+      "noun" => n,
+      "occurrence" => held,
+      "status" => "reinstated",
+      "supersedes" => moved,
+      "source" => c.private
+    })
+
+    tue_change(c, n)
+    assert proposed_start(c, n, held, :resident) == "2026-12-15T19:00:00"
+    assert proposed_start(c, n, held, c.house) == "2026-12-15T19:00:00"
+    assert read(c, n, held, c.house).due =~ "due, moved"
+    refute read(c, n, held).due =~ "moved"
+  end
+
+  test "65.10r8 1: a common move: the remap is proposed from the slot, and accepting it keeps the move",
+       c do
+    {n, _} = group(c)
+    held = cite(c, n, "2026-12-17T19:00")
+
+    write(c, "status", %{
+      "noun" => n,
+      "occurrence" => held,
+      "status" => "moved",
+      "when" => %{"at" => "2026-12-21T19:00"}
+    })
+
+    tue = tue_change(c, n)
+    assert proposed_start(c, n, held, :resident) == "2026-12-15T19:00:00"
+    assert proposed_start(c, n, held, c.house) == "2026-12-15T19:00:00"
+    accept(c, n, read(c, n, held).remap_proposed.id)
+
+    assert %{slot: %{"version" => ^tue, "start" => "2026-12-15T19:00:00"}} =
+             EventView.occurrence(doc(c, n).event, occ_id(held))
+
+    for reader <- [:resident, c.house] do
+      seen = read(c, n, held, reader)
+      refute seen.not_generated_since
+      assert seen.due == "due, moved"
+      assert seen.time =~ "2026-12-21"
+    end
+  end
+
+  test "65.10r8 1: a slot a private remap gave the occurrence: the proposal rests on the remap, so the household gets none",
+       c do
+    {n, _} = group(c)
+    held = cite(c, n, "2026-12-17T19:00")
+    remap = write(c, "remap", %{"noun" => n, "occurrence" => held, "at" => "2026-12-24T19:00"})
+    narrow(c, n, id(remap, "remap"))
+    tue_change(c, n)
+
+    assert proposed_start(c, n, held, :resident) == "2026-12-22T19:00:00"
+    seen = doc(c, n, c.house)
+    refute "propose_remap" in ops(seen)
+    refute "remap" in ops(seen)
+    assert proposed_start(c, n, held, c.house) == nil
+    assert read(c, n, held, c.house).not_generated_since
+  end
+
+  # Thursdays to Tuesdays and Wednesdays from 12-15; 12-10 held; then a
+  # correction of the Thursdays to the first of the month, so 12-10 is
+  # no longer generated and its nearest slot is Tuesday 12-15, the
+  # Wednesday after it a day further.
+  defp held_nearest(c, hold) do
+    {n, v1} = group(c)
+    weekly(c, n, ["tue", "wed"], ["19:00"], "2026-12-15")
+    held = cite(c, n, "2026-12-10T19:00")
+    hold.(n)
+
+    write(c, "pattern", %{
+      "noun" => n,
+      "rule" => %{"every" => "month", "day" => 1, "times" => ["19:00"]},
+      "from" => "2026-11-01",
+      "supersedes" => v1
+    })
+
+    {n, held}
+  end
+
+  test "65.10r8 1: the nearest slot privately held is proposed nothing, never passed over for the next",
+       c do
+    {n, held} =
+      held_nearest(c, fn n ->
+        write(c, "status", %{
+          "noun" => n,
+          "at" => "2026-12-15T19:00",
+          "status" => "cancelled",
+          "source" => c.private
+        })
+      end)
+
+    assert read(c, n, held).not_generated_since
+    assert proposed_start(c, n, held, :resident) == nil
+    assert proposed_start(c, n, held, c.house) == nil
+    refute "propose_remap" in ops(doc(c, n))
+  end
+
+  test "65.10r8 1 guard: the nearest slot unheld is proposed to both readers", c do
+    {n, held} = held_nearest(c, fn _ -> :ok end)
+    assert proposed_start(c, n, held, :resident) == "2026-12-15T19:00:00"
+    assert proposed_start(c, n, held, c.house) == "2026-12-15T19:00:00"
+  end
+
+  defp thursdays(c, n, reader) do
+    for day <- ~w(2026-12-03 2026-12-10 2026-12-17 2026-12-24 2026-12-31),
+        do: count(c, n, day, reader)
+  end
+
+  defp one_off(c, n, at, how, fields \\ %{}) do
+    when_ = %{"when" => %{"at" => at}}
+
+    case how do
+      :recorded ->
+        c |> write("time", Map.merge(Map.put(when_, "noun", n), fields)) |> id("time")
+
+      :accepted ->
+        p = proposal(c, n, "time", Map.merge(when_, fields))
+        accept(c, n, p["id"])
+        p["id"]
+    end
+  end
+
+  # For every reader who reaches the time: no Thursday after it, the
+  # one-off on its day, nothing private named, no end row written.
+  defp ended_for_both(c, n, at_day, private) do
+    for reader <- [:resident, c.house] do
+      assert thursdays(c, n, reader) == [0, 0, 0, 0, 0]
+      assert count(c, n, at_day, reader) == 1
+      assert doc(c, n, reader).event.form == "one_off"
+      refute "end" in ops(doc(c, n, reader))
+    end
+
+    seen = Jason.encode!(doc(c, n, c.house))
+    for p <- private, do: refute(seen =~ p)
+  end
+
+  test "65.10r8 2A: a common one-off time after a private change already past ends the Thursdays for both, recorded or accepted",
+       c do
+    for how <- [:recorded, :accepted] do
+      {n, _} = group(c)
+      tue = weekly(c, n, ["tue"], ["19:00"], "2026-12-01", %{"source" => c.private})
+      one_off(c, n, "2026-12-20T15:00", how)
+      ended_for_both(c, n, "2026-12-20", [tue])
+      assert count(c, n, "2026-12-15", :resident) == 0
+    end
+  end
+
+  test "65.10r8 2B: a second one-off time, common, after a private one ends the Thursdays for both, recorded or accepted",
+       c do
+    for how <- [:recorded, :accepted] do
+      {n, _} = group(c)
+      first = one_off(c, n, "2026-12-20T15:00", :recorded, %{"source" => c.private})
+      one_off(c, n, "2026-12-27T15:00", how)
+      ended_for_both(c, n, "2026-12-27", [first])
+    end
+  end
+
+  test "65.10r8 2C: a common one-off time after a private correction of the Thursdays ends them for both, recorded or accepted",
+       c do
+    for how <- [:recorded, :accepted] do
+      {n, v1} = group(c)
+
+      wed =
+        weekly(c, n, ["wed"], ["19:00"], "2026-11-01", %{
+          "supersedes" => v1,
+          "source" => c.private
+        })
+
+      one_off(c, n, "2026-12-20T15:00", how)
+      ended_for_both(c, n, "2026-12-20", [wed])
+      assert count(c, n, "2026-12-16", :resident) == 0
+    end
+  end
+
+  test "65.10r8 2D: a common correction of a private one-off time ends the Thursdays for the household too",
+       c do
+    {n, _} = group(c)
+    first = one_off(c, n, "2026-12-20T15:00", :recorded, %{"source" => c.private})
+    one_off(c, n, "2026-12-27T15:00", :recorded, %{"supersedes" => first})
+    ended_for_both(c, n, "2026-12-27", [first])
+    assert count(c, n, "2026-12-20", :resident) == 0
+
+    # Accepting a pass's correction rests on the time it corrects
+    # (kumbukumbu/memory#19): the household reaches neither, so for it
+    # the Thursdays run on, as for any time it cannot reach.
+    {m, _} = group(c)
+    first = one_off(c, m, "2026-12-20T15:00", :recorded, %{"source" => c.private})
+    one_off(c, m, "2026-12-27T15:00", :accepted, %{"supersedes" => first})
+    assert thursdays(c, m, :resident) == [0, 0, 0, 0, 0]
+    assert count(c, m, "2026-12-27", :resident) == 1
+    assert thursdays(c, m, c.house) == [1, 1, 1, 1, 1]
+    assert doc(c, m, c.house).event.form == "recurring"
+    refute Jason.encode!(doc(c, m, c.house)) =~ first
+  end
+
+  test "65.10r8 2: a one-off time ends what took force before it on its own side; a pattern after it, or the other side of a later merge, runs",
+       c do
+    {n, _} = group(c)
+    one_off(c, n, "2026-12-20T15:00", :recorded)
+    later = weekly(c, n, ["fri"], ["19:00"], "2026-12-10")
+    assert thursdays(c, n, :resident) == [0, 0, 0, 0, 0]
+    assert count(c, n, "2026-12-18", :resident) == 1
+    assert EventView.version(doc(c, n).event, later).to == nil
+
+    {x, _} = group(c)
+    y = event(c, "Tuesday group")
+    weekly(c, y, ["tue"], ["19:00"], "2026-12-08")
+    one_off(c, x, "2026-12-20T15:00", :recorded)
+    write(c, "merge", %{"noun" => x, "other" => y})
+    assert thursdays(c, x, :resident) == [0, 0, 0, 0, 0]
+    assert count(c, x, "2026-12-15", :resident) == 1
+    assert count(c, x, "2026-12-22", :resident) == 1
+  end
+
+  test "65.10r8 4: a time, a pattern or an end the platform dates in a narrowed zone rests on the zone row",
+       c do
+    {n, _} = group(c)
+    zone = write(c, "zone", %{"noun" => n, "zone" => "America/Los_Angeles"}) |> id("zone")
+    narrow(c, n, zone)
+    rows = write(c, "time", %{"noun" => n, "when" => %{"at" => "2026-12-20T15:00"}})
+    assert %{"ends_at" => "2026-12-01T04:00:00"} = time = row(rows, "time")
+    assert zone in time["requires"]
+    seen = doc(c, n, c.house)
+    refute "time" in ops(seen)
+    refute Jason.encode!(seen) =~ "04:00"
+    assert thursdays(c, n, c.house) == [1, 1, 1, 1, 1]
+
+    {m, _} = group(c)
+    zone = write(c, "zone", %{"noun" => m, "zone" => "America/Los_Angeles"}) |> id("zone")
+    narrow(c, m, zone)
+
+    p =
+      write(c, "pattern", %{
+        "noun" => m,
+        "rule" => %{"every" => "week", "weekdays" => ["fri"], "times" => ["19:00"]}
+      })
+      |> row("pattern")
+
+    assert zone in p["requires"]
+    given = weekly(c, m, ["sat"], ["19:00"], "2026-12-12")
+    refute zone in Enum.find(history(c), &(&1["id"] == given))["requires"]
+    ended = write(c, "end", %{"noun" => m, "part" => given}) |> row("end")
+    assert zone in ended["requires"]
   end
 end

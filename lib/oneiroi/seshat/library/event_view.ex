@@ -106,17 +106,19 @@ defmodule Oneiroi.Seshat.Library.EventView do
 
   # Each version with its validity: a change ends, at the instant it
   # takes effect from, every version that took force before it (so every
-  # one still in force then or after), an end at its own instant, a
-  # correction supersedes over the whole validity of what it corrects.
-  # Only the versions this reading reaches are ended, so each reader has
-  # one version in force at a time and none is named (kumbukumbu/memory#13).
+  # one still in force then or after), a one-off time ends them at the
+  # instant it took force, an end at its own instant, a correction
+  # supersedes over the whole validity of what it corrects. Only the
+  # versions this reading reaches are ended, so each reader has one
+  # version in force at a time and none is named (kumbukumbu/memory#13).
   defp versions(rows, in_force, superseded) do
     patterns = for r <- rows, r["op"] == "pattern", into: %{}, do: {r["id"], r}
+    times = for r <- rows, r["op"] == "time", into: %{}, do: {r["id"], r}
 
     cut =
       rows
       |> Enum.reduce(%{}, &cut(&1, &2, in_force))
-      |> changes(rows, patterns)
+      |> changes(rows, {patterns, times})
 
     for %{"op" => "pattern"} = r <- rows do
       {from, to} = validity(patterns, cut, r["id"])
@@ -152,24 +154,49 @@ defmodule Oneiroi.Seshat.Library.EventView do
   # accept for a proposal), a change cuts every one before it at its
   # start that belonged to the same event then: its own side before a
   # merge, both sides after it, each side its own again after a split.
-  # A correction stands to what it corrects.
-  defp changes(cut, rows, patterns) do
-    {cut, _, _} = Enum.reduce(rows, {cut, [], %{}}, &took_force_at(&1, &2, patterns))
+  # A one-off time that took force (its row, or its accept, keeping the
+  # instant) cuts them the same way at that instant, unless it corrects
+  # a time this reading still reaches. A correction stands to what it
+  # corrects.
+  defp changes(cut, rows, kinds) do
+    {cut, _, _} = Enum.reduce(rows, {cut, [], %{}}, &took_force_at(&1, &2, kinds))
     cut
   end
 
-  defp took_force_at(r, {cut, before, sides}, patterns) do
-    case took_force(r, patterns) do
-      nil ->
+  defp took_force_at(r, {cut, before, sides}, {patterns, times}) do
+    case {took_force(r, patterns), time_took_force(r, times)} do
+      {nil, nil} ->
         {cut, before, joined(r, sides)}
 
-      %{"id" => id, "from" => from, "noun" => noun} ->
-        same = side(sides, r["noun"] || noun)
-        ended = for {old, of} <- before, of in same, do: old
-        cut = Enum.reduce(ended, cut, &Map.update(&2, &1, [from], fn l -> [from | l] end))
+      {nil, {noun, at}} ->
+        {cut_before(cut, before, side(sides, noun), at), before, sides}
+
+      {%{"id" => id, "from" => from, "noun" => noun}, _} ->
+        cut = cut_before(cut, before, side(sides, r["noun"] || noun), from)
         {cut, before ++ [{id, noun}], sides}
     end
   end
+
+  defp cut_before(cut, before, same, at) do
+    ended = for {old, of} <- before, of in same, do: old
+    Enum.reduce(ended, cut, &Map.update(&2, &1, [at], fn l -> [at | l] end))
+  end
+
+  # The side and instant of a one-off time taking force here: her time
+  # row, or her accept of a pass's, with no time it corrects in reach.
+  defp time_took_force(%{"op" => "time", "ends_at" => at} = r, _)
+       when is_binary(at) and not is_map_key(r, "supersedes"),
+       do: {r["noun"], at}
+
+  defp time_took_force(%{"op" => "accept", "part" => p, "ends_at" => at} = r, times)
+       when is_binary(at) do
+    case times[p] do
+      %{} = t when not is_map_key(t, "supersedes") -> {r["noun"] || t["noun"], at}
+      _ -> nil
+    end
+  end
+
+  defp time_took_force(_, _), do: nil
 
   defp side(sides, noun), do: Map.get(sides, noun, [noun])
 
@@ -221,8 +248,7 @@ defmodule Oneiroi.Seshat.Library.EventView do
   end
 
   # One-off, recurring or irregular, by the last act that says which.
-  # An accepted proposal takes its form where she accepts it, after the
-  # ends the acceptance writes.
+  # An accepted proposal takes its form where she accepts it.
   defp form(rows, in_force) do
     by_id = Map.new(rows, &{&1["id"], &1})
     Enum.reduce(rows, nil, &form_step(&1, &2, in_force, by_id))
