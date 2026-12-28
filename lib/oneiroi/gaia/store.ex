@@ -183,6 +183,8 @@ defmodule Oneiroi.Gaia.Store do
       field(:template, :string)
       field(:project, :string)
       field(:roles, :map)
+      # Its steps' settings by template position (sunna/queue#36).
+      field(:settings, :map)
       field(:last_day, :string)
       field(:last_thread, :string)
       field(:last_fired_at, :utc_datetime_usec)

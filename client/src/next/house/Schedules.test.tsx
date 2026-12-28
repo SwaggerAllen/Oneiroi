@@ -6,7 +6,7 @@ import { installApi, fail, type ApiMocks } from '../../stories/mockApi';
 import { Routed } from '../state/Routed';
 import { SubjectContext, type Subject } from '../state/resident';
 import { TemplateSchedules } from './Schedules';
-import { ENDS_LINE, openRoles } from './scheduleText';
+import { declaredFor, ENDS_LINE, openRoles, settingsBody } from './scheduleText';
 import { pluggedOverview, pluginApi } from './pluginStoryData';
 
 // Schedules that name a template (sunna/checkins#3, #6; screen:next-time).
@@ -68,7 +68,7 @@ describe('schedules that name a template (sunna/checkins#3)', () => {
     fireEvent.change(within(form).getByLabelText("Holder: the owner's attached coder"), { target: { value: 'coder:r1' } });
     fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
     await waitFor(() =>
-      expect(setTemplateSchedule).toHaveBeenCalledWith('daily-build', {
+      expect(setTemplateSchedule).toHaveBeenCalledWith('daily-build', expect.objectContaining({
         label: 'Daily build',
         time: '09:00',
         clock: { kind: 'household' },
@@ -76,8 +76,10 @@ describe('schedules that name a template (sunna/checkins#3)', () => {
         project: 'oneiroi',
         holders: { builder: 'coder:r1' },
         holds: { quiet_hours: false, digest: false },
-      }),
+      })),
     );
+    // No plugin anywhere in what it sends (A56).
+    expect(JSON.stringify(setTemplateSchedule.mock.calls[0][1])).not.toMatch(/plugin/);
   });
 
   it("advises a time clear of midnight for a template with an influencer pass (xenia#30), and offers the holds on her clock", async () => {
@@ -87,6 +89,31 @@ describe('schedules that name a template (sunna/checkins#3)', () => {
     const form = within(s).getByRole('form', { name: 'Change Community' });
     expect(within(form).getByText(/influencer-day draws an influencer pass, whose day is the day it draws: set a time well clear of midnight\./)).toBeTruthy();
     expect(within(form).getByLabelText<HTMLInputElement>(/Hold through her quiet hours/).checked).toBe(true);
+  });
+
+  it("A86 (through the schedule): the sheet offers each resident's own words on a step held by each resident, reads back what it gave, and sends a blank one as not given", async () => {
+    const setTemplateSchedule = vi.fn((_key: string, _body: unknown) => ({ ok: true as const }));
+    mount(<TemplateSchedules />, { setTemplateSchedule });
+    const s = await screen.findByLabelText('Schedule evening');
+    expect(s.textContent).toContain('2.1/resident:r1 words: How did the call go?');
+    fireEvent.click(within(s).getByRole('button', { name: 'Change' }));
+    const form = within(s).getByRole('form', { name: 'Change Evening' });
+    const lily = await within(form).findByLabelText<HTMLInputElement>("Setting 2.1 Check in · Lily's words");
+    expect(lily.value).toBe('How did the call go?');
+    fireEvent.change(within(form).getByLabelText("Setting 2.1 Check in · Scarlett's parts"), { target: { value: 'dates, digest' } });
+    fireEvent.change(lily, { target: { value: '' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(setTemplateSchedule).toHaveBeenCalled());
+    const body = setTemplateSchedule.mock.calls[0][1] as { settings: unknown };
+    expect(body.settings).toEqual([{ step: '2.1/resident:r2', key: 'parts', value: ['dates', 'digest'] }]);
+  });
+
+  it('reads the settings a step declares by its plugin, else by its verb', () => {
+    const plugins = [{ key: 'checkin', version: 1, builtin: false, state: 'enabled' as const, needs: [], asks: [], enabled: null, activities: [{ key: 'checkin.reply@1', verbs: ['checkin-reply'], holders: ['resident'], gated: false, settings: [{ key: 'words', kind: 'string', bound: 4000, witness_only: true }] }] }];
+    expect(declaredFor({ type: 'checkin-reply' }, plugins).map((d) => d.key)).toEqual(['words']);
+    expect(declaredFor({ type: 'draft', plugin: 'checkin.reply@1' }, plugins).map((d) => d.key)).toEqual(['words']);
+    expect(declaredFor({ type: 'draft' }, plugins)).toEqual([]);
+    expect(settingsBody([{ step: '1.1', key: 'n', kind: 'integer', bound: null, witness_only: false, label: 'n' }], { '1.1#n': '3' })).toEqual([{ step: '1.1', key: 'n', value: 3 }]);
   });
 
   it("is a witness's: a resident sees none of it", async () => {

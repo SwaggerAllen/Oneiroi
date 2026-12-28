@@ -76,7 +76,7 @@ defmodule Oneiroi.Sunna.Checkins.Claims do
   # A schedule's own fields as its aggregate holds them (the projection
   # may lag the conversion).
   defp schedule_of(nil), do: %{}
-  defp schedule_of(s), do: Map.take(s, [:template, :project, :roles, :holds])
+  defp schedule_of(s), do: Map.take(s, [:template, :project, :roles, :holds, :settings])
 
   defp house_due(h, c, local) do
     day = Oneiroi.Sunna.Clock.local_day(local)
@@ -171,7 +171,7 @@ defmodule Oneiroi.Sunna.Checkins.Claims do
   @doc """
   An occurrence's snapshot (sunna#260, sunna/checkins#4): the scope,
   key, day, time, zone and instant, its label, and the schedule's
-  template, project and open roles' holders. The occurrence's own day
+  template, project, open roles' holders and the settings it gives. The occurrence's own day
   (sunna#13): one held past midnight is claimed on the next local day
   for the day it was due. `freeze/2` adds the template's layers.
   """
@@ -196,7 +196,8 @@ defmodule Oneiroi.Sunna.Checkins.Claims do
       label: c.label,
       template: Map.get(c, :template),
       project: Map.get(c, :project),
-      roles: Map.get(c, :roles) || %{}
+      roles: Map.get(c, :roles) || %{},
+      settings: Map.get(c, :settings) || %{}
     }
   end
 
@@ -208,8 +209,66 @@ defmodule Oneiroi.Sunna.Checkins.Claims do
   """
   def freeze(h, s) do
     with {:ok, layers} <- fit(h, s[:template], s[:roles], recipients(s)),
-         do: {:ok, Map.put(s, :layers, layers)}
+         do: {:ok, Map.merge(s, %{layers: layers, settings: step_settings(layers, s)})}
   end
+
+  @doc """
+  The settings an occurrence gives its template's steps (sunna/queue#36,
+  sunna/checkins#4), position to name to value, frozen in its snapshot
+  and handed to the task as it opens: the schedule's key and label as
+  `name` and `label`, and the words and parts its note carries as
+  `words` and `parts` (each resident's own, on a step held by each
+  resident), to every step whose plugin declares that setting, and the
+  settings the schedule gives over them. Keys may be atoms or strings (a
+  snapshot read back); nil values are left out.
+  """
+  def step_settings(layers, s) do
+    g = fn k -> Map.get(s, k, Map.get(s, Atom.to_string(k))) end
+
+    fields =
+      present(%{
+        "name" => g.(:key),
+        "label" => g.(:label),
+        "words" => g.(:prompt),
+        "parts" => g.(:parts)
+      })
+
+    own =
+      for r <- g.(:recipients) || [],
+          into: %{},
+          do:
+            {"resident:" <> (r[:id] || r["id"]),
+             present(%{"words" => r[:prompt] || r["prompt"], "parts" => r[:parts] || r["parts"]})}
+
+    from_fields =
+      for {layer, i} <- Enum.with_index(layers || [], 1),
+          {spec, j} <- Enum.with_index(layer, 1),
+          names = Enum.map(Rules.plugins_settings(spec), &to_string(&1.name)),
+          names != [],
+          {position, values} <- [{"#{i}.#{j}", fields} | each(spec, i, j, own)],
+          taken = Map.take(values, names),
+          taken != %{},
+          into: %{},
+          do: {position, taken}
+
+    Map.merge(from_fields, stringed(g.(:settings) || %{}), fn _position, base, given ->
+      Map.merge(base, given)
+    end)
+  end
+
+  defp each(spec, i, j, own) do
+    if is_nil(Rules.get(spec, :assignee)) and Rules.get(spec, :role) == "each-resident",
+      do: for({who, values} <- own, do: {"#{i}.#{j}/#{who}", values}),
+      else: []
+  end
+
+  defp present(m), do: Map.reject(m, fn {_k, v} -> is_nil(v) end)
+
+  defp stringed(m),
+    do:
+      Map.new(m, fn {position, values} ->
+        {to_string(position), Map.new(values, fn {k, v} -> {to_string(k), v} end)}
+      end)
 
   defp recipients(%{recipients: r}) when is_list(r), do: Enum.map(r, &("resident:" <> &1.id))
   defp recipients(_), do: nil
@@ -305,6 +364,9 @@ defmodule Oneiroi.Sunna.Checkins.Claims do
       Queue.templates_resolve(h, frozen, owner(h), %{
         roles: s["roles"] || %{},
         residents: if(s["recipients"], do: holders),
+        # Its steps' settings as the snapshot froze them (sunna/checkins#4);
+        # one claimed before it carried them reads them off its fields.
+        settings: s["settings"] || step_settings(frozen, s),
         # Opened by its schedule (sunna/queue#36): a role resolved from the
         # owner resolves to nobody until the schedule names it.
         opened_by: %{kind: "schedule", schedule: s["key"], occurrence: s["day"]}

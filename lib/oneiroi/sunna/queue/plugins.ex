@@ -242,7 +242,9 @@ defmodule Oneiroi.Sunna.Queue.Plugins do
               key: ref,
               verbs: m.verbs,
               holders: Enum.map(m.holders, &to_string/1),
-              gated: Rules.plugins_gated?(%{plugin: ref})
+              gated: Rules.plugins_gated?(%{plugin: ref}),
+              # What a template or a schedule may give it (sunna/queue#36).
+              settings: Enum.map(m.settings, &declared/1)
             }
           end,
         asks:
@@ -257,6 +259,14 @@ defmodule Oneiroi.Sunna.Queue.Plugins do
       }
     end
   end
+
+  defp declared(s),
+    do: %{
+      key: to_string(s.name),
+      kind: to_string(s.kind),
+      bound: s[:bound],
+      witness_only: s.set_by == [:witness]
+    }
 
   @doc """
   What an activity's row shows of its plugin (sunna/queue#27, #29, #36),

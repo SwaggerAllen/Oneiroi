@@ -422,10 +422,12 @@ defmodule Oneiroi.Gaia.Events do
     # (HH:MM) on the household's clock it fires each day. Version 2 makes
     # it a schedule (sunna/checkins#3): `template`, `project` and
     # `roles`; nil on version 1, filled once by `HouseCheckinsConverted`.
+    # Version 3 adds `settings`, the values it gives its template's steps
+    # by position (sunna/queue#36); nil on an older event, none given.
     use Oneiroi.Event,
-      version: 2,
-      added: [:template, :project, :roles],
-      fields: [:id, :key, :label, :time, :template, :project, :roles]
+      version: 3,
+      added: [:template, :project, :roles, :settings],
+      fields: [:id, :key, :label, :time, :template, :project, :roles, :settings]
   end
 
   defmodule HouseCheckinsConverted do

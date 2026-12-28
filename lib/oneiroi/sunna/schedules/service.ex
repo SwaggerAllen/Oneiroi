@@ -47,7 +47,8 @@ defmodule Oneiroi.Sunna.Schedules.Service do
       template: kept(opts, was, :template),
       project: kept(opts, was, :project),
       roles: kept(opts, was, :roles),
-      holds: kept(opts, was, :holds)
+      holds: kept(opts, was, :holds),
+      settings: kept(opts, was, :settings)
     }
 
     with {:ok, _} <- Commands.schedule_dispatch_sited(command), do: {:ok, key}

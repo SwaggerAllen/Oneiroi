@@ -897,7 +897,8 @@ defmodule Oneiroi.Gaia.Households do
         time: time,
         template: opts[:template],
         project: opts[:project],
-        roles: opts[:roles]
+        roles: opts[:roles],
+        settings: opts[:settings]
       })
 
   @doc "Makes each house check-in a schedule, once (sunna/checkins#9), as the platform's job."

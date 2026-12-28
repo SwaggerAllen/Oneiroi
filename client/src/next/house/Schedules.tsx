@@ -7,7 +7,7 @@ import { isTime } from '../time/rules';
 import * as css from '../time/time.css';
 import { HOUSE } from './keys';
 import { holderChoices, ROLE_WORDS } from './queueText';
-import { drawsPass, ENDS_LINE, openRoles, OVERVIEW, SCHEDULES } from './scheduleText';
+import { drawsPass, ENDS_LINE, fieldId, openRoles, OVERVIEW, SCHEDULES, settingFields, settingsBody, settingValues, type FieldValue } from './scheduleText';
 
 const keyOf = (label: string) =>
   label
@@ -76,6 +76,7 @@ function Schedule({ s, overview: q }: { s: TemplateSchedule; overview: QueueOver
         {clockWords(s)} · template {s.template} · project {s.project} · {holdWords(s.holds)}
       </span>
       {holders.length > 0 && <span className={css.meta}>{holders.map(([role, a]) => `${ROLE_WORDS[role] ?? role}: ${name(a)}`).join(' · ')}</span>}
+      {s.settings.length > 0 && <span className={css.meta}>{s.settings.map((x) => `${x.step} ${x.key}: ${Array.isArray(x.value) ? x.value.join(', ') : String(x.value)}`).join(' · ')}</span>}
       {s.last_day && <span className={css.meta}>last {s.last_day}{s.last_outcome ? `: ${s.last_outcome}` : ''}</span>}
       {editing ? (
         <ScheduleSheet overview={q} s={s} onDone={() => setEditing(false)} />
@@ -103,7 +104,9 @@ function Schedule({ s, overview: q }: { s: TemplateSchedule; overview: QueueOver
 /**
  * A schedule's sheet: its label, time, clock, template and project, the
  * holders of the roles the template leaves open, and on a resident's
- * clock its holds; that each task ends when the next opens, and for a
+ * clock its holds; the settings its template's steps' plugins declare
+ * (sunna/queue#36), each resident's own on a step held by each resident,
+ * a blank one not given; that each task ends when the next opens, and for a
  * template with an influencer pass, a time well clear of midnight. A
  * template that cannot resolve every holder is refused, the server
  * naming the step.
@@ -119,9 +122,12 @@ export function ScheduleSheet({ overview: q, s, onDone }: { overview: QueueOverv
   const [project, setProject] = useState(s?.project ?? '');
   const [holders, setHolders] = useState<Record<string, string>>(s?.holders ?? {});
   const [holds, setHolds] = useState(s?.holds ?? { quiet_hours: false, digest: false });
+  const [values, setValues] = useState<Record<string, FieldValue>>(() => settingValues(s?.settings ?? []));
+  const plugins = useQuery({ queryKey: [...OVERVIEW, 'plugins'], queryFn: api.activityPlugins });
   const chosen = q.templates.find((t) => t.name === template);
   const layers: QueueSpec[][] = chosen?.layers ?? [];
   const roles = openRoles(layers);
+  const fields = settingFields(layers, plugins.data?.plugins ?? [], residents);
   const onResident = clock !== 'house';
   const key = s?.key ?? keyOf(label);
   const body = (): ScheduleBody => ({
@@ -133,6 +139,8 @@ export function ScheduleSheet({ overview: q, s, onDone }: { overview: QueueOverv
     holders: Object.fromEntries(roles.flatMap((r) => (holders[r] ? [[r, holders[r]]] : []))),
     // A schedule on the house's clock has neither hold (sunna/checkins#6).
     holds: onResident ? holds : { quiet_hours: false, digest: false },
+    // Sent whole once the plugins are read; until then left out, which keeps what the schedule gave.
+    ...(plugins.data ? { settings: settingsBody(fields, values) } : {}),
   });
   return (
     <form
@@ -187,6 +195,25 @@ export function ScheduleSheet({ overview: q, s, onDone }: { overview: QueueOverv
                 </option>
               ))}
           </select>
+        </div>
+      ))}
+      {fields.length > 0 && <p className={css.note}>Its steps' settings: a blank one is not given, and its step has its default.</p>}
+      {fields.map((f) => (
+        <div key={fieldId(f)} className={css.addRow}>
+          {f.kind === 'boolean' ? (
+            <label className={css.meta}>
+              <input type="checkbox" checked={values[fieldId(f)] === true} onChange={(e) => setValues({ ...values, [fieldId(f)]: e.target.checked })} /> {f.label}
+            </label>
+          ) : (
+            <input
+              className={css.time}
+              value={String(values[fieldId(f)] ?? '')}
+              maxLength={f.bound ?? undefined}
+              onChange={(e) => setValues({ ...values, [fieldId(f)]: e.target.value })}
+              placeholder={f.kind === 'parts' ? `${f.label} (comma separated)` : f.label}
+              aria-label={`Setting ${f.label}`}
+            />
+          )}
         </div>
       ))}
       {onResident && (

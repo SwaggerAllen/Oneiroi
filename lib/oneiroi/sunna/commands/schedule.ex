@@ -4,7 +4,20 @@
 
 defmodule Oneiroi.Sunna.Commands.SetCheckin do
   use Oneiroi.Command,
-    fields: [:id, :key, :label, :time, :day, :parts, :prompt, :template, :project, :roles, :holds],
+    fields: [
+      :id,
+      :key,
+      :label,
+      :time,
+      :day,
+      :parts,
+      :prompt,
+      :template,
+      :project,
+      :roles,
+      :holds,
+      :settings
+    ],
     bounds: [key: 64, label: 120, prompt: 4_000, template: 80, project: 64]
 end
 

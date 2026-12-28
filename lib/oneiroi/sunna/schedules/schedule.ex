@@ -136,7 +136,8 @@ defmodule Oneiroi.Sunna.Schedules.Schedule do
           template: c.template,
           project: c.project,
           roles: c.roles,
-          holds: c.holds
+          holds: c.holds,
+          settings: c.settings
         }
 
       same_checkin?(checkins[c.key], c) ->
@@ -156,7 +157,8 @@ defmodule Oneiroi.Sunna.Schedules.Schedule do
           template: c.template,
           project: c.project,
           roles: c.roles,
-          holds: c.holds
+          holds: c.holds,
+          settings: c.settings
         }
     end
   end
@@ -733,7 +735,8 @@ defmodule Oneiroi.Sunna.Schedules.Schedule do
             template: e.template,
             project: e.project,
             roles: e.roles,
-            holds: e.holds
+            holds: e.holds,
+            settings: e.settings
           })
     }
 
@@ -941,12 +944,13 @@ defmodule Oneiroi.Sunna.Schedules.Schedule do
       was.label == c.label and was.time == c.time and Map.get(was, :parts) == c.parts and
         Map.get(was, :prompt) == c.prompt and Map.get(was, :template) == c.template and
         Map.get(was, :project) == c.project and Map.get(was, :roles) == c.roles and
-        Map.get(was, :holds) == c.holds
+        Map.get(was, :holds) == c.holds and Map.get(was, :settings) == c.settings
 
   # A schedule's own fields (sunna/checkins#3), from a v3 set or change or
-  # from the conversion; a v2 change, which carries none, keeps them.
+  # from the conversion; a v2 change, which carries none, keeps them. Its
+  # steps' settings (sunna/queue#36) from a v4 one.
   defp schedule_fields(c, from) do
-    Enum.reduce([:template, :project, :roles, :holds], c, fn k, acc ->
+    Enum.reduce([:template, :project, :roles, :holds, :settings], c, fn k, acc ->
       case Map.get(from, k, Map.get(from, Atom.to_string(k))) do
         nil -> Map.put_new(acc, k, nil)
         v -> Map.put(acc, k, v)

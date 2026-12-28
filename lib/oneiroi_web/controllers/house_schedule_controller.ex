@@ -58,7 +58,7 @@ defmodule OneiroiWeb.HouseScheduleController do
 
   operation(:put,
     summary:
-      "Sets a schedule by key on the clock it names (sunna/checkins#3, #6): its label, HH:MM, template, project, the holders of the template's open roles and, on a resident's clock, its holds. A template that would leave a step with nobody is refused, naming the step",
+      "Sets a schedule by key on the clock it names (sunna/checkins#3, #6): its label, HH:MM, template, project, the holders of the template's open roles, its steps' settings (sunna/queue#36) and, on a resident's clock, its holds. A template that would leave a step with nobody is refused, naming the step; so is a setting its step's plugin does not let a schedule give, a witness's from anyone else",
     parameters: [key: [in: :path, type: :string]],
     request_body:
       {"the schedule", "application/json",
@@ -71,7 +71,8 @@ defmodule OneiroiWeb.HouseScheduleController do
       opts = [
         template: blank(p["template"]),
         project: blank(p["project"]),
-        roles: if(is_map(p["holders"]), do: p["holders"])
+        roles: if(is_map(p["holders"]), do: p["holders"]),
+        settings: settings(p["settings"])
       ]
 
       result =
@@ -154,6 +155,21 @@ defmodule OneiroiWeb.HouseScheduleController do
       )
 
   defp holds(_none), do: []
+
+  # Its steps' settings (sunna/queue#36), each `{step, key, value}` with
+  # `step` the template position (`"2.1"`, or `"2.1/<assignee>"`), made
+  # position to name to value; left out keeps what the schedule gave.
+  defp settings(list) when is_list(list) do
+    Enum.reduce(list, %{}, fn
+      %{"step" => step, "key" => key} = s, acc when is_binary(step) and is_binary(key) ->
+        Map.update(acc, step, %{key => s["value"]}, &Map.put(&1, key, s["value"]))
+
+      _other, acc ->
+        acc
+    end)
+  end
+
+  defp settings(_none), do: nil
 
   defp answer(conn, h, key, ok) when ok == :ok or (is_tuple(ok) and elem(ok, 0) == :ok) do
     # The household's queue notice (sunna#80): a resident's schedule is

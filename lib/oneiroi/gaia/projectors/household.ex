@@ -282,6 +282,7 @@ defmodule Oneiroi.Gaia.Projectors.Household do
         template: e.template,
         project: e.project,
         roles: e.roles,
+        settings: e.settings,
         set_at: e.at
       },
       on_conflict: [
@@ -291,6 +292,7 @@ defmodule Oneiroi.Gaia.Projectors.Household do
           template: e.template,
           project: e.project,
           roles: e.roles,
+          settings: e.settings,
           set_at: e.at
         ]
       ],

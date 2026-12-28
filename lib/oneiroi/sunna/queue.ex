@@ -628,6 +628,13 @@ defmodule Oneiroi.Sunna.Queue do
     do: Templates.layers_for(household_id, attrs, owner)
   )
 
+  @doc "See `Service.schedule_settings_fault/4`."
+  @spec schedule_settings_fault(String.t(), String.t() | nil, map() | nil, boolean()) ::
+          String.t() | nil
+  defexport(schedule_settings_fault(household_id, template, settings, witness?),
+    do: Service.schedule_settings_fault(household_id, template, settings, witness?)
+  )
+
   @doc "See `Templates.resolve/4`."
   defexport(templates_resolve(household_id, layers, owner, attrs),
     do: Templates.resolve(household_id, layers, owner, attrs)

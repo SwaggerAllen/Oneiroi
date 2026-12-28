@@ -26,7 +26,8 @@ defmodule OneiroiWeb.QueuePluginJSON do
       "TemplateSchedule" => template_schedule(),
       "TemplateSchedules" =>
         obj(%{zone: str(), schedules: %Schema{type: :array, items: ref("TemplateSchedule")}}),
-      "ScheduleBody" => schedule_body()
+      "ScheduleBody" => schedule_body(),
+      "ScheduleSetting" => schedule_setting()
     }
   end
 
@@ -193,7 +194,19 @@ defmodule OneiroiWeb.QueuePluginJSON do
                 key: str(),
                 verbs: %Schema{type: :array, items: str()},
                 holders: %Schema{type: :array, items: str()},
-                gated: bool()
+                gated: bool(),
+                settings: %Schema{
+                  type: :array,
+                  description:
+                    "The settings its manifest declares (sunna/queue#36), for a template or a schedule to give.",
+                  items:
+                    obj(%{
+                      key: str(),
+                      kind: str(),
+                      bound: %Schema{type: :integer, nullable: true},
+                      witness_only: bool()
+                    })
+                }
               })
           },
           asks: %Schema{type: :array, items: obj(%{key: str(), label: str(), kind: str()})},
@@ -248,11 +261,30 @@ defmodule OneiroiWeb.QueuePluginJSON do
           template: str(),
           project: nstr(),
           holders: %Schema{type: :object, additionalProperties: str()},
+          settings: %Schema{type: :array, items: ref("ScheduleSetting")},
           holds: holds(),
           last_day: nstr(),
           last_outcome: nstr()
         },
         "A schedule that names a template (sunna/checkins#3, #6): never a plugin (A56)."
+      )
+
+  defp schedule_setting,
+    do:
+      obj(
+        %{
+          step: %Schema{
+            type: :string,
+            description:
+              "The template step it is given to: its position, `2.1`, or `2.1/<assignee>` for one resident's step held by each resident."
+          },
+          key: str(),
+          value: %Schema{
+            description:
+              "The value: text, a number, true or false, or a list of the catalog's parts."
+          }
+        },
+        "A setting a schedule gives a step of its template (sunna/queue#36)."
       )
 
   defp schedule_body,
@@ -273,6 +305,11 @@ defmodule OneiroiWeb.QueuePluginJSON do
           template: str(),
           project: str(),
           holders: %Schema{type: :object, additionalProperties: str()},
+          settings: %Schema{
+            type: :array,
+            items: ref("ScheduleSetting"),
+            description: "Its steps' settings, whole; left out keeps what it gave."
+          },
           holds: holds()
         },
         "What setting a schedule sends (sunna/checkins#3, #6).",
@@ -368,6 +405,13 @@ defmodule OneiroiWeb.QueuePluginJSON do
       template: c.template,
       project: c.project,
       holders: Map.get(c, :roles) || %{},
+      settings:
+        for(
+          {step, values} <- Enum.sort(Map.get(c, :settings) || %{}),
+          is_map(values),
+          {key, value} <- Enum.sort(values),
+          do: %{step: to_string(step), key: to_string(key), value: value}
+        ),
       holds: %{quiet_hours: "quiet_hours" in holds, digest: "digest" in holds},
       last_day: Map.get(c, :last_day),
       last_outcome: Map.get(c, :last_outcome)

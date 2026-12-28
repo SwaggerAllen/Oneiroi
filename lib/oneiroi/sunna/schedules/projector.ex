@@ -34,6 +34,7 @@ defmodule Oneiroi.Sunna.Schedules.Projector do
         project: e.project,
         roles: e.roles,
         holds: e.holds,
+        settings: e.settings,
         changed_day: e.day,
         set_at: e.at
       },
@@ -267,7 +268,7 @@ defmodule Oneiroi.Sunna.Schedules.Projector do
   # names none (version 2) keeps them.
   defp schedule_fields(multi, resident_id, key, from) do
     set =
-      for k <- [:template, :project, :roles, :holds],
+      for k <- [:template, :project, :roles, :holds, :settings],
           v = Map.get(from, k, Map.get(from, Atom.to_string(k))),
           not is_nil(v),
           do: {k, v}

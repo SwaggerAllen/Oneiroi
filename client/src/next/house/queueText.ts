@@ -185,7 +185,14 @@ export interface TemplateSpec {
   action?: string | null;
   optional?: boolean;
   throwback?: string | null;
+  /** Its activity plugin, `<key>@<version>` (sunna/queue#27); none resolves by its verb. */
+  plugin?: string | null;
+  /** The values it gives its plugin's settings (sunna/queue#36); on a step held by each resident, `each` gives each one's own. */
+  settings?: StepSettings | null;
 }
+
+/** A template step's settings: name to value, and on a step held by each resident, `each`, assignee to name to value. */
+export type StepSettings = Record<string, unknown> & { each?: Record<string, Record<string, unknown>> };
 
 /** "2.1": layer 2's first activity, the position a throwback names. */
 export const position = (layer: number, index: number) => `${layer + 1}.${index + 1}`;
@@ -274,8 +281,13 @@ export const ROLE_WORDS: Record<string, string> = {
   witness: 'the witness',
   peer: 'a resident other than the author, chosen at opening',
   builder: "the owner's attached coder",
+  resident: 'a resident the opener or the schedule names',
+  'each-resident': 'each resident, one step each',
   unknown: 'not known yet',
 };
+
+/** The roles a template step may be held by (sunna#150, sunna/queue#36), as the editor offers them: values `role:<name>`. */
+export const TEMPLATE_ROLES = ['author', 'witness', 'peer', 'builder', 'resident', 'each-resident'] as const;
 
 /** The roles a new task's form chooses holders for (sunna#150), in the order it asks. */
 export const OPENING_ROLES = ['author', 'peer', 'witness', 'builder'] as const;

@@ -299,6 +299,44 @@ defmodule Oneiroi.Sunna.Queue.Service do
     )
   end
 
+  @doc """
+  The first setting a schedule gives a template's steps that their
+  plugins do not let it give (sunna/queue#36, sunna/checkins#3), named,
+  or nil: `settings` is position (`"2.1"`, or `"2.1/<assignee>"`) to
+  name to value, read as the opening reads the opener's; `witness?`
+  whether a witness sets the schedule, who alone gives a witness's
+  setting. A position the template has no step at is named too.
+  """
+  def schedule_settings_fault(household_id, template, settings, witness?) do
+    case is_map(settings) && Reads.template(household_id, template) do
+      %{layers: %{"layers" => layers}} ->
+        unplaced =
+          Enum.find(Map.keys(settings), fn position ->
+            not placed?(layers, position)
+          end)
+
+        if unplaced,
+          do: "#{template} has no step #{unplaced}",
+          else: Rules.settings_fault(given_steps(layers, settings), :schedule, witness?)
+
+      _none ->
+        nil
+    end
+  end
+
+  defp placed?(layers, position) do
+    [at | _] = String.split(to_string(position), "/", parts: 2)
+
+    with [i, j] <- String.split(at, "."),
+         {i, ""} when i > 0 <- Integer.parse(i),
+         {j, ""} when j > 0 <- Integer.parse(j),
+         %{} <- layers |> Enum.at(i - 1, []) |> Enum.at(j - 1) do
+      true
+    else
+      _ -> false
+    end
+  end
+
   # Each setting given at opening on the template step it names by
   # position (`"2.1"`, or `"2.1/<assignee>"` for one resident's step).
   defp given_steps(template, given) do

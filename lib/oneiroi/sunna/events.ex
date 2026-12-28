@@ -27,11 +27,15 @@ defmodule Oneiroi.Sunna.Events do
     # makes it a schedule (sunna/checkins#3): `template`, `project`,
     # `roles` (the holder of each role the template leaves open) and
     # `holds` (sunna/checkins#6); nil on an older event, filled once by
-    # the conversion (`CheckinsConverted`, sunna/checkins#9). No `added:`:
-    # the upcast below fills `parts`, so it is written by hand (the option
-    # generates the identity upcaster, which this one would override).
+    # the conversion (`CheckinsConverted`, sunna/checkins#9). Version 4
+    # adds `settings`, the values the schedule gives its template's steps
+    # (sunna/queue#36): template position (`"1.1"`, or `"2.1/<assignee>"`
+    # for one resident's step) to name to value; nil on an older event, a
+    # schedule giving none. No `added:`: the upcast below fills `parts`,
+    # so it is written by hand (the option generates the identity upcaster,
+    # which this one would override).
     use Oneiroi.Event,
-      version: 3,
+      version: 4,
       fields: [
         :id,
         :key,
@@ -43,7 +47,8 @@ defmodule Oneiroi.Sunna.Events do
         :template,
         :project,
         :roles,
-        :holds
+        :holds,
+        :settings
       ]
   end
 
@@ -54,10 +59,10 @@ defmodule Oneiroi.Sunna.Events do
 
   defmodule CheckinChanged do
     # Carries the day it was changed on, so one changed after its time
-    # today waits for tomorrow (spec §6.7). Versions 2 and 3 as CheckinSet's;
+    # today waits for tomorrow (spec §6.7). Versions 2 to 4 as CheckinSet's;
     # no `added:`, since the upcast fills `parts` and is written by hand.
     use Oneiroi.Event,
-      version: 3,
+      version: 4,
       fields: [
         :id,
         :key,
@@ -69,7 +74,8 @@ defmodule Oneiroi.Sunna.Events do
         :template,
         :project,
         :roles,
-        :holds
+        :holds,
+        :settings
       ]
   end
 
