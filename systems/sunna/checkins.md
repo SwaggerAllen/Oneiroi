@@ -11,6 +11,7 @@ paths:
   - test/oneiroi/sunna/checkin_fixture_test.exs
   - test/oneiroi/sunna/checkins_test.exs
   - test/oneiroi/sunna/hour_test.exs
+  - test/oneiroi/sunna/plugins_checkins_test.exs
   - test/oneiroi/sunna/scene_pass_test.exs
   - test/oneiroi/sunna/schedule_test.exs
   - test/oneiroi/sunna/schedules_test.exs
