@@ -50,6 +50,13 @@ defmodule OneiroiWeb.DocumentContextJSON do
         },
         tasks: %Schema{type: :array, items: ref("QueueTaskRef")},
         review: nullable_ref("QueueCard"),
+        review_actions: %Schema{
+          type: :array,
+          nullable: true,
+          items: ref("QueueAction"),
+          description:
+            "The caller's actions on the open review (sunna/queue#22, client#53), from the one check its decision runs; absent or null, the review controls show none and say so."
+        },
         merge: %Schema{
           type: :object,
           nullable: true,

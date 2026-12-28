@@ -31,6 +31,8 @@ defmodule OneiroiWeb.QueueJSON do
       "QueueSortPreview" => sort_preview(),
       "QueueWaiting" => waiting(),
       "QueueTaskPage" => task_page(),
+      "QueueAction" => action(),
+      "QueueActions" => actions(),
       "QueueTaskWait" => task_wait(),
       "QueueTaskRef" => task_ref(),
       "QueueMerge" => merge(),
@@ -1209,6 +1211,12 @@ defmodule OneiroiWeb.QueueJSON do
       ],
       properties: %{
         task: ref("QueueTask"),
+        actions: %Schema{
+          allOf: [ref("QueueActions")],
+          nullable: true,
+          description:
+            "What the caller may do on the task, its steps and its questions (sunna/queue#22), each action from the one check its command runs; absent or null, the page shows no actions and says so (client#53)."
+        },
         restore: %Schema{
           type: :object,
           nullable: true,
@@ -1290,6 +1298,80 @@ defmodule OneiroiWeb.QueueJSON do
         waits_on: %Schema{type: :array, items: ref("QueueTaskWait")},
         waiting_tasks: %Schema{type: :array, items: ref("QueueTaskWait")},
         history: history_lines()
+      }
+    }
+  end
+
+  defp action do
+    %Schema{
+      title: "QueueAction",
+      description:
+        "One action the caller may take (sunna/queue#22): enabled when the command would be accepted now; else every reason that holds, the questionable mark first, then an open question, then the state, each the refusal the command gives, in its words. An action the caller could never take there is absent.",
+      type: :object,
+      additionalProperties: false,
+      required: [:action, :enabled, :reasons, :needs, :returns, :ends_listen],
+      properties: %{
+        action: %Schema{
+          type: :string,
+          description:
+            "On a step: take, finish, fail, block, skip, reopen, assign, hand_off, own_layer, attach_pr, approve, changes, declined, waive, unwaive, runs_back, withdraw_close. On a question: answer, route, withdraw, supersede. On the task: new_activity, wait, stop_waiting, labels, mark, mark_concern, mark_proceed, mark_revise, mark_drop, mark_refer, mark_withdraw, waive_all, unwaive_all, note, reset, reset_documents, drop, archive."
+        },
+        enabled: %Schema{type: :boolean},
+        reasons: %Schema{
+          type: :array,
+          items: %Schema{
+            type: :object,
+            additionalProperties: false,
+            required: [:kind, :site, :words],
+            properties: %{
+              kind: %Schema{type: :string},
+              site: %Schema{type: :string},
+              words: %Schema{type: :string}
+            }
+          }
+        },
+        needs: %Schema{
+          type: :array,
+          items: %Schema{type: :string},
+          description:
+            "The inputs the command needs: note, reason, assignee, artifact, answer, task, question, labels, outcome."
+        },
+        returns: %Schema{
+          type: :array,
+          items: %Schema{type: :string},
+          description: "The later steps it sends back to waiting (sunna#116, sunna#131), by id."
+        },
+        ends_listen: %Schema{
+          type: :boolean,
+          description: "It ends a listening step's listen (sunna#216)."
+        },
+        on: %Schema{
+          type: :integer,
+          nullable: true,
+          description: "Stop waiting: the task it stops waiting on."
+        }
+      }
+    }
+  end
+
+  defp actions do
+    %Schema{
+      title: "QueueActions",
+      description:
+        "The caller's actions on one task (sunna/queue#22): the task's own, each step's by its id and each question's by its citation.",
+      type: :object,
+      additionalProperties: false,
+      required: [:task, :steps, :questions],
+      properties: %{
+        task: %Schema{type: :array, items: ref("QueueAction")},
+        steps: %Schema{
+          type: :object,
+          additionalProperties: %Schema{type: :array, items: ref("QueueAction")}
+        },
+        questions: %Schema{
+          type: :object,
+          additionalProperties: %Schema{type: :array, items: ref("QueueAction")}
+        }
       }
     }
   end

@@ -374,6 +374,8 @@ export interface DocumentContext {
   mine: DocThreadSummary | null;
   resident_id: string | null;
   review: QueueCard | null;
+  /** The caller's actions on the open review (sunna/queue#22, client#53), from the one check its decision runs; absent or null, the review controls show none and say so. */
+  review_actions?: QueueAction[] | null;
   /** The revision this screen shows: its pin, a pull request's head, the house's or her repository's commit; what an approval here names (sunna#110). */
   revision: string | null;
   tasks: QueueTaskRef[];
@@ -1143,6 +1145,29 @@ export interface ProfileEntry {
   sites: string[];
 }
 
+/** One action the caller may take (sunna/queue#22): enabled when the command would be accepted now; else every reason that holds, the questionable mark first, then an open question, then the state, each the refusal the command gives, in its words. An action the caller could never take there is absent. */
+export interface QueueAction {
+  /** On a step: take, finish, fail, block, skip, reopen, assign, hand_off, own_layer, attach_pr, approve, changes, declined, waive, unwaive, runs_back, withdraw_close. On a question: answer, route, withdraw, supersede. On the task: new_activity, wait, stop_waiting, labels, mark, mark_concern, mark_proceed, mark_revise, mark_drop, mark_refer, mark_withdraw, waive_all, unwaive_all, note, reset, reset_documents, drop, archive. */
+  action: string;
+  enabled: boolean;
+  /** It ends a listening step's listen (sunna#216). */
+  ends_listen: boolean;
+  /** The inputs the command needs: note, reason, assignee, artifact, answer, task, question, labels, outcome. */
+  needs: string[];
+  /** Stop waiting: the task it stops waiting on. */
+  on?: number | null;
+  reasons: ({ kind: string; site: string; words: string; })[];
+  /** The later steps it sends back to waiting (sunna#116, sunna#131), by id. */
+  returns: string[];
+}
+
+/** The caller's actions on one task (sunna/queue#22): the task's own, each step's by its id and each question's by its citation. */
+export interface QueueActions {
+  questions: Record<string, QueueAction[]>;
+  steps: Record<string, QueueAction[]>;
+  task: QueueAction[];
+}
+
 /** One activity of a task, as its row holds it, with whether its type is gated. */
 export interface QueueActivity {
   act_id: string;
@@ -1680,6 +1705,8 @@ export interface QueueTask {
 
 /** One task's page (§2.4): the task (its closed line, sunna#147), its layers of activities in order, the tasks it waits on and those waiting on it (sunna#144), and its history oldest first. */
 export interface QueueTaskPage {
+  /** What the caller may do on the task, its steps and its questions (sunna/queue#22), each action from the one check its command runs; absent or null, the page shows no actions and says so (client#53). */
+  actions?: QueueActions | null;
   /** What the task's links carry (client#36): the caller's unread in its threads, and its open questions. */
   counts: { chat_unread: number; open_questions: number; };
   /** A task with a decision transfer: its frozen proposal (sunna#152), the approval nearest before the transfer, its review, document and pin; null when there is none yet. */
