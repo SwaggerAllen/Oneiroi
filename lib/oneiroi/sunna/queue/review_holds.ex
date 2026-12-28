@@ -249,7 +249,9 @@ defmodule Oneiroi.Sunna.Queue.ReviewHolds do
       a.view == "failed" ->
         hold("failed", "failed: #{a.reason || "no reason given"}", reason: a.reason)
 
-      a.view == "waiting" and (page.waits_on || []) != [] ->
+      # A task waiting on another task offers none of its steps not yet
+      # started (sunna#144).
+      a.status == "pending" and (page.waits_on || []) != [] ->
         ns = Enum.map(page.waits_on, & &1.number)
         hold("task_waits", "task waits on #{Enum.map_join(ns, ", ", &"##{&1}")}", tasks: ns)
 
