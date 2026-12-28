@@ -1631,7 +1631,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
 
       keys =
         Enum.map(s["anchors"] ++ s["placed"] ++ (s["waypoints"] || []), &local.(&1["citation"])) ++
-          Enum.map(s["draws"], local)
+          Enum.map(s["draws"] || [], local)
 
       metas = splat_metas(turn.resident_id, keys)
       labels = &(get_in(metas, [local.(&1["citation"]), :labels]) || [])
