@@ -1731,31 +1731,48 @@ defmodule Oneiroi.Sunna.Queue.Service do
   # moved to its task streams first, the first time (sunna#126).
   defp on_task(h, actor, %type{} = c)
        when type in [C.ReopenActivity, C.BlockActivity, C.DropTask, C.SkipActivity] do
-    with :ok <- member(h, actor) do
-      case Reads.task(h, c.task) do
-        # A task a schedule opened has its steps started by the schedule
-        # (sunna/checkins#5): a reopen is its retry, and its skip, block and
-        # drop end the step's live run first.
-        %{task: %{checkin: s}} when is_map(s) and type == C.ReopenActivity ->
-          scheduled_steps().retry_step(h, c.task, c.act, c.note, actor)
-
-        # A session's step is never reopened while its resident's
-        # delegated sessions are off (agathos-daimon#75, sunna#267).
-        %{task: %{session: %{}, owner: "resident:" <> id}} when type == C.ReopenActivity ->
-          reopen_session(h, c, id)
-
-        %{task: %{checkin: s}} when is_map(s) ->
-          scheduled_steps().manual_step(h, c)
-
-        _ ->
-          moved(h, c)
-      end
-    end
+    with :ok <- member(h, actor), do: on_page(h, actor, c, Reads.task(h, c.task))
   end
 
   defp on_task(household_id, actor, command) do
     with :ok <- member(household_id, actor), do: moved(household_id, command)
   end
+
+  # A task a schedule opened has its steps started by the schedule
+  # (sunna/checkins#5): a reopen is its retry, and its skip, block and drop
+  # end the step's live run first. So does a step whose run is the
+  # scheduled steps' in any task (a platform step delivering its own run,
+  # sunna/checkins#8).
+  defp on_page(h, actor, %C.ReopenActivity{} = c, %{task: task} = page) do
+    if is_map(task.checkin) or own_run?(page, c.act),
+      do: scheduled_steps().retry_step(h, c.task, c.act, c.note, actor),
+      else: reopen(h, c, page)
+  end
+
+  defp on_page(h, _actor, c, %{task: task} = page) do
+    if is_map(task.checkin) or own_run?(page, Map.get(c, :act)),
+      do: scheduled_steps().manual_step(h, c),
+      else: moved(h, c)
+  end
+
+  defp on_page(h, _actor, c, _none), do: moved(h, c)
+
+  # A session's step is never reopened while its resident's delegated
+  # sessions are off (agathos-daimon#75, sunna#267).
+  defp reopen(h, c, %{task: %{session: %{}, owner: "resident:" <> id}}),
+    do: reopen_session(h, c, id)
+
+  defp reopen(h, c, _page), do: moved(h, c)
+
+  # The step named is one whose run the scheduled steps keep.
+  defp own_run?(page, act) when is_binary(act) do
+    case Enum.find(List.flatten(page.layers), &(&1.act_id == act)) do
+      nil -> false
+      a -> scheduled_steps().runs_step?(a)
+    end
+  end
+
+  defp own_run?(_page, _act), do: false
 
   defp reopen_session(h, c, resident_id) do
     if Sessions.on?(resident_id),

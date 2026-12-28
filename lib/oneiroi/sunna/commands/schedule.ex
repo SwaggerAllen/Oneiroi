@@ -22,7 +22,9 @@ defmodule Oneiroi.Sunna.Commands.ConvertCheckins do
 end
 
 defmodule Oneiroi.Sunna.Commands.ChangeCheckinRun do
-  use Oneiroi.Command, fields: [:id, :household, :task, :act, :run_id, :action, :turn, :reason]
+  # `data`: what an `opened` action records on the run (sunna/checkins#8).
+  use Oneiroi.Command,
+    fields: [:id, :household, :task, :act, :run_id, :action, :turn, :reason, :data]
 end
 
 defmodule Oneiroi.Sunna.Commands.ChangeStepRun do

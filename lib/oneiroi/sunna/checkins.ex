@@ -34,6 +34,7 @@ defmodule Oneiroi.Sunna.Checkins do
   alias Oneiroi.Sunna.Checkins.Setting
 
   alias Oneiroi.Sunna.Checkins.Steps
+  alias Oneiroi.Sunna.Queue
 
   @doc false
   # The port this subsystem provides (systems/sunna/ports.md): a check-in
@@ -49,6 +50,14 @@ defmodule Oneiroi.Sunna.Checkins do
 
   @doc "Runs a scheduled step's job."
   defexport(perform_step(args), do: Steps.perform(args))
+
+  @doc "See `Steps.runs?/1`."
+  defexport(runs_step?(act), do: Steps.runs?(act))
+
+  @doc "Starts a task's steps whose runs are this subsystem's (`Steps.advance/1`)."
+  defexport(advance_task(h, n),
+    do: Queue.locked(h, fn -> Steps.advance(Queue.task(h, n)) end)
+  )
 
   @doc "See `Setting.resident/6`."
   defexport(set_resident_schedule(id, key, label, time, actor, opts),

@@ -2,7 +2,10 @@ defmodule Oneiroi.Sunna.Work.CheckinRun do
   @moduledoc """
   The one-turn runs of a scheduled task's steps on Work (sunna/checkins#5;
   the module keeps its first name, as its events do). A run with no turn
-  ends `done` with its result (`thread` on one recorded before). A claim compares its predecessor,
+  ends `done` with its result (`thread` on one recorded before). A claimed run may record
+  what its plugin's opening fixes (`opened`, its `data`) before its delivery, and a
+  retry's claim carries the data of the run it follows, so a retry reads what the
+  first run fixed (sunna/checkins#8). A claim compares its predecessor,
   including the initial nil. Keep ended runs so a delayed duplicate gets
   the original turn and outcome even after a successful retry.
   """
@@ -49,6 +52,9 @@ defmodule Oneiroi.Sunna.Work.CheckinRun do
   defp transition(%{action: "start", turn: turn} = c, %{state: "claimed"} = r)
        when is_binary(turn), do: event(c, r.number)
 
+  defp transition(%{action: "opened", data: %{}} = c, %{state: "claimed"} = r),
+    do: event(c, r.number)
+
   defp transition(%{action: a} = c, %{state: "claimed"} = r)
        when a in ["cut", "blocked", "skipped", "done", "thread"], do: event(c, r.number)
 
@@ -77,6 +83,9 @@ defmodule Oneiroi.Sunna.Work.CheckinRun do
         _ -> 0
       end
 
+    # What the run it follows fixed, carried (sunna/checkins#8).
+    data = if previous, do: Map.get(previous, :data)
+
     %{
       id: e.id,
       household: e.household,
@@ -89,12 +98,21 @@ defmodule Oneiroi.Sunna.Work.CheckinRun do
       turn: nil,
       started: nil,
       at: e.at,
-      reason: e.reason
+      reason: e.reason,
+      data: data
     }
   end
 
+  # The store reads an event's maps back with atom keys; the run keeps
+  # string keys either way.
+  defp change(r, %{action: "opened"} = e), do: Map.put(r, :data, strings(e.data))
   defp change(r, %{action: "start"} = e), do: %{r | turn: e.turn, started: e.at, state: "running"}
   defp change(r, e), do: %{r | state: e.action, reason: e.reason, at: e.at}
+
+  defp strings(map) when is_map(map) and not is_struct(map),
+    do: Map.new(map, fn {k, v} -> {to_string(k), strings(v)} end)
+
+  defp strings(other), do: other
 
   def describe(%{state: "running"} = r),
     do:

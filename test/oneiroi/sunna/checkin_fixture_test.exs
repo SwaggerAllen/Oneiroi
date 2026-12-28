@@ -64,7 +64,11 @@ defmodule Oneiroi.Sunna.CheckinFixtureTest do
         work -> Line.apply(work, e)
       end
 
-    assert [%{turn: "turn-1", state: "completed"}] = Map.values(runs.checkin_runs)
+    assert [%{turn: "turn-1", state: "completed"} = run] = Map.values(runs.checkin_runs)
+    # A version 1 line reads with no data; version 2's opening is kept
+    # on the run (sunna/checkins#8).
+    assert [%{data: nil} | _] = for(%Events.CheckinRunChanged{} = e <- events, do: e)
+    assert run.data == %{"day" => "2026-12-10"}
     assert runs.day_runs == 0 and runs.runs == %{}
   end
 end

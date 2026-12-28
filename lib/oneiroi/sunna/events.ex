@@ -96,9 +96,13 @@ defmodule Oneiroi.Sunna.Events do
   end
 
   defmodule CheckinRunChanged do
+    # Version 2 adds `data` (sunna/checkins#8): what an `opened` run
+    # records before its delivery, string keys only (the thread's day),
+    # which a retry's claim carries from the run it follows.
     use Oneiroi.Event,
-      version: 1,
-      fields: [:id, :household, :task, :act, :run_id, :action, :turn, :reason, :number]
+      version: 2,
+      added: [:data],
+      fields: [:id, :household, :task, :act, :run_id, :action, :turn, :reason, :number, :data]
   end
 
   # A step's run on the holder's work stream (sunna/work#9, #10): its

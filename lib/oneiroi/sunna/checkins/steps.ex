@@ -40,17 +40,24 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
   defp manifest(a), do: Rules.plugins_resolve(a)
   defp platform?(a), do: Rules.platform_run?(a)
 
-  # Run here: a plugin whose run is one turn or the platform's, with its
-  # callbacks named.
+  # Run here: a plugin whose run is one turn or the platform's and whose
+  # delivery is its own (its impl runs the step), in any task.
   defp one_turn?(a) do
     case manifest(a) do
       %{impl: impl, run: %{turns_to: to}} when is_atom(impl) and not is_nil(impl) ->
-        to in [:main_chat, :platform]
+        to in [:main_chat, :platform] and Code.ensure_loaded?(impl) and
+          function_exported?(impl, :run_step, 1)
 
       _ ->
         false
     end
   end
+
+  @doc """
+  Whether a step's run is this module's (a plugin whose run is one turn
+  of her chat or the platform's own, delivered by its impl), in any task.
+  """
+  def runs?(a), do: one_turn?(a)
 
   # Whose work stream a step's runs live on: the household's for a step
   # the platform runs, else its holder's.
@@ -69,7 +76,7 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
     end
   end
 
-  defp change(r, action, turn, reason, actor \\ @job) do
+  defp change(r, action, turn, reason, actor \\ @job, data \\ nil) do
     Commands.work_dispatch(%ChangeCheckinRun{
       actor: actor,
       at: Clock.now(),
@@ -80,7 +87,8 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
       run_id: r.run_id,
       action: action,
       turn: turn,
-      reason: reason
+      reason: reason,
+      data: data
     })
   end
 
@@ -127,8 +135,16 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
   end
 
   def advance(%{task: %{status: "open", household_id: h} = task, layers: layers}) do
+    backlog? = Queue.backlog_place?(task)
+
     for a <- List.flatten(layers), a.view in ["ready", "active", "blocked", "failed"] do
-      if one_turn?(a), do: reconcile(task, a, latest(h, a)), else: start_on_line(task, a)
+      cond do
+        # In a task with a backlog place only the platform's own steps
+        # start here; her steps are her line's (sunna/work#9).
+        backlog? and not (one_turn?(a) and platform?(a)) -> :ok
+        one_turn?(a) -> reconcile(task, a, latest(h, a))
+        true -> start_on_line(task, a)
+      end
     end
 
     :ok
@@ -173,6 +189,7 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
       # recorded before the generic name).
       done when done in ["done", "thread"] ->
         with :ok <- move(t, a, C.FinishActivity, note: note),
+             :ok <- fill_result(t, a, r),
              do: advance(Queue.task(t.household_id, t.number))
 
       # Finished, the next layer's steps start by who holds them
@@ -182,6 +199,36 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
              do: advance(Queue.task(t.household_id, t.number))
     end
   end
+
+  # A run with no turn finishes with its result in the slot its artifact
+  # names (sunna/checkins#8: the thread, in the slot `thread`): every
+  # step of the task left on that open slot is given it, so a review a
+  # gate act added on it reads it and may be decided.
+  defp fill_result(t, a, %{reason: result}) when is_binary(result) do
+    with %{artifact: kind} when is_atom(kind) and kind not in [nil, :none] <- manifest(a),
+         slot = Atom.to_string(kind),
+         true <- open_slot?(Queue.task(t.household_id, t.number), slot) do
+      c = %C.FillSlot{
+        actor: @job,
+        at: Clock.now(),
+        id: t.household_id,
+        task: t.number,
+        slot: slot,
+        artifact: result
+      }
+
+      with {:ok, _} <- Queue.dispatch_move(c), do: :ok
+    else
+      _ -> :ok
+    end
+  end
+
+  defp fill_result(_t, _a, _r), do: :ok
+
+  defp open_slot?(%{layers: layers}, slot),
+    do: Enum.any?(List.flatten(layers), &(&1.artifact == "slot:" <> slot))
+
+  defp open_slot?(_page, _slot), do: false
 
   defp abandoned?(r) do
     DateTime.diff(Clock.now(), r.at) > 120 and
@@ -474,12 +521,31 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
 
   defp run(r, a, %{impl: impl}, ctx) do
     if platform?(a) do
-      case impl.run_step(ctx) do
-        {:ok, result} -> finish(r, "done", nil, result)
+      case opened(r, impl, ctx) do
+        {:ok, ctx} -> platform_result(r, impl.run_step(ctx))
+        {:finish, note} -> finish(r, "done", nil, note)
         error -> cut(r, failure(error))
       end
     else
       answer(r, impl.run_step(ctx))
+    end
+  end
+
+  defp platform_result(r, {:ok, result}), do: finish(r, "done", nil, result)
+  defp platform_result(r, error), do: cut(r, failure(error))
+
+  # The plugin's opening (sunna/checkins#8): what it fixes for the run is
+  # recorded on it before the delivery, once; a run that already carries
+  # it (a retry's claim carries its predecessor's) is not opened again.
+  defp opened(%{data: %{} = data}, _impl, ctx), do: {:ok, put_in(ctx, [:run, :recorded], data)}
+
+  defp opened(r, impl, ctx) do
+    if Code.ensure_loaded?(impl) and function_exported?(impl, :opening, 1) do
+      with {:ok, %{} = data} <- impl.opening(ctx),
+           {:ok, [_]} <- change(r, "opened", nil, nil, @job, data),
+           do: {:ok, put_in(ctx, [:run, :recorded], data)}
+    else
+      {:ok, ctx}
     end
   end
 
@@ -540,7 +606,7 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
         artifact: Map.get(a, :artifact),
         settings: settings(task, a, s)
       },
-      run: %{id: r.run_id, number: r.number, holder: r.id},
+      run: %{id: r.run_id, number: r.number, holder: r.id, recorded: Map.get(r, :data)},
       resident_id: Rules.assignee_resident_id(a.assignee),
       state: %{},
       slots: slots(page, a)
@@ -572,11 +638,16 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
   def local(_), do: %{day: nil, time: nil, zone: nil}
 
   # A step's settings (sunna/queue#36): the task's own where it carries
-  # them, else the snapshot's (the schedule's, then the holder's own).
+  # them, else the step's frozen ones in a task no schedule opened (one
+  # opened by hand), else the snapshot's (the schedule's, then the
+  # holder's own).
   defp settings(task, a, s) do
-    case Map.get(task, :settings) do
-      %{} = by_step when is_map_key(by_step, a.act_id) ->
+    case {Map.get(task, :settings), Map.get(a, :settings)} do
+      {%{} = by_step, _} when is_map_key(by_step, a.act_id) ->
         by_step[a.act_id]
+
+      {_, %{} = own} when map_size(own) > 0 and map_size(s) == 0 ->
+        own
 
       _ ->
         base =
