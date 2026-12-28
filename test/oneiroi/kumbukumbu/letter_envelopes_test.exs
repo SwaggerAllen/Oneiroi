@@ -1,5 +1,5 @@
 defmodule Oneiroi.Kumbukumbu.LetterEnvelopesTest do
-  # Every house letter's envelope, derived (kumbukumbu#241, apsu#79):
+  # Every house letter's envelope, derived (kumbukumbu/letters#2, apsu#79):
   # the letters without their words, folded by the transform the rows are
   # written with, read by the inbox, the answers and the tick at a cost
   # that does not grow with her letters, and a letter read by its key.
@@ -137,13 +137,14 @@ defmodule Oneiroi.Kumbukumbu.LetterEnvelopesTest do
     assert Kumbukumbu.inbox(c.id, c.chat) == []
     assert cost.() == cold_n
 
-    # Warm, the envelopes cost nothing, and an inbox with nothing unread
-    # only its reader's lookup.
+    # Warm, the envelopes and the late answers cost nothing; the inbox and
+    # the waiting answers read no envelopes, their membership a predicate
+    # of their one statement (kumbukumbu/letters#2), so they cost warm what
+    # they cost cold.
     warm()
     Kumbukumbu.envelopes(c.id)
-    [envelopes, cold_inbox, _, _] = cold_n
-    assert [0, inbox, 0, 0] = cost.()
-    assert inbox == cold_inbox - envelopes
+    [_envelopes, cold_inbox, cold_waiting, _] = cold_n
+    assert [0, ^cold_inbox, ^cold_waiting, 0] = cost.()
   end
 
   test "a rebuild of her letters reads them live until reseeded, and then from memory", c do

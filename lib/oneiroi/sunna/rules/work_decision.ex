@@ -28,12 +28,24 @@ defmodule Oneiroi.Sunna.Rules.WorkDecision do
   @doc "The queue facts that hold a step back before its work line's limits apply."
   def step_hold(%{scheduled_checkin: true}), do: {:closed, :checkin}
 
+  # A task in triage is worked by no one (sunna/queue#6); a step whose
+  # close waits for triage or a spin-off has ended its run (sunna/queue#7,
+  # #11).
+  def step_hold(%{triage: "open", act: act}), do: {:triage, act}
+
+  def step_hold(%{held_close: %{} = held, act: act}) when map_size(held) > 0,
+    do: {:held_close, act, held["why"] || held[:why]}
+
   def step_hold(%{mark: m}) when is_map(m),
     do: {:questionable, "Questionable — #{m["marker"]} asked #{m["question"]}"}
 
   def step_hold(%{view: view, rest: %{questions: [_ | _] = open}})
       when view in ["ready", "active"],
       do: {:questions, open}
+
+  def step_hold(%{view: view, rest: %{spin_off: [task | _]}, act: act})
+      when view in ["ready", "active"],
+      do: {:task_waits, act, task}
 
   def step_hold(%{view: "ready", task_waits: [%{number: task} | _], act: act}),
     do: {:task_waits, act, task}

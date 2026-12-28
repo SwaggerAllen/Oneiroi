@@ -40,18 +40,13 @@ defmodule Oneiroi.Seshat.Household.PassageIndex do
   alias Oneiroi.Seshat.Household.HousePassage
   alias Oneiroi.Seshat.Household.Units
   alias Oneiroi.Seshat.Library
+  alias Oneiroi.Seshat.Workspace
 
   def model, do: Config.fetch!(:kumbukumbu, :embedding_model)
-  def chunks(r), do: Library.passage_splitter_chunk(r.text, Config.fetch!(:seshat, :chunk_chars))
+  def chunks(r), do: Workspace.house_unit_chunks(r)
 
-  @doc "A unit's passages' key: its unit, revision, projection, domains, model and chunks."
-  def stamp(r) do
-    :crypto.hash(
-      :sha256,
-      :erlang.term_to_binary({r.unit, r.revision, r.projection, r.domains, model(), chunks(r)})
-    )
-    |> Base.encode16(case: :lower)
-  end
+  @doc "A unit's passages' key: its unit, revision, projection, domains, model and chunks (`Workspace.house_unit_stamp/1`, which its row stores)."
+  def stamp(r), do: Workspace.house_unit_stamp(r)
 
   @doc """
   One bounded pass for the house of the resident `id`, who pays it
@@ -141,6 +136,16 @@ defmodule Oneiroi.Seshat.Household.PassageIndex do
   def status(_house, []), do: :ready
 
   def status(%{id: house}, rows), do: if(missing(house, rows) == [], do: :ready, else: :degraded)
+
+  @doc """
+  `status/2` for every unit her recall reaches in the house, read from
+  the unit rows (seshat/household#5) rather than a load of the house.
+  """
+  def status_reached(%{id: house}) do
+    if Workspace.house_units_waiting?(house, &missing(house, &1)),
+      do: :degraded,
+      else: :ready
+  end
 
   @doc "A deliberate search's meaning half: its query embedded once, searched against the vectors there."
   def search(id, actor, w, rows, query) do
@@ -366,6 +371,57 @@ defmodule Oneiroi.Seshat.Household.PassageIndex do
         "house passage read"
       )
     end)
+  end
+
+  @doc """
+  The nearest passages to `vector` of every unit her recall reaches in
+  the house `house` past `excluded` (their cite keys), `{unit,
+  position, distance}`: the stamps are the unit rows' own
+  (seshat/household#5), read in the statement, never a list the turn
+  built from the house whole; bounded as `nearest/4`.
+  """
+  def nearest_reached(house, excluded, vector, limit) do
+    {stored, computed} = Workspace.house_units_stamps(house, excluded)
+    set = Workspace.house_units_count(house, excluded)
+
+    Scope.platform(fn ->
+      Nearest.bounded(
+        fn ->
+          Nearest.nearest(
+            "seshat_house_passage_hnsw",
+            limit,
+            &reached(house, vector, {stored, computed}, limit, &1),
+            set: set
+          )
+        end,
+        [],
+        "house passage read"
+      )
+    end)
+  end
+
+  defp reached(house, vector, {stored, computed}, limit, approximate) do
+    candidates =
+      from(p in HousePassage,
+        where:
+          p.house == ^house and p.model == ^model() and p.projection == 1 and
+            (p.stamp in subquery(stored) or p.stamp in ^computed),
+        select: %{
+          unit: p.unit,
+          position: p.position,
+          distance: cosine_distance(p.embedding, ^vector)
+        }
+      )
+      |> Nearest.candidates(vector, limit, approximate)
+
+    Repo.all(
+      from(c in subquery(candidates),
+        order_by: [c.distance, c.position, c.unit],
+        limit: ^limit,
+        select: {c.unit, c.position, c.distance}
+      ),
+      Nearest.savepoint()
+    )
   end
 
   @doc false

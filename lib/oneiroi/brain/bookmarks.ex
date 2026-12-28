@@ -64,6 +64,12 @@ defmodule Oneiroi.Brain.Bookmarks do
   alias Oneiroi.Brain.Bookmarks.LabelPropagation
   alias Oneiroi.Brain.Bookmarks.NightPasses
   alias Oneiroi.Brain.Bookmarks.Nouns
+  alias Oneiroi.Brain.Bookmarks.Traversal
+
+  @doc "See `Oneiroi.Brain.Bookmarks.Traversal.splat_answer/4`."
+  defexport(splat_answer(turn, n, view, from),
+    do: Traversal.splat_answer(turn, n, view, from)
+  )
 
   @doc "See `Oneiroi.Brain.Bookmarks.FreeTime.history/3`."
   defexport(free_time_history(resident_id, limit, writes),

@@ -103,3 +103,8 @@ A review approves the revision it names, so the screen must show exactly that re
 
 ## #42
 An optimistic decision can show a review approved that the server refused, or lose a refusal's reason. Telling a failed send apart from a decision that refuses keeps asking for changes from reading as an error, and rereading after an uncertain answer keeps the screen from claiming a review is undecided when the send landed. Retrying only at the same revision keeps an approval tied to the words that were read.
+
+## #43
+The witness talks to a resident's task session where he already reads the task's threads, so the entries sit beside the thread in Work's Chat. It is drawn as Work's other chats are because it is the same conversation, and a view of its own would need a design step nobody asked for. The box says it is not where decisions are made because a conversation reads like a place to approve things. A resident who has not agreed shows only as existing, because her words are not his to read; the server refuses the read so that the screen is never the only thing keeping them.
+## #44
+Triage is the witness's daily decision, so it gets a place of its own beside the backlog it feeds, and the count in Work's header keeps a held step from going unnoticed. The card shows what each decision will do before it is made, because a fold moves waits and an accept can schedule work at once. Triage may ship before the backlog's tabs, and only the way in should differ between the two orders: one address for both keeps links and Back working, and having whichever ships second do the joining means no follow-up task is owed for it. A task in triage is not in the backlog, so its cards stay out of the backlog's rows.

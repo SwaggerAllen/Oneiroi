@@ -32,6 +32,10 @@ defmodule Oneiroi.Kumbukumbu.MemoryStore do
   defexport(bookmark_identities(arg1), do: Queries.bookmark_identities(arg1))
 
   defexport(bookmarks, do: Queries.bookmarks())
+  defexport(bookmarks_numbered(arg1), do: Queries.bookmarks_numbered(arg1))
+  defexport(bookmarks_among(arg1), do: Queries.bookmarks_among(arg1))
+  defexport(bookmarks_recall(arg1, arg2), do: Queries.bookmarks_recall(arg1, arg2))
+  defexport(bookmarks_recall(arg1, arg2, arg3), do: Queries.bookmarks_recall(arg1, arg2, arg3))
 
   defexport(bookmarks_page(arg1, arg2, arg3, arg4),
     do: Queries.bookmarks_page(arg1, arg2, arg3, arg4)
@@ -47,11 +51,21 @@ defmodule Oneiroi.Kumbukumbu.MemoryStore do
 
   defexport(house_letter(arg1, arg2), do: Queries.house_letter(arg1, arg2))
 
+  defexport(house_letter_noticed(arg1, arg2), do: Queries.house_letter_noticed(arg1, arg2))
+
   defexport(house_letter_turns(arg1, arg2), do: Queries.house_letter_turns(arg1, arg2))
 
   defexport(house_letters(arg1), do: Queries.house_letters(arg1))
 
   defexport(house_letters_numbered(arg1, arg2), do: Queries.house_letters_numbered(arg1, arg2))
+
+  defexport(house_letters_unread(arg1, arg2), do: Queries.house_letters_unread(arg1, arg2))
+
+  defexport(letter_noticed, span: false, do: Queries.noticed())
+
+  defexport(house_letters_recall(arg1, arg2, arg3),
+    do: Queries.house_letters_recall(arg1, arg2, arg3)
+  )
 
   defexport(house_letters_to(arg1), test: true, do: Queries.house_letters_to(arg1))
 
@@ -64,6 +78,7 @@ defmodule Oneiroi.Kumbukumbu.MemoryStore do
   defexport(open_proposals, do: Queries.open_proposals())
 
   defexport(pinned_bookmarks, do: Queries.pinned_bookmarks())
+  defexport(pinned_numbers, do: Queries.pinned_numbers())
 
   defexport(proposals_in(arg1), do: Queries.proposals_in(arg1))
 

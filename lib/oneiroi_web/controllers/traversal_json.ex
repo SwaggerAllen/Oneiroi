@@ -19,7 +19,9 @@ defmodule OneiroiWeb.TraversalJSON do
       "TraversalItem" => item_schema(),
       "TraversalRoute" => route_schema(),
       "TraversalStep" => step_schema(),
-      "TraversalCut" => cut_schema()
+      "TraversalCut" => cut_schema(),
+      "TraversalSplat" => splat_schema(),
+      "TraversalWithheld" => withheld_schema()
     }
   end
 
@@ -44,16 +46,19 @@ defmodule OneiroiWeb.TraversalJSON do
       revisits: 0,
       reached: 0,
       filtered: 0,
-      notices: []
+      notices: [],
+      splat: nil
     }
 
   def run(%{row: row} = view) do
     lines = Map.get(view, :lines, %{})
 
+    splat = splat(view)
+
     %{
       id: to_string(row.number),
       origin: row.origin,
-      expression: row.expression,
+      expression: if(splat, do: view.expression, else: row.expression),
       at: row.at,
       turn_ref: row.turn_ref,
       refused: nil,
@@ -64,9 +69,33 @@ defmodule OneiroiWeb.TraversalJSON do
       revisits: view.revisits,
       reached: view.reached,
       filtered: view.filtered,
-      notices: view.notices
+      notices: if(splat, do: Enum.reject(view.notices, &withheld_notice?/1), else: view.notices),
+      splat: splat
     }
   end
+
+  # A splat's run (kumbukumbu/traversal#6): whose expression it ran, the
+  # audience a tool splat named, and its withheld line as this reader may
+  # read it (the view already left out each entry sealed from him). The
+  # line is carried here, not again among the notices.
+  defp splat(%{whose: whose} = view) when is_binary(whose),
+    do: %{
+      whose: whose,
+      audience: view.audience,
+      withheld:
+        Enum.map(
+          view.withheld,
+          &%{
+            citation: &1["citation"],
+            domains: List.wrap(&1["domains"]),
+            decision: &1["decision"]
+          }
+        )
+    }
+
+  defp splat(_view), do: nil
+
+  defp withheld_notice?(notice), do: String.starts_with?(notice, "Withheld: ")
 
   defp hop(h, lines), do: %{hop: h.hop, term: h.term, items: Enum.map(h.items, &item(&1, lines))}
 
@@ -138,7 +167,8 @@ defmodule OneiroiWeb.TraversalJSON do
         :revisits,
         :reached,
         :filtered,
-        :notices
+        :notices,
+        :splat
       ],
       properties: %{
         id: %Schema{type: :string},
@@ -154,7 +184,38 @@ defmodule OneiroiWeb.TraversalJSON do
         revisits: %Schema{type: :integer},
         reached: %Schema{type: :integer},
         filtered: %Schema{type: :integer},
-        notices: %Schema{type: :array, items: %Schema{type: :string}}
+        notices: %Schema{type: :array, items: %Schema{type: :string}},
+        splat: %Schema{allOf: [ref("TraversalSplat")], nullable: true}
+      }
+    }
+
+  defp splat_schema,
+    do: %Schema{
+      title: "TraversalSplat",
+      description:
+        "A splat's run (kumbukumbu/retrieval#11, kumbukumbu/traversal#6): whose expression ran (hers or the platform's), the audience a tool splat named (null for none), and its withheld line as this reader may read it, each entry sealed from him left out; null for any other run.",
+      type: :object,
+      additionalProperties: false,
+      required: [:whose, :audience, :withheld],
+      properties: %{
+        whose: %Schema{type: :string, enum: ["hers", "platform"]},
+        audience: nullable(:string),
+        withheld: %Schema{type: :array, items: ref("TraversalWithheld")}
+      }
+    }
+
+  defp withheld_schema,
+    do: %Schema{
+      title: "TraversalWithheld",
+      description:
+        "A record the audience's decision withheld (kumbukumbu/retrieval#15): its citation, the domains in conflict and the decision's id, never its words or a route.",
+      type: :object,
+      additionalProperties: false,
+      required: [:citation, :domains, :decision],
+      properties: %{
+        citation: %Schema{type: :string},
+        domains: %Schema{type: :array, items: %Schema{type: :string}},
+        decision: nullable(:string)
       }
     }
 
@@ -182,7 +243,11 @@ defmodule OneiroiWeb.TraversalJSON do
       required: [:citation, :kind, :rating, :route, :route_count, :routes, :line, :private],
       properties: %{
         citation: %Schema{type: :string},
-        kind: %Schema{type: :string, enum: ["bookmark", "turn"]},
+        kind: %Schema{
+          type: :string,
+          enum:
+            ~w(bookmark turn journal scenes position letter noun observation alias house document)
+        },
         rating: nullable(:number),
         route: ref("TraversalRoute"),
         route_count: %Schema{type: :integer},

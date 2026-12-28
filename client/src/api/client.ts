@@ -25,6 +25,7 @@ import type {
   BacklogArranged,
   QueueSpec,
   QueueTaskPage,
+  QueueTask,
   QueueQuestionListed,
   QueueQuestionsFilter,
   QueueAsk,
@@ -32,6 +33,8 @@ import type {
   QueueRecords,
   QueueWaiting,
   WorkThreads,
+  TaskRounds,
+  TaskSessions,
   Ask,
   WorkLine,
   NeedsYouEntry,
@@ -842,6 +845,15 @@ export interface ThreadLink {
 /** Work's Chat and a document's threads (seshat#128, #129), as the server's schemas generate them. */
 export type { WorkThreads, WorkThreadSummary, WorkThreadTask, DocThreadKind } from './types';
 
+/**
+ * A task's sessions as the viewer may reach them, and its worker
+ * (client#43, sunna/work#3, sunna/coder#3), and the rounds running in its
+ * threads (seshat/turns#2), as the server's schemas generate them.
+ * Readable and writable are the server's; the screen's hiding is never
+ * the guard.
+ */
+export type { TaskRound, TaskRounds, TaskSessionEntry, TaskSessions, TaskWorkerEntry } from './types';
+
 export interface WorkThreadsFilter {
   task?: number | null;
   project?: string | null;
@@ -869,6 +881,77 @@ export interface ReplyAnswer {
 }
 
 // ---- end of task #50's hand-written shapes
+
+// ---- triage (task #153: sunna/queue#13, client#44): hand-written, the
+// list's route answering an untyped object.
+
+/** One of the three requirements of an accept (sunna/backlog#3): on the task, proposed by its filer, or neither. */
+export type TriageRequirement = 'filled' | 'proposed' | 'missing';
+
+/** A task an agent filed and nobody has decided yet (sunna/queue#13), as the triage list carries it. */
+export interface TriageEntry {
+  number: number;
+  title: string;
+  outcome: string;
+  owner: string;
+  filer: string | null;
+  filed_at: string;
+  conversation: string | null;
+  surface: string | null;
+  /** The open step it was filed from, which it holds (sunna/queue#7); null when it holds nothing. */
+  attached: { task: number; act: string } | null;
+  /** What its filing named when it was not attached (`filed naming <act>; not attached`). */
+  named: string | null;
+  /** The step it holds: its holder, its type, whether a close of it waits on triage, whether it takes work. */
+  holds: { act: string; holder: string | null; close_waiting: boolean; type: string; takes_work: boolean } | null;
+  waits_on: { number: number; title: string; reason: string | null; set_by?: string | null; set_at?: string | null }[];
+  /** Whether its source waits on it now (sunna/queue#11). */
+  source_waits: boolean;
+  requirements: { batch: TriageRequirement; labels: TriageRequirement; layers: TriageRequirement };
+  fold: string;
+  /** Each decision open to the reader now (null), or why not, in the server's words. */
+  actions: { accept: string | null; fold: string | null; drop: string | null };
+  template: string | null;
+  mark: QueueTask['mark'] | null;
+}
+
+/** A decided filing (sunna/queue#13): what was decided, by whom, when and from which conversation. */
+export interface TriageDecided {
+  number: number;
+  title: string;
+  what: 'accepted' | 'dropped' | 'folded' | 'withdrawn';
+  by: string | null;
+  at: string | null;
+  conversation: string | null;
+  note: string | null;
+  batch: number | null;
+  labels: string[] | null;
+  source: number | null;
+}
+
+/** Triage (sunna/queue#13): the open filings, attached first; the decided, the last seven days' or all; how many are in triage and how many hold a step. */
+export interface TriageList {
+  open: TriageEntry[];
+  decided: TriageDecided[];
+  count: number;
+  holding: number;
+}
+
+/** An accept (sunna/backlog#3): the tasks, one batch and one set of labels; the source's wait set or cleared, a clear with its note. */
+export interface TriageAccept {
+  tasks: number[];
+  batch: number | null;
+  labels: string[];
+  source_waits?: boolean;
+  note?: string;
+  /** A template of the house: the task is rebuilt on it as it is accepted. */
+  template?: string | null;
+}
+
+/** Each task's own result of an accept, a refusal in the server's words. */
+export interface TriageAcceptResults {
+  results: { task: number; ok: boolean; error?: string }[];
+}
 
 /** A reset's body (sunna#205, #206): the reason when one is typed, else nothing. */
 const resetBody = (reason: string, template?: string | null): QueueResetBody => ({ ...(reason.trim() ? { reason: reason.trim() } : {}), ...(template ? { template } : {}) });
@@ -1242,6 +1325,13 @@ export const api = {
   householdMute: (thread: string | null, muted: boolean) => call<HouseMentions>('PUT', '/v1/household/mentions', { thread, muted }),
   householdReply: (thread: string, content: string) => call<ReplyAnswer>('POST', '/v1/household/replies', { thread, content }),
   /** Work's Chat (client#34): each task's threads under it, narrowed by task, project, whose and unread only. */
+  // A task's sessions for the viewer (client#43): one entry per resident on the task, and its worker.
+  householdTaskSessions: (task: number) => call<TaskSessions>('GET', `/v1/household/queue/tasks/${task}/sessions`),
+  // His first message to her on the task opens her session (sunna/work#5), or answers her open one's key; refused by the check that says no.
+  householdTaskSessionOpen: (task: number, residentId: string) => call<{ key: string }>('POST', `/v1/household/queue/tasks/${task}/sessions/${encodeURIComponent(residentId)}`),
+  // The rounds running in a task's threads, and the witness's stop of one (seshat/turns#2): refused sunna_task_round_none when none runs there.
+  householdTaskRounds: (task: number) => call<TaskRounds>('GET', `/v1/household/queue/tasks/${task}/rounds`),
+  householdTaskRoundStop: (task: number, thread: string) => call<{ ok: true }>('POST', `/v1/household/queue/tasks/${task}/rounds/stop`, { thread }),
   householdWorkThreads: (filter: WorkThreadsFilter = {}) => {
     const q = new URLSearchParams();
     if (filter.task) q.set('task', String(filter.task));
@@ -1282,6 +1372,15 @@ export const api = {
   // The house queue (sunna#80): one queue a household, every member's;
   // a succession workspace's own queue has the same routes (sunna#135, `queueApi`).
   ...queueRoutes('/v1/household/queue'),
+  /** Triage (sunna/queue#13, client#44): the house's queue alone; `all` the whole decided list. */
+  queueTriage: (all = false) => call<TriageList>('GET', `/v1/household/queue/triage${all ? '?all=true' : ''}`),
+  /** Accepts tasks from triage (sunna/backlog#3), each checked on its own. */
+  queueTriageAccept: (accept: TriageAccept) => call<TriageAcceptResults>('POST', '/v1/household/queue/triage/accept', accept),
+  /** Folds a filing back into its source (sunna/queue#9): `owing` a review's earlier work step, `read` the source's outcome as shown. */
+  queueTriageFold: (task: number, fold: { owing?: string | null; read: string | null; note?: string }) =>
+    call<{ ok: true }>('POST', `/v1/household/queue/tasks/${task}/triage/fold`, fold),
+  /** Drops a filing from triage (sunna/queue#6), its reason required. */
+  queueTriageDrop: (task: number, note: string) => call<{ ok: true }>('POST', `/v1/household/queue/tasks/${task}/triage/drop`, { note }),
   /** Around one document (the document screen): its threads, its tasks, and the review of it open for you. */
   documentContext: (citation: string) => call<DocumentContext>('GET', `/v1/documents/context?citation=${encodeURIComponent(citation)}`),
   // Her own threads (seshat#106, #107): the space she and her witness share.

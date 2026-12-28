@@ -363,6 +363,10 @@ defmodule Oneiroi.Brain.TrialTest do
     {"queue_batch_close", %{batch: 1}},
     {"queue_batch_delete", %{batch: 1, note: "test"}},
     {"queue_task_note", %{task: 1, note: "predates the pilot"}},
+    # Triage's decisions (sunna/queue#6): answered, never run.
+    {"queue_triage_accept", %{task: 1, batch: 1, labels: ["test"], note: "test"}},
+    {"queue_triage_fold", %{task: 1, owing: "1.1", read: "test", note: "test"}},
+    {"queue_triage_drop", %{task: 1, note: "test"}},
     # A succession is never started, answered or stopped from a trial (janus#3).
     {"succession_propose", %{note: "herons"}},
     {"succession_open", %{note: "yes"}},
@@ -489,7 +493,11 @@ defmodule Oneiroi.Brain.TrialTest do
     {"household_opt_in", %{thread: "threads/2026-10-26-herons"}},
     {"household_promote", %{path: "writing/herons.md"}},
     {"household_unpromote", %{path: "writing/herons.md"}},
-    {"domain_tag", %{domain: "business"}}
+    {"domain_tag", %{domain: "business"}},
+    # Her yes to her witness reading her work sessions, and her sharing
+    # one (sunna/work#3): answered, nothing recorded.
+    {"work_consent", %{citation: "x:writing/yes.md"}},
+    {"work_session_share", %{session_key: "k-1", note: "for him"}}
   ]
 
   @other [
@@ -534,7 +542,9 @@ defmodule Oneiroi.Brain.TrialTest do
     # Her react on a house post (brain#190): answered, numbered, nothing kept.
     {"household_react", %{thread: "2026-10-26-herons", post: "trunk", glyph: "🌿"}},
     # A delegated session's fire (brain#223): answered as it would be, nothing opened.
-    {"session_fire", %{outcome: "A note.", scope: ["scratch/a.md"], prompt: "Write it."}}
+    {"session_fire", %{outcome: "A note.", scope: ["scratch/a.md"], prompt: "Write it."}},
+    # Her default expression (brain/bookmarks#2): answered, nothing set.
+    {"memory_splat_default", %{clear: true}}
   ]
 
   defp calls(tools) do

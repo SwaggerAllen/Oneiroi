@@ -47,6 +47,7 @@ defmodule Oneiroi.Apsu.Nearest do
   alias Oneiroi.Apsu.Error
   alias Oneiroi.Config
   alias Oneiroi.Repo
+  alias Oneiroi.Scope
 
   # Iterative scans arrive in pgvector 0.8; without them a filtered scan
   # stops at the graph's first candidates and answers fewer than asked.
@@ -56,6 +57,9 @@ defmodule Oneiroi.Apsu.Nearest do
   # few the doors after turn away (a stale digest, an unindexed document)
   # still leave it full.
   @margin 2
+
+  # The deadline of the bounded read running in this process (apsu#97).
+  @deadline :apsu_nearest_deadline
 
   # A connection's cached generic plan is planned for no tenant, limit or
   # vector, so it scans every row of the table (kumbukumbu#248).
@@ -73,13 +77,25 @@ defmodule Oneiroi.Apsu.Nearest do
   def nearest(index, limit, read, opts \\ []) do
     if approximate?(index, Keyword.get(opts, :set)) do
       rows = scanning(limit * @margin, fn -> read.(true) end)
-      if length(rows) < limit, do: exact(read), else: rows
+      if length(rows) < limit, do: again(read), else: rows
     else
       exact(read)
     end
   end
 
   defp exact(read), do: path(false, fn -> read.(false) end)
+
+  # A short answer's exact read under a bound runs under what is left of
+  # it, never a whole statement timeout again (apsu#97).
+  defp again(read) do
+    case Process.get(@deadline) do
+      nil ->
+        exact(read)
+
+      deadline ->
+        with_settings([{"statement_timeout", left(deadline), "0"}], fn -> exact(read) end)
+    end
+  end
 
   @doc """
   Runs `fun` with the path its statements take, `approximate` when
@@ -211,12 +227,42 @@ defmodule Oneiroi.Apsu.Nearest do
   @doc """
   Runs `fun` under a statement timeout of `ms`, its statements planned
   for their own values, set on the transaction it joins and put back
-  after. Each statement of a bounded read runs in a
+  after. The timeout never runs past `APSU_NEAREST_CHECKOUT_MS` from the
+  start of the checkout it joins, nor past a bound it runs inside
+  (apsu#97). Each statement of a bounded read runs in a
   savepoint of its own (`savepoint/0`), so the transaction is usable
   after one is cancelled.
   """
   @spec timed(non_neg_integer(), (-> result)) :: result when result: term()
-  def timed(ms, fun), do: with_settings([{"statement_timeout", "#{ms}ms", "0"}, @custom], fun)
+  def timed(ms, fun) do
+    deadline = deadline(ms)
+    outer = Process.put(@deadline, deadline)
+
+    try do
+      with_settings([{"statement_timeout", left(deadline), "0"}, @custom], fun)
+    after
+      if outer, do: Process.put(@deadline, outer), else: Process.delete(@deadline)
+    end
+  end
+
+  # When a bounded read must be done (apsu#97): `ms` from now, but never
+  # past `APSU_NEAREST_CHECKOUT_MS` from the start of the checkout it
+  # runs in, nor past a bound it runs inside.
+  defp deadline(ms) do
+    own = System.monotonic_time(:millisecond) + ms
+
+    checkout =
+      case Scope.since() do
+        nil -> own
+        since -> since + Config.fetch!(:apsu, :nearest_checkout_ms)
+      end
+
+    Enum.min([own, checkout, Process.get(@deadline, own)])
+  end
+
+  # What is left of `deadline` as a statement timeout: at least a
+  # millisecond, since zero would be none.
+  defp left(deadline), do: "#{max(deadline - System.monotonic_time(:millisecond), 1)}ms"
 
   # Each setting's value, read before it is set in the same statement
   # (the subquery is fenced so it is read first), and put back after.
@@ -227,24 +273,49 @@ defmodule Oneiroi.Apsu.Nearest do
       end)
 
     %{rows: rows} =
-      Repo.query!(
-        "SELECT w.was, set_config(w.n, w.v, true) FROM (SELECT s.n, s.v, s.o, " <>
-          "coalesce(current_setting(s.n, true), s.d) AS was " <>
-          "FROM unnest($1::text[], $2::text[], $3::text[]) WITH ORDINALITY AS s(n, v, d, o) OFFSET 0) w " <>
-          "ORDER BY w.o",
-        [names, values, defaults]
-      )
+      settings!(fn ->
+        Repo.query!(
+          "SELECT w.was, set_config(w.n, w.v, true) FROM (SELECT s.n, s.v, s.o, " <>
+            "coalesce(nullif(current_setting(s.n, true), ''), s.d) AS was " <>
+            "FROM unnest($1::text[], $2::text[], $3::text[]) WITH ORDINALITY AS s(n, v, d, o) OFFSET 0) w " <>
+            "ORDER BY w.o",
+          [names, values, defaults],
+          savepoint()
+        )
+      end)
 
     was = Enum.map(rows, &hd/1)
 
     try do
       fun.()
     after
-      Repo.query!(
-        "SELECT set_config(s.n, s.v, true) FROM unnest($1::text[], $2::text[]) AS s(n, v)",
-        [names, was]
-      )
+      settings!(fn ->
+        Repo.query!(
+          "SELECT set_config(s.n, s.v, true) FROM unnest($1::text[], $2::text[]) AS s(n, v)",
+          [names, was],
+          savepoint()
+        )
+      end)
     end
+  end
+
+  # A settings statement runs under whatever statement timeout is in
+  # force, a bound's millisecond past its checkout included (apsu#97),
+  # and a busy machine can cancel even one that cheap. Each runs in a
+  # savepoint of its own, so a cancelled one leaves the transaction
+  # usable, and is run again until it lands: a settings statement given
+  # up on would leave the timeout set on everything after it. Each try
+  # is a millisecond's statement at most, so the tries cost what a
+  # single slow statement would.
+  @settings_tries 50
+
+  defp settings!(statement, tries \\ @settings_tries) do
+    statement.()
+  rescue
+    e in Postgrex.Error ->
+      if tries > 1 and match?(%{postgres: %{code: :query_canceled}}, e),
+        do: settings!(statement, tries - 1),
+        else: reraise(e, __STACKTRACE__)
   end
 
   @doc """

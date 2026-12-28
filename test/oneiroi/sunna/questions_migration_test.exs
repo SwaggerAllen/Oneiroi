@@ -43,7 +43,7 @@ defmodule Oneiroi.Sunna.QuestionsMigrationTest do
     end
 
     {:ok, n} =
-      Service.open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "m",

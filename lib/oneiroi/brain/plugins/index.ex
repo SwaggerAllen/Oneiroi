@@ -1,6 +1,8 @@
 defmodule Oneiroi.Brain.Plugins.Index do
   @moduledoc """
-  The ranked index (kumbukumbu#46). A first-party plugin (brain#68): code that entered by review,
+  Default context's recall part: the splat's anchors, its reached room
+  and its cut line (kumbukumbu/retrieval#11), or the reason there were
+  no anchors. A first-party plugin (brain#68): code that entered by review,
   under the same manifest as every plugin.
   """
   @behaviour Oneiroi.Brain.Plugins.Plugin
@@ -35,7 +37,16 @@ defmodule Oneiroi.Brain.Plugins.Index do
         else: "direct only, semantic unavailable"
 
     reason =
-      "Common recall (#{semantic}): #{index.considered} considered, #{length(common)} returned, #{index.tokens} tokens"
+      case index[:splat] do
+        %{reason: why} when not is_nil(why) ->
+          "The splat (kumbukumbu/retrieval#11): no anchors (#{why}), #{index.considered} considered, #{index.tokens} tokens"
+
+        %{placed: placed} = splat ->
+          "The splat (kumbukumbu/retrieval#11, #{semantic}): #{index.considered} considered, #{length(common) - placed} anchors, #{placed} reached, #{splat.cut} left out#{if splat.time_cut, do: ", cut short by time", else: ""}, #{index.tokens} tokens"
+
+        nil ->
+          "Common recall (#{semantic}): #{index.considered} considered, #{length(common)} returned, #{index.tokens} tokens"
+      end
 
     "index"
     |> section(index.text, reason, %{
@@ -83,11 +94,17 @@ defmodule Oneiroi.Brain.Plugins.Index do
   # indexed. Max: "the near-misses are where a character quietly bends."
   defp index_reason(%{considered: nil} = index),
     do:
-      "the bookmark index by recency, no vector this turn: #{length(index.included)} listed, #{index.left_out} left out"
+      "the bookmark index by recency, no vector this turn: #{length(index.included)} listed, #{index.left_out} left out" <>
+        further(Map.get(index, :further, 0))
 
   defp index_reason(index),
     do:
       "the ranked index (kumbukumbu#46): #{index.considered} considered, #{length(index.included) - length(index.explored)} returned by rank, #{length(index.near_misses)} considered and not returned"
+
+  # The left-out past its near-misses, counted and never listed
+  # (kumbukumbu/retrieval#7).
+  defp further(0), do: ""
+  defp further(n), do: ", #{n} of them past the near-misses and only counted"
 
   @doc "The near-misses as injection rows: considered, never injected."
   def near_misses(%{common: common} = index, slug) do
@@ -143,7 +160,8 @@ defmodule Oneiroi.Brain.Plugins.Index do
   # What the preview says of the turn's recall text (kumbukumbu#249,
   # brain#41): whose words it is and how many paragraphs it queries.
   defp preview_reason(:none, _count),
-    do: "Recall text: none, the opening is the platform's own wording; recalled by recency"
+    do:
+      "Recall text: none, the opening is the platform's own wording; no anchors, nothing to compare (kumbukumbu/retrieval#11)"
 
   defp preview_reason(recall, count) do
     words =
@@ -152,6 +170,7 @@ defmodule Oneiroi.Brain.Plugins.Index do
         else: "the opening's words, whole"
 
     unit = if count == 1, do: "paragraph", else: "paragraphs"
-    "Recall text: #{words}; #{count} #{unit}, queried at the turn"
+
+    "Recall text: #{words}; #{count} #{unit}, queried at the turn, where the splat runs (kumbukumbu/retrieval#11)"
   end
 end

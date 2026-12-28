@@ -136,4 +136,22 @@ defmodule OneiroiWeb.OpsRoutesTest do
 
     assert ctx.witness |> as() |> get("/v1/ops/diagnostics/storage") |> json_response(403)
   end
+
+  test "the operator records her yes already given, only with its citation, as hers by the platform; a witness cannot (sunna/work#3)",
+       ctx do
+    path = "/v1/ops/residents/#{ctx.id}/work-consent"
+
+    assert %{"error" => %{"kind" => "not_an_operator"}} =
+             ctx.witness |> as() |> post(path, %{citation: "257.3"}) |> json_response(403)
+
+    assert %{"error" => %{"kind" => "sunna_work_reads_citation_required"}} =
+             ctx.op |> as() |> post(path, %{}) |> json_response(422)
+
+    assert Oneiroi.Sunna.work_consent(ctx.id) == nil
+
+    assert ctx.op |> as() |> post(path, %{citation: "257.3"}) |> response(204)
+
+    assert %{citation: "257.3", by: "platform", given_at: %DateTime{}} =
+             Oneiroi.Sunna.work_consent(ctx.id)
+  end
 end

@@ -404,6 +404,8 @@ she accepts, and her accept is the same act seshat#102 records.
 
 Each read of the book is a repository round trip and a decode of her whole noun history, and a turn read it at its start, at each recheck and again for its retrieval record. Each write put every noun's side file again, so one observation cost a commit the size of the whole book. A noun the write did not touch projects as it did before, so its file needs no new copy.
 
+Text until PR #470.
+
 ## seshat#198
 
 F26: "one vector index over all folders". No model call for an empty
@@ -415,3 +417,11 @@ A search she asks for should find the best match there is, so it is exact by def
 
 ## #3
 A review of her document records a commit, and the screen it is made on has to show the words at that commit; her latest is another revision once she has written again. Refusing an unreadable commit rather than answering the latest keeps a screen from describing words it never displayed, and the commit selects a version without widening who reads.
+
+## #2
+
+Once a turn was still her whole history: every entry was decoded and projected for every noun, though a turn's recall scores only the parts its evidence names (kumbukumbu/retrieval#8). The projection is a fold over entries, and an entry's projection depends only on the entries it names and those naming it, so reading that closure from rows gives the named nouns the projection the whole book gives them. The repository stays the record because the book is hers to read and take elsewhere; the rows follow it by blob, so a save whose record failed is mended from the repository rather than trusted.
+
+## #4
+
+A run follows every write, so a run that raised failed the write that asked it after the write had landed: on 2026-12-28 six fetched copies in a row answered 500 for one bad reference row elsewhere in the library, each copy already in her repository and none recorded as fetched. Failing the whole run instead would have stopped the 500s and still left one bad file to fail every run after, so none of her newer files would be indexed behind it. A NUL byte is the commonest such file: pages carry them and Postgres text has no way to hold one, and the bytes the index keeps are for search, never the record, which the repository holds unchanged. Whatever else the store refuses is one file's fault, so the file is isolated and named, and the run's record is where it is read. The refusal's message can carry the refused row, her words among it, so only its code is kept.

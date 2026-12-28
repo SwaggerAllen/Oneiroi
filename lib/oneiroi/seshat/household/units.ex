@@ -28,6 +28,15 @@ defmodule Oneiroi.Seshat.Household.Units do
     end)
   end
 
+  @doc "The house and its head commit, nothing of it loaded (seshat/household#5)."
+  def space_head(actor) do
+    Workspace.reading(actor, fn w ->
+      with {:ok, view} <- Workspace.read_view(w),
+           {:ok, head} <- Workspace.head(view),
+           do: {:ok, w, head}
+    end)
+  end
+
   @doc """
   The house's head commit alone, the cheap recheck of a load (seshat/household#4):
   every edit, post and classification act moves it. An error once the
@@ -41,73 +50,44 @@ defmodule Oneiroi.Seshat.Household.Units do
 
   def enumerate(w, view) do
     revisions = Workspace.revisions(view)
-    # The house's acts grouped by unit once per load, in their order.
-    history = view |> acts() |> Enum.filter(&(&1["house"] == w.id)) |> Enum.group_by(& &1["unit"])
 
     threads =
       Enum.map(Workspace.house_thread_ids(view), fn id ->
         path = "threads/" <> id
         {:ok, t} = Workspace.load_thread(view, path)
-        {path, t}
+
+        %{
+          path: path,
+          trunk: Map.put(t.trunk, :revision, revisions[t.trunk.path]),
+          replies: for(r <- t.replies, do: Map.put(r, :revision, revisions[r.path]))
+        }
       end)
 
     docs =
       for d <- Workspace.documents(view) do
         {meta, words} = Words.front_matter(Workspace.file(view, d.path))
-        links = for {path, t} <- threads, t.trunk.meta["doc"] == d.path, do: path
 
-        build(
-          {w, history},
-          d.path,
-          "doc/" <> d.path,
-          d.kind,
-          d.title,
-          meta,
-          words,
-          revisions[d.path]
-        )
-        |> Map.put(:discussion, links)
+        %{
+          path: d.path,
+          kind: d.kind,
+          title: d.title,
+          meta: meta,
+          words: words,
+          revision: revisions[d.path]
+        }
       end
 
-    posts =
-      Enum.flat_map(threads, fn {path, t} ->
-        ref = String.replace_prefix(path, "threads/", "thread/")
-        title = t.trunk.meta["title"]
+    # The derivation the house's unit rows are folded by (seshat/household#5).
+    rows = Workspace.house_units_build(w.id, acts(view), docs, threads)
 
-        trunk =
-          build(
-            {w, history},
-            path,
-            ref,
-            "thread",
-            title,
-            t.trunk.meta,
-            t.trunk.body,
-            revisions[t.trunk.path]
-          )
-
-        replies =
-          for r <- t.replies, r.meta["draft"] != "changed" do
-            row =
-              build(
-                {w, history},
-                path,
-                ref <> "/" <> to_string(r.meta["reply"]),
-                "reply",
-                title,
-                r.meta,
-                r.body,
-                revisions[r.path]
-              )
-
-            inherit(%{row | document: trunk.document}, trunk)
-          end
-
-        [trunk | replies]
-      end)
-
-    Enum.sort_by(docs ++ posts, & &1.unit)
+    for row <- rows, do: discussion(Workspace.house_unit_cite(row, w.slug), threads)
   end
+
+  # A document's threads, the ones whose trunk names it.
+  defp discussion(%{kind: kind} = row, _threads) when kind in ["thread", "reply"], do: row
+
+  defp discussion(row, threads),
+    do: Map.put(row, :discussion, for(t <- threads, t.trunk.meta["doc"] == row.path, do: t.path))
 
   def counts(rows) do
     rows
@@ -124,88 +104,6 @@ defmodule Oneiroi.Seshat.Household.Units do
       text -> Jason.decode!(text)
     end
   end
-
-  defp build({w, history}, path, unit, kind, title, m, text, rev) do
-    own = Map.get(history, unit, [])
-    last = List.last(own)
-
-    state = classification(last, rev, kind, path, m)
-    domains = if last, do: last["domains"], else: []
-    fields(w, {path, unit, kind, title}, {m, text, rev}, {own, state, domains})
-  end
-
-  defp classification(last, rev, kind, path, m) do
-    cond do
-      is_nil(rev) or not provenance?(kind, path, m) -> "unresolved"
-      last == nil -> "unclassified"
-      last["state"] == "conflicting" -> "conflicting"
-      last["revision"] != rev -> "unclassified"
-      true -> last["state"]
-    end
-  end
-
-  defp fields(w, {path, unit, kind, title}, {m, text, rev}, {own, state, domains}) do
-    citation = citation(w.slug, unit, rev)
-
-    %{
-      unit: unit,
-      house: w.id,
-      path: path,
-      kind: kind,
-      title: title,
-      text: text,
-      revision: rev,
-      citation: citation,
-      # An unnamed house has no public citation. Its ledger can still
-      # recheck a read by house id, unit and exact revision.
-      ledger_ref: citation || "house//#{w.id}/#{unit}@#{rev}",
-      author: m["edited_by"] || m["by"],
-      author_id: m["edited_by_id"] || m["by_id"],
-      owner: m["owner_id"] || m["by_id"],
-      at: m["edited_at"] || m["promoted_at"] || m["at"] || m["posted_at"],
-      turn: m["written_in"],
-      document: m["doc"],
-      draft: m["doc_commit"],
-      source: m["source"],
-      current: is_nil(m["unpromoted_at"]),
-      history: own,
-      state: state,
-      domains: domains,
-      labels: labels(w.id, domains, state),
-      projection: 1
-    }
-  end
-
-  defp citation(slug, unit, rev) when is_binary(slug) and is_binary(rev),
-    do: "house/#{slug}:#{unit}@#{Words.short_sha(rev)}"
-
-  defp citation(_, _, _), do: nil
-
-  defp provenance?("shared", path, %{"source" => s, "mode" => "mirror"}) do
-    case Regex.run(~r/\A([^:]+):(.+)@[a-f0-9]{7,40}\z/, s) do
-      [_, slug, file] -> path == "shared/#{slug}/#{file}"
-      _ -> false
-    end
-  end
-
-  defp provenance?(kind, _, _), do: kind != "shared"
-
-  def inherit(row, parent) do
-    state =
-      cond do
-        "conflicting" in [row.state, parent.state] -> "conflicting"
-        parent.state != "classified" -> "unclassified"
-        true -> row.state
-      end
-
-    domains = Enum.uniq(parent.domains ++ row.domains)
-    %{row | domains: domains, state: state, labels: labels(row.house, domains, state)}
-  end
-
-  defp labels(id, domains, "classified"),
-    do: for(d <- domains, do: %{"person" => "house/" <> id, "domain" => d})
-
-  defp labels(_, _, _), do: []
 
   @doc """
   The units her recall reaches and the index worker embeds: every
@@ -225,6 +123,42 @@ defmodule Oneiroi.Seshat.Household.Units do
       end
 
     metadata_from(lookup(rows), targets)
+  end
+
+  @doc """
+  `metadata/2` read from the named units' rows alone (seshat/household#5),
+  never the house whole, for a traversal's hops (kumbukumbu/retrieval#7):
+  a unit not current, not named or in a house she cannot read answers
+  unlabelled.
+  """
+  def metadata_named(id, targets), do: metadata_from(lookup(named_rows(id, targets)), targets)
+
+  @doc """
+  The current units `targets` name, for the citations a traversal
+  follows out of them (kumbukumbu/traversal#5): `names`, each target
+  naming a current unit, to its citation; `texts`, each such unit's
+  words by its citation. Read from their rows (seshat/household#5),
+  never the house whole; nothing once she cannot read the house.
+  """
+  def texts(id, targets) do
+    rows = for r <- named_rows(id, targets), is_binary(r.citation), do: r
+    look = lookup(rows)
+    names = for t <- targets, r = look[t], r != nil, into: %{}, do: {t, r.citation}
+    %{names: names, texts: Map.new(rows, &{&1.citation, &1.text || ""})}
+  end
+
+  # The current units `targets` name, each with its citation, read from
+  # their rows for a member: none for one who cannot read the house.
+  defp named_rows(_id, []), do: []
+
+  defp named_rows(id, targets) do
+    case Workspace.reading(Actor.new(:resident, id), &{:ok, &1}) do
+      {:ok, w} ->
+        Enum.map(Workspace.house_units_named(w, targets), &Workspace.house_unit_cite(&1, w.slug))
+
+      _none ->
+        []
+    end
   end
 
   @doc "The current units by every name a target may give them."

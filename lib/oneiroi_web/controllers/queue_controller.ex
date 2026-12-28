@@ -33,7 +33,16 @@ defmodule OneiroiWeb.QueueController do
   # last day it is refused, naming the new spelling.
   plug(
     :coder_alias
-    when action not in [:show, :board, :waiting, :activities, :records, :task_page]
+    when action not in [
+           :show,
+           :board,
+           :waiting,
+           :activities,
+           :records,
+           :task_page,
+           :task_sessions,
+           :task_rounds
+         ]
   )
 
   operation(:show,
@@ -320,7 +329,11 @@ defmodule OneiroiWeb.QueueController do
       slots: params["slots"],
       start_layer: int(params["start_layer"]),
       links: params["links"],
-      source: source(params)
+      source: source(params),
+      # Proposals for triage, or a witness's complete filing (sunna/queue#6).
+      batch: int(params["batch"]),
+      labels: params["labels"],
+      filing: %{surface: "witness", source_waits: params["source_waits"] == true}
     }
 
     h = conn.assigns.household_id
@@ -334,9 +347,96 @@ defmodule OneiroiWeb.QueueController do
     end
   end
 
+  operation(:triage,
+    summary:
+      "Triage (sunna/queue#13): `open`, the tasks in triage, attached first, each with what it holds, its waits and its three requirements (filled, proposed or missing); `decided`, the last seven days' decisions, or all with `all=true`; `count` and `holding`",
+    parameters: [all: [in: :query, type: :boolean]],
+    responses: [ok: {"the list", "application/json", %Schema{type: :object}}]
+  )
+
+  def triage(conn, params),
+    do:
+      json(
+        conn,
+        Sunna.queue_triage_list(conn.assigns.household_id, all: params["all"] in [true, "true"])
+      )
+
+  operation(:triage_accept,
+    summary:
+      "Accepts tasks from triage (sunna/backlog#3): `tasks` (or `task`), `batch` (a hand batch, or none when the labels match a rule batch), `labels`, `template` (another of the house's templates to rebuild it on as it is accepted, a resident's only on a task she owns), `source_waits` (true or false to set or clear the source's wait, its owner's or a witness's; a clear needs `note`); each task checked on its own",
+    request_body: {"the accept", "application/json", %Schema{type: :object}},
+    responses: [ok: {"each task's result", "application/json", %Schema{type: :object}}]
+  )
+
+  def triage_accept(conn, p) do
+    numbers = Enum.map(List.wrap(p["tasks"] || p["task"]), &int/1)
+
+    attrs = %{
+      batch: int(p["batch"]),
+      labels: p["labels"],
+      template: blank(p["template"]),
+      source_waits: p["source_waits"],
+      note: blank(p["note"])
+    }
+
+    results =
+      Sunna.queue_triage_accept_many(
+        conn.assigns.household_id,
+        numbers,
+        attrs,
+        actor(conn),
+        triage_ctx(conn)
+      )
+
+    json(conn, %{
+      results:
+        Enum.map(results, fn
+          {n, {:ok, _}} -> %{task: n, ok: true}
+          {n, {:error, e}} -> %{task: n, ok: false, error: e.details[:named] || e.meaning}
+        end)
+    })
+  end
+
+  operation(:triage_fold,
+    summary:
+      "Folds an attached filing back into its source (sunna/queue#9): `owing` the earlier work step a review's fold goes to when it has no work throwback, `read` the source's outcome as the page showed it, `note`",
+    parameters: [number: [in: :path, type: :integer]],
+    request_body: {"the fold", "application/json", %Schema{type: :object}},
+    responses: [ok: {"done", "application/json", %Schema{type: :object}}]
+  )
+
+  def triage_fold(conn, %{"number" => number} = p) do
+    attrs = %{owing: blank(p["owing"]), read: p["read"], note: blank(p["note"])}
+
+    conn.assigns.household_id
+    |> Sunna.queue_triage_fold(int(number), attrs, actor(conn), triage_ctx(conn))
+    |> then(&done(conn, triaged(&1)))
+  end
+
+  operation(:triage_drop,
+    summary: "Drops a task from triage (sunna/queue#6): `note`, the reason, stored word for word",
+    parameters: [number: [in: :path, type: :integer]],
+    request_body: {"the drop", "application/json", %Schema{type: :object}},
+    responses: [ok: {"done", "application/json", %Schema{type: :object}}]
+  )
+
+  def triage_drop(conn, %{"number" => number} = p) do
+    conn.assigns.household_id
+    |> Sunna.queue_triage_drop(int(number), p["note"], actor(conn), triage_ctx(conn))
+    |> then(&done(conn, triaged(&1)))
+  end
+
+  # A witness's page decides from his own surface (sunna/queue#12); a
+  # held approval's head is read by the queue as it is taken up
+  # (sunna/queue#7).
+  defp triage_ctx(_conn), do: %{surface: "witness"}
+
+  defp triaged({:ok, _}), do: :ok
+  defp triaged(other), do: other
+
   operation(:move,
     summary:
-      "Moves an activity: take, finish (note, result: an implement's pull request is attached to the merge review after it, sunna#141), skip (note), block (reason: a stuck step; a task waits on a task by its own wait, sunna#145), reopen (note), unwaive (note: the reviewer's waiver taken back, her standing waiver on the task withdrawn and a review she waived open again, sunna#184), own_layer (note: the activity into a new layer of its own directly after it, sunna#131; an asking step takes its questions with it, sunna#197), hand_off (note, session_key: a step held by her coder, `coder:<id>`, handed to it, by her or a witness, sunna#117, and bound to the conversation of her primary coder session_key names, or to her one open conversation, or pending with none open, sunna#219), fail (reason), attach_pr (artifact: a pull request's citation, github:pr/<n> or its address, onto a review whose approval lets a merge, sunna#139), runs_back (note: the witness gives a resident's activity its runs back, sunna#106), assign (assignee, note), or decide a review (outcome approved, changes, declined or waived; a step's finish, skip and every decision on it wait for its own open questions, sunna#197; a move naming a question, by its citation or an old alias, is refused naming the question move that fits, sunna#180, a review still pending waived ahead, sunna#184; pin, return_to, withhold, note, the note optional for a waiver; waive_rest with approved or waived, sunna#181)",
+      "Moves an activity: take, finish (note, result: an implement's pull request is attached to the merge review after it, sunna#141), skip (note), block (reason: a stuck step; a task waits on a task by its own wait, sunna#145), reopen (note), unwaive (note: the reviewer's waiver taken back, her standing waiver on the task withdrawn and a review she waived open again, sunna#184), own_layer (note: the activity into a new layer of its own directly after it, sunna#131; an asking step takes its questions with it, sunna#197), withdraw_close (note: the step's close waiting on a spin-off in triage withdrawn, the step's holder's, her coder's or a witness's, sunna/queue#7), hand_off (note, session_key: a step held by her coder, `coder:<id>`, handed to it, by her or a witness, sunna#117, and bound to the conversation of her primary coder session_key names, or to her one open conversation, or pending with none open, sunna#219), fail (reason), attach_pr (artifact: a pull request's citation, github:pr/<n> or its address, onto a review whose approval lets a merge, sunna#139), runs_back (note: the witness gives a resident's activity its runs back, sunna#106), assign (assignee, note), or decide a review (outcome approved, changes, declined or waived; a step's finish, skip and every decision on it wait for its own open questions, sunna#197; a move naming a question, by its citation or an old alias, is refused naming the question move that fits, sunna#180, a review still pending waived ahead, sunna#184; pin, return_to, withhold, note, the note optional for a waiver; waive_rest with approved or waived, sunna#181)",
     parameters: [
       number: [in: :path, type: :integer],
       act: [in: :path, type: :string],
@@ -652,6 +752,71 @@ defmodule OneiroiWeb.QueueController do
         )
       )
 
+  operation(:task_sessions,
+    summary:
+      "A task's sessions as the caller sees them (client#43, sunna/work#3, sunna/work#5): one entry for each resident on the task, whether the caller reads and writes to her session and, when not, the check that says no; and the task's worker, or null. The transcript is read with the conversation routes, which refuse a locked session; a message is sent with the turn route, which refuses each check by its own kind",
+    parameters: [number: [in: :path, type: :integer]],
+    responses: [
+      ok:
+        {"the sessions", "application/json",
+         %Reference{"$ref": "#/components/schemas/TaskSessions"}}
+    ]
+  )
+
+  def task_sessions(%{assigns: %{principal: p}} = conn, %{"number" => number}) do
+    case Sunna.task_sessions(conn.assigns.household_id, int(number), p.account_id) do
+      {:ok, sessions} -> json(conn, sessions)
+      {:error, e} -> error(conn, 404, e)
+    end
+  end
+
+  operation(:open_task_session,
+    summary:
+      "Opens a resident's task session for the caller's first message to her (sunna/work#5), or answers her open one's key: refused, each by its own kind, where she has not agreed to her witness reading her work sessions, she is another witness's resident, the task is closed or she is not on it",
+    parameters: [
+      number: [in: :path, type: :integer],
+      resident_id: [in: :path, type: :string]
+    ],
+    responses: [
+      created:
+        {"its key", "application/json",
+         %Schema{type: :object, properties: %{key: %Schema{type: :string}}}}
+    ]
+  )
+
+  def open_task_session(%{assigns: %{principal: p}} = conn, %{
+        "number" => number,
+        "resident_id" => resident_id
+      }) do
+    case Sunna.task_session_open(
+           conn.assigns.household_id,
+           int(number),
+           p.account_id,
+           resident_id
+         ) do
+      {:ok, key} ->
+        conn |> put_status(201) |> json(%{key: key})
+
+      {:error, %{kind: :sunna_queue_no_such_task} = e} ->
+        error(conn, 404, e)
+
+      {:error, %{kind: :sunna_work_session_not_on_task} = e} ->
+        error(conn, 404, e)
+
+      {:error, %{kind: kind} = e}
+      when kind in [
+             :sunna_work_session_not_agreed,
+             :sunna_work_session_opened_before_consent,
+             :sunna_work_session_other_witness,
+             :sunna_work_session_closed
+           ] ->
+        error(conn, 403, e)
+
+      {:error, e} ->
+        error(conn, 422, e)
+    end
+  end
+
   operation(:drop,
     summary: "Drops a task, with a note; what waits on it is released",
     parameters: [number: [in: :path, type: :integer]],
@@ -661,6 +826,47 @@ defmodule OneiroiWeb.QueueController do
 
   def drop(conn, %{"number" => number} = p) do
     done(conn, Sunna.queue_drop(conn.assigns.household_id, int(number), p["note"], actor(conn)))
+  end
+
+  operation(:task_rounds,
+    summary:
+      "The rounds running in a task's threads (seshat/turns#2): each with its thread, its round id, its pass, the resident whose turn is out now, when it started and who started it. The witness stops one with the stop route",
+    parameters: [number: [in: :path, type: :integer]],
+    responses: [
+      ok:
+        {"the rounds", "application/json", %Reference{"$ref": "#/components/schemas/TaskRounds"}}
+    ]
+  )
+
+  def task_rounds(conn, %{"number" => number}) do
+    h = conn.assigns.household_id
+    n = int(number)
+
+    case Sunna.queue_task(h, n) do
+      nil ->
+        error(
+          conn,
+          404,
+          SunnaError.new(:sunna_queue_no_such_task, :sunna_web_queue_rounds_task_absent)
+        )
+
+      _task ->
+        json(conn, %{rounds: Sunna.task_rounds(h, n)})
+    end
+  end
+
+  operation(:stop_task_round,
+    summary:
+      "The witness stops the round running in a task's thread or one of its work document threads (seshat/turns#2): `thread` its path, the task's own thread when none; no turn after the one out now. Refused `sunna_task_round_none` when no round runs there",
+    parameters: [number: [in: :path, type: :integer]],
+    request_body: {"the thread", "application/json", %Schema{type: :object}},
+    responses: [ok: {"done", "application/json", %Schema{type: :object}}]
+  )
+
+  def stop_task_round(conn, %{"number" => number} = p) do
+    n = int(number)
+    thread = if is_binary(p["thread"]), do: p["thread"], else: Seshat.task_thread_path(n)
+    done(conn, Sunna.task_round_stop(conn.assigns.household_id, n, thread))
   end
 
   operation(:task_wait,
@@ -980,6 +1186,9 @@ defmodule OneiroiWeb.QueueController do
   defp apply_move("own_layer", p, {h, n, act}, a),
     do: Sunna.queue_own_layer(h, n, act, p["note"], a)
 
+  defp apply_move("withdraw_close", p, {h, n, act}, a),
+    do: Sunna.queue_withdraw_held_close(h, n, act, blank(p["note"]), a)
+
   defp apply_move("hand_off", p, {h, n, act}, a),
     do: Sunna.queue_hand_off(h, n, act, blank(p["note"]), a, session_key: blank(p["session_key"]))
 
@@ -1097,7 +1306,12 @@ defmodule OneiroiWeb.QueueController do
         :source_act,
         :resolve_conflicts,
         :bounces,
-        :escalated
+        :escalated,
+        :triage,
+        :filing,
+        :triage_decision,
+        :triage_decided_at,
+        :owes
       ])
       |> Map.put(:closed, Map.get(lines, t.number))
 
@@ -1141,7 +1355,10 @@ defmodule OneiroiWeb.QueueController do
         :result,
         :note,
         :ready_at,
-        :updated_at
+        :updated_at,
+        :held_by,
+        :held_close,
+        :fold_lines
       ])
       |> Map.put(:gated, a.type in Sunna.queue_gated_types())
       |> Map.put(:routed, Sunna.queue_routed(a))

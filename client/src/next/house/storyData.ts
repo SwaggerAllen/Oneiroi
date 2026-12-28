@@ -1,4 +1,6 @@
-import type { Agreement, BackfillStatus, HouseCheckins, HouseContract, HouseDoc, HouseShelf, HouseTurns, WorkThreads } from '../../api/client';
+import type { TriageEntry, TriageList } from '../../api/client';
+import type { Agreement, BackfillStatus, HouseCheckins, HouseContract, HouseDoc, HouseShelf, HouseTurns, TaskRounds, TaskSessions, WorkThreads } from '../../api/client';
+import type { Message, Transcript } from '../../api/types';
 import type { DocumentContext, LibraryIndex, NeedsYouEntry, QueueActivity, QueueBacklog, QueueCard, QueueMergeFact, QueueOverview, QueueQuestionListed, QueueRecords, QueueReset, QueueTask, QueueTaskPage, WorkLine, WorkLineRun } from '../../api/types';
 import { LONG, me } from '../../stories/data';
 import type { ApiMocks } from '../../stories/mockApi';
@@ -191,6 +193,7 @@ export const task = (number: number, title: string, extra: Partial<QueueTask> = 
 });
 
 export const card = (taskN: number, title: string, assignee: string, view: QueueCard['view'], layer = 0): QueueCard => ({
+  triage: null,
   surface_additions: [],
   surface_additions_by: null,
   answered_at: null,
@@ -281,6 +284,9 @@ export const backlog: QueueBacklog = {
 };
 
 export const activity = (layer: number, extra: Partial<QueueActivity> = {}): QueueActivity => ({
+  held_by: [],
+  held_close: null,
+  fold_lines: [],
   surface_additions: [],
   surface_additions_by: null,
   act_id: `1.${layer + 1}`,
@@ -492,6 +498,105 @@ export const taskThread: HouseDoc = {
   ],
 };
 
+// ---- a task's sessions in Work's Chat (task #257: client#43, sunna/work#3, sunna/coder#3) ----
+
+/** Task #1's sessions for Andrew: Lily's open to him, Scarlett's locked (she has not agreed), and Lily's coder's worker. */
+export const taskSessions: TaskSessions = {
+  residents: [
+    { resident_id: 'r1', name: 'Lily', session_key: 'work-1-r1', state: 'open', readable: true, writable: true, locked_reason: null },
+    { resident_id: 'r2', name: 'Scarlett', session_key: 'work-1-r2', state: 'open', readable: false, writable: false, locked_reason: 'not_agreed' },
+  ],
+  worker: { resident_id: 'r1', name: "Lily's coder", state: 'working', started_at: '2026-11-29T09:00:00Z' },
+};
+
+/** The same task closed: Lily's session reads, with no box. */
+/** A round in task #1's thread, in its second pass, Lily's turn out (seshat/turns#2). */
+export const taskThreadRound: TaskRounds = {
+  rounds: [{ thread: 'threads/work-task-1', round_id: 'b1f0c2d4-0000-4000-8000-000000000001', pass: 2, current: 'r1', started_at: '2026-11-29T10:05:00Z', by: 'witness:a1' }],
+};
+
+export const closedTaskSessions: TaskSessions = {
+  residents: taskSessions.residents.map((r) => ({ ...r, state: 'closed', writable: false })),
+  worker: { ...(taskSessions.worker as NonNullable<TaskSessions['worker']>), state: 'released' },
+};
+
+/**
+ * Task #1 before anyone wrote to its residents (sunna/work#5): Lily has
+ * agreed and has no session, so his first message would open hers to him;
+ * Scarlett has not agreed and has none, so he has no box for her.
+ */
+export const noSessionYetSessions: TaskSessions = {
+  residents: [
+    { resident_id: 'r1', name: 'Lily', session_key: null, state: 'none', readable: false, writable: true, locked_reason: null },
+    { resident_id: 'r2', name: 'Scarlett', session_key: null, state: 'none', readable: false, writable: false, locked_reason: 'not_agreed' },
+  ],
+  worker: null,
+};
+
+/** The same task once his first message opened Lily's (sunna/work#5). */
+export const firstOpenedSessions: TaskSessions = {
+  residents: [{ ...noSessionYetSessions.residents[0], session_key: 'work-1-r1', state: 'open', readable: true }, noSessionYetSessions.residents[1]],
+  worker: null,
+};
+
+/** Lily looked after by another witness: her session exists, without words or box. */
+export const otherWitnessSessions: TaskSessions = {
+  residents: [{ resident_id: 'r1', name: 'Lily', session_key: 'work-1-r1', state: 'open', readable: false, writable: false, locked_reason: 'other_witness' }],
+  worker: null,
+};
+
+const workMessage = (n: number, role: string, content: string): Message => ({
+  cursor: `1.${n}`,
+  session_key: 'work-1-r1',
+  turn_ref: `w-${Math.ceil(n / 2)}`,
+  role,
+  content,
+  sent_at: `2026-11-29T11:${String(n + 10).padStart(2, '0')}:00Z`,
+  actor: { kind: role === 'user' ? 'witness' : 'resident', id: null, model: null },
+  refusal: false,
+  instant_inferred: false,
+  domain: null,
+  domain_tagged: false,
+});
+
+/** Lily's task session on #1, read through the conversation's own route. */
+export const workTranscript: Transcript & { more: boolean } = {
+  session: {
+    key: 'work-1-r1',
+    resident_id: 'r1',
+    kind: 'work',
+    adapter: null,
+    runtime: null,
+    label: null,
+    title: 'Work · #1',
+    place: null,
+    writable: true,
+    participants: null,
+    shared: false,
+    turns: 2,
+    opened_at: '2026-11-29T09:00:00Z',
+    last_turn_at: '2026-11-29T11:14:00Z',
+    summary: null,
+    compacted_through: null,
+    domain: null,
+  },
+  messages: [
+    workMessage(1, 'user', 'Why does the middle section lean on the lake rather than the river?'),
+    workMessage(2, 'assistant', 'Because the lake is where the river stops being one thing. I can say that plainly in the draft; the decision on it belongs on 1.2.'),
+  ],
+  drew_on: {},
+  more: false,
+};
+
+/** Task #1's thread with a post by Lily's coder (sunna/coder#3), which the worker's entry shows. */
+export const taskThreadWithWorker: HouseDoc = {
+  ...taskThread,
+  replies: [
+    ...(taskThread.replies ?? []),
+    { path: 'threads/work-task-1/replies/0004-coder.md', meta: { by: "Lily's coder", by_kind: 'resident', at: '2026-11-29T11:30:00Z' }, by_kind: 'resident', body: 'The middle section moved to the lake at 1.2; the build follows the pin.' },
+  ],
+};
+
 /** Work's Records for task #1: the design operative with two earlier pins, a review's evidence, a source; Andrew may move them. */
 export const records: QueueRecords = {
   tasks: [
@@ -558,10 +663,20 @@ export const queueApi: ApiMocks = {
     owned: [],
   }),
   queueTask: taskPageCounted,
+  // Triage (client#44): nothing in it.
+  queueTriage: { open: [], decided: [], count: 0, holding: 0 },
   // The witness's resets (sunna#205, #206): each goes through.
   queueResetTemplate: { ok: true },
   queueResetDocuments: { ok: true },
   queueRecords: (filter) => (filter?.task && filter.task !== 1 ? { tasks: [] } : records),
+  // A task's sessions (client#43): task #1's for Andrew, none elsewhere; Lily's work session's transcript.
+  householdTaskSessions: (task: number) => (task === 1 ? taskSessions : { residents: [], worker: null }),
+  // His first message to her on a task opens her session there (sunna/work#5).
+  householdTaskSessionOpen: (task: number, resident: string) => ({ key: `work-${task}-${resident}` }),
+  // No round running in a task's threads (seshat/turns#2), and a stop that goes through.
+  householdTaskRounds: { rounds: [] },
+  householdTaskRoundStop: { ok: true },
+  transcriptPage: workTranscript,
   householdWorkThreads: (filter) => ({ tasks: workThreads.tasks.filter((t) => (!filter?.task || t.number === filter.task) && (!filter?.unread || t.thread.unread + t.doc_threads.reduce((n, d) => n + d.unread, 0) > 0)) }),
   householdRead: (path: string) => (path === 'threads/work-task-1' ? taskThread : weekDoc),
   unread: { residents: [], house: { count: 0, threads: {}, seen: {} }, work: { count: 1, threads: { 'threads/work-task-1': 1 }, seen: { 'threads/work-task-1': '2026-11-29T10:00:00Z' } } },
@@ -594,6 +709,7 @@ export const workRun = (task: number, act: string, extra: Partial<WorkLineRun> =
 
 /** Lily's line holding two runs: task 1's running, task 2's paused long enough to be stale. */
 export const twoRuns: WorkLine = {
+  consent: null,
   activity_runs: [{ act: '1.2', runs: 2 }],
   budget: { cap: 5e9, left: 1e9, period: 'day', spent: 4e9 },
   cut: null,
@@ -846,4 +962,99 @@ export const coderTaskPage: QueueTaskPage = {
       }),
     ],
   ],
+};
+
+// ---- triage (task #153, client#44): sunna/queue#15's examples' tasks.
+// Task 196 runs on doc-to-pr, Lily's: 196.1 her draft, 196.2 its promote,
+// 196.3 Scarlett's review. 207 was filed from 196.1 and holds it; 208 was
+// filed loose; 216 from 196.2, a promote that takes no work.
+
+export const triageTasks: QueueTask[] = [
+  task(196, 'The succession page', { template: 'doc-to-pr', outcome: 'The succession page reads as one screen.' }),
+  task(150, 'The workspace route'),
+  { ...task(207, 'The page needs a back bar', { source_task: 196, source_act: '196.1', template: 'spot-fix' }), filing: { labels: ['bug'], batch: null } } as QueueTask,
+  { ...task(208, 'A stray label on the bell', { template: null }), filing: { labels: ['bug'], batch: null } } as QueueTask,
+  task(216, 'Promote twice', { source_task: 196, source_act: '196.2' }),
+];
+
+export const triageEntry = (number: number, title: string, extra: Partial<TriageEntry> = {}): TriageEntry => ({
+  number,
+  title,
+  outcome: `#${number} done.`,
+  owner: 'resident:r1',
+  filer: 'resident:r1',
+  filed_at: '2026-12-20T10:00:00Z',
+  conversation: 'work:196.1',
+  surface: 'work',
+  attached: null,
+  named: null,
+  holds: null,
+  waits_on: [],
+  source_waits: false,
+  requirements: { batch: 'missing', labels: 'proposed', layers: 'filled' },
+  fold: 'not attached to a step',
+  actions: { accept: null, fold: 'fold back: not attached to a step', drop: null },
+  template: 'spot-fix',
+  mark: null,
+  ...extra,
+});
+
+/** 207, from 196.1, holding Lily's draft's close. */
+export const filing207 = triageEntry(207, 'The page needs a back bar', {
+  attached: { task: 196, act: '196.1' },
+  holds: { act: '196.1', holder: 'resident:r1', close_waiting: true, type: 'draft', takes_work: true },
+  fold: 'open',
+  actions: { accept: null, fold: null, drop: null },
+});
+
+/** 208, filed loose, with two layers by hand. */
+export const filing208 = triageEntry(208, 'A stray label on the bell', { conversation: 'main', surface: null, template: null });
+
+/** 216, from 196.2, a promote: fold back is closed. */
+export const filing216 = triageEntry(216, 'Promote twice', {
+  attached: { task: 196, act: '196.2' },
+  holds: { act: '196.2', holder: 'resident:r1', close_waiting: false, type: 'promote', takes_work: false },
+  fold: 'open',
+  actions: { accept: null, fold: 'fold back: 196.2 takes no work', drop: null },
+});
+
+export const triageList: TriageList = {
+  open: [filing207, filing216, filing208],
+  decided: [
+    { number: 205, title: 'An earlier find', what: 'accepted', by: 'witness:a1', at: '2026-12-24T09:00:00Z', conversation: null, note: null, batch: 7, labels: ['bug'], source: 196 },
+    { number: 204, title: 'A duplicate', what: 'dropped', by: 'witness:a1', at: '2026-12-23T09:00:00Z', conversation: null, note: 'a duplicate of 203', batch: null, labels: null, source: null },
+  ],
+  count: 3,
+  holding: 2,
+};
+
+/** Task 196's page: 196.1 draft, 196.2 promote, 196.3 review (no throwback). */
+export const page196: QueueTaskPage = {
+  ...taskPage,
+  task: { ...triageTasks[0], open_layer: 0 },
+  layers: [
+    [activity(0, { act_id: '196.1', task: 196, type: 'draft', name: 'Draft', status: 'active', view: 'active' })],
+    [activity(1, { act_id: '196.2', task: 196, type: 'promote', name: 'Promote', status: 'pending', view: 'waiting' })],
+    [activity(2, { act_id: '196.3', task: 196, type: 'review', name: "The peer's review", assignee: 'resident:r2', status: 'pending', view: 'waiting' })],
+  ],
+  waits_on: [],
+  waiting_tasks: [],
+};
+
+export const triageBacklog: QueueBacklog = {
+  revision: '',
+  entries: [
+    { kind: 'batch', number: 7, name: 'This week', open: true, top: true, tasks: [196] },
+    { kind: 'batch', number: 12, name: 'Later', open: false, top: false, tasks: [150] },
+  ],
+  finished: [],
+};
+
+/** The house's queue with triage in it: the overview's tasks and labels, the list, the backlog, 196's page. */
+export const triageApi: ApiMocks = {
+  ...queueApi,
+  queue: { ...overview, labels: { bug: { meaning: 'something broken' }, docs: { meaning: 'documents' } }, tasks: [...overview.tasks, ...triageTasks] },
+  queueBacklog: triageBacklog,
+  queueTriage: triageList,
+  queueTask: (n: number) => (n === 196 ? page196 : { ...taskPage, task: triageTasks.find((t) => t.number === n) ?? taskPage.task, waits_on: [], waiting_tasks: [] }),
 };

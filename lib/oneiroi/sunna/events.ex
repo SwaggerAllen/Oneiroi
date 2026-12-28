@@ -189,6 +189,22 @@ defmodule Oneiroi.Sunna.Events do
     use Oneiroi.Event, version: 1, fields: [:id, :wake_id]
   end
 
+  # The wake's turn failed after its read mark, or never ran past it
+  # (sunna/wake#3): `kind` the error's kind, `reason` its meaning,
+  # never what the turn said.
+  defmodule WakeFailed do
+    use Oneiroi.Event, version: 1, fields: [:id, :wake_id, :kind, :reason]
+  end
+
+  defmodule LettersWakeFailed do
+    # A letter wake whose turn crashed or never ran (sunna/wakes#4):
+    # `numbers` the letters it carried, each counted a failure;
+    # `retried` those no longer counted woken, due again `delay`
+    # seconds after `at`; the rest have had their last try and stay
+    # woken. A successful wake has none, so its letters wake once.
+    use Oneiroi.Event, version: 1, fields: [:id, :wake_id, :numbers, :retried, :delay]
+  end
+
   defmodule LettersWoke do
     # A letter's wake (sunna#24): the Oneiroi chat woken for these
     # letters, each once, before the wake runs. Version 2 adds `batch`
@@ -389,10 +405,26 @@ defmodule Oneiroi.Sunna.Events do
     use Oneiroi.Event, version: 1, fields: [:id, :session_key, :space, :task, :act]
   end
 
+  defmodule WorkSessionTurnEnded do
+    # A turn in her task session ended (sunna/work#4), whatever it was: a
+    # step run's, a round's, a mention's or her witness's message's.
+    # `pins` is the task's artifact pins as they stood then (citation =>
+    # pin), what the next turn's summary compares against.
+    use Oneiroi.Event, version: 1, fields: [:id, :session_key, :space, :task, :pins]
+  end
+
   defmodule WorkSessionReleased do
     # Her task session ended at the task's close (sunna#188): `reason` is
     # how the task closed, `complete`, `dropped` or `archived`.
     use Oneiroi.Event, version: 1, fields: [:id, :session_key, :space, :task, :reason]
+  end
+
+  defmodule WorkReadsAgreed do
+    # Her yes to her witness reading her work sessions (sunna/work#3): hers
+    # alone, by her own act, or her yes already given recorded for her by
+    # the platform with `citation` naming where she gave it. Once; no
+    # event takes it back.
+    use Oneiroi.Event, version: 1, fields: [:id, :citation]
   end
 
   defmodule WorkParallelSet do

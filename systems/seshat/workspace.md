@@ -3,6 +3,7 @@ paths:
   - lib/oneiroi/seshat/workspace.ex
   - lib/oneiroi/seshat/workspace/errors.ex
   - lib/oneiroi/seshat/workspace/step_threads.ex
+  - lib/oneiroi/seshat/workspace/task_posts.ex
   - lib/oneiroi/seshat/workspace/core.ex
   - lib/oneiroi/seshat/workspace/space.ex
   - lib/oneiroi/seshat/workspace/citation_port.ex
@@ -14,6 +15,7 @@ paths:
   - lib/oneiroi/seshat/workspace/model.ex
   - lib/oneiroi/seshat/workspace/model_import.ex
   - lib/oneiroi/seshat/workspace/model_import_worker.ex
+  - lib/oneiroi/seshat/workspace/house_units.ex
   - lib/oneiroi/seshat/workspace/house_render_worker.ex
   - lib/oneiroi/seshat/workspace/handlers/house_renders.ex
   - lib/oneiroi/seshat/workspace/handlers/house_space_removal.ex
@@ -40,7 +42,7 @@ A space as the house's code reads it: one struct the household's code takes for 
 
 ## #1 Owns
 
-Each space's files as events on its own stream, `house-files-<space_kind>-<space_id>`, recorded after each commit lands and retried when the record fails; the platform-scoped read model they fold into (`seshat_house_space`, `seshat_house_commit`, `seshat_house_thread`, `seshat_house_post`, `seshat_house_file`, `seshat_house_reacts_rev`); each space's one-time import, one job at a time on the `seshat_house_model` queue; `CONTRACT.md`, a household's descriptor and a succession's `WORKSPACE.md` as renders of their inputs; a removed workspace's rows.
+Each space's files as events on its own stream, `house-files-<space_kind>-<space_id>`, recorded after each commit lands and retried when the record fails; the platform-scoped read model they fold into (`seshat_house_space`, `seshat_house_commit`, `seshat_house_thread`, `seshat_house_post`, `seshat_house_file`, `seshat_house_reacts_rev`, and the house's units, `seshat_house_unit`, seshat/household#5); each space's one-time import, one job at a time on the `seshat_house_model` queue; `CONTRACT.md`, a household's descriptor and a succession's `WORKSPACE.md` as renders of their inputs; a removed workspace's rows.
 
 ## Decisions
 
@@ -83,6 +85,6 @@ Each space's files as events on its own stream, `house-files-<space_kind>-<space
 
 ## Depends on
 
-Boundary deps, as `lib/oneiroi/seshat/workspace.ex` declares them: agathos-daimon, gaia, kumbukumbu, sima-qian, seshat, seshat/citations, seshat/kinds, seshat/words.
+Boundary deps, as `lib/oneiroi/seshat/workspace.ex` declares them: agathos-daimon, gaia, kumbukumbu, sima-qian, seshat, seshat/citations, seshat/kinds, seshat/library, seshat/words.
 
 A nested boundary inside `lib/oneiroi/seshat.ex`'s (plan 3.7); `seshat` is that parent, for what every subsystem shares and no one owns: the events, the commands and the store's schemas. Each `seshat/<name>` named here is called through its facade. `seshat/citations` is called here at its writes and reads, and this part implements citations' `WorkspacePort` for what citations reads of it.

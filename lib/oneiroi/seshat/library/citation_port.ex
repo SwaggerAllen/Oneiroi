@@ -14,6 +14,13 @@ defmodule Oneiroi.Seshat.Library.CitationPort do
   def noun_book(resident_id, reader, room), do: NounBook.read(resident_id, reader, room)
 
   @impl true
+  def noun_book_named(resident_id, reader, room, names, backlinks),
+    do: NounBook.read_named(resident_id, reader, room, names, backlinks)
+
+  @impl true
+  def noun_book_citing(resident_id, citations), do: NounBook.citing(resident_id, citations)
+
+  @impl true
   def state(resident_id),
     do: Commanded.aggregate_state(Oneiroi.Commanded, Aggregate, "library-" <> resident_id)
 

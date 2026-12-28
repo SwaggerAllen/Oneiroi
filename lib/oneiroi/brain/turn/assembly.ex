@@ -36,7 +36,7 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   # runtime note carries the delegation paragraph, which a turn with a
   # lease (her primary's) acts on.
   def adapter_sections(row, %{note: note, coder: coder?}),
-    do: identity_section(row, coder?) ++ runtime_section(row, note)
+    do: in_grammar(identity_section(row, coder?) ++ runtime_section(row, note), %{})
 
   defp identity_section(row, true),
     do:
@@ -65,7 +65,6 @@ defmodule Oneiroi.Brain.Turn.Assembly do
   # turn records, the messages the model is sent. A real turn, a trial
   # and the witness's preview all come through here (brain#41).
   def build(row, turn, text) do
-    turn = with_bookmarks(turn)
     count = Config.fetch!(:brain, :transcript_messages)
     {rest, index} = turn_sections(row, turn, text)
     sections = prefix_sections(row, turn) ++ rest ++ c0_section(turn)
@@ -113,9 +112,15 @@ defmodule Oneiroi.Brain.Turn.Assembly do
         do: %{},
         else: %{sent_at: Map.get(turn, :started_at) || Clock.now()}
 
+    role = opening_role(Map.get(turn, :as, :user))
+
+    # A wake's note is the platform's own words (brain/tools#10); her
+    # witness's message is his, and goes as he wrote it.
     opening = %{
-      role: opening_role(Map.get(turn, :as, :user)),
-      content: History.stamp(said, zone) <> text
+      role: role,
+      content:
+        History.stamp(said, zone) <>
+          if(role == :system, do: words(turn, text, recalled(turn)), else: text)
     }
 
     # The turn's notices (a lapse, a model change, the letters from the
@@ -123,7 +128,11 @@ defmodule Oneiroi.Brain.Turn.Assembly do
     # shown to the model on this same turn, after the history: a letter
     # to the incoming instance read a turn late is read by the instance
     # after the one it was for.
-    notices = Enum.map(Map.get(turn, :notices, []), &%{role: :system, content: &1.content})
+    notices =
+      Enum.map(
+        Map.get(turn, :notices, []),
+        &%{role: :system, content: words(turn, &1.content, Map.get(&1, :stored, []))}
+      )
 
     notices =
       case surface_notice(turn) do
@@ -170,15 +179,68 @@ defmodule Oneiroi.Brain.Turn.Assembly do
        do: Toolkit.reach_context_build(row.id, row.slug, injections, index)
   end
 
-  defp feedback_invitation(%{mode: mode, resident_id: resident_id}, injections)
+  defp feedback_invitation(%{mode: mode, resident_id: resident_id} = turn, injections)
        when mode in [:chat, :housekeeping] do
     if Toolkit.uses_memory?(injections) and
          Oneiroi.AgathosDaimon.switch_on?(resident_id, "memory_learning"),
-       do: [%{role: :system, content: Nisaba.render_prompt!("turn_memory_feedback")}],
+       do: [%{role: :system, content: words(turn, Nisaba.render_prompt!("turn_memory_feedback"))}],
        else: []
   end
 
   defp feedback_invitation(_turn, _injections), do: []
+
+  # The platform's words name calls in the turn's grammar (brain/tools#10):
+  # under verbs each noun call in the sections the platform writes (its
+  # prompt, the build-owned AGENTS file, a runtime's notes) is written as
+  # its verb call. Her identity files, past transcripts and every record
+  # keep the words they were written in.
+  @platform_words ["prompt", "AGENTS.md", "coder_identity", "runtime"]
+  # Sections whose head is the platform's and whose lines are hers (the
+  # pins, the index, the state store): the head respelled, each of her
+  # lines kept as written.
+  @platform_led ["pins", "index", "state"]
+
+  defp in_grammar(sections, turn) do
+    if Tools.grammar(turn) == :verbs do
+      Enum.map(sections, fn
+        %{label: label, message: %{content: c} = m} = s
+        when label in @platform_words and is_binary(c) ->
+          %{s | message: %{m | content: Tools.respell(c)}}
+
+        %{label: label, message: %{content: c} = m} = s
+        when label in @platform_led and is_binary(c) ->
+          %{s | message: %{m | content: Tools.respell(c, section_records(s))}}
+
+        s ->
+          s
+      end)
+    else
+      sections
+    end
+  end
+
+  defp section_records(s) do
+    pieces = for %{text: t} <- Map.get(s, :pieces) || [], is_binary(t), do: t
+    pieces ++ Map.get(s, :stored, [])
+  end
+
+  # A record the words carry (a letter, a question, a post the wake
+  # forwards, her letters to her next self) is left as it was written.
+  defp words(turn, text, kept \\ [])
+
+  defp words(turn, text, kept) when is_binary(text),
+    do: if(Tools.grammar(turn) == :verbs, do: Tools.respell(text, kept), else: text)
+
+  defp words(_turn, text, _kept), do: text
+
+  # The others' words a platform-written opening carries are its recall
+  # text (kumbukumbu#249), each line of them kept as written.
+  defp recalled(turn) do
+    case Map.get(turn, :recall) do
+      text when is_binary(text) -> String.split(text, "\n")
+      _none -> []
+    end
+  end
 
   @doc false
   def surface_notice(turn) do
@@ -438,18 +500,6 @@ defmodule Oneiroi.Brain.Turn.Assembly do
     end
   end
 
-  @doc """
-  The turn with its bookmarks read once (kumbukumbu#198): the pins in
-  the prefix and the ranked index and the madeleine after it each read
-  every bookmark with its domain, and a turn's three reads were the same
-  read, so it is taken here and handed to each. A turn map that already
-  holds them keeps them.
-  """
-  def with_bookmarks(%{resident_id: resident_id} = turn) when is_binary(resident_id),
-    do: Map.put_new_lazy(turn, :bookmark_rows, fn -> Kumbukumbu.turn_bookmarks(resident_id) end)
-
-  def with_bookmarks(turn), do: turn
-
   # The always-loaded prefix (brain#12, #27): the prompt, the identity
   # files and the contract, the same for every turn of a session until a
   # file or the contract changes. An adapter's session gives it once, at
@@ -473,24 +523,25 @@ defmodule Oneiroi.Brain.Turn.Assembly do
 
     provenance = Bookmarks.identity_citations(row, turn, files)
 
-    section(
-      "prompt",
-      prompt.content,
-      "the brain's prompt file with the resident's name, estimated at four bytes a token"
-    ) ++
-      Enum.flat_map(files, fn {name, content} ->
-        section(
-          name,
-          "# " <> name <> "\n\n" <> content,
-          "the identity file as last written (spec §6.2), estimated at four bytes a token",
-          %{cites: Map.get(provenance, name, [])}
-        )
-      end) ++
-      section(
-        "contract",
-        contract,
-        "the dyad contract and its limits (spec §6.12, §5 P2): in the always-loaded prefix, never scored, budgeted, decayed or compacted, read fresh on this turn so a renegotiation lands on the next turn"
-      ) ++ plugins
+    (section(
+       "prompt",
+       prompt.content,
+       "the brain's prompt file with the resident's name, estimated at four bytes a token"
+     ) ++
+       Enum.flat_map(files, fn {name, content} ->
+         section(
+           name,
+           "# " <> name <> "\n\n" <> content,
+           "the identity file as last written (spec §6.2), estimated at four bytes a token",
+           %{cites: Map.get(provenance, name, [])}
+         )
+       end) ++
+       section(
+         "contract",
+         contract,
+         "the dyad contract and its limits (spec §6.12, §5 P2): in the always-loaded prefix, never scored, budgeted, decayed or compacted, read fresh on this turn so a renegotiation lands on the next turn"
+       ) ++ plugins)
+    |> in_grammar(turn)
   end
 
   # What is assembled against this turn's words in this session's room:
@@ -550,21 +601,14 @@ defmodule Oneiroi.Brain.Turn.Assembly do
          do: us
 
     {sections, index} = recheck(turn, sections, index)
+    sections = in_grammar(sections, turn)
     index = Map.put(index, :common_us, timing)
     citation_sections(turn, sections, index)
   end
 
-  defp citation_sections(turn, sections, index) do
-    # A face is not a traversal source. With no citations in the turn's
-    # bookmark snapshot there are no endpoints or pins to check.
-    rows = Map.get(turn, :bookmark_rows)
-
-    if is_list(rows) and Enum.all?(rows, &(Map.get(&1, :authored_citations) in [nil, []])) do
-      {sections, index}
-    else
-      {with_citation_arrivals(turn, sections, Map.get(index, :reports, %{})), index}
-    end
-  end
+  # The citation arrivals are the splat's citation share now
+  # (kumbukumbu/edges#2): no section of their own follows the index.
+  defp citation_sections(_turn, sections, index), do: {sections, index}
 
   # A plugin may have run between selection and rendering. Drop a stale
   # allocation whole so reasons, traversal and spending cannot describe a
@@ -678,101 +722,41 @@ defmodule Oneiroi.Brain.Turn.Assembly do
             turn.resident_id,
             turn.session_key,
             if(ranked, do: opening.whole),
-            Map.get(turn, :bookmark_rows),
             # Faces work in her own context, and only a composition made
             # for a named audience is not (kumbukumbu/domains#16).
             Map.get(turn, :composed_for),
-            Map.get(turn, :mode)
+            Map.get(turn, :mode),
+            # The exploration's draw is sampled in the query by this seed
+            # (kumbukumbu/retrieval#7); a turn may name its own.
+            Map.get(turn, :recall_seed)
           )
 
         if Plugins.Index in active, do: base, else: %{base | near_misses: []}
 
-      Enum.any?(opening.queries, &elem(&1, 1)) ->
-        Plugins.recall(turn, slug, text, opening, carried)
+      # The splat (kumbukumbu/retrieval#11): paragraphs with words are
+      # queried, a vector or none (with none, only what the words cite
+      # anchors, kumbukumbu/retrieval#13); nothing is listed by recency
+      # in their place, for any turn.
+      opening.queries != [] ->
+        Plugins.recall(turn, slug, text, opening, carried ++ splat_carried(turn))
 
       true ->
-        Oneiroi.Scope.batch(fn -> Plugins.recency(turn, carried) end)
+        Plugins.no_anchors(turn, slug, carried, :nothing_to_compare)
     end
   end
 
-  # Follow the common-memory lines that survived plugin selection.
-  @citation_sources ["index", "exploration"]
-  @carried_bookmarks ["timeline", "madeleine"]
-
-  defp with_citation_arrivals(%{mode: mode}, sections, _reports) when mode in [:trial, :oracle],
-    do: sections
-
-  defp with_citation_arrivals(turn, sections, reports) do
-    {before, rest} = Enum.split_while(sections, &(&1.label not in @citation_sources))
-    {retrieved, after_retrieval} = Enum.split_while(rest, &(&1.label in @citation_sources))
-
-    case retrieved do
-      [] ->
-        sections
-
-      [first | others] ->
-        carried = bookmark_refs(sections, @carried_bookmarks) ++ citation_pins(turn)
-
-        sources =
-          bookmark_refs(retrieved, @citation_sources)
-          |> Enum.reject(&Map.has_key?(reports, "bookmark/#{&1}"))
-
-        # Cut only for a composition made for a named audience on
-        # purpose (kumbukumbu/domains#16), never for an ordinary turn's.
-        audience = Map.get(turn, :composed_for)
-
-        case Kumbukumbu.citation_arrivals(
-               turn.resident_id,
-               turn.session_key,
-               sources,
-               carried,
-               audience,
-               Map.get(turn, :bookmark_rows)
-             ) do
-          nil ->
-            sections
-
-          arrivals ->
-            first = with_citation_evidence(first, arrivals, turn.mode)
-
-            before ++ [first | others] ++ citation_section(turn, arrivals) ++ after_retrieval
-        end
-    end
-  end
-
-  defp with_citation_evidence(first, _arrivals, :preview), do: first
-
-  defp with_citation_evidence(first, arrivals, _mode) do
-    update_in(
-      first.injection,
-      &Map.merge(&1, %{citation_run: arrivals.run, citation_paths: arrivals.citation_paths})
-    )
-  end
-
-  defp bookmark_refs(sections, labels) do
-    for %{label: label, injection: injection} <- sections,
-        label in labels,
-        number <- Map.get(injection, :refs, []),
-        uniq: true,
-        do: number
-  end
+  # What the splat never shows again and records nothing for: the
+  # timeline's carried records and her pins (kumbukumbu/retrieval#11).
+  defp splat_carried(turn), do: Enum.map(citation_pins(turn), &"bookmark/#{&1}")
 
   defp citation_pins(turn) do
     if Plugins.Pins in Plugins.active(Plugins.prefix(), turn) do
       turn.resident_id
-      |> Kumbukumbu.pins(turn.session_key, Map.get(turn, :bookmark_rows))
+      |> Kumbukumbu.pins(turn.session_key)
       |> Enum.map(& &1.number)
     else
       []
     end
-  end
-
-  defp citation_section(turn, arrivals) do
-    arrivals.label
-    |> section(arrivals.text, arrivals.reason, %{refs: arrivals.refs})
-    |> Plugins.put_pieces(
-      Plugins.piece_bookmarks(turn.resident_id, Plugins.numbered_lines(arrivals.text))
-    )
   end
 
   # The domain this conversation is in now (P23-R1, kumbukumbu#72), so

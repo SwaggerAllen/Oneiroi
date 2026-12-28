@@ -17,6 +17,7 @@ defmodule Oneiroi.Sunna.Wakes do
       Oneiroi.Sunna.Wake,
       Oneiroi.Sunna.Queue,
       Oneiroi.Sunna.FreeTime,
+      Oneiroi.Sunna.Coder,
       Oneiroi.Sunna.Work
     ],
     exports: []
@@ -26,6 +27,7 @@ defmodule Oneiroi.Sunna.Wakes do
   alias Oneiroi.Sunna.Wakes.Errors
   alias Oneiroi.Sunna.Wakes.Routes
   alias Oneiroi.Sunna.Wakes.TaskPostWorker
+  alias Oneiroi.Sunna.Wakes.TaskRounds
   alias Oneiroi.Sunna.Wakes.TaskSessionWorker
   alias Oneiroi.Sunna.Wakes.TaskWakes
 
@@ -49,14 +51,36 @@ defmodule Oneiroi.Sunna.Wakes do
        tag: :bound,
        usage:
          "the least time between two wakes of the Oneiroi chat for letters (sunna#73): the first letter after a quiet spell wakes it at once, and letters landing within this of the last wake wait for it to pass and go in one wake (the witness, 2026-11-19)"},
+      {:letter_wake_retries, "SUNNA_LETTER_WAKE_RETRIES",
+       cast: :integer,
+       default: "3",
+       tag: :bound,
+       usage:
+         "how many times a letter whose Oneiroi chat wake crashed or never ran is woken again (sunna/wakes#4), a minute, two and four after each failure, as a question's wake is (sunna/questions#3); one failure more is the last, and the conversation that sent it is then told it never reached her chat"},
       {:work_letter_batch_seconds, "SUNNA_WORK_LETTER_BATCH_SECONDS",
        cast: :integer,
        default: "600",
        tag: :bound,
        usage:
-         "how long a work run's held letter to her Oneiroi chat waits, at most, before its batch is due while her runs still have turns running (sunna#168): twice the brain's five-minute turn timeout, so the bound outlasts one turn; a chain of turns longer than it is flushed mid-burst by design"}
+         "how long a work run's held letter to her Oneiroi chat waits, at most, before its batch is due while her runs still have turns running (sunna#168): twice the brain's five-minute turn timeout, so the bound outlasts one turn; a chain of turns longer than it is flushed mid-burst by design"},
+      {:task_mention_chain, "SUNNA_TASK_MENTION_CHAIN",
+       cast: :integer,
+       default: "4",
+       tag: :bound,
+       usage:
+         "how many turns task sessions may trade by mentions in one thread before the chain stops (seshat/turns#3): each @T<n>-<resident> or -coder a session writes gives one turn and counts one; at the limit a session's mention wakes nobody and its writer is told so, until a person posts in that thread. Between 2 and 6 by the decision"}
     ]
   end
+
+  @doc false
+  # This subsystem's cron, `{queue, schedule, worker}`, gathered by `Oneiroi.Sunna.oban_queues/0` (apsu#93).
+  def cron,
+    do: [
+      # The task rounds a restart stranded (seshat/turns#2), at boot and
+      # each minute after.
+      {:sunna_work, "@reboot", Oneiroi.Sunna.Wakes.TaskRoundWorker},
+      {:sunna_work, "* * * * *", Oneiroi.Sunna.Wakes.TaskRoundWorker}
+    ]
 
   @doc false
   # The subscriptions this subsystem runs, gathered by `Oneiroi.Sunna.children/0` (apsu#93).
@@ -151,6 +175,17 @@ defmodule Oneiroi.Sunna.Wakes do
 
   @doc "See `TaskWakes.post/3`."
   defexport(task_post(household_id, task, post), do: TaskWakes.post(household_id, task, post))
+
+  @doc "See `TaskWakes.mentions/2`."
+  defexport(task_mentions(household_id, post), do: TaskWakes.mentions(household_id, post))
+
+  @doc "See `TaskRounds.stop/3`."
+  defexport(task_round_stop(household_id, task, thread),
+    do: TaskRounds.stop(household_id, task, thread)
+  )
+
+  @doc "See `TaskRounds.rounds/2`."
+  defexport(task_rounds(household_id, task), do: TaskRounds.rounds(household_id, task))
 
   @doc "See `TaskWakes.witness_notices/2`."
   defexport(task_witness_notices(household_id, account_id),

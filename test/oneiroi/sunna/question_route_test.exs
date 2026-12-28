@@ -70,7 +70,7 @@ defmodule Oneiroi.Sunna.QuestionRouteTest do
       Enum.sort_by(Sunna.queue_projects(ctx.h), & &1.opened_at, {:desc, DateTime})
 
     {:ok, n} =
-      Service.open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: project,

@@ -23,6 +23,7 @@ paths:
   - lib/oneiroi/seshat/citations/library_port.ex
   - lib/oneiroi/seshat/citations/lineage.ex
   - lib/oneiroi/seshat/citations/lineages.ex
+  - lib/oneiroi/seshat/citations/links.ex
   - lib/oneiroi/seshat/citations/migration_mark.ex
   - lib/oneiroi/seshat/citations/occurrences.ex
   - lib/oneiroi/seshat/citations/path_history.ex
@@ -64,7 +65,7 @@ Citations both ways: what a citation may name and how each kind of target resolv
 
 ## #1 Owns
 
-The citation edges (`seshat_reference`) and records as citers (`seshat_record_reference`); identity: lineages, her path history and the house's (`seshat_path_history`, `seshat_house_path_history`, `seshat_lineage_copy`), the house's references (`seshat_house_reference`), the identity rebuild and its rewrite maps (`seshat_identity_rebuild`, `seshat_rewrite_map`) and the citation migration (`seshat_citation_migration`). Resolution reads the other systems, and the audits' figures, the brain's code and outside correspondence only through their ports, since those read this system.
+The citation edges (`seshat_reference`) and records as citers (`seshat_record_reference`); identity: lineages, her path history and the house's (`seshat_path_history`, `seshat_house_path_history`, `seshat_lineage_copy`), the house's references (`seshat_house_reference`), the identity rebuild and its rewrite maps (`seshat_identity_rebuild`, `seshat_rewrite_map`) and the citation migration (`seshat_citation_migration`). The authored links a traversal follows (kumbukumbu/traversal#5), answered for memory's records port from those rows and her noun book. Resolution reads the other systems, and the audits' figures, the brain's code and outside correspondence only through their ports, since those read this system.
 
 ## Decisions
 
@@ -211,14 +212,14 @@ The citation edges (`seshat_reference`) and records as citers (`seshat_record_re
   - *Through changes, when editable citation sources enter common retrieval.* Re-extract changed words. Unchanged occurrences and recorded rewrites keep their original binding and eligibility (seshat#149). Removing an occurrence ends its eligibility at the edit. An attached occurrence remains part of the library under seshat#148 and is ineligible for automatic following (kumbukumbu#180).
   - *After the write.* Eligibility grants no access. Every context build checks its own read doors (kumbukumbu#180).
 
-  Built in PR #342 by `Oneiroi.Kumbukumbu.Edges.BookmarkCitations` through the citation identity port, tested in `test/oneiroi/kumbukumbu/bookmark_citations_test.exs` and `test/oneiroi/kumbukumbu/traversal_store_test.exs`.
+  Built for a bookmark's words: in PR #342 for its occurrences of her bookmarks, and in PR #484 for its occurrences of every other kind of hers common recall admits, which bind where common recall's admission in the writing context's room admits the existing target (at its pin where one is named); a house's records and another resident's stay unbound. By `Oneiroi.Kumbukumbu.Edges.BookmarkCitations` through the citation identity port, tested in `test/oneiroi/kumbukumbu/bookmark_citations_test.exs`, `test/oneiroi/kumbukumbu/traversal_store_test.exs` and `test/oneiroi/kumbukumbu/traversal_kinds_test.exs`.
 
 - **seshat#174 An author can suspend or restore an authored citation without editing the record.**
   - *Scope and authority.* The resident may revoke and restore bound or score-contributing occurrences in her own bookmarks, including local-target occurrences unbound for following. As more sources enter common retrieval, the same authority applies to the resident’s own records and her witness may act only in documents he wrote. A revocation names the source, either one eligible occurrence or all eligible occurrences of one target, and a note. Repeated spellings have separate occurrences. The source contributes to the target’s citation score while any scored occurrence of that target remains active.
   - *History and effect.* Revocation and restoration append events and preserve the source words and both acts in its history. From the next build a revoked occurrence is ineligible to follow and its contribution is absent from the citation score (kumbukumbu#53, kumbukumbu#180). Restoring it resumes its prior eligibility and scoring. Restoration never binds an unbound occurrence. A source does not score a citation to itself. The source read shows the revocation beside the citation with its date and note.
   - *Corrections.* A source's edit can remove an occurrence under seshat#173. For immutable words, including a bookmark's line and summary, revocation is the off switch. A correction appended beside a record leaves the original occurrence in force until revoked.
 
-  Built in PR #342 by `Oneiroi.Kumbukumbu.Edges.BookmarkCitations` and the bookmark fold, tested in `test/oneiroi/kumbukumbu/bookmark_citations_test.exs`.
+  Built for her bookmarks in PR #342 by `Oneiroi.Kumbukumbu.Edges.BookmarkCitations` and the bookmark fold; since PR #484 the control also acts on a bookmark's bound occurrences of her other records, selected by place or by the record's identity in any spelling. Tested in `test/oneiroi/kumbukumbu/bookmark_citations_test.exs` and `test/oneiroi/kumbukumbu/traversal_kinds_test.exs`.
 
 - **seshat#175 Noun documents and their observations are citation targets, and a merged, split, retired or migrated noun's citations keep resolving.** (It bears on seshat#14.)
   - *Citeable.* The citeable set gains a noun document and an observation of one (kumbukumbu#203, #205), in the one grammar (apsu#63), written `<slug>:noun/<id>` and `<slug>:observation/<id>`. An alias match also opens by `<slug>:alias/<id>` under the same projection.
@@ -263,6 +264,10 @@ The citation edges (`seshat_reference`) and records as citers (`seshat_record_re
 - **seshat#197 Many pinned documents are placed in one batch, and a lineage placed at a commit is held.** Extends seshat#145, whose answers stand as they are; uses apsu#79's content-addressed values.
   - *One batch.* Where a read asks which lineage held each of many paths at their pins, a household's mirrors in a turn's recall above all, her kinds are read once, the repository's log once for the batch and each distinct path's history once, at most `SESHAT_PATH_HISTORY_READS` (`:bound`, 4) at a time. Each answer is the one the pin read alone gives: a lineage, none, unplaced, no such commit or an ambiguous commit. The database's reads come after the repository's, and no connection is held across a round trip.
   - *Held.* A lineage found for a path at a commit is held in the content cache under her, the path and the commit the log names for the pin: which lineage held a path at a commit never changes, so it needs no invalidation. Only a lineage is held, never none, unplaced or a refusal, which a later read asks again. A held pin still has the log read, since whether a short pin names one commit can change as commits land; it reads no path's history.
+- **#3 A house task's short form names the citing file's house, and an occurrence with no scope is kept.** Extends apsu#92 and seshat#168.
+  - *Her house.* `T<n>` in a file of a resident's library is stored as an occurrence of task `<n>` of her house's queue, under her house's name, and in a house's own documents and thread posts as one of that house's; so a task's cited-by lists it beside its full citations. It is still stored as written and resolved for its reader (apsu#92).
+  - *No scope.* Where the grammar names no scope for an occurrence (`T<n>` in the file of a resident with no named house, or in a succession workspace's files; a platform short form with no repository configured), the occurrence is kept with an empty scope and reads as its resolution says, "no house" for the short form; it is never dropped and never refuses the file's index or the commit's occurrences.
+  - *Length.* An occurrence's string and ref are kept whole, whatever their length.
 ## seshat#9 Pinakes, the citation index
 
 Greek, PIN-uh-keez.

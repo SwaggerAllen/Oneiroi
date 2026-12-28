@@ -255,6 +255,12 @@ defmodule Oneiroi.Eunomia do
   @spec held_positions(String.t()) :: [Oneiroi.Eunomia.Store.Position.t()]
   defexport(held_positions(resident_id), do: Judgements.held_positions(resident_id))
 
+  @doc "The query of her positions still held among `numbers`, each with its citation and turn, for recall's admission to label and check in the statement (kumbukumbu/retrieval#5); nil for none."
+  @spec positions_recall_query(String.t(), [pos_integer()]) :: Ecto.Query.t() | nil
+  defexport(positions_recall_query(resident_id, numbers),
+    do: Judgements.positions_recall(resident_id, numbers)
+  )
+
   @doc "A live dispute check: the judge's advice within the bound, or timed out; recorded either way."
   @spec check_dispute(String.t(), map(), Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
   defexport(check_dispute(resident_id, attrs, actor),

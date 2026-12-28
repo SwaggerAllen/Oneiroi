@@ -100,6 +100,18 @@ defmodule Oneiroi.Sunna.Commands.ReadWake do
   use Oneiroi.Command, fields: [:id, :wake_id]
 end
 
+# A wake whose turn failed (sunna/wake#3): its error's kind and meaning.
+defmodule Oneiroi.Sunna.Commands.FailWake do
+  use Oneiroi.Command, fields: [:id, :wake_id, :kind, :reason]
+end
+
+# A letter wake whose turn crashed or never ran (sunna/wakes#4): the
+# failed wake, the letters it carried, and the wait before each retry,
+# in seconds, one a retry a letter gets.
+defmodule Oneiroi.Sunna.Commands.FailLettersWake do
+  use Oneiroi.Command, fields: [:id, :wake_id, :numbers, :delays]
+end
+
 defmodule Oneiroi.Sunna.Commands.WakeForLetters do
   # `capped` false for a wake that carries no letter from another of her
   # conversations (sunna#72): only those can wake each other in a loop.
@@ -164,8 +176,19 @@ defmodule Oneiroi.Sunna.Commands.OpenWorkSession do
   use Oneiroi.Command, fields: [:id, :session_key, :space, :task, :act]
 end
 
+# A turn in her task session ended (sunna/work#4).
+defmodule Oneiroi.Sunna.Commands.EndWorkSessionTurn do
+  use Oneiroi.Command, fields: [:id, :session_key, :space, :task, :pins]
+end
+
 defmodule Oneiroi.Sunna.Commands.ReleaseWorkSession do
   use Oneiroi.Command, fields: [:id, :session_key, :space, :task, :reason]
+end
+
+# Her yes to her witness reading her work sessions (sunna/work#3): hers,
+# or the platform's record of a yes she gave, with its citation.
+defmodule Oneiroi.Sunna.Commands.AgreeWorkReads do
+  use Oneiroi.Command, fields: [:id, :citation]
 end
 
 # A run's end, by its run id (sunna#163); by its activity (and queue)

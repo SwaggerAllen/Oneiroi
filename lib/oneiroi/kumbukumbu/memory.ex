@@ -33,6 +33,7 @@ defmodule Oneiroi.Kumbukumbu.Memory do
 
   alias Oneiroi.Kumbukumbu.Memory.LetterRepair
   alias Oneiroi.Kumbukumbu.Memory.Memories
+  alias Oneiroi.Kumbukumbu.MemoryStore
 
   defexport(accept_revision(arg1, arg2, arg3, arg4),
     do: Memories.accept_revision(arg1, arg2, arg3, arg4)
@@ -69,13 +70,9 @@ defmodule Oneiroi.Kumbukumbu.Memory do
     do: Memories.change_bookmark_citation(arg1, arg2, arg3, arg4, arg5, arg6)
   )
 
-  defexport(citation_arrivals(arg1, arg2, arg3, arg4, arg5),
-    do: Memories.citation_arrivals(arg1, arg2, arg3, arg4, arg5)
-  )
-
-  defexport(citation_arrivals(arg1, arg2, arg3, arg4, arg5, arg6),
-    do: Memories.citation_arrivals(arg1, arg2, arg3, arg4, arg5, arg6)
-  )
+  defexport(splat(arg1, arg2, arg3, arg4), do: Memories.splat(arg1, arg2, arg3, arg4))
+  defexport(splat_record_lines(arg1, arg2), do: Memories.splat_record_lines(arg1, arg2))
+  defexport(splat_decide(arg1, arg2, arg3), do: Memories.splat_decide(arg1, arg2, arg3))
 
   defexport(classified_labels(arg1, arg2, arg3), do: Memories.classified_labels(arg1, arg2, arg3))
 
@@ -90,17 +87,11 @@ defmodule Oneiroi.Kumbukumbu.Memory do
   defexport(closing_message(arg1), do: Memories.closing_message(arg1))
   defexport(coder_conversation?(arg1, arg2), do: Memories.coder_conversation?(arg1, arg2))
 
-  defexport(common_index(arg1, arg2, arg3, arg4),
-    do: Memories.common_index(arg1, arg2, arg3, arg4)
+  defexport(recall_index(arg1, arg2, arg3, arg4, arg5),
+    do: Memories.recall_index(arg1, arg2, arg3, arg4, arg5)
   )
 
-  defexport(common_index(arg1, arg2, arg3, arg4, arg5),
-    do: Memories.common_index(arg1, arg2, arg3, arg4, arg5)
-  )
-
-  defexport(common_index(arg1, arg2, arg3, arg4, arg5, arg6),
-    do: Memories.common_index(arg1, arg2, arg3, arg4, arg5, arg6)
-  )
+  defexport(bookmarks_numbered(arg1, arg2), do: Memories.numbered(arg1, arg2))
 
   defexport(create_tag(arg1, arg2, arg3), do: Memories.create_tag(arg1, arg2, arg3))
   defexport(cutover_record(arg1), do: Memories.cutover_record(arg1))
@@ -137,7 +128,8 @@ defmodule Oneiroi.Kumbukumbu.Memory do
   defexport(inbox(arg1, arg2), do: Memories.inbox(arg1, arg2))
   defexport(index(arg1), do: Memories.index(arg1))
   defexport(index(arg1, arg2), do: Memories.index(arg1, arg2))
-  defexport(index(arg1, arg2, arg3), do: Memories.index(arg1, arg2, arg3))
+  defexport(recency_index(arg1, arg2, arg3), do: Memories.recency_index(arg1, arg2, arg3))
+  defexport(recall_recency_index(arg1, arg2), do: Memories.recall_recency_index(arg1, arg2))
   defexport(index_footer(arg1), do: Memories.index_footer(arg1))
   defexport(index_now(arg1), do: Memories.index_now(arg1))
   defexport(late?(arg1, arg2), do: Memories.late?(arg1, arg2))
@@ -162,6 +154,11 @@ defmodule Oneiroi.Kumbukumbu.Memory do
   defexport(letters(arg1), do: Memories.letters(arg1))
   defexport(letters_labels(arg1, arg2), do: Memories.letters_labels(arg1, arg2))
   defexport(letters_numbered(arg1, arg2), do: Memories.letters_numbered(arg1, arg2))
+
+  defexport(letters_recall_query(arg1, arg2, arg3),
+    do: MemoryStore.house_letters_recall(arg1, arg2, arg3)
+  )
+
   defexport(locked_sessions(arg1), do: Memories.locked_sessions(arg1))
   defexport(madeleine(arg1, arg2, arg3), do: Memories.madeleine(arg1, arg2, arg3))
   defexport(madeleine(arg1, arg2, arg3, arg4), do: Memories.madeleine(arg1, arg2, arg3, arg4))
@@ -174,10 +171,6 @@ defmodule Oneiroi.Kumbukumbu.Memory do
 
   defexport(madeleine_near(arg1, arg2, arg3, arg4),
     do: Memories.madeleine_near(arg1, arg2, arg3, arg4)
-  )
-
-  defexport(madeleine_near(arg1, arg2, arg3, arg4, arg5),
-    do: Memories.madeleine_near(arg1, arg2, arg3, arg4, arg5)
   )
 
   defexport(max_bookmark_number(arg1), do: Memories.max_bookmark_number(arg1))
@@ -200,7 +193,6 @@ defmodule Oneiroi.Kumbukumbu.Memory do
   )
 
   defexport(pins(arg1, arg2), do: Memories.pins(arg1, arg2))
-  defexport(pins(arg1, arg2, arg3), do: Memories.pins(arg1, arg2, arg3))
   defexport(proposals(arg1), do: Memories.proposals(arg1))
   defexport(proposals(arg1, arg2), do: Memories.proposals(arg1, arg2))
 
@@ -296,6 +288,7 @@ defmodule Oneiroi.Kumbukumbu.Memory do
   )
 
   defexport(with_domains(arg1), do: Memories.with_domains(arg1))
+  defexport(pinned_numbers(arg1), do: Memories.pinned_numbers(arg1))
   defexport(witness_bookmark(arg1, arg2), do: Memories.witness_bookmark(arg1, arg2))
   defexport(witness_bookmarks(arg1), do: Memories.witness_bookmarks(arg1))
 
@@ -313,6 +306,9 @@ defmodule Oneiroi.Kumbukumbu.Memory do
   @doc false
   def errors do
     [
+      {:kumbukumbu_splat_failed,
+       "a read of the splat's spread raised or exited: the anchors stood and the room said the spread failed (kumbukumbu/retrieval#11)",
+       remedy: "nothing to do in the turn; the next turn's splat reads again"},
       {:kumbukumbu_no_such_turn, "no captured turn in the session has that ref",
        remedy: "anchor on a captured turn, or pass anchor_at for one still in flight"},
       {:kumbukumbu_not_the_witness, "the tag set is the witness's to decide (spec §6.3)",
