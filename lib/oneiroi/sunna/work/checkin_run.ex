@@ -99,7 +99,11 @@ defmodule Oneiroi.Sunna.Work.CheckinRun do
       started: nil,
       at: e.at,
       reason: e.reason,
-      data: data
+      data: data,
+      # Counted as a run of her line's (sunna/work#9), and its day: what
+      # the claim's own data says, never carried from the run it follows.
+      counted: match?(%{"counted" => true}, strings(e.data || %{})),
+      day: strings(e.data || %{})["day"]
     }
   end
 

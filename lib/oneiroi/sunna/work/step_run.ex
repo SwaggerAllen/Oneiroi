@@ -177,10 +177,11 @@ defmodule Oneiroi.Sunna.Work.StepRun do
 
   @doc """
   Her live runs counted as her line's (sunna/work#9): her plugin steps
-  of tasks with a backlog place, claimed and not ended.
+  of tasks with a backlog place, claimed and not ended, a check-in's run
+  (`CheckinRun`, a check-in opened by hand) among them.
   """
-  def counted_live(%{step_runs: runs}),
-    do: Enum.count(runs, fn {_id, r} -> counted?(r) and r.state in @live end)
+  def counted_live(%{step_runs: runs} = s),
+    do: Enum.count(all_runs(runs, s), fn r -> counted?(r) and r.state in @live end)
 
   def counted_live(_state), do: 0
 
@@ -189,12 +190,19 @@ defmodule Oneiroi.Sunna.Work.StepRun do
   run cut before it reached her gives its day's run back, as a line run
   does (sunna#172).
   """
-  def counted_on(%{step_runs: runs}, day) when is_binary(day),
-    do: Enum.count(runs, fn {_id, r} -> counted?(r) and r.day == day and r.state != "cut" end)
+  def counted_on(%{step_runs: runs} = s, day) when is_binary(day),
+    do:
+      Enum.count(all_runs(runs, s), fn r ->
+        counted?(r) and r.day == day and r.state != "cut"
+      end)
 
   def counted_on(_state, _day), do: 0
 
   defp counted?(r), do: Map.get(r, :counted) == true
+
+  # Her step runs and her check-in runs (a check-in run's live states,
+  # claimed and running, are among `@live`).
+  defp all_runs(runs, s), do: Map.values(runs) ++ Map.values(Map.get(s, :checkin_runs, %{}))
 
   @doc "Whether a run still takes writes (sunna/queue#39, #40): live and not closed."
   def writable?(%{state: state, closed: false}) when state in ["claimed", "running"], do: true

@@ -20,12 +20,14 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Config
   alias Oneiroi.Scope
+  alias Oneiroi.Sunna.Clock, as: SunnaClock
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Commands.ChangeCheckinRun
   alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Queue
   alias Oneiroi.Sunna.Rules
+  alias Oneiroi.Sunna.Schedules
   alias Oneiroi.Sunna.Wake
   alias Oneiroi.Sunna.Work
   alias Oneiroi.Sunna.Work.Line
@@ -280,10 +282,25 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
       run_id: prior && prior.run_id
     }
 
-    with {:ok, [r]} <- change(ref, "claim", nil, note, actor),
+    with {:ok, [r]} <- change(ref, "claim", nil, note, actor, counted(t, a)),
          :ok <- activate(t, a, note),
          {:ok, _} <- Jobs.enqueue(@worker, %{"checkin_step" => r.id, "run_id" => r.run_id}) do
       :ok
+    end
+  end
+
+  # Her run of a check-in in a task with a backlog place, which only her
+  # line starts (a check-in opened by hand), is counted as any run of her
+  # line's (sunna/work#9): against her places, her household's and the
+  # day's runs, the day her local one at the claim. A scheduled task's,
+  # and the platform's, run outside them.
+  defp counted(t, a) do
+    with true <- Queue.backlog_place?(t),
+         false <- platform?(a),
+         id when is_binary(id) <- Rules.assignee_resident_id(a.assignee) do
+      %{"counted" => true, "day" => id |> Schedules.local_now() |> SunnaClock.local_day()}
+    else
+      _ -> nil
     end
   end
 

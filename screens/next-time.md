@@ -101,11 +101,10 @@ check-in added and deleted.
   that each task ends when the next one opens, so on a daily schedule
   unfinished work is dropped with its task, and for a template with an `influencer.pass` it advises a
   time well clear of midnight. A template that cannot resolve every
-  holder is refused, the server's words naming the step. *Proposed by
-  task #150's decision transfer, not built (sunna/checkins#3, #6, #9):*
-  each check-in form saving one schedule, a check-in of hers saved with
-  the quiet-hours hold on and checking its digest part setting the digest
-  hold. The sheet also gives its template's steps their settings
+  holder is refused, the server's words naming the step. Each check-in
+  form saves one schedule (sunna/checkins#3, #6, #9): a check-in of hers
+  is saved with the quiet-hours hold on, and checking its digest part
+  sets the digest hold, the server setting both. The sheet also gives its template's steps their settings
   (sunna/queue#36): a field for each setting a step's plugin declares,
   and on a step held by each resident one of each resident's own, a blank
   one not given; the card lists those given, by step. A setting its

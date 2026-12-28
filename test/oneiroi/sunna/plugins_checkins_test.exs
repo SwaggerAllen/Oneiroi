@@ -855,4 +855,48 @@ defmodule Oneiroi.Sunna.PluginsCheckinsTest do
     # The hand-opened task has a backlog place and never expires.
     assert Queue.backlog_place?(page(c, n).task)
   end
+
+  # ---- sunna/work#9: a hand-opened check-in her line starts counts as any ----
+
+  defp her_checkin_by_hand(c, slug) do
+    {:ok, n} =
+      Sunna.queue_open_task(
+        c.h,
+        %{
+          project: "check-ins",
+          slug: slug,
+          title: "After the call " <> slug,
+          outcome: "Asked how the call went",
+          template: "resident-checkin",
+          roles: %{"resident" => "resident:" <> c.id}
+        },
+        c.a
+      )
+
+    n
+  end
+
+  test "work#9: a hand-opened check-in her line starts counts against her places, her household's and the day's runs",
+       c do
+    n = her_checkin_by_hand(c, "first")
+    second = her_checkin_by_hand(c, "second")
+    :ok = Sunna.queue_arrange(c.h, for(t <- [n, second], do: %{"task" => t, "open" => true}), c.a)
+
+    assert {:started, _} = Loop.check(c.id)
+    assert %{state: "claimed", counted: true} = r = Enum.find(runs(c.id), &(&1.task == n))
+    assert Loop.line(c.id).runs_today == 1
+    assert Loop.household_parallel(c.h).household_live == 1
+
+    # Her one place is taken by the check-in: the second waits.
+    refute match?({:started, _}, Loop.check(c.id))
+    refute Enum.any?(runs(c.id), &(&1.task == second))
+
+    # Its run ended, the place is free again; the day's run stays spent.
+    :ok = start(r)
+    :ok = finish(r, :ok)
+    assert Loop.household_parallel(c.h).household_live == 0
+    assert Loop.line(c.id).runs_today == 1
+    assert {:started, _} = Loop.check(c.id)
+    assert Loop.line(c.id).runs_today == 2
+  end
 end
