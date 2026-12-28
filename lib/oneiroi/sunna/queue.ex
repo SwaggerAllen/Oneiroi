@@ -24,6 +24,7 @@ defmodule Oneiroi.Sunna.Queue do
   alias Oneiroi.Sunna.Queue.Reads
   alias Oneiroi.Sunna.Queue.Records
   alias Oneiroi.Sunna.Queue.Restream
+  alias Oneiroi.Sunna.Queue.ReviewHolds
   alias Oneiroi.Sunna.Queue.Service
   alias Oneiroi.Sunna.Queue.Sessions, as: QueueSessions
   alias Oneiroi.Sunna.Queue.Space
@@ -197,6 +198,23 @@ defmodule Oneiroi.Sunna.Queue do
 
   @doc "See `Reads.task/2`."
   defexport(task(household_id, number), do: Reads.task(household_id, number))
+
+  @doc "See `ReviewHolds.read/5`."
+  defexport(review_read(household_id, task, act, me, key),
+    do: ReviewHolds.read(household_id, task, act, me, key)
+  )
+
+  @doc "See `ReviewHolds.entries/2`."
+  defexport(review_entries(household_id, me), do: ReviewHolds.entries(household_id, me))
+
+  @doc "See `ReviewHolds.controls/2`."
+  defexport(review_controls(read, revision),
+    span: false,
+    do: ReviewHolds.controls(read, revision)
+  )
+
+  @doc "See `ReviewHolds.authorizes/1`."
+  defexport(review_authorizes(read), span: false, do: ReviewHolds.authorizes(read))
 
   @doc "See `Reads.tasks/1`."
   defexport(tasks(household_id), do: Reads.tasks(household_id))

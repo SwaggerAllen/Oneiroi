@@ -207,6 +207,10 @@ defmodule Oneiroi.Seshat do
           {:ok, map()} | {:error, term()}
   defexport(household_read(actor, path, opts \\ []), do: Household.read(actor, path, opts))
 
+  @doc "The commit that last changed a path of the caller's household's repository (seshat/household#6): what a pinned read names beside the commit it answered; nil when none."
+  @spec household_last_changed(Oneiroi.Actor.t(), String.t()) :: String.t() | nil
+  defexport(household_last_changed(actor, path), do: Household.last_changed(actor, path))
+
   @doc "The house searched (seshat#80): threads, records and the charter, every term of q; only what the member may read."
   @spec household_search(Oneiroi.Actor.t(), String.t(), String.t(), keyword()) ::
           {:ok, map()} | {:error, term()}
@@ -1414,6 +1418,24 @@ defmodule Oneiroi.Seshat do
   @doc "One document's row and its content, or nil."
   @spec document(String.t(), String.t()) :: {:ok, map()} | {:error, term()}
   defexport(document(resident_id, path), do: Library.documents_fetch(resident_id, path))
+
+  @doc """
+  One document read at a commit of her repository (seshat/library#3), by
+  whoever may already read it: its words at `commit`, `commit` the full
+  sha answered and `head` the commit that last changed the path. A
+  commit her repository does not hold, or one without the path, is
+  refused by name, never answered at her latest.
+  """
+  @spec document_at(String.t(), String.t(), String.t()) :: {:ok, map()} | {:error, term()}
+  defexport(document_at(resident_id, path, commit),
+    do: Library.documents_fetch_at(resident_id, path, commit)
+  )
+
+  @doc "The commit that last changed a path of her repository, or nil."
+  @spec document_last_changed(String.t(), String.t()) :: String.t() | nil
+  defexport(document_last_changed(resident_id, path),
+    do: Library.documents_last_changed(resident_id, path)
+  )
 
   @doc "One document's row and its content by the name a search hit, a footnote or a citation gives it (a path, a path with `#<passage>`, or `<slug>:<kind>/<ref>` of the resident's own slug): the same read as `document/2`."
   @spec read(String.t(), String.t()) :: {:ok, map()} | {:error, term()}

@@ -36,6 +36,21 @@ defmodule Oneiroi.Seshat.Household.Reading do
   @cutover "records/work-queue-at-cutover.md"
 
   @doc false
+  # The commit that last changed a path of the caller's household's
+  # repository (seshat/household#6), or nil: what a pinned read names
+  # beside the commit it answered.
+  def last_changed(%Actor{} = actor, path) when is_binary(path) do
+    with h when is_binary(h) <- Gaia.household_of(actor),
+         {:ok, [%{sha: sha} | _]} <- SimaQian.repo_log({:household, h}, path, 1) do
+      sha
+    else
+      _none -> nil
+    end
+  end
+
+  def last_changed(_actor, _path), do: nil
+
+  @doc false
   # `space:` names the workspace (seshat#114): the house, the default, or
   # `{:succession, id}`.
   def read(%Actor{} = actor, name, opts \\ []),

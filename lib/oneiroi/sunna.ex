@@ -1318,6 +1318,32 @@ defmodule Oneiroi.Sunna do
   @spec queue_task(String.t(), pos_integer()) :: map() | nil
   defexport(queue_task(household_id, number), do: Queue.task(household_id, number))
 
+  @doc """
+  One review activity read for `me` (sunna/queue#3): `{:ok, read}` when it
+  is a review assigned exactly to her and, with `key`, of that document;
+  else `{:none, hold}` naming why, never another review instead.
+  """
+  @spec queue_review_read(String.t(), pos_integer(), String.t(), String.t(), String.t() | nil) ::
+          {:ok, map()} | {:none, map()}
+  defexport(queue_review_read(household_id, task, act, me, key \\ nil),
+    do: Queue.review_read(household_id, task, act, me, key)
+  )
+
+  @doc "The reviews of `me`'s the backlog's cards carry (sunna/queue#4), each read as `queue_review_read/5` reads one."
+  @spec queue_review_entries(String.t(), String.t()) :: [map()]
+  defexport(queue_review_entries(household_id, me), do: Queue.review_entries(household_id, me))
+
+  @doc "What holds each decision move on a review read, given its revision (sunna/queue#3)."
+  @spec queue_review_controls(map(), String.t() | nil) :: map()
+  defexport(queue_review_controls(read, revision),
+    span: false,
+    do: Queue.review_controls(read, revision)
+  )
+
+  @doc "What an approval of a review read authorizes (sunna/queue#3, sunna#82, sunna#118)."
+  @spec queue_review_authorizes(map()) :: map()
+  defexport(queue_review_authorizes(read), span: false, do: Queue.review_authorizes(read))
+
   # ---- delegated sessions (sunna#264 to #268) ----
 
   @doc "Fires a delegated session (sunna#264, brain#223): `{:ok, task}` at once, or the refusal by name."

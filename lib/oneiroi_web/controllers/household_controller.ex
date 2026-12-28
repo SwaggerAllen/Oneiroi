@@ -47,15 +47,25 @@ defmodule OneiroiWeb.HouseholdController do
 
   operation(:read,
     summary:
-      "One thread whole (its trunk and every reply), a document, or CONTRACT.md, by its path on the shelf",
-    parameters: [path: [in: :query, type: :string, required: true]],
+      "One thread whole (its trunk and every reply), a document, or CONTRACT.md, by its path on the shelf; `at` a commit reads it as it stood there (seshat/household#6), an unknown commit or one without the path refused by name, never answered at the head; `commit` names the commit answered and `head` the one that last changed the path",
+    parameters: [
+      path: [in: :query, type: :string, required: true],
+      at: [in: :query, type: :string, required: false]
+    ],
     responses: [ok: {"the thread or document", "application/json", %Schema{type: :object}}]
   )
 
   def read(conn, params) do
-    case Seshat.household_read(actor(conn), to_string(params["path"] || "")) do
-      {:ok, doc} -> json(conn, OneiroiWeb.OutputCitations.household(actor(conn), doc))
-      {:error, e} -> error(conn, 404, e)
+    path = to_string(params["path"] || "")
+    opts = if is_binary(params["at"]) and params["at"] != "", do: [at: params["at"]], else: []
+
+    case Seshat.household_read(actor(conn), path, opts) do
+      {:ok, doc} ->
+        doc = Map.put(doc, :head, Seshat.household_last_changed(actor(conn), doc.path))
+        json(conn, OneiroiWeb.OutputCitations.household(actor(conn), doc))
+
+      {:error, e} ->
+        error(conn, 404, e)
     end
   end
 

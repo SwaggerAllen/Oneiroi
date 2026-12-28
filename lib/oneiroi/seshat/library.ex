@@ -200,6 +200,16 @@ defmodule Oneiroi.Seshat.Library do
   @doc "One document: its row and its content as on disk. The one read of a document's text, the witness's (`GET .../library/documents/*path`) and the resident's (`library_read`) alike. A path the registry lacks is `seshat_not_adopted` when the file is there under a kind's folder and `seshat_no_such_document` when it is not; a registered document whose file is gone is `seshat_document_missing`, never \"no such document\", because the registry holding it is the fact that matters."
   defexport(documents_fetch(resident_id, path), do: Documents.fetch(resident_id, path))
 
+  @doc "One document read at a commit of her repository (seshat/library#3): its words then, the commit answered and the one that last changed the path; an unknown commit, or one without the path, refused by name."
+  defexport(documents_fetch_at(resident_id, path, commit),
+    do: Documents.fetch_at(resident_id, path, commit)
+  )
+
+  @doc "The commit that last changed a path of her repository, or nil."
+  defexport(documents_last_changed(resident_id, path),
+    do: Documents.last_changed(resident_id, path)
+  )
+
   @doc "The SHA-256 of a file's bytes, hex, lower case: what decides a re-embed."
   defexport(documents_hash(content), span: false, do: Documents.hash(content))
 

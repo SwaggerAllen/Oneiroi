@@ -1,0 +1,395 @@
+defmodule Oneiroi.Sunna.Queue.ReviewHolds do
+  @moduledoc """
+  A review read for one named activity, and what holds each of its
+  decisions (sunna/queue#3), and the viewer's reviews a task's card
+  carries (sunna/queue#4): read from the activity, its task, its
+  questions and its waivers, the evidence the decide route itself checks
+  (`Oneiroi.Sunna.Queue.Task.Review`). The route stays the authority:
+  every send is checked again there, and these words only say in advance
+  what it would refuse.
+
+  The revision a review is checked against is read above the queue, by
+  the brain (`Oneiroi.Brain.Queue.Reviews`), which gives it to
+  `controls/2`: a hold on an approval with no revision needs it.
+  """
+
+  alias Oneiroi.Sunna.Queue.Household
+  alias Oneiroi.Sunna.Queue.Reads
+  alias Oneiroi.Sunna.Queue.Task.Guards
+  alias Oneiroi.Sunna.Rules
+
+  @controls ~w(approve changes declined waive unwaive)a
+
+  @doc """
+  One review activity read for `me` (sunna/queue#3): `{:ok, read}`
+  when `task`.`act` is a review assigned exactly to `me` and, with
+  `key` given, its artifact without its pin is that document; else
+  `{:none, hold}`, the hold saying why (not a review, not the caller's,
+  no such activity, another artifact). Never another review instead.
+  """
+  @spec read(String.t(), pos_integer(), String.t(), String.t(), String.t() | nil) ::
+          {:ok, map()} | {:none, map()}
+  def read(household_id, task, act, me, key \\ nil) do
+    with %{} = page <- Reads.task(household_id, task) || {:none, no_such(act)},
+         %{} = a <- find(page, act) || {:none, no_such(act)},
+         :ok <- review(a),
+         :ok <- mine(a, me),
+         :ok <- same_document(a, key) do
+      {:ok, of(page, a, me)}
+    else
+      {:none, _hold} = none -> none
+    end
+  end
+
+  @doc """
+  The reviews of `me`'s a task's card carries (sunna/queue#4), each read
+  as `read/5` reads it: on every open task, each review assigned
+  exactly to her that is ready, active, pending behind a layer still to
+  open or blocked, and each of hers waived or approved and waiting on its
+  merge, in the task's layer order. A review decided has left her.
+  """
+  @spec entries(String.t(), String.t()) :: [map()]
+  def entries(household_id, me) do
+    household_id
+    |> Reads.activities(%{who: me, type: "review"})
+    |> Enum.filter(&(&1.assignee == me and carried?(&1)))
+    |> Enum.map(& &1.task)
+    |> Enum.uniq()
+    |> Enum.flat_map(fn n ->
+      case Reads.task(household_id, n) do
+        nil ->
+          []
+
+        page ->
+          for a <- List.flatten(page.layers),
+              a.type == "review" and a.assignee == me and carried?(a),
+              do: of(page, a, me)
+      end
+    end)
+  end
+
+  defp carried?(a) do
+    a.view in ~w(ready active waiting blocked) or a.awaiting_merge == true or
+      (a.status == "done" and is_binary(a.waived_by))
+  end
+
+  @doc """
+  What holds each decision move on a review `read/5` read, given the
+  revision its decision is checked against (nil when there is none):
+  `approve`, `changes`, `declined`, `waive` and `unwaive`, each nil
+  when the caller may make it now, else its hold (`kind`, `words` and
+  what it names). The state's own hold, the same for the card and the
+  screen, is `state`.
+  """
+  @spec controls(map(), String.t() | nil) :: map()
+  def controls(read, revision) do
+    state = read.state_hold
+    asked = questions_hold(read)
+
+    %{
+      state: state,
+      approve:
+        state || asked || slot_hold(read) || pr_hold(read) || revision_hold(read, revision),
+      changes: state || asked || return_hold(read),
+      declined: state || asked || return_hold(read),
+      waive: waive_hold(read, asked),
+      unwaive: unwaive_hold(read)
+    }
+  end
+
+  @doc "The decision moves a hold is read for, in the screen's order."
+  @spec moves() :: [atom()]
+  def moves, do: @controls
+
+  @doc """
+  What an approval of the review authorizes (sunna/queue#3, sunna#82,
+  sunna#118): `gated`, each gated activity in the next layer with its
+  artifact, destination and action; `merge`, its pull request's merge
+  awaited; or `none`. With the words the screen says it in.
+  """
+  @spec authorizes(map()) :: map()
+  def authorizes(%{gated: [_ | _] = gated, act: a}) do
+    named = Enum.map_join(gated, " and ", &gated_words/1)
+    %{kind: "gated", gated: gated, words: "Approving #{a.act_id} authorizes #{named}"}
+  end
+
+  def authorizes(%{merge_awaited: true, act: a}),
+    do: %{
+      kind: "merge",
+      gated: [],
+      words:
+        "Approving #{a.act_id} waits for its pull request's merge#{into(a.destination)}; a later push lapses it, or blocks it at the merge"
+    }
+
+  def authorizes(%{act: a}),
+    do: %{kind: "none", gated: [], words: "Approving #{a.act_id} authorizes no gated activity"}
+
+  defp gated_words(g), do: "#{g.act} #{g.type}#{into(g.destination)}"
+
+  defp into(nil), do: ""
+  defp into(dest), do: " into #{dest}"
+
+  # ---- the read ----
+
+  defp of(page, a, me) do
+    acts = List.flatten(page.layers)
+    {s, task} = aggregate(page, acts)
+    review = s.acts[a.act_id]
+
+    %{
+      task: page.task.number,
+      act: a,
+      artifact: a.artifact,
+      slot: slot(a.artifact),
+      state_hold: state_hold(page, a, me),
+      questions: Guards.open_on(%{questions: questions(page)}, a.act_id),
+      gated: gated(s, task, review),
+      merge_awaited: Guards.merge_awaited?(s, task, review),
+      earlier: earlier(page, a),
+      standing: me in (page.waivers || [])
+    }
+  end
+
+  # The task's activities and layers as the aggregate's guards read them.
+  defp aggregate(page, acts) do
+    s = %{
+      acts:
+        Map.new(acts, fn x ->
+          {x.act_id,
+           %{
+             id: x.act_id,
+             type: x.type,
+             status: x.status,
+             artifact: x.artifact,
+             destination: x.destination,
+             action: x.action
+           }}
+        end)
+    }
+
+    {s, %{layers: Enum.map(page.layers, fn l -> Enum.map(l, & &1.act_id) end)}}
+  end
+
+  defp gated(s, task, review) do
+    for id <- Guards.authorized(s, task, review) do
+      g = s.acts[id]
+      %{act: id, type: g.type, artifact: g.artifact, destination: g.destination}
+    end
+  end
+
+  defp questions(page),
+    do:
+      Map.new(page.questions || [], fn q ->
+        {q.citation, %{asks: q.asks, status: q.status, n: q.n, citation: q.citation}}
+      end)
+
+  # The activities before the review's layer, where a refusal may go.
+  defp earlier(page, a), do: for(l <- page.layers, x <- l, x.layer < a.layer, do: x.act_id)
+
+  defp find(page, act), do: Enum.find(List.flatten(page.layers), &(&1.act_id == act))
+
+  defp review(%{type: "review"}), do: :ok
+
+  defp review(a),
+    do: {:none, hold("not_a_review", "#{a.act_id} is no review, so it has no decision here")}
+
+  defp mine(%{assignee: me}, me), do: :ok
+
+  defp mine(a, _me),
+    do:
+      {:none,
+       hold("not_yours", "#{a.act_id} is another reviewer's, so it has no decision of yours here")}
+
+  defp same_document(_a, nil), do: :ok
+
+  defp same_document(a, key) do
+    if is_binary(a.artifact) and not slot?(a.artifact) and
+         Household.doc_key(a.artifact) in keys(Household.doc_key(key)),
+       do: :ok,
+       else:
+         {:none,
+          hold(
+            "artifact_mismatch",
+            "#{a.act_id} reviews #{a.artifact || "nothing attached yet"}, not this document, so it has no decision here",
+            artifact: a.artifact
+          )}
+  end
+
+  # A resident's file is cited with or without its `.md`.
+  defp keys(key), do: Enum.uniq([key, String.replace_suffix(key, ".md", "")])
+
+  defp no_such(act), do: hold("no_such_activity", "there is no activity #{act}")
+
+  # ---- the holds ----
+
+  # What its state holds, every move but the waiver's own reading of it.
+  defp state_hold(page, a, me) do
+    t = page.task
+
+    cond do
+      t.status != "open" ->
+        hold("task_closed", "task ##{t.number} is #{t.status}")
+
+      a.awaiting_merge == true ->
+        hold("awaiting_merge", merge_words(a, me))
+
+      is_binary(a.waived_by) ->
+        hold("waived", waived_words(a, me))
+
+      a.status == "done" ->
+        outcome = outcome(page, a)
+        hold("decided", "decided: #{outcome}", outcome: outcome)
+
+      a.status == "skipped" ->
+        hold("skipped", "skipped")
+
+      a.view == "blocked" ->
+        hold("blocked", "blocked: #{a.reason || "no reason given"}", reason: a.reason)
+
+      a.view == "failed" ->
+        hold("failed", "failed: #{a.reason || "no reason given"}", reason: a.reason)
+
+      a.view == "waiting" and (page.waits_on || []) != [] ->
+        ns = Enum.map(page.waits_on, & &1.number)
+        hold("task_waits", "task waits on #{Enum.map_join(ns, ", ", &"##{&1}")}", tasks: ns)
+
+      a.view == "waiting" ->
+        layer_hold(page, a)
+
+      true ->
+        nil
+    end
+  end
+
+  defp layer_hold(page, a) do
+    before =
+      for l <- page.layers,
+          x <- l,
+          x.layer < a.layer,
+          x.status not in ~w(done skipped) and x.awaiting_merge != true,
+          do: x.act_id
+
+    case before do
+      [] ->
+        hold("layer_to_open", "its layer is still to open", layer: a.layer)
+
+      ids ->
+        hold("layer_to_open", "waits on #{Enum.join(ids, ", ")}", layer: a.layer, waits_on: ids)
+    end
+  end
+
+  defp merge_words(a, me) do
+    head = if is_binary(a.waived_by), do: "Waived by #{who(a.waived_by, me)}", else: "Approved"
+
+    if Rules.pr_citation?(a.artifact),
+      do: "#{head} · waiting for #{a.artifact} to merge",
+      else: "#{head}, but waiting on a merge it can't see: attach the PR"
+  end
+
+  defp waived_words(%{waived_from: nil} = a, me), do: "waived by #{who(a.waived_by, me)}"
+  defp waived_words(a, me), do: "waived by #{who(a.waived_by, me)} under the standing waiver"
+
+  defp who(by, by), do: "you"
+  defp who(by, _me), do: by
+
+  # The last decision recorded on it, its outcome.
+  defp outcome(page, a) do
+    page.history
+    |> Enum.filter(&(&1.act_id == a.act_id and &1.what == "decided"))
+    |> List.last()
+    |> case do
+      %{outcome: o} when is_binary(o) -> o
+      _none -> "done"
+    end
+  end
+
+  defp questions_hold(%{questions: []}), do: nil
+
+  defp questions_hold(%{questions: open}),
+    do: hold("question_open", "waits on #{Enum.join(open, ", ")}", questions: open)
+
+  defp slot_hold(%{slot: nil}), do: nil
+
+  defp slot_hold(%{slot: slot}),
+    do: hold("no_artifact", "nothing attached yet (#{slot})", slot: slot)
+
+  defp pr_hold(%{merge_awaited: true, artifact: art} = r) when is_binary(art) do
+    if Rules.pr_citation?(art),
+      do: nil,
+      else:
+        hold(
+          "pr_required",
+          "#{r.act.act_id} lets a pull request merge, and #{art} is not one: attach the PR first"
+        )
+  end
+
+  defp pr_hold(_read), do: nil
+
+  defp revision_hold(%{artifact: nil}, _revision), do: nil
+
+  defp revision_hold(_read, nil),
+    do: hold("no_revision", "no revision the platform can read")
+
+  defp revision_hold(_read, _revision), do: nil
+
+  defp return_hold(%{act: %{throwback: tb}}) when is_binary(tb), do: nil
+
+  defp return_hold(%{earlier: [], act: a}),
+    do:
+      hold(
+        "no_return",
+        "#{a.act_id} has no throwback and nothing comes before it, so a refusal has nowhere to return"
+      )
+
+  defp return_hold(_read), do: nil
+
+  # A waiver (sunna#180, #184): never twice, never of a decided review,
+  # never in front of a gated activity still to run; ahead while pending,
+  # and under her standing waiver only Unwaive is offered.
+  defp waive_hold(%{act: a} = r, asked) do
+    cond do
+      is_binary(a.waived_by) or a.awaiting_merge == true or a.status in ~w(done skipped) ->
+        r.state_hold
+
+      r.standing and a.view == "waiting" ->
+        hold("waived_ahead", "will be waived when ready")
+
+      r.state_hold && r.state_hold.kind in ~w(task_closed blocked failed) ->
+        r.state_hold
+
+      r.gated != [] ->
+        ids = Enum.map(r.gated, & &1.act)
+
+        hold(
+          "gated",
+          "#{a.act_id} stands in front of #{Enum.join(ids, ", ")}, which runs only on its approval, so it cannot be waived",
+          gated: ids
+        )
+
+      a.view == "waiting" ->
+        nil
+
+      asked != nil ->
+        asked
+
+      true ->
+        pr_hold(r)
+    end
+  end
+
+  defp unwaive_hold(%{act: a} = r) do
+    if is_binary(a.waived_by) or (r.standing and a.view == "waiting"),
+      do: nil,
+      else: hold("not_waived", "#{a.act_id} is not waived")
+  end
+
+  defp slot(art) when is_binary(art) do
+    if slot?(art), do: String.replace_prefix(art, "slot:", ""), else: nil
+  end
+
+  defp slot(_none), do: nil
+
+  defp slot?(art), do: String.starts_with?(art, "slot:")
+
+  defp hold(kind, words, named \\ []), do: Map.new([kind: kind, words: words] ++ named)
+end

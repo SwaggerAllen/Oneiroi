@@ -39,6 +39,7 @@ defmodule OneiroiWeb.QueueController do
            :waiting,
            :activities,
            :records,
+           :review_entries,
            :task_page,
            :task_sessions,
            :task_rounds
@@ -1066,6 +1067,32 @@ defmodule OneiroiWeb.QueueController do
   )
 
   def backlog(conn, _params), do: json(conn, Sunna.queue_backlog(conn.assigns.household_id))
+
+  operation(:review_entries,
+    summary:
+      "The caller's reviews the backlog's cards carry (sunna/queue#4): each review of hers on an open task that is ready, active, pending behind a layer still to open or blocked, waived or approved and waiting on its merge, in the task's layer order; each with its target at the revision its decision is checked against, whether the document screen can display it, where a tap opens it (the document, a pull request's page, or the activity's), and its hold in words, the same holds the document screen reads for it (sunna/queue#3)",
+    responses: [
+      ok:
+        {"the entries", "application/json",
+         %Schema{
+           type: :object,
+           additionalProperties: false,
+           required: [:entries],
+           properties: %{
+             entries: %Schema{
+               type: :array,
+               items: %Reference{"$ref": "#/components/schemas/ReviewEntry"}
+             }
+           }
+         }}
+    ]
+  )
+
+  def review_entries(conn, _params) do
+    readers = Gaia.witnessed_residents(actor(conn).id)
+    entries = Brain.queue_review_entries(conn.assigns.household_id, me(conn), readers)
+    json(conn, %{entries: entries})
+  end
 
   operation(:sort_preview,
     summary: "Preview dependency order for one batch without writing",

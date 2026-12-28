@@ -16,7 +16,12 @@ defmodule OneiroiWeb.DocumentContextJSON do
     %{
       "DocumentContext" => context(),
       "DocThreadSummary" => thread_summary(),
-      "DocThreadKind" => thread_kind()
+      "DocThreadKind" => thread_kind(),
+      "ReviewHold" => hold(),
+      "ReviewControls" => controls(),
+      "ReviewAuthorizes" => authorizes(),
+      "ReviewBinding" => review_binding(),
+      "ReviewEntry" => entry()
     }
   end
 
@@ -27,7 +32,7 @@ defmodule OneiroiWeb.DocumentContextJSON do
         "Around one document (seshat#109, sunna#91): its thread in her own threads (mine) and in the house, the tasks it belongs to, and the review of it open for the caller.",
       type: :object,
       additionalProperties: false,
-      required: ~w(citation revision resident_id mine house threads tasks review merge)a,
+      required: ~w(citation revision resident_id mine house threads tasks review binding merge)a,
       properties: %{
         citation: %Schema{
           type: :string,
@@ -50,6 +55,12 @@ defmodule OneiroiWeb.DocumentContextJSON do
         },
         tasks: %Schema{type: :array, items: ref("QueueTaskRef")},
         review: nullable_ref("QueueCard"),
+        binding: %Schema{
+          allOf: [ref("ReviewBinding")],
+          nullable: true,
+          description:
+            "With `review` named (sunna/queue#3): that activity's binding, or no review here with the hold saying why; null when the read named no activity"
+        },
         merge: %Schema{
           type: :object,
           nullable: true,
@@ -97,6 +108,151 @@ defmodule OneiroiWeb.DocumentContextJSON do
         thread_kind: %Schema{type: :string, enum: ["house", "work_doc"]},
         task: %Schema{type: :integer, nullable: true}
       }
+    }
+  end
+
+  defp hold do
+    %Schema{
+      title: "ReviewHold",
+      description:
+        "What holds a review's decision, as the queue holds it (sunna/queue#3, #4): its kind and its words, with what it names",
+      type: :object,
+      additionalProperties: false,
+      required: [:kind, :words],
+      properties: %{
+        kind: %Schema{
+          type: :string,
+          enum:
+            ~w(not_a_review not_yours no_such_activity artifact_mismatch task_closed awaiting_merge waived decided skipped blocked failed task_waits layer_to_open question_open no_artifact pr_required no_revision no_return waived_ahead gated not_waived)
+        },
+        words: %Schema{type: :string},
+        outcome: %Schema{type: :string, description: "a decided review's outcome"},
+        reason: %Schema{type: :string, nullable: true},
+        tasks: %Schema{type: :array, items: %Schema{type: :integer}},
+        layer: %Schema{type: :integer},
+        waits_on: %Schema{type: :array, items: %Schema{type: :string}},
+        questions: %Schema{type: :array, items: %Schema{type: :string}},
+        slot: %Schema{type: :string},
+        gated: %Schema{type: :array, items: %Schema{type: :string}},
+        artifact: %Schema{type: :string, nullable: true}
+      }
+    }
+  end
+
+  defp controls do
+    %Schema{
+      title: "ReviewControls",
+      description:
+        "Each decision move's hold (sunna/queue#3): null when the caller may make it now. The decide route checks every send again.",
+      type: :object,
+      additionalProperties: false,
+      required: [:approve, :changes, :declined, :waive, :unwaive],
+      properties:
+        Map.new(~w(approve changes declined waive unwaive)a, &{&1, nullable_ref("ReviewHold")})
+    }
+  end
+
+  defp authorizes do
+    %Schema{
+      title: "ReviewAuthorizes",
+      description:
+        "What an approval of the review authorizes (sunna/queue#3, sunna#82, sunna#118): gated activities, its pull request's merge, or none",
+      type: :object,
+      additionalProperties: false,
+      required: [:kind, :gated, :words],
+      properties: %{
+        kind: %Schema{type: :string, enum: ["gated", "merge", "none"]},
+        gated: %Schema{
+          type: :array,
+          items: %Schema{
+            type: :object,
+            additionalProperties: false,
+            required: [:act, :type, :artifact, :destination],
+            properties: %{
+              act: %Schema{type: :string},
+              type: %Schema{type: :string},
+              artifact: %Schema{type: :string, nullable: true},
+              destination: %Schema{type: :string, nullable: true}
+            }
+          }
+        },
+        words: %Schema{type: :string}
+      }
+    }
+  end
+
+  defp binding_properties do
+    %{
+      activity: %Schema{type: :string, description: "the activity named, `<task>.<act>`"},
+      revision: %Schema{
+        type: :string,
+        nullable: true,
+        description:
+          "the revision its decision is checked against: its approved pin while waiting on its merge, its citation's pin, else its artifact's head; null with neither"
+      },
+      readable: %Schema{
+        type: :boolean,
+        description: "whether the document screen can display the content at that revision"
+      },
+      unreadable: %Schema{type: :string, nullable: true, description: "why not, when not"},
+      authorizes: nullable_ref("ReviewAuthorizes"),
+      state: nullable_ref("ReviewHold"),
+      controls: nullable_ref("ReviewControls")
+    }
+  end
+
+  defp review_binding do
+    %Schema{
+      title: "ReviewBinding",
+      description:
+        "A document read for one named review activity (sunna/queue#3): `hold` set when there is no review here (and the rest empty); else its revision, readability, what approving authorizes, its state's hold and each move's",
+      type: :object,
+      additionalProperties: false,
+      required: [
+        :activity,
+        :hold,
+        :revision,
+        :readable,
+        :unreadable,
+        :authorizes,
+        :state,
+        :controls
+      ],
+      properties: Map.put(binding_properties(), :hold, nullable_ref("ReviewHold"))
+    }
+  end
+
+  defp entry do
+    %Schema{
+      title: "ReviewEntry",
+      description:
+        "One review of the viewer's a task's card carries (sunna/queue#4), read as the document screen reads it: its target and revision, whether readable there, where a tap opens it, and its hold in words",
+      type: :object,
+      additionalProperties: false,
+      required:
+        ~w(task act name layer position artifact slot revision readable unreadable authorizes state controls hold opens)a,
+      properties:
+        binding_properties()
+        |> Map.delete(:activity)
+        |> Map.merge(%{
+          task: %Schema{type: :integer},
+          act: %Schema{type: :string},
+          name: %Schema{type: :string, nullable: true},
+          layer: %Schema{type: :integer},
+          position: %Schema{type: :integer},
+          artifact: %Schema{type: :string, nullable: true},
+          slot: %Schema{type: :string, nullable: true},
+          hold: nullable_ref("ReviewHold"),
+          opens: %Schema{
+            type: :object,
+            additionalProperties: false,
+            required: [:kind, :url],
+            properties: %{
+              kind: %Schema{type: :string, enum: ["document", "pull_request", "activity"]},
+              url: %Schema{type: :string, nullable: true}
+            }
+          }
+        })
     }
   end
 
