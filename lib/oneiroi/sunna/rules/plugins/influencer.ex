@@ -117,6 +117,15 @@ defmodule Oneiroi.Sunna.Rules.Plugins.Influencer do
         plugin: "influencer",
         verbs: [verb],
         preconditions: @preconditions,
+        # Its enable names the resident its tasks are bound to (xenia#26).
+        enable: [
+          %{
+            name: :resident,
+            kind: :resident,
+            required: true,
+            words: "The resident its tasks are bound to"
+          }
+        ],
         settlement: true,
         impl: @impl_module
       ] ++ extra

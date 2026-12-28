@@ -62,7 +62,9 @@ defmodule Oneiroi.Sunna.Rules.Plugins.Manifest do
     slot_class: nil,
     # Added by the registry part: what its enable asks besides the act
     # itself (sunna/queue#34), [%{name, kind, words}]; influencer's names
-    # its bound resident (xenia#26).
+    # its bound resident (xenia#26). An ask of kind :resident binds the
+    # unit's tasks to the resident it names; with `required: true` (added
+    # by the holders part) the enable is refused without her.
     enable: []
   ]
 

@@ -353,7 +353,8 @@ defmodule Oneiroi.Sunna.Commands.Queue do
   end
 
   defmodule AssignActivity do
-    use Oneiroi.Command, fields: [:id, :task, :act, :assignee, :note, :builders]
+    # `bound`: unit → the resident its enable binds its tasks to (xenia#26).
+    use Oneiroi.Command, fields: [:id, :task, :act, :assignee, :note, :builders, :bound]
   end
 
   # `outcome` approved, changes, declined or waived (§1, §7, sunna#180);
@@ -443,7 +444,9 @@ defmodule Oneiroi.Sunna.Commands.Queue do
   end
 
   defmodule EditLayers do
-    use Oneiroi.Command, fields: [:id, :task, :layers, :builders, :enabled], decision: true
+    use Oneiroi.Command,
+      fields: [:id, :task, :layers, :builders, :enabled, :bound],
+      decision: true
   end
 
   # A document beside the task's activities' (sunna#91): a source, or a

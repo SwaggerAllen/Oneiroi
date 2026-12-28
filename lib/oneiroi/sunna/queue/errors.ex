@@ -83,6 +83,9 @@ defmodule Oneiroi.Sunna.Queue.Errors do
       {:sunna_queue_plugin_conditional,
        "the activity plugin has a precondition still unmet, named in the refusal, so it cannot be enabled (sunna/queue#34)",
        remedy: "meet the requirement the refusal names, then enable it"},
+      {:sunna_queue_plugin_asks,
+       "the activity plugin's enable asks for something it was not given, or given wrong: influencer's names a resident of the household its tasks are bound to (sunna/queue#34, xenia#26)",
+       remedy: "give what the refusal names, then enable it"},
       {:sunna_queue_plugin_in_use,
        "the activity plugin is still held by an open task, or a schedule names a template holding one of its activities (sunna/queue#34)",
        remedy:

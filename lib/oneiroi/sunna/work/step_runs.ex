@@ -1083,11 +1083,25 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
   # ---- the bound resident (sunna/queue#39) ----
 
   @doc """
-  The resident whose repository holds a step's plugin state: its holder
+  The resident whose repository holds a step's plugin state: the one its
+  plugin's enable binds every task of it to (xenia#26), else its holder
   when a resident holds it, else its `resident` setting, else the holder
   of the task's first resident-held step of the same plugin.
   """
-  def bound_resident(page, a, m, _run) do
+  def bound_resident(page, a, m, run) do
+    case enable_bound(page.task.household_id, m) do
+      nil -> held_resident(page, a, m, run)
+      id -> id
+    end
+  end
+
+  defp enable_bound(_h, nil), do: nil
+
+  defp enable_bound(h, %Manifest{plugin: unit}) do
+    with "resident:" <> id <- Queue.plugins_bound(h)[unit], do: id, else: (_ -> nil)
+  end
+
+  defp held_resident(page, a, m, _run) do
     case holder(page.task.household_id, a, m) do
       {:resident, id} ->
         id

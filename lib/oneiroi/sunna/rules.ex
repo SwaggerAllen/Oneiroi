@@ -157,6 +157,21 @@ defmodule Oneiroi.Sunna.Rules do
   @doc "See `QueueRules.holder_fault/1`."
   defexport(holder_fault(specs), span: false, do: QueueRules.holder_fault(specs))
 
+  @doc "See `QueueRules.bound_fault/2`."
+  defexport(bound_fault(specs, bound), span: false, do: QueueRules.bound_fault(specs, bound))
+
+  @doc "See `Plugins.bound_resident/2`."
+  defexport(plugins_bound_resident(unit, asks),
+    span: false,
+    do: Plugins.bound_resident(unit, asks)
+  )
+
+  @doc "See `Plugins.binding_required?/1`."
+  defexport(plugins_binding_required?(unit), span: false, do: Plugins.binding_required?(unit))
+
+  @doc "See `Plugins.binding_ask/1`."
+  defexport(plugins_binding_ask(unit), span: false, do: Plugins.binding_ask(unit))
+
   @doc "See `QueueRules.fault_ok/2`."
   defexport(fault_ok(named, refuse), span: false, do: QueueRules.fault_ok(named, refuse))
 

@@ -98,7 +98,7 @@ defmodule Oneiroi.Xenia.InfluencerQueueTest do
   # defined from its starter through the ordinary template path.
   defp enabled!(c) do
     :ok = Queue.restream_ensure(c.h)
-    :ok = Queue.enable_plugin(c.h, "influencer", %{}, nil, c.a)
+    :ok = Queue.enable_plugin(c.h, "influencer", %{"resident" => "resident:" <> c.id}, nil, c.a)
 
     :ok =
       Sunna.queue_open_project(
