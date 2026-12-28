@@ -2,16 +2,17 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { api } from '../../api/client';
+import { api, RequestFailed } from '../../api/client';
 import { installApi, type ApiMocks } from '../../stories/mockApi';
 import { WorkHome } from '../App';
 import { Sessions } from '../chat/Sessions';
 import { schedule, session } from '../chat/storyData';
+import { useDrafts } from '../state/drafts';
 import { useNavMemory } from '../state/nav';
 import { SubjectContext, type Subject } from '../state/resident';
 import { useShell } from '../state/store';
 import { here, startAt } from '../state/testing';
-import { closedTaskSessions, otherWitnessSessions, queueApi, taskPageQuestions, taskSessions, taskThreadWithWorker, workTranscript } from './storyData';
+import { closedTaskSessions, firstOpenedSessions, noSessionYetSessions, otherWitnessSessions, queueApi, taskPageQuestions, taskSessions, taskThreadWithWorker, workTranscript } from './storyData';
 
 // Task #257's client (client#43): a task's sessions in Work's Chat, the
 // session view drawn as Work's other chats are, and Chat's Sessions
@@ -52,13 +53,13 @@ afterEach(() => {
 
 describe("a task's sessions in Work's Chat (client#43)", () => {
   it('lists, after the task\'s thread, one entry for each resident on the task, then its worker', async () => {
-    const householdTaskSessions = vi.fn((_household: string, task: number) => (task === 1 ? taskSessions : { residents: [], worker: null }));
+    const householdTaskSessions = vi.fn((task: number) => (task === 1 ? taskSessions : { residents: [], worker: null }));
     mount('#/work/chat', { householdTaskSessions });
     const one = await screen.findByRole('region', { name: 'Task #1 threads' });
     await within(one).findByRole('button', { name: 'Lily' });
     const names = within(one).getAllByRole('button').map((b) => b.textContent);
     expect(names).toEqual(["The task's thread", 'Lily', 'Scarlett', "Lily's coder", 'lily:doc/essays/rivers.md']);
-    expect(householdTaskSessions).toHaveBeenCalledWith('h1', 1);
+    expect(householdTaskSessions).toHaveBeenCalledWith(1);
     // Scarlett's is listed, its words private.
     expect(within(one).getByText('words private')).toBeTruthy();
     fireEvent.click(within(one).getByRole('button', { name: 'Lily' }));
@@ -127,6 +128,91 @@ describe("a task's sessions in Work's Chat (client#43)", () => {
     // Lily's own post in the thread is hers, not the worker's.
     expect(screen.queryByText('The draft is up; the middle section is the one I am least sure of.')).toBeNull();
     expect(box()).toBeNull();
+  });
+});
+
+describe('his first message opens her session (client#43, sunna/work#5)', () => {
+  afterEach(() => useDrafts.setState({ drafts: {} }));
+
+  /** The sessions read: none for Lily until the open goes through, then hers. */
+  const opening = () => {
+    let opened = false;
+    const householdTaskSessions = vi.fn(() => (opened ? firstOpenedSessions : noSessionYetSessions));
+    const householdTaskSessionOpen = vi.fn(async (_task: number, _resident: string) => {
+      opened = true;
+      return { key: 'work-1-r1' };
+    });
+    return { householdTaskSessions, householdTaskSessionOpen };
+  };
+
+  it("lists a resident with no session as having none, not as words private", async () => {
+    mount('#/work/chat', { householdTaskSessions: (_task: number) => noSessionYetSessions });
+    const one = await screen.findByRole('region', { name: 'Task #1 threads' });
+    await within(one).findByRole('button', { name: 'Lily' });
+    expect(within(one).getAllByText('no session yet')).toHaveLength(2);
+    expect(within(one).queryByText('words private')).toBeNull();
+  });
+
+  it('(3.5) she has agreed and has none: "no session yet" with the box; the first send opens her session, then sends', async () => {
+    const order: string[] = [];
+    const { householdTaskSessions, householdTaskSessionOpen } = opening();
+    const open = vi.fn(async (task: number, resident: string) => {
+      order.push('open');
+      return householdTaskSessionOpen(task, resident);
+    });
+    const submit = vi.fn(async () => {
+      order.push('submit');
+      return { turn_ref: 'w-1', state: 'running' as const };
+    });
+    const transcriptPage = vi.fn(async () => workTranscript);
+    mount('#/work/chat/session/1/r1', { householdTaskSessions, householdTaskSessionOpen: open, submit, transcriptPage, queueTask: taskPageQuestions });
+    expect(await screen.findByText(/No session yet/)).toBeTruthy();
+    // There is no session: nothing says one exists, and no words are asked for.
+    expect(screen.queryByText(/exists/)).toBeNull();
+    expect(transcriptPage).not.toHaveBeenCalled();
+    expect(screen.getByText('Talk here. Decide on the step.')).toBeTruthy();
+    fireEvent.change(box() as HTMLElement, { target: { value: 'Shall we start on the middle section?' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(submit).toHaveBeenCalledWith('r1', 'work-1-r1', 'Shall we start on the middle section?', expect.any(String)));
+    expect(open).toHaveBeenCalledWith(1, 'r1');
+    expect(order).toEqual(['open', 'submit']);
+    // Her session is open now: its words are read, and the box is still there.
+    await waitFor(() => expect(transcriptPage).toHaveBeenCalledWith('r1', 'work-1-r1', 60));
+    expect((box() as HTMLTextAreaElement).value).toBe('');
+  });
+
+  it('the open goes through and the send fails: his words stay in the box, and sending again does not open again', async () => {
+    // The sessions read again still answers none (it has not caught up), so only the key the open gave can carry the next send.
+    const householdTaskSessions = vi.fn(() => noSessionYetSessions);
+    const householdTaskSessionOpen = vi.fn(async (_task: number, _resident: string) => ({ key: 'work-1-r1' }));
+    const submit = vi.fn(async (): Promise<{ turn_ref: string; state: 'running' }> => {
+      throw new RequestFailed(500, null);
+    });
+    mount('#/work/chat/session/1/r1', { householdTaskSessions, householdTaskSessionOpen, submit, transcriptPage: workTranscript, queueTask: taskPageQuestions });
+    await screen.findByText(/No session yet/);
+    fireEvent.change(box() as HTMLElement, { target: { value: 'Shall we start on the middle section?' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    await screen.findByRole('status');
+    expect(householdTaskSessionOpen).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect((box() as HTMLTextAreaElement).value).toBe('Shall we start on the middle section?'));
+    // The session the open made is the one the next send goes to.
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(2));
+    expect(submit).toHaveBeenLastCalledWith('r1', 'work-1-r1', 'Shall we start on the middle section?', expect.any(String));
+    expect(householdTaskSessionOpen).toHaveBeenCalledTimes(1);
+    expect((box() as HTMLTextAreaElement).value).toBe('Shall we start on the middle section?');
+  });
+
+  it('she has not agreed and has none: no box, no open, and nothing says a session exists', async () => {
+    const householdTaskSessionOpen = vi.fn(async () => ({ key: 'never' }));
+    mount('#/work/chat/session/1/r2', { householdTaskSessions: noSessionYetSessions, householdTaskSessionOpen });
+    expect(await screen.findByText(/She has not agreed to her witness reading her work sessions/)).toBeTruthy();
+    expect(screen.getByText(/No session yet/)).toBeTruthy();
+    expect(screen.queryByText(/exists/)).toBeNull();
+    expect(box()).toBeNull();
+    expect(householdTaskSessionOpen).not.toHaveBeenCalled();
   });
 });
 

@@ -113,7 +113,7 @@ export function WorkChat({ overview: q, thread, session = null }: { overview: Qu
                 <ul className={w.docs}>
                   <ThreadRow t={t.thread} onOpen={() => open(t.thread.path)} />
                   {/* Beside the task's thread, its sessions and its worker (client#43). */}
-                  <SessionRows household={q.household_id} task={t.number} onOpen={(who) => nav(`${workPath.session(t.number, who)}${query}`)} />
+                  <SessionRows task={t.number} onOpen={(who) => nav(`${workPath.session(t.number, who)}${query}`)} />
                   {t.doc_threads.map((th) => (
                     <ThreadRow key={th.path} t={th} onOpen={() => open(th.path)} />
                   ))}

@@ -2488,6 +2488,21 @@ export interface TagDefinition {
   tag_id: string;
 }
 
+/** One round running in a task's thread (seshat/turns#2): `thread` the thread's path, `pass` its pass, `current` the resident whose turn is out now (null between turns), `by` who started it. */
+export interface TaskRound {
+  by: string | null;
+  current: string | null;
+  pass: number;
+  round_id: string;
+  started_at: string;
+  thread: string;
+}
+
+/** The rounds running in a task's threads (seshat/turns#2), the oldest first; none when nothing runs. */
+export interface TaskRounds {
+  rounds: TaskRound[];
+}
+
 /** One resident's task session (sunna/work#3, sunna/work#5), decided on the server: `readable` when its words are the caller's to read, `writable` when readable, the task open and she his own resident (with no session yet: when her yes would open hers to him); `locked_reason` the check that says no, null when none does. */
 export interface TaskSessionEntry {
   locked_reason: 'not_agreed' | 'opened_before_consent' | 'other_witness' | '' | null;
