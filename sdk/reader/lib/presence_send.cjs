@@ -5,7 +5,7 @@
 //   node presence_send.cjs <due.json> <chrome profile dir>
 //
 // due.json is Oneiroi's /reader/presence answer: [{number, action, target,
-// id, host, url, text}]. Prints [{number, status, ok, url, reason}].
+// id, host, url, text}]. Prints [{number, status, ok, url, posted, reason}].
 //
 // Endpoints, verified 2026-11-15 on the witness's own post by the probe
 // (each undone straight after): a post's like, POST/DELETE
@@ -17,6 +17,14 @@
 // (POST substack.com/api/v1/comment/<id>/reaction) and a reply to a note
 // (POST substack.com/api/v1/comment/feed {bodyJson, parent_id}). A shape
 // Substack refuses comes back failed with its status, never retried.
+//
+// A failure says whether anything reached Substack (xenia#27), as
+// `posted`: "no" only when nothing left this machine (no way to send that
+// kind on that target, or the page to send from never opened) or Substack
+// plainly refused it (a 4xx, but for the ones in AMBIGUOUS); "unknown"
+// for everything else (a 5xx, a timeout or network error once the request
+// may have left, any other answer), which goes to the witness's check.
+// Only "no" lets him retry it, so a doubt is always "unknown".
 'use strict';
 
 const fs = require('fs');
@@ -26,6 +34,17 @@ const root = process.env.ONEIROI_READER_NODE || path.join(__dirname, '..', 'node
 const { chromium } = require(path.join(root, 'playwright-core'));
 
 const SUBSTACK = 'https://substack.com';
+
+// 4xx answers that do not plainly mean "not taken": 408, the request timed
+// out partway; 409, it clashed with something already there, which may be
+// this very interaction; 499, the connection closed while it was handled.
+// 425 and 429 mean it was not processed, so they stay "no".
+const AMBIGUOUS = new Set([408, 409, 499]);
+
+function reach(status) {
+  if (!Number.isInteger(status)) return 'unknown';
+  return status >= 400 && status < 500 && !AMBIGUOUS.has(status) ? 'no' : 'unknown';
+}
 
 function request(item) {
   const restack = {
@@ -78,13 +97,22 @@ async function main() {
     for (const item of due) {
       const req = request(item);
       if (!req) {
-        results.push({ number: item.number, status: null, ok: false, reason: `no way to send a ${item.action} on a ${item.target}` });
+        results.push({
+          number: item.number,
+          status: null,
+          ok: false,
+          posted: 'no',
+          reason: `no way to send a ${item.action} on a ${item.target}`,
+        });
         continue;
       }
+      // Until the fetch starts, nothing of this interaction has left.
+      let left = false;
       try {
         if (new URL(page.url() || 'about:blank').origin !== req.origin) {
           await page.goto(req.origin === SUBSTACK ? `${SUBSTACK}/home` : item.url, { waitUntil: 'domcontentloaded' });
         }
+        left = true;
         const answer = await page.evaluate(async ({ url, body }) => {
           const r = await fetch(url, {
             method: 'POST',
@@ -103,10 +131,17 @@ async function main() {
           status: answer.status,
           ok,
           url: ok ? address(item, answer.json) : null,
+          posted: ok ? null : reach(answer.status),
           reason: ok ? null : `Substack answered ${answer.status}: ${answer.text}`,
         });
       } catch (e) {
-        results.push({ number: item.number, status: null, ok: false, reason: String(e).slice(0, 300) });
+        results.push({
+          number: item.number,
+          status: null,
+          ok: false,
+          posted: left ? 'unknown' : 'no',
+          reason: String(e).slice(0, 300),
+        });
       }
       // A reader's pace between two of them, never a burst.
       await new Promise((r) => setTimeout(r, 3000 + Math.random() * 4000));

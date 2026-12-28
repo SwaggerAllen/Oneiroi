@@ -155,6 +155,8 @@ The presence logic is kept whole and wrapped, its tuning unchanged, so the move 
 
 Exactly once cannot be promised across a site that may not accept an idempotency key, so delivery promises at most once on its own and puts the one unsettleable case in front of a person. Thirty minutes is several of the reader's polls, long past a send that worked.
 
+Only `posted: no` permits a retry, so it is kept for what plainly reached nothing: a server error, a gateway timeout or a dropped connection can come after Substack took the interaction, and calling it `no` could post it twice. The three ambiguous 4xx answers are the ones that do not plainly mean "not taken" (a request timed out partway, a clash with what may be this very interaction, a connection closed while handled); a rate limit or a too-early answer means it was not processed, so it stays `no`.
+
 ## #28
 
 The review was never one approval of one pin; it is one decision per interaction. Recording the queue's approval as the platform's reading of his decisions, and closing the day by a ledger record, keeps the queue from claiming an approval he never gave and keeps anything staged afterwards out.

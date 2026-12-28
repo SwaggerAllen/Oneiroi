@@ -502,9 +502,11 @@ send() {
 # lib/presence_send.cjs, from the origin that owns each, exactly as
 # Oneiroi handed it: no model touches the words. Each is claimed before
 # it posts, with an attempt token, and only what this run claimed is
-# sent; each is settled after with that token. What Substack refuses
-# reached nothing (posted: no); a send that ended before Substack
-# answered may have reached it (posted: unknown). Nothing is tried again
+# sent; each is settled after with that token. The sender says whether a
+# failure reached Substack: posted: no only when nothing left or Substack
+# plainly refused it (a 4xx it names), posted: unknown for anything else
+# (a 5xx, a timeout, no answer), and anything but its plain "no" is
+# unknown here. Nothing is tried again
 # here: a retry is the witness's, and a claim this run never settles
 # goes uncertain for him to check.
 presence() {
@@ -547,8 +549,8 @@ presence() {
       say "interaction #$number sent; Oneiroi answered $status"
     else
       reason="$(jq -r --argjson n "$number" '[.[] | select(.number == $n)][0].reason // "not sent"' "$WORK/presence-sent.json")"
-      # Substack's own answer means nothing reached it; none, and it may have.
-      if jq -e --argjson n "$number" 'any(.[]; .number == $n and .status != null)' "$WORK/presence-sent.json" > /dev/null; then
+      # Only the sender's plain "no" means nothing reached Substack (xenia#27).
+      if jq -e --argjson n "$number" 'any(.[]; .number == $n and .posted == "no")' "$WORK/presence-sent.json" > /dev/null; then
         posted=no
       else
         posted=unknown
