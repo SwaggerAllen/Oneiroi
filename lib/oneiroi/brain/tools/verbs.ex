@@ -27,7 +27,7 @@ defmodule Oneiroi.Brain.Tools.Verbs do
 
   # The order the request carries the tools in, the verbs first.
   @verbs ~w(read list search traverse help write edit create post reply send ask answer accept decline close withdraw restore archive remove rename attach detach classify cite extend pass join leave mute weigh watch react fetch propose block unblock)
-  @own ~w(decide vote promote publish move_step open_task edit_task label_task fill_slot set_wait ask_decision answer_mark refer_mark open_ballot open_project define_template define_route define_habit revise_habit define_kind graduate_seed record_noun write_scene report_memory report_found activate_filing reply_kept draft_message stage_presence ask_oracle list_oracle list_memory_use list_tool_use preview_batch edit_identity propose_contract renew_contract answer_custody safe report_witness propose_theme make_keepsake adopt set_free_time add_free_time set_profile set_co_use share_session turn_off mark_unread increment forward redo notify feedback propose_succession)
+  @own ~w(decide vote promote publish move_step open_task edit_task label_task fill_slot set_wait ask_decision answer_mark refer_mark open_ballot open_project define_template define_route define_habit revise_habit define_kind graduate_seed record_noun write_scene report_memory report_found activate_filing reply_kept draft_message stage_presence ask_oracle list_oracle list_memory_use list_tool_use preview_batch make_batch edit_batch open_batch close_batch delete_batch set_priority list_tasks place_tasks unplace_tasks move_entry change_tasks reset_task edit_identity propose_contract renew_contract answer_custody safe report_witness propose_theme make_keepsake adopt set_free_time add_free_time set_profile set_co_use share_session turn_off mark_unread increment forward redo notify feedback propose_succession)
   @conditional ~w(list_triage convert_triage move_triage fire_session)
 
   # Every tool the mapping names is a verb tool, whether or not the lists
@@ -226,7 +226,10 @@ defmodule Oneiroi.Brain.Tools.Verbs do
     {"memory_report_list", "list"} => ~w(number notice),
     {"letter_list", "list"} => ~w(number),
     {"memory_use", "list_memory_use"} => ~w(turn),
-    {"memory_use", "read"} => ~w(target kind limit order patterns)
+    {"memory_use", "read"} => ~w(target kind limit order patterns),
+    # Neither makes, lists nor searches, so no space (brain/tools#3's shared fields).
+    {"queue_batch_unplace", "unplace_tasks"} => ~w(space resident),
+    {"queue_bulk", "change_tasks"} => ~w(space resident)
   }
 
   @doc "Fields an entry never offers: those another entry of its handler owns."

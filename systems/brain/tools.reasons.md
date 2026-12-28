@@ -225,3 +225,9 @@ brain#197's gate was written for the noun families' cutover and asks for a paid 
 
 ## #16
 Sharing a work session opened before her yes gives her witness her own words, so it is consent and stands alone, as `set_co_use` and `renew_contract` do; `publish` would read as sending it to the house, which it never does. Her yes itself answers a standing offer, so it is `accept` on its own address, as the contract's agreement is. The rest stands for brain/tools#5's reasons.
+
+Text until PR #483.
+
+## #17
+
+Residents now make, arrange, open, close and delete batches and triage the backlog themselves (sunna/backlog#5 to #9, sunna/queue#16 to #20), so the batch writes are no longer the witness's alone and every new act needs a verb call: a resident offered a noun act with no verb spelling would lose it the day the switch goes to verbs. Each takes a tool of its own because its required fields fit no verb: `close` needs an outcome a batch has none of, `edit` needs exact replacements, and `list` would carry seven filters no other list has, as `list_oracle` already does on its own. A dropped task's restore fits `restore`, which already brings back what was taken back. A move's top or bottom is `position`, as a new batch's is, because `to` names a person or conversation in every tool. The rest stands for brain/tools#16's reasons.
