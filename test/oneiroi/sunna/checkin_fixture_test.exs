@@ -7,6 +7,37 @@ defmodule Oneiroi.Sunna.CheckinFixtureTest do
   alias Oneiroi.Sunna.Work.Line
 
   @fixture Path.expand("../../fixtures/sima_qian/queue/checkins.jsonl", __DIR__)
+  @schedules Path.expand("../../fixtures/sima_qian/queue/schedules.jsonl", __DIR__)
+
+  defp decode(path) do
+    for line <- File.stream!(path) do
+      row = Jason.decode!(line)
+
+      event =
+        JsonSerializer.deserialize(Jason.encode!(row["data"]), type: "Elixir." <> row["type"])
+
+      assert event.__struct__.__version__() >= row["version"]
+      Upcaster.upcast(event, %{})
+    end
+  end
+
+  test "sunna/checkins#9: a check-in set before it named a template reads with none, its conversion carries it, and an old task number is placed" do
+    assert [
+             %Events.CheckinSet{
+               template: nil,
+               project: nil,
+               roles: nil,
+               holds: nil,
+               parts: ["dates"]
+             },
+             %Events.CheckinsConverted{schedules: [%{key: "morning", holds: ["quiet_hours"]}]},
+             %Oneiroi.Gaia.Events.HouseCheckinSet{key: "evening", template: nil, roles: nil},
+             %Oneiroi.Gaia.Events.HouseCheckinsConverted{
+               schedules: [%{template: "house-checkin"}]
+             },
+             %Oneiroi.Sunna.Events.Queue.TaskNumbered{placed: nil, slug: "morning"}
+           ] = decode(@schedules)
+  end
 
   test "old events have no snapshot and replay of the work stream retains the sole turn" do
     events =

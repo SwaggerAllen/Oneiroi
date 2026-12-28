@@ -252,7 +252,13 @@ defmodule Oneiroi.Gaia.Commands do
   end
 
   defmodule SetHouseCheckin do
-    use Oneiroi.Command, fields: [:id, :key, :label, :time]
+    use Oneiroi.Command,
+      fields: [:id, :key, :label, :time, :template, :project, :roles],
+      bounds: [template: 80, project: 64]
+  end
+
+  defmodule ConvertHouseCheckins do
+    use Oneiroi.Command, fields: [:id, :schedules]
   end
 
   defmodule RemoveHouseCheckin do

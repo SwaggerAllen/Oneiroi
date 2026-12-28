@@ -41,11 +41,18 @@ defmodule Oneiroi.Sunna.Schedules.Service do
       time: time,
       day: day,
       parts: Keyword.get_lazy(opts, :parts, fn -> (was && was.parts) || ["dates"] end),
-      prompt: blank_nil(Keyword.get_lazy(opts, :prompt, fn -> was && was.prompt end))
+      prompt: blank_nil(Keyword.get_lazy(opts, :prompt, fn -> was && was.prompt end)),
+      # The schedule it is (sunna/checkins#3, #6); left out keeps what it had.
+      template: kept(opts, was, :template),
+      project: kept(opts, was, :project),
+      roles: kept(opts, was, :roles),
+      holds: kept(opts, was, :holds)
     }
 
     with {:ok, _} <- Commands.schedule_dispatch_sited(command), do: {:ok, key}
   end
+
+  defp kept(opts, was, field), do: opts[field] || (was && Map.get(was, field))
 
   @doc "A resident's words for a house check-in (sunna#65), or nil."
   def house_prompt(resident_id, key) do

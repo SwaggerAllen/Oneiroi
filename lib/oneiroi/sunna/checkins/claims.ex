@@ -1,12 +1,20 @@
 defmodule Oneiroi.Sunna.Checkins.Claims do
   @moduledoc """
-  Daily schedule claims and the platform's two task templates (sunna#259–263).
-  The schedule owns the snapshot. The queue's unique project/slug reserves
-  the task number even if the process stops before opening its stream.
+  A schedule's occurrences (sunna/checkins#3 to #6): each claimed once,
+  its snapshot freezing the template it names with its layers, its open
+  roles' holders and its steps' settings, and its one task opened from
+  that snapshot and its steps started (`Steps`). One code for every
+  schedule, whatever its template: nothing here names a plugin, a step's
+  type, a template or a project.
+
+  The schedule owns the snapshot. The queue's unique project/slug
+  reserves the task number even if the process stops before opening its
+  stream.
   """
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Gaia
+  alias Oneiroi.Sunna.Checkins.Conversion
   alias Oneiroi.Sunna.Checkins.Steps
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Commands.Queue, as: C
@@ -18,13 +26,10 @@ defmodule Oneiroi.Sunna.Checkins.Claims do
   alias Oneiroi.Sunna.Schedules
   alias Oneiroi.Sunna.Schedules.Schedule
 
-  @actor Actor.new(:job, "checkins")
-  @project "check-ins"
-  @reply %{name: "Check in", type: "checkin-reply"}
-  @thread %{name: "Open the check-in thread", type: "checkin-thread"}
+  @actor Actor.new(:job, "schedule")
 
   def household(id), do: Gaia.household_of(Actor.new(:resident, id))
-  defp schedule(id), do: Commanded.aggregate_state(Oneiroi.Commanded, Schedule, "schedule-#{id}")
+  def schedule(id), do: Commanded.aggregate_state(Oneiroi.Commanded, Schedule, "schedule-#{id}")
   defp queue(h), do: Commanded.aggregate_state(Oneiroi.Commanded, Household, "queue-#{h}")
 
   def resident_tick(id) do
@@ -34,7 +39,8 @@ defmodule Oneiroi.Sunna.Checkins.Claims do
   end
 
   defp recover_resident(h, id) do
-    with :ok <- provision(h),
+    with :ok <- Queue.restream_ensure(h),
+         :ok <- Conversion.resident(h, id),
          {:ok, _} <-
            Commands.schedule_dispatch_sited(%Commands.CutOverCheckins{
              id: id,
@@ -48,10 +54,12 @@ defmodule Oneiroi.Sunna.Checkins.Claims do
   def house_tick(h, local, checkins), do: Queue.locked(h, fn -> house(h, local, checkins) end)
 
   defp house(h, local, checkins) do
-    with :ok <- provision(h),
+    with :ok <- Queue.restream_ensure(h),
+         :ok <- Conversion.house(h),
          {:ok, _} <- Gaia.schedule_house_checkin(h, nil, nil, nil, "cutover"),
          :ok <- recover(Gaia.house_claims(h)) do
-      Enum.each(checkins, &house_due(h, &1, local))
+      schedules = Gaia.house_schedules(h)
+      Enum.each(checkins, &house_due(h, Map.merge(&1, schedule_of(schedules[&1.key])), local))
       :ok
     end
   end
@@ -64,6 +72,11 @@ defmodule Oneiroi.Sunna.Checkins.Claims do
       end
     end)
   end
+
+  # A schedule's own fields as its aggregate holds them (the projection
+  # may lag the conversion).
+  defp schedule_of(nil), do: %{}
+  defp schedule_of(s), do: Map.take(s, [:template, :project, :roles, :holds])
 
   defp house_due(h, c, local) do
     day = Oneiroi.Sunna.Clock.local_day(local)
@@ -84,7 +97,7 @@ defmodule Oneiroi.Sunna.Checkins.Claims do
     if due in [:fire, :miss] do
       s = snapshot("house", h, h, c, local)
 
-      prompts =
+      recipients =
         for id <- residents(h),
             do: %{
               id: id,
@@ -92,21 +105,55 @@ defmodule Oneiroi.Sunna.Checkins.Claims do
               prompt: Schedules.house_prompt(id, c.key)
             }
 
-      data = Jason.encode!(Map.put(s, :recipients, prompts))
-      outcome = if due == :fire, do: "claimed", else: "missed"
+      s = Map.put(s, :recipients, recipients)
 
-      with {:ok, [_]} <- Gaia.schedule_house_checkin(h, c.key, day, data, outcome),
-           :fire <- due,
-           do: open(data)
+      # A template that no longer fits leaves the occurrence unclaimed,
+      # recorded missed when its window closes, with the reason
+      # (sunna/checkins#3).
+      case {due, freeze(h, s)} do
+        {:fire, {:ok, frozen}} -> claim_house(h, c, day, Jason.encode!(frozen), "claimed")
+        {:fire, {:unfit, _}} -> :unfit
+        {:miss, frozen} -> claim_house(h, c, day, Jason.encode!(unfit(s, frozen)), "missed")
+      end
     end
   end
 
+  defp claim_house(h, c, day, data, outcome) do
+    with {:ok, [_]} <- Gaia.schedule_house_checkin(h, c.key, day, data, outcome),
+         "claimed" <- outcome,
+         do: open(data)
+  end
+
+  defp unfit(s, {:ok, frozen}), do: Map.merge(s, frozen)
+  defp unfit(s, {:unfit, why}), do: Map.put(s, :unfit, why)
+
+  @doc """
+  A resident's occurrence claimed (`:fire`) or recorded missed
+  (`:miss`). A claim whose template does not fit is not made: it
+  stays unclaimed (`:unfit`) and is recorded missed, with the reason,
+  when its window closes.
+  """
   def resident(id, c, day, actor, action) do
     h = household(id)
     local = Schedules.local_now(id)
+    c = Map.merge(c, schedule_of(schedule(id).checkins[c.key]))
     s = snapshot("resident", id, h, c, local, day)
-    data = Jason.encode!(Map.merge(s, %{prompt: c.prompt, parts: c.parts}))
-    type = if action == :fire, do: Commands.FireCheckin, else: Commands.MissCheckin
+    s = Map.merge(s, %{prompt: c.prompt, parts: c.parts})
+
+    case {action, freeze(h, s)} do
+      {:fire, {:unfit, _}} ->
+        :unfit
+
+      {:fire, {:ok, frozen}} ->
+        claim_resident(id, h, c, day, actor, Commands.FireCheckin, frozen)
+
+      {:miss, frozen} ->
+        claim_resident(id, h, c, day, actor, Commands.MissCheckin, unfit(s, frozen))
+    end
+  end
+
+  defp claim_resident(id, h, c, day, actor, type, s) do
+    data = Jason.encode!(s)
 
     cmd =
       struct!(type, id: id, key: c.key, day: day, snapshot: data, actor: actor, at: Clock.now())
@@ -114,15 +161,20 @@ defmodule Oneiroi.Sunna.Checkins.Claims do
     Queue.locked(h, fn ->
       case Commands.schedule_dispatch_sited(cmd) do
         {:ok, []} -> :already
-        {:ok, _} when action == :fire -> open(data)
+        {:ok, _} when type == Commands.FireCheckin -> open(data)
         {:ok, _} -> :ok
         error -> error
       end
     end)
   end
 
-  # The occurrence's own day (sunna#13): one held past midnight is
-  # claimed on the next local day for the day it was due.
+  @doc """
+  An occurrence's snapshot (sunna#260, sunna/checkins#4): the scope,
+  key, day, time, zone and instant, its label, and the schedule's
+  template, project and open roles' holders. The occurrence's own day
+  (sunna#13): one held past midnight is claimed on the next local day
+  for the day it was due. `freeze/2` adds the template's layers.
+  """
   def snapshot(kind, id, h, c, local, day \\ nil) do
     day = day || Oneiroi.Sunna.Clock.local_day(local)
 
@@ -141,75 +193,77 @@ defmodule Oneiroi.Sunna.Checkins.Claims do
       time: c.time,
       zone: local.time_zone,
       instant: instant,
-      label: c.label
+      label: c.label,
+      template: Map.get(c, :template),
+      project: Map.get(c, :project),
+      roles: Map.get(c, :roles) || %{}
     }
   end
+
+  @doc """
+  The snapshot with its template's layers frozen as they stand, its
+  recorded drops with them (sunna/checkins#4), once every step resolves
+  to a holder with nobody there to choose (`fit/4`); `{:unfit, why}`
+  naming the step otherwise.
+  """
+  def freeze(h, s) do
+    with {:ok, layers} <- fit(h, s[:template], s[:roles], recipients(s)),
+         do: {:ok, Map.put(s, :layers, layers)}
+  end
+
+  defp recipients(%{recipients: r}) when is_list(r), do: Enum.map(r, &("resident:" <> &1.id))
+  defp recipients(_), do: nil
+
+  @doc """
+  Whether a template can be scheduled (sunna/checkins#3): every step
+  resolves to a holder with nobody there to choose one, the template
+  naming it, the schedule's `roles` filling it, each resident holding
+  it, or its plugin running it as the platform. `{:ok, layers}` (the
+  template's own), or `{:unfit, why}` naming the first step that does
+  not.
+  """
+  def fit(h, name, roles, residents \\ nil) do
+    case is_binary(name) && Queue.template(h, name) do
+      t when is_map(t) ->
+        layers = t.layers["layers"]
+        resolved = Queue.templates_resolve(h, layers, owner(h), roles || %{}, %{}, residents)
+
+        case unresolved(resolved) do
+          nil -> {:ok, layers}
+          step -> {:unfit, step}
+        end
+
+      _ ->
+        {:unfit, "the household has no template named #{inspect(name)}"}
+    end
+  end
+
+  defp unresolved(layers) do
+    Enum.find_value(Enum.with_index(layers, 1), fn {layer, i} ->
+      Enum.find_value(Enum.with_index(layer, 1), &nobody(&1, i))
+    end)
+  end
+
+  defp nobody({a, j}, i) do
+    if a.assignee == "unknown" and not platform_held?(a),
+      do: "step #{i}.#{j} #{a.name} (#{a.type}) would resolve to nobody"
+  end
+
+  # Held by the platform: its plugin's run is the platform's, or the
+  # platform is its plugin's only holder (a promotion, a release).
+  defp platform_held?(a),
+    do: Rules.platform_run?(a) or match?(%{holders: [:platform]}, Rules.plugins_resolve(a))
+
+  @doc "A refusal naming why a template can't be scheduled (sunna/checkins#3)."
+  def unfit_refusal(why),
+    do:
+      {:error,
+       Error.new(:sunna_schedule_template_unfit, :sunna_schedule_template_unfit, named: why)}
 
   defp residents(h), do: for(%{kind: "resident", id: id} <- Gaia.household_members(h), do: id)
 
   defp owner(h),
     do: Enum.find_value(Gaia.household_members(h), &(&1.kind == "witness" && "witness:" <> &1.id))
-
-  # Project and templates are established before either scope cuts over.
-  defp provision(h) do
-    with :ok <- Queue.restream_ensure(h) do
-      q = queue(h)
-
-      with :ok <- available(q, q.projects, "project", @project),
-           :ok <- available(q, q.templates, "template", "resident-checkin"),
-           :ok <- available(q, q.templates, "template", "house-checkin"),
-           :ok <- project(q, h),
-           :ok <- template(q, h, "resident-checkin", [[@reply]]),
-           do: template(q, h, "house-checkin", [[@thread], [@reply]])
-    end
-  end
-
-  defp available(q, entries, kind, name) do
-    if Map.has_key?(entries, name) and name not in q.checkin_names do
-      refusal("Reserved #{kind} name #{name} is already taken outside the check-in schedule")
-    else
-      :ok
-    end
-  end
-
-  defp refusal(reason),
-    do: {:error, Error.new(:sunna_queue_not_ready, :sunna_checkin_provision, named: reason)}
-
-  defp project(q, h) do
-    if q.projects[@project] do
-      :ok
-    else
-      dispatch(%C.OpenProject{
-        id: h,
-        actor: @actor,
-        at: Clock.now(),
-        slug: @project,
-        name: "Check-ins",
-        owner: owner(h)
-      })
-    end
-  end
-
-  defp template(q, h, name, layers) do
-    if existing = q.templates[name] do
-      case Rules.template_layers(layers) do
-        {:ok, ^existing} -> :ok
-        _ -> refusal("Reserved template #{name} does not match its check-in steps")
-      end
-    else
-      dispatch(%C.DefineTemplate{
-        id: h,
-        actor: @actor,
-        at: Clock.now(),
-        name: name,
-        title: name,
-        layers: layers,
-        builders: []
-      })
-    end
-  end
-
-  defp dispatch(c), do: with({:ok, _} <- Commands.queue_dispatch(c), do: :ok)
 
   def slug(s) do
     identity = Jason.encode!([s["kind"], s["scope"], s["key"], s["day"]])
@@ -217,11 +271,11 @@ defmodule Oneiroi.Sunna.Checkins.Claims do
   end
 
   defp open(data) do
-    s = Jason.decode!(data)
+    s = data |> Jason.decode!() |> Conversion.upgrade()
     h = s["household"]
     slug = slug(s)
 
-    case Queue.checkin(h, slug) do
+    case Queue.scheduled_task(h, s["project"], slug) do
       nil -> create(h, s, slug)
       %{status: "open", number: n} -> Steps.advance(Queue.task(h, n))
       _ -> :ok
@@ -230,29 +284,51 @@ defmodule Oneiroi.Sunna.Checkins.Claims do
 
   defp create(h, s, slug) do
     q = queue(h)
-    template = s["kind"] <> "-checkin"
+    holders = for r <- s["recipients"] || [], do: "resident:" <> r["id"]
 
-    with {:ok, layers} <- layers(s, q.templates[template]) do
-      open_task(q, h, s, slug, template, layers)
-    end
+    # A snapshot frozen without its layers (written by hand) opens the
+    # template as it stands.
+    frozen =
+      s["layers"] ||
+        case fit(h, s["template"], s["roles"]) do
+          {:ok, layers} -> layers
+          _ -> []
+        end
+
+    layers =
+      Queue.templates_resolve(
+        h,
+        frozen,
+        owner(h),
+        s["roles"] || %{},
+        %{},
+        if(s["recipients"], do: holders)
+      )
+
+    open_task(q, h, s, slug, layers)
   end
 
-  defp open_task(q, h, s, slug, template, layers) do
-    cmd = %C.OpenTask{
-      id: h,
-      at: Clock.now(),
-      actor: @actor,
-      project: @project,
-      slug: slug,
-      template: template,
-      title: "#{s["label"]} · #{s["day"]}",
-      outcome: "Check in at #{s["time"]} #{s["zone"]} on #{s["day"]} (#{s["key"]})",
-      owner: owner(h),
-      layers: layers,
-      checkin: s,
-      start_layer: 0,
-      builders: []
-    }
+  defp open_task(q, h, s, slug, layers) do
+    # `timing` and `opened_by` are the registry's TaskOpened fields
+    # (sunna/queue#36); `struct/2` fills them where the command has them.
+    cmd =
+      struct(C.OpenTask,
+        id: h,
+        at: Clock.now(),
+        actor: @actor,
+        project: s["project"],
+        slug: slug,
+        template: s["template"],
+        title: "#{s["label"]} · #{s["day"]}",
+        outcome: "#{s["label"]} at #{s["time"]} #{s["zone"]} on #{s["day"]} (#{s["key"]})",
+        owner: owner(h),
+        layers: layers,
+        checkin: s,
+        start_layer: 0,
+        builders: [],
+        timing: %{scheduled_for: s["instant"], time_zone: s["zone"], closes_at: nil},
+        opened_by: %{kind: "schedule", schedule: s["key"], occurrence: s["day"]}
+      )
 
     with :ok <- expire_previous(h, s),
          {:ok, n} <- number(q, cmd),
@@ -262,35 +338,22 @@ defmodule Oneiroi.Sunna.Checkins.Claims do
   end
 
   defp number(q, c) do
-    case Enum.find_value(q.tasks, fn {n, t} -> t.project == @project && t.slug == c.slug && n end) do
+    case Enum.find_value(q.tasks, fn {n, t} -> t.project == c.project && t.slug == c.slug && n end) do
       nil -> with {:ok, [%TaskNumbered{number: n}]} <- Commands.queue_dispatch(c), do: {:ok, n}
       n -> {:ok, n}
     end
   end
 
+  # Expiry goes by scope and key (sunna/checkins#4): a schedule pointed at
+  # another template still expires the last open task it opened.
   defp expire_previous(h, s) do
     why = "Expired at claim of #{s["scope"]} #{s["key"]} #{s["day"]}"
 
-    Enum.reduce_while(Queue.open_checkins(h, s), :ok, fn t, _ ->
+    Enum.reduce_while(Queue.open_scheduled(h, s), :ok, fn t, _ ->
       case Steps.expire(t, why) do
         :ok -> {:cont, :ok}
         error -> {:halt, error}
       end
     end)
   end
-
-  def layers(%{"kind" => "resident", "scope" => id}, [[%{type: "checkin-reply"} = a]]),
-    do: {:ok, [[assigned(a, id)]]}
-
-  def layers(%{"kind" => "house", "recipients" => recipients}, [
-        [%{type: "checkin-thread"} = thread],
-        [%{type: "checkin-reply"} = a]
-      ]) do
-    replies = Enum.map(recipients, &assigned(a, &1["id"]))
-    {:ok, Enum.reject([[thread], replies], &(&1 == []))}
-  end
-
-  def layers(s, _), do: refusal("Invalid layers for #{s["kind"]}-checkin")
-
-  defp assigned(a, id), do: Map.put(a, :assignee, "resident:" <> id)
 end

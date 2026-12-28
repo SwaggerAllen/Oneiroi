@@ -419,8 +419,20 @@ defmodule Oneiroi.Gaia.Events do
 
   defmodule HouseCheckinSet do
     # A check-in for the whole house: a key, its label, and the time
-    # (HH:MM) on the household's clock it fires each day.
-    use Oneiroi.Event, version: 1, fields: [:id, :key, :label, :time]
+    # (HH:MM) on the household's clock it fires each day. Version 2 makes
+    # it a schedule (sunna/checkins#3): `template`, `project` and
+    # `roles`; nil on version 1, filled once by `HouseCheckinsConverted`.
+    use Oneiroi.Event,
+      version: 2,
+      added: [:template, :project, :roles],
+      fields: [:id, :key, :label, :time, :template, :project, :roles]
+  end
+
+  defmodule HouseCheckinsConverted do
+    # Each house check-in recorded before it named a template, made a
+    # schedule once (sunna/checkins#9): `schedules`, one map per key
+    # converted, its `template`, `project` and `roles`.
+    use Oneiroi.Event, version: 1, fields: [:id, :schedules]
   end
 
   defmodule HouseCheckinRemoved do

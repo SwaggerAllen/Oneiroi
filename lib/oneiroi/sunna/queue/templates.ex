@@ -206,22 +206,36 @@ defmodule Oneiroi.Sunna.Queue.Templates do
     end
   end
 
-  # Roles made members and slots made citations (§7).
-  defp resolve(household_id, layers, owner, roles, slots) do
+  @doc """
+  A template's layers made a task's (§7), as `layers_for/3` makes them,
+  for a caller that holds the layers already (a schedule's snapshot,
+  sunna/checkins#4): roles made members, `each-resident` made one step
+  for each of `residents` (every resident member when nil), a layer
+  left with no step left out (sunna/queue#36), and slots made
+  citations.
+  """
+  def resolve(household_id, layers, owner, roles, slots, residents \\ nil) do
     members = Reads.members(household_id)
+
+    residents =
+      residents || for(%{kind: "resident", assignee: a} <- members, do: a)
 
     defaults = %{
       "author" => owner,
       "witness" => first(members, "witness"),
       "peer" => peer(members, owner),
       "builder" => claude_code(owner, Reads.builders(household_id)),
-      "unknown" => @unknown
+      "unknown" => @unknown,
+      "resident" => @unknown
     }
 
     roles = Map.merge(defaults, Map.new(roles, fn {k, v} -> {to_string(k), v} end))
     slots = Map.new(slots, fn {k, v} -> {to_string(k), v} end)
 
-    for layer <- layers do
+    layers
+    |> Enum.map(fn layer -> Enum.flat_map(layer, &each(&1, residents)) end)
+    |> Enum.reject(&(&1 == []))
+    |> Enum.map(fn layer ->
       for spec <- layer do
         slot = Household.get(spec, :artifact)
 
@@ -240,7 +254,22 @@ defmodule Oneiroi.Sunna.Queue.Templates do
           throwback: Household.get(spec, :throwback)
         }
       end
-    end
+    end)
+  end
+
+  # A step held by each resident: one step for every resident, each hers
+  # (sunna/queue#36).
+  defp each(spec, residents) do
+    if to_string(Household.get(spec, :role)) == "each-resident",
+      do: Enum.map(residents, &held_by(spec, &1)),
+      else: [spec]
+  end
+
+  defp held_by(spec, who) do
+    spec
+    |> Map.new(fn {k, v} -> {to_string(k), v} end)
+    |> Map.delete("role")
+    |> Map.put("assignee", who)
   end
 
   defp first(members, kind),

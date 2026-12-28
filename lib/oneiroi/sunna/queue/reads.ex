@@ -314,10 +314,7 @@ defmodule Oneiroi.Sunna.Queue.Reads do
     Scope.platform(fn ->
       Repo.all(
         from(t in S.Template,
-          where:
-            t.household_id == ^household_id and
-              (t.name not in ["house-checkin", "resident-checkin"] or is_nil(t.defined_by) or
-                 t.defined_by != "job:checkins"),
+          where: t.household_id == ^household_id,
           order_by: t.name
         )
       )
@@ -329,13 +326,21 @@ defmodule Oneiroi.Sunna.Queue.Reads do
     Scope.platform(fn -> Repo.get_by(S.Template, household_id: household_id, name: name) end)
   end
 
-  def checkin(h, slug),
+  @doc "The task a schedule opened for an occurrence, by its project and slug, or nil (sunna/checkins#3)."
+  def scheduled_task(h, project, slug),
     do:
       Scope.platform(fn ->
-        Repo.get_by(S.Task, household_id: h, project: "check-ins", slug: slug)
+        Repo.one(
+          from(t in S.Task,
+            where:
+              t.household_id == ^h and t.project == ^project and t.slug == ^slug and
+                not is_nil(t.checkin)
+          )
+        )
       end)
 
-  def open_checkins(h, s),
+  @doc "The open tasks a schedule opened, by its scope and key, whatever their template (sunna/checkins#4)."
+  def open_scheduled(h, s),
     do:
       Scope.platform(fn ->
         Repo.all(
@@ -514,12 +519,13 @@ defmodule Oneiroi.Sunna.Queue.Reads do
   defp checkin_history(history) do
     ended =
       for l <- history,
-          l.what in ["check-in completed", "check-in failed"],
+          # "check-in ..." on a run recorded before the generic name.
+          l.what in ["run completed", "run failed", "check-in completed", "check-in failed"],
           into: %{},
           do: {l.act_id, l.id}
 
     Enum.map(history, fn
-      %{what: "check-in start"} = l ->
+      %{what: start} = l when start in ["run start", "check-in start"] ->
         if Map.get(ended, l.act_id, 0) > l.id,
           do: l,
           else: %{l | note: "#{l.note} at #{DateTime.to_iso8601(l.at)}, end unrecorded"}
@@ -1330,8 +1336,8 @@ defmodule Oneiroi.Sunna.Queue.Reads do
   @doc false
   def explanation(card, order) do
     case Rules.work_decision_step_hold(Map.put(card, :order, order)) do
-      {:closed, :checkin} ->
-        "started by the check-in schedule"
+      {:closed, :schedule} ->
+        "started by its schedule"
 
       {:questionable, words} ->
         words

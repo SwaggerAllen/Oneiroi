@@ -30,6 +30,10 @@ defmodule Oneiroi.Sunna.Schedules.Projector do
         time: e.time,
         parts: e.parts || ["dates"],
         prompt: e.prompt,
+        template: e.template,
+        project: e.project,
+        roles: e.roles,
+        holds: e.holds,
         changed_day: e.day,
         set_at: e.at
       },
@@ -47,6 +51,13 @@ defmodule Oneiroi.Sunna.Schedules.Projector do
       changed_day: e.day,
       set_at: e.at
     )
+    |> schedule_fields(e.id, e.key, e)
+  end)
+
+  fold(%Events.CheckinsConverted{} = e, _metadata, fn multi ->
+    Enum.reduce(e.schedules || [], multi, fn s, multi ->
+      schedule_fields(multi, e.id, s[:key] || s["key"], s)
+    end)
   end)
 
   fold(%Events.HousePromptSet{} = e, _metadata, fn multi ->
@@ -250,6 +261,18 @@ defmodule Oneiroi.Sunna.Schedules.Projector do
       conflict_target: [:resident_id, :key, :day]
     )
     |> set_checkin(e.id, e.key, last_day: e.day, last_outcome: outcome, last_at: e.at)
+  end
+
+  # A schedule's own fields where the event names them; a change that
+  # names none (version 2) keeps them.
+  defp schedule_fields(multi, resident_id, key, from) do
+    set =
+      for k <- [:template, :project, :roles, :holds],
+          v = Map.get(from, k, Map.get(from, Atom.to_string(k))),
+          not is_nil(v),
+          do: {k, v}
+
+    if set == [], do: multi, else: set_checkin(multi, resident_id, key, set)
   end
 
   defp set_checkin(multi, resident_id, key, set),

@@ -11,13 +11,14 @@ defmodule Oneiroi.Sunna.Rules.Plugins do
   """
 
   alias Oneiroi.Sunna.Rules.Plugins.Builtin
+  alias Oneiroi.Sunna.Rules.Plugins.Checkin
   alias Oneiroi.Sunna.Rules.Plugins.Manifest
 
   # The manifest sources, each a module with `manifests/0`. A plugin's
   # own file adds itself here (checkin, influencer).
   # A test build adds its fixture plugins (config/test.exs), so a rule
   # read off a manifest is tested without a real plugin's code.
-  @sources [Builtin]
+  @sources [Builtin, Checkin]
   @test_sources Application.compile_env(:oneiroi, :test_plugin_sources, [])
 
   @table %{

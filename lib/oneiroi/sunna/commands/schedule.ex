@@ -4,8 +4,8 @@
 
 defmodule Oneiroi.Sunna.Commands.SetCheckin do
   use Oneiroi.Command,
-    fields: [:id, :key, :label, :time, :day, :parts, :prompt],
-    bounds: [key: 64, label: 120, prompt: 4_000]
+    fields: [:id, :key, :label, :time, :day, :parts, :prompt, :template, :project, :roles, :holds],
+    bounds: [key: 64, label: 120, prompt: 4_000, template: 80, project: 64]
 end
 
 defmodule Oneiroi.Sunna.Commands.DeleteCheckin do
@@ -14,6 +14,11 @@ end
 
 defmodule Oneiroi.Sunna.Commands.CutOverCheckins do
   use Oneiroi.Command, fields: [:id]
+end
+
+defmodule Oneiroi.Sunna.Commands.ConvertCheckins do
+  # sunna/checkins#9: `schedules`, what each unconverted key is made with.
+  use Oneiroi.Command, fields: [:id, :schedules]
 end
 
 defmodule Oneiroi.Sunna.Commands.ChangeCheckinRun do

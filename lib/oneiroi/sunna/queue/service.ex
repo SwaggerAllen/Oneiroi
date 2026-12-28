@@ -1437,8 +1437,11 @@ defmodule Oneiroi.Sunna.Queue.Service do
        when type in [C.ReopenActivity, C.BlockActivity, C.DropTask, C.SkipActivity] do
     with :ok <- member(h, actor) do
       case Reads.task(h, c.task) do
+        # A task a schedule opened has its steps started by the schedule
+        # (sunna/checkins#5): a reopen is its retry, and its skip, block and
+        # drop end the step's live run first.
         %{task: %{checkin: s}} when is_map(s) and type == C.ReopenActivity ->
-          checkin_step().retry_step(h, c.task, c.act, c.note, actor)
+          scheduled_steps().retry_step(h, c.task, c.act, c.note, actor)
 
         # A session's step is never reopened while its resident's
         # delegated sessions are off (agathos-daimon#75, sunna#267).
@@ -1446,7 +1449,7 @@ defmodule Oneiroi.Sunna.Queue.Service do
           reopen_session(h, c, id)
 
         %{task: %{checkin: s}} when is_map(s) ->
-          checkin_step().manual_step(h, c)
+          scheduled_steps().manual_step(h, c)
 
         _ ->
           moved(h, c)
@@ -1602,10 +1605,10 @@ defmodule Oneiroi.Sunna.Queue.Service do
   end
 
   # Up through the ports (systems/sunna/ports.md): her coder's bindings,
-  # a check-in task's steps, the work line's check and a listen's arrival
+  # a scheduled task's steps, the work line's check and a listen's arrival
   # are the subsystems above this one's, which read it.
   defp binder, do: Ports.impl!(:queue_binder)
-  defp checkin_step, do: Ports.impl!(:checkin_step)
+  defp scheduled_steps, do: Ports.impl!(:scheduled_steps)
 
   defp stamp_surface_layers(layers, actor) when is_list(layers) do
     Enum.map(layers, fn
