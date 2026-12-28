@@ -652,10 +652,15 @@ defmodule Oneiroi.Sunna.Events.Queue do
 
   # A dropped task restored (sunna/queue#19): `stood` its own waits that
   # stand, each `%{"on", "reason"}`; `cleared` those cleared, each
-  # `%{"on", "why"}`; `released` the tasks its drop released, which
-  # stay released.
+  # `%{"on", "why"}`; `moved` those moved to the source of a fold of
+  # their task meanwhile, each `%{"on", "to", "reason"}` (sunna/queue#8);
+  # `released` the tasks its drop released, which stay released;
+  # `into` where it comes back, `"backlog"` or `"triage"`, a task
+  # dropped from triage going back to triage, attached to nothing.
   defmodule TaskRestored do
-    use Oneiroi.Event, version: 1, fields: [:id, :task, :note, :stood, :cleared, :released]
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :task, :note, :stood, :cleared, :moved, :released, :into]
   end
 
   defmodule BatchCreated do

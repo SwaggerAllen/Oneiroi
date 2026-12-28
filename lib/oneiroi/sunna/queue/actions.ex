@@ -306,7 +306,8 @@ defmodule Oneiroi.Sunna.Queue.Actions do
       released: e.released,
       waits_stand: e.stood,
       waits_cleared: e.cleared,
-      waits_moved: []
+      waits_moved: e.moved || [],
+      into: e.into
     }
 
   defp write_inputs(h, %{"rule" => _}),

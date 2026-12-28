@@ -459,7 +459,9 @@ defmodule Oneiroi.Sunna.Commands.Queue do
 
   # A dropped task restored (sunna/queue#19): `house` whether the queue
   # is the house's; `waits` the service's read of each own wait's
-  # target, `on => {"stands" | "cleared", words}`; `withdrawn` the
+  # target, `on => {"stands" | "cleared", words}`, or
+  # `on => {"moved", source, reason}` for a target folded into
+  # `source` while it was dropped (sunna/queue#8); `withdrawn` the
   # questions its drop withdrew, open as its record stood at the drop;
   # `released` the tasks its drop released.
   defmodule RestoreTask do

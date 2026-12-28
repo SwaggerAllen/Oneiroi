@@ -1430,10 +1430,13 @@ defmodule Oneiroi.Sunna.Queue.Projector do
   end)
 
   # A dropped task restored (sunna/queue#19): live again, loose at the
-  # bottom, closed, never arranged, a rule batch free to claim it; its
-  # history names what its drop released and its own waits.
+  # bottom, closed, never arranged, a rule batch free to claim it; or,
+  # dropped from triage, in triage again, attached to nothing, its old
+  # decision left on its history. Its history names what its drop
+  # released and its own waits.
   fold(%E.TaskRestored{} = e, _metadata, fn multi ->
     multi
+    |> back_to_triage(e)
     |> Multi.update_all(
       :reopened_task,
       # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
@@ -2297,8 +2300,24 @@ defmodule Oneiroi.Sunna.Queue.Projector do
         conflict_target: [:household_id]
       )
 
-  # What a restore says (sunna/queue#19): what its drop released, which
-  # stays released, and its own waits that stand and were cleared.
+  defp back_to_triage(multi, %E.TaskRestored{into: "triage"} = e) do
+    Multi.run(multi, :back_to_triage, fn repo, _ ->
+      # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+      query = from(t in S.Task, where: t.household_id == ^e.id and t.number == ^e.task)
+      filing = Map.put((repo.one(query) || %{filing: nil}).filing || %{}, "attached", nil)
+
+      {:ok,
+       repo.update_all(query,
+         set: [triage: "open", triage_decision: nil, triage_decided_at: nil, filing: filing]
+       )}
+    end)
+  end
+
+  defp back_to_triage(multi, _e), do: multi
+
+  # What a restore says (sunna/queue#19): where it came back, what its
+  # drop released, which stays released, and its own waits that stand,
+  # were cleared and were moved.
   defp restored_note(e) do
     stood =
       for w <- e.stood || [], w = plain(w), do: "still waits on T#{w["on"]} (#{w["reason"]})"
@@ -2306,11 +2325,22 @@ defmodule Oneiroi.Sunna.Queue.Projector do
     cleared =
       for w <- e.cleared || [], w = plain(w), do: "no longer waits on T#{w["on"]}: #{w["why"]}"
 
+    moved =
+      for w <- e.moved || [],
+          w = plain(w),
+          do: "waits on T#{w["to"]} in place of T#{w["on"]}, folded into it"
+
     Enum.join(
-      Enum.reject([released_words(e.released), waits_words(stood ++ cleared)], &is_nil/1),
+      Enum.reject(
+        [into_words(e.into), released_words(e.released), waits_words(stood ++ cleared ++ moved)],
+        &is_nil/1
+      ),
       " "
     )
   end
+
+  defp into_words("triage"), do: "Back in triage, attached to nothing."
+  defp into_words(_backlog), do: nil
 
   defp released_words(none) when none in [nil, []], do: nil
 

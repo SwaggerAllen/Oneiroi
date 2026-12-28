@@ -640,7 +640,7 @@ defmodule Oneiroi.Sunna.Queue.Triage do
     reasons = own_waits(h, n)
 
     %{
-      waits: Map.new(Map.keys(reasons), &{&1, target(h, &1, at, reasons[&1])}),
+      waits: Map.new(Map.keys(reasons), &{&1, target(h, &1, at, reasons[&1], n)}),
       withdrawn: withdrawn(h, n, at),
       released: released(h, n, at)
     }
@@ -699,14 +699,45 @@ defmodule Oneiroi.Sunna.Queue.Triage do
 
   # A wait's target read at the restore (sunna/queue#19): cleared when
   # it has completed, reached its release, or been dropped or archived,
-  # or closed at any time while this task was dropped; otherwise it
-  # stands, with its reason.
-  defp target(h, on, dropped_at, reason) do
-    case cleared(h, on, Repo.get_by(S.Task, household_id: h, number: on), dropped_at) do
-      nil -> {"stands", reason}
-      why -> {"cleared", why}
+  # or closed at any time while this task was dropped; folded into
+  # another task, it moves to that fold's source, read the same way
+  # (sunna/queue#8), and clears there when the source has closed or is
+  # this task; otherwise it stands, with its reason.
+  defp target(h, on, dropped_at, reason, n) do
+    case folded_into(h, Repo.get_by(S.Task, household_id: h, number: on), MapSet.new([on])) do
+      nil ->
+        case cleared(h, on, Repo.get_by(S.Task, household_id: h, number: on), dropped_at) do
+          nil -> {"stands", reason}
+          why -> {"cleared", why}
+        end
+
+      ^n ->
+        {"cleared", "T#{on} was folded into this task"}
+
+      source ->
+        moved(h, on, source, dropped_at, reason)
     end
   end
+
+  defp moved(h, on, source, dropped_at, reason) do
+    case cleared(h, source, Repo.get_by(S.Task, household_id: h, number: source), dropped_at) do
+      nil -> {"moved", source, reason}
+      why -> {"cleared", "T#{on} was folded into T#{source}, and #{why}"}
+    end
+  end
+
+  # The fold's source a folded task's work now is in, followed through a
+  # source folded in turn; nil for a task not folded.
+  defp folded_into(h, %{status: "folded"} = t, seen) do
+    source = (t.triage_decision || %{})["source"] || t.source_task
+
+    if is_integer(source) and not MapSet.member?(seen, source) do
+      next = Repo.get_by(S.Task, household_id: h, number: source)
+      folded_into(h, next, MapSet.put(seen, source)) || source
+    end
+  end
+
+  defp folded_into(_h, _t, _seen), do: nil
 
   defp cleared(_h, on, nil, _at), do: "T#{on} no longer exists"
   defp cleared(_h, on, %{archived_at: a}, _at) when not is_nil(a), do: "T#{on} was archived"
@@ -781,7 +812,9 @@ defmodule Oneiroi.Sunna.Queue.Triage do
   @doc """
   A resident's restore held to never unscheduling (sunna/backlog#5): the
   task back loose at the bottom, where a closed rule batch may claim it
-  and so take the top from the entry open only because it was first.
+  and so take the top from the entry open only because it was first. A
+  task dropped from triage goes back to triage, outside the backlog
+  (sunna/queue#19), so its restore schedules nothing.
   """
   def restore_guard(_h, _n, %{kind: kind}) when kind != :resident, do: :ok
 
@@ -789,7 +822,7 @@ defmodule Oneiroi.Sunna.Queue.Triage do
     board = live(h)
 
     case Scope.platform(fn -> Repo.get_by(S.Task, household_id: h, number: n) end) do
-      %{status: "dropped"} = t ->
+      %{status: "dropped", triage: triage} = t when triage not in ["dropped", "withdrawn"] ->
         back = Map.take(t, [:number, :labels, :project, :priority, :title, :owner])
         unscheduled(h, actor, board, Backlog.schedule_add(board, back))
 
@@ -816,9 +849,13 @@ defmodule Oneiroi.Sunna.Queue.Triage do
     unscheduled(h, actor, board, later)
   end
 
-  @doc "A restore's loop check (sunna/queue#19): the standing waits, against the house's waits."
+  @doc """
+  A restore's loop check (sunna/queue#19): the waits that stand and those
+  moved to a fold's source, together, against the house's waits; every
+  loop they could close passes through the restored task.
+  """
   def restore_loop(h, n, waits) do
-    stood = for {on, {"stands", _}} <- waits, do: on
+    stood = for {on, w} <- waits, to <- List.wrap(standing(on, w)), do: to
     %{known: known, waits: graph} = Reads.waits(h)
 
     Enum.find_value(stood, :ok, fn on ->
@@ -828,6 +865,10 @@ defmodule Oneiroi.Sunna.Queue.Triage do
       end
     end)
   end
+
+  defp standing(on, {"stands", _reason}), do: on
+  defp standing(_on, {"moved", to, _reason}), do: to
+  defp standing(_on, _cleared), do: nil
 
   # ---- the bulk call (sunna/queue#20) ----
 
