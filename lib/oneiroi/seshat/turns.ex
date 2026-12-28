@@ -253,11 +253,6 @@ defmodule Oneiroi.Seshat.Turns do
   @doc false
   defexport(mentions_named_in(household_id, text), do: Mentions.named_in(household_id, text))
 
-  @doc "The note a post in a task's thread or a work document thread carries when its words name a member (seshat#133): the mention woke nobody, and a queue question is the way to ask. `posted` with `note` added, or as it was."
-  defexport(mentions_task_note(posted, w, actor, attrs),
-    do: Mentions.task_note(posted, w, actor, attrs)
-  )
-
   @doc false
   defexport(mentions_watch(actor, thread_name, hours),
     do: Mentions.watch(actor, thread_name, hours)

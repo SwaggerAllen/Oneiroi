@@ -56,5 +56,8 @@ Clearing a mark without saying why would let the doubt vanish without an answer,
 
 Text until PR #480.
 
+## #4
+Talking to a session directly, in a round or by a mention makes it easy to say "approved" somewhere the queue never sees. If such words had effect, the queue's record would stop being the account of what was decided. Saying they have none until the decider moves, and having the resident ask the question or record the point in the same turn, keeps talk useful without making it a second way to decide. A material correction blocks the step again because a copy that misstates the decider would otherwise stand in for him.
+
 ## #5
 A fold is a second way an outcome changes, and saying so in the rule that held revised answers to be the only way keeps one account of how outcomes change. A mark's fold-back answer would fold a task while the question about it is open; triage refuses that, so the mark ends first and the fold is the triage decision's. Its edges keep the two acts apart without a gap: proceed with a recommendation is how an answerer says the work belongs elsewhere, a drop would leave nothing to fold, and the filing keeps holding its step after the mark ends so no close slips past before triage decides.

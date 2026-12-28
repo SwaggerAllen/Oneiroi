@@ -27,8 +27,14 @@ defmodule Oneiroi.Brain.Tools.Verbs do
 
   # The order the request carries the tools in, the verbs first.
   @verbs ~w(read list search traverse help write edit create post reply send ask answer accept decline close withdraw restore archive remove rename attach detach classify cite extend pass join leave mute weigh watch react fetch propose block unblock)
-  @own ~w(decide vote promote publish move_step open_task edit_task label_task fill_slot set_wait ask_decision answer_mark refer_mark open_ballot open_project define_template define_route define_habit revise_habit define_kind graduate_seed record_noun write_scene report_memory report_found activate_filing reply_kept draft_message stage_presence ask_oracle list_oracle list_memory_use list_tool_use preview_batch edit_identity propose_contract renew_contract answer_custody safe report_witness propose_theme make_keepsake adopt set_free_time add_free_time set_profile set_co_use turn_off mark_unread increment forward redo notify feedback propose_succession)
+  @own ~w(decide vote promote publish move_step open_task edit_task label_task fill_slot set_wait ask_decision answer_mark refer_mark open_ballot open_project define_template define_route define_habit revise_habit define_kind graduate_seed record_noun write_scene report_memory report_found activate_filing reply_kept draft_message stage_presence ask_oracle list_oracle list_memory_use list_tool_use preview_batch edit_identity propose_contract renew_contract answer_custody safe report_witness propose_theme make_keepsake adopt set_free_time add_free_time set_profile set_co_use share_session turn_off mark_unread increment forward redo notify feedback propose_succession)
   @conditional ~w(list_triage convert_triage move_triage fire_session)
+
+  # Every tool the mapping names is a verb tool, whether or not the lists
+  # above name it: a mapped call no list names would be mapped and never
+  # offered. The listed order stands; the rest follow, in mapping order.
+  @mapped_tools Mapping.entries() |> Enum.map(& &1.tool) |> Enum.uniq()
+  @unlisted @mapped_tools -- (@verbs ++ @own ++ @conditional)
 
   @descriptions %{
     "read" => "Read one thing by its address in target.",
@@ -77,7 +83,7 @@ defmodule Oneiroi.Brain.Tools.Verbs do
   @runtime_fields ~w(action for_action turn source_turn)
 
   @doc "Every verb tool's name, in the order a request carries them."
-  def names, do: @verbs ++ @own ++ @conditional
+  def names, do: @verbs ++ @own ++ @conditional ++ @unlisted
 
   @doc "True when `name` is a verb tool."
   def tool?(name), do: name in names() or name == "help"

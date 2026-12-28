@@ -100,6 +100,7 @@ defmodule Oneiroi.Brain.Tools.Verbs.Address do
     {:budget, "budget"},
     {:health, "health"},
     {:work_line, "work-line"},
+    {:work_reads, "work-reads"},
     {:surface_co_use, "surface/co-use"},
     {:surface, "surface"},
     {:trial_account, "trial/account"},
