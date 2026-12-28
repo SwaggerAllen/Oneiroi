@@ -115,6 +115,21 @@ defmodule Oneiroi.Sunna.Work.Projector do
     |> session_receipt(e, e.act, "session claimed", nil)
   end)
 
+  # A turn in the session ended (sunna/work#4): its instant, the latest
+  # kept, and the pins it saw, for the next turn's summary.
+  fold(%Events.WorkSessionTurnEnded{} = e, _metadata, fn multi ->
+    Multi.update_all(
+      multi,
+      :work_session_turn,
+      from(s in WorkSession,
+        where:
+          s.resident_id == ^e.id and s.session_key == ^e.session_key and
+            (is_nil(s.last_turn_ended_at) or s.last_turn_ended_at <= ^e.at)
+      ),
+      set: [last_turn_ended_at: e.at, pins_seen: e.pins]
+    )
+  end)
+
   # Released at the task's close (sunna#188): the row kept, ended, and the
   # release's receipt in the task's history.
   fold(%Events.WorkSessionReleased{} = e, _metadata, fn multi ->
@@ -158,6 +173,17 @@ defmodule Oneiroi.Sunna.Work.Projector do
       set: [held_since: e.at]
     )
     |> running(e.id)
+  end)
+
+  # Her yes to her witness reading her work sessions (sunna/work#3): when,
+  # by whose hand (hers, or the platform recording a yes she gave), and
+  # where she gave it.
+  fold(%Events.WorkReadsAgreed{} = e, _metadata, fn multi ->
+    queue(multi, e.id,
+      reads_agreed_at: e.at,
+      reads_agreed_by: to_string(e.actor.kind),
+      reads_citation: e.citation
+    )
   end)
 
   # Her N (sunna#265).

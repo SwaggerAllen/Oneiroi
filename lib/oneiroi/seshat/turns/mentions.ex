@@ -19,10 +19,8 @@ defmodule Oneiroi.Seshat.Turns.Mentions do
   alias Oneiroi.Seshat.Turns.Wakes
   alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace
-  alias Oneiroi.Seshat.Workspace.Space
 
   @house_wake_worker :"Elixir.Oneiroi.Seshat.Sheet.TurnWorker"
-  @task_note "A mention in a task's thread wakes nobody; ask with a queue question."
 
   # ---- mentions (seshat#86; design/workspaces.md §6) ----
 
@@ -45,11 +43,19 @@ defmodule Oneiroi.Seshat.Turns.Mentions do
 
   def mentioned(other, _household_id, _actor, _attrs, _reply), do: other
 
-  # A mention in a task's thread or a work document thread is plain text
-  # (seshat#133): it wakes nobody, and the caller is told a queue
-  # question is the way to ask.
-  defp mention(ok, %{thread_kind: kind}, _w, _actor, _attrs, _reply) when kind != "house",
-    do: ok
+  # In a task's thread or a work document thread a resident's name
+  # reaches her task session, Sunna's (seshat/turns#3); a witness's
+  # notifies him as in a house thread, unless he muted it.
+  defp mention(ok, %{thread_kind: kind} = posted, w, actor, attrs, _reply) when kind != "house" do
+    text = "#{attrs["title"]}\n#{attrs["content"]}"
+
+    for %{kind: "witness"} = m <- named_in(w.id, text),
+        m.id != actor.id,
+        not Gaia.household_muted?(w.id, m.id, posted.path),
+        do: wake_mentioned(w.id, m, nil, nil)
+
+    ok
+  end
 
   defp mention(ok, posted, w, actor, attrs, reply) do
     household_id = w.id
@@ -96,20 +102,6 @@ defmodule Oneiroi.Seshat.Turns.Mentions do
     else
       _not_running -> []
     end
-  end
-
-  @doc """
-  The note a post in a task's thread or a work document thread carries
-  when its words name a member (seshat#133): the mention woke nobody,
-  and a queue question is the way to ask. `posted` with `note` added,
-  or as it was.
-  """
-  def task_note(posted, %Space{} = w, %Actor{} = actor, attrs) do
-    text = "#{attrs["title"]}\n#{attrs["content"]}"
-
-    if Enum.any?(named_in(w.id, text), &(&1.id != actor.id)),
-      do: Map.put(posted, :note, @task_note),
-      else: posted
   end
 
   @doc false

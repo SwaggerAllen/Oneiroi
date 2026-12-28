@@ -5,6 +5,13 @@ import { ScrollArea } from '../shell/ScrollArea';
 import { useNow, usePresence } from '../shell/presence';
 import * as css from './sessions.css';
 import { sessionsKey } from './keys';
+import { workHref, workPath } from '../house/workRoutes';
+
+/** A house work session's task, from its title (`Work · #12`, kumbukumbu#136); a succession workspace's, titled with its space, is none. */
+function workTask(s: Session): number | null {
+  const m = /^Work · #(\d+)$/.exec(s.title.trim());
+  return m ? Number(m[1]) : null;
+}
 
 function sameDay(iso: string | null, day: string): boolean {
   return !!iso && iso.slice(0, 10) === day;
@@ -49,7 +56,7 @@ export function Sessions({ residentId, onConversation }: { residentId: string; o
           <h2 className={css.headingLive}>RUNNING NOW</h2>
           {running.length === 0 && <p className={css.empty}>Nothing running.</p>}
           {running.map((s) => (
-            <SessionRow key={s.key} s={s} live onOpen={s.kind === 'main' ? onConversation : undefined} />
+            <SessionRow key={s.key} s={s} live onOpen={s.kind === 'main' ? onConversation : undefined} href={workHrefOf(s, residentId)} />
           ))}
         </section>
         <section className={css.section}>
@@ -66,7 +73,7 @@ export function Sessions({ residentId, onConversation }: { residentId: string; o
           <h2 className={css.heading}>TODAY</h2>
           {today.length === 0 && <p className={css.empty}>No other conversations today.</p>}
           {today.map((s) => (
-            <SessionRow key={s.key} s={s} onOpen={s.kind === 'main' ? onConversation : undefined} />
+            <SessionRow key={s.key} s={s} onOpen={s.kind === 'main' ? onConversation : undefined} href={workHrefOf(s, residentId)} />
           ))}
         </section>
       </div>
@@ -74,7 +81,13 @@ export function Sessions({ residentId, onConversation }: { residentId: string; o
   );
 }
 
-function SessionRow({ s, live, onOpen }: { s: Session; live?: boolean; onOpen?: () => void }) {
+/** A work session opens into its task's entry for her in Work's Chat (client#43), the same view, whatever it lets the viewer read. */
+const workHrefOf = (s: Session, residentId: string): string | undefined => {
+  const task = workTask(s);
+  return task === null ? undefined : workHref(workPath.session(task, residentId));
+};
+
+function SessionRow({ s, live, onOpen, href }: { s: Session; live?: boolean; onOpen?: () => void; href?: string }) {
   const privateWords = s.kind === 'free_time' || /free time/i.test(s.title);
   const body = (
     <>
@@ -89,6 +102,12 @@ function SessionRow({ s, live, onOpen }: { s: Session; live?: boolean; onOpen?: 
       </span>
     </>
   );
+  if (href && !onOpen)
+    return (
+      <a className={css.rowButton} href={href} style={{ textDecoration: 'none', color: 'inherit' }}>
+        {body}
+      </a>
+    );
   return onOpen ? (
     <button type="button" className={css.rowButton} onClick={onOpen}>
       {body}

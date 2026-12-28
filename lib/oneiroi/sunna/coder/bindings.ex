@@ -21,6 +21,7 @@ defmodule Oneiroi.Sunna.Coder.Bindings do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Sunna.Coder.Refusals
+  alias Oneiroi.Sunna.Coder.Workers
   alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Queue
@@ -312,8 +313,9 @@ defmodule Oneiroi.Sunna.Coder.Bindings do
          true <- unbound?(of_row(row)),
          runtime = Queue.primary_runtime(id),
          true <- Kumbukumbu.runtime_attached?(id, runtime),
-         %{} = one <-
-           Enum.find(Kumbukumbu.open_coder_conversations(id, runtime), &(&1.session_key == key)) do
+         open = Kumbukumbu.open_coder_conversations(id, runtime),
+         %{} = one <- Enum.find(open, &(&1.session_key == key)),
+         true <- worker_here?(Workers.open_worker(household_id, task, id, open), key) do
       {:ok, %{resident_id: id, runtime: runtime, session_key: key, title: one.title}}
     else
       _other -> :none
@@ -325,6 +327,12 @@ defmodule Oneiroi.Sunna.Coder.Bindings do
   defp unbound?(nil), do: true
   defp unbound?(%{state: :ended}), do: true
   defp unbound?(_bound), do: false
+
+  # A take from another conversation than the open worker's binds nothing
+  # (sunna/coder#3): the task's coding steps stay with its worker.
+  defp worker_here?(nil, _key), do: true
+  defp worker_here?(%{session_key: key}, key), do: true
+  defp worker_here?(_worker, _key), do: false
 
   @doc "Runs a handoff while its coder's active slot cannot change."
   @spec with_handoff_slot(String.t(), pos_integer(), String.t(), (-> result)) ::
@@ -352,7 +360,7 @@ defmodule Oneiroi.Sunna.Coder.Bindings do
         runtime = Queue.primary_runtime(id)
 
         if Kumbukumbu.runtime_attached?(id, runtime),
-          do: choose(id, runtime, key, Kumbukumbu.open_coder_conversations(id, runtime)),
+          do: to_worker(household_id, task, id, runtime, key),
           else:
             {:error,
              Error.new(:sunna_handoff_coder_detached, :sunna_bindings_coder_detached,
@@ -364,6 +372,38 @@ defmodule Oneiroi.Sunna.Coder.Bindings do
         :none
     end
   end
+
+  # With the task's worker in one of her primary's open conversations,
+  # the handoff goes to it (sunna/coder#3): named or not; a handoff naming
+  # another conversation is refused, naming the worker's. Where none is
+  # open, she chooses as sunna#219 has it.
+  defp to_worker(household_id, task, id, runtime, key) do
+    open = Kumbukumbu.open_coder_conversations(id, runtime)
+
+    case Workers.open_worker(household_id, task, id, open) do
+      nil ->
+        choose(id, runtime, key, open)
+
+      %{session_key: worker} when key in [nil, worker] ->
+        choose(id, runtime, worker, open)
+
+      %{session_key: worker} = w ->
+        {:error,
+         Error.new(:sunna_handoff_worker_elsewhere, :sunna_bindings_worker_elsewhere,
+           refusal: "worker_elsewhere",
+           session_key: key,
+           worker: worker,
+           runtime: runtime,
+           named:
+             "task ##{task}'s worker is her coder's conversation #{worker_words(w)}, which is open: the task's coding steps go to it, not to #{key}. Hand off naming it, or naming none"
+         )}
+    end
+  end
+
+  defp worker_words(%{title: title, session_key: key}) when is_binary(title),
+    do: "#{inspect(title)}, session_key #{key}"
+
+  defp worker_words(%{session_key: key}), do: "session_key #{key}"
 
   defp choose(id, runtime, nil, []),
     do: {:ok, %{resident_id: id, runtime: runtime, session_key: nil, title: nil}}
@@ -413,7 +453,54 @@ defmodule Oneiroi.Sunna.Coder.Bindings do
     runtime = Queue.primary_runtime(resident_id)
 
     open = Kumbukumbu.open_coder_conversations(resident_id, runtime)
+    listed(resident_id, runtime, open)
+  end
 
+  @doc """
+  Her primary's open conversations as her handoff run's prompt for a
+  step of task `task` lists them (sunna/coder#3, sunna#219): with the
+  task's worker in one of them, that one first, saying it holds the
+  task's worker and the handoff goes there, so she need name none; with
+  none, `choices/1`'s list and the ask to name one by its session key
+  and say which and why.
+  """
+  @spec choices(String.t(), String.t(), pos_integer()) :: String.t()
+  def choices(resident_id, household_id, task) do
+    runtime = Queue.primary_runtime(resident_id)
+    open = Kumbukumbu.open_coder_conversations(resident_id, runtime)
+
+    case Workers.open_worker(household_id, task, resident_id, open) do
+      nil ->
+        case listed(resident_id, runtime, open) do
+          "" ->
+            ""
+
+          listed ->
+            listed <>
+              " Name the one you choose by its `session_key` in the handoff, and say in its note which you chose and why."
+        end
+
+      %{session_key: key} = w ->
+        {mine, others} = Enum.split_with(open, &(&1.session_key == key))
+
+        others =
+          if others == [],
+            do: "",
+            else:
+              " Her other open conversations: " <>
+                Enum.map_join(
+                  others,
+                  "; ",
+                  &"#{inspect(&1.title)}, session_key #{&1.session_key}#{spoke(&1)}"
+                ) <>
+                "."
+
+        "Her #{runtime} primary's conversation #{inspect(hd(mine).title)}, session_key #{key}#{spoke(hd(mine))}, holds task ##{task}'s worker (sunna/coder#3), which has done its coding steps since #{w.act}: the handoff goes to it, so name it or none." <>
+          others
+    end
+  end
+
+  defp listed(resident_id, runtime, open) do
     case {open, Kumbukumbu.coder_slot_key(resident_id, runtime)} do
       {[_, _ | _], _} -> open_words(runtime, open) <> "."
       {[%{session_key: key}], key} -> open_words(runtime, open) <> "."

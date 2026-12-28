@@ -883,13 +883,32 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Projectors.Conversations do
     )
   end)
 
+  # Made private at its open, nothing is captured yet. Locked after its
+  # open (sunna/work#3), what was captured under the account is keyed to
+  # her, as a private session's turns are as they land: its messages, and
+  # the context and uses each turn recorded. A later share keys the
+  # messages back, as it does for a session private from its open.
   fold(%Events.SessionMadePrivate{} = e, _metadata, fn multi ->
-    Multi.update_all(
-      multi,
+    multi
+    |> Multi.update_all(
       :private,
       from(s in Session, where: s.resident_id == ^e.resident_id and s.key == ^e.session_key),
-      set: [private: true]
+      set: [private: true, shared: false]
     )
+    |> then(fn multi ->
+      Enum.reduce([Message, ContextInjection, RetrievalUse], multi, fn schema, multi ->
+        Multi.update_all(
+          multi,
+          {:private_rekey, schema},
+          from(r in schema,
+            where:
+              r.resident_id == ^e.resident_id and r.session_key == ^e.session_key and
+                r.account_id != ^e.resident_id
+          ),
+          set: [account_id: e.resident_id]
+        )
+      end)
+    end)
   end)
 
   # Sharing keys the messages back to the account party, so a private

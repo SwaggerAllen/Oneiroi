@@ -4,6 +4,7 @@ import type { RegressionCard, RegressionRunDetail, RoutesData, WorkLine } from '
 import { answerLine, argumentsText, capLine, capsLine, householdRunsFloor, householdRunsLine, householdRunsOk, lines, loopLine, overrunLine, parallelLine, parallelOk, routeOk, saidOf, setupCommand, span, withCard } from './logic';
 
 const queue = (over: Partial<WorkLine> = {}): WorkLine => ({
+  consent: null,
   running_since: null,
   running_act: null,
   running_task: null,
