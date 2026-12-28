@@ -57,5 +57,17 @@ defmodule Oneiroi.Sunna.Plugin do
   @doc "One of the platform's short reads the manifest names (sunna/queue#38), for the step's holder."
   @callback reads(name :: String.t(), ctx()) :: {:ok, String.t()} | {:error, term()}
 
-  @optional_callbacks preconditions: 1, opening: 1, nothing_to_do: 1, settle: 1, reads: 2
+  @doc """
+  The step's finish words when its run ends and the platform closes it
+  (sunna/queue#40), what the plugin records as it ends; the run's own
+  words when it gives none.
+  """
+  @callback finish_note(ctx()) :: {:ok, String.t()} | {:error, String.t()}
+
+  @optional_callbacks preconditions: 1,
+                      opening: 1,
+                      nothing_to_do: 1,
+                      settle: 1,
+                      reads: 2,
+                      finish_note: 1
 end

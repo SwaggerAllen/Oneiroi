@@ -41,10 +41,13 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
   defp platform?(a), do: Rules.platform_run?(a)
 
   # Run here: a plugin whose run is one turn or the platform's, with its
-  # callbacks named.
+  # callbacks named and no opening; a step with an opening (influencer's
+  # review and delivery) runs by the plugins' one run order
+  # (sunna/work#10), started on its holder's line like any other.
   defp one_turn?(a) do
     case manifest(a) do
-      %{impl: impl, run: %{turns_to: to}} when is_atom(impl) and not is_nil(impl) ->
+      %{impl: impl, run: %{turns_to: to}, opening: false}
+      when is_atom(impl) and not is_nil(impl) ->
         to in [:main_chat, :platform]
 
       _ ->

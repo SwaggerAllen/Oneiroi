@@ -1442,14 +1442,16 @@ defmodule Oneiroi.Sunna.Queue.Service do
   def drop_settled(household_id, task, %Actor{} = actor, note) do
     case Reads.task(household_id, task) do
       %{task: %{status: "open"}} ->
-        with :ok <- Ports.impl!(:settlement).settle_task(household_id, task),
+        port = Ports.impl!(:settlement)
+
+        with :ok <- port.settle_task(household_id, task),
              {:ok, _} <-
                TaskMoves.dispatch_move(%C.DropTask{
                  actor: actor,
                  at: Clock.now(),
                  id: household_id,
                  task: task,
-                 note: note
+                 note: with_never_ran(note, port.never_ran(household_id, task))
                }),
              do: :ok
 
@@ -1457,6 +1459,11 @@ defmodule Oneiroi.Sunna.Queue.Service do
         :ok
     end
   end
+
+  # A step that never ran because its holder could not be woken is named
+  # on the drop, so its history says why (A50).
+  defp with_never_ran(note, nil), do: note
+  defp with_never_ran(note, words), do: "#{note}. #{words}"
 
   # The settlement a drop waits for (sunna/queue#37), for a member's drop:
   # a member who may not drop it is refused by the drop itself.

@@ -116,14 +116,21 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
   kind names.
   """
   def holder(h, a, m) do
-    case {plugin?(m) && m.holders, Rules.assignee_parse(a.assignee)} do
-      {[:platform], _} -> {:platform, h}
+    case {plugin?(m) && platform_held(m), Rules.assignee_parse(a.assignee)} do
+      {true, _} -> {:platform, h}
       {_, {:ok, %Assignee{kind: :resident, id: id}}} -> {:resident, id}
       {_, {:ok, %Assignee{kind: :coder, id: id}}} -> {:coder, id}
       {_, {:ok, %Assignee{kind: :witness, id: id}}} -> {:witness, id}
       _other -> :nobody
     end
   end
+
+  # A plugin's step only the platform holds, or whose run is the
+  # platform's with no turn (sunna/queue#26): influencer's review and
+  # delivery, held by the platform from their task's opening, their
+  # openings run by its own job.
+  defp platform_held(%Manifest{holders: holders, run: run}),
+    do: holders == [:platform] or Map.get(run, :turns_to) == :platform
 
   # The stream a run lives on: the resident's for hers, the household's
   # for the platform's.
@@ -169,12 +176,79 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
     end)
   end
 
+  @doc """
+  Starts her plugin step of a task with a backlog place, as her line
+  chose it (sunna/work#9): the same run order as any other start
+  (sunna/work#10, A72); a check-in's step by the check-ins' own run.
+  `:ok` once it is claimed; idempotent.
+  """
+  def start_from_line(h, n, act_id) do
+    Queue.locked(h, fn ->
+      with %{task: %{status: "open"}} = page <- Queue.task(h, n),
+           %{view: view} = a when view in ["ready", "active"] <- find(page, act_id) do
+        before = line_run(h, a)
+
+        _ =
+          if String.starts_with?(a.type, "checkin-"),
+            do: checkin_steps().advance(page),
+            else: start_held(page, a, manifest(a), h)
+
+        started(h, n, a, before)
+      else
+        _gone_or_taken -> :not_started
+      end
+    end)
+  end
+
+  # Her latest run of a plugin step, or nil.
+  defp line_run(h, a) do
+    case Rules.assignee_resident_id(a.assignee) do
+      nil -> nil
+      id -> latest(id, h, a.act_id)
+    end
+  end
+
+  # Started: a check-in's step taken, or a new run of hers claimed.
+  defp started(h, n, a, before) do
+    cond do
+      String.starts_with?(a.type, "checkin-") ->
+        if match?(%{status: "active"}, find(Queue.task(h, n), a.act_id)),
+          do: :ok,
+          else: :not_started
+
+      match?(%{state: "claimed"}, line_run(h, a)) and line_run(h, a) != before ->
+        :ok
+
+      true ->
+        :not_started
+    end
+  end
+
+  # Named at the call: the check-ins' steps start lines through this
+  # module, so an alias here would be a cycle.
+  defp checkin_steps, do: :"Elixir.Oneiroi.Sunna.Checkins.Steps"
+
   defp start_found(_h, _page, nil, act_id), do: unknown_step(act_id)
 
-  defp start_found(h, page, a, _act_id) do
-    if Queue.backlog_place?(page.task) and not platforms?(h, a),
-      do: :ok,
-      else: start_locked(page, a)
+  defp start_found(h, page, a, act_id) do
+    cond do
+      Queue.backlog_place?(page.task) and not platforms?(h, a) ->
+        :ok
+
+      # As its layer opens, the steps with nothing to do are skipped first
+      # (sunna/queue#35), whoever asks it to start.
+      a.status == "pending" ->
+        _ = skip_nothing(page)
+        page = Queue.task(h, page.task.number)
+
+        case find(page, act_id) do
+          %{status: "pending", view: "ready"} = fresh -> start_locked(page, fresh)
+          _skipped_or_moved -> :ok
+        end
+
+      true ->
+        start_locked(page, a)
+    end
   end
 
   defp unknown_step(act),
@@ -201,11 +275,26 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
   defp start_held(page, a, m, h) do
     case holder(h, a, m) do
       {:resident, id} = who -> resident_step(page, a, m, who, id)
-      {:platform, _h} = who -> run_step(page, a, m, who)
+      {:platform, ph} = who -> platform_step(page, a, m, who, latest(ph, h, a.act_id))
       {:coder, id} -> offer(id)
       _witness_or_nobody -> :ok
     end
   end
+
+  # The platform's: claimed as it is ready, again once it is ready after
+  # its last run ended (cut, or returned to waiting by a gate added in
+  # front of it); a run still claimed is queued again.
+  defp platform_step(page, a, m, who, nil), do: run_step(page, a, m, who)
+
+  defp platform_step(page, %{view: "ready"} = a, m, who, %{state: s} = prior)
+       when s in ~w(cut failed blocked completed),
+       do: run_step(page, a, m, who, prior)
+
+  defp platform_step(page, %{status: "active"} = a, m, who, %{state: "cut"} = prior),
+    do: run_step(page, a, m, who, prior)
+
+  defp platform_step(_page, _a, _m, _who, %{state: "claimed"} = r), do: enqueue(r, 1)
+  defp platform_step(_page, _a, _m, _who, _other), do: :ok
 
   # Her coder's step is offered to her line for hand-off (sunna/coder#4):
   # her line's check finds it first.
@@ -225,7 +314,7 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
       {nil, "ready"} ->
         wakeable(page, a, m, who, id)
 
-      {%{state: s} = prior, "ready"} when s in ~w(cut failed blocked) ->
+      {%{state: s} = prior, "ready"} when s in ~w(cut failed blocked completed) ->
         wakeable(page, a, m, who, id, prior)
 
       # A run cut before it reached her leaves the step active: retried.
@@ -286,7 +375,7 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
       action: "claim",
       plugin: m && Rules.plugins_ref(m),
       bound: bound(m),
-      folder: m && m.run_folder && Sources.task_folder(m, t.number),
+      folder: if(m && m.run_folder, do: Sources.task_folder(m, t.number)),
       reason: if(prior, do: "Retry after #{prior.run_id}", else: "Started by its holder")
     }
 
@@ -352,6 +441,12 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
   defp step(r, %{task: %{status: s}}, _a, _m, _turn, _args) when s != "open",
     do: if(r.state == "claimed", do: cut(r, "its task closed before the run began"), else: :ok)
 
+  # A step skipped, done or dropped before its run began (the witness's
+  # skip of the pass, xenia#30): the run is cut, never begun.
+  defp step(%{state: "claimed"} = r, _page, %{status: s}, _m, 1, _args)
+       when s in ["done", "skipped"],
+       do: cut(r, "its step was #{s} before the run began")
+
   defp step(%{state: "claimed"} = r, page, a, m, 1, _args), do: begin(r, page, a, m)
 
   defp step(%{state: "running"} = r, page, a, m, k, _args) when is_integer(k),
@@ -373,8 +468,16 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
       deliver(r, page, a, m, 1, note, recall)
     else
       {:finish, note} -> close(r, page, a, m, note)
+      {:wait, note} -> opened_only(r, note)
       {:cut, why} -> cut(r, why)
     end
+  end
+
+  # The run ends with the step still taken, waiting on its plugin's close.
+  defp opened_only(r, note) do
+    with {:ok, r} <- closed_to_writes(r, note),
+         {:ok, _} <- change(r, "completed", reason: note),
+         do: :ok
   end
 
   # (2) Setup: the declared files missing written in one commit naming
@@ -457,6 +560,13 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
         {:cut, "{{#{name}}} could not be read: #{why}"}
     end
   end
+
+  # A platform step whose plugin closes it on a record of its own (a
+  # ledger record, a settled set; sunna/queue#26) stays taken once its
+  # opening has bound it: its close is the plugin's, never the run's.
+  defp note(_r, _page, %{} = _a, %Manifest{run: %{turns_to: :platform}, close: close}, _resident)
+       when close in [:ledger_record, :settled],
+       do: {:wait, "Opened: its close is its plugin's"}
 
   defp note(_r, _page, %{} = _a, %Manifest{run: %{turns_to: :platform}}, _resident),
     do: {:finish, "Done by the platform"}
@@ -602,7 +712,20 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
         with {:ok, _} <- change(r, "completed", reason: "Turn #{k} ended"), do: :ok
 
       true ->
-        close(r, page, a, m, "Its run ended")
+        close(r, page, a, m, run_end_note(r, page, a, m))
+    end
+  end
+
+  # The finish's words as its plugin gives them when its run ends
+  # (influencer's pass records its step done and counts what it staged,
+  # xenia#28, #30), else the run's own.
+  defp run_end_note(r, page, a, m) do
+    with impl when not is_nil(impl) <- callback(m, :finish_note),
+         {:ok, words} when is_binary(words) <-
+           impl.finish_note(Sources.ctx(page, a, m, r, bound_resident(page, a, m, r))) do
+      words
+    else
+      _none -> "Its run ended"
     end
   end
 
@@ -668,10 +791,32 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
         paths -> "files written: " <> Enum.join(paths, ", ")
       end
 
-    move(page.task, a, C.FinishActivity, result: citation, note: "#{note}; #{written}")
+    with :ok <- fill_own_slot(page.task, a, citation),
+         do: move(page.task, a, C.FinishActivity, result: citation, note: "#{note}; #{written}")
   end
 
   defp finish_step(_r, page, a, _m, note), do: move(page.task, a, C.FinishActivity, note: note)
+
+  # The step's own open slot made its folder's citation, so the steps
+  # after it naming that slot (influencer's review and delivery) act on
+  # the day it wrote (sunna/queue#38, #40).
+  defp fill_own_slot(t, %{artifact: "slot:" <> slot}, citation) do
+    c = %C.FillSlot{
+      actor: @job,
+      at: Clock.now(),
+      id: t.household_id,
+      task: t.number,
+      slot: slot,
+      artifact: citation
+    }
+
+    case Queue.dispatch_move(c) do
+      {:ok, _} -> :ok
+      other -> other
+    end
+  end
+
+  defp fill_own_slot(_t, _a, _citation), do: :ok
 
   # ---- cut ----
 
@@ -777,7 +922,18 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
     open =
       Enum.filter(List.flatten(page.layers), &(&1.view == "ready" and &1.status == "pending"))
 
-    yes = for a <- open, words = nothing(page, a), do: {a, words}
+    # The gated steps the open layer's reviews guard are asked with them,
+    # though their layer is still waiting: the delivery and then the
+    # review are skipped in one act (sunna/queue#35, xenia#30).
+    guarded =
+      for r <- open,
+          g <- later_of_plugin(page, r),
+          g.status == "pending",
+          g not in open,
+          uniq: true,
+          do: g
+
+    yes = for a <- guarded ++ open, words = nothing(page, a), do: {a, words}
 
     with [_ | _] = skips <- order_skips(page, yes) do
       Queue.dispatch_move(%C.SkipNothingToDo{
@@ -827,12 +983,54 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
     gated ++ rest
   end
 
+  # The steps after an open one of the same plugin, which read the same
+  # task folder: an open influencer.review asks its delivery with it,
+  # whatever review a person put between them (A69).
+  defp later_of_plugin(page, a) do
+    case manifest(a) do
+      %Manifest{plugin: unit, nothing_to_do: true} when unit != "queue" ->
+        page.layers
+        |> Enum.drop_while(fn l -> not Enum.any?(l, &(&1.act_id == a.act_id)) end)
+        |> Enum.drop(1)
+        |> List.flatten()
+        |> Enum.filter(&match?(%Manifest{plugin: ^unit}, manifest(&1)))
+
+      _other ->
+        []
+    end
+  end
+
   # The guarded steps in the layer after a review.
   defp guarded_by(page, review) do
     layers = page.layers
     i = Enum.find_index(layers, fn l -> Enum.any?(l, &(&1.act_id == review.act_id)) end)
     next = Enum.at(layers, (i || 0) + 1) || []
     Enum.filter(next, &Rules.plugins_guarded?/1)
+  end
+
+  # ---- what never ran (sunna/work#9) ----
+
+  @doc """
+  Her steps of a task that never ran because she could not be woken
+  (held, not open, inactive), in words for its drop's note (A50); nil
+  when none is.
+  """
+  def never_ran(h, n) do
+    case Queue.task(h, n) do
+      %{task: %{status: "open"}} = page ->
+        words =
+          for a <- List.flatten(page.layers),
+              a.status == "pending" and a.view == "ready",
+              {:resident, id} <- [holder(h, a, manifest(a))],
+              is_nil(latest(id, h, a.act_id)),
+              reason = decline(id),
+              do: "#{a.act_id} \"#{a.name || a.type}\" never ran: its holder was #{reason}"
+
+        if words != [], do: Enum.join(words, "; ")
+
+      _closed ->
+        nil
+    end
   end
 
   # ---- settlement (sunna/queue#37) ----
@@ -902,8 +1100,8 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
 
   defp same_plugin_resident(page, m) do
     Enum.find_value(List.flatten(page.layers), fn b ->
-      with %Manifest{key: key} when key == m.key <- manifest(b),
-           {:resident, id} <- holder(page.task.household_id, b, m),
+      with %Manifest{plugin: unit} = mb when unit == m.plugin <- manifest(b),
+           {:resident, id} <- holder(page.task.household_id, b, mb),
            do: id,
            else: (_ -> nil)
     end)

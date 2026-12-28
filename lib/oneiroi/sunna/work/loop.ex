@@ -1039,8 +1039,29 @@ defmodule Oneiroi.Sunna.Work.Loop do
     end
   end
 
-  # A step its plugin closes by the promotion (sunna/queue#27).
+  # A step its plugin closes by the promotion (sunna/queue#27). A
+  # plugin's own step of hers (influencer's pass, a check-in opened by
+  # hand) is started with its plugin's one run order (sunna/work#10), the
+  # same whoever starts it; her line only chooses when (sunna/work#9).
   defp start_or_pass(resident_id, card) do
+    if plugin_run?(card),
+      do: start_plugin_step(card),
+      else: start_or_promote(resident_id, card)
+  end
+
+  defp start_plugin_step(card) do
+    case step_runs().start_from_line(card.household, card.task, card.act) do
+      :ok -> {:started, card.act}
+      _not_started -> :next
+    end
+  end
+
+  # Named at the call: the step runs read this module for a built-in's
+  # note, so an alias here would be a cycle `mix xref graph --format
+  # cycles` counts.
+  defp step_runs, do: :"Elixir.Oneiroi.Sunna.Work.StepRuns"
+
+  defp start_or_promote(resident_id, card) do
     with :promotion <- Rules.plugins_close(card),
          :ok <- decided(resident_id, card) do
       worker().enqueue_check(resident_id)
@@ -1051,8 +1072,36 @@ defmodule Oneiroi.Sunna.Work.Loop do
   end
 
   # A step the platform settles is not run (sunna#161): its plugin's close
-  # rule says so (sunna/queue#27).
-  defp not_run?(card), do: Rules.plugins_close(card) == :platform
+  # rule says so (sunna/queue#27). A plugin's own step of hers that its
+  # run ends is hers to start while it is ready; once taken, its run is
+  # its plugin's, never a line's run (sunna/work#9).
+  defp not_run?(card) do
+    if plugin_run?(card),
+      do: not (card.view == "ready" or step_run_cut?(card)),
+      else: Rules.plugins_close(card) == :platform
+  end
+
+  # Taken, its last run cut before it reached her: retried by a new claim
+  # (sunna/work#10).
+  defp step_run_cut?(card) do
+    case Rules.assignee_resident_id(card.assignee) do
+      nil ->
+        false
+
+      id ->
+        h = Map.get(card, :household) || home(id)
+        match?(%{state: "cut"}, h && step_runs().latest(id, h, card.act))
+    end
+  end
+
+  # A step of an activity plugin other than the queue's own, run by turns
+  # of hers (sunna/queue#26): the plugin's run order starts it.
+  defp plugin_run?(card) do
+    case Rules.plugins_resolve(card) do
+      %{plugin: unit, run: %{turns_to: to}} when unit != "queue" -> to != :platform
+      _builtin_or_none -> false
+    end
+  end
 
   # sunna#214's one decision, asked through the wake port as the holder,
   # and done: `:own` for her own document (each door's own path), `:ok`

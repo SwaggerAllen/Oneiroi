@@ -29,30 +29,32 @@ defmodule Oneiroi.Sunna.Rules.Plugins.Influencer do
     %{key: "follows", words: "a verified fetch of the follow list has succeeded"}
   ]
 
+  # Under the plugin's root, `work/influencer/` (sunna/queue#39): her
+  # standing notes at the root, the task's own file in its folder.
   @state_files [
     %{
-      name: "work/influencer/state.md",
+      name: "state.md",
       scope: :root,
       fields: ["voices", "register"],
-      initial: %{"voices" => "", "register" => ""},
+      initial: "---\nvoices: \nregister: \n---\nHer standing notes for influencer.\n",
       opening_fields: []
     },
     %{
-      name: "work/influencer/task-<n>/state.md",
+      name: "state.md",
       scope: :task,
       fields: ["day", "pass", "reading"],
-      initial: %{"day" => "", "pass" => "", "reading" => ""},
+      initial: "---\nday: \npass: \nreading: \n---\nThe day's pass.\n",
       opening_fields: ["day", "pass"]
     }
   ]
 
   @pass_variables [
-    %{name: "day", source: {:reads, "day"}, budget: 16, absent: "(no day drawn)"},
-    %{name: "pass", source: {:reads, "pass"}, budget: 12, absent: "(no pass)"},
-    %{name: "cap", source: {:reads, "cap"}, budget: 8, absent: "0"},
-    %{name: "items", source: {:reads, "items"}, budget: 24_000, absent: "(nothing to read)"},
-    %{name: "revisions", source: {:reads, "revisions"}, budget: 8_000, absent: "(none)"},
-    %{name: "turns", source: {:reads, "turns"}, budget: 4, absent: "1"}
+    %{name: "day", source: {:read, "day"}, budget: 16, absent: "(no day drawn)"},
+    %{name: "pass", source: {:read, "pass"}, budget: 12, absent: "(no pass)"},
+    %{name: "cap", source: {:read, "cap"}, budget: 8, absent: "0"},
+    %{name: "items", source: {:read, "items"}, budget: 24_000, absent: "(nothing to read)"},
+    %{name: "revisions", source: {:read, "revisions"}, budget: 8_000, absent: "(none)"},
+    %{name: "turns", source: {:read, "turns"}, budget: 4, absent: "1"}
   ]
 
   @pass_done {:refused,

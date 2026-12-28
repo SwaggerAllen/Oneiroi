@@ -128,11 +128,14 @@ defmodule Oneiroi.Sunna.Queue.Task.Documents do
   end
 
   # The task's owner, a witness, or the holder of an activity on the slot,
-  # her Claude Code's counting as hers (sunna#117).
+  # her Claude Code's counting as hers (sunna#117); and a plugin step's
+  # run, the platform closing its step with its folder's citation
+  # (sunna/queue#40).
   defp may_fill?(s, task, held, actor) do
     mine = me(actor)
 
     actor.kind == :witness or mine == task.owner or
+      match?(%{kind: :job, id: "plugins"}, actor) or
       Enum.any?(
         held,
         &(s.acts[&1].assignee == mine or coder_of(s.acts[&1].assignee) == mine)

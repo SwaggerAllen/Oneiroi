@@ -44,6 +44,9 @@ defmodule Oneiroi.Sunna.Work.StepRun do
       c.run_id != current -> refuse(latest || %{run_id: current, state: "unreadable"})
       is_nil(latest) -> claimed(c, 1)
       latest.state in @retryable -> claimed(c, latest.number + 1)
+      # A step returned to waiting and ready again (a gate added in front
+      # of it, sunna/queue#29) is run anew: its last run had completed.
+      latest.state == "completed" -> claimed(c, latest.number + 1)
       true -> refuse(latest)
     end
   end
