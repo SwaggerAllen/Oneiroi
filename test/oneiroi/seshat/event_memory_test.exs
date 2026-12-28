@@ -1682,5 +1682,444 @@ defmodule Oneiroi.Seshat.EventMemoryTest do
     assert read(c, n, common, c.house).due == "cancelled"
   end
 
+  # ---- 65.10, third round ----
+
+  defp placed(c, n, obs, reader \\ :resident), do: doc(c, n, reader).event.attachments[obs]
+
+  defp hidden_placement?(c, n, obs) do
+    seen = doc(c, n, c.house)
+    assert Enum.any?(seen.observations, &(&1["id"] == obs))
+
+    not Map.has_key?(seen.event.attachments, obs) and
+      not Enum.any?(seen.history, &(&1["op"] == "place"))
+  end
+
+  test "65.10 1a: a placement carries a private move it relied on; the household reads the observation as one of the event as a whole",
+       c do
+    {n, _} = group(c)
+
+    moved =
+      write(c, "status", %{
+        "noun" => n,
+        "at" => "2026-12-17T19:00",
+        "status" => "moved",
+        "when" => %{"at" => "2026-12-15T19:00"},
+        "source" => c.private
+      })
+      |> row("status")
+
+    obs =
+      observe(c, n, "Good one tonight", %{
+        "refers" => "today",
+        "observed" => "2026-12-15T21:00:00Z"
+      })
+      |> id("observe")
+
+    occ = moved["occurrence"]
+    assert %{how: "placed", occurrences: [^occ]} = placed(c, n, obs)
+    assert %{how: "placed", occurrences: [^occ]} = placed(c, n, obs, c.sponsor)
+
+    assert hidden_placement?(c, n, obs)
+    seen = doc(c, n, c.house)
+    refute Enum.any?(seen.history, &(&1["op"] == "mint"))
+    refute Jason.encode!(seen) =~ moved["id"]
+    refute Jason.encode!(seen) =~ occ
+  end
+
+  test "65.10 1b: a placement carries a private cancellation it passed over, and its mint shows nobody who cannot see it",
+       c do
+    {n, _} = group(c)
+
+    write(c, "status", %{
+      "noun" => n,
+      "at" => "2026-12-17T19:00",
+      "status" => "cancelled",
+      "source" => c.private
+    })
+
+    rows =
+      observe(c, n, "Better than the week before", %{
+        "refers" => "last time",
+        "observed" => "2026-12-18T10:00:00Z"
+      })
+
+    obs = id(rows, "observe")
+    mint = row(rows, "mint")
+    assert %{"slot" => %{"start" => "2026-12-10T19:00:00"}} = mint
+    occ = mint["occurrence"]
+    assert %{how: "placed", occurrences: [^occ]} = placed(c, n, obs)
+    assert %{how: "placed", occurrences: [^occ]} = placed(c, n, obs, c.sponsor)
+
+    assert hidden_placement?(c, n, obs)
+    seen = doc(c, n, c.house)
+    refute Enum.any?(seen.history, &(&1["op"] == "mint"))
+    refute Jason.encode!(seen) =~ occ
+    assert [%{line: line}] = on(c, "2026-12-10", c.house)
+    refute line =~ occ
+    assert [%{line: due}] = on(c, "2026-12-17", c.house)
+    assert due =~ "due"
+  end
+
+  test "65.10 1c: a private status that made no difference hides nothing, and the reason names no row the reader cannot reach",
+       c do
+    {n, v} = group(c)
+
+    write(c, "status", %{
+      "noun" => n,
+      "at" => "2026-12-03T19:00",
+      "status" => "cancelled",
+      "source" => c.private
+    })
+
+    shifted =
+      write(c, "status", %{
+        "noun" => n,
+        "at" => "2026-12-10T19:00",
+        "status" => "moved",
+        "when" => %{"at" => "2026-12-10T20:00"},
+        "source" => c.private
+      })
+      |> row("status")
+
+    obs =
+      observe(c, n, "Short one", %{"refers" => "last time", "observed" => "2026-12-11T10:00:00Z"})
+      |> id("observe")
+
+    occ = shifted["occurrence"]
+    assert %{occurrences: [^occ]} = placed(c, n, obs)
+    seen = doc(c, n, c.house)
+
+    assert %{how: "placed", occurrences: [^occ], reason: %{"version" => ^v}} =
+             seen.event.attachments[obs]
+
+    refute Jason.encode!(seen) =~ shifted["id"]
+  end
+
+  test "65.10 1d: an occurrence privately moved away from a day leaves one there for her and two for the household",
+       c do
+    n = event(c, "Clinic")
+    weekly(c, n, ["thu"], ["15:00", "19:00"], "2026-11-01")
+
+    write(c, "status", %{
+      "noun" => n,
+      "at" => "2026-12-17T19:00",
+      "status" => "moved",
+      "when" => %{"at" => "2026-12-18T19:00"},
+      "source" => c.private
+    })
+
+    obs =
+      observe(c, n, "Long wait today", %{
+        "refers" => "today",
+        "observed" => "2026-12-17T21:00:00Z"
+      })
+      |> id("observe")
+
+    assert %{how: "placed", occurrences: [_]} = placed(c, n, obs)
+    assert hidden_placement?(c, n, obs)
+  end
+
+  test "65.10 1e: next time, the last n and a weekday carry the private statuses they relied on",
+       c do
+    {n, _} = group(c)
+
+    cancel =
+      write(c, "status", %{
+        "noun" => n,
+        "at" => "2026-12-17T19:00",
+        "status" => "cancelled",
+        "source" => c.private
+      })
+      |> row("status")
+
+    next =
+      observe(c, n, "Looking forward to it", %{
+        "refers" => "next time",
+        "observed" => "2026-12-15T10:00:00Z"
+      })
+
+    obs = id(next, "observe")
+    assert %{how: "placed", occurrences: [skipped_to]} = placed(c, n, obs)
+    refute skipped_to == cancel["occurrence"]
+    assert row(next, "mint")["slot"]["start"] == "2026-12-24T19:00:00"
+    assert hidden_placement?(c, n, obs)
+
+    two =
+      observe(c, n, "The last two were rough", %{
+        "refers" => "the last two",
+        "observed" => "2026-12-18T10:00:00Z"
+      })
+      |> id("observe")
+
+    assert %{how: "placed", occurrences: [_, _]} = placed(c, n, two)
+    assert hidden_placement?(c, n, two)
+
+    m = event(c, "Choir")
+    weekly(c, m, ["thu"], ["19:00"], "2026-11-01")
+
+    write(c, "status", %{
+      "noun" => m,
+      "at" => "2026-12-17T19:00",
+      "status" => "moved",
+      "when" => %{"at" => "2026-12-18T19:00"},
+      "source" => c.private
+    })
+
+    friday =
+      observe(c, m, "Friday's was fine", %{
+        "refers" => "last friday",
+        "observed" => "2026-12-19T10:00:00Z"
+      })
+      |> id("observe")
+
+    assert %{how: "placed"} = placed(c, m, friday)
+    assert hidden_placement?(c, m, friday)
+  end
+
+  test "65.10 1f: a private pattern version or a private end that decided the answer hides the placement",
+       c do
+    {n, _} = group(c)
+    tue = %{"every" => "week", "weekdays" => ["tue"], "times" => ["19:00"]}
+
+    write(c, "pattern", %{
+      "noun" => n,
+      "rule" => tue,
+      "from" => "2026-12-08",
+      "source" => c.private
+    })
+
+    obs =
+      observe(c, n, "Tuesdays suit me", %{
+        "refers" => "last time",
+        "observed" => "2026-12-18T10:00:00Z"
+      })
+      |> id("observe")
+
+    assert %{how: "placed"} = placed(c, n, obs)
+    assert hidden_placement?(c, n, obs)
+
+    {m, v} = group(c)
+    ended = write(c, "end", %{"noun" => m, "part" => v, "at" => "2026-12-12"}) |> id("end")
+    write(c, "narrow", %{"noun" => m, "part" => ended, "domain" => "recovery"})
+
+    last =
+      observe(c, m, "The last one", %{
+        "refers" => "last time",
+        "observed" => "2026-12-18T10:00:00Z"
+      })
+      |> id("observe")
+
+    assert %{how: "placed"} = placed(c, m, last)
+    assert hidden_placement?(c, m, last)
+  end
+
+  test "65.10 2: a cancelled occurrence is never Next: noun_read and the linked search name the next one due, the cancelled one marked",
+       c do
+    sam = noun(c, "Sam", "person")
+    {n, _} = group(c)
+    observe(c, n, "Sam runs it", %{"links" => [sam]})
+    write(c, "status", %{"noun" => n, "at" => "2026-12-03T19:00", "status" => "cancelled"})
+    said = "Next: Thu 2026-12-10 19:00 (before it, Thu 2026-12-03 19:00 cancelled)."
+
+    read = tool(c, "noun_read", %{"noun" => n}) |> tool_text()
+    assert read =~ said
+    refute read =~ "Next: Thu 2026-12-03"
+
+    linked = tool(c, "noun_search", %{"linked" => sam}) |> tool_text()
+    assert linked =~ said
+    refute linked =~ "Next: Thu 2026-12-03"
+  end
+
+  test "65.10 3: an all-day pattern lasting days runs whole local days, said in days; a part day is refused by name",
+       c do
+    n = event(c, "Summer week")
+    rule = %{"every" => "year", "month" => 7, "day" => 3, "minutes" => 10_080}
+
+    args = %{
+      "op" => "pattern",
+      "noun" => n,
+      "rule" => rule,
+      "from" => "2026-01-01",
+      "source" => c.source
+    }
+
+    out = tool(c, "noun_record", args)
+
+    assert row(Jason.decode!(out), "pattern")["text"] ==
+             "Every year on 3 July, all day, for 7 days"
+
+    assert [_] = on(c, "2027-07-08")
+    assert [_] = on(c, "2027-07-09")
+    assert [] = on(c, "2027-07-10")
+
+    refused = tool(c, "noun_record", put_in(args, ["rule", "minutes"], 90))
+    assert {:error, _} = refused
+    assert inspect(refused) =~ "whole days"
+
+    across =
+      EventTime.slot_interval(
+        %{"times" => [], "minutes" => 10_080},
+        ~N[2027-03-25 00:00:00],
+        "Europe/London"
+      )
+
+    assert DateTime.compare(across.from, ~U[2027-03-25 00:00:00Z]) == :eq
+    assert DateTime.compare(across.to, ~U[2027-03-31 23:00:00Z]) == :eq
+  end
+
+  test "65.10 4: accepting works out again what a proposal changes from what is in force, and refuses a stale correction, one-off time included",
+       c do
+    mon = %{"every" => "week", "weekdays" => ["mon"], "times" => ["19:00"]}
+    {n, v1} = group(c)
+
+    p =
+      write(
+        c,
+        "pattern",
+        %{"noun" => n, "rule" => mon, "from" => "2027-01-04", "evidence" => [c.source]},
+        "people"
+      )
+      |> row("pattern")
+
+    assert p["changes"] == v1
+    v2 = weekly(c, n, ["tue"], ["19:00"], "2026-12-15")
+    out = tool(c, "noun_record", %{"op" => "accept", "noun" => n, "proposal" => p["id"]})
+    assert row(Jason.decode!(out), "accept")["changes"] == v2
+    assert for(x <- doc(c, n).event.versions, x.in_force, is_nil(x.to), do: x.id) == [p["id"]]
+    assert [_] = on(c, "2027-01-11")
+    assert [] = on(c, "2027-01-12")
+    assert Enum.find(doc(c, n).history, &(&1["id"] == p["id"]))["changes"] == v1
+
+    {m, w1} = group(c)
+
+    q =
+      write(
+        c,
+        "pattern",
+        %{
+          "noun" => m,
+          "rule" => mon,
+          "from" => "2026-11-01",
+          "supersedes" => w1,
+          "evidence" => [c.source]
+        },
+        "people"
+      )
+      |> row("pattern")
+
+    weekly(c, m, ["wed"], ["19:00"], "2026-11-01", %{"supersedes" => w1})
+    refused = tool(c, "noun_record", %{"op" => "accept", "noun" => m, "proposal" => q["id"]})
+    assert {:error, _} = refused
+    assert inspect(refused) =~ "no longer in force"
+
+    t = event(c, "Interview")
+    t1 = write(c, "time", %{"noun" => t, "when" => %{"at" => "2027-02-01T10:00"}}) |> id("time")
+
+    tp =
+      write(
+        c,
+        "time",
+        %{
+          "noun" => t,
+          "when" => %{"at" => "2027-02-02T10:00"},
+          "supersedes" => t1,
+          "evidence" => [c.source]
+        },
+        "people"
+      )
+      |> row("time")
+
+    write(c, "time", %{"noun" => t, "when" => %{"at" => "2027-02-03T10:00"}, "supersedes" => t1})
+    refused = tool(c, "noun_record", %{"op" => "accept", "noun" => t, "proposal" => tp["id"]})
+    assert {:error, _} = refused
+    assert inspect(refused) =~ "no longer in force"
+    interview = fn day -> Enum.filter(on(c, day), &(&1.doc.noun == t)) end
+    assert [_] = interview.("2027-02-03")
+    assert [] = interview.("2027-02-02")
+  end
+
+  test "65.10 5: she declines a pass's pattern or time, a joined pair's proposal leaves pending, and a declined proposal is refused by name",
+       c do
+    mon = %{"every" => "week", "weekdays" => ["mon"], "times" => ["18:00"]}
+    n = event(c, "The call")
+
+    p =
+      write(
+        c,
+        "pattern",
+        %{"noun" => n, "rule" => mon, "from" => "2026-11-01", "evidence" => [c.source]},
+        "people"
+      )
+      |> row("pattern")
+
+    out = tool(c, "noun_record", %{"op" => "decline", "noun" => n, "proposal" => p["id"]})
+    pid = p["id"]
+    assert [%{"op" => "decline", "part" => ^pid}] = Jason.decode!(out)
+    assert doc(c, n).event.proposals == []
+    assert Enum.any?(doc(c, n).history, &(&1["id"] == pid))
+    assert on(c, "2026-12-07") == []
+    refused = tool(c, "noun_record", %{"op" => "accept", "noun" => n, "proposal" => pid})
+    assert {:error, _} = refused
+    assert inspect(refused) =~ "declined"
+
+    t = event(c, "Dentist")
+
+    tp =
+      write(
+        c,
+        "time",
+        %{"noun" => t, "when" => %{"at" => "2026-12-20T15:00"}, "evidence" => [c.source]},
+        "people"
+      )
+      |> row("time")
+
+    tool(c, "noun_record", %{"op" => "decline", "noun" => t, "proposal" => tp["id"]})
+    assert doc(c, t).event.proposals == []
+    assert on(c, "2026-12-20") == []
+    refused = tool(c, "noun_record", %{"op" => "accept", "noun" => t, "proposal" => tp["id"]})
+    assert inspect(refused) =~ "declined"
+
+    {g, _} = group(c)
+
+    propose = fn a, b ->
+      write(
+        c,
+        "propose_join",
+        %{"noun" => g, "occurrence" => a, "with" => b, "text" => "One meeting, run long"},
+        "people"
+      )
+      |> row("propose_join")
+    end
+
+    j = propose.(cite(c, g, "2026-12-03T19:00"), cite(c, g, "2026-12-10T19:00"))
+    tool(c, "noun_record", %{"op" => "accept", "noun" => g, "proposal" => j["id"]})
+    assert doc(c, g).event.proposals == []
+
+    a = cite(c, g, "2026-12-17T19:00")
+    b = cite(c, g, "2026-12-24T19:00")
+    propose.(a, b)
+    write(c, "join", %{"noun" => g, "occurrence" => a, "with" => b})
+    assert doc(c, g).event.proposals == []
+
+    a = cite(c, g, "2026-12-31T19:00")
+    b = cite(c, g, "2027-01-07T19:00")
+    j = propose.(a, b)
+    tool(c, "noun_record", %{"op" => "decline", "noun" => g, "proposal" => j["id"]})
+    refused = tool(c, "noun_record", %{"op" => "accept", "noun" => g, "proposal" => j["id"]})
+    assert {:error, _} = refused
+    assert inspect(refused) =~ "declined"
+    write(c, "join", %{"noun" => g, "occurrence" => a, "with" => b})
+
+    m = event(c, "Thursday club")
+    weekly(c, m, ["thu"], ["19:00"], "2026-11-01")
+    citation = cite(c, m, "2027-01-14T19:00")
+    weekly(c, m, ["tue"], ["19:00"], "2027-01-05")
+    %{id: remap} = read(c, m, citation).remap_proposed
+    tool(c, "noun_record", %{"op" => "decline", "noun" => m, "proposal" => remap})
+    refused = tool(c, "noun_record", %{"op" => "accept", "noun" => m, "proposal" => remap})
+    assert {:error, _} = refused
+    assert inspect(refused) =~ "declined"
+  end
+
   defp filing(c, number), do: Enum.find(Seshat.memory_filings(c.id), &(&1.number == number))
 end

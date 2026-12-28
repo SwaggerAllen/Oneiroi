@@ -106,20 +106,30 @@ defmodule Oneiroi.Seshat.Library.EventRecall do
     e = doc.event
     zone = e.zone || home
 
-    next = EventView.next_from(e, zone, now)
+    {next, cancelled} = EventView.next_from(e, zone, now, cancelled: true)
     last = EventView.last_before(e, zone, now)
 
     linked = linked_dates(doc, dates)
 
     [
       "[#{doc.noun}] #{doc.name} (event#{if doc.retired, do: ", retired", else: ""}): #{when_text(e)}.",
-      next && "Next: " <> shown(next, zone, home) <> ".",
+      next && "Next: " <> shown(next, zone, home) <> passed(cancelled, zone, home) <> ".",
+      if(is_nil(next) and cancelled != [],
+        do: "Next: none due" <> passed(cancelled, zone, home) <> "."
+      ),
       last && "Last: " <> shown(last, zone, home) <> ", due."
     ]
     |> Kernel.++(linked)
     |> Enum.reject(&is_nil/1)
     |> Enum.join(" ")
   end
+
+  # A cancelled occurrence before the next one is named, marked cancelled,
+  # never shown as next (kumbukumbu/memory#14).
+  defp passed([], _zone, _home), do: ""
+
+  defp passed(cancelled, zone, home),
+    do: " (before it, " <> Enum.map_join(cancelled, ", ", &shown(&1, zone, home)) <> " cancelled)"
 
   defp when_text(%{form: "recurring"} = e) do
     e.versions

@@ -10,7 +10,7 @@ defmodule Oneiroi.Seshat.Library.EventView do
   """
   alias Oneiroi.Seshat.Library.EventTime, as: T
 
-  @ops ~w(pattern time accept end zone mint extra status attach place candidate confirm remap propose_remap decline_remap join propose_join decline_join quiet unquiet)
+  @ops ~w(pattern time accept decline end zone mint extra status attach place candidate confirm remap propose_remap decline_remap join propose_join decline_join quiet unquiet)
   @observations ~w(first observe)
   # How far back a last-time link or a next occurrence is looked for.
   @back 400
@@ -25,6 +25,7 @@ defmodule Oneiroi.Seshat.Library.EventView do
   `%{reason, target, number}`, seshat/memory_reports#5).
   """
   def fold(rows, retired_at, holds) do
+    rows = as_decided(rows)
     proposals = for r <- rows, r["proposed"] == true, do: r["id"]
     accepted = MapSet.new(for %{"op" => "accept", "part" => p} <- rows, do: p)
     in_force = fn r -> r["proposed"] != true or MapSet.member?(accepted, r["id"]) end
@@ -53,10 +54,26 @@ defmodule Oneiroi.Seshat.Library.EventView do
       occurrences: occurrences |> Map.values() |> Enum.sort_by(& &1.order),
       attachments: attachments(rows, visible, held_places),
       candidates: candidates(rows),
-      proposals: pending(rows, proposals, accepted, visible),
+      proposals: pending(rows, proposals, accepted, occurrences),
       held: for(%{reason: "occurrence_miscomputed", target: t} <- holds, do: t)
     }
   end
+
+  # An accepted proposal stands to what its accept decided, worked out
+  # from what was in force when she accepted it, not to what the pass
+  # proposed (kumbukumbu/memory#22); the proposal's own row is unchanged
+  # in the history.
+  defp as_decided(rows) do
+    decided =
+      for %{"op" => "accept", "decided" => true, "part" => p} = a <- rows,
+          into: %{},
+          do: {p, a |> Map.take(~w(changes supersedes)) |> Map.reject(fn {_, v} -> is_nil(v) end)}
+
+    if decided == %{}, do: rows, else: Enum.map(rows, &decide(&1, decided[&1["id"]]))
+  end
+
+  defp decide(r, nil), do: r
+  defp decide(r, d), do: r |> Map.drop(~w(changes supersedes)) |> Map.merge(d)
 
   defp zone(%{"op" => "zone", "zone" => zone}, _), do: zone
   defp zone(_, zone), do: zone
@@ -278,8 +295,11 @@ defmodule Oneiroi.Seshat.Library.EventView do
     Enum.any?(later, &(&1["op"] in ~w(attach place) and &1["part"] == part))
   end
 
-  defp pending(rows, proposals, accepted, visible) do
-    declined = MapSet.new(for r <- rows, r["op"] in ~w(decline_remap decline_join), do: r["part"])
+  defp pending(rows, proposals, accepted, occurrences) do
+    visible = MapSet.new(Map.keys(occurrences))
+
+    declined =
+      MapSet.new(for r <- rows, r["op"] in ~w(decline decline_remap decline_join), do: r["part"])
 
     remaps =
       for %{"op" => "propose_remap"} = r <- rows,
@@ -298,6 +318,8 @@ defmodule Oneiroi.Seshat.Library.EventView do
       for %{"op" => "propose_join"} = r <- rows,
           MapSet.member?(visible, r["occurrence"]) and MapSet.member?(visible, r["with"]),
           not MapSet.member?(declined, r["id"]),
+          # Once the two are joined, by accepting it or by her own join.
+          get_in(occurrences, [r["occurrence"], :joined, :with]) != r["with"],
           do: %{
             id: r["id"],
             kind: "join",
@@ -310,6 +332,7 @@ defmodule Oneiroi.Seshat.Library.EventView do
       for r <- rows,
           r["id"] in proposals,
           not MapSet.member?(accepted, r["id"]),
+          not MapSet.member?(declined, r["id"]),
           do: %{
             id: r["id"],
             kind: r["op"],
@@ -325,6 +348,37 @@ defmodule Oneiroi.Seshat.Library.EventView do
     rows
     |> Enum.drop_while(&(&1["id"] != proposal["id"]))
     |> Enum.any?(&(&1["op"] == "remap" and &1["occurrence"] == proposal["occurrence"]))
+  end
+
+  @doc """
+  The rows without a mint whose holder this reading does not reach: a
+  mint written for an observation, a placement, an attachment or a
+  status shows only where that row, or another naming the occurrence,
+  reaches, so nobody learns an occurrence was picked out by something
+  they cannot read (kumbukumbu/memory#19). The mint's own domain is not
+  narrowed: something they can read may hold it later.
+  """
+  def unheld(rows) do
+    ids = MapSet.new(rows, & &1["id"])
+
+    named =
+      for r <- rows,
+          r["op"] != "mint",
+          key <- ~w(occurrence with occurrences about),
+          o <- List.wrap(r[key]),
+          is_binary(o),
+          into: MapSet.new(),
+          do: o
+
+    Enum.flat_map(rows, fn r ->
+      hidden = r["op"] == "mint" and is_binary(r["for"]) and not MapSet.member?(ids, r["for"])
+
+      cond do
+        not hidden -> [r]
+        MapSet.member?(named, r["occurrence"]) -> [Map.delete(r, "for")]
+        true -> []
+      end
+    end)
   end
 
   @doc """
@@ -566,11 +620,20 @@ defmodule Oneiroi.Seshat.Library.EventView do
     |> List.last()
   end
 
-  @doc "The next occurrence from an instant on, among what this reading reaches; or nil."
-  def next_from(event, zone, at) do
-    event
-    |> within(zone, at, DateTime.add(at, @ahead, :day))
-    |> Enum.find(&(DateTime.compare(&1.interval.from, at) != :lt))
+  @doc """
+  The next occurrence from an instant on that is not cancelled, among what
+  this reading reaches, or nil; with `cancelled: true`, `{next, cancelled}`,
+  the cancelled ones before it beside it (kumbukumbu/memory#14, #17).
+  """
+  def next_from(event, zone, at, opts \\ []) do
+    {cancelled, rest} =
+      event
+      |> within(zone, at, DateTime.add(at, @ahead, :day))
+      |> Enum.filter(&(DateTime.compare(&1.interval.from, at) != :lt))
+      |> Enum.split_while(&(&1.status == "cancelled"))
+
+    next = List.first(rest)
+    if Keyword.get(opts, :cancelled, false), do: {next, cancelled}, else: next
   end
 
   @doc """

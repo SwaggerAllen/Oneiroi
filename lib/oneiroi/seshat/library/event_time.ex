@@ -41,6 +41,8 @@ defmodule Oneiroi.Seshat.Library.EventTime do
   # How many days one read may walk: about ten years, so a span asked
   # for is bounded and a rule that falls nowhere ends.
   @walk 3700
+  # A day's minutes, the unit an all-day pattern lasts in.
+  @day 24 * 60
 
   # ---- checking what is said ----
 
@@ -48,6 +50,7 @@ defmodule Oneiroi.Seshat.Library.EventTime do
   def rule(%{"every" => every} = r) when every in ~w(day week month year) do
     with {:ok, times} <- times(r["times"]),
          {:ok, minutes} <- minutes(r["minutes"]),
+         :ok <- whole_days(times, minutes),
          {:ok, rest} <- shape(every, r) do
       {:ok,
        rest
@@ -113,6 +116,15 @@ defmodule Oneiroi.Seshat.Library.EventTime do
   defp minutes(nil), do: {:ok, nil}
   defp minutes(n) when is_integer(n) and n > 0, do: {:ok, n}
   defp minutes(_), do: {:invalid, "minutes is how long, a whole number above 0."}
+
+  # An all-day pattern lasts whole local days (kumbukumbu/memory#13): a
+  # length that is not a whole number of days is refused by name.
+  defp whole_days([], m) when is_integer(m) and rem(m, @day) != 0,
+    do:
+      {:invalid,
+       "An all-day pattern lasts whole days: give minutes as a multiple of 1440 (a day), or give times."}
+
+  defp whole_days(_times, _minutes), do: :ok
 
   defp put_some(map, _key, nil), do: map
   defp put_some(map, key, value), do: Map.put(map, key, value)
@@ -253,11 +265,15 @@ defmodule Oneiroi.Seshat.Library.EventTime do
   defp leap_month(29), do: " (February only in a leap year)"
   defp leap_month(_), do: ""
 
-  defp time_words(%{"times" => []} = r), do: "all day" <> lasting(r)
+  defp time_words(%{"times" => [], "minutes" => m}), do: "all day, for " <> days(div(m, @day))
+  defp time_words(%{"times" => []}), do: "all day"
   defp time_words(%{"times" => times} = r), do: "at " <> list(times) <> lasting(r)
 
   defp lasting(%{"minutes" => m}), do: ", for #{m} minutes"
   defp lasting(_), do: ""
+
+  defp days(1), do: "1 day"
+  defp days(n), do: "#{n} days"
 
   @doc "A one-off's time said back as stored."
   def once_words(%{"approx" => a}),
@@ -362,9 +378,15 @@ defmodule Oneiroi.Seshat.Library.EventTime do
     falls?(rule, date, NaiveDateTime.to_date(from)) and start in starts(rule, date)
   end
 
-  @doc "A slot's interval as instants in `zone`."
-  def slot_interval(%{"times" => []}, start, zone) do
-    %{from: instant(start, zone), to: instant(NaiveDateTime.add(start, 1, :day), zone), day: true}
+  @doc """
+  A slot's interval as instants in `zone`. An all-day slot runs whole
+  local days, one unless the rule lasts more, each from local midnight,
+  so a clock change inside it moves neither end (kumbukumbu/memory#13).
+  """
+  def slot_interval(%{"times" => []} = rule, start, zone) do
+    days = max(div(rule["minutes"] || @day, @day), 1)
+    to = NaiveDateTime.add(start, days, :day)
+    %{from: instant(start, zone), to: instant(to, zone), day: true}
   end
 
   def slot_interval(rule, start, zone) do

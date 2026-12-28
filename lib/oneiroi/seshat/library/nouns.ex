@@ -140,7 +140,7 @@ defmodule Oneiroi.Seshat.Library.Nouns do
 
       with {:ok, [row]} <-
              add(c, op, Map.put(fields, "links", links), refs ++ active_merge(c.doc)) do
-        {:ok, mints ++ [row] ++ placed(c, row)}
+        {:ok, EventCommands.held_for(mints, row) ++ [row] ++ placed(c, row)}
       end
     end
   end

@@ -92,14 +92,19 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
        when op in ~w(accept decline) and is_binary(proposal),
        do: run(c, op, a |> Map.delete("proposal") |> Map.put("part", proposal), sourced)
 
+  # A declined proposal of any kind is refused by name; she can still
+  # record, remap or join it herself (kumbukumbu/memory#22).
   defp run(c, "accept", %{"part" => part}, _) do
-    case Enum.find(c.doc.history, &(&1["id"] == part)) do
-      %{"proposed" => true} = p ->
-        if accepted?(c, part),
-          do: refuse("Already accepted."),
-          else: {:ok, accepting(c, p, row(c, "accept", %{"part" => part}, [p]))}
+    p = Enum.find(c.doc.history, &(&1["id"] == part))
 
-      %{"op" => "propose_remap"} = p ->
+    cond do
+      p != nil and declined?(c, part) ->
+        refuse("That proposal was declined; record it yourself if it holds.")
+
+      match?(%{"proposed" => true}, p) ->
+        accept_proposal(c, p)
+
+      match?(%{"op" => "propose_remap"}, p) ->
         run(
           c,
           "remap",
@@ -107,19 +112,36 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
           nil
         )
 
-      %{"op" => "propose_join"} = p ->
-        run(c, "join", %{"occurrence" => p["occurrence"], "with" => p["with"]}, nil)
+      match?(%{"op" => "propose_join"}, p) ->
+        if joined?(c, p["occurrence"], p["with"]),
+          do: refuse("Those two occurrences are already joined."),
+          else: run(c, "join", %{"occurrence" => p["occurrence"], "with" => p["with"]}, nil)
 
-      _ ->
+      true ->
         refuse("Name a pending proposal.")
     end
   end
 
   defp run(c, "decline", %{"part" => part}, _) do
-    case Enum.find(c.doc.history, &(&1["id"] == part)) do
-      %{"op" => "propose_remap"} = p -> {:ok, [row(c, "decline_remap", %{"part" => part}, [p])]}
-      %{"op" => "propose_join"} = p -> {:ok, [row(c, "decline_join", %{"part" => part}, [p])]}
-      _ -> refuse("Name a pending remap or join proposal.")
+    p = Enum.find(c.doc.history, &(&1["id"] == part))
+
+    cond do
+      p != nil and declined?(c, part) ->
+        refuse("Already declined.")
+
+      match?(%{"proposed" => true}, p) ->
+        if accepted?(c, part),
+          do: refuse("Already accepted: it is yours now; end or correct it instead."),
+          else: {:ok, [row(c, "decline", %{"part" => part}, [p])]}
+
+      match?(%{"op" => "propose_remap"}, p) ->
+        {:ok, [row(c, "decline_remap", %{"part" => part}, [p])]}
+
+      match?(%{"op" => "propose_join"}, p) ->
+        {:ok, [row(c, "decline_join", %{"part" => part}, [p])]}
+
+      true ->
+        refuse("Name a pending proposal: a pattern, a time, a remap or a join.")
     end
   end
 
@@ -163,7 +185,8 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
         |> put_some("supersedes", earlier)
         |> Map.put("text", status_words(status, w))
 
-      {:ok, mints ++ [NounBook.row("status", c.noun, c.by, superseding(c, fields, earlier))]}
+      status = NounBook.row("status", c.noun, c.by, superseding(c, fields, earlier))
+      {:ok, held_for(mints, status) ++ [status]}
     end
   end
 
@@ -187,7 +210,8 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
       # It carries the narrowest of what it touches: the observation and
       # each occurrence it names (kumbukumbu/memory#19).
       held = mints ++ Enum.map(existing_rows(c, ids), &find(c, &1))
-      {:ok, mints ++ [row(c, "attach", %{"part" => part, "occurrences" => ids}, [obs | held])]}
+      attach = row(c, "attach", %{"part" => part, "occurrences" => ids}, [obs | held])
+      {:ok, held_for(mints, attach) ++ [attach]}
     else
       nil -> refuse("Name an observation of this event.")
       e -> e
@@ -275,12 +299,13 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
   def place_written(_, _), do: []
 
   defp placement(c, obs, words) do
-    zone = zone(c)
     words_said = String.downcase(String.trim(words))
+    rows = effective(c.doc.history)
 
-    case resolve(c.doc.event, zone, words_said, EventView.source_span(obs["observed"], zone)) do
-      {:ok, entries, version} ->
+    case resolve_in(c, rows, words_said, obs) do
+      {:ok, entries, _} ->
         {ids, mints} = hold(c, entries)
+        {relied, version} = relied_on(c, rows, words_said, obs, idents(entries))
 
         reason = %{
           "words" => words,
@@ -293,16 +318,90 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
             "part" => obs["id"],
             "occurrences" => ids,
             "reason" => reason,
-            "labels" => union([obs, main(c) | mints]),
-            "requires" => [obs["id"] | Enum.map(mints, & &1["id"])] ++ existing_rows(c, ids)
+            "labels" => union([obs, main(c) | mints] ++ relied),
+            "requires" =>
+              Enum.uniq(
+                [obs["id"] | Enum.map(mints, & &1["id"])] ++
+                  existing_rows(c, ids) ++ Enum.map(relied, & &1["id"])
+              )
           })
 
-        mints ++ [place]
+        held_for(mints, place) ++ [place]
 
       _ ->
         []
     end
   end
+
+  # ---- what a placement relied on (kumbukumbu/memory#19) ----
+
+  # The acts on an event's time a reader may be kept from: every one
+  # whose domain is narrower than the common room's.
+  @time_ops ~w(pattern time accept end zone extra status remap join)
+
+  # A reader sees a placement only where the rows that reader reaches
+  # resolve the same words to the same occurrences. Each act on the
+  # event's time narrower than the common room is taken away in turn,
+  # with what requires it; one whose absence leaves the answer the same
+  # is not relied on and stays away, so a private act that made no
+  # difference never hides the placement. What is left, a cancellation
+  # passed over, a move to or away from the day, a version or an end
+  # that decided it, is what the placement carries and requires; its
+  # reason names the version as the narrowest such reader resolves it.
+  defp relied_on(c, rows, words, obs, answer) do
+    narrow = Enum.filter(rows, &(&1["op"] in @time_ops and not common?(&1)))
+
+    kept =
+      narrow
+      |> Enum.reverse()
+      |> Enum.reduce(rows, fn r, kept ->
+        trial = without(kept, [r["id"]])
+        if same?(resolve_in(c, trial, words, obs), answer), do: trial, else: kept
+      end)
+
+    ids = MapSet.new(kept, & &1["id"])
+    {:ok, _, version} = resolve_in(c, kept, words, obs)
+    {Enum.filter(narrow, &MapSet.member?(ids, &1["id"])), version}
+  end
+
+  defp resolve_in(c, rows, words, obs) do
+    event = EventView.fold(rows, c.doc.event.retired_at, [])
+    zone = event.zone || AgathosDaimon.local_zone(c.id)
+    resolve(event, zone, words, EventView.source_span(obs["observed"], zone))
+  end
+
+  defp idents(entries), do: Enum.map(entries, &(&1.occurrence || &1.key))
+
+  defp same?({:ok, entries, _}, answer), do: idents(entries) == answer
+  defp same?(_, _answer), do: false
+
+  # The rows without those named and whatever requires them, as a reader
+  # kept from those would have them.
+  defp without(rows, []), do: rows
+
+  defp without(rows, gone) do
+    gone = MapSet.new(gone)
+    kept = Enum.reject(rows, &MapSet.member?(gone, &1["id"]))
+
+    without(
+      kept,
+      for(r <- kept, Enum.any?(r["requires"] || [], &MapSet.member?(gone, &1)), do: r["id"])
+    )
+  end
+
+  # Each row with the domain a narrowing gave it, as a reading has it.
+  defp effective(rows) do
+    limits = for %{"op" => "narrow"} = e <- rows, into: %{}, do: {e["part"], e["labels"]}
+    Enum.map(rows, &Map.put(&1, "labels", Map.get(limits, &1["id"], &1["labels"])))
+  end
+
+  defp common?(r), do: (r["labels"] || []) -- @common == []
+
+  # A mint written for what holds the occurrence names it, so a reader
+  # who reaches nothing holding it never sees that it was picked out
+  # (kumbukumbu/memory#19).
+  @doc "The mints written for `holder`, each naming it as what it was minted for."
+  def held_for(mints, holder), do: Enum.map(mints, &Map.put(&1, "for", holder["id"]))
 
   defp propose(c, "propose_remap" = op, one, a) do
     with {:ok, slot, v} <- slot(c, a["slot"] || a["at"]),
@@ -683,6 +782,64 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
     if time["supersedes"], do: rows, else: ends(c) ++ rows
   end
 
+  # Accepting works out again what the proposal changes from what is in
+  # force now, so the result is what her recording it now would give; a
+  # correction of a version or time no longer in force is refused. What
+  # it decided is on the accept; the proposal stays as written
+  # (kumbukumbu/memory#22).
+  defp accept_proposal(c, p) do
+    if accepted?(c, p["id"]) do
+      refuse("Already accepted.")
+    else
+      with {:ok, decided, touched} <- decided(c, p) do
+        fields = Map.merge(%{"part" => p["id"], "decided" => true}, decided)
+        {:ok, accepting(c, p, row(c, "accept", fields, [p | touched]))}
+      end
+    end
+  end
+
+  defp decided(c, %{"op" => "pattern", "supersedes" => old}) when is_binary(old) do
+    case EventView.version(c.doc.event, old) do
+      %{in_force: true} ->
+        {:ok, %{"supersedes" => old}, [find(c, old)]}
+
+      %{superseded_by: by} when is_binary(by) ->
+        refuse(
+          "The version it corrects is no longer in force: #{by} has corrected it since. Record a new correction if this one still holds."
+        )
+
+      _ ->
+        refuse("The version it corrects is no longer in force.")
+    end
+  end
+
+  defp decided(c, %{"op" => "pattern"} = p) do
+    open =
+      Enum.filter(c.doc.event.versions, &(&1.in_force and is_nil(&1.to) and &1.id != p["id"]))
+
+    case List.last(open) do
+      nil -> {:ok, %{"changes" => nil}, []}
+      v -> {:ok, %{"changes" => v.id}, [find(c, v.id)]}
+    end
+  end
+
+  defp decided(c, %{"op" => "time", "supersedes" => old}) when is_binary(old) do
+    case Enum.find(c.doc.event.times, &(&1.id == old)) do
+      %{superseded_by: nil, proposed: false} ->
+        {:ok, %{"supersedes" => old}, [find(c, old)]}
+
+      %{superseded_by: by} when is_binary(by) ->
+        refuse(
+          "The one-off time it corrects is no longer in force: #{by} has corrected it since. Record a new correction if this one still holds."
+        )
+
+      _ ->
+        refuse("The one-off time it corrects is no longer in force.")
+    end
+  end
+
+  defp decided(_c, _p), do: {:ok, %{}, []}
+
   # Accepting a pass's proposal records it as hers (kumbukumbu/memory#22),
   # so it does what her recording it does, by the same code.
   defp accepting(c, %{"op" => "pattern"} = p, accept), do: pattern_rows(c, p, [accept], true)
@@ -836,6 +993,20 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
 
   defp accepted?(c, part),
     do: Enum.any?(c.doc.history, &(&1["op"] == "accept" and &1["part"] == part))
+
+  defp declined?(c, part),
+    do:
+      Enum.any?(
+        c.doc.history,
+        &(&1["op"] in ~w(decline decline_remap decline_join) and &1["part"] == part)
+      )
+
+  defp joined?(c, one, other) do
+    case EventView.occurrence(c.doc.event, one) do
+      %{joined: %{with: ^other}} -> true
+      _ -> false
+    end
+  end
 
   defp find(c, id), do: find_in(c.rows, id)
 

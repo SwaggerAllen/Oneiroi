@@ -24,6 +24,7 @@ defmodule Oneiroi.Seshat.Library.NounView do
       |> Enum.map(&Map.put(&1, "labels", Map.get(limits, &1["id"], &1["labels"])))
       |> Enum.filter(reachable)
       |> close()
+      |> EventView.unheld()
       |> EventView.scrub()
 
     groups = groups(visible)
