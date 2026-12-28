@@ -320,7 +320,7 @@ defmodule Oneiroi.Brain.Tools.Verbs.Mapping do
     {"memory_use", "list_memory_use", rename: %{"about" => "target", "offset" => "from"}},
     {"memory_use", "read", at: [memory_use: %{"turn" => "turn"}], rename: %{"offset" => "from"}},
     # noun
-    {"noun_read", "read", at: [noun: %{"noun" => "id"}]},
+    {"noun_read", "read", at: [noun: %{"noun" => {:join, ["part", "id"]}}]},
     {"noun_record", "record_noun", rename: %{"replaces" => "supersedes", "with" => "other"}},
     {"noun_search", "search", kind: "nouns", rename: %{"query" => "q"}},
     # oracle
@@ -435,7 +435,7 @@ defmodule Oneiroi.Brain.Tools.Verbs.Mapping do
        "into" => [
          position: %{"to_kind" => {:value, "position"}, "to_id" => "n"},
          soul: %{"to_kind" => {:value, "soul"}, "to_id" => "n"},
-         noun: %{"to_kind" => {:value, "portrait"}, "to_id" => "id"},
+         noun: %{"to_kind" => {:value, "portrait"}, "to_id" => {:join, ["part", "id"]}},
          # Her citation of the noun, as the handler takes it.
          citation_own: %{"to_kind" => {:value, "portrait"}, "to_id" => "citation"}
        ]

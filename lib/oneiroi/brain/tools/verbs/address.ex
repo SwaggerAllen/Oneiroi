@@ -66,7 +66,9 @@ defmodule Oneiroi.Brain.Tools.Verbs.Address do
     {:commitment, "commitment/{n:int}"},
     {:intention, "intention/{n:int}"},
     {:figure, "figure/{key*}"},
-    {:noun, "noun/{id*}"},
+    # A noun, or a part of one by the id a search or a read printed: the
+    # whole id is the handler's `noun`, its kind of part kept.
+    {:noun, "{part:nounref}/{id*}"},
     {:proposed_bookmark, "proposed-bookmark/{ref*}"},
     {:soul_edit, "soul-edit/{ref*}"},
     {:revision, "revision/{n:int}"},
@@ -263,6 +265,7 @@ defmodule Oneiroi.Brain.Tools.Verbs.Address do
     Regex.compile!("\\A" <> body <> "\\z", "s")
   end
 
+  defp pattern("nounref", _), do: "(?:noun|observation|alias|statement|candidate)"
   defp pattern("int", _), do: "[0-9]+"
   defp pattern("day", _), do: "[0-9]{4}-[0-9]{2}-[0-9]{2}"
   defp pattern("step", _), do: "[0-9]+\\.[0-9]+"

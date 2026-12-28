@@ -717,6 +717,10 @@ defmodule Oneiroi.Brain.Tools.Verbs do
   def form_words(:code), do: "code/<path>"
   def form_words(:url), do: "https://…"
 
+  def form_words(:noun),
+    do:
+      "a noun or one of its parts by the id you were shown: noun/<id>, observation/<id>, alias/<id>, statement/<id> or candidate/<id>"
+
   def form_words(form) do
     case Address.template(form) do
       nil -> to_string(form)
