@@ -102,7 +102,12 @@ defmodule Oneiroi.Brain.Bookmarks.HouseDelivery do
   # refused as unclassified (kumbukumbu/retrieval#2).
   defp historical(turn, doc, words) do
     note(turn, doc.cited_as || doc.path, [], words)
-    Toolkit.delivery_unit(words, doc.cited_as || doc.path, :read, %{revision: doc.commit})
+    Toolkit.delivery_stored(doc.content)
+
+    Toolkit.delivery_unit(words, doc.cited_as || doc.path, :read, %{
+      revision: doc.commit,
+      page: true
+    })
   end
 
   defp shown?(row, %{kind: "thread"}, words),
@@ -114,15 +119,19 @@ defmodule Oneiroi.Brain.Bookmarks.HouseDelivery do
 
   defp spans(words, facts), do: %Delivery{text: words, spans: Enum.flat_map(facts, & &1.spans)}
 
+  # A unit is measured on the whole page it was shown on, header and foot
+  # included: the span is the page's (`page: true`), and the unit's own
+  # words are the record kept from it (brain/tools#10).
   defp deliver(turn, row, words, stage) do
     ref = row.citation || row.path
     note(turn, row.ledger_ref, row.labels, words)
+    if is_binary(Map.get(row, :text)), do: Toolkit.delivery_stored(row.text)
 
     Toolkit.delivery_unit(
       words,
       ref,
       stage,
-      Map.take(row, [:revision, :unit, :labels])
+      row |> Map.take([:revision, :unit, :labels]) |> Map.put(:page, true)
     )
   end
 

@@ -541,7 +541,7 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
     assert letter.text =~ "closed at its window"
     assert letter.text =~ "not as a pass"
     assert letter.text =~ ~r/The turn there is (now Lily's|yours again)/
-    assert letter.text =~ "kept: #{turn.turn_id}"
+    assert letter.text =~ ~s(kept: "#{turn.turn_id}")
     assert letter.text =~ "Two, at the weir, at dawn."
 
     # The house sees an expiry with an answer kept, never the words.
