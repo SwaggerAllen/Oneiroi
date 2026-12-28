@@ -36,7 +36,7 @@ defmodule OneiroiWeb.HouseChannelTest do
     :ok = Oneiroi.Sunna.queue_open_project(h, %{slug: "p", name: "P"}, lily)
 
     {:ok, n} =
-      Oneiroi.Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         h,
         %{
           project: "p",

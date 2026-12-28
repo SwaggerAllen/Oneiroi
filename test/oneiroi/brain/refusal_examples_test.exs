@@ -248,6 +248,12 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
           ["queue", "gate", "queue_gate", "allow"]
         ]
 
+    # Task #153 (sunna/queue#12) adds triage's read and its three decisions.
+    additions =
+      additions ++
+        for op <- ~w(triage triage_accept triage_fold triage_drop),
+            do: ["queue", op, "queue_" <> op, "allow"]
+
     assert Enum.sort(before ++ additions) ==
              Enum.sort(
                for a <- Action.all(), do: [a.family, a.action, a.key, to_string(a.runner)]
@@ -278,7 +284,8 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
 
       # Tasks #20 (contract switches and platform tool_use), #82
       # (document and household from), #146 (queue) and #226 (memory reports)
-      # changed definitions after the rebuilt release, and kumbukumbu#245
+      # changed definitions after the rebuilt release, as did #153 (the queue's
+      # triage and task_open's filing), and kumbukumbu#245
       # the transcript search's (its approximate argument), seshat#198 the
       # library search's, and task #150 presence's (brain/bookmarks#3: both
       # actions name their pass) and the queue's (its edit cites

@@ -6,7 +6,7 @@ defmodule Oneiroi.Sunna.Commands.QueueRouter do
     prefix: "queue-",
     commands: "Oneiroi.Sunna.Commands.Queue",
     dispatching:
-      ~w(OpenProject CloseProject DefineTemplate OpenTask PauseQueue SetHouseholdRuns EnablePlugin DisablePlugin MigrateBatches ChangeBoard MakeBatch SortBatch ArrangeBacklog ResumeQueue RestreamQueue)
+      ~w(OpenProject CloseProject DefineTemplate OpenTask PauseQueue SetHouseholdRuns EnablePlugin DisablePlugin MigrateBatches ChangeBoard MakeBatch SortBatch ArrangeBacklog ResumeQueue RestreamQueue PlaceTask)
 
   require Logger
 

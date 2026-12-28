@@ -52,7 +52,7 @@ defmodule Oneiroi.Sunna.ClaudeCodeCapsTest do
   # number and its first step's id.
   defp step(ctx, type \\ "implement", layers \\ nil) do
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "p",

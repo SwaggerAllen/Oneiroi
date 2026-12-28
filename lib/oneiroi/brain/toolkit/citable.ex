@@ -242,6 +242,17 @@ defmodule Oneiroi.Brain.Toolkit.Citable do
       name: ~w(owner project resident slug source_act template),
       choice: ~w(space)
     ],
+    {"queue", "triage_accept"} => [
+      decision: ~w(note),
+      name: ~w(resident template),
+      choice: ~w(space)
+    ],
+    {"queue", "triage_drop"} => [decision: ~w(note), name: ~w(resident), choice: ~w(space)],
+    {"queue", "triage_fold"} => [
+      decision: ~w(note),
+      name: ~w(owing read resident),
+      choice: ~w(space)
+    ],
     {"queue", "task_wait"} => [decision: ~w(note reason), name: ~w(resident), choice: ~w(space)],
     {"queue", "template_define"} => [
       name: ~w(from name resident),

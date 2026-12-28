@@ -252,7 +252,7 @@ defmodule Oneiroi.Seshat.AtWriteTest do
     :ok = Service.define_template(h, "flow", %{title: "Flow", layers: layers}, andrew)
 
     {:ok, t} =
-      Service.open_task(
+      Oneiroi.Fixtures.queue_open_task(
         h,
         %{
           project: "q",

@@ -9,6 +9,7 @@ import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
 import { DocumentScreen } from './DocumentScreen';
 import { BackfillPanel } from './BackfillPanel';
+import { TriageCount, TriageLink, TriageView } from './Triage';
 import { Backlog } from './Backlog';
 import { ActivityPlugins } from './Plugins';
 import { BACKLOG_NOTE, chosenRoles, defaultHolders, differsFromStarter, liveRuns, nameOf, openingChoices, runLine, since, slugify, STATUSES, templateRoles, type Names, type OpeningRole } from './queueText';
@@ -74,6 +75,9 @@ function WorkPages({ path: given }: { path?: string }) {
       return tabs ? <WorkQuestions overview={q} names={names} /> : <TaskList overview={q} names={names} />;
     case 'records':
       return tabs ? <WorkRecords overview={q} names={names} /> : <TaskList overview={q} names={names} />;
+    // Triage (client#44): the house's queue alone; a succession's has neither the view nor the link.
+    case 'triage':
+      return tabs ? <TriageView overview={q} names={names} /> : <TaskList overview={q} names={names} />;
     case 'task':
       return <TaskPage number={route.number} names={names} overview={q} />;
     case 'activity':
@@ -143,6 +147,8 @@ function TaskList({ overview: q, names }: { overview: QueueOverview; names: Name
     <>
       <div className={w.top}>
         <h1 className={w.pageTitle}>Work</h1>
+        {/* Work's header counts what is in triage, and opens it (client#44). */}
+        {space.kind === 'house' && <TriageCount overview={q} />}
         {q.templates.length > 0 && (
           <button type="button" className={css.primary} onClick={() => nav(workPath.newTask())}>
             New task
@@ -205,6 +211,8 @@ function TaskList({ overview: q, names }: { overview: QueueOverview; names: Name
       {whose.startsWith('resident:') && <LineStatus residentId={whose.slice('resident:'.length)} name={nameOf(names, whose)} witness={q.me.startsWith('witness:')} />}
       {/* Work's waiting view (sunna#191) for one member, in Backlog by its whose-work filter: a reading (PR #224). */}
       {space.kind === 'house' && whose !== 'all' && <WorkWaiting overview={q} names={names} who={whose} />}
+      {/* The Backlog's one link to Triage until T204's backlog tabs ship (client#44). */}
+      {space.kind === 'house' && <TriageLink overview={q} />}
       {cards.isPending && <p className={css.note}>Reading…</p>}
       {cards.data && <Backlog overview={q} names={names} cards={cards.data} whose={whose} project={project} labels={labels} status={status} />}
       <Templates overview={q} />

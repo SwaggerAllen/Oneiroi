@@ -453,6 +453,14 @@ defmodule Oneiroi.Brain do
     do: Queue.queue_head(household_id, citation)
   )
 
+  @impl Oneiroi.Sunna.Wake
+  @doc "A held approval's artifact head as it is taken up (sunna/queue#7): `{:ok, sha}`, `:none` where no head is read, `{:unreadable, why}` where the read failed."
+  @spec queue_head_read(String.t(), String.t() | nil) ::
+          {:ok, String.t()} | :none | {:unreadable, String.t()}
+  defexport(queue_head_read(household_id, citation),
+    do: Queue.queue_head_read(household_id, citation)
+  )
+
   @doc "Her own chat model, her pin or the brain's default: a succession's baseline runs on it (brain#122)."
   @spec succession_model(String.t()) :: String.t() | nil
   @impl Oneiroi.Janus.BrainPort

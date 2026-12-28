@@ -183,7 +183,7 @@ defmodule Oneiroi.Seshat.CitableTargetsTest do
     end
 
     {:ok, n} =
-      Service.open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "q",
@@ -281,7 +281,7 @@ defmodule Oneiroi.Seshat.CitableTargetsTest do
     :ok = Service.define_template(ctx.h, "flow", %{title: "Flow", layers: layers}, ctx.andrew)
 
     {:ok, t} =
-      Service.open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "q",

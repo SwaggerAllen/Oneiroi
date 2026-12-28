@@ -1236,9 +1236,15 @@ export interface QueueActivity {
   /** Her secondary's runs for the step, oldest first (sunna#218); on the task page alone, null elsewhere and for a step no coder holds. */
   delegations: ({ brief?: string | null; delegation_id?: string; ended_at?: string | null; final_message?: string | null; model?: string | null; outcome?: string | null; reason?: string | null; runtime?: string; started_at?: string; turn_ref?: string; worktree?: string | null; })[] | null;
   destination: string | null;
+  /** The lines folds gave it (sunna/queue#9). */
+  fold_lines: string[];
   gated: boolean;
   /** A Claude Code activity handed to it by its resident (sunna#117). */
   handed_off: boolean;
+  /** The filings in triage holding its close (sunna/queue#7). */
+  held_by: number[];
+  /** Its close, recorded and waiting (sunna/queue#7, #11): why (triage or spin_off), by whom, when. */
+  held_close: unknown | null;
   imported: boolean;
   layer: number;
   /** On a merge's review into staging, why the platform has not merged its pull request yet (sunna#182, brain#169), in words; null when nothing is held. */
@@ -1310,9 +1316,15 @@ export interface QueueCard {
   destination: string | null;
   /** Its place in the one order in words (sunna#143), as `backlog #2 · batch place 1 · layer 2`, `not scheduled — its backlog entry is closed`, `waits on task #4`, `waiting for a code slot (4 of 4)` (sunna#215) or `waits on 163.1/q1` (sunna#225); null for a step not ready or active. */
   explanation: string | null;
+  /** The lines folds gave it (sunna/queue#9). */
+  fold_lines?: string[];
   gated: boolean;
   /** A Claude Code activity handed to it by its resident (sunna#117). */
   handed_off: boolean;
+  /** The filings in triage holding its close (sunna/queue#7). */
+  held_by?: number[];
+  /** Its close, recorded and waiting (sunna/queue#7, #11): why (triage or spin_off), by whom, when. */
+  held_close?: unknown | null;
   labels?: string[];
   layer: number;
   /** The holder's work line, for a resident's (or her Claude Code's) step; null for a witness's. */
@@ -1357,6 +1369,8 @@ export interface QueueCard {
   /** The tasks its task waits on (sunna#144): a ready step of a task that waits is offered by no line, and reads waits on task #n. */
   task_waits: ({ number: number; title: string; })[];
   throwback: string | null;
+  /** Its task's triage (sunna/queue#6); open holds it from every line. */
+  triage: string | null;
   type: string;
   updated_at: string;
   view: QueueView;
@@ -1396,9 +1410,15 @@ export interface QueueLaterCard {
   destination: string | null;
   /** Its place in the one order in words (sunna#143), as `backlog #2 · batch place 1 · layer 2`, `not scheduled — its backlog entry is closed`, `waits on task #4`, `waiting for a code slot (4 of 4)` (sunna#215) or `waits on 163.1/q1` (sunna#225); null for a step not ready or active. */
   explanation: string | null;
+  /** The lines folds gave it (sunna/queue#9). */
+  fold_lines?: string[];
   gated: boolean;
   /** A Claude Code activity handed to it by its resident (sunna#117). */
   handed_off: boolean;
+  /** The filings in triage holding its close (sunna/queue#7). */
+  held_by?: number[];
+  /** Its close, recorded and waiting (sunna/queue#7, #11): why (triage or spin_off), by whom, when. */
+  held_close?: unknown | null;
   labels?: string[];
   layer: number;
   /** The holder's work line, for a resident's (or her Claude Code's) step; null for a witness's. */
@@ -1443,6 +1463,8 @@ export interface QueueLaterCard {
   /** The tasks its task waits on (sunna#144): a ready step of a task that waits is offered by no line, and reads waits on task #n. */
   task_waits: ({ number: number; title: string; })[];
   throwback: string | null;
+  /** Its task's triage (sunna/queue#6); open holds it from every line. */
+  triage: string | null;
   type: string;
   /** What has to open or end first (sunna#191): `task #12's layer 3 opens`, `task #4 is complete (sunna#144)`, `a code slot frees: waiting for a code slot (4 of 4)` (sunna#215), `its pull request merges`, `it is unblocked: <reason>`, `research #12 arrives, or its deadline passes at <instant>` (sunna#216), `163.1/q1 is answered or withdrawn, or something else arrives for it (sunna#225)`. */
   until: string;
@@ -1698,6 +1720,8 @@ export interface QueueTask {
   documents?: QueueDocument[];
   /** Its third return escalated it to the witness (sunna#203). */
   escalated: boolean;
+  /** What its filing recorded (sunna/queue#7): conversation, surface, filer, the step it is attached to or what it named, its proposed batch and labels, whether its source waits on it. */
+  filing?: unknown | null;
   /** Its layers edited since it opened: it runs its own copy of the template (sunna#90). */
   forked: boolean;
   index_doc: string | null;
@@ -1710,6 +1734,8 @@ export interface QueueTask {
   opened_at: string;
   opened_by: string;
   outcome: string;
+  /** The folded work its steps owe (sunna/queue#10): step to the filings it owes. */
+  owes?: unknown | null;
   owner: string;
   project: string;
   /** On a doc-to-pr version with resolve-conflicts, so its pull request is the merge pass's (sunna#198, #199). */
@@ -1719,7 +1745,7 @@ export interface QueueTask {
   slug: string;
   /** The activity it was found in (sunna#156), or null. */
   source_act: string | null;
-  /** The task an adjacent discovery was found in (sunna#156), or null. */
+  /** The task an adjacent discovery was found in (sunna/queue#5), or null. */
   source_task: number | null;
   status: 'open' | 'complete' | 'dropped';
   template: string | null;
@@ -1727,6 +1753,11 @@ export interface QueueTask {
   template_version: number | null;
   timing: TaskTiming | null;
   title: string;
+  /** Its triage (sunna/queue#6): open (in triage), accepted, dropped, folded or withdrawn; null for a task triage never covered. */
+  triage?: string | null;
+  triage_decided_at?: string | null;
+  /** Its one triage decision: what, by whom, from which conversation, its note. */
+  triage_decision?: unknown | null;
 }
 
 /** One task's page (§2.4): the task (its closed line, sunna#147), its layers of activities in order, the tasks it waits on and those waiting on it (sunna#144), and its history oldest first. */

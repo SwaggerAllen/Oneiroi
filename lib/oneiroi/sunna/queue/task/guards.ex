@@ -182,6 +182,15 @@ defmodule Oneiroi.Sunna.Queue.Task.Guards do
     gated = authorized(s, task, review)
 
     cond do
+      owed_before(task, review) != nil ->
+        {owing, [f | _]} = owed_before(task, review)
+
+        {:error,
+         Error.new(:sunna_queue_owed_work, :sunna_queue_owed_work,
+           named:
+             "#{owing} owes ##{f}'s folded work: send #{review.id} back (changes or declined); it cannot be approved, waived or skipped until #{owing}'s next finish"
+         )}
+
       gated != [] ->
         {:error,
          Error.new(:sunna_queue_review_required, :sunna_queue_waive_gated,
@@ -204,6 +213,17 @@ defmodule Oneiroi.Sunna.Queue.Task.Guards do
       true ->
         :ok
     end
+  end
+
+  # The owing step before a review, with the filings it owes, or nil
+  # (sunna/queue#10): a leaf's own reading of the task's `owes`.
+  defp owed_before(task, review) do
+    at = Rules.graph_layer_of(task, review.id)
+
+    Enum.find_value(Enum.sort(Map.get(task, :owes) || %{}), fn {owing, filings} ->
+      i = Rules.graph_layer_of(task, owing)
+      if is_integer(i) and is_integer(at) and i < at and filings != [], do: {owing, filings}
+    end)
   end
 
   # ---- questions (sunna#197) ----

@@ -73,7 +73,7 @@ defmodule Oneiroi.Brain.SuccessionQueueTest do
   end
 
   defp open(ctx, layer) do
-    Sunna.queue_open_task(
+    Oneiroi.Fixtures.queue_open_task(
       ctx.ws,
       %{
         project: "c0",
@@ -144,7 +144,7 @@ defmodule Oneiroi.Brain.SuccessionQueueTest do
   test "a promotion activity finishes on her copy in the workspace, the review after it repointed and settled there",
        ctx do
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.ws,
         %{
           project: "c0",

@@ -141,6 +141,22 @@ defmodule OneiroiWeb.QueueJSON do
         description:
           "The activity whose decision set the standing waiver this review was waived under (sunna#181), or task when the reviewer set it from the task itself (sunna#184); null for the reviewer's own waiver."
       },
+      held_by: %Schema{
+        type: :array,
+        items: %Schema{type: :integer},
+        description: "The filings in triage holding its close (sunna/queue#7)."
+      },
+      held_close: %Schema{
+        type: :object,
+        nullable: true,
+        description:
+          "Its close, recorded and waiting (sunna/queue#7, #11): why (triage or spin_off), by whom, when."
+      },
+      fold_lines: %Schema{
+        type: :array,
+        items: %Schema{type: :string},
+        description: "The lines folds gave it (sunna/queue#9)."
+      },
       merge_gate: %Schema{
         type: :string,
         nullable: true,
@@ -302,6 +318,11 @@ defmodule OneiroiWeb.QueueJSON do
           nullable: true,
           description: "Its plugin, `<key>@<version>` (sunna/queue#27)."
         },
+        triage: %Schema{
+          type: :string,
+          nullable: true,
+          description: "Its task's triage (sunna/queue#6); open holds it from every line."
+        },
         scheduled_checkin: %Schema{
           type: :boolean,
           description: "Whether the check-in schedule starts this activity."
@@ -417,7 +438,18 @@ defmodule OneiroiWeb.QueueJSON do
       type: :object,
       additionalProperties: false,
       required:
-        Map.keys(card_fields()) -- [:retired_labels, :labels, :mark, :batch, :batch_rule, :plugin],
+        Map.keys(card_fields()) --
+          [
+            :retired_labels,
+            :labels,
+            :mark,
+            :batch,
+            :batch_rule,
+            :plugin,
+            :held_by,
+            :held_close,
+            :fold_lines
+          ],
       properties: card_fields()
     }
   end
@@ -437,7 +469,18 @@ defmodule OneiroiWeb.QueueJSON do
       type: :object,
       additionalProperties: false,
       required:
-        Map.keys(props) -- [:retired_labels, :labels, :mark, :batch, :batch_rule, :plugin],
+        Map.keys(props) --
+          [
+            :retired_labels,
+            :labels,
+            :mark,
+            :batch,
+            :batch_rule,
+            :plugin,
+            :held_by,
+            :held_close,
+            :fold_lines
+          ],
       properties: props
     }
   end
@@ -673,7 +716,32 @@ defmodule OneiroiWeb.QueueJSON do
         source_task: %Schema{
           type: :integer,
           nullable: true,
-          description: "The task an adjacent discovery was found in (sunna#156), or null."
+          description: "The task an adjacent discovery was found in (sunna/queue#5), or null."
+        },
+        triage: %Schema{
+          type: :string,
+          nullable: true,
+          description:
+            "Its triage (sunna/queue#6): open (in triage), accepted, dropped, folded or withdrawn; null for a task triage never covered."
+        },
+        filing: %Schema{
+          type: :object,
+          nullable: true,
+          description:
+            "What its filing recorded (sunna/queue#7): conversation, surface, filer, the step it is attached to or what it named, its proposed batch and labels, whether its source waits on it."
+        },
+        triage_decision: %Schema{
+          type: :object,
+          nullable: true,
+          description:
+            "Its one triage decision: what, by whom, from which conversation, its note."
+        },
+        triage_decided_at: %Schema{type: :string, format: :"date-time", nullable: true},
+        owes: %Schema{
+          type: :object,
+          nullable: true,
+          description:
+            "The folded work its steps owe (sunna/queue#10): step to the filings it owes."
         },
         source_act: %Schema{
           type: :string,

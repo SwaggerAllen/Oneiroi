@@ -94,7 +94,7 @@ defmodule Oneiroi.Sunna.PromoteCopyTest do
 
   defp task!(ctx, layers) do
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "p",

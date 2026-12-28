@@ -136,7 +136,7 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
     me = Actor.new(:resident, ctx.id, "fake/model")
 
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "p",
