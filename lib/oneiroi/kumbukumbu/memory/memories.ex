@@ -1186,14 +1186,14 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
 
       audience = Keyword.get(opts, :audience)
       admit = splat_admit(memo, {resident_id, session_key, slug, current}, audience)
-      # A continuation's anchors and draws are its run's own, each checked
-      # again under her rights now: one she can no longer open in the
-      # run's room, or for its audience, is dropped, never replaced
-      # (kumbukumbu/traversal#6).
-      {anchors, opts} = rechecked(anchors, opts, admit)
       # The anchors the recall withheld for the audience before they could
       # anchor (kumbukumbu/retrieval#15) open the withheld line.
       Agent.update(memo, &Map.put(&1, :withheld, Keyword.get(opts, :withheld, [])))
+      # A continuation's anchors and draws are its run's own, each checked
+      # again under her rights now: one she can no longer open in the
+      # run's room is dropped, never replaced, and one its audience may
+      # no longer hear joins the withheld line besides (kumbukumbu/traversal#6).
+      {anchors, opts} = rechecked(anchors, opts, admit)
 
       graph =
         Keyword.get_lazy(opts, :graph, fn ->

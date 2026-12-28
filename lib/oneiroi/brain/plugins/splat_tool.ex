@@ -157,10 +157,13 @@ defmodule Oneiroi.Brain.Plugins.SplatTool do
   defp on_turn(nil, _turn), do: []
   defp on_turn(ref, turn), do: Kumbukumbu.traversal_on_turn(turn.resident_id, ref)
 
+  # A run continues from its anchors and its draws (kumbukumbu/traversal#6):
+  # a continuation left with draws alone is a run of its own.
   defp splat_row(%{record: %{"splat" => %{"anchors" => [_ | _]}}} = row, _name), do: {:ok, row}
+  defp splat_row(%{record: %{"splat" => %{"draws" => [_ | _]}}} = row, _name), do: {:ok, row}
 
   defp splat_row(%{record: %{"splat" => _}}, name),
-    do: {:refused, "#{name} had no anchors, so nothing was left out to continue"}
+    do: {:refused, "#{name} had no anchors or draws, so nothing was left out to continue"}
 
   defp splat_row(_row, name),
     do:

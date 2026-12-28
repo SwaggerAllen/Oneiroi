@@ -692,6 +692,100 @@ defmodule Oneiroi.Brain.SplatToolTest do
     Scope.resident(ctx.id, fn -> Repo.all(from(r in TraversalRun, order_by: r.number)) end)
   end
 
+  defp record_run(ctx, room, ref) do
+    {:ok, n} =
+      Kumbukumbu.traversal_record_splat(
+        ctx.id,
+        %{session_key: ctx.key, turn_ref: ref, actor: ctx.brain, record: true},
+        room.expression,
+        room.record
+      )
+
+    n
+  end
+
+  test "a continuation for an audience names on the withheld line what its recheck drops: an anchor and a draw reclassified since (kumbukumbu/retrieval#15)",
+       ctx do
+    capture(ctx, "c-4", "the heron's own turn", nil)
+    capture(ctx, "c-5", "the drawn turn", nil)
+    kept = bookmark(ctx, "c-2", "A black heron crossed the water.")
+    moved = bookmark(ctx, "c-4", "A grey heron stood in the reeds.")
+    drawn = bookmark(ctx, "c-5", "a drawn page")
+    a = &%{citation: b(ctx, &1), why: "similar", similarity: 0.7, paragraph: 1}
+
+    room =
+      Kumbukumbu.memory_splat(ctx.id, ctx.key, [a.(kept), a.(moved)],
+        draws: [b(ctx, drawn)],
+        audience: ctx.house,
+        room: :all
+      )
+
+    assert room.record["splat"]["withheld"] == []
+    n = record_run(ctx, room, "t-moved")
+
+    # Both reclassified into the duet, which the household is denied.
+    :ok = Kumbukumbu.tag_domain(ctx.id, ctx.key, "c-4", nil, "duet", ctx.actor)
+    :ok = Kumbukumbu.tag_domain(ctx.id, ctx.key, "c-5", nil, "duet", ctx.actor)
+
+    words = text(splat(ctx, %{"continue" => n}, turn(ctx, "t-moved")))
+    assert words =~ "continues run #{n}"
+    refute words =~ "#{b(ctx, moved)} — "
+    assert [line] = Enum.filter(String.split(words, "\n"), &String.starts_with?(&1, "Withheld"))
+    assert line =~ "#{b(ctx, moved)} (duet; decision "
+    assert line =~ "#{b(ctx, drawn)} (duet; decision "
+
+    [_first, run] = Enum.sort_by(runs_all(ctx), & &1.number)
+    assert Enum.map(run.record["splat"]["anchors"], & &1["citation"]) == [b(ctx, kept)]
+    assert run.record["splat"]["draws"] == []
+
+    assert Enum.sort(Enum.map(run.record["splat"]["withheld"], & &1["citation"])) ==
+             Enum.sort([b(ctx, moved), b(ctx, drawn)])
+  end
+
+  test "a continuation left with draws and no anchors is kept, offers its own continuation, and continues by number (kumbukumbu/traversal#6)",
+       ctx do
+    capture(ctx, "c-4", "the heron's own turn", nil)
+    first = bookmark(ctx, "c-1", "the far orchard")
+    rest = bookmark(ctx, "c-1", "the old mill by the weir")
+    last = bookmark(ctx, "c-1", "the ford below the mill")
+    anchor = bookmark(ctx, "c-4", "A grey heron stood in the reeds.")
+
+    drawn =
+      bookmark(
+        ctx,
+        "c-1",
+        "a drawn page. See #{b(ctx, first)}, #{b(ctx, rest)} and #{b(ctx, last)}"
+      )
+
+    room =
+      Kumbukumbu.memory_splat(
+        ctx.id,
+        ctx.key,
+        [%{citation: b(ctx, anchor), why: "similar", similarity: 0.7, paragraph: 1}],
+        draws: [b(ctx, drawn)],
+        room: nil,
+        limits: %{lines: 1}
+      )
+
+    assert Enum.map(room.placed, & &1.citation) == [b(ctx, first)]
+    n = record_run(ctx, room, "t-draws")
+
+    # The anchor's turn moves into the duet, out of the run's common room.
+    :ok = Kumbukumbu.tag_domain(ctx.id, ctx.key, "c-4", nil, "duet", ctx.actor)
+
+    more = splat(ctx, %{"continue" => n, "lines" => 1}, turn(ctx, "t-draws"))
+    assert text(more) =~ "continues run #{n}"
+    [_first, run] = Enum.sort_by(runs_all(ctx), & &1.number)
+    assert run.record["splat"]["anchors"] == []
+    assert run.record["splat"]["draws"] == [b(ctx, drawn)]
+    assert reached(more) =~ b(ctx, rest)
+    assert text(more) =~ "memory_splat with continue: #{run.number} continues them."
+
+    again = splat(ctx, %{"continue" => run.number}, turn(ctx, "t-draws"))
+    assert text(again) =~ "continues run #{n}"
+    assert reached(again) =~ ~r{#{b(ctx, last)} — [^\n]* — from ##{drawn}}
+  end
+
   test "a default-context run composed for an audience records it, and its continuation stays filtered for it (kumbukumbu/traversal#6)",
        ctx do
     configure(%{{:kumbukumbu, :splat_reached_lines} => 1})
