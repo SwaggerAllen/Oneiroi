@@ -370,6 +370,10 @@ defmodule Oneiroi.Brain.TrialTest do
     {"queue_restore", %{task: 1}},
     {"queue_task_reset", %{task: 1}},
     {"queue_task_note", %{task: 1, note: "predates the pilot"}},
+    # Triage's decisions (sunna/queue#6): answered, never run.
+    {"queue_triage_accept", %{task: 1, batch: 1, labels: ["test"], note: "test"}},
+    {"queue_triage_fold", %{task: 1, owing: "1.1", read: "test", note: "test"}},
+    {"queue_triage_drop", %{task: 1, note: "test"}},
     # A succession is never started, answered or stopped from a trial (janus#3).
     {"succession_propose", %{note: "herons"}},
     {"succession_open", %{note: "yes"}},

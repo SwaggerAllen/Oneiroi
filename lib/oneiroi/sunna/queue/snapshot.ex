@@ -39,15 +39,26 @@ defmodule Oneiroi.Sunna.Queue.Snapshot do
   @spec same(term()) :: term()
   def same(k), do: k
 
-  @doc "A task's state as written: its documents, citation → role, as entries."
-  @spec dump_task(map()) :: map()
-  def dump_task(%{documents: docs} = task), do: %{task | documents: pairs(docs)}
-  def dump_task(task), do: task
+  # A task's keyed maps (its documents, citation → role; triage's holds,
+  # held closes, owed work, the waits it needs, its folds and fold lines,
+  # sunna/queue#7 to #11), each keyed by a step's id or a task's number.
+  @keyed ~w(documents holds held_closes owes needs folds fold_lines)a
 
-  @doc "A task's state read back: its documents a map again."
+  @doc "A task's state as written: each keyed map as entries."
+  @spec dump_task(map()) :: map()
+  def dump_task(task) do
+    Enum.reduce(@keyed, task, fn k, t ->
+      if is_map(Map.get(t, k)), do: Map.put(t, k, pairs(Map.get(t, k))), else: t
+    end)
+  end
+
+  @doc "A task's state read back: each keyed map a map again."
   @spec load_task(map()) :: map()
-  def load_task(%{documents: docs} = task), do: %{task | documents: unpairs(docs, &same/1)}
-  def load_task(task), do: task
+  def load_task(task) do
+    Enum.reduce(@keyed, task, fn k, t ->
+      if is_list(Map.get(t, k)), do: Map.put(t, k, unpairs(Map.get(t, k), &same/1)), else: t
+    end)
+  end
 end
 
 defimpl Jason.Encoder, for: Oneiroi.Sunna.Queue.Household do

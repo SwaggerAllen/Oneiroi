@@ -1,3 +1,4 @@
+import type { TriageEntry, TriageList } from '../../api/client';
 import type { Agreement, BackfillStatus, HouseCheckins, HouseContract, HouseDoc, HouseShelf, HouseTurns, WorkThreads } from '../../api/client';
 import type { DocumentContext, LibraryIndex, NeedsYouEntry, QueueActivity, QueueBacklog, QueueCard, QueueMergeFact, QueueOverview, QueueQuestionListed, QueueRecords, QueueReset, QueueTask, QueueTaskPage, WorkLine, WorkLineRun } from '../../api/types';
 import { LONG, me } from '../../stories/data';
@@ -191,6 +192,7 @@ export const task = (number: number, title: string, extra: Partial<QueueTask> = 
 });
 
 export const card = (taskN: number, title: string, assignee: string, view: QueueCard['view'], layer = 0): QueueCard => ({
+  triage: null,
   surface_additions: [],
   surface_additions_by: null,
   answered_at: null,
@@ -281,6 +283,9 @@ export const backlog: QueueBacklog = {
 };
 
 export const activity = (layer: number, extra: Partial<QueueActivity> = {}): QueueActivity => ({
+  held_by: [],
+  held_close: null,
+  fold_lines: [],
   surface_additions: [],
   surface_additions_by: null,
   act_id: `1.${layer + 1}`,
@@ -558,6 +563,8 @@ export const queueApi: ApiMocks = {
     owned: [],
   }),
   queueTask: taskPageCounted,
+  // Triage (client#44): nothing in it.
+  queueTriage: { open: [], decided: [], count: 0, holding: 0 },
   // The witness's resets (sunna#205, #206): each goes through.
   queueResetTemplate: { ok: true },
   queueResetDocuments: { ok: true },
@@ -846,4 +853,99 @@ export const coderTaskPage: QueueTaskPage = {
       }),
     ],
   ],
+};
+
+// ---- triage (task #153, client#44): sunna/queue#15's examples' tasks.
+// Task 196 runs on doc-to-pr, Lily's: 196.1 her draft, 196.2 its promote,
+// 196.3 Scarlett's review. 207 was filed from 196.1 and holds it; 208 was
+// filed loose; 216 from 196.2, a promote that takes no work.
+
+export const triageTasks: QueueTask[] = [
+  task(196, 'The succession page', { template: 'doc-to-pr', outcome: 'The succession page reads as one screen.' }),
+  task(150, 'The workspace route'),
+  { ...task(207, 'The page needs a back bar', { source_task: 196, source_act: '196.1', template: 'spot-fix' }), filing: { labels: ['bug'], batch: null } } as QueueTask,
+  { ...task(208, 'A stray label on the bell', { template: null }), filing: { labels: ['bug'], batch: null } } as QueueTask,
+  task(216, 'Promote twice', { source_task: 196, source_act: '196.2' }),
+];
+
+export const triageEntry = (number: number, title: string, extra: Partial<TriageEntry> = {}): TriageEntry => ({
+  number,
+  title,
+  outcome: `#${number} done.`,
+  owner: 'resident:r1',
+  filer: 'resident:r1',
+  filed_at: '2026-12-20T10:00:00Z',
+  conversation: 'work:196.1',
+  surface: 'work',
+  attached: null,
+  named: null,
+  holds: null,
+  waits_on: [],
+  source_waits: false,
+  requirements: { batch: 'missing', labels: 'proposed', layers: 'filled' },
+  fold: 'not attached to a step',
+  actions: { accept: null, fold: 'fold back: not attached to a step', drop: null },
+  template: 'spot-fix',
+  mark: null,
+  ...extra,
+});
+
+/** 207, from 196.1, holding Lily's draft's close. */
+export const filing207 = triageEntry(207, 'The page needs a back bar', {
+  attached: { task: 196, act: '196.1' },
+  holds: { act: '196.1', holder: 'resident:r1', close_waiting: true, type: 'draft', takes_work: true },
+  fold: 'open',
+  actions: { accept: null, fold: null, drop: null },
+});
+
+/** 208, filed loose, with two layers by hand. */
+export const filing208 = triageEntry(208, 'A stray label on the bell', { conversation: 'main', surface: null, template: null });
+
+/** 216, from 196.2, a promote: fold back is closed. */
+export const filing216 = triageEntry(216, 'Promote twice', {
+  attached: { task: 196, act: '196.2' },
+  holds: { act: '196.2', holder: 'resident:r1', close_waiting: false, type: 'promote', takes_work: false },
+  fold: 'open',
+  actions: { accept: null, fold: 'fold back: 196.2 takes no work', drop: null },
+});
+
+export const triageList: TriageList = {
+  open: [filing207, filing216, filing208],
+  decided: [
+    { number: 205, title: 'An earlier find', what: 'accepted', by: 'witness:a1', at: '2026-12-24T09:00:00Z', conversation: null, note: null, batch: 7, labels: ['bug'], source: 196 },
+    { number: 204, title: 'A duplicate', what: 'dropped', by: 'witness:a1', at: '2026-12-23T09:00:00Z', conversation: null, note: 'a duplicate of 203', batch: null, labels: null, source: null },
+  ],
+  count: 3,
+  holding: 2,
+};
+
+/** Task 196's page: 196.1 draft, 196.2 promote, 196.3 review (no throwback). */
+export const page196: QueueTaskPage = {
+  ...taskPage,
+  task: { ...triageTasks[0], open_layer: 0 },
+  layers: [
+    [activity(0, { act_id: '196.1', task: 196, type: 'draft', name: 'Draft', status: 'active', view: 'active' })],
+    [activity(1, { act_id: '196.2', task: 196, type: 'promote', name: 'Promote', status: 'pending', view: 'waiting' })],
+    [activity(2, { act_id: '196.3', task: 196, type: 'review', name: "The peer's review", assignee: 'resident:r2', status: 'pending', view: 'waiting' })],
+  ],
+  waits_on: [],
+  waiting_tasks: [],
+};
+
+export const triageBacklog: QueueBacklog = {
+  revision: '',
+  entries: [
+    { kind: 'batch', number: 7, name: 'This week', open: true, top: true, tasks: [196] },
+    { kind: 'batch', number: 12, name: 'Later', open: false, top: false, tasks: [150] },
+  ],
+  finished: [],
+};
+
+/** The house's queue with triage in it: the overview's tasks and labels, the list, the backlog, 196's page. */
+export const triageApi: ApiMocks = {
+  ...queueApi,
+  queue: { ...overview, labels: { bug: { meaning: 'something broken' }, docs: { meaning: 'documents' } }, tasks: [...overview.tasks, ...triageTasks] },
+  queueBacklog: triageBacklog,
+  queueTriage: triageList,
+  queueTask: (n: number) => (n === 196 ? page196 : { ...taskPage, task: triageTasks.find((t) => t.number === n) ?? taskPage.task, waits_on: [], waiting_tasks: [] }),
 };

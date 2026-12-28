@@ -32,7 +32,7 @@ defmodule Oneiroi.Sunna.BatchSortTest do
 
   defp open(c, n) do
     {:ok, task} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         c.h,
         %{
           project: "p",
@@ -286,7 +286,7 @@ defmodule Oneiroi.Sunna.BatchSortTest do
     }
 
     {:ok, b} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         c.h,
         %{
           project: "p",

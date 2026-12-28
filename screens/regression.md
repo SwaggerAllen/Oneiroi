@@ -65,3 +65,5 @@ executor collects paired evidence with
 separately with `record/3`. Score the saved reports with
 `MIX_ENV=test mix oneiroi.tool_family_gate compare FLAT.json FAMILY.json`.
 This comparison starts no application and makes no provider calls.
+The verb grammar's first release is gated by brain/tools#14's
+five-question test, not by this suite (brain/tools#15).

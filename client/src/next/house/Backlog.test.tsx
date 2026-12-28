@@ -6,6 +6,7 @@ import type { QueueCard, QueueOverview, QueueSortPreview, QueueTask } from '../.
 import { Backlog } from './Backlog';
 import { BatchControls } from './Classification';
 import { queueApi } from './queueSpace';
+import { REORDER_REASON } from './queueText';
 
 // React Aria reads meta tags via CSS.escape, missing from jsdom.
 globalThis.CSS ??= { escape: (s: string) => s } as unknown as typeof CSS;
@@ -68,9 +69,9 @@ describe('the backlog for everyone', () => {
     expect(within(batch).getByText('1.2')).toBeTruthy();
     expect(within(batch).getByText("Lily's later")).toBeTruthy();
     expect(screen.queryByText('Essay')).toBeNull();
-    // Narrowed, it is read: no handles, no menus, no new batch.
-    expect(screen.queryByRole('button', { name: /Drag task/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'New batch' })).toBeNull();
+    // Narrowed, it writes nothing: a witness's handles and New batch stay, disabled with the reason (screen:next-house, task #154).
+    expect(screen.getByRole('button', { name: 'Drag task #2' }).getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getByRole('button', { name: 'New batch' }).getAttribute('aria-disabled')).toBe('true');
     expect(screen.getByText(/narrowed to Lily's tasks/)).toBeTruthy();
   });
 
@@ -128,8 +129,10 @@ describe('Sort by dependencies (sunna#244)', () => {
     for (const [whose, project] of [['witness:a', ''], ['all', 'p'], ['resident:l', '']]) {
       show('witness:a', whose, project, [1, 2], rule);
       const control = await screen.findByRole('button', { name: 'Sort by dependencies' });
-      expect(control.hasAttribute('disabled')).toBe(true);
-      expect(screen.getByText('Clear filters to reorder')).toBeTruthy();
+      // Disabled is visible (sunna#244): aria-disabled, focusable, its reason the one line it points to.
+      expect(control.getAttribute('aria-disabled')).toBe('true');
+      expect(control.getAttribute('aria-describedby')).toBe(REORDER_REASON);
+      expect(document.getElementById(REORDER_REASON)?.textContent).toBe('Clear filters to reorder: the order is stored for the whole backlog.');
       fireEvent.click(control);
       cleanup();
     }

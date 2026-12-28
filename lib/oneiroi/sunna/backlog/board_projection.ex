@@ -51,6 +51,8 @@ defmodule Oneiroi.Sunna.Backlog.BoardProjection do
 
     if batches != [] do
       case repo.get_by(S.Task, household_id: e.id, number: n) do
+        # A task in triage is claimed by no batch (sunna/backlog#4).
+        %{triage: "open"} -> :ok
         %{status: "open", archived_at: nil} = task -> claim_task(repo, e, task, batches, cause)
         _ -> :ok
       end
@@ -423,7 +425,7 @@ defmodule Oneiroi.Sunna.Backlog.BoardProjection do
         from(t in S.Task,
           where:
             t.household_id == ^h and t.status == "open" and is_nil(t.archived_at) and
-              is_nil(t.batch) and is_nil(t.checkin),
+              is_nil(t.batch) and is_nil(t.checkin) and (is_nil(t.triage) or t.triage != "open"),
           select: %{number: t.number, rank: t.rank, kind: "task", open: t.open}
         )
       )

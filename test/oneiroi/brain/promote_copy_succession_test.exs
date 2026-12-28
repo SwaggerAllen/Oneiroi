@@ -76,7 +76,7 @@ defmodule Oneiroi.Brain.PromoteCopySuccessionTest do
 
   defp task!(ctx, layers) do
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.ws,
         %{
           project: "c0",

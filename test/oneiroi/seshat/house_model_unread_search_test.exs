@@ -143,7 +143,7 @@ defmodule Oneiroi.Seshat.HouseModelUnreadSearchTest do
 
   defp task!(ctx) do
     {:ok, n} =
-      Service.open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "p",

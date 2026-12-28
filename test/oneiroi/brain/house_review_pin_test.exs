@@ -46,7 +46,7 @@ defmodule Oneiroi.Brain.HouseReviewPinTest do
 
     review = fn artifact ->
       {:ok, n} =
-        Sunna.queue_open_task(
+        Oneiroi.Fixtures.queue_open_task(
           h,
           %{
             project: "p",

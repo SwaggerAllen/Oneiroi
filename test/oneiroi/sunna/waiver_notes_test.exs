@@ -37,7 +37,7 @@ defmodule Oneiroi.Sunna.WaiverNotesTest do
     me = "witness:#{witness.id}"
 
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         h,
         %{
           project: "p",

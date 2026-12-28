@@ -50,7 +50,7 @@ defmodule Oneiroi.Sunna.QueueTest do
       {:error, %{kind: :sunna_queue_project_exists}} -> :ok
     end
 
-    Service.open_task(
+    Oneiroi.Fixtures.queue_open_task(
       ctx.h,
       Map.merge(
         %{
@@ -256,7 +256,7 @@ defmodule Oneiroi.Sunna.QueueTest do
 
     # A merge does.
     assert {:error, %{kind: :sunna_queue_import_gated}} =
-             Service.open_task(
+             Oneiroi.Fixtures.queue_open_task(
                ctx.h,
                %{
                  project: "queue",
@@ -379,7 +379,7 @@ defmodule Oneiroi.Sunna.QueueTest do
     :ok = Service.open_project(ctx.h, %{slug: "p", name: "P"}, ctx.lily)
 
     task = fn slug, builder ->
-      Service.open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "p",
@@ -587,7 +587,7 @@ defmodule Oneiroi.Sunna.QueueTest do
     :ok = Service.open_project(ctx.h, %{slug: "p", name: "P"}, ctx.scarlett)
 
     {:ok, n} =
-      Service.open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{project: "p", slug: "x", title: "X", outcome: "done", template: "doc-to-pr"},
         ctx.scarlett
@@ -698,7 +698,7 @@ defmodule Oneiroi.Sunna.QueueTest do
     :ok = Service.open_project(ctx.h, %{slug: "named", name: "Named"}, ctx.lily)
 
     open = fn slug, layers ->
-      Service.open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{project: "named", slug: slug, title: "T", outcome: "done", layers: layers},
         ctx.lily
@@ -738,7 +738,7 @@ defmodule Oneiroi.Sunna.QueueTest do
     :ok = Service.open_project(ctx.h, %{slug: "k", name: "K"}, ctx.lily)
 
     {:ok, n} =
-      Service.open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "k",
@@ -770,7 +770,7 @@ defmodule Oneiroi.Sunna.QueueTest do
         {:error, %{kind: :sunna_queue_project_exists}} -> :ok
       end
 
-    Service.open_task(
+    Oneiroi.Fixtures.queue_open_task(
       ctx.h,
       %{
         project: "r",
@@ -845,7 +845,7 @@ defmodule Oneiroi.Sunna.QueueTest do
         {:error, %{kind: :sunna_queue_project_exists}} -> :ok
       end
 
-    Service.open_task(
+    Oneiroi.Fixtures.queue_open_task(
       ctx.h,
       %{
         project: "r",
@@ -995,7 +995,7 @@ defmodule Oneiroi.Sunna.QueueTest do
     :ok = Service.open_project(ctx.h, %{slug: "s", name: "S"}, ctx.lily)
 
     {:ok, n} =
-      Service.open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "s",
@@ -1044,7 +1044,7 @@ defmodule Oneiroi.Sunna.QueueTest do
       :ok = Service.open_project(ctx.h, %{slug: "e", name: "E"}, ctx.lily)
 
       {:ok, n} =
-        Service.open_task(
+        Oneiroi.Fixtures.queue_open_task(
           ctx.h,
           %{
             project: "e",

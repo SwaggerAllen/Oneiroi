@@ -57,7 +57,8 @@ defmodule Oneiroi.Sunna.MergePass.AutoMerge do
          {:ok, review, layer} <- review_of(layers, act_id) do
       before = layers |> Enum.take(layer + 1) |> List.flatten()
 
-      with :ok <- reviews_done(before, review),
+      with :ok <- not_spun(household_id, number),
+           :ok <- reviews_done(before, review),
            {:ok, sign_off} <- sign_off(review, household_id) do
         {:ok,
          %{
@@ -68,6 +69,34 @@ defmodule Oneiroi.Sunna.MergePass.AutoMerge do
       end
     else
       _not_one -> :none
+    end
+  end
+
+  @doc """
+  The spin-offs a task waits on (sunna/queue#11): while one stands the
+  platform merges its pull request by neither route (sunna/merge_pass#3).
+  """
+  @spec spin_offs(String.t(), pos_integer()) :: [pos_integer()]
+  def spin_offs(household_id, number) do
+    Scope.platform(fn ->
+      Repo.all(
+        from(w in S.TaskWait,
+          where: w.household_id == ^household_id and w.task == ^number and w.spin_off == true,
+          order_by: w.waits_on,
+          select: w.waits_on
+        )
+      )
+    end)
+  end
+
+  defp not_spun(household_id, number) do
+    case spin_offs(household_id, number) do
+      [] ->
+        :ok
+
+      ns ->
+        {:held, "spin_off",
+         "waits on its spin-off #{Enum.map_join(ns, ", ", &"##{&1}")} (sunna/queue#11)"}
     end
   end
 

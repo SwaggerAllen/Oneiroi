@@ -240,6 +240,12 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
     # Task #148 (brain#223) adds the delegated session's fire, denied to runners.
     additions = additions ++ [["session", "fire", "session_fire", "deny"]]
 
+    # Task #153 (sunna/queue#12) adds triage's read and its three decisions.
+    additions =
+      additions ++
+        for op <- ~w(triage triage_accept triage_fold triage_drop),
+            do: ["queue", op, "queue_" <> op, "allow"]
+
     # Task #258 (brain/queue#2) adds resident triage: the flat list denied
     # to runners, the writes allowed as task #146's are.
     triage = ~w(task_priority batch_place batch_unplace backlog_move bulk restore task_reset)
@@ -275,12 +281,13 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
 
       # Tasks #20 (contract switches and platform tool_use), #82
       # (document and household from), #146 (queue) and #226 (memory reports)
-      # changed definitions after the rebuilt release, and kumbukumbu#245
+      # changed definitions after the rebuilt release, as did #153 (the queue's
+      # triage and task_open's filing), and kumbukumbu#245
       # the transcript search's (its approximate argument), seshat#198 the
       # library search's. definitions_golden pins their current bytes.
       for original <- rebuilt[style],
           name = original["function"]["name"],
-          name not in ~w(contract platform document household transcript library),
+          name not in ~w(contract platform document household transcript library queue),
           style == "folded" or name not in ~w(book household memory seed) do
         old =
           if style == "expanded" and name == "bookmark", do: staging_bookmark(), else: original
