@@ -55,15 +55,19 @@ defmodule Oneiroi.Sunna.Queue.Task.Closing do
 
   # A dropped task restored (sunna/queue#19): its owner's or a witness's,
   # on the house queue only; refused, naming which reason applied, when
-  # it is not dropped, is archived by any route, had started when it was
-  # dropped (the template reset's check, its record as it stood at the
-  # drop), or is a check-in's or a delegated session's. Its own waits
-  # come back as the service read their targets: a cleared one is
-  # cleared here, with why.
+  # it is not dropped (a folded one named as folded, and into what), is
+  # archived by any route, had started when it was dropped (the template
+  # reset's check, its record as it stood at the drop), or is a
+  # check-in's or a delegated session's. Dropped from triage, it goes
+  # back to triage, attached to nothing. Its own waits come back as the
+  # service read their targets: a cleared one is cleared here, with why;
+  # one on a task folded meanwhile moves to the fold's source
+  # (sunna/queue#8), one wait if it already waits there.
   def execute(%{} = s, %C.RestoreTask{} = c) do
     with {:ok, task} <- restorable(s, c) do
       waits = c.waits || %{}
       own = Map.get(task, :dropped_waits) || waits_of(task)
+      moved = moved_waits(own, waits)
 
       stood =
         for on <- own,
@@ -97,9 +101,11 @@ defmodule Oneiroi.Sunna.Queue.Task.Closing do
           note: nil,
           stood: stood,
           cleared: cleared,
-          released: c.released || []
+          moved: Enum.map(moved, &Map.take(&1, ["on", "to", "reason"])),
+          released: c.released || [],
+          into: if(from_triage?(task), do: "triage", else: "backlog")
         }
-        | clearing
+        | clearing ++ Enum.flat_map(moved, &move_events(c, task, &1))
       ]
     end
   end
@@ -177,6 +183,19 @@ defmodule Oneiroi.Sunna.Queue.Task.Closing do
           )
     }
 
+  # Back to triage, it is in triage again, attached to nothing and able
+  # to take a new decision; its old one stays on its history
+  # (sunna/queue#19).
+  def apply(%{} = s, %E.TaskRestored{into: "triage"} = e),
+    do: %{
+      s
+      | tasks:
+          Map.update!(s.tasks, e.task, fn t ->
+            triage = Map.merge(t.triage, %{state: "open", attached: nil, decided: nil})
+            %{t | status: "open"} |> Map.put(:triage, triage)
+          end)
+    }
+
   def apply(%{} = s, %E.TaskRestored{} = e),
     do: %{s | tasks: Map.update!(s.tasks, e.task, &Map.put(&1, :status, "open"))}
 
@@ -202,6 +221,68 @@ defmodule Oneiroi.Sunna.Queue.Task.Closing do
 
   defp because(note) when is_binary(note) and note != "", do: " (#{String.trim(note)})"
   defp because(_none), do: ""
+
+  # Each own wait on a task folded meanwhile, moved to the fold's source
+  # (sunna/queue#8): its reason names the fold and keeps the wait's own;
+  # on a source it already waits on, or another moved wait names, there
+  # is still one wait, keeping that wait's reason and gaining this one.
+  defp moved_waits(own, waits) do
+    stood =
+      for on <- own, match?({"stands", _}, waits[on]), into: %{}, do: {on, elem(waits[on], 1)}
+
+    {moved, _seen} = Enum.reduce(own, {[], stood}, &moved_wait(&1, &2, waits[&1]))
+    moved
+  end
+
+  defp moved_wait(on, {acc, seen}, {"moved", to, reason}) do
+    words = "T#{on}, which it waited on, was folded into T#{to}: #{reason}"
+    had = Map.get(seen, to)
+    joined = if had, do: "#{had}; #{words}", else: words
+    line = %{"on" => on, "to" => to, "reason" => words, "set" => String.slice(joined, 0, 500)}
+    {acc ++ [line], Map.put(seen, to, joined)}
+  end
+
+  defp moved_wait(_on, acc, _other), do: acc
+
+  defp move_events(c, task, m) do
+    on = m["on"]
+    to = m["to"]
+
+    clear =
+      if on in waits_of(task),
+        do: [
+          %E.TaskWaitCleared{
+            actor: c.actor,
+            at: c.at,
+            id: c.id,
+            task: c.task,
+            on: on,
+            how: "restored",
+            note:
+              "Task ##{on} was folded into task ##{to} while this task was dropped; the wait moved there."
+          }
+        ],
+        else: []
+
+    clear ++
+      [
+        %E.TaskWaitSet{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          task: c.task,
+          on: to,
+          reason: m["set"],
+          spin_off: to in List.wrap(Map.get(task, :spin_waits)),
+          note: m["set"]
+        }
+      ]
+  end
+
+  # Dropped from triage, by a triage drop or her own withdrawal
+  # (sunna/queue#6).
+  defp from_triage?(%{triage: %{state: state}}), do: state in ["dropped", "withdrawn"]
+  defp from_triage?(_task), do: false
 
   # ---- the checks ----
 
@@ -282,6 +363,12 @@ defmodule Oneiroi.Sunna.Queue.Task.Closing do
 
   defp restorable_kind(task, c) do
     cond do
+      task.status == "folded" ->
+        restore_refused(
+          :folded,
+          "task ##{c.task} was folded into #{folded_into(task)}, its work now that task's, so it was not dropped and is not restored"
+        )
+
       task.status != "dropped" ->
         restore_refused(
           :not_dropped,
@@ -307,6 +394,9 @@ defmodule Oneiroi.Sunna.Queue.Task.Closing do
         :ok
     end
   end
+
+  defp folded_into(%{triage: %{attached: %{task: n}}}) when is_integer(n), do: "task ##{n}"
+  defp folded_into(_task), do: "its source"
 
   defp restore_refused(check, named),
     do:
