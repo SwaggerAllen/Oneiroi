@@ -70,6 +70,17 @@ defmodule Oneiroi.Sunna.Store.Queue do
       field(:bounces, :integer, default: 0)
       field(:escalated, :boolean, default: false)
       field(:escalation_act, :string)
+      # Its worker under her coder (sunna/coder#3): the coder's resident,
+      # the conversation holding it, its state (working, lost, released),
+      # when it started, the step that started it, and how many times it
+      # was replaced.
+      field(:worker_resident_id, :string)
+      field(:worker_session_key, :string)
+      field(:worker_title, :string)
+      field(:worker_state, :string)
+      field(:worker_started_at, :utc_datetime_usec)
+      field(:worker_act, :string)
+      field(:worker_replaced, :integer, default: 0)
       # Triage (sunna/queue#6): `triage` open (in triage), accepted,
       # dropped, folded or withdrawn, nil for a task no agent filed or one
       # opened before triage; `filing` what its filing recorded (the
@@ -274,6 +285,42 @@ defmodule Oneiroi.Sunna.Store.Queue do
       field(:dirty, :boolean, default: false)
       field(:running_at, :utc_datetime_usec)
       field(:seen, :string)
+      field(:updated_at, :utc_datetime_usec)
+    end
+
+    @type t :: %__MODULE__{}
+  end
+
+  defmodule TaskRound do
+    @moduledoc """
+    A thread's round in a task's threads and its mention chain
+    (seshat/turns#2, seshat/turns#3), one row a thread: the round running
+    there, or the last one, ended; its pass, its order and the turns still
+    to come in the pass, the turn out now, whether anyone posted in the
+    pass; and `chain`, the turns sessions have traded there by mentions
+    since a person last posted.
+    """
+    use Ecto.Schema
+    @primary_key false
+    schema "sunna_task_round" do
+      field(:household_id, :binary_id, primary_key: true)
+      field(:thread, :string, primary_key: true)
+      field(:task, :integer)
+      field(:round_id, :string)
+      field(:pass, :integer, default: 0)
+      field(:order, {:array, :string}, default: [])
+      field(:queue, {:array, :string}, default: [])
+      field(:current, :string)
+      field(:posted, :boolean, default: false)
+      field(:by, :string)
+      field(:reply, :integer)
+      field(:replies, {:array, :integer}, default: [])
+      field(:doc, :string)
+      field(:written_against, :string)
+      field(:started_at, :utc_datetime_usec)
+      field(:ended_at, :utc_datetime_usec)
+      field(:ended_reason, :string)
+      field(:chain, :integer, default: 0)
       field(:updated_at, :utc_datetime_usec)
     end
 

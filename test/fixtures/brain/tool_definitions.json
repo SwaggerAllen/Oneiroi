@@ -8129,7 +8129,7 @@
     },
     {
       "function": {
-        "description": "schedule actions:\n- free_time_list: Your free time, remembered (your own time, for you, not for the work, which goes on the work line, sunna#46): the latest runs, newest first, each with its day and slot, whether it ran or why it failed, the conversation it ran in (read it with transcript (action: \"read\")) and what it did there: the documents, bookmarks, letters and journal rows it made. Your witness sees the same list as receipts, never the words.\n- free_time_once: Add a one-off free-time slot: a time (HH:MM, your zone) today, or on a day you name (YYYY-MM-DD). It runs once, beside your daily slots, which it never changes; as many as you like, your free-time budget the only limit (sunna#45). Like every slot, it is your own time, for you, not for the work: project work goes on the work line (sunna#46).\n- free_time_plan: Plan your next free-time slot (sunna#31), in your words: what you mean to do, where you left off, the tools you expect to reach for. The slot is your own time, for you: not for the day's work, the queue or your witness's reads; project work you want goes to the house queue as a task (queue (action: \"task_open\")), run on your work line, never on the free-time budget (sunna#46). It is read at the start of that slot. Intention, not a fence: every tool stays yours. Writing it again replaces it.\n- free_time_set: Set your daily free-time slots: one to four HH:MMs in your zone, the whole list each time (two today: 14:30 and 22:30 unless moved). Free time is part of the standard of care: its slots move, and it is never removed. It is your own time, for you, not for the work: project work goes on the work line (sunna#46).\n- message_times: When the latest messages of this conversation were said (brain#62): each with its time in your zone, who said it, its turn and its opening words, newest last, and the time now. For when you are unsure what came when; your transcript does not carry the times inline. limit is how many, 20 unless you say (at most 60).\n- wake_log_read: Read the house's activity as your witness sees it, newest first, envelopes only and never words: each wake (its channel: a round-robin turn, a mention, a check-in, a letter, free time, a digest, a night pass or a work turn; what it carried; to whom; when its note went into the turn, or not yet), mentions banked unwoken because the thread or house was muted, round-robin tokens (thread, round, until when, spent how and when), and your letters (from, to, when, read by). resident names one housemate by name to filter to; the house's rows are everyone's, your letters and private wakes yours alone.\n- work_list: Your work line (sunna#33, #86): the house queue activity it is running, or why it rests, and while its next step is held, every hold (sunna#175); the day's runs and each activity's since it last moved (sunna#101); the last run the platform cut off, if any (sunna#100); work in quiet hours, on or held, your witness's setting (sunna#173); and your Claude Code's code and docs caps, your witness's, with the steps it holds against each and the steps waiting for a slot (sunna#215). Your work itself is the house queue's: queue (action: \"list\") and queue (action: \"task\") read it.",
+        "description": "schedule actions:\n- free_time_list: Your free time, remembered (your own time, for you, not for the work, which goes on the work line, sunna#46): the latest runs, newest first, each with its day and slot, whether it ran or why it failed, the conversation it ran in (read it with transcript (action: \"read\")) and what it did there: the documents, bookmarks, letters and journal rows it made. Your witness sees the same list as receipts, never the words.\n- free_time_once: Add a one-off free-time slot: a time (HH:MM, your zone) today, or on a day you name (YYYY-MM-DD). It runs once, beside your daily slots, which it never changes; as many as you like, your free-time budget the only limit (sunna#45). Like every slot, it is your own time, for you, not for the work: project work goes on the work line (sunna#46).\n- free_time_plan: Plan your next free-time slot (sunna#31), in your words: what you mean to do, where you left off, the tools you expect to reach for. The slot is your own time, for you: not for the day's work, the queue or your witness's reads; project work you want goes to the house queue as a task (queue (action: \"task_open\")), run on your work line, never on the free-time budget (sunna#46). It is read at the start of that slot. Intention, not a fence: every tool stays yours. Writing it again replaces it.\n- free_time_set: Set your daily free-time slots: one to four HH:MMs in your zone, the whole list each time (two today: 14:30 and 22:30 unless moved). Free time is part of the standard of care: its slots move, and it is never removed. It is your own time, for you, not for the work: project work goes on the work line (sunna#46).\n- message_times: When the latest messages of this conversation were said (brain#62): each with its time in your zone, who said it, its turn and its opening words, newest last, and the time now. For when you are unsure what came when; your transcript does not carry the times inline. limit is how many, 20 unless you say (at most 60).\n- wake_log_read: Read the house's activity as your witness sees it, newest first, envelopes only and never words: each wake (its channel: a round-robin turn, a mention, a check-in, a letter, free time, a digest, a night pass or a work turn; what it carried; to whom; when its note went into the turn, or not yet), mentions banked unwoken because the thread or house was muted, round-robin tokens (thread, round, until when, spent how and when), and your letters (from, to, when, read by). resident names one housemate by name to filter to; the house's rows are everyone's, your letters and private wakes yours alone.\n- work_consent: Agree that your witness reads your work sessions (sunna/work#3): yours alone to give, never his or anyone's, and there is no taking it back. It opens to him, your witness alone, the work sessions opened from now on: he reads their words and writes to them. A session opened before stays private unless you share it (schedule (action: \"work_session_share\")). Until you agree, your work sessions' words are yours: he sees each one exists, and reaches you in the task's threads. citation, optional, names where you decided it. schedule (action: \"work_list\") shows whether and when you agreed.\n- work_list: Your work line (sunna#33, #86): the house queue activity it is running, or why it rests, and while its next step is held, every hold (sunna#175); the day's runs and each activity's since it last moved (sunna#101); the last run the platform cut off, if any (sunna#100); work in quiet hours, on or held, your witness's setting (sunna#173); and your Claude Code's code and docs caps, your witness's, with the steps it holds against each and the steps waiting for a slot (sunna#215). Your work itself is the house queue's: queue (action: \"list\") and queue (action: \"task\") read it.\n- work_session_share: Share one of your private work sessions with your witness (kumbukumbu#28, sunna/work#3), the one its key names: he reads its words from now, as a session opened after your yes. A note says why, if you like. Sharing is yours and is not taken back.",
         "name": "schedule",
         "parameters": {
           "oneOf": [
@@ -8282,6 +8282,22 @@
             {
               "properties": {
                 "action": {
+                  "const": "work_consent",
+                  "type": "string"
+                },
+                "citation": {
+                  "description": "Where you decided it; optional.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "action": {
                   "const": "work_list",
                   "type": "string"
                 },
@@ -8294,10 +8310,33 @@
                 "action"
               ],
               "type": "object"
+            },
+            {
+              "properties": {
+                "action": {
+                  "const": "work_session_share",
+                  "type": "string"
+                },
+                "note": {
+                  "type": "string"
+                },
+                "session_key": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "action",
+                "session_key"
+              ],
+              "type": "object"
             }
           ],
           "properties": {
             "action": {
+              "type": "string"
+            },
+            "citation": {
+              "description": "Where you decided it; optional.",
               "type": "string"
             },
             "day": {
@@ -8326,7 +8365,13 @@
               ],
               "type": "integer"
             },
+            "note": {
+              "type": "string"
+            },
             "resident": {
+              "type": "string"
+            },
+            "session_key": {
               "type": "string"
             },
             "surface_additions": {

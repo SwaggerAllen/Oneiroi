@@ -467,6 +467,7 @@ defmodule Oneiroi.Brain.Turn.Run do
           import: Notices.import_notice(row),
           restart: Notices.restart_notice(resident_id, session_key),
           batch: Notices.batch_notice(earlier, Loop.rounds_each()),
+          task_session: Notices.task_session_notice(resident_id, session_key, as),
           reacts: Notices.reacts_notice(reacts),
           house_reacts: Notices.reacts_notice(house_reacts),
           proposals: Notices.reacts_notice(proposals)
