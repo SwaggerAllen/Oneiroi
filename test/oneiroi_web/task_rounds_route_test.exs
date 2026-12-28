@@ -28,7 +28,7 @@ defmodule OneiroiWeb.TaskRoundsRouteTest do
     :ok = Sunna.queue_open_project(h, %{slug: "p", name: "P"}, andrew)
 
     {:ok, n} =
-      Sunna.queue_open_task(
+      Fixtures.queue_open_task(
         h,
         %{
           project: "p",
