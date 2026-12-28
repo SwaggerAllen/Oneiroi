@@ -10,6 +10,7 @@ defmodule Oneiroi.Sunna.ResidentTriageJoinTest do
   use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
+  alias Oneiroi.Brain.Tools.Verbs
   alias Oneiroi.Fixtures
   alias Oneiroi.Sunna
 
@@ -138,7 +139,7 @@ defmodule Oneiroi.Sunna.ResidentTriageJoinTest do
                ~s{queue (action: "triage_accept")}
 
       # Named as calls, so the verb grammar spells them its way (brain/tools#10).
-      verbs = Oneiroi.Brain.Tools.Verbs.respell(placed)
+      verbs = Verbs.respell(placed)
       for tool <- ~w(accept_filing fold_filing drop_filing), do: assert(verbs =~ tool)
       refute verbs =~ "queue (action:"
 
