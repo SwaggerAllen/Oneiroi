@@ -3304,4 +3304,28 @@ defmodule Oneiroi.Seshat.EventMemoryTest do
     # reaches no trace of it in B.
     refute Enum.any?(doc(c, b, c.house).history, &(&1["id"] == mint["id"]))
   end
+
+  test "65.10r7 2: naming the event with a private name, placing an observation of the other's side gives the placement that side's labels; after a split the household reads it placed there",
+       c do
+    a = event(c, "Thursday group", %{"source" => c.private})
+    weekly(c, a, ["thu"], ["19:00"], "2026-11-01")
+    b = event(c, "Tuesday group")
+    weekly(c, b, ["tue"], ["19:00"], "2026-12-08")
+
+    obs =
+      c
+      |> observe(b, "Good one tonight", %{"observed" => "2026-12-22T21:00:00Z"})
+      |> id("observe")
+
+    write(c, "merge", %{"noun" => a, "other" => b})
+
+    rows = write(c, "place", %{"noun" => a, "part" => obs, "refers" => "today"}, "nightly")
+    place = row(rows, "place")
+    assert place["noun"] == b
+    assert place["labels"] == create_labels(c, b)
+    assert %{how: "placed", occurrences: [occ]} = placed(c, a, obs)
+
+    write(c, "split", %{"noun" => a})
+    assert %{how: "placed", occurrences: [^occ]} = placed(c, b, obs, c.house)
+  end
 end
