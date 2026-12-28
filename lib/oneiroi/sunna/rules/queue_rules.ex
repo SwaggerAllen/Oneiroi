@@ -470,6 +470,90 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
 
   defp opening_holders(_, layers), do: layers
 
+  # ---- what a task hands its steps (sunna/queue#36) ----
+
+  @timing ~w(scheduled_for time_zone closes_at)
+
+  @doc """
+  One step's settings out of a task's `settings` (activity id → its
+  settings), string-keyed whichever way the log decoded them; nil when it
+  has none.
+  """
+  def step_settings(settings, id) when is_map(settings) do
+    Enum.find_value(settings, fn {k, v} ->
+      if to_string(k) == to_string(id) and is_map(v),
+        do: Map.new(v, fn {name, value} -> {to_string(name), value} end)
+    end)
+  end
+
+  def step_settings(_none, _id), do: nil
+
+  @doc """
+  Whether a task has a backlog place (sunna/queue#36, sunna/work#9):
+  every task does but one a schedule opened. The queue reads this alone,
+  never what kind of thing opened it otherwise.
+  """
+  def backlog_place?(task) when is_map(task) do
+    opener = get(task, :opened_from) || (Map.has_key?(task, :timing) && get(task, :opened_by))
+    not (is_map(opener) and get(opener, :kind) == "schedule")
+  end
+
+  @doc """
+  A task's timing (sunna/queue#36): `%{scheduled_for, time_zone,
+  closes_at}`, each a plain string or nil; nil for a task with none.
+  """
+  def task_timing(task) when is_map(task) do
+    case get(task, :timing) do
+      %{} = t -> Map.new(@timing, &{String.to_atom(&1), get(t, String.to_atom(&1))})
+      _none -> nil
+    end
+  end
+
+  @doc """
+  A task's timing as given, checked, or the check that refuses it, named
+  (sunna/queue#36): nil or a map of the three, `scheduled_for` and
+  `closes_at` instants in ISO 8601, `time_zone` a zone's name. `{:ok,
+  timing}` with blanks dropped (nil when none is left) or `{:error,
+  words}`.
+  """
+  def timing(nil), do: {:ok, nil}
+
+  def timing(given) when is_map(given) do
+    keys = Enum.map(Map.keys(given), &to_string/1)
+
+    with [] <- keys -- @timing,
+         t = Map.new(@timing, &{&1, blank_nil(get(given, String.to_atom(&1)))}),
+         :ok <- instant(t["scheduled_for"], "scheduled_for"),
+         :ok <- instant(t["closes_at"], "closes_at"),
+         :ok <- zone(t["time_zone"]) do
+      t = Map.reject(t, fn {_k, v} -> is_nil(v) end)
+      {:ok, if(t == %{}, do: nil, else: t)}
+    else
+      [_ | _] = unknown ->
+        {:error, "timing has no #{Enum.join(unknown, ", ")}: only #{Enum.join(@timing, ", ")}"}
+
+      {:error, _why} = error ->
+        error
+    end
+  end
+
+  def timing(_other), do: {:error, "timing is a map of #{Enum.join(@timing, ", ")}"}
+
+  defp instant(nil, _name), do: :ok
+
+  defp instant(v, name) when is_binary(v) do
+    case DateTime.from_iso8601(v) do
+      {:ok, _dt, _offset} -> :ok
+      _ -> {:error, "#{name} is an instant in ISO 8601, with its offset"}
+    end
+  end
+
+  defp instant(_v, name), do: {:error, "#{name} is an instant in ISO 8601, with its offset"}
+
+  defp zone(nil), do: :ok
+  defp zone(v) when is_binary(v) and byte_size(v) <= 64, do: :ok
+  defp zone(_v), do: {:error, "time_zone is a zone's name, at most 64 characters"}
+
   @doc """
   The first step that is a question, named; nil when none is. A question
   is added beside the step that asks it by its own move (sunna#157),

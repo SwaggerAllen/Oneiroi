@@ -51,7 +51,11 @@ defmodule Oneiroi.Sunna.Commands.Queue do
         :source,
         :template_version,
         :checkin,
-        :session
+        :session,
+        :timing,
+        :settings,
+        :opened_by,
+        :enabled
       ],
       bounds: [slug: 64, title: 200, template: 64]
   end

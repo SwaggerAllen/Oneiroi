@@ -133,6 +133,18 @@ defmodule Oneiroi.Sunna.Rules do
   @doc "See `QueueRules.spec_of/2`."
   defexport(spec_of(spec, id), span: false, do: QueueRules.spec_of(spec, id))
 
+  @doc "See `QueueRules.step_settings/2`."
+  defexport(step_settings(settings, id), span: false, do: QueueRules.step_settings(settings, id))
+
+  @doc "See `QueueRules.backlog_place?/1`."
+  defexport(backlog_place?(task), span: false, do: QueueRules.backlog_place?(task))
+
+  @doc "See `QueueRules.task_timing/1`."
+  defexport(task_timing(task), span: false, do: QueueRules.task_timing(task))
+
+  @doc "See `QueueRules.timing/1`."
+  defexport(timing(given), span: false, do: QueueRules.timing(given))
+
   @doc "See `QueueRules.holder_fault/1`."
   defexport(holder_fault(specs), span: false, do: QueueRules.holder_fault(specs))
 

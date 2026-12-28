@@ -206,7 +206,9 @@ defmodule Oneiroi.Sunna.Queue.Service do
     with :ok <- member(household_id, actor),
          :ok <- Restream.ensure(household_id),
          {:ok, source} <- source(household_id, attrs[:source]),
-         {:ok, layers} <- QueueTemplates.layers_for(household_id, attrs, owner) do
+         {:ok, layers} <- QueueTemplates.layers_for(household_id, attrs, owner),
+         {:ok, timing} <- opening_timing(attrs[:timing]),
+         {:ok, opened_by} <- opened_by(attrs[:opened_by], actor) do
       command = %C.OpenTask{
         actor: actor,
         at: Clock.now(),
@@ -223,7 +225,9 @@ defmodule Oneiroi.Sunna.Queue.Service do
         links: List.wrap(attrs[:links]),
         builders: Reads.builders(household_id),
         source: source,
-        template_version: template_version(household_id, attrs)
+        template_version: template_version(household_id, attrs),
+        timing: timing,
+        opened_by: opened_by
       }
 
       # Numbered by the household, then opened on its own stream
@@ -241,6 +245,31 @@ defmodule Oneiroi.Sunna.Queue.Service do
       {:ok, n}
     end
   end
+
+  # A task's timing (sunna/queue#36): plain values, each optional.
+  defp opening_timing(given) do
+    case Rules.timing(given) do
+      {:ok, timing} ->
+        {:ok, timing}
+
+      {:error, why} ->
+        {:error, Error.new(:sunna_queue_invalid, :sunna_queue_task_timing, named: why)}
+    end
+  end
+
+  # What opened a task when no person did (sunna/queue#36): given by the
+  # platform's own jobs alone (a schedule's opening), never by a member.
+  defp opened_by(nil, _actor), do: {:ok, nil}
+
+  defp opened_by(%{} = given, %Actor{kind: kind}) when kind in [:job, :platform],
+    do: {:ok, Map.new(given, fn {k, v} -> {to_string(k), v} end)}
+
+  defp opened_by(_given, _actor),
+    do:
+      {:error,
+       Error.new(:sunna_queue_not_yours, :sunna_queue_task_opened_by,
+         named: "only the platform says what opened a task; a member's opening is her own"
+       )}
 
   # The version of its template a task copies (sunna#90, #205), held on
   # its own record; none for layers given whole.

@@ -130,7 +130,7 @@ defmodule Oneiroi.Sunna.Queue.Projector do
           slot: Household.get(spec, :slot),
           type: Household.get(spec, :type),
           plugin: Household.get(spec, :plugin),
-          settings: Household.get(spec, :settings),
+          settings: Rules.step_settings(e.settings, Household.get(spec, :id)),
           assignee: coder(Household.get(spec, :assignee)),
           status: if(imported, do: "done", else: "pending"),
           view: if(imported, do: "done", else: "waiting"),
@@ -159,6 +159,9 @@ defmodule Oneiroi.Sunna.Queue.Projector do
         owner: e.owner,
         index_doc: e.index,
         checkin: e.checkin,
+        # Its timing and what opened it when no person did (sunna/queue#36).
+        timing: e.timing,
+        opened_from: e.opened_by,
         # A delegated session's fire, frozen, and its record to come
         # (sunna#264, seshat#194); its entry opened open by the fire.
         session: session_row(e.session),

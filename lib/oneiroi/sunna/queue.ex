@@ -30,6 +30,7 @@ defmodule Oneiroi.Sunna.Queue do
   alias Oneiroi.Sunna.Queue.State
   alias Oneiroi.Sunna.Queue.Task.Listening
   alias Oneiroi.Sunna.Queue.Templates
+  alias Oneiroi.Sunna.Rules
 
   @doc false
   # The kinds this subsystem builds, gathered by `Oneiroi.Sunna.errors/0` (apsu#93).
@@ -78,6 +79,17 @@ defmodule Oneiroi.Sunna.Queue do
 
   @doc "See `Household.me/1`."
   defexport(me(actor), do: Household.me(actor))
+
+  @doc """
+  Whether a task has a backlog place (sunna/queue#36, sunna/work#9):
+  false only for one a schedule opened. A task as any read gives it.
+  """
+  @spec backlog_place?(map()) :: boolean()
+  defexport(backlog_place?(task), span: false, do: Rules.backlog_place?(task))
+
+  @doc "A task's timing (sunna/queue#36), `%{scheduled_for, time_zone, closes_at}`, or nil."
+  @spec task_timing(map()) :: map() | nil
+  defexport(task_timing(task), span: false, do: Rules.task_timing(task))
 
   @doc "See `Moves.dispatch_move/1`."
   defexport(dispatch_move(command), do: Moves.dispatch_move(command))

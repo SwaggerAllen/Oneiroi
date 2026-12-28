@@ -164,7 +164,10 @@ defmodule Oneiroi.Sunna.Queue.Task do
         source: c.source,
         checkin: c.checkin,
         template_version: c.template_version,
-        session: c.session
+        session: c.session,
+        timing: c.timing,
+        settings: c.settings,
+        opened_by: c.opened_by
       }
     end
   end
@@ -230,7 +233,7 @@ defmodule Oneiroi.Sunna.Queue.Task do
     acts =
       for {layer, i} <- Enum.with_index(e.layers), spec <- layer, into: s.acts do
         act = Acts.activity_from(spec, e.number, i < start)
-        {act.id, act}
+        {act.id, Map.put(act, :settings, setting_of(e.settings, act.id))}
       end
 
     task = %{
@@ -252,7 +255,11 @@ defmodule Oneiroi.Sunna.Queue.Task do
       escalation: nil,
       reruns: [],
       held: nil,
-      removed: %{}
+      removed: %{},
+      # What it hands its steps (sunna/queue#36): its timing, and what
+      # opened it when no person did; nil for each on an older task.
+      timing: e.timing,
+      opened_from: e.opened_by
     }
 
     task = if e.session, do: Session.opened(task, e.session), else: task
@@ -280,4 +287,6 @@ defmodule Oneiroi.Sunna.Queue.Task do
       part -> part
     end
   end
+
+  defp setting_of(settings, id), do: Rules.step_settings(settings, id)
 end
