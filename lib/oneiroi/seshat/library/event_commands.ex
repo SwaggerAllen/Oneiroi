@@ -66,7 +66,7 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
         |> Map.merge(old)
         |> proposed(c, a)
 
-      row = row(c, "pattern", fields, [])
+      row = row(c, "pattern", corrects(c, fields), [])
       {:ok, pattern_rows(c, row, [row])}
     end
   end
@@ -82,7 +82,7 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
         |> put_some("supersedes", supersedes)
         |> proposed(c, a)
 
-      row = row(c, "time", fields, [])
+      row = row(c, "time", corrects(c, fields), [])
       {:ok, if(pass?(c), do: [row], else: time_rows(c, row, [row]))}
     end
   end
@@ -133,13 +133,13 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
       match?(%{"proposed" => true}, p) ->
         if accepted?(c, part),
           do: refuse("Already accepted: it is yours now; end or correct it instead."),
-          else: {:ok, [row(c, "decline", %{"part" => part}, [p])]}
+          else: {:ok, [row(c, "decline", with_side(%{"part" => part}, p), [p])]}
 
       match?(%{"op" => "propose_remap"}, p) ->
-        {:ok, [row(c, "decline_remap", %{"part" => part}, [p])]}
+        {:ok, [row(c, "decline_remap", with_side(%{"part" => part}, p), [p])]}
 
       match?(%{"op" => "propose_join"}, p) ->
-        {:ok, [row(c, "decline_join", %{"part" => part}, [p])]}
+        {:ok, [row(c, "decline_join", with_side(%{"part" => part}, p), [p])]}
 
       true ->
         refuse("Name a pending proposal: a pattern, a time, a remap or a join.")
@@ -149,7 +149,8 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
   defp run(c, "end", %{"part" => part} = a, _) do
     with %{in_force: true} = v <- EventView.version(c.doc.event, part),
          {:ok, at} <- from(c, a["at"]) do
-      {:ok, [row(c, "end", %{"part" => part, "at" => at}, [find(c, v.id)])]}
+      version = find(c, v.id)
+      {:ok, [row(c, "end", with_side(%{"part" => part, "at" => at}, version), [version])]}
     else
       {:error, _} = e -> e
       _ -> refuse("Name a version in force.")
@@ -165,9 +166,14 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
 
   defp run(c, "cite", a, _) do
     case occurrence(c, a["occurrence"] || a["at"]) do
-      {:ok, id, []} -> {:ok, [cited(c, id)]}
-      {:ok, id, mints} -> {:ok, Enum.map(mints, &Map.put(&1, "citation", c.noun <> "#" <> id))}
-      error -> error
+      {:ok, id, []} ->
+        {:ok, [cited(c, id)]}
+
+      {:ok, id, mints} ->
+        {:ok, Enum.map(mints, &Map.put(&1, "citation", &1["noun"] <> "#" <> id))}
+
+      error ->
+        error
     end
   end
 
@@ -186,7 +192,8 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
         |> put_some("supersedes", earlier)
         |> Map.put("text", status_words(status, w))
 
-      status = NounBook.row("status", c.noun, c.by, superseding(c, fields, earlier))
+      side = mints |> Enum.map(& &1["noun"]) |> List.first() || side_of(c, minted)
+      status = NounBook.row("status", side, c.by, superseding(c, fields, earlier))
       {:ok, held_for(mints, status) ++ [status]}
     end
   end
@@ -211,7 +218,8 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
       # It carries the narrowest of what it touches: the observation and
       # each occurrence it names (kumbukumbu/memory#19).
       held = mints ++ Enum.map(existing_rows(c, ids), &find(c, &1))
-      attach = row(c, "attach", %{"part" => part, "occurrences" => ids}, [obs | held])
+      fields = with_side(%{"part" => part, "occurrences" => ids}, obs)
+      attach = row(c, "attach", fields, [obs | held])
       {:ok, held_for(mints, attach) ++ [attach]}
     else
       nil -> refuse("Name an observation of this event.")
@@ -222,7 +230,7 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
   defp run(c, "confirm", %{"part" => part}, _) do
     case Enum.find(c.doc.history, &(&1["id"] == part and &1["op"] == "place")) do
       nil -> refuse("Name a placement.")
-      p -> {:ok, [row(c, "confirm", %{"part" => part}, [p])]}
+      p -> {:ok, [row(c, "confirm", with_side(%{"part" => part}, p), [p])]}
     end
   end
 
@@ -232,7 +240,7 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
   defp run(c, "remap", a, _) do
     with {:ok, id} <- minted(c, a["occurrence"]),
          {:ok, slot, v} <- slot(c, a["slot"] || a["at"]) do
-      fields = %{"occurrence" => id, "slot" => slot}
+      fields = %{"occurrence" => id, "slot" => slot, "noun" => side_of(c, minting_row(c, id))}
       fields = put_some(fields, "proposal", a["proposal"])
       proposal = if a["proposal"], do: [find(c, a["proposal"])], else: []
       refs = [find(c, minting_row(c, id)) | in_force_refs(c.rows, v.id)] ++ proposal
@@ -264,7 +272,8 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
       # It carries and requires what it considered, each slot's version
       # and any occurrence minted there (kumbukumbu/memory#19).
       considered = for k <- keys, ref <- considered_rows(c, k), uniq: true, do: ref
-      {:ok, [row(c, "candidate", %{"part" => part, "considered" => keys}, [obs | considered])]}
+      fields = with_side(%{"part" => part, "considered" => keys}, obs)
+      {:ok, [row(c, "candidate", fields, [obs | considered])]}
     else
       _ -> refuse("Name the observation and the occurrences considered, by local day and time.")
     end
@@ -316,19 +325,24 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
         {ids, mints} = hold(c, entries)
 
         place =
-          NounBook.row("place", c.noun, if(pass?(c), do: c.by, else: "platform"), %{
-            "part" => obs["id"],
-            "occurrences" => ids,
-            "reason" => %{
-              "words" => words,
-              "source_time" => obs["observed"],
-              "version" => version
-            },
-            "local_zone" => local,
-            "labels" => union([obs, main(c) | mints]),
-            "requires" =>
-              Enum.uniq([obs["id"] | Enum.map(mints, & &1["id"])] ++ existing_rows(c, ids))
-          })
+          NounBook.row(
+            "place",
+            obs["noun"] || c.noun,
+            if(pass?(c), do: c.by, else: "platform"),
+            %{
+              "part" => obs["id"],
+              "occurrences" => ids,
+              "reason" => %{
+                "words" => words,
+                "source_time" => obs["observed"],
+                "version" => version
+              },
+              "local_zone" => local,
+              "labels" => union([obs, main(c) | mints]),
+              "requires" =>
+                Enum.uniq([obs["id"] | Enum.map(mints, & &1["id"])] ++ existing_rows(c, ids))
+            }
+          )
 
         held_for(mints, place) ++ [place]
 
@@ -353,7 +367,12 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
               row(
                 c,
                 op,
-                %{"occurrence" => one, "slot" => slot, "text" => a["text"]},
+                %{
+                  "occurrence" => one,
+                  "slot" => slot,
+                  "text" => a["text"],
+                  "noun" => side_of(c, minting_row(c, one))
+                },
                 [find(c, minting_row(c, one)) | in_force_refs(c.rows, v.id)]
               )
             ]}
@@ -485,7 +504,7 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
     t = EventView.current_time(c.doc.event)
     refs = in_force_refs(c.rows, t.id)
 
-    NounBook.row("mint", c.noun, c.by, %{
+    NounBook.row("mint", side_of(c, t.id), c.by, %{
       "occurrence" => Ecto.UUID.generate(),
       "slot" => %{"once" => true},
       "labels" => union(refs ++ [main(c)]),
@@ -497,7 +516,7 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
     [vid, start] = String.split(key, "@", parts: 2)
     refs = in_force_refs(c.rows, vid)
 
-    NounBook.row("mint", c.noun, c.by, %{
+    NounBook.row("mint", side_of(c, vid), c.by, %{
       "occurrence" => Ecto.UUID.generate(),
       "slot" => %{"version" => vid, "start" => start},
       "labels" => union(refs ++ [main(c)]),
@@ -515,11 +534,13 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
 
   defp cited(c, id) do
     # Already held: the citation, with nothing written.
+    side = side_of(c, minting_row(c, id))
+
     %{
       "op" => "cite",
-      "noun" => c.noun,
+      "noun" => side,
       "occurrence" => id,
-      "citation" => c.noun <> "#" <> id,
+      "citation" => side <> "#" <> id,
       "written" => false
     }
   end
@@ -606,7 +627,10 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
     for v <- event.versions,
         v.in_force,
         is_nil(v.to) or NaiveDateTime.compare(T.bound(v.to), now) == :gt do
-      row(c, "end", %{"part" => v.id, "at" => at}, [find(c, v.id), cause])
+      row(c, "end", %{"part" => v.id, "at" => at, "noun" => cause["noun"] || c.noun}, [
+        find(c, v.id),
+        cause
+      ])
     end
   end
 
@@ -631,7 +655,7 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
       slot = %{"version" => v["id"], "start" => NaiveDateTime.to_iso8601(start)}
 
       [
-        NounBook.row("remap", c.noun, c.by, %{
+        NounBook.row("remap", side_of(c, occ.row), c.by, %{
           "occurrence" => occ.id,
           "slot" => slot,
           "labels" => union([v, find(c, occ.row), cause | in_force_refs(c.rows, t.id)]),
@@ -677,7 +701,7 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
       refuse("Already accepted.")
     else
       with {:ok, decided, touched} <- decided(c, p) do
-        fields = Map.merge(%{"part" => p["id"], "decided" => true}, decided)
+        fields = Map.merge(with_side(%{"part" => p["id"], "decided" => true}, p), decided)
         {:ok, accepting(c, p, row(c, "accept", fields, [p | touched]))}
       end
     end
@@ -808,7 +832,7 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
         {:ok, nearest} <- [nearest(changed.event, zone, from_where(now), effective)] do
       refs = [find_in(rows, occ.row), cause | in_force_refs(rows, nearest["version"])]
 
-      NounBook.row("propose_remap", c.noun, "platform", %{
+      NounBook.row("propose_remap", find_in(rows, occ.row)["noun"] || c.noun, "platform", %{
         "occurrence" => occ.id,
         "slot" => nearest,
         "text" => "Not generated since the change; the nearest slot from when it takes effect.",
@@ -921,6 +945,22 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
   end
 
   defp find(c, id), do: find_in(c.rows, id)
+
+  # A row about one version, time, occurrence or part sits on the side
+  # that thing is on, whichever name she used while the events were
+  # merged, so a split leaves it there (kumbukumbu/memory#14).
+  defp side_of(c, id), do: find(c, id)["noun"] || c.noun
+
+  defp with_side(fields, %{"noun" => noun}) when is_binary(noun),
+    do: Map.put(fields, "noun", noun)
+
+  defp with_side(fields, _), do: fields
+
+  # A correction is about the version or time it corrects.
+  defp corrects(c, %{"supersedes" => old} = fields) when is_binary(old),
+    do: Map.put(fields, "noun", side_of(c, old))
+
+  defp corrects(_c, fields), do: fields
 
   # A row and, when it is a proposal, the accept that put it in force.
   defp in_force_refs(rows, id) do

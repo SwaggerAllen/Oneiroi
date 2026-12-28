@@ -2896,4 +2896,157 @@ defmodule Oneiroi.Seshat.EventMemoryTest do
   end
 
   defp filing(c, number), do: Enum.find(Seshat.memory_filings(c.id), &(&1.number == number))
+
+  # ---- 65.10r6 2: after a split, rows go with their thing's side ----
+
+  defp merged(c) do
+    {a, _} = group(c)
+    b = event(c, "Tuesday group")
+    bv = weekly(c, b, ["tue"], ["19:00"], "2026-12-08")
+    {a, b, bv}
+  end
+
+  defp held_in?(c, n, citation), do: read(c, n, citation) != nil
+
+  test "65.10r6 2: naming one event, a citation of the other's slot mints on that side and names it; a split leaves it there",
+       c do
+    {a, b, _} = merged(c)
+    write(c, "merge", %{"noun" => a, "other" => b})
+    rows = write(c, "cite", %{"noun" => a, "at" => "2026-12-22T19:00"})
+    assert row(rows, "mint")["noun"] == b
+    citation = hd(rows)["citation"]
+    assert citation == b <> "#" <> row(rows, "mint")["occurrence"]
+    assert cite(c, a, "2026-12-22T19:00") == citation
+
+    write(c, "split", %{"noun" => a})
+    refute held_in?(c, a, citation)
+    assert held_in?(c, b, citation)
+    refute read(c, b, citation).not_generated_since
+    assert cite(c, b, "2026-12-22T19:00") == citation
+    assert for(r <- minted(c), do: r["occurrence"]) == [occ_id(citation)]
+  end
+
+  test "65.10r6 2: naming one event, a cancellation of the other's held occurrence goes with it, and a split keeps it cancelled",
+       c do
+    {a, b, _} = merged(c)
+    held = cite(c, b, "2026-12-22T19:00")
+    write(c, "merge", %{"noun" => a, "other" => b})
+    rows = write(c, "status", %{"noun" => a, "occurrence" => held, "status" => "cancelled"})
+    assert row(rows, "status")["noun"] == b
+    assert read(c, a, held).due == "cancelled"
+
+    write(c, "split", %{"noun" => a})
+    assert read(c, b, held).due == "cancelled"
+    refute Enum.any?(doc(c, a).history, &(&1["op"] == "status"))
+  end
+
+  test "65.10r6 2: naming one event, accepting the other's pending pattern goes with it, and a split keeps it in force",
+       c do
+    tue = %{"every" => "week", "weekdays" => ["tue"], "times" => ["19:00"]}
+    {a, _} = group(c)
+    b = event(c, "Tuesday group")
+    p = proposal(c, b, "pattern", %{"rule" => tue, "from" => "2026-12-08"})
+    write(c, "merge", %{"noun" => a, "other" => b})
+    acc = accept(c, a, p["id"])
+    assert Enum.find(history(c), &(&1["id"] == acc))["noun"] == b
+
+    write(c, "split", %{"noun" => a})
+    assert [{_, 1}, {_, 0}, {_, 0}, {_, 1}, {_, 0}, {_, 1}] = week(c, b)
+    assert doc(c, b).event.proposals == []
+    assert [{_, 0}, {_, 1}, {_, 0}, {_, 0}, {_, 1}, {_, 0}] = week(c, a)
+  end
+
+  test "65.10r6 2: a pattern recorded while merged belongs to the event she named",
+       c do
+    {a, b, _} = merged(c)
+    write(c, "merge", %{"noun" => a, "other" => b})
+    weekly(c, b, ["mon"], ["19:00"], "2026-12-20")
+    write(c, "split", %{"noun" => a})
+    assert count(c, b, "2026-12-21") == 1
+    assert count(c, a, "2026-12-21") == 0
+    assert count(c, a, "2026-12-24") == 1
+  end
+
+  test "65.10r6 2: an end she makes goes with its version; an end a change writes stays on the change's side, so a split gives the other its pattern back",
+       c do
+    {a, b, bv} = merged(c)
+    write(c, "merge", %{"noun" => a, "other" => b})
+    ended = write(c, "end", %{"noun" => a, "part" => bv, "at" => "2026-12-20"})
+    assert row(ended, "end")["noun"] == b
+    write(c, "split", %{"noun" => a})
+    assert [{_, 1}, {_, 0}, {_, 0}, {_, 0}, {_, 0}, {_, 0}] = week(c, b)
+
+    {x, y, _} = merged(c)
+    write(c, "merge", %{"noun" => x, "other" => y})
+    rows = write(c, "time", %{"noun" => x, "when" => %{"at" => "2026-12-20T15:00"}})
+    assert [_, _] = ends = Enum.filter(rows, &(&1["op"] == "end"))
+    assert Enum.all?(ends, &(&1["noun"] == x))
+    assert week(c, x) |> Enum.map(&elem(&1, 1)) |> Enum.sum() == 0
+    write(c, "split", %{"noun" => x})
+    assert [{_, 1}, {_, 0}, {_, 0}, {_, 1}, {_, 0}, {_, 1}] = week(c, y)
+    assert [{_, 0}, {_, 0}, {_, 0}, {_, 0}, {_, 0}, {_, 0}] = week(c, x)
+    assert count(c, x, "2026-12-20") == 1
+  end
+
+  test "65.10r6 2: a row given the other side's noun reaches the same readers: none where its version is out of reach, and a reader who cannot reach the merge finds it on that side",
+       c do
+    {a, _} = group(c)
+    b = event(c, "Tuesday group")
+    weekly(c, b, ["tue"], ["19:00"], "2026-12-08", %{"source" => c.private})
+    write(c, "merge", %{"noun" => a, "other" => b})
+    mint = c |> write("cite", %{"noun" => a, "at" => "2026-12-22T19:00"}) |> id("mint")
+
+    reached = fn reader ->
+      Enum.any?(docs(c, reader), &Enum.any?(&1.history, fn r -> r["id"] == mint end))
+    end
+
+    assert reached.(:resident)
+    assert reached.(c.sponsor)
+    refute reached.(c.house)
+
+    {x, _} = group(c)
+    y = event(c, "Tuesday group")
+    weekly(c, y, ["tue"], ["19:00"], "2026-12-08")
+    merge = c |> write("merge", %{"noun" => x, "other" => y}) |> id("merge")
+    held = cite(c, x, "2026-12-22T19:00")
+    narrow(c, x, merge)
+    assert doc(c, x, c.house).sides == [x]
+    assert read(c, x, held, c.house) == nil
+    assert read(c, y, held, c.house).due == "due"
+    assert read(c, x, held).due == "due"
+  end
+
+  test "65.10r6 2: naming one event, a correction of the other's version goes with it, and a split keeps it corrected",
+       c do
+    {a, b, bv} = merged(c)
+    write(c, "merge", %{"noun" => a, "other" => b})
+    rows = weekly(c, a, ["wed"], ["19:00"], "2026-12-08", %{"supersedes" => bv})
+    assert Enum.find(history(c), &(&1["id"] == rows))["noun"] == b
+    write(c, "split", %{"noun" => a})
+    assert count(c, b, "2026-12-23") == 1
+    assert count(c, b, "2026-12-22") == 0
+    assert count(c, a, "2026-12-23") == 0
+    assert count(c, a, "2026-12-24") == 1
+  end
+
+  test "65.10r6 2: a remap of one side's occurrence onto the other side's slot stays with the occurrence; after the split it reads not generated since",
+       c do
+    {a, b, bv} = merged(c)
+    held = cite(c, a, "2026-12-24T19:00")
+    write(c, "merge", %{"noun" => a, "other" => b})
+
+    rows =
+      write(c, "remap", %{
+        "noun" => b,
+        "occurrence" => held,
+        "slot" => %{"version" => bv, "start" => "2026-12-22T19:00:00"}
+      })
+
+    assert row(rows, "remap")["noun"] == a
+    assert count(c, a, "2026-12-22") == 1
+    write(c, "split", %{"noun" => a})
+    assert read(c, a, held).not_generated_since
+    assert read(c, b, held) == nil
+    assert count(c, b, "2026-12-22") == 1
+  end
 end
