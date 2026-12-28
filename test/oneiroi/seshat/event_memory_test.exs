@@ -3226,4 +3226,82 @@ defmodule Oneiroi.Seshat.EventMemoryTest do
     assert read(c, b, held) == nil
     assert count(c, b, "2026-12-22") == 1
   end
+
+  # ---- 65.10r7 2: a mint and a placement take their side's labels ----
+
+  # A's name private, B's name and pattern common: naming A while merged
+  # mints on B, and the mint carries B's create labels, not A's.
+  defp private_merged(c) do
+    a = event(c, "Thursday group", %{"source" => c.private})
+    weekly(c, a, ["thu"], ["19:00"], "2026-11-01")
+    b = event(c, "Tuesday group")
+    weekly(c, b, ["tue"], ["19:00"], "2026-12-08")
+    write(c, "merge", %{"noun" => a, "other" => b})
+    {a, b}
+  end
+
+  defp create_labels(c, n), do: Enum.find(history(c), &(&1["id"] == n))["labels"]
+
+  defp household_held?(c, n, citation, mint) do
+    seen = doc(c, n, c.house)
+
+    seen != nil and read(c, n, citation, c.house) != nil and
+      Enum.any?(seen.history, &(&1["id"] == mint))
+  end
+
+  test "65.10r7 2: naming the event with a private name, a citation of the other's slot mints with the other's labels; after a split the household reads it there",
+       c do
+    {a, b} = private_merged(c)
+    rows = write(c, "cite", %{"noun" => a, "at" => "2026-12-22T19:00"})
+    mint = row(rows, "mint")
+    assert mint["noun"] == b
+    citation = hd(rows)["citation"]
+
+    write(c, "split", %{"noun" => a})
+    assert household_held?(c, b, citation, mint["id"])
+    assert read(c, b, citation, c.house).due == "due"
+    assert mint["labels"] == create_labels(c, b)
+    refute mint["labels"] == create_labels(c, a)
+  end
+
+  test "65.10r7 2 guard: naming the event with a common name, a citation of its own slot mints with its labels; after a split the household reads it there",
+       c do
+    {a, b} = private_merged(c)
+    rows = write(c, "cite", %{"noun" => b, "at" => "2026-12-22T19:00"})
+    mint = row(rows, "mint")
+    assert mint["noun"] == b
+    assert mint["labels"] == create_labels(c, b)
+    citation = hd(rows)["citation"]
+
+    write(c, "split", %{"noun" => a})
+    assert household_held?(c, b, citation, mint["id"])
+    assert read(c, b, citation, c.house).due == "due"
+  end
+
+  test "65.10r7 2: naming the event with a private name, an observation placed on the other's slot mints with the other's labels, and the placement with its own side's",
+       c do
+    {a, b} = private_merged(c)
+
+    rows =
+      observe(c, a, "Good one tonight", %{
+        "refers" => "today",
+        "observed" => "2026-12-22T21:00:00Z"
+      })
+
+    obs = row(rows, "observe")
+    place = row(rows, "place")
+    mint = row(rows, "mint")
+    assert place["noun"] == a
+    assert mint["noun"] == b
+    assert mint["for"] == place["id"]
+    assert mint["labels"] == create_labels(c, b)
+    assert Enum.all?(create_labels(c, a), &(&1 in place["labels"]))
+    assert %{how: "placed", occurrences: [occ]} = placed(c, a, obs["id"])
+    assert occ == mint["occurrence"]
+
+    write(c, "split", %{"noun" => a})
+    # What holds it is A's private placement, so the household still
+    # reaches no trace of it in B.
+    refute Enum.any?(doc(c, b, c.house).history, &(&1["id"] == mint["id"]))
+  end
 end

@@ -338,7 +338,7 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
                 "version" => version
               },
               "local_zone" => local,
-              "labels" => union([obs, main(c) | mints]),
+              "labels" => union([obs, main_of(c, obs["noun"] || c.noun) | mints]),
               "requires" =>
                 Enum.uniq([obs["id"] | Enum.map(mints, & &1["id"])] ++ existing_rows(c, ids))
             }
@@ -507,7 +507,7 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
     NounBook.row("mint", side_of(c, t.id), c.by, %{
       "occurrence" => Ecto.UUID.generate(),
       "slot" => %{"once" => true},
-      "labels" => union(refs ++ [main(c)]),
+      "labels" => union(refs ++ [main_of(c, side_of(c, t.id))]),
       "requires" => Enum.map(refs, & &1["id"])
     })
   end
@@ -519,7 +519,7 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
     NounBook.row("mint", side_of(c, vid), c.by, %{
       "occurrence" => Ecto.UUID.generate(),
       "slot" => %{"version" => vid, "start" => start},
-      "labels" => union(refs ++ [main(c)]),
+      "labels" => union(refs ++ [main_of(c, side_of(c, vid))]),
       "requires" => Enum.map(refs, & &1["id"])
     })
   end
@@ -978,6 +978,13 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
   defp main(c),
     do:
       Enum.find(c.doc.names, &(&1["op"] == "create" and &1["noun"] == c.noun)) || hd(c.doc.names)
+
+  # The name of the side a row sits on, whose domain it carries: a row
+  # on the other side of a merge carries that side's name, not the one
+  # she used, so a split leaves it readable where it went
+  # (kumbukumbu/memory#14, #19).
+  defp main_of(c, side),
+    do: Enum.find(c.doc.names, &(&1["op"] == "create" and &1["noun"] == side)) || main(c)
 
   defp find_in(rows, id), do: Enum.find(rows, &(&1["id"] == id)) || %{"id" => id, "labels" => []}
 
