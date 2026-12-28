@@ -626,6 +626,9 @@ describe('screen:next-shell, the citation picker', () => {
     expect(within(region).getByText('Private: only you and Lily can open this version until she promotes it')).toBeTruthy();
     fireEvent.click(within(region).getByRole('button', { name: 'Propose promotion' }));
     const letter = (await screen.findByLabelText('Your letter to Lily')) as HTMLTextAreaElement;
+    // No "+" in the letter: it is prewritten around the one citation it proposes (client#47, 195.8/q1).
+    expect(region.contains(letter)).toBe(true);
+    expect(within(region).queryByRole('button', { name: 'Add a citation' })).toBeNull();
     expect(letter.value).toContain(want);
     expect(letter.value).toContain(C2);
     await waitFor(() => expect((screen.getByLabelText('Address') as HTMLSelectElement).value).toBe('The house conversation'));
@@ -760,6 +763,8 @@ describe('Propose promotion where her citation opens (client#51)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Propose promotion' }));
     const letter = (await screen.findByLabelText('Your letter to Lily')) as HTMLTextAreaElement;
     expect(letter.value).toContain(`lily@${SRV}:design/week.md@${A}`);
+    // Where her citation opens too, the letter has no "+" (client#47, 195.8/q1).
+    expect(screen.queryByRole('button', { name: 'Add a citation' })).toBeNull();
   });
 
   it('shows nothing when the reach read refuses (not her witness) or the document is held', async () => {
