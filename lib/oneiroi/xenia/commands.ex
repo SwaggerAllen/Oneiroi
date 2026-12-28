@@ -90,7 +90,7 @@ defmodule Oneiroi.Xenia.Commands do
     use Oneiroi.Command, decision: true, fields: [:id, :key]
   end
 
-  # Presence (xenia#20): the witness's switch and the account read from;
+  # Presence (xenia#26): the witness's switch and the account read from;
   # the follow list fetched; the mask; a day's pass drawn; an item read;
   # an interaction staged, decided, sent or failed.
   defmodule SetPresence do
@@ -111,15 +111,26 @@ defmodule Oneiroi.Xenia.Commands do
 
   defmodule DrawPass do
     use Oneiroi.Command,
-      fields: [:id, :day, :accounts, :pool, :ranked, :serendipity, :cap, :reads]
+      fields: [
+        :id,
+        :day,
+        :accounts,
+        :pool,
+        :ranked,
+        :serendipity,
+        :cap,
+        :reads,
+        :task,
+        :household
+      ]
   end
 
   defmodule ReadItem do
-    use Oneiroi.Command, fields: [:id, :pass, :item]
+    use Oneiroi.Command, fields: [:id, :pass, :item, :task]
   end
 
   defmodule StageInteraction do
-    use Oneiroi.Command, fields: [:id, :item, :kind, :text, :supersedes]
+    use Oneiroi.Command, fields: [:id, :pass, :task, :item, :kind, :text, :supersedes]
   end
 
   defmodule DecideInteraction do
@@ -127,10 +138,49 @@ defmodule Oneiroi.Xenia.Commands do
   end
 
   defmodule MarkInteractionSent do
-    use Oneiroi.Command, fields: [:id, :number, :url]
+    use Oneiroi.Command, fields: [:id, :number, :url, :token]
   end
 
   defmodule FailInteraction do
-    use Oneiroi.Command, fields: [:id, :number, :reason]
+    use Oneiroi.Command, fields: [:id, :number, :reason, :posted, :token]
+  end
+
+  # Influencer (xenia#26 to #31): the witness's attestations, the pass's
+  # finish, Close the day, the platform's settlement, a later step bound
+  # to its pass, the reader's claim, the uncertain sweep and his retry.
+  defmodule AttestPresence do
+    use Oneiroi.Command, decision: true, fields: [:id, :what]
+  end
+
+  defmodule FinishPass do
+    use Oneiroi.Command, fields: [:id, :pass, :task]
+  end
+
+  defmodule CloseDay do
+    use Oneiroi.Command, decision: true, fields: [:id, :pass]
+  end
+
+  defmodule SettleDay do
+    use Oneiroi.Command, fields: [:id, :task, :note]
+  end
+
+  defmodule SettleLegacy do
+    use Oneiroi.Command, fields: [:id, :note]
+  end
+
+  defmodule OpenStep do
+    use Oneiroi.Command, fields: [:id, :pass, :task, :step, :act, :gated]
+  end
+
+  defmodule ClaimInteraction do
+    use Oneiroi.Command, fields: [:id, :number, :token, :task]
+  end
+
+  defmodule SweepUncertain do
+    use Oneiroi.Command, fields: [:id, :before]
+  end
+
+  defmodule RetryInteraction do
+    use Oneiroi.Command, decision: true, fields: [:id, :number, :release_at]
   end
 end

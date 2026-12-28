@@ -1,6 +1,6 @@
 defmodule Oneiroi.Xenia.Substack do
   @moduledoc """
-  The Substack reads presence makes (xenia#20), on public endpoints
+  The Substack reads presence makes (xenia#26), on public endpoints
   verified 2026-11-15 without signing in: a profile's public
   subscriptions, a publication's posts and a person's notes since a
   time, each with its likes, comments and restacks, and an item's whole
