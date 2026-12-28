@@ -58,7 +58,7 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
          {:ok, rule} <- checked(T.rule(a["rule"] || %{})),
          {:ok, from} <- from(c, a["from"]),
          {:ok, until} <- optional_bound(a["until"]),
-         {:ok, old} <- earlier(c, a),
+         {:ok, old} <- earlier(c, a, from),
          {:ok, fields} <- sourced.(a) do
       fields =
         fields
@@ -226,12 +226,17 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
     end
   end
 
+  # A remap made by accepting a proposal rests on that proposal too, so
+  # a reader who cannot reach it never sees that she accepted it
+  # (kumbukumbu/memory#19).
   defp run(c, "remap", a, _) do
     with {:ok, id} <- minted(c, a["occurrence"]),
          {:ok, slot, v} <- slot(c, a["slot"] || a["at"]) do
       fields = %{"occurrence" => id, "slot" => slot}
       fields = put_some(fields, "proposal", a["proposal"])
-      {:ok, [row(c, "remap", fields, [find(c, minting_row(c, id)), find(c, v.id)])]}
+      proposal = if a["proposal"], do: [find(c, a["proposal"])], else: []
+      refs = [find(c, minting_row(c, id)) | in_force_refs(c.rows, v.id)] ++ proposal
+      {:ok, [row(c, "remap", fields, refs)]}
     end
   end
 
@@ -345,10 +350,12 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
          do:
            {:ok,
             [
-              row(c, op, %{"occurrence" => one, "slot" => slot, "text" => a["text"]}, [
-                find(c, minting_row(c, one)),
-                find(c, v.id)
-              ])
+              row(
+                c,
+                op,
+                %{"occurrence" => one, "slot" => slot, "text" => a["text"]},
+                [find(c, minting_row(c, one)) | in_force_refs(c.rows, v.id)]
+              )
             ]}
   end
 
@@ -471,25 +478,30 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
     Enum.filter(EventView.within(c.doc.event, zone, a, b), &(is_nil(exact) or &1.start == exact))
   end
 
+  # A mint rests on what its slot derives from: the time or version,
+  # and the accept that put it in force when it was a proposal
+  # (kumbukumbu/memory#19).
   defp mint_row(c, "once") do
     t = EventView.current_time(c.doc.event)
+    refs = in_force_refs(c.rows, t.id)
 
     NounBook.row("mint", c.noun, c.by, %{
       "occurrence" => Ecto.UUID.generate(),
       "slot" => %{"once" => true},
-      "labels" => union([find(c, t.id), main(c)]),
-      "requires" => [t.id]
+      "labels" => union(refs ++ [main(c)]),
+      "requires" => Enum.map(refs, & &1["id"])
     })
   end
 
   defp mint_row(c, key) do
     [vid, start] = String.split(key, "@", parts: 2)
+    refs = in_force_refs(c.rows, vid)
 
     NounBook.row("mint", c.noun, c.by, %{
       "occurrence" => Ecto.UUID.generate(),
       "slot" => %{"version" => vid, "start" => start},
-      "labels" => union([find(c, vid), main(c)]),
-      "requires" => [vid]
+      "labels" => union(refs ++ [main(c)]),
+      "requires" => Enum.map(refs, & &1["id"])
     })
   end
 
@@ -533,16 +545,18 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
   # ---- patterns and kind changes ----
 
   # What a new version stands to: a correction supersedes one over its
-  # whole validity, a change ends the open one at its own start.
-  defp earlier(c, %{"supersedes" => old}) when is_binary(old) do
+  # whole validity; a change ends, at its own start, every version still
+  # in force then or after (the fold does it, kumbukumbu/memory#13), and
+  # names the last of them.
+  defp earlier(c, %{"supersedes" => old}, _from) when is_binary(old) do
     case EventView.version(c.doc.event, old) do
       %{in_force: true} -> {:ok, %{"supersedes" => old}}
       _ -> refuse("Name a version in force to correct.")
     end
   end
 
-  defp earlier(c, a) do
-    open = Enum.filter(c.doc.event.versions, &(&1.in_force and is_nil(&1.to)))
+  defp earlier(c, a, from) do
+    open = in_force_from(c.doc.event, from, nil)
 
     case {a["changes"], open} do
       {old, _} when is_binary(old) ->
@@ -566,8 +580,21 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
       else: refuse("Name the one-off time it corrects.")
   end
 
-  # Recurring to one-off: the open versions end at the change.
-  defp ends(%{doc: %{event: %{form: "recurring"} = event}} = c) do
+  # The versions in force at `from` or after it, `except` aside.
+  defp in_force_from(event, from, except) do
+    at = T.bound(from)
+
+    Enum.filter(
+      event.versions,
+      &(&1.in_force and &1.id != except and
+          (is_nil(&1.to) or NaiveDateTime.compare(T.bound(&1.to), at) == :gt))
+    )
+  end
+
+  # Recurring to one-off: the open versions end at the change. Each end
+  # rests on the time, or the accept, that caused it, so a reader who
+  # cannot reach that never sees the pattern stop (kumbukumbu/memory#19).
+  defp ends(%{doc: %{event: %{form: "recurring"} = event}} = c, cause) do
     now =
       Clock.now()
       |> DateTime.shift_zone!(zone(c))
@@ -579,18 +606,21 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
     for v <- event.versions,
         v.in_force,
         is_nil(v.to) or NaiveDateTime.compare(T.bound(v.to), now) == :gt do
-      row(c, "end", %{"part" => v.id, "at" => at}, [find(c, v.id)])
+      row(c, "end", %{"part" => v.id, "at" => at}, [find(c, v.id), cause])
     end
   end
 
-  defp ends(_), do: []
+  defp ends(_, _), do: []
 
   # One-off to recurring: its held occurrence binds to the first
   # version's slot at that time if one falls there, else stays explicit.
+  # The remap rests on the occurrence, the time it bound by, the version
+  # and the act that recorded or accepted it (kumbukumbu/memory#19).
   defp binds(
          %{doc: %{event: %{form: "one_off"} = event}} = c,
          %{"rule" => rule, "from" => from} = v,
-         accepting
+         accepting,
+         cause
        ) do
     with %{} = occ <- Enum.find(event.occurrences, &(&1.slot == %{"once" => true})),
          %{} = t <- EventView.current_time(event),
@@ -604,8 +634,13 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
         NounBook.row("remap", c.noun, c.by, %{
           "occurrence" => occ.id,
           "slot" => slot,
-          "labels" => union([v, find(c, occ.row)]),
-          "requires" => [occ.row, v["id"]]
+          "labels" => union([v, find(c, occ.row), cause | in_force_refs(c.rows, t.id)]),
+          "requires" =>
+            Enum.uniq([
+              occ.row,
+              v["id"],
+              cause["id"] | Enum.map(in_force_refs(c.rows, t.id), & &1["id"])
+            ])
         })
       ]
     else
@@ -613,20 +648,23 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
     end
   end
 
-  defp binds(_, _, _), do: []
+  defp binds(_, _, _, _), do: []
 
   # What recording a pattern does beside its own row: the one-off's held
   # occurrence bound to its slot, and a remap proposed for each minted
   # occurrence it stops generating (kumbukumbu/memory#13, #14).
+  # Both rest on the act that made the change, the pattern or the
+  # accept, which leads `rows` (kumbukumbu/memory#19).
   defp pattern_rows(c, pattern, rows, accepting \\ false) do
-    rows = rows ++ binds(c, pattern, accepting)
-    rows ++ remap_proposals(c, rows)
+    cause = hd(rows)
+    rows = rows ++ binds(c, pattern, accepting, cause)
+    rows ++ remap_proposals(c, rows, pattern, cause)
   end
 
   # What recording a one-off time does beside its own row: a recurring
   # event's open versions end at the change (kumbukumbu/memory#13).
   defp time_rows(c, time, rows) do
-    if time["supersedes"], do: rows, else: ends(c) ++ rows
+    if time["supersedes"], do: rows, else: ends(c, hd(rows)) ++ rows
   end
 
   # Accepting works out again what the proposal changes from what is in
@@ -660,13 +698,14 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
     end
   end
 
+  # A change ends every version in force from its start on, each only
+  # where a reader reaches it (the fold, kumbukumbu/memory#13), so the
+  # accept rests on the proposal alone, as her recording it would; the
+  # version it names is a pointer the read drops where it is not reached.
   defp decided(c, %{"op" => "pattern"} = p) do
-    open =
-      Enum.filter(c.doc.event.versions, &(&1.in_force and is_nil(&1.to) and &1.id != p["id"]))
-
-    case List.last(open) do
+    case List.last(in_force_from(c.doc.event, p["from"], p["id"])) do
       nil -> {:ok, %{"changes" => nil}, []}
-      v -> {:ok, %{"changes" => v.id}, [find(c, v.id)]}
+      v -> {:ok, %{"changes" => v.id}, []}
     end
   end
 
@@ -743,18 +782,22 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
     [vid, start] = String.split(key, "@", parts: 2)
     slot = %{"version" => vid, "start" => start}
     minted = for occ <- c.doc.event.occurrences, occ.slot == slot, do: find(c, occ.row)
-    [find(c, vid) | minted]
+    in_force_refs(c.rows, vid) ++ minted
   end
 
   # A minted occurrence no version generates any more: the platform
-  # proposes the nearest slot of what is now in force, within a week and
-  # nearer than any other, and never makes the remap.
-  defp remap_proposals(c, new) do
+  # proposes the nearest slot from where the change takes effect on, so
+  # a slot of what is in force there, within a week and nearer than any
+  # other, or nothing; it never makes the remap. The proposal rests on
+  # the act that stopped the occurrence being generated
+  # (kumbukumbu/memory#14, #19).
+  defp remap_proposals(c, new, pattern, cause) do
     before = c.doc.event
     rows = c.rows ++ new
     docs = NounView.project(rows, fn _ -> true end)
     changed = NounView.find(docs, c.noun)
     zone = zone(c)
+    effective = effective(changed.event, pattern, zone)
 
     for occ <- changed.event.occurrences,
         match?(%{"version" => _}, occ.slot),
@@ -762,22 +805,37 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
         now = EventView.derive(changed.event, occ, zone),
         was.generated and not now.generated,
         not Enum.any?(new, &(&1["op"] == "remap" and &1["occurrence"] == occ.id)),
-        {:ok, nearest} <- [nearest(changed.event, zone, now.interval.from)] do
+        {:ok, nearest} <- [nearest(changed.event, zone, now.interval.from, effective)] do
+      refs = [find_in(rows, occ.row), cause | in_force_refs(rows, nearest["version"])]
+
       NounBook.row("propose_remap", c.noun, "platform", %{
         "occurrence" => occ.id,
         "slot" => nearest,
-        "text" => "Not generated since; the nearest slot of the version now in force.",
-        "labels" => union([find_in(rows, occ.row), find_in(rows, nearest["version"])]),
-        "requires" => [occ.row, nearest["version"]]
+        "text" => "Not generated since the change; the nearest slot from when it takes effect.",
+        "labels" => union(refs),
+        "requires" => refs |> Enum.map(& &1["id"]) |> Enum.uniq()
       })
     end
   end
 
-  defp nearest(event, zone, at) do
+  # The instant a change takes effect: the new version's start.
+  defp effective(event, pattern, zone) do
+    case EventView.version(event, pattern["id"]) do
+      %{from: from} when is_binary(from) -> T.instant(T.bound(from), zone)
+      _ -> nil
+    end
+  end
+
+  defp nearest(_event, _zone, _at, nil), do: :none
+
+  defp nearest(event, zone, at, effective) do
     found =
       event
       |> EventView.within(zone, DateTime.add(at, -7, :day), DateTime.add(at, 7, :day))
-      |> Enum.filter(&(&1.occurrence == nil and String.contains?(&1.key, "@")))
+      |> Enum.filter(
+        &(&1.occurrence == nil and String.contains?(&1.key, "@") and
+            DateTime.compare(&1.interval.from, effective) != :lt)
+      )
       |> Enum.map(&{abs(DateTime.diff(&1.interval.from, at)), &1})
       |> Enum.sort_by(&elem(&1, 0))
 
@@ -856,6 +914,18 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
   end
 
   defp find(c, id), do: find_in(c.rows, id)
+
+  # A row and, when it is a proposal, the accept that put it in force.
+  defp in_force_refs(rows, id) do
+    r = find_in(rows, id)
+
+    accepts =
+      if r["proposed"] == true,
+        do: Enum.filter(rows, &(&1["op"] == "accept" and &1["part"] == id)),
+        else: []
+
+    [r | accepts]
+  end
 
   # The event's own name, whose domain its acts carry beside their own.
   defp main(c),
