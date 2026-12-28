@@ -198,6 +198,28 @@ defmodule Oneiroi.Brain.ParagraphRecallTest do
     refute Enum.any?(embedded_texts(), &(&1 =~ "work line"))
   end
 
+  test "a turn with an image and no words has nothing to compare: no embedding, no traversal, nothing by recency (example 31)",
+       c do
+    Fake.embed_texts_probe(self())
+
+    {:ok, 1} =
+      Kumbukumbu.add_bookmark(
+        c.id,
+        %{session_key: c.key, anchor_ref: "older", line: "line", summary: "line"},
+        c.actor
+      )
+
+    turn = Map.merge(c.turn, %{session_key: c.key, mode: :normal})
+    {_, index} = Assembly.turn_sections(c.row, turn, "")
+    assert index.splat.reason == :nothing_to_compare
+    assert index.text =~ "No anchors: there was nothing to compare."
+    assert index.common == []
+    assert index.traversal == []
+    # Only the bookmark's own words are embedded, for its own index;
+    # nothing is asked for the turn.
+    assert Enum.uniq(embedded_texts()) -- ["line line"] == []
+  end
+
   # 2026-12-24: every paragraph of a long work session's turn read the
   # same big turns of that session again, and each copy was held to the
   # end of the turn's recall, about 1.5 GB of them. A turn is read once.
