@@ -1205,9 +1205,20 @@ defmodule Oneiroi.Sunna.Work.Loop do
           |> sessions_switched(resident_id)
           |> Queue.queue_order()
 
+        # Her coder's steps of tasks with no backlog place (sunna/coder#4):
+        # offered for her handoff ahead of every backlog step, after a
+        # ready session step of hers, each held by what holds any step
+        # besides the backlog (questions, a task's wait, a slot).
+        scheduled_handoffs =
+          for c <- order.not_scheduled,
+              Map.get(c, :scheduled_checkin) == true,
+              handoff?(resident_id, c),
+              is_nil(Rules.work_decision_step_hold(Map.drop(c, [:scheduled_checkin, :order]))),
+              do: c
+
         {spent, left} =
           order.scheduled
-          |> handoffs_first(resident_id)
+          |> handoffs_first(resident_id, scheduled_handoffs)
           |> Enum.map(&Map.put(&1, :failed, failed_out(failures, &1.act, retries)))
           |> Enum.split_with(&(Map.get(runs, &1.act, 0) >= bound or &1.failed != nil))
 
@@ -1264,12 +1275,12 @@ defmodule Oneiroi.Sunna.Work.Loop do
   # worker, so it never waits behind her own runs; each part keeps the
   # one order within it.
   # A ready delegated session of hers comes before both (sunna#265).
-  defp handoffs_first(cards, resident_id) do
+  defp handoffs_first(cards, resident_id, scheduled_handoffs) do
     {sessions, rest} =
       Enum.split_with(cards, &(Map.get(&1, :session) == true and &1.view == "ready"))
 
     {handoffs, hers} = Enum.split_with(rest, &handoff?(resident_id, &1))
-    sessions ++ handoffs ++ hers
+    sessions ++ scheduled_handoffs ++ handoffs ++ hers
   end
 
   # While her agreement has delegated sessions off, no session step of
@@ -1294,6 +1305,15 @@ defmodule Oneiroi.Sunna.Work.Loop do
 
   defp line_runs?(resident_id, card),
     do: card.assignee == her(resident_id) or handoff?(resident_id, card)
+
+  @doc """
+  The step her line's check would start next, of every task (sunna#265,
+  sunna/coder#4), or nil.
+  """
+  def next_card(resident_id) do
+    {card, _spent, _resting} = activities(resident_id, [], MapSet.new())
+    card
+  end
 
   @doc """
   Her step on one task of her household's queue her line would run now
@@ -1986,7 +2006,8 @@ defmodule Oneiroi.Sunna.Work.Loop do
     recall_of(page, Enum.find(List.flatten(page.layers), &(&1.act_id == act)))
   end
 
-  defp recall_of(page, a) do
+  @doc "A run's recall parts for step `a` of `page` (kumbukumbu#251), as `activity_recall/3` reads them."
+  def recall_of(page, a) do
     step = a && if(a.artifact, do: "#{a.type}: #{a.artifact}", else: a.type)
     rounds = review_rounds(page.history)
     note = a && a.note && String.trim(a.note)
@@ -2009,6 +2030,32 @@ defmodule Oneiroi.Sunna.Work.Loop do
         words = String.trim(note),
         words != "",
         do: words
+  end
+
+  @doc """
+  The first turn's note of step `a` of `page` for her, as her line's run
+  of it would open (sunna#86): a step of hers in a task with no backlog
+  place, started by its holder (sunna/work#9), gets the same guidance and
+  close rule as one her line starts.
+  """
+  def first_note(resident_id, key, page, a) do
+    left =
+      case allowance(resident_id) do
+        {:ok, left} -> left
+        _spent -> "none"
+      end
+
+    prompt = if handoff?(resident_id, a), do: "queue_handoff", else: "queue_work"
+
+    render_first(
+      prompt,
+      resident_id,
+      key,
+      {page.task.household_id, page.task.number, a.act_id},
+      page,
+      a,
+      left
+    )
   end
 
   defp render_first(prompt, resident_id, key, {h, task, act}, page, a, left) do

@@ -191,12 +191,26 @@ defmodule Oneiroi.Sunna.Queue.Task do
 
   defp scheduled_move(s, c) do
     case s.tasks[Map.get(c, :task)] do
-      %{scheduled: true} -> checkin_move(c)
+      %{scheduled: true} -> if checkin_step?(s, c), do: checkin_move(c), else: :ok
       _ -> :ok
     end
   end
 
+  # The schedule-only rule holds for a check-in's own steps and the task
+  # as a whole; another step of a task with no backlog place, started by
+  # who holds it, moves as any step of hers does (sunna/work#9,
+  # sunna/coder#4).
+  defp checkin_step?(s, c) do
+    case Map.get(s.acts, Map.get(c, :act)) do
+      %{type: "checkin-" <> _} -> true
+      %{type: _other} -> false
+      nil -> true
+    end
+  end
+
   defp checkin_move(%{actor: %{kind: :job, id: "checkins"}}), do: :ok
+  # A step started by its holder (sunna/work#9), its run's moves.
+  defp checkin_move(%{actor: %{kind: :job, id: "plugins"}}), do: :ok
 
   defp checkin_move(%type{})
        when type in [C.NoteTask, C.DropTask, C.SkipActivity, C.BlockActivity], do: :ok

@@ -1122,26 +1122,75 @@ defmodule Oneiroi.Sunna.Queue.Service do
   waits on it; then it leaves the backlog, what finished and the task
   lists, its page still read by its number.
   """
-  def archive(household_id, task, note, %Actor{} = actor),
-    do:
-      on_task(household_id, actor, %C.ArchiveTask{
-        actor: actor,
-        at: Clock.now(),
-        id: household_id,
-        task: task,
-        note: note
-      })
+  def archive(household_id, task, note, %Actor{} = actor) do
+    with :ok <- settled(household_id, task, actor),
+         do:
+           on_task(household_id, actor, %C.ArchiveTask{
+             actor: actor,
+             at: Clock.now(),
+             id: household_id,
+             task: task,
+             note: note
+           })
+  end
 
-  @doc "Drops a task, with a note: it counts as complete, releasing what waits on it (§1)."
-  def drop(household_id, task, note, %Actor{} = actor),
-    do:
-      on_task(household_id, actor, %C.DropTask{
-        actor: actor,
-        at: Clock.now(),
-        id: household_id,
-        task: task,
-        note: note
-      })
+  @doc """
+  Drops a task, with a note: it counts as complete, releasing what waits
+  on it (§1). Each activity whose plugin declares a settlement is settled
+  first, and the drop waits for all of them (sunna/queue#37).
+  """
+  def drop(household_id, task, note, %Actor{} = actor) do
+    with :ok <- settled(household_id, task, actor),
+         do:
+           on_task(household_id, actor, %C.DropTask{
+             actor: actor,
+             at: Clock.now(),
+             id: household_id,
+             task: task,
+             note: note
+           })
+  end
+
+  @doc """
+  Settlement, then the drop (sunna/queue#37): whatever drops the task (a
+  person's drop, an expiry), each activity whose plugin declares a
+  settlement settled first with its own reasons, the drop only once all
+  have finished. Safe to run again: a crash before the drop is finished
+  by the next attempt, and a task already closed drops nothing.
+  """
+  def drop_settled(household_id, task, %Actor{} = actor, note) do
+    case Reads.task(household_id, task) do
+      %{task: %{status: "open"}} ->
+        with :ok <- Ports.impl!(:settlement).settle_task(household_id, task) do
+          command = %C.DropTask{
+            actor: actor,
+            at: Clock.now(),
+            id: household_id,
+            task: task,
+            note: note
+          }
+
+          case TaskMoves.dispatch_move(command) do
+            {:ok, _} -> :ok
+            refused -> refused
+          end
+        end
+
+      _closed_or_none ->
+        :ok
+    end
+  end
+
+  # The settlement a drop waits for (sunna/queue#37), for a member's drop:
+  # a member who may not drop it is refused by the drop itself.
+  defp settled(household_id, task, actor) do
+    with :ok <- member(household_id, actor) do
+      case Reads.task(household_id, task) do
+        %{task: %{status: "open"}} -> Ports.impl!(:settlement).settle_task(household_id, task)
+        _closed -> :ok
+      end
+    end
+  end
 
   @doc "Makes a numbered batch of the backlog (sunna#264), a witness's; answers its number."
   def make_batch(household_id, name, %Actor{} = actor) do
@@ -1287,7 +1336,12 @@ defmodule Oneiroi.Sunna.Queue.Service do
   defp on_task(h, actor, %type{} = c)
        when type in [C.ReopenActivity, C.BlockActivity, C.DropTask, C.SkipActivity] do
     with :ok <- member(h, actor) do
-      case Reads.task(h, c.task) do
+      page = Reads.task(h, c.task)
+
+      case if(checkin_step?(page, c),
+             do: page,
+             else: page && Map.update!(page, :task, &Map.put(&1, :checkin, nil))
+           ) do
         %{task: %{checkin: s}} when is_map(s) and type == C.ReopenActivity ->
           checkin_step().retry_step(h, c.task, c.act, c.note, actor)
 
@@ -1308,6 +1362,19 @@ defmodule Oneiroi.Sunna.Queue.Service do
   defp on_task(household_id, actor, command) do
     with :ok <- member(household_id, actor), do: moved(household_id, command)
   end
+
+  # A check-in's own step, or the task as a whole: the check-ins' to
+  # move. Another plugin's step of a task with no backlog place moves as
+  # any (sunna/work#9).
+  defp checkin_step?(%{layers: layers}, %{act: act}) when is_binary(act) do
+    case Enum.find(List.flatten(layers), &(&1.act_id == act)) do
+      %{type: "checkin-" <> _} -> true
+      %{} -> false
+      nil -> true
+    end
+  end
+
+  defp checkin_step?(_page, _command), do: true
 
   defp reopen_session(h, c, resident_id) do
     if Sessions.on?(resident_id),

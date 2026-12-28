@@ -16,6 +16,11 @@ defmodule Oneiroi.Sunna.Rules.Plugins do
   # The manifest sources, each a module with `manifests/0`. A plugin's
   # own file adds itself here (checkin, influencer).
   @sources [Builtin]
+  # Manifest sources a build adds by configuration, each a module with
+  # `manifests/0` named as an atom (the suite's test plugin, which the
+  # runs' examples use): resolved by their own verbs when an activity
+  # names no plugin and the table does not name its type.
+  @configured Application.compile_env(:oneiroi, [__MODULE__, :sources], [])
 
   @table %{
     "draft" => "queue.draft",
@@ -36,7 +41,7 @@ defmodule Oneiroi.Sunna.Rules.Plugins do
 
   @doc "Every manifest, latest version of each key."
   @spec all() :: [Manifest.t()]
-  def all, do: Enum.flat_map(@sources, & &1.manifests())
+  def all, do: Enum.flat_map(@sources ++ @configured, & &1.manifests())
 
   @doc "The fixed table an activity with no plugin resolves by (sunna/queue#27)."
   @spec table() :: %{String.t() => String.t()}
@@ -83,9 +88,22 @@ defmodule Oneiroi.Sunna.Rules.Plugins do
   def resolve(act) do
     case field(act, :plugin) do
       ref when is_binary(ref) -> manifest(ref)
-      _none -> manifest(Map.get(@table, field(act, :type)))
+      _none -> by_type(field(act, :type))
     end
   end
+
+  defp by_type(type) do
+    case Map.get(@table, type) do
+      nil -> configured(type)
+      key -> manifest(key)
+    end
+  end
+
+  defp configured(type),
+    do:
+      @configured
+      |> Enum.flat_map(& &1.manifests())
+      |> Enum.find(&(type in &1.verbs))
 
   @doc "The key an activity is dispatched by, or nil."
   @spec key(map()) :: String.t() | nil

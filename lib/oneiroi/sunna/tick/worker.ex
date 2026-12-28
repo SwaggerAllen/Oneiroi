@@ -205,6 +205,10 @@ defmodule Oneiroi.Sunna.Tick.Worker do
   # turn: free time ran above first, and care outranks work.
   defp work(resident_id) do
     if Work.due?(resident_id), do: Work.enqueue_check(resident_id)
+    # Plugin steps' runs a crash left between their parts, and tasks
+    # with no backlog place whose steps are started by who holds them
+    # (sunna/work#9, #10).
+    _ = Work.tick_steps(resident_id)
     :ok
   end
 

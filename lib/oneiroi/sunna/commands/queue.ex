@@ -198,6 +198,13 @@ defmodule Oneiroi.Sunna.Commands.Queue do
     use Oneiroi.Command, fields: [:id, :task, :act], decision: true
   end
 
+  # The platform's one act skipping the steps whose plugins found nothing
+  # to do as their layer opened (sunna/queue#35): `skips` in order, each
+  # `%{"act", "words"}`, a gated step before the review guarding it.
+  defmodule SkipNothingToDo do
+    use Oneiroi.Command, fields: [:id, :task, :skips, :note]
+  end
+
   # `waits`: the house's tasks and what each waits on, as the caller read
   # them (`%{known: [n], waits: %{n => [m]}}`, sunna#124), against which a
   # block naming another task is checked for cycles.
