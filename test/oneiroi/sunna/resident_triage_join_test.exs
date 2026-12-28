@@ -130,9 +130,17 @@ defmodule Oneiroi.Sunna.ResidentTriageJoinTest do
     arrange(c, [%{task: top, open: true}, %{batch: b, tasks: [], open: true}])
 
     for actor <- [c.me, c.andrew] do
-      assert refused(c, "batch_place", %{batch: b, tasks: [n]}, actor) =~ "queue_triage_accept"
+      placed = refused(c, "batch_place", %{batch: b, tasks: [n]}, actor)
+      assert placed =~ ~s{queue (action: "triage_accept")}
       assert refused(c, "batch_unplace", %{tasks: [n]}, actor) =~ "in triage"
-      assert refused(c, "backlog_move", %{task: n, to: "top"}, actor) =~ "queue_triage_accept"
+
+      assert refused(c, "backlog_move", %{task: n, to: "top"}, actor) =~
+               ~s{queue (action: "triage_accept")}
+
+      # Named as calls, so the verb grammar spells them its way (brain/tools#10).
+      verbs = Oneiroi.Brain.Tools.Verbs.respell(placed)
+      for tool <- ~w(accept_filing fold_filing drop_filing), do: assert(verbs =~ tool)
+      refute verbs =~ "queue (action:"
 
       out =
         lines(
@@ -148,7 +156,7 @@ defmodule Oneiroi.Sunna.ResidentTriageJoinTest do
 
       assert length(out) == 4
       for line <- out, do: assert(%{result: "refused", reason: "T" <> _} = line)
-      assert Enum.all?(out, &(&1.reason =~ "queue_triage_drop"))
+      assert Enum.all?(out, &(&1.reason =~ ~s{queue (action: "triage_drop")}))
     end
 
     assert %{triage: "open", status: "open", batch: nil} = task(c, n)

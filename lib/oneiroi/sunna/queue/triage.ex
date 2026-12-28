@@ -401,7 +401,7 @@ defmodule Oneiroi.Sunna.Queue.Triage do
       n ->
         refuse(
           :triage,
-          "T#{n} is in triage, outside the backlog: it leaves triage only by its decision, accept, fold or drop (queue_triage_accept, queue_triage_fold, queue_triage_drop)"
+          "T#{n} is in triage, outside the backlog: it leaves triage only by its decision, accept, fold or drop (queue (action: \"triage_accept\"), queue (action: \"triage_fold\"), queue (action: \"triage_drop\"))"
         )
     end
   end
