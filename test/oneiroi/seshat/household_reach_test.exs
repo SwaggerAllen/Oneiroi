@@ -166,4 +166,30 @@ defmodule Oneiroi.Seshat.HouseholdReachTest do
 
     assert [%{reach: "held", commit: nil}] = reach(ctx, ["design/note.md"])
   end
+
+  # 195.9: the promotion's recheck (kumbukumbu#215) leans on the follow
+  # that reads a journal row by its day and number, never its day whole.
+  test "a journal row is no copy's source; a copy of its day has none to read again, and the read agrees with her promotion",
+       ctx do
+    {:ok, _} = Seshat.journal_add(ctx.id, "2026-12-01", "note", "first row words", ctx.lily)
+    {:ok, _} = Seshat.journal_add(ctx.id, "2026-12-01", "note", "second row words", ctx.lily)
+
+    refused =
+      run(ctx, "document_write", %{path: "design/r.md", from: "#{ctx.slug}:journal/2026-12-01/2"})
+
+    assert refused =~ "nothing was written"
+    assert Repos.text({:resident, ctx.id}, "design/r.md") == nil
+
+    copied =
+      run(ctx, "document_write", %{path: "design/j.md", from: "#{ctx.slug}:journal/2026-12-01"})
+
+    assert copied =~ "Copied from #{ctx.slug}:journal/2026-12-01@"
+    assert Repos.text({:resident, ctx.id}, "design/j.md") =~ "(2) second row words"
+    assert Seshat.Citations.copy_source_sources(ctx.id, "design/j.md", nil) == []
+
+    {:ok, _} = Seshat.classify(ctx.id, "design/j.md", nil, nil, "common", ctx.lily)
+    assert [%{path: "design/j.md", reach: "promotable"}] = reach(ctx, ["design/j.md"])
+    refute run(ctx, "household_promote", %{path: "design/j.md"}) =~ "Not done"
+    assert [%{reach: "open"}] = reach(ctx, ["design/j.md"])
+  end
 end

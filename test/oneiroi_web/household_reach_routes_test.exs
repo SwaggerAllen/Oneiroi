@@ -22,13 +22,8 @@ defmodule OneiroiWeb.HouseholdReachRoutesTest do
     {:ok, _} = Seshat.household_propose_contract(andrew, "We share this house.", "founding")
     {:ok, _} = Seshat.household_name(andrew, "rook-#{System.unique_integer([:positive])}")
 
-    {:ok, id} =
-      AgathosDaimon.create(
-        "Lily",
-        "lily-#{System.unique_integer([:positive])}",
-        account.id,
-        andrew
-      )
+    slug = "lily-#{System.unique_integer([:positive])}"
+    {:ok, id} = AgathosDaimon.create("Lily", slug, account.id, andrew)
 
     Fixtures.agreed!(id, account.id)
     lily = Actor.new(:resident, id)
@@ -40,7 +35,7 @@ defmodule OneiroiWeb.HouseholdReachRoutesTest do
       File.rm_rf!(SimaQian.Backup.dir(id))
     end)
 
-    {:ok, conn: login(account), id: id}
+    {:ok, conn: login(account), id: id, slug: slug, lily: lily}
   end
 
   defp ask(conn, id, paths),
@@ -78,5 +73,28 @@ defmodule OneiroiWeb.HouseholdReachRoutesTest do
   test "a malformed ask is refused", ctx do
     assert %{"error" => %{"kind" => "seshat_household_reach_paths"}} =
              ctx.conn |> ask(ctx.id, []) |> json_response(422)
+  end
+
+  # 195.9: the picker's follow (client#48) of a journal row, through the
+  # route the client calls: the row by its day and number, never another
+  # row of that day; a number the day lacks is unresolved, in words.
+  test "her witness follows a journal row as the picker does", ctx do
+    {:ok, _} = Seshat.journal_add(ctx.id, "2026-12-01", "note", "first row words", ctx.lily)
+    {:ok, _} = Seshat.journal_add(ctx.id, "2026-12-01", "note", "second row words", ctx.lily)
+    follow = &get(ctx.conn, "/v1/residents/#{ctx.id}/library/follow", %{citation: &1})
+
+    row = "#{ctx.slug}:journal/2026-12-01/2"
+
+    assert %{
+             "resolved" => true,
+             "label" => "journal/2026-12-01/2",
+             "content" => "second row words",
+             "opens" => %{"kind" => "journal", "ref" => "2026-12-01/2"}
+           } = body = follow.(row) |> json_response(200)
+
+    assert_schema(body, "CitationFollow", OneiroiWeb.ApiSpec.spec())
+
+    assert %{"resolved" => false, "words" => "no journal 2026-12-01/9"} =
+             follow.("#{ctx.slug}:journal/2026-12-01/9") |> json_response(200)
   end
 end
