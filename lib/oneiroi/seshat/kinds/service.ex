@@ -135,6 +135,22 @@ defmodule Oneiroi.Seshat.Kinds.Service do
       adoption: :none,
       access: :core
     },
+    # Activity plugins' state files and run folders (seshat/kinds#2,
+    # sunna/queue#39, #40): `work/<plugin key>/`, written only by a
+    # plugin's setup and by a live run of the plugin whose root it is
+    # (`Library.WorkFiles.guard/4`), so the platform's own access; read,
+    # indexed and cited as her library is.
+    %{
+      kind: "work",
+      folder: "work",
+      cites: true,
+      has_status: false,
+      layout:
+        "work/<plugin key>/<file>.md and work/<plugin key>/task-<n>/<file>.md: an activity plugin's state and its runs' folders",
+      sidecar: nil,
+      adoption: :none,
+      access: :core
+    },
     # The day's scenes (seshat#52): the bedtime pass writes rows with
     # scene_write, and the file is rendered from them on every write, as
     # the journal's is; never a document write of either party's.
@@ -698,6 +714,7 @@ defmodule Oneiroi.Seshat.Kinds.Service do
     {"research", "Research"},
     {"oracle", "The oracle"},
     {"system", "System"},
+    {"work", "Work"},
     {"wiki", "Wiki"},
     {"posts", "Posts"},
     {"thread", "Threads"},

@@ -328,7 +328,56 @@ defmodule Oneiroi.Seshat.Citations.Resolution do
     end
   end
 
+  # A folder at a commit (seshat/citations#2): its listing there, each
+  # file's path, title and size, every one opening at the same commit.
+  defp own(_reader, r, %{kind: "folder", ref: ref} = c, _opts, _how) do
+    folder = String.trim_trailing(ref, "/")
+    repo = {:resident, r.id}
+
+    with {:ok, commit} when is_binary(commit) <- folder_commit(repo, c[:pin]),
+         {:ok, snapshot} <- SimaQian.repo_snapshot_at(repo, commit) do
+      case SimaQian.repo_under(snapshot, folder <> "/") do
+        [] ->
+          reason(:no_such_revision, path: folder <> "/", pin: c[:pin] || commit)
+
+        paths ->
+          texts = SimaQian.repo_texts_at(repo, commit, paths)
+
+          listing =
+            Enum.map_join(paths, "\n", fn path ->
+              text = Map.get(texts, path, "")
+              "- #{path} · #{file_title(path, text)} · #{byte_size(text)} bytes"
+            end)
+
+          ok(
+            "#{folder}/ at #{String.slice(commit, 0, 12)} (#{length(paths)} files)",
+            opens(r.slug, "folder", folder <> "/", commit: commit),
+            [],
+            listing
+          )
+      end
+    else
+      {:error, %{kind: :sima_qian_repos_ambiguous}} -> reason(:ambiguous_commit)
+      _none -> reason(:no_such_commit)
+    end
+  end
+
   defp own(_reader, r, c, opts, _how), do: document(r, c, opts)
+
+  # A listed file's title (as `Service.title/2` reads one, which names this
+  # module): its frontmatter's, else its first heading, else its name.
+  defp file_title(path, text) do
+    front = Regex.run(~r/\A---\r?\n(?:.*\n)*?title:\s*(.+?)\s*\r?\n(?:.*\n)*?---/, text)
+
+    cond do
+      front -> List.last(front)
+      heading = Regex.run(~r/^#\s+(.+)$/m, text) -> heading |> List.last() |> String.trim()
+      true -> path |> Path.basename() |> Path.rootname()
+    end
+  end
+
+  defp folder_commit(repo, nil), do: SimaQian.repo_head(repo)
+  defp folder_commit(repo, pin), do: SimaQian.repo_resolve(repo, pin)
 
   defp day_row(r, kind, day, n) do
     ref = "#{day}/#{n}"

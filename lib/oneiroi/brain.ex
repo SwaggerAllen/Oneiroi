@@ -359,6 +359,12 @@ defmodule Oneiroi.Brain do
   )
 
   @impl Oneiroi.Sunna.Wake
+  @doc "One operation on a resident's work/ files for a plugin step's run (seshat/kinds#2, sunna/queue#39, #40)."
+  defexport(work_files(resident_id, op, args),
+    do: Oneiroi.Seshat.work_files(resident_id, op, args)
+  )
+
+  @impl Oneiroi.Sunna.Wake
   @doc "One part of a check-in's note (sunna#28), read from records now; nil for a key the brain does not read."
   defexport(checkin_part(resident_id, key),
     do: Turn.checkin_part(resident_id, key, &Tools.receipt_action/2)
