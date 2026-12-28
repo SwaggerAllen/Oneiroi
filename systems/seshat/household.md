@@ -30,6 +30,7 @@ paths:
   - test/oneiroi_web/household_files_routes_test.exs
   - test/oneiroi_web/household_suspension_routes_test.exs
   - test/oneiroi_web/work_threads_routes_test.exs
+  - test/oneiroi_web/task_rounds_route_test.exs
 scope: The household's shelf: threads, documents and ballots in the household's repository, who reads and writes them, reacts, task threads and index documents, promotion, and house retrieval.
 ---
 

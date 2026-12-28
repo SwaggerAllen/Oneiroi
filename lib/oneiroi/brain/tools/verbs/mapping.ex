@@ -434,7 +434,7 @@ defmodule Oneiroi.Brain.Tools.Verbs.Mapping do
     # standing offer she accepts, as she agrees to a contract.
     {"work_consent", "accept", at: [work_reads: %{}]},
     # One earlier work session shared with him: consent, so a tool of its
-    # own (brain/tools#5); publish is the house's, never his.
+    # own (brain/tools#16); publish is the house's, never his.
     {"work_session_share", "share_session", at: [transcript: %{"session_key" => "session"}]},
     # noun-family seeds
     {"seed_cite", "cite", at: [seed: %{"number" => "n"}], rename: %{"moment" => "turn"}},
@@ -522,7 +522,7 @@ defmodule Oneiroi.Brain.Tools.Verbs.Mapping do
     {"surface_proposals", "list", kind: "surface-proposals"}
   ]
 
-  @doc "Handlers with no new call, each named with why (brain/tools#5, brain/tools#12)."
+  @doc "Handlers with no new call, each named with why (brain/tools#16, brain/tools#12)."
   def excluded do
     witness =
       ~w(queue_label_define queue_label_retire queue_batch_make queue_batch_edit queue_batch_open queue_batch_close queue_batch_delete)
@@ -534,7 +534,7 @@ defmodule Oneiroi.Brain.Tools.Verbs.Mapping do
     |> Map.merge(Map.new(resting, &{&1, :resting}))
   end
 
-  @doc "The succession process's actions that stay one noun tool (brain/tools#5)."
+  @doc "The succession process's actions that stay one noun tool (brain/tools#16)."
   def succession_kept do
     ~w(succession_open succession_decline succession_stop succession_catalog succession_pool succession_question succession_tag succession_c0 succession_workspace succession_packet succession_panel succession_screen succession_judge succession_results succession_room succession_evidence succession_nominate succession_nominee succession_encounter succession_consent succession_farewell succession_next)
   end
