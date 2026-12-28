@@ -69,6 +69,8 @@ Reading is the act that earns an interaction, so it is a tool call the
 record keeps rather than a claim; both tools stay open in the day
 because a revision he asks for is best answered while it is fresh.
 
+Text until PR #490.
+
 ## brain#104
 
 The citation scheme already names a turn, and every search hit carries
