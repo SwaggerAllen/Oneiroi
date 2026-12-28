@@ -120,21 +120,24 @@ defmodule Oneiroi.Sunna.Queue.Actions do
     end)
   end
 
-  # A priority given as text ("2", from a tool's string), and a batch
-  # filter's number, read as the numbers they name.
+  # A priority given as text ("2", from a tool's string), a batch
+  # filter's number, and a bulk group's batch and after, read as the
+  # numbers they name.
   defp levels(args) do
     args
     |> level("priority")
     |> level("batch")
     |> Map.update("groups", nil, fn
       groups when is_list(groups) ->
-        Enum.map(groups, &if(is_map(&1), do: level(&1, "priority"), else: &1))
+        Enum.map(groups, &if(is_map(&1), do: numbers(&1), else: &1))
 
       other ->
         other
     end)
     |> then(&if(Map.has_key?(args, "groups"), do: &1, else: Map.delete(&1, "groups")))
   end
+
+  defp numbers(group), do: group |> level("priority") |> level("batch") |> level("after")
 
   defp level(%{} = map, key) do
     case map do

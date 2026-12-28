@@ -883,17 +883,45 @@ defmodule Oneiroi.Sunna.Queue.Triage do
 
     with :ok <- groups_ok(groups),
          :ok <- within_limit(groups) do
-      lines =
-        for g <- groups,
-            n <- g["tasks"],
-            change <- changes(g),
-            do: line(h, n, change, actor, ctx, acts)
-
+      lines = Enum.flat_map(groups, &group_lines(h, &1, actor, ctx, acts))
       {:ok, %{ok: true, lines: lines}}
     end
   end
 
+  # One group's lines, task by task. A placement that names a place
+  # lands the group's tasks in the order given: the first at the place
+  # named, each later one directly after the group's last task now in
+  # the batch, so a refused one is skipped and the rest keep their order
+  # (sunna/queue#20).
+  defp group_lines(h, g, actor, ctx, acts) do
+    tasks = g["tasks"]
+
+    {lines, _anchor} =
+      tasks
+      |> Enum.with_index(1)
+      |> Enum.flat_map_reduce(nil, fn {n, i}, last ->
+        later = Enum.drop(tasks, i)
+
+        task_lines =
+          for change <- changes(g),
+              do: line(h, n, anchored(change, last, later), actor, ctx, acts)
+
+        {task_lines, if(in_batch?(task_lines), do: n, else: last)}
+      end)
+
+    lines
+  end
+
+  defp anchored({"batch", {b, nil}}, _last, _later), do: {"batch", {b, nil, []}}
+  defp anchored({"batch", {b, at}}, nil, later), do: {"batch", {b, at, later}}
+  defp anchored({"batch", {b, _at}}, last, later), do: {"batch", {b, {:after, last}, later}}
+  defp anchored(change, _last, _later), do: change
+
+  defp in_batch?(lines),
+    do: Enum.any?(lines, &(&1.change =~ "place in batch" and &1.result in ["done", "unchanged"]))
+
   @changes ~w(template add remove priority batch out drop)
+  @values ~w(at after batch add remove priority template out)
 
   defp within_limit(groups) do
     count = groups |> Enum.flat_map(& &1["tasks"]) |> Enum.uniq() |> length()
@@ -907,46 +935,81 @@ defmodule Oneiroi.Sunna.Queue.Triage do
       else: :ok
   end
 
-  defp groups_ok(groups) when is_list(groups) and groups != [],
-    do: Enum.find_value(groups, :ok, &group_error/1)
+  defp groups_ok(groups) when is_list(groups) and groups != [] do
+    groups
+    |> Enum.with_index(1)
+    |> Enum.find_value(:ok, fn {g, i} -> group_error(g, i) end)
+  end
 
   defp groups_ok(_), do: refuse(:groups, "Supply groups, a list of {tasks, changes}")
 
-  defp group_error(g) do
+  # Every value of every group is checked before anything changes: a
+  # malformed one refuses the whole call, naming the group by its place
+  # and the field (sunna/queue#20).
+  defp group_error(g, i) when is_map(g) do
     cond do
       not numbered?(g) ->
-        refuse(:groups, "Each group names its tasks, as a list of task numbers")
+        refuse(:groups, "Group #{i}: each group names its tasks, as a list of task numbers")
 
       (extra = Map.keys(g) -- ["tasks", "at", "after" | @changes]) != [] ->
-        refuse(:groups, "Unexpected change #{hd(extra)} in a group")
+        refuse(:groups, "Group #{i}: unexpected change #{hd(extra)} in a group")
+
+      (bad = Enum.find(@values, &malformed?(g, &1))) != nil ->
+        refuse(:groups, "Group #{i}: #{value_words(bad)}; nothing changed")
 
       changes(g) == [] ->
-        refuse(:groups, "A group names at least one change")
+        refuse(:groups, "Group #{i}: a group names at least one change")
 
       true ->
-        drop_error(g)
+        drop_error(g, i)
     end
   end
+
+  defp group_error(_g, i),
+    do: refuse(:groups, "Group #{i}: each group names its tasks, as a list of task numbers")
+
+  defp malformed?(g, k), do: Map.has_key?(g, k) and not value_ok?(k, g[k])
+
+  defp value_ok?(k, v) when k in ["at", "after", "batch", "template"] and is_nil(v), do: true
+  defp value_ok?("at", v), do: v in ["top", "bottom"]
+  defp value_ok?(k, v) when k in ["after", "batch"], do: is_integer(v) and v > 0
+  defp value_ok?(k, v) when k in ["add", "remove"], do: is_list(v) and Enum.all?(v, &is_binary/1)
+  defp value_ok?("priority", v), do: is_nil(v) or v in 1..5 or v == "none"
+  defp value_ok?("template", v), do: Rules.words?(v, Rules.words())
+  defp value_ok?("out", v), do: v == true
+
+  defp value_words("at"), do: "at is top or bottom"
+  defp value_words("after"), do: "after is the number of a task in the batch"
+  defp value_words("batch"), do: "batch is a batch's number"
+  defp value_words("add"), do: "add is a list of labels"
+  defp value_words("remove"), do: "remove is a list of labels"
+
+  defp value_words("priority"),
+    do:
+      "priority is 1 (Now), 2 (Next), 3 (Soon), 4 (Later) or 5 (Maybe never), or none to clear it"
+
+  defp value_words("template"), do: "template is the name of a template"
+  defp value_words("out"), do: "out is true, to take the tasks out of their batch"
 
   defp numbered?(%{"tasks" => [_ | _] = tasks}),
     do: Enum.all?(tasks, &(is_integer(&1) and &1 > 0))
 
   defp numbered?(_), do: false
 
-  defp drop_error(%{"drop" => note} = g) do
+  defp drop_error(%{"drop" => note} = g, i) do
     cond do
       changes(g) != [{"drop", note}] ->
-        refuse(:drop, "A drop shares its group with no other change")
+        refuse(:drop, "Group #{i}: a drop shares its group with no other change")
 
       not (is_binary(note) and String.trim(note) != "") ->
-        refuse(:drop, "A drop needs a note, given as drop")
+        refuse(:drop, "Group #{i}: a drop needs a note, given as drop; nothing changed")
 
       true ->
         nil
     end
   end
 
-  defp drop_error(_g), do: nil
+  defp drop_error(_g, _i), do: nil
 
   defp changes(g) do
     for k <- @changes,
@@ -955,7 +1018,7 @@ defmodule Oneiroi.Sunna.Queue.Triage do
         v not in [nil, []] or k == "priority" do
       case k do
         "batch" ->
-          {"batch", {v, if(g["after"], do: {:after, g["after"]}, else: g["at"] || "bottom")}}
+          {"batch", {v, named_place(g)}}
 
         _ ->
           {k, v}
@@ -998,6 +1061,7 @@ defmodule Oneiroi.Sunna.Queue.Triage do
   defp change_words("add", v), do: "add #{Enum.join(v, ", ")}"
   defp change_words("remove", v), do: "remove #{Enum.join(v, ", ")}"
   defp change_words("template", v), do: "reset onto #{v}"
+  defp change_words("batch", {b, _, _}), do: "place in batch #{b}"
   defp change_words("batch", {b, _}), do: "place in batch #{b}"
   defp change_words("out", _), do: "take out of its batch"
   defp change_words("drop", _), do: "drop"
@@ -1043,23 +1107,27 @@ defmodule Oneiroi.Sunna.Queue.Triage do
     with :ok <- not_triage(h, [n]), do: run_landing(h, n, change, actor, ctx, acts)
   end
 
-  defp run(h, n, {"batch", {b, at}}, actor, ctx, _acts) do
+  # A placement: unchanged when the task is already where it would land
+  # (with no place named, anywhere in the batch; with one, at its anchor
+  # among the batch's members, the group's later tasks set aside),
+  # otherwise placed there, a task of the batch moved within it.
+  defp run(h, n, {"batch", {b, at, later}}, actor, ctx, _acts) do
     board = live(h)
 
-    case task(board, n) do
-      %{batch: ^b} ->
-        :unchanged
+    if there?(board, n, b, at, later) do
+      :unchanged
+    else
+      at = at || "bottom"
 
-      _ ->
-        plain(
-          move(
-            h,
-            "batch_place",
-            %{"batch" => b, "tasks" => [n], "at" => at_arg(at), "after" => after_arg(at)},
-            actor,
-            ctx
-          )
+      plain(
+        move(
+          h,
+          "batch_place",
+          %{"batch" => b, "tasks" => [n], "at" => at_arg(at), "after" => after_arg(at)},
+          actor,
+          ctx
         )
+      )
     end
   end
 
@@ -1096,6 +1164,25 @@ defmodule Oneiroi.Sunna.Queue.Triage do
     do: %{edited: "its layers were edited by hand, and the reset replaced them"}
 
   def edited_words(_), do: %{}
+
+  defp named_place(%{"after" => m}) when not is_nil(m), do: {:after, m}
+  defp named_place(g), do: g["at"]
+
+  defp there?(board, n, b, at, later) do
+    with %{batch: ^b} <- task(board, n),
+         %{tasks: members} <- batch_row(board, b) do
+      here(members -- later, n, at)
+    else
+      _ -> false
+    end
+  end
+
+  defp here(_members, _n, nil), do: true
+  defp here(members, n, "top"), do: List.first(members) == n
+  defp here(members, n, "bottom"), do: List.last(members) == n
+
+  defp here(members, n, {:after, m}),
+    do: Enum.any?(Enum.chunk_every(members, 2, 1, :discard), &(&1 == [m, n]))
 
   defp at_arg({:after, _}), do: nil
   defp at_arg(at), do: at
