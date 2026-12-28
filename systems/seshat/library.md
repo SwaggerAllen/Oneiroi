@@ -27,6 +27,7 @@ paths:
   - test/oneiroi/seshat/name_folders_test.exs
   - test/oneiroi/seshat/nouns_test.exs
   - test/oneiroi/seshat/event_memory_test.exs
+  - test/oneiroi/seshat/event_privacy_property_test.exs
   - test/oneiroi/seshat/palette_test.exs
   - test/oneiroi/seshat/publishing_test.exs
   - test/oneiroi/seshat/rendered_golden_test.exs

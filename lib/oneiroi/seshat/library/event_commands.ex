@@ -587,10 +587,10 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
           else: refuse("Name the version it changes.")
 
       {_, []} ->
-        {:ok, %{}}
+        {:ok, %{"implied" => true}}
 
       {_, list} ->
-        {:ok, %{"changes" => List.last(list).id}}
+        {:ok, %{"changes" => List.last(list).id, "implied" => true}}
     end
   end
 
@@ -739,8 +739,8 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
   # version it names is a pointer the read drops where it is not reached.
   defp decided(c, %{"op" => "pattern"} = p) do
     case List.last(in_force_from(c.doc.event, p["from"], p["id"])) do
-      nil -> {:ok, %{"changes" => nil}, []}
-      v -> {:ok, %{"changes" => v.id}, []}
+      nil -> {:ok, %{"changes" => nil, "implied" => true}, []}
+      v -> {:ok, %{"changes" => v.id, "implied" => true}, []}
     end
   end
 
@@ -905,7 +905,8 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
               DateTime.add(at, -7, :day),
               DateTime.add(at, 7, :day)
             ),
-          DateTime.compare(s.interval.from, effective) != :lt do
+          DateTime.compare(s.interval.from, effective) != :lt,
+          not after_retirement?(event, s.interval.from) do
         {abs(DateTime.diff(s.interval.from, at)), "#{v.id}@#{NaiveDateTime.to_iso8601(s.start)}"}
       end
       |> Enum.sort_by(&elem(&1, 0))
@@ -918,6 +919,13 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
         :none
     end
   end
+
+  defp after_retirement?(%{retired_at: at}, from) when is_binary(at) do
+    {:ok, retired, _} = DateTime.from_iso8601(at)
+    DateTime.compare(from, retired) != :lt
+  end
+
+  defp after_retirement?(_event, _from), do: false
 
   defp slot_of(key) do
     [vid, start] = String.split(key, "@", parts: 2)

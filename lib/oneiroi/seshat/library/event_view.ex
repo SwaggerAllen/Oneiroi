@@ -509,6 +509,7 @@ defmodule Oneiroi.Seshat.Library.EventView do
     rows
     |> Enum.map(fn r -> Enum.reduce(~w(about occurrences), r, &scrub_key(&1, &2, visible)) end)
     |> Enum.map(&unpoint(&1, ids))
+    |> repoint()
     |> Enum.reject(&(&1["op"] in ~w(attach place) and &1["occurrences"] == []))
   end
 
@@ -518,7 +519,11 @@ defmodule Oneiroi.Seshat.Library.EventView do
   # (kumbukumbu/memory#19).
   defp unpoint(%{"op" => op} = r, ids) when op in ~w(pattern time accept remap) do
     Enum.reduce(~w(changes supersedes proposal), r, fn key, r ->
-      if is_binary(r[key]) and not MapSet.member?(ids, r[key]), do: Map.delete(r, key), else: r
+      cond do
+        not is_binary(r[key]) or MapSet.member?(ids, r[key]) -> r
+        key == "changes" -> Map.put(r, key, :repoint)
+        true -> Map.delete(r, key)
+      end
     end)
   end
 
@@ -529,6 +534,55 @@ defmodule Oneiroi.Seshat.Library.EventView do
   end
 
   defp unpoint(r, _), do: r
+
+  # The version a change names, when she named none (the platform's
+  # implied pointer) or the one written is out of this reading's reach,
+  # is the one this reading would have named when the change was
+  # recorded or accepted: the last version in force at its
+  # start or after, among the rows before it as this reading has them,
+  # or none (kumbukumbu/memory#13, #19). So a dropped pointer never shows
+  # that a version this reader cannot reach stood in between.
+  defp repoint(rows) do
+    {out, _} =
+      Enum.map_reduce(rows, [], fn r, before ->
+        r =
+          if r["changes"] == :repoint or (r["implied"] == true and r["op"] in ~w(pattern accept)),
+            do: repointed(r, Enum.reverse(before)),
+            else: r
+
+        {r, [r | before]}
+      end)
+
+    out
+  end
+
+  defp repointed(r, before) do
+    {from, except} = changing(r, before)
+    same = side(Enum.reduce(before, %{}, &joined/2), r["noun"])
+    before = Enum.filter(before, &(&1["noun"] in same))
+
+    case List.last(open_at(fold(before, nil, []).versions, from && T.bound(from), except)) do
+      nil -> Map.delete(r, "changes")
+      id -> Map.put(r, "changes", id)
+    end
+  end
+
+  # The start a change takes effect from, and the version that is the
+  # change itself: an accept's is its proposal's.
+  defp changing(%{"op" => "accept", "part" => p}, before),
+    do: {Enum.find(before, &(&1["id"] == p))["from"], p}
+
+  defp changing(r, _before), do: {r["from"], r["id"]}
+
+  # The versions in force at a start or after it, the change aside.
+  defp open_at(_versions, nil, _except), do: []
+
+  defp open_at(versions, at, except) do
+    for v <- versions,
+        v.in_force and v.id != except,
+        is_nil(v.to) or NaiveDateTime.compare(T.bound(v.to), at) == :gt,
+        do: v.id
+  end
 
   # An observation's attachment to nothing reached is no key at all, so it
   # reads as any observation of the event as a whole.

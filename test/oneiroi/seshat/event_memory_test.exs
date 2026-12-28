@@ -3617,4 +3617,59 @@ defmodule Oneiroi.Seshat.EventMemoryTest do
     ended = write(c, "end", %{"noun" => m, "part" => given}) |> row("end")
     assert zone in ended["requires"]
   end
+
+  # ---- found by the non-interference property (event_privacy_property_test) ----
+
+  defp named_change(c, n, change, reader) do
+    seen = doc(c, n, reader)
+
+    {Enum.find(seen.history, &(&1["id"] == change))["changes"],
+     EventView.version(seen.event, change).changes}
+  end
+
+  test "65.10r8 property 1: a common change after a private correction names, for the household, the version it reads",
+       c do
+    {n, v1} = group(c)
+
+    wed =
+      weekly(c, n, ["wed"], ["19:00"], "2026-11-01", %{"supersedes" => v1, "source" => c.private})
+
+    tue = tue_change(c, n)
+    assert named_change(c, n, tue, :resident) == {wed, wed}
+    assert named_change(c, n, tue, c.house) == {v1, v1}
+    refute Jason.encode!(doc(c, n, c.house)) =~ wed
+
+    # Naming the private version herself: the household reads its own.
+    {m, w1} = group(c)
+
+    wed =
+      weekly(c, m, ["wed"], ["19:00"], "2026-11-01", %{"supersedes" => w1, "source" => c.private})
+
+    fri = weekly(c, m, ["fri"], ["19:00"], "2026-12-15", %{"changes" => wed})
+    assert named_change(c, m, fri, :resident) == {wed, wed}
+    assert named_change(c, m, fri, c.house) == {w1, w1}
+  end
+
+  test "65.10r8 property 2: a common change after a private one-off time names, for the household, the pattern it reads still running",
+       c do
+    {n, v1} = group(c)
+    one_off(c, n, "2026-12-12T15:00", :recorded, %{"source" => c.private})
+    tue = tue_change(c, n)
+    assert named_change(c, n, tue, :resident) == {nil, nil}
+    assert named_change(c, n, tue, c.house) == {v1, v1}
+
+    {m, w1} = group(c)
+    one_off(c, m, "2026-12-12T15:00", :recorded, %{"source" => c.private})
+
+    p =
+      proposal(c, m, "pattern", %{
+        "rule" => %{"every" => "week", "weekdays" => ["tue"], "times" => ["19:00"]},
+        "from" => "2026-12-15"
+      })
+
+    a = accept(c, m, p["id"])
+    seen = doc(c, m, c.house)
+    assert Enum.find(seen.history, &(&1["id"] == a))["changes"] == w1
+    assert EventView.version(seen.event, p["id"]).changes == w1
+  end
 end
