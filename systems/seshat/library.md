@@ -21,6 +21,7 @@ paths:
   - test/fixtures/seshat/**
   - test/oneiroi/seshat/documents_test.exs
   - test/oneiroi/seshat/index_test.exs
+  - test/oneiroi/seshat/index_refusal_test.exs
   - test/oneiroi/seshat/index_cost_test.exs
   - test/oneiroi/seshat/move_test.exs
   - test/oneiroi/seshat/name_folders_test.exs
