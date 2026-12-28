@@ -38,6 +38,9 @@ defmodule Oneiroi.Sunna.Rules.Plugins.Manifest do
     returns: %{reopen: :allowed},
     # advice only (sunna/queue#29): [%{after: true, name: words}]
     suggested_reviews: [],
+    # added by the gates part (xenia#29): plain words the drop sheet shows
+    # before Save when a review guarding this activity is dropped, or nil
+    drop_words: nil,
     # [%{key, words}] (sunna/queue#34)
     preconditions: [],
     # [%{name, scope: :root | :task, fields, initial, opening_fields}] (sunna/queue#39)

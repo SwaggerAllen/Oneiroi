@@ -16,6 +16,10 @@ rehearse_model =
     model -> model
   end
 
+# Activity plugins only the suite has (`Oneiroi.Sunna.Rules.Plugins.TestFixtures`),
+# read by `Oneiroi.Sunna.Rules.Plugins` at compile time.
+config :oneiroi, :test_plugin_sources, [Oneiroi.Sunna.Rules.Plugins.TestFixtures]
+
 config :oneiroi,
        :config_source,
        {Oneiroi.Test.ConfigSource,

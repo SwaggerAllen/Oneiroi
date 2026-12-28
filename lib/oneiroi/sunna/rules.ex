@@ -17,6 +17,7 @@ defmodule Oneiroi.Sunna.Rules do
 
   alias Oneiroi.Sunna.Rules.Assignee
   alias Oneiroi.Sunna.Rules.Errors
+  alias Oneiroi.Sunna.Rules.Gates
   alias Oneiroi.Sunna.Rules.Graph
   alias Oneiroi.Sunna.Rules.Plugins
   alias Oneiroi.Sunna.Rules.QueueRules
@@ -121,8 +122,11 @@ defmodule Oneiroi.Sunna.Rules do
   @doc "See `QueueRules.question_fault/1`."
   defexport(question_fault(specs), span: false, do: QueueRules.question_fault(specs))
 
-  @doc "See `QueueRules.shape_fault/1`."
-  defexport(shape_fault(layers), span: false, do: QueueRules.shape_fault(layers))
+  @doc "See `QueueRules.shape_fault/2`."
+  defexport(shape_fault(layers, excused \\ []),
+    span: false,
+    do: QueueRules.shape_fault(layers, excused)
+  )
 
   @doc "See `QueueRules.short?/2`."
   defexport(short?(text, max), span: false, do: QueueRules.short?(text, max))
@@ -148,17 +152,20 @@ defmodule Oneiroi.Sunna.Rules do
   @doc "See `QueueRules.task_layers/2`."
   defexport(task_layers(n, layers), span: false, do: QueueRules.task_layers(n, layers))
 
-  @doc "See `QueueRules.task_shape_ok/2`."
-  defexport(task_shape_ok(layers, start),
+  @doc "See `QueueRules.task_shape_ok/3`."
+  defexport(task_shape_ok(layers, start, excused \\ []),
     span: false,
-    do: QueueRules.task_shape_ok(layers, start)
+    do: QueueRules.task_shape_ok(layers, start, excused)
   )
 
   @doc "See `QueueRules.template_holders/1`."
   defexport(template_holders(layers), span: false, do: QueueRules.template_holders(layers))
 
-  @doc "See `QueueRules.template_layers/1`."
-  defexport(template_layers(layers), span: false, do: QueueRules.template_layers(layers))
+  @doc "See `QueueRules.template_layers/2`."
+  defexport(template_layers(layers, drops \\ []),
+    span: false,
+    do: QueueRules.template_layers(layers, drops)
+  )
 
   @doc "See `QueueRules.words/0`."
   defexport(words(), span: false, do: QueueRules.words())
@@ -213,6 +220,66 @@ defmodule Oneiroi.Sunna.Rules do
 
   @doc "See `Plugins.guarded?/1`."
   defexport(plugins_guarded?(act), span: false, do: Plugins.guarded?(act))
+
+  @doc "See `Gates.action/1`."
+  defexport(gates_action(act), span: false, do: Gates.action(act))
+
+  @doc "See `Gates.destination/1`."
+  defexport(gates_destination(act), span: false, do: Gates.destination(act))
+
+  @doc "See `Gates.guards?/2`."
+  defexport(gates_guards?(review, act), span: false, do: Gates.guards?(review, act))
+
+  @doc "See `Gates.excused/1`."
+  defexport(gates_excused(drops), span: false, do: Gates.excused(drops))
+
+  @doc "See `Gates.standing/2`."
+  defexport(gates_standing(drops, act_id), span: false, do: Gates.standing(drops, act_id))
+
+  @doc "See `Gates.signature/1`."
+  defexport(gates_signature(spec), span: false, do: Gates.signature(spec))
+
+  @doc "See `Gates.carried/2`."
+  defexport(gates_carried(drops, layers), span: false, do: Gates.carried(drops, layers))
+
+  @doc "See `Gates.carried_excused/1`."
+  defexport(gates_carried_excused(carried), span: false, do: Gates.carried_excused(carried))
+
+  @doc "See `Gates.reviews/1`."
+  defexport(gates_reviews(layers), span: false, do: Gates.reviews(layers))
+
+  @doc "See `Gates.loose_reviews/1`."
+  defexport(gates_loose_reviews(layers), span: false, do: Gates.loose_reviews(layers))
+
+  @doc "See `Gates.review_change/3`."
+  defexport(gates_review_change(old, before_ids, layers),
+    span: false,
+    do: Gates.review_change(old, before_ids, layers)
+  )
+
+  @doc "See `Gates.gate_act_words/1`."
+  defexport(gates_gate_act_words(what), span: false, do: Gates.gate_act_words(what))
+
+  @doc "See `Gates.reopen_refused/1`."
+  defexport(gates_reopen_refused(act), span: false, do: Gates.reopen_refused(act))
+
+  @doc "See `Gates.drop_words/1`."
+  defexport(gates_drop_words(act), span: false, do: Gates.drop_words(act))
+
+  @doc "See `Gates.suggested/1`."
+  defexport(gates_suggested(act), span: false, do: Gates.suggested(act))
+
+  @doc "See `Gates.act_words/4`."
+  defexport(gates_act_words(actor, change, id, note),
+    span: false,
+    do: Gates.act_words(actor, change, id, note)
+  )
+
+  @doc "See `Gates.template_change/5`."
+  defexport(gates_template_change(layers, drops, attrs, actor, at),
+    span: false,
+    do: Gates.template_change(layers, drops, attrs, actor, at)
+  )
 
   @doc "See `WorkDecision.decide/1`."
   defexport(work_decision_decide(facts), span: false, do: WorkDecision.decide(facts))
