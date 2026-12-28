@@ -1,0 +1,738 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { useRef, type ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fail, installApi, type ApiMocks } from '../../../stories/mockApi';
+import { draftKey, useDraft, useDrafts } from '../../state/drafts';
+import { SubjectContext, type Subject } from '../../state/resident';
+import { CitePlus } from './CitePlus';
+import { ProposeFromReach } from './ProposePromotion';
+import { loadRecent, remember } from './recent';
+import type { CiteScope } from './scope';
+import { Markdown } from '../../chat/Markdown';
+
+// The citation picker (client#46 to client#51), held to screen:next-shell's
+// acceptance examples, each test named by its number.
+
+const SRV = 'oneiroi.example';
+const A = 'a'.repeat(40);
+const B = 'b'.repeat(40);
+const C2 = 'c'.repeat(40);
+const LILY = { id: 'r1', slug: 'lily', name: 'Lily' };
+const SCARLETT = { id: 'r2', slug: 'scarlett', name: 'Scarlett' };
+const HOUSE: Subject = { id: 'house', slug: 'house', name: 'The house', kind: 'house' };
+const HER: Subject = { ...LILY, kind: 'resident' };
+
+// React Aria reads meta tags via CSS.escape, missing from jsdom.
+globalThis.CSS ??= { escape: (s: string) => s } as unknown as typeof CSS;
+
+let wide = true;
+window.matchMedia = ((media: string) =>
+  ({ matches: wide, media, onchange: null, addEventListener: () => undefined, removeEventListener: () => undefined, addListener: () => undefined, removeListener: () => undefined, dispatchEvent: () => false }) as MediaQueryList) as typeof window.matchMedia;
+
+const setter = vi.fn();
+
+const houseDoc = (path: string, title: string, commit = A, extra: object = {}) => ({
+  path,
+  kind: path.startsWith('threads/') ? 'thread' : 'document',
+  title,
+  content: `The words of ${title}.`,
+  commit,
+  cited_as: `house/strut:${path.startsWith('threads/') ? `thread/${path.slice(8)}` : `doc/${path}`}@${commit.slice(0, 12)}`,
+  ...extra,
+});
+
+const reply = (n: number, by = 'Scarlett', body = `Reply ${n} words.`) => ({ path: `threads/plans/replies/${String(n).padStart(4, '0')}-x.md`, meta: { reply: String(n), by }, body });
+
+const followOk = (citation: string, extra: object = {}) => ({ citation, content: 'Followed words.', label: null, notices: [], opens: null, reason: null, resolved: true, words: null, ...extra });
+const followNo = (reason: string, words: string) => ({ citation: '', content: null, label: null, notices: [], opens: null, reason, resolved: false, words });
+
+const hit = (type: 'thread' | 'document' | 'charter', path: string, title: string, citation?: string) => ({ type, path, title, at: null, snippet: `about ${title}`, ...(citation ? { citation } : {}) });
+
+function base(over: ApiMocks = {}): ApiMocks {
+  return {
+    me: { account_id: 'a1', email: 'w@x', residents: ['r1', 'r2'], server: SRV },
+    residents: [LILY, SCARLETT] as never,
+    householdShelf: { slug: 'strut', contract: '', total: 0, from: 0, next: null, threads: [], documents: [] } as never,
+    householdSearch: { q: '', scope: 'everything', results: [] },
+    search: { q: '', scope: 'everything', results: [] },
+    queue: { tasks: [{ number: 195, title: 'The picker' }, { number: 55, title: 'Old work' }] } as never,
+    ...over,
+  } as ApiMocks;
+}
+
+function Harness({ name = 'box', initial }: { name?: string; initial?: string }) {
+  const [value, setValue] = useDraft(draftKey('test', name), initial ?? '');
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const set = (t: string) => {
+    setter(name, t);
+    setValue(t);
+  };
+  return (
+    <div>
+      <textarea ref={ref} aria-label={name} value={value} onChange={(e) => setValue(e.target.value)} />
+      <CitePlus target={ref} value={value} onChange={set} />
+    </div>
+  );
+}
+
+function Frame({ subject, children, scope }: { subject: Subject; children: ReactNode; scope?: CiteScope }) {
+  void scope;
+  return (
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <SubjectContext.Provider value={subject}>{children}</SubjectContext.Provider>
+    </QueryClientProvider>
+  );
+}
+
+function mount(mocks: ApiMocks, subject: Subject = HOUSE, boxes: ReactNode = <Harness />) {
+  installApi(mocks);
+  return render(<Frame subject={subject}>{boxes}</Frame>);
+}
+
+const box = (name = 'box') => screen.getByLabelText(name) as HTMLTextAreaElement;
+const openPicker = (i = 0) => {
+  const plus = screen.getAllByRole('button', { name: 'Add a citation' })[i];
+  fireEvent.pointerDown(plus);
+  fireEvent.click(plus);
+  return screen.getByRole('dialog', { name: 'Add a citation' });
+};
+const search = () => screen.getByRole('combobox', { name: 'Search for a citation' });
+const typeIn = (q: string) => fireEvent.change(search(), { target: { value: q } });
+const option = (name: RegExp | string) => screen.findByRole('option', { name });
+const preview = () => screen.findByTestId('citation-preview');
+const insertButton = () => screen.getByRole('button', { name: 'Insert' });
+
+beforeEach(() => {
+  wide = true;
+  setter.mockClear();
+  localStorage.clear();
+});
+afterEach(() => cleanup());
+
+describe('screen:next-shell, the citation picker', () => {
+  it('example 1: Recent, re-read from a fresh house read, previews the full pin and inserts exactly that', async () => {
+    remember('a1', SRV, { citation: `house/strut@${SRV}:doc/plans/week.md`, title: 'An old title', scope: 'house' });
+    let reads = 0;
+    mount(base({ householdRead: (path: string) => (reads++, houseDoc(path, 'The week')) as never }));
+    openPicker();
+    expect(await screen.findByText('Checking your recent citations…')).toBeTruthy();
+    fireEvent.click(await option(/The week/));
+    expect((await preview()).textContent).toBe(`house/strut@${SRV}:doc/plans/week.md@${A}`);
+    expect(screen.queryByText('An old title')).toBeNull();
+    fireEvent.click(insertButton());
+    expect(setter).toHaveBeenCalledTimes(1);
+    expect(setter).toHaveBeenCalledWith('box', `house/strut@${SRV}:doc/plans/week.md@${A}`);
+    expect(reads).toBe(1);
+  });
+
+  it("example 2: her document, its current commit, the pinned follow there and that answer's excerpt", async () => {
+    const follow = vi.fn((_id: string, c: string) => followOk(c, { content: 'The river runs.', label: 'On rivers', opens: { commit: A, path: 'design/rivers.md' } }));
+    mount(
+      base({
+        search: { q: 'rivers', scope: 'everything', results: [{ type: 'document', ref: { path: 'design/rivers.md' }, title: 'rivers', snippet: 'a hit', at: null, score: null }] },
+        versions: { path: 'design/rivers.md', current: 'v2', versions: [{ version: 'v2', current: true, commit: A }] } as never,
+        citationFollow: follow as never,
+      }),
+      HER,
+    );
+    openPicker();
+    typeIn('rivers');
+    fireEvent.click(await option(/rivers/));
+    expect((await preview()).textContent).toBe(`lily@${SRV}:design/rivers.md@${A}`);
+    expect(follow).toHaveBeenCalledWith('r1', `lily:design/rivers.md@${A}`);
+    fireEvent.click(screen.getByRole('button', { name: 'Show the excerpt' }));
+    expect(screen.getByText('The river runs.')).toBeTruthy();
+    fireEvent.click(insertButton());
+    expect(setter).toHaveBeenCalledWith('box', `lily@${SRV}:design/rivers.md@${A}`);
+  });
+
+  it('example 3: uncommitted, Insert disabled', async () => {
+    mount(
+      base({
+        search: { q: 'rivers', scope: 'everything', results: [{ type: 'document', ref: { path: 'design/rivers.md' }, title: 'rivers', snippet: '', at: null, score: null }] },
+        versions: { path: 'design/rivers.md', current: 'v2', versions: [{ version: 'v2', current: true, commit: null }] } as never,
+      }),
+      HER,
+    );
+    openPicker();
+    typeIn('rivers');
+    fireEvent.click(await option(/rivers/));
+    expect(await screen.findByText("This document's latest write isn't committed yet")).toBeTruthy();
+    expect((insertButton() as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('example 4: a thread grows; the replies read lists 1 to 5 at A, and a reply landing while open is not listed', async () => {
+    let replies = [1, 2, 3, 4, 5].map((n) => reply(n));
+    let commit = A;
+    const read = vi.fn((path: string) => houseDoc(path, 'Plans', commit, { replies }));
+    mount(base({ householdSearch: { q: 'plans', scope: 'everything', results: [hit('thread', 'threads/plans', 'Plans')] }, householdRead: read as never }));
+    openPicker();
+    typeIn('plans');
+    await option(/Plans/);
+    fireEvent.keyDown(search(), { key: 'ArrowRight' });
+    expect(await screen.findAllByRole('option')).toHaveLength(5);
+    replies = [...replies, reply(6)];
+    commit = B;
+    fireEvent.keyDown(search(), { key: 'ArrowDown' });
+    fireEvent.keyDown(search(), { key: 'ArrowDown' });
+    fireEvent.keyDown(search(), { key: 'ArrowDown' });
+    fireEvent.keyDown(search(), { key: 'Enter' });
+    expect((await preview()).textContent).toBe(`house/strut@${SRV}:thread/plans/4@${A}`);
+    expect(screen.getByRole('region', { name: 'Preview' }).textContent).toContain('Plans · #4 · Scarlett · Reply 4 words.');
+    expect(screen.getAllByRole('option')).toHaveLength(5);
+    expect(read).toHaveBeenCalledTimes(1);
+    // Left goes back, one level only.
+    fireEvent.keyDown(search(), { key: 'ArrowLeft' });
+    await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(1));
+    expect(screen.getByRole('option').textContent).toContain('Replies ›');
+  });
+
+  it('example 5: a letter, followed and resolved, has no pin', async () => {
+    mount(
+      base({
+        search: { q: 'dear', scope: 'everything', results: [{ type: 'letter', ref: { number: 3 }, title: 'From Lily', snippet: 'Dear you', at: '2026-12-01T10:00:00Z', score: null }] },
+        citationFollow: ((_id: string, c: string) => followOk(c, { content: 'Dear you,\nthe river.' })) as never,
+      }),
+      HER,
+    );
+    openPicker();
+    typeIn('dear');
+    fireEvent.click(await option(/From Lily/));
+    expect((await preview()).textContent).toBe(`lily@${SRV}:letter/3`);
+  });
+
+  it("example 6: a step by number, no notices, its row its number, verb and task's title", async () => {
+    mount(base({ citationFollow: ((_id: string, c: string) => followOk(c, { label: 'step 195.1 build of task #195 (house), open', opens: { number: 195, act: '195.1' } })) as never }));
+    openPicker();
+    typeIn('195.1');
+    const row = await option(/195\.1 build · The picker/);
+    fireEvent.click(row);
+    expect((await preview()).textContent).toBe(`house/strut@${SRV}:step/195.1`);
+    expect(screen.queryAllByRole('note')).toHaveLength(0);
+    fireEvent.click(insertButton());
+    expect(setter).toHaveBeenCalledWith('box', `house/strut@${SRV}:step/195.1`);
+  });
+
+  it('example 7: unknown numbers, nothing insertable', async () => {
+    mount(base({ citationFollow: ((_id: string, c: string) => (c.includes('task/') ? followNo('no_such_task', 'no such task') : followNo('no_such_step', 'no such step'))) as never }));
+    openPicker();
+    typeIn('#9999');
+    fireEvent.click(await option(/task 9999/));
+    expect((await screen.findAllByText('no such task')).length).toBeGreaterThan(0);
+    expect((insertButton() as HTMLButtonElement).disabled).toBe(true);
+    typeIn('195.42');
+    fireEvent.click(await option(/step 195\.42/));
+    expect((await screen.findAllByText('no such step')).length).toBeGreaterThan(0);
+    expect((insertButton() as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('example 8: a question a person withdrew shows "withdrawn" above the string, and inserts', async () => {
+    mount(
+      base({
+        citationFollow: ((_id: string, c: string) => followOk(c, { label: 'question 50.8/q1 of task #50 (house), withdrawn', opens: { number: 50, question: '50.8/q1' } })) as never,
+        queueQuestion: { question: { status: 'withdrawn', decision: 'Which way', title: 'Fifty' } } as never,
+      }),
+    );
+    openPicker();
+    typeIn('50.8/q1');
+    fireEvent.click(await option(/50\.8\/q1/));
+    expect((await screen.findByRole('note')).textContent).toBe('withdrawn');
+    expect((await preview()).textContent).toBe(`house/strut@${SRV}:question/50.8/q1`);
+    expect((insertButton() as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("example 9: a scene is listed dimmed and can't be inserted", async () => {
+    mount(base({ search: { q: 'walk', scope: 'everything', results: [{ type: 'scene', ref: { day: '2026-12-01', id: null, path: 'scenes/x.md' }, title: 'The walk', snippet: '', at: null, score: null }] } }), HER);
+    openPicker();
+    typeIn('walk');
+    const row = await option(/The walk/);
+    expect(row.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(row);
+    await waitFor(() => expect(screen.getAllByText("Scenes can't be cited yet").length).toBe(2));
+    expect((insertButton() as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("example 10: the charter's string is the read's own citation, pinned at the full commit", async () => {
+    mount(base({ householdSearch: { q: 'charter', scope: 'everything', results: [hit('charter', 'CONTRACT.md', 'The household contract')] }, householdRead: ((p: string) => houseDoc(p, 'The household contract')) as never }));
+    openPicker();
+    typeIn('charter');
+    fireEvent.click(await option(/household contract/));
+    expect((await preview()).textContent).toBe(`house/strut@${SRV}:doc/CONTRACT.md@${A}`);
+  });
+
+  it('example 11: revoked, her Recent entries are followed, refused and deleted, nothing of them shown', async () => {
+    for (const c of ['letter/1', 'letter/2', 'design/x.md']) remember('a1', SRV, { citation: `lily@${SRV}:${c}`, title: `Kept ${c}`, scope: 'resident:lily' });
+    mount(base({ citationFollow: fail(403, 'witnesses_read is off'), versions: fail(403, 'witnesses_read is off') }), HER);
+    openPicker();
+    expect(await screen.findByText('3 recent citations are no longer available')).toBeTruthy();
+    expect(screen.queryByText(/Kept/)).toBeNull();
+    expect(loadRecent('a1', SRV)).toEqual([]);
+  });
+
+  it('example 12 (a): an unnamed house', async () => {
+    mount(base({ householdSearch: { q: 'week', scope: 'everything', results: [hit('document', 'plans/week.md', 'The week')] }, householdRead: ((p: string) => ({ ...houseDoc(p, 'The week'), cited_as: null })) as never }));
+    openPicker();
+    typeIn('week');
+    fireEvent.click(await option(/The week/));
+    expect(await screen.findByText('This house has no name for citations yet')).toBeTruthy();
+    expect((insertButton() as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("example 12 (b): a commit not 7 to 40 hex, or a citation not matching the hit, can't be confirmed", async () => {
+    let doc = (p: string) => ({ ...houseDoc(p, 'The week'), commit: 'xyz' });
+    mount(base({ householdSearch: { q: 'week', scope: 'everything', results: [hit('document', 'plans/week.md', 'The week', 'house/strut:doc/plans/other.md')] }, householdRead: ((p: string) => doc(p)) as never }));
+    openPicker();
+    typeIn('week');
+    fireEvent.click(await option(/The week/));
+    expect(await screen.findByText("This result's version couldn't be confirmed")).toBeTruthy();
+    doc = (p: string) => houseDoc(p, 'The week');
+    fireEvent.click(await option(/The week/));
+    await waitFor(() => expect(screen.getByText("This result's version couldn't be confirmed")).toBeTruthy());
+    expect((insertButton() as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('example 12 (c): a Recent entry edited to something unparseable is deleted unseen', async () => {
+    localStorage.setItem(`oneiroi.citations.recent|a1|${SRV}`, JSON.stringify([{ citation: 'not a citation at all', title: 'Edited', scope: 'house', at: 'x' }]));
+    mount(base());
+    openPicker();
+    expect(await screen.findByText('1 recent citation is no longer available')).toBeTruthy();
+    expect(screen.queryByText('Edited')).toBeNull();
+    expect(loadRecent('a1', SRV)).toEqual([]);
+  });
+
+  it("example 13: no server name, search and preview work and every Insert is disabled; Recent is off", async () => {
+    mount(base({ me: { account_id: 'a1', email: 'w@x', residents: ['r1'], server: null }, householdSearch: { q: 'week', scope: 'everything', results: [hit('document', 'plans/week.md', 'The week')] }, householdRead: ((p: string) => houseDoc(p, 'The week')) as never }));
+    openPicker();
+    expect(await screen.findByText("Recent is off: this server's name isn't set")).toBeTruthy();
+    typeIn('week');
+    fireEvent.click(await option(/The week/));
+    expect(await screen.findByText("Can't form the full citation: this server's name isn't set")).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Preview' })).getByText('The week')).toBeTruthy();
+    expect((insertButton() as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('example 14: Enter selects and never inserts; a second Enter does nothing more; Ctrl/Cmd-Enter inserts', async () => {
+    mount(base({ householdSearch: { q: 'week', scope: 'everything', results: [hit('document', 'plans/week.md', 'The week')] }, householdRead: ((p: string) => houseDoc(p, 'The week')) as never }));
+    openPicker();
+    typeIn('week');
+    await option(/The week/);
+    fireEvent.keyDown(search(), { key: 'Enter' });
+    expect((await preview()).textContent).toContain('plans/week.md');
+    fireEvent.keyDown(search(), { key: 'Enter' });
+    expect(setter).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    fireEvent.keyDown(search(), { key: 'Enter', ctrlKey: true });
+    expect(setter).toHaveBeenCalledTimes(1);
+  });
+
+  it('example 15: Cancel restores the selection after a draft sync added text at the end', async () => {
+    mount(base(), HOUSE, <Harness initial="see the words here" />);
+    const el = box();
+    el.focus();
+    el.setSelectionRange(4, 9);
+    openPicker();
+    act(() => useDrafts.getState().put(draftKey('test', 'box'), 'see the words here, synced'));
+    fireEvent.keyDown(search(), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(el));
+    expect(el.value).toBe('see the words here, synced');
+    expect([el.selectionStart, el.selectionEnd]).toEqual([4, 9]);
+    expect(setter).not.toHaveBeenCalled();
+  });
+
+  it('example 16: overlap disables Insert with its words; Cancel puts the caret at the end of the changed span', async () => {
+    mount(base({ householdSearch: { q: 'week', scope: 'everything', results: [hit('document', 'plans/week.md', 'The week')] }, householdRead: ((p: string) => houseDoc(p, 'The week')) as never }), HOUSE, <Harness initial="see the words here" />);
+    const el = box();
+    el.setSelectionRange(4, 9);
+    openPicker();
+    act(() => useDrafts.getState().put(draftKey('test', 'box'), 'see THE NEW words here'));
+    typeIn('week');
+    fireEvent.click(await option(/The week/));
+    await preview();
+    expect(screen.getByText('Your text changed where the cursor was — cancel and place it again')).toBeTruthy();
+    expect((insertButton() as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(document.activeElement).toBe(el));
+    expect([el.selectionStart, el.selectionEnd]).toEqual([11, 11]);
+    expect(setter).not.toHaveBeenCalled();
+  });
+
+  it('example 17: composing, Enter in the search field selects nothing; the shortcut in the input does nothing mid-composition', async () => {
+    mount(base({ householdSearch: { q: 'week', scope: 'everything', results: [hit('document', 'plans/week.md', 'The week')] }, householdRead: ((p: string) => houseDoc(p, 'The week')) as never }));
+    const el = box();
+    fireEvent.compositionStart(el);
+    fireEvent.keyDown(el, { key: 'K', ctrlKey: true, shiftKey: true });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.compositionEnd(el);
+    fireEvent.keyDown(el, { key: 'K', ctrlKey: true, shiftKey: true });
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    typeIn('week');
+    await option(/The week/);
+    fireEvent.keyDown(search(), { key: 'Enter', isComposing: true });
+    expect(screen.queryByRole('region', { name: 'Preview' })).toBeNull();
+  });
+
+  it('example 18: on a phone, a bottom sheet; after Insert the caret returns after the citation; after ( no space', async () => {
+    wide = false;
+    mount(base({ householdSearch: { q: 'week', scope: 'everything', results: [hit('document', 'plans/week.md', 'The week')] }, householdRead: ((p: string) => houseDoc(p, 'The week')) as never }), HOUSE, <Harness initial="see" />);
+    const el = box();
+    el.setSelectionRange(3, 3);
+    openPicker();
+    typeIn('week');
+    fireEvent.click(await option(/The week/));
+    await preview();
+    fireEvent.click(insertButton());
+    const want = `see house/strut@${SRV}:doc/plans/week.md@${A}`;
+    expect(setter).toHaveBeenCalledWith('box', want);
+    await waitFor(() => expect(document.activeElement).toBe(el));
+    expect(el.selectionStart).toBe(want.length);
+    act(() => useDrafts.getState().put(draftKey('test', 'box'), '('));
+    el.setSelectionRange(1, 1);
+    openPicker();
+    typeIn('week');
+    fireEvent.click(await option(/The week/));
+    await preview();
+    fireEvent.click(insertButton());
+    expect(setter).toHaveBeenLastCalledWith('box', `(house/strut@${SRV}:doc/plans/week.md@${A}`);
+  });
+
+  it('example 19: out of reach, never a result; in Recent, refused and deleted unseen', async () => {
+    remember('a1', SRV, { citation: `house/strut@${SRV}:thread/hidden`, title: 'Hidden', scope: 'house' });
+    mount(base({ householdRead: fail(404, 'No such thread.') }));
+    openPicker();
+    expect(await screen.findByText('1 recent citation is no longer available')).toBeTruthy();
+    expect(screen.queryByText('Hidden')).toBeNull();
+    typeIn('Hidden');
+    expect(await screen.findByText('Nothing found.')).toBeTruthy();
+  });
+
+  it("example 20: a Recent reply read in its thread as it stands now, at B, with its thread's title, number, author and first line", async () => {
+    remember('a1', SRV, { citation: `house/strut@${SRV}:thread/plans/4@${A}`, title: 'Old', scope: 'house' });
+    mount(base({ householdRead: ((p: string) => houseDoc(p, 'Plans', B, { replies: [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => reply(n, 'Lily', `Line ${n}\nmore`)) })) as never }));
+    openPicker();
+    fireEvent.click(await option('Plans · #4 · Lily · Line 4'));
+    expect((await preview()).textContent).toBe(`house/strut@${SRV}:thread/plans/4@${B}`);
+  });
+
+  it("example 21: a Recent reply that isn't there is deleted unseen and counted, its stored title not shown", async () => {
+    remember('a1', SRV, { citation: `house/strut@${SRV}:thread/plans/70`, title: 'Seventy', scope: 'house' });
+    mount(base({ householdRead: ((p: string) => houseDoc(p, 'Plans', B, { replies: [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => reply(n)) })) as never }));
+    openPicker();
+    expect(await screen.findByText('1 recent citation is no longer available')).toBeTruthy();
+    expect(screen.queryByText('Seventy')).toBeNull();
+    expect(loadRecent('a1', SRV)).toEqual([]);
+  });
+
+  it('example 22: a server-qualified citation links where its short form does; naming another server it stays inert', async () => {
+    installApi(base());
+    render(
+      <Frame subject={HER}>
+        <Markdown text={`See house/strut@${SRV}:doc/plans/week.md and house/strut@other.example:doc/plans/week.md.`} onCite={() => undefined} />
+      </Frame>,
+    );
+    const link = await screen.findByRole('link', { name: `house/strut@${SRV}:doc/plans/week.md` });
+    expect(link.getAttribute('href')).toBe('#/house/records/doc/plans/week.md');
+    expect(screen.queryByRole('link', { name: 'house/strut@other.example:doc/plans/week.md' })).toBeNull();
+    expect(screen.getByText('house/strut@other.example:doc/plans/week.md')).toBeTruthy();
+  });
+
+  it('example 23: an archived task shows its notice above the string and inserts; a completed task inserts plainly', async () => {
+    mount(
+      base({
+        citationFollow: ((_id: string, c: string) =>
+          c.endsWith('/55')
+            ? followOk(c, { label: 'task #55 Old work (house), dropped', notices: [{ reason: 'task_archived', to: null, words: 'archived on 2026-12-01 by Andrew' }], opens: { number: 55 } })
+            : followOk(c, { label: 'task #195 The picker (house), complete', opens: { number: 195 } })) as never,
+      }),
+    );
+    openPicker();
+    typeIn('#55');
+    fireEvent.click(await option(/#55 Old work/));
+    expect((await screen.findByRole('note')).textContent).toBe('archived on 2026-12-01 by Andrew');
+    expect((await preview()).textContent).toBe(`house/strut@${SRV}:task/55`);
+    expect((insertButton() as HTMLButtonElement).disabled).toBe(false);
+    typeIn('T195');
+    fireEvent.click(await option(/#195 The picker/));
+    expect((await preview()).textContent).toBe(`house/strut@${SRV}:task/195`);
+    expect(screen.queryAllByRole('note')).toHaveLength(0);
+  });
+
+  it('example 24: a removed step follows with its removal notice, is not "no such step", and inserts', async () => {
+    mount(base({ citationFollow: ((_id: string, c: string) => followOk(c, { label: 'step 55.3 of task #55 (house), removed', notices: [{ reason: 'step_removed_by_reset', to: null, words: 'removed by the template reset on 2026-12-02 by Andrew, replaced' }], opens: { number: 55, act: '55.3' } })) as never }));
+    openPicker();
+    typeIn('55.3');
+    fireEvent.click(await option(/55\.3/));
+    expect((await screen.findByRole('note')).textContent).toContain('removed by the template reset');
+    expect(screen.queryByText('no such step')).toBeNull();
+    fireEvent.click(insertButton());
+    expect(setter).toHaveBeenCalledWith('box', `house/strut@${SRV}:step/55.3`);
+  });
+
+  it('example 25: an old question alias is respelled, said so, inserted and kept respelled', async () => {
+    mount(
+      base({
+        citationFollow: ((_id: string, c: string) => followOk(c, { label: 'old question alias 50.15, question 50.8/q1 of task #50 (house), open', opens: { number: 50, question: '50.8/q1', respell: '50.8/q1' } })) as never,
+        queueQuestion: { question: { status: 'open', decision: 'Which way', title: 'Fifty' } } as never,
+      }),
+    );
+    openPicker();
+    typeIn('50.15');
+    fireEvent.click(await option(/50\.8\/q1/));
+    expect((await screen.findByRole('note')).textContent).toBe('50.15 is an old name for question 50.8/q1');
+    expect((await preview()).textContent).toBe(`house/strut@${SRV}:question/50.8/q1`);
+    fireEvent.click(insertButton());
+    expect(setter).toHaveBeenCalledWith('box', `house/strut@${SRV}:question/50.8/q1`);
+    expect(loadRecent('a1', SRV)[0].citation).toBe(`house/strut@${SRV}:question/50.8/q1`);
+  });
+
+  it("example 27: two inputs on one screen, each \"+\" inserts into its own draft alone", async () => {
+    mount(
+      base({ householdSearch: { q: 'week', scope: 'everything', results: [hit('document', 'plans/week.md', 'The week')] }, householdRead: ((p: string) => houseDoc(p, 'The week')) as never }),
+      HOUSE,
+      <>
+        <Harness name="review note" />
+        <Harness name="thread reply" initial="kept" />
+      </>,
+    );
+    openPicker(0);
+    typeIn('week');
+    fireEvent.click(await option(/The week/));
+    await preview();
+    fireEvent.click(insertButton());
+    expect(setter).toHaveBeenCalledTimes(1);
+    expect(setter).toHaveBeenCalledWith('review note', `house/strut@${SRV}:doc/plans/week.md@${A}`);
+    expect(useDrafts.getState().drafts[draftKey('test', 'thread reply')]).toBeUndefined();
+    expect(box('thread reply').value).toBe('kept');
+  });
+
+  it('example 28: opening and cancelling over an empty composer writes no draft; the caret is restored', async () => {
+    mount(base());
+    const el = box();
+    openPicker();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(document.activeElement).toBe(el));
+    expect(setter).not.toHaveBeenCalled();
+    expect(useDrafts.getState().drafts).toEqual({});
+  });
+
+  it("example 29: the filter off, the house composer finds only the house's threads and documents", async () => {
+    const herSearch = vi.fn(() => ({ q: 'week', scope: 'records', results: [{ type: 'document', ref: { path: 'design/week.md' }, title: 'Her week', snippet: '', at: null, score: null }] }));
+    mount(base({ householdSearch: { q: 'week', scope: 'everything', results: [hit('document', 'plans/week.md', 'The week'), hit('thread', 'threads/week', 'On the week')] }, search: herSearch as never }));
+    openPicker();
+    typeIn('week');
+    await option(/The week/);
+    expect(screen.getAllByRole('option')).toHaveLength(2);
+    expect(screen.queryByText('Her week')).toBeNull();
+    expect(herSearch).not.toHaveBeenCalled();
+    expect(screen.queryByText(/can't be shared here/)).toBeNull();
+  });
+
+  const reachMocks = (reachOf: (id: string) => unknown) =>
+    base({
+      householdSearch: { q: 'week', scope: 'everything', results: [hit('document', 'plans/week.md', 'The week')] },
+      search: ((id: string) => ({
+        q: 'week',
+        scope: 'records',
+        results:
+          id === 'r1'
+            ? [
+                { type: 'document', ref: { path: 'design/week.md' }, title: 'Her week', snippet: '', at: null, score: null },
+                { type: 'document', ref: { path: 'design/held.md' }, title: 'Held week', snippet: '', at: null, score: null },
+                { type: 'bookmark', ref: { number: 4 }, title: 'Her bookmark', snippet: '', at: null, score: null },
+              ]
+            : [],
+      })) as never,
+      householdReach: ((id: string) => reachOf(id)) as never,
+      versions: { path: 'design/week.md', current: 'v1', versions: [{ version: 'v1', current: true, commit: C2 }] } as never,
+      citationFollow: ((_id: string, c: string) => followOk(c, { label: 'Her week', opens: { commit: C2, path: 'design/week.md' } })) as never,
+      letterAddresses: ['The house conversation', 'andrew@example.com'],
+      sendLetter: { number: 12 },
+    });
+
+  it('example 30: the filter on, her promotable document listed with the private words, the held one counted, her bookmark not listed', async () => {
+    mount(reachMocks(() => ({ documents: [{ path: 'design/week.md', commit: C2, reach: 'promotable' }, { path: 'design/held.md', commit: null, reach: 'held' }] })));
+    openPicker();
+    fireEvent.click(screen.getByRole('button', { name: 'This workspace' }));
+    expect(screen.getByRole('button', { name: 'Anything we could share here' }).getAttribute('aria-pressed')).toBe('true');
+    typeIn('week');
+    const row = await option(/Her week/);
+    expect(within(row).getByText('Private: only you and Lily can open this version until she promotes it')).toBeTruthy();
+    expect(screen.queryByText('Held week')).toBeNull();
+    expect(screen.getByText("1 document can't be shared here")).toBeTruthy();
+    expect(screen.queryByText('Her bookmark')).toBeNull();
+  });
+
+  it('example 31: Propose promotion opens a letter naming the citation and commit; sent, it reads "Proposed"; he inserts', async () => {
+    const send = vi.fn(() => ({ number: 12 }));
+    mount({ ...reachMocks(() => ({ documents: [{ path: 'design/week.md', commit: C2, reach: 'promotable' }] })), sendLetter: send as never });
+    openPicker();
+    fireEvent.click(screen.getByRole('button', { name: 'This workspace' }));
+    typeIn('week');
+    fireEvent.click(await option(/Her week/));
+    const want = `lily@${SRV}:design/week.md@${C2}`;
+    expect((await preview()).textContent).toBe(want);
+    const region = screen.getByRole('region', { name: 'Preview' });
+    expect(within(region).getByText('Private: only you and Lily can open this version until she promotes it')).toBeTruthy();
+    fireEvent.click(within(region).getByRole('button', { name: 'Propose promotion' }));
+    const letter = (await screen.findByLabelText('Your letter to Lily')) as HTMLTextAreaElement;
+    expect(letter.value).toContain(want);
+    expect(letter.value).toContain(C2);
+    await waitFor(() => expect((screen.getByLabelText('Address') as HTMLSelectElement).value).toBe('The house conversation'));
+    fireEvent.click(screen.getByRole('button', { name: 'Send the letter' }));
+    expect(await screen.findByRole('button', { name: 'Proposed' })).toBeTruthy();
+    expect(send).toHaveBeenCalledWith('r1', 'The house conversation', letter.value);
+    expect(setter).not.toHaveBeenCalled();
+    fireEvent.click(insertButton());
+    expect(setter).toHaveBeenCalledWith('box', want);
+  });
+
+  it('example 32: once she promotes it reads "Shared with the house", with no button', async () => {
+    mount(reachMocks(() => ({ documents: [{ path: 'design/week.md', commit: C2, reach: 'open' }] })));
+    openPicker();
+    fireEvent.click(screen.getByRole('button', { name: 'This workspace' }));
+    typeIn('week');
+    fireEvent.click(await option(/Her week/));
+    await preview();
+    expect(within(screen.getByRole('region', { name: 'Preview' })).getByText('Shared with the house')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Propose promotion' })).toBeNull();
+  });
+
+  it("example 33: titles in Recent, once re-read: a turn's conversation and start, a letter's first line, sender and date, a step's number, verb and task", async () => {
+    remember('a1', SRV, { citation: `lily@${SRV}:transcript/s1/t4`, title: 'Morning talk · we spoke of rivers', scope: 'resident:lily' });
+    remember('a1', SRV, { citation: `lily@${SRV}:letter/3`, title: 'stored letter', scope: 'resident:lily' });
+    remember('a1', SRV, { citation: `house/strut@${SRV}:step/195.1`, title: 'stored step', scope: 'house' });
+    mount(
+      base({
+        citationFollow: ((_id: string, c: string) =>
+          c.includes('letter/')
+            ? followOk(c, { label: 'letter #3 from Lily, 2026-12-01', content: 'Dear Andrew,\nthe river.' })
+            : c.includes('step/')
+              ? followOk(c, { label: 'step 195.1 build of task #195 (house), open', opens: { number: 195 } })
+              : followOk(c, { label: null, content: 'turn words' })) as never,
+      }),
+      HER,
+    );
+    openPicker();
+    fireEvent.click(screen.getByRole('button', { name: 'This workspace' }));
+    expect(await option(/Morning talk · we spoke of rivers/)).toBeTruthy();
+    expect(await option('Dear Andrew, · letter #3 from Lily, 2026-12-01')).toBeTruthy();
+    expect(await option('195.1 build · The picker')).toBeTruthy();
+  });
+
+  it("example 34: in Chat, filter off, her bookmarks, letters and documents; on, the house's threads and a housemate's promotable documents too, never her bookmarks or letters", async () => {
+    mount(
+      base({
+        householdSearch: { q: 'river', scope: 'everything', results: [hit('thread', 'threads/river', 'River thread')] },
+        search: ((id: string) => ({
+          q: 'river',
+          scope: 'everything',
+          results:
+            id === 'r1'
+              ? [
+                  { type: 'bookmark', ref: { number: 1 }, title: 'Lily bookmark', snippet: '', at: null, score: null },
+                  { type: 'letter', ref: { number: 2 }, title: 'Lily letter', snippet: '', at: null, score: null },
+                  { type: 'document', ref: { path: 'design/river.md' }, title: 'Lily doc', snippet: '', at: null, score: null },
+                ]
+              : [
+                  { type: 'bookmark', ref: { number: 1 }, title: 'Scarlett bookmark', snippet: '', at: null, score: null },
+                  { type: 'letter', ref: { number: 2 }, title: 'Scarlett letter', snippet: '', at: null, score: null },
+                  { type: 'document', ref: { path: 'design/sea.md' }, title: 'Scarlett doc', snippet: '', at: null, score: null },
+                ],
+        })) as never,
+        householdReach: { documents: [{ path: 'design/sea.md', commit: C2, reach: 'promotable' }] },
+      }),
+      HER,
+    );
+    openPicker();
+    typeIn('river');
+    await option(/Lily doc/);
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Lily bookmark', 'Lily letter', 'Lily doc']);
+    fireEvent.click(screen.getByRole('button', { name: 'This workspace' }));
+    await option(/Scarlett doc/);
+    const names = screen.getAllByRole('option').map((o) => o.textContent ?? '');
+    expect(names.some((n) => n.startsWith('River thread'))).toBe(true);
+    expect(names.some((n) => n.includes('Scarlett bookmark') || n.includes('Scarlett letter'))).toBe(false);
+  });
+
+  it("example 35: the reach read's 404 for someone not her witness is no answer: nothing of her documents is shown", async () => {
+    mount({ ...reachMocks(() => ({ documents: [] })), householdReach: fail(404, 'No such resident.') });
+    openPicker();
+    fireEvent.click(screen.getByRole('button', { name: 'This workspace' }));
+    typeIn('week');
+    await option(/The week/);
+    expect(screen.queryByText('Her week')).toBeNull();
+    expect(screen.queryByText('Held week')).toBeNull();
+    expect(screen.queryByText(/can't be shared here/)).toBeNull();
+  });
+
+  it('Recent: entries whose read failed for a network reason are not shown; the list says how many, with Retry', async () => {
+    remember('a1', SRV, { citation: `house/strut@${SRV}:doc/plans/week.md`, title: 'Week', scope: 'house' });
+    let down = true;
+    mount(base({ householdRead: ((p: string) => (down ? Promise.reject(new TypeError('network')) : houseDoc(p, 'The week'))) as never }));
+    openPicker();
+    expect(await screen.findByText(/1 recent citation couldn't be checked/)).toBeTruthy();
+    expect(screen.queryByText('Week')).toBeNull();
+    expect(loadRecent('a1', SRV)).toHaveLength(1);
+    down = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await option(/The week/)).toBeTruthy();
+  });
+
+  it("a succession's input searches the house, shows no filter, and says not everyone may open it", async () => {
+    installApi(base({ householdSearch: { q: 'week', scope: 'everything', results: [hit('document', 'plans/week.md', 'The week')] } }));
+    function Box() {
+      const ref = useRef<HTMLTextAreaElement>(null);
+      return (
+        <>
+          <textarea ref={ref} aria-label="box" defaultValue="" />
+          <CitePlus target={ref} value="" onChange={setter} scope={{ kind: 'succession' }} />
+        </>
+      );
+    }
+    render(
+      <Frame subject={HER}>
+        <Box />
+      </Frame>,
+    );
+    openPicker();
+    expect(screen.getByText('Not everyone here may be able to open this')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'This workspace' })).toBeNull();
+    typeIn('week');
+    expect(await option(/The week/)).toBeTruthy();
+  });
+});
+
+describe('Propose promotion where her citation opens (client#51)', () => {
+  it('shows to her witness while the document reads promotable, naming the cited commit', async () => {
+    installApi(base({ householdReach: { documents: [{ path: 'design/week.md', commit: C2, reach: 'promotable' }] }, letterAddresses: ['andrew@example.com'] }));
+    render(
+      <Frame subject={HER}>
+        <ProposeFromReach owner={LILY} path="design/week.md" pin={A} />
+      </Frame>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Propose promotion' }));
+    const letter = (await screen.findByLabelText('Your letter to Lily')) as HTMLTextAreaElement;
+    expect(letter.value).toContain(`lily@${SRV}:design/week.md@${A}`);
+  });
+
+  it('shows nothing when the reach read refuses (not her witness) or the document is held', async () => {
+    installApi(base({ householdReach: fail(404, 'No such resident.') }));
+    const { unmount } = render(
+      <Frame subject={HER}>
+        <ProposeFromReach owner={LILY} path="design/week.md" />
+      </Frame>,
+    );
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByRole('button', { name: 'Propose promotion' })).toBeNull();
+    unmount();
+    installApi(base({ householdReach: { documents: [{ path: 'design/week.md', commit: null, reach: 'held' }] } }));
+    render(
+      <Frame subject={HER}>
+        <ProposeFromReach owner={LILY} path="design/week.md" />
+      </Frame>,
+    );
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByRole('button', { name: 'Propose promotion' })).toBeNull();
+  });
+});

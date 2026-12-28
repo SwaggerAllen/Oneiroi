@@ -107,7 +107,7 @@ function ChannelLine({ number, hers, party, text, at, answered }: { number: numb
       <p className={hers ? css.hers : settingsCss.said}>{text}</p>
       {hers && !answered && (
         <>
-          <TextArea label="Your answer (no numbers)" value={answer} onChange={(e) => setAnswer(e.target.value)} />
+          <TextArea cite label="Your answer (no numbers)" value={answer} onChange={(e) => setAnswer(e.target.value)} />
           <div className={settingsCss.row}>
             <button type="button" className={settingsCss.secondary} disabled={act.busy || !answer.trim()} onClick={() => void act.run(() => api.answerChannel(id, number, answer.trim()).then(() => 'Answered.'), successionKey(id, 'room'))}>
               Answer

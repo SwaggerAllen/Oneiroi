@@ -359,7 +359,7 @@ Not built:
 
 ## The citation picker's inputs
 
-*Proposed by task #195's decision transfer, not built.* The picker itself is screen:next-shell's (client#47 to client#51).
+Built. The picker itself is screen:next-shell's (client#47 to client#51).
 
 - **"+" beside** Backups' report ("What happened, in your words", the filter hidden, as the feedback sheet's) and the Substack presence comment, her workspace (client#47, client#50).
 - **None on** the reader's site lists or a research question's start pages (exact), a route's "What it reads for" (a setting's value), or a regression trial's prompt, passes-if and fails-if (a test's definition).

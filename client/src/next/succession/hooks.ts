@@ -10,6 +10,7 @@ import { barKey, useNav } from '../state/nav';
 import { placePath, tabPath } from '../state/routes';
 import { isStep, isSuccessionNeed, needPage, partyName, placeOf, stepOf, type StepKind } from './logic';
 import { PUSHED_FALLBACK_MS } from '../live/notices';
+import { useServerName } from '../shell/serverName';
 import { meKey, residentKey } from '../state/keys';
 
 // The succession's reads and ways about (screen:next-succession), shared
@@ -131,7 +132,8 @@ export function useJudgingEvidence(question: number, enabled = true) {
 export function useOpenCited(citation: string) {
   const { slug } = useSubject();
   const nav = useNav();
-  const place = placeOf(citation, slug);
+  const server = useServerName();
+  const place = placeOf(citation, slug, server);
   const open = () => {
     if (!('to' in place)) return;
     if (!place.house) return nav.go(place.to);

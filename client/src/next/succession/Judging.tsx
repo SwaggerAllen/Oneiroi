@@ -272,8 +272,8 @@ function Classify({
       </div>
       {argued && (
         <>
-          <TextArea label="Your argument · attributed to you" value={argument} onChange={(e) => setArgument(e.target.value)} disabled={locked} />
-          <TextArea label="Evidence (records, citations)" value={evidence} onChange={(e) => setEvidence(e.target.value)} disabled={locked} />
+          <TextArea cite label="Your argument · attributed to you" value={argument} onChange={(e) => setArgument(e.target.value)} disabled={locked} />
+          <TextArea cite label="Evidence (records, citations)" value={evidence} onChange={(e) => setEvidence(e.target.value)} disabled={locked} />
           <div role="group" aria-label={`Uncertainty for answer ${answer.alias}`} className={settingsCss.row}>
             {(['low', 'medium', 'high'] as const).map((u) => (
               <button key={u} type="button" className={settingsCss.secondary} aria-pressed={uncertainty === u} disabled={locked} onClick={() => setUncertainty(u)}>

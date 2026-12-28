@@ -1,3 +1,4 @@
+import { WithCite } from '../shell/picker/CitePlus';
 import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -131,7 +132,9 @@ function Propose({ a }: { a: Agreement }) {
           </p>
           {a.persons && <PolicyEditor policies={policies} persons={a.persons} name={name} households={a.households ?? []} onChange={setPolicies} />}
           <textarea className={css.editor} rows={8} value={prose} onChange={(e) => setProse(e.target.value)} aria-label="Your vows, in prose" placeholder="Your vows, in prose" />
-          <textarea className={css.noteBox} rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder={`Why, for ${name} to read`} aria-label="Note" />
+          <WithCite value={note} onChange={setNote}>
+            <textarea className={css.noteBox} rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder={`Why, for ${name} to read`} aria-label="Note" />
+          </WithCite>
           <div className={css.buttons}>
             <button
               type="button"

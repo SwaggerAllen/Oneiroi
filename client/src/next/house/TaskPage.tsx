@@ -828,7 +828,7 @@ function TaskWaits({ task, waitsOn, overview, mayWait }: { task: number; waitsOn
               </option>
             ))}
           </Select>
-          <TextArea label="Why it waits, or why it no longer does" value={reason} onChange={(e) => setReason(e.target.value)} />
+          <TextArea cite label="Why it waits, or why it no longer does" value={reason} onChange={(e) => setReason(e.target.value)} />
           <div className={css.row}>
             <button type="button" className={css.secondary} disabled={act.busy || !on || !reason.trim()} onClick={() => void act.run(() => qa.queueTaskWait(task, Number(on), reason).then(() => (setOn(''), setReason(''), `Task #${task} waits on task #${on}.`)), QUEUE)}>
               Wait on it
@@ -906,7 +906,7 @@ function Moves({ task, a, names, overview, layers, mayReopen, taskOpen, held = f
         </div>
         {open && (
           <div className={css.column}>
-            <TextArea label="Why" value={note} onChange={(e) => setNote(e.target.value)} />
+            <TextArea cite label="Why" value={note} onChange={(e) => setNote(e.target.value)} />
             <ReopenFinished layers={layers} actId={a.act_id} note={note} busy={act.busy} onReopen={() => move('reopen', { note }, `${actName(a)} is open again.`)} />
             {ownLayer}
           </div>
@@ -930,7 +930,7 @@ function Moves({ task, a, names, overview, layers, mayReopen, taskOpen, held = f
       </div>
       {open && (
         <div className={css.column}>
-          <TextArea label="Note, or the reason" value={note} onChange={(e) => setNote(e.target.value)} />
+          <TextArea cite label="Note, or the reason" value={note} onChange={(e) => setNote(e.target.value)} />
           {live && a.type !== 'review' && carriesTo.length > 0 && (
             <div className={css.column}>
               <Field label={`Its pull request, for ${carriesTo.join(', ')} (${PR_SPELLINGS})`} value={result} onChange={(e) => setResult(e.target.value)} placeholder="github/owner/repo:pr/179" />
@@ -1071,7 +1071,7 @@ function WaiveReview({ task, a, ahead, held = false }: { task: number; a: QueueA
     );
   return (
     <div className={css.column}>
-      <TextArea label="A note for the waiver (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
+      <TextArea cite label="A note for the waiver (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
       <div className={css.row}>
         <button type="button" className={css.secondary} disabled={act.busy || held} onClick={waive}>
           Waive

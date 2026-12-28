@@ -1,4 +1,6 @@
 import { BookmarkRevocations } from './BookmarkRevocations';
+import { ProposeFromReach } from '../shell/picker/ProposePromotion';
+import { useSubject } from '../state/resident';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Dialog, Heading, Modal, ModalOverlay } from 'react-aria-components';
@@ -52,6 +54,7 @@ export function Peek(props: PeekProps) {
 
 function PeekBody({ residentId, citation, onClose, onOpenFully, onCite }: PeekProps & { citation: Citation }) {
   const linkTo = useTabHref();
+  const subject = useSubject();
   // The server's reading of the chip (client#38, seshat#146): a document
   // opens where its lineage is now, with the follow's notices.
   const followed = useQuery({
@@ -103,6 +106,8 @@ function PeekBody({ residentId, citation, onClose, onOpenFully, onCite }: PeekPr
             <>
               <Markdown text={doc.data?.content ?? ''} onCite={onCite} />
               <UseCitations citations={doc.data?.use_citations} onCite={onCite} />
+              {/* Her witness asks her to promote the commit cited, while it reads promotable (client#51). */}
+              <ProposeFromReach owner={{ id: residentId, slug: subject.slug, name: subject.name }} path={path} pin={citation.pin ?? null} />
             </>
           ))}
         {citation.kind === 'bookmark' &&

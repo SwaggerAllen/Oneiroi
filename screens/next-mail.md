@@ -104,6 +104,6 @@ Not built:
 
 ## The citation picker's inputs
 
-*Proposed by task #195's decision transfer, not built.* The picker itself is screen:next-shell's (client#47 to client#51).
+Built. The picker itself is screen:next-shell's (client#47 to client#51).
 
 - **"+" beside the letter** opens the picker over her workspace (client#47, client#50); Insert calls the letter's draft setter once.
