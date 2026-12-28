@@ -30,7 +30,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   # records, where evidence names them.
   @apart ~w(transcript/)
   # A noun part's citation, as its entry is named.
-  @noun_parts ~w(noun/ observation/ alias/)
+  @noun_parts ~w(noun/ observation/ alias/ statement/ candidate/)
   # Past every day: the embedding pass takes today's rows too.
   @far "9999-12-31"
 
@@ -999,16 +999,26 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   defp changed?(index, before, f) do
     Enum.any?(
       before.pieces -- index.pieces,
-      &(&1.ref == f.subject or String.starts_with?(&1.ref, ~w(noun/ observation/ alias/)))
+      &(&1.ref == f.subject or String.starts_with?(&1.ref, @noun_parts))
     )
   end
 
   defp nouns(docs, slug) do
-    for doc <- docs, not doc.retired, part <- doc.names ++ doc.observations do
+    # His statement and a live quoted candidate are offered as her
+    # observations are, each naming its kind of words (kumbukumbu/memory#5, #10).
+    for doc <- docs,
+        not doc.retired,
+        part <-
+          doc.names ++
+            doc.observations ++
+            Map.get(doc, :statement, []) ++
+            Enum.filter(Map.get(doc, :candidates, []), &(&1["state"] == "live")) do
       [kind, ref] = String.split(part["id"], "/", parts: 2)
       row = candidate(kind, ref, part["text"], part["labels"], part["recorded"])
-      evidence = [%{origin: part["op"], target: part["id"], path: []}]
-      %{row | source: part["text"] <> " " <> slug <> ":" <> part["source"], evidence: evidence}
+      origin = if part["op"] == "state", do: "statement", else: part["op"]
+      evidence = [%{origin: origin, target: part["id"], path: []}]
+      source = if part["source"], do: " " <> slug <> ":" <> part["source"], else: ""
+      %{row | source: part["text"] <> source, evidence: evidence}
     end
   end
 
@@ -1057,7 +1067,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   end
 
   defp authored_row(%{lineage: nil, kind: kind} = row, _, _)
-       when kind not in ~w(noun observation alias), do: row
+       when kind not in ~w(noun observation alias statement candidate), do: row
 
   defp authored_row(row, admitted, slug) do
     links =
@@ -1355,8 +1365,9 @@ defmodule Oneiroi.Brain.Plugins.Recall do
 
   # The records a document's or a noun part's words cite, as `authored/2`
   # links them.
-  defp authored_names(%{lineage: nil, kind: kind}, _) when kind not in ~w(noun observation alias),
-    do: []
+  defp authored_names(%{lineage: nil, kind: kind}, _)
+       when kind not in ~w(noun observation alias statement candidate),
+       do: []
 
   defp authored_names(row, slug) do
     for c <- Seshat.citation_extract(row.source || row.excerpt),

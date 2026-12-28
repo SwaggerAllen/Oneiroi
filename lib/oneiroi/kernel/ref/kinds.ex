@@ -78,6 +78,9 @@ defmodule Oneiroi.Ref.Kinds do
     {"noun", :key, :seshat, :row, @noun_c0, [:citable]},
     {"alias", :key, :seshat, :row, @noun_c0, [:citable]},
     {"observation", :key, :seshat, :row, @noun_c0, [:citable]},
+    # His statement parts and quoted candidates (kumbukumbu/memory#5).
+    {"statement", :key, :seshat, :row, @noun_c0, [:citable]},
+    {"candidate", :key, :seshat, :row, @noun_c0, [:citable]},
     {"soul", :number, :agathos_daimon, nil, :line, [:citable]},
     {"commitment", :number, :ethos, nil, :row, [:citable]},
     {"web", :key, :seshat, nil, :row, [:citable]},

@@ -198,6 +198,19 @@ defmodule Oneiroi.Seshat.MemoryReports.MemorySubjects do
   defp read(_, "alias/" <> _, _), do: noun_correction()
   defp read(_, "noun/" <> _, _), do: noun_correction()
   defp read(_, "observation/" <> _, _), do: noun_correction()
+
+  defp read(_, "statement/" <> _, _),
+    do:
+      never(
+        "His statement is his words: no correction changes them (kumbukumbu/memory#10); she records an observation beside them."
+      )
+
+  defp read(_, "candidate/" <> _, _),
+    do:
+      never(
+        "A quoted candidate is his words: no correction changes them (kumbukumbu/memory#10); she records an observation beside them."
+      )
+
   defp read(_, "portraits/" <> _, _), do: noun_correction()
 
   defp read(resident_id, "bookmark/" <> n, _old) do

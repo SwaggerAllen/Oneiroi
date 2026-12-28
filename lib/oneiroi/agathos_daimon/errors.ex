@@ -60,6 +60,16 @@ defmodule Oneiroi.AgathosDaimon.Errors do
        "that proposal is answered already, accepted or declined by the resident, or withdrawn",
        remedy:
          "an answered proposal stands as answered; propose the edit again if it still matters"},
+      {:agathos_daimon_goals_rendered,
+       "GOALS.md is rendered from his statements since its cutover and is no longer a file anyone edits (agathos-daimon#78)",
+       remedy:
+         "write his words as statement parts on the goal and project documents named, where each section now lives"},
+      {:agathos_daimon_goals_moved,
+       "GOALS.md changed after the migration read it, so the cutover would lose that change (kumbukumbu/memory#11)",
+       remedy: "run the migration again: it reads the file as it stands"},
+      {:agathos_daimon_goals_not_cut_over,
+       "GOALS.md is still a file: only a cut-over GOALS.md is rendered",
+       remedy: "the migration cuts it over first"},
       {:agathos_daimon_no_such_file, "the resident has no file of that name yet",
        remedy: "write it as a seed"},
       {:agathos_daimon_cites_invalid, "a soul line cites seeds by their numbers",

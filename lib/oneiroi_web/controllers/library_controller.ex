@@ -33,8 +33,59 @@ defmodule OneiroiWeb.LibraryController do
 
     conn
     |> put_resp_header("cache-control", "no-store")
-    |> json(%{documents: docs, proposals: Enum.uniq(proposals -- decided)})
+    |> json(%{
+      documents: docs,
+      proposals: Enum.uniq(proposals -- decided),
+      goals: goals(id, rows)
+    })
   end
+
+  # His GOALS.md list, his framing and the migration's summary
+  # (agathos-daimon#78, kumbukumbu/memory#11): his own, read whole.
+  defp goals(id, rows) do
+    rows = Seshat.noun_book_live(id, rows)
+
+    %{
+      cut_over: not is_nil(Oneiroi.AgathosDaimon.goals_cut_over(id)),
+      list: Seshat.goals_list(rows),
+      framing: Seshat.goals_framing_all(rows),
+      migrated: Enum.find(rows, &(&1["op"] == "migrated"))
+    }
+  end
+
+  # His own acts on a goal or project (kumbukumbu/memory#7): his
+  # statement, its domains, his answers, his list and framing, and
+  # merging or splitting two nouns that both carry his statement.
+  @statement_ops ~w(state withdraw domain answer_wording confirm rewrite dismiss adopt decline_offer list framing sign_side merge split)
+  @statement_fields ~w(op noun part text status replaced_by revises domain person accept statement_part side entries group other links)
+
+  operation(:statement,
+    summary:
+      "The witness writes his own statement on a goal or project, and answers what is offered to him",
+    parameters: [id: [in: :path, type: :string]],
+    request_body:
+      {"One act of his", "application/json",
+       %Schema{
+         type: :object,
+         required: [:op],
+         properties: %{op: %Schema{type: :string, enum: @statement_ops}}
+       }},
+    responses: [ok: {"The rows written", "application/json", %Schema{type: :object}}]
+  )
+
+  def statement(conn, %{"id" => id, "op" => op} = params) when op in @statement_ops do
+    case Seshat.noun_write(id, Map.take(params, @statement_fields), actor(conn)) do
+      {:ok, rows} -> json(conn, %{rows: rows})
+      {:error, why} when is_binary(why) -> conn |> put_status(422) |> json(%{error: why})
+      other -> respond(conn, other)
+    end
+  end
+
+  def statement(conn, _),
+    do:
+      conn
+      |> put_status(422)
+      |> json(%{error: "Name one of his acts: " <> Enum.join(@statement_ops, ", ") <> "."})
 
   operation(:noun_kind,
     summary: "Decide a proposed noun kind",

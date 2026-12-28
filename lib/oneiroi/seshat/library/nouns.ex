@@ -7,21 +7,54 @@ defmodule Oneiroi.Seshat.Library.Nouns do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat.Citations
   alias Oneiroi.Seshat.Error
+  alias Oneiroi.Seshat.Library.Goals
   alias Oneiroi.Seshat.Library.NounBook
   alias Oneiroi.Seshat.Library.NounView
+  alias Oneiroi.Seshat.Library.WitnessWritePort
 
-  @kinds ~w(person place group project idea other)
+  @kinds ~w(person place group project goal idea other)
+
+  # His acts on a goal or project (kumbukumbu/memory#5 to #9), each refused
+  # to her and to a pass with what she may do instead.
+  @his %{
+    "state" => "That statement part is his: propose a wording (propose_wording) and he decides.",
+    "withdraw" => "Only he withdraws a part of his statement.",
+    "domain" => "His parts' domains are his to set.",
+    "answer_wording" => "He answers a proposed wording.",
+    "confirm" => "Only he confirms a quoted candidate.",
+    "rewrite" => "Only he rewrites a quoted candidate.",
+    "dismiss" => "Only he dismisses a quoted candidate.",
+    "adopt" => "Only he adopts a migrated line as his words.",
+    "decline_offer" => "Only he declines a migrated line.",
+    "list" => "His GOALS.md list and its order are his.",
+    "framing" => "His GOALS.md framing text is his.",
+    "sign_side" => "He signs off on a statement part's side: propose one with propose_side."
+  }
+  @statement_parts ~w(what why done status)
+  @statuses ~w(open met set_aside replaced)
   @common [%{"kind" => "common_room"}]
   @unknown [%{"kind" => "unclassified"}]
 
   def write(id, attrs, actor, pass \\ nil) do
     with {:ok, by} <- recorder(id, actor, pass, attrs["op"]),
          {rows, _} = book <- NounBook.load(id),
-         {:ok, changes} <- change(id, rows, attrs, by),
+         {:ok, changes} <- change(id, NounBook.live(id, rows), attrs, by),
          {:ok, _} <- NounBook.save(id, book, changes, actor) do
+      told(id, changes, actor)
+      Goals.refresh(id)
       {:ok, changes}
     end
   end
+
+  # A change of his to a goal or project tells her (kumbukumbu/memory#5),
+  # through the notice his writes to her documents give (seshat#137).
+  defp told(id, [%{"noun" => noun} | _] = changes, %Actor{kind: :witness} = actor)
+       when is_binary(noun) do
+    "noun/" <> ref = noun
+    WitnessWritePort.impl().witness_wrote(id, "nouns/" <> ref, Jason.encode!(changes), actor)
+  end
+
+  defp told(_, _, _), do: :ok
 
   @doc "The two rows a new placeholder returns, also used for a trial's answer."
   def creation_rows(by, name, kind, fields) do
@@ -38,6 +71,10 @@ defmodule Oneiroi.Seshat.Library.Nouns do
   defp refuse(named),
     do: {:error, Error.new(:seshat_noun_invalid, :seshat_noun_command, named: named)}
 
+  # His words, refused to her and to a pass (kumbukumbu/memory#7).
+  defp recorder(_, %Actor{kind: :resident}, _, op) when is_map_key(@his, op),
+    do: refuse(@his[op])
+
   defp recorder(id, %Actor{kind: :resident, id: id}, nil, op)
        when op not in ~w(approve_kind refuse_kind), do: {:ok, "resident:" <> id}
 
@@ -45,12 +82,19 @@ defmodule Oneiroi.Seshat.Library.Nouns do
        when is_binary(pass) and op in ~w(create observe propose_merge), do: {:ok, "pass:" <> pass}
 
   defp recorder(id, %Actor{kind: :witness, id: account}, nil, op)
-       when op in ~w(approve_kind refuse_kind) do
+       when op in ~w(approve_kind refuse_kind merge split) or is_map_key(@his, op) do
     case AgathosDaimon.fetch(id) do
       {:ok, %{account_id: ^account}} -> {:ok, "witness:" <> account}
-      _ -> refuse("Only her witness decides a kind.")
+      _ -> refuse("Only her witness writes his statement or decides a kind.")
     end
   end
+
+  # What he says otherwise reaches a noun when she records it (kumbukumbu/memory#7).
+  defp recorder(_, %Actor{kind: :witness}, nil, _),
+    do:
+      refuse(
+        "He writes his own statement on a goal or project and no other part: she records the rest as an observation citing what he said."
+      )
 
   defp recorder(_, _, _, _),
     do: refuse("She records her nouns. Passes only create, observe or propose a merge.")
@@ -79,11 +123,109 @@ defmodule Oneiroi.Seshat.Library.Nouns do
   defp change(id, rows, %{"op" => "create", "text" => name, "kind" => kind} = a, by)
        when is_binary(name) do
     with true <- kind in kinds(rows) and String.trim(name) != "",
-         {:ok, fields} <- sourced(id, a) do
-      {:ok, creation_rows(by, name, kind, fields)}
+         {:ok, fields} <- sourced(id, a),
+         {:ok, quoted} <- quoted(id, a, kind, by) do
+      [create, first] = creation_rows(by, name, kind, fields)
+      {:ok, [create, first | Enum.map(quoted, &Map.put(&1, "noun", create["noun"]))]}
     else
       false -> refuse("Name the noun and use an approved kind, or other.")
       error -> error
+    end
+  end
+
+  # His GOALS.md list (agathos-daimon#78): its entries in his order, each a
+  # goal or project noun (with the heading line it renders under) or a
+  # part of his framing text.
+  defp change(_, rows, %{"op" => "list", "entries" => entries}, by) when is_list(entries) do
+    docs = NounView.project(rows, fn _ -> true end)
+    framing = MapSet.new(Goals.framing(rows), & &1["statement"])
+
+    valid =
+      Enum.all?(entries, fn
+        %{"noun" => n} = e ->
+          (is_nil(e["heading"]) or is_binary(e["heading"])) and
+            Enum.any?(docs, &(n in &1.sides and &1.kind in ~w(goal project)))
+
+        %{"framing" => f} ->
+          MapSet.member?(framing, f)
+
+        _ ->
+          false
+      end)
+
+    if valid,
+      do: {:ok, [NounBook.row("list", nil, by, %{"entries" => entries, "labels" => []})]},
+      else: refuse("List goal and project nouns, and his framing parts, by their ids.")
+  end
+
+  defp change(id, rows, %{"op" => "framing", "text" => text} = a, by) when is_binary(text) do
+    with :ok <- words(text),
+         {:ok, labels} <- his_labels(id, by, a) do
+      case a["revises"] do
+        nil ->
+          fid = NounBook.new_id("framing")
+
+          {:ok,
+           [
+             NounBook.row("framing", nil, by, %{
+               "id" => fid,
+               "statement" => fid,
+               "text" => text,
+               "group" => a["group"] == true,
+               "labels" => labels
+             })
+           ]}
+
+        root ->
+          revise_framing(rows, root, %{"text" => text, "labels" => labels}, by)
+      end
+    end
+  end
+
+  defp change(_, rows, %{"op" => "withdraw", "part" => part} = a, by)
+       when not is_map_key(a, "noun") do
+    case Enum.find(Goals.framing(rows), &(part in [&1["id"], &1["statement"]])) do
+      nil -> refuse("No current framing part with that id.")
+      current -> {:ok, [withdrawal(current, by)]}
+    end
+  end
+
+  # A framing line of hers the migration offered him (kumbukumbu/memory#11).
+  defp change(_, rows, %{"op" => op, "part" => part} = a, by)
+       when op in ~w(adopt decline_offer) and not is_map_key(a, "noun") do
+    answered = for e <- rows, e["op"] in ~w(adopt decline_offer), do: e["part"]
+
+    case Enum.find(
+           rows,
+           &(&1["op"] == "framing" and &1["offer"] == true and &1["id"] == part and
+               part not in answered)
+         ) do
+      %{} = f ->
+        {:ok,
+         [
+           NounBook.row(op, nil, by, %{
+             "part" => part,
+             "labels" => f["labels"],
+             "requires" => [part]
+           })
+         ]}
+
+      _ ->
+        refuse("No line offered to him with that id.")
+    end
+  end
+
+  defp change(id, rows, %{"op" => "domain", "part" => part} = a, by)
+       when not is_map_key(a, "noun") do
+    versions = for e <- rows, e["op"] == "framing", do: e
+    current = Goals.framing(rows)
+
+    with %{} = version <- Enum.find(versions, &(&1["id"] == part)),
+         {:ok, labels} <- his_labels(id, by, a) do
+      his_domain(version, labels, version in current, by)
+    else
+      nil -> refuse("No framing part with that id.")
+      e -> e
     end
   end
 
@@ -100,8 +242,15 @@ defmodule Oneiroi.Seshat.Library.Nouns do
 
   def kinds(rows), do: @kinds ++ for(e <- rows, e["op"] == "approve_kind", do: e["kind"])
 
-  defp edit(%{doc: %{retired: true}}, op, _) when op not in ~w(restore narrow),
-    do: refuse("Restore this retired noun first.")
+  # A retired goal or project still takes his statement events
+  # (kumbukumbu/memory#6): her retirement is her lifecycle alone.
+  defp edit(%{doc: %{retired: true}}, op, _)
+       when op not in ~w(restore narrow) and not is_map_key(@his, op),
+       do: refuse("Restore this retired noun first.")
+
+  defp edit(c, op, a)
+       when is_map_key(@his, op) or op in ~w(candidate propose_wording propose_side),
+       do: statement(c, op, a)
 
   defp edit(c, op, %{"text" => text} = a) when op in ~w(alias observe) and is_binary(text) do
     with :ok <- space(c.doc, op, text),
@@ -117,17 +266,24 @@ defmodule Oneiroi.Seshat.Library.Nouns do
   defp edit(c, op, a) when op in ~w(merge propose_merge decline_merge) do
     with %{sides: [_], retired: false} = other <- Enum.find(c.docs, &(&1.noun == a["other"])),
          true <- length(c.doc.sides) == 1 and other.noun != c.noun,
-         true <- decision?(op, c.doc, other, a) do
+         true <- decision?(op, c.doc, other, a),
+         :ok <- who_merges(op, c, other) do
       add(c, op, Map.take(a, ~w(other text)), c.doc.names ++ other.names)
     else
+      {:error, _} = e -> e
       _ -> refuse("Name two separate active nouns and give the proposal's reason or decision.")
     end
   end
 
   defp edit(c, "split", _) do
     case active_merge(c.doc) do
-      [merge] -> add(%{c | noun: c.doc.noun}, "split", %{"other" => merge["other"]}, [merge])
-      [] -> refuse("This noun is separate.")
+      [merge] ->
+        with :ok <- who_splits(c, merge),
+             :ok <- placed(c, merge),
+             do: add(%{c | noun: c.doc.noun}, "split", %{"other" => merge["other"]}, [merge])
+
+      [] ->
+        refuse("This noun is separate.")
     end
   end
 
@@ -141,6 +297,7 @@ defmodule Oneiroi.Seshat.Library.Nouns do
 
   defp edit(c, "narrow", %{"part" => part, "domain" => domain} = a) when is_binary(domain) do
     with %{} = row <- Enum.find(c.doc.history, &(&1["id"] == part)),
+         :ok <- hers(row),
          {:ok, labels} <- narrow(c.id, row["labels"], a) do
       add(c, "narrow", %{"part" => part, "labels" => labels}, [row])
     else
@@ -157,6 +314,481 @@ defmodule Oneiroi.Seshat.Library.Nouns do
 
   defp edit(c, op, _) when op in ~w(grow retire restore), do: add(c, op, %{}, c.doc.names)
   defp edit(_, _, _), do: refuse("Missing or invalid noun fields.")
+
+  defp hers(%{"op" => op}) when op in ~w(state framing),
+    do: refuse("His parts' domains are his to set.")
+
+  defp hers(_), do: :ok
+
+  # Two nouns that both carry his statement are merged by him alone, and
+  # any other merge by her (kumbukumbu/memory#8); either may be proposed.
+  defp who_merges("merge", c, other) do
+    both = his?(c.doc) and his?(other)
+
+    case {String.starts_with?(c.by, "witness:"), both} do
+      {true, true} ->
+        :ok
+
+      {false, false} ->
+        :ok
+
+      {false, true} ->
+        refuse(
+          "Both carry his statement: only he merges them. Propose the merge (propose_merge)."
+        )
+
+      {true, false} ->
+        refuse("She merges these: only two nouns that both carry his statement are his to merge.")
+    end
+  end
+
+  defp who_merges(_, _, _), do: :ok
+
+  defp who_splits(c, merge) do
+    if String.starts_with?(merge["actor"], "witness:") == String.starts_with?(c.by, "witness:"),
+      do: :ok,
+      else: refuse("A merge is split by whoever may make it.")
+  end
+
+  # A statement part he first wrote after the merge waits for his
+  # sign-off on its side before the split is made (kumbukumbu/memory#8).
+  defp placed(c, merge) do
+    signed =
+      for e <- c.rows, e["op"] == "sign_side", e["merge"] == merge["id"], do: e["statement"]
+
+    case for(
+           v <- c.doc.statement_versions,
+           v["merge"] == merge["id"],
+           v["id"] == v["statement"],
+           v["id"] not in signed,
+           do: v["id"]
+         ) do
+      [] ->
+        :ok
+
+      waiting ->
+        refuse(
+          "Each statement part he wrote after the merge needs his sign-off on its side first: she proposes it (propose_side), he confirms or moves it (sign_side). Waiting: #{Enum.join(waiting, ", ")}."
+        )
+    end
+  end
+
+  defp his?(doc), do: doc.statement_versions != []
+
+  # ---- his statement, quoted candidates and her proposals (kumbukumbu/memory#5 to #9) ----
+
+  defp statement(c, "state", a) do
+    with :ok <- goal(c.doc),
+         {:ok, fields} <- part_fields(a),
+         {:ok, labels} <- his_labels(c.id, c.by, a),
+         {:ok, links} <-
+           links(c, %{
+             "text" => fields["text"],
+             "links" => List.wrap(a["links"]) ++ List.wrap(fields["replaced_by"])
+           }) do
+      fields = Map.merge(fields, %{"labels" => labels, "links" => links})
+
+      case a["revises"] do
+        nil ->
+          {:ok, [new_part(c, fields)]}
+
+        root ->
+          revise_part(c, root, fields)
+      end
+    end
+  end
+
+  defp statement(c, "withdraw", a) do
+    case current(c.doc, a["part"]) do
+      nil -> refuse("No current part of his statement with that id.")
+      v -> {:ok, [withdrawal(v, c.by)]}
+    end
+  end
+
+  defp statement(c, "domain", a) do
+    with %{} = v <- Enum.find(c.doc.statement_versions, &(&1["id"] == a["part"])),
+         {:ok, labels} <- his_labels(c.id, c.by, a) do
+      his_domain(v, labels, Enum.any?(c.doc.statement, &(&1["id"] == v["id"])), c.by)
+    else
+      nil -> refuse("No version of his statement with that id.")
+      e -> e
+    end
+  end
+
+  defp statement(c, "propose_wording", a) do
+    with :ok <- words(a["text"]),
+         %{} = v <- current(c.doc, a["part"]) do
+      {:ok,
+       [
+         NounBook.row("propose_wording", v["noun"], c.by, %{
+           "part" => v["statement"],
+           "statement" => v["statement"],
+           "text" => a["text"],
+           "labels" => v["labels"],
+           "requires" => [v["id"]]
+         })
+       ]}
+    else
+      nil -> refuse("Name a current part of his statement to propose a wording for.")
+      e -> e
+    end
+  end
+
+  defp statement(c, "answer_wording", a) do
+    with %{} = p <- Enum.find(c.doc.wordings, &(&1["id"] == a["part"] and &1["state"] == "open")),
+         %{} = v <- current(c.doc, p["statement"]) do
+      accept = a["accept"] == true
+
+      answer =
+        NounBook.row("answer_wording", v["noun"], c.by, %{
+          "part" => p["id"],
+          "accept" => accept,
+          "statement" => v["statement"],
+          "labels" => p["labels"],
+          "requires" => [p["id"]]
+        })
+
+      if accept,
+        do: {:ok, [answer | revise(v, %{"text" => p["text"], "labels" => v["labels"]}, c.by)]},
+        else: {:ok, [answer]}
+    else
+      nil -> refuse("No open proposed wording with that id on a current part.")
+    end
+  end
+
+  defp statement(c, "candidate", a) do
+    with :ok <- goal(c.doc),
+         {:ok, [row]} <- quoted(c.id, Map.put(a, "quote", a["text"]), c.doc.kind, c.by) do
+      {:ok, [Map.put(row, "noun", c.noun)]}
+    end
+  end
+
+  defp statement(c, op, a) when op in ~w(confirm rewrite dismiss) do
+    case Enum.find(c.doc.candidates, &(&1["id"] == a["part"] and &1["state"] == "live")) do
+      nil -> refuse("No live quoted candidate with that id.")
+      candidate -> answer(c, op, candidate, a)
+    end
+  end
+
+  defp statement(c, op, a) when op in ~w(adopt decline_offer) do
+    case Enum.find(c.doc.offers, &(&1["id"] == a["part"] and &1["state"] == "offered")) do
+      nil -> refuse("No line offered to him with that id.")
+      o -> {:ok, adoption(c, op, o)}
+    end
+  end
+
+  defp statement(c, op, a) when op in ~w(propose_side sign_side) do
+    with [merge] <- active_merge(c.doc),
+         %{} = v <-
+           Enum.find(
+             c.doc.statement_versions,
+             &(&1["id"] == a["part"] and &1["statement"] == &1["id"] and
+                 &1["merge"] == merge["id"])
+           ),
+         true <- a["side"] in [merge["noun"], merge["other"]],
+         true <-
+           op == "propose_side" or Enum.any?(c.doc.placements, &(&1["statement"] == v["id"])) do
+      {:ok,
+       [
+         NounBook.row(op, v["noun"], c.by, %{
+           "statement" => v["id"],
+           "side" => a["side"],
+           "merge" => merge["id"],
+           "labels" => v["labels"],
+           "requires" => [v["id"]]
+         })
+       ]}
+    else
+      _ ->
+        refuse(
+          "Name a statement part he wrote after this merge and one of its two sides; he signs off on a side she has proposed."
+        )
+    end
+  end
+
+  defp revise_part(c, root, fields) do
+    case current(c.doc, root) do
+      nil -> refuse("No current part of his statement with that id.")
+      v -> {:ok, revise(v, fields, c.by)}
+    end
+  end
+
+  defp revise_framing(rows, root, fields, by) do
+    case Enum.find(Goals.framing(rows), &(&1["statement"] == root)) do
+      nil -> refuse("No current framing part with that id.")
+      current -> {:ok, revise(current, fields, by)}
+    end
+  end
+
+  defp answer(c, "dismiss", candidate, _) do
+    {:ok,
+     [
+       NounBook.row("dismiss", candidate["noun"], c.by, %{
+         "part" => candidate["id"],
+         "labels" => candidate["labels"],
+         "requires" => [candidate["id"]]
+       })
+     ]}
+  end
+
+  # Confirming makes a statement part of his in the candidate's domain at
+  # that moment (kumbukumbu/memory#9); the part cites nothing of the
+  # candidate, so his widening it carries no quote with it.
+  defp answer(c, "confirm", candidate, _) do
+    part =
+      new_part(%{c | noun: candidate["noun"]}, %{
+        "part" => "what",
+        "text" => candidate["text"],
+        "labels" => candidate["labels"],
+        "links" => []
+      })
+
+    {:ok, [made(c, "confirm", candidate, part, candidate["labels"]), part]}
+  end
+
+  defp answer(c, "rewrite", candidate, a) do
+    kind = a["statement_part"] || "what"
+
+    with :ok <- words(a["text"]),
+         true <- kind in (@statement_parts -- ["status"]),
+         {:ok, labels} <- his_labels(c.id, c.by, a) do
+      part =
+        new_part(%{c | noun: candidate["noun"]}, %{
+          "part" => kind,
+          "text" => a["text"],
+          "labels" => labels,
+          "links" => []
+        })
+
+      {:ok, [made(c, "rewrite", candidate, part, narrowest([candidate["labels"], labels])), part]}
+    else
+      false -> refuse("A rewrite becomes what it is, why it matters or its done line.")
+      e -> e
+    end
+  end
+
+  defp made(c, op, candidate, part, labels) do
+    NounBook.row(op, candidate["noun"], c.by, %{
+      "part" => candidate["id"],
+      "made" => part["id"],
+      "labels" => labels,
+      "requires" => [candidate["id"]]
+    })
+  end
+
+  defp adoption(c, op, o) do
+    answer =
+      NounBook.row(op, o["noun"], c.by, %{
+        "part" => o["id"],
+        "labels" => o["labels"],
+        "requires" => [o["id"]]
+      })
+
+    if op == "adopt" do
+      part =
+        new_part(%{c | noun: o["noun"]}, %{
+          "part" => o["line_part"] || "what",
+          "text" => o["text"],
+          "labels" => o["labels"],
+          "links" => [],
+          "adopted" => o["id"]
+        })
+
+      [answer, if(o["order"], do: Map.put(part, "order", o["order"]), else: part)]
+    else
+      [answer]
+    end
+  end
+
+  defp new_part(c, fields) do
+    sid = NounBook.new_id("statement")
+    order = Enum.max([0 | Enum.map(c.doc.statement_versions, &(&1["order"] || 0))]) + 1
+
+    fields =
+      case active_merge(c.doc) do
+        [merge] -> Map.put(fields, "merge", merge["id"])
+        [] -> fields
+      end
+
+    NounBook.row(
+      "state",
+      c.noun,
+      c.by,
+      Map.merge(%{"order" => order}, Map.merge(fields, %{"id" => sid, "statement" => sid}))
+    )
+  end
+
+  defp current(doc, ref), do: Enum.find(doc.statement, &(ref in [&1["statement"], &1["id"]]))
+
+  @doc false
+  # A new version of a statement or framing part: a marker in the old
+  # version's domain says it is no longer current, so a reader who
+  # reaches the old one and not the new reads the part as absent, never
+  # as its earlier words (kumbukumbu/memory#9).
+  def revise(v, fields, by) do
+    marker =
+      NounBook.row("revised", v["noun"], by, %{
+        "part" => v["id"],
+        "statement" => v["statement"],
+        "labels" => v["labels"],
+        "requires" => [v["id"]]
+      })
+
+    prefix = if v["op"] == "framing", do: "framing", else: "statement"
+
+    version =
+      NounBook.row(
+        v["op"],
+        v["noun"],
+        by,
+        v
+        |> Map.take(~w(part status replaced_by order group heading))
+        |> Map.merge(fields)
+        |> Map.merge(%{"id" => NounBook.new_id(prefix), "statement" => v["statement"]})
+      )
+
+    [marker, version]
+  end
+
+  defp withdrawal(v, by) do
+    NounBook.row("withdraw", v["noun"], by, %{
+      "part" => v["id"],
+      "statement" => v["statement"],
+      "labels" => v["labels"],
+      "requires" => [v["id"]]
+    })
+  end
+
+  # His narrowing applies to the version in place; his widening is a new
+  # version in the wider domain, so a reader it newly reaches finds a
+  # history that begins at the widening (kumbukumbu/memory#9).
+  defp his_domain(v, labels, current?, by) do
+    cond do
+      narrower?(labels, v["labels"]) ->
+        {:ok,
+         [
+           NounBook.row("narrow", v["noun"], by, %{
+             "part" => v["id"],
+             "statement" => v["statement"],
+             "labels" => labels
+           })
+         ]}
+
+      current? ->
+        {:ok, revise(v, %{"text" => v["text"], "labels" => labels, "widened" => true}, by)}
+
+      true ->
+        refuse("Widen his current wording, not an earlier one.")
+    end
+  end
+
+  defp narrower?(new, old),
+    do: Enum.all?(old -- @common, &(&1 in new)) and (new != @common or old == @common)
+
+  defp narrowest(sets) do
+    case sets |> Enum.flat_map(&(&1 -- @common)) |> Enum.uniq() do
+      [] -> @common
+      labels -> labels
+    end
+  end
+
+  defp part_fields(%{"part" => "status", "status" => status} = a) when status in @statuses do
+    replaced = if status == "replaced", do: a["replaced_by"]
+
+    if status == "replaced" and not is_binary(replaced),
+      do: refuse("A replaced goal names the noun that replaces it (replaced_by)."),
+      else:
+        {:ok,
+         %{
+           "part" => "status",
+           "status" => status,
+           "replaced_by" => replaced,
+           "text" => a["text"] || "Status: " <> String.replace(status, "_", " ")
+         }}
+  end
+
+  defp part_fields(%{"part" => part, "text" => text}) when part in ~w(what why done) do
+    with :ok <- words(text), do: {:ok, %{"part" => part, "text" => text}}
+  end
+
+  defp part_fields(_),
+    do:
+      refuse(
+        "A statement part is what, why or done with its text, or status (open, met, set_aside or replaced)."
+      )
+
+  defp goal(%{kind: kind}) when kind in ~w(goal project), do: :ok
+  defp goal(_), do: refuse("His statement and quoted candidates belong to a goal or project.")
+
+  defp words(text) do
+    if is_binary(text) and String.trim(text) != "", do: :ok, else: refuse("Give the words.")
+  end
+
+  # A new part of his starts in the screen's domain, the common room,
+  # unless he names one; he may set any domain the agreement declares
+  # (kumbukumbu/memory#9).
+  defp his_labels(_, _, %{"domain" => "common_room"}), do: {:ok, @common}
+
+  defp his_labels(id, "witness:" <> account, %{"domain" => domain} = a) when is_binary(domain) do
+    person = a["person"] || "account:" <> account
+
+    if AgathosDaimon.domain_declared?(id, person, domain),
+      do: {:ok, [%{"domain" => domain, "person" => person}]},
+      else: refuse("Name a domain the agreement declares, or common_room.")
+  end
+
+  defp his_labels(_, _, _), do: {:ok, @common}
+
+  # A quoted candidate: his whole sentence, verbatim, citing the turn
+  # (kumbukumbu/memory#5), in the turn's domain or narrower.
+  defp quoted(id, %{"quote" => quote} = a, kind, by) when is_binary(quote) do
+    cond do
+      String.starts_with?(by, "pass:") ->
+        refuse("A pass never records a quoted candidate.")
+
+      kind not in ~w(goal project) ->
+        refuse("A quoted candidate is a goal or project.")
+
+      true ->
+        with :ok <- words(quote),
+             {:ok, fields} <- sourced(id, a),
+             :ok <- verbatim(id, fields["source"], quote) do
+          {:ok,
+           [
+             NounBook.row(
+               "candidate",
+               nil,
+               by,
+               Map.merge(Map.take(fields, ~w(source observed labels sources)), %{
+                 "id" => NounBook.new_id("candidate"),
+                 "text" => quote
+               })
+             )
+           ]}
+        end
+    end
+  end
+
+  defp quoted(_, _, _, _), do: {:ok, []}
+
+  defp verbatim(id, "transcript/" <> ref, quote) do
+    [key, turn] = String.split(ref, "/", parts: 2)
+
+    case Enum.filter(Kumbukumbu.turn_messages(id, turn), &(&1.session_key == key)) do
+      [] ->
+        :ok
+
+      messages ->
+        if Enum.any?(
+             messages,
+             &(to_string(&1.role) == "user" and String.contains?(&1.content || "", quote))
+           ),
+           do: :ok,
+           else: refuse("A quoted candidate is his words, verbatim, from the turn it cites.")
+    end
+  end
+
+  defp verbatim(_, _, _), do: refuse("A quoted candidate cites the turn it quotes.")
 
   defp decision?("propose_merge", _, _, a),
     do: is_binary(a["text"]) and String.trim(a["text"]) != ""
