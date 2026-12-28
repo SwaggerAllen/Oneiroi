@@ -38,7 +38,10 @@ defmodule Oneiroi.Sunna.Queue.Task.Waits do
          :ok <- reason_ok(c.reason),
          :ok <- verdict(task, c.on, c.waits),
          :ok <- on_triage(task, c) do
-      if c.on in waits_of(task) do
+      # Already waiting: the same wait, unless its kind is now a spin-off
+      # wait it was not (sunna/queue#11, #14).
+      if c.on in waits_of(task) and
+           (c.spin_off != true or c.on in List.wrap(Map.get(task, :spin_waits))) do
         []
       else
         reason = String.trim(c.reason)
@@ -50,7 +53,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Waits do
           task: c.task,
           on: c.on,
           reason: reason,
-          spin_off: c.spin_off in [true, "filer"],
+          spin_off: c.spin_off == true,
           note: reason
         }
       end
@@ -123,7 +126,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Waits do
   # A task in triage is waited on only by a sibling (attached to the same
   # step) or by its own source (sunna/queue#8, #11); a wait the platform
   # moves by a fold is checked there.
-  defp on_triage(_task, %{spin_off: "filer"}), do: :ok
+  defp on_triage(_task, %{by: by}) when by in ["filer", "platform"], do: :ok
 
   defp on_triage(task, %{on: on, waits: %{triage: triage}}) when is_map_key(triage, on) do
     {source, act} = attached_to(triage[on])
@@ -155,8 +158,10 @@ defmodule Oneiroi.Sunna.Queue.Task.Waits do
 
   # The task's owner or a witness sets a wait; the filer of an attached
   # filing may set its source waiting on it as she files, whether or not
-  # she owns the source (sunna/queue#11), checked by the caller.
-  defp setter(_task, %{spin_off: "filer"}), do: :ok
+  # she owns the source (sunna/queue#11), and a fold moves the waits on
+  # its filing (sunna/queue#8), each checked by its caller. Permission is
+  # never the wait's kind.
+  defp setter(_task, %{by: by}) when by in ["filer", "platform"], do: :ok
   defp setter(task, c), do: owner_or_witness(task, c.actor)
 
   # ---- the checks ----

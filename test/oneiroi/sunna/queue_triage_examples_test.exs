@@ -11,11 +11,16 @@ defmodule Oneiroi.Sunna.QueueTriageExamplesTest do
 
   alias Commanded.Aggregates.Aggregate
   alias Oneiroi.Actor
+  alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
   alias Oneiroi.Sunna
+  alias Oneiroi.Sunna.Commands.Queue, as: C
+  alias Oneiroi.Sunna.MergePass.AutoMerge
+  alias Oneiroi.Sunna.Queue.Moves
   alias Oneiroi.Sunna.Queue.Reads
   alias Oneiroi.Sunna.Queue.Service
   alias Oneiroi.Sunna.Queue.Task, as: QueueTask
+  alias Oneiroi.Sunna.Queue.TriageSort
   alias Oneiroi.Sunna.Wakes.TaskSessionWorker
 
   setup do
@@ -157,6 +162,22 @@ defmodule Oneiroi.Sunna.QueueTriageExamplesTest do
   defp named({:error, %{details: details}}), do: details[:named] || ""
   defp named(other), do: inspect(other)
 
+  # Whether n's wait on `on` is a spin-off wait (sunna/queue#11).
+  defp kind(ctx, n, on),
+    do:
+      ctx.h
+      |> Reads.task_waits([n])
+      |> Map.get(n, [])
+      |> Enum.find(&(&1.number == on))
+      |> Map.get(:spin_off)
+
+  defp folded_lines(ctx, s, f),
+    do:
+      Enum.count(
+        Reads.task(ctx.h, s).history,
+        &(&1.what == "folded" and &1.outcome == to_string(f))
+      )
+
   defp owed(ctx, n), do: row(ctx, n).owes |> Map.values() |> List.flatten() |> Enum.sort()
 
   # ---- filing ----
@@ -215,6 +236,8 @@ defmodule Oneiroi.Sunna.QueueTriageExamplesTest do
     assert {:ok, ^a} = fold(ctx, a, s)
     assert waits(ctx, b) == [s]
     assert reason(ctx, b, s) =~ "##{a}, which it waited on, was folded into ##{s}"
+    # A moved waiter keeps its kind: b's wait on a was ordinary.
+    assert kind(ctx, b, s) == false
   end
 
   test "35: a fold whose moved waits would close a loop is refused, naming both, and writes nothing",
@@ -252,6 +275,7 @@ defmodule Oneiroi.Sunna.QueueTriageExamplesTest do
     assert {:ok, ^b} = accept(ctx, b)
     assert {:ok, ^a} = fold(ctx, a, s)
     assert waits(ctx, b) == [s]
+    assert kind(ctx, b, s) == false
 
     :ok = finish(ctx, s, "with a's work")
     assert waits(ctx, b) == [s]
@@ -267,6 +291,7 @@ defmodule Oneiroi.Sunna.QueueTriageExamplesTest do
     :ok = Service.set_task_wait(ctx.h, b, a, "after a", ctx.lily)
     assert {:ok, ^a} = fold(ctx, a, s)
     assert waits(ctx, b) == [s]
+    assert kind(ctx, b, s) == false
     assert act(ctx, s, "#{s}.1").held_by == [b]
     assert {:ok, ^b} = accept(ctx, b)
     assert waits(ctx, b) == [s]
@@ -334,6 +359,9 @@ defmodule Oneiroi.Sunna.QueueTriageExamplesTest do
       if order == :waiter_first do
         assert {:ok, ^b} = fold(ctx, b, s)
         assert waits(ctx, s) == [a]
+        # b's wait on its sibling a, still in triage, is a spin-off wait
+        # on the source: a names s as its source.
+        assert kind(ctx, s, a) == true
         assert {:ok, ^a} = fold(ctx, a, s)
       else
         assert {:ok, ^a} = fold(ctx, a, s)
@@ -496,7 +524,20 @@ defmodule Oneiroi.Sunna.QueueTriageExamplesTest do
     t = source(ctx, "t")
     g = spun(ctx, t, "g")
     :ok = finish(ctx, t, "drafted")
-    assert {:error, _} = accept(ctx, g, %{source_waits: false})
+    before = row(ctx, g)
+
+    assert {:error, %{site: :sunna_desk_clear_note}} =
+             accept(ctx, g, %{source_waits: false, template: "spot-fix"})
+
+    # Refused, the accept changed nothing: template, labels, batch,
+    # triage, waits.
+    after_refusal = row(ctx, g)
+
+    for field <- [:template, :labels, :batch, :triage, :layer],
+        do: assert(Map.get(after_refusal, field) == Map.get(before, field), "#{field} changed")
+
+    assert waits(ctx, t) == [g]
+    assert kind(ctx, t, g) == true
     assert {:ok, ^g} = accept(ctx, g, %{source_waits: false, note: "it can follow"})
     assert waits(ctx, t) == []
     assert act(ctx, t, "#{t}.1").status == "done"
@@ -543,6 +584,185 @@ defmodule Oneiroi.Sunna.QueueTriageExamplesTest do
     assert :ok = Service.set_task_wait(ctx.h, s, f, "needs it", ctx.lily)
     assert act(ctx, s, "#{s}.2").held_by == []
     assert waits(ctx, s) == [f]
+    # Its kind is the relation's: f names s as its source.
+    assert kind(ctx, s, f) == true
+    bell = Enum.filter(Sunna.queue_triage_list(ctx.h).open, &(&1.number == f))
+    assert [%{source_waits: true, attached: nil}] = bell
+  end
+
+  test "3 (sunna/queue#11): a wait set with the task-wait move on a task's own spin-off is a spin-off wait",
+       ctx do
+    s = source(ctx)
+    :ok = finish(ctx, s, "drafted")
+    {:ok, f} = file(ctx, "late", %{source: %{task: s, act: "#{s}.1"}, filing: @work})
+    :ok = Service.set_task_wait(ctx.h, s, f, "needs it", ctx.lily)
+    assert kind(ctx, s, f) == true
+
+    # Both merge routes read it.
+    assert AutoMerge.spin_offs(ctx.h, s) == [f]
+
+    # The bell rings once, for the unattached filing its source waits on.
+    assert 1 ==
+             Enum.count(
+               Sunna.queue_triage_list(ctx.h).open,
+               &(&1.number == f and &1.source_waits)
+             )
+
+    # The task's end waits: the last review's approval is held.
+    approve(ctx, s)
+    assert %{status: "open"} = row(ctx, s)
+    assert %{held_close: %{}} = act(ctx, s, "#{s}.2")
+
+    # A step rests on it, in a second task waiting on its own spin-off.
+    t = source(ctx, "t")
+    {:ok, g} = file(ctx, "g", %{source: %{task: t, act: "#{t}.1"}, filing: @work})
+
+    {:ok, _} =
+      Sunna.queue_triage_accept(ctx.h, g, %{batch: ctx.batch, labels: ["bug"]}, ctx.andrew, %{})
+
+    :ok = Service.set_task_wait(ctx.h, t, g, "can't go on without it", ctx.lily)
+    assert kind(ctx, t, g) == true
+    assert {:ok, :rested} = Service.rest_step(ctx.h, t, "#{t}.1", "run-1")
+
+    # An ordinary wait stays ordinary.
+    u = backlog(ctx, "u")
+    :ok = Service.set_task_wait(ctx.h, u, g, "after it", ctx.lily)
+    assert kind(ctx, u, g) == false
+  end
+
+  # ---- a filing closed outside the triage buttons ----
+
+  test "43 (sunna/queue#6, #7): her own drop or archive, or a witness's drop, releases the hold; the held finish is taken",
+       ctx do
+    for {how, closer, close} <- [
+          {"withdrawn", :lily, :drop},
+          {"withdrawn", :lily, :archive},
+          {"dropped", :andrew, :drop}
+        ] do
+      tag = "#{closer}-#{close}"
+      s = source(ctx, "src-#{tag}")
+      f = found(ctx, s, "f-#{tag}")
+      :ok = finish(ctx, s, "drafted")
+      assert %{status: "active", held_close: %{}} = act(ctx, s, "#{s}.1")
+
+      :ok = apply(Service, close, [ctx.h, f, "not needed", Map.fetch!(ctx, closer)])
+
+      assert %{triage: ^how} = row(ctx, f)
+      assert %{held_by: [], status: "done", held_close: nil} = act(ctx, s, "#{s}.1")
+    end
+  end
+
+  test "2 (sunna/questions#5): a mark answered drop ends the filing's triage and releases the hold",
+       ctx do
+    s = source(ctx)
+    a = found(ctx, s, "a")
+    {:ok, _} = action(ctx, "mark", task: a, question: "Is this needed at all?")
+    {:ok, _} = action(ctx, "mark_answer", task: a, answer: "drop", note: "not needed")
+    assert %{triage: "dropped", status: "dropped"} = row(ctx, a)
+    assert act(ctx, s, "#{s}.1").held_by == []
+    assert act(ctx, s, "#{s}.1").status == "active"
+  end
+
+  test "7 (sunna/queue#7): the step's holder withdraws its waiting finish; no one else may",
+       ctx do
+    s = source(ctx)
+    f = found(ctx, s, "f")
+    :ok = finish(ctx, s, "drafted")
+    assert %{held_close: %{}} = act(ctx, s, "#{s}.1")
+
+    assert {:error, %{site: :sunna_triage_not_yours}} =
+             Sunna.queue_withdraw_held_close(ctx.h, s, "#{s}.1", "not mine", ctx.scarlett)
+
+    assert :ok = Sunna.queue_withdraw_held_close(ctx.h, s, "#{s}.1", "more to do", ctx.lily)
+    assert %{held_close: nil, status: "active", held_by: [^f]} = act(ctx, s, "#{s}.1")
+
+    # Released later, nothing is taken up: the step stays active.
+    assert {:ok, ^f} = accept(ctx, f)
+    assert %{held_close: nil, status: "active", held_by: []} = act(ctx, s, "#{s}.1")
+  end
+
+  # ---- a fold stopped partway ----
+
+  # The fold's first write alone, as a stop after it leaves it.
+  defp fold_in(ctx, s, f),
+    do:
+      {:ok, _} =
+        Moves.dispatch_move(%C.FoldIn{
+          id: ctx.h,
+          at: Clock.now(),
+          actor: ctx.andrew,
+          task: s,
+          filing: f,
+          act: "#{s}.1",
+          owing: nil,
+          line: "folded ##{f}",
+          read: row(ctx, s).outcome,
+          waits: [],
+          waits_in: Reads.waits(ctx.h),
+          note: "folded"
+        })
+
+  test "5 (sunna/queue#9): a fold stopped after each write reads as folding, takes no other decision, and is finished at boot",
+       ctx do
+    for stop <- [:fold_in, :waiters, :decided] do
+      tag = stop |> to_string() |> String.replace("_", "-")
+      s = source(ctx, "src-#{tag}")
+      a = found(ctx, s, "a-#{tag}")
+      b = found(ctx, s, "b-#{tag}")
+      :ok = Service.set_task_wait(ctx.h, b, a, "after a", ctx.lily)
+      fold_in(ctx, s, a)
+
+      if stop in [:waiters, :decided] do
+        :ok = Service.set_task_wait(ctx.h, b, s, "##{a} folded", ctx.lily)
+      end
+
+      if stop == :decided do
+        {:ok, _} =
+          Moves.dispatch_move(%C.DecideTriage{
+            id: ctx.h,
+            at: Clock.now(),
+            actor: ctx.andrew,
+            task: a,
+            what: "folded",
+            fold: %{source: s, act: "#{s}.1"},
+            note: "folded"
+          })
+      end
+
+      if stop != :decided do
+        # Meanwhile: no other decision, and no waiter released.
+        for refused <- [
+              accept(ctx, a),
+              fold(ctx, a, s),
+              Sunna.queue_triage_drop(ctx.h, a, "no", ctx.andrew, %{}),
+              Service.drop(ctx.h, a, "no", ctx.lily),
+              Service.archive(ctx.h, a, "no", ctx.andrew)
+            ],
+            do: assert({:error, %{site: :sunna_desk_folding}} = refused)
+
+        assert %{folding: ^s, actions: %{accept: "folding into #" <> _}} =
+                 Enum.find(Sunna.queue_triage_list(ctx.h).open, &(&1.number == a))
+
+        {:ok, _} = action(ctx, "mark", task: a, question: "Still needed?")
+
+        assert {:error, %{site: :sunna_desk_folding}} =
+                 action(ctx, "mark_answer", task: a, answer: "drop", note: "no")
+
+        {:ok, _} = action(ctx, "mark_withdraw", task: a, reason: "never mind")
+        assert a in waits(ctx, b)
+        assert act(ctx, s, "#{s}.1").held_by == [a, b]
+      end
+
+      # The boot's job finishes it, and a repeat changes nothing.
+      :ok = TriageSort.run(%{})
+      :ok = TriageSort.run(%{})
+
+      assert %{triage: "folded"} = row(ctx, a)
+      assert waits(ctx, b) == [s]
+      assert act(ctx, s, "#{s}.1").held_by == [b]
+      assert owed(ctx, s) == [a]
+      assert folded_lines(ctx, s, a) == 1
+    end
   end
 
   # ---- marks ----

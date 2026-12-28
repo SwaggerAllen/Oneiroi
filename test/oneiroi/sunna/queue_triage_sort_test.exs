@@ -172,4 +172,46 @@ defmodule Oneiroi.Sunna.QueueTriageSortTest do
     assert nil ==
              eventually(fn -> Map.get(Reads.task_waits(ctx.h, [waiter]), waiter) end, &is_nil/1)
   end
+
+  # A wait as one was set before triage: ordinary, whatever it waits on.
+  defp old_wait(ctx, task, on) do
+    Moves.locked(ctx.h, fn ->
+      {:ok, _} =
+        Moves.dispatch_move(%C.SetTaskWait{
+          id: ctx.h,
+          actor: ctx.lily,
+          at: Clock.now(),
+          task: task,
+          on: on,
+          reason: "needs it",
+          spin_off: false,
+          waits: Reads.waits(ctx.h)
+        })
+    end)
+  end
+
+  defp spin?(ctx, n, on),
+    do: Enum.find(Map.get(Reads.task_waits(ctx.h, [n]), n), &(&1.number == on)).spin_off
+
+  test "deviation 5 (sunna/queue#14): a source already waiting on its own spin-off has a spin-off wait from the sort on; an ordinary wait stays ordinary",
+       ctx do
+    src = before_triage(ctx, "src")
+    spin = before_triage(ctx, "spin", %{source: %{task: src, act: "#{src}.1"}})
+    other = before_triage(ctx, "other")
+    old_wait(ctx, src, spin)
+    old_wait(ctx, other, spin)
+    assert spin?(ctx, src, spin) == false
+
+    {:ok, _} = TriageSort.sort(ctx.h)
+    assert spin?(ctx, src, spin) == true
+    assert spin?(ctx, other, spin) == false
+    # Its history records it.
+    lines = fn -> Enum.count(Reads.task(ctx.h, src).history, &(&1.what == "waits on")) end
+    assert lines.() == 2
+
+    # A repeat changes nothing.
+    {:ok, _} = TriageSort.sort(ctx.h)
+    assert lines.() == 2
+    assert spin?(ctx, src, spin) == true
+  end
 end

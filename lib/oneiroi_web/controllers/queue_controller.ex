@@ -439,7 +439,7 @@ defmodule OneiroiWeb.QueueController do
 
   operation(:move,
     summary:
-      "Moves an activity: take, finish (note, result: an implement's pull request is attached to the merge review after it, sunna#141), skip (note), block (reason: a stuck step; a task waits on a task by its own wait, sunna#145), reopen (note), unwaive (note: the reviewer's waiver taken back, her standing waiver on the task withdrawn and a review she waived open again, sunna#184), own_layer (note: the activity into a new layer of its own directly after it, sunna#131; an asking step takes its questions with it, sunna#197), hand_off (note, session_key: a step held by her coder, `coder:<id>`, handed to it, by her or a witness, sunna#117, and bound to the conversation of her primary coder session_key names, or to her one open conversation, or pending with none open, sunna#219), fail (reason), attach_pr (artifact: a pull request's citation, github:pr/<n> or its address, onto a review whose approval lets a merge, sunna#139), runs_back (note: the witness gives a resident's activity its runs back, sunna#106), assign (assignee, note), or decide a review (outcome approved, changes, declined or waived; a step's finish, skip and every decision on it wait for its own open questions, sunna#197; a move naming a question, by its citation or an old alias, is refused naming the question move that fits, sunna#180, a review still pending waived ahead, sunna#184; pin, return_to, withhold, note, the note optional for a waiver; waive_rest with approved or waived, sunna#181)",
+      "Moves an activity: take, finish (note, result: an implement's pull request is attached to the merge review after it, sunna#141), skip (note), block (reason: a stuck step; a task waits on a task by its own wait, sunna#145), reopen (note), unwaive (note: the reviewer's waiver taken back, her standing waiver on the task withdrawn and a review she waived open again, sunna#184), own_layer (note: the activity into a new layer of its own directly after it, sunna#131; an asking step takes its questions with it, sunna#197), withdraw_close (note: the step's close waiting on a spin-off in triage withdrawn, the step's holder's, her coder's or a witness's, sunna/queue#7), hand_off (note, session_key: a step held by her coder, `coder:<id>`, handed to it, by her or a witness, sunna#117, and bound to the conversation of her primary coder session_key names, or to her one open conversation, or pending with none open, sunna#219), fail (reason), attach_pr (artifact: a pull request's citation, github:pr/<n> or its address, onto a review whose approval lets a merge, sunna#139), runs_back (note: the witness gives a resident's activity its runs back, sunna#106), assign (assignee, note), or decide a review (outcome approved, changes, declined or waived; a step's finish, skip and every decision on it wait for its own open questions, sunna#197; a move naming a question, by its citation or an old alias, is refused naming the question move that fits, sunna#180, a review still pending waived ahead, sunna#184; pin, return_to, withhold, note, the note optional for a waiver; waive_rest with approved or waived, sunna#181)",
     parameters: [
       number: [in: :path, type: :integer],
       act: [in: :path, type: :string],
@@ -1082,6 +1082,9 @@ defmodule OneiroiWeb.QueueController do
 
   defp apply_move("own_layer", p, {h, n, act}, a),
     do: Sunna.queue_own_layer(h, n, act, p["note"], a)
+
+  defp apply_move("withdraw_close", p, {h, n, act}, a),
+    do: Sunna.queue_withdraw_held_close(h, n, act, blank(p["note"]), a)
 
   defp apply_move("hand_off", p, {h, n, act}, a),
     do: Sunna.queue_hand_off(h, n, act, blank(p["note"]), a, session_key: blank(p["session_key"]))

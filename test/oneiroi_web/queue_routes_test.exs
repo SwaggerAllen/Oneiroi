@@ -329,6 +329,47 @@ defmodule OneiroiWeb.QueueRoutesTest do
     assert meaning =~ "#{n}.2 is alone in its layer already: "
   end
 
+  # sunna/queue#7: a waiting close withdrawn by route, the step's holder's.
+  test "a step's close waiting on its filing is withdrawn by route", ctx do
+    h = ctx.account.id
+    lily = "resident:#{ctx.lily.id}"
+    :ok = Oneiroi.Sunna.queue_open_project(h, %{slug: "w", name: "W"}, ctx.lily_actor)
+    draft = [[%{name: "Draft", type: "draft", assignee: lily}]]
+
+    {:ok, s} =
+      Oneiroi.Fixtures.queue_open_task(
+        h,
+        %{project: "w", slug: "s", title: "S", outcome: "done", layers: draft},
+        ctx.lily_actor
+      )
+
+    :ok = Oneiroi.Sunna.queue_take(h, s, "#{s}.1", ctx.lily_actor)
+
+    {:ok, _f} =
+      Oneiroi.Sunna.queue_open_task(
+        h,
+        %{
+          project: "w",
+          slug: "f",
+          title: "F",
+          outcome: "found",
+          layers: draft,
+          source: %{task: s, act: "#{s}.1"},
+          filing: %{conversation: "k-work", surface: "work"}
+        },
+        ctx.lily_actor
+      )
+
+    :ok = Oneiroi.Sunna.queue_finish(h, s, "#{s}.1", %{note: "drafted"}, ctx.lily_actor)
+    path = "/v1/household/queue/tasks/#{s}/activities/#{s}.1/withdraw_close"
+
+    assert %{"ok" => true} =
+             ctx.conn |> post(path, %{note: "more to do"}) |> json_response(200)
+
+    assert %{"error" => %{"site" => "sunna_triage_not_held"}} =
+             ctx.conn |> post(path, %{note: "again"}) |> json_response(422)
+  end
+
   # sunna#178, as sunna#197 amends it: a question passed to a witness, by
   # its own route; its refusal names the check, and the page shows her note.
   test "a question is routed by its resident answerer; the page carries her note", ctx do

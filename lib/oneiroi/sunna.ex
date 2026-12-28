@@ -615,6 +615,19 @@ defmodule Oneiroi.Sunna do
     do: Queue.clear_task_wait(household_id, task, on, note, actor)
   )
 
+  @doc "Withdraws a step's close waiting on its filing in triage (sunna/queue#7): the step's holder's, her coder's or a witness's, with a note."
+  @spec queue_withdraw_held_close(
+          String.t(),
+          pos_integer(),
+          String.t(),
+          String.t(),
+          Oneiroi.Actor.t()
+        ) ::
+          :ok | {:error, term()}
+  defexport(queue_withdraw_held_close(household_id, task, act, note, actor),
+    do: Queue.withdraw_held_close(household_id, task, act, note, actor)
+  )
+
   @doc "Moves an activity out of its layer into a new layer of its own, directly after it (sunna#131): the owner's or a witness's, with a note."
   @spec queue_own_layer(String.t(), pos_integer(), String.t(), String.t(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}

@@ -157,7 +157,8 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
         task: source,
         on: n,
         reason: "its spin-off ##{n} is needed (said at filing)",
-        spin_off: "filer",
+        spin_off: true,
+        by: "filer",
         waits: Reads.waits(h)
       })
     )
@@ -226,15 +227,20 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
   """
   def accept(h, n, attrs, %Actor{} = actor, ctx) do
     TaskMoves.locked(h, fn ->
+      # Every check first, then the writes (sunna/backlog#3 *One
+      # transition*): the template's reset, the one write the aggregate
+      # may still refuse, goes first, so a refusal leaves nothing.
       with {:ok, page} <- in_triage(h, n),
+           :ok <- not_folding(h, page),
            :ok <- decider(page, actor, ctx),
            :ok <- unmarked(page, "accepted"),
            {:ok, labels} <- labels(h, page, attrs),
            {:ok, batch} <- batch(h, page, attrs, labels),
+           {:ok, change} <- source_wait(h, page, attrs, actor, ctx),
            :ok <- picked_template(h, page, attrs[:template], actor),
+           {:ok, waits} <- change_wait(h, change, actor),
            :ok <- set_labels(h, page, labels, actor),
            :ok <- place(h, n, batch, actor),
-           {:ok, waits} <- source_wait(h, page, attrs, actor, ctx),
            {:ok, _} <-
              dispatch(h, %C.DecideTriage{
                at: nil,
@@ -284,6 +290,7 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
   def drop(h, n, note, %Actor{} = actor, ctx) do
     TaskMoves.locked(h, fn ->
       with {:ok, page} <- in_triage(h, n),
+           :ok <- not_folding(h, page),
            :ok <- decider(page, actor, ctx),
            {:ok, _} <-
              dispatch(h, %C.DecideTriage{
@@ -309,6 +316,7 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
   def fold(h, n, attrs, %Actor{} = actor, ctx) do
     TaskMoves.locked(h, fn ->
       with {:ok, page} <- in_triage(h, n),
+           :ok <- not_folding(h, page),
            :ok <- decider(page, actor, ctx),
            :ok <- unmarked(page, "folded"),
            {:ok, %{task: source, act: act}} <- attached(page),
@@ -395,7 +403,27 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
       "#{DateTime.to_iso8601(Clock.now())}: #{String.trim(page.task.outcome || "")}"
   end
 
-  # The filing's own open waits become the source's (sunna/queue#8).
+  @doc """
+  A wait's kind, read from the relation and never from who sets it
+  (sunna/queue#11): `task` waiting on `on` is a spin-off wait when `on`
+  names `task` as its source, attached or not, in triage or accepted.
+  """
+  @spec spin_kind?(String.t(), pos_integer(), pos_integer()) :: boolean()
+  def spin_kind?(h, task, on) when is_integer(task) and is_integer(on) do
+    Scope.platform(fn ->
+      Repo.exists?(
+        from(t in S.Task,
+          where: t.household_id == ^h and t.number == ^on and t.source_task == ^task
+        )
+      )
+    end)
+  end
+
+  def spin_kind?(_h, _task, _on), do: false
+
+  # The filing's own open waits become the source's (sunna/queue#8); a
+  # wait on a sibling still in triage, which names the same source, is a
+  # spin-off wait there (sunna/queue#11).
   # A wait the source already has keeps its reason and gains this one
   # (`again`), keeping its kind (sunna/queue#10).
   defp fold_waits(h, n, source) do
@@ -409,12 +437,12 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
           %{
             on: w.number,
             reason: "#{old.reason}; #{reason}",
-            spin_off: Map.get(old, :spin_off) == true,
+            spin_off: Map.get(old, :spin_off) == true or spin_kind?(h, source, w.number),
             again: true
           }
 
         nil ->
-          %{on: w.number, reason: reason, spin_off: false}
+          %{on: w.number, reason: reason, spin_off: spin_kind?(h, source, w.number)}
       end
     end
   end
@@ -483,7 +511,8 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
                task: waiter,
                on: source,
                reason: "##{n}, which it waited on, was folded into ##{source}",
-               spin_off: "filer",
+               spin_off: spin_kind?(h, waiter, source),
+               by: "platform",
                waits: Reads.waits(h)
              }),
            {:ok, _} <-
@@ -538,6 +567,74 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
   defp current_head(_ctx, _source, _act), do: nil
 
   # ---- checks ----
+
+  @doc """
+  The source a filing still in triage is folding into, or nil
+  (sunna/queue#9): the fold's first write landed on the source and its
+  close as folded has not. Meanwhile it takes no other decision, and
+  `reconcile/1` finishes the fold.
+  """
+  @spec folding_into(String.t(), pos_integer()) :: pos_integer() | nil
+  def folding_into(h, n) do
+    Scope.platform(fn ->
+      Repo.one(
+        from(t in S.Task,
+          join: x in S.History,
+          on: x.household_id == t.household_id and x.task == t.source_task,
+          where:
+            t.household_id == ^h and t.number == ^n and t.triage == "open" and
+              x.what == "folded" and x.outcome == ^to_string(n),
+          limit: 1,
+          select: t.source_task
+        )
+      )
+    end)
+  end
+
+  @doc "Refuses a decision on a filing that is folding into its source (sunna/queue#9)."
+  @spec not_folding(String.t(), pos_integer() | map()) :: :ok | {:error, Error.t()}
+  def not_folding(h, %{task: %{number: n}}), do: not_folding(h, n)
+
+  def not_folding(h, n) when is_integer(n) do
+    case folding_into(h, n) do
+      nil ->
+        :ok
+
+      source ->
+        {:error,
+         Error.new(:sunna_queue_triage_refused, :sunna_desk_folding,
+           named:
+             "task ##{n} is folding into ##{source}: it takes no other decision while the fold completes"
+         )}
+    end
+  end
+
+  def not_folding(_h, _n), do: :ok
+
+  @doc """
+  The hold a filing in triage put on its source, released when it closes
+  outside the triage buttons (sunna/queue#6, #7): its owner's own drop or
+  archive, a witness's drop, a mark answered with drop, released as the
+  filing's triage now reads (withdrawn or dropped). `page` is the filing
+  as read before it closed; the held close is taken up or returned in
+  the same command.
+  """
+  @spec closed_in_triage(String.t(), map() | nil, Actor.t(), String.t() | nil) :: :ok
+  def closed_in_triage(h, %{task: %{triage: "open"}} = page, actor, note) do
+    TaskMoves.locked(h, fn ->
+      case Reads.task(h, page.task.number) do
+        %{task: %{triage: state}} when state not in [nil, "open"] ->
+          release(h, page, state, actor, note, %{})
+
+        _still_open ->
+          :ok
+      end
+    end)
+
+    :ok
+  end
+
+  def closed_in_triage(_h, _page, _actor, _note), do: :ok
 
   defp in_triage(h, n) do
     case Reads.task(h, n) do
@@ -780,10 +877,40 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
          true <- listed?(ctx, source) do
       waits = Map.get(Reads.task_waits(h, [source]), source, [])
       has = Enum.any?(waits, &(&1.number == page.task.number))
-      change_wait(h, source, page.task.number, want, has, attrs[:note], actor)
+      wait_plan(h, source, page.task.number, want, has, attrs[:note])
     else
       _ -> {:ok, nil}
     end
+  end
+
+  # What the accept will do to the source's wait, checked now so a
+  # refusal comes before any write: a loop, or a clear with no note.
+  defp wait_plan(_h, _source, _n, same, same, _note), do: {:ok, {:same, same}}
+
+  defp wait_plan(h, source, n, true, false, _note) do
+    %{known: known, waits: waits} = Reads.waits(h)
+
+    case Rules.graph_block_verdict(known, waits, source, n) do
+      :ok ->
+        {:ok, {:set, source, n}}
+
+      _refused ->
+        {:error,
+         Error.new(:sunna_queue_wait_refused, :sunna_desk_wait_loop,
+           named: "##{source} waiting on ##{n} would close a loop of waits",
+           shown: %{task: source, on: n}
+         )}
+    end
+  end
+
+  defp wait_plan(_h, source, n, false, true, note) do
+    if Rules.words?(note, Rules.words()),
+      do: {:ok, {:clear, source, n, note}},
+      else:
+        {:error,
+         Error.new(:sunna_queue_invalid, :sunna_desk_clear_note,
+           named: "clearing the source's wait on its spin-off needs a note"
+         )}
   end
 
   defp listed?(%{scope: scope}, source) when is_list(scope), do: source in scope
@@ -799,9 +926,10 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
     match?(%{task: %{owner: ^me}}, Reads.task(h, source))
   end
 
-  defp change_wait(_h, _source, _n, same, same, _note, _actor), do: {:ok, same}
+  defp change_wait(_h, nil, _actor), do: {:ok, nil}
+  defp change_wait(_h, {:same, same}, _actor), do: {:ok, same}
 
-  defp change_wait(h, source, n, true, false, _note, actor) do
+  defp change_wait(h, {:set, source, n}, actor) do
     with {:ok, _} <-
            dispatch(h, %C.SetTaskWait{
              at: nil,
@@ -815,32 +943,28 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
          do: {:ok, true}
   end
 
-  defp change_wait(h, source, n, false, true, note, actor) do
-    if Rules.words?(note, Rules.words()) do
-      with {:ok, _} <-
-             dispatch(h, %C.ClearTaskWait{
-               at: nil,
-               actor: actor,
-               task: source,
-               on: n,
-               how: "removed",
-               note: note
-             }),
-           do: {:ok, false}
-    else
-      {:error,
-       Error.new(:sunna_queue_invalid, :sunna_desk_clear_note,
-         named: "clearing the source's wait on its spin-off needs a note"
-       )}
-    end
+  defp change_wait(h, {:clear, source, n, note}, actor) do
+    with {:ok, _} <-
+           dispatch(h, %C.ClearTaskWait{
+             at: nil,
+             actor: actor,
+             task: source,
+             on: n,
+             how: "removed",
+             note: note
+           }),
+         do: {:ok, false}
   end
 
   # ---- restart ----
 
   @doc """
-  Completes what a transition left partway (sunna/queue#7, #9): a filing
-  in triage attached to an open step that holds nothing gets its hold; a
-  decided filing whose step still reads held by it is released.
+  Completes what a transition left partway (sunna/queue#7, #9), run at
+  every boot and safe to repeat: a fold stopped after its first write is
+  finished (its waiters moved, the filing closed as folded, the hold
+  released); a folded filing's waiters still on it move to its source; a
+  filing in triage attached to an open step that holds nothing gets its
+  hold; a decided filing whose step still reads held by it is released.
   """
   def reconcile(h) do
     rows =
@@ -848,36 +972,74 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
         Repo.all(from(t in S.Task, where: t.household_id == ^h and not is_nil(t.triage)))
       end)
 
-    for %{filing: %{"attached" => %{"task" => source, "act" => act}}} = t <- rows do
-      held = held_by(h, act)
-
-      cond do
-        t.triage == "open" and t.number not in held ->
-          dispatch(h, %C.HoldStep{
-            actor: Actor.platform(),
-            at: nil,
-            task: source,
-            act: act,
-            filing: t.number
-          })
-
-        t.triage != "open" and t.number in held ->
-          dispatch(h, %C.ReleaseHold{
-            at: nil,
-            actor: Actor.platform(),
-            task: source,
-            act: act,
-            filing: t.number,
-            how: t.triage,
-            note: "completed on restart"
-          })
-
-        true ->
-          :ok
-      end
-    end
+    for %{filing: %{"attached" => %{"task" => source, "act" => act}}} = t <- rows,
+        do: reconcile_one(h, t, source, act)
 
     :ok
+  end
+
+  defp reconcile_one(h, t, source, act) do
+    # A fold stopped between its decision and its last waiter moved.
+    if t.triage == "folded", do: move_waiters(h, t.number, source, Actor.platform())
+    held = held_by(h, act)
+
+    cond do
+      t.triage == "open" and folding_into(h, t.number) == source ->
+        finish_fold(h, t, source, act)
+
+      t.triage == "open" and t.number not in held ->
+        dispatch(h, %C.HoldStep{
+          actor: Actor.platform(),
+          at: nil,
+          task: source,
+          act: act,
+          filing: t.number
+        })
+
+      t.triage != "open" and t.number in held ->
+        dispatch(h, %C.ReleaseHold{
+          at: nil,
+          actor: Actor.platform(),
+          task: source,
+          act: act,
+          filing: t.number,
+          how: t.triage,
+          note: "completed on restart"
+        })
+
+      true ->
+        :ok
+    end
+  end
+
+  # A fold stopped after its first write (sunna/queue#9): the waiters
+  # moved, the filing closed as folded and the hold released, each write
+  # safe to repeat.
+  defp finish_fold(h, t, source, act) do
+    TaskMoves.locked(h, fn ->
+      platform = Actor.platform()
+
+      with :ok <- move_waiters(h, t.number, source, platform),
+           {:ok, _} <-
+             dispatch(h, %C.DecideTriage{
+               at: nil,
+               actor: platform,
+               task: t.number,
+               what: "folded",
+               fold: %{source: source, act: act},
+               note: "folded into ##{source} (completed on restart)"
+             }),
+           {:ok, page} <- page(h, t.number) do
+        release(h, page, "folded", platform, "completed on restart", %{})
+      end
+    end)
+  end
+
+  defp page(h, n) do
+    case Reads.task(h, n) do
+      nil -> {:error, Error.new(:sunna_queue_no_such_task, :sunna_desk_fold_reread)}
+      page -> {:ok, page}
+    end
   end
 
   defp held_by(h, act) do
@@ -953,6 +1115,7 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
   defp entry(h, t) do
     filing = t.filing || %{}
     attached = filing["attached"]
+    folding = attached && folding_into(h, t.number)
 
     %{
       number: t.number,
@@ -976,8 +1139,14 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
       source_waits: spun_on?(h, t.number),
       requirements: requirements(t, filing),
       fold: if(attached, do: "open", else: "not attached to a step"),
-      # Whether each decision is open now and, when not, why (sunna/queue#13).
-      actions: %{accept: accept_closed(t), fold: fold_closed(h, attached, t), drop: nil},
+      # Whether each decision is open now and, when not, why (sunna/queue#13);
+      # a filing folding into its source takes none (sunna/queue#9).
+      folding: folding,
+      actions:
+        if(folding,
+          do: Map.new([:accept, :fold, :drop], &{&1, "folding into ##{folding}"}),
+          else: %{accept: accept_closed(t), fold: fold_closed(h, attached, t), drop: nil}
+        ),
       template: t.template,
       mark: t.mark
     }

@@ -447,6 +447,11 @@ defmodule Oneiroi.Sunna.Queue do
     do: Service.open_task(household_id, attrs, actor)
   )
 
+  @doc "See `Service.withdraw_held_close/5`."
+  defexport(withdraw_held_close(household_id, task, act, note, actor),
+    do: Service.withdraw_held_close(household_id, task, act, note, actor)
+  )
+
   @doc "See `Service.own_layer/5`."
   defexport(own_layer(household_id, task, act, note, actor),
     do: Service.own_layer(household_id, task, act, note, actor)

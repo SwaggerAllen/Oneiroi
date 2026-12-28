@@ -148,6 +148,45 @@ defmodule Oneiroi.Brain.QueueToolsTest do
     assert %{triage: "open"} = Sunna.queue_task(ctx.h, n).task
   end
 
+  test "7 (sunna/queue#7): she withdraws her step's waiting finish with queue_move", ctx do
+    chat = Map.put(ctx.turn, :surface_kind, :chat)
+    run("queue_project_open", %{slug: "wc", name: "Wc"}, chat)
+    lily = Actor.new(:resident, ctx.lily.id)
+    draft = [[%{name: "Draft", type: "draft", assignee: "resident:#{ctx.lily.id}"}]]
+
+    {:ok, s} =
+      Fixtures.queue_open_task(
+        ctx.h,
+        %{project: "wc", slug: "src", title: "Source", outcome: "hers", layers: draft},
+        lily
+      )
+
+    :ok = Sunna.queue_take(ctx.h, s, "#{s}.1", lily)
+
+    {:ok, _f} =
+      Sunna.queue_open_task(
+        ctx.h,
+        %{
+          project: "wc",
+          slug: "f",
+          title: "Found",
+          outcome: "the find",
+          layers: draft,
+          source: %{task: s, act: "#{s}.1"},
+          filing: %{conversation: "k-run", surface: "work"}
+        },
+        lily
+      )
+
+    :ok = Sunna.queue_finish(ctx.h, s, "#{s}.1", %{note: "drafted"}, lily)
+    move = %{task: s, act: "#{s}.1", move: "withdraw_close"}
+    assert run("queue_move", move, chat) =~ "note"
+    refute run("queue_move", Map.put(move, :note, "more to do"), chat) =~ "Not done"
+
+    step = Enum.find(List.flatten(Sunna.queue_task(ctx.h, s).layers), &(&1.act_id == "#{s}.1"))
+    assert %{held_close: nil, status: "active"} = step
+  end
+
   test "48: she folds only into a source she owns; she may still accept or drop", ctx do
     chat = Map.put(ctx.turn, :surface_kind, :chat)
     run("queue_project_open", %{slug: "tr", name: "Tr"}, chat)

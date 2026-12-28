@@ -212,7 +212,12 @@ defmodule Oneiroi.Sunna.Commands.Queue do
   # witness's, with a reason; `waits` the house's waits as the caller
   # read them, for the cycle check (sunna#127).
   defmodule SetTaskWait do
-    use Oneiroi.Command, fields: [:id, :task, :on, :reason, :waits, :spin_off]
+    # `spin_off` the wait's kind, decided by the caller from the relation
+    # (the task waited on names this task as its source, sunna/queue#11);
+    # `by` the permission it is set with when that is not the owner's or
+    # a witness's: "filer" (the filer, as she files) or "platform" (a
+    # fold moving a wait, sunna/queue#8).
+    use Oneiroi.Command, fields: [:id, :task, :on, :reason, :waits, :spin_off, :by]
   end
 
   # A task's wait cleared: by a person (`how` "removed", with a note), or

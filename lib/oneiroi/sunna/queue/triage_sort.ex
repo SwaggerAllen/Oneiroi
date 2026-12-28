@@ -20,7 +20,9 @@ defmodule Oneiroi.Sunna.Queue.TriageSort do
   alias Oneiroi.Scope
   alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Queue.Moves
+  alias Oneiroi.Sunna.Queue.Reads
   alias Oneiroi.Sunna.Queue.Space
+  alias Oneiroi.Sunna.Queue.TriageDesk
   alias Oneiroi.Sunna.Store.Queue, as: S
 
   # What starts a task: a step ever taken, finished, skipped or decided,
@@ -30,7 +32,13 @@ defmodule Oneiroi.Sunna.Queue.TriageSort do
 
   @doc false
   def run(_args) do
-    Enum.each(houses(), &sort/1)
+    # Each boot also completes what a triage transition left partway
+    # (sunna/queue#7, #9); a repeat finds nothing left to do.
+    for h <- houses() do
+      sort(h)
+      TriageDesk.reconcile(h)
+    end
+
     :ok
   end
 
@@ -52,7 +60,42 @@ defmodule Oneiroi.Sunna.Queue.TriageSort do
       end)
     end
 
+    spin_waits(h)
     {:ok, plan}
+  end
+
+  # A source already waiting on its own spin-off has a spin-off wait from
+  # the sort on (sunna/queue#14): the kind read from the relation, as any
+  # wait's is (sunna/queue#11); an ordinary wait stays ordinary, and a
+  # repeat finds nothing to change.
+  defp spin_waits(h) do
+    rows =
+      Scope.platform(fn ->
+        Repo.all(
+          from(w in S.TaskWait,
+            join: on in S.Task,
+            on: on.household_id == w.household_id and on.number == w.waits_on,
+            where: w.household_id == ^h and w.spin_off == false and on.source_task == w.task,
+            select: {w.task, w.waits_on, w.reason}
+          )
+        )
+      end)
+
+    for {task, on, reason} <- rows do
+      Moves.locked(h, fn ->
+        Moves.dispatch_move(%C.SetTaskWait{
+          id: h,
+          task: task,
+          on: on,
+          reason: reason,
+          spin_off: true,
+          by: "platform",
+          waits: Reads.waits(h),
+          actor: Actor.platform(),
+          at: Clock.now()
+        })
+      end)
+    end
   end
 
   @doc "Every house queue's plan, `{household, plan}`, writing nothing."

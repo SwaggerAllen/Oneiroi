@@ -603,11 +603,18 @@ defmodule Oneiroi.Sunna.Queue.Task.Triage do
   end
 
   # Her own drop or archive of a task in triage is her withdrawal; a
-  # witness's drop of another's is a triage drop (sunna/queue#6).
-  defp owner_withdrawal(events, s, %type{} = c) when type in [C.DropTask, C.ArchiveTask] do
+  # witness's drop of another's, or a mark answered with drop
+  # (sunna/questions#5), is a triage drop (sunna/queue#6). The hold on
+  # its source is released by the caller, the source being another
+  # task's stream.
+  defp owner_withdrawal(events, s, %type{} = c)
+       when type in [C.DropTask, C.ArchiveTask, C.ChangeMark] do
     with %{triage: %{state: "open"}} = t <- s.tasks[c.task],
          true <- Enum.any?(events, &match?(%E.TaskDropped{}, &1)) do
-      what = if Acts.me(c.actor) == t.owner, do: "withdrawn", else: "dropped"
+      what =
+        if type != C.ChangeMark and Acts.me(c.actor) == t.owner,
+          do: "withdrawn",
+          else: "dropped"
 
       decided = %E.TriageDecided{
         actor: c.actor,
@@ -617,7 +624,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Triage do
         what: what,
         labels: [],
         source: source_of(t),
-        note: c.note
+        note: closing_note(c)
       }
 
       events ++ [decided]
@@ -627,6 +634,11 @@ defmodule Oneiroi.Sunna.Queue.Task.Triage do
   end
 
   defp owner_withdrawal(events, _s, _c), do: events
+
+  defp closing_note(%C.ChangeMark{args: args}),
+    do: "the mark answered drop: " <> to_string(Map.get(args || %{}, "note") || "")
+
+  defp closing_note(c), do: c.note
 
   # A hold's last release, or a spin-off wait's clearing, takes the held
   # close up in the same command (sunna/queue#7, #11).
