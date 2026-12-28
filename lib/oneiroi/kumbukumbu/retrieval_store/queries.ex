@@ -26,6 +26,7 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore.Queries do
   alias Oneiroi.Kumbukumbu.RetrievalStore.EdgeTables
 
   alias Oneiroi.Kumbukumbu.RetrievalStore.{
+    Admission,
     CitationEdge,
     Edge,
     Passage,
@@ -1466,6 +1467,7 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore.Queries do
     {person, domain} =
       case admission.room do
         %{person: person, domain: domain} -> {person, domain}
+        :all -> Admission.every_domain()
         _common -> {nil, nil}
       end
 
@@ -1531,6 +1533,16 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore.Queries do
       from(e in Oneiroi.Kumbukumbu.RetrievalStore.RecordEdge,
         where: ^tenant(),
         where: e.source in ^seeds,
+        order_by: [e.source, e.destination]
+      )
+    )
+  end
+
+  def record_edges_into(destinations) do
+    Repo.all(
+      from(e in Oneiroi.Kumbukumbu.RetrievalStore.RecordEdge,
+        where: ^tenant(),
+        where: e.destination in ^destinations,
         order_by: [e.source, e.destination]
       )
     )

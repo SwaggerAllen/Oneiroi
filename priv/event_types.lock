@@ -394,6 +394,7 @@ Elixir.Oneiroi.Kumbukumbu.Events.SessionMadePrivate Oneiroi.Kumbukumbu.Events.Se
 Elixir.Oneiroi.Kumbukumbu.Events.SessionOpened Oneiroi.Kumbukumbu.Events.SessionOpened
 Elixir.Oneiroi.Kumbukumbu.Events.SessionResumed Oneiroi.Kumbukumbu.Events.SessionResumed
 Elixir.Oneiroi.Kumbukumbu.Events.SessionShared Oneiroi.Kumbukumbu.Events.SessionShared
+Elixir.Oneiroi.Kumbukumbu.Events.SplatDefaultSet Oneiroi.Kumbukumbu.Events.SplatDefaultSet
 Elixir.Oneiroi.Kumbukumbu.Events.ToolCallsRecorded Oneiroi.Kumbukumbu.Events.ToolCallsRecorded
 Elixir.Oneiroi.Kumbukumbu.Events.TraversalRecorded Oneiroi.Kumbukumbu.Events.TraversalRecorded
 Elixir.Oneiroi.Kumbukumbu.Events.TurnCaptured Oneiroi.Kumbukumbu.Events.TurnCaptured

@@ -120,12 +120,13 @@ defmodule OneiroiWeb.ContextPreviewTest do
     # By default the preview is whole (the author's decision, round 44).
     by = Map.new(sections, &{&1["label"], &1})
     refute Map.has_key?(by, "honcho")
-    # No embedding in preview. The index falls back to recency, and says
-    # what the turn's recall text is (kumbukumbu#249).
+    # No embedding in preview: no anchors and nothing listed by recency;
+    # the index says the splat runs at the turn and what the turn's recall
+    # text is (kumbukumbu#249, kumbukumbu/retrieval#11).
     assert %{
-             "text" => "#1 2026-10-26 the heron\nEvery bookmark is listed.",
+             "text" => "No anchors: there was nothing to compare." <> _,
              "reason" =>
-               "Recall text: the opening's words, whole; 1 paragraph, queried at the turn",
+               "Recall text: the opening's words, whole; 1 paragraph, queried at the turn, where the splat runs (kumbukumbu/retrieval#11)",
              "shown" => true
            } = by["index"]
 
@@ -153,11 +154,11 @@ defmodule OneiroiWeb.ContextPreviewTest do
     by = withheld |> Map.fetch!("sections") |> Map.new(&{&1["label"], &1})
     assert %{"text" => nil, "shown" => false} = by["index"]
     assert %{"text" => "# SOUL.md" <> _, "shown" => true} = by["SOUL.md"]
-    assert body =~ "the heron"
     assert %{"run" => false, "text" => nil} = by["madeleine"]
   end
 
-  test "preview renders cited memories without committing a run or a return", ctx do
+  test "a preview runs no splat: no cited memories section, no run and no return (kumbukumbu/retrieval#11)",
+       ctx do
     capture!(ctx, ctx.key, "preview-anchor")
     {:ok, %{slug: slug}} = AgathosDaimon.fetch(ctx.id)
     bookmark!(ctx, ctx.key, "preview-anchor", 1, "The memory reached by citation")
@@ -174,10 +175,11 @@ defmodule OneiroiWeb.ContextPreviewTest do
       })
       |> json_response(200)
 
-    assert %{"text" => text, "shown" => true} =
-             Enum.find(preview["sections"], &(&1["label"] == "cited_memories"))
+    refute Enum.find(preview["sections"], &(&1["label"] == "cited_memories"))
 
-    assert text =~ "The memory reached by citation (cited by #2)"
+    refute Enum.find(preview["sections"], &(&1["label"] == "index"))["text"] =~
+             "reached by citation"
+
     assert Traversal.get(ctx.id, 1) == nil
     assert Kumbukumbu.retrieval({:resident, ctx.id}, target: "bookmark/1") == []
   end

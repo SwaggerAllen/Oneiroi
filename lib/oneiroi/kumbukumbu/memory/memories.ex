@@ -27,6 +27,8 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   alias Oneiroi.Kumbukumbu.Domains
   alias Oneiroi.Kumbukumbu.Edges
   alias Oneiroi.Kumbukumbu.Error
+
+  require Logger
   alias Oneiroi.Kumbukumbu.Events.Memory, as: Events
   alias Oneiroi.Kumbukumbu.Letters
   alias Oneiroi.Kumbukumbu.MemoryStore
@@ -92,12 +94,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
         summary: attrs[:summary],
         proposal_ref: attrs[:proposal_ref],
         register: attrs[:register],
-        authored_citations:
-          Edges.bookmark_citations_authored(
-            resident_id,
-            attrs,
-            Keyword.get(opts, :writer_session_key, attrs[:session_key])
-          )
+        authored_citations: authored_citations(resident_id, attrs, opts)
       }
 
       with {:ok, _} <- MemoryStream.dispatch_sited(command) do
@@ -114,6 +111,37 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
 
         added(number, rewrites, opts)
       end
+    end
+  end
+
+  # Her occurrences bound for following where she could open each target
+  # in the writing context (seshat#173): a bookmark through its own door,
+  # any other record common recall admits by recall's own admission in
+  # that context's room (kumbukumbu#180), which needs the record to exist.
+  defp authored_citations(resident_id, attrs, opts) do
+    key = Keyword.get(opts, :writer_session_key, attrs[:session_key])
+
+    Edges.bookmark_citations_authored(resident_id, attrs, key, fn targets ->
+      admitted = Enum.filter(targets, &admitted_record?/1)
+
+      metas =
+        for {target, meta} <- Retrieval.common_recall_metadata_many(resident_id, admitted),
+            is_map(meta),
+            into: %{},
+            do: {target, meta}
+
+      Retrieval.common_recall_permitted_keys(
+        resident_id,
+        metas,
+        Domains.rooms_current(resident_id, key)
+      )
+    end)
+  end
+
+  defp admitted_record?(target) do
+    case String.split(target, "/", parts: 2) do
+      [kind, id] when id != "" -> Retrieval.common_recall_admits_kind?(kind)
+      _other -> false
     end
   end
 
@@ -955,19 +983,6 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
     )
   end
 
-  defp destinations(_resident_id, _set, []), do: []
-
-  defp destinations(resident_id, set, seeds) do
-    Scope.resident(resident_id, fn ->
-      RetrievalStore.recall_bounded(
-        fn -> RetrievalStore.recall_neighbours_in(set, seeds) end,
-        [],
-        "the seeds' neighbours read"
-      )
-    end)
-    |> then(&Enum.sort(Enum.uniq(seeds ++ &1)))
-  end
-
   defp faces_in(_set, []), do: []
 
   defp faces_in(set, named),
@@ -1008,12 +1023,15 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
       Scope.resident(resident_id, fn ->
         in_room = room_count(ranked_set)
 
+        # A paragraph with no vector (kumbukumbu/retrieval#13) reads no
+        # nearest bookmark and no door: only what its words cite anchors.
         near =
-          Nearest.bounded(
-            fn ->
-              RetrievalStore.bookmark_vectors_in(vector, ranked_set, model, considered, in_room)
-            end,
-            [],
+          vector
+          |> nearest_in(
+            ranked_set,
+            model,
+            considered,
+            in_room,
             "the ranked index's bookmark read"
           )
           |> Enum.take(considered)
@@ -1021,11 +1039,8 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
         # Another domain's bookmark that would have ranked in is a door
         # (P23-R1 §2): named, never shown.
         approached =
-          Nearest.bounded(
-            fn -> RetrievalStore.bookmark_vectors_in(vector, doors_set, model, lines, nil) end,
-            [],
-            "the ranked index's door read"
-          )
+          vector
+          |> nearest_in(doors_set, model, lines, nil, "the ranked index's door read")
           |> Enum.take(lines)
           |> Enum.filter(& &1.held)
           |> Enum.map(& &1.number)
@@ -1037,10 +1052,9 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
     nearest_numbers = Enum.map(near, & &1.number)
     seeds = Enum.take(nearest_numbers, Config.fetch!(:kumbukumbu, :index_seeds))
 
-    # The edge pull reaches only what is one hop from a seed, so the seeds
-    # and the admitted bookmarks among their neighbours are every
-    # destination it could gather (kumbukumbu#154).
-    destinations = destinations(resident_id, ranked_set, seeds)
+    # Learned connections no longer move an anchor's place
+    # (kumbukumbu/retrieval#12): no edge pull is read here; the splat
+    # follows them from the anchors (kumbukumbu/retrieval#11).
 
     # The doors' rows with their domains, which name them; the rest for
     # their lines alone.
@@ -1051,12 +1065,9 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
 
     by_number = Map.take(books, nearest_numbers ++ admitted_faces)
     candidates = near |> face_candidates(faces, by_number) |> Enum.take(considered)
-    run = Traversal.default_context(resident_id, seeds, destinations)
-    path_rows = Enum.map(destinations, &%{bookmark: %{number: &1}})
-    pull = if run, do: Retrieval.ranking_pull(run.gathered, seeds, run.slug), else: %{}
 
     ranking =
-      Retrieval.ranking_rank(candidates, pull,
+      Retrieval.ranking_rank(candidates, %{},
         lambda: Config.fetch!(:kumbukumbu, :edge_lambda_percent) / 100,
         lines: lines,
         explore: explore,
@@ -1074,9 +1085,9 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
     |> ranked_index_built(in_room, AgathosDaimon.local_zone(resident_id))
     |> with_doors(doors(resident_id, current, Enum.map(approached, &books[&1])))
     |> Map.put(:similarities, Map.new(candidates, &{&1.bookmark.number, 1 - &1.distance}))
-    |> Map.put(:traversal, run && Map.take(run, [:expression, :record]))
+    |> Map.put(:traversal, nil)
     |> Map.put(:rank_scores, Map.new(scored, &{&1.bookmark.number, &1.score}))
-    |> Map.put(:paths, return_paths(run, seeds, path_rows))
+    |> Map.put(:paths, %{})
     |> Map.put(:reports, reports)
   end
 
@@ -1091,6 +1102,16 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
       tree_tags(
         resident_id,
         Scope.resident(resident_id, fn -> MemoryStore.bookmarks_numbered(numbers) end)
+      )
+
+  defp nearest_in(nil, _set, _model, _limit, _count, _site), do: []
+
+  defp nearest_in(vector, set, model, limit, count, site),
+    do:
+      Nearest.bounded(
+        fn -> RetrievalStore.bookmark_vectors_in(vector, set, model, limit, count) end,
+        [],
+        site
       )
 
   @doc """
@@ -1135,111 +1156,495 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
   end
 
   @doc """
-  Walks authored citations from the ranked and drawn bookmarks shown in
-  this turn: the shown bookmarks read, and the ones they cite, never
-  every bookmark (kumbukumbu/retrieval#7). `carried` may be a function
-  giving them, called only when a shown bookmark cites one.
+  Default context's splat (kumbukumbu/retrieval#11): the spread out of
+  `anchors` (`Oneiroi.Kumbukumbu.Traversal.Splat.spread/2`'s anchors, in
+  placement order) over her graph as the room of `session_key` admits it
+  before anything expands and at every hop (kumbukumbu/retrieval#14): a
+  bookmark another domain holds, one sealed or of a private session she
+  has not shared, and a turn the room keeps out are absent, never
+  filtered afterwards. Options: `room` (the room to admit by in place
+  of the conversation's, `:all` for every domain of hers, as the splat
+  tool reads, kumbukumbu/retrieval#14), `draws` and `carried` (citations),
+  `audience` (a composition made for a named audience on purpose,
+  kumbukumbu/domains#16, whose decision admits only what it allows),
+  `branches` and `whose` (her own expression), `limits`, and `graph`
+  (a test's). The reached bookmarks are read for their lines alone, and
+  the anchors' own words for their citations' word order, never every
+  bookmark (kumbukumbu/retrieval#7).
   """
-  def citation_arrivals(resident_id, session_key, numbers, carried, audience \\ nil)
+  @spec splat(String.t(), String.t() | nil, [map()], keyword()) :: map()
+  def splat(resident_id, session_key, anchors, opts \\ []) do
+    slug = Traversal.slug(resident_id)
+    zone = AgathosDaimon.local_zone(resident_id)
+    # What one splat has read, each record once however many hops and
+    # branches reach it (conventions §9): the run's own, gone with it.
+    {:ok, memo} = Agent.start_link(fn -> %{} end)
 
-  def citation_arrivals(_resident_id, _session_key, [], _carried, _audience), do: nil
+    try do
+      current =
+        Keyword.get_lazy(opts, :room, fn -> Domains.rooms_current(resident_id, session_key) end)
 
-  def citation_arrivals(resident_id, session_key, numbers, carried, audience) do
-    # The shown alone, for their citations: their tags and domains are
-    # read only once one cites something.
-    by_number =
-      Scope.resident(resident_id, fn -> MemoryStore.bookmarks_among(Enum.uniq(numbers)) end)
-      |> Map.new(&{&1.number, &1})
+      audience = Keyword.get(opts, :audience)
+      admit = splat_admit(memo, {resident_id, session_key, slug, current}, audience)
+      # The anchors the recall withheld for the audience before they could
+      # anchor (kumbukumbu/retrieval#15) open the withheld line.
+      Agent.update(memo, &Map.put(&1, :withheld, Keyword.get(opts, :withheld, [])))
+      # A continuation's anchors and draws are its run's own, each checked
+      # again under her rights now: one she can no longer open in the
+      # run's room is dropped, never replaced, and one its audience may
+      # no longer hear joins the withheld line besides (kumbukumbu/traversal#6).
+      {anchors, opts} = rechecked(anchors, opts, admit)
 
-    sources = for n <- numbers, source = by_number[n], do: source
+      graph =
+        Keyword.get_lazy(opts, :graph, fn ->
+          resident_id
+          |> Traversal.graph_for_resident(slug,
+            admit: admit,
+            # The default follows no connection scored 0 (kumbukumbu/retrieval#11):
+            # they are left unread; an expression of her own may follow them.
+            scored_zero: Keyword.has_key?(opts, :branches)
+          )
+          |> bound_citations(memo, resident_id, slug)
+        end)
 
-    targets =
-      for source <- sources,
-          cite <- Map.get(source, :authored_citations) || [],
-          is_integer(cite["target"]),
-          uniq: true,
-          do: cite["target"]
-
-    # With no citation in any shown bookmark there is nothing to walk.
-    if Enum.all?(sources, &(Map.get(&1, :authored_citations) in [nil, []])),
-      do: nil,
-      else: arrivals(resident_id, session_key, {numbers, targets}, carried, audience)
+      # The share's word order is the graph's own (each authored
+      # citation's place in its source's words, kumbukumbu/edges#2), read
+      # inside the guarded spread with everything else.
+      anchors
+      |> Traversal.splat_spread(
+        [
+          slug: slug,
+          graph: graph,
+          lines: &splat_lines(memo, resident_id, slug, zone, &1)
+        ] ++ Keyword.take(opts, [:draws, :carried, :branches, :whose]) ++ splat_limits(opts)
+      )
+      |> splat_withheld(Agent.get(memo, &Map.get(&1, :withheld, [])), opts)
+      |> splat_scope(current, opts)
+    rescue
+      # A turn never fails for a splat (kumbukumbu/retrieval#11): a read
+      # around the spread that fails leaves the anchors standing.
+      error ->
+        splat_failed(
+          anchors,
+          opts,
+          Error.caught(:kumbukumbu_splat_failed, :kumbukumbu_splat_spread, error)
+        )
+    catch
+      :exit, reason ->
+        splat_failed(
+          anchors,
+          opts,
+          Error.caught(:kumbukumbu_splat_failed, :kumbukumbu_splat_spread_exit, reason)
+        )
+    after
+      Agent.stop(memo)
+    end
   end
 
-  defp arrivals(resident_id, session_key, {numbers, targets}, carried, audience) do
-    carried = if is_function(carried, 0), do: carried.(), else: carried
-    books = resident_id |> numbered(Enum.uniq(numbers ++ targets)) |> Map.new(&{&1.number, &1})
-    sources = for n <- numbers, source = books[n], do: source
+  defp splat_failed(anchors, opts, failure) do
+    Logger.warning(
+      "kumbukumbu: the splat's spread failed; the anchors stand (kumbukumbu/retrieval#11)",
+      Oneiroi.Error.metadata(failure)
+    )
 
-    current = Domains.rooms_current(resident_id, session_key)
+    splat_failed(anchors, opts)
+  end
+
+  defp splat_failed(anchors, opts),
+    do:
+      anchors
+      |> Traversal.splat_failed(Keyword.take(opts, [:draws, :branches, :whose]))
+      |> splat_withheld([], opts)
+      |> splat_scope(Keyword.get(opts, :room, :conversation), opts)
+
+  defp rechecked(anchors, opts, admit) do
+    if Keyword.get(opts, :recheck, false) do
+      draws = Keyword.get(opts, :draws, [])
+      open = admit.(Enum.uniq(Enum.map(anchors, & &1.citation) ++ draws))
+
+      {Enum.filter(anchors, &MapSet.member?(open, &1.citation)),
+       Keyword.put(opts, :draws, Enum.filter(draws, &MapSet.member?(open, &1)))}
+    else
+      {anchors, opts}
+    end
+  end
+
+  # What a continuation takes up from the run's record
+  # (kumbukumbu/traversal#6): the room it was admitted in, what it carried
+  # and the audience it was decided for.
+  defp splat_scope(result, room, opts) do
+    scope = %{
+      "room" => wire_room(room),
+      "carried" => Keyword.get(opts, :carried, []),
+      "audience_for" => wire_audience(Keyword.get(opts, :audience))
+    }
+
+    %{result | record: update_in(result.record, ["splat"], &Map.merge(&1, scope))}
+  end
+
+  defp wire_room(:all), do: "all"
+  defp wire_room(:conversation), do: nil
+  defp wire_room(nil), do: %{"common" => true}
+  defp wire_room(%{person: p, domain: d}), do: %{"person" => p, "domain" => d}
+
+  defp wire_audience(%{kind: kind, id: id}), do: %{"kind" => kind, "id" => id}
+  defp wire_audience(_none), do: nil
+
+  @doc """
+  Each record's single-line projection now, under her rights as they are
+  (kumbukumbu/edges#2, brain/bookmarks#2): its kind, its whole citation
+  and its identifying line (a bookmark's index line, any other kind's as
+  its owner reads it for her); a bookmark she can no longer open has
+  none. For a splat's answer and its readback.
+  """
+  @spec splat_record_lines(String.t(), [String.t()]) :: %{String.t() => String.t() | nil}
+  def splat_record_lines(_resident_id, []), do: %{}
+
+  def splat_record_lines(resident_id, citations) do
+    slug = Traversal.slug(resident_id)
     zone = AgathosDaimon.local_zone(resident_id)
-    endpoints = Enum.uniq(numbers ++ targets)
-    allowed = citation_audience(resident_id, audience, books, endpoints)
+    {:ok, memo} = Agent.start_link(fn -> %{} end)
+
+    try do
+      memo
+      |> splat_lines(resident_id, slug, zone, Enum.uniq(citations))
+      |> Map.new(fn {c, line} -> {c, own_line(slug, c, line)} end)
+    after
+      Agent.stop(memo)
+    end
+  end
+
+  # In her answer every record is named by its whole citation, which she
+  # can follow; a bookmark's index line names it by number alone.
+  defp own_line(_slug, _c, nil), do: nil
+
+  defp own_line(slug, c, line) do
+    case Traversal.graph_parse(slug, c) do
+      {:bookmark, _n} -> record_line("bookmark", c, String.replace(line, ~r/\A#\d+ /, ""))
+      _other -> line
+    end
+  end
+
+  # The room's limits, the tool's own where she names them within the
+  # house maximum (brain/bookmarks#2), the rest the settings'.
+  defp splat_limits(opts) do
+    case Keyword.get(opts, :limits) do
+      nil -> []
+      limits -> [limits: Map.merge(Traversal.splat_limits(), limits)]
+    end
+  end
+
+  # The withheld line (kumbukumbu/retrieval#15): each record the splat
+  # met that the audience's decision withheld, once, by citation, with
+  # the domains in conflict and the decision's id, never its words or a
+  # route; on the run's record, marked as withheld, with the audience
+  # asked for (kumbukumbu/traversal#6).
+  defp splat_withheld(result, withheld, opts) do
+    withheld = Enum.uniq_by(withheld, & &1["citation"])
+
+    record =
+      result.record
+      |> put_in(["splat", "withheld"], withheld)
+      |> put_in(["splat", "audience"], Keyword.get(opts, :audience_name))
+
+    Map.merge(result, %{record: record, withheld: withheld})
+  end
+
+  @doc """
+  The one decision (kumbukumbu/domains#13) for `audience` over records
+  met by a splat (kumbukumbu/retrieval#15): `records` is `[{citation,
+  input}]`, each input's labels its owner's (`[%{person, domain}]`,
+  `:common_room` or `:unclassified`), or `{citation, labels}` with
+  the labels as recall keeps them (`%{"kind"}` or `%{"person",
+  "domain"}` maps). Answers the allowed citations and each withheld one
+  as the withheld line names it: `%{"citation", "domains", "decision"}`.
+  An unclassified record is withheld.
+  """
+  @spec splat_decide(String.t(), [{String.t(), term()}], map()) ::
+          {MapSet.t(), [map()]}
+  def splat_decide(_resident_id, [], _audience), do: {MapSet.new(), []}
+
+  def splat_decide(resident_id, records, audience) do
+    inputs =
+      Enum.flat_map(records, fn
+        {c, %{labels: _} = input} ->
+          [Map.merge(input, %{id: c, ref: c})]
+
+        {c, labels} when is_list(labels) or is_nil(labels) ->
+          Domains.ledger_read_inputs(c, c, labels || [], nil)
+      end)
+
+    decision = Domains.decide_for(resident_id, inputs, audience)
+    out = Enum.group_by(decision.withheld, &(&1.ref || &1.id))
+
+    withheld =
+      for {c, _} <- records,
+          ws = out[c],
+          ws != nil,
+          uniq: true,
+          do: %{
+            "citation" => c,
+            "domains" => withheld_domains(ws),
+            "decision" => decision.id
+          }
+
+    allowed =
+      for {c, _} <- records, not Map.has_key?(out, c), into: MapSet.new(), do: c
+
+    {allowed, withheld}
+  end
+
+  defp withheld_domains(ws) do
+    case ws |> Enum.flat_map(& &1.conflicts) |> Enum.map(&Map.get(&1, :domain)) |> Enum.uniq() do
+      [] -> ws |> Enum.map(&to_string(&1.reason)) |> Enum.uniq()
+      domains -> Enum.reject(domains, &is_nil/1)
+    end
+  end
+
+  # The values of `keys` in one of the run's spaces, reading only the
+  # keys not read before: `read` takes the missing keys and returns a map
+  # (a key it leaves out reads as nil).
+  defp memoized(memo, space, keys, read) do
+    keys = Enum.uniq(keys)
+    have = Agent.get(memo, &Map.get(&1, space, %{}))
+    missing = Enum.reject(keys, &Map.has_key?(have, &1))
+    got = if missing == [], do: %{}, else: read.(missing)
+    fresh = Map.new(missing, &{&1, Map.get(got, &1)})
+    Agent.update(memo, &Map.update(&1, space, fresh, fn m -> Map.merge(m, fresh) end))
+    Map.take(Map.merge(have, fresh), keys)
+  end
+
+  defp splat_books(memo, resident_id, numbers) do
+    memoized(memo, :books, numbers, fn ns ->
+      resident_id |> numbered(ns) |> Map.new(&{&1.number, &1})
+    end)
+    |> Map.reject(fn {_n, b} -> is_nil(b) end)
+  end
+
+  # The room's admission as a set function over citations: her bookmarks
+  # readable here (no sealed anchor, no unshared private session) and in
+  # this conversation's domain; her turns by the recall's own policy
+  # (sealed and private absent); with an audience, only what its one
+  # decision allows.
+  defp splat_admit(memo, room, audience) do
+    fn citations ->
+      admitted = memoized(memo, :admit, citations, &admit_missing(memo, room, audience, &1))
+      for {c, true} <- admitted, into: MapSet.new(), do: c
+    end
+  end
+
+  # One transaction for the hop's admission reads.
+  defp admit_missing(memo, room, audience, missing) do
+    admitted =
+      Scope.resident(elem(room, 0), fn -> splat_admitted(memo, room, audience, missing) end)
+
+    Map.new(missing, &{&1, MapSet.member?(admitted, &1)})
+  end
+
+  defp splat_admitted(memo, {resident_id, session_key, slug, current}, audience, citations) do
+    prefix = slug <> ":"
+    numbers = for c <- citations, {:bookmark, n} <- [Traversal.graph_parse(slug, c)], do: n
+    books = splat_books(memo, resident_id, numbers)
 
     readable =
       Scope.resident(resident_id, fn ->
-        MemoryStore.readable_citation_bookmarks(endpoints, session_key)
+        MemoryStore.readable_citation_bookmarks(numbers, session_key)
       end)
-      |> MapSet.intersection(allowed)
+      |> MapSet.intersection(splat_audience(memo, resident_id, audience, books, numbers))
 
-    sources = Enum.filter(sources, &MapSet.member?(readable, &1.number))
-    resolve = &citation_line(books[&1], readable, current, zone)
+    bookmarks =
+      for n <- readable,
+          b = books[n],
+          b != nil and Domains.rooms_in_domain?(b.domain_key, current),
+          do: Traversal.graph_bookmark(slug, n)
 
-    result =
-      Traversal.citation_arrivals_walk(
-        sources,
-        MapSet.new(numbers),
-        MapSet.new(carried),
-        resolve,
-        %{
-          lines: Config.fetch!(:kumbukumbu, :citation_lines),
-          tokens: Config.fetch!(:kumbukumbu, :citation_tokens),
-          per_source: Config.fetch!(:kumbukumbu, :citation_per_source)
-        }
+    others =
+      for c <- citations, not match?({:bookmark, _}, Traversal.graph_parse(slug, c)), do: c
+
+    allowed_others = splat_others(memo, resident_id, prefix, current, audience, others)
+    MapSet.union(MapSet.new(bookmarks), MapSet.new(allowed_others))
+  end
+
+  defp splat_others(_memo, _resident_id, _prefix, _current, _audience, []), do: MapSet.new()
+
+  defp splat_others(memo, resident_id, prefix, current, audience, others) do
+    keys = Enum.map(others, &String.replace_prefix(&1, prefix, ""))
+    {houses, own} = Enum.split_with(keys, &String.starts_with?(&1, "house/"))
+    # A house unit is read by name, never the house whole (kumbukumbu/retrieval#7).
+    metas =
+      Map.merge(
+        if(own == [], do: %{}, else: Retrieval.common_recall_metadata_many(resident_id, own)),
+        house_metadata(resident_id, houses)
       )
 
-    unless result == %{arrivals: [], routes: [], cuts: [], diagnostics: []} do
-      run = Traversal.citation_arrivals_record(result, Traversal.slug(resident_id))
+    permitted = Retrieval.common_recall_permitted_keys(resident_id, metas, current)
+    # A house unit is named by its house citation whole (kumbukumbu/retrieval#14).
+    kept = for k <- permitted, do: if(String.starts_with?(k, "house/"), do: k, else: prefix <> k)
 
-      %{
-        text: Traversal.citation_arrivals_text(result),
-        refs: Enum.map(result.arrivals, & &1.target),
-        label: Traversal.citation_arrivals_label(),
-        reason: Traversal.citation_arrivals_reason(),
-        run: run,
-        citation_paths: Traversal.citation_arrivals_return_paths(run.record)
-      }
+    case audience do
+      %{kind: _} ->
+        records = for c <- kept, do: {c, get_in(metas, [unprefix(c, prefix), :labels])}
+        {allowed, withheld} = splat_decide(resident_id, records, audience)
+        # A noun is decided part by part (kumbukumbu/memory#3,
+        # kumbukumbu/retrieval#14): it is there for the audience where any
+        # of its names reaches it, whatever its first part's labels; its
+        # observations are decided each on its own, as the graph's links.
+        {allowed, withheld} = nouns_for(resident_id, prefix, kept, audience, {allowed, withheld})
+        note_withheld(memo, withheld)
+        allowed
+
+      _none ->
+        kept
     end
   end
 
-  defp citation_line(nil, _readable, _current, _zone), do: {:diagnostic, "no such bookmark"}
+  defp house_metadata(_resident_id, []), do: %{}
 
-  defp citation_line(book, readable, current, zone) do
-    if MapSet.member?(readable, book.number) and
-         Domains.rooms_in_domain?(book.domain_key, current) do
-      {:ok, book |> Retrieval.index_line(zone) |> String.replace(~r/[\r\n]+/, " ")}
+  defp house_metadata(resident_id, houses),
+    do: Config.fetch!(:kumbukumbu, :records).house_metadata_named(resident_id, houses)
+
+  defp nouns_for(resident_id, prefix, kept, audience, {allowed, withheld}) do
+    nouns = for c <- kept, "noun/" <> _ = t <- [unprefix(c, prefix)], do: t
+    owner = Config.fetch!(:kumbukumbu, :records)
+
+    if nouns != [] and Code.ensure_loaded?(owner) and
+         function_exported?(owner, :nouns_reaching, 3) do
+      reaching = MapSet.new(owner.nouns_reaching(resident_id, nouns, audience), &(prefix <> &1))
+      named = MapSet.new(nouns, &(prefix <> &1))
+      allowed = allowed |> MapSet.difference(named) |> MapSet.union(reaching)
+      {allowed, Enum.reject(withheld, &MapSet.member?(reaching, &1["citation"]))}
     else
-      :skip
+      {allowed, withheld}
     end
   end
+
+  # An authored citation is followed only where its occurrence is bound
+  # for following (kumbukumbu/edges#2, seshat#173): one its writer could
+  # not open when it was written keeps its score and is never a route.
+  # The citing bookmarks are read for their occurrences alone.
+  defp bound_citations(graph, memo, resident_id, slug) do
+    %{
+      graph
+      | conns: fn sources, dir ->
+          conns = graph.conns.(sources, dir)
+
+          authored =
+            for c <- conns, c.type == "citation", c.label in ["cites", "cited by"], do: c
+
+          case authored do
+            [] ->
+              conns
+
+            _ ->
+              pairs = unbound_pairs(memo, resident_id, slug, authored)
+              Enum.reject(conns, &unbound?(&1, pairs))
+          end
+        end
+    }
+  end
+
+  defp unbound_pairs(memo, resident_id, slug, conns) do
+    numbers =
+      for c <- conns,
+          citing = if(c.label == "cites", do: c.from, else: c.to),
+          {:bookmark, n} <- [Traversal.graph_parse(slug, citing)],
+          uniq: true,
+          do: n
+
+    memo
+    |> memoized(:occurrences, numbers, fn ns ->
+      Scope.resident(resident_id, fn -> MemoryStore.bookmarks_among(ns) end)
+      |> Map.new(&{&1.number, Map.get(&1, :authored_citations) || []})
+    end)
+    |> Enum.flat_map(fn {number, occurrences} ->
+      for o <- occurrences || [],
+          o["bound"] == false,
+          is_integer(o["target"]),
+          do:
+            {Traversal.graph_bookmark(slug, number), Traversal.graph_bookmark(slug, o["target"])}
+    end)
+    |> MapSet.new()
+  end
+
+  defp unbound?(%{type: "citation", label: "cites"} = c, pairs),
+    do: MapSet.member?(pairs, {c.from, c.to})
+
+  defp unbound?(%{type: "citation", label: "cited by"} = c, pairs),
+    do: MapSet.member?(pairs, {c.to, c.from})
+
+  defp unbound?(_conn, _pairs), do: false
 
   # Only a composition made for a named audience on purpose is cut here
   # (kumbukumbu/domains#16); an ordinary turn passes none.
-  defp citation_audience(resident_id, %{kind: _} = audience, books, numbers) do
-    inputs =
+  # With an audience, what its one decision withholds is noted for the
+  # withheld line (kumbukumbu/retrieval#15).
+  defp splat_audience(memo, resident_id, %{kind: _} = audience, books, numbers) do
+    slug = Traversal.slug(resident_id)
+
+    records =
       for number <- Enum.uniq(numbers),
           book = books[number],
-          do: %{
-            id: number,
-            ref: Ref.target("bookmark", number),
-            labels: if(book.domain_key, do: [book.domain_key], else: :common_room)
-          }
+          do:
+            {Traversal.graph_bookmark(slug, number),
+             %{labels: if(book.domain_key, do: [book.domain_key], else: :common_room)}}
 
-    decision = Domains.decide_for(resident_id, inputs, audience)
-    MapSet.new(decision.allowed)
+    {allowed, withheld} = splat_decide(resident_id, records, audience)
+    note_withheld(memo, withheld)
+
+    for {:bookmark, n} <- Enum.map(allowed, &Traversal.graph_parse(slug, &1)),
+        into: MapSet.new(),
+        do: n
   end
 
-  defp citation_audience(_resident_id, _audience, _books, numbers), do: MapSet.new(numbers)
+  defp splat_audience(_memo, _resident_id, _audience, _books, numbers), do: MapSet.new(numbers)
+
+  defp note_withheld(_memo, []), do: :ok
+
+  defp note_withheld(memo, withheld),
+    do: Agent.update(memo, &Map.update(&1, :withheld, withheld, fn w -> w ++ withheld end))
+
+  defp unprefix(citation, prefix), do: String.replace_prefix(citation, prefix, "")
+
+  # Each reached record's single-line projection (kumbukumbu/edges#2): a
+  # bookmark's index line; another kind its kind, its citation and its
+  # identifying line as its owner reads it for her, or its kind and
+  # citation alone where the owner gives none.
+  defp splat_lines(memo, resident_id, slug, zone, citations) do
+    numbers = for c <- citations, {:bookmark, n} <- [Traversal.graph_parse(slug, c)], do: n
+    books = splat_books(memo, resident_id, numbers)
+    others = for c <- citations, not match?({:bookmark, _}, Traversal.graph_parse(slug, c)), do: c
+    words = record_words(resident_id, others)
+
+    Map.new(citations, fn c ->
+      case Traversal.graph_parse(slug, c) do
+        {:bookmark, n} ->
+          {c,
+           books[n] &&
+             books[n] |> Retrieval.index_line(zone) |> String.replace(~r/[\r\n]+/, " ")}
+
+        parsed ->
+          {c, record_line(kind_word(parsed), c, words[c])}
+      end
+    end)
+  end
+
+  defp kind_word({:record, kind, _target}), do: kind
+  defp kind_word(parsed), do: parsed |> elem(0) |> to_string()
+
+  defp record_line(kind, c, words) when is_binary(words) and words != "",
+    do: "#{kind} #{c} — #{words}"
+
+  defp record_line(kind, c, _none), do: "#{kind} #{c}"
+
+  defp record_words(_resident_id, []), do: %{}
+
+  defp record_words(resident_id, citations) do
+    owner = Config.fetch!(:kumbukumbu, :records)
+
+    if Code.ensure_loaded?(owner) and function_exported?(owner, :record_lines, 2),
+      do: owner.record_lines(resident_id, citations),
+      else: %{}
+  end
 
   # The path each ranked return came along (kumbukumbu#159): every
   # connection default context's hop followed into it out of a seed, a

@@ -153,6 +153,7 @@ defmodule Oneiroi.Brain.Toolkit.Citable do
     {"memory", "report_answer"} => [note: ~w(note)],
     {"memory", "report_effect"} => [name: ~w(confirm), choice: ~w(move)],
     {"memory", "report_found"} => [name: ~w(confirm found)],
+    {"memory", "splat_default"} => [statement: ~w(expression)],
     {"memory", "tag_apply"} => [name: ~w(slug target_id), choice: ~w(target_kind)],
     {"memory", "tag_propose"} => [note: ~w(note), name: ~w(slug)],
     {"oracle", "ask"} => [choice: ~w(audience), name: ~w(to)],

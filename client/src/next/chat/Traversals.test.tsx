@@ -7,7 +7,7 @@ import type { Injection, TraversalRun } from '../../api/types';
 import { TraversalRunView } from './Traversals';
 import { cutLine, routeLine } from './traversalLines';
 import { TurnTools } from './TurnTools';
-import { indexRun, refusedRun, toolRun, traversals } from './traversalData';
+import { indexRun, indexSplatRun, refusedRun, splatRun, toolRun, traversals } from './traversalData';
 
 // screen:next-chat "On her replies" (kumbukumbu#155, brain#178): the index
 // part carries its traversal run, why each line came, and each traversal
@@ -213,6 +213,30 @@ describe('the lines a run reads as', () => {
     expect(screen.getByText('lily:bookmark/3')).toBeTruthy();
     expect(screen.queryByText(/rated/)).toBeNull();
     expect(screen.getByText('Why: a start (lily:bookmark/3)')).toBeTruthy();
+    cleanup();
+  });
+
+  it("a tool splat shows its expression, that it is hers, its audience and the withheld line as given (kumbukumbu/traversal#6)", () => {
+    render(<TraversalRunView run={splatRun} />);
+    expect(screen.getByText(splatRun.expression)).toBeTruthy();
+    expect(screen.getByText('Her expression · for household')).toBeTruthy();
+    expect(screen.getByText('Withheld: lily:bookmark/40 (duet; dec-7)')).toBeTruthy();
+    // The withheld record is named in that line alone: no item, route or rating.
+    expect(screen.queryByText(/lily:bookmark\/40 · rated/)).toBeNull();
+    cleanup();
+  });
+
+  it("default context's splat is the platform's, names no audience and no withheld line when none was withheld", () => {
+    render(<TraversalRunView run={indexSplatRun} />);
+    expect(screen.getByText("The platform's expression")).toBeTruthy();
+    expect(screen.queryByText(/ · for /)).toBeNull();
+    expect(screen.queryByText(/^Withheld:/)).toBeNull();
+    cleanup();
+  });
+
+  it('a run that is no splat shows no whose line', () => {
+    render(<TraversalRunView run={toolRun} />);
+    expect(screen.queryByText(/expression$/)).toBeNull();
     cleanup();
   });
 
