@@ -771,24 +771,74 @@ defmodule Oneiroi.Seshat.Library.Nouns do
 
   defp quoted(_, _, _, _), do: {:ok, []}
 
+  # Checked against the turn's captured words only: an open turn's are
+  # not yet recorded, so nothing is quoted from it until they are.
   defp verbatim(id, "transcript/" <> ref, quote) do
     [key, turn] = String.split(ref, "/", parts: 2)
+    quote = String.trim(quote)
 
     case Enum.filter(Kumbukumbu.turn_messages(id, turn), &(&1.session_key == key)) do
       [] ->
-        :ok
+        refuse("The turn it cites is not captured yet; quote him once his words are recorded.")
 
       messages ->
-        if Enum.any?(
-             messages,
-             &(to_string(&1.role) == "user" and String.contains?(&1.content || "", quote))
-           ),
-           do: :ok,
-           else: refuse("A quoted candidate is his words, verbatim, from the turn it cites.")
+        his = his_messages(id, key, turn, messages)
+
+        cond do
+          not Enum.any?(his, &String.contains?(&1.content || "", quote)) ->
+            refuse(
+              "A quoted candidate is his words, verbatim, from his own message in the turn it cites."
+            )
+
+          not Enum.any?(his, &whole_sentences?(&1.content || "", quote)) ->
+            refuse("A quoted candidate is his whole sentence, not part of one.")
+
+          true ->
+            :ok
+        end
     end
   end
 
   defp verbatim(_, _, _), do: refuse("A quoted candidate cites the turn it quotes.")
+
+  # His own messages: the user role written as her witness, in a turn
+  # that did not open on the platform's words. A work run's prompt or a
+  # letter delivered to the turn is the platform's; an adapter captures
+  # the user role as the witness's, so a turn answering a wake
+  # (kumbukumbu#169) has none of his.
+  defp his_messages(id, key, turn, messages) do
+    account =
+      case AgathosDaimon.fetch(id) do
+        {:ok, r} -> r.account_id
+        _ -> nil
+      end
+
+    if match?(%{speaker: "platform"}, Kumbukumbu.turn_record(id, key, turn)),
+      do: [],
+      else: Enum.filter(messages, &his_message?(&1, account))
+  end
+
+  defp his_message?(m, account),
+    do: to_string(m.role) == "user" and m.actor_kind == "witness" and m.actor_id in [nil, account]
+
+  # One or more whole sentences of the message: the quote starts where a
+  # sentence, line or list item starts, and ends where a sentence ends,
+  # its closing mark given or left off.
+  @sentence_start ~r/(?:\A|\n)[ \t]*(?:(?:[-*•]|\d+[.)])[ \t]+)?\z|[.!?…]["'”’)\]]*\s+\z/u
+  @closed ~r/[.!?…]["'”’)\]]*\z/u
+  @after_closed ~r/\A(?:\s|\z)/u
+  @after_open ~r/\A(?:[.!?…]+["'”’)\]]*(?:\s|\z)|[ \t]*(?:\n|\z))/u
+
+  defp whole_sentences?(content, quote) do
+    after_end = if Regex.match?(@closed, quote), do: @after_closed, else: @after_open
+
+    content
+    |> :binary.matches(quote)
+    |> Enum.any?(fn {at, len} ->
+      Regex.match?(@sentence_start, binary_part(content, 0, at)) and
+        Regex.match?(after_end, binary_part(content, at + len, byte_size(content) - at - len))
+    end)
+  end
 
   defp decision?("propose_merge", _, _, a),
     do: is_binary(a["text"]) and String.trim(a["text"]) != ""

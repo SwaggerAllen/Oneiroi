@@ -5812,9 +5812,9 @@
   },
   {
    "key": "noun_record",
-   "rule": "{quote} is his whole sentence, verbatim from the turn the transcript/<session>/<turn> {source} names, and not blank.",
-   "source": "lib/oneiroi/seshat/library/nouns.ex:787",
-   "words": "A quoted candidate is his words, verbatim, from the turn it cites.",
+   "rule": "{quote} is one or more of his whole sentences, verbatim from his own message in the turn the transcript/<session>/<turn> {source} names, once that turn's words are captured, and not blank.",
+   "source": "lib/oneiroi/seshat/library/nouns.ex:789",
+   "words": "A quoted candidate is his words, verbatim, from his own message in the turn it cites.",
    "call": {
     "action": "record",
     "op": "create",
