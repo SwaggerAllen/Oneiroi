@@ -111,9 +111,12 @@ umask 022
 # The runner's Claude Code settings: no plugin (the Oneiroi plugin's
 # hooks would assemble her context a second time, and its MCP server
 # would want a brain token), no hook, nothing but her tools, and none of
-# the tools that reach files, the shell or the web.
+# the tools that reach files, the shell or the web. Tool search off:
+# every one of her tools is loaded up front with its whole schema, so no
+# rule a valid call needs waits behind a lookup (brain/tools#8, #9).
 jq -n '{enabledPlugins: {"oneiroi@oneiroi": false},
         disableAllHooks: true,
+        env: {ENABLE_TOOL_SEARCH: "false"},
         permissions: {allow: ["mcp__oneiroi__*"],
                       deny: ["Bash", "Edit", "Write", "Read", "Glob", "Grep", "NotebookEdit",
                              "WebFetch", "WebSearch", "Task"]}}' > "$CLAUDE_CFG/settings.json"
