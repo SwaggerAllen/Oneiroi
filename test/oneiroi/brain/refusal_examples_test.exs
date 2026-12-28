@@ -240,6 +240,9 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
     # Task #148 (brain#223) adds the delegated session's fire, denied to runners.
     additions = additions ++ [["session", "fire", "session_fire", "deny"]]
 
+    # The activity plugins' read (brain/queue#3).
+    additions = additions ++ [["queue", "activity_plugins", "activity_plugin_list", "deny"]]
+
     assert Enum.sort(before ++ additions) ==
              Enum.sort(
                for a <- Action.all(), do: [a.family, a.action, a.key, to_string(a.runner)]
@@ -256,9 +259,11 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
       assert Enum.any?(defn.function.parameters.oneOf, &(&1.properties.action.const == "list"))
     end
 
-    # Exclude task #146's new actions to compare the rebuilt queue exactly.
+    # Exclude task #146's new actions, and task #150's activity plugins'
+    # read (brain/queue#3), to compare the rebuilt queue exactly.
     # definitions_golden covers the full current queue.
-    rows = registry(Enum.map(reads ++ writes, &("queue_" <> &1)))
+    rows =
+      registry(Enum.map(reads ++ writes, &("queue_" <> &1)) ++ ["activity_plugin_list"])
 
     for {style, expanded} <- [{"expanded", :all}, {"folded", []}] do
       {defs, _} = Family.render(rows, expanded, :chat)

@@ -1150,6 +1150,10 @@ defmodule Oneiroi.Sunna do
   @spec queue_projects(String.t()) :: [Oneiroi.Sunna.Store.Queue.Project.t()]
   defexport(queue_projects(household_id), do: Queue.projects(household_id))
 
+  @doc "The household's activity plugins (sunna/queue#26, #34, brain/queue#3): each manifest with its enabled and conditional state."
+  @spec queue_plugins(String.t()) :: [map()]
+  defexport(queue_plugins(household_id), do: Queue.plugins(household_id))
+
   @doc "The household's templates."
   @spec queue_templates(String.t()) :: [Oneiroi.Sunna.Store.Queue.Template.t()]
   defexport(queue_templates(household_id), do: Queue.templates(household_id))
