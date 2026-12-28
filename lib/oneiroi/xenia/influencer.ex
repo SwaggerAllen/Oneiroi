@@ -150,7 +150,6 @@ defmodule Oneiroi.Xenia.Influencer do
 
   defp draw(ctx, resident, task) do
     day = local_day(resident)
-    _ = Presence.settle_legacy(resident)
 
     case Presence.pass_on(resident, day) do
       %{number: n, task: other} ->

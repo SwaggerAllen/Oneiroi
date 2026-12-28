@@ -249,8 +249,7 @@ defmodule Oneiroi.Xenia.Events do
     # The platform's settlement of a task's day before it is dropped
     # (xenia#31), never his decision: the pass closed to staging,
     # `undecided` passed as "task ended, undecided", `not_sent` (approved,
-    # never claimed) marked "task ended, not sent". `task` is nil for a
-    # night pass from before the plugin, settled the same way.
+    # never claimed) marked "task ended, not sent".
     use Oneiroi.Event,
       version: 1,
       fields: [:id, :pass, :task, :undecided, :not_sent, :note]

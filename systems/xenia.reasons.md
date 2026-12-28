@@ -170,3 +170,5 @@ The pass finds its own day so that no caller, schedule or person, can tell it wh
 ## #31
 
 A day nobody finished must not send tomorrow what was approved for today, and the settlement is the platform's own so it never reads as his decision.
+
+No pre-plugin record is settled because the original influencer mode was never used, so there is none to carry or close.

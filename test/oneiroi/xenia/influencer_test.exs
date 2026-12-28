@@ -642,22 +642,6 @@ defmodule Oneiroi.Xenia.InfluencerTest do
              )
   end
 
-  test "item (b): a night pass from before the plugin settles once, by the platform: nothing carries over",
-       c do
-    on!(c)
-    legacy = drawn!(c, nil, "2026-11-30", ~w(a b), 2) || Presence.pass_on(c.id, "2026-11-30")
-    [n1, n2] = staged!(c, legacy, 2)
-    :ok = approve(c, n2)
-
-    # The first task's opening settles it before drawing.
-    Clock.Fake.put(~U[2026-12-01 10:00:00.000000Z])
-    Fake.put_items("c", [])
-    _ = Influencer.opening(ctx(c, 1, "influencer.pass"))
-    assert %{state: "passed", reason: "task ended, undecided"} = interaction(c, n1)
-    assert %{state: "not_sent"} = interaction(c, n2)
-    assert Presence.pass(c.id, legacy.number).settled_at
-  end
-
   # ---- the opening (xenia#30) ----
 
   defp items!(accounts, prefix \\ "p-9") do

@@ -164,10 +164,6 @@ defmodule Oneiroi.Xenia.Commands do
     use Oneiroi.Command, fields: [:id, :task, :note]
   end
 
-  defmodule SettleLegacy do
-    use Oneiroi.Command, fields: [:id, :note]
-  end
-
   defmodule OpenStep do
     use Oneiroi.Command, fields: [:id, :pass, :task, :step, :act, :gated]
   end

@@ -5,7 +5,7 @@ defmodule Oneiroi.Xenia.PresenceRouter do
     prefix: "presence-",
     commands: "Oneiroi.Xenia.Commands",
     dispatching:
-      ~w(SetPresence RecordFollows ExcludeAccount IncludeAccount DrawPass ReadItem StageInteraction DecideInteraction MarkInteractionSent FailInteraction AttestPresence FinishPass CloseDay SettleDay SettleLegacy OpenStep ClaimInteraction SweepUncertain RetryInteraction)
+      ~w(SetPresence RecordFollows ExcludeAccount IncludeAccount DrawPass ReadItem StageInteraction DecideInteraction MarkInteractionSent FailInteraction AttestPresence FinishPass CloseDay SettleDay OpenStep ClaimInteraction SweepUncertain RetryInteraction)
 
   alias Oneiroi.Xenia.Error
 

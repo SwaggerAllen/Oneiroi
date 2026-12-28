@@ -499,16 +499,6 @@ defmodule Oneiroi.Xenia.Presence do
         note: note
       })
 
-  @doc "The night chain's passes from before the plugin, settled once as a dropped day is."
-  def settle_legacy(resident_id),
-    do:
-      dispatch(resident_id, %Commands.SettleLegacy{
-        actor: Actor.platform(),
-        at: Clock.now(),
-        id: resident_id,
-        note: "drawn before influencer was a plugin; nothing carries over"
-      })
-
   # At least five minutes, so a mistaken approval can be seen in time;
   # the rest of the window at random.
   defp release_after do

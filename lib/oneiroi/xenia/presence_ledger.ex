@@ -411,8 +411,7 @@ defmodule Oneiroi.Xenia.PresenceLedger do
   # ---- the settlement (xenia#31) ----
 
   def execute(%__MODULE__{}, %{actor: %{kind: k}} = c)
-      when k not in [:platform, :job] and is_struct(c, Commands.SettleDay)
-      when k not in [:platform, :job] and is_struct(c, Commands.SettleLegacy),
+      when k not in [:platform, :job] and is_struct(c, Commands.SettleDay),
       do: {:error, Error.new(:xenia_not_allowed, :xenia_presence_settle_party)}
 
   def execute(%__MODULE__{} = s, %Commands.SettleDay{} = c) do
@@ -420,16 +419,6 @@ defmodule Oneiroi.Xenia.PresenceLedger do
       nil -> []
       number -> settle(s, c, number, c.task)
     end
-  end
-
-  # The night chain's passes from before the plugin (xenia#31's lean):
-  # nothing carries over; settled once, by the platform, as a dropped
-  # day is, what may have gone out kept for him.
-  def execute(%__MODULE__{} = s, %Commands.SettleLegacy{} = c) do
-    for {n, %{task: nil, settled: false}} <- Enum.sort(s.passes),
-        settled = settle(s, c, n, nil),
-        settled != [],
-        do: settled
   end
 
   defp settle(s, c, number, task) do
