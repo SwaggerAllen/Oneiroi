@@ -587,6 +587,9 @@ defmodule Oneiroi.Seshat.Library.EventView do
     |> Enum.sort_by(&DateTime.to_unix(&1.interval.from))
   end
 
+  @doc "What an occurrence is bound to: its slot, the one-off, or its own time; an entry's key."
+  def key(occ), do: bound_to(occ)
+
   defp bound_to(%{explicit: w} = occ) when is_map(w), do: "x:" <> occ.id
   defp bound_to(%{slot: %{"once" => true}}), do: "once"
   defp bound_to(%{slot: %{"version" => v, "start" => s}}), do: "#{v}@#{s}"

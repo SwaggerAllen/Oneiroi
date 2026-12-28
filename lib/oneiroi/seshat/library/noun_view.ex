@@ -5,6 +5,7 @@ defmodule Oneiroi.Seshat.Library.NounView do
   Dependencies are checked after projection, including both ends of links.
   """
   alias Oneiroi.Config
+  alias Oneiroi.Seshat.Library.EventPlace
   alias Oneiroi.Seshat.Library.EventView
 
   @label "The history as this reading reaches it"
@@ -18,12 +19,16 @@ defmodule Oneiroi.Seshat.Library.NounView do
     limits = for %{"op" => "narrow"} = e <- events, into: %{}, do: {e["part"], e["labels"]}
     {ids, event_holds} = Enum.split_with(holds, &is_binary/1)
 
-    visible =
+    all =
       events
       |> Enum.reject(&(&1["id"] in ids))
       |> Enum.map(&Map.put(&1, "labels", Map.get(limits, &1["id"], &1["labels"])))
+
+    visible =
+      all
       |> Enum.filter(reachable)
       |> close()
+      |> placements(all)
       |> EventView.unheld()
       |> EventView.scrub()
 
@@ -53,6 +58,69 @@ defmodule Oneiroi.Seshat.Library.NounView do
 
     if length(kept) == length(rows), do: kept, else: close(kept)
   end
+
+  # A reader sees a placement only where the rows they reach that were
+  # written before it resolve its words to the same occurrences, whatever
+  # was narrowed before or after it; acts recorded after it never count.
+  # Where they do, its reason names the version as they resolve it;
+  # otherwise it is left out, with what requires it (kumbukumbu/memory#19).
+  # A reader who reaches every row before it needs no check.
+  defp placements(visible, all) do
+    before = all |> Enum.with_index() |> Map.new(fn {r, i} -> {r["id"], i} end)
+
+    {checked, dropped} =
+      visible
+      |> Enum.with_index()
+      |> Enum.map_reduce([], fn {r, i}, dropped ->
+        cond do
+          r["op"] != "place" -> {r, dropped}
+          before[r["id"]] == i -> {Map.delete(r, "local_zone"), dropped}
+          true -> placement_seen(r, Enum.take(visible, i), dropped)
+        end
+      end)
+
+    if dropped == [], do: checked, else: checked |> Enum.reject(&(&1["id"] in dropped)) |> close()
+  end
+
+  defp placement_seen(place, earlier, dropped) do
+    sides =
+      earlier
+      |> groups()
+      |> Map.values()
+      |> Enum.find([place["noun"]], &(place["noun"] in &1))
+
+    rows = Enum.filter(earlier, &(&1["noun"] in sides))
+    event = EventView.fold(rows, retired_at(rows), [])
+    obs = Enum.find(rows, &(&1["id"] == place["part"])) || %{}
+    zone = event.zone || place["local_zone"] || "Etc/UTC"
+
+    placed =
+      Enum.map(place["occurrences"] || [], fn id ->
+        occ = EventView.occurrence(event, id)
+        occ && EventView.key(occ)
+      end)
+
+    case EventPlace.resolve(event, zone, place["reason"]["words"], obs["observed"]) do
+      {:ok, entries, version} ->
+        if EventPlace.keys(entries) == placed,
+          do:
+            {place |> Map.delete("local_zone") |> put_in(["reason", "version"], version), dropped},
+          else: {place, [place["id"] | dropped]}
+
+      _ ->
+        {place, [place["id"] | dropped]}
+    end
+  end
+
+  defp retired_at(rows) do
+    case Enum.reduce(rows, nil, &retire/2) do
+      %{"op" => "retire"} = r -> r["recorded"]
+      _ -> nil
+    end
+  end
+
+  defp retire(%{"op" => op} = r, _) when op in ~w(retire restore), do: r
+  defp retire(_, last), do: last
 
   defp source_visible?(source, ids) when is_binary(source) do
     not String.starts_with?(source, ~w(noun/ observation/ alias/)) or MapSet.member?(ids, source)

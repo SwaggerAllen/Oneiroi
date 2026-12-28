@@ -10,6 +10,7 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Seshat.Error
+  alias Oneiroi.Seshat.Library.EventPlace
   alias Oneiroi.Seshat.Library.EventTime, as: T
   alias Oneiroi.Seshat.Library.EventView
   alias Oneiroi.Seshat.Library.NounBook
@@ -298,32 +299,30 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
 
   def place_written(_, _), do: []
 
+  # The placement names what her record resolves the words to; each
+  # other reader checks it on the read against the rows they reach
+  # (NounView, kumbukumbu/memory#19), so it records the zone it fell back
+  # to, hers, for that check, and the read drops the field.
   defp placement(c, obs, words) do
-    words_said = String.downcase(String.trim(words))
-    rows = c.doc.history
+    local = AgathosDaimon.local_zone(c.id)
 
-    case resolve_in(c, rows, words_said, obs) do
-      {:ok, entries, _} ->
+    case EventPlace.resolve(resolved_event(c), c.doc.event.zone || local, words, obs["observed"]) do
+      {:ok, entries, version} ->
         {ids, mints} = hold(c, entries)
-        {relied, version} = relied_on(c, rows, words_said, obs, idents(entries))
-
-        reason = %{
-          "words" => words,
-          "source_time" => obs["observed"],
-          "version" => version
-        }
 
         place =
           NounBook.row("place", c.noun, if(pass?(c), do: c.by, else: "platform"), %{
             "part" => obs["id"],
             "occurrences" => ids,
-            "reason" => reason,
-            "labels" => union([obs, main(c) | mints] ++ relied),
+            "reason" => %{
+              "words" => words,
+              "source_time" => obs["observed"],
+              "version" => version
+            },
+            "local_zone" => local,
+            "labels" => union([obs, main(c) | mints]),
             "requires" =>
-              Enum.uniq(
-                [obs["id"] | Enum.map(mints, & &1["id"])] ++
-                  existing_rows(c, ids) ++ Enum.map(relied, & &1["id"])
-              )
+              Enum.uniq([obs["id"] | Enum.map(mints, & &1["id"])] ++ existing_rows(c, ids))
           })
 
         held_for(mints, place) ++ [place]
@@ -333,63 +332,7 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
     end
   end
 
-  # ---- what a placement relied on (kumbukumbu/memory#19) ----
-
-  # The acts on an event's time a reader may be kept from: every one
-  # whose domain is narrower than the common room's.
-  @time_ops ~w(pattern time accept end zone extra status remap join)
-
-  # A reader sees a placement only where the rows that reader reaches
-  # resolve the same words to the same occurrences. Each act on the
-  # event's time narrower than the common room is taken away in turn,
-  # with what requires it; one whose absence leaves the answer the same
-  # is not relied on and stays away, so a private act that made no
-  # difference never hides the placement. What is left, a cancellation
-  # passed over, a move to or away from the day, a version or an end
-  # that decided it, is what the placement carries and requires; its
-  # reason names the version as the narrowest such reader resolves it.
-  defp relied_on(c, rows, words, obs, answer) do
-    narrow = Enum.filter(rows, &(&1["op"] in @time_ops and not common?(&1)))
-
-    kept =
-      narrow
-      |> Enum.reverse()
-      |> Enum.reduce(rows, fn r, kept ->
-        trial = without(kept, [r["id"]])
-        if same?(resolve_in(c, trial, words, obs), answer), do: trial, else: kept
-      end)
-
-    ids = MapSet.new(kept, & &1["id"])
-    {:ok, _, version} = resolve_in(c, kept, words, obs)
-    {Enum.filter(narrow, &MapSet.member?(ids, &1["id"])), version}
-  end
-
-  defp resolve_in(c, rows, words, obs) do
-    event = EventView.fold(rows, c.doc.event.retired_at, [])
-    zone = event.zone || AgathosDaimon.local_zone(c.id)
-    resolve(event, zone, words, EventView.source_span(obs["observed"], zone))
-  end
-
-  defp idents(entries), do: Enum.map(entries, &(&1.occurrence || &1.key))
-
-  defp same?({:ok, entries, _}, answer), do: idents(entries) == answer
-  defp same?(_, _answer), do: false
-
-  # The rows without those named and whatever requires them, as a reader
-  # kept from those would have them.
-  defp without(rows, []), do: rows
-
-  defp without(rows, gone) do
-    gone = MapSet.new(gone)
-    kept = Enum.reject(rows, &MapSet.member?(gone, &1["id"]))
-
-    without(
-      kept,
-      for(r <- kept, Enum.any?(r["requires"] || [], &MapSet.member?(gone, &1)), do: r["id"])
-    )
-  end
-
-  defp common?(r), do: (r["labels"] || []) -- @common == []
+  defp resolved_event(c), do: EventView.fold(c.doc.history, c.doc.event.retired_at, [])
 
   # A mint written for what holds the occurrence names it, so a reader
   # who reaches nothing holding it never sees that it was picked out
@@ -424,96 +367,6 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
   defp existing_rows(c, ids) do
     for id <- ids, row = minting_row(c, id), row != nil, do: row
   end
-
-  # The words a placement resolves, against the source time, never the
-  # recording time: today, tonight, tomorrow, yesterday, this, next or
-  # last with a weekday, last time, next time, the last n, and a day. A
-  # source time given as a day is that local day in the event's zone;
-  # words it cannot settle alone (the last time, on a day the event also
-  # fell) resolve to nothing (kumbukumbu/memory#16).
-  defp resolve(_event, _zone, _words, nil), do: :none
-
-  defp resolve(event, zone, words, {at, at}),
-    do: resolve_words(words, event, zone, at, T.local_day(at, zone))
-
-  defp resolve(event, zone, words, {first, next}) do
-    day = T.local_day(first, zone)
-    early = resolve_words(words, event, zone, first, day)
-    if early == resolve_words(words, event, zone, next, day), do: early, else: :none
-  end
-
-  defp resolve_words(words, event, zone, _at, day)
-       when words in ["today", "tonight", "this evening"],
-       do: on_day(event, zone, day)
-
-  defp resolve_words("tomorrow", event, zone, _at, day), do: on_day(event, zone, Date.add(day, 1))
-
-  defp resolve_words("yesterday", event, zone, _at, day),
-    do: on_day(event, zone, Date.add(day, -1))
-
-  defp resolve_words(words, event, zone, at, _day) when words in ["last time", "the last one"],
-    do: one(EventView.last_before(event, zone, at))
-
-  defp resolve_words(words, event, zone, at, _day) when words in ["next time", "the next one"],
-    do: one(EventView.next_from(event, zone, at))
-
-  defp resolve_words(words, event, zone, at, day) do
-    cond do
-      match = Regex.run(~r/^(this|next|last) (mon|tue|wed|thu|fri|sat|sun)[a-z]*$/, words) ->
-        weekday(event, zone, day, match)
-
-      match = Regex.run(~r/^(?:the )?last (\d+|two|three|four|five|six)(?: times)?$/, words) ->
-        last_n(event, zone, at, match)
-
-      match?({:ok, _}, Date.from_iso8601(words)) ->
-        on_day(event, zone, Date.from_iso8601!(words))
-
-      true ->
-        :none
-    end
-  end
-
-  defp weekday(event, zone, day, [_, which, wd]) do
-    target = Enum.find_index(T.weekdays(), &(&1 == wd)) + 1
-    dow = Date.day_of_week(day)
-
-    date =
-      case which do
-        "this" -> Date.add(day, target - dow)
-        "next" -> Date.add(day, 7 - dow + target)
-        "last" -> Date.add(day, -(rem(dow - target + 6, 7) + 1))
-      end
-
-    on_day(event, zone, date)
-  end
-
-  defp last_n(event, zone, at, [_, n]) do
-    n =
-      Map.get(%{"two" => 2, "three" => 3, "four" => 4, "five" => 5, "six" => 6}, n) ||
-        String.to_integer(n)
-
-    found =
-      event
-      |> EventView.within(zone, DateTime.add(at, -400, :day), at, uncancelled: true)
-      |> Enum.filter(&(DateTime.compare(&1.interval.from, at) == :lt))
-      |> Enum.take(-n)
-
-    if length(found) == n, do: {:ok, found, versions(found)}, else: :none
-  end
-
-  defp on_day(event, zone, day) do
-    {a, b} = T.day_span(day, zone)
-
-    case EventView.within(event, zone, a, b) do
-      [one] -> {:ok, [one], versions([one])}
-      _ -> :none
-    end
-  end
-
-  defp one(nil), do: :none
-  defp one(entry), do: {:ok, [entry], versions([entry])}
-
-  defp versions(entries), do: entries |> Enum.map(& &1.source) |> Enum.uniq() |> Enum.join(", ")
 
   # The occurrences entries name, minting those nobody has held.
   defp hold(c, entries) do

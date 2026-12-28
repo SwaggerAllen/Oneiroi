@@ -1913,6 +1913,199 @@ defmodule Oneiroi.Seshat.EventMemoryTest do
     assert hidden_placement?(c, m, last)
   end
 
+  # ---- 65.10, fourth round: a placement checked on each reader's read ----
+
+  test "65.10r4 1a: a common cancellation narrowed after a placement passed over it hides the placement from the household",
+       c do
+    {n, _} = group(c)
+
+    cancel =
+      write(c, "status", %{"noun" => n, "at" => "2026-12-17T19:00", "status" => "cancelled"})
+      |> row("status")
+
+    rows =
+      observe(c, n, "Better than the week before", %{
+        "refers" => "last time",
+        "observed" => "2026-12-18T10:00:00Z"
+      })
+
+    obs = id(rows, "observe")
+    mint = row(rows, "mint")
+    assert mint["slot"]["start"] == "2026-12-10T19:00:00"
+    occ = mint["occurrence"]
+    assert %{how: "placed", occurrences: [^occ]} = placed(c, n, obs, c.house)
+
+    write(c, "narrow", %{"noun" => n, "part" => cancel["id"], "domain" => "recovery"})
+
+    assert %{how: "placed", occurrences: [^occ]} = placed(c, n, obs)
+    assert %{how: "placed", occurrences: [^occ]} = placed(c, n, obs, c.sponsor)
+    assert hidden_placement?(c, n, obs)
+    seen = doc(c, n, c.house)
+    refute Jason.encode!(seen) =~ occ
+    refute Jason.encode!(seen) =~ cancel["id"]
+    refute Jason.encode!(seen) =~ "local_zone"
+    assert [%{line: due}] = on(c, "2026-12-17", c.house)
+    assert due =~ "due"
+  end
+
+  test "65.10r4 1b: a common move narrowed after a placement relied on it hides the placement and the move's id",
+       c do
+    {n, _} = group(c)
+
+    moved =
+      write(c, "status", %{
+        "noun" => n,
+        "at" => "2026-12-17T19:00",
+        "status" => "moved",
+        "when" => %{"at" => "2026-12-16T19:00"}
+      })
+      |> row("status")
+
+    obs =
+      observe(c, n, "Good one tonight", %{
+        "refers" => "today",
+        "observed" => "2026-12-16T21:00:00Z"
+      })
+      |> id("observe")
+
+    occ = moved["occurrence"]
+    mine = moved["id"]
+
+    assert %{how: "placed", occurrences: [^occ], reason: %{"version" => ^mine}} =
+             placed(c, n, obs)
+
+    write(c, "narrow", %{"noun" => n, "part" => mine, "domain" => "recovery"})
+
+    assert %{how: "placed", occurrences: [^occ], reason: %{"version" => ^mine}} =
+             placed(c, n, obs)
+
+    assert %{how: "placed", occurrences: [^occ]} = placed(c, n, obs, c.sponsor)
+    assert hidden_placement?(c, n, obs)
+    seen = doc(c, n, c.house)
+    refute Jason.encode!(seen) =~ mine
+    refute Jason.encode!(seen) =~ occ
+  end
+
+  defp reinstated_thursday(c, source) do
+    {n, _} = group(c)
+
+    cancel =
+      write(c, "status", %{"noun" => n, "at" => "2026-12-17T19:00", "status" => "cancelled"})
+      |> row("status")
+
+    back =
+      write(c, "status", %{
+        "noun" => n,
+        "at" => "2026-12-17T19:00",
+        "status" => "reinstated",
+        "supersedes" => cancel["id"],
+        "source" => source
+      })
+      |> row("status")
+
+    obs =
+      observe(c, n, "Looking forward to it", %{
+        "refers" => "next time",
+        "observed" => "2026-12-15T10:00:00Z"
+      })
+      |> id("observe")
+
+    {n, cancel, back, obs}
+  end
+
+  test "65.10r4 1c: a common cancellation and its reinstatement, the reinstatement narrowed later: the household reads 12-17 cancelled with no placement on it",
+       c do
+    {n, cancel, back, obs} = reinstated_thursday(c, c.source)
+    occ = cancel["occurrence"]
+    assert %{how: "placed", occurrences: [^occ]} = placed(c, n, obs, c.house)
+
+    write(c, "narrow", %{"noun" => n, "part" => back["id"], "domain" => "recovery"})
+
+    assert %{how: "placed", occurrences: [^occ]} = placed(c, n, obs)
+    assert %{how: "placed", occurrences: [^occ]} = placed(c, n, obs, c.sponsor)
+    assert hidden_placement?(c, n, obs)
+    assert [%{line: line}] = on(c, "2026-12-17", c.house)
+    assert line =~ "cancelled"
+    refute Jason.encode!(doc(c, n, c.house)) =~ back["id"]
+  end
+
+  test "65.10r4 1d: a common cancellation and a reinstatement private from the start: the household reads 12-17 cancelled with no placement on it",
+       c do
+    {n, cancel, back, obs} = reinstated_thursday(c, c.private)
+    occ = cancel["occurrence"]
+
+    assert %{how: "placed", occurrences: [^occ]} = placed(c, n, obs)
+    assert %{how: "placed", occurrences: [^occ]} = placed(c, n, obs, c.sponsor)
+    assert hidden_placement?(c, n, obs)
+    assert [%{line: line}] = on(c, "2026-12-17", c.house)
+    assert line =~ "cancelled"
+    refute Jason.encode!(doc(c, n, c.house)) =~ back["id"]
+  end
+
+  test "65.10r4 1e: acts that made no difference, narrowed after the placement, hide nothing, and the reason names the version the household resolves",
+       c do
+    {n, v} = group(c)
+
+    early =
+      write(c, "status", %{"noun" => n, "at" => "2026-12-03T19:00", "status" => "cancelled"})
+      |> row("status")
+
+    shifted =
+      write(c, "status", %{
+        "noun" => n,
+        "at" => "2026-12-10T19:00",
+        "status" => "moved",
+        "when" => %{"at" => "2026-12-10T20:00"}
+      })
+      |> row("status")
+
+    obs =
+      observe(c, n, "Short one", %{"refers" => "last time", "observed" => "2026-12-11T10:00:00Z"})
+      |> id("observe")
+
+    occ = shifted["occurrence"]
+    mine = shifted["id"]
+
+    for part <- [early["id"], mine],
+        do: write(c, "narrow", %{"noun" => n, "part" => part, "domain" => "recovery"})
+
+    assert %{how: "placed", occurrences: [^occ], reason: %{"version" => ^mine}} =
+             placed(c, n, obs)
+
+    seen = doc(c, n, c.house)
+
+    assert %{how: "placed", occurrences: [^occ], reason: %{"version" => ^v}} =
+             seen.event.attachments[obs]
+
+    refute Jason.encode!(seen) =~ mine
+    refute Jason.encode!(seen) =~ early["id"]
+  end
+
+  test "65.10r4 1f: acts recorded after a placement never count against it", c do
+    {n, _} = group(c)
+
+    obs =
+      observe(c, n, "Better than the week before", %{
+        "refers" => "last time",
+        "observed" => "2026-12-18T10:00:00Z"
+      })
+      |> id("observe")
+
+    assert %{how: "placed", occurrences: [occ]} = placed(c, n, obs, c.house)
+
+    write(c, "status", %{
+      "noun" => n,
+      "at" => "2026-12-17T19:00",
+      "status" => "cancelled",
+      "source" => c.private
+    })
+
+    write(c, "status", %{"noun" => n, "at" => "2026-12-10T19:00", "status" => "cancelled"})
+
+    assert %{how: "placed", occurrences: [^occ]} = placed(c, n, obs)
+    assert %{how: "placed", occurrences: [^occ]} = placed(c, n, obs, c.house)
+  end
+
   test "65.10 2: a cancelled occurrence is never Next: noun_read and the linked search name the next one due, the cancelled one marked",
        c do
     sam = noun(c, "Sam", "person")
