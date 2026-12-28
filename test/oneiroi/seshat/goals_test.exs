@@ -9,6 +9,7 @@ defmodule Oneiroi.Seshat.GoalsTest do
   alias Oneiroi.{Actor, AgathosDaimon, Fixtures, Kumbukumbu, Seshat, SimaQian}
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Tools
+  alias Oneiroi.Seshat.Citations.Links
   alias Oneiroi.Seshat.Library.Goals
   alias Oneiroi.Seshat.Library.NounBook
   alias Oneiroi.Seshat.Library.Nouns
@@ -937,5 +938,60 @@ defmodule Oneiroi.Seshat.GoalsTest do
     assert AgathosDaimon.goals_cut_over(c.id)
     assert docs(c) == []
     refute List.keyfind(AgathosDaimon.identity_context(c.id), "GOALS.md", 0)
+  end
+
+  # ---- #485 fifth round: which of his words make a connection, and what an observation rests on ----
+
+  test "a line offered to him makes no connection until he adopts it; then his part does, via the part",
+       c do
+    goals!(c, @sam)
+    cited = "#{c.slug}:bookmark/7"
+    line = "[Added by the resident: see #{cited}.]\n"
+
+    with_hers =
+      String.replace(
+        @sam,
+        "Done looks like: the shed earns its rent.\n",
+        "Done looks like: the shed earns its rent.\n" <> line
+      )
+
+    :ok = AgathosDaimon.write_file(c.id, "GOALS.md", with_hers, %{}, c.her)
+    assert :ok = Goals.migrate(c.id)
+
+    harbor = named(c, "Harbor")
+    [offer] = harbor.offers
+    assert Links.links(c.id, [harbor.noun], :from) == []
+    assert Links.links(c.id, ["bookmark/7"], :to) == []
+
+    his(c, "adopt", %{"noun" => harbor.noun, "part" => offer["id"]})
+    adopted = Enum.find(named(c, "Harbor").statement, &(&1["adopted"] == offer["id"]))
+
+    assert [%{from: from, to: "bookmark/7", via: via}] = Links.links(c.id, [harbor.noun], :from)
+    assert from == harbor.noun and via == adopted["id"]
+    assert [%{from: ^from, via: ^via}] = Links.links(c.id, ["bookmark/7"], :to)
+  end
+
+  test "her observation resting on his statement part is absent wherever that part is", c do
+    n = placeholder(c, "Lantern", "start")
+
+    [part] =
+      his(c, "state", %{"noun" => n, "part" => "why", "text" => "So the market has light."})
+
+    [obs] =
+      her(c, "observe", %{
+        "noun" => n,
+        "text" => "He means the night stalls",
+        "source" => "#{c.slug}:#{part["id"]}"
+      })
+
+    assert obs["source"] == part["id"]
+    assert Enum.any?(named_by(c, n, c.house).observations, &(&1["id"] == obs["id"]))
+
+    his(c, "domain", %{"noun" => n, "part" => part["id"], "domain" => "recovery"})
+
+    house = Jason.encode!(named_by(c, n, c.house))
+    refute house =~ "night stalls"
+    refute house =~ part["id"]
+    assert Enum.any?(named_by(c, n).observations, &(&1["id"] == obs["id"]))
   end
 end

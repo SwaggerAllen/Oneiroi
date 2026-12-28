@@ -81,7 +81,8 @@ defmodule Oneiroi.Seshat.Library.NounView do
   end
 
   defp source_visible?(source, ids) when is_binary(source) do
-    not String.starts_with?(source, ~w(noun/ observation/ alias/)) or MapSet.member?(ids, source)
+    not String.starts_with?(source, ~w(noun/ observation/ alias/ statement/ candidate/)) or
+      MapSet.member?(ids, source)
   end
 
   defp source_visible?(_, _), do: true

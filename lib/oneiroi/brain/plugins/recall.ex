@@ -25,8 +25,6 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   # bookmarks, her house's units and her noun parts are read like the
   # records, where evidence names them.
   @apart ~w(transcript/)
-  # A noun part's citation, as its entry is named.
-  @noun_parts ~w(noun/ observation/ alias/ statement/ candidate/)
   # Past every day: the embedding pass takes today's rows too.
   @far "9999-12-31"
 
@@ -1017,7 +1015,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   defp changed?(index, before, f) do
     Enum.any?(
       before.pieces -- index.pieces,
-      &(&1.ref == f.subject or String.starts_with?(&1.ref, @noun_parts))
+      &(&1.ref == f.subject or noun_part?(&1.ref))
     )
   end
 
@@ -1084,10 +1082,18 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     Enum.map(rows, &authored_row(&1, admitted, slug))
   end
 
-  defp authored_row(%{lineage: nil, kind: kind} = row, _, _)
-       when kind not in ~w(noun observation alias statement candidate), do: row
-
   defp authored_row(row, admitted, slug) do
+    if authored?(row), do: authored_links(row, admitted, slug), else: row
+  end
+
+  # A row whose own words may cite: a document (it has a lineage) or a
+  # noun part, by memory's one rule for the noun kinds (kumbukumbu#217).
+  defp authored?(%{lineage: nil, kind: kind}),
+    do: kind in Kumbukumbu.common_recall_noun_part_kinds()
+
+  defp authored?(_row), do: true
+
+  defp authored_links(row, admitted, slug) do
     links =
       for c <- Seshat.citation_extract(row.source || row.excerpt),
           c.slug == slug,
@@ -1370,12 +1376,9 @@ defmodule Oneiroi.Brain.Plugins.Recall do
 
   # The records a document's or a noun part's words cite, as `authored/2`
   # links them.
-  defp authored_names(%{lineage: nil, kind: kind}, _)
-       when kind not in ~w(noun observation alias statement candidate),
-       do: []
-
   defp authored_names(row, slug) do
-    for c <- Seshat.citation_extract(row.source || row.excerpt),
+    for true <- [authored?(row)],
+        c <- Seshat.citation_extract(row.source || row.excerpt),
         c.slug == slug,
         is_nil(c[:malformed]),
         name = Toolkit.uses_target(c.kind, Ref.anchored(c)),

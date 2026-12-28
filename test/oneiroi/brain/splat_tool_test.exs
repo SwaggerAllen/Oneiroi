@@ -19,6 +19,7 @@ defmodule Oneiroi.Brain.SplatToolTest do
   alias Oneiroi.Apsu.Notices
   alias Oneiroi.Brain
   alias Oneiroi.Brain.Bookmarks.Traversal, as: BookmarksTraversal
+  alias Oneiroi.Brain.Plugins.Recall
   alias Oneiroi.Brain.Plugins.SplatTool
   alias Oneiroi.Brain.Toolkit
   alias Oneiroi.Brain.Tools
@@ -31,12 +32,14 @@ defmodule Oneiroi.Brain.SplatToolTest do
   alias Oneiroi.Kumbukumbu.Edges.Learning
   alias Oneiroi.Kumbukumbu.Edges.Projectors.EdgesRefold
   alias Oneiroi.Kumbukumbu.MemoryStore.TraversalRun
+  alias Oneiroi.Kumbukumbu.Retrieval.RecordChunks
   alias Oneiroi.Kumbukumbu.RetrievalStore
   alias Oneiroi.Kumbukumbu.RetrievalStore.EdgeTables
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Seshat
+  alias Oneiroi.Seshat.Library.NounBook
   alias Oneiroi.Seshat.Library.Nouns
   alias Oneiroi.SimaQian
 
@@ -1547,9 +1550,11 @@ defmodule Oneiroi.Brain.SplatToolTest do
     assert runs(ctx) == []
   end
 
-  # ---- #485 after #484: his goal words through a splat ----
+  # ---- #485: his goal words through a splat ----
 
-  test "a goal's statement part he narrowed reaches the household through no splat, and its citation makes no route",
+  # His statement part's citation is a route of its goal's (kumbukumbu/traversal#5),
+  # open only where the part is admitted: his narrowing closes it for the household.
+  test "a goal's statement part he narrowed reaches the household through no splat, and the route its citation makes is closed there",
        ctx do
     configure(%{{:kumbukumbu, :splat_reached_per_anchor} => 8})
     m = ostrom(ctx)
@@ -1598,5 +1603,150 @@ defmodule Oneiroi.Brain.SplatToolTest do
     refute inspect(run.record) =~ "keeps me steady"
     refute inspect(run.record) =~ part["id"]
     refute inspect(run.record) =~ haven
+  end
+
+  defp goal(ctx, name) do
+    {:ok, [row | _]} =
+      Nouns.write(
+        ctx.id,
+        %{
+          "op" => "create",
+          "text" => name,
+          "kind" => "goal",
+          "source" => "transcript/#{ctx.key}/c-1"
+        },
+        ctx.brain
+      )
+
+    row["noun"]
+  end
+
+  defp state(ctx, noun, text, extra \\ %{}) do
+    {:ok, rows} =
+      Nouns.write(
+        ctx.id,
+        Map.merge(%{"op" => "state", "noun" => noun, "part" => "what", "text" => text}, extra),
+        ctx.actor
+      )
+
+    List.last(rows)
+  end
+
+  defp spread(ctx, citation, opts \\ []) do
+    anchor = %{citation: citation, why: "similar", similarity: 0.7, paragraph: 1}
+
+    ctx.id
+    |> Kumbukumbu.memory_splat(ctx.key, [anchor], opts)
+    |> Map.fetch!(:placed)
+    |> Enum.map(& &1.citation)
+  end
+
+  test "a splat anchored on a project or the goal its current statement cites reaches the other; withdrawn or reworded, it does not",
+       ctx do
+    haven = goal(ctx, "Haven")
+    tools = goal(ctx, "Small tools")
+    goal_c = "#{ctx.slug}:#{haven}"
+    project = "#{ctx.slug}:#{tools}"
+    part = state(ctx, tools, "it serves #{goal_c}")
+
+    assert goal_c in spread(ctx, project)
+    assert project in spread(ctx, goal_c)
+
+    _ = state(ctx, tools, "it is mine alone", %{"revises" => part["id"]})
+    refute goal_c in spread(ctx, project)
+    refute project in spread(ctx, goal_c)
+
+    again = state(ctx, tools, "it serves #{goal_c} still", %{"part" => "why"})
+    assert goal_c in spread(ctx, project)
+
+    {:ok, _} =
+      Nouns.write(
+        ctx.id,
+        %{"op" => "withdraw", "noun" => tools, "part" => again["id"]},
+        ctx.actor
+      )
+
+    refute goal_c in spread(ctx, project)
+    refute project in spread(ctx, goal_c)
+  end
+
+  test "for the household his recovery statement part never anchors, is never reached and gives no route; her withheld line alone names it",
+       ctx do
+    Fixtures.declare_domains!(ctx.id, ctx.account, ~w(duet recovery))
+    configure(%{{:kumbukumbu, :splat_reached_per_anchor} => 8})
+    m = ostrom(ctx)
+    haven = goal(ctx, "Haven")
+    words = "Sobriety circle on tuesdays keeps me steady"
+    part = state(ctx, haven, "#{words}, as #{b(ctx, m.anchor)} says")
+
+    {:ok, _} =
+      Nouns.write(
+        ctx.id,
+        %{"op" => "domain", "noun" => haven, "part" => part["id"], "domain" => "recovery"},
+        ctx.actor
+      )
+
+    :ok = NounBook.import_history(ctx.id)
+
+    {:ok, _} =
+      RecordChunks.refresh(
+        ctx.id,
+        Recall.embeddable(ctx.id),
+        Actor.new(:job, "brain_record_chunks")
+      )
+
+    cited = "#{ctx.slug}:#{part["id"]}"
+
+    # For her own reading it anchors, and its citation is a route of the goal.
+    whole = splat(ctx, %{"words" => words})
+    assert text(whole) =~ cited
+    assert "#{ctx.slug}:#{haven}" in spread(ctx, b(ctx, m.anchor), room: :all)
+
+    out = splat(ctx, %{"words" => words, "audience" => "household"})
+    [answer | withheld] = String.split(text(out), "\nWithheld")
+    refute answer =~ "Sobriety"
+    refute answer =~ part["id"]
+    assert Enum.join(withheld) =~ part["id"]
+    refute Enum.join(withheld) =~ "Sobriety"
+
+    refute "#{ctx.slug}:#{haven}" in spread(ctx, b(ctx, m.anchor), audience: ctx.house)
+    refute cited in spread(ctx, b(ctx, m.anchor), audience: ctx.house)
+
+    # Nothing anchored for the household, so no run of its is kept: the
+    # one run is her own reading's.
+    assert [%{record: %{"splat" => splat}}] = runs(ctx)
+    refute splat["audience"]
+  end
+
+  test "his statement part a report holds makes no connection", ctx do
+    # Filed in the common room, where the conversation is, so the hold is the room's.
+    m = %{anchor: bookmark(ctx, "c-1", "the commons, the book")}
+    haven = goal(ctx, "Haven")
+    part = state(ctx, haven, "the commons, as #{b(ctx, m.anchor)} says")
+    :ok = NounBook.import_history(ctx.id)
+    goal_c = "#{ctx.slug}:#{haven}"
+    assert goal_c in spread(ctx, b(ctx, m.anchor))
+
+    report = %{
+      "kind" => "handling",
+      "reason" => "wrong_match",
+      "subject" => part["id"],
+      "account" => "The retrieved part was not the one meant."
+    }
+
+    turn = %{turn(ctx, "c-2") | session_key: ctx.key}
+
+    assert {:ok, %{filed: false, preview: p}} =
+             Seshat.memory_report(ctx.id, report, ctx.brain, Map.put(turn, :slug, ctx.slug))
+
+    assert {:ok, %{filed: true}} =
+             Seshat.memory_report(
+               ctx.id,
+               Map.put(report, "confirm", p.confirm),
+               ctx.brain,
+               Map.put(turn, :slug, ctx.slug)
+             )
+
+    refute goal_c in spread(ctx, b(ctx, m.anchor))
   end
 end
