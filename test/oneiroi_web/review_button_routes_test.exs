@@ -479,6 +479,104 @@ defmodule OneiroiWeb.ReviewButtonRoutesTest do
              Enum.filter(entries(ctx), &(&1["task"] == n))
   end
 
+  test "sunna/queue#3, #4: a review in a task still in triage holds every control by name on the screen and the card, and the route refuses it; accepted, the hold lifts",
+       ctx do
+    {:ok, n} =
+      Sunna.queue_open_task(
+        ctx.h,
+        %{
+          project: "p",
+          slug: "tri#{System.unique_integer([:positive])}",
+          title: "t",
+          outcome: "read",
+          layers: [[review(ctx, ctx.plan)]]
+        },
+        ctx.andrew
+      )
+
+    words = "task ##{n} is in triage: it must be accepted first"
+
+    # The screen's read.
+    assert %{"binding" => %{"state" => %{"kind" => "in_triage", "words" => ^words}} = b} =
+             context(ctx, ctx.plan, "#{n}.1")
+
+    for move <- ~w(approve changes declined waive),
+        do: assert(b["controls"][move]["kind"] == "in_triage")
+
+    # The card's entry, read through the same two modules.
+    assert [%{"hold" => %{"kind" => "in_triage", "words" => ^words}}] =
+             Enum.filter(entries(ctx), &(&1["task"] == n))
+
+    # The route stays the authority and refuses the same move.
+    sha = last(ctx, @plan)
+    refused = move(ctx, n, "#{n}.1", "decide", %{outcome: "approved", note: "fine", pin: sha})
+    assert refused.status in 400..499
+
+    {:ok, _} = Sunna.queue_triage_accept_standing(ctx.h, n, "accepted for the test")
+    assert %{"binding" => %{"state" => nil}} = context(ctx, ctx.plan, "#{n}.1")
+    assert [%{"hold" => nil}] = Enum.filter(entries(ctx), &(&1["task"] == n))
+  end
+
+  # Non-interference (CLAUDE.md, how a change is tested): what the viewer's
+  # card and the document screen say about her own reviews is the same
+  # whatever other readers' reviews, triaged tasks or blocked steps the
+  # house holds beside them, and each entry is the screen's for its activity.
+  test "sunna/queue#3, #4: her entries equal the entries of the world with the others' reviews removed, and each equals the screen's read",
+       ctx do
+    :rand.seed(:exsss, {17, 197, 9})
+    lily = "resident:#{ctx.lily.id}"
+
+    build = fn who, triage? ->
+      layers =
+        for _ <- 1..Enum.random(1..3),
+            do:
+              for(
+                _ <- 1..Enum.random(1..2),
+                do: review(ctx, Enum.random([ctx.plan, ctx.other]), %{assignee: Enum.random(who)})
+              )
+
+      attrs = %{
+        project: "p",
+        slug: "r#{System.unique_integer([:positive])}",
+        title: "r",
+        outcome: "read",
+        layers: layers
+      }
+
+      if triage? do
+        {:ok, n} = Sunna.queue_open_task(ctx.h, attrs, ctx.andrew)
+        n
+      else
+        {:ok, n} = Fixtures.queue_open_task(ctx.h, attrs, ctx.andrew)
+
+        if Enum.random([true, false]),
+          do: Sunna.queue_block(ctx.h, n, "#{n}.1", "held", nil, ctx.andrew)
+
+        n
+      end
+    end
+
+    mine = for _ <- 1..8, do: build.([ctx.me], Enum.random([true, false, false]))
+    view = fn -> ctx |> entries() |> Enum.filter(&(&1["task"] in mine)) end
+    before = view.()
+    assert before != []
+
+    for _ <- 1..8, do: build.([lily, ctx.me], Enum.random([true, false]))
+    new = Enum.filter(entries(ctx), &(&1["task"] in mine))
+    assert new == before
+
+    for e <- entries(ctx), e["artifact"] do
+      b = context(ctx, e["artifact"], e["act"])["binding"]
+
+      assert {b["controls"], b["state"], b["revision"]} ==
+               {e["controls"], e["state"], e["revision"]}
+    end
+
+    # A task holding only the others' reviews is in no entry of hers.
+    theirs = for _ <- 1..4, do: build.([lily], Enum.random([true, false]))
+    assert Enum.filter(entries(ctx), &(&1["task"] in theirs)) == []
+  end
+
   # ---- the pinned reads ----
 
   test "seshat/household#6: a read at the commit a review pins returns that commit's words after a later commit changed the file, and names it",

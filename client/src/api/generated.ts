@@ -1988,7 +1988,7 @@ export interface ReviewEntry {
 export interface ReviewHold {
   artifact?: string | null;
   gated?: string[];
-  kind: 'not_a_review' | 'not_yours' | 'no_such_activity' | 'artifact_mismatch' | 'task_closed' | 'awaiting_merge' | 'waived' | 'decided' | 'skipped' | 'blocked' | 'failed' | 'task_waits' | 'layer_to_open' | 'question_open' | 'no_artifact' | 'pr_required' | 'no_revision' | 'no_return' | 'waived_ahead' | 'gated' | 'not_waived';
+  kind: 'not_a_review' | 'not_yours' | 'no_such_activity' | 'artifact_mismatch' | 'task_closed' | 'awaiting_merge' | 'waived' | 'decided' | 'skipped' | 'blocked' | 'failed' | 'in_triage' | 'task_waits' | 'layer_to_open' | 'question_open' | 'no_artifact' | 'pr_required' | 'no_revision' | 'no_return' | 'waived_ahead' | 'gated' | 'not_waived';
   layer?: number;
   /** a decided review's outcome */
   outcome?: string;

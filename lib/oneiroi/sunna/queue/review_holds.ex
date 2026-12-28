@@ -259,6 +259,12 @@ defmodule Oneiroi.Sunna.Queue.ReviewHolds do
       a.view in ~w(blocked failed) ->
         hold(a.view, "#{a.view}: #{reason_words(a.reason)}", reason: a.reason)
 
+      # A task in triage is worked by no one until it is accepted: the
+      # decision, the waiver and every other working move are refused
+      # (sunna/queue#6).
+      page.task.triage == "open" ->
+        hold("in_triage", "task ##{page.task.number} is in triage: it must be accepted first")
+
       # A task waiting on another task offers none of its steps not yet
       # started (sunna#144).
       a.status == "pending" and (page.waits_on || []) != [] ->
@@ -371,7 +377,7 @@ defmodule Oneiroi.Sunna.Queue.ReviewHolds do
       r.standing and a.view == "waiting" ->
         hold("waived_ahead", "will be waived when ready")
 
-      r.state_hold && r.state_hold.kind in ~w(task_closed blocked failed) ->
+      r.state_hold && r.state_hold.kind in ~w(task_closed blocked failed in_triage) ->
         r.state_hold
 
       true ->
