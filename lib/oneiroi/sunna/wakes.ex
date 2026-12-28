@@ -73,6 +73,16 @@ defmodule Oneiroi.Sunna.Wakes do
   end
 
   @doc false
+  # This subsystem's cron, `{queue, schedule, worker}`, gathered by `Oneiroi.Sunna.oban_queues/0` (apsu#93).
+  def cron,
+    do: [
+      # The task rounds a restart stranded (seshat/turns#2), at boot and
+      # each minute after.
+      {:sunna_work, "@reboot", Oneiroi.Sunna.Wakes.TaskRoundWorker},
+      {:sunna_work, "* * * * *", Oneiroi.Sunna.Wakes.TaskRoundWorker}
+    ]
+
+  @doc false
   # The subscriptions this subsystem runs, gathered by `Oneiroi.Sunna.children/0` (apsu#93).
   def children,
     do: [

@@ -22,6 +22,12 @@ defmodule Oneiroi.Sunna.Wakes.TaskRounds do
   - **Idempotent.** A turn's end (`turn_ended/4`) moves the round only
     when it names the round, pass and resident whose turn is out now; a
     turn told twice moves it once.
+  - **A restart loses none.** A turn whose job a stopped node lost (left
+    executing and discarded by Lifeline, never inserted, or a late answer
+    never settled) is found by a sweep (`recover/0`, at boot and every
+    minute) and its round moved on as if it ended; a turn still waiting,
+    snoozing, running or running on in her session is left alone, and a
+    job the round has moved past never wakes her (`turn_out_now?/4`).
   """
 
   require Logger
@@ -201,6 +207,73 @@ defmodule Oneiroi.Sunna.Wakes.TaskRounds do
       end)
 
     :ok
+  end
+
+  # ---- a restart's stranded turn ----
+
+  # How long a round's turn out now may have no live job before the sweep
+  # takes it for lost: the take commits before its job's insert, so a
+  # sweep in between must not move the round past a turn on its way.
+  @stranded_after 120
+
+  @doc """
+  Whether `round` (`<id>/<pass>`) is the turn out now for `resident_id`
+  in `thread`'s round; true when the thread has no round row at all.
+  A round turn's job asks before it wakes her, so a job the round moved
+  past (recovered, stopped, ended, or a new round there) runs nothing.
+  """
+  @spec turn_out_now?(String.t(), String.t() | nil, String.t(), String.t()) :: boolean()
+  def turn_out_now?(household_id, thread, round, resident_id) do
+    case thread && row(household_id, thread) do
+      %TaskRound{} = row ->
+        running?(row) and "#{row.round_id}/#{row.pass}" == round and row.current == resident_id
+
+      _none ->
+        true
+    end
+  end
+
+  @doc """
+  The sweep of rounds a restart stranded (seshat/turns#2): each running
+  round whose turn out now has had no live turn for `@stranded_after`
+  seconds (`Oneiroi.Sunna.Work`'s `task_round_turn_state/4`) is moved
+  on as that turn's end, posted when she posted in the thread since its
+  job last started. A turn waiting, snoozing, running, or running on in
+  her session is never skipped. Returns how many it moved.
+  """
+  @spec recover() :: non_neg_integer()
+  def recover do
+    cutoff = DateTime.add(Clock.now(), -@stranded_after, :second)
+
+    Scope.platform(fn ->
+      Repo.all(
+        from(r in TaskRound,
+          where:
+            not is_nil(r.round_id) and is_nil(r.ended_at) and not is_nil(r.current) and
+              r.updated_at < ^cutoff
+        )
+      )
+    end)
+    |> Enum.count(&recover_turn/1)
+  end
+
+  defp recover_turn(%TaskRound{household_id: h, current: id} = row) do
+    round = "#{row.round_id}/#{row.pass}"
+
+    case Work.task_round_turn_state(h, row.task, id, round) do
+      :live ->
+        false
+
+      {:gone, started} ->
+        posted? = Work.task_posted_since?(h, row.thread, id, started || row.updated_at)
+
+        Logger.warning(
+          "task ##{row.task}'s round turn #{round} for #{id} in #{row.thread} had no live job: moved on, posted #{posted?}"
+        )
+
+        :ok = turn_ended(h, round, id, posted?)
+        true
+    end
   end
 
   # ---- a turn's end ----
