@@ -227,7 +227,7 @@ defmodule Oneiroi.Seshat.Library.Goals do
            do: published(id, migration)
     else
       :error -> :absent
-      cut when is_binary(cut) -> :ok
+      cut when is_binary(cut) -> unpublished(id, cut)
       e -> e
     end
   end
@@ -250,6 +250,15 @@ defmodule Oneiroi.Seshat.Library.Goals do
 
   defp stage(id, book, rows) do
     with {:ok, _} <- NounBook.save(id, book, rows, Oneiroi.Actor.platform()), do: {:ok, rows}
+  end
+
+  # A cutover whose publishing failed is published by the next run.
+  defp unpublished(id, migration) do
+    {rows, _} = NounBook.load(id)
+
+    if Enum.any?(rows, &(&1["op"] == "cut" and &1["migration"] == migration)),
+      do: :ok,
+      else: published(id, migration)
   end
 
   # The cutover recorded in her history, and every noun's readable copy

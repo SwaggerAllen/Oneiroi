@@ -889,6 +889,36 @@ defmodule Oneiroi.Seshat.GoalsTest do
     assert p.ref == ref and p.state == "closed" and p.content =~ "- more"
   end
 
+  test "a cutover whose copies were not written is published by the next run", c do
+    goals!(c, @sam)
+    {:ok, r} = AgathosDaimon.fetch(c.id)
+    migration = "goals/" <> String.slice(AgathosDaimon.goals_sha(c.id <> "\0" <> @sam), 0, 32)
+    {events, _} = book = NounBook.load(c.id)
+
+    {:ok, _} =
+      NounBook.save(c.id, book, Goals.rows(c.id, r, @sam, migration, events), Actor.platform())
+
+    {rows, _} = NounBook.load(c.id)
+    live = NounBook.live_as(rows, migration)
+
+    :ok =
+      AgathosDaimon.cut_over_goals(
+        c.id,
+        migration,
+        AgathosDaimon.goals_sha(@sam),
+        Goals.render_rows(live, fn _ -> true end),
+        []
+      )
+
+    "noun/" <> ref = named(c, "Lantern").noun
+    assert {:error, _} = SimaQian.repo_read({:resident, c.id}, "nouns/#{ref}.json")
+    assert :ok = Goals.migrate(c.id)
+    assert {:ok, _, _} = SimaQian.repo_read({:resident, c.id}, "nouns/#{ref}.json")
+    {after_rows, _} = NounBook.load(c.id)
+    assert :ok = Goals.migrate(c.id)
+    assert {^after_rows, _} = NounBook.load(c.id)
+  end
+
   test "the cutover is refused when GOALS.md moved after the migration read it", c do
     goals!(c, @sam)
     stale = AgathosDaimon.goals_sha("an older GOALS.md")
