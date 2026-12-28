@@ -71,6 +71,7 @@ defmodule Oneiroi.Kumbukumbu.Memory do
   )
 
   defexport(splat(arg1, arg2, arg3, arg4), do: Memories.splat(arg1, arg2, arg3, arg4))
+  defexport(splat_record_lines(arg1, arg2), do: Memories.splat_record_lines(arg1, arg2))
   defexport(splat_decide(arg1, arg2, arg3), do: Memories.splat_decide(arg1, arg2, arg3))
 
   defexport(classified_labels(arg1, arg2, arg3), do: Memories.classified_labels(arg1, arg2, arg3))

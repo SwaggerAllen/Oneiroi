@@ -40,9 +40,10 @@ defmodule Oneiroi.Brain.Plugins.SplatTool do
     [
       Toolkit.spec_new(
         @tool,
-        "Splat your memory around any words: they are cut into paragraphs and queried as default context's recall is, the closest records anchor, and one traversal spreads from the anchors along the connections memory holds, every line saying why it came. Changes nothing in this turn's context. words: any text. expression: #{@expression}; none runs your default, or the platform's. audience: who you mean to write for (household; person with to as your sibling's name; correspondent with to as platform:account; publication; researcher; workspace or processor with to as its id): what it may not hear never anchors or arrives, and one line to you alone names what was withheld. k: how many anchors. lines and tokens: the reached room's limits. Read a long answer on with memory_traverse, run and from.",
+        "Splat your memory around any words: they are cut into paragraphs and queried as default context's recall is, the closest records anchor, and one traversal spreads from the anchors along the connections memory holds, every line saying why it came. Changes nothing in this turn's context. words: any text. expression: #{@expression}; none runs your default, or the platform's. audience: who you mean to write for (household; person with to as your sibling's name; correspondent with to as platform:account; publication; researcher; workspace or processor with to as its id): what it may not hear never anchors or arrives, and one line to you alone names what was withheld. k: how many anchors. lines and tokens: the reached room's limits. Read a long answer on with memory_traverse, run and from. continue: a splat run's number, or 0 for this turn's default context, in place of words: what its limits left out, from the same anchors by the same expression and for the same audience, past what it and its earlier continuations showed; it teaches as the splat does, and lines and tokens set its room.",
         %{
           words: %{type: "string"},
+          continue: %{type: "integer", minimum: 0},
           expression: %{type: "string"},
           audience: %{type: "string"},
           to: %{type: "string"},
@@ -50,8 +51,9 @@ defmodule Oneiroi.Brain.Plugins.SplatTool do
           lines: %{type: "integer", minimum: 1},
           tokens: %{type: "integer", minimum: 1}
         },
-        [:words],
-        kind: :read
+        [],
+        kind: :read,
+        constraints: [%{exactly_one: ~w(words continue)}]
       ),
       Toolkit.spec_new(
         @default,
@@ -92,6 +94,20 @@ defmodule Oneiroi.Brain.Plugins.SplatTool do
   def answered(_name, _args, turn), do: {"Done (a trial: nothing was set).", turn}
 
   @doc "The tool's answer, its units the returned records (`Oneiroi.Brain.Toolkit.Uses`)."
+  def deliver(%{"continue" => n} = args, turn) when not is_map_key(args, "words") do
+    with {:ok, row} <- continued(n, turn),
+         {:ok, lines} <- bounded(args["lines"], "lines", :splat_max_reached_lines),
+         {:ok, tokens} <- bounded(args["tokens"], "tokens", :splat_max_reached_tokens),
+         {:ok, audience, name} <- stored_audience(row.record["splat"]["audience"], turn) do
+      continue_run(turn, row, limits(lines, tokens), audience, name)
+    else
+      {:refused, why} -> Toolkit.not_done() <> why
+    end
+  end
+
+  def deliver(%{"continue" => _}, _turn),
+    do: Toolkit.not_done() <> "give words (a new splat) or continue (a run's rest), one of them"
+
   def deliver(args, turn) do
     with {:ok, words} <- words(args["words"]),
          {:ok, expression} <- expression(args["expression"], turn),
@@ -112,7 +128,107 @@ defmodule Oneiroi.Brain.Plugins.SplatTool do
     end
   end
 
-  defp run(turn, words, splat) do
+  # ---- the splat's own continuation (kumbukumbu/edges#3) ----
+
+  # The run continued: a splat's run of hers by its number, or with 0 this
+  # turn's default context's.
+  defp continued(0, turn) do
+    case turn
+         |> Map.get(:turn_ref)
+         |> on_turn(turn)
+         |> Enum.filter(&(&1.origin == "default_context")) do
+      [_ | _] = runs -> splat_row(List.last(runs), "this turn's default context")
+      [] -> {:refused, "this turn has no default context's splat to continue"}
+    end
+  end
+
+  defp continued(n, turn) when is_integer(n) and n > 0 do
+    case Kumbukumbu.traversal_get(turn.resident_id, n) do
+      nil -> {:refused, "no run #{n} of yours"}
+      row -> splat_row(row, "run #{n}")
+    end
+  end
+
+  defp continued(n, _turn),
+    do:
+      {:refused,
+       "continue is a splat run's number, or 0 for this turn's default context: #{inspect(n)} is not one"}
+
+  defp on_turn(nil, _turn), do: []
+  defp on_turn(ref, turn), do: Kumbukumbu.traversal_on_turn(turn.resident_id, ref)
+
+  defp splat_row(%{record: %{"splat" => %{"anchors" => [_ | _]}}} = row, _name), do: {:ok, row}
+
+  defp splat_row(%{record: %{"splat" => _}}, name),
+    do: {:refused, "#{name} had no anchors, so nothing was left out to continue"}
+
+  defp splat_row(_row, name),
+    do:
+      {:refused,
+       "#{name} is no splat's run: memory_traverse with continue takes up a written traversal"}
+
+  # The audience the continued run named, resolved again now.
+  defp stored_audience(nil, _turn), do: {:ok, nil, nil}
+
+  defp stored_audience(name, turn) when is_binary(name) do
+    case String.split(name, ":", parts: 2) do
+      [kind, to] -> audience(kind, to, turn)
+      [kind] -> audience(kind, nil, turn)
+    end
+  end
+
+  # The same anchors, cited, by the same expression, past what the run
+  # and its earlier continuations showed: deterministic, the rest of the
+  # same room comes next.
+  defp continue_run(turn, row, limits, audience, name) do
+    s = row.record["splat"]
+    slug = Kumbukumbu.traversal_slug(turn.resident_id)
+    anchors = s["anchors"]
+    cites = Enum.map(anchors, & &1["citation"])
+    shown = Enum.uniq((s["shown"] || []) ++ Enum.map(s["placed"] || [], & &1["citation"]))
+    hers = s["whose"] == "hers"
+
+    splat = %{
+      k: length(cites),
+      branches: if(hers, do: row.expression |> String.split("\n") |> Enum.map(&after_start/1)),
+      whose: if(hers, do: "hers"),
+      limits: limits,
+      audience: audience,
+      audience_name: name
+    }
+
+    continuation = %{
+      carried: Enum.map(shown, &String.replace_prefix(&1, slug <> ":", "")),
+      anchors: anchors,
+      continues: s["continues"] || row.number,
+      shown: shown
+    }
+
+    run(turn, Enum.join(cites, " "), splat, continuation)
+  end
+
+  defp after_start(line) do
+    case String.split(line, " | ", parts: 2) do
+      [_start, rest] -> rest
+      [only] -> only
+    end
+  end
+
+  defp continued_record(record, nil), do: record
+
+  defp continued_record(record, c) do
+    placed = Enum.map(record["splat"]["placed"] || [], & &1["citation"])
+
+    update_in(record, ["splat"], fn s ->
+      Map.merge(s, %{
+        "anchors" => c.anchors,
+        "continues" => c.continues,
+        "shown" => Enum.uniq(c.shown ++ placed)
+      })
+    end)
+  end
+
+  defp run(turn, words, splat, continuation \\ nil) do
     slug = Kumbukumbu.traversal_slug(turn.resident_id)
 
     tool_turn =
@@ -127,11 +243,12 @@ defmodule Oneiroi.Brain.Plugins.SplatTool do
     index =
       case queries(turn, words) do
         %{queries: []} -> Recall.no_anchors(tool_turn, slug, [], :nothing_to_compare)
-        opening -> Recall.assemble(tool_turn, slug, words, opening, [])
+        opening -> Recall.assemble(tool_turn, slug, words, opening, carried(continuation))
       end
 
     case index[:traversal] do
       [%{expression: expression, record: record} | _] ->
+        record = continued_record(record, continuation)
         number = record!(turn, expression, record)
         view = Kumbukumbu.traversal_splat_her_view(record)
         Bookmarks.splat_answer(turn, number, view, nil)
@@ -179,6 +296,9 @@ defmodule Oneiroi.Brain.Plugins.SplatTool do
       _failed -> nil
     end
   end
+
+  defp carried(nil), do: []
+  defp carried(c), do: c.carried
 
   defp queries(%{resident: %Oneiroi.Actor{} = actor} = turn, words) do
     if String.trim(words) == "" do

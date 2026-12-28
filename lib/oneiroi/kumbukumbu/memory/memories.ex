@@ -1187,7 +1187,6 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
       # The anchors the recall withheld for the audience before they could
       # anchor (kumbukumbu/retrieval#15) open the withheld line.
       Agent.update(memo, &Map.put(&1, :withheld, Keyword.get(opts, :withheld, [])))
-      sources = Enum.map(anchors, & &1.citation) ++ Keyword.get(opts, :draws, [])
 
       graph =
         Keyword.get_lazy(opts, :graph, fn ->
@@ -1201,18 +1200,67 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
           |> bound_citations(memo, resident_id, slug)
         end)
 
+      # The share's word order is the graph's own (each authored
+      # citation's place in its source's words, kumbukumbu/edges#2), read
+      # inside the guarded spread with everything else.
       anchors
       |> Traversal.splat_spread(
         [
           slug: slug,
           graph: graph,
-          lines: &splat_lines(memo, resident_id, slug, zone, &1),
-          word_order: splat_word_order(resident_id, slug, sources)
+          lines: &splat_lines(memo, resident_id, slug, zone, &1)
         ] ++ Keyword.take(opts, [:draws, :carried, :branches, :whose]) ++ splat_limits(opts)
       )
       |> splat_withheld(Agent.get(memo, &Map.get(&1, :withheld, [])), opts)
+    rescue
+      # A turn never fails for a splat (kumbukumbu/retrieval#11): a read
+      # around the spread that fails leaves the anchors standing.
+      _error -> splat_failed(anchors, opts)
+    catch
+      :exit, _reason -> splat_failed(anchors, opts)
     after
       Agent.stop(memo)
+    end
+  end
+
+  defp splat_failed(anchors, opts),
+    do:
+      anchors
+      |> Traversal.splat_failed(Keyword.take(opts, [:draws, :branches, :whose]))
+      |> splat_withheld([], opts)
+
+  @doc """
+  Each record's single-line projection now, under her rights as they are
+  (kumbukumbu/edges#2, brain/bookmarks#2): its kind, its whole citation
+  and its identifying line (a bookmark's index line, any other kind's as
+  its owner reads it for her); a bookmark she can no longer open has
+  none. For a splat's answer and its readback.
+  """
+  @spec splat_record_lines(String.t(), [String.t()]) :: %{String.t() => String.t() | nil}
+  def splat_record_lines(_resident_id, []), do: %{}
+
+  def splat_record_lines(resident_id, citations) do
+    slug = Traversal.slug(resident_id)
+    zone = AgathosDaimon.local_zone(resident_id)
+    {:ok, memo} = Agent.start_link(fn -> %{} end)
+
+    try do
+      memo
+      |> splat_lines(resident_id, slug, zone, Enum.uniq(citations))
+      |> Map.new(fn {c, line} -> {c, own_line(slug, c, line)} end)
+    after
+      Agent.stop(memo)
+    end
+  end
+
+  # In her answer every record is named by its whole citation, which she
+  # can follow; a bookmark's index line names it by number alone.
+  defp own_line(_slug, _c, nil), do: nil
+
+  defp own_line(slug, c, line) do
+    case Traversal.graph_parse(slug, c) do
+      {:bookmark, _n} -> record_line("bookmark", c, String.replace(line, ~r/\A#\d+ /, ""))
+      _other -> line
     end
   end
 
@@ -1496,11 +1544,15 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
 
   defp unprefix(citation, prefix), do: String.replace_prefix(citation, prefix, "")
 
-  # Each reached record's single-line projection: a bookmark's index
-  # line; another kind its citation.
+  # Each reached record's single-line projection (kumbukumbu/edges#2): a
+  # bookmark's index line; another kind its kind, its citation and its
+  # identifying line as its owner reads it for her, or its kind and
+  # citation alone where the owner gives none.
   defp splat_lines(memo, resident_id, slug, zone, citations) do
     numbers = for c <- citations, {:bookmark, n} <- [Traversal.graph_parse(slug, c)], do: n
     books = splat_books(memo, resident_id, numbers)
+    others = for c <- citations, not match?({:bookmark, _}, Traversal.graph_parse(slug, c)), do: c
+    words = record_words(resident_id, others)
 
     Map.new(citations, fn c ->
       case Traversal.graph_parse(slug, c) do
@@ -1509,38 +1561,28 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
            books[n] &&
              books[n] |> Retrieval.index_line(zone) |> String.replace(~r/[\r\n]+/, " ")}
 
-        _other ->
-          {c, "#{Traversal.graph_parse(slug, c) |> elem(0)} #{c}"}
+        parsed ->
+          {c, record_line(kind_word(parsed), c, words[c])}
       end
     end)
   end
 
-  # The share's walk (kumbukumbu/edges#2): each source bookmark's
-  # authored citations to bookmarks, active and bound, in word order,
-  # each target once, read for the sources alone.
-  defp splat_word_order(resident_id, slug, sources) do
-    numbers = for c <- sources, {:bookmark, n} <- [Traversal.graph_parse(slug, c)], do: n
+  defp kind_word({:record, kind, _target}), do: kind
+  defp kind_word(parsed), do: parsed |> elem(0) |> to_string()
 
-    by_number =
-      if numbers == [],
-        do: %{},
-        else:
-          Scope.resident(resident_id, fn -> MemoryStore.bookmarks_among(Enum.uniq(numbers)) end)
-          |> Map.new(&{&1.number, &1})
+  defp record_line(kind, c, words) when is_binary(words) and words != "",
+    do: "#{kind} #{c} — #{words}"
 
-    fn source ->
-      with {:bookmark, n} <- Traversal.graph_parse(slug, source),
-           %{} = b <- by_number[n] do
-        (Map.get(b, :authored_citations) || [])
-        |> Enum.reject(&(&1["revoked"] || &1["bound"] == false))
-        |> Enum.filter(&(&1["kind"] in [nil, "bookmark"] and is_integer(&1["target"])))
-        |> Enum.sort_by(& &1["ordinal"])
-        |> Enum.map(&Traversal.graph_bookmark(slug, &1["target"]))
-        |> Enum.uniq()
-      else
-        _ -> []
-      end
-    end
+  defp record_line(kind, c, _none), do: "#{kind} #{c}"
+
+  defp record_words(_resident_id, []), do: %{}
+
+  defp record_words(resident_id, citations) do
+    owner = Config.fetch!(:kumbukumbu, :records)
+
+    if Code.ensure_loaded?(owner) and function_exported?(owner, :record_lines, 2),
+      do: owner.record_lines(resident_id, citations),
+      else: %{}
   end
 
   # The path each ranked return came along (kumbukumbu#159): every

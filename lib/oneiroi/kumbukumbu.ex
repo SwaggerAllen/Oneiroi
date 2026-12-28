@@ -1510,6 +1510,23 @@ defmodule Oneiroi.Kumbukumbu do
   @doc "The line a splat cut short by time shows (kumbukumbu/retrieval#11)."
   defexport(traversal_splat_time_line(), do: Traversal.splat_time_line())
 
+  @doc "The records a splat route names past its start: its waypoints and any document a co-citation names (kumbukumbu/domains#17)."
+  defexport(traversal_splat_route_names(route), do: Traversal.splat_route_names(route))
+
+  @doc "The line a splat whose spread failed shows (kumbukumbu/retrieval#11)."
+  defexport(traversal_splat_failed_line(), do: Traversal.splat_failed_line())
+
+  @doc "The calls that reach what a splat's cut left out, one a branch (kumbukumbu/retrieval#11): `Oneiroi.Kumbukumbu.Traversal.Splat.continuations/2`."
+  defexport(traversal_splat_continuations(cuts, fallback),
+    do: Traversal.splat_continuations(cuts, fallback)
+  )
+
+  @doc "Each record's single-line projection now, under her rights as they are (kumbukumbu/edges#2, brain/bookmarks#2)."
+  @spec splat_record_lines(String.t(), [String.t()]) :: %{String.t() => String.t() | nil}
+  defexport(splat_record_lines(resident_id, citations),
+    do: Memory.splat_record_lines(resident_id, citations)
+  )
+
   @doc "A fresh splat run's record as she reads it, whole (kumbukumbu/traversal#6)."
   defexport(traversal_splat_her_view(record),
     do: Traversal.splat_view(Traversal.load(record), MapSet.new(), Traversal.shown(), :her)
@@ -2340,6 +2357,9 @@ defmodule Oneiroi.Kumbukumbu do
 
   @doc "Through `Oneiroi.Kumbukumbu.Traversal.get/2`."
   defexport(traversal_get(arg1, arg2), do: Traversal.get(arg1, arg2))
+
+  @doc "Through `Oneiroi.Kumbukumbu.Traversal.on_turn/2`."
+  defexport(traversal_on_turn(arg1, arg2), do: Traversal.on_turn(arg1, arg2))
 
   @doc "Through `Oneiroi.Kumbukumbu.Traversal.her_view/1`."
   defexport(traversal_her_view(arg1), do: Traversal.her_view(arg1))

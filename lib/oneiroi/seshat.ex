@@ -1673,6 +1673,10 @@ defmodule Oneiroi.Seshat do
       |> Enum.filter(&(&1 in nouns))
   )
 
+  @doc "Memory's records port: each citation's identifying line as she can open it now (kumbukumbu/edges#2)."
+  @impl Oneiroi.Kumbukumbu.Memory.Records
+  defexport(record_lines(id, citations), do: Citations.record_lines(id, citations))
+
   @doc "`recall_metadata/2` for many targets in one batch, keyed by target."
   @impl Oneiroi.Kumbukumbu.Memory.Records
   defexport(recall_metadata_many(id, targets),

@@ -113,6 +113,12 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Service do
         {:refused,
          "Use memory with action traverse from a citing bookmark to reach its other citations."}
 
+      # A splat's run is not continued (kumbukumbu/retrieval#11): its cut
+      # line names the call that reaches what it left out.
+      %{record: record} = row when is_map(record) and is_map_key(record, "splat") ->
+        {:refused,
+         "run #{row.number} is a splat's run, which continue does not take up: memory_splat with continue: #{row.number} brings what it left out, and teaches as the splat does"}
+
       %{refused: reason} when is_binary(reason) ->
         {:refused,
          "run #{number} was refused before it ran (#{reason}), so it has nothing to continue"}

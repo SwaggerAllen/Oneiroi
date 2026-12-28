@@ -333,10 +333,20 @@ defmodule Oneiroi.Seshat.Citations.Resolution do
   defp day_row(r, kind, day, n) do
     ref = "#{day}/#{n}"
 
+    # The one row by its day and number, never the day whole: a day's
+    # rows grow with the corpus (kumbukumbu/retrieval#7).
     rows =
-      Scope.resident(r.id, fn ->
-        if kind == "journal", do: Tables.journal_entries(day), else: Tables.scenes(day)
-      end)
+      case Integer.parse(n) do
+        {number, ""} ->
+          Scope.resident(r.id, fn ->
+            if kind == "journal",
+              do: Tables.journal_entries_at(r.id, [{day, number}]),
+              else: Tables.scenes_at(r.id, [{day, number}])
+          end)
+
+        _ ->
+          []
+      end
 
     case Enum.find(rows, &(to_string(&1.number) == n)) do
       nil ->

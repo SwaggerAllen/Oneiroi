@@ -43,8 +43,11 @@ defmodule Oneiroi.Brain.TurnStartReadsTest do
   # with a cold face once the graph reaches every admitted kind
   # (kumbukumbu/traversal#5): each hop's authored links and learned
   # connections between kinds, and the nouns citing a record read by
-  # what their entries cite, a fixed few a hop.
-  @budget 610
+  # what their entries cite, a fixed few a hop. At 630 with a cold face
+  # once the first branch follows citations both ways
+  # (kumbukumbu/edges#2): each hop's inward links read beside its
+  # outward ones, a fixed few more a hop.
+  @budget 640
 
   setup do
     witness = Fixtures.account!()

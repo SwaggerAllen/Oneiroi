@@ -141,7 +141,105 @@ defmodule Oneiroi.Kumbukumbu.SplatTest do
     assert length(r.placed) == 8
     assert length(r.cuts) == 3
     assert r.text =~ "Left out: 3 reached (3 from #300)."
-    assert r.text =~ ~s(memory (action: traverse, expression: "#{b(300)} | {citation=positive)
+    # The splat's own continuation (kumbukumbu/edges#3, 60.8/q3).
+    assert r.text =~ "memory (action: splat, continue: 0) continues them."
+  end
+
+  defp cites_at(from, to, ordinal),
+    do: Enum.map(cites(from, to), &Map.put(&1, :ordinal, if(&1.label == "cites", do: ordinal)))
+
+  test "the share's word order is the graph's ordinal, for any kind of source (kumbukumbu/edges#2)" do
+    conns = [cites_at(1, 103, 1), cites_at(1, 101, 2), cites_at(1, 102, 3)]
+    r = spread([anchor(1)], conns)
+    assert [b(103), b(101)] == for(%{by: "share", citation: c} <- r.placed, do: c)
+  end
+
+  test "each cut keeps its branch, and the written traversals that reach them are named a branch at a time, from their own anchors" do
+    branches = ["{citation=off, memory=positive} **", "{citation=positive, memory=off} **"]
+
+    conns =
+      for(n <- 1..9, do: learned(300, n, 1 - n / 100)) ++ for(n <- 11..19, do: cites(300, n))
+
+    r = spread([anchor(300)], conns, branches: branches, limits: %{per_anchor: 20})
+    assert length(r.placed) == 8
+    assert Enum.map(r.cuts, & &1.branch) |> Enum.uniq() |> Enum.sort() == Enum.sort(branches)
+
+    calls = Splat.continuations(r.record["splat"]["cuts"], "unused")
+    assert Enum.sort(calls) == Enum.sort(for branch <- branches, do: "#{b(300)} | #{branch}")
+    assert r.text =~ "memory (action: splat, continue: 0) continues them."
+    assert Enum.all?(r.record["splat"]["cuts"], &(&1["branch"] in branches))
+  end
+
+  test "a record reached on a later branch, and past the display's limit, keeps every route in her view (kumbukumbu/edges#3)" do
+    branches = ["{citation=off, memory=positive} **", "{citation=positive, memory=off} **"]
+    r = spread([anchor(300)], [learned(300, 7, 0.5), cites(300, 7)], branches: branches)
+    assert [%{citation: c}] = r.placed
+    assert c == b(7)
+
+    her = Splat.view(r.record, MapSet.new(), 1, :her)
+    assert [%{items: [item]}] = her.hops
+    assert length(item.all_routes) == 2
+    assert Enum.sort(Enum.map(item.all_routes, &hd(&1.steps).label)) == ["cites", "learned"]
+    assert item.why =~ "from #300 by"
+  end
+
+  test "a graph whose read raises fails the spread, never the turn: the anchors stand and the room says so" do
+    graph = %{
+      nodes: fn _cs -> raise "connection lost" end,
+      conns: fn _sources, _dir -> raise DBConnection.ConnectionError, "connection lost" end,
+      resolve: fn _els, _limit -> [] end
+    }
+
+    r =
+      Splat.spread([anchor(300)],
+        slug: @slug,
+        graph: graph,
+        lines: fn cs -> Map.new(cs, &{&1, "bookmark #{&1}"}) end,
+        limits: limits()
+      )
+
+    assert r.failed
+    assert r.placed == [] and r.cuts == []
+    assert r.text == Splat.failed_line()
+    assert r.record["splat"]["failed"]
+    assert [%{"citation" => a}] = r.record["splat"]["anchors"]
+    assert a == b(300)
+    assert Splat.view(r.record, MapSet.new(), 3, :her).failed
+  end
+
+  test "a line read that raises fails the spread, never the turn" do
+    r =
+      Splat.spread([anchor(300)],
+        slug: @slug,
+        graph: graph([cites(300, 150)], []),
+        lines: fn _cs -> raise "connection lost" end,
+        limits: limits()
+      )
+
+    assert r.failed and r.text == Splat.failed_line()
+  end
+
+  test "lines are read as the room needs them, never for every record reached (kumbukumbu/retrieval#7)" do
+    test = self()
+    conns = for n <- 1..40, do: learned(300, n, 1 - n / 100)
+
+    lines = fn cs ->
+      send(test, {:lines, length(cs)})
+      Map.new(cs, &{&1, "bookmark #{&1}"})
+    end
+
+    r =
+      Splat.spread([anchor(300)],
+        slug: @slug,
+        graph: graph(conns, []),
+        lines: lines,
+        limits: Map.put(limits(), :per_anchor, 20)
+      )
+
+    assert length(r.placed) == 8
+    assert_received {:lines, n}
+    assert n <= 8
+    refute_received {:lines, _more}
   end
 
   test "example 11: nothing past the anchors is one line" do

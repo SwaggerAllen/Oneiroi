@@ -47,8 +47,17 @@ defmodule Oneiroi.Kumbukumbu.Memory.Records do
   reaches it is left out.
   """
   @callback nouns_reaching(String.t(), [String.t()], map()) :: [String.t()]
+
+  @doc """
+  Each of `citations` (hers, or a house unit's whole citation) in one
+  identifying line as she can open it now (kumbukumbu/edges#2's
+  projection, for a splat's reached records): `citation => line`; one she
+  cannot open now is left out.
+  """
+  @callback record_lines(String.t(), [String.t()]) :: %{String.t() => String.t()}
   @optional_callbacks recall_metadata: 2,
                       nouns_reaching: 3,
+                      record_lines: 2,
                       recall_metadata_many: 2,
                       recall_history: 2,
                       bookmark_faces_many: 6

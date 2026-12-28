@@ -416,9 +416,19 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
     allowed =
       permitted_keys(id, lookup, Domains.rooms_current(id, key))
 
+    # What the splat tool brought from any domain of hers is kept and
+    # teaches: memories in different domains may be connected, and their
+    # domains move only to the turn, through its ledger
+    # (kumbukumbu/edges#3, kumbukumbu/domains#17).
+    everywhere =
+      if Enum.any?(uses, &(&1[:via] == "splat")),
+        do: permitted_keys(id, lookup, :all),
+        else: allowed
+
     for u <- uses,
-        keep?(u, allowed, lookup),
-        own_account?(u) or Enum.all?(route_endpoints(u[:evidence]), &MapSet.member?(allowed, &1)),
+        reach = if(u[:via] == "splat", do: everywhere, else: allowed),
+        keep?(u, reach, lookup),
+        own_account?(u) or Enum.all?(route_endpoints(u[:evidence]), &MapSet.member?(reach, &1)),
         meta = Map.get(lookup, reference(u)) || %{} do
       evidence = Map.merge(Map.delete(meta, :target), Map.get(u, :evidence) || %{})
       current = Map.get(meta, :target, u.target)

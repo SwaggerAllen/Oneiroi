@@ -26,7 +26,7 @@ defmodule Oneiroi.Brain.Bookmarks.Traversal do
     [
       spec(
         @tool,
-        "Follow connections in your memory in one call: from these records, along these connections, to records like these, filtered and ranked. A search finds starting points; this follows connections from them. expression: a start (a citation such as lily:bookmark/42, or a selector: * one element, ** zero or more, as lily:bookmark/*), then up to 5 hops, each | and a term; [a, b] is an array (a fork after |, a merge before it); ( ) around a term also returns its records' documents; a {key=value, ...} block before a term filters that hop: citation and memory (a minimum score, inclusive, or positive, all, off), dir (out, in, both), results (keep the top N). A block before the start sets the defaults for every hop; with none, {citation=all, memory=positive, dir=out}. Bookmarks and turns (lily:transcript/<conversation>/<turn>) are reached for now. The answer lists every hop's citations, each with the route it came by, and names each cut with the call that continues it: continue with the run's number. run and from read a long answer on. Give expression, continue or run.",
+        "Follow connections in your memory in one call: from these records, along these connections, to records like these, filtered and ranked. A search finds starting points; this follows connections from them. expression: a start (a citation such as lily:bookmark/42, or a selector: * one element, ** zero or more, as lily:bookmark/*), then up to 5 hops, each | and a term; [a, b] is an array (a fork after |, a merge before it); ( ) around a term also returns its records' documents; a {key=value, ...} block before a term filters that hop: citation and memory (a minimum score, inclusive, or positive, all, off), dir (out, in, both), results (keep the top N). A block before the start sets the defaults for every hop; with none, {citation=all, memory=positive, dir=out}. Every kind default context recalls is reached: bookmarks, turns (lily:transcript/<conversation>/<turn>), journal rows, scenes, positions, documents, letters, noun parts and the house units you can read. The answer lists every hop's citations, each with the route it came by, and names each cut with the call that continues it: continue with the run's number. run and from read a long answer on. Give expression, continue or run.",
         %{
           expression: %{type: "string"},
           continue: %{type: "integer", minimum: 1},
@@ -174,7 +174,15 @@ defmodule Oneiroi.Brain.Bookmarks.Traversal do
   def splat_answer(turn, n, view, from) do
     slug = Kumbukumbu.traversal_slug(turn.resident_id)
     note_splat(turn, view, slug)
-    lines = splat_lines(view, n, slug)
+    items = Enum.flat_map(view.hops, & &1.items)
+    # Each record's words as she can open it now (brain/bookmarks#2).
+    words =
+      Kumbukumbu.splat_record_lines(
+        turn.resident_id,
+        Enum.map(view.start ++ items, & &1.citation)
+      )
+
+    lines = splat_lines(view, n, slug, words)
     text = Toolkit.delivery_join(lines, "\n")
     bound = Config.fetch!(:brain, :tool_result_chars)
     from = if from in [nil, 0], do: nil, else: from
@@ -183,8 +191,13 @@ defmodule Oneiroi.Brain.Bookmarks.Traversal do
     page.text
   end
 
+  # Each anchor, reached record and waypoint a route names joins the
+  # turn's ledger under its own labels (kumbukumbu/domains#17).
   defp note_splat(turn, view, slug) do
-    for item <- view.start ++ Enum.flat_map(view.hops, & &1.items) do
+    waypoints =
+      for w <- Map.get(view, :waypoints, []), do: %{citation: w["citation"], labels: w["labels"]}
+
+    for item <- view.start ++ Enum.flat_map(view.hops, & &1.items) ++ waypoints do
       target = String.replace_prefix(item.citation, slug <> ":", "")
 
       :ok =
@@ -201,9 +214,10 @@ defmodule Oneiroi.Brain.Bookmarks.Traversal do
     :ok
   end
 
-  defp splat_lines(view, n, slug) do
+  defp splat_lines(view, n, slug, words) do
     items = Enum.flat_map(view.hops, & &1.items)
     run = if n, do: " · run: #{n}", else: ""
+    run = if view[:continues], do: run <> " · continues run #{view.continues}", else: run
     whose = if view.whose == "hers", do: "yours", else: "the platform's"
 
     head = [
@@ -216,44 +230,62 @@ defmodule Oneiroi.Brain.Bookmarks.Traversal do
     anchors =
       case view.start do
         [] -> ["No anchors."]
-        start -> ["Anchors:" | Enum.map(start, &splat_unit(&1, anchor_words(&1), slug))]
+        start -> ["Anchors:" | Enum.map(start, &splat_unit(&1, anchor_words(&1, words), slug))]
       end
 
     head ++
       audience ++
-      anchors ++ splat_reached(view, items, slug) ++ splat_cuts(view) ++ splat_notices(view)
+      anchors ++
+      splat_reached(view, items, slug, words) ++ splat_cuts(view, n) ++ splat_notices(view)
   end
 
-  defp splat_reached(view, items, slug) do
-    case {items, view.cuts, view.time_cut} do
-      {[], [], true} -> [Kumbukumbu.traversal_splat_time_line()]
-      {[], [], false} when view.start != [] -> [Kumbukumbu.traversal_splat_nothing_line()]
-      {[], _cuts, _} -> []
-      _ -> ["Reached from them:" | Enum.map(items, &splat_unit(&1, reached_words(&1), slug))]
+  defp splat_reached(view, items, slug, words) do
+    case {items, view.cuts, view.time_cut, Map.get(view, :failed, false)} do
+      {[], [], true, _} ->
+        [Kumbukumbu.traversal_splat_time_line()]
+
+      {[], [], _, true} ->
+        [Kumbukumbu.traversal_splat_failed_line()]
+
+      {[], [], false, false} when view.start != [] ->
+        [Kumbukumbu.traversal_splat_nothing_line()]
+
+      {[], _cuts, _, _} ->
+        []
+
+      _ ->
+        ["Reached from them:" | Enum.map(items, &splat_unit(&1, reached_words(&1, words), slug))]
     end
   end
 
-  defp anchor_words(a) do
+  # Default context's shape (brain/bookmarks#2): the record's own line,
+  # then why it came.
+  defp anchor_words(a, words) do
     why =
       case a do
         %{why: "cited"} -> "cited in this turn"
+        %{why: "report", filing: n} when not is_nil(n) -> "brought by report #{n}"
         %{why: "report"} -> "brought by a report"
         %{similarity: s} when is_number(s) -> "similar #{fmt(s)}"
         _ -> "similar"
       end
 
     paragraph = if a[:paragraph], do: " (paragraph #{a.paragraph})", else: ""
-    "  #{a.citation} — #{why}#{paragraph}#{labels_words(a[:labels])}"
+    "  #{words[a.citation] || a.citation} — #{why}#{paragraph}#{labels_words(a[:labels])}"
   end
 
-  defp reached_words(i) do
-    others =
-      case i.route_count do
-        1 -> ""
-        c -> " (#{c} routes)"
+  defp reached_words(i, words) do
+    why =
+      case Map.get(i, :why) do
+        why when is_binary(why) ->
+          why
+
+        _none ->
+          others = if i.route_count == 1, do: "", else: " (#{i.route_count} routes)"
+          route_text(i.route) <> others
       end
 
-    "  #{i.citation} — #{route_text(i.route)}#{others}#{labels_words(i[:labels])}"
+    "  #{words[i.citation] || i.citation} — #{why}#{labels_words(i[:labels])}"
   end
 
   defp labels_words(nil), do: ""
@@ -285,7 +317,13 @@ defmodule Oneiroi.Brain.Bookmarks.Traversal do
   defp splat_paths(item, slug) do
     local = &String.replace_prefix(&1, slug <> ":", "")
 
-    for r <- [Map.get(item, :route) | Map.get(item, :routes) || []],
+    routes =
+      case Map.get(item, :all_routes) do
+        [_ | _] = all -> all
+        _ -> [Map.get(item, :route) | Map.get(item, :routes) || []]
+      end
+
+    for r <- routes,
         is_map(r),
         r.steps != [],
         do:
@@ -299,9 +337,9 @@ defmodule Oneiroi.Brain.Bookmarks.Traversal do
           end)
   end
 
-  defp splat_cuts(%{cuts: []}), do: []
+  defp splat_cuts(%{cuts: []}, _n), do: []
 
-  defp splat_cuts(view) do
+  defp splat_cuts(view, n) do
     by = Enum.group_by(view.cuts, & &1.source)
     total = view.cuts |> Enum.map(& &1.held_back) |> Enum.sum()
 
@@ -310,25 +348,28 @@ defmodule Oneiroi.Brain.Bookmarks.Traversal do
         "#{Enum.sum(Enum.map(cs, & &1.held_back))} from #{s}"
       end)
 
-    sources = Map.keys(by)
-    start = if length(sources) == 1, do: hd(sources), else: "[" <> Enum.join(sources, ", ") <> "]"
-
-    branch =
+    # One call a branch that left records out, from the anchors it left
+    # them out of (kumbukumbu/retrieval#11).
+    first =
       view.expression
       |> to_string()
       |> String.split("\n")
       |> hd()
       |> String.split(" | ", parts: 2)
+      |> List.last()
 
-    call =
-      case branch do
-        [_start, rest] -> start <> " | " <> rest
-        _ -> start
-      end
+    cuts = Enum.map(view.cuts, &%{anchor: &1.source, branch: Map.get(&1, :branch)})
 
-    [
-      "Left out: #{total} reached (#{counts}). memory_traverse with expression: #{inspect(call)} continues them."
-    ]
+    calls =
+      cuts
+      |> Kumbukumbu.traversal_splat_continuations(first)
+      |> Enum.map(&"memory_traverse with expression: #{inspect(&1)}")
+
+    # Its own continuation teaches as the splat does (kumbukumbu/edges#3);
+    # a run not kept (a trial) offers the written traversals instead.
+    calls = if n, do: ["memory_splat with continue: #{n}"], else: calls
+    verb = if length(calls) == 1, do: "continues", else: "continue"
+    ["Left out: #{total} reached (#{counts}). #{Enum.join(calls, " and ")} #{verb} them."]
   end
 
   defp splat_notices(view) do

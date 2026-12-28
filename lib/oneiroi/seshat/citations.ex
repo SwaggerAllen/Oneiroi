@@ -255,6 +255,9 @@ defmodule Oneiroi.Seshat.Citations do
   @doc "Follows one citation string for a reader (seshat#146, #147): the string read through the grammar, with the stored occurrence's binding and moment when `from: {resident_id, path}` names the citing document that holds it. `pinned: true` is the explicit read at the pin, the only read that gives old bytes (`content`). `Resolution.follow/3`'s answer, or `{:unresolved, %{reason: nil, words}}` for a string that is not one citation."
   defexport(follow(reader, text), do: Service.follow(reader, text))
 
+  @doc "Each citation's identifying line as she can open it now (memory's records port, kumbukumbu/edges#2): `Service.record_lines/2`."
+  defexport(record_lines(id, citations), do: Service.record_lines(id, citations))
+
   @doc "Follows one citation string for a reader (seshat#146, #147): the string read through the grammar, with the stored occurrence's binding and moment when `from: {resident_id, path}` names the citing document that holds it. `pinned: true` is the explicit read at the pin, the only read that gives old bytes (`content`). `Resolution.follow/3`'s answer, or `{:unresolved, %{reason: nil, words}}` for a string that is not one citation."
   defexport(follow(reader, text, opts), do: Service.follow(reader, text, opts))
 

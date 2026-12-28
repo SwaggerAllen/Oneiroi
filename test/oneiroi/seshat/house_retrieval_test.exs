@@ -347,8 +347,10 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     assert [%{"citation" => placed, "anchor" => from}] = splat["placed"]
     assert placed == doc.citation and from == reply.citation
 
+    # Its kind, its house citation and its identifying line, then why
+    # it came (kumbukumbu/edges#2's projection).
     assert index.text =~
-             "Reached from them:\nrecord #{doc.citation} — from #{reply.citation} by cites"
+             ~r{Reached from them:\nhouse #{Regex.escape(doc.citation)} — plan\.md \(house [^\n]*\) — from #{Regex.escape(reply.citation)} by cites}
 
     # She leaves the house: her membership row is gone.
     Scope.platform(fn ->

@@ -194,8 +194,14 @@ defmodule Oneiroi.Kumbukumbu.Conversations.ToolCalls do
 
   defp witness_texts(_reader, _rid, _records, texts), do: texts
 
-  defp splat_call?(%{"tool" => "memory_splat"}), do: true
-  defp splat_call?(%{"tool" => "memory", "action" => "splat"}), do: true
+  # A splat's answer, and a splat run read back through the traversal
+  # tool (`run`), both print the withheld line.
+  defp splat_call?(%{"tool" => tool}) when tool in ["memory_splat", "memory_traverse"], do: true
+
+  defp splat_call?(%{"tool" => "memory", "action" => action})
+       when action in ["splat", "traverse"],
+       do: true
+
   defp splat_call?(_record), do: false
 
   @withheld_head "Withheld for the audience, told to you alone (kumbukumbu/retrieval#15): "

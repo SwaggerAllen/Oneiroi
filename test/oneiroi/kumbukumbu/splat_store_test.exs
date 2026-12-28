@@ -354,6 +354,73 @@ defmodule Oneiroi.Kumbukumbu.SplatStoreTest do
     assert_in_delta step.score, after_, 1.0e-9
   end
 
+  test "example 4, other kinds: a document citing an anchor arrives by cited by, with its own line (kumbukumbu/retrieval#11, kumbukumbu/edges#2)",
+       ctx do
+    {:ok, dir} = Oneiroi.SimaQian.repository_dir(ctx.id)
+    on_exit(fn -> File.rm_rf!(dir) end)
+    n = bookmark(ctx, ctx.key, "t1", "the heron at the water")
+
+    {:ok, _} =
+      Oneiroi.Seshat.write(
+        ctx.id,
+        "writing/rye.md",
+        "# Rye in the rain\n\nThe heron, see #{b(ctx, n)}.",
+        ctx.brain
+      )
+
+    # Bound for following, as the binding pass leaves it (seshat#173).
+    Scope.resident(ctx.id, fn ->
+      Repo.update_all(Oneiroi.Seshat.Store.Reference, set: [binding: "bound"])
+    end)
+
+    doc = "#{ctx.slug}:writing/rye"
+    result = Kumbukumbu.memory_splat(ctx.id, ctx.key, [anchor(ctx, n)])
+    assert [%{citation: ^doc, why: why, line: line}] = result.placed
+    assert why == "from ##{n} by cited by"
+    assert line =~ doc
+    assert line =~ "Rye in the rain"
+  end
+
+  test "a graph whose reads fail fails the spread alone: the anchors stand and the room says so (kumbukumbu/retrieval#11)",
+       ctx do
+    n = bookmark(ctx, ctx.key, "t1", "the heron")
+    _ = bookmark(ctx, ctx.key, "t2", "cites #{b(ctx, n)}")
+
+    graph = %{
+      nodes: fn _cs -> raise DBConnection.ConnectionError, "connection lost" end,
+      conns: fn _sources, _dir -> raise DBConnection.ConnectionError, "connection lost" end,
+      resolve: fn _els, _limit -> [] end
+    }
+
+    result = Kumbukumbu.memory_splat(ctx.id, ctx.key, [anchor(ctx, n)], graph: graph)
+    assert result.failed
+    assert result.placed == []
+    assert result.text == Kumbukumbu.traversal_splat_failed_line()
+    assert result.record["splat"]["failed"]
+    assert [%{"citation" => a}] = result.record["splat"]["anchors"]
+    assert a == b(ctx, n)
+  end
+
+  test "learned connections score no anchor: a strong one neither lifts a record nor reorders two (kumbukumbu/retrieval#11, kumbukumbu/retrieval#12)",
+       ctx do
+    configure(%{
+      {:kumbukumbu, :edge_lambda_percent} => 100,
+      {:kumbukumbu, :common_memory_relevance_threshold} => 1
+    })
+
+    first = bookmark(ctx, ctx.key, "t1", "A black heron crossed the water.")
+
+    second =
+      bookmark(ctx, ctx.key, "t2", "A black heron crossed the water at dusk past the orchard.")
+
+    learned(ctx, first, second, 1.0)
+    {_ref, sections} = turn!(ctx, "A black heron crossed the water.")
+    text = index(sections).text
+    {at_first, _} = :binary.match(text, "bookmark #{b(ctx, first)}")
+    {at_second, _} = :binary.match(text, "bookmark #{b(ctx, second)}")
+    assert at_first < at_second
+  end
+
   test "example 12 and 32: nothing close enough: the room says so and nothing is listed by recency",
        ctx do
     configure(%{{:kumbukumbu, :common_memory_relevance_threshold} => 100})

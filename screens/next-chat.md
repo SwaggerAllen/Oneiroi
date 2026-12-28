@@ -268,9 +268,11 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
   *As built (kumbukumbu/retrieval#11, kumbukumbu/edges#2, PR #484).*
   The index part is the splat's one recall part: its anchors, each with
   its similarity, its citation in the turn or the report that brought
-  it, then "Reached from them:" and the reached records, each with the
-  route that brought it and how many others, the cut line, and the
-  reason when there were no anchors. A new turn has no Cited memories
+  it, then "Reached from them:" and the reached records, each its kind,
+  citation and identifying line, then the route that brought it and
+  how many others, the cut line naming the splat's own continuation,
+  and the reason when there were no anchors, or the line
+  saying the spread failed. A new turn has no Cited memories
   part; an older turn's still reads back as above. The splat's run reads
   back as every run does, its hops rendered from the server's
   projection, a reader who cannot open a waypoint seeing no anchor,

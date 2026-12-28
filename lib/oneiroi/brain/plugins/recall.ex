@@ -1703,9 +1703,8 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   defp splatted(turn, slug, index, anchors, result) do
     local = &unslug(slug, &1)
     keys = Enum.map(result.placed, &local.(&1.citation))
-
-    metas =
-      if keys == [], do: %{}, else: Kumbukumbu.common_recall_metadata_many(turn.resident_id, keys)
+    waypoints = Enum.map(Map.get(result, :waypoints, []), local)
+    metas = splat_metas(turn.resident_id, keys ++ waypoints)
 
     routes_of = fn citation -> Map.get(result.routes, citation, []) end
 
@@ -1729,6 +1728,9 @@ defmodule Oneiroi.Brain.Plugins.Recall do
       Enum.map(index.pieces, &%{&1 | text: &1.text <> " — " <> (whys[&1.ref] || "similar")})
 
     reached_pieces = Enum.map(result.placed, &reached_piece(&1, local.(&1.citation), metas))
+    # A waypoint a route names joins under its own labels, beside the
+    # line that names it (kumbukumbu/domains#17).
+    waypoint_pieces = Enum.flat_map(result.placed, &waypoint_pieces(&1, local, metas))
 
     {_head, tail} = split_footer(index.text)
     room = if result.placed == [], do: [result.text], else: ["Reached from them:", result.text]
@@ -1759,10 +1761,18 @@ defmodule Oneiroi.Brain.Plugins.Recall do
         )
       end)
 
+    record =
+      update_in(record, ["splat", "waypoints"], fn ws ->
+        Enum.map(
+          ws || [],
+          &Map.put(&1, "labels", get_in(metas, [local.(&1["citation"]), :labels]) || [])
+        )
+      end)
+
     Map.merge(index, %{
       text: text,
       tokens: Kumbukumbu.index_tokens(text),
-      pieces: anchor_pieces ++ reached_pieces,
+      pieces: anchor_pieces ++ reached_pieces ++ waypoint_pieces,
       common: common,
       draws: draws,
       included: index.included ++ reached_numbers,
@@ -1775,6 +1785,30 @@ defmodule Oneiroi.Brain.Plugins.Recall do
         cut: length(result.cuts)
       }
     })
+  end
+
+  # The metadata of the reached records and waypoints: hers in one batch,
+  # a house unit by name, never the house whole (kumbukumbu/retrieval#7).
+  defp splat_metas(_id, []), do: %{}
+
+  defp splat_metas(id, keys) do
+    {houses, own} = keys |> Enum.uniq() |> Enum.split_with(&String.starts_with?(&1, "house/"))
+
+    Map.merge(
+      if(own == [], do: %{}, else: Kumbukumbu.common_recall_metadata_many(id, own)),
+      if(houses == [], do: %{}, else: Seshat.house_metadata_named(id, houses))
+    )
+  end
+
+  defp waypoint_pieces(p, local, metas) do
+    shown = local.(p.citation)
+
+    for r <- p.routes,
+        w <- Kumbukumbu.traversal_splat_route_names(r),
+        target = local.(w),
+        target != shown,
+        uniq: true,
+        do: %{reached_piece(p, target, metas) | ref: target}
   end
 
   defp wire(route, local) do

@@ -418,6 +418,58 @@ defmodule Oneiroi.Seshat.Citations.Service do
 
   defp with_occurrence(occ, _from), do: occ
 
+  @doc """
+  Each of `citations` in one identifying line as she can open it now
+  (memory's records port, kumbukumbu/edges#2's projection): her follow's
+  label, or where the label is only the record's name, the first line of
+  its words; whitespace folded, at most 160 characters. One she cannot
+  open now is left out.
+  """
+  @spec record_lines(String.t(), [String.t()]) :: %{String.t() => String.t()}
+  def record_lines(_resident_id, []), do: %{}
+
+  def record_lines(resident_id, citations) do
+    case AgathosDaimon.fetch(resident_id) do
+      {:ok, r} ->
+        reader = %{id: resident_id, slug: r.slug}
+
+        for c <- Enum.uniq(citations),
+            {:ok, followed} <- [follow(reader, c)],
+            line = identifying(c, followed),
+            line != nil,
+            into: %{},
+            do: {c, line}
+
+      _gone ->
+        %{}
+    end
+  end
+
+  defp identifying(citation, %{label: label} = followed) do
+    local = citation |> String.split(":", parts: 2) |> List.last()
+    names = [citation, local, local <> ".md"]
+
+    words =
+      if label in names or not is_binary(label),
+        do: first_line(Map.get(followed, :content)),
+        else: label
+
+    case words && words |> String.replace(~r/\s+/u, " ") |> String.trim() do
+      nil -> nil
+      "" -> nil
+      line -> String.slice(line, 0, 160)
+    end
+  end
+
+  defp first_line(text) when is_binary(text) do
+    text
+    |> String.split("\n")
+    |> Enum.map(&(&1 |> String.trim() |> String.trim_leading("#") |> String.trim()))
+    |> Enum.find(&(&1 != ""))
+  end
+
+  defp first_line(_none), do: nil
+
   @doc "Whether `<her slug>:<kind>/<ref>` resolves for her now: the records port's answer (kumbukumbu#127)."
   @spec resolves?(String.t(), String.t(), String.t()) :: boolean()
   defdelegate resolves?(resident_id, kind, ref), to: Resolution

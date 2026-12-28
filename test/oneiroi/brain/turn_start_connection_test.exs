@@ -29,7 +29,9 @@ defmodule Oneiroi.Brain.TurnStartConnectionTest do
   # (kumbukumbu/retrieval#11) measured at 120 and 106: its traversal's
   # hops read in transactions of their own, a few a hop and branch,
   # since a hop may read the repository between them; never one a record.
-  @transactions 125
+  # At 127 once the first branch follows citations both ways
+  # (kumbukumbu/edges#2): its inward links read in the hop's own.
+  @transactions 132
 
   defmodule Probe do
     @moduledoc "Tells the test whose process made a call while a transaction was open there."
