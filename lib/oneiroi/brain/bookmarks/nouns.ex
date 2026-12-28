@@ -21,7 +21,7 @@ defmodule Oneiroi.Brain.Bookmarks.Nouns do
     [
       Toolkit.spec_new(
         "noun_record",
-        "Create a placeholder with text (name), kind (person, place, group, project, idea, event or other), source. For observe or alias give noun, text and source (transcript/session/turn, journal/day/number, seed/number or a citation). Optional observed date, narrower domain and person, inference, supersedes or disagrees observation id, links to noun ids. Grow at will. Summary takes text and cites observation ids. Merge into noun from other, propose_merge with text explaining why, or decline_merge. After merge write using the side's noun id for a later split. Narrow a part by id. Propose_kind takes kind. Ephemeral takes text. Events: pattern takes rule (every day, week, month or year; interval, weekdays, day, last_day, nth with weekday, month, times HH:MM, minutes), from and until local days, and supersedes for a correction or changes for a change from a day; time takes when (at YYYY-MM-DDTHH:MM, day, from and to, or approx from and to); cite takes occurrence or at and returns the occurrence's citation; status takes occurrence, status (moved, postponed or cancelled) and when; extra takes when; attach takes part (an observation) and occurrences; confirm takes part (a placement); remap takes occurrence and slot; join takes occurrence and with; accept or decline take proposal; end takes part (a version) and at; zone takes an IANA zone; quiet and unquiet. Observe takes about (occurrence citations or days) or refers (the words it is about, as next thursday or the last three).",
+        "Create a placeholder with text (name), kind (person, place, group, project, idea, event or other), source. For observe or alias give noun, text and source (transcript/session/turn, journal/day/number, seed/number or a citation). Optional observed date, narrower domain and person, inference, supersedes or disagrees observation id, links to noun ids. Grow at will. Summary takes text and cites observation ids. Merge into noun from other, propose_merge with text explaining why, or decline_merge. After merge write using the side's noun id for a later split. Narrow a part by id. Propose_kind takes kind. Ephemeral takes text. Events: pattern takes rule (every day, week, month or year; interval, weekdays, day, last_day, nth with weekday, month, times HH:MM, minutes), from and until local days, and supersedes for a correction or changes for a change from a day; time takes when (at YYYY-MM-DDTHH:MM, day, from and to, or approx from and to); cite takes occurrence or at and returns the occurrence's citation; status takes occurrence, status (moved, postponed, cancelled, or reinstated to undo one) and when, and supersedes to correct an earlier status; extra takes when; attach takes part (an observation) and occurrences; confirm takes part (a placement); remap takes occurrence and slot; join takes occurrence and with; accept or decline take proposal; end takes part (a version) and at; zone takes an IANA zone; quiet and unquiet. A pass's pattern or time names its evidence (citations). Observe takes about (occurrence citations or days) or refers (the words it is about, as next thursday or the last three).",
         %{
           op: %{
             type: "string",
@@ -50,13 +50,14 @@ defmodule Oneiroi.Brain.Bookmarks.Nouns do
           at: str,
           occurrence: str,
           occurrences: refs,
-          status: %{type: "string", enum: ~w(moved postponed cancelled)},
+          status: %{type: "string", enum: ~w(moved postponed cancelled reinstated)},
           with: str,
           zone: str,
           slot: %{type: "object"},
           proposal: str,
           about: refs,
-          refers: str
+          refers: str,
+          evidence: refs
         },
         [:op],
         kind: :write
@@ -103,7 +104,7 @@ defmodule Oneiroi.Brain.Bookmarks.Nouns do
 
     parts =
       for doc <- Seshat.event_by_linked(docs, noun, args["retired"] == true) do
-        text = Seshat.event_summary(doc, home, Clock.now(), [])
+        text = Seshat.event_summary(doc, home, Clock.now(), his_dates(turn))
         evidence = %{origins: [%{origin: "linked", target: doc.noun, path: [noun]}]}
         Toolkit.delivery_unit(text, doc.noun, :hit, evidence)
       end
@@ -274,6 +275,21 @@ defmodule Oneiroi.Brain.Bookmarks.Nouns do
     }
   end
 
+  # An event read whole carries what a recall shows of it: its next and
+  # last occurrences, and her witness's dates it cites (kumbukumbu/memory#17,
+  # #21), counted on this read.
+  defp summarized(%{event: _} = doc, turn) do
+    home = Seshat.event_home(turn.resident_id)
+    Map.put(doc, :event_summary, Seshat.event_summary(doc, home, Clock.now(), his_dates(turn)))
+  end
+
+  defp summarized(doc, _turn), do: doc
+
+  # His dates reach her and him alone (kumbukumbu/memory#21): never a
+  # composition made for an audience.
+  defp his_dates(%{composed_for: %{kind: _}}), do: []
+  defp his_dates(turn), do: Oneiroi.Sunna.today(turn.resident_id).dates
+
   # An occurrence read directly (kumbukumbu/memory#14): one the reader's
   # view does not reach reads as the event alone, with no date.
   defp occurrence_read(turn, noun, occurrence, asked) do
@@ -297,7 +313,7 @@ defmodule Oneiroi.Brain.Bookmarks.Nouns do
         Enum.each(doc.history, &note(turn, &1))
 
         Toolkit.delivery_unit(
-          Jason.encode!(doc, pretty: true) <> hints(turn, args["noun"], doc),
+          Jason.encode!(summarized(doc, turn), pretty: true) <> hints(turn, args["noun"], doc),
           doc.noun,
           :returned
         )

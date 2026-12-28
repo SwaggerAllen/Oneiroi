@@ -16,7 +16,7 @@ it('opens the projected history with cited links and no noun write controls', ()
 it('shows an event as records: its pattern in words, each occurrence due with what was said in order, and no write control', () => {
   const page = {
     form: 'recurring' as const, zone: 'Europe/London', quiet: false, times: [],
-    versions: [{ id: 'pattern/1', words: 'Every Thursday, at 19:00', from: '2026-11-01', to: null, superseded_by: null, in_force: true, proposed: false }],
+    versions: [{ id: 'pattern/1', words: 'Every Thursday, at 19:00', from: '2026-11-01', to: null, superseded_by: null, in_force: true, proposed: false, inference: true }],
     occurrences: [{ citation: 'noun/1#a', time: 'Thu 2026-12-10 19:00', due: 'due', moved_from: null, not_generated_since: false, joined: null, retired: false,
       observations: [
         { id: 'observation/1', text: 'Dreading it', position: 'before' as const, how: 'explicit' as const, placement: null, set: false },
@@ -24,7 +24,7 @@ it('shows an event as records: its pattern in words, each occurrence due with wh
       ] }],
   };
   const { container } = render(<EventSection page={page} />);
-  expect(screen.getByText(/Every Thursday, at 19:00 · from 2026-11-01/)).toBeTruthy();
+  expect(screen.getByText(/Every Thursday, at 19:00 · from 2026-11-01 · inference/)).toBeTruthy();
   expect(screen.getByText(/Thu 2026-12-10 19:00 · due/)).toBeTruthy();
   const said = screen.getAllByText(/^(before|after) ·/).map(p => p.textContent);
   expect(said).toEqual(['before · Dreading it', 'after · Went, glad I did · placed']);

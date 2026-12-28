@@ -44,9 +44,20 @@ defmodule Oneiroi.Seshat.Library.EventRecall do
   def page(%{event: event} = doc, home) do
     versions =
       for v <- event.versions,
-          do: Map.take(v, [:id, :words, :from, :to, :superseded_by, :in_force, :proposed])
+          do:
+            Map.take(v, [
+              :id,
+              :words,
+              :from,
+              :to,
+              :superseded_by,
+              :in_force,
+              :proposed,
+              :inference
+            ])
 
-    times = for t <- event.times, do: Map.take(t, [:id, :words, :superseded_by, :proposed])
+    times =
+      for t <- event.times, do: Map.take(t, [:id, :words, :superseded_by, :proposed, :inference])
 
     zone = event.zone || home
 
@@ -169,7 +180,7 @@ defmodule Oneiroi.Seshat.Library.EventRecall do
           retired: doc.retired,
           observations:
             for(
-              x <- EventView.observations_of(e, doc.observations, id, d.interval),
+              x <- EventView.observations_of(e, doc.observations, id, d.interval, zone),
               do: %{
                 id: x.observation["id"],
                 text: x.observation["text"],
@@ -183,12 +194,22 @@ defmodule Oneiroi.Seshat.Library.EventRecall do
     end
   end
 
-  defp status_words(%{status: "cancelled"}), do: "cancelled"
-  defp status_words(%{status: "moved"}), do: "due, moved"
-  defp status_words(%{status: "postponed", interval: nil}), do: "postponed, new time not known"
-  defp status_words(%{status: "postponed"}), do: "due, postponed"
-  defp status_words(%{generated: false}), do: "due under an earlier pattern, not generated since"
-  defp status_words(_), do: "due"
+  # Every fact on it said together (kumbukumbu/memory#14): a cancellation
+  # after a move, and a moved occurrence its slot no longer generates.
+  defp status_words(%{generated: false, status: nil}),
+    do: "due under an earlier pattern, not generated since"
+
+  defp status_words(%{generated: false} = d),
+    do: status_word(d) <> "; under an earlier pattern, not generated since"
+
+  defp status_words(d), do: status_word(d)
+
+  defp status_word(%{status: "cancelled", moved: true}), do: "cancelled, after being moved"
+  defp status_word(%{status: "cancelled"}), do: "cancelled"
+  defp status_word(%{status: "moved"}), do: "due, moved"
+  defp status_word(%{status: "postponed", interval: nil}), do: "postponed, new time not known"
+  defp status_word(%{status: "postponed"}), do: "due, postponed"
+  defp status_word(_), do: "due"
 
   @doc """
   The come-round notice (kumbukumbu/memory#20): today's occurrences and
@@ -220,8 +241,14 @@ defmodule Oneiroi.Seshat.Library.EventRecall do
     |> List.flatten()
   end
 
+  # An approximate time possibly falls within today, never certainly
+  # (kumbukumbu/memory#17).
   defp today_line(doc, o, zone, home) do
-    head = "#{doc.name} [#{doc.noun}] falls today: #{shown(o, zone, home)}."
+    head =
+      if o.approximate,
+        do:
+          "#{doc.name} [#{doc.noun}] possibly within today, approximately: #{shown(o, zone, home)}.",
+        else: "#{doc.name} [#{doc.noun}] falls today: #{shown(o, zone, home)}."
 
     case doc.event.form do
       "recurring" -> head <> last_time(doc, o, zone, home)
@@ -242,29 +269,45 @@ defmodule Oneiroi.Seshat.Library.EventRecall do
         ""
 
       last ->
-        said = said_after(doc, last)
+        said = said_after(doc, last, zone)
 
         " Last time, #{shown(last, zone, home)}" <>
           if(said == [], do: ".", else: ": " <> Enum.join(said, "; ") <> ".")
     end
   end
 
-  defp said_after(_doc, %{occurrence: nil}), do: []
+  defp said_after(_doc, %{occurrence: nil}, _zone), do: []
 
-  defp said_after(doc, last) do
+  defp said_after(doc, last, zone) do
     for x <-
-          EventView.observations_of(doc.event, doc.observations, last.occurrence, last.interval),
+          EventView.observations_of(
+            doc.event,
+            doc.observations,
+            last.occurrence,
+            last.interval,
+            zone
+          ),
         x.position == "after",
         do: "#{x.observation["text"]} (#{x.observation["id"]})"
   end
 
   @doc "An occurrence's line in a by-time recall."
   def line(doc, o, zone, home, span \\ nil) do
-    cite = if o.occurrence, do: " (#{doc.noun}##{o.occurrence})", else: ""
+    cite = if o.occurrence, do: " (#{doc.noun}##{o.occurrence}#{joined(doc, o)})", else: ""
     approx = if o.approximate, do: ", approximately: possibly within", else: ""
     retired = if doc.retired, do: ", retired", else: ""
 
     "[#{doc.noun}] #{doc.name}: #{shown(o, zone, home)}#{cite}, #{status_words(o)}#{approx}#{retired}#{continuing(o, home, span)}."
+  end
+
+  # A joined pair is listed once, naming both halves (kumbukumbu/memory#14).
+  defp joined(doc, o) do
+    with %{joined: %{with: other}} <- EventView.occurrence(doc.event, o.occurrence),
+         %{citation: citation} <- EventView.occurrence(doc.event, other) do
+      ", joined with " <> citation
+    else
+      _ -> ""
+    end
   end
 
   defp continuing(_o, _home, nil), do: ""

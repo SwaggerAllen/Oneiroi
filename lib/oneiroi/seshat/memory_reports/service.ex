@@ -1114,8 +1114,19 @@ defmodule Oneiroi.Seshat.MemoryReports.Service do
     now = Library.events_derivation(id, e["event"], e["target"])
     filed = e["derivation"] || %{}
 
-    if now && (now["source"] != filed["source"] or now["start"] != filed["start"]),
-      do: "the occurrence now derives from #{now["source"]}, not what was filed"
+    cond do
+      is_nil(now) ->
+        nil
+
+      now["source"] != filed["source"] or now["start"] != filed["start"] ->
+        "the occurrence now derives from #{now["source"]}, not what was filed"
+
+      now["corrected"] == true and filed["corrected"] != true ->
+        "the version it derives from, #{now["source"]}, was corrected"
+
+      true ->
+        nil
+    end
   end
 
   defp overtaken_why(id, %{"reason" => "observation_misplaced"} = e) do

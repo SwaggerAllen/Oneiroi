@@ -260,7 +260,7 @@ seshat/memory_reports#5; built in PR #486). Event is a kind. An event's
 page carries an Event card above her current reading: whether it is
 one-off, recurring or irregular, its zone and whether its notice is
 quieted; its time or its pattern in plain words with each version and
-its validity, a corrected or proposed one marked; and its occurrences,
+its validity, a corrected, proposed or inferred one marked; and its occurrences,
 each with its derived time projected into the dyad's zone (the event's
 own beside it when they differ), its status (due, moved with the time
 it moved from, cancelled, not generated since, joined, retired) and its

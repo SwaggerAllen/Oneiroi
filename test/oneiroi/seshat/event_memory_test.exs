@@ -687,7 +687,7 @@ defmodule Oneiroi.Seshat.EventMemoryTest do
     citation = n <> "#" <> mint["occurrence"]
 
     seen = doc(c, n, c.house)
-    assert Enum.find(seen.observations, &(&1["id"] == obs))["about"] == []
+    refute Map.has_key?(Enum.find(seen.observations, &(&1["id"] == obs)), "about")
     assert seen.event.occurrences == []
     refute Jason.encode!(seen) =~ mint["occurrence"]
     refute Jason.encode!(seen) =~ "2026-12-10"
@@ -1098,6 +1098,450 @@ defmodule Oneiroi.Seshat.EventMemoryTest do
     assert Enum.map(theirs.occurrences, & &1.due) == ["due", "due"]
     assert [%{position: "after", text: "Went, glad I did"}] = hd(theirs.occurrences).observations
     refute Jason.encode!(theirs) =~ ~r/cancel/
+  end
+
+  # ---- the as-built review's thirteen (65.10), each failing on 56d771b5 ----
+
+  defp tool(c, name, args, how \\ :hers) do
+    t =
+      case how do
+        :hers -> turn(c)
+        :pass -> Map.put(turn(c), :mode, :housekeeping)
+        %{} = audience -> Map.put(turn(c), :composed_for, audience)
+      end
+
+    Oneiroi.Brain.Bookmarks.Nouns.call(name, args, t)
+  end
+
+  defp tool_text(out) when is_binary(out), do: out
+  defp tool_text(out), do: Delivery.text(out)
+
+  test "review 1: a candidate carries and requires what it considered, so a common reader finds no trace of a private time",
+       c do
+    {n, _} = group(c, %{"source" => c.private})
+
+    rows =
+      observe(c, n, "Rough, the one before the holiday", %{
+        "refers" => "the one before the holiday",
+        "observed" => "2026-12-28T10:00:00Z"
+      })
+
+    obs = id(rows, "observe")
+
+    write(
+      c,
+      "candidate",
+      %{"noun" => n, "part" => obs, "considered" => ["2026-12-17T19:00", "2026-12-24T19:00"]},
+      "people"
+    )
+
+    assert [%{part: ^obs}] = doc(c, n).event.candidates
+    seen = doc(c, n, c.house)
+    assert Enum.any?(seen.observations, &(&1["id"] == obs))
+    assert seen.event.candidates == []
+    refute Enum.any?(seen.history, &(&1["op"] == "candidate"))
+    refute Jason.encode!(seen) =~ "2026-12-17"
+    refute Jason.encode!(seen) =~ "19:00"
+  end
+
+  test "review 2: an observation attached to an unreachable occurrence looks like one of the event as a whole, no about key and no attach row",
+       c do
+    {n, _} = group(c, %{"source" => c.private})
+    plain = observe(c, n, "Sam likes it") |> id("observe")
+
+    attached =
+      observe(c, n, "Went, glad I did", %{"observed" => "2026-12-11T09:00:00Z"}) |> id("observe")
+
+    write(c, "attach", %{"noun" => n, "part" => attached, "occurrences" => ["2026-12-10T19:00"]})
+
+    about =
+      observe(c, n, "Long one", %{"about" => ["2026-12-17"], "observed" => "2026-12-18T09:00:00Z"})
+      |> id("observe")
+
+    seen = doc(c, n, c.house)
+    keys = fn part -> seen.observations |> Enum.find(&(&1["id"] == part)) |> Map.keys() end
+    assert keys.(attached) == keys.(plain)
+    assert keys.(about) == keys.(plain)
+    refute Enum.any?(seen.history, &(&1["op"] in ~w(attach mint)))
+    refute Jason.encode!(seen) =~ "occurrences\": []"
+  end
+
+  test "review 3: a day-only source time is a local day in the event's zone, west of UTC, with no before or after the day cannot settle",
+       c do
+    {n, _} = group(c)
+    write(c, "zone", %{"noun" => n, "zone" => "America/Los_Angeles"})
+
+    tomorrow =
+      observe(c, n, "Not sure he will go tomorrow", %{
+        "refers" => "tomorrow",
+        "observed" => "2026-12-09"
+      })
+
+    assert row(tomorrow, "place")
+    assert [%{"slot" => %{"start" => "2026-12-10T19:00:00"}}] = minted(c)
+
+    went =
+      observe(c, n, "Went, glad I did", %{"about" => ["2026-12-10"], "observed" => "2026-12-10"})
+
+    [occ] = doc(c, n).event.occurrences
+    read = EventRecall.occurrence(doc(c, n), occ.id, "Etc/UTC")
+    assert %{position: nil} = Enum.find(read.observations, &(&1.id == id(went, "observe")))
+    assert %{position: "before"} = Enum.find(read.observations, &(&1.text =~ "tomorrow"))
+
+    last = observe(c, n, "That was rough", %{"refers" => "last time", "observed" => "2026-12-10"})
+    refute row(last, "place")
+  end
+
+  test "review 4: a long recurring occurrence is found by its rule's own length, minting nothing",
+       c do
+    n = event(c, "Festival week")
+
+    write(c, "pattern", %{
+      "noun" => n,
+      "rule" => %{
+        "every" => "year",
+        "month" => 7,
+        "day" => 3,
+        "times" => ["09:00"],
+        "minutes" => 7 * 24 * 60
+      },
+      "from" => "2026-01-01"
+    })
+
+    assert [%{occurrence: %{occurrence: nil}}] = on(c, "2027-07-08")
+    assert minted(c) == []
+  end
+
+  test "review 5: the notice says an approximate time possibly falls within today, never that it falls today",
+       c do
+    n = event(c, "Conference")
+
+    write(c, "time", %{
+      "noun" => n,
+      "when" => %{"approx" => %{"from" => "2027-03-01", "to" => "2027-03-31", "as" => "March"}}
+    })
+
+    FakeClock.put(~U[2027-03-10 08:00:00.000000Z])
+    assert [line] = notice(c)
+    assert line =~ "possibly within"
+    refute line =~ "falls today"
+  end
+
+  test "review 6: moved then cancelled reads cancelled at the moved-to time with the move kept; a moved occurrence not generated since says both",
+       c do
+    {n, _} = group(c)
+    citation = cite(c, n, "2026-12-17T19:00")
+
+    write(c, "status", %{
+      "noun" => n,
+      "occurrence" => citation,
+      "status" => "moved",
+      "when" => %{"at" => "2026-12-18T19:00"}
+    })
+
+    write(c, "status", %{"noun" => n, "occurrence" => citation, "status" => "cancelled"})
+    read = read(c, n, citation)
+    assert read.due =~ "cancelled"
+    assert read.due =~ "moved"
+    assert read.time =~ "Fri 2026-12-18"
+    assert read.moved_from =~ "Thu 2026-12-17"
+    assert [%{line: line}] = on(c, "2026-12-18")
+    assert line =~ "cancelled"
+
+    m = event(c, "Thursday club")
+    weekly(c, m, ["thu"], ["19:00"], "2026-11-01")
+    moved = cite(c, m, "2027-01-14T19:00")
+
+    write(c, "status", %{
+      "noun" => m,
+      "occurrence" => moved,
+      "status" => "moved",
+      "when" => %{"at" => "2027-01-15T19:00"}
+    })
+
+    weekly(c, m, ["tue"], ["19:00"], "2027-01-05")
+    assert read(c, m, moved).due =~ "moved"
+    assert read(c, m, moved).due =~ "not generated since"
+    assert {:ok, opened} = Seshat.follow(c.actor, c.slug <> ":" <> moved, [])
+    assert opened.label =~ "moved"
+    assert opened.label =~ "not generated since"
+  end
+
+  test "review 7: accept and decline take proposal, as the tool's schema names it", c do
+    n = event(c, "The call")
+    rule = %{"every" => "week", "weekdays" => ["mon"], "times" => ["18:00"]}
+
+    p =
+      write(
+        c,
+        "pattern",
+        %{"noun" => n, "rule" => rule, "from" => "2026-11-01", "evidence" => [c.source]},
+        "people"
+      )
+      |> row("pattern")
+
+    out = tool(c, "noun_record", %{"op" => "accept", "noun" => n, "proposal" => p["id"]})
+    assert [%{"op" => "accept", "part" => part}] = Jason.decode!(out)
+    assert part == p["id"]
+
+    m = event(c, "Thursday group")
+    weekly(c, m, ["thu"], ["19:00"], "2026-11-01")
+    citation = cite(c, m, "2027-01-14T19:00")
+    weekly(c, m, ["tue"], ["19:00"], "2027-01-05")
+    %{id: proposal} = read(c, m, citation).remap_proposed
+    out = tool(c, "noun_record", %{"op" => "decline", "noun" => m, "proposal" => proposal})
+    assert [%{"op" => "decline_remap"}] = Jason.decode!(out)
+    assert read(c, m, citation).remap_proposed == nil
+  end
+
+  test "review 8: accepting a pass's proposal does what recording it does, both ways and with the remap proposed",
+       c do
+    {n, _} = group(c)
+
+    t =
+      write(
+        c,
+        "time",
+        %{"noun" => n, "when" => %{"at" => "2026-12-20T15:00"}, "evidence" => [c.source]},
+        "people"
+      )
+      |> row("time")
+
+    write(c, "accept", %{"noun" => n, "proposal" => t["id"]})
+    assert doc(c, n).event.form == "one_off"
+    assert on(c, "2026-12-10") == []
+    assert [_] = on(c, "2026-12-20")
+
+    launch = event(c, "Launch review")
+    write(c, "time", %{"noun" => launch, "when" => %{"at" => "2026-03-02T10:00"}})
+    held = cite(c, launch, "2026-03-02T10:00")
+
+    p =
+      write(
+        c,
+        "pattern",
+        %{
+          "noun" => launch,
+          "rule" => %{"every" => "week", "weekdays" => ["mon"], "times" => ["10:00"]},
+          "from" => "2026-03-02",
+          "evidence" => [c.source]
+        },
+        "people"
+      )
+      |> row("pattern")
+
+    write(c, "accept", %{"noun" => launch, "proposal" => p["id"]})
+    e = doc(c, launch).event
+    assert e.form == "recurring"
+    pid = p["id"]
+    assert %{slot: %{"version" => ^pid}} = EventView.occurrence(e, occ_id(held))
+    assert [%{occurrence: %{occurrence: once}}] = on(c, "2026-03-02")
+    assert once == occ_id(held)
+
+    m = event(c, "Thursday club")
+    weekly(c, m, ["thu"], ["19:00"], "2026-11-01")
+    minted = cite(c, m, "2027-01-14T19:00")
+
+    q =
+      write(
+        c,
+        "pattern",
+        %{
+          "noun" => m,
+          "rule" => %{"every" => "week", "weekdays" => ["tue"], "times" => ["19:00"]},
+          "from" => "2027-01-05",
+          "evidence" => [c.source]
+        },
+        "people"
+      )
+      |> row("pattern")
+
+    write(c, "accept", %{"noun" => m, "proposal" => q["id"]})
+    qid = q["id"]
+    assert %{slot: %{"version" => ^qid}} = read(c, m, minted).remap_proposed
+  end
+
+  test "review 9: her own inference is kept and shown; a pass names its evidence or its proposal is refused",
+       c do
+    n = event(c, "The call")
+    rule = %{"every" => "week", "weekdays" => ["mon"], "times" => ["18:00"]}
+    args = %{"op" => "pattern", "noun" => n, "rule" => rule, "from" => "2026-11-01"}
+
+    out = tool(c, "noun_record", Map.merge(args, %{"source" => c.source, "inference" => true}))
+    assert row(Jason.decode!(out), "pattern")["inference"] == true
+    assert [%{inference: true}] = doc(c, n).event.versions
+    assert [%{inference: true}] = EventRecall.page(doc(c, n), "Etc/UTC").event_page.versions
+
+    m = event(c, "Other call")
+    pass = Map.merge(args, %{"noun" => m, "source" => c.source})
+    refused = tool(c, "noun_record", pass, :pass)
+    assert {:error, _} = refused
+    assert inspect(refused) =~ "names its evidence"
+    assert doc(c, m).event.proposals == []
+    assert inspect(Oneiroi.Brain.Bookmarks.Nouns.specs()) =~ "evidence"
+
+    out = tool(c, "noun_record", Map.put(pass, "evidence", [c.source]), :pass)
+    assert row(Jason.decode!(out), "pattern")["evidence"] == [c.source]
+  end
+
+  test "review 10: a cancellation or a move is corrected through the tool, the earlier status kept in history",
+       c do
+    {n, _} = group(c)
+    citation = cite(c, n, "2026-12-17T19:00")
+
+    wrong =
+      write(c, "status", %{"noun" => n, "occurrence" => citation, "status" => "cancelled"})
+      |> row("status")
+
+    out =
+      tool(c, "noun_record", %{
+        "op" => "status",
+        "noun" => n,
+        "occurrence" => citation,
+        "status" => "moved",
+        "when" => %{"at" => "2026-12-18T19:00"},
+        "supersedes" => wrong["id"],
+        "source" => c.source
+      })
+
+    moved = row(Jason.decode!(out), "status")
+    assert moved["supersedes"] == wrong["id"]
+    assert read(c, n, citation).due == "due, moved"
+    assert Enum.any?(doc(c, n).history, &(&1["id"] == wrong["id"]))
+
+    out =
+      tool(c, "noun_record", %{
+        "op" => "status",
+        "noun" => n,
+        "occurrence" => citation,
+        "status" => "reinstated",
+        "supersedes" => moved["id"],
+        "source" => c.source
+      })
+
+    assert row(Jason.decode!(out), "status")["supersedes"] == moved["id"]
+    assert read(c, n, citation).due == "due"
+    assert read(c, n, citation).time =~ "Thu 2026-12-17"
+  end
+
+  test "review 11: correcting the version an occurrence came from and an accepted time lapse a report; a later change does not",
+       c do
+    n = event(c, "Book club")
+    rule = %{"every" => "month", "nth" => -1, "weekday" => "fri"}
+
+    v =
+      write(c, "pattern", %{"noun" => n, "rule" => rule, "from" => "2026-11-01"}) |> id("pattern")
+
+    corrected = file(c, "occurrence_miscomputed", cite(c, n, "2026-12-25"))
+
+    write(c, "pattern", %{
+      "noun" => n,
+      "rule" => %{"every" => "month", "nth" => -1, "weekday" => "thu"},
+      "from" => "2026-11-01",
+      "supersedes" => v
+    })
+
+    assert Seshat.memory_readback(c.id, filing(c, corrected.number), turn(c)).effect.state ==
+             "lapsed"
+
+    visa = event(c, "Visa deadline")
+    write(c, "time", %{"noun" => visa, "when" => %{"day" => "2027-02-12"}})
+    accepted = file(c, "occurrence_miscomputed", cite(c, visa, "2027-02-12"))
+
+    t =
+      write(
+        c,
+        "time",
+        %{"noun" => visa, "when" => %{"day" => "2027-02-19"}, "evidence" => [c.source]},
+        "people"
+      )
+      |> row("time")
+
+    assert Seshat.memory_readback(c.id, filing(c, accepted.number), turn(c)).effect.state ==
+             "active"
+
+    write(c, "accept", %{"noun" => visa, "proposal" => t["id"]})
+
+    assert Seshat.memory_readback(c.id, filing(c, accepted.number), turn(c)).effect.state ==
+             "lapsed"
+
+    {g, _} = group(c)
+    earlier = file(c, "occurrence_miscomputed", cite(c, g, "2026-12-10T19:00"))
+    weekly(c, g, ["tue"], ["19:00"], "2027-01-05")
+
+    assert Seshat.memory_readback(c.id, filing(c, earlier.number), turn(c)).effect.state ==
+             "active"
+  end
+
+  test "review 12: noun_read and the linked search carry the summary with his dates; an audience never sees the date link",
+       c do
+    {:ok, number} =
+      Oneiroi.Sunna.set_date(
+        c.id,
+        nil,
+        %{title: "Alex's birthday", on: ~U[2026-12-13 12:00:00Z], kind: "anniversary"},
+        c.w
+      )
+
+    alex = noun(c, "Alex", "person")
+    n = event(c, "Alex's birthday")
+
+    write(c, "pattern", %{
+      "noun" => n,
+      "rule" => %{"every" => "year", "month" => 12, "day" => 13},
+      "from" => "2020-01-01"
+    })
+
+    observe(c, n, "His date is #{c.slug}:date/#{number}")
+    observe(c, n, "For Alex", %{"links" => [alex]})
+
+    read = tool(c, "noun_read", %{"noun" => n}) |> tool_text()
+    assert read =~ "Next: Sun 2026-12-13"
+    assert read =~ "His date, Alex's birthday: in 12 day(s)"
+
+    linked = tool(c, "noun_search", %{"linked" => alex}) |> tool_text()
+    assert linked =~ "Next: Sun 2026-12-13"
+    assert linked =~ "His date, Alex's birthday: in 12 day(s)"
+
+    theirs = tool(c, "noun_read", %{"noun" => n}, c.house) |> tool_text()
+    assert theirs =~ "Next: Sun 2026-12-13"
+    refute theirs =~ "His date"
+    refute theirs =~ "date/#{number}"
+    refute tool(c, "noun_search", %{"linked" => alex}, c.house) |> tool_text() =~ "His date"
+  end
+
+  test "review 13: a join shows both halves' observations, by either citation, by time and in the last-time link",
+       c do
+    one = event(c, "Planning meeting")
+    other = event(c, "Friday sync")
+    weekly(c, one, ["fri"], ["10:00"], "2026-01-01")
+    weekly(c, other, ["fri"], ["10:00"], "2026-01-01")
+    a = cite(c, one, "2026-02-06T10:00")
+    b = cite(c, other, "2026-02-06T10:00")
+    observe(c, one, "Long agenda", %{"about" => [a], "observed" => "2026-02-06T12:00:00Z"})
+    observe(c, other, "Ran over", %{"about" => [b], "observed" => "2026-02-06T12:00:00Z"})
+    write(c, "merge", %{"noun" => one, "other" => other})
+    write(c, "join", %{"noun" => one, "occurrence" => a, "with" => b})
+
+    for citation <- [a, b] do
+      assert {:ok, opened} = Seshat.follow(c.actor, c.slug <> ":" <> citation, [])
+      assert opened.content =~ "Long agenda"
+      assert opened.content =~ "Ran over"
+      text = tool(c, "noun_read", %{"noun" => citation}) |> tool_text()
+      assert text =~ "Long agenda" and text =~ "Ran over"
+    end
+
+    assert [%{line: line, occurrence: %{occurrence: kept}}] = on(c, "2026-02-06")
+    assert line =~ occ_id(a) and line =~ occ_id(b)
+    texts = Enum.map(EventRecall.occurrence(doc(c, one), kept, "Etc/UTC").observations, & &1.text)
+    assert Enum.sort(texts) == ["Long agenda", "Ran over"]
+
+    FakeClock.put(~U[2026-02-13 08:00:00.000000Z])
+    assert [_ | _] = lines = notice(c)
+    assert Enum.all?(lines, &(&1 =~ "Long agenda" and &1 =~ "Ran over"))
+
+    write(c, "split", %{"noun" => one})
+    assert Enum.map(read(c, one, a).observations, & &1.text) == ["Long agenda"]
   end
 
   defp filing(c, number), do: Enum.find(Seshat.memory_filings(c.id), &(&1.number == number))

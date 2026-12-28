@@ -2236,8 +2236,8 @@ export type NounDocument = {
 // An event's page as the reader's view reaches it (kumbukumbu/memory#12 to #19).
 export type EventPage = {
   form: 'one_off' | 'recurring' | 'irregular' | null; zone: string; quiet: boolean;
-  versions: { id: string; words: string; from: string | null; to: string | null; superseded_by: string | null; in_force: boolean; proposed: boolean }[];
-  times: { id: string; words: string; superseded_by: string | null; proposed: boolean }[];
+  versions: { id: string; words: string; from: string | null; to: string | null; superseded_by: string | null; in_force: boolean; proposed: boolean; inference: boolean }[];
+  times: { id: string; words: string; superseded_by: string | null; proposed: boolean; inference: boolean }[];
   occurrences: EventOccurrence[];
 };
 

@@ -2123,7 +2123,7 @@ defmodule Oneiroi.Seshat do
   defexport(memory_resolve_handled(), do: MemoryReports.resolve_handled())
 
   defp overtaking(id, {:ok, rows} = written) do
-    if Enum.any?(rows, &(&1["op"] in ~w(status remap pattern time attach confirm))),
+    if Enum.any?(rows, &(&1["op"] in ~w(status remap pattern time accept attach confirm))),
       do: MemoryReports.overtaken(id)
 
     written

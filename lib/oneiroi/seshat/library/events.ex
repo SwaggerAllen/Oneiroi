@@ -58,11 +58,18 @@ defmodule Oneiroi.Seshat.Library.Events do
       %{
         "source" => d.source,
         "start" => d.start && NaiveDateTime.to_iso8601(d.start),
-        "zone" => zone
+        "zone" => zone,
+        "corrected" => corrected?(event, d.source)
       }
     else
       _ -> nil
     end
+  end
+
+  # Whether what the occurrence derives from has been corrected since: a
+  # version or a one-off time superseded (seshat/memory_reports#6).
+  defp corrected?(event, source) do
+    Enum.any?(event.versions ++ event.times, &(&1.id == source and &1.superseded_by != nil))
   end
 
   @doc "Whether her own act has settled a placement since it was made: confirmed, reattached or detached (seshat/memory_reports#6)."

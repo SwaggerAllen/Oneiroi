@@ -78,6 +78,7 @@ defmodule Oneiroi.Seshat.Library.EventView do
       words: T.once_words(r["when"]),
       superseded_by: superseded[r["id"]],
       proposed: not in_force.(r),
+      inference: r["inference"] == true,
       labels: r["labels"]
     }
   end
@@ -102,6 +103,7 @@ defmodule Oneiroi.Seshat.Library.EventView do
         supersedes: r["supersedes"],
         changes: r["changes"],
         proposed: not in_force.(r),
+        inference: r["inference"] == true,
         in_force: in_force.(r) and is_nil(superseded[r["id"]]),
         labels: r["labels"]
       }
@@ -138,7 +140,22 @@ defmodule Oneiroi.Seshat.Library.EventView do
   end
 
   # One-off, recurring or irregular, by the last act that says which.
-  defp form(rows, in_force), do: Enum.reduce(rows, nil, &form_step(&1, &2, in_force))
+  # An accepted proposal takes its form where she accepts it, after the
+  # ends the acceptance writes.
+  defp form(rows, in_force) do
+    by_id = Map.new(rows, &{&1["id"], &1})
+    Enum.reduce(rows, nil, &form_step(&1, &2, in_force, by_id))
+  end
+
+  defp form_step(%{"op" => "accept", "part" => p}, form, _, by_id) do
+    case by_id[p] do
+      %{"op" => "time"} = r when not is_map_key(r, "supersedes") -> "one_off"
+      %{"op" => "pattern"} = r when not is_map_key(r, "supersedes") -> "recurring"
+      _ -> form
+    end
+  end
+
+  defp form_step(r, form, in_force, _), do: form_step(r, form, in_force)
 
   defp form_step(%{"op" => "end"}, _, _), do: "irregular"
   defp form_step(%{"op" => "extra"}, nil, _), do: "irregular"
@@ -175,7 +192,7 @@ defmodule Oneiroi.Seshat.Library.EventView do
 
   defp occurrence_row(%{"op" => "status", "occurrence" => o} = r, _, acc, superseded)
        when is_map_key(acc, o) do
-    if superseded[r["id"]] do
+    if superseded[r["id"]] || r["status"] == "reinstated" do
       acc
     else
       status = Map.take(r, ~w(id status when recorded source observed))
@@ -319,13 +336,23 @@ defmodule Oneiroi.Seshat.Library.EventView do
     visible =
       MapSet.new(for r <- rows, r["op"] in ~w(mint extra), do: r["occurrence"])
 
-    Enum.map(rows, fn r -> Enum.reduce(~w(about occurrences), r, &scrub_key(&1, &2, visible)) end)
+    rows
+    |> Enum.map(fn r -> Enum.reduce(~w(about occurrences), r, &scrub_key(&1, &2, visible)) end)
+    |> Enum.reject(&(&1["op"] in ~w(attach place) and &1["occurrences"] == []))
   end
 
+  # An observation's attachment to nothing reached is no key at all, so it
+  # reads as any observation of the event as a whole.
   defp scrub_key(key, r, visible) do
     case r[key] do
-      list when is_list(list) -> Map.put(r, key, Enum.filter(list, &MapSet.member?(visible, &1)))
-      _ -> r
+      list when is_list(list) ->
+        case Enum.filter(list, &MapSet.member?(visible, &1)) do
+          [] when key == "about" -> Map.delete(r, key)
+          kept -> Map.put(r, key, kept)
+        end
+
+      _ ->
+        r
     end
   end
 
@@ -349,28 +376,28 @@ defmodule Oneiroi.Seshat.Library.EventView do
   """
   def derive(event, occ, zone) do
     base = base(event, occ, zone)
-
-    case List.last(occ.statuses) do
-      nil ->
-        base
-
-      %{"status" => "cancelled"} = s ->
-        Map.merge(base, %{status: "cancelled", status_row: s["id"]})
-
-      %{"status" => status} = s when status in ~w(moved postponed time) ->
-        interval = if s["when"], do: T.once_interval(s["when"], zone)
-
-        Map.merge(base, %{
-          status: status,
-          status_row: s["id"],
-          moved_from: base.interval,
-          interval: interval,
-          start: s["when"] && T.once_start(s["when"]),
-          source: s["id"],
-          approximate: match?(%{"approx" => _}, s["when"])
-        })
-    end
+    Enum.reduce(occ.statuses, base, &status(&1, &2, base, zone))
   end
+
+  # Every status in order, so a move then a cancellation reads cancelled
+  # at the time it was moved to, the move kept.
+  defp status(%{"status" => "cancelled"} = s, d, _base, _zone),
+    do: Map.merge(d, %{status: "cancelled", status_row: s["id"]})
+
+  defp status(%{"status" => status} = s, d, base, zone) when status in ~w(moved postponed) do
+    Map.merge(d, %{
+      status: status,
+      status_row: s["id"],
+      moved: true,
+      moved_from: base.interval,
+      interval: if(s["when"], do: T.once_interval(s["when"], zone)),
+      start: s["when"] && T.once_start(s["when"]),
+      source: s["id"],
+      approximate: match?(%{"approx" => _}, s["when"])
+    })
+  end
+
+  defp status(_, d, _, _), do: d
 
   defp base(_event, %{explicit: w} = occ, zone) when is_map(w) do
     %{
@@ -552,56 +579,87 @@ defmodule Oneiroi.Seshat.Library.EventView do
   never written: before when it precedes the earliest possible start,
   after when it follows the latest possible end, during otherwise.
   """
-  def position(observed, %{from: s, to: e}) do
-    case source_instant(observed) do
-      nil ->
-        nil
-
-      t ->
-        cond do
-          DateTime.compare(t, s) == :lt -> "before"
-          DateTime.compare(s, e) == :eq -> "after"
-          DateTime.compare(t, e) != :lt -> "after"
-          true -> "during"
-        end
+  def position(observed, %{from: s, to: e}, zone) do
+    case source_span(observed, zone) do
+      nil -> nil
+      {t, t} -> instant_position(t, s, e)
+      {first, next} -> day_position(first, next, s, e)
     end
   end
 
-  @doc "An observation's source time as an instant (a day is its start, UTC)."
-  def source_instant(observed) when is_binary(observed) do
+  defp instant_position(t, s, e) do
+    cond do
+      DateTime.compare(t, s) == :lt -> "before"
+      DateTime.compare(s, e) == :eq -> "after"
+      DateTime.compare(t, e) != :lt -> "after"
+      true -> "during"
+    end
+  end
+
+  # A day said alone is labelled only where the whole day settles it.
+  defp day_position(first, next, s, e) do
+    cond do
+      DateTime.compare(next, s) != :gt -> "before"
+      DateTime.compare(s, e) == :eq and DateTime.compare(first, s) != :lt -> "after"
+      DateTime.compare(s, e) != :eq and DateTime.compare(first, e) != :lt -> "after"
+      DateTime.compare(first, s) != :lt and DateTime.compare(next, e) != :gt -> "during"
+      true -> nil
+    end
+  end
+
+  @doc """
+  An observation's source time as instants in the event's zone, `{from,
+  to}`: an instant is itself twice, a day said alone is that local day
+  in the zone (kumbukumbu/memory#16); nil when it is neither.
+  """
+  def source_span(observed, zone) when is_binary(observed) do
     case DateTime.from_iso8601(observed) do
       {:ok, t, _} ->
-        t
+        {t, t}
 
       _ ->
         case Date.from_iso8601(observed) do
-          {:ok, d} -> DateTime.new!(d, ~T[00:00:00], "Etc/UTC")
+          {:ok, d} -> T.day_span(d, zone)
           _ -> nil
         end
     end
   end
 
-  def source_instant(_), do: nil
+  def source_span(_, _), do: nil
 
-  @doc "The observations attached to an occurrence, each with its position, in order of it."
-  def observations_of(event, observations, occurrence_id, interval) do
+  @doc """
+  The observations attached to an occurrence, each with its position, in
+  order of it; a joined occurrence's are both halves' (kumbukumbu/memory#14),
+  each half as this reading reaches it.
+  """
+  def observations_of(event, observations, occurrence_id, interval, zone) do
+    ids = joined_ids(event, occurrence_id)
+
     for o <- observations,
         a = event.attachments[o["id"]],
         a != nil,
-        occurrence_id in a.occurrences do
+        Enum.any?(ids, &(&1 in a.occurrences)) do
       %{
         observation: o,
         how: a.how,
         placement: Map.get(a, :placement),
-        set: length(a.occurrences) > 1,
-        position: interval && position(o["observed"], interval)
+        # A joined pair is one happening, so a set reaches beyond it.
+        set: a.occurrences -- ids != [],
+        position: interval && position(o["observed"], interval, zone)
       }
     end
-    |> Enum.sort_by(fn x -> source_instant(x.observation["observed"]) |> sort_key() end)
+    |> Enum.sort_by(fn x -> x.observation["observed"] |> source_span(zone) |> sort_key() end)
+  end
+
+  defp joined_ids(event, id) do
+    case occurrence(event, id) do
+      %{joined: %{with: other}} -> [id, other]
+      _ -> [id]
+    end
   end
 
   defp sort_key(nil), do: 0
-  defp sort_key(t), do: DateTime.to_unix(t)
+  defp sort_key({t, _}), do: DateTime.to_unix(t)
 
   @doc "The observations of the event as a whole: those attached to no occurrence this reading reaches."
   def of_the_whole(event, observations),

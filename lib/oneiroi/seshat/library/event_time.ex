@@ -324,7 +324,9 @@ defmodule Oneiroi.Seshat.Library.EventTime do
   validity.
   """
   def slots(rule, from, to, zone, a, b) do
-    first = Enum.max([Date.add(local_day(a, zone), -2), NaiveDateTime.to_date(from)], Date)
+    first =
+      Enum.max([Date.add(local_day(a, zone), -back(rule)), NaiveDateTime.to_date(from)], Date)
+
     last = Date.add(local_day(b, zone), 1)
     last = if to, do: Enum.min([last, NaiveDateTime.to_date(to)], Date), else: last
     anchor = NaiveDateTime.to_date(from)
@@ -342,6 +344,11 @@ defmodule Oneiroi.Seshat.Library.EventTime do
       |> Enum.filter(&meets?(&1.interval, a, b))
     end
   end
+
+  # How many days before a span a slot that meets it can start: the
+  # rule's own length, and a day either side for zones and all-day slots.
+  defp back(%{"minutes" => m}) when is_integer(m), do: div(m, 24 * 60) + 2
+  defp back(_rule), do: 2
 
   @doc "Whether a nominal local start is inside a validity, `to` open."
   def valid?(start, from, to),

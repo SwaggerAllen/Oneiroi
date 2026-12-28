@@ -53,7 +53,8 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
   end
 
   defp run(c, "pattern", a, sourced) do
-    with {:ok, rule} <- checked(T.rule(a["rule"] || %{})),
+    with :ok <- evidenced(c, a),
+         {:ok, rule} <- checked(T.rule(a["rule"] || %{})),
          {:ok, from} <- from(c, a["from"]),
          {:ok, until} <- optional_bound(a["until"]),
          {:ok, old} <- earlier(c, a),
@@ -65,14 +66,13 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
         |> proposed(c, a)
 
       row = row(c, "pattern", fields, [])
-      rows = [row]
-      rows = rows ++ binds(c, row)
-      {:ok, rows ++ remap_proposals(c, rows)}
+      {:ok, pattern_rows(c, row, [row])}
     end
   end
 
   defp run(c, "time", a, sourced) do
-    with {:ok, w} <- checked(T.once(a["when"] || %{})),
+    with :ok <- evidenced(c, a),
+         {:ok, w} <- checked(T.once(a["when"] || %{})),
          {:ok, supersedes} <- earlier_time(c, a["supersedes"]),
          {:ok, fields} <- sourced.(a) do
       fields =
@@ -81,17 +81,23 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
         |> put_some("supersedes", supersedes)
         |> proposed(c, a)
 
-      ends = if supersedes || pass?(c), do: [], else: ends(c)
-      {:ok, ends ++ [row(c, "time", fields, [])]}
+      row = row(c, "time", fields, [])
+      {:ok, if(pass?(c), do: [row], else: time_rows(c, row, [row]))}
     end
   end
+
+  # Accept and decline name the proposal (the tool's field); part is
+  # the older spelling and still read.
+  defp run(c, op, %{"proposal" => proposal} = a, sourced)
+       when op in ~w(accept decline) and is_binary(proposal),
+       do: run(c, op, a |> Map.delete("proposal") |> Map.put("part", proposal), sourced)
 
   defp run(c, "accept", %{"part" => part}, _) do
     case Enum.find(c.doc.history, &(&1["id"] == part)) do
       %{"proposed" => true} = p ->
         if accepted?(c, part),
           do: refuse("Already accepted."),
-          else: {:ok, [row(c, "accept", %{"part" => part}, [p])]}
+          else: {:ok, accepting(c, p, row(c, "accept", %{"part" => part}, [p]))}
 
       %{"op" => "propose_remap"} = p ->
         run(
@@ -143,9 +149,10 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
   end
 
   defp run(c, "status", %{"status" => status} = a, sourced)
-       when status in ~w(moved cancelled postponed) do
+       when status in ~w(moved cancelled postponed reinstated) do
     with {:ok, w} <- status_when(status, a["when"]),
          {:ok, id, mints} <- occurrence(c, a["occurrence"] || a["at"]),
+         {:ok, earlier} <- earlier_status(c, id, status, a["supersedes"]),
          {:ok, fields} <- sourced.(a) do
       minted = mints |> Enum.map(& &1["id"]) |> List.first() || minting_row(c, id)
 
@@ -153,6 +160,7 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
         fields
         |> Map.merge(%{"occurrence" => id, "status" => status, "requires" => [minted]})
         |> put_some("when", w)
+        |> put_some("supersedes", earlier)
         |> Map.put("text", status_words(status, w))
 
       {:ok, mints ++ [NounBook.row("status", c.noun, c.by, fields)]}
@@ -176,7 +184,10 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
   defp run(c, "attach", %{"part" => part} = a, _) do
     with %{} = obs <- Enum.find(c.doc.observations, &(&1["id"] == part)),
          {:ok, ids, mints} <- occurrences(c, List.wrap(a["occurrences"])) do
-      {:ok, mints ++ [row(c, "attach", %{"part" => part, "occurrences" => ids}, [obs])]}
+      # It carries the narrowest of what it touches: the observation and
+      # each occurrence it names (kumbukumbu/memory#19).
+      held = mints ++ Enum.map(existing_rows(c, ids), &find(c, &1))
+      {:ok, mints ++ [row(c, "attach", %{"part" => part, "occurrences" => ids}, [obs | held])]}
     else
       nil -> refuse("Name an observation of this event.")
       e -> e
@@ -219,12 +230,11 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
     with %{} = obs <- Enum.find(c.doc.observations, &(&1["id"] == part)),
          slots = Enum.map(considered, &slot_key(c, &1)),
          true <- Enum.all?(slots, &match?({:ok, _}, &1)) do
-      {:ok,
-       [
-         row(c, "candidate", %{"part" => part, "considered" => Enum.map(slots, &elem(&1, 1))}, [
-           obs
-         ])
-       ]}
+      keys = Enum.map(slots, &elem(&1, 1))
+      # It carries and requires what it considered, each slot's version
+      # and any occurrence minted there (kumbukumbu/memory#19).
+      considered = for k <- keys, ref <- considered_rows(c, k), uniq: true, do: ref
+      {:ok, [row(c, "candidate", %{"part" => part, "considered" => keys}, [obs | considered])]}
     else
       _ -> refuse("Name the observation and the occurrences considered, by local day and time.")
     end
@@ -266,9 +276,9 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
 
   defp placement(c, obs, words) do
     zone = zone(c)
-    at = EventView.source_instant(obs["observed"])
+    words_said = String.downcase(String.trim(words))
 
-    case at && resolve(c.doc.event, zone, String.downcase(String.trim(words)), at) do
+    case resolve(c.doc.event, zone, words_said, EventView.source_span(obs["observed"], zone)) do
       {:ok, entries, version} ->
         {ids, mints} = hold(c, entries)
 
@@ -324,9 +334,20 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
 
   # The words a placement resolves, against the source time, never the
   # recording time: today, tonight, tomorrow, yesterday, this, next or
-  # last with a weekday, last time, next time, the last n, and a day.
-  defp resolve(event, zone, words, at),
+  # last with a weekday, last time, next time, the last n, and a day. A
+  # source time given as a day is that local day in the event's zone;
+  # words it cannot settle alone (the last time, on a day the event also
+  # fell) resolve to nothing (kumbukumbu/memory#16).
+  defp resolve(_event, _zone, _words, nil), do: :none
+
+  defp resolve(event, zone, words, {at, at}),
     do: resolve_words(words, event, zone, at, T.local_day(at, zone))
+
+  defp resolve(event, zone, words, {first, next}) do
+    day = T.local_day(first, zone)
+    early = resolve_words(words, event, zone, first, day)
+    if early == resolve_words(words, event, zone, next, day), do: early, else: :none
+  end
 
   defp resolve_words(words, event, zone, _at, day)
        when words in ["today", "tonight", "this evening"],
@@ -622,13 +643,14 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
   # version's slot at that time if one falls there, else stays explicit.
   defp binds(
          %{doc: %{event: %{form: "one_off"} = event}} = c,
-         %{"rule" => rule, "from" => from} = v
+         %{"rule" => rule, "from" => from} = v,
+         accepting
        ) do
     with %{} = occ <- Enum.find(event.occurrences, &(&1.slot == %{"once" => true})),
          %{} = t <- EventView.current_time(event),
          start = T.once_start(t.when),
          true <-
-           v["proposed"] != true and T.valid?(start, T.bound(from), nil) and
+           (accepting or v["proposed"] != true) and T.valid?(start, T.bound(from), nil) and
              T.slot?(rule, start, T.bound(from)) do
       slot = %{"version" => v["id"], "start" => NaiveDateTime.to_iso8601(start)}
 
@@ -645,7 +667,60 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
     end
   end
 
-  defp binds(_, _), do: []
+  defp binds(_, _, _), do: []
+
+  # What recording a pattern does beside its own row: the one-off's held
+  # occurrence bound to its slot, and a remap proposed for each minted
+  # occurrence it stops generating (kumbukumbu/memory#13, #14).
+  defp pattern_rows(c, pattern, rows, accepting \\ false) do
+    rows = rows ++ binds(c, pattern, accepting)
+    rows ++ remap_proposals(c, rows)
+  end
+
+  # What recording a one-off time does beside its own row: a recurring
+  # event's open versions end at the change (kumbukumbu/memory#13).
+  defp time_rows(c, time, rows) do
+    if time["supersedes"], do: rows, else: ends(c) ++ rows
+  end
+
+  # Accepting a pass's proposal records it as hers (kumbukumbu/memory#22),
+  # so it does what her recording it does, by the same code.
+  defp accepting(c, %{"op" => "pattern"} = p, accept), do: pattern_rows(c, p, [accept], true)
+  defp accepting(c, %{"op" => "time"} = p, accept), do: time_rows(c, p, [accept])
+  defp accepting(_c, _p, accept), do: [accept]
+
+  # A pass proposes a pattern or a time only naming its evidence
+  # (kumbukumbu/memory#22).
+  defp evidenced(c, a) do
+    if pass?(c) and Enum.reject(List.wrap(a["evidence"]), &(&1 in [nil, ""])) == [],
+      do:
+        refuse("A pass's proposal names its evidence: give evidence, the citations it rests on."),
+      else: :ok
+  end
+
+  # A status correcting an earlier one on the same occurrence supersedes
+  # it (kumbukumbu/memory#23); reinstated says only that the earlier one
+  # was wrong.
+  defp earlier_status(_c, _id, "reinstated", nil),
+    do: refuse("Reinstated corrects an earlier status: give supersedes, its id.")
+
+  defp earlier_status(_c, _id, _status, nil), do: {:ok, nil}
+
+  defp earlier_status(c, id, _status, old) do
+    if Enum.any?(
+         c.doc.history,
+         &(&1["id"] == old and &1["op"] == "status" and &1["occurrence"] == id)
+       ),
+       do: {:ok, old},
+       else: refuse("Name an earlier status of this occurrence to correct.")
+  end
+
+  defp considered_rows(c, key) do
+    [vid, start] = String.split(key, "@", parts: 2)
+    slot = %{"version" => vid, "start" => start}
+    minted = for occ <- c.doc.event.occurrences, occ.slot == slot, do: find(c, occ.row)
+    [find(c, vid) | minted]
+  end
 
   # A minted occurrence no version generates any more: the platform
   # proposes the nearest slot of what is now in force, within a week and
@@ -713,6 +788,7 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
 
   defp status_when("cancelled", _), do: {:ok, nil}
   defp status_when("postponed", nil), do: {:ok, nil}
+  defp status_when("reinstated", _), do: {:ok, nil}
   defp status_when(_, nil), do: refuse("A move gives the new time as when.")
   defp status_when(_, w), do: checked(T.once(w))
 
@@ -722,6 +798,7 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
   defp checked(ok), do: ok
 
   defp status_words("cancelled", _), do: "Cancelled"
+  defp status_words("reinstated", _), do: "Reinstated: the earlier status was wrong"
   defp status_words("postponed", nil), do: "Postponed, new time not known"
   defp status_words("postponed", w), do: "Postponed to " <> T.once_words(w)
   defp status_words("moved", w), do: "Moved to " <> T.once_words(w)

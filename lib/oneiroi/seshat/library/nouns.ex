@@ -297,16 +297,19 @@ defmodule Oneiroi.Seshat.Library.Nouns do
          {:ok, labels} <- narrow(id, meta.labels || @unknown, a),
          {:ok, observed} <-
            observed(a["observed"] || meta[:at] || DateTime.to_iso8601(Clock.now())) do
-      if a["inference"] == true and not String.starts_with?(ref, "transcript/"),
-        do: refuse("An inference cites your reasoning turn."),
-        else:
-          {:ok,
-           %{
-             "source" => ref,
-             "observed" => observed,
-             "labels" => labels,
-             "sources" => Map.get(meta, :sources, [])
-           }}
+      fields = %{
+        "source" => ref,
+        "observed" => observed,
+        "labels" => labels,
+        "sources" => Map.get(meta, :sources, [])
+      }
+
+      # Her own reasoning is kept marked as hers (kumbukumbu/memory#13).
+      cond do
+        a["inference"] != true -> {:ok, fields}
+        String.starts_with?(ref, "transcript/") -> {:ok, Map.put(fields, "inference", true)}
+        true -> refuse("An inference cites your reasoning turn.")
+      end
     end
   end
 
