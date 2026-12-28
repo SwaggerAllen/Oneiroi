@@ -42,11 +42,21 @@ defmodule Oneiroi.Seshat.Sheet.Checkins do
   `threads/checkin-<day>-<name>` opened with the check-in's words,
   idempotently by its path, its result the thread. The day is the local
   day of the task's `scheduled_for`; with no timing, the household's
-  local day now.
+  local day when the step first runs, which `opening/1` fixes and the run
+  records first, so a retry opens the same day's thread.
   """
-  def run_step(%{household_id: h, act: %{settings: s}, task: %{timing: t}}) do
-    Household.open_checkin(h, s["name"], s["label"], day(h, t))
+  def run_step(%{household_id: h, act: %{settings: s}, task: %{timing: t}} = ctx) do
+    day =
+      case get_in(ctx, [:run, :recorded]) do
+        %{"day" => day} when is_binary(day) -> day
+        _ -> day(h, t)
+      end
+
+    Household.open_checkin(h, s["name"], s["label"], day)
   end
+
+  @doc "`checkin.thread`'s opening (sunna/checkins#8): the thread's day, recorded on the run before it is opened."
+  def opening(%{household_id: h, task: %{timing: t}}), do: {:ok, %{"day" => day(h, t)}}
 
   defp day(h, t) do
     case Sunna.scheduled_local(t) do

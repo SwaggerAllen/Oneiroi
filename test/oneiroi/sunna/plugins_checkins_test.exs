@@ -14,12 +14,19 @@ defmodule Oneiroi.Sunna.PluginsCheckinsTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Nisaba.Provider.Fake
+  alias Oneiroi.Seshat.Sheet.Checkins, as: HouseCheckins
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Checkins.Claims
   alias Oneiroi.Sunna.Checkins.Steps
+  alias Oneiroi.Sunna.Commands.ChangeCheckinRun
   alias Oneiroi.Sunna.Commands.ScheduleRouter
+  alias Oneiroi.Sunna.Commands.WorkRouter
   alias Oneiroi.Sunna.FreeTime.FreeTimes
+  alias Oneiroi.Sunna.Queue
   alias Oneiroi.Sunna.Schedules.Service, as: ScheduleService
+  alias Oneiroi.Sunna.Work.Loop
+  alias Oneiroi.Sunna.Work.StepRuns
+  alias Oneiroi.Test.RunsPlugin
 
   setup do
     Clock.Fake.put(~U[2026-12-10 06:00:00.000000Z])
@@ -339,8 +346,10 @@ defmodule Oneiroi.Sunna.PluginsCheckinsTest do
     # The scheduler: the claim, the opening, the steps' start, the holds and
     # the conversion (sunna/checkins), the schedule aggregates (resident and
     # household), the tick and the clock. The queue: its aggregates,
-    # service, reads, rules (the plugin registry aside), events and the work
-    # line. The task page: its controller and its JSON.
+    # service, reads, rules (the plugin registry aside), events, the work
+    # line and its runs (systems/sunna/queue.md's and work.md's paths). The
+    # task page: its controllers, its JSON and its channel (the client's
+    # page is the client's own check).
     root = Path.expand("../../..", __DIR__)
 
     dirs =
@@ -348,8 +357,10 @@ defmodule Oneiroi.Sunna.PluginsCheckinsTest do
          lib/oneiroi/sunna/tick lib/oneiroi/sunna/clock lib/oneiroi/sunna/clock.ex
          lib/oneiroi/gaia/household/checkins.ex lib/oneiroi/sunna/queue lib/oneiroi/sunna/queue.ex
          lib/oneiroi/sunna/rules lib/oneiroi/sunna/rules.ex lib/oneiroi/sunna/work lib/oneiroi/sunna/work.ex
-         lib/oneiroi/sunna/events/queue.ex lib/oneiroi/sunna/backlog
-         lib/oneiroi_web/controllers/queue_controller.ex lib/oneiroi_web/controllers/queue_json.ex)
+         lib/oneiroi/sunna/events/queue.ex lib/oneiroi/sunna/backlog lib/oneiroi/sunna/plugin.ex
+         lib/oneiroi_web/controllers/queue_controller.ex lib/oneiroi_web/controllers/queue_json.ex
+         lib/oneiroi_web/controllers/work_controller.ex lib/oneiroi_web/controllers/work_json.ex
+         lib/oneiroi_web/channels/house_channel.ex)
 
     # The plugins themselves and their registry are what names them.
     plugins =
@@ -367,7 +378,10 @@ defmodule Oneiroi.Sunna.PluginsCheckinsTest do
 
     assert length(files) > 50
 
-    branch = ~r/checkin[.-](thread|reply)|(resident|house)-checkin|"check-ins"|-checkin"/
+    # A plugin key, a step type (whole or as a prefix), a template name, a
+    # project slug.
+    branch =
+      ~r/checkin[.-](thread|reply)|(resident|house)-checkin|"check-ins"|-checkin"|"checkin-|checkin-"|checkin_(reply|thread)/
 
     hits =
       for f <- files,
@@ -566,11 +580,279 @@ defmodule Oneiroi.Sunna.PluginsCheckinsTest do
     # Its layer is open, and Work.start_step/3 started it by who holds it.
     assert draft.status == "active"
 
-    # No one-turn run is claimed for it: its line starts it (sunna/work#9).
+    # No one-turn run is claimed for it: its line starts it (sunna/work#9),
+    # a draft's own run with a draft's guidance.
     refute Enum.any?(runs(c.id), &(&1.act == draft.act_id))
+
+    assert %{plugin: "queue.draft@1"} =
+             StepRuns.latest(c.id, c.h, draft.act_id)
+
+    assert Sunna.Rules.plugins_close(draft) == Sunna.Rules.plugins_close(%{type: "draft"})
+
+    # Her finish closes it, as a draft's close rule says, and the morning happened.
+    her = Actor.new(:resident, c.id)
+    assert :ok = Sunna.queue_finish(c.h, t.number, draft.act_id, %{}, her)
+    assert page(c, t.number).task.status == "complete"
+    assert %{status: "happened"} = Enum.find(occurrences(c), &(&1.key == "morning"))
   end
 
   test "checkins#10: the night's chain is scenes, people, behaviour, then free time", _c do
     assert FreeTimes.night_chain() == ["scene", "people", "behaviour"]
+  end
+
+  # ---- wave 2: what the integrated tree leaves to finish ----
+
+  defp by_hand(c, actor, settings \\ %{}) do
+    Sunna.queue_open_task(
+      c.h,
+      %{
+        project: "check-ins",
+        slug: "by-hand",
+        title: "By hand",
+        outcome: "the house checks in",
+        template: "house-checkin",
+        settings: Map.merge(%{"1.1" => %{"name" => "byhand", "label" => "By hand"}}, settings)
+      },
+      actor
+    )
+  end
+
+  test "checkins#8: opened by hand with no timing, the thread's day is the household's when it first runs, recorded on the run, and a retry the next day opens that day's thread",
+       c do
+    _b = resident(c)
+    Clock.Fake.put(~U[2026-12-10 23:59:00.000000Z])
+    {:ok, n} = by_hand(c, c.a)
+    assert is_nil(page(c, n).task.timing)
+    # The platform's step starts in a task with a backlog place too.
+    :ok = StepRuns.advance(c.h, n)
+    first = run(c.h)
+    assert first.state == "claimed"
+    # Its opening is recorded on the run before the thread is opened, and
+    # then the job stops.
+    assert {:ok, ctx} =
+             HouseCheckins.opening(Steps.ctx(first, act(c, n, "1.1"), page(c, n)))
+
+    record_opened(first, ctx)
+    assert %{data: %{"day" => "2026-12-10"}} = run(c.h)
+    :ok = Steps.cut(run(c.h), "job left behind")
+
+    # Past midnight, its retry reads the day the first run fixed.
+    Clock.Fake.put(~U[2026-12-11 00:10:00.000000Z])
+    :ok = StepRuns.advance(c.h, n)
+    retry = run(c.h)
+    assert retry.number == 2 and retry.data == %{"day" => "2026-12-10"}
+    :ok = perform(c.h)
+    assert %{state: "done", reason: "threads/checkin-2026-12-10-byhand"} = run(c.h)
+    assert [[%{status: "done"}], _replies] = page(c, n).layers
+  end
+
+  test "checkins#8: with no recorded day, the opening fixes the household's day before the thread opens",
+       c do
+    Clock.Fake.put(~U[2026-12-10 23:59:00.000000Z])
+    {:ok, n} = by_hand(c, c.a)
+    :ok = StepRuns.advance(c.h, n)
+    :ok = perform(c.h)
+
+    assert %{data: %{"day" => "2026-12-10"}, reason: "threads/checkin-2026-12-10-byhand"} =
+             run(c.h)
+
+    p = page(c, n)
+    names = Enum.map(p.history, & &1.what)
+
+    assert Enum.find_index(names, &(&1 == "run opened")) <
+             Enum.find_index(names, &(&1 == "run done"))
+  end
+
+  defp act(c, n, id), do: page(c, n).layers |> List.flatten() |> Enum.find(&(&1.act_id == id))
+
+  defp record_opened(r, data) do
+    {:ok, [_]} =
+      WorkRouter.dispatch_sited(%ChangeCheckinRun{
+        id: r.id,
+        household: r.household,
+        task: r.task,
+        act: r.act,
+        run_id: r.run_id,
+        action: "opened",
+        data: data,
+        actor: Actor.new(:job, "schedule"),
+        at: Clock.now()
+      })
+  end
+
+  test "A85 (check-in templates): B opening house-checkin is refused A's words; opened without them, A's reply has the default",
+       c do
+    b = resident(c)
+    her = Actor.new(:resident, b)
+    a_a = "resident:" <> c.id
+
+    assert {:error, %{kind: :sunna_queue_setting_refused} = e} =
+             by_hand(c, her, %{"2.1/#{a_a}" => %{"words" => "How did the call go?"}})
+
+    assert inspect(e) =~ "words is the witness's to set"
+
+    {:ok, n} = by_hand(c, her)
+    mine = page(c, n).layers |> List.last() |> Enum.find(&(&1.assignee == a_a))
+    refute Map.has_key?(mine.settings || %{}, "words")
+    [words] = for s <- Sunna.Rules.plugins_settings(mine), s.name == "words", do: s
+    assert words.absent == :default
+  end
+
+  test "A86 (check-in templates): the witness's words for A in the house's check-in are A's and his to read; B sees only that they are set",
+       c do
+    b = resident(c)
+    a_a = "resident:" <> c.id
+    {:ok, n} = by_hand(c, c.a, %{"2.1/#{a_a}" => %{"words" => "How did the call go?"}})
+    mine = page(c, n).layers |> List.last() |> Enum.find(&(&1.assignee == a_a))
+    assert mine.settings["words"] == "How did the call go?"
+    assert Queue.settings_seen(mine, a_a)["words"] == "How did the call go?"
+    assert Queue.settings_seen(mine, "witness:" <> c.h)["words"] == "How did the call go?"
+    assert Queue.settings_seen(mine, "resident:" <> b)["words"] == "set"
+  end
+
+  defp add_review(c, b) do
+    assert :ok =
+             Sunna.queue_template_gate(
+               c.h,
+               "house-checkin",
+               %{
+                 change: "add",
+                 position: 3,
+                 spec: %{
+                   "name" => "Read the evening",
+                   "assignee" => "resident:" <> b,
+                   "artifact" => "thread"
+                 },
+                 note: "B reads the evening"
+               },
+               c.a
+             )
+  end
+
+  defp evening(c, b) do
+    house_at(c, ~U[2026-12-10 19:00:00.000000Z])
+    [t] = tasks(c)
+    :ok = perform(c.h)
+    :ok = perform(c.id)
+    :ok = perform(b)
+    t
+  end
+
+  test "A54: a review added to house-checkin by the gate act opens the evening with three layers, reads the thread, and the occurrence happens only once she approves; changes are refused",
+       c do
+    b = house(c, :agreed)
+    add_review(c, b)
+    t = evening(c, b)
+    p = page(c, t.number)
+    assert [[_thread], [_, _], [review]] = p.layers
+    assert review.type == "review" and review.assignee == "resident:" <> b
+    assert review.status == "active"
+    assert review.slot == "thread"
+    # The thread step's result is in the slot.
+    assert review.artifact == "threads/checkin-2026-12-10-evening"
+    assert [%{status: s}] = Sunna.checkin_occurrences(:house, c.h)
+    refute s == "happened"
+    {_r, note} = review_note(c, b, t.number, review)
+    assert note =~ "threads/checkin-2026-12-10-evening"
+
+    her = Actor.new(:resident, b)
+    [reply | _] = Enum.at(p.layers, 1)
+
+    assert {:error, e} =
+             Sunna.queue_decide(
+               c.h,
+               t.number,
+               review.act_id,
+               %{outcome: "changes", note: "Say more", return_to: reply.act_id},
+               her
+             )
+
+    assert inspect(e) =~ "done check-in reply can't be reopened"
+
+    assert :ok =
+             Sunna.queue_decide(
+               c.h,
+               t.number,
+               review.act_id,
+               %{outcome: "approved", note: "Good evening", pin: "abc123"},
+               her
+             )
+
+    assert page(c, t.number).task.status == "complete"
+    assert [%{status: "happened"}] = Sunna.checkin_occurrences(:house, c.h)
+  end
+
+  test "A54 (expired): her review still open at the next claim, the occurrence reads expired",
+       c do
+    b = house(c, :agreed)
+    add_review(c, b)
+    t = evening(c, b)
+    house_at(c, ~U[2026-12-11 19:00:00.000000Z])
+    assert %{status: "dropped"} = page(c, t.number).task
+
+    assert %{status: "expired"} =
+             Enum.find(Sunna.checkin_occurrences(:house, c.h), &(&1.day == "2026-12-10"))
+  end
+
+  # Her review's run as her line starts it: its run and its first note.
+  defp review_note(c, b, n, review) do
+    r = StepRuns.latest(b, c.h, review.act_id)
+    assert r, "her review's run was not claimed"
+    page = page(c, n)
+    {r, Loop.first_note(b, nil, page, review)}
+  end
+
+  test "A53 (settlement): a crash after Monday's task is settled and before its drop is finished by the next tick, settling before it drops",
+       c do
+    template(c, "settled-day", [
+      reply_step("resident"),
+      [%{name: "Tidy", type: "test-platform"}]
+    ])
+
+    {:ok, _} =
+      Sunna.set_checkin(c.id, "morning", "Morning", "07:00", c.a, template: "settled-day")
+
+    at(c, ~U[2026-12-10 07:00:00.000000Z])
+    _ = fail(c.id)
+    [monday] = tasks(c)
+
+    # A settlement that fails holds the drop: nothing is dropped.
+    RunsPlugin.settle_fails(c.h, monday.number, true)
+    Clock.Fake.put(~U[2026-12-11 07:00:00.000000Z])
+    claim_only(c, "2026-12-11")
+    at(c, ~U[2026-12-11 07:01:00.000000Z])
+    assert %{status: "open"} = page(c, monday.number).task
+    assert [_ | _] = RunsPlugin.settled(c.h, monday.number)
+
+    # Settled, then the process stops before the drop: the next tick drops it, once.
+    RunsPlugin.settle_fails(c.h, monday.number, false)
+    :ok = Sunna.Work.settle_task(c.h, monday.number)
+    at(c, ~U[2026-12-11 07:02:00.000000Z])
+    assert %{status: "dropped", note: "Expired at claim" <> _} = page(c, monday.number).task
+    at(c, ~U[2026-12-11 07:03:00.000000Z])
+    assert [%{status: "open"}, %{status: "dropped"}] = tasks(c)
+    drops = Enum.count(page(c, monday.number).history, &(&1.what == "dropped"))
+    assert drops == 1
+  end
+
+  test "checkins#9 (3): a house check-in opened by hand under the name and on the day of the scheduled one answers in the same thread",
+       c do
+    b = house(c, :agreed)
+    t = evening(c, b)
+    [[thread], _] = page(c, t.number).layers
+    Clock.Fake.put(~U[2026-12-10 20:00:00.000000Z])
+
+    {:ok, n} =
+      by_hand(c, c.a, %{"1.1" => %{"name" => "evening", "label" => "Evening, again"}})
+
+    :ok = StepRuns.advance(c.h, n)
+    :ok = perform(c.h)
+    [[again], _] = page(c, n).layers
+    assert again.status == "done"
+    assert Steps.ctx(run(c.h), again, page(c, n)).task.timing == nil
+    assert run(c.h).reason == "threads/checkin-2026-12-10-evening"
+    assert thread.status == "done"
+    # The hand-opened task has a backlog place and never expires.
+    assert Queue.backlog_place?(page(c, n).task)
   end
 end

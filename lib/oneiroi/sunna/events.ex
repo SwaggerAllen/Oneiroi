@@ -28,9 +28,10 @@ defmodule Oneiroi.Sunna.Events do
     # `roles` (the holder of each role the template leaves open) and
     # `holds` (sunna/checkins#6); nil on an older event, filled once by
     # the conversion (`CheckinsConverted`, sunna/checkins#9).
+    # Its upcaster fills a value (the dates), so it is written by hand
+    # (`added:` is for an identity upcast alone); the new fields read nil.
     use Oneiroi.Event,
       version: 3,
-      added: [:template, :project, :roles, :holds],
       fields: [
         :id,
         :key,
@@ -56,7 +57,6 @@ defmodule Oneiroi.Sunna.Events do
     # today waits for tomorrow (spec §6.7). Versions 2 and 3 as CheckinSet's.
     use Oneiroi.Event,
       version: 3,
-      added: [:template, :project, :roles, :holds],
       fields: [
         :id,
         :key,
@@ -95,9 +95,13 @@ defmodule Oneiroi.Sunna.Events do
   end
 
   defmodule CheckinRunChanged do
+    # Version 2 adds `data` (sunna/checkins#8): what an `opened` run
+    # records before its delivery, string keys only (the thread's day),
+    # which a retry's claim carries from the run it follows.
     use Oneiroi.Event,
-      version: 1,
-      fields: [:id, :household, :task, :act, :run_id, :action, :turn, :reason, :number]
+      version: 2,
+      added: [:data],
+      fields: [:id, :household, :task, :act, :run_id, :action, :turn, :reason, :number, :data]
   end
 
   # A step's run on the holder's work stream (sunna/work#9, #10): its

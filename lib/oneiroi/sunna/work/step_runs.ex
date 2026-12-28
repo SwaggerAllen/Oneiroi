@@ -49,6 +49,7 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
   alias Oneiroi.Sunna.Commands.ChangeStepRun
   alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Error
+  alias Oneiroi.Sunna.Ports
   alias Oneiroi.Sunna.Queue
   alias Oneiroi.Sunna.Rules
   alias Oneiroi.Sunna.Rules.Assignee
@@ -191,10 +192,10 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
     h = page.task.household_id
     m = manifest(a)
 
-    # A check-in's own steps run by the check-ins' machinery until they
-    # move onto this start; only a plugin's step of such a task is here.
-    if String.starts_with?(a.type, "checkin-"),
-      do: :ok,
+    # A plugin step whose delivery is its own (its impl runs the step, one
+    # turn or none) runs under the scheduled steps' run fence, in any task.
+    if Ports.impl!(:scheduled_steps).runs_step?(a),
+      do: Ports.impl!(:scheduled_steps).advance_task(h, page.task.number),
       else: start_held(page, a, m, h)
   end
 
