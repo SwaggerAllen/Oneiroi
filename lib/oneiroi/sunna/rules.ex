@@ -295,6 +295,18 @@ defmodule Oneiroi.Sunna.Rules do
   @doc "See `Gates.loose_reviews/1`."
   defexport(gates_loose_reviews(layers), span: false, do: Gates.loose_reviews(layers))
 
+  @doc "See `Gates.given_review_change/3`."
+  defexport(gates_given_review_change(template_layers, given_layers, slots),
+    span: false,
+    do: Gates.given_review_change(template_layers, given_layers, slots)
+  )
+
+  @doc "See `Gates.template_sheet/3`."
+  defexport(gates_template_sheet(layers, drops, viewer_kind),
+    span: false,
+    do: Gates.template_sheet(layers, drops, viewer_kind)
+  )
+
   @doc "See `Gates.review_change/3`."
   defexport(gates_review_change(old, before_ids, layers),
     span: false,

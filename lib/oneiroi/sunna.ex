@@ -52,6 +52,10 @@ defmodule Oneiroi.Sunna do
       Events.Queue.ArtifactRepointed,
       # oneiroi:allow unwrapped_export an event seshat's QueueIndex or truss's LetterWakes matches
       Events.Queue.BatchSorted,
+      # oneiroi:allow unwrapped_export an event seshat's QueueIndex matches (sunna/queue#29)
+      Events.Queue.GateAdded,
+      # oneiroi:allow unwrapped_export an event seshat's QueueIndex matches (sunna/queue#29)
+      Events.Queue.GateDropped,
       # oneiroi:allow unwrapped_export an event seshat's QueueIndex or truss's LetterWakes matches
       Events.Queue.MergedByPlatform,
       # oneiroi:allow unwrapped_export an event seshat's QueueIndex or truss's LetterWakes matches
@@ -1134,6 +1138,13 @@ defmodule Oneiroi.Sunna do
           :ok | {:error, term()}
   defexport(queue_template_gate(household_id, name, attrs, actor),
     do: Queue.template_gate(household_id, name, attrs, actor)
+  )
+
+  @doc "A template's gate sheet (sunna/queue#29), as the viewer may act on it."
+  @spec queue_template_gate_sheet(String.t(), String.t(), Oneiroi.Actor.t()) ::
+          map() | nil | {:error, term()}
+  defexport(queue_template_gate_sheet(household_id, name, viewer),
+    do: Queue.template_gate_sheet(household_id, name, viewer)
   )
 
   @doc "A task's gate sheet (sunna/queue#29), as the viewer may act on it."

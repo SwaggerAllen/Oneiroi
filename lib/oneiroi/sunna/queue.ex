@@ -246,8 +246,10 @@ defmodule Oneiroi.Sunna.Queue do
   @doc "See `Reads.state/1`."
   defexport(state(household_id), do: Reads.state(household_id))
 
-  @doc "See `Reads.task/2`."
-  defexport(task(household_id, number), do: Reads.task(household_id, number))
+  @doc "See `Reads.task/2`, with `Reads.with_folders/2`'s folder listings."
+  defexport(task(household_id, number),
+    do: household_id |> Reads.task(number) |> Reads.with_folders(household_id)
+  )
 
   @doc "See `Reads.tasks/1`."
   defexport(tasks(household_id), do: Reads.tasks(household_id))
@@ -388,6 +390,11 @@ defmodule Oneiroi.Sunna.Queue do
   @doc "See `Service.template_gate/4`."
   defexport(template_gate(household_id, name, attrs, actor),
     do: Service.template_gate(household_id, name, attrs, actor)
+  )
+
+  @doc "See `Service.template_gate_sheet/3`."
+  defexport(template_gate_sheet(household_id, name, viewer),
+    do: Service.template_gate_sheet(household_id, name, viewer)
   )
 
   @doc "See `Service.gate_sheet/3`."
