@@ -7,6 +7,8 @@ import { installApi, type ApiMocks } from '../../stories/mockApi';
 import { WorkHome } from '../App';
 import { Sessions } from '../chat/Sessions';
 import { schedule, session } from '../chat/storyData';
+import { LiveContext } from '../live/context';
+import type { Live, SessionEvents } from '../live/live';
 import { useDrafts } from '../state/drafts';
 import { useNavMemory } from '../state/nav';
 import { SubjectContext, type Subject } from '../state/resident';
@@ -213,6 +215,77 @@ describe('his first message opens her session (client#43, sunna/work#5)', () => 
     expect(screen.queryByText(/exists/)).toBeNull();
     expect(box()).toBeNull();
     expect(householdTaskSessionOpen).not.toHaveBeenCalled();
+  });
+});
+
+describe('a session made private while it is open (sunna/work#3)', () => {
+  /** A Live whose session channel the test drives; the rest joins nothing. */
+  function fakeLive() {
+    const joined: { residentId: string; key: string; on: SessionEvents }[] = [];
+    const live = {
+      session: (residentId: string, key: string, on: SessionEvents) => {
+        joined.push({ residentId, key, on });
+        return () => undefined;
+      },
+      house: () => () => undefined,
+      workspace: () => () => undefined,
+      run: () => () => undefined,
+    } as unknown as Live;
+    return { live, joined };
+  }
+
+  function mountLive(at: string, mocks: ApiMocks, live: Live) {
+    installApi({ ...queueApi, residents, ...mocks });
+    startAt(at);
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(
+      <QueryClientProvider client={queries}>
+        <LiveContext.Provider value={live}>
+          <SubjectContext.Provider value={WORK}>
+            <WorkHome />
+          </SubjectContext.Provider>
+        </LiveContext.Provider>
+      </QueryClientProvider>,
+    );
+  }
+
+  const lockedSessions = {
+    residents: [{ ...taskSessions.residents[0], readable: false, writable: false, locked_reason: 'opened_before_consent' as const }, taskSessions.residents[1]],
+    worker: taskSessions.worker,
+  };
+
+  it('on locked: her words go at once and the entry reads again, turning locked, with no box', async () => {
+    let locked = false;
+    const householdTaskSessions = vi.fn(() => (locked ? lockedSessions : taskSessions));
+    const transcriptPage = vi.fn(async () => workTranscript);
+    const { live, joined } = fakeLive();
+    mountLive('#/work/chat/session/1/r1', { householdTaskSessions, transcriptPage, queueTask: taskPageQuestions }, live);
+    expect(await screen.findByText(/the lake is where the river stops being one thing/)).toBeTruthy();
+    await waitFor(() => expect(joined.some((j) => j.key === 'work-1-r1')).toBe(true));
+    const reads = householdTaskSessions.mock.calls.length;
+    locked = true;
+    joined.find((j) => j.key === 'work-1-r1')?.on.locked?.('private');
+    await waitFor(() => expect(householdTaskSessions.mock.calls.length).toBeGreaterThan(reads));
+    expect(await screen.findByText(/This session opened before she agreed/)).toBeTruthy();
+    expect(screen.queryByText(/the lake is where the river stops being one thing/)).toBeNull();
+    expect(box()).toBeNull();
+  });
+
+  it('on locked, before the entry has read again: the cached words are dropped, not kept on screen', async () => {
+    let locked = false;
+    const transcriptPage = vi.fn(async () => {
+      if (locked) throw new RequestFailed(404, null);
+      return workTranscript;
+    });
+    // The sessions read lags: it still answers readable.
+    const { live, joined } = fakeLive();
+    mountLive('#/work/chat/session/1/r1', { householdTaskSessions: (_task: number) => taskSessions, transcriptPage, queueTask: taskPageQuestions }, live);
+    expect(await screen.findByText(/the lake is where the river stops being one thing/)).toBeTruthy();
+    await waitFor(() => expect(joined.some((j) => j.key === 'work-1-r1')).toBe(true));
+    locked = true;
+    joined.find((j) => j.key === 'work-1-r1')?.on.locked?.('private');
+    await waitFor(() => expect(screen.queryByText(/the lake is where the river stops being one thing/)).toBeNull());
+    expect(await screen.findByText('Its words could not be read here.')).toBeTruthy();
   });
 });
 

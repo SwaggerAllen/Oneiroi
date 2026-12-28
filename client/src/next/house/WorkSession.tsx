@@ -130,7 +130,7 @@ export function WorkSession({ overview: q, task, who, threads, onBack }: { overv
             {read.isPending && <p className={chat.system}>Reading the task's sessions…</p>}
             {read.isError && <p className={chat.system}>The task's sessions could not be read.</p>}
             {read.data && !entry && !worker && <p className={chat.system}>{who === 'worker' ? 'This task has no worker.' : 'She has no entry on this task.'}</p>}
-            {entry && <ResidentSession entry={entry} />}
+            {entry && <ResidentSession task={task} entry={entry} />}
             {worker && read.data && <WorkerView task={task} worker={worker} residents={read.data.residents} threads={threads} />}
           </div>
         </ScrollArea>
@@ -141,7 +141,7 @@ export function WorkSession({ overview: q, task, who, threads, onBack }: { overv
 }
 
 /** Her session's words where the server lets the viewer read them; otherwise only that it exists, or, with none yet, that there is none; no read is asked for. */
-function ResidentSession({ entry }: { entry: TaskSessionEntry }) {
+function ResidentSession({ task, entry }: { task: number; entry: TaskSessionEntry }) {
   const lock = lockOf(entry);
   const none = <p className={chat.system}>{NONE[entry.writable ? 'writable' : (lock ?? 'closed')]}</p>;
   if (entry.state === 'none') return none;
@@ -149,7 +149,7 @@ function ResidentSession({ entry }: { entry: TaskSessionEntry }) {
   if (!entry.session_key) return none;
   return (
     <>
-      <Transcript residentId={entry.resident_id} sessionKey={entry.session_key} />
+      <Transcript task={task} residentId={entry.resident_id} sessionKey={entry.session_key} />
       {entry.state === 'closed' && <p className={chat.system}>The task is closed: its sessions read, and take no message.</p>}
       {entry.state === 'open' && !entry.writable && <p className={chat.system}>You can read this session; it takes no message from you.</p>}
     </>
@@ -159,7 +159,7 @@ function ResidentSession({ entry }: { entry: TaskSessionEntry }) {
 const PAGE = 60;
 
 /** The session's transcript through the conversation's own read, its messages drawn as the chat draws them, live on its channel. */
-function Transcript({ residentId, sessionKey }: { residentId: string; sessionKey: string }) {
+function Transcript({ task, residentId, sessionKey }: { task: number; residentId: string; sessionKey: string }) {
   const [limit, setLimit] = useState(PAGE);
   const key = sessionsKey(residentId, 'work', sessionKey);
   const page = useQuery({ queryKey: [...key, limit], queryFn: () => api.transcriptPage(residentId, sessionKey, limit) });
@@ -169,10 +169,16 @@ function Transcript({ residentId, sessionKey }: { residentId: string; sessionKey
     if (!live) return undefined;
     const again = () => void queries.invalidateQueries({ queryKey: key });
     const quiet = () => undefined;
-    return live.session(residentId, sessionKey, { joined: again, started: quiet, status: quiet, turn: again, settled: again, failed: again });
+    // Made private while open (sunna/work#3): her words leave the cache at once, and the task's sessions read again, so the entry turns locked.
+    const locked = () => {
+      // Reset, not removed: the open read forgets its words now and asks again, which the server refuses.
+      void queries.resetQueries({ queryKey: key });
+      void queries.invalidateQueries({ queryKey: taskSessions(task) });
+    };
+    return live.session(residentId, sessionKey, { joined: again, started: quiet, status: quiet, turn: again, settled: again, failed: again, locked });
     // The key is the resident's and the session's: those two are the dependencies.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [live, residentId, sessionKey, queries]);
+  }, [live, task, residentId, sessionKey, queries]);
   // A refusal shows no words: the server's answer is all there is to say.
   if (page.isError) return <p className={chat.system}>Its words could not be read here.</p>;
   if (!page.data) return <p className={chat.system}>Reading the session…</p>;
@@ -210,7 +216,8 @@ function SessionBox({ overview: q, task, entry }: { overview: QueueOverview; tas
     opened.current = key;
     return key;
   };
-  const sessionKey = entry.session_key ?? opened.current;
+  // The ref is read only when sending; the box reads again what the entry's key names.
+  const sessionKey = entry.session_key;
   return (
     <Composer
       label={`Talk with ${entry.name}`}
