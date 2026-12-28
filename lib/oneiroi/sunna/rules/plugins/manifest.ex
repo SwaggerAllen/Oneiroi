@@ -1,0 +1,60 @@
+defmodule Oneiroi.Sunna.Rules.Plugins.Manifest do
+  @moduledoc """
+  An activity plugin's manifest (sunna/queue#26): what the queue does for
+  one kind of activity, as data. Every field describes the activity and
+  none where it is used: no field names a schedule, an occurrence or an
+  expiry, and none adds, drops or alters a gate.
+
+  Runtime callbacks (an opening, the nothing-to-do check, a settlement)
+  are named by `impl`, a module given as an atom so the pure rules name
+  no module above them (`Oneiroi.Sunna.Plugin` is the behaviour).
+  """
+
+  @enforce_keys [:key, :version, :plugin, :verbs]
+  defstruct [
+    # "queue.send"
+    :key,
+    # 1
+    :version,
+    # the household-enable unit: "queue", "checkin", "influencer"
+    :plugin,
+    # the activity types it serves, as the queue's grammar spells them
+    verbs: [],
+    # :document | :pr | :thread | :folder | :none
+    artifact: :none,
+    # eligible holders: :resident | :coder | :witness | :platform | :reader
+    holders: [],
+    # [%{name, kind, bound, set_by: [:witness | :owner | :opener | :template | :schedule], absent}]
+    settings: [],
+    # the prompt name its runs receive, or nil (sunna/queue#38)
+    guidance: nil,
+    # [%{name, source, budget, absent}] (sunna/queue#38)
+    variables: [],
+    # what a finish requires, an atom the queue reads
+    close: :finish,
+    # nil, or %{destination: d, action: a} (sunna/queue#28)
+    external_action: nil,
+    # %{reopen: :allowed | {:refused, words}, retry: atom}
+    returns: %{reopen: :allowed},
+    # advice only (sunna/queue#29): [%{after: true, name: words}]
+    suggested_reviews: [],
+    # [%{key, words}] (sunna/queue#34)
+    preconditions: [],
+    # [%{name, scope: :root | :task, fields, initial, opening_fields}] (sunna/queue#39)
+    state_files: [],
+    # whether it has an opening (sunna/work#10)
+    opening: false,
+    # whether its runs write a run folder (sunna/queue#40)
+    run_folder: false,
+    # %{turns_to: :line | :main_chat | :platform, turn_bound: n, owes_finish: bool, unwakeable: :wait | :skip}
+    run: %{turns_to: :line, turn_bound: 1, owes_finish: true, unwakeable: :wait},
+    # whether it declares the nothing-to-do check (sunna/queue#35)
+    nothing_to_do: false,
+    # whether it declares a settlement (sunna/queue#37)
+    settlement: false,
+    # the module implementing its callbacks, as an atom, or nil
+    impl: nil
+  ]
+
+  @type t :: %__MODULE__{}
+end

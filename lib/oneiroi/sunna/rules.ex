@@ -8,7 +8,9 @@ defmodule Oneiroi.Sunna.Rules do
     ],
     exports: [
       # oneiroi:allow unwrapped_export a struct the subsystems match (%Assignee{kind: :coder}); no function is a pattern
-      Assignee
+      Assignee,
+      # oneiroi:allow unwrapped_export a struct the subsystems match (%Manifest{}); no function is a pattern
+      Plugins.Manifest
     ]
 
   use Oneiroi.Subsystem, system: :sunna, slug: :rules
@@ -16,6 +18,7 @@ defmodule Oneiroi.Sunna.Rules do
   alias Oneiroi.Sunna.Rules.Assignee
   alias Oneiroi.Sunna.Rules.Errors
   alias Oneiroi.Sunna.Rules.Graph
+  alias Oneiroi.Sunna.Rules.Plugins
   alias Oneiroi.Sunna.Rules.QueueRules
   alias Oneiroi.Sunna.Rules.Slots
   alias Oneiroi.Sunna.Rules.WorkDecision
@@ -180,6 +183,36 @@ defmodule Oneiroi.Sunna.Rules do
 
   @doc "See `Slots.waits/1`."
   defexport(slots_waits(holdings), span: false, do: Slots.waits(holdings))
+
+  @doc "See `Plugins.all/0`."
+  defexport(plugins_all(), span: false, do: Plugins.all())
+
+  @doc "See `Plugins.table/0`."
+  defexport(plugins_table(), span: false, do: Plugins.table())
+
+  @doc "See `Plugins.manifest/1`."
+  defexport(plugins_manifest(ref), span: false, do: Plugins.manifest(ref))
+
+  @doc "See `Plugins.ref/1`."
+  defexport(plugins_ref(manifest), span: false, do: Plugins.ref(manifest))
+
+  @doc "See `Plugins.ref_for_type/1`."
+  defexport(plugins_ref_for_type(type), span: false, do: Plugins.ref_for_type(type))
+
+  @doc "See `Plugins.resolve/1`."
+  defexport(plugins_resolve(act), span: false, do: Plugins.resolve(act))
+
+  @doc "See `Plugins.key/1`."
+  defexport(plugins_key(act), span: false, do: Plugins.key(act))
+
+  @doc "See `Plugins.external_action/1`."
+  defexport(plugins_external_action(act), span: false, do: Plugins.external_action(act))
+
+  @doc "See `Plugins.gated?/1`."
+  defexport(plugins_gated?(act), span: false, do: Plugins.gated?(act))
+
+  @doc "See `Plugins.guarded?/1`."
+  defexport(plugins_guarded?(act), span: false, do: Plugins.guarded?(act))
 
   @doc "See `WorkDecision.decide/1`."
   defexport(work_decision_decide(facts), span: false, do: WorkDecision.decide(facts))
