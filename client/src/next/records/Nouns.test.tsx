@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { GoalsList, NounPage } from './Nouns';
 
@@ -80,7 +80,7 @@ it('lists every line of hers on offer together, framing and goal alike', () => {
   expect(act).toHaveBeenCalledWith({ op: 'adopt', noun: undefined, part: 'framing/2' });
 });
 
-it('sends his whole list back on a move, and writes, changes, withdraws and sets the domain of his framing', () => {
+it('sends his whole list back on a move, and writes, changes, withdraws and sets the domain of his framing', async () => {
   const act = vi.fn();
   const list = [{ framing: 'framing/1' }, { framing: 'framing/0' }, { noun: 'noun/1', heading: '## Lantern\n\n', name: 'Lantern', tail: '' }];
   const goals = { cut_over: true, migrated: null, list,
@@ -95,10 +95,13 @@ it('sends his whole list back on a move, and writes, changes, withdraws and sets
   fireEvent.change(screen.getByLabelText('Change'), { target: { value: 'Sam keeps these, mostly.' } });
   fireEvent.click(screen.getByText('Save'));
   expect(act).toHaveBeenCalledWith({ op: 'framing', text: 'Sam keeps these, mostly.', revises: 'framing/1' });
+  // The box closes once the act succeeds.
+  await waitFor(() => expect(screen.queryByText('Save')).toBeNull());
   fireEvent.click(screen.getByText('Set its domain'));
   fireEvent.change(screen.getByLabelText('Set its domain'), { target: { value: ' recovery ' } });
   fireEvent.click(screen.getByText('Save'));
   expect(act).toHaveBeenCalledWith({ op: 'domain', part: 'framing/1b', domain: 'recovery' });
+  await waitFor(() => expect(screen.queryByText('Save')).toBeNull());
   fireEvent.click(screen.getByText('Write framing'));
   fireEvent.change(screen.getByLabelText('Write framing'), { target: { value: 'Evenings are for sailing.' } });
   fireEvent.click(screen.getByText('Save'));

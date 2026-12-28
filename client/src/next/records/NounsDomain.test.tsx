@@ -58,7 +58,7 @@ it('starts a goal preset to the common room, and sends the domain he names', () 
   expect(act).toHaveBeenCalledWith({ op: 'create', name: 'Stay sober', kind: 'goal', part: 'what', text: 'For the kids.', domain: 'recovery' });
 });
 
-it("rewrites a candidate preset to its own domain and person", () => {
+it("rewrites a candidate preset to its own domain and person", async () => {
   const act = vi.fn();
   const doc = { noun: 'noun/9', name: 'Harbor', sides: ['noun/9'], kind: 'project', retired: false, full: true, aliases: [], summary: null, history_label: 'h', history: [], backlinks: [], observations: [], statement: [],
     candidates: [{ id: 'candidate/1', op: 'candidate', actor: 'resident:r', recorded: '2026-12-02', text: 'I owe my brother.', state: 'live', label: 'Quoted', source: 'transcript/s/t', labels: [{ domain: 'secrets', person: 'account:b' }] }] };
@@ -71,7 +71,7 @@ it("rewrites a candidate preset to its own domain and person", () => {
   fireEvent.click(screen.getByText('Save'));
   expect(act).toHaveBeenCalledWith({ op: 'rewrite', noun: 'noun/9', part: 'candidate/1', text: 'I owe my brother money.', statement_part: 'what', domain: 'secrets', person: 'account:b' });
   // Another domain he picks is his own: no person carried from the candidate.
-  fireEvent.click(screen.getByText('Rewrite'));
+  fireEvent.click(await screen.findByText('Rewrite'));
   fireEvent.change(screen.getByLabelText('Its domain'), { target: { value: 'recovery' } });
   fireEvent.click(screen.getByText('Save'));
   expect(act).toHaveBeenLastCalledWith({ op: 'rewrite', noun: 'noun/9', part: 'candidate/1', text: 'I owe my brother.', statement_part: 'what', domain: 'recovery' });

@@ -268,7 +268,7 @@ nothing else: **Change**, **Withdraw** and **Set its domain** on each
 current part, a part picker with **Write this part** (or a status picker
 with **Set status**), **Accept** or **Decline** on her proposed wording,
 **Confirm**, **Rewrite** (the candidate's words to edit, and a domain
-choice of the common room and the declared domains, preset to the
+choice of the common room and his declared domains, preset to the
 candidate's own domain and whose life it is, sent with the rewrite) or
 **Dismiss** on a live candidate, **Adopt as
 yours** or **Decline** on a line she wrote that the migration offered
@@ -285,12 +285,15 @@ domain (the one his narrowing left it) and **Change**, **Withdraw** and
 **Set its domain**, **Write framing** for a new framing part, and
 **Start a goal or project** (a name, goal or project, its first part,
 and a domain choice for the name and first part together, the common
-room or a declared domain, preset to the common room), each new one
+room or one of his declared domains, preset to the common room), each new one
 joining the end of the list.
 Under **Lines she wrote, offered to you** it gathers every line of hers
 the migration offered him and he has not answered, framing lines and
 lines on each goal or project alike (each naming the goal or project it
 is on), with **Adopt as yours** or **Decline**. A refusal shows its own words above the page.
+A domain choice offers only the domains the agreement declares as his
+(another person's the server refuses him); a form's words stay until
+the act succeeds, then it clears and closes.
 
 ## Tool-use counts
 

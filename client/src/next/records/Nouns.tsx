@@ -9,7 +9,10 @@ import { recordsKey } from './keys';
 import * as css from './records.css';
 
 type Props = { residentId: string; target: string; onOpen: (path: string) => void; onBack: () => void };
-type Act = (act: NounStatementAct) => void;
+// An act; a form keeps his words until what it returns settles without a refusal.
+type Act = (act: NounStatementAct) => Promise<unknown> | void;
+// Runs the act, then clears the form only when it succeeded: a refusal leaves his words in place.
+const keep = (sent: Promise<unknown> | void, clear: () => void) => { Promise.resolve(sent).then(clear, () => undefined); };
 
 const PARTS: Record<string, string> = { what: 'What it is', why: 'Why it matters', done: 'Done looks like', status: 'Status' };
 const STATUSES = ['open', 'met', 'set_aside', 'replaced'];
@@ -21,6 +24,12 @@ const domainOf = (p: NounPart) => {
   return names.length ? names.join(', ') : 'common room';
 };
 
+/** The declared domains that are his, the viewing witness's own life: another person's the server refuses him. */
+function hisDomains(agreement: { persons?: { witness: string | null }; domains?: { person: string; domain: string }[] } | undefined): string[] {
+  const witness = agreement?.persons?.witness;
+  return witness ? declaredDomains(agreement.domains?.filter(d => d.person === witness), null) : [];
+}
+
 export function Nouns({ residentId, target, onOpen, onBack }: Props) {
   const query = useQuery({ queryKey: recordsKey(residentId, 'nouns'), queryFn: () => api.nouns(residentId), gcTime: 0 });
   const decide = useMutation({
@@ -28,9 +37,12 @@ export function Nouns({ residentId, target, onOpen, onBack }: Props) {
     onSuccess: () => query.refetch(),
   });
   const write = useMutation({ mutationFn: (act: NounStatementAct) => api.nounStatement(residentId, act), onSuccess: () => query.refetch() });
-  // The declared domains, the only ones a domain choice offers beside the common room (agathos-daimon#53).
+  // His declared domains, the only ones a domain choice offers beside the common room (agathos-daimon#53):
+  // the server checks a domain against his own life unless a person is sent.
   const agreement = useQuery({ queryKey: soulKey(residentId, 'agreement'), queryFn: () => api.agreement(residentId) });
-  const domains = declaredDomains(agreement.data?.domains, null);
+  const domains = hisDomains(agreement.data);
+  // The refusal shows above the page; a button that drops the promise leaves no unhandled rejection.
+  const act: Act = a => { const sent = write.mutateAsync(a); sent.catch(() => undefined); return sent; };
   const docs = query.data?.documents ?? [];
   const ref = target.split(/[@#]/)[0];
   const doc = docs.find(d => d.sides.includes(ref) || d.history.some(o => o.id === ref || o.portrait === ref || o.portrait === ref + '.md'));
@@ -40,7 +52,7 @@ export function Nouns({ residentId, target, onOpen, onBack }: Props) {
     <div className={css.viewer}>
       <BackBar onBack={onBack} />
       {query.isPending ? <p>Reading…</p> : query.isError ? <p>Unable to read these documents.</p> : target ?
-        doc ? <>{refused}<NounPage doc={doc} docs={docs} open={open} act={write.mutate} busy={write.isPending} domains={domains} /></> : <p>No such noun.</p> :
+        doc ? <>{refused}<NounPage doc={doc} docs={docs} open={open} act={act} busy={write.isPending} domains={domains} /></> : <p>No such noun.</p> :
         <>
           <h1 className={css.title}>Noun documents</h1>
           {query.data.proposals.map(kind => <section key={kind} className={css.card}>
@@ -49,7 +61,7 @@ export function Nouns({ residentId, target, onOpen, onBack }: Props) {
           </section>)}
           {decide.isError && <p>The decision could not be recorded.</p>}
           {refused}
-          {query.data.goals && <GoalsList goals={query.data.goals} docs={docs} act={write.mutate} busy={write.isPending} domains={domains} />}
+          {query.data.goals && <GoalsList goals={query.data.goals} docs={docs} act={act} busy={write.isPending} domains={domains} />}
           {docs.length === 0 && <p>No noun documents yet.</p>}
           {docs.map(d => <button type="button" className={css.folder} key={d.noun} onClick={() => open(d.noun)}>{d.name} · {d.kind}{d.retired && ' · retired'}</button>)}
         </>}
@@ -116,7 +128,7 @@ function Start({ act, busy, domains }: { act: Act; busy: boolean; domains: strin
   const [part, setPart] = useState('what');
   const [text, setText] = useState('');
   if (name === null) return <button className={css.quiet} disabled={busy} onClick={() => setName('')}>Start a goal or project</button>;
-  return <form onSubmit={e => { e.preventDefault(); act({ op: 'create', name: name.trim(), kind, part, text, domain }); setName(null); setText(''); setDomain(COMMON); }}>
+  return <form onSubmit={e => { e.preventDefault(); keep(act({ op: 'create', name: name.trim(), kind, part, text, domain }), () => { setName(null); setText(''); setDomain(COMMON); }); }}>
     <input aria-label="Name" value={name} onChange={e => setName(e.target.value)} />
     <select aria-label="Kind" value={kind} onChange={e => setKind(e.target.value)}><option value="goal">goal</option><option value="project">project</option></select>
     <select aria-label="First part" value={part} onChange={e => setPart(e.target.value)}>{Object.entries(PARTS).filter(([k]) => k !== 'status').map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
@@ -146,7 +158,7 @@ function Rewrite({ candidate, noun, act, busy, domains }: { candidate: NounPart;
   const [domain, setDomain] = useState(own?.domain ?? COMMON);
   if (text === null) return <button className={css.quiet} disabled={busy} onClick={() => setText(candidate.text ?? '')}>Rewrite</button>;
   const send = () => act({ op: 'rewrite', noun, part: candidate.id, text, statement_part: 'what', domain, ...(own?.person && domain === own.domain ? { person: own.person } : {}) });
-  return <form onSubmit={e => { e.preventDefault(); send(); setText(null); }}>
+  return <form onSubmit={e => { e.preventDefault(); keep(send(), () => setText(null)); }}>
     <textarea aria-label="Rewrite" value={text} onChange={e => setText(e.target.value)} />
     <DomainChoice label="Its domain" value={domain} onChange={setDomain} domains={own?.domain && !domains.includes(own.domain) ? [own.domain, ...domains] : domains} />
     <button type="submit" className={css.quiet} disabled={busy || text.trim() === ''}>Save</button>
@@ -154,7 +166,7 @@ function Rewrite({ candidate, noun, act, busy, domains }: { candidate: NounPart;
   </form>;
 }
 
-// Where new words of his go: the common room or a declared domain, shown before he saves.
+// Where new words of his go: the common room or one of his declared domains, shown before he saves.
 function DomainChoice({ label, value, onChange, domains }: { label: string; value: string; onChange: (domain: string) => void; domains: string[] }) {
   return <label>{label} <select aria-label={label} value={value} onChange={e => onChange(e.target.value)}>
     <option value={COMMON}>the common room</option>
@@ -162,10 +174,11 @@ function DomainChoice({ label, value, onChange, domains }: { label: string; valu
   </select></label>;
 }
 
-function Words({ label, onSave, busy, initial = '' }: { label: string; onSave: (text: string) => void; busy: boolean; initial?: string }) {
+// His words stay in the box until the act succeeds; a refusal leaves them to correct.
+function Words({ label, onSave, busy, initial = '' }: { label: string; onSave: (text: string) => Promise<unknown> | void; busy: boolean; initial?: string }) {
   const [text, setText] = useState<string | null>(null);
   if (text === null) return <button className={css.quiet} disabled={busy} onClick={() => setText(initial)}>{label}</button>;
-  return <form onSubmit={e => { e.preventDefault(); onSave(text); setText(null); }}>
+  return <form onSubmit={e => { e.preventDefault(); keep(onSave(text), () => setText(null)); }}>
     <textarea aria-label={label} value={text} onChange={e => setText(e.target.value)} />
     <button type="submit" className={css.quiet} disabled={busy || text.trim() === ''}>Save</button>
     <button type="button" className={css.quiet} onClick={() => setText(null)}>Cancel</button>
