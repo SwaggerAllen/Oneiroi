@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { QueueActivity, QueueMerge, QueueMergeFact, QueueOverview, QueueQuestion, QueueRangeDiff, QueueReset, QueueResetSeen, QueueTaskPage } from '../../api/types';
+import type { QueueAction, QueueActivity, QueueMerge, QueueMergeFact, QueueOverview, QueueQuestion, QueueRangeDiff, QueueReset, QueueResetSeen, QueueTaskPage } from '../../api/types';
 import { draftKey, useDraft } from '../state/drafts';
 import type { Said as SaidValue } from '../state/useAction';
 import { Confirm, Said, Select, TextArea } from '../settings/common';
@@ -7,6 +7,8 @@ import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
 import { actName, factHeading, factLines, glyph, historyLine, nameOf, removedBy, resetLine, type Names } from './queueText';
 import { useQueueSpace } from './queueSpace';
+import { ActionButton, Reasons } from './actions';
+import { reasonLines } from './actionList';
 import { useWorkNav, workPath } from './workRoutes';
 import { WorkBack } from './WorkBack';
 import * as w from './work.css';
@@ -125,7 +127,7 @@ function resetOnto(own: string | null, chosen: string | null): { label: string; 
  * chosen, and its reset waits until one is. Its own is sent as no
  * template, as the server reads it (sunna#205, amended).
  */
-export function ResetTask({ task, own, templates }: { task: number; own: string | null; templates: QueueOverview['templates'] }) {
+export function ResetTask({ task, own, templates, reset, resetDocuments }: { task: number; own: string | null; templates: QueueOverview['templates']; reset?: QueueAction; resetDocuments?: QueueAction }) {
   const { key: QUEUE, api: qa } = useQueueSpace();
   const template = useAct();
   const documents = useAct();
@@ -136,11 +138,13 @@ export function ResetTask({ task, own, templates }: { task: number; own: string 
   const onto = resetOnto(own, chosen || null);
   const others = templates.filter((t) => t.name !== own);
   const busy = template.busy || documents.busy;
+  const held = reasonLines(`reset-${task}`, [reset, resetDocuments].filter((x): x is QueueAction => !!x));
   return (
     <section className={css.card} aria-label="Reset the task">
       <h2 className={css.heading}>Reset</h2>
       <p className={css.note}>Yours as a witness, on this task alone. Neither shows a preview: each acts on its confirm and is written in the history.</p>
-      <div className={css.column}>
+      {reset && !reset.enabled && <ActionButton a={reset} label="Update to current template" describedBy={held.of(reset)} onPress={() => {}} />}
+      {reset?.enabled && <div className={css.column}>
         <Select label="Reset onto" value={chosen} onChange={setChosen}>
           {own ? <option value="">{own} (its own template)</option> : <option value="">Choose a template: it was opened from none</option>}
           {others.map((t) => (
@@ -165,8 +169,9 @@ export function ResetTask({ task, own, templates }: { task: number; own: string 
         </div>
         {!own && !chosen && <p className={css.note}>Opened from no template: choose one to reset it onto.</p>}
         <Said said={template.said} />
-      </div>
-      <div className={css.column}>
+      </div>}
+      {resetDocuments && !resetDocuments.enabled && <ActionButton a={resetDocuments} label="Reset documents" describedBy={held.of(resetDocuments)} onPress={() => {}} />}
+      {resetDocuments?.enabled && <div className={css.column}>
         <TextArea label="Why, for Reset documents (optional)" value={whyDocs} maxLength={4000} onChange={(e) => setWhyDocs(e.target.value)} />
         <div className={css.row}>
           <Confirm
@@ -177,7 +182,8 @@ export function ResetTask({ task, own, templates }: { task: number; own: string 
           />
         </div>
         <Said said={documents.said} />
-      </div>
+      </div>}
+      <Reasons lines={held.lines} />
     </section>
   );
 }

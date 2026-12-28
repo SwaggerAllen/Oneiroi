@@ -3,12 +3,12 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { api, RequestFailed, type DocThreadKind, type HouseDoc } from '../../api/client';
-import type { DocumentContext, QueueOverview, ResidentThread } from '../../api/types';
+import type { DocumentContext, QueueAction, QueueOverview, ResidentThread } from '../../api/types';
 import { Markdown, UseCitations } from '../chat/Markdown';
 import { DOC_CONTEXT, PUSHED_FALLBACK_MS } from '../live/notices';
 import * as css from '../settings/settings.css';
 import { HOUSE, thread as houseThreadKey, when } from './keys';
-import { actName, heldByQuestions, isPrCitation, mergeGate, mergeWait, openQuestionsOn, pinOf, placeOf, postKind, returnTargets, roleChoices, unpinned, wantsPr, withMd, workLayers, type Names, type Place } from './queueText';
+import { actName, isPrCitation, mergeGate, mergeWait, pinOf, placeOf, postKind, returnTargets, roleChoices, unpinned, wantsPr, withMd, workLayers, type Names, type Place } from './queueText';
 import { AttachPr, MergeWaiting } from './AttachPr';
 import { MergeFact, RangeDiff } from './MergePass';
 import * as w from './work.css';
@@ -17,6 +17,8 @@ import { WorkBack } from './WorkBack';
 import { recordsKey } from '../records/keys';
 import { meKey, residentKey } from '../state/keys';
 import { useAction } from '../state/useAction';
+import { ActionButton, ConfirmButton, Reasons } from './actions';
+import { actionOf, firstMissing, NO_ACTIONS, reasonLines } from './actionList';
 
 const QUEUE = [...HOUSE, 'queue'];
 
@@ -267,48 +269,56 @@ export function ThreadBar({ citation }: { citation: string }) {
 
 /**
  * A review of this document open for you (the existing decide route):
- * a note, then Approve, Waive (sunna#180), Ask for changes or Decline.
- * Waive is always of this review and her later ones on the task
- * (sunna#181, #184), with no checkbox; waived, it reads Unwaive, which
- * takes it back. A refusal goes back to the template's throwback.
+ * a note, then Approve, Waive (sunna#180), Ask for changes or Decline,
+ * Unwaive once waived (sunna#184) and Attach the PR (sunna#139), each
+ * exactly as the read's list gives it (client#53): absent when it leaves
+ * one out, disabled with its reasons in the server's words, and none at
+ * all, said so, when the read carries no list. Waive is always of this
+ * review and her later ones on the task (sunna#181, #184), with no
+ * checkbox. A refusal goes back to the template's throwback, or to the
+ * earlier step chosen here. A refused press shows the refusal here and
+ * reads the context again.
  */
 function ReviewControls({ context, overview }: { context: DocumentContext; overview?: QueueOverview }) {
   const r = context.review!;
+  const list = context.review_actions;
   // The review note is a draft by task and act (client#31), kept until the decision goes through.
   const [note, setNote] = useDraft(draftKey('work', 'review', r.task, r.act));
-  const decision = useAction([...HOUSE], ['resident']);
+  const decision = useAction([...HOUSE], ['resident'], DOC_CONTEXT);
+  const [pressing, setPressing] = useState<string | null>(null);
   // Where a refusal goes (sunna#142): the throwback, or the earlier
   // activity picked here, the nearest earlier non-review one by default.
   const page = useQuery({ queryKey: [...QUEUE, 'task', r.task], queryFn: () => api.queueTask(r.task), retry: false });
   const targets = returnTargets(workLayers(page.data?.layers ?? []), r.act, r.throwback);
-  // Its decisions wait while a question of its own is open (sunna#197), each named.
-  const held = openQuestionsOn(page.data?.questions ?? [], r.act);
   const [back, setBack] = useState<string | null>(null);
   const returnTo = back ?? targets.initial;
-  // A refusal is sent only when it can go somewhere: the server would refuse one that cannot.
-  const mayRefuse = !!r.throwback || !!returnTo;
   // An approval names the revision it approved, its pin (sunna#110): the one this screen shows. A waiver approves nothing, so names none (sunna#180).
-  const decide = (outcome: 'approved' | 'waived' | 'changes' | 'declined') =>
-    void decision.run(() =>
-      api
-        .queueMove(
-          r.task,
-          r.act,
-          'decide',
-          // A waiver is always of her later reviews on the task too (sunna#184).
-          outcome === 'waived'
-            ? { outcome, note, waive_rest: true }
-            : { outcome, note, pin: context.revision ?? undefined, return_to: outcome === 'approved' || r.throwback ? undefined : (returnTo ?? undefined) },
-        )
-        .then(() => setNote('')),
-    );
+  const decide = (name: string, outcome: 'approved' | 'waived' | 'changes' | 'declined') => {
+    setPressing(name);
+    void decision
+      .run(() =>
+        api
+          .queueMove(
+            r.task,
+            r.act,
+            'decide',
+            // A waiver is always of her later reviews on the task too (sunna#184).
+            outcome === 'waived'
+              ? { outcome, note, waive_rest: true }
+              : { outcome, note, pin: context.revision ?? undefined, return_to: outcome === 'approved' || r.throwback ? undefined : (returnTo ?? undefined) },
+          )
+          .then(() => setNote('')),
+      )
+      .finally(() => setPressing(null));
+  };
   // A waiver taken back (sunna#184): the review hers to decide again, her later ones no longer waived.
-  const unwaive = () => void decision.run(() => api.queueMove(r.task, r.act, 'unwaive', {}).then(() => undefined));
+  const unwaive = () => {
+    setPressing('unwaive');
+    void decision.run(() => api.queueMove(r.task, r.act, 'unwaive', {}).then(() => undefined)).finally(() => setPressing(null));
+  };
   const task = overview?.tasks.find((t) => t.number === r.task);
   const names: Names = overview ? { ...Object.fromEntries(overview.members.map((m) => [m.assignee, m.name])), [overview.me]: 'you' } : {};
   const [open, setOpen] = useState(false);
-  // A merge's review naming no pull request is refused an approval (sunna#140); one approved waits on its merge (sunna#118).
-  const noPr = wantsPr(r) && !r.awaiting_merge;
   const waiting = mergeWait(r, names);
   const gate = mergeGate(r);
   const line = (
@@ -329,6 +339,18 @@ function ReviewControls({ context, overview }: { context: DocumentContext; overv
         </button>
       </div>
     );
+  const buttons: [name: string, label: string, outcome: 'approved' | 'waived' | 'changes' | 'declined' | null][] = [
+    ['approve', 'Approve', 'approved'],
+    ['waive', 'Waive', 'waived'],
+    ['unwaive', 'Unwaive', null],
+    ['changes', 'Ask for changes', 'changes'],
+    ['declined', 'Decline', 'declined'],
+  ];
+  const shown = buttons.flatMap(([name, label, outcome]) => (list ?? []).filter((x) => x.action === name).map((x) => ({ x, label, outcome })));
+  const attach = actionOf(list, 'attach_pr');
+  const reasons = reasonLines(`review-${r.task}-${r.act.replace(/[^A-Za-z0-9-]/g, '-')}`, [...shown.map((s) => s.x), ...(attach ? [attach] : [])]);
+  // A required input left empty is said on the button (client#53): the note, and the revision an approval names.
+  const missing = (x: QueueAction) => (x.action === 'approve' && r.artifact && !context.revision ? 'the revision' : firstMissing(x.needs, { note, reason: note }));
   return (
     <div className={css.column}>
       {line}
@@ -353,49 +375,47 @@ function ReviewControls({ context, overview }: { context: DocumentContext; overv
           {context.merge.range_diff && <RangeDiff diff={context.merge.range_diff} />}
         </>
       )}
-      {waiting && <MergeWaiting task={r.task} a={{ ...r, act_id: r.act }} names={names} />}
-      {noPr && (
+      {waiting && <MergeWaiting task={r.task} a={{ ...r, act_id: r.act }} names={names} attach={!!attach?.enabled} />}
+      {/* A merge's review naming no pull request (sunna#140): said as it stands; the attach is the list's. */}
+      {wantsPr(r) && !r.awaiting_merge && <span className={css.refused}>It names no pull request, so it cannot be approved yet.</span>}
+      {attach?.enabled && !waiting && <AttachPr task={r.task} a={{ ...r, act_id: r.act }} />}
+      {attach && !attach.enabled && <ActionButton a={attach} label="Attach the PR" describedBy={reasons.of(attach)} onPress={() => {}} />}
+      {!list ? (
+        <p className={css.note}>{NO_ACTIONS}</p>
+      ) : (
         <>
-          <span className={css.refused}>It names no pull request, so it cannot be approved yet: attach the PR first.</span>
-          <AttachPr task={r.task} a={{ ...r, act_id: r.act }} />
+          <textarea className={w.replyBox} rows={2} placeholder="Your note (it posts to the thread)" aria-label="Your note" value={note} onChange={(e) => setNote(e.target.value)} />
+          {!r.throwback && targets.choices.length > 0 && (
+            <label className={w.meta}>
+              A refusal goes back to{' '}
+              <select className={w.select} aria-label="A refusal goes back to" value={returnTo ?? ''} onChange={(e) => setBack(e.target.value)}>
+                {targets.choices.map((x) => (
+                  <option key={x.act_id} value={x.act_id}>
+                    {x.act_id} · {actName(x)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <div className={w.moveRow}>
+            {shown.map(({ x, label, outcome }) =>
+              x.enabled ? (
+                <ConfirmButton
+                  key={x.action}
+                  primary={x.action === 'approve'}
+                  label={label}
+                  missing={missing(x)}
+                  saving={decision.busy && pressing === x.action}
+                  onPress={() => (outcome ? decide(x.action, outcome) : unwaive())}
+                />
+              ) : (
+                <ActionButton key={x.action} a={x} label={label} primary={x.action === 'approve'} describedBy={reasons.of(x)} onPress={() => {}} />
+              ),
+            )}
+          </div>
+          <Reasons lines={reasons.lines} />
         </>
       )}
-      <textarea className={w.replyBox} rows={2} placeholder="Your note (it posts to the thread)" aria-label="Your note" value={note} onChange={(e) => setNote(e.target.value)} />
-      {!r.throwback && targets.choices.length > 0 && (
-        <label className={w.meta}>
-          A refusal goes back to{' '}
-          <select className={w.select} aria-label="A refusal goes back to" value={returnTo ?? ''} onChange={(e) => setBack(e.target.value)}>
-            {targets.choices.map((x) => (
-              <option key={x.act_id} value={x.act_id}>
-                {x.act_id} · {actName(x)}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      {!mayRefuse && !page.isPending && <span className={w.meta}>Nothing comes before it in the task, so it cannot be sent back.</span>}
-      {held.length > 0 && <span className={css.refused}>{heldByQuestions(held, names)}</span>}
-      <div className={css.row}>
-        <button type="button" className={css.primary} disabled={decision.busy || held.length > 0 || !note.trim() || (!!r.artifact && !context.revision) || wantsPr(r)} onClick={() => decide('approved')}>
-          Approve
-        </button>
-        {/* A waiver approves nothing and needs no note (sunna#180); waived, it is taken back here (sunna#184). */}
-        {r.waived_by ? (
-          <button type="button" className={css.secondary} disabled={decision.busy} onClick={unwaive}>
-            Unwaive
-          </button>
-        ) : (
-          <button type="button" className={css.secondary} disabled={decision.busy || held.length > 0 || !!r.awaiting_merge} onClick={() => decide('waived')} title="Waives this review and your later reviews on this task">
-            Waive
-          </button>
-        )}
-        <button type="button" className={css.secondary} disabled={decision.busy || held.length > 0 || !note.trim() || !mayRefuse} onClick={() => decide('changes')}>
-          Ask for changes
-        </button>
-        <button type="button" className={css.quiet} disabled={decision.busy || held.length > 0 || !note.trim() || !mayRefuse} onClick={() => decide('declined')}>
-          Decline
-        </button>
-      </div>
       {decision.said && <p className={css.refused}>{decision.said.text}</p>}
     </div>
   );

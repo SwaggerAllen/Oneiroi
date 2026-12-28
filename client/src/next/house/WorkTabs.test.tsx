@@ -120,7 +120,7 @@ describe("Work's four tabs (client#33)", () => {
     expect(screen.getByRole('button', { name: 'Work, choose a subject' })).toBeTruthy();
     expect(workBar()).toBeTruthy();
     expect(screen.getByRole('button', { name: 'New activity' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Drop the task' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Drop the task: say why first' })).toBeTruthy();
   });
 
   it("opens a task's page from Work's list, and from the house's records, under Work's header and bar", async () => {
