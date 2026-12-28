@@ -2245,6 +2245,10 @@ defmodule Oneiroi.Sunna.Work.Loop do
 
   # Whether her witness reads this conversation (sunna/work#3), said only
   # where it is true: a session locked to him is said to be private.
+  # A run with no conversation (a step a schedule starts outside her
+  # line, sunna/work#9) is in no work session, so none is locked to him.
+  defp reads(prompt, _resident_id, nil), do: reads_words(prompt, false)
+
   defp reads(prompt, resident_id, key) do
     locked? =
       case Kumbukumbu.visible_session({:resident, resident_id}, key) do
