@@ -94,3 +94,21 @@ Text until PR #417.
 
 ## #39
 Her chat was the one screen left outside #37's helper: her own citations opened a peek and carried no address, and every other chip was linked by reading the whole citation as a document. That reading sent a house task, step or question to the house's records as if its number were a path (a house task cited as `house/<house>:task/55` linked to `#/house/records/doc/55` at the released head), so the link is chosen from the kind the grammar parsed rather than from whatever the helper happens to answer, and a queue target goes in as the task it is. A question has no page of its own and is part of its asking step's record, so it opens there. Only her own citations peek because the peek reads through her own follow and library, which would read a house task as a path and a house document as hers; a peek of its own for those targets would be a larger change nobody asked for, and the released direct navigation already takes a reader to them. Her own document chips become links so they can be opened in a new tab, copied and read as links, while a plain click keeps the peek that her chat has opened since it was built. A citation names exactly one target, so a house citation of her promoted copy opens the house's version, which is what it names, and a pin stays in the text and leaves the address unpinned, since a pinned route would be new work. The server's name stays threaded through the helper so a citation of another server is simply not followed, as apsu#64 requires, instead of being mistaken for a malformed one.
+
+## #46
+The picker inserts the fully qualified form, and the client was never told this server's name, so every server-qualified chip was unlinked: what the picker put into a message would have rendered inert. Passing the name keeps apsu#64's rule that another server is never followed.
+
+## #47
+The witness cannot match citation tokens by eye, so the citation has to be chosen rather than typed; a small picker over the input, never a full composer, keeps writing as it is. Enter selecting and only an explicit Insert inserting means nothing goes into the text unseen; calling the input's own setter once keeps each input's draft and send behaviour intact; a rule rather than a list decides the inputs because the list was already incomplete twice.
+
+## #48
+A search hit is only a pointer: no search returns a commit, so a citation built from one could name a version nobody read. One read as the viewer gives the target, the pin and everything shown together, so the preview, the excerpt and the string cannot disagree, and a failure is said instead of becoming a guessed citation. The queue's lifecycle comes from the follow because a page answers archived and dropped tasks as ordinary pages. The current version is always the one cited, with its pin, since no version explorer is wanted and a pin shown before Insert is no silent change.
+
+## #49
+Recent is a convenience, and a list kept in the browser carries no access with it, so nothing in it is shown until a fresh read as the viewer says it may be; pruning unseen and counting keeps a revoked target from leaking its title. Keeping the title, at the cost of its sitting in the browser until dropped, is what lets a transcript turn, whose read gives none, be recognized.
+
+## #50
+Citing in a house reply something of hers that could be shared there is natural, so the filter widens to what could reach the input's readers; records cannot be promoted, so they are left out rather than offered and then refused. The held ones are counted and not named, so the filter tells nobody more than he could already learn.
+
+## #51
+A citation of a private but promotable document is closed to the others until the owner promotes it, so the witness needs a way to ask. A letter he confirms keeps the promotion her act and adds nothing to the server; naming the commit matters because she could otherwise promote a later draft and leave the citation still closed.

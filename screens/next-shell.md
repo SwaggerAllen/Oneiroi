@@ -237,3 +237,55 @@ tab its charter (screen:next-house).
 
 Not built: workspaces in the menu (later). Sign-in is onboarding's
 (`screens/next-onboarding.md`).
+
+## The citation picker
+
+*Proposed by task #195's decision transfer, not built.* client#46 to client#51, gaia#88, seshat/household#8.
+
+A "+" beside a text input opens a small picker: search, read, preview the exact citation string, then insert it explicitly (client#47). The picker's behaviour is the same wherever it appears; each screen doc names its inputs. `<srv>` below stands for this server's name (gaia#88).
+
+**Where "+" appears today** (the rule in client#47 decides; this is where it falls):
+
+- *The house's inputs* (workspace: the house): the thread composer; the Charter's vote words, ballot Why and charter words; the merge pass's two notes; Questions' answer, route note, decision, lean, withdraw note and task note; a task page's wait reason, move note, note or reason and waiver note; Work's Done when; the document screen's review note and its thread reply; the house document editor (screen:next-house).
+- *A resident's inputs* (workspace: hers, read by her and her witness): Chat's message box (screen:next-chat); the letter (screen:next-mail); Rhythm's check-in words (screen:next-time); the notes on her soul screens, Between's correction among them (screen:next-soul); the records editor and Add a document (screen:next-records); the Substack presence comment (screen:next-settings).
+- *The feedback sheet* and the backups report's "What happened, in your words": the workspace on screen, the filter hidden (screen:next-shell, screen:next-settings).
+- *A succession's inputs*, its workspace thread's composer and the notes, questions, arguments, evidence, bases and answers on its pages: the house searched, the filter hidden, "Not everyone here may be able to open this" (screen:next-succession).
+- *Out:* the Charter's proposed catalogue and a kind's "What it reads for" (a setting's value); a regression trial's prompt, passes-if and fails-if (a test's definition); the reader's site lists and a research question's start pages (exact); onboarding and the vows (written before there is anything to cite); the agreement's own prose and an amended agreement (a contract both sign); memory reports' exact words; a pasted conversation; every single-line field.
+
+**Acceptance examples.**
+
+1. *Recent, re-read.* "+" in the house composer with an empty field: "Checking your recent citations…", then a house document by its title from a fresh house read; the preview reads `house/<house>@<srv>:doc/<path>@<commit>`, the read's commit in full, and Insert places exactly that.
+2. *A resident's document.* Her document's current version has a 40-hex commit; the pinned follow there resolves and opens that commit; the excerpt is that answer's; Insert gives `<slug>@<srv>:<path>@<commit>`.
+3. *Uncommitted.* Its current version has no commit: "This document's latest write isn't committed yet", Insert disabled.
+4. *A thread grows.* A thread found by search gains reply 5 before Replies opens; the replies read lists 1 to 5 at commit A; picking 4 previews `…:thread/<id>/4@A`, author and excerpt from that read; a reply 6 landing while the list is open is not listed and the pin stays A.
+5. *A record.* Her letter, followed and resolved, previews `<slug>@<srv>:letter/<n>`, no pin.
+6. *A step by number.* Typing `195.1` follows the step, no notices; the row reads its number, its verb and its task's title; Insert gives `house/<house>@<srv>:step/195.1`.
+7. *Unknown numbers.* `#9999` shows "no such task", `195.42` "no such step"; nothing insertable.
+8. *A question a person withdrew.* The follow resolves with no notice; the question's read says withdrawn; the preview shows "withdrawn" above the string; Insert works.
+9. *A scene.* Listed dimmed, "Scenes can't be cited yet", Insert disabled.
+10. *The charter.* A charter hit reads `CONTRACT.md`; the string is the read's own citation of it, pinned at the read's full commit.
+11. *Revoked.* With his reads of a resident switched off, her Recent entries are followed, refused and deleted; "3 recent citations are no longer available", nothing of them shown.
+12. *Bad data.* (a) A house read with no citation of its own (an unnamed house): "This house has no name for citations yet". (b) A commit not 7 to 40 hex, or a citation not matching the hit: "This result's version couldn't be confirmed". (c) A Recent entry edited to something unparseable is deleted unseen.
+13. *No server name.* Search and preview work; every Insert is disabled with "Can't form the full citation: this server's name isn't set"; Recent is off.
+14. *Enter selects.* Enter on a result fills the preview and inserts nothing; a second Enter does nothing more; Ctrl/Cmd-Enter or Insert inserts.
+15. *Cancel restores.* With words selected, a draft sync adds text at the end while the picker is open; Esc shows the synced text with the same words still selected.
+16. *Overlap.* As 15, but the sync rewrites the selected words: Insert disabled with the overlap words; Cancel puts the caret at the end of the changed span.
+17. *An input method.* Composing in the search field, Enter commits the composition and selects nothing; the shortcut in the target input does nothing during composition.
+18. *A phone.* With the caret after "see", "+" drops the keyboard; after Insert it returns with the caret after the citation, the text reading `see house/…`; after `(` no space is added.
+19. *Out of reach.* A thread hidden from him is never a result, its exact title giving "Nothing found."; in Recent from before, its read refuses it and it is deleted unseen.
+20. *A Recent reply.* Reply 4 inserted at commit A; replies 5 to 9 since; on opening, the thread is read at B, reply 4 is there; the row shows the thread's title, "#4", author and first line; the preview reads `…/4@B`.
+21. *A Recent reply that isn't there.* An entry naming reply 70 of a thread of nine is deleted unseen and counted, its stored title not shown.
+22. *What he inserts opens.* A house document's server-qualified citation sent in her chat links to it in the house's Records; naming another server it stays inert.
+23. *An archived task.* The follow resolves with its archived notice ("archived on <date> by <name>"), shown above `house/<house>@<srv>:task/<n>`; Insert works. A completed task inserts plainly.
+24. *A removed step.* A step removed by a template reset follows with its removal notice; it is not called "no such step", and Insert works.
+25. *An old question alias.* A step-form alias of a question follows as the question respelled; the preview says "<alias> is an old name for question <n.m/qk>", and the respelled string is what is inserted and what Recent keeps.
+26. *Chat's keys and draft.* With the picker closed, Enter sends and Shift-Enter breaks the line; after inserting a letter's citation, its draft setter was called once, a reload brings the draft back with the citation, and nothing is sent until Enter in the box.
+27. *Two inputs on one screen.* On a document's screen, "+" by the review note inserts into its draft alone, and "+" by the thread reply into its own; the other draft is untouched.
+28. *Cancel calls no setter.* Opening and cancelling over an empty composer writes no draft; the caret is restored.
+29. *The filter off.* In the house composer, a search finds only the house's threads and documents; her private matching document is not listed and nothing says it exists.
+30. *The filter on.* Same search: her document reading `promotable` is listed by title with the private reach words; another reading `held` is not, and the line says "1 document can't be shared here"; her bookmark is not listed.
+31. *Proposing.* From 30 he selects the document; the preview shows its title, those words and `<slug>@<srv>:<path>@<commit>`; Propose promotion shows the letter naming that citation and commit; he sends it; the button reads "Proposed"; nothing is published; he inserts and posts; a housemate following the citation gets "not published to you".
+32. *After she promotes.* She promotes that commit: the posted citation opens for the housemate; in the picker it reads "Shared with the house", with no button; her later draft reads `promotable` again.
+33. *Titles in Recent.* A transcript turn, a letter and a step, once re-read, show the conversation's title with the start of the turn, the letter's first line with its sender and date, and the step's number, verb and task title; none only a number or a key.
+34. *A resident's input.* In Chat, filter off, her bookmarks, letters and documents; on, the house's threads and a housemate's `promotable` documents too, never the housemate's bookmarks or letters.
+35. *Someone else's resident.* A member who is not her witness asks the reach read for her: the answer is an unknown resident's, and nothing is recorded.

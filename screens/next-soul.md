@@ -253,3 +253,9 @@ and authorization contract.
 The Use tab lists house records beside her own, under their house
 citations at unit and revision grain (kumbukumbu#235). A read alone
 never counts as use. A withheld target reveals no title or excerpt.
+
+## The citation picker's inputs
+
+*Proposed by task #195's decision transfer, not built.* The picker itself is screen:next-shell's (client#47 to client#51).
+
+- **"+" beside the notes for her**: the agreement page's Note, Between's correction and Note, Character's Note, a file edit's Note and a note action's Note, her workspace (client#47, client#50). Not on the agreement's own prose or an amended agreement, a contract both sign.

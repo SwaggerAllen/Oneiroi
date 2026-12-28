@@ -110,3 +110,9 @@ In Rhythm (brain#193), a one-off or recurring free-time item
 can name families or whole-family selections to expand. The item shows
 who named them. A witness's additions belong to items he schedules and
 leave the resident's core and saved selections in effect.
+
+## The citation picker's inputs
+
+*Proposed by task #195's decision transfer, not built.* The picker itself is screen:next-shell's (client#47 to client#51).
+
+- **"+" beside a check-in's words** in Rhythm, her workspace (client#47, client#50).

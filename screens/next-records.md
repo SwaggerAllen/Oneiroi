@@ -265,3 +265,11 @@ a day and nothing of a call's words. While it is off, or no version
 names it, the view says the agreement does not give him this read and
 shows no count. A count is never shown as a score or set beside another
 resident's. Filter the snapshot by any displayed field or refresh it to read again.
+
+## The citation picker's inputs
+
+*Proposed by task #195's decision transfer, not built.* The picker itself is screen:next-shell's (client#47 to client#51).
+
+- **"+" in the records editor and in Add a document** (client#47, client#50), her workspace.
+- **Propose promotion on the viewer** (client#51): when a citation opens one of her documents here and it reads `promotable`, her witness sees **Propose promotion** under the citation.
+- **Chips naming this server** link as their short form does (client#46).

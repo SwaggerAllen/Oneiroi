@@ -179,6 +179,14 @@ The shelf and the `thread` kind; ballots, closed at their term by a job on the `
   - *Privacy is any task's.* The fire's fields, the notes, the block and fail reasons and the record are house writes, meeting the house's policy as any task's, note's or move's do (brain#126). No check runs on them that does not run on every task.
   - *Never edited to match.* A `finish`'s result may cite a summary the session wrote, prose beside the record and never in its place. Where the summary claims what the record cannot back, both stand, and the record is not edited.
   - *Replay.* Each entry is keyed by the event it renders, and each event by its call's own identity (brain#225), so replaying the task's and the work stream's events, or a retried call, adds no entry twice, and two deliberate calls are two entries.
+- **#8 Her witness asks whether her documents could reach the house: a read that runs a promotion's own checks and writes nothing.** (Proposed by task #195's decision transfer, not built.) Uses seshat#85, seshat#99, kumbukumbu#85 and kumbukumbu#215; read by client#50 and client#51.
+  - *The question.* For one resident and up to 50 of her document paths, it answers each path's current committed version and its reach, her household the audience: `open`, that commit already published to the house, so a housemate's follow of a citation pinned there resolves (seshat#147); `promotable`, not published, and her promotion of it at that commit would pass every check a promotion makes; `held`, her promotion would be refused, or the path has no committed version.
+  - *The checks are the promotion's own.* Who may publish the path (seshat#85: never `human/`, never `books/`), its file's domain against the house (kumbukumbu#85), and, for a copy, its sources (kumbukumbu#215). The read runs the same check her promotion runs, never a second statement of the rules, so the two cannot drift apart.
+  - *It says nothing more.* `held` never names the check, the domain or the reason, and a path she has no document at is `held` as a refused one is.
+  - *Only her own witness.* A witness of hers asks. Anyone else, a housemate or another member's witness included, gets the answer an unknown resident gives.
+  - *It writes nothing.* No publish, no copy, no event, nothing in her record or ledger and no trace she or anyone reads.
+  - *Advice, not permission.* Her promotion is checked again when she makes it, and an answer may be stale by then. Its route's name and shape are the build's.
+  - *Acceptance.* A private document whose promotion would pass reads `promotable` and one in a domain the house may not hear `held`, unnamed; once she promotes a commit it reads `open`, and her later draft `promotable` again; a member who is not her witness asking for her is answered as for an unknown resident, and nothing is recorded (screen:next-shell, the picker's examples 30, 32 and 35).
 
 ## Depends on
 
