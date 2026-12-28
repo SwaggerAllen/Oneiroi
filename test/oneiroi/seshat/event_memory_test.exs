@@ -2808,5 +2808,92 @@ defmodule Oneiroi.Seshat.EventMemoryTest do
     assert count(c, n, "2026-12-17", c.house) == 0
   end
 
+  test "65.10r6 1A: a second placement on a mint only a placement the household loses held is not shown to it",
+       c do
+    n = corrected_privately(c, "2026-12-29", "2026-12-01")
+
+    first =
+      observe(c, n, "Good one today", %{"refers" => "today", "observed" => "2026-12-17T21:00:00Z"})
+
+    m = row(first, "mint")["occurrence"]
+
+    second =
+      observe(c, n, "Still thinking about today", %{
+        "refers" => "today",
+        "observed" => "2026-12-17T22:00:00Z"
+      })
+
+    refute row(second, "mint")
+    {o1, o2} = {id(first, "observe"), id(second, "observe")}
+    assert %{how: "placed", occurrences: [^m]} = placed(c, n, o1)
+    assert %{how: "placed", occurrences: [^m]} = placed(c, n, o2)
+    assert [_] = on(c, "2026-12-17")
+
+    assert hidden_placement?(c, n, o1)
+    assert hidden_placement?(c, n, o2)
+    seen = doc(c, n, c.house)
+    refute Enum.any?(seen.history, &(&1["op"] == "mint"))
+    refute Jason.encode!(seen) =~ m
+    assert on(c, "2026-12-17", c.house) == []
+  end
+
+  test "65.10r6 1B: a placement on a mint only a private cancellation held is not shown to the household",
+       c do
+    n = corrected_privately(c, "2026-12-29", "2026-12-01")
+
+    m =
+      write(c, "status", %{
+        "noun" => n,
+        "at" => "2026-12-17T19:00",
+        "status" => "cancelled",
+        "source" => c.private
+      })
+      |> row("mint")
+      |> Map.fetch!("occurrence")
+
+    rows =
+      observe(c, n, "Quiet evening today", %{
+        "refers" => "today",
+        "observed" => "2026-12-17T21:00:00Z"
+      })
+
+    refute row(rows, "mint")
+    obs = id(rows, "observe")
+    assert %{how: "placed", occurrences: [^m]} = placed(c, n, obs)
+    assert [_] = on(c, "2026-12-17")
+
+    assert hidden_placement?(c, n, obs)
+    seen = doc(c, n, c.house)
+    refute Enum.any?(seen.history, &(&1["op"] == "mint"))
+    refute Jason.encode!(seen) =~ m
+    assert on(c, "2026-12-17", c.house) == []
+  end
+
+  test "65.10r6 1 guard: a placement on a mint a private cancellation held, on a day the household's own pattern falls, is still shown, due",
+       c do
+    {n, _} = group(c)
+
+    m =
+      write(c, "status", %{
+        "noun" => n,
+        "at" => "2026-12-17T19:00",
+        "status" => "cancelled",
+        "source" => c.private
+      })
+      |> row("mint")
+      |> Map.fetch!("occurrence")
+
+    rows =
+      observe(c, n, "Good one today", %{"refers" => "today", "observed" => "2026-12-17T21:00:00Z"})
+
+    refute row(rows, "mint")
+    obs = id(rows, "observe")
+    assert %{how: "placed", occurrences: [^m]} = placed(c, n, obs)
+    assert %{how: "placed", occurrences: [^m]} = placed(c, n, obs, c.house)
+    assert [%{line: due}] = on(c, "2026-12-17", c.house)
+    assert due =~ "due"
+    refute due =~ "ancel"
+  end
+
   defp filing(c, number), do: Enum.find(Seshat.memory_filings(c.id), &(&1.number == number))
 end

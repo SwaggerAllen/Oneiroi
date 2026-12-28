@@ -29,8 +29,6 @@ defmodule Oneiroi.Seshat.Library.NounView do
       |> Enum.filter(reachable)
       |> close()
       |> placements(all)
-      |> EventView.unheld()
-      |> EventView.scrub()
 
     groups = groups(visible)
 
@@ -59,71 +57,80 @@ defmodule Oneiroi.Seshat.Library.NounView do
     if length(kept) == length(rows), do: kept, else: close(kept)
   end
 
-  # A reader sees a placement only where the rows they reach that were
-  # written before it resolve its words to the same occurrences, whatever
-  # was narrowed before or after it; acts recorded after it never count.
-  # Where they do, its reason names the version as they resolve it;
-  # otherwise it is left out, with what requires it (kumbukumbu/memory#19).
-  # A reader who reaches every row before it needs no check.
+  # The page a reading reads from the rows it reaches: a row whose name,
+  # source or requirement is gone goes too, a mint whose holder it cannot
+  # reach goes, and a pointer to a row it cannot reach is dropped. The
+  # placement check reads the rows before a placement through this same
+  # page, so the two never read different records (kumbukumbu/memory#19).
+  defp page(rows), do: rows |> close() |> EventView.unheld() |> EventView.scrub()
+
+  # In row order, a reader sees a placement only where the rows before it,
+  # as their page read them then, resolve its words to the same
+  # occurrences: earlier placements left out are gone with what requires
+  # them, and the placement's own mints never count, so no mint counts
+  # unless something the reader reaches held it first; acts recorded after
+  # it never count. Where they do, its reason names the version as they
+  # resolve it; otherwise it is left out, with what requires it
+  # (kumbukumbu/memory#19). A reader who reaches every row before it needs
+  # no check.
   defp placements(visible, all) do
     before = all |> Enum.with_index() |> Map.new(fn {r, i} -> {r["id"], i} end)
 
-    {checked, dropped} =
-      visible
-      |> Enum.with_index()
-      |> Enum.map_reduce([], fn {r, i}, dropped ->
-        cond do
-          r["op"] != "place" -> {r, dropped}
-          before[r["id"]] == i -> {Map.delete(r, "local_zone"), dropped}
-          true -> placement_seen(r, Enum.take(visible, i), dropped)
-        end
-      end)
-
-    if dropped == [], do: checked, else: checked |> Enum.reject(&(&1["id"] in dropped)) |> close()
+    visible
+    |> Enum.with_index()
+    |> Enum.reduce([], fn {r, i}, kept ->
+      cond do
+        r["op"] != "place" -> [r | kept]
+        before[r["id"]] == i -> [Map.delete(r, "local_zone") | kept]
+        true -> placement_seen(r, kept)
+      end
+    end)
+    |> Enum.reverse()
+    |> page()
   end
 
-  defp placement_seen(place, earlier, dropped) do
-    {rows, own} = seen_rows(place, earlier)
+  defp placement_seen(place, kept) do
+    {rows, mints} = seen_rows(place, Enum.reverse(kept))
     event = EventView.fold(rows, retired_at(rows), [])
     obs = Enum.find(rows, &(&1["id"] == place["part"])) || %{}
     zone = event.zone || place["local_zone"] || "Etc/UTC"
-    placed = Enum.map(place["occurrences"] || [], &placed_key(event, own, &1))
+    placed = Enum.map(place["occurrences"] || [], &placed_key(event, mints, &1))
 
     case EventPlace.resolve(event, zone, place["reason"]["words"], obs["observed"]) do
       {:ok, entries, version} ->
         if EventPlace.keys(entries) == placed,
-          do:
-            {place |> Map.delete("local_zone") |> put_in(["reason", "version"], version), dropped},
-          else: {place, [place["id"] | dropped]}
+          do: [place |> Map.delete("local_zone") |> put_in(["reason", "version"], version) | kept],
+          else: kept
 
       _ ->
-        {place, [place["id"] | dropped]}
+        kept
     end
   end
 
-  # The rows before the placement as the reader's own page reads them:
-  # not the mints the placement itself wrote, and a pointer to a row
-  # they cannot reach dropped before the fold (kumbukumbu/memory#19).
+  # The rows before the placement as the reader's page read them, without
+  # the mints the placement itself wrote, on the placement's sides; and
+  # every mint among them by its occurrence (kumbukumbu/memory#19).
   defp seen_rows(place, earlier) do
-    sides =
+    rows =
       earlier
+      |> Enum.reject(&(&1["op"] == "mint" and &1["for"] == place["id"]))
+      |> page()
+
+    sides =
+      rows
       |> groups()
       |> Map.values()
       |> Enum.find([place["noun"]], &(place["noun"] in &1))
 
-    {own, rows} =
-      earlier
-      |> Enum.filter(&(&1["noun"] in sides))
-      |> Enum.split_with(&(&1["op"] == "mint" and &1["for"] == place["id"]))
-
-    {EventView.scrub(rows), Map.new(own, &{&1["occurrence"], &1})}
+    mints = for %{"op" => "mint"} = r <- earlier, into: %{}, do: {r["occurrence"], r}
+    {Enum.filter(rows, &(&1["noun"] in sides)), mints}
   end
 
-  # What a placed occurrence is bound to, its own mint's slot when the
-  # placement minted it.
-  defp placed_key(event, own, id) do
+  # What a placed occurrence is bound to: its mint's slot whenever that
+  # mint is not in the fold.
+  defp placed_key(event, mints, id) do
     case EventView.occurrence(event, id) do
-      nil -> own[id] && slot_key(own[id]["slot"])
+      nil -> mints[id] && slot_key(mints[id]["slot"])
       occ -> EventView.key(occ)
     end
   end
