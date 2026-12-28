@@ -270,6 +270,8 @@ defmodule Oneiroi.Brain.Turn.Loop do
     (is_binary(content) or is_nil(content)) and Enum.all?(calls, &feedback_call?/1)
   end
 
+  defp feedback_call?(%{name: "feedback"}), do: true
+
   defp feedback_call?(%{name: "memory", arguments: raw}),
     do: Tools.decode_arguments(raw)["action"] == "feedback"
 

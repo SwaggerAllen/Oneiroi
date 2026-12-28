@@ -3,6 +3,7 @@ paths:
   - lib/oneiroi/seshat/workspace.ex
   - lib/oneiroi/seshat/workspace/errors.ex
   - lib/oneiroi/seshat/workspace/step_threads.ex
+  - lib/oneiroi/seshat/workspace/task_posts.ex
   - lib/oneiroi/seshat/workspace/core.ex
   - lib/oneiroi/seshat/workspace/space.ex
   - lib/oneiroi/seshat/workspace/citation_port.ex

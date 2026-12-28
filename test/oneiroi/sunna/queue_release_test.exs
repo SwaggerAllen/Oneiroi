@@ -73,7 +73,7 @@ defmodule Oneiroi.Sunna.QueueReleaseTest do
 
       open = fn slug ->
         {:ok, n} =
-          Service.open_task(
+          Oneiroi.Fixtures.queue_open_task(
             h,
             %{
               project: "q",
@@ -201,7 +201,7 @@ defmodule Oneiroi.Sunna.QueueReleaseTest do
     test "a task reaching its release clears what waits on it; a wait set after clears at once",
          ctx do
       {:ok, a} =
-        Service.open_task(
+        Oneiroi.Fixtures.queue_open_task(
           ctx.h,
           %{
             project: "q",

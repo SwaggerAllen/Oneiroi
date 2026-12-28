@@ -68,7 +68,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Reset do
     reason = Rules.blank_nil(c.reason)
 
     with {:ok, task} <- open_task(s, c.task),
-         :ok <- witness(c.actor),
+         :ok <- resetter(task, c.actor),
          :ok <- optional_words(reason) do
       acts = for layer <- task.layers, id <- layer, do: s.acts[id]
       ids = MapSet.new(acts, & &1.id)
@@ -453,6 +453,21 @@ defmodule Oneiroi.Sunna.Queue.Task.Reset do
     |> Enum.max(fn -> 0 end)
     |> Kernel.+(1)
   end
+
+  # A witness resets any task; a resident picks a template only at her
+  # accept of a task in triage that she owns (sunna/backlog#3).
+  defp resetter(%{triage: %{state: "open"}} = task, %{kind: :resident} = actor) do
+    if Rules.assignee_of_actor(actor) == Map.get(task, :owner),
+      do: :ok,
+      else:
+        {:error,
+         Error.new(:sunna_queue_not_yours, :sunna_queue_reset_not_owner,
+           named:
+             "task ##{task.number} is #{Map.get(task, :owner)}'s, and a resident picks a template only on a task she owns"
+         )}
+  end
+
+  defp resetter(_task, actor), do: witness(actor)
 
   defp witness(%{kind: :witness}), do: :ok
 

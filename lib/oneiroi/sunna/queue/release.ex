@@ -61,7 +61,9 @@ defmodule Oneiroi.Sunna.Queue.Release do
   # `task_waits`: task → the tasks it waits on (sunna#144); `completed`
   # and `dropped`: the tasks complete each way; `releasing`: the tasks
   # whose release step waits on a release (sunna#208).
-  defstruct task_waits: %{}, completed: [], dropped: [], releasing: []
+  # `owing`: the tasks owing folded work (sunna/queue#10), so a drop of
+  # one tells its waiters the work went with it.
+  defstruct task_waits: %{}, completed: [], dropped: [], releasing: [], owing: []
 
   @followed [
     E.ActivityReopened,
@@ -69,7 +71,9 @@ defmodule Oneiroi.Sunna.Queue.Release do
     E.TaskCompleted,
     E.TaskDropped,
     E.TaskWaitSet,
-    E.TaskWaitCleared
+    E.TaskWaitCleared,
+    E.TaskFolded,
+    E.OwedWorkDone
   ]
 
   @doc "The name its state is kept under in the store, for a household (`QueueRestream`)."
@@ -191,6 +195,12 @@ defmodule Oneiroi.Sunna.Queue.Release do
   def apply(%__MODULE__{} = s, %E.TaskDropped{task: n}),
     do: %{s | dropped: Enum.uniq([n | s.dropped])}
 
+  def apply(%__MODULE__{} = s, %E.TaskFolded{task: n}),
+    do: %{s | owing: Enum.uniq([n | s.owing || []])}
+
+  def apply(%__MODULE__{} = s, %E.OwedWorkDone{task: n}),
+    do: %{s | owing: List.delete(s.owing || [], n)}
+
   def apply(%__MODULE__{} = s, _event), do: s
 
   @doc ~s(How a task frees what waits on it, "done", "dropped" or "release" \(sunna#208\), or nil while it does not.)
@@ -204,8 +214,19 @@ defmodule Oneiroi.Sunna.Queue.Release do
   end
 
   defp waiting_tasks(s, n, how, e) do
-    for {task, ons} <- Enum.sort(s.task_waits), n in ons, do: clear(e.id, task, n, how, e)
+    folded? = how == "dropped" and n in (s.owing || [])
+
+    for {task, ons} <- Enum.sort(s.task_waits),
+        n in ons,
+        do: clear(e.id, task, n, how, e) |> with_folded(folded?)
   end
+
+  # A source dropped with folded work in it (sunna/queue#10): its waiters'
+  # histories say so.
+  defp with_folded(c, true),
+    do: %{c | note: c.note <> " It was dropped with folded work in it, which went with it."}
+
+  defp with_folded(c, false), do: c
 
   defp clear(household_id, task, on, how, e),
     do: %C.ClearTaskWait{
@@ -228,7 +249,8 @@ defimpl Jason.Encoder, for: Oneiroi.Sunna.Queue.Release do
         task_waits: for({task, ons} <- Enum.sort(s.task_waits), do: %{task: task, on: ons}),
         completed: Enum.sort(s.completed),
         dropped: Enum.sort(s.dropped),
-        releasing: Enum.sort(s.releasing)
+        releasing: Enum.sort(s.releasing),
+        owing: Enum.sort(s.owing || [])
       },
       opts
     )
@@ -242,6 +264,7 @@ defimpl Commanded.Serialization.JsonDecoder, for: Oneiroi.Sunna.Queue.Release do
     do: %{
       s
       | task_waits: Map.new(s.task_waits || [], &{&1.task, &1.on}),
-        releasing: s.releasing || []
+        releasing: s.releasing || [],
+        owing: s.owing || []
     }
 end

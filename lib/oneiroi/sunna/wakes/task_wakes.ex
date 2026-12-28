@@ -1,37 +1,42 @@
 defmodule Oneiroi.Sunna.Wakes.TaskWakes do
   @moduledoc """
-  Who a task's posts and platform lines wake, and where (sunna#189,
-  #190), and a task's close releasing its members' sessions (sunna#188).
+  Who a task's posts and platform lines wake, and where (sunna/wakes#5,
+  sunna#190), and a task's close releasing its members' sessions
+  (sunna#188).
 
-  **Who.** A person's post in a task's thread or one of its work
-  document threads wakes the task's actionable members alone, the first
-  group of sunna#191 on that task: the holders of its ready or active
-  steps in its open layer, a review only while it can be decided (not
-  approved and awaiting its merge, not a release awaiting main), and the
-  answerers of its open questions (sunna#197); a step her Claude Code holds counts as
-  hers (sunna#188). A task waiting on another task has no actionable
-  member. The poster is never woken by her own post, and each member is
-  woken once for the post however many steps she holds. A platform line
-  notifies only whom it concerns (`line/5`).
+  **A person's post** (the witness's, or a resident's from her main
+  chat) in a task's thread or one of its work document threads goes to
+  the thread's round (`TaskRounds`, seshat/turns#2), or, naming single
+  sessions, to their one turn each (seshat/turns#3); it wakes nothing
+  else. A resident's main-chat post gives her own session its turn last
+  in the round it starts: the old context letter to her session is
+  retired (a job queued before keeps its delivery).
+
+  **A session's or the worker's post** outside a round wakes the task's
+  actionable members alone, the first group of sunna#191 on that task:
+  the holders of its ready or active steps in its open layer, a review
+  only while it can be decided, and the answerers of its open questions
+  (sunna#197); a step her coder holds counts as hers. The poster is never
+  woken by her own post, each member is woken once, and one the post
+  names (`@T<n>-<r>`, or her plain name) has her mention's turn instead.
+  A listening holder is not woken: the post waits in her task session
+  (sunna#216). Inside a round it wakes nobody: the round's turns carry it.
+  A platform line notifies only whom it concerns (`line/5`).
 
   **Where: one destination** (`deliver/1`, run by `TaskPostWorker`, one
   job a recipient and post or line). A resident with a live run on the
   task: a letter to its conversation, her task session, and nothing to
   her chat or her bell. A resident with no live run, or no session for
   the task yet: the letter goes into her task session, opened at her step
-  if need be, and a run of it starts now (the witness's answer to 50.15),
-  claimed as the check claims, so it counts against her N, her
-  household's M, the day's runs and the step's, and waits on the holds the
-  check waits on; held, the letter waits in her session for her next run
-  of the task; so too when her line would not run her step now (its
-  backlog entry closed, or her Claude Code's step handed off), the
-  session opened at that step if need be. A resident whose only step on
-  the task is an open question is told in her chat, where her questions
-  are answered (sunna#157, #197). The
-  witness: a pushed notice on his bell, never counted (50.18, brain#174).
-
-  A resident's own post from her main chat reaches her task session as
-  context, a letter to it that wakes nothing.
+  if need be, and a run of it starts now, claimed as the check claims, so
+  it counts against her N, her household's M, the day's runs and the
+  step's, and waits on the holds the check waits on; held, the letter
+  waits in her session for her next run of the task; so too when her line
+  would not run her step now (its backlog entry closed, or her coder's
+  step handed off). A resident whose only step on the task is an open
+  question is told in her chat, where her questions are answered
+  (sunna#157, #197). The witness: a pushed notice on his bell, never
+  counted (brain#174).
   """
 
   require Logger
@@ -40,10 +45,12 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.Jobs
+  alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
   alias Oneiroi.Repo
   alias Oneiroi.Scope
+  alias Oneiroi.Sunna.Coder
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Error
@@ -53,6 +60,8 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
   alias Oneiroi.Sunna.Store
   alias Oneiroi.Sunna.Store.Queue, as: S
   alias Oneiroi.Sunna.Wake
+  alias Oneiroi.Sunna.Wakes.TaskMentions
+  alias Oneiroi.Sunna.Wakes.TaskRounds
   alias Oneiroi.Sunna.Work
 
   import Ecto.Query, only: [from: 2]
@@ -125,40 +134,432 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
     end
   end
 
-  # ---- a person's post ----
+  # ---- a post in a task's threads (sunna/wakes#5, seshat/turns#2, #3) ----
 
   @doc """
-  A person's post in a task's thread or one of its work document threads
-  (sunna#189): its actionable members woken, each once, the poster never;
-  and a resident's post from her main chat carried to her own task
-  session as context. `poster` is the post's actor, or its member string;
-  `origin` where it was written: `chat` (her main chat), `session` (her
-  task session) or `composer` (Work's composer). Returns the members it
-  woke.
+  A post in a task's thread or one of its work document threads
+  (sunna/wakes#5): a person's (the witness's, or a resident's from her
+  main chat) starts the thread's round or joins it (seshat/turns#2),
+  unless it names single sessions, each given one turn instead
+  (seshat/turns#3); a session's or the worker's wakes the task's
+  actionable members outside a round, each once, the poster never, a
+  session it names given one turn and woken by that alone. A post on a
+  closed task starts nothing and wakes nobody. Mentions of other tasks
+  in it are served as anywhere else (`mentions/2`).
+
+  `post`: `poster` the post's actor or member string; `thread`,
+  `reply`; `origin` `chat`, `composer` (a person's), `session` (her
+  task session) or `worker` (the task's worker under her coder);
+  `text` its words; in a work document thread `doc` and `doc_commit`.
+  Answers `%{woken, note, round}`: the members a wake went to, what the
+  writer is told (nil for nothing) and the round started or joined.
   """
-  @spec post(String.t(), pos_integer(), map()) :: {:ok, [String.t()]}
-  def post(household_id, task, %{poster: poster, thread: thread, reply: reply} = post)
+  @spec post(String.t(), pos_integer(), map()) ::
+          {:ok, %{woken: [String.t()], note: String.t() | nil, round: String.t() | nil}}
+  def post(household_id, task, %{poster: poster, thread: thread, reply: _reply} = post)
       when is_binary(thread) do
     by = poster_member(poster)
-    ref = "post:#{thread}##{reply}"
-    about = %{"thread" => thread, "reply" => reply, "poster" => by}
+    text = to_string(Map.get(post, :text) || "")
+    found = found(household_id, text)
+    {own, others} = split(found, task)
 
-    woken = for m <- actionable(household_id, task), m != by, do: m
+    {result, notes} =
+      cond do
+        not TaskRounds.open?(household_id, task) ->
+          {%{woken: [], round: nil}, [closed_note(task, own)]}
+
+        person?(post) ->
+          person(household_id, task, Map.merge(post, %{by: by}), own, others)
+
+        true ->
+          session(household_id, task, Map.merge(post, %{by: by}), own, others)
+      end
+
+    elsewhere_notes = elsewhere(household_id, Map.merge(post, %{by: by}), others)
+
+    {:ok, Map.put(result, :note, join_notes(notes ++ elsewhere_notes))}
+  end
+
+  @doc """
+  The task mentions a post in a house thread, or in another task's
+  thread, carries (seshat/turns#3): a person's `@T<n>` gives each
+  session of task n one turn there, starting no round on it; `@T<n>-<r>`
+  (and `-coder`) gives that session one turn there, a session's counted
+  toward the chain limit; a person's post starts the thread's chain
+  again. Answers the note for the writer, or nil.
+  """
+  @spec mentions(String.t(), map()) :: {:ok, String.t() | nil}
+  def mentions(household_id, %{thread: thread} = post) when is_binary(thread) do
+    by = poster_member(post.poster)
+    post = Map.merge(post, %{by: by})
+    if person?(post), do: TaskRounds.person_posted(household_id, thread)
+
+    text = to_string(Map.get(post, :text) || "")
+
+    if TaskMentions.any?(text) do
+      found = found(household_id, text)
+      {_own, others} = split(found, nil)
+
+      notes =
+        if person?(post),
+          do: elsewhere(household_id, post, others),
+          else:
+            session_targets(
+              household_id,
+              post,
+              others_targets(others, resident_of_member(by), post[:origin]),
+              nil
+            )
+
+      {:ok, join_notes(notes)}
+    else
+      {:ok, nil}
+    end
+  end
+
+  defp found(household_id, text) do
+    if TaskMentions.any?(text),
+      do: TaskMentions.parse(text, TaskMentions.residents(household_id)),
+      else: %{bare: [], sessions: [], coders: [], plain: []}
+  end
+
+  # The mentions of this task's sessions and the others', apart; a
+  # resident's plain name in a task's threads is this task's.
+  defp split(found, task) do
+    mine = fn list -> Enum.split_with(list, &(elem(&1, 0) == task)) end
+    {s_own, s_other} = mine.(found.sessions)
+    {c_own, c_other} = mine.(found.coders)
+
+    own = %{
+      bare: task in found.bare,
+      sessions: Enum.map(s_own, &elem(&1, 1)),
+      coders: Enum.map(c_own, &elem(&1, 1)),
+      plain: if(task, do: found.plain, else: [])
+    }
+
+    others = %{bare: found.bare -- [task], sessions: s_other, coders: c_other}
+    {own, others}
+  end
+
+  defp person?(%{origin: origin}) when origin in ["session", "worker"], do: false
+  defp person?(%{poster: %Actor{kind: kind}}) when kind in [:witness, :resident], do: true
+  defp person?(%{by: "witness:" <> _}), do: true
+  defp person?(%{origin: "chat", by: "resident:" <> _}), do: true
+  defp person?(_post), do: false
+
+  # ---- a person's post ----
+
+  defp person(household_id, task, post, own, others) do
+    TaskRounds.person_posted(household_id, post.thread)
+    on = TaskRounds.on_task(household_id, task)
+    {singles, notes} = known(household_id, task, own.sessions ++ own.plain, on)
+    {coders, coder_notes} = known(household_id, task, own.coders, on)
+
+    cond do
+      # `@T<n>` starts the round, anyone named first, the worker in its
+      # first pass (seshat/turns#3).
+      own.bare ->
+        {%{woken: [], round: start(household_id, task, post, singles, true)},
+         notes ++ coder_notes}
+
+      # Single sessions named: one turn each, and no round.
+      singles != [] or coders != [] ->
+        for id <- Enum.uniq(singles), do: mention_turn(household_id, task, post, id, 0)
+
+        worker_notes =
+          for id <- Enum.uniq(coders), do: worker_mention(household_id, task, post, id)
+
+        {%{woken: Enum.map(Enum.uniq(singles), &("resident:" <> &1)), round: nil},
+         notes ++ coder_notes ++ worker_notes}
+
+      # Only another task's single sessions named: theirs is the one turn
+      # each (served as elsewhere), and this thread gets no round, started
+      # or joined (seshat/turns#3).
+      others.sessions != [] or others.coders != [] ->
+        {%{woken: [], round: nil}, notes ++ coder_notes}
+
+      true ->
+        {%{woken: [], round: start(household_id, task, post, [], false)}, notes ++ coder_notes}
+    end
+  end
+
+  defp start(household_id, task, post, named, worker?) do
+    starter =
+      case {Map.get(post, :origin), post.by} do
+        {"chat", "resident:" <> id} -> id
+        _person -> nil
+      end
+
+    case TaskRounds.person_post(household_id, %{
+           task: task,
+           thread: post.thread,
+           reply: post.reply,
+           by: post.by,
+           starter: starter,
+           named: named,
+           worker: worker?,
+           doc: Map.get(post, :doc),
+           doc_commit: Map.get(post, :doc_commit)
+         }) do
+      {_started_or_joined, id} -> id
+      :none -> nil
+    end
+  end
+
+  # The residents named who are on the task, and a note for each who is not.
+  defp known(household_id, task, named, on) do
+    {ids, notes} =
+      Enum.reduce(named, {[], []}, fn
+        {:unknown, word}, {ids, notes} ->
+          {ids, notes ++ ["@T#{task}-#{word} names no resident of the house, so it woke nobody."]}
+
+        id, {ids, notes} ->
+          if id in on,
+            do: {ids ++ [id], notes},
+            else:
+              {ids,
+               notes ++
+                 [
+                   "#{name(household_id, "resident:" <> id)} is not on task ##{task}, so naming her woke nobody."
+                 ]}
+      end)
+
+    {Enum.uniq(ids), notes}
+  end
+
+  # ---- a session's or the worker's post ----
+
+  defp session(household_id, task, post, own, others) do
+    me = resident_of_member(post.by)
+
+    own_targets =
+      Enum.map(own.sessions ++ own.plain, &{task, &1}) ++ coder_targets(task, own.coders)
+
+    targets =
+      (own_targets ++ others_targets(others, me, post.origin))
+      |> Enum.reject(&self?(&1, me, post.origin))
+      |> Enum.uniq()
+
+    notes = session_targets(household_id, post, targets, task)
+
+    named =
+      for {^task, id} when is_binary(id) <- targets, length(targets) == 1, do: "resident:" <> id
+
+    if TaskRounds.running?(household_id, post.thread) do
+      # In a round: its turns carry the post, and its pass has a post.
+      :ok = TaskRounds.posted(household_id, post.thread)
+      {%{woken: [], round: nil}, notes}
+    else
+      {%{woken: actionable_wake(household_id, task, post, named), round: nil}, notes}
+    end
+  end
+
+  defp coder_targets(task, coders), do: Enum.map(coders, &{task, {:coder, &1}})
+
+  # Another task's sessions a session names: `{n, resident}` and
+  # `{n, {:coder, resident}}`, her own session aside.
+  defp others_targets(others, me, origin) do
+    (others.sessions ++ Enum.map(others.coders, fn {n, r} -> {n, {:coder, r}} end))
+    |> Enum.reject(&self?(&1, me, origin))
+    |> Enum.uniq()
+  end
+
+  # Her own session is no other session; her worker's is.
+  defp self?({_n, id}, me, "session"), do: id == me
+  defp self?({_n, {:coder, id}}, me, "worker"), do: id == me
+  defp self?(_target, _me, _origin), do: false
+
+  # What a session names (seshat/turns#3): one other session, one turn,
+  # counted toward the chain limit; two or more, none woken and the
+  # writer told why.
+  defp session_targets(_household_id, _post, [], _task), do: []
+
+  defp session_targets(household_id, post, [{n, who}], _task) do
+    with {:ok, id} <- target_check(household_id, n, who),
+         {:ok, chain} <- chain(household_id, post.thread) do
+      case who do
+        {:coder, _} -> List.wrap(worker_mention(household_id, n, post, id))
+        _session -> mention_turn(household_id, n, post, id, chain) && []
+      end
+    else
+      {:note, note} -> [note]
+    end
+  end
+
+  defp session_targets(_household_id, _post, _targets, _task),
+    do: [
+      "A session names one other session in a post: this one names more than one, so none of them was woken."
+    ]
+
+  defp chain(household_id, thread) do
+    case TaskRounds.chain_next(household_id, thread) do
+      {:ok, chain} ->
+        {:ok, chain}
+
+      :limit ->
+        {:note,
+         "Sessions have traded #{Config.fetch!(:sunna, :task_mention_chain)} turns by mentions in this thread since a person last posted, so this mention woke nobody; a person's post there starts the count again."}
+    end
+  end
+
+  # The task named open, and the resident on it.
+  defp target_check(household_id, n, who) do
+    id =
+      case who do
+        {:coder, r} -> r
+        r -> r
+      end
+
+    cond do
+      match?({:unknown, _}, id) ->
+        {:unknown, word} = id
+        {:note, "@T#{n}-#{word} names no resident of the house, so it woke nobody."}
+
+      Queue.task(household_id, n) == nil ->
+        {:note, "There is no task ##{n}, so @T#{n} woke nobody."}
+
+      not TaskRounds.open?(household_id, n) ->
+        {:note, "Task ##{n} is closed, so a mention of its sessions woke nobody."}
+
+      id not in TaskRounds.on_task(household_id, n) ->
+        {:note,
+         "#{name(household_id, "resident:" <> id)} is not on task ##{n}, so naming her woke nobody."}
+
+      true ->
+        {:ok, id}
+    end
+  end
+
+  # ---- mentions of other tasks (seshat/turns#3's elsewhere) ----
+
+  # A person's: `@T<n>` a turn for each of task n's sessions here, its
+  # worker's too; `@T<n>-<r>` and `-coder` the one. A session's are its
+  # targets, served with its own task's.
+  defp elsewhere(household_id, post, others) do
+    if person?(post) do
+      singles = others.sessions ++ Enum.map(others.coders, fn {n, r} -> {n, {:coder, r}} end)
+
+      (Enum.map(others.bare, &everyone(household_id, post, &1)) ++
+         Enum.map(singles, &single(household_id, post, &1)))
+      |> Enum.reject(&is_nil/1)
+    else
+      []
+    end
+  end
+
+  # A person's `@T<n>` elsewhere: each of task n's sessions one turn
+  # here, its worker's too; a note when the task cannot be reached.
+  defp everyone(household_id, post, n) do
+    case bare_check(household_id, n) do
+      {:ok, on} ->
+        for id <- on, do: mention_turn(household_id, n, post, id, 0)
+        _ = worker_everyone(household_id, n, post)
+        nil
+
+      {:note, note} ->
+        note
+    end
+  end
+
+  # A person's `@T<n>-<r>` (or `-coder`) elsewhere: the one session.
+  defp single(household_id, post, {n, who}) do
+    case {target_check(household_id, n, who), who} do
+      {{:ok, id}, {:coder, _}} -> worker_mention(household_id, n, post, id)
+      {{:ok, id}, _session} -> mention_turn(household_id, n, post, id, 0) && nil
+      {{:note, note}, _who} -> note
+    end
+  end
+
+  defp bare_check(household_id, n) do
+    cond do
+      Queue.task(household_id, n) == nil ->
+        {:note, "There is no task ##{n}, so @T#{n} woke nobody."}
+
+      not TaskRounds.open?(household_id, n) ->
+        {:note, "Task ##{n} is closed, so @T#{n} woke nobody."}
+
+      true ->
+        {:ok, TaskRounds.on_task(household_id, n)}
+    end
+  end
+
+  defp worker_everyone(household_id, n, post) do
+    case Coder.task_worker(household_id, n) do
+      %{resident_id: id, state: "working"} -> worker_mention(household_id, n, post, id)
+      _none -> nil
+    end
+  end
+
+  # One mention's turn in her task session on task `n`, answered in the
+  # thread the mention was made in.
+  defp mention_turn(household_id, n, post, id, chain) do
+    _ =
+      TaskRounds.enqueue_turn(%{
+        household_id: household_id,
+        task: n,
+        resident_id: id,
+        kind: "mention",
+        thread: post.thread,
+        reply: post.reply,
+        by: post.by,
+        round_id: nil,
+        chain: chain,
+        note: "You are named in this post; answer in #{post.thread}, where it was written."
+      })
+
+    true
+  end
+
+  # The worker's one turn (sunna/coder#3): a note when it cannot be had.
+  defp worker_mention(household_id, n, post, id) do
+    case Coder.worker_turn(household_id, n, id, %{
+           thread: post.thread,
+           reply: post.reply,
+           by: name(household_id, post.by),
+           note: nil
+         }) do
+      {:ok, _} -> nil
+      {:error, e} -> "Task ##{n}'s worker was not reached: #{Map.get(e, :named) || e.kind}."
+    end
+  end
+
+  defp closed_note(task, %{bare: bare, sessions: s, coders: c, plain: p}) do
+    if bare or s != [] or c != [] or p != [],
+      do: "Task ##{task} is closed: the post is kept, and nobody was woken by it.",
+      else: nil
+  end
+
+  defp join_notes(notes) do
+    case notes |> Enum.reject(&is_nil/1) |> Enum.uniq() do
+      [] -> nil
+      notes -> Enum.join(notes, " ")
+    end
+  end
+
+  defp resident_of_member("resident:" <> id), do: id
+  defp resident_of_member(_other), do: nil
+
+  # A session's or the worker's post outside a round wakes the task's
+  # actionable members (sunna/wakes#5), each once, the poster never; one
+  # the post names has her mention's turn and is not woken again.
+  # Listening holders are not woken: it waits in their task session
+  # (sunna#216).
+  defp actionable_wake(household_id, task, post, named) do
+    by = post.by
+    ref = "post:#{post.thread}##{post.reply}"
+    about = %{"thread" => post.thread, "reply" => post.reply, "poster" => by}
+
+    woken = for m <- actionable(household_id, task), m != by, m not in named, do: m
 
     for m <- woken, do: enqueue(household_id, task, ref, m, "post", about)
 
-    # A listening step's holder is not woken (sunna#216): the post waits in
-    # her task session, waking nothing, for her next run there.
     for m <- listening(household_id, task),
         m != by,
         m not in woken,
+        m not in named,
         do: enqueue(household_id, task, ref, m, "listening", about)
 
-    # Her own post from her main chat: context for her task session.
-    if Map.get(post, :origin) == "chat" and match?("resident:" <> _, by),
-      do: enqueue(household_id, task, ref, by, "context", about)
-
-    {:ok, woken}
+    woken
   end
 
   # The holders of the task's listening steps (sunna#216), as members.
@@ -341,22 +742,7 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
   # What arrives for her on the task lifts the rest of her steps there
   # resting on their own open questions, her coder's included (sunna#225),
   # before the one destination is read, so the run it starts takes them.
-  defp lift_rests(id, h, task, kind) do
-    holders = Queue.holders("resident:" <> id)
-
-    case for(
-           c <- Queue.activities(h, %{who: holders, views: ["ready", "active"], task: task}),
-           Queue.resting?(c),
-           do: c.act
-         ) do
-      [] -> {:ok, []}
-      acts -> Queue.lift_rest(h, task, acts, cause_of(kind))
-    end
-  end
-
-  defp cause_of("platform"), do: "line"
-  defp cause_of(kind) when kind in ["arrival", "answer"], do: kind
-  defp cause_of(_post), do: "post"
+  defp lift_rests(id, h, task, kind), do: TaskRounds.lift_rests(id, h, task, kind)
 
   # No live run on the task: into her task session, a run of it started
   # now (50.15); her question alone, her chat (sunna#157); a step of hers

@@ -47,3 +47,6 @@ Two flows running side by side over the same pull requests would leave some task
 
 ## sunna#212
 `github:pr/<n>` names no repository, so it means something only while there is one platform repository and everyone knows which it is. The full form names its own repository, and storing it means a queue record stays readable after it leaves the house.
+
+## #3
+A wait on a spin-off means the source must not ship without it, and the merge is how it ships. The pass read no task waits, so without this an approved pull request would merge past the spin-off. Clearing the wait triggers a pass because nothing else would: the pull request's checks may be long finished.

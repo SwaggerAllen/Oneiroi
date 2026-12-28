@@ -41,6 +41,7 @@ defmodule Oneiroi.WakeNotes.Fixtures do
   alias Oneiroi.Seshat.Turns.Mentions
   alias Oneiroi.Seshat.Turns.Wakes
   alias Oneiroi.Seshat.Workspace.Core
+  alias Oneiroi.Sunna.Coder.Workers
   alias Oneiroi.Sunna.Questions.LateAnswers
   alias Oneiroi.Sunna.Wakes.Routes
   alias Oneiroi.Sunna.Work.Loop
@@ -64,7 +65,8 @@ defmodule Oneiroi.WakeNotes.Fixtures do
     "lib/oneiroi/sunna/questions/errors.ex" => Oneiroi.Sunna.Questions.Errors,
     "lib/oneiroi/sunna/queue/errors.ex" => Oneiroi.Sunna.Queue.Errors,
     "lib/oneiroi/sunna/rules/errors.ex" => Oneiroi.Sunna.Rules.Errors,
-    "lib/oneiroi/sunna/wakes/errors.ex" => Oneiroi.Sunna.Wakes.Errors
+    "lib/oneiroi/sunna/wakes/errors.ex" => Oneiroi.Sunna.Wakes.Errors,
+    "lib/oneiroi/sunna/work/errors.ex" => Oneiroi.Sunna.Work.Errors
   }
 
   @doc "The renderings of one note file's notes, in plain words."
@@ -196,7 +198,19 @@ defmodule Oneiroi.WakeNotes.Fixtures do
   end
 
   def render("lib/oneiroi/sunna/work/loop.ex", _ctx),
-    do: [Loop.cut_words("work-key", @at, @later)]
+    do:
+      [Loop.cut_words("work-key", @at, @later)] ++
+        for(
+          prompt <- ["queue_handoff", "queue_work"],
+          locked? <- [false, true],
+          do: Loop.reads_words(prompt, locked?)
+        )
+
+  def render("lib/oneiroi/sunna/coder/workers.ex", _ctx),
+    do: [
+      Workers.turn_text(27, %{thread: "threads/a-thread", reply: 3, by: "Mira", note: "a look"}),
+      Workers.turn_text(27, %{thread: "threads/a-thread"})
+    ]
 
   def render("lib/oneiroi/sunna/wakes/routes.ex", _ctx) do
     letter = %{number: 9, from_name: "Work · #27", link: %{}, from_session: "work-key"}

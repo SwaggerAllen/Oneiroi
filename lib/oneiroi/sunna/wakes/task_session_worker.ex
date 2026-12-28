@@ -10,6 +10,9 @@ defmodule Oneiroi.Sunna.Wakes.TaskSessionWorker do
     asked, the step it returns to; a review approved, the steps it opens;
     a merge, the review waiting on it, ready now; and a step done that a
     review had returned changes to, that review once it is ready again.
+    Triage's (sunna/queue#9, #11): a fold, the step it held and the step
+    that owes its work; a held close returned, its step; a spin-off
+    dropped, the source's steps.
     Read off the task as it stands once the move is folded, so a review
     in a later layer, or one that has returned changes and waits, is
     told nothing until its own step reopens.
@@ -56,6 +59,34 @@ defmodule Oneiroi.Sunna.Wakes.TaskSessionWorker do
       "step #{a["act"]} is done again#{at_pin(a["pin"])}, after your review asked for changes; your review is ready now on the new pin"
 
     TaskWakes.line(a["household_id"], a["task"], ref(a), recipients(reviews, a), words)
+  end
+
+  # A fold (sunna/queue#9): the step it held and the step that owes its
+  # work, each told the outcome's new line, a live run as it runs.
+  def run(%{"step" => "folded"} = a) do
+    concerned = for c <- steps(a), c.act in [a["act"], a["owing"]], do: c
+
+    words =
+      "task ##{a["filing"]} was folded into this task, so step #{a["owing"]} owes its work; " <>
+        "the outcome now ends: #{a["words"]}"
+
+    TaskWakes.line(a["household_id"], a["task"], ref(a), recipients(concerned, a), words)
+  end
+
+  # A held close returned (sunna/queue#7): its step, open again.
+  def run(%{"step" => "returned"} = a) do
+    concerned = for c <- steps(a), c.act == a["act"], do: c
+    words = "your close of #{a["act"]} was returned, and the step is open again: #{a["note"]}"
+    TaskWakes.line(a["household_id"], a["task"], ref(a), recipients(concerned, a), words)
+  end
+
+  # A spin-off the task waited on, dropped (sunna/queue#11): the task's
+  # steps, no longer paused for it.
+  def run(%{"step" => "unpaused"} = a) do
+    words =
+      "task ##{a["on"]}, which this task waited on, was dropped, so the task no longer waits on it: #{a["note"]}"
+
+    TaskWakes.line(a["household_id"], a["task"], ref(a), recipients(steps(a), a), words)
   end
 
   def run(_args), do: :ok

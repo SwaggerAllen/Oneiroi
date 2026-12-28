@@ -37,7 +37,7 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
     :ok = Sunna.queue_open_project(h, %{slug: "p", name: "P"}, me)
 
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         h,
         %{
           project: "p",
@@ -521,7 +521,7 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
     :ok = Sunna.queue_block(ctx.h, ctx.n, "#{ctx.n}.1", "not this one", nil, ctx.me)
 
     {:ok, m} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "p",
@@ -610,7 +610,7 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
     doc = "house/nest:doc/design/db-access-consent.md"
 
     {:ok, m} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "p",

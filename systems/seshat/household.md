@@ -18,6 +18,7 @@ paths:
   - test/oneiroi/seshat/household_shelf_model_test.exs
   - test/oneiroi/seshat/house_model_unread_search_test.exs
   - test/oneiroi/seshat/own_threads_test.exs
+  - test/oneiroi/seshat/coder_reply_author_test.exs
   - test/oneiroi/seshat/promotion_test.exs
   - test/oneiroi/seshat/queue_index_test.exs
   - test/oneiroi/seshat/retired_witness_reads_test.exs
@@ -29,6 +30,7 @@ paths:
   - test/oneiroi_web/household_files_routes_test.exs
   - test/oneiroi_web/household_suspension_routes_test.exs
   - test/oneiroi_web/work_threads_routes_test.exs
+  - test/oneiroi_web/task_rounds_route_test.exs
 scope: The household's shelf: threads, documents and ballots in the household's repository, who reads and writes them, reacts, task threads and index documents, promotion, and house retrieval.
 ---
 
@@ -179,6 +181,11 @@ The shelf and the `thread` kind; ballots, closed at their term by a job on the `
   - *Privacy is any task's.* The fire's fields, the notes, the block and fail reasons and the record are house writes, meeting the house's policy as any task's, note's or move's do (brain#126). No check runs on them that does not run on every task.
   - *Never edited to match.* A `finish`'s result may cite a summary the session wrote, prose beside the record and never in its place. Where the summary claims what the record cannot back, both stand, and the record is not edited.
   - *Replay.* Each entry is keyed by the event it renders, and each event by its call's own identity (brain#225), so replaying the task's and the work stream's events, or a retried call, adds no entry twice, and two deliberate calls are two entries.
+- **#7 Every post in a work document thread adds its link line to the task's thread, a task session's and the worker's as a person's.** Adds to seshat#130, which stands.
+  - Each post in one of a task's work document threads, whether a person, a resident's task session or the task's worker (sunna/coder#3) wrote it, adds one link line to the task's thread, as seshat#130 has it. A link line is not a post: it starts no round (seshat/turns#2), wakes nobody and is never unread; the post is unread in the document thread alone.
+  - A work document thread is read by the same people as its task's thread: the house, under Work's Chat, and never in the house's Chat (seshat#128).
+  - *As built.* The link line was already written for every author; a post written from a coder turn is the worker's. Tested by `test/oneiroi/seshat/task_round_threads_test.exs`.
+  - *Acceptance.* (25) The witness posts in the work document thread on a task's promoted proposal and each resident's task session answers there: the task's thread gets one link line for each of those posts and no round. (27) A resident posts there from her task session: a link line appears in the task's thread and no round starts in either.
 - **#8 Her witness asks whether her documents could reach the house: a read that runs a promotion's own checks and writes nothing.** (Proposed by task #195's decision transfer, not built.) Uses seshat#85, seshat#99, kumbukumbu#85 and kumbukumbu#215; read by client#50 and client#51.
   - *The question.* For one resident and up to 50 of her document paths, it answers each path's current committed version and its reach, her household the audience: `open`, that commit already published to the house, so a housemate's follow of a citation pinned there resolves (seshat#147); `promotable`, not published, and her promotion of it at that commit would pass every check a promotion makes; `held`, her promotion would be refused, or the path has no committed version.
   - *The checks are the promotion's own.* Who may publish the path (seshat#85: never `human/`, never `books/`), its file's domain against the house (kumbukumbu#85), and, for a copy, its sources (kumbukumbu#215). The read runs the same check her promotion runs, never a second statement of the rules, so the two cannot drift apart.

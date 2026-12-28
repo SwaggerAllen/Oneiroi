@@ -32,6 +32,12 @@ export interface SessionEvents {
   turn: (turnRef: string) => void;
   settled: (turnRef: string) => void;
   failed: (turnRef: string, reason: string) => void;
+  /**
+   * The session was made private after the join (sunna/work#3): the
+   * server says so and stops the channel, and the channel is left here,
+   * so nothing more of it arrives; the page drops what it showed.
+   */
+  locked?: (reason: string) => void;
 }
 
 function storedCursor(residentId: string): number | null {
@@ -192,6 +198,10 @@ export class Live {
     channel.on('turn', (p: { turn_ref: string }) => on.turn(p.turn_ref));
     channel.on('turn_settled', (p: { turn_ref: string }) => on.settled(p.turn_ref));
     channel.on('failed', (p: { turn_ref: string; reason: string }) => on.failed(p.turn_ref, p.reason));
+    channel.on('locked', (p: { reason: string }) => {
+      on.locked?.(p.reason);
+      channel.leave();
+    });
     // A rejoin after an outage: what landed meanwhile is read again.
     channel.join().receive('ok', (working?: { running?: string | null; queued?: string[] }) => on.joined({ running: working?.running ?? null, queued: working?.queued ?? [] }));
     return channel;

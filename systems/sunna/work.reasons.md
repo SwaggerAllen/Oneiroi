@@ -270,6 +270,8 @@ A run waiting on her free time is doing what the rules tell it to, and its job i
 ## sunna#188
 A run per conversation meant every step of a resident on one task started cold, and status had to be carried between them in notes that repeated an unchanged state. One session per task keeps what she knows of the task where she works on it. Its receipts are history lines rather than a panel or a letter because the session is hers, the witness needs only to see that it ran, and a letter to her main chat was one more thing read twice.
 
+Text until PR #476.
+
 ## sunna#192
 Status notes that repeat an unchanged state were the largest share of the noise. A note is worth a reader's attention only when something changed.
 
@@ -296,6 +298,8 @@ Some work is too long for a chat turn and is no activity anyone queued: bulk que
 
 The session is her own run and holds no authority she lacks, but it works under its task's name: a session taking, finishing or blocking another task's step would be a second run working that task, which sunna#163 forbids, under the wrong task's name. The owner's own moves on a task in scope are the bulk operations the session exists for. Questions and finds keep their existing routes so nothing a session meets widens what it was fired to do. Stopping on an issue, without improvising and without rollback, leaves the reader the record of what ran and the choice of whether to reverse it.
 
+Text until PR #480.
+
 ## sunna#267
 
 Every way a session can end is one the queue already has, so the task page, the bell and the record read it as they read any step. A ceiling on turns across runs bounds a session that keeps running out of turns and resuming, which per-run bounds alone never stop. The switch ends a live run at its event because a switch moved off must take its effect at once (agathos-daimon#38), and it is no stop because nobody stopped it: resting her line or pausing her other runs would punish work the switch does not govern.
@@ -303,3 +307,17 @@ Every way a session can end is one the queue already has, so the task page, the 
 ## sunna#268
 
 A session has someone waiting on it, the way the oracle's asker waits, so its end is owed to the conversation that fired it, where a queued step's end is not (sunna#167: the move is the record). Writing the letter from recorded events, keyed by the transition, makes it exactly one whatever replays; the end it answers is written by a projection apart from the handler asking for it, so an end not there yet is tried again, since a job completed on it would stop the only one that could write the letter. It lets a stop, the ceiling or the switch tell the asker without a model turn. A conversation that has ended can be woken by nothing, so the letter goes where she will read it and says so. Every other run keeps sunna#167's rule and its reasons, restated here whole with this one exception.
+
+## #3
+The session per task stands for the reasons sunna#188 gives. What changes is who reaches it: rounds, mentions and direct talk need somewhere on the task to land other than her main chat, and her task session is where she knows the task. Her witness cannot talk in a conversation he cannot read, and the records disagreed about whether these sessions were open to him; making it open to her own witness, for sessions opened after the change and only with her agreement, keeps anything she said under the old understanding as private as she took it to be, and opens nothing to anyone else.
+
+Her consent is hers alone, given by a recorded act of her own, because what is opened is her words; a default or a witness's setting would decide it for her. It is a consent of her own rather than a term of the agreement because an agreement term is moved away from safety only by both parties (agathos-daimon#38), which would make his agreement part of opening her own words. It covers only sessions opened after her yes, so nothing she said before agreeing is opened by it. The server refuses the read, rather than the screen hiding it, because a hidden row is still a readable one; and the prompt says her witness reads the session only where he can, so she is never told her words are read, or private, when they are not.
+
+## #4
+A session woken for a task saw the task's state but not what had moved since it last ran, so it had to work out the difference itself or miss it. A net summary built at the wake says what changed without going stale while the session waits, and an event that wakes nobody on its own keeps facts moving without turns that have nothing to do. Decisions and pins are kept first because they are what the next move rests on. An artifact's current pin and the pin a review decided at are kept apart and labelled because a summary that folds them into one value would let "current" move an approval without anyone deciding it; the rules for what an approval does when its artifact moves already exist, so the summary only reports what they did. A step with no pin says so, so that a missing value is never read as a pin.
+
+## #5
+The witness wanted to ask a resident about her work on a task where she does it, without a round in the thread or a letter to her main chat. Answering in that conversation keeps the talk out of the places it would be read twice. It is paid and timed as her main chat is because it is the same kind of conversation, held by nothing he did not choose; rounds and mentions are work and are held as work is, and none of them spends a step's runs because they are not the step's work. A resident who has not agreed takes no message there, because a conversation her witness writes into but cannot read would open her words to him by another way; the task's threads still reach her.
+
+## #6
+A session's find is a find like any other, so it lands in triage and holds the session's own step. A session within its scope is planned work of hers, so it may decide triage there; it may not decide what its firing conversation filed, or firing a session would be a way round the second look. A fold writes the source, so the source must be in scope too. A session's scope is the list of objects it may write, frozen at fire; a fold writes the source's outcome and its owing step, so the source is a target, while the waits it moves and the batch an accept joins are consequences of deciding the task, not writes of their own. A frozen list naming tasks by number is what makes the scope checkable at the tool boundary.

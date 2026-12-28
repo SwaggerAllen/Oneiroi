@@ -928,6 +928,10 @@ defmodule Oneiroi.WakeNotes.Inventory do
       # oneiroi/sunna/delegations.ex
       forwards("lib/oneiroi/sunna/coder/delegations.ex", "letter/2", @carries),
 
+      # oneiroi/sunna/coder/workers.ex, the task's worker (sunna/coder#3)
+      forwards("lib/oneiroi/sunna/coder/workers.ex", "worker_turn/4", @carries),
+      note("lib/oneiroi/sunna/coder/workers.ex", "turn_text/2"),
+
       # oneiroi/sunna/questions/errors.ex
       note("lib/oneiroi/sunna/questions/errors.ex", "all/0"),
 
@@ -1033,6 +1037,13 @@ defmodule Oneiroi.WakeNotes.Inventory do
       forwards("lib/oneiroi/sunna/work/loop.ex", "wrap/3", @carries),
       forwards("lib/oneiroi/sunna/work/loop.ex", "wrap_turn/3", @carries),
       note("lib/oneiroi/sunna/work/loop.ex", "cut_words/3"),
+      note("lib/oneiroi/sunna/work/loop.ex", "reads_words/2"),
+
+      # oneiroi/sunna/work/errors.ex
+      note("lib/oneiroi/sunna/work/errors.ex", "all/0"),
+
+      # oneiroi/sunna/work/task_turns.ex, a task session's turns (sunna/wakes#6)
+      forwards("lib/oneiroi/sunna/work/task_turns.ex", "turn/3", @carries),
       forwards("lib/oneiroi/sunna/work/loop.ex", "wake/7", @carries),
 
       # oneiroi/truss/store.ex
@@ -1137,6 +1148,9 @@ defmodule Oneiroi.WakeNotes.Inventory do
       whole_file("lib/oneiroi/brain/tools/soul.ex"),
       whole_file("lib/oneiroi/brain/library/source.ex"),
       whole_file("lib/oneiroi/brain/toolkit/structure.ex"),
+      # The verb grammar's mapping and its spelling of calls (brain/tools#7, #9).
+      whole_file("lib/oneiroi/brain/tools/verbs.ex"),
+      whole_file("lib/oneiroi/brain/tools/verbs/mapping.ex"),
       whole_file("lib/oneiroi/brain/bookmarks/traversal.ex")
     ]
   end

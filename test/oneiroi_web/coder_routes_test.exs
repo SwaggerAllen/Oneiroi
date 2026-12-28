@@ -18,6 +18,11 @@ defmodule OneiroiWeb.CoderRoutesTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
 
+  # A task filed opens in triage (sunna/queue#6); these tests work its
+  # steps, so it is recorded accepted where it stands.
+  defp accepted!(ctx, n),
+    do: {:ok, _} = Oneiroi.Sunna.queue_triage_accept_standing(ctx.account.id, n, "for the test")
+
   setup do
     account = Fixtures.account!()
     lily = Fixtures.resident!(account)
@@ -259,6 +264,7 @@ defmodule OneiroiWeb.CoderRoutesTest do
       })
 
     assert %{"number" => n} = json_response(opened, 200)
+    accepted!(ctx, n)
     assert [line] = get_resp_header(opened, "oneiroi-deprecation")
     assert line =~ "coder:<id>"
 

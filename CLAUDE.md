@@ -73,16 +73,20 @@ building:
   built in that task, never filed as a new task for later (sunna#220).
 - **Adjacent work** nobody asked for that would enlarge the outcome is
   filed at once as a linked task carrying where it was found; it needs
-  no permission and authorizes nothing, and the approved work goes on
-  (sunna#156). Stop only when a
-  defect or ambiguity keeps the approved outcome from being completed
-  safely or coherently.
+  no permission and authorizes nothing, and the approved work goes on.
+  It opens in triage, not in the backlog: filed from an open step it
+  holds that step's close until a witness, or a resident from her main
+  conversation or a delegated session, accepts, folds or drops it, never
+  from the conversation that filed it; the filer may say the source
+  needs it, which pauses the source (sunna/queue#5 to #12). Stop only
+  when a defect or ambiguity keeps the approved outcome from being
+  completed safely or coherently.
 - **A blocking question** names its answerer, the exact decision needed
   and the task's owner when different. Ask it beside the asking step
-  with `queue_question` (sunna#197): a question is its own object on
+  with `queue_question` (sunna#197; `ask_decision` with the verb grammar, brain/tools#2): a question is its own object on
   that step, cited `<step>/q<n>`, naming the answerer, the decision and
   a required lean (what the decision will be if it goes unanswered). It
-  wakes the answerer, who answers with `queue_answer` alone; the step's
+  wakes the answerer, who answers with `queue_answer` (`answer` with the verb grammar, brain/tools#2) alone; the step's
   work goes on, on the lean, and its close waits for its own open
   questions; the answer comes back to the step's holder and onto its
   record. Where a question cannot be asked, a
@@ -535,6 +539,12 @@ pull request like anything else.
   asks for it builds (sunna#220). A task
   may take more than one: a feature with both a server and a client side
   splits, contract first, then a subagent per side.
+  A task's coding steps go to one lasting worker under the coder
+  (sunna/coder#3), kept from the task's first coding step until it
+  closes, its later briefs short and naming the exact pin; a lost worker
+  is replaced with a full brief, and the task's history says so. With
+  several coder conversations open, a step's handoff goes to the one
+  holding the task's worker.
 - **CI runs the suite in eight partitions,** a job and a Postgres each
   (`MIX_TEST_PARTITION`, `MIX_TEST_PARTITIONS=8`), the other gates once,
   on the first; one job named `ci` is green only when all are. Locally

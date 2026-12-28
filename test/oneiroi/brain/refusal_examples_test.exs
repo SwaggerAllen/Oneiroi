@@ -240,6 +240,20 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
     # Task #148 (brain#223) adds the delegated session's fire, denied to runners.
     additions = additions ++ [["session", "fire", "session_fire", "deny"]]
 
+    # Task #257 (sunna/work#3) adds her yes and her share, denied to runners.
+    additions =
+      additions ++
+        [
+          ["schedule", "work_consent", "work_consent", "deny"],
+          ["schedule", "work_session_share", "work_session_share", "deny"]
+        ]
+
+    # Task #153 (sunna/queue#12) adds triage's read and its three decisions.
+    additions =
+      additions ++
+        for op <- ~w(triage triage_accept triage_fold triage_drop),
+            do: ["queue", op, "queue_" <> op, "allow"]
+
     assert Enum.sort(before ++ additions) ==
              Enum.sort(
                for a <- Action.all(), do: [a.family, a.action, a.key, to_string(a.runner)]
@@ -258,7 +272,11 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
 
     # Exclude task #146's new actions to compare the rebuilt queue exactly.
     # definitions_golden covers the full current queue.
-    rows = registry(Enum.map(reads ++ writes, &("queue_" <> &1)))
+    # Task #257's schedule actions (sunna/work#3) likewise.
+    rows =
+      registry(
+        Enum.map(reads ++ writes, &("queue_" <> &1)) ++ ~w(work_consent work_session_share)
+      )
 
     for {style, expanded} <- [{"expanded", :all}, {"folded", []}] do
       {defs, _} = Family.render(rows, expanded, :chat)
@@ -266,12 +284,13 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
 
       # Tasks #20 (contract switches and platform tool_use), #82
       # (document and household from), #146 (queue) and #226 (memory reports)
-      # changed definitions after the rebuilt release, and kumbukumbu#245
+      # changed definitions after the rebuilt release, as did #153 (the queue's
+      # triage and task_open's filing), and kumbukumbu#245
       # the transcript search's (its approximate argument), seshat#198 the
       # library search's. definitions_golden pins their current bytes.
       for original <- rebuilt[style],
           name = original["function"]["name"],
-          name not in ~w(contract platform document household transcript library),
+          name not in ~w(contract platform document household transcript library queue),
           style == "folded" or name not in ~w(book household memory seed) do
         old =
           if style == "expanded" and name == "bookmark", do: staging_bookmark(), else: original
