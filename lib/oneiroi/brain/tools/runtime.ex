@@ -39,6 +39,7 @@ defmodule Oneiroi.Brain.Tools.Runtime do
   alias Oneiroi.Brain.Tools.SurfaceKind
   alias Oneiroi.Brain.Tools.SurfaceTools
   alias Oneiroi.Brain.Tools.ToolUse
+  alias Oneiroi.Brain.Tools.Verbs
   alias Oneiroi.Subsystem.Registry
 
   alias Oneiroi.Kumbukumbu
@@ -131,14 +132,35 @@ defmodule Oneiroi.Brain.Tools.Runtime do
   # from inside, and told no one; her platform problems go to the house
   # as work orders instead.
 
-  @doc "Open the definitions and notices once for a turn (brain#193)."
+  @doc """
+  Open the definitions and notices once for a turn (brain#193), in the
+  grammar the switch names as it opens (brain/tools#2): the turn keeps it
+  through its rounds, retries, carry-ons and compaction's flush.
+  """
   def open_surface(turn) do
-    {definitions, notice} = render_surface(turn, :native)
-    SurfaceKind.put_opened(turn, %{definitions: definitions, notice: notice})
+    grammar = switch_grammar()
+    {definitions, notice} = render_surface(turn, :native, grammar)
+    SurfaceKind.put_opened(turn, %{definitions: definitions, notice: notice, grammar: grammar})
   end
 
+  @doc """
+  The turn's grammar (brain/tools#2): the one it opened with, else the
+  switch as it stands now (an MCP call on a turn the platform did not
+  open, or a turn opened before the switch existed).
+  """
+  @spec grammar(map()) :: :nouns | :verbs
+  def grammar(turn) do
+    case SurfaceKind.opened_of(turn) do
+      %{grammar: grammar} -> grammar
+      _ -> switch_grammar()
+    end
+  end
+
+  @doc "The switch as it stands: `BRAIN_TOOL_GRAMMAR`, nouns until the witness sets verbs."
+  def switch_grammar, do: Oneiroi.Config.fetch!(:brain, :tool_grammar)
+
   @doc "The same family selection and action contracts, with MCP argument schemas."
-  def mcp_definitions_for(turn), do: turn |> render_surface(:mcp) |> elem(0)
+  def mcp_definitions_for(turn), do: turn |> render_surface(:mcp, grammar(turn)) |> elem(0)
 
   @doc "The tools/list entries, including MCP turn attribution (brain#216)."
   def mcp_listing(turn) do
@@ -192,13 +214,43 @@ defmodule Oneiroi.Brain.Tools.Runtime do
 
   defp memory_attribution(schema, _source), do: schema
 
-  defp render_surface(turn, transport) do
+  defp render_surface(turn, transport, :nouns) do
     kind = SurfaceKind.kind_of(turn)
     turn = Map.put_new_lazy(turn, :surface_state, fn -> Surface.settings(turn.resident_id) end)
 
     turn
     |> family_rows()
     |> Family.render(Selections.expanded(kind, turn), kind, transport)
+  end
+
+  # The verb tools (brain/tools#3, #5): nothing folded, the surface
+  # settings resting (brain/tools#12), a held tool absent and named; the
+  # succession process's 22 actions one noun tool, while it is under way.
+  defp render_surface(turn, transport, :verbs) do
+    kind = SurfaceKind.kind_of(turn)
+    rows = family_rows(turn)
+
+    statuses =
+      for {_family, entries} <- rows,
+          {action, _spec, status} <- entries,
+          into: %{},
+          do:
+            {action.key, if(status in [:oracle_write, :runner_write], do: :offered, else: status)}
+
+    {definitions, held} = Verbs.definitions(statuses, transport)
+
+    kept = Verbs.Mapping.succession_kept()
+
+    succession =
+      for {"succession", entries} <- rows,
+          kept_entries = Enum.filter(entries, fn {a, _, _} -> a.key in kept end),
+          kept_entries != [],
+          do: {"succession", kept_entries}
+
+    {succession_defs, _notice} = Family.render(succession, :all, kind, transport)
+    unknown = if kind == :unclassified, do: ["The tool surface kind was not named."], else: []
+    notice = Enum.join(unknown ++ if(held == "", do: [], else: [held]), "\n")
+    {definitions ++ succession_defs, notice}
   end
 
   @doc "The opened tool list for a resident request."
@@ -210,6 +262,18 @@ defmodule Oneiroi.Brain.Tools.Runtime do
 
   @doc "The memory feedback action alone, for a final request after working rounds."
   def feedback_definition(turn) do
+    if grammar(turn) == :verbs,
+      do: verb_feedback_definition(turn),
+      else: noun_feedback_definition(turn)
+  end
+
+  defp verb_feedback_definition(turn) do
+    if AgathosDaimon.switch_on?(turn.resident_id, "memory_learning"),
+      do: Enum.filter(definitions_for(turn.resident_id, turn), &(&1.function.name == "feedback")),
+      else: []
+  end
+
+  defp noun_feedback_definition(turn) do
     if AgathosDaimon.switch_on?(turn.resident_id, "memory_learning") and
          Enum.any?(definitions_for(turn.resident_id, turn), &(&1.function.name == "memory")) do
       definition = Toolkit.spec_definition(spec("memory_feedback"))
@@ -321,6 +385,18 @@ defmodule Oneiroi.Brain.Tools.Runtime do
   @spec definitions() :: [map()]
   def definitions, do: rows(fn _, _ -> :offered end) |> Family.render(:all, :chat) |> elem(0)
 
+  @doc "The verb tools without resident-specific restrictions (brain/tools#13's size, the golden list)."
+  @spec verb_definitions() :: [map()]
+  def verb_definitions do
+    statuses =
+      for {_f, entries} <- rows(fn _, _ -> :offered end),
+          {a, _s, st} <- entries,
+          into: %{},
+          do: {a.key, st}
+
+    statuses |> Verbs.definitions(:native) |> elem(0)
+  end
+
   @doc "Every tool's spec (brain#136), in the order the request carries them."
   @spec specs() :: [Spec.t()]
   def specs, do: handler_specs() ++ SurfaceTools.specs()
@@ -418,16 +494,32 @@ defmodule Oneiroi.Brain.Tools.Runtime do
 
     previous = Process.put(@measurement, {fallback(name), :malformed})
     turn = with_call_id(turn, opts[:call_id])
+    # Under verbs the records an answer carries are kept, to be left as
+    # they were written when its words are respelled (brain/tools#10).
+    keeping = if grammar(turn) == :verbs, do: {:kept, Toolkit.delivery_keep_open()}
 
     try do
       answer = execute_call(name, arguments, turn, mode, opts)
+      answer = in_grammar(answer, turn, kept(keeping))
       {identity, outcome} = Process.get(@measurement)
       ToolUse.count(turn, mode, identity, outcome)
       without_call_id(answer)
     after
       if previous, do: Process.put(@measurement, previous), else: Process.delete(@measurement)
+      kept(keeping)
     end
   end
+
+  # An answer's words name calls as the turn's grammar spells them
+  # (brain/tools#10): the platform's words, never a record it carries.
+  defp in_grammar({words, turn} = answer, opened, kept) when is_binary(words) do
+    if grammar(opened) == :verbs, do: {Verbs.respell(words, kept || []), turn}, else: answer
+  end
+
+  defp in_grammar(answer, _opened, _kept), do: answer
+
+  defp kept({:kept, previous}), do: Toolkit.delivery_keep_take(previous)
+  defp kept(nil), do: []
 
   defp with_call_id(turn, id) when is_binary(id) and id != "", do: Map.put(turn, :call_id, id)
   defp with_call_id(turn, _none), do: Map.delete(turn, :call_id)
@@ -510,6 +602,190 @@ defmodule Oneiroi.Brain.Tools.Runtime do
   defp tool_called(turn, _family, _mode), do: turn
 
   defp canonical(name, raw, turn, mode) do
+    case grammar(turn) do
+      :verbs -> verb_canonical(name, raw, turn, mode)
+      :nouns -> noun_canonical(name, raw, turn, mode)
+    end
+  end
+
+  # ---- the verb grammar (brain/tools#2 to #12) ----
+
+  defp verb_canonical(name, raw, turn, mode) do
+    with {:ok, args} <- object(arguments(raw)) do
+      cond do
+        name == "help" -> verb_help(args, turn)
+        name == "succession" -> succession_call(name, args, turn, mode)
+        Verbs.tool?(name) -> verb_call(name, args, turn, mode)
+        family_name?(name) -> {:refused, noun_refusal(name, args, her_slug(turn))}
+        true -> {:refused, Toolkit.not_done() <> "there is no tool named #{name}."}
+      end
+    end
+  rescue
+    exception ->
+      mark(:failed)
+
+      failure =
+        Error.caught(:brain_tool_raised, :brain_tools_verb_check_raised, exception, tool: name)
+
+      {:refused, raised_before(name, failure, exception, __STACKTRACE__)}
+  end
+
+  defp verb_help(args, turn) do
+    Process.put(@measurement, {{"help", "help", :read}, :malformed})
+    {:help, Verbs.help(args["tool"], args["kind"], definitions_for(turn.resident_id, turn))}
+  end
+
+  # The succession process's actions are one noun tool still
+  # (brain/tools#5); its status and proposal have verbs of their own.
+  defp succession_call(name, args, turn, mode) do
+    if args["action"] in ["status", "propose"],
+      do: {:refused, noun_refusal(name, args, her_slug(turn))},
+      else: noun_canonical(name, Jason.encode!(args), turn, mode)
+  end
+
+  defp verb_call(name, args, turn, mode) do
+    context = %{wake_refs: Map.get(turn, :wake_refs, %{}), letter_from: &letter_from(turn, &1)}
+
+    case Verbs.translate(name, Map.drop(args, ["turn"]), context) do
+      {:ok, entry, old} ->
+        old = if Map.has_key?(args, "turn"), do: Map.put(old, "turn", args["turn"]), else: old
+        verb_dispatchable(entry, old, turn, mode)
+
+      {:refused, words, entry} ->
+        action = Toolkit.action_handler(entry.key)
+        identify(action, spec(entry.key))
+        verb_repeated(name, turn, words, args)
+
+      {:refused, words} ->
+        verb_repeated(name, turn, words, args)
+    end
+  end
+
+  # The handler checks the translated call as it checks a noun call: the
+  # round trip's judge (brain/tools#7) is the live path too.
+  defp verb_dispatchable(entry, old, turn, mode) do
+    with %{} = action <- Toolkit.action_handler(entry.key),
+         %Spec{} = spec <- spec(entry.key),
+         :ok <- identify(action, spec),
+         :ok <- action_admitted(action, spec, turn, mode) do
+      context = %{action: action, wake_refs: Map.get(turn, :wake_refs, %{})}
+
+      case Toolkit.structure_validate(Family.action_spec(action, spec), old, context) do
+        {:ok, normalized} -> {:ok, action, normalized}
+        {:refused, words, _} -> {:refused, Verbs.respell(words)}
+      end
+    else
+      {:refused, words} ->
+        mark(:refused)
+        {:refused, words}
+    end
+  end
+
+  defp verb_repeated(name, turn, words, args) do
+    key = {"verb", name, canonical_args(Map.delete(args, "turn"))}
+    {first, updated} = remember_refusal(turn, key)
+
+    warning =
+      if first,
+        do:
+          "\nThis is the same call refused in round #{first}; sent unchanged it will be refused again.",
+        else: ""
+
+    {:structural, words <> warning, updated}
+  end
+
+  # Whom a letter came from, for a reply that leaves out `to`
+  # (brain/tools#6's first difference).
+  defp letter_from(turn, number), do: family("letter_list").letter_from(turn.resident_id, number)
+
+  # brain/tools#9: a noun call under verbs, refused with its verb call.
+  # Her slug, for her own citations in the refusal's call: an MCP turn's
+  # map carries her id alone (brain/tools#9).
+  defp her_slug(%{slug: slug}) when is_binary(slug), do: slug
+  defp her_slug(%{resident_id: id} = turn) when is_binary(id), do: Toolkit.own_slug(turn)
+  defp her_slug(_turn), do: nil
+
+  defp noun_refusal("surface", %{"action" => action}, _own)
+       when action not in ~w(read co_use_read co_use proposals),
+       do:
+         Toolkit.not_done() <>
+           "your surface settings rest while the tools are spelled by verb; they are kept as they are and apply again when the switch returns to the noun families (brain/tools#12)."
+
+  defp noun_refusal(name, args, own) do
+    {operation, rest} = Map.pop(args, "action")
+
+    call =
+      case closest_action(name, to_string(operation)) do
+        %{key: key} -> Verbs.spell(key, Map.drop(rest, ["turn"]), own: own) || verb_template(key)
+        nil -> nil
+      end
+
+    Toolkit.not_done() <>
+      "the tools are now spelled by verb, and #{name} is no tool on this turn." <>
+      if(call, do: " The call that works: #{call}", else: " Call help for one line on each tool.")
+  end
+
+  # The action a noun call meant: its own name, or the one its name was
+  # built on (`task_read` for `task`), when only one fits.
+  defp closest_action(family, operation),
+    do: Toolkit.action_resolve(family, operation) || built_on(family, operation)
+
+  defp built_on(family, operation) do
+    fits =
+      for a <- Toolkit.action_all(),
+          a.family == family,
+          String.starts_with?(operation, a.action <> "_") or
+            String.ends_with?(operation, "_" <> a.action),
+          do: a
+
+    case fits
+         |> Enum.group_by(&String.length(&1.action))
+         |> Enum.max_by(&elem(&1, 0), fn -> nil end) do
+      {_length, [one]} -> one
+      _none_or_several -> nil
+    end
+  end
+
+  defp verb_template(key),
+    do:
+      Verbs.respell(
+        "#{Toolkit.action_handler(key).family} (action: #{inspect(Toolkit.action_handler(key).action)})"
+      )
+
+  defp family_name?(name), do: Enum.any?(Toolkit.action_all(), &(&1.family == name))
+
+  # brain/tools#9 the other way: a verb call under nouns, refused with its noun call.
+  defp verb_refused_under_nouns(name, raw) do
+    args =
+      case arguments(raw) do
+        {:ok, args} -> args
+        _ -> %{}
+      end
+
+    call =
+      case Verbs.translate(name, Map.drop(args, ["turn"])) do
+        {:ok, entry, old} -> Verbs.noun_spell(entry.key, old)
+        _ -> nil
+      end
+
+    {:refused,
+     Toolkit.not_done() <>
+       "the tools are spelled by family on this turn, and #{name} is no tool here." <>
+       if(call,
+         do: " The call that works: #{call}",
+         else: " Call a family with action: help to list its actions."
+       )}
+  end
+
+  defp noun_canonical(name, raw, turn, mode) do
+    if Verbs.tool?(name) and not family_name?(name) do
+      verb_refused_under_nouns(name, raw)
+    else
+      noun_canonical_checked(name, raw, turn, mode)
+    end
+  end
+
+  defp noun_canonical_checked(name, raw, turn, mode) do
     with :ok <- current_name(name),
          {:ok, args} <- object(arguments(raw)) do
       case Map.pop(args, "action") do
@@ -1567,7 +1843,7 @@ defmodule Oneiroi.Brain.Tools.Runtime do
     case call(name, args, turn) do
       %Delivery{} = answer ->
         handler_answer(Toolkit.delivery_text(answer))
-        answer
+        Toolkit.delivery_keep_spans(answer)
 
       {:turn_update, words, _turn} = update ->
         handler_answer(words)
