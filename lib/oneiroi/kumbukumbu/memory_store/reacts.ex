@@ -45,3 +45,17 @@ defmodule Oneiroi.Kumbukumbu.MemoryStore.TraversalRun do
 
   @type t :: %__MODULE__{}
 end
+
+defmodule Oneiroi.Kumbukumbu.MemoryStore.SplatDefault do
+  @moduledoc "Her own default expression for the splat (brain/bookmarks#2): its branches, who set it and when."
+  use Ecto.Schema
+  @primary_key false
+  schema "kumbukumbu_splat_default" do
+    field(:resident_id, :binary_id, primary_key: true)
+    field(:branches, {:array, :string})
+    field(:by, :string)
+    field(:at, :utc_datetime_usec)
+  end
+
+  @type t :: %__MODULE__{}
+end

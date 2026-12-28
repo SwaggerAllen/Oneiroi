@@ -270,6 +270,29 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
   and counts are rendered from the visible projection. The read-back
   changes no record. Open Citation routes beneath the part to see the
   server's projected paths. Tested by `client/src/next/chat/Traversals.test.tsx`.
+  *As built (kumbukumbu/retrieval#11, kumbukumbu/edges#2, PR #484).*
+  The index part is the splat's one recall part: its anchors, each with
+  its similarity, its citation in the turn or the report that brought
+  it, then "Reached from them:" and the reached records, each its kind,
+  citation and identifying line, then the route that brought it and
+  how many others, the cut line naming the splat's own continuation,
+  and the reason when there were no anchors, or the line
+  saying the spread failed. A new turn has no Cited memories
+  part; an older turn's still reads back as above. The splat's run reads
+  back as every run does, its hops rendered from the server's
+  projection, a reader who cannot open a waypoint seeing no anchor,
+  route or count through it.
+  *As built (kumbukumbu/traversal#6, brain/bookmarks#2, PR #484).*
+  A splat's run shows its expression, then whose it is (hers or the
+  platform's) and the audience when a tool splat named one, then the
+  withheld line: each withheld record's citation, its domains and the
+  decision, never its words or a route, less each entry sealed from
+  the reader, as the server projected it. Default context's splat
+  shows under "Why each line came"; each splat she ran with the tool in
+  the turn reads back below the parts, as her traversals do. A tool
+  splat's call opened raw shows its answer, the withheld line included,
+  less each entry sealed from the witness. Tested by
+  `client/src/next/chat/Traversals.test.tsx`.
 
 - **Memory reaches** (kumbukumbu#195 through kumbukumbu#197).
   The authorized turn reader can open its reach record from the reply, beside

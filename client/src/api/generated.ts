@@ -2665,7 +2665,7 @@ export interface TraversalHop {
 /** A record a hop kept: its rating (the unclamped sum, kumbukumbu#150), its first route, how many routes reach it (the first included) and up to KUMBUKUMBU_TRAVERSAL_ROUTES others; a bookmark's line as the witness reads it, null and private for one made in a private session (kumbukumbu#62). */
 export interface TraversalItem {
   citation: string;
-  kind: 'bookmark' | 'turn';
+  kind: 'bookmark' | 'turn' | 'journal' | 'scenes' | 'position' | 'letter' | 'noun' | 'observation' | 'alias' | 'house' | 'document';
   line: string | null;
   private: boolean;
   rating: number | null;
@@ -2695,12 +2695,20 @@ export interface TraversalRun {
   reached: number;
   refused: string | null;
   revisits: number;
+  splat: TraversalSplat | null;
   turn_ref: string | null;
 }
 
 /** Every traversal run recorded on a turn, oldest first (kumbukumbu#155): default context's for the index and each one she wrote, refusals included; projected for the witness under his read rights (kumbukumbu#152). */
 export interface TraversalRuns {
   runs: TraversalRun[];
+}
+
+/** A splat's run (kumbukumbu/retrieval#11, kumbukumbu/traversal#6): whose expression ran (hers or the platform's), the audience a tool splat named (null for none), and its withheld line as this reader may read it, each entry sealed from him left out; null for any other run. */
+export interface TraversalSplat {
+  audience: string | null;
+  whose: 'hers' | 'platform';
+  withheld: TraversalWithheld[];
 }
 
 /** One connection crossed (kumbukumbu#149): its type, its label, the citing document for a co-citation, and its score. */
@@ -2711,6 +2719,13 @@ export interface TraversalStep {
   to: string;
   type: 'citation' | 'memory';
   via: string | null;
+}
+
+/** A record the audience's decision withheld (kumbukumbu/retrieval#15): its citation, the domains in conflict and the decision's id, never its words or a route. */
+export interface TraversalWithheld {
+  citation: string;
+  decision: string | null;
+  domains: string[];
 }
 
 /** A report converted into a triage candidate (gaia#66): its source is the report's own number; one disposition, with the one thing it names; a note; who converted it and when. It carries none of the report's words, opens no task and moves no status. */

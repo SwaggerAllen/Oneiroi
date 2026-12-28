@@ -27,6 +27,7 @@ defmodule Oneiroi.Seshat.Store.NounEvent do
     field(:disagrees, :string)
     field(:portrait, :string)
     field(:labels, {:array, :map}, default: [])
+    field(:cites, {:array, :string}, default: [])
     field(:row, :map, default: %{})
   end
 
@@ -41,6 +42,7 @@ defmodule Oneiroi.Seshat.Store.NounHead do
     field(:resident_id, :binary_id, primary_key: true)
     field(:blob_sha, :string)
     field(:total, :integer, default: 0)
+    field(:cites_folded, :boolean, default: false)
   end
 
   @type t :: %__MODULE__{}

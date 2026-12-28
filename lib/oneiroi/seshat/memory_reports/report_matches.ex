@@ -15,6 +15,8 @@ defmodule Oneiroi.Seshat.MemoryReports.ReportMatches do
   alias Oneiroi.Seshat.Store.MemoryFiling
 
   def room(%{audience: %{kind: _}}), do: :outside
+  # Her own deliberate reach (the splat tool, kumbukumbu/retrieval#14): every domain of hers.
+  def room(%{recall_room: :all}), do: :all
 
   def room(%{resident_id: id} = turn),
     do: Annotations.effect_room(Kumbukumbu.domain_now(id, Map.get(turn, :session_key)))
