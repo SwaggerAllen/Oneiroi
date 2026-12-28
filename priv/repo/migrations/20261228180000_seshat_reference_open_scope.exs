@@ -16,5 +16,11 @@ defmodule Oneiroi.Repo.Migrations.SeshatReferenceOpenScope do
     alter table(:seshat_house_reference) do
       modify(:slug, :text, null: true, from: {:string, null: false})
     end
+
+    # The files a run could not write, each by its path with the store's
+    # code (seshat/library#4); the rest of the run is written.
+    alter table(:seshat_index_run) do
+      add(:refused, :map, default: %{})
+    end
   end
 end

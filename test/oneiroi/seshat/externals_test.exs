@@ -139,11 +139,12 @@ defmodule Oneiroi.Seshat.ExternalsTest do
     assert %{slug: nil, kind: "task", identity: "5"} = Enum.find(stored, &(&1.target == "T5"))
   end
 
-  # A row the store refuses (here a page's NUL byte, which Postgres text
-  # holds no way of) fails the index run and rolls its whole group back
-  # (seshat/library#4);
-  # the copy still lands and is recorded, and the fetch answers.
-  test "a copy whose words the store refuses lands and is recorded; the index run fails, its group written nowhere",
+  # A page's NUL byte, which Postgres text cannot hold, once refused the
+  # index run (seshat/library#4): the index keeps the words without it,
+  # so the copy is indexed and searchable, and the repository keeps the
+  # page's bytes as fetched, its hash theirs, so the next run finds it
+  # unchanged.
+  test "a copy with a NUL byte is indexed and searchable without it, and kept byte for byte",
        ctx do
     url = "https://en.wikisource.org/wiki/Page"
     assert {:ok, 1, :new} = Seshat.commission_external(ctx.id, nil, url, ctx.witness)
@@ -153,11 +154,24 @@ defmodule Oneiroi.Seshat.ExternalsTest do
              Seshat.external_fetched(ctx.id, 1, %{text: page, title: "A page"}, ctx.reader)
 
     assert %{status: "fetched", path: ^path} = Seshat.external(ctx.id, 1)
-    assert [%{outcome: "failed", reason: reason} | _] = Seshat.index_runs(ctx.id, 10)
-    assert reason =~ "refused a row"
-    refute reason =~ "Words with"
-    assert %{indexed_at: nil, chunks: 0} = Enum.find(Seshat.documents(ctx.id), &(&1.path == path))
-    assert {:ok, [], _} = Seshat.search(ctx.id, "words with a byte", ctx.lily)
+    assert [%{outcome: "ok", refused: refused} | _] = Seshat.index_runs(ctx.id, 10)
+    assert refused == %{}
+
+    assert %{chunks: chunks, indexed_at: %DateTime{}} =
+             Enum.find(Seshat.documents(ctx.id), &(&1.path == path))
+
+    assert chunks > 0
+
+    assert {:ok, hits, _} = Seshat.search(ctx.id, "words with a byte in them", ctx.lily)
+    assert %{text: text} = Enum.find(hits, &(&1.path == path))
+    assert text =~ "Words with a  byte in them."
+    refute text =~ <<0>>
+
+    {:ok, dir} = Oneiroi.SimaQian.repository_dir(ctx.id)
+    assert dir |> Path.join(path) |> File.read!() =~ "Words with a " <> <<0>> <> " byte"
+
+    # Unchanged on the next run: nothing embedded again.
+    assert {:ok, %{embedded: 0}} = Seshat.index(ctx.id, ctx.witness)
   end
 
   test "a URL names a page by its digest, or a GitHub file by its path at its ref" do

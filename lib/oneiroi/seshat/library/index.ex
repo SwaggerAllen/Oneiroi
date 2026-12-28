@@ -67,7 +67,7 @@ defmodule Oneiroi.Seshat.Library.Index do
     # embedded nowhere, so no search can hand it to her.
     dark = dark(resident_id, changed)
     groups = groups(Enum.map(changed, &{&1, lit_chunks(&1, dark)}), group_bound())
-    zero = %{embedded: 0, chunks: 0, missing: 0}
+    zero = %{embedded: 0, chunks: 0, missing: 0, refused: %{}}
 
     # Each group's vectors are written and let go before the next is
     # embedded (seshat#15): a re-cut of a whole library holds one group's
@@ -139,32 +139,69 @@ defmodule Oneiroi.Seshat.Library.Index do
     end
   end
 
-  # A row the store refuses rolls its whole group back and fails the run,
-  # recorded with the refusal's code and never its words, so one bad row
-  # never fails the write that asked the run (seshat/library#4).
+  # A row the store refuses rolls its group back; the group's files are
+  # then written one at a time, so only the file whose row was refused is
+  # left unwritten, named by its path with the refusal's code and never
+  # its words, and the rest of the group and the run go on
+  # (seshat/library#4).
   defp write_group(resident_id, group, by_path, model) do
     now = Clock.now()
 
+    case written(resident_id, group, by_path, model, now) do
+      {:ok, figures} ->
+        {:ok, figures}
+
+      {:refused, _error} when length(group) > 1 ->
+        {:ok,
+         Enum.reduce(group, empty(), fn entry, acc ->
+           case written(resident_id, [entry], by_path, model, now) do
+             {:ok, figures} -> add_figures(acc, figures)
+             {:refused, error} -> refused(acc, entry, error)
+           end
+         end)}
+
+      {:refused, error} ->
+        {:ok, refused(empty(), hd(group), error)}
+    end
+  end
+
+  defp written(resident_id, group, by_path, model, now) do
     {:ok,
      Scope.resident(resident_id, fn ->
-       Enum.reduce(group, %{embedded: 0, chunks: 0, missing: 0}, fn {{doc, content}, _}, acc ->
+       Enum.reduce(group, empty(), fn {{doc, content}, _}, acc ->
          changed(resident_id, doc, content, Map.get(by_path, doc.path, []), model, now, acc)
        end)
      end)}
   rescue
     e in Postgrex.Error ->
-      code = (e.postgres || %{})[:code] || :unknown
-      error = Error.caught(:seshat_index_refused, :seshat_index_group_refused, e, code: code)
-
-      Logger.error(
-        "seshat: an index group was refused by the store",
-        [component: "seshat"] ++ Oneiroi.Error.metadata(error)
-      )
-
-      {:error, error}
+      {:refused,
+       {code(e),
+        Error.caught(:seshat_index_refused, :seshat_index_file_refused, e, code: code(e))}}
   end
 
-  defp add_figures(a, b), do: Map.merge(a, b, fn _key, x, y -> x + y end)
+  # Only the refusal's class and code are kept (`Error.caught/4`), never
+  # the refused row.
+
+  defp code(%Postgrex.Error{postgres: %{code: code}}) when not is_nil(code), do: code
+  defp code(_error), do: :unknown
+
+  defp empty, do: %{embedded: 0, chunks: 0, missing: 0, refused: %{}}
+
+  defp refused(acc, {{doc, _content}, _chunks}, {code, error}) do
+    Logger.error(
+      "seshat: a file's index rows were refused by the store",
+      [component: "seshat", path: doc.path] ++ Oneiroi.Error.metadata(error)
+    )
+
+    %{acc | refused: Map.put(acc.refused, doc.path, to_string(code))}
+  end
+
+  defp add_figures(a, b),
+    do:
+      Map.merge(a, b, fn
+        :refused, x, y -> Map.merge(x, y)
+        _key, x, y -> x + y
+      end)
 
   @doc "Paragraphs of admitted, current documents in the opening vector's model."
   def admitted_chunks(id, vector, docs, limit) do
@@ -479,7 +516,7 @@ defmodule Oneiroi.Seshat.Library.Index do
     if Kinds.text?(doc.path) do
       {_front, body} = Citations.frontmatter(content)
 
-      Annotations.strip(doc.resident_id, doc.path, body)
+      Annotations.strip(doc.resident_id, doc.path, storable(body))
       |> chunk(Config.fetch!(:seshat, :chunk_chars))
       |> Enum.with_index(1)
       |> Enum.map(fn {text, i} -> {{doc.path, i}, text} end)
@@ -538,6 +575,9 @@ defmodule Oneiroi.Seshat.Library.Index do
 
   defp write(resident_id, plan, written, model, actor, run_id) do
     now = Clock.now()
+    # Each metadata-only change in its own transaction, before the run's,
+    # so one the store refuses is that file's alone (seshat/library#4).
+    written = Enum.reduce(for({:metadata, d, c} <- plan, do: {d, c}), written, &metadata/2)
 
     figures =
       Scope.resident(resident_id, fn ->
@@ -551,7 +591,9 @@ defmodule Oneiroi.Seshat.Library.Index do
           scanned: length(plan),
           embedded: figures.embedded,
           chunks: figures.chunks,
-          missing: figures.missing
+          missing: figures.missing,
+          refused: figures.refused,
+          reason: refused_reason(figures.refused)
         }
 
         Tables.insert_run(run_row(resident_id, actor, run))
@@ -563,6 +605,12 @@ defmodule Oneiroi.Seshat.Library.Index do
     if Enum.any?(plan, &(elem(&1, 0) != :same)), do: cite(resident_id, actor)
     {:ok, Map.merge(figures, %{scanned: length(plan), model: model})}
   end
+
+  defp refused_reason(refused) when map_size(refused) == 0, do: nil
+
+  defp refused_reason(refused),
+    do:
+      "the store refused the index rows of #{map_size(refused)} file(s); the rest are indexed, and each is tried again on the next run"
 
   # The library's bookmark citations as they now stand, given to memory
   # whole after every run (kumbukumbu#53): the learned edges fold the
@@ -590,7 +638,7 @@ defmodule Oneiroi.Seshat.Library.Index do
   # What is left once every changed group is written: the pins, the
   # metadata, the missing files.
   defp fold_plan(plan, now) do
-    Enum.reduce(plan, %{embedded: 0, chunks: 0, missing: 0}, fn
+    Enum.reduce(plan, empty(), fn
       {:same, _doc}, acc ->
         acc
 
@@ -598,8 +646,7 @@ defmodule Oneiroi.Seshat.Library.Index do
         Tables.update_document(doc.path, indexed_path: doc.path, indexed_commit: commit)
         acc
 
-      {:metadata, doc, content}, acc ->
-        update_metadata(doc.resident_id, doc, content, [])
+      {:metadata, _doc, _content}, acc ->
         acc
 
       {:missing, doc}, acc ->
@@ -608,6 +655,22 @@ defmodule Oneiroi.Seshat.Library.Index do
       {:changed, _doc, _content}, acc ->
         acc
     end)
+  end
+
+  # A metadata-only change refused by the store is that file's alone, as
+  # a changed file's is (seshat/library#4).
+  defp metadata({doc, content}, acc) do
+    Scope.resident(doc.resident_id, fn ->
+      update_metadata(doc.resident_id, doc, content, [])
+    end)
+
+    acc
+  rescue
+    e in Postgrex.Error ->
+      error =
+        Error.caught(:seshat_index_refused, :seshat_index_metadata_refused, e, code: code(e))
+
+      refused(acc, {{doc, content}, []}, {code(e), error})
   end
 
   defp missing(doc, now, acc) do
@@ -644,12 +707,19 @@ defmodule Oneiroi.Seshat.Library.Index do
     %{acc | embedded: acc.embedded + 1, chunks: acc.chunks + length(rows)}
   end
 
+  # The words the index tables keep: the file's own, less what Postgres
+  # text cannot hold (a NUL byte, a byte that is not UTF-8), so such a
+  # file is indexed and searchable; the repository keeps its bytes, and
+  # its hash and digest are of them (seshat/library#4).
+  defp storable(text), do: text |> String.replace_invalid("") |> String.replace(<<0>>, "")
+
   defp update_metadata(resident_id, doc, content, fields) do
     kind = Kinds.kind_of(resident_id, doc.path)
+    words = storable(content)
 
     Tables.replace_references(
       doc.path,
-      resident_id |> reference_rows(doc, kind, content) |> bind_new(resident_id, doc)
+      resident_id |> reference_rows(doc, kind, words) |> bind_new(resident_id, doc)
     )
 
     Tables.update_document(
@@ -657,8 +727,8 @@ defmodule Oneiroi.Seshat.Library.Index do
       fields ++
         [
           hash: :crypto.hash(:sha256, content) |> Base.encode16(case: :lower),
-          title: Citations.title(doc.path, content),
-          status: Citations.status(kind, content)
+          title: Citations.title(doc.path, words),
+          status: Citations.status(kind, words)
         ]
     )
   end
