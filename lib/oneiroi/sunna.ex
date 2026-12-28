@@ -998,6 +998,10 @@ defmodule Oneiroi.Sunna do
   @spec queue_gated_types() :: [String.t()]
   defexport(queue_gated_types(), do: Rules.graph_gated_types())
 
+  @doc "Whether an activity is gated: its plugin declares an external action (sunna/queue#27, #28)."
+  @spec queue_gated?(map()) :: boolean()
+  defexport(queue_gated?(act), do: Rules.plugins_gated?(act))
+
   @doc "The check-in parts catalog (sunna#28): every part a check-in's note may carry."
   @spec checkin_parts() :: [map()]
   defexport(checkin_parts(), do: Schedules.parts_all())

@@ -455,33 +455,35 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
       else: {:error, Error.new(:sunna_queue_not_ready, :sunna_queue_block_not_live)}
   end
 
-  defp not_review(%{type: "review"}),
-    do: {:error, Error.new(:sunna_queue_review_decides, :sunna_queue_finish_review)}
-
-  defp not_review(_act), do: :ok
+  # Its close rule is its plugin's (sunna/queue#27): a review's is the
+  # decision (sunna#170).
+  defp not_review(act) do
+    if Rules.plugins_close(act) == :decision,
+      do: {:error, Error.new(:sunna_queue_review_decides, :sunna_queue_finish_review)},
+      else: :ok
+  end
 
   # A release is done by the platform alone, when main contains the
   # commit that merged its pull request into staging (sunna#161); a
   # person skips it with a note, never finishes it.
-  defp not_release(%{type: "release"} = act),
-    do:
-      {:error,
-       Error.new(:sunna_queue_release_by_platform, :sunna_queue_finish_release,
-         named:
-           "#{act.id} is a release: the platform settles it once main contains the commit that merged its pull request; skip it with a note instead"
-       )}
-
-  defp not_release(_act), do: :ok
+  defp not_release(act) do
+    if Rules.plugins_close(act) == :platform,
+      do:
+        {:error,
+         Error.new(:sunna_queue_release_by_platform, :sunna_queue_finish_release,
+           named:
+             "#{act.id} is a release: the platform settles it once main contains the commit that merged its pull request; skip it with a note instead"
+         )},
+      else: :ok
+  end
 
   # Scarlett's second guard: a promotion to the house is finished only by
   # the promotion, which runs the library's audience check on its own.
-  defp promoted(%{type: "promote-to-house"}, copy) do
-    if Rules.words?(copy, 300),
+  defp promoted(act, copy) do
+    if Rules.plugins_close(act) != :promotion or Rules.words?(copy, 300),
       do: :ok,
       else: {:error, Error.new(:sunna_queue_promote_by_promotion, :sunna_queue_finish_promote)}
   end
-
-  defp promoted(_act, _copy), do: :ok
 
   defp may_work(task, act, actor) do
     mine = me(actor)

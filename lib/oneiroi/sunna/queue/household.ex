@@ -138,6 +138,16 @@ defmodule Oneiroi.Sunna.Queue.Household do
             {:error,
              Error.new(:sunna_queue_builder_required, :sunna_queue_template_builder, named: named)}
 
+          # A plugin it names is one, serving its verb (sunna/queue#27).
+          named = Rules.plugin_fault(Rules.template_holders(layers)) ->
+            {:error,
+             Error.new(:sunna_queue_plugin_refused, :sunna_queue_template_plugin, named: named)}
+
+          # A fixed holder its plugin's manifest does not name (sunna/queue#26).
+          named = Rules.holder_fault(Rules.template_holders(layers)) ->
+            {:error,
+             Error.new(:sunna_queue_holder_refused, :sunna_queue_template_holder, named: named)}
+
           # A question is asked beside a step of a task, never written into
           # a template (sunna#157).
           named = Rules.question_fault(Rules.template_holders(layers)) ->

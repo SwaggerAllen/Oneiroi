@@ -12,6 +12,7 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Rules.Assignee
   alias Oneiroi.Sunna.Rules.Graph, as: G
+  alias Oneiroi.Sunna.Rules.Plugins
 
   @name 80
   @words 4_000
@@ -129,11 +130,16 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
 
   @doc "An activity's spec, whole and checked, under `id`; nil when malformed."
   def spec_of(spec, id) when is_map(spec) do
+    type = get(spec, :type)
+
     a = %{
       id: id,
       name: blank_nil(get(spec, :name)),
       slot: blank_nil(get(spec, :slot)),
-      type: get(spec, :type),
+      type: type,
+      # The plugin it is dispatched by (sunna/queue#27): the one named, at
+      # its current version, else the one its type opens with.
+      plugin: Plugins.current_ref(blank_nil(get(spec, :plugin)), type),
       assignee: get(spec, :assignee) || Assignee.print(Assignee.unknown()),
       artifact: blank_nil(get(spec, :artifact)),
       destination: blank_nil(get(spec, :destination)),
@@ -195,7 +201,7 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
     ids = Enum.map(layers, fn layer -> Enum.map(layer, & &1.id) end)
     flat = List.flatten(layers)
 
-    case Enum.find(flat, &(&1.type in G.artifact_types() and is_nil(&1.artifact))) do
+    case Enum.find(flat, &(Plugins.guarded?(&1) and is_nil(&1.artifact))) do
       %{} = a ->
         {:artifact, "#{step(a)} names no artifact"}
 
@@ -228,7 +234,7 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   # Scarlett's third guard: an import carries no approvals, so a task
   # cannot start where a gated activity's review would be imported.
   defp import_gated?(layers, start),
-    do: start > 0 and Enum.any?(Enum.at(layers, start), &(&1.type in G.gated_types()))
+    do: start > 0 and Enum.any?(Enum.at(layers, start), &Plugins.gated?/1)
 
   # ---- who builds (sunna#117, #121) ----
 
@@ -238,7 +244,7 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   where it is changed. Nil when every step is fine.
   """
   def builder_fault(specs, builders, template) do
-    case Enum.find(specs, &(not builder_ok?(get(&1, :type), get(&1, :assignee), builders))) do
+    case Enum.find(specs, &(not builder_ok?(&1, get(&1, :assignee), builders))) do
       nil ->
         nil
 
@@ -265,9 +271,6 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
     end
   end
 
-  # Resolve-conflicts is the builder's as the implement is (sunna#198).
-  @built ~w(implement resolve-conflicts)
-
   @doc """
   Who builds (sunna#117; the witness, 2026-11-27: "implementation
   tickets should only be assignable to residents with a coding agent
@@ -276,10 +279,61 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   (`builders`, the residents with a Claude Code conversation, read by
   the caller). Resolve-conflicts is held as the implement is (sunna#198).
   """
-  def builder_ok?(type, assignee, builders) do
+  def builder_ok?(type, assignee, builders) when is_binary(type) or is_nil(type),
+    do: builder_ok?(%{type: type}, assignee, builders)
+
+  def builder_ok?(act, assignee, builders) do
     case Assignee.parse(assignee) do
       {:ok, %Assignee{kind: :coder, id: id}} -> id in List.wrap(builders)
-      _other -> type not in @built or is_nil(assignee) or Assignee.unknown?(assignee)
+      _other -> not Plugins.coder_only?(act) or is_nil(assignee) or Assignee.unknown?(assignee)
+    end
+  end
+
+  @doc """
+  The first step held by someone its plugin's manifest does not name
+  among its eligible holders, named with who may hold it
+  (sunna/queue#26, #27); nil when every step is fine. A coder-only step
+  is who-builds' (`builder_fault/3`), and a holder no kind names is the
+  assignee check's.
+  """
+  def holder_fault(specs) do
+    Enum.find_value(specs, fn spec ->
+      with {:ok, %Assignee{kind: kind}} <- Assignee.parse(get(spec, :assignee)),
+           false <- Plugins.coder_only?(spec),
+           false <- Plugins.holder_kind_ok?(spec, kind) do
+        "#{step(spec)} is held by #{get(spec, :assignee)}, and #{Plugins.holder_words(spec)}"
+      else
+        _fine -> nil
+      end
+    end)
+  end
+
+  @doc "A step's holder refused by its manifest (sunna/queue#26), at `site`; `:ok` when none is."
+  def holders_ok(specs, site) do
+    case holder_fault(specs) do
+      nil -> :ok
+      named -> {:error, Error.new(:sunna_queue_holder_refused, site, named: named)}
+    end
+  end
+
+  @doc """
+  The first step naming a plugin no manifest has, or one that does not
+  serve its type (sunna/queue#27), named; nil when none does.
+  """
+  def plugin_fault(specs) do
+    Enum.find_value(specs, fn spec ->
+      case Plugins.ref_fault(get(spec, :plugin), get(spec, :type)) do
+        nil -> nil
+        why -> "#{step(spec)}: #{why}"
+      end
+    end)
+  end
+
+  @doc "Steps' plugins checked (`plugin_fault/1`), refused at `site`; `:ok` when each is one."
+  def plugins_ok(specs, site) do
+    case plugin_fault(specs) do
+      nil -> :ok
+      named -> {:error, Error.new(:sunna_queue_plugin_refused, site, named: named)}
     end
   end
 
@@ -318,10 +372,14 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   defp template_spec(spec, _i, j) when is_map(spec) do
     assignee = blank_nil(get(spec, :assignee))
 
+    type = get(spec, :type)
+
     t = %{
       pos: j,
       name: blank_nil(get(spec, :name)),
-      type: get(spec, :type),
+      type: type,
+      # The plugin it opens as (sunna/queue#27), recorded on the template.
+      plugin: Plugins.current_ref(blank_nil(get(spec, :plugin)), type),
       # Who holds it, set in the template (sunna#93): a member, a
       # resident's Claude Code, or unknown; never who opens the task. A
       # role (author, witness, peer, builder) stays readable on a template
@@ -363,7 +421,7 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
 
     G.shape_errors(ids, keyed) == [] and
       Enum.all?(keyed, fn {_k, t} ->
-        t.type not in G.artifact_types() or not is_nil(t.artifact)
+        not Plugins.guarded?(t) or not is_nil(t.artifact)
       end) and
       Enum.all?(keyed, fn {k, t} -> throwback_earlier?(k, t.throwback, keyed) end)
   end
@@ -395,8 +453,10 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   def opening(c, n) do
     with {:ok, layers} <- task_layers(n, c.layers),
          :ok <- no_questions(layers),
+         :ok <- plugins_ok(List.flatten(layers), :sunna_queue_task_plugin),
          :ok <- task_shape_ok(layers, c.start_layer),
          :ok <- task_builders(List.flatten(layers), c.builders, c.template),
+         :ok <- holders_ok(List.flatten(layers), :sunna_queue_task_holder),
          do: {:ok, opening_holders(c, layers)}
   end
 

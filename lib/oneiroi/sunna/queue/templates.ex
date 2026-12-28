@@ -229,6 +229,7 @@ defmodule Oneiroi.Sunna.Queue.Templates do
           name: Household.get(spec, :name),
           slot: slot,
           type: Household.get(spec, :type),
+          plugin: Household.get(spec, :plugin),
           # A holder the template names is the holder (sunna#93).
           assignee:
             Household.get(spec, :assignee) || roles[Household.get(spec, :role)] || @unknown,

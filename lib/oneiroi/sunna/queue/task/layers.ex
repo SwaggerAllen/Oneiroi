@@ -61,7 +61,9 @@ defmodule Oneiroi.Sunna.Queue.Task.Layers do
          :ok <- no_question_added(layers),
          :ok <- removed_without_open(s, removed),
          :ok <- edited_shape_ok(layers),
-         :ok <- edit_builders(changed_holders(s, layers), c.builders) do
+         :ok <- Rules.plugins_ok(List.flatten(layers), :sunna_queue_edit_plugin),
+         :ok <- edit_builders(changed_holders(s, layers), c.builders),
+         :ok <- Rules.holders_ok(changed_holders(s, layers), :sunna_queue_edit_holder) do
       edited = %E.LayersEdited{
         actor: c.actor,
         at: c.at,
@@ -227,7 +229,16 @@ defmodule Oneiroi.Sunna.Queue.Task.Layers do
   defp changed(%{status: "pending"} = old, entry) do
     fields = spec_fields()
     given = Map.take(entry, fields ++ Enum.map(fields, &Atom.to_string/1))
-    merged = Map.merge(Map.take(old, fields), Map.new(given, fn {k, v} -> {to_key(k), v} end))
+    asked = Map.new(given, fn {k, v} -> {to_key(k), v} end)
+    merged = Map.merge(Map.take(old, fields), asked)
+
+    # A new verb without a plugin named opens as the new verb's own
+    # (sunna/queue#27), never keeping the old verb's plugin.
+    merged =
+      if Map.get(asked, :type, old.type) != old.type and not Map.has_key?(asked, :plugin),
+        do: Map.put(merged, :plugin, nil),
+        else: merged
+
     Rules.spec_of(merged, old.id)
   end
 

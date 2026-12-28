@@ -1143,7 +1143,7 @@ defmodule OneiroiWeb.QueueController do
         :ready_at,
         :updated_at
       ])
-      |> Map.put(:gated, a.type in Sunna.queue_gated_types())
+      |> Map.put(:gated, Sunna.queue_gated?(a))
       |> Map.put(:routed, Sunna.queue_routed(a))
       |> Map.put(:slot_wait, slot_wait)
       |> Map.put(:scheduling_hold, nil)

@@ -53,7 +53,14 @@ defmodule Oneiroi.Sunna.Rules.Plugins.Manifest do
     # whether it declares a settlement (sunna/queue#37)
     settlement: false,
     # the module implementing its callbacks, as an atom, or nil
-    impl: nil
+    impl: nil,
+    # Added by the registry part: the coder slot class a coder's step of
+    # it counts against (sunna#215), :code | :docs, or nil for none.
+    slot_class: nil,
+    # Added by the registry part: what its enable asks besides the act
+    # itself (sunna/queue#34), [%{name, kind, words}]; influencer's names
+    # its bound resident (xenia#26).
+    enable: []
   ]
 
   @type t :: %__MODULE__{}
