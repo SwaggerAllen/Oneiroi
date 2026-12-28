@@ -60,7 +60,8 @@ defmodule Oneiroi.Sunna.Queue.Triage do
           do: unscheduled(h, actor, board, Backlog.schedule_task(board, n, %{priority: value})),
           else: :ok
 
-      context = Map.merge(ctx, %{live: not is_nil(t), previous: previous})
+      # A task in triage takes a priority as a live one does (sunna/queue#20).
+      context = Map.merge(ctx, %{live: not is_nil(t) or triage?(h, n), previous: previous})
 
       with :ok <- checked,
            {:ok, events} <- dispatch(h, "task_priority", a, actor, board, context) do
@@ -137,7 +138,7 @@ defmodule Oneiroi.Sunna.Queue.Triage do
 
     case action do
       "task_labels" ->
-        %{live: Enum.any?(board.live, &(&1.number == a["task"]))}
+        %{live: Enum.any?(board.live, &(&1.number == a["task"])) or triage?(h, a["task"])}
 
       "batch_delete" ->
         row = batch_row(board, a["batch"])
@@ -161,7 +162,8 @@ defmodule Oneiroi.Sunna.Queue.Triage do
     Moves.locked(h, fn ->
       board = live(h)
 
-      with {:ok, raw, moves, exception} <- moved(board, action, a),
+      with :ok <- not_triage(h, placed(action, a)),
+           {:ok, raw, moves, exception} <- moved(board, action, a),
            later = Backlog.schedule_settle(raw),
            :ok <- unscheduled(h, actor, board, later, exception),
            opened = Backlog.schedule_opening(board, later),
@@ -368,6 +370,47 @@ defmodule Oneiroi.Sunna.Queue.Triage do
       b -> "batch #{b}"
     end
   end
+
+  # ---- a task in triage (sunna/queue#20) ----
+
+  @doc """
+  Whether task `n` is in triage: open, unarchived, not yet accepted,
+  folded or dropped (sunna/queue#6). It is no entry of the backlog, so
+  it is in neither set never unscheduling compares (sunna/backlog#5).
+  """
+  def triage?(h, n) when is_integer(n) do
+    match?(
+      %{triage: "open", status: "open", archived_at: nil},
+      Scope.platform(fn -> Repo.get_by(S.Task, household_id: h, number: n) end)
+    )
+  end
+
+  def triage?(_h, _n), do: false
+
+  @doc """
+  A placement, a move or (in the bulk call) a reset or a drop naming a
+  task in triage, refused, pointing to triage's own acts: it leaves
+  triage only by its one decision, so nothing else is a way round the
+  accept (sunna/queue#20, sunna/backlog#11).
+  """
+  def not_triage(h, tasks) do
+    case Enum.find(List.wrap(tasks), &triage?(h, &1)) do
+      nil ->
+        :ok
+
+      n ->
+        refuse(
+          :triage,
+          "T#{n} is in triage, outside the backlog: it leaves triage only by its decision, accept, fold or drop (queue_triage_accept, queue_triage_fold, queue_triage_drop)"
+        )
+    end
+  end
+
+  defp placed(action, a) when action in ~w(batch_place batch_unplace),
+    do: if(is_list(a["tasks"]), do: a["tasks"], else: [])
+
+  defp placed("backlog_move", a), do: if(a["batch"], do: [], else: List.wrap(a["task"]))
+  defp placed(_action, _a), do: []
 
   # ---- never unschedule (sunna/backlog#5) ----
 
@@ -789,6 +832,24 @@ defmodule Oneiroi.Sunna.Queue.Triage do
   end
 
   @doc """
+  A resident's accept held to never unscheduling (sunna/backlog#5,
+  sunna/backlog#11): the task in triage is in neither set, but once accepted it is an
+  entry's member, and joining an empty closed batch ranked above the
+  entry open only because it is first would close that entry. `batch`
+  the hand batch it joins, or nil for the rule batch its labels match.
+  A witness's accept is never held.
+  """
+  def accept_guard(_h, _n, _batch, _labels, %{kind: kind}) when kind != :resident, do: :ok
+
+  def accept_guard(h, n, batch, labels, actor) do
+    board = live(h)
+    t = Scope.platform(fn -> Repo.get_by(S.Task, household_id: h, number: n) end)
+    back = Map.take(t, [:number, :project, :priority, :title, :owner])
+    later = Backlog.schedule_add(board, Map.merge(back, %{labels: labels, batch: batch}))
+    unscheduled(h, actor, board, later)
+  end
+
+  @doc """
   A restore's loop check (sunna/queue#19): the waits that stand and those
   moved to a fold's source, together, against the house's waits; every
   loop they could close passes through the restored task.
@@ -955,9 +1016,10 @@ defmodule Oneiroi.Sunna.Queue.Triage do
   end
 
   defp run(h, n, {"priority", v}, actor, ctx, _acts) do
-    if level(v) != :invalid and level(v) == priority_of(h, n) and task(live(h), n),
-      do: :unchanged,
-      else: plain(priority(h, %{"task" => n, "priority" => v}, actor, ctx))
+    if level(v) != :invalid and level(v) == priority_of(h, n) and
+         (task(live(h), n) || triage?(h, n)),
+       do: :unchanged,
+       else: plain(priority(h, %{"task" => n, "priority" => v}, actor, ctx))
   end
 
   defp run(h, n, {kind, labels}, _actor, _ctx, acts) when kind in ["add", "remove"] do
@@ -975,14 +1037,10 @@ defmodule Oneiroi.Sunna.Queue.Triage do
       else: plain(acts.labels.(%{"task" => n, kind => effective}))
   end
 
-  defp run(h, n, {"template", onto}, actor, ctx, acts) do
-    t = Scope.platform(fn -> Repo.get_by(S.Task, household_id: h, number: n) end)
-
-    if t && t.template == onto && not t.forked && t.template_version == acts.version.(onto) do
-      :unchanged
-    else
-      with :ok <- plain(acts.reset.(n, onto, ctx, actor)), do: {:ok, edited_words(t && t.forked)}
-    end
+  defp run(h, n, {kind, _} = change, actor, ctx, acts) when kind in ["template", "drop"] do
+    # A reset or a drop of a task in triage is triage's to decide, never
+    # the bulk call's (sunna/queue#20); the single acts stay as they are.
+    with :ok <- not_triage(h, [n]), do: run_landing(h, n, change, actor, ctx, acts)
   end
 
   defp run(h, n, {"batch", {b, at}}, actor, ctx, _acts) do
@@ -1012,7 +1070,17 @@ defmodule Oneiroi.Sunna.Queue.Triage do
     end
   end
 
-  defp run(h, n, {"drop", note}, _actor, _ctx, acts) do
+  defp run_landing(h, n, {"template", onto}, actor, ctx, acts) do
+    t = Scope.platform(fn -> Repo.get_by(S.Task, household_id: h, number: n) end)
+
+    if t && t.template == onto && not t.forked && t.template_version == acts.version.(onto) do
+      :unchanged
+    else
+      with :ok <- plain(acts.reset.(n, onto, ctx, actor)), do: {:ok, edited_words(t && t.forked)}
+    end
+  end
+
+  defp run_landing(h, n, {"drop", note}, _actor, _ctx, acts) do
     case Scope.platform(fn -> Repo.get_by(S.Task, household_id: h, number: n) end) do
       %{status: "dropped"} ->
         :unchanged

@@ -207,7 +207,8 @@ defmodule Oneiroi.Sunna.Backlog.BoardProjection do
 
   @doc """
   A resident's own scheduling kept, and let go (sunna/backlog#5): the
-  tasks her move opened are recorded hers, from the batch they are in;
+  tasks her move opened, and those she accepted from triage into an open
+  hand batch, are recorded hers, from the batch they are in;
   a record goes once its task is no longer open in that batch, or that
   batch is opened, closed or deleted by anyone's act.
   """
@@ -215,7 +216,7 @@ defmodule Oneiroi.Sunna.Backlog.BoardProjection do
     Multi.run(multi, :scheduled, fn repo, _ ->
       state = repo.get(S.State, e.id) || %S.State{household_id: e.id}
       kept = keep(state.scheduled || %{}, e)
-      records = Map.merge(kept, new_records(e))
+      records = Map.merge(kept, new_records(repo, e))
 
       if records != (state.scheduled || %{}),
         do:
@@ -243,7 +244,10 @@ defmodule Oneiroi.Sunna.Backlog.BoardProjection do
   defp keep(records, %{number: b}), do: Map.reject(records, fn {_, r} -> r["batch"] == b end)
   defp keep(records, _), do: records
 
-  defp new_records(%E.BacklogMoved{actor: %{kind: :resident} = a, scheduled: [_ | _] = tasks} = e) do
+  defp new_records(
+         _repo,
+         %E.BacklogMoved{actor: %{kind: :resident} = a, scheduled: [_ | _] = tasks} = e
+       ) do
     batches =
       for entry <- e.entries,
           entry = Map.new(entry, fn {k, v} -> {to_string(k), v} end),
@@ -254,7 +258,20 @@ defmodule Oneiroi.Sunna.Backlog.BoardProjection do
     Map.new(tasks, &{to_string(&1), %{"by" => "resident:#{a.id}", "batch" => batches[&1]}})
   end
 
-  defp new_records(_), do: %{}
+  # A task she accepts from triage into an open hand batch counts as one
+  # she placed there (sunna/backlog#5, #11), so she may take it out again
+  # under the same conditions as her own placements.
+  defp new_records(repo, %E.TaskPlaced{actor: %{kind: :resident} = a, batch: b, task: n} = e) do
+    case repo.get_by(S.Batch, household_id: e.id, number: b) do
+      %{open: true, deleted: nil, rule: nil} ->
+        %{to_string(n) => %{"by" => "resident:#{a.id}", "batch" => b}}
+
+      _ ->
+        %{}
+    end
+  end
+
+  defp new_records(_repo, _e), do: %{}
 
   @doc "Each explicit move of a resident's or a witness's move, on its task's or batch's history."
   def moves(multi, e) do

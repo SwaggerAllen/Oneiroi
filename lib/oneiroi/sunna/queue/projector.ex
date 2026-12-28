@@ -939,6 +939,7 @@ defmodule Oneiroi.Sunna.Queue.Projector do
        )}
     end)
     |> history(e, nil, "joined batch #{e.batch}", nil, nil, "accepted from triage")
+    |> Backlog.board_projection_scheduled(e)
   end)
 
   defp plain_map(nil), do: nil
