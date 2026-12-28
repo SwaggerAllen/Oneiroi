@@ -13,6 +13,7 @@ paths:
   - test/oneiroi/sunna/mechanical_test.exs
   - test/oneiroi/sunna/plugins_gates_service_test.exs
   - test/oneiroi/sunna/plugins_gates_test.exs
+  - test/oneiroi/sunna/plugins_gate_act_test.exs
   - test/oneiroi/sunna/promote_branches_test.exs
   - test/oneiroi/sunna/promote_copy_test.exs
   - test/oneiroi/sunna/queue_as_built_test.exs
@@ -259,7 +260,7 @@ The household's queue stream and each task's stream, their snapshot and the one-
 - **#40 A plugin that declares a run folder gets one a task, its runs write any number of documents there, and where its holder owes no finish the platform finishes the step on the folder's pin, never without one.** (Adds to sunna/queue#39 and seshat/citations#2.)
   - *The folder* is `work/<plugin key>/task-<n>/`: the task's and never a day's, so finding it takes no date and two tasks never share one. The platform hands each run its path, and its runs write there with the ordinary document tools under #39's rules.
   - *Downstream, by slot.* A finish may name the folder's citation (seshat/citations#2) as its result, and an artifact slot may hold one. A later step names it by its slot, and its prompt receives the listing (#38), never every file's words; it reads the files it needs, whole, with the library tools.
-  - *A folder reviewed.* (Proposed by task #150's decision transfer, not built.) Where a review guards a folder, its pin is the folder's commit, and the approval lapses if any file in the folder changes after it, as a document's does.
+  - *A folder reviewed.* Where a review guards a folder, its pin is the folder's commit, and the approval lapses if any file in the folder changes after it, as a document's does. The task's page carries, for each step whose artifact is a folder at a commit, that folder's listing at its pin (each file's path, title and size), which is what the review page shows.
   - *The platform's close.* In order: the run is closed to writes by one command once its last turn has ended, a write already accepted landing first and any later one under that run refused; the pin is taken and recorded on the run, the latest commit that touched the folder, whatever else changed in her repository; then the step finishes with that pin, naming the folder's citation at it and which of its files this step's runs wrote. A crash between these is finished by the next tick, from the pin if one is recorded; a repository that cannot be read leaves the step open for the tick to try again, never finished without a pin or with a guess.
   - *What later steps get* is the listing at the recorded pin, never the folder as it stands, marking the files this step's runs wrote apart from starting files as the platform left them (its opening's fields aside).
   - *Edges.* A run that wrote nothing still has its folder, made by setup, and finishes at the latest commit that touched it with the words "no files written"; so does one finished empty with no turn. A failed run records no folder result and its files stay: the close of the run that finishes the step lists the files of all its runs at one pin. A skipped, expired or dropped step records no folder result, and anything written stays.
