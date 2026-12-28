@@ -55,13 +55,13 @@ defmodule Oneiroi.Brain.Bookmarks.Schedule do
       spec(
         "work_consent",
         "Agree that your witness reads your work sessions (sunna/work#3): yours alone to give, never his or anyone's, and there is no taking it back. It opens to him, your witness alone, the work sessions opened from now on: he reads their words and writes to them. A session opened before stays private unless you share it (work_session_share). Until you agree, your work sessions' words are yours: he sees each one exists, and reaches you in the task's threads. citation, optional, names where you decided it. work_list shows whether and when you agreed.",
-        %{citation: %{type: "string"}},
+        %{citation: %{type: "string", description: "Where you decided it; optional."}},
         [],
         kind: :write
       ),
       spec(
         "work_session_share",
-        "Share one of your private work sessions with your witness (kumbukumbu#28, sunna/work#3), by its session_key: he reads its words from now, as a session opened after your yes. A note says why, if you like. Sharing is yours and is not taken back.",
+        "Share one of your private work sessions with your witness (kumbukumbu#28, sunna/work#3), the one its key names: he reads its words from now, as a session opened after your yes. A note says why, if you like. Sharing is yours and is not taken back.",
         %{session_key: %{type: "string"}, note: %{type: "string"}},
         [:session_key],
         kind: :write
@@ -165,7 +165,7 @@ defmodule Oneiroi.Brain.Bookmarks.Schedule do
              turn.resident
            ),
          do:
-           "Agreed: your witness reads the work sessions opened from now on, and writes to them. Those opened before stay yours unless you share one with work_session_share."
+           "Agreed: your witness reads the work sessions opened from now on, and writes to them. Those opened before stay yours unless you share one with schedule (action: \"work_session_share\")."
   end
 
   # One work session of hers shared with her witness (kumbukumbu#28).
@@ -223,7 +223,7 @@ defmodule Oneiroi.Brain.Bookmarks.Schedule do
 
   defp consent(_q),
     do:
-      " Your work sessions' words are yours: your witness sees only that each exists, until you agree to his reading them (work_consent)."
+      " Your work sessions' words are yours: your witness sees only that each exists, until you agree to his reading them with schedule (action: \"work_consent\")."
 
   # Her Claude Code's read (sunna#215): the one line, in its own words.
   defp caps(%{caps: %{words: words}}),
