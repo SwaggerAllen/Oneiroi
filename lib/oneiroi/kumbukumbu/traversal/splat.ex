@@ -607,7 +607,8 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Splat do
       routes: [],
       why: a["why"],
       similarity: a["similarity"],
-      paragraph: a["paragraph"]
+      paragraph: a["paragraph"],
+      labels: a["labels"] || []
     }
 
   defp view_notices(time_cut, doors, kept) do

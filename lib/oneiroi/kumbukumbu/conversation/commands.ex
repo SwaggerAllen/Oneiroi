@@ -294,4 +294,10 @@ defmodule Oneiroi.Kumbukumbu.Conversation.Commands do
         :record
       ]
   end
+
+  # Her own default expression for the splat (brain/bookmarks#2), or nil
+  # to clear it; `id` is the resident.
+  defmodule SetSplatDefault do
+    use Oneiroi.Command, fields: [:id, :branches]
+  end
 end

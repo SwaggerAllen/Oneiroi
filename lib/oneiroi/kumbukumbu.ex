@@ -1488,6 +1488,41 @@ defmodule Oneiroi.Kumbukumbu do
     do: Memory.ranked_index(resident_id, session_key, vector, audience, mode, seed)
   )
 
+  @doc "The one decision (kumbukumbu/domains#13) over records a splat met, for a named audience (kumbukumbu/retrieval#15): `{allowed, withheld}`, each withheld one as the withheld line names it."
+  @spec splat_decide(String.t(), [{String.t(), term()}], map()) :: {MapSet.t(), [map()]}
+  defexport(splat_decide(resident_id, records, audience),
+    do: Memory.splat_decide(resident_id, records, audience)
+  )
+
+  @doc "Her own default expression for the splat (brain/bookmarks#2), `%{branches, by, at}`, or nil for the platform's."
+  @spec splat_default(String.t()) :: map() | nil
+  defexport(splat_default(resident_id), do: Traversal.splat_default(resident_id))
+
+  @doc "Sets her own default expression for the splat, or clears it with nil (brain/bookmarks#2)."
+  @spec splat_default_set(String.t(), [String.t()] | nil, Oneiroi.Actor.t()) :: :ok | term()
+  defexport(splat_default_set(resident_id, branches, actor),
+    do: Traversal.set_splat_default(resident_id, branches, actor)
+  )
+
+  @doc "The line a splat that reached nothing past its anchors shows (kumbukumbu/retrieval#11)."
+  defexport(traversal_splat_nothing_line(), do: Traversal.splat_nothing_line())
+
+  @doc "The line a splat cut short by time shows (kumbukumbu/retrieval#11)."
+  defexport(traversal_splat_time_line(), do: Traversal.splat_time_line())
+
+  @doc "A fresh splat run's record as she reads it, whole (kumbukumbu/traversal#6)."
+  defexport(traversal_splat_her_view(record),
+    do: Traversal.splat_view(Traversal.load(record), MapSet.new(), Traversal.shown(), :her)
+  )
+
+  @doc "An expression parsed by the language, or the language's refusal (kumbukumbu#151)."
+  defexport(traversal_parse(text), do: Traversal.parse(text))
+
+  @doc "Records a run of the splat tool on her turn (kumbukumbu/traversal#6)."
+  defexport(traversal_record_splat(resident_id, ctx, expression, record),
+    do: Traversal.record_splat(resident_id, ctx, expression, record)
+  )
+
   @doc "Default context's splat out of its anchors (kumbukumbu/retrieval#11): `Oneiroi.Kumbukumbu.Memory.Memories.splat/4`."
   defexport(
     memory_splat(resident_id, session_key, anchors, opts \\ []),

@@ -1180,6 +1180,9 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
       current = Domains.rooms_current(resident_id, session_key)
       audience = Keyword.get(opts, :audience)
       admit = splat_admit(memo, {resident_id, session_key, slug, current}, audience)
+      # The anchors the recall withheld for the audience before they could
+      # anchor (kumbukumbu/retrieval#15) open the withheld line.
+      Agent.update(memo, &Map.put(&1, :withheld, Keyword.get(opts, :withheld, [])))
       sources = Enum.map(anchors, & &1.citation) ++ Keyword.get(opts, :draws, [])
 
       graph =
@@ -1194,17 +1197,94 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
           |> bound_citations(memo, resident_id, slug)
         end)
 
-      Traversal.splat_spread(
-        anchors,
+      anchors
+      |> Traversal.splat_spread(
         [
           slug: slug,
           graph: graph,
           lines: &splat_lines(memo, resident_id, slug, zone, &1),
           word_order: splat_word_order(resident_id, slug, sources)
-        ] ++ Keyword.take(opts, [:draws, :carried, :branches, :whose, :limits])
+        ] ++ Keyword.take(opts, [:draws, :carried, :branches, :whose]) ++ splat_limits(opts)
       )
+      |> splat_withheld(Agent.get(memo, &Map.get(&1, :withheld, [])), opts)
     after
       Agent.stop(memo)
+    end
+  end
+
+  # The room's limits, the tool's own where she names them within the
+  # house maximum (brain/bookmarks#2), the rest the settings'.
+  defp splat_limits(opts) do
+    case Keyword.get(opts, :limits) do
+      nil -> []
+      limits -> [limits: Map.merge(Traversal.splat_limits(), limits)]
+    end
+  end
+
+  # The withheld line (kumbukumbu/retrieval#15): each record the splat
+  # met that the audience's decision withheld, once, by citation, with
+  # the domains in conflict and the decision's id, never its words or a
+  # route; on the run's record, marked as withheld, with the audience
+  # asked for (kumbukumbu/traversal#6).
+  defp splat_withheld(result, withheld, opts) do
+    withheld = Enum.uniq_by(withheld, & &1["citation"])
+
+    record =
+      result.record
+      |> put_in(["splat", "withheld"], withheld)
+      |> put_in(["splat", "audience"], Keyword.get(opts, :audience_name))
+
+    Map.merge(result, %{record: record, withheld: withheld})
+  end
+
+  @doc """
+  The one decision (kumbukumbu/domains#13) for `audience` over records
+  met by a splat (kumbukumbu/retrieval#15): `records` is `[{citation,
+  input}]`, each input's labels its owner's (`[%{person, domain}]`,
+  `:common_room` or `:unclassified`), or `{citation, labels}` with
+  the labels as recall keeps them (`%{"kind"}` or `%{"person",
+  "domain"}` maps). Answers the allowed citations and each withheld one
+  as the withheld line names it: `%{"citation", "domains", "decision"}`.
+  An unclassified record is withheld.
+  """
+  @spec splat_decide(String.t(), [{String.t(), term()}], map()) ::
+          {MapSet.t(), [map()]}
+  def splat_decide(_resident_id, [], _audience), do: {MapSet.new(), []}
+
+  def splat_decide(resident_id, records, audience) do
+    inputs =
+      Enum.flat_map(records, fn
+        {c, %{labels: _} = input} ->
+          [Map.merge(input, %{id: c, ref: c})]
+
+        {c, labels} when is_list(labels) or is_nil(labels) ->
+          Domains.ledger_read_inputs(c, c, labels || [], nil)
+      end)
+
+    decision = Domains.decide_for(resident_id, inputs, audience)
+    out = Enum.group_by(decision.withheld, &(&1.ref || &1.id))
+
+    withheld =
+      for {c, _} <- records,
+          ws = out[c],
+          ws != nil,
+          uniq: true,
+          do: %{
+            "citation" => c,
+            "domains" => withheld_domains(ws),
+            "decision" => decision.id
+          }
+
+    allowed =
+      for {c, _} <- records, not Map.has_key?(out, c), into: MapSet.new(), do: c
+
+    {allowed, withheld}
+  end
+
+  defp withheld_domains(ws) do
+    case ws |> Enum.flat_map(& &1.conflicts) |> Enum.map(&Map.get(&1, :domain)) |> Enum.uniq() do
+      [] -> ws |> Enum.map(&to_string(&1.reason)) |> Enum.uniq()
+      domains -> Enum.reject(domains, &is_nil/1)
     end
   end
 
@@ -1257,7 +1337,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
       Scope.resident(resident_id, fn ->
         MemoryStore.readable_citation_bookmarks(numbers, session_key)
       end)
-      |> MapSet.intersection(splat_audience(resident_id, audience, books, numbers))
+      |> MapSet.intersection(splat_audience(memo, resident_id, audience, books, numbers))
 
     bookmarks =
       for n <- readable,
@@ -1268,24 +1348,28 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
     others =
       for c <- citations, not match?({:bookmark, _}, Traversal.graph_parse(slug, c)), do: c
 
-    allowed_others =
-      case others do
-        [] ->
-          MapSet.new()
-
-        _ ->
-          keys = Enum.map(others, &String.replace_prefix(&1, prefix, ""))
-          metas = Retrieval.common_recall_metadata_many(resident_id, keys)
-
-          permitted =
-            if is_nil(audience),
-              do: Retrieval.common_recall_permitted_keys(resident_id, metas, current),
-              else: MapSet.new()
-
-          for k <- permitted, do: prefix <> k
-      end
-
+    allowed_others = splat_others(memo, resident_id, prefix, current, audience, others)
     MapSet.union(MapSet.new(bookmarks), MapSet.new(allowed_others))
+  end
+
+  defp splat_others(_memo, _resident_id, _prefix, _current, _audience, []), do: MapSet.new()
+
+  defp splat_others(memo, resident_id, prefix, current, audience, others) do
+    keys = Enum.map(others, &String.replace_prefix(&1, prefix, ""))
+    metas = Retrieval.common_recall_metadata_many(resident_id, keys)
+    permitted = Retrieval.common_recall_permitted_keys(resident_id, metas, current)
+    kept = for k <- permitted, do: prefix <> k
+
+    case audience do
+      %{kind: _} ->
+        records = for c <- kept, do: {c, get_in(metas, [unprefix(c, prefix), :labels])}
+        {allowed, withheld} = splat_decide(resident_id, records, audience)
+        note_withheld(memo, withheld)
+        allowed
+
+      _none ->
+        kept
+    end
   end
 
   # An authored citation is followed only where its occurrence is bound
@@ -1346,21 +1430,34 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
 
   # Only a composition made for a named audience on purpose is cut here
   # (kumbukumbu/domains#16); an ordinary turn passes none.
-  defp splat_audience(resident_id, %{kind: _} = audience, books, numbers) do
-    inputs =
+  # With an audience, what its one decision withholds is noted for the
+  # withheld line (kumbukumbu/retrieval#15).
+  defp splat_audience(memo, resident_id, %{kind: _} = audience, books, numbers) do
+    slug = Traversal.slug(resident_id)
+
+    records =
       for number <- Enum.uniq(numbers),
           book = books[number],
-          do: %{
-            id: number,
-            ref: Ref.target("bookmark", number),
-            labels: if(book.domain_key, do: [book.domain_key], else: :common_room)
-          }
+          do:
+            {Traversal.graph_bookmark(slug, number),
+             %{labels: if(book.domain_key, do: [book.domain_key], else: :common_room)}}
 
-    decision = Domains.decide_for(resident_id, inputs, audience)
-    MapSet.new(decision.allowed)
+    {allowed, withheld} = splat_decide(resident_id, records, audience)
+    note_withheld(memo, withheld)
+
+    for {:bookmark, n} <- Enum.map(allowed, &Traversal.graph_parse(slug, &1)),
+        into: MapSet.new(),
+        do: n
   end
 
-  defp splat_audience(_resident_id, _audience, _books, numbers), do: MapSet.new(numbers)
+  defp splat_audience(_memo, _resident_id, _audience, _books, numbers), do: MapSet.new(numbers)
+
+  defp note_withheld(_memo, []), do: :ok
+
+  defp note_withheld(memo, withheld),
+    do: Agent.update(memo, &Map.update(&1, :withheld, withheld, fn w -> w ++ withheld end))
+
+  defp unprefix(citation, prefix), do: String.replace_prefix(citation, prefix, "")
 
   # Each reached record's single-line projection: a bookmark's index
   # line; another kind its citation.

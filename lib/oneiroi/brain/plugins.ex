@@ -80,7 +80,8 @@ defmodule Oneiroi.Brain.Plugins do
   def tool_families,
     do: [
       {Oneiroi.Brain.Plugins.Plugins, 13},
-      {Oneiroi.Brain.Plugins.Contract, 14}
+      {Oneiroi.Brain.Plugins.Contract, 14},
+      {Oneiroi.Brain.Plugins.SplatTool, 28}
     ]
 
   defp on_off("on"), do: {:ok, true}

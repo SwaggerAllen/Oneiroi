@@ -121,6 +121,8 @@ defmodule Oneiroi.Brain.Toolkit.Action do
     {"memory", "tag_apply", "tag_apply", :deny},
     {"memory", "tag_list", "tag_list", :deny},
     {"memory", "tag_propose", "tag_propose", :deny},
+    {"memory", "splat", "memory_splat", :deny},
+    {"memory", "splat_default", "memory_splat_default", :deny},
     {"memory", "traverse", "memory_traverse", :deny},
     {"memory", "use", "memory_use", :deny},
     {"oracle", "ask", "oracle_ask", :deny},

@@ -12,7 +12,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Service do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Conversation.Commands
-  alias Oneiroi.Kumbukumbu.MemoryStore.TraversalRun
+  alias Oneiroi.Kumbukumbu.MemoryStore.{SplatDefault, TraversalRun}
   alias Oneiroi.Kumbukumbu.Traversal.CitationArrivals
   alias Oneiroi.Kumbukumbu.Traversal.{Engine, Expression, Graph, Splat, View}
   alias Oneiroi.Kumbukumbu.Traversal.TraversalRouter
@@ -478,6 +478,43 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Service do
       other -> other
     end
   end
+
+  @doc """
+  Records a run of the splat tool (brain/bookmarks#2,
+  kumbukumbu/traversal#6): origin `tool`, on her turn when one is open.
+  `{:ok, number}`, nil when not recorded (a trial).
+  """
+  @spec record_splat(String.t(), ctx(), String.t(), map()) :: {:ok, integer() | nil} | term()
+  def record_splat(resident_id, ctx, expression, record),
+    do: record(resident_id, ctx, %{origin: "tool", expression: expression, record: record})
+
+  @doc """
+  Sets her own default expression for the splat, or clears it back to
+  the platform's with nil (brain/bookmarks#2): recorded with who set it
+  and when, run from her next turn.
+  """
+  @spec set_splat_default(String.t(), [String.t()] | nil, Actor.t()) :: :ok | term()
+  def set_splat_default(resident_id, branches, %Actor{} = actor) do
+    command = %Commands.SetSplatDefault{
+      actor: actor,
+      at: Clock.now(),
+      id: resident_id,
+      branches: branches
+    }
+
+    case TraversalRouter.dispatch_sited(command) do
+      {:ok, _events} -> :ok
+      other -> other
+    end
+  end
+
+  @doc "Her own default expression (`%{branches, by, at}`), or nil for the platform's."
+  @spec splat_default(String.t()) :: map() | nil
+  def splat_default(resident_id),
+    do:
+      Scope.resident(resident_id, fn ->
+        Repo.one(from(d in SplatDefault, where: ^tenant(), select: map(d, [:branches, :by, :at])))
+      end)
 
   @doc "Records default context's authored citation walk beside the index run."
   def record_citation_arrivals(resident_id, key, turn_ref, run, %Actor{} = actor) do

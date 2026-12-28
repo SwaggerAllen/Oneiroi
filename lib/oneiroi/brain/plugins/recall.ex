@@ -370,16 +370,20 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     # could place with headroom for those the ranking takes and the
     # budget turns away (kumbukumbu/retrieval#5); never the whole list
     # shuffled.
-    draw = if mode == :live, do: draw(ctx, elem(hd(live).list, 1)), else: []
+    # The draw is default context's alone (kumbukumbu/retrieval#11).
+    draw =
+      if mode == :live and is_nil(ctx.splat), do: draw(ctx, elem(hd(live).list, 1)), else: []
 
-    select = fn lists ->
-      Kumbukumbu.common_recall_select_many(
-        lists,
-        draw,
-        MapSet.new(),
-        Kumbukumbu.common_recall_limits()
-      )
+    limits = splat_limits(ctx)
+
+    plain = fn lists ->
+      Kumbukumbu.common_recall_select_many(lists, draw, MapSet.new(), limits)
     end
+
+    # A named audience decides each candidate before it can anchor
+    # (kumbukumbu/retrieval#15): the withheld never anchor, and the ones
+    # that would have are named on the withheld line.
+    {select, withheld} = for_audience(ctx, plain, lists)
 
     result = select.(lists)
 
@@ -395,11 +399,37 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     doors = live |> Enum.flat_map(& &1.base.doors) |> Enum.uniq()
     index = Kumbukumbu.append_doors(index, Kumbukumbu.bookmarks_numbered(ctx.id, doors), doors)
 
-    with_holds(index, ctx.alternatives, fn docs ->
+    index
+    |> with_holds(ctx.alternatives, fn docs ->
       result = select.(for query <- prepared, do: query.(docs))
       build_index(base, result, slug, seeds, bases)
     end)
+    |> Map.put(:withheld, withheld)
   end
+
+  # K, her own when the tool names one (brain/bookmarks#2).
+  defp splat_limits(%{splat: %{k: k}}) when is_integer(k),
+    do: put_in(Kumbukumbu.common_recall_limits(), [:ranked, :lines], k)
+
+  defp splat_limits(_ctx), do: Kumbukumbu.common_recall_limits()
+
+  defp for_audience(%{audience: %{kind: _} = audience} = ctx, plain, lists) do
+    rows = lists |> Enum.flat_map(&elem(&1, 1)) |> Enum.uniq_by(& &1.citation)
+
+    {allowed, withheld} =
+      Kumbukumbu.splat_decide(ctx.id, Enum.map(rows, &{&1.citation, &1.labels}), audience)
+
+    keep = fn lists ->
+      for {words, rows} <- lists,
+          do: {words, Enum.filter(rows, &MapSet.member?(allowed, &1.citation))}
+    end
+
+    would = for e <- plain.(lists).ranked, into: MapSet.new(), do: e.candidate.citation
+    named = Enum.filter(withheld, &MapSet.member?(would, &1["citation"]))
+    {&plain.(keep.(&1)), named}
+  end
+
+  defp for_audience(_ctx, plain, _lists), do: {plain, []}
 
   # The draw's sample, made in the query by the turn's seed; a drawn
   # bookmark the first paragraph's list holds is that list's entry, as
@@ -629,6 +659,9 @@ defmodule Oneiroi.Brain.Plugins.Recall do
       extra_records: extra,
       origins: origins,
       audience: audience,
+      # The splat tool's own call (brain/bookmarks#2): K, the expression
+      # and the room's limits; nil for default context.
+      splat: Map.get(turn, :splat),
       recent: recent,
       corrections: Seshat.transcript_corrections(turn) |> Enum.group_by(&{&1.key, &1.ref}),
       known:
@@ -1496,7 +1529,12 @@ defmodule Oneiroi.Brain.Plugins.Recall do
       seed: Map.get(turn, :recall_seed) || Base.encode16(:crypto.strong_rand_bytes(8))
     }
 
-    draw = if Map.get(turn, :mode) == :preview, do: [], else: draw(ctx, [])
+    # The draw is default context's alone, never the tool's
+    # (kumbukumbu/retrieval#11).
+    draw =
+      if Map.get(turn, :mode) == :preview or Map.has_key?(turn, :splat),
+        do: [],
+        else: draw(ctx, [])
 
     result =
       Kumbukumbu.common_recall_select_many(
@@ -1541,13 +1579,43 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     anchors = Enum.map(index.common, &anchor(&1, reports, full))
 
     result =
-      Kumbukumbu.memory_splat(turn.resident_id, turn.session_key, anchors,
-        draws: Enum.map(index.draws, &full.(&1.target)),
-        carried: Enum.map(carried, full),
-        audience: Map.get(turn, :composed_for)
+      Kumbukumbu.memory_splat(
+        turn.resident_id,
+        turn.session_key,
+        anchors,
+        [
+          draws: Enum.map(index.draws, &full.(&1.target)),
+          carried: Enum.map(carried, full),
+          audience: Map.get(turn, :composed_for),
+          withheld: Map.get(index, :withheld, [])
+        ] ++ expression_opts(turn)
       )
 
     splatted(turn, slug, index, anchors, result)
+  end
+
+  # The expression the splat runs and whose it is (kumbukumbu/retrieval#11):
+  # the tool's call's, else her own default from her next turn on, else the
+  # platform's; and the tool's limits and audience as she named it.
+  defp expression_opts(turn) do
+    case Map.get(turn, :splat) do
+      %{} = s ->
+        Enum.reject(
+          [
+            branches: s[:branches],
+            whose: s[:whose],
+            limits: s[:limits],
+            audience_name: s[:audience_name]
+          ],
+          &is_nil(elem(&1, 1))
+        )
+
+      nil ->
+        case Kumbukumbu.splat_default(turn.resident_id) do
+          %{branches: [_ | _] = branches} -> [branches: branches, whose: "hers"]
+          _platform -> []
+        end
+    end
   end
 
   defp full(_slug, "house/" <> _ = target), do: target
@@ -1665,6 +1733,15 @@ defmodule Oneiroi.Brain.Plugins.Recall do
           do: String.to_integer(n)
 
     record = put_in(result.record, ["splat", "doors"], doors(index, slug))
+
+    # Each anchor with its own labels, as it was returned
+    # (kumbukumbu/traversal#6).
+    piece_labels = Map.new(index.pieces, &{&1.ref, &1.labels})
+
+    record =
+      update_in(record, ["splat", "anchors"], fn anchors ->
+        Enum.map(anchors, &Map.put(&1, "labels", piece_labels[local.(&1["citation"])] || []))
+      end)
 
     record =
       update_in(record, ["splat", "placed"], fn placed ->

@@ -632,17 +632,29 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
   # with the paths it came along, and each whose paths its caller did not
   # know as `"missing"`, path missing; one it does not name came by similarity,
   # its path empty. Nil on a recording with no index returns.
+  # The splat tool's returns carry theirs the same way (kumbukumbu/edges#3);
+  # a target both brought keeps every path either recorded.
   defp paths(uses) do
-    index = for %{stage: "returned", via: "index"} = u <- uses, do: u
+    index = for %{stage: "returned", via: via} = u <- uses, via in ["index", "splat"], do: u
 
     if index == [] do
       nil
     else
-      for u <- index, path = Map.get(u, :paths, :missing), path != [], into: %{} do
-        {u.target, if(path == :missing, do: "missing", else: path)}
-      end
+      Enum.reduce(index, %{}, &put_path/2)
     end
   end
+
+  defp put_path(u, acc) do
+    case Map.get(u, :paths, :missing) do
+      [] -> acc
+      :missing -> Map.update(acc, u.target, "missing", &merge_paths(&1, "missing"))
+      path -> Map.update(acc, u.target, path, &merge_paths(&1, path))
+    end
+  end
+
+  defp merge_paths(a, b) when is_list(a) and is_list(b), do: Enum.uniq(a ++ b)
+  defp merge_paths(a, _b) when is_list(a), do: a
+  defp merge_paths(_a, b), do: b
 
   defp report_keys(nil, admitted), do: admitted
 

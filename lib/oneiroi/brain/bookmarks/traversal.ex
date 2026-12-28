@@ -144,8 +144,221 @@ defmodule Oneiroi.Brain.Bookmarks.Traversal do
 
       row ->
         view = Kumbukumbu.traversal_her_view(row)
-        bounded(turn, n, view, from)
+
+        if Map.has_key?(view, :whose),
+          do: splat_answer(turn, n, view, from),
+          else: readback(turn, n, view, from)
     end
+  end
+
+  # A run read back in a later turn is a deliberate read
+  # (kumbukumbu/domains#17, T273): what it shows joins this turn's ledger.
+  defp readback(turn, n, view, from) do
+    note_reads(turn, view)
+    bounded(turn, n, view, from)
+  end
+
+  @doc """
+  A splat's run as she reads it (brain/bookmarks#2, kumbukumbu/traversal#6),
+  the tool's answer and its readback alike: a header, the expression and
+  whose it is, the audience, the anchors with why each came and its
+  labels, the reached records each with its route, the cut, the doors and
+  the withheld line, under the read contract (brain#135, brain#139), read
+  on by `memory_traverse` with `run` and `from`. Each anchor and
+  reached record joins the turn's ledger under the labels it was
+  returned with, and any that apply now (kumbukumbu/domains#17); the
+  withheld line joins nothing. Each is one returned unit, its routes its
+  evidence.
+  """
+  @spec splat_answer(map(), pos_integer() | nil, map(), non_neg_integer() | nil) :: term()
+  def splat_answer(turn, n, view, from) do
+    slug = Kumbukumbu.traversal_slug(turn.resident_id)
+    note_splat(turn, view, slug)
+    lines = splat_lines(view, n, slug)
+    text = Toolkit.delivery_join(lines, "\n")
+    bound = Config.fetch!(:brain, :tool_result_chars)
+    from = if from in [nil, 0], do: nil, else: from
+    call = if n, do: [{"run", n}], else: []
+    page = Toolkit.page_answer_window(@tool, call, text, from, bound)
+    page.text
+  end
+
+  defp note_splat(turn, view, slug) do
+    for item <- view.start ++ Enum.flat_map(view.hops, & &1.items) do
+      target = String.replace_prefix(item.citation, slug <> ":", "")
+
+      :ok =
+        Kumbukumbu.note_read_labelled(
+          turn.resident_id,
+          Map.get(turn, :turn_ref),
+          "read/" <> target,
+          target,
+          Map.get(item, :labels) || [],
+          item.citation
+        )
+    end
+
+    :ok
+  end
+
+  defp splat_lines(view, n, slug) do
+    items = Enum.flat_map(view.hops, & &1.items)
+    run = if n, do: " · run: #{n}", else: ""
+    whose = if view.whose == "hers", do: "yours", else: "the platform's"
+
+    head = [
+      "[memory_splat#{run} · anchors: #{length(view.start)} · reached: #{length(items)}]",
+      "Expression (#{whose}): #{view.expression}"
+    ]
+
+    audience = if view.audience, do: ["Audience: #{view.audience}"], else: []
+
+    anchors =
+      case view.start do
+        [] -> ["No anchors."]
+        start -> ["Anchors:" | Enum.map(start, &splat_unit(&1, anchor_words(&1), slug))]
+      end
+
+    head ++
+      audience ++
+      anchors ++ splat_reached(view, items, slug) ++ splat_cuts(view) ++ splat_notices(view)
+  end
+
+  defp splat_reached(view, items, slug) do
+    case {items, view.cuts, view.time_cut} do
+      {[], [], true} -> [Kumbukumbu.traversal_splat_time_line()]
+      {[], [], false} when view.start != [] -> [Kumbukumbu.traversal_splat_nothing_line()]
+      {[], _cuts, _} -> []
+      _ -> ["Reached from them:" | Enum.map(items, &splat_unit(&1, reached_words(&1), slug))]
+    end
+  end
+
+  defp anchor_words(a) do
+    why =
+      case a do
+        %{why: "cited"} -> "cited in this turn"
+        %{why: "report"} -> "brought by a report"
+        %{similarity: s} when is_number(s) -> "similar #{fmt(s)}"
+        _ -> "similar"
+      end
+
+    paragraph = if a[:paragraph], do: " (paragraph #{a.paragraph})", else: ""
+    "  #{a.citation} — #{why}#{paragraph}#{labels_words(a[:labels])}"
+  end
+
+  defp reached_words(i) do
+    others =
+      case i.route_count do
+        1 -> ""
+        c -> " (#{c} routes)"
+      end
+
+    "  #{i.citation} — #{route_text(i.route)}#{others}#{labels_words(i[:labels])}"
+  end
+
+  defp labels_words(nil), do: ""
+  defp labels_words([]), do: ""
+
+  defp labels_words(labels),
+    do: " · labels: " <> Enum.map_join(labels, ", ", &label_word/1)
+
+  defp label_word(%{"kind" => "common_room"}), do: "common room"
+  defp label_word(%{"domain" => d}) when is_binary(d), do: d
+  defp label_word(%{kind: "common_room"}), do: "common room"
+  defp label_word(%{domain: d}) when is_binary(d), do: d
+  defp label_word(%{"kind" => k}), do: to_string(k)
+  defp label_word(other), do: inspect(other)
+
+  # Each placed record one returned unit, its routes its evidence, so the
+  # turn's retrieval record holds every path it came by
+  # (kumbukumbu/edges#3).
+  defp splat_unit(item, words, slug) do
+    case String.split(item.citation, ":", parts: 2) do
+      [^slug, target] ->
+        Toolkit.delivery_unit(words, target, :returned, %{paths: splat_paths(item, slug)})
+
+      _house ->
+        Toolkit.delivery_unit(words, item.citation, :returned, %{paths: splat_paths(item, slug)})
+    end
+  end
+
+  defp splat_paths(item, slug) do
+    local = &String.replace_prefix(&1, slug <> ":", "")
+
+    for r <- [Map.get(item, :route) | Map.get(item, :routes) || []],
+        is_map(r),
+        r.steps != [],
+        do:
+          Enum.map(r.steps, fn s ->
+            %{
+              "from" => local.(s.from),
+              "to" => local.(s.to),
+              "type" => s.type,
+              "label" => s.label
+            }
+          end)
+  end
+
+  defp splat_cuts(%{cuts: []}), do: []
+
+  defp splat_cuts(view) do
+    by = Enum.group_by(view.cuts, & &1.source)
+    total = view.cuts |> Enum.map(& &1.held_back) |> Enum.sum()
+
+    counts =
+      Enum.map_join(by, ", ", fn {s, cs} ->
+        "#{Enum.sum(Enum.map(cs, & &1.held_back))} from #{s}"
+      end)
+
+    sources = Map.keys(by)
+    start = if length(sources) == 1, do: hd(sources), else: "[" <> Enum.join(sources, ", ") <> "]"
+
+    branch =
+      view.expression
+      |> to_string()
+      |> String.split("\n")
+      |> hd()
+      |> String.split(" | ", parts: 2)
+
+    call =
+      case branch do
+        [_start, rest] -> start <> " | " <> rest
+        _ -> start
+      end
+
+    [
+      "Left out: #{total} reached (#{counts}). memory_traverse with expression: #{inspect(call)} continues them."
+    ]
+  end
+
+  defp splat_notices(view) do
+    doors =
+      Enum.map(
+        view.doors,
+        &"Nearby in another domain: #{&1["citation"]} (#{&1["domain"]}), a door, opened by hand."
+      )
+
+    doors ++ withheld_line(view.withheld)
+  end
+
+  defp withheld_line([]), do: []
+
+  defp withheld_line(withheld) do
+    shown = Config.fetch!(:kumbukumbu, :splat_reached_lines)
+    {named, rest} = Enum.split(withheld, shown)
+
+    entries =
+      Enum.map_join(
+        named,
+        "; ",
+        &"#{&1["citation"]} (#{Enum.join(List.wrap(&1["domains"]), ", ")}; decision #{&1["decision"]})"
+      )
+
+    more = if rest == [], do: "", else: "; and #{length(rest)} more"
+
+    [
+      "Withheld for the audience, told to you alone (kumbukumbu/retrieval#15): #{entries}#{more}. None of their words are here; open one yourself if you want it."
+    ]
   end
 
   defp bounded(turn, n, view, from) do

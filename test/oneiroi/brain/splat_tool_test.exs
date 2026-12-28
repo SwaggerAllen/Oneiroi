@@ -1,0 +1,478 @@
+defmodule Oneiroi.Brain.SplatToolTest do
+  @moduledoc """
+  The splat as her tool (brain/bookmarks#2), for a named audience
+  (kumbukumbu/retrieval#15), in the turn's ledger (kumbukumbu/domains#17),
+  teaching by default context's rule (kumbukumbu/edges#3), and her own
+  default expression: the acceptance examples of kumbukumbu/retrieval#16
+  that need the tool.
+  """
+  # Sync: the turn reads live in one ETS table and the default expression
+  # is read off its projection; both shared with the turns it runs.
+  use Oneiroi.DataCase, async: false
+
+  import Ecto.Query, only: [from: 2]
+
+  alias Oneiroi.Actor
+  alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.Plugins.SplatTool
+  alias Oneiroi.Brain.Toolkit
+  alias Oneiroi.Brain.Tools
+  alias Oneiroi.Fixtures
+  alias Oneiroi.Gaia
+  alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Kumbukumbu.{Conversations, Readback, Traversal}
+  alias Oneiroi.Kumbukumbu.Edges.Learning
+  alias Oneiroi.Kumbukumbu.MemoryStore.TraversalRun
+  alias Oneiroi.Kumbukumbu.RetrievalStore
+  alias Oneiroi.Nisaba.Provider.Fake
+  alias Oneiroi.Repo
+  alias Oneiroi.Scope
+  alias Oneiroi.Seshat
+  alias Oneiroi.SimaQian
+
+  setup do
+    witness = Fixtures.account!()
+    andrew = Actor.new(:witness, witness.id)
+
+    {:ok, _} =
+      Seshat.household_propose_contract(andrew, "We share this house.", "founding", [
+        %{"setting" => "conversation", "value" => "round_robin"}
+      ])
+
+    slug = "lily-#{System.unique_integer([:positive])}"
+    {:ok, id} = AgathosDaimon.create("Lily", slug, witness.id, andrew)
+    Fixtures.agreed!(id, witness.id)
+    Fixtures.declare_domains!(id, witness.id, ~w(duet))
+    :ok = Oneiroi.Gaia.store_key(witness.id, "sk-or-test", andrew)
+    {:ok, key} = Kumbukumbu.main_session(id, witness.id, andrew)
+    {:ok, dir} = SimaQian.repository_dir(id)
+    brain = Actor.new(:resident, id, "fake/model")
+
+    on_exit(fn ->
+      Fake.clear(for: id)
+      File.rm_rf!(SimaQian.Household.dir(witness.id))
+      File.rm_rf!(SimaQian.Backup.dir(id))
+      File.rm_rf!(dir)
+    end)
+
+    configure(%{
+      {:kumbukumbu, :explore_lines} => 0,
+      {:kumbukumbu, :madeleine_distance_percent} => 0
+    })
+
+    ctx = %{
+      id: id,
+      key: key,
+      actor: andrew,
+      account: witness.id,
+      brain: brain,
+      slug: slug,
+      house: Kumbukumbu.audience("household", Gaia.household_of(andrew))
+    }
+
+    capture(ctx, "c-1", "the common words", nil)
+    capture(ctx, "d-1", "the duet words", "duet")
+    capture(ctx, "c-2", "back in the common room", nil)
+    {:ok, ctx}
+  end
+
+  defp capture(ctx, ref, text, domain) do
+    :ok = Kumbukumbu.tag_domain(ctx.id, ctx.key, ref, nil, domain, ctx.actor)
+    at = Clock.now()
+    Clock.Fake.advance(1)
+
+    :ok =
+      Kumbukumbu.capture(
+        ctx.id,
+        ctx.key,
+        ref,
+        at,
+        [%{role: :assistant, content: text, sent_at: at, actor: ctx.brain}],
+        ctx.brain
+      )
+  end
+
+  defp bookmark(ctx, ref, line) do
+    {:ok, n} =
+      Kumbukumbu.add_bookmark(
+        ctx.id,
+        %{session_key: ctx.key, anchor_ref: ref, line: line, summary: line, turns_back: 1},
+        ctx.brain
+      )
+
+    n
+  end
+
+  defp learned(ctx, from, to, w) do
+    Scope.resident(ctx.id, fn ->
+      Repo.insert!(
+        %RetrievalStore.Edge{
+          resident_id: ctx.id,
+          from_number: from,
+          to_number: to,
+          w: w,
+          touched_at: Clock.now(),
+          touched_count: 0
+        },
+        on_conflict: {:replace, [:w]},
+        conflict_target: [:resident_id, :from_number, :to_number]
+      )
+    end)
+  end
+
+  defp b(ctx, n), do: "#{ctx.slug}:bookmark/#{n}"
+
+  defp turn(ctx, ref \\ "t-now"),
+    do: %{resident_id: ctx.id, session_key: ctx.key, turn_ref: ref, resident: ctx.brain}
+
+  defp splat(ctx, args, turn \\ nil), do: SplatTool.deliver(args, turn || turn(ctx))
+  defp text(out), do: Toolkit.delivery_text(out)
+
+  defp runs(ctx) do
+    Scope.resident(ctx.id, fn ->
+      Repo.all(from(r in TraversalRun, where: r.origin == "tool", order_by: r.number))
+    end)
+  end
+
+  defp reached(out) do
+    out |> text() |> String.split("Reached from them:") |> Enum.at(1, "")
+  end
+
+  defp house_check(ctx, ref), do: Kumbukumbu.delivery_check(ctx.id, nil, ref, ctx.house)
+
+  test "example 19: her own expression runs in place of the default; a malformed one is refused with the language's reason alone",
+       ctx do
+    target = bookmark(ctx, "c-1", "quiet orchard by the far wall")
+    anchor = bookmark(ctx, "c-2", "A black heron crossed the water. See #{b(ctx, target)}")
+    later = bookmark(ctx, "c-1", "a later page")
+    learned(ctx, anchor, later, 0.9)
+
+    out =
+      splat(ctx, %{
+        "words" => "A black heron crossed the water.",
+        "expression" => "<anchors> | {memory=off} **"
+      })
+
+    assert text(out) =~ "Expression (yours):"
+    assert reached(out) =~ b(ctx, target)
+    refute reached(out) =~ b(ctx, later)
+    assert [%{origin: "tool", record: %{"splat" => %{"whose" => "hers"}}}] = runs(ctx)
+
+    refused = splat(ctx, %{"words" => "A black heron", "expression" => "{memroy=0.2} **"})
+    assert refused =~ "Not done: an unknown key: memroy"
+    assert length(runs(ctx)) == 1
+  end
+
+  defp into_duet(ctx),
+    do: :ok = Kumbukumbu.tag_domain(ctx.id, ctx.key, "d-2", nil, "duet", ctx.actor)
+
+  # #212 in duet, which the household is denied, anchors near the words;
+  # #98 is reached only from it; #150 (common room) from a common anchor.
+  defp ostrom(ctx) do
+    beyond = bookmark(ctx, "c-1", "ninety-eight beyond")
+    duet = bookmark(ctx, "d-1", "Ostrom on the commons, our duet. Cites #{b(ctx, beyond)}")
+    common = bookmark(ctx, "c-1", "one hundred fifty in the common room")
+    anchor = bookmark(ctx, "c-2", "Ostrom on the commons, the book. Cites #{b(ctx, common)}")
+    into_duet(ctx)
+    %{duet: duet, beyond: beyond, common: common, anchor: anchor}
+  end
+
+  @ostrom "Ostrom on the commons"
+
+  test "examples 40 and 44: for an audience, a withheld record never anchors, nothing arrives through it, and one line to her alone names it",
+       ctx do
+    m = ostrom(ctx)
+    whole = splat(ctx, %{"words" => @ostrom})
+    assert text(whole) =~ "#{b(ctx, m.duet)} — similar"
+    assert reached(whole) =~ b(ctx, m.beyond)
+
+    out = splat(ctx, %{"words" => @ostrom, "audience" => "household"})
+    words = text(out)
+    assert words =~ "Audience: household"
+    refute words =~ "#{b(ctx, m.duet)} — "
+    refute words =~ b(ctx, m.beyond)
+    assert reached(out) =~ b(ctx, m.common)
+
+    assert [line] = Enum.filter(String.split(words, "\n"), &String.starts_with?(&1, "Withheld"))
+    assert line =~ "#{b(ctx, m.duet)} (duet; decision "
+    refute line =~ "our duet"
+
+    # The run keeps it marked as withheld; withheld records teach nothing:
+    # they are no returned unit, so no path of the turn's record names them.
+    [_whole, run] = runs(ctx)
+
+    assert [%{"citation" => c, "domains" => ["duet"], "decision" => d}] =
+             run.record["splat"]["withheld"]
+
+    assert c == b(ctx, m.duet) and is_binary(d)
+    assert run.record["splat"]["audience"] == "household"
+    uses = Tools.Runtime.uses("memory_splat", "{}", out, ctx.slug)
+    refute Enum.any?(uses, &(&1.target in ["bookmark/#{m.duet}", "bookmark/#{m.beyond}"]))
+    assert Enum.any?(uses, &(&1.target == "bookmark/#{m.common}" and &1.via == "splat"))
+  end
+
+  test "example 13: the same words, memory, rights, audience and settings give the same splat; the audience alone changes it",
+       ctx do
+    _ = ostrom(ctx)
+    one = text(splat(ctx, %{"words" => @ostrom, "audience" => "household"}))
+    two = text(splat(ctx, %{"words" => @ostrom, "audience" => "household"}))
+    whole = text(splat(ctx, %{"words" => @ostrom}))
+    strip = &String.replace(&1, ~r/run: \d+/, "")
+    assert strip.(one) == strip.(two)
+    refute strip.(one) == strip.(whole)
+  end
+
+  test "examples 49, 50 and 42: a filtered splat joins the ledger under each record's own labels, beside what the turn holds; the withheld line joins nothing",
+       ctx do
+    m = ostrom(ctx)
+    _ = splat(ctx, %{"words" => @ostrom, "audience" => "household"}, turn(ctx, "t-49"))
+    # #150 and its anchor joined as common room, nothing for #212: a post
+    # to the household from them passes.
+    assert {:ok, _} = house_check(ctx, "t-49")
+
+    # She then opens #212 by hand: it joins as duet, and the post is held.
+    _ = Tools.run("bookmark_open", Jason.encode!(%{number: m.duet}), turn(ctx, "t-49"))
+
+    assert {:error, %{kind: :kumbukumbu_withheld_by_policy, details: details}} =
+             house_check(ctx, "t-49")
+
+    assert details[:conflicts] == ["duet"]
+
+    # Example 50: opened by hand first, a clean splat clears nothing.
+    _ = Tools.run("bookmark_open", Jason.encode!(%{number: m.duet}), turn(ctx, "t-50"))
+
+    out =
+      splat(
+        ctx,
+        %{"words" => "one hundred fifty in the common room", "audience" => "household"},
+        turn(ctx, "t-50")
+      )
+
+    refute text(out) =~ "Withheld"
+
+    assert {:error, %{kind: :kumbukumbu_withheld_by_policy, details: details}} =
+             house_check(ctx, "t-50")
+
+    assert details[:conflicts] == ["duet"]
+  end
+
+  test "examples 18, 45, 46 and 47: the tool's returns are the turn's returned items with their paths, and teach by default context's one rule",
+       ctx do
+    anchor = bookmark(ctx, "c-2", "A black heron crossed the water.")
+    reached = bookmark(ctx, "c-1", "the far orchard")
+    learned(ctx, anchor, reached, 0.7)
+    out = splat(ctx, %{"words" => "A black heron crossed the water."}, turn(ctx, "t-18"))
+    assert reached(out) =~ b(ctx, reached)
+
+    uses = Tools.Runtime.uses("memory_splat", "{}", out, ctx.slug)
+
+    assert %{via: "splat", paths: [[hop]]} =
+             Enum.find(uses, &(&1.target == "bookmark/#{reached}"))
+
+    assert {hop["type"], hop["label"], hop["from"]} == {"memory", "learned", "bookmark/#{anchor}"}
+
+    # Recorded on the turn, the path rides on the turn's retrieval record
+    # (kumbukumbu#159); the draw and default context are untouched.
+    :ok = Tools.Runtime.record_uses("memory_splat", "{}", out, turn(ctx, "t-18"))
+
+    paths =
+      Scope.resident(ctx.id, fn ->
+        Repo.all(
+          from(u in RetrievalStore.RetrievalUse,
+            where: u.turn_ref == "t-18" and u.via == "splat",
+            select: {u.stage, u.target}
+          )
+        )
+      end)
+
+    assert {"returned", "bookmark/#{reached}"} in paths
+
+    walked = %{"bookmark/#{reached}" => [[hop]]}
+    key = "bookmark/#{anchor}>bookmark/#{reached}"
+
+    steps = fn reading, used ->
+      Learning.steps(%{
+        returned: %{"bookmark/#{anchor}" => "similar", "bookmark/#{reached}" => "reached"},
+        paths: walked,
+        indexed: true,
+        reading: reading,
+        used: used,
+        text: [],
+        identity: nil
+      })
+    end
+
+    # 18: named in feedback, the walked connection is ticked and paid.
+    assert steps.("list", ["bookmark/#{reached}"])[key] == ["tick", "bonus"]
+    # 47: left out of her list, charged once; with no list or the flag, not.
+    assert steps.("list", [])[key] == ["tick", "charge"]
+    assert steps.(nil, []) == %{}
+    refute "charge" in (steps.("flag", [])[key] || [])
+
+    # 45: default context and the tool both walked it: one key, one tick.
+    both = %{"bookmark/#{reached}" => [[hop], [hop]]}
+
+    assert Learning.steps(%{
+             returned: %{"bookmark/#{reached}" => "reached"},
+             paths: both,
+             indexed: true,
+             reading: "list",
+             used: [],
+             text: [],
+             identity: nil
+           })[key] == ["tick", "charge"]
+
+    # 46: a written traversal's returns go through its own via, never one
+    # the learner reads.
+    traverse =
+      Oneiroi.Brain.Bookmarks.Traversal.deliver(
+        %{"expression" => "#{b(ctx, anchor)} | **"},
+        turn(ctx, "t-46")
+      )
+
+    assert Enum.all?(
+             Tools.Runtime.uses("memory_traverse", "{}", traverse, ctx.slug),
+             &(&1.via == "memory_traverse")
+           )
+  end
+
+  test "examples 24 and 51: she reads a run back whole, the withheld line and labels included; read back later it joins that turn's ledger, the withheld line adding nothing",
+       ctx do
+    m = ostrom(ctx)
+    _ = splat(ctx, %{"words" => @ostrom, "audience" => "household"}, turn(ctx, "t-49"))
+    [run] = runs(ctx)
+
+    back =
+      text(Oneiroi.Brain.Bookmarks.Traversal.deliver(%{"run" => run.number}, turn(ctx, "t-51")))
+
+    assert back =~ "Audience: household"
+    assert back =~ "Expression (the platform's): "
+    assert back =~ "#{b(ctx, m.anchor)} — similar"
+    assert back =~ "(paragraph 1) · labels: common room"
+    assert back =~ "#{b(ctx, m.common)} — "
+    assert back =~ "Withheld for the audience, told to you alone"
+    assert back =~ "#{b(ctx, m.duet)} (duet; decision "
+
+    assert {:ok, _} = house_check(ctx, "t-51")
+    inputs = Kumbukumbu.turn_ledger(ctx.id, nil, "t-51")
+    assert Enum.any?(inputs, &(&1["ref"] == "bookmark/#{m.common}"))
+    refute Enum.any?(inputs, &(&1["ref"] == "bookmark/#{m.duet}"))
+  end
+
+  test "example 52: the witness reads a filtered run: the audience, each record with its label, and the withheld entry he could open by hand",
+       ctx do
+    m = ostrom(ctx)
+    capture(ctx, "t-52", "the turn of the splat", "duet")
+    _ = splat(ctx, %{"words" => @ostrom, "audience" => "household"}, turn(ctx, "t-52"))
+    assert [his] = Readback.witness_runs(ctx.account, ctx.id, "t-52")
+    assert his.audience == "household"
+    assert [%{citation: c, labels: [%{"kind" => "common_room"}]} | _] = hd(his.hops).items
+    assert c == b(ctx, m.common)
+    assert [%{"citation" => w, "domains" => ["duet"]}] = his.withheld
+    assert w == b(ctx, m.duet)
+  end
+
+  test "example 52, the raw view: the witness opens the call and sees what she saw, the entry he could open by hand included",
+       ctx do
+    m = ostrom(ctx)
+
+    Fake.script(fn _request ->
+      case Process.get(:splat_script, :call) do
+        :call ->
+          Process.put(:splat_script, :done)
+
+          {:calls,
+           [
+             %{
+               name: "memory",
+               arguments: Jason.encode!(%{action: "splat", words: @ostrom, audience: "household"})
+             }
+           ]}
+
+        :done ->
+          {:ok, "done"}
+      end
+    end)
+
+    ref = Kumbukumbu.turn_ref()
+
+    {:ok, _} =
+      Oneiroi.Brain.Turn.Run.run(ctx.id, ctx.key, ref, ctx.actor, surface_kind: :chat)
+
+    ref =
+      Scope.resident(ctx.id, fn ->
+        Repo.one(
+          from(c in Oneiroi.Kumbukumbu.ConversationStore.ToolCall,
+            where: c.resident_id == ^ctx.id,
+            select: c.turn_ref,
+            limit: 1
+          )
+        )
+      end)
+
+    {:ok, his} = Oneiroi.Brain.tool_call({:account, ctx.account}, ctx.id, ref, 1)
+    {:ok, hers} = Oneiroi.Brain.tool_call({:resident, ctx.id}, ctx.id, ref, 1)
+    assert hers.result.text =~ "#{b(ctx, m.duet)} (duet; decision "
+    assert his.result.text == hers.result.text
+  end
+
+  test "example 27: her own default runs from her next turn and every readback names it as hers; the witness writes none",
+       ctx do
+    target = bookmark(ctx, "c-1", "quiet orchard by the far wall")
+    _anchor = bookmark(ctx, "c-2", "A black heron crossed the water. See #{b(ctx, target)}")
+
+    assert SplatTool.call("memory_splat_default", %{"expression" => "{memroy=1} **"}, turn(ctx)) =~
+             "Not done: an unknown key: memroy"
+
+    assert SplatTool.call(
+             "memory_splat_default",
+             %{"expression" => "{citation=all, memory=off} **"},
+             turn(ctx)
+           ) =~
+             "Your default expression is set"
+
+    assert %{branches: ["{citation=all, memory=off} **"], by: "resident"} =
+             Kumbukumbu.splat_default(ctx.id)
+
+    Fake.reply("Yes.", for: ctx.id)
+
+    {:ok, %{turn_ref: ref}} =
+      Oneiroi.Brain.turn(ctx.id, ctx.key, "A black heron crossed the water.", ctx.actor)
+
+    [run] =
+      Scope.resident(ctx.id, fn ->
+        Repo.all(from(r in TraversalRun, where: r.turn_ref == ^ref))
+      end)
+
+    assert run.origin == "default_context"
+    assert Traversal.her_view(run).whose == "hers"
+    assert run.expression =~ "{citation=all, memory=off} **"
+
+    tool = text(splat(ctx, %{"words" => "A black heron crossed the water."}))
+    assert tool =~ "Expression (yours): "
+
+    assert SplatTool.call("memory_splat_default", %{"clear" => true}, turn(ctx)) =~ "cleared"
+    assert Kumbukumbu.splat_default(ctx.id) == nil
+    _ = Conversations
+  end
+
+  test "example 43: the dyad, a conversation and an audience that does not resolve are refused by name, nothing embedded or run",
+       ctx do
+    _ = bookmark(ctx, "c-1", "A black heron crossed the water.")
+
+    for kind <- ~w(dyad conversation) do
+      assert splat(ctx, %{"words" => "heron", "audience" => kind}) =~
+               "Not done: #{kind} is no audience"
+    end
+
+    assert splat(ctx, %{"words" => "heron", "audience" => "person", "to" => "Nobody"}) =~
+             "Not done: no such audience: person:Nobody. Nothing was embedded or run."
+
+    assert splat(ctx, %{"words" => "heron", "audience" => "planet"}) =~
+             "Not done: no such audience: planet."
+
+    assert splat(ctx, %{"words" => "heron", "k" => 99}) =~ "k is at most 12, the house maximum"
+    assert runs(ctx) == []
+  end
+end

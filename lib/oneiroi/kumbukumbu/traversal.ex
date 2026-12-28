@@ -44,6 +44,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
 
   alias Oneiroi.Kumbukumbu.Retrieval
   alias Oneiroi.Kumbukumbu.Traversal.CitationArrivals
+  alias Oneiroi.Kumbukumbu.Traversal.Expression
   alias Oneiroi.Kumbukumbu.Traversal.Graph
   alias Oneiroi.Kumbukumbu.Traversal.Service
   alias Oneiroi.Kumbukumbu.Traversal.Splat
@@ -86,6 +87,21 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
   defexport(splat_nothing_line, do: Splat.nothing_line())
   defexport(splat_time_line, do: Splat.time_line())
   defexport(splat_default_branches, do: Splat.default_branches())
+  defexport(splat_default(arg1), do: Service.splat_default(arg1))
+  defexport(parse(arg1), do: Expression.parse(arg1))
+
+  defexport(splat_view(arg1, arg2, arg3, arg4),
+    span: false,
+    do: Splat.view(arg1, arg2, arg3, arg4)
+  )
+
+  defexport(set_splat_default(arg1, arg2, arg3),
+    do: Service.set_splat_default(arg1, arg2, arg3)
+  )
+
+  defexport(record_splat(arg1, arg2, arg3, arg4),
+    do: Service.record_splat(arg1, arg2, arg3, arg4)
+  )
 
   @doc "Whether an expression reaches records of `kind`: exactly the kinds common recall admits (kumbukumbu/traversal#4)."
   defexport(reaches_kind?(arg1), span: false, do: Retrieval.common_recall_admits_kind?(arg1))
@@ -166,6 +182,26 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
        tag: :bound,
        usage:
          "how long the splat's traversal may run before the anchors stand alone and the room says the spread was cut short by time (kumbukumbu/retrieval#11); a guess"},
+      # The splat tool's house maximum (brain/bookmarks#2): what she may
+      # ask for in K and the reached room's limits; guesses.
+      {:splat_max_anchors, "KUMBUKUMBU_SPLAT_MAX_ANCHORS",
+       cast: :integer,
+       default: "12",
+       tag: :bound,
+       usage:
+         "the most anchors (K) a call of the splat tool may ask for (brain/bookmarks#2); a guess"},
+      {:splat_max_reached_lines, "KUMBUKUMBU_SPLAT_MAX_REACHED_LINES",
+       cast: :integer,
+       default: "24",
+       tag: :bound,
+       usage:
+         "the most lines a call of the splat tool may ask its reached room to hold (brain/bookmarks#2); a guess"},
+      {:splat_max_reached_tokens, "KUMBUKUMBU_SPLAT_MAX_REACHED_TOKENS",
+       cast: :integer,
+       default: "2000",
+       tag: :bound,
+       usage:
+         "the most estimated tokens a call of the splat tool may ask its reached room to hold (brain/bookmarks#2); a guess"},
       {:traversal_routes, "KUMBUKUMBU_TRAVERSAL_ROUTES",
        cast: :integer,
        default: "3",

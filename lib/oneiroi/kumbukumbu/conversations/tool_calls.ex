@@ -124,7 +124,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.ToolCalls do
        else: :ok
   end
 
-  defp gather(_reader, rid, session, turn_ref) do
+  defp gather(reader, rid, session, turn_ref) do
     Scope.resident(rid, fn ->
       records =
         Repo.all(
@@ -138,6 +138,8 @@ defmodule Oneiroi.Kumbukumbu.Conversations.ToolCalls do
 
       texts =
         if digests == [], do: %{}, else: ConversationStore.context_texts_fetch(Repo, rid, digests)
+
+      texts = witness_texts(reader, rid, records, texts)
 
       lines =
         Repo.all(
@@ -173,6 +175,105 @@ defmodule Oneiroi.Kumbukumbu.Conversations.ToolCalls do
           )
       }
     end)
+  end
+
+  # The splat tool's withheld line, as the witness reads the call
+  # (kumbukumbu/traversal#6): what she was shown, less each entry whose
+  # record is sealed from him (a turn sealed, or of a conversation private
+  # and unshared), left out with nothing saying so; the count past the
+  # room's limit, which may cover such records, is left out with them.
+  defp witness_texts({:account, _id}, rid, records, texts) do
+    splats =
+      for %{record: %{"result" => d} = r} <- records,
+          splat_call?(r),
+          is_binary(texts[d]),
+          do: d
+
+    Enum.reduce(splats, texts, fn d, acc -> Map.update!(acc, d, &witness_result(rid, &1)) end)
+  end
+
+  defp witness_texts(_reader, _rid, _records, texts), do: texts
+
+  defp splat_call?(%{"tool" => "memory_splat"}), do: true
+  defp splat_call?(%{"tool" => "memory", "action" => "splat"}), do: true
+  defp splat_call?(_record), do: false
+
+  @withheld_head "Withheld for the audience, told to you alone (kumbukumbu/retrieval#15): "
+
+  defp witness_result(rid, text) do
+    text
+    |> String.split("\n")
+    |> Enum.flat_map(fn
+      @withheld_head <> rest -> witness_withheld_line(rid, rest)
+      line -> [line]
+    end)
+    |> Enum.join("\n")
+  end
+
+  defp witness_withheld_line(rid, rest) do
+    entries =
+      rest
+      |> String.trim_trailing(".")
+      |> String.replace(~r/; and \d+ more\z/, "")
+      |> String.split("; ")
+      |> Enum.chunk_while([], &entry_chunk/2, &{:cont, Enum.reverse(&1), []})
+      |> Enum.map(&Enum.join(&1, "; "))
+      |> Enum.reject(&(&1 == ""))
+
+    sealed = sealed_turns(rid, entries)
+    kept = Enum.reject(entries, &MapSet.member?(sealed, entry_citation(&1)))
+    if kept == [], do: [], else: [@withheld_head <> Enum.join(kept, "; ") <> "."]
+  end
+
+  # An entry is "<citation> (<domains>; decision <id>)": its own "; "
+  # sits inside the brackets.
+  defp entry_chunk(part, acc) do
+    acc = [part | acc]
+
+    if String.ends_with?(part, ")"),
+      do: {:cont, Enum.reverse(acc), []},
+      else: {:cont, acc}
+  end
+
+  defp entry_citation(entry), do: entry |> String.split(" (", parts: 2) |> hd()
+
+  defp sealed_turns(rid, entries) do
+    turns =
+      for e <- entries,
+          c = entry_citation(e),
+          [_, key, ref] <- [Regex.run(~r/:transcript\/([^\/]+)\/([^\/\s]+)\z/, c)],
+          do: {c, key, ref}
+
+    if turns == [] do
+      MapSet.new()
+    else
+      keys = Enum.map(turns, &elem(&1, 1))
+      refs = Enum.map(turns, &elem(&1, 2))
+
+      private =
+        Repo.all(
+          from(s in Session,
+            where: s.resident_id == ^rid and s.key in ^keys and s.private == true,
+            where: s.shared == false,
+            select: s.key
+          )
+        )
+        |> MapSet.new()
+
+      sealed =
+        Repo.all(
+          from(m in Message,
+            where: m.resident_id == ^rid and m.turn_ref in ^refs and m.sealed == true,
+            select: {m.session_key, m.turn_ref}
+          )
+        )
+        |> MapSet.new()
+
+      for {c, k, r} <- turns,
+          MapSet.member?(private, k) or MapSet.member?(sealed, {k, r}),
+          into: MapSet.new(),
+          do: c
+    end
   end
 
   defp digests(record) do
