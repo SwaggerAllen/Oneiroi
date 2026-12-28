@@ -95,7 +95,7 @@ defmodule Oneiroi.Brain.Tools.Runtime do
     revision_decline report_file queue_list queue_task queue_templates queue_template_define
     queue_project_open queue_task_open queue_task_edit queue_move queue_decide queue_fill_slot
     queue_task_document queue_drop queue_archive queue_task_wait queue_question queue_answer
-    queue_question_withdraw queue_task_note
+    queue_question_withdraw queue_task_note queue_triage queue_triage_accept queue_triage_fold queue_triage_drop
     queue_labels queue_label_define queue_label_retire queue_task_labels queue_mark queue_mark_concern queue_mark_answer queue_mark_refer queue_mark_withdraw queue_batch queue_batch_make queue_batch_edit queue_batch_open queue_batch_close queue_batch_delete queue_batch_preview queue_backlog
     succession_status
     succession_propose
@@ -323,12 +323,22 @@ defmodule Oneiroi.Brain.Tools.Runtime do
   defp action_status(action, spec, turn, availability) do
     # A session's run lists its toolset alone (brain#224).
     if coder_refused?(action, spec, turn) or
-         Sessions.hidden?(Map.get(availability, :session), action.key) do
+         Sessions.hidden?(Map.get(availability, :session), action.key) or
+         decision_off_surface?(action, turn, Map.get(availability, :session)) do
       :hidden
     else
       held_status(spec, availability) || context_status(action, spec, turn)
     end
   end
+
+  # Triage is decided from her main conversation or a delegated session
+  # (sunna/queue#12): a work run, a round or free time is not offered the
+  # decisions, and the desk refuses a call from one all the same.
+  @triage_decisions ~w(queue_triage_accept queue_triage_fold queue_triage_drop)
+  defp decision_off_surface?(%{key: key}, turn, nil) when key in @triage_decisions,
+    do: SurfaceKind.kind_of(turn) in [:work_run, :rounds, :free_time]
+
+  defp decision_off_surface?(_action, _turn, _session), do: false
 
   defp held_status(spec, availability) do
     cond do

@@ -192,6 +192,8 @@ The throwback is the template's answer to "back to where", and a review without 
 ## sunna#144
 A dependency means the whole task cannot start: one step blocked on another task while its siblings ran was never what waiting meant (sunna#81's reason already called it one bit). The wait is information for the order and the selection, not a lock: the people and agents working the queue know things the wait does not, and a move refused because of a wait would turn a priority into a gate nobody chose.
 
+Text until PR #480.
+
 ## sunna#145
 A block waiting on a task was the old shape of sunna#144. Making a task wait out of an activity's block would widen one step's stop into the whole task's, so nothing is converted. The witness counted the live ones in production before the build (0 live at cutover, counted 2026-12-04), so the cutover is hard: keeping a release path, a screen and a second cycle input for rows that do not exist would be code nobody can test against the real thing.
 
@@ -227,6 +229,8 @@ The transfer diff is written before anything exists, so it is a plan; only the d
 
 ## sunna#156
 Asking permission to write down a discovery costs a round trip and usually loses the discovery. A filed task authorizes nothing because the backlog's closed entry and the task's own reviews still stand between it and any build; enlarging the open outcome instead would change what the approval covered.
+
+Text until PR #480.
 
 ## sunna#159
 Each class has a different safe move: work already building would be harmed by a new gate, approved work needs only the transfer, and work still in design can adopt the form cheaply. One note naming the class makes the choice visible without rewriting anyone's work; the owner makes it because she knows where her task stands. An unchanged layer edit would record the note but mark the task forked, which says its layers left its template when they did not, so the note gets a move of its own.
@@ -290,3 +294,36 @@ Task, activity and question ids are written into notes, results and letters cons
 The house had one way to classify a task, its project, and no way to say what kind of work it is across projects. A short set read by everyone keeps the words shared, and a retired label that stays on its tasks keeps the history true. Labelling is given to the people already working the task, because the witness alone would make him the bottleneck for classification; it stays attributed on the history because a label can move a task in the order. A label grants nothing so that classifying a task never becomes a way to change who may act or which gate applies.
 
 A label's name takes the slug rule the queue already holds projects to, so a rule's terms read alike whichever they name. A name in another form is refused rather than rewritten because a rule batch's membership must follow from the rule's text as saved; a silent rewrite would let the text and what it matches differ. A retired name is never defined again because a saved rule keeps a retired label's meaning: a new label under the old name would change what old rules match without anyone editing them.
+
+## #5
+A find written down at once is still worth more than one lost to a permission round trip, so filing stays free. What changed is where it lands: a find filed straight into the backlog waited there unlooked-at, and the backlog of spin-offs grew without anyone deciding about it. Opening it in triage gives every find one recorded decision. A fold is the one act that enlarges a source because it is the decider's, attributed and recorded as an outcome change, never the filer's.
+
+## #6
+Nothing an agent files is work until someone else has looked at it. Covering every agent filing, not only spin-offs, is the witness's scope: a filing's origin says nothing about whether it was looked at. A witness's complete filing skips triage because his filing is already that look; an incomplete one would land unscheduled, so it goes through. Check-ins and delegated sessions are opened by the platform to a fixed contract, so there is nothing to decide. A task in triage is kept out of the backlog entirely, so no batch, rule or arrangement can start work nobody accepted. Every check is made at submit because a page is always older than the send.
+
+## #7
+A question already holds a step's close while it is open; a find filed from a step is the same kind of open matter, so the step cannot close past it and triage never crosses a step boundary. The step keeps working because the find usually does not stop the work. Running the other guards first, and holding only what they accept, means the hold can delay a close but never launder one through a guard. Recording the close and letting it take effect later avoids waking a run only to submit the same close again. A filing from anywhere but an open step holds nothing because there is no step whose close it could rightly wait on. A held approval is checked against the head on every path that takes it up, because a path that skipped the check would let an approval stand for a revision nobody approved; plain reviews have no later pin check to catch it. An unreadable head returns the approval rather than keeping it held, since a kept one needs something to retry it and a returned one only asks its reviewer to decide again. A short pin is compared as the revision it names, as every other pin check does, or an unmoved approval would be returned and the history would say the head moved. A filing can be a source itself, so its own drop or fold in triage unattaches its filings as any source's close does; otherwise they would keep holding a step of a closed task. Taking up freed closes until a pass frees no more keeps a chain of spin-off waits from stalling until the next move or restart.
+
+## #8
+Waits have to survive triage decisions or the work they guard can start early. A fold moves the folded task's work into the source, so whatever needed that work now needs the source; whatever the folded task needed, the source's folded work now needs. Siblings from one step may wait on each other before they are accepted because the step that found them often knows their order. Checking the moved waits together, and counting them from the moment of the fold, is what keeps a fold from making a loop that no single wait would.
+
+## #9
+Some finds belong to the step that found them: the work is small, or it is the step's own outcome stated better. Folding returns it there with the decider's name on it, rather than spinning off a task that would be done before the source anyway. Only work steps take folded work because only they produce it; transfers and conflict resolutions are included because they must not widen scope on their own, and a fold is how a decider widens it on the record. The filing closes last and the fold completes on restart so that no waiter is released while the work has nowhere to be. A fold stopped partway is finished before its source closes, rather than refusing the close, so the source's owner is never stuck waiting for a restart, and the close then names the folded work it takes with it (sunna/queue#10).
+
+## #10
+A close made before a fold was made without the folded work, so it cannot stand. A review that has not decided yet is left to finish reading, because sending the work back at once would take the review from someone halfway through it, but it can only send back, since approving would approve a revision without the work. Owed work blocks everything that could pass it, the merge and the release included, because each of those would ship the source without what it now promises. A finish waits on the tasks the folded work needs because that dependency came with the work, not with the wait's author; the one wait removable with a note is the escape when the dependency turns out not to be real.
+
+## #11
+Sometimes the find is something the source cannot rightly go on without. An ordinary wait stops only new steps, and the merge pass does not read waits at all, so an approved pull request would merge past the spin-off. Holding the merge and the end makes the wait mean what it says, while letting a step under way finish keeps a draft that does not need the spin-off from stopping. The filer may set it because she holds the step and knows what it needs; the decider confirms or clears it. Setting it from the filing on, triage included, leaves no gap at the accept in which the next step could start.
+
+## #12
+Triage is a second look, so the conversation that filed cannot give it, and a session it fires cannot either, or firing would be a way round. The witness decides by default; a resident's main conversation and her delegated sessions may decide because they are where she plans and arranges, while work runs, rounds, free time, check-ins and coders' conversations are where finds are made. A fold changes an outcome, which only a task's owner or a witness may do, so a resident folds only into her own. Accepting needs a batch, so a resident who may accept must be able to place a task in one.
+
+## #13
+An attached filing holds a step's close, so someone has to be told, as a question's answerer is. An unattached one holds nothing and only counts, unless its source waits on it, when a whole task is paused for it and waiting for the witness to look would leave it paused unseen.
+
+## #14
+Triage must start from a backlog where everything was looked at, or the old spin-offs it exists for stay where they are. A started task has been looked at by being worked; a task in a batch has been placed by a witness, which the witness counts as triage. Only loose, unstarted tasks were never looked at. Keeping every wait and label means the sort decides only where a task sits. Check-ins and delegated sessions are exempt at filing for a reason that holds at the release too: swept into triage they would stop, since nothing in triage can be worked, and someone would have to give a check-in a batch and a label. Stating the exemption once keeps filing and the sort from drifting apart.
+
+## #15
+The examples are where the rules meet each other: the hold with a question, a fold with a wait, a spin-off wait with the merge. Holding the build to all of them is what makes the transfer something the build can be checked against without reading the proposal again.

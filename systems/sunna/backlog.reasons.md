@@ -17,6 +17,8 @@ Text until PR #380.
 ## sunna#232
 Batches placed by hand went stale as tasks were opened and relabelled, and the witness had to sort each new task himself. A rule makes membership follow the facts, and a batch that is a real scheduled entry is what an ordering and an automatic sort mean anything on. Precedence keeps a task in exactly one place; a closed rule batch still claims what it matches so that closing it never releases its members into a lower batch to start running. A finished task keeps the batch it finished in so the finished list does not rewrite itself when a rule changes. The order inside is kept apart from membership so that rearranging a batch never changes who is in it.
 
+Text until PR #480.
+
 ## sunna#233
 A rule must be read the same way by everyone who sees it, so the grammar is small and mixing AND with OR without brackets is refused rather than given a precedence nobody remembers. Unknown names are refused because a misspelt label would silently match nothing. A retired label keeps its meaning in a saved rule so retiring a label never moves tasks by side effect. A save that binds to every input of its preview means the membership the witness saw is the one saved, or nothing is. A label added and removed again can move a competing claim in between. The input revision shows that movement even when the values agree again. A fresh preview costs one read and lets the witness see what they are saving.
 
@@ -43,3 +45,9 @@ Sending the whole arrangement read at preview time would overwrite every batch r
 ## sunna#265
 
 Ad-hoc work that waited its turn behind the planned queue would be no faster than a task, so a session goes first; that it skips the line is visible on the task, and the pause still holds it. First place preempts nothing, so a live run is never cut for it, and no new budget or limit is made, so the house's caps and ledger keep their meaning. Fire order is the only tiebreak that needs no judgment, and a reopen taking its place by its reopen time keeps a reopened session from jumping sessions fired since. The same order decides between two residents' sessions under M: were every session's claim owed nothing, a session fired later could take the last place before one fired earlier, and were the tick to read her household's fullness with no claim in view, two sessions each counting the other as owed would leave the last place to neither. Session-first changes the one order, the order between her coder's handoffs and her own steps, and the household's next free place, so those three rules are restated whole here; the rest of each stands for sunna#143's, sunna#226's and sunna#162's reasons.
+
+## #3
+The witness asked that leaving triage require a batch, layers and a label, so that what enters the backlog can be scheduled, run and classified. Populated layers count whether a template made them or a person did, since a task's layers are its own copy either way. Landing everything in one transition means no task is ever half accepted, scheduled without a label or released from a hold before it is in the backlog. The requirements are checked only at the door, because undoing a decision when a batch is deleted would let a delete undo triage.
+
+## #4
+A rule batch claiming a task in triage would schedule work nobody accepted, which is what triage exists to prevent. Everything else about rule batches stands.

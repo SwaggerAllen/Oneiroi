@@ -24,7 +24,14 @@ defmodule Oneiroi.Sunna.Backlog.Board do
       repo.one(from(s in S.State, where: s.household_id == ^h, lock: "FOR SHARE")) || %S.State{}
 
     query =
-      from(t in S.Task, where: t.household_id == ^h and is_nil(t.checkin), order_by: t.number)
+      from(t in S.Task,
+        # A task in triage is no part of the backlog until it is accepted
+        # (sunna/queue#6, sunna/backlog#4).
+        where:
+          t.household_id == ^h and is_nil(t.checkin) and
+            (is_nil(t.triage) or t.triage != "open"),
+        order_by: t.number
+      )
 
     tasks =
       repo.all(
@@ -159,6 +166,12 @@ defmodule Oneiroi.Sunna.Backlog.Board do
     for t <- board.live, into: %{} do
       {t.number, claim(t, hands, rules)}
     end
+  end
+
+  @doc "The batch a task would join on this board, hand or rule, and the rule: `{n, rule}` or `{nil, nil}`."
+  def claim_on(board, t) do
+    hands = MapSet.new(for %{batch_kind: "hand", number: n} <- board.rows, do: n)
+    claim(t, hands, rules(board.rows))
   end
 
   def claim(t, hands, rules) do

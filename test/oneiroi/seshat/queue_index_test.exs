@@ -27,7 +27,7 @@ defmodule Oneiroi.Seshat.QueueIndexTest do
     :ok = Sunna.queue_open_project(h, %{slug: "queue", name: "The queue"}, me)
 
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         h,
         %{
           project: "queue",

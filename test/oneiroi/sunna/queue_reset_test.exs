@@ -66,7 +66,7 @@ defmodule Oneiroi.Sunna.QueueResetTest do
 
   defp open(ctx) do
     {:ok, t} =
-      Service.open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "q",
@@ -141,7 +141,7 @@ defmodule Oneiroi.Sunna.QueueResetTest do
              Sunna.queue_reset_documents(ctx.h, t, nil, ctx.lily)
 
     {:ok, bare} =
-      Service.open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "q",
@@ -245,7 +245,7 @@ defmodule Oneiroi.Sunna.QueueResetTest do
 
   defp bare(ctx) do
     {:ok, bare} =
-      Service.open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "q",

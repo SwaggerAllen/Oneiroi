@@ -82,7 +82,7 @@ defmodule Oneiroi.Sunna.WorkQuietTest do
     :ok = Sunna.queue_open_project(h, %{slug: "p", name: "P"}, me)
 
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         h,
         %{
           project: "p",

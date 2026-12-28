@@ -250,6 +250,29 @@ defmodule Oneiroi.Sunna.Queue.Household do
     end
   end
 
+  # Accepted from triage into a hand batch, at its end (sunna/backlog#3):
+  # the decider's, checked by the service; the batch a live hand batch.
+  def execute(%__MODULE__{} = s, %C.PlaceTask{} = c) do
+    case s.batches[c.batch] do
+      %{deleted: false, kind: "hand"} ->
+        %E.TaskPlaced{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          task: c.task,
+          batch: c.batch,
+          revision: c.revision
+        }
+
+      _ ->
+        {:error,
+         Error.new(:sunna_queue_invalid, :sunna_queue_invalid,
+           named:
+             "batch #{c.batch} is no hand batch of this house, so nothing can be accepted into it"
+         )}
+    end
+  end
+
   def execute(%__MODULE__{} = s, %C.SortBatch{actor: %{kind: :witness}} = c),
     do: Backlog.batch_order_decide(s, c)
 
@@ -355,6 +378,13 @@ defmodule Oneiroi.Sunna.Queue.Household do
   end
 
   def apply(s, %E.BatchMade{} = e), do: Backlog.board_decisions_fold(s, e)
+
+  def apply(%__MODULE__{} = s, %E.TaskPlaced{} = e),
+    do: %{
+      s
+      | backlog_revision: e.revision || s.backlog_revision,
+        orders: Backlog.batch_order_fold(s, e)
+    }
 
   def apply(%__MODULE__{} = s, %mod{} = e) when mod in [E.BacklogArranged, E.BatchSorted],
     do: %{

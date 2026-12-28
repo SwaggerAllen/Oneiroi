@@ -326,7 +326,7 @@ defmodule Oneiroi.Sunna.QueueRestreamTest do
 
     # A task opened now is numbered on from the log's.
     {:ok, n} =
-      Service.open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{project: "queue", slug: "after", title: "After", outcome: "ok", template: "two-step"},
         ctx.l

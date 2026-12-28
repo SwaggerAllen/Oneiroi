@@ -122,7 +122,7 @@ defmodule OneiroiWeb.SuccessionQueueRoutesTest do
              ctx.judge |> get(ctx.base <> "/tasks/#{n}") |> json_response(200)
 
     {:ok, next} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.id,
         %{
           project: "c0",
