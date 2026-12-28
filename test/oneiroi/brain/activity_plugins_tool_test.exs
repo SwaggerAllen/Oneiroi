@@ -70,6 +70,38 @@ defmodule Oneiroi.Brain.ActivityPluginsToolTest do
 
     assert old == %{"task" => 12, "change" => "drop", "review" => "12.3", "note" => "trivial"}
 
+    # On a template, named by its address; its steps by position.
+    assert {:ok, %{key: "queue_gate"}, on_template} =
+             Verbs.translate("change_gate", %{
+               "target" => "template/influencer-day",
+               "change" => "add",
+               "guards" => "3.1",
+               "note" => "his eyes first"
+             })
+
+    assert on_template == %{
+             "template" => "influencer-day",
+             "change" => "add",
+             "guards" => "3.1",
+             "note" => "his eyes first"
+           }
+
+    assert Verbs.spell("queue_gate", %{
+             "template" => "influencer-day",
+             "change" => "drop",
+             "review" => "2.1",
+             "note" => "n"
+           }) =~ ~s(target: "template/influencer-day")
+
+    assert {:refused, refusal} =
+             Verbs.translate("change_gate", %{
+               "target" => "step/12.3",
+               "change" => "drop",
+               "note" => "n"
+             })
+
+    assert refusal =~ "change_gate takes target as: task/<n>; template/<name>."
+
     assert Verbs.spell("queue_gate", %{
              "task" => 12,
              "change" => "add",
