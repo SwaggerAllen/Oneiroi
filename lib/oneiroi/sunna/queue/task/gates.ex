@@ -419,7 +419,13 @@ defmodule Oneiroi.Sunna.Queue.Task.Gates do
         %{
           task: number,
           reviews: reviews,
-          dropped: dropped(s, task, viewer)
+          dropped: dropped(s, task, viewer),
+          # Each layer a gate could go in at (1-based, the layer it makes),
+          # offered or refused by the act's own checks.
+          add_at:
+            for p <- 0..length(task.layers) do
+              %{position: p + 1, add: offer(add_offer(s, task, p, viewer))}
+            end
         }
     end
   end
@@ -429,7 +435,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Gates do
 
     drop = with :ok <- drop_check(s, task, a), do: drop_actor(task, viewer)
 
-    add = add_check(s, task, i + 1, [])
+    add = add_offer(s, task, i + 1, viewer)
 
     %{
       id: a.id,
@@ -446,6 +452,10 @@ defmodule Oneiroi.Sunna.Queue.Task.Gates do
         Rules.gates_drop_words(a) ||
           Enum.find_value(guards, fn g -> Rules.gates_drop_words(s.acts[g]) end)
     }
+  end
+
+  defp add_offer(s, task, position, viewer) do
+    with :ok <- add_actor(task, viewer), do: add_check(s, task, position, [])
   end
 
   defp re_add(s, task, gated, viewer) do

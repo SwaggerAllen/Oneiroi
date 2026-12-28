@@ -105,6 +105,15 @@ defmodule Oneiroi.Sunna.Queue do
     do: QueuePlugins.disable(household_id, key, note, actor)
   )
 
+  @doc "See `QueuePlugins.units/1`."
+  defexport(plugin_units(household_id), do: QueuePlugins.units(household_id))
+
+  @doc "See `QueuePlugins.activity_view/2`."
+  defexport(activity_plugin_view(act, viewer),
+    span: false,
+    do: QueuePlugins.activity_view(act, viewer)
+  )
+
   @doc """
   A step's settings as `viewer` (an assignee string) reads them
   (sunna/queue#36): the values for its holder and the witnesses, `"set"`
@@ -388,6 +397,11 @@ defmodule Oneiroi.Sunna.Queue do
   @doc "See `Service.template_gate/4`."
   defexport(template_gate(household_id, name, attrs, actor),
     do: Service.template_gate(household_id, name, attrs, actor)
+  )
+
+  @doc "See `Service.template_gate_sheet/3`."
+  defexport(template_gate_sheet(household_id, name, viewer),
+    do: Service.template_gate_sheet(household_id, name, viewer)
   )
 
   @doc "See `Service.gate_sheet/3`."

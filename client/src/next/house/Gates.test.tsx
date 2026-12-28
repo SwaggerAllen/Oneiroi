@@ -38,7 +38,7 @@ describe('the gate sheet (sunna/queue#29, #30)', () => {
     const queueGate = vi.fn(() => ({ ok: true as const }));
     mount(<ActivityPage number={1} actId="1.1" names={names} overview={pluggedOverview} />, { queueGate });
     const advice = await screen.findByLabelText('A suggested review');
-    expect(advice.textContent).toMatch(/^This plugin suggests a review after it\. It is advice: a review is added only with the gate act\./);
+    expect(advice.textContent).toMatch(/^This plugin suggests a review after it: a review of the draft\. It is advice: a review is added only with the gate act\./);
     expect(screen.getByText('plugin queue.draft@1')).toBeTruthy();
     fireEvent.click(within(advice).getByRole('button', { name: 'Change gates…' }));
     expect(await screen.findByRole('list', { name: 'Its reviews' })).toBeTruthy();
@@ -49,9 +49,9 @@ describe('the gate sheet (sunna/queue#29, #30)', () => {
     mount(<TaskGates number={1} page={{ ...gatedTaskPage, gates: residentGateSheet }} names={names} overview={residentOverview} startOpen />);
     const row = await screen.findByLabelText('Gate 1.2');
     expect(within(row).queryByRole('button', { name: 'Drop…' })).toBeNull();
-    expect(within(row).getByText("Drop: a drop is the witness's: ask him with a queue question")).toBeTruthy();
-    // Adding stays offered to her.
-    expect(within(row).getByRole('button', { name: 'Add a gate before' })).toBeTruthy();
+    expect(within(row).getByText("Drop: dropping a gate is the witness's alone; ask him with a queue question")).toBeTruthy();
+    // Adding is the server's to offer: here it is.
+    expect(within(row).getByRole('button', { name: 'Add a gate after' })).toBeTruthy();
   });
 
   it("A32: dropping influencer's review shows the endorsement consequence in plain words before Save, which needs it shown and a note", async () => {
@@ -67,7 +67,7 @@ describe('the gate sheet (sunna/queue#29, #30)', () => {
     fireEvent.change(within(sheet).getByLabelText('Why it is dropped'), { target: { value: 'I approve each one anyway' } });
     expect(save.disabled).toBe(false);
     fireEvent.click(save);
-    await waitFor(() => expect(queueGate).toHaveBeenCalledWith(7, { op: 'drop', review: '7.2', note: 'I approve each one anyway' }));
+    await waitFor(() => expect(queueGate).toHaveBeenCalledWith(7, { change: 'drop', review: '7.2', note: 'I approve each one anyway' }));
   });
 
   it('A32: Save stays disabled until the consequence has been shown', () => {
@@ -87,33 +87,30 @@ describe('the gate sheet (sunna/queue#29, #30)', () => {
     expect(within(decided).getByText('approved by Andrew: reads right')).toBeTruthy();
     expect(within(decided).getByText('Drop: 2.1 already approved; reopen it to change it')).toBeTruthy();
     expect(within(screen.getByLabelText('Gate 3.1')).getByRole('button', { name: 'Drop…' })).toBeTruthy();
-    // Waived and skipped: their record, no drop offered or refused.
+    // Waived and skipped: their record, the drop refused in the server's words.
     const waived = screen.getByLabelText('Gate 4.1');
-    expect(within(waived).getByText('waived by Scarlett Dec 3 09:00: covered by 3.1')).toBeTruthy();
-    expect(within(waived).queryByText(/^Drop/)).toBeNull();
-    expect(within(screen.getByLabelText('Gate 5.1')).queryByText(/^Drop/)).toBeNull();
+    expect(within(waived).getByText(/^waived by Scarlett .*: covered by 3\.1$/)).toBeTruthy();
+    expect(within(waived).getByText(/^Drop: 4\.1 was waived/)).toBeTruthy();
+    expect(within(screen.getByLabelText('Gate 5.1')).getByText(/^skipped by Andrew.*: not today$/)).toBeTruthy();
     // Guarding a done gated activity: drop and add in front of it refused.
     const ran = screen.getByLabelText('Gate 6.1');
     expect(within(ran).getByText('Drop: 6.1 already ran')).toBeTruthy();
-    expect(within(ran).getByText('Add a gate before: 6.2 already ran; there is nothing in front of it to guard')).toBeTruthy();
+    expect(within(ran).getByText('Add a gate after: 6.2 already ran; there is nothing in front of it to guard')).toBeTruthy();
     const drop = within(screen.getByRole('list', { name: 'Dropped' })).getByLabelText('Drop d1');
-    expect(within(drop).getByText('dropped by Andrew Dec 3 09:00: a one-line fix')).toBeTruthy();
+    expect(within(drop).getByText(/^dropped by Andrew .*: a one-line fix$/)).toBeTruthy();
     fireEvent.click(within(drop).getByRole('button', { name: 'Add a gate here' }));
     const add = within(drop).getByLabelText('A gate in front of 7.2');
     const button = within(add).getByRole<HTMLButtonElement>('button', { name: 'Add the gate' });
     expect(button.disabled).toBe(true);
-    fireEvent.change(within(add).getByRole('combobox'), { target: { value: 'witness:a1' } });
+    fireEvent.change(within(add).getByLabelText('Held by'), { target: { value: 'witness:a1' } });
     fireEvent.change(within(add).getByLabelText('Why it is added'), { target: { value: 'it is no longer small' } });
     fireEvent.click(button);
     await waitFor(() =>
       expect(queueTemplateGate).toHaveBeenCalledWith('influencer-day', {
-        op: 'add',
-        ends_drop: 'd1',
-        assignee: 'witness:a1',
+        change: 'add',
+        guards: '7.2',
+        spec: { assignee: 'witness:a1', name: 'Review' },
         note: 'it is no longer small',
-        artifact: 'github:pr/201',
-        destination: 'staging',
-        action: 'merge',
       }),
     );
   });
@@ -122,7 +119,7 @@ describe('the gate sheet (sunna/queue#29, #30)', () => {
     mount(<TaskGates number={7} page={influencerTaskPage} names={names} overview={pluggedOverview} startOpen />, { queueGate: fail(422, '7.2 already approved; reopen it to change it') });
     fireEvent.click(await screen.findByRole('button', { name: 'Add a gate after' }));
     const add = screen.getByLabelText('A gate after 7.2');
-    fireEvent.change(within(add).getByRole('combobox'), { target: { value: 'resident:r2' } });
+    fireEvent.change(within(add).getByLabelText('Held by'), { target: { value: 'resident:r2' } });
     fireEvent.change(within(add).getByLabelText('Why it is added'), { target: { value: 'a second pair of eyes' } });
     fireEvent.click(within(add).getByRole('button', { name: 'Add the gate' }));
     expect(await screen.findByText(/7\.2 already approved; reopen it to change it/)).toBeTruthy();
@@ -155,7 +152,7 @@ describe('a scheduled task (sunna/checkins#3, #9)', () => {
   it('shows the schedule that opened it, its timing and its expiry, and offers Change gates…', async () => {
     mount(<TaskPage number={7} names={names} overview={pluggedOverview} />, { queueTask: influencerTaskPage });
     const line = await screen.findByLabelText('Its schedule');
-    expect(line.textContent).toMatch(/^Opened by the schedule Community for 2026-12-29 · scheduled for .* \(America\/Los_Angeles\) · it ends .*, when the next one opens\.$/);
+    expect(line.textContent).toMatch(/^Opened by the schedule community for 2026-12-29 · scheduled for .* \(America\/Los_Angeles\) · it ends .*, when the next one opens\.$/);
     expect(screen.getByRole('button', { name: 'Change gates…' })).toBeTruthy();
   });
 

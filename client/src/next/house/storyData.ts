@@ -186,6 +186,8 @@ export const task = (number: number, title: string, extra: Partial<QueueTask> = 
   closed: null,
   source_task: null,
   source_act: null,
+  schedule: null,
+  timing: null,
   documents: [{ role: 'draft', citation: 'lily:doc/essays/rivers.md', key: 'draft', attached: false }],
   ...extra,
 });
@@ -321,10 +323,14 @@ export const activity = (layer: number, extra: Partial<QueueActivity> = {}): Que
   binding: null,
   delegations: null,
   source: null,
+  plugin: null,
+  suggested_reviews: [],
+  settings: [],
   ...extra,
 });
 
 export const taskPage: QueueTaskPage = {
+  gates: null,
   counts: { chat_unread: 0, open_questions: 0 },
   questions: [],
   thread: 'threads/work-task-1',
@@ -544,15 +550,13 @@ export const housePlugins: { plugins: ActivityPluginListed[] } = {
     {
       key: 'queue',
       version: 1,
-      title: "The queue's own",
-      about: 'Draft, review, promote, transfer, implement, resolve conflicts, release, session, and the four gated verbs.',
       builtin: true,
       state: 'enabled',
       needs: [],
       activities: [
-        { key: 'queue.draft@1', verbs: ['draft'], holders: 'a member', gated: false },
-        { key: 'queue.review@1', verbs: ['review'], holders: 'a member', gated: false },
-        { key: 'queue.merge@1', verbs: ['merge'], holders: 'the platform', gated: true },
+        { key: 'queue.draft@1', verbs: ['draft'], holders: ['resident', 'witness'], gated: false },
+        { key: 'queue.review@1', verbs: ['review'], holders: ['resident', 'witness'], gated: false },
+        { key: 'queue.merge@1', verbs: ['merge'], holders: ['platform'], gated: true },
       ],
       asks: [],
       enabled: null,
@@ -560,8 +564,6 @@ export const housePlugins: { plugins: ActivityPluginListed[] } = {
     {
       key: 'influencer',
       version: 1,
-      title: 'Influencer mode',
-      about: "Presence on Substack: a day's pass reads like a resident and stages interactions; each is sent only with your approval.",
       builtin: false,
       state: 'conditional',
       needs: [
@@ -569,11 +571,11 @@ export const housePlugins: { plugins: ActivityPluginListed[] } = {
         { key: 'mask', words: 'the mask attested', met: false },
       ],
       activities: [
-        { key: 'influencer.pass@1', verbs: ['pass'], holders: 'the bound resident', gated: false },
-        { key: 'influencer.review@1', verbs: ['review'], holders: 'the witness', gated: false },
-        { key: 'influencer.deliver@1', verbs: ['deliver'], holders: 'the reader', gated: true },
+        { key: 'influencer.pass@1', verbs: ['pass'], holders: ['resident'], gated: false },
+        { key: 'influencer.review@1', verbs: ['review'], holders: ['witness'], gated: false },
+        { key: 'influencer.deliver@1', verbs: ['deliver'], holders: ['reader'], gated: true },
       ],
-      asks: [{ key: 'bound_resident', label: 'Its resident', kind: 'resident' }],
+      asks: [{ key: 'resident', label: 'the resident it is bound to', kind: 'resident' }],
       enabled: null,
     },
   ],

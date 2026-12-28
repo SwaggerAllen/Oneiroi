@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../../api/client';
 import { TaskClassification } from './Classification';
-import type { GatedTaskPage, PluggedActivity, QueueActivity, QueueEditEntry, QueueMove, QueueOverview, QueueQuestion, QueueTaskPage, QueueTaskWait, ScheduledTask } from '../../api/types';
+import type { QueueActivity, QueueEditEntry, QueueMove, QueueOverview, QueueQuestion, QueueTask, QueueTaskPage, QueueTaskWait } from '../../api/types';
 import { PluginFacts, StepSettings, TaskGates } from './Gates';
 import { Confirm, Field, Said, Select, TextArea } from '../settings/common';
 import * as css from '../settings/settings.css';
@@ -114,7 +114,7 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
   const { task, layers, waits_on: waitsOn, waiting_tasks: waitingTasks, history }: QueueTaskPage = page.data;
   const mine = task.owner === overview.me || overview.me.startsWith('witness:');
   // A task a schedule opened has no backlog place (sunna/work#9): read from what opened it, never from its project or its steps (sunna/checkins#9).
-  const openedBy = (task as ScheduledTask).schedule ?? null;
+  const openedBy = task.schedule;
   const scheduled = openedBy !== null;
   const mayEdit = task.status === 'open' && mine;
   const mayArchive = mine && !task.archived_at;
@@ -141,7 +141,7 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
         {/* The version it was opened from or reset onto (sunna#90, #205). */}
         {task.template && task.template_version != null ? `, version ${task.template_version}` : ''}
       </p>
-      {openedBy && <ScheduleLine task={task as ScheduledTask} />}
+      {openedBy && <ScheduleLine task={task} />}
       <Lineage page={page.data} />
       <TaskWaits task={task.number} waitsOn={waitsOn} overview={overview} mayWait={mayEdit && !scheduled} />
       <TaskLinks number={task.number} counts={page.data.counts} />
@@ -149,7 +149,7 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
       {task.status === 'open' && layers.flat().some((a) => a.type === 'review' && a.assignee === overview.me) && (
         <WaiveMine task={task.number} standing={(page.data.waivers ?? []).includes(overview.me)} />
       )}
-      {task.status === 'open' && <TaskGates number={task.number} page={page.data as GatedTaskPage} names={names} overview={overview} />}
+      {task.status === 'open' && <TaskGates number={task.number} page={page.data} names={names} overview={overview} />}
       <section className={css.card} aria-label="Layers">
         <div className={w.top}>
           <h2 className={css.heading}>Layers</h2>
@@ -365,7 +365,7 @@ export function ActivityPage({ number, actId, names, overview }: { number: numbe
         {handoffLine(a, names) && <p className={css.note}>{handoffLine(a, names)}</p>}
         {stepWords(a) && <p className={css.note}>{stepWords(a)}</p>}
         {/* Its plugin, and what the plugin suggests as advice (sunna/queue#27, #29). */}
-        <PluginFacts a={a as PluggedActivity} onGates={task.status === 'open' ? () => setGates(true) : undefined} />
+        <PluginFacts a={a} onGates={task.status === 'open' ? () => setGates(true) : undefined} />
         {a.surface_additions?.length ? <p className={css.note}>{activityAdditions(a.surface_additions, a.surface_additions_by)}</p> : null}
         {/* Its binding to her coder's conversation, a limit's block and its delegated runs (sunna#218, #219). */}
         <CoderStep a={a} />
@@ -405,8 +405,8 @@ export function ActivityPage({ number, actId, names, overview }: { number: numbe
         {a.type === 'resolve-conflicts' && merge && <MergeFacts merge={merge} layers={layers} questions={questions} task={number} all={false} />}
         <Moves task={number} a={a} names={names} overview={overview} layers={layers} mayReopen={task.owner === overview.me || overview.me.startsWith('witness:')} taskOpen={task.status === 'open'} held={held.length > 0} act={moving} />
       </section>
-      <StepSettings a={a as PluggedActivity} />
-      {gates && <TaskGates number={number} page={page.data as GatedTaskPage} names={names} overview={overview} startOpen />}
+      <StepSettings a={a} />
+      {gates && <TaskGates number={number} page={page.data} names={names} overview={overview} startOpen />}
       {/* After a return, the as-built and PR reviews judge by the resolution range-diff (sunna#202). */}
       {merge?.range_diff && showsRangeDiff(layers, a) && <RangeDiff diff={merge.range_diff} />}
       {/* Questions beside it, by citation, and asking one (sunna#197). */}
@@ -424,7 +424,7 @@ export function ActivityPage({ number, actId, names, overview }: { number: numbe
           <Said said={ask.said} />
         </section>
       )}
-      {mayEdit && !(task as ScheduledTask).schedule && <ActivityForm key={a.act_id} task={task} layers={layers} a={a} layer={layer} names={names} overview={overview} />}
+      {mayEdit && !task.schedule && <ActivityForm key={a.act_id} task={task} layers={layers} a={a} layer={layer} names={names} overview={overview} />}
       <section className={css.card} aria-label="History">
         <h2 className={css.heading}>History</h2>
         <History rows={history.filter((h) => h.act_id === a.act_id || beside.some((q) => h.act_id === q.citation))} names={names} />
@@ -1145,13 +1145,13 @@ function WaiveMine({ task, standing }: { task: number; standing: boolean }) {
  * ends when the next one opens. A task opened by hand with timing shows
  * its timing alone.
  */
-export function ScheduleLine({ task }: { task: ScheduledTask }) {
-  const by = task.schedule ?? null;
-  const t = task.timing ?? null;
+export function ScheduleLine({ task }: { task: QueueTask }) {
+  const by = task.schedule;
+  const t = task.timing;
   if (!by && !t) return null;
   const at = (iso: string | null) => (iso ? new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', ...(t?.time_zone ? { timeZone: t.time_zone } : {}) }) : null);
   const bits: string[] = [];
-  if (by) bits.push(`Opened by the schedule ${by.label ?? by.key} for ${by.occurrence}`);
+  if (by) bits.push(`Opened by the schedule ${by.key ?? 'unnamed'} for ${by.occurrence ?? 'its day'}`);
   if (t?.scheduled_for) bits.push(`scheduled for ${at(t.scheduled_for)}${t.time_zone ? ` (${t.time_zone})` : ''}`);
   if (t?.closes_at) bits.push(`it ends ${at(t.closes_at)}${by ? ', when the next one opens' : ''}`);
   return <p className={css.meta} aria-label="Its schedule">{bits.join(' · ')}.</p>;

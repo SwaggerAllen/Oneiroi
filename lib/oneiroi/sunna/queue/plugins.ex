@@ -204,4 +204,105 @@ defmodule Oneiroi.Sunna.Queue.Plugins do
       settlement: m.settlement
     }
   end
+
+  @doc """
+  The household's activity plugins by enable unit (sunna/queue#34), as
+  the app lists them: each unit's latest version, whether it is built in,
+  its state (`enabled`, `conditional` while a requirement is unmet, else
+  `available`), its requirements as its plugin reads them now, its
+  activities, what its enable asks, and who enabled it.
+  """
+  @spec units(String.t()) :: [map()]
+  def units(household_id) do
+    enabled = enabled_units(household_id)
+    entries = State.get(household_id).plugins || %{}
+
+    for unit <- Rules.plugins_units() do
+      ms = Rules.plugins_of_unit(unit)
+      needs = preconditions(household_id, unit)
+      on = unit in enabled
+      entry = entries[unit]
+
+      %{
+        key: unit,
+        version: ms |> Enum.map(& &1.version) |> Enum.max(fn -> 1 end),
+        builtin: Rules.plugins_builtin?(unit),
+        state:
+          cond do
+            on -> "enabled"
+            Enum.any?(needs, &(not &1.met)) -> "conditional"
+            true -> "available"
+          end,
+        needs: needs,
+        activities:
+          for m <- ms do
+            ref = Rules.plugins_ref(m)
+
+            %{
+              key: ref,
+              verbs: m.verbs,
+              holders: Enum.map(m.holders, &to_string/1),
+              gated: Rules.plugins_gated?(%{plugin: ref})
+            }
+          end,
+        asks:
+          ms
+          |> Enum.flat_map(& &1.enable)
+          |> Enum.uniq_by(& &1.name)
+          |> Enum.map(&%{key: to_string(&1.name), label: &1.words, kind: to_string(&1.kind)}),
+        enabled:
+          if(on and is_map(entry),
+            do: %{by: entry["by"], at: entry["at"], note: entry["note"]}
+          )
+      }
+    end
+  end
+
+  @doc """
+  What an activity's row shows of its plugin (sunna/queue#27, #29, #36),
+  as `viewer` (an assignee) reads it: its plugin ref (by the type table
+  for a row from before), the reviews its plugin suggests, as advice, and
+  its settings, each declared one and any other it was given, a value
+  only where the viewer reads the step's settings (its holder and the
+  witnesses), else only whether it is set.
+  """
+  @spec activity_view(map(), String.t() | nil) :: map()
+  def activity_view(act, viewer) do
+    m = Rules.plugins_resolve(act)
+    raw = Map.new(Map.get(act, :settings) || %{}, fn {k, v} -> {to_string(k), v} end)
+    readable = raw != %{} and Rules.settings_seen(raw, Map.get(act, :assignee), viewer) == raw
+    declared = Map.new(manifest_list(m, :settings), &{to_string(&1.name), &1})
+    names = Enum.map(manifest_list(m, :settings), &to_string(&1.name))
+
+    %{
+      plugin: Map.get(act, :plugin) || (m && Rules.plugins_ref(m)),
+      suggested_reviews:
+        for s <- manifest_list(m, :suggested_reviews) do
+          %{words: "This plugin suggests a review after it: #{Rules.get(s, :name)}."}
+        end,
+      settings:
+        for name <- names ++ (Map.keys(raw) -- names) do
+          setting_row(name, raw, readable, declared[name])
+        end
+    }
+  end
+
+  defp manifest_list(nil, _field), do: []
+  defp manifest_list(m, field), do: Map.get(m, field) || []
+
+  defp setting_row(name, raw, readable, declared) do
+    set = Map.has_key?(raw, name)
+
+    %{
+      key: name,
+      set: set,
+      readable: readable,
+      value: if(readable and set, do: setting_words(raw[name])),
+      witness_only: match?(%{set_by: [:witness]}, declared)
+    }
+  end
+
+  defp setting_words(v) when is_binary(v), do: v
+  defp setting_words(v) when is_number(v) or is_boolean(v) or is_atom(v), do: to_string(v)
+  defp setting_words(v), do: Jason.encode!(v)
 end

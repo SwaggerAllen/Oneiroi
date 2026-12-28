@@ -1143,6 +1143,13 @@ defmodule Oneiroi.Sunna do
     do: Queue.gate_sheet(household_id, task, viewer)
   )
 
+  @doc "A template's gate sheet (sunna/queue#29), as the viewer may act on it."
+  @spec queue_template_gate_sheet(String.t(), String.t(), Oneiroi.Actor.t()) ::
+          map() | {:error, term()}
+  defexport(queue_template_gate_sheet(household_id, name, viewer),
+    do: Queue.template_gate_sheet(household_id, name, viewer)
+  )
+
   @doc "Drops a task, with a note; it counts as complete for what waits on it."
   @spec queue_drop(String.t(), pos_integer(), String.t(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
@@ -1217,6 +1224,35 @@ defmodule Oneiroi.Sunna do
   @doc "The household's activity plugins (sunna/queue#26, #34, brain/queue#3): each manifest with its enabled and conditional state."
   @spec queue_plugins(String.t()) :: [map()]
   defexport(queue_plugins(household_id), do: Queue.plugins(household_id))
+
+  @doc "Enables an activity plugin's unit in the household (sunna/queue#34): a witness's act, with what its enable asks."
+  @spec queue_enable_plugin(String.t(), String.t(), map(), String.t() | nil, Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(queue_enable_plugin(household_id, key, asks, note, actor),
+    do: Queue.enable_plugin(household_id, key, asks, note, actor)
+  )
+
+  @doc "Disables an activity plugin's unit in the household (sunna/queue#34): a witness's act."
+  @spec queue_disable_plugin(String.t(), String.t(), String.t() | nil, Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(queue_disable_plugin(household_id, key, note, actor),
+    do: Queue.disable_plugin(household_id, key, note, actor)
+  )
+
+  @doc "The household's activity plugins by enable unit (sunna/queue#34): state, requirements, activities, asks and who enabled each."
+  @spec queue_plugin_units(String.t()) :: [map()]
+  defexport(queue_plugin_units(household_id), do: Queue.plugin_units(household_id))
+
+  @doc "What an activity's row shows of its plugin (sunna/queue#27, #29, #36) to a viewer, an assignee: its ref, suggested reviews and settings."
+  @spec queue_activity_plugin(map(), String.t() | nil) :: map()
+  defexport(queue_activity_plugin(act, viewer),
+    span: false,
+    do: Queue.activity_plugin_view(act, viewer)
+  )
+
+  @doc "A task's timing (sunna/queue#36), `%{scheduled_for, time_zone, closes_at}`, or nil."
+  @spec queue_task_timing(map()) :: map() | nil
+  defexport(queue_task_timing(task), span: false, do: Queue.task_timing(task))
 
   @doc "The household's templates."
   @spec queue_templates(String.t()) :: [Oneiroi.Sunna.Store.Queue.Template.t()]

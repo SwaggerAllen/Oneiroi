@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../../api/client';
-import type { PluggedSpec, QueueOverview, ScheduleBody, TemplateSchedule } from '../../api/types';
+import type { QueueOverview, QueueSpec, ScheduleBody, TemplateSchedule } from '../../api/types';
 import { useAction } from '../state/useAction';
 import { isTime } from '../time/rules';
 import * as css from '../time/time.css';
@@ -17,7 +17,7 @@ const keyOf = (label: string) =>
     .replace(/^-+|-+$/g, '')
     .slice(0, 40);
 
-const clockWords = (s: TemplateSchedule) => (s.clock.kind === 'resident' ? `${s.clock.name}'s clock, ${s.clock.zone}` : `the house's clock, ${s.clock.zone}`);
+const clockWords = (s: TemplateSchedule) => (s.clock.kind === 'resident' ? `${s.clock.name ?? 'her'}'s clock, ${s.clock.zone}` : `the house's clock, ${s.clock.zone}`);
 
 function holdWords(h: TemplateSchedule['holds']): string {
   const on = [h.quiet_hours ? 'quiet hours' : null, h.digest ? 'her digest' : null].filter(Boolean);
@@ -45,7 +45,7 @@ export function TemplateSchedules() {
       {schedules.isPending && <p className={css.note}>Reading…</p>}
       {schedules.isError && <p className={css.note}>The schedules could not be read.</p>}
       {schedules.data && schedules.data.schedules.length === 0 && <p className={css.note}>None set.</p>}
-      {schedules.data?.schedules.map((s) => <Schedule key={s.key} s={s} overview={q} />)}
+      {schedules.data?.schedules.map((s) => <Schedule key={`${s.clock.resident_id ?? 'house'}/${s.key}`} s={s} overview={q} />)}
       {(adding ? <ScheduleSheet overview={q} onDone={() => setAdding(false)} /> : (
         <div className={css.addRow}>
           <button type="button" className={css.addButton} onClick={() => setAdding(true)}>
@@ -76,7 +76,6 @@ function Schedule({ s, overview: q }: { s: TemplateSchedule; overview: QueueOver
         {clockWords(s)} · template {s.template} · project {s.project} · {holdWords(s.holds)}
       </span>
       {holders.length > 0 && <span className={css.meta}>{holders.map(([role, a]) => `${ROLE_WORDS[role] ?? role}: ${name(a)}`).join(' · ')}</span>}
-      {s.settings.length > 0 && <span className={css.meta}>{s.settings.map((x) => `${x.step} ${x.key}: ${x.value}`).join(' · ')}</span>}
       {s.last_day && <span className={css.meta}>last {s.last_day}{s.last_outcome ? `: ${s.last_outcome}` : ''}</span>}
       {editing ? (
         <ScheduleSheet overview={q} s={s} onDone={() => setEditing(false)} />
@@ -89,7 +88,7 @@ function Schedule({ s, overview: q }: { s: TemplateSchedule; overview: QueueOver
             type="button"
             className={css.quiet}
             disabled={action.busy}
-            onClick={() => (confirming ? void action.run(() => api.removeTemplateSchedule(s.key, "removed from the house's Time").then(() => undefined)) : setConfirming(true))}
+            onClick={() => (confirming ? void action.run(() => api.removeTemplateSchedule(s.key, s.clock, "removed from the house's Time").then(() => undefined)) : setConfirming(true))}
             onBlur={() => setConfirming(false)}
           >
             {confirming ? `Remove ${s.label}` : 'Remove'}
@@ -115,13 +114,13 @@ export function ScheduleSheet({ overview: q, s, onDone }: { overview: QueueOverv
   const projects = q.projects.filter((p) => p.status === 'open');
   const [label, setLabel] = useState(s?.label ?? '');
   const [time, setTime] = useState(s?.time ?? '');
-  const [clock, setClock] = useState(s ? (s.clock.kind === 'resident' ? s.clock.resident_id : 'house') : 'house');
+  const [clock, setClock] = useState(s ? (s.clock.kind === 'resident' ? (s.clock.resident_id ?? 'house') : 'house') : 'house');
   const [template, setTemplate] = useState(s?.template ?? '');
   const [project, setProject] = useState(s?.project ?? '');
   const [holders, setHolders] = useState<Record<string, string>>(s?.holders ?? {});
   const [holds, setHolds] = useState(s?.holds ?? { quiet_hours: false, digest: false });
   const chosen = q.templates.find((t) => t.name === template);
-  const layers = (chosen?.layers ?? []) as PluggedSpec[][];
+  const layers: QueueSpec[][] = chosen?.layers ?? [];
   const roles = openRoles(layers);
   const onResident = clock !== 'house';
   const key = s?.key ?? keyOf(label);
@@ -132,8 +131,6 @@ export function ScheduleSheet({ overview: q, s, onDone }: { overview: QueueOverv
     template,
     project,
     holders: Object.fromEntries(roles.flatMap((r) => (holders[r] ? [[r, holders[r]]] : []))),
-    // Its steps' settings carry over as they are; this sheet sets none yet.
-    settings: s?.settings ?? [],
     // A schedule on the house's clock has neither hold (sunna/checkins#6).
     holds: onResident ? holds : { quiet_hours: false, digest: false },
   });
