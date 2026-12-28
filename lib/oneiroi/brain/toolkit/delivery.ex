@@ -66,6 +66,58 @@ defmodule Oneiroi.Brain.Toolkit.Delivery do
     %__MODULE__{text: words, spans: spans}
   end
 
+  # The records an answer carries, written by someone other than the
+  # platform (brain/tools#10): while a call runs under the verb grammar
+  # its answer is respelled around them, never inside them. Nothing is
+  # kept under nouns, where no answer is respelled.
+  @kept :oneiroi_brain_kept_words
+
+  @doc "Starts keeping the records the call's answer carries; the value to restore after."
+  def keep_open, do: Process.put(@kept, [])
+
+  @doc "The records kept since `keep_open/0`, and the keeping stopped (or put back as it was)."
+  def keep_take(previous) do
+    kept = Process.get(@kept, [])
+    if previous, do: Process.put(@kept, previous), else: Process.delete(@kept)
+    kept
+  end
+
+  @doc "`text`, marked as a record the platform did not write while an answer is kept; the same text always."
+  def stored(text) when is_binary(text) do
+    case Process.get(@kept) do
+      nil ->
+        text
+
+      kept ->
+        Process.put(@kept, [text | kept])
+        text
+    end
+  end
+
+  def stored(text), do: text
+
+  @doc """
+  An answer's evidence spans, each kept as a record (`stored/1`); the
+  same answer always. A span over a whole rendered page (`page: true` in
+  its evidence: the house's reads and shelf, whose units are measured on
+  the page they were shown on) is the platform's words around a record,
+  so it is not kept: the page's producer marks its record with
+  `stored/1` itself.
+  """
+  def keep_spans(%__MODULE__{text: text, spans: spans} = answer) do
+    if Process.get(@kept) do
+      for {a, b, _t, stage, e} <- spans,
+          stage != :held,
+          not Map.get(e, :page, false),
+          b > a,
+          do: stored(binary_part(text, a, b - a))
+    end
+
+    answer
+  end
+
+  def keep_spans(answer), do: answer
+
   def held(answer, []), do: answer
   def held(answer, reports) when is_binary(answer), do: held(%__MODULE__{text: answer}, reports)
 
@@ -90,7 +142,8 @@ defmodule Oneiroi.Brain.Toolkit.Delivery do
     do: %{target: target, stage: "held", via: via, reports: [evidence.report]}
 
   defp fact(target, s, via, evidence) do
-    %{target: target, stage: s, via: via, evidence: Map.put(evidence, :route, via)}
+    evidence = evidence |> Map.delete(:page) |> Map.put(:route, via)
+    %{target: target, stage: s, via: via, evidence: evidence}
   end
 
   defp stages(:hit), do: ["considered", "returned"]

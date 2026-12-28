@@ -627,8 +627,11 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
       }
 
       case Sunna.queue_activities(h, filter) do
-        [] -> "Nothing matches."
-        cards -> Enum.map_join(cards, "\n", &card_line(&1, names(h), h))
+        [] ->
+          "Nothing matches."
+
+        cards ->
+          Enum.map_join(cards, "\n", &card_line(&1, names(h), h)) |> Toolkit.delivery_stored()
       end
     end
   end
@@ -639,12 +642,14 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
         not_done() <> "no task ##{args["task"]}."
 
       page ->
+        # A task's page is its records' words (brain/tools#10).
         task_text(
           page,
           names(h),
           Map.get(Sunna.queue_documents(h, [page.task.number]), page.task.number, []),
           h
         )
+        |> Toolkit.delivery_stored()
     end
   end
 
