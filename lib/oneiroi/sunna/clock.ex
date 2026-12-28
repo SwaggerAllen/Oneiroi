@@ -14,6 +14,9 @@ defmodule Oneiroi.Sunna.Clock do
   @doc "See `Ticks.at_time/2`."
   defexport(at_time(local, time), span: false, do: Ticks.at_time(local, time))
 
+  @doc "See `Ticks.at_time/3`."
+  defexport(at_time(local, day, time), span: false, do: Ticks.at_time(local, day, time))
+
   @doc "See `Ticks.due/5`."
   defexport(due(checkin, local, quiet, outcome, late),
     span: false,
