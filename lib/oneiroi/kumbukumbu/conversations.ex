@@ -266,6 +266,13 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   @doc false
   def telemetry_events, do: [[:oneiroi, :kumbukumbu, :turn_attributed]]
 
+  # A system registry (apsu#93): `session_locked` says a session was
+  # made private after its open (sunna/work#3), as `{resident_id, key}`
+  # and never its words, so a socket joined before the lock re-checks
+  # and closes (`OneiroiWeb.SessionChannel`).
+  @doc false
+  def pubsub_topics, do: [:session_locked]
+
   # A system registry (apsu#93): the error kinds this subsystem builds
   # (conventions §8), gathered into `Oneiroi.Kumbukumbu.errors/0`.
   @doc false

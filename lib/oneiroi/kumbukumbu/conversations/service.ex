@@ -8,6 +8,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Apsu.PubSub
   alias Oneiroi.Brain.SafeWord
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Coders
@@ -839,7 +840,11 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
       session_key: key
     }
 
-    with {:ok, _} <- Conversation.dispatch_sited(command), do: :ok
+    # Said once the lock has folded (the projection is strong), so a
+    # socket joined before it re-checks its read and closes: a live
+    # subscription never outlasts the lock (sunna/work#3).
+    with {:ok, _} <- Conversation.dispatch_sited(command),
+         do: PubSub.broadcast(:kumbukumbu, :session_locked, {resident_id, key})
   end
 
   # ---- reads ----
