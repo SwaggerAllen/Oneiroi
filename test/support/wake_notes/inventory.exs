@@ -716,7 +716,7 @@ defmodule Oneiroi.WakeNotes.Inventory do
       note("lib/oneiroi/seshat/workspace/core.ex", "post_line/0"),
 
       # oneiroi/seshat/household/house_checkins.ex
-      forwards("lib/oneiroi/seshat/sheet/checkins.ex", "step/2", @carries),
+      forwards("lib/oneiroi/seshat/sheet/checkins.ex", "reply/2", @carries),
       note("lib/oneiroi/seshat/sheet/checkins.ex", "note/4"),
 
       # oneiroi/seshat/turns/household_rounds.ex
@@ -922,8 +922,8 @@ defmodule Oneiroi.WakeNotes.Inventory do
       # oneiroi/sunna/backfill.ex
       forwards("lib/oneiroi/sunna/checkins/backfill.ex", "run/1", @carries),
 
-      # oneiroi/sunna/checkin_steps.ex
-      forwards("lib/oneiroi/sunna/checkins/steps.ex", "resident/2", @carries),
+      # oneiroi/sunna/checkins/reply.ex
+      forwards("lib/oneiroi/sunna/checkins/reply.ex", "run_step/1", @carries),
 
       # oneiroi/sunna/delegations.ex
       forwards("lib/oneiroi/sunna/coder/delegations.ex", "letter/2", @carries),
