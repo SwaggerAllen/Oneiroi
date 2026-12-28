@@ -984,6 +984,9 @@ defmodule Oneiroi.WakeNotes.Inventory do
       # oneiroi/sunna/queue_task/guards.ex
       other("lib/oneiroi/sunna/queue/task/guards.ex", "close_waits/2", "a queue refusal (#251)"),
 
+      # oneiroi/sunna/queue/triage.ex
+      other("lib/oneiroi/sunna/queue/triage.ex", "not_triage/2", "a queue refusal (#251)"),
+
       # oneiroi/sunna/queue_task/layers.ex
       other(
         "lib/oneiroi/sunna/queue/task/layers.ex",
