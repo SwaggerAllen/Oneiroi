@@ -1544,5 +1544,143 @@ defmodule Oneiroi.Seshat.EventMemoryTest do
     assert Enum.map(read(c, one, a).observations, & &1.text) == ["Long agenda"]
   end
 
+  test "65.8/q1 2: reinstated takes away only the status it names", c do
+    {n, _} = group(c)
+    citation = cite(c, n, "2026-12-17T19:00")
+
+    move =
+      write(c, "status", %{
+        "noun" => n,
+        "occurrence" => citation,
+        "status" => "moved",
+        "when" => %{"at" => "2026-12-22T19:00"}
+      })
+      |> row("status")
+
+    cancel =
+      write(c, "status", %{"noun" => n, "occurrence" => citation, "status" => "cancelled"})
+      |> row("status")
+
+    reinstated =
+      write(c, "status", %{
+        "noun" => n,
+        "occurrence" => citation,
+        "status" => "reinstated",
+        "supersedes" => cancel["id"]
+      })
+      |> row("status")
+
+    refute reinstated["text"] =~ ~r/wrong|mistake/i
+    assert read(c, n, citation).due == "due, moved"
+    assert read(c, n, citation).time =~ "Tue 2026-12-22"
+    ids = Enum.map(doc(c, n).history, & &1["id"])
+    assert cancel["id"] in ids and reinstated["id"] in ids
+
+    other = cite(c, n, "2026-12-24T19:00")
+
+    moved =
+      write(c, "status", %{
+        "noun" => n,
+        "occurrence" => other,
+        "status" => "moved",
+        "when" => %{"at" => "2026-12-29T19:00"}
+      })
+      |> row("status")
+
+    write(c, "status", %{"noun" => n, "occurrence" => other, "status" => "cancelled"})
+
+    write(c, "status", %{
+      "noun" => n,
+      "occurrence" => other,
+      "status" => "reinstated",
+      "supersedes" => moved["id"]
+    })
+
+    assert read(c, n, other).due == "cancelled"
+    assert read(c, n, other).time =~ "Thu 2026-12-24"
+    assert move["id"]
+  end
+
+  test "65.8/q1 3: reinstated names a standing status of the same occurrence, else it is refused by name",
+       c do
+    {n, _} = group(c)
+    citation = cite(c, n, "2026-12-17T19:00")
+    elsewhere = cite(c, n, "2026-12-24T19:00")
+
+    cancel =
+      write(c, "status", %{"noun" => n, "occurrence" => citation, "status" => "cancelled"})
+      |> row("status")
+
+    reinstate = fn occurrence, supersedes ->
+      Nouns.write(
+        c.id,
+        %{
+          "op" => "status",
+          "noun" => n,
+          "occurrence" => occurrence,
+          "status" => "reinstated",
+          "supersedes" => supersedes,
+          "source" => c.source
+        },
+        c.actor
+      )
+    end
+
+    assert {:error, e} = reinstate.(citation, nil)
+    assert inspect(e) =~ "supersedes"
+    assert {:error, e} = reinstate.(elsewhere, cancel["id"])
+    assert inspect(e) =~ "this occurrence"
+    assert {:ok, _} = reinstate.(citation, cancel["id"])
+    assert {:error, e} = reinstate.(citation, cancel["id"])
+    assert inspect(e) =~ "already"
+
+    write(c, "status", %{"noun" => n, "occurrence" => citation, "status" => "cancelled"})
+    assert read(c, n, citation).due == "cancelled"
+  end
+
+  test "65.8/q1 4: a reinstatement carries the cancellation's domain; one a reader cannot reach leaves it cancelled",
+       c do
+    {n, _} = group(c)
+    private = cite(c, n, "2026-12-17T19:00")
+
+    hidden =
+      write(c, "status", %{
+        "noun" => n,
+        "occurrence" => private,
+        "status" => "cancelled",
+        "source" => c.private
+      })
+      |> row("status")
+
+    write(c, "status", %{
+      "noun" => n,
+      "occurrence" => private,
+      "status" => "reinstated",
+      "supersedes" => hidden["id"]
+    })
+
+    seen = doc(c, n, c.house)
+    refute Enum.any?(seen.history, &(&1["status"] == "reinstated"))
+    refute Jason.encode!(seen) =~ hidden["id"]
+    assert read(c, n, private).due == "due"
+
+    common = cite(c, n, "2026-12-24T19:00")
+
+    cancel =
+      write(c, "status", %{"noun" => n, "occurrence" => common, "status" => "cancelled"})
+      |> row("status")
+
+    write(c, "status", %{
+      "noun" => n,
+      "occurrence" => common,
+      "status" => "reinstated",
+      "supersedes" => cancel["id"],
+      "source" => c.private
+    })
+
+    assert read(c, n, common).due == "due"
+    assert read(c, n, common, c.house).due == "cancelled"
+  end
+
   defp filing(c, number), do: Enum.find(Seshat.memory_filings(c.id), &(&1.number == number))
 end

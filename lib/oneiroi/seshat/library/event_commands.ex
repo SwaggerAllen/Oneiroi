@@ -163,7 +163,7 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
         |> put_some("supersedes", earlier)
         |> Map.put("text", status_words(status, w))
 
-      {:ok, mints ++ [NounBook.row("status", c.noun, c.by, fields)]}
+      {:ok, mints ++ [NounBook.row("status", c.noun, c.by, superseding(c, fields, earlier))]}
     end
   end
 
@@ -699,20 +699,40 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
   end
 
   # A status correcting an earlier one on the same occurrence supersedes
-  # it (kumbukumbu/memory#23); reinstated says only that the earlier one
-  # was wrong.
+  # it (kumbukumbu/memory#14, #23); reinstated takes back the one it
+  # names and adds no status of its own. The earlier must still stand.
   defp earlier_status(_c, _id, "reinstated", nil),
-    do: refuse("Reinstated corrects an earlier status: give supersedes, its id.")
+    do: refuse("Reinstated takes back an earlier status: give supersedes, its id.")
 
   defp earlier_status(_c, _id, _status, nil), do: {:ok, nil}
 
   defp earlier_status(c, id, _status, old) do
-    if Enum.any?(
-         c.doc.history,
-         &(&1["id"] == old and &1["op"] == "status" and &1["occurrence"] == id)
-       ),
-       do: {:ok, old},
-       else: refuse("Name an earlier status of this occurrence to correct.")
+    cond do
+      not Enum.any?(
+        c.doc.history,
+        &(&1["id"] == old and &1["op"] == "status" and &1["occurrence"] == id)
+      ) ->
+        refuse("Name an earlier status of this occurrence to correct.")
+
+      Enum.any?(c.doc.history, &(&1["op"] == "status" and &1["supersedes"] == old)) ->
+        refuse("That status is already superseded; record a new status instead.")
+
+      true ->
+        {:ok, old}
+    end
+  end
+
+  # A status that supersedes another touches it, so it carries the
+  # narrowest of both and requires it (kumbukumbu/memory#19): a reader
+  # who cannot reach the earlier one never sees the correction.
+  defp superseding(_c, fields, nil), do: fields
+
+  defp superseding(c, fields, old) do
+    earlier = find(c, old)
+
+    fields
+    |> Map.put("labels", union([fields, earlier]))
+    |> Map.update!("requires", &Enum.uniq(&1 ++ [old]))
   end
 
   defp considered_rows(c, key) do
@@ -798,7 +818,7 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
   defp checked(ok), do: ok
 
   defp status_words("cancelled", _), do: "Cancelled"
-  defp status_words("reinstated", _), do: "Reinstated: the earlier status was wrong"
+  defp status_words("reinstated", _), do: "Reinstated: the status it supersedes no longer stands"
   defp status_words("postponed", nil), do: "Postponed, new time not known"
   defp status_words("postponed", w), do: "Postponed to " <> T.once_words(w)
   defp status_words("moved", w), do: "Moved to " <> T.once_words(w)
