@@ -184,3 +184,7 @@ config :oneiroi, kvasir_inline_prefetch: true
 # transaction a test, so a component takes its role on the test's own
 # connection instead.
 config :oneiroi, kvasir_pools: false
+
+# The suite's activity plugin (sunna/work#9, #10; sunna/queue#35 to #40):
+# its manifests resolve by their own verbs; production names none.
+config :oneiroi, Oneiroi.Sunna.Rules.Plugins, sources: [Oneiroi.Test.RunsPlugin]
