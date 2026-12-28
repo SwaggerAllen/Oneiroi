@@ -253,7 +253,12 @@ defmodule Oneiroi.Sunna.QueueResetTest do
           title: "Bare",
           outcome: "done",
           owner: ctx.a_lily,
-          layers: [[%{name: "Do", type: "draft", assignee: ctx.a_lily}]]
+          # Its one review as the template's (sunna/queue#29: a reset never
+          # changes a task's reviews).
+          layers: [
+            [%{name: "Do", type: "draft", assignee: ctx.a_lily}],
+            [%{name: "Look", type: "review", assignee: ctx.a_lily}]
+          ]
         },
         ctx.lily
       )
@@ -302,7 +307,10 @@ defmodule Oneiroi.Sunna.QueueResetTest do
         "other",
         %{
           title: "Other",
-          layers: [[%{name: "Write it", type: "draft", role: "author", artifact: "design"}]]
+          layers: [
+            [%{name: "Write it", type: "draft", role: "author", artifact: "design"}],
+            [%{name: "Read it", type: "review", role: "peer", artifact: "design"}]
+          ]
         },
         ctx.andrew
       )
@@ -314,7 +322,7 @@ defmodule Oneiroi.Sunna.QueueResetTest do
     assert p.task.template == "other"
     assert p.task.template_version == 1
     refute p.task.resolve_conflicts
-    assert [%{name: "Write it"}] = acts(ctx, t)
+    assert [%{name: "Write it"}, %{name: "Read it"}] = acts(ctx, t)
 
     assert [%{template: "other", template_before: "flow", version_before: 1, version_after: 1}] =
              p.resets
