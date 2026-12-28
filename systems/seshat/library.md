@@ -21,6 +21,7 @@ paths:
   - test/fixtures/seshat/**
   - test/oneiroi/seshat/documents_test.exs
   - test/oneiroi/seshat/index_test.exs
+  - test/oneiroi/seshat/index_refusal_test.exs
   - test/oneiroi/seshat/index_cost_test.exs
   - test/oneiroi/seshat/move_test.exs
   - test/oneiroi/seshat/name_folders_test.exs
@@ -107,6 +108,7 @@ The library stream, `library-<resident_id>`, one per resident: who wrote, adopte
   - *Refused by name.* Only when that read cannot be had (the index not built, the index invalid, a pgvector without iterative scans) or runs past the bound too is the search refused, one message a check with the check named.
   - *Asked for.* The tool's optional argument asks for the approximate read outright, and the answer says it is approximate as asked. The default stays exact; asked with no index to read, it is refused by the same checks.
 
+- **#4 One file the store refuses never holds back the others, nor fails the write that asked the run.** Extends seshat#15. The index tables keep a file's words less what Postgres text cannot hold (a NUL byte, a byte that is not UTF-8), so such a file is indexed and searchable; the repository keeps the file's bytes as written, and its hash and digest are of those bytes, so a later run finds it unchanged. A group whose rows the database still refuses is rolled back and its files written one at a time, and a metadata-only change is written in a transaction of its own, so only the refused file is left unwritten. The run is `ok` and names each refused file by its path with the store's code, never her words; its reason counts them. The file stays changed, so each later run tries it again while the rest of her library is indexed; the write, adoption or fetch that asked the run stands.
 ## Depends on
 
 Boundary deps, as `lib/oneiroi/seshat/library.ex` declares them: agathos-daimon, ethos, gaia, kumbukumbu, nisaba, sima-qian, seshat, seshat/annotations, seshat/citations, seshat/kinds, seshat/tables.
