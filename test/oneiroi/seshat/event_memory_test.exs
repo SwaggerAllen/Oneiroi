@@ -2084,6 +2084,14 @@ defmodule Oneiroi.Seshat.EventMemoryTest do
   test "65.10r4 1f: acts recorded after a placement never count against it", c do
     {n, _} = group(c)
 
+    # Something before it the household cannot reach, so its read checks.
+    write(c, "status", %{
+      "noun" => n,
+      "at" => "2026-12-03T19:00",
+      "status" => "cancelled",
+      "source" => c.private
+    })
+
     obs =
       observe(c, n, "Better than the week before", %{
         "refers" => "last time",
@@ -2093,14 +2101,8 @@ defmodule Oneiroi.Seshat.EventMemoryTest do
 
     assert %{how: "placed", occurrences: [occ]} = placed(c, n, obs, c.house)
 
-    write(c, "status", %{
-      "noun" => n,
-      "at" => "2026-12-17T19:00",
-      "status" => "cancelled",
-      "source" => c.private
-    })
-
-    write(c, "status", %{"noun" => n, "at" => "2026-12-10T19:00", "status" => "cancelled"})
+    # A cancellation recorded after it, which the household reaches.
+    write(c, "status", %{"noun" => n, "at" => "2026-12-17T19:00", "status" => "cancelled"})
 
     assert %{how: "placed", occurrences: [^occ]} = placed(c, n, obs)
     assert %{how: "placed", occurrences: [^occ]} = placed(c, n, obs, c.house)
