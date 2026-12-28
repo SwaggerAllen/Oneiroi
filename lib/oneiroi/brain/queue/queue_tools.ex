@@ -1327,26 +1327,23 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
   defp plugin_text(p) do
     m = p.manifest
 
-    state =
-      cond do
-        p.builtin -> "enabled (built in)"
-        p.enabled -> "enabled"
-        p.conditional != [] -> "conditional: still needs #{Enum.join(p.conditional, "; ")}"
-        true -> "not enabled"
-      end
-
-    settings =
-      case m.settings do
-        [] -> "none"
-        ss -> Enum.map_join(ss, ", ", &"#{&1.name} (set by #{Enum.join(&1.set_by, ", ")})")
-      end
-
-    action =
-      case m.external_action do
-        %{action: a, destination: d} -> "#{a}#{if d, do: " to #{d}", else: ""}"
-        _ -> "none"
-      end
-
-    "#{p.key}@#{p.version} (#{p.plugin}): #{state}. Verbs #{Enum.join(m.verbs, ", ")}; artifact #{m.artifact}; held by #{Enum.join(m.holders, ", ")}; close #{m.close}; external action #{action}; settings #{settings}."
+    "#{p.key}@#{p.version} (#{p.plugin}): #{plugin_state(p)}. Verbs #{Enum.join(m.verbs, ", ")}; artifact #{m.artifact}; held by #{Enum.join(m.holders, ", ")}; close #{m.close}; external action #{action_words(m.external_action)}; settings #{settings_words(m.settings)}."
   end
+
+  defp plugin_state(%{builtin: true}), do: "enabled (built in)"
+  defp plugin_state(%{enabled: true}), do: "enabled"
+
+  defp plugin_state(%{conditional: [_ | _] = needs}),
+    do: "conditional: still needs #{Enum.join(needs, "; ")}"
+
+  defp plugin_state(_p), do: "not enabled"
+
+  defp settings_words([]), do: "none"
+
+  defp settings_words(ss),
+    do: Enum.map_join(ss, ", ", &"#{&1.name} (set by #{Enum.join(&1.set_by, ", ")})")
+
+  defp action_words(%{action: a, destination: nil}), do: a
+  defp action_words(%{action: a, destination: d}), do: "#{a} to #{d}"
+  defp action_words(_none), do: "none"
 end

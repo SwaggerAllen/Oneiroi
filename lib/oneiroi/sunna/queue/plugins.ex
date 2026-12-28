@@ -152,7 +152,7 @@ defmodule Oneiroi.Sunna.Queue.Plugins do
 
       {false, []} ->
         {:error,
-         Error.new(:sunna_queue_plugin_refused, :sunna_queue_plugin_unknown,
+         Error.new(:sunna_queue_plugin_refused, :sunna_queue_plugin_none,
            named: "no activity plugin is #{key}"
          )}
 

@@ -251,10 +251,6 @@ defmodule Oneiroi.Sunna.PluginsRegistryTest do
     }
 
     assert QueueRules.holder_fault([deliver]) =~ "testkit.deliver is held by the platform"
-
-    assert {:error, %{kind: :sunna_queue_holder_refused}} =
-             QueueRules.holders_ok([deliver], :sunna_queue_assign_holder)
-
     # A built-in keeps what its type allowed: any member on a review,
     # nobody yet on anything.
     assert QueueRules.holder_fault([%{type: "review", assignee: @lily}]) == nil

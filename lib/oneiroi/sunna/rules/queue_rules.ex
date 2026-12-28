@@ -310,14 +310,6 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
     end)
   end
 
-  @doc "A step's holder refused by its manifest (sunna/queue#26), at `site`; `:ok` when none is."
-  def holders_ok(specs, site) do
-    case holder_fault(specs) do
-      nil -> :ok
-      named -> {:error, Error.new(:sunna_queue_holder_refused, site, named: named)}
-    end
-  end
-
   @doc """
   The first step naming a plugin no manifest has, or one that does not
   serve its type (sunna/queue#27), named; nil when none does.
@@ -346,22 +338,6 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
         _fine -> nil
       end
     end)
-  end
-
-  @doc "Steps' plugins held to the household's enabled units (`enabled_fault/2`), refused at `site`."
-  def enabled_ok(specs, units, site) do
-    case enabled_fault(specs, units) do
-      nil -> :ok
-      named -> {:error, Error.new(:sunna_queue_plugin_refused, site, named: named)}
-    end
-  end
-
-  @doc "Steps' plugins checked (`plugin_fault/1`), refused at `site`; `:ok` when each is one."
-  def plugins_ok(specs, site) do
-    case plugin_fault(specs) do
-      nil -> :ok
-      named -> {:error, Error.new(:sunna_queue_plugin_refused, site, named: named)}
-    end
   end
 
   # ---- templates (§7) ----
@@ -482,10 +458,18 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   def opening(c, n) do
     with {:ok, layers} <- task_layers(n, c.layers),
          :ok <- no_questions(layers),
-         :ok <- plugins_ok(List.flatten(layers), :sunna_queue_task_plugin),
+         :ok <-
+           fault_ok(
+             plugin_fault(List.flatten(layers)),
+             &Error.new(:sunna_queue_plugin_refused, :sunna_queue_task_plugin, named: &1)
+           ),
          :ok <- task_shape_ok(layers, c.start_layer),
          :ok <- task_builders(List.flatten(layers), c.builders, c.template),
-         :ok <- holders_ok(List.flatten(layers), :sunna_queue_task_holder),
+         :ok <-
+           fault_ok(
+             holder_fault(List.flatten(layers)),
+             &Error.new(:sunna_queue_holder_refused, :sunna_queue_task_holder, named: &1)
+           ),
          do: {:ok, opening_holders(c, layers)}
   end
 
@@ -528,26 +512,33 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
     declared = Map.new(Plugins.settings(spec), &{to_string(&1.name), &1})
 
     Enum.find_value(given, fn {name, value} ->
-      d = declared[to_string(name)]
-
-      cond do
-        is_nil(d) ->
-          "#{step(spec)} has no setting #{name}#{settings_words(declared)}"
-
-        not (witness? or (source in d.set_by and d.set_by != [:witness])) ->
-          "#{step(spec)}: #{name} is the witness's to set"
-
-        not setting_value_ok?(d, value) ->
-          "#{step(spec)}: #{name} is #{d.kind}#{if d[:bound], do: ", at most #{d.bound}", else: ""}"
-
-        true ->
-          nil
-      end
+      one_setting_fault(spec, declared, name, value, source, witness?)
     end)
   end
 
   defp setting_fault(spec, _given, _source, _witness?),
     do: "#{step(spec)}: its settings are a map of name to value"
+
+  defp one_setting_fault(spec, declared, name, value, source, witness?) do
+    d = declared[to_string(name)]
+
+    cond do
+      is_nil(d) ->
+        "#{step(spec)} has no setting #{name}#{settings_words(declared)}"
+
+      not (witness? or (source in d.set_by and d.set_by != [:witness])) ->
+        "#{step(spec)}: #{name} is the witness's to set"
+
+      not setting_value_ok?(d, value) ->
+        "#{step(spec)}: #{name} is #{d.kind}#{bound_words(d)}"
+
+      true ->
+        nil
+    end
+  end
+
+  defp bound_words(%{bound: b}) when not is_nil(b), do: ", at most #{b}"
+  defp bound_words(_d), do: ""
 
   defp settings_words(declared) when declared == %{}, do: ": its plugin declares none"
 
@@ -563,13 +554,12 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   defp setting_value_ok?(%{kind: :boolean}, v), do: is_boolean(v)
   defp setting_value_ok?(_d, v), do: not is_nil(v)
 
-  @doc "Steps' settings checked (`settings_fault/3`), refused at `site`; `:ok` when each is fine."
-  def settings_ok(specs, source, witness?, site) do
-    case settings_fault(specs, source, witness?) do
-      nil -> :ok
-      named -> {:error, Error.new(:sunna_queue_setting_refused, site, named: named)}
-    end
-  end
+  @doc """
+  `:ok` when a check found no fault (`nil`), else the error `refuse`
+  builds from the fault it named: each caller writes its own site.
+  """
+  def fault_ok(nil, _refuse), do: :ok
+  def fault_ok(named, refuse), do: {:error, refuse.(named)}
 
   @doc """
   A step's settings as a viewer reads them (sunna/queue#36): the values
@@ -596,6 +586,7 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   end
 
   @timing ~w(scheduled_for time_zone closes_at)
+  @timing_keys [:scheduled_for, :time_zone, :closes_at]
 
   @doc """
   One step's settings out of a task's `settings` (activity id → its
@@ -603,10 +594,10 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   has none.
   """
   def step_settings(settings, id) when is_map(settings) do
-    Enum.find_value(settings, fn {k, v} ->
-      if to_string(k) == to_string(id) and is_map(v),
-        do: Map.new(v, fn {name, value} -> {to_string(name), value} end)
-    end)
+    case Enum.find(settings, fn {k, v} -> to_string(k) == to_string(id) and is_map(v) end) do
+      {_k, v} -> Map.new(v, fn {name, value} -> {to_string(name), value} end)
+      nil -> nil
+    end
   end
 
   def step_settings(_none, _id), do: nil
@@ -627,7 +618,7 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   """
   def task_timing(task) when is_map(task) do
     case get(task, :timing) do
-      %{} = t -> Map.new(@timing, &{String.to_atom(&1), get(t, String.to_atom(&1))})
+      %{} = t -> Map.new(@timing_keys, &{&1, get(t, &1)})
       _none -> nil
     end
   end
@@ -641,41 +632,44 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   """
   def timing(nil), do: {:ok, nil}
 
-  def timing(given) when is_map(given) do
-    keys = Enum.map(Map.keys(given), &to_string/1)
+  def timing(given) do
+    case timing_fault(given) do
+      nil ->
+        t = Map.new(@timing_keys, &{Atom.to_string(&1), blank_nil(get(given, &1))})
+        t = Map.reject(t, fn {_k, v} -> is_nil(v) end)
+        {:ok, if(t == %{}, do: nil, else: t)}
 
-    with [] <- keys -- @timing,
-         t = Map.new(@timing, &{&1, blank_nil(get(given, String.to_atom(&1)))}),
-         :ok <- instant(t["scheduled_for"], "scheduled_for"),
-         :ok <- instant(t["closes_at"], "closes_at"),
-         :ok <- zone(t["time_zone"]) do
-      t = Map.reject(t, fn {_k, v} -> is_nil(v) end)
-      {:ok, if(t == %{}, do: nil, else: t)}
+      why ->
+        {:error, Error.new(:sunna_queue_invalid, :sunna_queue_task_timing, named: why)}
+    end
+  end
+
+  defp timing_fault(given) when is_map(given) do
+    unknown = Enum.map(Map.keys(given), &to_string/1) -- @timing
+
+    if unknown != [] do
+      "timing has no #{Enum.join(unknown, ", ")}: only #{Enum.join(@timing, ", ")}"
     else
-      [_ | _] = unknown ->
-        {:error, "timing has no #{Enum.join(unknown, ", ")}: only #{Enum.join(@timing, ", ")}"}
-
-      {:error, _why} = error ->
-        error
+      instant_fault(blank_nil(get(given, :scheduled_for)), "scheduled_for") ||
+        instant_fault(blank_nil(get(given, :closes_at)), "closes_at") ||
+        zone_fault(blank_nil(get(given, :time_zone)))
     end
   end
 
-  def timing(_other), do: {:error, "timing is a map of #{Enum.join(@timing, ", ")}"}
+  defp timing_fault(_other), do: "timing is a map of #{Enum.join(@timing, ", ")}"
 
-  defp instant(nil, _name), do: :ok
+  defp instant_fault(nil, _name), do: nil
 
-  defp instant(v, name) when is_binary(v) do
-    case DateTime.from_iso8601(v) do
-      {:ok, _dt, _offset} -> :ok
-      _ -> {:error, "#{name} is an instant in ISO 8601, with its offset"}
+  defp instant_fault(v, name) do
+    case is_binary(v) and DateTime.from_iso8601(v) do
+      {:ok, _dt, _offset} -> nil
+      _ -> "#{name} is an instant in ISO 8601, with its offset"
     end
   end
 
-  defp instant(_v, name), do: {:error, "#{name} is an instant in ISO 8601, with its offset"}
-
-  defp zone(nil), do: :ok
-  defp zone(v) when is_binary(v) and byte_size(v) <= 64, do: :ok
-  defp zone(_v), do: {:error, "time_zone is a zone's name, at most 64 characters"}
+  defp zone_fault(nil), do: nil
+  defp zone_fault(v) when is_binary(v) and byte_size(v) <= 64, do: nil
+  defp zone_fault(_v), do: "time_zone is a zone's name, at most 64 characters"
 
   @doc """
   The first step that is a question, named; nil when none is. A question

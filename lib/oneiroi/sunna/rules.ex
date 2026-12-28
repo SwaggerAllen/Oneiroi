@@ -148,28 +148,16 @@ defmodule Oneiroi.Sunna.Rules do
   @doc "See `QueueRules.holder_fault/1`."
   defexport(holder_fault(specs), span: false, do: QueueRules.holder_fault(specs))
 
-  @doc "See `QueueRules.holders_ok/2`."
-  defexport(holders_ok(specs, site), span: false, do: QueueRules.holders_ok(specs, site))
+  @doc "See `QueueRules.fault_ok/2`."
+  defexport(fault_ok(named, refuse), span: false, do: QueueRules.fault_ok(named, refuse))
 
   @doc "See `QueueRules.enabled_fault/2`."
   defexport(enabled_fault(specs, units), span: false, do: QueueRules.enabled_fault(specs, units))
-
-  @doc "See `QueueRules.enabled_ok/3`."
-  defexport(enabled_ok(specs, units, site),
-    span: false,
-    do: QueueRules.enabled_ok(specs, units, site)
-  )
 
   @doc "See `QueueRules.settings_fault/3`."
   defexport(settings_fault(specs, source, witness?),
     span: false,
     do: QueueRules.settings_fault(specs, source, witness?)
-  )
-
-  @doc "See `QueueRules.settings_ok/4`."
-  defexport(settings_ok(specs, source, witness?, site),
-    span: false,
-    do: QueueRules.settings_ok(specs, source, witness?, site)
   )
 
   @doc "See `QueueRules.settings_seen/3`."
@@ -183,9 +171,6 @@ defmodule Oneiroi.Sunna.Rules do
 
   @doc "See `QueueRules.plugin_fault/1`."
   defexport(plugin_fault(specs), span: false, do: QueueRules.plugin_fault(specs))
-
-  @doc "See `QueueRules.plugins_ok/2`."
-  defexport(plugins_ok(specs, site), span: false, do: QueueRules.plugins_ok(specs, site))
 
   @doc "See `QueueRules.task_builders/3`."
   defexport(task_builders(specs, builders, template),

@@ -162,7 +162,10 @@ defmodule Oneiroi.Sunna.Queue.Task.Holders do
 
       # Who its plugin names among its eligible holders (sunna/queue#26).
       Rules.holder_fault([Map.put(act, :assignee, assignee)]) ->
-        Rules.holders_ok([Map.put(act, :assignee, assignee)], :sunna_queue_assign_holder)
+        Rules.fault_ok(
+          Rules.holder_fault([Map.put(act, :assignee, assignee)]),
+          &Error.new(:sunna_queue_holder_refused, :sunna_queue_assign_holder, named: &1)
+        )
 
       true ->
         :ok

@@ -61,15 +61,25 @@ defmodule Oneiroi.Sunna.Queue.Task.Layers do
          :ok <- no_question_added(layers),
          :ok <- removed_without_open(s, removed),
          :ok <- edited_shape_ok(layers),
-         :ok <- Rules.plugins_ok(List.flatten(layers), :sunna_queue_edit_plugin),
          :ok <-
-           Rules.enabled_ok(
-             List.flatten(layers),
-             c.enabled || Rules.plugins_builtin_units(),
-             :sunna_queue_edit_plugin
+           Rules.fault_ok(
+             Rules.plugin_fault(List.flatten(layers)),
+             &Error.new(:sunna_queue_plugin_refused, :sunna_queue_edit_plugin, named: &1)
+           ),
+         :ok <-
+           Rules.fault_ok(
+             Rules.enabled_fault(
+               List.flatten(layers),
+               c.enabled || Rules.plugins_builtin_units()
+             ),
+             &Error.new(:sunna_queue_plugin_refused, :sunna_queue_edit_enabled, named: &1)
            ),
          :ok <- edit_builders(changed_holders(s, layers), c.builders),
-         :ok <- Rules.holders_ok(changed_holders(s, layers), :sunna_queue_edit_holder) do
+         :ok <-
+           Rules.fault_ok(
+             Rules.holder_fault(changed_holders(s, layers)),
+             &Error.new(:sunna_queue_holder_refused, :sunna_queue_edit_holder, named: &1)
+           ) do
       edited = %E.LayersEdited{
         actor: c.actor,
         at: c.at,

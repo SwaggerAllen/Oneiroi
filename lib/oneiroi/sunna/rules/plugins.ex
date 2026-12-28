@@ -15,8 +15,10 @@ defmodule Oneiroi.Sunna.Rules.Plugins do
 
   # The manifest sources, each a module with `manifests/0`. A plugin's
   # own file adds itself here (checkin, influencer).
-  @sources [Builtin] ++
-             Application.compile_env(:oneiroi, [__MODULE__, :extra_sources], [])
+  # Read at runtime (no compile edge to a source), the test-only unit's
+  # name compiled in from `config/test.exs`.
+  @extra_sources Application.compile_env(:oneiroi, [__MODULE__, :extra_sources], [])
+  defp sources, do: [Builtin | @extra_sources]
 
   @table %{
     "draft" => "queue.draft",
@@ -37,7 +39,7 @@ defmodule Oneiroi.Sunna.Rules.Plugins do
 
   @doc "Every manifest, latest version of each key."
   @spec all() :: [Manifest.t()]
-  def all, do: @sources |> Enum.flat_map(& &1.manifests()) |> Enum.map(&as_manifest/1)
+  def all, do: sources() |> Enum.flat_map(& &1.manifests()) |> Enum.map(&as_manifest/1)
 
   # A source may give its manifests as plain maps (the test-only unit
   # does, naming no module of the rules).

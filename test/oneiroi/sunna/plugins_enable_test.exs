@@ -30,7 +30,8 @@ defmodule Oneiroi.Sunna.PluginsEnableTest do
       h: h,
       andrew: andrew,
       lily: Actor.new(:resident, lily.id),
-      a_lily: "resident:#{lily.id}"
+      a_lily: "resident:#{lily.id}",
+      andrew_member: "witness:#{witness.id}"
     }
   end
 
@@ -230,5 +231,31 @@ defmodule Oneiroi.Sunna.PluginsEnableTest do
 
     assert {:error, %{kind: :sunna_queue_plugin_builtin}} =
              Queue.disable_plugin(ctx.h, "checkin", nil, ctx.andrew)
+  end
+
+  # sunna/queue#26, A21 through the queue: assigning a step, or editing a
+  # task, to a holder its plugin does not name is refused, naming who may.
+  test "A21: an assign or an edit giving a plugin's step to a holder it does not name is refused",
+       ctx do
+    attest_all(ctx.h)
+    :ok = Queue.enable_plugin(ctx.h, "testkit", %{}, nil, ctx.andrew)
+    {:ok, n} = open_pass(ctx, "day-2")
+    act = "#{n}.1"
+
+    assert {:error, %{kind: :sunna_queue_holder_refused} = e} =
+             Queue.assign(ctx.h, n, act, ctx.andrew_member, "his turn", ctx.andrew)
+
+    assert e.details[:named] =~ "testkit.pass is held by a resident"
+
+    assert {:error, %{kind: :sunna_queue_holder_refused} = e} =
+             Queue.edit_layers(
+               ctx.h,
+               n,
+               [[%{id: act, assignee: ctx.andrew_member}]],
+               "his turn",
+               ctx.andrew
+             )
+
+    assert e.details[:named] =~ "testkit.pass is held by a resident"
   end
 end

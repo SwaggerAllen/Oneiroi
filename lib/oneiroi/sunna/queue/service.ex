@@ -262,7 +262,10 @@ defmodule Oneiroi.Sunna.Queue.Service do
         _none -> []
       end
 
-    Rules.settings_ok(specs, source, witness?, :sunna_queue_task_setting)
+    Rules.fault_ok(
+      Rules.settings_fault(specs, source, witness?),
+      &Error.new(:sunna_queue_setting_refused, :sunna_queue_task_setting, named: &1)
+    )
   end
 
   # Each setting given at opening on the template step it names by
@@ -293,13 +296,7 @@ defmodule Oneiroi.Sunna.Queue.Service do
 
   # A task's timing (sunna/queue#36): plain values, each optional.
   defp opening_timing(given) do
-    case Rules.timing(given) do
-      {:ok, timing} ->
-        {:ok, timing}
-
-      {:error, why} ->
-        {:error, Error.new(:sunna_queue_invalid, :sunna_queue_task_timing, named: why)}
-    end
+    Rules.timing(given)
   end
 
   # What opened a task when no person did (sunna/queue#36): given by the

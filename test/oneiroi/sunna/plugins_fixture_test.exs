@@ -11,6 +11,7 @@ defmodule Oneiroi.Sunna.PluginsFixtureTest do
   alias Commanded.Serialization.JsonSerializer
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Queue
+  alias Oneiroi.Sunna.Queue.Household
   alias Oneiroi.Sunna.Queue.Task
   alias Oneiroi.Sunna.Rules.Plugins
 
@@ -55,11 +56,11 @@ defmodule Oneiroi.Sunna.PluginsFixtureTest do
   test "the household's enable and disable fold into its enabled plugins" do
     [_, _, enabled, disabled] = events()
     assert %E.ActivityPluginEnabled{key: "influencer", version: 1} = enabled
-    s = Oneiroi.Sunna.Queue.Household.apply(%Oneiroi.Sunna.Queue.Household{}, enabled)
+    s = Household.apply(%Household{}, enabled)
     assert s.plugins == %{"influencer" => 1}
-    assert Oneiroi.Sunna.Queue.Household.enabled?(s, "influencer")
-    s = Oneiroi.Sunna.Queue.Household.apply(s, disabled)
-    refute Oneiroi.Sunna.Queue.Household.enabled?(s, "influencer")
-    assert Oneiroi.Sunna.Queue.Household.enabled?(s, "queue")
+    assert Household.enabled?(s, "influencer")
+    s = Household.apply(s, disabled)
+    refute Household.enabled?(s, "influencer")
+    assert Household.enabled?(s, "queue")
   end
 end

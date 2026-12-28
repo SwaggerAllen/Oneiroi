@@ -141,39 +141,10 @@ defmodule Oneiroi.Sunna.Queue.Household do
             {:error,
              Error.new(:sunna_queue_builder_required, :sunna_queue_template_builder, named: named)}
 
-          # A plugin it names is one, serving its verb (sunna/queue#27).
-          named = Rules.plugin_fault(Rules.template_holders(layers)) ->
-            {:error,
-             Error.new(:sunna_queue_plugin_refused, :sunna_queue_template_plugin, named: named)}
-
-          # A plugin it names is one enabled here (sunna/queue#34).
-          named = Rules.enabled_fault(Rules.template_holders(layers), enabled(s)) ->
-            {:error,
-             Error.new(:sunna_queue_plugin_refused, :sunna_queue_template_plugin, named: named)}
-
-          # Its settings each one its plugin lets the template give, a
-          # witness's only from a witness (sunna/queue#36).
-          named =
-              Rules.settings_fault(
-                Rules.template_holders(layers),
-                :template,
-                c.actor.kind == :witness
-              ) ->
-            {:error,
-             Error.new(:sunna_queue_setting_refused, :sunna_queue_template_setting, named: named)}
-
-          # A fixed holder its plugin's manifest does not name (sunna/queue#26).
-          named = Rules.holder_fault(Rules.template_holders(layers)) ->
-            {:error,
-             Error.new(:sunna_queue_holder_refused, :sunna_queue_template_holder, named: named)}
-
-          # A question is asked beside a step of a task, never written into
-          # a template (sunna#157).
-          named = Rules.question_fault(Rules.template_holders(layers)) ->
-            {:error,
-             Error.new(:sunna_queue_question_refused, :sunna_queue_template_question,
-               named: named
-             )}
+          # Its steps' plugins, settings and holders (sunna/queue#26 to
+          # #36), and no question in it (sunna#157).
+          match?({:error, _}, checked = template_steps_ok(s, c, layers)) ->
+            checked
 
           true ->
             %E.TemplateDefined{
@@ -203,7 +174,11 @@ defmodule Oneiroi.Sunna.Queue.Household do
 
     with :ok <- task_head_ok(s, c),
          {:ok, layers} <- Rules.opening(c, n),
-         :ok <- enabled_ok(s, List.flatten(layers), :sunna_queue_task_plugin) do
+         :ok <-
+           Rules.fault_ok(
+             Rules.enabled_fault(List.flatten(layers), enabled(s)),
+             &Error.new(:sunna_queue_plugin_refused, :sunna_queue_task_enabled, named: &1)
+           ) do
       %E.TaskNumbered{
         actor: c.actor,
         at: c.at,
@@ -502,15 +477,50 @@ defmodule Oneiroi.Sunna.Queue.Household do
 
   # ---- activity plugins' checks (sunna/queue#34) ----
 
+  defp no_question(nil), do: :ok
+
+  defp no_question(named),
+    do:
+      {:error,
+       Error.new(:sunna_queue_question_refused, :sunna_queue_template_question, named: named)}
+
+  # A template's steps held to their plugins: each plugin one, serving its
+  # verb (sunna/queue#27) and enabled here (#34); its settings each one
+  # its plugin lets the template give, a witness's only from a witness
+  # (#36); a fixed holder one its manifest names (#26).
+  # A question is asked beside a step of a task, never written into a
+  # template (sunna#157).
+  defp template_steps_ok(s, c, layers) do
+    steps = Rules.template_holders(layers)
+
+    with :ok <- no_question(Rules.question_fault(steps)),
+         :ok <-
+           Rules.fault_ok(
+             Rules.plugin_fault(steps),
+             &Error.new(:sunna_queue_plugin_refused, :sunna_queue_template_plugin, named: &1)
+           ),
+         :ok <-
+           Rules.fault_ok(
+             Rules.enabled_fault(steps, enabled(s)),
+             &Error.new(:sunna_queue_plugin_refused, :sunna_queue_template_enabled, named: &1)
+           ),
+         :ok <-
+           Rules.fault_ok(
+             Rules.settings_fault(steps, :template, c.actor.kind == :witness),
+             &Error.new(:sunna_queue_setting_refused, :sunna_queue_template_setting, named: &1)
+           ),
+         do:
+           Rules.fault_ok(
+             Rules.holder_fault(steps),
+             &Error.new(:sunna_queue_holder_refused, :sunna_queue_template_holder, named: &1)
+           )
+  end
+
   @doc "Whether an enable unit is enabled in a household's state: a built-in always (sunna/queue#34)."
   def enabled?(s, unit), do: Rules.plugins_builtin?(unit) or Map.has_key?(s.plugins || %{}, unit)
 
   @doc "The enable units enabled in a household's state, the built-ins first."
   def enabled(s), do: Rules.plugins_builtin_units() ++ Map.keys(s.plugins || %{})
-
-  # Every step's plugin is of a unit enabled here (sunna/queue#34); a step
-  # with none opens its verb's own, a built-in.
-  defp enabled_ok(s, specs, site), do: Rules.enabled_ok(specs, enabled(s), site)
 
   defp unit_version(key) do
     case Rules.plugins_of_unit(key) do

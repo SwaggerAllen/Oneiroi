@@ -6,7 +6,7 @@ defmodule Oneiroi.Repo.Migrations.SunnaQueueActivityPlugins do
   # what opened it when no person did; the household's enabled plugins.
   def change do
     alter table(:sunna_queue_activity) do
-      add(:plugin, :string)
+      add(:plugin, :text)
       add(:settings, :map)
     end
 
