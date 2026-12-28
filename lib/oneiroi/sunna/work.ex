@@ -46,6 +46,9 @@ defmodule Oneiroi.Sunna.Work do
   @doc "Brings a task with no backlog place up to date: nothing-to-do skips, then its ready steps started (sunna/work#9, sunna/queue#35)."
   defexport(advance_steps(household_id, task), do: StepRuns.advance(household_id, task))
 
+  @doc "Her steps of a task that never ran because she could not be woken, in words, or nil (sunna/work#9)."
+  defexport(never_ran(household_id, task), do: StepRuns.never_ran(household_id, task))
+
   @doc "Settles each activity of the task whose plugin declares a settlement (sunna/queue#37); `:ok` once all have."
   defexport(settle_task(household_id, task), do: StepRuns.settle(household_id, task))
 

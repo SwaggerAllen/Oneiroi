@@ -391,13 +391,13 @@ defmodule Oneiroi.Xenia do
 
   @doc "What the reader may claim now, for the reader (xenia#27, #28); one task's when named."
   @spec presence_due(String.t(), pos_integer() | nil) :: [map()]
-  defexport(presence_due(resident_id, task \\ nil), do: Presence.due(resident_id, task))
+  defexport(presence_due(resident_id, task \\ nil), do: Influencer.due(resident_id, task))
 
   @doc "The reader claims an interaction before posting it, with its attempt token (xenia#27)."
   @spec claim_interaction(String.t(), pos_integer(), String.t(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
   defexport(claim_interaction(resident_id, number, token, actor),
-    do: ok(Presence.claim(resident_id, number, token, actor))
+    do: ok(Influencer.claim(resident_id, number, token, actor))
   )
 
   @doc "A claim settled sent (the reader, with its token), or one nobody settled (the witness)."

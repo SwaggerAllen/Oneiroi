@@ -1339,104 +1339,6 @@ defmodule Oneiroi.Sunna.Queue.Service do
     do: {:error, Error.new(:sunna_queue_no_such_template, :sunna_queue_template_gate_absent)}
 
   @doc """
-  A template's gate sheet (sunna/queue#29, #30), as `viewer` may act on
-  it: `gate_sheet/3`'s shape, each review named by its position
-  (`"2.1"`) and pending, a drop offered to a witness alone (the check the
-  template's definition refuses by), an add at any layer to any member,
-  and the template's drops, each standing one offering an add in front
-  of the step it names while that step is still there.
-  """
-  def template_gate_sheet(household_id, name, %Actor{} = viewer) do
-    with :ok <- member(household_id, viewer),
-         %{} = t <- Reads.template(household_id, name) || no_template() do
-      layers = t.layers["layers"] || []
-      at = fn pos -> template_step(layers, pos) end
-
-      reviews =
-        for {layer, i} <- Enum.with_index(layers),
-            {spec, j} <- Enum.with_index(layer),
-            Rules.get(spec, :type) == "review" do
-          guards = template_guarded(layers, i, spec)
-
-          %{
-            id: "#{i + 1}.#{j + 1}",
-            name: Rules.get(spec, :name),
-            holder: Rules.get(spec, :assignee) || Rules.get(spec, :role),
-            layer: i + 1,
-            state: "pending",
-            guards: guards,
-            drop: template_drop_offer(name, viewer),
-            add: :offered,
-            drop_words:
-              Rules.gates_drop_words(spec) ||
-                Enum.find_value(guards, &Rules.gates_drop_words(at.(&1))),
-            by: nil,
-            note: nil,
-            at: nil
-          }
-        end
-
-      %{
-        template: name,
-        reviews: reviews,
-        dropped: Enum.map(t.layers["drops"] || [], &template_drop(&1, layers)),
-        add_at: for(p <- 1..(length(layers) + 1), do: %{position: p, add: :offered})
-      }
-    end
-  end
-
-  defp template_step(layers, pos) do
-    [i, j] = pos |> String.split(".") |> Enum.map(&String.to_integer/1)
-    layers |> Enum.at(i - 1, []) |> Enum.at(j - 1)
-  end
-
-  defp template_guarded(layers, i, review) do
-    for {a, j} <- Enum.with_index(Enum.at(layers, i + 1) || []),
-        Rules.plugins_gated?(a),
-        Rules.gates_guards?(review, a),
-        do: "#{i + 2}.#{j + 1}"
-  end
-
-  # The words are the template definition's own refusal (sunna/queue#29).
-  defp template_drop_offer(_name, %Actor{kind: :witness}), do: :offered
-
-  defp template_drop_offer(name, _viewer),
-    do:
-      {:refused,
-       "dropping a gate on the template #{name} is the witness's alone; ask him with a queue question"}
-
-  defp template_drop(d, layers) do
-    sig = Rules.get(d, :gated_signature)
-
-    gated =
-      for {layer, i} <- Enum.with_index(layers),
-          {a, j} <- Enum.with_index(layer),
-          is_map(sig) and Rules.gates_signature(a) == stringify_keys(sig),
-          do: "#{i + 1}.#{j + 1}"
-
-    ended = Rules.get(d, :ended)
-
-    %{
-      id: Rules.get(d, :id),
-      review: Rules.get(d, :review),
-      gated: gated,
-      actor: Rules.get(d, :actor),
-      note: Rules.get(d, :note),
-      at: Rules.get(d, :at),
-      ended: ended,
-      finishes: [],
-      add:
-        cond do
-          is_map(ended) -> {:refused, "ended by #{Rules.get(ended, :actor)}"}
-          gated == [] -> {:refused, "what it named is gone"}
-          true -> :offered
-        end
-    }
-  end
-
-  defp stringify_keys(map), do: Map.new(map, fn {k, v} -> {to_string(k), v} end)
-
-  @doc """
   A task's gate sheet (sunna/queue#29), as `viewer` may act on it: each
   review's state, holder and layer, the person and note behind its state,
   the one action valid now (decided by the checks the gate act refuses
@@ -1561,14 +1463,16 @@ defmodule Oneiroi.Sunna.Queue.Service do
   def drop_settled(household_id, task, %Actor{} = actor, note) do
     case Reads.task(household_id, task) do
       %{task: %{status: "open"}} ->
-        with :ok <- Ports.impl!(:settlement).settle_task(household_id, task),
+        port = Ports.impl!(:settlement)
+
+        with :ok <- port.settle_task(household_id, task),
              {:ok, _} <-
                TaskMoves.dispatch_move(%C.DropTask{
                  actor: actor,
                  at: Clock.now(),
                  id: household_id,
                  task: task,
-                 note: note
+                 note: with_never_ran(note, port.never_ran(household_id, task))
                }),
              do: :ok
 
@@ -1576,6 +1480,11 @@ defmodule Oneiroi.Sunna.Queue.Service do
         :ok
     end
   end
+
+  # A step that never ran because its holder could not be woken is named
+  # on the drop, so its history says why (A50).
+  defp with_never_ran(note, nil), do: note
+  defp with_never_ran(note, words), do: "#{note}. #{words}"
 
   # The settlement a drop waits for (sunna/queue#37), for a member's drop:
   # a member who may not drop it is refused by the drop itself.

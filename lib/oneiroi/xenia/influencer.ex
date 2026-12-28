@@ -231,7 +231,24 @@ defmodule Oneiroi.Xenia.Influencer do
           to_string(Map.get(a, :status) || Map.get(a, "status")) not in ~w(dropped skipped)
       end)
 
-  defp gated?(ctx) do
+  defp gated?(%{household_id: h, task: %{number: n}} = ctx) when is_binary(h) do
+    case Oneiroi.Sunna.queue_task(h, n) do
+      %{layers: layers} ->
+        gated?(%{
+          ctx
+          | task: Map.put(ctx.task, :acts, Enum.map(List.flatten(layers), &queue_act/1))
+        })
+
+      _none ->
+        ledger_gated?(ctx)
+    end
+  end
+
+  defp gated?(ctx), do: ledger_gated?(ctx)
+
+  defp queue_act(a), do: %{plugin: a.plugin, status: a.status}
+
+  defp ledger_gated?(ctx) do
     case own_pass(ctx) do
       {:ok, pass} -> not is_nil(Presence.pass(ctx.resident_id, pass.number).review_act)
       _ -> false
@@ -415,6 +432,77 @@ defmodule Oneiroi.Xenia.Influencer do
     end
   end
 
+  @doc """
+  What the reader may claim now (xenia#27): the ledger's due list, less
+  what belongs to a delivery whose queue step is not taken, such as one
+  returned to waiting by a gate added in front of it (sunna/queue#29).
+  """
+  @spec due(String.t(), pos_integer() | nil) :: [map()]
+  def due(resident_id, task \\ nil) do
+    resident_id
+    |> Presence.due(task)
+    |> Enum.reduce({[], %{}}, fn d, {kept, seen} ->
+      pass = interaction_pass(resident_id, d.number)
+      {live, seen} = delivery_live(resident_id, pass, seen)
+      {if(live, do: [d | kept], else: kept), seen}
+    end)
+    |> elem(0)
+    |> Enum.reverse()
+  end
+
+  @doc """
+  The reader's claim before it posts (xenia#27), refused while the
+  interaction's delivery step is not taken in its task: returned to
+  waiting by a gate added in front of it, nothing is claimed until the
+  delivery opens again.
+  """
+  def claim(resident_id, number, token, %Actor{} = actor) do
+    case delivery_live(resident_id, interaction_pass(resident_id, number), %{}) do
+      {false, _} ->
+        {:error,
+         Error.new(:xenia_presence_delivery_closed, :xenia_presence_claim_delivery_not_taken,
+           number: number
+         )}
+
+      {true, _} ->
+        Presence.claim(resident_id, number, token, actor)
+    end
+  end
+
+  # Whether a pass's delivery step is taken in its task's queue; a pass
+  # whose delivery the ledger has not bound is the ledger's to refuse.
+  defp delivery_live(_resident_id, nil, seen), do: {true, seen}
+
+  defp delivery_live(resident_id, n, seen) do
+    case Map.fetch(seen, n) do
+      {:ok, live} ->
+        {live, seen}
+
+      :error ->
+        live =
+          case Presence.pass(resident_id, n) do
+            %{deliver_act: act, household: h, task: task}
+            when is_binary(act) and is_binary(h) and is_integer(task) ->
+              act_status(h, task, act) in [nil, "active"]
+
+            _unbound ->
+              true
+          end
+
+        {live, Map.put(seen, n, live)}
+    end
+  end
+
+  defp act_status(h, task, act) do
+    case Oneiroi.Sunna.queue_task(h, task) do
+      %{layers: layers} ->
+        Enum.find_value(List.flatten(layers), &(&1.act_id == act && &1.status))
+
+      _none ->
+        nil
+    end
+  end
+
   @doc "A claim settled sent, a failure, or his retry, then the delivery's finish when its set has settled (xenia#27)."
   def settled(resident_id, {:ok, events}) do
     follow_up(resident_id, events)
@@ -471,13 +559,32 @@ defmodule Oneiroi.Xenia.Influencer do
         %{
           outcome: "approved",
           note: "#{approved} approved, #{passed} passed",
-          pin: "presence:#{resident_id}/pass-#{n}"
+          pin: record_pin(resident_id, n)
         },
         Actor.platform()
       )
       |> logged("the review's close")
     end
   end
+
+  # The pin the review directly in front of the delivery approved, a
+  # review a person added included (sunna/queue#28); nil when none did.
+  defp approved_pin(h, task, act) do
+    with %{layers: layers} <- Oneiroi.Sunna.queue_task(h, task),
+         i when is_integer(i) <-
+           Enum.find_index(layers, fn l -> Enum.any?(l, &(&1.act_id == act)) end),
+         true <- i > 0 do
+      layers
+      |> Enum.at(i - 1)
+      |> Enum.find_value(&(&1.type == "review" && &1.status == "done" && &1.approved_pin))
+    else
+      _none -> nil
+    end
+  end
+
+  # The ledger's record of a pass's day: the revision the review approves
+  # and the delivery is finished on (xenia#28).
+  defp record_pin(resident_id, n), do: "presence:#{resident_id}/pass-#{n}"
 
   # The delivery finishes once the day's decisions are closed and every
   # interaction of its set has settled (xenia#27, #29).
@@ -487,7 +594,15 @@ defmodule Oneiroi.Xenia.Influencer do
     with %{deliver_act: act, household: h, task: task} when is_binary(act) and is_binary(h) <-
            Presence.pass(resident_id, n),
          {:done, note} <- delivery(resident_id, n) do
-      Oneiroi.Sunna.queue_finish(h, task, act, %{note: note}, Actor.platform())
+      # Done on the revision its review approved, the day's record, or
+      # under a recorded drop on the same (sunna/queue#28, #30).
+      Oneiroi.Sunna.queue_finish(
+        h,
+        task,
+        act,
+        %{note: note, pin: approved_pin(h, task, act) || record_pin(resident_id, n)},
+        Actor.platform()
+      )
       |> logged("the delivery's finish")
     end
   end

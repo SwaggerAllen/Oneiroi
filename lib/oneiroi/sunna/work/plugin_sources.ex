@@ -27,7 +27,10 @@ defmodule Oneiroi.Sunna.Work.PluginSources do
 
   @doc "The plugin's root in her repository (sunna/queue#39)."
   @spec root(Manifest.t()) :: String.t()
-  def root(%Manifest{key: key}), do: "work/#{key}/"
+  # One root per plugin (sunna/queue#39), its enable unit's name: the
+  # activities of one plugin in one task share its folder, influencer's
+  # review and delivery reading the file its pass wrote.
+  def root(%Manifest{plugin: unit}), do: "work/#{unit}/"
 
   @doc "The task's folder under the plugin's root: its per-task files and its run folder (sunna/queue#40)."
   @spec task_folder(Manifest.t(), pos_integer()) :: String.t()
@@ -92,28 +95,53 @@ defmodule Oneiroi.Sunna.Work.PluginSources do
   def timing(t), do: Map.get(t, :timing)
 
   # The declared files, read at one commit: `%{name => %{citation, pin,
-  # frontmatter, body, text}}`, a file not there left out.
+  # frontmatter, body, text}}`, a file not there left out, each under its
+  # path too (a root file and a task's may share a name; the task's wins
+  # the name). The files are its plugin's, every activity of it reading
+  # the same task folder (sunna/queue#39): influencer's review and
+  # delivery read the state file its pass declares.
   defp state(nil, _m, _n), do: %{}
-  defp state(_id, %Manifest{state_files: []}, _n), do: %{}
 
   defp state(resident_id, m, n) do
-    named = Map.new(m.state_files, &{path(m, n, &1), &1.name})
+    case unit_files(m) do
+      [] -> %{}
+      declared -> read_state(resident_id, m, n, declared)
+    end
+  end
+
+  defp unit_files(m) do
+    m.plugin
+    |> Rules.plugins_of_unit()
+    |> Enum.flat_map(& &1.state_files)
+    |> Enum.concat(m.state_files)
+    |> Enum.uniq_by(&{&1.scope, &1.name})
+    |> Enum.sort_by(&if(&1.scope == :task, do: 1, else: 0))
+  end
+
+  defp read_state(resident_id, m, n, declared) do
+    order = Enum.map(declared, &path(m, n, &1))
+    named = Map.new(declared, &{path(m, n, &1), &1.name})
 
     with {:ok, %{commit: commit, files: files}} <-
            files(resident_id, :read, %{paths: Map.keys(named), at: nil}),
          {:ok, slug} <- files(resident_id, :slug, %{}) do
-      for {path, text} <- files, into: %{} do
-        {front, body} = frontmatter(text)
+      read =
+        for {path, text} <- files, into: %{} do
+          {front, body} = frontmatter(text)
 
-        {named[path],
-         %{
-           citation: citation(slug, path),
-           pin: commit,
-           frontmatter: front,
-           body: body,
-           text: text,
-           path: path
-         }}
+          {path,
+           %{
+             citation: citation(slug, path),
+             pin: commit,
+             frontmatter: front,
+             body: body,
+             text: text,
+             path: path
+           }}
+        end
+
+      for path <- order, f = read[path], reduce: read do
+        acc -> Map.put(acc, named[path], f)
       end
     else
       _unread -> %{}

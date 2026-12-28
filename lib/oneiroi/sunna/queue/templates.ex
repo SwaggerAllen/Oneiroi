@@ -142,6 +142,45 @@ defmodule Oneiroi.Sunna.Queue.Templates do
             }
           ]
         ]
+      },
+      # Influencer's day (xenia#26): the pass held by the resident the
+      # opener or the schedule names, the witness's review in front of
+      # the delivery, naming its destination and action (sunna/queue#28),
+      # and the delivery, the reader sending as the witness's hands.
+      "influencer-day" => %{
+        title: "A day of presence on Substack",
+        layers: [
+          [
+            %{
+              name: "The day's pass",
+              type: "influencer-pass",
+              plugin: "influencer.pass",
+              role: "resident",
+              artifact: "day"
+            }
+          ],
+          [
+            %{
+              name: "His decisions",
+              type: "review",
+              plugin: "influencer.review",
+              role: "witness",
+              artifact: "day",
+              destination: "substack",
+              action: "send"
+            }
+          ],
+          [
+            %{
+              name: "Send what he approved",
+              type: "influencer-deliver",
+              plugin: "influencer.deliver",
+              role: "witness",
+              artifact: "day",
+              destination: "substack"
+            }
+          ]
+        ]
       }
     }
   end

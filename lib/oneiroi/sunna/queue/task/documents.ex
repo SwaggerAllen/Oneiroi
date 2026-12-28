@@ -129,7 +129,8 @@ defmodule Oneiroi.Sunna.Queue.Task.Documents do
 
   # The task's owner, a witness, or the holder of an activity on the slot,
   # her Claude Code's counting as hers (sunna#117); or the platform, with
-  # a step's result (sunna/checkins#8).
+  # a step's result (sunna/checkins#8, a plugin step's folder citation
+  # as its run closes it, sunna/queue#40).
   defp may_fill?(s, task, held, actor) do
     mine = me(actor)
 

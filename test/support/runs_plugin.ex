@@ -73,7 +73,7 @@ defmodule Oneiroi.Test.RunsPlugin do
     %{
       key: key,
       version: 1,
-      plugin: "test-runs",
+      plugin: "test.runs",
       verbs: [verb],
       artifact: :folder,
       holders: holders,

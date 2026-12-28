@@ -1154,13 +1154,6 @@ defmodule Oneiroi.Sunna do
     do: Queue.gate_sheet(household_id, task, viewer)
   )
 
-  @doc "A template's gate sheet (sunna/queue#29), as the viewer may act on it."
-  @spec queue_template_gate_sheet(String.t(), String.t(), Oneiroi.Actor.t()) ::
-          map() | {:error, term()}
-  defexport(queue_template_gate_sheet(household_id, name, viewer),
-    do: Queue.template_gate_sheet(household_id, name, viewer)
-  )
-
   @doc "Drops a task, with a note; it counts as complete for what waits on it."
   @spec queue_drop(String.t(), pos_integer(), String.t(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}

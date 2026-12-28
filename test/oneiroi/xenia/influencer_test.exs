@@ -173,9 +173,10 @@ defmodule Oneiroi.Xenia.InfluencerTest do
     assert {:refused, "a done influencer.pass is not reopened" <> _} = pass.returns.reopen
     assert {:refused, "a done influencer.review is not reopened" <> _} = review.returns.reopen
 
-    assert Enum.map(pass.state_files, & &1.name) == [
-             "work/influencer/state.md",
-             "work/influencer/task-<n>/state.md"
+    # Under the plugin's root, work/influencer/ (sunna/queue#39).
+    assert Enum.map(pass.state_files, &{&1.scope, &1.name}) == [
+             {:root, "state.md"},
+             {:task, "state.md"}
            ]
 
     assert review.holders == [:witness] and review.nothing_to_do and
