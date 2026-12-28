@@ -980,9 +980,13 @@ it, straight to the list, unless the step back is already the list.
     he may read and write it; a session locked to him (she has not agreed,
     it opened before her yes, or she is another witness's resident) shows
     that it exists, with no words and no box, and its words are never
-    asked for; a closed task's sessions read without a box; a resident
-    with no session yet gets one on his first message, where the server
-    allows it; the worker's entry shows its state and her coder's posts in
+    asked for, and one locked while he has it open drops its words at
+    once and reads as locked; a closed task's sessions read without a box;
+    a resident with no session yet reads "no session yet", in the list and
+    in her entry, never that a session exists: where the server says he
+    may write to her, the box shows and his first message opens her
+    session and then sends, his words staying in the box if the send
+    fails; where she has not agreed, there is no box; the worker's entry shows its state and her coder's posts in
     the task's threads, with no box, naming `@T<n>-<resident>-coder`.
   - **Questions** (client#34; built at `#/work/questions`): every queue question, filtered by
     answerer, task and open or answered; each row the decision asked, who
