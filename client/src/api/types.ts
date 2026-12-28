@@ -23,6 +23,10 @@ import type {
   WorkRun,
   QueueQuestion,
   QueueReset,
+  QueueActivity,
+  QueueSpec,
+  QueueTask,
+  QueueTaskPage,
 } from './generated';
 
 // A regression test's three texts, the body that writes or changes one.
@@ -212,3 +216,169 @@ export interface PausedWorkRun {
   title: string;
 }
 
+
+// ---- Task #150: activity plugins (sunna/queue#26 to #36, sunna/checkins#3, #6) ----
+// Written by hand until the server's schemas carry them: the client was
+// built against the contract before the server's JSON was wired, so
+// `mix oneiroi.client_types` has nothing to render yet. Each field is
+// optional on the shapes it extends, so a server from before reads as
+// nothing to show. Once the *JSON modules carry these, generate them and
+// delete these copies.
+
+/** A step's frozen setting (sunna/queue#36): its value only to its holder and the witnesses (A86). */
+export interface StepSetting {
+  key: string;
+  label: string;
+  set: boolean;
+  /** The viewer may read it: the step's holder or a witness. */
+  readable: boolean;
+  /** Null unless readable. */
+  value: string | null;
+  witness_only: boolean;
+}
+
+/** What an activity row carries of its plugin (sunna/queue#27, #29, #36). */
+export interface ActivityPluginFacts {
+  /** `<key>@<version>`. */
+  plugin?: string | null;
+  /** Its plugin's suggested reviews, advice only: applying one is the gate act. */
+  suggested_reviews?: { words: string }[];
+  settings?: StepSetting[];
+}
+
+export type PluggedActivity = QueueActivity & ActivityPluginFacts;
+
+/** The schedule that opened a task (sunna/checkins#3; the task's `opened_by` is who opened it, a string), and its timing (sunna/queue#36). */
+export interface TaskSchedule {
+  key: string;
+  label: string | null;
+  occurrence: string;
+}
+
+export interface TaskTiming {
+  scheduled_for: string | null;
+  time_zone: string | null;
+  closes_at: string | null;
+}
+
+export type ScheduledTask = QueueTask & { schedule?: TaskSchedule | null; timing?: TaskTiming | null };
+
+/** A review's state on the gate sheet (sunna/queue#29); `ran`: guarding a gated activity that is done. */
+export type GateState = 'pending' | 'active' | 'decided' | 'reopened' | 'waived' | 'skipped' | 'ran';
+
+/** Whether an action is valid now: offered; refused with the server's words; or not shown (no words). */
+export interface GateOffer {
+  offered: boolean;
+  refusal: string | null;
+}
+
+export interface GateRow {
+  act_id: string;
+  name: string | null;
+  holder: string;
+  layer: number;
+  state: GateState;
+  /** Its state in the server's words, with the actor and note behind it. */
+  line: string;
+  /** The gated activity it stands in front of. */
+  guards: string | null;
+  drop: GateOffer;
+  add_before: GateOffer;
+  add_after: GateOffer;
+  /** The guarded plugin's words for what a drop means (xenia#29), shown before Save. */
+  drop_consequence: string | null;
+}
+
+/** A recorded drop (sunna/queue#30). */
+export interface GateDrop {
+  drop_id: string;
+  review: { act_id: string; artifact: string | null; destination: string | null; action: string | null };
+  guarded: string | null;
+  actor: string;
+  note: string;
+  at: string;
+  line: string;
+  ended: { at: string; by: string; review: string } | null;
+  add_here: GateOffer;
+}
+
+export interface GateSheet {
+  reviews: GateRow[];
+  dropped: GateDrop[];
+}
+
+export type GatedTaskPage = QueueTaskPage & { gates?: GateSheet };
+
+/** The gate act's body (sunna/queue#29): one add or one drop, its note required. */
+export type GateAct =
+  | { op: 'drop'; review: string; note: string }
+  | {
+      op: 'add';
+      before?: string;
+      after?: string;
+      /** Add a gate here: in front of the drop's activity, ending the drop (sunna/queue#30). */
+      ends_drop?: string;
+      assignee: string;
+      name?: string;
+      artifact?: string | null;
+      destination?: string | null;
+      action?: string | null;
+      note: string;
+    };
+
+/** An activity plugin as the house lists it (sunna/queue#34). */
+export interface ActivityPluginListed {
+  key: string;
+  version: number;
+  title: string;
+  about: string;
+  builtin: boolean;
+  state: 'enabled' | 'available' | 'conditional';
+  needs: { key: string; words: string; met: boolean }[];
+  activities: { key: string; verbs: string[]; holders: string; gated: boolean }[];
+  asks: { key: string; label: string; kind: 'resident' }[];
+  enabled: { by: string; at: string; note: string | null } | null;
+}
+
+/** A template step as the overview lists it, with its plugin (sunna/queue#27, #36). */
+export type PluggedSpec = QueueSpec & { plugin?: string | null; each_resident?: boolean };
+
+/** A schedule that names a template (sunna/checkins#3): never a plugin (A56). */
+export interface TemplateSchedule {
+  key: string;
+  label: string;
+  time: string;
+  clock: { kind: 'resident'; resident_id: string; name: string; zone: string } | { kind: 'household'; zone: string };
+  template: string;
+  project: string;
+  holders: Record<string, string>;
+  settings: ScheduleSetting[];
+  /** Its holds (sunna/checkins#6): only on a resident's clock. */
+  holds: { quiet_hours: boolean; digest: boolean };
+  last_day: string | null;
+  last_outcome: string | null;
+}
+
+export interface ScheduleSetting {
+  step: string;
+  key: string;
+  value: string;
+}
+
+export interface TemplateSchedules {
+  zone: string;
+  schedules: TemplateSchedule[];
+}
+
+/** What setting a schedule sends. */
+export interface ScheduleBody {
+  label: string;
+  time: string;
+  clock: { kind: 'resident'; resident_id: string } | { kind: 'household' };
+  template: string;
+  project: string;
+  holders: Record<string, string>;
+  settings: ScheduleSetting[];
+  holds: { quiet_hours: boolean; digest: boolean };
+  note?: string;
+}
