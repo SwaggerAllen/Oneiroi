@@ -12,6 +12,11 @@ type Act = (act: NounStatementAct) => void;
 const PARTS: Record<string, string> = { what: 'What it is', why: 'Why it matters', done: 'Done looks like', status: 'Status' };
 const STATUSES = ['open', 'met', 'set_aside', 'replaced'];
 const his = (kind: string) => kind === 'goal' || kind === 'project';
+// Each part's domain, as its labels carry it (kumbukumbu/memory#9).
+const domainOf = (p: NounPart) => {
+  const names = (p.labels ?? []).map(l => l.domain ?? (l.kind === 'common_room' ? 'common room' : l.kind ?? '')).filter(Boolean);
+  return names.length ? names.join(', ') : 'common room';
+};
 
 export function Nouns({ residentId, target, onOpen, onBack }: Props) {
   const query = useQuery({ queryKey: recordsKey(residentId, 'nouns'), queryFn: () => api.nouns(residentId), gcTime: 0 });
@@ -111,7 +116,7 @@ function Start({ act, busy }: { act: Act; busy: boolean }) {
 
 function Offer({ part, noun, on, act, busy }: { part: NounPart; noun?: string; on?: string; act: Act; busy: boolean }) {
   return <article className={css.card} id={part.id}>
-    <div className={css.meta}>Written by her · offered to you{on && ` · on ${on}`} · {part.state}</div>
+    <div className={css.meta}>Written by her · offered to you{on && ` · on ${on}`} · {part.state} · {domainOf(part)}</div>
     <p>{part.text}</p>
     {part.state === 'offered' && <>
       <button className={css.quiet} disabled={busy} onClick={() => act({ op: 'adopt', noun, part: part.id })}>Adopt as yours</button>
@@ -143,7 +148,7 @@ function Statement({ doc, docs, act, busy }: { doc: NounDocument; docs: NounDocu
     <h2 className={css.cardHeading}>Your statement</h2>
     {parts.length === 0 && <p className={css.note}>No current statement.</p>}
     {parts.map(p => <article key={p.id} id={p.id}>
-      <div className={css.meta}>{PARTS[p.part ?? ''] ?? p.part} · his · {p.written_at ?? p.recorded}{p.status && ` · ${p.status.replaceAll('_', ' ')}`}</div>
+      <div className={css.meta}>{PARTS[p.part ?? ''] ?? p.part} · his · {p.written_at ?? p.recorded}{p.status && ` · ${p.status.replaceAll('_', ' ')}`} · {domainOf(p)}</div>
       <p>{p.text}</p>
       {p.part !== 'status' && <Words label="Change" initial={p.text} busy={busy} onSave={text => act({ op: 'state', noun, part: p.part, text, revises: p.statement ?? p.id })} />}
       <button className={css.quiet} disabled={busy} onClick={() => act({ op: 'withdraw', noun, part: p.id })}>Withdraw</button>
@@ -179,7 +184,7 @@ function Statement({ doc, docs, act, busy }: { doc: NounDocument; docs: NounDocu
 
 function Candidates({ doc, act, busy }: { doc: NounDocument; act?: Act; busy: boolean }) {
   return <>{(doc.candidates ?? []).map(c => <article className={css.card} key={c.id} id={c.id}>
-    <div className={css.meta}>{c.label} · {c.recorded}</div>
+    <div className={css.meta}>{c.label} · {c.recorded} · {domainOf(c)}</div>
     <p>“{c.text}”</p>
     <div className={css.note}>{c.source}</div>
     {act && c.state === 'live' && <>
@@ -198,13 +203,13 @@ export function NounPage({ doc, docs, open, act, busy = false }: { doc: NounDocu
     <h1 className={css.title}>{doc.name}</h1>
     {doc.aliases.map(a => <p key={a.id}>Also known as {a.text} · {a.observed} · {a.source}</p>)}
     {goal && (act ? <Statement doc={doc} docs={docs} act={act} busy={busy} /> : (doc.statement ?? []).map(p => <article className={css.card} key={p.id}>
-      <div className={css.meta}>{PARTS[p.part ?? ''] ?? p.part} · his statement · {p.written_at ?? p.recorded}</div><p>{p.text}</p>
+      <div className={css.meta}>{PARTS[p.part ?? ''] ?? p.part} · his statement · {p.written_at ?? p.recorded} · {domainOf(p)}</div><p>{p.text}</p>
     </article>))}
     {goal && <Candidates doc={doc} act={act} busy={busy} />}
     {doc.summary && <section className={css.card}><h2 className={css.cardHeading}>Her current reading</h2><p>{doc.summary.text}</p>{doc.summary.cites?.map(link)}</section>}
     {goal && doc.observations.length > 0 && <h2 className={css.cardHeading}>Her observations</h2>}
     {doc.observations.map(o => <article className={css.card} key={o.id} id={o.id}>
-      <div className={css.meta}>{o.observed} · {o.actor}{o.inference && ' · inference'}{o.superseded_by && ' · superseded'}{(o.disagrees || o.disagreement) && ' · disagreement'}</div>
+      <div className={css.meta}>{o.observed} · {o.actor}{o.inference && ' · inference'}{o.superseded_by && ' · superseded'}{(o.disagrees || o.disagreement) && ' · disagreement'} · {domainOf(o)}</div>
       <p>{o.text}</p>
       <div className={css.note}>Recorded {o.recorded} · {o.source}</div>
       {o.links?.map(link)}

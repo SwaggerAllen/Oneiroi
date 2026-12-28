@@ -261,7 +261,8 @@ three kinds of words, each labelled as what it is: the witness's
 statement under **Your statement** (each part named, what it is, why it
 matters, done looks like or status, his, dated), quoted candidates (his
 words in quotation marks with the cited turn, labelled not confirmed by
-him, confirmed, rewritten or dismissed by him), and **Her observations**.
+him, confirmed, rewritten or dismissed by him), and **Her observations**,
+each part showing its domain (kumbukumbu/memory#9).
 There the witness's view offers the controls for his own statement and
 nothing else: **Change**, **Withdraw** and **Set its domain** on each
 current part, a part picker with **Write this part** (or a status picker
