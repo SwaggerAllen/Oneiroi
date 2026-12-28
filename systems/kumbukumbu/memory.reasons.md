@@ -202,7 +202,7 @@ His goals are his testimony, so his words are his to write and change at once, w
 Each of status, withdrawal, his list and her retirement answers a different question for a different person, so joining any two would let one actor's act be read as the other's.
 
 ## #7
-The nouns are her model and stay hers to write, with his statement on a goal or project the one part that is his testimony rather than her model. A refusal that names the proposal route keeps her able to bring a fix to him without changing his words.
+The nouns are her model and stay hers to write, with his statement on a goal or project the one part that is his testimony rather than her model. A refusal that names the proposal route keeps her able to bring a fix to him without changing his words. A goal of his need not wait for her to notice it: starting one with his own first words is his testimony from its first line, so it takes effect as his act like any other part of his statement.
 
 ## #8
 A merge decides that two names are one thing, not which of his words stand, so it keeps every statement and candidate as it was and leaves choosing to him. Two nouns that both carry his statement join his testimony, so the act is his. A statement part written after a merge has no side of its own to return to, so she, who knows the two nouns as her model, proposes where it goes, and it goes only when he signs off, since the words are his.

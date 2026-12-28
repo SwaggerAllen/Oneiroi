@@ -82,7 +82,7 @@ defmodule Oneiroi.Seshat.Library.Nouns do
        when is_binary(pass) and op in ~w(create observe propose_merge), do: {:ok, "pass:" <> pass}
 
   defp recorder(id, %Actor{kind: :witness, id: account}, nil, op)
-       when op in ~w(approve_kind refuse_kind merge split) or is_map_key(@his, op) do
+       when op in ~w(approve_kind refuse_kind merge split create) or is_map_key(@his, op) do
     case AgathosDaimon.fetch(id) do
       {:ok, %{account_id: ^account}} -> {:ok, "witness:" <> account}
       _ -> refuse("Only her witness writes his statement or decides a kind.")
@@ -120,6 +120,44 @@ defmodule Oneiroi.Seshat.Library.Nouns do
     end
   end
 
+  # A goal or project he starts himself (64.8/q2, kumbukumbu/memory#7): its
+  # name, its kind and a first statement part of his, in effect at once,
+  # the part in the screen's domain unless he names one (kumbukumbu/memory#9).
+  defp change(id, rows, %{"op" => "create"} = a, "witness:" <> _ = by) do
+    name = a["name"]
+    docs = NounView.project(rows, fn _ -> true end)
+
+    with true <-
+           is_binary(name) and String.trim(name) != "" and a["kind"] in ~w(goal project),
+         {:ok, fields} <- part_fields(a),
+         {:ok, labels} <- his_labels(id, by, a),
+         {:ok, links} <-
+           links(%{docs: docs}, %{
+             "text" => fields["text"],
+             "links" => List.wrap(a["links"]) ++ List.wrap(fields["replaced_by"])
+           }) do
+      [create, first] =
+        creation_rows(by, name, a["kind"], %{
+          "labels" => labels,
+          "observed" => DateTime.to_iso8601(Clock.now()),
+          "sources" => []
+        })
+
+      noun = create["noun"]
+
+      part =
+        new_part(
+          %{noun: noun, by: by, doc: %{statement_versions: [], sides: [noun]}},
+          Map.merge(fields, %{"labels" => labels, "links" => links})
+        )
+
+      {:ok, [create, first, part, joins_list(rows, %{"noun" => noun}, by)]}
+    else
+      false -> refuse("Name the goal or project, say which it is, and write its first part.")
+      e -> e
+    end
+  end
+
   defp change(id, rows, %{"op" => "create", "text" => name, "kind" => kind} = a, by)
        when is_binary(name) do
     with true <- kind in kinds(rows) and String.trim(name) != "",
@@ -136,15 +174,23 @@ defmodule Oneiroi.Seshat.Library.Nouns do
   # His GOALS.md list (agathos-daimon#78): its entries in his order, each a
   # goal or project noun (with the heading line it renders under) or a
   # part of his framing text.
+  # An entry already on his list stays acceptable as it is (a withdrawn
+  # framing part, a line of hers still on offer), so the page can send
+  # the list back whole; a new entry is a goal or project noun or a
+  # current framing part of his.
   defp change(_, rows, %{"op" => "list", "entries" => entries}, by) when is_list(entries) do
     docs = NounView.project(rows, fn _ -> true end)
+    kept = Goals.list(rows)
     framing = MapSet.new(Goals.framing(rows), & &1["statement"])
+    framing = MapSet.union(framing, MapSet.new(for(%{"framing" => f} <- kept, do: f)))
+    listed = MapSet.new(for %{"noun" => n} <- kept, do: n)
 
     valid =
       Enum.all?(entries, fn
         %{"noun" => n} = e ->
           (is_nil(e["heading"]) or is_binary(e["heading"])) and
-            Enum.any?(docs, &(n in &1.sides and &1.kind in ~w(goal project)))
+            (MapSet.member?(listed, n) or
+               Enum.any?(docs, &(n in &1.sides and &1.kind in ~w(goal project))))
 
         %{"framing" => f} ->
           MapSet.member?(framing, f)
@@ -173,7 +219,8 @@ defmodule Oneiroi.Seshat.Library.Nouns do
                "text" => text,
                "group" => a["group"] == true,
                "labels" => labels
-             })
+             }),
+             joins_list(rows, %{"framing" => fid}, by)
            ]}
 
         root ->
@@ -239,6 +286,12 @@ defmodule Oneiroi.Seshat.Library.Nouns do
   end
 
   defp change(_, _, _, _), do: refuse("Name the noun and the operation.")
+
+  # What he starts, a goal, a project or a framing part, joins the end of
+  # his GOALS.md list at once (64.8/q3, built on its lean and still open
+  # to the witness; a no takes this out). The order stays his to change.
+  defp joins_list(rows, entry, by),
+    do: NounBook.row("list", nil, by, %{"entries" => Goals.list(rows) ++ [entry], "labels" => []})
 
   def kinds(rows), do: @kinds ++ for(e <- rows, e["op"] == "approve_kind", do: e["kind"])
 
