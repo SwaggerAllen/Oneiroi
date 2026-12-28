@@ -1716,6 +1716,9 @@ defmodule Oneiroi.Brain.Tools.Verbs do
   # `household with action: "read", path: "x", from: 15800`.
   @with_call ~r/\b([a-z_]+) with action: "?([a-z_0-9]+)"?((?:, [a-z_]+: (?:"(?:[^"\\]|\\.)*"|-?[0-9]+|true|false|\[[^\]]*\]|\{[^}]*\}))*)/
 
+  # One field of a printed call, at the place the last one ended.
+  @field ~r/\G, ([a-z_]+)(?:: ("(?:[^"\\]|\\.)*"|-?[0-9]+|true|false|\[[^\]]*\]|\{[^}]*\}))?/
+
   @doc """
   Text in the verb grammar (brain/tools#10): each noun call written as the
   verb call that reaches the same handler, with the arguments it names.
@@ -1763,14 +1766,18 @@ defmodule Oneiroi.Brain.Tools.Verbs do
     case Toolkit.action_resolve(family, action) do
       # A bare call to a handler several entries reach names its ordinary one.
       %{key: key} when rest == "" and is_map_key(@ordinary, key) -> template_call(key) || whole
-      %{key: key} -> spell(key, noun_pairs(rest)) || template_call(key) || whole
+      %{key: key} -> spell_read(key, noun_pairs(rest)) || template_call(key) || whole
       nil -> whole
     end
   end
 
+  defp spell_read(_key, :unreadable), do: nil
+  defp spell_read(key, args), do: spell(key, args)
+
   # A handler's own `action` is written `operation` in a noun call.
   defp noun_pairs(rest) do
     case pairs(rest) do
+      :unreadable -> :unreadable
       %{"operation" => op} = args -> args |> Map.delete("operation") |> Map.put("action", op)
       args -> args
     end
@@ -1814,19 +1821,33 @@ defmodule Oneiroi.Brain.Tools.Verbs do
 
   defp pairs(""), do: %{}
 
+  # The fields of a printed call, each read whole by the value pattern
+  # @call and @with_call match: a quoted string is one piece, whatever
+  # commas or field words it holds. A field named bare is a value left to
+  # her. Arguments that cannot all be read are :unreadable, never a
+  # shorter call.
   defp pairs(rest) do
-    rest = Regex.replace(~r/, ([a-z_]+)(?=, |\z)/, rest, ~s(, \\1: "…"))
+    fields = Regex.scan(@field, rest)
 
-    keyed =
-      Regex.replace(~r/(?:\A|, )([a-z_]+): /, rest, fn whole, key ->
-        sep = if String.starts_with?(whole, ","), do: ", ", else: ""
-        sep <> inspect(key) <> ": "
-      end)
-
-    case Jason.decode("{" <> String.trim_leading(keyed, ", ") <> "}") do
-      {:ok, map} -> map
-      _ -> %{}
+    with true <- IO.iodata_length(Enum.map(fields, &hd/1)) == byte_size(rest),
+         {:ok, map} <- read_fields(fields) do
+      map
+    else
+      _ -> :unreadable
     end
+  end
+
+  defp read_fields(fields) do
+    Enum.reduce_while(fields, {:ok, %{}}, fn
+      [_whole, key], {:ok, acc} ->
+        {:cont, {:ok, Map.put(acc, key, "…")}}
+
+      [_whole, key, value], {:ok, acc} ->
+        case Jason.decode(value) do
+          {:ok, v} -> {:cont, {:ok, Map.put(acc, key, v)}}
+          _ -> {:halt, :unreadable}
+        end
+    end)
   end
 
   # A call named without its arguments: the tool, and the address form or

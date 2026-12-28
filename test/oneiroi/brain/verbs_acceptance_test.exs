@@ -716,4 +716,65 @@ defmodule Oneiroi.Brain.VerbsAcceptanceTest do
     refute system =~ "bookmark (action:"
     refute system =~ "no_memory"
   end
+
+  # ---- the fifth 266.10 review ----
+
+  test "a respelled call keeps a quoted value whole, commas, field words and escapes in it" do
+    for q <- ["bread, milk, eggs", "ok, note: this", ~S(she said "hi", then left)] do
+      quoted = Jason.encode!(q)
+
+      for text <- [
+            ~s(The next page: transcript with action: "search", q: #{quoted}, by: "phrase", page: 2.),
+            ~s|transcript (action: "search", q: #{quoted}, page: 2)|
+          ] do
+        words = Verbs.respell(text)
+        assert words =~ "query: #{quoted}", words
+        assert words =~ "page: 2", words
+        refute words =~ ~r/transcript (with|\()/, words
+      end
+    end
+  end
+
+  test "a call whose arguments cannot be read is respelled as its template, never as a shorter call" do
+    words =
+      Verbs.respell(~s|transcript (action: "search", q: "bread", tags: [work, home], page: 2)|)
+
+    assert words =~ ~s|search(kind: "transcripts", …)|
+    refute words =~ "page: 2"
+    refute words =~ ~s|search(kind: "transcripts")|
+  end
+
+  test "a field named bare still reads as a value left to her", _ctx do
+    words =
+      Verbs.respell(
+        ~s|household (action: "reply", space: "succession", resident: "Mira", thread: "threads/a-b", content)|
+      )
+
+    assert words == ~s|reply(target: "succession/Mira:threads/a-b", text: "…")|
+  end
+
+  test "under verbs a noun tag_apply on her own citation, on a turn with no slug, is refused with its attach call",
+       ctx do
+    refute Map.has_key?(ctx.turn, :slug)
+    {:ok, row} = Oneiroi.AgathosDaimon.fetch(ctx.id)
+
+    expected =
+      Verbs.spell("tag_apply", %{
+        "slug" => "work",
+        "target_kind" => "position",
+        "target_id" => "1"
+      })
+
+    assert expected =~ ~s(target: "position/1")
+
+    words =
+      exec(ctx, "memory", %{
+        "action" => "tag_apply",
+        "slug" => "work",
+        "target_kind" => "position",
+        "target_id" => "#{row.slug}:position/1"
+      })
+
+    assert words =~ "The call that works: " <> expected
+  end
 end

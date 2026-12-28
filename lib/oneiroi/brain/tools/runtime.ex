@@ -616,7 +616,7 @@ defmodule Oneiroi.Brain.Tools.Runtime do
         name == "help" -> verb_help(args, turn)
         name == "succession" -> succession_call(name, args, turn, mode)
         Verbs.tool?(name) -> verb_call(name, args, turn, mode)
-        family_name?(name) -> {:refused, noun_refusal(name, args, Map.get(turn, :slug))}
+        family_name?(name) -> {:refused, noun_refusal(name, args, her_slug(turn))}
         true -> {:refused, Toolkit.not_done() <> "there is no tool named #{name}."}
       end
     end
@@ -639,7 +639,7 @@ defmodule Oneiroi.Brain.Tools.Runtime do
   # (brain/tools#5); its status and proposal have verbs of their own.
   defp succession_call(name, args, turn, mode) do
     if args["action"] in ["status", "propose"],
-      do: {:refused, noun_refusal(name, args, Map.get(turn, :slug))},
+      do: {:refused, noun_refusal(name, args, her_slug(turn))},
       else: noun_canonical(name, Jason.encode!(args), turn, mode)
   end
 
@@ -699,6 +699,12 @@ defmodule Oneiroi.Brain.Tools.Runtime do
   defp letter_from(turn, number), do: family("letter_list").letter_from(turn.resident_id, number)
 
   # brain/tools#9: a noun call under verbs, refused with its verb call.
+  # Her slug, for her own citations in the refusal's call: an MCP turn's
+  # map carries her id alone (brain/tools#9).
+  defp her_slug(%{slug: slug}) when is_binary(slug), do: slug
+  defp her_slug(%{resident_id: id} = turn) when is_binary(id), do: Toolkit.own_slug(turn)
+  defp her_slug(_turn), do: nil
+
   defp noun_refusal("surface", %{"action" => action}, _own)
        when action not in ~w(read co_use_read co_use proposals),
        do:
