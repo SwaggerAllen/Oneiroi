@@ -42,7 +42,7 @@ defmodule OneiroiWeb.ActivityPluginsRoutesTest do
 
   defp open(ctx, layers) do
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "q",
