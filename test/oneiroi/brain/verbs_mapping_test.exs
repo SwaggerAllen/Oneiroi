@@ -31,6 +31,19 @@ defmodule Oneiroi.Brain.VerbsMappingTest do
     assert Enum.all?(Mapping.excluded(), fn {_k, why} -> why in [:witness_only, :resting] end)
   end
 
+  test "every mapped verb tool is one a turn can be offered" do
+    names = Verbs.names()
+    mapped = Mapping.entries() |> Enum.map(& &1.tool) |> Enum.uniq()
+    assert Enum.reject(mapped, &(&1 in names)) == []
+
+    offered = Map.new(Toolkit.action_all(), &{&1.key, :offered})
+    offered_tools = Verbs.definitions(offered) |> elem(0) |> MapSet.new(& &1.function.name)
+    assert Enum.reject(mapped, &(&1 in offered_tools)) == []
+
+    # The triage desk's calls (queue_triage*), as #480 mapped them.
+    for tool <- ~w(accept_filing drop_filing fold_filing), do: assert(tool in offered_tools)
+  end
+
   test "the mapping holds for the live specs" do
     assert problems(Verbs.compile().entries) == []
   end
