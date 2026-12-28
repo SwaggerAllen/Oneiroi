@@ -39,13 +39,13 @@ turn.
   contact the answer is a proposal (202 and its ref) and the page says
   the file stays as it is until she answers; before it, a direct write.
   A file with your edit open says YOUR EDIT WAITS ON HER.
-  - **Proposed by task #64's decision transfer, not built
-    (agathos-daimon#78, agathos-daimon#79, kumbukumbu/memory#11).** Once
-    her GOALS.md is cut over to goal and project nouns, GOALS opens as its
-    rendering for the two of you, with no **Propose an edit**: an edit sent
-    to it is refused, naming the goal and project documents where each
-    section now lives (screen:next-records). Until the cutover it reads and
-    proposes as above.
+  - Once her GOALS.md is cut over to goal and project nouns
+    (agathos-daimon#78, agathos-daimon#79, kumbukumbu/memory#11), GOALS
+    opens as its rendering for the two of you with no **Propose an
+    edit**, saying it is rendered from your statements and changed in
+    Records (screen:next-records); an edit sent to it is refused, naming
+    the goal and project documents where each section now lives. Until
+    the cutover it reads and proposes as above.
   - **Soul lines** (`soul-lines`, `GET /soul-lines`): SOUL.md line by
     line, how often and on how many days her citations hang on each,
     the seeds it cites, when it was reworded.

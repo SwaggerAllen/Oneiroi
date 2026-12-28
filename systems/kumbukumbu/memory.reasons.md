@@ -136,6 +136,8 @@ A bookmark already corrects by revision beside its words, which is the annotatio
 
 A noun that matters had nowhere to live but scattered mentions, so it could not be gathered, corrected or cited as one thing. Keeping the document her model, never the thing's own account, keeps it a way of finding and revising what she has noticed rather than a verdict on what a person or thing is. Kinds by her proposal and his decision reuse the gate the house already trusts for tags, and aliases are where identity leaks first, so each carries its own domain.
 
+Text until PR #485.
+
 ## kumbukumbu#204
 
 The choice between a full portrait and nothing left a passing mention without a cheap home. A placeholder that grows in place keeps every citation already made. Offering growth by distinct days carries the portraits' earned-by-recurrence rule, while her own decision to grow is never blocked. Retirement keeps history and citations because the record is hers and the repository's history guarantees what was written; erasure crosses those guarantees and the agreement, so it is not decided here.
@@ -157,6 +159,8 @@ Text until PR #462.
 
 Two documents turn out to be one thing often, and a merge that drops history or that one side's audience could read through would make merging unsafe to use. Giving identity the narrowest domain of the two sides' names means a merge teaches no reader that two names are one person. Only she merges, because a wrong merge is exactly the loss this rule forbids, and a split is its undo.
 
+Text until PR #485.
+
 ## kumbukumbu#209
 
 A summary is interpretation; citing its observations and labelling it as her current reading keeps it from rewriting the evidence it rests on.
@@ -168,6 +172,8 @@ Citation already connects records across the memory, and a typed relation would 
 ## kumbukumbu#211
 
 Nouns come up in every kind of turn, and making her wait for housekeeping loses them. A pass names itself so its work is never mistaken for hers. Noun documents are her model, as portraits are, and his word already reaches them as a cited source.
+
+Text until PR #485.
 
 ## kumbukumbu#212
 
@@ -183,6 +189,8 @@ Text until PR #462.
 
 ## #3
 A noun's parts carry their domains so a write or another reader gets only what reaches it, part by part. Her own reading is whole in an ordinary turn, because the block is around writes (kumbukumbu/domains#16); only a composition she makes for a named audience on purpose leaves parts out, since that is her choice of what goes into her context.
+
+Text until PR #485.
 
 ## #4
 The witness's goals and projects are things that matter in her life as much as a person or a place does, and what is said about them needs somewhere to accrue, be found and be cited. Goals had been held out of the kinds as a task of their own, so the kind arrives directly rather than through her proposal and his decision. Leaving the layout to the build costs nothing so long as the export and the citations show what a reader needs.

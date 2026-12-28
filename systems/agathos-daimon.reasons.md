@@ -42,6 +42,8 @@ character sheet." Recording it from the turn rather than the capture
 keeps the resident system from reading memory's stream; the aggregate
 taking it once is what makes the brain's every-turn call harmless.
 
+Text until PR #485.
+
 ## #13
 A rendered file cannot drift from its template, and an event that
 carried `AGENTS.md` would freeze a build artefact into a resident's
@@ -51,6 +53,8 @@ history.
 Spec §6.10: the soul "alone" in its own commit; the identity files are
 one self, given and proposed together, and a stray file fails the
 backup run (sima-qian#7), so they needed a class.
+
+Text until PR #485.
 
 ## #15
 Spec §6.4 and §3.1 name the event and its reason; "told honestly" is
@@ -410,6 +414,8 @@ resident because the platform's newer residents still have USER.md as
 their only profile; the first resident to migrate should not take it from
 the rest.
 Text until PR #417.
+
+Text until PR #485.
 
 ## #51
 

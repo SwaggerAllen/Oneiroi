@@ -1,11 +1,17 @@
+import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { api, type NounDocument } from '../../api/client';
+import { api, type GoalsEntry, type GoalsState, type NounDocument, type NounPart, type NounStatementAct } from '../../api/client';
 import { ScrollArea } from '../shell/ScrollArea';
 import { BackBar } from './BackBar';
 import { recordsKey } from './keys';
 import * as css from './records.css';
 
 type Props = { residentId: string; target: string; onOpen: (path: string) => void; onBack: () => void };
+type Act = (act: NounStatementAct) => void;
+
+const PARTS: Record<string, string> = { what: 'What it is', why: 'Why it matters', done: 'Done looks like', status: 'Status' };
+const STATUSES = ['open', 'met', 'set_aside', 'replaced'];
+const his = (kind: string) => kind === 'goal' || kind === 'project';
 
 export function Nouns({ residentId, target, onOpen, onBack }: Props) {
   const query = useQuery({ queryKey: recordsKey(residentId, 'nouns'), queryFn: () => api.nouns(residentId), gcTime: 0 });
@@ -13,15 +19,17 @@ export function Nouns({ residentId, target, onOpen, onBack }: Props) {
     mutationFn: ({ kind, agree }: { kind: string; agree: boolean }) => api.decideNounKind(residentId, kind, agree),
     onSuccess: () => query.refetch(),
   });
+  const write = useMutation({ mutationFn: (act: NounStatementAct) => api.nounStatement(residentId, act), onSuccess: () => query.refetch() });
   const docs = query.data?.documents ?? [];
   const ref = target.split(/[@#]/)[0];
   const doc = docs.find(d => d.sides.includes(ref) || d.history.some(o => o.id === ref || o.portrait === ref || o.portrait === ref + '.md'));
   const open = (id: string) => onOpen('cite/' + id);
+  const refused = write.isError && <p role="alert">{write.error instanceof Error ? write.error.message : 'That was refused.'}</p>;
   return <ScrollArea label="Noun documents">
     <div className={css.viewer}>
       <BackBar onBack={onBack} />
       {query.isPending ? <p>Reading…</p> : query.isError ? <p>Unable to read these documents.</p> : target ?
-        doc ? <NounPage doc={doc} docs={docs} open={open} /> : <p>No such noun.</p> :
+        doc ? <>{refused}<NounPage doc={doc} docs={docs} open={open} act={write.mutate} busy={write.isPending} /></> : <p>No such noun.</p> :
         <>
           <h1 className={css.title}>Noun documents</h1>
           {query.data.proposals.map(kind => <section key={kind} className={css.card}>
@@ -29,6 +37,8 @@ export function Nouns({ residentId, target, onOpen, onBack }: Props) {
             {[true, false].map(agree => <button key={String(agree)} disabled={decide.isPending} className={css.quiet} onClick={() => decide.mutate({ kind, agree })}>{agree ? 'Approve' : 'Decline'}</button>)}
           </section>)}
           {decide.isError && <p>The decision could not be recorded.</p>}
+          {refused}
+          {query.data.goals && <GoalsList goals={query.data.goals} docs={docs} act={write.mutate} busy={write.isPending} />}
           {docs.length === 0 && <p>No noun documents yet.</p>}
           {docs.map(d => <button type="button" className={css.folder} key={d.noun} onClick={() => open(d.noun)}>{d.name} · {d.kind}{d.retired && ' · retired'}</button>)}
         </>}
@@ -36,13 +46,122 @@ export function Nouns({ residentId, target, onOpen, onBack }: Props) {
   </ScrollArea>;
 }
 
-export function NounPage({ doc, docs, open }: { doc: NounDocument; docs: NounDocument[]; open: (id: string) => void }) {
+// His GOALS.md list and framing (agathos-daimon#78): the order he keeps, the
+// goals and projects on it, and the lines a migration offered him.
+export function GoalsList({ goals, docs, act, busy }: { goals: GoalsState; docs: NounDocument[]; act: Act; busy: boolean }) {
+  const entries = goals.list;
+  const name = (e: GoalsEntry) => e.noun ? docs.find(d => d.sides.includes(e.noun ?? ''))?.name ?? e.name ?? e.noun : 'Framing';
+  const move = (i: number, by: number) => {
+    const next = [...entries];
+    const [e] = next.splice(i, 1);
+    next.splice(i + by, 0, e);
+    act({ op: 'list', entries: next });
+  };
+  const listed = new Set(entries.map(e => e.noun));
+  const offered = goals.framing.filter(f => f.offer && f.state !== 'adopted');
+  return <section className={css.card}>
+    <h2 className={css.cardHeading}>Your GOALS.md list{goals.cut_over ? '' : ' · not cut over yet'}</h2>
+    {entries.map((e, i) => <div key={(e.noun ?? e.framing ?? '') + i}>
+      {name(e)}
+      <button className={css.quiet} disabled={busy || i === 0} onClick={() => move(i, -1)}>Up</button>
+      <button className={css.quiet} disabled={busy || i === entries.length - 1} onClick={() => move(i, 1)}>Down</button>
+      {e.noun && <button className={css.quiet} disabled={busy} onClick={() => act({ op: 'list', entries: entries.filter((_, j) => j !== i) })}>Take off the list</button>}
+    </div>)}
+    {docs.filter(d => his(d.kind) && (d.statement ?? []).length > 0 && !d.sides.some(s => listed.has(s))).map(d =>
+      <button key={d.noun} className={css.quiet} disabled={busy} onClick={() => act({ op: 'list', entries: [...entries, { noun: d.noun }] })}>Add {d.name}</button>)}
+    {offered.map(f => <Offer key={f.id} part={f} act={act} busy={busy} />)}
+  </section>;
+}
+
+function Offer({ part, noun, act, busy }: { part: NounPart; noun?: string; act: Act; busy: boolean }) {
+  return <article className={css.card} id={part.id}>
+    <div className={css.meta}>Written by her · offered to you · {part.state}</div>
+    <p>{part.text}</p>
+    {part.state === 'offered' && <>
+      <button className={css.quiet} disabled={busy} onClick={() => act({ op: 'adopt', noun, part: part.id })}>Adopt as yours</button>
+      <button className={css.quiet} disabled={busy} onClick={() => act({ op: 'decline_offer', noun, part: part.id })}>Decline</button>
+    </>}
+  </article>;
+}
+
+function Words({ label, onSave, busy, initial = '' }: { label: string; onSave: (text: string) => void; busy: boolean; initial?: string }) {
+  const [text, setText] = useState<string | null>(null);
+  if (text === null) return <button className={css.quiet} disabled={busy} onClick={() => setText(initial)}>{label}</button>;
+  return <form onSubmit={e => { e.preventDefault(); onSave(text); setText(null); }}>
+    <textarea aria-label={label} value={text} onChange={e => setText(e.target.value)} />
+    <button type="submit" className={css.quiet} disabled={busy || text.trim() === ''}>Save</button>
+    <button type="button" className={css.quiet} onClick={() => setText(null)}>Cancel</button>
+  </form>;
+}
+
+// His statement and what is offered to him (kumbukumbu/memory#5 to #8):
+// his controls on a goal or project, and nothing else.
+function Statement({ doc, docs, act, busy }: { doc: NounDocument; docs: NounDocument[]; act: Act; busy: boolean }) {
+  const [part, setPart] = useState('what');
+  const [status, setStatus] = useState('open');
+  const noun = doc.noun;
+  const parts = doc.statement ?? [];
+  const others = docs.filter(d => d.noun !== noun && his(d.kind) && (d.statement ?? []).length > 0);
+  return <section className={css.card}>
+    <h2 className={css.cardHeading}>Your statement</h2>
+    {parts.length === 0 && <p className={css.note}>No current statement.</p>}
+    {parts.map(p => <article key={p.id} id={p.id}>
+      <div className={css.meta}>{PARTS[p.part ?? ''] ?? p.part} · his · {p.written_at ?? p.recorded}{p.status && ` · ${p.status.replaceAll('_', ' ')}`}</div>
+      <p>{p.text}</p>
+      <Words label="Change" initial={p.text} busy={busy} onSave={text => act({ op: 'state', noun, part: p.part, text, revises: p.statement ?? p.id })} />
+      <button className={css.quiet} disabled={busy} onClick={() => act({ op: 'withdraw', noun, part: p.id })}>Withdraw</button>
+      <Words label="Set its domain" busy={busy} onSave={domain => act({ op: 'domain', noun, part: p.id, domain: domain.trim() })} />
+    </article>)}
+    <label>Part <select value={part} onChange={e => setPart(e.target.value)}>{Object.entries(PARTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+    {part === 'status' ? <>
+      <select aria-label="Status" value={status} onChange={e => setStatus(e.target.value)}>{STATUSES.map(s => <option key={s} value={s}>{s.replaceAll('_', ' ')}</option>)}</select>
+      <button className={css.quiet} disabled={busy} onClick={() => {
+        const current = parts.find(p => p.part === 'status');
+        act({ op: 'state', noun, part: 'status', status, revises: current ? current.statement ?? current.id : undefined });
+      }}>Set status</button>
+    </> : <Words label="Write this part" busy={busy} onSave={text => act({ op: 'state', noun, part, text })} />}
+    {(doc.wordings ?? []).filter(w => w.state === 'open').map(w => <article key={w.id} className={css.card}>
+      <div className={css.meta}>Her proposed wording · {w.recorded}</div>
+      <p>{w.text}</p>
+      <button className={css.quiet} disabled={busy} onClick={() => act({ op: 'answer_wording', noun, part: w.id, accept: true })}>Accept</button>
+      <button className={css.quiet} disabled={busy} onClick={() => act({ op: 'answer_wording', noun, part: w.id, accept: false })}>Decline</button>
+    </article>)}
+    {(doc.placements ?? []).filter(s => s.state === 'open').map(s => <article key={s.id} className={css.card}>
+      <div className={css.meta}>Where a part of yours goes on a split · she proposes {docs.find(d => d.sides.includes(s.side ?? ''))?.name ?? s.side}</div>
+      {doc.sides.map(side => <button key={side} className={css.quiet} disabled={busy} onClick={() => act({ op: 'sign_side', noun, part: s.part, side })}>Sign off: {side}</button>)}
+    </article>)}
+    {(doc.offers ?? []).map(o => <Offer key={o.id} part={o} noun={noun} act={act} busy={busy} />)}
+    {doc.sides.length > 1 && <button className={css.quiet} disabled={busy} onClick={() => act({ op: 'split', noun })}>Split this merge</button>}
+    {parts.length > 0 && others.map(d => <button key={d.noun} className={css.quiet} disabled={busy} onClick={() => act({ op: 'merge', noun, other: d.noun })}>Merge with {d.name}</button>)}
+  </section>;
+}
+
+function Candidates({ doc, act, busy }: { doc: NounDocument; act?: Act; busy: boolean }) {
+  return <>{(doc.candidates ?? []).map(c => <article className={css.card} key={c.id} id={c.id}>
+    <div className={css.meta}>{c.label} · {c.recorded}</div>
+    <p>“{c.text}”</p>
+    <div className={css.note}>{c.source}</div>
+    {act && c.state === 'live' && <>
+      <button className={css.quiet} disabled={busy} onClick={() => act({ op: 'confirm', noun: doc.noun, part: c.id })}>Confirm</button>
+      <Words label="Rewrite" initial={c.text} busy={busy} onSave={text => act({ op: 'rewrite', noun: doc.noun, part: c.id, text, statement_part: 'what' })} />
+      <button className={css.quiet} disabled={busy} onClick={() => act({ op: 'dismiss', noun: doc.noun, part: c.id })}>Dismiss</button>
+    </>}
+  </article>)}</>;
+}
+
+export function NounPage({ doc, docs, open, act, busy = false }: { doc: NounDocument; docs: NounDocument[]; open: (id: string) => void; act?: Act; busy?: boolean }) {
   const link = (id: string) => <button key={id} className={css.quiet} onClick={() => open(id)}>{docs.find(d => d.sides.includes(id))?.name ?? id}</button>;
+  const goal = his(doc.kind);
   return <>
     <div className={css.meta}>{doc.kind} · {doc.retired ? 'retired' : doc.full ? 'full document' : 'placeholder'}</div>
     <h1 className={css.title}>{doc.name}</h1>
     {doc.aliases.map(a => <p key={a.id}>Also known as {a.text} · {a.observed} · {a.source}</p>)}
+    {goal && (act ? <Statement doc={doc} docs={docs} act={act} busy={busy} /> : (doc.statement ?? []).map(p => <article className={css.card} key={p.id}>
+      <div className={css.meta}>{PARTS[p.part ?? ''] ?? p.part} · his statement · {p.written_at ?? p.recorded}</div><p>{p.text}</p>
+    </article>))}
+    {goal && <Candidates doc={doc} act={act} busy={busy} />}
     {doc.summary && <section className={css.card}><h2 className={css.cardHeading}>Her current reading</h2><p>{doc.summary.text}</p>{doc.summary.cites?.map(link)}</section>}
+    {goal && doc.observations.length > 0 && <h2 className={css.cardHeading}>Her observations</h2>}
     {doc.observations.map(o => <article className={css.card} key={o.id} id={o.id}>
       <div className={css.meta}>{o.observed} · {o.actor}{o.inference && ' · inference'}{o.superseded_by && ' · superseded'}{(o.disagrees || o.disagreement) && ' · disagreement'}</div>
       <p>{o.text}</p>

@@ -253,22 +253,28 @@ superseded one marked beside what superseded it, a disagreement shown as
 held), its links and backlinks, and its history under the one label every
 reader sees. The witness's view shows only the parts his reads reach,
 with nothing marking what is absent, and offers no control that writes a
-noun. The witness decides proposed kinds in the list.
+noun but his own statement's on a goal or project (below). The witness decides proposed kinds in the list.
 
-**Proposed by task #64's decision transfer, not built
-(kumbukumbu/memory#4 to kumbukumbu/memory#11, agathos-daimon#78).** Goal
-is a kind beside project. A goal or project document shows three kinds
-of words, each labelled as what it is: the witness's statement (what it
-is, why it matters, its done-looks-like line and its status, each part
-his, dated, with its history), her observations, and quoted candidates
-(his words quoted from a cited turn, not confirmed by him). On a goal or
-project the witness's view offers the controls for his own statement
-and nothing else: write, change or withdraw a part, set its status and
-its domain, answer her proposed wording, confirm, rewrite or dismiss a
-candidate, keep his GOALS.md list and its order, and merge or split two
-nouns that both carry his statement. The migration's summary lists the
-lines she wrote, each offered to him to adopt. Where these controls sit
-is the build's.
+On a goal or project (kumbukumbu/memory#4 to kumbukumbu/memory#11,
+agathos-daimon#78), goal being a kind beside project, the document shows
+three kinds of words, each labelled as what it is: the witness's
+statement under **Your statement** (each part named, what it is, why it
+matters, done looks like or status, his, dated), quoted candidates (his
+words in quotation marks with the cited turn, labelled not confirmed by
+him, confirmed, rewritten or dismissed by him), and **Her observations**.
+There the witness's view offers the controls for his own statement and
+nothing else: **Change**, **Withdraw** and **Set its domain** on each
+current part, a part picker with **Write this part** (or a status picker
+with **Set status**), **Accept** or **Decline** on her proposed wording,
+**Confirm**, **Rewrite** or **Dismiss** on a live candidate, **Adopt as
+yours** or **Decline** on a line she wrote that the migration offered
+him, **Sign off** on the side she proposes for a part of his on a split,
+**Merge with** another goal or project that carries his statement, and
+**Split this merge** on a merged one. The noun list opens with **Your
+GOALS.md list**: his goals and projects and his framing in the order he
+keeps, with **Up**, **Down**, **Take off the list**, **Add** for each goal
+or project with a statement not on it, and the framing lines she wrote
+offered to him. A refusal shows its own words above the page.
 
 ## Tool-use counts
 
