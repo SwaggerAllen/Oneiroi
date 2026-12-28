@@ -168,7 +168,7 @@ defmodule Oneiroi.AgathosDaimon.AgreementTest do
     index_at =
       Enum.find_index(
         shown,
-        &(&1.role == :system and &1.content =~ "0 more not shown; bookmark (action: open, number)")
+        &(&1.role == :system and &1.content =~ "bookmark (action: open, number) reads any")
       )
 
     assert is_integer(contract_at) and is_integer(index_at) and contract_at < index_at

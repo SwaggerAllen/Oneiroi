@@ -8,7 +8,7 @@ defmodule Oneiroi.Sunna.Backlog.BatchOrder do
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
 
-  def fold(s, %E.BacklogArranged{} = e) do
+  def fold(s, %type{} = e) when type in [E.BacklogArranged, E.BacklogMoved] do
     changes = Enum.flat_map(e.entries, &placements/1)
     batches = for entry <- e.entries, b = entry[:batch] || entry["batch"], do: b
     update(s, batches, changes, e, "arranged")
@@ -17,6 +17,13 @@ defmodule Oneiroi.Sunna.Backlog.BatchOrder do
   def fold(s, %E.BatchSorted{} = e) do
     changes = for {n, r} <- Enum.with_index(e.after), do: {n, e.batch, r}
     update(s, [e.batch], changes, e, "sorted by dependencies")
+  end
+
+  # Accepted from triage (sunna/backlog#3): at the end of its batch.
+  def fold(s, %E.TaskPlaced{} = e) do
+    ranks = (s.orders[e.batch] || %{ranks: []}).ranks
+    last = ranks |> Enum.map(&List.last/1) |> Enum.max(fn -> -1 end)
+    update(s, [e.batch], [{e.task, e.batch, last + 1}], e, "accepted from triage")
   end
 
   defp placements(entry) do

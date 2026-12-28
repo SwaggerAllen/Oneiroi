@@ -66,8 +66,21 @@ defmodule Oneiroi.Sunna.Backlog.BatchRule do
     with :ok <- check_name(field, value), do: {:ok, {field, op, value}, tail}
   end
 
+  # A priority term (sunna/backlog#7): a level 1 to 5, or none.
+  defp term(["priority", op, value | tail]) when op in ["=", "!="] do
+    case Integer.parse(value) do
+      {n, ""} when n in 1..5 -> {:ok, {"priority", op, n}, tail}
+      _ when value == "none" -> {:ok, {"priority", op, nil}, tail}
+      _ -> {:invalid, "Invalid priority #{value}, use 1 to 5 or none"}
+    end
+  end
+
+  defp term(["priority", op]) when op in ["=", "!="],
+    do: {:invalid, "Invalid priority, use 1 to 5 or none"}
+
   defp term(tokens),
-    do: {:invalid, "Expected label or project with = or != at #{Enum.join(tokens, " ")}"}
+    do:
+      {:invalid, "Expected label, project or priority with = or != at #{Enum.join(tokens, " ")}"}
 
   defp check_name("label", value), do: name(value)
 
@@ -81,6 +94,9 @@ defmodule Oneiroi.Sunna.Backlog.BatchRule do
     kept = if previous, do: terms(previous), else: []
 
     Enum.find_value(terms(tree), :ok, fn
+      {"priority", _, _} ->
+        nil
+
       {"project", _, p} ->
         unless p in projects, do: {:invalid, "Unknown project #{p}"}
 
@@ -100,4 +116,9 @@ defmodule Oneiroi.Sunna.Backlog.BatchRule do
   def matches?({_, terms}, task), do: Enum.all?(terms, &matches?(&1, task))
   def matches?({"label", op, name}, task), do: name in task.labels == (op == "=")
   def matches?({"project", op, name}, task), do: task.project == name == (op == "=")
+
+  # `!=` is the plain complement of `=` (sunna/backlog#7): `priority != 5`
+  # matches a task with no priority.
+  def matches?({"priority", op, level}, task),
+    do: Map.get(task, :priority) == level == (op == "=")
 end

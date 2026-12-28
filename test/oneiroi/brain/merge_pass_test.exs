@@ -126,7 +126,7 @@ defmodule Oneiroi.Brain.MergePassTest do
 
   defp open(ctx, n, template \\ "build") do
     {:ok, t} =
-      Service.open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "q",
@@ -236,7 +236,7 @@ defmodule Oneiroi.Brain.MergePassTest do
     pull(347, "65d1f4a")
 
     {:ok, t} =
-      Service.open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "q",

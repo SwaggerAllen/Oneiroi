@@ -447,6 +447,14 @@ defmodule Oneiroi.Brain do
     do: Queue.queue_head(household_id, citation)
   )
 
+  @impl Oneiroi.Sunna.Wake
+  @doc "A held approval's artifact head as it is taken up (sunna/queue#7): `{:ok, sha}`, `:none` where no head is read, `{:unreadable, why}` where the read failed."
+  @spec queue_head_read(String.t(), String.t() | nil) ::
+          {:ok, String.t()} | :none | {:unreadable, String.t()}
+  defexport(queue_head_read(household_id, citation),
+    do: Queue.queue_head_read(household_id, citation)
+  )
+
   @doc "Her own chat model, her pin or the brain's default: a succession's baseline runs on it (brain#122)."
   @spec succession_model(String.t()) :: String.t() | nil
   @impl Oneiroi.Janus.BrainPort
@@ -478,6 +486,34 @@ defmodule Oneiroi.Brain do
   @impl Oneiroi.Janus.BrainPort
   defexport(succession_wake(resident_id, note, session, opts),
     do: Succession.wake(resident_id, note, session, opts)
+  )
+
+  @doc "The current pin of what a task step's artifact cites (sunna/work#4), or nil."
+  @spec task_artifact_head(String.t(), String.t()) :: String.t() | nil
+  @impl Oneiroi.Sunna.Wake
+  defexport(task_artifact_head(household_id, citation),
+    do: Queue.queue_head(household_id, citation)
+  )
+
+  @doc "A task's threads with posts after an instant (sunna/work#4)."
+  @spec task_posts_since(String.t(), pos_integer(), DateTime.t()) :: [map()]
+  @impl Oneiroi.Sunna.Wake
+  defexport(task_posts_since(household_id, task, since),
+    do: Oneiroi.Seshat.household_task_posts_since(household_id, task, since)
+  )
+
+  @doc "Whether a member posted in a house thread after an instant (seshat/turns#2)."
+  @spec task_posted_since?(String.t(), String.t(), String.t(), DateTime.t()) :: boolean()
+  @impl Oneiroi.Sunna.Wake
+  defexport(task_posted_since?(household_id, thread, member, since),
+    do: Oneiroi.Seshat.household_posted_since?(household_id, thread, member, since)
+  )
+
+  @doc "A house document's draft now (seshat/turns#2): a round's turn in its work document thread names it."
+  @spec task_doc_pin(String.t(), String.t()) :: String.t() | nil
+  @impl Oneiroi.Sunna.Wake
+  defexport(task_doc_pin(household_id, path),
+    do: Oneiroi.Seshat.household_doc_pin(household_id, path)
   )
 
   @doc "Whether a turn runs or waits in a session now (sunna#193): a work turn's next waits for one that outlasted its wait."

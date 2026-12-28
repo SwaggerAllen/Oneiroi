@@ -69,7 +69,7 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
 
   defp step(ctx) do
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "p",
@@ -647,6 +647,8 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
         Prompt.render!(
           "queue_handoff",
           %{
+            brief: "",
+            authority: "",
             name: "Lily",
             coder: "Codex",
             act: "1.1",
@@ -664,6 +666,8 @@ defmodule Oneiroi.Sunna.CoderBindingTest do
             questions: "",
             asking: "",
             conversations: "\n\n" <> listed,
+            worker_brief: "",
+            reads: " is one your witness can read",
             turns: 4,
             left: "4 left"
           }

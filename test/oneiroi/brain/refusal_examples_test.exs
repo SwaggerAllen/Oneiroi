@@ -195,7 +195,10 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
       a = Action.handler(key)
       raw = Jason.encode!(Map.put(args, "action", a.action))
       {actual, _} = Tools.execute(a.family, raw, turn)
-      assert actual == expected, key <> ": " <> actual
+      # A JSON answer is compared by value: a small map's atom keys encode in
+      # atom-table order (OTP 26+), which differs with module load order, so
+      # its bytes vary between runs while what it says does not.
+      assert same_answer?(actual, expected), key <> ": " <> actual
     end
   end
 
@@ -240,6 +243,37 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
     # Task #148 (brain#223) adds the delegated session's fire, denied to runners.
     additions = additions ++ [["session", "fire", "session_fire", "deny"]]
 
+    # Task #60 (brain/bookmarks#2) adds the splat and her default expression.
+    additions =
+      additions ++
+        [
+          ["memory", "splat", "memory_splat", "deny"],
+          ["memory", "splat_default", "memory_splat_default", "deny"]
+        ]
+
+    # Task #257 (sunna/work#3) adds her yes and her share, denied to runners.
+    additions =
+      additions ++
+        [
+          ["schedule", "work_consent", "work_consent", "deny"],
+          ["schedule", "work_session_share", "work_session_share", "deny"]
+        ]
+
+    # Task #153 (sunna/queue#12) adds triage's read and its three decisions.
+    additions =
+      additions ++
+        for op <- ~w(triage triage_accept triage_fold triage_drop),
+            do: ["queue", op, "queue_" <> op, "allow"]
+
+    # Task #258 (brain/queue#2) adds resident triage: the flat list denied
+    # to runners, the writes allowed as task #146's are.
+    triage = ~w(task_priority batch_place batch_unplace backlog_move bulk restore task_reset)
+
+    additions =
+      additions ++
+        [["queue", "task_list", "queue_task_list", "deny"]] ++
+        for(op <- triage, do: ["queue", op, "queue_" <> op, "allow"])
+
     assert Enum.sort(before ++ additions) ==
              Enum.sort(
                for a <- Action.all(), do: [a.family, a.action, a.key, to_string(a.runner)]
@@ -256,9 +290,14 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
       assert Enum.any?(defn.function.parameters.oneOf, &(&1.properties.action.const == "list"))
     end
 
-    # Exclude task #146's new actions to compare the rebuilt queue exactly.
-    # definitions_golden covers the full current queue.
-    rows = registry(Enum.map(reads ++ writes, &("queue_" <> &1)))
+    # Exclude task #146's and task #258's new actions to compare the rebuilt
+    # queue exactly. definitions_golden covers the full current queue.
+    # Task #257's schedule actions (sunna/work#3) likewise.
+    rows =
+      registry(
+        Enum.map(reads ++ writes ++ ["task_list" | triage], &("queue_" <> &1)) ++
+          ~w(work_consent work_session_share)
+      )
 
     for {style, expanded} <- [{"expanded", :all}, {"folded", []}] do
       {defs, _} = Family.render(rows, expanded, :chat)
@@ -266,12 +305,13 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
 
       # Tasks #20 (contract switches and platform tool_use), #82
       # (document and household from), #146 (queue) and #226 (memory reports)
-      # changed definitions after the rebuilt release, and kumbukumbu#245
+      # changed definitions after the rebuilt release, as did #153 (the queue's
+      # triage and task_open's filing), and kumbukumbu#245
       # the transcript search's (its approximate argument), seshat#198 the
       # library search's. definitions_golden pins their current bytes.
       for original <- rebuilt[style],
           name = original["function"]["name"],
-          name not in ~w(contract platform document household transcript library),
+          name not in ~w(contract platform document household transcript library queue),
           style == "folded" or name not in ~w(book household memory seed) do
         old =
           if style == "expanded" and name == "bookmark", do: staging_bookmark(), else: original
@@ -364,5 +404,12 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
     Path.expand("../../fixtures/brain/staging_bookmark.json", __DIR__)
     |> File.read!()
     |> Jason.decode!()
+  end
+
+  defp same_answer?(actual, expected) do
+    case {Jason.decode(actual), Jason.decode(expected)} do
+      {{:ok, a}, {:ok, e}} when is_map(e) -> a == e
+      _ -> actual == expected
+    end
   end
 end

@@ -373,11 +373,39 @@ defmodule Oneiroi.Brain.Turn.Run do
       turn
       | reach: %{turn.reach | context: reach_context},
         injections:
-          injections ++ Notices.notice_injections(turn) ++ Assembly.surface_injection(turn)
+          opened_runs(turn, injections) ++
+            Notices.notice_injections(turn) ++ Assembly.surface_injection(turn)
     }
 
     Live.broadcast(turn.resident_id, turn.session_key, {:turn_started, turn.turn_ref})
     {turn, messages}
+  end
+
+  # Default context's run is recorded as the turn opens, before the model
+  # or her runner runs, so a call inside the turn can continue it
+  # (`continue: 0`, kumbukumbu/traversal#6) and a turn that fails or is
+  # stopped keeps it; the turn's recorded context then records it no
+  # second time. Not recorded here, the capture's record tries it again.
+  defp opened_runs(turn, injections) do
+    case Kumbukumbu.record_default_runs(
+           turn.resident_id,
+           turn.session_key,
+           turn.turn_ref,
+           injections,
+           turn.resident
+         ) do
+      {:ok, injections} ->
+        injections
+
+      _not_recorded ->
+        Logger.warning(
+          "brain: default context's run was not recorded as the turn opened; its capture records it",
+          component: "brain",
+          turn_ref: turn.turn_ref
+        )
+
+        injections
+    end
   end
 
   defp record_opened_surface(turn) do
@@ -467,6 +495,7 @@ defmodule Oneiroi.Brain.Turn.Run do
           import: Notices.import_notice(row),
           restart: Notices.restart_notice(resident_id, session_key),
           batch: Notices.batch_notice(earlier, Loop.rounds_each()),
+          task_session: Notices.task_session_notice(resident_id, session_key, as),
           reacts: Notices.reacts_notice(reacts),
           house_reacts: Notices.reacts_notice(house_reacts),
           proposals: Notices.reacts_notice(proposals)

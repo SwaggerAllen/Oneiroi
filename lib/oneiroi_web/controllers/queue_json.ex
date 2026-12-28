@@ -38,7 +38,102 @@ defmodule OneiroiWeb.QueueJSON do
       "QueueRangeDiff" => range_diff(),
       "QueueReset" => reset(),
       "QueueQuestion" => question(),
-      "QueueQuestionListed" => question_listed()
+      "QueueQuestionListed" => question_listed(),
+      "TaskSessions" => task_sessions(),
+      "TaskSessionEntry" => task_session_entry(),
+      "TaskWorkerEntry" => task_worker_entry(),
+      "TaskRounds" => task_rounds(),
+      "TaskRound" => task_round()
+    }
+  end
+
+  defp task_sessions do
+    %Schema{
+      title: "TaskSessions",
+      description:
+        "A task's sessions as the caller sees them on Work's Chat (client#43): an entry for each resident on the task, then the task's worker, or null.",
+      type: :object,
+      required: [:residents, :worker],
+      properties: %{
+        residents: %Schema{
+          type: :array,
+          items: %Reference{"$ref": "#/components/schemas/TaskSessionEntry"}
+        },
+        worker: %Schema{
+          allOf: [%Reference{"$ref": "#/components/schemas/TaskWorkerEntry"}],
+          nullable: true
+        }
+      }
+    }
+  end
+
+  defp task_session_entry do
+    %Schema{
+      title: "TaskSessionEntry",
+      description:
+        "One resident's task session (sunna/work#3, sunna/work#5), decided on the server: `readable` when its words are the caller's to read, `writable` when readable, the task open and she his own resident (with no session yet: when her yes would open hers to him); `locked_reason` the check that says no, null when none does.",
+      type: :object,
+      required: [:resident_id, :name, :session_key, :state, :readable, :writable, :locked_reason],
+      properties: %{
+        resident_id: %Schema{type: :string},
+        name: %Schema{type: :string, nullable: true},
+        session_key: %Schema{type: :string, nullable: true},
+        state: %Schema{type: :string, enum: ~w(open none closed)},
+        readable: %Schema{type: :boolean},
+        writable: %Schema{type: :boolean},
+        locked_reason: %Schema{
+          type: :string,
+          nullable: true,
+          enum: ["not_agreed", "opened_before_consent", "other_witness", nil]
+        }
+      }
+    }
+  end
+
+  defp task_worker_entry do
+    %Schema{
+      title: "TaskWorkerEntry",
+      description:
+        "The task's worker (sunna/coder#3): whose coder, its state and since when. No words and no message box; it is reached by a mention in the thread.",
+      type: :object,
+      required: [:resident_id, :name, :state, :started_at],
+      properties: %{
+        resident_id: %Schema{type: :string},
+        name: %Schema{type: :string},
+        state: %Schema{type: :string, enum: ~w(working released lost)},
+        started_at: %Schema{type: :string, format: :"date-time", nullable: true}
+      }
+    }
+  end
+
+  defp task_rounds do
+    %Schema{
+      title: "TaskRounds",
+      description:
+        "The rounds running in a task's threads (seshat/turns#2), the oldest first; none when nothing runs.",
+      type: :object,
+      required: [:rounds],
+      properties: %{
+        rounds: %Schema{type: :array, items: %Reference{"$ref": "#/components/schemas/TaskRound"}}
+      }
+    }
+  end
+
+  defp task_round do
+    %Schema{
+      title: "TaskRound",
+      description:
+        "One round running in a task's thread (seshat/turns#2): `thread` the thread's path, `pass` its pass, `current` the resident whose turn is out now (null between turns), `by` who started it.",
+      type: :object,
+      required: [:thread, :round_id, :pass, :current, :started_at, :by],
+      properties: %{
+        thread: %Schema{type: :string},
+        round_id: %Schema{type: :string},
+        pass: %Schema{type: :integer},
+        current: %Schema{type: :string, nullable: true},
+        started_at: %Schema{type: :string, format: :"date-time"},
+        by: %Schema{type: :string, nullable: true}
+      }
     }
   end
 
@@ -140,6 +235,22 @@ defmodule OneiroiWeb.QueueJSON do
         nullable: true,
         description:
           "The activity whose decision set the standing waiver this review was waived under (sunna#181), or task when the reviewer set it from the task itself (sunna#184); null for the reviewer's own waiver."
+      },
+      held_by: %Schema{
+        type: :array,
+        items: %Schema{type: :integer},
+        description: "The filings in triage holding its close (sunna/queue#7)."
+      },
+      held_close: %Schema{
+        type: :object,
+        nullable: true,
+        description:
+          "Its close, recorded and waiting (sunna/queue#7, #11): why (triage or spin_off), by whom, when."
+      },
+      fold_lines: %Schema{
+        type: :array,
+        items: %Schema{type: :string},
+        description: "The lines folds gave it (sunna/queue#9)."
       },
       merge_gate: %Schema{
         type: :string,
@@ -280,6 +391,11 @@ defmodule OneiroiWeb.QueueJSON do
   defp card_fields,
     do:
       Map.merge(step_fields(), %{
+        triage: %Schema{
+          type: :string,
+          nullable: true,
+          description: "Its task's triage (sunna/queue#6); open holds it from every line."
+        },
         scheduled_checkin: %Schema{
           type: :boolean,
           description: "Whether the check-in schedule starts this activity."
@@ -291,6 +407,11 @@ defmodule OneiroiWeb.QueueJSON do
         },
         retired_labels: %Schema{type: :array, items: %Schema{type: :string}},
         labels: %Schema{type: :array, items: %Schema{type: :string}},
+        priority: %Schema{
+          type: :integer,
+          nullable: true,
+          description: "1 (Now) to 5 (Maybe never), or null for no priority (sunna/queue#16)."
+        },
         mark: mark(),
         batch: %Schema{type: :integer, nullable: true},
         batch_rule: %Schema{type: :string, nullable: true},
@@ -394,7 +515,19 @@ defmodule OneiroiWeb.QueueJSON do
         "An activity as a card: its own fields plus its task's, its place in the one order (sunna#143), what its task waits on (sunna#144), when it was taken (sunna#148), when a question was answered, and its holder's work line.",
       type: :object,
       additionalProperties: false,
-      required: Map.keys(card_fields()) -- [:retired_labels, :labels, :mark, :batch, :batch_rule],
+      required:
+        Map.keys(card_fields()) --
+          [
+            :retired_labels,
+            :labels,
+            :priority,
+            :mark,
+            :batch,
+            :batch_rule,
+            :held_by,
+            :held_close,
+            :fold_lines
+          ],
       properties: card_fields()
     }
   end
@@ -413,7 +546,19 @@ defmodule OneiroiWeb.QueueJSON do
         "A card that will come to the member later (sunna#191's second group), never counted, with what opens it.",
       type: :object,
       additionalProperties: false,
-      required: Map.keys(props) -- [:retired_labels, :labels, :mark, :batch, :batch_rule],
+      required:
+        Map.keys(props) --
+          [
+            :retired_labels,
+            :labels,
+            :priority,
+            :mark,
+            :batch,
+            :batch_rule,
+            :held_by,
+            :held_close,
+            :fold_lines
+          ],
       properties: props
     }
   end
@@ -500,6 +645,12 @@ defmodule OneiroiWeb.QueueJSON do
               title: %Schema{type: :string},
               owner: %Schema{type: :string},
               labels: %Schema{type: :array, items: %Schema{type: :string}},
+              priority: %Schema{
+                type: :integer,
+                nullable: true,
+                description:
+                  "1 (Now) to 5 (Maybe never), or null for no priority (sunna/queue#16)."
+              },
               mark: mark(),
               may_move: %Schema{type: :boolean},
               earlier: history_lines(),
@@ -584,6 +735,11 @@ defmodule OneiroiWeb.QueueJSON do
            source_act resolve_conflicts bounces escalated)a,
       properties: %{
         labels: %Schema{type: :array, items: %Schema{type: :string}},
+        priority: %Schema{
+          type: :integer,
+          nullable: true,
+          description: "1 (Now) to 5 (Maybe never), or null for no priority (sunna/queue#16)."
+        },
         mark: mark(),
         batch: %Schema{type: :integer, nullable: true},
         batch_rule: %Schema{type: :string, nullable: true},
@@ -642,7 +798,32 @@ defmodule OneiroiWeb.QueueJSON do
         source_task: %Schema{
           type: :integer,
           nullable: true,
-          description: "The task an adjacent discovery was found in (sunna#156), or null."
+          description: "The task an adjacent discovery was found in (sunna/queue#5), or null."
+        },
+        triage: %Schema{
+          type: :string,
+          nullable: true,
+          description:
+            "Its triage (sunna/queue#6): open (in triage), accepted, dropped, folded or withdrawn; null for a task triage never covered."
+        },
+        filing: %Schema{
+          type: :object,
+          nullable: true,
+          description:
+            "What its filing recorded (sunna/queue#7): conversation, surface, filer, the step it is attached to or what it named, its proposed batch and labels, whether its source waits on it."
+        },
+        triage_decision: %Schema{
+          type: :object,
+          nullable: true,
+          description:
+            "Its one triage decision: what, by whom, from which conversation, its note."
+        },
+        triage_decided_at: %Schema{type: :string, format: :"date-time", nullable: true},
+        owes: %Schema{
+          type: :object,
+          nullable: true,
+          description:
+            "The folded work its steps owe (sunna/queue#10): step to the filings it owes."
         },
         source_act: %Schema{
           type: :string,
@@ -1028,6 +1209,18 @@ defmodule OneiroiWeb.QueueJSON do
       ],
       properties: %{
         task: ref("QueueTask"),
+        restore: %Schema{
+          type: :object,
+          nullable: true,
+          additionalProperties: false,
+          required: [:offered, :reason],
+          description:
+            "Whether a dropped task's page offers Restore to the viewer (client#45, sunna/queue#19), and why not; null for a task not dropped and on a succession's queue.",
+          properties: %{
+            offered: %Schema{type: :boolean},
+            reason: %Schema{type: :string, nullable: true}
+          }
+        },
         resets: %Schema{
           type: :array,
           items: ref("QueueReset"),
@@ -1393,6 +1586,11 @@ defmodule OneiroiWeb.QueueJSON do
     props =
       Map.merge(question_fields(), %{
         labels: %Schema{type: :array, items: %Schema{type: :string}},
+        priority: %Schema{
+          type: :integer,
+          nullable: true,
+          description: "1 (Now) to 5 (Maybe never), or null for no priority (sunna/queue#16)."
+        },
         mark: mark(),
         title: %Schema{type: :string, description: "Its task's title."},
         open_for: %Schema{
@@ -1408,7 +1606,7 @@ defmodule OneiroiWeb.QueueJSON do
         "A question as a list or one read carries it (sunna#197), with its task's title.",
       type: :object,
       additionalProperties: false,
-      required: Map.keys(props) -- [:labels, :mark],
+      required: Map.keys(props) -- [:labels, :priority, :mark],
       properties: props
     }
   end
@@ -1438,6 +1636,11 @@ defmodule OneiroiWeb.QueueJSON do
       required: [:number, :title, :project, :status],
       properties: %{
         labels: %Schema{type: :array, items: %Schema{type: :string}},
+        priority: %Schema{
+          type: :integer,
+          nullable: true,
+          description: "1 (Now) to 5 (Maybe never), or null for no priority (sunna/queue#16)."
+        },
         mark: mark(),
         number: %Schema{type: :integer},
         title: %Schema{type: :string},

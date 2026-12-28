@@ -5,6 +5,7 @@ import { actName, blockedLine, listenWords, blockerLine, holderChoices, holdersO
 const names = { 'resident:l': 'Lily', 'witness:a': 'Andrew' };
 
 const card = (over: Partial<QueueCard> = {}): QueueCard => ({
+  triage: null,
   surface_additions: [],
   surface_additions_by: null,
   answered_at: null,
@@ -388,7 +389,7 @@ describe("her line's live runs (sunna#169)", () => {
   });
 
   it('gives the task page the runs holding a step, the turn progress to the oldest alone', () => {
-    const line = { ...twoRuns, activity_runs: [], budget: null, cut: null, rested_at: null, runs_a_day: 6, runs_an_activity: 20, runs_today: 2 };
+    const line = { ...twoRuns, consent: null, activity_runs: [], budget: null, cut: null, rested_at: null, runs_a_day: 6, runs_an_activity: 20, runs_today: 2 };
     const held = runsHolding(line, '23.4', true);
     expect(held).toHaveLength(1);
     expect(runNowLine(held[0].run, held[0].progress, 'Lily', now)).toBe("Now: Work · #23 · 23.4 running on Lily's line for 2h 0m. Its turn began 10m ago: running document_write for 5m, 2 rounds, 4 tool calls.");

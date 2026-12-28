@@ -119,7 +119,7 @@ defmodule Oneiroi.Kumbukumbu.Edges.Projectors.EdgeLearn do
   defp returned(row, uses, paths, reports) do
     {returned, kept} =
       for %{stage: "returned", via: via, target: target} <- uses,
-          via in ["index", "explored", "madeleine", "citation"],
+          via in ["index", "splat", "explored", "madeleine", "citation"],
           is_binary(target),
           reduce: {row.returned, row.paths} do
         {acc, kept} ->
@@ -136,12 +136,17 @@ defmodule Oneiroi.Kumbukumbu.Edges.Projectors.EdgeLearn do
       end
 
     indexed? =
-      Enum.any?(uses, &(&1.stage == "seed" or &1.via in ["index", "explored", "citation"]))
+      Enum.any?(
+        uses,
+        &(&1.stage == "seed" or &1.via in ["index", "splat", "explored", "citation"])
+      )
 
     %{row | returned: returned, paths: kept, indexed: row.indexed || indexed?}
   end
 
   defp origin("citation", _target, _paths), do: {"citation", nil}
+  # The splat tool's returns teach by default context's rule (kumbukumbu/edges#3).
+  defp origin("splat", target, paths), do: origin("index", target, paths)
   defp origin("explored", _target, _paths), do: {"random", nil}
   defp origin("madeleine", _target, _paths), do: {"similar", nil}
   # A recording from before paths were recorded: reached, path missing.

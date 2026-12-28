@@ -123,3 +123,7 @@ Nouns come up in every kind of turn and the night passes already tend people for
 ## brain#228
 
 She diagnoses her own calls as much as her witness does, and her transcript read already opens any conversation of hers unscoped; naming a call within the turn it already names gives her the same record he reads, without a second tool.
+
+## #2
+
+The same mechanism as a tool lets her splat around any string she likes, for the audience she means to write for. Her own default expression lets her shape what arrives every turn, recorded so every readback says it was hers and not the platform's.

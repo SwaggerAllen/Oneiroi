@@ -126,7 +126,8 @@ defmodule Oneiroi.Brain.ParagraphRecallTest do
              Kumbukumbu.memory_query(c.id, " \n\n ", c.actor, paragraphs: true)
   end
 
-  test "preview counts only opening paragraphs and no vector falls back to recency", c do
+  test "preview counts only opening paragraphs; with no vector nothing is listed by recency (kumbukumbu/retrieval#16 example 32)",
+       c do
     turn = Map.merge(c.turn, %{mode: :preview, session_key: c.key})
 
     {:ok, 1} =
@@ -137,27 +138,29 @@ defmodule Oneiroi.Brain.ParagraphRecallTest do
       )
 
     {sections, index} = Assembly.turn_sections(c.row, turn, "first\n\nsecond")
-    assert index.included == [1]
+    assert index.included == []
 
     assert Enum.find(sections, &(&1.label == "index")).injection.reason ==
-             "Recall text: the opening's words, whole; 2 paragraphs, queried at the turn"
+             "Recall text: the opening's words, whole; 2 paragraphs, queried at the turn, where the splat runs (kumbukumbu/retrieval#11)"
 
     {sections, _} = Assembly.turn_sections(c.row, Map.put(turn, :recall, "beta"), "a\n\nb")
 
     assert Enum.find(sections, &(&1.label == "index")).injection.reason ==
-             "Recall text: the opening's own part; 1 paragraph, queried at the turn"
+             "Recall text: the opening's own part; 1 paragraph, queried at the turn, where the splat runs (kumbukumbu/retrieval#11)"
 
     {_, live} = Assembly.turn_sections(c.row, %{turn | mode: :normal}, "line\n\ngamma")
     assert live.retrieval_run.query_count == 2
     assert "wiki/test" in Enum.map(live.common, & &1.target)
     assert Enum.count(live.common, &(&1.target == "bookmark/1")) == 1
     assert live.explored == []
-    assert length(live.traversal) == 2
+    # One splat a turn, from every paragraph's anchors together.
+    assert [%{record: %{"splat" => _}}] = live.traversal
     Fake.embed_fail(:transport)
     {_, fallback} = Assembly.turn_sections(c.row, %{turn | mode: :normal}, "first\n\nsecond")
-    assert fallback.retrieval_run.fallback
-    assert fallback.retrieval_run.query_count == 0
-    assert fallback.included == [1]
+    assert fallback.splat.reason == :no_embedding
+    assert fallback.text =~ "No anchors: no embedding came back for the words."
+    assert fallback.common == []
+    assert fallback.traversal == []
   end
 
   # kumbukumbu#249: a platform-written opening names its recall text, and
@@ -174,13 +177,47 @@ defmodule Oneiroi.Brain.ParagraphRecallTest do
     refute Enum.any?(embedded, &(&1 =~ "work line" or &1 =~ "queue tools"))
   end
 
-  test "an opening naming no recall text recalls by recency and embeds none of it", c do
+  test "an opening naming no recall text has nothing to compare, lists nothing by recency and embeds none of it (example 31)",
+       c do
     Fake.embed_texts_probe(self())
+
+    {:ok, 1} =
+      Kumbukumbu.add_bookmark(
+        c.id,
+        %{session_key: c.key, anchor_ref: "older", line: "line", summary: "line"},
+        c.actor
+      )
+
     turn = Map.merge(c.turn, %{session_key: c.key, recall: :none})
     {_, index} = Assembly.turn_sections(c.row, turn, "This is a run of your work line.\n\nbeta")
-    assert index.retrieval_run.fallback
+    assert index.splat.reason == :nothing_to_compare
+    assert index.text =~ "No anchors: there was nothing to compare."
     assert index.retrieval_run.query_count == 0
+    assert index.common == []
+    assert index.traversal == []
     refute Enum.any?(embedded_texts(), &(&1 =~ "work line"))
+  end
+
+  test "a turn with an image and no words has nothing to compare: no embedding, no traversal, nothing by recency (example 31)",
+       c do
+    Fake.embed_texts_probe(self())
+
+    {:ok, 1} =
+      Kumbukumbu.add_bookmark(
+        c.id,
+        %{session_key: c.key, anchor_ref: "older", line: "line", summary: "line"},
+        c.actor
+      )
+
+    turn = Map.merge(c.turn, %{session_key: c.key, mode: :normal})
+    {_, index} = Assembly.turn_sections(c.row, turn, "")
+    assert index.splat.reason == :nothing_to_compare
+    assert index.text =~ "No anchors: there was nothing to compare."
+    assert index.common == []
+    assert index.traversal == []
+    # Only the bookmark's own words are embedded, for its own index;
+    # nothing is asked for the turn.
+    assert Enum.uniq(embedded_texts()) -- ["line line"] == []
   end
 
   # 2026-12-24: every paragraph of a long work session's turn read the

@@ -8,6 +8,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Apsu.PubSub
   alias Oneiroi.Brain.SafeWord
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Coders
@@ -451,11 +452,38 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
     end
   end
 
+  @doc """
+  Records default context's run as the turn opens, before the model
+  runs, so a call inside the turn continues it (`continue: 0`,
+  kumbukumbu/traversal#6) and a turn that fails or is stopped keeps it:
+  `{:ok, injections}`, the index's injection marked recorded, so the
+  context recorded at the turn's end records the run no second time. A
+  run not recorded leaves the injection as it was, for the end to try.
+  """
+  @spec record_default_runs(String.t(), String.t(), String.t(), [map()], Actor.t()) ::
+          {:ok, [map()]} | {:error, term()}
+  def record_default_runs(resident_id, key, turn_ref, injections, %Actor{} = actor) do
+    case record_default_run(resident_id, key, turn_ref, injections, actor) do
+      :ok -> {:ok, Enum.map(injections, &run_recorded/1)}
+      error -> error
+    end
+  end
+
+  defp run_recorded(%{label: "index", traversal: [_ | _]} = injection),
+    do: Map.put(injection, :run_recorded, true)
+
+  defp run_recorded(injection), do: injection
+
   # Default context's run, recorded on the turn beside the index's
   # injection (kumbukumbu#154, #155; brain#178): the index's text, reason
-  # and uses are as before, and the run is its own record.
+  # and uses are as before, and the run is its own record, once: an
+  # injection marked recorded as the turn opened is passed over.
   defp record_default_run(resident_id, key, turn_ref, injections, actor) do
-    runs = for %{label: "index", traversal: runs} <- injections, run <- List.wrap(runs), do: run
+    runs =
+      for %{label: "index", traversal: runs} = i <- injections,
+          not Map.get(i, :run_recorded, false),
+          run <- List.wrap(runs),
+          do: run
 
     Enum.reduce_while(runs, :ok, fn run, :ok ->
       case Traversal.record_default(resident_id, key, turn_ref, run, actor) do
@@ -632,17 +660,29 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
   # with the paths it came along, and each whose paths its caller did not
   # know as `"missing"`, path missing; one it does not name came by similarity,
   # its path empty. Nil on a recording with no index returns.
+  # The splat tool's returns carry theirs the same way (kumbukumbu/edges#3);
+  # a target both brought keeps every path either recorded.
   defp paths(uses) do
-    index = for %{stage: "returned", via: "index"} = u <- uses, do: u
+    index = for %{stage: "returned", via: via} = u <- uses, via in ["index", "splat"], do: u
 
     if index == [] do
       nil
     else
-      for u <- index, path = Map.get(u, :paths, :missing), path != [], into: %{} do
-        {u.target, if(path == :missing, do: "missing", else: path)}
-      end
+      Enum.reduce(index, %{}, &put_path/2)
     end
   end
+
+  defp put_path(u, acc) do
+    case Map.get(u, :paths, :missing) do
+      [] -> acc
+      :missing -> Map.update(acc, u.target, "missing", &merge_paths(&1, "missing"))
+      path -> Map.update(acc, u.target, path, &merge_paths(&1, path))
+    end
+  end
+
+  defp merge_paths(a, b) when is_list(a) and is_list(b), do: Enum.uniq(a ++ b)
+  defp merge_paths(a, _b) when is_list(a), do: a
+  defp merge_paths(_a, b), do: b
 
   defp report_keys(nil, admitted), do: admitted
 
@@ -823,6 +863,27 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
     }
 
     with {:ok, _} <- Conversation.dispatch_sited(command), do: :ok
+  end
+
+  @doc """
+  Locks a session opened open (sunna/work#3): private to her witness from
+  now, what it captured keyed to her. Once: nothing when it is private
+  already or she has shared it. The platform's, never the witness's.
+  """
+  def make_private(resident_id, key, %Actor{} = actor) do
+    command = %Commands.MakeSessionPrivate{
+      actor: actor,
+      at: Clock.now(),
+      id: stream(resident_id, key),
+      resident_id: resident_id,
+      session_key: key
+    }
+
+    # Said once the lock has folded (the projection is strong), so a
+    # socket joined before it re-checks its read and closes: a live
+    # subscription never outlasts the lock (sunna/work#3).
+    with {:ok, _} <- Conversation.dispatch_sited(command),
+         do: PubSub.broadcast(:kumbukumbu, :session_locked, {resident_id, key})
   end
 
   # ---- reads ----

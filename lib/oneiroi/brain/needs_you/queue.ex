@@ -106,7 +106,10 @@ defmodule Oneiroi.Brain.NeedsYou.Queue do
           }
         end
 
-      marks ++ steps ++ questions(household_id, account_id, me, first?, residents)
+      marks ++
+        steps ++
+        questions(household_id, account_id, me, first?, residents) ++
+        triage(household_id, me, first?, residents)
     else
       _none -> []
     end
@@ -139,6 +142,38 @@ defmodule Oneiroi.Brain.NeedsYou.Queue do
       }
     end
   end
+
+  # What triage needs of him (sunna/queue#13): an attached filing, which
+  # holds a step's close, as a question does; an unattached one only while
+  # its source waits on it. Its ref is the task's triage, so it rings once.
+  defp triage(household_id, me, first?, residents) do
+    for e <- Sunna.queue_triage_list(household_id).open,
+        is_map(e.attached) or e.source_waits do
+      %Entry{
+        kind: kind(),
+        ref: "#{e.number}/triage",
+        since: e.filed_at,
+        screen: "queue",
+        section: section(),
+        about: %{
+          task: e.number,
+          task_title: e.title,
+          project: nil,
+          type: "triage",
+          artifact: nil,
+          merge_gate: nil,
+          subject: triage_line(e),
+          place: nil,
+          rings: e.owner == me or (first? and e.owner not in residents)
+        }
+      }
+    end
+  end
+
+  defp triage_line(%{attached: %{"act" => act}} = e),
+    do: "In triage ##{e.number} #{e.title}: holds #{act}'s close"
+
+  defp triage_line(e), do: "In triage ##{e.number} #{e.title}: its source waits on it"
 
   @doc "A witness's open question on his bell (sunna#197, U6): `Question <citation> on #<task> <title>: <decision>`."
   @spec question_line(map()) :: String.t()

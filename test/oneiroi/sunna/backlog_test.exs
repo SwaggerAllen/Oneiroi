@@ -40,7 +40,7 @@ defmodule Oneiroi.Sunna.BacklogTest do
 
     open = fn slug ->
       {:ok, n} =
-        Sunna.queue_open_task(
+        Oneiroi.Fixtures.queue_open_task(
           h,
           %{
             project: "p",
@@ -298,7 +298,7 @@ defmodule Oneiroi.Sunna.BacklogTest do
     holder = "resident:#{c.id}"
 
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         c.h,
         %{
           project: "p",
@@ -598,7 +598,7 @@ defmodule Oneiroi.Sunna.BacklogTest do
 
   test "2, 15, 16: the answerer may refer, without authority to drop, relabel or revise", c do
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         c.h,
         %{
           project: "p",
@@ -610,7 +610,13 @@ defmodule Oneiroi.Sunna.BacklogTest do
         c.andrew
       )
 
-    assert {:error, e} = action(c, "task_labels", [task: n, add: ["bug"]], c.me)
+    # Any resident labels a live task (sunna/queue#17); her coder gains
+    # nothing by that, and is held to the holder's check.
+    assert {:error, e} =
+             Sunna.queue_action(c.h, "task_labels", %{"task" => n, "add" => ["bug"]}, c.me,
+               coder: true
+             )
+
     assert e.details[:named] =~ "holder"
     ok(c, "mark", task: n, question: "Why?", answerer: "resident:#{c.id}")
 

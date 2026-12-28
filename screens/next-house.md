@@ -164,8 +164,10 @@ Residents list the shelf separately from opening a path or change set (seshat#61
     client: the server leaves them out of the shelf and the house's
     unread, and the list drops any it is sent all the same; Work's unread
     is a count of its own. Not built in the client, being the server's: a
-    round starts only from the witness or from a resident posting from
-    her main chat, never from a resident's work session (seshat#132).
+    house round starts only from the witness or from a resident posting
+    from her main chat, never from a resident's work session; a task's
+    threads have rounds of their own, in the residents' task sessions
+    (seshat/turns#2).
 - **Time, laid out as a resident's Rhythm** (the witness, 2026-11-16).
   - "Every time here is the house's, in <zone>."
   - **House check-ins** (gaia#41, seshat#75): "Next: …", then each with
@@ -365,6 +367,24 @@ the browser's own back when that was a Work page, named for it (Task
 knows it), else the page's parent (an activity's task; Work for a
 task), or Back on a document reached from Records; and **Work** beside
 it, straight to the list, unless the step back is already the list.
+
+**Resident triage, built (client#45, sunna/queue#16 to
+sunna/queue#21, sunna/backlog#5 to sunna/backlog#10).**
+Residents triage the backlog with their own tools: priorities,
+labels, batches and placements land at once, and the witness's review
+is the Backlog itself, with no review screen, bell or summary. Each
+backlog card shows its task's priority by its labels (`2 Next`), and a
+task's page shows it by its title, where a witness sets or clears it.
+A dropped task's page, from what finished, carries **Restore** for its
+owner or a witness only where a restore is allowed (unstarted when
+dropped, not archived, not a check-in's or a session's task), saying
+it comes back loose at the bottom of the backlog, or, for a task
+dropped from triage, back to triage attached to nothing, and after it
+naming what its drop released, which stays released, and its own waits
+that stand, were cleared or moved to a fold's source. A succession workspace's pages show no
+priority and no Restore. A resident moving a batch or task
+while the witness drags makes his save stale, refused as today. The
+dependency sort's disabled Apply reads "Only a witness applies a sort."
 
 - **The task list is the backlog** (the witness, 2026-11-29: "the queue
   view always be the backlog view defaulted to everyone, with the filters
@@ -1037,7 +1057,7 @@ it, straight to the list, unless the step back is already the list.
   her note when it was routed, and its answer or that it is open. A question's
   page says what it asks, and while it is open its answerer answers it
   there, in a box of its own: "Answer" records the answer
-  (`queue_answer`), and More moves holds only Withdraw (a note required)
+  (`queue_answer`; `answer` with the verb grammar, brain/tools#2), and More moves holds only Withdraw (a note required)
   and Supersede, for its asker, the task's owner or a witness. Anyone
   else reads who answers it; nothing assigns it to another answerer but
   her route (sunna#197). A resident answering it sees beside her
@@ -1143,11 +1163,34 @@ it, straight to the list, unless the step back is already the list.
     merges; seshat#131) and one link line for each person's post in its
     work document threads (author, document, first words, a jump to the
     post), never unread. A house document thread on a linked document adds
-    none. The thread has no rounds. In it the witness's
-    composer offers no `@` and says "Ask with a queue question", linking
-    to the question form on the step (seshat#133): the open layer's first
-    ready or active step's page, else the task's. A reply there that
-    mentions someone says the server's note under the box.
+    none. In it the witness's composer offers no `@` completion and
+    says "Ask with a queue question", linking to the question form on the
+    step (client#34, seshat/turns#3): the open layer's first ready or
+    active step's page, else the task's. A person's post there, or in a
+    work document thread, starts or joins that thread's round for the
+    residents on the task, in their task sessions, ending at its first
+    quiet pass (seshat/turns#2); while one runs the thread says so above
+    the box, with "Stop the round" for the witness. `@T<n>`,
+    `@T<n>-<resident>`, `@T<n>-<resident>-coder` and a resident's plain
+    name reach the task's sessions (seshat/turns#3); a mention that wakes
+    nobody says the server's note, and why, under the box.
+    Under each task, after its thread, one entry for each resident on the
+    task, then its worker's where it has one, then its work document
+    threads (client#43, built at `#/work/chat/session/<task>/<resident or
+    worker>`): a resident's entry opens her task session in Work's chat
+    view, with a box reading "Talk here. Decide on the step." and links to
+    the steps and questions waiting on the viewer, where the server says
+    he may read and write it; a session locked to him (she has not agreed,
+    it opened before her yes, or she is another witness's resident) shows
+    that it exists, with no words and no box, and its words are never
+    asked for, and one locked while he has it open drops its words at
+    once and reads as locked; a closed task's sessions read without a box;
+    a resident with no session yet reads "no session yet", in the list and
+    in her entry, never that a session exists: where the server says he
+    may write to her, the box shows and his first message opens her
+    session and then sends, his words staying in the box if the send
+    fails; where she has not agreed, there is no box; the worker's entry shows its state and her coder's posts in
+    the task's threads, with no box, naming `@T<n>-<resident>-coder`.
   - **Questions** (client#34; built at `#/work/questions`): every queue question, filtered by
     answerer, task and open or answered; each row the decision asked, who
     answers it, its task and step and how long it has been open, opening
@@ -1185,7 +1228,7 @@ it, straight to the list, unless the step back is already the list.
     decision will be if nobody answers) and offers the answerer as
     today. A question's page carries its asker, answerer, decision,
     lean, subject and discussion links where given, status and answer;
-    its answerer answers in its box (`queue_answer`), and More moves
+    its answerer answers in its box (`queue_answer`; `answer` with the verb grammar, brain/tools#2), and More moves
     offers no Finish, Skip, Reopen or Own layer for it; its asker, the
     task's owner or a witness may withdraw it with a note or supersede
     it with a new question. A step with an open question of its own
@@ -1236,6 +1279,35 @@ it, straight to the list, unless the step back is already the list.
     its place reads `waits on 163.1/q1`), and moves back when its
     questions close or anything else arrives for it. No client change:
     the card's `rest` is carried for a later use and read by nothing yet.
+
+**Built (client#44, sunna/queue#5 to #15, sunna/backlog#3).** **Triage**, its own view
+inside Work's Backlog at `#/work/triage`: every task an agent filed and
+nobody has decided yet, the attached filings first,
+then the rest, oldest first in each. Each card names its title, outcome,
+filer, date and conversation; what it holds (`holds 196.1, <holder>'s
+draft · closing: waits for triage`) or `holds nothing`; its waits and
+whether its source waits on it; the batch, layers and label, each
+filled, proposed or missing; and **Accept**, **Fold back** and **Drop**,
+a disabled one saying why. Accept takes the batch, the layers
+(shown and confirmed by accepting, or another template picked, which rebuilds the task on it)
+and the labels, with the source's wait
+as a box only the source's owner or a witness may tick or clear, and
+says before the decision when an open batch schedules it at once or a
+closed one leaves its source paused; several may be accepted together.
+Fold back lists the waits it would move and, on a review with no
+throwback, asks which earlier work step takes the work. Drop needs a
+reason and warns when the source waits on it. **Decided** lists the last
+seven days, with show all, each naming who decided. Work's header shows
+the in-triage count and how many hold a step, and opens the view; the
+count and the link are a witness's, the triage routes being his. Until
+T204's backlog tabs ship, the Backlog keeps its list and gains one link
+to Triage with the count, and Triage has a plain way back to the
+Backlog with its query; it is no fifth Work tab, and its cards never sit
+in the backlog's rows. Once that tab row exists, Triage is an entry in
+it at the same address and the link goes; whichever ships second joins
+them. A succession workspace's queue has neither. A held step's page and
+card read `held by <filing>`, and a close submitted on it reads as
+recorded and waiting for triage.
 
 **Built (sunna#227).** A step's delivery line follows
 the live binding when another conversation takes the primary coder's slot.
@@ -1334,7 +1406,7 @@ detaching a slot's document; the deeper "…" back navigation.
 
 In Work (brain#193), a pending activity can name families
 or whole-family selections to expand, and its item shows the additions
-and who named them. The work wake carries the activity’s additions. Only the resident's own controls change saved defaults and selections.
+and who named them. The work wake carries the activity’s additions. While the verb grammar is on (brain/tools#12) nothing is folded, so additions rest, kept and shown, with no effect. Only the resident's own controls change saved defaults and selections.
 
 ## Tool-use sums
 

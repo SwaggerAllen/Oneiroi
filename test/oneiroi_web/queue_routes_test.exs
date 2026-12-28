@@ -17,6 +17,11 @@ defmodule OneiroiWeb.QueueRoutesTest do
   alias Oneiroi.Fixtures.LegacyDocToPr
   alias Oneiroi.Sunna.Work.Loop
 
+  # A task filed opens in triage (sunna/queue#6); these tests work its
+  # steps, so it is recorded accepted where it stands.
+  defp accepted!(ctx, n),
+    do: {:ok, _} = Oneiroi.Sunna.queue_triage_accept_standing(ctx.account.id, n, "for the test")
+
   setup do
     account = Fixtures.account!()
     lily = Fixtures.resident!(account)
@@ -103,6 +108,8 @@ defmodule OneiroiWeb.QueueRoutesTest do
         slots: %{"design" => citation}
       })
       |> json_response(200)
+
+    accepted!(ctx, n)
 
     assert %{
              "tasks" => [%{"number" => ^n, "title" => "The plan"}],
@@ -203,6 +210,8 @@ defmodule OneiroiWeb.QueueRoutesTest do
              })
              |> json_response(200)
 
+    accepted!(ctx, n)
+
     move = fn act, what, body ->
       conn
       |> post("/v1/household/queue/tasks/#{n}/activities/#{act}/#{what}", body)
@@ -292,7 +301,7 @@ defmodule OneiroiWeb.QueueRoutesTest do
     :ok = Oneiroi.Sunna.queue_open_project(h, %{slug: "o", name: "O"}, ctx.lily_actor)
 
     {:ok, n} =
-      Oneiroi.Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         h,
         %{
           project: "o",
@@ -320,6 +329,47 @@ defmodule OneiroiWeb.QueueRoutesTest do
     assert meaning =~ "#{n}.2 is alone in its layer already: "
   end
 
+  # sunna/queue#7: a waiting close withdrawn by route, the step's holder's.
+  test "a step's close waiting on its filing is withdrawn by route", ctx do
+    h = ctx.account.id
+    lily = "resident:#{ctx.lily.id}"
+    :ok = Oneiroi.Sunna.queue_open_project(h, %{slug: "w", name: "W"}, ctx.lily_actor)
+    draft = [[%{name: "Draft", type: "draft", assignee: lily}]]
+
+    {:ok, s} =
+      Oneiroi.Fixtures.queue_open_task(
+        h,
+        %{project: "w", slug: "s", title: "S", outcome: "done", layers: draft},
+        ctx.lily_actor
+      )
+
+    :ok = Oneiroi.Sunna.queue_take(h, s, "#{s}.1", ctx.lily_actor)
+
+    {:ok, _f} =
+      Oneiroi.Sunna.queue_open_task(
+        h,
+        %{
+          project: "w",
+          slug: "f",
+          title: "F",
+          outcome: "found",
+          layers: draft,
+          source: %{task: s, act: "#{s}.1"},
+          filing: %{conversation: "k-work", surface: "work"}
+        },
+        ctx.lily_actor
+      )
+
+    :ok = Oneiroi.Sunna.queue_finish(h, s, "#{s}.1", %{note: "drafted"}, ctx.lily_actor)
+    path = "/v1/household/queue/tasks/#{s}/activities/#{s}.1/withdraw_close"
+
+    assert %{"ok" => true} =
+             ctx.conn |> post(path, %{note: "more to do"}) |> json_response(200)
+
+    assert %{"error" => %{"site" => "sunna_triage_not_held"}} =
+             ctx.conn |> post(path, %{note: "again"}) |> json_response(422)
+  end
+
   # sunna#178, as sunna#197 amends it: a question passed to a witness, by
   # its own route; its refusal names the check, and the page shows her note.
   test "a question is routed by its resident answerer; the page carries her note", ctx do
@@ -329,7 +379,7 @@ defmodule OneiroiWeb.QueueRoutesTest do
     :ok = Oneiroi.Sunna.queue_open_project(h, %{slug: "r", name: "R"}, ctx.lily_actor)
 
     {:ok, n} =
-      Oneiroi.Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         h,
         %{
           project: "r",
@@ -402,7 +452,7 @@ defmodule OneiroiWeb.QueueRoutesTest do
     :ok = Oneiroi.Sunna.queue_open_project(h, %{slug: "a", name: "A"}, ctx.lily_actor)
 
     {:ok, n} =
-      Oneiroi.Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         h,
         %{
           project: "a",
@@ -498,6 +548,8 @@ defmodule OneiroiWeb.QueueRoutesTest do
              })
              |> json_response(200)
 
+    accepted!(ctx, n)
+
     # She drafts it; then the review waits on him.
     :ok = Oneiroi.Sunna.queue_finish(ctx.account.id, n, "#{n}.1", %{}, ctx.lily_actor)
 
@@ -568,7 +620,7 @@ defmodule OneiroiWeb.QueueRoutesTest do
 
     open = fn slug ->
       {:ok, n} =
-        Oneiroi.Sunna.queue_open_task(
+        Oneiroi.Fixtures.queue_open_task(
           h,
           %{
             project: "s",
@@ -708,7 +760,7 @@ defmodule OneiroiWeb.QueueRoutesTest do
     # one's tasks (sunna#149): their own queue has no such task, and the
     # answer carries no details.
     {:ok, n} =
-      Oneiroi.Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.account.id,
         %{
           project: "p",
@@ -754,6 +806,8 @@ defmodule OneiroiWeb.QueueRoutesTest do
         slots: %{"design" => "#{ctx.lily.slug}:design/#{slug}.md"}
       })
       |> json_response(200)
+
+    accepted!(ctx, n)
 
     move = fn act, what, body ->
       r = post(conn, "/v1/household/queue/tasks/#{n}/activities/#{act}/#{what}", body)
@@ -886,7 +940,7 @@ defmodule OneiroiWeb.QueueRoutesTest do
     :ok = Oneiroi.Sunna.queue_open_project(h, %{slug: "nb", name: "NB"}, ctx.lily_actor)
 
     {:ok, n} =
-      Oneiroi.Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         h,
         %{
           project: "nb",
@@ -934,7 +988,7 @@ defmodule OneiroiWeb.QueueRoutesTest do
     :ok = Oneiroi.Sunna.queue_open_project(h, %{slug: "w", name: "W"}, ctx.lily_actor)
 
     {:ok, n} =
-      Oneiroi.Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         h,
         %{
           project: "w",
@@ -1113,7 +1167,7 @@ defmodule OneiroiWeb.QueueRoutesTest do
 
     for i <- 1..count do
       {:ok, n} =
-        Oneiroi.Sunna.queue_open_task(
+        Oneiroi.Fixtures.queue_open_task(
           h,
           %{
             project: "p",
@@ -1144,7 +1198,7 @@ defmodule OneiroiWeb.QueueRoutesTest do
     [held, n] =
       for slug <- ["held", "waits"] do
         {:ok, n} =
-          Oneiroi.Sunna.queue_open_task(
+          Oneiroi.Fixtures.queue_open_task(
             h,
             %{
               project: "c",
@@ -1209,6 +1263,8 @@ defmodule OneiroiWeb.QueueRoutesTest do
         layers: [[%{name: "Draft", type: "draft", assignee: "resident:#{ctx.lily.id}"}]]
       })
       |> json_response(200)
+
+    accepted!(ctx, n)
 
     reset = fn body ->
       post(conn, "/v1/household/queue/tasks/#{n}/reset/template", body)

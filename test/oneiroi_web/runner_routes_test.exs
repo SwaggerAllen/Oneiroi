@@ -29,6 +29,8 @@ defmodule OneiroiWeb.RunnerRoutesTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.ConversationStore.TurnSurface
+  alias Oneiroi.Kumbukumbu.MemoryStore.TraversalRun
+  alias Oneiroi.Kumbukumbu.RetrievalStore.Edge
   alias Oneiroi.Nisaba.Catalog.Row
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Nisaba.Store.Usage
@@ -615,6 +617,89 @@ defmodule OneiroiWeb.RunnerRoutesTest do
         })
 
       assert %{"error" => %{"kind" => "brain_runner_no_such_turn"}} = json_response(conn, 404)
+    end
+
+    test "a call through MCP continues default context's run while her turn is open: continue: 0 brings what its limits cut (kumbukumbu/traversal#6)",
+         ctx do
+      ctx = on_runner(ctx, "dont_accept")
+      brain = Actor.new(:resident, ctx.id, "fake/model")
+
+      configure(%{
+        {:kumbukumbu, :explore_lines} => 0,
+        {:kumbukumbu, :madeleine_distance_percent} => 0,
+        {:kumbukumbu, :splat_reached_lines} => 1
+      })
+
+      at = Clock.now()
+
+      :ok =
+        Kumbukumbu.capture(
+          ctx.id,
+          ctx.key,
+          "c-1",
+          at,
+          [%{role: :assistant, content: "the common words", sent_at: at, actor: brain}],
+          brain
+        )
+
+      mark = fn line ->
+        {:ok, n} =
+          Kumbukumbu.add_bookmark(
+            ctx.id,
+            %{session_key: ctx.key, anchor_ref: "c-1", line: line, summary: line, turns_back: 1},
+            brain
+          )
+
+        n
+      end
+
+      anchor = mark.("A black heron crossed the water.")
+      first = mark.("the far orchard")
+      rest = mark.("the old mill by the weir")
+
+      for {to, w} <- [{first, 0.9}, {rest, 0.5}] do
+        Scope.resident(ctx.id, fn ->
+          Repo.insert!(%Edge{
+            resident_id: ctx.id,
+            from_number: anchor,
+            to_number: to,
+            w: w,
+            touched_at: Clock.now(),
+            touched_count: 0
+          })
+        end)
+      end
+
+      beat(ctx)
+      ref = Kumbukumbu.turn_ref()
+
+      {:ok, _} =
+        Brain.submit(ctx.id, ctx.key, "A black heron crossed the water.", ctx.witness, ref)
+
+      assert %{"turn_ref" => ^ref} = leased(ctx)
+      ctx = Map.put(ctx, :ref, ref)
+      assert %{"system" => _} = request(ctx, "start", %{}) |> json_response(200)
+
+      assert %{"isError" => false, "content" => [%{"text" => text}]} =
+               call(ctx, "memory", %{action: "splat", continue: 0})
+
+      [_, reached] = String.split(text, "Reached from them:")
+      assert reached =~ "bookmark/#{rest}"
+      refute reached =~ "bookmark/#{first}"
+
+      complete(ctx, %{reply: "Yes.", usage: %{input_tokens: 10, output_tokens: 2}})
+      id = ctx.id
+      assert_receive {:oneiroi, _, {^id, _, {:turn, ^ref, _captured}}, _}, 5_000
+
+      # Recorded once, as the turn opened, and named by the continuation.
+      [default] =
+        Scope.resident(ctx.id, fn ->
+          Repo.all(
+            from(r in TraversalRun, where: r.origin == "default_context" and r.turn_ref == ^ref)
+          )
+        end)
+
+      assert text =~ "continues run #{default.number}"
     end
 
     test "her texts between tool rounds are each their own message; the reply alone closes the turn (brain#159)",

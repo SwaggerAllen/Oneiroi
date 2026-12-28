@@ -22,6 +22,7 @@ defmodule Oneiroi.Sunna.MergePass.Pass do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Repo
   alias Oneiroi.Scope
+  alias Oneiroi.Sunna.MergePass.AutoMerge
   alias Oneiroi.Sunna.Queue
   alias Oneiroi.Sunna.Rules
   alias Oneiroi.Sunna.Store.Queue, as: S
@@ -100,7 +101,9 @@ defmodule Oneiroi.Sunna.MergePass.Pass do
          own = Enum.at(layers, i),
          rc when not is_nil(rc) <- Enum.find(earlier, &(&1.type == "resolve-conflicts")),
          true <- Enum.all?(earlier, &(&1.status in ["done", "skipped"])),
-         true <- Enum.all?(own, &satisfied?(&1, review)) do
+         true <- Enum.all?(own, &satisfied?(&1, review)),
+         # A source waiting on its spin-off is not merged (sunna/merge_pass#3).
+         [] <- AutoMerge.spin_offs(household_id, number) do
       approvals = for a <- own, a.artifact == review.artifact, approved?(a), do: a
 
       %{

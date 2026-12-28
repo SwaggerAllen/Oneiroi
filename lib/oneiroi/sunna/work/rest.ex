@@ -37,6 +37,8 @@ defmodule Oneiroi.Sunna.Work.Rest do
           | {:closed, String.t()}
           | {:task_waits, String.t(), pos_integer()}
           | {:live_run, String.t()}
+          | {:triage, String.t()}
+          | {:held_close, String.t(), String.t() | nil}
 
   @doc "A reason's words, exactly as the line records them."
   @spec text(reason()) :: String.t()
@@ -87,6 +89,9 @@ defmodule Oneiroi.Sunna.Work.Rest do
   defp held({:closed, act}), do: "#{act} is ready but its backlog entry is closed"
   defp held({:task_waits, act, n}), do: "#{act} waits on task ##{n}"
   defp held({:live_run, act}), do: "#{act}'s task has a run going"
+  defp held({:triage, act}), do: "#{act}'s task is in triage"
+  defp held({:held_close, act, "spin_off"}), do: "#{act}'s close waits on its spin-off"
+  defp held({:held_close, act, _}), do: "#{act}'s close waits for triage"
 
   defp more(0), do: ""
   defp more(n), do: ", and #{n} more"

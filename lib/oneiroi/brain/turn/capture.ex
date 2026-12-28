@@ -179,7 +179,8 @@ defmodule Oneiroi.Brain.Turn.Capture do
       marker: turn.turn_ref,
       opened_at: Tools.surface_opened_at(turn),
       ended_at: Clock.now(),
-      count?: Map.get(turn, :mode) in [:chat, :housekeeping]
+      # Co-use counting pauses on a turn opened on verbs (brain/tools#12).
+      count?: Map.get(turn, :mode) in [:chat, :housekeeping] and Tools.grammar(turn) == :nouns
     })
   end
 

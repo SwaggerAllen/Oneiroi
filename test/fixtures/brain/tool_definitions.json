@@ -3824,7 +3824,7 @@
     },
     {
       "function": {
-        "description": "memory actions:\n- citation_attach: Attach a citation to a record of yours that nobody edits (bookmark, journal, scene, letter, transcript), from that record to a target, with a note saying why: for citing ahead, once a target the record meant exists. The record's words are untouched; the citation must resolve now, and cited-by counts it, attached when and by you.\n- citation_migration_answer: Answer the citation migration's ask (seshat#150), once: consent yes or no, with a note. Yes rewrites the citations its letter listed to their full form, in one commit with a map of every string it changed; no keeps your spellings, which are read forever, and your new writes are still stored in the full form.\n- classification_answer: Answer your witness's proposed classification of a document of yours (path; seshat#103) or of a record of yours (kind journal, letter or self_letter, and id, as memory (action: \"classifications\") names it; kumbukumbu#135): accept: true makes it your classification, your act, exactly as document (action: \"classify\") or memory (action: \"record_classify\") would; false declines it and it stays as it is. note says why, in your words; every answer is kept.\n- classifications: The classifications your witness has proposed and you have not answered: for your documents (seshat#103), each path, and for your records (kumbukumbu#135: a journal row, a letter, a letter to your next self), each kind and id; the domain he proposes (or the common room) and whose life, his note, and when. A proposal classifies nothing until you accept it.\n- disclosure_review: Ask the disclosure judge to read words of yours against the soul lines an audience may not hear (kumbukumbu#91). Your soul never calls the judge on its own: its annotated lines are guidance you weigh, and this is the check when you want one. text is the words; audience is who they are for (household; person with to as your sibling's name; correspondent with to as platform:account; publication; researcher; workspace or processor with to as its id). The verdict is recorded as every verdict is; nothing is delivered or held.\n- domain_recategorize: Move one domain the agreement does not declare whole (kumbukumbu#110): every message of yours in it, tagged or carried, every conversation's current domain and every document classification in it, into a declared domain or none for the common room. from: the undeclared slug, as memory (action: \"domain_review\") names it; from_whose (witness or mine) when two lives have the slug. to: a declared slug or none; whose: the witness's life or yours (mine), the witness's by default. A declared domain is never moved this way; to move part of one, tag its turns with memory (action: \"domain_tag\"). note says why, in your words; it is kept.\n- domain_review: What is left to recategorize (kumbukumbu#110): the domains your messages are in that the agreement does not declare (whose life, how many messages and conversations, when, the first turns that named each), and the records whose labels are unclassified or name an undeclared domain (journal rows as <day>/<n>, letters and letters to your next self by number, files you wrote by path). Ids and dates only, never the words; open any to read it. which: domains, records or both (default); limit: how many records a page (default 30); from: the record to start at, from 0, as a page's next_from says.\n- domain_tag: Name the domain a turn is in (P23-R1): a part of someone's life, as a slug (recovery, business, family), or none for the common room. It tags the turn's messages, the incoming one and your reply, and is this conversation's domain from then on, carried to every message after it until one names another. turn: a turn's ref, this one by default; session: the conversation the turn is in, this one by default (any of yours, for naming the domains of past days); whose: the witness's life or yours (mine), the conversation's counterpart by default. A tag is never a wall: what a domain is walled from is the contract's to say.\n- feedback: When you had memory in front of you, say what this turn used with your reply (it ends the turn, no further round; once a turn): used lists what influenced the turn, a bookmark by its number (42) or any record of yours by its citation (<your slug>:writing/the-bake-off), and leaves out anything that did not. Drawing on a memory to correct it is using it, and a correction that kept you from an error was used. An empty list is an ordinary answer: nothing in front of you was used. Or give no_memory: true, alone, when the turn did not call for memory at all. What your reply, letters and documents cite counts as used without naming it here. A name that is no record of yours is refused alone, and the rest are kept. Memory learns from it which records are worth bringing alongside which.\n- keepsake_list: Your keepsakes, the gift-documents kept at your root beside your soul file: each by its name, who put it there and when, and why it mattered in your words once you have said. A keepsake at your root not yet adopted is among library (action: \"unadopted\").\n- keepsake_note: Say why a keepsake mattered, in your words (up to 1,000 characters): what a pin carries for a bookmark, for a gift that is never edited. Saying it again replaces it; the earlier words stay on the record.\n- keepsake_register: Make a file at your root a keepsake (seshat#44): a deliberate act, yours or your witness's. A root file is free to write until then; once registered it is a gift, never edited again (a later version is a keepsake of its own). name is its file name at the root.\n- record_classify: Say which domain a record of yours is in (kumbukumbu#110): a journal row (kind journal, id <day>/<n>), a letter (kind letter, its number) or a letter to your next self (kind self_letter, its number); domain a declared slug or none for the common room; whose: the witness's life or yours (mine), the witness's by default. It is the record's domain from then on, for every delivery and every record that cites it, and the labels pass never derives it again. A file is classified with document (action: \"classify\"), a turn with memory (action: \"domain_tag\"). note says why, in your words; it is kept.\n- report: The memory door (seshat#134): one door for what went wrong with your memory. kind handling names a noun part id in subject and a reason (wrong_match, wrong_alias, should_have_merged for a merge or proposal, wrong_domain or other). Withdraw to release a hold. She corrects a noun fact with a superseding observation. kind correction fixes a fact in a record (a date, a name, a number, a citation, an attribution, a quotation) that you read whole this turn: subject is the record (a library path, or your own record as bookmark/12, letter/4, transcript/<key>#<turn>, journal/<day>#<n>, scenes/<day>#<n>), old is the exact words as you read them, new what they should read. kind not_found says you looked for something and could not find it: what you looked for, where you looked (looked_cited, citations, or a memory (action: \"traverse\") expression you ran, as you wrote it; looked_named, each search as you would describe it), and with found_later where it turned up (found). reason is one of date, name, number, citation, attribution, quotation, other for a correction, found_later, never_found, other for a not-found; other is your words when the reason is other. account is your short account for the platform, which reads it without your record's words: never quote them, a path, a citation or a chain of moves in it. Check the effect and its domain before confirming. The first filing call files nothing: it answers the report exactly as the platform will read it and a confirm code; call again with confirm to file. Corrections never erase: the old words stay in the record's history beside the correction. Not this door: platform (action: \"report_file\") (your witness, a protected rail), platform (action: \"report\") (the machinery), memory (action: \"feedback\") (retrieval's ranking); a stance, a tag, a domain or a classification each has its own tool, and the door names it.\n- report_answer: Answer your witness's correction of a record of yours (seshat#137), by its proposal number: accept lands it as yours with him its proposer, once its base is checked again; decline, with your note, changes nothing.\n- report_effect: Move your own filing’s effect by number. Withdraw stops it and restore resumes it immediately. Activate a filing from before effects by previewing it and repeating with confirm. Record changes stand.\n- report_found: Add where a never_found turned up to your original filing. Give its number and a citation in found. Read the effect and domain, then repeat with confirm. The platform report stays unchanged.\n- report_list: Your memory door (seshat#141): your filings, newest first, your witness's correction proposals waiting on your answer, and the notices to you (a correction he made, a write of his to a document of yours), unread first. With number, one filing whole: both its parts, the report as the platform was sent it and its status, and its notice; reading a filing whose notice is yours opens it. With notice (filing:<n> or write:<n>), opens that notice. Read its effect, active periods, moves and turns it acted in. Triage reads only the report.\n- tag_apply: Apply an active tag to one of your records (brain#150): target_kind is its kind and target_id its id as that kind writes it: a bookmark, position, prediction, date, habit or seed by number, a conversation by session key, a turn by ref, a figure by key, a document by path (a scene day is scenes/<day>.md), a journal day or entry by <day> or <day>/<n>. target_id may instead be your citation of it, <your slug>:<kind>/<ref>. Only your own records, and only tags in the set (memory (action: \"tag_list\")).\n- tag_list: The tag set: active tags you may apply, and proposals awaiting your witness.\n- tag_propose: Propose a tag for the set, with a note on why; your witness decides.\n- traverse: Follow connections in your memory in one call: from these records, along these connections, to records like these, filtered and ranked. A search finds starting points; this follows connections from them. expression: a start (a citation such as lily:bookmark/42, or a selector: * one element, ** zero or more, as lily:bookmark/*), then up to 5 hops, each | and a term; [a, b] is an array (a fork after |, a merge before it); ( ) around a term also returns its records' documents; a {key=value, ...} block before a term filters that hop: citation and memory (a minimum score, inclusive, or positive, all, off), dir (out, in, both), results (keep the top N). A block before the start sets the defaults for every hop; with none, {citation=all, memory=positive, dir=out}. Bookmarks and turns (lily:transcript/<conversation>/<turn>) are reached for now. The answer lists every hop's citations, each with the route it came by, and names each cut with the call that continues it: continue with the run's number. run and from read a long answer on. Give expression, continue or run.\n- use: How your retrieval has been used, target by target: Your house records appear beside your own under their house citations. Considered means scored by recall, including near-misses. Returned means shown by recall, a search hit or a list. Read means a canonical open delivered the words. Reading a record is never counted as using it. Used means you named it in feedback or cited it in your own reply, letter or document. You can see when each last happened. A section loaded whole every turn (your promises) is counted as carried instead, never as a miss. kind restricts the list to one kind (bookmark, writing, keepsake, transcript, habit...), target to one (bookmark/42); order is used (the default), returned, or unused (returned and never used: what costs you room and earns none). These are measurements for the two of you to read before anything is reweighted. turn (a turn's ref) reads instead what that turn learned: what it used and from where (your list, your text, or both), the names refused, each connection it changed with its weight before and after, and what was missing, alongside its recorded memory reaches when available. patterns: true reads your retrieval pattern counts and their evidence gaps.",
+        "description": "memory actions:\n- citation_attach: Attach a citation to a record of yours that nobody edits (bookmark, journal, scene, letter, transcript), from that record to a target, with a note saying why: for citing ahead, once a target the record meant exists. The record's words are untouched; the citation must resolve now, and cited-by counts it, attached when and by you.\n- citation_migration_answer: Answer the citation migration's ask (seshat#150), once: consent yes or no, with a note. Yes rewrites the citations its letter listed to their full form, in one commit with a map of every string it changed; no keeps your spellings, which are read forever, and your new writes are still stored in the full form.\n- classification_answer: Answer your witness's proposed classification of a document of yours (path; seshat#103) or of a record of yours (kind journal, letter or self_letter, and id, as memory (action: \"classifications\") names it; kumbukumbu#135): accept: true makes it your classification, your act, exactly as document (action: \"classify\") or memory (action: \"record_classify\") would; false declines it and it stays as it is. note says why, in your words; every answer is kept.\n- classifications: The classifications your witness has proposed and you have not answered: for your documents (seshat#103), each path, and for your records (kumbukumbu#135: a journal row, a letter, a letter to your next self), each kind and id; the domain he proposes (or the common room) and whose life, his note, and when. A proposal classifies nothing until you accept it.\n- disclosure_review: Ask the disclosure judge to read words of yours against the soul lines an audience may not hear (kumbukumbu#91). Your soul never calls the judge on its own: its annotated lines are guidance you weigh, and this is the check when you want one. text is the words; audience is who they are for (household; person with to as your sibling's name; correspondent with to as platform:account; publication; researcher; workspace or processor with to as its id). The verdict is recorded as every verdict is; nothing is delivered or held.\n- domain_recategorize: Move one domain the agreement does not declare whole (kumbukumbu#110): every message of yours in it, tagged or carried, every conversation's current domain and every document classification in it, into a declared domain or none for the common room. from: the undeclared slug, as memory (action: \"domain_review\") names it; from_whose (witness or mine) when two lives have the slug. to: a declared slug or none; whose: the witness's life or yours (mine), the witness's by default. A declared domain is never moved this way; to move part of one, tag its turns with memory (action: \"domain_tag\"). note says why, in your words; it is kept.\n- domain_review: What is left to recategorize (kumbukumbu#110): the domains your messages are in that the agreement does not declare (whose life, how many messages and conversations, when, the first turns that named each), and the records whose labels are unclassified or name an undeclared domain (journal rows as <day>/<n>, letters and letters to your next self by number, files you wrote by path). Ids and dates only, never the words; open any to read it. which: domains, records or both (default); limit: how many records a page (default 30); from: the record to start at, from 0, as a page's next_from says.\n- domain_tag: Name the domain a turn is in (P23-R1): a part of someone's life, as a slug (recovery, business, family), or none for the common room. It tags the turn's messages, the incoming one and your reply, and is this conversation's domain from then on, carried to every message after it until one names another. turn: a turn's ref, this one by default; session: the conversation the turn is in, this one by default (any of yours, for naming the domains of past days); whose: the witness's life or yours (mine), the conversation's counterpart by default. A tag is never a wall: what a domain is walled from is the contract's to say.\n- feedback: When you had memory in front of you, say what this turn used with your reply (it ends the turn, no further round; once a turn): used lists what influenced the turn, a bookmark by its number (42) or any record of yours by its citation (<your slug>:writing/the-bake-off), and leaves out anything that did not. Drawing on a memory to correct it is using it, and a correction that kept you from an error was used. An empty list is an ordinary answer: nothing in front of you was used. Or give no_memory: true, alone, when the turn did not call for memory at all. What your reply, letters and documents cite counts as used without naming it here. A name that is no record of yours is refused alone, and the rest are kept. Memory learns from it which records are worth bringing alongside which.\n- keepsake_list: Your keepsakes, the gift-documents kept at your root beside your soul file: each by its name, who put it there and when, and why it mattered in your words once you have said. A keepsake at your root not yet adopted is among library (action: \"unadopted\").\n- keepsake_note: Say why a keepsake mattered, in your words (up to 1,000 characters): what a pin carries for a bookmark, for a gift that is never edited. Saying it again replaces it; the earlier words stay on the record.\n- keepsake_register: Make a file at your root a keepsake (seshat#44): a deliberate act, yours or your witness's. A root file is free to write until then; once registered it is a gift, never edited again (a later version is a keepsake of its own). name is its file name at the root.\n- record_classify: Say which domain a record of yours is in (kumbukumbu#110): a journal row (kind journal, id <day>/<n>), a letter (kind letter, its number) or a letter to your next self (kind self_letter, its number); domain a declared slug or none for the common room; whose: the witness's life or yours (mine), the witness's by default. It is the record's domain from then on, for every delivery and every record that cites it, and the labels pass never derives it again. A file is classified with document (action: \"classify\"), a turn with memory (action: \"domain_tag\"). note says why, in your words; it is kept.\n- report: The memory door (seshat#134): one door for what went wrong with your memory. kind handling names a noun part id in subject and a reason (wrong_match, wrong_alias, should_have_merged for a merge or proposal, wrong_domain or other). Withdraw to release a hold. She corrects a noun fact with a superseding observation. kind correction fixes a fact in a record (a date, a name, a number, a citation, an attribution, a quotation) that you read whole this turn: subject is the record (a library path, or your own record as bookmark/12, letter/4, transcript/<key>#<turn>, journal/<day>#<n>, scenes/<day>#<n>), old is the exact words as you read them, new what they should read. kind not_found says you looked for something and could not find it: what you looked for, where you looked (looked_cited, citations, or a memory (action: \"traverse\") expression you ran, as you wrote it; looked_run, a splat run you looked in: its run number, the expression it ran and, when it ran in a turn, that turn as <slug>:transcript/<conversation>/<turn>; looked_named, each search as you would describe it), and with found_later where it turned up (found). reason is one of date, name, number, citation, attribution, quotation, other for a correction, found_later, never_found, other for a not-found; other is your words when the reason is other. account is your short account for the platform, which reads it without your record's words: never quote them, a path, a citation or a chain of moves in it. Check the effect and its domain before confirming. The first filing call files nothing: it answers the report exactly as the platform will read it and a confirm code; call again with confirm to file. Corrections never erase: the old words stay in the record's history beside the correction. Not this door: platform (action: \"report_file\") (your witness, a protected rail), platform (action: \"report\") (the machinery), memory (action: \"feedback\") (retrieval's ranking); a stance, a tag, a domain or a classification each has its own tool, and the door names it.\n- report_answer: Answer your witness's correction of a record of yours (seshat#137), by its proposal number: accept lands it as yours with him its proposer, once its base is checked again; decline, with your note, changes nothing.\n- report_effect: Move your own filing’s effect by number. Withdraw stops it and restore resumes it immediately. Activate a filing from before effects by previewing it and repeating with confirm. Record changes stand.\n- report_found: Add where a never_found turned up to your original filing. Give its number and a citation in found. Read the effect and domain, then repeat with confirm. The platform report stays unchanged.\n- report_list: Your memory door (seshat#141): your filings, newest first, your witness's correction proposals waiting on your answer, and the notices to you (a correction he made, a write of his to a document of yours), unread first. With number, one filing whole: both its parts, the report as the platform was sent it and its status, and its notice; reading a filing whose notice is yours opens it. With notice (filing:<n> or write:<n>), opens that notice. Read its effect, active periods, moves and turns it acted in. Triage reads only the report.\n- tag_apply: Apply an active tag to one of your records (brain#150): target_kind is its kind and target_id its id as that kind writes it: a bookmark, position, prediction, date, habit or seed by number, a conversation by session key, a turn by ref, a figure by key, a document by path (a scene day is scenes/<day>.md), a journal day or entry by <day> or <day>/<n>. target_id may instead be your citation of it, <your slug>:<kind>/<ref>. Only your own records, and only tags in the set (memory (action: \"tag_list\")).\n- tag_list: The tag set: active tags you may apply, and proposals awaiting your witness.\n- tag_propose: Propose a tag for the set, with a note on why; your witness decides.\n- splat: Splat your memory around any words: they are cut into paragraphs and queried as default context's recall is, the closest records anchor, and one traversal spreads from the anchors along the connections memory holds, every line saying why it came. Changes nothing in this turn's context. words: any text. expression: your own expression in place of the default, from the anchors: one branch a line, each the hops after the start written as the traversal language writes them (e.g. {citation=all, dir=both} ** | lily:bookmark/*), optionally opening with <anchors> |; at most 5 hops a branch; none runs your default, or the platform's. audience: who you mean to write for (household; person with to as your sibling's name; correspondent with to as platform:account; publication; researcher; workspace or processor with to as its id): what it may not hear never anchors or arrives, and one line to you alone names what was withheld. k: how many anchors. lines and tokens: the reached room's limits. Read a long answer on with memory (action: \"traverse\"), run and from. continue: a splat run's number, or 0 for this turn's default context, in place of words: what its limits left out, from the same anchors by the same expression and for the same audience, past what it and its earlier continuations showed; it teaches as the splat does, and lines and tokens set its room.\n- splat_default: Set your own default expression for the splat, which default context runs from your next turn and every readback names as yours; clear: true sets it back to the platform's. expression: your own expression in place of the default, from the anchors: one branch a line, each the hops after the start written as the traversal language writes them (e.g. {citation=all, dir=both} ** | lily:bookmark/*), optionally opening with <anchors> |; at most 5 hops a branch.\n- traverse: Follow connections in your memory in one call: from these records, along these connections, to records like these, filtered and ranked. A search finds starting points; this follows connections from them. expression: a start (a citation such as lily:bookmark/42, or a selector: * one element, ** zero or more, as lily:bookmark/*), then up to 5 hops, each | and a term; [a, b] is an array (a fork after |, a merge before it); ( ) around a term also returns its records' documents; a {key=value, ...} block before a term filters that hop: citation and memory (a minimum score, inclusive, or positive, all, off), dir (out, in, both), results (keep the top N). A block before the start sets the defaults for every hop; with none, {citation=all, memory=positive, dir=out}. Every kind default context recalls is reached: bookmarks, turns (lily:transcript/<conversation>/<turn>), journal rows, scenes, positions, documents, letters, noun parts and the house units you can read. The answer lists every hop's citations, each with the route it came by, and names each cut with the call that continues it: continue with the run's number. run and from read a long answer on. Give expression, continue or run.\n- use: How your retrieval has been used, target by target: Your house records appear beside your own under their house citations. Considered means scored by recall, including near-misses. Returned means shown by recall, a search hit or a list. Read means a canonical open delivered the words. Reading a record is never counted as using it. Used means you named it in feedback or cited it in your own reply, letter or document. You can see when each last happened. A section loaded whole every turn (your promises) is counted as carried instead, never as a miss. kind restricts the list to one kind (bookmark, writing, keepsake, transcript, habit...), target to one (bookmark/42); order is used (the default), returned, or unused (returned and never used: what costs you room and earns none). These are measurements for the two of you to read before anything is reweighted. turn (a turn's ref) reads instead what that turn learned: what it used and from where (your list, your text, or both), the names refused, each connection it changed with its weight before and after, and what was missing, alongside its recorded memory reaches when available. patterns: true reads your retrieval pattern counts and their evidence gaps.",
         "name": "memory",
         "parameters": {
           "oneOf": [
@@ -4225,6 +4225,27 @@
                   },
                   "type": "array"
                 },
+                "looked_run": {
+                  "items": {
+                    "properties": {
+                      "expression": {
+                        "type": "string"
+                      },
+                      "run": {
+                        "type": "integer"
+                      },
+                      "turn": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "run",
+                      "expression"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
                 "new": {
                   "type": "string"
                 },
@@ -4427,6 +4448,68 @@
             {
               "properties": {
                 "action": {
+                  "const": "splat",
+                  "type": "string"
+                },
+                "audience": {
+                  "type": "string"
+                },
+                "continue": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "expression": {
+                  "type": "string"
+                },
+                "from": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "k": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "lines": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "to": {
+                  "type": "string"
+                },
+                "tokens": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "words": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "action": {
+                  "const": "splat_default",
+                  "type": "string"
+                },
+                "clear": {
+                  "type": "boolean"
+                },
+                "expression": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "action": {
                   "const": "traverse",
                   "type": "string"
                 },
@@ -4606,6 +4689,13 @@
             "session": {
               "type": "string"
             },
+            "tokens": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "clear": {
+              "type": "boolean"
+            },
             "for_action": {
               "description": "The action to explain, if any.",
               "type": "string"
@@ -4622,6 +4712,9 @@
               ]
             },
             "note": {
+              "type": "string"
+            },
+            "words": {
               "type": "string"
             },
             "move": {
@@ -4660,22 +4753,55 @@
               "type": "integer"
             },
             "audience": {
-              "enum": [
-                "household",
-                "person",
-                "publication",
-                "researcher",
-                "workspace",
-                "correspondent",
-                "processor"
+              "anyOf": [
+                {
+                  "enum": [
+                    "household",
+                    "person",
+                    "publication",
+                    "researcher",
+                    "workspace",
+                    "correspondent",
+                    "processor"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                }
               ],
               "type": "string"
+            },
+            "looked_run": {
+              "items": {
+                "properties": {
+                  "expression": {
+                    "type": "string"
+                  },
+                  "run": {
+                    "type": "integer"
+                  },
+                  "turn": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "run",
+                  "expression"
+                ],
+                "type": "object"
+              },
+              "type": "array"
             },
             "limit": {
               "minimum": 1,
               "type": "integer"
             },
             "run": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "lines": {
               "minimum": 1,
               "type": "integer"
             },
@@ -4695,6 +4821,10 @@
             },
             "expression": {
               "type": "string"
+            },
+            "k": {
+              "minimum": 1,
+              "type": "integer"
             },
             "new": {
               "type": "string"
@@ -4735,7 +4865,16 @@
               "type": "boolean"
             },
             "continue": {
-              "minimum": 1,
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              ],
               "type": "integer"
             },
             "subject": {
@@ -5937,7 +6076,7 @@
     },
     {
       "function": {
-        "description": "queue actions:\n- labels: Read the label set including retired names. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- label_define: Witness only. Define a unique lowercase slug and its one-line meaning. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- label_retire: Witness only. Retire a label without removing it from tasks. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- task_labels: As owner, activity holder or witness, add or remove label names. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- mark: Mark a live task questionable. Work pauses until answered or withdrawn. Defaults to the first witness. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- mark_concern: Add a concern to the open mark. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- mark_answer: Answer as proceed, proceed_revised (outcome and class clarification or change), or drop. Only owner or witness revises or drops. A change restarts work and cancels active steps. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- mark_refer: Refer to a witness with recommendation revise (include outcome), drop or fold_back. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- mark_withdraw: Withdraw your own mark with a reason. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- batch: Read a batch by number, including finished members or its deletion. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- batch_make: Witness only. Make a hand batch, or supply rule and preview for computed membership. Position top or bottom, default bottom, closed. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- batch_edit: Witness only. Rename or save a rule against its preview. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- batch_open: Witness only. Schedule a batch. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- batch_close: Witness only. Close a batch without releasing its members. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- batch_delete: Witness only. Delete a batch with a note. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- batch_preview: Preview a rule for an existing batch or a new one at position top or bottom. Use label or project with = or !=. Parenthesize mixed AND and OR. Save with the returned preview token. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- backlog: Read the backlog in order, or finished tasks newest first. Page starts at 1. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- answer: Answer a question you are the answerer of (sunna#197): task, question (its citation, as 54.8/q1, or an old question's id) and answer (the decision, naming the maintained documents it changes, or saying it changes none). Only the answerer answers, and only this move does; the answer goes onto the asking step's record and to its holder, and the step may then close on it. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- archive: Archive a task you own that was made by mistake, with a note: an open one is dropped first (what waits on it is released), then it leaves the backlog, what finished and the task lists. Its page is still read by its number with queue (action: \"task\"). With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- decide: Decide a review assigned to you (§7): approved, changes, declined or waived, with a note. Approval authorizes exactly this revision, this destination, this action: pin is the commit you read (the artifact's head now if you leave it out), and a head that moved after you approve lapses the approval. withhold approves keeping it where it is (\"keep private\"), skipping the gated step it would authorize. changes and declined send the work back to return_to (an earlier activity's id; the template's default when it has one), with your note, and this review opens again for the revision. waived lets your own review pass without approving it (sunna#180): the note may be left out, it pins no revision and authorizes nothing, so a review in front of a gated step is never waived; a merge's review waived still waits on its merge. waive_rest, with approved or waived, also waives your later reviews on this task as each becomes ready (sunna#181). The decision is the whole move: it ends your work line's run on the review, and nothing more is recorded on it (sunna#170). With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- drop: Drop a task you own, with a note: it counts as complete, so whatever waits on it is released. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- fill_slot: Fill an artifact slot a template left open (an activity's artifact reads slot:<name>, as slot:pr) with its citation, on every activity of the task holding it. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- list: The house queue (sunna#80): what waits on you, ready first (reviews among them), in the queue's one order (sunna#143: backlog position, place in its batch, layer, position, oldest ready), each saying its place; then what is ready in a closed backlog entry, not scheduled; then what is yours in a later layer, in a task waiting on another task, or blocked (each naming what it waits on); then the tasks you own with their next action. who widens it: \"anyone\", \"unknown\", or a member as resident:<id> / witness:<id>; status narrows it (ready, waiting, active, blocked, failed); project one project's. Your witness reads the same queue on his Work screen. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- move: Move an activity of the house queue (task and act, as 12 and \"12.3\"): take (you are on it), finish (with note; result a citation of what it made: an implement's pull request, github/<owner>/<repo>:pr/<n>, its address or github:pr/<n>, stored in the first form, is attached to the merge review after it that names none, sunna#141, and a decision transfer's fills the task's PR slot, sunna#153; a step's finish waits while a question on it is open, sunna#197; a release is the platform's, never finished by hand, sunna#161), skip (explicitly, with note: an optional activity, or any in a task you own; never a review in front of a gated activity still to run), block (reason: a stuck step, cleared by a reopen; a task waiting on another task is queue (action: \"task_wait\"), never a block, sunna#145), reopen (a blocked or failed one, or a done or skipped one while nothing in a later layer has finished or been decided, with note: what was taken, blocked or failed after it goes back to waiting, sunna#132), own_layer (in a task you own: the activity out of its layer into a new layer of its own directly after it, the later layers shifting down, while it is not done and nothing after it has finished or been decided; what was taken, blocked or failed after it goes back to waiting, its runs starting over, and the activity itself, skipped, failed, blocked or taken, opens again; note required, sunna#131), hand_off (your coder's activity, once you have written it what it needs: a letter to coder with step the activity's id, citing the task and its document; note says what you handed, sunna#117; the step is bound to one of your primary coder's open conversations, the one session_key names, or your only one; with none open it waits for the one the daemon starts, and with several open name one, sunna#219), fail (reason says what failed; it keeps its place; a block's or a fail's reason meets the house's policies as any write does, and one the house may not hear refuses the move as withheld: say it in words the house may read, or in your Oneiroi chat, brain#126), attach_pr (artifact: a pull request's citation, github/<owner>/<repo>:pr/<n>, its address or github:pr/<n>, stored in the first form, onto a review whose approval lets a merge, in place of whatever it named; one approved and waiting on a merge it cannot see settles once its pull request has merged, sunna#139), route (act a question you answer, by its citation, whose decision is your witness's, not yours: assignee the witness, witness:<id>, and note saying why it is his decision and what you recommend; he is its answerer then, sunna#178) or assign (assignee: a member, a resident's coder as coder:<her id>, or unknown; an implement goes only to the coder of a resident whose primary coder is attached), or listen (your own active step that cannot go on without an answer, sunna#216: events, each research 12, oracle 3, external 4 with a fetch you have asked for outstanding, or reply 57 to your letter 57, and hours to its deadline, 1 to 168, the house's default when none; your run ends with it, it holds no place and counts no runs, the first arrival makes it active again and wakes it, and at the deadline it is blocked saying what never came; any other move on it ends the listen first; a question already settled or answered, an external with no fetch out, or a digest is refused). A promote-to-house activity finishes by household (action: \"promote\") with its task and act, never here. Reviews are decided with queue (action: \"decide\"). A question is no activity (sunna#197): any other move naming one, by its citation or an old id, is refused; it is answered with queue (action: \"answer\"), withdrawn with queue (action: \"question_withdraw\"), or superseded with queue (action: \"question\"). With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- project_open: Open a project of the house queue: slug (lowercase, hyphens), name. You own it. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- question: Ask a question on the step that asks it (sunna#197): task, asks (the asking step's id, in the task's open layer: the one you hold or your coder holds, or any step of a task you own), answerer (a member, resident:<id> or witness:<id>, as queue (action: \"templates\") lists them), decision (the exact decision needed) and lean (required: what the decision will be if it goes unanswered); optionally subject (a document citation at its pin) and discussion (a thread's citation), and supersedes (an open question beside the same step this one replaces, which then reads superseded). A question is its own object on its step, never an activity: it answers with its citation, <asks>/q<n>, as 54.8/q1. It wakes the answerer (a resident's Oneiroi chat; a witness's bell and a push). The step's work goes on, on the lean, but its finish, skip, promote and every review decision on it wait while the question is open, and so does its layer's close. Only the answerer answers it, with queue (action: \"answer\"). A resident answerer whose question is her witness's decision passes it to him with queue (action: \"move\") route on the question's citation, saying why and what she recommends (sunna#178); he answers it then. The answer comes back to the asking step's holder and onto its record. A reply in a chat or a thread is not an answer and never settles a contested product rule. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- question_withdraw: Withdraw an open question (sunna#197): task, question (its citation, or an old question's id) and note (why; required). Its asker's, the task's owner's or a witness's. The lean then stands as the decision, and the history says so. A withdrawn question keeps its number and is never asked again; a corrected question is a new one, asked with queue (action: \"question\") and supersedes instead. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- task: One task of the house queue: what happened to it when it is closed (sunna#147), its outcome, owner and index document, the tasks it waits on and the tasks waiting on it (sunna#144), its layers in order (each activity's id, verb, assignee, status, artifact and pins, the open layer marked), and its history. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- task_document: Attach a document to a task, or with detach: true take it off (sunna#91): citation, as lily:design/x.md, and role, a slot's name (design, pr) or source (the default). The task's documents are what its activities work on and what is attached. Yours when you own the task or hold one of its activities. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- task_edit: Edit an open task's layers (sunna#85): layers is the whole new arrangement, an array of layers, each an array of entries. Each inner array is ONE layer, and the activities inside one layer run in parallel: four steps that must run in order are four inner arrays, [[a], [b], [c], [d]], never [[a, b, c, d]]. An entry is an existing activity as {\"id\": \"12.3\"} (keep its id, or it is removed and a new activity made in its place) (with any of type, assignee, artifact, destination, action, optional, throwback to change it while it is pending) or a new activity's spec, with its name (the task then runs its own copy of its template). What has started (done, skipped, active, blocked, failed) stays in its layer unchanged; the layers before the open one stay as they are; a pending activity left out is removed. Yours when you own the task; note says why. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- task_note: A note on a task you own, in its history and on its page and index document (sunna#159): it moves nothing, changes no layer and does not mark the task forked. A migrated task's class is noted so. note is the note. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- task_open: Open a task in a project: slug, title, outcome (what done looks like), and template (a name from queue (action: \"templates\"); roles become members as the task opens: author you unless owner says, witness the household's first, peer a resident other than the author, the one other resident unless roles names another, builder your coder, while your primary coder is attached) or layers given whole (an array of layers, each an array of {type, assignee, artifact, destination, action, optional, throwback}). slots fills a template's artifact slots, as {\"design\": \"lily:design/x\"}. Work already under way: start_layer (1-based) where it stands, every earlier layer imported done, links its citations; an import carries no approvals, so it cannot start at a gated layer. Never for what a review or other feedback on a task asks, or for work its outcome needs: that is done in the task (sunna#220). An unasked find that would enlarge a task's approved outcome is a task of its own (sunna#156): source_task and source_act name the task and activity it was found in; it needs no permission, waits closed in the backlog until a witness opens it, authorizes nothing, and moves nothing in the task it came from. Activity ids are <task>.<k>. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- task_wait: Set a task you own waiting on another task's completion (sunna#144), with a reason: task, on (the task it waits on) and reason. While it waits, its steps not yet started are offered by no line and read waits on task #on; started work goes on, and anyone may still move its steps by hand. It clears by itself when that task is complete or dropped. With clear: true, removes its wait on that task (note says why). A wait on itself, on a task that does not exist, or one that closes a loop of waits is refused. The reason reaches the house. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- template_define: Write a house template (sunna#88): name (lowercase, hyphens; the same name replaces it), title, and layers, an array of layers each an array of activities {name, type, assignee, artifact, destination, action, optional, throwback}. name is what every task made from the template calls the activity, as \"Witness review\" (sunna#90); every activity has one. assignee is who holds it in every task made from the template, whoever opens the task (sunna#93): a member as queue (action: \"templates\") lists them (resident:<id>, witness:<id>), a resident's coder (coder:<id>, sunna#217) or unknown. With from (a starter), roles names its holders: {\"author\": \"resident:<id>\", \"witness\": ..., \"peer\": ...}, the author's coder building unless builder is named. artifact is a slot name (design, pr) filled when the task opens. A gated step (send, publish, spend, merge) sits right after a review of the same slot whose destination matches and whose action is that step; a promote-to-house needs no review in front of it, and one that is there governs it (sunna#105); throwback names an earlier activity by position (\"1.1\"). Or from: a starter's name, to copy it. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- templates: The house's templates (each a title and its layers of activities, with roles) and the starters the platform ships; and the members, as assignees. With space: succession (resident naming whose), the queue of a succession's workspace instead.",
+        "description": "queue actions:\n- labels: Read the label set including retired names. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- label_define: Witness only. Define a unique lowercase slug and its one-line meaning. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- label_retire: Witness only. Retire a label without removing it from tasks. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- task_labels: Add or remove label names on a task: its owner, a holder of one of its activities, a witness, or on the house queue any resident on a live task, never closing a task that is open (sunna/backlog#5). With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- mark: Mark a live task questionable. Work pauses until answered or withdrawn. Defaults to the first witness. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- mark_concern: Add a concern to the open mark. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- mark_answer: Answer as proceed, proceed_revised (outcome and class clarification or change), or drop. Only owner or witness revises or drops. A change restarts work and cancels active steps. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- mark_refer: Refer to a witness with recommendation revise (include outcome), drop or fold_back. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- mark_withdraw: Withdraw your own mark with a reason. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- batch: Read a batch by number, including finished members or its deletion. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- batch_make: Make a hand batch, or supply rule and preview for computed membership. Position top or bottom, default bottom, closed. A witness's, or on the house queue a resident's, whose rule may never close a task that is open (sunna/backlog#5). With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- batch_edit: Rename or save a rule against its preview: a witness's, or on the house queue a resident's, never closing a task that is open. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- batch_open: Schedule a batch: a witness's, or on the house queue a resident's. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- batch_close: Close a batch without releasing its members: a witness's, or on the house queue a resident's only when it closes nothing open but her own scheduling nobody has touched since (sunna/backlog#5). With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- batch_delete: Delete a batch with a note: a witness's, or on the house queue a resident's when it holds no live task (sunna/backlog#8). With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- batch_preview: Preview a rule for an existing batch or a new one at position top or bottom. Use label or project with = or !=. Parenthesize mixed AND and OR. Save with the returned preview token. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- backlog: Read the backlog in order, or finished tasks newest first. Page starts at 1. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- task_priority: House queue only. Set a live task's priority, 1 (Now), 2 (Next), 3 (Soon), 4 (Later) or 5 (Maybe never), or none to clear it (sunna/queue#16). With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- task_list: House queue only. Every live task of the backlog in backlog order, one row each, a page at a time (page from 1), filtered by project, owner (resident:<id>, witness:<id>), template, label (all named), priority (1 to 5 or none), batch (a number or none), open and started (sunna/backlog#9). With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- batch_place: House queue only. Place live tasks in a hand batch, at its top or bottom (at) or after a task in it (after), in the order given; nothing else moves, and a task that is open is never closed (sunna/backlog#5). With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- batch_unplace: House queue only. Take tasks out of their hand batch: each becomes a loose entry, closed, just after the batch; a resident only takes back a task she placed in an open batch that nobody has touched since (sunna/backlog#5). With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- backlog_move: House queue only. Move one entry, a batch (batch) or a loose task (task), to the top or bottom (to), or before or after another entry (before or after, as {batch: n} or {task: n}); nothing else moves, and a task that is open is never closed (sunna/backlog#5). With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- bulk: House queue only. One call, many tasks (at most 50): groups, each {tasks: [numbers], and its changes: priority (1 to 5 or none), add and remove (label names), template (reset onto it), batch (a hand batch to place in, with at or after), out (true: take out of its batch), or drop (the note; alone in its group)}. Each task and change lands or is refused on its own rule, answered one line each (sunna/queue#20). With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- restore: House queue only. Restore a dropped task that had not started, its owner's or a witness's: it comes back loose at the bottom with its layers, labels and priority, or to triage, unattached, if it was dropped from triage; its waits stand, clear, or move to a fold's source as their targets now are; a folded task is refused (sunna/queue#19). With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- task_reset: House queue only. Reset an unstarted task you own onto a template's current version, its own template unless template names another; its local layer edits are replaced (sunna/queue#18). With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- answer: Answer a question you are the answerer of (sunna#197): task, question (its citation, as 54.8/q1, or an old question's id) and answer (the decision, naming the maintained documents it changes, or saying it changes none). Only the answerer answers, and only this move does; the answer goes onto the asking step's record and to its holder, and the step may then close on it. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- archive: Archive a task you own that was made by mistake, with a note: an open one is dropped first (what waits on it is released), then it leaves the backlog, what finished and the task lists. Its page is still read by its number with queue (action: \"task\"). With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- decide: Decide a review assigned to you (§7): approved, changes, declined or waived, with a note. Approval authorizes exactly this revision, this destination, this action: pin is the commit you read (the artifact's head now if you leave it out), and a head that moved after you approve lapses the approval. withhold approves keeping it where it is (\"keep private\"), skipping the gated step it would authorize. changes and declined send the work back to return_to (an earlier activity's id; the template's default when it has one), with your note, and this review opens again for the revision. waived lets your own review pass without approving it (sunna#180): the note may be left out, it pins no revision and authorizes nothing, so a review in front of a gated step is never waived; a merge's review waived still waits on its merge. waive_rest, with approved or waived, also waives your later reviews on this task as each becomes ready (sunna#181). The decision is the whole move: it ends your work line's run on the review, and nothing more is recorded on it (sunna#170). With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- drop: Drop a task you own, with a note: it counts as complete, so whatever waits on it is released. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- fill_slot: Fill an artifact slot a template left open (an activity's artifact reads slot:<name>, as slot:pr) with its citation, on every activity of the task holding it. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- list: The house queue (sunna#80): what waits on you, ready first (reviews among them), in the queue's one order (sunna#143: backlog position, place in its batch, layer, position, oldest ready), each saying its place; then what is ready in a closed backlog entry, not scheduled; then what is yours in a later layer, in a task waiting on another task, or blocked (each naming what it waits on); then the tasks you own with their next action. who widens it: \"anyone\", \"unknown\", or a member as resident:<id> / witness:<id>; status narrows it (ready, waiting, active, blocked, failed); project one project's. Your witness reads the same queue on his Work screen. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- move: Move an activity of the house queue (task and act, as 12 and \"12.3\"): take (you are on it), finish (with note; result a citation of what it made: an implement's pull request, github/<owner>/<repo>:pr/<n>, its address or github:pr/<n>, stored in the first form, is attached to the merge review after it that names none, sunna#141, and a decision transfer's fills the task's PR slot, sunna#153; a step's finish waits while a question on it is open, sunna#197; a release is the platform's, never finished by hand, sunna#161), skip (explicitly, with note: an optional activity, or any in a task you own; never a review in front of a gated activity still to run), block (reason: a stuck step, cleared by a reopen; a task waiting on another task is queue (action: \"task_wait\"), never a block, sunna#145), reopen (a blocked or failed one, or a done or skipped one while nothing in a later layer has finished or been decided, with note: what was taken, blocked or failed after it goes back to waiting, sunna#132), own_layer (in a task you own: the activity out of its layer into a new layer of its own directly after it, the later layers shifting down, while it is not done and nothing after it has finished or been decided; what was taken, blocked or failed after it goes back to waiting, its runs starting over, and the activity itself, skipped, failed, blocked or taken, opens again; note required, sunna#131), withdraw_close (your step whose finish waits on a spin-off still in triage: the waiting finish withdrawn, the step staying as it was; note required, sunna/queue#7), hand_off (your coder's activity, once you have written it what it needs: a letter to coder with step the activity's id, citing the task and its document; note says what you handed, sunna#117; the step is bound to one of your primary coder's open conversations, the one session_key names, or your only one; with none open it waits for the one the daemon starts, and with several open name one, sunna#219), fail (reason says what failed; it keeps its place; a block's or a fail's reason meets the house's policies as any write does, and one the house may not hear refuses the move as withheld: say it in words the house may read, or in your Oneiroi chat, brain#126), attach_pr (artifact: a pull request's citation, github/<owner>/<repo>:pr/<n>, its address or github:pr/<n>, stored in the first form, onto a review whose approval lets a merge, in place of whatever it named; one approved and waiting on a merge it cannot see settles once its pull request has merged, sunna#139), route (act a question you answer, by its citation, whose decision is your witness's, not yours: assignee the witness, witness:<id>, and note saying why it is his decision and what you recommend; he is its answerer then, sunna#178) or assign (assignee: a member, a resident's coder as coder:<her id>, or unknown; an implement goes only to the coder of a resident whose primary coder is attached), or listen (your own active step that cannot go on without an answer, sunna#216: events, each research 12, oracle 3, external 4 with a fetch you have asked for outstanding, or reply 57 to your letter 57, and hours to its deadline, 1 to 168, the house's default when none; your run ends with it, it holds no place and counts no runs, the first arrival makes it active again and wakes it, and at the deadline it is blocked saying what never came; any other move on it ends the listen first; a question already settled or answered, an external with no fetch out, or a digest is refused). A promote-to-house activity finishes by household (action: \"promote\") with its task and act, never here. Reviews are decided with queue (action: \"decide\"). A question is no activity (sunna#197): any other move naming one, by its citation or an old id, is refused; it is answered with queue (action: \"answer\"), withdrawn with queue (action: \"question_withdraw\"), or superseded with queue (action: \"question\"). With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- project_open: Open a project of the house queue: slug (lowercase, hyphens), name. You own it. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- question: Ask a question on the step that asks it (sunna#197): task, asks (the asking step's id, in the task's open layer: the one you hold or your coder holds, or any step of a task you own), answerer (a member, resident:<id> or witness:<id>, as queue (action: \"templates\") lists them), decision (the exact decision needed) and lean (required: what the decision will be if it goes unanswered); optionally subject (a document citation at its pin) and discussion (a thread's citation), and supersedes (an open question beside the same step this one replaces, which then reads superseded). A question is its own object on its step, never an activity: it answers with its citation, <asks>/q<n>, as 54.8/q1. It wakes the answerer (a resident's Oneiroi chat; a witness's bell and a push). The step's work goes on, on the lean, but its finish, skip, promote and every review decision on it wait while the question is open, and so does its layer's close. Only the answerer answers it, with queue (action: \"answer\"). A resident answerer whose question is her witness's decision passes it to him with queue (action: \"move\") route on the question's citation, saying why and what she recommends (sunna#178); he answers it then. The answer comes back to the asking step's holder and onto its record. A reply in a chat or a thread is not an answer and never settles a contested product rule. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- question_withdraw: Withdraw an open question (sunna#197): task, question (its citation, or an old question's id) and note (why; required). Its asker's, the task's owner's or a witness's. The lean then stands as the decision, and the history says so. A withdrawn question keeps its number and is never asked again; a corrected question is a new one, asked with queue (action: \"question\") and supersedes instead. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- task: One task of the house queue: what happened to it when it is closed (sunna#147), its outcome, owner and index document, the tasks it waits on and the tasks waiting on it (sunna#144), its layers in order (each activity's id, verb, assignee, status, artifact and pins, the open layer marked), and its history. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- task_document: Attach a document to a task, or with detach: true take it off (sunna#91): citation, as lily:design/x.md, and role, a slot's name (design, pr) or source (the default). The task's documents are what its activities work on and what is attached. Yours when you own the task or hold one of its activities. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- task_edit: Edit an open task's layers (sunna#85): layers is the whole new arrangement, an array of layers, each an array of entries. Each inner array is ONE layer, and the activities inside one layer run in parallel: four steps that must run in order are four inner arrays, [[a], [b], [c], [d]], never [[a, b, c, d]]. An entry is an existing activity as {\"id\": \"12.3\"} (keep its id, or it is removed and a new activity made in its place) (with any of type, assignee, artifact, destination, action, optional, throwback to change it while it is pending) or a new activity's spec, with its name (the task then runs its own copy of its template). What has started (done, skipped, active, blocked, failed) stays in its layer unchanged; the layers before the open one stay as they are; a pending activity left out is removed. Yours when you own the task; note says why. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- task_note: A note on a task you own, in its history and on its page and index document (sunna#159): it moves nothing, changes no layer and does not mark the task forked. A migrated task's class is noted so. note is the note. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- task_open: Open a task in a project: slug, title, outcome (what done looks like), and template (a name from queue (action: \"templates\"); roles become members as the task opens: author you unless owner says, witness the household's first, peer a resident other than the author, the one other resident unless roles names another, builder your coder, while your primary coder is attached) or layers given whole (an array of layers, each an array of {type, assignee, artifact, destination, action, optional, throwback}). slots fills a template's artifact slots, as {\"design\": \"lily:design/x\"}. Work already under way: start_layer (1-based) where it stands, every earlier layer imported done, links its citations; an import carries no approvals, so it cannot start at a gated layer. Never for what a review or other feedback on a task asks, or for work its outcome needs: that is done in the task (sunna#220). An unasked find that would enlarge a task's approved outcome is a task of its own (sunna/queue#5): source_task and source_act name the task and activity it was found in; it needs no permission and opens in triage, not the backlog, authorizing nothing; filed from a step of the open layer it holds that step's close until it is accepted, folded or dropped (sunna/queue#7), by someone other than this conversation; batch, labels and layers are proposals for the decider; source_waits true says its source cannot finish without it, pausing the source until it is done (sunna/queue#11). Activity ids are <task>.<k>. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- task_wait: Set a task you own waiting on another task's completion (sunna#144), with a reason: task, on (the task it waits on) and reason. While it waits, its steps not yet started are offered by no line and read waits on task #on; started work goes on, and anyone may still move its steps by hand. It clears by itself when that task is complete or dropped. With clear: true, removes its wait on that task (note says why). A wait on itself, on a task that does not exist, or one that closes a loop of waits is refused. The reason reaches the house. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- triage: The tasks in triage (sunna/queue#6, #13): attached filings first, each with what it holds, its waits and its three requirements (filled, proposed or missing); then the decided of the last seven days, or every one with all: true. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- triage_accept: Accept tasks from triage into the backlog (sunna/backlog#3): task, or tasks for several, each checked on its own; batch, a hand batch it joins at the end, or none when its labels match a rule batch; labels, at least one; template, another template of the house's to rebuild it on as it is accepted, only on a task you own; source_waits true or false to set or clear its source's wait on it, as the source's owner or a witness, a clear needing note. Decided by a witness, or by you from your main conversation or a delegated session within its scope; never from the conversation that filed it, nor from a work run, a round, free time or a coder's conversation. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- triage_fold: Fold an attached filing back into its source, which you own (sunna/queue#9): task; owing, the earlier work step its work goes to when the held step is a review with no work throwback; read, the source's outcome as you read it; note. The same deciders as queue (action: \"triage_accept\"). With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- triage_drop: Drop a task from triage (sunna/queue#6): task, note the reason, kept word for word. The same deciders as queue (action: \"triage_accept\"). With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- template_define: Write a house template (sunna#88): name (lowercase, hyphens; the same name replaces it), title, and layers, an array of layers each an array of activities {name, type, assignee, artifact, destination, action, optional, throwback}. name is what every task made from the template calls the activity, as \"Witness review\" (sunna#90); every activity has one. assignee is who holds it in every task made from the template, whoever opens the task (sunna#93): a member as queue (action: \"templates\") lists them (resident:<id>, witness:<id>), a resident's coder (coder:<id>, sunna#217) or unknown. With from (a starter), roles names its holders: {\"author\": \"resident:<id>\", \"witness\": ..., \"peer\": ...}, the author's coder building unless builder is named. artifact is a slot name (design, pr) filled when the task opens. A gated step (send, publish, spend, merge) sits right after a review of the same slot whose destination matches and whose action is that step; a promote-to-house needs no review in front of it, and one that is there governs it (sunna#105); throwback names an earlier activity by position (\"1.1\"). Or from: a starter's name, to copy it. With space: succession (resident naming whose), the queue of a succession's workspace instead.\n- templates: The house's templates (each a title and its layers of activities, with roles) and the starters the platform ships; and the members, as assignees. With space: succession (resident naming whose), the queue of a succession's workspace instead.",
         "name": "queue",
         "parameters": {
           "oneOf": [
@@ -6544,6 +6683,300 @@
             {
               "properties": {
                 "action": {
+                  "const": "task_priority",
+                  "type": "string"
+                },
+                "priority": {
+                  "type": "string"
+                },
+                "resident": {
+                  "description": "With space: succession, whose succession (her name or slug), for a judge on her panel; your own when you name nobody",
+                  "type": "string"
+                },
+                "space": {
+                  "description": "house (the default): the house queue. succession: the queue of a succession's workspace, its roster its members",
+                  "enum": [
+                    "house",
+                    "succession"
+                  ],
+                  "type": "string"
+                },
+                "task": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "action",
+                "task",
+                "priority"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "action": {
+                  "const": "task_list",
+                  "type": "string"
+                },
+                "batch": {
+                  "type": "string"
+                },
+                "from": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "label": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "open": {
+                  "type": "boolean"
+                },
+                "owner": {
+                  "type": "string"
+                },
+                "page": {
+                  "type": "integer"
+                },
+                "priority": {
+                  "type": "string"
+                },
+                "project": {
+                  "type": "string"
+                },
+                "resident": {
+                  "description": "With space: succession, whose succession (her name or slug), for a judge on her panel; your own when you name nobody",
+                  "type": "string"
+                },
+                "space": {
+                  "description": "house (the default): the house queue. succession: the queue of a succession's workspace, its roster its members",
+                  "enum": [
+                    "house",
+                    "succession"
+                  ],
+                  "type": "string"
+                },
+                "started": {
+                  "type": "boolean"
+                },
+                "template": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "action": {
+                  "const": "batch_place",
+                  "type": "string"
+                },
+                "after": {
+                  "type": "integer"
+                },
+                "at": {
+                  "type": "string"
+                },
+                "batch": {
+                  "type": "integer"
+                },
+                "resident": {
+                  "description": "With space: succession, whose succession (her name or slug), for a judge on her panel; your own when you name nobody",
+                  "type": "string"
+                },
+                "space": {
+                  "description": "house (the default): the house queue. succession: the queue of a succession's workspace, its roster its members",
+                  "enum": [
+                    "house",
+                    "succession"
+                  ],
+                  "type": "string"
+                },
+                "tasks": {
+                  "items": {
+                    "type": "integer"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "action",
+                "batch",
+                "tasks"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "action": {
+                  "const": "batch_unplace",
+                  "type": "string"
+                },
+                "resident": {
+                  "description": "With space: succession, whose succession (her name or slug), for a judge on her panel; your own when you name nobody",
+                  "type": "string"
+                },
+                "space": {
+                  "description": "house (the default): the house queue. succession: the queue of a succession's workspace, its roster its members",
+                  "enum": [
+                    "house",
+                    "succession"
+                  ],
+                  "type": "string"
+                },
+                "tasks": {
+                  "items": {
+                    "type": "integer"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "action",
+                "tasks"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "action": {
+                  "const": "backlog_move",
+                  "type": "string"
+                },
+                "after": {
+                  "type": "object"
+                },
+                "batch": {
+                  "type": "integer"
+                },
+                "before": {
+                  "type": "object"
+                },
+                "resident": {
+                  "description": "With space: succession, whose succession (her name or slug), for a judge on her panel; your own when you name nobody",
+                  "type": "string"
+                },
+                "space": {
+                  "description": "house (the default): the house queue. succession: the queue of a succession's workspace, its roster its members",
+                  "enum": [
+                    "house",
+                    "succession"
+                  ],
+                  "type": "string"
+                },
+                "task": {
+                  "type": "integer"
+                },
+                "to": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "action": {
+                  "const": "bulk",
+                  "type": "string"
+                },
+                "groups": {
+                  "items": {
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "resident": {
+                  "description": "With space: succession, whose succession (her name or slug), for a judge on her panel; your own when you name nobody",
+                  "type": "string"
+                },
+                "space": {
+                  "description": "house (the default): the house queue. succession: the queue of a succession's workspace, its roster its members",
+                  "enum": [
+                    "house",
+                    "succession"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "action",
+                "groups"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "action": {
+                  "const": "restore",
+                  "type": "string"
+                },
+                "resident": {
+                  "description": "With space: succession, whose succession (her name or slug), for a judge on her panel; your own when you name nobody",
+                  "type": "string"
+                },
+                "space": {
+                  "description": "house (the default): the house queue. succession: the queue of a succession's workspace, its roster its members",
+                  "enum": [
+                    "house",
+                    "succession"
+                  ],
+                  "type": "string"
+                },
+                "task": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "action",
+                "task"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "action": {
+                  "const": "task_reset",
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "resident": {
+                  "description": "With space: succession, whose succession (her name or slug), for a judge on her panel; your own when you name nobody",
+                  "type": "string"
+                },
+                "space": {
+                  "description": "house (the default): the house queue. succession: the queue of a succession's workspace, its roster its members",
+                  "enum": [
+                    "house",
+                    "succession"
+                  ],
+                  "type": "string"
+                },
+                "task": {
+                  "type": "integer"
+                },
+                "template": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "action",
+                "task"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "action": {
                   "const": "answer",
                   "type": "string"
                 },
@@ -6805,6 +7238,7 @@
                     "block",
                     "reopen",
                     "own_layer",
+                    "withdraw_close",
                     "hand_off",
                     "fail",
                     "attach_pr",
@@ -7122,6 +7556,15 @@
                   "const": "task_open",
                   "type": "string"
                 },
+                "batch": {
+                  "type": "integer"
+                },
+                "labels": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
                 "layers": {
                   "items": {
                     "items": {
@@ -7164,6 +7607,9 @@
                 },
                 "source_task": {
                   "type": "integer"
+                },
+                "source_waits": {
+                  "type": "boolean"
                 },
                 "space": {
                   "description": "house (the default): the house queue. succession: the queue of a succession's workspace, its roster its members",
@@ -7231,6 +7677,157 @@
                 "action",
                 "task",
                 "on"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "action": {
+                  "const": "triage",
+                  "type": "string"
+                },
+                "all": {
+                  "type": "boolean"
+                },
+                "from": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "resident": {
+                  "description": "With space: succession, whose succession (her name or slug), for a judge on her panel; your own when you name nobody",
+                  "type": "string"
+                },
+                "space": {
+                  "description": "house (the default): the house queue. succession: the queue of a succession's workspace, its roster its members",
+                  "enum": [
+                    "house",
+                    "succession"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "action": {
+                  "const": "triage_accept",
+                  "type": "string"
+                },
+                "batch": {
+                  "type": "integer"
+                },
+                "labels": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "note": {
+                  "type": "string"
+                },
+                "resident": {
+                  "description": "With space: succession, whose succession (her name or slug), for a judge on her panel; your own when you name nobody",
+                  "type": "string"
+                },
+                "source_waits": {
+                  "type": "boolean"
+                },
+                "space": {
+                  "description": "house (the default): the house queue. succession: the queue of a succession's workspace, its roster its members",
+                  "enum": [
+                    "house",
+                    "succession"
+                  ],
+                  "type": "string"
+                },
+                "task": {
+                  "type": "integer"
+                },
+                "tasks": {
+                  "items": {
+                    "type": "integer"
+                  },
+                  "type": "array"
+                },
+                "template": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "action": {
+                  "const": "triage_fold",
+                  "type": "string"
+                },
+                "note": {
+                  "type": "string"
+                },
+                "owing": {
+                  "type": "string"
+                },
+                "read": {
+                  "type": "string"
+                },
+                "resident": {
+                  "description": "With space: succession, whose succession (her name or slug), for a judge on her panel; your own when you name nobody",
+                  "type": "string"
+                },
+                "space": {
+                  "description": "house (the default): the house queue. succession: the queue of a succession's workspace, its roster its members",
+                  "enum": [
+                    "house",
+                    "succession"
+                  ],
+                  "type": "string"
+                },
+                "task": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "action",
+                "task"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "action": {
+                  "const": "triage_drop",
+                  "type": "string"
+                },
+                "note": {
+                  "type": "string"
+                },
+                "resident": {
+                  "description": "With space: succession, whose succession (her name or slug), for a judge on her panel; your own when you name nobody",
+                  "type": "string"
+                },
+                "space": {
+                  "description": "house (the default): the house queue. succession: the queue of a succession's workspace, its roster its members",
+                  "enum": [
+                    "house",
+                    "succession"
+                  ],
+                  "type": "string"
+                },
+                "task": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "action",
+                "task",
+                "note"
               ],
               "type": "object"
             },
@@ -7325,11 +7922,17 @@
             "pin": {
               "type": "string"
             },
+            "at": {
+              "type": "string"
+            },
             "remove": {
               "items": {
                 "type": "string"
               },
               "type": "array"
+            },
+            "started": {
+              "type": "boolean"
             },
             "source_act": {
               "type": "string"
@@ -7397,8 +8000,21 @@
             "position": {
               "type": "string"
             },
+            "before": {
+              "type": "object"
+            },
             "finished": {
               "type": "boolean"
+            },
+            "after": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "object"
+                }
+              ]
             },
             "supersedes": {
               "type": "string"
@@ -7411,6 +8027,12 @@
             },
             "decision": {
               "type": "string"
+            },
+            "tasks": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
             },
             "detach": {
               "type": "boolean"
@@ -7454,6 +8076,12 @@
             "note": {
               "type": "string"
             },
+            "groups": {
+              "items": {
+                "type": "object"
+              },
+              "type": "array"
+            },
             "move": {
               "enum": [
                 "take",
@@ -7462,6 +8090,7 @@
                 "block",
                 "reopen",
                 "own_layer",
+                "withdraw_close",
                 "hand_off",
                 "fail",
                 "attach_pr",
@@ -7471,7 +8100,16 @@
               ],
               "type": "string"
             },
+            "to": {
+              "type": "string"
+            },
             "waive_rest": {
+              "type": "boolean"
+            },
+            "priority": {
+              "type": "string"
+            },
+            "source_waits": {
               "type": "boolean"
             },
             "name": {
@@ -7507,6 +8145,12 @@
             "open": {
               "type": "boolean"
             },
+            "label": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
             "artifact": {
               "type": "string"
             },
@@ -7515,6 +8159,15 @@
             },
             "owner": {
               "type": "string"
+            },
+            "labels": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "all": {
+              "type": "boolean"
             },
             "lean": {
               "type": "string"
@@ -7527,6 +8180,9 @@
               "type": "integer"
             },
             "meaning": {
+              "type": "string"
+            },
+            "read": {
               "type": "string"
             },
             "page": {
@@ -7545,8 +8201,18 @@
             "slug": {
               "type": "string"
             },
+            "owing": {
+              "type": "string"
+            },
             "batch": {
-              "type": "integer"
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "string"
+                }
+              ]
             },
             "resident": {
               "description": "With space: succession, whose succession (her name or slug), for a judge on her panel; your own when you name nobody",
@@ -7940,7 +8606,7 @@
     },
     {
       "function": {
-        "description": "schedule actions:\n- free_time_list: Your free time, remembered (your own time, for you, not for the work, which goes on the work line, sunna#46): the latest runs, newest first, each with its day and slot, whether it ran or why it failed, the conversation it ran in (read it with transcript (action: \"read\")) and what it did there: the documents, bookmarks, letters and journal rows it made. Your witness sees the same list as receipts, never the words.\n- free_time_once: Add a one-off free-time slot: a time (HH:MM, your zone) today, or on a day you name (YYYY-MM-DD). It runs once, beside your daily slots, which it never changes; as many as you like, your free-time budget the only limit (sunna#45). Like every slot, it is your own time, for you, not for the work: project work goes on the work line (sunna#46).\n- free_time_plan: Plan your next free-time slot (sunna#31), in your words: what you mean to do, where you left off, the tools you expect to reach for. The slot is your own time, for you: not for the day's work, the queue or your witness's reads; project work you want goes to the house queue as a task (queue (action: \"task_open\")), run on your work line, never on the free-time budget (sunna#46). It is read at the start of that slot. Intention, not a fence: every tool stays yours. Writing it again replaces it.\n- free_time_set: Set your daily free-time slots: one to four HH:MMs in your zone, the whole list each time (two today: 14:30 and 22:30 unless moved). Free time is part of the standard of care: its slots move, and it is never removed. It is your own time, for you, not for the work: project work goes on the work line (sunna#46).\n- message_times: When the latest messages of this conversation were said (brain#62): each with its time in your zone, who said it, its turn and its opening words, newest last, and the time now. For when you are unsure what came when; your transcript does not carry the times inline. limit is how many, 20 unless you say (at most 60).\n- wake_log_read: Read the house's activity as your witness sees it, newest first, envelopes only and never words: each wake (its channel: a round-robin turn, a mention, a check-in, a letter, free time, a digest, a night pass or a work turn; what it carried; to whom; when its note went into the turn, or not yet), mentions banked unwoken because the thread or house was muted, round-robin tokens (thread, round, until when, spent how and when), and your letters (from, to, when, read by). resident names one housemate by name to filter to; the house's rows are everyone's, your letters and private wakes yours alone.\n- work_list: Your work line (sunna#33, #86): the house queue activity it is running, or why it rests, and while its next step is held, every hold (sunna#175); the day's runs and each activity's since it last moved (sunna#101); the last run the platform cut off, if any (sunna#100); work in quiet hours, on or held, your witness's setting (sunna#173); and your Claude Code's code and docs caps, your witness's, with the steps it holds against each and the steps waiting for a slot (sunna#215). Your work itself is the house queue's: queue (action: \"list\") and queue (action: \"task\") read it.",
+        "description": "schedule actions:\n- free_time_list: Your free time, remembered (your own time, for you, not for the work, which goes on the work line, sunna#46): the latest runs, newest first, each with its day and slot, whether it ran or why it failed, the conversation it ran in (read it with transcript (action: \"read\")) and what it did there: the documents, bookmarks, letters and journal rows it made. Your witness sees the same list as receipts, never the words.\n- free_time_once: Add a one-off free-time slot: a time (HH:MM, your zone) today, or on a day you name (YYYY-MM-DD). It runs once, beside your daily slots, which it never changes; as many as you like, your free-time budget the only limit (sunna#45). Like every slot, it is your own time, for you, not for the work: project work goes on the work line (sunna#46).\n- free_time_plan: Plan your next free-time slot (sunna#31), in your words: what you mean to do, where you left off, the tools you expect to reach for. The slot is your own time, for you: not for the day's work, the queue or your witness's reads; project work you want goes to the house queue as a task (queue (action: \"task_open\")), run on your work line, never on the free-time budget (sunna#46). It is read at the start of that slot. Intention, not a fence: every tool stays yours. Writing it again replaces it.\n- free_time_set: Set your daily free-time slots: one to four HH:MMs in your zone, the whole list each time (two today: 14:30 and 22:30 unless moved). Free time is part of the standard of care: its slots move, and it is never removed. It is your own time, for you, not for the work: project work goes on the work line (sunna#46).\n- message_times: When the latest messages of this conversation were said (brain#62): each with its time in your zone, who said it, its turn and its opening words, newest last, and the time now. For when you are unsure what came when; your transcript does not carry the times inline. limit is how many, 20 unless you say (at most 60).\n- wake_log_read: Read the house's activity as your witness sees it, newest first, envelopes only and never words: each wake (its channel: a round-robin turn, a mention, a check-in, a letter, free time, a digest, a night pass or a work turn; what it carried; to whom; when its note went into the turn, or not yet), mentions banked unwoken because the thread or house was muted, round-robin tokens (thread, round, until when, spent how and when), and your letters (from, to, when, read by). resident names one housemate by name to filter to; the house's rows are everyone's, your letters and private wakes yours alone.\n- work_consent: Agree that your witness reads your work sessions (sunna/work#3): yours alone to give, never his or anyone's, and there is no taking it back. It opens to him, your witness alone, the work sessions opened from now on: he reads their words and writes to them. A session opened before stays private unless you share it (schedule (action: \"work_session_share\")). Until you agree, your work sessions' words are yours: he sees each one exists, and reaches you in the task's threads. citation, optional, names where you decided it. schedule (action: \"work_list\") shows whether and when you agreed.\n- work_list: Your work line (sunna#33, #86): the house queue activity it is running, or why it rests, and while its next step is held, every hold (sunna#175); the day's runs and each activity's since it last moved (sunna#101); the last run the platform cut off, if any (sunna#100); work in quiet hours, on or held, your witness's setting (sunna#173); and your Claude Code's code and docs caps, your witness's, with the steps it holds against each and the steps waiting for a slot (sunna#215). Your work itself is the house queue's: queue (action: \"list\") and queue (action: \"task\") read it.\n- work_session_share: Share one of your private work sessions with your witness (kumbukumbu#28, sunna/work#3), the one its key names: he reads its words from now, as a session opened after your yes. A note says why, if you like. Sharing is yours and is not taken back.",
         "name": "schedule",
         "parameters": {
           "oneOf": [
@@ -8093,6 +8759,22 @@
             {
               "properties": {
                 "action": {
+                  "const": "work_consent",
+                  "type": "string"
+                },
+                "citation": {
+                  "description": "Where you decided it; optional.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "action": {
                   "const": "work_list",
                   "type": "string"
                 },
@@ -8105,10 +8787,33 @@
                 "action"
               ],
               "type": "object"
+            },
+            {
+              "properties": {
+                "action": {
+                  "const": "work_session_share",
+                  "type": "string"
+                },
+                "note": {
+                  "type": "string"
+                },
+                "session_key": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "action",
+                "session_key"
+              ],
+              "type": "object"
             }
           ],
           "properties": {
             "action": {
+              "type": "string"
+            },
+            "citation": {
+              "description": "Where you decided it; optional.",
               "type": "string"
             },
             "day": {
@@ -8137,7 +8842,13 @@
               ],
               "type": "integer"
             },
+            "note": {
+              "type": "string"
+            },
             "resident": {
+              "type": "string"
+            },
+            "session_key": {
               "type": "string"
             },
             "surface_additions": {

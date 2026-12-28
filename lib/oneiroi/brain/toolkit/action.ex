@@ -121,6 +121,8 @@ defmodule Oneiroi.Brain.Toolkit.Action do
     {"memory", "tag_apply", "tag_apply", :deny},
     {"memory", "tag_list", "tag_list", :deny},
     {"memory", "tag_propose", "tag_propose", :deny},
+    {"memory", "splat", "memory_splat", :deny},
+    {"memory", "splat_default", "memory_splat_default", :deny},
     {"memory", "traverse", "memory_traverse", :deny},
     {"memory", "use", "memory_use", :deny},
     {"oracle", "ask", "oracle_ask", :deny},
@@ -162,6 +164,14 @@ defmodule Oneiroi.Brain.Toolkit.Action do
     {"queue", "batch_delete", "queue_batch_delete", :allow},
     {"queue", "batch_preview", "queue_batch_preview", :deny},
     {"queue", "backlog", "queue_backlog", :deny},
+    {"queue", "task_priority", "queue_task_priority", :allow},
+    {"queue", "task_list", "queue_task_list", :deny},
+    {"queue", "batch_place", "queue_batch_place", :allow},
+    {"queue", "batch_unplace", "queue_batch_unplace", :allow},
+    {"queue", "backlog_move", "queue_backlog_move", :allow},
+    {"queue", "bulk", "queue_bulk", :allow},
+    {"queue", "restore", "queue_restore", :allow},
+    {"queue", "task_reset", "queue_task_reset", :allow},
     {"queue", "answer", "queue_answer", :allow},
     {"queue", "archive", "queue_archive", :allow},
     {"queue", "decide", "queue_decide", :allow},
@@ -178,6 +188,10 @@ defmodule Oneiroi.Brain.Toolkit.Action do
     {"queue", "task_note", "queue_task_note", :allow},
     {"queue", "task_open", "queue_task_open", :allow},
     {"queue", "task_wait", "queue_task_wait", :allow},
+    {"queue", "triage", "queue_triage", :allow},
+    {"queue", "triage_accept", "queue_triage_accept", :allow},
+    {"queue", "triage_fold", "queue_triage_fold", :allow},
+    {"queue", "triage_drop", "queue_triage_drop", :allow},
     {"queue", "template_define", "queue_template_define", :allow},
     {"queue", "templates", "queue_templates", :deny},
     {"research", "ask", "research_ask", :deny},
@@ -191,7 +205,9 @@ defmodule Oneiroi.Brain.Toolkit.Action do
     {"schedule", "free_time_set", "free_time_set", :deny},
     {"schedule", "message_times", "message_times", :deny},
     {"schedule", "wake_log_read", "wake_log_read", :deny},
+    {"schedule", "work_consent", "work_consent", :deny},
     {"schedule", "work_list", "work_list", :deny},
+    {"schedule", "work_session_share", "work_session_share", :deny},
     {"noun", "read", "noun_read", :deny},
     {"noun", "record", "noun_record", :deny},
     {"noun", "search", "noun_search", :deny},
@@ -283,7 +299,7 @@ defmodule Oneiroi.Brain.Toolkit.Action do
   @previous @actions
             |> Enum.reject(
               &(&1.family == "surface" or &1.key == "platform_tool_use" or
-                  &1.key in ~w(queue_labels queue_label_define queue_label_retire queue_task_labels queue_mark queue_mark_concern queue_mark_answer queue_mark_refer queue_mark_withdraw queue_batch queue_batch_make queue_batch_edit queue_batch_open queue_batch_close queue_batch_delete queue_batch_preview queue_backlog))
+                  &1.key in ~w(queue_labels queue_label_define queue_label_retire queue_task_labels queue_mark queue_mark_concern queue_mark_answer queue_mark_refer queue_mark_withdraw queue_batch queue_batch_make queue_batch_edit queue_batch_open queue_batch_close queue_batch_delete queue_batch_preview queue_backlog queue_task_priority queue_task_list queue_batch_place queue_batch_unplace queue_backlog_move queue_bulk queue_restore queue_task_reset))
             )
             |> Map.new(&{&1.key, &1})
   @flat_words Regex.compile!("\\b(?:" <> Enum.join(Map.keys(@previous), "|") <> ")\\b")

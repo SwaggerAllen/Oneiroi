@@ -19,6 +19,8 @@ defmodule Oneiroi.Seshat.Library.Projectors.NounHistory do
   import Ecto.Query, only: [from: 2]
 
   alias Ecto.Multi
+  alias Oneiroi.Config
+  alias Oneiroi.Seshat.Citations
   alias Oneiroi.Seshat.Events
   alias Oneiroi.Seshat.Store.NounEvent
   alias Oneiroi.Seshat.Store.NounHead
@@ -49,8 +51,13 @@ defmodule Oneiroi.Seshat.Library.Projectors.NounHistory do
           Multi.insert(
             multi,
             :head,
-            %NounHead{resident_id: e.id, blob_sha: e.blob_sha, total: e.total},
-            on_conflict: {:replace, [:blob_sha, :total]},
+            %NounHead{
+              resident_id: e.id,
+              blob_sha: e.blob_sha,
+              total: e.total,
+              cites_folded: true
+            },
+            on_conflict: {:replace, [:blob_sha, :total, :cites_folded]},
             conflict_target: [:resident_id]
           ),
         else: multi
@@ -74,9 +81,25 @@ defmodule Oneiroi.Seshat.Library.Projectors.NounHistory do
       disagrees: text(row["disagrees"]),
       portrait: text(row["portrait"]),
       labels: Enum.filter(List.wrap(row["labels"]), &is_map/1),
+      cites: cites(row["text"]),
       row: row
     }
   end
+
+  # Every record of this server the entry's words cite, as
+  # `<slug>:<kind>/<ref>`, once each.
+  defp cites(text) when is_binary(text) do
+    server = Config.fetch!(:apsu, :server_name)
+
+    for occ <- Citations.spans(text),
+        is_nil(occ[:malformed]),
+        occ[:server] in [nil, server],
+        is_binary(occ[:scope]),
+        uniq: true,
+        do: "#{occ.scope}:#{occ.kind}/#{occ.ref}"
+  end
+
+  defp cites(_other), do: []
 
   defp text(v) when is_binary(v), do: v
   defp text(_other), do: nil

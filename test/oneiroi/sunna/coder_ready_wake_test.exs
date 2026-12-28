@@ -66,7 +66,7 @@ defmodule Oneiroi.Sunna.CoderReadyWakeTest do
   # task lands at the bottom, closed (sunna#264).
   defp task(ctx, layers, open \\ true) do
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "p",

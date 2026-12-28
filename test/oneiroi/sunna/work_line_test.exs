@@ -79,7 +79,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     :ok = Sunna.queue_open_project(h, %{slug: "p", name: "P"}, me)
 
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         h,
         %{
           project: "p",
@@ -509,7 +509,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     me = Actor.new(:resident, who, "fake/model")
 
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "p",
@@ -1601,6 +1601,8 @@ defmodule Oneiroi.Sunna.WorkLineTest do
 
   defp prompt_fields,
     do: %{
+      brief: "",
+      authority: "",
       name: "Lily",
       act: "1.1",
       type: "draft",
@@ -1616,6 +1618,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
       guidance: "",
       questions: "",
       asking: "",
+      reads: ", which your witness can read",
       resting: "",
       turns: 3,
       turn: 2,

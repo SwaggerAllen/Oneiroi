@@ -211,6 +211,32 @@ defmodule Oneiroi.Sunna.Queue.Household do
   def execute(_, %C.MigrateBatches{}),
     do: {:error, Error.new(:sunna_queue_not_yours, :sunna_batch_platform_only)}
 
+  # A move that names only what moves (sunna/backlog#5): the service
+  # worked out the arranged order after it against the board as it
+  # stands, under the household lock; checked here as an arrangement is.
+  def execute(%__MODULE__{} = s, %C.ChangeBoard{context: %{entries: entries} = ctx} = c) do
+    with :ok <- may_move(c),
+         :ok <-
+           Backlog.board_decisions_placement(s, %{
+             entries: entries,
+             rule_members: ctx[:rule_members]
+           }),
+         {:ok, entries} <- arranged(s, entries) do
+      %E.BacklogMoved{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        revision: c.revision,
+        entries: entries,
+        moves: ctx[:moves] || [],
+        scheduled: ctx[:scheduled] || []
+      }
+    else
+      {:error, _} = error -> error
+      :error -> {:error, Error.new(:sunna_queue_invalid, :sunna_queue_backlog_move_entries)}
+    end
+  end
+
   def execute(s, %C.ChangeBoard{} = c), do: Backlog.board_decisions_execute(s, c)
 
   # Batches are numbered in the order they are made; a witness's.
@@ -250,11 +276,35 @@ defmodule Oneiroi.Sunna.Queue.Household do
     end
   end
 
+  # Accepted from triage into a hand batch, at its end (sunna/backlog#3):
+  # the decider's, checked by the service; the batch a live hand batch.
+  def execute(%__MODULE__{} = s, %C.PlaceTask{} = c) do
+    case s.batches[c.batch] do
+      %{deleted: false, kind: "hand"} ->
+        %E.TaskPlaced{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          task: c.task,
+          batch: c.batch,
+          revision: c.revision
+        }
+
+      _ ->
+        {:error,
+         Error.new(:sunna_queue_invalid, :sunna_queue_invalid,
+           named:
+             "batch #{c.batch} is no hand batch of this house, so nothing can be accepted into it"
+         )}
+    end
+  end
+
   def execute(%__MODULE__{} = s, %C.SortBatch{actor: %{kind: :witness}} = c),
     do: Backlog.batch_order_decide(s, c)
 
-  def execute(%__MODULE__{}, %mod{actor: actor}) when mod in [C.ArrangeBacklog, C.SortBatch],
-    do: may_arrange(actor)
+  def execute(%__MODULE__{}, %C.SortBatch{actor: actor}), do: may_sort(actor)
+
+  def execute(%__MODULE__{}, %C.ArrangeBacklog{actor: actor}), do: may_arrange(actor)
 
   # The house queue's switch (sunna#94): a witness's, said with a note;
   # pausing what is paused, or resuming what runs, is nothing.
@@ -338,6 +388,7 @@ defmodule Oneiroi.Sunna.Queue.Household do
              E.LabelDefined,
              E.LabelRetired,
              E.TaskLabelsChanged,
+             E.TaskPriorityChanged,
              E.BatchCreated,
              E.BatchRuleSaved,
              E.BatchRenamed,
@@ -356,12 +407,20 @@ defmodule Oneiroi.Sunna.Queue.Household do
 
   def apply(s, %E.BatchMade{} = e), do: Backlog.board_decisions_fold(s, e)
 
-  def apply(%__MODULE__{} = s, %mod{} = e) when mod in [E.BacklogArranged, E.BatchSorted],
+  def apply(%__MODULE__{} = s, %E.TaskPlaced{} = e),
     do: %{
       s
       | backlog_revision: e.revision || s.backlog_revision,
         orders: Backlog.batch_order_fold(s, e)
     }
+
+  def apply(%__MODULE__{} = s, %mod{} = e)
+      when mod in [E.BacklogArranged, E.BacklogMoved, E.BatchSorted],
+      do: %{
+        s
+        | backlog_revision: e.revision || s.backlog_revision,
+          orders: Backlog.batch_order_fold(s, e)
+      }
 
   def apply(%__MODULE__{} = s, %E.QueuePaused{}), do: %{s | paused: true}
   def apply(%__MODULE__{} = s, %E.QueueResumed{}), do: %{s | paused: false}
@@ -477,10 +536,35 @@ defmodule Oneiroi.Sunna.Queue.Household do
     end
   end
 
+  # A witness moves anything; a resident on the house queue, never her
+  # coder (sunna/backlog#5).
+  defp may_move(%{actor: %{kind: :witness}}), do: :ok
+
+  defp may_move(%{actor: %{kind: :resident}, context: %{house: true, coder: false}}), do: :ok
+
+  defp may_move(%{context: %{house: true}} = c),
+    do:
+      Backlog.board_decisions_refuse(
+        :witness,
+        "Only a witness such as #{c.witness || "witness:#{c.id}"} or a resident may #{c.action}"
+      )
+
+  defp may_move(c), do: Backlog.board_decisions_house_only(c.action)
+
   def may_arrange(%{kind: :witness}), do: :ok
 
   def may_arrange(_actor),
     do: {:error, Error.new(:sunna_queue_not_yours, :sunna_queue_backlog_witness_only)}
+
+  @doc "A sort's Apply, a witness's only (sunna/backlog#10), refused in its own words."
+  def may_sort(%{kind: :witness}), do: :ok
+
+  def may_sort(_actor),
+    do:
+      {:error,
+       Error.new(:sunna_queue_not_yours, :sunna_queue_sort_witness_only,
+         named: "Only a witness applies a sort; the preview still reads"
+       )}
 
   # An arrangement's entries, read plainly: `%{"batch" => n, "tasks" =>
   # [n], "open" => bool}` or `%{"task" => n, "open" => bool}`.

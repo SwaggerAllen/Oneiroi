@@ -261,6 +261,11 @@ defmodule Oneiroi.Sunna.Store do
       # them, each then the rule's default, 4.
       field(:code_cap, :integer)
       field(:docs_cap, :integer)
+      # Her yes to her witness reading her work sessions (sunna/work#3):
+      # when, by whose hand (`resident` or `platform`) and its citation.
+      field(:reads_agreed_at, :utc_datetime_usec)
+      field(:reads_agreed_by, :string)
+      field(:reads_citation, :string)
       # The stops resting her line, each its run's id, key, activity,
       # task, queue, who and when, oldest first (sunna#165, brain#167).
       field(:stops, {:array, :map}, default: [])
@@ -334,6 +339,10 @@ defmodule Oneiroi.Sunna.Store do
       field(:opened_at, :utc_datetime_usec)
       field(:released_at, :utc_datetime_usec)
       field(:released_reason, :string)
+      # When a turn in it last ended, and the artifact pins it saw then
+      # (sunna/work#4): the next turn's summary is of what changed since.
+      field(:last_turn_ended_at, :utc_datetime_usec)
+      field(:pins_seen, :map)
     end
 
     @type t :: %__MODULE__{}
@@ -506,6 +515,19 @@ defmodule Oneiroi.Sunna.Store do
   @spec work_session_by_key(String.t()) :: WorkSession.t() | nil
   defexport(work_session_by_key(key),
     do: Repo.one(from(s in WorkSession, where: ^tenant(), where: s.session_key == ^key, limit: 1))
+  )
+
+  @doc "Every work session of a task, open or released, across residents, under the caller's (platform) scope (sunna/work#3)."
+  @spec task_work_sessions(String.t(), integer()) :: [WorkSession.t()]
+  defexport(task_work_sessions(space, task),
+    do:
+      Repo.all(
+        from(s in WorkSession,
+          where: ^tenant(),
+          where: s.space == ^space and s.task == ^task,
+          order_by: [s.opened_at]
+        )
+      )
   )
 
   @doc "Every open work session of a task, across residents, under the caller's (platform) scope (sunna#188)."

@@ -35,7 +35,7 @@ defmodule OneiroiWeb.DelegationRoutesTest do
     :ok = Sunna.queue_open_project(h, %{slug: "p", name: "P"}, me)
 
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         h,
         %{
           project: "p",
@@ -128,7 +128,7 @@ defmodule OneiroiWeb.DelegationRoutesTest do
     Fixtures.agreed!(ctx.lily.id, h)
 
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         h,
         %{
           project: "p",
