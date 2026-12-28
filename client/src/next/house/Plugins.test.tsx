@@ -40,7 +40,7 @@ describe('the activity plugins (sunna/queue#34)', () => {
   it("A10: influencer lists as conditional with both requirements named, and enabling it is refused naming the missing one", async () => {
     mount(<ActivityPlugins overview={pluggedOverview} />, { enableActivityPlugin: fail(422, 'influencer needs your attested subscription to the community list first.') });
     const p = await screen.findByLabelText('Plugin influencer');
-    expect(within(p).getByText(/influencer v1 · conditional/)).toBeTruthy();
+    expect(p.textContent).toMatch(/influencer · v1 · conditional/);
     const needs = within(p).getByRole('list', { name: 'What influencer still needs' });
     expect(within(needs).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Still needs: your attested subscription to the community list', 'Still needs: the mask attested']);
     fireEvent.change(within(p).getByRole('combobox'), { target: { value: 'resident:r1' } });
@@ -69,7 +69,7 @@ describe('the activity plugins (sunna/queue#34)', () => {
     expect(button.disabled).toBe(true);
     fireEvent.change(within(p).getByRole('combobox'), { target: { value: 'resident:r1' } });
     fireEvent.click(button);
-    await waitFor(() => expect(enableActivityPlugin).toHaveBeenCalledWith('influencer', 'for the community', { bound_resident: 'resident:r1' }));
+    await waitFor(() => expect(enableActivityPlugin).toHaveBeenCalledWith('influencer', 'for the community', { resident: 'resident:r1' }));
     const queue = screen.getByLabelText('Plugin queue');
     expect(within(queue).queryByRole('button')).toBeNull();
   });

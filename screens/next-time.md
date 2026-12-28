@@ -93,19 +93,20 @@ check-in added and deleted.
   Beside the house's check-ins a witness reads and sets, in **Schedules**,
   each schedule that names one of the house's templates: its key, label,
   time, clock (a resident's or the house's), template and project, the
-  holders of the roles the template leaves open, its steps' settings (as
-  read) and its holds (quiet hours and her digest, offered only on a resident's
-  clock), never a plugin; **Add a schedule**, **Change** and **Remove**
-  (confirmed once in place). Its sheet says that each task ends when the
-  next one opens, so on a daily schedule unfinished work is dropped with
-  its task, and for a template with an `influencer.pass` it advises a
+  holders of the roles the template leaves open and its holds (quiet
+  hours and her digest, offered only on a resident's clock), never a
+  plugin; **Add a schedule**, **Change** and **Remove** (confirmed once
+  in place, naming its clock, since a key is unique only on its clock).
+  A save or removal sends the household's queue notice. Its sheet says
+  that each task ends when the next one opens, so on a daily schedule
+  unfinished work is dropped with its task, and for a template with an `influencer.pass` it advises a
   time well clear of midnight. A template that cannot resolve every
   holder is refused, the server's words naming the step. *Proposed by
   task #150's decision transfer, not built (sunna/checkins#3, #6, #9):*
   each check-in form saving one schedule, a check-in of hers saved with
   the quiet-hours hold on and checking its digest part setting the digest
-  hold; and setting a schedule's steps' settings on its sheet (they are
-  read, and carried over unchanged).
+  hold. Not built: a schedule's steps' settings, which a schedule does not
+  hold, so its sheet neither shows nor sets them.
 
 - **Important dates** (Rhythm, spec §6.7): each with its kind (a
   deadline, an anniversary, a window, every year) and its countdown;

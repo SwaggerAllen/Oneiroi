@@ -1,100 +1,99 @@
-import type { GatedTaskPage, GateSheet, PluggedActivity, QueueOverview, ScheduledTask, TemplateSchedules } from '../../api/types';
+import type { GateRow, GateSheet, QueueActivity, QueueOverview, QueueTaskPage, TemplateSchedules } from '../../api/types';
 import type { ApiMocks } from '../../stories/mockApi';
 import { activity, housePlugins, overview, queueApi, taskPage } from './storyData';
 
 // Task #150's stories' data: the gate sheet, a plugin's facts on a step,
 // a scheduled task, the activity plugins and the schedules that name a template.
 
-const merge = (extra: Partial<PluggedActivity> = {}): PluggedActivity =>
+const merge = (extra: Partial<QueueActivity> = {}): QueueActivity =>
   activity(2, { act_id: '1.3', name: 'Merge', type: 'merge', assignee: 'platform', status: 'pending', view: 'waiting', action: 'merge', destination: 'staging', artifact: 'github:pr/201', gated: true, ...extra });
 
+const offered = { offered: true, refusal: null };
+
+const row = (extra: Partial<GateRow> = {}): GateRow => ({
+  act_id: '1.2',
+  name: 'Review',
+  holder: 'witness:a1',
+  layer: 2,
+  state: 'pending',
+  by: null,
+  note: null,
+  at: null,
+  outcome: null,
+  earlier: null,
+  guards: ['1.3'],
+  drop: offered,
+  add: offered,
+  drop_consequence: null,
+  ...extra,
+});
+
+const addAt = (n: number) => Array.from({ length: n }, (_, i) => ({ position: i + 1, offered: true, refusal: null }));
+
 /** A review in front of a merge (sunna/queue#28), a draft with a suggested review and settings (sunna/queue#29, #36). */
-export const gatedTaskPage: GatedTaskPage = {
+export const gatedTaskPage: QueueTaskPage = {
   ...taskPage,
   task: { ...taskPage.task, open_layer: 1 },
   layers: [
-    [{ ...activity(0), plugin: 'queue.draft@1', suggested_reviews: [{ words: 'This plugin suggests a review after it.' }], settings: [{ key: 'words', label: 'Your words for her', set: true, readable: true, value: 'How did the call go?', witness_only: true }] } as PluggedActivity],
-    [{ ...activity(1, { action: 'merge', destination: 'staging', artifact: 'github:pr/201' }), plugin: 'queue.review@1' } as PluggedActivity],
+    [{ ...activity(0), plugin: 'queue.draft@1', suggested_reviews: [{ words: 'This plugin suggests a review after it: a review of the draft.' }], settings: [{ key: 'words', set: true, readable: true, value: 'How did the call go?', witness_only: true }] }],
+    [{ ...activity(1, { action: 'merge', destination: 'staging', artifact: 'github:pr/201' }), plugin: 'queue.review@1' }],
     [merge({ plugin: 'queue.merge@1' })],
   ],
-  gates: {
-    reviews: [
-      {
-        act_id: '1.2',
-        name: 'Review',
-        holder: 'witness:a1',
-        layer: 2,
-        state: 'pending',
-        line: 'pending · layer 2',
-        guards: '1.3',
-        drop: { offered: true, refusal: null },
-        add_before: { offered: true, refusal: null },
-        add_after: { offered: true, refusal: null },
-        drop_consequence: null,
-      },
-    ],
-    dropped: [],
-  },
+  gates: { reviews: [row()], dropped: [], add_at: addAt(4) },
 };
 
-const deliverReview = {
+const deliverReview = row({
   act_id: '7.2',
   name: "The day's interactions",
-  holder: 'witness:a1',
-  layer: 2,
-  state: 'pending' as const,
-  line: 'pending · layer 2',
-  guards: '7.3',
-  drop: { offered: true, refusal: null },
-  add_before: { offered: true, refusal: null },
-  add_after: { offered: true, refusal: null },
+  guards: ['7.3'],
   drop_consequence:
     'Dropping this review moves your decisions onto the delivery step: nothing is sent without your approval of each interaction, which is what makes each send your endorsement. Each interaction still needs your own approval.',
-};
+});
 
 /** Influencer's review, its drop sheet showing the endorsement consequence (xenia#29, A32). */
-export const influencerTaskPage: GatedTaskPage = {
+export const influencerTaskPage: QueueTaskPage = {
   ...gatedTaskPage,
-  task: { ...gatedTaskPage.task, number: 7, title: "Tuesday's presence", schedule: { key: 'community', label: 'Community', occurrence: '2026-12-29' }, timing: { scheduled_for: '2026-12-29T18:00:00Z', time_zone: 'America/Los_Angeles', closes_at: '2026-12-30T18:00:00Z' } } as ScheduledTask,
-  gates: { reviews: [deliverReview], dropped: [] },
+  task: { ...gatedTaskPage.task, number: 7, title: "Tuesday's presence", schedule: { key: 'community', occurrence: '2026-12-29' }, timing: { scheduled_for: '2026-12-29T18:00:00Z', time_zone: 'America/Los_Angeles', closes_at: '2026-12-30T18:00:00Z' } },
+  gates: { reviews: [deliverReview], dropped: [], add_at: addAt(4) },
 };
 
-/** Every row the sheet draws (sunna/queue#29): decided, waived, skipped, ran, and a drop with Add a gate here. */
+/** Every row the sheet draws (sunna/queue#29): decided, active, waived, skipped, ran, and a drop with Add a gate here. */
 export const everyGateSheet: GateSheet = {
   reviews: [
-    { ...deliverReview, act_id: '2.1', name: 'Design review', state: 'decided', line: 'approved by Andrew: reads right', guards: null, drop: { offered: false, refusal: '2.1 already approved; reopen it to change it' }, drop_consequence: null },
-    { ...deliverReview, act_id: '3.1', name: 'As-built', state: 'active', holder: 'resident:r1', line: 'reviewing', guards: null, drop_consequence: null },
-    { ...deliverReview, act_id: '4.1', name: 'Peer review', state: 'waived', holder: 'resident:r2', line: 'waived by Scarlett Dec 3 09:00: covered by 3.1', guards: null, drop: { offered: false, refusal: null }, drop_consequence: null },
-    { ...deliverReview, act_id: '5.1', name: 'Optional read', state: 'skipped', line: 'skipped by Andrew: not today', guards: null, drop: { offered: false, refusal: null }, drop_consequence: null },
-    { ...deliverReview, act_id: '6.1', name: 'Merge review', state: 'ran', line: 'approved by Andrew: merge it', guards: '6.2', drop: { offered: false, refusal: '6.1 already ran' }, add_before: { offered: false, refusal: '6.2 already ran; there is nothing in front of it to guard' }, drop_consequence: null },
+    row({ act_id: '2.1', name: 'Design review', state: 'decided', by: 'witness:a1', outcome: 'approved', note: 'reads right', guards: [], drop: { offered: false, refusal: '2.1 already approved; reopen it to change it' } }),
+    row({ act_id: '3.1', name: 'As-built', state: 'active', holder: 'resident:r1', guards: [] }),
+    row({ act_id: '4.1', name: 'Peer review', state: 'waived', holder: 'resident:r2', by: 'resident:r2', note: 'covered by 3.1', at: '2026-12-03T09:00:00Z', guards: [], drop: { offered: false, refusal: '4.1 was waived by resident:r2; its waiver stays its record, and there is nothing to drop' } }),
+    row({ act_id: '5.1', name: 'Optional read', state: 'skipped', by: 'witness:a1', note: 'not today', guards: [], drop: { offered: false, refusal: '5.1 was skipped; its skip stays its record, and there is nothing to drop' } }),
+    row({ act_id: '6.1', name: 'Merge review', state: 'decided', by: 'witness:a1', outcome: 'approved', note: 'merge it', guards: ['6.2'], drop: { offered: false, refusal: '6.1 already ran' }, add: { offered: false, refusal: '6.2 already ran; there is nothing in front of it to guard' } }),
   ],
   dropped: [
     {
       drop_id: 'd1',
-      review: { act_id: '7.1', artifact: 'github:pr/201', destination: 'staging', action: 'merge' },
-      guarded: '7.2',
+      review: { act_id: '7.1', name: 'PR review', artifact: 'github:pr/201', destination: 'staging', action: 'merge' },
+      guarded: ['7.2'],
       actor: 'witness:a1',
       note: 'a one-line fix',
       at: '2026-12-03T09:00:00Z',
-      line: 'dropped by Andrew Dec 3 09:00: a one-line fix',
       ended: null,
-      add_here: { offered: true, refusal: null },
+      add_here: offered,
     },
   ],
+  add_at: addAt(8),
 };
 
 /** What a resident sees (A13): a drop refused, naming the witness. */
 export const residentGateSheet: GateSheet = {
-  reviews: gatedTaskPage.gates?.reviews.map((r) => ({ ...r, drop: { offered: false, refusal: "a drop is the witness's: ask him with a queue question" } })) ?? [],
+  reviews: (gatedTaskPage.gates?.reviews ?? []).map((r) => ({ ...r, drop: { offered: false, refusal: "dropping a gate is the witness's alone; ask him with a queue question" } })),
   dropped: [],
+  add_at: [],
 };
 
 export const residentOverview: QueueOverview = { ...overview, me: 'resident:r2' };
 
 /** A step's settings as another member reads them (A86): set, never what they say. */
-export const settingsHidden: GatedTaskPage = {
+export const settingsHidden: QueueTaskPage = {
   ...gatedTaskPage,
-  layers: [[{ ...(gatedTaskPage.layers[0][0] as PluggedActivity), settings: [{ key: 'words', label: 'Your words for her', set: true, readable: false, value: null, witness_only: true }] } as PluggedActivity], ...gatedTaskPage.layers.slice(1)],
+  layers: [[{ ...gatedTaskPage.layers[0][0], settings: [{ key: 'words', set: true, readable: false, value: null, witness_only: true }] }], ...gatedTaskPage.layers.slice(1)],
 };
 
 /** The house's templates with their plugins (sunna/queue#27) and open roles (sunna/queue#36). */
@@ -133,7 +132,6 @@ export const schedules: TemplateSchedules = {
       template: 'influencer-day',
       project: 'community',
       holders: {},
-      settings: [],
       holds: { quiet_hours: true, digest: false },
       last_day: '2026-12-28',
       last_outcome: 'happened',
@@ -146,7 +144,6 @@ export const schedules: TemplateSchedules = {
       template: 'house-checkin',
       project: 'check-ins',
       holders: {},
-      settings: [],
       holds: { quiet_hours: false, digest: false },
       last_day: null,
       last_outcome: null,

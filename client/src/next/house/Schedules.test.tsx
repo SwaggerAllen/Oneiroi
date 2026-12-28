@@ -75,7 +75,6 @@ describe('schedules that name a template (sunna/checkins#3)', () => {
         template: 'doc-to-pr',
         project: 'oneiroi',
         holders: { builder: 'coder:r1' },
-        settings: [],
         holds: { quiet_hours: false, digest: false },
       }),
     );
@@ -97,7 +96,7 @@ describe('schedules that name a template (sunna/checkins#3)', () => {
   });
 
   it("reads a template's open roles: a role with no member named, never each resident's", () => {
-    expect(openRoles([[{ type: 'draft', role: 'author' }], [{ type: 'review', assignee: 'witness:a1' }], [{ type: 'reply', each_resident: true, role: 'peer' }]])).toEqual(['author']);
+    expect(openRoles([[{ type: 'draft', role: 'author' }], [{ type: 'review', assignee: 'witness:a1' }], [{ type: 'reply', role: 'each-resident' }]])).toEqual(['author']);
   });
 });
 

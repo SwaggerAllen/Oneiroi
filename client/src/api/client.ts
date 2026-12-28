@@ -1249,7 +1249,7 @@ export const api = {
   // Schedules that name a template (sunna/checkins#3, #6): a witness's.
   templateSchedules: () => call<TemplateSchedules>('GET', '/v1/household/schedules'),
   setTemplateSchedule: (key: string, body: ScheduleBody) => call<{ ok: true }>('PUT', `/v1/household/schedules/${encodeURIComponent(key)}`, body),
-  removeTemplateSchedule: (key: string, note: string) => call<{ ok: true }>('DELETE', `/v1/household/schedules/${encodeURIComponent(key)}`, { note }),
+  removeTemplateSchedule: (key: string, clock: ScheduleBody['clock'], note: string) => call<{ ok: true }>('DELETE', `/v1/household/schedules/${encodeURIComponent(key)}`, { clock, note }),
   houseForResident: (residentId: string) => call<HouseCheckins>('GET', `/v1/residents/${residentId}/schedule/house`),
   setHousePrompt: (residentId: string, key: string, prompt: string, parts?: string[]) =>
     call<void>('PUT', `/v1/residents/${residentId}/schedule/house/${encodeURIComponent(key)}`, { prompt, ...(parts ? { parts } : {}) }),

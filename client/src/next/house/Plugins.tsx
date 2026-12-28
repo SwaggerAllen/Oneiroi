@@ -39,21 +39,20 @@ function Plugin({ p, overview: q, witness }: { p: ActivityPluginListed; overview
   const residents = q.members.filter((m) => m.kind === 'resident');
   const enable = () =>
     void act.run(
-      () => api.enableActivityPlugin(p.key, note.trim(), p.asks.length > 0 ? asks : undefined).then(() => (setNote(''), `${p.title} is enabled.`)),
+      () => api.enableActivityPlugin(p.key, note.trim(), p.asks.length > 0 ? asks : undefined).then(() => (setNote(''), `${p.key} is enabled.`)),
       QUEUE,
     );
-  const disable = () => void act.run(() => api.disableActivityPlugin(p.key, note.trim()).then(() => (setNote(''), `${p.title} is disabled.`)), QUEUE);
+  const disable = () => void act.run(() => api.disableActivityPlugin(p.key, note.trim()).then(() => (setNote(''), `${p.key} is disabled.`)), QUEUE);
   return (
     <section className={css.column} aria-label={`Plugin ${p.key}`}>
       <span className={css.subheading}>
-        {p.title}
+        {p.key}
         <span className={css.meta}>
           {' '}
-          · {p.key} v{p.version} · {STATE_WORDS[p.state]}
+          · v{p.version} · {STATE_WORDS[p.state]}
           {p.builtin ? ', built in' : ''}
         </span>
       </span>
-      {p.about && <span className={css.note}>{p.about}</span>}
       <span className={css.meta}>{p.activities.map((a) => `${a.key}${a.gated ? ' (gated)' : ''}`).join(', ')}</span>
       {unmet.length > 0 && (
         <ul className={css.list} aria-label={`What ${p.key} still needs`}>

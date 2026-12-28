@@ -1,26 +1,29 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import type { GateAct, GateDrop, GateOffer, GateRow, GatedTaskPage, GateSheet, PluggedActivity, QueueOverview } from '../../api/types';
-import { Said, Select, TextArea } from '../settings/common';
+import type { GateAct, GateDrop, GateOffer, GateRow, GateSheet, QueueActivity, QueueOverview, QueueTaskPage } from '../../api/types';
+import { Field, Said, Select, TextArea } from '../settings/common';
 import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
 import { holderChoices, nameOf, type Names } from './queueText';
 import { useQueueSpace } from './queueSpace';
-import { dropReady } from './gateText';
+import { dropLine, dropReady, gateLine } from './gateText';
 import * as w from './work.css';
 
 /**
  * The gate sheet (sunna/queue#29, #30; screen:next-house): each review
  * with its state, the actor and note behind it and the one action valid
- * now, and the Dropped list with Add a gate here. What is valid is the
- * server's, decided by the same check the gate act refuses by: a row
- * offers an action, shows it refused in the server's words, or leaves it
- * out. A drop is a witness's alone; every add and drop carries a note.
+ * now, a gate added at any layer the act would take one, and the Dropped
+ * list with Add a gate here. What is valid is the server's, decided by
+ * the same check the gate act refuses by: a row offers an action, shows
+ * it refused in the server's words, or leaves it out. A drop is a
+ * witness's alone; every add and drop carries a note.
  */
 export function GateSheetView({ sheet, names, overview, busy, onAct }: { sheet: GateSheet; names: Names; overview: QueueOverview; busy: boolean; onAct: (gate: GateAct, done: () => void) => void }) {
-  const [open, setOpen] = useState<null | { kind: 'drop'; row: GateRow } | { kind: 'add'; where: 'before' | 'after'; row: GateRow } | { kind: 'here'; drop: GateDrop }>(null);
+  const [open, setOpen] = useState<null | { kind: 'drop'; row: GateRow } | { kind: 'after'; row: GateRow } | { kind: 'at' } | { kind: 'here'; drop: GateDrop }>(null);
   const witness = overview.me.startsWith('witness:');
   const close = () => setOpen(null);
+  const name = (who: string) => nameOf(names, who);
+  const positions = sheet.add_at.filter((p) => p.offered).map((p) => p.position);
   return (
     <div className={css.column} aria-label="Gates">
       {sheet.reviews.length === 0 && <p className={css.note}>No reviews on it.</p>}
@@ -29,29 +32,40 @@ export function GateSheetView({ sheet, names, overview, busy, onAct }: { sheet: 
           <li key={r.act_id} className={css.column} aria-label={`Gate ${r.act_id}`}>
             <span>
               {r.act_id}
-              {r.name ? ` · ${r.name}` : ''} · {nameOf(names, r.holder)}
-              {r.guards ? <span className={css.meta}> · in front of {r.guards}</span> : null}
+              {r.name ? ` · ${r.name}` : ''}
+              {r.holder ? ` · ${name(r.holder)}` : ''}
+              {r.guards.length > 0 ? <span className={css.meta}> · in front of {r.guards.join(', ')}</span> : null}
             </span>
-            <span className={css.meta}>{r.line}</span>
+            <span className={css.meta}>{gateLine(r, name)}</span>
             <div className={css.row}>
               <Offer offer={r.drop} label="Drop…" show={witness} busy={busy} onClick={() => setOpen({ kind: 'drop', row: r })} />
-              <Offer offer={r.add_before} label="Add a gate before" busy={busy} onClick={() => setOpen({ kind: 'add', where: 'before', row: r })} />
-              <Offer offer={r.add_after} label="Add a gate after" busy={busy} onClick={() => setOpen({ kind: 'add', where: 'after', row: r })} />
+              <Offer offer={r.add} label="Add a gate after" busy={busy} onClick={() => setOpen({ kind: 'after', row: r })} />
             </div>
-            {open?.kind === 'drop' && open.row.act_id === r.act_id && <DropForm row={r} busy={busy} onCancel={close} onSave={(note) => onAct({ op: 'drop', review: r.act_id, note }, close)} />}
-            {open?.kind === 'add' && open.row.act_id === r.act_id && (
-              <AddForm
-                title={`A gate ${open.where} ${r.act_id}`}
-                overview={overview}
-                names={names}
-                busy={busy}
-                onCancel={close}
-                onSave={(f) => onAct({ op: 'add', ...(open.where === 'before' ? { before: r.act_id } : { after: r.act_id }), ...f }, close)}
-              />
+            {open?.kind === 'drop' && open.row.act_id === r.act_id && <DropForm row={r} busy={busy} onCancel={close} onSave={(note) => onAct({ change: 'drop', review: r.act_id, note }, close)} />}
+            {open?.kind === 'after' && open.row.act_id === r.act_id && (
+              <AddForm title={`A gate after ${r.act_id}`} overview={overview} names={names} busy={busy} onCancel={close} onSave={(f) => onAct({ change: 'add', position: r.layer + 1, spec: f.spec, note: f.note }, close)} />
             )}
           </li>
         ))}
       </ul>
+      {positions.length > 0 && (
+        <div className={css.row}>
+          <button type="button" className={css.secondary} disabled={busy} onClick={() => setOpen({ kind: 'at' })}>
+            Add a gate…
+          </button>
+        </div>
+      )}
+      {open?.kind === 'at' && (
+        <AddForm
+          title="A gate at a layer"
+          overview={overview}
+          names={names}
+          busy={busy}
+          positions={positions}
+          onCancel={close}
+          onSave={(f) => onAct({ change: 'add', position: f.position ?? positions[positions.length - 1], spec: f.spec, note: f.note }, close)}
+        />
+      )}
       {sheet.dropped.length > 0 && (
         <>
           <h3 className={css.subheading}>Dropped</h3>
@@ -59,21 +73,20 @@ export function GateSheetView({ sheet, names, overview, busy, onAct }: { sheet: 
             {sheet.dropped.map((d) => (
               <li key={d.drop_id} className={css.column} aria-label={`Drop ${d.drop_id}`}>
                 <span>
-                  {d.review.act_id}
-                  {d.guarded ? ` · it guarded ${d.guarded}` : ''}
+                  {d.review.act_id ?? d.drop_id}
+                  {d.guarded.length > 0 ? ` · it guarded ${d.guarded.join(', ')}` : ''}
                 </span>
-                <span className={css.meta}>{d.line}</span>
-                {d.ended && <span className={css.meta}>{`ended by ${nameOf(names, d.ended.by)}, adding ${d.ended.review}`}</span>}
+                <span className={css.meta}>{dropLine(d, name)}</span>
+                {d.ended && <span className={css.meta}>{`ended by ${d.ended.by ? name(d.ended.by) : 'someone'}${d.ended.review ? `, adding ${d.ended.review}` : ''}`}</span>}
                 {!d.ended && <Offer offer={d.add_here} label="Add a gate here" busy={busy} onClick={() => setOpen({ kind: 'here', drop: d })} />}
                 {open?.kind === 'here' && open.drop.drop_id === d.drop_id && (
                   <AddForm
-                    title={`A gate in front of ${d.guarded ?? d.review.act_id}`}
+                    title={`A gate in front of ${d.guarded.join(', ')}`}
                     overview={overview}
                     names={names}
                     busy={busy}
-                    defaults={d.review}
                     onCancel={close}
-                    onSave={(f) => onAct({ op: 'add', ends_drop: d.drop_id, ...f }, close)}
+                    onSave={(f) => onAct({ change: 'add', guards: d.guarded[0], spec: f.spec, note: f.note }, close)}
                   />
                 )}
               </li>
@@ -132,15 +145,15 @@ function Consequence({ words, onShown }: { words: string; onShown: () => void })
   );
 }
 
-type AddFields = { assignee: string; name?: string; artifact?: string | null; destination?: string | null; action?: string | null; note: string };
+type AddFields = { spec: { assignee: string; name: string }; note: string; position?: number };
 
-/** Adding a gate: its holder and a required note; a drop's review lends it what it guarded. */
+/** Adding a gate: its holder, its name, at a layer where one is chosen, and a required note. */
 function AddForm({
   title,
   overview,
   names,
   busy,
-  defaults,
+  positions,
   onCancel,
   onSave,
 }: {
@@ -148,15 +161,26 @@ function AddForm({
   overview: QueueOverview;
   names: Names;
   busy: boolean;
-  defaults?: { artifact: string | null; destination: string | null; action: string | null };
+  positions?: number[];
   onCancel: () => void;
   onSave: (f: AddFields) => void;
 }) {
   const [assignee, setAssignee] = useState('');
+  const [name, setName] = useState('Review');
+  const [position, setPosition] = useState(positions ? String(positions[positions.length - 1]) : '');
   const [note, setNote] = useState('');
   return (
     <div className={css.column} aria-label={title}>
       <span className={css.meta}>{title}</span>
+      {positions && (
+        <Select label="At layer" value={position} onChange={setPosition}>
+          {positions.map((p) => (
+            <option key={p} value={String(p)}>
+              {p}
+            </option>
+          ))}
+        </Select>
+      )}
       <Select label="Held by" value={assignee} onChange={setAssignee}>
         <option value="">Choose…</option>
         {holderChoices(overview.members, 'review').map((h) => (
@@ -165,13 +189,14 @@ function AddForm({
           </option>
         ))}
       </Select>
+      <Field label="Its name" value={name} onChange={(e) => setName(e.target.value)} />
       <TextArea label="Why it is added" value={note} onChange={(e) => setNote(e.target.value)} />
       <div className={css.row}>
         <button
           type="button"
           className={css.primary}
-          disabled={busy || !assignee || !note.trim()}
-          onClick={() => onSave({ assignee, note: note.trim(), ...(defaults ? { artifact: defaults.artifact, destination: defaults.destination, action: defaults.action } : {}) })}
+          disabled={busy || !assignee || !name.trim() || !note.trim()}
+          onClick={() => onSave({ spec: { assignee, name: name.trim() }, note: note.trim(), ...(positions ? { position: Number(position) } : {}) })}
         >
           Add the gate
         </button>
@@ -184,7 +209,7 @@ function AddForm({
 }
 
 /** Change gates… on a task's page (sunna/queue#29): the sheet, its acts on the task. */
-export function TaskGates({ number, page, names, overview, startOpen = false }: { number: number; page: GatedTaskPage; names: Names; overview: QueueOverview; startOpen?: boolean }) {
+export function TaskGates({ number, page, names, overview, startOpen = false }: { number: number; page: QueueTaskPage; names: Names; overview: QueueOverview; startOpen?: boolean }) {
   const { key: QUEUE, api: qa } = useQueueSpace();
   const act = useAct();
   const [open, setOpen] = useState(startOpen);
@@ -242,13 +267,13 @@ export function TemplateGates({ name, names, overview }: { name: string; names: 
   );
 }
 
-const gateSaid = (gate: GateAct, on: string) => (gate.op === 'drop' ? `${gate.review} is dropped from ${on}.` : `A gate is added to ${on}.`);
+const gateSaid = (gate: GateAct, on: string) => (gate.change === 'drop' ? `${gate.review} is dropped from ${on}.` : `A gate is added to ${on}.`);
 
 /**
  * An activity's plugin and its suggested reviews (sunna/queue#27, #29):
  * the suggestion is advice, applied by a person with the gate act.
  */
-export function PluginFacts({ a, onGates }: { a: PluggedActivity; onGates?: () => void }) {
+export function PluginFacts({ a, onGates }: { a: QueueActivity; onGates?: () => void }) {
   const suggested = a.suggested_reviews ?? [];
   if (!a.plugin && suggested.length === 0) return null;
   return (
@@ -272,7 +297,7 @@ export function PluginFacts({ a, onGates }: { a: PluggedActivity; onGates?: () =
  * A step's settings (sunna/queue#36): their values to its holder and the
  * witnesses; anyone else sees that each is set, never what it says (A86).
  */
-export function StepSettings({ a }: { a: PluggedActivity }) {
+export function StepSettings({ a }: { a: QueueActivity }) {
   const settings = a.settings ?? [];
   if (settings.length === 0) return null;
   return (
@@ -281,7 +306,7 @@ export function StepSettings({ a }: { a: PluggedActivity }) {
       <ul className={css.list}>
         {settings.map((s) => (
           <li key={s.key} className={css.row}>
-            <span>{s.label}</span>
+            <span>{s.key}</span>
             <span className={css.meta}>
               {!s.set ? 'not set' : s.readable ? (s.value ?? '') : 'set'}
               {s.witness_only ? " · a witness's to set" : ''}

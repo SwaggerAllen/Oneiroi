@@ -831,27 +831,33 @@ it, straight to the list, unless the step back is already the list.
   gates…**, a sheet listing each review with its state, the actor and
   note behind it and the one action valid now, offered, refused in the
   server's words or left out as the gate act's own check decides it
-  (sunna/queue#29's rows), a **Dropped** list with **Add a gate here**,
-  which ends the drop, and a required note on every add or drop; Drop is
-  shown to a witness alone, anyone else seeing its refusal, and where the
+  (sunna/queue#29's rows), **Add a gate after** a review and **Add a
+  gate…** at any layer the server offers, each naming its holder and its
+  name, a **Dropped** list with **Add a gate here**, which ends the drop,
+  and a required note on every add or drop; Drop is offered to a witness
+  alone, anyone else seeing its refusal, and an add is offered to the
+  task's owner and the witnesses, anyone else seeing its refusal; where the
   guarded plugin words what a drop means (influencer's endorsement
   consequence) the drop sheet shows those words and keeps Save disabled
   until they have been shown. A house template's editor refuses a save
   that would change its reviews, naming Change gates…. An activity's page
   shows its plugin (`<key>@<version>`) and, as advice whose link opens
-  the gate sheet, any review its plugin suggests, and its settings: their
-  values to its holder and the witnesses, `set` to anyone else.
-  **Setting up** lists the activity plugins, each enabled, available or
+  the gate sheet, any review its plugin suggests, and its settings by
+  key: their values to its holder and the witnesses, `set` to anyone
+  else. **Setting up** lists the activity plugins by key and version,
+  each enabled, available or
   conditional with what it still needs, with Enable (asking what the
   plugin's enable asks) and Disable for a witness on all but the built-in
   ones, each refusal said as the server words it. A scheduled task's page
   shows the schedule that opened it and the day, its timing and its
   expiry, read from what opened it, never from its project; a check-in's
   steps take the ordinary moves, with no buttons of their own
-  (sunna/checkins#9). *Proposed by task #150's decision transfer, not
-  built (sunna/queue#36):* the template editor offering a step's holder
-  as a member, a role or each resident, and its plugin's settings, a
-  witness-only setting shown only to a witness and the step's holder.
+  (sunna/checkins#9). Every gate act, enable and disable sends the
+  household's queue notice. Not built: the template editor offering a
+  step's holder as a member, a role or each resident, and its plugin's
+  settings, a witness-only setting shown only to a witness and the
+  step's holder (sunna/queue#36); a plugin's title and description, which
+  its manifest does not carry; a setting's label beyond its key.
 
 - **Live:** every page here, the document screen and the house's Chat
   join the household's channel (one channel shared, left when the last
