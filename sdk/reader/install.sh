@@ -139,7 +139,7 @@ READER_ORIGINS="$ORIGINS"
 EOF
 umask 022
 
-# Presence's sender (xenia#20) drives the Substack profile's Chrome
+# Presence's sender (xenia#26) drives the Substack profile's Chrome
 # directly with playwright-core, pinned, beside the kit; it uses the
 # installed Chrome and downloads no browser of its own.
 if command -v npm > /dev/null; then

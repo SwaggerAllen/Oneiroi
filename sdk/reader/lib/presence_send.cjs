@@ -1,4 +1,4 @@
-// Presence's sender (xenia#20): each approved interaction sent from the
+// Presence's sender (xenia#26, #27): each claimed interaction sent from the
 // witness's own signed-in Chrome profile, from the origin that owns it,
 // exactly as Oneiroi handed it. No model touches the words.
 //
