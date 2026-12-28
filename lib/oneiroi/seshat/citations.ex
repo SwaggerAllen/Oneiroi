@@ -249,6 +249,12 @@ defmodule Oneiroi.Seshat.Citations do
   @doc "Every citation in a text, in order of first appearance, each distinct string once with its count (apsu#63): slug, kind, ref, pin, anchor and the target as written."
   defexport(extract(text), span: false, do: Service.extract(text))
 
+  @doc "Every citation in a resident's own file (seshat/citations#3): as `extract/1`, a house task's short form `T<n>` under her house's name, with no scope while she has no named house."
+  defexport(extract_hers(text, resident_id),
+    span: false,
+    do: Service.extract_hers(text, resident_id)
+  )
+
   @doc "Every appearance of a citation in `text`, ungrouped, with its byte offset (`Canonical.spans/1`)."
   defexport(spans(text), span: false, do: Canonical.spans(text))
 
