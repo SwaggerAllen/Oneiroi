@@ -378,7 +378,8 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
       plugin: m && Rules.plugins_ref(m),
       bound: bound(m),
       folder: if(m && m.run_folder, do: Sources.task_folder(m, t.number)),
-      reason: if(prior, do: "Retry after #{prior.run_id}", else: "Started by its holder")
+      reason: if(prior, do: "Retry after #{prior.run_id}", else: "Started by its holder"),
+      data: counted(t, who)
     }
 
     with {:ok, [r]} <- Commands.work_dispatch(c),
@@ -389,6 +390,20 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
       other -> other
     end
   end
+
+  # Her run of a step of a task with a backlog place, which only her line
+  # starts, is counted as any run of her line's (sunna/work#9): against
+  # her places, her household's and the day's runs, the day her local
+  # one at the claim. A task with no backlog place runs outside them.
+  defp counted(t, {:resident, id}) do
+    if Queue.backlog_place?(t),
+      do: %{
+        "counted" => true,
+        "day" => id |> Oneiroi.Sunna.Schedules.local_now() |> Oneiroi.Sunna.Clock.local_day()
+      }
+  end
+
+  defp counted(_t, _platform), do: nil
 
   defp bound(%Manifest{run: %{turn_bound: n}} = m) when is_integer(n),
     do: if(plugin?(m), do: n, else: Config.fetch!(:sunna, :work_turns))

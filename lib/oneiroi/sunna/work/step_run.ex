@@ -23,6 +23,7 @@ defmodule Oneiroi.Sunna.Work.StepRun do
 
   @retryable ~w(cut failed blocked)
   @before_turn ~w(setup opened rendered session)
+  @live ~w(claimed running closing)
 
   @doc "Decides one change of a step's run on the holder's stream."
   def decide(s, c) do
@@ -135,7 +136,10 @@ defmodule Oneiroi.Sunna.Work.StepRun do
       files: nil,
       closed: false,
       at: e.at,
-      reason: e.reason
+      reason: e.reason,
+      # Counted as a run of her line's (sunna/work#9), and its day.
+      counted: match?(%{"counted" => true}, strings(e.data || %{})),
+      day: strings(e.data || %{})["day"]
     }
 
   defp change(r, %{action: "setup"} = e), do: %{r | setup: e.data, at: e.at}
@@ -170,6 +174,27 @@ defmodule Oneiroi.Sunna.Work.StepRun do
 
   defp strings(list) when is_list(list), do: Enum.map(list, &strings/1)
   defp strings(other), do: other
+
+  @doc """
+  Her live runs counted as her line's (sunna/work#9): her plugin steps
+  of tasks with a backlog place, claimed and not ended.
+  """
+  def counted_live(%{step_runs: runs}),
+    do: Enum.count(runs, fn {_id, r} -> counted?(r) and r.state in @live end)
+
+  def counted_live(_state), do: 0
+
+  @doc """
+  Her runs counted as her line's (sunna/work#9) on her local `day`: a
+  run cut before it reached her gives its day's run back, as a line run
+  does (sunna#172).
+  """
+  def counted_on(%{step_runs: runs}, day) when is_binary(day),
+    do: Enum.count(runs, fn {_id, r} -> counted?(r) and r.day == day and r.state != "cut" end)
+
+  def counted_on(_state, _day), do: 0
+
+  defp counted?(r), do: Map.get(r, :counted) == true
 
   @doc "Whether a run still takes writes (sunna/queue#39, #40): live and not closed."
   def writable?(%{state: state, closed: false}) when state in ["claimed", "running"], do: true

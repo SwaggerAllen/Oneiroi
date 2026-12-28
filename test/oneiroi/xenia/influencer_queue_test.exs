@@ -461,6 +461,8 @@ defmodule Oneiroi.Xenia.InfluencerQueueTest do
     :ok = perform(c.id, run_of(c.id, c, n, "influencer.pass"), 1)
     assert Presence.pass_of_task(c.id, n).number == pass.number
     assert run_of(c.id, c, n, "influencer.pass").opened["day"] == "2026-12-12"
+    # Its turn ends, so its run frees her one place (sunna/work#9).
+    :ok = perform(c.id, run_of(c.id, c, n, "influencer.pass"), "after", %{"k" => 1})
 
     # Another task whose every run was cut before the draw draws Sunday's.
     Clock.Fake.put(~U[2026-12-12 09:00:00.000000Z])
@@ -759,5 +761,47 @@ defmodule Oneiroi.Xenia.InfluencerQueueTest do
 
     done = Enum.find(history(c, n), &(&1.what == "done" and &1.act_id == delivery.act_id))
     assert done.pin == "his-read"
+  end
+
+  # ---- sunna/work#9: a plugin step her line starts counts as any ----
+
+  test "work#9: her line's start of a backlog task's plugin step counts against her places, her household's and the day's runs",
+       c do
+    on!(c)
+    items!()
+    enabled!(c)
+    n = by_hand!(c, "counted")
+    second = by_hand!(c, "second")
+    open_backlog!(c, [n, second])
+    assert {:started, _} = Loop.check(c.id)
+    assert %{state: "claimed"} = run_of(c.id, c, n, "influencer.pass")
+
+    assert Loop.line(c.id).runs_today == 1
+    assert Loop.household_parallel(c.h).household_live == 1
+
+    # Her one place is taken by the pass: the second waits.
+    refute match?({:started, _}, Loop.check(c.id))
+    assert is_nil(run_of(c.id, c, second, "influencer.pass"))
+
+    # Its run ended, the place is free again; the day's run stays spent.
+    pass!(c, n, 0)
+    assert Loop.household_parallel(c.h).household_live == 0
+    assert Loop.line(c.id).runs_today == 1
+    assert {:started, _} = Loop.check(c.id)
+    assert Loop.line(c.id).runs_today == 2
+  end
+
+  test "work#9: a scheduled task's plugin step runs outside her line's places, her household's and the day's runs",
+       c do
+    on!(c)
+    items!()
+    enabled!(c)
+    schedule!(c)
+    at(c, ~U[2026-12-10 10:00:00.000000Z])
+    assert [%{number: n}] = outreach(c)
+    assert %{state: "claimed"} = run_of(c.id, c, n, "influencer.pass")
+
+    assert Loop.line(c.id).runs_today == 0
+    assert Loop.household_parallel(c.h).household_live == 0
   end
 end
