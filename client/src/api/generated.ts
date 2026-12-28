@@ -1278,6 +1278,8 @@ export interface QueueCard {
   owner: string;
   pin: string | null;
   position: number;
+  /** 1 (Now) to 5 (Maybe never), or null for no priority (sunna/queue#16). */
+  priority?: number | null;
   project: string;
   ready_at: string | null;
   reason: string | null;
@@ -1370,6 +1372,8 @@ export interface QueueLaterCard {
   owner: string;
   pin: string | null;
   position: number;
+  /** 1 (Now) to 5 (Maybe never), or null for no priority (sunna/queue#16). */
+  priority?: number | null;
   project: string;
   ready_at: string | null;
   reason: string | null;
@@ -1556,6 +1560,8 @@ export interface QueueQuestionListed {
   open_for: number | null;
   /** The task's owner when the answerer is someone else; null otherwise. */
   owner: string | null;
+  /** 1 (Now) to 5 (Maybe never), or null for no priority (sunna/queue#16). */
+  priority?: number | null;
   /** Its asking step was removed by a layer edit or a reset (sunna#205, #206); it stays citable. */
   removed: boolean;
   /** Passed by its resident answerer to a witness (sunna#178): who passed it and her note. */
@@ -1583,7 +1589,7 @@ export interface QueueRangeDiff {
 
 /** Work's Records (client#35): each task's records by group, each led by its operative pin with its superseded pins beneath; `may_move` the caller's right to add, change and detach its documents (sunna#91). */
 export interface QueueRecords {
-  tasks: ({ earlier?: ({ act_id: string | null; actor_id: string | null; actor_kind: string; at: string; note: string | null; outcome: string | null; pin: string | null; what: string; })[]; groups: ({ group: 'proposal' | 'review_evidence' | 'pr' | 'supporting'; records: ({ attached: boolean; key: string; matched_by: string[]; operative: { citation: string; pin: string | null; why: string; }; role: string | null; slot: string | null; superseded: ({ citation: string; pin: string; superseded_by: string; })[]; })[]; })[]; labels?: string[]; mark?: { answerer: string; at: string; concerns: ({ at: string; by: string; concern: string; })[]; marker: string; merges: ({ base?: string | null; pr?: string; sha?: string; })[]; question: string; referral?: { by?: string; note?: string; outcome?: string | null; recommendation?: string; } | null; } | null; may_move: boolean; number: number; owner: string; title: string; })[];
+  tasks: ({ earlier?: ({ act_id: string | null; actor_id: string | null; actor_kind: string; at: string; note: string | null; outcome: string | null; pin: string | null; what: string; })[]; groups: ({ group: 'proposal' | 'review_evidence' | 'pr' | 'supporting'; records: ({ attached: boolean; key: string; matched_by: string[]; operative: { citation: string; pin: string | null; why: string; }; role: string | null; slot: string | null; superseded: ({ citation: string; pin: string; superseded_by: string; })[]; })[]; })[]; labels?: string[]; mark?: { answerer: string; at: string; concerns: ({ at: string; by: string; concern: string; })[]; marker: string; merges: ({ base?: string | null; pr?: string; sha?: string; })[]; question: string; referral?: { by?: string; note?: string; outcome?: string | null; recommendation?: string; } | null; } | null; may_move: boolean; number: number; owner: string; priority?: number | null; title: string; })[];
 }
 
 /** One reset of the task by a witness (sunna#205, #206): the live record at the click, the template version before and after, and what it detached, cancelled and withdrew (each open question, by the platform: sunna#197). */
@@ -1664,6 +1670,8 @@ export interface QueueTask {
   /** The folded work its steps owe (sunna/queue#10): step to the filings it owes. */
   owes?: unknown | null;
   owner: string;
+  /** 1 (Now) to 5 (Maybe never), or null for no priority (sunna/queue#16). */
+  priority?: number | null;
   project: string;
   /** On a doc-to-pr version with resolve-conflicts, so its pull request is the merge pass's (sunna#198, #199). */
   resolve_conflicts: boolean;
@@ -1698,6 +1706,8 @@ export interface QueueTaskPage {
   questions: QueueQuestion[];
   /** Its resets by a witness, oldest first (sunna#205, #206). */
   resets: QueueReset[];
+  /** Whether a dropped task's page offers Restore to the viewer (client#45, sunna/queue#19), and why not; null for a task not dropped and on a succession's queue. */
+  restore?: { offered: boolean; reason: string | null; } | null;
   /** Its decision transfer's successor documents (sunna#152): the transfer's finish note naming them and its pull request; null until the transfer is done. */
   successors: { act: string; note: string | null; pr: string | null; } | null;
   task: QueueTask;
@@ -1714,6 +1724,8 @@ export interface QueueTaskRef {
   labels?: string[];
   mark?: { answerer: string; at: string; concerns: ({ at: string; by: string; concern: string; })[]; marker: string; merges: ({ base?: string | null; pr?: string; sha?: string; })[]; question: string; referral?: { by?: string; note?: string; outcome?: string | null; recommendation?: string; } | null; } | null;
   number: number;
+  /** 1 (Now) to 5 (Maybe never), or null for no priority (sunna/queue#16). */
+  priority?: number | null;
   project: string;
   status: string;
   title: string;

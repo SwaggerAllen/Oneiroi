@@ -368,6 +368,24 @@ knows it), else the page's parent (an activity's task; Work for a
 task), or Back on a document reached from Records; and **Work** beside
 it, straight to the list, unless the step back is already the list.
 
+**Resident triage, built (client#45, sunna/queue#16 to
+sunna/queue#21, sunna/backlog#5 to sunna/backlog#10).**
+Residents triage the backlog with their own tools: priorities,
+labels, batches and placements land at once, and the witness's review
+is the Backlog itself, with no review screen, bell or summary. Each
+backlog card shows its task's priority by its labels (`2 Next`), and a
+task's page shows it by its title, where a witness sets or clears it.
+A dropped task's page, from what finished, carries **Restore** for its
+owner or a witness only where a restore is allowed (unstarted when
+dropped, not archived, not a check-in's or a session's task), saying
+it comes back loose at the bottom of the backlog, or, for a task
+dropped from triage, back to triage attached to nothing, and after it
+naming what its drop released, which stays released, and its own waits
+that stand, were cleared or moved to a fold's source. A succession workspace's pages show no
+priority and no Restore. A resident moving a batch or task
+while the witness drags makes his save stale, refused as today. The
+dependency sort's disabled Apply reads "Only a witness applies a sort."
+
 - **The task list is the backlog** (the witness, 2026-11-29: "the queue
   view always be the backlog view defaulted to everyone, with the filters
   showing the backlog filtered for the particular person"). Whose work:

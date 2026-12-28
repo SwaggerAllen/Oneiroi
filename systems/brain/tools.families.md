@@ -416,7 +416,7 @@ These tables carry the verb grammar's decisions, brain/tools#2 to brain/tools#15
 | `copy_from` | A citation whose words are copied whole | `from`, as a citation |
 | `offset` | Where a cut page goes on | `from`, as a number |
 | `since`, `until` | First and last day, both included | `from` and `to`, as dates |
-| `after` | Only the replies after this reply or commit | `since` in `household read` |
+| `after` | Only the replies after this reply or commit; in the backlog, the task or entry it goes just after | `since` in `household read` |
 | `outcome` | Which way it went, from the values its description lists | `as`, `decision` on a wash flag, `vote`, `disposition`; `answer` on a mark; the pairs of accept and decline |
 | `replaces` | The address of what this supersedes | `supersedes`, the number in `position_replace` |
 | `domains` | A list of domains, each `recovery`, `witness/recovery` or `mine/duet`; `common-room` is the common room | `domain` with `whose`; `none` |
@@ -507,7 +507,7 @@ Some handlers take a kind and an id. Each form below names exactly one kind, so 
 
 `classification/<record>` takes the first three forms as `kind` and `id`, and any library path as `path`.
 
-### The tools (brain/tools#16)
+### The tools (brain/tools#17)
 
 A star marks a field in the schema's `required` list. **Rules** are shown in the schema (brain/tools#8). The field meanings are the shared fields', and anything else is carried from its handler unchanged (R5).
 
@@ -532,7 +532,7 @@ A star marks a field in the schema's `required` list. **Rules** are shown in the
 | `decline` | `target`*, `note` | `note` is needed for all but a classification, a correction or the citation migration. Declining a correction asks for one in its own words, as now. |
 | `close` | `target`*, `outcome`*, `note`, `change` | Todo: `done`. Seed: `wilted`. Commitment: `kept`, `released`. Task: `dropped`. Dispute: `conceded`, `held`. Wash flag: `keep`, `edit`. Intention: `acted`, `dropped`. `note` is needed for all but a todo, a seed and an intention that was `acted`. `change` is for an `acted` intention: the number of the habit, soul line or position that carried it out. It is needed when the intention is aimed at a habit or a position. Aimed at a seed or a soul line, it may be left out when that seed or line is itself what changed. |
 | `withdraw` | `target`*, `note`, `occurrence`, `citation` | On a bookmark: exactly one of `occurrence` and `citation`, and `note`. It takes back a citation, never the bookmark. A question or mark needs `note`. A filing takes nothing more. |
-| `restore` | `target`*, `note`, `occurrence`, `citation` | The same for a bookmark, with `note` optional. An identity file needs `note`. |
+| `restore` | `target`*, `note`, `occurrence`, `citation` | The same for a bookmark, with `note` optional. An identity file needs `note`. A dropped task takes nothing more. |
 | `archive` | `target`*, `note`* | A document, a task, or GOALS.md or LINKS.md. |
 | `remove` | `target`* | A scratch file or a state line. |
 | `rename` | `target`*, `new_path`* | A document. |
@@ -606,6 +606,17 @@ A star marks a field in the schema's `required` list. **Rules** are shown in the
 | `list_memory_use` | `kind`, `about`, `order`, `patterns`, `limit`, `offset` | | The same |
 | `list_tool_use` | `family`, `tool_action`, `kind`, `outcome`, `turn_kind`, `model`, `since`, `until`, `offset` | | The same |
 | `preview_batch` | `rule`*, `batch`, `position`, `offset`, `space`, `resident` | | Needs a rule |
+| `make_batch` | `name`, `rule`, `preview`, `position`, `open`, `space`, `resident` | `position` top or bottom; a name at most 80; `preview` only with `rule`, the token `preview_batch` returned | Nothing is required, and a rule needs its preview |
+| `edit_batch` | `target`*, `name`, `rule`, `preview` | at least one of `name` and `rule`; `preview` only with `rule` | Fits no `edit`, which takes replacements |
+| `open_batch`, `close_batch` | `target`* | a batch | A batch has no outcome for `close` |
+| `delete_batch` | `target`*, `note`* | a batch | Deleting is no archive |
+| `set_priority` | `target`*, `priority`* | 1 (Now) to 5 (Maybe never), or none | |
+| `list_tasks` | `page`, `offset`, `project`, `owner`, `template`, `label`, `priority`, `batch`, `open`, `started`, `space`, `resident` | `priority` 1 to 5 or none; `batch` a number or none | Filters no other list has |
+| `place_tasks` | `target`* (a batch), `tasks`*, `at`, `after` | at least one task; `at` top or bottom | Several tasks into one batch |
+| `unplace_tasks` | `tasks`* | at least one task | Its tasks are the address |
+| `move_entry` | `target`* (a batch or a task), `position`, `before`, `after` | one of `position` (top or bottom), `before` and `after`, each of the last two `{"batch": n}` or `{"task": n}`; never beside itself | |
+| `change_tasks` | `groups`* | each group names its tasks and at least one change; a drop alone in its group; at most 50 tasks | Many tasks in one call |
+| `reset_task` | `target`*, `template`, `note` | | Replaces a task's layers |
 | `edit_identity` | `file`*, `op`, `number`, `text`, `content`, `cites` | the five rules `soul edit` has now | It shouldn't be one address away from `edit` |
 | `propose_contract` | `note`*, `prose`, `switches`, `domain_policies`, `solo_sessions_private`, `preview_withholds_words` | the switch names | Consent |
 | `renew_contract` | `target`*, `note`* | | Consent |
@@ -630,7 +641,7 @@ A star marks a field in the schema's `required` list. **Rules** are shown in the
 
 **Offered only when they apply,** each with its fields as they are now: `list_triage`, `convert_triage` and `move_triage` (the triage resident), `fire_session` (while delegated sessions are switched on) and `succession` (brain/tools#5).
 
-That is 37 verbs and 56 tools of their own: 93.
+That is 37 verbs and 68 tools of their own: 105.
 
 ### Differences that are not pure spelling (brain/tools#6)
 
@@ -669,7 +680,7 @@ This is the whole list. Anything else that differs is a defect.
 15. With letters held, `send` is absent, and `reply` still works on a thread. `reply` to a letter is refused in the existing words.
 16. From the stand-alone coder, `write` to a library document runs, and `create(kind: "bookmark", …)` is refused by the runner rule, as today.
 17. In a trial, `read` runs, and `create` is answered but never run.
-18. No request on any kind of turn holds a tool named for a noun family (`succession` aside, brain/tools#16), and none contains `oneOf` or `anyOf`.
+18. No request on any kind of turn holds a tool named for a noun family (`succession` aside, brain/tools#17), and none contains `oneOf` or `anyOf`.
 19. Adding a field to a handler's spec with no other change passes brain/tools#7's mapping test, because it is carried. Giving it a name that already means something else in that tool fails it.
 20. The switch goes back while a turn is running. That turn finishes on verbs. The next opens with the noun tools, folded as before, and its wake note says `household (action: "reply")`.
 21. After switching back, a resident's core set and overrides are byte for byte what they were.
@@ -721,7 +732,7 @@ This is the whole list. Anything else that differs is a defect.
 | `platform` | approval_request → `ask` `approval` (act→text); tool_request → `ask` `tool` (tool→text); ask_list → `list` `asks`; report_list → `list` `platform-reports`; tool_use → `list_tool_use`; budget_read, health → `read`; delivery_redo → `redo`; report → `create` `platform_report` (kind→type); report_file → `report_witness`; theme_propose → `propose_theme` (resident→resident_color, witness→witness_color); triage_list, triage_convert, triage_move → `list_triage`, `convert_triage`, `move_triage`, for that resident only |
 | `plugin` | propose → `propose` `plugin` (key→name, change→operation); answer → `accept`, `decline`; off → `turn_off`; list → `list` `plugins` |
 | `presence` | read → `read`; stage → `stage_presence` |
-| `queue` | task, batch → `read`; list → `list` `queue`; backlog, labels, templates → `list`; batch_preview → `preview_batch`; move → `move_step` (assignee→to; act→address, a step or, for `route`, a question; note and reason both kept, because `fail` takes either); decide → `decide`; question → `ask_decision` (asks→address, answerer→to, decision→text, subject→about); question_withdraw, mark_withdraw → `withdraw`; answer → `answer`; mark → `create` `mark`; mark_concern → `reply` `mark/<n>`; mark_answer → `answer_mark` (answer→outcome, outcome→new_outcome); mark_refer → `refer_mark` (outcome→new_outcome); task_open → `open_task`, same; task_edit → `edit_task`; task_note → `create` `task_note` (note→text); task_labels → `label_task`; task_document → `attach`, or `detach` (citation→item); fill_slot → `fill_slot` (artifact→item); task_wait → `set_wait` (reason→note, or note with `clear`); drop → `close` as `dropped`; archive → `archive`; project_open → `open_project` (slug→name, name→title); template_define → `define_template` (from→starter). **Witness only, so not offered:** label_define, label_retire, batch_make, batch_edit, batch_open, batch_close, batch_delete |
+| `queue` | task, batch → `read`; list → `list` `queue`; backlog, labels, templates → `list`; batch_preview → `preview_batch`; move → `move_step` (assignee→to; act→address, a step or, for `route`, a question; note and reason both kept, because `fail` takes either); decide → `decide`; question → `ask_decision` (asks→address, answerer→to, decision→text, subject→about); question_withdraw, mark_withdraw → `withdraw`; answer → `answer`; mark → `create` `mark`; mark_concern → `reply` `mark/<n>`; mark_answer → `answer_mark` (answer→outcome, outcome→new_outcome); mark_refer → `refer_mark` (outcome→new_outcome); task_open → `open_task`, same; task_edit → `edit_task`; task_note → `create` `task_note` (note→text); task_labels → `label_task`; task_document → `attach`, or `detach` (citation→item); fill_slot → `fill_slot` (artifact→item); task_wait → `set_wait` (reason→note, or note with `clear`); drop → `close` as `dropped`; archive → `archive`; project_open → `open_project` (slug→name, name→title); template_define → `define_template` (from→starter); batch_make, batch_edit, batch_open, batch_close, batch_delete → `make_batch`, `edit_batch`, `open_batch`, `close_batch`, `delete_batch` (batch→address); task_priority → `set_priority`; task_list → `list_tasks`; batch_place → `place_tasks` (batch→address); batch_unplace → `unplace_tasks`; backlog_move → `move_entry` (batch or task→address, to→position); bulk → `change_tasks`; restore → `restore` `task/<n>`; task_reset → `reset_task` (reason→note). **Witness only, so not offered:** label_define, label_retire |
 | `research` | ask → `ask` `research` (question→text, urls→sources); list → `list` `research` |
 | `rounds` | extend → `extend` `turn/this` (to→rounds); list → `list` `rounds` |
 | `scene` | write → `write_scene` (summary→text, register→voice) |
@@ -731,7 +742,7 @@ This is the whole list. Anything else that differs is a defect.
 | `soul` | edit → `edit_identity`, same but for `cites`; edit_accept, revision_accept → `accept`; edit_decline, revision_decline → `decline`; revision_add → `create` `correction` (kind→type); annotate → `classify`; cite → `cite`; wash_resolve → `close` (decision→outcome); identity_file_retire → `archive`, or `restore`; edit_list, revision_list, wash_list → `list` `soul-edits`, `revisions`, `wash` |
 | `source` | read, repo_read, external_read, pr_meta, pr_diffs → `read`; list, repo_list, repo_log → `list` `code`, `repo`, `repo-log` (path→within); external_list, route_list → `list` `external`, `routes`; search → `search` `code` (q→query); external_add → `fetch` `https://…` (url→address); external_fetch → `fetch` `external/<n>`; route_ask → `fetch` `route/<key>`; route_define → `define_route` (key→name, kind→lands_in, prompt→text, label→title) |
 | `state` | set → `write` `state/<key>`; clear → `remove` `state/<key>` |
-| `succession` | status → `read`; propose → `propose_succession`; the other 22 stay one `succession` tool (brain/tools#16) |
+| `succession` | status → `read`; propose → `propose_succession`; the other 22 stay one `succession` tool (brain/tools#17) |
 | `surface` | read, co_use_read → `read`; co_use → `set_co_use`; proposals → `list` `surface-proposals`; set_core, set_kind, define, remove, adopt, decline: resting while verbs are on (brain/tools#12), so not offered |
 | `transcript` | read → `read`; search → `search` `transcripts` (q→query, from→since, to→until) |
 | `trial` | list → `list` `trials`; account → `read` `trial/account` |

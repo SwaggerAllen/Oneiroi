@@ -362,6 +362,13 @@ defmodule Oneiroi.Brain.TrialTest do
     {"queue_batch_open", %{batch: 1}},
     {"queue_batch_close", %{batch: 1}},
     {"queue_batch_delete", %{batch: 1, note: "test"}},
+    {"queue_task_priority", %{task: 1, priority: "1"}},
+    {"queue_batch_place", %{batch: 1, tasks: [1]}},
+    {"queue_batch_unplace", %{tasks: [1]}},
+    {"queue_backlog_move", %{task: 1, to: "top"}},
+    {"queue_bulk", %{groups: [%{tasks: [1], priority: "1"}]}},
+    {"queue_restore", %{task: 1}},
+    {"queue_task_reset", %{task: 1}},
     {"queue_task_note", %{task: 1, note: "predates the pilot"}},
     # Triage's decisions (sunna/queue#6): answered, never run.
     {"queue_triage_accept", %{task: 1, batch: 1, labels: ["test"], note: "test"}},
