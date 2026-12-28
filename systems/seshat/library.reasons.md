@@ -418,3 +418,7 @@ A search she asks for should find the best match there is, so it is exact by def
 ## #2
 
 Once a turn was still her whole history: every entry was decoded and projected for every noun, though a turn's recall scores only the parts its evidence names (kumbukumbu/retrieval#8). The projection is a fold over entries, and an entry's projection depends only on the entries it names and those naming it, so reading that closure from rows gives the named nouns the projection the whole book gives them. The repository stays the record because the book is hers to read and take elsewhere; the rows follow it by blob, so a save whose record failed is mended from the repository rather than trusted.
+
+## #4
+
+A run follows every write, so a run that raised failed the write that asked it after the write had landed: on 2026-12-28 six fetched copies in a row answered 500 for one bad reference row elsewhere in the library, each copy already in her repository and none recorded as fetched. A provider's failure was already contained this way; a refused row is the same kind of failure for the caller, and the run's own record is where it is read. The refusal's message can carry the refused row, her words among it, so only its code is logged.

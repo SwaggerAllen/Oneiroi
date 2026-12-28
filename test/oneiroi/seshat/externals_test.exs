@@ -15,10 +15,12 @@ defmodule Oneiroi.Seshat.ExternalsTest do
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Scope
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.Library.Documents
   alias Oneiroi.Seshat.Sources.ExternalCopy
   alias Oneiroi.Seshat.Sources.Externals
+  alias Oneiroi.Seshat.Tables
 
   @page """
   # How Does Your House Remember? {#top}
@@ -85,6 +87,77 @@ defmodule Oneiroi.Seshat.ExternalsTest do
     assert kept =~ "A very long title"
     assert String.length(kept) > 255
     assert %{status: "fetched", path: ^path} = Seshat.external(ctx.id, 1)
+  end
+
+  # The reader's POST of a copy indexes her library, and every changed
+  # file of it: a house task's short form, `T<n>`, in a file of hers named
+  # no scope, and its row's empty slug refused the whole run, so every
+  # fetch answered 500 (2026-12-28). With no house of hers, the short form
+  # is kept with no scope and reads "no house" (seshat/citations#3, apsu#92); a
+  # citation longer than 255 characters is kept whole.
+  @abstract """
+  # Exploring the Limits of Transfer Learning with a Unified Text-to-Text Transformer
+
+  [View PDF](https://arxiv.org/pdf/1910.10683) · Submitted on 23 Oct 2019
+
+  > Abstract: We introduce T5, a unified framework that converts all
+  > text-based language problems into a text-to-text format. See also
+  > T5.1.1 and the C4 corpus.
+
+  | Model | Params |
+  |---|---|
+  | T5-Small | 60M |
+  | T5-11B | 11B |
+
+  Cite as: arXiv:1910.10683 [cs.LG]
+  """
+
+  test "a copy is fetched while her library holds a house task's short form and a long citation, each kept",
+       ctx do
+    long = "#{ctx.slug}:writing/" <> String.duplicate("a-very-long-name-", 16)
+    assert String.length(long) > 255
+    note = "On T5, the model of the paper, and on T12 of no house. See #{long}.\n"
+    assert {:ok, %{indexed: true}} = Seshat.write(ctx.id, "writing/reading.md", note, ctx.lily)
+
+    url = "https://arxiv.org/abs/1910.10683"
+    assert {:ok, 1, :new} = Seshat.commission_external(ctx.id, nil, url, ctx.witness)
+
+    assert {:ok, path} =
+             Seshat.external_fetched(ctx.id, 1, %{text: @abstract, title: "T5"}, ctx.reader)
+
+    assert %{status: "fetched", path: ^path} = Seshat.external(ctx.id, 1)
+    assert [%{outcome: "ok"} | _] = Seshat.index_runs(ctx.id, 10)
+    # The copy is other people's words and mints nothing (seshat#46).
+    assert Seshat.references(ctx.id, path) == []
+
+    refs = ctx.id |> Seshat.references("writing/reading.md") |> Map.new(&{&1.target, &1})
+    assert %{resolved: false, reason: "no house"} = refs["T5"]
+    assert %{resolved: false, reason: "no house"} = refs["T12"]
+    assert %{resolved: false} = refs[long]
+
+    stored = Scope.resident(ctx.id, fn -> Tables.references("writing/reading.md") end)
+    assert %{slug: nil, kind: "task", identity: "5"} = Enum.find(stored, &(&1.target == "T5"))
+  end
+
+  # A row the store refuses (here a page's NUL byte, which Postgres text
+  # holds no way of) fails the index run and rolls its whole group back
+  # (seshat/library#4);
+  # the copy still lands and is recorded, and the fetch answers.
+  test "a copy whose words the store refuses lands and is recorded; the index run fails, its group written nowhere",
+       ctx do
+    url = "https://en.wikisource.org/wiki/Page"
+    assert {:ok, 1, :new} = Seshat.commission_external(ctx.id, nil, url, ctx.witness)
+    page = "# A page\n\nWords with a " <> <<0>> <> " byte in them.\n"
+
+    assert {:ok, path} =
+             Seshat.external_fetched(ctx.id, 1, %{text: page, title: "A page"}, ctx.reader)
+
+    assert %{status: "fetched", path: ^path} = Seshat.external(ctx.id, 1)
+    assert [%{outcome: "failed", reason: reason} | _] = Seshat.index_runs(ctx.id, 10)
+    assert reason =~ "refused a row"
+    refute reason =~ "Words with"
+    assert %{indexed_at: nil, chunks: 0} = Enum.find(Seshat.documents(ctx.id), &(&1.path == path))
+    assert {:ok, [], _} = Seshat.search(ctx.id, "words with a byte", ctx.lily)
   end
 
   test "a URL names a page by its digest, or a GitHub file by its path at its ref" do

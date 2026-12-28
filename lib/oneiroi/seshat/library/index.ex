@@ -135,15 +135,33 @@ defmodule Oneiroi.Seshat.Library.Index do
 
     with {:ok, vectors} <- embed(resident_id, model, Enum.map(texts, &elem(&1, 1)), actor) do
       by_path = texts |> Enum.zip(vectors) |> Enum.group_by(fn {{{path, _}, _}, _} -> path end)
-      now = Clock.now()
-
-      {:ok,
-       Scope.resident(resident_id, fn ->
-         Enum.reduce(group, %{embedded: 0, chunks: 0, missing: 0}, fn {{doc, content}, _}, acc ->
-           changed(resident_id, doc, content, Map.get(by_path, doc.path, []), model, now, acc)
-         end)
-       end)}
+      write_group(resident_id, group, by_path, model)
     end
+  end
+
+  # A row the store refuses rolls its whole group back and fails the run,
+  # recorded with the refusal's code and never its words, so one bad row
+  # never fails the write that asked the run (seshat/library#4).
+  defp write_group(resident_id, group, by_path, model) do
+    now = Clock.now()
+
+    {:ok,
+     Scope.resident(resident_id, fn ->
+       Enum.reduce(group, %{embedded: 0, chunks: 0, missing: 0}, fn {{doc, content}, _}, acc ->
+         changed(resident_id, doc, content, Map.get(by_path, doc.path, []), model, now, acc)
+       end)
+     end)}
+  rescue
+    e in Postgrex.Error ->
+      code = (e.postgres || %{})[:code] || :unknown
+      error = Error.caught(:seshat_index_refused, :seshat_index_group_refused, e, code: code)
+
+      Logger.error(
+        "seshat: an index group was refused by the store",
+        [component: "seshat"] ++ Oneiroi.Error.metadata(error)
+      )
+
+      {:error, error}
   end
 
   defp add_figures(a, b), do: Map.merge(a, b, fn _key, x, y -> x + y end)
@@ -652,7 +670,7 @@ defmodule Oneiroi.Seshat.Library.Index do
       # binding the identity rebuild's (seshat#145).
       content
       |> then(&Annotations.strip(resident_id, doc.path, &1))
-      |> Citations.extract()
+      |> Citations.extract_hers(resident_id)
       |> Enum.map(
         &(&1
           |> Citations.occurrences_fields()

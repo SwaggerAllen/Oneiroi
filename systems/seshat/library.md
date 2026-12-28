@@ -102,6 +102,7 @@ The library stream, `library-<resident_id>`, one per resident: who wrote, adopte
   - *Refused by name.* Only when that read cannot be had (the index not built, the index invalid, a pgvector without iterative scans) or runs past the bound too is the search refused, one message a check with the check named.
   - *Asked for.* The tool's optional argument asks for the approximate read outright, and the answer says it is approximate as asked. The default stays exact; asked with no index to read, it is refused by the same checks.
 
+- **#4 A row the store refuses fails the index run, never the write that asked it.** Extends seshat#15. A group whose chunks, edges or rows the database refuses is rolled back whole and fails the run as a failing provider does: the failed run is written saying a row was refused, the log names the refusal's code and neither carries her words, the groups already written stay, and the write, adoption or fetch that asked the run stands and says it is not indexed. The next run tries what is still changed again.
 ## Depends on
 
 Boundary deps, as `lib/oneiroi/seshat/library.ex` declares them: agathos-daimon, ethos, gaia, kumbukumbu, nisaba, sima-qian, seshat, seshat/annotations, seshat/citations, seshat/kinds, seshat/tables.

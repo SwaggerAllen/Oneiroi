@@ -245,6 +245,12 @@ defmodule Oneiroi.Seshat.Citations do
   @doc "Every citation in a text, in order of first appearance, each distinct string once with its count (apsu#63): slug, kind, ref, pin, anchor and the target as written."
   defexport(extract(text), span: false, do: Service.extract(text))
 
+  @doc "Every citation in a resident's own file (seshat/citations#3): as `extract/1`, a house task's short form `T<n>` under her house's name, with no scope while she has no named house."
+  defexport(extract_hers(text, resident_id),
+    span: false,
+    do: Service.extract_hers(text, resident_id)
+  )
+
   @doc "Follows one citation string for a reader (seshat#146, #147): the string read through the grammar, with the stored occurrence's binding and moment when `from: {resident_id, path}` names the citing document that holds it. `pinned: true` is the explicit read at the pin, the only read that gives old bytes (`content`). `Resolution.follow/3`'s answer, or `{:unresolved, %{reason: nil, words}}` for a string that is not one citation."
   defexport(follow(reader, text), do: Service.follow(reader, text))
 
