@@ -496,14 +496,19 @@ send() {
   done
 }
 
-# Presence (xenia#20): the likes, comments and restacks the witness
-# approved, each once its jittered release has come, sent from his own
-# signed-in profile by lib/presence_send.cjs, from the origin that owns
-# each, exactly as Oneiroi handed it: no model touches the words. What
-# Substack refuses is failed with its answer; what never reached it is
-# tried again, up to ATTEMPTS times.
+# Presence (xenia#26, #27): the likes, comments and restacks the witness
+# approved, each once its jittered release has come and its day's
+# delivery is open, sent from his own signed-in profile by
+# lib/presence_send.cjs, from the origin that owns each, exactly as
+# Oneiroi handed it: no model touches the words. Each is claimed before
+# it posts, with an attempt token, and only what this run claimed is
+# sent; each is settled after with that token. What Substack refuses
+# reached nothing (posted: no); a send that ended before Substack
+# answered may have reached it (posted: unknown). Nothing is tried again
+# here: a retry is the witness's, and a claim this run never settles
+# goes uncertain for him to check.
 presence() {
-  local status number reason url tries
+  local status number reason url token posted
   lock
   guard substack browser-profile || return 0
   status="$(oneiroi_api GET "/v1/residents/$ONEIROI_RESIDENT/reader/presence" "" "$WORK/presence.json")"
@@ -511,28 +516,46 @@ presence() {
   [ "$(jq length "$WORK/presence.json")" -gt 0 ] || return 0
   [ -d "$READER/node/node_modules/playwright-core" ] ||
     { say "presence needs playwright-core: run install.sh again"; return 0; }
-  node "$KIT/lib/presence_send.cjs" "$WORK/presence.json" "$READER/browser-profile" > "$WORK/presence-sent.json" ||
-    { say "the presence send ended badly"; return 0; }
+
+  echo '[]' > "$WORK/presence-claimed.json"
+  for number in $(jq -r '.[].number' "$WORK/presence.json"); do
+    token="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+    jq -n --arg t "$token" '{token: $t}' > "$OUT.body"
+    status="$(oneiroi_api POST "/v1/residents/$ONEIROI_RESIDENT/reader/presence/$number/claim" "$OUT.body" "$OUT")"
+    rm -f "$OUT.body"
+    if [ "$status" = 204 ] || [ "$status" = 200 ]; then
+      jq --argjson n "$number" --arg t "$token" '. + [{number: $n, token: $t}]' \
+        "$WORK/presence-claimed.json" > "$WORK/presence-claimed.next" &&
+        mv "$WORK/presence-claimed.next" "$WORK/presence-claimed.json"
+    else
+      say "interaction #$number not claimed; Oneiroi answered $status"
+    fi
+  done
+  jq --slurpfile c "$WORK/presence-claimed.json" \
+    '[.[] | select(.number as $n | $c[0] | any(.number == $n))]' \
+    "$WORK/presence.json" > "$WORK/presence-send.json"
+  [ "$(jq length "$WORK/presence-send.json")" -gt 0 ] || return 0
+  node "$KIT/lib/presence_send.cjs" "$WORK/presence-send.json" "$READER/browser-profile" > "$WORK/presence-sent.json" ||
+    { say "the presence send ended badly: its claims go to the witness to settle"; return 0; }
 
   for number in $(jq -r '.[].number' "$WORK/presence-sent.json"); do
+    token="$(jq -r --argjson n "$number" '[.[] | select(.number == $n)][0].token' "$WORK/presence-claimed.json")"
     if jq -e --argjson n "$number" 'any(.[]; .number == $n and .ok)' "$WORK/presence-sent.json" > /dev/null; then
       url="$(jq -r --argjson n "$number" '[.[] | select(.number == $n)][0].url // empty' "$WORK/presence-sent.json")"
-      jq -n --arg url "$url" 'if $url == "" then {} else {url: $url} end' > "$OUT.body"
+      jq -n --arg url "$url" --arg t "$token" 'if $url == "" then {token: $t} else {url: $url, token: $t} end' > "$OUT.body"
       status="$(oneiroi_api POST "/v1/residents/$ONEIROI_RESIDENT/reader/presence/$number/sent" "$OUT.body" "$OUT")"
       say "interaction #$number sent; Oneiroi answered $status"
     else
       reason="$(jq -r --argjson n "$number" '[.[] | select(.number == $n)][0].reason // "not sent"' "$WORK/presence-sent.json")"
-      tries="$(( $(tries_of "p$number" "$STATE/presence-tries") + 1 ))"
-      echo "p$number" >> "$STATE/presence-tries"
-      # Substack's own refusal is final; a send that never reached it is tried again.
-      if jq -e --argjson n "$number" 'any(.[]; .number == $n and .status != null)' "$WORK/presence-sent.json" > /dev/null ||
-         [ "$tries" -ge "$ATTEMPTS" ]; then
-        jq -n --arg r "$reason" '{reason: $r}' > "$OUT.body"
-        status="$(oneiroi_api POST "/v1/residents/$ONEIROI_RESIDENT/reader/presence/$number/failed" "$OUT.body" "$OUT")"
-        say "interaction #$number failed ($reason); Oneiroi answered $status"
+      # Substack's own answer means nothing reached it; none, and it may have.
+      if jq -e --argjson n "$number" 'any(.[]; .number == $n and .status != null)' "$WORK/presence-sent.json" > /dev/null; then
+        posted=no
       else
-        say "interaction #$number not sent (try $tries of $ATTEMPTS): $reason"
+        posted=unknown
       fi
+      jq -n --arg r "$reason" --arg p "$posted" --arg t "$token" '{reason: $r, posted: $p, token: $t}' > "$OUT.body"
+      status="$(oneiroi_api POST "/v1/residents/$ONEIROI_RESIDENT/reader/presence/$number/failed" "$OUT.body" "$OUT")"
+      say "interaction #$number failed ($reason, posted: $posted); Oneiroi answered $status"
     fi
     rm -f "$OUT.body"
   done

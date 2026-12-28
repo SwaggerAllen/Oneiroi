@@ -509,9 +509,10 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
   defp may_work(task, act, actor) do
     mine = me(actor)
 
-    if actor.kind == :witness or work_line?(actor) or member_may_work?(task, act, mine),
-      do: :ok,
-      else: {:error, Error.new(:sunna_queue_not_yours, :sunna_queue_activity_not_yours)}
+    if actor.kind == :witness or work_line?(actor) or platform_closes?(act, actor) or
+         member_may_work?(task, act, mine),
+       do: :ok,
+       else: {:error, Error.new(:sunna_queue_not_yours, :sunna_queue_activity_not_yours)}
   end
 
   # Her work line's own job (sunna#109): it fails the activity a stop
@@ -519,6 +520,13 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
   defp work_line?(%{kind: :job, id: "schedule"}), do: true
   defp work_line?(%{kind: :job, id: "sunna_work"}), do: true
   defp work_line?(_actor), do: false
+
+  # A step whose plugin's platform closes it (influencer's pass, ended by
+  # its run, and its delivery, once its set has settled; xenia#27, #30).
+  defp platform_closes?(act, %{kind: :platform}),
+    do: match?(%{close: close} when close in [:platform, :settled], Rules.plugins_resolve(act))
+
+  defp platform_closes?(_act, _actor), do: false
 
   defp member_may_work?(_task, _act, nil), do: false
 

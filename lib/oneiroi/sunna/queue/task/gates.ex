@@ -440,7 +440,11 @@ defmodule Oneiroi.Sunna.Queue.Task.Gates do
       guards: guards,
       drop: offer(drop),
       add: offer(add),
-      drop_words: Enum.find_value(guards, fn g -> Rules.gates_drop_words(s.acts[g]) end)
+      # The words are the dropped review's own plugin's (influencer.review),
+      # else those of the activity it guards.
+      drop_words:
+        Rules.gates_drop_words(a) ||
+          Enum.find_value(guards, fn g -> Rules.gates_drop_words(s.acts[g]) end)
     }
   end
 

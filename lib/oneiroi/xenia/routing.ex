@@ -424,7 +424,7 @@ defmodule Oneiroi.Xenia.Routing do
       Enum.map(watch, &%{path: &1.path, step: "watch"})
   end
 
-  # Approved interactions whose jittered release has come (xenia#20).
+  # Approved interactions whose jittered release has come (xenia#26).
   defp pending(id, %{key: "presence-out"}, _p),
     do: for(i <- Presence.due(id), do: %{number: i.number})
 
