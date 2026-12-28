@@ -21,6 +21,7 @@ defmodule Oneiroi.Seshat.Household do
       Oneiroi.Seshat.Citations,
       Oneiroi.Seshat.Kinds,
       Oneiroi.Seshat.Library,
+      Oneiroi.Seshat.Provenance,
       Oneiroi.Seshat.Turns,
       Oneiroi.Seshat.Words,
       Oneiroi.Seshat.Workspace,
@@ -37,6 +38,7 @@ defmodule Oneiroi.Seshat.Household do
   alias Oneiroi.Seshat.Household.Errors
   alias Oneiroi.Seshat.Household.HouseholdBallotWorker
   alias Oneiroi.Seshat.Household.HouseIndexWorker
+  alias Oneiroi.Seshat.Household.PromotionChecks
   alias Oneiroi.Seshat.Household.QueueIndex
   alias Oneiroi.Seshat.Household.QueueIndexWorker
   alias Oneiroi.Seshat.Household.RetiredWitnessReads
@@ -290,6 +292,16 @@ defmodule Oneiroi.Seshat.Household do
 
   @doc "Whether her documents could reach her house (seshat/household#8): each path's current committed version and its reach (`open`, `promotable` or `held`), by her promotion's own checks; nothing is written."
   defexport(reach(resident_id, paths), do: Service.reach(resident_id, paths))
+
+  @doc "Whether her file at a commit may reach an audience, as her promotion checks it before it acts (kumbukumbu#83): `:ok`, `{:withheld, error}` or `:no_file`."
+  defexport(promotion_file_check(resident_id, path, commit, audience),
+    do: PromotionChecks.file(resident_id, path, commit, audience)
+  )
+
+  @doc "Whether a copy widens to an audience within its sources (kumbukumbu#215): `:ok` or `{:refused, refusal}`, the refusal as data."
+  defexport(promotion_widening(resident_id, path, commit, audience),
+    do: PromotionChecks.widening(resident_id, path, commit, audience)
+  )
 
   @doc "A record of hers promoted into a succession's workspace for C0 (seshat#117): `{:ok, %{path, source, meta, citation}}`, the citation pinned."
   defexport(promote_record(actor, space, path), do: Service.promote_record(actor, space, path))

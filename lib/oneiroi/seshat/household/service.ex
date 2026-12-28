@@ -308,7 +308,7 @@ defmodule Oneiroi.Seshat.Household.Service do
   defdelegate unpromote(actor, name), to: Promotions
 
   @doc false
-  defdelegate reach(resident_id, paths), to: Promotions
+  defdelegate reach(resident_id, paths), to: Oneiroi.Seshat.Household.Reach
 
   @doc "A record of hers promoted into a succession's workspace for C0 (seshat#117): `{:ok, %{path, source, meta, citation}}`, the citation pinned."
   defdelegate promote_record(actor, space, path, words \\ nil), to: Promotions

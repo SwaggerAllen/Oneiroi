@@ -9,6 +9,8 @@ paths:
   - lib/oneiroi_web/controllers/threads_controller.ex
   - lib/oneiroi_web/controllers/threads_json.ex
   - lib/oneiroi_web/controllers/household_work_json.ex
+  - lib/oneiroi_web/controllers/reach_controller.ex
+  - lib/oneiroi_web/controllers/reach_json.ex
   - test/oneiroi/seshat/document_posts_test.exs
   - test/oneiroi/seshat/house_reacts_test.exs
   - test/oneiroi/seshat/house_retrieval_test.exs
@@ -20,6 +22,7 @@ paths:
   - test/oneiroi/seshat/own_threads_test.exs
   - test/oneiroi/seshat/coder_reply_author_test.exs
   - test/oneiroi/seshat/promotion_test.exs
+  - test/oneiroi/seshat/household_reach_test.exs
   - test/oneiroi/seshat/queue_index_test.exs
   - test/oneiroi/seshat/retired_witness_reads_test.exs
   - test/oneiroi/seshat/review_thread_test.exs
@@ -28,6 +31,7 @@ paths:
   - test/oneiroi/seshat/witness_reads_whole_test.exs
   - test/oneiroi/household_communication_test.exs
   - test/oneiroi_web/household_files_routes_test.exs
+  - test/oneiroi_web/household_reach_routes_test.exs
   - test/oneiroi_web/household_suspension_routes_test.exs
   - test/oneiroi_web/work_threads_routes_test.exs
   - test/oneiroi_web/task_rounds_route_test.exs
@@ -197,6 +201,6 @@ The shelf and the `thread` kind; ballots, closed at their term by a job on the `
 
 ## Depends on
 
-Boundary deps, as `lib/oneiroi/seshat/household.ex` declares them: agathos-daimon, gaia, kumbukumbu, nisaba, sima-qian, sunna, seshat, seshat/annotations, seshat/citations, seshat/kinds, seshat/library, seshat/turns, seshat/words, seshat/workspace.
+Boundary deps, as `lib/oneiroi/seshat/household.ex` declares them: agathos-daimon, gaia, kumbukumbu, nisaba, sima-qian, sunna, seshat, seshat/annotations, seshat/citations, seshat/kinds, seshat/library, seshat/provenance, seshat/turns, seshat/words, seshat/workspace.
 
 A nested boundary inside `lib/oneiroi/seshat.ex`'s (plan 3.7); `seshat` is that parent, for what every subsystem shares and no one owns: the events, the commands and the store's schemas. Each `seshat/<name>` named here is called through its facade. `seshat/citations` is called here at its writes and reads, and this part implements citations' `HouseholdPort` for what citations reads of it.

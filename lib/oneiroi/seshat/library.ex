@@ -468,6 +468,11 @@ defmodule Oneiroi.Seshat.Library do
   @doc "The commit of `path` published last, or nil."
   defexport(published_latest(resident_id, path), do: Published.latest(resident_id, path))
 
+  @doc "Every check a publish of `path` at `commit` makes, writing nothing: `{:ok, %{path, commit}}`, the draft it would publish, or its refusal (seshat#85)."
+  defexport(published_check(resident_id, path, commit, actor),
+    do: Published.check(resident_id, path, commit, actor)
+  )
+
   @doc "Publishes `path` at `commit` (a full sha or a prefix of one) in the resident's repository, with `note`; answers the draft published."
   defexport(published_publish(resident_id, path, commit, note, actor),
     do: Published.publish(resident_id, path, commit, note, actor)
