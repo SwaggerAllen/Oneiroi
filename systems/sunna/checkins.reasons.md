@@ -163,3 +163,7 @@ The resident's contract is the rules she already has, written as one template be
 ## sunna#263
 
 The old receipts were written before the wake and never learned its result, so reading them as happened would claim a wake nobody saw. Citing each event, rewriting none and refusing to retry them keeps history as it was, and one cutover per scope with the cutover-day guard means no day fires twice across the line.
+
+## #11
+
+The tick read only the current local day's outcomes and the occurrence's due time on that day, so a check-in held past midnight was neither claimed nor missed: 23:20 deferred to 07:00 was never sent, and the next night was deferred again. Claiming it for the day it was due keeps once a key and day (sunna#13) and leaves the next day's occurrence its own. Quiet hours ending a day of seconds on, rather than on the next calendar day, put the end two days on across the spring change.
