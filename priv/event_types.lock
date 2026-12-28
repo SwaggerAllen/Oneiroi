@@ -81,6 +81,9 @@ Elixir.Oneiroi.AgathosDaimon.Events.SoulEditApplied Oneiroi.AgathosDaimon.Events
 Elixir.Oneiroi.AgathosDaimon.Events.SoulEditDeclined Oneiroi.AgathosDaimon.Events.SoulEditDeclined
 Elixir.Oneiroi.AgathosDaimon.Events.SoulEditProposed Oneiroi.AgathosDaimon.Events.SoulEditProposed
 Elixir.Oneiroi.AgathosDaimon.Events.SoulEditWithdrawn Oneiroi.AgathosDaimon.Events.SoulEditWithdrawn
+Elixir.Oneiroi.AgathosDaimon.Events.SoulEditClosed Oneiroi.AgathosDaimon.Events.SoulEditClosed
+Elixir.Oneiroi.AgathosDaimon.Events.GoalsCutOver Oneiroi.AgathosDaimon.Events.GoalsCutOver
+Elixir.Oneiroi.AgathosDaimon.Events.GoalsRendered Oneiroi.AgathosDaimon.Events.GoalsRendered
 Elixir.Oneiroi.AgathosDaimon.Events.SoulLineAnnotated Oneiroi.AgathosDaimon.Events.SoulLineAnnotated
 Elixir.Oneiroi.AgathosDaimon.Events.SoulLineRetired Oneiroi.AgathosDaimon.Events.SoulLineRetired
 Elixir.Oneiroi.AgathosDaimon.Events.SoulLineReworded Oneiroi.AgathosDaimon.Events.SoulLineReworded
