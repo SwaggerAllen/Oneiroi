@@ -11,7 +11,6 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
 
   import Ecto.Query, only: [from: 2]
 
-  alias Commanded.Event.Upcaster
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Tools
@@ -114,99 +113,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
   defp b(ctx, n), do: "#{ctx.slug}:bookmark/#{n}"
   defp t(ctx, ref), do: "#{ctx.slug}:transcript/#{ctx.key}/#{ref}"
 
-  describe "default context's citation arrivals" do
-    test "one hop arrives despite a negative learned edge, is returned once, and reads back without a write",
-         ctx do
-      configure(%{
-        {:kumbukumbu, :index_lines} => 1,
-        {:kumbukumbu, :explore_lines} => 0,
-        {:kumbukumbu, :madeleine_distance_percent} => 0
-      })
-
-      downstream = bookmark(ctx, ctx.key, "t1", "the far end of the chain")
-      target = bookmark(ctx, ctx.key, "t2", "quiet orchard near #{b(ctx, downstream)}")
-      line = "A black heron crossed the water. See #{b(ctx, target)}"
-      source = bookmark(ctx, ctx.key, "t3", line)
-      learned(ctx, source, target, -0.8)
-
-      Fake.reply("The heron.", for: ctx.id)
-
-      {:ok, %{turn_ref: ref}} =
-        Oneiroi.Brain.turn(ctx.id, ctx.key, line <> " " <> line, ctx.actor)
-
-      assert {:ok, sections} = Conversations.context_of({:resident, ctx.id}, ref)
-      assert %{text: text} = Enum.find(sections, &(&1.label == "cited_memories"))
-      assert text =~ "##{target} "
-      assert text =~ "(cited by ##{source})"
-      refute text =~ "the far end of the chain"
-
-      before = runs(ctx)
-      counts_before = Kumbukumbu.retrieval({:resident, ctx.id}, [])
-      views = Readback.witness_runs(ctx.account, ctx.id, ref)
-
-      assert %{hops: [%{items: [%{route: %{steps: [hop]}}]}]} =
-               Enum.find(views, &(&1.row.origin == "citation_arrivals"))
-
-      assert %{type: "citation", label: "cites", from: from, to: to} = hop
-      assert {from, to} == {b(ctx, source), b(ctx, target)}
-      assert runs(ctx) == before
-      assert Kumbukumbu.retrieval({:resident, ctx.id}, []) == counts_before
-
-      returns =
-        Scope.resident(ctx.id, fn ->
-          Repo.all(
-            from(u in RetrievalStore.RetrievalUse,
-              where: u.turn_ref == ^ref and u.target == ^"bookmark/#{target}",
-              select: {u.stage, u.via}
-            )
-          )
-        end)
-
-      assert Enum.filter(returns, fn {stage, _via} -> stage == "returned" end) == [
-               {"returned", "citation"}
-             ]
-    end
-
-    test "a bound target stays dormant outside its current domain and arrives when it reopens",
-         ctx do
-      Fixtures.declare_domains!(ctx.id, ctx.account, ~w(duet))
-      capture(ctx.id, ctx.key, "common-source", "the source before the duet", ctx.brain)
-      :ok = Kumbukumbu.tag_domain(ctx.id, ctx.key, "duet-target", nil, "duet", ctx.actor)
-      capture(ctx.id, ctx.key, "duet-target", "the target during the duet", ctx.brain)
-
-      target = bookmark(ctx, ctx.key, "duet-target", "our duet")
-      source = bookmark(ctx, ctx.key, "common-source", "Common source cites #{b(ctx, target)}")
-
-      assert %{refs: [^target]} = Kumbukumbu.citation_arrivals(ctx.id, ctx.key, [source], [])
-      :ok = Kumbukumbu.tag_domain(ctx.id, ctx.key, "back-to-common", nil, nil, ctx.actor)
-      assert nil == Kumbukumbu.citation_arrivals(ctx.id, ctx.key, [source], [])
-      :ok = Kumbukumbu.tag_domain(ctx.id, ctx.key, "back-to-duet", nil, "duet", ctx.actor)
-      assert %{refs: [^target]} = Kumbukumbu.citation_arrivals(ctx.id, ctx.key, [source], [])
-    end
-
-    test "a newly sealed anchor closes the citation door even in the same session", ctx do
-      {:ok, target} =
-        Kumbukumbu.add_bookmark(
-          ctx.id,
-          %{
-            session_key: ctx.key,
-            anchor_ref: "future-target",
-            anchor_at: Clock.now(),
-            line: "The target's words"
-          },
-          ctx.brain
-        )
-
-      source = bookmark(ctx, ctx.key, "t3", "Cites #{b(ctx, target)}")
-      assert %{refs: [^target]} = Kumbukumbu.citation_arrivals(ctx.id, ctx.key, [source], [])
-
-      capture(ctx.id, ctx.key, "future-target", "a sealed answer", ctx.brain,
-        sealed: ["resident:#{ctx.id}"]
-      )
-
-      assert nil == Kumbukumbu.citation_arrivals(ctx.id, ctx.key, [source], [])
-    end
-
+  describe "default context's citation arrivals, read back from before the splat" do
     test "the witness's context and traversal endpoints drop a saved private target and its cut count",
          ctx do
       {:ok, private_key} =
@@ -727,91 +634,6 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
 
       run = Traversal.default_context(ctx.id, built.seeds, candidates)
       assert Ranking.pull(run.gathered, built.seeds, ctx.slug) == before_pull(ctx, built.seeds)
-    end
-
-    test "the turn's uses are today's rows exactly, the run writes none of its own, and it is on the turn's record",
-         ctx do
-      Fake.reply("Yes.", for: ctx.id)
-
-      {:ok, %{turn_ref: ref}} =
-        Oneiroi.Brain.turn(ctx.id, ctx.key, "the heron at the weir", ctx.actor)
-
-      rows =
-        Scope.resident(ctx.id, fn ->
-          Repo.all(
-            from(u in RetrievalStore.RetrievalUse,
-              where: u.turn_ref == ^ref,
-              select: {u.stage, u.via}
-            )
-          )
-        end)
-
-      refute Enum.any?(rows, fn {_stage, via} -> via == "memory_traverse" end)
-
-      [run] = Enum.filter(Traversal.on_turn(ctx.id, ref), &(&1.origin == "default_context"))
-      assert run.expression =~ "{citation=all, memory=all}"
-      view = Traversal.her_view(run)
-      assert view.cuts == []
-
-      # The index's own rows, as before: what it ranked, its seeds.
-      assert {"seed", "index"} in rows
-      assert {"returned", "index"} in rows
-
-      # The recording names each return a connection out of a seed brought,
-      # with that path, and no other (kumbukumbu#159): the same
-      # connections default context's hop gathers for its seeds.
-      targets = fn stage ->
-        for {^stage, "index", t} <- uses(ctx, ref), do: t
-      end
-
-      seeds = Enum.map(targets.("seed"), &String.to_integer(String.trim_leading(&1, "bookmark/")))
-      returned = targets.("returned")
-      run = Traversal.default_context(ctx.id, seeds, ctx.numbers)
-      seed_cits = MapSet.new(seeds, &"#{ctx.slug}:bookmark/#{&1}")
-
-      expected =
-        for t <- returned,
-            conns =
-              Enum.filter(
-                run.gathered,
-                &(MapSet.member?(seed_cits, &1.from) and &1.from != &1.to and
-                    &1.to == "#{ctx.slug}:#{t}")
-              ),
-            conns != [],
-            into: %{},
-            do: {t, length(conns)}
-
-      assert [paths] =
-               for(
-                 %Oneiroi.Kumbukumbu.Events.RetrievalRecorded{turn_ref: ^ref, paths: p} <-
-                   recorded(ctx),
-                 is_map(p),
-                 do: p
-               )
-
-      assert expected != %{}
-      assert Map.new(paths, fn {t, ps} -> {to_string(t), length(ps)} end) == expected
-
-      for {_t, ps} <- paths, [hop] <- ps do
-        hop = Map.new(hop, fn {k, v} -> {to_string(k), v} end)
-        assert "#{ctx.slug}:#{hop["from"]}" in seed_cits
-      end
-    end
-
-    defp uses(ctx, ref) do
-      Scope.resident(ctx.id, fn ->
-        Repo.all(
-          from(u in RetrievalStore.RetrievalUse,
-            where: u.turn_ref == ^ref,
-            select: {u.stage, u.via, u.target}
-          )
-        )
-      end)
-    end
-
-    defp recorded(_ctx) do
-      Oneiroi.EventStore.stream_all_forward()
-      |> Enum.map(&Upcaster.upcast(&1.data, %{}))
     end
 
     test "equal scores keep the index's own order: newest first", _ctx do

@@ -137,6 +137,10 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
     do: Service.record_context(arg1, arg2, arg3, arg4, arg5, arg6)
   )
 
+  defexport(record_default_runs(arg1, arg2, arg3, arg4, arg5),
+    do: Service.record_default_runs(arg1, arg2, arg3, arg4, arg5)
+  )
+
   defexport(record_retrieval(arg1, arg2, arg3, arg4, arg5),
     do: Service.record_retrieval(arg1, arg2, arg3, arg4, arg5)
   )
