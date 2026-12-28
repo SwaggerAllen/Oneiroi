@@ -30,6 +30,10 @@ defmodule Oneiroi.Seshat.Citations.LibraryPort do
   @callback event_occurrence(resident_id :: String.t(), doc :: map(), occurrence :: String.t()) ::
               map() | nil
 
+  @doc "The nouns whose entries cite any of `citations`, by what they cite (`Library.NounBook.citing/2`), or `:unfolded` before her rows keep it."
+  @callback noun_book_citing(resident_id :: String.t(), citations :: [String.t()]) ::
+              {:ok, [String.t()]} | :unfolded
+
   @doc "Her library aggregate's state, read from its stream."
   @callback state(resident_id :: String.t()) :: map()
 

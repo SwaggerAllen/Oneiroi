@@ -701,4 +701,13 @@ defmodule Oneiroi.Kumbukumbu.Events do
         :record
       ]
   end
+
+  defmodule SplatDefaultSet do
+    # Her own default expression for the splat (brain/bookmarks#2,
+    # kumbukumbu/retrieval#11), on `traversal-<resident_id>`: the
+    # branches it runs from the anchors, each the hops after the start,
+    # or nil when she clears it back to the platform's. Who set it is the
+    # actor, and when, the instant.
+    use Oneiroi.Event, version: 1, fields: [:id, :branches]
+  end
 end

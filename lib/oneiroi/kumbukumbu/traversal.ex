@@ -42,9 +42,12 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
 
   use Oneiroi.Subsystem, system: :kumbukumbu, slug: :traversal
 
+  alias Oneiroi.Kumbukumbu.Retrieval
   alias Oneiroi.Kumbukumbu.Traversal.CitationArrivals
+  alias Oneiroi.Kumbukumbu.Traversal.Expression
   alias Oneiroi.Kumbukumbu.Traversal.Graph
   alias Oneiroi.Kumbukumbu.Traversal.Service
+  alias Oneiroi.Kumbukumbu.Traversal.Splat
   alias Oneiroi.Kumbukumbu.Traversal.View
 
   @type ctx :: Service.ctx()
@@ -69,12 +72,43 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
 
   defexport(citations(arg1), do: Service.citations(arg1))
   defexport(cited(arg1, arg2), do: Service.cited(arg1, arg2))
+  defexport(run_cited(arg1, arg2, arg3, arg4), do: Service.run_cited(arg1, arg2, arg3, arg4))
   defexport(continue(arg1, arg2, arg3), do: Service.continue(arg1, arg2, arg3))
   defexport(default_context(arg1, arg2, arg3), do: Service.default_context(arg1, arg2, arg3))
   defexport(expression_citations(arg1, arg2), do: Service.expression_citations(arg1, arg2))
   defexport(get(arg1, arg2), do: Service.get(arg1, arg2))
   defexport(graph_bookmark(arg1, arg2), do: Graph.bookmark(arg1, arg2))
   defexport(graph_for_resident(arg1, arg2), do: Graph.for_resident(arg1, arg2))
+
+  defexport(graph_for_resident(arg1, arg2, arg3), do: Graph.for_resident(arg1, arg2, arg3))
+  defexport(splat_spread(arg1, arg2), do: Splat.spread(arg1, arg2))
+  defexport(splat_limits, do: Splat.limits())
+  defexport(splat_short(arg1, arg2), do: Splat.short(arg1, arg2))
+  defexport(splat_nothing_line, do: Splat.nothing_line())
+  defexport(splat_time_line, do: Splat.time_line())
+  defexport(splat_failed_line, do: Splat.failed_line())
+  defexport(splat_failed(arg1, arg2), do: Splat.failed(arg1, arg2))
+  defexport(splat_continuations(arg1, arg2), do: Splat.continuations(arg1, arg2))
+  defexport(splat_route_names(arg1), do: Splat.route_names(arg1))
+  defexport(splat_default_branches, do: Splat.default_branches())
+  defexport(splat_default(arg1), do: Service.splat_default(arg1))
+  defexport(parse(arg1), do: Expression.parse(arg1))
+
+  defexport(splat_view(arg1, arg2, arg3, arg4),
+    span: false,
+    do: Splat.view(arg1, arg2, arg3, arg4)
+  )
+
+  defexport(set_splat_default(arg1, arg2, arg3),
+    do: Service.set_splat_default(arg1, arg2, arg3)
+  )
+
+  defexport(record_splat(arg1, arg2, arg3, arg4),
+    do: Service.record_splat(arg1, arg2, arg3, arg4)
+  )
+
+  @doc "Whether an expression reaches records of `kind`: exactly the kinds common recall admits (kumbukumbu/traversal#4)."
+  defexport(reaches_kind?(arg1), span: false, do: Retrieval.common_recall_admits_kind?(arg1))
   defexport(graph_parse(arg1, arg2), do: Graph.parse(arg1, arg2))
   defexport(graph_reach_snapshot(arg1, arg2, arg3), do: Graph.reach_snapshot(arg1, arg2, arg3))
   defexport(her_view(arg1), do: Service.her_view(arg1))
@@ -126,6 +160,52 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
        tag: :bound,
        usage:
          "T: how many records one traversal run keeps across its start and every hop; the rest held back, named and continued (kumbukumbu#150); a guess"},
+      # The splat's reached room and time bound (kumbukumbu/retrieval#11):
+      # guesses, measured by the build before and after.
+      {:splat_reached_lines, "KUMBUKUMBU_SPLAT_REACHED_LINES",
+       cast: :integer,
+       default: "8",
+       tag: :bound,
+       usage:
+         "how many lines the splat's reached room holds in default context, its citation share among them (kumbukumbu/retrieval#11); a guess"},
+      {:splat_reached_tokens, "KUMBUKUMBU_SPLAT_REACHED_TOKENS",
+       cast: :integer,
+       default: "600",
+       tag: :bound,
+       usage:
+         "the estimated tokens the splat's reached room holds in default context (kumbukumbu/retrieval#11); a guess"},
+      {:splat_reached_per_anchor, "KUMBUKUMBU_SPLAT_REACHED_PER_ANCHOR",
+       cast: :integer,
+       default: "3",
+       tag: :bound,
+       usage:
+         "at most how many of the reached room's lines come from any one anchor, the citation share and the rest together (kumbukumbu/retrieval#11); a guess"},
+      {:splat_traversal_ms, "KUMBUKUMBU_SPLAT_TRAVERSAL_MS",
+       cast: :integer,
+       default: "2000",
+       tag: :bound,
+       usage:
+         "how long the splat's traversal may run before the anchors stand alone and the room says the spread was cut short by time (kumbukumbu/retrieval#11); a guess"},
+      # The splat tool's house maximum (brain/bookmarks#2): what she may
+      # ask for in K and the reached room's limits; guesses.
+      {:splat_max_anchors, "KUMBUKUMBU_SPLAT_MAX_ANCHORS",
+       cast: :integer,
+       default: "12",
+       tag: :bound,
+       usage:
+         "the most anchors (K) a call of the splat tool may ask for (brain/bookmarks#2); a guess"},
+      {:splat_max_reached_lines, "KUMBUKUMBU_SPLAT_MAX_REACHED_LINES",
+       cast: :integer,
+       default: "24",
+       tag: :bound,
+       usage:
+         "the most lines a call of the splat tool may ask its reached room to hold (brain/bookmarks#2); a guess"},
+      {:splat_max_reached_tokens, "KUMBUKUMBU_SPLAT_MAX_REACHED_TOKENS",
+       cast: :integer,
+       default: "2000",
+       tag: :bound,
+       usage:
+         "the most estimated tokens a call of the splat tool may ask its reached room to hold (brain/bookmarks#2); a guess"},
       {:traversal_routes, "KUMBUKUMBU_TRAVERSAL_ROUTES",
        cast: :integer,
        default: "3",
