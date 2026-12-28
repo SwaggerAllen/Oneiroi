@@ -48,7 +48,7 @@ defmodule Oneiroi.Sunna.TaskSessionDirectTest do
     {:ok, chat} = Kumbukumbu.main_session(lily.id, witness.id, andrew)
 
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         h,
         %{
           project: "p",

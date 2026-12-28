@@ -90,7 +90,7 @@ defmodule OneiroiWeb.WorkReadsTest do
 
   defp task!(ctx, slug) do
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "p",
@@ -483,7 +483,7 @@ defmodule OneiroiWeb.WorkReadsTest do
 
     defp task_for!(ctx, slug, id) do
       {:ok, n} =
-        Sunna.queue_open_task(
+        Oneiroi.Fixtures.queue_open_task(
           ctx.h,
           %{
             project: "p",

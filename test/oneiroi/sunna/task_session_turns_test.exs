@@ -93,7 +93,7 @@ defmodule Oneiroi.Sunna.TaskSessionTurnsTest do
 
   defp open(ctx, layers, extra \\ %{}) do
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         Map.merge(
           %{

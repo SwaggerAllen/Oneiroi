@@ -49,7 +49,7 @@ defmodule Oneiroi.Sunna.TaskWorkerTest do
   # then the implement.
   defp task(ctx) do
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "p",

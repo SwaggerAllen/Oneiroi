@@ -247,6 +247,7 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
           ["schedule", "work_consent", "work_consent", "deny"],
           ["schedule", "work_session_share", "work_session_share", "deny"]
         ]
+
     # Task #153 (sunna/queue#12) adds triage's read and its three decisions.
     additions =
       additions ++
