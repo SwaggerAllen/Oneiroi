@@ -14,6 +14,7 @@ defmodule Oneiroi.Xenia.InfluencerBoundTest do
   alias Oneiroi.Gaia
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Queue
+  alias Oneiroi.Sunna.Rules
   alias Oneiroi.Xenia
   alias Oneiroi.Xenia.Substack.Fake
 
@@ -155,5 +156,81 @@ defmodule Oneiroi.Xenia.InfluencerBoundTest do
              )
 
     assert :ok = Sunna.queue_assign(c.h, n, act, c.her, "hers", c.a)
+  end
+
+  test "xenia#26: a task reset onto its template, its pass resolving to another resident, is refused and changes nothing",
+       c do
+    enable!(c)
+
+    # A template whose pass is the task owner's: opened by another
+    # resident's task with its author named her, the reset resolves the
+    # pass from the owner again, who is not the bound resident.
+    :ok =
+      Sunna.queue_define_template(
+        c.h,
+        "author-day",
+        %{
+          title: "A day",
+          layers: [
+            [Map.merge(pass(nil), %{role: "author", artifact: "day"}) |> Map.delete(:assignee)],
+            [
+              %{
+                name: "His decisions",
+                type: "review",
+                plugin: "influencer.review",
+                role: "witness",
+                artifact: "day",
+                destination: "substack",
+                action: "send"
+              }
+            ],
+            [
+              %{
+                name: "Send what he approved",
+                type: "influencer-deliver",
+                plugin: "influencer.deliver",
+                role: "witness",
+                artifact: "day",
+                destination: "substack"
+              }
+            ]
+          ]
+        },
+        c.a
+      )
+
+    {:ok, n} =
+      open(c, %{template: "author-day", owner: c.other, roles: %{"author" => c.her}})
+
+    before = Sunna.queue_task(c.h, n)
+    assert pass_holder(before) == c.her
+
+    assert {:error, %{kind: :sunna_queue_bound_refused} = e} =
+             Sunna.queue_reset_template(c.h, n, nil, nil, c.a)
+
+    assert e.details[:named] =~ "bound to #{c.her}"
+    assert pass_holder(Sunna.queue_task(c.h, n)) == c.her
+  end
+
+  test "xenia#26: a review or delivery named for anyone but a witness is refused, saying the platform holds it",
+       c do
+    review = %{
+      name: "His decisions",
+      type: "review",
+      plugin: "influencer.review",
+      assignee: c.her,
+      artifact: "day",
+      destination: "substack",
+      action: "send"
+    }
+
+    assert Rules.holder_fault([review]) =~
+             "influencer.review is held by the platform from its task's opening, a template naming a witness for it"
+  end
+
+  defp pass_holder(page) do
+    page.layers
+    |> List.flatten()
+    |> Enum.find_value(&(&1.type == "influencer-pass" && &1.assignee))
   end
 end

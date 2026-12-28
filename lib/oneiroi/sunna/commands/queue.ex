@@ -352,10 +352,22 @@ defmodule Oneiroi.Sunna.Commands.Queue do
   # current version; `documents` the task's attached documents as the
   # caller read them, `%{citation, role}`; `reason` optional;
   # `template` the template a template reset is onto when the witness
-  # named one, nil for the task's own (sunna#205).
+  # named one, nil for the task's own (sunna#205); `bound`: unit → the
+  # resident its enable binds its tasks to (xenia#26).
   defmodule ResetTask do
     use Oneiroi.Command,
-      fields: [:id, :task, :kind, :template, :layers, :version, :documents, :reason, :builders]
+      fields: [
+        :id,
+        :task,
+        :kind,
+        :template,
+        :layers,
+        :version,
+        :documents,
+        :reason,
+        :builders,
+        :bound
+      ]
   end
 
   defmodule FailActivity do

@@ -100,7 +100,12 @@ defmodule Oneiroi.Sunna.Queue.Task.Reset do
          :ok <- reviews_kept(task, s_layers(task, acts), c.layers),
          {:ok, layers} <- numbered(task, c.layers),
          :ok <- Rules.task_shape_ok(layers, 0),
-         :ok <- Rules.task_builders(List.flatten(layers), c.builders, onto) do
+         :ok <- Rules.task_builders(List.flatten(layers), c.builders, onto),
+         :ok <-
+           Rules.fault_ok(
+             Rules.bound_fault(List.flatten(layers), c.bound),
+             &Error.new(:sunna_queue_bound_refused, :sunna_queue_reset_bound, named: &1)
+           ) do
       [
         reset(
           task,

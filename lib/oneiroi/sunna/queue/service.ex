@@ -1119,7 +1119,8 @@ defmodule Oneiroi.Sunna.Queue.Service do
         version: version,
         documents: [],
         reason: reason,
-        builders: Reads.builders(household_id)
+        builders: Reads.builders(household_id),
+        bound: QueuePlugins.bound(household_id)
       })
     end
   end

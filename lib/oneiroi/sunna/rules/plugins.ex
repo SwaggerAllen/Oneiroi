@@ -295,9 +295,18 @@ defmodule Oneiroi.Sunna.Rules.Plugins do
 
       m ->
         "#{m.key} is held by " <>
-          case m.holders do
-            [] -> "the platform alone, which fills its holder itself"
-            hs -> hs |> Enum.map(&holder_word/1) |> words_or()
+          case {m.holders, m.run} do
+            {[], _run} ->
+              "the platform alone, which fills its holder itself"
+
+            # Named for a member in a template, then held by the platform
+            # from its task's opening, its run being the platform's.
+            {hs, %{turns_to: :platform}} ->
+              "the platform from its task's opening, a template naming " <>
+                (hs |> Enum.map(&holder_word/1) |> words_or()) <> " for it"
+
+            {hs, _run} ->
+              hs |> Enum.map(&holder_word/1) |> words_or()
           end
     end
   end

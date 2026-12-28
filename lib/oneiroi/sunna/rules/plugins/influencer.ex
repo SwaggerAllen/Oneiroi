@@ -5,12 +5,18 @@ defmodule Oneiroi.Sunna.Rules.Plugins.Influencer do
 
   - `influencer.pass`, held only by the bound resident, draws the day's pass
     in its opening, reads and stages; its artifact the day's page;
-  - `influencer.review`, held only by the witness, a record over his
-    per-interaction decisions, approved by the platform when the day's
-    decisions close; the gate in front of the delivery, droppable by him
-    alone (xenia#29);
-  - `influencer.deliver`, held by the witness, the reader acting on it as
-    `hands`; gated, destination `substack`, action `send`.
+  - `influencer.review`, a record over the witness's per-interaction
+    decisions, which he makes in the ledger as himself; held in the queue
+    by the platform from its task's opening, which runs it and approves it
+    when the day's decisions close; the gate in front of the delivery,
+    droppable by him alone (xenia#29);
+  - `influencer.deliver`, held in the queue by the platform from its
+    task's opening, the reader acting on it from his machine as `hands`;
+    gated, destination `substack`, action `send`.
+
+  A template names the witness for the review and the delivery (their
+  `holders`); the platform holds both from the task's opening, since
+  their runs are its own (sunna/work#10).
 
   Pure data: the callbacks are `Oneiroi.Xenia.Influencer`'s, named as an atom.
   """
@@ -88,6 +94,7 @@ defmodule Oneiroi.Sunna.Rules.Plugins.Influencer do
       ),
       m("influencer.review", "review",
         artifact: :none,
+        # Who a template may name; the platform holds it from the opening.
         holders: [:witness],
         close: :ledger_record,
         returns: %{reopen: @review_done},
@@ -98,6 +105,7 @@ defmodule Oneiroi.Sunna.Rules.Plugins.Influencer do
       ),
       m("influencer.deliver", "influencer-deliver",
         artifact: :none,
+        # Who a template may name; the platform holds it from the opening.
         holders: [:witness],
         close: :settled,
         external_action: %{destination: "substack", action: "send"},

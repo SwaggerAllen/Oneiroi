@@ -24,6 +24,7 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
   alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Queue.Moves, as: TaskMoves
+  alias Oneiroi.Sunna.Queue.Plugins, as: QueuePlugins
   alias Oneiroi.Sunna.Queue.Reads
   alias Oneiroi.Sunna.Queue.Space
   alias Oneiroi.Sunna.Queue.Task.Triage
@@ -390,7 +391,8 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
             version: version,
             documents: [],
             reason: "picked at its accept from triage",
-            builders: Reads.builders(h)
+            builders: Reads.builders(h),
+            bound: QueuePlugins.bound(h)
           })
         )
     end
