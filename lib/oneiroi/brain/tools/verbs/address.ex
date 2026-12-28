@@ -45,8 +45,6 @@ defmodule Oneiroi.Brain.Tools.Verbs.Address do
   # a question's citation (12.3/q1); `notice` filing:<n> or write:<n>.
   @short [
     {:task, "task/{n:int}"},
-    # A queue template by its name (brain/queue#3: the gate act on one).
-    {:template, "template/{name}"},
     {:step, "step/{step:step}"},
     {:question, "question/{question:question}"},
     # An old question's id (sunna#197), a permanent alias of its citation.

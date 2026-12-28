@@ -348,8 +348,6 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
         kind: :write,
         holds: :house,
         audience: :house,
-        # On a task or on a template, never both nor neither.
-        constraints: [%{exactly_one: ~w(task template)}],
         coerce: %{"task" => :hash}
       ),
       spec(

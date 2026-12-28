@@ -445,7 +445,7 @@ An address stands for the old identifying fields exactly. This table is the whol
 | `succession`, `succession/<name>` | a succession's status |
 | `changes/C3` | `changes` |
 | `house/contract`, `house/sheet` | the contract she signs; the sign-up sheet and her live turn on it |
-| `task/12`, `template/<name>`, `step/12.3`, `question/12.3/q1`, `question/50.15`, `mark/12`, `batch/3` | `task`; `template` (`change_gate`, brain/queue#3); `task` with `act`; `task` with `question` (`task` with `act` in `move_step`, whose `route` passes a question on); `task` with `question` as an old question's id, its permanent alias (`answer` and `withdraw`); `task`'s open mark; `batch` |
+| `task/12`, `step/12.3`, `question/12.3/q1`, `question/50.15`, `mark/12`, `batch/3` | `task`; `task` with `act`; `task` with `question` (`task` with `act` in `move_step`, whose `route` passes a question on); `task` with `question` as an old question's id, its permanent alias (`answer` and `withdraw`); `task`'s open mark; `batch` |
 | `letter/9`, `self_letter/2`, `inbox`, `message/4`, `mail-thread/<name>`, `draft/7` | letter `number` or `in_reply_to`; the inbox; correspondence `number` or `in_reply_to`; its archived `thread`; `supersedes` |
 | `bookmark/42`, `habit/6`, `seed/80`, `position/65`, `prediction/2`, `date/5`, `commitment/4`, `intention/3`, `figure/<key>`, `noun/<id>` | `number`, `key` or `noun` |
 | `proposed-bookmark/<ref>`, `soul-edit/<ref>`, `revision/<n>`, `correction/<n>`, `gate/<n>`, `plugin-proposal/<n>`, `classification/<record>`, `citation-migration`, `contract/<version>` | whatever names a proposal waiting on her |
@@ -579,7 +579,7 @@ A star marks a field in the schema's `required` list. **Rules** are shown in the
 | `move_step` | `target`*, `move`*, `note`, `reason`, `result`, `artifact`, `to`, `events`, `hours`, `session_key` | The seven rules `queue move` has now, with `to` for `assignee`; `target` is a step, or for `route` the question it passes on (`question/<step>/q<n>`) | The work line's one lever |
 | `open_task` | as `queue task_open` now | exactly one of `template` and `layers`; `roles` and `slots` need `template`; `source_act` needs `source_task` | Fits nothing else |
 | `edit_task` | `target`*, `layers`*, `note`* | | Layers |
-| `change_gate` | `target`*, `change`*, `note`*, `review`, `guards`, `position`, `spec` | `target` is `task/<n>` or `template/<name>`, a template's steps named by position; `change` is add or drop; a drop needs `review`; an add needs `guards` or `position`, with `spec` naming the review at a position (brain/queue#3) | Authority: the gate act |
+| `change_gate` | `target`*, `change`*, `note`*, `review`, `guards`, `position`, `spec` | `change` is add or drop; a drop needs `review`; an add needs `guards` or `position`, with `spec` naming the review at a position (brain/queue#3) | Authority: the gate act |
 | `label_task` | `target`*, `add`, `remove` | | One call adds and removes together |
 | `fill_slot` | `target`*, `slot`*, `item`* | | Fills every step holding the slot, where `attach` adds one document |
 | `set_wait` | `target`*, `on`*, `note`, `clear` | `clear` needs `note` | One task waiting on another |
