@@ -16,8 +16,10 @@ defmodule Oneiroi.Sunna.Work.Brief do
     answered, steps that moved (each shown where it is now, a block
     since mentioned once), edits to the task, and how many new posts
     there are and where. None at a session's first turn; one line when
-    nothing changed; over #{3000} characters, decisions and pins are
-    kept first and what was left out is named with where to read it.
+    nothing changed; decisions and pins always kept whole, the other
+    sections only while the whole stays within #{3000} characters (so
+    many decisions or pins can run it over), and what was left out is
+    named with where to read it.
 
   It only reports: it reads the queue's task page and moves nothing.
   """
