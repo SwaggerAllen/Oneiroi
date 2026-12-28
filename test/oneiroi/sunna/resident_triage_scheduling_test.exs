@@ -217,6 +217,74 @@ defmodule Oneiroi.Sunna.ResidentTriageSchedulingTest do
       refute open?(c, hd(s.tasks))
     end
 
+    test "a whole arrangement swapping her batch with its neighbour ends her claim", c do
+      s = hers(c)
+      [n] = s.tasks
+
+      arrange(c, [
+        %{task: s.top, open: true},
+        %{task: s.other, open: false},
+        %{batch: s.batch, tasks: [n], open: true}
+      ])
+
+      assert refused(c, "batch_close", %{batch: s.batch}) =~ "T#{n}"
+    end
+
+    test "a whole arrangement taking another entry two places past her batch keeps her claim",
+         c do
+      s = hers(c)
+      [n] = s.tasks
+
+      arrange(c, [
+        %{task: s.top, open: true},
+        %{batch: s.batch, tasks: [n], open: true},
+        %{task: s.other, open: false}
+      ])
+
+      arrange(c, [
+        %{task: s.other, open: false},
+        %{task: s.top, open: true},
+        %{batch: s.batch, tasks: [n], open: true}
+      ])
+
+      ok(c, "batch_close", %{batch: s.batch})
+      refute open?(c, n)
+    end
+
+    test "a whole arrangement opening or closing another entry, the order unchanged, keeps her claim",
+         c do
+      s = hers(c)
+      [n] = s.tasks
+
+      for open <- [true, false] do
+        arrange(c, [
+          %{task: s.top, open: true},
+          %{batch: s.batch, tasks: [n], open: true},
+          %{task: s.other, open: open}
+        ])
+      end
+
+      ok(c, "batch_close", %{batch: s.batch})
+      refute open?(c, n)
+    end
+
+    test "a whole arrangement closing and opening her batch, the order unchanged, ends her claim",
+         c do
+      s = hers(c)
+      [n] = s.tasks
+
+      for open <- [false, true] do
+        arrange(c, [
+          %{task: s.top, open: true},
+          %{batch: s.batch, tasks: [n], open: open},
+          %{task: s.other, open: false}
+        ])
+      end
+
+      assert open?(c, n)
+      assert refused(c, "batch_close", %{batch: s.batch}) =~ "T#{n}"
+    end
+
     test "her own move of her task within the batch keeps it hers", c do
       s = hers(c, 2)
       [a, b] = s.tasks

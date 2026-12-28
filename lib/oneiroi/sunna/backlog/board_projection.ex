@@ -260,7 +260,6 @@ defmodule Oneiroi.Sunna.Backlog.BoardProjection do
       b = r["batch"]
 
       MapSet.member?(outer, {"batch", b}) or
-        (was[b] && now[b] && was[b].open != now[b].open) or
         (was[b] && now[b] && MapSet.member?(moved(was[b].tasks, now[b].tasks), n))
     end)
   end
