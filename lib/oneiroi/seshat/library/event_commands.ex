@@ -300,7 +300,7 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
 
   defp placement(c, obs, words) do
     words_said = String.downcase(String.trim(words))
-    rows = effective(c.doc.history)
+    rows = c.doc.history
 
     case resolve_in(c, rows, words_said, obs) do
       {:ok, entries, _} ->
@@ -387,12 +387,6 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
       kept,
       for(r <- kept, Enum.any?(r["requires"] || [], &MapSet.member?(gone, &1)), do: r["id"])
     )
-  end
-
-  # Each row with the domain a narrowing gave it, as a reading has it.
-  defp effective(rows) do
-    limits = for %{"op" => "narrow"} = e <- rows, into: %{}, do: {e["part"], e["labels"]}
-    Enum.map(rows, &Map.put(&1, "labels", Map.get(limits, &1["id"], &1["labels"])))
   end
 
   defp common?(r), do: (r["labels"] || []) -- @common == []
