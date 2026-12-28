@@ -24,11 +24,28 @@ defmodule Oneiroi.Brain.VerbsMappingTest do
     excluded = Map.keys(Mapping.excluded())
     kept = Mapping.succession_kept()
 
-    assert length(keys) == 271
+    assert length(keys) == 273
     assert Enum.reject(keys, &(&1 in mapped or &1 in excluded or &1 in kept)) == []
     assert Enum.reject(MapSet.to_list(mapped), &(&1 in keys)) == []
     assert length(kept) == 22
     assert Enum.all?(Mapping.excluded(), fn {_k, why} -> why in [:witness_only, :resting] end)
+  end
+
+  test "the work reads' two calls are tools a request carries" do
+    tools = for e <- Mapping.entries(), e.key in ~w(work_consent work_session_share), do: e.tool
+    assert tools == ~w(accept share_session)
+    assert Enum.all?(tools, &(&1 in Verbs.names()))
+  end
+
+  test "her yes to his reads is accepted, and an earlier work session shared by its address (sunna/work#3)" do
+    assert {:ok, %{key: "work_consent"}, %{"citation" => "mine:writing/yes.md"}} =
+             Verbs.translate("accept", %{
+               "target" => "work-reads",
+               "citation" => "mine:writing/yes.md"
+             })
+
+    assert {:ok, %{key: "work_session_share"}, %{"session_key" => "k-1", "note" => "for him"}} =
+             Verbs.translate("share_session", %{"target" => "transcript/k-1", "note" => "for him"})
   end
 
   test "every mapped verb tool is one a turn can be offered" do

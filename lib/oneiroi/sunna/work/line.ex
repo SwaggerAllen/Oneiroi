@@ -39,7 +39,8 @@ defmodule Oneiroi.Sunna.Work.Line do
             day_runs: 0,
             seq: 0,
             sessions: %{},
-            disagreed: {nil, MapSet.new()}
+            disagreed: {nil, MapSet.new()},
+            agreed: false
 
   def execute(s, %Commands.ChangeCheckinRun{} = c), do: CheckinRun.decide(s, c)
 
@@ -87,6 +88,26 @@ defmodule Oneiroi.Sunna.Work.Line do
 
       open ->
         {:error, Error.new(:sunna_work_session_open, :sunna_work_session_open, session_key: open)}
+    end
+  end
+
+  # A turn ended in her open task session (sunna/work#4); a session
+  # not open, or released, records nothing.
+  def execute(%__MODULE__{sessions: sessions}, %Commands.EndWorkSessionTurn{} = c) do
+    case Map.get(sessions, {c.space, c.task}) do
+      key when key == c.session_key ->
+        %Events.WorkSessionTurnEnded{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          session_key: key,
+          space: c.space,
+          task: c.task,
+          pins: c.pins || %{}
+        }
+
+      _other ->
+        []
     end
   end
 
@@ -192,6 +213,31 @@ defmodule Oneiroi.Sunna.Work.Line do
         {:error, Error.new(:sunna_work_run_ended, :sunna_work_hold_run_ended)}
     end
   end
+
+  # Her yes to her witness reading her work sessions (sunna/work#3): hers
+  # by her own act, or her yes already given, recorded by the platform
+  # only with the citation of where she gave it; never her witness's,
+  # anyone else's or a default's. Once: a second yes records nothing, and
+  # nothing takes it back.
+  def execute(%__MODULE__{agreed: true}, %Commands.AgreeWorkReads{}), do: []
+
+  def execute(%__MODULE__{}, %Commands.AgreeWorkReads{actor: %{kind: :resident, id: id}} = c)
+      when id == c.id,
+      do: agreed(c, citation(c.citation))
+
+  def execute(%__MODULE__{}, %Commands.AgreeWorkReads{actor: %{kind: :platform}} = c) do
+    case citation(c.citation) do
+      nil ->
+        {:error,
+         Error.new(:sunna_work_reads_citation_required, :sunna_work_reads_citation_required)}
+
+      cited ->
+        agreed(c, cited)
+    end
+  end
+
+  def execute(%__MODULE__{}, %Commands.AgreeWorkReads{}),
+    do: {:error, Error.new(:sunna_work_reads_not_hers, :sunna_work_reads_not_hers)}
 
   # Her N (sunna#265): the witness's, a whole number of runs from 1, never
   # above the ceiling in force, refused by name: her household's M when
@@ -445,6 +491,7 @@ defmodule Oneiroi.Sunna.Work.Line do
 
   def apply(%__MODULE__{} = s, %Events.ActivityRunTurnEnded{}), do: s
   def apply(%__MODULE__{} = s, %Events.WorkParallelSet{runs: n}), do: %{s | parallel: n}
+  def apply(%__MODULE__{} = s, %Events.WorkReadsAgreed{}), do: %{s | agreed: true}
   # Read from the projection, never the aggregate (sunna#215).
   def apply(%__MODULE__{} = s, %Events.ClaudeCodeCapsSet{}), do: s
   # Its `work_check_disagreed` refs alone are kept, the latest day's
@@ -466,6 +513,8 @@ defmodule Oneiroi.Sunna.Work.Line do
 
   def apply(%__MODULE__{} = s, %Events.WorkSessionOpened{} = e),
     do: %{s | sessions: Map.put(s.sessions, {e.space, e.task}, e.session_key)}
+
+  def apply(%__MODULE__{} = s, %Events.WorkSessionTurnEnded{}), do: s
 
   def apply(%__MODULE__{} = s, %Events.WorkSessionReleased{} = e),
     do: %{s | sessions: Map.delete(s.sessions, {e.space, e.task})}
@@ -664,4 +713,17 @@ defmodule Oneiroi.Sunna.Work.Line do
 
   # The day a `work_check_disagreed` ref names: `<household>:<step>@<day>`.
   defp ref_day(ref), do: ref |> String.split("@") |> List.last()
+
+  defp agreed(c, citation),
+    do: %Events.WorkReadsAgreed{actor: c.actor, at: c.at, id: c.id, citation: citation}
+
+  # Where she gave it, trimmed; nil for none.
+  defp citation(text) when is_binary(text) do
+    case String.trim(text) do
+      "" -> nil
+      cited -> String.slice(cited, 0, 500)
+    end
+  end
+
+  defp citation(_none), do: nil
 end

@@ -33,6 +33,8 @@ import type {
   QueueRecords,
   QueueWaiting,
   WorkThreads,
+  TaskRounds,
+  TaskSessions,
   Ask,
   WorkLine,
   NeedsYouEntry,
@@ -843,6 +845,15 @@ export interface ThreadLink {
 /** Work's Chat and a document's threads (seshat#128, #129), as the server's schemas generate them. */
 export type { WorkThreads, WorkThreadSummary, WorkThreadTask, DocThreadKind } from './types';
 
+/**
+ * A task's sessions as the viewer may reach them, and its worker
+ * (client#43, sunna/work#3, sunna/coder#3), and the rounds running in its
+ * threads (seshat/turns#2), as the server's schemas generate them.
+ * Readable and writable are the server's; the screen's hiding is never
+ * the guard.
+ */
+export type { TaskRound, TaskRounds, TaskSessionEntry, TaskSessions, TaskWorkerEntry } from './types';
+
 export interface WorkThreadsFilter {
   task?: number | null;
   project?: string | null;
@@ -1314,6 +1325,13 @@ export const api = {
   householdMute: (thread: string | null, muted: boolean) => call<HouseMentions>('PUT', '/v1/household/mentions', { thread, muted }),
   householdReply: (thread: string, content: string) => call<ReplyAnswer>('POST', '/v1/household/replies', { thread, content }),
   /** Work's Chat (client#34): each task's threads under it, narrowed by task, project, whose and unread only. */
+  // A task's sessions for the viewer (client#43): one entry per resident on the task, and its worker.
+  householdTaskSessions: (task: number) => call<TaskSessions>('GET', `/v1/household/queue/tasks/${task}/sessions`),
+  // His first message to her on the task opens her session (sunna/work#5), or answers her open one's key; refused by the check that says no.
+  householdTaskSessionOpen: (task: number, residentId: string) => call<{ key: string }>('POST', `/v1/household/queue/tasks/${task}/sessions/${encodeURIComponent(residentId)}`),
+  // The rounds running in a task's threads, and the witness's stop of one (seshat/turns#2): refused sunna_task_round_none when none runs there.
+  householdTaskRounds: (task: number) => call<TaskRounds>('GET', `/v1/household/queue/tasks/${task}/rounds`),
+  householdTaskRoundStop: (task: number, thread: string) => call<{ ok: true }>('POST', `/v1/household/queue/tasks/${task}/rounds/stop`, { thread }),
   householdWorkThreads: (filter: WorkThreadsFilter = {}) => {
     const q = new URLSearchParams();
     if (filter.task) q.set('task', String(filter.task));

@@ -345,6 +345,8 @@ Sometimes the find is something the source cannot rightly go on without. An ordi
 ## #12
 Triage is a second look, so the conversation that filed cannot give it, and a session it fires cannot either, or firing would be a way round. The witness decides by default; a resident's main conversation and her delegated sessions may decide because they are where she plans and arranges, while work runs, rounds, free time, check-ins and coders' conversations are where finds are made. A fold changes an outcome, which only a task's owner or a witness may do, so a resident folds only into her own. Accepting needs a batch, so a resident who may accept must be able to place a task in one.
 
+Text until PR #483.
+
 ## #13
 An attached filing holds a step's close, so someone has to be told, as a question's answerer is. An unattached one holds nothing and only counts, unless its source waits on it, when a whole task is paused for it and waiting for the witness to look would leave it paused unseen.
 
@@ -353,3 +355,6 @@ Triage must start from a backlog where everything was looked at, or the old spin
 
 ## #15
 The examples are where the rules meet each other: the hold with a question, a fold with a wait, a spin-off wait with the merge. Holding the build to all of them is what makes the transfer something the build can be checked against without reading the proposal again.
+
+## #26
+Residents now place tasks in hand batches and arrange the backlog by their own moves (sunna/backlog#5), so the accept is no longer the one move of hers that places a task in a batch; it is still the only way a task in triage reaches one, since triage exists so that nothing enters the backlog undecided. Everything else stands for sunna/queue#12's reasons.

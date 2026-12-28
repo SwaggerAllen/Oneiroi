@@ -272,10 +272,11 @@ defmodule OneiroiWeb.ConversationController do
 
   def turn(%{assigns: %{principal: p}} = conn, %{"id" => id, "key" => key, "text" => text})
       when is_binary(text) do
-    case {read_only(p, key), conn.params["client_ref"]} do
-      {%{} = s, _ref} -> read_only_problem(conn, s)
-      {nil, nil} -> run_turn(conn, id, key, text)
-      {nil, ref} -> submit_turn(conn, id, key, text, ref, domain_opts(conn.params))
+    case {closed_to(p, id, key), read_only(p, key), conn.params["client_ref"]} do
+      {%{} = refused, _s, _ref} -> error(conn, 403, refused)
+      {nil, %{} = s, _ref} -> read_only_problem(conn, s)
+      {nil, nil, nil} -> run_turn(conn, id, key, text)
+      {nil, nil, ref} -> submit_turn(conn, id, key, text, ref, domain_opts(conn.params))
     end
   end
 
@@ -295,6 +296,28 @@ defmodule OneiroiWeb.ConversationController do
     case Keyword.fetch(opts, :domain) do
       {:ok, domain} -> Kumbukumbu.check_domain(id, key, nil, domain)
       :error -> :ok
+    end
+  end
+
+  # A witness's message into a session that is not his to write to: her
+  # work session, by the check that refused (sunna/work#5: his own
+  # resident's, open to him, on an open task), or any other private one she
+  # has not shared (kumbukumbu#28), whose words are hers. An adapter's
+  # token writes in its own conversations, as before.
+  defp closed_to(%{account_id: account_id}, id, key) when is_binary(account_id) do
+    case Oneiroi.Sunna.work_session_writable(account_id, id, key) do
+      :ok -> nil
+      {:error, refused} -> refused
+      :not_work -> private_refusal(account_id, key)
+    end
+  end
+
+  defp closed_to(_principal, _id, _key), do: nil
+
+  defp private_refusal(account_id, key) do
+    case Kumbukumbu.visible_session({:account, account_id}, key) do
+      {:error, %{kind: :kumbukumbu_session_private} = e} -> e
+      _open_or_absent -> nil
     end
   end
 
@@ -1143,9 +1166,16 @@ defmodule OneiroiWeb.ConversationController do
           false
       end
 
-    if allowed?,
-      do: conn,
-      else:
+    cond do
+      allowed? ->
+        conn
+
+      # A housemate's resident's work session (sunna/work#5): it exists,
+      # and takes no message from him, said by its own check.
+      (refused = other_witness(conn, id)) != nil ->
+        conn |> error(403, refused) |> halt()
+
+      true ->
         conn
         |> error(
           404,
@@ -1155,7 +1185,22 @@ defmodule OneiroiWeb.ConversationController do
           )
         )
         |> halt()
+    end
   end
+
+  defp other_witness(%{assigns: %{principal: %{account_id: account_id}}} = conn, id)
+       when is_binary(account_id) do
+    with :turn <- Phoenix.Controller.action_name(conn),
+         key when is_binary(key) <- conn.params["key"],
+         {:error, %{kind: :sunna_work_session_other_witness} = refused} <-
+           Oneiroi.Sunna.work_session_writable(account_id, id, key) do
+      refused
+    else
+      _other -> nil
+    end
+  end
+
+  defp other_witness(_conn, _id), do: nil
 
   # The account party to a session an adapter opens is the resident's
   # witness (spec §6.3: solo sessions are the witness's to read).

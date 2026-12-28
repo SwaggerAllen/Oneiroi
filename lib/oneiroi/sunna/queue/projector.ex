@@ -529,6 +529,7 @@ defmodule Oneiroi.Sunna.Queue.Projector do
       multi
       |> act(e, binding_state: "ended", binding_since: e.at)
       |> history(e, e.act, "bound conversation ended", nil, nil, e.reason)
+      |> worker_state(e, "working", "lost")
       |> refresh(e.id, e.task, e.at)
     end)
   end)
@@ -542,6 +543,7 @@ defmodule Oneiroi.Sunna.Queue.Projector do
         binding_attempt_id: metadata[:event_id]
       )
       |> history(e, e.act, "bound conversation resumed", nil, nil, nil)
+      |> worker_state(e, "lost", "working")
       |> refresh(e.id, e.task, e.at)
     end)
   end)
@@ -558,6 +560,50 @@ defmodule Oneiroi.Sunna.Queue.Projector do
       |> history(e, e.act, "binding moved", nil, nil, bound_note(e.session_key, e.title))
       |> refresh(e.id, e.task, e.at)
     end)
+  end)
+
+  # The task's worker under her coder (sunna/coder#3): one line on the
+  # task's history when it starts, one when it is replaced, one when it
+  # is released, and its row's worker.
+  fold(%E.WorkerStarted{} = e, _metadata, fn multi ->
+    multi
+    |> worker(e,
+      worker_resident_id: e.resident_id,
+      worker_session_key: e.session_key,
+      worker_title: e.title,
+      worker_state: "working",
+      worker_started_at: e.at,
+      worker_act: e.act,
+      worker_replaced: 0
+    )
+    |> history(e, e.act, "worker started", nil, nil, worker_note(e))
+  end)
+
+  fold(%E.WorkerReplaced{} = e, _metadata, fn multi ->
+    multi
+    |> worker(e,
+      worker_resident_id: e.resident_id,
+      worker_session_key: e.session_key,
+      worker_title: e.title,
+      worker_state: "working",
+      worker_started_at: e.at,
+      worker_act: e.act,
+      worker_replaced: e.replaced || 1
+    )
+    |> history(
+      e,
+      e.act,
+      "worker replaced",
+      nil,
+      nil,
+      "its worker's conversation #{e.from_key} was lost; " <> worker_note(e)
+    )
+  end)
+
+  fold(%E.WorkerReleased{} = e, _metadata, fn multi ->
+    multi
+    |> worker(e, worker_state: "released")
+    |> history(e, nil, "worker released", nil, nil, "the task #{e.how}")
   end)
 
   fold(%E.LimitBlockRefused{} = e, _metadata, fn multi ->
@@ -2107,6 +2153,41 @@ defmodule Oneiroi.Sunna.Queue.Projector do
   defp wording(e) do
     credit = if e.proposer, do: " Wording proposed by #{e.proposer}.", else: ""
     "#{e.previous} → #{e.outcome}. #{e.note}#{credit}"
+  end
+
+  defp worker(multi, e, set) do
+    Multi.update_all(
+      multi,
+      {:worker, e.task},
+      # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+      from(t in S.Task, where: t.household_id == ^e.id and t.number == ^e.task),
+      set: set
+    )
+  end
+
+  # The worker's conversation ended, or resumed (sunna/coder#3, sunna#219):
+  # a worker at that key moves between working and lost.
+  defp worker_state(multi, e, from, to) do
+    Multi.update_all(
+      multi,
+      {:worker_state, e.act},
+      # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+      from(t in S.Task,
+        where:
+          t.household_id == ^e.id and t.number == ^e.task and
+            t.worker_session_key == ^e.session_key and t.worker_state == ^from
+      ),
+      set: [worker_state: to]
+    )
+  end
+
+  defp worker_note(e) do
+    where =
+      if e.title,
+        do: "#{inspect(e.title)}, session_key #{e.session_key}",
+        else: "session_key #{e.session_key}"
+
+    "her coder's worker in #{where}, from step #{e.act}"
   end
 
   defp history(multi, e, act_id, what, outcome, pin, note) do
