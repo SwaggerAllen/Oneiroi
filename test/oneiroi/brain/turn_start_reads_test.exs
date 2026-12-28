@@ -46,8 +46,11 @@ defmodule Oneiroi.Brain.TurnStartReadsTest do
   # what their entries cite, a fixed few a hop. At 630 with a cold face
   # once the first branch follows citations both ways
   # (kumbukumbu/edges#2): each hop's inward links read beside its
-  # outward ones, a fixed few more a hop.
-  @budget 640
+  # outward ones, a fixed few more a hop. At 642 with a cold face (634
+  # without) with event memory's come-round notice (kumbukumbu/memory#20):
+  # her event nouns found by their recorded entries and read by name,
+  # eight statements a turn, as on its own branch (499 to 507).
+  @budget 650
 
   setup do
     witness = Fixtures.account!()
