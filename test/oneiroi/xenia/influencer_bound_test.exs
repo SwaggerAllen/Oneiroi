@@ -50,7 +50,7 @@ defmodule Oneiroi.Xenia.InfluencerBoundTest do
 
   defp open(c, attrs),
     do:
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         c.h,
         Map.merge(
           %{

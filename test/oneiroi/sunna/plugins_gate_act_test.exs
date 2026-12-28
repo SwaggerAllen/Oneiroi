@@ -81,7 +81,7 @@ defmodule Oneiroi.Sunna.PluginsGateActTest do
 
   defp task!(ctx, slug, layers) do
     {:ok, n} =
-      Service.open_task(
+      Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "q",
@@ -230,7 +230,7 @@ defmodule Oneiroi.Sunna.PluginsGateActTest do
     :ok = Service.define_template(ctx.h, "day", %{title: "Day", layers: day(ctx)}, ctx.andrew)
 
     open = fn slug, layers ->
-      Service.open_task(
+      Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "q",

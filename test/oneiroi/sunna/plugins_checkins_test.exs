@@ -395,7 +395,7 @@ defmodule Oneiroi.Sunna.PluginsCheckinsTest do
   test "A81: opened by hand, a check-in has a backlog place, and her note leaves the time out",
        c do
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         c.h,
         %{
           project: "check-ins",
@@ -603,7 +603,7 @@ defmodule Oneiroi.Sunna.PluginsCheckinsTest do
   # ---- wave 2: what the integrated tree leaves to finish ----
 
   defp by_hand(c, actor, settings \\ %{}) do
-    Sunna.queue_open_task(
+    Oneiroi.Fixtures.queue_open_task(
       c.h,
       %{
         project: "check-ins",
@@ -860,7 +860,7 @@ defmodule Oneiroi.Sunna.PluginsCheckinsTest do
 
   defp her_checkin_by_hand(c, slug) do
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         c.h,
         %{
           project: "check-ins",

@@ -56,7 +56,7 @@ defmodule Oneiroi.Sunna.PluginsGatesServiceTest do
     ]
 
   defp open(ctx, slug, extra \\ %{}) do
-    Service.open_task(
+    Fixtures.queue_open_task(
       ctx.h,
       Map.merge(
         %{
@@ -136,7 +136,7 @@ defmodule Oneiroi.Sunna.PluginsGatesServiceTest do
   test "A4 and A30: the drop's one line on the history, and the sheet's states with the person and note behind them",
        ctx do
     {:ok, n} =
-      Service.open_task(
+      Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "q",

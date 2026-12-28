@@ -112,7 +112,7 @@ defmodule Oneiroi.Xenia.InfluencerQueueTest do
 
   defp by_hand!(c, slug, template \\ "influencer-day") do
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         c.h,
         %{
           project: "outreach",
@@ -373,7 +373,7 @@ defmodule Oneiroi.Xenia.InfluencerQueueTest do
 
     # Her line takes nothing today: a draft of hers in the backlog waits.
     {:ok, own} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         c.h,
         %{
           project: "outreach",
@@ -656,7 +656,7 @@ defmodule Oneiroi.Xenia.InfluencerQueueTest do
     at(c, ~U[2026-12-10 06:00:00.000000Z])
 
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         c.h,
         %{
           project: "check-ins",
