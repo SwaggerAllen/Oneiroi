@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fail, installApi, type ApiMocks } from '../../../stories/mockApi';
 import { draftKey, useDraft, useDrafts } from '../../state/drafts';
 import { SubjectContext, type Subject } from '../../state/resident';
-import { CitePlus } from './CitePlus';
+import { CitePlus, WithCite } from './CitePlus';
+import { TextArea } from '../../settings/common';
 import { ProposeFromReach } from './ProposePromotion';
 import { loadRecent, remember } from './recent';
 import type { CiteScope } from './scope';
@@ -977,5 +978,47 @@ describe('round 2 (195.10): what the server answers, and failures said', () => {
     fireEvent.click(await option('50.8/q1 Which way · Fifty'));
     expect((await preview()).textContent).toBe(`house/strut@${SRV}:question/50.8/q1`);
     expect((insertButton() as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
+describe('no "+" beside an input that is disabled (client#47)', () => {
+  // The "+" drawn beside this input itself: a child of the wrapper around the input's own box.
+  const plusBeside = (el: HTMLElement) => Array.from((el.closest('label') ?? el).parentElement!.parentElement!.children).find((c) => c.matches('button[aria-label="Add a citation"]')) ?? null;
+
+  it("Settings' shared TextArea shows its \"+\" only while it can be typed in", () => {
+    installApi(base());
+    const { rerender } = render(
+      <Frame subject={HOUSE}>
+        <TextArea cite label="Words" value="" onChange={() => undefined} />
+      </Frame>,
+    );
+    expect(plusBeside(screen.getByLabelText('Words'))).not.toBeNull();
+    rerender(
+      <Frame subject={HOUSE}>
+        <TextArea cite label="Words" value="" onChange={() => undefined} disabled />
+      </Frame>,
+    );
+    expect(plusBeside(screen.getByLabelText('Words'))).toBeNull();
+  });
+
+  it('WithCite hides its "+" while disabled, and an open picker closes with it', () => {
+    installApi(base());
+    const at = (disabled: boolean) => (
+      <WithCite value="" onChange={() => undefined} disabled={disabled}>
+        <textarea aria-label="words" value="" onChange={() => undefined} disabled={disabled} />
+      </WithCite>
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const frame = (n: ReactNode) => (
+      <QueryClientProvider client={client}>
+        <SubjectContext.Provider value={HOUSE}>{n}</SubjectContext.Provider>
+      </QueryClientProvider>
+    );
+    const { rerender } = render(frame(at(false)));
+    expect(plusBeside(box('words'))).not.toBeNull();
+    openPicker();
+    rerender(frame(at(true)));
+    expect(plusBeside(box('words'))).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Add a citation' })).toBeNull();
   });
 });

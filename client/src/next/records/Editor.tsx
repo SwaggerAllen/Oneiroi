@@ -75,6 +75,8 @@ export function Editor({ residentId, path, onDone }: { residentId: string; path:
   };
 
   const changed = loaded && text !== read.data.content;
+  // Before the file loads and once the lease is taken the text can't be typed in, so it takes no citation either.
+  const locked = !loaded || taken !== null;
 
   return (
     <ScrollArea label={`Editing ${path}`}>
@@ -93,7 +95,7 @@ export function Editor({ residentId, path, onDone }: { residentId: string; path:
                 ? 'You hold this file while you write; it renews as you type.'
                 : 'Taking the lease…'}
         </div>
-        <WithCite value={text} onChange={(t: string) => {
+        <WithCite disabled={locked} value={text} onChange={(t: string) => {
             setText(t);
             draft.current = t;
             typed.current = Date.now();
@@ -102,7 +104,7 @@ export function Editor({ residentId, path, onDone }: { residentId: string; path:
             id="editor-text"
             className={css.editor}
             value={text}
-            disabled={!loaded || taken !== null}
+            disabled={locked}
             onChange={(e) => {
               setText(e.target.value);
               draft.current = e.target.value;

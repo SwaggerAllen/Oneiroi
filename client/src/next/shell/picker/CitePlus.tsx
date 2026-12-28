@@ -122,8 +122,12 @@ export function CitePlus({
   );
 }
 
-/** A text area drawn by its own screen with its "+" beside it: the picker's input is the one text area inside. */
-export function WithCite({ children, ...plus }: Omit<Parameters<typeof CitePlus>[0], 'target'> & { children: ReactNode }) {
+/**
+ * A text area drawn by its own screen with its "+" beside it: the picker's input is the one text area inside.
+ * `disabled` is the text area's own: while it holds, no "+" is shown (as the shared `TextArea`'s), since an
+ * Insert would change words that can't be typed in, and an open picker closes with it.
+ */
+export function WithCite({ children, disabled = false, ...plus }: Omit<Parameters<typeof CitePlus>[0], 'target'> & { children: ReactNode; disabled?: boolean }) {
   const wrap = useRef<HTMLDivElement>(null);
   const target = useMemo<RefObject<HTMLTextAreaElement | null>>(
     () => ({
@@ -138,7 +142,7 @@ export function WithCite({ children, ...plus }: Omit<Parameters<typeof CitePlus>
       <div ref={wrap} className={css.grow}>
         {children}
       </div>
-      <CitePlus target={target} {...plus} />
+      {!disabled && <CitePlus target={target} {...plus} />}
     </div>
   );
 }

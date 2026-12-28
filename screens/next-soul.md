@@ -259,3 +259,4 @@ never counts as use. A withheld target reveals no title or excerpt.
 Built. The picker itself is screen:next-shell's (client#47 to client#51).
 
 - **"+" beside the notes for her**: the agreement page's Note, Between's correction and Note, Character's Note, a file edit's Note and a note action's Note, her workspace (client#47, client#50). Not on the agreement's own prose or an amended agreement, a contract both sign.
+- **"+" beside a file edit's file**, "<file>, as you propose it", her workspace: words she reads, so the rule gives it one; not shown while the file is still being read and the text area is disabled.

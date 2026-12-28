@@ -48,14 +48,16 @@ export function FileEdit({ file, onDone }: { file: string; onDone: () => void })
           </>
         ) : (
           <>
-            <textarea
-              className={css.editor}
-              rows={20}
-              value={value ?? ''}
-              disabled={value === null}
-              onChange={(e) => setText(e.target.value)}
-              aria-label={`${file}, as you propose it`}
-            />
+            <WithCite disabled={value === null} value={value ?? ''} onChange={setText}>
+              <textarea
+                className={css.editor}
+                rows={20}
+                value={value ?? ''}
+                disabled={value === null}
+                onChange={(e) => setText(e.target.value)}
+                aria-label={`${file}, as you propose it`}
+              />
+            </WithCite>
             <WithCite value={note} onChange={setNote}>
               <textarea className={css.noteBox} rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder={`What you changed, and why, for ${name} to read`} aria-label="Note" />
             </WithCite>

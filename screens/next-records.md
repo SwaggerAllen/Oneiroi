@@ -270,6 +270,7 @@ resident's. Filter the snapshot by any displayed field or refresh it to read aga
 
 Built. The picker itself is screen:next-shell's (client#47 to client#51).
 
-- **"+" in the records editor and in Add a document** (client#47, client#50), her workspace.
+- **"+" in the records editor and in Add a document** (client#47, client#50), her workspace. The editor's is not shown while its text area is disabled: before the file loads (an Insert then would save a draft of the citation alone, hiding the file's text, and Save would write it over the document) and once the lease is taken.
+- **No "+" on a memory report's exact words or its account**: the exact words must match the version shown, and the account is the platform's to read and carries no citation.
 - **Propose promotion on the viewer** (client#51): when a citation opens one of her documents here and it reads `promotable`, her witness sees **Propose promotion** under the document's title; the page's address carries no pin, so the letter names the commit the reach read answers.
 - **Chips naming this server** link as their short form does (client#46).
