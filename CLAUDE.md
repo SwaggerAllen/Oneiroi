@@ -292,6 +292,29 @@ both author-owned, so a ticket cannot raise it. Tests: no network, ever;
 pass can hide a harness that only works as root, so run the block that
 way before trusting a local green.
 
+### How a change is tested (beyond the gates)
+
+Set after task #65 took eight review rounds, each finding another case of
+one fault (12-28):
+
+- **A privacy or audience rule is tested as a property.** Generate
+  sequences of acts mixing what a reader can and cannot reach, and assert
+  the reader's view equals the view of the same sequence with the
+  unreachable acts removed (non-interference). Named cases stay beside it;
+  they are examples, not the proof.
+- **A fault is fixed as a class.** For every fault a review or test names,
+  find its cause and every other place that cause applies, fix them in the
+  same round, and list them in the PR description (cause, places checked).
+- **Behaviour is tested through its real read paths.** What a change adds
+  or touches gets at least one test through each path that reads it
+  (recall, traversal and the splat, the page or API route, export), not
+  only the module that computes it. After merging staging, look for rules
+  that moved files, not only for conflicts: a clean merge can drop a kind
+  from a list the PR's tests never reach.
+- **It is run by hand before it is called done.** Exercise the change in
+  the running app (`bin/dev`, the dev account, the Playwright scripts)
+  and say in the PR what was done and seen.
+
 ## Load-bearing invariants (the ones agents trip on)
 
 - Every system adopts `use Oneiroi.System, slug: :<name>` and declares its
