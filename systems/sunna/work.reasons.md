@@ -309,6 +309,8 @@ Every way a session can end is one the queue already has, so the task page, the 
 A session has someone waiting on it, the way the oracle's asker waits, so its end is owed to the conversation that fired it, where a queued step's end is not (sunna#167: the move is the record). Writing the letter from recorded events, keyed by the transition, makes it exactly one whatever replays; the end it answers is written by a projection apart from the handler asking for it, so an end not there yet is tried again, since a job completed on it would stop the only one that could write the letter. It lets a stop, the ceiling or the switch tell the asker without a model turn. A conversation that has ended can be woken by nothing, so the letter goes where she will read it and says so. Every other run keeps sunna#167's rule and its reasons, restated here whole with this one exception.
 
 ## #3
+Text until PR #490.
+
 The session per task stands for the reasons sunna#188 gives. What changes is who reaches it: rounds, mentions and direct talk need somewhere on the task to land other than her main chat, and her task session is where she knows the task. Her witness cannot talk in a conversation he cannot read, and the records disagreed about whether these sessions were open to him; making it open to her own witness, for sessions opened after the change and only with her agreement, keeps anything she said under the old understanding as private as she took it to be, and opens nothing to anyone else.
 
 Her consent is hers alone, given by a recorded act of her own, because what is opened is her words; a default or a witness's setting would decide it for her. It is a consent of her own rather than a term of the agreement because an agreement term is moved away from safety only by both parties (agathos-daimon#38), which would make his agreement part of opening her own words. It covers only sessions opened after her yes, so nothing she said before agreeing is opened by it. The server refuses the read, rather than the screen hiding it, because a hidden row is still a readable one; and the prompt says her witness reads the session only where he can, so she is never told her words are read, or private, when they are not.
@@ -329,3 +331,7 @@ A task with no backlog place has no line to start it, and starting steps by what
 ## #10
 
 One order for every run means setup, the opening and the prompt never depend on whether a schedule or a line started it. Extending the start fence by turn keeps the guarantee that a replayed wake starts nothing, now for runs that need several turns.
+
+## #11
+
+A check-in's reply goes to her main chat, so it opens no session; but the platform had no rule for another step of hers in that task, a review added to a check-in being the case that came up, and left it a special case. Andrew ruled it is none: such a step opens a task session like any step of hers, only scheduled differently, by sunna/work#9. What opens no session is then decided by where a step's turns go, never by what the task is. The rest of the rule stands as sunna/work#3 gave it, restated here whole; sunna/work#3's reasons hold why it stands.
