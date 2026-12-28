@@ -12,9 +12,9 @@ defmodule Oneiroi.Brain.SplatToolTest do
 
   import Ecto.Query, only: [from: 2]
 
+  alias Commanded.Event.Upcaster
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
-  alias Commanded.Event.Upcaster
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.Notices
   alias Oneiroi.Brain

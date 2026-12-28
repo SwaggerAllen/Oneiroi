@@ -74,23 +74,31 @@ defmodule Oneiroi.Seshat.Citations.Links do
   # A unit of the house she reads citing another unit of it in its own
   # words (kumbukumbu/traversal#5, kumbukumbu/retrieval#14): both named
   # by their current house citations, a name without its revision
-  # reaching the unit as it now stands. Nothing once she cannot read the
-  # house: a hold or a departure closes it (kumbukumbu/retrieval#2).
+  # reaching the unit as it now stands; the units are read by name,
+  # never the house whole (kumbukumbu/retrieval#7). Out of a unit only:
+  # what cites a unit would be the house read whole. Nothing once she
+  # cannot read the house: a hold or a departure closes it
+  # (kumbukumbu/retrieval#2).
   defp houses(_resident_id, [], _side), do: []
+  defp houses(_resident_id, _targets, :to), do: []
 
-  defp houses(resident_id, targets, side) do
-    %{names: names, texts: texts} = HouseholdPort.impl().unit_texts(resident_id)
-    named = for t <- targets, c = names[t], c != nil, uniq: true, do: c
-    wanted = MapSet.new(named)
-    sources = if side == :from, do: Map.take(texts, named), else: texts
+  defp houses(resident_id, targets, :from) do
+    house = HouseholdPort.impl()
+    %{texts: texts} = house.unit_texts(resident_id, targets)
 
-    for {from, text} <- sources,
-        {occ, ordinal} <- text |> Canonical.spans() |> Enum.with_index(1),
-        is_nil(occ[:malformed]) and local?(occ[:server]),
-        to = names[occ.string],
+    said =
+      for {from, text} <- texts,
+          {occ, ordinal} <- text |> Canonical.spans() |> Enum.with_index(1),
+          String.starts_with?(occ.scope || "", "house/"),
+          is_nil(occ[:malformed]) and local?(occ[:server]),
+          do: {from, occ.string, ordinal}
+
+    %{names: names} = house.unit_texts(resident_id, said |> Enum.map(&elem(&1, 1)) |> Enum.uniq())
+
+    for {from, string, ordinal} <- said,
+        to = names[string],
         to != nil and to != from,
-        side == :from or MapSet.member?(wanted, to),
-        do: %{from: from, to: to, ordinal: ordinal, string: occ.string, via: nil, record: nil}
+        do: %{from: from, to: to, ordinal: ordinal, string: string, via: nil, record: nil}
   end
 
   # ---- the records nobody edits ----

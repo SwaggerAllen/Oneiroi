@@ -33,6 +33,14 @@ defmodule Oneiroi.Kumbukumbu.Memory.Records do
   @callback recall_history(String.t(), [String.t()]) :: map()
 
   @doc """
+  `recall_metadata_many/2` for house targets, read from the named units'
+  rows alone, never the house whole, for a traversal's hops
+  (kumbukumbu/retrieval#7, #14): a unit of a house she cannot read
+  answers unlabelled.
+  """
+  @callback house_metadata_named(String.t(), [String.t()]) :: map()
+
+  @doc """
   Of the noun documents `nouns` (`noun/<id>`, no slug), those that exist
   for `audience` (kumbukumbu/memory#3): some name of theirs reaches it,
   decided part by part by the one decision. A noun none of whose names

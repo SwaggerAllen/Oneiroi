@@ -1711,6 +1711,12 @@ defmodule Oneiroi.Seshat do
     do: Citations.at_write_check_fields(writer, fields, keys)
   )
 
+  @doc "Memory's records port: house targets' metadata read from the named units alone, for a traversal's hops (kumbukumbu/retrieval#14)."
+  @impl Oneiroi.Kumbukumbu.Memory.Records
+  defexport(house_metadata_named(id, targets),
+    do: Citations.HouseholdPort.impl().unit_metadata_named(id, targets)
+  )
+
   @doc "Memory's records port: her authored citations out of `targets` or into them, for a traversal (kumbukumbu/traversal#5)."
   @impl Oneiroi.Kumbukumbu.Memory.Records
   defexport(citation_links(resident_id, targets, side),

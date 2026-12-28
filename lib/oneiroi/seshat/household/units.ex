@@ -126,23 +126,38 @@ defmodule Oneiroi.Seshat.Household.Units do
   end
 
   @doc """
-  Her house's current units' words, for the citations a traversal
-  follows out of them (kumbukumbu/traversal#5): `names`, every name a
-  target may give a current unit, to its citation; `texts`, each current
-  unit's words by its citation. Nothing once she cannot read the house.
+  `metadata/2` read from the named units' rows alone (seshat/household#5),
+  never the house whole, for a traversal's hops (kumbukumbu/retrieval#7):
+  a unit not current, not named or in a house she cannot read answers
+  unlabelled.
   """
-  def texts(id) do
-    case load(Actor.new(:resident, id)) do
-      {:ok, _, rows} ->
-        current = for r <- rows, r.current, is_binary(r.citation), do: r
+  def metadata_named(id, targets), do: metadata_from(lookup(named_rows(id, targets)), targets)
 
-        names =
-          for {name, r} <- lookup(current), is_binary(name), into: %{}, do: {name, r.citation}
+  @doc """
+  The current units `targets` name, for the citations a traversal
+  follows out of them (kumbukumbu/traversal#5): `names`, each target
+  naming a current unit, to its citation; `texts`, each such unit's
+  words by its citation. Read from their rows (seshat/household#5),
+  never the house whole; nothing once she cannot read the house.
+  """
+  def texts(id, targets) do
+    rows = for r <- named_rows(id, targets), is_binary(r.citation), do: r
+    look = lookup(rows)
+    names = for t <- targets, r = look[t], r != nil, into: %{}, do: {t, r.citation}
+    %{names: names, texts: Map.new(rows, &{&1.citation, &1.text || ""})}
+  end
 
-        %{names: names, texts: Map.new(current, &{&1.citation, &1.text || ""})}
+  # The current units `targets` name, each with its citation, read from
+  # their rows for a member: none for one who cannot read the house.
+  defp named_rows(_id, []), do: []
+
+  defp named_rows(id, targets) do
+    case Workspace.reading(Actor.new(:resident, id), &{:ok, &1}) do
+      {:ok, w} ->
+        Enum.map(Workspace.house_units_named(w, targets), &Workspace.house_unit_cite(&1, w.slug))
 
       _none ->
-        %{names: %{}, texts: %{}}
+        []
     end
   end
 

@@ -1360,7 +1360,14 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
 
   defp splat_others(memo, resident_id, prefix, current, audience, others) do
     keys = Enum.map(others, &String.replace_prefix(&1, prefix, ""))
-    metas = Retrieval.common_recall_metadata_many(resident_id, keys)
+    {houses, own} = Enum.split_with(keys, &String.starts_with?(&1, "house/"))
+    # A house unit is read by name, never the house whole (kumbukumbu/retrieval#7).
+    metas =
+      Map.merge(
+        if(own == [], do: %{}, else: Retrieval.common_recall_metadata_many(resident_id, own)),
+        house_metadata(resident_id, houses)
+      )
+
     permitted = Retrieval.common_recall_permitted_keys(resident_id, metas, current)
     # A house unit is named by its house citation whole (kumbukumbu/retrieval#14).
     kept = for k <- permitted, do: if(String.starts_with?(k, "house/"), do: k, else: prefix <> k)
@@ -1381,6 +1388,11 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
         kept
     end
   end
+
+  defp house_metadata(_resident_id, []), do: %{}
+
+  defp house_metadata(resident_id, houses),
+    do: Config.fetch!(:kumbukumbu, :records).house_metadata_named(resident_id, houses)
 
   defp nouns_for(resident_id, prefix, kept, audience, {allowed, withheld}) do
     nouns = for c <- kept, "noun/" <> _ = t <- [unprefix(c, prefix)], do: t

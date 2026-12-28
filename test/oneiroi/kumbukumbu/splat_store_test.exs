@@ -12,10 +12,10 @@ defmodule Oneiroi.Kumbukumbu.SplatStoreTest do
   alias Commanded.Event.Upcaster
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Apsu.Notices
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.{Conversations, Readback, Traversal}
-  alias Oneiroi.Apsu.Notices
   alias Oneiroi.Kumbukumbu.Edges.Learning
   alias Oneiroi.Kumbukumbu.Edges.Projectors.EdgesRefold
   alias Oneiroi.Kumbukumbu.Events.RetrievalRecorded

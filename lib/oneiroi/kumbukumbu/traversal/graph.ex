@@ -133,10 +133,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
   def parse(slug, citation) do
     case Expression.elements(citation) do
       [^slug, "bookmark", n] ->
-        case Integer.parse(n) do
-          {number, ""} when number > 0 -> {:bookmark, number}
-          _other -> :none
-        end
+        bookmark_number(n)
 
       [^slug, "transcript", key, ref] ->
         {:turn, key, ref}
@@ -144,7 +141,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
       # A unit of a house she reads, by its house citation whole
       # (kumbukumbu/retrieval#14): her access is decided where it is read.
       ["house/" <> house, kind | [_ | _] = segs] when house != "" ->
-        if kind != "" and "" not in segs, do: {:record, "house", citation}, else: :none
+        house_unit(citation, [kind | segs])
 
       [^slug, kind | [_ | _] = segs] when kind not in ["bookmark", "transcript"] ->
         if Retrieval.common_recall_admits_kind?(kind) and "" not in segs,
@@ -155,6 +152,16 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
         :none
     end
   end
+
+  defp bookmark_number(n) do
+    case Integer.parse(n) do
+      {number, ""} when number > 0 -> {:bookmark, number}
+      _other -> :none
+    end
+  end
+
+  defp house_unit(citation, segs),
+    do: if("" in segs, do: :none, else: {:record, "house", citation})
 
   # ---- nodes ----
 
@@ -181,10 +188,15 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
   defp record_nodes(_resident_id, []), do: %{}
 
   defp record_nodes(resident_id, records) do
+    {houses, own} =
+      records |> Enum.map(&elem(&1, 2)) |> Enum.uniq() |> Enum.split_with(&house?/1)
+
+    # A house unit is read by name, never the house whole
+    # (kumbukumbu/retrieval#7, #14).
     meta =
-      records_port().recall_metadata_many(
-        resident_id,
-        records |> Enum.map(&elem(&1, 2)) |> Enum.uniq()
+      Map.merge(
+        if(own == [], do: %{}, else: records_port().recall_metadata_many(resident_id, own)),
+        if(houses == [], do: %{}, else: records_port().house_metadata_named(resident_id, houses))
       )
 
     for {c, kind, t} <- records,
@@ -194,6 +206,8 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
       {c, %{kind: node_kind(kind), time: [revision_micros(meta[t][:revision]), 0]}}
     end
   end
+
+  defp house?(target), do: String.starts_with?(target, "house/")
 
   @named ~w(journal scenes position letter noun observation alias house)
   defp node_kind(kind) when kind in @named, do: kind
