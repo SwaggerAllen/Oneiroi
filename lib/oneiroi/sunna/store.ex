@@ -42,6 +42,8 @@ defmodule Oneiroi.Sunna.Store do
       field(:project, :string)
       field(:roles, :map)
       field(:holds, {:array, :string})
+      # Its steps' settings by template position (sunna/queue#36).
+      field(:settings, :map)
       field(:changed_day, :string)
       field(:last_day, :string)
       field(:last_outcome, :string)

@@ -134,7 +134,8 @@ defmodule Oneiroi.Gaia.Household.Checkins do
             time: e.time,
             template: e.template,
             project: e.project,
-            roles: e.roles
+            roles: e.roles,
+            settings: e.settings
           })
     }
 
@@ -170,7 +171,7 @@ defmodule Oneiroi.Gaia.Household.Checkins do
 
   # A house check-in's schedule fields, nil on one set before version 2.
   defp schedule(nil), do: nil
-  defp schedule(c), do: Map.merge(%{template: nil, project: nil, roles: nil}, c)
+  defp schedule(c), do: Map.merge(%{template: nil, project: nil, roles: nil, settings: nil}, c)
 
   defp current?(%{label: label, time: time}, %{"label" => label, "time" => time}), do: true
   defp current?(_, _), do: false
@@ -193,7 +194,8 @@ defmodule Oneiroi.Gaia.Household.Checkins do
             time: c.time,
             template: c.template,
             project: c.project,
-            roles: c.roles
+            roles: c.roles,
+            settings: c.settings
           } ->
         []
 
@@ -207,7 +209,8 @@ defmodule Oneiroi.Gaia.Household.Checkins do
           time: c.time,
           template: c.template,
           project: c.project,
-          roles: c.roles
+          roles: c.roles,
+          settings: c.settings
         }
     end
   end

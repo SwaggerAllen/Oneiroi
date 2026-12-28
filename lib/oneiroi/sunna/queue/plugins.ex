@@ -242,7 +242,17 @@ defmodule Oneiroi.Sunna.Queue.Plugins do
               key: ref,
               verbs: m.verbs,
               holders: Enum.map(m.holders, &to_string/1),
-              gated: Rules.plugins_gated?(%{plugin: ref})
+              gated: Rules.plugins_gated?(%{plugin: ref}),
+              # What a template or a schedule may give it (sunna/queue#36).
+              settings:
+                for s <- m.settings do
+                  %{
+                    key: to_string(s.name),
+                    kind: to_string(s.kind),
+                    bound: s[:bound],
+                    witness_only: s.set_by == [:witness]
+                  }
+                end
             }
           end,
         asks:

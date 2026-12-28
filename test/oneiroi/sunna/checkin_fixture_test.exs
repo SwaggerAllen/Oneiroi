@@ -35,8 +35,15 @@ defmodule Oneiroi.Sunna.CheckinFixtureTest do
              %Oneiroi.Gaia.Events.HouseCheckinsConverted{
                schedules: [%{template: "house-checkin"}]
              },
-             %Oneiroi.Sunna.Events.Queue.TaskNumbered{placed: nil, slug: "morning"}
+             %Oneiroi.Sunna.Events.Queue.TaskNumbered{placed: nil, slug: "morning"} | _
            ] = decode(@schedules)
+  end
+
+  test "queue#36: a schedule set before it gave its steps settings reads as giving none" do
+    assert [
+             %Events.CheckinSet{template: "community-day", holds: [], settings: nil},
+             %Oneiroi.Gaia.Events.HouseCheckinSet{template: "house-checkin", settings: nil}
+           ] = @schedules |> decode() |> Enum.drop(5)
   end
 
   test "old events have no snapshot and replay of the work stream retains the sole turn" do

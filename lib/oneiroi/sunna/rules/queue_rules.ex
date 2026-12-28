@@ -558,7 +558,7 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   defp settings_words(declared),
     do: ": its plugin's are #{declared |> Map.keys() |> Enum.join(", ")}"
 
-  defp setting_value_ok?(%{kind: :text} = d, v),
+  defp setting_value_ok?(%{kind: kind} = d, v) when kind in [:text, :string],
     do: is_binary(v) and (is_nil(d[:bound]) or String.length(v) <= d.bound)
 
   defp setting_value_ok?(%{kind: :integer} = d, v),

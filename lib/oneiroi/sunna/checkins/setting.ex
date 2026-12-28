@@ -13,10 +13,12 @@ defmodule Oneiroi.Sunna.Checkins.Setting do
   alias Oneiroi.Gaia
   alias Oneiroi.Sunna.Checkins.Claims
   alias Oneiroi.Sunna.Checkins.Conversion
+  alias Oneiroi.Sunna.Error
+  alias Oneiroi.Sunna.Queue
   alias Oneiroi.Sunna.Rules
   alias Oneiroi.Sunna.Schedules
 
-  @doc "A resident's schedule set: `template:`, `project:`, `roles:`, `holds:` beside `parts:` and `prompt:`."
+  @doc "A resident's schedule set: `template:`, `project:`, `roles:`, `holds:` and `settings:` beside `parts:` and `prompt:`."
   def resident(resident_id, key, label, time, %Actor{} = actor, opts \\ []) do
     was = key && Enum.find(Schedules.checkins(resident_id), &(&1.key == key))
     parts = Keyword.get_lazy(opts, :parts, fn -> (was && was.parts) || ["dates"] end)
@@ -25,14 +27,18 @@ defmodule Oneiroi.Sunna.Checkins.Setting do
     # Her roles were named for her template; another one starts from its own.
     roles = pick(opts, if(was && was.template == template, do: was), defaults, :roles)
 
+    h = Claims.household(resident_id)
+
     sched = %{
       template: template,
       project: pick(opts, was, defaults, :project),
       roles: roles,
-      holds: opts[:holds] || holds(template, defaults, was)
+      holds: opts[:holds] || holds(template, defaults, was),
+      settings: settings(opts, was, template)
     }
 
-    with :ok <- fit(Claims.household(resident_id), template, roles, defaults.template) do
+    with :ok <- fit(h, template, roles, defaults.template),
+         :ok <- settings_ok(h, template, sched.settings, actor) do
       Schedules.set_checkin(
         resident_id,
         key,
@@ -56,9 +62,45 @@ defmodule Oneiroi.Sunna.Checkins.Setting do
     was = Map.get(Gaia.house_schedules(h), key)
     defaults = Rules.checkin_house_schedule()
     sched = Map.new([:template, :project, :roles], &{&1, pick(opts, was, defaults, &1)})
+    sched = Map.put(sched, :settings, settings(opts, was, sched.template))
 
     with :ok <- fit(h, sched.template, sched.roles, defaults.template),
+         :ok <- settings_ok(h, sched.template, sched.settings, actor),
          do: Gaia.set_house_checkin(h, key, label, time, actor, Map.to_list(sched))
+  end
+
+  # Its steps' settings (sunna/queue#36), position to name to value:
+  # given, else what it gave the same template, else none. Settings
+  # given for one template are not carried to another.
+  defp settings(opts, was, template) do
+    case opts[:settings] do
+      %{} = given -> stringed(given)
+      _none -> if(was && Map.get(was, :template) == template, do: Map.get(was, :settings)) || %{}
+    end
+  end
+
+  defp stringed(given),
+    do:
+      Map.new(given, fn {position, values} ->
+        {to_string(position),
+         if(is_map(values), do: Map.new(values, fn {k, v} -> {to_string(k), v} end), else: values)}
+      end)
+
+  # Each one its step's plugin lets a schedule give, a witness's setting
+  # only from a witness (sunna/queue#36), at a step the template has.
+  defp settings_ok(nil, _template, _settings, _actor), do: :ok
+
+  defp settings_ok(h, template, settings, %Actor{kind: kind}) do
+    case Queue.schedule_settings_fault(h, template, settings, kind == :witness) do
+      nil ->
+        :ok
+
+      why ->
+        {:error,
+         Error.new(:sunna_queue_setting_refused, :sunna_schedule_setting,
+           named: "#{template}: #{why}"
+         )}
+    end
   end
 
   # Given, else what the schedule had, else the default.

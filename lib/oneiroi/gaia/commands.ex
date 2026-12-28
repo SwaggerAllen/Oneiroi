@@ -253,7 +253,7 @@ defmodule Oneiroi.Gaia.Commands do
 
   defmodule SetHouseCheckin do
     use Oneiroi.Command,
-      fields: [:id, :key, :label, :time, :template, :project, :roles],
+      fields: [:id, :key, :label, :time, :template, :project, :roles, :settings],
       bounds: [template: 80, project: 64]
   end
 
