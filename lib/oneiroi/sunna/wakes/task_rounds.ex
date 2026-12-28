@@ -14,8 +14,9 @@ defmodule Oneiroi.Sunna.Wakes.TaskRounds do
     `task_turn/1`). The build's order: anyone the post names first, in
     the order named; then the others by the task's layers, then its
     owner; last, a resident whose main-chat post started it. The worker
-    (sunna/coder#3) has a turn in the first pass only, when the starting
-    post addresses it, and the round does not wait on it.
+    (sunna/coder#3) has a turn in the first pass when the starting post
+    addresses it, and one more each time a person's post joining the
+    round addresses it again; the round never waits on it.
   - **Its end.** A pass in which nobody posted ends it, leaving no note.
     The witness can stop it. A closed task's round ends at its next turn.
   - **Idempotent.** A turn's end (`turn_ended/4`) moves the round only
@@ -70,6 +71,9 @@ defmodule Oneiroi.Sunna.Wakes.TaskRounds do
 
   # ---- a person's post ----
 
+  @first_pass "A round started in this thread, and this is your turn in its first pass."
+  @addressed_again "A post addresses you in this thread's running round, and this is your one turn for it."
+
   @doc """
   A person's post in a task's thread or a work document thread
   (seshat/turns#2): joins the round running in `thread`, or starts one.
@@ -90,9 +94,15 @@ defmodule Oneiroi.Sunna.Wakes.TaskRounds do
 
     case result do
       {:started, id} ->
-        if post[:worker], do: worker_turn(household_id, post)
+        if post[:worker], do: worker_turn(household_id, post, @first_pass)
         _ = advance(household_id, thread)
         {:started, id}
+
+      # Addressed again while the round runs (seshat/turns#2, sunna/coder#3):
+      # one turn, still not waited on.
+      {:joined, id} ->
+        if post[:worker], do: worker_turn(household_id, post, @addressed_again)
+        {:joined, id}
 
       other ->
         other
@@ -146,8 +156,9 @@ defmodule Oneiroi.Sunna.Wakes.TaskRounds do
     end
   end
 
-  # The worker's first-pass turn (sunna/coder#3): asked, never waited on.
-  defp worker_turn(household_id, post) do
+  # The worker's turn (sunna/coder#3): in a round's first pass, or once
+  # more when a post joining it addresses it again; asked, never waited on.
+  defp worker_turn(household_id, post, note) do
     case Coder.task_worker(household_id, post.task) do
       %{resident_id: id, state: "working"} ->
         _ =
@@ -155,7 +166,7 @@ defmodule Oneiroi.Sunna.Wakes.TaskRounds do
             thread: post.thread,
             reply: post.reply,
             by: name_of(household_id, post.by),
-            note: "A round started in this thread, and this is your turn in its first pass."
+            note: note
           })
 
         :ok
