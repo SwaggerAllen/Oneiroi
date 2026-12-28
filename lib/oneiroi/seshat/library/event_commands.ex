@@ -979,8 +979,10 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
     found =
       event
       |> EventView.within(zone, DateTime.add(at, -7, :day), DateTime.add(at, 7, :day))
-      |> Enum.filter(&(&1.occurrence == nil and String.contains?(&1.key, "@")))
-      |> Enum.filter(&(DateTime.compare(&1.interval.from, effective) != :lt))
+      |> Enum.filter(
+        &(&1.occurrence == nil and String.contains?(&1.key, "@") and
+            DateTime.compare(&1.interval.from, effective) != :lt)
+      )
       |> Enum.map(&{abs(DateTime.diff(&1.interval.from, at)), &1})
       |> Enum.sort_by(&elem(&1, 0))
 
