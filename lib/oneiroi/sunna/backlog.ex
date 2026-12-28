@@ -41,6 +41,9 @@ defmodule Oneiroi.Sunna.Backlog do
   @doc "See `Board.classified/2`."
   defexport(board_classified(task, labels), do: Board.classified(task, labels))
 
+  @doc "The batch a task would join on a board (sunna/backlog#3): `{n, rule}` or `{nil, nil}`."
+  defexport(board_claim_on(board, task), do: Board.claim_on(board, task))
+
   @doc "See `Board.entries/1`."
   defexport(board_entries(board), do: Board.entries(board))
 

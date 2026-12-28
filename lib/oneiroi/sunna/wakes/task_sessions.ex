@@ -53,6 +53,24 @@ defmodule Oneiroi.Sunna.Wakes.TaskSessions do
     do: line(e, metadata, "merged", %{"sha" => e.sha})
 
   def handle(%E.ActivityDone{} = e, metadata), do: line(e, metadata, "done", %{"pin" => e.pin})
+
+  # Triage's lines (sunna/queue#9, #11): a fold tells the step it held
+  # and the step that owes its work, live or not; a held close returned
+  # tells its step; a spin-off dropped tells the source it waited on it.
+  def handle(%E.TaskFolded{} = e, metadata),
+    do:
+      line(e, metadata, "folded", %{
+        "filing" => e.filing,
+        "owing" => e.owing,
+        "words" => e.line
+      })
+
+  def handle(%E.HeldCloseEnded{how: "returned"} = e, metadata),
+    do: line(e, metadata, "returned", %{"note" => e.note})
+
+  def handle(%E.TaskWaitCleared{how: "dropped"} = e, metadata),
+    do: line(Map.put(e, :act, nil), metadata, "unpaused", %{"on" => e.on, "note" => e.note})
+
   def handle(_event, _metadata), do: :ok
 
   # One job an event: its id, since two moves can share an instant.

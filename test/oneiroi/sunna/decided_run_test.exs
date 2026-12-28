@@ -43,7 +43,7 @@ defmodule Oneiroi.Sunna.DecidedRunTest do
   # A draft of his, then her review of it, thrown back to the draft.
   defp open_reviewed(ctx, review \\ %{}) do
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "p",

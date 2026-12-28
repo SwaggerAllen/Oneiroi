@@ -537,6 +537,9 @@ A session writes in her name across the house queue and her library, so whether 
 ## #76
 Dyad and conversation were never decided: nothing inside the dyad is. Listing them as audience kinds let a policy name them to no effect. A stored policy that names one keeps meaning what it always meant, which is nothing.
 
+## #77
+A builder who files a find needs to know at that moment that her own close may wait on it and that she may say the source needs it; the template is read every turn.
+
 ## #78
 His goals are his testimony and are now kept as his statement parts, so the file becomes a view of them: the prefix keeps his considered words every turn, what she observes comes back by retrieval, and an edit to the file is refused rather than guessed into statement parts, which could rewrite his words in a way neither chose. A rendering per audience keeps a hidden part hidden on every surface. Readers by heading keep working.
 

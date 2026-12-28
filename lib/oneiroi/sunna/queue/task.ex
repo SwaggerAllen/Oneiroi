@@ -107,6 +107,7 @@ defmodule Oneiroi.Sunna.Queue.Task do
   alias Oneiroi.Sunna.Queue.Task.Rests
   alias Oneiroi.Sunna.Queue.Task.Review
   alias Oneiroi.Sunna.Queue.Task.Session
+  alias Oneiroi.Sunna.Queue.Task.Triage
   alias Oneiroi.Sunna.Queue.Task.Waits
   alias Oneiroi.Sunna.Queue.Task.Work
   alias Oneiroi.Sunna.Rules
@@ -130,7 +131,8 @@ defmodule Oneiroi.Sunna.Queue.Task do
     Listening,
     Binding,
     Rests,
-    Session
+    Session,
+    Triage
   ]
 
   @doc "The parts the aggregate's clauses are split into (sunna#136)."
@@ -146,7 +148,7 @@ defmodule Oneiroi.Sunna.Queue.Task do
 
     with true <- Rules.task_head_valid?(c) || Rules.task_head_invalid(),
          {:ok, layers} <- Rules.opening(c, n) do
-      %E.TaskOpened{
+      opened = %E.TaskOpened{
         actor: c.actor,
         at: c.at,
         id: c.id,
@@ -166,6 +168,10 @@ defmodule Oneiroi.Sunna.Queue.Task do
         template_version: c.template_version,
         session: c.session
       }
+
+      # An agent's filing, or a witness's own, is recorded with its
+      # opening (sunna/queue#6).
+      [opened | Triage.filed(c)]
     end
   end
 
@@ -179,14 +185,32 @@ defmodule Oneiroi.Sunna.Queue.Task do
   # step ends the listen first (sunna#216). A rest's own commands are its
   # part's; every other command lifts the resting steps it touches after
   # its own events (sunna#225).
+  # A held close taken up when what held it has gone, with the head read
+  # for it now (sunna/queue#7, #11): decided again through every guard
+  # here. One still held, or none, is left as it is.
+  def execute(%__MODULE__{} = s, %C.TakeHeldClose{} = c) do
+    task = s.tasks[c.task]
+
+    if task && Triage.free?(task, c.act),
+      do: Triage.take(s, c, c.act, c.head, &apply/2, &execute/2),
+      else: []
+  end
+
+  # Triage's guard runs around every other (sunna/queue#6, #7, #10, #11):
+  # the command's own guards decide first, and only a close they accept
+  # is held.
   def execute(%__MODULE__{} = s, %command{} = c) do
     with :ok <- scheduled_move(s, c), :ok <- Questions.refuse_move(s, c) do
-      s
-      |> Marks.around(c, fn -> dispatch_part(part!(command, :handles), s, c) end, &apply/2)
-      # A delegated session's terminal transition, in the same command
-      # (sunna#268).
-      |> Session.ended(s, c, &apply/2)
+      Triage.around(s, c, &run_command(s, command, &1), &apply/2, &execute/2)
     end
+  end
+
+  defp run_command(s, command, c) do
+    s
+    |> Marks.around(c, fn -> dispatch_part(part!(command, :handles), s, c) end, &apply/2)
+    # A delegated session's terminal transition, in the same command
+    # (sunna#268).
+    |> Session.ended(s, c, &apply/2)
   end
 
   defp scheduled_move(s, c) do

@@ -71,7 +71,7 @@ defmodule Oneiroi.Sunna.WorkCareHoldTest do
     :ok = Sunna.queue_open_project(h, %{slug: "p", name: "P"}, me)
 
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         h,
         %{
           project: "p",
@@ -594,7 +594,7 @@ defmodule Oneiroi.Sunna.WorkCareHoldTest do
   # it beside the first (sunna#264).
   defp task!(ctx, slug) do
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "p",
