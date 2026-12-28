@@ -1595,6 +1595,62 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     splatted(turn, slug, index, anchors, result)
   end
 
+  @doc """
+  A splat's run taken up again (kumbukumbu/traversal#6): its own
+  `anchors` (as `Oneiroi.Kumbukumbu.memory_splat/4` takes them), each
+  checked again under her rights now and dropped, never replaced, where
+  she can no longer open it; `draws` as citation sources; `carried`
+  never shown again; in `room` and for the turn's audience
+  (`composed_for`), by the turn's expression and limits (`splat`).
+  Answers the run's record with each record's labels, as `assemble/5`'s
+  traversal carries it, or `:none` when no anchor or draw is left.
+  """
+  @spec continue_splat(map(), String.t(), [map()], keyword()) ::
+          %{expression: String.t(), record: map()} | :none
+  def continue_splat(turn, slug, anchors, opts) do
+    result =
+      Kumbukumbu.memory_splat(
+        turn.resident_id,
+        turn.session_key,
+        anchors,
+        [
+          draws: Keyword.get(opts, :draws, []),
+          carried: Keyword.get(opts, :carried, []),
+          audience: Map.get(turn, :composed_for),
+          room: Keyword.fetch!(opts, :room),
+          recheck: true
+        ] ++ expression_opts(turn)
+      )
+
+    s = result.record["splat"]
+
+    if s["anchors"] == [] and s["draws"] == [] do
+      :none
+    else
+      local = &unslug(slug, &1)
+
+      keys =
+        Enum.map(s["anchors"] ++ s["placed"] ++ (s["waypoints"] || []), &local.(&1["citation"]))
+
+      metas = splat_metas(turn.resident_id, keys)
+      labels = &(get_in(metas, [local.(&1["citation"]), :labels]) || [])
+
+      record =
+        result.record
+        |> update_in(["splat", "anchors"], fn as ->
+          Enum.map(as, &Map.put(&1, "labels", labels.(&1)))
+        end)
+        |> update_in(["splat", "placed"], fn ps ->
+          Enum.map(ps, &Map.put(&1, "labels", labels.(&1)))
+        end)
+        |> update_in(["splat", "waypoints"], fn ws ->
+          Enum.map(ws || [], &Map.put(&1, "labels", labels.(&1)))
+        end)
+
+      %{expression: result.expression, record: record}
+    end
+  end
+
   # The expression the splat runs and whose it is (kumbukumbu/retrieval#11):
   # the tool's call's, else her own default from her next turn on, else the
   # platform's; and the tool's limits and audience as she named it.

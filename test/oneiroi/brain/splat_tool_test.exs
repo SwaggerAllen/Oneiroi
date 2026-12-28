@@ -460,6 +460,177 @@ defmodule Oneiroi.Brain.SplatToolTest do
              "this turn has no default context's splat to continue"
   end
 
+  # Default context's run whose anchor cites three records in word order,
+  # the first kept out or carried, a limit of one line placing the second
+  # and cutting the third.
+  defp cut_room(ctx, kept_out) do
+    first = bookmark(ctx, "c-1", "the far orchard")
+    rest = bookmark(ctx, "c-1", "the old mill by the weir")
+
+    anchor =
+      bookmark(
+        ctx,
+        "c-2",
+        "A black heron crossed the water. See #{b(ctx, kept_out)}, #{b(ctx, first)} and #{b(ctx, rest)}"
+      )
+
+    %{anchor: anchor, first: first, rest: rest}
+  end
+
+  defp default_turn(ctx, opts) do
+    Fake.reply("Yes.", for: ctx.id)
+
+    {:ok, %{turn_ref: ref}} =
+      Run.run(ctx.id, ctx.key, "A black heron crossed the water.", ctx.actor, opts)
+
+    {:ok, sections} = Conversations.context_of({:resident, ctx.id}, ref)
+    index = Enum.find(sections, &(&1.label == "index"))
+    {ref, index.text |> String.split("Reached from them:") |> Enum.at(1, "")}
+  end
+
+  test "continue: 0 keeps default context's room: in a common-room conversation the duet record an anchor cites stays out, the cut common one comes, and the ledger gains no duet (kumbukumbu/traversal#6)",
+       ctx do
+    configure(%{{:kumbukumbu, :splat_reached_lines} => 1})
+    # Cited while the conversation is in the duet, so the citation is
+    # bound for following (seshat#173); then back to the common room.
+    into_duet(ctx)
+    duet = bookmark(ctx, "d-1", "a page of the duet")
+    m = cut_room(ctx, duet)
+    :ok = Kumbukumbu.tag_domain(ctx.id, ctx.key, "c-3", nil, nil, ctx.actor)
+    assert Kumbukumbu.domain_now(ctx.id, ctx.key) == nil
+
+    {ref, room} = default_turn(ctx, turn_ref: "t-room")
+    assert room =~ ~r{^##{m.first} }m
+    refute room =~ ~r{^##{m.rest} }m
+    refute room =~ ~r{^##{duet} }m
+
+    duet? = fn ->
+      Enum.any?(Kumbukumbu.turn_ledger(ctx.id, nil, ref), &(inspect(&1) =~ "duet"))
+    end
+
+    refute duet?.()
+
+    more = splat(ctx, %{"continue" => 0}, turn(ctx, ref))
+    refute reached(more) =~ b(ctx, duet)
+    refute duet?.()
+    assert reached(more) =~ b(ctx, m.rest)
+  end
+
+  test "a continuation takes up its run's draws as citation sources: a record cut from a drawn record comes (kumbukumbu/traversal#6)",
+       ctx do
+    first = bookmark(ctx, "c-1", "the far orchard")
+    rest = bookmark(ctx, "c-1", "the old mill by the weir")
+    anchor = bookmark(ctx, "c-2", "A black heron crossed the water.")
+    drawn = bookmark(ctx, "c-1", "a drawn page. See #{b(ctx, first)} and #{b(ctx, rest)}")
+
+    room =
+      Kumbukumbu.memory_splat(
+        ctx.id,
+        ctx.key,
+        [%{citation: b(ctx, anchor), why: "similar", similarity: 0.7, paragraph: 1}],
+        draws: [b(ctx, drawn)],
+        limits: %{lines: 1}
+      )
+
+    assert Enum.map(room.placed, & &1.citation) == [b(ctx, first)]
+    assert b(ctx, rest) in Enum.map(room.cuts, & &1.citation)
+
+    {:ok, n} =
+      Kumbukumbu.traversal_record_splat(
+        ctx.id,
+        %{session_key: ctx.key, turn_ref: "t-draw", actor: ctx.brain, record: true},
+        room.expression,
+        room.record
+      )
+
+    more = splat(ctx, %{"continue" => n}, turn(ctx, "t-draw"))
+    assert reached(more) =~ ~r{#{b(ctx, rest)} — [^\n]* — from ##{drawn}}
+    refute reached(more) =~ b(ctx, first)
+  end
+
+  test "a continuation never brings what its run carried: a pin an anchor cites stays out of default context's rest (kumbukumbu/retrieval#11)",
+       ctx do
+    configure(%{{:kumbukumbu, :splat_reached_lines} => 1})
+    pinned = bookmark(ctx, "c-1", "the lantern on the sill")
+    :ok = Kumbukumbu.pin_bookmark(ctx.id, pinned, ctx.brain)
+    m = cut_room(ctx, pinned)
+
+    {ref, room} = default_turn(ctx, turn_ref: "t-pin")
+    assert room =~ ~r{^##{m.first} }m
+    refute room =~ ~r{^##{m.rest} }m
+
+    more = splat(ctx, %{"continue" => 0}, turn(ctx, ref))
+    refute reached(more) =~ b(ctx, pinned)
+    assert reached(more) =~ b(ctx, m.rest)
+  end
+
+  test "a continuation's anchors are its run's own, checked again now: one she can no longer open in the run's room is dropped, never replaced (kumbukumbu/traversal#6)",
+       ctx do
+    into_duet(ctx)
+    duet = bookmark(ctx, "d-1", "a page of the duet")
+    anchor = bookmark(ctx, "c-2", "A black heron crossed the water.")
+    :ok = Kumbukumbu.tag_domain(ctx.id, ctx.key, "c-3", nil, nil, ctx.actor)
+    a = &%{citation: b(ctx, &1), why: "similar", similarity: 0.7, paragraph: 1}
+    room = Kumbukumbu.memory_splat(ctx.id, ctx.key, [a.(anchor), a.(duet)], room: nil)
+
+    {:ok, n} =
+      Kumbukumbu.traversal_record_splat(
+        ctx.id,
+        %{session_key: ctx.key, turn_ref: "t-anchors", actor: ctx.brain, record: true},
+        room.expression,
+        room.record
+      )
+
+    more = splat(ctx, %{"continue" => n}, turn(ctx, "t-anchors"))
+    assert text(more) =~ "continues run #{n}"
+    [_first, run] = Enum.sort_by(runs_all(ctx), & &1.number)
+    assert Enum.map(run.record["splat"]["anchors"], & &1["citation"]) == [b(ctx, anchor)]
+    assert room.record["splat"]["room"] == %{"common" => true}
+
+    # With none left to open, nothing is continued.
+    only = Kumbukumbu.memory_splat(ctx.id, ctx.key, [a.(duet)], room: nil)
+
+    {:ok, m} =
+      Kumbukumbu.traversal_record_splat(
+        ctx.id,
+        %{session_key: ctx.key, turn_ref: "t-anchors", actor: ctx.brain, record: true},
+        only.expression,
+        only.record
+      )
+
+    assert splat(ctx, %{"continue" => m}, turn(ctx, "t-anchors")) =~
+             "none of the anchors of the run continued can be opened now"
+  end
+
+  defp runs_all(ctx) do
+    Scope.resident(ctx.id, fn -> Repo.all(from(r in TraversalRun, order_by: r.number)) end)
+  end
+
+  test "a default-context run composed for an audience records it, and its continuation stays filtered for it (kumbukumbu/traversal#6)",
+       ctx do
+    configure(%{{:kumbukumbu, :splat_reached_lines} => 1})
+    # In the duet conversation the duet record is in the room; the
+    # household's decision withholds it.
+    into_duet(ctx)
+    duet = bookmark(ctx, "d-1", "a page of the duet")
+    m = cut_room(ctx, duet)
+
+    {ref, _index} =
+      default_turn(ctx, audience: ctx.house, composed_for: ctx.house, turn_ref: "t-for")
+
+    [row] =
+      ctx.id
+      |> Kumbukumbu.traversal_on_turn(ref)
+      |> Enum.filter(&(&1.origin == "default_context"))
+
+    refute Enum.any?(row.record["splat"]["placed"], &(&1["citation"] == b(ctx, duet)))
+
+    more = splat(ctx, %{"continue" => 0}, turn(ctx, ref))
+    refute reached(more) =~ b(ctx, duet)
+    assert reached(more) =~ b(ctx, m.rest)
+    assert row.record["splat"]["audience_for"] == %{"kind" => "household", "id" => ctx.house.id}
+  end
+
   test "60.8/q2: a tool splat's record from another domain teaches: used, its walked connection is strengthened across the domains (kumbukumbu/edges#3)",
        ctx do
     configure(%{
@@ -962,9 +1133,10 @@ defmodule Oneiroi.Brain.SplatToolTest do
 
     assert room.placed == []
 
-    # Another domain's records teach nothing from the tool (60.8/q2's
-    # lean), yet they join the turn's ledger under their own labels
-    # (kumbukumbu/domains#17): a post to the household is held for them.
+    # Another domain's records teach from the tool as any return does
+    # (60.8/q2, example 61), and they join the turn's ledger under their
+    # own labels (kumbukumbu/domains#17): a post to the household is held
+    # for them.
     inputs = Kumbukumbu.turn_ledger(ctx.id, nil, "t-now")
 
     duet_inputs =

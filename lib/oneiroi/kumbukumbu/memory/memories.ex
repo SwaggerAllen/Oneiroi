@@ -1186,6 +1186,11 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
 
       audience = Keyword.get(opts, :audience)
       admit = splat_admit(memo, {resident_id, session_key, slug, current}, audience)
+      # A continuation's anchors and draws are its run's own, each checked
+      # again under her rights now: one she can no longer open in the
+      # run's room, or for its audience, is dropped, never replaced
+      # (kumbukumbu/traversal#6).
+      {anchors, opts} = rechecked(anchors, opts, admit)
       # The anchors the recall withheld for the audience before they could
       # anchor (kumbukumbu/retrieval#15) open the withheld line.
       Agent.update(memo, &Map.put(&1, :withheld, Keyword.get(opts, :withheld, [])))
@@ -1214,6 +1219,7 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
         ] ++ Keyword.take(opts, [:draws, :carried, :branches, :whose]) ++ splat_limits(opts)
       )
       |> splat_withheld(Agent.get(memo, &Map.get(&1, :withheld, [])), opts)
+      |> splat_scope(current, opts)
     rescue
       # A turn never fails for a splat (kumbukumbu/retrieval#11): a read
       # around the spread that fails leaves the anchors standing.
@@ -1249,6 +1255,40 @@ defmodule Oneiroi.Kumbukumbu.Memory.Memories do
       anchors
       |> Traversal.splat_failed(Keyword.take(opts, [:draws, :branches, :whose]))
       |> splat_withheld([], opts)
+      |> splat_scope(Keyword.get(opts, :room, :conversation), opts)
+
+  defp rechecked(anchors, opts, admit) do
+    if Keyword.get(opts, :recheck, false) do
+      draws = Keyword.get(opts, :draws, [])
+      open = admit.(Enum.uniq(Enum.map(anchors, & &1.citation) ++ draws))
+
+      {Enum.filter(anchors, &MapSet.member?(open, &1.citation)),
+       Keyword.put(opts, :draws, Enum.filter(draws, &MapSet.member?(open, &1)))}
+    else
+      {anchors, opts}
+    end
+  end
+
+  # What a continuation takes up from the run's record
+  # (kumbukumbu/traversal#6): the room it was admitted in, what it carried
+  # and the audience it was decided for.
+  defp splat_scope(result, room, opts) do
+    scope = %{
+      "room" => wire_room(room),
+      "carried" => Keyword.get(opts, :carried, []),
+      "audience_for" => wire_audience(Keyword.get(opts, :audience))
+    }
+
+    %{result | record: update_in(result.record, ["splat"], &Map.merge(&1, scope))}
+  end
+
+  defp wire_room(:all), do: "all"
+  defp wire_room(:conversation), do: nil
+  defp wire_room(nil), do: %{"common" => true}
+  defp wire_room(%{person: p, domain: d}), do: %{"person" => p, "domain" => d}
+
+  defp wire_audience(%{kind: kind, id: id}), do: %{"kind" => kind, "id" => id}
+  defp wire_audience(_none), do: nil
 
   @doc """
   Each record's single-line projection now, under her rights as they are

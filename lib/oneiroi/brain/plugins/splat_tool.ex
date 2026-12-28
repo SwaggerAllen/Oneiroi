@@ -98,7 +98,7 @@ defmodule Oneiroi.Brain.Plugins.SplatTool do
     with {:ok, row} <- continued(n, turn),
          {:ok, lines} <- bounded(args["lines"], "lines", :splat_max_reached_lines),
          {:ok, tokens} <- bounded(args["tokens"], "tokens", :splat_max_reached_tokens),
-         {:ok, audience, name} <- stored_audience(row.record["splat"]["audience"], turn) do
+         {:ok, audience, name} <- stored_audience(row.record["splat"], turn) do
       continue_run(turn, row, limits(lines, tokens), audience, name)
     else
       {:refused, why} -> Toolkit.not_done() <> why
@@ -167,45 +167,96 @@ defmodule Oneiroi.Brain.Plugins.SplatTool do
       {:refused,
        "#{name} is no splat's run: memory_traverse with continue takes up a written traversal"}
 
-  # The audience the continued run named, resolved again now.
-  defp stored_audience(nil, _turn), do: {:ok, nil, nil}
+  # The audience the continued run was decided for, resolved again now:
+  # the one it was composed for, else the one she named.
+  defp stored_audience(%{"audience_for" => %{"kind" => kind, "id" => id}} = s, _turn),
+    do: {:ok, Kumbukumbu.audience(kind, id), s["audience"]}
 
-  defp stored_audience(name, turn) when is_binary(name) do
+  defp stored_audience(%{"audience" => name}, turn) when is_binary(name) do
     case String.split(name, ":", parts: 2) do
       [kind, to] -> audience(kind, to, turn)
       [kind] -> audience(kind, nil, turn)
     end
   end
 
-  # The same anchors, cited, by the same expression, past what the run
-  # and its earlier continuations showed: deterministic, the rest of the
-  # same room comes next.
+  defp stored_audience(_splat, _turn), do: {:ok, nil, nil}
+
+  # The run taken up from its own record (kumbukumbu/traversal#6): its
+  # anchors (each checked again under her rights now), its draws as
+  # citation sources, its room, what it carried, its audience and its
+  # expression, past what it and its earlier continuations showed:
+  # deterministic, the rest of the same room comes next.
   defp continue_run(turn, row, limits, audience, name) do
     s = row.record["splat"]
     slug = Kumbukumbu.traversal_slug(turn.resident_id)
-    anchors = s["anchors"]
-    cites = Enum.map(anchors, & &1["citation"])
     shown = Enum.uniq((s["shown"] || []) ++ Enum.map(s["placed"] || [], & &1["citation"]))
-    hers = s["whose"] == "hers"
 
-    splat = %{
-      k: length(cites),
-      branches: if(hers, do: row.expression |> String.split("\n") |> Enum.map(&after_start/1)),
-      whose: if(hers, do: "hers"),
+    tool_turn =
+      turn
+      |> Map.put(:composed_for, audience)
+      |> Map.put(:splat, continuation_splat(s, row, limits, name))
+      |> Map.delete(:recall)
+
+    tool_turn
+    |> Recall.continue_splat(slug, Enum.map(s["anchors"], &anchor/1),
+      draws: s["draws"] || [],
+      carried: Enum.uniq((s["carried"] || []) ++ shown),
+      room: room(s, row)
+    )
+    |> continued_answer(turn, s, row, shown)
+  end
+
+  # The continued run's expression: hers as it ran, else the platform's.
+  defp continuation_splat(%{"whose" => "hers"}, row, limits, name),
+    do: %{
+      branches: row.expression |> String.split("\n") |> Enum.map(&after_start/1),
+      whose: "hers",
       limits: limits,
-      audience: audience,
       audience_name: name
     }
 
-    continuation = %{
-      carried: Enum.map(shown, &String.replace_prefix(&1, slug <> ":", "")),
-      anchors: anchors,
-      continues: s["continues"] || row.number,
-      shown: shown
+  defp continuation_splat(_s, _row, limits, name),
+    do: %{branches: nil, whose: nil, limits: limits, audience_name: name}
+
+  defp continued_answer(:none, _turn, _s, _row, _shown),
+    do:
+      Toolkit.not_done() <>
+        "none of the anchors of the run continued can be opened now, so there is nothing to continue"
+
+  defp continued_answer(%{expression: expression, record: record}, turn, s, row, shown) do
+    record =
+      update_in(record, ["splat"], fn r ->
+        Map.merge(r, %{
+          "continues" => s["continues"] || row.number,
+          "shown" => Enum.uniq(shown ++ Enum.map(r["placed"], & &1["citation"]))
+        })
+      end)
+
+    number = record!(turn, expression, record)
+    view = Kumbukumbu.traversal_splat_her_view(record)
+    Bookmarks.splat_answer(turn, number, view, nil)
+  end
+
+  defp anchor(a),
+    do: %{
+      citation: a["citation"],
+      why: a["why"],
+      similarity: a["similarity"],
+      paragraph: a["paragraph"],
+      filing: a["filing"]
     }
 
-    run(turn, Enum.join(cites, " "), splat, continuation)
-  end
+  # The room the run was admitted in: as recorded, else its origin's
+  # (default context's the conversation's current domain, the tool's
+  # every domain of hers, kumbukumbu/retrieval#14).
+  defp room(%{"room" => "all"}, _row), do: :all
+  defp room(%{"room" => %{"common" => true}}, _row), do: nil
+  defp room(%{"room" => %{"person" => p, "domain" => d}}, _row), do: %{person: p, domain: d}
+
+  defp room(_s, %{origin: "default_context"} = row),
+    do: Kumbukumbu.domain_now(row.resident_id, row.session_key)
+
+  defp room(_s, _row), do: :all
 
   defp after_start(line) do
     case String.split(line, " | ", parts: 2) do
@@ -214,21 +265,7 @@ defmodule Oneiroi.Brain.Plugins.SplatTool do
     end
   end
 
-  defp continued_record(record, nil), do: record
-
-  defp continued_record(record, c) do
-    placed = Enum.map(record["splat"]["placed"] || [], & &1["citation"])
-
-    update_in(record, ["splat"], fn s ->
-      Map.merge(s, %{
-        "anchors" => c.anchors,
-        "continues" => c.continues,
-        "shown" => Enum.uniq(c.shown ++ placed)
-      })
-    end)
-  end
-
-  defp run(turn, words, splat, continuation \\ nil) do
+  defp run(turn, words, splat) do
     slug = Kumbukumbu.traversal_slug(turn.resident_id)
 
     tool_turn =
@@ -243,12 +280,11 @@ defmodule Oneiroi.Brain.Plugins.SplatTool do
     index =
       case queries(turn, words) do
         %{queries: []} -> Recall.no_anchors(tool_turn, slug, [], :nothing_to_compare)
-        opening -> Recall.assemble(tool_turn, slug, words, opening, carried(continuation))
+        opening -> Recall.assemble(tool_turn, slug, words, opening, [])
       end
 
     case index[:traversal] do
       [%{expression: expression, record: record} | _] ->
-        record = continued_record(record, continuation)
         number = record!(turn, expression, record)
         view = Kumbukumbu.traversal_splat_her_view(record)
         Bookmarks.splat_answer(turn, number, view, nil)
@@ -296,9 +332,6 @@ defmodule Oneiroi.Brain.Plugins.SplatTool do
       _failed -> nil
     end
   end
-
-  defp carried(nil), do: []
-  defp carried(c), do: c.carried
 
   defp queries(%{resident: %Oneiroi.Actor{} = actor} = turn, words) do
     if String.trim(words) == "" do
