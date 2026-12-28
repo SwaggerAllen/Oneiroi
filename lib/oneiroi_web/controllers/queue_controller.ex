@@ -33,7 +33,16 @@ defmodule OneiroiWeb.QueueController do
   # last day it is refused, naming the new spelling.
   plug(
     :coder_alias
-    when action not in [:show, :board, :waiting, :activities, :records, :task_page]
+    when action not in [
+           :show,
+           :board,
+           :waiting,
+           :activities,
+           :records,
+           :task_page,
+           :task_sessions,
+           :task_rounds
+         ]
   )
 
   operation(:show,
@@ -743,6 +752,71 @@ defmodule OneiroiWeb.QueueController do
         )
       )
 
+  operation(:task_sessions,
+    summary:
+      "A task's sessions as the caller sees them (client#43, sunna/work#3, sunna/work#5): one entry for each resident on the task, whether the caller reads and writes to her session and, when not, the check that says no; and the task's worker, or null. The transcript is read with the conversation routes, which refuse a locked session; a message is sent with the turn route, which refuses each check by its own kind",
+    parameters: [number: [in: :path, type: :integer]],
+    responses: [
+      ok:
+        {"the sessions", "application/json",
+         %Reference{"$ref": "#/components/schemas/TaskSessions"}}
+    ]
+  )
+
+  def task_sessions(%{assigns: %{principal: p}} = conn, %{"number" => number}) do
+    case Sunna.task_sessions(conn.assigns.household_id, int(number), p.account_id) do
+      {:ok, sessions} -> json(conn, sessions)
+      {:error, e} -> error(conn, 404, e)
+    end
+  end
+
+  operation(:open_task_session,
+    summary:
+      "Opens a resident's task session for the caller's first message to her (sunna/work#5), or answers her open one's key: refused, each by its own kind, where she has not agreed to her witness reading her work sessions, she is another witness's resident, the task is closed or she is not on it",
+    parameters: [
+      number: [in: :path, type: :integer],
+      resident_id: [in: :path, type: :string]
+    ],
+    responses: [
+      created:
+        {"its key", "application/json",
+         %Schema{type: :object, properties: %{key: %Schema{type: :string}}}}
+    ]
+  )
+
+  def open_task_session(%{assigns: %{principal: p}} = conn, %{
+        "number" => number,
+        "resident_id" => resident_id
+      }) do
+    case Sunna.task_session_open(
+           conn.assigns.household_id,
+           int(number),
+           p.account_id,
+           resident_id
+         ) do
+      {:ok, key} ->
+        conn |> put_status(201) |> json(%{key: key})
+
+      {:error, %{kind: :sunna_queue_no_such_task} = e} ->
+        error(conn, 404, e)
+
+      {:error, %{kind: :sunna_work_session_not_on_task} = e} ->
+        error(conn, 404, e)
+
+      {:error, %{kind: kind} = e}
+      when kind in [
+             :sunna_work_session_not_agreed,
+             :sunna_work_session_opened_before_consent,
+             :sunna_work_session_other_witness,
+             :sunna_work_session_closed
+           ] ->
+        error(conn, 403, e)
+
+      {:error, e} ->
+        error(conn, 422, e)
+    end
+  end
+
   operation(:drop,
     summary: "Drops a task, with a note; what waits on it is released",
     parameters: [number: [in: :path, type: :integer]],
@@ -752,6 +826,47 @@ defmodule OneiroiWeb.QueueController do
 
   def drop(conn, %{"number" => number} = p) do
     done(conn, Sunna.queue_drop(conn.assigns.household_id, int(number), p["note"], actor(conn)))
+  end
+
+  operation(:task_rounds,
+    summary:
+      "The rounds running in a task's threads (seshat/turns#2): each with its thread, its round id, its pass, the resident whose turn is out now, when it started and who started it. The witness stops one with the stop route",
+    parameters: [number: [in: :path, type: :integer]],
+    responses: [
+      ok:
+        {"the rounds", "application/json", %Reference{"$ref": "#/components/schemas/TaskRounds"}}
+    ]
+  )
+
+  def task_rounds(conn, %{"number" => number}) do
+    h = conn.assigns.household_id
+    n = int(number)
+
+    case Sunna.queue_task(h, n) do
+      nil ->
+        error(
+          conn,
+          404,
+          SunnaError.new(:sunna_queue_no_such_task, :sunna_web_queue_rounds_task_absent)
+        )
+
+      _task ->
+        json(conn, %{rounds: Sunna.task_rounds(h, n)})
+    end
+  end
+
+  operation(:stop_task_round,
+    summary:
+      "The witness stops the round running in a task's thread or one of its work document threads (seshat/turns#2): `thread` its path, the task's own thread when none; no turn after the one out now. Refused `sunna_task_round_none` when no round runs there",
+    parameters: [number: [in: :path, type: :integer]],
+    request_body: {"the thread", "application/json", %Schema{type: :object}},
+    responses: [ok: {"done", "application/json", %Schema{type: :object}}]
+  )
+
+  def stop_task_round(conn, %{"number" => number} = p) do
+    n = int(number)
+    thread = if is_binary(p["thread"]), do: p["thread"], else: Seshat.task_thread_path(n)
+    done(conn, Sunna.task_round_stop(conn.assigns.household_id, n, thread))
   end
 
   operation(:task_wait,

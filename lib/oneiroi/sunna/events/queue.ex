@@ -739,6 +739,35 @@ defmodule Oneiroi.Sunna.Events.Queue do
       fields: [:id, :task, :act, :from_key, :session_key, :title, :cause_id]
   end
 
+  # A task's worker (sunna/coder#3): her primary coder's conversation
+  # holding the task's coding steps, from its first coding step bound to
+  # a conversation until the task closes. `act` the coding step that
+  # started it, `resident_id` the coder's resident, `session_key` and
+  # `title` its conversation.
+  defmodule WorkerStarted do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :task, :act, :resident_id, :session_key, :title]
+  end
+
+  # A later coding step bound to another conversation than the worker's,
+  # its conversation having ended or being unable to be resumed
+  # (sunna/coder#3's lost worker): a new worker, briefed in full.
+  # `from_key` the lost worker's conversation; `replaced` how many
+  # times the task's worker has been replaced, this one counted.
+  defmodule WorkerReplaced do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :task, :act, :resident_id, :session_key, :title, :from_key, :replaced]
+  end
+
+  # The task closed (completed, dropped or archived) and its worker was
+  # released (sunna/coder#3). `how` the closing: completed, dropped or
+  # archived.
+  defmodule WorkerReleased do
+    use Oneiroi.Event, version: 1, fields: [:id, :task, :resident_id, :session_key, :how]
+  end
+
   # Her primary's usage limit could not block this step (its task closed
   # meanwhile, or the step no longer live; sunna#219): recorded on the
   # settlement, the step left as it is.

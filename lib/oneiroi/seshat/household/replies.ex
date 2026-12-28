@@ -30,7 +30,7 @@ defmodule Oneiroi.Seshat.Household.Replies do
   # nothing else of its machinery (seshat#121). `to` (a resident's id)
   # sends the reply to her alone: a single turn, where the space runs them
   # (seshat#124). `origin: :work`: a resident's reply from a work session,
-  # which starts no round (seshat#132).
+  # which starts no house round (seshat/turns#2).
   def reply(%Actor{} = actor, thread_name, attrs, opts \\ []) when is_map(attrs) do
     attrs = Map.new(attrs, fn {k, v} -> {to_string(k), v} end)
     text = to_string(attrs["content"] || "")
@@ -50,7 +50,7 @@ defmodule Oneiroi.Seshat.Household.Replies do
          {:ok, view} <- Workspace.provision_for_write(w),
          {:ok, t} <- Workspace.load_thread(view, thread),
          :ok <- cast(w, thread, vote, actor),
-         by = Workspace.commit_author(w, actor),
+         by = coder_author(Workspace.commit_author(w, actor), actor, opts),
          reply = {text, vote, Words.positive_integer(attrs["in_reply_to"]), to},
          {:ok, written} <-
            Workspace.under_lock(w, fn view ->
@@ -71,10 +71,21 @@ defmodule Oneiroi.Seshat.Household.Replies do
       if Workspace.runs?(w, :watch) and house?,
         do: poke(household_id, thread, t, written, by, actor)
 
+      origin = if Keyword.get(opts, :coder) == true, do: :coder, else: Keyword.get(opts, :origin)
+      {doc_commit, written} = Map.pop(written, :doc_commit)
+
       written =
         if house?,
-          do: written,
-          else: work_post(w, actor, {thread, t}, written, {by, Keyword.get(opts, :origin)}, attrs)
+          do: house_mentions(w, thread, written, {actor, origin}, text),
+          else:
+            work_post(
+              w,
+              actor,
+              {thread, t},
+              Map.put(written, :doc_commit, doc_commit),
+              {by, origin},
+              attrs
+            )
 
       _ =
         if Workspace.runs?(w, :checkins),
@@ -145,12 +156,29 @@ defmodule Oneiroi.Seshat.Household.Replies do
 
   defp task_thread(_w, _thread), do: :ok
 
-  # A person's words in a task's thread or a work document thread
-  # (seshat#130, #133): a work document thread's adds its link line to the
-  # task's thread; a mention in either is plain text, and the answer says
-  # how to ask; who it wakes is sunna#189's.
+  # The task mentions in a house thread (seshat/turns#3): Sunna's, each
+  # a turn of the session named, answered here; a note when one woke
+  # nobody.
+  defp house_mentions(w, thread, written, {actor, origin}, text) do
+    case TaskThreads.house_mentions(
+           w,
+           %{thread: thread, reply: written.number, text: text},
+           actor,
+           origin
+         ) do
+      note when is_binary(note) -> Map.put(written, :note, note)
+      _none -> written
+    end
+  end
+
+  # Words in a task's thread or a work document thread, whoever wrote
+  # them: a work document thread's adds its link line to the task's
+  # thread (seshat#130, seshat/household#7); the round, the mentions and
+  # the wakes are Sunna's (seshat/turns#2, #3, sunna/wakes#5), and the
+  # note says what a mention could not reach.
   defp work_post(w, actor, {thread, t}, written, {by, origin}, attrs) do
     text = to_string(attrs["content"] || "")
+    {doc_commit, written} = Map.pop(written, :doc_commit)
 
     _ =
       if Words.thread_kind(t) == "work_doc" and String.trim(text) != "" and
@@ -164,16 +192,22 @@ defmodule Oneiroi.Seshat.Household.Replies do
              text: text
            })
 
-    _ =
-      TaskThreads.post_wakes(
-        w.id,
-        Words.thread_task(t),
-        %{thread: thread, reply: written.number},
-        actor,
-        origin
-      )
-
-    Turns.mentions_task_note(written, w, actor, attrs)
+    case TaskThreads.post_wakes(
+           w.id,
+           Words.thread_task(t),
+           %{
+             thread: thread,
+             reply: written.number,
+             text: text,
+             doc: t.trunk.meta["doc"],
+             doc_commit: doc_commit
+           },
+           actor,
+           origin
+         ) do
+      note when is_binary(note) -> Map.put(written, :note, note)
+      _none -> written
+    end
   end
 
   defp write_reply(actor, w, view, {thread, t}, by, {text, vote, in_reply_to, to}, ref) do
@@ -263,7 +297,14 @@ defmodule Oneiroi.Seshat.Household.Replies do
              "Reply ##{number} to #{t.trunk.meta["title"]}",
              by
            ),
-         do: {:ok, %{path: path, number: number}}
+         do: {:ok, %{path: path, number: number, doc_commit: doc_commit(meta)}}
+  end
+
+  defp doc_commit(meta) do
+    case List.keyfind(meta, "doc_commit", 0) do
+      {_, commit} -> commit
+      nil -> nil
+    end
   end
 
   # A reply on a document post is stamped with the draft it answers
@@ -273,6 +314,18 @@ defmodule Oneiroi.Seshat.Household.Replies do
     do: Words.optional_field("doc_commit", Workspace.draft_commit(view, path))
 
   defp stamp(_view, _t), do: []
+
+  # A reply her coder writes (`coder: true`, from a turn of her coder's
+  # conversation) is hers by its actor and shows under her coder's name,
+  # `<resident>'s coder` (sunna#217, sunna/coder#3): a task's worker
+  # answering a mention in the thread reads as her coder, never as her.
+  defp coder_author(by, %Actor{kind: :resident}, opts) do
+    if Keyword.get(opts, :coder) == true,
+      do: %{by | name: "#{by.name}'s coder"},
+      else: by
+  end
+
+  defp coder_author(by, _actor, _opts), do: by
 
   defp downcase(nil), do: nil
 

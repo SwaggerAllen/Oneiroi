@@ -84,6 +84,8 @@ A run's letters to her chat are usually flushed after the run has finished (sunn
 ## sunna#189
 Waking everyone on a task's thread produced turns that said nothing new. Who can act on a task now is known from the queue, so only they are woken; the rest see the post as unread when they come to it. One destination per wake keeps a resident from answering the same post in her session and her chat, and keeps the witness, who has no sessions, on his bell. The witness's post and a resident's main-chat post wake alike so that where someone happens to be writing from never changes who hears it.
 
+Text until PR #476.
+
 ## sunna#190
 A platform line is a fact about the task, not a request. Treating it as a post woke rounds of residents with nothing to do; telling only the step it concerns, once, keeps the fact moving without the noise, and a reviewer whose step is not open learns of a revision when it is.
 
@@ -100,3 +102,9 @@ A succession's wake keeps its billing and its exemption from quiet hours; its co
 
 ## #4
 A letter wake's turn can crash as a question's did (T154, 2026-12-27: a recall query cancelled mid-turn). PR #477 recorded such a wake failed (sunna/wake#3) and retried a question's wake, but a letter wake's letters were already counted woken by then, since the record comes first and the wake second (sunna#24), so nothing would ever wake her for them again while they sat unread. The rule keeps the record first and reverses it only by a record of its own, made when the failure is known, rather than reading a failed wake's letters as never woken: the failure mark is written for every failed wake, retryable or not, and which failures are retried may change, so a state rebuilt from the failure marks would change on replay whenever that rule did, where a recorded reversal replays as it happened. The record of the letters woken is never rewritten, and a wake that ran has no reversal, so each letter it carried still wakes once. The count and the spacing are a question's wake's, for the same reason: one turn, whose causes clear in minutes. The sender is told after the last try because a letter is sent to be read, and without a word its sender would wait on an answer that is not coming; a platform letter to the sending conversation is the way the house already tells a conversation what became of its letter (sunna#74, sunna#185). A housemate's copy has its own number, so she is told under it.
+
+## #5
+sunna#189 kept a task's threads to whoever could act now because a post's turns said nothing new. A person who posts, though, is asking the people on the task, later reviewers among them, and with a round that stops at its first quiet pass they can answer without the noise sunna#189 removed. Posts from sessions and the worker, and platform lines, keep the old rule because they are work and facts, not someone asking. One destination still holds, so no one answers the same post twice.
+
+## #6
+A wake that carried several pieces of work at once had one memory lookup cover all of them, and a review's context crowded out another's. One assignment a wake keeps each piece's context its own, and posts in one thread may still be read together because they are one conversation.

@@ -240,6 +240,14 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
     # Task #148 (brain#223) adds the delegated session's fire, denied to runners.
     additions = additions ++ [["session", "fire", "session_fire", "deny"]]
 
+    # Task #257 (sunna/work#3) adds her yes and her share, denied to runners.
+    additions =
+      additions ++
+        [
+          ["schedule", "work_consent", "work_consent", "deny"],
+          ["schedule", "work_session_share", "work_session_share", "deny"]
+        ]
+
     # Task #153 (sunna/queue#12) adds triage's read and its three decisions.
     additions =
       additions ++
@@ -264,7 +272,11 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
 
     # Exclude task #146's new actions to compare the rebuilt queue exactly.
     # definitions_golden covers the full current queue.
-    rows = registry(Enum.map(reads ++ writes, &("queue_" <> &1)))
+    # Task #257's schedule actions (sunna/work#3) likewise.
+    rows =
+      registry(
+        Enum.map(reads ++ writes, &("queue_" <> &1)) ++ ~w(work_consent work_session_share)
+      )
 
     for {style, expanded} <- [{"expanded", :all}, {"folded", []}] do
       {defs, _} = Family.render(rows, expanded, :chat)
