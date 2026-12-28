@@ -53,7 +53,10 @@ defmodule Oneiroi.Sunna.Rules.Plugins.Manifest do
     # whether it declares a settlement (sunna/queue#37)
     settlement: false,
     # the module implementing its callbacks, as an atom, or nil
-    impl: nil
+    impl: nil,
+    # the drop sheet's words for a gate of this key, shown before Save
+    # may be pressed, or nil (xenia#29; added by the influencer part)
+    drop_words: nil
   ]
 
   @type t :: %__MODULE__{}

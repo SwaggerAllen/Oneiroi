@@ -1,0 +1,123 @@
+defmodule Oneiroi.Sunna.Rules.Plugins.Influencer do
+  @moduledoc """
+  The `influencer` plugin (xenia#26 to #31, brain/bookmarks#3): presence on
+  Substack as three activities of one task bound to one resident.
+
+  - `influencer.pass`, held only by the bound resident, draws the day's pass
+    in its opening, reads and stages; its artifact the day's page;
+  - `influencer.review`, held only by the witness, a record over his
+    per-interaction decisions, approved by the platform when the day's
+    decisions close; the gate in front of the delivery, droppable by him
+    alone (xenia#29);
+  - `influencer.deliver`, held by the witness, the reader acting on it as
+    `hands`; gated, destination `substack`, action `send`.
+
+  Pure data: the callbacks are `Oneiroi.Xenia.Influencer`'s, named as an atom.
+  """
+
+  alias Oneiroi.Sunna.Rules.Plugins.Manifest
+
+  @impl_module :"Elixir.Oneiroi.Xenia.Influencer"
+
+  @preconditions [
+    %{
+      key: "subscription",
+      words:
+        "his Substack handle is subscribed to the community list influencer reads, attested by him"
+    },
+    %{key: "mask", words: "the mask is filled in, attested by him"},
+    %{key: "follows", words: "a verified fetch of the follow list has succeeded"}
+  ]
+
+  @state_files [
+    %{
+      name: "work/influencer/state.md",
+      scope: :root,
+      fields: ["voices", "register"],
+      initial: %{"voices" => "", "register" => ""},
+      opening_fields: []
+    },
+    %{
+      name: "work/influencer/task-<n>/state.md",
+      scope: :task,
+      fields: ["day", "pass", "reading"],
+      initial: %{"day" => "", "pass" => "", "reading" => ""},
+      opening_fields: ["day", "pass"]
+    }
+  ]
+
+  @pass_variables [
+    %{name: "day", source: {:reads, "day"}, budget: 16, absent: "(no day drawn)"},
+    %{name: "pass", source: {:reads, "pass"}, budget: 12, absent: "(no pass)"},
+    %{name: "cap", source: {:reads, "cap"}, budget: 8, absent: "0"},
+    %{name: "items", source: {:reads, "items"}, budget: 24_000, absent: "(nothing to read)"},
+    %{name: "revisions", source: {:reads, "revisions"}, budget: 8_000, absent: "(none)"},
+    %{name: "turns", source: {:reads, "turns"}, budget: 4, absent: "1"}
+  ]
+
+  @pass_done {:refused,
+              "a done influencer.pass is not reopened: its day cannot be drawn twice (xenia#30)"}
+  @review_done {:refused,
+                "a done influencer.review is not reopened: it would reopen his decisions (xenia#30)"}
+
+  # The drop sheet's words for the review in front of the delivery
+  # (xenia#29), shown before Save may be pressed.
+  @drop_words "Dropping this review removes the wait for the whole day to be decided, not his " <>
+                "approval: each interaction still goes out under his name only once he has " <>
+                "approved it himself, one by one, on the delivery step. Sending without his " <>
+                "approval of each is not offered."
+
+  @doc "Influencer's manifests."
+  @spec manifests() :: [Manifest.t()]
+  def manifests do
+    [
+      m("influencer.pass", "influencer-pass",
+        artifact: :folder,
+        holders: [:resident],
+        guidance: "presence_pass",
+        variables: @pass_variables,
+        close: :platform,
+        returns: %{reopen: @pass_done},
+        state_files: @state_files,
+        opening: true,
+        run_folder: true,
+        # SUNNA_PRESENCE_TURNS' default, its bound (xenia#30).
+        run: %{turns_to: :line, turn_bound: 4, owes_finish: false, unwakeable: :wait}
+      ),
+      m("influencer.review", "review",
+        artifact: :none,
+        holders: [:witness],
+        close: :ledger_record,
+        returns: %{reopen: @review_done},
+        opening: true,
+        nothing_to_do: true,
+        drop_words: @drop_words,
+        run: %{turns_to: :platform, turn_bound: 0, owes_finish: false, unwakeable: :wait}
+      ),
+      m("influencer.deliver", "influencer-deliver",
+        artifact: :none,
+        holders: [:witness],
+        close: :settled,
+        external_action: %{destination: "substack", action: "send"},
+        opening: true,
+        nothing_to_do: true,
+        run: %{turns_to: :platform, turn_bound: 0, owes_finish: false, unwakeable: :wait}
+      )
+    ]
+  end
+
+  defp m(key, verb, extra) do
+    struct!(
+      Manifest,
+      [
+        key: key,
+        version: 1,
+        plugin: "influencer",
+        verbs: [verb],
+        preconditions: @preconditions,
+        settlement: true,
+        impl: @impl_module
+      ] ++ extra
+    )
+  end
+end

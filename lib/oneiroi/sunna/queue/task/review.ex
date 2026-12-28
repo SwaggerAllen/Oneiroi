@@ -1001,6 +1001,16 @@ defmodule Oneiroi.Sunna.Queue.Task.Review do
   defp review(_act),
     do: {:error, Error.new(:sunna_queue_not_a_review, :sunna_queue_decide_not_review)}
 
+  # A review its plugin closes on a record of its own (xenia#28): the
+  # platform records it approved on that record, decided on his
+  # decisions, never his hand.
+  defp reviewer(act, %{kind: :platform}) do
+    case Rules.plugins_resolve(act) do
+      %{close: :ledger_record} -> :ok
+      _other -> {:error, Error.new(:sunna_queue_not_yours, :sunna_queue_decide_platform_review)}
+    end
+  end
+
   defp reviewer(act, actor) do
     if act.assignee == me(actor),
       do: :ok,

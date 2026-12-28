@@ -966,7 +966,66 @@ defmodule Oneiroi.Sunna.Queue.Service do
   (the template's default when left out); `withhold` an approval that
   keeps the artifact where it is; `note`, required.
   """
-  def decide(household_id, task, act, attrs, %Actor{} = actor),
+  def decide(household_id, task, act, attrs, %Actor{} = actor) do
+    with :ok <- plugin_review_check(household_id, task, act, attrs[:outcome], actor) do
+      decide_review(household_id, task, act, attrs, actor)
+    end
+  end
+
+  # A review whose plugin closes it on a record of its own (xenia#28,
+  # influencer.review) is approved by the platform on that record; a
+  # hand approval while the plugin says its record is open is refused
+  # with the plugin's own words.
+  defp plugin_review_check(_h, _task, _act, _outcome, %Actor{kind: :platform}), do: :ok
+
+  defp plugin_review_check(h, task, act_id, outcome, _actor) do
+    with %{task: t, layers: layers} <- Reads.task(h, task),
+         acts = List.flatten(layers),
+         %{} = act <- Enum.find(acts, &(&1.act_id == act_id)),
+         %{close: :ledger_record, impl: impl} when is_atom(impl) and not is_nil(impl) <-
+           Rules.plugins_resolve(act),
+         true <- Code.ensure_loaded?(impl) and function_exported?(impl, :review_check, 2) do
+      ctx = %{
+        household_id: h,
+        task: %{number: task, title: t.title, owner: t.owner, acts: Enum.map(acts, &plugin_act/1)},
+        act: plugin_act(act),
+        resident_id: bound_resident(acts),
+        state: %{}
+      }
+
+      case impl.review_check(ctx, outcome) do
+        :ok ->
+          :ok
+
+        {:error, words} ->
+          {:error, Error.new(:sunna_queue_plugin_refused, :sunna_queue_review_plugin, why: words)}
+      end
+    else
+      _not_a_plugin_review -> :ok
+    end
+  end
+
+  defp plugin_act(a) do
+    plugin =
+      case Rules.plugins_resolve(a) do
+        nil -> nil
+        m -> Rules.plugins_ref(m)
+      end
+
+    %{id: a.act_id, plugin: plugin, status: a.status, assignee: a.assignee, type: a.type}
+  end
+
+  # An influencer task's bound resident is its pass's holder (xenia#26).
+  defp bound_resident(acts) do
+    Enum.find_value(acts, fn a ->
+      case {Rules.plugins_key(a), a.assignee} do
+        {"influencer.pass", "resident:" <> id} -> id
+        _other -> nil
+      end
+    end)
+  end
+
+  defp decide_review(household_id, task, act, attrs, actor),
     do:
       on_task(household_id, actor, %C.DecideReview{
         actor: actor,
