@@ -58,7 +58,7 @@ defmodule Oneiroi.Seshat.Library.EventView do
       occurrences: occurrences |> Map.values() |> Enum.sort_by(& &1.order),
       attachments: attachments(rows, visible, held_places),
       candidates: candidates(rows),
-      proposals: pending(rows, proposals, accepted, occurrences),
+      proposals: pending(rows, proposals, accepted, {occurrences, versions}),
       held: for(%{reason: "occurrence_miscomputed", target: t} <- holds, do: t)
     }
   end
@@ -385,7 +385,10 @@ defmodule Oneiroi.Seshat.Library.EventView do
     Enum.any?(later, &(&1["op"] in ~w(attach place) and &1["part"] == part))
   end
 
-  defp pending(rows, proposals, accepted, occurrences) do
+  # A remap proposal whose slot this reading no longer generates (its
+  # version corrected, ended or changed away) reads as lapsed, decided
+  # on read like the ends, and nothing accepts it (kumbukumbu/memory#14).
+  defp pending(rows, proposals, accepted, {occurrences, versions}) do
     visible = MapSet.new(Map.keys(occurrences))
 
     declined =
@@ -401,7 +404,8 @@ defmodule Oneiroi.Seshat.Library.EventView do
             kind: "remap",
             occurrence: r["occurrence"],
             slot: r["slot"],
-            actor: r["actor"]
+            actor: r["actor"],
+            lapsed: not generated?(versions, r["slot"])
           }
 
     joins =
@@ -683,10 +687,7 @@ defmodule Oneiroi.Seshat.Library.EventView do
   defp base(event, %{slot: %{"version" => vid, "start" => start}} = occ, zone) do
     v = version(event, vid)
     {:ok, s} = T.local(start)
-
-    generated =
-      v != nil and v.in_force and T.valid?(s, T.bound(v.from), T.bound(v.to)) and
-        T.slot?(v.rule, s, T.bound(v.from))
+    generated = generated?(event.versions, occ.slot)
 
     rule = if v, do: v.rule, else: %{"times" => ["00:00"]}
 
@@ -700,6 +701,21 @@ defmodule Oneiroi.Seshat.Library.EventView do
       status: nil
     }
   end
+
+  @doc """
+  Whether this reading's versions generate a slot: its version in force
+  and the slot inside its validity (kumbukumbu/memory#14).
+  """
+  def generated?(versions, %{"version" => vid, "start" => start}) do
+    with %{in_force: true} = v <- Enum.find(versions, &(&1.id == vid)),
+         {:ok, s} <- T.local(start) do
+      T.valid?(s, T.bound(v.from), T.bound(v.to)) and T.slot?(v.rule, s, T.bound(v.from))
+    else
+      _ -> false
+    end
+  end
+
+  def generated?(_versions, _slot), do: false
 
   @doc """
   The occurrences whose time meets `[a, b)` (instants), each once

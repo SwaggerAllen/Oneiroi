@@ -65,7 +65,7 @@ const FORMS = { one_off: 'one-off', recurring: 'recurring', irregular: 'irregula
 export function EventSection({ page }: { page: EventPage }) {
   return <section className={css.card} aria-label="Event">
     <h2 className={css.cardHeading}>{page.form ? FORMS[page.form] : 'event'} · {page.zone}{page.quiet && ' · notice quieted'}</h2>
-    {page.versions.map(v => <p key={v.id}>{v.words} · from {v.from ?? 'unknown'}{v.to ? ` to ${v.to}` : ''}{v.superseded_by && ' · corrected'}{v.proposed && ' · proposed'}{v.inference && ' · inference'}</p>)}
+    {page.versions.map(v => <p key={v.id}>{v.words} · {v.never_in_force ? 'never in force: ended before it took force' : `from ${v.from ?? 'unknown'}${v.to ? ` to ${v.to}` : ''}`}{v.superseded_by && ' · corrected'}{v.proposed && ' · proposed'}{v.inference && ' · inference'}</p>)}
     {page.times.map(t => <p key={t.id}>{t.words}{t.superseded_by && ' · corrected'}{t.proposed && ' · proposed'}{t.inference && ' · inference'}</p>)}
     {page.occurrences.map(o => <article key={o.citation} id={o.citation} className={css.card}>
       <div className={css.meta}>{o.time} · {o.due}{o.moved_from && ` · moved from ${o.moved_from}`}{o.joined && ' · joined'}{o.retired && ' · retired'}</div>

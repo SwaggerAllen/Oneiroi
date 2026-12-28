@@ -45,7 +45,8 @@ defmodule Oneiroi.Seshat.Library.EventRecall do
     versions =
       for v <- event.versions,
           do:
-            Map.take(v, [
+            v
+            |> Map.take([
               :id,
               :words,
               :from,
@@ -55,6 +56,7 @@ defmodule Oneiroi.Seshat.Library.EventRecall do
               :proposed,
               :inference
             ])
+            |> Map.put(:never_in_force, never_in_force?(v))
 
     times =
       for t <- event.times, do: Map.take(t, [:id, :words, :superseded_by, :proposed, :inference])
@@ -79,6 +81,17 @@ defmodule Oneiroi.Seshat.Library.EventRecall do
   end
 
   def page(doc, _home), do: doc
+
+  # A version ended at or before its own start never took force: the page
+  # says so rather than a range running backwards (kumbukumbu/memory#13).
+  defp never_in_force?(%{from: from, to: to}) when is_binary(from) and is_binary(to) do
+    case {T.bound(from), T.bound(to)} do
+      {%NaiveDateTime{} = a, %NaiveDateTime{} = b} -> NaiveDateTime.compare(b, a) != :gt
+      _ -> false
+    end
+  end
+
+  defp never_in_force?(_), do: false
 
   defp page_order(event, occ, zone) do
     case EventView.derive(event, occ, zone).interval do

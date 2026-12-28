@@ -19,6 +19,9 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
   @common [%{"kind" => "common_room"}]
   @pass_ops ~w(pattern time place candidate propose_remap propose_join)
   @hers ~w(accept decline end zone cite status extra attach confirm remap join quiet unquiet)
+  # A remap proposal whose slot her reading no longer generates has
+  # lapsed: neither accepted nor declined (kumbukumbu/memory#14).
+  @lapsed "That remap proposal has lapsed: its slot is no longer generated. Remap the occurrence yourself if it still holds."
 
   @doc "The ops a pass may make on an event (kumbukumbu/memory#22)."
   def pass_ops, do: @pass_ops
@@ -105,6 +108,9 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
       match?(%{"proposed" => true}, p) ->
         accept_proposal(c, p)
 
+      match?(%{"op" => "propose_remap"}, p) and lapsed?(c, p) ->
+        refuse(@lapsed)
+
       match?(%{"op" => "propose_remap"}, p) ->
         run(
           c,
@@ -134,6 +140,9 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
         if accepted?(c, part),
           do: refuse("Already accepted: it is yours now; end or correct it instead."),
           else: {:ok, [row(c, "decline", with_side(%{"part" => part}, p), [p])]}
+
+      match?(%{"op" => "propose_remap"}, p) and lapsed?(c, p) ->
+        refuse(@lapsed)
 
       match?(%{"op" => "propose_remap"}, p) ->
         {:ok, [row(c, "decline_remap", with_side(%{"part" => part}, p), [p])]}
@@ -240,12 +249,16 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
   # (kumbukumbu/memory#19).
   defp run(c, "remap", a, _) do
     with {:ok, id} <- minted(c, a["occurrence"]),
-         {:ok, slot, v} <- slot(c, a["slot"] || a["at"]) do
+         {:ok, slot, v} <- slot(c, a["slot"] || a["at"]),
+         true <- EventView.generated?(c.doc.event.versions, slot) do
       fields = %{"occurrence" => id, "slot" => slot, "noun" => side_of(c, minting_row(c, id))}
       fields = put_some(fields, "proposal", a["proposal"])
       proposal = if a["proposal"], do: [find(c, a["proposal"])], else: []
       refs = [find(c, minting_row(c, id)) | in_force_refs(c.rows, v.id)] ++ proposal
       {:ok, [row(c, "remap", fields, refs)]}
+    else
+      false -> refuse("Name a slot of a pattern version in force.")
+      e -> e
     end
   end
 
@@ -981,6 +994,8 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
 
   defp accepted?(c, part),
     do: Enum.any?(c.doc.history, &(&1["op"] == "accept" and &1["part"] == part))
+
+  defp lapsed?(c, p), do: not EventView.generated?(c.doc.event.versions, p["slot"])
 
   defp declined?(c, part),
     do:

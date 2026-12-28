@@ -31,3 +31,17 @@ it('shows an event as records: its pattern in words, each occurrence due with wh
   expect(container.querySelector('button')).toBeNull();
   expect(container.textContent).not.toMatch(/happened|attended/);
 });
+
+it('says a version ended before its own start never took force, never a range running backwards', () => {
+  const page = {
+    form: 'one_off' as const, zone: 'Europe/London', quiet: false, times: [], occurrences: [],
+    versions: [
+      { id: 'pattern/1', words: 'Every Thursday, at 19:00', from: '2026-11-01', to: '2026-12-28T22:02', superseded_by: null, in_force: true, proposed: false, inference: false, never_in_force: false },
+      { id: 'pattern/2', words: 'Every Tuesday, at 19:00', from: '2027-01-05', to: '2026-12-28T22:02', superseded_by: null, in_force: true, proposed: false, inference: false, never_in_force: true },
+    ],
+  };
+  const { container } = render(<EventSection page={page} />);
+  expect(screen.getByText('Every Thursday, at 19:00 · from 2026-11-01 to 2026-12-28T22:02')).toBeTruthy();
+  expect(screen.getByText('Every Tuesday, at 19:00 · never in force: ended before it took force')).toBeTruthy();
+  expect(container.textContent).not.toMatch(/from 2027-01-05/);
+});

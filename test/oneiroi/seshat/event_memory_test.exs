@@ -3672,4 +3672,109 @@ defmodule Oneiroi.Seshat.EventMemoryTest do
     assert Enum.find(seen.history, &(&1["id"] == a))["changes"] == w1
     assert EventView.version(seen.event, p["id"]).changes == w1
   end
+
+  # ---- round 8, the run by hand: a remap proposal lapses on read ----
+
+  # Thursdays, a common citation of 12-17, a private postponement of it,
+  # then Tuesdays from 12-15: a remap onto Tuesday 12-15 is proposed.
+  defp by_hand(c) do
+    {n, thu} = group(c)
+    held = cite(c, n, "2026-12-17T19:00")
+
+    write(c, "status", %{
+      "noun" => n,
+      "occurrence" => held,
+      "status" => "moved",
+      "when" => %{"at" => "2026-12-21T19:00"},
+      "source" => c.private
+    })
+
+    tue = tue_change(c, n)
+    {n, held, thu, tue}
+  end
+
+  defp remap_lapsed(c, n, held, reader), do: read(c, n, held, reader).remap_proposed.lapsed
+
+  defp page_version(c, n, id, reader) do
+    EventRecall.page(doc(c, n, reader), "Etc/UTC").event_page.versions
+    |> Enum.find(&(&1.id == id))
+  end
+
+  test "65.10r8 lapse: after a common one-off ends its slot, the remap proposal reads lapsed for both readers and nothing accepts or declines it",
+       c do
+    {n, held, thu, tue} = by_hand(c)
+
+    for reader <- [:resident, c.house] do
+      assert proposed_start(c, n, held, reader) == "2026-12-15T19:00:00"
+      refute remap_lapsed(c, n, held, reader)
+      refute page_version(c, n, tue, reader).never_in_force
+    end
+
+    one_off(c, n, "2026-12-20T15:00", :recorded)
+    proposal = read(c, n, held).remap_proposed.id
+    before = length(doc(c, n).history)
+
+    for reader <- [:resident, c.house] do
+      assert proposed_start(c, n, held, reader) == "2026-12-15T19:00:00"
+      assert remap_lapsed(c, n, held, reader)
+      assert page_version(c, n, tue, reader).never_in_force
+      refute page_version(c, n, thu, reader).never_in_force
+    end
+
+    for op <- ~w(accept decline) do
+      assert {:error, e} =
+               Nouns.write(
+                 c.id,
+                 %{"op" => op, "noun" => n, "proposal" => proposal, "source" => c.source},
+                 c.actor
+               )
+
+      assert inspect(e) =~ "lapsed"
+    end
+
+    assert {:error, e} =
+             Nouns.write(
+               c.id,
+               %{
+                 "op" => "remap",
+                 "noun" => n,
+                 "occurrence" => held,
+                 "slot" => %{"version" => tue, "start" => "2026-12-15T19:00:00"},
+                 "source" => c.source
+               },
+               c.actor
+             )
+
+    assert inspect(e) =~ "version in force"
+    assert length(doc(c, n).history) == before
+    refute "remap" in ops(doc(c, n))
+  end
+
+  test "65.10r8 lapse: a private one-off lapses the proposal for her alone; the household still reads it open",
+       c do
+    {n, held, _thu, tue} = by_hand(c)
+    one_off(c, n, "2026-12-20T15:00", :recorded, %{"source" => c.private})
+
+    assert remap_lapsed(c, n, held, :resident)
+    assert page_version(c, n, tue, :resident).never_in_force
+    refute remap_lapsed(c, n, held, c.house)
+    refute page_version(c, n, tue, c.house).never_in_force
+  end
+
+  test "65.10r8 lapse guard: a one-off after the slot leaves the proposal open, and accepting it remaps",
+       c do
+    {n, held, _thu, tue} = by_hand(c)
+    FakeClock.put(~U[2026-12-16 12:00:00.000000Z])
+    one_off(c, n, "2026-12-20T15:00", :recorded)
+
+    for reader <- [:resident, c.house] do
+      refute remap_lapsed(c, n, held, reader)
+      refute page_version(c, n, tue, reader).never_in_force
+    end
+
+    accept(c, n, read(c, n, held).remap_proposed.id)
+
+    assert %{slot: %{"version" => ^tue, "start" => "2026-12-15T19:00:00"}} =
+             EventView.occurrence(doc(c, n).event, occ_id(held))
+  end
 end
