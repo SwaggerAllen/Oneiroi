@@ -56,7 +56,7 @@ defmodule Oneiroi.Sunna.Work.PluginSources do
 
     if Code.ensure_loaded?(port) and function_exported?(port, :work_files, 3),
       do: port.work_files(resident_id, op, args),
-      else: {:error, :no_port}
+      else: {:unread, "no port gives her files"}
   end
 
   # ---- the context (Oneiroi.Sunna.Plugin) ----
@@ -213,7 +213,7 @@ defmodule Oneiroi.Sunna.Work.PluginSources do
 
   @doc """
   The guidance rendered for a run: `{:ok, text, record}`, `record` the
-  prompt file's hash and each filled value's pin, or `{:error, name, why}`
+  prompt file's hash and each filled value's pin, or `{:unread, name, why}`
   naming the first variable that could not be read.
   """
   def render(%Manifest{guidance: guidance} = m, ctx, page, run) do
@@ -228,11 +228,11 @@ defmodule Oneiroi.Sunna.Work.PluginSources do
   defp fill(text, values) do
     case Rules.plugins_fill(text, values) do
       {:ok, rendered} -> {:ok, rendered}
-      {:error, {:unfilled, name}} -> {:error, name, "the guidance names it and no value was read"}
+      {:unfilled, name} -> {:unread, name, "the guidance names it and no value was read"}
     end
   end
 
-  @doc "Each declared variable's value as the render fills it: `{:ok, values, pins}`, or `{:error, name, why}`."
+  @doc "Each declared variable's value as the render fills it: `{:ok, values, pins}`, or `{:unread, name, why}`."
   def values(m, ctx, page, run) do
     Enum.reduce_while(m.variables, {:ok, %{}, %{}}, fn v, {:ok, values, pins} ->
       name = to_string(v.name)
@@ -243,8 +243,8 @@ defmodule Oneiroi.Sunna.Work.PluginSources do
            {:ok, Map.put(values, name, bounded(text, v, pin, ctx)),
             if(pin, do: Map.put(pins, name, pin), else: pins)}}
 
-        {:error, why} ->
-          {:halt, {:error, name, why}}
+        {:unread, why} ->
+          {:halt, {:unread, name, why}}
       end
     end)
   end
@@ -271,7 +271,7 @@ defmodule Oneiroi.Sunna.Work.PluginSources do
 
   defp value({:opening, field}, _v, _m, _ctx, _page, run) do
     case run && run.opened && Map.get(run.opened, to_string(field)) do
-      nil -> {:error, "the opening recorded no #{field}"}
+      nil -> {:unread, "the opening recorded no #{field}"}
       found -> plain(found)
     end
   end
@@ -280,7 +280,7 @@ defmodule Oneiroi.Sunna.Work.PluginSources do
 
   defp value({:setting, name}, _v, _m, ctx, _page, _run) do
     case field(ctx.act.settings, name) do
-      nil -> {:error, "the step has no setting #{name}"}
+      nil -> {:unread, "the step has no setting #{name}"}
       found -> plain(found)
     end
   end
@@ -289,23 +289,23 @@ defmodule Oneiroi.Sunna.Work.PluginSources do
     if m.impl && Code.ensure_loaded?(m.impl) && function_exported?(m.impl, :reads, 2) do
       case m.impl.reads(name, ctx) do
         {:ok, text} -> plain(text)
-        {:error, why} -> {:error, to_string(why)}
+        {:error, why} -> {:unread, to_string(why)}
       end
     else
-      {:error, "the plugin gives no read #{name}"}
+      {:unread, "the plugin gives no read #{name}"}
     end
   end
 
   defp value({:slot, name}, _v, _m, ctx, _page, _run) do
     case Map.get(ctx.slots, name) do
       nil ->
-        {:error, "no step fills slot #{name} yet"}
+        {:unread, "no step fills slot #{name} yet"}
 
       %{status: "skipped"} = s ->
         plain("The step #{s.act} was skipped: #{s.note || "no reason given"}. Its folder: none.")
 
       %{result: result} = s when is_binary(result) ->
-        {:ok, Rules.plugins_block(result <> note_line(s.note), result, nil), nil}
+        slot_result(result, s, ctx)
 
       s ->
         plain(s.note || "finished with no result")
@@ -314,7 +314,7 @@ defmodule Oneiroi.Sunna.Work.PluginSources do
 
   defp value({:state, file}, _v, _m, ctx, _page, _run) do
     case Map.get(ctx.state, file) do
-      nil -> {:error, "#{file} could not be read"}
+      nil -> {:unread, "#{file} could not be read"}
       f -> {:ok, Rules.plugins_block(f.text, f.citation, f.pin), f.pin}
     end
   end
@@ -322,7 +322,7 @@ defmodule Oneiroi.Sunna.Work.PluginSources do
   defp value({:state, file, field}, _v, _m, ctx, _page, _run) do
     case Map.get(ctx.state, file) do
       nil ->
-        {:error, "#{file} could not be read"}
+        {:unread, "#{file} could not be read"}
 
       f ->
         {:ok,
@@ -347,14 +347,27 @@ defmodule Oneiroi.Sunna.Work.PluginSources do
          pin
        ), pin}
     else
-      _unread -> {:error, "the run folder could not be read"}
+      _unread -> {:unread, "the run folder could not be read"}
+    end
+  end
+
+  # A folder's citation is given as its listing at its pin (sunna/queue#40),
+  # never its files' words; any other result as its citation.
+  defp slot_result(result, s, ctx) do
+    with [_, _slug, folder, pin] <- Regex.run(~r/\A([^:]+):folder\/(.+)\/@([0-9a-f]+)\z/, result),
+         id when is_binary(id) <- ctx.resident_id,
+         {:ok, rows} <- files(id, :listing, %{folder: folder <> "/", at: pin}) do
+      words = Enum.map_join(rows, "\n", &"- #{&1.path} · #{&1.title} · #{&1.bytes} bytes")
+      {:ok, Rules.plugins_block(words <> note_line(s.note), result, nil), pin}
+    else
+      _other -> {:ok, Rules.plugins_block(result <> note_line(s.note), result, nil), nil}
     end
   end
 
   defp note_line(nil), do: ""
   defp note_line(note), do: "\n" <> note
 
-  defp plain(nil), do: {:error, "no value"}
+  defp plain(nil), do: {:unread, "no value"}
   defp plain(value), do: {:ok, to_string(value), nil}
 
   defp field(nil, _key), do: nil

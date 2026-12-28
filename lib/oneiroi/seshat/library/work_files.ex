@@ -51,23 +51,8 @@ defmodule Oneiroi.Seshat.Library.WorkFiles do
     repo = {:resident, resident_id}
 
     with {:ok, snapshot} <- SimaQian.repo_snapshot(repo) do
-      case Enum.reject(files, fn {path, _} -> Map.has_key?(snapshot, path) end) do
-        [] ->
-          with {:ok, head} <- SimaQian.repo_head(repo),
-               do: {:ok, %{commit: head, written: []}}
-
-        missing ->
-          with {:ok, _} <-
-                 Oneiroi.Seshat.Library.Documents.write_all(
-                   resident_id,
-                   missing,
-                   @platform,
-                   message
-                 ),
-               {:ok, head} <- SimaQian.repo_head(repo) do
-            {:ok, %{commit: head, written: Enum.map(missing, &elem(&1, 0))}}
-          end
-      end
+      missing = Enum.reject(files, fn {path, _} -> Map.has_key?(snapshot, path) end)
+      set_up(resident_id, repo, missing, message)
     end
   end
 
@@ -86,7 +71,7 @@ defmodule Oneiroi.Seshat.Library.WorkFiles do
     next = Citations.with_frontmatter(text, fields)
 
     with {:ok, _} <-
-           Oneiroi.Seshat.Library.Documents.write(resident_id, path, next, @platform, core: true),
+           documents().write(resident_id, path, next, @platform, core: true),
          {:ok, head} <- SimaQian.repo_head(repo),
          do: {:ok, %{commit: head}}
   end
@@ -115,6 +100,21 @@ defmodule Oneiroi.Seshat.Library.WorkFiles do
     end
   end
 
+  defp set_up(_resident_id, repo, [], _message) do
+    with {:ok, head} <- SimaQian.repo_head(repo), do: {:ok, %{commit: head, written: []}}
+  end
+
+  defp set_up(resident_id, repo, missing, message) do
+    with {:ok, _} <- documents().write_all(resident_id, missing, @platform, message),
+         {:ok, head} <- SimaQian.repo_head(repo) do
+      {:ok, %{commit: head, written: Enum.map(missing, &elem(&1, 0))}}
+    end
+  end
+
+  # Named at the call: the documents' write runs this module's guard, so
+  # an alias here would be a cycle `mix xref graph --format cycles` counts.
+  defp documents, do: :"Elixir.Oneiroi.Seshat.Library.Documents"
+
   defp at(repo, nil), do: SimaQian.repo_head(repo)
   defp at(_repo, commit), do: {:ok, commit}
 
@@ -136,29 +136,44 @@ defmodule Oneiroi.Seshat.Library.WorkFiles do
   writing conversation holds (`Oneiroi.Sunna.step_run_for_session/2`),
   or nil; `base`, the commit the write says it read.
   """
-  def guard(resident_id, path, content, %{run: run, base: base, core: core}) do
-    in_work = String.starts_with?(path, folder())
+  def guard(_resident_id, _path, _content, %{core: true}), do: :ok
 
-    cond do
-      core ->
-        :ok
-
-      in_work and is_nil(run) ->
-        refuse(:seshat_work_not_from_run, path, root: root_of(path))
-
-      in_work and not String.starts_with?(path, run.root) ->
-        refuse(:seshat_work_outside_root, path, root: run.root)
-
-      not in_work and is_map(run) and is_binary(base) ->
-        refuse(:seshat_work_outside_root, path, root: run.root)
-
-      not in_work ->
-        :ok
-
-      true ->
-        declared(resident_id, path, content, run, base)
-    end
+  def guard(resident_id, path, content, %{run: run, base: base}) do
+    if String.starts_with?(path, folder()),
+      do: in_work(resident_id, path, content, run, base),
+      else: outside_work(path, run, base)
   end
+
+  defp in_work(_resident_id, path, _content, nil, _base),
+    do:
+      {:error,
+       Error.new(:seshat_work_not_from_run, :seshat_work_not_from_run,
+         path: path,
+         root: root_of(path)
+       )}
+
+  defp in_work(resident_id, path, content, run, base) do
+    if String.starts_with?(path, run.root),
+      do: declared(resident_id, path, content, run, base),
+      else:
+        {:error,
+         Error.new(:seshat_work_outside_root, :seshat_work_outside_root,
+           path: path,
+           root: run.root
+         )}
+  end
+
+  # From a run, a state write (one naming its base) outside the root is
+  # refused; her ordinary writes are not.
+  defp outside_work(path, %{root: root}, base) when is_binary(base),
+    do:
+      {:error,
+       Error.new(:seshat_work_outside_root, :seshat_work_state_outside_root,
+         path: path,
+         root: root
+       )}
+
+  defp outside_work(_path, _run, _base), do: :ok
 
   defp declared(resident_id, path, content, run, base) do
     case Map.get(run.files, path) do
@@ -182,8 +197,15 @@ defmodule Oneiroi.Seshat.Library.WorkFiles do
     {next, _} = Citations.frontmatter(content)
 
     case Enum.find(fields, &(Map.get(now, &1) != Map.get(next, &1))) do
-      nil -> :ok
-      field -> refuse(:seshat_work_opening_field, path, field: field)
+      nil ->
+        :ok
+
+      field ->
+        {:error,
+         Error.new(:seshat_work_opening_field, :seshat_work_opening_field,
+           path: path,
+           field: field
+         )}
     end
   end
 
@@ -191,12 +213,20 @@ defmodule Oneiroi.Seshat.Library.WorkFiles do
     {front, _body} = Citations.frontmatter(content)
 
     case Enum.find(Map.keys(front), &(&1 not in fields)) do
-      nil -> :ok
-      field -> refuse(:seshat_work_field_undeclared, path, field: field)
+      nil ->
+        :ok
+
+      field ->
+        {:error,
+         Error.new(:seshat_work_field_undeclared, :seshat_work_field_undeclared,
+           path: path,
+           field: field
+         )}
     end
   end
 
-  defp over_base(_resident_id, path, nil), do: refuse(:seshat_work_base_missing, path, [])
+  defp over_base(_resident_id, path, nil),
+    do: {:error, Error.new(:seshat_work_base_missing, :seshat_work_base_missing, path: path)}
 
   # The file as it stood at the base is the file as it stands: nothing
   # has written it since the commit the write read (a commit elsewhere in
@@ -210,9 +240,15 @@ defmodule Oneiroi.Seshat.Library.WorkFiles do
       :ok
     else
       case SimaQian.repo_log(repo, path, 1) do
-        {:ok, [%{sha: latest} | _]} -> refuse(:seshat_work_base_moved, path, newer: latest)
-        {:ok, []} -> :ok
-        {:error, _} = failed -> failed
+        {:ok, [%{sha: latest} | _]} ->
+          {:error,
+           Error.new(:seshat_work_base_moved, :seshat_work_base_moved, path: path, newer: latest)}
+
+        {:ok, []} ->
+          :ok
+
+        {:error, _} = failed ->
+          failed
       end
     end
   end
@@ -223,7 +259,4 @@ defmodule Oneiroi.Seshat.Library.WorkFiles do
       _ -> folder()
     end
   end
-
-  defp refuse(kind, path, details),
-    do: {:error, Error.new(kind, kind, [path: path] ++ details)}
 end

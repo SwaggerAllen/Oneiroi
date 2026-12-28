@@ -336,26 +336,7 @@ defmodule Oneiroi.Seshat.Citations.Resolution do
 
     with {:ok, commit} when is_binary(commit) <- folder_commit(repo, c[:pin]),
          {:ok, snapshot} <- SimaQian.repo_snapshot_at(repo, commit) do
-      case SimaQian.repo_under(snapshot, folder <> "/") do
-        [] ->
-          reason(:no_such_revision, path: folder <> "/", pin: c[:pin] || commit)
-
-        paths ->
-          texts = SimaQian.repo_texts_at(repo, commit, paths)
-
-          listing =
-            Enum.map_join(paths, "\n", fn path ->
-              text = Map.get(texts, path, "")
-              "- #{path} · #{file_title(path, text)} · #{byte_size(text)} bytes"
-            end)
-
-          ok(
-            "#{folder}/ at #{String.slice(commit, 0, 12)} (#{length(paths)} files)",
-            opens(r.slug, "folder", folder <> "/", commit: commit),
-            [],
-            listing
-          )
-      end
+      listed(r, repo, folder, commit, SimaQian.repo_under(snapshot, folder <> "/"), c[:pin])
     else
       {:error, %{kind: :sima_qian_repos_ambiguous}} -> reason(:ambiguous_commit)
       _none -> reason(:no_such_commit)
@@ -363,6 +344,26 @@ defmodule Oneiroi.Seshat.Citations.Resolution do
   end
 
   defp own(_reader, r, c, opts, _how), do: document(r, c, opts)
+
+  defp listed(_r, _repo, folder, commit, [], pin),
+    do: reason(:no_such_revision, path: folder <> "/", pin: pin || commit)
+
+  defp listed(r, repo, folder, commit, paths, _pin) do
+    texts = SimaQian.repo_texts_at(repo, commit, paths)
+
+    listing =
+      Enum.map_join(paths, "\n", fn path ->
+        text = Map.get(texts, path, "")
+        "- #{path} · #{file_title(path, text)} · #{byte_size(text)} bytes"
+      end)
+
+    ok(
+      "#{folder}/ at #{String.slice(commit, 0, 12)} (#{length(paths)} files)",
+      opens(r.slug, "folder", folder <> "/", commit: commit),
+      [],
+      listing
+    )
+  end
 
   # A listed file's title (as `Service.title/2` reads one, which names this
   # module): its frontmatter's, else its first heading, else its name.

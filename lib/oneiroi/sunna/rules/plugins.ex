@@ -41,7 +41,7 @@ defmodule Oneiroi.Sunna.Rules.Plugins do
 
   @doc "Every manifest, latest version of each key."
   @spec all() :: [Manifest.t()]
-  def all, do: Enum.flat_map(@sources ++ @configured, & &1.manifests())
+  def all, do: Enum.flat_map(@sources, & &1.manifests()) ++ configured()
 
   @doc "The fixed table an activity with no plugin resolves by (sunna/queue#27)."
   @spec table() :: %{String.t() => String.t()}
@@ -99,11 +99,17 @@ defmodule Oneiroi.Sunna.Rules.Plugins do
     end
   end
 
-  defp configured(type),
+  defp configured(type), do: Enum.find(configured(), &(type in &1.verbs))
+
+  # A configured source gives its manifests as structs or as plain maps of
+  # the same fields (one outside this boundary cannot name the struct).
+  defp configured,
     do:
-      @configured
-      |> Enum.flat_map(& &1.manifests())
-      |> Enum.find(&(type in &1.verbs))
+      for(
+        source <- @configured,
+        m <- source.manifests(),
+        do: if(is_struct(m, Manifest), do: m, else: struct!(Manifest, m))
+      )
 
   @doc "The key an activity is dispatched by, or nil."
   @spec key(map()) :: String.t() | nil

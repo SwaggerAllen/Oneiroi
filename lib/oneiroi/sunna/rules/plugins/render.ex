@@ -9,12 +9,12 @@ defmodule Oneiroi.Sunna.Rules.Plugins.Render do
   Pure: the values are read by the caller, as the holder.
   """
 
-  @doc "The text with every placeholder filled, in one pass: `{:ok, text}` or `{:error, {:unfilled, name}}`."
+  @doc "The text with every placeholder filled, in one pass: `{:ok, text}` or `{:unfilled, name}`."
   @spec fill(String.t(), %{String.t() => String.t()}) :: {:ok, String.t()} | {:error, term()}
   def fill(text, values) do
     case Enum.find(placeholders(text), &(not Map.has_key?(values, &1))) do
       nil -> {:ok, Regex.replace(~r/\{\{(\w+)\}\}/, text, fn _whole, k -> values[k] end)}
-      name -> {:error, {:unfilled, name}}
+      name -> {:unfilled, name}
     end
   end
 

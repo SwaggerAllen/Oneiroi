@@ -1161,20 +1161,16 @@ defmodule Oneiroi.Sunna.Queue.Service do
   def drop_settled(household_id, task, %Actor{} = actor, note) do
     case Reads.task(household_id, task) do
       %{task: %{status: "open"}} ->
-        with :ok <- Ports.impl!(:settlement).settle_task(household_id, task) do
-          command = %C.DropTask{
-            actor: actor,
-            at: Clock.now(),
-            id: household_id,
-            task: task,
-            note: note
-          }
-
-          case TaskMoves.dispatch_move(command) do
-            {:ok, _} -> :ok
-            refused -> refused
-          end
-        end
+        with :ok <- Ports.impl!(:settlement).settle_task(household_id, task),
+             {:ok, _} <-
+               TaskMoves.dispatch_move(%C.DropTask{
+                 actor: actor,
+                 at: Clock.now(),
+                 id: household_id,
+                 task: task,
+                 note: note
+               }),
+             do: :ok
 
       _closed_or_none ->
         :ok
@@ -1336,12 +1332,7 @@ defmodule Oneiroi.Sunna.Queue.Service do
   defp on_task(h, actor, %type{} = c)
        when type in [C.ReopenActivity, C.BlockActivity, C.DropTask, C.SkipActivity] do
     with :ok <- member(h, actor) do
-      page = Reads.task(h, c.task)
-
-      case if(checkin_step?(page, c),
-             do: page,
-             else: page && Map.update!(page, :task, &Map.put(&1, :checkin, nil))
-           ) do
+      case as_moved(Reads.task(h, c.task), c) do
         %{task: %{checkin: s}} when is_map(s) and type == C.ReopenActivity ->
           checkin_step().retry_step(h, c.task, c.act, c.note, actor)
 
@@ -1361,6 +1352,14 @@ defmodule Oneiroi.Sunna.Queue.Service do
 
   defp on_task(household_id, actor, command) do
     with :ok <- member(household_id, actor), do: moved(household_id, command)
+  end
+
+  # A step that is not a check-in's own moves as any (sunna/work#9): its
+  # task read as if it were no check-in's.
+  defp as_moved(page, c) do
+    if checkin_step?(page, c),
+      do: page,
+      else: page && Map.update!(page, :task, &Map.put(&1, :checkin, nil))
   end
 
   # A check-in's own step, or the task as a whole: the check-ins' to

@@ -20,6 +20,7 @@ defmodule Oneiroi.Sunna.StepRunsTest do
   alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Queue
   alias Oneiroi.Sunna.Rules
+  alias Oneiroi.Sunna.Work.Loop
   alias Oneiroi.Sunna.Work.PluginSources, as: Sources
   alias Oneiroi.Sunna.Work.StepRuns
   alias Oneiroi.Sunna.Work.Worker
@@ -152,6 +153,15 @@ defmodule Oneiroi.Sunna.StepRunsTest do
     assert r.state == "claimed"
     # It has no turn: it is finished by the platform at its opening's close.
     assert :ok = StepRuns.perform(%{"step_run" => c.h, "run_id" => r.run_id, "turn" => 1})
+
+    # In any task: one with a backlog place too, by the tick.
+    b =
+      open(c, "Backlog", [[%{name: "Tidy", type: "test-platform", assignee: "unknown"}]],
+        backlog: true
+      )
+
+    :ok = StepRuns.tick(c.id)
+    assert %{state: "claimed"} = StepRuns.latest(c.h, c.h, act(c, b).act_id)
 
     w = open(c, "His", [[%{name: "Look", type: "review", assignee: "witness:" <> c.h}]])
     assert :ok = Sunna.start_step(c.h, w, act(c, w).act_id)
@@ -401,6 +411,23 @@ defmodule Oneiroi.Sunna.StepRunsTest do
     assert a.note =~ "read-c-456.md"
     refute a.note =~ "state.md"
 
+    # A later step naming it by its slot gets the listing, never the words.
+    later = %{
+      task: %{number: n, title: "Folder", timing: nil, owner: nil},
+      act: %{settings: %{}},
+      state: %{},
+      slots: %{"pass" => %{status: "done", result: a.result, note: a.note, act: a.act_id}},
+      resident_id: c.id
+    }
+
+    v = %{name: "pass", source: {:slot, "pass"}, budget: 2000}
+
+    assert {:ok, %{"pass" => given}, %{"pass" => ^pin}} =
+             Sources.values(%{manifest("test.runs") | variables: [v]}, later, nil, nil)
+
+    assert given =~ "read-p-123.md · Read p 123"
+    refute given =~ "words"
+
     listing =
       inspect(Seshat.follow(Actor.new(:resident, c.id), a.result, []),
         limit: :infinity,
@@ -591,7 +618,7 @@ defmodule Oneiroi.Sunna.StepRunsTest do
         builders: [c.id]
       )
 
-    card = Oneiroi.Sunna.Work.Loop.next_card(c.id)
+    card = Loop.next_card(c.id)
     assert card.task == n
     assert card.act == act(c, n).act_id
   end

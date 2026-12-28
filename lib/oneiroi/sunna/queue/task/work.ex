@@ -145,7 +145,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
   end
 
   def execute(%{}, %C.SkipNothingToDo{}),
-    do: {:error, Error.new(:sunna_queue_not_yours, :sunna_queue_skip_not_yours)}
+    do: {:error, Error.new(:sunna_queue_not_yours, :sunna_queue_nothing_skip_not_yours)}
 
   def execute(%{} = s, %C.BlockActivity{} = c) do
     with {:ok, task, act} <- activity(s, c.task, c.act),

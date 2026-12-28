@@ -11,9 +11,8 @@ defmodule Oneiroi.Test.RunsPlugin do
   finishes at the opening; a settlement fails while
   `settle_fails/3` holds for the task.
   """
+  use Boundary, top_level?: true, deps: [Oneiroi.Sunna]
   @behaviour Oneiroi.Sunna.Plugin
-
-  alias Oneiroi.Sunna.Rules.Plugins.Manifest
 
   @state %{
     name: "state.md",
@@ -40,7 +39,7 @@ defmodule Oneiroi.Test.RunsPlugin do
     %{name: "hint", source: {:read, "hint"}, budget: 200}
   ]
 
-  @doc "The test plugin's manifests: one a resident holds, one the platform holds, one that skips an unwakeable holder, one to her main chat."
+  @doc "The test plugin's manifests, as the fields of `Oneiroi.Sunna.Rules.Plugins.Manifest`: one a resident holds, one the platform holds, one that skips an unwakeable holder, one to her main chat."
   def manifests do
     [
       manifest("test.runs", "test-run", [:resident], %{
@@ -71,7 +70,7 @@ defmodule Oneiroi.Test.RunsPlugin do
   end
 
   defp manifest(key, verb, holders, run) do
-    %Manifest{
+    %{
       key: key,
       version: 1,
       plugin: "test-runs",

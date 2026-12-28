@@ -101,8 +101,6 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
     else
       _none -> nil
     end
-  catch
-    :exit, _ -> nil
   end
 
   def for_session(_resident_id, _key), do: nil
@@ -143,36 +141,40 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
   def advance(h, n) do
     Queue.locked(h, fn ->
       case Queue.task(h, n) do
-        %{task: %{status: "open"} = t} = page ->
-          if Queue.backlog_place?(t) do
-            :ok
-          else
-            _ = skip_nothing(page)
-            page = Queue.task(h, n)
-            Enum.each(ready(page), &start_locked(page, &1))
-            :ok
-          end
-
-        _closed ->
-          :ok
+        %{task: %{status: "open"}} = page -> advance_open(h, n, page)
+        _closed -> :ok
       end
     end)
   end
 
-  @doc "Starts one step of a task with no backlog place by who holds it (sunna/work#9); idempotent."
+  # In a task with a backlog place the lines start her steps; the
+  # platform's run by its own job in any task (sunna/work#9).
+  defp advance_open(h, n, page) do
+    _ = skip_nothing(page)
+    page = Queue.task(h, n)
+    backlog? = Queue.backlog_place?(page.task)
+    for a <- ready(page), not backlog? or platforms?(h, a), do: start_locked(page, a)
+    :ok
+  end
+
+  defp platforms?(h, a), do: match?({:platform, _}, holder(h, a, manifest(a)))
+
+  @doc "Starts one step by who holds it (sunna/work#9): of a task with no backlog place, or the platform's in any; idempotent."
   def start_step(h, n, act_id) do
     Queue.locked(h, fn ->
       case Queue.task(h, n) do
-        %{task: %{status: "open"} = t} = page ->
-          case find(page, act_id) do
-            nil -> unknown_step(act_id)
-            a -> if Queue.backlog_place?(t), do: :ok, else: start_locked(page, a)
-          end
-
-        _closed ->
-          :ok
+        %{task: %{status: "open"}} = page -> start_found(h, page, find(page, act_id), act_id)
+        _closed -> :ok
       end
     end)
+  end
+
+  defp start_found(_h, _page, nil, act_id), do: unknown_step(act_id)
+
+  defp start_found(h, page, a, _act_id) do
+    if Queue.backlog_place?(page.task) and not platforms?(h, a),
+      do: :ok,
+      else: start_locked(page, a)
   end
 
   defp unknown_step(act),
@@ -394,50 +396,52 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
 
   # (3) The opening: what it records, its own fields written into the
   # task's state file by the platform; or the step finished there.
-  defp opening(r, page, a, %Manifest{opening: true, impl: impl} = m, resident)
-       when is_atom(impl) and not is_nil(impl) do
-    ctx = Sources.ctx(page, a, m, r, resident)
-
-    if Code.ensure_loaded?(impl) and function_exported?(impl, :opening, 1) do
-      case impl.opening(ctx) do
-        {:ok, recorded} ->
-          recorded = stringify(recorded)
-
-          with :ok <- opening_fields(r, m, resident, recorded),
-               do: record(r, "opened", recorded)
-
-        {:finish, note} ->
-          {:finish, note}
-
-        {:error, why} ->
-          {:cut, "the opening failed: #{why}"}
-      end
-    else
-      {:ok, r}
+  defp opening(r, page, a, %Manifest{opening: true} = m, resident) do
+    case callback(m, :opening) do
+      nil -> {:ok, r}
+      impl -> opened(r, m, resident, impl.opening(Sources.ctx(page, a, m, r, resident)))
     end
   end
 
   defp opening(r, _page, _a, _m, _resident), do: {:ok, r}
 
+  defp opened(r, m, resident, {:ok, recorded}) do
+    recorded = stringify(recorded)
+    with :ok <- opening_fields(r, m, resident, recorded), do: record(r, "opened", recorded)
+  end
+
+  defp opened(_r, _m, _resident, {:finish, note}), do: {:finish, note}
+  defp opened(_r, _m, _resident, {:error, why}), do: {:cut, "the opening failed: #{why}"}
+
+  # The plugin's module when it implements the callback, else nil.
+  defp callback(%Manifest{impl: impl}, name) when is_atom(impl) and not is_nil(impl) do
+    if Code.ensure_loaded?(impl) and function_exported?(impl, name, 1), do: impl
+  end
+
+  defp callback(_manifest, _name), do: nil
+
   defp opening_fields(_r, _m, nil, _recorded), do: :ok
 
   defp opening_fields(r, m, resident, recorded) do
     Enum.reduce_while(m.state_files, :ok, fn f, :ok ->
-      fields = Map.take(recorded, Map.get(f, :opening_fields, []))
-
-      if fields == %{} do
-        {:cont, :ok}
-      else
-        case Sources.files(resident, :put_fields, %{
-               path: Sources.path(m, r.task, f),
-               fields: fields,
-               message: "Opening: #{r.run_id}"
-             }) do
-          {:ok, _} -> {:cont, :ok}
-          failed -> {:halt, {:cut, "the opening's fields could not be written: #{words(failed)}"}}
-        end
+      case put_opening(r, m, resident, f, Map.take(recorded, Map.get(f, :opening_fields, []))) do
+        :ok -> {:cont, :ok}
+        cut -> {:halt, cut}
       end
     end)
+  end
+
+  defp put_opening(_r, _m, _resident, _f, fields) when fields == %{}, do: :ok
+
+  defp put_opening(r, m, resident, f, fields) do
+    case Sources.files(resident, :put_fields, %{
+           path: Sources.path(m, r.task, f),
+           fields: fields,
+           message: "Opening: #{r.run_id}"
+         }) do
+      {:ok, _} -> :ok
+      failed -> {:cut, "the opening's fields could not be written: #{words(failed)}"}
+    end
   end
 
   # (4) The sources read and the prompt rendered, after what (2) and (3)
@@ -449,7 +453,7 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
       {:ok, text, recorded} ->
         with {:ok, _r} <- record(r, "rendered", recorded), do: {:ok, text, :none}
 
-      {:error, name, why} ->
+      {:unread, name, why} ->
         {:cut, "{{#{name}}} could not be read: #{why}"}
     end
   end
@@ -538,15 +542,14 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
 
   @doc "Records turn `k`'s start under the fence: `:ok`, or the fence's refusal (sunna/work#10)."
   def turn_started(id, run_id, k, turn_ref) do
-    with %{} = r <- run(id, run_id) do
-      case change(Map.put(r, :id, id), "start", turn: k, turn_ref: turn_ref) do
-        {:ok, _} -> :ok
-        refused -> refused
-      end
-    else
-      _none -> StepRun.refuse(%{run_id: run_id, state: "unreadable"})
+    case run(id, run_id) do
+      %{} = r -> started(change(Map.put(r, :id, id), "start", turn: k, turn_ref: turn_ref))
+      nil -> StepRun.refuse(%{run_id: run_id, state: "unreadable"})
     end
   end
+
+  defp started({:ok, _}), do: :ok
+  defp started(refused), do: refused
 
   @doc "Records turn `k`'s end and why; what follows is queued, never done in the caller's turn."
   def turn_ended(id, run_id, k, result) do
@@ -580,21 +583,19 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
 
   # After a turn: the next one within the bound, or the run's end by the
   # step's close rule.
-  defp after_turn(r, page, a, m, %{"k" => k, "failure" => failure}) do
-    turn = r.turns[k]
+  defp after_turn(%{state: state}, _page, _a, _m, _args) when state != "running", do: :ok
 
+  defp after_turn(r, page, a, _m, %{"failure" => failure}) when is_binary(failure) do
+    with {:ok, _} <- change(r, "failed", reason: failure) do
+      if a.status == "active",
+        do: move(page.task, a, C.FailActivity, what: "Its run failed: #{failure}"),
+        else: :ok
+    end
+  end
+
+  defp after_turn(r, page, a, m, %{"k" => k}) do
     cond do
-      r.state != "running" ->
-        :ok
-
-      is_binary(failure) ->
-        with {:ok, _} <- change(r, "failed", reason: failure) do
-          if a.status == "active",
-            do: move(page.task, a, C.FailActivity, what: "Its run failed: #{failure}"),
-            else: :ok
-        end
-
-      (turn && turn.cause == "rounds_spent") and k < r.bound and a.status == "active" ->
+      a.status == "active" and next_turn?(r, k) ->
         enqueue(r, k + 1)
 
       owes_finish?(m) or a.status != "active" ->
@@ -604,6 +605,8 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
         close(r, page, a, m, "Its run ended")
     end
   end
+
+  defp next_turn?(r, k), do: match?(%{cause: "rounds_spent"}, r.turns[k]) and k < r.bound
 
   defp owes_finish?(%Manifest{run: run}), do: Map.get(run, :owes_finish, true)
   defp owes_finish?(_builtin), do: true
@@ -617,6 +620,11 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
          {:ok, r} <- pinned(r, page, a, m),
          :ok <- finish_step(r, page, a, m, note) do
       with {:ok, _} <- change(r, "completed", reason: note), do: :ok
+    else
+      # Left closing for the tick to finish (sunna/queue#40).
+      :unpinned -> :ok
+      {:cut, _why} -> :ok
+      other -> other
     end
   end
 
@@ -643,7 +651,7 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
     else
       # A repository that cannot be read leaves the step open for the
       # tick, never finished without a pin or with a guess.
-      _unread -> {:error, :unpinned}
+      _unread -> :unpinned
     end
   end
 
@@ -699,10 +707,7 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
 
     case Oneiroi.Gaia.resident_household(id) do
       %{id: h} ->
-        for t <- Queue.tasks(h),
-            t.status == "open",
-            not Queue.backlog_place?(t),
-            do: advance(h, t.number)
+        for n <- tasks_to_advance(h), do: advance(h, n)
 
         for {_run_id, r} <- work(h).step_runs,
             r.state in ["claimed", "closing"],
@@ -713,8 +718,26 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
     end
 
     :ok
-  catch
-    :exit, _ -> :ok
+  end
+
+  # The open tasks with a ready step the platform starts: any of a task
+  # with no backlog place, and a plugin's that the platform holds or that
+  # asks whether it has nothing to do, in any task.
+  defp tasks_to_advance(h) do
+    h
+    |> Queue.activities(%{views: ["ready"]})
+    |> Enum.filter(fn c ->
+      Map.get(c, :scheduled_checkin) == true or asked?(h, c)
+    end)
+    |> Enum.map(& &1.task)
+    |> Enum.uniq()
+  end
+
+  defp asked?(h, c) do
+    case manifest(c) do
+      %Manifest{} = m -> plugin?(m) and (m.nothing_to_do or platforms?(h, c))
+      _none -> false
+    end
   end
 
   defp recover(%{state: "claimed"} = r) do
@@ -822,42 +845,40 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
   def settle(h, n) do
     case Queue.task(h, n) do
       %{} = page ->
-        page.layers
-        |> List.flatten()
-        |> Enum.reduce_while(:ok, fn a, :ok ->
-          case settle_one(page, a) do
-            :ok -> {:cont, :ok}
-            failed -> {:halt, failed}
-          end
-        end)
+        page.layers |> List.flatten() |> Enum.reduce_while(:ok, &settle_next(page, &1, &2))
 
       nil ->
         :ok
     end
   end
 
-  defp settle_one(page, a) do
-    case manifest(a) do
-      %Manifest{settlement: true, impl: impl} = m when is_atom(impl) and not is_nil(impl) ->
-        if Code.ensure_loaded?(impl) and function_exported?(impl, :settle, 1) do
-          case impl.settle(Sources.ctx(page, a, m, nil, bound_resident(page, a, m, nil))) do
-            :ok ->
-              :ok
-
-            {:error, why} ->
-              {:error,
-               Error.new(:sunna_queue_not_ready, :sunna_settlement_failed,
-                 named: "#{a.act_id}'s settlement: #{why}"
-               )}
-          end
-        else
-          :ok
-        end
-
-      _none ->
-        :ok
+  defp settle_next(page, a, :ok) do
+    case settle_one(page, a, manifest(a)) do
+      :ok -> {:cont, :ok}
+      failed -> {:halt, failed}
     end
   end
+
+  defp settle_one(page, a, %Manifest{settlement: true} = m) do
+    case callback(m, :settle) do
+      nil ->
+        :ok
+
+      impl ->
+        settled(a, impl.settle(Sources.ctx(page, a, m, nil, bound_resident(page, a, m, nil))))
+    end
+  end
+
+  defp settle_one(_page, _a, _none), do: :ok
+
+  defp settled(_a, :ok), do: :ok
+
+  defp settled(a, {:error, why}),
+    do:
+      {:error,
+       Error.new(:sunna_queue_not_ready, :sunna_settlement_failed,
+         named: "#{a.act_id}'s settlement: #{why}"
+       )}
 
   # ---- the bound resident (sunna/queue#39) ----
 

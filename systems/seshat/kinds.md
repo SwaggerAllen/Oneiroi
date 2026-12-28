@@ -15,7 +15,7 @@ The registry's reads and its normalizing of a kind's descriptor. Her kinds' even
 
 ## Decisions
 
-- **#2 `work/` is a library kind for activity-plugin state and run folders, written only under its plugins' rules.** (Proposed by task #150's decision transfer, not built. Adds to seshat#37.) The registry gains `work`, folder `work/`, holding activity plugins' state files and run folders (sunna/queue#39, sunna/queue#40), registered before any setup writes a starting file. It is indexed and searchable like her other kinds, read by her witness under the agreement as her library is, under the same domain rules, and a citation kind (seshat#37). It is written only by a plugin's setup and by a live run of the plugin whose root it is (sunna/queue#39); any other write to it is refused, naming the rule. No other kind takes plugin state.
+- **#2 `work/` is a library kind for activity-plugin state and run folders, written only under its plugins' rules.** (Adds to seshat#37.) The registry gains `work`, folder `work/`, holding activity plugins' state files and run folders (sunna/queue#39, sunna/queue#40), registered before any setup writes a starting file. It is indexed and searchable like her other kinds, read by her witness under the agreement as her library is, under the same domain rules, and a citation kind (seshat#37). It is written only by a plugin's setup and by a live run of the plugin whose root it is (sunna/queue#39); any other write to it is refused, naming the rule. No other kind takes plugin state.
 
 ## Depends on
 
