@@ -122,6 +122,68 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     assert [%{checkin: %{"time" => "08:00"}}] = tasks(c)
   end
 
+  # sunna#13 past midnight: a hold that ends on the next local day still
+  # ends in one claim, for the day the occurrence was due.
+  defp late_night(c, from \\ "23:00", to \\ "07:00") do
+    :ok = delete(c)
+    {:ok, _} = Sunna.set_checkin(c.id, "night", "Night", "23:20", c.a)
+    Sunna.set_quiet_hours(c.id, from, to, c.a)
+  end
+
+  defp at(c, instant) do
+    Clock.Fake.put(instant)
+    :ok = Sunna.tick(c.id)
+  end
+
+  test "a check-in held past midnight is claimed once, for its own day, when the hold ends", c do
+    late_night(c)
+    at(c, ~U[2026-12-10 23:20:00.000000Z])
+    assert [%{status: "deferred", reason: "quiet"}] = occurrences(c)
+    at(c, ~U[2026-12-11 06:59:00.000000Z])
+    assert tasks(c) == []
+    at(c, ~U[2026-12-11 07:00:00.000000Z])
+    assert [t] = tasks(c)
+    assert t.checkin["day"] == "2026-12-10"
+    assert t.checkin["instant"] == "2026-12-10T23:20:00Z"
+    at(c, ~U[2026-12-11 07:01:00.000000Z])
+    at(c, ~U[2026-12-11 12:00:00.000000Z])
+    assert [_] = tasks(c)
+    assert [_] = all_enqueued(worker: Sunna.Work.Worker, args: %{checkin_step: c.id})
+    # The next day's occurrence is its own: held again, then claimed for it.
+    at(c, ~U[2026-12-11 23:20:00.000000Z])
+    assert [_] = tasks(c)
+    at(c, ~U[2026-12-12 07:00:00.000000Z])
+    assert ["2026-12-10", "2026-12-11"] = tasks(c) |> Enum.map(& &1.checkin["day"]) |> Enum.sort()
+  end
+
+  test "a hold past midnight that ends unseen is settled as a same-day hold is", c do
+    # The same-day rule first: 07:00 held to 07:30, the platform down until 09:00.
+    Sunna.set_quiet_hours(c.id, "23:00", "07:30", c.a)
+    at(c, ~U[2026-12-10 07:00:00.000000Z])
+    at(c, ~U[2026-12-10 09:00:00.000000Z])
+    same_day = occurrences(c) |> Enum.map(& &1.status)
+    # Past midnight: 23:20 held to 07:30, the platform down until 09:00.
+    late_night(c, "23:00", "07:30")
+    at(c, ~U[2026-12-10 23:20:00.000000Z])
+    at(c, ~U[2026-12-11 09:00:00.000000Z])
+    night = occurrences(c) |> Enum.filter(&(&1.key == "night")) |> Enum.map(& &1.status)
+    assert night == same_day
+    assert night != ["deferred"]
+  end
+
+  test "a hold past midnight across a clock change ends on the next local day", c do
+    Oneiroi.AgathosDaimon.set_timezone(c.id, "America/New_York", c.a)
+    late_night(c)
+    # 23:20 EST on 2027-03-13; the clocks go forward at 02:00 on the 14th.
+    at(c, ~U[2027-03-14 04:20:00.000000Z])
+    assert [%{status: "deferred"}] = occurrences(c)
+    at(c, ~U[2027-03-14 10:59:00.000000Z])
+    assert tasks(c) == []
+    # 07:00 EDT on the 8th.
+    at(c, ~U[2027-03-14 11:00:00.000000Z])
+    assert [%{checkin: %{"day" => "2027-03-13"}}] = tasks(c)
+  end
+
   test "04 digest waits for compilation or the bound", c do
     Sunna.set_checkin(c.id, "morning", "Morning", "07:00", c.a, parts: ["digest"])
     tick(c)
