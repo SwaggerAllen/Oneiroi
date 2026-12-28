@@ -301,7 +301,7 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
       ),
       spec(
         "queue_restore",
-        "House queue only. Restore a dropped task that had not started, its owner's or a witness's: it comes back loose at the bottom with its layers, labels and priority; its waits stand or clear as their targets now are (sunna/queue#19).",
+        "House queue only. Restore a dropped task that had not started, its owner's or a witness's: it comes back loose at the bottom with its layers, labels and priority, or to triage, unattached, if it was dropped from triage; its waits stand, clear, or move to a fold's source as their targets now are; a folded task is refused (sunna/queue#19).",
         %{task: %{type: "integer"}},
         [:task],
         kind: :write,

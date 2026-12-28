@@ -688,13 +688,9 @@ defmodule Oneiroi.Sunna.Queue.Triage do
   defp folded_into(h, %{status: "folded"} = t, seen) do
     source = (t.triage_decision || %{})["source"] || t.source_task
 
-    cond do
-      not is_integer(source) or MapSet.member?(seen, source) ->
-        nil
-
-      true ->
-        next = Repo.get_by(S.Task, household_id: h, number: source)
-        folded_into(h, next, MapSet.put(seen, source)) || source
+    if is_integer(source) and not MapSet.member?(seen, source) do
+      next = Repo.get_by(S.Task, household_id: h, number: source)
+      folded_into(h, next, MapSet.put(seen, source)) || source
     end
   end
 

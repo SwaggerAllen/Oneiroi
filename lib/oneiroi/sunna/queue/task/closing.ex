@@ -230,31 +230,19 @@ defmodule Oneiroi.Sunna.Queue.Task.Closing do
     stood =
       for on <- own, match?({"stands", _}, waits[on]), into: %{}, do: {on, elem(waits[on], 1)}
 
-    {moved, _seen} =
-      Enum.reduce(own, {[], stood}, fn on, {acc, seen} ->
-        case waits[on] do
-          {"moved", to, reason} ->
-            words = "T#{on}, which it waited on, was folded into T#{to}: #{reason}"
-            had = Map.get(seen, to)
-            joined = if had, do: "#{had}; #{words}", else: words
-
-            line = %{
-              "on" => on,
-              "to" => to,
-              "reason" => words,
-              "set" => String.slice(joined, 0, 500),
-              "again" => had != nil
-            }
-
-            {acc ++ [line], Map.put(seen, to, joined)}
-
-          _other ->
-            {acc, seen}
-        end
-      end)
-
+    {moved, _seen} = Enum.reduce(own, {[], stood}, &moved_wait(&1, &2, waits[&1]))
     moved
   end
+
+  defp moved_wait(on, {acc, seen}, {"moved", to, reason}) do
+    words = "T#{on}, which it waited on, was folded into T#{to}: #{reason}"
+    had = Map.get(seen, to)
+    joined = if had, do: "#{had}; #{words}", else: words
+    line = %{"on" => on, "to" => to, "reason" => words, "set" => String.slice(joined, 0, 500)}
+    {acc ++ [line], Map.put(seen, to, joined)}
+  end
+
+  defp moved_wait(_on, acc, _other), do: acc
 
   defp move_events(c, task, m) do
     on = m["on"]
