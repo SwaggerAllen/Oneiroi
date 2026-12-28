@@ -853,11 +853,18 @@ it, straight to the list, unless the step back is already the list.
   expiry, read from what opened it, never from its project; a check-in's
   steps take the ordinary moves, with no buttons of their own
   (sunna/checkins#9). Every gate act, enable and disable sends the
-  household's queue notice. Not built: the template editor offering a
-  step's holder as a member, a role or each resident, and its plugin's
-  settings, a witness-only setting shown only to a witness and the
-  step's holder (sunna/queue#36); a plugin's title and description, which
-  its manifest does not carry; a setting's label beyond its key.
+  household's queue notice. The template activity's **Held by** offers a
+  member, a coder, not known yet, a role the task resolves as it opens
+  (the task owner, the witness, the peer, the owner's coder, a resident
+  the opener or the schedule names) or each resident, one step each
+  (sunna/queue#36); under it, a field for each setting its plugin
+  declares (read off the plugins list, by the step's plugin, else by its
+  verb), a blank one not given, and on a step held by each resident a
+  field of each resident's own beside it. A setting only the witness
+  gives is said to be his, and its field is closed to anyone else, the
+  server's refusal the floor. Saving a template keeps each step's plugin
+  and settings. Not built: a plugin's title and description, which its
+  manifest does not carry; a setting's label beyond its key.
 
 - **Live:** every page here, the document screen and the house's Chat
   join the household's channel (one channel shared, left when the last

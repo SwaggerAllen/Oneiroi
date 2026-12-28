@@ -105,8 +105,12 @@ check-in added and deleted.
   task #150's decision transfer, not built (sunna/checkins#3, #6, #9):*
   each check-in form saving one schedule, a check-in of hers saved with
   the quiet-hours hold on and checking its digest part setting the digest
-  hold. Not built: a schedule's steps' settings, which a schedule does not
-  hold, so its sheet neither shows nor sets them.
+  hold. The sheet also gives its template's steps their settings
+  (sunna/queue#36): a field for each setting a step's plugin declares,
+  and on a step held by each resident one of each resident's own, a blank
+  one not given; the card lists those given, by step. A setting its
+  step's plugin does not let a schedule give, a witness's from anyone
+  else, is refused, the server's words naming it.
 
 - **Important dates** (Rhythm, spec §6.7): each with its kind (a
   deadline, an anniversary, a window, every year) and its countdown;
