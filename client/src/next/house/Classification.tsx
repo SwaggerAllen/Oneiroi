@@ -66,7 +66,9 @@ export function TaskClassification({ page, overview: q, names }: { page: QueueTa
     </select>}
     {house && t.status === 'dropped' && page.restore && (page.restore.offered
       ? <div className={css.column}>
-          <p className={css.note}>Restore brings it back loose at the bottom of the backlog; what its drop released stays released.</p>
+          <p className={css.note}>{t.triage === 'dropped' || t.triage === 'withdrawn'
+            ? 'Restore brings it back to triage, attached to nothing, to be decided again; what its drop released stays released.'
+            : 'Restore brings it back loose at the bottom of the backlog; what its drop released stays released.'}</p>
           <button type="button" className={css.primary} disabled={act.busy} onClick={restore}>Restore</button>
         </div>
       : <p className={css.note}>Not restored: {page.restore.reason}</p>)}
@@ -109,16 +111,17 @@ export function TaskClassification({ page, overview: q, names }: { page: QueueTa
   </div>;
 }
 
-type Wait = {on: number; reason?: string | null; why?: string};
-type Restored = {task: number; released?: number[]; waits_stand?: Wait[]; waits_cleared?: Wait[]; waits_moved?: Wait[]};
+type Wait = {on: number; to?: number; reason?: string | null; why?: string};
+type Restored = {task: number; into?: string; released?: number[]; waits_stand?: Wait[]; waits_cleared?: Wait[]; waits_moved?: Wait[]};
 
-/** What a restore says (sunna/queue#19): what its drop released, and its own waits. */
+/** What a restore says (sunna/queue#19): where it came back, what its drop released, and its own waits. */
 function RestoredLines({ r }: { r: Restored }) {
   return <div className={css.column} role="status">
-    <p>Restored #{r.task}.</p>
+    <p>Restored #{r.task}{r.into === 'triage' ? ', back in triage, attached to nothing' : ''}.</p>
     {!!r.released?.length && <p>Its drop released {r.released.map(n => '#' + n).join(', ')}, which stay released.</p>}
     {r.waits_stand?.map(w => <p key={'s' + w.on}>Still waits on #{w.on}{w.reason ? ': ' + w.reason : ''}</p>)}
     {r.waits_cleared?.map(w => <p key={'c' + w.on}>No longer waits on #{w.on}: {w.why}</p>)}
+    {r.waits_moved?.map(w => <p key={'m' + w.on}>Waits on #{w.to} in place of #{w.on}, folded into it</p>)}
   </div>;
 }
 

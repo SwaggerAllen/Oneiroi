@@ -74,6 +74,23 @@ describe('restore', () => {
     expect(screen.getByText('No longer waits on #3: T3 completed')).toBeTruthy();
   });
 
+  it('says a task dropped from triage goes back to triage, and names a wait moved to a fold\'s source', async () => {
+    vi.spyOn(api, 'queueAction').mockResolvedValue({
+      task: 1,
+      into: 'triage',
+      released: [],
+      waits_stand: [],
+      waits_cleared: [],
+      waits_moved: [{ on: 5, to: 6, reason: 'T5, which it waited on, was folded into T6: after it' }],
+    });
+    const page = dropped({ offered: true, reason: null });
+    show(<TaskClassification page={{ ...page, task: { ...page.task, triage: 'dropped' } }} overview={overview} names={{}} />);
+    expect(screen.getByText(/back to triage, attached to nothing/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
+    expect(await screen.findByText('Restored #1, back in triage, attached to nothing.')).toBeTruthy();
+    expect(screen.getByText('Waits on #6 in place of #5, folded into it')).toBeTruthy();
+  });
+
   it('shows no Restore where it would be refused, saying why', () => {
     show(<TaskClassification page={dropped({ offered: false, reason: 'task #1 is archived' })} overview={overview} names={{}} />);
     expect(screen.queryByRole('button', { name: 'Restore' })).toBeNull();
