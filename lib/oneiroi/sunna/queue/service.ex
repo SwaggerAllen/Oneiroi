@@ -1427,9 +1427,22 @@ defmodule Oneiroi.Sunna.Queue.Service do
       renew_runs(household_id, events, holders)
       end_decided_runs(events, holders)
       lifted_check(household_id, events)
+      freed_closes(household_id, events)
       outcome(events)
     end
   end
+
+  # A completion, a drop or a release reached clears the waits on it in
+  # the release manager, which reads no heads; a held approval that freed
+  # is taken up here with its head read now (sunna/queue#7, #11).
+  defp freed_closes(household_id, events) do
+    if Enum.any?(events, &freeing?/1), do: TriageDesk.take_all_free(household_id), else: :ok
+  end
+
+  defp freeing?(%type{}) when type in [E.TaskCompleted, E.TaskDropped, E.ReleaseAwaited],
+    do: true
+
+  defp freeing?(_event), do: false
 
   # A new round of an activity starts its holder's count over (sunna#135;
   # task #21, 2026-12-01: 21.1, thrown back by a review, blocked out of

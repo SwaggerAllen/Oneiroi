@@ -553,16 +553,20 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
           })
         )
         |> then(fn :ok ->
-          # Anything else the decision freed on the source (a spin-off
-          # wait it ended, on another step) is taken up with its head.
-          take_free(h, source)
+          freed(h)
           {:ok, page.task.number}
         end)
 
       _ ->
+        freed(h)
         {:ok, page.task.number}
     end
   end
+
+  # Anything else the decision freed with no head read (a spin-off wait
+  # it ended, cleared by the release manager, which reads no heads) is
+  # taken up with its head now.
+  defp freed(h), do: take_all_free(h)
 
   # ---- a held approval's head (sunna/queue#7) ----
 
@@ -1106,8 +1110,18 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
         do: finish_fold(h, t, source, act)
 
     # A held close freed with no head read, taken up with its head now.
-    for task <- free_held(h), do: take_free(h, task)
+    take_all_free(h)
+  end
 
+  @doc """
+  Takes up every held close in the house that nothing holds now, each
+  with its head read now (sunna/queue#7, #11): after a move that may have
+  freed one with no head read (a completion or drop whose waits the
+  release manager cleared), and at every boot. Usually none.
+  """
+  @spec take_all_free(String.t()) :: :ok
+  def take_all_free(h) do
+    for task <- free_held(h), do: take_free(h, task)
     :ok
   end
 

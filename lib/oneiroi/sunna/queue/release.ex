@@ -56,7 +56,6 @@ defmodule Oneiroi.Sunna.Queue.Release do
   alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Queue.Moves
-  alias Oneiroi.Sunna.Queue.TriageDesk
   alias Oneiroi.Sunna.Rules
 
   # `task_waits`: task → the tasks it waits on (sunna#144); `completed`
@@ -127,17 +126,11 @@ defmodule Oneiroi.Sunna.Queue.Release do
   # refused, or a dispatch that failed, is passed over so the clearings
   # after it still go, and raised (`failed/2`).
   defp dispatch(command) do
-    case Moves.dispatch_move(with_heads(command)) do
+    case Moves.dispatch_move(command) do
       {:ok, _events} -> :ok
       {:error, e} -> failed(command, e)
     end
   end
-
-  # A held approval the clearing frees is checked against its head read
-  # now (sunna/queue#7): read here, as it is dispatched, never kept in
-  # this process's state.
-  defp with_heads(%C.ClearTaskWait{id: h, task: task} = c),
-    do: %{c | heads: TriageDesk.held_heads(h, task)}
 
   @doc """
   A clearing that was not written (sunna#129): logged, and raised on the

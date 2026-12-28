@@ -225,7 +225,8 @@ defmodule Oneiroi.Sunna.Commands.Queue do
   # dropped (`how` "done" or "dropped"). `heads` the task's held
   # approvals' artifact heads read now, by step (sunna/queue#7), for a
   # held close the clearing frees; a close it frees with no head read
-  # stays held until one is (`TakeHeldClose`).
+  # (the release manager's, which reads nothing) stays held until one is
+  # (`TakeHeldClose`), sent by the move that caused the clearing.
   defmodule ClearTaskWait do
     use Oneiroi.Command, fields: [:id, :task, :on, :how, :heads], decision: true
   end
