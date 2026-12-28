@@ -127,9 +127,8 @@ defmodule Oneiroi.Kumbukumbu.TraversalTest do
       assert {:ok, _} =
                Expression.parse("lily:bookmark/1" <> String.duplicate(" | lily:bookmark/*", 5))
 
-      assert {:refused,
-              "a selector naming a kind a traversal does not reach yet: lily:writing/*" <> _} =
-               Expression.parse("lily:bookmark/42 | lily:writing/*")
+      assert {:refused, "a selector naming a kind a traversal does not reach: lily:web/*" <> _} =
+               Expression.parse("lily:bookmark/42 | lily:web/*")
 
       assert {:refused, "a hop with no term" <> _} = Expression.parse("lily:bookmark/42 |")
     end

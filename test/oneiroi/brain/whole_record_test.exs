@@ -39,6 +39,14 @@ defmodule Oneiroi.Brain.WholeRecordTest do
   @path "wiki/garden.md"
 
   setup do
+    # The garden's seven families in the room they had before the splat
+    # set the anchors to six (kumbukumbu/retrieval#12): what these
+    # examples measure is the selection, not K.
+    configure(%{
+      {:kumbukumbu, :common_memory_lines} => 8,
+      {:kumbukumbu, :common_memory_tokens} => 1500
+    })
+
     witness = Fixtures.account!()
     r = Fixtures.resident!(witness)
     {:ok, dir} = Oneiroi.SimaQian.repository_dir(r.id)

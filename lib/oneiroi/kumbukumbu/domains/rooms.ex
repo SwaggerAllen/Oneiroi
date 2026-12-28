@@ -143,8 +143,10 @@ defmodule Oneiroi.Kumbukumbu.Domains.Rooms do
   end
 
   @doc "Whether a memory of `key` may be put in front of a turn in `current`: its own domain, or the common room."
-  @spec in_domain?(t(), t()) :: boolean()
+  @spec in_domain?(t(), t() | :all) :: boolean()
   def in_domain?(nil, _current), do: true
+  # Her own deliberate reach crosses every domain of hers (kumbukumbu/retrieval#14).
+  def in_domain?(_key, :all), do: true
   def in_domain?(key, current), do: key == current
 
   @doc "A domain in words, for a door or a line: its slug, or the common room."

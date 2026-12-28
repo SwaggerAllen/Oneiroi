@@ -80,7 +80,8 @@ defmodule Oneiroi.Brain.Plugins do
   def tool_families,
     do: [
       {Oneiroi.Brain.Plugins.Plugins, 13},
-      {Oneiroi.Brain.Plugins.Contract, 14}
+      {Oneiroi.Brain.Plugins.Contract, 14},
+      {Oneiroi.Brain.Plugins.SplatTool, 28}
     ]
 
   defp on_off("on"), do: {:ok, true}
@@ -158,8 +159,10 @@ defmodule Oneiroi.Brain.Plugins do
     do: Recall.assemble(turn, slug, text, arg1, carried)
   )
 
-  @doc "See `Oneiroi.Brain.Plugins.Recall.recency/2`."
-  defexport(recency(turn, carried), do: Recall.recency(turn, carried))
+  @doc "See `Oneiroi.Brain.Plugins.Recall.no_anchors/4`."
+  defexport(no_anchors(turn, slug, carried, reason),
+    do: Recall.no_anchors(turn, slug, carried, reason)
+  )
 
   @doc "A section with its pieces, so the turn's ledger and its audience read them (kumbukumbu/domains#12)."
   defexport(put_pieces(arg1, pieces), span: false, do: Pieces.put(arg1, pieces))

@@ -8,6 +8,7 @@ defmodule Oneiroi.Kumbukumbu.BookmarkCitationsTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.RetrievalStore
+  alias Oneiroi.Kumbukumbu.Traversal
   alias Oneiroi.Scope
 
   setup do
@@ -81,7 +82,7 @@ defmodule Oneiroi.Kumbukumbu.BookmarkCitationsTest do
              )
 
     assert edges(ctx, source) == before
-    assert %{refs: [^target]} = Kumbukumbu.citation_arrivals(ctx.id, ctx.key, [source], [])
+    assert splat_refs(ctx, ctx.key, source) == [target]
     assert {:ok, after_revoke, _span} = Kumbukumbu.bookmark(ctx.id, source)
     assert after_revoke.line == row.line
 
@@ -105,13 +106,14 @@ defmodule Oneiroi.Kumbukumbu.BookmarkCitationsTest do
              )
 
     assert edges(ctx, source) == []
-    assert nil == Kumbukumbu.citation_arrivals(ctx.id, ctx.key, [source], [])
+    # Example 21 (kumbukumbu/retrieval#16): a revoked citation is not followed.
+    assert splat_refs(ctx, ctx.key, source) == []
 
     assert :ok =
              Kumbukumbu.change_bookmark_citation(ctx.id, source, citation, false, nil, ctx.author)
 
     assert edges(ctx, source) == before
-    assert %{refs: [^target]} = Kumbukumbu.citation_arrivals(ctx.id, ctx.key, [source], [])
+    assert splat_refs(ctx, ctx.key, source) == [target]
     assert {:ok, restored, _span} = Kumbukumbu.bookmark(ctx.id, source)
 
     assert [
@@ -177,8 +179,18 @@ defmodule Oneiroi.Kumbukumbu.BookmarkCitationsTest do
 
     assert original == edges(ctx, source)
 
-    assert %{refs: [], run: %{record: %{"routes" => [], "diagnostics" => [_]}}} =
-             Kumbukumbu.citation_arrivals(ctx.id, private_key, [source], [])
+    assert splat_refs(ctx, private_key, source) == []
+  end
+
+  # What default context's splat out of `source` alone places
+  # (kumbukumbu/retrieval#11, kumbukumbu/edges#2).
+  defp splat_refs(ctx, key, source) do
+    slug = Traversal.slug(ctx.id)
+    anchor = %{citation: "#{slug}:bookmark/#{source}", why: "similar", similarity: 0.5}
+
+    for %{citation: c} <- Kumbukumbu.memory_splat(ctx.id, key, [anchor]).placed do
+      c |> String.split("/") |> List.last() |> String.to_integer()
+    end
   end
 
   test "a source contributes no citation score to itself", ctx do
@@ -198,6 +210,56 @@ defmodule Oneiroi.Kumbukumbu.BookmarkCitationsTest do
              row.authored_citations
 
     assert edges(ctx, source) == []
+  end
+
+  test "a citation of another record she could open binds, and the control acts on it by any spelling of it",
+       ctx do
+    configure(%{{:apsu, :server_name} => "home.example"})
+
+    Scope.resident(ctx.id, fn ->
+      Oneiroi.Repo.insert!(%Oneiroi.Seshat.Store.JournalEntry{
+        resident_id: ctx.id,
+        day: "2026-12-01",
+        number: 1,
+        kind: "note",
+        text: "a plan",
+        at: Clock.now(),
+        labels: []
+      })
+    end)
+
+    citation = "#{ctx.slug}:journal/2026-12-01/1"
+    canonical = "#{ctx.slug}@home.example:journal/2026-12-01/1"
+    source = add(ctx, "See #{citation}", "Again #{canonical}")
+
+    assert {:ok, row, _span} = Kumbukumbu.bookmark(ctx.id, source)
+
+    assert [
+             %{"record" => "journal/2026-12-01/1", "target" => nil, "bound" => true},
+             %{"record" => "journal/2026-12-01/1", "bound" => true}
+           ] = row.authored_citations
+
+    # No bookmark score: a citation of another kind adds no bookmark edge.
+    assert edges(ctx, source) == []
+
+    assert :ok =
+             Kumbukumbu.change_bookmark_citation(
+               ctx.id,
+               source,
+               canonical,
+               true,
+               "Off",
+               ctx.author
+             )
+
+    assert {:ok, %{authored_citations: [%{"revoked" => true}, %{"revoked" => true}]}, _} =
+             Kumbukumbu.bookmark(ctx.id, source)
+
+    assert :ok =
+             Kumbukumbu.change_bookmark_citation(ctx.id, source, citation, false, nil, ctx.author)
+
+    assert {:ok, %{authored_citations: [%{"revoked" => false}, %{"revoked" => false}]}, _} =
+             Kumbukumbu.bookmark(ctx.id, source)
   end
 
   defp add(ctx, line, summary \\ "") do

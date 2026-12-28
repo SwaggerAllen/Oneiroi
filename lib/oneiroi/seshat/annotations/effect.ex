@@ -168,9 +168,12 @@ defmodule Oneiroi.Seshat.Annotations.Effect do
     do: {:error, Error.new(:seshat_memory_args, :seshat_effect_move_refused, named: named)}
 
   def room(nil), do: []
+  # Every domain of hers (kumbukumbu/retrieval#14): every effect is in it.
+  def room(:all), do: :all
   def room(%{domain: d, person: p}) when is_binary(d), do: [%{"person" => p, "domain" => d}]
   def room(_), do: []
 
+  def visible?(_effect, :all), do: true
   def visible?(effect, room), do: Enum.all?(effect["domains"], &(&1 in room))
 
   def domain(%{"domains" => []}), do: "common room"

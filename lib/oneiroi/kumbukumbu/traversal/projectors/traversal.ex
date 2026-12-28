@@ -9,7 +9,9 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Projectors.Traversal do
 
   alias Ecto.Multi
   alias Oneiroi.Kumbukumbu.Events
-  alias Oneiroi.Kumbukumbu.MemoryStore.TraversalRun
+  import Ecto.Query, only: [from: 2]
+
+  alias Oneiroi.Kumbukumbu.MemoryStore.{SplatDefault, TraversalRun}
 
   fold(%Events.TraversalRecorded{} = e, _metadata, fn multi ->
     Multi.insert(
@@ -29,6 +31,26 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Projectors.Traversal do
         at: e.at
       },
       on_conflict: :nothing
+    )
+  end)
+
+  # Her default expression (brain/bookmarks#2): the latest she set, with
+  # who set it and when; cleared, the row goes.
+  fold(%Events.SplatDefaultSet{branches: nil} = e, _metadata, fn multi ->
+    Multi.delete_all(
+      multi,
+      :splat_default,
+      from(d in SplatDefault, where: d.resident_id == ^e.id)
+    )
+  end)
+
+  fold(%Events.SplatDefaultSet{} = e, _metadata, fn multi ->
+    Multi.insert(
+      multi,
+      :splat_default,
+      %SplatDefault{resident_id: e.id, branches: e.branches, by: by(e.actor), at: e.at},
+      on_conflict: {:replace, [:branches, :by, :at]},
+      conflict_target: [:resident_id]
     )
   end)
 

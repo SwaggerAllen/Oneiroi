@@ -10,11 +10,14 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Engine do
   The graph is a map of three reads, so a test can hand one in:
 
   - `nodes`: given citations, the ones the caller can open, each with
-    its kind (`"bookmark"` or `"turn"`) and its time, `[instant, tiebreak]`
-    (creation order for bookmarks, transcript order for turns). A record
-    the caller cannot open is absent, never passed through (#152).
+    its kind (`"bookmark"`, `"turn"`, or another admitted kind's) and its
+    time, `[instant, tiebreak]` (creation order for bookmarks, transcript
+    order for turns, a record's revision for the rest). A record the
+    caller cannot open, or does not admit, is absent, never passed
+    through (#152).
   - `conns`: given sources and a direction, every connection out of them
-    that way (#149's table): `%{from, to, type, label, via, score, dir}`,
+    that way (kumbukumbu/traversal#5's table): `%{from, to, type, label,
+    via, score, dir, ordinal, occurrence}`,
     a citation stored both ways once under `both`, through its out entry,
     and a learned edge each way as its own.
   - `resolve`: given a start selector's elements and a limit, the
