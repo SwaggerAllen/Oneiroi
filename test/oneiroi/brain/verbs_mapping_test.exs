@@ -24,7 +24,7 @@ defmodule Oneiroi.Brain.VerbsMappingTest do
     excluded = Map.keys(Mapping.excluded())
     kept = Mapping.succession_kept()
 
-    assert length(keys) == 275
+    assert length(keys) == 283
     assert Enum.reject(keys, &(&1 in mapped or &1 in excluded or &1 in kept)) == []
     assert Enum.reject(MapSet.to_list(mapped), &(&1 in keys)) == []
     assert length(kept) == 22
@@ -59,6 +59,47 @@ defmodule Oneiroi.Brain.VerbsMappingTest do
 
     # The triage desk's calls (queue_triage*), as #480 mapped them.
     for tool <- ~w(accept_filing drop_filing fold_filing), do: assert(tool in offered_tools)
+  end
+
+  # T258's batch writes and residents' triage acts (sunna/queue#16 to #20,
+  # sunna/backlog#5 to #9): each mapped, and each offered under verbs as
+  # the tool its entry names (brain/tools#17).
+  @t258 %{
+    "queue_batch_make" => "make_batch",
+    "queue_batch_edit" => "edit_batch",
+    "queue_batch_open" => "open_batch",
+    "queue_batch_close" => "close_batch",
+    "queue_batch_delete" => "delete_batch",
+    "queue_task_priority" => "set_priority",
+    "queue_task_list" => "list_tasks",
+    "queue_batch_place" => "place_tasks",
+    "queue_batch_unplace" => "unplace_tasks",
+    "queue_backlog_move" => "move_entry",
+    "queue_bulk" => "change_tasks",
+    "queue_restore" => "restore",
+    "queue_task_reset" => "reset_task"
+  }
+
+  test "every batch write and triage act of the backlog is offered under verbs, not only mapped" do
+    offered = Map.new(Toolkit.action_all(), &{&1.key, :offered})
+    {defs, _} = Verbs.definitions(offered)
+    by_name = Map.new(defs, &{&1.function.name, &1})
+
+    for {key, tool} <- @t258 do
+      refute Map.has_key?(Mapping.excluded(), key), key
+      assert Enum.any?(Verbs.entries_of(tool), &(&1.key == key)), key
+      assert Map.has_key?(by_name, tool), "#{key}: #{tool} is not offered"
+    end
+
+    # Offered with only these acts live, each tool still comes.
+    for {key, tool} <- @t258 do
+      {defs, _} = Verbs.definitions(%{key => :offered})
+      assert Enum.map(defs, & &1.function.name) -- ["help"] == [tool], key
+    end
+
+    # The label definitions stay the witness's.
+    assert Mapping.excluded()["queue_label_define"] == :witness_only
+    assert Mapping.excluded()["queue_label_retire"] == :witness_only
   end
 
   test "the mapping holds for the live specs" do
@@ -190,7 +231,10 @@ defmodule Oneiroi.Brain.VerbsMappingTest do
     {"transcript_read", "message"} => "call is read within its turn",
     # Under verbs a conversation is classified one turn at a time; a
     # session alone is refused with the working call (266.8/q1).
-    {"domain_tag", "turn"} => "a whole conversation is no classify target"
+    {"domain_tag", "turn"} => "a whole conversation is no classify target",
+    # A backlog move names its entry, a batch or a task; with neither the
+    # handler refuses it ("is not an entry of the backlog").
+    {"queue_backlog_move", "batch"} => "the entry moved is its address"
   }
 
   test "every generated call reaches its handler as the old definition takes it" do

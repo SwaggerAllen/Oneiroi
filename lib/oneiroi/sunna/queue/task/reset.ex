@@ -40,6 +40,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Reset do
       activity_from: 3,
       asking: 1,
       get: 2,
+      me: 1,
       open_task: 2,
       optional_words: 1,
       resolves_conflicts?: 2
@@ -68,7 +69,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Reset do
     reason = Rules.blank_nil(c.reason)
 
     with {:ok, task} <- open_task(s, c.task),
-         :ok <- resetter(task, c.actor),
+         :ok <- resetter(task, c),
          :ok <- optional_words(reason) do
       acts = for layer <- task.layers, id <- layer, do: s.acts[id]
       ids = MapSet.new(acts, & &1.id)
@@ -138,7 +139,8 @@ defmodule Oneiroi.Sunna.Queue.Task.Reset do
   # rule lists them (sunna#205): an approval, an answer, a filled slot, a
   # finished activity, a taken step, an open question. A question is
   # named by its citation (sunna#197).
-  defp not_started(acts, questions) do
+  @doc "The first fact that shows a task has started, refused in the reset's words, or :ok (sunna/queue#18)."
+  def not_started(acts, questions) do
     checks = [
       {"approved", acts, &(&1.type == "review" and is_binary(&1.approved_pin))},
       {"waived", acts, &is_binary(Map.get(&1, :waived_by))},
@@ -454,27 +456,36 @@ defmodule Oneiroi.Sunna.Queue.Task.Reset do
     |> Kernel.+(1)
   end
 
-  # A witness resets any task; a resident picks a template only at her
-  # accept of a task in triage that she owns (sunna/backlog#3).
-  defp resetter(%{triage: %{state: "open"}} = task, %{kind: :resident} = actor) do
-    if Rules.assignee_of_actor(actor) == Map.get(task, :owner),
-      do: :ok,
-      else:
-        {:error,
-         Error.new(:sunna_queue_not_yours, :sunna_queue_reset_not_owner,
-           named:
-             "task ##{task.number} is #{Map.get(task, :owner)}'s, and a resident picks a template only on a task she owns"
-         )}
+  defp resetter(_task, %{actor: %{kind: :witness}}), do: :ok
+
+  # A resident resets a task she owns: onto a template on the house queue
+  # (sunna/queue#18), or by picking a template at her accept of a task in
+  # triage (sunna/backlog#3); another's is refused, naming its owner.
+  defp resetter(task, %{actor: %{kind: :resident} = actor} = c) do
+    if resident_reset?(task, c), do: owner(task, actor), else: not_witness()
   end
 
-  defp resetter(_task, actor), do: witness(actor)
+  defp resetter(_task, _c), do: not_witness()
 
-  defp witness(%{kind: :witness}), do: :ok
-
-  defp witness(_actor),
+  defp not_witness,
     do:
       {:error,
        Error.new(:sunna_queue_not_yours, :sunna_queue_reset_not_witness,
          named: "only a witness of the house resets a task"
        )}
+
+  defp resident_reset?(%{triage: %{state: "open"}}, _c), do: true
+  defp resident_reset?(_task, %{kind: "template", house: true}), do: true
+  defp resident_reset?(_task, _c), do: false
+
+  defp owner(task, actor) do
+    if me(actor) == Map.get(task, :owner),
+      do: :ok,
+      else:
+        {:error,
+         Error.new(:sunna_queue_not_yours, :sunna_queue_reset_not_owner,
+           named:
+             "task ##{task.number} is #{Map.get(task, :owner)}'s, and only its owner or a witness resets it"
+         )}
+  end
 end

@@ -164,6 +164,14 @@ defmodule Oneiroi.Brain.Toolkit.Action do
     {"queue", "batch_delete", "queue_batch_delete", :allow},
     {"queue", "batch_preview", "queue_batch_preview", :deny},
     {"queue", "backlog", "queue_backlog", :deny},
+    {"queue", "task_priority", "queue_task_priority", :allow},
+    {"queue", "task_list", "queue_task_list", :deny},
+    {"queue", "batch_place", "queue_batch_place", :allow},
+    {"queue", "batch_unplace", "queue_batch_unplace", :allow},
+    {"queue", "backlog_move", "queue_backlog_move", :allow},
+    {"queue", "bulk", "queue_bulk", :allow},
+    {"queue", "restore", "queue_restore", :allow},
+    {"queue", "task_reset", "queue_task_reset", :allow},
     {"queue", "answer", "queue_answer", :allow},
     {"queue", "archive", "queue_archive", :allow},
     {"queue", "decide", "queue_decide", :allow},
@@ -291,7 +299,7 @@ defmodule Oneiroi.Brain.Toolkit.Action do
   @previous @actions
             |> Enum.reject(
               &(&1.family == "surface" or &1.key == "platform_tool_use" or
-                  &1.key in ~w(queue_labels queue_label_define queue_label_retire queue_task_labels queue_mark queue_mark_concern queue_mark_answer queue_mark_refer queue_mark_withdraw queue_batch queue_batch_make queue_batch_edit queue_batch_open queue_batch_close queue_batch_delete queue_batch_preview queue_backlog))
+                  &1.key in ~w(queue_labels queue_label_define queue_label_retire queue_task_labels queue_mark queue_mark_concern queue_mark_answer queue_mark_refer queue_mark_withdraw queue_batch queue_batch_make queue_batch_edit queue_batch_open queue_batch_close queue_batch_delete queue_batch_preview queue_backlog queue_task_priority queue_task_list queue_batch_place queue_batch_unplace queue_backlog_move queue_bulk queue_restore queue_task_reset))
             )
             |> Map.new(&{&1.key, &1})
   @flat_words Regex.compile!("\\b(?:" <> Enum.join(Map.keys(@previous), "|") <> ")\\b")

@@ -338,7 +338,18 @@ defmodule Oneiroi.Sunna.Commands.Queue do
   # named one, nil for the task's own (sunna#205).
   defmodule ResetTask do
     use Oneiroi.Command,
-      fields: [:id, :task, :kind, :template, :layers, :version, :documents, :reason, :builders]
+      fields: [
+        :id,
+        :task,
+        :kind,
+        :template,
+        :layers,
+        :version,
+        :documents,
+        :reason,
+        :builders,
+        :house
+      ]
   end
 
   defmodule FailActivity do
@@ -440,8 +451,21 @@ defmodule Oneiroi.Sunna.Commands.Queue do
     use Oneiroi.Command, fields: [:id, :task, :citation], bounds: [citation: 300]
   end
 
+  # `unstarted` a bulk drop's: refused when the task has started, by the
+  # template reset's check (sunna/queue#20).
   defmodule DropTask do
-    use Oneiroi.Command, fields: [:id, :task], decision: true
+    use Oneiroi.Command, fields: [:id, :task, :unstarted], decision: true
+  end
+
+  # A dropped task restored (sunna/queue#19): `house` whether the queue
+  # is the house's; `waits` the service's read of each own wait's
+  # target, `on => {"stands" | "cleared", words}`, or
+  # `on => {"moved", source, reason}` for a target folded into
+  # `source` while it was dropped (sunna/queue#8); `withdrawn` the
+  # questions its drop withdrew, open as its record stood at the drop;
+  # `released` the tasks its drop released.
+  defmodule RestoreTask do
+    use Oneiroi.Command, fields: [:id, :task, :house, :waits, :withdrawn, :released]
   end
 
   defmodule ArchiveTask do
@@ -484,7 +508,8 @@ defmodule Oneiroi.Sunna.Commands.Queue do
         :owner,
         :holders,
         :witness,
-        :inputs
+        :inputs,
+        :context
       ]
   end
 

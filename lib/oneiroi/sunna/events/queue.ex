@@ -635,6 +635,34 @@ defmodule Oneiroi.Sunna.Events.Queue do
     use Oneiroi.Event, version: 1, fields: [:id, :revision, :task, :add, :remove]
   end
 
+  # A task's one priority set or cleared (sunna/queue#16): `priority` 1
+  # to 5, nil for none, `previous` what it was.
+  defmodule TaskPriorityChanged do
+    use Oneiroi.Event, version: 1, fields: [:id, :revision, :task, :priority, :previous]
+  end
+
+  # A move that names only what moves (sunna/backlog#5), worked out
+  # against the order as it landed: `entries` the arranged order after
+  # it, as an arrangement's; `moves` what moved, each
+  # `%{"kind", "number", "from", "to"}`; `scheduled` the tasks it
+  # opened that were closed before it, a resident's own scheduling.
+  defmodule BacklogMoved do
+    use Oneiroi.Event, version: 1, fields: [:id, :revision, :entries, :moves, :scheduled]
+  end
+
+  # A dropped task restored (sunna/queue#19): `stood` its own waits that
+  # stand, each `%{"on", "reason"}`; `cleared` those cleared, each
+  # `%{"on", "why"}`; `moved` those moved to the source of a fold of
+  # their task meanwhile, each `%{"on", "to", "reason"}` (sunna/queue#8);
+  # `released` the tasks its drop released, which stay released;
+  # `into` where it comes back, `"backlog"` or `"triage"`, a task
+  # dropped from triage going back to triage, attached to nothing.
+  defmodule TaskRestored do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :task, :note, :stood, :cleared, :moved, :released, :into]
+  end
+
   defmodule BatchCreated do
     use Oneiroi.Event, version: 1, fields: [:id, :revision, :number, :name, :position, :open]
   end

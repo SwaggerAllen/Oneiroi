@@ -247,6 +247,9 @@ defmodule Oneiroi.Sunna.Queue do
   @doc "See `Restream.ensure/1`."
   defexport(restream_ensure(household_id), do: Restream.ensure(household_id))
 
+  @doc "See `Service.restore_offer/3`."
+  defexport(restore_offer(h, n, actor), do: Service.restore_offer(h, n, actor))
+
   @doc "See `Service.action/5`."
   defexport(action(h, action, args, actor, opts),
     do: Service.action(h, action, args, actor, opts)
