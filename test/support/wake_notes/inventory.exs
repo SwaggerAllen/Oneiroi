@@ -665,6 +665,13 @@ defmodule Oneiroi.WakeNotes.Inventory do
         "recorded tool names matched as keys"
       ),
 
+      # oneiroi/kumbukumbu/traversal/splat.ex
+      other(
+        "lib/oneiroi/kumbukumbu/traversal/splat.ex",
+        "cut_line/3",
+        "the splat's cut line, naming the call that continues it (kumbukumbu/retrieval#11)"
+      ),
+
       # oneiroi/kumbukumbu/traversal/view.ex
       other(
         "lib/oneiroi/kumbukumbu/traversal/view.ex",

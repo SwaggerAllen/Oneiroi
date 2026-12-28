@@ -25,8 +25,11 @@ defmodule Oneiroi.Brain.TurnStartConnectionTest do
   # Measured at 99 (the platform's turn, its capture included) and 91
   # (an adapter's turn start) on this seed, 95 and 85 while the
   # repository was read inside the recall's transaction: room for a
-  # read or two, not for one transaction per record.
-  @transactions 105
+  # read or two, not for one transaction per record. With the splat
+  # (kumbukumbu/retrieval#11) measured at 120 and 106: its traversal's
+  # hops read in transactions of their own, a few a hop and branch,
+  # since a hop may read the repository between them; never one a record.
+  @transactions 125
 
   defmodule Probe do
     @moduledoc "Tells the test whose process made a call while a transaction was open there."
