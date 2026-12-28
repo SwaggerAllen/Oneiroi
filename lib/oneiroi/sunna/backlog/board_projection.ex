@@ -259,7 +259,7 @@ defmodule Oneiroi.Sunna.Backlog.BoardProjection do
   end
 
   # A task she accepts from triage into an open hand batch counts as one
-  # she placed there (sunna/backlog#5, #3), so she may take it out again
+  # she placed there (sunna/backlog#5, #11), so she may take it out again
   # under the same conditions as her own placements.
   defp new_records(repo, %E.TaskPlaced{actor: %{kind: :resident} = a, batch: b, task: n} = e) do
     case repo.get_by(S.Batch, household_id: e.id, number: b) do

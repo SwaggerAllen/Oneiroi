@@ -27,8 +27,8 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
   alias Oneiroi.Sunna.Queue.Reads
   alias Oneiroi.Sunna.Queue.Space
   alias Oneiroi.Sunna.Queue.Task.Triage
-  alias Oneiroi.Sunna.Queue.Triage, as: ResidentTriage
   alias Oneiroi.Sunna.Queue.Templates, as: QueueTemplates
+  alias Oneiroi.Sunna.Queue.Triage, as: ResidentTriage
   alias Oneiroi.Sunna.Rules
   alias Oneiroi.Sunna.Store.Queue, as: S
 

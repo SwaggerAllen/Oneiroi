@@ -391,7 +391,7 @@ defmodule Oneiroi.Sunna.Queue.Triage do
   A placement, a move or (in the bulk call) a reset or a drop naming a
   task in triage, refused, pointing to triage's own acts: it leaves
   triage only by its one decision, so nothing else is a way round the
-  accept (sunna/queue#20, sunna/backlog#3).
+  accept (sunna/queue#20, sunna/backlog#11).
   """
   def not_triage(h, tasks) do
     case Enum.find(List.wrap(tasks), &triage?(h, &1)) do
@@ -800,7 +800,7 @@ defmodule Oneiroi.Sunna.Queue.Triage do
 
   @doc """
   A resident's accept held to never unscheduling (sunna/backlog#5,
-  #3): the task in triage is in neither set, but once accepted it is an
+  sunna/backlog#11): the task in triage is in neither set, but once accepted it is an
   entry's member, and joining an empty closed batch ranked above the
   entry open only because it is first would close that entry. `batch`
   the hand batch it joins, or nil for the rule batch its labels match.

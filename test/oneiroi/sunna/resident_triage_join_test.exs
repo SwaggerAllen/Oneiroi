@@ -1,7 +1,7 @@
 defmodule Oneiroi.Sunna.ResidentTriageJoinTest do
   @moduledoc """
   Resident triage joined to T153's triage (sunna/queue#20, sunna/backlog#5,
-  sunna/backlog#3): a task in triage takes labels and a priority from
+  sunna/backlog#11): a task in triage takes labels and a priority from
   our acts but no placement, move, bulk reset or bulk drop, and is left
   out of the flat list; a resident's accept is held to never
   unscheduling, and one into an open hand batch counts as her own
