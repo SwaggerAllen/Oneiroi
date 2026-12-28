@@ -323,7 +323,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Gates do
       {:error,
        Error.new(:sunna_queue_not_yours, :sunna_queue_gate_drop_witness_only,
          named:
-           "dropping a gate is the witness's alone; to have one dropped on task ##{task.number}, ask him with a queue question (queue_question) on your step, naming the review and why"
+           "dropping a gate is the witness's alone; to have one dropped on task ##{task.number}, ask him with a queue question (queue (action: \"question\")) on your step, naming the review and why"
        )}
 
   @doc """

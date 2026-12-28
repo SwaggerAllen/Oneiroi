@@ -330,7 +330,10 @@ defmodule Oneiroi.Sunna.WorkQuietTest do
         ctx.n,
         [
           [%{id: ctx.act}],
-          [%{name: "Build", type: "implement", assignee: "coder:#{ctx.id}"}]
+          [%{name: "Build", type: "implement", assignee: "coder:#{ctx.id}"}],
+          # The review stays: a task's reviews change only by the gate
+          # act (sunna/queue#31), so the edit keeps it, after the build.
+          [%{id: "#{ctx.n}.2"}]
         ],
         "her Claude Code builds it",
         ctx.andrew

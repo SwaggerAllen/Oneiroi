@@ -42,7 +42,7 @@ defmodule Oneiroi.Sunna.Queue.Errors do
       {:sunna_queue_gate_act_required,
        "a task's or template's set of reviews changes only by the gate act (sunna/queue#29, #31): an edit, a redefinition, a reset or layers given whole that would change it are refused",
        remedy:
-         "add or drop the gate with Change gates… or queue_gate, with a note, and make the rest of the change after"},
+         "add or drop the gate with Change gates… or queue (action: \"gate\"), with a note, and make the rest of the change after"},
       {:sunna_queue_gate_drop_out_of_force,
        "a waived or skipped review is out of force already; its waiver or skip stays its record (sunna/queue#29)",
        remedy:

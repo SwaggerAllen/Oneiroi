@@ -21,13 +21,16 @@ defmodule Oneiroi.Xenia.Influencer.Wake do
       })
 
   def run(%{"resident_id" => id, "number" => n, "comment" => comment}) do
-    note =
-      "Your witness asked for a revision of presence interaction ##{n}: #{comment}. " <>
-        "Stage the new version with presence (action: \"stage\") and supersedes: #{n}."
-
-    case Oneiroi.Sunna.wake_main_now(id, note, Actor.platform()) do
+    case Oneiroi.Sunna.wake_main_now(id, note(n, comment), Actor.platform()) do
       :ok -> :ok
       {:error, _} = failed -> failed
     end
   end
+
+  @doc "The wake's words: the interaction's number and what he asked."
+  @spec note(pos_integer(), String.t()) :: String.t()
+  def note(n, comment),
+    do:
+      "Your witness asked for a revision of presence interaction ##{n}: #{comment}. " <>
+        "Stage the new version with presence (action: \"stage\") and supersedes: #{n}."
 end

@@ -937,6 +937,13 @@ defmodule Oneiroi.WakeNotes.Inventory do
       # oneiroi/sunna/rules/errors.ex
       note("lib/oneiroi/sunna/rules/errors.ex", "all/0"),
 
+      # oneiroi/sunna/rules/gates.ex
+      other(
+        "lib/oneiroi/sunna/rules/gates.ex",
+        "gate_act_words/1",
+        "a queue refusal (#251)"
+      ),
+
       # oneiroi/sunna/wakes/errors.ex
       note("lib/oneiroi/sunna/wakes/errors.ex", "all/0"),
 
@@ -977,6 +984,13 @@ defmodule Oneiroi.WakeNotes.Inventory do
       forwards("lib/oneiroi/sunna/questions/routes.ex", "letter/3", @carries),
       forwards("lib/oneiroi/sunna/questions/routes.ex", "wake/4", @carries),
 
+      # oneiroi/sunna/queue_task/gates.ex
+      other(
+        "lib/oneiroi/sunna/queue/task/gates.ex",
+        "drop_actor/2",
+        "a queue refusal (#251)"
+      ),
+
       # oneiroi/sunna/queue_task/guards.ex
       other("lib/oneiroi/sunna/queue/task/guards.ex", "close_waits/2", "a queue refusal (#251)"),
 
@@ -984,6 +998,13 @@ defmodule Oneiroi.WakeNotes.Inventory do
       other(
         "lib/oneiroi/sunna/queue/task/layers.ex",
         "removed_without_open/2",
+        "a queue refusal (#251)"
+      ),
+
+      # oneiroi/sunna/queue_task/review.ex
+      other(
+        "lib/oneiroi/sunna/queue/task/review.ex",
+        "returns_allowed/3",
         "a queue refusal (#251)"
       ),
 
@@ -1035,6 +1056,9 @@ defmodule Oneiroi.WakeNotes.Inventory do
       note("lib/oneiroi/sunna/work/loop.ex", "cut_words/3"),
       forwards("lib/oneiroi/sunna/work/loop.ex", "wake/7", @carries),
 
+      # oneiroi/sunna/work/step_runs.ex
+      forwards("lib/oneiroi/sunna/work/step_runs.ex", "deliver/7", @carries),
+
       # oneiroi/truss/store.ex
       forwards("lib/oneiroi/truss/store.ex", "wake/1", @plumbing),
 
@@ -1047,6 +1071,10 @@ defmodule Oneiroi.WakeNotes.Inventory do
         "all/0",
         "its rows answer presence calls as refusals, never in a wake letter (#251)"
       ),
+
+      # oneiroi/xenia/influencer/wake.ex
+      forwards("lib/oneiroi/xenia/influencer/wake.ex", "run/1", @carries),
+      note("lib/oneiroi/xenia/influencer/wake.ex", "note/2"),
 
       # oneiroi/xenia/routes.ex
       other("lib/oneiroi/xenia/routes.ex", "@built_in", "a route key pattern, not words"),

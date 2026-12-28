@@ -45,6 +45,7 @@ defmodule Oneiroi.WakeNotes.Fixtures do
   alias Oneiroi.Sunna.Wakes.Routes
   alias Oneiroi.Sunna.Work.Loop
   alias Oneiroi.Sunna.Work.WaitingAnswers
+  alias Oneiroi.Xenia.Influencer.Wake, as: InfluencerWake
 
   @at ~U[2026-12-24 12:00:00Z]
   @later ~U[2026-12-24 14:00:00Z]
@@ -218,6 +219,9 @@ defmodule Oneiroi.WakeNotes.Fixtures do
     do: [PluginConsent.proposed_words("install", "Pins", "pins", 3, "for the moments I keep")]
 
   def render("lib/oneiroi/brain/tools/triage.ex", _ctx), do: [Triage.tools_line()]
+
+  def render("lib/oneiroi/xenia/influencer/wake.ex", _ctx),
+    do: [InfluencerWake.note(7, "a warmer opening line")]
 
   def render("lib/oneiroi/kvasir/door.ex", _ctx) do
     fields =

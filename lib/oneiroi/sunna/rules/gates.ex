@@ -241,7 +241,7 @@ defmodule Oneiroi.Sunna.Rules.Gates do
   @spec gate_act_words(String.t()) :: String.t()
   def gate_act_words(what),
     do:
-      "#{what}: a gate is added or dropped only by the gate act (Change gates… on the task or template, or queue_gate), never by an edit"
+      "#{what}: a gate is added or dropped only by the gate act (Change gates… on the task or template, or queue (action: \"gate\")), never by an edit"
 
   @doc """
   The one line a gate act shows in the task's history, its thread and

@@ -626,7 +626,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Review do
         {:error,
          Error.new(:sunna_queue_return_refused, :sunna_queue_decide_return_reopen_refused,
            named:
-             "#{act.id}'s return would put #{id} back to waiting, and #{id} cannot be reopened: #{why}; if you cannot approve, block your review with your reason (queue_move block), which reaches the witness"
+             "#{act.id}'s return would put #{id} back to waiting, and #{id} cannot be reopened: #{why}; if you cannot approve, block your review with your reason (queue (action: \"move\", move: \"block\")), which reaches the witness"
          )}
     end
   end
