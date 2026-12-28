@@ -434,7 +434,7 @@ defmodule Oneiroi.Brain.SplatToolTest do
     assert Enum.map(steps, & &1["step"]) == ["tick", "bonus"]
   end
 
-  test "60.8/q3: default context's cut offers the splat's own continuation, and continue: 0 takes it up in the turn",
+  test "60.8/q3: default context's cut offers the splat's own continuation, and continue: 0 takes it up inside the turn, naming the run it continues",
        ctx do
     configure(%{{:kumbukumbu, :splat_reached_lines} => 1})
     anchor = bookmark(ctx, "c-2", "A black heron crossed the water.")
@@ -442,22 +442,113 @@ defmodule Oneiroi.Brain.SplatToolTest do
     rest = bookmark(ctx, "c-1", "the old mill by the weir")
     learned(ctx, anchor, first, 0.9)
     learned(ctx, anchor, rest, 0.5)
-    Fake.reply("Yes.", for: ctx.id)
 
-    {:ok, %{turn_ref: ref}} =
-      Oneiroi.Brain.turn(ctx.id, ctx.key, "A black heron crossed the water.", ctx.actor)
+    {more, index} = in_turn(ctx, "t-in", %{continue: 0})
+    assert index =~ "memory (action: splat, continue: 0) continues them."
+    refute index =~ b(ctx, rest)
 
-    {:ok, sections} = Conversations.context_of({:resident, ctx.id}, ref)
-    index = Enum.find(sections, &(&1.label == "index"))
-    assert index.text =~ "memory (action: splat, continue: 0) continues them."
-    refute index.text =~ b(ctx, rest)
-
-    more = splat(ctx, %{"continue" => 0}, turn(ctx, ref))
+    # The call the model made while the turn ran, as she was given it.
     assert reached(more) =~ b(ctx, rest)
     refute reached(more) =~ b(ctx, first)
 
+    # Default context's run is recorded once, and the continuation names it.
+    assert [default] = default_runs(ctx, "t-in")
+    assert more =~ "continues run #{default.number}"
+    assert [%{record: %{"splat" => %{"continues" => continues}}}] = runs(ctx)
+    assert continues == default.number
+
     assert splat(ctx, %{"continue" => 0}, turn(ctx, "no-such-turn")) =~
              "this turn has no default context's splat to continue"
+  end
+
+  test "default context's run is recorded once when the turn opens, so a turn that fails or is stopped keeps it too (kumbukumbu/traversal#6)",
+       ctx do
+    anchor = bookmark(ctx, "c-2", "A black heron crossed the water.")
+    first = bookmark(ctx, "c-1", "the far orchard")
+    learned(ctx, anchor, first, 0.9)
+
+    Fake.fail(:transport, for: ctx.id)
+
+    {:error, _} =
+      Run.run(ctx.id, ctx.key, "A black heron crossed the water.", ctx.actor, turn_ref: "t-fail")
+
+    assert [%{record: %{"splat" => %{"anchors" => [_ | _]}}}] = default_runs(ctx, "t-fail")
+
+    # Stopped by her safe word inside a call: the turn ends through its
+    # capture, which records nothing again.
+    Fake.calls(
+      [%{name: "bookmark", arguments: %{action: "add", line: String.upcase("ouroboros")}}],
+      "Yes.",
+      for: ctx.id
+    )
+
+    {:ok, _} =
+      Run.run(ctx.id, ctx.key, "A black heron crossed the water.", ctx.actor,
+        turn_ref: "t-stop",
+        surface_kind: :chat
+      )
+
+    assert [_one] = default_runs(ctx, "t-stop")
+  end
+
+  test "an adapter's turn records default context's run as it starts, so its first call continues it (kumbukumbu/traversal#6)",
+       ctx do
+    configure(%{{:kumbukumbu, :splat_reached_lines} => 1})
+    anchor = bookmark(ctx, "c-2", "A black heron crossed the water.")
+    first = bookmark(ctx, "c-1", "the far orchard")
+    rest = bookmark(ctx, "c-1", "the old mill by the weir")
+    learned(ctx, anchor, first, 0.9)
+    learned(ctx, anchor, rest, 0.5)
+
+    {:ok, key} =
+      Kumbukumbu.open_adapter(ctx.id, "coder-claude", [ctx.account], Actor.new(:resident, ctx.id),
+        runtime: "claude-code",
+        label: "lily-code"
+      )
+
+    {:ok, %{turn_ref: ref}} =
+      Brain.adapter_turn(ctx.id, key, "A black heron crossed the water.", ctx.brain,
+        runtime: "claude-code"
+      )
+
+    # The first call of the turn, straight after its start: the run is
+    # read back, not waited for.
+    more = splat(ctx, %{"continue" => 0}, %{turn(ctx, ref) | session_key: key})
+    assert [default] = default_runs(ctx, ref)
+    assert text(more) =~ "continues run #{default.number}"
+    assert reached(more) =~ b(ctx, rest)
+    refute reached(more) =~ b(ctx, first)
+  end
+
+  # A turn of default context in which the model itself calls memory
+  # (action: splat) with `args`, scripted as example 52's raw-view test
+  # scripts its call: the call's answer as she was given it, off the
+  # turn's call record, and the index default context showed.
+  defp in_turn(ctx, ref, args) do
+    Fake.calls([%{name: "memory", arguments: Map.put(args, :action, "splat")}], "Yes.",
+      for: ctx.id
+    )
+
+    {:ok, _} =
+      Run.run(ctx.id, ctx.key, "A black heron crossed the water.", ctx.actor,
+        turn_ref: ref,
+        surface_kind: :chat
+      )
+
+    {:ok, call} = Brain.tool_call({:resident, ctx.id}, ctx.id, ref, 1)
+    {:ok, sections} = Conversations.context_of({:resident, ctx.id}, ref)
+    {call.result.text, Enum.find(sections, &(&1.label == "index")).text}
+  end
+
+  defp default_runs(ctx, ref) do
+    Scope.resident(ctx.id, fn ->
+      Repo.all(
+        from(r in TraversalRun,
+          where: r.origin == "default_context" and r.turn_ref == ^ref,
+          order_by: r.number
+        )
+      )
+    end)
   end
 
   # Default context's run whose anchor cites three records in word order,
@@ -499,21 +590,16 @@ defmodule Oneiroi.Brain.SplatToolTest do
     :ok = Kumbukumbu.tag_domain(ctx.id, ctx.key, "c-3", nil, nil, ctx.actor)
     assert Kumbukumbu.domain_now(ctx.id, ctx.key) == nil
 
-    {ref, room} = default_turn(ctx, turn_ref: "t-room")
+    # The model takes up the rest inside the turn itself.
+    {more, index} = in_turn(ctx, "t-room", %{continue: 0})
+    room = index |> String.split("Reached from them:") |> Enum.at(1, "")
     assert room =~ ~r{^##{m.first} }m
     refute room =~ ~r{^##{m.rest} }m
     refute room =~ ~r{^##{duet} }m
 
-    duet? = fn ->
-      Enum.any?(Kumbukumbu.turn_ledger(ctx.id, nil, ref), &(inspect(&1) =~ "duet"))
-    end
-
-    refute duet?.()
-
-    more = splat(ctx, %{"continue" => 0}, turn(ctx, ref))
     refute reached(more) =~ b(ctx, duet)
-    refute duet?.()
     assert reached(more) =~ b(ctx, m.rest)
+    refute Enum.any?(Kumbukumbu.turn_ledger(ctx.id, nil, "t-room"), &(inspect(&1) =~ "duet"))
   end
 
   test "a continuation takes up its run's draws as citation sources: a record cut from a drawn record comes (kumbukumbu/traversal#6)",

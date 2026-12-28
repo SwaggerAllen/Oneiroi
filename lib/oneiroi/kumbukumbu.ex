@@ -721,6 +721,17 @@ defmodule Oneiroi.Kumbukumbu do
     do: Conversations.record_context(resident_id, key, turn_ref, injections, actor, opts)
   )
 
+  @doc """
+  Records default context's run as the turn opens (kumbukumbu/traversal#6):
+  `{:ok, injections}` with the index's marked recorded, so the turn's
+  recorded context does not record it again.
+  """
+  @spec record_default_runs(String.t(), String.t(), String.t(), [map()], Oneiroi.Actor.t()) ::
+          {:ok, [map()]} | {:error, term()}
+  defexport(record_default_runs(resident_id, key, turn_ref, injections, actor),
+    do: Conversations.record_default_runs(resident_id, key, turn_ref, injections, actor)
+  )
+
   @doc "The turn's reaches under the caller's session and record rights."
   defexport(reach_record(resident_id, turn_ref, scope, visible_target),
     do:
