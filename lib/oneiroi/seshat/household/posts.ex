@@ -26,7 +26,7 @@ defmodule Oneiroi.Seshat.Household.Posts do
   # `space:` names the workspace (seshat#114): the house, the default, or
   # `{:succession, id}`. `origin: :work` says a resident posts from a
   # work session, whose post starts no round in a house thread
-  # (seshat#132). `task` with `doc` posts in that task's work document
+  # (seshat/turns#2). `task` with `doc` posts in that task's work document
   # thread on the document (seshat#129), opening it the first time.
   def post(%Actor{} = actor, attrs, opts \\ []) when is_map(attrs) do
     attrs = Map.new(attrs, fn {k, v} -> {to_string(k), v} end)
@@ -45,6 +45,7 @@ defmodule Oneiroi.Seshat.Household.Posts do
           post_thread(actor, w, view, attrs, Keyword.get(opts, :turn_ref))
           |> Replies.rounds_after(w, actor, attrs, opts)
           |> Turns.mentions_mentioned(w, actor, attrs, nil)
+          |> task_mentions(w, actor, attrs, opts)
 
         _document ->
           Documents.post_document(actor, w, view, attrs, Keyword.get(opts, :turn_ref))
@@ -62,13 +63,14 @@ defmodule Oneiroi.Seshat.Household.Posts do
   end
 
   # A house document thread: the house's rounds and mentions. A work
-  # document thread: none of either (seshat#132, #133), a link line in
-  # its task's thread for the words posted (seshat#130), and who it wakes
-  # is sunna#189's.
+  # document thread: a link line in its task's thread for the words
+  # posted, whoever wrote them (seshat#130, seshat/household#7), and its
+  # round, mentions and wakes Sunna's (seshat/turns#2, #3, sunna/wakes#5).
   defp doc_post(actor, w, view, %{"task" => nil} = attrs, nil, opts) do
     Documents.post_doc_thread(actor, w, view, attrs, Keyword.get(opts, :turn_ref))
     |> Replies.rounds_after(w, actor, attrs, opts)
     |> Turns.mentions_mentioned(w, actor, attrs, nil)
+    |> task_mentions(w, actor, attrs, opts)
   end
 
   defp doc_post(actor, w, view, %{"task" => task} = attrs, nil, opts) do
@@ -87,19 +89,44 @@ defmodule Oneiroi.Seshat.Household.Posts do
             })
 
       _ =
+        Turns.mentions_mentioned(
+          {:ok, Map.put(posted, :thread_kind, "work_doc")},
+          w,
+          actor,
+          attrs,
+          nil
+        )
+
+      note =
         TaskThreads.post_wakes(
           w.id,
           task,
-          %{thread: posted.path, reply: 0},
+          %{thread: posted.path, reply: 0, text: text, doc: posted.doc, doc_commit: nil},
           actor,
-          Keyword.get(opts, :origin)
+          origin(opts)
         )
 
-      {:ok, Turns.mentions_task_note(posted, w, actor, attrs)}
+      {:ok, if(is_binary(note), do: Map.put(posted, :note, note), else: posted)}
     end
   end
 
   defp doc_post(actor, w, _view, attrs, t, opts), do: on_existing(actor, w, t, attrs, opts)
+
+  defp origin(opts),
+    do: if(Keyword.get(opts, :coder) == true, do: :coder, else: Keyword.get(opts, :origin))
+
+  # The task mentions in a new house thread (seshat/turns#3): Sunna's,
+  # each a turn of the session named, answered in the thread.
+  defp task_mentions({:ok, %{path: path} = posted}, w, actor, attrs, opts) do
+    text = "#{attrs["title"]}\n#{attrs["content"]}"
+
+    case TaskThreads.house_mentions(w, %{thread: path, reply: 0, text: text}, actor, origin(opts)) do
+      note when is_binary(note) -> {:ok, Map.put(posted, :note, note)}
+      _none -> {:ok, posted}
+    end
+  end
+
+  defp task_mentions(other, _w, _actor, _attrs, _opts), do: other
 
   # The task a document post is for (seshat#129): one of the house's
   # queue, named by its number. A succession's workspace has no task
@@ -146,7 +173,8 @@ defmodule Oneiroi.Seshat.Household.Posts do
              Replies.reply(actor, t.path, %{"content" => text},
                space: Workspace.space(w),
                origin: Keyword.get(opts, :origin),
-               turn_ref: Keyword.get(opts, :turn_ref)
+               turn_ref: Keyword.get(opts, :turn_ref),
+               coder: Keyword.get(opts, :coder)
              ),
            do:
              {:ok,
