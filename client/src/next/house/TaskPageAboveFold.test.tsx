@@ -139,7 +139,7 @@ describe('the task page above the fold (client#52, client#53)', () => {
     const move = vi.spyOn(api, 'queueMove').mockResolvedValue({ ok: true });
     const read = taskAs(LILY, holderReadyPage, holderActivePage);
     const block = await screen.findByLabelText('Now 1.2');
-    expect(actionsIn(block)).toEqual(['Block…', 'Take']);
+    expect(actionsIn(block)).toEqual(['Ask a question…', 'Block…', 'Take']);
     const take = within(block).getByRole('button', { name: 'Take' });
     expect(take.className).toContain(css.primary);
     fireEvent.click(take);
@@ -147,7 +147,7 @@ describe('the task page above the fold (client#52, client#53)', () => {
     await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
     const finish = await within(screen.getByLabelText('Now 1.2')).findByRole('button', { name: 'Finish…' });
     expect(finish.className).toContain(css.primary);
-    expect(actionsIn(screen.getByLabelText('Now 1.2'))).toEqual(['Block…', 'Finish…']);
+    expect(actionsIn(screen.getByLabelText('Now 1.2'))).toEqual(['Ask a question…', 'Block…', 'Finish…']);
     expect(screen.getByRole('heading', { name: /^Now: 1\.2 Draft the second part · Lily · active$/ })).toBeTruthy();
   });
 
@@ -189,17 +189,17 @@ describe('the task page above the fold (client#52, client#53)', () => {
   it("example 5: a witness on a resident's ready step has Take, Block…, and Skip and Assign… under More moves", async () => {
     taskAs(ANDREW, witnessOnTheirsPage);
     const block = await screen.findByLabelText('Now 1.2');
-    expect(actionsIn(block)).toEqual(['Block…', 'Take']);
+    expect(actionsIn(block)).toEqual(['Ask a question…', 'Block…', 'Take']);
     fireEvent.click(within(block).getByRole('button', { name: 'More moves' }));
     expect(actionsIn(within(block).getByLabelText('More moves'))).toEqual(['Skip', 'Assign…']);
   });
 
-  it('example 6: her coder\'s ready step: she and a witness see Take, the witness Hand it over for her too, another member neither', async () => {
+  it('example 6: her coder\'s ready step: she and a witness see Take and Hand it over for her, as the list says; another member neither', async () => {
     taskAs(LILY, coderReadyHers);
     let block = await screen.findByLabelText('Now 1.2');
     expect(within(block).getByRole('button', { name: 'Take' })).toBeTruthy();
-    expect(within(block).queryByRole('button', { name: 'More moves' })).toBeNull();
-    expect(within(block).queryByRole('button', { name: 'Hand it over for her' })).toBeNull();
+    fireEvent.click(within(block).getByRole('button', { name: 'More moves' }));
+    expect(actionsIn(within(block).getByLabelText('More moves'))).toEqual(['Hand it over for her']);
     cleanup();
     taskAs(ANDREW, coderReadyWitness);
     block = await screen.findByLabelText('Now 1.2');
@@ -397,7 +397,7 @@ describe('the task page above the fold (client#52, client#53)', () => {
     expect(line).toBeTruthy();
   });
 
-  it("example 18: a check-in's blocked reply step: a witness's Reopen and Skip each need a note; its holder has Reopen alone; any other member neither", async () => {
+  it("example 18: a check-in's blocked reply step: a witness's Reopen and Skip each need a note; its holder has no Reopen on the task page (sunna#261); any other member neither", async () => {
     taskAs(ANDREW, checkinWitness);
     let block = await screen.findByLabelText('Now 4.1');
     fireEvent.click(within(block).getByRole('button', { name: 'Reopen…' }));
@@ -408,8 +408,8 @@ describe('the task page above the fold (client#52, client#53)', () => {
     cleanup();
     taskAs(LILY, checkinHolder);
     block = await screen.findByLabelText('Now 4.1');
-    expect(actionsIn(block)).toEqual(['Reopen…']);
-    expect(within(block).queryByRole('button', { name: 'More moves' })).toBeNull();
+    expect(actionsIn(block)).toEqual([]);
+    expect(within(block).queryByRole('button', { name: 'Reopen…' })).toBeNull();
     cleanup();
     taskAs(SCARLETT, checkinOther);
     block = await screen.findByLabelText('Now 4.1');
@@ -471,11 +471,35 @@ describe('the task page above the fold (client#52, client#53)', () => {
   });
 });
 
+describe('the task page above the fold: asking and the priority, from the list', () => {
+  it("shows Ask a question… from the step's list, and asks beside the step", async () => {
+    const ask = vi.spyOn(api, 'askQuestion').mockResolvedValue({ citation: '1.2/q2' });
+    taskAs(LILY, holderActivePage);
+    const block = await screen.findByLabelText('Now 1.2');
+    fireEvent.click(within(block).getByRole('button', { name: 'Ask a question…' }));
+    expect(within(block).getByLabelText('Who answers')).toBeTruthy();
+    expect(within(block).getByRole('button', { name: 'Write the decision first' }).getAttribute('aria-disabled')).toBe('true');
+    expect(ask).not.toHaveBeenCalled();
+    cleanup();
+    taskAs(SCARLETT, othersStepPage);
+    expect(within(await screen.findByLabelText('Now 1.2')).queryByRole('button', { name: 'Ask a question…' })).toBeNull();
+  });
+
+  it("gates the priority on the task list's priority action, whoever the viewer is", async () => {
+    taskAs(LILY, holderReadyPage);
+    expect(await screen.findByLabelText('Priority')).toBeTruthy();
+    cleanup();
+    taskAs(SCARLETT, othersStepPage);
+    await screen.findByLabelText('Now 1.2');
+    expect(screen.queryByLabelText('Priority')).toBeNull();
+  });
+});
+
 describe('the task page above the fold: activity page and the open step', () => {
   it('example 2: the activity page renders the same Now block, its layout kept, with no Open step link of its own', async () => {
     activityAs(LILY, holderActivePage, '1.2');
     const stands = await screen.findByRole('region', { name: 'Where it stands' });
-    expect(actionsIn(stands)).toEqual(['Block…', 'Finish…']);
+    expect(actionsIn(stands)).toEqual(['Ask a question…', 'Block…', 'Finish…']);
     expect(within(stands).queryByRole('link', { name: 'Open step ›' })).toBeNull();
     expect(screen.getByRole('heading', { level: 1, name: 'Draft the second part' })).toBeTruthy();
   });

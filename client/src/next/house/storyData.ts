@@ -360,6 +360,8 @@ const NEEDS: Record<string, string[]> = {
   route: ['assignee', 'note'],
   withdraw: ['note'],
   supersede: ['question'],
+  ask: ['answerer', 'decision', 'lean'],
+  priority: ['priority'],
 };
 
 /** An action the viewer may take now. */
@@ -377,6 +379,7 @@ export const witnessTaskActions = (waitsOn: number[] = []): QueueAction[] => [
   can('labels'),
   can('mark'),
   can('note'),
+  can('priority'),
   can('reset'),
   can('reset_documents'),
   can('drop'),
@@ -395,6 +398,7 @@ export const taskPage: QueueTaskPage = {
       { action: 'mark', enabled: true, reasons: [], needs: ['question'], returns: [], ends_listen: false },
       { action: 'waive_all', enabled: true, reasons: [], needs: [], returns: [], ends_listen: false },
       { action: 'note', enabled: true, reasons: [], needs: ['note'], returns: [], ends_listen: false },
+      { action: 'priority', enabled: true, reasons: [], needs: ['priority'], returns: [], ends_listen: false },
       { action: 'reset', enabled: true, reasons: [], needs: [], returns: [], ends_listen: false },
       { action: 'reset_documents', enabled: true, reasons: [], needs: [], returns: [], ends_listen: false },
       { action: 'drop', enabled: true, reasons: [], needs: ['note'], returns: [], ends_listen: false },
@@ -1154,14 +1158,14 @@ const withActions = (page: QueueTaskPage, steps: Record<string, QueueAction[]>, 
 const lilysPage = (step: Partial<QueueActivity>): QueueTaskPage => ({ ...taskPage, layers: [[activity(0)], [draftStep(step)], [activity(2, { act_id: '1.3', name: 'Review', type: 'review', assignee: 'witness:a1', status: 'pending', view: 'waiting' })]] });
 
 /** Example 2: Lily's own ready step, one blocker: she has Take and Block…; taken, Finish… is the primary. */
-export const holderReadyPage = withActions(lilysPage({ status: 'pending', view: 'ready' }), { '1.2': [can('take'), can('block'), can('skip')] }, [can('note')]);
-export const holderActivePage = withActions(lilysPage({ status: 'active', view: 'active' }), { '1.2': [can('block'), can('finish'), can('fail'), can('skip')] }, [can('note')]);
+export const holderReadyPage = withActions(lilysPage({ status: 'pending', view: 'ready' }), { '1.2': [can('ask'), can('take'), can('block'), can('skip')] }, [can('note'), can('priority')]);
+export const holderActivePage = withActions(lilysPage({ status: 'active', view: 'active' }), { '1.2': [can('ask'), can('block'), can('finish'), can('fail'), can('skip')] }, [can('note'), can('priority')]);
 
 const HELD_Q = "1.2's close waits on 1.2/q1: Andrew answers it.";
 /** Example 3: her active step held by its question to a witness. */
 export const heldByQuestionPage = withActions(
   { ...lilysPage({ status: 'active', view: 'active' }), questions: [question()], counts: { chat_unread: 0, open_questions: 1 } },
-  { '1.2': [can('block'), cannot('finish', HELD_Q), can('fail'), cannot('skip', HELD_Q)] },
+  { '1.2': [can('ask'), can('block'), cannot('finish', HELD_Q), can('fail'), cannot('skip', HELD_Q)] },
   [can('note')],
 );
 
@@ -1169,12 +1173,13 @@ export const heldByQuestionPage = withActions(
 export const othersStepPage = withActions(lilysPage({ status: 'active', view: 'active' }), { '1.2': [] }, []);
 
 /** Example 5: a witness on a resident's ready step. */
-export const witnessOnTheirsPage = withActions(lilysPage({ status: 'pending', view: 'ready' }), { '1.2': [can('take'), can('block'), can('skip'), can('assign')] }, witnessTaskActions([2]));
+export const witnessOnTheirsPage = withActions(lilysPage({ status: 'pending', view: 'ready' }), { '1.2': [can('ask'), can('take'), can('block'), can('skip'), can('assign')] }, witnessTaskActions([2]));
 
 const coderReady = (list: QueueAction[]) => withActions(lilysPage({ type: 'implement', name: 'Build it', slot: 'pr', artifact: 'slot:pr', assignee: 'coder:r1', status: 'pending', view: 'ready', handed_off: false }), { '1.2': list });
 /** Example 6: her coder's step, ready, not handed off: Lily and a witness have Take, the witness Hand it over for her too, another member neither. */
-export const coderReadyHers = coderReady([can('take'), can('block')]);
-export const coderReadyWitness = coderReady([can('take'), can('block'), can('skip'), can('assign'), can('hand_off')]);
+// Her coder's step: she may hand it over to her Claude Code herself (sunna/queue#22).
+export const coderReadyHers = coderReady([can('ask'), can('take'), can('block'), can('hand_off')]);
+export const coderReadyWitness = coderReady([can('ask'), can('take'), can('block'), can('skip'), can('assign'), can('hand_off')]);
 export const coderReadyOther = coderReady([]);
 
 const HELD_REVIEW = "1.2's decisions wait on 1.2/q1: Lily answers it.";
@@ -1236,9 +1241,9 @@ const checkin = (list: QueueAction[]): QueueTaskPage =>
     },
     { '4.1': list },
   );
-/** Example 18: a check-in's reply step, blocked: a witness's Reopen and Skip, each needing a note; its holder's Reopen; anyone else neither. */
+/** Example 18: a check-in's reply step, blocked: a witness's Reopen and Skip, each needing a note; its holder has none here (her retry is her check-in history's, sunna#261); anyone else neither. */
 export const checkinWitness = checkin([can('reopen'), can('skip')]);
-export const checkinHolder = checkin([can('reopen')]);
+export const checkinHolder = checkin([]);
 export const checkinOther = checkin([]);
 
 /** Example 20: a ten-layer task with layer 5 open. */

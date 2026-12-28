@@ -46,8 +46,9 @@ describe('priority', () => {
     await vi.waitFor(() => expect(sent).toHaveBeenCalledWith({ action: 'task_priority', task: 1, priority: '3' }));
   });
 
-  it("offers a resident no priority control, and shows a succession's task neither priority nor Restore", () => {
-    show(<TaskClassification page={taskPage} overview={{ ...overview, me: 'resident:r1' }} names={{}} />);
+  it("offers no priority control to a viewer whose list has no priority, and shows a succession's task neither priority nor Restore", () => {
+    // The list decides who sets it (client#53): a resident whose list carries no priority action sees none.
+    show(<TaskClassification page={{ ...taskPage, actions: { task: [], steps: {}, questions: {} } }} overview={{ ...overview, me: 'resident:r1' }} names={{}} />);
     expect(screen.queryByLabelText('Priority')).toBeNull();
     cleanup();
     show(<TaskClassification page={dropped({ offered: true, reason: null })} overview={overview} names={{}} />, succession);
