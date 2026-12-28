@@ -81,6 +81,11 @@ defmodule Oneiroi.Sunna.Queue.Task.Layers do
            Rules.fault_ok(
              Rules.holder_fault(changed_holders(s, layers)),
              &Error.new(:sunna_queue_holder_refused, :sunna_queue_edit_holder, named: &1)
+           ),
+         :ok <-
+           Rules.fault_ok(
+             Rules.bound_fault(changed_holders(s, layers), c.bound),
+             &Error.new(:sunna_queue_bound_refused, :sunna_queue_edit_bound, named: &1)
            ) do
       edited = %E.LayersEdited{
         actor: c.actor,

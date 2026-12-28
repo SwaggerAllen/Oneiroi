@@ -45,6 +45,7 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
   alias Oneiroi.Scope
+  alias Oneiroi.Sunna.Clock, as: SunnaClock
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Commands.ChangeStepRun
   alias Oneiroi.Sunna.Commands.Queue, as: C
@@ -54,6 +55,7 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
   alias Oneiroi.Sunna.Rules
   alias Oneiroi.Sunna.Rules.Assignee
   alias Oneiroi.Sunna.Rules.Plugins.Manifest
+  alias Oneiroi.Sunna.Schedules
   alias Oneiroi.Sunna.Wake
   alias Oneiroi.Sunna.Work.Line
   alias Oneiroi.Sunna.Work.Loop
@@ -379,7 +381,8 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
       plugin: m && Rules.plugins_ref(m),
       bound: bound(m),
       folder: if(m && m.run_folder, do: Sources.task_folder(m, t.number)),
-      reason: if(prior, do: "Retry after #{prior.run_id}", else: "Started by its holder")
+      reason: if(prior, do: "Retry after #{prior.run_id}", else: "Started by its holder"),
+      data: counted(t, who)
     }
 
     with {:ok, [r]} <- Commands.work_dispatch(c),
@@ -390,6 +393,20 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
       other -> other
     end
   end
+
+  # Her run of a step of a task with a backlog place, which only her line
+  # starts, is counted as any run of her line's (sunna/work#9): against
+  # her places, her household's and the day's runs, the day her local
+  # one at the claim. A task with no backlog place runs outside them.
+  defp counted(t, {:resident, id}) do
+    if Queue.backlog_place?(t),
+      do: %{
+        "counted" => true,
+        "day" => id |> Schedules.local_now() |> SunnaClock.local_day()
+      }
+  end
+
+  defp counted(_t, _platform), do: nil
 
   defp bound(%Manifest{run: %{turn_bound: n}} = m) when is_integer(n),
     do: if(plugin?(m), do: n, else: Config.fetch!(:sunna, :work_turns))
@@ -1084,11 +1101,28 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
   # ---- the bound resident (sunna/queue#39) ----
 
   @doc """
-  The resident whose repository holds a step's plugin state: its holder
+  The resident whose repository holds a step's plugin state: the one its
+  plugin's enable binds every task of it to (xenia#26), else its holder
   when a resident holds it, else its `resident` setting, else the holder
   of the task's first resident-held step of the same plugin.
   """
-  def bound_resident(page, a, m, _run) do
+  def bound_resident(page, a, m, run) do
+    case enable_bound(page.task.household_id, m) do
+      nil -> held_resident(page, a, m, run)
+      id -> id
+    end
+  end
+
+  defp enable_bound(_h, nil), do: nil
+
+  defp enable_bound(h, %Manifest{plugin: unit}) do
+    case Queue.plugins_bound(h)[unit] do
+      "resident:" <> id -> id
+      _none -> nil
+    end
+  end
+
+  defp held_resident(page, a, m, _run) do
     case holder(page.task.household_id, a, m) do
       {:resident, id} ->
         id

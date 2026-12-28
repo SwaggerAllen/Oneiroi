@@ -60,6 +60,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
   alias Oneiroi.Sunna.Work.QueueGuidance
   alias Oneiroi.Sunna.Work.Rest
   alias Oneiroi.Sunna.Work.Sessions
+  alias Oneiroi.Sunna.Work.StepRun
   alias Oneiroi.Sunna.Work.Title
   alias Oneiroi.Sunna.Work.WaitingAnswers
 
@@ -419,8 +420,20 @@ defmodule Oneiroi.Sunna.Work.Loop do
 
   defp household_live(h) do
     ids = for %{kind: "resident", id: id} <- Oneiroi.Gaia.household_members(h), do: id
-    if ids == [], do: 0, else: Scope.platform(fn -> length(Store.work_runs_of(ids)) end)
+
+    if ids == [],
+      do: 0,
+      else:
+        Scope.platform(fn -> length(Store.work_runs_of(ids)) end) +
+          Enum.sum(Enum.map(ids, &plugin_live/1))
   end
+
+  # Her plugin steps of tasks with a backlog place, live now: each takes
+  # a place as a run of her line's does (sunna/work#9).
+  defp plugin_live(resident_id), do: StepRun.counted_live(step_runs().work(resident_id))
+
+  # Her places taken: her line's live runs and her counted plugin runs.
+  defp places_taken(resident_id, live), do: length(live) + plugin_live(resident_id)
 
   @doc """
   The line as both parties read it: what runs, why it rests, and its
@@ -721,7 +734,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
 
     %{
       left_behind?: false,
-      running?: length(live) >= places(resident_id, state),
+      running?: places_taken(resident_id, live) >= places(resident_id, state),
       stopped?: stopped?(state),
       quiet: quiet_words(resident_id),
       care?: care_first?(resident_id),
@@ -760,7 +773,8 @@ defmodule Oneiroi.Sunna.Work.Loop do
       # A run left behind is asked about whatever else holds (sunna#41,
       # #164): the check is the only place that ends it.
       Enum.any?(live, &left_behind?/1) or mechanical_waiting?(resident_id) or
-        (house_running?(resident_id) and length(live) < places(resident_id, state) and
+        (house_running?(resident_id) and
+           places_taken(resident_id, live) < places(resident_id, state) and
            not stopped?(state) and not household_full?(resident_id) and
            activity_waiting?(resident_id, live))
     end)
@@ -795,7 +809,8 @@ defmodule Oneiroi.Sunna.Work.Loop do
   defp place_free?(resident_id) do
     state = Scope.resident(resident_id, fn -> Store.work_line() end)
 
-    length(live_runs(resident_id)) < places(resident_id, state) and not stopped?(state) and
+    places_taken(resident_id, live_runs(resident_id)) < places(resident_id, state) and
+      not stopped?(state) and
       house_running?(resident_id) and not care_first?(resident_id) and
       is_nil(quiet_words(resident_id))
   end
@@ -2418,13 +2433,12 @@ defmodule Oneiroi.Sunna.Work.Loop do
     end
   end
 
-  defp runs_today(_resident_id, nil), do: 0
-
+  # The day's runs: her line's, and her plugin runs it counts
+  # (sunna/work#9).
   defp runs_today(resident_id, state) do
-    if state.run_day ==
-         Oneiroi.Sunna.Clock.local_day(Schedules.local_now(resident_id)),
-       do: state.runs_on_day,
-       else: 0
+    day = Oneiroi.Sunna.Clock.local_day(Schedules.local_now(resident_id))
+    line = if state && state.run_day == day, do: state.runs_on_day, else: 0
+    line + StepRun.counted_on(step_runs().work(resident_id), day)
   end
 
   defp rest(resident_id, reason) do

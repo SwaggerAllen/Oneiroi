@@ -202,6 +202,43 @@ defmodule Oneiroi.Sunna.Rules.Plugins do
     end
   end
 
+  @doc """
+  The name of a unit's enable ask that binds its tasks to one resident
+  (xenia#26), a string, or nil when its enable binds none.
+  """
+  @spec binding_ask(String.t()) :: String.t() | nil
+  def binding_ask(unit) do
+    Enum.find_value(of_unit(unit), fn m ->
+      Enum.find_value(m.enable, &(&1.kind == :resident && to_string(&1.name)))
+    end)
+  end
+
+  @doc """
+  Whether a unit's enable must name the resident its tasks are bound to
+  (xenia#26): its binding ask is `required`. One that is not binds
+  only when the enable names her.
+  """
+  @spec binding_required?(String.t()) :: boolean()
+  def binding_required?(unit) do
+    Enum.any?(of_unit(unit), fn m ->
+      Enum.any?(m.enable, &(&1.kind == :resident and Map.get(&1, :required) == true))
+    end)
+  end
+
+  @doc """
+  The resident (an assignee, `resident:<id>`) an enable's `asks` bind
+  a unit's tasks to (xenia#26), or nil when it binds none.
+  """
+  @spec bound_resident(String.t(), map() | nil) :: String.t() | nil
+  def bound_resident(unit, asks) when is_map(asks) do
+    case binding_ask(unit) do
+      nil -> nil
+      name -> Enum.find_value(asks, fn {k, v} -> to_string(k) == name && is_binary(v) && v end)
+    end
+  end
+
+  def bound_resident(_unit, _asks), do: nil
+
   @doc "The enable units no household turns off (sunna/queue#34): the queue's own and the check-ins'."
   @spec builtin_units() :: [String.t()]
   def builtin_units, do: ~w(queue checkin)

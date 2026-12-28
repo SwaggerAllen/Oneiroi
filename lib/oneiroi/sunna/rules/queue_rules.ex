@@ -314,6 +314,29 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   end
 
   @doc """
+  The first step a resident holds whose plugin's unit binds its tasks to
+  another resident (xenia#26): `bound`, unit → the resident its enable
+  names. Named with who is bound; nil when every step is fine. Nobody
+  yet is fine: the holder it is given later is checked then.
+  """
+  def bound_fault(_specs, bound) when bound in [nil, %{}], do: nil
+
+  def bound_fault(specs, bound) do
+    Enum.find_value(specs, fn spec ->
+      with %{plugin: unit, holders: holders} <- Plugins.resolve(spec),
+           who when is_binary(who) <- bound[unit],
+           true <- :resident in holders,
+           assignee = get(spec, :assignee),
+           {:ok, %Assignee{kind: :resident}} <- Assignee.parse(assignee),
+           false <- assignee == who do
+        "#{step(spec)} is held by #{assignee}, and every #{unit} task is bound to #{who}, the resident its enable names (xenia#26)"
+      else
+        _fine -> nil
+      end
+    end)
+  end
+
+  @doc """
   The first step naming a plugin no manifest has, or one that does not
   serve its type (sunna/queue#27), named; nil when none does.
   """

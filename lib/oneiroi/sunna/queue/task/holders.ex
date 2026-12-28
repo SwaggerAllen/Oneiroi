@@ -47,6 +47,11 @@ defmodule Oneiroi.Sunna.Queue.Task.Holders do
          :ok <- unfinished(act),
          :ok <- may_assign(task, act, c.actor),
          :ok <- assignee_ok(act, c.assignee, c.builders),
+         :ok <-
+           Rules.fault_ok(
+             Rules.bound_fault([Map.put(act, :assignee, c.assignee)], c.bound),
+             &Error.new(:sunna_queue_bound_refused, :sunna_queue_assign_bound, named: &1)
+           ),
          :ok <- optional_words(c.note) do
       [
         %E.ActivityAssigned{

@@ -48,7 +48,10 @@ defmodule Oneiroi.Sunna.Queue.Household do
             work_runs: nil,
             # The activity plugins enabled here (sunna/queue#34): unit →
             # version; the built-ins are enabled without an entry.
-            plugins: %{}
+            plugins: %{},
+            # Unit → the resident its enable names, for a unit whose
+            # enable binds its tasks to one (xenia#26).
+            bound: %{}
 
   # A task's events, on this stream from before the split (sunna#124):
   # folded by the task's own aggregate now, passed through here.
@@ -137,6 +140,11 @@ defmodule Oneiroi.Sunna.Queue.Household do
            Rules.fault_ok(
              Rules.enabled_fault(List.flatten(layers), enabled(s)),
              &Error.new(:sunna_queue_plugin_refused, :sunna_queue_task_enabled, named: &1)
+           ),
+         :ok <-
+           Rules.fault_ok(
+             Rules.bound_fault(List.flatten(layers), s.bound),
+             &Error.new(:sunna_queue_bound_refused, :sunna_queue_task_bound, named: &1)
            ) do
       %E.TaskNumbered{
         actor: c.actor,
@@ -161,7 +169,8 @@ defmodule Oneiroi.Sunna.Queue.Household do
   def execute(%__MODULE__{} = s, %C.EnablePlugin{actor: %{kind: :witness}} = c) do
     with :ok <- not_builtin_enable(c.key),
          {:ok, version} <- unit_version(c.key),
-         :ok <- preconditions_met(c.key, c.preconditions) do
+         :ok <- preconditions_met(c.key, c.preconditions),
+         :ok <- binding_given(c.key, c.asks) do
       if s.plugins[c.key] == version,
         do: [],
         else: %E.ActivityPluginEnabled{
@@ -395,11 +404,18 @@ defmodule Oneiroi.Sunna.Queue.Household do
   def apply(%__MODULE__{} = s, %E.QueueResumed{}), do: %{s | paused: false}
   def apply(%__MODULE__{} = s, %E.HouseholdRunsSet{runs: runs}), do: %{s | work_runs: runs}
 
-  def apply(%__MODULE__{} = s, %E.ActivityPluginEnabled{key: k, version: v}),
-    do: %{s | plugins: Map.put(s.plugins || %{}, k, v)}
+  def apply(%__MODULE__{} = s, %E.ActivityPluginEnabled{key: k, version: v} = e) do
+    bound =
+      case Rules.plugins_bound_resident(k, e.asks) do
+        nil -> Map.delete(s.bound || %{}, k)
+        who -> Map.put(s.bound || %{}, k, who)
+      end
+
+    %{s | plugins: Map.put(s.plugins || %{}, k, v), bound: bound}
+  end
 
   def apply(%__MODULE__{} = s, %E.ActivityPluginDisabled{key: k}),
-    do: %{s | plugins: Map.delete(s.plugins || %{}, k)}
+    do: %{s | plugins: Map.delete(s.plugins || %{}, k), bound: Map.delete(s.bound || %{}, k)}
 
   # The check that refuses a household's M, in order, or nil: nil clears
   # it; a value is a whole number, at most the platform's bound, at least
@@ -477,11 +493,33 @@ defmodule Oneiroi.Sunna.Queue.Household do
              Rules.settings_fault(steps, :template, c.actor.kind == :witness),
              &Error.new(:sunna_queue_setting_refused, :sunna_queue_template_setting, named: &1)
            ),
-         do:
+         :ok <-
            Rules.fault_ok(
              Rules.holder_fault(steps),
              &Error.new(:sunna_queue_holder_refused, :sunna_queue_template_holder, named: &1)
+           ),
+         do:
+           Rules.fault_ok(
+             Rules.bound_fault(steps, s.bound),
+             &Error.new(:sunna_queue_bound_refused, :sunna_queue_template_bound, named: &1)
            )
+  end
+
+  # A unit whose enable binds its tasks to one resident is enabled only
+  # naming her (xenia#26); that she is a resident of the household is
+  # read at the edge.
+  defp binding_given(key, asks) do
+    with true <- Rules.plugins_binding_required?(key),
+         name when is_binary(name) <- Rules.plugins_binding_ask(key),
+         who = Rules.plugins_bound_resident(key, asks),
+         false <- is_binary(who) and String.starts_with?(who, "resident:") do
+      {:error,
+       Error.new(:sunna_queue_plugin_asks, :sunna_queue_plugin_bound_resident,
+         named: "#{key}'s enable names the resident its tasks are bound to (#{name})"
+       )}
+    else
+      _given_or_none -> :ok
+    end
   end
 
   @doc "Whether an enable unit is enabled in a household's state: a built-in always (sunna/queue#34)."

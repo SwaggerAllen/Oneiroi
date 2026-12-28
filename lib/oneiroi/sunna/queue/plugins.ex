@@ -17,6 +17,7 @@ defmodule Oneiroi.Sunna.Queue.Plugins do
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Error
+  alias Oneiroi.Sunna.Queue.Reads
   alias Oneiroi.Sunna.Queue.State
   alias Oneiroi.Sunna.Rules
   alias Oneiroi.Sunna.Schedules
@@ -90,7 +91,8 @@ defmodule Oneiroi.Sunna.Queue.Plugins do
           :ok | {:error, Error.t()}
   def enable(household_id, key, asks, note, %Actor{} = actor) do
     with :ok <- member(household_id, actor),
-         {:ok, version} <- version(key) do
+         {:ok, version} <- version(key),
+         :ok <- bound_member(household_id, key, asks) do
       dispatch(%C.EnablePlugin{
         actor: actor,
         at: Clock.now(),
@@ -100,6 +102,38 @@ defmodule Oneiroi.Sunna.Queue.Plugins do
         preconditions: preconditions(household_id, key),
         note: note || "enabled activity plugin #{key} v#{version}"
       })
+    end
+  end
+
+  @doc """
+  The residents the household's enabled units bind their tasks to
+  (xenia#26): unit → `resident:<id>`, as each enable named her.
+  """
+  @spec bound(String.t()) :: %{String.t() => String.t()}
+  def bound(household_id) do
+    for {unit, %{} = entry} <- State.get(household_id).plugins || %{},
+        who = Rules.plugins_bound_resident(unit, entry["asks"]),
+        is_binary(who),
+        into: %{},
+        do: {unit, who}
+  end
+
+  # The resident an enable binds its tasks to is one of the household's
+  # (xenia#26); a missing one is the aggregate's to refuse.
+  defp bound_member(household_id, key, asks) do
+    with name when is_binary(name) <- Rules.plugins_binding_ask(key),
+         who when is_binary(who) <- Rules.plugins_bound_resident(key, asks),
+         false <-
+           Enum.any?(
+             Reads.members(household_id),
+             &(to_string(&1.kind) == "resident" and &1.assignee == who)
+           ) do
+      {:error,
+       Error.new(:sunna_queue_plugin_asks, :sunna_queue_plugin_bound_member,
+         named: "#{who} is not a resident of this household, so #{key} cannot be bound to her"
+       )}
+    else
+      _fine -> :ok
     end
   end
 

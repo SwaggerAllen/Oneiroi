@@ -640,7 +640,8 @@ defmodule Oneiroi.Sunna.Queue.Service do
         act: act,
         assignee: assignee,
         note: note,
-        builders: Reads.builders(household_id)
+        builders: Reads.builders(household_id),
+        bound: QueuePlugins.bound(household_id)
       })
 
   @doc """
@@ -1129,7 +1130,7 @@ defmodule Oneiroi.Sunna.Queue.Service do
         household_id: h,
         task: %{number: task, title: t.title, owner: t.owner, acts: Enum.map(acts, &plugin_act/1)},
         act: plugin_act(act),
-        resident_id: bound_resident(acts),
+        resident_id: bound_resident(h, acts),
         state: %{}
       }
 
@@ -1156,8 +1157,16 @@ defmodule Oneiroi.Sunna.Queue.Service do
     %{id: a.act_id, plugin: plugin, status: a.status, assignee: a.assignee, type: a.type}
   end
 
-  # An influencer task's bound resident is its pass's holder (xenia#26).
-  defp bound_resident(acts) do
+  # An influencer task's bound resident is the one its enable names
+  # (xenia#26), its pass's holder for a household enabled before.
+  defp bound_resident(h, acts) do
+    case QueuePlugins.bound(h)["influencer"] do
+      "resident:" <> id -> id
+      _none -> pass_holder(acts)
+    end
+  end
+
+  defp pass_holder(acts) do
     Enum.find_value(acts, fn a ->
       case {Rules.plugins_key(a), a.assignee} do
         {"influencer.pass", "resident:" <> id} -> id
@@ -1291,7 +1300,8 @@ defmodule Oneiroi.Sunna.Queue.Service do
         layers: stamp_surface_layers(layers, actor),
         note: note,
         builders: Reads.builders(household_id),
-        enabled: QueuePlugins.enabled_units(household_id)
+        enabled: QueuePlugins.enabled_units(household_id),
+        bound: QueuePlugins.bound(household_id)
       })
 
   @doc """

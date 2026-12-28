@@ -105,6 +105,9 @@ defmodule Oneiroi.Sunna.Queue do
     do: QueuePlugins.disable(household_id, key, note, actor)
   )
 
+  @doc "See `QueuePlugins.bound/1`."
+  defexport(plugins_bound(household_id), do: QueuePlugins.bound(household_id))
+
   @doc "See `QueuePlugins.units/1`."
   defexport(plugin_units(household_id), do: QueuePlugins.units(household_id))
 

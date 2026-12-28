@@ -506,7 +506,7 @@ defmodule Oneiroi.Sunna.Work.Line do
       holds?(s, c, :task) ->
         Error.new(:sunna_work_claim_task_live, :sunna_work_claim_task_live)
 
-      map_size(s.runs) >= places(s, c.ceiling) ->
+      map_size(s.runs) + StepRun.counted_live(s) >= places(s, c.ceiling) ->
         Error.new(:sunna_work_claim_runs_full, :sunna_work_claim_runs_full)
 
       household_full?(c) ->
@@ -557,7 +557,10 @@ defmodule Oneiroi.Sunna.Work.Line do
     do: is_integer(c.household_max) and (c.household_live || 0) >= c.household_max
 
   defp day_spent?(s, c),
-    do: is_integer(c.day_cap) and s.run_day == c.day and s.day_runs >= c.day_cap
+    do:
+      is_integer(c.day_cap) and
+        if(s.run_day == c.day, do: s.day_runs, else: 0) + StepRun.counted_on(s, c.day) >=
+          c.day_cap
 
   defp places(%__MODULE__{parallel: n}, ceiling) when is_integer(ceiling), do: min(n, ceiling)
   defp places(%__MODULE__{parallel: n}, _ceiling), do: n
