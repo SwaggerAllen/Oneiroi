@@ -1415,6 +1415,7 @@ defmodule Oneiroi.Sunna.Queue.Projector do
     )
     |> Backlog.board_projection_advance(e.id, "status")
     |> history(e, nil, "completed", nil, nil, nil)
+    |> Backlog.board_projection_scheduled(e)
   end)
 
   fold(%E.TaskDropped{} = e, _metadata, fn multi ->
@@ -1427,6 +1428,7 @@ defmodule Oneiroi.Sunna.Queue.Projector do
     )
     |> Backlog.board_projection_advance(e.id, "status")
     |> history(e, nil, "dropped", nil, nil, e.note)
+    |> Backlog.board_projection_scheduled(e)
   end)
 
   # A dropped task restored (sunna/queue#19): live again, loose at the
@@ -1468,6 +1470,7 @@ defmodule Oneiroi.Sunna.Queue.Projector do
     )
     |> Backlog.board_projection_advance(e.id, "archive")
     |> history(e, nil, "archived", nil, nil, e.note)
+    |> Backlog.board_projection_scheduled(e)
   end)
 
   # A task waiting on whole tasks (sunna#144): a row a wait, and its
@@ -1597,11 +1600,17 @@ defmodule Oneiroi.Sunna.Queue.Projector do
   end)
 
   fold(%E.TaskLabelsChanged{} = e, _metadata, fn multi ->
-    multi |> state(e.id, backlog_revision: e.revision) |> Backlog.board_projection_change(e)
+    multi
+    |> state(e.id, backlog_revision: e.revision)
+    |> Backlog.board_projection_change(e)
+    |> Backlog.board_projection_scheduled(e)
   end)
 
   fold(%E.TaskPriorityChanged{} = e, _metadata, fn multi ->
-    multi |> state(e.id, backlog_revision: e.revision) |> Backlog.board_projection_change(e)
+    multi
+    |> state(e.id, backlog_revision: e.revision)
+    |> Backlog.board_projection_change(e)
+    |> Backlog.board_projection_scheduled(e)
   end)
 
   fold(%E.BatchCreated{} = e, _metadata, fn multi ->
@@ -1613,7 +1622,10 @@ defmodule Oneiroi.Sunna.Queue.Projector do
   end)
 
   fold(%E.BatchRuleSaved{} = e, _metadata, fn multi ->
-    multi |> state(e.id, backlog_revision: e.revision) |> Backlog.board_projection_change(e)
+    multi
+    |> state(e.id, backlog_revision: e.revision)
+    |> Backlog.board_projection_change(e)
+    |> Backlog.board_projection_scheduled(e)
   end)
 
   fold(%E.BatchOpened{} = e, _metadata, fn multi ->
@@ -1722,6 +1734,7 @@ defmodule Oneiroi.Sunna.Queue.Projector do
         )
       end
     end)
+    |> Backlog.board_projection_scheduled(e)
   end)
 
   fold(%E.QueuePaused{} = e, _metadata, fn multi ->

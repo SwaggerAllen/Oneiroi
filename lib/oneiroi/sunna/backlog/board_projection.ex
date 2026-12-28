@@ -208,14 +208,26 @@ defmodule Oneiroi.Sunna.Backlog.BoardProjection do
   @doc """
   A resident's own scheduling kept, and let go (sunna/backlog#5): the
   tasks her move opened, and those she accepted from triage into an open
-  hand batch, are recorded hers, from the batch they are in;
-  a record goes once its task is no longer open in that batch, or that
-  batch is opened, closed or deleted by anyone's act.
+  hand batch, are recorded hers, from the batch they are in. A record
+  goes once anyone else moves that task or that batch, or opens, closes
+  or deletes that batch, and whenever its task is no longer open in that
+  batch, by whatever route it left (a move, a label, a priority, a rule,
+  a drop, an archive or a completion), so a task that left and came back
+  is never hers again. Another entry moved past it ends nothing. A
+  witness's whole arrangement and a sort's Apply name no move, so their
+  orders are compared: an entry or a member that kept its place in every
+  longest run of entries left in order did not move, and any other did,
+  an ambiguous one included.
   """
   def scheduled(multi, e) do
-    Multi.run(multi, :scheduled, fn repo, _ ->
+    Multi.run(multi, :scheduled, fn repo, changes ->
       state = repo.get(S.State, e.id) || %S.State{household_id: e.id}
-      kept = keep(state.scheduled || %{}, e)
+
+      kept =
+        (state.scheduled || %{})
+        |> keep(e, repo, changes[:before_rows])
+        |> still_placed(repo, e.id)
+
       records = Map.merge(kept, new_records(repo, e))
 
       if records != (state.scheduled || %{}),
@@ -228,21 +240,116 @@ defmodule Oneiroi.Sunna.Backlog.BoardProjection do
     end)
   end
 
-  defp keep(records, %type{entries: entries}) when type in [E.BacklogArranged, E.BacklogMoved] do
-    places =
-      for entry <- entries,
-          entry = Map.new(entry, fn {k, v} -> {to_string(k), v} end),
-          n <- entry["tasks"] || List.wrap(entry["task"]),
-          into: %{},
-          do: {to_string(n), {entry["batch"], entry["open"] == true}}
+  # A move names what moves: a record ends when someone else's move
+  # names its task or its batch.
+  defp keep(records, %E.BacklogMoved{} = e, _repo, _before) do
+    named = for m <- e.moves || [], m = plain(m), into: MapSet.new(), do: {m["kind"], m["number"]}
 
-    Map.filter(records, fn {n, r} ->
-      Map.get(places, n, {r["batch"], true}) == {r["batch"], true}
+    others(records, e, fn n, r ->
+      MapSet.member?(named, {"task", n}) or MapSet.member?(named, {"batch", r["batch"]})
     end)
   end
 
-  defp keep(records, %{number: b}), do: Map.reject(records, fn {_, r} -> r["batch"] == b end)
-  defp keep(records, _), do: records
+  defp keep(records, %E.BacklogArranged{} = e, repo, before) when is_list(before) do
+    after_rows = Board.load(repo, e.id, :live).rows
+    outer = moved(Enum.map(before, &key/1), Enum.map(after_rows, &key/1))
+    was = Map.new(for %{kind: "batch"} = r <- before, do: {r.number, r})
+    now = Map.new(for %{kind: "batch"} = r <- after_rows, do: {r.number, r})
+
+    others(records, e, fn n, r ->
+      b = r["batch"]
+
+      MapSet.member?(outer, {"batch", b}) or
+        (was[b] && now[b] && was[b].open != now[b].open) or
+        (was[b] && now[b] && MapSet.member?(moved(was[b].tasks, now[b].tasks), n))
+    end)
+  end
+
+  defp keep(records, %E.BatchSorted{} = e, _repo, _before) do
+    shifted = moved(e.before, e.after)
+    others(records, e, fn n, r -> r["batch"] == e.batch and MapSet.member?(shifted, n) end)
+  end
+
+  defp keep(records, %type{number: b}, _repo, _before)
+       when type in [E.BatchOpened, E.BatchClosed, E.BatchDeleted],
+       do: Map.reject(records, fn {_, r} -> r["batch"] == b end)
+
+  defp keep(records, _e, _repo, _before), do: records
+
+  # The records of anyone but this event's actor that it touches, gone.
+  defp others(records, e, touched?) do
+    me = who(e)
+
+    Map.reject(records, fn {n, r} ->
+      r["by"] != me and touched?.(String.to_integer(n), r) == true
+    end)
+  end
+
+  defp key(%{kind: kind, number: n}), do: {kind, n}
+
+  # What two orders of the same things moved: those of both orders that
+  # are not in every longest run the two orders share in order. An entry
+  # that kept its place relative to most of the rest did not move; where
+  # either of two could have moved, as in a swap, both did.
+  @doc false
+  def moved(before, later) do
+    at = later |> Enum.with_index() |> Map.new()
+    common = Enum.filter(before, &Map.has_key?(at, &1))
+    seq = Enum.map(common, &at[&1])
+    ends = runs(seq, &</2)
+    starts = seq |> Enum.reverse() |> runs(&>/2) |> Enum.reverse()
+    best = Enum.max(ends, fn -> 0 end)
+    on = for {e, s, x} <- Enum.zip([ends, starts, common]), e + s - 1 == best, do: {e, x}
+    sure = on |> Enum.frequencies_by(&elem(&1, 0))
+    kept = for {e, x} <- on, sure[e] == 1, into: MapSet.new(), do: x
+    common |> MapSet.new() |> MapSet.difference(kept)
+  end
+
+  # The longest run in order ending at each place, read left to right.
+  defp runs(seq, before?) do
+    seq
+    |> Enum.reduce([], fn v, acc ->
+      longest = for {u, k} <- acc, before?.(u, v), reduce: 0, do: (m -> max(m, k))
+      [{v, longest + 1} | acc]
+    end)
+    |> Enum.reverse()
+    |> Enum.map(&elem(&1, 1))
+  end
+
+  # A record whose task is no longer live and in its batch, that batch
+  # open, ends, by whatever route the task left.
+  defp still_placed(records, _repo, _h) when map_size(records) == 0, do: records
+
+  defp still_placed(records, repo, h) do
+    numbers = Enum.map(Map.keys(records), &String.to_integer/1)
+
+    tasks =
+      repo.all(
+        from(t in S.Task,
+          where:
+            t.household_id == ^h and t.number in ^numbers and t.status == "open" and
+              is_nil(t.archived_at),
+          select: {t.number, t.batch}
+        )
+      )
+      |> Map.new()
+
+    open =
+      repo.all(
+        from(b in S.Batch,
+          where: b.household_id == ^h and b.open == true and is_nil(b.deleted),
+          select: b.number
+        )
+      )
+      |> MapSet.new()
+
+    Map.filter(records, fn {n, r} ->
+      b = r["batch"]
+      Map.get(tasks, String.to_integer(n)) == b and MapSet.member?(open, b)
+    end)
+  end
+
+  defp plain(m), do: Map.new(m, fn {k, v} -> {to_string(k), v} end)
 
   defp new_records(
          _repo,
@@ -383,13 +490,17 @@ defmodule Oneiroi.Sunna.Backlog.BoardProjection do
 
       {:ok, {batches, Map.new(placed)}}
     end)
+    |> Multi.run(:before_rows, fn repo, _ ->
+      {:ok,
+       Enum.map(Board.load(repo, h, :live).rows, &Map.take(&1, [:kind, :number, :open, :tasks]))}
+    end)
   end
 
   def arranged(multi, e) do
-    Multi.run(multi, :claims, fn repo, %{before_order: {rules, from}} ->
+    Multi.run(multi, :claims, fn repo, %{before_order: {rules, from}} = changes ->
       board = Board.load(repo, e.id, :live)
 
-      record_order(repo, e)
+      record_order(repo, e, changes[:before_rows])
       order = for %{rule: r} = row <- board.rows, r, do: Map.take(row, [:number, :open])
       changed = placements(repo, e, board.live, from)
 
@@ -402,7 +513,22 @@ defmodule Oneiroi.Sunna.Backlog.BoardProjection do
     end)
   end
 
-  defp record_order(repo, e) do
+  # A witness's whole arrangement is on every batch's history; a move
+  # only on the batches whose place, state or members it changed, never
+  # on one that merely shifted because another entry passed it.
+  defp record_order(repo, %E.BacklogMoved{} = e, before) when is_list(before) do
+    was = Map.new(for %{kind: "batch"} = r <- before, do: {r.number, {r.tasks, r.open == true}})
+    named = for m <- e.moves || [], m = plain(m), m["kind"] == "batch", do: m["number"]
+
+    for entry <- e.entries,
+        entry = plain(entry),
+        n = entry["batch"],
+        n in named or was[n] != {entry["tasks"] || [], entry["open"] == true} do
+      log(repo, e, n, "order arranged", %{tasks: entry["tasks"]})
+    end
+  end
+
+  defp record_order(repo, e, _before) do
     for entry <- e.entries, n = entry[:batch] || entry["batch"] do
       log(repo, e, n, "order arranged", %{tasks: entry[:tasks] || entry["tasks"]})
     end
