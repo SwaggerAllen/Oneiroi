@@ -59,6 +59,9 @@ defmodule Oneiroi.Sunna.Checkins do
     do: Queue.locked(h, fn -> Steps.advance(Queue.task(h, n)) end)
   )
 
+  @doc "See `Steps.start_one/2`: one step her line chose; the caller holds the lock."
+  defexport(start_line_step(page, act), do: Steps.start_one(page, act))
+
   @doc "See `Setting.resident/6`."
   defexport(set_resident_schedule(id, key, label, time, actor, opts),
     do: Setting.resident(id, key, label, time, actor, opts)

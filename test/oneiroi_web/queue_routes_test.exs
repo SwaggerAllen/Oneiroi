@@ -469,8 +469,11 @@ defmodule OneiroiWeb.QueueRoutesTest do
     conn = ctx.conn
     lily = "resident:#{ctx.lily.id}"
 
-    assert %{"paused" => false, "members" => members, "starters" => [%{"name" => "doc-to-pr"}]} =
+    assert %{"paused" => false, "members" => members, "starters" => starters} =
              conn |> get("/v1/household/queue") |> json_response(200)
+
+    # xenia#26 ships influencer-day as a starter beside doc-to-pr.
+    assert starters |> Enum.map(& &1["name"]) |> Enum.sort() == ["doc-to-pr", "influencer-day"]
 
     assert length(members) == 3
 

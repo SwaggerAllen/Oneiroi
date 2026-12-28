@@ -217,7 +217,7 @@ defmodule Oneiroi.Sunna.PluginsGatesTest do
              run(task151(), gate(151, b(), change: "drop", review: "151.2", note: "please"))
 
     assert named =~ "witness's alone"
-    assert named =~ "queue_question"
+    assert named =~ ~s|queue (action: "question")|
   end
 
   test "a review being reviewed may be dropped; a decision on it after is refused, naming the drop" do
@@ -247,14 +247,14 @@ defmodule Oneiroi.Sunna.PluginsGatesTest do
 
   # ---- every other path refused (A7) ----
 
-  test "A7: a layer edit leaving out a review is refused naming queue_gate; kept, it succeeds" do
+  test "A7: a layer edit leaving out a review is refused naming the gate act; kept, it succeeds" do
     s = task151()
     edit = fn layers -> c(C.EditLayers, 151, layers: layers, note: "tidy", builders: []) end
 
     assert {{:error, %{kind: :sunna_queue_gate_act_required, details: [named: named]}}, _} =
              run(s, edit.([[%{id: "151.1"}], [%{id: "151.3"}], [%{id: "151.4"}]]))
 
-    assert named =~ "queue_gate"
+    assert named =~ ~s|queue (action: "gate")|
 
     assert {{:error, %{kind: :sunna_queue_gate_act_required}}, _} =
              run(

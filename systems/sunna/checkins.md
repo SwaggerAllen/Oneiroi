@@ -4,6 +4,7 @@ paths:
   - lib/oneiroi/sunna/checkins/**
   - lib/oneiroi_web/controllers/schedule_controller.ex
   - lib/oneiroi_web/controllers/schedule_json.ex
+  - lib/oneiroi_web/controllers/house_schedule_controller.ex
   - lib/oneiroi_web/controllers/day_controller.ex
   - lib/oneiroi_web/controllers/backfill_controller.ex
   - priv/prompts/checkin.md

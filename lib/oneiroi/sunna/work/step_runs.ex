@@ -196,9 +196,11 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
     end)
   end
 
+  # A step whose delivery is its plugin's own runs under the scheduled
+  # steps' run fence (as `start_locked/2` has it); any other by who holds it.
   defp start_line_step(page, a, h) do
-    if String.starts_with?(a.type, "checkin-"),
-      do: checkin_steps().advance(page),
+    if scheduled_steps().runs_step?(a),
+      do: scheduled_steps().start_line_step(page, a),
       else: start_held(page, a, manifest(a), h)
   end
 
@@ -210,10 +212,11 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
     end
   end
 
-  # Started: a check-in's step taken, or a new run of hers claimed.
+  # Started: a step under the scheduled steps' fence taken, or a new run
+  # of hers claimed.
   defp started(h, n, a, before) do
     cond do
-      String.starts_with?(a.type, "checkin-") ->
+      scheduled_steps().runs_step?(a) ->
         if match?(%{status: "active"}, find(Queue.task(h, n), a.act_id)),
           do: :ok,
           else: :not_started
@@ -226,9 +229,7 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
     end
   end
 
-  # Named at the call: the check-ins' steps start lines through this
-  # module, so an alias here would be a cycle.
-  defp checkin_steps, do: :"Elixir.Oneiroi.Sunna.Checkins.Steps"
+  defp scheduled_steps, do: Ports.impl!(:scheduled_steps)
 
   defp start_found(_h, _page, nil, act_id), do: unknown_step(act_id)
 
@@ -269,8 +270,8 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
 
     # A plugin step whose delivery is its own (its impl runs the step, one
     # turn or none) runs under the scheduled steps' run fence, in any task.
-    if Ports.impl!(:scheduled_steps).runs_step?(a),
-      do: Ports.impl!(:scheduled_steps).advance_task(h, page.task.number),
+    if scheduled_steps().runs_step?(a),
+      do: scheduled_steps().advance_task(h, page.task.number),
       else: start_held(page, a, m, h)
   end
 

@@ -464,6 +464,7 @@ An address stands for the old identifying fields exactly. This table is the whol
 | `notice/filing:<n>`, `notice/write:<n>` | `notice`, the words `filing:<n>` or `write:<n>` |
 | `memory-use/<turn>` | `turn` in `memory use` |
 | `dispute/<ref>`, `wash/<ref>`, `custody/<buffer>`, `plugin/<key>`, `tag/<slug>` | `ref`, `buffer_id`, `key`, `slug` |
+| `template/<name>` | `template`, a household template's name, in `change_gate` (brain/queue#3) |
 | `domain/<slug>`, `domain/witness/<slug>`, `domain/mine/<slug>` | `from` with `from_whose` left out, `witness`, or `mine` |
 
 - **A citation's pin** says where it was cited. It opens the thing as it stands now, unless `pinned` is true, as today. `at`, a commit for a plain path, stays its own field.
@@ -579,7 +580,7 @@ A star marks a field in the schema's `required` list. **Rules** are shown in the
 | `move_step` | `target`*, `move`*, `note`, `reason`, `result`, `artifact`, `to`, `events`, `hours`, `session_key` | The seven rules `queue move` has now, with `to` for `assignee`; `target` is a step, or for `route` the question it passes on (`question/<step>/q<n>`) | The work line's one lever |
 | `open_task` | as `queue task_open` now | exactly one of `template` and `layers`; `roles` and `slots` need `template`; `source_act` needs `source_task` | Fits nothing else |
 | `edit_task` | `target`*, `layers`*, `note`* | | Layers |
-| `change_gate` | `target`*, `change`*, `note`*, `review`, `guards`, `position`, `spec` | `change` is add or drop; a drop needs `review`; an add needs `guards` or `position`, with `spec` naming the review at a position (brain/queue#3) | Authority: the gate act |
+| `change_gate` | `target`*, `change`*, `note`*, `review`, `guards`, `position`, `spec` | `change` is add or drop; a drop needs `review`; an add needs `guards` or `position`, with `spec` naming the review at a position; `target` is `task/<n>`, or `template/<name>` with the steps named by position (brain/queue#3) | Authority: the gate act |
 | `label_task` | `target`*, `add`, `remove` | | One call adds and removes together |
 | `fill_slot` | `target`*, `slot`*, `item`* | | Fills every step holding the slot, where `attach` adds one document |
 | `set_wait` | `target`*, `on`*, `note`, `clear` | `clear` needs `note` | One task waiting on another |

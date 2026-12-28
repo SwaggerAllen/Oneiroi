@@ -160,7 +160,10 @@ defmodule Oneiroi.Brain.VerbsMappingTest do
     {"transcript_read", "message"} => "call is read within its turn",
     # Under verbs a conversation is classified one turn at a time; a
     # session alone is refused with the working call (266.8/q1).
-    {"domain_tag", "turn"} => "a whole conversation is no classify target"
+    {"domain_tag", "turn"} => "a whole conversation is no classify target",
+    # The gate act names its task or its template (brain/queue#3); with
+    # neither the handler has nothing to change.
+    {"queue_gate", "task"} => "a gate act names its task or its template"
   }
 
   test "every generated call reaches its handler as the old definition takes it" do

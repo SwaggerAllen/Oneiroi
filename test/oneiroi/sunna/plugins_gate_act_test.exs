@@ -203,7 +203,7 @@ defmodule Oneiroi.Sunna.PluginsGateActTest do
     assert length(Sunna.queue_template_gate_sheet(ctx.h, "day", ctx.andrew).reviews) == 2
   end
 
-  test "brain/queue#3: her task edit leaving out a review is refused, naming queue_gate; her drop on a task names the witness",
+  test "brain/queue#3: her task edit leaving out a review is refused, naming the gate act; her drop on a task names the witness",
        ctx do
     n = task!(ctx, "edit", day(ctx, "lily:design/day"))
 
@@ -215,14 +215,14 @@ defmodule Oneiroi.Sunna.PluginsGateActTest do
         note: "tidy"
       })
 
-    assert text =~ "queue_gate"
+    assert text =~ ~s|queue (action: "gate")|
     assert length(List.flatten(Reads.task(ctx.h, n).layers)) == 3
 
     {text, _} =
       tool(ctx, %{action: "gate", task: n, change: "drop", review: "#{n}.2", note: "please"})
 
     assert text =~ "witness"
-    assert text =~ "queue_question"
+    assert text =~ ~s|queue (action: "question")|
   end
 
   test "sunna/queue#29, #31: layers given whole beside a template keep each review's artifact, as well as its destination and action",
@@ -259,7 +259,7 @@ defmodule Oneiroi.Sunna.PluginsGateActTest do
              open.("moved", moved)
 
     assert named =~ "artifact differs"
-    assert named =~ "queue_gate"
+    assert named =~ ~s|queue (action: "gate")|
   end
 
   test "sunna/queue#40: a folder reviewed is pinned at its commit, and its approval lapses when a file in it changes",

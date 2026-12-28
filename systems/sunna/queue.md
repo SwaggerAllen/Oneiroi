@@ -5,6 +5,8 @@ paths:
   - lib/oneiroi/sunna/plugin.ex
   - lib/oneiroi_web/controllers/queue_controller.ex
   - lib/oneiroi_web/controllers/queue_json.ex
+  - lib/oneiroi_web/controllers/queue_plugin_json.ex
+  - test/oneiroi_web/activity_plugins_routes_test.exs
   - lib/oneiroi_web/channels/house_channel.ex
   - lib/oneiroi_web/controllers/document_context_controller.ex
   - lib/oneiroi_web/controllers/document_context_json.ex
@@ -271,7 +273,7 @@ The household's queue stream and each task's stream, their snapshot and the one-
   - **A4.** The witness drops review 151.3 with the note "peer review waived for this one". The task's history, its thread and B's bell each show one act: "the witness dropped gate 151.3: peer review waived for this one". 151.3 is gone from the layers.
   - **A5.** The witness drops the PR review in front of a `merge`, with the note "trivial". The merge is taken and finished naming head `abc123`. The finish succeeds, and its record holds pin `abc123` and the drop's id. Without the drop, the same finish is refused with `sunna_queue_finish_unreviewed`.
   - **A6.** Dropping 150.3 after B approved it is refused: "150.3 already approved; reopen it to change it."
-  - **A7.** `queue_task_edit` with layers that leave out an existing review is refused, naming `queue_gate`. The same edit with the review kept succeeds.
+  - **A7.** `queue_task_edit` with layers that leave out an existing review is refused, naming the gate act as `queue (action: "gate")`. The same edit with the review kept succeeds.
   - **A8.** Enabling `influencer` changes the layers of no existing task or template. The household's history shows one act, "enabled activity plugin influencer v1".
   - **A9.** A plugin's suggested review shows on the activity as advice. No review layer appears until a person applies it with the gate act.
   - **A10.** Before the witness attests the subscription to the community list and the mask, `influencer` lists as conditional with both requirements named, and enabling it is refused, naming the missing one.

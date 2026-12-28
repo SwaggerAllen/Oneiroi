@@ -429,6 +429,9 @@ defmodule Oneiroi.Sunna.Rules.Gates do
           layer: i + 1,
           state: "pending",
           guards: guarded_positions(layers, i, a),
+          # As on a task's sheet: the review's own plugin's words, else
+          # those of a gated step it guards (xenia#29).
+          drop_words: template_drop_words(layers, i, a),
           drop:
             if(viewer_kind == :witness,
               do: try.(%{change: "drop", review: pos}),
@@ -442,13 +445,15 @@ defmodule Oneiroi.Sunna.Rules.Gates do
 
     dropped =
       for d <- drops do
+        gated = signed_position(layers, get(d, :gated_signature))
+
         add =
           cond do
             is_map(get(d, :ended)) ->
               {:refused, "ended by #{get(get(d, :ended), :actor)}"}
 
-            pos = signed_position(layers, get(d, :gated_signature)) ->
-              try.(%{change: "add", guards: pos, spec: %{}})
+            gated ->
+              try.(%{change: "add", guards: gated, spec: %{}})
 
             true ->
               {:refused, "what it named is gone"}
@@ -457,6 +462,9 @@ defmodule Oneiroi.Sunna.Rules.Gates do
         %{
           id: get(d, :id),
           review: get(d, :review),
+          # The gated step it named, by its position now (as a task's sheet
+          # names its gated steps by id).
+          gated: List.wrap(gated),
           actor: get(d, :actor),
           note: get(d, :note),
           at: get(d, :at),
@@ -480,6 +488,13 @@ defmodule Oneiroi.Sunna.Rules.Gates do
         Plugins.gated?(a),
         guards?(review, a),
         do: "#{i + 2}.#{j + 1}"
+  end
+
+  defp template_drop_words(layers, i, review) do
+    drop_words(review) ||
+      Enum.find_value(Enum.at(layers, i + 1) || [], fn a ->
+        if Plugins.gated?(a) and guards?(review, a), do: drop_words(a)
+      end)
   end
 
   # The position of the template step a drop's signature names, or nil.

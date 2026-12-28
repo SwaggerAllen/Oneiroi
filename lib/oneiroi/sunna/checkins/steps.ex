@@ -155,6 +155,18 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
 
   def advance(_), do: :ok
 
+  @doc """
+  Starts one step of this module's, as its holder's line chose it in a
+  task with a backlog place (sunna/work#9): the same run as `advance/1`
+  gives it in a task without one. The caller holds the household lock.
+  """
+  def start_one(%{task: %{status: "open", household_id: h} = task}, a) do
+    if one_turn?(a), do: reconcile(task, a, latest(h, a))
+    :ok
+  end
+
+  def start_one(_page, _a), do: :ok
+
   # A step whose run is its holder's line's (a draft, a review) is started
   # there, by who holds it (sunna/work#9).
   defp start_on_line(t, %{view: "ready"} = a) do
