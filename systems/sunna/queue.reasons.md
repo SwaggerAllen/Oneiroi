@@ -339,7 +339,7 @@ A document can be under several reviews at once, at different revisions and auth
 ## #4
 The witness asked to reach a review assigned to him from the backlog in one tap rather than three. Computing the entries on the server keeps the states and their words in one place, beside the holds the document screen reads, so the card and the screen cannot disagree. Held entries are shown because a held review saying why it is held is more use than one that silently disappears, and reading ahead is legitimate; narrowed views show them because an entry only navigates.
 
-Text until PR #PRNUM.
+Text until PR #503.
 
 ## #5
 A find written down at once is still worth more than one lost to a permission round trip, so filing stays free. What changed is where it lands: a find filed straight into the backlog waited there unlooked-at, and the backlog of spin-offs grew without anyone deciding about it. Opening it in triage gives every find one recorded decision. A fold is the one act that enlarges a source because it is the decider's, attributed and recorded as an outcome change, never the filer's.
