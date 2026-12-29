@@ -40,6 +40,8 @@ defmodule Oneiroi.SimaQian.Export do
   at all is `exceptions/0`, the code's copy of spec §6.10's list.
   """
 
+  require Logger
+
   alias Commanded.Event.Upcaster
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
@@ -213,6 +215,15 @@ defmodule Oneiroi.SimaQian.Export do
          total: e.total,
          bound: e.bound
        )}
+
+    e in Headroom.DiskFull ->
+      Logger.warning("export: resident #{resident_id} stopped: #{Exception.message(e)}")
+
+      {:error,
+       Error.new(:sima_qian_export_disk_full, :sima_qian_export_disk,
+         bytes: e.bytes,
+         bound: e.bound
+       )}
   end
 
   # sobelow_skip ["Traversal.FileModule"]
@@ -249,10 +260,21 @@ defmodule Oneiroi.SimaQian.Export do
       days
       |> Enum.filter(fn {day, _entries} -> plan.render?.(day) end)
       |> Enum.reduce({[], []}, fn {day, entries}, {files, conversations} ->
+        # The staging directory's room before each day (sima-qian#100):
+        # a catch-up of many days fills the temp dir otherwise.
+        if plan.disk?, do: Headroom.disk!(dir)
+
         {file, conversation} =
           write_day(resident_id, dir, {day, plan.events?.(day)}, entries, opened, private)
 
         :erlang.garbage_collect()
+
+        # One line a day written (sima-qian#100), so a night's progress
+        # is in the log however it ends.
+        Logger.info(
+          "export: resident #{resident_id} wrote #{day}: #{length(entries)} lines#{if file, do: "", else: " (conversations only)"}"
+        )
+
         {List.wrap(file) ++ files, List.wrap(conversation) ++ conversations}
       end)
 
@@ -288,7 +310,7 @@ defmodule Oneiroi.SimaQian.Export do
   # privacy since (a private session's words leave every day it spoke on,
   # and come back on every day once it is shared).
   defp plan(_index, _exported, nil, _new_context),
-    do: %{render?: fn _day -> true end, events?: fn _day -> true end}
+    do: %{render?: fn _day -> true end, events?: fn _day -> true end, disk?: false}
 
   defp plan(index, exported, present, new_context) do
     since = since(index, exported)
@@ -324,7 +346,10 @@ defmodule Oneiroi.SimaQian.Export do
       for {e, _ordinal} <- exported, MapSet.member?(turned, e.name), into: MapSet.new(), do: e.day
 
     render = MapSet.union(events, shown)
-    %{render?: &MapSet.member?(render, &1), events?: &MapSet.member?(events, &1)}
+    # Only the backup's run is bounded on the disk (sima-qian#100): it
+    # stages in the temp dir; a fork's or a rebuild's copy is the whole
+    # history by design, written where its caller chose.
+    %{render?: &MapSet.member?(render, &1), events?: &MapSet.member?(events, &1), disk?: true}
   end
 
   defp day_path(day), do: Path.join(["records", "events", day <> ".jsonl"])

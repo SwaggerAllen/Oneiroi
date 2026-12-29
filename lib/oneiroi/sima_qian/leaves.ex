@@ -80,8 +80,12 @@ defmodule Oneiroi.SimaQian.Leaves do
 
   defp leaf(_repo, path, sha, nil, {sha, leaf}), do: {:cached, {rel(path), leaf}}
 
+  # Read by blob as a hash (sima-qian#100): the leaf is sha256 over the
+  # relative path, a NUL and the bytes (`Merkle.leaf/2`), taken as the
+  # blob streams, so a day file read back is never held.
   defp leaf(repo, path, sha, nil, _stale) do
-    with {:ok, bytes} <- Repos.blob(repo, sha), do: {:read, Merkle.leaf(rel(path), bytes)}
+    rel = rel(path)
+    with {:ok, hash} <- Repos.blob_hash(repo, sha, [rel, <<0>>]), do: {:read, {rel, hash}}
   end
 
   defp rel(path), do: String.replace_prefix(path, "records/", "")
