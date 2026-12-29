@@ -322,8 +322,8 @@ the recorded routes, timing, revision or pin, origin paths and selection
 budget where available. An empty path and an unrecorded one read
 differently. The learning record adds feedback, use citations and each
 weight change with its two ends, step and values before and after
-(kumbukumbu#219 and kumbukumbu#220). Not built (proposed, client#54 and
-client#55): Memory evidence shows the rest of the learning record in
+(kumbukumbu#219 and kumbukumbu#220). Memory evidence (client#54 and
+client#55) shows the rest of the learning record in
 words (the reading, the refused names, the duplicates, the record's time,
 a failure to settle), links each bookmark to its Memory page, tells a
 record he cannot read apart from a failed read, and links **The whole

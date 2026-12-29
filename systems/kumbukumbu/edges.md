@@ -21,6 +21,7 @@ paths:
   - test/oneiroi/kumbukumbu/citation_arrivals_test.exs
   - test/oneiroi/kumbukumbu/edges_rebuild_test.exs
   - test/oneiroi/kumbukumbu/learning_from_use_test.exs
+  - test/oneiroi_web/learning_shapes_test.exs
 scope: The learned connections and citation edges: what a turn used, what it teaches, and their rebuilds.
 ---
 
@@ -113,7 +114,7 @@ Its tables, whose schemas, queries and generations kumbukumbu/retrieval-store ho
   - *What teaches nothing.* Being placed makes nothing used: she names it in feedback or cites it (kumbukumbu#156). What a limit left out, what an audience withheld (kumbukumbu/retrieval#15) and a door were never returned and teach nothing. A report-origin anchor teaches nothing (kumbukumbu#228). A tool splat called with no turn open answers and teaches nothing; a trial teaches nothing. A traversal she writes with `memory_traverse` still teaches nothing (kumbukumbu#153).
   - *Across domains.* What the tool brings from any domain of hers, past the conversation's room (kumbukumbu/retrieval#14), is kept on the turn's retrieval record and teaches as the rest does: memories in different domains may be connected. A record's domain moves only to the turn, through its ledger (kumbukumbu/domains#17), and a citation of it is only the turn's; neither passes between the memories a connection joins.
   - *As built.* The tool's returned items carry `via` `splat` and their paths; the learner reads them as it reads default context's index, and a record both brought keeps every path either recorded, so a connection on both is one key, ticked once. Tested by `test/oneiroi/brain/splat_tool_test.exs` (examples 18, 44 to 47, 60 and 61; example 20 for the ledger of another domain's returns).
-- **#4 The learning record's and the cutover record's witness routes publish every field they send.** (Proposed by task #76's decision transfer, not built.) Adds to kumbukumbu#161 and kumbukumbu#162, which stand; read with apsu#49, kumbukumbu#184 and kumbukumbu#186.
+- **#4 The learning record's and the cutover record's witness routes publish every field they send.** Adds to kumbukumbu#161 and kumbukumbu#162, which stand; read with apsu#49, kumbukumbu#184 and kumbukumbu#186.
   - *The turn's record.* One published shape covers every answer the turn route gives, and declares every field it sends and no other. Only the turn's ref and its facts are always present; the shape's description names the three answers below. Beside what it declares today, the shape declares the failure to settle the turn's feedback (kumbukumbu#184), with its reason, when it failed and whether and how it was resolved; whether feedback was given; what was present; the records returned; the turn's outputs; and the turn's retrieval run. Each refused name is declared as its name and its reason.
   - *The answers.* The resident reads every turn of hers whole. For the witness, a turn has a learning record when its settled feedback, a settlement failure or a learning row exists, and the route gives one of three answers:
     - *The record.* A learning record all of whose evidence and learned routes he can read: the record with its facts, and the run.
@@ -124,6 +125,7 @@ Its tables, whose schemas, queries and generations kumbukumbu/retrieval-store ho
     - *What the answers say.* None of the three says whether anything was withheld: a reduced answer reads the same whether the record was withheld or never existed, and not found the same whether the turn has no record or is withheld.
   - *The cutover record.* Its response gets a named shape of its own: the counts kumbukumbu#162 names (turns folded; turns replayed, split live, from before feedback every turn and by outputs alone; turns not given; duplicates skipped; turns waiting on a citable identity; returns with their path missing; use-citations and turn connections held), how many learned weights the generation set aside holds, and each one not reconstructed with its two ends and its old weight, in the server's order. The cutover route reads totals over all her turns and names bookmarks by number with their old weights, under no check of its own, as built.
   - *Nothing else moves.* No route, right, event, setting or value sent changes: declaring a field changes no answer. The client's types for both come from these shapes. A server test holds each of these to its published shape: a list turn's record with a weight change; a record holding only a settlement failure; a facts-only answer; a reduced answer with its run; an answer whose run is left out because a route in it is unreadable; and the cutover record.
+  - *As built.* The test reads each answer through the route as the witness, with the resident's read of the same turn beside it: `test/oneiroi_web/learning_shapes_test.exs`.
 
 ## Depends on
 

@@ -4,26 +4,45 @@ import { api } from '../../api/client';
 import type { TurnLearning } from '../../api/types';
 import * as css from '../inbox/inbox.css';
 import { memoryKey } from '../records/keys';
+import { useTabHref } from '../state/nav';
+import { bookmarkNumber, duplicatesLine, endpoint, failureWords, isAbsent, provenanceWords, readingWords, ABSENT } from './learning';
 
 type Props = { residentId: string; turnRef: string; target?: string };
 type Fact = TurnLearning['facts'][number];
 type Origin = NonNullable<NonNullable<Fact['evidence']>['origins']>[number];
 
-// One account-scoped read on expansion. Never display cached evidence
-// while a fresh check is pending, or after a refusal.
+// The shared turn-evidence view (client#55): chat's Memory evidence, Use's
+// Latest turn evidence (narrowed to one target) and the turn's page
+// (client#54, unfiltered). One account-scoped read each time it opens,
+// never kept between openings and never polled. Never display cached
+// evidence while a fresh check is pending, or after a refusal.
 export function TurnEvidence(props: Props) {
   const [open, setOpen] = useState(false);
+  const linkTo = useTabHref();
   return (
     <details onToggle={(event) => setOpen(event.currentTarget.open)} style={{ overflowWrap: 'anywhere' }}>
       <summary className={css.summary}>{props.target ? 'Latest turn evidence' : 'Memory evidence'}</summary>
-      {open && <Evidence {...props} />}
+      {open && (
+        <>
+          <TurnRecord {...props} />
+          <p className={css.note}>
+            <a href={linkTo({ tab: 'soul', path: `memory/turn/${props.turnRef}` })}>The whole record</a>
+          </p>
+        </>
+      )}
     </details>
   );
 }
 
 const source = (value: string) => ({ both: 'feedback and output', text: 'output', list: 'feedback' })[value] ?? value;
-// A numeric endpoint is a historical bookmark number (kumbukumbu#220).
-const endpoint = (value: string | number) => typeof value === 'number' ? `bookmark/${value}` : value;
+const when = (iso: string) => new Date(iso).toLocaleString();
+
+/** A record named in the turn: a bookmark links to its page in Memory; any other is its citation, whole and unlinked. */
+function Cite({ value }: { value: string | number }) {
+  const linkTo = useTabHref();
+  const n = bookmarkNumber(value);
+  return n ? <a href={linkTo({ tab: 'soul', path: `memory/${n}` })}>{endpoint(value)}</a> : <>{endpoint(value)}</>;
+}
 
 function pathText(path: Origin['path']) {
   if (path == null) return 'path not recorded';
@@ -74,17 +93,28 @@ function FactView({ fact }: { fact: Fact }) {
   );
 }
 
-function Evidence({ residentId, turnRef, target }: Props) {
+/** The turn's record, read once on open: its states, then the view. */
+export function TurnRecord({ residentId, turnRef, target }: Props) {
   const query = useQuery({
     queryKey: memoryKey(residentId, 'turn', turnRef),
     queryFn: () => api.turnLearning(residentId, turnRef),
     gcTime: 0,
     retry: false,
     refetchOnMount: 'always',
+    // Read on open, never again while open (client#54).
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
   if (query.isPending || query.isFetching) return <p className={css.note}>Reading the turn…</p>;
-  if (query.isError) return <p className={css.note}>No record available.</p>;
-  const record = query.data;
+  // A refusal shows nothing of an earlier read (client#54).
+  if (query.isError) return <p className={css.note}>{failureWords(query.error)}</p>;
+  // Judged on the whole answer, before Use narrows it, and never naming the run.
+  if (isAbsent(query.data)) return <p className={css.note}>{ABSENT}</p>;
+  return <RecordView record={query.data} turnRef={turnRef} target={target} />;
+}
+
+function RecordView({ record, turnRef, target }: { record: TurnLearning; turnRef: string; target?: string }) {
+  const linkTo = useTabHref();
   const facts = new Map<string, Fact[]>();
   for (const f of record.facts) {
     if (target && f.target !== target) continue;
@@ -94,34 +124,57 @@ function Evidence({ residentId, turnRef, target }: Props) {
   }
   const citations = new Set(record.cited?.map((c) => c.target));
   const changes = record.changes?.filter((c) => !target || endpoint(c.from) === target || endpoint(c.to) === target);
+  const failure = record.settlement_failure;
+  const duplicates = duplicatesLine(record.duplicates);
   return (
     <div className={css.panel}>
       <p className={css.meta}>{record.identity ?? turnRef}</p>
-      {record.reading && <p className={css.note}>Feedback · {record.reading}{record.provenance && ` · ${record.provenance}`}</p>}
+      {record.at && <p className={css.meta}>Recorded <time dateTime={record.at}>{when(record.at)}</time></p>}
+      {record.reading != null && (
+        <p className={css.note}>Feedback · {readingWords(record.reading)}{record.provenance != null && ` · ${provenanceWords(record.provenance)}`}</p>
+      )}
+      {duplicates && <p className={css.note}>{duplicates}</p>}
+      {record.refused?.map((r, i) => (
+        <p key={i} className={css.note}>Refused · {r.name} · {r.reason}</p>
+      ))}
+      {failure && (
+        <div className={css.thread}>
+          <p className={css.note}>Her feedback could not be settled{failure.reason != null && ` · ${failure.reason}`}</p>
+          <p className={css.meta}>
+            {failure.failed_at && <>Failed <time dateTime={failure.failed_at}>{when(failure.failed_at)}</time> · </>}
+            {failure.resolved_at ? <>Resolved <time dateTime={failure.resolved_at}>{when(failure.resolved_at)}</time>{failure.how && ` · ${failure.how}`}</> : 'Not resolved since'}
+          </p>
+        </div>
+      )}
+      {record.used?.filter((u) => (!target || u.target === target) && !citations.has(u.target)).map((u) => (
+        <p key={u.target} className={css.note}>Used · <Cite value={u.target} /> · {source(u.source)}</p>
+      ))}
+      {record.cited?.filter((c) => !target || c.target === target).map((c) => (
+        <p key={c.target} className={css.note}>Use citation · <Cite value={c.target} /> · {source(c.source)}</p>
+      ))}
+      {changes?.length === 0 && <p className={css.note}>No weight changes recorded.</p>}
+      {changes?.map((c, i) => (
+        <p key={i} className={css.note}><Cite value={c.from} /> → <Cite value={c.to} /> · {c.step} · {c.before ?? 'none'} → {c.after ?? 'none'}</p>
+      ))}
+      {record.missing?.filter((m) => !target || (!m.target && !m.targets) || m.target === target || m.targets?.includes(target)).map((m, i) => (
+        <p key={i} className={css.note}>{m.kind.replaceAll('_', ' ')} {m.target ?? (m.targets && (target ?? m.targets.join(', ')))}</p>
+      ))}
+      {Object.entries(record.returned ?? {}).map(([ref, origin]) => {
+        if ((target && ref !== target) || facts.get(ref)?.some((f) => f.evidence?.origins?.length)) return null;
+        const paths = record.paths?.[ref];
+        return <p key={ref} className={css.note}><Cite value={ref} /> · {origin} · {paths ? paths.map(pathText).join(' / ') : 'path not recorded'}</p>;
+      })}
       {Array.from(facts, ([ref, rows]) => (
         <details key={ref} open={!!target}>
           <summary className={css.summary}>{ref} · {rows.map((row) => row.stage).join(' · ')}</summary>
           {rows.map((row, i) => <FactView key={i} fact={row} />)}
         </details>
       ))}
-      {Object.entries(record.returned ?? {}).map(([ref, origin]) => {
-        if ((target && ref !== target) || facts.get(ref)?.some((f) => f.evidence?.origins?.length)) return null;
-        const paths = record.paths?.[ref];
-        return <p key={ref} className={css.note}>{ref} · {origin} · {paths ? paths.map(pathText).join(' / ') : 'path not recorded'}</p>;
-      })}
-      {record.used?.filter((u) => (!target || u.target === target) && !citations.has(u.target)).map((u) => (
-        <p key={u.target} className={css.note}>Used · {u.target} · {source(u.source)}</p>
-      ))}
-      {record.cited?.filter((c) => !target || c.target === target).map((c) => (
-        <p key={c.target} className={css.note}>Use citation · {c.target} · {source(c.source)}</p>
-      ))}
-      {record.missing?.filter((m) => !target || (!m.target && !m.targets) || m.target === target || m.targets?.includes(target)).map((m, i) => (
-        <p key={i} className={css.note}>{m.kind.replaceAll('_', ' ')} {m.target ?? (m.targets && (target ?? m.targets.join(', ')))}</p>
-      ))}
-      {changes?.length === 0 && <p className={css.note}>No weight changes recorded.</p>}
-      {changes?.map((c, i) => (
-        <p key={i} className={css.note}>{endpoint(c.from)} → {endpoint(c.to)} · {c.step} · {c.before ?? 'none'} → {c.after ?? 'none'}</p>
-      ))}
+      {record.session_key && (
+        <p className={css.note}>
+          <a href={linkTo({ tab: 'chat', path: `turn/${record.session_key}/${record.turn_ref}` })}>Open the turn in chat ›</a>
+        </p>
+      )}
     </div>
   );
 }

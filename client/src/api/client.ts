@@ -83,6 +83,7 @@ import type {
   TrussRetried,
   RetrievalCount,
   TurnLearning,
+  CutoverRecord,
   ScheduleToday,
   Session,
   Tag,
@@ -1501,6 +1502,8 @@ export const api = {
   indexNow: (residentId: string) => call<IndexNow>('GET', `/v1/residents/${residentId}/index`),
   turnLearning: (residentId: string, turnRef: string) =>
     call<TurnLearning>('GET', `/v1/residents/${residentId}/retrieval/turns/${encodeURIComponent(turnRef)}`),
+  /** The cutover refold's record (kumbukumbu#162), its counts read now. */
+  cutoverRecord: (residentId: string) => call<CutoverRecord>('GET', `/v1/residents/${residentId}/retrieval/cutover`),
   retrieval: (residentId: string) => call<RetrievalCount[]>('GET', `/v1/residents/${residentId}/retrieval`),
   bookmarks: (residentId: string) => call<Bookmark[]>('GET', `/v1/residents/${residentId}/bookmarks`),
   // The navigator (S2: kumbukumbu#57, #58, seshat#52): bookmarks by page or
