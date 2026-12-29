@@ -97,3 +97,7 @@ Only what the platform checks at the boundary is a guarantee; the rest is instru
 
 ## #2
 Residents now label, prioritize, arrange and restore with their own tools, so the tools reach those acts as they reach every other queue act, each refused in the queue's own words. The acts are stated apart from their spelling because the tool grammar may change while this is built; an act is one act whatever it is called. The coder gets none of the new acts because triage is the resident's judgment about the house's work, not a step of a task the coder is building. The rest stands for brain#219's reasons.
+
+## #3
+
+The gate act needs a tool so a task's owner can add a gate where she works; enabling and scheduling stay the witness's because tools are her memory functions, never his operations.

@@ -178,6 +178,8 @@ The rounds handed a wake's error to the closing-text rule, which reads any answe
 
 A house check-in reaches several residents, so it needs to say who counts, and a resident the house cannot wake by design is a skip, not a failure that would keep the occurrence from ever having happened. Fixing the set at the opening stops a later join or leave from changing what the occurrence owed. The thread is the room, not a recipient, so it is a step of its own before the residents', and a retry reopens it by its path rather than opening another. The residents' steps share one layer because the check-in reaches them at once, as the house's wake does now; a layer each would make one resident's failure keep the next from being woken. Recording a missed house check-in closes the one gap where today nothing at all is written. Each resident's step is fenced on its own run, as a resident's check-in is, because the house wakes each of them on her own stream: one resident's late or cut wake must decide nothing about another's, and a partial retry must not wake her a second time while her first wake might still start.
 
+Text until PR #490.
+
 ## #2
 seshat#132 kept a task's threads free of rounds because platform events and session posts were starting turns that said nothing. A person's post is different: someone asked, and the residents on the task should be able to answer and hear each other, the way the house's rounds let them. Starting a round only from a person, and ending it at the first quiet pass, keeps the noise away. Work document threads follow the same rule because discussion before a review often happens there. A round is the task's, whatever the house's own threads run, because the task's people are on the queue, not on the house's sheet.
 

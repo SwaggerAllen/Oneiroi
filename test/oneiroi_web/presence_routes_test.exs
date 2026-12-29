@@ -1,6 +1,6 @@
 defmodule OneiroiWeb.PresenceRoutesTest do
   @moduledoc """
-  xenia#20 over HTTP: the witness turns presence on, fetches and masks the
+  xenia#26 over HTTP: the witness turns presence on, fetches and masks the
   follow list and decides what was staged; the reader sees what is due in
   /waiting by number alone, reads it from its route with the origin each
   goes from, and says it went; a brain token reaches none of it.
@@ -12,6 +12,7 @@ defmodule OneiroiWeb.PresenceRoutesTest do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
   alias Oneiroi.Xenia
+  alias Oneiroi.Xenia.Presence
   alias Oneiroi.Xenia.Substack.Fake
 
   setup do
@@ -79,11 +80,18 @@ defmodule OneiroiWeb.PresenceRoutesTest do
            |> post("/v1/residents/#{id}/presence/accounts/seven/include", %{note: "back in"})
            |> response(204)
 
-    {:ok, %{reads: [r]}} =
-      Xenia.draw_presence(id, "2026-11-15", Oneiroi.Actor.new(:job, "xenia_presence"))
+    {:ok, %{pass: pass, reads: [r]}} =
+      Presence.draw(
+        id,
+        "2026-11-15",
+        %{task: 1, household: nil},
+        Oneiroi.Actor.new(:job, "xenia_presence")
+      )
 
-    {:ok, _} = Xenia.presence_read(id, r.item, ctx.her)
-    {:ok, n} = Xenia.stage_interaction(id, %{item: r.item, kind: "like"}, ctx.her)
+    {:ok, _} = Xenia.presence_read(id, pass.number, r.item, ctx.her)
+
+    {:ok, n} =
+      Xenia.stage_interaction(id, %{pass: pass.number, item: r.item, kind: "like"}, ctx.her)
 
     assert %{
              "settings" => %{"enabled" => true},
@@ -109,6 +117,7 @@ defmodule OneiroiWeb.PresenceRoutesTest do
            })
            |> response(204)
 
+    {:ok, _} = Presence.open_step(id, pass.number, 1, "deliver", "1.3", false)
     Clock.Fake.advance(360 * 60 + 1)
 
     assert %{"presence" => [%{"number" => ^n}]} =
@@ -128,10 +137,23 @@ defmodule OneiroiWeb.PresenceRoutesTest do
              |> get("/v1/residents/#{id}/reader/presence")
              |> json_response(200)
 
+    # Claimed before it posts (xenia#27): a second claim is refused, and
+    # the settle carries the claim's token.
+    assert ctx.reader
+           |> bearer()
+           |> post("/v1/residents/#{id}/reader/presence/#{n}/claim", %{token: "attempt-1"})
+           |> response(204)
+
+    assert ctx.reader
+           |> bearer()
+           |> post("/v1/residents/#{id}/reader/presence/#{n}/claim", %{token: "attempt-2"})
+           |> json_response(422)
+
     assert ctx.reader
            |> bearer()
            |> post("/v1/residents/#{id}/reader/presence/#{n}/sent", %{
-             url: "https://seven.substack.com/p/the-garden"
+             url: "https://seven.substack.com/p/the-garden",
+             token: "attempt-1"
            })
            |> response(204)
 

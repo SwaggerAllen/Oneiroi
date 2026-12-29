@@ -91,7 +91,11 @@ defmodule Oneiroi.Sunna.Work.Brief do
   turn opens: since its last turn's end, against the pins it saw then.
   Nil for a conversation that is no open task session.
   """
-  @spec of_session(String.t(), String.t()) :: String.t() | nil
+  @spec of_session(String.t(), String.t() | nil) :: String.t() | nil
+  # A run with no conversation (a step a schedule starts outside her
+  # line, sunna/work#9) opens in no task session.
+  def of_session(_resident_id, nil), do: nil
+
   def of_session(resident_id, key) do
     case Scope.resident(resident_id, fn -> Store.work_session_by_key(key) end) do
       %{released_at: nil, space: h, task: task} = s ->

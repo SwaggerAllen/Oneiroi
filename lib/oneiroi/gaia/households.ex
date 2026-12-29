@@ -881,8 +881,12 @@ defmodule Oneiroi.Gaia.Households do
     end
   end
 
-  @doc "A witness sets a house check-in: its key, label and time (HH:MM) on the household's clock."
-  def set_house_checkin(household_id, key, label, time, %Actor{} = actor),
+  @doc """
+  A witness sets a house check-in: its key, label and time (HH:MM) on the
+  household's clock, and the schedule it is (sunna/checkins#3):
+  `template:`, `project:` and `roles:`.
+  """
+  def set_house_checkin(household_id, key, label, time, %Actor{} = actor, opts \\ []),
     do:
       dispatch(%Commands.SetHouseCheckin{
         actor: actor,
@@ -890,8 +894,27 @@ defmodule Oneiroi.Gaia.Households do
         id: household_id,
         key: key,
         label: label,
-        time: time
+        time: time,
+        template: opts[:template],
+        project: opts[:project],
+        roles: opts[:roles],
+        settings: opts[:settings]
       })
+
+  @doc "Makes each house check-in a schedule, once (sunna/checkins#9), as the platform's job."
+  def convert_house_checkins(household_id, schedules) do
+    HouseholdRouter.dispatch_sited(%Commands.ConvertHouseCheckins{
+      id: household_id,
+      schedules: schedules,
+      actor: Actor.new(:job, "schedule"),
+      at: Clock.now()
+    })
+  end
+
+  @doc "The house check-ins as the household's aggregate holds them, key to schedule."
+  def house_schedules(id) do
+    Commanded.aggregate_state(Oneiroi.Commanded, Oneiroi.Gaia.Household, "household-#{id}").checkins
+  end
 
   @doc "A witness removes a house check-in, with a note."
   def remove_house_checkin(household_id, key, note, %Actor{} = actor),

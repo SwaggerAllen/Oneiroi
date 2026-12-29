@@ -25,6 +25,7 @@ defmodule OneiroiWeb.ReviewButtonRoutesTest do
   alias Oneiroi.SimaQian
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Queue.Service
+  alias Oneiroi.Sunna.Work.StepRuns
 
   @plan "human/andrew/plan.md"
   @other "human/andrew/other.md"
@@ -88,6 +89,22 @@ defmodule OneiroiWeb.ReviewButtonRoutesTest do
 
   defp draft(ctx, artifact),
     do: %{name: "Draft", type: "draft", assignee: "resident:#{ctx.lily.id}", artifact: artifact}
+
+  # A step whose work cannot be done twice: its plugin refuses a reopen
+  # (sunna/queue#32, #33; the suite's `test.once`).
+  defp once(ctx, artifact),
+    do: %{
+      name: "Once",
+      type: "test-once",
+      plugin: "test.once@1",
+      assignee: "resident:#{ctx.lily.id}",
+      artifact: artifact
+    }
+
+  defp returns(ctx, citation, act), do: context(ctx, citation, act)["returns"]
+
+  defp target_hold(returns, act),
+    do: Enum.find_value(returns["targets"], &(&1["act"] == act && {:hold, &1["hold"]}))
 
   defp context(ctx, citation, act) do
     body =
@@ -413,6 +430,225 @@ defmodule OneiroiWeb.ReviewButtonRoutesTest do
              |> json_response(200)
   end
 
+  # ---- a return the route refuses is held (sunna/queue#3, #32) ----
+
+  test "sunna/queue#3, #32: a review after a done step that refuses a reopen holds changes and declined in the route's words, and the route refuses them",
+       ctx do
+    :ok = Sunna.queue_enable_plugin(ctx.h, "test", %{}, "the suite's", ctx.andrew)
+
+    for throwback <- [nil, :once] do
+      extra = if throwback, do: %{throwback: "1.1"}, else: %{}
+      n = task!(ctx, [[once(ctx, ctx.plan)], [review(ctx, ctx.plan, extra)]])
+      :ok = Sunna.queue_finish(ctx.h, n, "#{n}.1", %{}, ctx.lily_actor)
+
+      ctl = context(ctx, ctx.plan, "#{n}.2")["binding"]["controls"]
+      assert %{"kind" => "return_refused", "words" => words} = ctl["changes"]
+      assert ctl["declined"] == ctl["changes"]
+      assert words =~ "#{n}.1 cannot be reopened: its work cannot be done twice"
+      assert words =~ "block your review with your reason"
+
+      r = returns(ctx, ctx.plan, "#{n}.2")
+      assert r["initial"] == nil
+      assert {:hold, %{"kind" => "return_refused"}} = target_hold(r, "#{n}.1")
+
+      # The route refuses the same, in the same words, and records nothing.
+      body = if throwback, do: %{}, else: %{return_to: "#{n}.1"}
+
+      for outcome <- ~w(changes declined) do
+        assert %{
+                 "error" => %{
+                   "kind" => "sunna_queue_return_refused",
+                   "meaning" => said
+                 }
+               } =
+                 move(
+                   ctx,
+                   n,
+                   "#{n}.2",
+                   "decide",
+                   Map.merge(%{outcome: outcome, note: "no"}, body)
+                 )
+                 |> json_response(422)
+
+        assert said =~ words
+      end
+
+      assert Enum.at(Sunna.queue_task(ctx.h, n).layers, 0) |> hd() |> Map.fetch!(:status) ==
+               "done"
+    end
+  end
+
+  test "sunna/queue#3, #32: a return past a done step that refuses a reopen is held, though its own target could reopen",
+       ctx do
+    :ok = Sunna.queue_enable_plugin(ctx.h, "test", %{}, "the suite's", ctx.andrew)
+    n = task!(ctx, [[draft(ctx, ctx.plan)], [once(ctx, ctx.plan)], [review(ctx, ctx.plan)]])
+    :ok = Sunna.queue_finish(ctx.h, n, "#{n}.1", %{}, ctx.lily_actor)
+    :ok = Sunna.queue_finish(ctx.h, n, "#{n}.2", %{}, ctx.lily_actor)
+
+    ctl = context(ctx, ctx.plan, "#{n}.3")["binding"]["controls"]
+    assert %{"kind" => "return_refused", "words" => words} = ctl["changes"]
+    # The screen's first choice is the nearest step that is no review.
+    assert words =~ "#{n}.2 cannot be reopened"
+
+    r = returns(ctx, ctx.plan, "#{n}.3")
+    assert {:hold, %{"words" => past}} = target_hold(r, "#{n}.1")
+    assert past =~ "would put #{n}.2 back to waiting"
+
+    assert %{"error" => %{"kind" => "sunna_queue_return_refused"}} =
+             move(ctx, n, "#{n}.3", "decide", %{
+               outcome: "changes",
+               note: "no",
+               return_to: "#{n}.1"
+             })
+             |> json_response(422)
+  end
+
+  test "sunna/queue#3, #32: where some returns are taken and some refused, only those taken are offered, the throwback first only when taken",
+       ctx do
+    :ok = Sunna.queue_enable_plugin(ctx.h, "test", %{}, "the suite's", ctx.andrew)
+
+    n =
+      task!(ctx, [
+        [once(ctx, ctx.plan)],
+        [draft(ctx, ctx.plan)],
+        [review(ctx, ctx.plan, %{throwback: "1.1"})]
+      ])
+
+    :ok = Sunna.queue_finish(ctx.h, n, "#{n}.1", %{}, ctx.lily_actor)
+    :ok = Sunna.queue_finish(ctx.h, n, "#{n}.2", %{}, ctx.lily_actor)
+
+    ctl = context(ctx, ctx.plan, "#{n}.3")["binding"]["controls"]
+    assert ctl["changes"] == nil and ctl["declined"] == nil
+
+    r = returns(ctx, ctx.plan, "#{n}.3")
+    assert r["initial"] == "#{n}.2"
+    assert {:hold, %{"kind" => "return_refused"}} = target_hold(r, "#{n}.1")
+    assert {:hold, nil} = target_hold(r, "#{n}.2")
+
+    # The unbound read (no review named) answers the same returns.
+    unbound =
+      ctx.conn
+      |> get("/v1/documents/context", %{citation: ctx.plan})
+      |> json_response(200)
+
+    assert unbound["binding"] == nil and unbound["returns"] == r
+
+    # The route: the throwback refused, the taken target taken.
+    assert %{"error" => %{"kind" => "sunna_queue_return_refused"}} =
+             move(ctx, n, "#{n}.3", "decide", %{outcome: "changes", note: "no"})
+             |> json_response(422)
+
+    assert %{"ok" => true} =
+             move(ctx, n, "#{n}.3", "decide", %{
+               outcome: "changes",
+               note: "no",
+               return_to: "#{n}.2"
+             })
+             |> json_response(200)
+  end
+
+  test "sunna/queue#3: a review whose plugin names the step it guards reads as authorizing it and unwaivable, by its plugin, never by its type alone",
+       ctx do
+    :ok = Sunna.queue_enable_plugin(ctx.h, "test", %{}, "the suite's", ctx.andrew)
+
+    n =
+      task!(ctx, [
+        [draft(ctx, ctx.plan)],
+        [
+          review(ctx, ctx.plan, %{
+            plugin: "test.guard@1",
+            destination: "outside",
+            action: "send"
+          })
+        ],
+        [
+          %{
+            name: "Send",
+            type: "test-guarded",
+            plugin: "test.guarded@1",
+            assignee: "resident:#{ctx.lily.id}",
+            artifact: ctx.plan
+          }
+        ]
+      ])
+
+    # The screen's read and the card's entry both.
+    binding = context(ctx, ctx.plan, "#{n}.2")["binding"]
+    entry = Enum.find(entries(ctx), &(&1["act"] == "#{n}.2"))
+
+    for read <- [binding, entry] do
+      assert %{"kind" => "gated", "gated" => [%{"act" => gated}]} = read["authorizes"]
+      assert gated == "#{n}.3"
+      assert %{"kind" => "gated", "gated" => [^gated]} = read["controls"]["waive"]
+    end
+
+    # The route refuses the waiver the read holds.
+    assert %{"error" => _} =
+             move(ctx, n, "#{n}.2", "decide", %{outcome: "waived"}) |> json_response(422)
+  end
+
+  test "sunna/queue#3, #32, #35: a step skipped for having nothing to do holds a return to it, and refuses its reopen, saying why",
+       ctx do
+    :ok = Sunna.queue_enable_plugin(ctx.h, "test.runs", %{}, "the suite's", ctx.andrew)
+
+    {:ok, n} =
+      Fixtures.queue_open_task(
+        ctx.h,
+        %{
+          project: "p",
+          slug: "t#{System.unique_integer([:positive])}",
+          title: "[nothing]",
+          outcome: "read",
+          layers: [
+            [
+              %{
+                name: "Pass",
+                type: "test-run",
+                assignee: "resident:#{ctx.lily.id}",
+                artifact: ctx.plan
+              }
+            ],
+            [review(ctx, ctx.plan)]
+          ]
+        },
+        ctx.andrew
+      )
+
+    :ok = StepRuns.advance(ctx.h, n)
+    [pass, _] = List.flatten(Sunna.queue_task(ctx.h, n).layers)
+    assert pass.status == "skipped" and pass.nothing_to_do == "the test says so"
+
+    ctl = context(ctx, ctx.plan, "#{n}.2")["binding"]["controls"]
+    assert %{"kind" => "return_refused", "words" => words} = ctl["changes"]
+    assert words =~ "it was skipped because it had nothing to do (the test says so)"
+
+    assert %{"error" => %{"kind" => "sunna_queue_return_refused"}} =
+             move(ctx, n, "#{n}.2", "decide", %{
+               outcome: "changes",
+               note: "no",
+               return_to: "#{n}.1"
+             })
+             |> json_response(422)
+
+    assert %{
+             "error" => %{"kind" => "sunna_queue_reopen_refused", "meaning" => said}
+           } =
+             move(ctx, n, "#{n}.1", "reopen", %{note: "again"}) |> json_response(422)
+
+    assert said =~ "nothing to do"
+
+    # The task page says so on its row, by the reopen's own rule, so it
+    # offers no Reopen the route refuses (sunna/queue#33).
+    page = ctx.conn |> get("/v1/household/queue/tasks/#{n}") |> json_response(200)
+    assert_schema(page, "QueueTaskPage", OneiroiWeb.ApiSpec.spec())
+    [[row], [review_row]] = page["layers"]
+
+    assert row["reopen_refused"] ==
+             "it was skipped because it had nothing to do (the test says so)"
+
+    assert review_row["reopen_refused"] == nil
+  end
+
   test "sunna/queue#3: under her standing waiver a pending review offers only Unwaive; one she waived reads waived by you",
        ctx do
     n = task!(ctx, [[draft(ctx, ctx.plan)], [review(ctx, ctx.plan, %{throwback: "1.1"})]])
@@ -586,87 +822,16 @@ defmodule OneiroiWeb.ReviewButtonRoutesTest do
   # is not generated here.
   test "sunna/queue#3: over a seeded walk, each decision move the read allows the route takes, and each it holds the route refuses",
        ctx do
-    :rand.seed(:exsss, {197, 8, 2})
-    sha = last(ctx, @plan)
-
-    tasks =
-      for _ <- 1..8 do
-        layers =
-          for _ <- 1..Enum.random(3..5),
-              do: [Enum.random([review(ctx, ctx.plan), draft(ctx, ctx.plan)])]
-
-        task!(ctx, [[draft(ctx, ctx.plan)] | layers])
-      end
-
-    acts = fn n ->
-      n |> then(&Sunna.queue_task(ctx.h, &1)) |> Map.fetch!(:layers) |> List.flatten()
-    end
-
-    world = fn n ->
-      ready = for a <- acts.(n), a.type == "draft", a.view in ~w(ready active), do: a.act_id
-
-      case Enum.random([:finish, :finish, :stand, :mark, :unmark, :none]) do
-        :finish when ready != [] ->
-          Sunna.queue_finish(ctx.h, n, Enum.random(ready), %{}, ctx.lily_actor)
-
-        :stand ->
-          Sunna.queue_stand_waiver(ctx.h, n, nil, ctx.andrew)
-
-        :mark ->
-          Sunna.queue_action(ctx.h, "mark", %{"task" => n, "question" => "Why?"}, ctx.andrew)
-
-        :unmark ->
-          Sunna.queue_action(ctx.h, "mark_withdraw", %{"task" => n, "reason" => "x"}, ctx.andrew)
-
-        _ ->
-          :ok
-      end
-    end
-
-    body = fn move, a ->
-      case move do
-        "approve" -> {"decide", %{outcome: "approved", note: "fine", pin: sha}}
-        "waive" -> {"decide", %{outcome: "waived"}}
-        "unwaive" -> {"unwaive", %{}}
-        refusal -> {"decide", %{outcome: refusal, note: "again", return_to: "#{a.task}.1"}}
-      end
-    end
-
     checked =
-      for _ <- 1..120, reduce: MapSet.new() do
-        seen ->
-          n = Enum.random(tasks)
-          _ = world.(n)
-
-          case for(a <- acts.(n), a.type == "review", do: a) do
-            [] ->
-              seen
-
-            reviews ->
-              a = Enum.random(reviews)
-              control = Enum.random(~w(approve changes declined waive unwaive))
-              # A review the read answers none for (decided, skipped, its
-              # task closed) holds every control with that hold.
-              held =
-                case context(ctx, ctx.plan, a.act_id)["binding"] do
-                  %{"hold" => nil, "controls" => controls} -> controls[control]
-                  %{"hold" => hold} -> hold
-                end
-
-              {what, b} = body.(control, a)
-              res = move(ctx, n, a.act_id, what, b)
-
-              allowed? = held == nil
-              taken? = res.status == 200
-
-              # Under her standing waiver only Unwaive is offered (sunna#184):
-              # Waive held there is the screen's choice, not a refusal.
-              assert allowed? == taken? or held["kind"] == "waived_ahead",
-                     "#{a.act_id} #{control}: read #{inspect(held)}, route #{res.status} #{res.resp_body}"
-
-              MapSet.put(seen, {control, held && held["kind"]})
-          end
-      end
+      walk!(ctx,
+        seed: {197, 8, 2},
+        tasks: 8,
+        first: fn -> draft(ctx, ctx.plan) end,
+        steps: [review(ctx, ctx.plan), draft(ctx, ctx.plan)],
+        controls: ~w(approve changes declined waive unwaive),
+        moves: 120,
+        to: :first
+      )
 
     # The walk reached both sides of every move, and the holds this round
     # added among them.
@@ -675,6 +840,126 @@ defmodule OneiroiWeb.ReviewButtonRoutesTest do
     assert {"changes", nil} in checked or {"declined", nil} in checked
     assert MapSet.subset?(MapSet.new(["marked", "moved_on", "not_waived"]), kinds)
   end
+
+  # The same walk over tasks holding a step whose plugin refuses a reopen
+  # (sunna/queue#32), each refusal naming an earlier activity at random:
+  # the read holds a return the route refuses, and offers one it takes.
+  test "sunna/queue#3, #32: over a seeded walk of tasks holding a step that refuses a reopen, each return the read allows the route takes, and each it holds the route refuses",
+       ctx do
+    :ok = Sunna.queue_enable_plugin(ctx.h, "test", %{}, "the suite's", ctx.andrew)
+
+    checked =
+      walk!(ctx,
+        seed: {150, 8, 3},
+        tasks: 10,
+        first: fn -> Enum.random([draft(ctx, ctx.plan), once(ctx, ctx.plan)]) end,
+        steps: [review(ctx, ctx.plan), draft(ctx, ctx.plan), once(ctx, ctx.plan)],
+        # Refusals weighted, so a refusal meets a step that refuses a reopen.
+        controls: ~w(approve changes declined changes declined waive unwaive),
+        moves: 200,
+        to: :random
+      )
+
+    assert {"changes", nil} in checked or {"declined", nil} in checked
+    assert {"changes", "return_refused"} in checked or {"declined", "return_refused"} in checked
+  end
+
+  defp walk!(ctx, o) do
+    :rand.seed(:exsss, o[:seed])
+    sha = last(ctx, @plan)
+
+    tasks =
+      for _ <- 1..o[:tasks] do
+        layers = for _ <- 1..Enum.random(3..5), do: [Enum.random(o[:steps])]
+        task!(ctx, [[o[:first].()] | layers])
+      end
+
+    Enum.reduce(1..o[:moves], MapSet.new(), fn _, seen -> walk_move(ctx, o, sha, tasks, seen) end)
+  end
+
+  defp walk_move(ctx, o, sha, tasks, seen) do
+    n = Enum.random(tasks)
+    _ = walk_world(ctx, n)
+
+    case for(a <- walk_acts(ctx, n), a.type == "review", do: a) do
+      [] -> seen
+      reviews -> walk_check(ctx, o, sha, n, Enum.random(reviews), seen)
+    end
+  end
+
+  defp walk_acts(ctx, n),
+    do: n |> then(&Sunna.queue_task(ctx.h, &1)) |> Map.fetch!(:layers) |> List.flatten()
+
+  defp walk_world(ctx, n) do
+    ready =
+      for a <- walk_acts(ctx, n),
+          a.type in ~w(draft test-once),
+          a.view in ~w(ready active),
+          do: a.act_id
+
+    case Enum.random([:finish, :finish, :stand, :mark, :unmark, :none]) do
+      :finish when ready != [] ->
+        Sunna.queue_finish(ctx.h, n, Enum.random(ready), %{}, ctx.lily_actor)
+
+      :stand ->
+        Sunna.queue_stand_waiver(ctx.h, n, nil, ctx.andrew)
+
+      :mark ->
+        Sunna.queue_action(ctx.h, "mark", %{"task" => n, "question" => "Why?"}, ctx.andrew)
+
+      :unmark ->
+        Sunna.queue_action(ctx.h, "mark_withdraw", %{"task" => n, "reason" => "x"}, ctx.andrew)
+
+      _ ->
+        :ok
+    end
+  end
+
+  defp walk_check(ctx, o, sha, n, a, seen) do
+    control = Enum.random(o[:controls])
+    read = context(ctx, ctx.plan, a.act_id)
+    earlier = for x <- walk_acts(ctx, n), x.layer < a.layer, do: x.act_id
+    to = if o[:to] == :random and earlier != [], do: Enum.random(earlier), else: "#{n}.1"
+    held = walk_held(read, control, to)
+    {what, b} = walk_body(control, to, sha)
+    res = move(ctx, n, a.act_id, what, b)
+
+    allowed? = held == nil
+    taken? = res.status == 200
+
+    # Under her standing waiver only Unwaive is offered (sunna#184):
+    # Waive held there is the screen's choice, not a refusal.
+    assert allowed? == taken? or held["kind"] == "waived_ahead",
+           "#{a.act_id} #{control}: read #{inspect(held)}, route #{res.status} #{res.resp_body}"
+
+    MapSet.put(seen, {control, held && held["kind"]})
+  end
+
+  # A review the read answers none for (decided, skipped, its task
+  # closed) holds every control with that hold; a refusal is held by its
+  # control, or by the hold on a return to the activity it names
+  # (sunna/queue#32).
+  defp walk_held(%{"binding" => %{"hold" => nil, "controls" => controls}} = read, control, to) do
+    controls[control] ||
+      if(control in ~w(changes declined), do: to_hold(read["returns"], to))
+  end
+
+  defp walk_held(%{"binding" => %{"hold" => hold}}, _control, _to), do: hold
+
+  defp walk_body("approve", _to, sha),
+    do: {"decide", %{outcome: "approved", note: "fine", pin: sha}}
+
+  defp walk_body("waive", _to, _sha), do: {"decide", %{outcome: "waived"}}
+  defp walk_body("unwaive", _to, _sha), do: {"unwaive", %{}}
+
+  defp walk_body(refusal, to, _sha),
+    do: {"decide", %{outcome: refusal, note: "again", return_to: to}}
+
+  # A return's hold on the target named, nil when the route would take it.
+  defp to_hold(nil, _to), do: nil
+
+  defp to_hold(returns, to),
+    do: Enum.find_value(returns["targets"], &(&1["act"] == to && &1["hold"]))
 
   # ---- sunna/queue#4 ----
 

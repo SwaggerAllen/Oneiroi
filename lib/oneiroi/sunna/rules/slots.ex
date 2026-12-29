@@ -11,6 +11,7 @@ defmodule Oneiroi.Sunna.Rules.Slots do
   says which count, which are ready and which wait, and in what words.
   """
 
+  alias Oneiroi.Sunna.Rules.Plugins
   alias Oneiroi.Sunna.Rules.WorkDecision
 
   # The rule's default, not a platform setting (sunna#215).
@@ -28,8 +29,11 @@ defmodule Oneiroi.Sunna.Rules.Slots do
   an implement, a resolve-conflicts and any other type her Claude Code
   holds are code, the expensive class.
   """
-  def class("decision-transfer"), do: :docs
-  def class(_type), do: :code
+  def class(type) when is_binary(type) or is_nil(type), do: class(%{type: type})
+
+  # Read from its plugin's manifest (sunna/queue#27): a decision-transfer's
+  # is docs, every other's code.
+  def class(act), do: Plugins.slot_class(act)
 
   @doc "Her caps from her work line's row (nil before any is set): each the witness's, else the default."
   def caps(%{code_cap: code, docs_cap: docs}),
@@ -66,10 +70,10 @@ defmodule Oneiroi.Sunna.Rules.Slots do
   """
   def allocate(held, candidates, caps) do
     for class <- @classes, into: %{} do
-      counted = Enum.filter(held, &(class(&1.type) == class and counted?(&1)))
+      counted = Enum.filter(held, &(class(&1) == class and counted?(&1)))
       cap = Map.fetch!(caps, class)
       free = max(cap - length(counted), 0)
-      {ready, waiting} = candidates |> Enum.filter(&(class(&1.type) == class)) |> Enum.split(free)
+      {ready, waiting} = candidates |> Enum.filter(&(class(&1) == class)) |> Enum.split(free)
 
       {class,
        %{cap: cap, count: length(counted), counted: counted, ready: ready, waiting: waiting}}

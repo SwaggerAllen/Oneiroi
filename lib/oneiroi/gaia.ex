@@ -823,6 +823,30 @@ defmodule Oneiroi.Gaia do
     do: Households.set_house_checkin(household_id, key, label, time, actor)
   )
 
+  @doc "A witness sets a house check-in and the schedule it is (sunna/checkins#3): `template:`, `project:`, `roles:`."
+  @spec set_house_checkin(
+          String.t(),
+          String.t(),
+          String.t(),
+          String.t(),
+          Oneiroi.Actor.t(),
+          keyword()
+        ) ::
+          :ok | {:error, term()}
+  defexport(set_house_checkin(household_id, key, label, time, actor, opts),
+    do: Households.set_house_checkin(household_id, key, label, time, actor, opts)
+  )
+
+  @doc "Makes each house check-in a schedule, once (sunna/checkins#9)."
+  @spec convert_house_checkins(String.t(), [map()]) :: {:ok, list()} | {:error, term()}
+  defexport(convert_house_checkins(household_id, schedules),
+    do: Households.convert_house_checkins(household_id, schedules)
+  )
+
+  @doc "The house check-ins as the household holds them, key to schedule."
+  @spec house_schedules(String.t()) :: map()
+  defexport(house_schedules(household_id), do: Households.house_schedules(household_id))
+
   @doc "A witness removes a house check-in, with a note (gaia#41)."
   @spec remove_house_checkin(String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}

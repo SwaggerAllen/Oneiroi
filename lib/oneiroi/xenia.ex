@@ -20,6 +20,11 @@ defmodule Oneiroi.Xenia do
     top_level?: true,
     deps: [
       Oneiroi,
+      # Influencer (xenia#26 to #31): the bound resident's local day.
+      Oneiroi.AgathosDaimon,
+      # Influencer's review closes and its delivery finishes on the
+      # queue, by the platform (xenia#28, #27), and a revision wakes her.
+      Oneiroi.Sunna,
       # Routes (xenia#19): a route lands in a kind of her library, and
       # its definition is written into her repository.
       Oneiroi.Seshat,
@@ -36,19 +41,22 @@ defmodule Oneiroi.Xenia do
       Ecto.Query,
       Ecto.Schema,
       Jason,
-      # Presence's reads of Substack's public endpoints (xenia#20).
-      Req
+      # Presence's reads of Substack's public endpoints (xenia#26).
+      Req,
+      # Influencer's revision wake, off the request (xenia#28).
+      Oban
     ],
     exports: []
 
   alias Oneiroi.Xenia.Inbox
+  alias Oneiroi.Xenia.Influencer
   alias Oneiroi.Xenia.Presence
   alias Oneiroi.Xenia.Routing
 
   @impl Oneiroi.Component
   def licensing, do: [distribution: :service, license: "AGPL-3.0-or-later"]
 
-  # Presence's reads of Substack's public endpoints (xenia#20); its
+  # Presence's reads of Substack's public endpoints (xenia#26); its
   # writes never leave the witness's machine.
   @impl Oneiroi.Component
   def feature_flags, do: [:xenia_substack_off]
@@ -71,31 +79,37 @@ defmodule Oneiroi.Xenia do
        cast: &__MODULE__.cast_substack_client/1,
        default: "http",
        usage:
-         "which Substack port presence reads through (xenia#20): http in every real build, fake in test (conventions §9)"},
+         "which Substack port presence reads through (xenia#26): http in every real build, fake in test (conventions §9)"},
       {:presence_accounts_max, "XENIA_PRESENCE_ACCOUNTS_MAX",
        cast: :integer,
        default: "50",
        tag: :bound,
        usage:
-         "the most accounts a day's presence pass samples from the cursor (xenia#20); the count is drawn at random up to this, the witness's cap"},
+         "the most accounts a day's presence pass samples from the cursor (xenia#26); the count is drawn at random up to this, the witness's cap"},
       {:presence_cut_max, "XENIA_PRESENCE_CUT_MAX",
        cast: :integer,
        default: "50",
        tag: :bound,
        usage:
-         "the most items each read cut takes, and the most interactions a pass may stage (xenia#20): each is drawn at random up to 10% of what it cuts from or this, whichever is lower"},
+         "the most items each read cut takes, and the most interactions a pass may stage (xenia#26): each is drawn at random up to 10% of what it cuts from or this, whichever is lower"},
       {:presence_lookback_days, "XENIA_PRESENCE_LOOKBACK_DAYS",
        cast: :integer,
        default: "7",
        tag: :bound,
        usage:
-         "how far back an account's first sample reaches, in days (xenia#20); after it, each sample collects everything since the last"},
+         "how far back an account's first sample reaches, in days (xenia#26); after it, each sample collects everything since the last"},
       {:presence_release_minutes, "XENIA_PRESENCE_RELEASE_MINUTES",
        cast: :integer,
        default: "360",
        tag: :bound,
        usage:
-         "the window an approved interaction is released within, at a random instant at least five minutes after approval (xenia#20): staggered so the day's interactions read as a reader's, not a scheduler's"}
+         "the window an approved interaction is released within, at a random instant at least five minutes after approval (xenia#26): staggered so the day's interactions read as a reader's, not a scheduler's"},
+      {:presence_uncertain_minutes, "XENIA_PRESENCE_UNCERTAIN_MINUTES",
+       cast: :integer,
+       default: "30",
+       tag: :bound,
+       usage:
+         "how long a presence send may stay claimed and unsettled before it becomes uncertain (xenia#27): never retried on its own, it goes to the witness to check Substack and settle; several of the reader's polls, long past a send that worked"}
     ]
 
   @doc false
@@ -106,6 +120,11 @@ defmodule Oneiroi.Xenia do
 
   @impl Oneiroi.Component
   defdelegate errors, to: Oneiroi.Xenia.Errors, as: :all
+
+  # Influencer's revision wakes (xenia#28): a revise wakes the pass's
+  # resident off the witness's request.
+  @impl Oneiroi.Component
+  def oban_queues, do: [{:xenia_influencer, []}]
 
   @impl Oneiroi.Component
   def children,
@@ -277,7 +296,7 @@ defmodule Oneiroi.Xenia do
     do: Routing.restore_profile(resident_id, key, note, actor)
   )
 
-  # ---- presence (xenia#20) ----
+  # ---- presence: the influencer plugin (xenia#26 to #31) ----
 
   @doc "Presence's switch and handle, and the follow list's last fetch."
   @spec presence(String.t()) :: map()
@@ -313,24 +332,34 @@ defmodule Oneiroi.Xenia do
     do: Presence.include(resident_id, key, note, actor)
   )
 
-  @doc "Draws the day's pass once a day: `{:ok, pass}`, `:off` or `:empty`."
-  @spec draw_presence(String.t(), String.t(), Oneiroi.Actor.t()) ::
-          {:ok, map()} | :off | :empty | {:error, term()}
-  defexport(draw_presence(resident_id, day, actor), do: Presence.draw(resident_id, day, actor))
+  @doc "The witness attests a precondition of enabling influencer: `subscription` or `mask` (xenia#26)."
+  @spec attest_presence(String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(attest_presence(resident_id, what, note, actor),
+    do: Presence.attest(resident_id, what, note, actor)
+  )
 
-  @doc "The resident reads an item of today's pass whole."
-  @spec presence_read(String.t(), String.t(), Oneiroi.Actor.t()) ::
+  @doc "Influencer's preconditions for one resident, each named with whether it is met (xenia#26)."
+  @spec influencer_preconditions(String.t()) :: [map()]
+  defexport(influencer_preconditions(resident_id),
+    do: Influencer.preconditions_for(resident_id)
+  )
+
+  @doc "The resident reads an item of a named pass whole (brain/bookmarks#3)."
+  @spec presence_read(String.t(), term(), String.t(), Oneiroi.Actor.t()) ::
           {:ok, map()} | {:error, term()}
-  defexport(presence_read(resident_id, item, actor), do: Presence.read(resident_id, item, actor))
+  defexport(presence_read(resident_id, pass, item, actor),
+    do: Presence.read(resident_id, pass, item, actor)
+  )
 
-  @doc "The resident stages an interaction for an item read; returns its number."
+  @doc "The resident stages an interaction for an item read in a named pass; returns its number."
   @spec stage_interaction(String.t(), map(), Oneiroi.Actor.t()) ::
           {:ok, pos_integer()} | {:error, term()}
   defexport(stage_interaction(resident_id, attrs, actor),
     do: Presence.stage(resident_id, attrs, actor)
   )
 
-  @doc "The witness approves, asks a revision of, or passes over an interaction."
+  @doc "The witness approves, asks a revision of, or passes over an interaction (xenia#28)."
   @spec decide_interaction(
           String.t(),
           pos_integer(),
@@ -340,7 +369,14 @@ defmodule Oneiroi.Xenia do
         ) ::
           :ok | {:error, term()}
   defexport(decide_interaction(resident_id, number, decision, comment, actor),
-    do: Presence.decide(resident_id, number, decision, comment, actor)
+    do: Influencer.decide(resident_id, number, decision, comment, actor)
+  )
+
+  @doc "\"Close the day; the rest don't go\": his, for one pass (xenia#28)."
+  @spec close_presence_day(String.t(), pos_integer(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(close_presence_day(resident_id, pass, actor),
+    do: Influencer.close_day(resident_id, pass, actor)
   )
 
   @doc "Interactions by state, newest first, each with the item it answers."
@@ -353,21 +389,56 @@ defmodule Oneiroi.Xenia do
   @spec presence_passes(String.t(), pos_integer()) :: [map()]
   defexport(presence_passes(resident_id, limit), do: Presence.passes(resident_id, limit))
 
-  @doc "Approved interactions whose release has come, for the reader."
-  @spec presence_due(String.t()) :: [map()]
-  defexport(presence_due(resident_id), do: Presence.due(resident_id))
+  @doc "What the reader may claim now, for the reader (xenia#27, #28); one task's when named."
+  @spec presence_due(String.t(), pos_integer() | nil) :: [map()]
+  defexport(presence_due(resident_id, task \\ nil), do: Influencer.due(resident_id, task))
 
-  @doc "An interaction went out."
-  @spec interaction_sent(String.t(), pos_integer(), String.t() | nil, Oneiroi.Actor.t()) ::
+  @doc "The reader claims an interaction before posting it, with its attempt token (xenia#27)."
+  @spec claim_interaction(String.t(), pos_integer(), String.t(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
-  defexport(interaction_sent(resident_id, number, url, actor),
-    do: Presence.mark_sent(resident_id, number, url, actor)
+  defexport(claim_interaction(resident_id, number, token, actor),
+    do: ok(Influencer.claim(resident_id, number, token, actor))
   )
 
-  @doc "An interaction could not go out."
-  @spec interaction_failed(String.t(), pos_integer(), String.t(), Oneiroi.Actor.t()) ::
+  @doc "A claim settled sent (the reader, with its token), or one nobody settled (the witness)."
+  @spec interaction_sent(
+          String.t(),
+          pos_integer(),
+          String.t() | nil,
+          String.t() | nil,
+          Oneiroi.Actor.t()
+        ) ::
           :ok | {:error, term()}
-  defexport(interaction_failed(resident_id, number, reason, actor),
-    do: Presence.fail(resident_id, number, reason, actor)
+  defexport(interaction_sent(resident_id, number, url, token, actor),
+    do:
+      Influencer.settled(resident_id, Presence.mark_sent(resident_id, number, url, token, actor))
   )
+
+  @doc "A claim settled failed, saying whether anything reached Substack (`no` or `unknown`)."
+  @spec interaction_failed(
+          String.t(),
+          pos_integer(),
+          String.t(),
+          String.t() | nil,
+          String.t() | nil,
+          Oneiroi.Actor.t()
+        ) ::
+          :ok | {:error, term()}
+  defexport(interaction_failed(resident_id, number, reason, posted, token, actor),
+    do:
+      Influencer.settled(
+        resident_id,
+        Presence.fail(resident_id, number, reason, posted, token, actor)
+      )
+  )
+
+  @doc "His retry of a failure that reached nothing (xenia#27)."
+  @spec retry_interaction(String.t(), pos_integer(), String.t() | nil, Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(retry_interaction(resident_id, number, note, actor),
+    do: Influencer.settled(resident_id, Presence.retry(resident_id, number, note, actor))
+  )
+
+  defp ok({:ok, _events}), do: :ok
+  defp ok(other), do: other
 end

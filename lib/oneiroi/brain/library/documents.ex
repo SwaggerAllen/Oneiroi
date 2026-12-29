@@ -22,11 +22,13 @@ defmodule Oneiroi.Brain.Library.Documents do
       spec(
         "document_write",
         "Write a file into your library; the path says the kind (#{Enum.join(Seshat.kinds_writable(), ", ")}), as <kind>/<name>.md, or <name>.md alone at your root: a root document, yours or your witness's to write and rewrite (seshat#44), REACTIONS.md, the reacts' vocabulary, among them; it becomes a keepsake, never changed after, only when one of you registers it with keepsake_register. A writing piece carries status: draft, review or final in its frontmatter. Marked status: review in its frontmatter, a document of #{Enum.map_join(Enum.filter(Seshat.kinds_all(), &Seshat.kind_approvable?/1), " or ", & &1.kind)} kind waits on your witness to approve or decline, on his waiting list (seshat#49). Cite with <your slug>:<kind>/<id>, a keepsake as <your slug>:keepsake/<name>. " <>
-          Toolkit.citable_from_sentence(),
+          Toolkit.citable_from_sentence() <>
+          " Writing a plugin step's state file under work/, give base: the commit you read it at; a newer commit there refuses the write (sunna/queue#39).",
         %{
           path: %{type: "string"},
           content: %{type: "string"},
-          from: Toolkit.citable_from_param()
+          from: Toolkit.citable_from_param(),
+          base: %{type: "string"}
         },
         [:path],
         kind: :write,
@@ -586,7 +588,8 @@ defmodule Oneiroi.Brain.Library.Documents do
         to_string(args["path"] || ""),
         to_string(args["content"] || ""),
         turn.resident,
-        provenance: provenance(turn, args["content"])
+        provenance: provenance(turn, args["content"]),
+        base: args["base"]
       )
 
     case result do

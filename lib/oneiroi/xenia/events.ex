@@ -122,7 +122,7 @@ defmodule Oneiroi.Xenia.Events do
     use Oneiroi.Event, version: 1, decision: true, fields: [:id, :key]
   end
 
-  # ---- presence (xenia#20), on `presence-<resident_id>` ----
+  # ---- presence (xenia#26), on `presence-<resident_id>` ----
 
   defmodule PresenceSet do
     # The witness's switch, and the Substack handle whose public
@@ -151,9 +151,29 @@ defmodule Oneiroi.Xenia.Events do
     # A day's pass: the accounts sampled from the cursor, how many items
     # their pool held, the two read cuts' sizes, the outbound cap, and the
     # items to read, each with its account, kind, url, counts and cut.
+    # Version 2 adds the task it was drawn for (xenia#26, #30): `task`,
+    # its number, and `household`; a version 1 pass was the night
+    # chain's and belongs to no task (both nil).
     use Oneiroi.Event,
-      version: 1,
-      fields: [:id, :number, :day, :accounts, :pool, :ranked, :serendipity, :cap, :reads]
+      version: 2,
+      fields: [
+        :id,
+        :number,
+        :day,
+        :accounts,
+        :pool,
+        :ranked,
+        :serendipity,
+        :cap,
+        :reads,
+        :task,
+        :household
+      ]
+  end
+
+  defimpl Commanded.Event.Upcaster, for: PassDrawn do
+    # A night pass's draw (version 1) names no task: it stays nil.
+    def upcast(event, _metadata), do: event
   end
 
   defmodule ItemRead do
@@ -183,6 +203,85 @@ defmodule Oneiroi.Xenia.Events do
   end
 
   defmodule InteractionFailed do
-    use Oneiroi.Event, version: 1, fields: [:id, :number, :reason]
+    # Version 2 adds `posted` (xenia#27): whether anything reached
+    # Substack, "no" or "unknown". A version 1 failure said nothing of
+    # it, so it reads as "unknown", which his check settles before any
+    # retry.
+    use Oneiroi.Event, version: 2, fields: [:id, :number, :reason, :posted]
+  end
+
+  defimpl Commanded.Event.Upcaster, for: InteractionFailed do
+    def upcast(%{posted: nil} = event, _metadata), do: %{event | posted: "unknown"}
+    def upcast(event, _metadata), do: event
+  end
+
+  # ---- influencer (xenia#26 to #31), on the same stream ----
+
+  defmodule PresenceAttested do
+    # The witness attests a precondition of enabling influencer
+    # (xenia#26): `what` is "subscription" (his handle subscribed to the
+    # community list it reads) or "mask" (the mask filled in).
+    use Oneiroi.Event, version: 1, decision: true, fields: [:id, :what]
+  end
+
+  defmodule PassStepDone do
+    # The pass's step finished (xenia#28, #30): fresh staging ends; a
+    # revision asked for may still be staged until the day closes.
+    use Oneiroi.Event, version: 1, fields: [:id, :pass]
+  end
+
+  defmodule DayClosed do
+    # The day's decisions are closed (xenia#28): nothing staged, no
+    # revision wanted, the pass done, or Close the day. `set` is the
+    # delivery set, the numbers approved then; `by` is "decisions",
+    # "finish" or "close_day".
+    use Oneiroi.Event, version: 1, fields: [:id, :pass, :set, :by]
+  end
+
+  defmodule InteractionsPassed do
+    # "Close the day; the rest don't go" (xenia#28): his act, passing
+    # every interaction still staged or with a revision wanted, its note
+    # `closed undecided`, kept apart from a pass he chose for one.
+    use Oneiroi.Event, version: 1, decision: true, fields: [:id, :pass, :numbers]
+  end
+
+  defmodule DaySettled do
+    # The platform's settlement of a task's day before it is dropped
+    # (xenia#31), never his decision: the pass closed to staging,
+    # `undecided` passed as "task ended, undecided", `not_sent` (approved,
+    # never claimed) marked "task ended, not sent".
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :pass, :task, :undecided, :not_sent, :note]
+  end
+
+  defmodule StepOpened do
+    # A later step of the task bound to its pass (xenia#28, #29):
+    # `step` "review" or "deliver", `act` the activity, `gated` whether
+    # the delivery waits for the day's decisions to close (its review
+    # stands) or takes each interaction as he approves it (dropped).
+    use Oneiroi.Event, version: 1, fields: [:id, :pass, :step, :act, :gated]
+  end
+
+  defmodule InteractionClaimed do
+    # The reader claims an approved interaction before posting it
+    # (xenia#27): `token` is the attempt's, which its settle must carry.
+    use Oneiroi.Event, version: 1, fields: [:id, :number, :token]
+  end
+
+  defmodule InteractionUncertain do
+    # A claim left unsettled past XENIA_PRESENCE_UNCERTAIN_MINUTES
+    # (xenia#27): never retried on its own; the witness settles it.
+    use Oneiroi.Event, version: 1, fields: [:id, :number]
+  end
+
+  defmodule InteractionRetried do
+    # His retry of a failure that reached nothing (xenia#27): back to
+    # approved, with a fresh release time inside the window.
+    use Oneiroi.Event,
+      version: 1,
+      decision: true,
+      instants: [:release_at],
+      fields: [:id, :number, :release_at]
   end
 end

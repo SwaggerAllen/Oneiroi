@@ -54,3 +54,7 @@ A queue prompt, a refusal and a successful hand-off must agree about which conve
 
 ## #3
 A coding step handed to a fresh helper each time started cold, and its brief had to carry the whole task again. Keeping one worker for the task keeps what it learned, so a later brief can be short; naming the pin in every brief, and having the pin win over memory, stops a worker that remembers an older revision from building it. The handoff follows the worker because the conversation that has it is where that memory lives. A lost worker is replaced with a full brief, and the history says so, because the rule cannot rest on a resume nobody has yet seen work. The worker answers in the thread because people need to ask the one doing the work why, but steps still come only by handoff so the queue stays the one way work is given.
+
+## #4
+
+A scheduled task has a time and expires at the next one, so its coder work goes ahead of the queue's open-ended work; it interrupts nothing in progress, since cutting a live run to make room would lose more than it saves.

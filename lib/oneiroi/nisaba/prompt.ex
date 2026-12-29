@@ -26,6 +26,16 @@ defmodule Oneiroi.Nisaba.Prompt do
     :crypto.hash(:sha256, File.read!(path(name))) |> Base.encode16(case: :lower)
   end
 
+  @doc "The prompt file's text as shipped, its placeholders unfilled: what an activity plugin's checks read (sunna/queue#38)."
+  @spec text(String.t()) :: String.t()
+  # sobelow_skip ["Traversal.FileModule"]
+  def text(name) when is_binary(name) do
+    unless Regex.match?(@name, name),
+      do: raise(ArgumentError, "prompt names are slugs, got #{inspect(name)}")
+
+    File.read!(path(name))
+  end
+
   @doc "The prompt file's text, with `assigns` filled in."
   @spec render!(String.t(), map()) :: String.t()
   # sobelow_skip ["Traversal.FileModule"]

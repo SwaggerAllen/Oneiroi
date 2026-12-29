@@ -2,6 +2,19 @@
 // (apsu#45): OneiroiWeb.ApiSpec's components. Do not edit; change the
 // shape's schema on the server and run the task again.
 
+/** An activity plugin's enable unit as the house lists it (sunna/queue#34). */
+export interface ActivityPluginListed {
+  activities: ({ gated: boolean; holders: string[]; key: string; settings: ({ bound: number | null; key: string; kind: string; witness_only: boolean; })[]; verbs: string[]; })[];
+  asks: ({ key: string; kind: string; label: string; })[];
+  builtin: boolean;
+  enabled: { at: string | null; by: string | null; note: string | null; } | null;
+  /** The enable unit (queue, checkin, influencer). */
+  key: string;
+  needs: ({ key: string; met: boolean; words: string; })[];
+  state: 'enabled' | 'available' | 'conditional';
+  version: number;
+}
+
 /** Who did a thing, and on which model (spec §3.1): `id` the party's own where it has one, `model` the slug of the model that produced the content, where a model did. */
 export interface Actor {
   id: string | null;
@@ -375,6 +388,8 @@ export interface DocumentContext {
   merge: { latest: QueueMergeFact | null; range_diff: QueueRangeDiff | null; } | null;
   mine: DocThreadSummary | null;
   resident_id: string | null;
+  /** Where a refusal of the review this context answers (the named one's, else `review`) may go (sunna/queue#32), by the decide route's own check; null with no review */
+  returns: ReviewReturns | null;
   review: QueueCard | null;
   /** The revision this screen shows: its pin, a pull request's head, the house's or her repository's commit; what an approval here names (sunna#110). */
   revision: string | null;
@@ -440,6 +455,66 @@ export interface FreeTimeSlot {
   time: string;
   /** "ran", "failed: <kind>", or null when it has not come yet */
   today: string | null;
+}
+
+/** The gate act's body (sunna/queue#29): a drop names its review (an id, or a template's position `2.1`); an add names `guards`, the activity it goes in front of (ending a drop that names it), or `position`, the layer it makes, with its review's spec. */
+export interface GateAct {
+  change: 'add' | 'drop';
+  guards?: string;
+  note: string;
+  position?: number;
+  review?: string;
+  spec?: { action?: string | null; artifact?: string | null; assignee?: string; destination?: string | null; name?: string; };
+}
+
+/** A recorded drop (sunna/queue#30), ended ones included. */
+export interface GateDrop {
+  actor: string | null;
+  /** Add a gate here: in front of what it guarded, ending the drop (sunna/queue#30). */
+  add_here: GateOffer;
+  at: string | null;
+  drop_id: string;
+  ended: { at: string | null; by: string | null; review: string | null; } | null;
+  guarded: string[];
+  note: string | null;
+  review: { act_id: string | null; action: string | null; artifact: string | null; destination: string | null; name: string | null; };
+}
+
+/** An action as the gate act's own checks decide it now: offered, or refused in the server's words. */
+export interface GateOffer {
+  offered: boolean;
+  refusal: string | null;
+}
+
+/** One review on the gate sheet (sunna/queue#29). */
+export interface GateRow {
+  act_id: string;
+  /** A gate in the layer after it. */
+  add: GateOffer;
+  at: string | null;
+  /** Who decided, waived or skipped it. */
+  by: string | null;
+  drop: GateOffer;
+  /** The words a drop of it means, its plugin's or the guarded one's (xenia#29), shown before Save. */
+  drop_consequence: string | null;
+  /** A reopened review's earlier decision. */
+  earlier: string | null;
+  /** The gated activities it stands in front of. */
+  guards: string[];
+  holder: string | null;
+  layer: number;
+  name: string | null;
+  note: string | null;
+  outcome: string | null;
+  state: 'pending' | 'active' | 'decided' | 'reopened' | 'waived' | 'skipped';
+}
+
+/** A task's or template's gate sheet (sunna/queue#29, #30). */
+export interface GateSheet {
+  /** Each layer a gate could go in at, 1-based, the layer it makes. */
+  add_at: ({ offered: boolean; position: number; refusal: string | null; })[];
+  dropped: GateDrop[];
+  reviews: GateRow[];
 }
 
 export type Grade = 'pass' | 'fail';
@@ -1197,13 +1272,19 @@ export interface QueueActivity {
   note: string | null;
   optional: boolean;
   pin: string | null;
+  /** Its plugin, `<key>@<version>` (sunna/queue#27); a row from before reads its type's. */
+  plugin: string | null;
   position: number;
   ready_at: string | null;
   reason: string | null;
+  /** Why a reopen of it is refused, by the reopen's own rule (sunna/queue#33): a done step whose plugin refuses a reopen, or one skipped for having nothing to do (sunna/queue#35); null when only later work can hold it. */
+  reopen_refused: string | null;
   result: string | null;
   /** A question its resident answerer passed to a witness (sunna#178): who passed it, her note (why it is his decision, and what she recommends) and when; null otherwise. */
   routed: { at: string; from: string; note: string | null; } | null;
   scheduling_hold: string | null;
+  /** Its frozen settings (sunna/queue#36), values only to its holder and the witnesses. */
+  settings: StepSetting[];
   /** The template slot it works on (design, pr), or null. */
   slot: string | null;
   /** Her Claude Code's ready step waiting for a slot of its class (sunna#215): offered by no line, never counted as waiting on her, neither ready nor blocked; its class (code or docs), the class's count and cap, and its words, `waiting for a code slot (4 of 4)`. Null for any other step. */
@@ -1211,6 +1292,8 @@ export interface QueueActivity {
   /** A block's source (sunna#219): for a block by her coder's usage limit, kind `limit`, the conversation's key, the turn, the runtime and its reset; null otherwise. */
   source: unknown | null;
   status: string;
+  /** The reviews its plugin suggests, advice only (sunna/queue#29). */
+  suggested_reviews: SuggestedReview[];
   surface_additions: string[];
   surface_additions_by: string | null;
   task: number;
@@ -1279,6 +1362,8 @@ export interface QueueCard {
   order: { batch_place: number | null; entry: number | null; layer: number; open: boolean; position: number; };
   owner: string;
   pin: string | null;
+  /** Its plugin, `<key>@<version>` (sunna/queue#27). */
+  plugin?: string | null;
   position: number;
   /** 1 (Now) to 5 (Maybe never), or null for no priority (sunna/queue#16). */
   priority?: number | null;
@@ -1373,6 +1458,8 @@ export interface QueueLaterCard {
   order: { batch_place: number | null; entry: number | null; layer: number; open: boolean; position: number; };
   owner: string;
   pin: string | null;
+  /** Its plugin, `<key>@<version>` (sunna/queue#27). */
+  plugin?: string | null;
   position: number;
   /** 1 (Now) to 5 (Maybe never), or null for no priority (sunna/queue#16). */
   priority?: number | null;
@@ -1633,7 +1720,11 @@ export interface QueueSpec {
   destination?: string | null;
   name?: string | null;
   optional?: boolean;
+  /** Its plugin, `<key>@<version>` (sunna/queue#27). */
+  plugin?: string | null;
   role?: string | null;
+  /** Its settings as the template gives them (sunna/queue#36). */
+  settings?: unknown | null;
   surface_additions?: string[];
   surface_additions_by?: string | null;
   throwback?: string | null;
@@ -1677,6 +1768,8 @@ export interface QueueTask {
   project: string;
   /** On a doc-to-pr version with resolve-conflicts, so its pull request is the merge pass's (sunna#198, #199). */
   resolve_conflicts: boolean;
+  /** The schedule that opened it (sunna/checkins#3): no backlog place; null for any task opened otherwise. */
+  schedule: TaskSchedule | null;
   slug: string;
   /** The activity it was found in (sunna#156), or null. */
   source_act: string | null;
@@ -1686,6 +1779,7 @@ export interface QueueTask {
   template: string | null;
   /** The version of its template it was opened from or reset onto, on its own record (sunna#90, #205). */
   template_version: number | null;
+  timing: TaskTiming | null;
   title: string;
   /** Its triage (sunna/queue#6): open (in triage), accepted, dropped, folded or withdrawn; null for a task triage never covered. */
   triage?: string | null;
@@ -1698,8 +1792,12 @@ export interface QueueTask {
 export interface QueueTaskPage {
   /** What the task's links carry (client#36): the caller's unread in its threads, and its open questions. */
   counts: { chat_unread: number; open_questions: number; };
+  /** Each step whose artifact is a folder citation, by its act id: the folder's listing at its pin, path, title and bytes (A45). */
+  folders?: Record<string, ({ bytes?: number | null; path: string; title?: string | null; })[]>;
   /** A task with a decision transfer: its frozen proposal (sunna#152), the approval nearest before the transfer, its review, document and pin; null when there is none yet. */
   frozen: { act: string; artifact: string | null; pin: string; } | null;
+  /** Its gate sheet (sunna/queue#29, #30), as the viewer may act on it. */
+  gates: GateSheet | null;
   history: ({ act_id: string | null; actor_id: string | null; actor_kind: string; at: string; note: string | null; outcome: string | null; pin: string | null; what: string; })[];
   layers: QueueActivity[][];
   /** Its merge pass (sunna#201 to #204); null for a task not on doc-to-pr's resolve-conflicts version. */
@@ -2002,7 +2100,7 @@ export interface ReviewEntry {
 export interface ReviewHold {
   artifact?: string | null;
   gated?: string[];
-  kind: 'not_a_review' | 'not_yours' | 'no_such_activity' | 'artifact_mismatch' | 'task_closed' | 'awaiting_merge' | 'waived' | 'decided' | 'skipped' | 'blocked' | 'failed' | 'in_triage' | 'task_waits' | 'layer_to_open' | 'question_open' | 'no_artifact' | 'pr_required' | 'no_revision' | 'no_return' | 'waived_ahead' | 'gated' | 'not_waived' | 'marked' | 'moved_on';
+  kind: 'not_a_review' | 'not_yours' | 'no_such_activity' | 'artifact_mismatch' | 'task_closed' | 'awaiting_merge' | 'waived' | 'decided' | 'skipped' | 'blocked' | 'failed' | 'in_triage' | 'task_waits' | 'layer_to_open' | 'question_open' | 'no_artifact' | 'pr_required' | 'no_revision' | 'no_return' | 'return_refused' | 'waived_ahead' | 'gated' | 'not_waived' | 'marked' | 'moved_on';
   layer?: number;
   /** the later activities that finished or were decided past it */
   moved?: string[];
@@ -2014,6 +2112,12 @@ export interface ReviewHold {
   tasks?: number[];
   waits_on?: string[];
   words: string;
+}
+
+/** Where a refusal of a review may go (sunna/queue#32): each earlier activity with the decide route's hold on a return there, null when it would be taken; and the one the screen names first, null when none would be taken */
+export interface ReviewReturns {
+  initial: string | null;
+  targets: ({ act: string; hold: ReviewHold | null; })[];
 }
 
 /** The panel's room, if you are in it: posts, drafts with their endorsers, every judge's judgments run by run. */
@@ -2256,6 +2360,19 @@ export interface RunnerTurn {
   turn_ref: string;
 }
 
+/** What setting a schedule sends (sunna/checkins#3, #6). */
+export interface ScheduleBody {
+  clock: { kind: 'resident' | 'household'; resident_id?: string; };
+  holders?: Record<string, string>;
+  holds?: { digest: boolean; quiet_hours: boolean; };
+  label: string;
+  project: string;
+  /** Its steps' settings, whole; left out keeps what it gave. */
+  settings?: ScheduleSetting[];
+  template: string;
+  time: string;
+}
+
 /** A check-in, HH:MM in the resident's zone, with what its note carries and how it last went. */
 export interface ScheduleCheckin {
   key: string;
@@ -2287,6 +2404,15 @@ export interface ScheduleFiring {
   key: string;
   outcome: string;
   until: string | null;
+}
+
+/** A setting a schedule gives a step of its template (sunna/queue#36). */
+export interface ScheduleSetting {
+  key: string;
+  /** The template step it is given to: its position, `2.1`, or `2.1/<assignee>` for one resident's step held by each resident. */
+  step: string;
+  /** The value: text, a number, true or false, or a list of the catalog's parts. */
+  value: unknown;
 }
 
 /** The schedule route's today (sunna, spec §6.7): every time is HH:MM in the resident's zone. */
@@ -2434,6 +2560,17 @@ export interface StepNoThread {
   why: string;
 }
 
+/** A step's frozen setting (sunna/queue#36). */
+export interface StepSetting {
+  key: string;
+  /** The viewer reads its value: the step's holder or a witness (A86). */
+  readable: boolean;
+  set: boolean;
+  /** Null unless readable. */
+  value: string | null;
+  witness_only: boolean;
+}
+
 /** A succession as the screens read it; the backup's token never. */
 export interface Succession {
   attempt: number | null;
@@ -2569,6 +2706,10 @@ export interface SuccessionView {
   succession: Succession | null;
 }
 
+export interface SuggestedReview {
+  words: string;
+}
+
 /** One tag of the closed set: proposed, active, retired or rejected, who proposed it, and when it was made and decided. */
 export interface Tag {
   created_at: string;
@@ -2603,6 +2744,12 @@ export interface TaskRounds {
   rounds: TaskRound[];
 }
 
+/** The schedule that opened a task and the day of its occurrence (sunna/checkins#3). */
+export interface TaskSchedule {
+  key: string | null;
+  occurrence: string | null;
+}
+
 /** One resident's task session (sunna/work#3, sunna/work#5), decided on the server: `readable` when its words are the caller's to read, `writable` when readable, the task open and she his own resident (with no session yet: when her yes would open hers to him); `locked_reason` the check that says no, null when none does. */
 export interface TaskSessionEntry {
   locked_reason: 'not_agreed' | 'opened_before_consent' | 'other_witness' | '' | null;
@@ -2620,12 +2767,39 @@ export interface TaskSessions {
   worker: TaskWorkerEntry | null;
 }
 
+/** A task's timing (sunna/queue#36). */
+export interface TaskTiming {
+  closes_at: string | null;
+  scheduled_for: string | null;
+  time_zone: string | null;
+}
+
 /** The task's worker (sunna/coder#3): whose coder, its state and since when. No words and no message box; it is reached by a mention in the thread. */
 export interface TaskWorkerEntry {
   name: string;
   resident_id: string;
   started_at: string | null;
   state: 'working' | 'released' | 'lost';
+}
+
+/** A schedule that names a template (sunna/checkins#3, #6): never a plugin (A56). */
+export interface TemplateSchedule {
+  clock: { kind: 'resident' | 'household'; name?: string; resident_id?: string; zone: string; };
+  holders: Record<string, string>;
+  holds: { digest: boolean; quiet_hours: boolean; };
+  key: string;
+  label: string;
+  last_day: string | null;
+  last_outcome: string | null;
+  project: string | null;
+  settings: ScheduleSetting[];
+  template: string;
+  time: string;
+}
+
+export interface TemplateSchedules {
+  schedules: TemplateSchedule[];
+  zone: string;
 }
 
 /** One entry of a workspace thread (janus#54, #129): `seq` its place in the thread as read; a `turn` a message sent to one resident (`to`), or one given before (an old private one only says who gave whom a turn). */

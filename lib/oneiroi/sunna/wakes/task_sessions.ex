@@ -30,7 +30,10 @@ defmodule Oneiroi.Sunna.Wakes.TaskSessions do
   end
 
   @impl Commanded.Event.Handler
-  def handle(%{actor: %{kind: :job, id: "checkins"}}, _metadata), do: :ok
+  # A schedule's own moves notify nobody ("checkins" before the rename).
+  def handle(%{actor: %{kind: :job, id: id}}, _metadata) when id in ["schedule", "checkins"],
+    do: :ok
+
   def handle(%E.TaskCompleted{} = e, _metadata), do: release(e, "complete")
   def handle(%E.TaskDropped{} = e, _metadata), do: release(e, "dropped")
   def handle(%E.TaskArchived{} = e, _metadata), do: release(e, "archived")
@@ -53,6 +56,28 @@ defmodule Oneiroi.Sunna.Wakes.TaskSessions do
     do: line(e, metadata, "merged", %{"sha" => e.sha})
 
   def handle(%E.ActivityDone{} = e, metadata), do: line(e, metadata, "done", %{"pin" => e.pin})
+
+  # The gate act (sunna/queue#29): on the bell of everyone whose step it
+  # changes, the review's holder and the holders of what it guards.
+  def handle(%E.GateDropped{} = e, metadata) do
+    rid = Rules.get(e.review, :id)
+
+    line(Map.put(e, :act, rid), metadata, "gate", %{
+      "words" => Rules.gates_act_words(e.actor, "drop", rid, e.note),
+      "holders" => [Rules.get(e.review, :assignee)],
+      "acts" => List.wrap(e.gated),
+      "by" => Rules.assignee_of_actor(e.actor)
+    })
+  end
+
+  def handle(%E.GateAdded{} = e, metadata) do
+    line(e, metadata, "gate", %{
+      "words" => Rules.gates_act_words(e.actor, "add", e.act, e.note),
+      "holders" => [Rules.get(e.spec, :assignee)],
+      "acts" => List.flatten(Enum.drop(e.layers, e.position + 1) |> Enum.take(1)),
+      "by" => Rules.assignee_of_actor(e.actor)
+    })
+  end
 
   # Triage's lines (sunna/queue#9, #11): a fold tells the step it held
   # and the step that owes its work, live or not; a held close returned

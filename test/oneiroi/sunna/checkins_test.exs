@@ -1,5 +1,5 @@
 defmodule Oneiroi.Sunna.CheckinsTest do
-  @moduledoc "The 36 examples of sunna#259."
+  @moduledoc "The 36 examples of sunna/checkins#3 (A79), run against the schedule that names a template, and the check-in rules beside them."
   use Oneiroi.DataCase, async: false
   use Oban.Testing, repo: Oneiroi.Repo
   alias Oneiroi.AgathosDaimon.Router
@@ -7,7 +7,6 @@ defmodule Oneiroi.Sunna.CheckinsTest do
   alias Oneiroi.Sunna.Checkins.Firings
   alias Oneiroi.Sunna.Commands.ScheduleRouter
   alias Oneiroi.Sunna.Commands.WorkRouter
-  alias Oneiroi.Sunna.Rules.QueueRules
   alias Oneiroi.Sunna.Work.Line
   alias Oneiroi.Sunna.Work.Worker
 
@@ -45,7 +44,7 @@ defmodule Oneiroi.Sunna.CheckinsTest do
 
   defp perform(c), do: Steps.perform(%{"checkin_step" => c.id, "run_id" => run(c).run_id})
 
-  test "01 morning opens and completes once, off the backlog", c do
+  test "A79: checkins#3 example 1: morning opens and completes once, off the backlog", c do
     tick(c)
     assert [t] = tasks(c)
     assert t.checkin["time"] == "07:00"
@@ -73,7 +72,7 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     r
   end
 
-  test "02 competing ticks claim one task and one wake", c do
+  test "A79: checkins#3 example 2: competing ticks claim one task and one wake", c do
     Clock.Fake.advance(3600)
 
     for t <-
@@ -90,7 +89,7 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     assert [_] = occurrences(c)
   end
 
-  test "03 quiet hours hold the claim beyond its late window", c do
+  test "A79: checkins#3 example 3: quiet hours hold the claim beyond its late window", c do
     Sunna.set_quiet_hours(c.id, "23:00", "07:30", c.a)
     tick(c)
     tick(c, 960)
@@ -184,7 +183,7 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     assert [%{checkin: %{"day" => "2027-03-13"}}] = tasks(c)
   end
 
-  test "04 digest waits for compilation or the bound", c do
+  test "A79: checkins#3 example 4: digest waits for compilation or the bound", c do
     Sunna.set_checkin(c.id, "morning", "Morning", "07:00", c.a, parts: ["digest"])
     tick(c)
     assert tasks(c) == []
@@ -198,14 +197,14 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     assert [_, _] = tasks(c)
   end
 
-  test "05 07:40 is a miss with no catch-up", c do
+  test "A79: checkins#3 example 5: 07:40 is a miss with no catch-up", c do
     tick(c, 6000)
     tick(c)
     assert [%{status: "missed"}] = occurrences(c)
     assert tasks(c) == []
   end
 
-  test "06 created after its time waits until tomorrow", c do
+  test "A79: checkins#3 example 6: created after its time waits until tomorrow", c do
     delete(c)
     Clock.Fake.advance(10_800)
     set(c, "08:00")
@@ -215,7 +214,7 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     assert [_] = tasks(c)
   end
 
-  test "07 move before claim freezes the new hour", c do
+  test "A79: checkins#3 example 7: move before claim freezes the new hour", c do
     tick(c, 1800)
     set(c, "08:00")
     tick(c, 1800)
@@ -224,7 +223,7 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     assert [%{checkin: %{"time" => "08:00"}}] = tasks(c)
   end
 
-  test "08 move after claim only changes tomorrow", c do
+  test "A79: checkins#3 example 8: move after claim only changes tomorrow", c do
     tick(c)
     set(c, "09:00")
     tick(c, 7200)
@@ -233,7 +232,7 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     assert [%{checkin: %{"time" => "09:00"}}, _] = tasks(c)
   end
 
-  test "09 moving into the past makes no miss", c do
+  test "A79: checkins#3 example 9: moving into the past makes no miss", c do
     set(c, "11:00")
     tick(c, 14_400)
     set(c, "09:00")
@@ -241,7 +240,7 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     assert occurrences(c) == []
   end
 
-  test "10 recreation keeps the guard, a new key may fire", c do
+  test "A79: checkins#3 example 10: recreation keeps the guard, a new key may fire", c do
     tick(c)
     tick(c)
     delete(c)
@@ -251,7 +250,7 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     assert [%{checkin: %{"key" => "another"}}, _] = tasks(c)
   end
 
-  test "11 westward repeated day does not reopen", c do
+  test "A79: checkins#3 example 11: westward repeated day does not reopen", c do
     Oneiroi.AgathosDaimon.set_timezone(c.id, "America/New_York", c.a)
     tick(c, 21_600)
     Oneiroi.AgathosDaimon.set_timezone(c.id, "America/Los_Angeles", c.a)
@@ -259,7 +258,7 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     assert [_] = tasks(c)
   end
 
-  test "12 eastward jump records a miss in the new zone", c do
+  test "A79: checkins#3 example 12: eastward jump records a miss in the new zone", c do
     Oneiroi.AgathosDaimon.set_timezone(c.id, "America/Los_Angeles", c.a)
     tick(c, 31_800)
     Oneiroi.AgathosDaimon.set_timezone(c.id, "America/New_York", c.a)
@@ -267,7 +266,7 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     assert [%{status: "missed", snapshot: %{"zone" => "America/New_York"}}] = occurrences(c)
   end
 
-  test "13 gap ends at three, the first repeated hour wins", c do
+  test "A79: checkins#3 example 13: gap ends at three, the first repeated hour wins", c do
     for {now, time, expected} <- [
           {~U[2026-03-08 07:00:00Z], "02:30", "2026-03-08T07:00:00Z"},
           {~U[2026-11-01 06:30:00Z], "01:30", "2026-11-01T05:30:00Z"}
@@ -298,7 +297,8 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     })
   end
 
-  test "14 three platform retries then witness reopen a no-turn failure", c do
+  test "A79: checkins#3 example 14: three platform retries then witness reopen a no-turn failure",
+       c do
     tick(c)
 
     for n <- 1..4 do
@@ -318,7 +318,7 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     assert [%{status: "happened"}] = occurrences(c)
   end
 
-  test "15 lost job before start is cut and retried", c do
+  test "A79: checkins#3 example 15: lost job before start is cut and retried", c do
     tick(c)
     r = run(c)
 
@@ -332,7 +332,7 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     assert [%{status: "happened"}] = occurrences(c)
   end
 
-  test "16 lost job after start cannot cut the turn", c do
+  test "A79: checkins#3 example 16: lost job after start cannot cut the turn", c do
     tick(c)
     r = run(c)
     :ok = start(r)
@@ -343,7 +343,7 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     assert run(c).state == "completed"
   end
 
-  test "17 caller left, late end completes the active task", c do
+  test "A79: checkins#3 example 17: caller left, late end completes the active task", c do
     tick(c)
     r = run(c)
     :ok = start(r)
@@ -353,14 +353,15 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     assert [%{status: "complete"}] = tasks(c)
   end
 
-  test "18 completed step refuses retry naming its run", c do
+  test "A79: checkins#3 example 18: completed step refuses retry naming its run", c do
     tick(c)
     perform(c)
     assert {:error, e} = retry(c, run(c))
     assert inspect(e) =~ run(c).run_id
   end
 
-  test "19 relabelled retry uses frozen note and identifies the day", c do
+  test "A79: checkins#3 example 19: relabelled retry uses frozen note and identifies the day",
+       c do
     tick(c)
     r = fail(c)
     set(c, "09:00")
@@ -373,7 +374,8 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     assert note.content =~ "2026-12-10"
   end
 
-  test "20 next tick repairs a crash after claim even after deletion", c do
+  test "A79: checkins#3 example 20: next tick repairs a crash after claim even after deletion",
+       c do
     tick(c, 0)
     Clock.Fake.advance(3600)
     [checkin] = Sunna.Schedules.Service.checkins(c.id)
@@ -421,7 +423,8 @@ defmodule Oneiroi.Sunna.CheckinsTest do
 
   defp page(c), do: Sunna.queue_task(c.h, hd(tasks(c)).number)
 
-  test "21 thread first, all three replies together, no answers required", c do
+  test "A79: checkins#3 example 21: thread first, all three replies together, no answers required",
+       c do
     ids = house(c)
     n = page(c).task.number
     {:ok, [opened]} = Oneiroi.EventStore.read_stream_forward("task-#{c.h}-#{n}", 0, 1)
@@ -436,14 +439,14 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     assert text =~ "The house checks in"
   end
 
-  test "22 held resident skipped with a reason", c do
+  test "A79: checkins#3 example 22: held resident skipped with a reason", c do
     ids = house(c, :held)
     Enum.each(ids, &house_step/1)
     assert page(c).task.status == "complete"
     assert Enum.any?(page(c).history, &(&1.what == "skipped" && &1.note =~ "held"))
   end
 
-  test "23 inactive when the layer runs is skipped", c do
+  test "A79: checkins#3 example 23: inactive when the layer runs is skipped", c do
     ids = house(c)
 
     {:ok, _} =
@@ -459,7 +462,7 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     assert Enum.any?(page(c).history, &(&1.what == "skipped" && &1.note =~ "inactive"))
   end
 
-  test "24 partial retry leaves the thread and other replies alone", c do
+  test "A79: checkins#3 example 24: partial retry leaves the thread and other replies alone", c do
     [_ | others] = house(c)
     r = fail(c)
     Enum.each(others, &house_step/1)
@@ -470,7 +473,8 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     for id <- [c.h | others], do: assert(run(%{id: id}).number == 1)
   end
 
-  test "25 lost house wake cuts only before start, stale job does nothing", c do
+  test "A79: checkins#3 example 25: lost house wake cuts only before start, stale job does nothing",
+       c do
     [_ | others] = house(c)
     r = run(c)
     {:ok, [_]} = cut(r)
@@ -484,7 +488,7 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     for id <- others, do: assert(run(%{id: id}).state == "claimed")
   end
 
-  test "26 house miss recorded, no thread or wakes", c do
+  test "A79: checkins#3 example 26: house miss recorded, no thread or wakes", c do
     {:ok, _} = Oneiroi.Seshat.set_house_checkin(c.a, "evening", "Evening", "19:00")
     Clock.Fake.advance(48_600)
     Oneiroi.Seshat.tick_house_checkins(c.h)
@@ -504,7 +508,8 @@ defmodule Oneiroi.Sunna.CheckinsTest do
       })
   end
 
-  test "27 legacy fired, missed, deferred and house evidence is cited and never retried", c do
+  test "A79: checkins#3 example 27: legacy fired, missed, deferred and house evidence is cited and never retried",
+       c do
     legacy(c)
     job = Actor.new(:job, "old")
     :ok = Firings.miss_checkin(c.id, "morning", "2026-12-09", job)
@@ -529,7 +534,8 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     assert rows == occurrences(c)
   end
 
-  test "28 cutover after a legacy fire opens only tomorrow, unrelated slots stay separate", c do
+  test "A79: checkins#3 example 28: cutover after a legacy fire opens only tomorrow, unrelated slots stay separate",
+       c do
     legacy(c)
     :ok = Sunna.set_free_time(c.id, "10:00", c.a)
     tick(c, 14_400)
@@ -544,7 +550,8 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     assert [%{checkin: %{"day" => "2026-12-11"}}] = tasks(c)
   end
 
-  test "29 delete leaves the failed occurrence retryable indefinitely", c do
+  test "A79: checkins#3 example 29: delete leaves the failed occurrence retryable indefinitely",
+       c do
     tick(c)
     r = fail(c)
     delete(c)
@@ -554,7 +561,8 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     assert [%{status: "complete"}] = tasks(c)
   end
 
-  test "30 a missed or deferred occurrence cannot expire, the next claim drops first", c do
+  test "A79: checkins#3 example 30: a missed or deferred occurrence cannot expire, the next claim drops first",
+       c do
     tick(c)
     r = fail(c)
     tick(c, 88_800)
@@ -569,7 +577,7 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     assert [%{status: "expired"}, %{status: "missed"}, %{status: "open"}] = occurrences(c)
   end
 
-  test "31 delayed wake of a cut run cannot start beside run two", c do
+  test "A79: checkins#3 example 31: delayed wake of a cut run cannot start beside run two", c do
     tick(c)
     r = run(c)
     {:ok, [_]} = cut(r)
@@ -580,7 +588,7 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     assert page(c).task.status == "complete"
   end
 
-  test "32 start racing cut has one winner", c do
+  test "A79: checkins#3 example 32: start racing cut has one winner", c do
     tick(c)
     r = run(c)
 
@@ -591,7 +599,7 @@ defmodule Oneiroi.Sunna.CheckinsTest do
              (match?({:error, _}, one) and match?({:ok, [_]}, two))
   end
 
-  test "33 failed turn reopens under run two through the bell", c do
+  test "A79: checkins#3 example 33: failed turn reopens under run two through the bell", c do
     tick(c)
     Fake.clear(for: c.id)
     Fake.fail(:transport, for: c.id)
@@ -607,7 +615,7 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     assert page(c).task.status == "complete"
   end
 
-  test "34 running and unreadable runs are refused by name", c do
+  test "A79: checkins#3 example 34: running and unreadable runs are refused by name", c do
     tick(c)
     r = run(c)
     :ok = start(r)
@@ -633,7 +641,8 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     assert run(c).number == 1
   end
 
-  test "35 unrecorded end is visible on task and retry until expiry", c do
+  test "A79: checkins#3 example 35: unrecorded end is visible on task and retry until expiry",
+       c do
     tick(c)
     Clock.Fake.advance(5)
     r = run(c)
@@ -652,7 +661,8 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     assert Steps.work(c.id).checkin_runs[r.run_id].state == "running"
   end
 
-  test "36 two starts in either order, running, failed or completed, one recorded turn", c do
+  test "A79: checkins#3 example 36: two starts in either order, running, failed or completed, one recorded turn",
+       c do
     for {first, _second} <- [{"a", "b"}, {"b", "a"}],
         state <- ["running", "failed", "completed"] do
       key = first <> state
@@ -706,7 +716,7 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     old = Sunna.queue_task(c.h, r.task)
     assert old.task.status == "dropped"
     assert [[%{status: "active"}]] = old.layers
-    assert Enum.any?(old.history, &(&1.what == "check-in completed"))
+    assert Enum.any?(old.history, &(&1.what == "run completed"))
     refute Enum.any?(old.history, &String.contains?(&1.note || "", "end unrecorded"))
   end
 
@@ -790,84 +800,8 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     assert {:ok, _} = Commanded.EventStore.read_snapshot(Oneiroi.Commanded, stream)
     :ok = Aggregate.shutdown(Oneiroi.Commanded, Sunna.Queue.Household, stream)
     assert :ok = Claims.resident_tick(c.id)
-    assert [] = Sunna.queue_templates(c.h)
+    # The templates are ordinary household templates (sunna/checkins#9).
+    assert ["house-checkin", "resident-checkin"] = Enum.map(Sunna.queue_templates(c.h), & &1.name)
     assert [_] = tasks(c)
-  end
-
-  # Replay definitions written before these names were reserved.
-  defp existing(c, event) do
-    stream = "queue-" <> c.h
-
-    data = %EventStore.EventData{
-      event_type: Atom.to_string(event.__struct__),
-      data: event,
-      metadata: %{}
-    }
-
-    :ok = Oneiroi.EventStore.append_to_stream(stream, 0, [data])
-
-    :ok =
-      Commanded.Subscriptions.wait_for(Oneiroi.Commanded, stream, 1,
-        consistency: ["sunna_queue"],
-        timeout: 10_000
-      )
-  end
-
-  test "a member's check-ins project refuses provisioning before cutover", c do
-    existing(c, %Sunna.Events.Queue.ProjectOpened{
-      id: c.h,
-      actor: c.a,
-      at: Clock.now(),
-      slug: "check-ins",
-      name: "Mine",
-      owner: "witness:" <> c.h
-    })
-
-    assert {:error, %{site: :sunna_checkin_provision} = error} =
-             Claims.resident_tick(c.id)
-
-    assert inspect(error) =~ "project name check-ins"
-    assert [] = tasks(c)
-  end
-
-  for name <- ~w(resident-checkin house-checkin) do
-    test "a member's #{name} stays listed and refuses provisioning", c do
-      name = unquote(name)
-
-      {:ok, layers} =
-        QueueRules.template_layers([[%{type: "checkin-reply", name: "Check in"}]])
-
-      existing(c, %Sunna.Events.Queue.TemplateDefined{
-        id: c.h,
-        actor: c.a,
-        at: Clock.now(),
-        name: name,
-        title: "Mine",
-        layers: layers
-      })
-
-      assert {:error, %{site: :sunna_checkin_provision} = error} =
-               Oneiroi.Seshat.tick_house_checkins(c.h)
-
-      assert inspect(error) =~ "template name #{name}"
-      assert [%{name: ^name, title: "Mine"}] = Sunna.queue_templates(c.h)
-    end
-  end
-
-  test "an unexpected platform template shape refuses by name", c do
-    existing(c, %Sunna.Events.Queue.TemplateDefined{
-      id: c.h,
-      actor: Actor.new(:job, "checkins"),
-      at: Clock.now(),
-      name: "house-checkin",
-      title: "Old",
-      layers: [[%{type: "old", name: "Old"}]]
-    })
-
-    assert {:error, %{site: :sunna_checkin_provision} = error} =
-             Claims.resident_tick(c.id)
-
-    assert inspect(error) =~ "house-checkin"
-    assert [] = Sunna.queue_templates(c.h)
   end
 end

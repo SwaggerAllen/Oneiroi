@@ -183,6 +183,16 @@ defmodule Oneiroi.Sunna.Wake do
   @callback session_working?(resident_id :: String.t(), session_key :: String.t()) :: boolean()
 
   @doc """
+  One operation on a resident's `work/` files (seshat/kinds#2,
+  sunna/queue#39, #40), for a plugin step's run: `:setup`, `:read`,
+  `:put_fields`, `:pin`, `:listing` or `:slug`, as the library's
+  `work_files/3` takes them. The files are the library's, which the
+  brain reads and this system does not.
+  """
+  @callback work_files(resident_id :: String.t(), op :: atom(), args :: map()) ::
+              {:ok, term()} | {:error, term()}
+
+  @doc """
   The head a held approval is checked against as it is taken up
   (sunna/queue#7), read where the repositories are: `{:ok, sha}`;
   `:none` where no head is read for what the citation names, so the pin
@@ -222,6 +232,7 @@ defmodule Oneiroi.Sunna.Wake do
                       task_doc_pin: 2,
                       task_posts_since: 3,
                       task_posted_since?: 4,
+                      work_files: 3,
                       wake_for: 5,
                       queue_head_read: 2,
                       session_working?: 2,
