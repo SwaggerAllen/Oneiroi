@@ -65,6 +65,11 @@ turn.
   - **Use:** how retrieval has used each target (considered, returned,
     read, used, last used; `GET /retrieval`), shown only when the server
     answers it, as before.
+  - **Not built (proposed, client#54 to client#57):** a turn's whole
+    learning record on a page of its own (`memory/turn/<turn_ref>`), reached
+    by **The whole record** from Latest turn evidence and from chat's
+    Memory evidence; and the cutover record (`memory/cutover`), reached
+    from a line at the foot of Use. Both read on open, neither writes.
   - A search over the line and summary, and a filter by each active tag
     (`GET /tags`), over the view's rows; on All they read the pages
     loaded so far, and the page says older ones may match too.
@@ -253,9 +258,12 @@ origin paths where recorded. When the turn has a learning record it shows
 the feedback reading, the target's use citation and the before and after
 weights of the connections it changed (kumbukumbu#219 and kumbukumbu#220).
 Witness views follow ordinary metadata rights and exclude every
-resident-private target, count, path and delta under brain#222. Existing
-learning presentation work owns its UI. This transfer supplies its data
-and authorization contract.
+resident-private target, count, path and delta under brain#222. The rest
+of its learning presentation is client#54 to client#57's, proposed and not
+built: the reading in words, the refused names, the duplicates, the
+record's time, a failure to settle, bookmark links and The whole record;
+kumbukumbu#219, kumbukumbu#220 and kumbukumbu/edges#4 hold its data and
+its authorization.
 
 The Use tab lists house records beside her own, under their house
 citations at unit and revision grain (kumbukumbu#235). A read alone
