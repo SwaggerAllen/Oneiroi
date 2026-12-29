@@ -253,6 +253,9 @@ defmodule Oneiroi.Sunna.TaskPageActionsTest do
         :ok = Service.drop(c.h, n, "not wanted", c.l)
         n
       end,
+      "coder step, another's task" => fn c ->
+        open(c, [[%{name: "Build", type: "implement", assignee: c.a_cc}], [review(c.a_w)]], c.s)
+      end,
       "coder step" => fn c ->
         open(c, [[%{name: "Build", type: "implement", assignee: c.a_cc}], [review(c.a_w)]])
       end,
@@ -667,6 +670,7 @@ defmodule Oneiroi.Sunna.TaskPageActionsTest do
               "review before gated work",
               "merge review without a pull request",
               "coder step",
+              "coder step, another's task",
               "question open",
               "waits on a task"
             ] do
