@@ -20,7 +20,16 @@ defmodule OneiroiWeb.DocumentContextController do
   operation(:show,
     summary:
       "Around one document, by its citation (<slug>:<path> for a resident's, house/<slug>:doc/<path> for the house's, a pin allowed): its thread in her own threads (mine), its thread in the house (house, for a house document or her file's shared copy), the tasks it belongs to, and the review of it open for the caller",
-    parameters: [citation: [in: :query, type: :string, required: true]],
+    parameters: [
+      citation: [in: :query, type: :string, required: true],
+      review: [
+        in: :query,
+        type: :string,
+        required: false,
+        description:
+          "one review activity, `<task>.<act>` (sunna/queue#3): the context answers for it alone, or for no review with the hold saying why, never another review of the document"
+      ]
+    ],
     responses: [
       ok:
         {"the context", "application/json",
@@ -33,28 +42,98 @@ defmodule OneiroiWeb.DocumentContextController do
     key = Sunna.queue_doc_key(citation)
     actor = actor(conn)
     household = Gaia.household_of(actor)
+    named = blank(params["review"])
 
     case Seshat.house_citation(key) do
       {:ok, _} ->
         case Seshat.household_participation(actor) do
-          {:ok, _} -> context(conn, citation, key, actor, household)
+          {:ok, _} -> context(conn, citation, key, actor, household, named)
           {:error, e} -> error(conn, 403, e)
         end
 
       :error ->
-        context(conn, citation, key, actor, household)
+        context(conn, citation, key, actor, household, named)
     end
   end
 
-  defp context(conn, citation, key, actor, household) do
-    {mine, house_path, resident} = place(conn, key)
+  defp blank(v) when is_binary(v), do: if(String.trim(v) == "", do: nil, else: String.trim(v))
+  defp blank(_none), do: nil
+
+  # A read naming no activity: the first open review of the document
+  # for the caller, as sunna#110 has it. A read naming one: that
+  # activity alone, or no review with its hold (sunna/queue#3).
+  defp context(conn, citation, key, actor, household, nil) do
     open_review = if(household, do: review(household, Sunna.queue_me(actor), key))
+    answer(conn, citation, key, actor, household, open_review, nil, nil)
+  end
+
+  defp context(conn, citation, key, actor, household, named) do
+    case bind(conn, household, Sunna.queue_me(actor), named, key) do
+      {:ok, binding} ->
+        card = card(household, binding.task, binding.act)
+        answer(conn, citation, key, actor, household, card, binding, binding.revision)
+
+      {:none, hold} ->
+        answer(conn, citation, key, actor, household, nil, none(named, hold), nil)
+    end
+  end
+
+  defp bind(_conn, nil, _me, named, _key),
+    do:
+      {:none,
+       %{
+         kind: "no_such_activity",
+         words: "you are in no household, so #{named} is no review of yours"
+       }}
+
+  defp bind(conn, household, me, named, key) do
+    case Integer.parse(named) do
+      {task, "." <> _} when task > 0 ->
+        Oneiroi.Brain.queue_review_binding(household, me, task, named, key, readers(conn))
+
+      _not_an_activity ->
+        {:none, %{kind: "no_such_activity", words: "#{named} names no activity (<task>.<act>)"}}
+    end
+  end
+
+  defp none(named, hold),
+    do: %{
+      activity: named,
+      hold: hold,
+      revision: nil,
+      readable: false,
+      unreadable: nil,
+      authorizes: nil,
+      state: nil,
+      controls: nil
+    }
+
+  defp readers(conn), do: Gaia.witnessed_residents(actor(conn).id)
+
+  defp card(household, task, act) do
+    household
+    |> Sunna.queue_activities(%{task: task})
+    |> Enum.find(&(&1.act == act))
+  end
+
+  defp answer(conn, citation, key, _actor, household, open_review, binding, bound_revision) do
+    actor = actor(conn)
+    {mine, house_path, resident} = place(conn, key)
 
     json(conn, %{
       citation: key,
-      # The revision the screen shows (sunna#110, #112): an open review's
-      # by its own artifact, as its decision reads it; else the screen's.
-      revision: revision(household, (open_review && open_review.artifact) || citation),
+      # The revision the screen shows (sunna#110, #112): a named review's
+      # as its decision reads it (sunna/queue#3); an open review's by its
+      # own artifact; else the screen's.
+      revision:
+        if(is_map(binding) and not Map.has_key?(binding, :hold),
+          do: bound_revision,
+          else: revision(household, (open_review && open_review.artifact) || citation)
+        ),
+      # The named review's binding (sunna/queue#3): its revision, whether
+      # the screen can display it, what approving authorizes and each
+      # decision's hold; or the hold saying why there is none here.
+      binding: binding && binding_view(binding),
       resident_id: resident,
       mine: mine,
       house: house_thread(actor, house_path),
@@ -68,6 +147,20 @@ defmodule OneiroiWeb.DocumentContextController do
       merge: merge(household, open_review)
     })
   end
+
+  defp binding_view(%{hold: _} = none), do: none
+
+  defp binding_view(b),
+    do: %{
+      activity: b.act,
+      hold: nil,
+      revision: b.revision,
+      readable: b.readable,
+      unreadable: b.unreadable,
+      authorizes: b.authorizes,
+      state: b.state,
+      controls: b.controls
+    }
 
   defp merge(household, %{type: "review", task: task}) when is_binary(household) do
     case Sunna.queue_task(household, task) do
