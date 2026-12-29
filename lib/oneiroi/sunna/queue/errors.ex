@@ -63,6 +63,12 @@ defmodule Oneiroi.Sunna.Queue.Errors do
        "the template reset is only for a task that has not started (sunna#205): it has an approval, an answer, a filled slot, a finished activity, a taken step or an open question",
        remedy:
          "reset its documents first, which rebuilds it as not started, or leave it on its version"},
+      {:sunna_queue_restore_refused,
+       "a dropped task is restored only by its owner or a witness, on the house queue, when it was dropped unstarted and is not archived, a check-in's or a delegated session's (sunna/queue#19)",
+       remedy: "read the reason the answer names; open a new task for work that had started"},
+      {:sunna_queue_house_only,
+       "this act is the house queue's alone; a succession workspace's queue is as it was (sunna/queue#20)",
+       remedy: "call it without space: succession, on the house queue"},
       {:sunna_queue_reset_no_template,
        "the template reset rebuilds a task from its template's current version, and this task was opened from no template (sunna#205)",
        remedy: "name a template of the house's to reset it onto, or edit its layers instead"},

@@ -175,7 +175,13 @@
   "lib/oneiroi/brain/queue/house_queue.ex (promote) - household_promote with task+act",
   "lib/oneiroi/gaia.ex, gaia/household/charter.ex, gaia/house_settings.ex, gaia/household/attention.ex, gaia/errors.ex - household_post ballot, household_watch",
   "lib/oneiroi/kumbukumbu/letters/react_rules.ex, kumbukumbu/letters.ex - household_react glyph",
-  "Handlers read with no shape rows: household_search, household_unpromote, household_sign, household_turns, household_register, turn_end, wake_log_read."
+  "Handlers read with no shape rows: household_search, household_unpromote, household_sign, household_turns, household_register, turn_end, wake_log_read.",
+  "Files read (T258, the batch writes and residents' triage acts):",
+  "lib/oneiroi/brain/queue/queue_tools.ex: the specs of queue_batch_make queue_batch_edit queue_batch_open queue_batch_close queue_batch_delete queue_task_priority queue_task_list queue_batch_place queue_batch_unplace queue_backlog_move queue_bulk queue_restore queue_task_reset",
+  "lib/oneiroi/sunna/queue/actions.ex: validate/check_values/valid?/levels for all of the above",
+  "lib/oneiroi/sunna/queue/triage.ex: move (batch_place, batch_unplace, backlog_move, batch_open, batch_close), bulk (groups, limit, drop), restore, priority",
+  "lib/oneiroi/sunna/backlog/board_decisions.ex, board.ex: batch_make, batch_edit (name, rule, preview binding), batch_delete (note), task priority",
+  "Handlers with no shape rows: queue_batch_open, queue_batch_close, queue_batch_delete (note required in its spec), queue_restore, queue_task_reset (every refusal reads the task or template as it stands)."
  ],
  "rules": [
   {
@@ -10944,6 +10950,252 @@
    "valid": {
     "action": "get",
     "slug": "the-bake-off"
+   }
+  },
+  {
+   "key": "queue_batch_make",
+   "rule": "{position} is top or bottom.",
+   "source": "lib/oneiroi/sunna/queue/actions.ex:175",
+   "words": "Invalid position for batch_make",
+   "call": {
+    "action": "batch_make",
+    "name": "Next",
+    "position": "middle"
+   },
+   "valid": {
+    "action": "batch_make",
+    "name": "Next",
+    "position": "top"
+   }
+  },
+  {
+   "key": "queue_batch_make",
+   "rule": "{name} is at most 80 characters.",
+   "source": "lib/oneiroi/sunna/backlog/board_decisions.ex:120",
+   "words": "Invalid batch name (limit 80 characters)",
+   "call": {
+    "action": "batch_make",
+    "name": {
+     "$repeat": "x",
+     "n": 81
+    }
+   },
+   "valid": {
+    "action": "batch_make",
+    "name": "Next"
+   }
+  },
+  {
+   "key": "queue_batch_make",
+   "rule": "{preview} is given only with {rule}: a rule is saved against the preview {call:queue_batch_preview} returned for it.",
+   "source": "lib/oneiroi/sunna/backlog/board_decisions.ex:239",
+   "words": "Supply rule with preview",
+   "call": {
+    "action": "batch_make",
+    "name": "Next",
+    "preview": "abc"
+   },
+   "valid": {
+    "action": "batch_make",
+    "name": "Next"
+   }
+  },
+  {
+   "key": "queue_batch_edit",
+   "rule": "at least one of {name} and {rule} is given.",
+   "source": "lib/oneiroi/sunna/backlog/board_decisions.ex:226",
+   "words": "Supply name or rule",
+   "call": {
+    "action": "batch_edit",
+    "batch": 3
+   },
+   "valid": {
+    "action": "batch_edit",
+    "batch": 3,
+    "name": "Next"
+   }
+  },
+  {
+   "key": "queue_batch_edit",
+   "rule": "{name} is at most 80 characters.",
+   "source": "lib/oneiroi/sunna/backlog/board_decisions.ex:120",
+   "words": "Invalid batch name (limit 80 characters)",
+   "call": {
+    "action": "batch_edit",
+    "batch": 3,
+    "name": {
+     "$repeat": "x",
+     "n": 81
+    }
+   },
+   "valid": {
+    "action": "batch_edit",
+    "batch": 3,
+    "name": "Next"
+   }
+  },
+  {
+   "key": "queue_batch_edit",
+   "rule": "{preview} is given only with {rule}: a rule is saved against the preview {call:queue_batch_preview} returned for it.",
+   "source": "lib/oneiroi/sunna/backlog/board_decisions.ex:239",
+   "words": "Supply rule with preview",
+   "call": {
+    "action": "batch_edit",
+    "batch": 3,
+    "name": "Next",
+    "preview": "abc"
+   },
+   "valid": {
+    "action": "batch_edit",
+    "batch": 3,
+    "name": "Next"
+   }
+  },
+  {
+   "key": "queue_task_priority",
+   "rule": "{priority} is 1 (Now), 2 (Next), 3 (Soon), 4 (Later) or 5 (Maybe never), or none to clear it.",
+   "source": "lib/oneiroi/sunna/queue/actions.ex:166",
+   "words": "Priority is 1 (Now), 2 (Next), 3 (Soon), 4 (Later) or 5 (Maybe never), or none to clear it",
+   "call": {
+    "action": "task_priority",
+    "task": 12,
+    "priority": "7"
+   },
+   "valid": {
+    "action": "task_priority",
+    "task": 12,
+    "priority": "2"
+   }
+  },
+  {
+   "key": "queue_task_list",
+   "rule": "{priority} is 1 to 5 or none; {batch} is a batch's number or none.",
+   "source": "lib/oneiroi/sunna/queue/actions.ex:99",
+   "words": "Invalid priority for task_list",
+   "call": {
+    "action": "task_list",
+    "priority": "9"
+   },
+   "valid": {
+    "action": "task_list",
+    "priority": "1",
+    "batch": "none"
+   }
+  },
+  {
+   "key": "queue_batch_place",
+   "rule": "{tasks} names at least one task; {at} is top or bottom.",
+   "source": "lib/oneiroi/sunna/queue/actions.ex:168",
+   "words": "Invalid tasks for batch_place",
+   "call": {
+    "action": "batch_place",
+    "batch": 3,
+    "tasks": [
+     12
+    ],
+    "at": "middle"
+   },
+   "valid": {
+    "action": "batch_place",
+    "batch": 3,
+    "tasks": [
+     12
+    ],
+    "at": "top"
+   }
+  },
+  {
+   "key": "queue_batch_unplace",
+   "rule": "{tasks} names at least one task.",
+   "source": "lib/oneiroi/sunna/queue/actions.ex:168",
+   "words": "Invalid tasks for batch_unplace",
+   "call": {
+    "action": "batch_unplace",
+    "tasks": []
+   },
+   "valid": {
+    "action": "batch_unplace",
+    "tasks": [
+     12
+    ]
+   }
+  },
+  {
+   "key": "queue_backlog_move",
+   "rule": "one of {to} (top or bottom), {before} and {after} says where it goes; {before} and {after} each name an entry as {\"batch\": n} or {\"task\": n}.",
+   "source": "lib/oneiroi/sunna/queue/triage.ex:312",
+   "words": "Supply to (top or bottom), before or after",
+   "call": {
+    "action": "backlog_move",
+    "task": 12
+   },
+   "valid": {
+    "action": "backlog_move",
+    "task": 12,
+    "to": "top"
+   }
+  },
+  {
+   "key": "queue_backlog_move",
+   "rule": "an entry is never moved before or after itself.",
+   "source": "lib/oneiroi/sunna/queue/triage.ex:319",
+   "words": "An entry is not moved before or after itself",
+   "call": {
+    "action": "backlog_move",
+    "task": 12,
+    "before": {
+     "task": 12
+    }
+   },
+   "valid": {
+    "action": "backlog_move",
+    "task": 12,
+    "before": {
+     "task": 9
+    }
+   }
+  },
+  {
+   "key": "queue_backlog_move",
+   "rule": "{batch} or {task} names the entry moved.",
+   "verb": false,
+   "source": "lib/oneiroi/sunna/queue/triage.ex:341",
+   "words": "is not an entry of the backlog",
+   "call": {
+    "action": "backlog_move",
+    "to": "top"
+   },
+   "valid": {
+    "action": "backlog_move",
+    "batch": 3,
+    "to": "top"
+   }
+  },
+  {
+   "key": "queue_bulk",
+   "rule": "{groups} is a non-empty list; each group names its tasks (a non-empty list of task numbers) and at least one change among template, add, remove, priority, batch (with at or after), out and drop; a drop is alone in its group, its value the note; at most 50 tasks in all.",
+   "source": "lib/oneiroi/sunna/queue/triage.ex:849",
+   "words": "Supply groups, a list of {tasks, changes}",
+   "call": {
+    "action": "bulk",
+    "groups": [
+     {
+      "tasks": [
+       12
+      ]
+     }
+    ]
+   },
+   "valid": {
+    "action": "bulk",
+    "groups": [
+     {
+      "tasks": [
+       12
+      ],
+      "priority": "2"
+     }
+    ]
    }
   }
  ]
