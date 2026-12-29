@@ -87,18 +87,30 @@ defmodule Oneiroi.Brain.Toolkit.Common do
   # one, "a chain cannot fork replace the head of the chain" (fixture run
   # 41240586421, turn 12).
   # A refusal that can name what failed says it first (sunna#121): the
-  # step, the document, what it lacks, before the rule it broke.
+  # step, the document, what it lacks, before the rule it broke. A named
+  # part its check gives as the whole reason (`whole: true`) is said
+  # alone: the kind's general rule after it would recite the rulebook
+  # (brain/toolkit#2).
   def text({:error, %{meaning: meaning, remedy: remedy} = e}) do
-    named =
+    details =
       case e do
-        %{details: details} when is_list(details) -> Keyword.get(details, :named)
-        _none -> nil
+        %{details: details} when is_list(details) -> details
+        _none -> []
       end
 
+    named = Keyword.get(details, :named)
+
     lead =
-      if is_binary(named),
-        do: sentence(upcase_first(named)) <> " " <> sentence(upcase_first(meaning)),
-        else: sentence(meaning)
+      cond do
+        is_binary(named) and Keyword.get(details, :whole) == true ->
+          sentence(upcase_first(named))
+
+        is_binary(named) ->
+          sentence(upcase_first(named)) <> " " <> sentence(upcase_first(meaning))
+
+        true ->
+          sentence(meaning)
+      end
 
     not_done() <> lead <> " " <> sentence(upcase_first(remedy))
   end

@@ -132,7 +132,8 @@ defmodule Oneiroi.Sunna.Checkins.History do
       nil ->
         {:error,
          Error.new(:sunna_no_such_checkin, :sunna_checkin_legacy,
-           named: "No recorded run to retry. Legacy check-ins cannot be retried."
+           named: "No recorded run to retry. Legacy check-ins cannot be retried.",
+           whole: true
          )}
 
       r ->

@@ -265,7 +265,8 @@ defmodule Oneiroi.Sunna.Queue.Task do
       {:error,
        Error.new(:sunna_queue_not_ready, :sunna_queue_schedule_runs_step,
          named:
-           "The schedule runs this step and the platform ends it. Retry a failed or blocked step."
+           "The schedule runs this step and the platform ends it. Retry a failed or blocked step.",
+         whole: true
        )}
 
   defp dispatch_part(Rests, s, c), do: Rests.execute(s, c)

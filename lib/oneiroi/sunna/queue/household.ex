@@ -838,7 +838,8 @@ defmodule Oneiroi.Sunna.Queue.Household do
   defp stale_backlog do
     {:error,
      Error.new(:sunna_queue_invalid, :sunna_queue_stale_backlog,
-       named: "The backlog changed. Read the current order before trying again."
+       named: "The backlog changed. Read the current order before trying again.",
+       whole: true
      )}
   end
 

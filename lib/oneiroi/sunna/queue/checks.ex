@@ -174,16 +174,21 @@ defmodule Oneiroi.Sunna.Queue.Checks do
   end
 
   defp ran_out_words(act),
-    do: "#{act} ran out of runs: a witness gives the runs back on its task, and that reopens it"
+    do: "#{act} ran out of runs: a witness gives the runs back on its task, and that reopens it."
 
   defp spent_refusal(%C.MoveToOwnLayer{}, named),
     do:
       Error.new(:sunna_queue_runs_not_given_back, :sunna_queue_own_layer_out_of_runs,
-        named: named
+        named: named,
+        whole: true
       )
 
   defp spent_refusal(_reopen, named),
-    do: Error.new(:sunna_queue_runs_not_given_back, :sunna_queue_reopen_out_of_runs, named: named)
+    do:
+      Error.new(:sunna_queue_runs_not_given_back, :sunna_queue_reopen_out_of_runs,
+        named: named,
+        whole: true
+      )
 
   # ---- the check, nothing written ----
 
@@ -237,18 +242,24 @@ defmodule Oneiroi.Sunna.Queue.Checks do
 
   @doc """
   A refusal in the words a press shows (sunna#121, #131): what it names
-  first, then what it means. The list's reasons and a refused move's
+  first, then what it means. A named part its check gives as the whole
+  reason (`whole: true`) is said alone, never followed by its kind's
+  general rule (sunna/queue#45). The list's reasons and a refused move's
   answer both say it so.
   """
   @spec words(Error.t()) :: String.t()
   def words(%{details: details, meaning: meaning}) when is_list(details) do
     case Keyword.get(details, :named) do
-      named when is_binary(named) -> "#{named}: #{meaning}"
+      named when is_binary(named) -> if whole?(details), do: named, else: "#{named}: #{meaning}"
       _none -> meaning
     end
   end
 
   def words(%{meaning: meaning}), do: meaning
+
+  @doc "Whether a refusal's check gave its named part as the whole reason (sunna/queue#45)."
+  @spec whole?(keyword()) :: boolean()
+  def whole?(details) when is_list(details), do: Keyword.get(details, :whole) == true
 
   # ---- members by name ----
 

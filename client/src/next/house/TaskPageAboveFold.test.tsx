@@ -157,6 +157,9 @@ describe('the task page above the fold (client#52, client#53)', () => {
     const block = await screen.findByLabelText('Now 1.2');
     const finish = within(block).getByRole('button', { name: 'Finish…' });
     expect(finish.getAttribute('aria-disabled')).toBe('true');
+    // Held, the primary action reads disabled: never the primary fill.
+    expect(finish.className).not.toContain(css.primary);
+    expect(finish.className).toContain(css.secondary);
     const reason = document.getElementById(finish.getAttribute('aria-describedby') ?? '');
     expect(reason?.textContent).toBe(closeWaits('1.2', '1.2/q1', 'Andrew'));
     finish.focus();

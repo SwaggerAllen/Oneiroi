@@ -546,7 +546,8 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
       do:
         {:error,
          Error.new(:sunna_queue_release_by_platform, :sunna_queue_finish_release,
-           named: platform_words(act)
+           named: platform_words(act),
+           whole: true
          )},
       else: :ok
   end
@@ -570,8 +571,8 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
   defp platform_words(act) do
     if Rules.plugins_key(act) == "queue.release",
       do:
-        "#{act.id} is a release: the platform settles it once main contains the commit that merged its pull request; skip it with a note instead",
-      else: "#{act.id} is finished by the platform as its run ends; skip it with a note instead"
+        "#{act.id} is a release: the platform settles it once main contains the commit that merged its pull request; skip it with a note instead.",
+      else: "#{act.id} is finished by the platform as its run ends; skip it with a note instead."
   end
 
   # Scarlett's second guard: a promotion to the house is finished only by

@@ -465,6 +465,10 @@ An assign to the present holder changed nothing a person meant to change, yet it
 
 Waive all with no review held set a standing waiver that waived nothing now and might waive a review assigned later without her having seen the task as a reviewer. Refusing it keeps the standing waiver something a reviewer sets.
 
+## #45
+
+Appending the kind's general meaning after a reason that had already said what applies made the reader's words recite the rulebook, or another rule entirely: an assign to the step's own holder read as a malformed queue entry, a refused finish of a check-in reply as a release waiting on main, and the out-of-runs refusal as its whole decision with its citations. A named part given as the whole reason has said what applies; the kind's meaning is for a refusal that names only a part. Reading it off the punctuation was tried and failed: a mark's question ends in a question mark and names only the mark, whose meaning the reader still needs.
+
 ## #44
 
 The holds of sunna/queue#3 were a second copy of the decide route's rules, read from the same evidence, and a second copy drifts: its task-wait hold refused a decision the route takes by hand (sunna/queue#8), and its merge-wait hold refused a second approval the route takes at a pushed head (sunna#118). Read from the one check the route runs (sunna/queue#22), each control holds exactly what a press would be refused, in the words the refusal would give, so the screen, the card and the task's pages cannot disagree. The two holds kept as the read's own are facts the check cannot see: whether the platform reads a revision at all, and a standing waiver that acts later.

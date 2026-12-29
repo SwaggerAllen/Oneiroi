@@ -164,8 +164,9 @@ defmodule Oneiroi.Sunna.Queue.Task.Holders do
   defp not_the_holder(%{assignee: holder}, holder),
     do:
       {:error,
-       Error.new(:sunna_queue_invalid, :sunna_queue_assign_already_holder,
+       Error.new(:sunna_queue_already_holder, :sunna_queue_assign_already_holder,
          named: "It is already #{holder}'s.",
+         whole: true,
          shown: %{holder: holder}
        )}
 

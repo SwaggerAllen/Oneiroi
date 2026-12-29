@@ -21,7 +21,8 @@ export function Reasons({ lines }: { lines: { id: string; words: string }[] }) {
 /**
  * One action's button: pressed, it runs or opens its form; disabled by
  * the list, it stays focusable, aria-disabled, and names its reasons by
- * aria-describedby. A press in flight reads "Saving…".
+ * aria-describedby. A press in flight reads "Saving…". A held action
+ * never wears the primary fill: it reads disabled, as a secondary.
  */
 export function ActionButton({ a, label, onPress, primary = false, quiet = false, describedBy, saving = false, expanded }: { a: QueueAction; label: string; onPress: () => void; primary?: boolean; quiet?: boolean; describedBy?: string; saving?: boolean; expanded?: boolean }) {
   const held = !a.enabled;
@@ -29,7 +30,7 @@ export function ActionButton({ a, label, onPress, primary = false, quiet = false
     <button
       type="button"
       data-action={a.action}
-      className={`${primary ? css.primary : quiet ? css.quiet : css.secondary}${held ? ` ${w.held}` : ''}`}
+      className={`${primary && !held ? css.primary : quiet ? css.quiet : css.secondary}${held ? ` ${w.held}` : ''}`}
       aria-disabled={held || saving ? 'true' : undefined}
       aria-describedby={held ? describedBy : undefined}
       aria-expanded={expanded}
@@ -45,14 +46,15 @@ export function ActionButton({ a, label, onPress, primary = false, quiet = false
 /**
  * A form's confirm: it says what is missing while a required input is
  * empty, "Saving…" while the press is in flight, and its own words
- * otherwise; it presses only when nothing is missing.
+ * otherwise; it presses only when nothing is missing, and until then
+ * it never wears the primary fill.
  */
 export function ConfirmButton({ label, missing, saving, onPress, primary = true }: { label: string; missing: string | null; saving: boolean; onPress: () => void; primary?: boolean }) {
   const held = !!missing || saving;
   return (
     <button
       type="button"
-      className={`${primary ? css.primary : css.secondary}${missing ? ` ${w.held}` : ''}`}
+      className={`${primary && !missing ? css.primary : css.secondary}${missing ? ` ${w.held}` : ''}`}
       aria-disabled={held ? 'true' : undefined}
       onClick={() => {
         if (!held) onPress();

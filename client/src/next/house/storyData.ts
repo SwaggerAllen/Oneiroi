@@ -1359,7 +1359,7 @@ export const markedMarker = marked([], [can('mark_withdraw'), can('mark_concern'
 export const proceededHolder = withActions({ ...markedHolder, task: { ...markedHolder.task, mark: null } }, { '1.2': [can('take'), can('block')] }, [can('note')]);
 
 // The server's words for S1's refusal (sunna/work#7).
-const OUT = '1.2 ran out of runs: a witness gives the runs back on its task, and that reopens it: an activity blocked for running out of runs reopens only when a witness gives its runs back on its task, and a give-back needs runs to give back (sunna/work#7, #8)';
+const OUT = '1.2 ran out of runs: a witness gives the runs back on its task, and that reopens it.';
 const outOfRunsStep = lilysPage({ status: 'blocked', view: 'blocked', reason: 'out of runs: 20 of 20 runs since it last moved' });
 /** Example 10: her step blocked out of runs: her Reopen… disabled saying a witness gives the runs back; the witness's Give the runs back. */
 export const outOfRunsHers = withActions(outOfRunsStep, { '1.2': [cannot('reopen', OUT)] }, [can('note')]);
