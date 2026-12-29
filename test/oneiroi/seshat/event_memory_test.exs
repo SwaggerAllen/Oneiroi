@@ -3792,6 +3792,151 @@ defmodule Oneiroi.Seshat.EventMemoryTest do
              EventView.occurrence(doc(c, n).event, occ_id(held))
   end
 
+  # ---- 65.10r9: recall and slots (kumbukumbu/memory#13, #14) ----
+
+  defp considered(c, n, obs, considered) do
+    Nouns.write(
+      c.id,
+      %{
+        "op" => "candidate",
+        "noun" => n,
+        "part" => obs,
+        "considered" => considered,
+        "source" => c.source
+      },
+      c.actor,
+      "people"
+    )
+  end
+
+  defp holiday(c, n),
+    do:
+      observe(c, n, "Rough, the one before the holiday", %{
+        "refers" => "the one before the holiday",
+        "observed" => "2026-12-28T10:00:00Z"
+      })
+      |> id("observe")
+
+  defp pass_remap(c, n, held, slot) do
+    Seshat.noun_write(
+      c.id,
+      %{
+        "op" => "propose_remap",
+        "noun" => n,
+        "occurrence" => held,
+        "slot" => slot,
+        "evidence" => [c.source],
+        "source" => c.source
+      },
+      c.actor,
+      "people"
+    )
+  end
+
+  test "65.10r9 3: the recall summary leaves out a version never in force, in the module and in her noun_read",
+       c do
+    {n, _thu} = group(c)
+    tue_change(c, n)
+    weekly(c, n, ["wed"], ["19:00"], "2026-12-08")
+
+    text = EventRecall.summary(doc(c, n), "Etc/UTC", Clock.now())
+    refute text =~ "Tuesday"
+    refute text =~ "from 2026-12-15"
+    assert text =~ "Every Thursday, at 19:00 (from 2026-11-01 until 2026-12-08T00:00:00)"
+    assert text =~ "Every Wednesday, at 19:00 (from 2026-12-08)"
+
+    read = tool(c, "noun_read", %{"noun" => n}) |> tool_text()
+    refute read =~ "Tuesday, at 19:00 (from"
+    assert read =~ "Every Wednesday, at 19:00 (from 2026-12-08)"
+  end
+
+  test "65.10r9 3: a recurring event whose only version never took force says so, in the module and in her noun_read",
+       c do
+    n = event(c, "Late group")
+    weekly(c, n, ["thu"], ["19:00"], "2026-12-15", %{"until" => "2026-12-08"})
+    assert doc(c, n).event.form == "recurring"
+
+    words = "Every Thursday, at 19:00 (never in force: ended before it took force)."
+    assert EventRecall.summary(doc(c, n), "Etc/UTC", Clock.now()) =~ "(event): " <> words
+    assert tool(c, "noun_read", %{"noun" => n}) |> tool_text() =~ "(event): " <> words
+  end
+
+  test "65.10r9 4: a pass's remap onto a slot of an unknown version or an ended one is refused, writing nothing",
+       c do
+    {n, thu} = group(c)
+    held = cite(c, n, "2026-12-17T19:00")
+    tue_change(c, n)
+    before = length(history(c))
+
+    for slot <- [
+          %{"version" => thu, "start" => "2026-12-24T19:00:00"},
+          %{"version" => "pattern/none", "start" => "2026-12-22T19:00:00"}
+        ] do
+      assert {:error, e} = pass_remap(c, n, held, slot)
+      assert inspect(e) =~ "Name a slot of a pattern version in force."
+    end
+
+    assert length(history(c)) == before
+    assert read(c, n, held).remap_proposed.slot["start"] == "2026-12-15T19:00:00"
+    refute read(c, n, held).remap_proposed.lapsed
+  end
+
+  test "65.10r9 4: a candidate considering an unknown version's slot or an ended, unheld one is refused",
+       c do
+    {n, thu} = group(c)
+    tue_change(c, n)
+    obs = holiday(c, n)
+    before = length(history(c))
+
+    for slot <- [
+          %{"version" => thu, "start" => "2026-12-24T19:00:00"},
+          %{"version" => "pattern/none", "start" => "2026-12-17T19:00:00"}
+        ] do
+      assert {:error, e} = considered(c, n, obs, [slot, "2026-12-22T19:00"])
+      assert inspect(e) =~ "one a pattern version in force generates, or one already held"
+    end
+
+    assert length(history(c)) == before
+    assert doc(c, n).event.candidates == []
+  end
+
+  test "65.10r9 4: a candidate considering a held occurrence no longer generated is kept, and she sees it",
+       c do
+    {n, thu} = group(c)
+    held = cite(c, n, "2026-12-24T19:00")
+    tue_change(c, n)
+    obs = holiday(c, n)
+    slot = %{"version" => thu, "start" => "2026-12-24T19:00:00"}
+    refute EventView.generated?(doc(c, n).event.versions, slot)
+    assert %{slot: ^slot} = EventView.occurrence(doc(c, n).event, occ_id(held))
+
+    assert {:ok, _} = considered(c, n, obs, [slot, "2026-12-22T19:00"])
+    assert [%{part: ^obs}] = doc(c, n).event.candidates
+    assert "candidate" in ops(doc(c, n))
+  end
+
+  test "65.10r9 4 class: an occurrence named by anything but words is refused by name, never raised",
+       c do
+    {n, thu} = group(c)
+    slot = %{"version" => thu, "start" => "2026-12-17T19:00:00"}
+    obs = holiday(c, n)
+    held = cite(c, n, "2026-12-24T19:00")
+    before = length(history(c))
+
+    for {op, fields} <- [
+          {"cite", %{"at" => slot}},
+          {"status", %{"at" => slot, "status" => "cancelled"}},
+          {"attach", %{"part" => obs, "occurrences" => [slot]}},
+          {"remap", %{"occurrence" => held, "slot" => %{"version" => thu}}}
+        ] do
+      a = Map.merge(%{"op" => op, "noun" => n, "source" => c.source}, fields)
+      assert {:error, e} = Nouns.write(c.id, a, c.actor, nil), op
+      assert inspect(e) =~ "Name the occurrence by its citation, or its local day and time.", op
+    end
+
+    assert length(history(c)) == before
+  end
+
   # ---- round 9, 2: a dropped pointer on a pattern reads as a plain change ----
 
   defp pointers(c, n, id, reader) do

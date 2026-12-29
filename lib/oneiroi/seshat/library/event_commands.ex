@@ -270,15 +270,22 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
   defp run(c, "candidate", %{"part" => part, "considered" => [_, _ | _] = considered}, _) do
     with %{} = obs <- Enum.find(c.doc.observations, &(&1["id"] == part)),
          slots = Enum.map(considered, &slot_key(c, &1)),
-         true <- Enum.all?(slots, &match?({:ok, _}, &1)) do
-      keys = Enum.map(slots, &elem(&1, 1))
+         true <- Enum.all?(slots, &match?({:ok, _}, &1)),
+         keys = Enum.map(slots, &elem(&1, 1)),
+         [] <- Enum.reject(keys, &considerable?(c, &1)) do
       # It carries and requires what it considered, each slot's version
       # and any occurrence minted there (kumbukumbu/memory#19).
       considered = for k <- keys, ref <- considered_rows(c, k), uniq: true, do: ref
       fields = with_side(%{"part" => part, "considered" => keys}, obs)
       {:ok, [row(c, "candidate", fields, [obs | considered])]}
     else
-      _ -> refuse("Name the observation and the occurrences considered, by local day and time.")
+      [_ | _] ->
+        refuse(
+          "A considered occurrence is one a pattern version in force generates, or one already held."
+        )
+
+      _ ->
+        refuse("Name the observation and the occurrences considered, by local day and time.")
     end
   end
 
@@ -362,23 +369,23 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
   @doc "The mints written for `holder`, each naming it as what it was minted for."
   def held_for(mints, holder), do: Enum.map(mints, &Map.put(&1, "for", holder["id"]))
 
+  # A pass proposes a remap only onto a slot a version in force
+  # generates, as her remap is made (kumbukumbu/memory#14).
   defp propose(c, "propose_remap" = op, one, a) do
     with {:ok, slot, v} <- slot(c, a["slot"] || a["at"]),
-         do:
-           {:ok,
-            [
-              row(
-                c,
-                op,
-                %{
-                  "occurrence" => one,
-                  "slot" => slot,
-                  "text" => a["text"],
-                  "noun" => side_of(c, minting_row(c, one))
-                },
-                [find(c, minting_row(c, one)) | in_force_refs(c.rows, v.id)]
-              )
-            ]}
+         true <- EventView.generated?(c.doc.event.versions, slot) do
+      fields = %{
+        "occurrence" => one,
+        "slot" => slot,
+        "text" => a["text"],
+        "noun" => side_of(c, minting_row(c, one))
+      }
+
+      {:ok, [row(c, op, fields, [find(c, minting_row(c, one)) | in_force_refs(c.rows, v.id)])]}
+    else
+      false -> refuse("Name a slot of a pattern version in force.")
+      e -> e
+    end
   end
 
   defp propose(c, op, one, a) do
@@ -459,6 +466,11 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
   end
 
   defp minted(_, _), do: refuse("Name the occurrence.")
+
+  # Only words name a local day or time; anything else, a slot given
+  # as a map among them, is refused by name rather than read as words.
+  defp at(_c, ref) when not is_binary(ref),
+    do: refuse("Name the occurrence by its citation, or its local day and time.")
 
   defp at(c, ref) do
     zone = zone(c)
@@ -813,6 +825,16 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
     fields
     |> Map.put("labels", union([fields, earlier]))
     |> Map.update!("requires", &Enum.uniq(&1 ++ [old]))
+  end
+
+  # A candidate considers only an occurrence she could pick: a slot a
+  # version in force generates, or one an occurrence is minted at,
+  # generated still or not (kumbukumbu/memory#16).
+  defp considerable?(c, key) do
+    slot = slot_of(key)
+
+    EventView.generated?(c.doc.event.versions, slot) or
+      Enum.any?(c.doc.event.occurrences, &(&1.slot == slot))
   end
 
   defp considered_rows(c, key) do

@@ -10,6 +10,9 @@ defmodule Oneiroi.Seshat.Library.EventRecall do
   alias Oneiroi.Seshat.Library.EventTime, as: T
   alias Oneiroi.Seshat.Library.EventView
 
+  # The page's words for a version ended at or before its own start.
+  @never_in_force "never in force: ended before it took force"
+
   @doc "The event documents among `docs`."
   def events(docs), do: Enum.filter(docs, &(&1.kind == "event" and Map.has_key?(&1, :event)))
 
@@ -144,10 +147,16 @@ defmodule Oneiroi.Seshat.Library.EventRecall do
   defp passed(cancelled, zone, home),
     do: " (before it, " <> Enum.map_join(cancelled, ", ", &shown(&1, zone, home)) <> " cancelled)"
 
+  # A version never in force is left out rather than read as a range
+  # running backwards; when nothing else is in force, it is named as the
+  # page names it (kumbukumbu/memory#13).
   defp when_text(%{form: "recurring"} = e) do
-    e.versions
-    |> Enum.filter(& &1.in_force)
-    |> Enum.map_join("; ", &"#{&1.words} (from #{&1.from}#{until(&1.to)})")
+    in_force = Enum.filter(e.versions, & &1.in_force)
+
+    case Enum.reject(in_force, &never_in_force?/1) do
+      [] -> Enum.map_join(in_force, "; ", &"#{&1.words} (#{@never_in_force})")
+      took -> Enum.map_join(took, "; ", &"#{&1.words} (from #{&1.from}#{until(&1.to)})")
+    end
   end
 
   defp when_text(%{form: "one_off"} = e) do
