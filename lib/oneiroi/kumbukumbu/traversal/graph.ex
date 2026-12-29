@@ -209,9 +209,17 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Graph do
 
   defp house?(target), do: String.starts_with?(target, "house/")
 
-  @named ~w(journal scenes position letter noun observation alias house)
-  defp node_kind(kind) when kind in @named, do: kind
-  defp node_kind(_document), do: "document"
+  # A record is named by its kind where common recall's one rule names it
+  # (kumbukumbu/traversal#4): the records with chunks of their own, a noun
+  # document's kinds and a house's; anything else it admits is a document.
+  defp node_kind("house"), do: "house"
+
+  defp node_kind(kind) do
+    if kind in Retrieval.common_recall_chunked_kinds() or
+         kind in Retrieval.common_recall_noun_part_kinds(),
+       do: kind,
+       else: "document"
+  end
 
   defp revision_micros(revision) when is_binary(revision) do
     case DateTime.from_iso8601(revision) do

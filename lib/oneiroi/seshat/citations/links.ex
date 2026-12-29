@@ -11,9 +11,10 @@ defmodule Oneiroi.Seshat.Citations.Links do
   bookmark's, only those bound for following (seshat#173; a bookmark's
   eligibility and revocation are kept on the bookmark, seshat#174, and
   memory reads them there); her documents' references, bound; her
-  noun documents, a citation one of its observations makes being the
-  noun's, the observation named beside it (`via`), its ordinal running
-  over the observations in their order. A match or an alias makes none
+  noun documents, a citation one of its observations or of his current
+  statement parts makes being the noun's, that part named beside it
+  (`via`), its ordinal running over the observations, then the
+  statement, in their order; a line offered to him makes none. A match or an alias makes none
   (seshat#176), and a part a report holds is not read (the noun book's
   own read applies the holds). And the units of the house she reads, a
   unit citing another of it in its words, named by house citation.
@@ -21,6 +22,7 @@ defmodule Oneiroi.Seshat.Citations.Links do
 
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Config
+  alias Oneiroi.Kumbukumbu
   alias Oneiroi.Ref
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Citations.Canonical
@@ -41,7 +43,6 @@ defmodule Oneiroi.Seshat.Citations.Links do
   # its citation names.
   @record_kinds %{"scenes" => "scene"}
   @citation_kinds %{"scene" => "scenes"}
-  @nouns ~w(noun observation alias)
 
   @doc """
   Her links out of `targets` (`:from`, they cite) or into them (`:to`,
@@ -176,8 +177,8 @@ defmodule Oneiroi.Seshat.Citations.Links do
 
   defp document_path(target) do
     case String.split(target, "/", parts: 2) do
-      [kind, name] when kind not in ["bookmark", "transcript", "house" | @nouns] ->
-        if kind in Ref.record_kinds() or kind in ~w(journal scenes),
+      [kind, name] when kind not in ["bookmark", "transcript", "house"] ->
+        if kind in nouns() or kind in Ref.record_kinds() or kind in ~w(journal scenes),
           do: nil,
           else: Ref.document_path(kind, name)
 
@@ -254,9 +255,14 @@ defmodule Oneiroi.Seshat.Citations.Links do
   defp named(resident_id, names),
     do: resident_id |> LibraryPort.impl().noun_book_named(:resident, [], names, false) |> elem(0)
 
-  # Every citation of hers a noun's observations make, in their order.
+  # Every citation of hers a noun's observations make, in their order,
+  # then those his current statement parts make (kumbukumbu/memory#5,
+  # kumbukumbu/traversal#5), each `via` the part that makes it. A line
+  # offered to him makes none until he adopts it; a past version, a
+  # withdrawn part, a quoted candidate and framing are not read here.
   defp said(doc, slug) do
-    for obs <- doc.observations,
+    for obs <- doc.observations ++ Map.get(doc, :statement, []),
+        obs["offer"] != true,
         is_binary(obs["text"]),
         occ <- Canonical.spans(obs["text"]),
         occ.scope == slug and is_nil(occ[:malformed]) and local?(occ[:server]),
@@ -267,7 +273,13 @@ defmodule Oneiroi.Seshat.Citations.Links do
   defp local?(server), do: server == Config.fetch!(:apsu, :server_name)
 
   defp noun?(target),
-    do: match?([kind, _] when kind in @nouns, String.split(target, "/", parts: 2))
+    do: match?([_, _], String.split(target, "/", parts: 2)) and kind_of(target) in nouns()
+
+  # A noun document's kinds, by memory's one rule (kumbukumbu#217): his
+  # statement parts and quoted candidates are its parts as observations are.
+  defp nouns, do: Kumbukumbu.common_recall_noun_part_kinds()
+
+  defp kind_of(target), do: target |> String.split("/", parts: 2) |> hd()
 
   defp split(target) do
     case String.split(target, "/", parts: 2) do

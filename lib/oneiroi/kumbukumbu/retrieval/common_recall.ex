@@ -51,7 +51,9 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
   # kind names them: the one rule its admission reads its candidates by
   # (`Oneiroi.Brain.Plugins.Recall`) and the traversal language reaches
   # by (kumbukumbu/traversal#4). Her bookmarks and turns; the records with
-  # chunks of their own; noun documents and their parts; her houses'
+  # chunks of their own; noun documents and their parts (her witness's
+  # statement parts and quoted candidates among them, kumbukumbu/memory#5);
+  # her houses'
   # current records; and her documents, every kind the kind table does
   # not name as something else, in no folder kept to its deliberate
   # surfaces. Repository internals, outside copies, feeds and
@@ -59,7 +61,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
   # closure cannot be admitted on a folder label.
   @own ~w(bookmark transcript)
   @chunked ~w(journal scenes position letter)
-  @noun_parts ~w(noun observation alias)
+  @noun_parts ~w(noun observation alias statement candidate)
   @house "house"
   @separate ~w(journal scenes archive mail feeds external correspondence portraits nouns)
 

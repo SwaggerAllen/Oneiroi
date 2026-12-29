@@ -108,7 +108,7 @@ defmodule Oneiroi.Janus.Preparation.Promotion do
         :ok
 
       {:identity, file} ->
-        with {:ok, _words} <- identity(resident_id, file, citation), do: :ok
+        with {:ok, _words} <- identity(resident_id, episode, file, citation), do: :ok
 
       {:file, path} ->
         present(resident_id, path, citation)
@@ -141,7 +141,7 @@ defmodule Oneiroi.Janus.Preparation.Promotion do
       # repository has it only as of her last backup), each soul line
       # she annotated private sealed in place (Lily's letter #2271).
       {:identity, file} ->
-        with {:ok, words} <- identity(resident_id, file, citation),
+        with {:ok, words} <- identity(resident_id, episode, file, citation),
              {:ok, %{citation: copy}} <-
                Seshat.succession_promote(
                  Actor.new(:resident, resident_id),
@@ -300,10 +300,16 @@ defmodule Oneiroi.Janus.Preparation.Promotion do
 
   # The roster is not her and her witness (Lily's letter #2271): each
   # soul line she annotated private is sealed in the copy, in place.
-  defp identity(resident_id, file, citation) do
+  defp identity(resident_id, episode, file, citation) do
     case AgathosDaimon.file_past_dyad(resident_id, file) do
       {:ok, %{content: words}} when is_binary(words) ->
         {:ok, words}
+
+      # A cut-over GOALS.md is rendered for the audience the succession
+      # counts as, from what it reaches (agathos-daimon#78).
+      {:error, %{kind: :agathos_daimon_goals_rendered}} ->
+        audience = audience(resident_id, Workspace.workspace_id(resident_id, episode))
+        {:ok, Seshat.goals_render(resident_id, audience)}
 
       _absent ->
         {:error,
