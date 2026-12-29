@@ -41,7 +41,7 @@ defmodule Oneiroi.Kumbukumbu.Retrieval.CommonRecall do
             excerpt: String.t(),
             source: String.t() | nil,
             revision: term(),
-            labels: term(),
+            labels: [map()],
             evidence: [origin()],
             semantic: float() | nil
           }

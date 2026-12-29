@@ -281,6 +281,60 @@ defmodule Oneiroi.Brain.RecordRecallTest do
     refute Enum.any?(chunked_refs(c), &(&1 in Enum.map(refused, fn {t, _} -> t end)))
   end
 
+  # A record not yet classified has no labels where they are kept (a
+  # resident's letter before its classification, a journal row with none
+  # of its own, a position whose turn left no messages); it reaches every
+  # room, and its candidate carries an empty list, so the index that joins
+  # its labels with its corrections' domains builds over it.
+  test "an unclassified record is recalled with no labels, and the turn's index builds over it",
+       c do
+    at = Clock.now()
+
+    Scope.resident(c.id, fn ->
+      Repo.insert!(%HouseLetter{
+        resident_id: c.id,
+        number: 3,
+        from_name: "A",
+        to_name: "B",
+        text: "copper kettle whistling",
+        sealed: false,
+        labels: nil,
+        sent_at: at
+      })
+
+      Repo.insert!(%JournalEntry{
+        resident_id: c.id,
+        day: @day,
+        number: 3,
+        kind: "note",
+        at: at,
+        text: "saffron threads drying",
+        labels: nil
+      })
+    end)
+
+    {:ok, 2} =
+      Eunomia.take_position(
+        c.id,
+        "patience outlasts weather",
+        %{session_key: c.key, turn_ref: "uncaptured"},
+        c.actor
+      )
+
+    {:ok, _} = refresh(c)
+
+    for {target, words} <- [
+          {"letter/3", "copper kettle whistling"},
+          {"journal/#{@day}/3", "saffron threads drying"},
+          {"position/2", "patience outlasts weather"}
+        ] do
+      index = assemble(c, words)
+      assert [%{target: ^target, labels: []}] = index.common
+      assert [%{ref: ^target, labels: []}] = index.pieces
+      assert index.text =~ words
+    end
+  end
+
   test "a held noun part is embedded, yet its vector reaches only the hold's report", c do
     turn = %{c.turn | session_key: c.key, turn_ref: "start"}
 

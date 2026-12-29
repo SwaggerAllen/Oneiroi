@@ -172,7 +172,14 @@ defmodule Oneiroi.Brain.Plugins.RecallRecords do
   defp inherited(labels, nil), do: labels
   defp inherited(labels, origins), do: Enum.uniq(labels ++ origins)
 
-  @doc "A candidate of `kind` at `ref` with its words, labels and revision."
+  @doc """
+  A candidate of `kind` at `ref` with its words, labels and revision:
+  the one builder of a record's candidate. A record not yet classified
+  keeps no labels where they are kept (none in its row, none derived, a
+  turn with no messages); its candidate carries an empty list, never
+  none, as a house unit's does, so every reader of a candidate's labels
+  reads a list.
+  """
   def candidate(kind, ref, text, labels, revision) do
     %Candidate{
       kind: kind,
@@ -180,8 +187,12 @@ defmodule Oneiroi.Brain.Plugins.RecallRecords do
       excerpt: String.slice(text, 0, 480),
       source: text,
       words: text,
-      labels: labels,
+      labels: listed(labels),
       revision: to_string(revision)
     }
   end
+
+  @doc "A candidate's labels as it carries them: a list, empty for an unclassified record."
+  def listed(labels) when is_list(labels), do: labels
+  def listed(nil), do: []
 end
