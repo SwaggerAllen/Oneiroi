@@ -20,6 +20,10 @@ defmodule Oneiroi.SimaQian.Repos.Adapter do
   # is left out, for the caller to read alone or go without.
   @callback blobs(Repos.repo(), [String.t()]) ::
               {:ok, %{String.t() => binary()}} | {:error, term()}
+  # A blob's sha256 over `prefix` and its bytes, read without holding
+  # them (sima-qian#100); an adapter without it is read whole.
+  @callback blob_hash(Repos.repo(), String.t(), binary()) :: {:ok, binary()} | {:error, term()}
+  @optional_callbacks blob_hash: 3
   # The commit `main` is at, nil before the first (sima-qian#61).
   @callback head(Repos.repo()) :: {:ok, String.t() | nil} | {:error, term()}
   # The tree as it stood at a commit, full or short: `sima_qian_repos_absent`
