@@ -156,6 +156,18 @@ defmodule Oneiroi.SimaQian do
        tag: :bound,
        usage:
          "the most raw content one backup commit sends to the repository, in bytes; a class's changes past it go in further commits, a larger file alone (sima-qian#82), so no one call has Gitea hold a whole history"},
+      {:commit_file_bytes, "SIMA_QIAN_COMMIT_FILE_BYTES",
+       cast: :integer,
+       default: "268435456",
+       tag: :bound,
+       usage:
+         "the largest single file a backup sends to the repository, in bytes (sima-qian#100): Gitea holds a change-files call whole, so a larger file is left out by name, the rest of the run lands and the run fails without its watermark; this node streams what it sends whatever the size, so the bound is the repository server's memory, not this node's"},
+      {:export_disk_bytes, "SIMA_QIAN_EXPORT_DISK_BYTES",
+       cast: :integer,
+       default: "1200000000",
+       tag: :bound,
+       usage:
+         "the most bytes a backup's staging directory in the temp dir holds before its export stops by name (sima-qian#100): the temporary storage is 2GB on Render, and the instance was evicted past it (2026-12-26); a catch-up of many days is what fills it"},
       {:commit_files, "SIMA_QIAN_COMMIT_FILES",
        cast: :integer,
        default: "200",
