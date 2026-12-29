@@ -45,6 +45,14 @@ defmodule Oneiroi.Sunna.Queue.ReviewHolds do
     "sunna_queue_waive_decided" => "decided"
   }
 
+  # A refusal whose kind, whatever its site, is one hold (owed folded work
+  # is refused at several sites, sunna/queue#10).
+  @kind_holds %{
+    "sunna_queue_owed_work" => "owed_before",
+    "sunna_queue_questionable_held" => "marked",
+    "sunna_queue_waiver_moved_on" => "moved_on"
+  }
+
   @doc """
   One review activity read for `me` (sunna/queue#3): `{:ok, read}`
   when `task`.`act` is a review assigned exactly to `me` and, with
@@ -146,8 +154,10 @@ defmodule Oneiroi.Sunna.Queue.ReviewHolds do
   defp enabled_hold(read, :approve, _own, revision), do: revision_hold(read, revision)
   defp enabled_hold(_read, _m, _own, _revision), do: nil
 
-  defp refused_hold(%{site: site, words: words}, own) do
-    kind = Map.get(@kinds, site) || (own && own.kind) || "refused"
+  defp refused_hold(%{site: site, words: words} = r, own) do
+    kind =
+      Map.get(@kinds, site) || Map.get(@kind_holds, r[:kind]) || (own && own.kind) || "refused"
+
     named = if own && own.kind == kind, do: Map.drop(own, [:kind, :words]), else: %{}
     Map.merge(named, %{kind: kind, words: words, site: site})
   end

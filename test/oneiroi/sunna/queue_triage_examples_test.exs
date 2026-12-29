@@ -390,6 +390,39 @@ defmodule Oneiroi.Sunna.QueueTriageExamplesTest do
     assert named(result) =~ "##{a}"
   end
 
+  # sunna/queue#22 and #27: the owed work is a reason in the review's
+  # list and its hold on the document screen, in the route's own words.
+  test "owed folded work holds the review's approval and waiver in the list and the review read, as the route refuses them",
+       ctx do
+    s = source(ctx)
+    :ok = finish(ctx, s)
+    r = "#{s}.2"
+    :ok = Service.take(ctx.h, s, r, ctx.andrew)
+    {:ok, a} = file(ctx, "a", %{source: %{task: s, act: r}, filing: @work})
+    assert {:ok, ^a} = fold(ctx, a, s, %{owing: "#{s}.1"})
+    assert owed(ctx, s) == [a]
+
+    refused =
+      Service.decide(ctx.h, s, r, %{outcome: "approved", note: "fine", pin: "abc1234"}, ctx.andrew)
+
+    assert {:error, %{kind: :sunna_queue_owed_work} = e} = refused
+    words = Sunna.queue_refusal_words(e)
+
+    steps = Sunna.queue_actions(ctx.h, s, ctx.andrew).steps[r]
+
+    for name <- ~w(approve waive) do
+      assert %{enabled: false, reasons: reasons} = Enum.find(steps, &(&1.action == name)), name
+      assert Enum.any?(reasons, &(&1.kind == "sunna_queue_owed_work")), name
+    end
+
+    assert words in Enum.map(Enum.find(steps, &(&1.action == "approve")).reasons, & &1.words)
+
+    {:ok, read} = Sunna.queue_review_read(ctx.h, s, r, ctx.a_andrew)
+    controls = Sunna.queue_review_controls(read, "abc1234")
+    assert %{kind: "owed_before", words: ^words} = controls.approve
+    assert controls.waive.kind == "owed_before"
+  end
+
   test "67: a fold that would make the source wait round a loop is refused; accepting still works",
        ctx do
     s = source(ctx)
