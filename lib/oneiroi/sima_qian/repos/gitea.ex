@@ -27,6 +27,7 @@ defmodule Oneiroi.SimaQian.Repos.Gitea do
   alias Oneiroi.SimaQian.GiteaQueue
   alias Oneiroi.SimaQian.Repos.Adapter
   alias Oneiroi.SimaQian.Repos.Cache
+  alias Oneiroi.SimaQian.Repos.Contents
   alias Oneiroi.SimaQian.Repos.WriteLock
 
   @branch "main"
@@ -323,15 +324,9 @@ defmodule Oneiroi.SimaQian.Repos.Gitea do
   # condition, which Gitea holds against the new head (sima-qian#87).
   defp write_held(repo, {inst, org, name} = located, {changes, message, author} = w, try, made?) do
     with {:ok, files} <- files(repo, changes) do
-      body = %{
-        branch: @branch,
-        message: message,
-        author: author,
-        committer: author,
-        files: files
-      }
+      meta = %{branch: @branch, message: message, author: author, committer: author}
 
-      case {committed(post(inst, "/repos/#{org}/#{name}/contents", body)), made?} do
+      case {committed(change_files(inst, "/repos/#{org}/#{name}/contents", meta, files)), made?} do
         # Not made yet: made, then the write once more.
         {:missing, false} -> again(repo, located, w, try)
         {:missing, true} -> failed(:missing)
@@ -403,19 +398,22 @@ defmodule Oneiroi.SimaQian.Repos.Gitea do
     end)
   end
 
+  # A change's content stays as it came, bytes or a staged file
+  # (`{:file, path}`, sima-qian#100): `Contents.body/2` encodes it as the
+  # call is sent.
   defp file(_repo, {:create, path, content}),
-    do: {:ok, %{operation: "create", path: path, content: b64(content)}}
+    do: {:ok, %{operation: "create", path: path, content: content}}
 
   defp file(_repo, {:put, path, content, nil}),
-    do: {:ok, %{operation: "create", path: path, content: b64(content)}}
+    do: {:ok, %{operation: "create", path: path, content: content}}
 
   defp file(repo, {:put, path, content, :any}) do
     case read(repo, path) do
       {:ok, _, sha} ->
-        {:ok, %{operation: "update", path: path, content: b64(content), sha: sha}}
+        {:ok, %{operation: "update", path: path, content: content, sha: sha}}
 
       {:error, %{kind: :sima_qian_repos_absent}} ->
-        {:ok, %{operation: "create", path: path, content: b64(content)}}
+        {:ok, %{operation: "create", path: path, content: content}}
 
       other ->
         other
@@ -423,7 +421,7 @@ defmodule Oneiroi.SimaQian.Repos.Gitea do
   end
 
   defp file(_repo, {:put, path, content, sha}),
-    do: {:ok, %{operation: "update", path: path, content: b64(content), sha: sha}}
+    do: {:ok, %{operation: "update", path: path, content: content, sha: sha}}
 
   defp file(repo, {:delete, path, :any}) do
     case read(repo, path) do
@@ -523,6 +521,34 @@ defmodule Oneiroi.SimaQian.Repos.Gitea do
     end
   end
 
+  @impl true
+  # A blob's leaf without its bytes (sima-qian#100): Gitea's answer
+  # streamed, its base64 decoded into the hash as it arrives, so a day
+  # file read back for its leaf is never held whole, nor its base64.
+  def blob_hash(repo, sha, prefix) do
+    with {:ok, {inst, org, name}} <- Gitea.locate(repo) do
+      start = {:crypto.hash_update(:crypto.hash_init(:sha256), prefix), "", 0}
+      reader = Contents.new(&Contents.hash_fold/2, start)
+
+      inst
+      |> request(:get, "/repos/#{org}/#{name}/git/blobs/#{sha}", nil, [], reader)
+      |> hashed()
+    end
+  end
+
+  # The blob's hash once its base64 ended whole and, where Gitea says
+  # its size, as many bytes as it says were hashed.
+  defp hashed({:ok, 200, %{} = body, acc}) do
+    case {Contents.hash_final(acc), body["size"]} do
+      {{:ok, hash, _n}, nil} -> {:ok, hash}
+      {{:ok, hash, n}, n} -> {:ok, hash}
+      _short -> failed(:blob_unread)
+    end
+  end
+
+  defp hashed({:ok, status, body, _acc}), do: failed({:ok, status, body})
+  defp hashed(other), do: failed(other)
+
   defp located_blob({inst, org, name}, sha) do
     case get(inst, "/repos/#{org}/#{name}/git/blobs/#{sha}", []) do
       {:ok, 200, %{"content" => b64}} -> {:ok, Base.decode64!(b64, ignore: :whitespace)}
@@ -581,8 +607,6 @@ defmodule Oneiroi.SimaQian.Repos.Gitea do
   defp subject(c),
     do: c |> get_in(["commit", "message"]) |> to_string() |> String.split("\n") |> hd()
 
-  defp b64(content), do: content |> IO.iodata_to_binary() |> Base.encode64()
-
   defp enc(path),
     do:
       path
@@ -601,10 +625,84 @@ defmodule Oneiroi.SimaQian.Repos.Gitea do
   defp get(inst, path, query), do: request(inst, :get, path, nil, query)
   defp post(inst, path, body), do: request(inst, :post, path, body, [])
 
+  # The change-files call (sima-qian#100): its body streamed, each staged
+  # file read and encoded as it goes, and the answer read with every
+  # file's content left out, since Gitea sends each committed file back
+  # whole in base64 and the write needs only the commit.
+  defp change_files(inst, path, meta, files) do
+    {body, bytes} = Contents.body(meta, files)
+
+    case request(inst, :post, path, {:stream, body, bytes}, [], Contents.new()) do
+      {:ok, status, body, _acc} -> {:ok, status, body}
+      other -> other
+    end
+  end
+
   # To the instance the repository's household is routed to (sima-qian#60).
   defp request(inst, method, path, body, query) do
     with {:ok, %{url: url, token: token}} <- GiteaQueue.endpoint(inst) do
       send_request(url, token, method, path, body, query)
+    end
+  end
+
+  # The same, its answer read through `reader` as it streams
+  # (`Repos.Contents`, sima-qian#100): `{:ok, status, decoded, acc}`,
+  # the decoded body every content written as null, `acc` the fold's.
+  defp request(inst, method, path, body, query, reader) do
+    with {:ok, %{url: url, token: token}} <- GiteaQueue.endpoint(inst) do
+      streamed_request(url, token, method, path, body, query, reader)
+    end
+  end
+
+  defp streamed_request(url, token, method, path, body, query, reader) do
+    {body_opts, length} =
+      case body do
+        {:stream, stream, bytes} ->
+          {[body: stream], [{"content-length", Integer.to_string(bytes)}]}
+
+        nil ->
+          {[], []}
+      end
+
+    into = fn {:data, data}, {req, resp} ->
+      held = Req.Response.get_private(resp, :contents, reader)
+      {:cont, {req, Req.Response.put_private(resp, :contents, Contents.feed(held, data))}}
+    end
+
+    # oneiroi:allow model_port
+    case Req.request(
+           [
+             method: method,
+             url: url <> "/api/v1" <> path,
+             params: query,
+             headers:
+               [
+                 {"authorization", "token " <> (token || "")},
+                 {"content-type", "application/json"},
+                 {"accept", "application/json"},
+                 # The reader reads the bytes as sent: never compressed.
+                 {"accept-encoding", "identity"}
+               ] ++ length,
+             retry: false,
+             compressed: false,
+             decode_body: false,
+             # A commit of a large file is Gitea's to write before it
+             # answers; a read streams from the first byte.
+             receive_timeout: 120_000,
+             into: into
+           ] ++ body_opts
+         ) do
+      {:ok, %Req.Response{status: status} = resp} ->
+        {kept, acc} = resp |> Req.Response.get_private(:contents, reader) |> Contents.finish()
+
+        case Jason.decode(kept) do
+          {:ok, decoded} -> {:ok, status, decoded, acc}
+          {:error, _} -> {:ok, status, kept, acc}
+        end
+
+      {:error, exception} ->
+        {:error,
+         Error.caught(:sima_qian_gitea_unavailable, :sima_qian_repos_stream_transport, exception)}
     end
   end
 

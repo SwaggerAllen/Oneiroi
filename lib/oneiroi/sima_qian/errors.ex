@@ -132,6 +132,14 @@ defmodule Oneiroi.SimaQian.Errors do
        "the node's memory stayed past SIMA_QIAN_EXPORT_MEMORY_BYTES, so the export stopped before its next read rather than take the node over its limit (sima-qian#98)",
        remedy:
          "nothing was committed; the backup's job retries the resident later, and the memory watch's line says what held the memory"},
+      {:sima_qian_backup_file_too_large,
+       "a file the backup wrote is past SIMA_QIAN_COMMIT_FILE_BYTES, so it was left out; the rest of the run landed and its watermark was not recorded (sima-qian#100)",
+       remedy:
+         "the file and its size are named in the log; raise SIMA_QIAN_COMMIT_FILE_BYTES if the repository's server has the memory for it, and the next run sends it"},
+      {:sima_qian_export_disk_full,
+       "the backup's staging directory reached SIMA_QIAN_EXPORT_DISK_BYTES, so the export stopped before its next day rather than fill the temporary storage (sima-qian#100)",
+       remedy:
+         "nothing was committed; the staging directory was removed, and the log names the bytes; raise the bound if the temporary storage has room"},
       {:sima_qian_append_failed, "the event store refused the repository's records",
        remedy:
          "the cause is the store's reason; the runs before it were written under the new id, so import again rather than resume"}
